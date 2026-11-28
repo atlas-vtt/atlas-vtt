@@ -1,3 +1,7 @@
+## New
+
+- Select several scenes in the asset manager and press Enter to open them all as tabs behind the scene you are on; their maps are prepared one after another, so switching to them later is quick
+
 ## Improved
 
 - One popover stands open on the map at a time: opening the popover of stairs or of an opening closes the popover of a light, a zone or a measurement, and the other way round
