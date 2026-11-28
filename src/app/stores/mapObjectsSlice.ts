@@ -18,6 +18,7 @@ import { levelLinkList, MAX_LEVEL_LINKS } from '../levels/levelLinks';
 import { placedLevelLink } from '../levels/levelLinkCopies';
 import { isRecord } from '../utils/guards';
 import { newId } from '../utils/ids';
+import { openIn } from './viewSurfaces';
 import { placedAnnotationCopies } from '../annotations/annotationCopies';
 import { annotationRoom } from '../annotations/annotationList';
 import { orderOnTop } from '../annotations/annotationStack';
@@ -41,12 +42,10 @@ interface MapObjectsStoreState {
   objects: CopyableCollections;
   grid: GridState | null;
   selectedIds: string[];
-  _audioDirty: boolean;
   levels?: SceneLevel[] | undefined;
   viewedLevel?: string | null | undefined;
   activeTool: string;
   levelLinkPopover: string | null;
-  measurePopover: string | null;
 }
 
 type ImmerSet = (fn: (draft: MapObjectsStoreState) => void) => void;
@@ -64,7 +63,7 @@ function addLinkCopies(draft: MapObjectsStoreState, content: MapObjectContent, r
     draft.objects.levelLinks[id] = { id, kind: 'level-link', ...placed };
     ids.push(id);
   }
-  if (ids.length > 0 && draft.activeTool === 'stairs') draft.levelLinkPopover = ids[ids.length - 1]!;
+  if (ids.length > 0 && draft.activeTool === 'stairs') openIn(draft, 'levelLinkPopover', ids[ids.length - 1]!);
   return ids;
 }
 
@@ -99,9 +98,6 @@ function addCopies(draft: MapObjectsStoreState, content: MapObjectContent, linkR
     ids.push(id);
   }
   if (ids.length > 0) draft.selectedIds = ids;
-  if (content.tokens.length > 0) {
-    draft._audioDirty = true;
-  }
   return [...ids, ...addLinkCopies(draft, content, linkRoom)];
 }
 

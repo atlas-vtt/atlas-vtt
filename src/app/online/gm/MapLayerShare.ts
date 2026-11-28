@@ -5,7 +5,7 @@ import type { ViewState } from '../../types/viewState';
 import { ArtRefs } from './artRefs.ts';
 import type { AssetStoring } from './assets/assetUses.ts';
 import type { MapLayerSource } from './atlasMapLayers.ts';
-import type { SceneState, SceneStore } from './atlasView.ts';
+import { playable, type SceneState, type SceneStore } from './atlasView.ts';
 import { AnnotationTelling } from './annotationTelling.ts';
 import type { MaskDecoder } from './exploredMaskAlpha.ts';
 import { Feed, type FeedPorts, type FeedScene } from './feed/Feed.ts';
@@ -41,6 +41,8 @@ export interface MapLayerSharePorts extends FeedPorts {
   badgeOf?(tokenId: string): number | null;
   /** The id players know a token by in their token list (`TokenShare.listedAlias`); none for a token they are not sent. */
   tokenAlias?(tokenId: string): string | undefined;
+  /** The id players know a combatant beside the map by (`TokenShare.besideAlias`); none for any other. */
+  besideAlias?(tokenId: string): string | undefined;
   /**
    * Which of the drawings and texts players are told are each player's own (`PlayerDrawings.mine`), for
    * every player who is told so now; none while players may not draw. Without it nobody is told.
@@ -146,7 +148,7 @@ export class MapLayerShare {
   private build(scene: FeedScene, out: FeedOut): void {
     const state: LayerState = this.store.getState();
     const source = this.ports.mapLayers();
-    if (source === null || !state.mapLoaded || state.isMapLoading) return;
+    if (source === null || !playable(state)) return;
     const { settings } = this.ports.atlas();
     out.send({ t: 'grid', scene: scene.id, grid: sharedGrid(source.grid()) });
     this.publishLiquids(scene.id, levelObjects(state).liquids, out);
@@ -157,6 +159,7 @@ export class MapLayerShare {
       bannerOff: settings.turnBanner === false, movesOnTurn: settings.movesOnTurn === true, dock: settings.initiativeDock ?? 'right',
       badge: (tokenId) => this.ports.badgeOf?.(tokenId) ?? null,
       tokenAlias: (tokenId) => this.ports.tokenAlias?.(tokenId),
+      besideAlias: (tokenId) => this.ports.besideAlias?.(tokenId),
       art: (path) => this.art.get(path),
     });
     out.send({ t: 'initiative', scene: scene.id, list });
@@ -178,13 +181,13 @@ export class MapLayerShare {
     const state: LayerState = this.store.getState();
     const source = this.ports.mapLayers();
     const map = state.mapPath;
-    if (this.feed.scene?.id !== sceneId || source === null || map === null || !state.mapLoaded || state.isMapLoading) return null;
+    if (this.feed.scene?.id !== sceneId || source === null || map === null || !playable(state)) return null;
     const listed = this.readablePins(state, source, this.fog.get(levelObjects(state).fog, levelMapKey(map, state)))?.find((pin) => pin.alias === alias);
     return listed === undefined ? null : { ...listed, map };
   }
 
   private readablePins(state: SceneState, source: MapLayerSource, fog: FogCoverage | null): ListedPin[] | null {
-    return this.pins.listed(state, { lit: this.feed.scene?.lit === true, fog, seen: (points) => source.pointsSeen(points, fog) });
+    return this.pins.listed(state, (points) => source.pointsSeen(points, fog));
   }
 
   /** Tells of the shown level's pins when they are not the ones last told of. */

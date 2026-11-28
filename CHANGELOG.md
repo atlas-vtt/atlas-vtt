@@ -2,6 +2,87 @@
 
 <!-- Generated from changelog/*.md. Run npm run changelog:generate. -->
 
+## 0.21.3 — Back in the Community Store
+
+2026-11-28
+
+### Fixed
+
+- Atlas passes Obsidian's automated plugin review again and is back in the Community Store
+
+## 0.21.2 — Sidekick polish
+
+2026-11-28
+
+### Improved
+
+**Sidekick**
+- The fight list looks more like the initiative tracker's compact view
+- Changing a Token's HP and finding it via the locate button in a statblock now works with your Sidekick
+- While a campaign is played, its world map shows faintly behind screens
+- Statblocks slide in, a key's options move from step to step, and panels look like your phone's own
+- Sidekick's panel in Atlas shows a bigger QR code, easier to scan from across the table
+- A new Sidekick key opens and closes the player view
+- Sidekick's QR code stays blurred until you click it, so it never shows on stream
+- Sound view: switched position of Levels and "Now playing" widgets so that on phones you don't accidentally changes volumes while swiping
+
+### Fixed
+
+- On Android phones and tablets, a button you tapped no longer stays highlighted
+- Sidekick: a tap while the screens slide no longer changes a level or presses a key
+- Initiative by cards: after a delayed combatant acts now, swapping two cards no longer gives the turn again to someone who already acted
+- Laser pointer and grid alignment: the mouse cursor no longer turns back into an arrow while you move it over the map
+
+### Atlas Online
+
+- A player whose token waits beside the map sees "You" on its initiative card and is told when it is their turn again
+
+## 0.21.1 — Sidekick fix
+
+2026-11-27
+
+### Fixed
+
+- Sidekick works with any free Atlas account, no Atlas Online access needed
+
+Thanks to my Patreon supporters Aaron, Aaron W Scott, Aiden Hatcher, Andrew, Anna B. Meyer, basilisk, Bradley Bell, Carl Corneil, Chris Del Gigante, Daniel Mensinga, Daria Ambrose, Deus Ex Minima, Dewwww, Dom Bosco, Eskil Bolsøy, George Young, Giodude, Hannes Pingel, Ionazh, James, Joe Wehr, Josh Zindler, Joshua Herrin, Justin Wright, Kevin Hait, Krangal, LittleBlueShyGuy, lmc, Markus Baumann, Michael Breuer, MrEhm, Nick, Pau Benazet Montobbio, SamDark, Scaradeus, ShonkyMapCo, Tim, Tim Roddick-Hull, Tobias Redlich, Venivici, Voider Elf, Xethgnur, z-lf and Zack Samuels. You mean everything to me :heart:
+
+Help me develop Atlas: https://www.patreon.com/cw/atlas_vtt
+
+## 0.21.0 — Sidekick
+
+2026-11-27
+
+### New
+
+**New Feature: Sidekick (Atlas Online)**
+- Your DM screen on a phone or tablet: a Stream Deck-style grid of keys, sound controls and the statblocks of your current map with initiative and rolls. Start it on the DM screen and scan the QR code
+
+### Fixed
+
+- Fixed bug where music would sometimes drops out while the Sound page was open
+- Scroll bars in the music list, the library and the asset manager work again on older Obsidian installs
+- Statblocks: counters on the DM screen and on hover cards update at once, and quick presses all count
+- After a graphics driver crash, maps, lighting, fog, token art and 3D dice come back by themselves instead of staying black or blank
+- Dice: numbers on coloured dice now have better contrast
+- Faint text such as hints, counts and placeholders is easier to read in every look
+- Medieval and Sci-fi looks: in source mode, only a bold word that opens a line uses the heading font
+- Table log: roll totals are readable with any accent colour
+- Appearance settings: dragging in the colour picker is smooth now
+- Stream Deck: Freeze, Curtain and handout keys now work at an online table without a player window
+- Initiative: removing the combatant whose turn it is passes the turn to the next one who can act
+- Initiative by cards: a combatant's menu now offers Delay Turn and Act Now
+
+### Atlas Online
+
+- Changes to settings such as Shared vision or remote mode reach players at once instead of up to a second later
+- Players see initiative grouped by sides on maps that use a game system preset you made
+- Character sheet on a phone: Bonus Actions no longer shows as an empty Actions section
+
+Thanks to my Patreon supporters Aaron, Aaron W Scott, Aiden Hatcher, Andrew, Anna B. Meyer, basilisk, Bradley Bell, Carl Corneil, Chris Del Gigante, Daniel Mensinga, Daria Ambrose, Deus Ex Minima, Dewwww, Dom Bosco, Eskil Bolsøy, George Young, Giodude, Hannes Pingel, Ionazh, James, Joe Wehr, Josh Zindler, Joshua Herrin, Justin Wright, Kevin Hait, Krangal, LittleBlueShyGuy, lmc, Markus Baumann, Michael Breuer, MrEhm, Nick, Pau Benazet Montobbio, SamDark, Scaradeus, ShonkyMapCo, Tim, Tim Roddick-Hull, Tobias Redlich, Venivici, Voider Elf, Xethgnur, z-lf and Zack Samuels. You mean everything to me :heart:
+
+Help me develop Atlas: https://www.patreon.com/cw/atlas_vtt
+
 ## 0.20.0 — Remote Control and Appearance Settings
 
 2026-11-25

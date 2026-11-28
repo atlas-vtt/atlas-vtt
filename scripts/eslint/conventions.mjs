@@ -161,6 +161,24 @@ export const CONVENTIONS = [
     good: ["import { mapTokens } from '../tokens/offMap';\nexport const tokensOf = (state: { objects: { tokens: Record<string, object> } }): object => mapTokens(state.objects);"],
   },
   {
+    name: 'players-hidden-tokens',
+    // The literal and pattern selectors catch `token['isHidden']`, `({ isHidden }) =>` and `const { isHidden } = token`.
+    selectors: ["MemberExpression[property.name='isHidden']", "MemberExpression[property.value='isHidden']", "ObjectPattern > Property[key.name='isHidden']", "ObjectPattern > Property[key.value='isHidden']"],
+    message: "Ask the players' perception (src/app/perception/): hiddenFromPlayers(token) for whether players may know of a token at all, PlayersPerception for what they see of it.",
+    why: 'What players may know of a hidden token is decided in one place, so a rule about hidden tokens changes there once and holds for every message the table sends.',
+    files: ['src/app/online/gm/**/*.{ts,tsx}'],
+    ignores: [TEST_HELPERS],
+    filename: 'src/app/online/gm/example.ts',
+    bad: [
+      "export const shown = (token: { isHidden?: boolean }): boolean => token.isHidden !== true;",
+      "export const owner = (token: { isHidden?: boolean } | undefined): boolean => token?.isHidden === true;",
+      "export const shown = (token: { isHidden?: boolean }): boolean => token['isHidden'] !== true;",
+      'export const shown = ({ isHidden }: { isHidden?: boolean }): boolean => isHidden !== true;',
+      'export function shown(token: { isHidden?: boolean }): boolean {\n  const { isHidden } = token;\n  return isHidden !== true;\n}',
+    ],
+    good: ["import { hiddenFromPlayers } from '../../perception/framePerception';\nexport const shown = (token: { isHidden?: boolean }): boolean => !hiddenFromPlayers(token);"],
+  },
+  {
     name: 'level-object-reads',
     // The pattern selector catches `const { objects } = state` and `({ objects }) =>`.
     selectors: ["MemberExpression[property.name='objects']", "ObjectPattern > Property[key.name='objects']"],
@@ -564,8 +582,8 @@ export const CONVENTIONS = [
     selectors: ["MemberExpression[property.name='subtle']"],
     message: 'Hash bytes with sha256, and a JSON value with hashJson (src/app/utils/hashing.ts).',
     why: 'Hashes are stored in vault files and compared between devices and windows, so one module makes their bytes and their hex.',
-    // assetIds signs with a key, which is no content hash. The protocol directory is changed as a whole, never file by file.
-    owners: ['src/app/utils/hashing.ts', 'src/app/online/gm/assets/assetIds.ts'],
+    // assetIds signs with a key and the GM screen's channel seals with keys, which is no content hash. The protocol directory is changed as a whole, never file by file.
+    owners: ['src/app/utils/hashing.ts', 'src/app/online/gm/assets/assetIds.ts', 'src/app/online/gmScreen/channel/channelKeys.ts'],
     ignores: ['src/app/online/protocol/**'],
     bad: ["export const digest = (bytes: Uint8Array<ArrayBuffer>): Promise<ArrayBuffer> => crypto.subtle.digest('SHA-256', bytes);"],
     good: ["import { sha256 } from './utils/hashing';\nexport const digest = (bytes: Uint8Array<ArrayBuffer>): Promise<string> => sha256(bytes);"],
@@ -591,6 +609,23 @@ export const CONVENTIONS = [
     good: [
       "import { revealInList } from './utils/scrollWithin';\nexport const reveal = (row: Element): void => revealInList(row);",
       "import { scrollWithin } from './utils/scrollWithin';\nexport const reveal = (list: HTMLElement, row: Element): void => scrollWithin(list, row, 'nearest');",
+    ],
+  },
+  {
+    name: 'directory-review-styles',
+    selectors: [
+      "CallExpression[callee.property.name='createEl'][arguments.0.value=/^(style|link)$/]",
+      "CallExpression[callee.property.name=/^setCss(Props|Styles)$/] > ObjectExpression.arguments > Property[key.type='Literal']:not([key.value=/^--/])",
+    ],
+    message: 'Style through a class in the SCSS and pass dynamic values as custom properties (`setCssProps({ \'--atlas-x\': value })`); a shadow root adopts a constructed stylesheet (src/app/ui/overlayScrollbars/OverlayScrollbar.ts).',
+    why: "Obsidian's directory review runs an older obsidianmd rule set than this repo's, which reports these even in a shadow root or with a dynamic value, and a release it reports is taken out of the community directory.",
+    bad: [
+      "export const motion = (root: ShadowRoot, css: string): HTMLStyleElement => root.createEl('style', { text: css });",
+      "export const tint = (el: HTMLElement, colour: string): void => el.setCssProps({ 'background-color': colour });",
+    ],
+    good: [
+      "export const tint = (el: HTMLElement, colour: string): void => el.setCssProps({ '--atlas-tint': colour });",
+      "export const probe = (el: HTMLElement): HTMLElement => el.createEl('span', { cls: 'atlas-look-probe' });",
     ],
   },
   {
