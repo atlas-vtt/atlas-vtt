@@ -9,6 +9,10 @@ import { scenePrefillFromMap } from '../utils/sceneCreation';
 import { diceRandom } from '../../../../services/offlineDiceInputs';
 import { runInBackground } from '../../../../utils/backgroundTask';
 import { MapScenes, latestSceneOn } from '../utils/mapScenes';
+import { getLoadedAtlasView, loadAtlasView } from '../../../../plugin/atlasLeaves';
+import { sceneBackground } from '../../../../services/sceneBackground';
+import { normalizeImagePath } from '../../../../utils/pathUtils';
+import { buildMapPyramid } from '../../../../pixi/mosaicCanvas/prebuildMosaicCanvas';
 
 export interface OpenAssetDeps {
   app: App;
@@ -19,20 +23,48 @@ export interface OpenAssetDeps {
   collectionId: string;
 }
 
-export type OpenAsset = (asset: AnyAsset, spawnCount: number) => Promise<void>;
+export type OpenAsset = (asset: AnyAsset, spawnCount: number, selectedIds?: readonly string[]) => Promise<void>;
+
+type SceneDeps = Omit<OpenAssetDeps, 'collectionId'>;
+
+/** The map file of a scene asset; null when the scene or its file is gone. */
+async function sceneFile(deps: SceneDeps, assetId: string): Promise<TFile | null> {
+  const serviceAsset = await deps.assetService?.getAssetById(assetId);
+  if (serviceAsset?.type !== 'scene' || !serviceAsset.data?.mapPath) return null;
+  const file = deps.app.vault.getAbstractFileByPath(serviceAsset.data.mapPath);
+  return file instanceof TFile ? file : null;
+}
 
 /**
  * Opens a scene in the current tab; the asset manager fades out while the scene loads behind it. False when the
  * scene or its map file is gone.
  */
-export async function openScene(deps: Omit<OpenAssetDeps, 'collectionId'>, assetId: string): Promise<boolean> {
-  const serviceAsset = await deps.assetService?.getAssetById(assetId);
-  if (serviceAsset?.type !== 'scene' || !serviceAsset.data?.mapPath) return false;
-  const file = deps.app.vault.getAbstractFileByPath(serviceAsset.data.mapPath);
-  if (!(file instanceof TFile)) return false;
+export async function openScene(deps: SceneDeps, assetId: string): Promise<boolean> {
+  const file = await sceneFile(deps, assetId);
+  if (!file) return false;
   deps.onClose();
   await deps.app.workspace.getLeaf(false).openFile(file);
   return true;
+}
+
+/**
+ * Opens several scenes as tabs behind the scene shown, which stays active; without an open map the first of them
+ * opens as `openScene` does. Their map images are then built one after another, so each opens quickly later.
+ */
+export async function openScenes(deps: SceneDeps, assetIds: readonly string[]): Promise<void> {
+  const files = (await Promise.all(assetIds.map((id) => sceneFile(deps, id)))).filter((file): file is TFile => file !== null);
+  const [first] = files;
+  if (!first) return;
+  deps.onClose();
+  let view = await loadAtlasView(deps.app);
+  if (!view) {
+    await deps.app.workspace.getLeaf(false).openFile(first);
+    view = getLoadedAtlasView(deps.app);
+  }
+  for (const file of view?.openInBackground(files) ?? []) {
+    const background = await sceneBackground(deps.app, file.path);
+    if (background) await buildMapPyramid(deps.app, normalizeImagePath(background)).catch((error: unknown) => console.debug(`[Atlas] The map of ${file.path} was not built ahead`, error));
+  }
 }
 
 /**
@@ -61,7 +93,7 @@ export function useOpenAsset(deps: OpenAssetDeps, tab: Tab): OpenAsset {
     if (tab === 'maps' && assetService) runInBackground(MapScenes.forApp(app).read(assetService, collectionId), 'Reading the scenes of the maps');
   }, [app, assetService, collectionId, tab]);
 
-  return useStableCallback(async (asset: AnyAsset, spawnCount: number): Promise<void> => {
+  return useStableCallback(async (asset: AnyAsset, spawnCount: number, selectedIds?: readonly string[]): Promise<void> => {
     const spawnCtx: SpawnContext = {
       app: deps.app, view: deps.view, assetService: deps.assetService, random: diceRandom,
     };
@@ -74,7 +106,8 @@ export function useOpenAsset(deps: OpenAssetDeps, tab: Tab): OpenAsset {
         await spawnAndClose(spawnCtx, deps.onClose, (ctx) => spawnTokenAsset(ctx, asset, Math.max(1, spawnCount), placement));
         return;
       case 'scenes':
-        await openScene(deps, asset.id);
+        // A selected card opens the whole selection, behind the scene shown
+        await (selectedIds && selectedIds.length > 1 && selectedIds.includes(asset.id) ? openScenes(deps, selectedIds) : openScene(deps, asset.id));
         return;
       case 'encounters':
         await spawnAndClose(spawnCtx, deps.onClose, (ctx) => spawnEncounterTokens(ctx, asset, placement));
