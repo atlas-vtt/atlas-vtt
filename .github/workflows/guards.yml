@@ -2,8 +2,12 @@ name: Guards
 
 # Makes a pull request from a fork loud when it raises a baseline or a budget
 # or changes a check, until the maintainer has looked at it and labelled it
-# `guards-ok`. It runs on `pull_request_target`, so this file and the script
-# come from the base branch and the pull request can edit neither. It must
+# `guards-ok`. It runs on `pull_request_target`, so the pull request can edit
+# neither this file nor the script. GitHub reads this file from the default
+# branch (`main`) whatever the pull request targets and starts the job on
+# `main` too, so the job checks out the base branch for the script and
+# compares against the merge commit's first parent: against `main`, a pull
+# request into `beta` carries every change `beta` has over `main`. It must
 # never check out, install or run anything of the pull request: the merge
 # commit is fetched as data and only read through git.
 
@@ -23,6 +27,7 @@ jobs:
       - name: Checkout the base branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.pull_request.base.ref }}
           persist-credentials: false
 
       - name: Setup Node
@@ -43,5 +48,6 @@ jobs:
             exit 0
           fi
           [ "$found" -eq 0 ] || exit "$found"
-          git fetch --depth=1 origin "$merge_ref"
-          node scripts/check-guards.mjs --base HEAD --head FETCH_HEAD --strict
+          # Depth 2 brings the merge commit's parents: the first is the base commit it merges into.
+          git fetch --depth=2 origin "$merge_ref"
+          node scripts/check-guards.mjs --base FETCH_HEAD^1 --head FETCH_HEAD --strict
