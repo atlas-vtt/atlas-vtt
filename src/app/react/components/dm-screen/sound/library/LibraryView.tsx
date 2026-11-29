@@ -17,7 +17,7 @@ import { useMoods, useSoundValue, useStoredSounds, useStoreValue } from '../useS
 import { moodsMatching } from '../moodSearch';
 import { LibraryHead } from './LibraryHead';
 import { LibraryRail } from './LibraryRail';
-import { rowsWithTags, searchRows, shelfOf, type LibraryRow, type RootShelf } from './rowModel';
+import { rowsWithTags, searchRows, shelfOf, untaggedRows, type LibraryRow, type RootShelf } from './rowModel';
 import { LibraryRows } from './LibraryRows';
 import { MusicPacksButton, StarterPackButton } from './PackOffers';
 import { useHeldInMix, useLibraryVersion } from './useLibrary';
@@ -125,7 +125,9 @@ export function LibraryView({ query, onQuery: setQuery, railSlot }: LibraryViewP
   // A tag selected that no track has any more selects nothing.
   const selected = useMemo(() => shelf.tags.filter((tag) => place.tags.some((name) => tagKey(name) === tag.key)), [place.tags, shelf.tags]);
   const selectedKeys = useMemo(() => new Set(selected.map((tag) => tag.key)), [selected]);
-  const listed = useMemo(() => rowsWithTags(shelf.rows, [...selectedKeys]), [selectedKeys, shelf.rows]);
+  // Untagged chosen where every track has a tag by now selects nothing either.
+  const untagged = place.untagged && shelf.untagged > 0;
+  const listed = useMemo(() => (untagged ? untaggedRows(shelf.rows) : rowsWithTags(shelf.rows, [...selectedKeys])), [untagged, selectedKeys, shelf.rows]);
   const found = useMemo<readonly LibraryRow[] | null>(() => (searching === '' ? null : searchRows(library.search(searching), (kind) => t(kind === 'music' ? 'audio.music' : 'audio.ambience'))), [library, searching, version]);
   // The one search narrows the moods beside the library too (by name, or by a sound they hold).
   const foundMoods = useMemo(() => moodsMatching(moods, searching, director), [moods, searching, director, version]);
@@ -153,12 +155,20 @@ export function LibraryView({ query, onQuery: setQuery, railSlot }: LibraryViewP
     library.place.show(kind, kind === place.kind ? toggledTag(selected.map(({ name }) => name), tag) : [tag]);
   });
 
-  // A portal keeps the rail in this tree: its keys and drops still reach the handlers below.
+  // The root the rail shows as open; none while a search spans every root.
   const railKind = searching === '' ? place.kind : null;
+
+  // A press on Untagged where the rail shows it pressed shows the whole root again; anywhere else it shows the untagged.
+  const pressUntagged = useStableCallback((kind: SoundKind): void => {
+    if (kind === railKind && untagged) library.place.show(kind);
+    else library.place.showUntagged(kind);
+  });
+
+  // A portal keeps the rail in this tree: its keys and drops still reach the handlers below.
   // Kept while what it shows stands: typing in the search renders no tag of it.
   const rail = useMemo(
-    () => <LibraryRail library={library} director={director} actions={actions} shelves={shelves} kind={railKind} selected={selectedKeys} onRoot={showRoot} onTag={pressTag} />,
-    [library, director, actions, shelves, railKind, selectedKeys, showRoot, pressTag, version],
+    () => <LibraryRail library={library} director={director} actions={actions} shelves={shelves} kind={railKind} selected={selectedKeys} untagged={untagged} onRoot={showRoot} onTag={pressTag} onUntagged={pressUntagged} />,
+    [library, director, actions, shelves, railKind, selectedKeys, untagged, showRoot, pressTag, pressUntagged, version],
   );
 
   const noRoots = library.rootOf('music').status === 'unlinked' && library.rootOf('ambience').status === 'unlinked';
@@ -199,7 +209,7 @@ export function LibraryView({ query, onQuery: setQuery, railSlot }: LibraryViewP
     >
       {railSlot ? createPortal(rail, railSlot) : rail}
       <div className="atlas-sound-lib__main">
-        <LibraryHead library={library} actions={actions} kind={place.kind} rows={rows} scope={found ? 'results' : selected.length > 0 ? 'tagged' : 'all'} query={query} onQuery={setQuery} shuffle={shuffle} first={playFirst} />
+        <LibraryHead library={library} actions={actions} kind={place.kind} rows={rows} scope={found ? 'results' : untagged ? 'untagged' : selected.length > 0 ? 'tagged' : 'all'} query={query} onQuery={setQuery} shuffle={shuffle} first={playFirst} />
         <LibraryRows
           rows={rows}
           sort={order.sort}
