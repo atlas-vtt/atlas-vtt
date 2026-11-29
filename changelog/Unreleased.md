@@ -1,3 +1,7 @@
+## New
+
+- The Sound library lists Untagged under Music and Ambience while tracks there have no tag: click it to see only those, so newly imported sounds are found and tagged without going through the whole list
+
 ## Improved
 
 - One popover stands open on the map at a time: opening the popover of stairs or of an opening closes the popover of a light, a zone or a measurement, and the other way round

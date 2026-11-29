@@ -192,7 +192,9 @@ $root-more-inset: (40px - 28px) * 0.5;
   }
 }
 
-.atlas-sound-lib .atlas-sound-lib__tag {
+// Untagged stands among a root's tags and looks as they do, without being one.
+.atlas-sound-lib .atlas-sound-lib__tag,
+.atlas-sound-lib .atlas-sound-lib__untagged {
   display: flex;
   align-items: center;
   // Obsidian centres what a button holds.
@@ -237,7 +239,8 @@ $root-more-inset: (40px - 28px) * 0.5;
   gap: $spacing-xs;
 }
 
-.atlas-sound-lib .atlas-sound-lib__tag--selected {
+.atlas-sound-lib .atlas-sound-lib__tag--selected,
+.atlas-sound-lib .atlas-sound-lib__untagged--selected {
   // As the asset manager's selected tag.
   background: color-mix(in oklch, var(--interactive-accent) 14%, transparent);
   color: var(--atlas-sound-accent-text);
