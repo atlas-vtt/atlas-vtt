@@ -37,6 +37,7 @@ const steps = [
   ['scripts/check-boundaries.mjs'],
   [TSC, '-p', 'tsconfig.shared.json'],
   ['scripts/check-file-sizes.mjs'],
+  ['scripts/check-case-clashes.mjs'],
   ['scripts/check-doc-refs.mjs'],
   ['scripts/check-guards.mjs', '--base', base.commit],
 ].filter(Boolean);
