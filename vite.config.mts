@@ -7,6 +7,7 @@ import { desktopDependencies } from './vite/desktop-dependencies.mts';
 import { changelog } from './vite/changelog.mts';
 import { localePack } from './vite/locale-pack.mts';
 import { lazyInlineWorkers } from './vite/lazy-inline-workers.mts';
+import { legalCommentsOnce } from './vite/legal-comments-once.mts';
 
 const isProduction = process.env.NODE_ENV === 'production';
 const copyToTestVault = process.env.COPY_ON_CHANGE === 'true';
@@ -107,6 +108,7 @@ export default defineConfig({
     desktopDependencies(),
     localePack(),
     lazyInlineWorkers(),
+    legalCommentsOnce(),
     react(), // Enable React support
     copyFilesPlugin() // Add our custom plugin
   ],
