@@ -11,5 +11,6 @@ export const notice: Translation = {
   'notice.textsLeftOut': 'Cette carte a plus de {count} textes. Seuls les {count} premiers sont affichés.',
   'notice.restartForAtlas': 'Une version antérieure d\'Atlas est encore chargée. Redémarrez Obsidian pour charger celle-ci.',
   'notice.systemTooOld': 'Le système de cet appareil est trop ancien pour Atlas.',
-  'notice.settingsUnread': 'Atlas n\'a pas pu lire son fichier de paramètres et utilise pour l\'instant les paramètres par défaut. Pour protéger le fichier, Atlas n\'enregistre aucun paramètre avant le redémarrage d\'Obsidian.',
+  'notice.settingsUnread': 'Atlas n\'a pas pu lire son fichier de paramètres et utilise pour l\'instant les paramètres par défaut. Pour protéger le fichier, Atlas n\'enregistre aucun paramètre tant qu\'il ne peut pas le relire.',
+  'notice.settingsBroken': 'Atlas n\'a pas pu lire ses paramètres et en a gardé une copie sous {path} ; vos paramètres repartent de zéro.',
 };

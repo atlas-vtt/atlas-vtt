@@ -3,9 +3,8 @@ import type { LegacyPlayerBars } from '../resources/playerVisibilityMigration';
 import { availableHotkeys, canShareHotkey, type MapHotkeyId, type MapHotkeys } from '../keyboard/mapHotkeys';
 import { hotkeyOrigin, resolveHotkeys, withHotkey, type HotkeyOrigin } from '../keyboard/hotkeyOverrides';
 import { TUTORIAL_IDS, type TutorialId } from './atlasSettings';
-import { asLoaded, keptOnArrival, readSettingsFile, UNREAD } from './preferences/settingsFile';
+import { asLoaded, keptOnArrival, readSettingsFile } from './preferences/settingsFile';
 import { showNotice } from '../ui/notice';
-import { t } from '../i18n';
 import { isRecord } from '../utils/guards';
 import { DEVICE_PREFERENCES, deviceStorage, readDevice, writeDevice } from './deviceSettings';
 import { readGpuFacts } from './gpuFacts';
@@ -93,10 +92,10 @@ export class SettingsService {
   private async loadSettings(onlyRecords = false): Promise<boolean> {
     // A failed migration is reported by the plugin's startup; settings still load.
     await this.storageReady.catch(() => undefined);
-    const loaded = await readSettingsFile(this.data);
+    const { data: loaded, unread, notice } = await readSettingsFile(this.data, !onlyRecords);
     if (onlyRecords && !isRecord(loaded)) return false;
-    this.unread = loaded === UNREAD;
-    if (this.unread) showNotice(t('notice.settingsUnread'), 0);
+    this.unread = unread;
+    if (notice) showNotice(notice, 0);
     this.stored = isRecord(loaded) ? asLoaded(loaded) : {};
     this.saved = structuredClone(this.stored);
     return true;

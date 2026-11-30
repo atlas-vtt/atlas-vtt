@@ -231,7 +231,7 @@ export default class AtlasVTTPlugin extends Plugin {
     registerPlayerTokens(this, campaignPlayers, campaignsRead);
     // The vault's dice sets are vault files too; collections and templates pick from them.
     void DiceSetFiles.open(this.app).load().catch((error: unknown) => console.error('[Atlas] Reading the dice sets failed:', error));
-    const data = pluginDataStore(this, () => this.app.vault.adapter.exists(normalizePath(`${this.manifest.dir ?? ''}/data.json`)));
+    const data = pluginDataStore(this, this.app.vault.adapter, normalizePath(`${this.manifest.dir ?? ''}/data.json`));
     // Settings carried over even when the data file migration failed, so they are not lost to the defaults.
     const settingsReady = storageReady.catch(() => undefined).then(async () => {
       await presetFiles.load();

@@ -1,4 +1,5 @@
 import { overDefault } from '../atlasSettings';
+import { t } from '../../i18n';
 import { PREFERENCES } from './preferences';
 import { sameValue, type AnyPreferenceRow, type PreferenceRow, type StoredChange, type StoredEntries } from './preferenceRow';
 
@@ -7,16 +8,40 @@ const NOT_PREFERENCES = ['navigation', 'systemPresets'];
 
 const ROWS: readonly AnyPreferenceRow[] = Object.values(PREFERENCES);
 
-/** What `readSettingsFile` returns for a file that is there and could not be read. */
-export const UNREAD = Symbol('unread settings file');
+/** A data file that reads but holds no JSON: empty, or cut off by a crash or a sync conflict. */
+export class BrokenSettingsFile extends Error {
+  constructor(readonly keepCopy: () => Promise<string>) {
+    super('The plugin data file holds no JSON');
+    this.name = 'BrokenSettingsFile';
+  }
+}
 
-/** The plugin's data as read (null for none, a first run's), or `UNREAD`. */
-export async function readSettingsFile(data: { loadData(): Promise<unknown> } | null): Promise<unknown> {
+export interface SettingsFileRead {
+  /** The plugin's data; null for none, a first run's or a broken file's that was kept aside. */
+  readonly data: unknown;
+  /** The file is there and could not be read: a save would write the defaults over settings never read. */
+  readonly unread: boolean;
+  /** What the GM is told about the file, if anything. */
+  readonly notice: string | null;
+}
+
+/**
+ * Reads the plugin's data. A broken file is copied aside when `keepBroken` is set, and the settings
+ * then start fresh; a file that cannot be read, or whose copy cannot be written, is left alone.
+ */
+export async function readSettingsFile(data: { loadData(): Promise<unknown> } | null, keepBroken: boolean): Promise<SettingsFileRead> {
   try {
-    return data ? await data.loadData() : null;
+    return { data: data ? await data.loadData() : null, unread: false, notice: null };
   } catch (error) {
     console.error('[SettingsService] Failed to read settings:', error);
-    return UNREAD;
+    if (keepBroken && error instanceof BrokenSettingsFile) {
+      try {
+        return { data: null, unread: false, notice: t('notice.settingsBroken', { path: await error.keepCopy() }) };
+      } catch (copyError) {
+        console.error('[SettingsService] Failed to keep a copy of the settings file:', copyError);
+      }
+    }
+    return { data: null, unread: true, notice: t('notice.settingsUnread') };
   }
 }
 
