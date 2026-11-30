@@ -1,5 +1,5 @@
 import React, { useId, useMemo } from 'react';
-import { IVY_LEAF_CENTRE, IVY_LEAF_DETAILS, IVY_LEAF_OUTLINE, IVY_LEAF_STROKE, IVY_LEAF_TRANSFORM } from './ivyLeaf';
+import { IVY_LEAF_CENTRE, IVY_LEAF_DETAILS, IVY_LEAF_OUTLINE, IVY_LEAF_STROKE, IVY_LEAF_TRANSFORM } from './ivyLeafDrawing';
 import { ivyPalette } from './ivyPaint';
 
 /** Half the swatch's side in the drawing's coordinates: the leaf, turned, and room for the chosen one's outline. */

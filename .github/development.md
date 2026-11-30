@@ -158,12 +158,13 @@ could be filled again without the guard seeing a rise.
 
 `npm run check` is the loop while working: typecheck, both lints on the files
 changed since the branch left `beta`, the unit tests those changes reach, then
-boundaries, file sizes, documentation references and the guards. It prints
+boundaries, file sizes, names that differ only in case, documentation
+references and the guards. It prints
 each command, stops at the first that fails, skips the tests with
 `npm run check -- --no-tests` and takes another base from `ATLAS_BASE`.
 `npm run verify` is the whole gate before a pull request: typecheck, both lints,
-release notes, boundaries, file sizes, documentation references and the unit
-suite.
+release notes, boundaries, file sizes, names that differ only in case,
+documentation references and the unit suite.
 
 ### Workflow conventions
 
