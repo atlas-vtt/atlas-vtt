@@ -3,7 +3,7 @@ import { t } from '../../../i18n';
 import type { CountersBlock, TemplateField } from '../../model/templateTypes';
 import { shownCounterRows, withCounterAdded } from '../../values/counterValues';
 import { focusStaysIn } from './focusWithin';
-import { writeCounters } from './PaneCounters';
+import { writeCounters } from './counterWrites';
 import { usePaneEdit } from './paneEditContext';
 
 export function CounterInlineEditor({ block, field }: { block: CountersBlock; field: TemplateField }): React.JSX.Element {
@@ -73,7 +73,7 @@ export function CounterInlineEditor({ block, field }: { block: CountersBlock; fi
       }}>
       <label>
         <span>{t('statblock.counterName')}</span>
-        <input ref={nameInput} className="atlas-sb-pane-input" value={name} aria-invalid={invalid && !name.trim() ? true : undefined}
+        <input ref={nameInput} className="atlas-sb-counter__max-input" value={name} aria-invalid={invalid && !name.trim() ? true : undefined}
           onChange={(event) => { const value = event.currentTarget.value; draft.current.name = value; setName(value); }} />
         {invalid && !name.trim() && <span role="alert">{t('common.valueEmpty')}</span>}
       </label>

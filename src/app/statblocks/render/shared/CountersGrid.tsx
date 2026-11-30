@@ -26,6 +26,8 @@ interface CountersGridProps {
   counters: readonly ShownCounter[];
   /** Unset: the counts are only shown, without buttons. */
   controls?: CounterControls | undefined;
+  /** Content placed after the counters, such as a new counter's editor. */
+  editor?: React.ReactNode;
 }
 
 function buttonProps(action: (() => void) | undefined): Pick<React.ButtonHTMLAttributes<HTMLButtonElement>, 'type' | 'disabled' | 'tabIndex' | 'onClick'> {
@@ -34,10 +36,12 @@ function buttonProps(action: (() => void) | undefined): Pick<React.ButtonHTMLAtt
 
 interface CounterMaxInputProps extends ShownCounter {
   onCommit: (index: number, max: number) => void;
+  onClose: () => void;
+  onInvalid: () => void;
+  inputRef: React.RefObject<HTMLInputElement | null>;
 }
 
-function CounterMaxInput({ row, index, onCommit }: CounterMaxInputProps): React.JSX.Element {
-  const inputRef = useRef<HTMLInputElement>(null);
+function CounterMaxInput({ row, index, onCommit, onClose, onInvalid, inputRef }: CounterMaxInputProps): React.JSX.Element {
   const focused = useRef(false);
   const skipCommit = useRef(false);
   const [draft, setDraft] = useState(String(row.max));
@@ -58,6 +62,7 @@ function CounterMaxInput({ row, index, onCommit }: CounterMaxInputProps): React.
     const max = input.valueAsNumber;
     if (!input.validity.valid || !Number.isSafeInteger(max)) {
       setInvalid(true);
+      onInvalid();
       return;
     }
     setInvalid(false);
@@ -86,11 +91,9 @@ function CounterMaxInput({ row, index, onCommit }: CounterMaxInputProps): React.
         }}
         onBlur={(event) => {
           focused.current = false;
-          if (skipCommit.current) {
-            skipCommit.current = false;
-            return;
-          }
-          commit(event.currentTarget);
+          if (!skipCommit.current) commit(event.currentTarget);
+          skipCommit.current = false;
+          onClose();
         }}
         onKeyDown={(event) => {
           if (event.key === 'Enter') {
@@ -156,19 +159,22 @@ function Count({ row, index, controls }: ShownCounter & { controls: CounterContr
 }
 
 function CounterCell({ row, index, controls }: ShownCounter & { controls: CounterControls | undefined }): React.JSX.Element {
-  const [configMode, setConfigMode] = useState(false)
-
-  const handleCommit = (index: number, max: number): void => {
-    setConfigMode(false)
-    if (controls?.setMax) controls?.setMax(index, max)
-  }
+  const [configMode, setConfigMode] = useState(false);
+  const [invalidMax, setInvalidMax] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   return (
     <span className="atlas-sb-counter">
       <div className='atlas-sb-counter__header'>
         <span className="atlas-sb-counter__name">{row.name}</span>
         {controls?.setMax && (
-          <button type="button" className="atlas-sb-counter__settings" onClick={() => setConfigMode((previous) => !previous)}>
+          <button type="button" className="atlas-sb-counter__settings"
+            onMouseDown={(event) => { if (configMode) event.preventDefault(); }}
+            onClick={() => {
+              if (configMode) inputRef.current?.blur();
+              else setInvalidMax(false);
+              setConfigMode(!configMode);
+            }}>
             <Settings />
           </button>
         )}
@@ -179,9 +185,11 @@ function CounterCell({ row, index, controls }: ShownCounter & { controls: Counte
           ? <Count row={row} index={index} controls={controls} />
           : <Pips row={row} index={index} controls={controls} />
       ) : (
-        controls?.setMax && <CounterMaxInput row={row} index={index} onCommit={handleCommit} />
+        controls?.setMax && <CounterMaxInput row={row} index={index} onCommit={controls.setMax} inputRef={inputRef}
+          onClose={() => setConfigMode(false)} onInvalid={() => setInvalidMax(true)} />
       )}
 
+      {invalidMax && <span role="alert">{t('statblock.counterMaxInvalid')}</span>}
       {controls?.after?.({ row, index })}
     </span>
   );
@@ -192,13 +200,14 @@ function CounterCell({ row, index, controls }: ShownCounter & { controls: Counte
  * ◇ used), or over its count with − and + where it has more uses than pips fit.
  * A read-only card draws the counts alone.
  */
-export function CountersGrid({ counters, controls }: CountersGridProps): React.JSX.Element {
+export function CountersGrid({ counters, controls, editor }: CountersGridProps): React.JSX.Element {
   return (
     <span className="atlas-sb-counters__body">
       <span className="atlas-sb-counters__cells">
         {counters.map((shown) => (
           <CounterCell key={shown.index} {...shown} controls={controls} />
         ))}
+        {editor}
       </span>
     </span>
   );

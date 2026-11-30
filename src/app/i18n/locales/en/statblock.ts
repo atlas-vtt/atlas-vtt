@@ -12,7 +12,7 @@ export const statblock = {
   'statblock.counterMax': 'Maximum uses for {name}',
   'statblock.counterMaxInvalid': 'Enter a whole number of at least 1.',
   'statblock.counterMaxLabel': 'Max',
-  'statblock.counterName': 'Counter name',
+  'statblock.counterName': 'Name',
   'statblock.counterMoveDown': 'Move {name} down',
   'statblock.counterMoveUp': 'Move {name} up',
   'statblock.counterRegain': 'Uses {name} regains',
