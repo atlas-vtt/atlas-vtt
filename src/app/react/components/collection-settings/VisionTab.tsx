@@ -27,11 +27,13 @@ interface VisionTabProps {
   onChange: (vision: TokenVisionDefaults | undefined) => void;
   /** The senses of the collection: its own, else those of its game system. */
   senses: readonly SenseDefinition[];
-  /** The whole list after the GM added, changed or deleted a sense of the collection's own. */
+  /** The senses of the collection's game system, which the GM may remove and restore. */
+  systemSenses: readonly SenseDefinition[];
+  /** The whole list after the GM added, changed or removed a sense. */
   onSensesChange: (senses: readonly SenseDefinition[]) => void;
 }
 
-export function VisionTab({ gridDefaults, vision, onChange, senses, onSensesChange }: VisionTabProps): React.ReactElement {
+export function VisionTab({ gridDefaults, vision, onChange, senses, systemSenses, onSensesChange }: VisionTabProps): React.ReactElement {
   const [form, setForm] = useState<VisionDefaultsForm>(() => visionDefaultsForm(vision, senses));
   // The default this form shows; it differs from `vision` only when the draft changed it from outside, e.g. loaded after mount.
   const [shown, setShown] = useState(vision);
@@ -80,7 +82,7 @@ export function VisionTab({ gridDefaults, vision, onChange, senses, onSensesChan
         unit={unit}
         emptyText={t('senses.emptyDefaults')}
       />
-      <SenseDefinitionList senses={senses} unit={unit} onChange={onSensesChange} onDelete={dropDefault} />
+      <SenseDefinitionList senses={senses} systemSenses={systemSenses} unit={unit} onChange={onSensesChange} onDelete={dropDefault} />
     </>
   );
 }
