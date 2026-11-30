@@ -7,7 +7,7 @@
 - Sounds on the map follow the scene again while a token is selected: a moved, new or removed sound, a wall, a door, a dropped token and undo are heard at once, and so is the last of several quick changes
 - While Atlas builds the lighting again after the graphics card was reset, players at an online table are no longer sent tokens the lit scene hides from them, and rolls in the player window no longer name them
 - Entering Table mode ends Position floor: the table no longer sees the see-through copy of the other floor, and a finger dragged across the map no longer moves the floor
-- When Atlas can't read its settings file, it no longer overwrites your settings with the defaults: it saves nothing until it can read the file again, and a damaged file is moved aside, next to where it was, before your settings start fresh
+- Atlas no longer overwrites your settings when it can't read its settings file; a damaged file is moved aside instead
 - With "Show toolbar on hover" on, the map tour shows the toolbar while it points at it instead of an empty frame
 - Right-click an image in a note in Reading view to show it on the player view, as in Live Preview
 - A game system's built-in senses, like Darkvision, can now be removed from a collection and restored later
