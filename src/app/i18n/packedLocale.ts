@@ -5,9 +5,12 @@ import type { Message, Translation } from './types';
 /** Stands in a packed table where the language has no text for the key: a text is a string or its plural forms, never a number. */
 export const MISSING = 0;
 
-/** A language's texts without their keys: `values[i]` belongs to the i-th key of the source table. */
+/**
+ * A language's texts without their keys: `values[i]` belongs to the i-th key of the source table. A text the
+ * table already holds at an earlier position stands there as that position plus one, so it is written once.
+ */
 interface PackedLocale {
-  readonly values: ReadonlyArray<Message | typeof MISSING>;
+  readonly values: ReadonlyArray<Message | number>;
   /** The texts under keys the source table lacks. */
   readonly extra?: Readonly<Record<string, Message>>;
 }
@@ -36,7 +39,16 @@ function packTable(code: string, table: Translation, keys: readonly string[], kn
     if (!isMessage(value)) throw new Error(`${code}: "${key}" is neither a text nor its plural forms, so the language cannot be packed`);
     texts.set(key, value);
   }
-  const values = keys.map((key) => texts.get(key) ?? MISSING);
+  const first = new Map<string, number>();
+  const values = keys.map((key, index) => {
+    const text = texts.get(key);
+    if (text === undefined) return MISSING;
+    if (typeof text !== 'string') return text;
+    const earlier = first.get(text);
+    if (earlier === undefined) first.set(text, index);
+    else if (String(earlier + 1).length < JSON.stringify(text).length) return earlier + 1;
+    return text;
+  });
   const extra = Object.fromEntries([...texts].filter(([key]) => !known.has(key)));
   return Object.keys(extra).length > 0 ? { values, extra } : { values };
 }
@@ -61,7 +73,14 @@ function unpackTable(packed: PackedLocale, keys: readonly string[]): Translation
   const texts: Array<[string, Message]> = [];
   packed.values.forEach((value, index) => {
     const key = keys[index];
-    if (key !== undefined && value !== MISSING) texts.push([key, value]);
+    if (key === undefined || value === MISSING) return;
+    if (typeof value !== 'number') {
+      texts.push([key, value]);
+      return;
+    }
+    const earlier = packed.values[value - 1];
+    if (typeof earlier !== 'string') throw new Error(`The packed text of "${key}" names position ${value}, which holds no text`);
+    texts.push([key, earlier]);
   });
   return Object.fromEntries([...texts, ...Object.entries(packed.extra ?? {})]);
 }

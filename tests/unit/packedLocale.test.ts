@@ -62,6 +62,48 @@ describe('packed languages', () => {
     expect(Object.keys(unpacked)).toEqual(['a.one', 'b.last']);
   });
 
+  it('writes a text a language repeats once, and gives it back under every key that holds it', () => {
+    const repeated = table({ 'a.one': 'Gleich', 'b.long': 'Gleich', 'b.last': 'Gleich', 'a.count': { other: 'Gleich' } });
+
+    const packed = packLocales({ en: source, xx: repeated }, 'en');
+    const unpacked = unpackLocales(source, stored(packed)).xx ?? {};
+
+    expect(packed.languages[1]?.[1]?.values).toEqual(['Gleich', { other: 'Gleich' }, 1, 1]);
+    expect(unpacked).toEqual(repeated);
+    expect(Object.keys(unpacked)).toEqual(['a.one', 'a.count', 'b.long', 'b.last']);
+  });
+
+  it('writes a repeated text out again where naming its position would take more room', () => {
+    const keys = Array.from({ length: 1001 }, (_, index) => `k.${index}`);
+    const wide = table(Object.fromEntries(keys.map((key) => [key, key])));
+    const texts = table(Object.fromEntries(keys.map((key, index) => [key, index >= 999 ? 'a' : `t${index}`])));
+
+    const packed = stored(packLocales({ en: wide, xx: texts }, 'en'));
+
+    expect(packed.languages[1]?.[1]?.values.slice(-2)).toEqual(['a', 'a']);
+    expect(unpackLocales(wide, packed).xx).toEqual(texts);
+  });
+
+  it('refuses a packed text that names a position without a text, rather than show a wrong one', () => {
+    const packed = stored(packLocales({ en: source, xx: table({ 'a.one': 'Eins' }) }, 'en'));
+    const broken: PackedLocales = { ...packed, languages: [['xx', { values: ['Eins', MISSING, 2, 9] }]] };
+
+    expect(() => unpackLocales(source, broken)).toThrow('The packed text of "b.long" names position 2, which holds no text');
+  });
+
+  it('writes a text of Atlas\' languages out again only where naming its first position would take as much room', () => {
+    for (const [code, language] of packLocales(TRANSLATIONS, 'en').languages) {
+      const first = new Map<string, number>();
+      (language?.values ?? []).forEach((value, index) => {
+        if (typeof value !== 'string') return;
+        const earlier = first.get(value);
+        if (earlier === undefined) first.set(value, index);
+        else expect(String(earlier + 1).length, `${code}: ${value}`).toBeGreaterThanOrEqual(JSON.stringify(value).length);
+      });
+      expect((language?.values ?? []).some((value) => typeof value === 'number' && value !== MISSING), code).toBe(language !== null);
+    }
+  });
+
   it('keeps plural forms, each language with its own categories', () => {
     const forms = { one: '{count} вещь', few: '{count} вещи', many: '{count} вещей', other: '{count} вещи' };
 
