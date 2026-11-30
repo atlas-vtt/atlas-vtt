@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BUILT_IN_SYSTEM_PRESETS } from '../../src/app/gameSystems/builtInPresets';
-import { newSense } from '../../src/app/gameSystems/senseEditing';
+import { newSense, withSystemSenses } from '../../src/app/gameSystems/senseEditing';
 import { senseWithRole } from '../../src/app/gameSystems/senseRules';
 import { GENERIC_SENSES } from '../../src/app/gameSystems/senses/generic';
 import { ATLAS_VIEW_TYPE } from '../../src/app/atlasViewType';
@@ -12,6 +12,7 @@ import { getHistoryStore } from '../../src/app/stores/history';
 import type { TokenEntity } from '../../src/app/types';
 import type { CollectionSettings } from '../../src/app/types/collectionSettingsTypes';
 import type { TokenVision } from '../../src/app/types/lightingTypes';
+import { resolveSenses, tokenSenses } from '../../src/app/vision/tokenSenses';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
 
 const SCENE = 'atlas-vtt/collections/heist/scenes/Vault.atlasmap';
@@ -104,6 +105,17 @@ describe('removeUndefinedSenses', () => {
     const { app, files } = vault({ systemPresetId: BUILT_IN_SYSTEM_PRESETS.find((preset) => preset.name === 'Pathfinder 2e')!.id });
     await removeUndefinedSenses(app as never, 'heist', BUILT_IN_SYSTEM_PRESETS);
     expect(visionsIn(files.get(SCENE)!)).toEqual({ a: { enabled: true }, b: { enabled: true } });
+  });
+
+  it('keeps a sense the game system ships on the tokens while the GM has it removed, and it works again once restored', async () => {
+    const removed = [...dnd5e.rules.senses!.filter((sense) => sense.id !== darkvision), witchSight];
+    const { app, files } = vault({ systemPresetId: dnd5e.id, senses: removed });
+    await removeUndefinedSenses(app as never, 'heist', BUILT_IN_SYSTEM_PRESETS);
+    const vision = visionsIn(files.get(SCENE)!).a;
+    expect(vision).toEqual({ enabled: true, senses: [{ id: darkvision, range: 60 }] });
+    expect(resolveSenses(tokenSenses(vision, removed), removed)).toEqual([]);
+    const restored = withSystemSenses(removed, dnd5e.rules.senses!);
+    expect(resolveSenses(tokenSenses(vision, restored), restored).map((sense) => [sense.definition.id, sense.range])).toEqual([[darkvision, 60]]);
   });
 
   it('takes a deleted sense out of what new tokens start with', async () => {
