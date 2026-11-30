@@ -17,6 +17,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
   guards:
@@ -38,16 +39,32 @@ jobs:
       - name: Check baselines, budgets and the checks themselves
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           merge_ref="refs/pull/${PR_NUMBER}/merge"
-          found=0
-          git ls-remote --exit-code origin "$merge_ref" > /dev/null || found=$?
-          # 2 says the ref is not there; anything else is a failure to ask, which must not pass.
-          if [ "$found" -eq 2 ]; then
+          # GitHub makes the merge commit after the event, so at first the ref is missing or still holds the
+          # previous push. Reading either would judge other code than this push, so wait for this push's merge.
+          gh api "repos/${GH_REPO}/pulls/${PR_NUMBER}" --jq .mergeable > /dev/null
+          for attempt in $(seq 1 18); do
+            found=0
+            git ls-remote --exit-code origin "$merge_ref" > /dev/null || found=$?
+            # 2 says the ref is not there; anything else is a failure to ask, which must not pass.
+            [ "$found" -eq 0 ] || [ "$found" -eq 2 ] || exit "$found"
+            if [ "$found" -eq 0 ]; then
+              # Depth 2 brings the merge commit's parents: the first is the base it merges into, the second this push.
+              git fetch --depth=2 origin "$merge_ref"
+              if [ "$(git rev-parse FETCH_HEAD^2)" = "$HEAD_SHA" ]; then
+                node scripts/check-guards.mjs --base FETCH_HEAD^1 --head FETCH_HEAD --strict
+                exit $?
+              fi
+            fi
+            sleep 10
+          done
+          if [ "$(gh api "repos/${GH_REPO}/pulls/${PR_NUMBER}" --jq .mergeable)" = "false" ]; then
             echo "This pull request does not merge cleanly into its base, so there is no merge commit to read. The guard runs once it does."
             exit 0
           fi
-          [ "$found" -eq 0 ] || exit "$found"
-          # Depth 2 brings the merge commit's parents: the first is the base commit it merges into.
-          git fetch --depth=2 origin "$merge_ref"
-          node scripts/check-guards.mjs --base FETCH_HEAD^1 --head FETCH_HEAD --strict
+          echo "GitHub has made no merge commit for ${HEAD_SHA} after three minutes, so the guard cannot read this change. Run the job again."
+          exit 1
