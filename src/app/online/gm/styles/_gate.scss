@@ -21,17 +21,17 @@
     }
   }
 
-  // A card never grows: whatever the name holds, the row keeps its height and its buttons their place.
+  // A card whose line and answers do not fit on one row puts its answers on a row of their own under
+  // the line, at the card's end: the line then has the card's whole width for the name and its words.
   .atlas-online-knock {
     flex: none;
-    height: $online-control;
+    flex-wrap: wrap;
     overflow: hidden;
   }
 
-  // The name gives way first: "wants to join" and the two buttons always show.
   .atlas-online-knock__text {
     display: flex;
-    flex: 1;
+    flex: 1 1 auto;
     min-width: 0;
     padding-left: $online-text-inset;
     color: var(--text-muted);
@@ -40,17 +40,28 @@
   }
 
   // The newcomer's own text: one line in a box of its own, cut with an ellipsis, its direction kept
-  // to itself, in the card's words' other colour and weight.
+  // to itself, in the card's words' other colour and weight. It keeps its width up to half the line:
+  // the card's words give way before it, since a card without its name says nothing.
   .atlas-online-knock__name {
-    min-width: 0;
+    flex: none;
+    max-width: 50%;
     color: var(--text-normal);
     font-weight: $font-weight-semibold;
     unicode-bidi: isolate;
     @include atlas-truncate;
   }
 
-  .atlas-online-knock__rest {
+  .atlas-online-knock__answers {
+    display: flex;
     flex: none;
+    gap: $spacing-xs;
+    margin-left: auto;
+  }
+
+  .atlas-online-knock__rest {
+    min-width: 0;
+    @include atlas-truncate;
+    // Keeps the space between the words and the name, which a flex item would drop.
     white-space: pre;
   }
 
@@ -124,11 +135,11 @@
     }
 
     // Admit runs concentric with the corners it faces: the latest card's at the top, the earliest's at the bottom.
-    > .atlas-online-knock:last-child > .atlas-online-button:last-child {
+    > .atlas-online-knock:last-child .atlas-online-button:last-child {
       @include atlas-panel-inset-radius($spacing-s, top-right);
     }
 
-    > .atlas-online-knock:first-child > .atlas-online-button:last-child {
+    > .atlas-online-knock:first-child .atlas-online-button:last-child {
       @include atlas-panel-inset-radius($spacing-s, bottom-right);
     }
   }
