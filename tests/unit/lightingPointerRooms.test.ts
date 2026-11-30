@@ -37,6 +37,9 @@ function setup(mode: 'rooms' | 'zones') {
   const modes = {
     active: true,
     rooms,
+    get busy(): boolean {
+      return rooms.busy;
+    },
     pointerDown: vi.fn(() => true),
     pointerMove: vi.fn(),
     pointerUp: vi.fn(),
@@ -68,6 +71,7 @@ function setup(mode: 'rooms' | 'zones') {
     up: (): void => walls.pointerUp(),
     menu: (x: number, y: number): void => walls.openMenu(x, y, 0, 0),
     cursor: (x: number, y: number): string | null => walls.cursorAt(x, y),
+    busy: (): boolean => walls.busy(),
   };
 }
 
@@ -87,6 +91,25 @@ describe('the walls in the lighting tool\'s rooms mode', () => {
     move(260, 360);
     expect(modes.pointerDown).toHaveBeenCalledTimes(1);
     expect(modes.pointerMove).toHaveBeenCalledTimes(1);
+  });
+
+  it('is busy while a wall\'s end is dragged, a chain is drawn or a room\'s shape is under way', () => {
+    const { editor, rooms, down, move, up, busy } = setup('rooms');
+    expect(busy()).toBe(false);
+    down(100, 100);
+    move(140, 160);
+    expect(busy()).toBe(true);
+    up();
+    expect(busy()).toBe(false);
+    // A click on a wall's end goes on with a chain from there
+    down(140, 160);
+    up();
+    expect(editor.drawingChain).toBe(true);
+    expect(busy()).toBe(true);
+    editor.handleEscape();
+    expect(busy()).toBe(false);
+    rooms.busy = true;
+    expect(busy()).toBe(true);
   });
 
   it('selects a wall with a press and lets it go with a press beside it', () => {

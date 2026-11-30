@@ -3,7 +3,8 @@ import type { LegacyPlayerBars } from '../resources/playerVisibilityMigration';
 import { availableHotkeys, canShareHotkey, type MapHotkeyId, type MapHotkeys } from '../keyboard/mapHotkeys';
 import { hotkeyOrigin, resolveHotkeys, withHotkey, type HotkeyOrigin } from '../keyboard/hotkeyOverrides';
 import { TUTORIAL_IDS, type TutorialId } from './atlasSettings';
-import { asLoaded, keptOnArrival } from './preferences/settingsFile';
+import { asLoaded, keptOnArrival, readSettingsFile } from './preferences/settingsFile';
+import { showNotice } from '../ui/notice';
 import { isRecord } from '../utils/guards';
 import { DEVICE_PREFERENCES, deviceStorage, readDevice, writeDevice } from './deviceSettings';
 import { readGpuFacts } from './gpuFacts';
@@ -40,6 +41,8 @@ export class SettingsService {
   private stored: Record<string, unknown> = {};
   /** The plugin's data as last read from or written to the file. */
   private saved: Record<string, unknown> = {};
+  /** The file could not be read: a save would write the defaults over settings it never started from. */
+  private unread = false;
   private saveTimeout: number | undefined;
   private listeners = new Set<() => void>();
   /** Each preference as last read, with the stored entries it was read from. */
@@ -89,13 +92,10 @@ export class SettingsService {
   private async loadSettings(onlyRecords = false): Promise<boolean> {
     // A failed migration is reported by the plugin's startup; settings still load.
     await this.storageReady.catch(() => undefined);
-    let loaded: unknown = null;
-    try {
-      loaded = this.data ? await this.data.loadData() : null;
-    } catch (error) {
-      console.error('[SettingsService] Failed to read settings:', error);
-    }
+    const { data: loaded, unread, notice } = await readSettingsFile(this.data, !onlyRecords);
     if (onlyRecords && !isRecord(loaded)) return false;
+    this.unread = unread;
+    if (notice) showNotice(notice, 0);
     this.stored = isRecord(loaded) ? asLoaded(loaded) : {};
     this.saved = structuredClone(this.stored);
     return true;
@@ -104,7 +104,7 @@ export class SettingsService {
   private async saveSettings(): Promise<void> {
     // Saving before the data was read would write the defaults over the user's settings.
     await this.initialize();
-    if (!this.data) return;
+    if (!this.data || this.unread) return;
     try {
       const stored = structuredClone(this.stored);
       await this.data.saveData(stored);

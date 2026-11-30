@@ -16,8 +16,10 @@ import { mapSenseRules } from './mapSenseRules';
 export function mapSightRules(app: App, state: Pick<ViewAtlasState, 'mapPath' | 'grid'>, visionOf?: SightRules['visionOf']): SightRules {
   const lookup = rulesLookup(app);
   const defeated = defeatTest(mapResources(lookup, state.mapPath));
+  const { definitions, system } = mapSenseRules(app, lookup, state);
   return {
-    definitions: mapSenseRules(app, lookup, state).definitions,
+    definitions,
+    ...(system && { system }),
     conditions: rulesForMap(lookup, state.mapPath).settings?.conditions ?? [],
     ...(visionOf && { visionOf }),
     ...(defeated && { defeated }),

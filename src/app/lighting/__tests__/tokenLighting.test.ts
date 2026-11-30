@@ -16,6 +16,7 @@ import {
 } from '../tokenLighting';
 
 const dnd5e = BUILT_IN_SYSTEM_PRESETS.find((preset) => preset.name === 'D&D 5e')!.rules.senses!;
+const DND = { definitions: dnd5e };
 const lights = BUILT_IN_SYSTEM_PRESETS.find((preset) => preset.name === 'D&D 5e')!.rules.lightPresets!;
 const darkvision = senseWithRole(dnd5e, 'darkvision').id;
 const tremorsense = senseWithRole(dnd5e, 'tremorsense').id;
@@ -62,35 +63,35 @@ describe('visionFromForm', () => {
 
 describe('visionForm', () => {
   it('shows a token without vision as off, blank and without senses of its own', () => {
-    expect(visionForm(undefined, dnd5e)).toEqual({ enabled: false, range: '', angle: '', senses: null });
-    expect(visionForm({ enabled: true, range: 30 }, dnd5e).senses).toBeNull();
+    expect(visionForm(undefined, DND)).toEqual({ enabled: false, range: '', angle: '', senses: null });
+    expect(visionForm({ enabled: true, range: 30 }, DND).senses).toBeNull();
   });
 
   it('shows a token\'s senses as rows, an empty list too', () => {
     const vision = { enabled: true, senses: [{ id: darkvision, range: 60 }, { id: tremorsense }] };
-    expect(visionForm(vision, dnd5e).senses).toEqual([{ id: darkvision, range: '60' }, { id: tremorsense, range: '' }]);
-    expect(visionForm({ enabled: true, senses: [] }, dnd5e).senses).toEqual([]);
+    expect(visionForm(vision, DND).senses).toEqual([{ id: darkvision, range: '60' }, { id: tremorsense, range: '' }]);
+    expect(visionForm({ enabled: true, senses: [] }, DND).senses).toEqual([]);
   });
 
   it('shows the old darkvision and tremorsense numbers as the collection\'s senses of those kinds', () => {
     const old = { enabled: true, range: 120, darkvision: 60, tremorsense: 10, angle: 90 };
-    expect(visionForm(old, dnd5e)).toEqual({
+    expect(visionForm(old, DND)).toEqual({
       enabled: true, range: '120', angle: '90',
       senses: [{ id: darkvision, range: '60' }, { id: tremorsense, range: '10' }],
     });
-    const generic = visionForm({ enabled: true, darkvision: 30 }, GENERIC_SENSES).senses;
+    const generic = visionForm({ enabled: true, darkvision: 30 }, { definitions: GENERIC_SENSES }).senses;
     expect(generic).toEqual([{ id: senseWithRole(GENERIC_SENSES, 'darkvision').id, range: '30' }]);
   });
 
   it('saves a token with the old fields as senses, without the old fields', () => {
-    const saved = visionFromForm(visionForm({ enabled: true, darkvision: 60, tremorsense: 10 }, dnd5e));
+    const saved = visionFromForm(visionForm({ enabled: true, darkvision: 60, tremorsense: 10 }, DND));
     expect(saved).toEqual({ enabled: true, senses: [{ id: darkvision, range: 60 }, { id: tremorsense, range: 10 }] });
   });
 
   it('round-trips a token with senses and one without', () => {
     const vision = { enabled: true, range: 60, angle: 120, senses: [{ id: darkvision, range: 60 }] };
-    expect(visionFromForm(visionForm(vision, dnd5e))).toEqual(vision);
-    expect(visionFromForm(visionForm({ enabled: false }, dnd5e))).toEqual({ enabled: false });
+    expect(visionFromForm(visionForm(vision, DND))).toEqual(vision);
+    expect(visionFromForm(visionForm({ enabled: false }, DND))).toEqual({ enabled: false });
   });
 });
 
@@ -141,9 +142,9 @@ describe('visionDefaultsFromForm', () => {
   });
 
   it('shows old default distances as senses and round-trips them as senses', () => {
-    const shown = visionDefaultsForm({ range: 60, darkvision: 30, angle: 120 }, dnd5e);
+    const shown = visionDefaultsForm({ range: 60, darkvision: 30, angle: 120 }, DND);
     expect(shown).toEqual({ range: '60', angle: '120', senses: [{ id: darkvision, range: '30' }] });
     expect(visionDefaultsFromForm(shown)).toEqual({ range: 60, angle: 120, senses: [{ id: darkvision, range: 30 }] });
-    expect(visionDefaultsForm(undefined, dnd5e)).toEqual({ range: '', angle: '', senses: [] });
+    expect(visionDefaultsForm(undefined, DND)).toEqual({ range: '', angle: '', senses: [] });
   });
 });

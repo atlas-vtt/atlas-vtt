@@ -59,6 +59,8 @@ export interface WallToolPointer {
   menuAt(x: number, y: number): boolean;
   openMenu(x: number, y: number, screenX: number, screenY: number): void;
   cursorAt(x: number, y: number): string;
+  /** A gesture is under way: a chain or a shape drawn, a wall's end or a brush stroke held, a door placed. */
+  busy(): boolean;
 }
 
 /** The sound tool: a press places a sound or picks the one there. */

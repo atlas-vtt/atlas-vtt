@@ -248,6 +248,7 @@ export const InitiativeTracker: React.FC = () => {
       group={group}
       drag={drag}
       bySides={bySides}
+      hasTurn={entry.id === holder}
       byCards={byCards}
       showName={compact}
       compact={compact}

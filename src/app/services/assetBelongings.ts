@@ -65,12 +65,14 @@ export function tokenArtwork(assets: readonly Asset[]): Set<string> {
 
 /**
  * The paths of `belongings` a delete trashes: each the asset owns alone, and a shared one only
- * inside Atlas's folder and while `stillUsed` says nothing else needs it. A scene's thumbnail is
- * left to the vault check, which trashes it once it sees the map go (`vaultSync`).
+ * inside Atlas's folder and while `stillUsed` says nothing else needs it. Art another token owns
+ * (`tokenArtwork` of the assets that stay, as a transfer counts it) stays, since two tokens may
+ * name one image. A scene's thumbnail is left to the vault check, which trashes it once it sees
+ * the map go (`vaultSync`).
  */
-export function trashedOnDelete(belongings: readonly Belonging[], stillUsed: (path: string) => boolean): string[] {
+export function trashedOnDelete(belongings: readonly Belonging[], stillUsed: (path: string) => boolean, ownedByOthers: ReadonlySet<string>): string[] {
   return belongings
-    .filter((file) => file.role !== 'scene-thumbnail')
+    .filter((file) => file.role !== 'scene-thumbnail' && !ownedByOthers.has(file.path))
     .filter((file) => !file.shared || (file.path.startsWith(`${ATLAS_VTT_DIR}/`) && !stillUsed(file.path)))
     .map((file) => file.path);
 }

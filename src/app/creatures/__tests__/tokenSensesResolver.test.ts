@@ -226,6 +226,20 @@ describe('tokenSensesResolver on changing rules', () => {
     expect(sight).not.toHaveBeenCalled();
   });
 
+  it('tells its listeners when the game system an own list is read with becomes known (user presets read)', () => {
+    const index = fakeIndex();
+    const own = DND.slice(1);
+    const rules = source({ definitions: own, unit: FEET.unit });
+    const resolver = tokenSensesResolver(index, rules);
+    const sight = vi.fn();
+    resolver.subscribe(sight);
+    resolver.sensesOf(token(GOBLIN));
+    rules.change({ definitions: own, system: DND, unit: FEET.unit });
+    expect(sight).toHaveBeenCalledTimes(1);
+    rules.change({ definitions: [...own], system: [...DND], unit: { ...FEET.unit } });
+    expect(sight).toHaveBeenCalledTimes(1);
+  });
+
   it('stays quiet before anyone asked for senses, and listens only while someone listens to it', () => {
     const index = fakeIndex();
     const rules = source(FEET);

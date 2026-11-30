@@ -387,7 +387,7 @@ const ROWS: Row[] = [
       `token-image ${A}/ogre.webp`,
     ],
   },
-  // A delete trashes art the other token still shows; a move copies it (#880).
+  // A delete keeps art the other token still shows, as a move does (#880).
   {
     name: 'token art two tokens show', subject: 'Orc',
     build: async (b) => {
@@ -396,7 +396,7 @@ const ROWS: Row[] = [
       return token(b, 'Orc chief', `${S}/tokens/orc.webp`);
     },
     delete: {
-      gone: [`${S}/tokens/orc.webp`, `${S}/tokens/{Orc}.json`],
+      gone: [`${S}/tokens/{Orc}.json`],
       arrived: [],
     },
     move: {
@@ -680,17 +680,16 @@ const ROWS: Row[] = [
       `token-image ${A}/goblin.webp`,
     ],
   },
-  // A delete reads the record after trashing it and leaves the map; the others find it (#881).
   {
     name: 'a scene whose record alone names its map', subject: 'Cave',
     build: async (b) => {
-      await put(b, { [CAVE]: atlasmap(), [`${S}/scenes/Cave.thumb.jpg`]: 'JPG' });
+      await put(b, { [CAVE]: atlasmap(), [`${S}/scenes/Cave.thumb.jpg`]: 'JPG', [MEMORY]: 'PNG' });
       const legacy = await b.assets.addAsset({ type: 'scene', name: 'Cave', collection: 'source', tags: [] });
       const record = legacy.filePath!;
       b.vault.files.set(record, JSON.stringify({ ...JSON.parse(b.vault.files.get(record)!) as object, mapPath: CAVE }));
     },
     delete: {
-      gone: [`${S}/scenes/{Cave}.json`],
+      gone: [MEMORY, CAVE, `${S}/scenes/{Cave}.json`],
       arrived: [],
     },
     move: {

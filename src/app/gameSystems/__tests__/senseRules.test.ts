@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BUILT_IN_SYSTEM_PRESETS } from '../builtInPresets';
 import { BUILT_IN_SENSES, GENERIC_SENSES, NORMAL_SIGHT } from '../senses';
-import { collectionSenses, findSense, perceivedLevel, sameSenses, senseWithRole } from '../senseRules';
+import { collectionSenseSet, collectionSenses, findSense, perceivedLevel, removedSense, sameSenseSet, sameSenses, senseWithRole } from '../senseRules';
 import type { LightLevel, SenseDefinition } from '../../types/senseTypes';
 
 const preset = (name: string): (typeof BUILT_IN_SYSTEM_PRESETS)[number] => BUILT_IN_SYSTEM_PRESETS.find((candidate) => candidate.name === name)!;
@@ -59,6 +59,63 @@ describe('senseWithRole', () => {
     expect(senseWithRole(BUILT_IN_SENSES[shadowdark.id]!, 'darkvision').id).toBe('darkvision');
     expect(senseWithRole(BUILT_IN_SENSES['builtin:ose']!, 'tremorsense').id).toBe('tremorsense');
     expect(senseWithRole([], 'darkvision').id).toBe('darkvision');
+  });
+});
+
+describe('collectionSenseSet', () => {
+  const own = DND_SENSES.slice(1);
+
+  it('gives no game system for a collection without a list of its own', () => {
+    expect(collectionSenseSet({ systemPresetId: dnd5e.id }, BUILT_IN_SYSTEM_PRESETS)).toEqual({ definitions: dnd5e.rules.senses });
+    expect(collectionSenseSet({}, BUILT_IN_SYSTEM_PRESETS)).toEqual({ definitions: GENERIC_SENSES });
+  });
+
+  it('gives a list of its own with the senses of its game system, or the generic set', () => {
+    expect(collectionSenseSet({ senses: own, systemPresetId: dnd5e.id }, BUILT_IN_SYSTEM_PRESETS)).toEqual({ definitions: own, system: DND_SENSES });
+    expect(collectionSenseSet({ senses: own, systemPresetId: cairn.id }, BUILT_IN_SYSTEM_PRESETS).system).toBe(GENERIC_SENSES);
+    expect(collectionSenseSet({ senses: own }, BUILT_IN_SYSTEM_PRESETS).system).toBe(GENERIC_SENSES);
+  });
+
+  it('knows no game system while its preset is not among those read, so nothing counts as removed', () => {
+    expect(collectionSenseSet({ senses: own, systemPresetId: 'a-user-preset' }, [])).toEqual({ definitions: own });
+  });
+});
+
+describe('a list of the collection\'s own read with its game system', () => {
+  const darkvision = senseWithRole(DND_SENSES, 'darkvision');
+  const own = DND_SENSES.filter((sense) => sense !== darkvision);
+  const genericOwn = GENERIC_SENSES.filter((sense) => sense.id !== 'darkvision');
+
+  it('finds nothing for a sense of the system the GM removed, and reads an old darkvision number as it', () => {
+    expect(findSense(own, darkvision.id, DND_SENSES)).toBeUndefined();
+    expect(senseWithRole(own, 'darkvision', DND_SENSES)).toBe(darkvision);
+    expect(removedSense({ definitions: own, system: DND_SENSES }, darkvision.id)).toBe(darkvision);
+  });
+
+  it('finds nothing for a generic sense removed from a system without senses of its own', () => {
+    expect(findSense(genericOwn, 'darkvision', GENERIC_SENSES)).toBeUndefined();
+    expect(senseWithRole(genericOwn, 'darkvision', GENERIC_SENSES).id).toBe('darkvision');
+    expect(findSense(genericOwn, 'darkvision')?.id).toBe('darkvision');
+  });
+
+  it('still finds a generic sense the system never listed, and the list\'s own senses', () => {
+    expect(findSense(own, 'blindsight', DND_SENSES)?.id).toBe('blindsight');
+    expect(findSense(own, 'dnd5e-truesight', DND_SENSES)?.name).toBe('Truesight');
+    expect(removedSense({ definitions: own, system: DND_SENSES }, 'blindsight')).toBeUndefined();
+  });
+
+  it('reads a copy of the list and of the system the same', () => {
+    expect(findSense([...own], darkvision.id, structuredClone(DND_SENSES))).toBeUndefined();
+  });
+});
+
+describe('sameSenseSet', () => {
+  it('compares the game system as well as the list', () => {
+    const own = DND_SENSES.slice(1);
+    expect(sameSenseSet({ definitions: own, system: DND_SENSES }, { definitions: [...own], system: structuredClone(DND_SENSES) })).toBe(true);
+    expect(sameSenseSet({ definitions: own, system: DND_SENSES }, { definitions: own })).toBe(false);
+    expect(sameSenseSet({ definitions: own, system: DND_SENSES }, { definitions: own, system: GENERIC_SENSES })).toBe(false);
+    expect(sameSenseSet({ definitions: own }, { definitions: own })).toBe(true);
   });
 });
 
