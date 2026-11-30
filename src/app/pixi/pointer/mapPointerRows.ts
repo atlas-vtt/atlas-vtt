@@ -29,6 +29,9 @@ const primary = (at: PointerAt): boolean => isPrimaryPress(at.event);
 const claimed = (took: boolean | undefined): PressResult => (took ? 'claimed' : null);
 const covering = (cursor: string | null | undefined): HoverClaim | null => (cursor ? { cursor, covers: true } : null);
 const onRelease = (opens: boolean, open: (up: FederatedPointerEvent) => void): MenuClaim => ({ on: 'release', opens, open });
+/** The lighting or stairs tool in hand has a gesture under way: a pin under the pointer then leaves it the cursor. */
+const toolBusy = ({ walls, stairs }: AttachedLayers, c: PointerContext): boolean =>
+  (c.tool === 'wall' && walls?.busy() === true) || (c.tool === 'stairs' && stairs?.busy() === true);
 
 /**
  * The layers on the map that take the pointer, top to bottom. Every gesture walks this one list:
@@ -73,8 +76,9 @@ export const MAP_POINTER_ROWS: readonly PointerRow[] = [
       return pins && pinId ? { on: 'press', opens: true, press: (event) => pins.press(pinId, event) } : null;
     },
     pressActs: ({ pins }, at) => (pins?.hitTest(at.x, at.y) ? false : null),
-    hover: ({ pins }, at, _c, above) => {
-      const pinId = above ? null : pins?.hitTest(at.x, at.y) ?? null;
+    hover: (layers, at, c, above) => {
+      const { pins } = layers;
+      const pinId = above || toolBusy(layers, c) ? null : pins?.hitTest(at.x, at.y) ?? null;
       pins?.hover(pinId, at.event);
       return covering(pinId && 'pointer');
     },
@@ -113,9 +117,8 @@ export const MAP_POINTER_ROWS: readonly PointerRow[] = [
   {
     layer: 'stairs',
     press: ({ stairs }, at, c) => claimed(c.tool === 'stairs' && primary(at) && stairs?.pointerDown({ x: at.x, y: at.y }, at.event)),
-    hover: ({ stairs }, at, c, above) => {
-      // A pin under the pointer takes the move from the tool (#833)
-      if (c.tool !== 'stairs' || !stairs || above === 'pins') return null;
+    hover: ({ stairs }, at, c) => {
+      if (c.tool !== 'stairs' || !stairs) return null;
       stairs.pointerMove({ x: at.x, y: at.y }, at.event);
       return covering(stairs.cursorAt({ x: at.x, y: at.y }));
     },
@@ -123,9 +126,8 @@ export const MAP_POINTER_ROWS: readonly PointerRow[] = [
   {
     layer: 'walls',
     press: ({ walls }, at, c) => claimed(c.tool === 'wall' && primary(at) && walls?.pointerDown(at.x, at.y, at.event)),
-    hover: ({ walls }, at, c, above) => {
-      // As with the stairs tool, a pin under the pointer takes the move (#833)
-      if (c.tool !== 'wall' || !walls || above === 'pins') return null;
+    hover: ({ walls }, at, c) => {
+      if (c.tool !== 'wall' || !walls) return null;
       walls.pointerMove(at.x, at.y, at.event);
       return covering(walls.cursorAt(at.x, at.y));
     },
