@@ -171,6 +171,13 @@ export default defineConfig({
       },
     },
   },
+  worker: {
+    rolldownOptions: {
+      // Vite leaves a worker's comments at rolldown's default, which keeps the minifier's `@__PURE__` marks
+      // in the worker code the bundle holds as text. The licences of bundled code stay.
+      output: { comments: { legal: true, annotation: false, jsdoc: false } },
+    },
+  },
   // Read only by the CSS minifier above, whose Vite default drops legal comments. Scripts are Oxc's since Vite 8,
   // so the build's notice that these esbuild options are "ignored" next to the React plugin's oxc options is expected.
   esbuild: { legalComments: 'inline' },
