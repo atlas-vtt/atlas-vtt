@@ -7,9 +7,10 @@ import { CounterResetPicker } from './CounterResetPicker';
 import { usePaneEdit, type PaneEditController } from './paneEditContext';
 import { usePaneRecoveryContext } from './usePaneRecovery';
 import { fieldPatches } from './valuePatches';
+import { AddCounterRow } from '../../render/shared/AddCounter';
 
 /** Writes a Counters field as `change` makes it of what it holds now (nothing where it gives null): one patch of the whole value, with the old value as its base. */
-async function writeCounters(pane: PaneEditController, field: TemplateField, change: (value: FieldValue | undefined) => FieldValue | null): Promise<void> {
+export async function writeCounters(pane: PaneEditController, field: TemplateField, change: (value: FieldValue | undefined) => FieldValue | null): Promise<void> {
   const read = pane.readFresh(field);
   const next = change(read.value);
   if (next === null) return;
@@ -42,4 +43,17 @@ function PaneCounters({ block, shown }: { block: CountersBlock; shown: ShownCoun
 /** The pane's `ValueEditing.counters`. */
 export function renderPaneCounters(block: CountersBlock, shown: ShownCounters): React.ReactNode {
   return <PaneCounters block={block} shown={shown} />;
+}
+
+function PaneAddCounter({ block, label }: { block: CountersBlock; label: string }): React.JSX.Element {
+  const pane = usePaneEdit();
+  const field = pane.spots.byBlock.get(block.id)?.find((each) => each.type === 'counters');
+  const adding = pane.editing?.blockId === block.id;
+  const onAdd = field && pane.writable && !adding ? (): void => pane.start({ blockId: block.id, field: field.key }) : undefined;
+
+  return <AddCounterRow onAdd={onAdd} label={label} />;
+}
+
+export function renderPaneAddCounter(block: CountersBlock, label: string): React.ReactNode {
+  return <PaneAddCounter block={block} label={label} />;
 }

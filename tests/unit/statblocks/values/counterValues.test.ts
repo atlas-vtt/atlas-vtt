@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FieldValue, TemplateField } from '../../../../src/app/statblocks/model/templateTypes';
 import { restoreCounters, restoresRow, type RegainRoll } from '../../../../src/app/statblocks/values/counterRestore';
-import { readCounterRows, shownCounterRows, withCounterMax, withCounterReset, withCountersSet, withCounterUsed } from '../../../../src/app/statblocks/values/counterValues';
+import { readCounterRows, shownCounterRows, withCounterAdded, withCounterMax, withCounterReset, withCountersSet, withCounterUsed } from '../../../../src/app/statblocks/values/counterValues';
 import { valueMisfit } from '../../../../src/app/statblocks/values/valueFit';
 
 const FIELD: TemplateField = {
@@ -15,6 +15,21 @@ const never: RegainRoll = () => {
 };
 
 describe('a Counters value', () => {
+  it('adds a named counter after the existing rows, keeping template defaults and note properties', () => {
+    expect(withCounterAdded(FIELD, undefined, ' Ki ', 3)).toEqual([
+      { name: '1st level', max: 2, used: 0, templateMax: 2 },
+      { name: '2nd level', max: 0, used: 0, regain: '1d4', templateMax: 0 },
+      { name: 'Ki', max: 3, used: 0 },
+    ]);
+    expect(withCounterAdded(CHARGES, [{ name: 'Wand', max: 3, used: 1, colour: 'red' }], 'Luck', 1)).toEqual([
+      { name: 'Wand', max: 3, used: 1, colour: 'red' },
+      { name: 'Luck', max: 1, used: 0 },
+    ]);
+    expect(withCounterAdded(CHARGES, 'broken', 'Ki', 1)).toBeNull();
+    expect(withCounterAdded(CHARGES, undefined, ' ', 1)).toBeNull();
+    expect(withCounterAdded(CHARGES, undefined, 'Ki', 0)).toBeNull();
+  });
+
   it('shows the rows a template gained after the note stored its own, after the note\'s, none used', () => {
     const insight: TemplateField = { key: 'insight', label: 'Insight', type: 'counters', counterRows: [{ name: 'XP', max: 6 }, { name: 'Device', max: 4 }, { name: 'Doctor', max: 0 }] };
     const stored = [{ name: 'xp ', max: 6, used: 6 }];

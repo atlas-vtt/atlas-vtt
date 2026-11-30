@@ -1,7 +1,8 @@
 import React, { useRef } from 'react';
-import type { EntriesBlock, FieldKey, TemplateBlock, TemplateField } from '../../model/templateTypes';
+import type { CountersBlock, EntriesBlock, FieldKey, TemplateBlock, TemplateField } from '../../model/templateTypes';
 import { cn } from '../../../../utils/cn';
 import { isEmptyValue } from '../../values/emptyValue';
+import { shownCounterRows } from '../../values/counterValues';
 import { blockDisplay, valuePrompt } from '../../render/blockDisplay';
 import { picksChoice } from '../../values/choicePicks';
 import { ChoicePicksInput } from './ChoicePicksInput';
@@ -10,6 +11,7 @@ import { ConflictChip } from './ConflictChip';
 import { DerivedValue, patternInWords } from './DerivedValue';
 import { entryList, shownEntryIndexes } from './entryPatches';
 import { EntryInlineEditor } from './EntryInlineEditor';
+import { CounterInlineEditor } from './CounterInlineEditor';
 import { focusStaysIn } from './focusWithin';
 import { ListValueInput } from './ListValueInput';
 import { MarkdownValueInput } from './MarkdownValueInput';
@@ -87,6 +89,13 @@ function EntriesEditor({ block, fields, target, values }: BlockEditorProps & { b
   return shown.length > 0 ? values : <EntryInlineEditor block={block} field={entries} editing={{ kind: 'new', afterIndex: null, shown: 0 }} />;
 }
 
+function CountersEditor({ block, fields, target, values }: BlockEditorProps & { block: CountersBlock; values: React.ReactNode }): React.ReactNode {
+  const pane = usePaneEdit();
+  const field = fields.find((each) => each.type === 'counters' && each.key === target.field);
+  return field && shownCounterRows(field, pane.read(field).value) !== null
+    ? <>{values}<CounterInlineEditor block={block} field={field} /></> : values;
+}
+
 /** How a value the template works out is made, while the block shows its fallback; null otherwise. */
 function derivedWords(block: TemplateBlock, pane: PaneEditController): string | null {
   if (!block.fallback || blockDisplay(block, pane.sheet)?.state !== 'fallback') return null;
@@ -125,6 +134,10 @@ function PaneSlot({ block, values, field }: { block: TemplateBlock; values: Reac
     const words = editing ? null : derivedWords(block, pane);
     const drawn = words ? <DerivedValue words={words}>{shown}</DerivedValue> : shown;
     return marks.length ? <>{drawn}{marks}</> : drawn;
+  }
+  if (block.type === 'counters') {
+    const shown = editing ? <CountersEditor block={block} fields={fields} target={editing} values={values} /> : values;
+    return marks.length ? <>{shown}{marks}</> : shown;
   }
   const words = derivedWords(block, pane);
   const drawn = words ? <DerivedValue words={words}>{values}</DerivedValue> : values;
