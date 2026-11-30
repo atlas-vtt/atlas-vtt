@@ -42,8 +42,9 @@ describe('mapSenseRules', () => {
     const dnd = BUILT_IN_SENSES['builtin:dnd5e']!;
     const darkvision = dnd.find((sense) => sense.role === 'darkvision')!;
     const own = dnd.filter((sense) => sense !== darkvision);
-    const { definitions } = mapSenseRules(app, assets({ systemPresetId: 'builtin:dnd5e', senses: own }), { mapPath: MAP, grid: null });
-    const seen = (vision: TokenVision): string[] => resolveSenses(tokenSenses(vision, definitions), definitions).map((sense) => sense.definition.id);
+    const rules = mapSenseRules(app, assets({ systemPresetId: 'builtin:dnd5e', senses: own }), { mapPath: MAP, grid: null });
+    expect(rules.system).toBe(dnd);
+    const seen = (vision: TokenVision): string[] => resolveSenses(tokenSenses(vision, rules), rules).map((sense) => sense.definition.id);
     expect(seen({ enabled: true, senses: [{ id: darkvision.id, range: 60 }, { id: 'blindsight', range: 10 }] })).toEqual(['blindsight']);
     expect(seen({ enabled: true, darkvision: 60 })).toEqual([]);
   });
@@ -94,6 +95,17 @@ describe('mapSenseRules for a collection on a user preset', () => {
     const { ids } = userPresets(2);
     const { definitions } = mapSenseRules(app, assets({ systemPresetId: ids[1]! }), { mapPath: MAP, grid: null });
     expect(definitions.map((sense) => sense.name)).toEqual(BUILT_IN_SENSES['builtin:pathfinder2e']!.map((sense) => sense.name));
+  });
+
+  it('reads a list of the collection\'s own with no game system while the user presets are not read, and with the preset\'s senses once they are', () => {
+    const own = GENERIC_SENSES.filter((sense) => sense.id !== 'blindsight');
+    const unread = assets({ systemPresetId: 'a-user-preset', senses: own });
+    const before = mapSenseRules(app, unread, { mapPath: MAP, grid: null });
+    expect(before.definitions).toBe(own);
+    expect(before.system).toBeUndefined();
+    const { ids } = userPresets(1);
+    const rules = mapSenseRules(app, assets({ systemPresetId: ids[0]!, senses: own }), { mapPath: MAP, grid: null });
+    expect(rules.system?.map((sense) => sense.name)).toEqual(BUILT_IN_SENSES['builtin:pathfinder2e']!.map((sense) => sense.name));
   });
 
   it('validates the stored presets once, and hands out the same senses while they are unchanged', () => {

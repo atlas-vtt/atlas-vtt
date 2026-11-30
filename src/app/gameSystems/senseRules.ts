@@ -8,57 +8,63 @@ import type { SystemPreset } from '../types/systemPresetTypes';
 import { GENERIC_SENSES } from './senses/generic';
 
 /**
- * The senses of its game system (or the generic set) the GM took out of a collection's own list,
- * by the list's identity: every reader of a token's senses gets the list `collectionSenses` hands
- * out, so `findSense` and `senseWithRole` can tell a removed sense from one never listed. Tokens
- * keep a removed sense, which does nothing on them until the GM restores it (#842). A copy of the
- * list knows of no removal and reads senses as a list without one.
+ * A collection's senses as tokens' senses are read with: its list, and for a list of its own the
+ * senses of the game system (or the generic set) it was made from. A sense of `system` missing
+ * from `definitions` is one the GM removed: tokens keep it, and it does nothing on them until the
+ * GM restores it (#842). Without `system` nothing counts as removed.
  */
-const removals = new WeakMap<readonly SenseDefinition[], { base: readonly SenseDefinition[]; removed: readonly SenseDefinition[] }>();
-
-function ownList(senses: readonly SenseDefinition[], base: readonly SenseDefinition[]): readonly SenseDefinition[] {
-  if (removals.get(senses)?.base !== base) {
-    removals.set(senses, { base, removed: base.filter((sense) => !senses.some((own) => own.id === sense.id)) });
-  }
-  return senses;
+export interface SenseSet {
+  definitions: readonly SenseDefinition[];
+  system?: readonly SenseDefinition[] | undefined;
 }
+
+type SenseSettings = { senses?: readonly SenseDefinition[] | undefined; systemPresetId?: string | undefined };
 
 /**
  * The senses tokens of a collection can have: its own, else those of the preset it was set
  * from, else the generic set (no game system, or one whose rules have no senses).
  */
-export function collectionSenses(
-  settings: { senses?: readonly SenseDefinition[] | undefined; systemPresetId?: string | undefined },
-  presets: readonly SystemPreset[],
-): readonly SenseDefinition[] {
-  const system = presets.find((preset) => preset.id === settings.systemPresetId)?.rules.senses ?? GENERIC_SENSES;
-  return settings.senses ? ownList(settings.senses, system) : system;
+export function collectionSenses(settings: SenseSettings, presets: readonly SystemPreset[]): readonly SenseDefinition[] {
+  return settings.senses
+    ?? presets.find((preset) => preset.id === settings.systemPresetId)?.rules.senses
+    ?? GENERIC_SENSES;
 }
 
-/** The sense of its game system the GM removed from the collection's own list `definitions`, or undefined. */
-export function removedSense(definitions: readonly SenseDefinition[], id: string): SenseDefinition | undefined {
-  return removals.get(definitions)?.removed.find((sense) => sense.id === id);
+/**
+ * `collectionSenses` with, for a list of the collection's own, the senses of its game system. A
+ * preset not among `presets` (user presets not read yet, or deleted) gives no system.
+ */
+export function collectionSenseSet(settings: SenseSettings, presets: readonly SystemPreset[]): SenseSet {
+  const definitions = collectionSenses(settings, presets);
+  if (!settings.senses) return { definitions };
+  if (!settings.systemPresetId) return { definitions, system: GENERIC_SENSES };
+  const preset = presets.find((candidate) => candidate.id === settings.systemPresetId);
+  return preset ? { definitions, system: preset.rules.senses ?? GENERIC_SENSES } : { definitions };
+}
+
+/** The sense of the game system the GM removed from the collection's list, or undefined. */
+export function removedSense({ definitions, system }: SenseSet, id: string): SenseDefinition | undefined {
+  return definitions.some((sense) => sense.id === id) ? undefined : system?.find((sense) => sense.id === id);
 }
 
 /**
  * The definition a token's sense points at: the collection's, else the generic one of that id,
  * so a generic sense stays usable in a collection whose system does not list it, unless the GM
- * removed it from the collection's own list.
+ * removed it from the collection's own list (it is in `system`, the list's game system).
  */
-export function findSense(definitions: readonly SenseDefinition[], id: string): SenseDefinition | undefined {
+export function findSense(definitions: readonly SenseDefinition[], id: string, system?: readonly SenseDefinition[]): SenseDefinition | undefined {
   const own = definitions.find((sense) => sense.id === id);
-  if (own || removedSense(definitions, id)) return own;
+  if (own || system?.some((sense) => sense.id === id)) return own;
   return GENERIC_SENSES.find((sense) => sense.id === id);
 }
 
 /**
- * The collection's sense an old darkvision or tremorsense number is read as: the removed one of
- * the game system where the GM removed it, so the number does nothing; the generic one where it
- * has none.
+ * The collection's sense an old darkvision or tremorsense number is read as: else the one of its
+ * game system `system` the GM removed, so the number does nothing; else the generic one.
  */
-export function senseWithRole(definitions: readonly SenseDefinition[], role: SenseRole): SenseDefinition {
+export function senseWithRole(definitions: readonly SenseDefinition[], role: SenseRole, system?: readonly SenseDefinition[]): SenseDefinition {
   const sense = definitions.find((candidate) => candidate.role === role)
-    ?? removals.get(definitions)?.removed.find((candidate) => candidate.role === role)
+    ?? system?.find((candidate) => candidate.role === role)
     ?? GENERIC_SENSES.find((candidate) => candidate.role === role);
   if (!sense) throw new Error(`No generic sense stands for ${role}`);
   return sense;
@@ -90,6 +96,16 @@ export function sameSenses(a: readonly SenseDefinition[] | undefined, b: readonl
   const left = a ?? GENERIC_SENSES;
   const right = b ?? GENERIC_SENSES;
   return left.length === right.length && left.every((sense, i) => sameSense(sense, right[i]!));
+}
+
+function sameList(a: readonly SenseDefinition[], b: readonly SenseDefinition[]): boolean {
+  return a === b || sameSenses(a, b);
+}
+
+/** Whether tokens' senses read the same by two sets: the same list, and the same game system or none. */
+export function sameSenseSet(a: SenseSet, b: SenseSet): boolean {
+  return sameList(a.definitions, b.definitions)
+    && (a.system === b.system || (a.system !== undefined && b.system !== undefined && sameList(a.system, b.system)));
 }
 
 /**

@@ -27,5 +27,5 @@ export function useStatblockSenses(link: StatblockLink | null): InheritedSenses 
   const creatures = useCreatureIndex(link?.app ?? null, paths);
   if (!link) return null;
   // Asked as for a token without senses of its own: what the statblock gives.
-  return inheritedSensesOf({ statblockPath: link.path }, creatures.get(link.path), link.rules.definitions, link.rules.unit);
+  return inheritedSensesOf({ statblockPath: link.path }, creatures.get(link.path), link.rules);
 }

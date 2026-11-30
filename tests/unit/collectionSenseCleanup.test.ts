@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BUILT_IN_SYSTEM_PRESETS } from '../../src/app/gameSystems/builtInPresets';
 import { newSense, withSystemSenses } from '../../src/app/gameSystems/senseEditing';
-import { collectionSenses, senseWithRole } from '../../src/app/gameSystems/senseRules';
+import { collectionSenseSet, senseWithRole } from '../../src/app/gameSystems/senseRules';
 import { GENERIC_SENSES } from '../../src/app/gameSystems/senses/generic';
 import { ATLAS_VIEW_TYPE } from '../../src/app/atlasViewType';
 import { AssetService } from '../../src/app/services/AssetService';
@@ -107,10 +107,10 @@ describe('removeUndefinedSenses', () => {
     expect(visionsIn(files.get(SCENE)!)).toEqual({ a: { enabled: true }, b: { enabled: true } });
   });
 
-  /** How a token sees by the collection's senses, as every reader gets them (`collectionSenses`). */
+  /** How a token sees by the collection's senses, as every reader gets them (`collectionSenseSet`). */
   const seenBy = (vision: TokenVision | undefined, settings: Pick<CollectionSettings, 'senses' | 'systemPresetId'>): [string, number | undefined][] => {
-    const definitions = collectionSenses(settings, BUILT_IN_SYSTEM_PRESETS);
-    return resolveSenses(tokenSenses(vision, definitions), definitions).map((sense) => [sense.definition.id, sense.range]);
+    const senses = collectionSenseSet(settings, BUILT_IN_SYSTEM_PRESETS);
+    return resolveSenses(tokenSenses(vision, senses), senses).map((sense) => [sense.definition.id, sense.range]);
   };
 
   it('keeps a sense the game system ships on the tokens while the GM has it removed, and it works again once restored', async () => {

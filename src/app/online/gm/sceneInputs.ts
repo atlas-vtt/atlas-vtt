@@ -82,7 +82,7 @@ export function sharedLightingScene(state: SceneState, rules: SightRules, measur
 
 /** How a vision token perceives, as the GM's sight works it out (`sightSources`). */
 function sharedVision(token: TokenEntity & { vision: NonNullable<TokenEntity['vision']> }, rules: SightRules): SharedVision {
-  const how = rules.visionOf?.(token) ?? { senses: tokenSenses(token.vision, rules.definitions), ...(token.vision.range !== undefined && { sightRange: token.vision.range }) };
+  const how = rules.visionOf?.(token) ?? { senses: tokenSenses(token.vision, rules), ...(token.vision.range !== undefined && { sightRange: token.vision.range }) };
   return {
     senses: how.senses.map(({ id, range }) => ({ id, ...(finite(range) && { range }) })),
     ...(finite(token.vision.angle) && { angle: token.vision.angle }),

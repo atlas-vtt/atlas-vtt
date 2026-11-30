@@ -6,6 +6,7 @@
 import { t } from '../../../i18n';
 import React, { useState } from 'react';
 import { collectionUnitName, unitLabelFor } from '../../../grid/measurementFormat';
+import type { SenseSet } from '../../../gameSystems/senseRules';
 import { hasVisionDefaults } from '../../../gameSystems/visionDefaults';
 import {
   VISION_FIELDS,
@@ -34,14 +35,15 @@ interface VisionTabProps {
 }
 
 export function VisionTab({ gridDefaults, vision, onChange, senses, systemSenses, onSensesChange }: VisionTabProps): React.ReactElement {
-  const [form, setForm] = useState<VisionDefaultsForm>(() => visionDefaultsForm(vision, senses));
+  const known: SenseSet = { definitions: senses, system: systemSenses };
+  const [form, setForm] = useState<VisionDefaultsForm>(() => visionDefaultsForm(vision, known));
   // The default this form shows; it differs from `vision` only when the draft changed it from outside, e.g. loaded after mount.
   const [shown, setShown] = useState(vision);
   const unit = unitLabelFor(gridDefaults.unitType, collectionUnitName(gridDefaults));
 
   if (vision !== shown) {
     setShown(vision);
-    setForm(visionDefaultsForm(vision, senses));
+    setForm(visionDefaultsForm(vision, known));
   }
 
   const update = (next: VisionDefaultsForm): void => {
@@ -78,7 +80,7 @@ export function VisionTab({ gridDefaults, vision, onChange, senses, systemSenses
       <SensesEditor
         senses={form.senses}
         onChange={(rows) => update({ ...form, senses: rows ?? [] })}
-        definitions={senses}
+        known={known}
         unit={unit}
         emptyText={t('senses.emptyDefaults')}
       />

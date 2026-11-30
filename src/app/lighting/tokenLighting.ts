@@ -1,5 +1,6 @@
 import type { LightEmission, TokenVision, TokenVisionDefaults } from '../types/lightingTypes';
-import type { SenseDefinition, TokenSense } from '../types/senseTypes';
+import type { SenseSet } from '../gameSystems/senseRules';
+import type { TokenSense } from '../types/senseTypes';
 import type { LightPresetDefinition } from '../types/lightPresetTypes';
 import { defaultLightPreset, emissionOf } from './lightPresetChoice';
 import { numberText, parseNumberText, positiveNumber } from '../utils/numberInput';
@@ -81,20 +82,20 @@ function hasOwnSenses(vision: TokenVision | undefined): boolean {
 }
 
 /** The fields a collection's default vision shows; old default distances show as senses. */
-export function visionDefaultsForm(defaults: TokenVisionDefaults | undefined, definitions: readonly SenseDefinition[]): VisionDefaultsForm {
+export function visionDefaultsForm(defaults: TokenVisionDefaults | undefined, senses: SenseSet): VisionDefaultsForm {
   return {
     range: numberText(defaults?.range),
     angle: numberText(defaults?.angle),
-    senses: senseRows(tokenSenses(defaults, definitions)),
+    senses: senseRows(tokenSenses(defaults, senses)),
   };
 }
 
 /** The fields Edit Token shows for a token's vision. */
-export function visionForm(vision: TokenVision | undefined, definitions: readonly SenseDefinition[]): VisionForm {
+export function visionForm(vision: TokenVision | undefined, senses: SenseSet): VisionForm {
   return {
-    ...visionDefaultsForm(vision, definitions),
+    ...visionDefaultsForm(vision, senses),
     enabled: vision?.enabled ?? false,
-    senses: hasOwnSenses(vision) ? senseRows(tokenSenses(vision, definitions)) : null,
+    senses: hasOwnSenses(vision) ? senseRows(tokenSenses(vision, senses)) : null,
   };
 }
 
