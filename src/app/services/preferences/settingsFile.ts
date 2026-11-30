@@ -7,6 +7,19 @@ const NOT_PREFERENCES = ['navigation', 'systemPresets'];
 
 const ROWS: readonly AnyPreferenceRow[] = Object.values(PREFERENCES);
 
+/** What `readSettingsFile` returns for a file that is there and could not be read. */
+export const UNREAD = Symbol('unread settings file');
+
+/** The plugin's data as read (null for none, a first run's), or `UNREAD`. */
+export async function readSettingsFile(data: { loadData(): Promise<unknown> } | null): Promise<unknown> {
+  try {
+    return data ? await data.loadData() : null;
+  } catch (error) {
+    console.error('[SettingsService] Failed to read settings:', error);
+    return UNREAD;
+  }
+}
+
 /** The file's record as the settings keep it: without the keys that are no preferences, the values other devices write checked. */
 export function asLoaded(loaded: Record<string, unknown>): Record<string, unknown> {
   const stored = Object.fromEntries(Object.entries(loaded).filter(([key]) => !NOT_PREFERENCES.includes(key)));

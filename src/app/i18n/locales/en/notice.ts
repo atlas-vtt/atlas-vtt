@@ -11,4 +11,5 @@ export const notice = {
   'notice.textsLeftOut': 'This map has more than {count} texts. Only the first {count} are shown.',
   'notice.restartForAtlas': 'An earlier Atlas is still loaded. Restart Obsidian to load this one.',
   'notice.systemTooOld': 'This device\'s system is too old for Atlas.',
+  'notice.settingsUnread': 'Atlas could not read its settings file and uses the default settings for now. To keep the file safe, Atlas saves no settings until Obsidian restarts.',
 } as const satisfies Record<string, Message>;

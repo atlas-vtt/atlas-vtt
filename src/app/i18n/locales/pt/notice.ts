@@ -11,4 +11,5 @@ export const notice: Translation = {
   'notice.textsLeftOut': 'Este mapa tem mais de {count} textos. Só os primeiros {count} são mostrados.',
   'notice.restartForAtlas': 'Uma versão anterior do Atlas ainda está carregada. Reinicie o Obsidian para carregar esta.',
   'notice.systemTooOld': 'O sistema deste dispositivo é antigo demais para o Atlas.',
+  'notice.settingsUnread': 'O Atlas não conseguiu ler o arquivo de configurações e usa por enquanto as configurações padrão. Para proteger o arquivo, o Atlas não salva configurações até o Obsidian reiniciar.',
 };
