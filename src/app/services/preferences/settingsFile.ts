@@ -10,7 +10,7 @@ const ROWS: readonly AnyPreferenceRow[] = Object.values(PREFERENCES);
 
 /** A data file that reads but holds no JSON: empty, or cut off by a crash or a sync conflict. */
 export class BrokenSettingsFile extends Error {
-  constructor(readonly keepCopy: () => Promise<string>) {
+  constructor(readonly keepAside: () => Promise<string>) {
     super('The plugin data file holds no JSON');
     this.name = 'BrokenSettingsFile';
   }
@@ -26,8 +26,8 @@ export interface SettingsFileRead {
 }
 
 /**
- * Reads the plugin's data. A broken file is copied aside when `keepBroken` is set, and the settings
- * then start fresh; a file that cannot be read, or whose copy cannot be written, is left alone.
+ * Reads the plugin's data. A broken file is moved aside when `keepBroken` is set, and the settings
+ * then start fresh; a file that cannot be read, or cannot be moved, is left alone.
  */
 export async function readSettingsFile(data: { loadData(): Promise<unknown> } | null, keepBroken: boolean): Promise<SettingsFileRead> {
   try {
@@ -36,9 +36,9 @@ export async function readSettingsFile(data: { loadData(): Promise<unknown> } | 
     console.error('[SettingsService] Failed to read settings:', error);
     if (keepBroken && error instanceof BrokenSettingsFile) {
       try {
-        return { data: null, unread: false, notice: t('notice.settingsBroken', { path: await error.keepCopy() }) };
-      } catch (copyError) {
-        console.error('[SettingsService] Failed to keep a copy of the settings file:', copyError);
+        return { data: null, unread: false, notice: t('notice.settingsBroken', { path: await error.keepAside() }) };
+      } catch (moveError) {
+        console.error('[SettingsService] Failed to move the settings file aside:', moveError);
       }
     }
     return { data: null, unread: true, notice: t('notice.settingsUnread') };

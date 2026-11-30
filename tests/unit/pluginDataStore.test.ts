@@ -68,16 +68,25 @@ describe('pluginDataStore', () => {
     await expect(loading).resolves.toEqual({ diceDisplay: 'card' });
   });
 
-  it.each([['empty', ''], ['cut off', '{"diceDisplay":"ca']])('tells a file that reads but is %s apart, and keeps its text in a copy beside it', async (_name, text) => {
+  it.each([['empty', ''], ['cut off', '{"diceDisplay":"ca']])('tells a file that reads but is %s apart, and moves it aside, so the next start is a first run', async (_name, text) => {
     const { app, files } = createInMemoryApp({ files: { [PATH]: text } });
     const data = pluginDataStore(unreadByObsidian(), app.vault.adapter, PATH);
 
     const broken = await brokenFileError(data.loadData());
     expect(files.has(`${DIR}/data.broken-2026-11-30-0905.json`)).toBe(false);
-    await expect(broken.keepCopy()).resolves.toBe(`${DIR}/data.broken-2026-11-30-0905.json`);
+    await expect(broken.keepAside()).resolves.toBe(`${DIR}/data.broken-2026-11-30-0905.json`);
 
     expect(files.get(`${DIR}/data.broken-2026-11-30-0905.json`)).toBe(text);
-    expect(files.get(PATH)).toBe(text);
+    expect(files.has(PATH)).toBe(false);
+  });
+
+  it('keeps the file where it is when it cannot be moved', async () => {
+    const { app, files } = createInMemoryApp({ files: { [PATH]: '{' } });
+    vi.spyOn(app.vault.adapter, 'rename').mockRejectedValue(new Error('EBUSY: held open'));
+    const data = pluginDataStore(unreadByObsidian(), app.vault.adapter, PATH);
+
+    await expect((await brokenFileError(data.loadData())).keepAside()).rejects.toThrow('EBUSY');
+    expect(files.get(PATH)).toBe('{');
   });
 
   it('never writes over an earlier copy', async () => {
@@ -85,7 +94,7 @@ describe('pluginDataStore', () => {
     const { app, files } = createInMemoryApp({ files: { [PATH]: '{', [earlier]: 'earlier' } });
     const data = pluginDataStore(unreadByObsidian(), app.vault.adapter, PATH);
 
-    const copy = await (await brokenFileError(data.loadData())).keepCopy();
+    const copy = await (await brokenFileError(data.loadData())).keepAside();
 
     expect(copy).not.toBe(earlier);
     expect(files.get(earlier)).toBe('earlier');

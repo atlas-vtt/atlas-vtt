@@ -81,7 +81,7 @@ describe('SettingsService with a settings file it could not read', () => {
 
 describe('SettingsService with a settings file that reads but is no JSON', () => {
   const path = '.obsidian/plugins/atlas-vtt/data.json';
-  const copy = '.obsidian/plugins/atlas-vtt/data.broken-2026-11-30-0905.json';
+  const aside = '.obsidian/plugins/atlas-vtt/data.broken-2026-11-30-0905.json';
 
   afterEach(() => {
     vi.useRealTimers();
@@ -89,17 +89,17 @@ describe('SettingsService with a settings file that reads but is no JSON', () =>
     vi.mocked(showNotice).mockClear();
   });
 
-  async function startOnBrokenFile(): Promise<{ settings: SettingsService; plugin: ReturnType<typeof memoryPluginData>; files: Map<string, string>; copyFile: ReturnType<typeof vi.spyOn> }> {
+  async function startOnBrokenFile(): Promise<{ settings: SettingsService; plugin: ReturnType<typeof memoryPluginData>; files: Map<string, string>; moveFile: ReturnType<typeof vi.spyOn> }> {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 10, 30, 9, 5));
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const { app, files } = createInMemoryApp({ files: { [path]: '{"diceDisplay":"ca' } });
-    const copyFile = vi.spyOn(app.vault.adapter, 'copy');
+    const moveFile = vi.spyOn(app.vault.adapter, 'rename');
     // Obsidian logs a data.json it cannot parse and returns undefined
     const plugin = memoryPluginData();
     vi.mocked(plugin.loadData).mockResolvedValue(undefined);
     const settings = new SettingsService(app, undefined, pluginDataStore(plugin, app.vault.adapter, path));
-    return { settings, plugin, files, copyFile };
+    return { settings, plugin, files, moveFile };
   }
 
   async function initialize(settings: SettingsService): Promise<void> {
@@ -108,26 +108,28 @@ describe('SettingsService with a settings file that reads but is no JSON', () =>
     await loading;
   }
 
-  it('keeps a copy beside it, says where, and saves the fresh settings', async () => {
+  it('moves it aside, says where, and saves the fresh settings', async () => {
     const { settings, plugin, files } = await startOnBrokenFile();
     await initialize(settings);
 
-    expect(files.get(copy)).toBe('{"diceDisplay":"ca');
+    expect(files.get(aside)).toBe('{"diceDisplay":"ca');
+    expect(files.has(path)).toBe(false);
     expect(showNotice).toHaveBeenCalledOnce();
-    expect(vi.mocked(showNotice).mock.calls[0]?.[0]).toContain(copy);
+    expect(vi.mocked(showNotice).mock.calls[0]?.[0]).toContain(aside);
 
     settings.set('diceDisplay', 'fast');
     await settings.saveSettingsNow();
     expect(plugin.stored()).toMatchObject({ diceDisplay: 'fast' });
   });
 
-  it('saves nothing when the copy cannot be written', async () => {
-    const { settings, plugin, copyFile } = await startOnBrokenFile();
-    copyFile.mockRejectedValue(new Error('EACCES'));
+  it('saves nothing when the file cannot be moved', async () => {
+    const { settings, plugin, files, moveFile } = await startOnBrokenFile();
+    moveFile.mockRejectedValue(new Error('EBUSY'));
     await initialize(settings);
 
     settings.set('diceDisplay', 'fast');
     await settings.saveSettingsNow();
     expect(plugin.saveData).not.toHaveBeenCalled();
+    expect(files.get(path)).toBe('{"diceDisplay":"ca');
   });
 });
