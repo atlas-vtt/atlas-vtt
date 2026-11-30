@@ -6,7 +6,7 @@ import { linksReadableNote } from '../tools/pinNoteLink';
 import { linkedMapPath } from '../services/sceneLinks';
 
 /**
- * The pin menu's "Show to players". A pin that links a note lets players read it once they find it,
+ * The pin menu's "Reveal to players". A pin that links a note lets players read it once they find it,
  * off until the GM turns it on. A pin that links a scene is an entrance players may take from the
  * world map, on until the GM hides it (`gmOnly`), so campaigns made before the switch keep theirs.
  * None for a pin that links a folder of encounters.

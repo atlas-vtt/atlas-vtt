@@ -49,7 +49,7 @@ describe('a pin players may read', () => {
     const pin = (): ReturnType<typeof store.getState>['objects']['pins'][string] | undefined => store.getState().objects.pins[id];
     expect(marks(renderer)).toBe(0);
     const entry = readablePinEntry(store, pin()!);
-    expect(entry).toMatchObject({ type: 'item', label: 'Show to players', checked: false });
+    expect(entry).toMatchObject({ type: 'item', label: 'Reveal to players', checked: false });
     if (entry?.type === 'item') void entry.onClick();
     expect(pin()?.readable).toBe(true);
     expect(marks(renderer)).toBe(1);
@@ -67,7 +67,7 @@ describe('a pin players may read', () => {
     const id = store.getState().addNotePin(10, 20, 'Scenes/Crypt.atlasmap#Hall');
     const pin = (): ReturnType<typeof store.getState>['objects']['pins'][string] | undefined => store.getState().objects.pins[id];
     const entry = readablePinEntry(store, pin()!);
-    expect(entry).toMatchObject({ type: 'item', label: 'Show to players', checked: true });
+    expect(entry).toMatchObject({ type: 'item', label: 'Reveal to players', checked: true });
     if (entry?.type === 'item') void entry.onClick();
     expect(pin()?.gmOnly).toBe(true);
     expect(pin()).not.toHaveProperty('readable');

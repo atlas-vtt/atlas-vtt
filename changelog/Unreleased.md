@@ -19,5 +19,5 @@
 
 ## Atlas Online
 
-- The GM can hide a pin that opens another map from online players with "Show to players" in the pin menu
+- A pin that opens another map can be hidden from online players: untick "Reveal to players" in the pin menu
 - The GM's rest request card shows the player's name again; long names are shortened and the buttons move below
