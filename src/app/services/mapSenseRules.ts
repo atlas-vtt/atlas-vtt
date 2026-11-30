@@ -30,9 +30,12 @@ function userPresets(app: App): readonly SystemPreset[] {
   return presets;
 }
 
-/** The presets the rules' senses may come from; the user's are read only when they name one of them. */
+/**
+ * The presets the rules' senses may come from, or the senses of a list of their own were removed
+ * from; the user's are read only when they name one of them.
+ */
 function presetsFor(app: App, settings: RulesSettings): readonly SystemPreset[] {
-  if (settings.senses || !settings.systemPresetId) return [];
+  if (!settings.systemPresetId) return [];
   const builtIn = BUILT_IN_SYSTEM_PRESETS.some((preset) => preset.id === settings.systemPresetId);
   return builtIn ? BUILT_IN_SYSTEM_PRESETS : userPresets(app);
 }

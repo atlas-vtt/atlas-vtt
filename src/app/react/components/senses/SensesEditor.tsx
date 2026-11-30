@@ -3,7 +3,7 @@ import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { Pencil, Plus, RotateCcw } from 'lucide-react';
 import { t } from '../../../i18n';
 import { senseDisplayName, senseSummary } from '../../../gameSystems/senseEditing';
-import { findSense } from '../../../gameSystems/senseRules';
+import { findSense, removedSense } from '../../../gameSystems/senseRules';
 import { senseRows, type SenseRow } from '../../../lighting/tokenLighting';
 import { Button } from '../../../packages/components/primitives/button';
 import { useExclusiveDropdown } from '../../../packages/components/primitives/useExclusiveDropdown';
@@ -91,21 +91,25 @@ export function SensesEditor({ senses, onChange, definitions, unit, emptyText, i
             ? inheritedSenses.map((sense) => (
               <InheritedSenseRow key={sense.id} sense={sense} definition={findSense(definitions, sense.id)} unit={unit} />
             ))
-            : rows.map((row, index) => (
-              <SenseRowFields
-                key={row.id}
-                row={row}
-                definition={findSense(definitions, row.id)}
-                unit={unit}
-                fromStatblock={fromStatblock(row, inheritedSenses)}
-                inputRef={(input) => {
-                  if (input) ranges.current.set(row.id, input);
-                  else ranges.current.delete(row.id);
-                }}
-                onRangeChange={(range) => onChange(rows.map((other, i) => (i === index ? { ...other, range } : other)))}
-                onRemove={() => remove(index)}
-              />
-            ))}
+            : rows.map((row, index) => {
+              const removed = removedSense(definitions, row.id);
+              return (
+                <SenseRowFields
+                  key={row.id}
+                  row={row}
+                  definition={findSense(definitions, row.id) ?? removed}
+                  unit={unit}
+                  fromStatblock={fromStatblock(row, inheritedSenses)}
+                  removed={removed !== undefined}
+                  inputRef={(input) => {
+                    if (input) ranges.current.set(row.id, input);
+                    else ranges.current.delete(row.id);
+                  }}
+                  onRangeChange={(range) => onChange(rows.map((other, i) => (i === index ? { ...other, range } : other)))}
+                  onRemove={() => remove(index)}
+                />
+              );
+            })}
         </ul>
       ) : (
         <p className="atlas-senses__empty">{emptyText}</p>

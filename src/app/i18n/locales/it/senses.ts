@@ -9,6 +9,7 @@ export const senses = {
   "senses.emptyToken": "Vede solo grazie alla luce.",
   "senses.unknown": "Senso sconosciuto",
   "senses.fromStatblock": "dallo statblock",
+  "senses.removedFromSystem": "rimosso dal sistema di gioco",
   "senses.list.title": "Sensi di questo sistema di gioco",
   "senses.list.hint": "I token di questa collezione possono avere questi sensi. Rimuovi quelli che il tuo gioco non usa, o aggiungi i tuoi per un sistema homebrew.",
   "senses.list.edit": "Modifica {name}",

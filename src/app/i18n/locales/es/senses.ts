@@ -10,6 +10,7 @@ export const senses: Translation = {
   'senses.emptyToken': 'Solo ve con luz.',
   'senses.unknown': 'Sentido desconocido',
   'senses.fromStatblock': 'del bloque de estadísticas',
+  'senses.removedFromSystem': 'quitado del sistema de juego',
   'senses.rangePlaceholder': 'Alcance',
   'senses.rangeOf': 'Alcance de {name}',
   'senses.remove': 'Quitar {name}',

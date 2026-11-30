@@ -10,6 +10,7 @@ export const senses = {
   'senses.emptyToken': 'Sees by light only.',
   'senses.unknown': 'Unknown sense',
   'senses.fromStatblock': 'from statblock',
+  'senses.removedFromSystem': 'removed from the game system',
   'senses.rangePlaceholder': 'Range',
   'senses.rangeOf': '{name} range',
   'senses.remove': 'Remove {name}',

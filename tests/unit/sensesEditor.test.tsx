@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BUILT_IN_SYSTEM_PRESETS } from '../../src/app/gameSystems/builtInPresets';
 import { newSense, withSenseKind } from '../../src/app/gameSystems/senseEditing';
-import { senseWithRole } from '../../src/app/gameSystems/senseRules';
+import { collectionSenses, senseWithRole } from '../../src/app/gameSystems/senseRules';
 import type { SenseRow } from '../../src/app/lighting/tokenLighting';
 import { SensesEditor } from '../../src/app/react/components/senses/SensesEditor';
 import type { SenseDefinition, TokenSense } from '../../src/app/types/senseTypes';
@@ -139,6 +139,17 @@ describe('SensesEditor', () => {
     expect(within(rows()[0]!).getByText('Unknown sense')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Remove Unknown sense' }));
     expect(saved()).toBeNull();
+  });
+});
+
+describe('SensesEditor with a sense the game system has removed', () => {
+  it('names a removed sense the token keeps and says that the game system has it removed', () => {
+    const definitions = collectionSenses({ systemPresetId: 'builtin:dnd5e', senses: dnd5e.filter((sense) => sense.id !== darkvision.id) }, BUILT_IN_SYSTEM_PRESETS);
+    render(<Harness initial={[{ id: darkvision.id, range: '60' }]} definitions={definitions} />);
+    const row = rows()[0]!;
+    expect(within(row).getByText('Darkvision')).toBeTruthy();
+    expect(within(row).getByText('removed from the game system')).toBeTruthy();
+    expect(within(row).queryByText('Unknown sense')).toBeNull();
   });
 });
 

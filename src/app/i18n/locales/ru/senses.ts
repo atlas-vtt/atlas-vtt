@@ -10,6 +10,7 @@ export const senses: Translation = {
   'senses.emptyToken': 'Видит только при свете.',
   'senses.unknown': 'Неизвестное чувство',
   'senses.fromStatblock': 'из статблока',
+  'senses.removedFromSystem': 'убрано из игровой системы',
   'senses.rangePlaceholder': 'Радиус',
   'senses.rangeOf': '{name}: радиус',
   'senses.remove': 'Убрать: {name}',

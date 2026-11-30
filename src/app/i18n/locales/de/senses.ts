@@ -10,6 +10,7 @@ export const senses: Translation = {
   'senses.emptyToken': 'Sieht nur bei Licht.',
   'senses.unknown': 'Unbekannter Sinn',
   'senses.fromStatblock': 'aus dem Statblock',
+  'senses.removedFromSystem': 'aus dem Spielsystem entfernt',
   'senses.rangePlaceholder': 'Reichweite',
   'senses.rangeOf': 'Reichweite von {name}',
   'senses.remove': '{name} entfernen',

@@ -10,6 +10,7 @@ export const senses: Translation = {
   'senses.emptyToken': '只靠光线视物。',
   'senses.unknown': '未知感官',
   'senses.fromStatblock': '来自数据卡',
+  'senses.removedFromSystem': '已从游戏系统中移除',
   'senses.rangePlaceholder': '距离',
   'senses.rangeOf': '{name} 距离',
   'senses.remove': '移除 {name}',

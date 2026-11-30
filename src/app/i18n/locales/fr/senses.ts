@@ -10,6 +10,7 @@ export const senses: Translation = {
   'senses.emptyToken': 'Voit uniquement grâce à la lumière.',
   'senses.unknown': 'Sens inconnu',
   'senses.fromStatblock': 'de la fiche',
+  'senses.removedFromSystem': 'retiré du système de jeu',
   'senses.rangePlaceholder': 'Portée',
   'senses.rangeOf': 'Portée de {name}',
   'senses.remove': 'Retirer {name}',

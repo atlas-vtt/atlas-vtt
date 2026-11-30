@@ -8,6 +8,22 @@ import type { SystemPreset } from '../types/systemPresetTypes';
 import { GENERIC_SENSES } from './senses/generic';
 
 /**
+ * The senses of its game system (or the generic set) the GM took out of a collection's own list,
+ * by the list's identity: every reader of a token's senses gets the list `collectionSenses` hands
+ * out, so `findSense` and `senseWithRole` can tell a removed sense from one never listed. Tokens
+ * keep a removed sense, which does nothing on them until the GM restores it (#842). A copy of the
+ * list knows of no removal and reads senses as a list without one.
+ */
+const removals = new WeakMap<readonly SenseDefinition[], { base: readonly SenseDefinition[]; removed: readonly SenseDefinition[] }>();
+
+function ownList(senses: readonly SenseDefinition[], base: readonly SenseDefinition[]): readonly SenseDefinition[] {
+  if (removals.get(senses)?.base !== base) {
+    removals.set(senses, { base, removed: base.filter((sense) => !senses.some((own) => own.id === sense.id)) });
+  }
+  return senses;
+}
+
+/**
  * The senses tokens of a collection can have: its own, else those of the preset it was set
  * from, else the generic set (no game system, or one whose rules have no senses).
  */
@@ -15,22 +31,35 @@ export function collectionSenses(
   settings: { senses?: readonly SenseDefinition[] | undefined; systemPresetId?: string | undefined },
   presets: readonly SystemPreset[],
 ): readonly SenseDefinition[] {
-  return settings.senses
-    ?? presets.find((preset) => preset.id === settings.systemPresetId)?.rules.senses
-    ?? GENERIC_SENSES;
+  const system = presets.find((preset) => preset.id === settings.systemPresetId)?.rules.senses ?? GENERIC_SENSES;
+  return settings.senses ? ownList(settings.senses, system) : system;
+}
+
+/** The sense of its game system the GM removed from the collection's own list `definitions`, or undefined. */
+export function removedSense(definitions: readonly SenseDefinition[], id: string): SenseDefinition | undefined {
+  return removals.get(definitions)?.removed.find((sense) => sense.id === id);
 }
 
 /**
  * The definition a token's sense points at: the collection's, else the generic one of that id,
- * so a generic sense stays usable in a collection whose system does not list it.
+ * so a generic sense stays usable in a collection whose system does not list it, unless the GM
+ * removed it from the collection's own list.
  */
 export function findSense(definitions: readonly SenseDefinition[], id: string): SenseDefinition | undefined {
-  return definitions.find((sense) => sense.id === id) ?? GENERIC_SENSES.find((sense) => sense.id === id);
+  const own = definitions.find((sense) => sense.id === id);
+  if (own || removedSense(definitions, id)) return own;
+  return GENERIC_SENSES.find((sense) => sense.id === id);
 }
 
-/** The collection's sense an old darkvision or tremorsense number is read as; the generic one where it has none. */
+/**
+ * The collection's sense an old darkvision or tremorsense number is read as: the removed one of
+ * the game system where the GM removed it, so the number does nothing; the generic one where it
+ * has none.
+ */
 export function senseWithRole(definitions: readonly SenseDefinition[], role: SenseRole): SenseDefinition {
-  const sense = definitions.find((candidate) => candidate.role === role) ?? GENERIC_SENSES.find((candidate) => candidate.role === role);
+  const sense = definitions.find((candidate) => candidate.role === role)
+    ?? removals.get(definitions)?.removed.find((candidate) => candidate.role === role)
+    ?? GENERIC_SENSES.find((candidate) => candidate.role === role);
   if (!sense) throw new Error(`No generic sense stands for ${role}`);
   return sense;
 }

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BUILT_IN_SYSTEM_PRESETS } from '../../src/app/gameSystems/builtInPresets';
 import { newSense, withSystemSenses } from '../../src/app/gameSystems/senseEditing';
-import { senseWithRole } from '../../src/app/gameSystems/senseRules';
+import { collectionSenses, senseWithRole } from '../../src/app/gameSystems/senseRules';
 import { GENERIC_SENSES } from '../../src/app/gameSystems/senses/generic';
 import { ATLAS_VIEW_TYPE } from '../../src/app/atlasViewType';
 import { AssetService } from '../../src/app/services/AssetService';
@@ -75,10 +75,10 @@ describe('dropUnknownSenses', () => {
 });
 
 describe('removeUndefinedSenses', () => {
-  function vault(settings: Partial<CollectionSettings>, openViews: unknown[] = []) {
+  function vault(settings: Partial<CollectionSettings>, openViews: unknown[] = [], kept = darkvision) {
     const { app, files } = createInMemoryApp({
       files: {
-        [SCENE]: JSON.stringify(envelope({ a: { enabled: true, senses: [{ id: darkvision, range: 60 }, { id: GONE }] }, b: { enabled: true, senses: [{ id: GONE }] } })),
+        [SCENE]: JSON.stringify(envelope({ a: { enabled: true, senses: [{ id: kept, range: 60 }, { id: GONE }] }, b: { enabled: true, senses: [{ id: GONE }] } })),
         [OTHER_COLLECTION_SCENE]: JSON.stringify(envelope({ c: { enabled: true, senses: [{ id: GONE }] } })),
         [SNAPSHOT]: JSON.stringify({ format: 1, id: 's1', name: 'Before the heist', createdAt: 1, ...envelope({ a: { enabled: true, senses: [{ id: GONE, range: 10 }, { id: witchSight.id }] } }) }),
       },
@@ -107,15 +107,39 @@ describe('removeUndefinedSenses', () => {
     expect(visionsIn(files.get(SCENE)!)).toEqual({ a: { enabled: true }, b: { enabled: true } });
   });
 
+  /** How a token sees by the collection's senses, as every reader gets them (`collectionSenses`). */
+  const seenBy = (vision: TokenVision | undefined, settings: Pick<CollectionSettings, 'senses' | 'systemPresetId'>): [string, number | undefined][] => {
+    const definitions = collectionSenses(settings, BUILT_IN_SYSTEM_PRESETS);
+    return resolveSenses(tokenSenses(vision, definitions), definitions).map((sense) => [sense.definition.id, sense.range]);
+  };
+
   it('keeps a sense the game system ships on the tokens while the GM has it removed, and it works again once restored', async () => {
     const removed = [...dnd5e.rules.senses!.filter((sense) => sense.id !== darkvision), witchSight];
     const { app, files } = vault({ systemPresetId: dnd5e.id, senses: removed });
     await removeUndefinedSenses(app as never, 'heist', BUILT_IN_SYSTEM_PRESETS);
     const vision = visionsIn(files.get(SCENE)!).a;
     expect(vision).toEqual({ enabled: true, senses: [{ id: darkvision, range: 60 }] });
-    expect(resolveSenses(tokenSenses(vision, removed), removed)).toEqual([]);
+    expect(seenBy(vision, { systemPresetId: dnd5e.id, senses: removed })).toEqual([]);
+    // An old darkvision number is read as the removed sense, not as the generic one
+    expect(seenBy({ enabled: true, darkvision: 60 }, { systemPresetId: dnd5e.id, senses: removed })).toEqual([]);
     const restored = withSystemSenses(removed, dnd5e.rules.senses!);
-    expect(resolveSenses(tokenSenses(vision, restored), restored).map((sense) => [sense.definition.id, sense.range])).toEqual([[darkvision, 60]]);
+    expect(seenBy(vision, { systemPresetId: dnd5e.id, senses: restored })).toEqual([[darkvision, 60]]);
+  });
+
+  it('keeps a generic sense removed from a collection whose system has no senses, does nothing with it, and it works again once restored', async () => {
+    const removed = GENERIC_SENSES.filter((sense) => sense.id !== genericDarkvision);
+    const { app, files } = vault({ senses: removed }, [], genericDarkvision);
+    await removeUndefinedSenses(app as never, 'heist', BUILT_IN_SYSTEM_PRESETS);
+    const vision = visionsIn(files.get(SCENE)!).a;
+    expect(vision).toEqual({ enabled: true, senses: [{ id: genericDarkvision, range: 60 }] });
+    expect(seenBy(vision, { senses: removed })).toEqual([]);
+    expect(seenBy({ enabled: true, darkvision: 60 }, { senses: removed })).toEqual([]);
+    expect(seenBy(vision, { senses: withSystemSenses(removed, GENERIC_SENSES) })).toEqual([[genericDarkvision, 60]]);
+  });
+
+  it('lets a generic sense work in a collection without a list of its own, as before', () => {
+    expect(seenBy({ enabled: true, senses: [{ id: genericDarkvision, range: 60 }] }, {})).toEqual([[genericDarkvision, 60]]);
+    expect(seenBy({ enabled: true, senses: [{ id: 'blindsight', range: 10 }] }, { systemPresetId: dnd5e.id })).toEqual([['blindsight', 10]]);
   });
 
   it('takes a deleted sense out of what new tokens start with', async () => {
