@@ -175,6 +175,14 @@ function changedRows(field: Pick<TemplateField, 'counterRows'>, value: FieldValu
   });
 }
 
+/** Adds a note's own counter after its existing and template-derived rows. */
+export function withCounterAdded(field: Pick<TemplateField, 'counterRows'>, value: FieldValue | undefined, name: string, max: number): FieldValue | null {
+  const trimmed = name.trim();
+  if (!trimmed || !Number.isSafeInteger(max) || max < 1) return null;
+  const rows = changedRows(field, value, (row) => row);
+  return Array.isArray(rows) ? [...rows, { name: trimmed, max, used: 0 }] : null;
+}
+
 /** The value with row `index` at `used` uses (kept within 0 and its maximum); null where the value is no list of counters or holds no such row. */
 export function withCounterUsed(field: Pick<TemplateField, 'counterRows'>, value: FieldValue | undefined, index: number, used: number): FieldValue | null {
   const rows = shownCounterRows(field, value);

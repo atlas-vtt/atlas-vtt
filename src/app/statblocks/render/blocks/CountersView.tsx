@@ -7,6 +7,7 @@ import { useSheet } from '../sheetContext';
 import { LabelledLine } from '../values/LabelledLine';
 import { StandIn, ValueText } from '../values/ValueText';
 import { ValueEditingContext, ValueSlot } from '../valueSlot';
+import { t } from '../../../i18n';
 import type { BlockViewProps } from './blockViewProps';
 
 /** What a Counters block draws: its rows with uses (one with none, a spell level not reached, is left out). */
@@ -26,15 +27,18 @@ export function CountersView({ block, display }: BlockViewProps<CountersBlock>):
   const label = block.label ?? field?.label ?? block.field;
   const value = state.reader(block.field);
   const rows = field && display.state === 'value' ? shownCounterRows(field, value) : null;
+  const canAdd = field && display.state !== 'fallback' && shownCounterRows(field, value) !== null;
   const counters = (rows ?? []).flatMap((row, index) => (isDrawnCounter(row) ? [{ row, index }] : []));
   const shown: ShownCounters = { counters };
+  const add = editing?.addCounters?.(block, label);
 
   return (
-    <LabelledLine label={label} look="stacked" className="atlas-sb-counters">
+    <LabelledLine label={label} look="stacked" className="atlas-sb-counters" action={add}>
       <ValueSlot block={block}>
         {rows && (editing?.counters ? editing.counters(block, shown) : <CountersGrid {...shown} />)}
         {display.state === 'value' && !rows && <ValueText shown={{ text: valueText(value), problems: [] }} />}
         {display.state !== 'value' && <StandIn display={display} />}
+        {canAdd && editing?.addCounters?.(block, t('statblock.counterAdd'))}
       </ValueSlot>
     </LabelledLine>
   );

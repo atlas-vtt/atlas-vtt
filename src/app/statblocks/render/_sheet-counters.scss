@@ -23,6 +23,25 @@ $cell-min: 5.5em;
     gap: $spacing-s;
   }
 
+  .atlas-sb-counter-new {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: $spacing-xs;
+
+    label {
+      display: flex;
+      flex-direction: column;
+      gap: $spacing-xs;
+      color: var(--text-muted);
+      font-size: $font-ui-smaller;
+    }
+
+    [role='alert'] {
+      color: var(--text-error);
+    }
+  }
+
   .atlas-sb-counter {
     display: flex;
     flex-direction: column;

@@ -1,0 +1,1 @@
+- Add named counters to a statblock in its editor.
