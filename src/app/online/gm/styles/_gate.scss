@@ -29,8 +29,13 @@
     overflow: hidden;
   }
 
+  // The line: the words around the name and the name, each in a column as wide as it needs while the
+  // line has room. Where it has too little, a column keeps an equal share of it at least: a long name
+  // leaves the card's words whole, long words leave the name its share.
   .atlas-online-knock__text {
-    display: flex;
+    display: grid;
+    grid-auto-columns: minmax(0, max-content);
+    grid-auto-flow: column;
     flex: 1 1 auto;
     min-width: 0;
     padding-left: $online-text-inset;
@@ -40,11 +45,9 @@
   }
 
   // The newcomer's own text: one line in a box of its own, cut with an ellipsis, its direction kept
-  // to itself, in the card's words' other colour and weight. It keeps its width up to half the line:
-  // the card's words give way before it, since a card without its name says nothing.
+  // to itself, in the card's words' other colour and weight.
   .atlas-online-knock__name {
-    flex: none;
-    max-width: 50%;
+    min-width: 0;
     color: var(--text-normal);
     font-weight: $font-weight-semibold;
     unicode-bidi: isolate;
@@ -61,7 +64,7 @@
   .atlas-online-knock__rest {
     min-width: 0;
     @include atlas-truncate;
-    // Keeps the space between the words and the name, which a flex item would drop.
+    // Keeps the space between the words and the name, which a grid item would drop.
     white-space: pre;
   }
 
@@ -134,8 +137,9 @@
       display: none;
     }
 
-    // Admit runs concentric with the corners it faces: the latest card's at the top, the earliest's at the bottom.
-    > .atlas-online-knock:last-child .atlas-online-button:last-child {
+    // Admit runs concentric with the corners it faces: the latest card's at the top, unless its answers
+    // moved under its line (`markStackedCards`), and the earliest's at the bottom.
+    > .atlas-online-knock:last-child:not(.atlas-online-knock--stacked) .atlas-online-button:last-child {
       @include atlas-panel-inset-radius($spacing-s, top-right);
     }
 
