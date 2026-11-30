@@ -4,7 +4,7 @@ export const pinMenu = {
   'pinMenu.open': 'Open Note',
   'pinMenu.edit': 'Edit Pin',
   'pinMenu.rollEncounter': 'Roll Encounter',
-  'pinMenu.readable': 'Show to players',
+  'pinMenu.readable': 'Reveal to players',
   'pinMenu.showName': 'Show name',
   'pinMenu.rename': 'Rename…',
   'pinMenu.renameTitle': 'Pin name',
