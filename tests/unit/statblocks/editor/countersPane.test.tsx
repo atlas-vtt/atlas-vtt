@@ -142,6 +142,25 @@ describe('Counters in the statblock pane', () => {
       op: 'set', path: ['slots'], base: slots,
       next: [{ name: '1st level', max: 4, used: 1 }, { name: '2nd level', max: 1, used: 0, templateMax: 1 }],
     }]);
+    expect(within(block(harness)).queryByRole('spinbutton', { name: 'Maximum uses for 1st level' })).toBeNull();
+  });
+
+  it('closes the maximum input when it is left unchanged or invalid', async () => {
+    const harness = await pane({});
+    const row = within(block(harness));
+    await configure(harness, '1st level');
+    fireEvent.blur(row.getByRole('spinbutton', { name: 'Maximum uses for 1st level' }));
+    expect(row.queryByRole('spinbutton', { name: 'Maximum uses for 1st level' })).toBeNull();
+
+    await configure(harness, '1st level');
+    const max = row.getByRole('spinbutton', { name: 'Maximum uses for 1st level' });
+    fireEvent.change(max, { target: { value: '0' } });
+    fireEvent.blur(max);
+    expect(row.queryByRole('spinbutton', { name: 'Maximum uses for 1st level' })).toBeNull();
+    expect(row.getByRole('alert').textContent).toBe('Enter a whole number of at least 1.');
+    expect(harness.writer.patches()).toEqual([]);
+    await configure(harness, '1st level');
+    expect(row.queryByRole('alert')).toBeNull();
   });
 
   it('discards an uncommitted maximum when Escape is pressed', async () => {
@@ -156,7 +175,22 @@ describe('Counters in the statblock pane', () => {
     });
 
     expect(harness.writer.patches()).toEqual([]);
-    expect((max as HTMLInputElement).value).toBe('2');
+    expect(within(block(harness)).queryByRole('spinbutton', { name: 'Maximum uses for 1st level' })).toBeNull();
+    expect(within(block(harness)).getByRole('button', { name: '1st level 2 of 2' })).toBeTruthy();
+  });
+
+  it('closes and commits when the settings button is clicked again', async () => {
+    const harness = await pane({});
+    await configure(harness, '1st level');
+    const cell = within(block(harness)).getByText('1st level').closest('.atlas-sb-counter');
+    const button = cell?.querySelector<HTMLButtonElement>('.atlas-sb-counter__settings');
+    if (!button) throw new Error('Missing settings button');
+    const max = within(block(harness)).getByRole('spinbutton', { name: 'Maximum uses for 1st level' });
+    fireEvent.change(max, { target: { value: '4' } });
+    fireEvent.mouseDown(button);
+    await press(button);
+    expect(within(block(harness)).queryByRole('spinbutton', { name: 'Maximum uses for 1st level' })).toBeNull();
+    expect(harness.writer.patches()).toHaveLength(1);
   });
 
   it('counts each of three quick presses of − while the note does not hold the first yet', async () => {

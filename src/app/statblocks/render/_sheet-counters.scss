@@ -24,6 +24,7 @@ $cell-min: 5.5em;
   }
 
   .atlas-sb-counter-new {
+    grid-column: span 2;
     display: flex;
     flex-wrap: wrap;
     align-items: end;

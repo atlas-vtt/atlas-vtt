@@ -1,21 +1,14 @@
 import React from 'react';
-import type { CountersBlock, FieldValue, TemplateField } from '../../model/templateTypes';
+import type { CountersBlock } from '../../model/templateTypes';
 import type { ShownCounters } from '../../render/blocks/CountersView';
 import { CountersGrid, type CounterControls } from '../../render/shared/CountersGrid';
 import { withCounterMax, withCounterPressed, withCounterReset } from '../../values/counterValues';
 import { CounterResetPicker } from './CounterResetPicker';
-import { usePaneEdit, type PaneEditController } from './paneEditContext';
+import { usePaneEdit } from './paneEditContext';
 import { usePaneRecoveryContext } from './usePaneRecovery';
-import { fieldPatches } from './valuePatches';
+import { writeCounters } from './counterWrites';
 import { AddCounterRow } from '../../render/shared/AddCounter';
-
-/** Writes a Counters field as `change` makes it of what it holds now (nothing where it gives null): one patch of the whole value, with the old value as its base. */
-export async function writeCounters(pane: PaneEditController, field: TemplateField, change: (value: FieldValue | undefined) => FieldValue | null): Promise<void> {
-  const read = pane.readFresh(field);
-  const next = change(read.value);
-  if (next === null) return;
-  await pane.write(field, fieldPatches(field.key, read, next), { base: read.value, mine: next });
-}
+import { CounterInlineEditor } from './CounterInlineEditor';
 
 /**
  * A Counters block in the statblock pane: a press on a pip, − or + sets that
@@ -28,6 +21,7 @@ function PaneCounters({ block, shown }: { block: CountersBlock; shown: ShownCoun
   const pane = usePaneEdit();
   const recovery = usePaneRecoveryContext();
   const field = pane.sheet.fields.get(block.field);
+
   if (!field || !pane.writable) return <CountersGrid {...shown} />;
   const controls: CounterControls = {
     use: (index, press) => void writeCounters(pane, field, (value) => withCounterPressed(field, value, index, press)),
@@ -37,7 +31,9 @@ function PaneCounters({ block, shown }: { block: CountersBlock; shown: ShownCoun
     ) : undefined,
     setMax: (index, max) => void writeCounters(pane, field, (value) => withCounterMax(field, value, index, max)),
   };
-  return <CountersGrid {...shown} controls={controls} />;
+  const adding = pane.editing?.blockId === block.id && pane.editing.field === field.key;
+  const editor = adding ? <CounterInlineEditor block={block} field={field} /> : null;
+  return <CountersGrid {...shown} controls={controls} editor={editor} />;
 }
 
 /** The pane's `ValueEditing.counters`. */
