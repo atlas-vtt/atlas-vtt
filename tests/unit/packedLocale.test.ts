@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Translations } from '../../src/app/i18n';
 import { TRANSLATIONS } from '../../src/app/i18n/languages';
 import { en } from '../../src/app/i18n/locales/en';
-import { lazyLocales, MISSING, packLocales, storeLocales, unpackLocales, type PackedLocales } from '../../src/app/i18n/packedLocale';
+import { lazyLocales, MISSING, packLocales, readStoredLocales, storeLocales, unpackLocales, type PackedLocales } from '../../src/app/i18n/packedLocale';
 import type { Translation } from '../../src/app/i18n/types';
 
 /** A table with keys of its own, as the real ones have English's. */
@@ -165,6 +165,36 @@ describe('packed languages', () => {
     const first = read.xx;
     expect(read.xx).toBe(first);
     expect(() => read.yy).toThrow(SyntaxError);
+  });
+
+  it('stores every language of Atlas in less room than its JSON, and reads it back value for value', () => {
+    const packed = stored(packLocales(TRANSLATIONS, 'en'));
+    const held = storeLocales(packed);
+
+    expect(readStoredLocales(held)).toEqual(packed);
+    held.languages.forEach(([code, text], index) => {
+      const table = packed.languages[index]?.[1];
+      if (text !== null && table) expect(text.length, code).toBeLessThan(JSON.stringify(table).length * 0.98);
+    });
+  });
+
+  it('stores texts that hold the marks, empty texts, plural forms, missing texts, repeats and extra keys as they are', () => {
+    const lang = table({ 'a.one': '~ and ^ and |', 'a.count': { one: 'one ~', other: 'many ^' }, 'b.long': '', 'b.last': '#tag' });
+    const repeated = table({ 'a.one': '^start', 'b.long': '^start', 'b.last': '' });
+    const extra = JSON.parse('{"a.one":"Eins","z.own":"Eigenes ~","__proto__":"Vorlage"}') as Translation;
+    const packed = stored(packLocales({ en: source, xx: lang, yy: repeated, zz: extra }, 'en'));
+
+    const read = readStoredLocales(storeLocales(packed));
+
+    expect(read).toEqual(packed);
+    expect(packed.languages[2]?.[1]?.values).toEqual(['^start', MISSING, 1, '']);
+    expect(Object.entries(unpackLocales(source, read).zz ?? {})).toEqual(Object.entries(extra));
+  });
+
+  it('refuses to store a language whose texts hold every mark it may part them with', () => {
+    const marks = '~^|#@%&*+=<>!;';
+
+    expect(() => storeLocales(packLocales({ en: source, xx: table({ 'a.one': marks }) }, 'en'))).toThrow('so the language cannot be stored');
   });
 
   it('refuses a stored language at its first read when the source has other keys, and never touches the source language', () => {
