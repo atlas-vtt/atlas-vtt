@@ -143,8 +143,10 @@ maintainer's own branches `ATLAS_GUARDS_OK=1` turns the failures into notes.
 
 For pull requests from forks the `guards` workflow
 (`.github/workflows/guards.yml`) runs it with `--strict`. The workflow runs on
-`pull_request_target`: it and the script are the base branch's copies, which a
-pull request cannot edit, and the pull request's merge commit is only read
+`pull_request_target`, which a pull request cannot edit: GitHub takes the
+workflow from `main` whatever the pull request targets, the script is the base
+branch's copy, and it compares the pull request's merge commit with that
+commit's first parent, the base it merges into. The merge commit is only read
 through git (`--head <ref>`), never checked out, installed or run. `guards`
 should be a required check of `beta` and `main`; a job that is skipped counts
 as passed there. The check makes such a change loud; it does not forbid it.
