@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
 /** The endings an import without one is completed with (`resolve.extensions` in vite.config.mts, and TypeScript's). */
-const IMPORTABLE = /\.(tsx|ts|mts|cts|jsx|js|mjs|cjs|json)$/;
+const IMPORTABLE = /(\.d)?\.(tsx|ts|mts|cts|jsx|js|mjs|cjs|json)$/i;
 
 function spellings(keyed) {
   const groups = new Map();
@@ -17,15 +17,17 @@ function spellings(keyed) {
 }
 
 /**
- * Names that are one name on a disk that ignores case: files, and what an import can name, which is a folder (its
- * index) or a module without its ending.
+ * Names that are one name on a disk that ignores case: files and folders, which a checkout cannot keep apart, and what
+ * an import names, a module without its ending or a folder by its index, which a build resolves to the wrong file.
+ * A clash of both kinds is reported once for each.
  */
 export function caseClashes(paths) {
-  const folders = paths.flatMap((file) => file.split('/').slice(0, -1).map((_, index, parts) => parts.slice(0, index + 1).join('/')));
+  const folders = [...new Set(paths.flatMap((file) => file.split('/').slice(0, -1).map((_, index, parts) => parts.slice(0, index + 1).join('/'))))];
   const modules = paths.filter((file) => IMPORTABLE.test(file)).map((file) => file.replace(IMPORTABLE, ''));
+  const indexed = modules.filter((module) => /(^|\/)index$/i.test(module)).map((module) => module.replace(/\/?[^/]*$/, ''));
   return [
-    ...spellings(paths.filter((file) => !IMPORTABLE.test(file)).map((file) => [file.toLowerCase(), file])),
-    ...spellings([...folders, ...modules].map((name) => [name.toLowerCase(), name])),
+    ...spellings([...paths, ...folders].map((name) => [name.toLowerCase(), name])),
+    ...spellings([...modules, ...indexed].map((name) => [name.toLowerCase(), name])),
   ];
 }
 
