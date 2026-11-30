@@ -12,5 +12,5 @@ export const notice: Translation = {
   'notice.restartForAtlas': 'Uma versão anterior do Atlas ainda está carregada. Reinicie o Obsidian para carregar esta.',
   'notice.systemTooOld': 'O sistema deste dispositivo é antigo demais para o Atlas.',
   'notice.settingsUnread': 'O Atlas não conseguiu ler o arquivo de configurações e usa por enquanto as configurações padrão. Para proteger o arquivo, o Atlas não salva configurações até conseguir lê-lo de novo. Reinicie o Obsidian para tentar de novo.',
-  'notice.settingsBroken': 'O Atlas não conseguiu ler as configurações e guardou uma cópia como {path}; suas configurações começam do zero.',
+  'notice.settingsBroken': 'O Atlas não conseguiu ler o arquivo de configurações e o moveu para {path}; suas configurações começam do zero.',
 };

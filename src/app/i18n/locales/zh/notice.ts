@@ -12,5 +12,5 @@ export const notice: Translation = {
   'notice.restartForAtlas': '旧版 Atlas 仍在运行。请重启 Obsidian 以加载新版。',
   'notice.systemTooOld': '此设备的系统版本太旧，无法运行 Atlas。',
   'notice.settingsUnread': 'Atlas 无法读取其设置文件，暂时使用默认设置。为保护该文件，在能再次读取该文件之前 Atlas 不会保存任何设置。重启 Obsidian 以重试。',
-  'notice.settingsBroken': 'Atlas 无法读取其设置，已将副本保存为 {path}；你的设置将重新开始。',
+  'notice.settingsBroken': 'Atlas 无法读取其设置文件，已将其移至 {path}；你的设置将重新开始。',
 };
