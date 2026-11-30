@@ -136,23 +136,7 @@ export function renderCards(parent: HTMLElement, cards: readonly StackCard[], to
     const answers = row.createDiv({ cls: 'atlas-online-knock__answers' });
     card.actions.forEach((action, index) => answerButton(answers, card, index, action));
   }
-  markStackedCards(parent);
   return tooltips;
-}
-
-/**
- * Marks each card whose answers wrapped onto a row under its line: its last answer then stands at no
- * corner of the card's top, which no selector can tell. Read before any card is marked, so the cards
- * are laid out once.
- */
-export function markStackedCards(parent: HTMLElement): void {
-  const cards = [...parent.querySelectorAll<HTMLElement>(':scope > .atlas-online-knock')];
-  const stacked = cards.map((card) => {
-    const line = card.querySelector<HTMLElement>('.atlas-online-knock__text');
-    const answers = card.querySelector<HTMLElement>('.atlas-online-knock__answers');
-    return line !== null && answers !== null && answers.offsetTop >= line.offsetTop + line.offsetHeight;
-  });
-  cards.forEach((card, index) => card.toggleClass('atlas-online-knock--stacked', stacked[index] === true));
 }
 
 /** A card per newcomer who waits for the GM: the name, Decline and Admit. One the GM admitted into a table that had filled meanwhile says so for a moment. */
@@ -197,7 +181,6 @@ export class KnockStack {
   /** The control or the surface open above it changed: the cards move along. */
   reflow(): void {
     this.fit();
-    markStackedCards(this.el);
     if (!this.el.hidden) this.moved?.();
   }
 

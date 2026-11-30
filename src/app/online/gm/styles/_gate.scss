@@ -137,9 +137,8 @@
       display: none;
     }
 
-    // Admit runs concentric with the corners it faces: the latest card's at the top, unless its answers
-    // moved under its line (`markStackedCards`), and the earliest's at the bottom.
-    > .atlas-online-knock:last-child:not(.atlas-online-knock--stacked) .atlas-online-button:last-child {
+    // Admit runs concentric with the corners it faces: the latest card's at the top, the earliest's at the bottom.
+    > .atlas-online-knock:last-child .atlas-online-button:last-child {
       @include atlas-panel-inset-radius($spacing-s, top-right);
     }
 
