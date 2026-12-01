@@ -53,7 +53,7 @@ describe('the budgets of a desktop', () => {
       tokenVideoBytes: 32 * MIB,
       tokenVideosPlaying: 16,
       fogCanvasSide: Infinity,
-      fogCanvasPixels: 4200 * 4200,
+      fogCanvasPixels: 5200 * 5200,
       mapLevelPixelRatio: Infinity,
     });
   });

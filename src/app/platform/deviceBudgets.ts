@@ -118,10 +118,10 @@ export const DESKTOP_BUDGETS: DeviceBudgets = {
   // As many playing token videos as fill an animated map's budget: 16 × 32 MiB, about 500 MiB.
   tokenVideoBytes: 32 * MIB,
   tokenVideosPlaying: 16,
-  // Half the map's own pixels up to 8,000 × 8,000 (with the canvas' room around it): 71 MB of canvas and as much
-  // texture. A 20,000 px map's fog has a pixel for 4.9 of its pixels instead of 2.
+  // Half the map's own pixels up to 10,000 × 10,000 (with the canvas' room around it): 108 MB of canvas and as
+  // much texture at most. A 20,000 px map's fog has a pixel for 3.9 of its pixels instead of 2.
   fogCanvasSide: Infinity,
-  fogCanvasPixels: 4200 * 4200,
+  fogCanvasPixels: 5200 * 5200,
   mapLevelPixelRatio: Infinity,
 };
 
