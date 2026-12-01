@@ -91,4 +91,19 @@ describe('stored image files', () => {
     expect(new Uint8Array(await app.vault.readBinary(app.vault.getAbstractFileByPath('atlas-vtt/assets/map.webp') as TFile))).toEqual(new Uint8Array(webp));
     expect(files.has('atlas-vtt/assets/map.png')).toBe(false);
   });
+
+  it('leave the new art under its new name when the rename fails after it moved the file', async () => {
+    const { app, files } = createInMemoryApp();
+    await app.vault.createBinary('atlas-vtt/assets/map.webp', webp);
+    const rename = vi.mocked(app.fileManager.renameFile).getMockImplementation()!;
+    vi.mocked(app.fileManager.renameFile).mockImplementationOnce(async (file, path) => {
+      await rename(file, path);
+      throw new Error('A note linking the file could not be updated');
+    });
+
+    await expect(overwriteStoredImage(app, 'atlas-vtt/assets/map.webp', png)).rejects.toThrow('could not be updated');
+
+    expect(files.has('atlas-vtt/assets/map.webp')).toBe(false);
+    expect(new Uint8Array(await app.vault.readBinary(app.vault.getAbstractFileByPath('atlas-vtt/assets/map.png') as TFile))).toEqual(new Uint8Array(png));
+  });
 });

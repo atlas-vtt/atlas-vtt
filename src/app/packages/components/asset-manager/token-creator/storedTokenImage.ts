@@ -34,10 +34,13 @@ export async function overwriteStoredImage(app: App, imagePath: string | undefin
   const path = app.vault.getAbstractFileByPath(`${stem}.${extension}`) ? `${stem}_${Date.now()}.${extension}` : `${stem}.${extension}`;
   const before = await app.vault.readBinary(file);
   await app.vault.modifyBinary(file, data);
+  const from = file.path;
   try {
     await app.fileManager.renameFile(file, path);
   } catch (error) {
-    await app.vault.modifyBinary(file, before);
+    // A rename may fail after it moved the file, while it updated links: the old bytes go back only under the old name.
+    const unmoved = app.vault.getAbstractFileByPath(from);
+    if (unmoved instanceof TFile) await app.vault.modifyBinary(unmoved, before);
     throw error;
   }
   return path;
