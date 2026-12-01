@@ -1327,19 +1327,6 @@ export class TokenRenderer {
     this.pixiApp = null;
   }
 
-  // Helper function to get MIME type (simplified)
-  private getMimeType(extension: string): string | undefined {
-    switch (extension.toLowerCase()) {
-      case 'png': return 'image/png';
-      case 'jpg':
-      case 'jpeg': return 'image/jpeg';
-      case 'gif': return 'image/gif';
-      case 'webp': return 'image/webp';
-      case 'svg': return 'image/svg+xml';
-      default: return undefined;
-    }
-  }
-
   /** Redraws what tokens show of their collection's rules (conditions, resources), and linked tokens follow their resources. */
   private refreshCollectionRules(): void {
     if (this.isDestroyed) return;

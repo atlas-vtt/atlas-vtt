@@ -18,6 +18,7 @@ import { followEveryDocument } from '../platform/atlasDocuments';
 import { canCopyItems } from '../platform/clipboardWrites';
 import { desktopOnly, isDesktopApp } from '../platform/desktopOnly';
 import { vaultBasePath } from '../platform/vaultBasePath';
+import { mimeTypeIn, takesExtension } from '../utils/assetFormats';
 
 /** An image overlay in the player window. */
 interface ImageDisplay {
@@ -332,7 +333,7 @@ export class ImageDisplayService {
     try {
       // Read the image file
       const arrayBuffer = await this.app.vault.readBinary(file);
-      const blob = new Blob([arrayBuffer], { type: this.getMimeType(file.extension) });
+      const blob = new Blob([arrayBuffer], { type: mimeTypeIn('shown-image', file.extension) ?? 'image/png' });
       // An image the browser cannot open would end the player window; it is shown nowhere but as map tiles.
       const header = await imageHeader(blob);
       if (header && !decodable(header)) {
@@ -408,8 +409,7 @@ export class ImageDisplayService {
   }
 
   private isImageFile(file: TFile): boolean {
-    const imageExtensions = ['png', 'jpg', 'jpeg', 'gif', 'bmp', 'svg', 'webp'];
-    return imageExtensions.includes(file.extension.toLowerCase());
+    return takesExtension('shown-image', file.extension);
   }
 
   /**
@@ -453,23 +453,6 @@ export class ImageDisplayService {
     }
     
     return null;
-  }
-
-  /**
-   * Get MIME type for file extension
-   */
-  private getMimeType(extension: string): string {
-    const mimeTypes: Record<string, string> = {
-      'png': 'image/png',
-      'jpg': 'image/jpeg',
-      'jpeg': 'image/jpeg',
-      'gif': 'image/gif',
-      'bmp': 'image/bmp',
-      'svg': 'image/svg+xml',
-      'webp': 'image/webp'
-    };
-    
-    return mimeTypes[extension.toLowerCase()] || 'image/png';
   }
 
   /**

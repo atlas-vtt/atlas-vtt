@@ -2,7 +2,7 @@
 import { TFile } from 'obsidian';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MapVideoSlot, type MapVideoDeps, type MapVideoProblem } from '../../../src/app/pixi/mosaicCanvas/video/MapVideoSlot';
-import type { OpenedVideo } from '../../../src/app/pixi/mosaicCanvas/video/videoElement';
+import type { OpenedVideo } from '../../../src/app/pixi/video/videoElement';
 
 const SIZE = { width: 128, height: 64 };
 

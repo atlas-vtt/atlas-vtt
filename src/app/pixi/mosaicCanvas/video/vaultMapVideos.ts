@@ -3,7 +3,7 @@ import type { Renderer } from 'pixi.js';
 import { maxTextureSide } from '../../lighting/engine/gpu';
 import type { MosaicCanvasService } from '../MosaicCanvasService';
 import type { MapVideoDeps } from './MapVideoSlot';
-import { openVideoElement } from './videoElement';
+import { openVideoElement } from '../../video/videoElement';
 import { videoMimeType } from './videoMapFiles';
 
 /**

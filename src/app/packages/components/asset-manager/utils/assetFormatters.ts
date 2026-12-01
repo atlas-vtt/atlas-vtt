@@ -13,6 +13,7 @@ import { ENCOUNTER_PREVIEW_COUNT } from './encounterPreviewLayout';
 import { mapThumbnailPath } from '../../../../utils/dataFileMigration';
 import { isPlayerCharacter } from '../../../../characters/playerCharacters';
 import { isVideoMapPath } from '../../../../pixi/mosaicCanvas/video/videoMapFiles';
+import { takesExtension } from '../../../../utils/assetFormats';
 
 /** The stored asset types the asset manager shows, one per tab. */
 export type TabServiceAsset = AssetOfType<'token' | 'map' | 'scene' | 'encounter'>;
@@ -54,8 +55,7 @@ function sceneThumbnailUrl(app: ObsidianApp, mapPath: string | undefined): strin
   if (thumbnailUrl) return thumbnailUrl;
 
   const mapFile = app.vault.getAbstractFileByPath(mapPath);
-  const isImage = mapFile instanceof TFile
-    && ['jpg', 'jpeg', 'png', 'webp', 'gif'].includes(mapFile.extension.toLowerCase());
+  const isImage = mapFile instanceof TFile && takesExtension('map-thumbnail', mapFile.extension);
   return isImage ? app.vault.getResourcePath(mapFile) : '';
 }
 

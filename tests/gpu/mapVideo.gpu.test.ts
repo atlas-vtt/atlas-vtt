@@ -5,7 +5,7 @@ import { MosaicCanvas } from '../../src/app/pixi/mosaicCanvas/MosaicCanvas';
 import type { MosaicCanvasOpener } from '../../src/app/pixi/mosaicCanvas/mosaicCanvasTypes';
 import { pyramidOf, tesseraSourceRect, type TesseraRef } from '../../src/app/pixi/mosaicCanvas/pyramid';
 import type { MapVideoDeps, MapVideoProblem } from '../../src/app/pixi/mosaicCanvas/video/MapVideoSlot';
-import { openVideoElement, type OpenedVideo } from '../../src/app/pixi/mosaicCanvas/video/videoElement';
+import { openVideoElement, type OpenedVideo } from '../../src/app/pixi/video/videoElement';
 import { videoPoster } from '../../src/app/pixi/mosaicCanvas/video/videoPoster';
 import { VIDEO_MAP_SIZE, videoMapWebm } from '../fixtures/videoMapFixture';
 import { requiredMainThreadDecode } from '../../src/app/pixi/mosaicCanvas/mainThreadDecode';
