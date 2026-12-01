@@ -1,4 +1,5 @@
 import { overDefault } from '../atlasSettings';
+import { t } from '../../i18n';
 import { PREFERENCES } from './preferences';
 import { sameValue, type AnyPreferenceRow, type PreferenceRow, type StoredChange, type StoredEntries } from './preferenceRow';
 
@@ -6,6 +7,43 @@ import { sameValue, type AnyPreferenceRow, type PreferenceRow, type StoredChange
 const NOT_PREFERENCES = ['navigation', 'systemPresets'];
 
 const ROWS: readonly AnyPreferenceRow[] = Object.values(PREFERENCES);
+
+/** A data file that reads but holds no JSON: empty, or cut off by a crash or a sync conflict. */
+export class BrokenSettingsFile extends Error {
+  constructor(readonly keepAside: () => Promise<string>) {
+    super('The plugin data file holds no JSON');
+    this.name = 'BrokenSettingsFile';
+  }
+}
+
+export interface SettingsFileRead {
+  /** The plugin's data; null for none, a first run's or a broken file's that was kept aside. */
+  readonly data: unknown;
+  /** The file is there and could not be read: a save would write the defaults over settings never read. */
+  readonly unread: boolean;
+  /** What the GM is told about the file, if anything. */
+  readonly notice: string | null;
+}
+
+/**
+ * Reads the plugin's data. A broken file is moved aside when `keepBroken` is set, and the settings
+ * then start fresh; a file that cannot be read, or cannot be moved, is left alone.
+ */
+export async function readSettingsFile(data: { loadData(): Promise<unknown> } | null, keepBroken: boolean): Promise<SettingsFileRead> {
+  try {
+    return { data: data ? await data.loadData() : null, unread: false, notice: null };
+  } catch (error) {
+    console.error('[SettingsService] Failed to read settings:', error);
+    if (keepBroken && error instanceof BrokenSettingsFile) {
+      try {
+        return { data: null, unread: false, notice: t('notice.settingsBroken', { path: await error.keepAside() }) };
+      } catch (moveError) {
+        console.error('[SettingsService] Failed to move the settings file aside:', moveError);
+      }
+    }
+    return { data: null, unread: true, notice: t('notice.settingsUnread') };
+  }
+}
 
 /** The file's record as the settings keep it: without the keys that are no preferences, the values other devices write checked. */
 export function asLoaded(loaded: Record<string, unknown>): Record<string, unknown> {

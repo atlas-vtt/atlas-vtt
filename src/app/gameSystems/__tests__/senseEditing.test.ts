@@ -11,6 +11,7 @@ import {
   sensesAreValid,
   takesRange,
   withSenseKind,
+  withSystemSenses,
 } from '../senseEditing';
 import { senseWithRole } from '../senseRules';
 import { granting } from '../senses/senseHelpers';
@@ -133,5 +134,20 @@ describe('editedSenses', () => {
     expect(editedSenses([...dnd5e, witchSight], dnd5e)).toEqual([...dnd5e, witchSight]);
     expect(editedSenses([...dnd5e], dnd5e)).toBeUndefined();
     expect(editedSenses([...GENERIC_SENSES], undefined)).toBeUndefined();
+  });
+});
+
+describe('withSystemSenses', () => {
+  it('puts the system\'s removed senses back in its order, keeping the collection\'s own after them', () => {
+    const kept = dnd5e.filter((sense) => sense.id !== darkvision.id && sense.id !== tremorsense.id);
+    const restored = withSystemSenses([witchSight, ...kept], dnd5e);
+    expect(restored).toEqual([...dnd5e, witchSight]);
+    expect(editedSenses(withSystemSenses(kept, dnd5e), dnd5e)).toBeUndefined();
+  });
+
+  it('brings back every sense of a list emptied by the GM, and leaves a full list as it is', () => {
+    expect(withSystemSenses([], GENERIC_SENSES)).toEqual(GENERIC_SENSES);
+    const full = [...dnd5e, witchSight];
+    expect(withSystemSenses(full, dnd5e)).toBe(full);
   });
 });

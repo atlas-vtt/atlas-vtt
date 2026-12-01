@@ -4,13 +4,14 @@
  * at once, and vision itself is never switched on by a statblock.
  */
 
-import { sameSenses } from '../gameSystems/senseRules';
+import { sameSenses, type SenseSet } from '../gameSystems/senseRules';
 import type { GameUnit } from '../grid/statedDistance';
 import type { TokenVision } from '../types/lightingTypes';
 import type { SenseDefinition, TokenSense } from '../types/senseTypes';
 import { positiveNumber } from '../utils/numberInput';
 import { tokenSenses } from '../vision/tokenSenses';
 import type { IndexedCreature } from './CreatureIndex';
+import type { SenseRules } from './tokenSensesResolver';
 import { isPerceptionScore, parseSenses, type ParsedSenses } from './parseSenses';
 import { sensesTextOf } from './sensesText';
 
@@ -48,6 +49,7 @@ const MAX_READINGS = 4;
 /** The readings of each creature record, newest first; a record the index replaced takes them with it. */
 const readings = new WeakMap<SensedCreature, Reading[]>();
 
+/** Whether `reading` was read by these rules. Their game system (`SenseSet.system`) is no part of them: the parse reads only the list and the unit. */
 function readBy(reading: Reading, definitions: readonly SenseDefinition[], unit: GameUnit): boolean {
   return reading.unit.unitType === unit.unitType
     && reading.unit.ruleDistance === unit.ruleDistance
@@ -82,8 +84,8 @@ function saysSomething(parsed: ParsedSenses): boolean {
  * is a list (even an empty one), else its old darkvision and tremorsense fields. Null when it has
  * neither, so it follows its statblock.
  */
-export function ownSenses(token: SensedToken, definitions: readonly SenseDefinition[]): TokenSense[] | null {
-  const own = tokenSenses(token.vision, definitions);
+export function ownSenses(token: SensedToken, senses: SenseSet): TokenSense[] | null {
+  const own = tokenSenses(token.vision, senses);
   return Array.isArray(token.vision?.senses) || own.length > 0 ? own : null;
 }
 
@@ -126,16 +128,11 @@ function sensesKey(senses: readonly TokenSense[]): string {
  * `creature` is the record of `token.statblockPath` in `CreatureIndex`: undefined while unread,
  * null for a note without a statblock.
  */
-export function effectiveVision(
-  token: SensedToken,
-  creature: SensedCreature | null | undefined,
-  definitions: readonly SenseDefinition[],
-  unit: GameUnit,
-): EffectiveVision {
-  const own = ownSenses(token, definitions);
+export function effectiveVision(token: SensedToken, creature: SensedCreature | null | undefined, rules: SenseRules): EffectiveVision {
+  const own = ownSenses(token, rules);
   const linked = Boolean(token.statblockPath);
   const unread = linked && creature === undefined;
-  const parsed = linked ? creatureSenses(creature, definitions, unit) : NO_SENSES;
+  const parsed = linked ? creatureSenses(creature, rules.definitions, rules.unit) : NO_SENSES;
   const blindBeyond = parsed.blindBeyond === true;
   const ownRange = positiveNumber(token.vision?.range);
   const sightRange = ownRange ?? (blindBeyond ? parsed.blindBeyondRange ?? 0 : undefined);
@@ -153,13 +150,8 @@ export function effectiveVision(
 }
 
 /** The senses of `effectiveVision`. The list is shared between calls and frozen: compare it by reference, never change it. */
-export function effectiveSenses(
-  token: SensedToken,
-  creature: SensedCreature | null | undefined,
-  definitions: readonly SenseDefinition[],
-  unit: GameUnit,
-): TokenSense[] {
-  return effectiveVision(token, creature, definitions, unit).senses;
+export function effectiveSenses(token: SensedToken, creature: SensedCreature | null | undefined, rules: SenseRules): TokenSense[] {
+  return effectiveVision(token, creature, rules).senses;
 }
 
 /** What a token takes from its statblock, for an editor to show. */
@@ -175,14 +167,9 @@ export interface InheritedSenses {
  * The senses a token follows from its statblock, or null when it has senses of its own, links no
  * statblock, or the statblock's senses line says nothing to show. The lists are the caller's.
  */
-export function inheritedSensesOf(
-  token: SensedToken,
-  creature: SensedCreature | null | undefined,
-  definitions: readonly SenseDefinition[],
-  unit: GameUnit,
-): InheritedSenses | null {
-  if (!token.statblockPath || ownSenses(token, definitions)) return null;
-  const parsed = creatureSenses(creature, definitions, unit);
+export function inheritedSensesOf(token: SensedToken, creature: SensedCreature | null | undefined, rules: SenseRules): InheritedSenses | null {
+  if (!token.statblockPath || ownSenses(token, rules)) return null;
+  const parsed = creatureSenses(creature, rules.definitions, rules.unit);
   const notRecognised = parsed.unknown.filter((phrase) => !isPerceptionScore(phrase));
   if (!saysSomething(parsed) && notRecognised.length === 0) return null;
   return {

@@ -86,6 +86,7 @@ export function lightingPointerLayers({ lights, editor, modes, doors, wallMenu, 
       if (!modes.active || editor.busy || wallsInRooms({ x, y })) return editor.cursorAt({ x, y });
       return modes.cursorAt({ x, y });
     },
+    busy: () => editor.busy || editor.drawingChain || modes.busy,
   };
   const doorLayer: DoorPointer = {
     click: doorClick,

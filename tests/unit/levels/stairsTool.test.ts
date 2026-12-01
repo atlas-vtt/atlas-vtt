@@ -79,6 +79,21 @@ describe('the stairs tool', () => {
     expect(getHistoryStore(store)!.getState().pastStates).toHaveLength(1);
   });
 
+  it('is busy while stairs are drawn or a corner is dragged, so a pin under the pointer leaves it the move\'s cursor', () => {
+    const store = sceneStore({ stairs: { id: 'stairs', kind: 'level-link', polygon: SQUARE, levels: ['ground', 'upper'] } });
+    const editor = editorFor(store);
+    store.getState().setActiveTool('stairs');
+    expect(editor.busy()).toBe(false);
+    editor.pointerDown({ x: 100, y: 100 }, { altKey: true });
+    expect(editor.busy()).toBe(true);
+    editor.pointerUp();
+    expect(editor.busy()).toBe(false);
+    editor.pointerDown({ x: 300, y: 300 }, { altKey: true });
+    expect(editor.busy()).toBe(true);
+    expect(editor.handleEscape()).toBe(true);
+    expect(editor.busy()).toBe(false);
+  });
+
   it('shows the stairs to the GM at rest, and never in a scene of one level or the players\' view', () => {
     const store = sceneStore({ stairs: { id: 'stairs', kind: 'level-link', polygon: SQUARE, levels: ['ground', 'upper'] } });
     const editor = editorFor(store);

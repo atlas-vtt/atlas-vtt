@@ -413,9 +413,9 @@ describe('default token vision', () => {
     for (const angle of [0.5, 1, 90, 359.5, 360, 400, 0, -30]) {
       const [parsed] = parseUserPresets([stored({ angle, range: 30 })]);
       const vision = parsed?.rules.defaultTokenVision;
-      const typed = visionDefaultsFromForm(visionDefaultsForm({ range: 30, angle }));
+      const typed = visionDefaultsFromForm(visionDefaultsForm({ range: 30, angle }, { definitions: GENERIC_SENSES }));
       expect(vision).toEqual(typed);
-      expect(visionDefaultsFromForm(visionDefaultsForm(vision))).toEqual(vision);
+      expect(visionDefaultsFromForm(visionDefaultsForm(vision, { definitions: GENERIC_SENSES }))).toEqual(vision);
       const cone = visionCone(0, angle);
       expect(cone === undefined ? undefined : Math.round((cone.angle * 180) / Math.PI * 1e6) / 1e6).toBe(vision?.angle);
     }

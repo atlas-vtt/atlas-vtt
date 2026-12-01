@@ -33,6 +33,11 @@ export class LightingModes {
     return this.zones.active || this.surfaces.active || this.memory.chosen || this.rooms.active;
   }
 
+  /** A shape, a stroke or an area's corner is under way in the mode in use. */
+  get busy(): boolean {
+    return this.rooms.busy || this.memory.stroking || this.areas.busy();
+  }
+
   /** The modes' layers (`GmOverlays`). */
   get views(): { lightZones: Container; levelSurfaces: Container; exploredMemory: Container; rooms: Container } {
     return { lightZones: this.zones.view, levelSurfaces: this.surfaces.view, exploredMemory: this.memory.view, rooms: this.rooms.view };

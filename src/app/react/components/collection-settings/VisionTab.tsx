@@ -6,6 +6,7 @@
 import { t } from '../../../i18n';
 import React, { useState } from 'react';
 import { collectionUnitName, unitLabelFor } from '../../../grid/measurementFormat';
+import type { SenseSet } from '../../../gameSystems/senseRules';
 import { hasVisionDefaults } from '../../../gameSystems/visionDefaults';
 import {
   VISION_FIELDS,
@@ -27,19 +28,22 @@ interface VisionTabProps {
   onChange: (vision: TokenVisionDefaults | undefined) => void;
   /** The senses of the collection: its own, else those of its game system. */
   senses: readonly SenseDefinition[];
-  /** The whole list after the GM added, changed or deleted a sense of the collection's own. */
+  /** The senses of the collection's game system, which the GM may remove and restore. */
+  systemSenses: readonly SenseDefinition[];
+  /** The whole list after the GM added, changed or removed a sense. */
   onSensesChange: (senses: readonly SenseDefinition[]) => void;
 }
 
-export function VisionTab({ gridDefaults, vision, onChange, senses, onSensesChange }: VisionTabProps): React.ReactElement {
-  const [form, setForm] = useState<VisionDefaultsForm>(() => visionDefaultsForm(vision, senses));
+export function VisionTab({ gridDefaults, vision, onChange, senses, systemSenses, onSensesChange }: VisionTabProps): React.ReactElement {
+  const known: SenseSet = { definitions: senses, system: systemSenses };
+  const [form, setForm] = useState<VisionDefaultsForm>(() => visionDefaultsForm(vision, known));
   // The default this form shows; it differs from `vision` only when the draft changed it from outside, e.g. loaded after mount.
   const [shown, setShown] = useState(vision);
   const unit = unitLabelFor(gridDefaults.unitType, collectionUnitName(gridDefaults));
 
   if (vision !== shown) {
     setShown(vision);
-    setForm(visionDefaultsForm(vision, senses));
+    setForm(visionDefaultsForm(vision, known));
   }
 
   const update = (next: VisionDefaultsForm): void => {
@@ -76,11 +80,11 @@ export function VisionTab({ gridDefaults, vision, onChange, senses, onSensesChan
       <SensesEditor
         senses={form.senses}
         onChange={(rows) => update({ ...form, senses: rows ?? [] })}
-        definitions={senses}
+        known={known}
         unit={unit}
         emptyText={t('senses.emptyDefaults')}
       />
-      <SenseDefinitionList senses={senses} unit={unit} onChange={onSensesChange} onDelete={dropDefault} />
+      <SenseDefinitionList senses={senses} systemSenses={systemSenses} unit={unit} onChange={onSensesChange} onDelete={dropDefault} />
     </>
   );
 }

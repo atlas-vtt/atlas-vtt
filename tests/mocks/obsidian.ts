@@ -713,6 +713,9 @@ export class Menu {
   showAtMouseEvent(event: MouseEvent): this {
     return this.showAtPosition({ x: event.clientX, y: event.clientY });
   }
+  static forEvent(event: MouseEvent): Menu {
+    return new Menu().showAtMouseEvent(event);
+  }
 }
 export async function loadPdfJs(): Promise<unknown> {
   throw new Error('PDF.js must be supplied by PDF reader tests');
