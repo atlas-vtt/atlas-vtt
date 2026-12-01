@@ -8,7 +8,8 @@ import { maxTextureSide } from '../lighting/engine/gpu';
 import { vaultVideoHolder } from '../video/viewVideos';
 import type { MapVideoMode } from '../mosaicCanvas/video/mapVideoPlayback';
 import type { ArtHold } from './art/artHold';
-import { MAX_TOKEN_TEXTURE_SIZE, type ArtFrames, type LoadedArt } from './art/loadedArt';
+import { claim, letGo, type Holder } from './art/artHolder';
+import { MAX_TOKEN_TEXTURE_SIZE, type LoadedArt } from './art/loadedArt';
 import { drawPlaceholderArt } from './art/placeholderArt';
 import { loadUrlArt, URL_PREFIXES } from './art/urlArt';
 import { loadVaultImage } from './art/vaultImageArt';
@@ -48,8 +49,8 @@ export class TextureCache {
   private readonly loading = new Map<string, Promise<LoadedArt | null>>();
   /** Who holds each art, with the frames each claimed of it. */
   private readonly holders = new Map<string, Set<Holder>>();
-  /** Latest reload started per art path; only it may replace the art. */
-  private readonly reloadGenerations = new Map<string, number>();
+  /** Raised per art path by each change of its file: art opened from the file before a change gives way. */
+  private readonly versions = new Map<string, number>();
   /** Raised by `destroyAll`: a load started before it frees what it brings. */
   private generation = 0;
   private readonly videos: TokenVideos;
@@ -150,7 +151,7 @@ export class TextureCache {
     const pending = this.loading.get(key);
     if (pending) return pending;
     const generation = this.generation;
-    const loading = this.open(key).then(
+    const loading = this.openCurrent(key).then(
       (art) => {
         if (generation !== this.generation) {
           art.destroy();
@@ -168,6 +169,20 @@ export class TextureCache {
     );
     this.loading.set(key, loading);
     return loading;
+  }
+
+  /** `open`, again while the file changed during it: a load that read the file before a change never becomes the art. */
+  private async openCurrent(key: string): Promise<LoadedArt> {
+    for (;;) {
+      const version = this.versions.get(key);
+      try {
+        const art = await this.open(key);
+        if (this.versions.get(key) === version) return art;
+        art.destroy();
+      } catch (error) {
+        if (this.versions.get(key) === version) throw error;
+      }
+    }
   }
 
   /** Loads art by the kind of its source: a URL, a video of the vault, an image of the vault. */
@@ -212,17 +227,18 @@ export class TextureCache {
    * Reads art of the vault whose file changed again, by the loader of the kind the file is now (a
    * still, an animated image, a video), into new art that every hold claims as it claimed the old:
    * its frames, seen or not. `show` puts the new texture on every sprite with the old one before
-   * that is destroyed. Returns false for art not cached or not of the vault, when a newer change to
-   * the same file overtook this one, or when the file cannot be read (a half-written file keeps the
-   * art it had).
+   * that is destroyed. Art still opening opens the changed file instead, and art that could not be
+   * opened is opened again for the holds that wait for it. Returns false for art no one holds or not
+   * of the vault, art still opening, when a newer change to the same file overtook this one, or when
+   * the file cannot be read (a half-written file keeps the art it had).
    */
   async reload(imagePath: string, show: (texture: Texture) => void): Promise<boolean> {
     const key = normalizeImagePath(imagePath);
+    if (isUrl(key)) return false;
+    const version = (this.versions.get(key) ?? 0) + 1;
+    this.versions.set(key, version);
     const previous = this.art.get(key);
-    if (!previous || isUrl(key)) return false;
-
-    const generation = (this.reloadGenerations.get(key) ?? 0) + 1;
-    this.reloadGenerations.set(key, generation);
+    if (!previous) return !this.loading.has(key) && this.holders.has(key) && this.showLoaded(key, await this.load(key), show);
     let next: LoadedArt;
     try {
       next = await this.open(key);
@@ -231,19 +247,24 @@ export class TextureCache {
       return false;
     }
     // A newer reload read the file later, and eviction or a rebuild replaced the art
-    if (this.reloadGenerations.get(key) !== generation || this.art.get(key) !== previous) {
+    if (this.versions.get(key) !== version || this.art.get(key) !== previous) {
       next.destroy();
       return false;
     }
-    this.reloadGenerations.delete(key);
     this.art.set(key, next);
-    const holders = [...(this.holders.get(key) ?? [])];
     // Every hold lets go of the old frames before any claims the new, so the old and the new never play at once.
-    for (const holder of holders) letGo(holder);
-    for (const holder of holders) claim(holder, next);
-    this.followHolds(key);
-    show(next.texture);
+    for (const holder of this.holders.get(key) ?? []) letGo(holder);
+    this.showLoaded(key, next, show);
     previous.destroy();
+    return true;
+  }
+
+  /** Has every hold of `key` claim `art` and `show` put it on their sprites; false without art. */
+  private showLoaded(key: string, art: LoadedArt | null, show: (texture: Texture) => void): boolean {
+    if (!art) return false;
+    for (const holder of this.holders.get(key) ?? []) claim(holder, art);
+    this.followHolds(key);
+    show(art.texture);
     return true;
   }
 
@@ -256,27 +277,6 @@ export class TextureCache {
     if (!this.placeholder && this.pixiApp?.renderer) this.placeholder = drawPlaceholderArt();
     return this.placeholder ?? Texture.EMPTY;
   }
-}
-
-/** One hold on art, and what it claimed of the art it shows. */
-interface Holder {
-  seen: boolean;
-  art: LoadedArt | null;
-  frames: ArtFrames | null;
-}
-
-/** The holder's claim on the frames of `art`, seen as it is. */
-function claim(holder: Holder, art: LoadedArt): void {
-  if (holder.art === art) return;
-  letGo(holder);
-  holder.art = art;
-  holder.frames = art.frames?.(holder.seen) ?? null;
-}
-
-function letGo(holder: Holder): void {
-  holder.frames?.release();
-  holder.frames = null;
-  holder.art = null;
 }
 
 function isUrl(key: string): boolean {
