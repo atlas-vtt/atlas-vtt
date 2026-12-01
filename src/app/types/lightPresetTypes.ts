@@ -40,4 +40,6 @@ export interface LightPresetDefinition {
   priority?: number;
   /** Width of the beam in degrees of a light that shines one way (`LightEmission.angle`); unset shines all around. */
   angle?: number;
+  /** Width in degrees of the beam's full brightness, below `angle` (`LightEmission.innerAngle`); unset is the whole beam. */
+  innerAngle?: number;
 }

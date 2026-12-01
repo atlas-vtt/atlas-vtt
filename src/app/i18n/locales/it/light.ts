@@ -18,7 +18,7 @@ export const light = {
   "light.flicker.pulse": "Pulsazione",
   "light.flicker.shimmer": "Bagliore",
   "light.beam": "Fascio",
-  "light.beamAllAround": "Tutte le direzioni",
+  "light.beamCore": "Nucleo",
   "light.direction": "Direzione",
   "light.intensity": "Intensità",
   "light.softness": "Morbidezza",

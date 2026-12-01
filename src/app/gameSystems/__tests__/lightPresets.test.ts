@@ -146,6 +146,14 @@ describe('parseLightPresets', () => {
     for (const angle of [360, 0, -20, 'narrow', Number.NaN]) expect(parseLightPresets([{ ...base, angle }])?.[0]).not.toHaveProperty('angle');
   });
 
+  it('keeps a beam\'s inner angle from 0 to below its angle, and none for a light without a beam', () => {
+    expect(parseLightPresets([{ ...base, angle: 53, innerAngle: 20 }])?.[0]).toMatchObject({ angle: 53, innerAngle: 20 });
+    expect(parseLightPresets([{ ...base, angle: 53, innerAngle: 0 }])?.[0]!.innerAngle).toBe(0);
+    expect(parseLightPresets([{ ...base, angle: 53, innerAngle: -5 }])?.[0]!.innerAngle).toBe(0);
+    for (const innerAngle of [53, 90, 'soft', Number.NaN, undefined]) expect(parseLightPresets([{ ...base, angle: 53, innerAngle }])?.[0]).not.toHaveProperty('innerAngle');
+    for (const angle of [undefined, 360]) expect(parseLightPresets([{ ...base, angle, innerAngle: 20 }])?.[0]).not.toHaveProperty('innerAngle');
+  });
+
   it('keeps a darkness and a priority, and nothing of them that is not a switch or a number', () => {
     expect(parseLightPresets([{ ...base, darkness: true, priority: 2 }])?.[0]).toMatchObject({ darkness: true, priority: 2 });
     const plain = parseLightPresets([{ ...base, darkness: 'yes', priority: 'high' }, { ...base, id: 'b', darkness: false, priority: 0 }, { ...base, id: 'c', priority: Infinity }])!;

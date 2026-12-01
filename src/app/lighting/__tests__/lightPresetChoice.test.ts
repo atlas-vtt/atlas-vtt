@@ -35,6 +35,15 @@ describe('emissionOf', () => {
     expect(lightPresetOf(unrecorded, dnd5e)?.name).toBe('Bullseye lantern');
   });
 
+  it('carries a beam\'s inner angle, and a light that differs only by it is no longer equal to its preset', () => {
+    const cored = { ...named(dnd5e, 'Bullseye lantern'), innerAngle: 20 };
+    expect(emissionOf(cored)).toMatchObject({ angle: 53, innerAngle: 20 });
+    expect(emissionOf(named(dnd5e, 'Bullseye lantern'))).not.toHaveProperty('innerAngle');
+    const { preset: _preset, kind: _kind, ...unrecorded } = emissionOf(cored);
+    expect(lightPresetOf(unrecorded, [cored])?.innerAngle).toBe(20);
+    expect(lightPresetOf({ ...unrecorded, innerAngle: 30 }, [cored])).toBeNull();
+  });
+
   it('gives a generic preset the light it always had on a 5-foot grid', () => {
     for (const preset of lightPresetsOnMap(GENERIC_LIGHT_PRESETS, FEET, Infinity)) {
       const id = preset.id as keyof typeof LIGHT_PRESETS;

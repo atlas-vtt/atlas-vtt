@@ -1,6 +1,7 @@
 ## New
 
 - Get starter music on the Sound page also offers Scott Buckley's music: almost 18 hours in eleven packs, sci-fi and cyberpunk among them
+- **Softer beams and vision cones.** Beside a light's Beam, its Core sets how wide the full brightness reaches, and the light fades from there to the beam's edges. A token's vision cone fades softly at its sides instead of ending on a hard line
 
 ## Improved
 

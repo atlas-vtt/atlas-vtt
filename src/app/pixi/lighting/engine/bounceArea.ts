@@ -61,5 +61,5 @@ export function changedArea(before: SteadyDrawing | null, now: SteadyDrawing): R
 function sameDrawing(a: DrawnLight | DrawnDarkness, b: DrawnLight | DrawnDarkness): boolean {
   if ('polygon' in a || 'polygon' in b) return false;
   return a.tile === b.tile && a.reflection === b.reflection && a.bright === b.bright && a.dim === b.dim && a.intensity === b.intensity
-    && a.color.every((c, i) => c === b.color[i]) && sameCone(a.cone, b.cone) && a.edge === b.edge;
+    && a.color.every((c, i) => c === b.color[i]) && sameCone(a.cone, b.cone) && a.edge === b.edge && a.inner === b.inner;
 }
