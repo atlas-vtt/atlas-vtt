@@ -29,7 +29,7 @@ import { EventEmitter } from '../utils/typedEmitter';
 import { AssetValidationService } from '../services/AssetValidationService';
 import { TokenStatblockLinkService } from '../services/TokenStatblockLinkService';
 import { SpriteFactory } from './token-renderer/SpriteFactory';
-import { computeTokenPixelSize } from './token-renderer/tokenSizing';
+import { computeTokenPixelSize, tokenBounds } from './token-renderer/tokenSizing';
 import { TextureCache } from './token-renderer/TextureCache';
 import { ArtUploads } from './token-renderer/artUploads';
 import { UIManager } from './token-renderer/UIManager';
@@ -1543,12 +1543,9 @@ export class TokenRenderer {
       const token = tokens[id];
       if (!token) continue;
 
-      const sizeMultiplier = token.size || 1;
-      const tokenSize = computeTokenPixelSize(gridSize, sizeMultiplier);
-      const radius = tokenSize / 2;
-
-      const dx = worldX - tokenGroup.position.x;
-      const dy = worldY - tokenGroup.position.y;
+      const { x, y } = tokenGroup.position;
+      const { radius } = tokenBounds({ x, y, size: token.size }, gridSize);
+      const [dx, dy] = [worldX - x, worldY - y];
       if (dx * dx + dy * dy > radius * radius) continue;
 
       const index = drawOrder.indexOf(tokenGroup);

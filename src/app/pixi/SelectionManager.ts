@@ -8,7 +8,7 @@ import type { ViewAtlasState, ViewAtlasStore } from '../storeFactory';
 import { EventEmitter } from '../utils/typedEmitter';
 import { annotationList } from '../annotations/annotationList';
 import { pressScope, type PressScope } from '../annotations/annotationPress';
-import type { Annotation } from '../annotations/annotationTypes';
+import { DEFAULT_CELL, type Annotation } from '../annotations/annotationTypes';
 import type { AnnotationEdit } from './annotations/AnnotationEdit';
 import { SelectionHighlights } from './selection/SelectionHighlights';
 import { measureTextView } from './textLayout';
@@ -25,6 +25,7 @@ import type { Box } from './selection/selectionGeometry';
 import { marqueeSelection, selectMoreAfter } from '../annotations/selectMore';
 import { mapTokens } from '../tokens/offMap';
 import { uiCorner } from './utils/squareCorners';
+import { tokenBounds } from './token-renderer/tokenSizing';
 
 /** What the drawings and texts of a view tell the selection (`AnnotationsRenderer`). */
 export interface AnnotationSelectionHost {
@@ -78,7 +79,6 @@ export class SelectionManager {
   private store: ViewAtlasStore;
   private eventBus: EventEmitter;
 
-  // Store handlers to remove them correctly
   private marqueeDownHandler: (e: FederatedPointerEvent) => void;
   private marqueeMoveHandler: (e: FederatedPointerEvent) => void;
   private marqueeUpHandler: (e: FederatedPointerEvent) => void;
@@ -359,6 +359,8 @@ export class SelectionManager {
   /** The tokens a lasso or, without one, a marquee's box takes. A token the canvas hides (session view) is not selectable. */
   private tokensIn(lasso: { x: number; y: number }[] | null, box: Rectangle): string[] {
     const ids: string[] = [];
+    const state = this.store.getState();
+    const tokens = mapTokens(levelObjects(state));
     for (const [id, tokenGroup] of Object.entries(this.tokenRendererProvider())) {
       if (!tokenGroup?.visible) continue;
       const { x, y } = tokenGroup.position;
@@ -366,14 +368,12 @@ export class SelectionManager {
         if (pointInPolygon({ x, y }, lasso)) ids.push(id);
         continue;
       }
-      const halfSize = 35;
-      const tokenRect = new Rectangle(x - halfSize, y - halfSize, halfSize * 2, halfSize * 2);
-      if (box.intersects(tokenRect) || box.contains(tokenRect.x, tokenRect.y)) ids.push(id);
+      const { minX, minY, maxX, maxY } = tokenBounds({ x, y, size: tokens[id]?.size }, state.grid?.size || DEFAULT_CELL).box;
+      if (box.intersects(new Rectangle(minX, minY, maxX - minX, maxY - minY)) || box.contains(minX, minY)) ids.push(id);
     }
     return ids;
   }
 
-  // Helper method to check if a target is part of a token hierarchy
   private isTargetPartOfToken(target: Container): boolean {
     // Fallback: walk the display hierarchy (used if hitTestTokensProvider is not set)
     let current: Container | null = target;

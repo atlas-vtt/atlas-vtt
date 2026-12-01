@@ -20,6 +20,8 @@ export interface SelectionScene {
   selectionMode?: 'box' | 'lasso';
   /** Token groups by id, as the token renderer hands them over. */
   tokens: Record<string, Container>;
+  /** Token sizes in cells by id, on a 70 px grid; a token not named is medium. */
+  tokenSizes?: Record<string, number>;
   drawings?: Record<string, DrawingStroke>;
   texts?: Record<string, TextElement>;
   /** The tool in hand; the select tool unless named. `'draw'` is the Draw tool, which draws no marquee. */
@@ -48,14 +50,15 @@ export function penStroke(id: string, points: Array<{ x: number; y: number }>): 
  * A `SelectionManager` with the select tool, on a viewport whose world
  * coordinates are its screen coordinates, over the given tokens and drawings.
  */
-export function selectionHarness({ selectionMode = 'box', tokens, drawings = {}, texts = {}, tool = 'select', annotations }: SelectionScene): SelectionHarness {
+export function selectionHarness({ selectionMode = 'box', tokens, tokenSizes = {}, drawings = {}, texts = {}, tool = 'select', annotations }: SelectionScene): SelectionHarness {
   const viewport = Object.assign(new Container(), { toWorld: (point: { x: number; y: number }) => ({ x: point.x, y: point.y }) });
-  const tokenRecords = Object.fromEntries(Object.keys(tokens).map((id) => [id, { id }]));
+  const tokenRecords = Object.fromEntries(Object.keys(tokens).map((id) => [id, { id, size: tokenSizes[id] }]));
   const store = createStore(subscribeWithSelector(() => ({
     selectedIds: [] as string[],
     activeTool: tool,
     drawTool: { ...DEFAULT_DRAW_TOOL, mode: 'select' },
     selectionMode,
+    grid: { size: 70 },
     objects: { tokens: tokenRecords, drawings, texts },
     setSelection(ids: string[]) { store.setState({ selectedIds: ids }); },
   })));

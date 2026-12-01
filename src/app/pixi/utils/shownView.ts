@@ -1,0 +1,44 @@
+import type { Box } from '../../vision/polygonBounds';
+
+/** A viewport as the view reads it: the world it shows, in its own words; a plain container standing in for one cannot say. */
+export interface Camera {
+  getVisibleBounds?: () => { x: number; y: number; width: number; height: number };
+}
+
+/** How far a box grows on every side: a share of its own width and height, and world pixels. */
+export interface Margin {
+  readonly share?: number;
+  readonly world?: number;
+}
+
+/**
+ * What a view shows of the world, in world pixels: the GM's camera and, while the player window
+ * shows the view live, what that frames. The world between the two is shown by neither.
+ */
+export interface ShownView {
+  readonly camera: Box | null;
+  readonly players: Box | null;
+}
+
+/** The world `camera` shows; null where it cannot say or shows nothing. */
+export function cameraBox(camera: Camera): Box | null {
+  if (typeof camera.getVisibleBounds !== 'function') return null;
+  const { x, y, width, height } = camera.getVisibleBounds();
+  return width > 0 && height > 0 ? { minX: x, minY: y, maxX: x + width, maxY: y + height } : null;
+}
+
+export function grownBox(box: Box, { share = 0, world = 0 }: Margin): Box {
+  const growX = (box.maxX - box.minX) * share + world;
+  const growY = (box.maxY - box.minY) * share + world;
+  return { minX: box.minX - growX, minY: box.minY - growY, maxX: box.maxX + growX, maxY: box.maxY + growY };
+}
+
+/** Whether `a` and `b` share a point, their edges included. */
+export function boxesMeet(a: Box, b: Box): boolean {
+  return a.maxX >= b.minX && a.minX <= b.maxX && a.maxY >= b.minY && a.minY <= b.maxY;
+}
+
+/** Whether anything of `box` is shown: in the camera's part or in the player window's. */
+export function viewSees(view: ShownView, box: Box): boolean {
+  return (view.camera !== null && boxesMeet(view.camera, box)) || (view.players !== null && boxesMeet(view.players, box));
+}
