@@ -37,7 +37,6 @@ function drawOrder(layer: Container, tokens: readonly Character[]): string[] {
 
 /** Puts two overlapping tokens on a map; the art of `late` reaches the renderer only once the other token is shown. */
 async function pileWithLateArt(late: string): Promise<{ art: string[]; ui: string[] }> {
-  const restoreGraphics = stubJsdomGraphics();
   const { app } = createInMemoryApp({ files: { [LOWER_ART]: 'lower-bytes', [UPPER_ART]: 'upper-bytes' } });
   const events = { domElement: document.createElement('canvas') } as unknown as EventSystem;
   const viewport = new Viewport({ screenWidth: 800, screenHeight: 600, worldWidth: 2000, worldHeight: 2000, events });
@@ -52,7 +51,6 @@ async function pileWithLateArt(late: string): Promise<{ art: string[]; ui: strin
   cleanups.push(() => {
     renderer.destroy();
     viewport.destroy();
-    restoreGraphics();
   });
 
   let release = (): void => {};
@@ -77,6 +75,8 @@ async function pileWithLateArt(late: string): Promise<{ art: string[]; ui: strin
 
 describe('token pile', () => {
   it('stacks overlapping tokens, and the bars, badges and nameplates around them, by layer whichever art arrives first', async () => {
+    // One stand-in for both piles, taken away after each renderer is destroyed: it unstubs every global.
+    cleanups.push(stubJsdomGraphics());
     for (const late of [LOWER_ART, UPPER_ART]) {
       expect(await pileWithLateArt(late)).toEqual({ art: ['lower', 'upper'], ui: ['lower', 'upper'] });
     }

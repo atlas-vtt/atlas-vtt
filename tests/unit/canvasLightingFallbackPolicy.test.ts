@@ -14,6 +14,10 @@ import { stubJsdomGraphics } from '../mocks/jsdomGraphics';
 import { darknessCovers, darknessOf, darknessPaint } from '../helpers/darknessCover';
 import { maskCovers, maskViewOf, watchSightMasks } from '../helpers/sightMaskWatch';
 import { seedBlocks, sightScene, type SightScene } from '../helpers/sightScenes';
+import { conesOf, sightAsBefore } from '../helpers/sightAsBefore';
+import { sources as frozenSources } from '../helpers/sightPolicyFrozen';
+import { SightTokens } from '../../src/app/lighting/sightOnDrop';
+import { unitScaleOf } from '../../src/app/lighting/lightingUnits';
 
 interface Fallback {
   modeLayer: { visible: boolean };
@@ -99,11 +103,12 @@ describe('the canvas fallback compared with its previous version', () => {
         const now = open(scene, store, CanvasLightingFallback);
         const before = open(scene, store, FrozenFallback);
         let previous: [Sight | null, Sight | null] = [null, null];
+        const cones = conesOf(frozenSources(new SightTokens().read(scene.state), unitScaleOf(scene.measurement(), scene.state.grid), scene.bounds, scene.rules, 'GM'));
         try {
           for (const step of steps(scene, store)) {
             const ours = now.fallback.currentSight();
             const theirs = before.fallback.currentSight();
-            if (!isDeepStrictEqual(ours, theirs)) problems.push(`seed ${seed}, ${step}: sight differs`);
+            if (!isDeepStrictEqual(sightAsBefore(ours, cones), theirs)) problems.push(`seed ${seed}, ${step}: sight differs`);
             if (!isDeepStrictEqual(relations(ours, previous[0], NO_SIGHT, SEES_ALL), relations(theirs, previous[1], FROZEN_NO_SIGHT, FROZEN_SEES_ALL))) problems.push(`seed ${seed}, ${step}: sight identity differs`);
             const shapes = masks.shapesIn(now.viewport);
             const drawing = darknessOf(before.viewport);
