@@ -311,23 +311,20 @@ $fight-banner-rule: 72px;
 }
 
 .atlas-fight-banner__title {
-  min-width: 0;
-  overflow: hidden;
   font-family: var(--atlas-theme-heading-font, var(--font-interface));
   font-size: 24px;
   font-weight: 500;
   line-height: 1.25;
   letter-spacing: 0.08em;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  text-align: center;
   text-shadow: 0 1px 2px rgb(0 0 0 / 0.9);
   animation: atlas-fight-banner-title 1000ms 80ms $transition-ease-out both;
 }
 
 // Each rule fades towards its outer end and draws outward from the words
 .atlas-fight-banner__rule {
-  flex: none;
   width: $fight-banner-rule;
+  min-width: $spacing-l;
   height: 1px;
   animation: atlas-fight-banner-rule 1100ms 200ms $transition-ease-out both;
 

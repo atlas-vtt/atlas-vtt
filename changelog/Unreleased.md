@@ -13,7 +13,7 @@
 - A game system's built-in senses, like Darkvision, can now be removed from a collection and restored later
 - A new scene no longer opens with the dice log and fight of the scene shown before it in the same tab
 - Before a fight starts, the tracker no longer highlights the first combatant added or dims the others
-- "Combat has started" and "Combat has ended" show in full again in Obsidian 1.7 instead of being cut short
+- "Combat has started" and "Combat has ended" show in full again in Obsidian 1.7 and Firefox instead of being cut short, and wrap onto more lines on narrow screens such as phones
 - Deleting a token keeps its art and its placements when another token uses the same image
 - Deleting a scene from an older collection also removes its map file
 - A wall line or stairs corner you're drawing no longer freezes over a note pin, and a click there places the next point
