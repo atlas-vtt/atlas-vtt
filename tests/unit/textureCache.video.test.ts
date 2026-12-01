@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Texture, VideoSource, type Application } from 'pixi.js';
+import { Texture, Ticker, VideoSource, type Application } from 'pixi.js';
 import type { App, TFile } from 'obsidian';
 import { TextureCache } from '../../src/app/pixi/token-renderer/TextureCache';
 import type { OpenedVideo } from '../../src/app/pixi/video/videoElement';
@@ -28,10 +28,10 @@ const DRAGON = 'tokens/dragon.webm';
 /** Room for the small videos, not the dragon's. */
 const BUDGET = { tokenVideoBytes: 20, tokenVideosPlaying: 2 };
 
-/** A view whose renderer draws textures up to 4096 px a side. */
+/** A view whose renderer draws textures up to 4096 px a side, on a ticker that never runs. */
 function view(): Application {
   const gl = { MAX_TEXTURE_SIZE: 0x0d33, isContextLost: (): boolean => false, getParameter: (): number => 4096 };
-  return { canvas: document.createElement('canvas'), renderer: { name: 'webgl', gl } } as unknown as Application;
+  return { canvas: document.createElement('canvas'), renderer: { name: 'webgl', gl }, ticker: new Ticker() } as unknown as Application;
 }
 
 /** A cache of a view that plays what moves on its map, unless it is told `mode`, and the vault it reads. */

@@ -1,5 +1,13 @@
 import { Texture, VideoSource } from 'pixi.js';
 import type { OpenedVideo } from './videoElement';
+import type { ArtFrameClock } from '../utils/artFrameClock';
+
+/**
+ * Which of a video's decoded frames its holder shows: every one (`'decoded'`, an animated map,
+ * whose author chose its rate and which is the whole picture), or the newest on each frame of a
+ * clock (token art, which takes its frames with everything else that moves on the map).
+ */
+export type VideoPace = 'decoded' | ArtFrameClock;
 
 /** A playing video as a texture, shared by everyone who holds it. */
 export interface VideoTexture {
@@ -21,31 +29,39 @@ export interface VideoTextureHold {
 
 interface Claim {
   wantsFrames: boolean;
+  readonly pace: VideoPace;
   resolve(video: VideoTexture): void;
   reject(error: unknown): void;
 }
 
 /**
- * One video, opened once for all its holders. Its texture is updated once per decoded frame
- * (`requestVideoFrameCallback`), never per display frame, and each update asks for a render,
- * which the render scheduler cannot see by itself: a 30 fps video costs 30 renders a second, a
- * paused one none.
+ * One video, opened once for all its holders. Its texture is updated only when a frame was decoded
+ * (`requestVideoFrameCallback`), never per display frame, and each update asks for a render, which
+ * the render scheduler cannot see by itself: a paused video costs none. While a holder that shows
+ * every decoded frame wants frames, each decoded frame is shown at once (a 30 fps video costs 30
+ * renders a second); otherwise the newest is shown on the clock's frames, frames decoded between
+ * them dropped, and the render is the clock's, shared with all that moves on the map.
  */
 class SharedVideo {
   private readonly claims = new Set<Claim>();
   private opened: { video: OpenedVideo; source: VideoSource; shared: VideoTexture } | null = null;
   private frameRequest: number | null = null;
   private playing = false;
+  /** What the frames are shown on while the video plays; null while it does not. */
+  private pacing: VideoPace | null = null;
+  private stopFollowing: (() => void) | null = null;
+  /** A frame was decoded since the clock last showed one. */
+  private fresh = false;
   private closed = false;
 
   constructor(open: () => Promise<OpenedVideo>, private readonly requestRender: () => void, private readonly onClose: () => void) {
     open().then((video) => this.attach(video), (error: unknown) => this.fail(error));
   }
 
-  hold(): VideoTextureHold {
+  hold(pace: VideoPace): VideoTextureHold {
     let claim!: Claim;
     const ready = new Promise<VideoTexture>((resolve, reject) => {
-      claim = { wantsFrames: false, resolve, reject };
+      claim = { wantsFrames: false, pace, resolve, reject };
     });
     this.claims.add(claim);
     if (this.opened) claim.resolve(this.opened.shared);
@@ -95,11 +111,32 @@ class SharedVideo {
     return false;
   }
 
+  /** What the frames are shown on: every decoded frame where a holder that wants frames shows all, else the clock of one that wants them. */
+  private paceWanted(): VideoPace | null {
+    let pace: VideoPace | null = null;
+    for (const claim of this.claims) {
+      if (!claim.wantsFrames) continue;
+      if (claim.pace === 'decoded') return 'decoded';
+      pace ??= claim.pace;
+    }
+    return pace;
+  }
+
+  private setPacing(pace: VideoPace | null): void {
+    if (pace === this.pacing) return;
+    this.stopFollowing?.();
+    this.stopFollowing = null;
+    this.pacing = pace;
+    this.fresh = false;
+    if (pace !== null && pace !== 'decoded') this.stopFollowing = pace.follow(this.showNewest);
+  }
+
   /** Plays while a holder wants frames, pauses on the frame shown otherwise, and shows the current frame. */
   private follow(): void {
     const opened = this.opened;
     if (!opened || this.closed) return;
     const wanted = this.wanted();
+    this.setPacing(this.paceWanted());
     if (wanted !== this.playing) {
       this.playing = wanted;
       if (wanted) {
@@ -122,6 +159,7 @@ class SharedVideo {
     if (!opened || this.closed) return;
     this.closed = true;
     this.stopWatching();
+    this.setPacing(null);
     // The source pauses the element as it goes.
     opened.shared.texture.destroy(true);
     opened.video.release();
@@ -141,9 +179,21 @@ class SharedVideo {
   private readonly onFrame = (): void => {
     this.frameRequest = null;
     if (this.closed || !this.opened) return;
-    this.opened.source.update();
-    this.requestRender();
+    if (this.pacing === 'decoded') {
+      this.opened.source.update();
+      this.requestRender();
+    } else {
+      this.fresh = true;
+    }
     if (this.playing) this.watchFrames();
+  };
+
+  /** On a frame of the clock: shows the newest decoded frame, if one came since the last. The upload reads the element's frame of the moment. */
+  private readonly showNewest = (): boolean => {
+    if (!this.fresh || this.closed || !this.opened) return false;
+    this.fresh = false;
+    this.opened.source.update();
+    return true;
   };
 }
 
@@ -156,8 +206,11 @@ export class SharedVideoTextures {
 
   constructor(private readonly requestRender: () => void) {}
 
-  /** Holds the video `key` names (a vault path, or a path with its size and time), opened with `open` unless it is open or opening already. */
-  hold(key: string, open: () => Promise<OpenedVideo>): VideoTextureHold {
+  /**
+   * Holds the video `key` names (a vault path, or a path with its size and time), opened with `open`
+   * unless it is open or opening already, its frames shown at `pace`.
+   */
+  hold(key: string, open: () => Promise<OpenedVideo>, pace: VideoPace): VideoTextureHold {
     let video = this.videos.get(key);
     if (!video) {
       const created: SharedVideo = new SharedVideo(open, this.requestRender, () => {
@@ -166,6 +219,6 @@ export class SharedVideoTextures {
       this.videos.set(key, created);
       video = created;
     }
-    return video.hold();
+    return video.hold(pace);
   }
 }

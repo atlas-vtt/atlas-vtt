@@ -1,7 +1,9 @@
-import { CanvasSource, Texture, type Ticker } from 'pixi.js';
+import { CanvasSource, Texture } from 'pixi.js';
 import { fitWithin } from '../../../imageProcessing/imageLayout';
 import { textureCanvas } from '../../utils/textureCanvas';
 import type { VideoTexture, VideoTextureHold } from '../../video/SharedVideoTextures';
+import type { ArtFrameClock, FrameTicker } from '../../utils/artFrameClock';
+import { frameTime } from '../../utils/animationFrames';
 
 const ascii = (bytes: Uint8Array, at: number, length: number): string => String.fromCharCode(...bytes.subarray(at, at + length));
 
@@ -30,10 +32,10 @@ export function decodesAnimatedImages(): boolean {
   return typeof ImageDecoder === 'function';
 }
 
-/** What an animated image plays on: the view's ticker, and its renders. */
+/** What an animated image plays on: the view's ticker, which times its decoding, and the clock its frames show on. */
 export interface AnimationClock {
-  readonly ticker: Ticker;
-  requestRender(): void;
+  readonly ticker: FrameTicker;
+  readonly frames: ArtFrameClock;
 }
 
 interface Claim {
@@ -43,8 +45,9 @@ interface Claim {
 /**
  * An animated image playing on a texture of its own, shared by everyone who holds it as a video
  * is (`VideoTextureHold`): it plays while a holder wants frames. Each frame is decoded when it is
- * due and drawn over the one before, so it holds the file, one canvas of the shown frame and at
- * most one frame being decoded, at most `maxSide` a side: never all its frames.
+ * due, at the file's own rate, and the newest is drawn over the one shown on the clock's next frame
+ * (`ArtFrameClock`), a frame decoded before it dropped; so it holds the file, one canvas of the
+ * shown frame, one decoded frame waiting and one being decoded, at most `maxSide` a side: never all its frames.
  */
 export class AnimatedImage {
   private readonly claims = new Set<Claim>();
@@ -52,6 +55,9 @@ export class AnimatedImage {
   private next = 1;
   private due = 0;
   private decoding = false;
+  /** The newest decoded frame, waiting for a frame of the clock. */
+  private waiting: VideoFrame | null = null;
+  private stopShowing: (() => void) | null = null;
   private playing = false;
   private closed = false;
 
@@ -117,13 +123,20 @@ export class AnimatedImage {
     if (wanted) {
       this.due = 0;
       this.clock.ticker.add(this.tick);
+      this.stopShowing = this.clock.frames.follow(this.showNewest);
     } else {
-      this.clock.ticker.remove(this.tick);
+      this.stopPlaying();
     }
   }
 
+  private stopPlaying(): void {
+    this.clock.ticker.remove(this.tick);
+    this.stopShowing?.();
+    this.stopShowing = null;
+  }
+
   private readonly tick = (): void => {
-    const now = performance.now();
+    const now = frameTime(this.clock.ticker);
     if (this.decoding || now < this.due) return;
     this.decoding = true;
     const frameIndex = this.next;
@@ -137,8 +150,8 @@ export class AnimatedImage {
       const ms = (image.duration ?? 0) / 1000;
       this.due = now + (ms >= 20 ? ms : 100);
       this.next = (frameIndex + 1) % this.frameCount;
-      this.draw(image);
-      this.clock.requestRender();
+      this.waiting?.close();
+      this.waiting = image;
     }, (error: unknown) => {
       this.decoding = false;
       // Closing the decoder ends the decode it was doing.
@@ -146,6 +159,14 @@ export class AnimatedImage {
       console.warn('[AnimatedImage] A frame could not be decoded:', error);
       this.clock.ticker.remove(this.tick);
     });
+  };
+
+  private readonly showNewest = (): boolean => {
+    const frame = this.waiting;
+    if (!frame) return false;
+    this.waiting = null;
+    this.draw(frame);
+    return true;
   };
 
   /** Draws `frame` over the shown one and frees it. */
@@ -160,7 +181,9 @@ export class AnimatedImage {
   private close(): void {
     if (this.closed) return;
     this.closed = true;
-    this.clock.ticker.remove(this.tick);
+    this.stopPlaying();
+    this.waiting?.close();
+    this.waiting = null;
     this.decoder.close();
     this.shown.texture.destroy(true);
   }

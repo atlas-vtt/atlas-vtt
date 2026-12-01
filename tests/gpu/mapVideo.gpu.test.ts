@@ -112,7 +112,7 @@ describe('an animated map', () => {
         const element = await openVideoElement(document, videoMapWebm(), 'video/webm');
         opened.push(element);
         return element;
-      }),
+      }, 'decoded'),
       maxTextureSize: () => options.maxTextureSize ?? 4096,
       reportStill: (_file, problem) => problems.push(problem),
     };

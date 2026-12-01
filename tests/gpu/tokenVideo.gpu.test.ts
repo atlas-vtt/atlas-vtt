@@ -7,6 +7,8 @@ import type { GridSystem } from '../../src/app/grid/GridSystem';
 import type { TokenEntity } from '../../src/app/types';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
 import { TOKEN_VIDEO_SIZE, tokenVideoWebm } from '../fixtures/tokenVideoFixture';
+import { frameTime } from '../../src/app/pixi/utils/animationFrames';
+import { flickeringLight } from './flickeringLight';
 
 const WISP = 'tokens/wisp.webm';
 const SIZE = TOKEN_VIDEO_SIZE;
@@ -32,6 +34,8 @@ describe('a token whose art is a video', () => {
   let app: Application;
   let cache: TextureCache;
   let renders: number;
+  /** The display frame of each render (`frameTime`). */
+  let renderedAt: number[];
   let videosMade: number;
 
   beforeEach(async () => {
@@ -39,9 +43,11 @@ describe('a token whose art is a video', () => {
     await app.init({ width: SIZE, height: SIZE, backgroundAlpha: 0, antialias: false, resolution: 1, preferWebGLVersion: 2, preference: 'webgl' });
     new RenderScheduler(app);
     renders = 0;
+    renderedAt = [];
     const render = app.renderer.render.bind(app.renderer);
     vi.spyOn(app.renderer, 'render').mockImplementation((...args: Parameters<typeof render>) => {
       renders++;
+      renderedAt.push(frameTime(app.ticker));
       return render(...args);
     });
     videosMade = 0;
@@ -129,6 +135,26 @@ describe('a token whose art is a video', () => {
     // 10 frames a second; the display renders 60 times a second where every tick rendered.
     expect(renders).toBeGreaterThanOrEqual(5);
     expect(renders).toBeLessThanOrEqual(14);
+    hold.release();
+  });
+
+  it('shows its frames on the map\'s animation clock: beside a flickering light it costs no render the light does not cause', async () => {
+    const light = flickeringLight(app);
+    const hold = cache.hold(WISP);
+    const texture = await hold.texture;
+    app.stage.addChild(new Sprite({ texture, width: SIZE, height: SIZE }));
+    await wait(300);
+
+    let shown = 0;
+    texture.source.on('update', () => shown++);
+    renderedAt = [];
+    await wait(1500);
+
+    // The video still plays at its 10 frames a second, each on a frame the light renders anyway.
+    expect(shown).toBeGreaterThanOrEqual(8);
+    expect(light.askedAt.size).toBeGreaterThan(20);
+    expect(renderedAt.filter((at) => !light.askedAt.has(at))).toEqual([]);
+    light.stop();
     hold.release();
   });
 

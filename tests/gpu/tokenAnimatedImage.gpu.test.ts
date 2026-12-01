@@ -4,9 +4,13 @@ import { TextureCache } from '../../src/app/pixi/token-renderer/TextureCache';
 import { RenderScheduler } from '../../src/app/pixi/RenderScheduler';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
 import { animatedImageBytes, type AnimatedImageFixture } from '../fixtures/animatedImageFixtures';
+import { frameTime } from '../../src/app/pixi/utils/animationFrames';
+import { flickeringLight } from './flickeringLight';
 
 const SIZE = 32;
 const FILES: Array<[AnimatedImageFixture, string]> = [['gif', 'tokens/wisp.gif'], ['webp', 'tokens/wisp.webp'], ['apng', 'tokens/wisp.png']];
+/** The files of ten frames a second; the WebP holds two frames of half a second. */
+const TEN_A_SECOND = FILES.filter(([name]) => name !== 'webp');
 
 async function until(ready: () => boolean, ms = 4000): Promise<boolean> {
   const end = performance.now() + ms;
@@ -20,15 +24,19 @@ describe('a token whose art is an animated image', () => {
   let app: Application;
   let cache: TextureCache;
   let renders: number;
+  /** The display frame of each render (`frameTime`). */
+  let renderedAt: number[];
 
   beforeEach(async () => {
     app = new Application();
     await app.init({ width: SIZE, height: SIZE, backgroundAlpha: 0, antialias: false, resolution: 1, preference: 'webgl' });
     new RenderScheduler(app);
     renders = 0;
+    renderedAt = [];
     const render = app.renderer.render.bind(app.renderer);
     vi.spyOn(app.renderer, 'render').mockImplementation((...args: Parameters<typeof render>) => {
       renders++;
+      renderedAt.push(frameTime(app.ticker));
       return render(...args);
     });
     const { app: obsidian } = createInMemoryApp();
@@ -64,6 +72,26 @@ describe('a token whose art is an animated image', () => {
     expect(await until(() => colour() === 'blue')).toBe(true);
     expect(await until(() => colour() === 'red')).toBe(true);
     for (const hold of holds) hold.release();
+  });
+
+  it.each(TEN_A_SECOND)('shows a %s on the map\'s animation clock: beside a flickering light it costs no render the light does not cause', async (_name, path) => {
+    const light = flickeringLight(app);
+    const hold = cache.hold(path);
+    const texture = await hold.texture;
+    app.stage.addChild(new Sprite({ texture, width: SIZE, height: SIZE }));
+    await wait(300);
+
+    let shown = 0;
+    texture.source.on('update', () => shown++);
+    renderedAt = [];
+    await wait(1500);
+
+    // It still plays at its ten frames a second, each on a frame the light renders anyway.
+    expect(shown).toBeGreaterThanOrEqual(8);
+    expect(light.askedAt.size).toBeGreaterThan(20);
+    expect(renderedAt.filter((at) => !light.askedAt.has(at))).toEqual([]);
+    light.stop();
+    hold.release();
   });
 
   it('renders nothing while the view is paused or no token that shows it is seen', async () => {

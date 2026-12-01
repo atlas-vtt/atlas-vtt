@@ -72,15 +72,15 @@ describe('a video shared as a texture', () => {
   it('is opened once for two holders of one path, who get one texture', async () => {
     const videos = new SharedVideoTextures(() => undefined);
     const run = opener();
-    const first = videos.hold('tokens/wisp.webm', run.open);
-    const second = videos.hold('tokens/wisp.webm', run.open);
+    const first = videos.hold('tokens/wisp.webm', run.open, 'decoded');
+    const second = videos.hold('tokens/wisp.webm', run.open, 'decoded');
     await run.deliver(fakeVideo());
     const [a, b] = await Promise.all([first.ready, second.ready]);
     expect(run.count()).toBe(1);
     expect(a.texture).toBe(b.texture);
     expect({ width: a.width, height: a.height }).toEqual({ width: 64, height: 32 });
     // A holder that comes once it is open shares it too.
-    expect((await videos.hold('tokens/wisp.webm', run.open).ready).texture).toBe(a.texture);
+    expect((await videos.hold('tokens/wisp.webm', run.open, 'decoded').ready).texture).toBe(a.texture);
     expect(run.count()).toBe(1);
   });
 
@@ -88,8 +88,8 @@ describe('a video shared as a texture', () => {
     const videos = new SharedVideoTextures(() => undefined);
     const run = opener();
     const video = fakeVideo();
-    const first = videos.hold('tokens/wisp.webm', run.open);
-    const second = videos.hold('tokens/wisp.webm', run.open);
+    const first = videos.hold('tokens/wisp.webm', run.open, 'decoded');
+    const second = videos.hold('tokens/wisp.webm', run.open, 'decoded');
     await run.deliver(video);
     const { texture } = await first.ready;
 
@@ -103,14 +103,14 @@ describe('a video shared as a texture', () => {
     expect(texture.destroyed).toBe(true);
 
     // Held again afterwards, it is opened anew.
-    videos.hold('tokens/wisp.webm', run.open);
+    videos.hold('tokens/wisp.webm', run.open, 'decoded');
     expect(run.count()).toBe(2);
   });
 
   it('gives the video back when its only holder lets go while it opens, and never settles that hold', async () => {
     const videos = new SharedVideoTextures(() => undefined);
     const run = opener();
-    const hold = videos.hold('tokens/wisp.webm', run.open);
+    const hold = videos.hold('tokens/wisp.webm', run.open, 'decoded');
     let settled = false;
     hold.ready.then(() => { settled = true; }, () => { settled = true; });
     hold.release();
@@ -118,15 +118,15 @@ describe('a video shared as a texture', () => {
     await run.deliver(late);
     expect(late.released).toBe(1);
     expect(settled).toBe(false);
-    videos.hold('tokens/wisp.webm', run.open);
+    videos.hold('tokens/wisp.webm', run.open, 'decoded');
     expect(run.count()).toBe(2);
   });
 
   it('keeps the video for a holder that comes while it opens, after the first let go', async () => {
     const videos = new SharedVideoTextures(() => undefined);
     const run = opener();
-    videos.hold('tokens/wisp.webm', run.open).release();
-    const second = videos.hold('tokens/wisp.webm', run.open);
+    videos.hold('tokens/wisp.webm', run.open, 'decoded').release();
+    const second = videos.hold('tokens/wisp.webm', run.open, 'decoded');
     const video = fakeVideo();
     await run.deliver(video);
     expect(run.count()).toBe(1);
@@ -139,8 +139,8 @@ describe('a video shared as a texture', () => {
     const videos = new SharedVideoTextures(() => { renders++; });
     const run = opener();
     const video = fakeVideo();
-    const first = videos.hold('tokens/wisp.webm', run.open);
-    const second = videos.hold('tokens/wisp.webm', run.open);
+    const first = videos.hold('tokens/wisp.webm', run.open, 'decoded');
+    const second = videos.hold('tokens/wisp.webm', run.open, 'decoded');
     first.setPlaying(true);
     await run.deliver(video);
     expect(video.plays).toBe(1);
@@ -164,11 +164,11 @@ describe('a video shared as a texture', () => {
   it('tells every holder when the video cannot be played, and tries again for the next', async () => {
     const videos = new SharedVideoTextures(() => undefined);
     const run = opener();
-    const holds = [videos.hold('tokens/wisp.webm', run.open), videos.hold('tokens/wisp.webm', run.open)];
+    const holds = [videos.hold('tokens/wisp.webm', run.open, 'decoded'), videos.hold('tokens/wisp.webm', run.open, 'decoded')];
     const outcomes: Array<Promise<VideoTexture | Error>> = holds.map((hold) => hold.ready.catch((error: Error) => error));
     await run.fail(new Error('decode'));
     expect((await Promise.all(outcomes)).map((outcome) => (outcome instanceof Error ? outcome.message : 'played'))).toEqual(['decode', 'decode']);
-    videos.hold('tokens/wisp.webm', run.open);
+    videos.hold('tokens/wisp.webm', run.open, 'decoded');
     expect(run.count()).toBe(2);
   });
 });

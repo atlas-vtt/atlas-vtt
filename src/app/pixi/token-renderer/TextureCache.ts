@@ -16,6 +16,9 @@ import { loadVideoStill, TokenVideos } from './art/vaultVideoArt';
 import { AnimatedImage, decodesAnimatedImages, mayBeAnimated } from './art/animatedImage';
 import { imageMimeType } from '../decodedImage';
 import { requestRender } from '../RenderScheduler';
+import { ArtFrameClock } from '../utils/artFrameClock';
+import { DEFAULT_LIGHTING_QUALITY } from '../../lighting/lightingQuality';
+import { SettingsService } from '../../services/SettingsService';
 
 export interface TextureCacheOptions {
   /**
@@ -52,6 +55,8 @@ export class TextureCache {
   private readonly maxVideoBytes: number;
   private placeholder: Texture | null = null;
   private pixiApp: Application | null = null;
+  /** The view's clock that moving art shows its frames on. */
+  private frames: ArtFrameClock | null = null;
   private readonly idleArtOnGpu: boolean;
 
   constructor(private readonly obsApp: ObsidianApp, options: TextureCacheOptions = {}) {
@@ -64,6 +69,12 @@ export class TextureCache {
 
   setPixiApp(app: Application): void {
     this.pixiApp = app;
+    this.frames = new ArtFrameClock(app.ticker, () => this.artFps(), () => requestRender(app));
+  }
+
+  /** Frames a second moving art shows: the graphics' on this device, as the liquids and the weather move. */
+  private artFps(): number {
+    return (SettingsService.forApp(this.obsApp)?.getGraphicsQuality() ?? DEFAULT_LIGHTING_QUALITY).liquidFps;
   }
 
   /** Token videos play by the rule the view's animated map follows (`watchMapVideoPlayback`). */
@@ -170,9 +181,10 @@ export class TextureCache {
   /** An animated GIF, WebP or PNG plays as a video does where the browser decodes it frame by frame; elsewhere, and for a still, null. */
   private async openAnimated(bytes: ArrayBuffer, file: TFile): Promise<LoadedArt | null> {
     const pixi = this.pixiApp;
-    if (!pixi || !decodesAnimatedImages() || !mayBeAnimated(bytes)) return null;
+    const frames = this.frames;
+    if (!pixi || !frames || !decodesAnimatedImages() || !mayBeAnimated(bytes)) return null;
     try {
-      const clock = { ticker: pixi.ticker, requestRender: () => requestRender(pixi) };
+      const clock = { ticker: pixi.ticker, frames };
       const animated = await AnimatedImage.open(bytes, imageMimeType(file.extension), MAX_TOKEN_TEXTURE_SIZE, clock, file.path);
       return animated && await this.videos.load(() => animated.hold(), () => MAX_TOKEN_TEXTURE_SIZE, file.path);
     } catch (error) {
@@ -184,10 +196,11 @@ export class TextureCache {
   /** A video plays in the view; where it cannot, it shows its first frame. */
   private async openVideo(file: TFile): Promise<LoadedArt> {
     const pixi = this.pixiApp;
+    const frames = this.frames;
     try {
-      if (!pixi) throw new Error('No view to play it in.');
+      if (!pixi || !frames) throw new Error('No view to play it in.');
       if (file.stat.size > this.maxVideoBytes) throw new Error(`Larger than the ${this.maxVideoBytes} bytes a token video may hold here.`);
-      return await this.videos.load(vaultVideoHolder(this.obsApp.vault, pixi, file), () => maxTextureSide(pixi.renderer), file.path);
+      return await this.videos.load(vaultVideoHolder(this.obsApp.vault, pixi, file, frames), () => maxTextureSide(pixi.renderer), file.path);
     } catch (error) {
       console.warn(`[TextureCache] ${file.path} shows its first frame only:`, error);
       return loadVideoStill(this.obsApp.vault, file);

@@ -47,7 +47,7 @@ function harness(maxSide: number | null = 4096): Harness {
       hold: (opened) => videos.hold(videoFileKey(opened), () => {
         opens.push(opened);
         return new Promise((resolve) => waiting.push(resolve));
-      }),
+      }, 'decoded'),
       maxTextureSize: () => maxSide,
       reportStill: (_file, problem) => problems.push(problem),
     },
