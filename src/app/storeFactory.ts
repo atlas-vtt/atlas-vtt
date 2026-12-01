@@ -62,6 +62,7 @@ import { createTurnMovesActions, type TurnMovesSlice } from './stores/turnMovesS
 import { createPlayerFramesActions, type PlayerFramesSlice } from './stores/playerFramesSlice';
 import { readSceneSound } from './soundLibrary/sceneSound';
 import type { SceneSound } from './sound/soundTypes';
+import type { FogLook } from './fog/fogLook';
 import { movesWithFrame } from './levels/levelAlignment';
 import { clearedScene, initialBranches, loadedBranches, savedBranches, UNDO_DEPTHS } from './stores/stateBranches';
 import { levelsCarriedWithGrid, type CarriedLevels, type GridCarryScene } from './levels/levelGridCarry';
@@ -228,6 +229,8 @@ export interface ViewAtlasState extends ViewState, UIActions {
   countTurnMove: TurnMovesSlice['countTurnMove'];
   /** Links the scene to its moods; nothing to link clears the field. Written with the map, never an undo step. */
   setSceneSound: (sound: SceneSound | null) => void;
+  /** What the fog looks like where it covers. Written with the map, never an undo step. */
+  setFogLook: (look: FogLook) => void;
 
   // Frames saved for the players' TV (from playerFramesSlice.ts)
   addPlayerFrame: PlayerFramesSlice['addPlayerFrame'];
@@ -928,6 +931,7 @@ export function createViewAtlasStore(app: App, viewId: string, plugin?: AtlasVTT
           ...createTurnMovesActions(set),
           ...createPlayerFramesActions(set),
           setSceneSound: (sound) => set((draft) => { draft.sound = readSceneSound(sound); }),
+          setFogLook: (look) => set((draft) => { draft.fogLook = look; }),
 
           // --- Per-view UI visibility (from uiSlice.ts) ---
           ...createInitialUIState(readDevice(app, DEVICE_PREFERENCES.drawTool)),

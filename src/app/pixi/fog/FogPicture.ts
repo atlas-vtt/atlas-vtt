@@ -8,7 +8,7 @@ import * as PIXI from 'pixi.js';
 import type { StoreApi } from 'zustand';
 import type { ViewAtlasState } from '../../storeFactory';
 import type { FogBounds, FogOperation } from '../../types/fogTypes';
-import { HARD_FOG_EDGE, type FogEdge } from '../../fog/fogEdge';
+import type { FogEdge } from '../../fog/fogEdge';
 import { fogPictureStep } from '../../fog/fogFade';
 import type { FogCoverageCache } from '../../fog/FogCoverageCache';
 import { DEFAULT_GM_FOG_OPACITY } from '../../fog/gmFogOpacity';
@@ -20,7 +20,8 @@ import type { LayerVisibility } from '../playerSafeFrame';
 import { deviceProfile } from '../../platform/deviceProfile';
 import { requestRender } from '../RenderScheduler';
 import { FogCanvasCompositor } from './FogCanvasCompositor';
-import { FogEdgeMesh } from './fogEdgeMesh';
+import { FogArt, vaultFogPictures, type FogArtDeps } from './FogArt';
+import { FogDrawing } from './FogDrawing';
 import { FogFade } from './FogFade';
 import { fogBoundsChanged, fogCanvasBounds } from './fogBounds';
 import { changedCanvasRect, changedFogBox, MAX_FADED_PIXELS, unitedCanvasRect, type CanvasRect } from './fogChangedRect';
@@ -47,16 +48,17 @@ export interface FogPictureDeps {
   readonly showsPlayers: () => boolean;
   /** A fade ended: fog that faded away no longer needs showing. */
   readonly onFadeEnd?: () => void;
+  /** Where the fog's picture is read from; the vault without it. */
+  readonly pictures?: FogArtDeps['pictures'];
 }
 
 export class FogPicture {
-  /** What the fog code shows and hides; the edge's mesh draws in its place while the fog has an edge. */
+  /** What the fog code shows and hides; the edge's mesh draws in its place while the fog has an edge, fades or shows a picture. */
   readonly sprite: PIXI.Sprite;
   private texture: PIXI.Texture;
   private readonly compositor: FogCanvasCompositor;
-  /** Draws the fog's edge, and the fog while it fades; there only while the fog has an edge or fades. */
-  private edgeMesh: FogEdgeMesh | null = null;
-  private edge: FogEdge = HARD_FOG_EDGE;
+  private readonly drawing: FogDrawing;
+  private readonly art: FogArt;
   /** How opaque the fog is in the GM's view (`setGmOpacity`). */
   private gmOpacity = DEFAULT_GM_FOG_OPACITY;
   private readonly fade: FogFade;
@@ -81,19 +83,32 @@ export class FogPicture {
     this.sprite.eventMode = 'none';
     this.sprite.zIndex = 999;
     deps.layer.addChild(this.sprite);
+    this.drawing = new FogDrawing(this.sprite, deps.app, () => this.compositor.getCanvas());
+    this.drawing.setGmView(!deps.showsPlayers());
     this.fade = new FogFade({
       step: () => {
-        this.edgeMesh?.setMix(this.fade.mix);
+        this.drawing.setMix(this.fade.mix);
         // A uniform of the mesh's shader is invisible to the scene graph
         requestRender(deps.app);
       },
-      switched: () => this.edgeMesh?.setMix(this.fade.mix),
-      changed: () => this.followFade(),
+      switched: () => this.drawing.setMix(this.fade.mix),
+      changed: () => this.drawing.follow(this.fade),
       ended: () => {
         deps.onFadeEnd?.();
         requestRender(deps.app);
       },
     });
+    this.art = new FogArt({
+      store: deps.store,
+      pictures: deps.pictures ?? vaultFogPictures(deps.store),
+      mapRect: deps.mapRect,
+      changed: (art) => {
+        this.drawing.setArt(art);
+        this.drawing.follow(this.fade);
+      },
+    });
+    // The GM's look asks for the mesh before any edge, picture or fade does
+    this.drawing.follow(this.fade);
   }
 
   /** Whether the fog is fading from the picture before an edit to the one it has now. */
@@ -115,9 +130,9 @@ export class FogPicture {
   setEdge(edge: FogEdge): void {
     // The picture a fade comes from has the edge that goes
     this.fade.end();
-    this.edge = edge;
+    this.drawing.setEdge(edge);
     this.compositor.setEdgeWidth(edge.width, this.deps.mapRect);
-    this.followFade();
+    this.drawing.follow(this.fade);
     this.drawCommitted();
   }
 
@@ -130,6 +145,7 @@ export class FogPicture {
 
   /** The canvas shows another view (the GM's, the session's, a peek): the fog takes that view's opacity. */
   followView(): void {
+    if (this.drawing.setGmView(!this.deps.showsPlayers())) this.drawing.follow(this.fade);
     const alpha = this.alpha();
     if (alpha === this.sprite.alpha) return;
     this.sprite.alpha = alpha;
@@ -146,7 +162,7 @@ export class FogPicture {
     const state = this.deps.store.getState();
     const fog = viewedFog(state);
     const key = levelMapKey(state.mapPath, state);
-    const canMix = this.canMix();
+    const canMix = this.drawing.canMix();
     const step = fogPictureStep({
       edit,
       continues: this.shown !== null && this.shown.key === key,
@@ -190,7 +206,7 @@ export class FogPicture {
     this.fade.end();
     this.shown = null;
     this.compositor.updateBounds(bounds);
-    this.edgeMesh?.releaseFog();
+    this.drawing.releaseFog();
     if (!this.texture.destroyed) this.texture.destroy(true);
     this.texture = PIXI.Texture.from(this.compositor.getCanvas());
     this.sprite.texture = this.texture;
@@ -226,8 +242,8 @@ export class FogPicture {
   destroy(): void {
     this.compositor.getCanvas().removeEventListener('contextrestored', this.drawAgain);
     this.fade.end();
-    this.edgeMesh?.destroy();
-    this.edgeMesh = null;
+    this.art.destroy();
+    this.drawing.destroy();
     this.compositor.destroy();
     if (!this.texture.destroyed) this.texture.destroy(true);
   }
@@ -235,12 +251,6 @@ export class FogPicture {
   /** How opaque the fog is drawn on this canvas now: as the players see it while it shows their view, a peek included. */
   private alpha(): number {
     return this.deps.showsPlayers() ? 1 : this.gmOpacity;
-  }
-
-  /** Two pictures are mixed by the mesh's shader, which needs WebGL: elsewhere a change shows at once. */
-  private canMix(): boolean {
-    const renderer: { readonly name?: string } | undefined = this.deps.app.renderer;
-    return renderer?.name === 'webgl';
   }
 
   /**
@@ -262,26 +272,7 @@ export class FogPicture {
     const box = changedFogBox(shown, next);
     if (!box) return null;
     const { width, height } = this.compositor.getCanvas();
-    return changedCanvasRect(box, { bounds: this.compositor.getBounds(), scale: this.compositor.getScale(), width, height, reach: this.edge.width, map: this.deps.mapRect() });
-  }
-
-  /**
-   * The mesh draws the fog while it has an edge or fades, and mixes in the picture a fade comes
-   * from; a hard-edged sprite that does not fade draws itself. On a renderer without WebGL the
-   * sprite draws the canvas' blur, so every edge is soft.
-   */
-  private followFade(): void {
-    const { source, rect } = this.fade;
-    if ((this.edge.width > 0 || source) && this.canMix()) {
-      if (this.edgeMesh) this.edgeMesh.setEdge(this.edge);
-      else this.edgeMesh = new FogEdgeMesh(this.sprite, this.edge);
-      const { width, height } = this.compositor.getCanvas();
-      this.edgeMesh.fadeFrom(source && rect ? { source, rect: [rect.x / width, rect.y / height, rect.width / width, rect.height / height], cut: this.fade.cutsBefore } : null);
-      this.edgeMesh.setMix(this.fade.mix);
-    } else {
-      this.edgeMesh?.destroy();
-      this.edgeMesh = null;
-    }
+    return changedCanvasRect(box, { bounds: this.compositor.getBounds(), scale: this.compositor.getScale(), width, height, reach: this.drawing.edgeWidth, map: this.deps.mapRect() });
   }
 
   /**

@@ -35,6 +35,7 @@ const CLEARED_ON_MAP_SWITCH: Record<string, unknown> = {
   playerFrames: [],
   sound: null,
   roomSizes: undefined,
+  fogLook: { kind: 'plain' },
   exploredMask: null,
   exploredMasks: undefined,
   exploredEdits: 0,

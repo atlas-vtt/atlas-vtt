@@ -13,6 +13,7 @@ import { createInitialLootRollerState, readLootRollerState } from './lootRollerS
 import { readPlayerFrames } from './playerFramesSlice';
 import { readRoomSizes } from './roomsSlice';
 import { readSceneSound } from '../soundLibrary/sceneSound';
+import { fogLookForFile, PLAIN_FOG_LOOK, readFogLook } from '../fog/fogLook';
 import { readSceneLighting } from '../lighting/sceneLightingOptions';
 import { readExploredMask } from '../lighting/exploredMaskCodec';
 import { levelsForFile, readExploredMasks, readSceneLevels } from '../levels/levelFile';
@@ -126,6 +127,8 @@ const STATE_BRANCHES = {
   playerFrames: { file: { write: (state) => (state.playerFrames.length > 0 ? state.playerFrames : undefined), read: (saved) => readPlayerFrames(saved.playerFrames) }, initial: () => [], perScene: true },
   sound: { file: { write: (state) => state.sound ?? undefined, read: (saved) => readSceneSound(saved.sound) }, initial: () => null, perScene: true },
   roomSizes: { file: { read: (saved) => readRoomSizes(saved.roomSizes) }, initial: () => undefined, perScene: true },
+  // Left out for plain fog, so files of scenes without a picture stay as they were
+  fogLook: { file: { write: (state) => fogLookForFile(state.fogLook), read: (saved) => readFogLook(saved.fogLook) }, initial: () => PLAIN_FOG_LOOK, perScene: true },
 
   // Counted while the scene is open: a file never brings them
   exploredEdits: { undo: 0, initial: () => 0, perScene: true },
