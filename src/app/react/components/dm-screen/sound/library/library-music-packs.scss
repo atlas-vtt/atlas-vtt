@@ -10,7 +10,8 @@ $packs-row-height: var(--atlas-ctx-row-height, 28px);
 $packs-name-indent: calc(#{$spacing-s} * 2 + #{$icon-xs});
 
 .atlas-sound-popover.atlas-sound-packs {
-  width: 400px;
+  // Wide enough for both composers' tagline whole beside the collection's size.
+  width: 480px;
   max-height: calc(#{atlas-view-height()} - #{$spacing-l});
   gap: $spacing-xs;
   padding: $surface-inset;
@@ -24,6 +25,8 @@ $packs-name-indent: calc(#{$spacing-s} * 2 + #{$icon-xs});
   @include atlas-panel-inset-radius($surface-inset);
   display: flex;
   align-items: center;
+  // Obsidian centres what a button holds: a short name stood further in than a long one.
+  justify-content: flex-start;
   gap: $spacing-s;
   box-sizing: border-box;
   min-height: $packs-row-height;
