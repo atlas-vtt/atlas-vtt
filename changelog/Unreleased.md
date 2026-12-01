@@ -1,3 +1,7 @@
+## New
+
+- Get starter music on the Sound page also offers Scott Buckley's music: almost 18 hours in eleven packs, sci-fi and cyberpunk among them
+
 ## Improved
 
 - One popover stands open on the map at a time: opening the popover of stairs or of an opening closes the popover of a light, a zone or a measurement, and the other way round
