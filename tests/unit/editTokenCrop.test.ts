@@ -126,3 +126,13 @@ it('renames the stored art to a video\'s extension when a video is dropped over 
   expect(files.has(stored)).toBe(false);
   expect(app.vault.createBinary).not.toHaveBeenCalled();
 });
+
+it('names stored art by the file a dropped video came as, where its bytes name no format', async () => {
+  // An MP4 written the QuickTime way: a `wide` and an `mdat` box first, no `ftyp`.
+  const quickTime = new Uint8Array([0, 0, 0, 8, ...[...'wide'].map((c) => c.charCodeAt(0)), 0, 0, 16, 0, ...[...'mdat'].map((c) => c.charCodeAt(0)), 1, 2, 3, 4, 5, 6, 7, 8]);
+  const video = new File([quickTime], 'Wisp.mp4', { type: 'video/mp4' });
+  const { files, assetService, token, save } = await setup(stored, true, undefined, { image: video, thumbnail: null, preview: null, sourcePreview: null });
+  expect(await save({ file: video })).toBe(1);
+  expect(await assetService.getAssetById(token.id)).toMatchObject({ imagePath: 'atlas-vtt/collections/Default/tokens/Acolyte.mp4' });
+  expect(files.has(stored)).toBe(false);
+});

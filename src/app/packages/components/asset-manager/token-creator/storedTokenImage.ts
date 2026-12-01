@@ -11,6 +11,9 @@ export async function storedImageFile(app: App, editToken: EditTokenInput): Prom
   return vaultImageFile(app, file);
 }
 
+/** The largest stored art whose old bytes are kept to be put back: above it (a video map) they would double what the edit holds in memory. */
+const RESTORED_BYTES = 64 * 1024 * 1024;
+
 /**
  * Writes an edited token's or map's new image over its stored one and returns the path, or
  * null when it has no image in the vault. A new file would leave the old one in the
@@ -25,22 +28,30 @@ export async function storedImageFile(app: App, editToken: EditTokenInput): Prom
 export async function overwriteStoredImage(app: App, imagePath: string | undefined, data: ArrayBuffer, keptName?: string): Promise<string | null> {
   const file = imagePath ? app.vault.getAbstractFileByPath(imagePath) : null;
   if (!(file instanceof TFile)) return null;
+  // Read before the first wait: a rename changes the path of this very handle.
+  const from = file.path;
   const extension = storedArtExtension(data, keptName);
   if (sameExtension(file.extension, extension)) {
     await app.vault.modifyBinary(file, data);
-    return file.path;
+    return from;
   }
-  const stem = file.path.slice(0, file.path.length - file.extension.length - 1);
+  const stem = from.slice(0, from.length - file.extension.length - 1);
   const path = app.vault.getAbstractFileByPath(`${stem}.${extension}`) ? `${stem}_${Date.now()}.${extension}` : `${stem}.${extension}`;
-  const before = await app.vault.readBinary(file);
+  const before = file.stat.size <= RESTORED_BYTES ? await app.vault.readBinary(file) : null;
   await app.vault.modifyBinary(file, data);
-  const from = file.path;
   try {
     await app.fileManager.renameFile(file, path);
   } catch (error) {
-    // A rename may fail after it moved the file, while it updated links: the old bytes go back only under the old name.
     const unmoved = app.vault.getAbstractFileByPath(from);
-    if (unmoved instanceof TFile) await app.vault.modifyBinary(unmoved, before);
+    if (!(unmoved instanceof TFile)) {
+      if (!(app.vault.getAbstractFileByPath(path) instanceof TFile)) throw error;
+      // The rename moved the file and failed after it, while it updated links: the art is stored.
+      console.error(`[TokenCreator] ${from} was renamed to ${path}, but not everything that names it could follow:`, error);
+      return path;
+    }
+    try {
+      if (before) await app.vault.modifyBinary(unmoved, before);
+    } catch { /* The rename's error is the one to report. */ }
     throw error;
   }
   return path;

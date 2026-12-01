@@ -92,7 +92,7 @@ describe('stored image files', () => {
     expect(files.has('atlas-vtt/assets/map.png')).toBe(false);
   });
 
-  it('leave the new art under its new name when the rename fails after it moved the file', async () => {
+  it('take the art as stored when the rename fails after it moved the file, so a second save writes no second file', async () => {
     const { app, files } = createInMemoryApp();
     await app.vault.createBinary('atlas-vtt/assets/map.webp', webp);
     const rename = vi.mocked(app.fileManager.renameFile).getMockImplementation()!;
@@ -100,10 +100,55 @@ describe('stored image files', () => {
       await rename(file, path);
       throw new Error('A note linking the file could not be updated');
     });
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
-    await expect(overwriteStoredImage(app, 'atlas-vtt/assets/map.webp', png)).rejects.toThrow('could not be updated');
+    expect(await overwriteStoredImage(app, 'atlas-vtt/assets/map.webp', png)).toBe('atlas-vtt/assets/map.png');
 
+    expect(logged).toHaveBeenCalledOnce();
     expect(files.has('atlas-vtt/assets/map.webp')).toBe(false);
     expect(new Uint8Array(await app.vault.readBinary(app.vault.getAbstractFileByPath('atlas-vtt/assets/map.png') as TFile))).toEqual(new Uint8Array(png));
+    logged.mockRestore();
+  });
+
+  it('report the rename that failed when the old art cannot be put back either', async () => {
+    const { app } = createInMemoryApp();
+    await app.vault.createBinary('atlas-vtt/assets/map.webp', webp);
+    vi.mocked(app.fileManager.renameFile).mockRejectedValueOnce(new Error('EBUSY: resource busy or locked, rename'));
+    const write = vi.mocked(app.vault.modifyBinary).getMockImplementation()!;
+    vi.mocked(app.vault.modifyBinary).mockImplementationOnce(write).mockRejectedValueOnce(new Error('ENOSPC: no space left'));
+
+    await expect(overwriteStoredImage(app, 'atlas-vtt/assets/map.webp', png)).rejects.toThrow('EBUSY');
+  });
+
+  it('do not read a large stored video to put it back: it would hold the old and the new art in memory at once', async () => {
+    const { app } = createInMemoryApp();
+    await app.vault.createBinary('atlas-vtt/assets/river.webm', image([0x1a, 0x45, 0xdf, 0xa3], u32be(0)));
+    const handle = app.vault.getAbstractFileByPath('atlas-vtt/assets/river.webm') as TFile;
+    handle.stat = { ...handle.stat, size: 200 * 1024 * 1024 };
+    vi.mocked(app.vault.getAbstractFileByPath).mockReturnValueOnce(handle);
+    vi.mocked(app.vault.readBinary).mockClear();
+
+    expect(await overwriteStoredImage(app, 'atlas-vtt/assets/river.webm', image(u32be(24), text('ftypisom'), u32be(512)))).toBe('atlas-vtt/assets/river.mp4');
+
+    expect(app.vault.readBinary).not.toHaveBeenCalled();
+  });
+
+  it('put the old art back under the old name when the handle took another path during the write', async () => {
+    const { app, files } = createInMemoryApp();
+    await app.vault.createBinary('atlas-vtt/assets/map.webp', webp);
+    // As Obsidian: the handle a save holds takes the new path when the file is renamed under it.
+    const handle = app.vault.getAbstractFileByPath('atlas-vtt/assets/map.webp') as TFile;
+    vi.mocked(app.vault.getAbstractFileByPath).mockReturnValueOnce(handle);
+    const write = vi.mocked(app.vault.modifyBinary).getMockImplementation()!;
+    vi.mocked(app.vault.modifyBinary).mockImplementationOnce(async (file, data) => {
+      await write(file, data);
+      handle.path = 'atlas-vtt/assets/elsewhere.png';
+    });
+    vi.mocked(app.fileManager.renameFile).mockRejectedValueOnce(new Error('EBUSY: resource busy or locked, rename'));
+
+    await expect(overwriteStoredImage(app, 'atlas-vtt/assets/map.webp', png)).rejects.toThrow('EBUSY');
+
+    expect(new Uint8Array(await app.vault.readBinary(app.vault.getAbstractFileByPath('atlas-vtt/assets/map.webp') as TFile))).toEqual(new Uint8Array(webp));
+    expect([...files.keys()]).toEqual(['atlas-vtt/assets/map.webp']);
   });
 });
