@@ -18,17 +18,28 @@ export async function storedImageFile(app: App, editToken: EditTokenInput): Prom
  * overwriting also updates the token wherever it is placed. A file whose extension does not
  * name the new art's format (a still replaced by a video) is renamed after the write, which
  * references follow like any rename. Never before it: a placed token follows the rename at once
- * and opens the file by its new name, which must not hold the old bytes then.
+ * and opens the file by its new name, which must not hold the old bytes then. A rename that
+ * fails puts the old bytes back, so the old name never keeps art its extension does not name.
+ * `keptName` is the name of the file whose bytes `data` are, where they were kept as they came.
  */
-export async function overwriteStoredImage(app: App, imagePath: string | undefined, data: ArrayBuffer): Promise<string | null> {
+export async function overwriteStoredImage(app: App, imagePath: string | undefined, data: ArrayBuffer, keptName?: string): Promise<string | null> {
   const file = imagePath ? app.vault.getAbstractFileByPath(imagePath) : null;
   if (!(file instanceof TFile)) return null;
-  const extension = storedArtExtension(data);
-  await app.vault.modifyBinary(file, data);
-  if (sameExtension(file.extension, extension)) return file.path;
+  const extension = storedArtExtension(data, keptName);
+  if (sameExtension(file.extension, extension)) {
+    await app.vault.modifyBinary(file, data);
+    return file.path;
+  }
   const stem = file.path.slice(0, file.path.length - file.extension.length - 1);
   const path = app.vault.getAbstractFileByPath(`${stem}.${extension}`) ? `${stem}_${Date.now()}.${extension}` : `${stem}.${extension}`;
-  await app.fileManager.renameFile(file, path);
+  const before = await app.vault.readBinary(file);
+  await app.vault.modifyBinary(file, data);
+  try {
+    await app.fileManager.renameFile(file, path);
+  } catch (error) {
+    await app.vault.modifyBinary(file, before);
+    throw error;
+  }
   return path;
 }
 

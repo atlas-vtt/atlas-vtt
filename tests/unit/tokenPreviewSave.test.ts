@@ -99,6 +99,17 @@ it('stores a token\'s video byte for byte under its own extension, framed as the
   expect(new Uint8Array(app.vault.createBinary.mock.calls[0]![1] as ArrayBuffer)).toEqual(new Uint8Array(bytes));
 });
 
+it('stores a kept video whose bytes name no format under the extension it came with', async () => {
+  const { assetService, options, preview } = setup();
+  // An MP4 written the QuickTime way: a `wide` and an `mdat` box first, no `ftyp`.
+  const quickTime = new Uint8Array([0, 0, 0, 8, ...[...'wide'].map((c) => c.charCodeAt(0)), 0, 0, 16, 0, ...[...'mdat'].map((c) => c.charCodeAt(0)), 1, 2, 3, 4, 5, 6, 7, 8]);
+  const file = new File([quickTime], 'Wisp.mp4', { type: 'video/mp4' });
+  const wisp = { ...preview, id: 'wisp', name: 'Wisp', statblockPath: undefined, file };
+  expect(await saveTokenPreviews({ ...options, previews: [wisp], waitForOptimized: async () => ({ ...converted, image: file }) })).toBe(1);
+  const [saved] = await assetService.getTokenAssets();
+  expect(saved!.imagePath).toMatch(/^atlas-vtt\/assets\/Wisp_.+\.mp4$/);
+});
+
 it('leaves no video behind when its map cannot be recorded', async () => {
   const { app, assetService, options, preview, files } = setup();
   const file = new File([videoMapWebm()], 'River.webm', { type: 'video/webm' });

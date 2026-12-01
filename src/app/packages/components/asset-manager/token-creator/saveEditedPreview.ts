@@ -52,7 +52,7 @@ export async function saveEditedPreview(save: EditedPreviewSave): Promise<number
       return 0;
     }
     const data = await prepared.image.arrayBuffer();
-    imagePath = await overwriteStoredImage(app, editToken.imagePath, data) ?? await writeAssetImage(app, preview.name, data);
+    imagePath = await overwriteStoredImage(app, editToken.imagePath, data, source.name) ?? await writeAssetImage(app, preview.name, data, source.name);
     thumbnailPath = await thumbnails.tryThumbnailForImage(imagePath, prepared.thumbnail);
     if (mode === 'map') prebuildMosaicCanvasAt(app, imagePath);
   }

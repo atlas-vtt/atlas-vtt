@@ -118,7 +118,7 @@ async function savePreviews(options: SaveTokenPreviewsOptions): Promise<number> 
       const { image, thumbnail } = await pending;
       if (options.signal?.aborted) return null;
       const bytes = await image.arrayBuffer();
-      imagePath = await writeAssetImage(app, preview.name, bytes);
+      imagePath = await writeAssetImage(app, preview.name, bytes, video?.name);
       // A video without one is left to the background pass: reading it again now would only wait.
       if (thumbnail || !video) thumbnailPath = await thumbnails.tryThumbnailForImage(imagePath, thumbnail);
       const metadata = { collection: destination.id, tags: preview.tags ?? tags, ...(thumbnailPath && { thumbnailPath }) };

@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { TFile } from 'obsidian';
 import { assetNameFromFileName, imageExtension, storedArtExtension, writeAssetImage } from '../../src/app/services/assetImageFiles';
 import { overwriteStoredImage } from '../../src/app/packages/components/asset-manager/token-creator/storedTokenImage';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
@@ -30,6 +31,18 @@ describe('stored image files', () => {
     expect(storedArtExtension(png)).toBe('png');
   });
 
+  it('name a kept video whose bytes name no format by the file it came as, and known bytes by what they are', () => {
+    // An MP4 written the QuickTime way starts with a `wide` and an `mdat` box, not with `ftyp`.
+    const quickTime = image(u32be(8), text('wide'), u32be(4096), text('mdat'), u32be(0));
+    expect(storedArtExtension(quickTime, 'Wisp.mp4')).toBe('mp4');
+    expect(storedArtExtension(quickTime, 'Wisp.M4V')).toBe('mp4');
+    expect(storedArtExtension(quickTime, 'Wisp.webm')).toBe('webm');
+    expect(storedArtExtension(quickTime, 'wisp.png')).toBe('webp');
+    expect(storedArtExtension(quickTime)).toBe('webp');
+    expect(storedArtExtension(png, 'renamed.mp4')).toBe('png');
+    expect(storedArtExtension(image([0x1a, 0x45, 0xdf, 0xa3], u32be(0)), 'renamed.mp4')).toBe('webm');
+  });
+
   it('keep an imported map in its own format', async () => {
     const { app } = createInMemoryApp();
     expect(await writeAssetImage(app, 'Region map', png)).toMatch(/^atlas-vtt\/assets\/Region_map_\d+_[a-z0-9]+\.png$/);
@@ -58,5 +71,24 @@ describe('stored image files', () => {
     expect(await overwriteStoredImage(app, 'atlas-vtt/assets/map.gif', mp4)).toBe('atlas-vtt/assets/map.mp4');
     files.set('atlas-vtt/assets/clip.M4V', 'old');
     expect(await overwriteStoredImage(app, 'atlas-vtt/assets/clip.M4V', mp4)).toBe('atlas-vtt/assets/clip.M4V');
+  });
+
+  it('give a stored still the name of a kept video whose bytes name no format', async () => {
+    const { app, files } = createInMemoryApp({ files: { 'atlas-vtt/assets/wisp.webp': 'old' } });
+    const quickTime = image(u32be(8), text('wide'), u32be(4096), text('mdat'), u32be(0));
+
+    expect(await overwriteStoredImage(app, 'atlas-vtt/assets/wisp.webp', quickTime, 'Wisp.mp4')).toBe('atlas-vtt/assets/wisp.mp4');
+    expect(files.has('atlas-vtt/assets/wisp.webp')).toBe(false);
+  });
+
+  it('put the old art back when the file cannot take the name of its new format', async () => {
+    const { app, files } = createInMemoryApp();
+    await app.vault.createBinary('atlas-vtt/assets/map.webp', webp);
+    vi.mocked(app.fileManager.renameFile).mockRejectedValueOnce(new Error('EBUSY: resource busy or locked, rename'));
+
+    await expect(overwriteStoredImage(app, 'atlas-vtt/assets/map.webp', png)).rejects.toThrow('EBUSY');
+
+    expect(new Uint8Array(await app.vault.readBinary(app.vault.getAbstractFileByPath('atlas-vtt/assets/map.webp') as TFile))).toEqual(new Uint8Array(webp));
+    expect(files.has('atlas-vtt/assets/map.png')).toBe(false);
   });
 });

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Ticker, VideoSource, type Application, type Texture } from 'pixi.js';
+import { ImageSource, Ticker, VideoSource, type Application, type Texture } from 'pixi.js';
 import { TFile, type App } from 'obsidian';
 import { TextureCache } from '../../src/app/pixi/token-renderer/TextureCache';
 import { overwriteStoredImage } from '../../src/app/packages/components/asset-manager/token-creator/storedTokenImage';
@@ -119,5 +119,28 @@ describe('a token whose still art is replaced by a video through Edit token', ()
     await vi.waitFor(() => expect(token.shown()?.source).toBeInstanceOf(VideoSource));
     expect(made.at(-1)?.element.paused).toBe(false);
     expect((await cache.hold(MOVING).texture).source).toBeInstanceOf(VideoSource);
+  });
+
+  it('keeps the still, on the token and in the file, when the file cannot take the video\'s name', async () => {
+    const app = vaultWithEvents();
+    const still = animatedImageBytes('stillWebp');
+    await app.vault.createBinary(STILL, still);
+    const cache = new TextureCache(app, { idleArtOnGpu: true, videos: { tokenVideoBytes: 1 << 20, tokenVideosPlaying: 4 } });
+    cache.setPixiApp(view());
+    cache.setMode('play');
+    const token = placeToken(app, cache, STILL);
+    await vi.waitFor(() => expect(token.shown()).not.toBeNull());
+    vi.mocked(app.fileManager.renameFile).mockRejectedValueOnce(new Error('EBUSY: resource busy or locked, rename'));
+
+    await expect(overwriteStoredImage(app, STILL, WEBM)).rejects.toThrow('EBUSY');
+
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(token.shown()?.source).toBeInstanceOf(ImageSource);
+    expect(token.shown()?.source.destroyed).toBe(false);
+    expect(new Uint8Array(await app.vault.readBinary(app.vault.getAbstractFileByPath(STILL) as TFile))).toEqual(new Uint8Array(still));
+    // What a view opened after the failure shows of the token.
+    const fresh = new TextureCache(app, { idleArtOnGpu: true, videos: { tokenVideoBytes: 1 << 20, tokenVideosPlaying: 4 } });
+    fresh.setPixiApp(view());
+    expect((await fresh.hold(STILL).texture).source).toBeInstanceOf(ImageSource);
   });
 });

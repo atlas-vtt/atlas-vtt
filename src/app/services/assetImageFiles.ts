@@ -1,6 +1,7 @@
 import { TFile, type App } from 'obsidian';
 import { headerOf } from '../imageProcessing/imageDimensions';
 import type { DerivedFormat } from '../imageProcessing/imageEncoder';
+import { extensionOf, formatOf } from '../utils/assetFormats';
 import { GLOBAL_ASSETS_DIR } from './assetPaths';
 
 /**
@@ -36,14 +37,26 @@ function videoExtension(data: ArrayBuffer): 'webm' | 'mp4' | null {
 /**
  * The extension token art or a map is stored under, read from its bytes: a video's, else an image's (`imageExtension`).
  * The loaders pick a decoder by the extension, so a kept video under an image's name would never play.
+ * Bytes that name no format keep the video extension of `keptName`, the name of a file kept as it is:
+ * an MP4 may start with another box than `ftyp`, and read as WebP it would never show.
  */
-export function storedArtExtension(data: ArrayBuffer): ReturnType<typeof imageExtension> | 'webm' | 'mp4' {
-  return videoExtension(data) ?? imageExtension(data);
+export function storedArtExtension(data: ArrayBuffer, keptName?: string): ReturnType<typeof imageExtension> | 'webm' | 'mp4' {
+  const video = videoExtension(data);
+  if (video) return video;
+  if (keptName && !headerOf(new DataView(data))) {
+    const mime = formatOf(extensionOf(keptName))?.mime;
+    if (mime === 'video/webm') return 'webm';
+    if (mime === 'video/mp4') return 'mp4';
+  }
+  return imageExtension(data);
 }
 
-/** Writes token art or a map (a still, an animated image, a video) into Atlas' shared assets folder under a unique name and returns its path. */
-export async function writeAssetImage(app: App, name: string, data: ArrayBuffer): Promise<string> {
-  return writeAssetFile(app, name, data, storedArtExtension(data));
+/**
+ * Writes token art or a map (a still, an animated image, a video) into Atlas' shared assets folder under a unique name
+ * and returns its path. `keptName` is the name of the file whose bytes these are, where they were kept as they came.
+ */
+export async function writeAssetImage(app: App, name: string, data: ArrayBuffer, keptName?: string): Promise<string> {
+  return writeAssetFile(app, name, data, storedArtExtension(data, keptName));
 }
 
 /** What `writeAssetFile` adds to a stored file's name to make it unique: `_<milliseconds>_<base-36 id>`. */
