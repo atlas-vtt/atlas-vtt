@@ -1,5 +1,6 @@
 import type { Box } from '../../vision/polygonBounds';
-import { boxesMeet, CULL_MARGIN, grownBox, serves, type ShownView } from '../utils/shownView';
+import { boxesMeet, CULL_MARGIN, grownBox, type ShownView } from '../utils/shownView';
+import { nextLay, TIGHT_MARGIN, ViewRest, type RestClock } from './ViewRest';
 
 /** How many times its size the view may grow (zooming out) and still lie in the drawn area. */
 const ZOOM_OUT_HEADROOM = 1 + 2 * CULL_MARGIN;
@@ -213,7 +214,9 @@ class Kind implements CulledKind {
  * pictures show, the GM's camera and the player window's frame, each grown by `CULL_MARGIN`. The
  * area stays as it is while what is shown lies inside it, so panning draws nothing anew; once the
  * view leaves it (`refresh`, right before each render) it is laid around the view again and only
- * what crossed its edge is drawn or left out. Items say where they are as they move (`placed`).
+ * what crossed its edge is drawn or left out; once the view takes up too little of it (zoomed in),
+ * it is narrowed, tight around the view while that moves (`nextLay`). Items say where they are as
+ * they move (`placed`).
  * A picture rendered for a part of the world outside the area has all of it drawn while it
  * renders (`showFor`). Whether an item is drawn decides nothing else: its light, sight and rules
  * read the scene, never this.
@@ -223,9 +226,17 @@ export class ViewCuller {
   /** Whether the shown view was read since the culler was made: until then everything is drawn. */
   private read = false;
   private readonly kinds = new Set<Kind>();
+  private readonly rest: ViewRest | null;
+  /** Whether the area was laid tight around a view in motion: its margin comes back once the view rests. */
+  private tight = false;
 
-  /** `shown` reads what the view's pictures show now; a null camera (not yet laid out) draws everything. */
-  constructor(private readonly shown: () => ShownView) {}
+  /**
+   * `shown` reads what the view's pictures show now; a null camera (not yet laid out) draws everything.
+   * Without a `clock` the view counts as resting: the area is always laid with its margin.
+   */
+  constructor(private readonly shown: () => ShownView, clock?: RestClock) {
+    this.rest = clock ? new ViewRest(clock) : null;
+  }
 
   /** Decides for `items` from now on; those outside the drawn area are left out at once. */
   track(items: CulledItems): CulledKind {
@@ -235,16 +246,23 @@ export class ViewCuller {
     return kind;
   }
 
-  /** Reads what is shown and, where it left the drawn area, lays the area around it again. */
+  /** Reads what is shown and lays the area around it again where it no longer serves (`nextLay`). */
   refresh(): void {
     const shown = this.shown();
-    if (this.read && this.serves(shown)) return;
-    this.read = true;
-    this.area = shown.camera === null ? null : {
-      camera: grownBox(shown.camera, { share: CULL_MARGIN }),
-      players: shown.players && grownBox(shown.players, { share: CULL_MARGIN }),
-    };
-    for (const kind of this.kinds) kind.settle(this.area);
+    const rested = this.rest?.rested(shown) ?? true;
+    const lay = this.read ? nextLay(this.area, shown, rested, this.tight) : 'margin';
+    if (lay !== 'keep') {
+      this.read = true;
+      this.tight = lay === 'tight';
+      const share = this.tight ? TIGHT_MARGIN : CULL_MARGIN;
+      this.area = shown.camera === null ? null : {
+        camera: grownBox(shown.camera, { share }),
+        players: shown.players && grownBox(shown.players, { share }),
+      };
+      for (const kind of this.kinds) kind.settle(this.area);
+    }
+    if (this.tight) this.rest?.wake();
+    else this.rest?.settle();
   }
 
   /**
@@ -263,12 +281,7 @@ export class ViewCuller {
 
   /** Draws every item again and decides for none from now on. */
   destroy(): void {
+    this.rest?.settle();
     for (const kind of [...this.kinds]) kind.release();
-  }
-
-  private serves(shown: ShownView): boolean {
-    const area = this.area;
-    if (area === null) return shown.camera === null;
-    return serves(area.camera, shown.camera) && serves(area.players, shown.players);
   }
 }

@@ -28,6 +28,7 @@ import type { PinRenderer } from './PinRenderer';
 import type { TokenRenderer } from './TokenRenderer';
 import { cameraBox } from './utils/shownView';
 import { ViewCuller } from './viewCulling/ViewCuller';
+import { restClock } from './viewCulling/ViewRest';
 import type { Box } from '../vision/polygonBounds';
 import type { WeatherLayer } from './weather/WeatherLayer';
 import { createViewWeather } from './weather/viewWeather';
@@ -270,7 +271,7 @@ export class MapViewLayers {
     const viewport = this.deps.viewport();
     if (!app?.renderer || !viewport) return;
     if (!this.culler) {
-      const culler = this.culler = new ViewCuller(() => ({ camera: cameraBox(viewport), players: this.playersBox() }));
+      const culler = this.culler = new ViewCuller(() => ({ camera: cameraBox(viewport), players: this.playersBox() }), restClock(() => requestRender(app)));
       this.stopCulling.push(addBeforeRender(app, () => culler.refresh(), BEFORE_RENDER_ORDER.culling), () => culler.destroy());
       this.deps.pictures.attach('culling', { showFor: (picture) => culler.showFor(picture.view && boxOf(picture.view.rect)) });
     }

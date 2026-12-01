@@ -52,15 +52,25 @@ export const CULL_MARGIN = 0.5;
  */
 const LOOSEST = 0.25;
 
+/** Whether the drawn part `drawn` holds all of the shown part `shown`: nothing shown lies outside it. */
+export function holds(drawn: Box | null, shown: Box | null): boolean {
+  if (shown === null) return true;
+  return drawn !== null && shown.minX >= drawn.minX && shown.minY >= drawn.minY && shown.maxX <= drawn.maxX && shown.maxY <= drawn.maxY;
+}
+
+/** Whether the shown part `shown` takes up enough of the drawn part `drawn` that not most of what is drawn lies off screen. */
+export function fits(drawn: Box | null, shown: Box | null): boolean {
+  if (drawn === null || shown === null) return drawn === shown;
+  return shown.maxX - shown.minX >= LOOSEST * (drawn.maxX - drawn.minX) || shown.maxY - shown.minY >= LOOSEST * (drawn.maxY - drawn.minY);
+}
+
 /**
  * Whether the drawn part `drawn` still serves the shown part `shown`: it holds it, and not so
  * loosely that most of it lies off screen. Whatever draws only what a view shows asks this before
  * it draws anew, so a pan inside the drawn part changes nothing that is drawn.
  */
 export function serves(drawn: Box | null, shown: Box | null): boolean {
-  if (drawn === null || shown === null) return drawn === shown;
-  const holds = shown.minX >= drawn.minX && shown.minY >= drawn.minY && shown.maxX <= drawn.maxX && shown.maxY <= drawn.maxY;
-  return holds && (shown.maxX - shown.minX >= LOOSEST * (drawn.maxX - drawn.minX) || shown.maxY - shown.minY >= LOOSEST * (drawn.maxY - drawn.minY));
+  return holds(drawn, shown) && fits(drawn, shown);
 }
 
 /** Whether anything of `box` is shown: in the camera's part or in the player window's. */
