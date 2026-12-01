@@ -24,6 +24,7 @@ import type { FogOperation } from '../../src/app/types/fogTypes';
 import type { GridSystem } from '../../src/app/grid/GridSystem';
 import { createViewAtlasStore } from '../../src/app/storeFactory';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
+import { NO_FOG_BUDGET } from '../../src/app/fog/fogCanvasSize';
 import { watchGpuProcess } from './gpuProcessDeath';
 
 /**
@@ -133,7 +134,7 @@ it.each([['a hard edge', HARD_FOG_EDGE], ['the default edge', DEFAULT_FOG_EDGE]]
 });
 
 it('the fog of a level below shows again after the GPU process died', async () => {
-  const below = new BelowFog(() => undefined);
+  const below = new BelowFog(() => undefined, renderer, NO_FOG_BUDGET);
   below.sync(FOG, { width: SIZE, height: SIZE }, 'a.atlasmap#below');
   const view = new Container();
   view.addChild(below.view);

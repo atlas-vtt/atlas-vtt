@@ -1,7 +1,7 @@
 /**
- * Where on the fog's canvas a change of the fog shows: the canvas is drawn anew there alone, so
- * outside it the canvas holds the same before and after, and a fade keeps only that part of the
- * picture before it.
+ * Where on the fog's canvas a change of the fog shows: the canvas is drawn anew there alone (a
+ * hard-edged fog at rest wholly, which outside it moves only outline pixels), and a fade keeps only
+ * that part of the picture before it.
  */
 import type { FogBounds, FogOperation } from '../../types/fogTypes';
 import { calculateOperationBounds } from './fogRenderUtils';

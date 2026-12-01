@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { fogCanvasScale, fogCoverGrowth } from '../../src/app/pixi/fog/FogCanvasCompositor';
+import { MAX_FOG_EDGE_WIDTH, fogEdgeBlur } from '../../src/app/fog/fogEdge';
+import { fogCanvasBounds } from '../../src/app/pixi/fog/fogBounds';
+import { fogCanvasLimits, fogCanvasScale, fogCanvasSideWithin, fogCoverGrowth, fogRasterRoom } from '../../src/app/fog/fogCanvasSize';
 import { DESKTOP_BUDGETS, MOBILE_BUDGETS } from '../../src/app/platform/deviceBudgets';
 
 describe('the scale of the fog\'s canvas', () => {
@@ -41,9 +43,7 @@ describe('the scale of the fog\'s canvas', () => {
   });
 
   it('leaves the blurred copy of the widest edge room within the canvas every iPadOS draws on', () => {
-    // The blur's reach is the edge's width at the canvas' scale, on either side (`drawAround`).
-    const widestEdge = 300 * 0.5;
-    expect(MOBILE_BUDGETS.fogCanvasSide + 2 * Math.ceil(widestEdge)).toBeLessThanOrEqual(4096);
+    expect(MOBILE_BUDGETS.fogCanvasSide).toBeLessThanOrEqual(fogCanvasSideWithin(4096, 0.5));
   });
 });
 
@@ -62,5 +62,40 @@ describe('how far a coarser fog canvas grows the fog past its outline', () => {
   it('is about 12.6 map pixels for a 20,000 px map on a desktop', () => {
     const scale = fogCanvasScale({ width: 20400, height: 20400 }, 0.5, DESKTOP_BUDGETS.fogCanvasSide, DESKTOP_BUDGETS.fogCanvasPixels);
     expect(fogCoverGrowth(scale, 0.5) / scale).toBeCloseTo(12.6, 1);
+  });
+});
+
+describe('the fog canvas within the renderer\'s largest texture', () => {
+  const shapes = [[30000, 30000], [40000, 10000], [100000, 5000], [17000, 5000], [8000, 2000]] as const;
+
+  it.each([8192, 16384])('keeps every side, with the room of the widest edge\'s blurred copy, within %i on a desktop', (textureSide) => {
+    const limits = fogCanvasLimits(DESKTOP_BUDGETS, textureSide, 0.5);
+    for (const [width, height] of shapes) {
+      const bounds = fogCanvasBounds({ x: 0, y: 0, width, height }, undefined);
+      const scale = fogCanvasScale(bounds, 0.5, limits.side, limits.pixels);
+      const sides = [Math.round(bounds.width * scale), Math.round(bounds.height * scale)];
+      const room = fogRasterRoom(fogEdgeBlur(MAX_FOG_EDGE_WIDTH) * scale);
+      expect(Math.max(...sides) + 2 * room).toBeLessThanOrEqual(textureSide);
+      expect(sides[0]! * sides[1]!).toBeLessThanOrEqual(DESKTOP_BUDGETS.fogCanvasPixels);
+    }
+  });
+
+  it('draws a 17,000 x 5,000 map coarser where the largest texture is 8,192, and as before where it is 16,384', () => {
+    const bounds = fogCanvasBounds({ x: 0, y: 0, width: 17000, height: 5000 }, undefined);
+    const side = (textureSide: number): number => {
+      const limits = fogCanvasLimits(DESKTOP_BUDGETS, textureSide, 0.5);
+      return Math.round(bounds.width * fogCanvasScale(bounds, 0.5, limits.side, limits.pixels));
+    };
+    expect(side(8192)).toBe(fogCanvasSideWithin(8192, 0.5));
+    expect(side(16384)).toBe(Math.round(bounds.width * fogCanvasScale(bounds, 0.5, Infinity, DESKTOP_BUDGETS.fogCanvasPixels)));
+    expect(side(16384)).toBeGreaterThan(8192);
+  });
+
+  it('keeps a tablet\'s budget where its renderer holds more', () => {
+    expect(fogCanvasLimits(MOBILE_BUDGETS, 16384, 0.5)).toEqual({ side: MOBILE_BUDGETS.fogCanvasSide, pixels: MOBILE_BUDGETS.fogCanvasPixels });
+  });
+
+  it('is the budget alone while the renderer cannot tell its largest texture', () => {
+    expect(fogCanvasLimits(DESKTOP_BUDGETS, null, 0.5)).toEqual({ side: DESKTOP_BUDGETS.fogCanvasSide, pixels: DESKTOP_BUDGETS.fogCanvasPixels });
   });
 });

@@ -178,7 +178,28 @@ describe('the fog\'s texture after one more reveal or hide on the map', () => {
 });
 
 describe('a part of the fog\'s canvas drawn anew', () => {
-  it.each([['a hard edge', 0], ['the crackled edge', DEFAULT_FOG_EDGE.width], ['the widest soft edge', 300]] as const)('leaves every pixel outside it as it was, %s', (_name, edgeWidth) => {
+  it('is the whole canvas for a hard edge without a stroke, drawn as a whole redraw draws it', () => {
+    const make = (): FogCanvasCompositor => new FogCanvasCompositor({ x: -200, y: -200, width: 700, height: 620 }, 0.5);
+    const parts = make();
+    const whole = make();
+    const random = seededRandom(7);
+    let fog: Fog = { cover };
+    parts.composite(fog);
+    const { width, height } = parts.getCanvas();
+    for (let i = 1; i <= 20; i++) {
+      fog = { ...fog, [`op${i}`]: randomFogOperation(random, `op${i}`, i, { ...MAP, margin: 60 }) };
+      const stroke = randomFogOperation(random, 's', 99, { ...MAP, margin: 60 });
+      const rect = { x: Math.floor(random() * (width - 20)), y: Math.floor(random() * (height - 20)), width: 20, height: 20 };
+      expect(parts.compositeIn(rect, fog, stroke)).toEqual({ changed: rect, drawn: true });
+      expect(parts.compositeIn(rect, fog)).toEqual({ changed: { x: 0, y: 0, width, height }, drawn: true });
+      whole.composite(fog);
+      expect(canvasAlpha(parts.getCanvas())).toEqual(canvasAlpha(whole.getCanvas()));
+    }
+    parts.destroy();
+    whole.destroy();
+  });
+
+  it.each([['a hard edge with a stroke under way', 0], ['the crackled edge', DEFAULT_FOG_EDGE.width], ['the widest soft edge', 300]] as const)('leaves every pixel outside it as it was, %s', (_name, edgeWidth) => {
     const map = { x: 0, y: 0, ...MAP };
     const compositor = new FogCanvasCompositor({ x: -200, y: -200, width: 700, height: 620 }, 0.5);
     compositor.setEdgeWidth(edgeWidth, () => map);
@@ -192,7 +213,9 @@ describe('a part of the fog\'s canvas drawn anew', () => {
       const x = Math.floor(random() * (width - 20));
       const y = Math.floor(random() * (height - 20));
       const rect = { x, y, width: 1 + Math.floor(random() * (width - x)), height: 1 + Math.floor(random() * (height - y)) };
-      expect(compositor.compositeIn(rect, fog)).toEqual({ changed: rect, drawn: true });
+      // A hard edge is drawn in parts only while a stroke is under way
+      const stroke = edgeWidth === 0 ? randomFogOperation(random, 's', 99, { ...MAP, margin: 60 }) : undefined;
+      expect(compositor.compositeIn(rect, fog, stroke)).toEqual({ changed: rect, drawn: true });
       const after = canvasAlpha(compositor.getCanvas());
       let outside = 0;
       for (let p = 0; p < after.length; p++) {

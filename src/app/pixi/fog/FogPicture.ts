@@ -5,6 +5,7 @@
  * and the brush). An edit of the fog fades from the picture before it to the new one (`FogFade`).
  */
 import * as PIXI from 'pixi.js';
+import type { Renderer } from 'pixi.js';
 import type { StoreApi } from 'zustand';
 import type { ViewAtlasState } from '../../storeFactory';
 import type { FogBounds, FogOperation } from '../../types/fogTypes';
@@ -18,7 +19,7 @@ import { levelMapKey } from '../../levels/sceneLevels';
 import { prefersReducedMotion } from '../../utils/motion';
 import type { LayerVisibility } from '../playerSafeFrame';
 import { deviceProfile } from '../../platform/deviceProfile';
-import type { DeviceBudgets } from '../../platform/deviceBudgets';
+import { maxTextureSide } from '../lighting/engine/gpu';
 import { requestRender } from '../RenderScheduler';
 import { FogCanvasCompositor } from './FogCanvasCompositor';
 import { FogArt, vaultFogPictures, type FogArtDeps } from './FogArt';
@@ -28,6 +29,7 @@ import { fogBoundsChanged, fogCanvasBounds } from './fogBounds';
 import { ringedCanvasRect, type CanvasRect, type FogCanvasFrame } from './fogChangedRect';
 import { changedOnCanvas, strokeShapes, type DrawnFog } from './fogDrawn';
 import { RectCanvasSource } from '../utils/RectCanvasSource';
+import { fogCanvasLimits, sameFogCanvasLimits, type FogCanvasBudget, type FogCanvasLimits } from '../../fog/fogCanvasSize';
 
 const EMPTY_FOG: Readonly<Record<string, FogOperation>> = Object.freeze({});
 /** Canvas pixels per world pixel. */
@@ -58,8 +60,8 @@ export interface FogPictureDeps {
   readonly onFadeEnd?: () => void;
   /** Where the fog's picture is read from; the vault without it. */
   readonly pictures?: FogArtDeps['pictures'];
-  /** How large the fog's canvas may be; this device's budgets without it. */
-  readonly canvasBudget?: Pick<DeviceBudgets, 'fogCanvasSide' | 'fogCanvasPixels'>;
+  /** How large the fog's canvas may be; this device's budgets without it. The renderer's largest texture limits it too. */
+  readonly canvasBudget?: FogCanvasBudget;
 }
 
 export class FogPicture {
@@ -80,11 +82,12 @@ export class FogPicture {
   private rendered = true;
   /** What the canvas holds, and so its texture; null where that is not known, as before the first picture, once cleared or covered. */
   private held: DrawnFog | null = null;
+  /** The longest texture side the renderer last told; null before it told one. */
+  private textureSide: number | null = null;
 
   constructor(private readonly deps: FogPictureDeps) {
     const bounds = this.bounds();
-    const { fogCanvasSide, fogCanvasPixels } = deps.canvasBudget ?? deviceProfile().budgets;
-    this.compositor = new FogCanvasCompositor(bounds, CANVAS_SCALE, deps.coverage, () => levelMapKey(deps.store.getState().mapPath, deps.store.getState()), fogCanvasSide, fogCanvasPixels);
+    this.compositor = new FogCanvasCompositor(bounds, CANVAS_SCALE, deps.coverage, () => levelMapKey(deps.store.getState().mapPath, deps.store.getState()), this.limits());
     this.texture = canvasTexture(this.compositor.getCanvas());
     this.compositor.getCanvas().addEventListener('contextrestored', this.drawAgain);
     this.sprite = new PIXI.Sprite(this.texture);
@@ -113,7 +116,7 @@ export class FogPicture {
     });
     this.art = new FogArt({
       store: deps.store,
-      pictures: deps.pictures ?? vaultFogPictures(deps.store),
+      pictures: deps.pictures ?? vaultFogPictures(deps.store, () => this.textureSide),
       mapRect: deps.mapRect,
       changed: (art) => {
         this.drawing.setArt(art);
@@ -217,13 +220,14 @@ export class FogPicture {
     this.stroke = shapes.length > 0 ? 'shown' : 'none';
   }
 
-  /** Sizes the canvas to the map as it is shown now. */
+  /** Sizes the canvas to the map as it is shown now, within what the renderer's textures hold now. */
   fit(): void {
     const bounds = this.bounds();
-    if (!fogBoundsChanged(bounds, this.compositor.getBounds())) return;
+    const limits = this.limits();
+    if (!fogBoundsChanged(bounds, this.compositor.getBounds()) && sameFogCanvasLimits(limits, this.compositor.getLimits())) return;
     this.fade.end();
     this.shown = null;
-    this.compositor.updateBounds(bounds);
+    this.compositor.updateBounds(bounds, limits);
     this.drawing.releaseFog();
     if (!this.texture.destroyed) this.texture.destroy(true);
     this.texture = canvasTexture(this.compositor.getCanvas());
@@ -290,6 +294,18 @@ export class FogPicture {
     queueMicrotask(() => { if (this.stroke === 'settling') this.stroke = 'none'; });
   }
 
+  /**
+   * How large the canvas may be: the device's budget, and the renderer's largest texture, which is read
+   * at every fit. A renderer whose context is lost cannot tell it and draws nothing; it is read again
+   * at the next fit after the context came back.
+   */
+  private limits(): FogCanvasLimits {
+    const renderer: Renderer | undefined = this.deps.app.renderer;
+    const told = renderer ? maxTextureSide(renderer) : null;
+    this.textureSide = told ?? this.textureSide;
+    return fogCanvasLimits(this.deps.canvasBudget ?? deviceProfile().budgets, this.textureSide, CANVAS_SCALE);
+  }
+
   private bounds(): FogBounds {
     return fogCanvasBounds(this.deps.mapRect(), levelObjects(this.deps.store.getState())?.fog);
   }
@@ -309,8 +325,9 @@ export class FogPicture {
 
   /**
    * Draws `next`, with `stroke` on it, into `rect` of the canvas, where it may differ from what the
-   * canvas holds, and the texture takes the part the canvas changed: that rect, or the whole canvas
-   * covered where the fog cannot be drawn. False for a covered canvas.
+   * canvas holds, and the texture takes the part the canvas changed: that rect, the whole canvas a
+   * hard-edged fog at rest is drawn on, or the whole canvas covered where the fog cannot be drawn.
+   * False for a covered canvas.
    */
   private redraw(next: DrawnFog, rect: CanvasRect, stroke?: FogOperation | readonly FogOperation[]): boolean {
     const { changed, drawn } = this.compositor.compositeIn(rect, next.fog, stroke);

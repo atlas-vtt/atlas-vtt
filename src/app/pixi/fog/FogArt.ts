@@ -22,21 +22,24 @@ export type FogPictureLoader = (path: string) => Promise<DecodedImage | null>;
 /** Whether a path names a file of the vault. */
 export type FogPictureExists = (path: string) => boolean;
 
-/** The vault's pictures, through the plugin the store holds; none in a store without one. */
-export function vaultFogPictures(store: StoreApi<ViewAtlasState>): { load: FogPictureLoader; exists: FogPictureExists } {
+/**
+ * The vault's pictures, through the plugin the store holds; none in a store without one. A picture is
+ * read no longer than the renderer's largest texture, `textureSide`, where it told one.
+ */
+export function vaultFogPictures(store: StoreApi<ViewAtlasState>, textureSide: () => number | null): { load: FogPictureLoader; exists: FogPictureExists } {
   const app = (): App | undefined => store.getState().plugin?.app;
   const fileAt = (path: string): TFile | null => {
     const file = app()?.vault.getAbstractFileByPath(path);
     return file instanceof TFile ? file : null;
   };
-  const side = Math.min(MAX_PICTURE_SIDE, deviceProfile().budgets.fogCanvasSide);
+  const budgetSide = Math.min(MAX_PICTURE_SIDE, deviceProfile().budgets.fogCanvasSide);
   return {
     exists: (path) => fileAt(path) !== null,
     load: async (path) => {
       const file = fileAt(path);
       const vault = app()?.vault;
       if (!file || !vault) return null;
-      return decodeImage(await vault.readBinary(file), imageMimeType(file.extension), side);
+      return decodeImage(await vault.readBinary(file), imageMimeType(file.extension), Math.min(budgetSide, textureSide() ?? Infinity));
     },
   };
 }

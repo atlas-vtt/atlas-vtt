@@ -152,6 +152,6 @@ export function createBelowLevelsHost({ obsApp, app, viewport, store, viewedFog,
     viewedRoof,
     placeEraser,
     previewing,
-    fogCanvasSide: deviceProfile().budgets.fogCanvasSide,
+    fogCanvasBudget: deviceProfile().budgets,
   };
 }

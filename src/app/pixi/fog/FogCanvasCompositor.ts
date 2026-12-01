@@ -10,43 +10,12 @@ import { drawFogCoverage } from './drawFogCoverage';
 import type { PixelRect } from '../utils/RectCanvasSource';
 import { blurSource, FOG_COLOR, renderOperation, renderOperations, spreadEdges } from './fogRenderUtils';
 import { fogEdgeBlur } from '../../fog/fogEdge';
+import { fogCanvasScale, fogCoverGrowth, fogRasterRoom, UNLIMITED_FOG_CANVAS, type FogCanvasLimits } from '../../fog/fogCanvasSize';
 
 /** What a composite changed on the canvas: `changed`, the fog drawn there, or the whole canvas covered (`drawn` false). */
 export interface FogRedraw {
   readonly changed: PixelRect;
   readonly drawn: boolean;
-}
-
-/**
- * The fog canvas' texels per world pixel: `wanted`, or fewer where the canvas would be longer than
- * `maxSide` or hold more than `maxPixels`, its sides rounded. A web view on a tablet draws nothing on a
- * canvas above a size of its own and says nothing (`canvasLimit.ts`), which would show the players the
- * whole map.
- */
-export function fogCanvasScale(bounds: Pick<FogBounds, 'width' | 'height'>, wanted: number, maxSide: number, maxPixels = Infinity): number {
-  const { width, height } = bounds;
-  const longest = Math.max(width, height);
-  const bySide = longest * wanted > maxSide ? maxSide / longest : wanted;
-  if (width * height * wanted * wanted <= maxPixels) return bySide;
-  // Whole pixels at most as many as fit along each side: their product stays within the budget once rounded
-  const fit = Math.sqrt(maxPixels / (width * height));
-  return Math.min(bySide, Math.floor(width * fit) / width, Math.floor(height * fit) / height);
-}
-
-/**
- * How far one pixel of a fog canvas reaches into the picture drawn from it, in its own pixels: half its
- * diagonal, within which an outline leaves it partly covered, and the sampling between it and its
- * neighbours, a whole pixel along either axis.
- */
-const TEXEL_REACH = 1.5 * Math.SQRT2;
-
-/**
- * How far fog drawn at `scale`, coarser than `wanted`, grows past its outline, in its canvas' pixels: as
- * far as its coarse pixels let the map show partly inside the fog, and as far as the fine ones would have
- * shown fog outside it. No pixel of the map then shows more than at `wanted`; open ground shrinks by as much.
- */
-export function fogCoverGrowth(scale: number, wanted: number): number {
-  return scale < wanted ? TEXEL_REACH * (1 + scale / wanted) : 0;
 }
 
 /**
@@ -58,13 +27,6 @@ function growthQ(world: number): number {
   const exact = Math.ceil(world * Q_SCALE);
   return exact + Math.max(1, Math.ceil(exact / 1000));
 }
-
-/**
- * Chromium antialiases an outline differently with where the canvas it is drawn on ends or is clipped:
- * by tens of levels at that edge, less further in, and under ten from 30 pixels on. A part of the fog
- * drawn anew is drawn with this much room around it, of which only the part is kept.
- */
-const RASTER_ROOM = 32;
 
 function clipTo(ctx: CanvasRenderingContext2D, { x, y, width, height }: PixelRect): void {
   ctx.beginPath();
@@ -93,13 +55,11 @@ export class FogCanvasCompositor {
     private readonly wantedScale = 0.5,
     private readonly coverageCache = new FogCoverageCache(),
     private readonly mapKey: () => string | null = () => null,
-    /** The canvas' longest side on this device (`DeviceBudgets.fogCanvasSide`). */
-    private readonly maxSide = Infinity,
-    /** The canvas' pixels on this device (`DeviceBudgets.fogCanvasPixels`). */
-    private readonly maxPixels = Infinity,
+    /** How large the canvas may be on this device and its renderer (`fogCanvasLimits`). */
+    private limits: FogCanvasLimits = UNLIMITED_FOG_CANVAS,
   ) {
     this.bounds = bounds;
-    this.scale = fogCanvasScale(bounds, wantedScale, maxSide, maxPixels);
+    this.scale = fogCanvasScale(bounds, wantedScale, limits.side, limits.pixels);
     this.canvas = getDomHost().createCanvas(undefined, {
       width: Math.max(1, Math.round(bounds.width * this.scale)),
       height: Math.max(1, Math.round(bounds.height * this.scale)),
@@ -122,7 +82,10 @@ export class FogCanvasCompositor {
 
   /**
    * Draws `rect` of the canvas anew as `composite` draws the whole, and leaves every other pixel as it
-   * is: the canvas changes only where the redraw says, or wholly where it is covered.
+   * is: the canvas changes only where the redraw says, or wholly where it is covered. A hard-edged fog
+   * without a stroke is drawn whole: Chromium antialiases an outline differently with whatever else is
+   * drawn and wherever the canvas ends or is clipped, by tens of levels on a pixel of a hard outline, so
+   * only a whole redraw leaves the pixels a whole redraw has.
    */
   compositeIn(rect: PixelRect, ops: Readonly<Record<string, FogOperation>>, preview?: FogOperation | readonly FogOperation[]): FogRedraw {
     const coverage = this.coverageCache.get(ops, this.mapKey());
@@ -137,14 +100,16 @@ export class FogCanvasCompositor {
         if (strokes) this.drawPreview(ctx, strokes);
       };
       const blur = fogEdgeBlur(this.edgeWidth) * this.scale;
+      const whole = { x: 0, y: 0, width: this.canvas.width, height: this.canvas.height };
+      const area = blur <= 0 && !strokes?.length ? whole : rect;
       this.ctx.save();
-      clipTo(this.ctx, rect);
-      this.ctx.clearRect(rect.x, rect.y, rect.width, rect.height);
+      clipTo(this.ctx, area);
+      this.ctx.clearRect(area.x, area.y, area.width, area.height);
       // The whole of a hard-edged fog is drawn where it is shown, without a canvas of the fog's size more
-      if (blur <= 0 && rect.width === this.canvas.width && rect.height === this.canvas.height) draw(this.ctx);
-      else this.drawAround(rect, blur, draw);
+      if (blur <= 0 && area.width === whole.width && area.height === whole.height) draw(this.ctx);
+      else this.drawAround(area, blur, draw);
       this.ctx.restore();
-      return { changed: rect, drawn: true };
+      return { changed: area, drawn: true };
     } catch {
       this.releaseSpread();
       return this.coverCanvas();
@@ -205,8 +170,7 @@ export class FogCanvasCompositor {
    * whatever was painted there.
    */
   private drawAround(rect: PixelRect, blur: number, draw: (ctx: CanvasRenderingContext2D) => void): void {
-    // A blur's reach ends within three of its radii
-    const room = (blur > 0 ? Math.ceil(blur * 3) : 0) + RASTER_ROOM;
+    const room = fogRasterRoom(blur);
     const around = { x: rect.x - room, y: rect.y - room, width: rect.width + 2 * room, height: rect.height + 2 * room };
     const { span, drawn } = blur > 0 ? blurSource(rect, room, this.mapOnCanvas()) : { span: around, drawn: around };
     // After the GPU process died each canvas comes back on its own: one still lost would draw nothing
@@ -263,10 +227,11 @@ export class FogCanvasCompositor {
     return { changed: { x: 0, y: 0, width: this.canvas.width, height: this.canvas.height }, drawn: false };
   }
 
-  /** Recreate canvas when map/bounds change. */
-  updateBounds(bounds: FogBounds): void {
+  /** Sizes the canvas anew for `bounds`, within `limits`. */
+  updateBounds(bounds: FogBounds, limits = this.limits): void {
     this.bounds = bounds;
-    this.scale = fogCanvasScale(bounds, this.wantedScale, this.maxSide, this.maxPixels);
+    this.limits = limits;
+    this.scale = fogCanvasScale(bounds, this.wantedScale, limits.side, limits.pixels);
     this.canvas.width = Math.max(1, Math.round(bounds.width * this.scale));
     this.canvas.height = Math.max(1, Math.round(bounds.height * this.scale));
   }
@@ -278,6 +243,10 @@ export class FogCanvasCompositor {
 
   getBounds(): FogBounds {
     return this.bounds;
+  }
+
+  getLimits(): FogCanvasLimits {
+    return this.limits;
   }
 
   /** The canvas' texels per world pixel, for the bounds it has now. */

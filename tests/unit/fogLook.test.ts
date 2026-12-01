@@ -110,5 +110,5 @@ describe('the fog\'s look', () => {
 function vaultPictures(vault: InMemoryApp): ReturnType<typeof vaultFogPictures> {
   const store = createViewAtlasStore(vault.app, `fog-look-vault-${Math.random()}`);
   store.setState({ plugin: { app: vault.app } as never });
-  return vaultFogPictures(store);
+  return vaultFogPictures(store, () => null);
 }

@@ -36,8 +36,8 @@ export function staleTexels(renderer: WebGLRenderer, texture: Texture): number {
 type Fog = Readonly<Record<string, FogOperation>>;
 
 export interface WholeFogCanvas {
-  /** The alpha of every pixel of the fog drawn whole. */
-  draw(fog: Fog): Uint8ClampedArray;
+  /** The alpha of every pixel of the fog drawn whole, with a stroke under way on it. */
+  draw(fog: Fog, stroke?: FogOperation): Uint8ClampedArray;
   /** The largest difference between two whole drawings, `before` of `was` and `after` of `now`, outside the part of the canvas the change between them reaches. */
   flicker(was: Fog, now: Fog, before: Uint8ClampedArray, after: Uint8ClampedArray): number;
   destroy(): void;
@@ -47,13 +47,13 @@ export interface WholeFogCanvas {
 export function wholeFogCanvas(map: { readonly width: number; readonly height: number }, edge: FogEdge, budget: FogPictureDeps['canvasBudget']): WholeFogCanvas {
   const mapRect = { x: 0, y: 0, width: map.width, height: map.height };
   const bounds = fogCanvasBounds(mapRect, undefined);
-  const compositor = new FogCanvasCompositor(bounds, 0.5, new FogCoverageCache(), () => null, budget?.fogCanvasSide, budget?.fogCanvasPixels);
+  const compositor = new FogCanvasCompositor(bounds, 0.5, new FogCoverageCache(), () => null, budget && { side: budget.fogCanvasSide, pixels: budget.fogCanvasPixels });
   compositor.setEdgeWidth(edge.width, () => mapRect);
   const { width, height } = compositor.getCanvas();
   const frame = { bounds, scale: compositor.getScale(), width, height, reach: edge.width + compositor.getGrowth(), map: mapRect };
   return {
-    draw(fog) {
-      compositor.composite(fog);
+    draw(fog, stroke) {
+      compositor.composite(fog, stroke);
       return canvasAlpha(compositor.getCanvas());
     },
     flicker(was, now, before, after) {

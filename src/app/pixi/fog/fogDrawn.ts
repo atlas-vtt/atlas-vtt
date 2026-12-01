@@ -1,6 +1,7 @@
 /**
  * What the fog's canvas holds, and where on it a new picture of the fog can differ: only that part
- * is drawn anew, and the texture takes that part alone (`RectCanvasSource`). Whatever cannot be
+ * is drawn anew, and the texture takes that part alone (`RectCanvasSource`), but for a hard-edged fog
+ * without a stroke, which is drawn whole (`FogCanvasCompositor.compositeIn`). Whatever cannot be
  * placed counts as the whole.
  */
 import type { FogOperation } from '../../types/fogTypes';
