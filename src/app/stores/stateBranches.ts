@@ -15,6 +15,7 @@ import { readRoomSizes } from './roomsSlice';
 import { readSceneSound } from '../soundLibrary/sceneSound';
 import { fogLookForFile, PLAIN_FOG_LOOK, readFogLook } from '../fog/fogLook';
 import { readSceneLighting } from '../lighting/sceneLightingOptions';
+import { readSceneWeather } from '../lighting/sceneWeather';
 import { readExploredMask } from '../lighting/exploredMaskCodec';
 import { levelsForFile, readExploredMasks, readSceneLevels } from '../levels/levelFile';
 import { levelAlignmentsOf, withoutAlignments } from '../levels/levelAlignment';
@@ -129,6 +130,8 @@ const STATE_BRANCHES = {
   roomSizes: { file: { read: (saved) => readRoomSizes(saved.roomSizes) }, initial: () => undefined, perScene: true },
   // Left out for plain fog, so files of scenes without a picture stay as they were
   fogLook: { file: { write: (state) => fogLookForFile(state.fogLook), read: (saved) => readFogLook(saved.fogLook) }, initial: () => PLAIN_FOG_LOOK, perScene: true },
+  // Left out while the scene has none, so files of scenes without stay as they were
+  weather: { file: { write: (state) => state.weather ?? undefined, read: (saved) => readSceneWeather(saved.weather) }, initial: () => null, perScene: true },
 
   // Counted while the scene is open: a file never brings them
   exploredEdits: { undo: 0, initial: () => 0, perScene: true },

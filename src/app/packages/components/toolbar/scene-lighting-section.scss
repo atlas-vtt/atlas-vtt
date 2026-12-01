@@ -1,6 +1,6 @@
 // ═══════════════════════════════════════════════════════════════════════════
 // Scene lighting in the lighting tool's menu: the time of day and the ambient
-// slider with its colour beside it
+// slider with its colour beside it, and the scene's weather
 // ═══════════════════════════════════════════════════════════════════════════
 // Imported inside the `.atlas-vtt-plugin` scope of styles/main.scss.
 
@@ -8,7 +8,8 @@
 @use '../../../../../styles/mixins' as *;
 
 // Controls of different kinds, spaced like the menu's padding rather than like its rows.
-.atlas-dropdown-section.atlas-scene-lighting {
+.atlas-dropdown-section.atlas-scene-lighting,
+.atlas-dropdown-section.atlas-scene-weather {
   gap: $spacing-s;
 }
 

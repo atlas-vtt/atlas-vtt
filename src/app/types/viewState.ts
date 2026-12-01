@@ -17,6 +17,7 @@ import type { TurnMove } from '../measure/turnMoves';
 import type { SavedPlayerFrame } from './playerCamera';
 import type { SceneSound } from '../sound/soundTypes';
 import type { FogLook } from '../fog/fogLook';
+import type { SceneWeather } from '../lighting/sceneWeather';
 
 /** Data read from a map view, independent of the store and persistence services. */
 export interface ViewState extends ViewUIState {
@@ -97,6 +98,8 @@ export interface ViewState extends ViewUIState {
   sound: SceneSound | null;
   /** What the fog looks like where it covers; saved with the map, never undo-tracked. */
   fogLook: FogLook;
+  /** The weather over the scene, null for none; saved with the map, never undo-tracked. Read with `readSceneWeather`. */
+  weather: SceneWeather | null;
   /** What the players' tokens have explored, as a PNG data URL; saved with the map, never undo-tracked. */
   exploredMask: string | null;
   /** The explored memories of the levels above the first, by level id; the first level's is `exploredMask`. */

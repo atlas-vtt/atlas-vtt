@@ -60,9 +60,7 @@ import { createAnnotationsActions, type AnnotationsSlice } from './stores/annota
 import { createFogActions, type FogSlice } from './stores/fogSlice';
 import { createTurnMovesActions, type TurnMovesSlice } from './stores/turnMovesSlice';
 import { createPlayerFramesActions, type PlayerFramesSlice } from './stores/playerFramesSlice';
-import { readSceneSound } from './soundLibrary/sceneSound';
-import type { SceneSound } from './sound/soundTypes';
-import type { FogLook } from './fog/fogLook';
+import { createSceneSettingsActions, type SceneSettingsSlice } from './stores/sceneSettingsSlice';
 import { movesWithFrame } from './levels/levelAlignment';
 import { clearedScene, initialBranches, loadedBranches, savedBranches, UNDO_DEPTHS } from './stores/stateBranches';
 import { levelsCarriedWithGrid, type CarriedLevels, type GridCarryScene } from './levels/levelGridCarry';
@@ -227,10 +225,11 @@ export interface ViewAtlasState extends ViewState, UIActions {
 
   // Movement counted per turn (from turnMovesSlice.ts)
   countTurnMove: TurnMovesSlice['countTurnMove'];
-  /** Links the scene to its moods; nothing to link clears the field. Written with the map, never an undo step. */
-  setSceneSound: (sound: SceneSound | null) => void;
-  /** What the fog looks like where it covers. Written with the map, never an undo step. */
-  setFogLook: (look: FogLook) => void;
+
+  // The scene's moods, its fog's look and its weather (from sceneSettingsSlice.ts)
+  setSceneSound: SceneSettingsSlice['setSceneSound'];
+  setFogLook: SceneSettingsSlice['setFogLook'];
+  setSceneWeather: SceneSettingsSlice['setSceneWeather'];
 
   // Frames saved for the players' TV (from playerFramesSlice.ts)
   addPlayerFrame: PlayerFramesSlice['addPlayerFrame'];
@@ -930,8 +929,7 @@ export function createViewAtlasStore(app: App, viewId: string, plugin?: AtlasVTT
           ...createMeasuresActions(set),
           ...createTurnMovesActions(set),
           ...createPlayerFramesActions(set),
-          setSceneSound: (sound) => set((draft) => { draft.sound = readSceneSound(sound); }),
-          setFogLook: (look) => set((draft) => { draft.fogLook = look; }),
+          ...createSceneSettingsActions(set),
 
           // --- Per-view UI visibility (from uiSlice.ts) ---
           ...createInitialUIState(readDevice(app, DEVICE_PREFERENCES.drawTool)),

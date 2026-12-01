@@ -9,7 +9,7 @@ import type { Picture, PicturePart } from './picture';
  */
 export const PICTURE_PARTS = [
   'culling', 'mapImage', 'roofs', 'pins', 'hexLinks', 'levelLinks', 'floorGhost', 'tokenPlacer', 'selection', 'gestures',
-  'tokens', 'measures', 'liquids', 'lighting', 'fog', 'annotations', 'screenOverlays', 'playerFrameOnly',
+  'tokens', 'measures', 'liquids', 'weather', 'lighting', 'fog', 'annotations', 'screenOverlays', 'playerFrameOnly',
 ] as const;
 
 export type PicturePartName = (typeof PICTURE_PARTS)[number];

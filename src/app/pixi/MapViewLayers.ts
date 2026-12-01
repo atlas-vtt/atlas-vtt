@@ -21,7 +21,7 @@ import type { MapVideoMode } from './mosaicCanvas/video/mapVideoPlayback';
 import { watchMapVideoPlayback } from './mosaicCanvas/video/watchMapVideoPlayback';
 import { hiddenFromPictures } from './picture/picture';
 import type { PictureCapture } from './picture/PictureCapture';
-import { lightingPicture, liquidsPicture, pinsPicture, playerFrameOnlyPicture, screenOverlaysPicture, tokensPicture } from './picture/viewPictureParts';
+import { lightingPicture, liquidsPicture, pinsPicture, playerFrameOnlyPicture, screenOverlaysPicture, tokensPicture, weatherPicture } from './picture/viewPictureParts';
 import { addBeforeRender, BEFORE_RENDER_ORDER, requestRender } from './RenderScheduler';
 import type { LightingController } from './lighting/LightingController';
 import type { PinRenderer } from './PinRenderer';
@@ -29,6 +29,8 @@ import type { TokenRenderer } from './TokenRenderer';
 import { cameraBox } from './utils/shownView';
 import { ViewCuller } from './viewCulling/ViewCuller';
 import type { Box } from '../vision/polygonBounds';
+import type { WeatherLayer } from './weather/WeatherLayer';
+import { createViewWeather } from './weather/viewWeather';
 
 export interface MapViewLayersDeps {
   /** The view's application; its renderer and ticker are missing until the stage is up. */
@@ -57,6 +59,8 @@ export interface MapPlayer {
 export class MapViewLayers {
   /** Water, lava and acid moving over the map image, right above it. */
   private liquids?: LiquidLayer;
+  /** The scene's weather over the map, above the tokens, at the place its kind stands (`WeatherLayer`). */
+  private weather?: WeatherLayer;
   /** Another floor's map, see-through, while the GM places the floor shown (`showFloorGhost`). */
   private floorGhost: FloorGhost | null = null;
   /** What stands on the map, faded while a floor's map image is moved alone (`fadeContents`). */
@@ -80,7 +84,7 @@ export class MapViewLayers {
 
   /**
    * Puts the liquid surfaces right above `mapImage`, beneath the grid and everything the lighting
-   * lights after the map. By zIndex: the grid inserts itself right above the map image.
+   * lights after the map, and the weather over it. By zIndex: the grid inserts itself right above the map image.
    */
   placeOnMap(mapImage: MosaicCanvas): void {
     const app = this.deps.app();
@@ -90,6 +94,13 @@ export class MapViewLayers {
     this.deps.pictures.attach('liquids', liquidsPicture(this.liquids));
     this.liquids.container.zIndex = MAP_LAYER_Z.liquids;
     viewport.addChildAt(this.liquids.container, viewport.getChildIndex(mapImage.layer) + 1);
+    if (!this.weather) {
+      this.weather = createViewWeather(app, viewport, this.deps.store, this.quality(), () => this.playersView());
+      this.deps.pictures.attach('weather', weatherPicture(this.weather));
+      this.playWithMap(this.weather);
+    }
+    this.weather.cover(mapImage);
+    viewport.addChild(this.weather.container);
   }
 
   /** How what moves on this view's map by the liquids' rules is played (the effects of measured areas); null before the stage is up. */
@@ -232,6 +243,8 @@ export class MapViewLayers {
     this.floorGhost = null;
     this.liquids?.destroy();
     delete this.liquids;
+    this.weather?.destroy();
+    delete this.weather;
   }
 
   private makeContentsFade(): MapContentsFade | null {
