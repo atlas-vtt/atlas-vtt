@@ -36,6 +36,7 @@ const CLEARED_ON_MAP_SWITCH: Record<string, unknown> = {
   sound: null,
   roomSizes: undefined,
   fogLook: { kind: 'plain' },
+  weather: null,
   exploredMask: null,
   exploredMasks: undefined,
   exploredEdits: 0,
