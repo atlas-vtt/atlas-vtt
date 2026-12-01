@@ -13,11 +13,19 @@ import { createInMemoryApp } from '../mocks/inMemoryVault';
 import { viewAudience } from '../helpers/viewAudience';
 
 // The mesh that mixes two pictures needs WebGL; what it draws is measured in tests/gpu/fogFade.gpu.test.ts.
+// jsdom has no WebGL to compile the look's program.
+vi.mock('../../src/app/pixi/fog/fogGmLookFilter', () => ({
+  FogGmLookFilter: class {
+    destroy(): void {}
+  },
+}));
 vi.mock('../../src/app/pixi/fog/fogEdgeMesh', () => ({
   FogEdgeMesh: class {
     setEdge(): void {}
     fadeFrom(): void {}
     setMix(): void {}
+    setArt(): void {}
+    setGmLook(): void {}
     destroy(): void {}
   },
 }));
