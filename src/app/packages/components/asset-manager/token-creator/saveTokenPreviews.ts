@@ -7,7 +7,7 @@ import { AssetThumbnailService } from '../../../../services/AssetThumbnailServic
 import { t } from '../../../../i18n';
 import { discardAssetFiles, writeAssetFile, writeAssetImage } from '../../../../services/assetImageFiles';
 import { videoMapExtension } from '../../../../pixi/mosaicCanvas/video/videoMapFiles';
-import { takesVideo } from './creatorVideos';
+import { takesVideo } from './creatorKeptArt';
 import { prepareSaveImages, type SaveImageContext } from './prepareSaveImages';
 import { saveEditedPreview } from './saveEditedPreview';
 import type { EditTokenInput, TokenPreview } from './types';

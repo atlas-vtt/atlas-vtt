@@ -1,5 +1,5 @@
-import { convertTokenVideo, convertVideoMap } from '../../../../import/videoMaps/videoMapConversion';
-import { takesVideo } from './creatorVideos';
+import { convertTokenAnimation, convertTokenVideo, convertVideoMap } from '../../../../import/videoMaps/videoMapConversion';
+import { keptArtOf, type KeptArt } from './creatorKeptArt';
 import { IMAGE_PRESETS, optimizeImage, renderFramedImage, type ProcessedImage, type ThumbnailSpec } from '../../../../imageProcessing/imageProcessing';
 import { THUMBNAIL_SPEC } from '../../../../services/AssetThumbnailService';
 import { cropReset, tokenCropPlacement } from './cropMath';
@@ -58,19 +58,23 @@ export interface UploadOptions {
 /**
  * The whole upload as a map or unframed token saves it. Maps also get a
  * card-sized copy: painting a full map in a preview card stalls the window.
- * A video stays the file it is.
+ * Kept art (`keptArtOf`) stays the file it is.
  */
 export function optimizeUpload(file: File, mode: CreatorMode, options: UploadOptions): Promise<ProcessedImage> {
-  return shared(file, `fit:${mode}:${options.thumbnail}`, options.signal, (signal) => takesVideo(mode, file.name) ? convertVideo(file, mode, signal) : optimizeImage(file, IMAGE_PRESETS[mode], {
-    signal,
-    thumbnail: options.thumbnail ? THUMBNAIL_SPEC : undefined,
-    preview: mode === 'map' ? MAP_CARD_PREVIEW : undefined,
-    background: options.background ?? false,
-  }));
+  return shared(file, `fit:${mode}:${options.thumbnail}`, options.signal, async (signal) => {
+    const kept = await keptArtOf(mode, file);
+    return kept ? convertKept(file, mode, kept, signal) : optimizeImage(file, IMAGE_PRESETS[mode], {
+      signal,
+      thumbnail: options.thumbnail ? THUMBNAIL_SPEC : undefined,
+      preview: mode === 'map' ? MAP_CARD_PREVIEW : undefined,
+      background: options.background ?? false,
+    });
+  });
 }
 
-/** A video kept as it is, with a card and a thumbnail of its first frame: a token frames it as it plays. */
-function convertVideo(file: File, mode: CreatorMode, signal?: AbortSignal): Promise<ProcessedImage> {
+/** Art kept as it is, with a thumbnail of its first frame, and for a video a card of it: a token frames it as it plays. */
+function convertKept(file: File, mode: CreatorMode, kept: KeptArt, signal?: AbortSignal): Promise<ProcessedImage> {
+  if (kept === 'animated-image') return convertTokenAnimation(file, THUMBNAIL_SPEC, signal);
   return mode === 'map'
     ? convertVideoMap(file, { thumbnail: THUMBNAIL_SPEC, preview: MAP_CARD_PREVIEW }, signal)
     : convertTokenVideo(file, { thumbnail: THUMBNAIL_SPEC, preview: TOKEN_CARD_PREVIEW }, signal);
@@ -92,8 +96,8 @@ export function cropTokenImage(file: File, scale: number, position: ImagePositio
  * card, or the whole image of a map or unframed token. One decode serves both
  * the card and the save.
  */
-export function convertForPreview(file: File, mode: CreatorMode, framed: boolean, signal?: AbortSignal): Promise<ProcessedImage> {
-  if (mode === 'token' && framed && !takesVideo(mode, file.name)) {
+export async function convertForPreview(file: File, mode: CreatorMode, framed: boolean, signal?: AbortSignal): Promise<ProcessedImage> {
+  if (mode === 'token' && framed && !await keptArtOf(mode, file)) {
     const { imageScale, imagePosition } = cropReset({ file });
     return cropTokenImage(file, imageScale, imagePosition, signal, true);
   }
@@ -101,8 +105,8 @@ export function convertForPreview(file: File, mode: CreatorMode, framed: boolean
 }
 
 /** Token art as the creator saves it by default: cropped to the circle when framed, whole otherwise. */
-export function convertTokenArt(file: File, framed: boolean, signal?: AbortSignal): Promise<ProcessedImage> {
-  return framed && !takesVideo('token', file.name)
+export async function convertTokenArt(file: File, framed: boolean, signal?: AbortSignal): Promise<ProcessedImage> {
+  return framed && !await keptArtOf('token', file)
     ? cropTokenImage(file, 1, { x: 0, y: 0 }, signal)
     : optimizeUpload(file, 'token', { signal, thumbnail: true });
 }

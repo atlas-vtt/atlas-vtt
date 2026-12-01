@@ -13,7 +13,8 @@ import { drawPlaceholderArt } from './art/placeholderArt';
 import { loadUrlArt, URL_PREFIXES } from './art/urlArt';
 import { loadVaultImage } from './art/vaultImageArt';
 import { loadVideoStill, TokenVideos } from './art/vaultVideoArt';
-import { AnimatedImage, decodesAnimatedImages, mayBeAnimated } from './art/animatedImage';
+import { AnimatedImage, decodesAnimatedImages } from './art/animatedImage';
+import { isAnimatedImage } from '../../imageProcessing/animatedImages';
 import { imageMimeType } from '../decodedImage';
 import { requestRender } from '../RenderScheduler';
 import { ArtFrameClock } from '../utils/artFrameClock';
@@ -182,7 +183,7 @@ export class TextureCache {
   private async openAnimated(bytes: ArrayBuffer, file: TFile): Promise<LoadedArt | null> {
     const pixi = this.pixiApp;
     const frames = this.frames;
-    if (!pixi || !frames || !decodesAnimatedImages() || !mayBeAnimated(bytes)) return null;
+    if (!pixi || !frames || !decodesAnimatedImages() || !isAnimatedImage(bytes)) return null;
     try {
       const clock = { ticker: pixi.ticker, frames };
       const animated = await AnimatedImage.open(bytes, imageMimeType(file.extension), MAX_TOKEN_TEXTURE_SIZE, clock, file.path);

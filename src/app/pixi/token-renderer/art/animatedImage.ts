@@ -5,28 +5,6 @@ import type { VideoTexture, VideoTextureHold } from '../../video/SharedVideoText
 import type { ArtFrameClock, FrameTicker } from '../../utils/artFrameClock';
 import { frameTime } from '../../utils/animationFrames';
 
-const ascii = (bytes: Uint8Array, at: number, length: number): string => String.fromCharCode(...bytes.subarray(at, at + length));
-
-/**
- * Whether the bytes of an image may hold more than one frame, read from its header alone: any GIF
- * (its decoder tells), a WebP whose extended header has the animation flag, a PNG with an animation
- * chunk before its image data (APNG). A still answers false without being decoded twice.
- */
-export function mayBeAnimated(buffer: ArrayBuffer): boolean {
-  const bytes = new Uint8Array(buffer);
-  if (ascii(bytes, 0, 4) === 'GIF8') return true;
-  if (ascii(bytes, 0, 4) === 'RIFF' && ascii(bytes, 8, 4) === 'WEBP') return ascii(bytes, 12, 4) === 'VP8X' && ((bytes[20] ?? 0) & 0x02) !== 0;
-  if (bytes[0] !== 0x89 || ascii(bytes, 1, 3) !== 'PNG') return false;
-  const view = new DataView(buffer);
-  for (let at = 8; at + 8 <= bytes.length;) {
-    const type = ascii(bytes, at + 4, 4);
-    if (type === 'acTL') return true;
-    if (type === 'IDAT') return false;
-    at += 12 + view.getUint32(at);
-  }
-  return false;
-}
-
 /** Whether this browser decodes images frame by frame (WebCodecs' `ImageDecoder`). */
 export function decodesAnimatedImages(): boolean {
   return typeof ImageDecoder === 'function';

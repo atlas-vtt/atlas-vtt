@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ProcessedImage } from '../../../../imageProcessing/imageProcessing';
 import { ImageTooLargeError, ImageUnsupportedError } from '../../../../imageProcessing/imageProcessing';
 import { VideoMapRefusedError } from '../../../../import/videoMaps/videoMapConversion';
-import { takesVideo } from './creatorVideos';
+import { takesVideo } from './creatorKeptArt';
 import { convertForPreview } from './tokenImages';
 import type { CreatorMode, EditTokenInput, PreviewImage, TokenPreview, TokenPreviewPatch } from './types';
 import { cropReset } from './cropMath';
@@ -172,8 +172,7 @@ export function useTokenPreviews(mode: CreatorMode, keepsDraft = false): TokenPr
     startOptimizations(fresh.length);
     for (const preview of fresh) {
       const controller = new AbortController();
-      // A video is kept whole, framed or not.
-      const framed = preview.showRing !== false && !(preview.file && takesVideo(mode, preview.file.name));
+      const framed = preview.showRing !== false;
       const pending: PendingOptimization = {
         controller, settled: false, kind: mode === 'token' && framed ? 'default-crop' : 'whole',
         result: optimizeOne(preview, framed, controller.signal),

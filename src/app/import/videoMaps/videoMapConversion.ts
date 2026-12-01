@@ -39,9 +39,13 @@ const TOKEN_USE = (): VideoUse => ({
   unplayable: t('videoMap.tokenUnplayable'),
 });
 
-async function posterOf(file: File, use: VideoUse, signal?: AbortSignal): Promise<Blob> {
+function refuseOverBudget(file: File, use: VideoUse, signal?: AbortSignal): void {
   signal?.throwIfAborted();
   if (file.size > use.maxBytes) throw new VideoMapRefusedError(use.tooLarge(formatByteSize(use.maxBytes, getLocale())));
+}
+
+async function posterOf(file: File, use: VideoUse, signal?: AbortSignal): Promise<Blob> {
+  refuseOverBudget(file, use, signal);
   try {
     return await videoPosterBlob(file, videoMimeType(file.name));
   } catch (error) {
@@ -62,6 +66,17 @@ export function convertVideoMap(file: File, specs: { thumbnail: ThumbnailSpec; p
 /** A video as the token creator takes it: kept as it is, as an animated map is, within the token budget. */
 export function convertTokenVideo(file: File, specs: { thumbnail: ThumbnailSpec; preview: ThumbnailSpec }, signal?: AbortSignal): Promise<ProcessedImage> {
   return convertVideo(file, specs, TOKEN_USE(), signal);
+}
+
+/**
+ * An animated image as the token creator takes it: kept as it is within the budget a token's video
+ * has, with a thumbnail of its first frame. Its card shows the file itself, which moves in an image
+ * as it does everywhere outside the map; one too large to decode is refused by its thumbnail.
+ */
+export async function convertTokenAnimation(file: File, thumbnail: ThumbnailSpec, signal?: AbortSignal): Promise<ProcessedImage> {
+  refuseOverBudget(file, TOKEN_USE(), signal);
+  const bytes = await renderThumbnail(file, thumbnail, { ...(signal && { signal }) });
+  return { image: file, thumbnail: new Blob([bytes], { type: imageMimeType(bytes) }), preview: null, sourcePreview: null };
 }
 
 async function convertVideo(file: File, specs: { thumbnail: ThumbnailSpec; preview: ThumbnailSpec }, use: VideoUse, signal?: AbortSignal): Promise<ProcessedImage> {

@@ -4,13 +4,15 @@ import type { DerivedFormat } from '../imageProcessing/imageEncoder';
 import { GLOBAL_ASSETS_DIR } from './assetPaths';
 
 /**
- * The file extension for an image Atlas stores, read from its bytes: what imports keep (PNG, JPEG)
- * or write (WebP, or PNG where the platform cannot encode WebP). Bytes it does not know read as WebP.
+ * The file extension for an image Atlas stores, read from its bytes: what imports keep (PNG, JPEG, a
+ * token's animated GIF) or write (WebP, or PNG where the platform cannot encode WebP). Bytes it does
+ * not know read as WebP.
  */
-export function imageExtension(data: ArrayBuffer): 'png' | 'jpg' | 'webp' {
+export function imageExtension(data: ArrayBuffer): 'png' | 'jpg' | 'gif' | 'webp' {
   const format = headerOf(new DataView(data))?.format;
   if (format === 'png') return 'png';
   if (format === 'jpeg') return 'jpg';
+  if (format === 'gif') return 'gif';
   return 'webp';
 }
 

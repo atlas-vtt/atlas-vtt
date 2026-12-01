@@ -3,7 +3,7 @@
 - Get starter music on the Sound page also offers Scott Buckley's music: almost 18 hours in eleven packs, sci-fi and cyberpunk among them
 - **Softer beams and vision cones.** Beside a light's Beam, its Core sets how wide the full brightness reaches, and the light fades from there to the beam's edges. A token's vision cone fades softly at its sides instead of ending on a hard line
 - **A picture as the fog.** In the fog tool's More menu, choose Picture and pick an image from your vault: players see it wherever the fog covers, stretched over the map or tiled at the size you set, and you see it over the map. Edges and fades work on it as on plain fog. Online players still see plain fog
-- **Animated tokens.** A token's art can be a WebM, MP4 or M4V video, transparency included: it plays on the map wherever the map's animation plays, and the initiative tracker, statblocks, dice and turn banners show its first frame. Add one in the token creator like any image
+- **Animated tokens.** A token's art can be a WebM, MP4 or M4V video, transparency included, or an animated GIF, WebP or PNG: it plays on the map wherever the map's animation plays, and the initiative tracker, statblocks, dice and turn banners show a video's first frame. Add one in the token creator like any image
 - **Weather.** Snow, rain, embers, a sandstorm, drifting clouds or mist over the whole scene, from the lighting tool's menu. Turn the wind and set its speed and how dense the weather is while you play, and the map follows as you drag. Players see weather only where they see the ground, and embers glow in the dark
 
 ## Improved

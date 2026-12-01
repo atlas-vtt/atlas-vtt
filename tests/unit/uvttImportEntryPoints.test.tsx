@@ -345,11 +345,11 @@ describe('adding maps with the map creator', () => {
     expect(screen.getByText('PNG · JPG · WebP · Universal VTT · WebM · MP4')).toBeTruthy();
   });
 
-  it('offers images and videos for tokens, and no map files', () => {
+  it('offers images, animated GIFs and videos for tokens, and no map files', () => {
     mount(<TokenCreator isOpen onClose={() => {}} mode="token" selectedCollection="Dungeons" />);
 
     expect(picker().accept).toBe('image/*,.webm,.mp4,.m4v');
-    expect(screen.getByText('PNG · JPG · WebP · WebM · MP4')).toBeTruthy();
+    expect(screen.getByText('PNG · JPG · WebP · GIF · WebM · MP4')).toBeTruthy();
   });
 
   it('imports a picked map file into the chosen collection and lets its scene open', async () => {

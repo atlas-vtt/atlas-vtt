@@ -18,7 +18,7 @@ describe('stored image files', () => {
     expect(imageExtension(png)).toBe('png');
     expect(imageExtension(jpeg)).toBe('jpg');
     expect(imageExtension(webp)).toBe('webp');
-    expect(imageExtension(image(text('GIF89a'), [64, 1, 200, 0]))).toBe('webp');
+    expect(imageExtension(image(text('GIF89a'), [64, 1, 200, 0]))).toBe('gif');
   });
 
   it('keep an imported map in its own format', async () => {
@@ -44,5 +44,6 @@ describe('stored image files', () => {
     expect(files.has('atlas-vtt/assets/map.webp')).toBe(false);
     expect(await overwriteStoredImage(app, 'atlas-vtt/assets/scan.jpeg', jpeg)).toBe('atlas-vtt/assets/scan.jpeg');
     expect(await overwriteStoredImage(app, 'atlas-vtt/assets/gone.webp', webp)).toBeNull();
+    expect(await overwriteStoredImage(app, 'atlas-vtt/assets/map.png', image(text('GIF89a'), [64, 1, 200, 0]))).toBe('atlas-vtt/assets/map.gif');
   });
 });
