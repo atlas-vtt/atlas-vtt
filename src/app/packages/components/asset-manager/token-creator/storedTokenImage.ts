@@ -16,23 +16,20 @@ export async function storedImageFile(app: App, editToken: EditTokenInput): Prom
  * null when it has no image in the vault. A new file would leave the old one in the
  * collection's tokens folder, where the vault check adopts it as a second token;
  * overwriting also updates the token wherever it is placed. A file whose extension does not
- * name the new art's format (a still replaced by a video) is renamed first, which references
- * follow like any rename.
+ * name the new art's format (a still replaced by a video) is renamed after the write, which
+ * references follow like any rename. Never before it: a placed token follows the rename at once
+ * and opens the file by its new name, which must not hold the old bytes then.
  */
 export async function overwriteStoredImage(app: App, imagePath: string | undefined, data: ArrayBuffer): Promise<string | null> {
   const file = imagePath ? app.vault.getAbstractFileByPath(imagePath) : null;
   if (!(file instanceof TFile)) return null;
   const extension = storedArtExtension(data);
-  let target = file;
-  if (!sameExtension(file.extension, extension)) {
-    const stem = file.path.slice(0, file.path.length - file.extension.length - 1);
-    const path = app.vault.getAbstractFileByPath(`${stem}.${extension}`) ? `${stem}_${Date.now()}.${extension}` : `${stem}.${extension}`;
-    await app.fileManager.renameFile(file, path);
-    const renamed = app.vault.getAbstractFileByPath(path);
-    if (renamed instanceof TFile) target = renamed;
-  }
-  await app.vault.modifyBinary(target, data);
-  return target.path;
+  await app.vault.modifyBinary(file, data);
+  if (sameExtension(file.extension, extension)) return file.path;
+  const stem = file.path.slice(0, file.path.length - file.extension.length - 1);
+  const path = app.vault.getAbstractFileByPath(`${stem}.${extension}`) ? `${stem}_${Date.now()}.${extension}` : `${stem}.${extension}`;
+  await app.fileManager.renameFile(file, path);
+  return path;
 }
 
 /** Whether `existing` names the same format as `wanted`: `jpeg` a JPEG, `m4v` an MP4. */
