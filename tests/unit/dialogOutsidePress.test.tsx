@@ -16,7 +16,7 @@ function Dialog({ onClose }: { onClose: () => void }): React.ReactElement {
   return (
     <SettingsDialog title="Collection settings" closeLabel="Close" canSave={false} hasChanges={false} onSave={vi.fn()} onClose={onClose}>
       <p data-testid="elsewhere">Vision</p>
-      <SensesEditor senses={rows} onChange={setRows} definitions={senses} unit="ft" emptyText="No senses beyond sight." />
+      <SensesEditor senses={rows} onChange={setRows} known={{ definitions: senses }} unit="ft" emptyText="No senses beyond sight." />
     </SettingsDialog>
   );
 }

@@ -61,10 +61,15 @@ describe('what a delete trashes', () => {
   ];
 
   it('trashes what the asset owns wherever it lies, a shared file in Atlas\'s folder once unused, and leaves a scene\'s thumbnail to the vault check', () => {
-    expect(trashedOnDelete(belongings, (path) => path === 'atlas-vtt/assets/used.webp')).toEqual(['Art/token.png', 'atlas-vtt/assets/unused.webp']);
+    expect(trashedOnDelete(belongings, (path) => path === 'atlas-vtt/assets/used.webp', new Set())).toEqual(['Art/token.png', 'atlas-vtt/assets/unused.webp']);
+  });
+
+  it('keeps art another token owns, as a transfer does', () => {
+    const chief: Asset = { ...base, id: 'chief', name: 'Goblin chief', type: 'token', imagePath: 'atlas-vtt/assets/goblin.webp' };
+    expect(trashedOnDelete(belongingsOf(goblin), () => false, tokenArtwork([chief]))).toEqual(['atlas-vtt/assets/thumbnails/goblin-1.webp', 'atlas-vtt/assets/thumbnails/goblin-1.png']);
   });
 
   it('keeps every shared file while their use cannot be told', () => {
-    expect(trashedOnDelete(belongings, () => true)).toEqual(['Art/token.png']);
+    expect(trashedOnDelete(belongings, () => true, new Set())).toEqual(['Art/token.png']);
   });
 });

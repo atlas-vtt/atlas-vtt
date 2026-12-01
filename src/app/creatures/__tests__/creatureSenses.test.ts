@@ -122,59 +122,59 @@ describe('creatureSenses', () => {
 describe('effectiveSenses', () => {
   it('are the token\'s own senses once it has any, whatever its statblock says', () => {
     const own = [sense('Truesight', 120)];
-    expect(effectiveSenses(token({ enabled: true, senses: own }), GOBLIN, DND, FEET)).toEqual(own);
-    expect(effectiveVision(token({ enabled: true, senses: own }), GOBLIN, DND, FEET)).toMatchObject({ senses: own, source: 'token', blindBeyond: false, pending: false });
+    expect(effectiveSenses(token({ enabled: true, senses: own }), GOBLIN, { definitions: DND, unit: FEET })).toEqual(own);
+    expect(effectiveVision(token({ enabled: true, senses: own }), GOBLIN, { definitions: DND, unit: FEET })).toMatchObject({ senses: own, source: 'token', blindBeyond: false, pending: false });
   });
 
   it('are none for a token whose senses were emptied by hand', () => {
-    expect(effectiveSenses(token({ enabled: true, senses: [] }), GOBLIN, DND, FEET)).toEqual([]);
-    expect(effectiveVision(token({ enabled: true, senses: [], darkvision: 30 }), GOBLIN, DND, FEET).source).toBe('token');
+    expect(effectiveSenses(token({ enabled: true, senses: [] }), GOBLIN, { definitions: DND, unit: FEET })).toEqual([]);
+    expect(effectiveVision(token({ enabled: true, senses: [], darkvision: 30 }), GOBLIN, { definitions: DND, unit: FEET }).source).toBe('token');
   });
 
   it('follow the statblock when what the token stores as senses is no list', () => {
     const broken = token({ enabled: true, senses: 'darkvision' as unknown as TokenSense[] });
-    expect(effectiveVision(broken, GOBLIN, DND, FEET).source).toBe('statblock');
+    expect(effectiveVision(broken, GOBLIN, { definitions: DND, unit: FEET }).source).toBe('statblock');
   });
 
   it('are the old darkvision and tremorsense fields before the statblock', () => {
-    expect(named(effectiveSenses(token({ enabled: true, darkvision: 30, tremorsense: 15 }), GOBLIN, DND, FEET))).toEqual([['Darkvision', 30], ['Tremorsense', 15]]);
-    expect(effectiveVision(token({ enabled: true, tremorsense: 15 }), GOBLIN, DND, FEET)).toMatchObject({ source: 'token', blindBeyond: false });
+    expect(named(effectiveSenses(token({ enabled: true, darkvision: 30, tremorsense: 15 }), GOBLIN, { definitions: DND, unit: FEET }))).toEqual([['Darkvision', 30], ['Tremorsense', 15]]);
+    expect(effectiveVision(token({ enabled: true, tremorsense: 15 }), GOBLIN, { definitions: DND, unit: FEET })).toMatchObject({ source: 'token', blindBeyond: false });
   });
 
   it('follow the linked statblock while the token has none of its own, with vision on or off', () => {
-    expect(named(effectiveSenses(token({ enabled: true, range: 120, angle: 90 }), GOBLIN, DND, FEET))).toEqual([['Darkvision', 60]]);
-    expect(named(effectiveSenses(token({ enabled: false }), GOBLIN, DND, FEET))).toEqual([['Darkvision', 60]]);
-    expect(named(effectiveSenses(token(), GOBLIN, DND, FEET))).toEqual([['Darkvision', 60]]);
-    expect(effectiveVision(token({ enabled: true }), GOBLIN, DND, FEET)).toMatchObject({ source: 'statblock', blindBeyond: false });
+    expect(named(effectiveSenses(token({ enabled: true, range: 120, angle: 90 }), GOBLIN, { definitions: DND, unit: FEET }))).toEqual([['Darkvision', 60]]);
+    expect(named(effectiveSenses(token({ enabled: false }), GOBLIN, { definitions: DND, unit: FEET }))).toEqual([['Darkvision', 60]]);
+    expect(named(effectiveSenses(token(), GOBLIN, { definitions: DND, unit: FEET }))).toEqual([['Darkvision', 60]]);
+    expect(effectiveVision(token({ enabled: true }), GOBLIN, { definitions: DND, unit: FEET })).toMatchObject({ source: 'statblock', blindBeyond: false });
   });
 
   it('are none without a linked statblock, without a statblock in the note, or when it names no sense', () => {
     const none = { senses: [], source: 'none', blindBeyond: false, pending: false };
-    expect(effectiveVision(token({ enabled: true }, null), GOBLIN, DND, FEET)).toMatchObject(none);
-    expect(effectiveVision(token({ enabled: true }), null, DND, FEET)).toMatchObject(none);
-    expect(effectiveVision(token({ enabled: true }), creature({ senses: 'passive Perception 10' }), DND, FEET)).toMatchObject(none);
+    expect(effectiveVision(token({ enabled: true }, null), GOBLIN, { definitions: DND, unit: FEET })).toMatchObject(none);
+    expect(effectiveVision(token({ enabled: true }), null, { definitions: DND, unit: FEET })).toMatchObject(none);
+    expect(effectiveVision(token({ enabled: true }), creature({ senses: 'passive Perception 10' }), { definitions: DND, unit: FEET })).toMatchObject(none);
   });
 
   it('are pending while the statblock a token follows has not been read', () => {
-    expect(effectiveVision(token({ enabled: true }), undefined, DND, FEET)).toMatchObject({ senses: [], source: 'pending', pending: true });
-    expect(effectiveVision(token({ enabled: true, range: 60 }), undefined, DND, FEET)).toMatchObject({ source: 'pending', pending: true, sightRange: 60 });
+    expect(effectiveVision(token({ enabled: true }), undefined, { definitions: DND, unit: FEET })).toMatchObject({ senses: [], source: 'pending', pending: true });
+    expect(effectiveVision(token({ enabled: true, range: 60 }), undefined, { definitions: DND, unit: FEET })).toMatchObject({ source: 'pending', pending: true, sightRange: 60 });
   });
 
   it('wait for the statblock of a token with senses of its own only while it could still limit its sight', () => {
-    expect(effectiveVision(token({ enabled: true, senses: [] }), undefined, DND, FEET)).toMatchObject({ source: 'token', pending: true });
-    expect(effectiveVision(token({ enabled: true, senses: [], range: 60 }), undefined, DND, FEET)).toMatchObject({ source: 'token', pending: false });
-    expect(effectiveVision(token({ enabled: true, senses: [] }, null), undefined, DND, FEET)).toMatchObject({ source: 'token', pending: false });
+    expect(effectiveVision(token({ enabled: true, senses: [] }), undefined, { definitions: DND, unit: FEET })).toMatchObject({ source: 'token', pending: true });
+    expect(effectiveVision(token({ enabled: true, senses: [], range: 60 }), undefined, { definitions: DND, unit: FEET })).toMatchObject({ source: 'token', pending: false });
+    expect(effectiveVision(token({ enabled: true, senses: [] }, null), undefined, { definitions: DND, unit: FEET })).toMatchObject({ source: 'token', pending: false });
   });
 
   it('never read vision as switched on by a statblock', () => {
     const placed = token({ enabled: false });
-    effectiveSenses(placed, GOBLIN, DND, FEET);
+    effectiveSenses(placed, GOBLIN, { definitions: DND, unit: FEET });
     expect(placed.vision).toEqual({ enabled: false });
   });
 
   it('give the same list for the same record, so sight can compare by reference', () => {
-    const first = effectiveSenses(token({ enabled: true }), GOBLIN, DND, FEET);
-    expect(effectiveSenses(token({ enabled: true, range: 30 }), GOBLIN, DND, FEET)).toBe(first);
+    const first = effectiveSenses(token({ enabled: true }), GOBLIN, { definitions: DND, unit: FEET });
+    expect(effectiveSenses(token({ enabled: true, range: 30 }), GOBLIN, { definitions: DND, unit: FEET })).toBe(first);
   });
 });
 
@@ -183,37 +183,37 @@ describe('effectiveVision sight range', () => {
   const MANDRAKE = creature({ senses: 'tremorsense 60 ft. (blind beyond this radius), passive Perception 9' });
 
   it('is unlimited for a creature that sees, and the token\'s own range where it has one', () => {
-    expect(effectiveVision(token({ enabled: true }), GOBLIN, DND, FEET)).not.toHaveProperty('sightRange');
-    expect(effectiveVision(token({ enabled: true, range: 120 }), GOBLIN, DND, FEET).sightRange).toBe(120);
-    expect(effectiveVision(token({ enabled: true, range: 120 }, null), null, DND, FEET).sightRange).toBe(120);
+    expect(effectiveVision(token({ enabled: true }), GOBLIN, { definitions: DND, unit: FEET })).not.toHaveProperty('sightRange');
+    expect(effectiveVision(token({ enabled: true, range: 120 }), GOBLIN, { definitions: DND, unit: FEET }).sightRange).toBe(120);
+    expect(effectiveVision(token({ enabled: true, range: 120 }, null), null, { definitions: DND, unit: FEET }).sightRange).toBe(120);
   });
 
   it('ends where the statblock says the creature is blind beyond', () => {
-    const vision = effectiveVision(token({ enabled: true }), GRIMLOCK, DND, FEET);
+    const vision = effectiveVision(token({ enabled: true }), GRIMLOCK, { definitions: DND, unit: FEET });
     expect(named(vision.senses)).toEqual([['Blindsight', 30]]);
     expect(vision).toMatchObject({ source: 'statblock', blindBeyond: true, sightRange: 30 });
-    expect(effectiveVision(token({ enabled: true }), GRIMLOCK, DND, METRES).sightRange).toBe(9);
+    expect(effectiveVision(token({ enabled: true }), GRIMLOCK, { definitions: DND, unit: METRES }).sightRange).toBe(9);
   });
 
   it('is 0 for a creature without normal sight at all', () => {
-    expect(effectiveVision(token({ enabled: true }), NO_VISION, DND, FEET)).toMatchObject({ senses: [], source: 'statblock', blindBeyond: true, sightRange: 0 });
-    expect(effectiveVision(token({ enabled: true }), MANDRAKE, DND, FEET)).toMatchObject({ blindBeyond: true, sightRange: 0 });
+    expect(effectiveVision(token({ enabled: true }), NO_VISION, { definitions: DND, unit: FEET })).toMatchObject({ senses: [], source: 'statblock', blindBeyond: true, sightRange: 0 });
+    expect(effectiveVision(token({ enabled: true }), MANDRAKE, { definitions: DND, unit: FEET })).toMatchObject({ blindBeyond: true, sightRange: 0 });
   });
 
   it('stays limited once the token has senses of its own, even none', () => {
-    expect(effectiveVision(token({ enabled: true, senses: [] }), GRIMLOCK, DND, FEET)).toMatchObject({ senses: [], source: 'token', blindBeyond: true, sightRange: 30 });
-    expect(effectiveVision(token({ enabled: true, senses: [sense('Darkvision', 60)] }), NO_VISION, DND, FEET)).toMatchObject({ source: 'token', sightRange: 0 });
-    expect(effectiveVision(token({ enabled: true, darkvision: 60 }), GRIMLOCK, DND, FEET)).toMatchObject({ source: 'token', sightRange: 30 });
+    expect(effectiveVision(token({ enabled: true, senses: [] }), GRIMLOCK, { definitions: DND, unit: FEET })).toMatchObject({ senses: [], source: 'token', blindBeyond: true, sightRange: 30 });
+    expect(effectiveVision(token({ enabled: true, senses: [sense('Darkvision', 60)] }), NO_VISION, { definitions: DND, unit: FEET })).toMatchObject({ source: 'token', sightRange: 0 });
+    expect(effectiveVision(token({ enabled: true, darkvision: 60 }), GRIMLOCK, { definitions: DND, unit: FEET })).toMatchObject({ source: 'token', sightRange: 30 });
   });
 
   it('gives way to a sight range set on the token', () => {
-    expect(effectiveVision(token({ enabled: true, range: 90 }), GRIMLOCK, DND, FEET)).toMatchObject({ blindBeyond: true, sightRange: 90 });
-    expect(effectiveVision(token({ enabled: true, range: 90, senses: [] }), NO_VISION, DND, FEET).sightRange).toBe(90);
+    expect(effectiveVision(token({ enabled: true, range: 90 }), GRIMLOCK, { definitions: DND, unit: FEET })).toMatchObject({ blindBeyond: true, sightRange: 90 });
+    expect(effectiveVision(token({ enabled: true, range: 90, senses: [] }), NO_VISION, { definitions: DND, unit: FEET }).sightRange).toBe(90);
   });
 });
 
 describe('effectiveVision key', () => {
-  const key = (vision: TokenVision | undefined, record: SensedCreature | null | undefined, unit = FEET): string => effectiveVision(token(vision), record, DND, unit).key;
+  const key = (vision: TokenVision | undefined, record: SensedCreature | null | undefined, unit = FEET): string => effectiveVision(token(vision), record, { definitions: DND, unit: unit }).key;
 
   it('is the same for the same senses and sight range, whoever asks', () => {
     expect(key({ enabled: true }, GOBLIN)).toBe(key({ enabled: false, angle: 90 }, creature({ senses: 'Darkvision 60 ft.; Passive Perception 9' })));
@@ -254,32 +254,32 @@ describe('creatureSenses for several collections', () => {
 
 describe('inheritedSensesOf', () => {
   it('lists what a token takes from its statblock, and what was not recognised', () => {
-    const inherited = inheritedSensesOf(token({ enabled: true }), creature({ senses: 'darkvision 60 ft., keen smell, passive Perception 9' }), DND, FEET);
+    const inherited = inheritedSensesOf(token({ enabled: true }), creature({ senses: 'darkvision 60 ft., keen smell, passive Perception 9' }), { definitions: DND, unit: FEET });
     expect(named(inherited!.senses)).toEqual([['Darkvision', 60]]);
     expect(inherited).toMatchObject({ notRecognised: ['keen smell'], blindBeyond: false });
   });
 
   it('leaves perception scores out of what was not recognised', () => {
-    expect(inheritedSensesOf(token(), creature({ senses: 'Perception +7; low-light vision, motion sense 60 feet' }), DND, FEET))
+    expect(inheritedSensesOf(token(), creature({ senses: 'Perception +7; low-light vision, motion sense 60 feet' }), { definitions: DND, unit: FEET }))
       .toEqual({ senses: [], notRecognised: ['low-light vision', 'motion sense 60 feet'], blindBeyond: false });
-    expect(inheritedSensesOf(token(), creature({ senses: 'Passive Perception 10' }), DND, FEET)).toBeNull();
+    expect(inheritedSensesOf(token(), creature({ senses: 'Passive Perception 10' }), { definitions: DND, unit: FEET })).toBeNull();
   });
 
   it('says where the creature is blind beyond its senses', () => {
-    expect(inheritedSensesOf(token(), GRIMLOCK, DND, FEET)).toMatchObject({ blindBeyond: true, blindBeyondRange: 30 });
+    expect(inheritedSensesOf(token(), GRIMLOCK, { definitions: DND, unit: FEET })).toMatchObject({ blindBeyond: true, blindBeyondRange: 30 });
   });
 
   it('gives a list the editor may keep', () => {
-    const inherited = inheritedSensesOf(token(), GOBLIN, DND, FEET)!;
+    const inherited = inheritedSensesOf(token(), GOBLIN, { definitions: DND, unit: FEET })!;
     inherited.senses.push({ id: 'x' });
-    expect(inheritedSensesOf(token(), GOBLIN, DND, FEET)!.senses).toHaveLength(1);
+    expect(inheritedSensesOf(token(), GOBLIN, { definitions: DND, unit: FEET })!.senses).toHaveLength(1);
   });
 
   it('is null for a token with senses of its own, without a statblock, or with one that says nothing', () => {
-    expect(inheritedSensesOf(token({ enabled: true, senses: [] }), GOBLIN, DND, FEET)).toBeNull();
-    expect(inheritedSensesOf(token({ enabled: true, darkvision: 60 }), GOBLIN, DND, FEET)).toBeNull();
-    expect(inheritedSensesOf(token(undefined, null), GOBLIN, DND, FEET)).toBeNull();
-    expect(inheritedSensesOf(token(), undefined, DND, FEET)).toBeNull();
-    expect(inheritedSensesOf(token(), creature({ name: 'Bear' }), DND, FEET)).toBeNull();
+    expect(inheritedSensesOf(token({ enabled: true, senses: [] }), GOBLIN, { definitions: DND, unit: FEET })).toBeNull();
+    expect(inheritedSensesOf(token({ enabled: true, darkvision: 60 }), GOBLIN, { definitions: DND, unit: FEET })).toBeNull();
+    expect(inheritedSensesOf(token(undefined, null), GOBLIN, { definitions: DND, unit: FEET })).toBeNull();
+    expect(inheritedSensesOf(token(), undefined, { definitions: DND, unit: FEET })).toBeNull();
+    expect(inheritedSensesOf(token(), creature({ name: 'Bear' }), { definitions: DND, unit: FEET })).toBeNull();
   });
 });

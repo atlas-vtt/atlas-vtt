@@ -66,6 +66,28 @@ describe('the map tour', () => {
     expect(screen.getByRole('dialog')).toBeTruthy();
   });
 
+  it('marks only the current step\'s target, so a bar that hides away from the pointer keeps it shown', () => {
+    const root = mapView();
+    const toolbar = root.createDiv({ cls: 'atlas-main-toolbar' });
+    const tabs = root.querySelector('.atlas-scene-tab-bar')!;
+    renderTours(loadedMap(), root, settings());
+    const card = screen.getByRole('dialog');
+    const marked = (): Element[] => [...root.querySelectorAll('[data-tour-target]')];
+
+    expect(marked()).toEqual([]);
+    fireEvent.keyDown(card, { key: 'ArrowRight' });
+    expect(marked()).toEqual([tabs]);
+    fireEvent.keyDown(card, { key: 'ArrowRight' });
+    expect(screen.getByText('Tools')).toBeTruthy();
+    expect(marked()).toEqual([toolbar]);
+    fireEvent.keyDown(card, { key: 'ArrowLeft' });
+    expect(marked()).toEqual([tabs]);
+    fireEvent.keyDown(card, { key: 'ArrowRight' });
+    fireEvent.keyDown(card, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(marked()).toEqual([]);
+  });
+
   it('names the keys as the GM bound them', () => {
     const assets = mapSteps((id) => (id === 'assets' ? 'Q' : 'X'), false).find((step) => step.title === 'Asset manager');
     expect(assets?.keys).toEqual(['Q']);

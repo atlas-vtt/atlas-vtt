@@ -183,7 +183,7 @@ function lightingContext(state: ViewAtlasState, app: App, rules: SenseRules, set
     unit: unitLabelFor(unitType, unitName),
     unitDistance,
     maxLightRange: maxLightRange(unitScaleOf({ unitDistance }, state.grid)),
-    senses: rules.definitions,
+    senses: rules,
     lightPresets: mapLightPresets(app, state),
   };
 }
