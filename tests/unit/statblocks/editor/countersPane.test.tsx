@@ -115,15 +115,15 @@ describe('Counters in the statblock pane', () => {
     expect(row.getByRole('spinbutton', { name: 'Maximum uses for Sorcery points' })).toBeTruthy();
   });
 
-  it('opens, closes and reopens the maximum input with settings', async () => {
+  it('focuses the maximum input when settings open, including when reopened', async () => {
     const harness = await pane({});
     const row = within(block(harness));
     await configure(harness, '1st level');
-    expect(row.getByRole('spinbutton', { name: 'Maximum uses for 1st level' })).toBeTruthy();
+    expect(document.activeElement).toBe(row.getByRole('spinbutton', { name: 'Maximum uses for 1st level' }));
     await configure(harness, '1st level');
     expect(row.queryByRole('spinbutton', { name: 'Maximum uses for 1st level' })).toBeNull();
     await configure(harness, '1st level');
-    expect(row.getByRole('spinbutton', { name: 'Maximum uses for 1st level' })).toBeTruthy();
+    expect(document.activeElement).toBe(row.getByRole('spinbutton', { name: 'Maximum uses for 1st level' }));
   });
 
   it('commits a changed maximum once when its input is left', async () => {

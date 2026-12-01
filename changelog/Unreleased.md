@@ -1,5 +1,3 @@
-- Add named counters to a statblock in its editor.
-
 ## Improved
 
 - One popover stands open on the map at a time: opening the popover of stairs or of an opening closes the popover of a light, a zone or a measurement, and the other way round
