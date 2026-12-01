@@ -352,6 +352,14 @@ describe('adding maps with the map creator', () => {
     expect(screen.getByText('PNG · JPG · WebP · GIF · WebM · MP4')).toBeTruthy();
   });
 
+  it('offers the same files when the image of a token is replaced through Edit token', () => {
+    mount(<TokenCreator isOpen onClose={() => {}} mode="token" selectedCollection="Dungeons" editToken={{ id: 'qa4', name: 'qa4 still', imageUrl: 'qa4.webp', tags: [] }} />);
+
+    expect(picker().accept).toBe('image/*,.webm,.mp4,.m4v');
+    expect(picker().multiple).toBe(false);
+    expect(screen.getByText('PNG · JPG · WebP · GIF · WebM · MP4')).toBeTruthy();
+  });
+
   it('imports a picked map file into the chosen collection and lets its scene open', async () => {
     const onImportMaps = vi.fn<ImportMaps>(async () => {});
     mount(<TokenCreator isOpen onClose={() => {}} mode="map" selectedCollection="Dungeons" onImportMaps={onImportMaps} />);
