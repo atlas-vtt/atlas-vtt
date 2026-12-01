@@ -12,6 +12,7 @@
 - Panning and zooming over a large map no longer stutters while its sharper parts load in
 - A fast pan or zoom across a large map no longer shows a blank patch where the map has not loaded yet
 - A scene with roofs or levels below keeps all its map images within one graphics memory limit, the map you look at first, so a large multi-floor scene no longer runs short of it
+- Fog on a large map takes far less memory and paints faster. On a map wider than 8,000 px its edge is a little softer, and it covers a few pixels more around what you reveal, never less
 - One popover stands open on the map at a time: opening the popover of stairs or of an opening closes the popover of a light, a zone or a measurement, and the other way round
 
 ## Fixed

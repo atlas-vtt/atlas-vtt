@@ -18,17 +18,25 @@ import { levelMapKey } from '../../levels/sceneLevels';
 import { prefersReducedMotion } from '../../utils/motion';
 import type { LayerVisibility } from '../playerSafeFrame';
 import { deviceProfile } from '../../platform/deviceProfile';
+import type { DeviceBudgets } from '../../platform/deviceBudgets';
 import { requestRender } from '../RenderScheduler';
 import { FogCanvasCompositor } from './FogCanvasCompositor';
 import { FogArt, vaultFogPictures, type FogArtDeps } from './FogArt';
 import { FogDrawing } from './FogDrawing';
 import { FogFade } from './FogFade';
 import { fogBoundsChanged, fogCanvasBounds } from './fogBounds';
-import { changedCanvasRect, changedFogBox, MAX_FADED_PIXELS, unitedCanvasRect, type CanvasRect } from './fogChangedRect';
+import { changedCanvasRect, changedFogBox, type CanvasRect, type FogCanvasFrame } from './fogChangedRect';
+import { changedOnCanvas, strokeShapes, type DrawnFog } from './fogDrawn';
+import { RectCanvasSource } from '../utils/RectCanvasSource';
 
 const EMPTY_FOG: Readonly<Record<string, FogOperation>> = Object.freeze({});
 /** Canvas pixels per world pixel. */
 const CANVAS_SCALE = 0.5;
+
+/** A texture of the fog's canvas, which takes only what changed of it (`RectCanvasSource`). */
+function canvasTexture(canvas: HTMLCanvasElement): PIXI.Texture<RectCanvasSource> {
+  return new PIXI.Texture<RectCanvasSource>({ source: new RectCanvasSource(canvas) });
+}
 
 /** The fog of the level the view shows. */
 export function viewedFog(state: ViewAtlasState): Readonly<Record<string, FogOperation>> {
@@ -50,12 +58,14 @@ export interface FogPictureDeps {
   readonly onFadeEnd?: () => void;
   /** Where the fog's picture is read from; the vault without it. */
   readonly pictures?: FogArtDeps['pictures'];
+  /** How large the fog's canvas may be; this device's budgets without it. */
+  readonly canvasBudget?: Pick<DeviceBudgets, 'fogCanvasSide' | 'fogCanvasPixels'>;
 }
 
 export class FogPicture {
   /** What the fog code shows and hides; the edge's mesh draws in its place while the fog has an edge, fades or shows a picture. */
   readonly sprite: PIXI.Sprite;
-  private texture: PIXI.Texture;
+  private texture: PIXI.Texture<RectCanvasSource>;
   private readonly compositor: FogCanvasCompositor;
   private readonly drawing: FogDrawing;
   private readonly art: FogArt;
@@ -68,11 +78,14 @@ export class FogPicture {
   private stroke: 'none' | 'shown' | 'settling' = 'none';
   /** Whether the fog could be drawn the last time; where it could not, the canvas is covered. */
   private rendered = true;
+  /** What the texture holds; null where that is not known, as before the first upload or after the canvas was cleared. */
+  private uploaded: DrawnFog | null = null;
 
   constructor(private readonly deps: FogPictureDeps) {
     const bounds = this.bounds();
-    this.compositor = new FogCanvasCompositor(bounds, CANVAS_SCALE, deps.coverage, () => levelMapKey(deps.store.getState().mapPath, deps.store.getState()), deviceProfile().budgets.fogCanvasSide);
-    this.texture = PIXI.Texture.from(this.compositor.getCanvas());
+    const { fogCanvasSide, fogCanvasPixels } = deps.canvasBudget ?? deviceProfile().budgets;
+    this.compositor = new FogCanvasCompositor(bounds, CANVAS_SCALE, deps.coverage, () => levelMapKey(deps.store.getState().mapPath, deps.store.getState()), fogCanvasSide, fogCanvasPixels);
+    this.texture = canvasTexture(this.compositor.getCanvas());
     this.compositor.getCanvas().addEventListener('contextrestored', this.drawAgain);
     this.sprite = new PIXI.Sprite(this.texture);
     this.sprite.position.set(bounds.x, bounds.y);
@@ -178,7 +191,7 @@ export class FogPicture {
     if (!this.rendered) this.fade.end();
     this.shown = { fog, key };
     this.settleStroke();
-    this.textureChanged();
+    this.textureChanged({ fog, key, stroke: [], frame: this.frame(), covered: !this.rendered });
     return this.rendered;
   }
 
@@ -193,10 +206,13 @@ export class FogPicture {
    */
   drawStroke(stroke: FogOperation | readonly FogOperation[] | undefined): void {
     this.sprite.visible = true;
-    this.compositor.composite(viewedFog(this.deps.store.getState()), stroke);
+    const state = this.deps.store.getState();
+    const fog = viewedFog(state);
+    const drawn = this.compositor.composite(fog, stroke);
+    const shapes = strokeShapes(stroke);
     // The stroke is live: what comes of it is on the canvas already and has nothing to fade from
-    this.stroke = stroke !== undefined && ('kind' in stroke || stroke.length > 0) ? 'shown' : 'none';
-    this.textureChanged();
+    this.stroke = shapes.length > 0 ? 'shown' : 'none';
+    this.textureChanged({ fog, key: levelMapKey(state.mapPath, state), stroke: shapes, frame: this.frame(), covered: !drawn });
   }
 
   /** Sizes the canvas to the map as it is shown now. */
@@ -208,7 +224,8 @@ export class FogPicture {
     this.compositor.updateBounds(bounds);
     this.drawing.releaseFog();
     if (!this.texture.destroyed) this.texture.destroy(true);
-    this.texture = PIXI.Texture.from(this.compositor.getCanvas());
+    this.texture = canvasTexture(this.compositor.getCanvas());
+    this.uploaded = null;
     this.sprite.texture = this.texture;
     this.sprite.position.set(bounds.x, bounds.y);
     this.sprite.width = bounds.width;
@@ -221,6 +238,8 @@ export class FogPicture {
     this.shown = null;
     this.stroke = 'none';
     this.compositor.clearCanvas();
+    // A texture made anew from the canvas now holds nothing, whatever it held before
+    this.uploaded = null;
   }
 
   /**
@@ -255,24 +274,24 @@ export class FogPicture {
 
   /**
    * The fog fades from what the canvas shows to what is drawn on it next: the part of it where
-   * the two will differ is kept as it is. A change too large to keep shows at once, and one that
-   * lies off the canvas changes nothing of the picture.
+   * the two will differ is kept as it is, at most the whole canvas, which the device's budget
+   * holds. A change that lies off the canvas changes nothing of the picture.
    */
   private beginFade(shown: Readonly<Record<string, FogOperation>>, next: Readonly<Record<string, FogOperation>>): void {
     const rect = this.changedRect(shown, next);
-    if (!rect) return;
-    // A fade that runs goes on from what it shows, so it keeps what it kept and the new change
-    const kept = this.fade.rect ? unitedCanvasRect(this.fade.rect, rect) : rect;
-    if (kept.width * kept.height > MAX_FADED_PIXELS) this.fade.end();
-    else this.fade.start(this.compositor.getCanvas(), rect);
+    if (rect) this.fade.start(this.compositor.getCanvas(), rect);
   }
 
   /** Where on the canvas the fog of `next` differs from that of `shown`; null where nowhere. */
   private changedRect(shown: Readonly<Record<string, FogOperation>>, next: Readonly<Record<string, FogOperation>>): CanvasRect | null {
     const box = changedFogBox(shown, next);
-    if (!box) return null;
+    return box && changedCanvasRect(box, this.frame());
+  }
+
+  /** The fog's canvas as a change is placed on it: a change carries as far as the edge and the growth of a coarse canvas reach. */
+  private frame(): FogCanvasFrame {
     const { width, height } = this.compositor.getCanvas();
-    return changedCanvasRect(box, { bounds: this.compositor.getBounds(), scale: this.compositor.getScale(), width, height, reach: this.drawing.edgeWidth, map: this.deps.mapRect() });
+    return { bounds: this.compositor.getBounds(), scale: this.compositor.getScale(), width, height, reach: this.drawing.edgeWidth + this.compositor.getGrowth(), map: this.deps.mapRect() };
   }
 
   /**
@@ -297,12 +316,17 @@ export class FogPicture {
   private readonly drawAgain = (): void => {
     if (!this.shown) return;
     this.fade.end();
+    // The texture may have been made anew from the blank canvas meanwhile
+    this.uploaded = null;
     this.drawCommitted();
   };
 
-  private textureChanged(): void {
+  /** The canvas shows `drawn` now: the texture takes the part of it that differs from what it holds. */
+  private textureChanged(drawn: DrawnFog): void {
     if (this.texture.destroyed) return;
-    this.texture.source.update();
+    const rect = changedOnCanvas(this.uploaded, drawn);
+    this.uploaded = drawn;
+    if (rect) this.texture.source.updateRect(rect);
     // New pixels in an existing texture are invisible to the scene graph
     requestRender(this.deps.app);
   }

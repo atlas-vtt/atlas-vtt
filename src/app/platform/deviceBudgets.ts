@@ -74,6 +74,11 @@ export interface DeviceBudgets {
   /** The longest side of the canvas the fog is composed on; a larger map's fog is drawn coarser (`fogCanvasScale`). */
   readonly fogCanvasSide: number;
   /**
+   * The most pixels of the canvas the fog is composed on, which its texture holds as many of; a larger map's
+   * fog is drawn coarser and grows past its outline by what the coarser pixels blur (`fogCoverGrowth`).
+   */
+  readonly fogCanvasPixels: number;
+  /**
    * The most device pixels a CSS pixel counts for when a map's level of detail is chosen (`viewportCamera`):
    * a finer screen draws the map from the tiles of this pixel ratio, magnified, instead of holding more of them.
    */
@@ -113,8 +118,10 @@ export const DESKTOP_BUDGETS: DeviceBudgets = {
   // As many playing token videos as fill an animated map's budget: 16 × 32 MiB, about 500 MiB.
   tokenVideoBytes: 32 * MIB,
   tokenVideosPlaying: 16,
-  // Half the map's own pixels, whatever its size.
+  // Half the map's own pixels up to 8,000 × 8,000 (with the canvas' room around it): 71 MB of canvas and as much
+  // texture. A 20,000 px map's fog has a pixel for 4.9 of its pixels instead of 2.
   fogCanvasSide: Infinity,
+  fogCanvasPixels: 4200 * 4200,
   mapLevelPixelRatio: Infinity,
 };
 
@@ -151,6 +158,7 @@ export const MOBILE_BUDGETS: DeviceBudgets = {
   tokenVideosPlaying: 4,
   // With the room its blurred copy takes around it, within the canvas every iPadOS draws on (4096 × 4096).
   fogCanvasSide: 3072,
+  fogCanvasPixels: 3072 * 3072,
   // An iPad's screen is 2: tiles of 1.5 hold a little over half as many texels in view, and a map texel never
   // covers more than 1.33 of its pixels (`MIN_TEXEL_SCREEN_PX`).
   mapLevelPixelRatio: 1.5,

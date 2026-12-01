@@ -53,6 +53,7 @@ describe('the budgets of a desktop', () => {
       tokenVideoBytes: 32 * MIB,
       tokenVideosPlaying: 16,
       fogCanvasSide: Infinity,
+      fogCanvasPixels: 4200 * 4200,
       mapLevelPixelRatio: Infinity,
     });
   });
@@ -99,6 +100,7 @@ describe('the budgets of a tablet', () => {
       tokenVideoBytes: 16 * MIB,
       tokenVideosPlaying: 4,
       fogCanvasSide: 3072,
+      fogCanvasPixels: 3072 * 3072,
       mapLevelPixelRatio: 1.5,
     });
   });

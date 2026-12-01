@@ -10,12 +10,34 @@ import { fogEdgeBlur } from '../../fog/fogEdge';
 
 /**
  * The fog canvas' texels per world pixel: `wanted`, or fewer where the canvas would be longer than
- * `maxSide`. A web view on a tablet draws nothing on a canvas above a size of its own and says nothing
- * (`canvasLimit.ts`), which would show the players the whole map.
+ * `maxSide` or hold more than `maxPixels`, its sides rounded. A web view on a tablet draws nothing on a
+ * canvas above a size of its own and says nothing (`canvasLimit.ts`), which would show the players the
+ * whole map.
  */
-export function fogCanvasScale(bounds: Pick<FogBounds, 'width' | 'height'>, wanted: number, maxSide: number): number {
-  const longest = Math.max(bounds.width, bounds.height);
-  return longest * wanted > maxSide ? maxSide / longest : wanted;
+export function fogCanvasScale(bounds: Pick<FogBounds, 'width' | 'height'>, wanted: number, maxSide: number, maxPixels = Infinity): number {
+  const { width, height } = bounds;
+  const longest = Math.max(width, height);
+  const bySide = longest * wanted > maxSide ? maxSide / longest : wanted;
+  if (width * height * wanted * wanted <= maxPixels) return bySide;
+  // Whole pixels at most as many as fit along each side: their product stays within the budget once rounded
+  const fit = Math.sqrt(maxPixels / (width * height));
+  return Math.min(bySide, Math.floor(width * fit) / width, Math.floor(height * fit) / height);
+}
+
+/**
+ * How far one pixel of a fog canvas reaches into the picture drawn from it, in its own pixels: half its
+ * diagonal, within which an outline leaves it partly covered, and the sampling between it and its
+ * neighbours, a whole pixel along either axis.
+ */
+const TEXEL_REACH = 1.5 * Math.SQRT2;
+
+/**
+ * How far fog drawn at `scale`, coarser than `wanted`, grows past its outline, in its canvas' pixels: as
+ * far as its coarse pixels let the map show partly inside the fog, and as far as the fine ones would have
+ * shown fog outside it. No pixel of the map then shows more than at `wanted`; open ground shrinks by as much.
+ */
+export function fogCoverGrowth(scale: number, wanted: number): number {
+  return scale < wanted ? TEXEL_REACH * (1 + scale / wanted) : 0;
 }
 
 export class FogCanvasCompositor {
@@ -27,7 +49,10 @@ export class FogCanvasCompositor {
   private edgeWidth = 0;
   /** Where the map lies in the world, whose own edge is no edge of the fog; null spreads from the canvas' edges. */
   private mapArea: () => FogBounds | null = () => null;
-  /** The fog spread past the map for the blur; kept, as a composite runs on every brush move, and only while edges fade. */
+  /**
+   * The fog spread past the map for the blur, as large as the whole fog: kept while a stroke is under
+   * way, as a composite runs on every brush move then, and let go of at rest.
+   */
   private spread: HTMLCanvasElement | null = null;
   constructor(
     bounds: FogBounds,
@@ -36,9 +61,11 @@ export class FogCanvasCompositor {
     private readonly mapKey: () => string | null = () => null,
     /** The canvas' longest side on this device (`DeviceBudgets.fogCanvasSide`). */
     private readonly maxSide = Infinity,
+    /** The canvas' pixels on this device (`DeviceBudgets.fogCanvasPixels`). */
+    private readonly maxPixels = Infinity,
   ) {
     this.bounds = bounds;
-    this.scale = fogCanvasScale(bounds, wantedScale, maxSide);
+    this.scale = fogCanvasScale(bounds, wantedScale, maxSide, maxPixels);
     this.canvas = getDomHost().createCanvas(undefined, {
       width: Math.max(1, Math.round(bounds.width * this.scale)),
       height: Math.max(1, Math.round(bounds.height * this.scale)),
@@ -63,27 +90,47 @@ export class FogCanvasCompositor {
       this.ctx.globalCompositeOperation = 'source-over';
       this.ctx.globalAlpha = 1;
       this.ctx.fillStyle = FOG_COLOR;
-      drawFogCoverage(this.ctx, coverage.shape, this.bounds, this.scale);
+      drawFogCoverage(this.ctx, coverage.shape, this.bounds, this.scale, this.growth());
       if (preview) this.drawPreview('kind' in preview ? [preview] : preview);
       this.fadeEdges();
       return true;
     } catch {
       return this.coverCanvas();
+    } finally {
+      if (!preview) this.releaseSpread();
     }
+  }
+
+  private releaseSpread(): void {
+    if (!this.spread) return;
+    // Its pixels go now, not when the element is collected
+    this.spread.width = 1;
+    this.spread.height = 1;
+    this.spread = null;
   }
 
   private drawPreview(strokes: readonly FogOperation[]): void {
     for (const stroke of strokes) validateFogOperation(stroke);
     const [only] = strokes;
-    if (only && strokes.length === 1) renderOperation(this.ctx, only, this.bounds, this.scale, only.offsetX ?? 0, only.offsetY ?? 0);
-    else renderOperations(this.ctx, strokes, this.bounds, this.scale);
+    if (only && strokes.length === 1) renderOperation(this.ctx, only, this.bounds, this.scale, only.offsetX ?? 0, only.offsetY ?? 0, this.growth());
+    else renderOperations(this.ctx, strokes, this.bounds, this.scale, this.growth());
+  }
+
+  /** How far the fog grows past its outline, in canvas pixels: as far as a canvas coarser than asked for blurs it. */
+  private growth(): number {
+    return fogCoverGrowth(this.scale, this.wantedScale);
+  }
+
+  /** How far the fog grows past its outline, in world pixels (`fogCoverGrowth`); 0 at the scale asked for. */
+  getGrowth(): number {
+    return this.growth() / this.scale;
   }
 
   /** Fades the edge over `worldPx` map pixels from the next composite on; 0 keeps it hard. */
   setEdgeWidth(worldPx: number, mapArea: () => FogBounds | null = () => null): void {
     this.edgeWidth = worldPx;
     this.mapArea = mapArea;
-    if (worldPx <= 0) this.spread = null;
+    if (worldPx <= 0) this.releaseSpread();
   }
 
   /**
@@ -155,7 +202,7 @@ export class FogCanvasCompositor {
   /** Recreate canvas when map/bounds change. */
   updateBounds(bounds: FogBounds): void {
     this.bounds = bounds;
-    this.scale = fogCanvasScale(bounds, this.wantedScale, this.maxSide);
+    this.scale = fogCanvasScale(bounds, this.wantedScale, this.maxSide, this.maxPixels);
     this.canvas.width = Math.max(1, Math.round(bounds.width * this.scale));
     this.canvas.height = Math.max(1, Math.round(bounds.height * this.scale));
   }
@@ -176,7 +223,7 @@ export class FogCanvasCompositor {
 
   destroy(): void {
     this.reset();
-    this.spread = null;
+    this.releaseSpread();
     this.canvas.width = 1;
     this.canvas.height = 1;
   }
