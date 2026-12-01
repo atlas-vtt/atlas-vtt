@@ -16,8 +16,3 @@ export function isVideoMapPath(name: string): boolean {
 export function videoMimeType(name: string): string {
   return mimeTypeIn('video-map', extensionOf(name)) ?? 'video/mp4';
 }
-
-/** The extension a video map is stored under: its own, lower case. */
-export function videoMapExtension(name: string): string {
-  return extensionOf(name);
-}

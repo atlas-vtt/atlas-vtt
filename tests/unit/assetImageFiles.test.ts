@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assetNameFromFileName, imageExtension, writeAssetImage } from '../../src/app/services/assetImageFiles';
+import { assetNameFromFileName, imageExtension, storedArtExtension, writeAssetImage } from '../../src/app/services/assetImageFiles';
 import { overwriteStoredImage } from '../../src/app/packages/components/asset-manager/token-creator/storedTokenImage';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
 
@@ -19,6 +19,15 @@ describe('stored image files', () => {
     expect(imageExtension(jpeg)).toBe('jpg');
     expect(imageExtension(webp)).toBe('webp');
     expect(imageExtension(image(text('GIF89a'), [64, 1, 200, 0]))).toBe('gif');
+  });
+
+  it('name a video by its container, and an AVIF or HEIF picture as no video', () => {
+    expect(storedArtExtension(image([0x1a, 0x45, 0xdf, 0xa3], u32be(0)))).toBe('webm');
+    expect(storedArtExtension(image(u32be(24), text('ftypisom'), u32be(512)))).toBe('mp4');
+    expect(storedArtExtension(image(u32be(24), text('ftypM4V '), u32be(1)))).toBe('mp4');
+    expect(storedArtExtension(image(u32be(24), text('ftypavif'), u32be(0)))).not.toBe('mp4');
+    expect(storedArtExtension(image(u32be(24), text('ftypheic'), u32be(0)))).not.toBe('mp4');
+    expect(storedArtExtension(png)).toBe('png');
   });
 
   it('keep an imported map in its own format', async () => {
@@ -45,5 +54,9 @@ describe('stored image files', () => {
     expect(await overwriteStoredImage(app, 'atlas-vtt/assets/scan.jpeg', jpeg)).toBe('atlas-vtt/assets/scan.jpeg');
     expect(await overwriteStoredImage(app, 'atlas-vtt/assets/gone.webp', webp)).toBeNull();
     expect(await overwriteStoredImage(app, 'atlas-vtt/assets/map.png', image(text('GIF89a'), [64, 1, 200, 0]))).toBe('atlas-vtt/assets/map.gif');
+    const mp4 = image(u32be(24), text('ftypisom'), u32be(512));
+    expect(await overwriteStoredImage(app, 'atlas-vtt/assets/map.gif', mp4)).toBe('atlas-vtt/assets/map.mp4');
+    files.set('atlas-vtt/assets/clip.M4V', 'old');
+    expect(await overwriteStoredImage(app, 'atlas-vtt/assets/clip.M4V', mp4)).toBe('atlas-vtt/assets/clip.M4V');
   });
 });

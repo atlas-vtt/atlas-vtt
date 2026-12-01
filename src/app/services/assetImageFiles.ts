@@ -21,9 +21,29 @@ export function derivedImageExtension(data: ArrayBuffer): DerivedFormat {
   return imageExtension(data) === 'png' ? 'png' : 'webp';
 }
 
-/** Writes a token or map image into Atlas' shared assets folder under a unique name and returns its path. */
+/** AVIF and HEIF pictures share MP4's boxes: these brands in its `ftyp` box name a picture, not a video. */
+const PICTURE_BRANDS: ReadonlySet<string> = new Set(['avif', 'avis', 'heic', 'heix', 'heim', 'heis', 'hevc', 'hevx', 'mif1', 'msf1']);
+
+/** A WebM's EBML header, or an MP4's (and an M4V's) `ftyp` box: the videos token art and animated maps play. */
+function videoExtension(data: ArrayBuffer): 'webm' | 'mp4' | null {
+  const bytes = new Uint8Array(data, 0, Math.min(12, data.byteLength));
+  if (bytes.length >= 4 && bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3) return 'webm';
+  const ascii = (from: number, to: number): string => String.fromCharCode(...bytes.subarray(from, to));
+  if (bytes.length >= 12 && ascii(4, 8) === 'ftyp' && !PICTURE_BRANDS.has(ascii(8, 12))) return 'mp4';
+  return null;
+}
+
+/**
+ * The extension token art or a map is stored under, read from its bytes: a video's, else an image's (`imageExtension`).
+ * The loaders pick a decoder by the extension, so a kept video under an image's name would never play.
+ */
+export function storedArtExtension(data: ArrayBuffer): ReturnType<typeof imageExtension> | 'webm' | 'mp4' {
+  return videoExtension(data) ?? imageExtension(data);
+}
+
+/** Writes token art or a map (a still, an animated image, a video) into Atlas' shared assets folder under a unique name and returns its path. */
 export async function writeAssetImage(app: App, name: string, data: ArrayBuffer): Promise<string> {
-  return writeAssetFile(app, name, data, imageExtension(data));
+  return writeAssetFile(app, name, data, storedArtExtension(data));
 }
 
 /** What `writeAssetFile` adds to a stored file's name to make it unique: `_<milliseconds>_<base-36 id>`. */
@@ -38,7 +58,7 @@ export function assetNameFromFileName(fileName: string): string {
 }
 
 /** Writes `data` as it is into Atlas' shared assets folder under a unique name with `extension`, and returns its path. */
-export async function writeAssetFile(app: App, name: string, data: ArrayBuffer, extension: string): Promise<string> {
+async function writeAssetFile(app: App, name: string, data: ArrayBuffer, extension: string): Promise<string> {
   if (!app.vault.getAbstractFileByPath(GLOBAL_ASSETS_DIR)) {
     await app.vault.createFolder(GLOBAL_ASSETS_DIR);
   }

@@ -1,5 +1,6 @@
 import { TFile, type App } from 'obsidian';
-import { imageExtension } from '../../../../services/assetImageFiles';
+import { storedArtExtension } from '../../../../services/assetImageFiles';
+import { formatOf } from '../../../../utils/assetFormats';
 import { vaultImageFile } from './vaultImageFile';
 import type { EditTokenInput } from './types';
 
@@ -15,12 +16,13 @@ export async function storedImageFile(app: App, editToken: EditTokenInput): Prom
  * null when it has no image in the vault. A new file would leave the old one in the
  * collection's tokens folder, where the vault check adopts it as a second token;
  * overwriting also updates the token wherever it is placed. A file whose extension does not
- * name the new image's format is renamed first, which references follow like any rename.
+ * name the new art's format (a still replaced by a video) is renamed first, which references
+ * follow like any rename.
  */
 export async function overwriteStoredImage(app: App, imagePath: string | undefined, data: ArrayBuffer): Promise<string | null> {
   const file = imagePath ? app.vault.getAbstractFileByPath(imagePath) : null;
   if (!(file instanceof TFile)) return null;
-  const extension = imageExtension(data);
+  const extension = storedArtExtension(data);
   let target = file;
   if (!sameExtension(file.extension, extension)) {
     const stem = file.path.slice(0, file.path.length - file.extension.length - 1);
@@ -33,7 +35,8 @@ export async function overwriteStoredImage(app: App, imagePath: string | undefin
   return target.path;
 }
 
+/** Whether `existing` names the same format as `wanted`: `jpeg` a JPEG, `m4v` an MP4. */
 function sameExtension(existing: string, wanted: string): boolean {
-  const lower = existing.toLowerCase();
-  return lower === wanted || (wanted === 'jpg' && lower === 'jpeg');
+  const format = formatOf(existing);
+  return format !== undefined && format.mime === formatOf(wanted)?.mime;
 }

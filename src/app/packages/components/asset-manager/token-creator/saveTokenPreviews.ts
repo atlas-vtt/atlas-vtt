@@ -5,8 +5,7 @@ import { requireResolvedBestiary, statblockImportCandidate, statblockLookup, typ
 import { AssetService, type NewAsset } from '../../../../services/AssetService';
 import { AssetThumbnailService } from '../../../../services/AssetThumbnailService';
 import { t } from '../../../../i18n';
-import { discardAssetFiles, writeAssetFile, writeAssetImage } from '../../../../services/assetImageFiles';
-import { videoMapExtension } from '../../../../pixi/mosaicCanvas/video/videoMapFiles';
+import { discardAssetFiles, writeAssetImage } from '../../../../services/assetImageFiles';
 import { takesVideo } from './creatorKeptArt';
 import { prepareSaveImages, type SaveImageContext } from './prepareSaveImages';
 import { saveEditedPreview } from './saveEditedPreview';
@@ -119,7 +118,7 @@ async function savePreviews(options: SaveTokenPreviewsOptions): Promise<number> 
       const { image, thumbnail } = await pending;
       if (options.signal?.aborted) return null;
       const bytes = await image.arrayBuffer();
-      imagePath = video ? await writeAssetFile(app, preview.name, bytes, videoMapExtension(video.name)) : await writeAssetImage(app, preview.name, bytes);
+      imagePath = await writeAssetImage(app, preview.name, bytes);
       // A video without one is left to the background pass: reading it again now would only wait.
       if (thumbnail || !video) thumbnailPath = await thumbnails.tryThumbnailForImage(imagePath, thumbnail);
       const metadata = { collection: destination.id, tags: preview.tags ?? tags, ...(thumbnailPath && { thumbnailPath }) };
