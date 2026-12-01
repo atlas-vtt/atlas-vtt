@@ -2,7 +2,7 @@ import React from 'react';
 import type { CountersBlock } from '../../model/templateTypes';
 import type { ShownCounters } from '../../render/blocks/CountersView';
 import { CountersGrid, type CounterControls } from '../../render/shared/CountersGrid';
-import { withCounterMax, withCounterPressed, withCounterReset } from '../../values/counterValues';
+import { withCounterDetails, withCounterPressed, withCounterReset } from '../../values/counterValues';
 import { CounterResetPicker } from './CounterResetPicker';
 import { usePaneEdit } from './paneEditContext';
 import { usePaneRecoveryContext } from './usePaneRecovery';
@@ -29,7 +29,7 @@ function PaneCounters({ block, shown }: { block: CountersBlock; shown: ShownCoun
       <CounterResetPicker row={row} buttons={recovery.buttons} disabled={!pane.writable}
         onPick={(reset) => void writeCounters(pane, field, (value) => withCounterReset(field, value, index, reset))} />
     ) : undefined,
-    setMax: (index, max) => void writeCounters(pane, field, (value) => withCounterMax(field, value, index, max)),
+    configure: (index, { name, max }) => void writeCounters(pane, field, (value) => withCounterDetails(field, value, index, name, max)),
   };
   const adding = pane.editing?.blockId === block.id && pane.editing.field === field.key;
   const editor = adding ? <CounterInlineEditor block={block} field={field} /> : null;

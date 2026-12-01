@@ -1,8 +1,9 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Minus, Plus, Settings } from 'lucide-react';
 import { t } from '../../../i18n';
 import { LabelTooltip } from '../../../packages/components/primitives/tooltip';
 import type { CounterPress, CounterRow } from '../../values/counterValues';
+import { CounterConfigEditor, type CounterDetails } from './CounterConfigEditor';
 
 /** Above this many uses a cell shows its count with − and + instead of a pip per use. */
 export const MAX_COUNTER_PIPS = 6;
@@ -18,8 +19,8 @@ export interface CounterControls {
   use?: ((index: number, press: CounterPress) => void) | undefined;
   /** What stands under a row's uses: the statblock pane's choice of the rest that gives them back. */
   after?: ((shown: ShownCounter) => React.ReactNode) | undefined;
-  /** Sets the row at `index` of the stored list to this maximum. Unset: no maximum input is drawn. */
-  setMax?: ((index: number, max: number) => void) | undefined;
+  /** Sets a row's name and maximum. Unset: no settings are drawn. */
+  configure?: ((index: number, details: CounterDetails) => void) | undefined;
 }
 
 interface CountersGridProps {
@@ -32,84 +33,6 @@ interface CountersGridProps {
 
 function buttonProps(action: (() => void) | undefined): Pick<React.ButtonHTMLAttributes<HTMLButtonElement>, 'type' | 'disabled' | 'tabIndex' | 'onClick'> {
   return { type: 'button', disabled: !action, tabIndex: action ? undefined : -1, onClick: action };
-}
-
-interface CounterMaxInputProps extends ShownCounter {
-  onCommit: (index: number, max: number) => void;
-  onClose: () => void;
-  onInvalid: () => void;
-  inputRef: React.RefObject<HTMLInputElement | null>;
-}
-
-function CounterMaxInput({ row, index, onCommit, onClose, onInvalid, inputRef }: CounterMaxInputProps): React.JSX.Element {
-  const focused = useRef(false);
-  const skipCommit = useRef(false);
-  const [draft, setDraft] = useState(String(row.max));
-  const [invalid, setInvalid] = useState(false);
-
-  useLayoutEffect(() => {
-    inputRef.current?.focus({ preventScroll: true });
-  }, []);
-
-  useEffect(() => {
-    if (!focused.current) {
-      setDraft(String(row.max));
-      setInvalid(false);
-    }
-  }, [row.max]);
-
-  const commit = (input: HTMLInputElement): void => {
-    const max = input.valueAsNumber;
-    if (!input.validity.valid || !Number.isSafeInteger(max)) {
-      setInvalid(true);
-      onInvalid();
-      return;
-    }
-    setInvalid(false);
-    setDraft(String(max));
-    if (max !== row.max) onCommit(index, max);
-  };
-
-  return (
-    <label className="atlas-sb-counter__max">
-      <span>{t('statblock.counterMaxLabel')}</span>
-      <input
-        ref={inputRef}
-        type="number"
-        className="atlas-sb-counter__max-input"
-        required
-        min={1}
-        max={Number.MAX_SAFE_INTEGER}
-        step={1}
-        value={draft}
-        aria-label={t('statblock.counterMax', { name: row.name })}
-        aria-invalid={invalid || undefined}
-        onFocus={() => { focused.current = true; }}
-        onChange={(event) => {
-          setDraft(event.currentTarget.value);
-          setInvalid(!event.currentTarget.validity.valid || !Number.isSafeInteger(event.currentTarget.valueAsNumber));
-        }}
-        onBlur={(event) => {
-          focused.current = false;
-          if (!skipCommit.current) commit(event.currentTarget);
-          skipCommit.current = false;
-          onClose();
-        }}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter') {
-            event.preventDefault();
-            inputRef.current?.blur();
-          } else if (event.key === 'Escape') {
-            event.preventDefault();
-            skipCommit.current = true;
-            setDraft(String(row.max));
-            setInvalid(false);
-            inputRef.current?.blur();
-          }
-        }}
-      />
-    </label>
-  );
 }
 
 function Pips({ row, index, controls }: ShownCounter & { controls: CounterControls | undefined }): React.JSX.Element {
@@ -160,19 +83,19 @@ function Count({ row, index, controls }: ShownCounter & { controls: CounterContr
 
 function CounterCell({ row, index, controls }: ShownCounter & { controls: CounterControls | undefined }): React.JSX.Element {
   const [configMode, setConfigMode] = useState(false);
-  const [invalidMax, setInvalidMax] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const [invalid, setInvalid] = useState({ name: false, max: false });
+  const editorRef = useRef<HTMLSpanElement>(null);
 
   return (
-    <span className="atlas-sb-counter">
+    <span className={`atlas-sb-counter${configMode ? " atlas-sb-counter__editting" : ""}`}>
       <div className='atlas-sb-counter__header'>
         <span className="atlas-sb-counter__name">{row.name}</span>
-        {controls?.setMax && (
+        {controls?.configure && (
           <button type="button" className="atlas-sb-counter__settings"
             onMouseDown={(event) => { if (configMode) event.preventDefault(); }}
             onClick={() => {
-              if (configMode) inputRef.current?.blur();
-              else setInvalidMax(false);
+              if (configMode) editorRef.current?.querySelector<HTMLInputElement>('input:focus')?.blur();
+              else setInvalid({ name: false, max: false });
               setConfigMode(!configMode);
             }}>
             <Settings />
@@ -185,11 +108,12 @@ function CounterCell({ row, index, controls }: ShownCounter & { controls: Counte
           ? <Count row={row} index={index} controls={controls} />
           : <Pips row={row} index={index} controls={controls} />
       ) : (
-        controls?.setMax && <CounterMaxInput row={row} index={index} onCommit={controls.setMax} inputRef={inputRef}
-          onClose={() => setConfigMode(false)} onInvalid={() => setInvalidMax(true)} />
+        controls?.configure && <CounterConfigEditor row={row} index={index} onCommit={controls.configure} editorRef={editorRef}
+          onClose={() => setConfigMode(false)} onInvalid={setInvalid} />
       )}
 
-      {invalidMax && <span role="alert">{t('statblock.counterMaxInvalid')}</span>}
+      {invalid.name && <span role="alert">{t('common.valueEmpty')}</span>}
+      {invalid.max && <span role="alert">{t('statblock.counterMaxInvalid')}</span>}
       {controls?.after?.({ row, index })}
     </span>
   );

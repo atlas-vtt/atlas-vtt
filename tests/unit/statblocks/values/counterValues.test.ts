@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FieldValue, TemplateField } from '../../../../src/app/statblocks/model/templateTypes';
 import { restoreCounters, restoresRow, type RegainRoll } from '../../../../src/app/statblocks/values/counterRestore';
-import { readCounterRows, shownCounterRows, withCounterAdded, withCounterMax, withCounterReset, withCountersSet, withCounterUsed } from '../../../../src/app/statblocks/values/counterValues';
+import { readCounterRows, shownCounterRows, withCounterAdded, withCounterDetails, withCounterMax, withCounterReset, withCountersSet, withCounterUsed } from '../../../../src/app/statblocks/values/counterValues';
 import { valueMisfit } from '../../../../src/app/statblocks/values/valueFit';
 
 const FIELD: TemplateField = {
@@ -15,6 +15,28 @@ const never: RegainRoll = () => {
 };
 
 describe('a Counters value', () => {
+  it('renames and changes a counter in one update while keeping its other properties', () => {
+    const stored = [{ name: 'Ki', max: 3, used: 2, reset: 'short', colour: 'red' }];
+    expect(withCounterDetails(CHARGES, stored, 0, ' Focus ', 1)).toEqual([
+      { name: 'Focus', max: 1, used: 1, reset: 'short', colour: 'red' },
+    ]);
+    expect(withCounterDetails(CHARGES, stored, 0, ' ', 1)).toBeNull();
+    expect(withCounterDetails(CHARGES, stored, 0, 'Focus', 0)).toBeNull();
+    expect(withCounterMax(CHARGES, [{ name: 'Ki ', max: 3 }], 0, 4)).toEqual([{ name: 'Ki ', max: 4, used: 0 }]);
+  });
+
+  it('keeps two template counters distinct when one is renamed to the other name', () => {
+    const field: TemplateField = { key: 'slots', label: 'Slots', type: 'counters', counterRows: [{ name: 'First', max: 2 }, { name: 'Second', max: 3 }] };
+    const renamed = withCounterDetails(field, undefined, 0, 'Second', 2);
+    expect(shownCounterRows(field, renamed ?? undefined)?.map(({ name, max }) => ({ name, max }))).toEqual([
+      { name: 'Second', max: 2 }, { name: 'Second', max: 3 },
+    ]);
+    const updated = { ...field, counterRows: [{ name: 'First', max: 4 }, { name: 'Second', max: 5 }] };
+    expect(shownCounterRows(updated, renamed ?? undefined)?.map(({ name, max }) => ({ name, max }))).toEqual([
+      { name: 'Second', max: 4 }, { name: 'Second', max: 5 },
+    ]);
+  });
+
   it('adds a named counter after the existing rows, keeping template defaults and note properties', () => {
     expect(withCounterAdded(FIELD, undefined, ' Ki ', 3)).toEqual([
       { name: '1st level', max: 2, used: 0, templateMax: 2 },
