@@ -17,6 +17,7 @@
 
 ## Fixed
 
+- The Sound page's library lights a root or a tag's whole row when you point at it or press it, its count and ⋯ included
 - A very long map no longer shows players its whole fog as black on graphics cards that hold smaller pictures: revealed ground shows, and the fog of such a map is a little softer instead
 - A token with a vision cone sees roofs the way it looks. Roofs showed to its players behind the token and were hidden in front of it
 - A selection box takes a large token as soon as it touches the token's art, and no longer takes a small token it only passes beside
