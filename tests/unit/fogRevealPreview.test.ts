@@ -61,14 +61,15 @@ interface FogView {
 
 describe('what a shape will reveal, before it is committed', () => {
   const views: FogOfWarRenderer[] = [];
-  let composite: MockInstance<FogCanvasCompositor['composite']>;
+  // Every draw of the fog's canvas goes through `compositeIn`, the whole canvas or a part of it.
+  let composite: MockInstance<FogCanvasCompositor['compositeIn']>;
 
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
     // jsdom has no Canvas 2D implementation.
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(new Proxy({}, { get: () => (): void => undefined }) as never);
     vi.spyOn(window, 'matchMedia').mockImplementation(() => ({ matches: false }) as MediaQueryList);
-    composite = vi.spyOn(FogCanvasCompositor.prototype, 'composite');
+    composite = vi.spyOn(FogCanvasCompositor.prototype, 'compositeIn');
   });
 
   afterEach(() => {
@@ -97,7 +98,7 @@ describe('what a shape will reveal, before it is committed', () => {
     const hides = (layers: readonly { layer: unknown; visible: boolean }[]): boolean => layers.some((entry) => entry.layer === washLayer && !entry.visible);
     return {
       store, fog, pointer,
-      strokesOnCanvas: () => composite.mock.calls.map(([, stroke]) => stroke as unknown).filter((stroke) => stroke !== undefined),
+      strokesOnCanvas: () => composite.mock.calls.map(([, , stroke]) => stroke as unknown).filter((stroke) => stroke !== undefined),
       wash: () => ({ shown: washLayer.getLocalBounds().width > 0, hiddenFromPlayers: hides(fog.getPlayerViewLayers()), hiddenFromPictures: hides(fog.getGmViewLayers()) }),
       draw: (name, alt) => {
         const { clicks, moves } = SHAPES[name];
@@ -245,7 +246,7 @@ describe('what a shape will reveal, before it is committed', () => {
     view.store.getState().clearFog();
     expect(composite).toHaveBeenCalled();
     expect(view.strokesOnCanvas()).toEqual([]);
-    expect(composite.mock.lastCall?.[0]).toBe(view.store.getState().objects.fog);
+    expect(composite.mock.lastCall?.[1]).toBe(view.store.getState().objects.fog);
     expect(view.wash().shown).toBe(true);
   });
 });
