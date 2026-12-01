@@ -10,12 +10,14 @@ const around = (side: number): Box => box(500 - side / 2, 500 - side / 2, 500 + 
 
 /**
  * A culler with a clock as a view on screen has one, deciding for a grid of items every 100 px from
- * -4000 to 5000 on both axes; each render reads the camera, as the before-render hook does.
+ * -4000 to 5000 on both axes; each render reads the camera, as the before-render hook does. Its
+ * timers fire `early` ms before they are due, as a browser's may, and the render each asks for
+ * comes `lag` ms after it fired.
  */
-function rig(): {
+function rig({ early = 0, lag = 0 } = {}): {
   culler: ViewCuller;
   view: { camera: Box | null };
-  clock: { t: number; asked: number[]; cancelled: number };
+  clock: { t: number; asked: number[]; cancelled: number; armed: number };
   drawn: () => Set<string>;
   flips: string[];
   render: (camera: Box | null, after?: number) => void;
@@ -23,18 +25,31 @@ function rig(): {
   lays: () => number;
 } {
   const view = { camera: box(0, 0, 1000, 1000) as Box | null };
-  const clock = { t: 0, asked: [] as number[], cancelled: 0 };
+  const clock = { t: 0, asked: [] as number[], cancelled: 0, armed: 0 };
+  /** The timers armed and not fired, by when they fire. */
+  const timers: { at: number; fired: () => void }[] = [];
   const rest: RestClock = {
     now: () => clock.t,
-    renderIn: (ms) => {
-      const due = clock.t + ms;
-      clock.asked.push(due);
+    renderIn: (ms, fired) => {
+      const timer = { at: clock.t + ms - early, fired };
+      clock.armed++;
+      timers.push(timer);
+      clock.asked.push(timer.at + lag);
       return () => {
         clock.cancelled++;
-        const at = clock.asked.indexOf(due);
+        const armed = timers.indexOf(timer);
+        if (armed >= 0) timers.splice(armed, 1);
+        const at = clock.asked.indexOf(timer.at + lag);
         if (at >= 0) clock.asked.splice(at, 1);
       };
     },
+  };
+  /** Fires the timers due by now, in the order they fire. */
+  const fire = (): void => {
+    for (const timer of timers.filter((armed) => armed.at <= clock.t).sort((a, b) => a.at - b.at)) {
+      timers.splice(timers.indexOf(timer), 1);
+      timer.fired();
+    }
   };
   const culler = new ViewCuller(() => ({ camera: view.camera, players: null }), rest);
   const index = new BoxIndex<string>(500);
@@ -58,6 +73,7 @@ function rig(): {
   /** One frame `after` ms on (a frame by default) whose camera is `camera`. */
   const render = (camera: Box | null, after = 16): void => {
     clock.t += after;
+    fire();
     // A render asked for that fell due by now is this one: the scheduler renders once a frame
     clock.asked = clock.asked.filter((due) => due > clock.t);
     view.camera = camera;
@@ -73,6 +89,7 @@ function rig(): {
       render(view.camera, next - clock.t);
     }
     clock.t = end;
+    fire();
   };
   return { culler, view, clock, drawn, flips, render, idle, lays: () => layCount };
 }
@@ -166,6 +183,41 @@ describe('narrowing the drawn area while the view moves, and its margin once it 
     expect(clock.asked).toHaveLength(1);
     idle(REST_MS);
     expect(drawn().size).toBe(itemsIn(around(360)));
+    expect(clock.asked).toEqual([]);
+  });
+
+  it('lays the margin back after a zoom in when the timer fires a fraction early, with the render in its task or a moment later', () => {
+    /** How many of `trials` zooms in left the area tight, or a render asked for, 600 ms on. */
+    const stuck = (trials: number, lagUpTo: number): number => {
+      let seed = 17;
+      const random = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      let count = 0;
+      for (let trial = 0; trial < trials; trial++) {
+        const { render, idle, drawn, clock, culler } = rig({ early: 0.1 + random() * 0.9, lag: random() * lagUpTo });
+        render(around(1000));
+        idle(300);
+        render(around(200));
+        expect(drawn().size).toBe(itemsIn(around(220)));
+        idle(600);
+        if (drawn().size !== itemsIn(around(400)) || clock.asked.length > 0) count++;
+        culler.destroy();
+      }
+      return count;
+    };
+    expect(stuck(120, 1.5)).toBe(0);
+    expect(stuck(40, 0)).toBe(0);
+  });
+
+  it('lays the margin with the one render its timer asked for, though the timer fired a fraction early', () => {
+    const { render, idle, clock, lays } = rig({ early: 0.6 });
+    render(around(1000));
+    idle(300);
+    render(around(200));
+    const armed = clock.armed;
+    const before = lays();
+    idle(600);
+    expect(clock.armed).toBe(armed);
+    expect(lays() - before).toBe(1);
     expect(clock.asked).toEqual([]);
   });
 

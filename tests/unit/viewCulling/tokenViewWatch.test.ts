@@ -1,4 +1,4 @@
-import { Container } from 'pixi.js';
+import { Container, Graphics } from 'pixi.js';
 import { describe, expect, it } from 'vitest';
 import { TokenBoxes } from '../../../src/app/pixi/token-renderer/tokenBoxes';
 import type { TokenGroupContainer } from '../../../src/app/pixi/token-renderer/types';
@@ -14,9 +14,12 @@ function rig(culled: boolean): {
   view: { camera: ShownView['camera'] };
   put(id: string, x: number, y: number): void;
   sprite(id: string): TokenGroupContainer;
+  /** The UI drawn with each token, around its centre, as `TokenUIRenderer` draws it. */
+  uis: Record<string, Container>;
 } {
   const sprites: Record<string, TokenGroupContainer> = {};
-  const boxes = new TokenBoxes({ sprite: (id) => sprites[id] ?? null, ui: () => null });
+  const uis: Record<string, Container> = {};
+  const boxes = new TokenBoxes({ sprite: (id) => sprites[id] ?? null, ui: (id) => uis[id] ?? null });
   const heard: string[] = [];
   boxes.watch((id, shown) => heard.push(`${shown ? 'in' : 'out'}:${id}`));
   const view: { camera: ShownView['camera'] } = { camera: { minX: 0, minY: 0, maxX: 1000, maxY: 1000 } };
@@ -35,6 +38,7 @@ function rig(culled: boolean): {
       else boxes.drawn(id);
     },
     sprite: (id) => sprites[id]!,
+    uis,
   };
 }
 
@@ -106,5 +110,27 @@ describe('hearing a token come into view and leave it', () => {
     s.boxes.clear();
     expect(s.heard.at(-1)).toBe('out:b');
     expect(s.boxes.shows('b')).toBe(false);
+  });
+
+  it('draws a token whose UI comes to reach into the view once it is measured again, and never files one that left the map', () => {
+    const s = rig(true);
+    const name = new Graphics().rect(-20, 30, 40, 10).fill(0xffffff);
+    s.uis.hero = new Container({ children: [name] });
+    s.put('hero', 1700, 500);
+    expect(s.boxes.shows('hero')).toBe(false);
+    // Selected at a far zoom: its name, which keeps its size on screen, reaches 400 world px to either side
+    name.clear().rect(-400, 30, 800, 60).fill(0xffffff);
+    s.boxes.resized('hero');
+    expect(s.boxes.shows('hero')).toBe(true);
+    expect(s.sprite('hero').renderable).toBe(true);
+    expect(s.uis.hero!.renderable).toBe(true);
+    name.clear().rect(-20, 30, 40, 10).fill(0xffffff);
+    s.boxes.resized('hero');
+    expect(s.boxes.shows('hero')).toBe(false);
+    s.boxes.gone('hero');
+    s.heard.length = 0;
+    s.boxes.resized('hero');
+    expect(s.heard).toEqual([]);
+    expect(s.boxes.touching({ minX: 1000, minY: 0, maxX: 3000, maxY: 1000 })).toEqual([]);
   });
 });

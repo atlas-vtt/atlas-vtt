@@ -114,6 +114,8 @@ export class TokenRenderer {
   /** Where each token is drawn with its UI: what a pointer finds, what the view's culler draws, who hears a token come into view. */
   public readonly boxes = new TokenBoxes({ sprite: (id) => this.tokenSprites[id] ?? null, ui: (id) => this.uiManager.getTokenUIs()[id]?.getContainer() ?? null });
   private readonly artDrawn = artFollowsView(this.boxes, (id) => this.tokenSprites[id] ?? null);
+  /** The token the handles last stood on: they show on a token while it is selected alone. */
+  private handled: string | null = null;
   private readonly exit = new TokenExit({
     getTicker: () => this.pixiApp?.ticker ?? null,
     reducedMotion: () => prefersReducedMotion(this.viewport.options?.events?.domElement ?? activeDocument.body),
@@ -231,7 +233,8 @@ export class TokenRenderer {
     
     // Provide token sprite access to UI manager
     this.uiManager.setTokenSpriteProvider((tokenId: string) => this.tokenSprites[tokenId] || null);
-    this.uiManager.onSelectionUIChange = () => this.selectionOverlayUpdater();
+    this.uiManager.onSelectionUIChange = () => this.handlesShown();
+    this.uiManager.onUIExtentChange = (tokenId) => this.boxes.resized(tokenId);
 
     this.places = new TokenPlaces({
       getTicker: () => this.pixiApp?.ticker ?? null,
@@ -459,7 +462,7 @@ export class TokenRenderer {
         // Show resize handles for all selected tokens
         this.uiManager.getResizeUI()?.showHandles(selectedIds, this.getTokenSprites());
       }
-      this.selectionOverlayUpdater();
+      this.handlesShown();
     });
 
     // Listen for resize end events to re-show rotation handles
@@ -472,7 +475,7 @@ export class TokenRenderer {
         // Show rotation handles for all selected tokens
         this.uiManager.getRotationUI()?.showHandles(selectedIds, this.getTokenSprites());
       }
-      this.selectionOverlayUpdater();
+      this.handlesShown();
     });
 
     window.addEventListener('atlas-token-rotation-ended', this._handleRotationEnded);
@@ -1480,6 +1483,19 @@ export class TokenRenderer {
   /** The resource and condition definitions of the map's collection the tokens are drawn by. */
   public collectionRules(): Pick<TokenCollectionSync, 'resources' | 'conditions'> {
     return this.collectionSync;
+  }
+
+  /**
+   * The handles of a selection stand: the token that gained or lost them is measured with them, then
+   * the selection highlight passes behind them.
+   */
+  private handlesShown(): void {
+    const { selectedIds } = this.store.getState();
+    const handled = selectedIds.length === 1 ? (selectedIds[0] ?? null) : null;
+    if (this.handled) this.boxes.resized(this.handled);
+    if (handled && handled !== this.handled) this.boxes.resized(handled);
+    this.handled = handled;
+    this.selectionOverlayUpdater();
   }
 
   /** Get all token sprites for external systems like SelectionManager. */

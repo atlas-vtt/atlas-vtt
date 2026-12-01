@@ -19,7 +19,8 @@ export interface TokenBoxesDeps {
  * stands with it, kept as its sprite moves (a drag, a glide, a jump). A pointer and a marquee find
  * tokens by it, the view's culler draws or leaves them out by it, and whoever listens hears a
  * token come into view or leave it (`watch`). Tokens are measured when they are drawn anew and
- * only moved after: a move is one step in the index.
+ * when what they draw around themselves changes its size (`resized`), and only moved after: a move
+ * is one step in the index.
  */
 export class TokenBoxes {
   private readonly index = new BoxIndex<string>(CELL);
@@ -37,6 +38,15 @@ export class TokenBoxes {
     if (!extent) return;
     this.extents.set(tokenId, extent);
     this.file(tokenId, extent);
+  }
+
+  /**
+   * What `tokenId` draws around itself may reach elsewhere: its handles came or went, its UI grew or
+   * shrank (a selected token's keeps its size on screen, so it follows the zoom). A token on the map
+   * is measured again; one that left it stays left.
+   */
+  resized(tokenId: string): void {
+    if (this.extents.has(tokenId)) this.drawn(tokenId);
   }
 
   /** `tokenId`'s sprite stands somewhere else now. */

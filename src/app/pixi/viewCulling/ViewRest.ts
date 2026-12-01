@@ -30,16 +30,22 @@ export function nextLay(area: ShownView | null, shown: ShownView, rested: boolea
 /** What a view's rest is measured with: the time, and a render asked for later, which refreshes the culler. */
 export interface RestClock {
   now(): number;
-  /** Asks for a render `ms` from now; returns what cancels it. */
-  renderIn(ms: number): () => void;
+  /**
+   * Calls `fired` `ms` from now and asks for a render right after it; returns what cancels both. A
+   * browser's timer may fire a fraction of a millisecond before `ms` have passed by `now`.
+   */
+  renderIn(ms: number, fired: () => void): () => void;
 }
 
 /** The clock of a view on screen: `requestRender` asks its scheduler for a render. */
 export function restClock(requestRender: () => void): RestClock {
   return {
     now: () => performance.now(),
-    renderIn: (ms) => {
-      const timer = window.setTimeout(requestRender, ms);
+    renderIn: (ms, fired) => {
+      const timer = window.setTimeout(() => {
+        fired();
+        requestRender();
+      }, ms);
       return () => window.clearTimeout(timer);
     },
   };
@@ -52,30 +58,37 @@ const sameBox = (a: ShownView['camera'], b: ShownView['camera']): boolean =>
 export class ViewRest {
   private last: ShownView | null = null;
   private changedAt = -Infinity;
-  /** When the render asked for is due, and what cancels it. */
-  private asked: { due: number; cancel: () => void } | null = null;
+  /** What cancels the render asked for, while its timer has not fired. */
+  private cancel: (() => void) | null = null;
+  /** Whether a timer armed for the view's last change fired with no change since: the view counts as rested, however early the timer was. */
+  private rang = false;
 
   constructor(private readonly clock: RestClock) {}
 
   /** Notes `shown` as read now; whether it has stayed as it is for `REST_MS`. */
   rested(shown: ShownView): boolean {
     const now = this.clock.now();
-    if (!this.last || !sameBox(this.last.camera, shown.camera) || !sameBox(this.last.players, shown.players)) this.changedAt = now;
+    if (!this.last || !sameBox(this.last.camera, shown.camera) || !sameBox(this.last.players, shown.players)) {
+      this.changedAt = now;
+      this.rang = false;
+    }
     this.last = shown;
-    return now - this.changedAt >= REST_MS;
+    return this.rang || now - this.changedAt >= REST_MS;
   }
 
-  /** Asks for a render once the view will have rested, unless one is due still: the culler finds the view at rest there, or asks again. */
+  /** Asks for a render once the view will have rested, unless one is asked for still: the culler finds the view at rest there, or asks again. */
   wake(): void {
-    const now = this.clock.now();
-    if (this.asked && this.asked.due > now) return;
-    const due = this.changedAt + REST_MS;
-    this.asked = { due, cancel: this.clock.renderIn(Math.max(0, due - now)) };
+    if (this.cancel) return;
+    const armedFor = this.changedAt;
+    this.cancel = this.clock.renderIn(Math.max(0, armedFor + REST_MS - this.clock.now()), () => {
+      this.cancel = null;
+      if (this.changedAt === armedFor) this.rang = true;
+    });
   }
 
   /** No render is wanted any more. */
   settle(): void {
-    this.asked?.cancel();
-    this.asked = null;
+    this.cancel?.();
+    this.cancel = null;
   }
 }
