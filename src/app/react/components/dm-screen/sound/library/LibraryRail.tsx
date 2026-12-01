@@ -1,4 +1,4 @@
-import React, { memo, useState } from 'react';
+import React, { memo, useCallback, useState } from 'react';
 import { MoreHorizontal } from 'lucide-react';
 import { t } from '../../../../../i18n';
 import type { SoundKind } from '../../../../../sound/soundTypes';
@@ -14,6 +14,7 @@ import { cn } from '../../../../../../utils/cn';
 import { CutTooltip } from '../CutTooltip';
 import { ConvertingLine } from './ConvertingLine';
 import { DownloadsButton } from './DownloadsButton';
+import { MusicPacksPanel } from './MusicPacksPanel';
 import { MusicPacksButton, StarterPackButton } from './PackOffers';
 import { useContextMenu } from '../../../../root/ContextMenuContext';
 import { useDownloadManager } from './useDownloads';
@@ -173,6 +174,8 @@ function RailRoot({ library, actions, shelves, kind, selected, shown, onRoot, on
   const whole = shown && selected.size === 0;
   const tags = useStagedList(shelves[kind].tags, FIRST_TAGS);
   const problem = problemOf(root, library);
+  const [packsAnchor, setPacksAnchor] = useState<HTMLElement | null>(null);
+  const closePacks = useCallback(() => setPacksAnchor(null), []);
 
   return (
     <section className="atlas-sound-lib__root-block" aria-label={label}>
@@ -188,9 +191,10 @@ function RailRoot({ library, actions, shelves, kind, selected, shown, onRoot, on
             className="atlas-sound-lib__more"
             aria-label={t('audio.library.rootMenu', { name: label })}
             onClick={(event) => {
-              const box = event.currentTarget.getBoundingClientRect();
-              const win = event.currentTarget.ownerDocument.defaultView ?? window;
-              menu.open(rootMenu(library, actions, kind, win, downloads), { x: box.left, y: box.bottom }, { returnFocus: event.currentTarget, label: t('audio.library.rootMenu', { name: label }) });
+              const more = event.currentTarget;
+              const box = more.getBoundingClientRect();
+              const win = more.ownerDocument.defaultView ?? window;
+              menu.open(rootMenu(library, actions, kind, win, downloads, () => setPacksAnchor(more)), { x: box.left, y: box.bottom }, { returnFocus: more, label: t('audio.library.rootMenu', { name: label }) });
             }}
           >
             <MoreHorizontal aria-hidden="true" />
@@ -207,6 +211,7 @@ function RailRoot({ library, actions, shelves, kind, selected, shown, onRoot, on
       <RailTagsWaiting library={library} kind={kind} found={shelves[kind].tags.length} />
       {kind === 'music' && <MusicPacksButton library={library} className="atlas-sound-lib__link" />}
       {kind === 'ambience' && <StarterPackButton library={library} actions={actions} className="atlas-sound-lib__link" />}
+      {packsAnchor && <MusicPacksPanel library={library} anchor={packsAnchor} onClose={closePacks} />}
     </section>
   );
 }

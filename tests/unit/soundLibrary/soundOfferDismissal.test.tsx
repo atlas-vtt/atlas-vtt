@@ -107,6 +107,7 @@ describe('dismissing the Sound page offers', () => {
     await waitFor(() => expect(host.querySelector('.atlas-sound-dl')).not.toBeNull());
 
     await act(async () => within(section('Music')).getByRole('button', { name: t('audio.library.rootMenu', { name: 'Music' }) }).click());
-    expect(screen.getByRole('menuitem', { name: /Get starter music/ }).getAttribute('aria-haspopup')).toBe('menu');
+    await act(async () => screen.getByRole('menuitem', { name: /Get starter music/ }).click());
+    expect(screen.getByRole('dialog', { name: t('audio.library.musicPacks') })).not.toBeNull();
   });
 });

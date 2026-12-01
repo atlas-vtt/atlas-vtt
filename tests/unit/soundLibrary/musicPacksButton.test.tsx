@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { requestUrl } from 'obsidian';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MUSIC_COLLECTIONS, type MusicCollection } from '../../../src/app/soundLibrary/musicPacks';
@@ -19,24 +19,36 @@ function collection(id: MusicCollection['id']): MusicCollection {
   return found;
 }
 const VINDSVEPT = collection('vindsvept');
+const BUCKLEY = collection('scott-buckley');
+const jobsOf = (composer: MusicCollection): string[] => composer.packs.map((pack) => `music-pack:${composer.id}:${pack.id}`);
 
-/** Opens the offer and the composer's submenu, and returns that submenu. */
-async function openComposer(composer: MusicCollection): Promise<HTMLElement> {
-  await act(async () => offer()?.click());
-  await act(async () => fireEvent.keyDown(screen.getByRole('menuitem', { name: composer.credit.name }), { key: 'ArrowRight' }));
-  const menu = screen.getAllByRole('menu').find((each) => within(each).queryByRole('menuitem', { name: /^The (complete|rest of the) collection/ }));
-  if (!menu) throw new Error(`no menu of ${composer.credit.name}`);
-  return menu;
-}
-
-function addPacks(packs: readonly { name: string; tracks: number }[], folder: string): string[] {
-  const paths = packs.flatMap((pack) => Array.from({ length: pack.tracks }, (_, i) => `${folder}/${pack.name}/Instrumental/Track ${i}.opus`));
+function addPacks(packs: readonly { name: string; tracks: number }[], folder: string, tracks?: number): string[] {
+  const paths = packs.flatMap((pack) => Array.from({ length: tracks ?? pack.tracks }, (_, i) => `${folder}/${pack.name}/Instrumental/Track ${i}.opus`));
   for (const path of paths) rig.locations.music.addFile(path);
   return paths;
 }
 
+async function mountWith(paths: string[] = []): Promise<void> {
+  await act(async () => rig.mount(host));
+  if (paths.length > 0) await act(async () => { await rig.library.settle('music', paths); });
+}
+
+async function openPanel(): Promise<HTMLElement> {
+  await waitFor(() => expect(offer()).not.toBeNull());
+  await act(async () => offer()?.click());
+  return screen.getByRole('dialog', { name: 'Get starter music' });
+}
+
+const whole = (panel: HTMLElement): HTMLButtonElement => within(panel).getByRole('button', { name: /^The (complete|rest of the) collection/ });
+const section = (panel: HTMLElement, composer: MusicCollection): HTMLElement => within(panel).getByRole('region', { name: composer.credit.name });
+const toggle = (panel: HTMLElement, composer: MusicCollection): HTMLButtonElement => within(section(panel, composer)).getByRole('button', { name: new RegExp(`^${composer.credit.name}`) });
+const packNames = (panel: HTMLElement, composer: MusicCollection): string[] => within(section(panel, composer)).queryAllByRole('listitem').map((item) => within(item).getByRole('button').querySelector('.atlas-sound-packs__label')?.textContent ?? '');
+const packRow = (panel: HTMLElement, composer: MusicCollection, name: string): HTMLButtonElement => within(section(panel, composer)).getByRole('button', { name: new RegExp(`^${name}`) });
+
 beforeEach(async () => {
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  // Never answered: every job stays on its way.
+  vi.mocked(requestUrl).mockImplementation(() => new Promise(() => undefined) as ReturnType<typeof requestUrl>);
   rig = await libraryRig({ local: { music: '/m', ambience: '/a' } });
   rig.locations.music.addFile('Theme.ogg');
   host = document.body.createDiv({ cls: 'workspace-leaf mod-active' });
@@ -48,71 +60,94 @@ afterEach(() => {
   vi.mocked(requestUrl).mockReset();
 });
 
-describe('the music pack offer', () => {
-  it('stands under the music root and offers one submenu per composer', async () => {
-    await act(async () => rig.mount(host));
-    await waitFor(() => expect(offer()).not.toBeNull());
+describe('the music pack panel', () => {
+  it('opens from the offer under the music root with every composer whole on top, then each composer\'s section folded out', async () => {
+    await mountWith();
     expect(offer()?.closest('[aria-label="Music"]')).not.toBeNull();
-    await act(async () => offer()?.click());
-    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Vindsvept', 'Scott Buckley']);
+    const panel = await openPanel();
+    // Both composers together, with how long they play, from the catalogue's seconds.
+    expect(whole(panel).textContent).toBe('The complete collection46 hours of free fantasy and sci-fi music599 tracks · 2 GB');
+    expect(within(panel).getAllByRole('region').map((each) => each.getAttribute('aria-label'))).toEqual(['Vindsvept', 'Scott Buckley']);
+    expect(toggle(panel, VINDSVEPT).textContent).toBe('Vindsvept28 hours of free fantasy music');
+    expect(toggle(panel, BUCKLEY).textContent).toBe('Scott Buckley18 hours of free fantasy and sci-fi music');
+    expect(within(section(panel, VINDSVEPT)).getByRole('button', { name: 'Get all of Vindsvept' }).textContent).toBe('365 tracks · 1.2 GB');
+    expect(within(section(panel, BUCKLEY)).getByRole('button', { name: 'Get all of Scott Buckley' }).textContent).toBe('234 tracks · 779 MB');
+    expect(packNames(panel, VINDSVEPT)).toEqual(VINDSVEPT.packs.map((pack) => pack.name));
+    expect(packNames(panel, BUCKLEY)).toEqual(BUCKLEY.packs.map((pack) => pack.name));
   });
 
-  it.each([
-    ['vindsvept', '28 hours of free fantasy music365 tracks · 1.2 GB'],
-    ['scott-buckley', '18 hours of free fantasy and sci-fi music234 tracks · 779 MB'],
-  ] as const)('lists every pack of %s with its size, all of them first', async (id, whole) => {
-    const composer = collection(id);
-    await act(async () => rig.mount(host));
-    await waitFor(() => expect(offer()).not.toBeNull());
-    const items = within(await openComposer(composer)).getAllByRole('menuitem').map((item) => item.textContent ?? '');
-    // The whole collection leads, with how long it plays, from the catalogue's seconds.
-    expect(items[0]).toBe(`The complete collection${whole}`);
-    // A pack not yet there is a plain row, not a checkbox: choosing it downloads it.
-    expect(items.slice(1).map((item) => item.replace(/[\d,]+ tracks? · [\d,]+ MB$/, ''))).toEqual(composer.packs.map((pack) => pack.name));
-    expect(screen.queryAllByRole('menuitemcheckbox')).toEqual([]);
+  it('folds a composer\'s packs away and back, leaving the other composer\'s', async () => {
+    await mountWith();
+    const panel = await openPanel();
+    await act(async () => toggle(panel, VINDSVEPT).click());
+    expect(toggle(panel, VINDSVEPT).getAttribute('aria-expanded')).toBe('false');
+    expect(packNames(panel, VINDSVEPT)).toEqual([]);
+    expect(packNames(panel, BUCKLEY)).toHaveLength(BUCKLEY.packs.length);
+    await act(async () => toggle(panel, VINDSVEPT).click());
+    expect(packNames(panel, VINDSVEPT)).toHaveLength(VINDSVEPT.packs.length);
   });
 
-  it('marks a pack that lies in its composer\'s folder already, and leaves only once every composer\'s packs do', async () => {
-    const [first] = VINDSVEPT.packs;
+  it('fetches every missing or partial pack of both composers from the top row, and leaves the packs that are there', async () => {
+    const [first, second] = VINDSVEPT.packs;
+    if (!first || !second) throw new Error('no packs');
+    await mountWith([...addPacks([first], VINDSVEPT.folder), ...addPacks([second], VINDSVEPT.folder, 3)]);
+    const panel = await openPanel();
+    expect(whole(panel).textContent).toMatch(/^The rest of the collection/);
+    expect(packRow(panel, VINDSVEPT, second.name).textContent).toContain(`Get the rest · 3 of ${second.tracks}`);
+    await act(async () => whole(panel).click());
+    const manager = DownloadManager.forApp(rig.app);
+    expect(manager.jobs().map((job) => job.id)).toEqual([...jobsOf(VINDSVEPT).slice(1), ...jobsOf(BUCKLEY)]);
+    // All of it on its way: nothing is left for the top row to start.
+    expect(whole(panel).disabled).toBe(true);
+    expect(packRow(panel, VINDSVEPT, second.name).disabled).toBe(true);
+    expect(packRow(panel, VINDSVEPT, second.name).textContent).toContain('0%');
+    expect(packRow(panel, BUCKLEY, BUCKLEY.packs[0]?.name ?? '').textContent).toContain('Queued');
+  });
+
+  it('fetches only its own composer\'s packs from a section', async () => {
+    await mountWith();
+    const panel = await openPanel();
+    await act(async () => within(section(panel, BUCKLEY)).getByRole('button', { name: 'Get all of Scott Buckley' }).click());
+    expect(DownloadManager.forApp(rig.app).jobs().map((job) => job.id)).toEqual(jobsOf(BUCKLEY));
+    expect(within(section(panel, VINDSVEPT)).getByRole('button', { name: 'Get all of Vindsvept' }).disabled).toBe(false);
+  });
+
+  it('fetches one pack from its row', async () => {
+    const [first] = BUCKLEY.packs;
     if (!first) throw new Error('no packs');
-    const firstPaths = addPacks([first], VINDSVEPT.folder);
-    await act(async () => rig.mount(host));
-    await act(async () => { await rig.library.settle('music', firstPaths); });
-    await waitFor(() => expect(offer()).not.toBeNull());
-    const menu = await openComposer(VINDSVEPT);
-    expect(within(menu).getByRole('menuitemcheckbox', { name: new RegExp(first.name) }).getAttribute('aria-checked')).toBe('true');
+    await mountWith();
+    const panel = await openPanel();
+    await act(async () => packRow(panel, BUCKLEY, first.name).click());
+    expect(DownloadManager.forApp(rig.app).jobs().map((job) => job.id)).toEqual([`music-pack:scott-buckley:${first.id}`]);
+    expect(within(section(panel, BUCKLEY)).getByRole('button', { name: 'Get the rest of Scott Buckley' })).not.toBeNull();
+  });
 
-    const vindsvept = addPacks(VINDSVEPT.packs, VINDSVEPT.folder);
-    await act(async () => { await rig.library.settle('music', vindsvept); });
-    // One composer whole is not all: the offer stays for the other.
-    expect(offer()).not.toBeNull();
-    const others = MUSIC_COLLECTIONS.filter((each) => each !== VINDSVEPT).flatMap((each) => addPacks(each.packs, each.folder));
-    await act(async () => { await rig.library.settle('music', others); });
+  it('ticks a composer whose packs are all there, offers the rest of the collection, and leaves only once every composer\'s packs are there', async () => {
+    await mountWith(addPacks(VINDSVEPT.packs, VINDSVEPT.folder));
+    const panel = await openPanel();
+    const done = within(section(panel, VINDSVEPT)).getByRole('button', { name: 'All of Vindsvept is downloaded' });
+    expect(done.disabled).toBe(true);
+    for (const pack of VINDSVEPT.packs) {
+      expect(packRow(panel, VINDSVEPT, pack.name).disabled).toBe(true);
+      expect(within(packRow(panel, VINDSVEPT, pack.name)).getByRole('img', { name: 'Downloaded' })).not.toBeNull();
+    }
+    expect(within(section(panel, BUCKLEY)).queryAllByRole('img', { name: 'Downloaded' })).toEqual([]);
+    expect(whole(panel).textContent).toBe('The rest of the collection18 hours of free fantasy and sci-fi music234 tracks · 779 MB');
+
+    await act(async () => { await rig.library.settle('music', addPacks(BUCKLEY.packs, BUCKLEY.folder)); });
     await waitFor(() => expect(offer()).toBeNull());
   });
 
-  it('shows a pack on its way or partly there instead of starting it twice, and the rest of the collection queues one job per missing pack', async () => {
-    const [first, second] = VINDSVEPT.packs;
-    if (!first || !second) throw new Error('no packs');
-    // Never answered: every job stays on its way.
-    vi.mocked(requestUrl).mockImplementation(() => new Promise(() => undefined) as ReturnType<typeof requestUrl>);
-    const paths = Array.from({ length: 3 }, (_, i) => `${VINDSVEPT.folder}/${second.name}/Instrumental/Track ${i}.opus`);
-    for (const file of paths) rig.locations.music.addFile(file);
-    await act(async () => rig.mount(host));
-    await act(async () => { await rig.library.settle('music', paths); });
-    await waitFor(() => expect(offer()).not.toBeNull());
-    let menu = await openComposer(VINDSVEPT);
-    expect(within(menu).getByRole('menuitem', { name: new RegExp(second.name) }).textContent).toContain(`Get the rest · 3 of ${second.tracks}`);
-    await act(async () => within(menu).getByRole('menuitem', { name: new RegExp(`^${first.name}`) }).click());
-    const manager = DownloadManager.forApp(rig.app);
-    expect(manager.job(`music-pack:vindsvept:${first.id}`)?.state).toBe('downloading');
-
-    menu = await openComposer(VINDSVEPT);
-    const row = within(menu).getByRole('menuitem', { name: new RegExp(`^${first.name}`) });
-    expect(row.getAttribute('aria-disabled') ?? row.getAttribute('data-disabled')).not.toBeNull();
-    expect(row.textContent).toContain('0%');
-    await act(async () => within(menu).getByRole('menuitem', { name: /^The rest of the collection/ }).click());
-    expect(manager.jobs().map((job) => job.id)).toEqual(VINDSVEPT.packs.map((pack) => `music-pack:vindsvept:${pack.id}`));
-    expect(manager.jobs().slice(1).every((job) => job.state === 'queued')).toBe(true);
+  it('opens from the music root\'s ⋯ menu, where the whole collection is ticked once every pack is there', async () => {
+    await mountWith([...addPacks(VINDSVEPT.packs, VINDSVEPT.folder), ...addPacks(BUCKLEY.packs, BUCKLEY.folder)]);
+    const music = host.querySelector<HTMLElement>('[aria-label="Music"]');
+    if (!music) throw new Error('no music root');
+    await act(async () => within(music).getByRole('button', { name: 'Options of Music' }).click());
+    await act(async () => screen.getByRole('menuitem', { name: /Get starter music/ }).click());
+    const panel = screen.getByRole('dialog', { name: 'Get starter music' });
+    expect(whole(panel).textContent).toBe('The complete collection46 hours of free fantasy and sci-fi music599 tracks · 2 GB');
+    expect(within(whole(panel)).getByRole('img', { name: 'Downloaded' })).not.toBeNull();
+    expect(whole(panel).disabled).toBe(true);
+    expect(within(section(panel, BUCKLEY)).getByRole('button', { name: 'All of Scott Buckley is downloaded' }).disabled).toBe(true);
   });
 });

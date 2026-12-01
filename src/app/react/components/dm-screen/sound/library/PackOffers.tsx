@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { t } from '../../../../../i18n';
 import { isActive } from '../../../../../downloads/downloadTypes';
@@ -8,8 +8,8 @@ import type { SoundLibrary } from '../../../../../soundLibrary/SoundLibrary';
 import { hasStarterPack, mayInstallStarterPack, STARTER_BYTES, STARTER_SOUND_COUNT } from '../../../../../soundLibrary/starterPack';
 import { cn } from '../../../../../../utils/cn';
 import { CutTooltip } from '../CutTooltip';
-import { useContextMenu } from '../../../../root/ContextMenuContext';
-import { activeLabel, AMBIENCE_OFFER, MUSIC_OFFER, musicCollectionsMenu, queueStarterAmbience, STARTER_JOB } from './packDownloads';
+import { MusicPacksPanel } from './MusicPacksPanel';
+import { activeLabel, AMBIENCE_OFFER, MUSIC_OFFER, queueStarterAmbience, STARTER_JOB } from './packDownloads';
 import { useDownloadJob, useDownloadManager, useOfferDismissal } from './useDownloads';
 import { useLibraryVersion } from './useLibrary';
 import type { LibraryActions } from './useLibraryActions';
@@ -90,11 +90,11 @@ function allMusicPacksThere(library: SoundLibrary): boolean | null {
   return all;
 }
 
-/** Offers the starter music packs until every one of every composer lies in the music folder or the GM dismisses it. */
+/** Offers the starter music packs until every one of every composer lies in the music folder or the GM dismisses it; a press opens their panel. */
 export function MusicPacksButton({ library, className }: { library: SoundLibrary; className: string }): React.JSX.Element | null {
   useLibraryVersion(library);
-  const manager = useDownloadManager();
-  const menu = useContextMenu();
+  const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
+  const close = useCallback(() => setAnchor(null), []);
   const { dismissed, dismiss } = useOfferDismissal(MUSIC_OFFER, t('audio.music'));
   if (dismissed || allMusicPacksThere(library) !== false || !mayInstallMusicPacks(library)) return null;
   return (
@@ -102,14 +102,16 @@ export function MusicPacksButton({ library, className }: { library: SoundLibrary
       <button
         type="button"
         className={cn('atlas-sound-lib__starter', className)}
-        aria-haspopup="menu"
+        aria-haspopup="dialog"
+        aria-expanded={anchor !== null}
         onClick={(event) => {
-          const box = event.currentTarget.getBoundingClientRect();
-          menu.open(musicCollectionsMenu(manager, library), { x: box.left, y: box.bottom }, { returnFocus: event.currentTarget, label: t('audio.library.musicPacks') });
+          const target = event.currentTarget;
+          setAnchor((open) => (open ? null : target));
         }}
       >
         <OfferLabel>{t('audio.library.musicPacks')}</OfferLabel>
       </button>
+      {anchor && <MusicPacksPanel library={library} anchor={anchor} onClose={close} />}
     </Offer>
   );
 }
