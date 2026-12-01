@@ -127,12 +127,27 @@ function heldRows(field: Pick<TemplateField, 'counterRows'>, value: FieldValue |
   const own = readCounterRows(value);
   if (!own || !Array.isArray(value)) return null;
   const heldByName = (preset: CounterRow): boolean => own.some((row) => sameRowName(row, preset));
+  const matched = new Map<number, number>();
+  const claimed = new Set<number>();
+  const claim = (row: number, preset: number): void => { matched.set(row, preset); claimed.add(preset); };
+  own.forEach((row, index) => {
+    const preset = presets[index];
+    if (preset && sameRowName(row, preset)) claim(index, index);
+  });
+  own.forEach((row, index) => {
+    if (matched.has(index)) return;
+    const preset = presets.findIndex((each, at) => !claimed.has(at) && sameRowName(row, each));
+    if (preset >= 0) claim(index, preset);
+  });
+  own.forEach((_row, index) => {
+    if (!matched.has(index) && presets[index] && !claimed.has(index)) claim(index, index);
+  });
   const held = own.map((row, index): HeldRow => {
-    const atPlace = presets[index];
-    const preset = presets.find((each) => sameRowName(row, each)) ?? (atPlace && !heldByName(atPlace) ? atPlace : undefined);
+    const presetIndex = matched.get(index);
+    const preset = presetIndex === undefined ? undefined : presets[presetIndex];
     return { row: preset && takesTemplateMax(value[index], row) ? atTemplateMax(row, preset) : row, preset };
   });
-  const gained = presets.filter((preset, index) => isDrawnCounter(preset) && !heldByName(preset) && held[index]?.preset !== preset);
+  const gained = presets.filter((preset, index) => isDrawnCounter(preset) && !heldByName(preset) && !claimed.has(index));
   return [...held, ...gained.map(fromTemplate)];
 }
 
@@ -193,6 +208,22 @@ export function withCounterUsed(field: Pick<TemplateField, 'counterRows'>, value
   return changedRows(field, value, (each, at) => (at === index ? { ...each, used: next } : each));
 }
 
+/** Sets a row's name and maximum, clamping its spent uses to the new maximum. */
+export function withCounterDetails(field: Pick<TemplateField, 'counterRows'>, value: FieldValue | undefined, index: number, name: string, max: number): FieldValue | null {
+  const rows = shownCounterRows(field, value);
+  const row = rows?.[index];
+  if (!row || (!name.trim() && name !== row.name) || !Number.isSafeInteger(max) || max < 1) return null;
+  const trimmed = name === row.name ? row.name : name.trim();
+  if (trimmed === row.name && max === row.max) return null;
+  return changedRows(field, value, (each, at) => (at === index ? { ...each, name: trimmed, max, used: Math.min(each.used, max) } : each));
+}
+
+/** Sets a row's per-character maximum (at least one), clamping its spent uses to the new maximum. */
+export function withCounterMax(field: Pick<TemplateField, 'counterRows'>, value: FieldValue | undefined, index: number, max: number): FieldValue | null {
+  const row = shownCounterRows(field, value)?.[index];
+  return row ? withCounterDetails(field, value, index, row.name, max) : null;
+}
+
 /** A press on a row's controls: the pip at `pip` (left ones first), or − and + (`step`: the change of the uses left). */
 export type CounterPress = { pip: number } | { step: 1 | -1 };
 
@@ -210,16 +241,6 @@ function usedAfterPress(row: CounterRow, press: CounterPress): number {
 export function withCounterPressed(field: Pick<TemplateField, 'counterRows'>, value: FieldValue | undefined, index: number, press: CounterPress): FieldValue | null {
   const row = shownCounterRows(field, value)?.[index];
   return row ? withCounterUsed(field, value, index, usedAfterPress(row, press)) : null;
-}
-
-/** Sets a row's per-character maximum (at least one), clamping its spent uses to the new maximum. */
-export function withCounterMax(field: Pick<TemplateField, 'counterRows'>, value: FieldValue | undefined, index: number, max: number): FieldValue | null {
-  const rows = shownCounterRows(field, value);
-  const row = rows?.[index];
-  if (!row || !Number.isSafeInteger(max) || max < 1) return null;
-  const next = max;
-  if (next === row.max) return null;
-  return changedRows(field, value, (each, at) => (at === index ? { ...each, max: next, used: Math.min(each.used, next) } : each));
 }
 
 /**

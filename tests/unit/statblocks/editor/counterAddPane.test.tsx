@@ -54,7 +54,7 @@ describe('adding a counter in the statblock pane', () => {
     const block = blockOf(result.container, 'counter1');
     const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Charges' });
     fireEvent.click(button);
-    const input = screen.getByRole('textbox', { name: 'Counter name' });
+    const input = screen.getByRole('textbox', { name: 'Name' });
     const grid = block.querySelector('.atlas-sb-counters__cells');
     expect(grid?.contains(input)).toBe(true);
     expect(grid?.contains(button)).toBe(false);
@@ -64,18 +64,18 @@ describe('adding a counter in the statblock pane', () => {
 
   it('adds the first counter to an empty field', async () => {
     const { writer } = await pane();
-    fireEvent.click(screen.getByRole('button', { name: 'Add a row, like Ki' }));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Counter name' }), { target: { value: 'Luck' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Charges' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: 'Luck' } });
     expect(screen.getByRole<HTMLInputElement>('spinbutton', { name: 'Max' }).value).toBe('1');
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save' })); });
+    await act(async () => { fireEvent.keyDown(screen.getByRole('textbox', { name: 'Name' }), { key: 'Enter' }); });
     expect(writer.patches()).toEqual([{ op: 'set', path: ['charges'], base: undefined, next: [{ name: 'Luck', max: 1, used: 0 }] }]);
   });
 
   it('keeps existing counters visible and does not save when cancelled', async () => {
     const { writer } = await pane({ charges: [{ name: 'Ki', max: 2, used: 1 }] });
-    fireEvent.click(screen.getByRole('button', { name: 'Add a row, like Ki' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Charges' }));
     expect(screen.getByText('Ki')).toBeTruthy();
-    const input = screen.getByRole('textbox', { name: 'Counter name' });
+    const input = screen.getByRole('textbox', { name: 'Name' });
     fireEvent.change(input, { target: { value: 'Luck' } });
     fireEvent.keyDown(input, { key: 'Escape' });
     expect(writer.patches()).toEqual([]);
@@ -84,8 +84,8 @@ describe('adding a counter in the statblock pane', () => {
   it('appends a counter without changing existing counters', async () => {
     const existing = [{ name: 'Ki', max: 2, used: 1, colour: 'red' }];
     const { writer } = await pane({ charges: existing });
-    fireEvent.click(screen.getByRole('button', { name: 'Add a row, like Ki' }));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Counter name' }), { target: { value: 'Luck' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Charges' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: 'Luck' } });
     const max = screen.getByRole('spinbutton', { name: 'Max' });
     fireEvent.change(max, { target: { value: '3' } });
     await act(async () => { fireEvent.keyDown(max, { key: 'Enter' }); });
@@ -97,11 +97,11 @@ describe('adding a counter in the statblock pane', () => {
 
   it('does not save an invalid maximum', async () => {
     const { writer } = await pane();
-    fireEvent.click(screen.getByRole('button', { name: 'Add a row, like Ki' }));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Counter name' }), { target: { value: 'Luck' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Charges' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: 'Luck' } });
     const max = screen.getByRole('spinbutton', { name: 'Max' });
     fireEvent.change(max, { target: { value: '0' } });
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save' })); });
+    await act(async () => { fireEvent.keyDown(max, { key: 'Enter' }); });
     expect(max.getAttribute('aria-invalid')).toBe('true');
     expect(screen.getByRole('alert').textContent).toBe('Enter a whole number of at least 1.');
     expect(writer.patches()).toEqual([]);
@@ -109,13 +109,13 @@ describe('adding a counter in the statblock pane', () => {
 
   it('saves on leaving the editor and builds the next addition on that write', async () => {
     const { writer } = await pane();
-    fireEvent.click(screen.getByRole('button', { name: 'Add a row, like Ki' }));
-    const first = screen.getByRole('textbox', { name: 'Counter name' });
+    fireEvent.click(screen.getByRole('button', { name: 'Charges' }));
+    const first = screen.getByRole('textbox', { name: 'Name' });
     fireEvent.change(first, { target: { value: 'Luck' } });
     await act(async () => { fireEvent.blur(first, { relatedTarget: document.body }); });
-    fireEvent.click(screen.getByRole('button', { name: 'Add a row, like Ki' }));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Counter name' }), { target: { value: 'Ki' } });
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save' })); });
+    fireEvent.click(screen.getByRole('button', { name: 'Charges' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: 'Ki' } });
+    await act(async () => { fireEvent.keyDown(screen.getByRole('textbox', { name: 'Name' }), { key: 'Enter' }); });
     const firstRow = { name: 'Luck', max: 1, used: 0 };
     expect(writer.patches()).toEqual([
       { op: 'set', path: ['charges'], base: undefined, next: [firstRow] },
@@ -125,6 +125,6 @@ describe('adding a counter in the statblock pane', () => {
 
   it('does not offer to add over a malformed counters value', async () => {
     await pane({ charges: 'invalid' });
-    expect(screen.queryByRole('button', { name: 'Add a row, like Ki' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Charges' })).toBeNull();
   });
 });

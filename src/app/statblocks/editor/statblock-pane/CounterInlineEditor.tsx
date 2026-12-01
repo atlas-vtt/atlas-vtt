@@ -71,13 +71,13 @@ export function CounterInlineEditor({ block, field }: { block: CountersBlock; fi
           finish();
         }
       }}>
-      <label>
+      <label className="atlas-sb-counter__name">
         <span>{t('statblock.counterName')}</span>
-        <input ref={nameInput} className="atlas-sb-counter__max-input" value={name} aria-invalid={invalid && !name.trim() ? true : undefined}
+        <input ref={nameInput} className="atlas-sb-counter__name-input" value={name} aria-invalid={invalid && !name.trim() ? true : undefined}
           onChange={(event) => { const value = event.currentTarget.value; draft.current.name = value; setName(value); }} />
         {invalid && !name.trim() && <span role="alert">{t('common.valueEmpty')}</span>}
       </label>
-      <label>
+      <label className="atlas-sb-counter__max">
         <span>{t('statblock.counterMaxLabel')}</span>
         <input type="number" className="atlas-sb-counter__max-input" min={1} max={Number.MAX_SAFE_INTEGER} step={1} value={max}
           aria-invalid={invalid && (!max.trim() || !Number.isSafeInteger(Number(max)) || Number(max) < 1) ? true : undefined}

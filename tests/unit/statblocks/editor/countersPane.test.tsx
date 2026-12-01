@@ -145,6 +145,44 @@ describe('Counters in the statblock pane', () => {
     expect(within(block(harness)).queryByRole('spinbutton', { name: 'Maximum uses for 1st level' })).toBeNull();
   });
 
+  it('edits the name and maximum together without closing between the inputs', async () => {
+      const slots = [{ name: '1st level', max: 2, used: 1, reset: 'long', colour: 'red' }];
+      const harness = await pane({ slots });
+      await configure(harness, '1st level');
+      const row = within(block(harness));
+      const max = row.getByRole<HTMLInputElement>('spinbutton', { name: 'Maximum uses for 1st level' });
+      const name = row.getByRole<HTMLInputElement>('textbox', { name: 'Name' });
+      fireEvent.change(max, { target: { value: '4' } });
+      await act(async () => { name.focus(); });
+      expect(row.getByRole('spinbutton', { name: 'Maximum uses for 1st level' })).toBeTruthy();
+      expect(harness.writer.patches()).toEqual([]);
+      fireEvent.change(name, { target: { value: 'Focus' } });
+      await act(async () => { fireEvent.keyDown(name, { key: 'Enter' }); });
+      expect(harness.writer.patches()).toEqual([{
+        op: 'set', path: ['slots'], base: slots,
+        next: [{ name: 'Focus', max: 4, used: 1, reset: 'long', colour: 'red' }, { name: '2nd level', max: 1, used: 0, templateMax: 1 }],
+      }]);
+  });
+
+  it('cancels a name change with Escape and reports an empty name on leaving', async () => {
+      const harness = await pane({});
+      const row = within(block(harness));
+      await configure(harness, '1st level');
+      let name = row.getByRole<HTMLInputElement>('textbox', { name: 'Name' });
+      await act(async () => { name.focus(); });
+      fireEvent.change(name, { target: { value: 'Focus' } });
+      fireEvent.keyDown(name, { key: 'Escape' });
+      expect(harness.writer.patches()).toEqual([]);
+      expect(row.queryByRole('textbox', { name: 'Name' })).toBeNull();
+      await configure(harness, '1st level');
+      name = row.getByRole<HTMLInputElement>('textbox', { name: 'Name' });
+      await act(async () => { name.focus(); });
+      fireEvent.change(name, { target: { value: ' ' } });
+      fireEvent.blur(name);
+      expect(row.getByRole('alert').textContent).toBe('Value cannot be empty');
+      expect(harness.writer.patches()).toEqual([]);
+  });
+
   it('closes the maximum input when it is left unchanged or invalid', async () => {
     const harness = await pane({});
     const row = within(block(harness));
