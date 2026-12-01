@@ -68,7 +68,7 @@ export const tour = {
   'tour.welcome.slides.sound.chip': 'Sound',
   'tour.welcome.slides.sound.kicker': 'Sound',
   'tour.welcome.slides.sound.title': 'A soundtrack for every scene',
-  'tour.welcome.slides.sound.body': 'Over 28 hours of free music by Vindsvept, ambience, moods and Stream Deck support.',
+  'tour.welcome.slides.sound.body': 'Over 45 hours of free music by Vindsvept and Scott Buckley, ambience, moods and Stream Deck support.',
   'tour.welcome.slides.sound.streamDeck': 'Get the Stream Deck plugin',
   'tour.welcome.slides.players.chip': 'Players',
   'tour.welcome.slides.players.kicker': 'For your players',

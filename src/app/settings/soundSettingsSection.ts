@@ -4,16 +4,10 @@ import { listOutputDevices, type OutputDeviceChoice } from '../sound/engine/outp
 import type { SettingsService } from '../services/SettingsService';
 import { CHANNEL_DB_RANGE, MAX_CROSSFADE_SECONDS, MAX_FADE_SECONDS } from '../services/soundSettings';
 import type { SoundDirector } from '../soundDirector/SoundDirector';
+import { MUSIC_COLLECTIONS, type MusicCollection } from '../soundLibrary/musicPackCatalogue';
 import { addSettingButton } from '../ui/atlasButton';
 import { showNotice } from '../ui/notice';
 import type { AtlasSettingRow, AtlasSettingSection } from './settingSections';
-
-const VINDSVEPT_URL = 'https://vindsvept.se';
-/**
- * The credit a video using the music must carry in its description, in the composer's own wording; his
- * channel's system claims videos whose description lacks it. Pasted content, so never translated.
- */
-const VIDEO_CREDIT = 'Music by Vindsvept – released under CC-BY 4.0. www.youtube.com/Vindsvept';
 
 const DEFAULT_OUTPUT = 'default';
 
@@ -107,6 +101,28 @@ function outputRow(director: SoundDirector): AtlasSettingRow {
   };
 }
 
+/** The credit a composer's music packs ask for, and the way to the composer's site. */
+function creditRow({ credit }: MusicCollection): AtlasSettingRow {
+  const site = new URL(credit.url).host.replace(/^www\./, '');
+  return {
+    name: t('audio.settings.musicCredit', { name: credit.name }),
+    desc: t('audio.settings.musicCreditHint', { name: credit.name }),
+    aliases: ['sound', 'music', 'credits', 'licence', 'license', credit.name.toLowerCase()],
+    render: (setting) => {
+      addSettingButton(setting, {
+        text: t('audio.settings.musicCreditCopy'),
+        onClick: () => {
+          navigator.clipboard.writeText(credit.videoCredit).then(
+            () => showNotice(t('audio.settings.musicCreditCopied')),
+            (error: unknown) => console.error('[Atlas] Could not copy the music credit', error),
+          );
+        },
+      });
+      addSettingButton(setting, { text: t('audio.settings.musicCreditOpen', { site }), onClick: () => { window.open(credit.url); } });
+    },
+  };
+}
+
 /** Levels, fades and following scenes. Shown only while sound is switched on. */
 export function soundSettingsSection(settings: SettingsService, director: SoundDirector): AtlasSettingSection {
   return {
@@ -146,23 +162,7 @@ export function soundSettingsSection(settings: SettingsService, director: SoundD
       levelRow(director, t('audio.ambience'), 'ambienceDb'),
       levelRow(director, t('audio.master'), 'masterDb'),
       outputRow(director),
-      {
-        name: t('audio.settings.musicCredit'),
-        desc: t('audio.settings.musicCreditHint'),
-        aliases: ['sound', 'music', 'credits', 'licence', 'license', 'vindsvept'],
-        render: (setting) => {
-          addSettingButton(setting, {
-            text: t('audio.settings.musicCreditCopy'),
-            onClick: () => {
-              navigator.clipboard.writeText(VIDEO_CREDIT).then(
-                () => showNotice(t('audio.settings.musicCreditCopied')),
-                (error: unknown) => console.error('[Atlas] Could not copy the music credit', error),
-              );
-            },
-          });
-          addSettingButton(setting, { text: t('audio.settings.musicCreditOpen'), onClick: () => { window.open(VINDSVEPT_URL); } });
-        },
-      },
+      ...MUSIC_COLLECTIONS.map(creditRow),
     ],
   };
 }
