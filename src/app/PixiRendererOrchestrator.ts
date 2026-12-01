@@ -49,18 +49,14 @@ import { AnnotationsRenderer } from "./pixi/annotations/AnnotationsRenderer";
 import type { TextSharpnessHost } from "./pixi/TextSharpening";
 import { LightingController } from './pixi/lighting/LightingController';
 import { settingsLightingQuality } from './pixi/lighting/settingsLightingQuality';
-import { createBelowLevelsHost, createRoofHost } from './pixi/lighting/belowLevelsHost';
-import { FloorGhost } from './pixi/levels/FloorGhost';
-import { MapContentsFade } from './pixi/levels/MapContentsFade';
-import { LIGHTING_Z_INDEX } from './pixi/lighting/LightingRenderer';
-import { ROOF_Z_INDEX } from './pixi/lighting/levels/RoofLayer';
-import { prefersReducedMotion } from './utils/motion';
+import { createBelowLevelsHost } from './pixi/lighting/belowLevelsHost';
+import { MapViewLayers } from './pixi/MapViewLayers';
 import { ViewRoofs } from './pixi/roofs/ViewRoofs';
 import { ShownPlaces } from './lighting/shownPlaces';
 import type { SceneFrame } from './pixi/lighting/engine/types';
 import { PictureCapture } from './pixi/picture/PictureCapture';
 import { hiddenFromPictures } from './pixi/picture/picture';
-import { annotationsPicture, fogPicture, lightingPicture, liquidsPicture, mapImagePicture, measuresPicture, pinsPicture, playerFrameOnlyPicture, roofsPicture, screenOverlaysPicture, tokensPicture } from './pixi/picture/viewPictureParts';
+import { annotationsPicture, fogPicture, lightingPicture, mapImagePicture, measuresPicture, pinsPicture, roofsPicture, tokensPicture } from './pixi/picture/viewPictureParts';
 import { AudioTool } from './tools/AudioTool';
 import { openAudioConfigPanel } from './pixi/audio/AudioConfigPanel';
 import { AudioRenderer } from './pixi/audio/AudioRenderer';
@@ -85,12 +81,6 @@ import { imageWorldRect, NO_STRETCH, sameStretch, type MapStretch } from './grid
 import { levelImageOnItsOwn, viewedImagePlacement } from './levels/levelAlignment';
 import { viewedLevelId } from './levels/sceneLevels';
 import { levelObjects } from './levels/levelObjects';
-import { watchMapVideoPlayback } from './pixi/mosaicCanvas/video/watchMapVideoPlayback';
-import type { LiquidLayer } from './pixi/liquids/LiquidLayer';
-import type { MapVideoMode } from './pixi/mosaicCanvas/video/mapVideoPlayback';
-import { createViewLiquids, viewPlayback, type PlayersView, type ViewPlayback } from './pixi/liquids/viewLiquids';
-import { playerWindowStore } from './stores/playerWindowStore';
-import { PlayerWindowService } from './services/PlayerWindowService';
 import { fitZoomRange } from './pixi/fitMapRect';
 import { viewCentreInClient, worldToClient, type ClientPoint } from './pixi/utils/worldToClient';
 import type { Point } from './types/visionTypes';
@@ -128,10 +118,6 @@ export class PixiRendererOrchestrator { // Renamed class
   private levelLinks?: LevelLinkEditor;
   /** The GM's hover label of map features and doors, and a feature's menu; none in a player view. */
   private mapFeatures?: MapFeatureInteraction;
-  /** Water, lava and acid moving over the map image, right above it. */
-  private liquids?: LiquidLayer;
-  /** How the map's animated parts play now (`watchMapVideo`): a measure renderer made later starts with it. */
-  private mapVideoMode: MapVideoMode = 'pause';
   private selectionManager?: SelectionManager; // Add SelectionManager instance
   private selectionBar?: SelectionBarSource;
   private fogRenderer?: FogOfWarRenderer; // Add FogRenderer instance
@@ -176,10 +162,6 @@ export class PixiRendererOrchestrator { // Renamed class
   private zoomFittedStretch: MapStretch = NO_STRETCH;
   /** The alignment panel fits the viewed level's image to the grid (`setLevelImageAlignment`). */
   private alignsLevelImage = false;
-  /** Another floor's map, see-through, while the GM places the floor shown (`showFloorGhost`). */
-  private floorGhost: FloorGhost | null = null;
-  /** What stands on the map, faded while a floor's map image is moved alone (`previewViewedPlacement`). */
-  private mapContentsFade: MapContentsFade | null = null;
   private obsApp: App;
   private eventBus: EventEmitter;
   private activeHoverLinkAnchorEl: HTMLElement | null = null;
@@ -193,10 +175,8 @@ export class PixiRendererOrchestrator { // Renamed class
   private unbindKeyboard: (() => void) | null = null;
   private getViewportPositionHandler: ((e: WindowEventMap['get-viewport-position']) => void) | null = null;
   private eventBusUnsubscribers: Array<() => void> = [];
-  /** Screen-space overlays that exist only for the DM, such as tool previews. */
-  private readonly dmScreenOverlays = new Set<Container>();
-  /** Layers of the map that only the players' frame shows (`addPlayerFrameLayer`). */
-  private readonly playerFrameOnly = new Set<Container>();
+  /** The view's layers apart from the scene's renderers: the liquids, a floor's ghost, the GM's screen overlays, the players' own layers. */
+  private readonly layers: MapViewLayers;
   /** The players' frame and pictures of the scene: each part of the view attaches how it draws them where it is built. */
   readonly pictures = new PictureCapture({
     camera: () => this.pixiAppManager.getViewport(),
@@ -236,8 +216,15 @@ export class PixiRendererOrchestrator { // Renamed class
     this.viewId = viewId;
     this.tokenArt = new TextureCache(obsApp);
     this.audience = new CanvasAudience({ store, eventBus, peeking: () => this.lighting?.peeking() ?? false });
-    this.pictures.attach('screenOverlays', screenOverlaysPicture(this.dmScreenOverlays));
-    this.pictures.attach('playerFrameOnly', playerFrameOnlyPicture(this.playerFrameOnly));
+    this.layers = new MapViewLayers({
+      app: () => this.pixiAppManager.getApp(),
+      viewport: () => this.pixiAppManager.getViewport(),
+      canvas: () => this.pixiAppManager.getCanvasElement(),
+      store,
+      obsApp,
+      pictures: this.pictures,
+      stays: (layer) => layer === this.mapImage?.layer || layer === this.gridSystem?.getGridSprite() || layer === this.fogRenderer?.layer,
+    });
     this.setupEventBusListeners(); // Call this to set up other listeners if any
   }
 
@@ -597,7 +584,7 @@ export class PixiRendererOrchestrator { // Renamed class
 
     // Initialize MeasureRenderer if GridSystem is ready
     if (this.gridSystem) {
-      this.measureRenderer = new MeasureRenderer(viewport, this.store, this.gridSystem, undefined, this.mapPlayback(viewport));
+      this.measureRenderer = new MeasureRenderer(viewport, this.store, this.gridSystem, undefined, this.layers.playback());
       this.wireMeasureRendererProvider();
     }
     
@@ -699,7 +686,7 @@ export class PixiRendererOrchestrator { // Renamed class
     
     // Initialize or update MeasureRenderer if it doesn't exist yet
     if (!this.measureRenderer && this.gridSystem && currentViewport) {
-      this.measureRenderer = new MeasureRenderer(currentViewport, this.store, this.gridSystem, undefined, this.mapPlayback(currentViewport));
+      this.measureRenderer = new MeasureRenderer(currentViewport, this.store, this.gridSystem, undefined, this.layers.playback());
       this.wireMeasureRendererProvider();
     }
     
@@ -718,12 +705,12 @@ export class PixiRendererOrchestrator { // Renamed class
     this.pictures.attach('mapImage', mapImagePicture(mapImage));
     viewport.addChildAt(mapImage.layer, 0);
     mapImage.layer.zIndex = MAP_LAYER_Z.mapImage;
-    this.placeLiquids(viewport, mapImage);
+    this.layers.placeOnMap(mapImage);
     this.gridSystem?.setMapImage(mapImage);
     const stopChanges = mapImage.onChange((change) => this.mapImageChanged(change));
     const stopBackground = MapController.followBackground(this.obsApp, this.store, mapImage);
     const stopStretch = MapController.followStretch(this.store, mapImage, () => this.mapSizeSettled());
-    const stopPlayback = this.watchMapVideo(mapImage);
+    const stopPlayback = this.layers.watchPlayback(mapImage);
     this.stopFollowingMapImage = (): void => {
       stopChanges();
       stopBackground();
@@ -731,34 +718,6 @@ export class PixiRendererOrchestrator { // Renamed class
       stopPlayback();
     };
     this.mapImageChanged('image');
-  }
-
-  /**
-   * Puts the liquid surfaces right above the map image, beneath the grid and everything the
-   * lighting lights after the map. By zIndex: the grid inserts itself right above the map image.
-   */
-  private placeLiquids(viewport: Viewport, mapImage: MosaicCanvas): void {
-    const app = this.pixiAppManager.getApp();
-    if (!app?.renderer || !app.ticker) return;
-    this.liquids ??= createViewLiquids(app, viewport, this.store, settingsLightingQuality(SettingsService.forApp(this.obsApp)), () => this.playersView());
-    this.pictures.attach('liquids', liquidsPicture(this.liquids));
-    this.liquids.container.zIndex = MAP_LAYER_Z.liquids;
-    viewport.addChildAt(this.liquids.container, viewport.getChildIndex(mapImage.layer) + 1);
-  }
-
-  /** How what moves on this view's map by the liquids' rules is played (the effects of measured areas); null before the stage is up. */
-  private mapPlayback(viewport: Viewport): ViewPlayback | null {
-    const app = this.pixiAppManager.getApp();
-    if (!app?.renderer || !app.ticker) return null;
-    return viewPlayback(app, viewport, this.store, settingsLightingQuality(SettingsService.forApp(this.obsApp)), () => this.playersView());
-  }
-
-  /** What the player window shows of this view while it shows it live: what moves only while seen moves for it too. */
-  private playersView(): PlayersView | null {
-    const frame = PlayerWindowService.getInstance()?.liveFrameOf(this.store);
-    if (!frame) return null;
-    const { rect } = frameView(frame);
-    return { view: { left: rect.x, top: rect.y, right: rect.x + rect.width, bottom: rect.y + rect.height }, scale: frame.scale };
   }
 
   /**
@@ -778,35 +737,6 @@ export class PixiRendererOrchestrator { // Renamed class
     };
     follow();
     this.eventBusUnsubscribers.push(settings.onChange(follow));
-  }
-
-  /** Plays the map image's animated map and the liquids on it while someone sees them; returns the function that stops. */
-  private watchMapVideo(mapImage: MosaicCanvas): () => void {
-    const app = this.pixiAppManager.getApp();
-    if (!app?.renderer) return () => undefined;
-    const settings = SettingsService.forApp(this.obsApp);
-    return watchMapVideoPlayback({
-      map: {
-        setVideoMode: (mode): void => {
-          mapImage.setVideoMode(mode);
-          this.liquids?.setMode(mode);
-          // The effects of measured areas move and stand still with the map: one rule for all that moves on it.
-          this.mapVideoMode = mode;
-          this.measureRenderer?.effects.setMode(mode);
-        },
-      },
-      canvas: app.canvas,
-      renderer: app.renderer,
-      scene: {
-        getState: () => this.store.getState(),
-        subscribe: (listener) => this.store.subscribe((state) => state.isMapLoading || !state.mapLoaded, listener),
-      },
-      players: {
-        shown: () => PlayerWindowService.getInstance()?.mirrors(this.store) ?? false,
-        subscribe: (listener) => playerWindowStore.subscribe(listener),
-      },
-      animate: settings ? { get: () => settings.get('animateMaps'), onChange: (listener) => settings.onChange(listener) } : null,
-    });
   }
 
   /** The drawings and texts of the view: what the bar under a selection asks where to stand. Null before the map's layers are built. */
@@ -918,27 +848,7 @@ export class PixiRendererOrchestrator { // Renamed class
    */
   public previewViewedPlacement(placement: MapStretch | null): void {
     this.mapImage?.setStretch(placement ?? viewedImagePlacement(this.store.getState()));
-    if (placement) this.fadeMapContents()?.out();
-    else this.mapContentsFade?.in();
-  }
-
-  private fadeMapContents(): MapContentsFade | null {
-    const viewport = this.viewport;
-    if (!viewport) return null;
-    this.mapContentsFade ??= new MapContentsFade({
-      viewport,
-      // The lighting, the roof and the fog stay: players see through the same stage, and must never see what they hide.
-      keeps: (layer) =>
-        layer === this.mapImage?.layer ||
-        layer === this.floorGhost?.layer ||
-        layer === this.gridSystem?.getGridSprite() ||
-        layer === this.fogRenderer?.layer ||
-        layer.zIndex === LIGHTING_Z_INDEX ||
-        layer.zIndex === ROOF_Z_INDEX,
-      requestRender: () => requestRender(this.app),
-      reducedMotion: () => prefersReducedMotion(this.pixiAppManager.getCanvasElement()),
-    });
-    return this.mapContentsFade;
+    this.layers.fadeContents(placement !== null);
   }
 
   /**
@@ -946,24 +856,7 @@ export class PixiRendererOrchestrator { // Renamed class
    * places that floor; null takes it away.
    */
   public showFloorGhost(levelId: string | null, alpha?: number): void {
-    const viewport = this.viewport;
-    const app = this.pixiAppManager.getApp();
-    if (levelId === null) {
-      this.floorGhost?.show(null);
-      return;
-    }
-    if (!viewport || !app) return;
-    if (!this.floorGhost) {
-      const ghost = this.floorGhost = new FloorGhost({
-        createMapImage: () => createRoofHost(this.obsApp, app, viewport).createMapImage(),
-        viewport,
-        store: this.store,
-        requestRender: () => requestRender(app),
-      });
-      this.pictures.attach('floorGhost', hiddenFromPictures(() => [ghost.layer]));
-    }
-    this.floorGhost.show(levelId);
-    if (alpha !== undefined) this.floorGhost.setAlpha(alpha);
+    this.layers.showFloorGhost(levelId, alpha);
   }
 
   /**
@@ -1003,41 +896,17 @@ export class PixiRendererOrchestrator { // Renamed class
    */
   private followTableMode(on: boolean): void {
     if (on) this.tokenPlacer?.cancel();
-    for (const overlay of this.dmScreenOverlays) overlay.renderable = !on;
+    this.layers.showScreenOverlays(!on);
   }
 
   /** Shows `overlay` above the map in screen space and never in the player view. Returns the function that removes it again. */
   public addDmScreenOverlay(overlay: Container): () => void {
-    this.app.stage.addChild(overlay);
-    this.dmScreenOverlays.add(overlay);
-    if (this.store.getState().tableMode) overlay.renderable = false;
-    return () => {
-      this.dmScreenOverlays.delete(overlay);
-      overlay.parent?.removeChild(overlay);
-    };
+    return this.layers.addScreenOverlay(overlay);
   }
 
-  /**
-   * Puts `layer` into the map (world space, its own `zIndex`) where only the players' frame shows it: the
-   * player window draws it, the GM's canvas and the scene's pictures never do. For what the GM sees
-   * another way already, as the players' measurements Atlas Online draws over the GM's canvas. `changed`
-   * asks for a render while a player window mirrors this view, so it takes what the layer shows now;
-   * `remove` takes it out again.
-   */
+  /** Puts `layer` into the map where only the players' frame shows it (`MapViewLayers.addPlayerFrameLayer`). */
   public addPlayerFrameLayer(layer: Container): { changed(): void; remove(): void } {
-    layer.visible = false;
-    this.pixiAppManager.getViewport()?.addChild(layer);
-    this.playerFrameOnly.add(layer);
-    return {
-      // Only a player window that mirrors this view needs the frame: the GM's own canvas shows nothing of the layer.
-      changed: () => {
-        if (PlayerWindowService.getInstance()?.mirrors(this.store) === true) requestRender(this.pixiAppManager.app);
-      },
-      remove: () => {
-        this.playerFrameOnly.delete(layer);
-        layer.parent?.removeChild(layer);
-      },
-    };
+    return this.layers.addPlayerFrameLayer(layer);
   }
 
   public getGridOptions(): GridOptions | null {
@@ -1314,7 +1183,7 @@ export class PixiRendererOrchestrator { // Renamed class
     this.pictures.attach('measures', measuresPicture(measure, () => this.tokenRenderer));
     const rules = rulesLookup(this.obsApp);
     measure.measurementSettingsProvider = () => mapMeasurementSettings(rules, this.store.getState());
-    measure.effects.setMode(this.mapVideoMode);
+    this.layers.playWithMap(measure.effects);
     // Auras and grouped measurements go with their token as it glides to its place.
     measure.followShown(this.shownPlaces);
     const grid = this.gridSystem;
@@ -1433,12 +1302,8 @@ export class PixiRendererOrchestrator { // Renamed class
     this.hexLinkInteraction?.destroy();
     this.hexLinkRenderer?.destroy();
     this.levelLinks?.destroy();
-    this.mapContentsFade?.destroy();
-    this.mapContentsFade = null;
-    this.floorGhost?.destroy();
-    this.floorGhost = null;
     this.mapFeatures?.destroy();
-    this.liquids?.destroy();
+    this.layers.destroy();
     this.fogRenderer?.destroy(); // Destroy FogRenderer
     this.stopMeasuresFollowingRules?.();
     this.stopMeasuresFollowingHeights?.();
