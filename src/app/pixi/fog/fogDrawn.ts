@@ -1,7 +1,7 @@
 /**
- * What the fog's texture holds, and where on the canvas a new picture of the fog differs from it:
- * the texture takes only that part of the canvas anew (`RectCanvasSource`). A part too small lets
- * the players see through fog the canvas holds, so whatever cannot be placed counts as the whole.
+ * What the fog's canvas holds, and where on it a new picture of the fog can differ: only that part
+ * is drawn anew, and the texture takes that part alone (`RectCanvasSource`). Whatever cannot be
+ * placed counts as the whole.
  */
 import type { FogOperation } from '../../types/fogTypes';
 import { changedCanvasRect, changedFogBox, EVERYWHERE, operationsBox, unitedWorldBox, type CanvasRect, type FogCanvasFrame } from './fogChangedRect';
@@ -14,8 +14,6 @@ export interface DrawnFog {
   /** The stroke under way drawn over it, as its shapes; empty for none. */
   readonly stroke: readonly FogOperation[];
   readonly frame: FogCanvasFrame;
-  /** Whether the canvas is covered in its place, as where the fog cannot be drawn. */
-  readonly covered: boolean;
 }
 
 /** The shapes of a stroke as the canvas is given it: one operation, several, or none. */
@@ -35,12 +33,12 @@ function sameFrame(a: FogCanvasFrame, b: FogCanvasFrame): boolean {
 }
 
 /**
- * Where on the canvas `next` may differ from `held`, the picture the texture holds: around every
- * operation the two do not share and both strokes. The whole canvas where nothing is held, either
- * is covered, or they are of another scene or frame; null where they cannot differ.
+ * Where on the canvas `next` may differ from `held`, the picture the canvas holds: around every
+ * operation the two do not share and both strokes. The whole canvas where what it holds is not
+ * known (null), or they are of another scene or frame; null where they cannot differ.
  */
 export function changedOnCanvas(held: DrawnFog | null, next: DrawnFog): CanvasRect | null {
-  const comparable = held && !held.covered && !next.covered && held.key === next.key && sameFrame(held.frame, next.frame);
+  const comparable = held && held.key === next.key && sameFrame(held.frame, next.frame);
   const box = comparable ? unitedWorldBox(changedFogBox(held.fog, next.fog), operationsBox(held.stroke), operationsBox(next.stroke)) : EVERYWHERE;
   return box && changedCanvasRect(box, next.frame);
 }

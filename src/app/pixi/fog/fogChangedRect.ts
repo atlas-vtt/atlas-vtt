@@ -1,6 +1,7 @@
 /**
- * Where on the fog's canvas a change of the fog shows. Outside it the canvas holds the same
- * before and after, so a fade keeps only that part of the picture before it.
+ * Where on the fog's canvas a change of the fog shows: the canvas is drawn anew there alone, so
+ * outside it the canvas holds the same before and after, and a fade keeps only that part of the
+ * picture before it.
  */
 import type { FogBounds, FogOperation } from '../../types/fogTypes';
 import { calculateOperationBounds } from './fogRenderUtils';
@@ -37,7 +38,7 @@ export interface FogCanvasFrame {
   readonly map: FogBounds | null;
 }
 
-/** Canvas pixels around a change: its antialiased rim, and the ring of the kept picture that is never read. */
+/** Canvas pixels around a change: its antialiased rim. */
 const GUARD = 3;
 
 /** A box that holds the whole world: a change that cannot be placed. */
@@ -97,7 +98,7 @@ export function unitedWorldBox(...boxes: ReadonlyArray<WorldBox | null>): WorldB
 /**
  * The canvas pixels a change within `box` can show in: the box with the reach of the fog's edge
  * and a rim around it. A fog with an edge repeats what lies at the map's edge out to the canvas'
- * (`drawWithSpreadEdges`), so a change that reaches the map's edge reaches the canvas' on that
+ * (`spreadEdges`), so a change that reaches the map's edge reaches the canvas' on that
  * side. Null where the change lies off the canvas.
  */
 export function changedCanvasRect(box: WorldBox, frame: FogCanvasFrame): CanvasRect | null {
@@ -118,6 +119,16 @@ export function changedCanvasRect(box: WorldBox, frame: FogCanvasFrame): CanvasR
   right = Math.min(width, right);
   bottom = Math.min(height, bottom);
   return right > left && bottom > top ? { x: left, y: top, width: right - left, height: bottom - top } : null;
+}
+
+/**
+ * `rect` of a canvas of `width` by `height` with a ring of one pixel around it, as far as the canvas
+ * goes: the ring of a fade's kept picture that is never read lies on pixels a redraw of `rect` left alone.
+ */
+export function ringedCanvasRect(rect: CanvasRect, width: number, height: number): CanvasRect {
+  const x = Math.max(0, rect.x - 1);
+  const y = Math.max(0, rect.y - 1);
+  return { x, y, width: Math.min(width, rect.x + rect.width + 1) - x, height: Math.min(height, rect.y + rect.height + 1) - y };
 }
 
 /** The smallest box of canvas pixels that holds both. */

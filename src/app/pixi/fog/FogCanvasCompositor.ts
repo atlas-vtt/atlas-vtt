@@ -1,12 +1,21 @@
 /** Draws cached committed coverage and a separate temporary stroke on Canvas 2D. */
 import { getDomHost } from '../../host/dom';
 import type { FogBounds, FogOperation } from '../../types/fogTypes';
+import { Q_SCALE, type QShape } from '../../types/shapeTypes';
 import { FogCoverageCache } from '../../fog/FogCoverageCache';
 import { validateFogOperation } from '../../fog/fogOperationShape';
+import { inflateShape } from '../../lighting/polygonClip';
 import { coverCanvas } from '../utils/coverCanvas';
 import { drawFogCoverage } from './drawFogCoverage';
-import { drawWithSpreadEdges, FOG_COLOR, renderOperation, renderOperations } from './fogRenderUtils';
+import type { PixelRect } from '../utils/RectCanvasSource';
+import { blurSource, FOG_COLOR, renderOperation, renderOperations, spreadEdges } from './fogRenderUtils';
 import { fogEdgeBlur } from '../../fog/fogEdge';
+
+/** What a composite changed on the canvas: `changed`, the fog drawn there, or the whole canvas covered (`drawn` false). */
+export interface FogRedraw {
+  readonly changed: PixelRect;
+  readonly drawn: boolean;
+}
 
 /**
  * The fog canvas' texels per world pixel: `wanted`, or fewer where the canvas would be longer than
@@ -40,6 +49,29 @@ export function fogCoverGrowth(scale: number, wanted: number): number {
   return scale < wanted ? TEXEL_REACH * (1 + scale / wanted) : 0;
 }
 
+/**
+ * `world` pixels of growth in eighths of a pixel, rounded up, and with the most a grown shape's round
+ * corners fall short of a circle (`inflateShape`'s arc tolerance).
+ */
+function growthQ(world: number): number {
+  if (world <= 0) return 0;
+  const exact = Math.ceil(world * Q_SCALE);
+  return exact + Math.max(1, Math.ceil(exact / 1000));
+}
+
+/**
+ * Chromium antialiases an outline differently with where the canvas it is drawn on ends or is clipped:
+ * by tens of levels at that edge, less further in, and under ten from 30 pixels on. A part of the fog
+ * drawn anew is drawn with this much room around it, of which only the part is kept.
+ */
+const RASTER_ROOM = 32;
+
+function clipTo(ctx: CanvasRenderingContext2D, { x, y, width, height }: PixelRect): void {
+  ctx.beginPath();
+  ctx.rect(x, y, width, height);
+  ctx.clip();
+}
+
 export class FogCanvasCompositor {
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
@@ -50,10 +82,12 @@ export class FogCanvasCompositor {
   /** Where the map lies in the world, whose own edge is no edge of the fog; null spreads from the canvas' edges. */
   private mapArea: () => FogBounds | null = () => null;
   /**
-   * The fog spread past the map for the blur, as large as the whole fog: kept while a stroke is under
-   * way, as a composite runs on every brush move then, and let go of at rest.
+   * The fog of a part drawn anew, unblurred and spread past the map for the blur: kept while a stroke
+   * is under way, as a composite runs on every brush move then, and let go of at rest.
    */
   private spread: HTMLCanvasElement | null = null;
+  /** The committed coverage last drawn, grown as this canvas needs (`grownShape`). */
+  private grown: { readonly from: QShape; readonly by: number; readonly shape: QShape } | null = null;
   constructor(
     bounds: FogBounds,
     private readonly wantedScale = 0.5,
@@ -83,18 +117,36 @@ export class FogCanvasCompositor {
    * takes several. Returns false after covering the canvas when geometry or drawing fails.
    */
   composite(ops: Readonly<Record<string, FogOperation>>, preview?: FogOperation | readonly FogOperation[]): boolean {
+    return this.compositeIn({ x: 0, y: 0, width: this.canvas.width, height: this.canvas.height }, ops, preview).drawn;
+  }
+
+  /**
+   * Draws `rect` of the canvas anew as `composite` draws the whole, and leaves every other pixel as it
+   * is: the canvas changes only where the redraw says, or wholly where it is covered.
+   */
+  compositeIn(rect: PixelRect, ops: Readonly<Record<string, FogOperation>>, preview?: FogOperation | readonly FogOperation[]): FogRedraw {
     const coverage = this.coverageCache.get(ops, this.mapKey());
     if (!coverage) return this.coverCanvas();
     try {
-      this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-      this.ctx.globalCompositeOperation = 'source-over';
-      this.ctx.globalAlpha = 1;
-      this.ctx.fillStyle = FOG_COLOR;
-      drawFogCoverage(this.ctx, coverage.shape, this.bounds, this.scale, this.growth());
-      if (preview) this.drawPreview('kind' in preview ? [preview] : preview);
-      this.fadeEdges();
-      return true;
+      const strokes = preview && ('kind' in preview ? [preview] : preview);
+      for (const stroke of strokes ?? []) validateFogOperation(stroke);
+      const shape = this.grownShape(coverage.shape);
+      const draw = (ctx: CanvasRenderingContext2D): void => {
+        ctx.fillStyle = FOG_COLOR;
+        drawFogCoverage(ctx, shape, this.bounds, this.scale);
+        if (strokes) this.drawPreview(ctx, strokes);
+      };
+      const blur = fogEdgeBlur(this.edgeWidth) * this.scale;
+      this.ctx.save();
+      clipTo(this.ctx, rect);
+      this.ctx.clearRect(rect.x, rect.y, rect.width, rect.height);
+      // The whole of a hard-edged fog is drawn where it is shown, without a canvas of the fog's size more
+      if (blur <= 0 && rect.width === this.canvas.width && rect.height === this.canvas.height) draw(this.ctx);
+      else this.drawAround(rect, blur, draw);
+      this.ctx.restore();
+      return { changed: rect, drawn: true };
     } catch {
+      this.releaseSpread();
       return this.coverCanvas();
     } finally {
       if (!preview) this.releaseSpread();
@@ -109,11 +161,22 @@ export class FogCanvasCompositor {
     this.spread = null;
   }
 
-  private drawPreview(strokes: readonly FogOperation[]): void {
-    for (const stroke of strokes) validateFogOperation(stroke);
+  private drawPreview(ctx: CanvasRenderingContext2D, strokes: readonly FogOperation[]): void {
     const [only] = strokes;
-    if (only && strokes.length === 1) renderOperation(this.ctx, only, this.bounds, this.scale, only.offsetX ?? 0, only.offsetY ?? 0, this.growth());
-    else renderOperations(this.ctx, strokes, this.bounds, this.scale, this.growth());
+    if (only && strokes.length === 1) renderOperation(ctx, only, this.bounds, this.scale, only.offsetX ?? 0, only.offsetY ?? 0, this.growth());
+    else renderOperations(ctx, strokes, this.bounds, this.scale, this.growth());
+  }
+
+  /**
+   * The committed coverage grown by as much as a canvas coarser than asked for needs (`fogCoverGrowth`),
+   * as a shape: a stroke round its outline overlaps itself wherever a hole is narrower than the growth,
+   * and Chromium's antialiasing leaves fog partly open there, and differently with every other change.
+   */
+  private grownShape(shape: QShape): QShape {
+    const by = growthQ(this.getGrowth());
+    if (by === 0) return shape;
+    if (this.grown?.from !== shape || this.grown.by !== by) this.grown = { from: shape, by, shape: inflateShape(shape, by) };
+    return this.grown.shape;
   }
 
   /** How far the fog grows past its outline, in canvas pixels: as far as a canvas coarser than asked for blurs it. */
@@ -134,36 +197,37 @@ export class FogCanvasCompositor {
   }
 
   /**
-   * Blurs the finished fog once, which fades its edges and erased holes alike. The map's own edge is
-   * no edge of the fog: fog painted up to it would fade into the nothing beyond and show the rim of
-   * the map to the players, so what lies at the map's edge is spread past it first. Beyond the map
-   * the fog therefore repeats its edge, whatever was painted there.
+   * Draws the fog `draw` draws into `rect` of the canvas, from a canvas of its own that holds it with
+   * room around (`RASTER_ROOM`), blurred by `blur` pixels where the fog has an edge, which fades its
+   * edges and erased holes alike. The map's own edge is no edge of the fog: fog painted up to it would
+   * fade into the nothing beyond and show the rim of the map to the players, so what lies at the map's
+   * edge is spread past it before the blur. Beyond the map a blurred fog therefore repeats its edge,
+   * whatever was painted there.
    */
-  private fadeEdges(): void {
-    const blur = fogEdgeBlur(this.edgeWidth) * this.scale;
-    if (blur <= 0) return;
+  private drawAround(rect: PixelRect, blur: number, draw: (ctx: CanvasRenderingContext2D) => void): void {
     // A blur's reach ends within three of its radii
-    const pad = Math.ceil(blur * 3);
-    const width = this.canvas.width + 2 * pad;
-    const height = this.canvas.height + 2 * pad;
+    const room = (blur > 0 ? Math.ceil(blur * 3) : 0) + RASTER_ROOM;
+    const around = { x: rect.x - room, y: rect.y - room, width: rect.width + 2 * room, height: rect.height + 2 * room };
+    const { span, drawn } = blur > 0 ? blurSource(rect, room, this.mapOnCanvas()) : { span: around, drawn: around };
     // After the GPU process died each canvas comes back on its own: one still lost would draw nothing
     // and leave the fog cleared, so the fog is drawn through a new one.
     if (this.spread?.getContext('2d')?.isContextLost()) this.spread = null;
-    const spread = this.spread ??= getDomHost().createCanvas(undefined, { width, height });
-    if (spread.width !== width) spread.width = width;
-    if (spread.height !== height) spread.height = height;
+    const spread = this.spread ??= getDomHost().createCanvas(undefined, { width: span.width, height: span.height });
+    if (spread.width !== span.width) spread.width = span.width;
+    if (spread.height !== span.height) spread.height = span.height;
     const spreadCtx = spread.getContext('2d');
     if (!spreadCtx) throw new Error('Failed to get 2D context for the fog edge');
-    spreadCtx.clearRect(0, 0, width, height);
-    drawWithSpreadEdges(spreadCtx, this.canvas, this.mapOnCanvas(), pad);
-    this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-    this.ctx.filter = `blur(${blur}px)`;
-    try {
-      this.ctx.drawImage(spread, -pad, -pad);
-    } finally {
-      // Whatever draws next must be whole: the cover of a failed composite above all
-      this.ctx.filter = 'none';
+    spreadCtx.clearRect(0, 0, span.width, span.height);
+    spreadCtx.save();
+    spreadCtx.translate(-span.x, -span.y);
+    clipTo(spreadCtx, drawn);
+    draw(spreadCtx);
+    spreadCtx.restore();
+    if (blur > 0) {
+      spreadEdges(spreadCtx, { x: drawn.x - span.x, y: drawn.y - span.y, width: drawn.width, height: drawn.height });
+      this.ctx.filter = `blur(${blur}px)`;
     }
+    this.ctx.drawImage(spread, span.x, span.y);
   }
 
   /**
@@ -194,9 +258,9 @@ export class FogCanvasCompositor {
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
   }
 
-  private coverCanvas(): false {
+  private coverCanvas(): FogRedraw {
     coverCanvas(this.canvas, this.ctx, FOG_COLOR);
-    return false;
+    return { changed: { x: 0, y: 0, width: this.canvas.width, height: this.canvas.height }, drawn: false };
   }
 
   /** Recreate canvas when map/bounds change. */

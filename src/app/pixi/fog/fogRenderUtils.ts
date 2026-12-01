@@ -1,6 +1,7 @@
 /**
- * Rendering functions for fog operations on Canvas 2D: what `FogCanvasCompositor` draws a
- * stroke under way with, and the bounds of an operation.
+ * Rendering functions for fog operations on Canvas 2D: what `FogCanvasCompositor` draws a stroke
+ * under way with, what the blur of its edge reads around a part drawn anew, and the bounds of an
+ * operation.
  */
 import type { FogBounds, FogOperation, FogBrushStroke, FogLassoFill, FogRectangleFill } from '../../types/fogTypes';
 
@@ -22,24 +23,47 @@ export function growOutline(ctx: CanvasRenderingContext2D, grow: number): void {
   ctx.restore();
 }
 
+/** What the blur of a fog edge reads to draw a part of the canvas anew (`FogCanvasCompositor.drawAround`). */
+export interface BlurSource {
+  /** The canvas pixels the blur reads, in the canvas' own coordinates; they may reach past the canvas. */
+  readonly span: FogBounds;
+  /** The part of `span` drawn from the fog: the map's pixels in it, or the map's pixel nearest to it. The rest repeats its outermost pixels. */
+  readonly drawn: FogBounds;
+}
+
 /**
- * Draws `area` of `source` onto `ctx`, whose canvas is `source` grown by `pad` on every side, in its
- * place there, with the area's outermost pixels repeated out to `ctx`'s edges.
+ * The part of `[start, start + length)` within `[from, from + size)`, or the one pixel of the latter
+ * nearest to it where the two do not meet, as its start and length.
  */
-export function drawWithSpreadEdges(ctx: CanvasRenderingContext2D, source: HTMLCanvasElement, area: FogBounds, pad: number): void {
+function nearestSpan(start: number, length: number, from: number, size: number): [number, number] {
+  const first = Math.min(Math.max(start, from), from + size - 1);
+  const end = Math.max(Math.min(start + length, from + size), first + 1);
+  return [first, end - first];
+}
+
+/** What the blur reads to draw `rect` of a canvas, `pad` pixels around it, where `map` holds the canvas pixels on the map. */
+export function blurSource(rect: FogBounds, pad: number, map: FogBounds): BlurSource {
+  const read = { x: rect.x - pad, y: rect.y - pad, width: rect.width + 2 * pad, height: rect.height + 2 * pad };
+  const [x, width] = nearestSpan(read.x, read.width, map.x, map.width);
+  const [y, height] = nearestSpan(read.y, read.height, map.y, map.height);
+  const left = Math.min(read.x, x);
+  const top = Math.min(read.y, y);
+  const span = { x: left, y: top, width: Math.max(read.x + read.width, x + width) - left, height: Math.max(read.y + read.height, y + height) - top };
+  return { span, drawn: { x, y, width, height } };
+}
+
+/** Repeats the outermost pixels of `area` of `ctx`'s canvas, which holds nothing around it, out to the canvas' edges. */
+export function spreadEdges(ctx: CanvasRenderingContext2D, area: FogBounds): void {
   const { x, y, width, height } = area;
   const { width: fullWidth, height: fullHeight } = ctx.canvas;
-  const left = x + pad;
-  const top = y + pad;
-  const right = left + width;
-  const bottom = top + height;
+  const right = x + width;
+  const bottom = y + height;
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(source, x, y, width, height, left, top, width, height);
-  ctx.drawImage(source, x, y, 1, height, 0, top, left, height);
-  ctx.drawImage(source, x + width - 1, y, 1, height, right, top, fullWidth - right, height);
+  if (x > 0) ctx.drawImage(ctx.canvas, x, y, 1, height, 0, y, x, height);
+  if (right < fullWidth) ctx.drawImage(ctx.canvas, right - 1, y, 1, height, right, y, fullWidth - right, height);
   // The rows above and below repeat what is drawn so far, the corners with them
-  ctx.drawImage(ctx.canvas, 0, top, fullWidth, 1, 0, 0, fullWidth, top);
-  ctx.drawImage(ctx.canvas, 0, bottom - 1, fullWidth, 1, 0, bottom, fullWidth, fullHeight - bottom);
+  if (y > 0) ctx.drawImage(ctx.canvas, 0, y, fullWidth, 1, 0, 0, fullWidth, y);
+  if (bottom < fullHeight) ctx.drawImage(ctx.canvas, 0, bottom - 1, fullWidth, 1, 0, bottom, fullWidth, fullHeight - bottom);
 }
 
 /**
@@ -253,13 +277,14 @@ export function calculateOperationBounds(op: FogOperation): FogBounds {
         height: maxY - minY,
       };
     }
-    case 'rectangle':
-      return {
-        x: (op.x ?? 0) + ox,
-        y: (op.y ?? 0) + oy,
-        width: op.width ?? 0,
-        height: op.height ?? 0,
-      };
+    case 'rectangle': {
+      // A negative size, which only a file edited by hand holds, runs from the corner the other way
+      const x = (op.x ?? 0) + ox;
+      const y = (op.y ?? 0) + oy;
+      const width = op.width ?? 0;
+      const height = op.height ?? 0;
+      return { x: Math.min(x, x + width), y: Math.min(y, y + height), width: Math.abs(width), height: Math.abs(height) };
+    }
     default: {
       // Unreachable for typed data; map files from a newer version may carry other types
       const unknownOp: { type?: unknown } = op;

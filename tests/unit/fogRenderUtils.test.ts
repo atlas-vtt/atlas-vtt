@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { calculateOperationBounds, renderBrush } from '../../src/app/pixi/fog/fogRenderUtils';
+import { blurSource, calculateOperationBounds, renderBrush } from '../../src/app/pixi/fog/fogRenderUtils';
 import type {
   FogBrushStroke,
   FogLassoFill,
@@ -118,6 +118,11 @@ describe('calculateOperationBounds – rectangle', () => {
     const b = calculateOperationBounds(makeRect({ offsetX: -10, offsetY: -20 }));
     expect(b).toEqual({ x: 0, y: 0, width: 200, height: 150 });
   });
+
+  it('runs from the corner the other way where its size is negative, as a file edited by hand may hold it', () => {
+    expect(calculateOperationBounds(makeRect({ x: 210, y: 170, width: -200, height: -150 }))).toEqual({ x: 10, y: 20, width: 200, height: 150 });
+    expect(calculateOperationBounds(makeRect({ x: 210, y: 20, width: -200, offsetX: 5 }))).toEqual({ x: 15, y: 20, width: 200, height: 150 });
+  });
 });
 
 // ── Unknown type ─────────────────────────────────────────────────────────
@@ -172,5 +177,34 @@ describe('renderBrush', () => {
     const { calls, ctx } = recordingContext();
     renderBrush(ctx, makeBrush({ points: [{ x: 5, y: 5 }, { x: 5, y: 5 }] }), bounds, 1, 0, 0);
     expect(calls).toEqual(['beginPath', 'arc', 'fill']);
+  });
+});
+
+describe('what the blur reads to draw a part of the fog\'s canvas anew', () => {
+  const map = { x: 100, y: 50, width: 400, height: 300 };
+
+  it('is the part with the blur\'s reach around it, all drawn from the fog where it lies on the map', () => {
+    expect(blurSource({ x: 200, y: 100, width: 50, height: 40 }, 10, map)).toEqual({
+      span: { x: 190, y: 90, width: 70, height: 60 },
+      drawn: { x: 190, y: 90, width: 70, height: 60 },
+    });
+  });
+
+  it('draws only the map\'s pixels of it where it reaches past the map, which the rest repeats', () => {
+    expect(blurSource({ x: 0, y: 0, width: 120, height: 400 }, 10, map)).toEqual({
+      span: { x: -10, y: -10, width: 140, height: 420 },
+      drawn: { x: 100, y: 50, width: 30, height: 300 },
+    });
+  });
+
+  it('draws the map\'s outermost pixels nearest to a part off the map, and spans them too', () => {
+    expect(blurSource({ x: 0, y: 100, width: 40, height: 20 }, 10, map)).toEqual({
+      span: { x: -10, y: 90, width: 111, height: 40 },
+      drawn: { x: 100, y: 90, width: 1, height: 40 },
+    });
+    expect(blurSource({ x: 520, y: 400, width: 30, height: 30 }, 5, map)).toEqual({
+      span: { x: 499, y: 349, width: 56, height: 86 },
+      drawn: { x: 499, y: 349, width: 1, height: 1 },
+    });
   });
 });

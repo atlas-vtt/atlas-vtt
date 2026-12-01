@@ -1,12 +1,8 @@
 import { Q_SCALE, type QShape } from '../../types/shapeTypes';
 import type { FogBounds } from '../../types/fogTypes';
-import { growOutline } from './fogRenderUtils';
 
-/**
- * All contours share one NonZero path, so opposite-winding holes stay clear. `grow` canvas pixels past
- * the outline are covered too, holes shrinking by as much.
- */
-export function drawFogCoverage(ctx: CanvasRenderingContext2D, shape: QShape, bounds: FogBounds, scale: number, grow = 0): void {
+/** All contours share one NonZero path, so opposite-winding holes stay clear. */
+export function drawFogCoverage(ctx: CanvasRenderingContext2D, shape: QShape, bounds: FogBounds, scale: number): void {
   if (shape.length === 0) return;
   ctx.beginPath();
   for (const ring of shape) {
@@ -17,5 +13,4 @@ export function drawFogCoverage(ctx: CanvasRenderingContext2D, shape: QShape, bo
     ctx.closePath();
   }
   ctx.fill('nonzero');
-  growOutline(ctx, grow);
 }

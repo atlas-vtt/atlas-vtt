@@ -39,7 +39,7 @@ describe('the scale of the fog\'s canvas', () => {
   });
 
   it('leaves the blurred copy of the widest edge room within the canvas every iPadOS draws on', () => {
-    // The blur's reach is the edge's width at the canvas' scale, on either side (`fadeEdges`).
+    // The blur's reach is the edge's width at the canvas' scale, on either side (`drawAround`).
     const widestEdge = 300 * 0.5;
     expect(MOBILE_BUDGETS.fogCanvasSide + 2 * Math.ceil(widestEdge)).toBeLessThanOrEqual(4096);
   });

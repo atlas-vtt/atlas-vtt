@@ -12,6 +12,18 @@ const CRACKLE_TAPER = 0.1;
 const CRACKLE_WEIGHTS = [0.5, 0.3, 0.2] as const;
 
 /**
+ * How far past open ground and solid fog (0.5 either side of the edge) the cut's antialiasing reads
+ * the edge. The noise pushes a pixel further past them, no nearer an edge; read as far as it lies, it
+ * widened the cut of a neighbour until solid fog beside it was softened and open ground fogged, which
+ * let a fog holding more cover show more of the map. Read at most a quarter past them, two neighbours
+ * widen the cut over 0.75 of the way from open ground to solid fog at most, which leaves both as they are.
+ */
+const CUT_READS = 0.75;
+
+/** The cut at `side`, antialiased over a pixel and a half of the screen at any zoom (`CUT_READS`). */
+const cutOf = (side: string): string => `clamp(0.5 + ${side} / max(1.5 * fwidth(clamp(${side}, -${CUT_READS.toFixed(2)}, ${CUT_READS.toFixed(2)})), 1e-5), 0.0, 1.0)`;
+
+/**
  * Every fog edge, soft or crackled, is this one shader over the fog canvas, which holds the fog
  * blurred at a part of the map's resolution, which a blur loses nothing to. A soft edge is that blur
  * as it is. A crackled one (`uCrackle`) is the blur cut against fractal noise for every pixel it is
@@ -88,11 +100,10 @@ void main() {
   float grain = 0.0;
   if (reach > 0.0 && uCrackle > 0.5) {${GRAIN}
   }
-  // Where the edge lies: past it on the fog's side, the fog stays. The cut is antialiased over a
-  // pixel and a half of the screen at any zoom. Its derivative is taken outside any branch: within
-  // one, a neighbour that left it gives it garbage
+  // Where the edge lies: past it on the fog's side, the fog stays, antialiased as cutOf says. Its
+  // derivative is taken outside any branch: within one, a neighbour that left it gives it garbage
   float side = alpha + grain * reach * ${PUSH} - 0.5;
-  float cut = clamp(0.5 + side / max(1.5 * fwidth(side), 1e-5), 0.0, 1.0);
+  float cut = ${cutOf('side')};
   finalColor = vec4(inkAt(fog, art), 1.0) * mix(alpha, cut, uCrackle) * uOpacity;
 }`;
 
@@ -131,8 +142,8 @@ void main() {
   }
   float side = alpha + grain * reach * ${PUSH} - 0.5;
   float sideBefore = before + grain * reachBefore * ${PUSH} - 0.5;
-  float cut = clamp(0.5 + side / max(1.5 * fwidth(side), 1e-5), 0.0, 1.0);
-  float cutBefore = clamp(0.5 + sideBefore / max(1.5 * fwidth(sideBefore), 1e-5), 0.0, 1.0);
+  float cut = ${cutOf('side')};
+  float cutBefore = ${cutOf('sideBefore')};
   float now = mix(alpha, cut, uCrackle);
   float then = mix(before, cutBefore, uBeforeCrackle);
   float shown = then + (now - then) * uMix;

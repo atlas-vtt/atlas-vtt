@@ -25,7 +25,7 @@ import { FogArt, vaultFogPictures, type FogArtDeps } from './FogArt';
 import { FogDrawing } from './FogDrawing';
 import { FogFade } from './FogFade';
 import { fogBoundsChanged, fogCanvasBounds } from './fogBounds';
-import { changedCanvasRect, changedFogBox, type CanvasRect, type FogCanvasFrame } from './fogChangedRect';
+import { ringedCanvasRect, type CanvasRect, type FogCanvasFrame } from './fogChangedRect';
 import { changedOnCanvas, strokeShapes, type DrawnFog } from './fogDrawn';
 import { RectCanvasSource } from '../utils/RectCanvasSource';
 
@@ -78,8 +78,8 @@ export class FogPicture {
   private stroke: 'none' | 'shown' | 'settling' = 'none';
   /** Whether the fog could be drawn the last time; where it could not, the canvas is covered. */
   private rendered = true;
-  /** What the texture holds; null where that is not known, as before the first upload or after the canvas was cleared. */
-  private uploaded: DrawnFog | null = null;
+  /** What the canvas holds, and so its texture; null where that is not known, as before the first picture, once cleared or covered. */
+  private held: DrawnFog | null = null;
 
   constructor(private readonly deps: FogPictureDeps) {
     const bounds = this.bounds();
@@ -176,6 +176,8 @@ export class FogPicture {
     const fog = viewedFog(state);
     const key = levelMapKey(state.mapPath, state);
     const canMix = this.drawing.canMix();
+    const next: DrawnFog = { fog, key, stroke: [], frame: this.frame() };
+    const rect = changedOnCanvas(this.held, next);
     const step = fogPictureStep({
       edit,
       continues: this.shown !== null && this.shown.key === key,
@@ -185,13 +187,13 @@ export class FogPicture {
       reducedMotion: canMix && prefersReducedMotion(this.deps.app.canvas),
     });
     if (step === 'cut') this.fade.end();
-    else if (step === 'fade' && this.shown) this.beginFade(this.shown.fog, fog);
-    this.rendered = this.compositor.composite(fog);
+    // The part drawn anew is all that changes, at most the whole canvas, which the device's budget holds
+    else if (step === 'fade' && rect) this.fade.start(this.compositor.getCanvas(), ringedCanvasRect(rect, next.frame.width, next.frame.height));
+    if (rect) this.rendered = this.redraw(next, rect);
     // Fog that cannot be drawn covers the map at once
     if (!this.rendered) this.fade.end();
     this.shown = { fog, key };
     this.settleStroke();
-    this.textureChanged({ fog, key, stroke: [], frame: this.frame(), covered: !this.rendered });
     return this.rendered;
   }
 
@@ -207,12 +209,12 @@ export class FogPicture {
   drawStroke(stroke: FogOperation | readonly FogOperation[] | undefined): void {
     this.sprite.visible = true;
     const state = this.deps.store.getState();
-    const fog = viewedFog(state);
-    const drawn = this.compositor.composite(fog, stroke);
     const shapes = strokeShapes(stroke);
+    const next: DrawnFog = { fog: viewedFog(state), key: levelMapKey(state.mapPath, state), stroke: shapes, frame: this.frame() };
+    const rect = changedOnCanvas(this.held, next);
+    if (rect) this.redraw(next, rect, stroke);
     // The stroke is live: what comes of it is on the canvas already and has nothing to fade from
     this.stroke = shapes.length > 0 ? 'shown' : 'none';
-    this.textureChanged({ fog, key: levelMapKey(state.mapPath, state), stroke: shapes, frame: this.frame(), covered: !drawn });
   }
 
   /** Sizes the canvas to the map as it is shown now. */
@@ -225,7 +227,7 @@ export class FogPicture {
     this.drawing.releaseFog();
     if (!this.texture.destroyed) this.texture.destroy(true);
     this.texture = canvasTexture(this.compositor.getCanvas());
-    this.uploaded = null;
+    this.held = null;
     this.sprite.texture = this.texture;
     this.sprite.position.set(bounds.x, bounds.y);
     this.sprite.width = bounds.width;
@@ -238,8 +240,8 @@ export class FogPicture {
     this.shown = null;
     this.stroke = 'none';
     this.compositor.clearCanvas();
-    // A texture made anew from the canvas now holds nothing, whatever it held before
-    this.uploaded = null;
+    // The texture keeps what it held until the next picture, which is drawn and taken whole
+    this.held = null;
   }
 
   /**
@@ -272,22 +274,6 @@ export class FogPicture {
     return this.deps.showsPlayers() ? 1 : this.gmOpacity;
   }
 
-  /**
-   * The fog fades from what the canvas shows to what is drawn on it next: the part of it where
-   * the two will differ is kept as it is, at most the whole canvas, which the device's budget
-   * holds. A change that lies off the canvas changes nothing of the picture.
-   */
-  private beginFade(shown: Readonly<Record<string, FogOperation>>, next: Readonly<Record<string, FogOperation>>): void {
-    const rect = this.changedRect(shown, next);
-    if (rect) this.fade.start(this.compositor.getCanvas(), rect);
-  }
-
-  /** Where on the canvas the fog of `next` differs from that of `shown`; null where nowhere. */
-  private changedRect(shown: Readonly<Record<string, FogOperation>>, next: Readonly<Record<string, FogOperation>>): CanvasRect | null {
-    const box = changedFogBox(shown, next);
-    return box && changedCanvasRect(box, this.frame());
-  }
-
   /** The fog's canvas as a change is placed on it: a change carries as far as the edge and the growth of a coarse canvas reach. */
   private frame(): FogCanvasFrame {
     const { width, height } = this.compositor.getCanvas();
@@ -317,17 +303,22 @@ export class FogPicture {
     if (!this.shown) return;
     this.fade.end();
     // The texture may have been made anew from the blank canvas meanwhile
-    this.uploaded = null;
+    this.held = null;
     this.drawCommitted();
   };
 
-  /** The canvas shows `drawn` now: the texture takes the part of it that differs from what it holds. */
-  private textureChanged(drawn: DrawnFog): void {
-    if (this.texture.destroyed) return;
-    const rect = changedOnCanvas(this.uploaded, drawn);
-    this.uploaded = drawn;
-    if (rect) this.texture.source.updateRect(rect);
+  /**
+   * Draws `next`, with `stroke` on it, into `rect` of the canvas, where it may differ from what the
+   * canvas holds, and the texture takes the part the canvas changed: that rect, or the whole canvas
+   * covered where the fog cannot be drawn. False for a covered canvas.
+   */
+  private redraw(next: DrawnFog, rect: CanvasRect, stroke?: FogOperation | readonly FogOperation[]): boolean {
+    const { changed, drawn } = this.compositor.compositeIn(rect, next.fog, stroke);
+    this.held = drawn ? next : null;
+    if (this.texture.destroyed) return drawn;
+    this.texture.source.updateRect(changed);
     // New pixels in an existing texture are invisible to the scene graph
     requestRender(this.deps.app);
+    return drawn;
   }
 }

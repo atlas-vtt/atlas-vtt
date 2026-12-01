@@ -11,14 +11,14 @@ const hall = fogRectangle({ id: 'hall', x: 0, y: 0, width: 1000, height: 800 });
 const room = fogRectangle({ id: 'room', x: 100, y: 200, width: 300, height: 100, isErasing: true });
 const brush = (points: FogBrushStroke['points'], isErasing = false): FogBrushStroke =>
   ({ id: '__preview__', kind: 'fog', type: 'brush', timestamp: 3, isErasing, brushRadius: 20, points });
-const drawn = (changes: Partial<DrawnFog> = {}): DrawnFog => ({ fog: { hall }, key: 'maps/a.atlasmap', stroke: [], frame, covered: false, ...changes });
+const drawn = (changes: Partial<DrawnFog> = {}): DrawnFog => ({ fog: { hall }, key: 'maps/a.atlasmap', stroke: [], frame, ...changes });
 
-describe('the part of the fog\'s canvas its texture takes anew', () => {
-  it('is the whole canvas where the texture holds nothing known', () => {
+describe('the part of the fog\'s canvas drawn anew', () => {
+  it('is the whole canvas where what it holds is not known', () => {
     expect(changedOnCanvas(null, drawn())).toEqual(WHOLE);
   });
 
-  it('is nothing where the picture is the one the texture holds', () => {
+  it('is nothing where the picture is the one the canvas holds', () => {
     expect(changedOnCanvas(drawn(), drawn())).toBeNull();
     expect(changedOnCanvas(drawn({ fog: { hall, room } }), drawn({ fog: { hall, room } }))).toBeNull();
   });
@@ -26,6 +26,11 @@ describe('the part of the fog\'s canvas its texture takes anew', () => {
   it('is the box around an operation added or taken away, with its rim', () => {
     expect(changedOnCanvas(drawn(), drawn({ fog: { hall, room } }))).toEqual({ x: 147, y: 197, width: 156, height: 56 });
     expect(changedOnCanvas(drawn({ fog: { hall, room } }), drawn())).toEqual({ x: 147, y: 197, width: 156, height: 56 });
+  });
+
+  it('is the same box for a rectangle of negative size as for the same rectangle drawn from its other corner', () => {
+    const flipped = fogRectangle({ id: 'room', x: 400, y: 300, width: -300, height: -100, isErasing: true });
+    expect(changedOnCanvas(drawn(), drawn({ fog: { hall, room: flipped } }))).toEqual({ x: 147, y: 197, width: 156, height: 56 });
   });
 
   it('holds the stroke drawn before and the stroke drawn now, which may lie apart', () => {
@@ -43,14 +48,13 @@ describe('the part of the fog\'s canvas its texture takes anew', () => {
     expect(changedOnCanvas(drawn({ frame: soft }), drawn({ frame: soft, fog: { hall, room } }))).toEqual({ x: 132, y: 182, width: 186, height: 86 });
   });
 
-  it('is the whole canvas where the picture is drawn otherwise: another edge, map, canvas, scene, or a covered canvas', () => {
+  it('is the whole canvas where the picture is drawn otherwise: another edge, map, canvas or scene', () => {
     const other: Array<Partial<DrawnFog>> = [
       { frame: { ...frame, reach: 30 } },
       { frame: { ...frame, map: { x: 0, y: 0, width: 1004, height: 800 } } },
       { frame: { ...frame, map: null } },
       { frame: { ...frame, scale: 0.25, width: 350, height: 300 } },
       { key: 'maps/a.atlasmap#cellar' },
-      { covered: true },
     ];
     for (const changes of other) {
       expect(changedOnCanvas(drawn(), drawn(changes))).toEqual({ x: 0, y: 0, width: drawn(changes).frame.width, height: drawn(changes).frame.height });
