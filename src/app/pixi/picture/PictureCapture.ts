@@ -8,7 +8,7 @@ import type { Picture, PicturePart } from './picture';
  * `renderFor` holds a later one's. The grid is none: players see it exactly as the GM set it, hidden included.
  */
 export const PICTURE_PARTS = [
-  'mapImage', 'roofs', 'pins', 'hexLinks', 'levelLinks', 'floorGhost', 'tokenPlacer', 'selection', 'gestures',
+  'culling', 'mapImage', 'roofs', 'pins', 'hexLinks', 'levelLinks', 'floorGhost', 'tokenPlacer', 'selection', 'gestures',
   'tokens', 'measures', 'liquids', 'lighting', 'fog', 'annotations', 'screenOverlays', 'playerFrameOnly',
 ] as const;
 

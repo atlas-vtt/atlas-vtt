@@ -57,6 +57,12 @@ export class PinNameLabel {
     this.view.position.set(0, pinSize.badgeRadius + NAME_GAP * perScreenPixel);
   }
 
+  /** How far the name reaches from its pin's point on screen at most, in CSS pixels: below the badge, and to either side. */
+  screenReach(): number {
+    const toScreen = NAME_PX / DRAWN_PX;
+    return Math.max((this.text.width / 2) * toScreen, pinSize.badgeRadius + NAME_GAP + this.text.height * toScreen);
+  }
+
   /** The name's box in the pin group's units, around the badge's centre; for the overlap of names. */
   box(): Box {
     const bounds = this.text.getLocalBounds();

@@ -545,6 +545,11 @@ export class UIManager {
         ui.setPilePlace(this.pilePlaces.get(tokenId) ?? 0);
         this.playerUIContainer.addChild(ui.getContainer());
       }
+      // A token the view's culler leaves out is in no picture: its players' UI is brought up to date once it comes into view.
+      if (!sprite.renderable) {
+        ui.getContainer().renderable = false;
+        continue;
+      }
       ui.conditionDefsProvider = this.conditionDefsProvider;
       ui.resourceDefsProvider = () => this.resourceDefsProvider();
       ui.measurementProvider = this.measurementProvider;

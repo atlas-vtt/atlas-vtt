@@ -8,7 +8,9 @@ import { PinNameLayer, type NamedPin } from './pinNameLayer';
 import { PlayerPins, type PlayerPointSight } from './playerPins';
 import type { LayerVisibility } from './playerSafeFrame';
 import type { PinNameLabel } from './pinNameLabel';
-import { pinGroupScale, pinScreenDiameter, type MapSize } from './pinSizing';
+import { PIN_SCREEN, pinGroupScale, pinScreenDiameter, type MapSize } from './pinSizing';
+import { MarkPoints } from './viewCulling/MarkPoints';
+import { inRecordOrder } from '../utils/recordOrder';
 import { pinSize } from '../styles/designTokens';
 import type { PinIconId } from '../types/pinIcons';
 import { destroyTree } from "./utils/destroyTree";
@@ -54,11 +56,11 @@ function namedPins(faces: ReadonlyMap<string, DrawnPin>, groups: Readonly<Record
   return named;
 }
 
-/** The names of the pins that show their glyph: a dot carries none. */
-function shownNames(faces: ReadonlyMap<string, DrawnPin>): Map<string, PinNameLabel> {
+/** The names of the pins the view draws that show their glyph: a dot carries none. */
+function shownNames(faces: ReadonlyMap<string, DrawnPin>, groups: Readonly<Record<string, Container>>): Map<string, PinNameLabel> {
   const names = new Map<string, PinNameLabel>();
   for (const [id, face] of faces) {
-    if (!face.name) continue;
+    if (!face.name || groups[id]?.renderable === false) continue;
     if (face.whole()) names.set(id, face.name);
     else face.name.view.visible = false;
   }
@@ -72,6 +74,17 @@ export class PinRenderer {
   private pinSprites: Record<string, Container> = {};
   /** The pins as drawn, by pin id: they turn into dots and back, and their names are laid out again, as the map zooms. */
   private pinFaces = new Map<string, DrawnPin>();
+  /** How far a pin with its name reaches from its point at most, in CSS pixels: what is still drawn past the view's edge. */
+  private reachPx: number = PIN_SCREEN.max;
+  /** Where each pin stands: what a pointer finds pins by, and what the view's culler draws them and their names by. */
+  readonly marks = new MarkPoints({
+    cull: (id, culled) => {
+      const group = this.pinSprites[id];
+      if (group) group.renderable = !culled;
+    },
+    reach: (zoomOut) => (this.reachPx * zoomOut) / (this.viewport.scale.x > 0 ? this.viewport.scale.x : 1),
+    culled: () => this.layoutNames(),
+  });
   /** The placement preview as drawn, sized like the pins. */
   private previewFace: DrawnPin | null = null;
   /** The names of these pins, above the fog. */
@@ -260,18 +273,16 @@ export class PinRenderer {
     this.players.rescale();
   }
 
-  /** Draws every name for the zoom, then hides those under a dot, too wide for the map or covering another name or pin. */
+  /** Draws the names of the pins the view draws for the zoom, then hides those under a dot, too wide for the map or covering another name or pin. */
   private layoutNames(): void {
     this.nameLayer.sync(namedPins(this.pinFaces, this.pinSprites));
-    const names = shownNames(this.pinFaces);
+    const names = shownNames(this.pinFaces, this.pinSprites);
     if (names.size === 0) return;
     const scale = this.getPinScale();
     const zoom = this.viewport.scale.x;
     for (const label of names.values()) label.draw(scale, zoom);
     const shown = pinNameBoxes(names, this.pinSprites, scale, this.mapSize()?.width ?? null);
-    for (const [id, face] of this.pinFaces) {
-      if (face.name) face.name.view.visible = shown.has(id);
-    }
+    for (const [id, label] of names) label.view.visible = shown.has(id);
   }
 
   /** The pins' world scale: a share of the map, between a findable and their full size on screen. */
@@ -286,7 +297,10 @@ export class PinRenderer {
   private repositionPins(): void {
     for (const pin of Object.values(levelObjects(this.store.getState()).pins)) {
       const position = this.pinPosition(pin);
-      this.pinSprites[pin.id]?.position.set(position.x, position.y);
+      const group = this.pinSprites[pin.id];
+      if (!group) continue;
+      group.position.set(position.x, position.y);
+      this.marks.set(pin.id, position);
     }
     this.layoutNames();
   }
@@ -390,7 +404,7 @@ export class PinRenderer {
     const hitRadius = Math.max(pinSize.badgeRadius * this.getPinScale(), pointerReach(MIN_HIT_RADIUS) / zoom);
 
     const pick = this.reached.begin(hitRadius * hitRadius);
-    for (const id in pins) {
+    for (const id of inRecordOrder(pins, this.marks.near({ x: worldX, y: worldY }, hitRadius))) {
       const pin = pins[id];
       // A linked pin is part of its hex, which handles the pointer
       if (!pin || isShownAsHex(pin, layout)) continue;
@@ -506,6 +520,7 @@ export class PinRenderer {
     const face = drawPinFace({ ...pin, icon: iconType }, (icon) => this.getIconTexture(icon), { marks: true, named });
     face.fitTo(pinScreenDiameter(this.viewport.scale.x, this.mapSize()));
     if (named) this.pinFaces.set(pin.id, face);
+    if (face.name) this.reachPx = Math.max(this.reachPx, face.name.screenReach());
     else this.previewFace = face;
     return face.view;
   }
@@ -547,6 +562,7 @@ export class PinRenderer {
           delete this.pinSprites[id];
         }
         this.pinFaces.delete(id);
+        this.marks.delete(id);
       }
     }
 
@@ -560,6 +576,7 @@ export class PinRenderer {
         if (pin === prevPin) continue;
         const position = this.pinPosition(pin);
         pinGroup.position.set(position.x, position.y);
+        this.marks.set(id, position);
         pinGroup.visible = true;
         // Dragging only moves the pin; its graphics are rebuilt when what they show changes
         if (!differsBeyondPosition(pin, prevPin)) continue;
@@ -592,6 +609,7 @@ export class PinRenderer {
 
       container.addChild(pinGroup);
       this.pinSprites[id] = pinGroup;
+      this.marks.set(id, position);
     }
     this.layoutNames();
   };
@@ -711,6 +729,7 @@ export class PinRenderer {
     if (this.pinContainer) {
         destroyTree(this.pinContainer, { textures: true });
     }
+    this.marks.clear();
     this.pinSprites = {};
     this.pinFaces.clear();
     this.previewFace = null;

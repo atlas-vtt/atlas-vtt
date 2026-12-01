@@ -40,6 +40,7 @@ describe('a combatant that went beside the map again by an undone Place on Map',
       places: { cancel: vi.fn() },
       bumps: { cancel: vi.fn() },
       uiManager: { destroyTokenUI: vi.fn() },
+      boxes: { gone: vi.fn() },
       deselect: Reflect.get(TokenRenderer.prototype, 'deselect') as unknown,
     };
     const release = Reflect.get(TokenRenderer.prototype, 'releaseLeavingTokens') as (ids: Iterable<string>) => unknown[];

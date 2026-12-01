@@ -21,8 +21,14 @@ import type { MapVideoMode } from './mosaicCanvas/video/mapVideoPlayback';
 import { watchMapVideoPlayback } from './mosaicCanvas/video/watchMapVideoPlayback';
 import { hiddenFromPictures } from './picture/picture';
 import type { PictureCapture } from './picture/PictureCapture';
-import { liquidsPicture, playerFrameOnlyPicture, screenOverlaysPicture } from './picture/viewPictureParts';
-import { requestRender } from './RenderScheduler';
+import { lightingPicture, liquidsPicture, pinsPicture, playerFrameOnlyPicture, screenOverlaysPicture, tokensPicture } from './picture/viewPictureParts';
+import { addBeforeRender, BEFORE_RENDER_ORDER, requestRender } from './RenderScheduler';
+import type { LightingController } from './lighting/LightingController';
+import type { PinRenderer } from './PinRenderer';
+import type { TokenRenderer } from './TokenRenderer';
+import { cameraBox } from './utils/shownView';
+import { ViewCuller } from './viewCulling/ViewCuller';
+import type { Box } from '../vision/polygonBounds';
 
 export interface MapViewLayersDeps {
   /** The view's application; its renderer and ticker are missing until the stage is up. */
@@ -35,6 +41,8 @@ export interface MapViewLayersDeps {
   /** The view's own layers that stay while a floor's map image is moved alone (`fadeContents`): the map image, the grid, the fog. */
   stays: (layer: Container) => boolean;
 }
+
+const boxOf = ({ x, y, width, height }: { x: number; y: number; width: number; height: number }): Box => ({ minX: x, minY: y, maxX: x + width, maxY: y + height });
 
 /** What moves and stands still with the map's animated parts (`MapVideoMode`). */
 export interface MapPlayer {
@@ -60,6 +68,10 @@ export class MapViewLayers {
   private readonly screenOverlays = new Set<Container>();
   /** Layers of the map that only the players' frame shows (`addPlayerFrameLayer`). */
   private readonly playerFrameOnly = new Set<Container>();
+  /** Draws only what the view's pictures may show of its tokens, pins and light markers; made once the stage is up. */
+  private culler: ViewCuller | null = null;
+  /** What stops the culler: its hook before each render, and each kind it decides for. */
+  private readonly stopCulling: Array<() => void> = [];
 
   constructor(private readonly deps: MapViewLayersDeps) {
     deps.pictures.attach('screenOverlays', screenOverlaysPicture(this.screenOverlays));
@@ -124,6 +136,24 @@ export class MapViewLayers {
       },
       animate: settings ? { get: () => settings.get('animateMaps'), onChange: (listener) => settings.onChange(listener) } : null,
     });
+  }
+
+  /** The tokens: in every picture as `tokensPicture` says, drawn only where one of them may show them. */
+  showTokens(tokens: TokenRenderer): void {
+    this.deps.pictures.attach('tokens', tokensPicture(tokens));
+    this.cull((culler) => tokens.boxes.cullWith(culler));
+  }
+
+  /** The pins and their names: on the GM's canvas, drawn only where its camera may show them. */
+  showPins(pins: PinRenderer): void {
+    this.deps.pictures.attach('pins', pinsPicture(pins));
+    this.cull((culler) => pins.marks.cullWith(culler));
+  }
+
+  /** The lighting in the pictures, and the light markers on the GM's canvas, drawn only where its camera may show them. */
+  showLighting(lighting: LightingController): void {
+    this.deps.pictures.attach('lighting', lightingPicture(lighting));
+    this.cull((culler) => lighting.lightMarkers.marks.cullWith(culler));
   }
 
   /** Draws level `levelId`'s map see-through over the floor the view shows, at `alpha`; null takes it away. */
@@ -194,6 +224,8 @@ export class MapViewLayers {
   }
 
   destroy(): void {
+    for (const stop of this.stopCulling.splice(0)) stop();
+    this.culler = null;
     this.contentsFade?.destroy();
     this.contentsFade = null;
     this.floorGhost?.destroy();
@@ -217,6 +249,25 @@ export class MapViewLayers {
       reducedMotion: () => prefersReducedMotion(this.deps.canvas()),
     });
     return this.contentsFade;
+  }
+
+  /** Lets the view's culler decide for a kind of item (`track`); before the stage is up, every item stays drawn. */
+  private cull(track: (culler: ViewCuller) => () => void): void {
+    const app = this.deps.app();
+    const viewport = this.deps.viewport();
+    if (!app?.renderer || !viewport) return;
+    if (!this.culler) {
+      const culler = this.culler = new ViewCuller(() => ({ camera: cameraBox(viewport), players: this.playersBox() }));
+      this.stopCulling.push(addBeforeRender(app, () => culler.refresh(), BEFORE_RENDER_ORDER.culling), () => culler.destroy());
+      this.deps.pictures.attach('culling', { showFor: (picture) => culler.showFor(picture.view && boxOf(picture.view.rect)) });
+    }
+    this.stopCulling.push(track(this.culler));
+  }
+
+  /** The world the player window frames while it shows this view live. */
+  private playersBox(): Box | null {
+    const players = this.playersView();
+    return players && { minX: players.view.left, minY: players.view.top, maxX: players.view.right, maxY: players.view.bottom };
   }
 
   private quality(): ReturnType<typeof settingsLightingQuality> {

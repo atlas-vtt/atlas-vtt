@@ -3,7 +3,7 @@ import { Container, Sprite, type FederatedPointerEvent } from 'pixi.js';
 import { createStore } from 'zustand/vanilla';
 import { subscribeWithSelector } from 'zustand/middleware';
 import { DEFAULT_DRAW_TOOL } from '../../src/app/annotations/annotationTypes';
-import { SelectionManager, type AnnotationSelectionHost } from '../../src/app/pixi/SelectionManager';
+import { SelectionManager, type AnnotationSelectionHost, type TokenFinder } from '../../src/app/pixi/SelectionManager';
 import type { DrawingStroke, TextElement } from '../../src/app/types';
 
 export type ScreenPoint = [number, number];
@@ -28,6 +28,8 @@ export interface SelectionScene {
   tool?: 'select' | 'move' | 'draw';
   /** What the view's drawings and texts tell the selection; unset, nothing. */
   annotations?: AnnotationSelectionHost;
+  /** The tokens the token renderer's index finds where a marquee or lasso reaches (`TokenFinder.tokensNear`); unset, every token. */
+  near?: TokenFinder['tokensNear'];
 }
 
 /** A token group at (x, y) with art 70 px wide; the canvas shows it or hides it, as with the GM view switch off. */
@@ -50,7 +52,7 @@ export function penStroke(id: string, points: Array<{ x: number; y: number }>): 
  * A `SelectionManager` with the select tool, on a viewport whose world
  * coordinates are its screen coordinates, over the given tokens and drawings.
  */
-export function selectionHarness({ selectionMode = 'box', tokens, tokenSizes = {}, drawings = {}, texts = {}, tool = 'select', annotations }: SelectionScene): SelectionHarness {
+export function selectionHarness({ selectionMode = 'box', tokens, tokenSizes = {}, drawings = {}, texts = {}, tool = 'select', annotations, near }: SelectionScene): SelectionHarness {
   const viewport = Object.assign(new Container(), { toWorld: (point: { x: number; y: number }) => ({ x: point.x, y: point.y }) });
   const tokenRecords = Object.fromEntries(Object.keys(tokens).map((id) => [id, { id, size: tokenSizes[id] }]));
   const store = createStore(subscribeWithSelector(() => ({
@@ -63,7 +65,7 @@ export function selectionHarness({ selectionMode = 'box', tokens, tokenSizes = {
     setSelection(ids: string[]) { store.setState({ selectedIds: ids }); },
   })));
   const manager = new SelectionManager(viewport as never, () => tokens, store as never, new EventEmitter());
-  manager.setHitTestTokensProvider(() => null);
+  manager.setTokenFinder({ hitTestTokens: () => null, tokensNear: near ?? ((): string[] => Object.keys(tokens)) });
   if (annotations) manager.setAnnotationHost(annotations);
   const event = ([x, y]: ScreenPoint): FederatedPointerEvent => ({ button: 0, global: { x, y }, stopPropagation: () => undefined }) as unknown as FederatedPointerEvent;
   const layer = manager.getPlayerViewLayers()[0]!.layer as Container;

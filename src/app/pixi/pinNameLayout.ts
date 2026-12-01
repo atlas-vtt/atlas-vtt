@@ -25,19 +25,20 @@ function onMap(group: Container, box: { left: number; top: number; right: number
 /**
  * Which pins' names show at the pins' `scale` on a map `mapWidth` wide (world pixels; null while it
  * has no size): those no wider than their share of the map that cover no other name and no other
- * pin's badge, in the pins' order.
+ * pin's badge, in the pins' order. Pins the view's culler leaves out take no part: what may cover
+ * a drawn name lies within the reach the culler keeps drawn.
  */
 export function pinNameBoxes(names: ReadonlyMap<string, PinNameLabel>, groups: Readonly<Record<string, Container>>, scale: number, mapWidth: number | null): Set<string> {
   if (mapWidth === null || !(mapWidth > 0)) return new Set();
   const badge = { left: -pinSize.badgeRadius, top: -pinSize.badgeRadius, right: pinSize.badgeRadius, bottom: pinSize.badgeRadius };
   const markers: LabelBox[] = [];
   for (const [id, group] of Object.entries(groups)) {
-    if (group.visible) markers.push({ id, ...onMap(group, badge, scale) });
+    if (group.visible && group.renderable) markers.push({ id, ...onMap(group, badge, scale) });
   }
   const labels: LabelBox[] = [];
   for (const [id, label] of names) {
     const group = groups[id];
-    if (!group?.visible) continue;
+    if (!group?.visible || !group.renderable) continue;
     const box = onMap(group, label.box(), scale);
     if (box.right - box.left > MAX_MAP_SHARE * mapWidth) continue;
     labels.push({ id, ...onMap(group, label.box(), scale, CLEARANCE) });

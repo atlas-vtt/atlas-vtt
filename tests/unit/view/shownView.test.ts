@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cameraBox, grownBox, viewSees, type ShownView } from '../../../src/app/pixi/utils/shownView';
+import { cameraBox, grownBox, serves, viewSees, type ShownView } from '../../../src/app/pixi/utils/shownView';
 import type { Box } from '../../../src/app/vision/polygonBounds';
 
 /** A camera that shows `width` × `height` world pixels from (`x`, `y`), as pixi-viewport says it. */
@@ -40,5 +40,17 @@ describe('what a view shows of the world', () => {
     const grown: ShownView = { camera: grownBox(box(0, 0, 100, 100), { share: 0.5 }), players: null };
     expect(viewSees(grown, box(140, 10, 160, 20))).toBe(true);
     expect(viewSees(grown, box(160, 10, 200, 20))).toBe(false);
+  });
+
+  it('keeps a drawn part while it holds the shown part and not mostly off screen, and while neither exists', () => {
+    const drawn = box(-500, -500, 1500, 1500);
+    expect(serves(drawn, box(0, 0, 1000, 1000))).toBe(true);
+    expect(serves(drawn, box(501, 0, 1501, 1000))).toBe(false);
+    // A quarter of its width or height is the least it serves; zoomed in further, it is laid anew.
+    expect(serves(drawn, box(0, 0, 500, 500))).toBe(true);
+    expect(serves(drawn, box(0, 0, 499, 499))).toBe(false);
+    expect(serves(null, null)).toBe(true);
+    expect(serves(drawn, null)).toBe(false);
+    expect(serves(null, box(0, 0, 1, 1))).toBe(false);
   });
 });

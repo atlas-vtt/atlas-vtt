@@ -44,6 +44,8 @@ import { DEFAULT_DRAG_DISTANCE, showsDragDistance } from '../measure/dragDistanc
 import { SyncService } from './token-renderer/SyncService';
 import { tokenSyncState } from './token-renderer/tokenSyncState';
 import { TokenPlaces, type HeldPlayout, type TokenHolder } from './token-renderer/TokenPlaces';
+import { TokenBoxes } from './token-renderer/tokenBoxes';
+import type { Box } from '../vision/polygonBounds';
 import { TokenBump } from './token-renderer/TokenBump';
 import type { ShownPlaces } from '../lighting/shownPlaces';
 import type { Point } from '../types/visionTypes';
@@ -108,6 +110,8 @@ export class TokenRenderer {
   private readonly places: TokenPlaces;
   /** Tokens players walked into a wall with: their drawings lean and spring back. */
   private readonly bumps: TokenBump;
+  /** Where each token is drawn with its UI: what a pointer finds, what the view's culler draws, who hears a token come into view. */
+  public readonly boxes = new TokenBoxes({ sprite: (id) => this.tokenSprites[id] ?? null, ui: (id) => this.uiManager.getTokenUIs()[id]?.getContainer() ?? null });
   private readonly exit = new TokenExit({
     getTicker: () => this.pixiApp?.ticker ?? null,
     reducedMotion: () => prefersReducedMotion(this.viewport.options?.events?.domElement ?? activeDocument.body),
@@ -392,6 +396,7 @@ export class TokenRenderer {
         if (tokenGroup) this.freeTokenGroup(tokenGroup);
       }
       this.tokenSprites = {};
+      this.boxes.clear();
       this.playerBadges.reset();
       
       // Also clear token rings
@@ -489,6 +494,7 @@ export class TokenRenderer {
               const tokenSize = computeTokenPixelSize(this.gridSystem.getOptions().size, tempSize);
               this.uiManager.syncUIScale(tokenId, tokenSize);
               this.updateTokenRing(tokenId, tokenGroup, tokenSize, token.ringColor);
+              this.boxes.drawn(tokenId);
             }
           }
         }
@@ -771,6 +777,7 @@ export class TokenRenderer {
 
   /** Takes along what stands with a token beside its sprite and UI as it is drawn at a new place: what the players see of it, and the selection frame. */
   private followToken(tokenId: string): void {
+    this.boxes.moved(tokenId);
     this.refreshDisplayedToken(tokenId);
     if (this.store.getState().selectedIds.includes(tokenId)) this.selectionOverlayUpdater();
   }
@@ -1002,6 +1009,7 @@ export class TokenRenderer {
         
         // Update token UI with any state changes
         this.uiManager.updateTokenUI(token.id, token);
+        this.boxes.drawn(token.id);
         
         continue;
       }
@@ -1060,6 +1068,7 @@ export class TokenRenderer {
           this.applyTokenVisibilityPolicy(character, tokenGroup);
           this.applyDownedState(character, tokenGroup);
           this.overlays.update(tokenGroup);
+          this.boxes.drawn(token.id);
 
           // A token selected before its sprite existed (it took stairs to the level the view
           // followed it to) gets the frame and handles a selection change drew without it
@@ -1213,6 +1222,7 @@ export class TokenRenderer {
         // Clean up ring tracking (ring is destroyed with tokenGroup)
         delete this.tokenRings[id];
         this.uiManager.destroyTokenUI(id);
+        this.boxes.gone(id);
         leaving.push(tokenGroup);
       }
     }
@@ -1537,7 +1547,7 @@ export class TokenRenderer {
     this.interactionController.setMapSize(read);
   }
 
-  /** Circle-collision hit test against all visible token sprites; in a pile the token drawn on top wins. */
+  /** Circle-collision hit test against the visible token sprites drawn at the point; in a pile the token drawn on top wins. */
   public hitTestTokens(worldX: number, worldY: number): string | null {
     const tokens = mapTokens(levelObjects(this.store.getState()));
     const gridSize = this.gridSystem.getOptions().size;
@@ -1545,7 +1555,8 @@ export class TokenRenderer {
     let topId: string | null = null;
     let topIndex = -1;
 
-    for (const [id, tokenGroup] of Object.entries(this.tokenSprites)) {
+    for (const id of this.boxes.at({ x: worldX, y: worldY })) {
+      const tokenGroup = this.tokenSprites[id];
       if (!tokenGroup || !tokenGroup.visible) continue;
 
       const token = tokens[id];
@@ -1563,6 +1574,11 @@ export class TokenRenderer {
       }
     }
     return topId;
+  }
+
+  /** The tokens drawn where `box` is, and maybe others near it: what a marquee tests. */
+  public tokensNear(box: Box): string[] {
+    return this.boxes.touching(box);
   }
 
   /**
@@ -1592,6 +1608,7 @@ export class TokenRenderer {
         // Always refresh ring, even when token has no explicit ringColor.
         const ringColor = token.ringColor;
         this.updateTokenRing(tokenId, tokenGroup, tokenSize, ringColor);
+        this.boxes.drawn(tokenId);
       }
     }
 

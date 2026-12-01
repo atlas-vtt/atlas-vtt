@@ -38,6 +38,31 @@ export function boxesMeet(a: Box, b: Box): boolean {
   return a.maxX >= b.minX && a.minX <= b.maxX && a.maxY >= b.minY && a.minY <= b.maxY;
 }
 
+/**
+ * How far the drawn area of a view reaches past what is shown, as a share of the shown part's
+ * width and height on every side. A pan or zoom inside it changes nothing that is drawn; one that
+ * leaves it draws the area around the view anew. Drawing or leaving out an object rebuilds its
+ * render group's list of instructions, so that must happen at such steps and never on every frame.
+ */
+export const CULL_MARGIN = 0.5;
+
+/**
+ * The smallest share of the drawn part's width and height the shown part may shrink to (zooming
+ * in) before the drawn part is narrowed to it again: past it, much of what is drawn is off screen.
+ */
+const LOOSEST = 0.25;
+
+/**
+ * Whether the drawn part `drawn` still serves the shown part `shown`: it holds it, and not so
+ * loosely that most of it lies off screen. Whatever draws only what a view shows asks this before
+ * it draws anew, so a pan inside the drawn part changes nothing that is drawn.
+ */
+export function serves(drawn: Box | null, shown: Box | null): boolean {
+  if (drawn === null || shown === null) return drawn === shown;
+  const holds = shown.minX >= drawn.minX && shown.minY >= drawn.minY && shown.maxX <= drawn.maxX && shown.maxY <= drawn.maxY;
+  return holds && (shown.maxX - shown.minX >= LOOSEST * (drawn.maxX - drawn.minX) || shown.maxY - shown.minY >= LOOSEST * (drawn.maxY - drawn.minY));
+}
+
 /** Whether anything of `box` is shown: in the camera's part or in the player window's. */
 export function viewSees(view: ShownView, box: Box): boolean {
   return (view.camera !== null && boxesMeet(view.camera, box)) || (view.players !== null && boxesMeet(view.players, box));

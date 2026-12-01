@@ -56,7 +56,7 @@ import { ShownPlaces } from './lighting/shownPlaces';
 import type { SceneFrame } from './pixi/lighting/engine/types';
 import { PictureCapture } from './pixi/picture/PictureCapture';
 import { hiddenFromPictures } from './pixi/picture/picture';
-import { annotationsPicture, fogPicture, lightingPicture, mapImagePicture, measuresPicture, pinsPicture, roofsPicture, tokensPicture } from './pixi/picture/viewPictureParts';
+import { annotationsPicture, fogPicture, mapImagePicture, measuresPicture, roofsPicture } from './pixi/picture/viewPictureParts';
 import { AudioTool } from './tools/AudioTool';
 import { openAudioConfigPanel } from './pixi/audio/AudioConfigPanel';
 import { AudioRenderer } from './pixi/audio/AudioRenderer';
@@ -438,7 +438,7 @@ export class PixiRendererOrchestrator { // Renamed class
     const pinnedSceneLevels = (pin: NotePin): Promise<readonly SceneLevel[] | null> => linkedSceneLevels(this.obsApp, this.store.getState(), pin.notePath);
     this.pinRenderer.setPinnedSceneLevels(pinnedSceneLevels);
     pointer.attach('pins', this.pinRenderer.pointerLayer((type, pin, e) => this.emitNoteHover(type, pin, e)));
-    this.pictures.attach('pins', pinsPicture(this.pinRenderer));
+    this.layers.showPins(this.pinRenderer);
 
     this.hexLinkRenderer = new HexLinkRenderer({
       viewport,
@@ -559,7 +559,7 @@ export class PixiRendererOrchestrator { // Renamed class
         }),
         ...(quality && { quality }),
       });
-      this.pictures.attach('lighting', lightingPicture(this.lighting));
+      this.layers.showLighting(this.lighting);
       const { lights, walls, doors } = this.lighting.pointerLayers();
       pointer.attach('lights', lights);
       pointer.attach('walls', walls);
@@ -1148,7 +1148,7 @@ export class PixiRendererOrchestrator { // Renamed class
     const tokens = new TokenRenderer(this.obsApp, viewport, grid, () => { this.selectionManager?.requestSelectionOverlay(); requestRender(this.pixiAppManager.app); }, this.store, this.eventBus, this.audience, this.viewId, this.shownPlaces, this.tokenArt);
     tokens.setPixiApp(this.pixiAppManager.app);
     this.pointer?.attach('tokens', tokens.pointer);
-    this.pictures.attach('tokens', tokensPicture(tokens));
+    this.layers.showTokens(tokens);
     return tokens;
   }
 
@@ -1165,7 +1165,7 @@ export class PixiRendererOrchestrator { // Renamed class
     const fog = this.fogRenderer;
     if (fog) tokens.setFogCoverageProvider(() => fog.getCommittedCoverage());
     if (this.selectionManager) {
-      this.selectionManager.setHitTestTokensProvider((x, y) => tokens.hitTestTokens(x, y));
+      this.selectionManager.setTokenFinder(tokens);
       this.selectionManager.setGroupTurnHost(tokens.groupTurnHost());
     }
     this.lighting?.wire(tokens);
