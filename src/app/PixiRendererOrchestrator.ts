@@ -1183,7 +1183,7 @@ export class PixiRendererOrchestrator { // Renamed class
     this.pictures.attach('measures', measuresPicture(measure, () => this.tokenRenderer));
     const rules = rulesLookup(this.obsApp);
     measure.measurementSettingsProvider = () => mapMeasurementSettings(rules, this.store.getState());
-    this.layers.playWithMap(measure.effects);
+    this.layers.playWithMap(measure.effects, this.tokenArt);
     // Auras and grouped measurements go with their token as it glides to its place.
     measure.followShown(this.shownPlaces);
     const grid = this.gridSystem;

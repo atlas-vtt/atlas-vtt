@@ -1,18 +1,21 @@
-import { Texture, type CanvasSource, type ImageSource, type Application } from 'pixi.js';
+import { Texture, type Application } from 'pixi.js';
 import { App as ObsidianApp, TFile } from 'obsidian';
 import { isResourceUrl, normalizeImagePath } from '../../utils/pathUtils';
-import { loadAsset, unloadAsset } from '../utils/assetLifecycle';
-import { decodeImage, decodedSource, imageMimeType, scaledToFit, type DecodedImage } from '../decodedImage';
+import { takesExtension } from '../../utils/assetFormats';
 import { deviceProfile } from '../../platform/deviceProfile';
-import { textureCanvas } from '../utils/textureCanvas';
-
-/**
- * Longest edge of a token texture. Tokens render at roughly one grid cell, so
- * detail beyond this is never visible and only costs GPU memory and upload time.
- */
-const MAX_TOKEN_TEXTURE_SIZE = 1024;
-/** Cache key of the placeholder used for tokens without art. */
-const DEFAULT_TOKEN_TEXTURE_KEY = 'default-token';
+import type { DeviceBudgets } from '../../platform/deviceBudgets';
+import { maxTextureSide } from '../lighting/engine/gpu';
+import { vaultVideoHolder } from '../video/viewVideos';
+import type { MapVideoMode } from '../mosaicCanvas/video/mapVideoPlayback';
+import type { ArtHold } from './art/artHold';
+import { MAX_TOKEN_TEXTURE_SIZE, type ArtFrames, type LoadedArt } from './art/loadedArt';
+import { drawPlaceholderArt } from './art/placeholderArt';
+import { loadUrlArt, URL_PREFIXES } from './art/urlArt';
+import { loadVaultImage } from './art/vaultImageArt';
+import { loadVideoStill, TokenVideos } from './art/vaultVideoArt';
+import { AnimatedImage, decodesAnimatedImages, mayBeAnimated } from './art/animatedImage';
+import { imageMimeType } from '../decodedImage';
+import { requestRender } from '../RenderScheduler';
 
 export interface TextureCacheOptions {
   /**
@@ -20,15 +23,14 @@ export interface TextureCacheOptions {
    * garbage collection unloads such art a minute after it was last drawn. Default: the device's budget.
    */
   idleArtOnGpu?: boolean;
+  /** The largest token video and how many play at once. Default: the device's budget. */
+  videos?: Pick<DeviceBudgets, 'tokenVideoBytes' | 'tokenVideosPlaying'>;
 }
 
-/** Image paths PIXI's `Assets` loads by URL instead of reading them from the vault, besides resource URLs (`isResourceUrl`). */
-const URL_PREFIXES = ['data:', 'blob:', 'http://', 'https://'];
-
 /**
- * Token art, decoded once per image and shared by every token that shows it.
+ * Token art, loaded once per image or video and shared by every token that shows it.
  *
- * Every user holds the art it shows: `acquire` takes a hold, `release` drops it. Only
+ * Every user holds the art it shows: `hold` takes a hold, its `release` drops it. Only
  * `evictUnused` destroys art, and never art that is held, so neither a token on the
  * map nor one still loading can end up with a destroyed texture.
  *
@@ -38,216 +40,199 @@ const URL_PREFIXES = ['data:', 'blob:', 'http://', 'https://'];
  * uploads it and builds its mipmaps anew in the frame that draws it.
  */
 export class TextureCache {
-  private readonly textures = new Map<string, Texture>();
+  private readonly art = new Map<string, LoadedArt>();
+  private readonly loading = new Map<string, Promise<LoadedArt | null>>();
   private readonly holds = new Map<string, number>();
-  // Textures loaded through Assets are owned by its cache and must be unloaded by URL
-  private readonly assetUrlByKey = new Map<string, string>();
-  // Decoded bitmaps backing vault-loaded textures, closed on eviction
-  private readonly bitmapByKey = new Map<string, ImageBitmap>();
-  /** Latest reload started per art path; only it may replace the texture. */
+  /** Latest reload started per art path; only it may replace the art. */
   private readonly reloadGenerations = new Map<string, number>();
+  /** Raised by `destroyAll`: a load started before it frees what it brings. */
+  private generation = 0;
+  private readonly videos: TokenVideos;
+  private readonly maxVideoBytes: number;
+  private placeholder: Texture | null = null;
   private pixiApp: Application | null = null;
   private readonly idleArtOnGpu: boolean;
 
   constructor(private readonly obsApp: ObsidianApp, options: TextureCacheOptions = {}) {
-    this.idleArtOnGpu = options.idleArtOnGpu ?? deviceProfile().budgets.idleTokenArtOnGpu;
+    const { budgets } = deviceProfile();
+    this.idleArtOnGpu = options.idleArtOnGpu ?? budgets.idleTokenArtOnGpu;
+    const videos = options.videos ?? budgets;
+    this.videos = new TokenVideos(videos.tokenVideosPlaying);
+    this.maxVideoBytes = videos.tokenVideoBytes;
   }
 
   setPixiApp(app: Application): void {
     this.pixiApp = app;
   }
 
-  acquire(imagePath: string): Promise<Texture> {
-    if (!imagePath) return Promise.resolve(this.getDefaultTokenTexture());
+  /** Token videos play by the rule the view's animated map follows (`watchMapVideoPlayback`). */
+  setMode(mode: MapVideoMode): void {
+    this.videos.setMode(mode);
+  }
+
+  hold(imagePath: string): ArtHold {
+    if (!imagePath) return this.placeholderHold();
     const key = normalizeImagePath(imagePath);
     // Held from the start, so art that finishes loading after an eviction pass is still held
     this.holds.set(key, (this.holds.get(key) ?? 0) + 1);
-    return this.load(key).then((texture) => {
+    let released = false;
+    let seen = true;
+    let frames: ArtFrames | null = null;
+    const texture = this.load(key).then((art) => {
       this.followHolds(key);
-      return texture;
+      if (art && !released) frames = art.frames?.(seen) ?? null;
+      return art?.texture ?? this.getPlaceholder();
     });
-  }
-
-  release(imagePath: string): void {
-    if (!imagePath) return;
-    const key = normalizeImagePath(imagePath);
-    const holds = (this.holds.get(key) ?? 0) - 1;
-    if (holds > 0) this.holds.set(key, holds);
-    else this.holds.delete(key);
-    this.followHolds(key);
+    return {
+      texture,
+      get seen() {
+        return seen;
+      },
+      setSeen: (next) => {
+        seen = next;
+        frames?.setSeen(next);
+      },
+      release: () => {
+        if (released) return;
+        released = true;
+        frames?.release();
+        const holds = (this.holds.get(key) ?? 0) - 1;
+        if (holds > 0) this.holds.set(key, holds);
+        else this.holds.delete(key);
+        this.followHolds(key);
+      },
+    };
   }
 
   /** Lets PIXI's garbage collection unload art only where no token holds it and the device keeps no idle art on the GPU. */
   private followHolds(key: string): void {
-    const source = this.textures.get(key)?.source;
+    const source = this.art.get(key)?.texture.source;
     if (source && !source.destroyed) source.autoGarbageCollect = !this.idleArtOnGpu && !this.holds.has(key);
   }
 
   evictUnused(keepImagePaths: Iterable<string>): void {
-    const keep = new Set([DEFAULT_TOKEN_TEXTURE_KEY]);
+    const keep = new Set<string>();
     for (const path of keepImagePaths) if (path) keep.add(normalizeImagePath(path));
-    for (const key of Array.from(this.textures.keys())) {
-      if (!keep.has(key) && !this.holds.has(key)) this.destroyTexture(key);
+    for (const [key, art] of Array.from(this.art)) {
+      if (keep.has(key) || this.holds.has(key)) continue;
+      this.art.delete(key);
+      art.destroy();
     }
   }
 
   destroyAll(): void {
-    for (const key of Array.from(this.textures.keys())) this.destroyTexture(key);
+    this.generation++;
+    for (const art of this.art.values()) art.destroy();
+    this.art.clear();
+    this.loading.clear();
     this.holds.clear();
+    this.placeholder?.destroy(true);
+    this.placeholder = null;
   }
 
-  private async load(key: string): Promise<Texture> {
-    const cached = this.textures.get(key);
-    if (cached) return cached;
+  /** The art of `key`, loaded once however many ask while it loads; null where it cannot be loaded, which the next hold tries again. */
+  private load(key: string): Promise<LoadedArt | null> {
+    const loaded = this.art.get(key);
+    if (loaded) return Promise.resolve(loaded);
+    const pending = this.loading.get(key);
+    if (pending) return pending;
+    const generation = this.generation;
+    const loading = this.open(key).then(
+      (art) => {
+        if (generation !== this.generation) {
+          art.destroy();
+          return null;
+        }
+        this.loading.delete(key);
+        this.art.set(key, art);
+        return art;
+      },
+      (error: unknown) => {
+        if (generation === this.generation) this.loading.delete(key);
+        console.error(`[TextureCache] Failed to load texture: ${key}`, error);
+        return null;
+      },
+    );
+    this.loading.set(key, loading);
+    return loading;
+  }
+
+  /** Loads art by the kind of its source: a URL, a video of the vault, an image of the vault. */
+  private open(key: string): Promise<LoadedArt> {
+    if (isResourceUrl(key) || URL_PREFIXES.some((prefix) => key.startsWith(prefix))) return loadUrlArt(key);
+    const file = this.obsApp.vault.getAbstractFileByPath(key);
+    if (!(file instanceof TFile)) return Promise.reject(new Error(`File not found: ${key}`));
+    if (takesExtension('token-video', file.extension)) return this.openVideo(file);
+    return loadVaultImage(this.obsApp.vault, file, (bytes) => this.openAnimated(bytes, file));
+  }
+
+  /** An animated GIF, WebP or PNG plays as a video does where the browser decodes it frame by frame; elsewhere, and for a still, null. */
+  private async openAnimated(bytes: ArrayBuffer, file: TFile): Promise<LoadedArt | null> {
+    const pixi = this.pixiApp;
+    if (!pixi || !decodesAnimatedImages() || !mayBeAnimated(bytes)) return null;
     try {
-      return isResourceUrl(key) || URL_PREFIXES.some((prefix) => key.startsWith(prefix))
-        ? await this.loadUrl(key)
-        : await this.loadVaultImage(key);
+      const clock = { ticker: pixi.ticker, requestRender: () => requestRender(pixi) };
+      const animated = await AnimatedImage.open(bytes, imageMimeType(file.extension), MAX_TOKEN_TEXTURE_SIZE, clock, file.path);
+      return animated && await this.videos.load(() => animated.hold(), () => MAX_TOKEN_TEXTURE_SIZE, file.path);
     } catch (error) {
-      console.error(`[TextureCache] Failed to load texture: ${key}`, error);
-      return this.getDefaultTokenTexture();
+      console.warn(`[TextureCache] ${file.path} shows its first frame only:`, error);
+      return null;
     }
   }
 
-  private async loadUrl(url: string): Promise<Texture> {
-    const asset = await loadAsset<Texture>({
-      src: url,
-      parser: 'texture',
-      data: { autoGenerateMipmaps: true, scaleMode: 'linear' },
-    });
-    const resource: unknown = asset.source.resource;
-    const capped = resource instanceof ImageBitmap || resource instanceof HTMLImageElement || resource instanceof HTMLCanvasElement
-      ? await scaledToFit(resource, MAX_TOKEN_TEXTURE_SIZE)
-      : null;
-    if (!capped) {
-      this.assetUrlByKey.set(url, url);
-      this.textures.set(url, asset);
-      return asset;
+  /** A video plays in the view; where it cannot, it shows its first frame. */
+  private async openVideo(file: TFile): Promise<LoadedArt> {
+    const pixi = this.pixiApp;
+    try {
+      if (!pixi) throw new Error('No view to play it in.');
+      if (file.stat.size > this.maxVideoBytes) throw new Error(`Larger than the ${this.maxVideoBytes} bytes a token video may hold here.`);
+      return await this.videos.load(vaultVideoHolder(this.obsApp.vault, pixi, file), () => maxTextureSide(pixi.renderer), file.path);
+    } catch (error) {
+      console.warn(`[TextureCache] ${file.path} shows its first frame only:`, error);
+      return loadVideoStill(this.obsApp.vault, file);
     }
-    // Larger than any token shows: the vault's cap, on a texture of the cache's own
-    void unloadAsset(url);
-    const existing = this.textures.get(url);
-    if (existing) {
-      capped.close();
-      return existing;
-    }
-    const texture = new Texture({ source: this.createSource(url, capped), label: url });
-    this.textures.set(url, texture);
-    return texture;
-  }
-
-  private async loadVaultImage(path: string): Promise<Texture> {
-    const file = this.obsApp.vault.getAbstractFileByPath(path);
-    if (!(file instanceof TFile)) {
-      console.error(`[TextureCache] File not found: ${path}`);
-      return this.getDefaultTokenTexture();
-    }
-
-    const decoded = await this.decodeVaultImage(file);
-
-    // A concurrent call may have finished first; keep the existing texture.
-    const existing = this.textures.get(path);
-    if (existing) {
-      if (decoded instanceof ImageBitmap) decoded.close();
-      return existing;
-    }
-
-    const texture = new Texture({ source: this.createSource(path, decoded), label: path });
-    this.textures.set(path, texture);
-    return texture;
   }
 
   /**
    * Re-reads art whose file changed into a new texture, which `show` puts on every sprite
    * with the old one before that is destroyed. Returns false when the art is not cached
-   * from the vault, when a newer change to the same file overtook this one, or when the
+   * from a vault image, when a newer change to the same file overtook this one, or when the
    * file cannot be decoded (a half-written file keeps the art it had).
    */
   async reload(imagePath: string, show: (texture: Texture) => void): Promise<boolean> {
     const key = normalizeImagePath(imagePath);
-    const previous = this.textures.get(key);
-    const file = this.obsApp.vault.getAbstractFileByPath(key);
-    if (!previous || this.assetUrlByKey.has(key) || !(file instanceof TFile)) return false;
+    const previous = this.art.get(key);
+    if (!previous?.reload) return false;
 
     const generation = (this.reloadGenerations.get(key) ?? 0) + 1;
     this.reloadGenerations.set(key, generation);
-    let decoded: DecodedImage;
+    let next: LoadedArt;
     try {
-      decoded = await this.decodeVaultImage(file);
+      next = await previous.reload();
     } catch (error) {
       console.warn(`[TextureCache] Could not reload ${key}:`, error);
       return false;
     }
-    // A newer reload read the file later, and eviction or a rebuild replaced the texture
-    if (this.reloadGenerations.get(key) !== generation || this.textures.get(key) !== previous) {
-      if (decoded instanceof ImageBitmap) decoded.close();
+    // A newer reload read the file later, and eviction or a rebuild replaced the art
+    if (this.reloadGenerations.get(key) !== generation || this.art.get(key) !== previous) {
+      next.destroy();
       return false;
     }
     this.reloadGenerations.delete(key);
-    const previousBitmap = this.bitmapByKey.get(key);
-    this.bitmapByKey.delete(key);
-    const texture = new Texture({ source: this.createSource(key, decoded), label: key });
-    this.textures.set(key, texture);
+    this.art.set(key, next);
     this.followHolds(key);
-    show(texture);
-    previous.destroy(true);
-    previousBitmap?.close();
+    show(next.texture);
+    previous.destroy();
     return true;
   }
 
-  private async decodeVaultImage(file: TFile): Promise<DecodedImage> {
-    return decodeImage(await this.obsApp.vault.readBinary(file), imageMimeType(file.extension), MAX_TOKEN_TEXTURE_SIZE);
+  private placeholderHold(): ArtHold {
+    return { texture: Promise.resolve(this.getPlaceholder()), seen: true, setSeen: () => undefined, release: () => undefined };
   }
 
-  private createSource(path: string, decoded: DecodedImage): ImageSource | CanvasSource {
-    if (decoded instanceof ImageBitmap) this.bitmapByKey.set(path, decoded);
-    return decodedSource(decoded, { autoGenerateMipmaps: true, scaleMode: 'linear', label: path });
-  }
-
-  private destroyTexture(key: string): void {
-    const texture = this.textures.get(key);
-    if (!texture) return;
-    this.textures.delete(key);
-
-    const assetUrl = this.assetUrlByKey.get(key);
-    if (assetUrl) {
-      this.assetUrlByKey.delete(key);
-      // Assets owns this texture; unloading destroys it and its source.
-      void unloadAsset(assetUrl);
-      return;
-    }
-
-    texture.destroy(true);
-    const bitmap = this.bitmapByKey.get(key);
-    if (bitmap) {
-      bitmap.close();
-      this.bitmapByKey.delete(key);
-    }
-  }
-
-  /** A walnut disc for tokens without art, drawn once per renderer (`textureCanvas`: a render texture comes back blank after a GPU process crash). */
-  private getDefaultTokenTexture(): Texture {
-    const cached = this.textures.get(DEFAULT_TOKEN_TEXTURE_KEY);
-    if (cached) return cached;
-
-    if (!this.pixiApp?.renderer) return Texture.EMPTY;
-
-    const size = 100;
-    const radius = size / 2;
-    const drawn = textureCanvas(size, size);
-    if (!drawn) return Texture.EMPTY;
-    const { canvas, context } = drawn;
-    context.fillStyle = '#8b6f47';
-    context.beginPath();
-    context.arc(radius, radius, radius, 0, Math.PI * 2);
-    context.fill();
-    context.fillStyle = 'rgba(160, 130, 109, 0.5)';
-    context.beginPath();
-    context.arc(radius, radius, radius * 0.8, 0, Math.PI * 2);
-    context.fill();
-    const texture = Texture.from(canvas);
-
-    this.textures.set(DEFAULT_TOKEN_TEXTURE_KEY, texture);
-    return texture;
+  /** The disc of tokens without art, drawn once per renderer. */
+  private getPlaceholder(): Texture {
+    if (!this.placeholder && this.pixiApp?.renderer) this.placeholder = drawPlaceholderArt();
+    return this.placeholder ?? Texture.EMPTY;
   }
 }

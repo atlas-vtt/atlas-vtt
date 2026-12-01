@@ -13,6 +13,8 @@ const OLD_LISTS: Record<AssetPlace, readonly string[]> = {
   'decoded-image': ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp', 'ico', 'tiff', 'tif'],
   // pixi/mosaicCanvas/video/videoMapFiles.ts, VIDEO_MAP_EXTENSIONS.
   'video-map': ['webm', 'mp4', 'm4v'],
+  // New with video tokens: the videos maps take.
+  'token-video': ['webm', 'mp4', 'm4v'],
 };
 
 /** pixi/decodedImage.ts's MIME table as it stood. */

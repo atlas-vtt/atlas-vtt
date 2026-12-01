@@ -7,6 +7,7 @@ import { syncTokenArtwork, TOKEN_ART_DISC_LABEL } from './tokenArtwork';
 
 import { Container, Graphics, Sprite, Circle, Texture, CanvasSource } from 'pixi.js';
 import type { TokenGroupContainer } from './types';
+import type { ArtHold } from './art/artHold';
 import type { TokenEntity } from '../../types';
 import type { GridSystem } from '../../grid/GridSystem';
 import { destroyTree } from '../utils/destroyTree';
@@ -30,7 +31,8 @@ export class SpriteFactory {
     this.isPlayerView = isPlayerView;
   }
 
-  async createTokenSprite(token: TokenEntity, texture: Texture): Promise<TokenGroupContainer> {
+  /** The token's group, showing `texture`, the art `artHold` holds, which the group holds from here on. */
+  async createTokenSprite(token: TokenEntity, texture: Texture, artHold: ArtHold): Promise<TokenGroupContainer> {
     const { tokenSize, strokeWidth } = this.calculateTokenSize(token);
 
     const tokenGroup: TokenGroupContainer = Object.assign(new Container(), {
@@ -38,6 +40,7 @@ export class SpriteFactory {
       tokenData: token,
       tokenSize,
       artPath: token.imagePath ?? '',
+      artHold,
       strokeWidth,
     });
     tokenGroup.label = 'tokenGroup';

@@ -34,7 +34,7 @@ const cache = (): TextureCache => new TextureCache(createInMemoryApp({ files: {}
 
 it('scales art from a URL down to the size art from the vault is kept at', async () => {
   assets.loaded.set(URL, assetOf(4096, 2048));
-  const texture = await cache().acquire(URL);
+  const texture = await cache().hold(URL).texture;
   expect([texture.source.pixelWidth, texture.source.pixelHeight]).toEqual([1024, 512]);
   expect(assets.unloaded).toEqual([URL]);
 });
@@ -42,6 +42,6 @@ it('scales art from a URL down to the size art from the vault is kept at', async
 it('keeps art from a URL that fits as Assets loaded it', async () => {
   const asset = assetOf(512, 512);
   assets.loaded.set(URL, asset);
-  expect(await cache().acquire(URL)).toBe(asset);
+  expect(await cache().hold(URL).texture).toBe(asset);
   expect(assets.unloaded).toEqual([]);
 });

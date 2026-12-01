@@ -1,9 +1,9 @@
 import { Container, Sprite } from 'pixi.js';
 import type { TFile } from 'obsidian';
 import { destroyTree } from '../../utils/destroyTree';
-import { SharedVideoTextures, type VideoTexture, type VideoTextureHold } from '../../video/SharedVideoTextures';
+import type { VideoTexture, VideoTextureHold } from '../../video/SharedVideoTextures';
+import { videoFileKey } from '../../video/viewVideos';
 import type { MapVideoMode } from './mapVideoPlayback';
-import type { OpenedVideo } from '../../video/videoElement';
 
 /** Why an animated map shows its poster only. */
 export type MapVideoProblem =
@@ -12,8 +12,8 @@ export type MapVideoProblem =
 
 /** What a map image plays its videos through. */
 export interface MapVideoDeps {
-  /** Reads the file and makes its video in the view's document. */
-  open(file: TFile): Promise<OpenedVideo>;
+  /** Holds the file's video, shared with whatever else in the view shows it (`vaultVideoHolder`). */
+  hold(file: TFile): VideoTextureHold;
   /** The largest texture side the view's renderer draws; null where it draws no video (Canvas 2D). */
   maxTextureSize(): number | null;
   /** Tells the GM, once per file and session, why the map shows its first frame only. */
@@ -41,15 +41,12 @@ export class MapVideoSlot {
   readonly container = new Container({ label: 'map-video', eventMode: 'none', interactiveChildren: false });
   private shown: Shown | null = null;
   private mode: MapVideoMode = 'pause';
-  private readonly videos: SharedVideoTextures;
 
-  constructor(private readonly deps: MapVideoDeps | undefined, private readonly requestRender: () => void) {
-    this.videos = new SharedVideoTextures(requestRender);
-  }
+  constructor(private readonly deps: MapVideoDeps | undefined, private readonly requestRender: () => void) {}
 
   /** Plays `file` over an image of `size` pixels; null shows none. The same file again keeps its video. */
   show(file: TFile | null, size: { width: number; height: number }): void {
-    const key = file ? `${file.path}|${file.stat.size}|${file.stat.mtime}` : null;
+    const key = file ? videoFileKey(file) : null;
     if (key !== null && this.shown?.key === key) {
       this.shown.size = size;
       this.shown.sprite?.setSize(size.width, size.height);
@@ -99,7 +96,7 @@ export class MapVideoSlot {
     if (!shown || !deps || shown.state !== 'idle' || this.mode !== 'play') return;
     shown.state = 'opening';
     // A hold released with its map never settles, so these only run for the map still shown.
-    const hold = this.videos.hold(shown.key, () => deps.open(shown.file));
+    const hold = deps.hold(shown.file);
     shown.hold = hold;
     hold.ready.then(
       (video) => this.attach(shown, video, deps),

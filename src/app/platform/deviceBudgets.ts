@@ -61,6 +61,16 @@ export interface DeviceBudgets {
   readonly generatedMapSide: number;
   /** Bytes of the largest video an import takes as an animated map: the whole file is held to be played. */
   readonly videoMapBytes: number;
+  /**
+   * Bytes of the largest video a token plays or an import takes as token art; a larger one shows its
+   * first frame. Each distinct video a scene shows is held whole, playing or not.
+   */
+  readonly tokenVideoBytes: number;
+  /**
+   * Distinct token videos that play at once, each with a decoder and an upload a frame; the others,
+   * after them in the order they were loaded, hold the frame they show.
+   */
+  readonly tokenVideosPlaying: number;
   /** The longest side of the canvas the fog is composed on; a larger map's fog is drawn coarser (`fogCanvasScale`). */
   readonly fogCanvasSide: number;
 }
@@ -95,6 +105,9 @@ export const DESKTOP_BUDGETS: DeviceBudgets = {
   generatedMapPixels: Infinity,
   generatedMapSide: Infinity,
   videoMapBytes: 500 * MIB,
+  // As many playing token videos as fill an animated map's budget: 16 × 32 MiB, about 500 MiB.
+  tokenVideoBytes: 32 * MIB,
+  tokenVideosPlaying: 16,
   // Half the map's own pixels, whatever its size.
   fogCanvasSide: Infinity,
 };
@@ -126,6 +139,10 @@ export const MOBILE_BUDGETS: DeviceBudgets = {
   generatedMapPixels: 4096 * 4096,
   generatedMapSide: 8192,
   videoMapBytes: 128 * MIB,
+  // Half an animated map's budget (4 × 16 MiB), since the tiles share the web view: and a tablet's
+  // hardware decoders are few, a stream beyond them decodes on its CPU.
+  tokenVideoBytes: 16 * MIB,
+  tokenVideosPlaying: 4,
   // With the room its blurred copy takes around it, within the canvas every iPadOS draws on (4096 × 4096).
   fogCanvasSide: 3072,
 };

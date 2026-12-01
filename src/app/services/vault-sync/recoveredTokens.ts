@@ -5,9 +5,12 @@ import { groupTokenRefs, ownedPaths, primaryPath } from './assetFiles';
 import { isRecoveredId, recoveredId, recoveredTokenName, stemOf } from './recoveredIds';
 import { prettifyIdentifier } from '../collectionRecords';
 import { isReservedCollectionPath } from './reservedPaths';
+import { extensionOf, takesExtension } from '../../utils/assetFormats';
 
 const COLLECTION_TOKEN = /^atlas-vtt\/collections\/([^/]+)\/(?:.+\/)?tokens\/.+$/i;
 const IMAGE = /\.(png|jpe?g|webp|gif)$/i;
+/** Token art: an image, or a video a token plays. */
+const isTokenArt = (path: string): boolean => IMAGE.test(path) || takesExtension('token-video', extensionOf(path));
 const GROUP_THUMBNAILS = [`${GLOBAL_ASSETS_DIR}/encounter-thumbnails/`, `${GLOBAL_ASSETS_DIR}/player-thumbnails/`];
 
 /** Token art used by encounters and player groups, with the collection of the first group that uses it. */
@@ -133,7 +136,7 @@ export function adoptTokenArtwork(metadata: AssetMetadata, files: ReadonlySet<st
   const groupArt = groupArtwork(metadata);
   let changed = false;
   for (const path of [...files].sort()) {
-    if (!IMAGE.test(path) || owned.has(path) || isReservedCollectionPath(path)) continue;
+    if (!isTokenArt(path) || owned.has(path) || isReservedCollectionPath(path)) continue;
     const collection = COLLECTION_TOKEN.exec(path)?.[1] ?? groupArt.get(path);
     const id = recoveredId('token', path);
     if (!collection || metadata.assets[id]) continue;

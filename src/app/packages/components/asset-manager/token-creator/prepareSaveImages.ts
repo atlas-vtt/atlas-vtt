@@ -1,6 +1,7 @@
 import type { ProcessedImage } from '../../../../imageProcessing/imageProcessing';
 import { cropReset } from './cropMath';
 import { cropTokenImage, optimizeUpload } from './tokenImages';
+import { takesVideo } from './creatorVideos';
 import type { CreatorMode, TokenPreview } from './types';
 import type { PreviewConversionKind } from './useTokenPreviews';
 
@@ -23,6 +24,8 @@ function isUntouchedCrop(preview: TokenPreview): boolean {
  * otherwise the image is converted now.
  */
 export async function prepareSaveImage(file: File, preview: TokenPreview, context: SaveImageContext, signal?: AbortSignal): Promise<ProcessedImage> {
+  // A video is kept as it is: the token frames it as it plays.
+  if (takesVideo(context.mode, file.name)) return (await context.waitForOptimized(preview.id, 'whole')) ?? optimizeUpload(file, context.mode, { signal, thumbnail: true });
   if (context.mode === 'token' && preview.showRing === false && !isUntouchedCrop(preview)) {
     return cropTokenImage(file, preview.imageScale, preview.imagePosition, signal, false, false);
   }

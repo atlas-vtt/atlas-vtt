@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
 import { TFile } from 'obsidian';
-import type { Renderer } from 'pixi.js';
+import type { Application } from 'pixi.js';
 import { vaultMapVideos } from '../../../src/app/pixi/mosaicCanvas/video/vaultMapVideos';
 import type { MosaicCanvasService } from '../../../src/app/pixi/mosaicCanvas/MosaicCanvasService';
 import { createInMemoryApp } from '../../mocks/inMemoryVault';
@@ -11,7 +11,7 @@ describe('an animated map that cannot be played', () => {
     const { app, files } = createInMemoryApp({ files: { 'maps/river.webm': 'WEBM' } });
     app.vault.getFileByPath = app.vault.getAbstractFileByPath as never;
     const service = { reportVideoStill: vi.fn() } as unknown as MosaicCanvasService;
-    const videos = vaultMapVideos(app, service, {} as Renderer, document.createElement('canvas'));
+    const videos = vaultMapVideos(app, service, {} as Application);
     const file = new TFile('maps/river.webm');
 
     videos.reportStill(file, { kind: 'unplayable', error: new Error('decode') });

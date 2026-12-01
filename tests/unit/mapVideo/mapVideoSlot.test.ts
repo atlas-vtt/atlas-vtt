@@ -3,6 +3,8 @@ import { TFile } from 'obsidian';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MapVideoSlot, type MapVideoDeps, type MapVideoProblem } from '../../../src/app/pixi/mosaicCanvas/video/MapVideoSlot';
 import type { OpenedVideo } from '../../../src/app/pixi/video/videoElement';
+import { SharedVideoTextures } from '../../../src/app/pixi/video/SharedVideoTextures';
+import { videoFileKey } from '../../../src/app/pixi/video/viewVideos';
 
 const SIZE = { width: 128, height: 64 };
 
@@ -37,14 +39,15 @@ function harness(maxSide: number | null = 4096): Harness {
   const opens: TFile[] = [];
   const problems: MapVideoProblem[] = [];
   const waiting: Array<(video: OpenedVideo) => void> = [];
+  const videos = new SharedVideoTextures(() => undefined);
   return {
     opens,
     problems,
     deps: {
-      open: (opened) => {
+      hold: (opened) => videos.hold(videoFileKey(opened), () => {
         opens.push(opened);
         return new Promise((resolve) => waiting.push(resolve));
-      },
+      }),
       maxTextureSize: () => maxSide,
       reportStill: (_file, problem) => problems.push(problem),
     },

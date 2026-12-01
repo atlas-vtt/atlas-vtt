@@ -87,7 +87,7 @@ function viewMapImage(app: App, renderer: MapRenderer): MosaicCanvas | null {
     drawAtOnce: () => !pixi.ticker.started || prefersReducedMotion(pixi.canvas),
     uploadAtOnce: () => rendersHeld(pixi),
     picture: MAP_THUMBNAIL_SIZE,
-    video: vaultMapVideos(app, service, pixi.renderer, pixi.canvas),
+    video: vaultMapVideos(app, service, pixi),
     textureBudget: deviceProfile().budgets.tileTextureBudget,
   });
   // Every image the view comes to show can be seen whole, also one no load brought: another

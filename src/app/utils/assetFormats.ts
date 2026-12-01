@@ -12,7 +12,9 @@ export type AssetPlace =
   /** Offered from the vault as a player's picture. */
   | 'party-picture'
   /** Played as an animated map. */
-  | 'video-map';
+  | 'video-map'
+  /** Played as a token's art. */
+  | 'token-video';
 
 export interface AssetFormat {
   readonly mime: string;
@@ -22,7 +24,7 @@ export interface AssetFormat {
 
 const COMMON_IMAGE: readonly AssetPlace[] = ['decoded-image', 'shown-image', 'map-thumbnail', 'party-picture'];
 const NO_THUMBNAIL: readonly AssetPlace[] = ['decoded-image', 'shown-image', 'party-picture'];
-const VIDEO_MAP: readonly AssetPlace[] = ['video-map'];
+const VIDEO: readonly AssetPlace[] = ['video-map', 'token-video'];
 
 // A Map, not an object: an extension such as `constructor` must find nothing.
 const FORMATS = new Map<string, AssetFormat>([
@@ -38,9 +40,9 @@ const FORMATS = new Map<string, AssetFormat>([
   ['tiff', { mime: 'image/tiff', kind: 'still-image', places: ['decoded-image'] }],
   ['tif', { mime: 'image/tiff', kind: 'still-image', places: ['decoded-image'] }],
   // Videos Chromium plays: WebM with VP8 or VP9, MP4 with H.264. An M4V plays as an MP4.
-  ['webm', { mime: 'video/webm', kind: 'video', places: VIDEO_MAP }],
-  ['mp4', { mime: 'video/mp4', kind: 'video', places: VIDEO_MAP }],
-  ['m4v', { mime: 'video/mp4', kind: 'video', places: VIDEO_MAP }],
+  ['webm', { mime: 'video/webm', kind: 'video', places: VIDEO }],
+  ['mp4', { mime: 'video/mp4', kind: 'video', places: VIDEO }],
+  ['m4v', { mime: 'video/mp4', kind: 'video', places: VIDEO }],
 ]);
 
 /** The extension of a file name or vault path, lower case; empty where it has none. */

@@ -31,6 +31,7 @@ import { TokenStatblockLinkService } from '../services/TokenStatblockLinkService
 import { SpriteFactory } from './token-renderer/SpriteFactory';
 import { computeTokenPixelSize, tokenBounds } from './token-renderer/tokenSizing';
 import { TextureCache } from './token-renderer/TextureCache';
+import type { ArtHold } from './token-renderer/art/artHold';
 import { ArtUploads } from './token-renderer/artUploads';
 import { UIManager } from './token-renderer/UIManager';
 import { InteractionController } from './token-renderer/InteractionController';
@@ -1012,17 +1013,17 @@ export class TokenRenderer {
       
       // Create new token sprite asynchronously
       void (async () => {
-        let heldArt: string | null = null;
+        let heldArt: ArtHold | null = null;
         let tokenGroup: TokenGroupContainer | null = null;
         try {
           const character = await this.statblockSync.prepareToken(token);
 
           // Load texture; the group holds it from here on
-          heldArt = character.imagePath ?? '';
-          const texture = await this.textureCache.acquire(heldArt);
+          heldArt = this.textureCache.hold(character.imagePath ?? '');
+          const texture = await heldArt.texture;
           
           // Create sprite through factory
-          tokenGroup = await this.spriteFactory.createTokenSprite(character, texture);
+          tokenGroup = await this.spriteFactory.createTokenSprite(character, texture, heldArt);
           // On the GPU before the token is added: the frame that first draws it, often a scene's reveal, uploads nothing.
           // Outside a load, tokens are added a few a frame.
           await this.artUploads.whenUploaded(texture.source, this.distanceFromView(token));
@@ -1085,7 +1086,7 @@ export class TokenRenderer {
           console.error(`[TokenRenderer] Failed to create sprite for token ${token.id}:`, error);
           // Undo what this load built: its group, which holds the art, or just the hold
           if (tokenGroup) this.freeTokenGroup(tokenGroup);
-          else if (heldArt !== null) this.textureCache.release(heldArt);
+          else heldArt?.release();
           if (this.isStaleLoad(generation)) return;
           delete this.tokenSprites[token.id];
           this.uiManager.destroyTokenUI(token.id);
@@ -1127,22 +1128,25 @@ export class TokenRenderer {
     }
 
     const artPath = token.imagePath ?? '';
-    const texture = await this.textureCache.acquire(artPath);
+    const art = this.textureCache.hold(artPath);
+    const texture = await art.texture;
 
     // Abort if this sprite was replaced while awaiting texture load.
     if (this.tokenSprites[token.id] !== tokenGroup) {
-      this.textureCache.release(artPath);
+      art.release();
       this.evictUnusedArt();
       return;
     }
 
     sprite.texture = texture;
     tokenGroup.tokenData = token;
-    const previousArtPath = tokenGroup.artPath;
+    const previousArt = tokenGroup.artHold;
+    art.setSeen(previousArt.seen);
     tokenGroup.artPath = artPath;
+    tokenGroup.artHold = art;
     fitTokenArtwork(tokenGroup);
 
-    this.textureCache.release(previousArtPath);
+    previousArt.release();
     this.evictUnusedArt();
   }
 
@@ -1219,7 +1223,12 @@ export class TokenRenderer {
   private freeTokenGroup(tokenGroup: TokenGroupContainer): void {
     this.downedTokenOverlay.release(tokenGroup);
     this.spriteFactory.destroyTokenSprite(tokenGroup);
-    this.textureCache.release(tokenGroup.artPath);
+    tokenGroup.artHold.release();
+  }
+
+  /** Whether `tokenId` is on screen: its moving art plays only while it is (`ArtHold.setSeen`). */
+  public setTokenArtSeen(tokenId: string, seen: boolean): void {
+    this.tokenSprites[tokenId]?.artHold.setSeen(seen);
   }
 
   /** Whether a sprite load started for map load `generation` finished after a newer load or destroy. */
@@ -1480,9 +1489,8 @@ export class TokenRenderer {
    * hand (`TokenPlacer`). It holds its art until released.
    */
   public async previewToken(token: TokenInput): Promise<TokenPreview> {
-    const art = token.imagePath;
-    const texture = await this.textureCache.acquire(art);
-    const group = await this.spriteFactory.createTokenSprite({ ...token, id: 'placement-preview', kind: token.kind ?? 'token' } as TokenEntity, texture);
+    const art = this.textureCache.hold(token.imagePath);
+    const group = await this.spriteFactory.createTokenSprite({ ...token, id: 'placement-preview', kind: token.kind ?? 'token' } as TokenEntity, await art.texture, art);
     group.zIndex = 0;
     const ringScale = this.store.getState().tokenSettings?.tokenRingSize ?? 1;
     if (ringScale !== 1) this.spriteFactory.createTokenRing(group, token.ringColor || '#ffffff', group.tokenSize * ringScale);
@@ -1492,7 +1500,7 @@ export class TokenRenderer {
       rotate: (degrees) => this.spriteFactory.updateTokenRotation(group, degrees),
       release: () => {
         this.spriteFactory.destroyTokenSprite(group);
-        this.textureCache.release(art);
+        art.release();
       },
     };
   }

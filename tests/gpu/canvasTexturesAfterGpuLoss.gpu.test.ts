@@ -83,7 +83,7 @@ describe('a texture drawn once on a canvas', () => {
     ['the disc of a token without art', () => {
       const cache = new TextureCache({} as App);
       cache.setPixiApp({ renderer } as unknown as Application);
-      return cache.acquire('');
+      return cache.hold('').texture;
     }],
   ];
 

@@ -88,10 +88,12 @@ export class MapViewLayers {
     return viewPlayback(app, viewport, this.deps.store, this.quality(), () => this.playersView());
   }
 
-  /** Plays `player` with the map from now on, starting with the mode the map plays in now. */
-  playWithMap(player: MapPlayer): void {
-    this.players.add(player);
-    player.setMode(this.mode);
+  /** Plays `players` with the map from now on, each starting with the mode the map plays in now. */
+  playWithMap(...players: MapPlayer[]): void {
+    for (const player of players) {
+      this.players.add(player);
+      player.setMode(this.mode);
+    }
   }
 
   /** Plays the map image's animated map and the liquids on it while someone sees them; returns the function that stops. */

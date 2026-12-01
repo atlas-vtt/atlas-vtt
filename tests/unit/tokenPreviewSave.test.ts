@@ -81,6 +81,18 @@ it('stores a video map byte for byte under its own extension, in the collection 
   expect(prebuildMosaicCanvasAt).toHaveBeenCalledExactlyOnceWith(app, saved!.mapFilePath);
 });
 
+it('stores a token\'s video byte for byte under its own extension, framed as the token is', async () => {
+  const { app, assetService, options, preview } = setup();
+  const file = new File([new Uint8Array([3, 4])], 'Wisp.webm', { type: 'video/webm' });
+  const wisp = { ...preview, id: 'wisp', name: 'Wisp', statblockPath: undefined, showRing: true, file };
+  const video = { ...converted, image: { arrayBuffer: async () => new Uint8Array([3, 4]).buffer } as Blob };
+  expect(await saveTokenPreviews({ ...options, previews: [wisp], waitForOptimized: async () => video })).toBe(1);
+  const [saved] = await assetService.getTokenAssets();
+  expect(saved).toMatchObject({ name: 'Wisp', showRing: true });
+  expect(saved!.imagePath).toMatch(/^atlas-vtt\/assets\/Wisp_.+\.webm$/);
+  expect(new Uint8Array(app.vault.createBinary.mock.calls[0]![1] as ArrayBuffer)).toEqual(new Uint8Array([3, 4]));
+});
+
 it('leaves no video behind when its map cannot be recorded', async () => {
   const { app, assetService, options, preview, files } = setup();
   const file = new File([new Uint8Array([1])], 'River.webm', { type: 'video/webm' });

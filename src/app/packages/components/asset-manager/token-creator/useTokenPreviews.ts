@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ProcessedImage } from '../../../../imageProcessing/imageProcessing';
 import { ImageTooLargeError, ImageUnsupportedError } from '../../../../imageProcessing/imageProcessing';
 import { VideoMapRefusedError } from '../../../../import/videoMaps/videoMapConversion';
-import { isVideoMapPath } from '../../../../pixi/mosaicCanvas/video/videoMapFiles';
+import { takesVideo } from './creatorVideos';
 import { convertForPreview } from './tokenImages';
 import type { CreatorMode, EditTokenInput, PreviewImage, TokenPreview, TokenPreviewPatch } from './types';
 import { cropReset } from './cropMath';
@@ -172,7 +172,8 @@ export function useTokenPreviews(mode: CreatorMode, keepsDraft = false): TokenPr
     startOptimizations(fresh.length);
     for (const preview of fresh) {
       const controller = new AbortController();
-      const framed = preview.showRing !== false;
+      // A video is kept whole, framed or not.
+      const framed = preview.showRing !== false && !(preview.file && takesVideo(mode, preview.file.name));
       const pending: PendingOptimization = {
         controller, settled: false, kind: mode === 'token' && framed ? 'default-crop' : 'whole',
         result: optimizeOne(preview, framed, controller.signal),
@@ -193,7 +194,7 @@ export function useTokenPreviews(mode: CreatorMode, keepsDraft = false): TokenPr
     const paths = new Set(previewsRef.current.flatMap(p => sourceOf(p) ?? []));
     const fresh = images.filter(image => {
       const source = sourceOf(image);
-      const takes = image.file.type.startsWith('image/') || (mode === 'map' && isVideoMapPath(image.file.name));
+      const takes = image.file.type.startsWith('image/') || takesVideo(mode, image.file.name);
       if (!takes || (source && paths.has(source))) return false;
       if (source) paths.add(source);
       return true;

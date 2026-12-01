@@ -1,5 +1,5 @@
-import { convertVideoMap } from '../../../../import/videoMaps/videoMapConversion';
-import { isVideoMapPath } from '../../../../pixi/mosaicCanvas/video/videoMapFiles';
+import { convertTokenVideo, convertVideoMap } from '../../../../import/videoMaps/videoMapConversion';
+import { takesVideo } from './creatorVideos';
 import { IMAGE_PRESETS, optimizeImage, renderFramedImage, type ProcessedImage, type ThumbnailSpec } from '../../../../imageProcessing/imageProcessing';
 import { THUMBNAIL_SPEC } from '../../../../services/AssetThumbnailService';
 import { cropReset, tokenCropPlacement } from './cropMath';
@@ -58,15 +58,22 @@ export interface UploadOptions {
 /**
  * The whole upload as a map or unframed token saves it. Maps also get a
  * card-sized copy: painting a full map in a preview card stalls the window.
- * A video map stays the file it is.
+ * A video stays the file it is.
  */
 export function optimizeUpload(file: File, mode: CreatorMode, options: UploadOptions): Promise<ProcessedImage> {
-  return shared(file, `fit:${mode}:${options.thumbnail}`, options.signal, (signal) => isVideoMapPath(file.name) ? convertVideoMap(file, { thumbnail: THUMBNAIL_SPEC, preview: MAP_CARD_PREVIEW }, signal) : optimizeImage(file, IMAGE_PRESETS[mode], {
+  return shared(file, `fit:${mode}:${options.thumbnail}`, options.signal, (signal) => takesVideo(mode, file.name) ? convertVideo(file, mode, signal) : optimizeImage(file, IMAGE_PRESETS[mode], {
     signal,
     thumbnail: options.thumbnail ? THUMBNAIL_SPEC : undefined,
     preview: mode === 'map' ? MAP_CARD_PREVIEW : undefined,
     background: options.background ?? false,
   }));
+}
+
+/** A video kept as it is, with a card and a thumbnail of its first frame: a token frames it as it plays. */
+function convertVideo(file: File, mode: CreatorMode, signal?: AbortSignal): Promise<ProcessedImage> {
+  return mode === 'map'
+    ? convertVideoMap(file, { thumbnail: THUMBNAIL_SPEC, preview: MAP_CARD_PREVIEW }, signal)
+    : convertTokenVideo(file, { thumbnail: THUMBNAIL_SPEC, preview: TOKEN_CARD_PREVIEW }, signal);
 }
 
 /** What the preview shows inside the circle or unframed square, with transparency and a thumbnail. */
@@ -86,7 +93,7 @@ export function cropTokenImage(file: File, scale: number, position: ImagePositio
  * the card and the save.
  */
 export function convertForPreview(file: File, mode: CreatorMode, framed: boolean, signal?: AbortSignal): Promise<ProcessedImage> {
-  if (mode === 'token' && framed) {
+  if (mode === 'token' && framed && !takesVideo(mode, file.name)) {
     const { imageScale, imagePosition } = cropReset({ file });
     return cropTokenImage(file, imageScale, imagePosition, signal, true);
   }
@@ -95,7 +102,7 @@ export function convertForPreview(file: File, mode: CreatorMode, framed: boolean
 
 /** Token art as the creator saves it by default: cropped to the circle when framed, whole otherwise. */
 export function convertTokenArt(file: File, framed: boolean, signal?: AbortSignal): Promise<ProcessedImage> {
-  return framed
+  return framed && !takesVideo('token', file.name)
     ? cropTokenImage(file, 1, { x: 0, y: 0 }, signal)
     : optimizeUpload(file, 'token', { signal, thumbnail: true });
 }
