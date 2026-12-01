@@ -36,14 +36,6 @@ $packs-name-indent: calc(#{$spacing-s} * 2 + #{$icon-xs});
   text-align: left;
   white-space: nowrap;
 
-  @include atlas-hover('&:hover:not(:disabled)') {
-    background: var(--background-modifier-hover);
-  }
-
-  &:active:not(:disabled) {
-    background: var(--background-modifier-active-hover);
-  }
-
   &:disabled {
     cursor: default;
   }
@@ -52,6 +44,22 @@ $packs-name-indent: calc(#{$spacing-s} * 2 + #{$icon-xs});
     flex: none;
     width: $icon-xs;
     height: $icon-xs;
+  }
+}
+
+// A row lights whole; a composer's head is such a row, its fold and its get inside it.
+.atlas-sound-packs__row,
+.atlas-sound-packs__head,
+.atlas-sound-packs__get {
+  @include atlas-hover('&:hover:not(:disabled)') {
+    background: var(--background-modifier-hover);
+  }
+}
+
+.atlas-sound-packs__row,
+.atlas-sound-packs__get {
+  &:active:not(:disabled) {
+    background: var(--background-modifier-active-hover);
   }
 }
 
@@ -119,15 +127,30 @@ $packs-name-indent: calc(#{$spacing-s} * 2 + #{$icon-xs});
   overscroll-behavior: contain;
 }
 
+// Its press is the fold's (`_button-press.scss` too), never the get's: `:active` alone would light it for both.
 .atlas-sound-packs__head {
+  @include atlas-panel-inset-radius($surface-inset);
+  position: relative;
   display: flex;
   align-items: stretch;
   gap: $spacing-xs;
+
+  &:has(> .atlas-sound-packs__toggle:active) {
+    background: var(--background-modifier-active-hover);
+  }
 }
 
 .atlas-sound-packs__toggle {
   flex: 1;
   padding: $spacing-s $spacing-m $spacing-s $spacing-s;
+
+  // The head folds wherever it is pressed but on the get, which comes later and lies above.
+  &::after {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    content: '';
+  }
 
   .atlas-sound-packs__label {
     font-weight: $font-weight-semibold;
@@ -149,6 +172,7 @@ $packs-name-indent: calc(#{$spacing-s} * 2 + #{$icon-xs});
 }
 
 .atlas-sound-packs__get {
+  position: relative;
   flex: none;
   max-width: 50%;
   padding: 0 $spacing-m;
@@ -162,8 +186,10 @@ $packs-name-indent: calc(#{$spacing-s} * 2 + #{$icon-xs});
     color: var(--text-normal);
   }
 
+  // A collection that is all there has nothing to get: a press on its tick and size folds the head, as anywhere else.
   &:disabled {
     opacity: 0.4;
+    pointer-events: none;
   }
 }
 
