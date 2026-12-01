@@ -67,7 +67,6 @@ function readManifest(bytes: ArrayBuffer): Manifest {
 const packFolder = (collection: MusicCollection, name: string): string => `${collection.folder}/${name}`;
 const trackPath = (collection: MusicCollection, pack: MusicPack, track: PackTrack): string => `${packFolder(collection, pack.name)}/${track.vocals ? VOCALS_FOLDER : INSTRUMENTAL_FOLDER}/${track.name}`;
 
-/** Every collection's pack folders. */
 const PACK_FOLDERS = new Set(MUSIC_COLLECTIONS.flatMap((collection) => collection.packs.map((pack) => packFolder(collection, pack.name))));
 
 /** How many files lie in each pack folder, in one pass, once per listing: the offer asks on every render of the rail, and a library may hold ten thousand files. */
