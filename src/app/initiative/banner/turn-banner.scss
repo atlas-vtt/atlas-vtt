@@ -326,7 +326,8 @@ $fight-banner-rule: 72px;
 
 // Each rule fades towards its outer end and draws outward from the words
 .atlas-fight-banner__rule {
-  flex: 0 0 $fight-banner-rule;
+  flex: none;
+  width: $fight-banner-rule;
   height: 1px;
   animation: atlas-fight-banner-rule 1100ms 200ms $transition-ease-out both;
 
