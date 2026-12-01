@@ -129,12 +129,18 @@ describe('a large map streamed in tesserae', () => {
     return { layer, stage, camera, frame, settle, answered: map.answered, outstanding: map.outstanding, destroy };
   }
 
-  /** What the layer draws of `view` once every tessera it asked for, its prefetch ring's too, is in and uploaded. */
-  async function settledCount(view: TesseraView): Promise<number> {
-    const { layer, settle, frame, outstanding, destroy } = setup(0, true, view);
-    let ready = false;
-    void layer.whenReady(view, 60_000).then(() => { ready = true; });
-    await settle(() => ready && outstanding() === 0);
+  /**
+   * What the layer draws of the last of `views` once every tessera it asked for, its prefetch ring's too, is in
+   * and uploaded; the camera comes through the views before it, each settled.
+   */
+  async function settledCount(...views: TesseraView[]): Promise<number> {
+    const { layer, camera, settle, frame, outstanding, destroy } = setup(0, true, views[0]!);
+    for (const view of views) {
+      camera.view = view;
+      let ready = false;
+      void layer.whenReady(view, 60_000).then(() => { ready = true; });
+      await settle(() => ready && outstanding() === 0);
+    }
     for (let i = 0; i < 60; i++) await frame();
     const count = drawnSprites(layer).length;
     destroy();
@@ -144,10 +150,14 @@ describe('a large map streamed in tesserae', () => {
   it('draws only the tesserae that meet the view', async () => {
     expect(await settledCount(cameraAt(2000, 3000, 1))).toBe(15);
     expect(await settledCount(wholeMap())).toBe(6);
-    // Just above the zoom where level 0 gives way: its most tesserae in view.
-    expect(await settledCount(cameraAt(1000, 2000, 0.6))).toBe(40);
-    // Where level 0 used to give way: level 1 now.
-    expect(await settledCount(cameraAt(1000, 2000, 0.5))).toBe(20);
+    // Where level 0 gives way to a fresh view: its most tesserae in view, then level 1's.
+    expect(await settledCount(cameraAt(1000, 2000, 0.5))).toBe(54);
+    expect(await settledCount(cameraAt(1000, 2000, 0.49))).toBe(20);
+    // Zoomed out from level 0 to just above where a view holding it lets it go: the most tesserae a view draws,
+    // where a fresh view at that zoom draws level 1's.
+    expect(await settledCount(cameraAt(1000, 2000, 1), cameraAt(1000, 2000, 0.421))).toBe(60);
+    expect(await settledCount(cameraAt(1000, 2000, 0.421))).toBe(24);
+    expect(await settledCount(cameraAt(1000, 2000, 1), cameraAt(1000, 2000, 0.42))).toBe(24);
   });
 
   function pixels(stage: Container): Uint8ClampedArray {

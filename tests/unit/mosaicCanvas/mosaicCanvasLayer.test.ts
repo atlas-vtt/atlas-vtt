@@ -197,12 +197,12 @@ describe('MosaicCanvasLayer', () => {
       return shownLevels();
     };
     expect(await at(1)).toEqual([0]);
-    expect(await at(0.6)).toEqual([0]);
-    expect(await at(0.59)).toEqual([1]);
-    expect(await at(0.65)).toEqual([1]);
-    expect(await at(0.7)).toEqual([1]);
-    expect(await at(0.72)).toEqual([0]);
-    expect(await at(0.6)).toEqual([0]);
+    expect(await at(0.45)).toEqual([0]);
+    expect(await at(0.42)).toEqual([1]);
+    expect(await at(0.45)).toEqual([1]);
+    expect(await at(0.49)).toEqual([1]);
+    expect(await at(0.5)).toEqual([0]);
+    expect(await at(0.45)).toEqual([0]);
   });
 
   it('shows on the canvas only the camera\'s tesserae, and another view\'s for one render', async () => {
@@ -258,13 +258,15 @@ describe('MosaicCanvasLayer', () => {
     expect(spriteOf(layer, '0/0/0')).toBeUndefined();
   });
 
-  it('keeps every part of the map drawn under a camera zoomed far out on a corner', async () => {
-    const { layer, serve, frame } = harness({ camera: { rect: { x: 2900, y: 1900, width: 4000, height: 3000 }, worldPerScreenPixel: 8 }, drawAtOnce: true });
+  it('keeps every part of the map on screen drawn under a camera zoomed far out on a corner', async () => {
+    const rect = { x: 2900, y: 1900, width: 4000, height: 3000 };
+    const { layer, serve, frame } = harness({ camera: { rect, worldPerScreenPixel: 8 }, drawAtOnce: true });
     await frame();
     await serve();
     await frame();
     const drawnOver = (ref: TesseraRef | null): boolean => !!ref && (spriteOf(layer, tesseraKey(ref))?.visible === true || drawnOver(parentTessera(pyramid, ref)));
-    const overview = visibleTesserae(pyramid, pyramid.overview, { x: 0, y: 0, width: 3000, height: 2000 }, 0);
+    const overview = visibleTesserae(pyramid, pyramid.overview, rect, 0);
+    expect(overview.length).toBeGreaterThan(0);
     expect(overview.filter(ref => !drawnOver(ref))).toEqual([]);
   });
 

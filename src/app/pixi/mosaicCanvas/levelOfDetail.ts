@@ -1,18 +1,15 @@
 /** Which pyramid level and tesserae a view needs, and in what order to load them. Pure: no PIXI, no DOM. */
 import { TESSERA_CONTENT, tesseraWorldRect, type PixelRect, type Pyramid, type TesseraRef } from './pyramid';
 
+/** A level's texels must cover at least this many screen pixels, so no level is minified more than 2×. */
+export const MIN_TEXEL_SCREEN_PX = 0.5;
 /**
- * Zooming out, a level gives way to the next coarser one once its texels cover fewer screen pixels than this;
- * a view with no level yet takes the finest whose texels cover at least this many. Above half a pixel, so a
- * view never holds as many tesserae as a level minified 2× would need.
+ * Zooming out, a view keeps the finer level it shows until its texels cover fewer screen pixels than this, a
+ * quarter of an octave below `MIN_TEXEL_SCREEN_PX`, so a zoom that rests at a level's edge stays on one level.
+ * The band is on the sharp side: no view is drawn from a coarser level than `MIN_TEXEL_SCREEN_PX` asks for, and
+ * the price is up to 1.41× the tesserae in view of a level minified 2×.
  */
-export const COARSER_BELOW_TEXEL_PX = 2 ** -0.75;
-/**
- * Zooming in, a finer level takes over once its texels cover at least this many screen pixels. The gap to
- * `COARSER_BELOW_TEXEL_PX` keeps a zoom that rests at a level's edge on one level; the price is that a level
- * is drawn magnified up to `2 × FINER_FROM_TEXEL_PX` (1.41) screen pixels a texel before the finer one takes over.
- */
-export const FINER_FROM_TEXEL_PX = 2 ** -0.5;
+export const KEEP_FINER_TEXEL_PX = 2 ** -1.25;
 
 /** Keeps float noise (zoom × resolution landing a hair above a power of two) from picking a finer level. */
 const LEVEL_EPSILON = 1e-9;
@@ -25,10 +22,9 @@ export interface TesseraView {
 
 /**
  * The level of detail of a view at `worldPerScreenPixel`, between `finest` (the finest level a source serves,
- * `finestLevel`) and the last. A view showing `current` keeps it while its texels cover at least
- * `COARSER_BELOW_TEXEL_PX` screen pixels and the next finer level's cover fewer than `FINER_FROM_TEXEL_PX`;
- * otherwise, and without `current`, it takes the finest level whose texels cover at least the threshold of
- * the way it went.
+ * `finestLevel`) and the last: the finest level whose texels cover at least `MIN_TEXEL_SCREEN_PX` screen pixels,
+ * `clamp(ceil(log2(0.5 × worldPerScreenPixel / decodedScale)), finest, last)`. A view showing `current`, a finer
+ * level than that, keeps it while its texels cover at least `KEEP_FINER_TEXEL_PX` screen pixels.
  */
 export function levelFor(pyramid: Pyramid, worldPerScreenPixel: number, finest = 0, current?: number): number {
   const last = pyramid.levels.length - 1;
@@ -40,11 +36,10 @@ export function levelFor(pyramid: Pyramid, worldPerScreenPixel: number, finest =
     const level = Math.ceil(Math.log2((texelPx * worldPerScreenPixel) / decodedScale) - LEVEL_EPSILON);
     return Math.min(last, Math.max(floor, level));
   };
-  const fresh = finestCovering(COARSER_BELOW_TEXEL_PX);
+  const fresh = finestCovering(MIN_TEXEL_SCREEN_PX);
   if (current === undefined) return fresh;
   const held = Math.min(last, Math.max(floor, current));
-  if (fresh > held) return fresh;
-  return Math.min(held, finestCovering(FINER_FROM_TEXEL_PX));
+  return held < fresh && finestCovering(KEEP_FINER_TEXEL_PX) <= held ? held : fresh;
 }
 
 /** The finest level whose longer side is at most `finestSide` (the last where none is); 0 without a side. */

@@ -41,7 +41,7 @@ describe('keys in the order their record lists them', () => {
   });
 });
 
-describe('names laid out over the pins the view draws', () => {
+describe('names laid out over every pin, drawn or not', () => {
   /** A pin group at (x, y) of a badge 40 px across at scale 1, culled or not. */
   function pin(x: number, y: number, culled = false): Container {
     const group = new Container();
@@ -53,13 +53,13 @@ describe('names laid out over the pins the view draws', () => {
   /** A name 60 units wide right under its pin's badge, as `PinNameLabel.box` gives it. */
   const name = (): Pick<PinNameLabel, 'box'> => ({ box: () => ({ left: -30, top: 22, right: 30, bottom: 34 }) });
 
-  it('takes no left out pin\'s name, and lets no left out pin\'s badge hide a drawn one\'s name', () => {
+  it('lets a left out pin\'s badge hide a drawn one\'s name as it would were the pin drawn', () => {
     const names = new Map([['drawn', name()], ['left', name()]]) as unknown as Map<string, PinNameLabel>;
     // Each badge sits on the other's name.
     const groups = { drawn: pin(0, 0), left: pin(0, 35, true) };
-    expect([...pinNameBoxes(names, groups, 1, 10_000)]).toEqual(['drawn']);
+    expect([...pinNameBoxes(names, groups, 1, 1, 10_000)]).toEqual(['left']);
     groups.left.renderable = true;
-    expect([...pinNameBoxes(names, groups, 1, 10_000)]).toEqual(['left']);
+    expect([...pinNameBoxes(names, groups, 1, 1, 10_000)]).toEqual(['left']);
   });
 });
 

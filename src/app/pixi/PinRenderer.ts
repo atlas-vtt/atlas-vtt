@@ -56,11 +56,11 @@ function namedPins(faces: ReadonlyMap<string, DrawnPin>, groups: Readonly<Record
   return named;
 }
 
-/** The names of the pins the view draws that show their glyph: a dot carries none. */
-function shownNames(faces: ReadonlyMap<string, DrawnPin>, groups: Readonly<Record<string, Container>>): Map<string, PinNameLabel> {
+/** The names of the pins that show their glyph: a dot carries none. */
+function shownNames(faces: ReadonlyMap<string, DrawnPin>): Map<string, PinNameLabel> {
   const names = new Map<string, PinNameLabel>();
   for (const [id, face] of faces) {
-    if (!face.name || groups[id]?.renderable === false) continue;
+    if (!face.name) continue;
     if (face.whole()) names.set(id, face.name);
     else face.name.view.visible = false;
   }
@@ -273,16 +273,22 @@ export class PinRenderer {
     this.players.rescale();
   }
 
-  /** Draws the names of the pins the view draws for the zoom, then hides those under a dot, too wide for the map or covering another name or pin. */
+  /**
+   * Lays the names out over every pin, hiding those under a dot, too wide for the map or covering another name
+   * or pin, and draws for the zoom the names of the pins the view draws.
+   */
   private layoutNames(): void {
     this.nameLayer.sync(namedPins(this.pinFaces, this.pinSprites));
-    const names = shownNames(this.pinFaces, this.pinSprites);
+    const names = shownNames(this.pinFaces);
     if (names.size === 0) return;
     const scale = this.getPinScale();
     const zoom = this.viewport.scale.x;
-    for (const label of names.values()) label.draw(scale, zoom);
-    const shown = pinNameBoxes(names, this.pinSprites, scale, this.mapSize()?.width ?? null);
-    for (const [id, label] of names) label.view.visible = shown.has(id);
+    const shown = pinNameBoxes(names, this.pinSprites, scale, zoom, this.mapSize()?.width ?? null);
+    for (const [id, label] of names) {
+      if (this.pinSprites[id]?.renderable === false) continue;
+      label.draw(scale, zoom);
+      label.view.visible = shown.has(id);
+    }
   }
 
   /** The pins' world scale: a share of the map, between a findable and their full size on screen. */

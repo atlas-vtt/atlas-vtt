@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  COARSER_BELOW_TEXEL_PX,
-  FINER_FROM_TEXEL_PX,
+  KEEP_FINER_TEXEL_PX,
+  MIN_TEXEL_SCREEN_PX,
   finestLevel,
   levelFor,
   orderByPriority,
@@ -20,12 +20,12 @@ describe('levelFor', () => {
   /** Screen pixels a texel of `level` covers at `screenPerWorld`. */
   const texelPx = (level: number, screenPerWorld: number): number => big.levels[level].scale * screenPerWorld;
 
-  it.each([1, 2])('a view with no level yet takes the finest whose texels cover at least COARSER_BELOW_TEXEL_PX, across zoom 0.1–5 at resolution %i', resolution => {
+  it.each([1, 2])('a view with no level yet takes the finest whose texels cover at least MIN_TEXEL_SCREEN_PX, across zoom 0.1–5 at resolution %i', resolution => {
     for (let zoom = 0.1; zoom <= 5.0001; zoom += 0.01) {
       const screenPerWorld = zoom * resolution;
       const level = levelFor(big, 1 / screenPerWorld);
-      expect(texelPx(level, screenPerWorld)).toBeGreaterThanOrEqual(COARSER_BELOW_TEXEL_PX - 1e-9);
-      if (level > 0) expect(texelPx(level - 1, screenPerWorld)).toBeLessThan(COARSER_BELOW_TEXEL_PX);
+      expect(texelPx(level, screenPerWorld)).toBeGreaterThanOrEqual(MIN_TEXEL_SCREEN_PX - 1e-9);
+      if (level > 0) expect(texelPx(level - 1, screenPerWorld)).toBeLessThan(MIN_TEXEL_SCREEN_PX);
     }
   });
 
@@ -33,31 +33,32 @@ describe('levelFor', () => {
     expect(levelFor(big, 1 / 5)).toBe(0);
     expect(levelFor(big, 1)).toBe(0);
     expect(levelFor(big, 1 / 0.6)).toBe(0);
-    expect(levelFor(big, 1 / 0.5)).toBe(1);
-    expect(levelFor(big, 1 / 0.25)).toBe(2);
+    expect(levelFor(big, 1 / 0.5)).toBe(0);
+    expect(levelFor(big, 1 / 0.49)).toBe(1);
+    expect(levelFor(big, 1 / 0.25)).toBe(1);
     expect(levelFor(big, 1 / 0.1)).toBe(3);
     expect(levelFor(big, 1 / 0.2)).toBe(2);
   });
 
   it('is not pushed a level finer by float noise at its thresholds', () => {
-    const atEdge = 2 ** 1.75;
+    const atEdge = 4;
     expect(levelFor(big, atEdge)).toBe(1);
     expect(levelFor(big, atEdge * (1 + 1e-12))).toBe(1);
     expect(levelFor(big, atEdge * 1.001)).toBe(2);
   });
 
-  it('keeps the level a view holds while its zoom hovers about the edge, and leaves it past the thresholds', () => {
-    // Zooming out from level 0 (resolution 1): level 0 holds until its texels cover fewer than 0.59 screen pixels.
+  it('keeps the finer level a view holds while its zoom hovers about the edge, and takes a finer one where a fresh view would', () => {
+    // Zooming out from level 0 (resolution 1): level 0 holds until its texels cover fewer than 0.42 screen pixels.
     let level = levelFor(big, 1);
     const path: number[] = [];
-    for (const zoom of [0.8, 0.62, 0.6, 0.594, 0.6, 0.62, 0.65, 0.7, 0.68, 0.6, 0.65, 0.7, 0.708, 0.8]) {
+    for (const zoom of [0.8, 0.5, 0.45, 0.43, 0.45, 0.5, 0.42, 0.45, 0.48, 0.45, 0.499, 0.5, 0.45, 0.8]) {
       level = levelFor(big, 1 / zoom, 0, level);
       path.push(level);
     }
-    expect(path).toEqual([0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0]);
+    expect(path).toEqual([0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0]);
   });
 
-  it('draws a held level between COARSER_BELOW_TEXEL_PX and 2 × FINER_FROM_TEXEL_PX screen pixels a texel, zooming either way', () => {
+  it('draws a held level between KEEP_FINER_TEXEL_PX and 1 screen pixel a texel, zooming either way', () => {
     let level = levelFor(big, 1 / 5);
     let least = Infinity;
     let most = 0;
@@ -68,14 +69,14 @@ describe('levelFor', () => {
       least = Math.min(least, texelPx(level, zoom));
       most = Math.max(most, texelPx(level, zoom));
     }
-    expect(least).toBeGreaterThanOrEqual(COARSER_BELOW_TEXEL_PX);
-    expect(most).toBeLessThan(2 * FINER_FROM_TEXEL_PX);
-    expect(most).toBeGreaterThan(1.39);
+    expect(least).toBeGreaterThanOrEqual(KEEP_FINER_TEXEL_PX);
+    expect(least).toBeLessThan(0.43);
+    expect(most).toBeLessThan(1);
   });
 
   it('jumps straight to the level a large zoom step asks for', () => {
     expect(levelFor(big, 1 / 5, 0, 4)).toBe(0);
-    expect(levelFor(big, 16, 0, 0)).toBe(4);
+    expect(levelFor(big, 32, 0, 0)).toBe(4);
   });
 
   it('takes a held level within the pyramid and the finest level the source serves', () => {
@@ -95,10 +96,10 @@ describe('levelFor', () => {
   it('counts texels of a pyramid decoded smaller than its source', () => {
     const scaled = pyramidOf(17000, 12746, 2);
     expect(levelFor(scaled, 1)).toBe(0);
-    expect(levelFor(scaled, 3)).toBe(0);
-    expect(levelFor(scaled, 4)).toBe(1);
-    expect(levelFor(scaled, 6)).toBe(1);
-    expect(levelFor(scaled, 8)).toBe(2);
+    expect(levelFor(scaled, 4)).toBe(0);
+    expect(levelFor(scaled, 5)).toBe(1);
+    expect(levelFor(scaled, 8)).toBe(1);
+    expect(levelFor(scaled, 16)).toBe(2);
   });
 });
 

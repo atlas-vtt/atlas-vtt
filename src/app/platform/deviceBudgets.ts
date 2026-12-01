@@ -152,7 +152,7 @@ export const MOBILE_BUDGETS: DeviceBudgets = {
   // With the room its blurred copy takes around it, within the canvas every iPadOS draws on (4096 × 4096).
   fogCanvasSide: 3072,
   // An iPad's screen is 2: tiles of 1.5 hold a little over half as many texels in view, and a map texel never
-  // covers more than 1.9 of its pixels (`FINER_FROM_TEXEL_PX`).
+  // covers more than 1.33 of its pixels (`MIN_TEXEL_SCREEN_PX`).
   mapLevelPixelRatio: 1.5,
 };
 

@@ -1,8 +1,10 @@
-import { Rectangle, type RenderGroup } from 'pixi.js';
+import { Rectangle, type Container, type RenderGroup } from 'pixi.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { PinRenderer } from '../../src/app/pixi/PinRenderer';
+import { ViewCuller } from '../../src/app/pixi/viewCulling/ViewCuller';
 import { frameView } from '../../src/app/services/playerFrameDemand';
 import { PlayerWindowService } from '../../src/app/services/PlayerWindowService';
-import type { TokenEntity } from '../../src/app/types';
+import type { NotePin, TokenEntity } from '../../src/app/types';
 import type { PlayerFrame } from '../../src/app/types/playerFrame';
 import { differing, openCullingScene, type CullingScene } from '../helpers/cullingScene';
 
@@ -168,6 +170,38 @@ describe('a map view that draws only what its pictures may show', () => {
     // It came into the drawn area on the way and left it on the way back.
     expect(seen.slice(0, 12)).toContain(true);
     expect(seen.at(-1)).toBe(false);
+  });
+
+  it.each([1, 1.3])('shows the pins\' names at zoom %s as a view without a culler does where a chain of names that cover each other starts at a pin it leaves out', async (zoom) => {
+    const s = await openCullingScene({ size: SIZE, tokens: 0, pins: 0, world: WORLD });
+    scenes.push(s);
+    const pins = (s.view as unknown as { pinRenderer: PinRenderer }).pinRenderer;
+    const groups = (): Record<string, Container> => (pins as unknown as { pinSprites: Record<string, Container> }).pinSprites;
+    // A map large enough to carry the names at full size, each name wider than the gap between two pins.
+    pins.setMapSize(() => ({ width: 4000, height: 4000 }));
+    const row: Record<string, NotePin> = {};
+    // In the pins' order from far right of the view to its middle, so the first pin of the chain is left out.
+    for (let i = 0; i < 16; i++) {
+      const id = `row${i}`;
+      row[id] = { id, kind: 'pin', x: 128 + 110 * (15 - i), y: 128, icon: 'pin', notePath: `notes/${id}.md`, name: `Watchtower of the Ninth Gate ${i}`, showName: true } as NotePin;
+    }
+    s.store.setState((state) => ({ objects: { ...state.objects, pins: row } }));
+    await expect.poll(() => {
+      s.frames(1);
+      return Object.keys(row).every((id) => groups()[id]);
+    }).toBe(true);
+    look(s, 128, 128, zoom);
+    expect(Object.keys(row).filter((id) => !groups()[id]!.renderable).length).toBeGreaterThan(4);
+    const faces = (pins as unknown as { pinFaces: Map<string, { name: { view: Container } | null }> }).pinFaces;
+    expect(Object.keys(row).filter((id) => groups()[id]!.renderable && faces.get(id)?.name?.view.visible).length).toBeGreaterThan(1);
+    const culled = s.pixels();
+    // No culler for the pins: releasing them to one that draws everywhere draws every pin and lays the names out again.
+    const off = new ViewCuller(() => ({ camera: { minX: -1e6, minY: -1e6, maxX: 1e6, maxY: 1e6 }, players: null }));
+    pins.marks.cullWith(off);
+    s.frames(2);
+    expect(Object.keys(row).every((id) => groups()[id]!.renderable)).toBe(true);
+    expect(differing(culled, s.pixels())).toBe(0);
+    off.destroy();
   });
 
   it('lights the view with a light carried by a token it leaves out', async () => {
