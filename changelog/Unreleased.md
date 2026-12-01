@@ -8,6 +8,9 @@
 ## Improved
 
 - Hidden ground in the GM's view keeps the map readable: under fog and out of every token's sight it turns grey, darker and cooler, while cleared ground keeps its colours. Fog opacity in GM view sets how dark it gets, and at 100 % the GM sees the fog as the players do
+- Panning and zooming over a large map no longer stutters while its sharper parts load in
+- A fast pan or zoom across a large map no longer shows a blank patch where the map has not loaded yet
+- A scene with roofs or levels below keeps all its map images within one graphics memory limit, the map you look at first, so a large multi-floor scene no longer runs short of it
 - One popover stands open on the map at a time: opening the popover of stairs or of an opening closes the popover of a light, a zone or a measurement, and the other way round
 
 ## Fixed

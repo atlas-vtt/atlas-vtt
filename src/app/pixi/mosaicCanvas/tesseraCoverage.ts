@@ -127,6 +127,11 @@ function coveredByFiner(pyramid: Pyramid, cover: Iterable<TesseraRef>, rect?: Pi
   return covered;
 }
 
+/** The tesserae of `tesserae` whose area meets `rect`: what a view of `rect` draws of them. */
+export function meetingRect(pyramid: Pyramid, tesserae: readonly TesseraRef[], rect: PixelRect): TesseraRef[] {
+  return tesserae.filter(tessera => overlaps(tesseraWorldRect(pyramid, tessera), rect));
+}
+
 function overlaps(a: PixelRect, b: PixelRect): boolean {
   return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 }

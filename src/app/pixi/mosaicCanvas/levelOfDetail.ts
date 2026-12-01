@@ -1,8 +1,18 @@
 /** Which pyramid level and tesserae a view needs, and in what order to load them. Pure: no PIXI, no DOM. */
 import { TESSERA_CONTENT, tesseraWorldRect, type PixelRect, type Pyramid, type TesseraRef } from './pyramid';
 
-/** A level's texels must cover at least this many screen pixels, so no level is minified more than 2×. */
-export const MIN_TEXEL_SCREEN_PX = 0.5;
+/**
+ * Zooming out, a level gives way to the next coarser one once its texels cover fewer screen pixels than this;
+ * a view with no level yet takes the finest whose texels cover at least this many. Above half a pixel, so a
+ * view never holds as many tesserae as a level minified 2× would need.
+ */
+export const COARSER_BELOW_TEXEL_PX = 2 ** -0.75;
+/**
+ * Zooming in, a finer level takes over once its texels cover at least this many screen pixels. The gap to
+ * `COARSER_BELOW_TEXEL_PX` keeps a zoom that rests at a level's edge on one level; the price is that a level
+ * is drawn magnified up to `2 × FINER_FROM_TEXEL_PX` (1.41) screen pixels a texel before the finer one takes over.
+ */
+export const FINER_FROM_TEXEL_PX = 2 ** -0.5;
 
 /** Keeps float noise (zoom × resolution landing a hair above a power of two) from picking a finer level. */
 const LEVEL_EPSILON = 1e-9;
@@ -14,18 +24,27 @@ export interface TesseraView {
 }
 
 /**
- * The finest level whose texels cover at least half a screen pixel:
- * `clamp(ceil(log2(0.5 × worldPerScreenPixel / decodedScale)), finest, last)`, where `finest` is the
- * finest level a source serves (`finestLevel`).
+ * The level of detail of a view at `worldPerScreenPixel`, between `finest` (the finest level a source serves,
+ * `finestLevel`) and the last. A view showing `current` keeps it while its texels cover at least
+ * `COARSER_BELOW_TEXEL_PX` screen pixels and the next finer level's cover fewer than `FINER_FROM_TEXEL_PX`;
+ * otherwise, and without `current`, it takes the finest level whose texels cover at least the threshold of
+ * the way it went.
  */
-export function levelFor(pyramid: Pyramid, worldPerScreenPixel: number, finest = 0): number {
+export function levelFor(pyramid: Pyramid, worldPerScreenPixel: number, finest = 0, current?: number): number {
   const last = pyramid.levels.length - 1;
   const floor = Math.min(last, Math.max(0, finest));
   // NaN and non-positive scales read as the finest level; Infinity reaches the last through the clamp.
   if (!(worldPerScreenPixel > 0)) return floor;
   const decodedScale = pyramid.levels[0]?.scale ?? 1;
-  const level = Math.ceil(Math.log2((MIN_TEXEL_SCREEN_PX * worldPerScreenPixel) / decodedScale) - LEVEL_EPSILON);
-  return Math.min(last, Math.max(floor, level));
+  const finestCovering = (texelPx: number): number => {
+    const level = Math.ceil(Math.log2((texelPx * worldPerScreenPixel) / decodedScale) - LEVEL_EPSILON);
+    return Math.min(last, Math.max(floor, level));
+  };
+  const fresh = finestCovering(COARSER_BELOW_TEXEL_PX);
+  if (current === undefined) return fresh;
+  const held = Math.min(last, Math.max(floor, current));
+  if (fresh > held) return fresh;
+  return Math.min(held, finestCovering(FINER_FROM_TEXEL_PX));
 }
 
 /** The finest level whose longer side is at most `finestSide` (the last where none is); 0 without a side. */
@@ -75,7 +94,7 @@ export function pictureView(rect: PixelRect, size: { width: number; height: numb
   };
 }
 
-/** The tesserae a view wants: those of its level of detail it touches, plus the prefetch ring. */
+/** The tesserae a view with no level yet wants: those of its level of detail it touches, plus the prefetch ring. */
 export function tesseraeForView(pyramid: Pyramid, view: TesseraView, prefetch = 1): TesseraRef[] {
   return visibleTesserae(pyramid, levelFor(pyramid, view.worldPerScreenPixel), view.rect, prefetch);
 }

@@ -6,6 +6,7 @@ import { everyLevelObjects } from '../../levels/levelObjects';
 import { MISSING_ASSET_SIZE } from '../../services/AssetValidationService';
 import type { LevelArt } from '../../levels/artRaster';
 import { MosaicCanvas } from '../mosaicCanvas/MosaicCanvas';
+import { viewTesseraBudget } from '../mosaicCanvas/viewTesseraBudget';
 import { MosaicCanvasService } from '../mosaicCanvas/MosaicCanvasService';
 import type { MosaicCanvasViewport } from '../mosaicCanvas/mosaicCanvasTypes';
 import type { PixelRect } from '../mosaicCanvas/pyramid';
@@ -105,7 +106,8 @@ function createViewMapImage(obsApp: App, app: Application, viewport: Viewport, c
     ticker: Ticker.shared,
     renderer: app.renderer,
     requestRender: () => requestRender(app),
-    textureBudget: deviceProfile().budgets.tileTextureBudget,
+    budget: viewTesseraBudget(app.renderer, 'aside'),
+    levelPixelRatio: deviceProfile().budgets.mapLevelPixelRatio,
     ...(camera && { drawAtOnce: () => true }),
   }));
 }
