@@ -44,6 +44,7 @@ import { DEFAULT_DRAG_DISTANCE, showsDragDistance } from '../measure/dragDistanc
 import { SyncService } from './token-renderer/SyncService';
 import { tokenSyncState } from './token-renderer/tokenSyncState';
 import { TokenPlaces, type HeldPlayout, type TokenHolder } from './token-renderer/TokenPlaces';
+import { artFollowsView } from './token-renderer/artInView';
 import { TokenBoxes } from './token-renderer/tokenBoxes';
 import type { Box } from '../vision/polygonBounds';
 import { TokenBump } from './token-renderer/TokenBump';
@@ -112,6 +113,7 @@ export class TokenRenderer {
   private readonly bumps: TokenBump;
   /** Where each token is drawn with its UI: what a pointer finds, what the view's culler draws, who hears a token come into view. */
   public readonly boxes = new TokenBoxes({ sprite: (id) => this.tokenSprites[id] ?? null, ui: (id) => this.uiManager.getTokenUIs()[id]?.getContainer() ?? null });
+  private readonly artDrawn = artFollowsView(this.boxes, (id) => this.tokenSprites[id] ?? null);
   private readonly exit = new TokenExit({
     getTicker: () => this.pixiApp?.ticker ?? null,
     reducedMotion: () => prefersReducedMotion(this.viewport.options?.events?.domElement ?? activeDocument.body),
@@ -1069,6 +1071,7 @@ export class TokenRenderer {
           this.applyDownedState(character, tokenGroup);
           this.overlays.update(tokenGroup);
           this.boxes.drawn(token.id);
+          this.artDrawn(token.id);
 
           // A token selected before its sprite existed (it took stairs to the level the view
           // followed it to) gets the frame and handles a selection change drew without it
@@ -1234,11 +1237,6 @@ export class TokenRenderer {
     this.downedTokenOverlay.release(tokenGroup);
     this.spriteFactory.destroyTokenSprite(tokenGroup);
     tokenGroup.artHold.release();
-  }
-
-  /** Whether `tokenId` is on screen: its moving art plays only while it is (`ArtHold.setSeen`). */
-  public setTokenArtSeen(tokenId: string, seen: boolean): void {
-    this.tokenSprites[tokenId]?.artHold.setSeen(seen);
   }
 
   /** Whether a sprite load started for map load `generation` finished after a newer load or destroy. */
