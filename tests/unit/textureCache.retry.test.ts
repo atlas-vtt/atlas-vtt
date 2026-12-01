@@ -128,4 +128,15 @@ describe('token art that could not be opened, when its file changes', () => {
     expect(is(texture)).toBe(true);
     expect(await cache.hold(path).texture).toBe(texture);
   });
+
+  it('keeps nothing of a changed file that is no art of the view: every note and autosave of the vault passes here', async () => {
+    const { cache, vault } = await cacheOf('tokens/ghost.webp', animatedImageBytes('stillWebp'));
+    const read = vi.mocked(vault.readBinary).mock.calls.length;
+
+    for (let note = 0; note < 50; note++) expect(await cache.reload(`Notes/session-${note}.md`, () => undefined)).toBe(false);
+    expect(await cache.reload('tokens/ghost.webp', () => undefined)).toBe(false);
+
+    expect(vi.mocked(vault.readBinary).mock.calls.length).toBe(read);
+    expect((Reflect.get(cache, 'versions') as Map<string, number>).size).toBe(0);
+  });
 });

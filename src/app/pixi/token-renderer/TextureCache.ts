@@ -234,7 +234,7 @@ export class TextureCache {
    */
   async reload(imagePath: string, show: (texture: Texture) => void): Promise<boolean> {
     const key = normalizeImagePath(imagePath);
-    if (isUrl(key)) return false;
+    if (isUrl(key) || !(this.art.has(key) || this.loading.has(key) || this.holders.has(key))) return false;
     const version = (this.versions.get(key) ?? 0) + 1;
     this.versions.set(key, version);
     const previous = this.art.get(key);
