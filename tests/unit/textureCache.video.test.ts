@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Texture, VideoSource, type Application } from 'pixi.js';
+import type { App, TFile } from 'obsidian';
 import { TextureCache } from '../../src/app/pixi/token-renderer/TextureCache';
 import type { OpenedVideo } from '../../src/app/pixi/video/videoElement';
 import type { MapVideoMode } from '../../src/app/pixi/mosaicCanvas/video/mapVideoPlayback';
@@ -33,13 +34,23 @@ function view(): Application {
   return { canvas: document.createElement('canvas'), renderer: { name: 'webgl', gl } } as unknown as Application;
 }
 
-/** A cache of a view that plays what moves on its map, unless it is told `mode`. */
-function createCache(mode: MapVideoMode | null = 'play'): TextureCache {
+/** A cache of a view that plays what moves on its map, unless it is told `mode`, and the vault it reads. */
+function createVaultCache(mode: MapVideoMode | null = 'play'): { cache: TextureCache; vault: App['vault'] } {
   const files = { [WISP]: 'webm-bytes', [GHOST]: 'webm-bytes', [SHADE]: 'webm-bytes', [DRAGON]: 'webm-bytes of a very long video' };
-  const cache = new TextureCache(createInMemoryApp({ files }).app, { idleArtOnGpu: true, videos: BUDGET });
+  const { app } = createInMemoryApp({ files });
+  const cache = new TextureCache(app, { idleArtOnGpu: true, videos: BUDGET });
   cache.setPixiApp(view());
   if (mode) cache.setMode(mode);
-  return cache;
+  return { cache, vault: app.vault };
+}
+
+function createCache(mode: MapVideoMode | null = 'play'): TextureCache {
+  return createVaultCache(mode).cache;
+}
+
+/** Writes new bytes over the file at `path`, as an edit outside Atlas does. */
+async function change(vault: App['vault'], path: string): Promise<void> {
+  await vault.modifyBinary(vault.getAbstractFileByPath(path) as TFile, new TextEncoder().encode('other webm-bytes').buffer);
 }
 
 const playing = (index = 0): boolean => made[index]?.element.paused === false;
@@ -183,4 +194,52 @@ describe('token videos in the art cache', () => {
     expect(made).toHaveLength(1);
     expect(playing()).toBe(false);
   });
+
+  it('follows its changed file: every token shows the new video, the old one is freed, and only the new one plays', async () => {
+    const { cache, vault } = createVaultCache();
+    const holds = [cache.hold(WISP), cache.hold(WISP)];
+    const before = await holds[0]!.texture;
+    await holds[1]!.texture;
+    await change(vault, WISP);
+
+    const shown: Texture[] = [];
+    expect(await cache.reload(WISP, (texture) => shown.push(texture))).toBe(true);
+
+    expect(made).toHaveLength(2);
+    expect(shown).toEqual([await cache.hold(WISP).texture]);
+    expect(shown[0]).not.toBe(before);
+    expect(before.destroyed).toBe(true);
+    expect(made.map((video) => video.released)).toEqual([1, 0]);
+    expect([playing(0), playing(1)]).toEqual([false, true]);
+  });
+
+  it('keeps each token\'s hold and whether it is seen on the new video of a changed file', async () => {
+    const { cache, vault } = createVaultCache();
+    const hold = cache.hold(WISP);
+    await hold.texture;
+    hold.setSeen(false);
+    await change(vault, WISP);
+    await cache.reload(WISP, () => undefined);
+    expect(playing(1)).toBe(false);
+
+    hold.setSeen(true);
+    expect(playing(1)).toBe(true);
+    hold.release();
+    expect(playing(1)).toBe(false);
+    cache.evictUnused([]);
+    expect(made[1]!.released).toBe(1);
+  });
+
+  it('takes no second place to play for the new video of a changed file', async () => {
+    const { cache, vault } = createVaultCache();
+    await cache.hold(WISP).texture;
+    await cache.hold(GHOST).texture;
+    await cache.hold(SHADE).texture;
+    await change(vault, WISP);
+    await cache.reload(WISP, () => undefined);
+
+    // The budget holds two, and the new video queues as a video loaded now does.
+    expect(made.map((_video, index) => playing(index))).toEqual([false, true, true, false]);
+  });
 });
+

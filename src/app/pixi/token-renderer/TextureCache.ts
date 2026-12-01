@@ -42,7 +42,8 @@ export interface TextureCacheOptions {
 export class TextureCache {
   private readonly art = new Map<string, LoadedArt>();
   private readonly loading = new Map<string, Promise<LoadedArt | null>>();
-  private readonly holds = new Map<string, number>();
+  /** Who holds each art, with the frames each claimed of it. */
+  private readonly holders = new Map<string, Set<Holder>>();
   /** Latest reload started per art path; only it may replace the art. */
   private readonly reloadGenerations = new Map<string, number>();
   /** Raised by `destroyAll`: a load started before it frees what it brings. */
@@ -73,32 +74,32 @@ export class TextureCache {
   hold(imagePath: string): ArtHold {
     if (!imagePath) return this.placeholderHold();
     const key = normalizeImagePath(imagePath);
+    const holder: Holder = { seen: true, art: null, frames: null };
     // Held from the start, so art that finishes loading after an eviction pass is still held
-    this.holds.set(key, (this.holds.get(key) ?? 0) + 1);
-    let released = false;
-    let seen = true;
-    let frames: ArtFrames | null = null;
-    const texture = this.load(key).then((art) => {
+    const holders = this.holders.get(key) ?? new Set<Holder>();
+    holders.add(holder);
+    this.holders.set(key, holders);
+    const texture = this.load(key).then((loaded) => {
+      // A reload may have replaced the art while this hold waited for it.
+      const art = this.art.get(key) ?? loaded;
+      if (art && this.holders.get(key)?.has(holder)) claim(holder, art);
       this.followHolds(key);
-      if (art && !released) frames = art.frames?.(seen) ?? null;
       return art?.texture ?? this.getPlaceholder();
     });
     return {
       texture,
       get seen() {
-        return seen;
+        return holder.seen;
       },
       setSeen: (next) => {
-        seen = next;
-        frames?.setSeen(next);
+        holder.seen = next;
+        holder.frames?.setSeen(next);
       },
       release: () => {
-        if (released) return;
-        released = true;
-        frames?.release();
-        const holds = (this.holds.get(key) ?? 0) - 1;
-        if (holds > 0) this.holds.set(key, holds);
-        else this.holds.delete(key);
+        const held = this.holders.get(key);
+        if (!held?.delete(holder)) return;
+        if (held.size === 0) this.holders.delete(key);
+        letGo(holder);
         this.followHolds(key);
       },
     };
@@ -107,14 +108,14 @@ export class TextureCache {
   /** Lets PIXI's garbage collection unload art only where no token holds it and the device keeps no idle art on the GPU. */
   private followHolds(key: string): void {
     const source = this.art.get(key)?.texture.source;
-    if (source && !source.destroyed) source.autoGarbageCollect = !this.idleArtOnGpu && !this.holds.has(key);
+    if (source && !source.destroyed) source.autoGarbageCollect = !this.idleArtOnGpu && !this.holders.has(key);
   }
 
   evictUnused(keepImagePaths: Iterable<string>): void {
     const keep = new Set<string>();
     for (const path of keepImagePaths) if (path) keep.add(normalizeImagePath(path));
     for (const [key, art] of Array.from(this.art)) {
-      if (keep.has(key) || this.holds.has(key)) continue;
+      if (keep.has(key) || this.holders.has(key)) continue;
       this.art.delete(key);
       art.destroy();
     }
@@ -125,7 +126,7 @@ export class TextureCache {
     for (const art of this.art.values()) art.destroy();
     this.art.clear();
     this.loading.clear();
-    this.holds.clear();
+    this.holders.clear();
     this.placeholder?.destroy(true);
     this.placeholder = null;
   }
@@ -159,7 +160,7 @@ export class TextureCache {
 
   /** Loads art by the kind of its source: a URL, a video of the vault, an image of the vault. */
   private open(key: string): Promise<LoadedArt> {
-    if (isResourceUrl(key) || URL_PREFIXES.some((prefix) => key.startsWith(prefix))) return loadUrlArt(key);
+    if (isUrl(key)) return loadUrlArt(key);
     const file = this.obsApp.vault.getAbstractFileByPath(key);
     if (!(file instanceof TFile)) return Promise.reject(new Error(`File not found: ${key}`));
     if (takesExtension('token-video', file.extension)) return this.openVideo(file);
@@ -194,21 +195,23 @@ export class TextureCache {
   }
 
   /**
-   * Re-reads art whose file changed into a new texture, which `show` puts on every sprite
-   * with the old one before that is destroyed. Returns false when the art is not cached
-   * from a vault image, when a newer change to the same file overtook this one, or when the
-   * file cannot be decoded (a half-written file keeps the art it had).
+   * Reads art of the vault whose file changed again, by the loader of the kind the file is now (a
+   * still, an animated image, a video), into new art that every hold claims as it claimed the old:
+   * its frames, seen or not. `show` puts the new texture on every sprite with the old one before
+   * that is destroyed. Returns false for art not cached or not of the vault, when a newer change to
+   * the same file overtook this one, or when the file cannot be read (a half-written file keeps the
+   * art it had).
    */
   async reload(imagePath: string, show: (texture: Texture) => void): Promise<boolean> {
     const key = normalizeImagePath(imagePath);
     const previous = this.art.get(key);
-    if (!previous?.reload) return false;
+    if (!previous || isUrl(key)) return false;
 
     const generation = (this.reloadGenerations.get(key) ?? 0) + 1;
     this.reloadGenerations.set(key, generation);
     let next: LoadedArt;
     try {
-      next = await previous.reload();
+      next = await this.open(key);
     } catch (error) {
       console.warn(`[TextureCache] Could not reload ${key}:`, error);
       return false;
@@ -220,6 +223,10 @@ export class TextureCache {
     }
     this.reloadGenerations.delete(key);
     this.art.set(key, next);
+    const holders = [...(this.holders.get(key) ?? [])];
+    // Every hold lets go of the old frames before any claims the new, so the old and the new never play at once.
+    for (const holder of holders) letGo(holder);
+    for (const holder of holders) claim(holder, next);
     this.followHolds(key);
     show(next.texture);
     previous.destroy();
@@ -235,4 +242,29 @@ export class TextureCache {
     if (!this.placeholder && this.pixiApp?.renderer) this.placeholder = drawPlaceholderArt();
     return this.placeholder ?? Texture.EMPTY;
   }
+}
+
+/** One hold on art, and what it claimed of the art it shows. */
+interface Holder {
+  seen: boolean;
+  art: LoadedArt | null;
+  frames: ArtFrames | null;
+}
+
+/** The holder's claim on the frames of `art`, seen as it is. */
+function claim(holder: Holder, art: LoadedArt): void {
+  if (holder.art === art) return;
+  letGo(holder);
+  holder.art = art;
+  holder.frames = art.frames?.(holder.seen) ?? null;
+}
+
+function letGo(holder: Holder): void {
+  holder.frames?.release();
+  holder.frames = null;
+  holder.art = null;
+}
+
+function isUrl(key: string): boolean {
+  return isResourceUrl(key) || URL_PREFIXES.some((prefix) => key.startsWith(prefix));
 }

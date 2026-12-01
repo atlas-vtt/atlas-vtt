@@ -20,8 +20,6 @@ export interface LoadedArt {
   readonly texture: Texture;
   /** A claim of one holder, seen or not, on the art's frames; only moving art has frames. */
   frames?(seen: boolean): ArtFrames;
-  /** The art read again from its changed file; only art read from the vault in a form that changes in place has it. Rejects where the file cannot be decoded. */
-  reload?(): Promise<LoadedArt>;
   /** Frees the art, its texture included, and every claim on its frames. */
   destroy(): void;
 }
