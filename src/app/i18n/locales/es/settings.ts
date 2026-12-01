@@ -15,7 +15,7 @@ export const settings: Translation = {
   'settings.hotkeys.restoreFailed': 'No se pudo restaurar el atajo',
   'settings.hotkeys.shortcutFor': 'Atajo para {action}',
   'settings.maps.animate': 'Animar mapas',
-  'settings.maps.animateHint': 'Los mapas de vídeo se reproducen. Desactivado, muestran su primer fotograma.',
+  'settings.maps.animateHint': 'Los mapas de vídeo, los tokens animados y el clima se mueven. Desactivado, todo se queda quieto.',
   'settings.maps.fogEdge': 'Borde de la niebla',
   'settings.maps.fogEdgeCrackled': 'Agrietado',
   'settings.maps.fogEdgeHint': 'Suave difumina el borde de la niebla; agrietado lo rompe en un borde áspero y resquebrajado. El control deslizante fija hasta dónde llega a cada lado del contorno de la niebla, en píxeles del mapa, para ti y tus jugadores, así que el mapa se ve hasta esa distancia dentro de la niebla. 0 lo deja nítido.',

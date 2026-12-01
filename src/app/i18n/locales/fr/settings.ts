@@ -15,7 +15,7 @@ export const settings: Translation = {
   'settings.hotkeys.restoreFailed': 'Impossible de rétablir le raccourci',
   'settings.hotkeys.shortcutFor': 'Raccourci pour {action}',
   'settings.maps.animate': 'Animer les cartes',
-  'settings.maps.animateHint': 'Les cartes vidéo sont lues. Désactivé, elles affichent leur première image.',
+  'settings.maps.animateHint': 'Les cartes vidéo, les jetons animés et la météo bougent. Désactivé, tout reste immobile.',
   'settings.maps.fogEdge': 'Bord du brouillard',
   'settings.maps.fogEdgeCrackled': 'Craquelé',
   'settings.maps.fogEdgeHint': 'Doux estompe le bord du brouillard ; craquelé le brise en un bord granuleux et fissuré. Le curseur règle jusqu\'où il s\'étend de part et d\'autre du contour du brouillard, en pixels de la carte, pour vous et vos joueurs : la carte apparaît donc jusque-là à l\'intérieur du brouillard. 0 le garde net.',
