@@ -29,6 +29,9 @@
 - Sounds on the map follow the scene again while a token is selected: a moved, new or removed sound, a wall, a door, a dropped token and undo are heard at once, and so is the last of several quick changes
 - While Atlas builds the lighting again after the graphics card was reset, players at an online table are no longer sent tokens the lit scene hides from them, and rolls in the player window no longer name them
 - Entering Table mode ends Position floor: the table no longer sees the see-through copy of the other floor, and a finger dragged across the map no longer moves the floor
+- Saves and skills written as quoted numbers in a creature note (`intelligence: "9"`) show their sign and roll on the DM screen, as they do in the note
+- With "Update sight when a token is dropped" on, an area that follows a token no longer lights the way while you drag that token: its light waits for the drop like the token's own, for you, the player window and online players
+- A statblock's tabs switch on the Sidekick: a tap on "Bonus actions" or a spell level shows that tab, as a click does in Atlas
 
 ## Atlas Online
 
@@ -36,3 +39,5 @@
 - Online players see animated tokens move: animated images play, and a video token plays where the player's device can, with its first frame elsewhere
 - Online players see your fog picture wherever the fog covers
 - A phone or tablet at an online table keeps its map and fog within a smaller memory limit, so large maps are less likely to make the page reload
+- A long ability on a player's sheet, such as a class feature from a note, no longer runs past the bottom of the window: its card stays inside it and scrolls, so every line can be read
+- A value a player changes on their character sheet, such as gold or silver, no longer flips back to its old number while they edit the field beside it
