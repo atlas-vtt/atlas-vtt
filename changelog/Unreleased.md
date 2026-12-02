@@ -37,6 +37,15 @@
 - DM screen: saves and skills written as quoted numbers (`"9"`) now show their sign and can be rolled
 - "Update sight when a token is dropped": the light of an area that follows a token now waits for the drop too
 - Sidekick: statblock tabs such as Bonus actions or spell levels now switch when you tap them
+- Atlas no longer overwrites your settings when it can't read its settings file; a damaged file is moved aside instead
+- With "Show toolbar on hover" on, the map tour shows the toolbar while it points at it instead of an empty frame
+- Right-click an image in a note in Reading view to show it on the player view, as in Live Preview
+- A game system's built-in senses, like Darkvision, can now be removed from a collection and restored later
+- A new scene no longer opens with the dice log and fight of the scene shown before it in the same tab
+- Before a fight starts, the tracker no longer highlights the first combatant added or dims the others
+- Deleting a token keeps its art and its placements when another token uses the same image
+- Deleting a scene from an older collection also removes its map file
+- A wall line or stairs corner you're drawing no longer freezes over a note pin, and a click there places the next point
 
 ## Atlas Online
 
@@ -44,6 +53,8 @@
 - Phones and tablets use less memory on large maps, so the page reloads less often
 - Character sheet: a long ability no longer runs off the bottom of the window, its card scrolls
 - Character sheet: a value you change no longer flips back while you edit the field beside it in case of conflicts
+- A pin that opens another map can be hidden from online players: untick "Reveal to players" in the pin menu
+- The GM's rest request card shows the player's name again; long names are shortened and the buttons move below
 
 Thanks to my Patreon supporters Aaron, Aaron W Scott, Aiden Hatcher, Andrew, Anna B. Meyer, basilisk, Bradley Bell, Carl Corneil, Chris Del Gigante, Daniel Mensinga, Daria Ambrose, Deus Ex Minima, Dewwww, Dom Bosco, Eskil Bolsøy, George Young, Giodude, Hannes Pingel, Ionazh, James, Joe Wehr, Josh Zindler, Joshua Herrin, Justin Wright, Kevin Hait, Krangal, LittleBlueShyGuy, lmc, Lynn Martin, Markus Baumann, Michael Breuer, MrEhm, Nick, Pau Benazet Montobbio, purahfi, SamDark, Scaradeus, ShonkyMapCo, Tim, Tim Roddick-Hull, Tobias Redlich, Venivici, Voider Elf, Xethgnur, z-lf and Zack Samuels. You mean everything to me :heart:
 
