@@ -4,6 +4,8 @@ import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import css from '../../styles/main.scss?inline';
+import { setLocale } from '../../src/app/i18n';
+import { TRANSLATIONS } from '../../src/app/i18n/languages';
 import { TooltipProvider } from '../../src/app/packages/components/primitives/tooltip';
 import { LightingToolGroup } from '../../src/app/packages/components/toolbar/LightingToolGroup';
 import { AtlasUIContext, type AtlasUIContextValue } from '../../src/app/react/root/AtlasUIContext';
@@ -45,6 +47,7 @@ describe('the lighting tool\'s menu', () => {
 
   afterEach(() => {
     cleanup();
+    setLocale('en', TRANSLATIONS);
     style.remove();
     document.body.removeAttribute('data-atlas-pointer');
   });
@@ -57,9 +60,9 @@ describe('the lighting tool\'s menu', () => {
   it('keeps its size and the switch its place when dynamic lighting is switched on or off', () => {
     const shape = (): number[][] => [box('.atlas-dropdown-content'), box('.atlas-dropdown-toggle-row'), box('.atlas-segmented'), box('.atlas-swatch--picker')];
     const off = shape();
-    act(() => store.getState().setSceneLighting({ enabled: true }));
+    act(() => { store.getState().setSceneLighting({ enabled: true }); });
     expect(shape()).toEqual(off);
-    act(() => store.getState().setSceneLighting({ enabled: false }));
+    act(() => { store.getState().setSceneLighting({ enabled: false }); });
     expect(shape()).toEqual(off);
   });
 
@@ -87,9 +90,11 @@ describe('the lighting tool\'s menu', () => {
   });
 
   it('moves the time of day to the text edge once a row stands above it', () => {
+    // The memory brush's size is the row: its mode is there on a lit scene that remembers.
     act(() => {
-      store.getState().setLightingTool({ mode: 'rooms' });
-      store.getState().setRoomTool({ shape: 'brush' });
+      void store.getState().setSceneLighting({ enabled: true, exploredMemory: true });
+      store.getState().setLightingTool({ mode: 'explored-memory' });
+      store.getState().setExploredBrush({ shape: 'brush' });
     });
     const row = document.querySelector<HTMLElement>('.atlas-dropdown-menu-item')!.getBoundingClientRect();
     const time = document.querySelector<HTMLElement>('.atlas-segmented')!;
@@ -97,6 +102,31 @@ describe('the lighting tool\'s menu', () => {
     expect(time.getBoundingClientRect().right).toBeCloseTo(row.right - 12, 1);
     expect(getComputedStyle(time).borderTopLeftRadius).toBe('10px');
   });
+  it('stands the wind\'s direction and speed side by side between the text edges, in every language', () => {
+    const row = document.querySelector<HTMLElement>('.atlas-dropdown-menu-item')!.getBoundingClientRect();
+    const [start, end] = [row.left + 12, row.right - 12];
+    for (const language of Object.keys(TRANSLATIONS)) {
+      setLocale(language, TRANSLATIONS);
+      // A change of weather draws the section again, in the language set.
+      act(() => { store.getState().setSceneWeather({ kind: 'snow', direction: language.length * 45, speed: 1, density: 0.5 }); });
+      const [direction, speed, density] = [...document.querySelectorAll('.atlas-scene-weather .slider-track')].map((track) => track.getBoundingClientRect());
+      expect(direction!.left, language).toBeCloseTo(start, 1);
+      expect(speed!.right, language).toBeCloseTo(end, 1);
+      expect(direction!.width, language).toBeCloseTo(speed!.width, 1);
+      expect(speed!.left - direction!.right, language).toBeGreaterThanOrEqual(8);
+      // Level, whichever name is the longer, and the density below them across the whole width.
+      expect(direction!.top, language).toBeCloseTo(speed!.top, 1);
+      expect(density!.top, language).toBeGreaterThan(direction!.bottom);
+      expect([density!.left, density!.right].map(Math.round), language).toEqual([start, end].map(Math.round));
+      // No name or value runs out of its half.
+      for (const head of document.querySelectorAll<HTMLElement>('.atlas-scene-weather__wind .atlas-dropdown-slider-row__head')) {
+        expect(head.scrollWidth, language).toBeLessThanOrEqual(head.clientWidth);
+        const value = head.querySelector('.atlas-dropdown-slider-row__value')!.getBoundingClientRect();
+        expect(value.right, language).toBeLessThanOrEqual(head.getBoundingClientRect().right + 0.5);
+      }
+    }
+  });
+
   /** The sizes of what the menu holds to press: its rows, the options of its segmented control, its switch, a slider's disc and the colour picker. */
   const sizes = (): Record<string, number[]> => {
     const size = (element: Element | null): number[] => {
@@ -131,7 +161,7 @@ describe('the lighting tool\'s menu', () => {
     expect(menu.top).toBeGreaterThanOrEqual(0);
     const shape = (): number[][] => [box('.atlas-dropdown-content'), box('.atlas-dropdown-toggle-row'), box('.atlas-segmented'), box('.atlas-swatch--picker')];
     const off = shape();
-    act(() => store.getState().setSceneLighting({ enabled: true }));
+    act(() => { store.getState().setSceneLighting({ enabled: true }); });
     expect(shape()).toEqual(off);
   });
 });

@@ -30,7 +30,7 @@ export function windText(degrees: number): string {
 
 /**
  * The scene's weather in the lighting tool's menu: its kind, and where and how hard the wind
- * blows and how much of the weather there is. Each step of a slider shows on the map at once and
+ * blows (the wind's two sliders side by side) and how much of the weather there is. Each step of a slider shows on the map at once and
  * is saved with the scene, never an undo step. Without weather the sliders keep their place, disabled.
  */
 export function SceneWeatherSection(): React.ReactElement {
@@ -48,10 +48,12 @@ export function SceneWeatherSection(): React.ReactElement {
         ariaLabel={t('sceneLight.weather')}
         onChange={(kind) => setSceneWeather(kind === 'none' ? null : { ...shown, kind })}
       />
-      <DropdownSliderRow label={t('sceneLight.weather.direction')} value={Math.round(shown.direction / 5) * 5} min={0} max={355} step={5} format={windText}
-        disabled={!weather} onChange={(direction) => change({ direction })} />
-      <DropdownSliderRow label={t('sceneLight.weather.speed')} value={Math.round(shown.speed * 100)} min={0} max={100} unit="%"
-        disabled={!weather} onChange={(percent) => change({ speed: percent / 100 })} />
+      <div className="atlas-scene-weather__wind">
+        <DropdownSliderRow label={t('sceneLight.weather.direction')} value={Math.round(shown.direction / 5) * 5} min={0} max={355} step={5} format={windText}
+          disabled={!weather} onChange={(direction) => change({ direction })} />
+        <DropdownSliderRow label={t('sceneLight.weather.speed')} value={Math.round(shown.speed * 100)} min={0} max={100} unit="%"
+          disabled={!weather} onChange={(percent) => change({ speed: percent / 100 })} />
+      </div>
       <DropdownSliderRow label={t('sceneLight.weather.density')} value={Math.round(shown.density * 100)} min={0} max={100} unit="%"
         disabled={!weather} onChange={(percent) => change({ density: percent / 100 })} />
     </div>
