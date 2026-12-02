@@ -35,6 +35,8 @@ $packs-name-indent: calc(#{$spacing-s} * 2 + #{$icon-xs});
   font-size: var(--font-ui-small);
   text-align: left;
   white-space: nowrap;
+  // A name longer than its room ends at the row's edge, never over what stands beside it.
+  overflow: hidden;
 
   &:disabled {
     cursor: default;
