@@ -13,7 +13,6 @@ import {
 import { registerStatblockEditorCommands, registerStatblockFileMenu } from '../../../../src/app/statblocks/editor/create/statblockCommands';
 import { openStatblockEditor } from '../../../../src/app/statblocks/editor/openStatblockEditor';
 import { libraryLoaded } from '../../../../src/app/statblocks/resolve/readStatblock';
-import { withStatblockEditor } from '../../../mocks/experimentalFeatures';
 import { MARSH_ID, MARSH_PATH, marshText } from '../library/templateTexts';
 import { noteHarness, type NoteHarness } from '../notes/noteHarness';
 
@@ -53,13 +52,7 @@ afterEach(() => {
 });
 
 describe('Create statblock for a token', () => {
-  it('is absent while the switch is off', () => {
-    expect(createStatblockEntry(app(), { collectionId: 'marsh', from: 'map', token: TOKEN })).toBeNull();
-    expect(newStatblockOption(app(), { collectionId: 'marsh', from: 'map', token: TOKEN })).toBeUndefined();
-  });
-
   it('offers the collection\'s roles and creates for the token with the one chosen', () => {
-    withStatblockEditor(app());
     const onStart = vi.fn();
     const onLinked = vi.fn();
     const entry = createStatblockEntry(app(), { collectionId: 'marsh', from: 'map', token: TOKEN, onStart, onLinked });
@@ -75,7 +68,6 @@ describe('Create statblock for a token', () => {
   });
 
   it('gives the link dialog the same roles', () => {
-    withStatblockEditor(app());
     const option = newStatblockOption(app(), { collectionId: null, from: 'asset-manager', token: TOKEN });
     expect(option?.choices.map((choice) => choice.roleId)).toEqual(['creature', 'npc']);
     option?.onChoose(option.choices[0]!);
@@ -87,7 +79,6 @@ describe('Create statblock for a token', () => {
 
     beforeEach(async () => {
       harness = noteHarness({ [MARSH_PATH]: marshText() });
-      withStatblockEditor(app());
       await libraryLoaded(TemplateLibrary.forApp(app()));
     });
 
@@ -129,22 +120,17 @@ describe('Create statblock for a token', () => {
 });
 
 describe('Edit statblock (D9)', () => {
-  it('opens a native statblock\'s note, with its statblock beside it, while the switch is on', () => {
-    withStatblockEditor(app());
+  it('opens a native statblock\'s note, with its statblock beside it', () => {
     expect(editInStatblockPane(app(), NATIVE, { collectionId: 'marsh', from: 'map' })).toBe(true);
     expect(openStatblockEditor).toHaveBeenCalledWith(app(), { notePath: NATIVE, collectionId: 'marsh', from: 'map' });
   });
 
   it('leaves a Fantasy Statblocks statblock to the note, as before (M6)', () => {
-    withStatblockEditor(app());
     expect(editInStatblockPane(app(), FANTASY, { collectionId: 'marsh', from: 'map' })).toBe(false);
     expect(openStatblockEditor).not.toHaveBeenCalled();
   });
 
-  it('leaves other notes, and everything while the switch is off, to the note', () => {
-    expect(editInStatblockPane(app(), NATIVE, { collectionId: null, from: 'map' })).toBe(false);
-    expect(editInStatblockPane(app(), FANTASY, { collectionId: null, from: 'map' })).toBe(false);
-    withStatblockEditor(app());
+  it('leaves other notes to the note', () => {
     expect(editInStatblockPane(app(), PLAIN, { collectionId: null, from: 'map' })).toBe(false);
     expect(editInStatblockPane(app(), 'Bestiary/Missing.md', { collectionId: null, from: 'map' })).toBe(false);
     expect(openStatblockEditor).not.toHaveBeenCalled();
@@ -153,7 +139,6 @@ describe('Edit statblock (D9)', () => {
   it('opens a token\'s statblock note, and never a note that is gone, which Obsidian would make anew (#612)', () => {
     const openLinkText = vi.fn(async () => undefined);
     Object.assign(harness.app.workspace, { openLinkText });
-    withStatblockEditor(app());
     expect(openStatblockNote(app(), NATIVE, { collectionId: 'marsh', from: 'map' })).toBe('editor');
     expect(openStatblockNote(app(), FANTASY, { collectionId: 'marsh', from: 'map' })).toBe('note');
     expect(openLinkText).toHaveBeenCalledWith(FANTASY, '', true);
@@ -199,27 +184,15 @@ function recordingMenu(): { menu: Menu; titles: string[]; click: (title: string)
 }
 
 describe('commands and the file menu', () => {
-  it('offers nothing while the switch is off', () => {
-    const { commands, fileMenu } = registered();
-    for (const command of commands) expect(command.checkCallback?.(true)).toBe(false);
-    const recorder = recordingMenu();
-    fileMenu(recorder.menu, new TFolder('Bestiary'));
-    fileMenu(recorder.menu, new TFile(NATIVE));
-    expect(recorder.titles).toEqual([]);
-  });
-
   it('New statblock… asks for a role and a name, naming no collection', () => {
-    withStatblockEditor(app());
     const { commands } = registered();
     const command = commands.find((candidate) => candidate.id === 'new-statblock')!;
     expect(command.name).toBe('New statblock…');
-    expect(command.checkCallback?.(true)).toBe(true);
-    command.checkCallback?.(false);
+    command.callback?.();
     expect(startStatblockCreation).toHaveBeenCalledWith(app(), { collectionId: null, folder: undefined, from: 'command' });
   });
 
   it('Edit statblock is there only on a native statblock, Edit with an Atlas template only on Fantasy Statblocks\'', () => {
-    withStatblockEditor(app());
     const { commands } = registered();
     const command = commands.find((candidate) => candidate.id === 'edit-statblock')!;
     const adopt = commands.find((candidate) => candidate.id === 'edit-with-atlas-template')!;
@@ -239,7 +212,6 @@ describe('commands and the file menu', () => {
   });
 
   it('adds New statblock here to folders, Edit statblock in Atlas to native statblocks and the adoption to Fantasy Statblocks\'', () => {
-    withStatblockEditor(app());
     const { fileMenu } = registered();
     const folder = recordingMenu();
     fileMenu(folder.menu, new TFolder('World/Swamp'));

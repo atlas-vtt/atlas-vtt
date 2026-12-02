@@ -6,6 +6,8 @@ import { App } from 'obsidian';
 import { TagSearchModal } from '../../src/app/packages/components/asset-manager/TagSearchModal';
 import { buildAssetContextMenuEntries, type AssetContextMenuDeps } from '../../src/app/packages/components/asset-manager/contextMenus/assetContextMenu';
 import { t } from '../../src/app/i18n';
+import { TemplateLibrary } from '../../src/app/statblocks/library/TemplateLibrary';
+import { createInMemoryApp } from '../mocks/inMemoryVault';
 import { useAssetManagerEffects } from '../../src/app/packages/components/asset-manager/hooks/useAssetManagerEffects';
 import type { AnyAsset } from '../../src/app/packages/components/asset-manager/types';
 import type { AssetTagChange } from '../../src/app/packages/components/asset-manager/utils/assetTags';
@@ -148,17 +150,22 @@ it('ignores its own Escape shortcut while a collection transfer dialog is open',
 describe('the asset menu\'s Manage tags dialog', () => {
   const UNDEAD = { id: 'undead', name: 'Undead' };
 
+  // The menu's Create statblock lists the vault's templates.
+  let app: App;
+
   afterEach(() => {
     const done = screen.queryByRole('button', { name: 'Done' });
     if (done) act(() => fireEvent.click(done));
+    TemplateLibrary.release(app);
   });
 
   function openFor(tags: string[]): { setTagsOfAssets: ReturnType<typeof vi.fn>; token: AnyAsset } {
+    app = createInMemoryApp({ files: {} }).app as unknown as App;
     const token: AnyAsset = { id: 'ghoul', type: 'tokens', name: 'Ghoul', imageUrl: '', tags, modifiedAt: 0 };
     const setTagsOfAssets = vi.fn(async (): Promise<void> => {});
     const handleCreateTag = vi.fn(async () => ({ id: 'risen-dead', name: 'Risen Dead' }));
     const deps = {
-      app: new App(), folders: [], transferTargets: [], selectedAssetIds: [], assets: [token],
+      app, folders: [], transferTargets: [], selectedAssetIds: [], assets: [token],
       availableTags: [UNDEAD], setTagsOfAssets, handleCreateTag,
     } as unknown as AssetContextMenuDeps;
     const entry = buildAssetContextMenuEntries(token, [token], deps)

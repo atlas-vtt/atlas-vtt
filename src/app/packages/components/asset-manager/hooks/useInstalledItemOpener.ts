@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import type { App } from 'obsidian';
 import type { CollectionSettingsTab } from '../../../../react/components/CollectionSettingsModal';
-import { experimentalFeatureOn } from '../../../../experimental/experimentalFeatures';
 import type { ItemRef } from '../../../../services/itemBundle/itemBundleFormat';
 import { openTemplateEditor } from '../../../../statblocks/editor/openTemplateEditor';
 import { showSoundView } from '../../../../sound-view';
@@ -28,7 +27,7 @@ interface Deps {
 
 /**
  * Opens what a single-item install put in the vault where it is edited: a template in the
- * template editor (while the statblock editor is switched on), a game system in the collection
+ * template editor, a game system in the collection
  * settings' System tab and a dice set in their Dice tab, where the Dice Lab is. Music is shown in the
  * Sound tab, whose library the install left on the album's tag.
  */
@@ -41,7 +40,6 @@ export function useInstalledItemOpener({ app, selectedCollection, setSettingsMod
   const openerFor = (item: ItemRef): (() => void) | null => {
     switch (item.kind) {
       case 'statblock-template':
-        if (!experimentalFeatureOn(app, 'statblockEditor')) return null;
         return () => {
           closeAssetManager();
           void openTemplateEditor(app, { templateId: item.id, collectionId: selectedCollection || null });

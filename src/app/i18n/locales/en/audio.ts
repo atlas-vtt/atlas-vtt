@@ -331,6 +331,7 @@ export const audio = {
   'audio.library.musicComposerAll': 'Get all of {composer}',
   'audio.library.musicComposerRest': 'Get the rest of {composer}',
   'audio.library.musicComposerThere': 'All of {composer} is downloaded',
+  'audio.library.musicComposerComing': 'All of {composer} is on its way',
   'audio.library.starterJob': 'Starter ambience',
   'audio.library.musicJob': '{pack} by {composer}',
   'audio.library.offerHide': 'Hide',

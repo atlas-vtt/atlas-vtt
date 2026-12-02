@@ -188,11 +188,15 @@ $packs-name-indent: calc(#{$spacing-s} * 2 + #{$icon-xs});
     color: var(--text-normal);
   }
 
-  // A collection that is all there has nothing to get: a press on its tick and size folds the head, as anywhere else.
   &:disabled {
     opacity: 0.4;
-    pointer-events: none;
   }
+}
+
+// A collection that is all there has nothing to get: a press on its tick and size folds the head, as anywhere else.
+// One on its way keeps its press, which does nothing, so the head does not fold under a GM who pressed it twice.
+.atlas-sound-packs__get--there {
+  pointer-events: none;
 }
 
 .atlas-sound-packs__packs {

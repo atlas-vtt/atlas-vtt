@@ -22,9 +22,9 @@ const VINDSVEPT = collection('vindsvept');
 const BUCKLEY = collection('scott-buckley');
 const jobsOf = (composer: MusicCollection): string[] => composer.packs.map((pack) => `music-pack:${composer.id}:${pack.id}`);
 
-function addPacks(packs: readonly { name: string; tracks: number }[], folder: string, tracks?: number): string[] {
+function addPacks(packs: readonly { name: string; tracks: number }[], folder: string, tracks?: number, size?: number): string[] {
   const paths = packs.flatMap((pack) => Array.from({ length: tracks ?? pack.tracks }, (_, i) => `${folder}/${pack.name}/Instrumental/Track ${i}.opus`));
-  for (const path of paths) rig.locations.music.addFile(path);
+  for (const path of paths) rig.locations.music.addFile(path, size);
   return paths;
 }
 
@@ -104,11 +104,25 @@ describe('the music pack panel', () => {
     expect(packRow(panel, BUCKLEY, BUCKLEY.packs[0]?.name ?? '').textContent).toContain('Queued');
   });
 
+  it('counts only the tracks a partly downloaded pack lacks, and their bytes, in what the rest would fetch', async () => {
+    const [partial, ...others] = BUCKLEY.packs;
+    if (!partial) throw new Error('no packs');
+    // Stopped at 7 of its 10 tracks: 14 MB of its 23.7 MB lie there.
+    await mountWith([...addPacks(VINDSVEPT.packs, VINDSVEPT.folder), ...addPacks(others, BUCKLEY.folder), ...addPacks([partial], BUCKLEY.folder, 7, 2_000_000)]);
+    const panel = await openPanel();
+    expect(whole(panel).textContent).toBe('The rest of the collection13 min of free fantasy and sci-fi music3 tracks · 10 MB');
+    expect(within(section(panel, BUCKLEY)).getByRole('button', { name: 'Get the rest of Scott Buckley' }).textContent).toBe('3 tracks · 10 MB');
+  });
+
   it('fetches only its own composer\'s packs from a section', async () => {
     await mountWith();
     const panel = await openPanel();
     await act(async () => within(section(panel, BUCKLEY)).getByRole('button', { name: 'Get all of Scott Buckley' }).click());
     expect(DownloadManager.forApp(rig.app).jobs().map((job) => job.id)).toEqual(jobsOf(BUCKLEY));
+    // All of it on its way: the get says so, and keeps its press rather than letting it through to fold the head.
+    const coming = within(section(panel, BUCKLEY)).getByRole('button', { name: 'All of Scott Buckley is on its way' });
+    expect(coming.disabled).toBe(true);
+    expect(coming.classList.contains('atlas-sound-packs__get--there')).toBe(false);
     expect(within(section(panel, VINDSVEPT)).getByRole('button', { name: 'Get all of Vindsvept' }).disabled).toBe(false);
   });
 
@@ -117,8 +131,12 @@ describe('the music pack panel', () => {
     if (!first) throw new Error('no packs');
     await mountWith();
     const panel = await openPanel();
+    packRow(panel, BUCKLEY, first.name).focus();
     await act(async () => packRow(panel, BUCKLEY, first.name).click());
     expect(DownloadManager.forApp(rig.app).jobs().map((job) => job.id)).toEqual([`music-pack:scott-buckley:${first.id}`]);
+    // The row is disabled now; the panel holds the focus, so Tab and the keys stay in it.
+    expect(packRow(panel, BUCKLEY, first.name).disabled).toBe(true);
+    expect(document.activeElement).toBe(panel);
     expect(within(section(panel, BUCKLEY)).getByRole('button', { name: 'Get the rest of Scott Buckley' })).not.toBeNull();
   });
 
@@ -127,6 +145,7 @@ describe('the music pack panel', () => {
     const panel = await openPanel();
     const done = within(section(panel, VINDSVEPT)).getByRole('button', { name: 'All of Vindsvept is downloaded' });
     expect(done.disabled).toBe(true);
+    expect(done.classList.contains('atlas-sound-packs__get--there')).toBe(true);
     for (const pack of VINDSVEPT.packs) {
       expect(packRow(panel, VINDSVEPT, pack.name).disabled).toBe(true);
       expect(within(packRow(panel, VINDSVEPT, pack.name)).getByRole('img', { name: 'Downloaded' })).not.toBeNull();
@@ -136,6 +155,44 @@ describe('the music pack panel', () => {
 
     await act(async () => { await rig.library.settle('music', addPacks(BUCKLEY.packs, BUCKLEY.folder)); });
     await waitFor(() => expect(offer()).toBeNull());
+  });
+
+  it('stays open while its offer leaves, ticked once every pack is there, and never opens again by itself', async () => {
+    await mountWith();
+    const panel = await openPanel();
+    expect(offer()?.getAttribute('aria-expanded')).toBe('true');
+    const paths = [...addPacks(VINDSVEPT.packs, VINDSVEPT.folder), ...addPacks(BUCKLEY.packs, BUCKLEY.folder)];
+    await act(async () => { await rig.library.settle('music', paths); });
+    await waitFor(() => expect(offer()).toBeNull());
+    expect(screen.getByRole('dialog', { name: 'Get starter music' })).toBe(panel);
+    expect(within(whole(panel)).getByRole('img', { name: 'Downloaded' })).not.toBeNull();
+
+    // Escape goes back to the music root, as the offer that opened the panel has left.
+    await act(async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement?.closest('.atlas-sound-lib__root')?.closest('[aria-label="Music"]')).not.toBeNull();
+
+    await act(async () => {
+      await rig.locations.music.trash(paths[0] ?? '');
+      await rig.library.reread('music');
+    });
+    await waitFor(() => expect(offer()).not.toBeNull());
+    expect(offer()?.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('stays open, focus kept, while linking the music folder turns the first steps into the rail', async () => {
+    rig.unmount();
+    rig = await libraryRig();
+    await mountWith();
+    expect(host.querySelector('.atlas-sound-lib__nolink')).not.toBeNull();
+    const panel = await openPanel();
+    await waitFor(() => expect(panel.contains(document.activeElement)).toBe(true));
+    await act(async () => { await rig.roots.linkChosen('music', '/m'); });
+    await waitFor(() => expect(host.querySelector('.atlas-sound-lib__nolink')).toBeNull());
+    expect(host.querySelector('[aria-label="Music"] .atlas-sound-lib__root')).not.toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Get starter music' })).toBe(panel);
+    expect(panel.contains(document.activeElement)).toBe(true);
   });
 
   it('opens from the music root\'s ⋯ menu, where the whole collection is ticked once every pack is there', async () => {

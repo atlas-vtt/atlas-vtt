@@ -315,6 +315,7 @@ export const audio: Translation = {
   'audio.library.musicComposerAll': 'Obtener todo de {composer}',
   'audio.library.musicComposerRest': 'Obtener el resto de {composer}',
   'audio.library.musicComposerThere': 'Todo lo de {composer} está descargado',
+  'audio.library.musicComposerComing': 'Todo lo de {composer} está en camino',
   'audio.library.starterJob': 'Ambiente inicial',
   'audio.library.musicJob': '{pack} de {composer}',
   'audio.library.offerHide': 'Ocultar',

@@ -1,14 +1,11 @@
 /**
  * The statblock beside every native statblock note (§7.2): one manager per
  * app decorates each Markdown view, in every window, whose note names an
- * Atlas template while the `statblockEditor` switch is on, and takes the
- * decoration off again when the view shows another note, closes, or the
- * switch goes off. One view, one note: the panel edits the note the view shows.
+ * Atlas template, and takes the decoration off again when the view shows
+ * another note or closes. One view, one note: the panel edits the note the view shows.
  */
 
 import { MarkdownView, type App, type EventRef, type Plugin, type WorkspaceLeaf } from 'obsidian';
-import { experimentalFeatureOn } from '../../../experimental/experimentalFeatures';
-import { SettingsService } from '../../../services/SettingsService';
 import { cachedFrontmatter, frontmatterSource } from '../../notes/statblockSource';
 import type { PaneServices } from '../paneServices';
 import { NoteStatblockPanel, type PanelContext, type PanelRequest } from './NoteStatblockPanel';
@@ -74,11 +71,9 @@ export class NoteStatblockPanels implements PanelPrefsSource {
       workspace.on('window-close', refresh),
     ];
     const metadataRef = metadataCache.on('changed', refresh);
-    const stopSettings = SettingsService.forApp(this.app)?.onChange(refresh);
     this.stops.push(() => {
       for (const ref of workspaceRefs) workspace.offref(ref);
       metadataCache.offref(metadataRef);
-      stopSettings?.();
     });
     workspace.onLayoutReady(refresh);
   }
@@ -197,7 +192,7 @@ export class NoteStatblockPanels implements PanelPrefsSource {
    */
   private statblockPathOf(view: MarkdownView, panel: NoteStatblockPanel | undefined): string | null {
     const { file } = view;
-    if (!file || file.extension !== 'md' || !experimentalFeatureOn(this.app, 'statblockEditor')) return null;
+    if (!file || file.extension !== 'md') return null;
     const frontmatter = cachedFrontmatter(this.app, file);
     if (frontmatterSource(frontmatter)?.kind === 'atlas') return file.path;
     return frontmatter === undefined && panel?.notePath === file.path ? file.path : null;

@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SoundKind } from '../../../src/app/sound/soundTypes';
 import { ExternalLocation } from '../../../src/app/soundLibrary/externalLocation';
-import { installedMusicPacks, installMusicPacks, mayInstallMusicPacks, MUSIC_COLLECTIONS, INSTRUMENTAL_FOLDER, musicPackTrackCounts, VOCALS_FOLDER, type MusicCollection } from '../../../src/app/soundLibrary/musicPacks';
+import { installedMusicPacks, installMusicPacks, mayInstallMusicPacks, MUSIC_COLLECTIONS, INSTRUMENTAL_FOLDER, musicPackHoldings, VOCALS_FOLDER, type MusicCollection } from '../../../src/app/soundLibrary/musicPacks';
 import type { NodeFsModule } from '../../../src/app/soundLibrary/nodeFiles';
 import { SoundLibrary } from '../../../src/app/soundLibrary/SoundLibrary';
 import { SoundRoots } from '../../../src/app/soundLibrary/SoundRoots';
@@ -143,8 +143,8 @@ describe('the music packs', () => {
     fs.mkdirSync(path.join(music(), VINDSVEPT.folder, pack.name, INSTRUMENTAL_FOLDER), { recursive: true });
     for (const file of paths) fs.writeFileSync(path.join(music(), file), 'X');
     await library.settle('music', paths);
-    expect(musicPackTrackCounts(library, VINDSVEPT)?.get(pack.id)).toBe(pack.tracks);
-    expect(musicPackTrackCounts(library, BUCKLEY)?.get(pack.id)).toBe(0);
+    expect(musicPackHoldings(library, VINDSVEPT)?.get(pack.id)?.tracks).toBe(pack.tracks);
+    expect(musicPackHoldings(library, BUCKLEY)?.get(pack.id)?.tracks).toBe(0);
     expect(installedMusicPacks(library, BUCKLEY)?.has(pack.id)).toBe(false);
   });
 
@@ -248,7 +248,7 @@ describe('the music packs', () => {
     for (const file of paths.slice(1)) fs.writeFileSync(path.join(music(), file), 'X');
     await library.settle('music', paths.slice(1));
     // A pack stopped part way is offered again, for the tracks it lacks.
-    expect(musicPackTrackCounts(library, VINDSVEPT)?.get(first.id)).toBe(first.tracks - 1);
+    expect(musicPackHoldings(library, VINDSVEPT)?.get(first.id)).toEqual({ tracks: first.tracks - 1, bytes: first.tracks - 1 });
     expect(installedMusicPacks(library, VINDSVEPT)?.has(first.id)).toBe(false);
     fs.writeFileSync(path.join(music(), paths[0] ?? ''), 'X');
     await library.settle('music', paths.slice(0, 1));

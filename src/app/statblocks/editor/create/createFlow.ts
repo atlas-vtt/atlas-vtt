@@ -4,14 +4,12 @@
  * the role's template (or a template picked itself, which has no folder of its
  * own), then the note opening with its statblock beside it and
  * focus on the first empty value. From a token the note is named after the token and the token linked;
- * otherwise (commands, the file menu) a popover asks for the name. Behind the
- * `statblockEditor` switch, like every entry point.
+ * otherwise (commands, the file menu) a popover asks for the name.
  */
 
 import { type App } from 'obsidian';
 import { visibleViewport } from '../../../host/visibleViewport';
 import { showNotice } from '../../../ui/notice';
-import { experimentalFeatureOn } from '../../../experimental/experimentalFeatures';
 import { AssetService } from '../../../services/AssetService';
 import { createStatblockNote, type CreatedStatblockNote, type NewStatblockNote } from '../../notes/createStatblockNote';
 import { roleFolder } from '../../roles/collectionStatblockRoles';
@@ -87,7 +85,6 @@ async function placeOf(app: App, creation: StatblockCreation): Promise<CreationP
  * token could not be linked is kept and opened, and a notice says so.
  */
 export async function createStatblock(app: App, creation: StatblockCreation): Promise<string | null> {
-  if (!experimentalFeatureOn(app, 'statblockEditor')) return null;
   const place = await placeOf(app, creation);
   if (!place) return null;
   const { collectionId, templateId, folder } = place;
@@ -142,7 +139,6 @@ async function offersFor(app: App, collectionId: string, preferred: TemplateId |
  * being typed. Returns the note's path, or null when the user backed out.
  */
 export async function startStatblockCreation(app: App, request: StatblockCreationRequest): Promise<string | null> {
-  if (!experimentalFeatureOn(app, 'statblockEditor')) return null;
   const assets = AssetService.getInstance(app);
   const known = (await assets.getCollections()).map(({ id }) => id);
   const requested = request.collectionId;

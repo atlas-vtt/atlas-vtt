@@ -315,6 +315,7 @@ export const audio: Translation = {
   'audio.library.musicComposerAll': 'Скачать всё: {composer}',
   'audio.library.musicComposerRest': 'Докачать остальное: {composer}',
   'audio.library.musicComposerThere': '{composer}: всё скачано',
+  'audio.library.musicComposerComing': '{composer}: всё уже скачивается',
   'audio.library.starterJob': 'Стартовые фоновые звуки',
   'audio.library.musicJob': '{pack} — {composer}',
   'audio.library.offerHide': 'Скрыть',
