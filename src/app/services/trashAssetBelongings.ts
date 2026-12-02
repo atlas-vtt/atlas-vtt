@@ -1,6 +1,6 @@
 import { TFile, type App } from 'obsidian';
 import type { Asset, AssetService, MapAsset } from './AssetService';
-import { belongingsOf, trashedOnDelete, type Belonging } from './assetBelongings';
+import { belongingsOf, tokenArtwork, trashedOnDelete, type Belonging } from './assetBelongings';
 import { CollectionReferenceCollector, mapPathInRecord } from './collectionBundle/collectionReferences';
 import { trashMapMemories } from '../campaigns/exploredFolders';
 import { encounterThumbnailFile } from '../encounters/encounterThumbnailFile';
@@ -14,15 +14,13 @@ import { assetFilePath } from './vault-sync/assetFiles';
  * asset of the index; a shared file stays while one of them or a note still uses it.
  */
 export async function trashAssetBelongings(app: App, assetService: AssetService, asset: Asset, others: readonly Asset[]): Promise<void> {
-  const backing = assetFilePath(asset);
-  if (backing) await trashIfPresent(app, backing);
-
-  // The JSON is in the trash by now, so an older record's map is not found and stays (#881).
-  const mapPath = asset.type === 'scene' ? (asset.data ? asset.data.mapPath : await mapPathInRecord(app, backing)) : undefined;
+  // Read before anything goes: an older record names its scene's map only in its JSON.
+  const mapPath = asset.type === 'scene' ? (asset.data ? asset.data.mapPath : await mapPathInRecord(app, assetFilePath(asset))) : undefined;
   const encounterThumbnail = asset.type === 'encounter' ? encounterThumbnailFile(app, asset.thumbnailUrl)?.path : undefined;
-  const belongings = belongingsOf(asset, { mapPath, encounterThumbnail }).filter((file) => file.path !== backing);
+  const belongings = belongingsOf(asset, { mapPath, encounterThumbnail });
   const stillUsed = await sharedFilesInUse(app, assetService, asset, belongings, others);
-  for (const path of trashedOnDelete(belongings, stillUsed)) {
+  const ownedByOthers = tokenArtwork(others.filter((other) => other.id !== asset.id));
+  for (const path of trashedOnDelete(belongings, stillUsed, ownedByOthers)) {
     if (path === mapPath && !closeMarkdownLeaves(app, path)) continue;
     await trashIfPresent(app, path);
   }

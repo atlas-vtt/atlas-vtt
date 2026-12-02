@@ -10,8 +10,8 @@ import { t } from '../../../i18n';
 
 /** The cards' width; never wider than the row the control hangs from. */
 const KNOCK_WIDTH = 300;
-/** The room the open control always leaves above itself: one card and the gap under it. */
-export const KNOCK_ROOM = 64;
+/** The room the open control always leaves above itself: one card of two rows (a line too long to share its row with the answers) and the gap under it. */
+export const KNOCK_ROOM = 96;
 
 /** One of a card's answers: its words, its look, and what it does. */
 export interface StackAction {
@@ -101,19 +101,20 @@ export function stackCards(cards: readonly StackCard[], order: readonly string[]
  * An answer of a card. It takes a press only once its card has stood for the arming time (`armed`,
  * kept with the card) and until the GM answered; before and after it stays in place and reads as off.
  */
-function answerButton(row: HTMLElement, card: StackCard, index: number, action: StackAction): void {
+function answerButton(parent: HTMLElement, card: StackCard, index: number, action: StackAction): void {
   const live = card.armed && !card.answered;
-  const button = textButton(row, action.text, () => live && action.run(), action.kind);
+  const button = textButton(parent, action.text, () => live && action.run(), action.kind);
   button.dataset.focusKey = `${index}:${card.key}`;
   // Not `disabled`: the button keeps its place in the Tab order, and the one the GM pressed the focus.
   if (!live) button.setAttribute('aria-disabled', 'true');
 }
 
 /**
- * The cards, one line each: the name with the words around it, the answers. The name is someone's own
- * text: one line in a box of its own, cut with an ellipsis, its direction kept to itself, so it can
- * neither reorder the card's words nor move its buttons. A card with more behind its line makes the
- * line a focusable part of its own that shows it as a tooltip (`about`). Returns the tooltips made.
+ * The cards: a line of the name with the words around it, and the answers, on one row when they fit
+ * and else the answers on a row under the line. The name is someone's own text: one line in a box of
+ * its own, cut with an ellipsis, its direction kept to itself, so it can neither reorder the card's
+ * words nor move its buttons. A card with more behind its line makes the line a focusable part of its
+ * own that shows it as a tooltip (`about`). Returns the tooltips made.
  */
 export function renderCards(parent: HTMLElement, cards: readonly StackCard[], tooltipParent: HTMLElement = parent): DockTooltip[] {
   const tooltips: DockTooltip[] = [];
@@ -131,7 +132,9 @@ export function renderCards(parent: HTMLElement, cards: readonly StackCard[], to
       tooltip.setText(card.about);
       tooltips.push(tooltip);
     }
-    card.actions.forEach((action, index) => answerButton(row, card, index, action));
+    if (card.actions.length === 0) continue;
+    const answers = row.createDiv({ cls: 'atlas-online-knock__answers' });
+    card.actions.forEach((action, index) => answerButton(answers, card, index, action));
   }
   return tooltips;
 }

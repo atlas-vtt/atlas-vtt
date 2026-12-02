@@ -30,6 +30,10 @@ interface ImageDisplay {
 /** Atlas' own elements; the document's root and body carry Atlas classes too (hidden chrome, a preview shown), and are none. */
 const ATLAS_UI = ':not(body):not(html)[class*="atlas-"]';
 const NOTE_CONTENT = '.markdown-rendered, .markdown-source-view, .markdown-preview-view';
+/** A note rendered outside an editor (Reading view, a hover preview, Atlas' note preview): Obsidian has no image menu there to join. */
+const RENDERED_NOTE = '.markdown-preview-view';
+/** Rendered notes with a right-click menu of their own: an embed in an editor (its editor-menu), a canvas card. */
+const OWN_MENU = '.markdown-source-view, .canvas-node';
 
 /** Whether `target` lies in Atlas' own UI, whose images stay its own; a note Atlas shows (its note preview) is the GM's content. */
 function inAtlasUi(target: Element): boolean {
@@ -101,35 +105,24 @@ export class ImageDisplayService {
       // Holding the element would keep its whole (possibly closed) view in memory
       this.lastContextMenuTarget = null;
       if (!target) return;
-
       const result = this.resolveImageFromTarget(target);
-      if (!result) return;
-
-      this.addImageDisplayMenuItem(menu, result.file);
-      if (canCopyItems()) {
-        menu.addItem((item) => {
-          item.setTitle(t('image.copy')).setIcon('copy').onClick(() => this.copyImageToClipboard(result.imgElement));
-        });
-      }
-      if (!isDesktopApp()) return;
-      menu.addItem((item) => {
-        item.setTitle(t('image.openDefault')).setIcon('external-link').onClick(() => this.app.openWithDefaultApp(result.file.path));
-      });
+      if (result) this.addImageMenuItems(menu, result.file, result.imgElement);
     });
     this.contextMenuEventRefs.push(editorMenuRef);
 
-    // In every window: a capture-phase listener tracks the right-click target ahead of Obsidian's handlers, and a
-    // fallback answers context menus on direct image views (non-editor contexts).
+    // In every window, ahead of Obsidian's handlers: the right-click target is kept and a rendered note's image is
+    // answered; a fallback answers context menus on direct image views (non-editor contexts).
     this.stopFollowingDocuments = followEveryDocument(this.app.workspace, (doc) => {
       doc.addEventListener('contextmenu', this.boundStoreContextMenuTarget, true);
+      doc.addEventListener('contextmenu', this.handleRenderedNoteMenu, true);
       doc.addEventListener('contextmenu', this.boundHandleContextMenu, false);
       return () => {
         doc.removeEventListener('contextmenu', this.boundStoreContextMenuTarget, true);
+        doc.removeEventListener('contextmenu', this.handleRenderedNoteMenu, true);
         doc.removeEventListener('contextmenu', this.boundHandleContextMenu, false);
       };
     });
   }
-
 
   /**
    * Resolve a right-click target to an image file and its IMG element.
@@ -175,6 +168,34 @@ export class ImageDisplayService {
   }
 
   /**
+   * Atlas' menu for an image in a rendered note, on desktop where the player window is. It runs before the note's
+   * own handlers: Obsidian opens its lightbox on a right-click there unless the click was already taken.
+   */
+  private readonly handleRenderedNoteMenu = (event: MouseEvent): void => {
+    const target = event.target as HTMLElement;
+    if (!isDesktopApp() || !target.closest(RENDERED_NOTE) || target.closest(OWN_MENU)) return;
+    const image = this.resolveImageFromTarget(target);
+    if (!image) return;
+    // Taken here, the click opens neither Obsidian's lightbox nor the browser's own image menu
+    event.preventDefault();
+    this.addImageMenuItems(Menu.forEvent(event), image.file, image.imgElement);
+  };
+
+  /** Atlas' entries in Obsidian's menu for an image in a note: show it to the players, copy it, open it outside Obsidian. */
+  private addImageMenuItems(menu: Menu, file: TFile, imgElement: HTMLImageElement): void {
+    this.addImageDisplayMenuItem(menu, file);
+    if (canCopyItems()) {
+      menu.addItem((item) => {
+        item.setTitle(t('image.copy')).setIcon('copy').onClick(() => this.copyImageToClipboard(imgElement));
+      });
+    }
+    if (!isDesktopApp()) return;
+    menu.addItem((item) => {
+      item.setTitle(t('image.openDefault')).setIcon('external-link').onClick(() => this.app.openWithDefaultApp(file.path));
+    });
+  }
+
+  /**
    * Fallback handler for direct image views (non-editor contexts like viewing an image file).
    * Rendered image embeds in markdown are handled by the editor-menu handler instead.
    */
@@ -183,11 +204,8 @@ export class ImageDisplayService {
 
     if (target.closest('.modal-container')) return;
 
-    // In markdown views, the editor-menu handler adds items to Obsidian's native menu
-    const isInMarkdownView = target.closest('.markdown-preview-view') ||
-                            target.closest('.markdown-source-view') ||
-                            target.closest('.markdown-reading-view');
-    if (isInMarkdownView) return;
+    // Notes are answered by the editor-menu handler and handleRenderedNoteMenu
+    if (target.closest('.markdown-preview-view, .markdown-source-view, .markdown-reading-view')) return;
 
     // A statblock's picture in a statblock preview or the DM screen, unless a menu of its own took the click
     const statblockImage = this.statblockImageFileAt(target);

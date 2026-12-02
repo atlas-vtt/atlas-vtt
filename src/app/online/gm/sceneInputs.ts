@@ -12,6 +12,7 @@ import type { TokenEntity } from '../../types';
 import type { FogOperation } from '../../types/fogTypes';
 import type { WallSegment } from '../../types/wallTypes';
 import type { LightEmission } from '../../types/lightingTypes';
+import { findSense } from '../../gameSystems/senseRules';
 import { tokenEffects, type SightRules } from '../../vision/sightRules';
 import { tokenSenses } from '../../vision/tokenSenses';
 import { wallList } from '../../vision/wallList';
@@ -80,11 +81,16 @@ export function sharedLightingScene(state: SceneState, rules: SightRules, measur
   };
 }
 
-/** How a vision token perceives, as the GM's sight works it out (`sightSources`). */
+/**
+ * How a vision token perceives, as the GM's sight works it out (`sightSources`). Its senses go out only where the
+ * GM's rules know them: the players' page reads the sense list without its game system, so it would take a sense
+ * the GM removed from it for the generic one of that id.
+ */
 function sharedVision(token: TokenEntity & { vision: NonNullable<TokenEntity['vision']> }, rules: SightRules): SharedVision {
-  const how = rules.visionOf?.(token) ?? { senses: tokenSenses(token.vision, rules.definitions), ...(token.vision.range !== undefined && { sightRange: token.vision.range }) };
+  const how = rules.visionOf?.(token) ?? { senses: tokenSenses(token.vision, rules), ...(token.vision.range !== undefined && { sightRange: token.vision.range }) };
+  const known = how.senses.filter((sense) => findSense(rules.definitions, sense.id, rules.system));
   return {
-    senses: how.senses.map(({ id, range }) => ({ id, ...(finite(range) && { range }) })),
+    senses: known.map(({ id, range }) => ({ id, ...(finite(range) && { range }) })),
     ...(finite(token.vision.angle) && { angle: token.vision.angle }),
     ...(finite(how.sightRange) && { sightRange: how.sightRange }),
     ...(how.pending === true && { pending: true as const }),

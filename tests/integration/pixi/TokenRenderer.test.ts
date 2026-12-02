@@ -96,7 +96,7 @@ const pointerEvent = (x: number, y: number): FederatedPointerEvent =>
 /** The lighting tool, taking nothing unless told otherwise. */
 const wallTool = (parts: Partial<WallToolPointer> = {}): WallToolPointer => ({
   pointerDown: () => false, pointerMove: () => undefined, pointerUp: () => undefined, pointerCancel: () => undefined, doubleClick: () => undefined,
-  menuAt: () => true, openMenu: () => undefined, cursorAt: () => 'crosshair', ...parts,
+  menuAt: () => true, openMenu: () => undefined, cursorAt: () => 'crosshair', busy: () => false, ...parts,
 });
 /** Door badges that open where `click` says. */
 const doorBadges = (click: (x: number, y: number) => boolean): DoorPointer => ({ click, pressActsAt: () => false, menuHitTest: () => null, openMenu: () => undefined });
@@ -1083,7 +1083,7 @@ describe('TokenRenderer Integration Tests', () => {
       // Each tool takes the move with a cursor of its own, as it does on the map
       pointer.attach('walls', wallTool());
       pointer.attach('sounds', { pointerDown: () => false });
-      pointer.attach('stairs', { pointerDown: () => true, pointerMove: () => undefined, pointerUp: () => undefined, doubleClick: () => undefined, cursorAt: () => 'crosshair' });
+      pointer.attach('stairs', { pointerDown: () => true, pointerMove: () => undefined, pointerUp: () => undefined, doubleClick: () => undefined, cursorAt: () => 'crosshair', busy: () => false });
       pointer.attach('annotations', { gripDown: () => false, pointerDown: () => false, menuAt: () => false, openMenu: () => false, dragAlong: () => undefined, cursorAt: () => (tool === 'draw' ? 'crosshair' : null), leave: () => undefined });
       // The fog tool's own brush, ring and guide listen to the same moves
       vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(new Proxy({}, { get: () => (): void => undefined }) as never);

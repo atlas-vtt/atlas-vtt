@@ -143,8 +143,10 @@ maintainer's own branches `ATLAS_GUARDS_OK=1` turns the failures into notes.
 
 For pull requests from forks the `guards` workflow
 (`.github/workflows/guards.yml`) runs it with `--strict`. The workflow runs on
-`pull_request_target`: it and the script are the base branch's copies, which a
-pull request cannot edit, and the pull request's merge commit is only read
+`pull_request_target`, which a pull request cannot edit: GitHub takes the
+workflow from `main` whatever the pull request targets, the script is the base
+branch's copy, and it compares the pull request's merge commit with that
+commit's first parent, the base it merges into. The merge commit is only read
 through git (`--head <ref>`), never checked out, installed or run. `guards`
 should be a required check of `beta` and `main`; a job that is skipped counts
 as passed there. The check makes such a change loud; it does not forbid it.
@@ -158,12 +160,13 @@ could be filled again without the guard seeing a rise.
 
 `npm run check` is the loop while working: typecheck, both lints on the files
 changed since the branch left `beta`, the unit tests those changes reach, then
-boundaries, file sizes, documentation references and the guards. It prints
+boundaries, file sizes, names that differ only in case, documentation
+references and the guards. It prints
 each command, stops at the first that fails, skips the tests with
 `npm run check -- --no-tests` and takes another base from `ATLAS_BASE`.
 `npm run verify` is the whole gate before a pull request: typecheck, both lints,
-release notes, boundaries, file sizes, documentation references and the unit
-suite.
+release notes, boundaries, file sizes, names that differ only in case,
+documentation references and the unit suite.
 
 ### Workflow conventions
 

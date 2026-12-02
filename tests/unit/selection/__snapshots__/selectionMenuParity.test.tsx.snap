@@ -208,7 +208,7 @@ exports[`the desktop menus of what is selected > a pin 1`] = `
   {
     "checked": false,
     "icon": "book-open",
-    "item": "Show to players",
+    "item": "Reveal to players",
   },
   {
     "checked": false,
@@ -248,7 +248,7 @@ exports[`the desktop menus of what is selected > a pin 2`] = `
   {
     "checked": true,
     "icon": "book-open",
-    "item": "Show to players",
+    "item": "Reveal to players",
   },
   {
     "checked": true,

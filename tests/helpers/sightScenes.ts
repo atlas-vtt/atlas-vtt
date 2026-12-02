@@ -211,7 +211,7 @@ function visionOf(rng: Rng, definitions: readonly SenseDefinition[]): SightRules
   const pending = new Set(['t0', 't3', 't7', 't11']);
   return (entry: TokenEntity): TokenSight => (pending.has(entry.id)
     ? { senses: [], pending: true }
-    : { senses: tokenSenses(entry.vision, definitions), ...(entry.vision?.range !== undefined && { sightRange: entry.vision.range }) });
+    : { senses: tokenSenses(entry.vision, { definitions }), ...(entry.vision?.range !== undefined && { sightRange: entry.vision.range }) });
 }
 
 /** One seeded scene: tokens, walls, lights, zones, held tokens and the scene's options. */

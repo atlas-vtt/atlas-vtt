@@ -1,7 +1,7 @@
 import React, { useId, useState } from 'react';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { t } from '../../../i18n';
-import { senseDisplayName, isBuiltInSense, newSense, senseProblem, senseSummary } from '../../../gameSystems/senseEditing';
+import { senseDisplayName, isBuiltInSense, newSense, senseProblem, senseSummary, withSystemSenses } from '../../../gameSystems/senseEditing';
 import { Button } from '../../../packages/components/primitives/button';
 import { LabelTooltip } from '../../../packages/components/primitives/tooltip';
 import type { SenseDefinition } from '../../../types/senseTypes';
@@ -9,20 +9,37 @@ import { SenseDefinitionEditor } from './SenseDefinitionEditor';
 
 interface SenseDefinitionListProps {
   senses: readonly SenseDefinition[];
+  /** The senses of the collection's game system, which a GM may remove and restore. */
+  systemSenses: readonly SenseDefinition[];
   /** Game unit of the collection, e.g. "ft". */
   unit: string;
   onChange: (senses: readonly SenseDefinition[]) => void;
-  /** A sense of the collection's own was deleted. */
+  /** A sense was removed from the collection. */
   onDelete: (sense: SenseDefinition) => void;
 }
 
 /**
  * The senses tokens of the collection can have. The ones Atlas ships are shown with what they
- * do; the collection's own open into their fields, for a homebrew system.
+ * do; the collection's own open into their fields, for a homebrew system. Any of them can be
+ * removed, and the system's brought back.
  */
-export function SenseDefinitionList({ senses, unit, onChange, onDelete }: SenseDefinitionListProps): React.ReactElement {
+export function SenseDefinitionList({ senses, systemSenses, unit, onChange, onDelete }: SenseDefinitionListProps): React.ReactElement {
   const headingId = useId();
   const [openId, setOpenId] = useState<string | null>(null);
+  const restored = withSystemSenses(senses, systemSenses);
+
+  const remove = (sense: SenseDefinition): void => {
+    onChange(senses.filter((other) => other.id !== sense.id));
+    onDelete(sense);
+  };
+
+  const deleteButton = (sense: SenseDefinition, name: string): React.ReactElement => (
+    <LabelTooltip label={name ? t('senses.list.delete', { name }) : t('senses.list.deleteNew')}>
+      <Button variant="ghost" size="icon" className="atlas-csm-condition-delete" onClick={() => remove(sense)}>
+        <Trash2 />
+      </Button>
+    </LabelTooltip>
+  );
 
   const add = (): void => {
     const sense = newSense(crypto.randomUUID());
@@ -37,10 +54,12 @@ export function SenseDefinitionList({ senses, unit, onChange, onDelete }: SenseD
       <ul className="atlas-csm-sense-list" role="list" aria-labelledby={headingId}>
         {senses.map((sense) => {
           if (isBuiltInSense(sense)) {
+            const name = senseDisplayName(sense);
             return (
               <li key={sense.id} className="atlas-csm-sense">
-                <span className="atlas-csm-sense__name">{senseDisplayName(sense)}</span>
+                <span className="atlas-csm-sense__name">{name}</span>
                 <span className="atlas-csm-sense__text">{senseSummary(sense)}</span>
+                <span className="atlas-csm-sense__actions">{deleteButton(sense, name)}</span>
               </li>
             );
           }
@@ -60,11 +79,7 @@ export function SenseDefinitionList({ senses, unit, onChange, onDelete }: SenseD
                     <Pencil />
                   </Button>
                 </LabelTooltip>
-                <LabelTooltip label={name ? t('senses.list.delete', { name }) : t('senses.list.deleteNew')}>
-                  <Button variant="ghost" size="icon" className="atlas-csm-condition-delete" onClick={() => { onChange(senses.filter((other) => other.id !== sense.id)); onDelete(sense); }}>
-                    <Trash2 />
-                  </Button>
-                </LabelTooltip>
+                {deleteButton(sense, name)}
               </span>
               {isOpen && (
                 <SenseDefinitionEditor
@@ -78,10 +93,18 @@ export function SenseDefinitionList({ senses, unit, onChange, onDelete }: SenseD
           );
         })}
       </ul>
-      <Button variant="ghost" className="atlas-csm-add-btn" onClick={add}>
-        <Plus />
-        {t('senses.list.addOwn')}
-      </Button>
+      <div className="atlas-csm-senses__buttons">
+        <Button variant="ghost" className="atlas-csm-add-btn" onClick={add}>
+          <Plus />
+          {t('senses.list.addOwn')}
+        </Button>
+        {restored !== senses && (
+          <Button variant="ghost" className="atlas-csm-add-btn" onClick={() => onChange(restored)}>
+            <RotateCcw />
+            {t('senses.list.restore')}
+          </Button>
+        )}
+      </div>
     </section>
   );
 }
