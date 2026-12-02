@@ -8,6 +8,7 @@ import { useFocusTrap } from '../../../../../packages/components/primitives/useF
 import { LabelTooltip, TooltipProvider } from '../../../../../packages/components/primitives/tooltip';
 import type { MusicCollectionId } from '../../../../../soundLibrary/musicPacks';
 import type { SoundLibrary } from '../../../../../soundLibrary/SoundLibrary';
+import { cn } from '../../../../../../utils/cn';
 import { usePlaceAtTile } from '../usePlaceAtTile';
 import { musicOffer, packSize, playingTime, type CollectionOffer, type PackOffer } from './musicOffer';
 import { activeLabel, megabytes, queueMusicPacks } from './packDownloads';
@@ -57,6 +58,7 @@ function PackRow({ offer, queue }: { offer: PackOffer; queue: Queue }): React.JS
 function actionOf({ collection, whole }: CollectionOffer): string {
   const composer = collection.credit.name;
   if (whole.complete) return t('audio.library.musicComposerThere', { composer });
+  if (whole.queue.length === 0) return t('audio.library.musicComposerComing', { composer });
   return t(whole.rest ? 'audio.library.musicComposerRest' : 'audio.library.musicComposerAll', { composer });
 }
 
@@ -73,7 +75,7 @@ function ComposerSection({ offer, open, onToggle, queue }: { offer: CollectionOf
           <Named name={collection.credit.name} tagline={playingTime(whole.counted)} />
         </button>
         <LabelTooltip label={action}>
-          <button type="button" className="atlas-sound-packs__get" aria-label={action} disabled={whole.queue.length === 0} onClick={() => queue(whole.queue)}>
+          <button type="button" className={cn('atlas-sound-packs__get', whole.complete && 'atlas-sound-packs__get--there')} aria-label={action} disabled={whole.queue.length === 0} onClick={() => queue(whole.queue)}>
             <span className="atlas-sound-packs__detail">{packSize(whole.counted)}</span>
             {whole.complete ? <Check aria-hidden="true" /> : <ArrowDownToLine aria-hidden="true" />}
           </button>

@@ -119,6 +119,10 @@ describe('the music pack panel', () => {
     const panel = await openPanel();
     await act(async () => within(section(panel, BUCKLEY)).getByRole('button', { name: 'Get all of Scott Buckley' }).click());
     expect(DownloadManager.forApp(rig.app).jobs().map((job) => job.id)).toEqual(jobsOf(BUCKLEY));
+    // All of it on its way: the get says so, and keeps its press rather than letting it through to fold the head.
+    const coming = within(section(panel, BUCKLEY)).getByRole('button', { name: 'All of Scott Buckley is on its way' });
+    expect(coming.disabled).toBe(true);
+    expect(coming.classList.contains('atlas-sound-packs__get--there')).toBe(false);
     expect(within(section(panel, VINDSVEPT)).getByRole('button', { name: 'Get all of Vindsvept' }).disabled).toBe(false);
   });
 
@@ -137,6 +141,7 @@ describe('the music pack panel', () => {
     const panel = await openPanel();
     const done = within(section(panel, VINDSVEPT)).getByRole('button', { name: 'All of Vindsvept is downloaded' });
     expect(done.disabled).toBe(true);
+    expect(done.classList.contains('atlas-sound-packs__get--there')).toBe(true);
     for (const pack of VINDSVEPT.packs) {
       expect(packRow(panel, VINDSVEPT, pack.name).disabled).toBe(true);
       expect(within(packRow(panel, VINDSVEPT, pack.name)).getByRole('img', { name: 'Downloaded' })).not.toBeNull();

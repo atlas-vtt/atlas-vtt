@@ -344,6 +344,7 @@ export const audio = {
   "audio.library.musicComposerAll": "Scarica tutto {composer}",
   "audio.library.musicComposerRest": "Scarica il resto di {composer}",
   "audio.library.musicComposerThere": "Tutto {composer} è scaricato",
+  "audio.library.musicComposerComing": "Tutto {composer} è in arrivo",
   "audio.library.starterJob": "Suoni d’ambiente iniziali",
   "audio.library.musicJob": "{pack} di {composer}",
   "audio.library.offerHide": "Nascondi",
