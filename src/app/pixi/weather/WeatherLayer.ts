@@ -7,7 +7,7 @@ import type { PixelRect } from '../mosaicCanvas/pyramid';
 import type { MapVideoMode } from '../mosaicCanvas/video/mapVideoPlayback';
 import { frameTime } from '../utils/animationFrames';
 import { destroyTree } from '../utils/destroyTree';
-import { DriftTrack, loopTime, MapMotionClock } from '../utils/mapMotion';
+import { DriftTrack, loopTime, MapMotionClock, type MapPlayer } from '../utils/mapMotion';
 import { createGlowMask, glowsByItself, type GlowMask } from './weatherGlow';
 import { weatherVelocities, windVector } from './weatherMotion';
 import { createWeatherShader, type WeatherDetail, type WeatherUniforms } from './weatherShader';
@@ -51,7 +51,7 @@ interface Drawn {
  * shown, `poster` (maps not animated, reduced motion) shows second 0. A scene without weather, or
  * with none of it (density 0), has no mesh and asks the ticker nothing.
  */
-export class WeatherLayer {
+export class WeatherLayer implements MapPlayer {
   readonly container = new Container({ label: 'weather', eventMode: 'none', interactiveChildren: false });
   private readonly geometry = new Geometry({
     attributes: { aPosition: { buffer: new Buffer({ data: new Float32Array(8), usage: BufferUsage.VERTEX | BufferUsage.COPY_DST }), format: 'float32x2' } },

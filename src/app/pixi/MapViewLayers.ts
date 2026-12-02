@@ -26,6 +26,7 @@ import { addBeforeRender, BEFORE_RENDER_ORDER, requestRender } from './RenderSch
 import type { LightingController } from './lighting/LightingController';
 import type { PinRenderer } from './PinRenderer';
 import type { TokenRenderer } from './TokenRenderer';
+import type { MapPlayer } from './utils/mapMotion';
 import { cameraBox } from './utils/shownView';
 import { ViewCuller } from './viewCulling/ViewCuller';
 import { restClock } from './viewCulling/ViewRest';
@@ -46,11 +47,6 @@ export interface MapViewLayersDeps {
 }
 
 const boxOf = ({ x, y, width, height }: { x: number; y: number; width: number; height: number }): Box => ({ minX: x, minY: y, maxX: x + width, maxY: y + height });
-
-/** What moves and stands still with the map's animated parts (`MapVideoMode`). */
-export interface MapPlayer {
-  setMode(mode: MapVideoMode): void;
-}
 
 /**
  * The layers of a map view apart from the scene's renderers: each is made where the view first
