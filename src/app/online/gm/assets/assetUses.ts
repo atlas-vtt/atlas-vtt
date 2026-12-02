@@ -49,6 +49,8 @@ export const ASSET_USES = {
   map: { kind: 'image', rank: ASSET_RANKS.map },
   /** The art of a token players see: on the map, in the initiative list, as a speaker in the log, on a sheet. */
   art: { kind: 'image', rank: ASSET_RANKS.art },
+  /** The picture the fog shows where it covers: with the art, since players see it over all the map fog hides. */
+  fogPicture: { kind: 'image', rank: ASSET_RANKS.art },
   /** An explored memory too large to go inline: after the map, since a newer one may replace it every few seconds. */
   explored: { kind: 'image', rank: ASSET_RANKS.mapLevels },
   /** An animated map's video. */

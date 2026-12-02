@@ -1,9 +1,11 @@
-import type { SharedFog, SharedFogEdge, SharedLightingScene } from '../protocol/index.ts';
+import type { SharedFog, SharedFogEdge, SharedFogLook, SharedLightingScene } from '../protocol/index.ts';
+import type { AssetStoring } from './assets/assetUses.ts';
 import type { LightingSource } from './atlasLighting.ts';
 import { playable, type SceneState, type SceneStore } from './atlasView.ts';
 import { Feed, type FeedPorts, type FeedScene } from './feed/Feed.ts';
 import type { FeedOut } from './feed/feedOutbox.ts';
 import { sharedLightingScene, sharedSight } from './sceneInputs.ts';
+import { FogPicture, type FogPictureFile } from './fogPicture.ts';
 import { SharedFogLog } from './sharedFogLog.ts';
 import { levelObjects } from '../../levels/levelObjects';
 import type { SightPolicy } from '../../vision/tokenSightPolicy';
@@ -21,6 +23,10 @@ export interface InputSharePorts extends FeedPorts {
   notice?(text: string): void;
   /** How the GM's fog edge looks; unset or undefined, players draw it hard. */
   fogEdge?(): SharedFogEdge | undefined;
+  /** Reads the fog's picture as players may be sent it; unset, their fog is plain. */
+  readFogPicture?(path: string): Promise<FogPictureFile | null>;
+  /** How players are handed assets the store keeps for them; without it their fog is plain. */
+  readonly stored?: AssetStoring | undefined;
   /** Whose tokens players light the scene from (one player's own, `ownPolicy`); unset, every token's that sees. */
   sightPolicy?(): SightPolicy;
 }
@@ -48,9 +54,11 @@ interface LightingKey {
 export class InputShare {
   readonly feed: Feed;
   private fogOf: unknown = undefined;
-  /** The fog and its edge as players were sent them last, so that a change of the edge alone sends the same fog again. */
+  /** The fog, its edge and its look as players were sent them last, so that a change of the edge or look alone sends the same fog again. */
   private sharedFog: SharedFog = [];
   private fogEdge: SharedFogEdge | undefined = undefined;
+  private fogLook: SharedFogLook | undefined = undefined;
+  private readonly fogPicture: FogPicture;
   private readonly fogLog = new SharedFogLog();
   /** The scene's fog is more than players can be sent, and the GM was told. */
   private fogTooMuch = false;
@@ -62,12 +70,20 @@ export class InputShare {
   constructor(private readonly store: SceneStore, private readonly ports: InputSharePorts) {
     // The fog and sight inputs go whole for a new scene, a joiner or a player who asks, else as deltas.
     this.feed = new Feed(ports, { interval: INPUT_INTERVAL_MS, sequenced: ['fog', 'sight'], build: (scene, out) => this.build(scene, out), reset: () => this.reset() });
+    this.fogPicture = new FogPicture((path) => ports.readFogPicture?.(path) ?? Promise.resolve(null), () => this.feed.update(), ports.stored);
+  }
+
+  /** Reads the fog's picture again: its reference may go out another way now, or not at all. */
+  refreshAssets(): void {
+    this.fogPicture.clear();
+    this.feed.update();
   }
 
   private reset(): void {
     this.fogOf = undefined;
     this.sharedFog = [];
     this.fogEdge = undefined;
+    this.fogLook = undefined;
     this.fogLog.reset();
     this.fogTooMuch = false;
     this.fogAliases.clear();
@@ -80,14 +96,17 @@ export class InputShare {
     const fog = levelObjects(state).fog;
     const edge = this.ports.fogEdge?.();
     const edgeChanged = edge?.style !== this.fogEdge?.style || edge?.width !== this.fogEdge?.width;
-    if (fog !== this.fogOf || edgeChanged) {
+    const look = this.fogPicture.of(state.fogLook);
+    const lookChanged = JSON.stringify(look) !== JSON.stringify(this.fogLook);
+    if (fog !== this.fogOf || edgeChanged || lookChanged) {
       if (fog !== this.fogOf) {
         this.fogOf = fog;
         this.sharedFog = this.fogLog.shared(fog, (key) => this.fogAlias(key));
         this.tellFogTooMuch(this.fogLog.tooMuch);
       }
       this.fogEdge = edge;
-      out.sequenced('fog', { fog: this.sharedFog, ...(edge !== undefined && { edge: { style: edge.style, width: edge.width } }) });
+      this.fogLook = look;
+      out.sequenced('fog', { fog: this.sharedFog, ...(edge !== undefined && { edge: { style: edge.style, width: edge.width } }), ...(look !== undefined && { look }) });
     }
     if (!scene.lit) return;
     const source = this.ports.lightingSource();

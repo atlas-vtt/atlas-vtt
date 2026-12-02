@@ -12,7 +12,7 @@ export type SceneLoad = Pick<ViewState, 'mapLoaded' | 'isMapLoading'> & { readon
 
 /** The part of an Atlas map tab's store the companion reads. */
 export type SceneState = Pick<ViewState, 'mapPath' | 'background' | 'lighting' | 'objects' | 'grid' | 'heldTokens' | 'exploredMask' | 'exploredEdits' | 'isDragging' | '_audioDirty'>
-  & Partial<Pick<ViewState, 'tokenSettings' | 'levels' | 'viewedLevel' | 'exploredMasks' | 'exploredForgotten' | 'levelAlignments' | 'isPlayerView'>> & SceneLoad;
+  & Partial<Pick<ViewState, 'tokenSettings' | 'levels' | 'viewedLevel' | 'exploredMasks' | 'exploredForgotten' | 'levelAlignments' | 'isPlayerView' | 'fogLook'>> & SceneLoad;
 
 /** Whether players may be shown `state`: its scene loaded, and players not held on the last state of it they saw. */
 export function playable(state: SceneLoad): boolean {
