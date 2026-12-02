@@ -20,10 +20,10 @@ vec4 weather(vec2 p, float px) {
     float pxq;
     vec2 layer = ladderLayer(p, px, 24.0, count, 4.0, i, q, j, pxq);
     if (layer.x <= 0.0) continue;
-    q += eddy(q, j) * 0.7;
-    float drifts = lull(q, j);
-    q = staggered(q, j);
+    vec3 turns = eddyTurns(q, j);
+    q = staggered(q + eddy(turns) * 0.7, j);
     vec2 cell = floor(q);
+    float drifts = lull(cell + 0.5, j);
     vec4 h = layerHash(cell, j, 23.0);
     if (h.w >= most * mix(0.45, 1.4, drifts)) continue;
     float lives = 600.0 + floor(h.z * 900.0);
@@ -50,7 +50,8 @@ vec4 weather(vec2 p, float px) {
     float reach = r * 5.0 + pxq * 2.5;
     // Its tail is never longer than a fifth of the room it has; beyond that and its glow there is none of it.
     if (d > reach * 1.3 + room * 0.2) continue;
-    vec2 flying = layerFlow(mod(j, 4.0))
+    // What it moves at over the map: its layer's drift, the eddy carrying it, and its own path.
+    vec2 flying = layerFlow(mod(j, 4.0)) - eddyPace(turns) * 0.7
       + heading * (lives / LOOP)
       + wide / LOOP * vec2(slow * waveSlope(a) + 0.4 * quick * waveSlope(b), 0.8 * slow * waveSlope(a + h.y) + 0.4 * quick * waveSlope(b + 0.25));
     float pace = length(flying);

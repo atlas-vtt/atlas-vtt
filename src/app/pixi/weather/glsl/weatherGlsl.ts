@@ -58,21 +58,33 @@ float waveSlope(float turns) {
 }
 
 /**
- * Eddies: how far the air carries what drifts through layer \`j\` at \`q\`, in its cells, within
- * about ±1. Three waves of unlike run, width and pace, each moving the air across its own run (so
- * the air neither gathers nor thins), so neighbours are carried together and no path is straight.
- * Each fits the tile a whole number of times and passes whole cycles a loop.
+ * Eddies: how far the air carries what drifts through a layer, in its cells, within about ±1.
+ * Three waves of unlike run, width and pace, each moving the air across its own run (so the air
+ * neither gathers nor thins), so neighbours are carried together and no path is straight. Each
+ * fits the tile a whole number of times and passes whole cycles a loop. \`eddyTurns\` is how far
+ * through its turn each wave is at \`q\` in layer \`j\`.
  */
-vec2 eddy(vec2 q, float j) {
+vec3 eddyTurns(vec2 q, float j) {
   vec2 e = q / TILE;
-  return 0.42 * wave(dot(e, vec2(5.0, 2.0)) + cycles(419.0) + j * 0.33) * vec2(-0.371, 0.928)
-    + 0.34 * wave(dot(e, vec2(-3.0, 6.0)) - cycles(547.0) + j * 0.68) * vec2(0.894, 0.447)
-    + 0.24 * wave(dot(e, vec2(7.0, -5.0)) + cycles(733.0) + j * 0.11) * vec2(0.581, 0.814);
+  return vec3(
+    dot(e, vec2(5.0, 2.0)) + cycles(419.0) + j * 0.33,
+    dot(e, vec2(-3.0, 6.0)) - cycles(547.0) + j * 0.68,
+    dot(e, vec2(7.0, -5.0)) + cycles(733.0) + j * 0.11);
+}
+
+vec2 eddy(vec3 turns) {
+  return 0.42 * wave(turns.x) * vec2(-0.371, 0.928) + 0.34 * wave(turns.y) * vec2(0.894, 0.447) + 0.24 * wave(turns.z) * vec2(0.581, 0.814);
+}
+
+/** How fast \`eddy\` changes where the air stands, cells a second. */
+vec2 eddyPace(vec3 turns) {
+  return (0.42 * 419.0 * waveSlope(turns.x) * vec2(-0.371, 0.928) - 0.34 * 547.0 * waveSlope(turns.y) * vec2(0.894, 0.447) + 0.24 * 733.0 * waveSlope(turns.z) * vec2(0.581, 0.814)) / LOOP;
 }
 
 /**
  * Drifts and lulls, 0 to 1: how thick what layer \`j\` carries comes at \`q\`, two broad waves
- * crossing, carried with the layer. Saver has none.
+ * crossing, carried with the layer. Asked for a cell's middle, so a particle is whole or not there.
+ * Saver has none.
  */
 float lull(vec2 q, float j) {
   if (uDetail < 0.5) return 0.5;

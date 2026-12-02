@@ -24,7 +24,7 @@ vec4 weather(vec2 p, float px) {
     float pxq;
     vec2 layer = ladderLayer(p, px, 10.0, count, 4.0, i, q, j, pxq);
     if (layer.x <= 0.0) continue;
-    q = staggered(q + eddy(q, j) * 0.5, j);
+    q = staggered(q + eddy(eddyTurns(q, j)) * 0.5, j);
     vec2 cell = floor(q);
     vec4 h = layerHash(cell, j, 0.0);
     if (h.w >= fill) continue;
@@ -33,9 +33,17 @@ vec4 weather(vec2 p, float px) {
     float near = layer.y * layer.y;
     // A flake's size on screen: most about a pixel far off and four near by, a few clumps up to three times that.
     float clump = g.z * g.z * g.z;
-    float r = clamp(mix(1.2, 4.2, near) * (0.6 + 2.2 * clump) * mix(1.25, 0.8, life.x) * pxq, pxq * 0.8, 0.2);
+    float wide = mix(1.2, 4.2, near) * (0.6 + 2.2 * clump) * mix(1.25, 0.8, life.x);
+    // Small flakes are sharp points, large ones soft all the way through.
+    float softness = mix(0.5, 1.7, smoothstep(1.5, 6.0, wide)) * mix(1.2, 0.85, life.x);
+    // How far a flake reaches for its radius: its widest lobe, half its soft edge and, near by, the wind's blur.
+    float blur = mix(1.0, stretch, near);
+    float lobed = 1.3 * (1.0 + softness * 0.5);
+    float r = max(min(wide * pxq, 0.3 / (lobed * blur)), pxq * 0.8);
+    float soft = max(pxq * 1.2, r * softness);
+    float widest = 1.3 * (r + soft * 0.5);
     // What is left of the cell around the flake: its whole path stays inside, so the cell's edge never cuts it.
-    float room = 0.5 - r;
+    float room = max(0.5 - widest * blur, 0.0);
     // Its sway and its flutter, in turns.
     float sway = cycles(900.0 + floor(h.x * 900.0)) + g.w;
     float flutter = cycles(2600.0 + floor(g.w * 2200.0)) + h.x;
@@ -45,12 +53,9 @@ vec4 weather(vec2 p, float px) {
       + (side * wave(sway) + uWind * 0.45 * wave(sway * 2.0 + h.x)) * room * 0.12 * (0.4 + clump)
       + side * wave(flutter) * room * 0.05;
     vec2 off = q - cell - at;
-    vec2 blurred = vec2(dot(off, uWind) / mix(1.0, stretch, near), dot(off, side));
+    vec2 blurred = vec2(dot(off, uWind) / blur, dot(off, side));
     float d = length(blurred);
-    // Small flakes are sharp points, large ones soft all the way through.
-    float soft = max(pxq * 1.2, r * mix(0.5, 1.7, smoothstep(1.5, 6.0, r / pxq)) * mix(1.2, 0.85, life.x));
-    // Beyond its widest lobe and its soft edge there is none of it.
-    if (d > r * 1.35 + soft * 0.5) continue;
+    if (d > widest) continue;
     // No flake is round: a clump with two and three lobes of its own, turning with its sway and tipping with its flutter.
     vec2 n = blurred / max(d, 1e-6);
     float turn = h.x * TAU + wave(sway) * 1.3;
