@@ -361,9 +361,17 @@
 >dan pins 9c924f3963d70fa0
 >dan doors dfcee3e411c6c612
 >dan sensed f05a870606bd4ecd
-# another map
+# snow over the scene
 >ana marks live:marks 1dfbb0867181f376
 >dan marks live:marks 1dfbb0867181f376
+>ana weather b2f0dc248609069e
+>cara weather b2f0dc248609069e
+>dan weather b2f0dc248609069e
+# the snow stops
+>ana weather b30d34350bc6e6c6
+>cara weather b30d34350bc6e6c6
+>dan weather b30d34350bc6e6c6
+# another map
 * scene d0a827a2a749dcb2
 >ana tokens#2 47bf313372491779
 >ana mine 6fe3ed6e4a9cdbb4
