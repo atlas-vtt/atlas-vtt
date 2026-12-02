@@ -28,12 +28,6 @@ function fillOf(variable: string): string {
 
 const pressTint = (element: Element): boolean => getComputedStyle(element).backgroundImage.includes('gradient');
 
-/** A point on the element's line, `fraction` of the way across it. */
-function along(element: Element, fraction: number): { x: number; y: number } {
-  const rect = element.getBoundingClientRect();
-  return { x: rect.left + rect.width * fraction, y: rect.top + rect.height / 2 };
-}
-
 describe('a row of the sound library', () => {
   let rig: LibraryRig | null = null;
   let frame: ReturnType<typeof stageFrame> | null = null;
@@ -76,13 +70,14 @@ describe('a row of the sound library', () => {
     await mouse.hover(centreOf(more).x, centreOf(more).y);
     expect(getComputedStyle(root).backgroundColor).toBe(fillOf('--background-modifier-hover'));
 
-    // The ⋯ stands where the count stood while the row is hovered: the row is pressed between it and the name.
-    const middle = along(root, 0.6);
-    await mouse.hover(middle.x, middle.y);
-    await mouse.down(middle.x, middle.y);
+    // Past the ⋯, at the row's end, only the name's stretch over the row takes the press.
+    const end = { x: root.getBoundingClientRect().right - 2, y: centreOf(root).y };
+    expect(end.x).toBeGreaterThan(more.getBoundingClientRect().right);
+    expect(document.elementFromPoint(end.x, end.y)?.closest('button')?.className).toContain('atlas-sound-lib__root-name');
+    await mouse.down(end.x, end.y);
     expect(pressTint(root)).toBe(true);
     expect(pressTint(only('.atlas-sound-lib__root-name', root))).toBe(false);
-    await mouse.up(middle.x, middle.y);
+    await mouse.up(end.x, end.y);
     await settled();
     expect(root.classList.contains('atlas-sound-lib__root--selected')).toBe(true);
   });
@@ -136,7 +131,11 @@ describe('a row of the sound library', () => {
       expect(panel.right - rect.right).toBeLessThan(2);
       expect(rect.left - panel.left).toBeLessThan(2);
 
-      const gap = along(buckley, 0.62);
+      // Between the fold and the get, where only the fold's stretch over the head lies.
+      const toggleRect = only('.atlas-sound-packs__toggle', buckley).getBoundingClientRect();
+      const getRect = only('.atlas-sound-packs__get', buckley).getBoundingClientRect();
+      expect(getRect.left - toggleRect.right).toBeGreaterThanOrEqual(2);
+      const gap = { x: (toggleRect.right + getRect.left) / 2, y: centreOf(buckley).y };
       expect(document.elementFromPoint(gap.x, gap.y)?.closest('button')?.className).toContain('atlas-sound-packs__toggle');
       await mouse.hover(gap.x, gap.y);
       await mouse.down(gap.x, gap.y);
