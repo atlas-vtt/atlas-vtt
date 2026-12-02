@@ -26,7 +26,7 @@ export class ControlPresses extends DevicePresses<StatblockPressOutcome, Statblo
 /**
  * Presses what a device pressed beside the statblock it shows: the control of that number in the drawing it was sent
  * (`DrawnTree.presses`), clicked where Atlas drew it, so the DM screen's own control runs (a resource changed as the GM's
- * click changes it, the token located on the map in front). Refused, and nothing is pressed, without a map loaded in
+ * click changes it, the token located on the map in front, a tab opened). Refused, and nothing is pressed, without a map loaded in
  * front (`scene` null), where the drawing is not the one sent or was drawn for another map than the one in front, holds
  * no control of that number, or that control left the drawing or may not be pressed now (`isPressableControl`), and where
  * `pace` says the device presses too fast. A device names a number Atlas gave, never a token or a value.
