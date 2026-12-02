@@ -279,6 +279,9 @@ describe('fog and lighting', () => {
     expect(parseGmMessage({ t: 'fog', scene: 's', fog: null })).toEqual({ t: 'fog', scene: 's', fog: null });
     expect(parseGmMessage({ ...fog, edge: { style: 'crackle', width: 15 } })).toEqual({ ...fog, edge: { style: 'crackle', width: 15 } });
     expect(parseGmMessage({ ...fog, edge: { style: 'soft', width: 0 } })).toEqual({ ...fog, edge: { style: 'soft', width: 0 } });
+    const picture = { hash: 'a'.repeat(64), size: 4, mime: 'image/webp', id: 'b'.repeat(64) };
+    expect(parseGmMessage({ ...fog, look: { picture } })).toEqual({ ...fog, look: { picture } });
+    expect(parseGmMessage({ ...fog, look: { picture, tile: { width: 409.6, height: 300 } } })).toEqual({ ...fog, look: { picture, tile: { width: 409.6, height: 300 } } });
     expect(parseGmMessage(lighting)).toEqual(lighting);
     expect(parseGmMessage(sight)).toEqual(sight);
     expect(parseGmMessage({ ...sight, blind: true })).toEqual({ ...sight, blind: true });
@@ -292,6 +295,11 @@ describe('fog and lighting', () => {
     // An edge that cannot be read leaves the fog as it is, with a hard edge
     for (const edge of [{ style: 'blur', width: 15 }, { style: 'soft', width: -1 }, { style: 'soft', width: 301 }, { style: 'soft', width: Number.NaN }, 'soft']) {
       expect(parseGmMessage({ t: 'fog', scene: 's', fog: [], edge })).toEqual({ t: 'fog', scene: 's', fog: [] });
+    }
+    // So does a look that cannot be read: the fog is plain
+    const picture = { hash: 'a'.repeat(64), size: 4, mime: 'image/png', id: 'b'.repeat(64) };
+    for (const look of [{ picture: { ...picture, mime: 'image/svg+xml' } }, { picture: { ...picture, tiles: true } }, { picture: { ...picture, id: undefined } }, { picture, tile: { width: 0, height: 5 } }, { picture, tile: { width: 5 } }, 'picture']) {
+      expect(parseGmMessage({ t: 'fog', scene: 's', fog: [], look })).toEqual({ t: 'fog', scene: 's', fog: [] });
     }
     expect(parseGmMessage({ ...lighting, walls: [{ p: [0, 0, 10] }] })).toBeNull();
     expect(parseGmMessage({ ...lighting, walls: [{ p: [0, 0, 10, 10], door: 'locked' }] })).toBeNull();

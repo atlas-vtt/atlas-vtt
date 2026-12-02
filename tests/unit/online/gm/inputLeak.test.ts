@@ -97,12 +97,16 @@ describe('what players are sent of fog and lighting', () => {
       const hashes = new Map(await Promise.all(generated.map(async (entry) => [entry.id, await sha256Hex(entry.bytes)] as const)));
       const lit = trial % 2 === 0;
       const sceneWalls = walls(random);
+      const fogPicture = `fog looks/Mist of trial ${trial}.png`;
       const scene = (): ReturnType<typeof sceneState> => sceneState({
         lighting: { enabled: lit, ambient: random() * 0.4 },
+        fogLook: { kind: 'picture', path: fogPicture, fit: { mode: 'tile', scale: 0.5 } },
         objects: { ...sceneState().objects, fog: FOG, walls: sceneWalls, tokens: Object.fromEntries(generated.map((entry) => [entry.id, entityOf(entry, random)])) },
       });
       const placesOf = new Map<string, number[]>();
       const table = shareHarness(scene(), images);
+      const mist = new Uint8Array([trial, 1, 2, 3]);
+      table.fogPictures.set(fogPicture, { image: { bytes: mist, mime: 'image/png' }, width: 200, height: 100, file: fogPicture });
       table.share.start();
       for (let step = 0; step < STEPS; step += 1) {
         const next = scene();
@@ -120,6 +124,9 @@ describe('what players are sent of fog and lighting', () => {
       expect(table.sent.every(({ body }) => parseGmMessage(JSON.parse(JSON.stringify(body))) !== null), `trial ${trial}: malformed message`).toBe(true);
       expect(sent.includes('"t":"sight"'), `trial ${trial}: sight goes out only for a lit scene`).toBe(lit);
       expect(sent, `trial ${trial}: a secret door's lock`).not.toContain('locked');
+      // The fog's picture goes by its hash alone, never its path or its file's name
+      expect(sequenced(table.sent, 'fog').at(-1)?.look?.picture.hash, `trial ${trial}: the fog picture`).toBe(await sha256Hex(mist));
+      expect(sent, `trial ${trial}: the fog picture's file`).not.toMatch(/fog looks|Mist of trial/);
       const sentPlaces = new Set([
         ...sequenced(table.sent, 'sight').flatMap((message) => [...message.tokens.map(({ x }) => x), ...message.held.map(({ x }) => x)]),
         ...tokenLists(table.sent).flatMap((message) => message.tokens.map(({ x }) => x)),

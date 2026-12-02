@@ -23,6 +23,7 @@ import type { PictureBasis } from '../../../../src/app/online/gm/eyesSight.ts';
 import { rendererShows, type GmTab } from '../../../../src/app/online/gm/floorSource.ts';
 import type { MemoryPorts } from '../../../../src/app/online/gm/memory/memoryPorts.ts';
 import { fakeStoring } from './fakeStoring.ts';
+import type { FogPictureFile } from '../../../../src/app/online/gm/fogPicture.ts';
 import { PlayerPages } from './playerPages.ts';
 
 export const GRID_SIZE = 70;
@@ -99,6 +100,8 @@ export interface ShareHarness {
   videos: Map<string, Uint8Array<ArrayBuffer>>;
   /** How often the store was handed a video to keep. */
   videoReads: number;
+  /** The vault's pictures as the fog's look reads them, by path; none by default. */
+  fogPictures: Map<string, FogPictureFile>;
   set(next: SceneState): Promise<void>;
   /** The store's state now, as the share's own writes (players' moves) leave it. */
   state(): SceneState;
@@ -206,6 +209,7 @@ export function shareHarness(initial: SceneState, images: ReadonlyMap<string, Ui
     },
     videos: new Map(),
     videoReads: 0,
+    fogPictures: new Map(),
     share: new SceneShare(store, signal, {
       presentedLevel: () => harness.presented,
       logRoll: (roll) => harness.logged.push(roll),
@@ -220,6 +224,7 @@ export function shareHarness(initial: SceneState, images: ReadonlyMap<string, Ui
         const mime = isVideoMapPath(path) ? 'image/png' : imageMimeType(path);
         return Promise.resolve(bytes === undefined || mime === null ? null : { bytes, mime });
       },
+      readFogPicture: (path) => Promise.resolve(harness.fogPictures.get(path) ?? null),
       send: (body, to) => sent(body, to),
       sendLive: (body, key, to) => sent(body, to, key),
       notice: (text) => harness.notices.push(text),
