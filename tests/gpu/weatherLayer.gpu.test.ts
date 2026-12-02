@@ -2,6 +2,7 @@ import type { WebGLRenderer } from 'pixi.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { SceneWeather } from '../../src/app/lighting/sceneWeather';
 import { createTestRenderer } from '../../src/app/pixi/lighting/engine/__tests__/gpuTestUtils';
+import { MOTION_LOOP } from '../../src/app/pixi/utils/mapMotion';
 import { shoot, weatherStage, type WeatherStage } from './weatherHarness';
 
 /**
@@ -90,6 +91,25 @@ describe('the weather layer', () => {
     expect(offWind(moved, 270)).toBeLessThan(30);
     stage.destroy();
   });
+
+  it.each(['snow', 'embers'] as const)('shows no seam in %s where its clock starts again', (kind) => {
+    const stage = weatherStage(null, CELL, { kind, direction: 200, speed: 0.3, density: 0.9 });
+    const apart = (a: Float32Array, b: Float32Array): number => a.reduce((sum, value, index) => sum + Math.abs(value - b[index]!), 0) / a.length;
+    stage.step(MOTION_LOOP - 3);
+    const long = cover(picture(stage, 50));
+    stage.step(3 - 1 / 60);
+    const before = cover(picture(stage, 50));
+    // A frame on, over the end of the loop: the shader's clock is back at its start.
+    stage.step(1 / 30);
+    const after = cover(picture(stage, 50));
+    stage.step(1 / 30);
+    const next = cover(picture(stage, 50));
+    // The frame over the wrap moves the picture as the next frame does, far less than three seconds do.
+    expect(apart(after, next)).toBeGreaterThan(0);
+    expect(apart(before, after)).toBeLessThan(apart(after, next) * 1.5);
+    expect(apart(before, after)).toBeLessThan(apart(long, before) * 0.6);
+    stage.destroy();
+  }, 60_000);
 
   it('holds its picture in pause and shows second 0 in poster mode', () => {
     const weather: SceneWeather = { kind: 'snow', direction: 135, speed: 0.4, density: 0.7 };

@@ -193,9 +193,12 @@ export class WeatherLayer implements MapPlayer {
   private showTime(seconds: number): void {
     if (!this.drawn || !this.weather) return;
     const { uniforms } = this.drawn;
-    this.track.at(weatherVelocities(this.weather), seconds, this.drifts);
+    const velocities = weatherVelocities(this.weather);
+    this.track.at(velocities, seconds, this.drifts);
     uniforms.uDriftA.set(this.drifts.subarray(0, 4));
     uniforms.uDriftB.set(this.drifts.subarray(4, 8));
+    uniforms.uFlowA.set(velocities.slice(0, 4));
+    uniforms.uFlowB.set(velocities.slice(4, 8));
     uniforms.uTime = loopTime(seconds);
   }
 
