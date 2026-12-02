@@ -123,6 +123,36 @@ describe('the lighting of a scene with kept areas that give light', () => {
     stop();
   });
 
+  it.each([
+    ['a circle in its own colour', { shape: 'circle', color: '#08b94e' }],
+    ['a cone', { shape: 'cone' }],
+    ['a square', { shape: 'square' }],
+  ] as const)('builds the lighting once for a whole drag of a token grouped with %s, wherever the pointer goes', (_name, look) => {
+    const { app } = createInMemoryApp({ files: {} });
+    const store = createViewAtlasStore(app, `grouped-light-${Math.random()}`);
+    store.getState().setPersistenceEnabled(false);
+    store.getState().setMapPath('maps/grouped-light.atlasmap');
+    const hero: TokenEntity = { id: 'hero', kind: 'character', name: 'hero', imagePath: '', x: 210.3, y: 209.7 };
+    const { objects, grid } = scene({}, { hero });
+    store.setState({ objects: { ...store.getState().objects, ...objects }, lighting: { enabled: true, ambient: 0, sightOnDrop: true }, grid });
+    const stop = followTokensWithMeasures(store);
+    store.getState().addMeasure({ ...look, points: [{ x: 233.1, y: 187.9 }, { x: 350.4, y: 222.2 }], follows: 'hero', anchor: anchorOf(hero), light: TORCH });
+    const builder = new SceneModelBuilder();
+    builder.update(store.getState(), BOUNDS, measurement);
+
+    holdTokens(store, ['hero']);
+    // A pointer's places are no whole numbers, so carrying the area there and back leaves rounding behind.
+    const rebuilt = [{ x: 301.37, y: 244.91 }, { x: 420.123, y: 210.456 }, { x: 560.7, y: 245.05 }].map(({ x, y }) => {
+      store.getState().setTokenPositions([{ id: 'hero', x, y }]);
+      return builder.update(store.getState(), BOUNDS, measurement).rebuilt;
+    });
+    expect(rebuilt).toEqual([false, false, false]);
+
+    holdTokens(store, []);
+    expect(builder.update(store.getState(), BOUNDS, measurement).rebuilt).toBe(true);
+    stop();
+  });
+
   it('puts a light out that stands in the darkness of a kept circle', () => {
     const shadow = area('shadow', { light: { bright: 0, dim: 5, color: '#000000', intensity: 1, animation: 'none', darkness: true } });
     const state = scene({ shadow });
