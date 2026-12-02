@@ -36,7 +36,7 @@ function Named({ name, tagline }: { name: string; tagline: string }): React.JSX.
 
 function detailOf({ pack, status }: PackOffer): string {
   if (status.kind === 'active') return activeLabel(status.job);
-  if (status.kind === 'partial') return t('audio.library.musicPackRest', { have: status.have, count: pack.tracks });
+  if (status.kind === 'partial') return t('audio.library.musicPackRest', { have: status.have.tracks, count: pack.tracks });
   return t('audio.library.musicPackDetail', { count: pack.tracks, size: megabytes(pack.bytes) });
 }
 

@@ -22,9 +22,9 @@ const VINDSVEPT = collection('vindsvept');
 const BUCKLEY = collection('scott-buckley');
 const jobsOf = (composer: MusicCollection): string[] => composer.packs.map((pack) => `music-pack:${composer.id}:${pack.id}`);
 
-function addPacks(packs: readonly { name: string; tracks: number }[], folder: string, tracks?: number): string[] {
+function addPacks(packs: readonly { name: string; tracks: number }[], folder: string, tracks?: number, size?: number): string[] {
   const paths = packs.flatMap((pack) => Array.from({ length: tracks ?? pack.tracks }, (_, i) => `${folder}/${pack.name}/Instrumental/Track ${i}.opus`));
-  for (const path of paths) rig.locations.music.addFile(path);
+  for (const path of paths) rig.locations.music.addFile(path, size);
   return paths;
 }
 
@@ -102,6 +102,16 @@ describe('the music pack panel', () => {
     expect(packRow(panel, VINDSVEPT, second.name).disabled).toBe(true);
     expect(packRow(panel, VINDSVEPT, second.name).textContent).toContain('0%');
     expect(packRow(panel, BUCKLEY, BUCKLEY.packs[0]?.name ?? '').textContent).toContain('Queued');
+  });
+
+  it('counts only the tracks a partly downloaded pack lacks, and their bytes, in what the rest would fetch', async () => {
+    const [partial, ...others] = BUCKLEY.packs;
+    if (!partial) throw new Error('no packs');
+    // Stopped at 7 of its 10 tracks: 14 MB of its 23.7 MB lie there.
+    await mountWith([...addPacks(VINDSVEPT.packs, VINDSVEPT.folder), ...addPacks(others, BUCKLEY.folder), ...addPacks([partial], BUCKLEY.folder, 7, 2_000_000)]);
+    const panel = await openPanel();
+    expect(whole(panel).textContent).toBe('The rest of the collection13 min of free fantasy and sci-fi music3 tracks · 10 MB');
+    expect(within(section(panel, BUCKLEY)).getByRole('button', { name: 'Get the rest of Scott Buckley' }).textContent).toBe('3 tracks · 10 MB');
   });
 
   it('fetches only its own composer\'s packs from a section', async () => {
