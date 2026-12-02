@@ -312,7 +312,7 @@ export class LightingWorld {
       if (!tile) continue;
       const { intensity, radiusScale } = sample(light);
       // Flicker breathes the bright radius only: where a light ends is where the rules end it.
-      drawn.set(light.key, { tile, bright: light.bright * radiusScale, dim: light.dim, color: light.color, intensity: light.intensity * intensity, cone: light.cone, edge: light.edge, reflection: this.reflections.get(light.key) });
+      drawn.set(light.key, { tile, bright: light.bright * radiusScale, dim: light.dim, color: light.color, intensity: light.intensity * intensity, cone: light.cone, edge: light.edge, inner: light.inner, reflection: this.reflections.get(light.key) });
     }
     this.lightMap.draw([...drawn.values()]);
     return drawn;

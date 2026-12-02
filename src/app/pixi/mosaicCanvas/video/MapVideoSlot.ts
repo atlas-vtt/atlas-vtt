@@ -1,9 +1,9 @@
-import { Container } from 'pixi.js';
+import { Container, Sprite } from 'pixi.js';
 import type { TFile } from 'obsidian';
 import { destroyTree } from '../../utils/destroyTree';
-import { MapVideoLayer } from './MapVideoLayer';
+import type { VideoTexture, VideoTextureHold } from '../../video/SharedVideoTextures';
+import { videoFileKey } from '../../video/viewVideos';
 import type { MapVideoMode } from './mapVideoPlayback';
-import type { OpenedVideo } from './videoElement';
 
 /** Why an animated map shows its poster only. */
 export type MapVideoProblem =
@@ -12,8 +12,8 @@ export type MapVideoProblem =
 
 /** What a map image plays its videos through. */
 export interface MapVideoDeps {
-  /** Reads the file and makes its video in the view's document. */
-  open(file: TFile): Promise<OpenedVideo>;
+  /** Holds the file's video, shared with whatever else in the view shows it (`vaultVideoHolder`). */
+  hold(file: TFile): VideoTextureHold;
   /** The largest texture side the view's renderer draws; null where it draws no video (Canvas 2D). */
   maxTextureSize(): number | null;
   /** Tells the GM, once per file and session, why the map shows its first frame only. */
@@ -24,7 +24,9 @@ interface Shown {
   file: TFile;
   key: string;
   size: { width: number; height: number };
-  layer: MapVideoLayer | null;
+  hold: VideoTextureHold | null;
+  /** The video over the image, in the image's own pixels, so the alignment's stretch and turn apply to it as to the tesserae. */
+  sprite: Sprite | null;
   /** `still`: it cannot play here and is not tried again until another map is shown. */
   state: 'idle' | 'opening' | 'ready' | 'still';
 }
@@ -44,28 +46,28 @@ export class MapVideoSlot {
 
   /** Plays `file` over an image of `size` pixels; null shows none. The same file again keeps its video. */
   show(file: TFile | null, size: { width: number; height: number }): void {
-    const key = file ? `${file.path}|${file.stat.size}|${file.stat.mtime}` : null;
+    const key = file ? videoFileKey(file) : null;
     if (key !== null && this.shown?.key === key) {
       this.shown.size = size;
-      this.shown.layer?.setSize(size);
+      this.shown.sprite?.setSize(size.width, size.height);
       return;
     }
     this.clear();
     if (!file || key === null || !this.deps) return;
-    this.shown = { file, key, size, layer: null, state: 'idle' };
+    this.shown = { file, key, size, hold: null, sprite: null, state: 'idle' };
     this.openIfWanted();
   }
 
   setMode(mode: MapVideoMode): void {
     if (mode === this.mode) return;
     this.mode = mode;
-    this.shown?.layer?.setMode(mode);
+    if (this.shown) this.applyMode(this.shown);
     this.openIfWanted();
   }
 
   /** Hides the video for one render of a picture of the scene (a thumbnail), which shows the poster; returns what shows it again. */
   hideFor(): () => void {
-    const sprite = this.shown?.layer?.sprite;
+    const sprite = this.shown?.sprite;
     if (!sprite?.visible) return noop;
     sprite.visible = false;
     return (): void => {
@@ -74,11 +76,12 @@ export class MapVideoSlot {
   }
 
   clear(): void {
-    const layer = this.shown?.layer;
+    const shown = this.shown;
     this.shown = null;
-    if (!layer) return;
-    layer.destroy();
-    this.requestRender();
+    if (!shown) return;
+    if (shown.sprite) destroyTree(shown.sprite);
+    shown.hold?.release();
+    if (shown.sprite) this.requestRender();
   }
 
   destroy(): void {
@@ -92,32 +95,44 @@ export class MapVideoSlot {
     // Opened once it plays: a scene loaded in a hidden view, or with animation off, reads only its poster.
     if (!shown || !deps || shown.state !== 'idle' || this.mode !== 'play') return;
     shown.state = 'opening';
-    deps.open(shown.file).then(
-      (video) => {
-        if (this.shown === shown) this.attach(shown, video, deps);
-        else video.release();
-      },
+    // A hold released with its map never settles, so these only run for the map still shown.
+    const hold = deps.hold(shown.file);
+    shown.hold = hold;
+    hold.ready.then(
+      (video) => this.attach(shown, video, deps),
       (error: unknown) => {
-        if (this.shown !== shown) return;
-        shown.state = 'still';
+        this.letGo(shown);
         deps.reportStill(shown.file, { kind: 'unplayable', error });
       },
     );
   }
 
-  private attach(shown: Shown, video: OpenedVideo, deps: MapVideoDeps): void {
+  private attach(shown: Shown, video: VideoTexture, deps: MapVideoDeps): void {
     const maxSide = deps.maxTextureSize();
-    const { videoWidth: width, videoHeight: height } = video.element;
+    const { width, height } = video;
     if (maxSide === null || width > maxSide || height > maxSide) {
-      video.release();
-      shown.state = 'still';
+      this.letGo(shown);
       if (maxSide !== null) deps.reportStill(shown.file, { kind: 'too-large', width, height, maxSide });
       return;
     }
-    const layer = new MapVideoLayer(video, shown.size, this.requestRender);
-    shown.layer = layer;
+    const sprite = new Sprite({ texture: video.texture, label: 'map-video', eventMode: 'none' });
+    sprite.setSize(shown.size.width, shown.size.height);
+    shown.sprite = sprite;
     shown.state = 'ready';
-    this.container.addChild(layer.sprite);
-    layer.setMode(this.mode);
+    this.container.addChild(sprite);
+    this.applyMode(shown);
+  }
+
+  /** Gives the video up for a map that cannot play it here. */
+  private letGo(shown: Shown): void {
+    shown.hold?.release();
+    shown.hold = null;
+    shown.state = 'still';
+  }
+
+  private applyMode(shown: Shown): void {
+    if (!shown.sprite || !shown.hold) return;
+    shown.sprite.visible = this.mode !== 'poster';
+    shown.hold.setPlaying(this.mode === 'play');
   }
 }

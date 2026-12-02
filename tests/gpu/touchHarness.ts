@@ -132,7 +132,7 @@ export function touchMaps(): { map: (view?: { width: number; height: number }) =
     tokens.setPixiApp(app);
     pointer.attach('tokens', tokens.pointer);
     selection.manager = new SelectionManager(viewport, () => tokens.getTokenSprites(), store, events);
-    selection.manager.setHitTestTokensProvider((x, y) => tokens.hitTestTokens(x, y));
+    selection.manager.setTokenFinder(tokens);
     const marquee = selection.manager;
     pointer.attach('groupFrame', { contains: (x, y) => marquee.groupFrameContains(x, y) });
 

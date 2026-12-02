@@ -5,9 +5,9 @@ import type { Point } from '../../../types/visionTypes';
 import { fnv1a32 } from '../../../utils/hashing';
 import type { Box } from '../../../vision/polygonBounds';
 import { fieldDistance, liquidField } from '../../liquids/liquidField';
-import { loopTime } from '../../liquids/liquidMotion';
 import { destroyTree } from '../../utils/destroyTree';
-import { EFFECT_STILL_SECONDS, effectDrifts } from './effectMotion';
+import { DriftTrack, loopTime } from '../../utils/mapMotion';
+import { EFFECT_STILL_SECONDS, effectVelocities } from './effectMotion';
 import { areaFrame, effectPieces, movedBy, reachFrom, type EffectPiece, type Ring } from './effectPieces';
 import { createEffectLook, createEffectShader, EFFECT_CODE, type EffectDetail, type EffectLook } from './effectShader';
 
@@ -68,6 +68,7 @@ export class MeasureEffectMesh {
   readonly view = new Container({ label: 'measure-effect', eventMode: 'none', interactiveChildren: false });
   private readonly look: EffectLook = createEffectLook();
   private readonly drifts = new Float32Array(8);
+  private track = new DriftTrack(4);
   private pieces: Piece[] = [];
   private options: Required<Omit<MeasureEffectOptions, 'origin'>> & { origin: Point | null };
   /** World place of the view: the pieces' geometry is measured from it. */
@@ -115,7 +116,10 @@ export class MeasureEffectMesh {
       this.frame(effectPieces(rings));
     }
     this.showLook();
-    if (effect !== before.effect) this.showTime();
+    if (effect === before.effect) return;
+    // Another look's patterns are not the old ones moving on: they start where a new area's would.
+    this.track = new DriftTrack(4);
+    this.showTime();
   }
 
   /** Shows the effect as it moves `seconds` into its motion; held still, it takes the moment on once it moves again. */
@@ -152,7 +156,7 @@ export class MeasureEffectMesh {
   private showTime(): void {
     const { uniforms } = this.look;
     const seconds = this.still ? EFFECT_STILL_SECONDS : this.seconds;
-    effectDrifts(this.options.effect, seconds, this.drifts);
+    this.track.at(effectVelocities(this.options.effect), seconds, this.drifts);
     uniforms.uDriftA.set(this.drifts.subarray(0, 4));
     uniforms.uDriftB.set(this.drifts.subarray(4, 8));
     uniforms.uTime = loopTime(seconds);

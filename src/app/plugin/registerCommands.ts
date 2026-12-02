@@ -22,16 +22,15 @@ import { runInBackground } from '../utils/backgroundTask';
 import { showNotice } from '../ui/notice';
 import { isDesktopApp } from '../platform/desktopOnly';
 import { toggleTableMode } from '../tableMode/viewTableMode';
+import { takesExtension } from '../utils/assetFormats';
 
 export interface CommandDependencies {
   imageDisplay: ImageDisplayService;
   assetManager: GlobalAssetManagerService;
 }
 
-const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'gif', 'bmp', 'svg', 'webp'];
-
 function isImageFile(file: TFile): boolean {
-  return IMAGE_EXTENSIONS.includes(file.extension.toLowerCase());
+  return takesExtension('shown-image', file.extension);
 }
 
 /**

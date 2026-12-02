@@ -96,6 +96,7 @@ export function TokenCreatorRail(props: TokenCreatorRailProps): React.JSX.Elemen
             hint={isEditing ? t('creator.willReplace') : tPointer(`creator.${mode}.browse`)}
             multiple={!isEditing}
             acceptsMapFiles={props.acceptsMapFiles && !isEditing}
+            acceptsTokenVideos={mode === 'token'}
             isDragging={isDragging}
             onFiles={onFiles}
             openNow={pickFiles}

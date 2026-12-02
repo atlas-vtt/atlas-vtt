@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
 import { TFile, type App } from 'obsidian';
 import type { TokenVitals } from '../../../services/statblockVitalsSync';
+import { artSrc } from '../../../services/artStills';
+import { useArtStills } from '../../../react/hooks/useArtStills';
 
 /** A token's art as a statblock shows it in place of the statblock's own image. */
 export interface StatblockPortrait {
@@ -22,10 +24,12 @@ export function useTokenPortrait(app: App, tokens: readonly TokenVitals[]): Stat
   const ringColor = token?.ringColor;
   const showRing = token?.showRing;
 
+  // A video's first frame shows once it was taken
+  const stillsTaken = useArtStills(app);
   return useMemo((): StatblockPortrait | undefined => {
     if (!path) return undefined;
     const file = app.vault.getAbstractFileByPath(path);
-    if (!(file instanceof TFile)) return undefined;
-    return { src: app.vault.getResourcePath(file), ringColor, showRing };
-  }, [app, path, ringColor, showRing]);
+    const src = file instanceof TFile ? artSrc(app, file) : null;
+    return src === null ? undefined : { src, ringColor, showRing };
+  }, [app, path, ringColor, showRing, stillsTaken]);
 }

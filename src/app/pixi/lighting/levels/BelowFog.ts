@@ -1,8 +1,10 @@
-import { Sprite, Texture } from 'pixi.js';
+import { Sprite, Texture, type Renderer } from 'pixi.js';
 import { FogCoverageCache } from '../../../fog/FogCoverageCache';
 import type { FogCoverage } from '../../../fog/fogCoverage';
 import type { FogBounds, FogOperation } from '../../../types/fogTypes';
 import { FogCanvasCompositor } from '../../fog/FogCanvasCompositor';
+import { fogCanvasLimits, type FogCanvasBudget } from '../../../fog/fogCanvasSize';
+import { maxTextureSide } from '../engine/gpu';
 import { destroyTree } from '../../utils/destroyTree';
 
 /** The canvas the fog is composed on, in texels per world pixel: as the view's own fog (`FogOfWarRenderer`). */
@@ -22,8 +24,11 @@ export class BelowFog {
   private operations: Readonly<Record<string, FogOperation>> | null = null;
   private mapKey: string | null = null;
 
-  /** `canvasSide`: the longest side of the canvas on this device; unset, the level's size decides alone. */
-  constructor(private readonly onChange: () => void, private readonly canvasSide = Infinity) {}
+  /**
+   * The canvas is as large as the view's own fog's may be (`FogPicture`): within `budget`, this device's,
+   * and within `renderer`'s largest texture.
+   */
+  constructor(private readonly onChange: () => void, private readonly renderer: Renderer, private readonly budget: FogCanvasBudget) {}
 
   /**
    * Composes `operations` over a level of `bounds`, keyed by `mapKey` (`levelMapKey`); the same
@@ -79,7 +84,8 @@ export class BelowFog {
     const current = this.compositor?.getBounds();
     if (current && current.width === width && current.height === height) return false;
     this.release();
-    this.compositor = new FogCanvasCompositor(bounds, FOG_SCALE, this.cache, () => this.mapKey, this.canvasSide);
+    const limits = fogCanvasLimits(this.budget, maxTextureSide(this.renderer), FOG_SCALE);
+    this.compositor = new FogCanvasCompositor(bounds, FOG_SCALE, this.cache, () => this.mapKey, limits);
     this.compositor.getCanvas().addEventListener('contextrestored', this.drawAgain);
     this.texture = Texture.from(this.compositor.getCanvas());
     this.view.texture = this.texture;

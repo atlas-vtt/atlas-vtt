@@ -1,7 +1,7 @@
 import { Texture, WebGLRenderer, type TextureSource } from 'pixi.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MEASURE_EFFECTS, MEASURE_EFFECT_STARTS } from '../../src/app/measure/measureEffects';
-import { MOTION_LOOP } from '../../src/app/pixi/liquids/liquidMotion';
+import { MOTION_LOOP } from '../../src/app/pixi/utils/mapMotion';
 import { watchGl } from '../../src/app/pixi/lighting/engine/__tests__/strictGl';
 import { MeasureEffectMesh } from '../../src/app/pixi/measure/effects/MeasureEffectMesh';
 import type { Point } from '../../src/app/types/visionTypes';

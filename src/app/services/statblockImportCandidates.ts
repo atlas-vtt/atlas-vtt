@@ -10,6 +10,7 @@ import { readStatblock } from '../statblocks/resolve/readStatblock';
 import { STATBLOCK_IMAGE_KEYS, type StatblockImageKey } from './statblockImageKeys';
 import { t } from '../i18n';
 import { isVaultImage } from '../utils/vaultImage';
+import { takesExtension } from '../utils/assetFormats';
 import { statblockImageFile } from '../statblocks/render/shared/statblockImage';
 
 export type StatblockImportStatus = 'ready' | 'imported' | 'missing-image' | 'remote-image' | 'conflict';
@@ -56,6 +57,12 @@ export function statblockImageField(fields: Readonly<Record<string, unknown>>): 
 export function localImage(app: App, reference: string, sourcePath: string): TFile | null {
   const file = statblockImageFile(app, reference, sourcePath);
   return file !== null && isVaultImage(file) ? file : null;
+}
+
+/** `localImage`, or a video a token plays as its art: what a statblock's picture may be when a token is made of it. */
+function localTokenArt(app: App, reference: string, sourcePath: string): TFile | null {
+  const file = statblockImageFile(app, reference, sourcePath);
+  return file !== null && (isVaultImage(file) || takesExtension('token-video', file.extension)) ? file : null;
 }
 
 /**
@@ -113,7 +120,7 @@ export async function statblockImportCandidate(app: App, file: TFile, lookup: St
   const image = statblockImageField(fields)?.reference;
   if (!image) return { ...row, status: 'missing-image', detail: t('sbCandidate.noImage') };
   if (/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(image)) return { ...row, status: 'remote-image', detail: t('sbCandidate.remote') };
-  const imageFile = localImage(app, image, path);
+  const imageFile = localTokenArt(app, image, path);
   if (!imageFile) return { ...row, status: 'missing-image', detail: t('sbCandidate.missingImage') };
   const size = tokenSizeFromStatblock(fields, meanings);
   return { ...row, status: 'ready', detail: t('sbCandidate.ready'), imagePath: imageFile.path, ...(size !== undefined && { size }) };

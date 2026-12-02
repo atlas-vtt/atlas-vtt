@@ -29,6 +29,7 @@ import { TokenStatblockLinkService } from '../../../src/app/services/TokenStatbl
 import { AssetService } from '../../../src/app/services/AssetService';
 import { createViewAtlasStore } from '../../../src/app/storeFactory';
 import { computeTokenPixelSize } from '../../../src/app/pixi/token-renderer/tokenSizing';
+import { TextureCache } from '../../../src/app/pixi/token-renderer/TextureCache';
 import { getHistoryStore } from '../../../src/app/stores/history';
 import type { GridSystem } from '../../../src/app/grid/GridSystem';
 import { createInMemoryApp } from '../../mocks/inMemoryVault';
@@ -334,15 +335,21 @@ describe('TokenRenderer Integration Tests', () => {
 
     it('shows a token once when its map loads again before its sprite finished, and never keeps destroyed art', async () => {
       const { reads, release } = holdImageReads();
+      const holds = vi.spyOn(TextureCache.prototype, 'hold');
+      onTestFinished(() => holds.mockRestore());
       store.getState().addTokens([token({ id: 'goblin' })]);
       await vi.waitFor(() => expect(reads).toHaveBeenCalledTimes(1));
 
-      // The same scene loads again, e.g. when a restored player view switches scenes on startup
+      // The same scene loads again, e.g. when a restored player view switches scenes on startup:
+      // its token asks for the art while the first read is under way, and shares that read
       eventBus.emit('map-loaded');
-      await vi.waitFor(() => expect(reads).toHaveBeenCalledTimes(2));
+      await vi.waitFor(() => expect(holds).toHaveBeenCalledTimes(2));
+      expect(reads).toHaveBeenCalledTimes(1);
       release();
       await waitForTokens('goblin');
       await vi.waitFor(() => expect(tokenGroups()).toEqual([tokenGroup('goblin')]));
+      // The load the new map left behind shared its art, and let go of it without destroying it
+      expect(tokenSprite('goblin').texture.source).not.toBeNull();
 
       // Switching to a scene without the goblin frees its art, which nothing may still show
       store.getState().clearMapState();

@@ -9,6 +9,9 @@ import { ENGINE_SHADERS } from './engineShaders';
 import { createShader } from './gpu';
 import { SPOT_CHANNELS, sightChannels, type SightChannels } from './senseDrawing';
 import { MAX_WEDGES, layoutWedges, wedgeSource, writeWedges } from './wedges';
+import { ALL_AROUND, coneUniform } from './polygonFans';
+import { coneFade } from '../../../lighting/lightingConstants';
+import type { VisionCone } from '../../../vision/visionCone';
 
 /** A sight mesh with the GPU objects it owns besides the mesh itself, filled anew for each area it draws. */
 interface SightMesh {
@@ -29,6 +32,8 @@ interface Area {
   /** How far the senses that share it reach, 0 where that is the whole map (`unlimited`). */
   range: number;
   channels: [number, number, number, number];
+  /** The cone its polygon was clipped to (`SightRegion.clippedBy`): the picture fades inside its sides. */
+  cone: VisionCone | undefined;
 }
 
 /** Wedge texture columns a mesh starts with (a layout is at least its sectors wide), and the most spare meshes kept between frames. */
@@ -71,7 +76,7 @@ export class SightMeshes {
       if (!channels || !region.polygon || region.polygon.length < 3) continue;
       const area = areas.get(region.polygon);
       if (area) channels.forEach((value, i) => { area.channels[i] = Math.max(area.channels[i]!, value); });
-      else areas.set(region.polygon, { origin: region.origin, apex: region.apex, range: region.radius >= unlimited - 1 ? 0 : region.radius, channels: [...channels] });
+      else areas.set(region.polygon, { origin: region.origin, apex: region.apex, range: region.radius >= unlimited - 1 ? 0 : region.radius, channels: [...channels], cone: region.clippedBy });
     }
     for (const [polygon, kept] of this.meshes) {
       if (areas.has(polygon) && radius === this.radius) continue;
@@ -79,10 +84,10 @@ export class SightMeshes {
       this.meshes.delete(polygon);
     }
     this.radius = radius;
-    for (const [polygon, { origin, apex, range, channels }] of areas) {
+    for (const [polygon, { origin, apex, range, channels, cone }] of areas) {
       // A kept polygon is drawn as it was: the cache hands out a new one whenever a token or its senses change.
       if (this.meshes.has(polygon)) continue;
-      this.meshes.set(polygon, this.show(polygon, origin, sightWedges(origin, polygon, radius, apex).slice(0, MAX_WEDGES), channels, range));
+      this.meshes.set(polygon, this.show(polygon, origin, sightWedges(origin, polygon, radius, apex).slice(0, MAX_WEDGES), channels, range, cone));
     }
   }
 
@@ -96,10 +101,13 @@ export class SightMeshes {
     this.spots = spots.filter((spot) => spot.polygon.length >= 3).map((spot) => this.show(spot.polygon, spot, [], SPOT_CHANNELS));
   }
 
-  /** A mesh of `polygon` around `origin`, a spare one filled or a new one; a `range` above 0 fades its picture towards that radius (`SENSE_FADE`). */
-  private show(polygon: Polygon, origin: Point, wedges: readonly SightWedge[], channels: SightChannels, range = 0): SightMesh {
+  /**
+   * A mesh of `polygon` around `origin`, a spare one filled or a new one; a `range` above 0 fades
+   * its picture towards that radius (`SENSE_FADE`), a `cone` towards its sides (`coneFade`).
+   */
+  private show(polygon: Polygon, origin: Point, wedges: readonly SightWedge[], channels: SightChannels, range = 0, cone?: VisionCone): SightMesh {
     const entry = this.spare.pop() ?? create();
-    fill(entry, polygon, origin, wedges, channels, range);
+    fill(entry, polygon, origin, wedges, channels, range, cone);
     this.view.addChild(entry.mesh);
     return entry;
   }
@@ -127,6 +135,8 @@ function create(): SightMesh {
   const uniforms = new UniformGroup({
     uChannel: { value: new Float32Array(4), type: 'vec4<f32>' },
     uFade: { value: new Float32Array(3), type: 'vec3<f32>' },
+    uCone: { value: new Float32Array(ALL_AROUND), type: 'vec4<f32>' },
+    uConeFade: { value: 1, type: 'f32' },
   });
   const { source: wedges, data: wedgeData } = wedgeSource(WEDGE_COLUMNS);
   const shader = createShader(ENGINE_SHADERS.sight, { sightUniforms: uniforms, uWedges: wedges });
@@ -136,7 +146,7 @@ function create(): SightMesh {
 }
 
 /** Fills `entry` with the fan of `polygon` around `origin`, its wedges and what the shader is told of the area. */
-function fill(entry: SightMesh, polygon: Polygon, origin: Point, wedges: readonly SightWedge[], channels: SightChannels, range: number): void {
+function fill(entry: SightMesh, polygon: Polygon, origin: Point, wedges: readonly SightWedge[], channels: SightChannels, range: number, cone: VisionCone | undefined): void {
   const count = polygon.length;
   const positions = new Float32Array(2 + count * 2);
   positions[0] = origin.x;
@@ -167,6 +177,8 @@ function fill(entry: SightMesh, polygon: Polygon, origin: Point, wedges: readonl
   const { uniforms } = entry.uniforms;
   (uniforms.uChannel as Float32Array).set(channels);
   (uniforms.uFade as Float32Array).set([origin.x, origin.y, range]);
+  (uniforms.uCone as Float32Array).set(coneUniform(cone));
+  uniforms.uConeFade = cone ? coneFade(cone.angle) : 1;
   entry.uniforms.update();
 }
 

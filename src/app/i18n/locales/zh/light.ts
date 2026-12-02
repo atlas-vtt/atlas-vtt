@@ -21,7 +21,7 @@ export const light: Translation = {
   'light.flicker.smoulder': '余烬',
   'light.beam': '光束',
   'light.beamAll': '全向',
-  'light.beamAllAround': '四周',
+  'light.beamCore': '核心',
   'light.direction': '方向',
   'light.intensity': '强度',
   'light.softness': '柔和度',

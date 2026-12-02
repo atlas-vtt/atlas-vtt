@@ -7,6 +7,8 @@ const schedulers = new WeakMap<Application, RenderScheduler>();
 
 /** Where a before-render hook runs among the others: lower first. */
 export const BEFORE_RENDER_ORDER = {
+  /** What the view draws follows its camera and the player window's frame before any picture of it is drawn (`ViewCuller`). */
+  culling: -3,
   /** The GM's selection, drawn once for whatever moved since the last render (`SelectionManager.drawAskedOverlay`). */
   selection: -2,
   /** The roof of the level a view shows takes in the lighting's sight before anything is drawn (`ViewRoofs`). */

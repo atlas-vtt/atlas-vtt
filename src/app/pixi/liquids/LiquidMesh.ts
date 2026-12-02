@@ -4,7 +4,8 @@ import { fnv1a32 } from '../../utils/hashing';
 import { smoulder } from '../lighting/lightFlicker';
 import { courseFrame } from './liquidCourse';
 import { liquidField } from './liquidField';
-import { liquidDrifts, loopTime } from './liquidMotion';
+import { DriftTrack, loopTime } from '../utils/mapMotion';
+import { liquidVelocities } from './liquidMotion';
 import { createLiquidShader, type LiquidDetail, type LiquidUniforms } from './liquidShader';
 
 const KIND_CODE: Readonly<Record<LiquidKind, number>> = { water: 0, lava: 1, acid: 2 };
@@ -45,6 +46,7 @@ export class LiquidMesh {
   private readonly uniforms: LiquidUniforms;
   private readonly lavaPhase: number;
   private readonly drifts = new Float32Array(8);
+  private readonly track = new DriftTrack(4);
 
   constructor(readonly surface: LiquidSurface, readonly cell: number) {
     const { positions, indices } = triangles(surface);
@@ -97,7 +99,7 @@ export class LiquidMesh {
 
   /** Shows the surface as it moves `seconds` into its motion. */
   setTime(seconds: number, lightTimeMs = seconds * 1000): void {
-    liquidDrifts(this.surface.liquid, !!this.surface.flow, seconds, this.drifts);
+    this.track.at(liquidVelocities(this.surface.liquid, !!this.surface.flow), seconds, this.drifts);
     this.uniforms.uDriftA.set(this.drifts.subarray(0, 4));
     this.uniforms.uDriftB.set(this.drifts.subarray(4, 8));
     this.uniforms.uTime = loopTime(seconds);

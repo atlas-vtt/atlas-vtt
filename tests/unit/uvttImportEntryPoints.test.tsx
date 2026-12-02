@@ -345,11 +345,19 @@ describe('adding maps with the map creator', () => {
     expect(screen.getByText('PNG · JPG · WebP · Universal VTT · WebM · MP4')).toBeTruthy();
   });
 
-  it('offers only images for tokens', () => {
+  it('offers images, animated GIFs and videos for tokens, and no map files', () => {
     mount(<TokenCreator isOpen onClose={() => {}} mode="token" selectedCollection="Dungeons" />);
 
-    expect(picker().accept).toBe('image/*');
-    expect(screen.getByText('PNG · JPG · WebP')).toBeTruthy();
+    expect(picker().accept).toBe('image/*,.webm,.mp4,.m4v');
+    expect(screen.getByText('PNG · JPG · WebP · GIF · WebM · MP4')).toBeTruthy();
+  });
+
+  it('offers the same files when the image of a token is replaced through Edit token', () => {
+    mount(<TokenCreator isOpen onClose={() => {}} mode="token" selectedCollection="Dungeons" editToken={{ id: 'qa4', name: 'qa4 still', imageUrl: 'qa4.webp', tags: [] }} />);
+
+    expect(picker().accept).toBe('image/*,.webm,.mp4,.m4v');
+    expect(picker().multiple).toBe(false);
+    expect(screen.getByText('PNG · JPG · WebP · GIF · WebM · MP4')).toBeTruthy();
   });
 
   it('imports a picked map file into the chosen collection and lets its scene open', async () => {
@@ -379,12 +387,12 @@ describe('adding maps with the map creator', () => {
     await waitFor(() => expect(screen.getByText('1 map')).toBeTruthy());
   });
 
-  it('never takes a video as a token', async () => {
+  it('takes a video as a token, which plays as its art', async () => {
     mount(<TokenCreator isOpen onClose={() => {}} mode="token" selectedCollection="Dungeons" />);
 
     pick([river, cave]);
 
-    await waitFor(() => expect(screen.getByText('1 token')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('2 tokens')).toBeTruthy());
   });
 
   it('keeps images as previews and stays open for them', async () => {

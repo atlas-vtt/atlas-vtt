@@ -1,4 +1,5 @@
 import { GM_FLOOR, LIGHT_CEILING } from '../../../lighting/lightingConstants';
+import { GM_HIDDEN_GLSL, GM_UNSEEN_STRENGTH } from '../../../fog/gmHiddenLook';
 import { BOUNCE_GATHER_GLSL } from './cascadeShaders';
 import { GLSL_VERSION, SRGB_GLSL, TONEMAP_GLSL, TRACE_GLSL, fieldGlsl, traceGlsl } from './glsl';
 import { WALL_PUSH_GLSL, wallPushGlsl } from './wallPushGlsl';
@@ -252,8 +253,9 @@ ${SRGB_GLSL}
 ${TONEMAP_GLSL}
 ${SHOWN_GLSL}
 
-// Share of its colour an area no token sees loses in the GM view.
-const float UNSEEN_FADE = 0.4;
+${GM_HIDDEN_GLSL}
+// How strongly the GM's view marks an area no token sees: as the GM's fog marks what it hides.
+const float GM_UNSEEN_STRENGTH = ${GM_UNSEEN_STRENGTH.toFixed(4)};
 // Share of the GM's floor left under magical darkness (GM_FLOOR).
 const float GM_FLOOR_IN_DARKNESS = ${GM_FLOOR.inDarkness.toFixed(4)};
 // How much the other lights here may add to the brightest one, as a share of it (LIGHT_CEILING).
@@ -428,10 +430,9 @@ ${traced ? TRACED_FACES_GLSL : ''}
   visible += uVeil * dark.r;
 
   // The GM always sees the map and every light at full strength: a dim floor screen-blended under
-  // the light. What no token sees keeps its brightness and loses part of its colour.
+  // the light. What no token sees takes the look of hidden ground (gmHidden), as shown below.
   vec3 floorColor = albedo * 0.05;
   vec3 gmLit = 1.0 - (1.0 - lit) * (1.0 - floorColor);
-  vec3 unseen = mix(gmLit, vec3(dot(gmLit, LUMA)), UNSEEN_FADE);
   // The GM's floor: the map at a share of its colours as drawn, in the cool grey of low light, and
   // less of it under magical darkness. It makes up what the light alone lacks of its brightness:
   // all of it in the dark, nothing where the light shows as much, so a light fades into it without
@@ -439,7 +440,7 @@ ${traced ? TRACED_FACES_GLSL : ''}
   vec3 gmFloor = nightShift(toLinear(drawn * uGmFloor), uPurkinje) * (1.0 - (1.0 - GM_FLOOR_IN_DARKNESS) * dark.r);
   float floorLight = dot(gmFloor, LUMA);
   vec3 gmLift = gmFloor * (max(floorLight - dot(gmLit, LUMA), 0.0) / max(floorLight, 1e-5));
-  vec3 gm = mix(unseen, 1.0 - (1.0 - visible) * (1.0 - floorColor), seen) + gmLift + uGmVeil * dark.r;
+  vec3 gm = mix(gmLit, 1.0 - (1.0 - visible) * (1.0 - floorColor), seen) + gmLift + uGmVeil * dark.r;
 
   vec3 color = max(uMode > 0.5 ? player : gm, 0.0);
   // How much of the map shows here, whatever its colour: the light and senses where perceived now, the memory where remembered.
@@ -447,6 +448,8 @@ ${traced ? TRACED_FACES_GLSL : ''}
   float memoryShown = explored * MEMORY_SHOWN;
   float shownHere = uMode > 0.5 ? mix(memoryShown, max(liveShown, recalls * memoryShown), seen) : liveShown;
   vec3 shown = toSrgb(color);
+  // Hidden ground in the GM's view, in the colour shown, as the GM's manual fog draws it
+  if (uMode < 0.5) shown = mix(gmHidden(shown, GM_UNSEEN_STRENGTH), shown, seen);
   if (grid > 0.0) {
     // The players see the grid where a light or a sense shows them the map, or where they remember it; never over what they have not seen.
     float byLight = max(uAllSeen, sight.r) * smoothstep(0.01, 0.06, level);

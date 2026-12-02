@@ -10,6 +10,7 @@ import type { PreparedDiceRoll } from '../react/components/dice/diceSourcePresen
 import { PlayerDiceToasts } from '../react/components/dice/PlayerDiceToasts';
 import type { PlayerOverlay } from './PlayerSceneOverlay';
 import { PlayerRollScene } from './PlayerRollScene';
+import { artSrc } from './artStills';
 import { rollForPlayers, type PlayerRollSources } from './playerRollSource';
 import type { SettingsService } from './SettingsService';
 
@@ -77,7 +78,7 @@ export class PlayerDiceRolls implements PlayerOverlay {
       showNames: this.settings.get('localPlayerView').showTokenNameplates,
       imageSrc: (path) => {
         const file = this.app.vault.getAbstractFileByPath(path);
-        return file instanceof TFile ? this.app.vault.getResourcePath(file) : null;
+        return file instanceof TFile ? artSrc(this.app, file) : null;
       },
     });
 

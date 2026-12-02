@@ -34,6 +34,8 @@ export interface EngineLight {
   area?: Polygon;
   /** Width in world pixels of the soft edge inside a beam's sides at most (`softEdge`); unset, `softEdge` of its dim radius. */
   edge?: number;
+  /** Width in radians of a beam's full brightness, below `cone.angle` (`beamInner`); unset, full out to its soft edge. */
+  inner?: number;
   /**
    * A light that glows from a whole area (lava): its corners, at most `MAX_AREA_CORNERS`. Inside
    * it the light is bright; `bright` and `dim` count from its outline, and `x`, `y` are its middle.

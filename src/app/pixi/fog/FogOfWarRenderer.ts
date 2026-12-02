@@ -23,6 +23,7 @@ import { fogMenuOffered, showFogMenu } from './fogMenu';
 import { FogMenuTarget } from './FogMenuTarget';
 import { FogPicture, viewedFog } from './FogPicture';
 import type { CanvasAudience } from '../audience/CanvasAudience';
+import type { FogArtDeps } from './FogArt';
 
 /** What the map's pointer (`MapPointer`) asks about the fog's menu, in the GM's view. */
 export interface FogMenuPointerHandlers {
@@ -52,7 +53,8 @@ export class FogOfWarRenderer {
    * @param mapRect the map image in world space, read whenever the fog sizes its canvas, so a
    * renamed scene or a load keeps the bounds of the image that is shown; `map-image-updated`
    * only says that it changed. `audience` says whom the canvas is drawn for: the fog takes the
-   * players' opacity and leaves its menu and the tool's marks to the GM's view.
+   * players' opacity and leaves its menu and the tool's marks to the GM's view. `pictures` is
+   * where the fog's picture is read from: the vault without it.
    */
   constructor(
     viewport: Viewport,
@@ -61,6 +63,7 @@ export class FogOfWarRenderer {
     private readonly store: StoreApi<ViewAtlasState>,
     mapRect: () => MapRect | null,
     private readonly audience: Pick<CanvasAudience, 'showsPlayers' | 'onChange'>,
+    pictures?: FogArtDeps['pictures'],
   ) {
     this.container = new PIXI.Container();
     this.container.label = 'fogLayer';
@@ -73,6 +76,7 @@ export class FogOfWarRenderer {
       layer: this.container, app: pixiApp, store, mapRect, coverage: this.coverageCache,
       showsPlayers: () => audience.showsPlayers(),
       onFadeEnd: () => this.syncShown(),
+      ...(pictures && { pictures }),
     });
     this.gesture = new FogGesture({
       layer: this.container,

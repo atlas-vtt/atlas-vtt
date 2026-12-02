@@ -33,7 +33,7 @@ export interface DeviceBudgets {
   readonly tileCacheMax: number;
   /** Share of the origin's storage quota the map tile cache may take. */
   readonly tileCacheQuotaShare: number;
-  /** Graphics memory the tile textures of one renderer may take beyond the pinned ones, in bytes. */
+  /** Graphics memory the tile textures of one renderer (a view: its map, roof, floor ghost and levels below together) may take beyond the pinned ones, in bytes. */
   readonly tileTextureBudget: number;
   /**
    * Whether token art no token shows (the scene before's, kept for a switch back) stays on the GPU until
@@ -61,8 +61,28 @@ export interface DeviceBudgets {
   readonly generatedMapSide: number;
   /** Bytes of the largest video an import takes as an animated map: the whole file is held to be played. */
   readonly videoMapBytes: number;
+  /**
+   * Bytes of the largest video a token plays or an import takes as token art; a larger one shows its
+   * first frame. Each distinct video a scene shows is held whole, playing or not.
+   */
+  readonly tokenVideoBytes: number;
+  /**
+   * Distinct token videos that play at once, each with a decoder and an upload a frame; the others,
+   * after them in the order they were loaded, hold the frame they show.
+   */
+  readonly tokenVideosPlaying: number;
   /** The longest side of the canvas the fog is composed on; a larger map's fog is drawn coarser (`fogCanvasScale`). */
   readonly fogCanvasSide: number;
+  /**
+   * The most pixels of the canvas the fog is composed on, which its texture holds as many of; a larger map's
+   * fog is drawn coarser and grows past its outline by what the coarser pixels blur (`fogCoverGrowth`).
+   */
+  readonly fogCanvasPixels: number;
+  /**
+   * The most device pixels a CSS pixel counts for when a map's level of detail is chosen (`viewportCamera`):
+   * a finer screen draws the map from the tiles of this pixel ratio, magnified, instead of holding more of them.
+   */
+  readonly mapLevelPixelRatio: number;
 }
 
 const MIB = 1024 ** 2;
@@ -95,8 +115,14 @@ export const DESKTOP_BUDGETS: DeviceBudgets = {
   generatedMapPixels: Infinity,
   generatedMapSide: Infinity,
   videoMapBytes: 500 * MIB,
-  // Half the map's own pixels, whatever its size.
+  // As many playing token videos as fill an animated map's budget: 16 × 32 MiB, about 500 MiB.
+  tokenVideoBytes: 32 * MIB,
+  tokenVideosPlaying: 16,
+  // Half the map's own pixels up to 10,000 × 10,000 (with the canvas' room around it): 108 MB of canvas and as
+  // much texture at most. A 20,000 px map's fog has a pixel for 3.9 of its pixels instead of 2.
   fogCanvasSide: Infinity,
+  fogCanvasPixels: 5200 * 5200,
+  mapLevelPixelRatio: Infinity,
 };
 
 /**
@@ -126,8 +152,16 @@ export const MOBILE_BUDGETS: DeviceBudgets = {
   generatedMapPixels: 4096 * 4096,
   generatedMapSide: 8192,
   videoMapBytes: 128 * MIB,
+  // Half an animated map's budget (4 × 16 MiB), since the tiles share the web view: and a tablet's
+  // hardware decoders are few, a stream beyond them decodes on its CPU.
+  tokenVideoBytes: 16 * MIB,
+  tokenVideosPlaying: 4,
   // With the room its blurred copy takes around it, within the canvas every iPadOS draws on (4096 × 4096).
   fogCanvasSide: 3072,
+  fogCanvasPixels: 3072 * 3072,
+  // An iPad's screen is 2: tiles of 1.5 hold a little over half as many texels in view, and a map texel never
+  // covers more than 1.33 of its pixels (`MIN_TEXEL_SCREEN_PX`).
+  mapLevelPixelRatio: 1.5,
 };
 
 export function budgetsFor(memoryClass: MemoryClass): DeviceBudgets {

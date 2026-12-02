@@ -76,4 +76,12 @@ describe('engineLight', () => {
     // A darkness is a sphere.
     expect(engineLight({ key: 'd', x: 0, y: 0, emission: { ...LIGHT_PRESETS.darkness.emission, angle: 90 } }, scale)).not.toHaveProperty('cone');
   });
+
+  it('gives a beam with an inner angle its width in radians, and nothing to a light without one', () => {
+    expect(engineLight({ key: 'k', x: 0, y: 0, emission: { ...torch, angle: 90, innerAngle: 45 } }, scale).inner).toBeCloseTo(Math.PI / 4);
+    expect(engineLight({ key: 'k', x: 0, y: 0, emission: { ...torch, angle: 90, innerAngle: 0 } }, scale).inner).toBe(0);
+    for (const emission of [{ ...torch, angle: 90 }, { ...torch, angle: 90, innerAngle: 90 }, { ...torch, innerAngle: 45 }, { ...LIGHT_PRESETS.darkness.emission, angle: 90, innerAngle: 45 }]) {
+      expect(engineLight({ key: 'k', x: 0, y: 0, emission }, scale)).not.toHaveProperty('inner');
+    }
+  });
 });

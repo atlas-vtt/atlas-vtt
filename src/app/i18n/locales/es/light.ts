@@ -21,7 +21,7 @@ export const light: Translation = {
   'light.flicker.smoulder': 'Rescoldo',
   'light.beam': 'Haz',
   'light.beamAll': 'Todo',
-  'light.beamAllAround': 'Alrededor',
+  'light.beamCore': 'Núcleo',
   'light.direction': 'Dirección',
   'light.intensity': 'Intensidad',
   'light.softness': 'Suavidad',

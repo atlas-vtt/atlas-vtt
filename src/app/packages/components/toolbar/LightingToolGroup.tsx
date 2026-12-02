@@ -6,6 +6,7 @@ import { useAtlasStore } from "../../../react/ViewStoreContext"
 import { DropdownSliderRow } from "../primitives/DropdownSliderRow"
 import { useUnavailableModes } from "./LightingToolBar"
 import { SceneLightingSection } from "./SceneLightingSection"
+import { SceneWeatherSection } from "./SceneWeatherSection"
 import { ToolGroup, type ToolGroupControls } from "./ToolGroup"
 import { lightingToolFace } from "./toolFaces"
 import { useEmitViewEvent } from "./useEmitViewEvent"
@@ -13,7 +14,7 @@ import { useEmitViewEvent } from "./useEmitViewEvent"
 /**
  * Walls, lights and the scene's lighting. DM only. The modes and what a click does are the bar
  * above the toolbar (`LightingToolBar`), the light to place among them; the menu holds the memory
- * brush's size and the scene's lighting (the rooms mode's sizes are in its bar's own menu).
+ * brush's size, the scene's lighting and its weather (the rooms mode's sizes are in its bar's own menu).
  */
 export function LightingToolGroup({ activeTool, selectTool, menuOpen, toggleMenu, closeMenu }: ToolGroupControls): React.ReactElement {
   const hotkeyLabel = useHotkeyLabels()
@@ -62,7 +63,9 @@ export function LightingToolGroup({ activeTool, selectTool, menuOpen, toggleMenu
           setCommandPaletteOpen(true, 'lighting-settings')
           closeMenu()
         }}
-      />
+      >
+        <SceneWeatherSection />
+      </SceneLightingSection>
     </ToolGroup>
   )
 }

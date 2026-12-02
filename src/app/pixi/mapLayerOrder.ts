@@ -35,12 +35,23 @@ export const MAP_LAYER_Z = {
    * has seen. Unlit, they showed everything the GM drew behind walls.
    */
   annotations: 80,
+  /**
+   * The scene's weather (snow, rain, embers, sand, clouds, mist): over the tokens and the drawings,
+   * under the lighting (90), which lights and hides it like the floor, so players see weather only
+   * where they see or remember the ground, and under the fog (1000).
+   */
+  weather: 85,
   /** The cells under tokens being placed by hand, and their ripples when put down (GM only). */
   placementCells: 91,
   /** The hover, press and Shift-preview highlight of linked hexes (GM only). */
   hexLinks: 92,
   /** Stairs between levels: their outlines and badges, and the editor's corners (GM only). */
   levelLinks: 93,
+  /**
+   * Weather that glows by itself (embers): above the lighting and the roof, kept to the ground the
+   * lighting's picture shows (`createGlowMask`), below the turn marker, the pins and the fog.
+   */
+  weatherGlow: 93.5,
   /** The marker on the token whose turn it is: above the lighting, below the tokens' bars. */
   turn: 96,
   /** Note pins (GM only). */
