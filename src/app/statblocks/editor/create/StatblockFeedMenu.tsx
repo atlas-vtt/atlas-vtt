@@ -1,9 +1,7 @@
 import React from 'react';
 import type { App } from 'obsidian';
 import { openContextMenuGlobal } from '../../../react/root/ContextMenuContext';
-import { useExperimentalFeature } from '../../../react/hooks/useExperimentalFeature';
 import { useMapCollectionId } from '../../../react/hooks/useMapCollectionId';
-import { SettingsService } from '../../../services/SettingsService';
 import { openStatblockNote } from './entryPoints';
 import { ImageDisplayService } from '../../../services/ImageDisplayService';
 import { t } from '../../../i18n';
@@ -20,14 +18,10 @@ interface StatblockFeedMenuProps {
 
 /**
  * The DM screen's menu on a statblock (right-click): **Edit statblock**, which
- * opens the note, a native statblock with its statblock beside it (D9). Without the
- * statblock editor the feed is drawn as before, with no menu and no element
- * of its own.
+ * opens the note, a native statblock with its statblock beside it (D9).
  */
 export function StatblockFeedMenu({ app, path, onOpened, children }: StatblockFeedMenuProps): React.JSX.Element {
-  const editorOn = useExperimentalFeature('statblockEditor', SettingsService.forApp(app));
   const collectionId = useMapCollectionId();
-  if (!editorOn) return <>{children}</>;
 
   const edit = (): void => {
     openStatblockNote(app, path, { collectionId, from: 'map' });

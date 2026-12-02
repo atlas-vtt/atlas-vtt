@@ -24,7 +24,8 @@ beforeEach(() => {
 
 it('stages statblocks beside uploads and applies ring and tag edits to the same cards', async () => {
   const { app } = createInMemoryApp({ files: { 'goblin.webp': 'art' } });
-  app.workspace = { trigger: vi.fn() };
+  // The creator's Statblocks row lists the vault's templates, read once the layout is ready.
+  app.workspace = { trigger: vi.fn(), onLayoutReady: vi.fn() };
   app.vault.readBinary = vi.fn(async () => new Uint8Array([1]).buffer);
   app.vault.getResourcePath = (file: { path: string }) => file.path;
   const { container } = render(<AtlasUIContext.Provider value={{ app, view: null, pixiApp: null, renderer: null }}><TokenCreator isOpen onClose={vi.fn()} /></AtlasUIContext.Provider>);

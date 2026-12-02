@@ -241,7 +241,6 @@ export const templateEditor = {
   "templateEditor.primitive.track": "Tracciato",
   "templateEditor.problem.duplicate": "Questo file ha lo stesso id di modello di {other}. Modifica quello oppure elimina questa copia.",
   "templateEditor.problem.gone": "Questo modello non è mai stato salvato ed è stato chiuso.",
-  "templateEditor.problem.off": "Attiva l’editor degli statblock in Funzioni sperimentali per modificare i modelli.",
   "templateEditor.problem.unreadable": "Questo file non può essere letto come modello di statblock.",
   "templateEditor.problem.unreadableWhy": "Questo file non può essere letto come modello di statblock: {problem}",
   "templateEditor.redid": "Ripetuto.",

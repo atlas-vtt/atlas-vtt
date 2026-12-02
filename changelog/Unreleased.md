@@ -1,3 +1,7 @@
+## Important changes
+
+- Statblock templates are no longer experimental. Everyone can make statblocks with Atlas' own templates, edit them beside the note, design templates in the template editor and set up the Statblocks tab of a collection, with no switch to turn on first. Statblocks from Fantasy Statblocks show and work as before
+
 ## New
 
 - Get starter music on the Sound page also offers Scott Buckley's music: almost 18 hours in eleven packs, sci-fi and cyberpunk among them

@@ -7,7 +7,6 @@ import { withPlainLinks } from '../../../../src/app/statblocks/fs/fenceStatblock
 import { openStatblockEditor } from '../../../../src/app/statblocks/editor/openStatblockEditor';
 import { TemplateLibrary } from '../../../../src/app/statblocks/library/TemplateLibrary';
 import { NoteFieldWriter } from '../../../../src/app/statblocks/notes/NoteFieldWriter';
-import { withStatblockEditor } from '../../../mocks/experimentalFeatures';
 import { noteHarness, type NoteHarness } from '../notes/noteHarness';
 
 vi.mock('../../../../src/app/statblocks/editor/openStatblockEditor', () => ({ openStatblockEditor: vi.fn(async () => undefined) }));
@@ -40,7 +39,6 @@ afterEach(() => {
 
 describe('Copy into a new statblock (§6.4)', () => {
   it('makes a native statblock of the role from the fence and opens it, leaving the fence\'s note as it was', async () => {
-    withStatblockEditor(app());
     const path = await copyFenceIntoStatblock(app(), FENCE_NOTE, 'marsh', 'monster');
 
     expect(path).toBe('Bestiary/Atlas/Fen hag.md');
@@ -53,15 +51,9 @@ describe('Copy into a new statblock (§6.4)', () => {
   });
 
   it('starts from the template given, the template of the fence\'s layout', async () => {
-    withStatblockEditor(app());
     const path = await copyFenceIntoStatblock(app(), FENCE_NOTE, 'marsh', 'monster', 'marsh-layout-abc123');
     expect(harness.files.get(path!)).toMatch(/^---\nstatblock: true\natlas-template: marsh-layout-abc123\nname: Fen hag\n/);
     expect(path).toBe('Bestiary/Atlas/Fen hag.md');
-  });
-
-  it('makes nothing while the switch is off', async () => {
-    expect(await copyFenceIntoStatblock(app(), FENCE_NOTE, 'marsh', 'monster')).toBeNull();
-    expect([...harness.files.keys()]).toEqual([FENCE_NOTE]);
   });
 });
 
