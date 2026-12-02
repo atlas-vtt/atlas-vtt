@@ -192,7 +192,7 @@ describe('token lists', () => {
     const video = { hash: HASH, size: 3000, mime: 'video/webm', id: 'f'.repeat(64) };
     const playing = { ...token, art: { ...token.art, mime: 'image/png' }, video };
     expect(parseGmMessage({ t: 'tokens', scene: 's', tokens: [playing, token], cell: 70, snap: null })).toEqual({ t: 'tokens', scene: 's', tokens: [playing, token], cell: 70, snap: null });
-    for (const bad of [{ ...video, mime: 'image/png' }, { ...video, mime: 'video/quicktime' }, { ...video, hash: 'x' }, { ...video, id: undefined }, { ...video, size: -1 }, 'clip.webm', null, 7]) {
+    for (const bad of [{ ...video, mime: 'image/png' }, { ...video, mime: 'video/quicktime' }, { ...video, hash: 'x' }, { ...video, id: undefined }, { ...video, size: -1 }, { ...video, tiles: true }, { ...video, segments: true }, 'clip.webm', null, 7]) {
       expect(parseGmMessage({ t: 'tokens', scene: 's', tokens: [{ ...token, video: bad }, token], cell: 70, snap: null }), JSON.stringify(bad)).toEqual({ t: 'tokens', scene: 's', tokens: [token, token], cell: 70, snap: null });
     }
   });

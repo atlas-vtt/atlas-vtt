@@ -108,8 +108,9 @@ function parseToken(value: unknown): SharedToken | null {
   const ui = parseTokenUI(value.ui);
   if (badge === undefined || ui === undefined) return null;
   const move = parseTokenMove(value.move);
-  // A video that cannot be read is left out, never the token: the still shows.
-  const video = parseVideoAsset(value.video);
+  // A video that cannot be read is left out, never the token: the still shows. One file, never a pyramid of tiles or a sound's segments.
+  const read = parseVideoAsset(value.video);
+  const video = read === null || read.tiles === true || read.segments === true ? null : read;
   return { id: value.id, x, y, size, cells, rotation, art: asset, ...(video !== null && { video }), name, ring, claim: value.claim as Claim, badge, ui, ...(value.turn === true ? { turn: true as const } : {}), ...(value.held === true ? { held: true as const } : {}), ...(move !== undefined && { move }) };
 }
 
