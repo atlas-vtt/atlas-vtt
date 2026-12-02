@@ -22,12 +22,13 @@ import { LibraryRows } from './LibraryRows';
 import { MusicPacksButton, StarterPackButton } from './PackOffers';
 import { useHeldInMix, useLibraryVersion } from './useLibrary';
 import { useLibraryActions, type LibraryActions } from './useLibraryActions';
+import { useMusicPacksPanel, type MusicPacksControl } from './useMusicPacksPanel';
 import { useRowSort } from './useRowSort';
 
 /** Keys the library never keeps: Tab opens and closes the DM screen, and Escape closes what is open once nothing here uses it. */
 const PASSES_THROUGH: ReadonlySet<string> = new Set(['Tab', 'Escape']);
 
-function NoLink({ library, actions }: { library: SoundLibrary; actions: LibraryActions }): React.JSX.Element {
+function NoLink({ library, actions, packs }: { library: SoundLibrary; actions: LibraryActions; packs: MusicPacksControl }): React.JSX.Element {
   const { link: onLink, pickLoose: onImport } = actions;
   const winOf = (event: React.MouseEvent<HTMLElement>): Window => event.currentTarget.ownerDocument.defaultView ?? window;
   return (
@@ -41,7 +42,7 @@ function NoLink({ library, actions }: { library: SoundLibrary; actions: LibraryA
           <Button type="button" className="atlas-sound-lib__btn" variant="secondary" onClick={(event) => onLink('ambience', winOf(event))}>{t('audio.library.linkAmbience')}</Button>
         </div>
         <div className="atlas-sound-lib__nolink-row">
-          <MusicPacksButton library={library} className="atlas-sound-lib__btn" />
+          <MusicPacksButton library={library} className="atlas-sound-lib__btn" packs={packs} />
           <StarterPackButton library={library} actions={actions} className="atlas-sound-lib__btn" />
           <Button type="button" className="atlas-sound-lib__btn atlas-sound-lib__btn--quiet" variant="ghost" onClick={(event) => onImport(event.currentTarget.ownerDocument)}>{t('audio.library.importInstead')}</Button>
         </div>
@@ -87,6 +88,7 @@ export function LibraryView({ query, onQuery: setQuery, railSlot }: LibraryViewP
   const shuffle = useSoundValue(director, ({ mix }) => mix.table.music?.shuffle ?? false);
   const moods = useMoods(app);
   const actions = useLibraryActions(app, library, director);
+  const { control: packs, panel: packsPanel } = useMusicPacksPanel(library);
   const searching = useDeferredValue(query.trim());
   const root = useRef<HTMLDivElement>(null);
 
@@ -157,8 +159,8 @@ export function LibraryView({ query, onQuery: setQuery, railSlot }: LibraryViewP
   const railKind = searching === '' ? place.kind : null;
   // Kept while what it shows stands: typing in the search renders no tag of it.
   const rail = useMemo(
-    () => <LibraryRail library={library} director={director} actions={actions} shelves={shelves} kind={railKind} selected={selectedKeys} onRoot={showRoot} onTag={pressTag} />,
-    [library, director, actions, shelves, railKind, selectedKeys, showRoot, pressTag, version],
+    () => <LibraryRail library={library} director={director} actions={actions} shelves={shelves} kind={railKind} selected={selectedKeys} onRoot={showRoot} onTag={pressTag} packs={packs} />,
+    [library, director, actions, shelves, railKind, selectedKeys, showRoot, pressTag, packs, version],
   );
 
   const noRoots = library.rootOf('music').status === 'unlinked' && library.rootOf('ambience').status === 'unlinked';
@@ -170,7 +172,8 @@ export function LibraryView({ query, onQuery: setQuery, railSlot }: LibraryViewP
   if (noRoots) {
     return (
       <div className="atlas-sound-lib" ref={root} onKeyDown={keep}>
-        <NoLink library={library} actions={actions} />
+        <NoLink library={library} actions={actions} packs={packs} />
+        {packsPanel}
       </div>
     );
   }
@@ -218,6 +221,7 @@ export function LibraryView({ query, onQuery: setQuery, railSlot }: LibraryViewP
           onDropFiles={dropFiles}
         />
       </div>
+      {packsPanel}
     </div>
   );
 }

@@ -315,6 +315,7 @@ export const audio: Translation = {
   'audio.library.musicComposerAll': '获取 {composer} 的全部',
   'audio.library.musicComposerRest': '获取 {composer} 的其余部分',
   'audio.library.musicComposerThere': '{composer} 已全部下载',
+  'audio.library.musicComposerComing': '{composer} 的全部正在下载',
   'audio.library.starterJob': '入门环境音',
   'audio.library.musicJob': '{composer}：{pack}',
   'audio.library.offerHide': '隐藏',

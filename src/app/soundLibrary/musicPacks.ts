@@ -69,28 +69,38 @@ const trackPath = (collection: MusicCollection, pack: MusicPack, track: PackTrac
 
 const PACK_FOLDERS = new Set(MUSIC_COLLECTIONS.flatMap((collection) => collection.packs.map((pack) => packFolder(collection, pack.name))));
 
-/** How many files lie in each pack folder, in one pass, once per listing: the offer asks on every render of the rail, and a library may hold ten thousand files. */
-function filesInPackFolders(files: ReturnType<SoundLibrary['filesOf']>): ReadonlyMap<string, number> {
-  let counts = countsOfFiles.get(files);
-  if (counts) return counts;
-  const found = new Map<string, number>();
+/** What lies in a pack's folder: its tracks there and their bytes, each written only after its size and hash matched the manifest's. */
+export interface PackHolding {
+  tracks: number;
+  bytes: number;
+}
+
+const NOTHING: PackHolding = { tracks: 0, bytes: 0 };
+
+/** What lies in each pack folder, in one pass, once per listing: the offer asks on every render of the rail, and a library may hold ten thousand files. */
+function filesInPackFolders(files: ReturnType<SoundLibrary['filesOf']>): ReadonlyMap<string, PackHolding> {
+  let holdings = holdingsOfFiles.get(files);
+  if (holdings) return holdings;
+  const found = new Map<string, PackHolding>();
   for (const { entry } of files) {
     const second = entry.path.indexOf('/', entry.path.indexOf('/') + 1);
     const folder = second < 0 ? undefined : entry.path.slice(0, second);
-    if (folder !== undefined && PACK_FOLDERS.has(folder)) found.set(folder, (found.get(folder) ?? 0) + 1);
+    if (folder === undefined || !PACK_FOLDERS.has(folder)) continue;
+    const held = found.get(folder) ?? NOTHING;
+    found.set(folder, { tracks: held.tracks + 1, bytes: held.bytes + entry.size });
   }
-  counts = found;
-  countsOfFiles.set(files, counts);
-  return counts;
+  holdings = found;
+  holdingsOfFiles.set(files, holdings);
+  return holdings;
 }
 
-const countsOfFiles = new WeakMap<object, ReadonlyMap<string, number>>();
+const holdingsOfFiles = new WeakMap<object, ReadonlyMap<string, PackHolding>>();
 
-/** How many tracks of each of the collection's packs lie in its folder; null until the music root has been read whole. */
-export function musicPackTrackCounts(library: SoundLibrary, collection: MusicCollection): ReadonlyMap<string, number> | null {
+/** What of each of the collection's packs lies in its folder; null until the music root has been read whole. */
+export function musicPackHoldings(library: SoundLibrary, collection: MusicCollection): ReadonlyMap<string, PackHolding> | null {
   if (!library.locationOf('music') || !library.isWalked('music')) return library.rootOf('music').status === 'unlinked' ? new Map() : null;
-  const counts = filesInPackFolders(library.filesOf('music'));
-  return new Map(collection.packs.map((pack) => [pack.id, counts.get(packFolder(collection, pack.name)) ?? 0]));
+  const holdings = filesInPackFolders(library.filesOf('music'));
+  return new Map(collection.packs.map((pack) => [pack.id, holdings.get(packFolder(collection, pack.name)) ?? NOTHING]));
 }
 
 /**
@@ -98,9 +108,9 @@ export function musicPackTrackCounts(library: SoundLibrary, collection: MusicCol
  * with only some of them was stopped part way (or thinned out by hand) and is offered again, for the rest.
  */
 export function installedMusicPacks(library: SoundLibrary, collection: MusicCollection): ReadonlySet<string> | null {
-  const counts = musicPackTrackCounts(library, collection);
-  if (!counts) return null;
-  return new Set(collection.packs.filter((pack) => (counts.get(pack.id) ?? 0) >= pack.tracks).map((pack) => pack.id));
+  const holdings = musicPackHoldings(library, collection);
+  if (!holdings) return null;
+  return new Set(collection.packs.filter((pack) => (holdings.get(pack.id)?.tracks ?? 0) >= pack.tracks).map((pack) => pack.id));
 }
 
 /** Whether this device could take a pack: the music root is linked here and reachable, or not linked at all (the default folder is linked then). */
