@@ -2,7 +2,6 @@ import { Buffer, BufferUsage, Container, Geometry, Mesh, type Shader, type Ticke
 import type { SceneWeather, WeatherKind } from '../../lighting/sceneWeather';
 import type { ViewState } from '../../types/viewState';
 import type { WorldBox } from '../liquids/LiquidMesh';
-import type { MapPlayer } from '../MapViewLayers';
 import { MAP_LAYER_Z } from '../mapLayerOrder';
 import type { PixelRect } from '../mosaicCanvas/pyramid';
 import type { MapVideoMode } from '../mosaicCanvas/video/mapVideoPlayback';
@@ -52,7 +51,7 @@ interface Drawn {
  * shown, `poster` (maps not animated, reduced motion) shows second 0. A scene without weather, or
  * with none of it (density 0), has no mesh and asks the ticker nothing.
  */
-export class WeatherLayer implements MapPlayer {
+export class WeatherLayer {
   readonly container = new Container({ label: 'weather', eventMode: 'none', interactiveChildren: false });
   private readonly geometry = new Geometry({
     attributes: { aPosition: { buffer: new Buffer({ data: new Float32Array(8), usage: BufferUsage.VERTEX | BufferUsage.COPY_DST }), format: 'float32x2' } },
