@@ -89,22 +89,26 @@ function ComposerSection({ offer, open, onToggle, queue }: { offer: CollectionOf
 }
 
 /**
- * The starter music, in a popover over what opened it: every composer's packs at once, then a section per composer
- * with its own press for all of them and a row per pack. Sections open folded out; folding is the moment's choice.
+ * The starter music, in a popover at `anchor` and no taller than the room beside it: every composer's packs at once,
+ * then a section per composer with its own press for all of them and a row per pack. Sections open folded out;
+ * folding is the moment's choice.
  */
-export function MusicPacksPanel({ library, anchor, onClose }: { library: SoundLibrary; anchor: HTMLElement; onClose: () => void }): React.JSX.Element {
+export function MusicPacksPanel({ library, anchor, opener, onClose }: { library: SoundLibrary; anchor: HTMLElement; opener: HTMLElement; onClose: () => void }): React.JSX.Element {
   const ref = useRef<HTMLDivElement>(null);
+  const sections = useRef<HTMLDivElement>(null);
   const manager = useDownloadManager();
   useDownloadJobs(manager);
   useLibraryVersion(library);
   const [folded, setFolded] = useState<ReadonlySet<MusicCollectionId>>(() => new Set());
+  // Back to what opened it, or, where that offer has left since, to the first press where the panel stands.
   const escape = useCallback((): void => {
     onClose();
-    anchor.focus({ preventScroll: true });
-  }, [anchor, onClose]);
+    const back = opener.isConnected ? opener : anchor.matches('button') ? anchor : anchor.querySelector('button');
+    back?.focus({ preventScroll: true });
+  }, [anchor, opener, onClose]);
   useDialogEscape(ref, escape);
   useFocusTrap(ref);
-  const place = usePlaceAtTile(ref, anchor, onClose);
+  const place = usePlaceAtTile(ref, anchor, onClose, { opener, scroller: sections });
   const placed = place !== null;
   // A hidden popover takes no focus: it is focused once placed, so keys reach its rows wherever it was opened from.
   useEffect(() => {
@@ -130,7 +134,7 @@ export function MusicPacksPanel({ library, anchor, onClose }: { library: SoundLi
           role="dialog"
           aria-label={t('audio.library.musicPacks')}
           data-side={place?.side}
-          style={{ left: place?.left ?? 0, top: place?.top ?? 0, visibility: place ? undefined : 'hidden', '--atlas-sound-caret': `${place?.caret ?? 0}px` } as React.CSSProperties}
+          style={{ left: place?.left ?? 0, top: place?.top ?? 0, maxHeight: place?.maxHeight ?? undefined, visibility: place ? undefined : 'hidden', '--atlas-sound-caret': `${place?.caret ?? 0}px` } as React.CSSProperties}
         >
           <span className="atlas-sound-popover__caret" aria-hidden="true" />
           <button type="button" className="atlas-sound-packs__row atlas-sound-packs__row--feature" disabled={all.queue.length === 0} onClick={() => queue(all.queue)}>
@@ -138,7 +142,7 @@ export function MusicPacksPanel({ library, anchor, onClose }: { library: SoundLi
             <span className="atlas-sound-packs__detail">{packSize(all.counted)}</span>
             {all.complete && <Tick />}
           </button>
-          <div className="atlas-sound-packs__sections">
+          <div ref={sections} className="atlas-sound-packs__sections">
             {offer.collections.map((each) => (
               <ComposerSection key={each.collection.id} offer={each} open={!folded.has(each.collection.id)} onToggle={() => toggle(each.collection.id)} queue={queue} />
             ))}

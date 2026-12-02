@@ -102,8 +102,29 @@ describe('a row of the sound library', () => {
       await settled();
     });
 
-    const head = (name: string): HTMLElement => only(`.atlas-sound-packs__section[aria-label="${name}"] .atlas-sound-packs__head`);
+    // The panel is cut to the room above its offer, so a head further down is scrolled to first, as a GM would.
+    const head = (name: string): HTMLElement => {
+      const found = only<HTMLElement>(`.atlas-sound-packs__section[aria-label="${name}"] .atlas-sound-packs__head`);
+      found.scrollIntoView({ block: 'nearest' });
+      return found;
+    };
     const folded = (name: string): boolean => only(`[aria-label="${name}"] .atlas-sound-packs__toggle`).getAttribute('aria-expanded') === 'false';
+
+    it('stands at its offer without covering it, no taller than the room on its side, its sections scrolling', async () => {
+      const offer = only<HTMLButtonElement>('.atlas-sound-lib__starter[aria-expanded="true"]');
+      for (const height of [800, 700]) {
+        await page.viewport(1280, height);
+        await settled();
+        const box = only('.atlas-sound-packs').getBoundingClientRect();
+        const at = offer.getBoundingClientRect();
+        expect(box.bottom <= at.top || box.top >= at.bottom).toBe(true);
+        expect(box.top).toBeGreaterThanOrEqual(0);
+        expect(box.bottom).toBeLessThanOrEqual(height);
+        expect(document.elementFromPoint(centreOf(offer).x, centreOf(offer).y)?.closest('button')).toBe(offer);
+        const sections = only('.atlas-sound-packs__sections');
+        expect(sections.scrollHeight).toBeGreaterThan(sections.clientHeight);
+      }
+    });
 
     it('lights a composer\'s head whole, its size and get included, and presses it whole between its name and its size', async () => {
       const buckley = head(BUCKLEY.credit.name);

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { t } from '../../../../../i18n';
 import { isActive } from '../../../../../downloads/downloadTypes';
@@ -8,11 +8,11 @@ import type { SoundLibrary } from '../../../../../soundLibrary/SoundLibrary';
 import { hasStarterPack, mayInstallStarterPack, STARTER_BYTES, STARTER_SOUND_COUNT } from '../../../../../soundLibrary/starterPack';
 import { cn } from '../../../../../../utils/cn';
 import { CutTooltip } from '../CutTooltip';
-import { MusicPacksPanel } from './MusicPacksPanel';
 import { activeLabel, AMBIENCE_OFFER, MUSIC_OFFER, queueStarterAmbience, STARTER_JOB } from './packDownloads';
 import { useDownloadJob, useDownloadManager, useOfferDismissal } from './useDownloads';
 import { useLibraryVersion } from './useLibrary';
 import type { LibraryActions } from './useLibraryActions';
+import type { MusicPacksControl } from './useMusicPacksPanel';
 
 /** An offer's words, cut at their end where the rail is too narrow for them, and shown whole on hover then. */
 function OfferLabel({ children }: { children: React.ReactNode }): React.JSX.Element {
@@ -90,28 +90,26 @@ function allMusicPacksThere(library: SoundLibrary): boolean | null {
   return all;
 }
 
-/** Offers the starter music packs until every one of every composer lies in the music folder or the GM dismisses it; a press opens their panel. */
-export function MusicPacksButton({ library, className }: { library: SoundLibrary; className: string }): React.JSX.Element | null {
+/**
+ * Offers the starter music packs until every one of every composer lies in the music folder or the GM dismisses it;
+ * a press opens their panel, which the library holds, so the panel outlasts the offer.
+ */
+export function MusicPacksButton({ library, className, packs }: { library: SoundLibrary; className: string; packs: MusicPacksControl }): React.JSX.Element | null {
   useLibraryVersion(library);
-  const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
-  const close = useCallback(() => setAnchor(null), []);
   const { dismissed, dismiss } = useOfferDismissal(MUSIC_OFFER, t('audio.music'));
   if (dismissed || allMusicPacksThere(library) !== false || !mayInstallMusicPacks(library)) return null;
   return (
     <Offer dismiss={dismiss}>
       <button
+        ref={packs.offerRef}
         type="button"
         className={cn('atlas-sound-lib__starter', className)}
         aria-haspopup="dialog"
-        aria-expanded={anchor !== null}
-        onClick={(event) => {
-          const target = event.currentTarget;
-          setAnchor((open) => (open ? null : target));
-        }}
+        aria-expanded={packs.open}
+        onClick={(event) => packs.toggle(event.currentTarget)}
       >
         <OfferLabel>{t('audio.library.musicPacks')}</OfferLabel>
       </button>
-      {anchor && <MusicPacksPanel library={library} anchor={anchor} onClose={close} />}
     </Offer>
   );
 }

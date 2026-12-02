@@ -153,6 +153,44 @@ describe('the music pack panel', () => {
     await waitFor(() => expect(offer()).toBeNull());
   });
 
+  it('stays open while its offer leaves, ticked once every pack is there, and never opens again by itself', async () => {
+    await mountWith();
+    const panel = await openPanel();
+    expect(offer()?.getAttribute('aria-expanded')).toBe('true');
+    const paths = [...addPacks(VINDSVEPT.packs, VINDSVEPT.folder), ...addPacks(BUCKLEY.packs, BUCKLEY.folder)];
+    await act(async () => { await rig.library.settle('music', paths); });
+    await waitFor(() => expect(offer()).toBeNull());
+    expect(screen.getByRole('dialog', { name: 'Get starter music' })).toBe(panel);
+    expect(within(whole(panel)).getByRole('img', { name: 'Downloaded' })).not.toBeNull();
+
+    // Escape goes back to the music root, as the offer that opened the panel has left.
+    await act(async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement?.closest('.atlas-sound-lib__root')?.closest('[aria-label="Music"]')).not.toBeNull();
+
+    await act(async () => {
+      await rig.locations.music.trash(paths[0] ?? '');
+      await rig.library.reread('music');
+    });
+    await waitFor(() => expect(offer()).not.toBeNull());
+    expect(offer()?.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('stays open, focus kept, while linking the music folder turns the first steps into the rail', async () => {
+    rig.unmount();
+    rig = await libraryRig();
+    await mountWith();
+    expect(host.querySelector('.atlas-sound-lib__nolink')).not.toBeNull();
+    const panel = await openPanel();
+    await waitFor(() => expect(panel.contains(document.activeElement)).toBe(true));
+    await act(async () => { await rig.roots.linkChosen('music', '/m'); });
+    await waitFor(() => expect(host.querySelector('.atlas-sound-lib__nolink')).toBeNull());
+    expect(host.querySelector('[aria-label="Music"] .atlas-sound-lib__root')).not.toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Get starter music' })).toBe(panel);
+    expect(panel.contains(document.activeElement)).toBe(true);
+  });
+
   it('opens from the music root\'s ⋯ menu, where the whole collection is ticked once every pack is there', async () => {
     await mountWith([...addPacks(VINDSVEPT.packs, VINDSVEPT.folder), ...addPacks(BUCKLEY.packs, BUCKLEY.folder)]);
     const music = host.querySelector<HTMLElement>('[aria-label="Music"]');
