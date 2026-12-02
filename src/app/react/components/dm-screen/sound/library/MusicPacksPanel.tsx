@@ -116,7 +116,11 @@ export function MusicPacksPanel({ library, anchor, opener, onClose }: { library:
   }, [placed]);
 
   const offer = musicOffer(library, manager);
-  const queue: Queue = (packs) => queueMusicPacks(manager, library, packs);
+  // What was pressed is disabled at once, and a disabled button gives its focus to the page: the panel keeps it.
+  const queue: Queue = (packs) => {
+    queueMusicPacks(manager, library, packs);
+    ref.current?.focus({ preventScroll: true });
+  };
   const toggle = (id: MusicCollectionId): void => setFolded((was) => {
     const next = new Set(was);
     if (!next.delete(id)) next.add(id);

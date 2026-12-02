@@ -131,8 +131,12 @@ describe('the music pack panel', () => {
     if (!first) throw new Error('no packs');
     await mountWith();
     const panel = await openPanel();
+    packRow(panel, BUCKLEY, first.name).focus();
     await act(async () => packRow(panel, BUCKLEY, first.name).click());
     expect(DownloadManager.forApp(rig.app).jobs().map((job) => job.id)).toEqual([`music-pack:scott-buckley:${first.id}`]);
+    // The row is disabled now; the panel holds the focus, so Tab and the keys stay in it.
+    expect(packRow(panel, BUCKLEY, first.name).disabled).toBe(true);
+    expect(document.activeElement).toBe(panel);
     expect(within(section(panel, BUCKLEY)).getByRole('button', { name: 'Get the rest of Scott Buckley' })).not.toBeNull();
   });
 
