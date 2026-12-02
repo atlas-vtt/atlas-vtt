@@ -180,6 +180,15 @@ describe('token lists', () => {
     expect(parseGmMessage({ t: 'tokens', scene: 's', tokens: [older], cell: 70, snap: null })).toEqual({ t: 'tokens', scene: 's', tokens: [token], cell: 70, snap: null });
   });
 
+  it('read a token video beside its still, and leave out a video that cannot be read, never the token or the list', () => {
+    const video = { hash: HASH, size: 3000, mime: 'video/webm', id: 'f'.repeat(64) };
+    const playing = { ...token, art: { ...token.art, mime: 'image/png' }, video };
+    expect(parseGmMessage({ t: 'tokens', scene: 's', tokens: [playing, token], cell: 70, snap: null })).toEqual({ t: 'tokens', scene: 's', tokens: [playing, token], cell: 70, snap: null });
+    for (const bad of [{ ...video, mime: 'image/png' }, { ...video, mime: 'video/quicktime' }, { ...video, hash: 'x' }, { ...video, id: undefined }, { ...video, size: -1 }, 'clip.webm', null, 7]) {
+      expect(parseGmMessage({ t: 'tokens', scene: 's', tokens: [{ ...token, video: bad }, token], cell: 70, snap: null }), JSON.stringify(bad)).toEqual({ t: 'tokens', scene: 's', tokens: [token, token], cell: 70, snap: null });
+    }
+  });
+
   it('refuse a token whose UI is malformed', () => {
     const bar = ui.bars[0];
     const condition = ui.conditions[0];
