@@ -14,7 +14,8 @@ import { worldToGameUnits, type UnitScale } from '../lighting/lightingUnits';
 import type { LightEmission } from '../types/lightingTypes';
 import type { Point } from '../types/visionTypes';
 import { auraCells, type AuraToken } from './auraArea';
-import { isAura } from './keptMeasures';
+import { isAura, isFollower } from './keptMeasures';
+import { placedAround, type FollowedToken } from './measureFollowers';
 import { MEASURE_EFFECT_STARTS, type MeasureEffect } from './measureEffects';
 import { shapedArea } from './measureGeometry';
 import type { KeptMeasure, MeasureChanges, MeasureInput, MeasureToolOptions, Measurement } from './measureTypes';
@@ -113,18 +114,34 @@ function lightOf(measure: KeptMeasure, emission: LightEmission, token: AuraToken
   return { key, x: (minX + maxX) / 2, y: (minY + maxY) / 2, emission: shining, area };
 }
 
+/** What a light reads of the token its measurement follows: an aura its place and size, a grouped one its place and turn. */
+type LightToken = AuraToken & FollowedToken;
+
+/**
+ * `measure` as light reads it: one grouped with a token placed around that token as `tokens` has it,
+ * as the store places it when the token moves (`placedAround`).
+ */
+function withItsToken(measure: KeptMeasure, tokens: Readonly<Record<string, LightToken>>): KeptMeasure {
+  if (!isFollower(measure)) return measure;
+  const token = tokens[measure.follows];
+  const placed = token && placedAround(measure, token);
+  return placed ? { ...measure, points: placed.points } : measure;
+}
+
 /**
  * The lights the kept areas of a level give, hidden ones too: the GM hid the mark, not the fire.
- * `tokens` are the tokens as light reads them, so an aura's light stands where its token's own
- * light would. An area whose light, shape and colour did not change answers with the same light,
- * an aura's while its token stands where it stood.
+ * `tokens` are the tokens as light reads them, so the light of an area that follows a token (an
+ * aura, or one grouped with it) stands where its token's own light would: a dragged token's, while
+ * sight waits for the drop, where the drag began. An area whose light, shape and colour did not
+ * change answers with the same light, an aura's while its token stands where it stood.
  */
-export function measureLights(kept: KeptLights, tokens: Readonly<Record<string, AuraToken>>): MeasureLight[] {
+export function measureLights(kept: KeptLights, tokens: Readonly<Record<string, LightToken>>): MeasureLight[] {
   const { scale, coneAngle } = kept;
   const lights: MeasureLight[] = [];
-  for (const measure of kept.measures) {
-    const emission = readEmission(measure.light);
+  for (const stored of kept.measures) {
+    const emission = readEmission(stored.light);
     if (!emission) continue;
+    const measure = withItsToken(stored, tokens);
     const token = (isAura(measure) && tokens[measure.follows]) || null;
     const last = known.get(emission)?.get(measure.id);
     const same = last && last.shape === measure.shape && last.points === measure.points && last.width === measure.width && last.color === measure.color

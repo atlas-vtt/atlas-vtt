@@ -12,7 +12,7 @@ import { mapTokens } from '../tokens/offMap';
 import type { ViewState } from '../types/viewState';
 import type { Point } from '../types/visionTypes';
 import { isFollower, readMeasure } from './keptMeasures';
-import type { MeasureAnchor, MeasureChanges } from './measureTypes';
+import type { KeptFollower, MeasureAnchor, MeasureChanges } from './measureTypes';
 import { spaceRadius, tokenStandingAt, type PlacedToken, type TokenGrid } from './tokenDistance';
 
 /** What a grouped measurement reads of its token. */
@@ -68,6 +68,18 @@ export function pointsCarried(points: readonly Point[], from: MeasureAnchor, to:
 }
 
 /**
+ * The grouped `measure` placed again around `token`, where the token stands or is turned otherwise
+ * than its anchor says; null where it lies with its token already, or the token has no place.
+ */
+export function placedAround(measure: KeptFollower, token: FollowedToken): Omit<FollowerMove, 'id'> | null {
+  if (!Number.isFinite(token.x) || !Number.isFinite(token.y)) return null;
+  const to = anchorOf(token);
+  const from = measure.anchor;
+  if (from.x === to.x && from.y === to.y && from.rotation === to.rotation) return null;
+  return { points: pointsCarried(measure.points, from, to), anchor: to };
+}
+
+/**
  * The grouped measurements of `measures` whose token stands or is turned otherwise than their anchor
  * says, placed again around it. A measurement whose token is not on the map stays where it is.
  */
@@ -78,11 +90,8 @@ export function followerMoves(measures: Readonly<Record<string, unknown>> | unde
     const measure = readMeasure(id, value);
     if (!measure || !isFollower(measure)) continue;
     const token = tokens[measure.follows];
-    if (!token || !Number.isFinite(token.x) || !Number.isFinite(token.y)) continue;
-    const to = anchorOf(token);
-    const from = measure.anchor;
-    if (from.x === to.x && from.y === to.y && from.rotation === to.rotation) continue;
-    moves.push({ id, points: pointsCarried(measure.points, from, to), anchor: to });
+    const placed = token && placedAround(measure, token);
+    if (placed) moves.push({ id, ...placed });
   }
   return moves;
 }
