@@ -31,8 +31,8 @@ vec4 weather(vec2 p, float px) {
     vec4 g = lifeHash(h, life.y);
     float near = layer.y * layer.y;
     float size = g.z * g.z * g.z;
-    // A spark's core on screen: under a pixel far off, two near by, a few up to three times that, growing as it rises.
-    float r = clamp(mix(0.8, 2.0, near) * (0.6 + 2.4 * size) * (1.0 + 0.5 * life.x) * pxq, pxq * 0.6, 0.1);
+    // A spark's core on screen: a pixel far off, under three near by, a few up to three times that, growing as it rises.
+    float r = clamp(mix(1.0, 2.6, near) * (0.7 + 2.0 * size) * (1.0 + 0.5 * life.x) * pxq, pxq * 0.6, 0.1);
     float room = 0.5 - r;
     // Its own path: a heading for this life and two turns of unlike pace, and what it moves at along them.
     float slow = 700.0 + floor(h.x * 800.0);
