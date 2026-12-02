@@ -16,6 +16,7 @@
 - Deleting a token keeps its art and its placements when another token uses the same image
 - Deleting a scene from an older collection also removes its map file
 - A wall line or stairs corner you're drawing no longer freezes over a note pin, and a click there places the next point
+- While Atlas looks for a new map's grid, the light and lines of the search cover the whole map again, not only its top left corner
 
 ## Atlas Online
 
