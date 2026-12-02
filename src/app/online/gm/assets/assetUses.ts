@@ -1,4 +1,5 @@
 import type { AssetKind, AssetRef } from '../../protocol/index.ts';
+import { DESKTOP_BUDGETS } from '../../../platform/deviceBudgets';
 
 /**
  * The order uploads go in (lower first), a first picture for everyone before polish for anyone: the
@@ -42,6 +43,8 @@ export interface AssetUse {
   readonly rank: number;
   /** The floor map (vault path) a map sent as one image is of: it then ranks by who looks at that floor. */
   readonly map?: string;
+  /** The largest file of this use the store is offered, where it is less than its kind's cap: no page plays a larger one. */
+  readonly maxBytes?: number;
 }
 
 export const ASSET_USES = {
@@ -53,6 +56,8 @@ export const ASSET_USES = {
   explored: { kind: 'image', rank: ASSET_RANKS.mapLevels },
   /** An animated map's video. */
   video: { kind: 'video', rank: ASSET_RANKS.video },
+  /** A token video players play in its still's place: as large as Atlas plays one at most, on a desktop. */
+  tokenVideo: { kind: 'video', rank: ASSET_RANKS.video, maxBytes: DESKTOP_BUDGETS.tokenVideoBytes },
   /** An image shown over the map, the world map, an image of a quest or a found note. */
   image: { kind: 'image', rank: ASSET_RANKS.extra },
   /** A quest's, a sheet's or a found note's whole text. */
