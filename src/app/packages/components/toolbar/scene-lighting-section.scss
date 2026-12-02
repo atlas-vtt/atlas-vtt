@@ -35,3 +35,25 @@
     margin-bottom: $spacing-s;
   }
 }
+
+// The wind's direction and speed share a row, half the menu's text width each. A name too long
+// for its half wraps, and the tracks stay level.
+.atlas-scene-weather__wind {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: $spacing-m;
+  padding-inline: var(--atlas-menu-text-inset, 0px);
+
+  .atlas-dropdown-slider-row {
+    padding-inline: 0;
+  }
+
+  .atlas-dropdown-slider-row__head {
+    gap: $spacing-s;
+  }
+
+  .atlas-dropdown-slider-row__value {
+    flex: none;
+  }
+}
