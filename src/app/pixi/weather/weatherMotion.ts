@@ -23,6 +23,21 @@ function layered(wind: Vector, speed: number, calm: number, gale: number, classe
 /** What each layer class moves at, against the first: no two classes keep step. */
 const CLASSES = [1, 0.88, 1.12, 0.95];
 
+/** A layer class of what the air carries about: its pace against the first, and how far off the wind it heads, in degrees. */
+interface Strayed { share: number; off: number }
+
+/** As `layered`, each class heading a little off the wind, so the layers cross one another. */
+function strayed(wind: Vector, speed: number, calm: number, gale: number, classes: readonly Strayed[]): number[] {
+  const pace = calm + (gale - calm) * speed;
+  return classes.flatMap(({ share, off }) => {
+    const way = turned(wind, off);
+    return [way.x * pace * share, way.y * pace * share];
+  });
+}
+
+const SNOW_CLASSES: readonly Strayed[] = [{ share: 1, off: 0 }, { share: 0.78, off: -9 }, { share: 1.24, off: 7 }, { share: 0.9, off: -4 }];
+const EMBER_CLASSES: readonly Strayed[] = [{ share: 1, off: 0 }, { share: 0.7, off: 15 }, { share: 1.35, off: -11 }, { share: 0.85, off: 6 }];
+
 /**
  * The four drifts each kind's shader reads (`uDriftA.xy`, `.zw`, `uDriftB.xy`, `.zw`), each a pair
  * in the units the shader moves it in, a second: a layer's own cells for falling things, the
@@ -30,9 +45,9 @@ const CLASSES = [1, 0.88, 1.12, 0.95];
  * for the field that rolls them). Each follows the wind; the harder it blows, the faster.
  */
 const VELOCITIES: Readonly<Record<WeatherKind, (wind: Vector, speed: number) => number[]>> = {
-  snow: (wind, speed) => layered(wind, speed, 0.12, 2.2, CLASSES),
+  snow: (wind, speed) => strayed(wind, speed, 0.12, 2.2, SNOW_CLASSES),
   rain: (wind, speed) => layered(wind, speed, 2.5, 10, CLASSES),
-  embers: (wind, speed) => layered(wind, speed, 0.15, 1.6, CLASSES),
+  embers: (wind, speed) => strayed(wind, speed, 0.15, 1.6, EMBER_CLASSES),
   sand: (wind, speed) => {
     const pace = 0.04 + 0.5 * speed;
     const roll = turned(wind, 35);

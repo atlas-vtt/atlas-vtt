@@ -48,6 +48,8 @@ out vec4 finalColor;
 uniform float uCell;
 uniform vec4 uDriftA;
 uniform vec4 uDriftB;
+uniform vec4 uFlowA;
+uniform vec4 uFlowB;
 uniform float uTime;
 uniform vec2 uWind;
 uniform float uSpeed;
@@ -75,6 +77,9 @@ export interface WeatherUniforms {
   /** The four drifts the look reads, each a pair in its own units (`weatherVelocities`). */
   uDriftA: Float32Array;
   uDriftB: Float32Array;
+  /** What each of the four drifts moves at, a second. */
+  uFlowA: Float32Array;
+  uFlowB: Float32Array;
   /** Seconds of motion, wrapped (`loopTime`). */
   uTime: number;
   /** Where the wind blows to, a unit vector in the map's frame (y down). */
@@ -97,6 +102,8 @@ export function createWeatherShader(kind: WeatherKind): WeatherShader {
     uCell: { value: 1, type: 'f32' },
     uDriftA: { value: new Float32Array(4), type: 'vec4<f32>' },
     uDriftB: { value: new Float32Array(4), type: 'vec4<f32>' },
+    uFlowA: { value: new Float32Array(4), type: 'vec4<f32>' },
+    uFlowB: { value: new Float32Array(4), type: 'vec4<f32>' },
     uTime: { value: 0, type: 'f32' },
     uWind: { value: new Float32Array([0, 1]), type: 'vec2<f32>' },
     uSpeed: { value: 0, type: 'f32' },
