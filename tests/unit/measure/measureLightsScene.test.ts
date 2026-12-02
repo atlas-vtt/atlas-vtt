@@ -123,6 +123,30 @@ describe('the lighting of a scene with kept areas that give light', () => {
     stop();
   });
 
+  it('holds for online players the light of a circle grouped with a token hidden from them, while that token is dragged', () => {
+    const { app } = createInMemoryApp({ files: {} });
+    const store = createViewAtlasStore(app, `grouped-light-${Math.random()}`);
+    store.getState().setPersistenceEnabled(false);
+    store.getState().setMapPath('maps/grouped-light.atlasmap');
+    const lurker: TokenEntity = { id: 'lurker', kind: 'character', name: 'lurker', imagePath: '', x: 210, y: 210, isHidden: true };
+    const { objects, grid } = scene({}, { lurker });
+    store.setState({ objects: { ...store.getState().objects, ...objects }, lighting: { enabled: true, ambient: 0, sightOnDrop: true }, grid });
+    const stop = followTokensWithMeasures(store);
+    const id = store.getState().addMeasure({ shape: 'circle', points: [{ x: 210, y: 210 }, { x: 350, y: 210 }], follows: 'lurker', anchor: anchorOf(lurker), light: TORCH })!;
+    const online = (): { x: number; y: number } | undefined => {
+      const { lights } = sharedSight({ state: store.getState(), rules: GENERIC_SIGHT_RULES, shown: new Set(), tokenAlias: (alias) => alias, lightAlias: (alias) => alias, measurement: MEASUREMENT });
+      return lights.find((light) => light.id === measureLightKey(id));
+    };
+
+    holdTokens(store, ['lurker']);
+    store.getState().setTokenPositions([{ id: 'lurker', x: 560, y: 245 }]);
+    expect(online()).toMatchObject({ x: 210, y: 210 });
+
+    holdTokens(store, []);
+    expect(online()).toMatchObject({ x: 560, y: 245 });
+    stop();
+  });
+
   it.each([
     ['a circle in its own colour', { shape: 'circle', color: '#08b94e' }],
     ['a cone', { shape: 'cone' }],
