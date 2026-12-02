@@ -14,7 +14,8 @@ import {
 import { Viewport } from 'pixi-viewport';
 import { EventEmitter } from '../../../src/app/utils/typedEmitter';
 import { TokenRenderer } from '../../../src/app/pixi/token-renderer';
-import { captureSceneFrame } from '../../../src/app/pixi/sceneFrameCapture';
+import { tokensPicture } from '../../../src/app/pixi/picture/viewPictureParts';
+import { scenePicture } from '../../helpers/pictures';
 import { AnnotationsRenderer } from '../../../src/app/pixi/annotations/AnnotationsRenderer';
 import { auraBadgePoint } from '../../../src/app/measure/auraArea';
 import { MeasureRenderer } from '../../../src/app/pixi/measure/MeasureRenderer';
@@ -28,6 +29,7 @@ import { TokenStatblockLinkService } from '../../../src/app/services/TokenStatbl
 import { AssetService } from '../../../src/app/services/AssetService';
 import { createViewAtlasStore } from '../../../src/app/storeFactory';
 import { computeTokenPixelSize } from '../../../src/app/pixi/token-renderer/tokenSizing';
+import { TextureCache } from '../../../src/app/pixi/token-renderer/TextureCache';
 import { getHistoryStore } from '../../../src/app/stores/history';
 import type { GridSystem } from '../../../src/app/grid/GridSystem';
 import { createInMemoryApp } from '../../mocks/inMemoryVault';
@@ -37,7 +39,8 @@ import { fogRectangle } from '../../helpers/fogOperations';
 import { stubJsdomGraphics } from '../../mocks/jsdomGraphics';
 import { wirePlayerMeasurements } from '../../helpers/playerMeasureWiring';
 import { viewAudience, type ViewAudience } from '../../helpers/viewAudience';
-import { captureWithLayerVisibility, type LayerVisibility } from '../../../src/app/pixi/playerSafeFrame';
+import type { LayerVisibility } from '../../../src/app/pixi/playerSafeFrame';
+import { captureWithLayerVisibility } from '../../helpers/layerCapture';
 import type { TokenEntity } from '../../../src/app/types';
 
 const openContextMenuGlobal = vi.hoisted(() => vi.fn());
@@ -93,7 +96,7 @@ const pointerEvent = (x: number, y: number): FederatedPointerEvent =>
 /** The lighting tool, taking nothing unless told otherwise. */
 const wallTool = (parts: Partial<WallToolPointer> = {}): WallToolPointer => ({
   pointerDown: () => false, pointerMove: () => undefined, pointerUp: () => undefined, pointerCancel: () => undefined, doubleClick: () => undefined,
-  menuAt: () => true, openMenu: () => undefined, cursorAt: () => 'crosshair', ...parts,
+  menuAt: () => true, openMenu: () => undefined, cursorAt: () => 'crosshair', busy: () => false, ...parts,
 });
 /** Door badges that open where `click` says. */
 const doorBadges = (click: (x: number, y: number) => boolean): DoorPointer => ({ click, pressActsAt: () => false, menuHitTest: () => null, openMenu: () => undefined });
@@ -332,15 +335,21 @@ describe('TokenRenderer Integration Tests', () => {
 
     it('shows a token once when its map loads again before its sprite finished, and never keeps destroyed art', async () => {
       const { reads, release } = holdImageReads();
+      const holds = vi.spyOn(TextureCache.prototype, 'hold');
+      onTestFinished(() => holds.mockRestore());
       store.getState().addTokens([token({ id: 'goblin' })]);
       await vi.waitFor(() => expect(reads).toHaveBeenCalledTimes(1));
 
-      // The same scene loads again, e.g. when a restored player view switches scenes on startup
+      // The same scene loads again, e.g. when a restored player view switches scenes on startup:
+      // its token asks for the art while the first read is under way, and shares that read
       eventBus.emit('map-loaded');
-      await vi.waitFor(() => expect(reads).toHaveBeenCalledTimes(2));
+      await vi.waitFor(() => expect(holds).toHaveBeenCalledTimes(2));
+      expect(reads).toHaveBeenCalledTimes(1);
       release();
       await waitForTokens('goblin');
       await vi.waitFor(() => expect(tokenGroups()).toEqual([tokenGroup('goblin')]));
+      // The load the new map left behind shared its art, and let go of it without destroying it
+      expect(tokenSprite('goblin').texture.source).not.toBeNull();
 
       // Switching to a scene without the goblin frees its art, which nothing may still show
       store.getState().clearMapState();
@@ -1074,7 +1083,7 @@ describe('TokenRenderer Integration Tests', () => {
       // Each tool takes the move with a cursor of its own, as it does on the map
       pointer.attach('walls', wallTool());
       pointer.attach('sounds', { pointerDown: () => false });
-      pointer.attach('stairs', { pointerDown: () => true, pointerMove: () => undefined, pointerUp: () => undefined, doubleClick: () => undefined, cursorAt: () => 'crosshair' });
+      pointer.attach('stairs', { pointerDown: () => true, pointerMove: () => undefined, pointerUp: () => undefined, doubleClick: () => undefined, cursorAt: () => 'crosshair', busy: () => false });
       pointer.attach('annotations', { gripDown: () => false, pointerDown: () => false, menuAt: () => false, openMenu: () => false, dragAlong: () => undefined, cursorAt: () => (tool === 'draw' ? 'crosshair' : null), leave: () => undefined });
       // The fog tool's own brush, ring and guide listen to the same moves
       vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(new Proxy({}, { get: () => (): void => undefined }) as never);
@@ -1292,7 +1301,7 @@ describe('TokenRenderer Integration Tests', () => {
           const onCanvas = look();
           expect(onCanvas).toEqual({ unseen: { visible: false, alpha: 1, ui: false }, hidden: { visible: false, alpha: 1 }, seen: { visible: true, ui: false } });
 
-          const picture = captureSceneFrame({ gmViewLayers: tokenRenderer.getGmViewLayers(), markerLayers: [], lighting: undefined }, { x: 0, y: 0, resolution: 1 }, look);
+          const picture = scenePicture({ tokens: tokensPicture(tokenRenderer) }, { x: 0, y: 0, resolution: 1 }, look);
 
           // The GM's picture: every token, the hidden one translucent, and only the token UI that has something to show.
           expect(picture).toEqual({ unseen: { visible: true, alpha: 1, ui: true }, hidden: { visible: true, alpha: 0.5 }, seen: { visible: true, ui: false } });
@@ -1410,7 +1419,7 @@ describe('TokenRenderer Integration Tests', () => {
           it('should leave it out of a picture of the scene, which shows the token itself', async () => {
             await sensedSetup();
             outlineLayer().visible = true;
-            const picture = captureSceneFrame({ gmViewLayers: tokenRenderer.getGmViewLayers(), markerLayers: [], lighting: undefined }, { x: 0, y: 0, resolution: 1 }, () => ({
+            const picture = scenePicture({ tokens: tokensPicture(tokenRenderer) }, { x: 0, y: 0, resolution: 1 }, () => ({
               outlines: outlineLayer().visible, token: tokenGroup('token-1').visible,
             }));
             expect(picture).toEqual({ outlines: false, token: true });
@@ -1597,7 +1606,7 @@ describe('TokenRenderer Integration Tests', () => {
       expect(inFrame()).toEqual([false, false]);
       store.getState().setGMView(false);
       expect(onCanvas()).toEqual([false, false]);
-      const picture = captureSceneFrame({ gmViewLayers: [...tokenRenderer.getGmViewLayers(), ...measure.getGmViewLayers()], markerLayers: [], lighting: undefined },
+      const picture = scenePicture({ tokens: tokensPicture(tokenRenderer), measures: { layersFor: () => measure.getGmViewLayers() } },
         {} as never, () => onCanvas());
       expect(picture).toEqual([true, true]);
       expect(onCanvas()).toEqual([false, false]);
@@ -1699,7 +1708,7 @@ describe('TokenRenderer Integration Tests', () => {
     };
     /** The same in a picture of the scene, always the GM's. */
     const pictureLooks = (...ids: string[]): string[] =>
-      captureSceneFrame({ gmViewLayers: tokenRenderer.getGmViewLayers(), markerLayers: [], lighting: undefined }, {} as never, () => looks(...ids));
+      scenePicture({ tokens: tokensPicture(tokenRenderer) }, {} as never, () => looks(...ids));
     const goblins = async (...tokens: Array<Partial<TokenInput> & { id: string }>): Promise<void> => {
       for (const [index, entry] of tokens.entries()) store.getState().addTokens([token({ x: 105 + 140 * index, y: 105, ...entry })]);
       await waitForTokens(...tokens.map(({ id }) => id));

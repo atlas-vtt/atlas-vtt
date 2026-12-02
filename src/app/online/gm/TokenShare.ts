@@ -1,18 +1,19 @@
 import type { SharedToken, SnapGrid } from '../protocol/index.ts';
-import { ArtRefs } from './artRefs.ts';
 import type { AssetStoring } from './assets/assetUses.ts';
-import type { PlayerTokenSource, SceneStore } from './atlasView.ts';
+import { playable, type PlayerTokenSource, type SceneStore } from './atlasView.ts';
 import { Feed, type FeedPorts, type FeedScene } from './feed/Feed.ts';
 import type { FeedOut } from './feed/feedOutbox.ts';
 import type { ListedTokens } from './mineShare.ts';
 import { sharedTokenMove, type TokenMoves } from './moveShare.ts';
 import type { SeatSource } from './seatSource.ts';
+import { TokenArtRefs } from './tokenArt.ts';
 import { sharedTokens, snapGridOf } from './scenePicture.ts';
 import { NO_TOKEN_RULES, shownBadgeNumbers, type TokenRules } from './tokenUI.ts';
 import { levelObjects } from '../../levels/levelObjects';
 import type { AtlasInputs } from './sceneSignal.ts';
 import { movesOutOfTurn, sharedTurnTokens, type TurnShareState } from './turnShare.ts';
 import { isOffMap, mapTokens, sceneTokens } from '../../tokens/offMap';
+import { hiddenFromPlayers } from '../../perception/framePerception';
 
 /** An image as read from the vault. */
 export interface VaultImage {
@@ -65,7 +66,7 @@ export class TokenShare {
   /** The ids players know the combatants beside the map by, by GM id, as the last list read them. */
   private besideAliases: ReadonlyMap<string, string> = new Map();
   private readonly aliases: Map<string, string>;
-  private readonly art: ArtRefs;
+  private readonly art: TokenArtRefs;
   /** The GM's look-alike numbers of the tokens players see, as the last list read them. */
   private numbers: ReadonlyMap<string, number> = new Map();
   /** Where the last list put each token, by the id players know it by. */
@@ -78,7 +79,7 @@ export class TokenShare {
   /** `listed` hears of each list sent with the ids players know its tokens by, and of null when none is shared. */
   constructor(private readonly store: SceneStore, private readonly ports: TokenSharePorts, private readonly listed: (listed: ListedTokens | null) => void = () => undefined) {
     this.aliases = ports.aliases ?? new Map<string, string>();
-    this.art = new ArtRefs((path) => ports.readImage(path), () => this.update(), ports.stored);
+    this.art = new TokenArtRefs((path) => ports.readImage(path), () => this.update(), ports.stored);
     // The lists go whole for a new scene, a joiner or a player who asks, else as deltas.
     this.feed = new Feed(ports, { interval: TOKEN_INTERVAL_MS, paceSends: true, sequenced: ['tokens'], build: (scene, out) => this.build(scene, out), reset: () => this.reset() });
   }
@@ -114,7 +115,7 @@ export class TokenShare {
   /** The id players know a combatant beside the map by, where their initiative list shows it (it is not hidden). */
   besideAlias(tokenId: string): string | undefined {
     const token = sceneTokens(levelObjects(this.store.getState()))[tokenId];
-    return isOffMap(token) && token?.isHidden !== true ? this.alias(tokenId) : undefined;
+    return isOffMap(token) && !hiddenFromPlayers(token) ? this.alias(tokenId) : undefined;
   }
 
   /** The scene of the last list players were sent, or null while none is. */
@@ -132,7 +133,7 @@ export class TokenShare {
   shownIds(): ReadonlySet<string> | null {
     const state = this.store.getState();
     const source = this.ports.tokenSource();
-    if (!state.mapLoaded || state.isMapLoading || state.mapPath === null || source === null) return null;
+    if (!playable(state) || state.mapPath === null || source === null) return null;
     return new Set(source.playerRollTokens(state.mapPath).keys());
   }
 
@@ -191,7 +192,7 @@ export class TokenShare {
   private read(): { readonly tokens: SharedToken[]; readonly cell: number; readonly snap: SnapGrid | null; readonly aliases: Map<string, string>; readonly beside: Map<string, string> } | null {
     const state = this.store.getState();
     const source = this.ports.tokenSource();
-    if (!state.mapLoaded || state.isMapLoading || state.mapPath === null || source === null) return null;
+    if (!playable(state) || state.mapPath === null || source === null) return null;
     const gridSize = source.getGridOptions()?.size ?? state.grid?.size;
     if (gridSize === undefined || !(gridSize > 0)) return null;
     const gmIds = new Map<string, string>();
@@ -200,7 +201,7 @@ export class TokenShare {
     const shown = source.playerRollTokens(state.mapPath);
     // The GM's numbers, as Atlas's player window shows them: on the tokens they see, and the combatants beside the map their list shows unless hidden
     const scene = sceneTokens(levelObjects(state));
-    const inView = (id: string): boolean => (isOffMap(scene[id]) ? scene[id]?.isHidden !== true : shown.has(id));
+    const inView = (id: string): boolean => (isOffMap(scene[id]) ? !hiddenFromPlayers(scene[id]) : shown.has(id));
     const numbers = shownBadgeNumbers(scene, inView, state.tokenSettings?.showInstanceBadges ?? true);
     const changed = numbers.size !== this.numbers.size || [...numbers].some(([id, number]) => this.numbers.get(id) !== number);
     this.numbers = numbers;
@@ -230,7 +231,8 @@ export class TokenShare {
       turn,
       held,
       move: (token) => sharedTokenMove(turnState, moves, token),
-      art: (path) => this.art.get(path),
+      art: (path) => this.art.art(path),
+      video: (path) => this.art.video(path),
       alias: (id) => {
         const alias = this.alias(id);
         gmIds.set(alias, id);

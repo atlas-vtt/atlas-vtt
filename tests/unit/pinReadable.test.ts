@@ -49,7 +49,7 @@ describe('a pin players may read', () => {
     const pin = (): ReturnType<typeof store.getState>['objects']['pins'][string] | undefined => store.getState().objects.pins[id];
     expect(marks(renderer)).toBe(0);
     const entry = readablePinEntry(store, pin()!);
-    expect(entry).toMatchObject({ type: 'item', label: 'Show to players', checked: false });
+    expect(entry).toMatchObject({ type: 'item', label: 'Reveal to players', checked: false });
     if (entry?.type === 'item') void entry.onClick();
     expect(pin()?.readable).toBe(true);
     expect(marks(renderer)).toBe(1);
@@ -62,9 +62,26 @@ describe('a pin players may read', () => {
     expect(pin()?.readable).toBe(true);
   });
 
-  it('is not offered for a pin that links a scene', () => {
+  it('for a pin that links a scene, is on until the GM hides the pin from players, one undo step', () => {
     const { store } = setup();
-    const id = store.getState().addNotePin(10, 20, 'Scenes/Crypt.atlasmap');
+    const id = store.getState().addNotePin(10, 20, 'Scenes/Crypt.atlasmap#Hall');
+    const pin = (): ReturnType<typeof store.getState>['objects']['pins'][string] | undefined => store.getState().objects.pins[id];
+    const entry = readablePinEntry(store, pin()!);
+    expect(entry).toMatchObject({ type: 'item', label: 'Reveal to players', checked: true });
+    if (entry?.type === 'item') void entry.onClick();
+    expect(pin()?.gmOnly).toBe(true);
+    expect(pin()).not.toHaveProperty('readable');
+    const on = readablePinEntry(store, pin()!);
+    expect(on).toMatchObject({ checked: false });
+    if (on?.type === 'item') void on.onClick();
+    expect(pin()).not.toHaveProperty('gmOnly');
+    getHistoryStore(store)?.getState().undo();
+    expect(pin()?.gmOnly).toBe(true);
+  });
+
+  it('is not offered for a pin that links a folder of encounters', () => {
+    const { store } = setup();
+    const id = store.getState().addNotePin(10, 20, 'atlas-vtt/collections/dungeon/encounters/Goblins');
     expect(readablePinEntry(store, store.getState().objects.pins[id]!)).toBeNull();
   });
 });

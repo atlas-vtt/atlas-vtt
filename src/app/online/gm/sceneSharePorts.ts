@@ -11,6 +11,7 @@ import type { DoorAskShown } from './doors/PlayerDoorAsks.ts';
 import type { AtlasInputs } from './sceneSignal.ts';
 import type { MemoryPorts } from './memory/memoryPorts.ts';
 import type { PageCovers } from './coveredPages.ts';
+import type { FogPictureFile } from './fogPicture.ts';
 
 /** What the shared scene of an Atlas tab reads of the tab and the table, and how it reaches players. */
 export interface SceneSharePorts extends Omit<TokenSharePorts, 'tokenSource' | 'tokenRules' | 'tokenMoves'>, Pick<RulesSharePorts, 'measurement'>, Pick<MarkSharePorts, 'nameOf'> {
@@ -39,6 +40,8 @@ export interface SceneSharePorts extends Omit<TokenSharePorts, 'tokenSource' | '
   pinsChanged?(mapPath: string, pins: Readonly<Record<string, NotePin>>): void;
   /** The level of a scene with several that Atlas presents to its player view (the eye); unset is the first. Players without a token on the map see it. */
   presentedLevel?(): string | undefined;
+  /** Reads the fog's picture as players may be sent it; without it their fog is plain. */
+  readFogPicture?(path: string): Promise<FogPictureFile | null>;
   /** Shows the GM a player's ask to open a door; returns what withdraws it. Without it players' asks are not taken. */
   askDoor?(shown: DoorAskShown): () => void;
 }

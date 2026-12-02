@@ -124,7 +124,7 @@ export function sightSources(
   for (const token of Object.values(tokens)) {
     if (!token.vision?.enabled) continue;
     const origin = { x: token.x, y: token.y };
-    const how = rules.visionOf?.(token) ?? { senses: tokenSenses(token.vision, rules.definitions), ...(token.vision.range !== undefined && { sightRange: token.vision.range }) };
+    const how = rules.visionOf?.(token) ?? { senses: tokenSenses(token.vision, rules), ...(token.vision.range !== undefined && { sightRange: token.vision.range }) };
     if (how.pending) {
       sources.push({ tokenId: token.id, origin, range: 0, senses: [] });
       continue;
@@ -132,7 +132,7 @@ export function sightSources(
     const range = how.sightRange;
     const cone = visionCone(tokenFacing(token.rotation), token.vision.angle, computeTokenPixelSize(scale.cellSize, token.size || 1) / 2);
     const blinded = tokenEffects(token, rules.conditions).has('blinded');
-    const resolved = resolveSenses(how.senses, rules.definitions);
+    const resolved = resolveSenses(how.senses, rules);
     const senses = resolved
       .filter(({ definition }) => !definition.grants && (!blinded || definition.worksWhileBlinded))
       .map(({ definition, range: reach }) => ({ definition, range: reach === undefined ? unlimited : gameUnitsToWorld(reach, scale) }));

@@ -57,11 +57,16 @@ export const LIGHT_FADE_MIN = 0.3;
  */
 export const FADE_POWER = 2.4;
 
+/** What a fade leaves at `u`, 1 where it begins and 0 where it ends (`fadeOf` in `FADE_GLSL`, which this mirrors). */
+export function fadeOf(u: number): number {
+  const clamped = Math.min(1, Math.max(0, u));
+  return (clamped * (2 - clamped)) ** (1.5 * FADE_POWER);
+}
+
 /** The share of a light left at `distance` by its fade (`FADE_GLSL`, which this mirrors): 1 to where the fade begins, 0 from the dim radius on. */
 export function lightFade(bright: number, dim: number, distance: number): number {
   const from = Math.min(bright, dim * (1 - LIGHT_FADE_MIN));
-  const u = Math.min(1, Math.max(0, (dim - distance) / Math.max(dim - from, 1e-3)));
-  return (u * (2 - u)) ** (1.5 * FADE_POWER);
+  return fadeOf((dim - distance) / Math.max(dim - from, 1e-3));
 }
 /**
  * A sense with a range that shows the map (darkvision, a token's limited sight) fades in the
@@ -120,6 +125,15 @@ export function beamEdge(edge: number, distance: number, angle: number, texel: n
   return Math.min(edge, Math.max(BEAM_EDGE_TEXELS * texel, BEAM_EDGE * distance * Math.sin(Math.min(angle / 2, Math.PI - angle / 2))));
 }
 
+/**
+ * A vision cone's sides fade in the picture over this angle (radians) inside the cone, where the
+ * rules still see: the picture only takes sight away towards the sides, never shows past them.
+ */
+export const CONE_FADE = (4 * Math.PI) / 180;
+/** The angle a vision cone `angle` radians wide fades over: `CONE_FADE`, and no more than `BEAM_EDGE` of its half-width, or of the dark wedge behind a cone wider than a half turn. */
+export function coneFade(angle: number): number {
+  return Math.min(CONE_FADE, BEAM_EDGE * Math.min(angle / 2, Math.PI - angle / 2));
+}
 
 /**
  * A source of magical darkness swallows all light up to its radius; over the last `rim` world

@@ -71,6 +71,9 @@ jobs:
       - name: Check file sizes
         run: npm run check:sizes
 
+      - name: Check names that differ only in case
+        run: npm run check:case
+
       - name: Check documentation references
         run: npm run check:docs
 

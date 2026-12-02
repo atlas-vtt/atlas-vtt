@@ -33,18 +33,13 @@ import type { ExploredMemoryWatcher, SceneLightingView } from './sceneLightingVi
 import { levelExploredMask, viewedLevelId } from '../../levels/sceneLevels';
 import { MOTION_SLOW_MS, prefersReducedMotion } from '../../utils/motion';
 import { frameTime } from '../utils/animationFrames';
-import type { Box } from '../../vision/polygonBounds';
+import { cameraBox, grownBox } from '../utils/shownView';
 
 /**
- * Where flicker is looked at: the GM's view grown by half its size on every side, as for liquids
- * (`boxInView`), since the player window frames at least that.
+ * Flicker is looked at in the GM's view grown by half its size on every side, as liquids are
+ * (`seenView`), since the player window frames at least that.
  */
-function animationView(viewport: Viewport, screen: { width: number; height: number }): Box {
-  const [scaleX, scaleY] = [viewport.scale.x || 1, viewport.scale.y || 1];
-  const [left, top] = [-viewport.x / scaleX, -viewport.y / scaleY];
-  const [width, height] = [screen.width / scaleX, screen.height / scaleY];
-  return { minX: left - width / 2, minY: top - height / 2, maxX: left + width * 1.5, maxY: top + height * 1.5 };
-}
+const FLICKER_MARGIN = { share: 0.5 };
 
 /** Above tokens, below their nameplates and bars (100): the GM keeps readable labels in the dark. */
 export const LIGHTING_Z_INDEX = 90;
@@ -511,7 +506,8 @@ export class LightingRenderer implements SceneLightingView {
     if (this.memory.stampDue(now)) requestRender(this.deps.app);
     // A scene without lighting has no layer and may still show levels below, whose roofs fade.
     if (!this.layer.visible && !this.levelsBelow?.currentStack()) return;
-    const view = animationView(this.deps.viewport, this.deps.app.renderer.screen);
+    const camera = cameraBox(this.deps.viewport);
+    const view = camera ? grownBox(camera, FLICKER_MARGIN) : undefined;
     this.levelsBelow?.animate(now, view);
     if (!this.engine.busy()) return;
     if (this.engine.animate(now, view)) requestRender(this.deps.app);

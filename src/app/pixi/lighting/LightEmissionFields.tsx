@@ -1,5 +1,5 @@
 import React, { useId } from 'react';
-import { BEAM_SLIDER, DIRECTION_STEP, withBeam } from '../../lighting/lightBeam';
+import { BEAM_SLIDER, DIRECTION_STEP, INNER_SLIDER, beamInner, withBeam, withInner } from '../../lighting/lightBeam';
 import { editEmission } from '../../lighting/lightEmissionForm';
 import { ToggleSwitch } from '../../packages/components/primitives/Toggle';
 import type { LightPresetDefinition } from '../../types/lightPresetTypes';
@@ -40,9 +40,10 @@ interface LightEmissionFieldsProps {
 /**
  * Everything a light gives off, as the light popover and Edit Token edit it: preset, colour,
  * bright and dim range, the beam it shines in, intensity, softness, flicker and whether it
- * outshines magical darkness. A placed light's direction sits beside its beam, and can be set
- * only while the light has one: the row never changes its height under the pointer. A light
- * that glows from an area keeps the beam, direction and softness rows, disabled: it shines from
+ * outshines magical darkness. Beside the beam sit its core, where its full brightness ends, and a
+ * placed light's direction, both set only while the light has a beam: the rows never change
+ * their height under the pointer. A light
+ * that glows from an area keeps the beam, core, direction and softness rows, disabled: it shines from
  * its whole area, and its shadows are as soft as the area is wide.
  * A source of magical darkness has its kind and one radius, nothing else: it gives no light to
  * colour or dim. Every control reports the whole emission at once.
@@ -62,6 +63,7 @@ export function LightEmissionFields({
   }
   const beam = surface ? BEAM_SLIDER.max : coneAngle(emission.angle) ?? BEAM_SLIDER.max;
   const narrow = beam < BEAM_SLIDER.max;
+  const core = narrow ? beamInner(emission) ?? beam : beam;
   return (
     <>
       <LightPresetChips emission={emission} presets={presets} onChange={onChange} />
@@ -71,8 +73,10 @@ export function LightEmissionFields({
       <div className="atlas-light-popover__section">
         {ranges}
         <div className="atlas-light-popover__beam">
-          <SliderField label={t('light.beam')} value={beam} {...BEAM_SLIDER} display={surface ? '–' : narrow ? `${beam}°` : direction ? t('light.beamAll') : t('light.beamAllAround')} disabled={surface}
+          <SliderField label={t('light.beam')} value={beam} {...BEAM_SLIDER} display={surface ? '–' : narrow ? `${beam}°` : t('light.beamAll')} disabled={surface}
             onPointerDown={onSliderPointerDown} onChange={(value) => onChange(withBeam(emission, value))} {...(onBeamCommit && { onCommit: onBeamCommit })} />
+          <SliderField label={t('light.beamCore')} value={core} min={INNER_SLIDER.min} max={beam} step={INNER_SLIDER.step} display={narrow ? `${Math.round(core)}°` : '–'}
+            disabled={!narrow} onPointerDown={onSliderPointerDown} onChange={(value) => onChange(withInner(emission, value))} {...(onBeamCommit && { onCommit: onBeamCommit })} />
           {direction && (
             <SliderField label={t('light.direction')} value={direction.degrees} min={0} max={360 - DIRECTION_STEP} step={DIRECTION_STEP} display={narrow ? `${direction.degrees}°` : '–'}
               disabled={!narrow} onPointerDown={onSliderPointerDown} onChange={direction.onChange} {...(onBeamCommit && { onCommit: onBeamCommit })} />

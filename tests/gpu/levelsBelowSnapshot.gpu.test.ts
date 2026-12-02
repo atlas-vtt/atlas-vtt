@@ -111,7 +111,18 @@ describe('a level below seen through an opening is a world-space snapshot', () =
     // The scout steps behind the wall: the very next frame, before any display frame runs, shows none of it.
     view.store.getState().setTokenPositions([{ id: 'scout', x: 150, y: 460 }]);
     expect(count(view.playerFrame(scale, 0, 0))).toBe(0);
-    expect(count(view.gmCanvas(scale, 0, 0))).toBeGreaterThan(5000);
+    // The GM still sees it, in the look hidden ground takes for the GM: greyed and darker, neither removed nor left in its colours.
+    const hidden = (pixels: Uint8ClampedArray): number => {
+      let n = 0;
+      for (let o = 0; o < pixels.length; o += 4) {
+        const top = Math.max(pixels[o]!, pixels[o + 1]!, pixels[o + 2]!);
+        if (top > 0x18 && top < 0x50) n++;
+      }
+      return n;
+    };
+    const gm = view.gmCanvas(scale, 0, 0);
+    expect(count(gm)).toBe(0);
+    expect(hidden(gm)).toBeGreaterThan(5000);
   });
 
   it('draws nothing anew while the camera pans and zooms, draws when the level changes, and gives its textures back when it is no longer seen', async () => {

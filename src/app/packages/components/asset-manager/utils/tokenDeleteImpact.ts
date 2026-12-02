@@ -1,5 +1,6 @@
 import { App, TFile } from 'obsidian';
 import { groupTokenRefs, type AssetService, type GroupAsset } from '../../../../services/AssetService';
+import { tokenArtwork } from '../../../../services/assetBelongings';
 import { findTokenPlacements, removeTokenPlacements } from '../../../../services/tokenAssetPlacements';
 import type { AnyAsset } from '../types';
 import { t } from '../../../../i18n';
@@ -17,7 +18,10 @@ function listNames(names: string[]): string {
   return names.length > 5 ? t('am.impact.more', { names: shown, count: names.length - 5 }) : shown;
 }
 
-/** Looks up encounters and maps that use any of the given token assets. */
+/**
+ * Looks up encounters and maps that use any of the given token assets. Map placements count only
+ * for art the delete trashes: art a token that stays owns stays, and so do its placements.
+ */
 export async function findTokenDeleteImpact(
   app: App,
   assetService: AssetService,
@@ -25,7 +29,9 @@ export async function findTokenDeleteImpact(
 ): Promise<TokenDeleteImpact> {
   const tokens = assets.filter((a) => a.type === 'tokens');
   const tokenIds = tokens.map((t) => t.id);
-  const imagePaths = tokens.flatMap((t) => (t.imagePath ? [t.imagePath] : []));
+  const deleted = new Set(tokenIds);
+  const keptArt = tokenArtwork((await assetService.getAssets()).filter((asset) => !deleted.has(asset.id)));
+  const imagePaths = tokens.flatMap((t) => (t.imagePath && !keptArt.has(t.imagePath) ? [t.imagePath] : []));
   const [groups, maps] = await Promise.all([
     assetService.getGroupsUsingTokens(tokenIds),
     findTokenPlacements(app, imagePaths),

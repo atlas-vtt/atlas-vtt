@@ -1,7 +1,5 @@
 import React, { useMemo } from 'react';
 import type { App } from 'obsidian';
-import { useExperimentalFeature } from '../../../react/hooks/useExperimentalFeature';
-import { SettingsService } from '../../../services/SettingsService';
 import { fieldPatches } from '../../editor/statblock-pane/valuePatches';
 import { fieldByKey } from '../../model/fieldKeys';
 import type { ResolvedStatblock } from '../../model/resolvedTypes';
@@ -51,11 +49,9 @@ interface PressableCountersProps {
 
 /**
  * Makes the Counters pips of a card that is otherwise only read (a hover preview, the DM screen)
- * pressable: a press writes the note. Only a native statblock's, and only while the statblock
- * editor is switched on, which decides every write of a statblock as it does for the pane.
+ * pressable: a press writes the note. Only a native statblock's.
  */
 export function PressableCounters({ app, statblock, children }: PressableCountersProps): React.JSX.Element {
-  const editorOn = useExperimentalFeature('statblockEditor', SettingsService.forApp(app));
-  const counters = useNoteCounters(app, statblock.path, statblock.template, editorOn && statblock.source.kind === 'atlas');
+  const counters = useNoteCounters(app, statblock.path, statblock.template, statblock.source.kind === 'atlas');
   return <ValueEditingContext.Provider value={counters}>{children}</ValueEditingContext.Provider>;
 }

@@ -93,7 +93,8 @@ describe('LightPopover: darkness and beams', () => {
     act(() => { beam.focus(); });
     fireEvent.keyDown(beam, { key: 'ArrowLeft' });
     expect(light().emission.angle).toBe(355);
-    expect(screen.getByText('355°')).toBeTruthy();
+    // The beam, and its core, bright out to its sides.
+    expect(screen.getAllByText('355°')).toHaveLength(2);
     expect(direction.hasAttribute('data-disabled')).toBe(false);
     act(() => { direction.focus(); });
     fireEvent.keyDown(direction, { key: 'ArrowRight' });
@@ -111,7 +112,31 @@ describe('LightPopover: darkness and beams', () => {
     act(() => { store.getState().patchObject('lights', torch, { rotation: 135, emission: { ...light().emission, angle: 53 } }); });
     expect(screen.getByRole('slider', { name: 'Beam' }).getAttribute('aria-valuenow')).toBe('53');
     expect(screen.getByRole('slider', { name: 'Direction' }).getAttribute('aria-valuenow')).toBe('135');
-    expect(screen.getByText('53°')).toBeTruthy();
+    expect(screen.getAllByText('53°')).toHaveLength(2);
     expect(screen.getByText('135°')).toBeTruthy();
+  });
+
+  it('sets the beam\'s core only while it has a beam, never wider than the beam, and stores none as wide as it', () => {
+    const { store, torch, light, steps } = renderPopover();
+    const core = (): HTMLElement => screen.getByRole('slider', { name: 'Core' });
+    expect(core().hasAttribute('data-disabled')).toBe(true);
+    act(() => { store.getState().patchObject('lights', torch, { emission: { ...light().emission, angle: 90 } }); });
+    expect(core().hasAttribute('data-disabled')).toBe(false);
+    expect(core().getAttribute('aria-valuenow')).toBe('90');
+    expect(core().getAttribute('aria-valuemax')).toBe('90');
+    const before = steps();
+    act(() => { core().focus(); });
+    fireEvent.keyDown(core(), { key: 'ArrowLeft' });
+    expect(light().emission.innerAngle).toBe(85);
+    expect(screen.getByText('85°')).toBeTruthy();
+    fireEvent.keyDown(core(), { key: 'Home' });
+    expect(light().emission.innerAngle).toBe(0);
+    expect(steps() - before).toBe(2);
+    fireEvent.keyDown(core(), { key: 'End' });
+    expect('innerAngle' in light().emission).toBe(false);
+    // A beam narrowed below its core is bright to its sides, and the core follows it.
+    act(() => { store.getState().patchObject('lights', torch, { emission: { ...light().emission, angle: 40, innerAngle: 60 } }); });
+    expect(core().getAttribute('aria-valuenow')).toBe('40');
+    expect(core().getAttribute('aria-valuemax')).toBe('40');
   });
 });

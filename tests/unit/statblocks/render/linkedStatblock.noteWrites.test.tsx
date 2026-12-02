@@ -7,7 +7,6 @@ import { NoteFieldWriter } from '../../../../src/app/statblocks/notes/NoteFieldW
 import { NoteSource } from '../../../../src/app/statblocks/notes/noteSource';
 import { frontmatterOfText } from '../../../../src/app/statblocks/notes/statblockSource';
 import { LinkedStatblock } from '../../../../src/app/statblocks/render/LinkedStatblock';
-import { withStatblockEditor } from '../../../mocks/experimentalFeatures';
 import { MARSH_ID, MARSH_PATH, marshText } from '../library/templateTexts';
 import { noteHarness, type NoteHarness } from '../notes/noteHarness';
 import { noteText } from './linkedStatblockKit';
@@ -28,7 +27,6 @@ beforeEach(() => {
     [MARSH_PATH]: COUNTERS_TEMPLATE,
     [NOTE]: noteText({ statblock: true, 'atlas-template': MARSH_ID, name: 'Arden', charges: ROWS }),
   });
-  withStatblockEditor(harness.app);
 });
 
 afterEach(() => {

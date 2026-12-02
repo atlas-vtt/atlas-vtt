@@ -71,6 +71,8 @@ export interface SightRegion {
   apex: number;
   /** The cone a disc is cut to: only for a sense of the eyes without a polygon. */
   cone?: VisionCone;
+  /** The cone `polygon` was clipped to, for a sense of the eyes: its picture fades inside the cone's sides (`SightMeshes`). */
+  clippedBy?: VisionCone;
   /** The sense perceives invisible tokens, by itself or because the token's eyes do. */
   seesInvisible: boolean;
 }
@@ -112,7 +114,7 @@ export function sightSources(
   for (const token of Object.values(tokens)) {
     if (!visionOn(token) || !givesSight(token)) continue;
     const origin = { x: token.x, y: token.y };
-    const how = rules.visionOf?.(token) ?? { senses: tokenSenses(token.vision, rules.definitions), ...(token.vision.range !== undefined && { sightRange: token.vision.range }) };
+    const how = rules.visionOf?.(token) ?? { senses: tokenSenses(token.vision, rules), ...(token.vision.range !== undefined && { sightRange: token.vision.range }) };
     if (how.pending) {
       sources.push({ tokenId: token.id, origin, range: 0, senses: [] });
       continue;
@@ -120,7 +122,7 @@ export function sightSources(
     const range = how.sightRange;
     const cone = visionCone(tokenFacing(token.rotation), token.vision.angle, computeTokenPixelSize(scale.cellSize, token.size || 1) / 2);
     const blinded = tokenEffects(token, rules.conditions).has('blinded');
-    const resolved = resolveSenses(how.senses, rules.definitions);
+    const resolved = resolveSenses(how.senses, rules);
     const senses = resolved
       .filter(({ definition }) => !definition.grants && (!blinded || definition.worksWhileBlinded))
       .map(({ definition, range: reach }) => ({ definition, range: reach === undefined ? unlimited : gameUnitsToWorld(reach, scale) }));
@@ -242,7 +244,7 @@ function regionsOf(source: SightSource, walls: readonly WallSegment[], polygons 
       radius,
       polygon: sense.lineOfSight ? polygonOf(radius, eyes) : null,
       apex: eyes ? cone?.apex ?? 0 : 0,
-      ...(eyes && !sense.lineOfSight && cone && { cone }),
+      ...(eyes && cone && (sense.lineOfSight ? { clippedBy: cone } : { cone })),
       seesInvisible: sense.seesInvisible || (eyes && !!source.seesInvisible),
     };
   };

@@ -1,16 +1,18 @@
 /**
- * The GPU side of map tesserae: one texture per tessera, kept in a least-recently-used cache within a byte budget.
- * PIXI's texture garbage collection is switched off for these textures: it would unload a retained tessera
- * that was not drawn for a while. Uploads are spread over frames, at most `uploadsPerFrame` each.
+ * The GPU side of one map's tesserae: one texture per tessera, kept while its budget holds them (`TesseraBudget`,
+ * which the maps of a view share), the least recently used that nothing pins going first. PIXI's texture
+ * garbage collection is switched off for these textures: it would unload a retained tessera that was not drawn
+ * for a while. Uploads are spread over frames within a time budget (`UploadPacer`), in the order the owners pin
+ * their tesserae: whoever pins puts the tesserae it needs most first.
  */
-import { ImageSource, Rectangle, Texture, UPDATE_PRIORITY, type TextureSource, type Ticker } from 'pixi.js';
+import { ImageSource, Rectangle, Texture, type TextureSource, type Ticker } from 'pixi.js';
 import { tesseraKey, type PixelRect, type TesseraRef } from './pyramid';
 import { DESKTOP_BUDGETS } from '../../platform/deviceBudgets';
+import { TesseraBudget, type TesseraBudgetMember, type TesseraBudgetRank } from './tesseraBudget';
+import type { UploadPacer } from './uploadPacer';
 
-/** GPU memory the tessera textures of one renderer may take, beyond the pinned ones, where the cache is told no budget of its device. */
+/** GPU memory the tessera textures of a cache with a budget of its own may take, beyond the pinned ones, where it is told none. */
 export const TESSERA_TEXTURE_BUDGET_BYTES = DESKTOP_BUDGETS.tileTextureBudget;
-/** Tessera textures uploaded per frame at most, so a burst of arrivals never stalls one frame. */
-export const TESSERA_UPLOADS_PER_FRAME = 4;
 
 /** The part of a renderer the cache uses. */
 export interface TesseraUploader {
@@ -23,8 +25,11 @@ export interface TesseraTextureCacheOptions {
   renderer: TesseraUploader | null;
   /** Asks for a render once uploaded textures can be drawn (`requestRender(app)`). */
   requestRender: () => void;
+  /** The budget the cache shares with the other maps of its view, and its rank in it; one of its own when unset. */
+  budget?: { shared: TesseraBudget; rank: TesseraBudgetRank };
+  /** The bytes and pacing of a budget of its own. */
   budgetBytes?: number;
-  uploadsPerFrame?: number;
+  pacer?: UploadPacer;
   /** While true, every tessera that arrived uploads in the next frame: nothing is drawn meanwhile whose frames the uploads would slow. */
   uploadAtOnce?: () => boolean;
 }
@@ -34,6 +39,8 @@ interface Entry {
   bitmap: ImageBitmap;
   bytes: number;
   ready: boolean;
+  /** When it was last used (`TesseraBudget.stamp`). */
+  used: number;
 }
 
 /** A tessera texture's key: the pyramid's identity (its source hash) and the tessera, "hash/level/col/row". */
@@ -42,20 +49,31 @@ export function tesseraTextureKey(pyramidKey: string, tessera: TesseraRef): stri
 }
 
 export class TesseraTextureCache {
-  /** Map order is recency: the first entry is the least recently used. */
   private readonly entries = new Map<string, Entry>();
   private readonly uploads = new Set<string>();
   private readonly pins = new Map<object, ReadonlySet<string>>();
   private readonly listeners = new Set<(key: string) => void>();
-  private readonly budget: number;
-  private readonly uploadsPerFrame: number;
+  private readonly budget: TesseraBudget;
+  private readonly member: TesseraBudgetMember;
+  private readonly leave: () => void;
   private totalBytes = 0;
   private destroyed = false;
 
   constructor(private readonly options: TesseraTextureCacheOptions) {
-    this.budget = options.budgetBytes ?? TESSERA_TEXTURE_BUDGET_BYTES;
-    this.uploadsPerFrame = options.uploadsPerFrame ?? TESSERA_UPLOADS_PER_FRAME;
-    options.ticker.add(this.upload, undefined, UPDATE_PRIORITY.NORMAL);
+    const { ticker, budgetBytes = TESSERA_TEXTURE_BUDGET_BYTES, pacer } = options;
+    this.budget = options.budget?.shared ?? new TesseraBudget({ ticker, budgetBytes, ...(pacer && { pacer }) });
+    this.member = {
+      rank: options.budget?.rank ?? 'main',
+      bytes: () => this.totalBytes,
+      evictable: () => this.evictable(),
+      delete: key => this.delete(key),
+      // Read on every frame: an idle map walks none of its pins.
+      waiting: () => (this.uploads.size === 0 ? [] : [...this.waiting()]),
+      upload: key => this.uploadOne(key),
+      uploadAtOnce: () => this.options.uploadAtOnce?.() ?? false,
+      uploaded: keys => this.uploaded(keys),
+    };
+    this.leave = this.budget.join(this.member);
   }
 
   /** Bytes the cached tesserae take, at four per pixel. */
@@ -87,11 +105,11 @@ export class TesseraTextureCache {
     source.autoGarbageCollect = false;
     const texture = new Texture({ source, frame: new Rectangle(frame.x, frame.y, frame.width, frame.height) });
     const bytes = bitmap.width * bitmap.height * 4;
-    this.entries.set(key, { texture, bitmap, bytes, ready: false });
+    this.entries.set(key, { texture, bitmap, bytes, ready: false, used: this.budget.stamp() });
     this.totalBytes += bytes;
     this.uploads.add(key);
     // Never the tessera just added: whoever asked for it pins it once it is drawn.
-    this.evict(key);
+    this.budget.evict(this.member, key);
     return texture;
   }
 
@@ -108,8 +126,7 @@ export class TesseraTextureCache {
   get(key: string): Texture | null {
     const entry = this.entries.get(key);
     if (!entry) return null;
-    this.entries.delete(key);
-    this.entries.set(key, entry);
+    entry.used = this.budget.stamp();
     return entry.texture;
   }
 
@@ -123,17 +140,17 @@ export class TesseraTextureCache {
 
   /**
    * Replaces the keys `owner` pins: pinned textures (those drawn or kept as fallbacks) are never evicted.
-   * Pinned keys count as just used. Evicts what the budget no longer holds.
+   * Pinned keys count as just used, and upload in the order given. Evicts what the budget no longer holds.
    */
   pin(owner: object, keys: Iterable<string>): void {
     const pinned = new Set(keys);
     this.pins.set(owner, pinned);
     for (const key of pinned) this.get(key);
-    this.evict();
+    this.budget.evict();
   }
 
   unpin(owner: object): void {
-    if (this.pins.delete(owner)) this.evict();
+    if (this.pins.delete(owner)) this.budget.evict();
   }
 
   /** Destroys the texture of `key` and closes its bitmap, pinned or not. */
@@ -153,11 +170,11 @@ export class TesseraTextureCache {
     for (const key of [...this.entries.keys()]) if (key.startsWith(prefix)) this.delete(key);
   }
 
-  /** Releases every texture; the cache takes nothing more afterwards. */
+  /** Releases every texture and leaves the budget; the cache takes nothing more afterwards. */
   destroy(): void {
     if (this.destroyed) return;
     this.destroyed = true;
-    this.options.ticker.remove(this.upload);
+    this.leave();
     for (const key of [...this.entries.keys()]) this.delete(key);
     this.pins.clear();
     this.listeners.clear();
@@ -168,39 +185,42 @@ export class TesseraTextureCache {
     return false;
   }
 
-  private evict(spare?: string): void {
-    if (this.totalBytes <= this.budget) return;
-    for (const key of [...this.entries.keys()]) {
-      if (this.totalBytes <= this.budget) return;
-      if (key !== spare && !this.isPinned(key)) this.delete(key);
+  private *evictable(): Generator<{ key: string; used: number }> {
+    for (const [key, { used }] of this.entries) if (!this.isPinned(key)) yield { key, used };
+  }
+
+  /** The keys waiting for their upload: pinned ones in pin order, then the rest. */
+  private *waiting(): Generator<string> {
+    const seen = new Set<string>();
+    for (const keys of this.pins.values()) {
+      for (const key of keys) {
+        if (!this.uploads.has(key) || seen.has(key)) continue;
+        seen.add(key);
+        yield key;
+      }
+    }
+    for (const key of this.uploads) if (!seen.has(key)) yield key;
+  }
+
+  private uploadOne(key: string): void {
+    this.uploads.delete(key);
+    const entry = this.entries.get(key);
+    if (!entry) return;
+    try {
+      this.options.renderer?.texture.initSource(entry.texture.source);
+      entry.ready = true;
+    } catch (error) {
+      // An error must not reach the ticker, which stops at one; the tessera counts as missing again.
+      console.warn('[TesseraTextureCache] A tessera texture failed to upload:', error);
+      this.delete(key);
     }
   }
 
-  private readonly upload = (): void => {
-    if (this.uploads.size === 0) return;
-    const done: string[] = [];
-    const cap = this.options.uploadAtOnce?.() ? Infinity : this.uploadsPerFrame;
-    for (const key of this.uploads) {
-      if (done.length >= cap) break;
-      done.push(key);
-    }
-    for (const key of done) {
-      this.uploads.delete(key);
-      const entry = this.entries.get(key);
-      if (!entry) continue;
-      try {
-        this.options.renderer?.texture.initSource(entry.texture.source);
-        entry.ready = true;
-      } catch (error) {
-        // An error must not reach the ticker, which stops at one; the tessera counts as missing again.
-        console.warn('[TesseraTextureCache] A tessera texture failed to upload:', error);
-        this.delete(key);
-      }
-    }
+  private uploaded(keys: string[]): void {
     this.options.requestRender();
-    for (const key of done) {
+    for (const key of keys) {
       if (!this.isReady(key)) continue;
       for (const listener of this.listeners) listener(key);
     }
-  };
+  }
 }

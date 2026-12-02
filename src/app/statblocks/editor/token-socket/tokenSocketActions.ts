@@ -18,6 +18,7 @@ import type { PaneEditController } from '../statblock-pane/paneEditContext';
 import { fieldPatches } from '../statblock-pane/valuePatches';
 import type { CardToken } from './useNoteTokens';
 import { isVaultImage } from '../../../utils/vaultImage';
+import { artSrc as shownArtSrc } from '../../../services/artStills';
 import { t } from '../../../i18n';
 
 /** The key Fantasy Statblocks reads the art from, which the link service writes. */
@@ -32,7 +33,7 @@ export function artSrc(pane: PaneEditController, field: TemplateField): string {
 export function isTheArt(app: App, token: CardToken, art: string): boolean {
   if (!art || !token.imagePath) return false;
   const file = app.vault.getAbstractFileByPath(token.imagePath);
-  return file instanceof TFile && app.vault.getResourcePath(file) === art;
+  return file instanceof TFile && shownArtSrc(app, file) === art;
 }
 
 /** The vault image the note's art names, which a token can be made from; null for none or a web address. */

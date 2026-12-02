@@ -26,7 +26,7 @@ function Harness({ initial, grid = DEFAULT_GRID_DEFAULTS, senses: initialSenses 
   const [senses, setSenses] = useState(initialSenses);
   return (
     <>
-      <VisionTab gridDefaults={grid} vision={vision} onChange={setVision} senses={senses} onSensesChange={setSenses} />
+      <VisionTab gridDefaults={grid} vision={vision} onChange={setVision} senses={senses} systemSenses={dnd5e} onSensesChange={setSenses} />
       <output data-testid="vision">{JSON.stringify(vision ?? null)}</output>
       <output data-testid="senses">{JSON.stringify(senses)}</output>
     </>
@@ -80,7 +80,7 @@ describe('VisionTab: what new tokens start with', () => {
     const grid = DEFAULT_GRID_DEFAULTS;
     const changes: Array<TokenVisionDefaults | undefined> = [];
     const tab = (vision: TokenVisionDefaults | undefined): React.ReactElement => (
-      <VisionTab gridDefaults={grid} vision={vision} onChange={(v) => changes.push(v)} senses={dnd5e} onSensesChange={() => undefined} />
+      <VisionTab gridDefaults={grid} vision={vision} onChange={(v) => changes.push(v)} senses={dnd5e} systemSenses={dnd5e} onSensesChange={() => undefined} />
     );
     const { rerender } = render(tab(undefined));
     rerender(tab({ range: 30, senses: [{ id: darkvision.id, range: 60 }] }));
@@ -99,11 +99,31 @@ describe('VisionTab: what new tokens start with', () => {
 });
 
 describe('VisionTab: the senses of the game system', () => {
-  it('lists the senses Atlas ships read-only, each with what it does', () => {
+  it('lists the senses Atlas ships, each with what it does and a way to remove it but none to edit it', () => {
     render(<Harness />);
     const items = within(definitions()).getAllByRole('listitem');
-    expect(items.map((item) => item.textContent)).toEqual(dnd5e.map((sense) => `${sense.name}${sense.description}`));
-    expect(within(definitions()).queryByRole('button')).toBeNull();
+    expect(items.map((item) => item.textContent)).toEqual(dnd5e.map((sense) => `${sense.name}${sense.description}Delete ${sense.name}`));
+    expect(within(definitions()).queryByRole('button', { name: /^Edit / })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Restore removed senses' })).toBeNull();
+    expect(savedSenses()).toEqual(dnd5e);
+  });
+
+  it('removes a sense of the game system, also from what new tokens start with, and restores it', () => {
+    render(<Harness senses={[...dnd5e, witchSight]} initial={{ senses: [{ id: darkvision.id, range: 60 }] }} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Darkvision' }));
+    expect(savedSenses()).toEqual([...dnd5e.filter((sense) => sense.id !== darkvision.id), witchSight]);
+    expect(saved()).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Restore removed senses' }));
+    expect(savedSenses()).toEqual([...dnd5e, witchSight]);
+    expect(screen.queryByRole('button', { name: 'Restore removed senses' })).toBeNull();
+  });
+
+  it('lets the GM remove every sense of the game system', () => {
+    render(<Harness />);
+    for (const sense of dnd5e) fireEvent.click(screen.getByRole('button', { name: `Delete ${sense.name}` }));
+    expect(savedSenses()).toEqual([]);
+    expect(within(definitions()).queryAllByRole('listitem')).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Restore removed senses' }));
     expect(savedSenses()).toEqual(dnd5e);
   });
 

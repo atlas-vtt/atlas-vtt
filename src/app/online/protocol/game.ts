@@ -6,11 +6,12 @@ import { parseBump, parseDoorAnswer, parseDoorAsk, type DoorAnswer, type PlayerB
 import { isDeltaOf, parseDelta, parseSeq, type DeltaMessage, type DeltaOf } from './delta.ts';
 import { parseFloor, type SharedFloor } from './floor.ts';
 import { parseGmScreenWire, type SealedFrame, type SealOpen } from './gmScreenWire.ts';
-import type { SharedFog, SharedFogEdge } from './fog.ts';
+import type { SharedFog, SharedFogEdge, SharedFogLook } from './fog.ts';
 import { parseImageMessage, type ImageMessage } from './image.ts';
 import type { SharedInitiative } from './initiative.ts';
 import type { SharedLightingScene, SharedSight } from './lighting.ts';
 import type { SharedLiquid } from './liquids.ts';
+import type { SharedWeather } from './weather.ts';
 import type { LiveMessage } from './live.ts';
 import type { LogMessage, PlayerLogMessage } from './log.ts';
 import { isPlayerLogType, parseLogMessage, parsePlayerLog } from './logParse.ts';
@@ -79,9 +80,10 @@ export type GmMessage =
   | AssetProgress
   /**
    * The committed fog of the scene `scene`; `seq` numbers it for the deltas that follow. `edge` is
-   * how the GM's fog edge looks; added later: without it the fog's edge is hard.
+   * how the GM's fog edge looks; added later: without it the fog's edge is hard. `look` is the picture
+   * the fog shows where it covers; added later: without it the fog is plain.
    */
-  | { readonly t: 'fog'; readonly scene: string; readonly seq?: number; readonly fog: SharedFog; readonly edge?: SharedFogEdge }
+  | { readonly t: 'fog'; readonly scene: string; readonly seq?: number; readonly fog: SharedFog; readonly edge?: SharedFogEdge; readonly look?: SharedFogLook }
   | ({ readonly t: 'lighting'; readonly scene: string } & SharedLightingScene)
   | ({ readonly t: 'sight'; readonly scene: string; readonly seq?: number } & SharedSight)
   /** The change from the last `tokens`, `sight` or `fog` message to the next. */
@@ -104,6 +106,8 @@ export type GmMessage =
   | { readonly t: 'part'; readonly id: string; readonly index: number; readonly count: number; readonly data: string }
   /** The water, lava and acid that move on the map of scene `scene`, in drawing order. Added later: an older page shows the still map. */
   | { readonly t: 'liquids'; readonly scene: string; readonly liquids: readonly SharedLiquid[] }
+  /** The weather over scene `scene`, null for none. Added later: an older page shows none. */
+  | { readonly t: 'weather'; readonly scene: string; readonly weather: SharedWeather | null }
   /** The grid as the players' picture draws it in scene `scene`; null when it shows none. */
   | { readonly t: 'grid'; readonly scene: string; readonly grid: SharedGrid | null }
   /** The badges of the doors the players see now (a lit scene only). */

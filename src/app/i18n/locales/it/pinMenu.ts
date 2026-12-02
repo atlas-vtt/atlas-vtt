@@ -3,7 +3,7 @@ import type { Translation } from '../../types';
 export const pinMenu = {
   "pinMenu.open": "Apri nota",
   "pinMenu.edit": "Modifica segnaposto",
-  "pinMenu.readable": "Mostra ai giocatori",
+  "pinMenu.readable": "Rivela ai giocatori",
   "pinMenu.rollEncounter": "Tira incontro",
   "pinMenu.showName": "Mostra nome",
   "pinMenu.rename": "Rinomina…",

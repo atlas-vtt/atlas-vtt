@@ -7,16 +7,23 @@ import { levelBackground } from '../../../levels/levelEdits';
 import { firstLevelId, resolveLevel } from '../../../levels/sceneLevels';
 import type { Asset } from '../../../services/AssetService';
 import { mapThumbnailPath } from '../../../utils/dataFileMigration';
+import { artSrc, whenArtSrc } from '../../../services/artStills';
 
 /** A scene's thumbnail as a vault resource URL, or null when it has none yet. */
 export function sceneThumbnailUrl(app: App, mapPath: string): string | null {
   return resourceUrl(app, mapThumbnailPath(mapPath));
 }
 
-/** A vault file as a resource URL, or null when there is no such file. */
+/** A vault file as an image's address (a video's first frame once taken, `artSrc`), or null when there is no such file. */
 export function resourceUrl(app: App, path: string | undefined): string | null {
   const file = path ? app.vault.getAbstractFileByPath(path) : null;
-  return file instanceof TFile ? app.vault.getResourcePath(file) : null;
+  return file instanceof TFile ? artSrc(app, file) : null;
+}
+
+/** `resourceUrl`, waiting for a video's first frame. */
+export function whenResourceUrl(app: App, path: string | undefined): Promise<string | null> {
+  const file = path ? app.vault.getAbstractFileByPath(path) : null;
+  return file instanceof TFile ? whenArtSrc(app, file) : Promise.resolve(null);
 }
 
 /** A map or scene of any collection a campaign may take as its world map. */

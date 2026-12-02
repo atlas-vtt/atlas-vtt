@@ -16,6 +16,12 @@ const HALO = 5;
 /** Room between the badge and its name, in screen pixels. */
 const NAME_GAP = 3;
 
+/** The name's scale and the top of its place under the badge, in the pin group's units, at `perScreenPixel` of them a screen pixel. */
+function placement(perScreenPixel: number): { scale: number; top: number } {
+  // The group's units are screen pixels only while the badges keep their size, so scale by the group's own
+  return { scale: (NAME_PX / DRAWN_PX) * perScreenPixel, top: pinSize.badgeRadius + NAME_GAP * perScreenPixel };
+}
+
 /**
  * A pin's name under its badge, the way a map labels a place: text in the theme's ink with a halo
  * of the badge's colour, no box. It keeps one size on screen whatever size the badge has
@@ -52,20 +58,29 @@ export class PinNameLabel {
     this.drawn = key;
     if (this.text.style.fill !== ink) this.text.style.fill = ink;
     this.text.style.stroke = { color: background, width: HALO, join: 'round' };
-    // The group's units are screen pixels only while the badges keep their size, so scale by the group's own
-    this.view.scale.set((NAME_PX / DRAWN_PX) * perScreenPixel);
-    this.view.position.set(0, pinSize.badgeRadius + NAME_GAP * perScreenPixel);
+    const { scale, top } = placement(perScreenPixel);
+    this.view.scale.set(scale);
+    this.view.position.set(0, top);
   }
 
-  /** The name's box in the pin group's units, around the badge's centre; for the overlap of names. */
-  box(): Box {
+  /** How far the name reaches from its pin's point on screen at most, in CSS pixels: below the badge, and to either side. */
+  screenReach(): number {
+    const toScreen = NAME_PX / DRAWN_PX;
+    return Math.max((this.text.width / 2) * toScreen, pinSize.badgeRadius + NAME_GAP + this.text.height * toScreen);
+  }
+
+  /**
+   * The name's box in the pin group's units, around the badge's centre, as `draw` with the same arguments
+   * places it, without drawing it; for the overlap of names.
+   */
+  box(pinScale: number, zoom: number): Box {
     const bounds = this.text.getLocalBounds();
-    const scale = this.view.scale.x;
+    const { scale, top } = placement(1 / (pinScale * zoom));
     return {
-      left: this.view.x + bounds.minX * scale,
-      top: this.view.y + bounds.minY * scale,
-      right: this.view.x + bounds.maxX * scale,
-      bottom: this.view.y + bounds.maxY * scale,
+      left: bounds.minX * scale,
+      top: top + bounds.minY * scale,
+      right: bounds.maxX * scale,
+      bottom: top + bounds.maxY * scale,
     };
   }
 }

@@ -12,6 +12,12 @@
   padding-top: $spacing-l;
 }
 
+// Adding a sense, and bringing back the system's removed ones once there are any.
+.atlas-csm-senses__buttons {
+  @include atlas-flex-row;
+  flex-wrap: wrap;
+}
+
 .atlas-csm-senses__title {
   margin: 0;
   font-size: $font-ui-small;
@@ -55,7 +61,7 @@ $name-width: 128px;
   color: var(--text-error);
 }
 
-// A sense of the collection's own has its buttons at the end of its row.
+// Each sense has its buttons at the end of its row.
 .atlas-csm-sense__actions {
   display: flex;
   align-self: start;

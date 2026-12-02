@@ -7,12 +7,7 @@ import { SettingsService } from '../services/SettingsService';
  * settings tab. All are off until then, and the choice is stored in Atlas' settings
  * (`AtlasSettings.experimental`) under the feature's id, so never rename one.
  */
-export const EXPERIMENTAL_FEATURES = [
-  {
-    id: 'statblockEditor',
-    label: t('experimental.statblockEditor'),
-    hint: t('experimental.statblockEditorHint'),
-  },
+export const EXPERIMENTAL_SWITCHES = [
   {
     id: 'onlinePlay',
     label: t('experimental.onlinePlay'),
@@ -25,9 +20,16 @@ export const EXPERIMENTAL_FEATURES = [
   },
 ] as const;
 
-export type ExperimentalFeatureId = (typeof EXPERIMENTAL_FEATURES)[number]['id'];
+export type ExperimentalFeatureId = (typeof EXPERIMENTAL_SWITCHES)[number]['id'];
+
+/**
+ * Every id a switch was stored under: the switches', and `statblockEditor`, whose feature
+ * (statblock templates) is no longer experimental. A GM's `data.json` may still hold that
+ * switch; nothing reads it, and no other feature may take the id.
+ */
+export const EXPERIMENTAL_FEATURES: readonly { id: string }[] = [{ id: 'statblockEditor' }, ...EXPERIMENTAL_SWITCHES];
 
 /** Whether the GM switched the feature on; off wherever Atlas' settings cannot be reached. */
 export function experimentalFeatureOn(app: App | undefined, id: ExperimentalFeatureId): boolean {
-  return SettingsService.forApp(app)?.isExperimentalOn(id) ?? false;
+  return SettingsService.forApp(app)?.get('experimental')[id] === true;
 }

@@ -1,14 +1,20 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TextureCache, type TextureCacheOptions } from '../../src/app/pixi/token-renderer/TextureCache';
+import type { App } from 'obsidian';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
 import { stubJsdomGraphics } from '../mocks/jsdomGraphics';
 
 const GOBLIN = 'tokens/goblin.png';
 const ORC = 'tokens/orc.png';
 
+function createVault(options?: TextureCacheOptions): { cache: TextureCache; vault: App['vault'] } {
+  const { app } = createInMemoryApp({ files: { [GOBLIN]: 'goblin-bytes', [ORC]: 'orc-bytes' } });
+  return { cache: new TextureCache(app, options), vault: app.vault };
+}
+
 function createCache(options?: TextureCacheOptions): TextureCache {
-  return new TextureCache(createInMemoryApp({ files: { [GOBLIN]: 'goblin-bytes', [ORC]: 'orc-bytes' } }).app, options);
+  return createVault(options).cache;
 }
 
 describe('TextureCache holds', () => {
@@ -21,15 +27,15 @@ describe('TextureCache holds', () => {
   it('shares one texture between every hold on an image', async () => {
     const cache = createCache();
 
-    const first = await cache.acquire(GOBLIN);
-    const second = await cache.acquire(GOBLIN);
+    const first = await cache.hold(GOBLIN).texture;
+    const second = await cache.hold(GOBLIN).texture;
 
     expect(second).toBe(first);
   });
 
   it('never destroys held art, even when the scene does not list it', async () => {
     const cache = createCache();
-    const goblin = await cache.acquire(GOBLIN);
+    const goblin = await cache.hold(GOBLIN).texture;
 
     cache.evictUnused([]);
 
@@ -39,18 +45,19 @@ describe('TextureCache holds', () => {
 
   it('destroys art once its last hold is dropped, unless the scene keeps it', async () => {
     const cache = createCache();
-    const goblin = await cache.acquire(GOBLIN);
-    const orc = await cache.acquire(ORC);
-    await cache.acquire(ORC);
+    const goblinHold = cache.hold(GOBLIN);
+    const goblin = await goblinHold.texture;
+    const orcHolds = [cache.hold(ORC), cache.hold(ORC)];
+    const orc = await orcHolds[0]!.texture;
 
-    cache.release(GOBLIN);
-    cache.release(ORC);
+    goblinHold.release();
+    orcHolds[0]!.release();
     cache.evictUnused([]);
 
     expect(goblin.destroyed).toBe(true);
     expect(orc.destroyed).toBe(false);
 
-    cache.release(ORC);
+    orcHolds[1]!.release();
     cache.evictUnused([ORC]);
     expect(orc.destroyed).toBe(false);
 
@@ -58,10 +65,26 @@ describe('TextureCache holds', () => {
     expect(orc.destroyed).toBe(true);
   });
 
+  it('counts a hold released twice once', async () => {
+    const cache = createCache();
+    const first = cache.hold(GOBLIN);
+    const second = cache.hold(GOBLIN);
+    const goblin = await first.texture;
+
+    first.release();
+    first.release();
+    cache.evictUnused([]);
+
+    expect(goblin.destroyed).toBe(false);
+    second.release();
+    cache.evictUnused([]);
+    expect(goblin.destroyed).toBe(true);
+  });
+
   it('holds art from the moment it is requested, so an eviction during the load cannot destroy it', async () => {
     const cache = createCache();
 
-    const loading = cache.acquire(GOBLIN);
+    const loading = cache.hold(GOBLIN).texture;
     cache.evictUnused([]);
     const goblin = await loading;
     cache.evictUnused([]);
@@ -69,13 +92,24 @@ describe('TextureCache holds', () => {
     expect(goblin.destroyed).toBe(false);
   });
 
+  it('reads a file once for every hold that asks while it loads', async () => {
+    const { cache, vault } = createVault();
+    const reads = vi.spyOn(vault, 'readBinary');
+
+    const textures = await Promise.all([cache.hold(GOBLIN).texture, cache.hold(GOBLIN).texture, cache.hold(GOBLIN).texture]);
+
+    expect(new Set(textures).size).toBe(1);
+    expect(reads).toHaveBeenCalledTimes(1);
+  });
+
   it('decodes an image again after its art was evicted', async () => {
     const cache = createCache();
-    const before = await cache.acquire(GOBLIN);
-    cache.release(GOBLIN);
+    const hold = cache.hold(GOBLIN);
+    const before = await hold.texture;
+    hold.release();
     cache.evictUnused([]);
 
-    const after = await cache.acquire(GOBLIN);
+    const after = await cache.hold(GOBLIN).texture;
 
     expect(after).not.toBe(before);
     expect(after.destroyed).toBe(false);
@@ -83,12 +117,12 @@ describe('TextureCache holds', () => {
 
   it('reloads changed art into a new texture that every holder gets before the old one is destroyed', async () => {
     const cache = createCache();
-    const before = await cache.acquire(GOBLIN);
+    const before = await cache.hold(GOBLIN).texture;
     const shown: unknown[] = [];
 
     expect(await cache.reload(GOBLIN, (texture) => shown.push(texture))).toBe(true);
 
-    const after = await cache.acquire(GOBLIN);
+    const after = await cache.hold(GOBLIN).texture;
     expect(shown).toEqual([after]);
     expect(after).not.toBe(before);
     expect(before.destroyed).toBe(true);
@@ -101,32 +135,29 @@ describe('TextureCache holds', () => {
   });
 
   it('keeps the newest content when a file changes twice before the first reload finished', async () => {
-    const cache = createCache();
-    await cache.acquire(GOBLIN);
-    type Decode = (file: unknown) => Promise<HTMLCanvasElement>;
-    const decodes: Array<(canvas: HTMLCanvasElement) => void> = [];
-    vi.spyOn(cache as unknown as { decodeVaultImage: Decode }, 'decodeVaultImage')
-      .mockImplementation(() => new Promise((resolve) => decodes.push(resolve)));
+    const { cache, vault } = createVault();
+    await cache.hold(GOBLIN).texture;
+    const reads: Array<(bytes: ArrayBuffer) => void> = [];
+    vi.spyOn(vault, 'readBinary').mockImplementation(() => new Promise((resolve) => reads.push(resolve)));
     const shown: unknown[] = [];
     const older = cache.reload(GOBLIN, (texture) => shown.push(texture));
     const newer = cache.reload(GOBLIN, (texture) => shown.push(texture));
-    await vi.waitFor(() => expect(decodes).toHaveLength(2));
+    await vi.waitFor(() => expect(reads).toHaveLength(2));
 
-    decodes[0]!(document.createElement('canvas'));
+    reads[0]!(new ArrayBuffer(8));
     expect(await older).toBe(false);
-    decodes[1]!(document.createElement('canvas'));
+    reads[1]!(new ArrayBuffer(8));
     expect(await newer).toBe(true);
-    expect(shown).toEqual([await cache.acquire(GOBLIN)]);
+    expect(shown).toEqual([await cache.hold(GOBLIN).texture]);
   });
 
-  it('keeps the current art when the changed file cannot be decoded', async () => {
-    const cache = createCache();
-    const before = await cache.acquire(GOBLIN);
+  it('keeps the current art when the changed file cannot be read', async () => {
+    const { cache, vault } = createVault();
+    const before = await cache.hold(GOBLIN).texture;
     vi.spyOn(console, 'warn').mockImplementation(() => {});
-    vi.spyOn(cache as unknown as { decodeVaultImage: () => Promise<never> }, 'decodeVaultImage')
-      .mockRejectedValue(new Error('The source image could not be decoded.'));
+    vi.spyOn(vault, 'readBinary').mockRejectedValue(new Error('The file is being written.'));
     expect(await cache.reload(GOBLIN, () => undefined)).toBe(false);
-    expect(await cache.acquire(GOBLIN)).toBe(before);
+    expect(await cache.hold(GOBLIN).texture).toBe(before);
     expect(before.destroyed).toBe(false);
   });
 });
@@ -140,23 +171,26 @@ describe('TextureCache GPU lifetime', () => {
 
   it('keeps held art out of PIXI\'s garbage collection and lets it go once no token holds it', async () => {
     const cache = createCache({ idleArtOnGpu: false });
-    const goblin = await cache.acquire(GOBLIN);
-    await cache.acquire(GOBLIN);
+    const first = cache.hold(GOBLIN);
+    const second = cache.hold(GOBLIN);
+    const goblin = await first.texture;
+    await second.texture;
     expect(goblin.source.autoGarbageCollect).toBe(false);
 
-    cache.release(GOBLIN);
+    first.release();
     expect(goblin.source.autoGarbageCollect).toBe(false);
-    cache.release(GOBLIN);
+    second.release();
     expect(goblin.source.autoGarbageCollect).toBe(true);
 
-    await cache.acquire(GOBLIN);
+    await cache.hold(GOBLIN).texture;
     expect(goblin.source.autoGarbageCollect).toBe(false);
   });
 
   it('keeps art no token holds on the GPU until it is evicted where the device keeps idle art', async () => {
     const cache = createCache({ idleArtOnGpu: true });
-    const goblin = await cache.acquire(GOBLIN);
-    cache.release(GOBLIN);
+    const hold = cache.hold(GOBLIN);
+    const goblin = await hold.texture;
+    hold.release();
     expect(goblin.source.autoGarbageCollect).toBe(false);
 
     cache.evictUnused([]);
@@ -165,7 +199,7 @@ describe('TextureCache GPU lifetime', () => {
 
   it('gives reloaded art the lifetime of the art it replaces', async () => {
     const cache = createCache({ idleArtOnGpu: false });
-    await cache.acquire(GOBLIN);
+    await cache.hold(GOBLIN).texture;
     let shown: { source: { autoGarbageCollect: boolean } } | null = null;
     await cache.reload(GOBLIN, (texture) => { shown = texture; });
     expect(shown!.source.autoGarbageCollect).toBe(false);

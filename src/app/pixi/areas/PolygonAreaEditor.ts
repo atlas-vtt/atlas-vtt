@@ -18,6 +18,8 @@ export interface AreaToolPointer {
   pointerUp(): void;
   doubleClick(): void;
   cursorAt(point: Point): string;
+  /** An area is being drawn or a corner dragged. */
+  busy(): boolean;
 }
 
 /** How the editor reads and writes one kind of area in the view's store. */
@@ -98,6 +100,10 @@ export class PolygonAreaEditor<Area extends PolygonArea> implements AreaToolPoin
   /** An area is being drawn. */
   get drawing(): boolean {
     return this.draft.length > 0;
+  }
+
+  busy(): boolean {
+    return this.drawing || this.drag !== null;
   }
 
   protected get shown(): boolean {

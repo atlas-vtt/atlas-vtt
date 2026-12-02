@@ -12,6 +12,7 @@ import type { TokenEntity } from '../../types';
 import type { FogOperation } from '../../types/fogTypes';
 import type { WallSegment } from '../../types/wallTypes';
 import type { LightEmission } from '../../types/lightingTypes';
+import { findSense } from '../../gameSystems/senseRules';
 import { tokenEffects, type SightRules } from '../../vision/sightRules';
 import { tokenSenses } from '../../vision/tokenSenses';
 import { wallList } from '../../vision/wallList';
@@ -22,6 +23,7 @@ import { GM_SIGHT_POLICY, sceneHasVision, sightPolicyFor, type SightPolicy } fro
 import { mapTokens } from '../../tokens/offMap';
 import { isAura, measureList } from '../../measure/keptMeasures';
 import { measureLightKey, measureLights } from '../../measure/measureLights';
+import { hiddenFromPlayers } from '../../perception/framePerception';
 
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 
@@ -79,11 +81,16 @@ export function sharedLightingScene(state: SceneState, rules: SightRules, measur
   };
 }
 
-/** How a vision token perceives, as the GM's sight works it out (`sightSources`). */
+/**
+ * How a vision token perceives, as the GM's sight works it out (`sightSources`). Its senses go out only where the
+ * GM's rules know them: the players' page reads the sense list without its game system, so it would take a sense
+ * the GM removed from it for the generic one of that id.
+ */
 function sharedVision(token: TokenEntity & { vision: NonNullable<TokenEntity['vision']> }, rules: SightRules): SharedVision {
-  const how = rules.visionOf?.(token) ?? { senses: tokenSenses(token.vision, rules.definitions), ...(token.vision.range !== undefined && { sightRange: token.vision.range }) };
+  const how = rules.visionOf?.(token) ?? { senses: tokenSenses(token.vision, rules), ...(token.vision.range !== undefined && { sightRange: token.vision.range }) };
+  const known = how.senses.filter((sense) => findSense(rules.definitions, sense.id, rules.system));
   return {
-    senses: how.senses.map(({ id, range }) => ({ id, ...(finite(range) && { range }) })),
+    senses: known.map(({ id, range }) => ({ id, ...(finite(range) && { range }) })),
     ...(finite(token.vision.angle) && { angle: token.vision.angle }),
     ...(finite(how.sightRange) && { sightRange: how.sightRange }),
     ...(how.pending === true && { pending: true as const }),
@@ -118,7 +125,7 @@ const SEES_NOTHING: SharedVision = Object.freeze({ senses: [], sightRange: 0 });
  * vision, light and blindness only.
  */
 function sightToken(token: TokenEntity, inputs: SightInputs, policy: SightPolicy): SightToken | null {
-  if (token.isHidden === true || !finite(token.x) || !finite(token.y)) return null;
+  if (hiddenFromPlayers(token) || !finite(token.x) || !finite(token.y)) return null;
   const seen = inputs.shown.has(token.id);
   const vision = policy.givesSight(token) ? token.vision : undefined;
   const light = readEmission(token.light);
@@ -161,9 +168,12 @@ function sharedMeasureLights(inputs: SightInputs, sent: ReadonlySet<string>): Sh
   const measures = measureList(levelObjects(state).measures);
   if (!measurement || !measures.some((measure) => measure.light !== undefined)) return [];
   const held = heldForSight(state);
-  const places = Object.fromEntries(Object.values(mapTokens(levelObjects(state))).filter((token) => token.isHidden !== true).map((token) => [token.id, { ...token, ...held[token.id] }]));
+  const tokens = mapTokens(levelObjects(state));
+  // Every token places the areas that follow it, a hidden one too: an area grouped with it keeps its light, and that light waits for the drop as the GM's does.
+  const places = Object.fromEntries(Object.values(tokens).map((token) => [token.id, { ...token, ...held[token.id] }]));
+  const lit = measures.filter((measure) => !(isAura(measure) && hiddenFromPlayers(tokens[measure.follows])));
   const bearers = new Map(measures.flatMap((measure): [string, string][] => (isAura(measure) && sent.has(measure.follows) ? [[measureLightKey(measure.id), measure.follows]] : [])));
-  return measureLights({ measures, scale: unitScaleOf(measurement, state.grid), coneAngle: measurement.coneAngle }, places).map((light) => {
+  return measureLights({ measures: lit, scale: unitScaleOf(measurement, state.grid), coneAngle: measurement.coneAngle }, places).map((light) => {
     const bearer = bearers.get(light.key);
     return {
       id: inputs.lightAlias(light.key), x: light.x, y: light.y, emission: sharedEmission(light.emission), ...(finite(light.rotation) && { rotation: light.rotation }),

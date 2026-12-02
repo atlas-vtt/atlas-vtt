@@ -15,7 +15,8 @@ void main() {
  * A light's falloff, as both pictures draw it: what `lightMapFragment` describes, for a point at
  * `d` world pixels from the flame (an area light: from its outline). `lightAt` gives the light
  * there before what blocks it (x) and how much brighter it would be at its bright level (y);
- * `inCone` the share a beam leaves it (`uCone`, `uEdge`, never under a texel `uTexel` of the map).
+ * `inCone` the share a beam leaves it (`uCone`, `uEdge`, never under a texel `uTexel` of the map,
+ * and `uInner`, half the width of its full brightness).
  */
 export const LIGHT_FALLOFF_GLSL = `
 uniform vec2 uLight;
@@ -30,6 +31,7 @@ uniform float uHaloSize;
 uniform float uTexel;
 uniform vec4 uCone;
 uniform float uEdge;
+uniform float uInner;
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 ${FADE_GLSL}
 // The width of the beam's soft edge at d from the light (beamEdge).
@@ -42,6 +44,8 @@ float inCone(vec2 v, float d) {
   // How far inside the cone's nearer side: across it, or as far as the light where the side lies behind it.
   float across = inside <= 0.0 ? 0.0 : (inside < 1.5708 ? d * sin(inside) : d);
   float beam = fadeOf(across / edgeAt(d));
+  // Past its inner angle the beam fades by the angle towards its sides (innerShare), never more sharply than its edge.
+  if (uInner < uCone.z) beam = min(beam, fadeOf(inside / (uCone.z - uInner)));
   float own = fadeOf((uCone.w - d) / edgeAt(uCone.w));
   return max(beam, own);
 }
@@ -76,6 +80,8 @@ vec2 lightAt(float d) {
 // within its own space, and fades towards the cone's sides as towards its dim radius, to
 // nothing on them: over its edge inside the cone, `uEdge` world pixels, or `BEAM_EDGE` of the
 // beam's half-width at that distance where that is less, though never under a texel (`beamEdge`).
+// A beam with an inner angle (`uInner` below half its angle) fades from there to its sides by the
+// angle, and where its edge fades more the edge holds: it only ever takes light away inside the cone.
 // Its own space fades to nothing at its radius over the edge it has there. The tile knows nothing
 // of the cone, so turning a light traces nothing.
 // An area light (`uIsArea`) counts every distance from its outline instead of from its middle:

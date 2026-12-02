@@ -12,7 +12,6 @@ import { AssetService } from '../../../../src/app/services/AssetService';
 import { TokenStatblockLinkService } from '../../../../src/app/services/TokenStatblockLinkService';
 import { TemplateLibrary } from '../../../../src/app/statblocks/library/TemplateLibrary';
 import { NoteFieldWriter } from '../../../../src/app/statblocks/notes/NoteFieldWriter';
-import { withStatblockEditor } from '../../../mocks/experimentalFeatures';
 import { stubLayout } from '../../../mocks/jsdomLayout';
 import { noteHarness, type NoteHarness } from '../notes/noteHarness';
 
@@ -99,13 +98,7 @@ describe('the token creator\'s Statblocks row (M6)', () => {
     fake.save.mockReset();
   });
 
-  it('is absent while the statblock editor is off', () => {
-    open();
-    expect(screen.queryByText('Statblocks')).toBeNull();
-  });
-
   it('gives each saved token a statblock of the chosen role', async () => {
-    withStatblockEditor(app());
     fake.save.mockImplementation(async (options: { onTokensSaved?: (tokens: SavedToken[]) => void }) => {
       options.onTokensSaved?.([{ name: 'Wolf', imagePath: 'atlas-vtt/assets/wolf.webp' }]);
       return 1;

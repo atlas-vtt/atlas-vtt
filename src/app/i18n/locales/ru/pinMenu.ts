@@ -3,7 +3,7 @@ import type { Translation } from '../../types';
 export const pinMenu: Translation = {
   'pinMenu.open': 'Открыть заметку',
   'pinMenu.edit': 'Изменить пин',
-  'pinMenu.readable': 'Показать игрокам',
+  'pinMenu.readable': 'Открыть игрокам',
   'pinMenu.showName': 'Показывать название',
   'pinMenu.rename': 'Переименовать…',
   'pinMenu.renameTitle': 'Название пина',

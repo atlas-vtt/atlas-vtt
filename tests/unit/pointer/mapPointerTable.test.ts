@@ -88,7 +88,7 @@ describe('where a menu opens', () => {
     ['a door badge\'s', 'select', ({ pointer }, open) => pointer.attach('doors', { click: () => false, pressActsAt: () => false, menuHitTest: () => 'door-1', openMenu: (_id, sx, sy) => open(sx, sy) })],
     ['the lighting tool\'s', 'wall', ({ pointer }, open) => pointer.attach('walls', {
       pointerDown: () => false, pointerMove: () => undefined, pointerUp: () => undefined, pointerCancel: () => undefined, doubleClick: () => undefined,
-      menuAt: () => true, openMenu: (_x, _y, sx, sy) => open(sx, sy), cursorAt: () => 'crosshair',
+      menuAt: () => true, openMenu: (_x, _y, sx, sy) => open(sx, sy), cursorAt: () => 'crosshair', busy: () => false,
     })],
     ['a map feature\'s', 'select', ({ pointer }, open) => pointer.attach('mapFeatures', { hover: () => undefined, leave: () => undefined, hitTest: () => 'feature-1', openContextMenu: (_id, sx, sy) => open(sx, sy) })],
     ['the fog\'s', 'move', ({ pointer }, open) => pointer.attach('fog', { menuAt: () => true, openMenu: (_x, _y, sx, sy) => open(sx, sy) })],

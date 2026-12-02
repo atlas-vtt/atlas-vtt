@@ -1,7 +1,7 @@
 import { LogState, type LogActions, type Portrait, type RollFace } from '../../tableLog/index.ts';
 import { GM_AUTHOR, type ChatRefusal, type LogSpeaker, type RollEntry } from '../../protocol/index.ts';
 import type { WorkspaceLeaf } from 'obsidian';
-import { sceneStoreOf } from '../atlasView.ts';
+import { sceneStoreOf } from '../mapViewOf.ts';
 import type { OnlineTable } from '../OnlineTable.ts';
 import { faceOf, seesWhole, viewOf, type GmLogEntry } from './logEntries.ts';
 import { gmSpeakerList } from './gmSpeakers.ts';
@@ -10,7 +10,7 @@ import { TableLogMount } from './TableLogMount.ts';
 /** What the mounts read of the GM's side of online play. */
 export interface LogMountsDeps {
   table(): OnlineTable | null;
-  /** A vault image as a URL the panel can show. */
+  /** Where the panel shows a vault image or a token's art from: a video's first frame, empty until it is taken. */
   imageSrc(path: string): string;
   /** The table's log opened on a view: that view's control makes way. */
   opened(leaf: WorkspaceLeaf): void;
@@ -54,7 +54,7 @@ export class LogMounts {
   private table: OnlineTable | null = null;
   private state: LogState | null = null;
   private mount: { readonly leaf: WorkspaceLeaf; readonly view: object; readonly on: TableLogMount } | null = null;
-  private readonly speakers: ReturnType<typeof gmSpeakerList>;
+  private speakers: ReturnType<typeof gmSpeakerList>;
 
   constructor(deps: LogMountsDeps) {
     this.deps = deps;
@@ -96,6 +96,12 @@ export class LogMounts {
       opened: () => this.deps.opened(leaf),
     });
     this.mount = { leaf, view: leaf.view, on };
+  }
+
+  /** A token's art shows another picture than its path says (a video's first frame was taken): the speakers are listed and the panel drawn again. */
+  artChanged(): void {
+    this.speakers = gmSpeakerList((path) => this.deps.imageSrc(path));
+    this.refresh();
   }
 
   /** The table went offline or came back: the panel says whether what is typed is sent. */

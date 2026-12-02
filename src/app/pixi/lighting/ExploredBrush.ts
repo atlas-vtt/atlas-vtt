@@ -84,6 +84,11 @@ export class ExploredBrush implements ExploredMemoryWatcher {
     return this.chosen && exploredMemoryEditable(this.deps.store.getState().lighting);
   }
 
+  /** A stroke is held. */
+  get stroking(): boolean {
+    return this.stroke.active;
+  }
+
   private get shown(): boolean {
     return this.active && this.view.visible;
   }

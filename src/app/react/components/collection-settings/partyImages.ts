@@ -1,7 +1,7 @@
 import type { App, TFile } from 'obsidian';
 import { IMAGE_PRESETS, optimizeImage } from '../../../imageProcessing/imageProcessing';
+import { takesExtension } from '../../../utils/assetFormats';
 
-const IMAGE_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif', 'bmp', 'svg']);
 /** Atlas' map images: no portraits, and the largest images a vault holds. */
 const MAP_IMAGES = 'atlas-vtt/assets/';
 /** Pictures offered at once; the search narrows them down. */
@@ -13,7 +13,7 @@ const isHidden = (path: string): boolean => path.startsWith('.') || path.include
 export function vaultImages(files: readonly TFile[], query: string): TFile[] {
   const needle = query.trim().toLowerCase();
   return files
-    .filter((file) => IMAGE_EXTENSIONS.has(file.extension.toLowerCase())
+    .filter((file) => takesExtension('party-picture', file.extension)
       && !file.path.startsWith(MAP_IMAGES)
       && !isHidden(file.path)
       && (!needle || file.path.toLowerCase().includes(needle)))

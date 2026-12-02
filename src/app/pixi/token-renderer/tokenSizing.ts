@@ -8,6 +8,7 @@
  * cells; Small uses a smaller image in one cell, Tiny fits a quarter-cell.
  */
 
+import type { Box } from '../../vision/polygonBounds';
 
 const REFERENCE_CELL_SIZE = 70;
 const REFERENCE_STROKE_WIDTH = 4;
@@ -53,6 +54,18 @@ export function tokenSizeFromStatblock(fields: Readonly<Record<string, unknown>>
 export function computeTokenPixelSize(gridSize: number, sizeInCells: number): number {
   const strokeWidth = computeTokenStrokeWidth(gridSize);
   return (gridSize - 2 * strokeWidth) * tokenDiameterInCells(sizeInCells);
+}
+
+/** Where a token's art lies, in world pixels: the box around its disc, and the disc's radius. */
+export interface TokenBounds {
+  box: Box;
+  radius: number;
+}
+
+/** The bounds of a token of `size` cells (a medium one without) centred on (`x`, `y`), on a grid of `gridSize` px cells. */
+export function tokenBounds({ x, y, size }: { x: number; y: number; size?: number | undefined }, gridSize: number): TokenBounds {
+  const radius = computeTokenPixelSize(gridSize, size || 1) / 2;
+  return { box: { minX: x - radius, minY: y - radius, maxX: x + radius, maxY: y + radius }, radius };
 }
 
 /** Sprite diameter the token UI is designed for: a medium token on a 70px grid. */

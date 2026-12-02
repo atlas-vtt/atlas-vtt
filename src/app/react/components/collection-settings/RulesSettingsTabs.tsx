@@ -134,6 +134,7 @@ export function RulesSettingsTabs({
             vision={draft.defaultTokenVision}
             onChange={draft.setDefaultTokenVision}
             senses={view.senses}
+            systemSenses={view.systemSenses}
             onSensesChange={(next) => draft.setSenses(editedSenses(next, view.systemSenses))}
           />
         );

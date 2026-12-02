@@ -73,11 +73,12 @@ describe('a combatant whose token is gone', () => {
     expect(listed(store.getState())).toEqual(['a', 'b', 'hero']);
   });
 
-  it("leaves the tracker on a map switch, while the party's entries stay", () => {
+  it("leaves the tracker on a map switch, with the rest of the scene's fight", () => {
     const store = fight();
 
     store.getState().clearMapState();
 
-    expect(listed(store.getState())).toEqual(['hero']);
+    expect(listed(store.getState())).toEqual([]);
+    expect(store.getState().initiative.isActive).toBe(false);
   });
 });

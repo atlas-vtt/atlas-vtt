@@ -92,6 +92,7 @@ describe('TokenRenderer ring updates', () => {
       uiManager: {
         syncUIScale,
       },
+      boxes: { drawn: vi.fn() },
       updateTokenRing,
       refreshInstanceBadges,
     };

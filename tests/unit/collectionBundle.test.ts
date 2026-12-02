@@ -188,27 +188,6 @@ describe('exporting', () => {
     expect(await creator.assets.getCollection('source')).toMatchObject({ version: 1, author: 'Dungeon Tube', releasedAt: expect.any(Number) });
   });
 
-  it('carries a thumbnail in every format the vault holds it in, also when only the other device\'s has arrived', async () => {
-    const png = TOKEN_THUMB.replace(/\.webp$/, '.png');
-    const pathsOf = async (creator: Vault): Promise<string[]> => {
-      const preview = await prepareCollectionExport(creator.vault.app, creator.assets, 'source');
-      expect(preview.missing).toEqual([]);
-      const bundle = await exportCollectionBundle(creator.vault.app, creator.assets, preview, { kind: 'release', version: 1 });
-      return (await manifestOf(bundle.blob)).files.map((file) => file.vaultPath);
-    };
-
-    const both = await creatorVault();
-    await both.vault.app.vault.create(png, 'THUMB PNG');
-    expect(await pathsOf(both)).toEqual(expect.arrayContaining([TOKEN_THUMB, png]));
-
-    const onlyOther = await creatorVault();
-    await onlyOther.vault.app.vault.create(png, 'THUMB PNG');
-    onlyOther.vault.files.delete(TOKEN_THUMB);
-    const paths = await pathsOf(onlyOther);
-    expect(paths).toContain(png);
-    expect(paths).not.toContain(TOKEN_THUMB);
-  });
-
   it('leaves out the content the user excluded and every file only it uses', async () => {
     const creator = await creatorVault();
     const [scene] = await creator.assets.getAssets('source', 'scene');
@@ -332,6 +311,25 @@ describe('installing', () => {
     const installed = levels[1]!.background;
     expect(installed).toBe('atlas-vtt/collections/source/files/Upper floor.webm');
     expect(fan.vault.files.get(installed)).toBe('WEBM');
+  });
+
+  it('carries a token whose art is a video, in the bundle format an image token takes, and installs a token that plays it', async () => {
+    const creator = await creatorVault();
+    const formatWithoutVideo = (await manifestOf(await exportFrom(creator))).format;
+    const wisp = 'atlas-vtt/assets/wisp_1.webm';
+    await creator.vault.app.vault.create(wisp, 'WEBM');
+    await creator.assets.addTokenAsset({ name: 'Wisp', imagePath: wisp, showRing: true, collection: 'source', tags: [] });
+
+    const blob = await exportFrom(creator);
+    const manifest = await manifestOf(blob);
+    expect(manifest.files).toContainEqual(expect.objectContaining({ vaultPath: wisp, role: 'token-image' }));
+    expect(manifest.format).toBe(formatWithoutVideo);
+
+    const fan = await emptyVault();
+    await importInto(fan, blob);
+    const installed = (await fan.assets.getAssets('source', 'token')).find((token) => token.name === 'Wisp');
+    expect(installed?.imagePath).toMatch(/\.webm$/);
+    expect(fan.vault.files.get(installed!.imagePath!)).toBe('WEBM');
   });
 
   it('carries scene snapshots with their thumbnails and artwork into the installed collection', async () => {

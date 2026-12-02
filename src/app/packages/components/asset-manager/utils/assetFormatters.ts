@@ -13,6 +13,8 @@ import { ENCOUNTER_PREVIEW_COUNT } from './encounterPreviewLayout';
 import { mapThumbnailPath } from '../../../../utils/dataFileMigration';
 import { isPlayerCharacter } from '../../../../characters/playerCharacters';
 import { isVideoMapPath } from '../../../../pixi/mosaicCanvas/video/videoMapFiles';
+import { takesExtension } from '../../../../utils/assetFormats';
+import { artSrc } from '../../../../services/artStills';
 
 /** The stored asset types the asset manager shows, one per tab. */
 export type TabServiceAsset = AssetOfType<'token' | 'map' | 'scene' | 'encounter'>;
@@ -43,9 +45,10 @@ export type TokenPreviewSources = ReadonlyMap<string, TokenPreviewSource>;
 
 const NO_PREVIEW_SOURCES: TokenPreviewSources = new Map();
 
+/** A vault file as an image's address: a video's first frame once taken (`artSrc`); '' for no such file or none yet. */
 export function resourceUrl(app: ObsidianApp, path: string | undefined): string {
   const file = path ? app.vault.getAbstractFileByPath(path) : null;
-  return file instanceof TFile ? app.vault.getResourcePath(file) : '';
+  return file instanceof TFile ? artSrc(app, file) ?? '' : '';
 }
 
 function sceneThumbnailUrl(app: ObsidianApp, mapPath: string | undefined): string {
@@ -54,8 +57,7 @@ function sceneThumbnailUrl(app: ObsidianApp, mapPath: string | undefined): strin
   if (thumbnailUrl) return thumbnailUrl;
 
   const mapFile = app.vault.getAbstractFileByPath(mapPath);
-  const isImage = mapFile instanceof TFile
-    && ['jpg', 'jpeg', 'png', 'webp', 'gif'].includes(mapFile.extension.toLowerCase());
+  const isImage = mapFile instanceof TFile && takesExtension('map-thumbnail', mapFile.extension);
   return isImage ? app.vault.getResourcePath(mapFile) : '';
 }
 

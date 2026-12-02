@@ -6,7 +6,6 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { page } from 'vitest/browser';
 import css from '../../styles/main.scss?inline';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
-import { withStatblockEditor } from '../mocks/experimentalFeatures';
 import { AtlasUIContext } from '../../src/app/react/root/AtlasUIContext';
 import { CollectionSettingsModal, type CollectionSettingsTab } from '../../src/app/react/components/CollectionSettingsModal';
 import { AssetService } from '../../src/app/services/AssetService';
@@ -19,9 +18,8 @@ const OVERLAY_MARGIN = 32;
 const modal = (): HTMLElement => document.querySelector<HTMLElement>('.atlas-collection-settings-modal')!;
 const box = (element: Element): DOMRect => element.getBoundingClientRect();
 
-async function open(tab: CollectionSettingsTab, statblockEditor: boolean): Promise<void> {
+async function open(tab: CollectionSettingsTab): Promise<void> {
   const { app } = createInMemoryApp({ files: TABLE_FILES });
-  if (statblockEditor) withStatblockEditor(app);
   AssetService.resetInstance();
   const assets = AssetService.getInstance(app);
   await assets.initialize();
@@ -48,7 +46,7 @@ describe('the collection settings dialog, fullscreen', () => {
   });
 
   it('fills the window but for the overlay\'s margin, a form centred at a readable width', async () => {
-    await open('grid', true);
+    await open('grid');
     // Once the window has grown in
     await expect.poll(() => Math.round(box(modal()).left)).toBe(OVERLAY_MARGIN);
     const window = box(modal());
@@ -63,12 +61,10 @@ describe('the collection settings dialog, fullscreen', () => {
   });
 
   // Recovery buttons belong to the statblock template and are set up in the template editor.
-  for (const statblockEditor of [true, false]) {
-    it(`keeps the Resources tab a form at a readable width, with no recovery pane (statblock editor ${statblockEditor ? 'on' : 'off'})`, async () => {
-      await open('resources', statblockEditor);
-      expect(modal().querySelector('.atlas-csm-token-stage')).not.toBeNull();
-      expect(modal().querySelector('.atlas-rc-pane')).toBeNull();
-      expect(box(modal().querySelector('.atlas-collection-settings-page')!).width).toBeLessThanOrEqual(760);
-    });
-  }
+  it('keeps the Resources tab a form at a readable width, with no recovery pane', async () => {
+    await open('resources');
+    expect(modal().querySelector('.atlas-csm-token-stage')).not.toBeNull();
+    expect(modal().querySelector('.atlas-rc-pane')).toBeNull();
+    expect(box(modal().querySelector('.atlas-collection-settings-page')!).width).toBeLessThanOrEqual(760);
+  });
 });

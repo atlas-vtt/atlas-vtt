@@ -3,16 +3,16 @@ import { X } from 'lucide-react';
 import { t } from '../../../../../i18n';
 import { isActive } from '../../../../../downloads/downloadTypes';
 import { LabelTooltip } from '../../../../../packages/components/primitives/tooltip';
-import { installedMusicPacks, mayInstallMusicPacks, MUSIC_PACKS } from '../../../../../soundLibrary/musicPacks';
+import { installedMusicPacks, mayInstallMusicPacks, MUSIC_COLLECTIONS } from '../../../../../soundLibrary/musicPacks';
 import type { SoundLibrary } from '../../../../../soundLibrary/SoundLibrary';
 import { hasStarterPack, mayInstallStarterPack, STARTER_BYTES, STARTER_SOUND_COUNT } from '../../../../../soundLibrary/starterPack';
 import { cn } from '../../../../../../utils/cn';
 import { CutTooltip } from '../CutTooltip';
-import { useContextMenu } from '../../../../root/ContextMenuContext';
-import { activeLabel, AMBIENCE_OFFER, MUSIC_OFFER, musicPackMenu, queueStarterAmbience, STARTER_JOB } from './packDownloads';
+import { activeLabel, AMBIENCE_OFFER, MUSIC_OFFER, queueStarterAmbience, STARTER_JOB } from './packDownloads';
 import { useDownloadJob, useDownloadManager, useOfferDismissal } from './useDownloads';
 import { useLibraryVersion } from './useLibrary';
 import type { LibraryActions } from './useLibraryActions';
+import type { MusicPacksControl } from './useMusicPacksPanel';
 
 /** An offer's words, cut at their end where the rail is too narrow for them, and shown whole on hover then. */
 function OfferLabel({ children }: { children: React.ReactNode }): React.JSX.Element {
@@ -79,24 +79,34 @@ export function StarterPackButton({ library, actions, className }: { library: So
   );
 }
 
-/** Offers the starter music packs until every one lies in the music folder or the GM dismisses it. */
-export function MusicPacksButton({ library, className }: { library: SoundLibrary; className: string }): React.JSX.Element | null {
+/** Whether every pack of every collection lies in the music folder; null until the folder has been read whole. */
+function allMusicPacksThere(library: SoundLibrary): boolean | null {
+  let all = true;
+  for (const collection of MUSIC_COLLECTIONS) {
+    const installed = installedMusicPacks(library, collection);
+    if (installed === null) return null;
+    if (installed.size < collection.packs.length) all = false;
+  }
+  return all;
+}
+
+/**
+ * Offers the starter music packs until every one of every composer lies in the music folder or the GM dismisses it;
+ * a press opens their panel, which the library holds, so the panel outlasts the offer.
+ */
+export function MusicPacksButton({ library, className, packs }: { library: SoundLibrary; className: string; packs: MusicPacksControl }): React.JSX.Element | null {
   useLibraryVersion(library);
-  const manager = useDownloadManager();
-  const menu = useContextMenu();
   const { dismissed, dismiss } = useOfferDismissal(MUSIC_OFFER, t('audio.music'));
-  const installed = installedMusicPacks(library);
-  if (dismissed || installed === null || installed.size >= MUSIC_PACKS.length || !mayInstallMusicPacks(library)) return null;
+  if (dismissed || allMusicPacksThere(library) !== false || !mayInstallMusicPacks(library)) return null;
   return (
     <Offer dismiss={dismiss}>
       <button
+        ref={packs.offerRef}
         type="button"
         className={cn('atlas-sound-lib__starter', className)}
-        aria-haspopup="menu"
-        onClick={(event) => {
-          const box = event.currentTarget.getBoundingClientRect();
-          menu.open(musicPackMenu(manager, library), { x: box.left, y: box.bottom }, { returnFocus: event.currentTarget, label: t('audio.library.musicPacks') });
-        }}
+        aria-haspopup="dialog"
+        aria-expanded={packs.open}
+        onClick={(event) => packs.toggle(event.currentTarget)}
       >
         <OfferLabel>{t('audio.library.musicPacks')}</OfferLabel>
       </button>

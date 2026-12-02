@@ -34,7 +34,8 @@ const app = {
     createBinary: vi.fn().mockResolvedValue({}),
     create: vi.fn(async (_path: string, _content: string) => ({})),
   },
-  workspace: { trigger: vi.fn(), getLeaf: () => ({ openFile: vi.fn().mockResolvedValue(undefined) }) },
+  // The creator's Statblocks row lists the vault's templates, read once the layout is ready.
+  workspace: { trigger: vi.fn(), onLayoutReady: vi.fn(), getLeaf: () => ({ openFile: vi.fn().mockResolvedValue(undefined) }) },
 };
 
 beforeEach(() => {

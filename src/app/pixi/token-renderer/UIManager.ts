@@ -58,6 +58,8 @@ export class UIManager {
   public tableNameplates: (() => boolean | undefined) | null = null;
   /** Called once the handles and controls of a new selection stand: the selection highlight passes behind them. */
   public onSelectionUIChange: (() => void) | null = null;
+  /** A token's UI may reach elsewhere in the world (`TokenUIRenderer.onExtentChange`). */
+  public onUIExtentChange: ((tokenId: string) => void) | null = null;
 
   // Hover handlers for UI elements
   private uiHoverHandlers: Record<string, { over: () => void; out: () => void }> = {};
@@ -154,6 +156,7 @@ export class UIManager {
     ui.tableNameplates = this.tableNameplates;
     ui.zoomProvider = () => this.viewport.scale.x;
     ui.onScaleChange = (scale) => this.tokenControlsUI?.setScaleFor(tokenId, scale);
+    ui.onExtentChange = () => this.onUIExtentChange?.(tokenId);
     ui.setPlayersView(this.playersView);
     this.tokenUIs[tokenId] = ui;
     ui.setPilePlace(this.pilePlaces.get(tokenId) ?? 0);
@@ -544,6 +547,11 @@ export class UIManager {
         this.playerTokenUIs[tokenId] = ui;
         ui.setPilePlace(this.pilePlaces.get(tokenId) ?? 0);
         this.playerUIContainer.addChild(ui.getContainer());
+      }
+      // A token the view's culler leaves out is in no picture: its players' UI is brought up to date once it comes into view.
+      if (!sprite.renderable) {
+        ui.getContainer().renderable = false;
+        continue;
       }
       ui.conditionDefsProvider = this.conditionDefsProvider;
       ui.resourceDefsProvider = () => this.resourceDefsProvider();

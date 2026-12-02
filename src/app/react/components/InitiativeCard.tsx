@@ -19,11 +19,12 @@ import { InitiativeNumber, type NumberStep } from './InitiativeNumber';
 import { woundShare } from '../../initiative/woundShare';
 import { useCardPreviewHover } from './useCardPreviewHover';
 import { useArtViewBox } from './useArtViewBox';
+import { useArtStills } from '../hooks/useArtStills';
+import { portraitSrc } from '../../utils/portraitSrc';
 import { t } from '../../i18n';
 import { DealtCard } from './DealtCard';
 import { entryToken } from '../../initiative/party';
 import { turnColor } from '../../initiative/turnColor';
-import { holdsTurn } from '../../initiative/turnHolders';
 import { sideOf } from '../../initiative/sides';
 import { CardConditions } from './CardConditions';
 import { useMapConditions } from '../hooks/useMapConditions';
@@ -40,6 +41,8 @@ interface InitiativeCardProps {
   isHoveredForPreview: boolean;
   /** The fight runs by sides: a combatant has no number there and never the turn by itself. */
   bySides?: boolean;
+  /** It holds the turn of the running fight (`currentTurn`); outside a fight nobody does, whatever the entry's mark says. */
+  hasTurn?: boolean;
   /** The fight runs by cards: the card dealt stands where the number does. */
   byCards?: boolean;
   /** The GM chose to see names on the cards. */
@@ -78,6 +81,7 @@ export const InitiativeCard: React.FC<InitiativeCardProps> = ({
   drag = NO_DRAG,
   isHoveredForPreview,
   bySides = false,
+  hasTurn = false,
   byCards = false,
   showName = false,
   compact = false,
@@ -130,22 +134,16 @@ export const InitiativeCard: React.FC<InitiativeCardProps> = ({
   const artViewBox = useArtViewBox(app, entry.imagePath);
   const artStyle = artViewBox ? ({ '--atlas-art-view-box': artViewBox } as React.CSSProperties) : undefined;
 
-  // Get image URL from vault path
+  // A video's first frame shows once it was taken
+  const stillsTaken = useArtStills(app);
   const getImageUrl = useCallback((imagePath: string): string => {
     if (!imagePath || !app) return '';
-
-    // Handle already-resolved URLs
-    if (imagePath.startsWith('http') || imagePath.startsWith('data:') || imagePath.startsWith('blob:')) {
-      return imagePath;
-    }
-
-    // Resolve vault path to resource URL
     try {
-      return app.vault.adapter.getResourcePath(imagePath);
+      return portraitSrc(app, imagePath) ?? '';
     } catch {
       return '';
     }
-  }, [app]);
+  }, [app, stillsTaken]);
 
   // Handle context menu
   const handleContextMenu = (e: React.MouseEvent): void => {
@@ -182,7 +180,7 @@ export const InitiativeCard: React.FC<InitiativeCardProps> = ({
     'atlas-initiative-card',
     !compact && 'atlas-initiative-card--tile',
     playerSide && 'atlas-initiative-card--ally',
-    holdsTurn(entry) && !bySides && 'atlas-initiative-card--active',
+    hasTurn && 'atlas-initiative-card--active',
     defeated && 'atlas-initiative-card--defeated',
     hiddenFromPlayers && 'atlas-initiative-card--hidden',
     offMap && 'atlas-initiative-card--off-map',
