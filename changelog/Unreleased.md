@@ -14,6 +14,7 @@
 - A scene with roofs or levels below keeps all its map images within one graphics memory limit, the map you look at first, so a large multi-floor scene no longer runs short of it
 - Fog on a large map takes far less memory and paints faster. On a map wider than 8,000 px its edge is a little softer, and it covers a few pixels more around what you reveal, never less
 - One popover stands open on the map at a time: opening the popover of stairs or of an opening closes the popover of a light, a zone or a measurement, and the other way round
+- The search of the note pin tool has no frame any more: it is a row as wide as the icons above it, in line with the results under it
 
 ## Fixed
 
