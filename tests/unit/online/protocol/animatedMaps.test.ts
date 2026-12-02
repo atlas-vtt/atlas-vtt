@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_SHARED_COURSE_POINTS, MAX_SHARED_LIQUID_CORNERS, MAX_SHARED_LIQUID_TOTAL, MAX_SHARED_LIQUIDS, parseGmMessage, parseLiquids, MAX_STORED_BYTES } from '../../../../src/app/online/protocol/index.ts';
+import { WEATHER_KINDS } from '../../../../src/app/lighting/sceneWeather';
+import { MAX_SHARED_COURSE_POINTS, MAX_SHARED_LIQUID_CORNERS, MAX_SHARED_LIQUID_TOTAL, MAX_SHARED_LIQUIDS, parseGmMessage, parseLiquids, parseWeather, MAX_STORED_BYTES, SHARED_WEATHER_KINDS } from '../../../../src/app/online/protocol/index.ts';
 
 const HASH = 'a'.repeat(64);
 const MAP = { hash: HASH, size: 10, mime: 'image/png', id: 'e'.repeat(64) };
@@ -114,5 +115,30 @@ describe('the liquids of a floor', () => {
   it('are a scene\'s, and nothing without one', () => {
     expect(parseGmMessage({ t: 'liquids', liquids: [] })).toBeNull();
     expect(parseGmMessage({ t: 'liquids', scene: 's1', liquids: [] })).toEqual({ t: 'liquids', scene: 's1', liquids: [] });
+  });
+});
+
+describe('the weather over a scene', () => {
+  it('knows the kinds Atlas stores, every one of them', () => {
+    expect([...SHARED_WEATHER_KINDS]).toEqual([...WEATHER_KINDS]);
+    for (const kind of WEATHER_KINDS) expect(parseWeather({ kind, direction: 10, speed: 0.5, density: 0.5 })?.kind).toBe(kind);
+  });
+
+  it('is its kind and three numbers, each brought into its range, and nothing else of what came', () => {
+    expect(parseWeather({ kind: 'rain', direction: 90, speed: 0.2, density: 0.8, note: 'Scenes/Secret.atlasmap' })).toEqual({ kind: 'rain', direction: 90, speed: 0.2, density: 0.8 });
+    expect(parseWeather({ kind: 'mist', direction: -90, speed: 4, density: -1 })).toEqual({ kind: 'mist', direction: 270, speed: 1, density: 0 });
+    expect(parseWeather({ kind: 'sand', direction: 725, speed: 0, density: 1 })).toEqual({ kind: 'sand', direction: 5, speed: 0, density: 1 });
+  });
+
+  it('is none for a kind a later Atlas may add, a number that is none, or anything that is no weather', () => {
+    const bad = [null, undefined, 'snow', [], { kind: 'hail', direction: 0, speed: 0.5, density: 0.5 }, { kind: 'snow', direction: Number.NaN, speed: 0.5, density: 0.5 },
+      { kind: 'snow', direction: 0, speed: Infinity, density: 0.5 }, { kind: 'snow', direction: 0, speed: 0.5 }, { kind: 'snow', direction: '0', speed: 0.5, density: 0.5 }];
+    for (const weather of bad) expect(parseWeather(weather)).toBeNull();
+    expect(parseGmMessage({ t: 'weather', scene: 's1', weather: { kind: 'hail', direction: 0, speed: 0.5, density: 0.5 } })).toEqual({ t: 'weather', scene: 's1', weather: null });
+  });
+
+  it("is a scene's, and nothing without one", () => {
+    expect(parseGmMessage({ t: 'weather', weather: null })).toBeNull();
+    expect(parseGmMessage({ t: 'weather', scene: 7, weather: null })).toBeNull();
   });
 });

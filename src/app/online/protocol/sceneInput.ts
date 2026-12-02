@@ -9,6 +9,7 @@ import { parseLive } from './live.ts';
 import { parseAnnotations } from './annotations.ts';
 import { parseDoors, parseGrid, parsePins, parseSensed } from './mapLayers.ts';
 import { MAX_SCENE_ID } from './moves.ts';
+import { parseWeather } from './weather.ts';
 import { parseWidgetBar } from './widgets.ts';
 
 /** The largest explored memory (a PNG) that goes inline in an `explored` message; a larger one is stored like any asset. */
@@ -54,6 +55,8 @@ export function parseSceneInput(value: Record<string, unknown>, scene: string): 
       const liquids = parseLiquids(value.liquids);
       return liquids === null ? null : { t: 'liquids', scene, liquids };
     }
+    case 'weather':
+      return { t: 'weather', scene, weather: parseWeather(value.weather) };
     case 'grid': {
       const grid = parseGrid(value.grid);
       return grid === undefined ? null : { t: 'grid', scene, grid };

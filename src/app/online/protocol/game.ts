@@ -11,6 +11,7 @@ import { parseImageMessage, type ImageMessage } from './image.ts';
 import type { SharedInitiative } from './initiative.ts';
 import type { SharedLightingScene, SharedSight } from './lighting.ts';
 import type { SharedLiquid } from './liquids.ts';
+import type { SharedWeather } from './weather.ts';
 import type { LiveMessage } from './live.ts';
 import type { LogMessage, PlayerLogMessage } from './log.ts';
 import { isPlayerLogType, parseLogMessage, parsePlayerLog } from './logParse.ts';
@@ -104,6 +105,8 @@ export type GmMessage =
   | { readonly t: 'part'; readonly id: string; readonly index: number; readonly count: number; readonly data: string }
   /** The water, lava and acid that move on the map of scene `scene`, in drawing order. Added later: an older page shows the still map. */
   | { readonly t: 'liquids'; readonly scene: string; readonly liquids: readonly SharedLiquid[] }
+  /** The weather over scene `scene`, null for none. Added later: an older page shows none. */
+  | { readonly t: 'weather'; readonly scene: string; readonly weather: SharedWeather | null }
   /** The grid as the players' picture draws it in scene `scene`; null when it shows none. */
   | { readonly t: 'grid'; readonly scene: string; readonly grid: SharedGrid | null }
   /** The badges of the doors the players see now (a lit scene only). */

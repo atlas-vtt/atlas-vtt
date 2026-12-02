@@ -148,6 +148,14 @@ describe('game messages', () => {
     expect(parsePlayerMessage({ t: 'asset-request', hash: HASH })).toBeNull();
     expect(parseGmMessage({ t: 'part', id: 'p', index: 0, count: 1, data: 'A'.repeat((PART_BYTES / 3) * 4 + 4) })).toBeNull();
   });
+
+  it("read a scene's weather, and none for a weather of a kind the page does not know", () => {
+    const snow = { kind: 'snow', direction: 135, speed: 0.3, density: 0.5 };
+    expect(parseGmMessage({ t: 'weather', scene: 's', weather: snow })).toEqual({ t: 'weather', scene: 's', weather: snow });
+    expect(parseGmMessage({ t: 'weather', scene: 's', weather: null })).toEqual({ t: 'weather', scene: 's', weather: null });
+    expect(parseGmMessage({ t: 'weather', scene: 's', weather: { ...snow, kind: 'hail' } })).toEqual({ t: 'weather', scene: 's', weather: null });
+    expect(parseGmMessage({ t: 'weather', weather: snow })).toBeNull();
+  });
 });
 
 describe('mine', () => {
