@@ -2,13 +2,12 @@ import { Buffer, BufferUsage, Container, Geometry, Mesh, type Shader, type Ticke
 import type { SceneWeather, WeatherKind } from '../../lighting/sceneWeather';
 import type { ViewState } from '../../types/viewState';
 import type { WorldBox } from '../liquids/LiquidMesh';
-import type { MapPlayer } from '../MapViewLayers';
 import { MAP_LAYER_Z } from '../mapLayerOrder';
 import type { PixelRect } from '../mosaicCanvas/pyramid';
 import type { MapVideoMode } from '../mosaicCanvas/video/mapVideoPlayback';
 import { frameTime } from '../utils/animationFrames';
 import { destroyTree } from '../utils/destroyTree';
-import { DriftTrack, loopTime, MapMotionClock } from '../utils/mapMotion';
+import { DriftTrack, loopTime, MapMotionClock, type MapPlayer } from '../utils/mapMotion';
 import { createGlowMask, glowsByItself, type GlowMask } from './weatherGlow';
 import { weatherVelocities, windVector } from './weatherMotion';
 import { createWeatherShader, type WeatherDetail, type WeatherUniforms } from './weatherShader';

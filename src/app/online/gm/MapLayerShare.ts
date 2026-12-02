@@ -1,6 +1,7 @@
 import type { DrawMine, SharedLiquid } from '../protocol/index.ts';
 import { FogCoverageCache } from '../../fog/FogCoverageCache';
 import type { FogCoverage } from '../../fog/fogCoverage';
+import { readSceneWeather } from '../../lighting/sceneWeather';
 import type { ViewState } from '../../types/viewState';
 import { ArtRefs } from './artRefs.ts';
 import type { AssetStoring } from './assets/assetUses.ts';
@@ -152,6 +153,7 @@ export class MapLayerShare {
     const { settings } = this.ports.atlas();
     out.send({ t: 'grid', scene: scene.id, grid: sharedGrid(source.grid()) });
     this.publishLiquids(scene.id, levelObjects(state).liquids, out);
+    this.publishWeather(scene.id, state.weather, out);
     const fog = this.fog.get(levelObjects(state).fog, levelMapKey(state.mapPath, state));
     this.publishAnnotations(scene, state, fog, source, out);
     const list = sharedInitiative({
@@ -246,5 +248,16 @@ export class MapLayerShare {
     if (liquids === this.liquidsSent || (liquids.length === 0 && !out.has('liquids'))) return;
     this.liquidsSent = liquids;
     out.send({ t: 'liquids', scene, liquids });
+  }
+
+  /**
+   * The scene's weather, its four numbers and kind alone; none is said of a scene that has had none,
+   * so older pages and scenes without weather cost no message. A slider step goes out with the
+   * layers' pace, and a step that says what the last did not at all.
+   */
+  private publishWeather(scene: string, stored: SceneState['weather'], out: FeedOut): void {
+    const weather = readSceneWeather(stored);
+    if (weather === null && !out.has('weather')) return;
+    out.send({ t: 'weather', scene, weather });
   }
 }

@@ -18,6 +18,11 @@ export const MOTION_FPS = 30;
 /** The longest step the clock takes between two frames: a stalled window resumes where it was. */
 const MAX_STEP_MS = 100;
 
+/** What moves and stands still with the map's animated parts (`MapVideoMode`). */
+export interface MapPlayer {
+  setMode(mode: MapVideoMode): void;
+}
+
 const wrap = (value: number, period: number): number => value - Math.floor(value / period) * period;
 
 /** A shader's clock at `seconds` of motion. */

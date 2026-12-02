@@ -1,4 +1,4 @@
-import { DeltaReader, parseGmMessage, type GmMessage, type SharedSight, type SharedToken, type SightToken } from '../../../../src/app/online/protocol/index.ts';
+import { DeltaReader, parseGmMessage, type GmMessage, type SharedFogOperation, type SharedSight, type SharedToken, type SightToken } from '../../../../src/app/online/protocol/index.ts';
 import { describe, expect, it } from 'vitest';
 import { Feed } from '../../../../src/app/online/gm/feed/Feed.ts';
 import type { SequencedContent } from '../../../../src/app/online/gm/feed/feedOutbox.ts';
@@ -62,7 +62,7 @@ function step<T extends { readonly id: string; readonly x: number; readonly y: n
 }
 
 /** A feed that sends one sequenced kind: each `publish` shares a scene (another forgets the one before) and sends the content for it. */
-function sequencedFeed<K extends 'tokens' | 'sight'>(of: K, send: (body: GmMessage, to?: string) => void): { publish(scene: string, content: SequencedContent<K>): void; resend(to: string): void } {
+function sequencedFeed<K extends 'tokens' | 'sight' | 'fog'>(of: K, send: (body: GmMessage, to?: string) => void): { publish(scene: string, content: SequencedContent<K>): void; resend(to: string): void } {
   let next: SequencedContent<K> | null = null;
   const feed = new Feed({ ...feedClock(), send }, { sequenced: [of], build: (_scene, out) => void (next !== null && out.sequenced(of, next)), opened: () => undefined });
   return {
@@ -76,7 +76,7 @@ function sequencedFeed<K extends 'tokens' | 'sight'>(of: K, send: (body: GmMessa
 }
 
 /** Every message a list sends, read by a player who gets them all: each must make exactly the list sent. */
-function follows<K extends 'tokens' | 'sight'>(sent: readonly GmMessage[], published: readonly unknown[], of: K): void {
+function follows<K extends 'tokens' | 'sight' | 'fog'>(sent: readonly GmMessage[], published: readonly unknown[], of: K): void {
   const reader = new DeltaReader();
   expect(sent).toHaveLength(published.length);
   sent.forEach((body, index) => {
@@ -131,6 +131,28 @@ describe('lists sent as deltas', () => {
       }
       expect(sent.some((body) => body.t === 'delta'), `trial ${trial}: deltas`).toBe(true);
       follows(sent, published, 'sight');
+    }
+  });
+
+  it(`make exactly the fog sent, its edge and picture coming, changing and going (${TRIALS} trials)`, () => {
+    for (let trial = 1; trial <= TRIALS; trial += 1) {
+      const random = seeded(2000 + trial);
+      const sent: GmMessage[] = [];
+      const list = sequencedFeed('fog', (body) => void sent.push(body));
+      const published: SequencedContent<'fog'>[] = [];
+      const operation = (index: number): SharedFogOperation => ({ id: aliasOf(index), type: 'rectangle', erase: random() < 0.3, x: Math.floor(random() * 3000), y: Math.floor(random() * 3000), width: 200, height: 200 });
+      let fog: SharedFogOperation[] = [operation(1)];
+      for (let index = 0; index < STEPS; index += 1) {
+        const look = random() < 0.3 ? undefined : { picture: artOf(Math.floor(random() * 3)), ...(random() < 0.5 && { tile: { width: 100 + Math.floor(random() * 4) * 50, height: 100 } }) };
+        const edge = random() < 0.5 ? undefined : { style: 'soft' as const, width: Math.floor(random() * 3) * 20 };
+        const content: SequencedContent<'fog'> = { fog, ...(edge !== undefined && { edge }), ...(look !== undefined && { look }) };
+        const before = sent.length;
+        list.publish('scene-a', content);
+        if (sent.length > before) published.push(content);
+        if (random() < 0.3) fog = [...fog, operation(index + 2)];
+      }
+      expect(sent.some((body) => body.t === 'delta'), `trial ${trial}: deltas`).toBe(true);
+      follows(sent, published, 'fog');
     }
   });
 

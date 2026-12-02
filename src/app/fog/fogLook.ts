@@ -8,6 +8,9 @@ export type FogLook = { readonly kind: 'plain' } | { readonly kind: 'picture'; r
 
 export const PLAIN_FOG_LOOK: FogLook = Object.freeze({ kind: 'plain' });
 
+/** The longest side a fog picture is read at: a stretched one spans the map, a tiled one repeats. */
+export const FOG_PICTURE_SIDE = 4096;
+
 /** The smallest and largest scale a tiled picture takes. */
 export const FOG_TILE_SCALES = { min: 0.1, max: 4 } as const;
 

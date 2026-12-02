@@ -60,7 +60,7 @@ export class AssetRefs implements AssetStoring {
 
   async fileRef(path: string, mime: string, use: AssetUse): Promise<AssetRef | null> {
     const stat = this.deps.stat(path);
-    if (stat === null || stat.size > ASSET_CAPS[use.kind]) return null;
+    if (stat === null || stat.size > Math.min(ASSET_CAPS[use.kind], use.maxBytes ?? Infinity)) return null;
     let hash = this.deps.hashes.kept(path);
     if (hash === undefined) {
       const bytes = await this.deps.readFile(path).catch(() => null);

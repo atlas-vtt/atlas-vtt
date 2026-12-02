@@ -1,6 +1,7 @@
 import { headerOf } from '../../imageProcessing/imageDimensions';
 import { toBase64 } from '../../utils/base64';
 import { sha256 } from '../../utils/hashing';
+import { extensionOf, formatOf } from '../../utils/assetFormats';
 import { IMAGE_MIME_TYPES, MAX_PARTS, PART_BYTES, type GmMessage } from '../protocol/index.ts';
 
 /**
@@ -24,11 +25,10 @@ export function sha256Hex(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
   return sha256(bytes);
 }
 
-const MIME_TYPES: Readonly<Record<string, string>> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', avif: 'image/avif' };
-
-/** The image type a vault path names by its extension, or null for a type players cannot be sent. */
+/** The image type a vault path names by its extension (Atlas's formats), or null for a type players cannot be sent. */
 export function imageMimeType(path: string): string | null {
-  return MIME_TYPES[path.split('.').pop()?.toLowerCase() ?? ''] ?? null;
+  const mime = formatOf(extensionOf(path))?.mime;
+  return mime !== undefined && IMAGE_MIME_TYPES.includes(mime) ? mime : null;
 }
 
 const ascii = (bytes: Uint8Array, from: number, to: number): string => String.fromCharCode(...bytes.subarray(from, to));

@@ -1,5 +1,4 @@
 import type { SharedToken, SnapGrid } from '../protocol/index.ts';
-import { ArtRefs } from './artRefs.ts';
 import type { AssetStoring } from './assets/assetUses.ts';
 import { playable, type PlayerTokenSource, type SceneStore } from './atlasView.ts';
 import { Feed, type FeedPorts, type FeedScene } from './feed/Feed.ts';
@@ -7,6 +6,7 @@ import type { FeedOut } from './feed/feedOutbox.ts';
 import type { ListedTokens } from './mineShare.ts';
 import { sharedTokenMove, type TokenMoves } from './moveShare.ts';
 import type { SeatSource } from './seatSource.ts';
+import { TokenArtRefs } from './tokenArt.ts';
 import { sharedTokens, snapGridOf } from './scenePicture.ts';
 import { NO_TOKEN_RULES, shownBadgeNumbers, type TokenRules } from './tokenUI.ts';
 import { levelObjects } from '../../levels/levelObjects';
@@ -66,7 +66,7 @@ export class TokenShare {
   /** The ids players know the combatants beside the map by, by GM id, as the last list read them. */
   private besideAliases: ReadonlyMap<string, string> = new Map();
   private readonly aliases: Map<string, string>;
-  private readonly art: ArtRefs;
+  private readonly art: TokenArtRefs;
   /** The GM's look-alike numbers of the tokens players see, as the last list read them. */
   private numbers: ReadonlyMap<string, number> = new Map();
   /** Where the last list put each token, by the id players know it by. */
@@ -79,7 +79,7 @@ export class TokenShare {
   /** `listed` hears of each list sent with the ids players know its tokens by, and of null when none is shared. */
   constructor(private readonly store: SceneStore, private readonly ports: TokenSharePorts, private readonly listed: (listed: ListedTokens | null) => void = () => undefined) {
     this.aliases = ports.aliases ?? new Map<string, string>();
-    this.art = new ArtRefs((path) => ports.readImage(path), () => this.update(), ports.stored);
+    this.art = new TokenArtRefs((path) => ports.readImage(path), () => this.update(), ports.stored);
     // The lists go whole for a new scene, a joiner or a player who asks, else as deltas.
     this.feed = new Feed(ports, { interval: TOKEN_INTERVAL_MS, paceSends: true, sequenced: ['tokens'], build: (scene, out) => this.build(scene, out), reset: () => this.reset() });
   }
@@ -231,7 +231,8 @@ export class TokenShare {
       turn,
       held,
       move: (token) => sharedTokenMove(turnState, moves, token),
-      art: (path) => this.art.get(path),
+      art: (path) => this.art.art(path),
+      video: (path) => this.art.video(path),
       alias: (id) => {
         const alias = this.alias(id);
         gmIds.set(alias, id);

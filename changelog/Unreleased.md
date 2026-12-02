@@ -6,7 +6,7 @@
 
 - Get starter music on the Sound page also offers Scott Buckley's music: almost 18 hours in eleven packs, sci-fi and cyberpunk among them
 - **Softer beams and vision cones.** Beside a light's Beam, its Core sets how wide the full brightness reaches, and the light fades from there to the beam's edges. A token's vision cone fades softly at its sides instead of ending on a hard line
-- **A picture as the fog.** In the fog tool's More menu, choose Picture and pick an image from your vault: players see it wherever the fog covers, stretched over the map or tiled at the size you set, and you see it over the map. Edges and fades work on it as on plain fog. Online players still see plain fog
+- **A picture as the fog.** In the fog tool's More menu, choose Picture and pick an image from your vault: players see it wherever the fog covers, stretched over the map or tiled at the size you set, and you see it over the map. Edges and fades work on it as on plain fog
 - **Animated tokens.** A token's art can be a WebM, MP4 or M4V video, transparency included, or an animated GIF, WebP or PNG: it plays on the map wherever the map's animation plays, and the initiative tracker, statblocks, dice and turn banners show a video's first frame. Add one in the token creator like any image
 - **Weather.** Snow, rain, embers, a sandstorm, drifting clouds or mist over the whole scene, from the lighting tool's menu. Turn the wind and set its speed and how dense the weather is while you play, and the map follows as you drag. Players see weather only where they see the ground, and embers glow in the dark
 
@@ -29,3 +29,10 @@
 - Sounds on the map follow the scene again while a token is selected: a moved, new or removed sound, a wall, a door, a dropped token and undo are heard at once, and so is the last of several quick changes
 - While Atlas builds the lighting again after the graphics card was reset, players at an online table are no longer sent tokens the lit scene hides from them, and rolls in the player window no longer name them
 - Entering Table mode ends Position floor: the table no longer sees the see-through copy of the other floor, and a finger dragged across the map no longer moves the floor
+
+## Atlas Online
+
+- Online players see the scene's weather, with the wind and density you set, wherever they see the ground
+- Online players see animated tokens move: animated images play, and a video token plays where the player's device can, with its first frame elsewhere
+- Online players see your fog picture wherever the fog covers
+- A phone or tablet at an online table keeps its map and fog within a smaller memory limit, so large maps are less likely to make the page reload

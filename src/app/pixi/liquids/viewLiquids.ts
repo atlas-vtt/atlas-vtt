@@ -6,6 +6,7 @@ import { LiquidLayer, type LiquidLayerDeps } from './LiquidLayer';
 import type { Box } from '../../vision/polygonBounds';
 import { cameraBox, grownBox, viewSees, type ShownView } from '../utils/shownView';
 import type { LiquidDetail } from './liquidShader';
+import type { ViewState } from '../../types/viewState';
 
 /** The view rect, in world units. */
 interface WorldRect { left: number; top: number; right: number; bottom: number }
@@ -68,7 +69,7 @@ export type ViewPlayback = Pick<LiquidLayerDeps, 'ticker' | 'requestRender' | 'i
  * GM's zoom, see it move as the GM's view would there. The liquids and the effects of measured
  * areas are both played by it.
  */
-export function viewPlayback(app: Application, viewport: Viewport, store: Pick<LiquidLayerDeps['store'], 'getState'>, quality?: LightingQualitySource, players: () => PlayersView | null = () => null): ViewPlayback {
+export function viewPlayback(app: Application, viewport: Viewport, store: { getState(): Pick<ViewState, 'grid'> }, quality?: LightingQualitySource, players: () => PlayersView | null = () => null): ViewPlayback {
   const qualityFps = (): number => (quality?.current() ?? DEFAULT_LIGHTING_QUALITY).liquidFps;
   // Working the players' frame out reads the window and the TV's settings: once a tick, for every surface
   let shown: { at: number; view: PlayersView | null } | null = null;

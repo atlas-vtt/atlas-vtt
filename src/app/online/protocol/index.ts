@@ -54,4 +54,5 @@ export * from './stream.ts';
 export * from './tableMode.ts';
 export * from './tokens.ts';
 export * from './tokenUI.ts';
+export * from './weather.ts';
 export * from './widgets.ts';

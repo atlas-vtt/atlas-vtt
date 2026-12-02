@@ -27,6 +27,8 @@ interface Generated {
   readonly name: string;
   readonly path: string;
   readonly bytes: Uint8Array<ArrayBuffer>;
+  /** The token video's own bytes, where its art is one (`bytes` its first frame then). */
+  readonly video: Uint8Array<ArrayBuffer> | null;
 }
 
 const TRIALS = 40;
@@ -38,12 +40,15 @@ function generate(random: () => number): Generated[] {
   const roles: readonly Role[] = ['free', 'hidden', 'unseen'];
   return Array.from({ length: 1 + Math.floor(random() * 24) }, () => {
     const key = word();
+    const bytes = (): Uint8Array<ArrayBuffer> => new Uint8Array(16 + Math.floor(random() * 64)).map(() => Math.floor(random() * 256));
+    const video = random() < 0.3 ? bytes() : null;
     return {
       id: `tok_${key}`,
       role: roles[Math.floor(random() * roles.length)] ?? 'free',
       name: `Name ${key}`,
-      path: `art/${key}.webp`,
-      bytes: new Uint8Array(16 + Math.floor(random() * 64)).map(() => Math.floor(random() * 256)),
+      path: `art/${key}.${video === null ? 'webp' : 'webm'}`,
+      bytes: bytes(),
+      video,
     };
   });
 }
@@ -59,12 +64,12 @@ function entityOf(entry: Generated, random: () => number, hiddenNow: boolean): T
 const traffic = (sent: readonly Sent[]): string => sent.map(({ body }) => JSON.stringify(body)).join('\n');
 
 describe('what players are sent of the tokens', () => {
-  it(`never holds a hidden token's id, image, name or hash, nor an unseen token's image or name (${TRIALS} generated scenes)`, async () => {
+  it(`never holds a hidden token's id, image, video, name or hash, nor an unseen token's image, video or name (${TRIALS} generated scenes)`, async () => {
     for (let trial = 1; trial <= TRIALS; trial += 1) {
       const random = seeded(trial);
       const generated = generate(random);
       const images = new Map([['maps/cave.webp', new Uint8Array([9, 9, 9])], ...generated.map((entry) => [entry.path, entry.bytes] as const)]);
-      const hashes = new Map(await Promise.all(generated.map(async (entry) => [entry.id, await sha256Hex(entry.bytes)] as const)));
+      const hashes = new Map(await Promise.all(generated.map(async (entry) => [entry.id, [await sha256Hex(entry.bytes), ...(entry.video === null ? [] : [await sha256Hex(entry.video)])]] as const)));
       const visible = new Map<string, boolean>();
       const scene = (): ReturnType<typeof sceneState> => {
         const tokens: Record<string, TokenEntity> = {};
@@ -75,6 +80,7 @@ describe('what players are sent of the tokens', () => {
         return sceneState({ objects: { ...sceneState().objects, tokens } });
       };
       const table = shareHarness(scene(), images);
+      for (const entry of generated) if (entry.video !== null) table.videos.set(entry.path, entry.video);
       table.share.start();
       for (let step = 0; step < STEPS; step += 1) {
         const next = scene();
@@ -95,7 +101,7 @@ describe('what players are sent of the tokens', () => {
         if (entry.role === 'free') continue;
         expect(sent, `trial ${trial}: ${entry.role} token's name`).not.toContain(entry.name);
         expect(sent, `trial ${trial}: ${entry.role} token's image path`).not.toContain(entry.path);
-        expect(sent, `trial ${trial}: ${entry.role} token's image hash`).not.toContain(hashes.get(entry.id));
+        for (const hash of hashes.get(entry.id) ?? []) expect(sent, `trial ${trial}: ${entry.role} token's image or video hash`).not.toContain(hash);
       }
     }
   });

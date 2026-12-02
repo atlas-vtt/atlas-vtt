@@ -5,6 +5,7 @@ import { inFlight } from '../../../../src/app/online/gm/assets/uploadPace.ts';
 import { sha256Hex } from '../../../../src/app/online/gm/assetServe.ts';
 import { bytesOf, publisherHarness, SALT, sharesHeard } from './fakeAssetStore.ts';
 import { kept } from './fakeStoring.ts';
+import { DESKTOP_BUDGETS } from '../../../../src/app/platform/deviceBudgets';
 
 const MIB = 1024 * 1024;
 
@@ -59,6 +60,19 @@ describe('the asset publisher', () => {
       await store.idle();
       expect(store.client.calls.map((call) => call.id)).toEqual(order.slice(0, Math.min(order.length, n + 2)));
     }
+  });
+
+  it('offers a token video only as large as Atlas plays one on a desktop, while a map video of that size goes', async () => {
+    const store = publisherHarness();
+    store.files.set('tokens/long.webm', bytesOf(900, 7));
+    store.files.set('tokens/short.webm', bytesOf(800, 6));
+    store.stats.set('tokens/long.webm', { mtime: 1, size: DESKTOP_BUDGETS.tokenVideoBytes + 1 });
+    store.stats.set('tokens/short.webm', { mtime: 1, size: DESKTOP_BUDGETS.tokenVideoBytes });
+    expect(await store.publisher.storing.fileRef('tokens/long.webm', 'video/webm', ASSET_USES.tokenVideo)).toBeNull();
+    const short = kept(await store.publisher.storing.fileRef('tokens/short.webm', 'video/webm', ASSET_USES.tokenVideo));
+    const map = kept(await store.publisher.storing.fileRef('tokens/long.webm', 'video/webm', ASSET_USES.video));
+    await store.advance(200);
+    expect(store.client.offers.flat().map((asset) => [asset.id, asset.kind]).sort()).toEqual([[map.id, 'video'], [short.id, 'video']].sort());
   });
 
   it('keeps four requests in flight while nobody plays, one while players are connected', async () => {
