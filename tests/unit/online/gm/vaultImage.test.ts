@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { readVaultImage } from '../../../../src/app/online/gm/vaultImage';
 import { createInMemoryApp } from '../../../mocks/inMemoryVault';
 import { readFogPicture } from '../../../../src/app/online/gm/fogPictureFile';
-import { FOG_PICTURE_SIDE } from '../../../../src/app/pixi/fog/FogArt';
+import { FOG_PICTURE_SIDE } from '../../../../src/app/fog/fogLook';
 
 const poster = vi.hoisted(() => vi.fn(async (_bytes: BlobPart, mime: string): Promise<Blob> => new Blob([`POSTER of ${mime}`], { type: 'image/png' })));
 vi.mock('../../../../src/app/pixi/mosaicCanvas/video/videoPoster', () => ({ videoPosterBlob: poster }));

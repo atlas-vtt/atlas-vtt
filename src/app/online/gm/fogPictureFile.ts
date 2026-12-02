@@ -1,5 +1,5 @@
 import { normalizePath, type App } from 'obsidian';
-import { FOG_PICTURE_SIDE } from '../../pixi/fog/FogArt';
+import { FOG_PICTURE_SIDE } from '../../fog/fogLook';
 import { decodeImage, imageMimeType } from '../../pixi/decodedImage';
 import { imageMimeType as sentMimeType } from './assetServe.ts';
 import type { FogPictureFile } from './fogPicture.ts';

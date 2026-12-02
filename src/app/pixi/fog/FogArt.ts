@@ -6,15 +6,12 @@
 import { TFile, type App } from 'obsidian';
 import type { StoreApi } from 'zustand';
 import type { ViewAtlasState } from '../../storeFactory';
-import { sameFogLook, shownFogLook, type FogLook, type FogPictureFit } from '../../fog/fogLook';
+import { FOG_PICTURE_SIDE, sameFogLook, shownFogLook, type FogLook, type FogPictureFit } from '../../fog/fogLook';
 import type { MapRect } from '../../grid/cellNumbering';
 import { deviceProfile } from '../../platform/deviceProfile';
 import { decodedSource, decodeImage, imageMimeType, type DecodedImage } from '../decodedImage';
 import type { CanvasSource, ImageSource } from 'pixi.js';
 import type { FogMeshArt } from './fogEdgeMesh';
-
-/** The longest side a fog picture is read at: a stretched one spans the map, a tiled one repeats. */
-export const FOG_PICTURE_SIDE = 4096;
 
 /** Reads a picture of the vault; null where there is none to read. */
 export type FogPictureLoader = (path: string) => Promise<DecodedImage | null>;
