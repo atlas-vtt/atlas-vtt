@@ -1,6 +1,6 @@
 import { isCount, parseAsset } from './asset.ts';
 import { parseSeq } from './delta.ts';
-import { parseFog, parseFogEdge } from './fog.ts';
+import { parseFog, parseFogEdge, parseFogLook } from './fog.ts';
 import type { GmMessage } from './game.ts';
 import { parseInitiative } from './initiative.ts';
 import { parseLightingScene, parseSight } from './lighting.ts';
@@ -29,7 +29,9 @@ export function parseSceneInput(value: Record<string, unknown>, scene: string): 
       const seq = parseSeq(value.seq);
       // An edge that cannot be read is left out: the fog still shows, with a hard edge.
       const edge = value.edge === undefined ? null : parseFogEdge(value.edge);
-      return fog === undefined || seq === null ? null : { t: 'fog', scene, ...(seq !== undefined && { seq }), fog, ...(edge !== null && { edge }) };
+      // A look that cannot be read is left out too: the fog is then plain.
+      const look = value.look === undefined ? null : parseFogLook(value.look);
+      return fog === undefined || seq === null ? null : { t: 'fog', scene, ...(seq !== undefined && { seq }), fog, ...(edge !== null && { edge }), ...(look !== null && { look }) };
     }
     case 'lighting': {
       const lighting = parseLightingScene(value);

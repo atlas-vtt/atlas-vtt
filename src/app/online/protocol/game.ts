@@ -6,7 +6,7 @@ import { parseBump, parseDoorAnswer, parseDoorAsk, type DoorAnswer, type PlayerB
 import { isDeltaOf, parseDelta, parseSeq, type DeltaMessage, type DeltaOf } from './delta.ts';
 import { parseFloor, type SharedFloor } from './floor.ts';
 import { parseGmScreenWire, type SealedFrame, type SealOpen } from './gmScreenWire.ts';
-import type { SharedFog, SharedFogEdge } from './fog.ts';
+import type { SharedFog, SharedFogEdge, SharedFogLook } from './fog.ts';
 import { parseImageMessage, type ImageMessage } from './image.ts';
 import type { SharedInitiative } from './initiative.ts';
 import type { SharedLightingScene, SharedSight } from './lighting.ts';
@@ -79,9 +79,10 @@ export type GmMessage =
   | AssetProgress
   /**
    * The committed fog of the scene `scene`; `seq` numbers it for the deltas that follow. `edge` is
-   * how the GM's fog edge looks; added later: without it the fog's edge is hard.
+   * how the GM's fog edge looks; added later: without it the fog's edge is hard. `look` is the picture
+   * the fog shows where it covers; added later: without it the fog is plain.
    */
-  | { readonly t: 'fog'; readonly scene: string; readonly seq?: number; readonly fog: SharedFog; readonly edge?: SharedFogEdge }
+  | { readonly t: 'fog'; readonly scene: string; readonly seq?: number; readonly fog: SharedFog; readonly edge?: SharedFogEdge; readonly look?: SharedFogLook }
   | ({ readonly t: 'lighting'; readonly scene: string } & SharedLightingScene)
   | ({ readonly t: 'sight'; readonly scene: string; readonly seq?: number } & SharedSight)
   /** The change from the last `tokens`, `sight` or `fog` message to the next. */
