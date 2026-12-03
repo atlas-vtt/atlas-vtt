@@ -20,6 +20,8 @@ export const D20_DICE_SET_ID = 'builtin:d20';
 export const PLAIN_D20_DICE_SET_ID = 'builtin:d20-plain';
 export const D20_ROLL_UNDER_DICE_SET_ID = 'builtin:d20-roll-under';
 export const PERCENTILE_DICE_SET_ID = 'builtin:d100-roll-under';
+/** A d100 whose bare bonus is the target to roll under: Call of Cthulhu's skill rolls, with its bonus and penalty dice. */
+export const PERCENTILE_CHECK_DICE_SET_ID = 'builtin:percentile-check';
 export const EXPLODING_D10_DICE_SET_ID = 'builtin:d10-exploding';
 export const POWER_ROLL_DICE_SET_ID = 'builtin:power-roll';
 
@@ -29,6 +31,20 @@ export const BUILT_IN_DICE_SETS: readonly DiceSet[] = [
   // Cairn and its kin have no advantage, so this set offers none
   { id: D20_ROLL_UNDER_DICE_SET_ID, name: 'd20 roll-under', builtIn: true, dice: [{ count: 1, sides: 20 }], crit: 'roll-under' },
   { id: PERCENTILE_DICE_SET_ID, name: 'd100 roll-under', builtIn: true, dice: [{ count: 1, sides: 100 }], crit: 'roll-under', ...KEEP_BEST },
+  {
+    id: PERCENTILE_CHECK_DICE_SET_ID,
+    name: 'Percentile check',
+    builtIn: true,
+    dice: [{ count: 1, sides: 100 }],
+    crit: 'roll-under',
+    advantage: { kind: 'keep', tensOnly: true },
+    disadvantage: { kind: 'keep', tensOnly: true },
+    check: {
+      kind: 'roll-under',
+      degree: { kind: 'bands', bands: [{ name: 'Hard', divisor: 2 }, { name: 'Extreme', divisor: 5 }] },
+      fumble: { below: 50, from: 96 },
+    },
+  },
   {
     id: EXPLODING_D10_DICE_SET_ID,
     name: 'd10 exploding',
