@@ -2,6 +2,14 @@
 
 <!-- Generated from changelog/*.md. Run npm run changelog:generate. -->
 
+## 0.22.1 — Maintenance release
+
+2026-12-03
+
+### Fixed
+
+- Republished so Obsidian's Community Store reviews Atlas again; nothing in Atlas changed
+
 ## 0.22.0 — Weather and animated tokens
 
 2026-12-02
