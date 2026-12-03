@@ -4,16 +4,19 @@ import { SurfaceMenuProvider } from './interaction/SurfaceMenuProvider';
 import { StatblockPane } from './statblock-pane/StatblockPane';
 import type { StatblockPaneProps } from './statblock-pane/paneTypes';
 import { TemplateEditorSurface, type TemplateEditorSurfaceProps } from './template-editor/TemplateEditorSurface';
+import { ValuesSheet, type ValuesSheetProps } from './values-sheet/ValuesSheet';
 
-/** What the statblock editor draws: the pane beside a note (in the note's own view), or the template editor (`atlas-statblock-template`). */
+/** What the statblock editor draws: the pane beside a note (in the note's own view), the template editor (`atlas-statblock-template`), or the pane's card over values another plugin holds. */
 export type StatblockEditorSurface =
   | { kind: 'statblock-pane'; props: StatblockPaneProps }
-  | { kind: 'template-editor'; props: TemplateEditorSurfaceProps };
+  | { kind: 'template-editor'; props: TemplateEditorSurfaceProps }
+  | { kind: 'values-sheet'; props: ValuesSheetProps };
 
 function surfaceContent(surface: StatblockEditorSurface): React.JSX.Element {
   switch (surface.kind) {
     case 'statblock-pane': return <StatblockPane {...surface.props} />;
     case 'template-editor': return <TemplateEditorSurface {...surface.props} />;
+    case 'values-sheet': return <ValuesSheet {...surface.props} />;
   }
 }
 
