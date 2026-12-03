@@ -29,7 +29,9 @@ export function readAfterOwnWrite(now: FieldRead, key: FieldKey, own: Map<FieldK
  * built on the surface's last one keeps that one's base: until the first of them lands, the note
  * still holds what the first started from (disk writes of a note wait to be written together).
  */
-export async function sendOwnWrite(own: Map<FieldKey, OwnWrite>, key: FieldKey, write: OwnWrite | null, send: () => Promise<WriteOutcome>): Promise<WriteOutcome> {
+export async function sendOwnWrite<O extends Pick<WriteOutcome, 'conflicts' | 'problem'>>(
+  own: Map<FieldKey, OwnWrite>, key: FieldKey, write: OwnWrite | null, send: () => Promise<O>,
+): Promise<O> {
   const last = own.get(key);
   const sent = write && last && deepEqual(last.mine, write.base) ? { base: last.base, mine: write.mine } : write;
   if (sent) own.set(key, sent);

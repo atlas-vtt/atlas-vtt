@@ -16,6 +16,8 @@ import { useNoteTokens, type CardToken } from './useNoteTokens';
 
 export interface TokenLinkPanelProps {
   pane: PaneEditController;
+  /** The note the tokens are linked to. */
+  notePath: string;
   /** The Image block's field: the note's art. */
   field: TemplateField;
   collectionId: string | null;
@@ -38,9 +40,9 @@ const FIRST_CHOICE = '.atlas-sb-token-choice[tabindex="0"], .atlas-vault-images_
  * Ring switch beside it; and a tab of the collection's tokens to link or of
  * the vault's images to take as the note's art.
  */
-export function TokenLinkPanel({ pane, field, collectionId, onClose, searchRef }: TokenLinkPanelProps): React.JSX.Element {
+export function TokenLinkPanel({ pane, notePath, field, collectionId, onClose, searchRef }: TokenLinkPanelProps): React.JSX.Element {
   const { app } = pane;
-  const tokens = useNoteTokens(app, pane.notePath, collectionId, true);
+  const tokens = useNoteTokens(app, notePath, collectionId, true);
   const [busy, setBusy] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [source, setSource] = useState<ArtSource>('tokens');
@@ -72,7 +74,7 @@ export function TokenLinkPanel({ pane, field, collectionId, onClose, searchRef }
   };
 
   const choose = (token: CardToken): void => run('Linking', async () => {
-    if (await linkToken(pane, field, token)) pane.announce(t('statblockEditor.token.linked', { name: token.name }));
+    if (await linkToken(pane, notePath, field, token)) pane.announce(t('statblockEditor.token.linked', { name: token.name }));
   }, () => onClose(true));
 
   const chooseImage = (file: TFile): void => run('Setting the art', () => setArt(pane, field, file.path), () => onClose(true));
@@ -90,7 +92,7 @@ export function TokenLinkPanel({ pane, field, collectionId, onClose, searchRef }
   };
 
   const create = (): void => {
-    if (collectionId) run('Creating a token', () => makeToken(pane, collectionId));
+    if (collectionId) run('Creating a token', () => makeToken(app, notePath, collectionId));
   };
 
   const onSearchKeyDown = (event: React.KeyboardEvent<HTMLInputElement>): void => {

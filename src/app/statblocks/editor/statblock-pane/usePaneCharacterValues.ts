@@ -52,10 +52,10 @@ const sameDefinitions = (a: readonly ResourceDefinition[], b: readonly ResourceD
  * The token a player character's note is shown for beside it: the first player character linking
  * the note, with the values it holds now as a rest reads them (`characterRestOf`: its token on an
  * open map, else the played campaign's values; a tracked number where it starts while nothing
- * holds it). Undefined where no player character links the note. The object stays the same while
+ * holds it). Undefined where no player character links the note, and for values no note holds. The object stays the same while
  * the values do, so the card does not draw again for a token moved on the map.
  */
-export function usePaneCharacterValues(app: App, notePath: string, template: StatblockTemplate, record: FieldRecord): StatblockTokenContext | undefined {
+export function usePaneCharacterValues(app: App, notePath: string | undefined, template: StatblockTemplate, record: FieldRecord): StatblockTokenContext | undefined {
   const [assets, refreshAssets] = useReducer((count: number): number => count + 1, 0);
   const [revision, refresh] = useReducer((count: number): number => count + 1, 0);
   const last = useRef<StatblockTokenContext | undefined>(undefined);
@@ -66,12 +66,12 @@ export function usePaneCharacterValues(app: App, notePath: string, template: Sta
     return () => app.workspace.offref(ref);
   }, [app]);
   // `assets` reads the index again after it changed.
-  const character = useMemo(() => characterOfNote(AssetService.getInstance(app).loadedTokenAssets(), notePath) ?? undefined, [app, notePath, assets]);
+  const character = useMemo(() => (notePath === undefined ? undefined : characterOfNote(AssetService.getInstance(app).loadedTokenAssets(), notePath) ?? undefined), [app, notePath, assets]);
   // Only a player character's note follows the maps and the campaign
   useEffect(() => (character ? watchValues(app, refresh) : undefined), [app, character]);
 
   return useMemo((): StatblockTokenContext | undefined => {
-    if (!character) return (last.current = undefined);
+    if (!character || notePath === undefined) return (last.current = undefined);
     const rest = characterRestOf(app, character, { notePath, templateId: template.id, template, record });
     const definitions = collectionResources(AssetService.getInstance(app).getCollectionSettings(character.collection));
     const resources = Object.fromEntries(rest.character.resources.flatMap((definition): [string, ResourceValue][] => {

@@ -7,6 +7,8 @@ import type { StatblockTemplate, TemplateId } from '../../model/templateTypes';
 
 /** The recovery buttons the pane offers its note's player character. */
 export interface PaneRecovery {
+  /** The note the character's statblock is. */
+  readonly notePath: string;
   /** The character: every player character linking the note is one, named by the first of them made (`characterOfNote`). */
   readonly character: TokenAsset;
   readonly templateId: TemplateId;
@@ -24,10 +26,10 @@ export function usePaneRecoveryContext(): PaneRecovery | null {
 
 /**
  * The recovery buttons beside a note (R4): only where the note is a player character's statblock,
- * and its template has buttons. Read again when the asset
+ * and its template has buttons; none for values no note holds. Read again when the asset
  * index changes (a token made a player character or linked) and when the template changes.
  */
-export function usePaneRecovery(app: App, notePath: string, template: StatblockTemplate): PaneRecovery | null {
+export function usePaneRecovery(app: App, notePath: string | undefined, template: StatblockTemplate): PaneRecovery | null {
   const [revision, refresh] = useReducer((count: number): number => count + 1, 0);
 
   // The vault check and every change of a token's record end in `refresh-assets`.
@@ -37,11 +39,11 @@ export function usePaneRecovery(app: App, notePath: string, template: StatblockT
   }, [app]);
 
   return useMemo((): PaneRecovery | null => {
-    const assets = AssetService.getInstance(app);
-    const character = characterOfNote(assets.loadedTokenAssets(), notePath);
+    if (notePath === undefined) return null;
+    const character = characterOfNote(AssetService.getInstance(app).loadedTokenAssets(), notePath);
     if (!character) return null;
     const buttons = template.recovery ?? [];
-    return buttons.length > 0 ? { character, templateId: template.id, template, buttons } : null;
+    return buttons.length > 0 ? { notePath, character, templateId: template.id, template, buttons } : null;
     // `revision` reads the index again after it changed.
   }, [app, notePath, template, revision]);
 }

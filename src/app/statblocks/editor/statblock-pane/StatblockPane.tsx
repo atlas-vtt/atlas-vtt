@@ -12,6 +12,7 @@ import { PaneDiceRolls } from './PaneDiceRolls';
 import { PaneHandles } from './PaneHandles';
 import { NewerTemplateBar, NoteDeletedBar, NotNativeState, TemplateMissingBar, UnreadableState, WriteProblemBar } from './PaneStates';
 import type { StatblockPaneProps } from './paneTypes';
+import type { ValueWriter } from '../paneServices';
 import { StatblockCardMenu } from './StatblockCardMenu';
 import { statblockMenuEntries } from './statblockMenu';
 import { usePaneCollection } from './usePaneCollection';
@@ -44,6 +45,8 @@ export function StatblockPane(props: StatblockPaneProps): React.JSX.Element {
   const collectionId = collection.context?.collectionId ?? props.collectionId;
 
   useEffect(() => setWriteProblem(null), [notePath]);
+
+  const writeValues = useCallback<ValueWriter>((patches) => services.writer.write(notePath, patches), [services.writer, notePath]);
 
   // "Duplicate template" (§5.5): the one explicit way to a copy for one statblock; it opens in the template editor.
   const { editTemplate } = actions;
@@ -103,7 +106,7 @@ export function StatblockPane(props: StatblockPaneProps): React.JSX.Element {
           // One editing session per note: what was typed for a note is written to that note, never the next one.
           key={notePath}
           app={app}
-          services={services}
+          writeValues={writeValues}
           notePath={notePath}
           collectionId={collectionId}
           template={paneTemplate.template}

@@ -8,6 +8,7 @@ import { useKeepInView } from '../../../packages/components/primitives/useKeepIn
 import type { ImageBlock } from '../../model/templateTypes';
 import { valueText } from '../../values/valueText';
 import { usePaneEdit } from '../statblock-pane/paneEditContext';
+import { InertTokenSocket } from './InertTokenSocket';
 import { TokenLinkPanel } from './TokenLinkPanel';
 import { TokenSocketFace } from './TokenSocketFace';
 import { shownArt } from './tokenSocketActions';
@@ -58,6 +59,8 @@ export function TokenSocket({ block, art }: TokenSocketProps): React.JSX.Element
   useSocketDismiss(pane.app, open, socket, popoverRef, close);
 
   if (!field || !pane.writable) return <>{art}</>;
+  const { notePath } = pane;
+  if (notePath === undefined) return <InertTokenSocket block={block} art={art} />;
   const { src, token } = shownArt(pane, field);
   const named = valueText(pane.read(field).value) !== '';
   // A portrait is the card's own drawing, which shows a linked token's art too where the note's cannot be shown.
@@ -89,7 +92,7 @@ export function TokenSocket({ block, art }: TokenSocketProps): React.JSX.Element
               style={{ ...placement.style, ...keepInView.style }}
             >
               <motion.div className="atlas-sb-token-popover__motion" variants={variants} initial="hidden" animate="visible" exit="exit">
-                <TokenLinkPanel pane={pane} field={field} collectionId={pane.collectionId} onClose={close} searchRef={searchRef} />
+                <TokenLinkPanel pane={pane} notePath={notePath} field={field} collectionId={pane.collectionId} onClose={close} searchRef={searchRef} />
               </motion.div>
             </div>
           )}
