@@ -40,6 +40,11 @@ export function critFact(set: RollingDice): string {
   }
 }
 
+/** Whether a bare bonus is the target to roll under. */
+export function checkFact(set: RollingDice): string | null {
+  return set.check ? t('diceLab.factCheck') : null;
+}
+
 /** Which dice explode, where any do: `explodes on 10`, `every die explodes`. */
 export function explodeFact(set: RollingDice): string | null {
   const rule = set.explode;
@@ -82,10 +87,10 @@ function namesRoll(name: string, roll: string): boolean {
 
 /**
  * The facts of a set for its row, in order: its roll where its name does not
- * say it, when it is critical, which dice explode, and what advantage does.
+ * say it, whether it checks roll-under, when it is critical, which dice explode, and what advantage does.
  */
 export function diceSetFacts(set: RollingDice & { name: string }): string[] {
   const roll = namedRollText(set.dice);
-  return [namesRoll(set.name, roll) ? null : roll, critFact(set), explodeFact(set), advantageFact(set)]
+  return [namesRoll(set.name, roll) ? null : roll, checkFact(set), critFact(set), explodeFact(set), advantageFact(set)]
     .filter((fact): fact is string => fact !== null);
 }

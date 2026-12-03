@@ -11,6 +11,7 @@ import { CritRuleField } from '../CritRuleField';
 import { ExplodingDiceFields } from '../ExplodingDiceFields';
 import { ADVANTAGE_SIDES } from '../../../../tools/diceAdvantage';
 import { AdvantageRuleField } from './AdvantageRuleField';
+import { CheckRuleField } from './CheckRuleField';
 import { DiceTray } from './DiceTray';
 import { edgeDiceOf, edgeRuleWith, groupsOfDice } from './labDice';
 import { useLabSet, type NewSetStart } from './useLabSet';
@@ -26,7 +27,7 @@ interface LabWorkspaceProps {
 
 /**
  * The open set: its options in the sidebar under the list of sets (name,
- * critical rule, exploding dice, advantage and disadvantage), and its dice on
+ * critical rule, roll-under check, exploding dice, advantage and disadvantage), and its dice on
  * the tray beside it, the dice advantage rolls among them. Both are
  * cells of the lab's grid, so the list of sets stays as it is while the lab
  * moves from set to set.
@@ -58,6 +59,7 @@ export function LabWorkspace({ service, set, start, onCreated, onDuplicate }: La
           {nameError && <p className="atlas-csm-hint atlas-csm-hint--error" role="alert">{nameError}</p>}
         </div>
         <CritRuleField crit={draft.crit} disabled={!editable} onChange={(crit) => edit({ crit }, 'now')} />
+        <CheckRuleField check={draft.check} disabled={!editable} onChange={(check, pace) => edit({ check }, pace)} />
         <ExplodingDiceFields
           dice={{ defaultRoll: groups.length > 0 ? setRoll(groups) : '', crit: draft.crit, ...(draft.explode && { explode: draft.explode }) }}
           disabled={!editable}

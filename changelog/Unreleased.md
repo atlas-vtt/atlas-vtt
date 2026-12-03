@@ -2,5 +2,6 @@
 
 **New Feature: Roll-under checks**
 - A dice set can now check roll-under: clicking a statblock number such as Stealth 65 rolls d100 against 65, and modifiers you add raise or lower the target
+- Set it up in a dice set's Dice Lab, with options for automatic passes and failures, doubles, an exact-target critical and a fumble range
 - A new built-in dice set, Percentile check, rolls Call of Cthulhu's way, with bonus and penalty dice as extra tens dice. New Call of Cthulhu collections use it, and the Percentile creature's characteristics and skills can now be clicked to roll
 - Existing Call of Cthulhu collections keep rolling as before and show their system as edited. To switch, pick Percentile check in the collection's Dice tab, or apply the Call of Cthulhu system again
