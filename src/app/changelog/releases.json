@@ -2,6 +2,12 @@
   "version": "0.22.1-beta.0",
   "releases": [
     {
+      "version": "0.22.1",
+      "date": "2026-12-03",
+      "title": "Maintenance release",
+      "markdown": "## Fixed\n\n- Republished so Obsidian's Community Store reviews Atlas again; nothing in Atlas changed"
+    },
+    {
       "version": "0.22.0",
       "date": "2026-12-02",
       "title": "Weather and animated tokens",
