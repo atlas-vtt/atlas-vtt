@@ -41,6 +41,8 @@ export interface ValueEditing {
    * same drawn inert. Unset: the rows as a read-only card draws them, without buttons.
    */
   counters?(block: CountersBlock, shown: ShownCounters): React.ReactNode;
+  /** What starts a new counter in this block, if the surface supports adding one. */
+  addCounters?(block: CountersBlock, label: string): React.ReactNode;
   /**
    * What stands under the header once for the whole sheet: the note panel's recovery buttons of a player
    * character. Unset: nothing, as a card that is only read (a hover preview, the DM screen) shows.

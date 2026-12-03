@@ -28,13 +28,21 @@ export function CountersView({ block, display }: BlockViewProps<CountersBlock>):
   const rows = field && display.state === 'value' ? shownCounterRows(field, value) : null;
   const counters = (rows ?? []).flatMap((row, index) => (isDrawnCounter(row) ? [{ row, index }] : []));
   const shown: ShownCounters = { counters };
+  const canAdd = field && display.state !== 'fallback' && shownCounterRows(field, value) !== null;
+  const add = canAdd ? editing?.addCounters?.(block, label) : null;
+
+  const showGrid = rows != null || (
+    display.state === 'prompt' &&
+    canAdd &&
+    Boolean(editing?.addCounters)
+  );
 
   return (
-    <LabelledLine label={label} look="stacked" className="atlas-sb-counters">
+    <LabelledLine label={label} look="stacked" className="atlas-sb-counters" action={add}>
       <ValueSlot block={block}>
-        {rows && (editing?.counters ? editing.counters(block, shown) : <CountersGrid {...shown} />)}
+        {showGrid && (editing?.counters ? editing.counters(block, shown) : <CountersGrid {...shown} />)}
         {display.state === 'value' && !rows && <ValueText shown={{ text: valueText(value), problems: [] }} />}
-        {display.state !== 'value' && <StandIn display={display} />}
+        {(display.state !== 'value' && !Boolean(editing?.addCounters)) && <StandIn display={display} />}
       </ValueSlot>
     </LabelledLine>
   );

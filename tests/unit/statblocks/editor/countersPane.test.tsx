@@ -54,6 +54,12 @@ async function pane(values: Record<string, unknown>): Promise<PaneHarness> {
 
 const block = (harness: PaneHarness): HTMLElement => blockOf(harness.result.container, 'slots001');
 const press = async (button: HTMLElement): Promise<void> => { await act(async () => { fireEvent.click(button); }); };
+const configure = async (harness: PaneHarness, name: string): Promise<void> => {
+  const cell = within(block(harness)).getByText(name).closest('.atlas-sb-counter');
+  const button = cell?.querySelector<HTMLButtonElement>('.atlas-sb-counter__settings');
+  if (!button) throw new Error(`Missing settings button for ${name}`);
+  await press(button);
+};
 
 describe('Counters in the statblock pane', () => {
   it('writes a pressed pip as one patch of the whole value, with the old value as its base', async () => {
@@ -102,8 +108,127 @@ describe('Counters in the statblock pane', () => {
 
   it('steps a row of many uses with − and +', async () => {
     const harness = await pane({ slots: [{ name: 'Sorcery points', max: 10, used: 3 }] });
-    await press(within(block(harness)).getByRole('button', { name: 'Decrease Sorcery points' }));
+    const row = within(block(harness));
+    await press(row.getByRole('button', { name: 'Decrease Sorcery points' }));
     expect(harness.writer.patches().at(-1)).toMatchObject({ next: [{ name: 'Sorcery points', max: 10, used: 4 }, { name: '2nd level', max: 1, used: 0 }] });
+    await configure(harness, 'Sorcery points');
+    expect(row.getByRole('spinbutton', { name: 'Maximum uses for Sorcery points' })).toBeTruthy();
+  });
+
+  it('focuses the maximum input when settings open, including when reopened', async () => {
+    const harness = await pane({});
+    const row = within(block(harness));
+    await configure(harness, '1st level');
+    expect(document.activeElement).toBe(row.getByRole('spinbutton', { name: 'Maximum uses for 1st level' }));
+    await configure(harness, '1st level');
+    expect(row.queryByRole('spinbutton', { name: 'Maximum uses for 1st level' })).toBeNull();
+    await configure(harness, '1st level');
+    expect(document.activeElement).toBe(row.getByRole('spinbutton', { name: 'Maximum uses for 1st level' }));
+  });
+
+  it('commits a changed maximum once when its input is left', async () => {
+    const slots = [{ name: '1st level', max: 2, used: 1 }, { name: '2nd level', max: 1, used: 0 }];
+    const harness = await pane({ slots });
+    await configure(harness, '1st level');
+    const max = within(block(harness)).getByRole('spinbutton', { name: 'Maximum uses for 1st level' });
+
+    await act(async () => {
+      fireEvent.change(max, { target: { value: '4' } });
+      expect(harness.writer.patches()).toEqual([]);
+      fireEvent.blur(max);
+    });
+
+    expect(harness.writer.patches()).toEqual([{
+      op: 'set', path: ['slots'], base: slots,
+      next: [{ name: '1st level', max: 4, used: 1 }, { name: '2nd level', max: 1, used: 0, templateMax: 1 }],
+    }]);
+    expect(within(block(harness)).queryByRole('spinbutton', { name: 'Maximum uses for 1st level' })).toBeNull();
+  });
+
+  it('edits the name and maximum together without closing between the inputs', async () => {
+      const slots = [{ name: '1st level', max: 2, used: 1, reset: 'long', colour: 'red' }];
+      const harness = await pane({ slots });
+      await configure(harness, '1st level');
+      const row = within(block(harness));
+      const max = row.getByRole<HTMLInputElement>('spinbutton', { name: 'Maximum uses for 1st level' });
+      const name = row.getByRole<HTMLInputElement>('textbox', { name: 'Name' });
+      fireEvent.change(max, { target: { value: '4' } });
+      await act(async () => { name.focus(); });
+      expect(row.getByRole('spinbutton', { name: 'Maximum uses for 1st level' })).toBeTruthy();
+      expect(harness.writer.patches()).toEqual([]);
+      fireEvent.change(name, { target: { value: 'Focus' } });
+      await act(async () => { fireEvent.keyDown(name, { key: 'Enter' }); });
+      expect(harness.writer.patches()).toEqual([{
+        op: 'set', path: ['slots'], base: slots,
+        next: [{ name: 'Focus', max: 4, used: 1, reset: 'long', colour: 'red' }, { name: '2nd level', max: 1, used: 0, templateMax: 1 }],
+      }]);
+  });
+
+  it('cancels a name change with Escape and reports an empty name on leaving', async () => {
+      const harness = await pane({});
+      const row = within(block(harness));
+      await configure(harness, '1st level');
+      let name = row.getByRole<HTMLInputElement>('textbox', { name: 'Name' });
+      await act(async () => { name.focus(); });
+      fireEvent.change(name, { target: { value: 'Focus' } });
+      fireEvent.keyDown(name, { key: 'Escape' });
+      expect(harness.writer.patches()).toEqual([]);
+      expect(row.queryByRole('textbox', { name: 'Name' })).toBeNull();
+      await configure(harness, '1st level');
+      name = row.getByRole<HTMLInputElement>('textbox', { name: 'Name' });
+      await act(async () => { name.focus(); });
+      fireEvent.change(name, { target: { value: ' ' } });
+      fireEvent.blur(name);
+      expect(row.getByRole('alert').textContent).toBe('Value cannot be empty');
+      expect(harness.writer.patches()).toEqual([]);
+  });
+
+  it('closes the maximum input when it is left unchanged or invalid', async () => {
+    const harness = await pane({});
+    const row = within(block(harness));
+    await configure(harness, '1st level');
+    fireEvent.blur(row.getByRole('spinbutton', { name: 'Maximum uses for 1st level' }));
+    expect(row.queryByRole('spinbutton', { name: 'Maximum uses for 1st level' })).toBeNull();
+
+    await configure(harness, '1st level');
+    const max = row.getByRole('spinbutton', { name: 'Maximum uses for 1st level' });
+    fireEvent.change(max, { target: { value: '0' } });
+    fireEvent.blur(max);
+    expect(row.queryByRole('spinbutton', { name: 'Maximum uses for 1st level' })).toBeNull();
+    expect(row.getByRole('alert').textContent).toBe('Enter a whole number of at least 1.');
+    expect(harness.writer.patches()).toEqual([]);
+    await configure(harness, '1st level');
+    expect(row.queryByRole('alert')).toBeNull();
+  });
+
+  it('discards an uncommitted maximum when Escape is pressed', async () => {
+    const harness = await pane({});
+    await configure(harness, '1st level');
+    const max = within(block(harness)).getByRole('spinbutton', { name: 'Maximum uses for 1st level' });
+
+    await act(async () => {
+      fireEvent.focus(max);
+      fireEvent.change(max, { target: { value: '4' } });
+      fireEvent.keyDown(max, { key: 'Escape' });
+    });
+
+    expect(harness.writer.patches()).toEqual([]);
+    expect(within(block(harness)).queryByRole('spinbutton', { name: 'Maximum uses for 1st level' })).toBeNull();
+    expect(within(block(harness)).getByRole('button', { name: '1st level 2 of 2' })).toBeTruthy();
+  });
+
+  it('closes and commits when the settings button is clicked again', async () => {
+    const harness = await pane({});
+    await configure(harness, '1st level');
+    const cell = within(block(harness)).getByText('1st level').closest('.atlas-sb-counter');
+    const button = cell?.querySelector<HTMLButtonElement>('.atlas-sb-counter__settings');
+    if (!button) throw new Error('Missing settings button');
+    const max = within(block(harness)).getByRole('spinbutton', { name: 'Maximum uses for 1st level' });
+    fireEvent.change(max, { target: { value: '4' } });
+    fireEvent.mouseDown(button);
+    await press(button);
+    expect(within(block(harness)).queryByRole('spinbutton', { name: 'Maximum uses for 1st level' })).toBeNull();
+    expect(harness.writer.patches()).toHaveLength(1);
   });
 
   it('counts each of three quick presses of − while the note does not hold the first yet', async () => {
@@ -122,4 +247,5 @@ describe('Counters in the statblock pane', () => {
     const firstRowUsed = (value: unknown): number | undefined => (value as Array<{ used: number }> | undefined)?.[0]?.used;
     expect(harness.writer.patches().map((patch) => patch.op === 'set' && [firstRowUsed(patch.base), firstRowUsed(patch.next)])).toEqual([[0, 1], [1, 0]]);
   });
+
 });
