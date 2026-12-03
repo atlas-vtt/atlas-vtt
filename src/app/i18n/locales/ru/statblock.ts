@@ -38,4 +38,5 @@ export const statblock: Translation = {
   'statblock.playersHidden': 'Скрыто',
   'statblock.playersRead': 'Видно',
   'statblock.rollAsBonus': 'Бросать как бонус',
+  'statblock.rollAsBonusTarget': 'С набором кубиков, проверяющим бросок под значение, число становится целью, которую бросок не должен превысить.',
 };

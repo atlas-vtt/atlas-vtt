@@ -78,6 +78,17 @@
   }
 }
 
+// How a check went (CheckLine), under the roll in the card, the 3D panel and the log alike. The words
+// say pass or fail, so both share one ink: a tint is for crits only.
+.atlas-roll-check {
+  min-width: 0;
+  font-size: $font-ui-small;
+  font-weight: $font-weight-semibold;
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--text-normal);
+  @include atlas-truncate;
+}
+
 // Whether players saw the GM's roll: an eye, or a crossed-out eye, in the muted ink.
 .atlas-roll-audience {
   display: inline-flex;

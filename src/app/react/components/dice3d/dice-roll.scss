@@ -297,6 +297,11 @@ $dice-roll-engraving-fade: radial-gradient(ellipse 74% 74% at 50% 50%, #000 38%,
   align-self: center;
 }
 
+.atlas-dice-roll__check {
+  max-width: 100%;
+  animation: atlas-dice-roll-fade 300ms $transition-ease-out 120ms both;
+}
+
 .atlas-dice-roll__breakdown {
   font-size: $font-ui-small;
   font-variant-numeric: tabular-nums lining-nums;
