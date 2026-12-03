@@ -4,14 +4,45 @@
  * says how well the roll went.
  */
 
-import type { CheckDegree, RollUnderCheck } from '../types/diceSetTypes';
-import type { RollCheck } from '../types/diceTypes';
-import type { DiceCrit } from './diceCrit';
+import { setRoll } from '../gameSystems/diceSets';
+import type { CheckDegree, RollingDice, RollUnderCheck } from '../types/diceSetTypes';
+import type { DiceRollResult, RollCheck } from '../types/diceTypes';
+import type { CompleteFormula } from './completeFormula';
+import { defaultDiceOf, type DiceCrit } from './diceCrit';
 
 /** How a check went; `crit` null where the check itself names no critical and the set's own rule decides. */
 export type CheckJudgement = Omit<RollCheck, 'target' | 'terms'> & { crit: DiceCrit };
 
 const tens = (value: number): number => Math.floor(value / 10);
+
+/**
+ * `result` as a check where `rolling` checks and the formula was a bare bonus
+ * that is a plain sum: its constants are the target, and the result reads as a
+ * roll of the dice alone, so a reader that knows no checks shows `1d100 = 34`.
+ * An empty formula has no target and rolls as it is.
+ */
+export function asCheck(result: DiceRollResult, rolling: RollingDice, complete: CompleteFormula): DiceRollResult {
+  const check = rolling.check;
+  const bonus = complete.parsed.terms.some((term) => term.kind === 'constant');
+  if (check?.kind !== 'roll-under' || complete.written || result.linear === false || !bonus) return result;
+  const roll = result.total - result.modifiers;
+  const { crit, ...judged } = judgeCheck(roll, result.modifiers, check, oneD100Face(result, rolling));
+  const { namedModifiers, ...rest } = result;
+  return {
+    ...rest,
+    formula: setRoll(rolling.dice),
+    modifiers: 0,
+    total: roll,
+    check: { target: result.modifiers, ...(namedModifiers && { terms: namedModifiers }), ...judged },
+    crit: crit ?? result.crit ?? null,
+  };
+}
+
+function oneD100Face(result: DiceRollResult, rolling: RollingDice): number | null {
+  const [only, ...more] = rolling.dice;
+  if (!only || more.length > 0 || only.count !== 1 || only.sides !== 100) return null;
+  return defaultDiceOf(result.rolls, rolling)?.[0]?.value ?? null;
+}
 
 /**
  * Judges `roll`, the dice total, against `target`. `die` is the face of the
