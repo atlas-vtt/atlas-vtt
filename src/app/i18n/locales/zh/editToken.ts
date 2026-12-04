@@ -11,5 +11,9 @@ export const editToken: Translation = {
   'editToken.resetStatblock': '重置为数据卡默认值',
   'editToken.speed': '速度',
   'editToken.speedDefault': '默认：{value}',
+  'editToken.nameplateSize': '名称大小',
+  'editToken.nameplateSizeDefault': '场景默认：{value}',
+  'editToken.nameplateSizeReset': '使用场景默认值',
+  'editToken.nameplateSizeHint': 'GM 屏幕显示此大小，其他屏幕会按各自的默认大小缩放。',
   'editToken.token': '指示物',
 };

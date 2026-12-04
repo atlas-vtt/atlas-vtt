@@ -88,6 +88,8 @@ export interface BaseToken extends OnOneLevel {
   light?: LightEmission;
   /** Whether to show the nameplate (defaults to false) */
   showNameplate?: boolean;
+  /** The name's text size in token UI units; unset follows the scene's default. See `clampNameplateSize`. */
+  nameplateSize?: number;
   /** Rotation in degrees (0-360) */
   rotation?: number;
   /** Stored size multiplier (default 1): diameter = 2*size-1 cells; Tiny=.75, Small=.875, Medium=1, Large=1.5. */

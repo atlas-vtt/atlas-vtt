@@ -30,7 +30,7 @@ interface Expected {
 const DEFAULT_PLAYER_VIEW = {
   showToolbar: false, showTokenNameplates: false, showNotePreviews: false, showWidgets: true, showInitiative: true, showDiceRolls: false,
   showCommandPalette: false, showCursors: false, initiativeScale: 1, initiativePulse: false, turnBannerAtLists: false, turnDim: false,
-  initiativeMaxCards: 0, playersDraw: false, playersOpenDoors: false, sharedVision: false,
+  initiativeMaxCards: 0, playersDraw: false, playersOpenDoors: false, sharedVision: false, nameplateSize: 8,
 };
 const DEFAULT_SOUND = { musicDb: 0, ambienceDb: -6, masterDb: 0, fadeSeconds: 4, crossfadeSeconds: 4, followScenes: true };
 const DEFAULT_DUNGEON = {

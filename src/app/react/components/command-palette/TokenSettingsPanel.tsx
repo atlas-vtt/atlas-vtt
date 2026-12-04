@@ -1,5 +1,5 @@
 import React, { useCallback, useSyncExternalStore } from 'react';
-import { SettingToggleRow } from './SettingRows';
+import { SettingSliderRow, SettingToggleRow } from './SettingRows';
 import type { AtlasView } from '../../../atlas-view';
 import { usePlayedSystemCampaign } from '../../../campaigns/usePlayedSystemCampaign';
 import { slottedResources } from '../../../resources/resourceSlots';
@@ -7,6 +7,7 @@ import { toggleHidden } from '../../../resources/sceneVisibility';
 import { useResourcesOfMap } from '../../../resources/useMapResources';
 import { resourceToggleLabel } from './resourceToggleLabel';
 import { DEFAULT_TOKEN_SETTINGS } from '../../../types/viewState';
+import { clampNameplateSize, NAMEPLATE_SIZE } from '../../../services/nameplateSize';
 import { t } from '../../../i18n';
 
 type TokenToggleKey = 'showNameplates' | 'showInstanceBadges';
@@ -51,6 +52,16 @@ export function TokenSettingsPanel({ view }: TokenSettingsPanelProps): React.Rea
             onToggle={() => change({ [key]: !tokenSettings[key] })}
           />
         ))}
+        <SettingSliderRow
+          label={t('tokens.nameplateSize')}
+          hint={t('tokens.nameplateSizeHint')}
+          value={clampNameplateSize(tokenSettings.nameplateSize)}
+          min={NAMEPLATE_SIZE.min}
+          max={NAMEPLATE_SIZE.max}
+          step={1}
+          displayValue={String(clampNameplateSize(tokenSettings.nameplateSize))}
+          onChange={(nameplateSize) => change({ nameplateSize })}
+        />
       </div>
       <div className="atlas-command-palette-panel-column">
         {played && <span className="atlas-setting-hint" role="note">{t('csm.playedCampaign', { name: played.campaign.name })}</span>}

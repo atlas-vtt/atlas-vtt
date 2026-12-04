@@ -38,7 +38,7 @@ describe('token names on the canvas', () => {
     const ui = tokenUI();
     let playersSeeNames = false;
     try {
-      ui.tableNameplates = () => playersSeeNames;
+      ui.tableNameplates = () => ({ showTokenNameplates: playersSeeNames, nameplateSize: 8 });
       ui.update(scout, 70);
       // The GM's own view is never the table's
       expect(ui.showsContent).toBe(true);

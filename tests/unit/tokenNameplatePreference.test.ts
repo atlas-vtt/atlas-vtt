@@ -34,13 +34,14 @@ describe('per-token nameplate preference', () => {
 
   it('is not changed by linking or unlinking a statblock', () => {
     const { store } = createMapStore('maps/link.atlasmap');
-    const shown = store.getState().addTokens([{ ...hero, showNameplate: true } as never])[0]!;
+    const shown = store.getState().addTokens([{ ...hero, showNameplate: true, nameplateSize: 14 } as never])[0]!;
     const hidden = store.getState().addTokens([{ ...hero, showNameplate: false } as never])[0]!;
 
     store.getState().updateToken(shown, STATBLOCK_UNLINK_UPDATES);
     store.getState().updateToken(hidden, buildStatblockLinkUpdates({ fields: { name: 'Goblin', hp: 7 } }, 'Hero', [HP_RESOURCE], undefined));
 
     expect(store.getState().objects.tokens[shown]?.showNameplate).toBe(true);
+    expect(store.getState().objects.tokens[shown]?.nameplateSize).toBe(14);
     expect(store.getState().objects.tokens[hidden]?.showNameplate).toBe(false);
   });
 
@@ -96,6 +97,27 @@ describe('per-token nameplate preference', () => {
     } finally {
       ui.destroy();
     }
+  });
+
+  it('saves the nameplate sizes of the scene and of a token, and restores them with the map', async () => {
+    const path = 'maps/nameplate-size.atlasmap';
+    const { app, files, store } = createMapStore(path);
+    const id = store.getState().addTokens([hero as never])[0]!;
+    store.getState().updateToken(id, { nameplateSize: 14 });
+    store.getState().setTokenSettings({ ...store.getState().tokenSettings, nameplateSize: 12 });
+
+    await store.flushStorage();
+    await waitFor(() => expect(files.has(getDataFilePath(path))).toBe(true));
+    const saved = JSON.parse(files.get(getDataFilePath(path))!).state;
+    expect(saved.objects.tokens[id].nameplateSize).toBe(14);
+    expect(saved.tokenSettings.nameplateSize).toBe(12);
+
+    const reopened = createViewAtlasStore(app, 'nameplate-size-reopened');
+    reopened.getState().setPersistenceEnabled(false);
+    reopened.getState().setMapPath(path);
+    await reopened.persist.rehydrate();
+    expect(reopened.getState().objects.tokens[id]?.nameplateSize).toBe(14);
+    expect(reopened.getState().tokenSettings.nameplateSize).toBe(12);
   });
 });
 

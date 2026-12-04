@@ -14,6 +14,8 @@ import type { MeasurementSettings } from '../grid/measurementFormat';
 import { isNameplateVisible, nameplateShownToPlayers } from './token-renderer/nameplateVisibility';
 import { tokenDisplayName } from './token-renderer/tokenDisplayName';
 import { nameplateStyle } from './token-renderer/nameplateStyle';
+import { nameplateBadge, nameplateTextMultiplier } from './token-renderer/nameplateSize';
+import { NAMEPLATE_SIZE, viewNameplateSize } from '../services/nameplateSize';
 import type { ConditionDefinition } from '../types/collectionSettingsTypes';
 import type { TokenGestureEventDetail } from '../types/atlasWindowEvents';
 import { ResourceStack, type ResourceSlot } from './token-renderer/resources/ResourceStack';
@@ -24,7 +26,7 @@ import { isDefeated, isSpent } from '../resources/resourceValues';
 import { shapeOf, visibleResources } from '../resources/visibleResources';
 import { destroyTree } from './utils/destroyTree';
 import { canvasBadgeColors, isDarkTheme, watchDarkTheme } from './utils/canvasBadgeColors';
-import { computeTokenStrokeWidth, NAMEPLATE_HEIGHT, NAMEPLATE_TEXT, RESIZE_HANDLE_SIZE, restingTokenUIScale, selectedTokenUIScale, TOKEN_TEXT_RESOLUTION, tokenTextResolution, tokenUIScale } from './token-renderer/tokenSizing';
+import { computeTokenStrokeWidth, NAMEPLATE_TEXT, RESIZE_HANDLE_SIZE, restingTokenUIScale, selectedTokenUIScale, TOKEN_TEXT_RESOLUTION, tokenTextResolution, tokenUIScale } from './token-renderer/tokenSizing';
 import { getTokenRingCenterRadius } from './token-renderer/tokenRingMetrics';
 import { ValueTransition } from './utils/ValueTransition';
 import { MOTION_SLOW_MS, prefersReducedMotion } from '../utils/motion';
@@ -41,6 +43,9 @@ const RESOURCE_MARK_Z_INDEX = 11;
  * raised by more places than a map holds tokens.
  */
 const SELECTED_RAISE = 1_000_000;
+
+/** What of the player view's settings a token's nameplate follows. */
+export type PlayerNameplateSettings = Pick<AtlasSettings['localPlayerView'], 'showTokenNameplates' | 'nameplateSize'>;
 
 export class TokenUIRenderer {
   private container: Container;
@@ -71,14 +76,17 @@ export class TokenUIRenderer {
   /** The GM's canvas shows the players' view (session view, the peek): resources as players see them. */
   private playersView = false;
   /**
-   * Whether players see names while this canvas is their picture for good (Table mode): the player
-   * view's Show nameplates. Undefined in session view and a peek, where the GM looks at their view.
+   * The player view's nameplate settings while this canvas is the players' picture for good (Table mode).
+   * Undefined in session view and a peek, where the GM looks at their view.
    */
-  public tableNameplates: (() => boolean | undefined) | null = null;
+  public tableNameplates: (() => PlayerNameplateSettings | undefined) | null = null;
   /** The wheels stand at rest instead of answering hover and selection: the players' view has neither. */
   private wheelsAtRest = false;
   /** Half the width of the nameplate shown, in UI units; 0 without one. The wheels stand clear of it. */
   private nameplateHalfWidth = 0;
+  /** The name is drawn this update: a nameplate the map or the token shows, with a name. */
+  private nameplateShown = false;
+  private nameplateSize: number = NAMEPLATE_SIZE.normal;
   private difficultyBadge: Container;
   private defeatedOverlay: Graphics;
   private stopThemeWatch: (() => void) | null = null;
@@ -308,7 +316,7 @@ export class TokenUIRenderer {
    * Redraws the UI for `token`, whose sprite is `spriteWidth` world pixels wide. With
    * `playerSettings` it is the players' copy of the UI, drawn for the player window.
    */
-  public update(token: BaseToken & Partial<Character>, spriteWidth: number, playerSettings?: Pick<AtlasSettings['localPlayerView'], 'showTokenNameplates'>): void {
+  public update(token: BaseToken & Partial<Character>, spriteWidth: number, playerSettings?: PlayerNameplateSettings): void {
     const tokenSettings = this.store?.getState().tokenSettings;
     const forPlayers = playerSettings !== undefined || this.playersView;
     // Players see the resources their definitions allow, whatever the DM hides on this map.
@@ -325,7 +333,8 @@ export class TokenUIRenderer {
       `${definition.key}:${slot}:${definition.name}:${definition.color}:${value.current}/${value.max}`).join('|');
     const mapShowsNameplates = tokenSettings?.showNameplates ?? false;
     // The player window's copy, and the canvas as the table's picture, name tokens as the player view's settings say
-    const playersSeeNames = playerSettings?.showTokenNameplates ?? (this.playersView ? this.tableNameplates?.() : undefined);
+    const playerView = playerSettings ?? (this.playersView ? this.tableNameplates?.() : undefined);
+    const playersSeeNames = playerView?.showTokenNameplates;
     const showNameplate = playersSeeNames === undefined ? isNameplateVisible(token, mapShowsNameplates) : nameplateShownToPlayers(token, mapShowsNameplates, playersSeeNames);
     const conditionsKey = `${token.conditions?.join(',') ?? ''}${JSON.stringify(token.conditionValues ?? {})}`;
     // The map's rules are asked only for a token that stands off the floor
@@ -333,7 +342,8 @@ export class TokenUIRenderer {
     const defeated = isDefeated(token, definitions);
     // The ring's size setting moves the resize buttons, and with them the wheels
     const ringScale = tokenSettings?.tokenRingSize ?? 1;
-    const updateKey = `${resourcesKey}_${forPlayers}_${defeated}_${spriteWidth}_${ringScale}_${this.isHovered}_${this.isSelected}_${token.name || ''}_${showNameplate}_${token.statblockName || ''}_${conditionsKey}_${heightText}_${squareCorners()}`;
+    const nameplateSize = viewNameplateSize(token.nameplateSize, tokenSettings?.nameplateSize, playerView ? playerView.nameplateSize : tokenSettings?.nameplateSize);
+    const updateKey = `${resourcesKey}_${forPlayers}_${defeated}_${spriteWidth}_${ringScale}_${nameplateSize}_${this.isHovered}_${this.isSelected}_${token.name || ''}_${showNameplate}_${token.statblockName || ''}_${conditionsKey}_${heightText}_${squareCorners()}`;
 
     // Skip update if nothing has changed
     if (this.lastUpdateData === updateKey) {
@@ -341,6 +351,7 @@ export class TokenUIRenderer {
     }
 
     this.lastUpdateData = updateKey;
+    this.nameplateSize = nameplateSize;
 
     // Clear previous graphics
     this.difficultyBadge.removeChildren();
@@ -348,6 +359,7 @@ export class TokenUIRenderer {
     this.nameBadge.clear();
     this.nameText.text = '';
     this.nameplateHalfWidth = 0;
+    this.nameplateShown = false;
     
     // Check if we have any data to display
     const hasResources = bars.length > 0 || wheels.length > 0;
@@ -393,41 +405,19 @@ export class TokenUIRenderer {
 
     // Only show nameplate if enabled AND we have a name to display
     if (showNameplate && displayName) {
-      const isDarkMode = isDarkTheme();
-      const { background: bgColor, stroke: strokeColor } = canvasBadgeColors();
+      const { stroke: strokeColor } = canvasBadgeColors();
       const style = nameplateStyle(strokeColor);
       if (this.nameText.style !== style) this.nameText.style = style;
       this.nameText.text = displayName;
-      // In PIXI v8, text updates automatically when setting the text property
-      const textBounds = this.nameText.getLocalBounds();
+      this.nameplateShown = true;
       
       this.nameText.alpha = NAMEPLATE_TEXT.alpha;
       
-      // Badge dimensions - use fixed sizes  
-      const scaledTextScale = NAMEPLATE_TEXT.textScale;
-      const scaledWidth = textBounds.width * scaledTextScale;
-      const padding = NAMEPLATE_TEXT.padding;
-      const badgeWidth = Math.max(scaledWidth + padding * 2, 40); // Fixed min width
-      const badgeHeight = NAMEPLATE_HEIGHT;
-      this.nameplateHalfWidth = badgeWidth / 2;
-      const badgeRadius = uiCorner(badgeHeight / 2);
       
-      // Position the name badge so its bottom edge aligns with the token's bottom edge
-      const nameY = -badgeHeight / 2;
       
-      // Draw rounded rectangle background
-      this.nameBadge.clear();
-      this.nameBadge.roundRect(-badgeWidth/2, nameY - badgeHeight/2, badgeWidth, badgeHeight, badgeRadius)
-        .fill({ color: bgColor, alpha: 1 }); // Fully opaque background
       
-      // Add border — softened so it doesn't overpower the nameplate
-      this.nameBadge.roundRect(-badgeWidth/2, nameY - badgeHeight/2, badgeWidth, badgeHeight, badgeRadius)
-        .stroke({ width: 0.5, color: strokeColor, alpha: isDarkMode ? 0.4 : 0.3 });
       
-      // Position text in center of badge
-      this.nameText.anchor.set(0.5, 0.5);
-      this.nameText.position.set(0, nameY);
-      this.nameText.scale.set(NAMEPLATE_TEXT.textScale);
+      
     }
     
     // Hide unused elements (but respect resize and rotation hidden state)
@@ -644,6 +634,7 @@ export class TokenUIRenderer {
     this.belowToken.scale.set(scale);
     this.besideToken.scale.set(scale);
     this.leftOfToken.scale.set(scale);
+    if (this.nameplateShown && !this.isEditingName) this.layoutNameplate(null);
     const anchor = wheelAnchor({
       spriteSize: this.currentTokenSize,
       gridSize,
@@ -668,14 +659,38 @@ export class TokenUIRenderer {
     const zoom = this.zoomProvider?.();
     this.heightChip.place(this.ringRadius(), zoom ? 1 / zoom : 1, reach);
     // A selected token's text keeps a constant screen size, which the resting resolution covers
-    this.setTextResolution(tokenTextResolution(resting));
+    this.setTextResolution(tokenTextResolution(resting), tokenTextResolution(resting * Math.max(1, this.nameplateSize / NAMEPLATE_SIZE.normal)));
     this.onScaleChange?.(scale);
     this.onExtentChange?.();
   }
 
+  /**
+   * Draws the nameplate in token-UI units. The name takes the nameplate size; the padding does not.
+   * `accentColor` is the editing highlight, and null the ordinary border. Returns the text's scale.
+   */
+  private layoutNameplate(accentColor: number | null): number {
+    const { background, stroke } = canvasBadgeColors();
+    const isDarkMode = isDarkTheme();
+    const bounds = this.nameText.getLocalBounds();
+    const badge = nameplateBadge(bounds.width, bounds.height, nameplateTextMultiplier(this.nameplateSize));
+    const left = -badge.width / 2;
+    const top = -badge.height;
+    const radius = uiCorner(badge.height / 2);
+    this.nameplateHalfWidth = badge.width / 2;
+    this.nameBadge.clear();
+    this.nameBadge.roundRect(left, top, badge.width, badge.height, radius).fill({ color: background, alpha: 1 });
+    this.nameBadge.roundRect(left, top, badge.width, badge.height, radius).stroke(accentColor === null
+      ? { width: 0.5, color: stroke, alpha: isDarkMode ? 0.4 : 0.3 }
+      : { width: 1.5, color: accentColor, alpha: 0.8 });
+    this.nameText.anchor.set(0.5, 0.5);
+    this.nameText.position.set(0, -badge.height / 2);
+    this.nameText.scale.set(badge.textScale);
+    return badge.textScale;
+  }
+
   /** Re-rasterises the nameplate and bar numbers only when their resolution changes. */
-  private setTextResolution(resolution: number): void {
-    if (this.nameText.resolution !== resolution) this.nameText.resolution = resolution;
+  private setTextResolution(resolution: number, nameResolution: number): void {
+    if (this.nameText.resolution !== nameResolution) this.nameText.resolution = nameResolution;
     this.resources.setResolution(resolution);
     this.wheels.setResolution(resolution);
   }
@@ -931,44 +946,12 @@ export class TokenUIRenderer {
     
     // Function to update both badge size and cursor position
     const updateNameBadgeAndCursor = (): void => {
-      const isDarkMode = isDarkTheme();
-      const { background: bgColor, stroke: strokeColor } = canvasBadgeColors();
+      const scaledTextScale = this.layoutNameplate(this.isEditingName ? getAccentColor() : null);
+      this.layoutUIScale();
       
       // Get current text bounds
       const textBounds = this.nameText.getLocalBounds();
-      
-      // Badge dimensions (same as normal badge) - use fixed sizes
-      const scaledTextScale = NAMEPLATE_TEXT.textScale;
-      const scaledTextWidth = textBounds.width * scaledTextScale;
-      const padding = NAMEPLATE_TEXT.padding;
-      const badgeWidth = Math.max(scaledTextWidth + padding * 2, 40); // Fixed min width
-      const badgeHeight = 14; // Fixed height
-      const badgeRadius = uiCorner(badgeHeight / 2);
-      // A longer name pushes the wheels out, and their controls with them
-      this.nameplateHalfWidth = badgeWidth / 2;
-      this.layoutUIScale();
-      
-      // Get current name badge position
-      const nameY = this.nameText.position.y;
-      
-      // Redraw the name badge with new size and editing glow
-      this.nameBadge.clear();
-      this.nameBadge.roundRect(-badgeWidth/2, nameY - badgeHeight/2, badgeWidth, badgeHeight, badgeRadius)
-        .fill({ color: bgColor, alpha: 1 }); // Fully opaque background
-      
-      // Add accent color stroke during editing
-      if (this.isEditingName) {
-        const accentColor = getAccentColor();
-        
-        // Single accent-colored stroke for editing highlight
-        this.nameBadge.roundRect(-badgeWidth/2, nameY - badgeHeight/2, badgeWidth, badgeHeight, badgeRadius)
-          .stroke({ width: 1.5, color: accentColor, alpha: 0.8 });
-      } else {
-        // Normal subtle border when not editing
-        this.nameBadge.roundRect(-badgeWidth/2, nameY - badgeHeight/2, badgeWidth, badgeHeight, badgeRadius)
-          .stroke({ width: 0.5, color: strokeColor, alpha: isDarkMode ? 0.4 : 0.3 });
-      }
-      
+
       // Update cursor position based on actual cursor position in the input
       const textHeight = textBounds.height * scaledTextScale;
       

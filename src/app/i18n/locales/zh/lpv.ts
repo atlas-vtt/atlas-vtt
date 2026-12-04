@@ -32,6 +32,8 @@ export const lpv: Translation = {
   'lpv.turnBannerAtLists': '回合横幅显示在先攻列表处',
   'lpv.turnBannerAtListsHint': '回合横幅紧贴在每个先攻列表上方，并随列表一起旋转，而不是显示在桌面中央。',
   'lpv.showWidgets': '显示小组件',
+  'lpv.nameplateSize': '名称大小',
+  'lpv.nameplateSizeHint': '玩家屏幕上名称的文字大小。仅限此设备。',
   'lpv.playersDraw': '允许玩家绘图',
   'lpv.playersDrawHint': '在线玩家会获得自己的绘图工具。你可以修改和清除他们画的内容。',
   'lpv.playersOpenDoors': '玩家可以请求开门',

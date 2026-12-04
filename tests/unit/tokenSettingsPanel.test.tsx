@@ -11,10 +11,10 @@ vi.mock('../../src/app/resources/collectionResources', () => ({ mapResources: ()
 import { TokenSettingsPanel } from '../../src/app/react/components/command-palette/TokenSettingsPanel';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
 
-function view(hiddenResources: string[]) {
+function view(hiddenResources: string[], nameplateSize?: number) {
   const state = {
     mapPath: 'maps/cave.atlasmap',
-    tokenSettings: { showNameplates: false, hiddenResources, showInstanceBadges: true, tokenRingSize: 1 },
+    tokenSettings: { showNameplates: false, hiddenResources, showInstanceBadges: true, tokenRingSize: 1, ...(nameplateSize !== undefined && { nameplateSize }) },
     setTokenSettings: vi.fn(),
   };
   return { state, view: { app: createInMemoryApp().app, atlasStore: { getState: () => state, subscribe: () => () => undefined } } as never };
@@ -22,6 +22,11 @@ function view(hiddenResources: string[]) {
 const isOn = (name: string): boolean => screen.getByRole('switch', { name }).getAttribute('aria-checked') === 'true';
 
 afterEach(cleanup);
+
+const NAMEPLATE_SIZE_STEPS = [
+  { description: 'shows the normal nameplate size for a scene that never set one and raises it a step', stored: undefined, key: 'ArrowRight', expectedShown: '8', expectedSaved: 9 },
+  { description: 'lowers a scene\'s nameplate size a step', stored: 12, key: 'ArrowLeft', expectedShown: '12', expectedSaved: 11 },
+] as const;
 
 describe('scene token settings', () => {
   it('offers the two bar switches a map always had, each showing what the map hides', () => {
@@ -49,5 +54,23 @@ describe('scene token settings', () => {
     render(<TokenSettingsPanel view={view([]).view} />);
     expect(screen.getByRole('switch', { name: 'Show HP bars' })).toBeTruthy();
     expect(screen.getByRole('switch', { name: 'Show Ammo wheels' })).toBeTruthy();
+  });
+
+  it.each(NAMEPLATE_SIZE_STEPS)('$description', ({ stored, key, expectedShown, expectedSaved }) => {
+    definitions.list = [HP];
+    const { view: atlasView, state } = view([], stored);
+    render(<TokenSettingsPanel view={atlasView} />);
+    const slider = screen.getByRole('slider', { name: 'Nameplate size' });
+    expect(screen.getByText(expectedShown)).toBeTruthy();
+    fireEvent.keyDown(slider, { key });
+    expect(state.setTokenSettings).toHaveBeenLastCalledWith(expect.objectContaining({ nameplateSize: expectedSaved }));
+  });
+
+  it('does not lower the nameplate size below the smallest', () => {
+    definitions.list = [HP];
+    const { view: atlasView, state } = view([], 6);
+    render(<TokenSettingsPanel view={atlasView} />);
+    fireEvent.keyDown(screen.getByRole('slider', { name: 'Nameplate size' }), { key: 'ArrowLeft' });
+    expect(state.setTokenSettings).not.toHaveBeenCalled();
   });
 });

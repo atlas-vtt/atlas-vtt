@@ -41,4 +41,6 @@ export const lpv: Translation = {
   'lpv.turnBannerAtLists': 'Faixa de turno junto às listas de iniciativa',
   'lpv.turnBannerAtListsHint': 'A faixa de turno fica logo acima de cada lista de iniciativa, virada junto com ela, em vez de no meio da mesa.',
   'lpv.showWidgets': 'Mostrar widgets',
+  'lpv.nameplateSize': 'Tamanho do nome',
+  'lpv.nameplateSizeHint': 'O tamanho do texto dos nomes nas telas dos jogadores. Somente este dispositivo.',
 };
