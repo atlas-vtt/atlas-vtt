@@ -31,6 +31,8 @@ export const lpv: Translation = {
   'lpv.view4kHint': 'Ein 4K-Fernseher oder ein Ultrawide-Monitor bekommt für jedes Pixel seines Bildschirms ein gerendertes Pixel statt eines hochskalierten 1440p-Bildes, bei bis zu 2,25-mal so viel Grafikarbeit für die Spieleransicht. Nur auf diesem Gerät.',
   'lpv.showInitiative': 'Initiativeleiste zeigen',
   'lpv.showWidgets': 'Widgets zeigen',
+  'lpv.nameplateSize': 'Namensgröße',
+  'lpv.nameplateSizeHint': 'Die Textgröße der Namen auf den Bildschirmen der Spieler. Nur dieses Gerät.',
   'lpv.initiativePulse': 'Rahmen am Zug pulsieren lassen',
   'lpv.initiativePulseHint': 'Der Rahmen des Kampfteilnehmers, der am Zug ist, pulsiert, statt still zu stehen.',
   'lpv.initiativeScale': 'Größe der Initiative',

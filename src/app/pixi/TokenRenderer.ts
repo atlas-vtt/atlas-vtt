@@ -5,6 +5,7 @@ import { TokenCollectionSync } from '../plugin/TokenCollectionSync';
 import type { ResourceDefsProvider } from '../resources/resourceTypes';
 import { fitTokenArtwork, syncTokenArtwork } from './token-renderer/tokenArtwork';
 import { SettingsService, type AtlasSettings } from '../services/SettingsService';
+import { DEFAULT_SETTINGS } from '../services/atlasSettings';
 import { HIDDEN_TOKEN_ALPHA, gmTokenLayers, type HideableLayer, type LayerVisibility } from './playerSafeFrame';
 import type { TokenPerception } from '../vision/tokenPerception';
 import { TokenExit } from './token-renderer/TokenExit';
@@ -296,9 +297,9 @@ export class TokenRenderer {
     this.interactionController.resourceDefsProvider = this.resourceDefsProvider;
     this.uiManager.resourceDefsProvider = this.resourceDefsProvider;
     this.uiManager.measurementProvider = this.collectionSync.measurement;
-    // Table mode is the players' picture for good: names follow the player view's Show nameplates, as in their window
+    // Table mode is the players' picture for good: names follow the player view's Show nameplates and size, as in their window
     this.uiManager.tableNameplates = () => (this.store.getState().tableMode
-      ? SettingsService.forApp(obsApp)?.get('localPlayerView').showTokenNameplates ?? false
+      ? SettingsService.forApp(obsApp)?.get('localPlayerView') ?? DEFAULT_SETTINGS.localPlayerView
       : undefined);
     this.statblockSync = new StatblockTokenSync(obsApp, store, tokenStatblockLinkService, this.resourceDefsProvider);
 
@@ -1190,6 +1191,7 @@ export class TokenRenderer {
 
     // Nameplate changes
     if (token.showNameplate !== prevToken.showNameplate) return true;
+    if (token.nameplateSize !== prevToken.nameplateSize) return true;
 
     // Height off the floor, which the chip over the token says
     if (token.elevation !== prevToken.elevation) return true;

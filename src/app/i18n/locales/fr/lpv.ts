@@ -31,6 +31,8 @@ export const lpv: Translation = {
   'lpv.view4kHint': 'Une TV 4K ou un écran ultra-large reçoit un pixel calculé pour chaque pixel de son écran au lieu d\'une image 1440p agrandie, pour jusqu\'à 2,25 fois le travail graphique de la vue joueurs. Cet appareil seulement.',
   'lpv.showInitiative': 'Afficher le panneau d\'initiative',
   'lpv.showWidgets': 'Afficher les widgets',
+  'lpv.nameplateSize': 'Taille du nom',
+  'lpv.nameplateSizeHint': 'La taille du texte des noms sur les écrans des joueurs. Cet appareil uniquement.',
   'lpv.initiativePulse': 'Faire pulser la bordure du tour',
   'lpv.initiativePulseHint': 'La bordure du combattant dont c\'est le tour pulse au lieu de rester fixe.',
   'lpv.initiativeScale': 'Taille de l\'initiative',

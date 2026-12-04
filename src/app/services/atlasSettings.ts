@@ -87,6 +87,8 @@ export interface AtlasSettings {
     // UI element visibility toggles
     showToolbar: boolean;
     showTokenNameplates: boolean;
+    /** The text size of the nameplates players see, per device; read with `clampNameplateSize`. */
+    nameplateSize: number;
     showNotePreviews: boolean;
     showWidgets: boolean;
     showInitiative: boolean;
@@ -142,6 +144,7 @@ export const DEFAULT_SETTINGS: AtlasSettings = {
     // UI element visibility defaults
     showToolbar: false, // Hide toolbar by default in player view
     showTokenNameplates: false, // Hide nameplates
+    nameplateSize: 8,
     showNotePreviews: false, // Hide note previews
     showWidgets: true,
     showInitiative: true,

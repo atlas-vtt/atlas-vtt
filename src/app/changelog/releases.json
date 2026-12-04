@@ -2,6 +2,11 @@
   "version": "0.22.2-beta.0",
   "releases": [
     {
+      "version": "0.22.2-beta.0",
+      "title": "Coming in 0.22.2",
+      "markdown": "## Improved\n- Nameplate size is a number from 6 to 36 now (8 is the usual size). Set it for a scene in its token settings, for the players' screens in Player View Settings, and for one token in Edit Token, where it stays larger than the others on every screen."
+    },
+    {
       "version": "0.22.1",
       "date": "2026-12-03",
       "title": "Maintenance release",

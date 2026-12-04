@@ -166,6 +166,8 @@ export interface ViewState extends ViewUIState {
 
   tokenSettings: {
     showNameplates: boolean;
+    /** The text size of this scene's nameplates on the GM screen; unset is the normal size. See `clampNameplateSize`. */
+    nameplateSize?: number;
     /** Keys of the collection's resources this map does not show to the GM; see `resources/sceneVisibility.ts`. */
     hiddenResources: string[];
     showInstanceBadges: boolean;

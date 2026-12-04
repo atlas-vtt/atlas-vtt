@@ -25,6 +25,8 @@ export const lpv = {
   "lpv.turnBannerAtLists": "Avviso del turno sulle liste di iniziativa",
   "lpv.turnBannerAtListsHint": "L’avviso del turno compare appena sopra ogni lista di iniziativa, ruotato con essa, invece che al centro del tavolo.",
   "lpv.showWidgets": "Mostra widget",
+  "lpv.nameplateSize": "Dimensione del nome",
+  "lpv.nameplateSizeHint": "La dimensione del testo dei nomi sugli schermi dei giocatori. Solo questo dispositivo.",
 
   "lpv.shared": "Finestra giocatori e online",
   "lpv.playerWindow": "Finestra giocatori",

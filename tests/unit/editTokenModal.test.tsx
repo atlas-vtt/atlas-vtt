@@ -10,6 +10,13 @@ import type { ResourceDefinition } from '../../src/app/resources/resourceTypes';
 
 afterEach(() => document.body.replaceChildren());
 
+const NAMEPLATE_SIZE_CASES = [
+  { description: 'saves a nameplate size typed inside the range', typed: '14', expected: 14 },
+  { description: 'keeps a nameplate size above the range at the largest', typed: '99', expected: 36 },
+  { description: 'keeps a nameplate size below the range at the smallest', typed: '3', expected: 6 },
+  { description: 'leaves a token on its scene\'s size while the field stays empty', typed: '', expected: undefined },
+] as const;
+
 function open(resources: NonNullable<Character['resources']>, definitions: readonly ResourceDefinition[] = [HP, AMMO]) {
   const { app } = createInMemoryApp({ files: {} });
   const store = createViewAtlasStore(app, `edit-token-${Math.random()}`);
@@ -19,7 +26,7 @@ function open(resources: NonNullable<Character['resources']>, definitions: reado
   /** The number input under the label reading `label`. */
   const input = (label: string): HTMLInputElement =>
     screen.getByText(label).parentElement!.querySelector<HTMLInputElement>('input[type="number"]')!;
-  return { input, saved: (): Character => store.getState().objects.tokens.t1 as Character };
+  return { app, store, input, saved: (): Character => store.getState().objects.tokens.t1 as Character };
 }
 
 describe('Edit token resources', () => {
@@ -50,5 +57,27 @@ describe('Edit token resources', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     // HP has no statblock default either, but its field was left as it was
     expect(saved().resources).toEqual({ hp: { current: 5, max: 8 } });
+  });
+
+  it.each(NAMEPLATE_SIZE_CASES)('$description', ({ typed, expected }) => {
+    const { input, saved } = open({ hp: { current: 5, max: 8 } });
+    fireEvent.change(input('Nameplate size'), { target: { value: typed } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(saved().nameplateSize).toBe(expected);
+  });
+
+  it('shows the scene\'s nameplate size where the token has none, and clears its own size back to it', () => {
+    const { app, store, input, saved } = open({ hp: { current: 5, max: 8 } });
+    store.getState().setTokenSettings({ ...store.getState().tokenSettings, nameplateSize: 12 });
+    fireEvent.change(input('Nameplate size'), { target: { value: '20' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(saved().nameplateSize).toBe(20);
+
+    act(() => openEditTokenModal(saved(), store, app, [HP, AMMO]));
+    expect(input('Nameplate size').value).toBe('20');
+    expect(input('Nameplate size').placeholder).toBe('Scene default: 12');
+    fireEvent.click(screen.getByRole('button', { name: 'Use the scene default' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(saved().nameplateSize).toBeUndefined();
   });
 });

@@ -41,4 +41,6 @@ export const lpv = {
   'lpv.initiativeMaxCards': 'Cards shown in initiative',
   'lpv.initiativeMaxCardsAll': 'All',
   'lpv.showWidgets': 'Show widgets',
+  'lpv.nameplateSize': 'Nameplate size',
+  'lpv.nameplateSizeHint': 'The text size of names on the players\' screens. This device only.',
 } as const satisfies Record<string, Message>;
