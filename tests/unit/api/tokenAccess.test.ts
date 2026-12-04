@@ -1,0 +1,102 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { ViewAtlasStore } from '../../../src/app/storeFactory';
+import { openStore } from '../../helpers/historyScenes';
+
+vi.mock('../../../src/app/services/ServiceManager', () => ({ ServiceManager: class {} }));
+vi.mock('../../../src/app/MapLoader', () => ({ MapLoader: { load: vi.fn() } }));
+
+const viewed = vi.hoisted(() => ({ store: null as ViewAtlasStore | null }));
+vi.mock('../../../src/app/soundRemote/remoteMapView', () => ({
+  remoteMapView: () => (viewed.store ? { getStore: () => viewed.store } : null),
+}));
+
+const { createTokenAccess } = await import('../../../src/app/api/tokenAccess');
+
+/** The workspace is only reached for its events; the map comes from `remoteMapView`. */
+const app = { workspace: { on: () => ({}), offref: () => undefined } } as never;
+
+function sceneWithTokens(): { store: ViewAtlasStore; history: () => { pastStates: unknown[] }; ids: string[] } {
+  const { store, history } = openStore();
+  const ids = store.getState().addTokens([
+    { x: 10, y: 20, imagePath: 'art/a.png' },
+    { x: 30, y: 40, imagePath: 'art/b.png' },
+  ]);
+  viewed.store = store;
+  return { store, history, ids };
+}
+
+afterEach(() => {
+  viewed.store = null;
+  vi.restoreAllMocks();
+});
+
+describe('the token half of the companion API', () => {
+  it('lists the tokens of the map with their positions', () => {
+    const { ids } = sceneWithTokens();
+    const listed = createTokenAccess(app).list();
+    expect(listed.map((each) => each.id).sort()).toEqual([...ids].sort());
+    expect(listed.find((each) => each.id === ids[0])).toMatchObject({ x: 10, y: 20 });
+  });
+
+  it('has nothing to list when the GM has no map in front', () => {
+    viewed.store = null;
+    expect(createTokenAccess(app).list()).toEqual([]);
+  });
+
+  it('moves several tokens in one call, so tokens that moved together arrive together', () => {
+    const { store, ids } = sceneWithTokens();
+    createTokenAccess(app).place([
+      { id: ids[0]!, x: 100, y: 110 },
+      { id: ids[1]!, x: 200, y: 210 },
+    ]);
+    const { tokens } = store.getState().objects;
+    expect(tokens[ids[0]!]).toMatchObject({ x: 100, y: 110 });
+    expect(tokens[ids[1]!]).toMatchObject({ x: 200, y: 210 });
+  });
+
+  it('records a finished move as one step, so it can be undone', () => {
+    const { history, ids } = sceneWithTokens();
+    const before = history().pastStates.length;
+    createTokenAccess(app).place([{ id: ids[0]!, x: 100, y: 110 }]);
+    expect(history().pastStates.length).toBe(before + 1);
+  });
+
+  it('records nothing while a token is still moving', () => {
+    // The point of `moving`: a companion feeding sixty positions a second
+    // would otherwise leave sixty steps in the history.
+    const { store, history, ids } = sceneWithTokens();
+    const before = history().pastStates.length;
+    const access = createTokenAccess(app);
+    for (let step = 1; step <= 60; step++) {
+      access.place([{ id: ids[0]!, x: step, y: step }], { moving: true });
+    }
+    expect(history().pastStates.length).toBe(before);
+    // Applied all the same: the token is where the last one put it.
+    expect(store.getState().objects.tokens[ids[0]!]).toMatchObject({ x: 60, y: 60 });
+  });
+
+  it('leaves out a move for a token the map does not hold', () => {
+    const { store, ids } = sceneWithTokens();
+    createTokenAccess(app).place([
+      { id: 'no-such-token', x: 1, y: 2 },
+      { id: ids[1]!, x: 300, y: 310 },
+    ]);
+    expect(store.getState().objects.tokens['no-such-token']).toBeUndefined();
+    expect(store.getState().objects.tokens[ids[1]!]).toMatchObject({ x: 300, y: 310 });
+  });
+
+  it('leaves a token where it was when a coordinate is not a number', () => {
+    // A companion reading hardware can produce these while it loses sight of
+    // something; neither should reach the store.
+    const { store, ids } = sceneWithTokens();
+    createTokenAccess(app).place([{ id: ids[0]!, x: Number.NaN, y: 5 }]);
+    expect(store.getState().objects.tokens[ids[0]!]).toMatchObject({ x: 10, y: 20 });
+  });
+
+  it('reports the cell size so a companion can work in cells', () => {
+    const { store } = sceneWithTokens();
+    const size = store.getState().grid?.size ?? null;
+    expect(createTokenAccess(app).cellSize()).toBe(size);
+  });
+});
