@@ -6,13 +6,13 @@
  * skills and sanity loss. No system's name or text.
  */
 
-import { PERCENTILE_DICE_SET_ID } from '../../gameSystems/builtInDiceSets';
+import { PERCENTILE_CHECK_DICE_SET_ID } from '../../gameSystems/builtInDiceSets';
 import type { BuiltInTemplate } from '../model/templateTypes';
 import { builtIn, centredColumns, descriptionField, hiddenParts, nameField, portraitField, runInStat, stackedStat } from './presetParts';
 
-export const PERCENTILE_CREATURE: BuiltInTemplate = builtIn('builtin:percentile-creature', 'Percentile creature', 6, {
-  // A bonus without dice rolls with the system's dice set, whatever the collection rolls (revision 5).
-  diceSetId: PERCENTILE_DICE_SET_ID,
+export const PERCENTILE_CREATURE: BuiltInTemplate = builtIn('builtin:percentile-creature', 'Percentile creature', 7, {
+  // A bonus without dice rolls with the system's dice set, whatever the collection rolls (revision 5), as a check (revision 7).
+  diceSetId: PERCENTILE_CHECK_DICE_SET_ID,
   fields: [
     nameField(),
     portraitField(),
@@ -40,7 +40,7 @@ export const PERCENTILE_CREATURE: BuiltInTemplate = builtIn('builtin:percentile-
     maxColumns: 2,
     columnWidth: 22,
     blocks: [
-      { id: 'pcstats0', type: 'scores', field: 'stats', orientation: 'row' },
+      { id: 'pcstats0', type: 'scores', field: 'stats', orientation: 'row', rollable: true },
       {
         id: 'pcstrip0', type: 'row', blocks: [
           stackedStat('pcmp0000', 'mp'), stackedStat('pcmove00', 'move'), stackedStat('pcbuild0', 'build'),
@@ -50,7 +50,7 @@ export const PERCENTILE_CREATURE: BuiltInTemplate = builtIn('builtin:percentile-
       runInStat('pcarmor0', 'armor'),
       runInStat('pcsanity', 'sanity_loss'),
       { id: 'pcattack', type: 'entries', field: 'attacks', heading: 'Attacks', addLabel: 'Add attack' },
-      { id: 'pcskill0', type: 'pairs', field: 'skills', label: 'Skills' },
+      { id: 'pcskill0', type: 'pairs', field: 'skills', label: 'Skills', rollable: true },
       { id: 'pctraits', type: 'entries', field: 'traits', heading: 'Special Abilities', addLabel: 'Add ability' },
     ],
   },

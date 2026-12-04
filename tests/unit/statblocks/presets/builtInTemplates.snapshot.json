@@ -50,5 +50,6 @@
   {"id": "builtin:draw-steel-monster", "revision": 6, "keys": ["name", "image", "level", "organization", "role", "keywords", "ev", "stamina", "speed", "size", "stability", "free_strike", "immunities", "weaknesses", "with_captain", "characteristics", "traits", "abilities", "villain_actions"], "layoutHash": "7f0f443ecea2482a"},
   {"id": "builtin:generic-creature", "revision": 3, "keys": ["name", "image", "size", "type", "level", "ac", "hp", "speed", "senses", "description", "traits", "actions"], "layoutHash": "f9d058e2f4305a15"},
   {"id": "builtin:generic-npc", "revision": 3, "keys": ["name", "image", "type", "appearance", "personality", "wants", "ac", "hp", "speed", "senses", "description", "traits", "actions"], "layoutHash": "b3fa91356756f57f"},
-  {"id": "builtin:percentile-creature", "revision": 6, "keys": ["name", "image", "type", "stats", "hp", "mp", "move", "build", "damage_bonus", "armor", "attacks", "skills", "sanity_loss", "traits", "description"], "layoutHash": "b25705d937529e16"}
+  {"id": "builtin:percentile-creature", "revision": 6, "keys": ["name", "image", "type", "stats", "hp", "mp", "move", "build", "damage_bonus", "armor", "attacks", "skills", "sanity_loss", "traits", "description"], "layoutHash": "b25705d937529e16"},
+  {"id": "builtin:percentile-creature", "revision": 7, "keys": ["name", "image", "type", "stats", "hp", "mp", "move", "build", "damage_bonus", "armor", "attacks", "skills", "sanity_loss", "traits", "description"], "layoutHash": "2ccd8b7dc70927cf"}
 ]

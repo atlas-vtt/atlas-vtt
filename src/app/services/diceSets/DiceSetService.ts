@@ -1,21 +1,26 @@
 import { BUILT_IN_DICE_SETS } from '../../gameSystems/builtInDiceSets';
 import { cleanDiceName, parseStoredDiceSet } from '../../gameSystems/diceSetValidation';
 import type { ExplodeRule } from '../../types/diceRulesTypes';
-import type { AdvantageRule, AdvantageSide, DiceSet, DiceSetDie, RollingDice } from '../../types/diceSetTypes';
+import type { AdvantageRule, AdvantageSide, CheckDegree, DiceSet, DiceSetDie, RollingDice, RollUnderCheck } from '../../types/diceSetTypes';
 import type { RecordStorage, StoredRecord } from '../vaultRecords/recordFolder';
 import { t } from '../../i18n';
 import { isRecord } from '../../utils/guards';
 
-/** What an edit may change of a set; an `explode`, `advantage` or `disadvantage` given as undefined switches it off. */
+/** What an edit may change of a set; an `explode`, `advantage`, `disadvantage` or `check` given as undefined switches it off. */
 export type DiceSetChanges = Partial<Pick<DiceSet, 'name' | 'dice' | 'crit'>> & {
   explode?: ExplodeRule | undefined;
   advantage?: AdvantageRule | undefined;
   disadvantage?: AdvantageRule | undefined;
+  check?: RollUnderCheck | undefined;
 };
 
 const SIDES: readonly AdvantageSide[] = ['advantage', 'disadvantage'];
 /** The fields this Atlas writes of an advantage rule; any other the file holds is a newer Atlas' and stays. */
 const RULE_FIELDS = new Set(['kind', 'tensOnly', 'sides', 'name', 'colour', 'value']);
+
+/** The fields this Atlas writes of a check; any other the file holds is a newer Atlas' and stays. */
+const CHECK_FIELDS = new Set(['kind', 'degree', 'autoPass', 'autoFail', 'doubles', 'fumbleOnlyOver', 'doubleZero', 'lowTargetCrit', 'exact', 'fumble']);
+const DEGREE_FIELDS = new Set(['kind', 'bands', 'autoLevels', 'least', 'critLevels', 'overflow']);
 
 /** A group as stored: what this Atlas sets, over what the file held at its place (fields of a newer Atlas). */
 function storedDie(group: DiceSetDie, before: unknown): Record<string, unknown> {
@@ -24,9 +29,14 @@ function storedDie(group: DiceSetDie, before: unknown): Record<string, unknown> 
 }
 
 /** A rule as stored: what this Atlas sets, over the fields of a newer Atlas the stored one held. */
-function storedRule(rule: AdvantageRule, before: unknown): Record<string, unknown> {
-  const kept = isRecord(before) ? Object.fromEntries(Object.entries(before).filter(([key]) => !RULE_FIELDS.has(key))) : {};
-  return { ...kept, ...rule };
+function storedRule(rule: AdvantageRule | RollUnderCheck | CheckDegree, before: unknown, fields: ReadonlySet<string>): Record<string, unknown> {
+  const kept = isRecord(before) ? Object.fromEntries(Object.entries(before).filter(([key]) => !fields.has(key))) : {};
+  const stored: Record<string, unknown> = { ...kept, ...structuredClone(rule) };
+  if (rule.kind === 'roll-under' && rule.degree && isRecord(before) && before.kind === rule.kind
+    && isRecord(before.degree) && before.degree.kind === rule.degree.kind) {
+    stored.degree = storedRule(rule.degree, before.degree, DEGREE_FIELDS);
+  }
+  return stored;
 }
 
 /** The rules of both sides a new set is made with. */
@@ -81,6 +91,7 @@ export class DiceSetService {
       crit: rules.crit,
       ...(rules.explode && { explode: { ...rules.explode } }),
       ...advantageOf(rules),
+      ...(rules.check && { check: structuredClone(rules.check) }),
     };
     const { builtIn: _builtIn, ...stored } = set;
     this.storage.create({ ...stored, dice: set.dice.map((group) => storedDie(group, undefined)) });
@@ -115,8 +126,12 @@ export class DiceSetService {
       for (const side of SIDES) {
         if (!(side in changes)) continue;
         const rule = changes[side];
-        if (rule) next[side] = storedRule(rule, stored[side]);
+        if (rule) next[side] = storedRule(rule, stored[side], RULE_FIELDS);
         else delete next[side];
+      }
+      if ('check' in changes) {
+        if (changes.check) next.check = storedRule(changes.check, stored.check, CHECK_FIELDS);
+        else delete next.check;
       }
       return next;
     });

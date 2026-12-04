@@ -22,6 +22,8 @@ export interface DiceRollResult {
   crit?: DiceCrit;
   /** The dice set a bare bonus rolled with, where it was not the collection's own (a statblock template's). */
   diceSet?: RolledWithSet;
+  /** How a roll with a set that checks went: the bonus was its target, and `total` is the dice alone. */
+  check?: RollCheck;
   /** The side of advantage the roll was made with, where the set's rule changed it; the dice it dropped are marked `dropped`. */
   advantage?: AdvantageSide;
   player?: string;
@@ -34,4 +36,18 @@ export interface DiceRollResult {
     tokenImagePath?: string;
     abilityName?: string;
   };
+}
+
+/** A roll-under check: the target the dice had to roll at or under, and how it went. */
+export interface RollCheck {
+  target: number;
+  /** The labelled parts of the target, in written order (`Melee 30`, `Easy 40`). */
+  terms?: NamedModifier[];
+  passed: boolean;
+  /** An automatic range decided it, whatever the target. */
+  automatic?: true;
+  /** The best band met, on a pass (`bands`). */
+  band?: string;
+  /** Success levels (`tens-difference`: always; `roll-tens`: on a pass). */
+  levels?: number;
 }

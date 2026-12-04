@@ -7,6 +7,9 @@ import { DiceRollEntry } from './DiceRollEntry';
 import { LabelTooltip } from '../../../packages/components/primitives/tooltip';
 import { CloseButton } from '../../../packages/components/primitives/CloseButton';
 import type { DiceTool } from '../../../tools/DiceTool';
+import { repeatFormula } from '../../../tools/rollUnderCheck';
+import { findDiceSet } from '../../../gameSystems/diceSetResolution';
+import { useDiceSets } from '../../hooks/useDiceSets';
 import { t } from '../../../i18n';
 
 interface DiceRollLogProps {
@@ -15,7 +18,8 @@ interface DiceRollLogProps {
 }
 
 export function DiceRollLog({ isOpen, onClose }: DiceRollLogProps): React.ReactElement | null {
-  const { view } = useAtlasUI();
+  const { app, view } = useAtlasUI();
+  const { sets } = useDiceSets(app);
   const panelRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const prevLengthRef = useRef(0);
@@ -133,7 +137,9 @@ export function DiceRollLog({ isOpen, onClose }: DiceRollLogProps): React.ReactE
               key={result.id}
               result={result}
               isNew={index === 0 && history.length > prevLengthRef.current}
-              onRepeat={() => repeatRoll(result.formula, result.source, result.advantage)}
+              onRepeat={() => repeatRoll(repeatFormula(result), result.source, {
+                set: findDiceSet(sets, result.diceSet?.id), advantage: result.advantage,
+              })}
             />
           ))
         )}

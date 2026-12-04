@@ -3,8 +3,9 @@
  * it is typed, by the same rules a roll is checked by, before anything rolls.
  */
 import { FORMULA_LIMITS, parseFormula, type FormulaError, type FormulaErrorCode } from '../../../tools/parseFormula';
-import type { AdvantageSide } from '../../../types/diceSetTypes';
+import type { AdvantageSide, RollingDice } from '../../../types/diceSetTypes';
 import type { TrayAdvantageChoice } from '../../../tools/diceTrayMemory';
+import { checkFormula } from '../../../tools/rollUnderCheck';
 import { writtenSide } from '../../../tools/writtenAdvantage';
 import { MAX_DICE, MAX_PER_DIE, trayDiceCount, type TrayPool } from './diceTrayPool';
 import { modifierOf, parseableFormula } from './diceTrayText';
@@ -45,18 +46,23 @@ export function rollSide(text: string, choice: TrayAdvantageChoice, advantage: T
   return advantage && choice !== 'normal' && advantage.applies(parseableFormula(text)) ? choice : null;
 }
 
-export function trayStatus(text: string, choice: TrayAdvantageChoice, advantage: TrayAdvantage | undefined, check: TrayCheck): TrayStatus {
-  const formula = parseableFormula(text);
+export function trayStatus(
+  text: string, choice: TrayAdvantageChoice, advantage: TrayAdvantage | undefined, check: TrayCheck, rolling?: RollingDice,
+): TrayStatus {
+  const input = parseableFormula(text);
+  const formula = rolling ? checkFormula(input, rolling) : input;
   if (formula === '') return { kind: 'empty' };
   // A side written last (`1d20+5 adv`) is the dice tool's to read: the formula before it must parse.
   // The word alone (`adv`) rolls the set's dice, as an empty formula does.
   const written = writtenSide(formula);
   const parsed = written.formula === '' ? null : parseFormula(written.formula);
   if (parsed && !parsed.ok) return { kind: 'invalid', formula, code: parsed.code, byAdvantage: false };
-  if (!written.side && !parsed?.terms.some((term) => term.kind === 'dice')) return { kind: 'no-dice', modifier: modifierOf(text) };
+  if (rolling?.check?.kind !== 'roll-under' && !written.side && !parsed?.terms.some((term) => term.kind === 'dice')) {
+    return { kind: 'no-dice', modifier: modifierOf(text) };
+  }
   const plain = check(formula, null);
   if (plain) return { kind: 'invalid', formula, code: plain.code, byAdvantage: false };
-  const side = rollSide(text, choice, advantage);
+  const side = rollSide(formula, choice, advantage);
   const helped = side ? check(formula, side) : null;
   if (helped) return { kind: 'invalid', formula, code: helped.code, byAdvantage: true };
   return { kind: 'ready', formula, advantage: side };

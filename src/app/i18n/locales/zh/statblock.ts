@@ -36,6 +36,7 @@ export const statblock: Translation = {
   'statblock.playersHidden': '隐藏',
   'statblock.playersRead': '可查看',
   'statblock.rollAsBonus': '作为加值掷骰',
+  'statblock.rollAsBonusTarget': '若骰组按低于目标判定，该数字即为目标值，掷出不高于它即为成功。',
   'statblock.deletedUndo': '已删除 {what}。按 {keys} 撤销。',
   'statblock.removedUndo': '已移除 {what}。按 {keys} 撤销。',
 };

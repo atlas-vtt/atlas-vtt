@@ -1,9 +1,10 @@
 import type { DiceScene } from '../../../dice3d/diceScene';
 import { diceList, diceSum, keptRolls, namedDiceLine, rollFormulaText } from '../../../tools/diceLabels';
 import { formulaLabel, modifierText, namedModifiersOf, withoutConstantLabels } from '../../../tools/namedModifiers';
-import type { DiceRollResult } from '../../../types/diceTypes';
+import type { DiceRollResult, RollCheck } from '../../../types/diceTypes';
 import type { RollAudience } from '../dice/diceSourcePresentation';
 import { t } from '../../../i18n';
+import type { MessageKey } from '../../../i18n/types';
 
 /**
  * A formula as a roll shows it: its subtractions with a true minus (`1d20 − 2`), never a
@@ -16,11 +17,13 @@ export function shownFormula(formula: string): string {
 /**
  * What a roll is named: its action, then the labels of its constants that name something else
  * ("Agility + Pickpocket" for Agility rolled with Pickpocket armed; "Stealth" for a typed
- * `1d20+2[Stealth]`). Empty where it names nothing. The roll's lines show only numbers.
+ * `1d20+2[Stealth]`; "Melee + Easy" for a check whose target they made). Empty where it
+ * names nothing. The roll's lines show only numbers.
  */
-export function rollName(result: Pick<DiceRollResult, 'source' | 'modifiers' | 'namedModifiers'>): string {
+export function rollName(result: Pick<DiceRollResult, 'source' | 'modifiers' | 'namedModifiers' | 'check'>): string {
   const names = new Map<string, string>();
-  for (const name of [result.source?.abilityName ?? '', ...namedModifiersOf(result).map((term) => term.label)]) {
+  const terms = [...namedModifiersOf(result), ...result.check?.terms ?? []];
+  for (const name of [result.source?.abilityName ?? '', ...terms.map((term) => term.label)]) {
     // As a formula writes it: a statblock labels a bare bonus with its action's name that way.
     const key = formulaLabel(name).toLocaleLowerCase();
     if (key !== '' && !names.has(key)) names.set(key, name.trim());
@@ -66,14 +69,42 @@ export function critText(crit: DiceRollResult['crit']): string | null {
   return null;
 }
 
+const CHECK_TEXT = {
+  passed: { plain: 'diceRoll.checkPassed', band: 'diceRoll.checkPassedBand', levels: 'diceRoll.checkPassedLevels' },
+  failed: { plain: 'diceRoll.checkFailed', band: 'diceRoll.checkFailedBand', levels: 'diceRoll.checkFailedLevels' },
+  autoPassed: { plain: 'diceRoll.checkAutoPassed', band: 'diceRoll.checkAutoPassedBand', levels: 'diceRoll.checkAutoPassedLevels' },
+  autoFailed: { plain: 'diceRoll.checkAutoFailed', band: 'diceRoll.checkAutoFailedBand', levels: 'diceRoll.checkAutoFailedLevels' },
+} as const satisfies Record<string, Record<'plain' | 'band' | 'levels', MessageKey>>;
+
+/**
+ * How a check went, as one sentence: "Success vs 49 · SL +3", "Failure vs 30", "Success vs 65 · Hard".
+ * A band name is the set's own data, shown as stored.
+ */
+export function checkText(check: RollCheck): string {
+  const outcome = check.automatic
+    ? (check.passed ? CHECK_TEXT.autoPassed : CHECK_TEXT.autoFailed)
+    : (check.passed ? CHECK_TEXT.passed : CHECK_TEXT.failed);
+  const target = String(check.target);
+  if (check.band !== undefined) return t(outcome.band, { target, band: check.band });
+  if (check.levels !== undefined) return t(outcome.levels, { target, levels: signedLevels(check.levels, check.passed) });
+  return t(outcome.plain, { target });
+}
+
+/** Levels with their sign and a true minus; a 0 takes its sign from the outcome, since a number cannot hold −0. */
+function signedLevels(levels: number, passed: boolean): string {
+  if (levels > 0 || (levels === 0 && passed)) return `+${levels}`;
+  return `\u2212${Math.abs(levels)}`;
+}
+
 /**
  * What a screen reader hears of a roll, once, as it arrives: its title and total, whether it
- * was critical, and on the GM's own display whom it was shown to. One sentence each.
+ * was critical, how a check went, and on the GM's own display whom it was shown to. One sentence each.
  */
 export function rollAnnouncement(result: DiceRollResult, audience: RollAudience | undefined): string {
   const sentences = [t('diceRoll.announce', { title: withSide(rollLabel(result), result), total: String(result.total) })];
   if (result.crit === 'high') sentences.push(t('diceRoll.announceCritSuccess'));
   if (result.crit === 'low') sentences.push(t('diceRoll.announceCritFailure'));
+  if (result.check) sentences.push(t('diceRoll.announceCheck', { check: checkText(result.check) }));
   if (audience) sentences.push(audience === 'players' ? t('diceRoll.announceShown') : t('diceRoll.announceHidden'));
   return sentences.join(' ');
 }

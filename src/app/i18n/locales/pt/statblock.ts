@@ -32,6 +32,7 @@ export const statblock: Translation = {
   'statblock.playersRead': 'Podem ver',
   'statblock.pluginMissing': 'Instale e ative o plugin Fantasy Statblocks para pré-visualizar fichas.',
   'statblock.rollAsBonus': 'Rolar como bônus',
+  'statblock.rollAsBonusTarget': 'Com um conjunto de dados para rolar abaixo do alvo, o número é o alvo que a rolagem deve igualar ou não ultrapassar.',
   'statblock.spellcasting': 'Conjuração',
   'statblock.traitDescription': 'descrição do traço',
   'statblock.traitName': 'nome do traço',

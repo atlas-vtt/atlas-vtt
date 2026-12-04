@@ -10,6 +10,7 @@ import { combinedSide, writtenSide } from './writtenAdvantage';
 import { getDiceCrit } from './diceCrit';
 import { rollFormula } from './diceFormula';
 import { dressSetDice } from './diceAppearance';
+import { asCheck } from './rollUnderCheck';
 import type { FormulaError } from './parseFormula';
 import { emptyTrayMemory, type DiceTrayMemory } from './diceTrayMemory';
 
@@ -206,7 +207,7 @@ export function rollDiceFormula(
     ? rollFormula(helped.formula, inputs.random, helped.explodeRules, helped.looks)
     : rollFormula(complete.parsed, inputs.random, rolling, looks);
 
-  return {
+  return asCheck({
     id: inputs.rollId(),
     timestamp: Date.now(),
     formula: complete.formula,
@@ -219,5 +220,5 @@ export function rollDiceFormula(
     player: inputs.roller(),
     ...(shown && { diceSet: shown }),
     ...(helped && side && { advantage: side }),
-  };
+  }, rolling, complete);
 }

@@ -15,6 +15,7 @@ import { RollDigits } from './RollDigits';
 import { ROLL_LINGER_MS, useLingerTimer } from './useLingerTimer';
 import { useTotalCarry } from './useTotalCarry';
 import { listsDice, RolledDiceLine } from '../dice/RolledDiceLine';
+import { CheckLine } from '../dice/CheckLine';
 import { modifierSteps } from '../../../tools/namedModifiers';
 import { t } from '../../../i18n';
 import { useElementHeight } from '../../hooks/useElementHeight';
@@ -160,7 +161,7 @@ export function DiceRollPanel({ result, presentation, audience, scene, compact: 
   const flying = formulaTitle ? '' : rollFormula(result);
   // The caption that names a crit in words, never by its tint alone; its line is held from the start.
   const critCaption = critText(result.crit);
-  const slotRem = 3.2 + (hasBreakdown(result, scene) ? 1.05 : 0) + (critCaption ? 1.05 : 0);
+  const slotRem = 3.2 + (hasBreakdown(result, scene) ? 1.05 : 0) + (critCaption ? 1.05 : 0) + (result.check ? 1.05 : 0);
   // A newer roll shrinks this one to a row: its total travels into the row's place (the count
   // finishes there) instead of being swapped. Reduced motion lets it change at once.
   const carry = useTotalCarry(compact, reduced);
@@ -235,6 +236,7 @@ export function DiceRollPanel({ result, presentation, audience, scene, compact: 
                       {listsDice(result)
                         ? <RolledDiceLine result={result} className="atlas-dice-roll__breakdown atlas-dice-roll__dice" />
                         : breakdown !== null && <span className="atlas-dice-roll__breakdown">{breakdown}</span>}
+                      <CheckLine check={result.check} className="atlas-dice-roll__check" />
                       {crit !== null && critCaption && (
                         <span className={cn('atlas-roll-crit', `atlas-roll-crit--${crit}`, 'atlas-dice-roll__crit')}>{critCaption}</span>
                       )}

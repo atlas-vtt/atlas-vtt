@@ -5,7 +5,7 @@
  */
 
 import type { CritRule } from '../types/diceRulesTypes';
-import type { AdvantageRule, DiceSet, DiceSetDie } from '../types/diceSetTypes';
+import type { AdvantageRule, CheckBand, CheckDegree, DiceSet, DiceSetDie, RollUnderCheck } from '../types/diceSetTypes';
 import { BUILT_IN_DICE_SET_PREFIX } from './builtInDiceSets';
 import { CRIT_RULES, parseExplodeRule } from './diceRules';
 import { MAX_SET_DICE, MAX_SET_GROUPS, MAX_SET_SIDES, isDieColour } from './diceSets';
@@ -17,6 +17,8 @@ export const DICE_SET_FORMAT = 1;
 export const MAX_DICE_NAME_LENGTH = 40;
 /** The largest number advantage adds (or disadvantage subtracts). */
 export const MAX_ADVANTAGE_NUMBER = 99;
+/** The most bands a check's degree names. */
+export const MAX_CHECK_BANDS = 4;
 
 function isWhole(value: unknown, least: number, most: number): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= least && value <= most;
@@ -63,6 +65,91 @@ export function parseAdvantageRule(raw: unknown): AdvantageRule | null {
   }
 }
 
+/** A check as read, and whether the file held an option this Atlas cannot use, which keeps the set from being written. */
+interface ReadCheck {
+  check: RollUnderCheck;
+  unread: boolean;
+}
+
+/**
+ * A set's check, or null when it is of a kind this Atlas cannot read. An option
+ * it cannot use is left out and marks the check `unread`; one that needs an
+ * option the check lacks is ignored, and so are fields it does not know.
+ */
+export function parseCheckRule(raw: unknown): ReadCheck | null {
+  if (!isRecord(raw) || raw.kind !== 'roll-under') return null;
+  let unread = false;
+  const read = <T>(key: string, valid: (value: unknown) => value is T): T | undefined => {
+    const value = raw[key];
+    if (value === undefined) return undefined;
+    if (valid(value)) return value;
+    unread = true;
+    return undefined;
+  };
+  const isTrue = (value: unknown): value is true => value === true;
+  const isFace = (value: unknown): value is number => isWhole(value, 1, MAX_SET_SIDES);
+  const isFumble = (value: unknown): value is { below: number; from: number } =>
+    isRecord(value) && isWhole(value.below, 1, MAX_SET_SIDES) && isWhole(value.from, 2, MAX_SET_SIDES);
+  const degreeRead = raw.degree === undefined ? undefined : parseCheckDegree(raw.degree);
+  if (degreeRead === null || degreeRead?.unread) unread = true;
+  const autoPass = read('autoPass', isFace);
+  const autoFail = read('autoFail', isFace);
+  const doubles = read('doubles', isTrue);
+  const fumbleOnlyOver = read('fumbleOnlyOver', isTrue);
+  const doubleZero = read('doubleZero', isTrue);
+  const lowTargetCrit = read('lowTargetCrit', isTrue);
+  const exact = read('exact', isTrue);
+  const fumble = read('fumble', isFumble);
+  const check: RollUnderCheck = {
+    kind: 'roll-under',
+    ...(degreeRead?.degree && { degree: degreeRead.degree }),
+    ...(autoPass !== undefined && { autoPass }),
+    ...(autoFail !== undefined && { autoFail }),
+    ...(doubles && { doubles }),
+    ...(doubles && fumbleOnlyOver && { fumbleOnlyOver }),
+    ...(doubles && doubleZero && { doubleZero }),
+    ...(autoPass !== undefined && lowTargetCrit && { lowTargetCrit }),
+    ...(exact && { exact }),
+    ...(fumble && { fumble: { below: fumble.below, from: fumble.from } }),
+  };
+  return { check, unread };
+}
+
+/** A check's degree, with whether an option of it was left out; null where its kind is unknown. */
+function parseCheckDegree(raw: unknown): { degree: CheckDegree; unread: boolean } | null {
+  if (!isRecord(raw)) return null;
+  switch (raw.kind) {
+    case 'bands': {
+      const listed: unknown[] = Array.isArray(raw.bands) ? raw.bands : [];
+      const bands = listed.slice(0, MAX_CHECK_BANDS).map(parseCheckBand).filter((band): band is CheckBand => band !== null);
+      return { degree: { kind: 'bands', bands }, unread: !Array.isArray(raw.bands) || bands.length !== listed.length };
+    }
+    case 'tens-difference': {
+      const autoLevels = raw.autoLevels === true;
+      return { degree: { kind: 'tens-difference', ...(autoLevels && { autoLevels }) }, unread: raw.autoLevels !== undefined && !autoLevels };
+    }
+    case 'roll-tens': {
+      const least = isWhole(raw.least, 0, 10) ? raw.least : undefined;
+      const critLevels = isWhole(raw.critLevels, 1, 10) ? raw.critLevels : undefined;
+      const overflow = raw.overflow === true;
+      const unread = (raw.least !== undefined && least === undefined) || (raw.critLevels !== undefined && critLevels === undefined)
+        || (raw.overflow !== undefined && !overflow);
+      return {
+        degree: { kind: 'roll-tens', ...(least !== undefined && { least }), ...(critLevels !== undefined && { critLevels }), ...(overflow && { overflow }) },
+        unread,
+      };
+    }
+    default:
+      return null;
+  }
+}
+
+function parseCheckBand(raw: unknown): CheckBand | null {
+  if (!isRecord(raw)) return null;
+  const name = cleanDiceName(raw.name);
+  return name && isWhole(raw.divisor, 2, 100) ? { name, divisor: raw.divisor } : null;
+}
+
 /** The dice of a set, or null when they cannot roll together: none, too many groups, too many dice, or one that is none. */
 export function parseSetDice(raw: unknown): DiceSetDie[] | null {
   if (!Array.isArray(raw) || raw.length === 0 || raw.length > MAX_SET_GROUPS) return null;
@@ -83,8 +170,11 @@ export function parseStoredDiceSet(raw: unknown): DiceSet | null {
   if (raw.explode !== undefined && !explode) return null;
   const advantage = raw.advantage === undefined ? null : parseAdvantageRule(raw.advantage);
   const disadvantage = raw.disadvantage === undefined ? null : parseAdvantageRule(raw.disadvantage);
+  const checkRead = raw.check === undefined ? null : parseCheckRule(raw.check);
+  // A check this Atlas cannot read would roll a target as a bonus, or the reverse.
+  if (raw.check !== undefined && !checkRead) return null;
   // A rule this Atlas cannot read still rolls the set as written; the set is only kept from being written over.
-  const unread = (raw.advantage !== undefined && !advantage) || (raw.disadvantage !== undefined && !disadvantage);
+  const unread = (raw.advantage !== undefined && !advantage) || (raw.disadvantage !== undefined && !disadvantage) || checkRead?.unread === true;
   const newer = unread || (typeof raw.format === 'number' && raw.format > DICE_SET_FORMAT);
   return {
     id: raw.id,
@@ -95,6 +185,7 @@ export function parseStoredDiceSet(raw: unknown): DiceSet | null {
     ...(explode && { explode }),
     ...(advantage && { advantage }),
     ...(disadvantage && { disadvantage }),
+    ...(checkRead && { check: checkRead.check }),
     ...(newer && { readOnly: true as const }),
   };
 }

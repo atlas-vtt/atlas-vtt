@@ -63,8 +63,9 @@ export interface AdvantagedFormula {
   explodeRules: RollingDice;
 }
 
-/** Whether a side keeps the highest dice: advantage does, unless the set rolls under. */
-const keepsHighest = (side: AdvantageSide, rules: RollingDice): boolean => (side === 'advantage') !== (rules.crit === 'roll-under');
+/** Whether a side keeps the highest dice: advantage does, unless the set rolls under (its crit rule, or a check). */
+const keepsHighest = (side: AdvantageSide, rules: RollingDice): boolean =>
+  (side === 'advantage') !== (rules.crit === 'roll-under' || rules.check !== undefined);
 
 function withKeep(term: DiceTerm, rule: Extract<AdvantageRule, { kind: 'keep' }>, side: AdvantageSide, rules: RollingDice): DiceTerm {
   const shares = rule.tensOnly === true && term.faces === 100 && term.count === 1;
