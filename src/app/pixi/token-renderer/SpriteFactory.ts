@@ -7,9 +7,11 @@ import { syncTokenArtwork, TOKEN_ART_DISC_LABEL } from './tokenArtwork';
 
 import { Container, Graphics, Sprite, Circle, Texture, CanvasSource } from 'pixi.js';
 import type { TokenGroupContainer } from './types';
+import type { ArtHold } from './art/artHold';
 import type { TokenEntity } from '../../types';
 import type { GridSystem } from '../../grid/GridSystem';
 import { destroyTree } from '../utils/destroyTree';
+import { textureCanvas } from '../utils/textureCanvas';
 import { getTokenRingOuterDiameter } from './tokenRingMetrics';
 import { loadedTokenRingTexture, loadTokenRingTexture } from './tokenRingTexture';
 import { OVERLAYS_LABEL } from './TokenOverlays';
@@ -29,7 +31,8 @@ export class SpriteFactory {
     this.isPlayerView = isPlayerView;
   }
 
-  async createTokenSprite(token: TokenEntity, texture: Texture): Promise<TokenGroupContainer> {
+  /** The token's group, showing `texture`, the art `artHold` holds, which the group holds from here on. */
+  async createTokenSprite(token: TokenEntity, texture: Texture, artHold: ArtHold): Promise<TokenGroupContainer> {
     const { tokenSize, strokeWidth } = this.calculateTokenSize(token);
 
     const tokenGroup: TokenGroupContainer = Object.assign(new Container(), {
@@ -37,6 +40,7 @@ export class SpriteFactory {
       tokenData: token,
       tokenSize,
       artPath: token.imagePath ?? '',
+      artHold,
       strokeWidth,
     });
     tokenGroup.label = 'tokenGroup';
@@ -242,10 +246,9 @@ export class SpriteFactory {
     }
 
     const size = 512;
-    const canvas = createEl('canvas');
-    canvas.width = size;
-    canvas.height = size;
-    const ctx = canvas.getContext('2d')!;
+    const drawn = textureCanvas(size, size);
+    if (!drawn) return Texture.EMPTY;
+    const { canvas, context: ctx } = drawn;
 
     const centerX = size / 2;
     const centerY = size / 2;

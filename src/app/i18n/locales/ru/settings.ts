@@ -58,7 +58,7 @@ export const settings: Translation = {
   'settings.updates.viewChangelog': 'Открыть список изменений',
   'settings.updates.whatsNew': 'Что нового',
   'settings.maps.animate': 'Анимировать карты',
-  'settings.maps.animateHint': 'Видеокарты воспроизводятся. Если выключено, показывается их первый кадр.',
+  'settings.maps.animateHint': 'Анимированные карты и токены, а также погода, движутся. Если выключено, всё замирает.',
   'settings.maps.heading': 'Карты',
   'settings.storage.clear': 'Очистить',
   'settings.storage.heading': 'Данные на устройстве',

@@ -1,13 +1,13 @@
 import type { ViewPlayback } from '../../liquids/viewLiquids';
 import type { MapVideoMode } from '../../mosaicCanvas/video/mapVideoPlayback';
 import { frameTime } from '../../utils/animationFrames';
-import { EffectClock } from './effectMotion';
+import { MapMotionClock } from '../../utils/mapMotion';
 import type { EffectDetail } from './effectShader';
 import type { MeasureEffectMesh } from './MeasureEffectMesh';
 
 /**
- * The effects of the measured areas a view shows, played together on one clock by the rules its
- * liquids move by (`ViewPlayback`, `setMode`): `play` moves them as often as the quality lets
+ * The effects of the measured areas a view shows, played together on one clock (`MapMotionClock`)
+ * as often as its liquids (`ViewPlayback`, `setMode`): `play` moves them as often as the quality lets
  * liquids move while one is in view, `pause` holds the moment shown, `poster` shows each on its
  * still picture (maps not animated, reduced motion). The view's ticker is asked only while there
  * is an effect, and a render only when a frame is due. Without a playback (a view that plays
@@ -16,8 +16,7 @@ import type { MeasureEffectMesh } from './MeasureEffectMesh';
  */
 export class AreaEffects {
   private readonly meshes = new Set<MeasureEffectMesh>();
-  private readonly clock = new EffectClock();
-  private mode: MapVideoMode = 'pause';
+  private readonly clock = new MapMotionClock();
   private shownDetail: EffectDetail;
   private ticking = false;
 
@@ -41,7 +40,7 @@ export class AreaEffects {
 
   /** Plays `mesh` with the others, from the moment they show. */
   add(mesh: MeasureEffectMesh): void {
-    mesh.setStill(this.mode === 'poster');
+    mesh.setStill(this.clock.mode === 'poster');
     mesh.setTime(this.clock.seconds);
     this.meshes.add(mesh);
     this.listen();
@@ -53,9 +52,7 @@ export class AreaEffects {
   }
 
   setMode(mode: MapVideoMode): void {
-    if (mode === this.mode) return;
-    this.mode = mode;
-    this.clock.hold();
+    if (!this.clock.setMode(mode)) return;
     for (const mesh of this.meshes) mesh.setStill(mode === 'poster');
     if (this.meshes.size > 0) this.playback?.requestRender();
   }
@@ -64,7 +61,7 @@ export class AreaEffects {
   stillFor(): () => void {
     for (const mesh of this.meshes) mesh.setStill(true);
     return (): void => {
-      for (const mesh of this.meshes) mesh.setStill(this.mode === 'poster');
+      for (const mesh of this.meshes) mesh.setStill(this.clock.mode === 'poster');
     };
   }
 
@@ -92,14 +89,14 @@ export class AreaEffects {
       for (const mesh of this.meshes) mesh.update({ detail });
       playback.requestRender();
     }
-    if (this.mode !== 'play') return;
-    // An effect whose body is hidden (a measurement the canvas does not show now) is not seen either.
-    const seen = [...this.meshes].filter((mesh) => mesh.view.parent?.visible !== false && playback.inView(mesh.bounds));
-    if (seen.length === 0) {
-      this.clock.hold();
-      return;
-    }
-    if (!this.clock.tick(frameTime(playback.ticker), playback.fps())) return;
+    if (this.clock.mode !== 'play') return;
+    let seen: MeasureEffectMesh[] = [];
+    const inSight = (): boolean => {
+      // An effect whose body is hidden (a measurement the canvas does not show now) is not seen either.
+      seen = [...this.meshes].filter((mesh) => mesh.view.parent?.visible !== false && playback.inView(mesh.bounds));
+      return seen.length > 0;
+    };
+    if (!this.clock.tick(frameTime(playback.ticker), playback.fps(), inSight)) return;
     for (const mesh of seen) mesh.setTime(this.clock.seconds);
     playback.requestRender();
   };

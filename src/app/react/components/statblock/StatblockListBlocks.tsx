@@ -7,6 +7,7 @@ import { StatblockMarkdown } from '../../../statblocks/render/shared/StatblockMa
 import { EntryLine } from '../../../statblocks/render/shared/EntryLine';
 import { spellGroups } from '../../../statblocks/render/shared/spellGroups';
 import { t } from '../../../i18n';
+import { numericValue } from '../../../statblocks/values/numberText';
 
 /** `saves` — a list of save/skill pairs. */
 export function SavesBlock({ item, monster, app, sourcePath }: BlockProps): React.JSX.Element | null {
@@ -21,11 +22,10 @@ export function SavesBlock({ item, monster, app, sourcePath }: BlockProps): Reac
       if (typeof save === 'string') return save;
       if (save && typeof save === 'object') {
         return Object.entries(save as Record<string, unknown>)
-          .map(([key, value]) =>
-            typeof value === 'number'
-              ? `${toTitleCase(key)} ${signed(value)}`
-              : `${toTitleCase(key)} ${stringify(value)}`,
-          )
+          .map(([key, value]) => {
+            const bonus = typeof value === 'number' || typeof value === 'string' ? numericValue(value) : null;
+            return `${toTitleCase(key)} ${bonus === null ? stringify(value) : signed(bonus)}`;
+          })
           .join(', ');
       }
       return stringify(save);

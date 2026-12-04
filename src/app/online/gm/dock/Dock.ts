@@ -1,6 +1,7 @@
 import type { WorkspaceLeaf } from 'obsidian';
 import { handledByAnotherControl } from '../../../keyboard/tooltipEscape';
-import { sceneStoreOf, selectedTokenIds, type ObservedStore } from '../atlasView.ts';
+import { selectedTokenIds, type ObservedStore } from '../atlasView.ts';
+import { sceneStoreOf } from '../mapViewOf.ts';
 import { accountActions, MENU_WIDTH, renderMenu, type MenuActions } from './ConnectionMenu.ts';
 import { campaignPick, type CampaignPick } from './campaignPicker.ts';
 import { DockButton } from './dockButton.ts';
@@ -96,6 +97,12 @@ export class Dock {
   /** Closes the control: another surface (the table's log) opened over its place. */
   makeWay(): void {
     if (this.state.surface !== 'closed') this.go(close(this.state), false);
+  }
+
+  /** A token's art shows another picture than its path says (a video's first frame was taken): the open surface is drawn again. */
+  redraw(): void {
+    this.shownKey = '';
+    this.update();
   }
 
   dispose(): void {

@@ -229,12 +229,15 @@ $gap: $spacing-s;
   color: var(--text-muted);
 }
 
-// The beam and, for a placed light, the way it faces: one row, shared in halves.
+// The beam and its core share a row in halves; a placed light's direction takes the row below.
 .atlas-light-popover__beam {
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: $gap;
+
+  > :nth-child(3) {
+    grid-column: 1 / -1;
+  }
 }
 
 // A light zone's popover: its name is text, not a number, and the four times of day share the

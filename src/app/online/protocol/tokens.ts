@@ -1,4 +1,4 @@
-import { parseAsset, type AssetRef } from './asset.ts';
+import { parseAsset, parseVideoAsset, type AssetRef } from './asset.ts';
 import { isRecord } from './shape.ts';
 import { parseBadge, parseTokenUI, type SharedTokenUI } from './tokenUI.ts';
 
@@ -38,8 +38,13 @@ export interface SharedToken {
   readonly cells: number;
   /** Degrees from 0 to 360, clockwise; turns the artwork only. */
   readonly rotation: number;
-  /** The artwork, asked for by hash like the map; null for a token without artwork players can be sent. */
+  /** The artwork, asked for by hash like the map; null for a token without artwork players can be sent. A token video's is its first frame. */
   readonly art: AssetRef | null;
+  /**
+   * The video a token's artwork is, played in its still's place where the page can. Its own field, never
+   * `art`: an older page drops a token whose `art` is no image, and with it the whole list. Absent from older GMs.
+   */
+  readonly video?: AssetRef;
   readonly name: string | null;
   /** The ring around a framed token: its colour and outer diameter. Null shows the whole artwork unframed. */
   readonly ring: { readonly colour: string; readonly size: number } | null;
@@ -103,7 +108,10 @@ function parseToken(value: unknown): SharedToken | null {
   const ui = parseTokenUI(value.ui);
   if (badge === undefined || ui === undefined) return null;
   const move = parseTokenMove(value.move);
-  return { id: value.id, x, y, size, cells, rotation, art: asset, name, ring, claim: value.claim as Claim, badge, ui, ...(value.turn === true ? { turn: true as const } : {}), ...(value.held === true ? { held: true as const } : {}), ...(move !== undefined && { move }) };
+  // A video that cannot be read is left out, never the token: the still shows. One file, never a pyramid of tiles or a sound's segments.
+  const read = parseVideoAsset(value.video);
+  const video = read === null || read.tiles === true || read.segments === true ? null : read;
+  return { id: value.id, x, y, size, cells, rotation, art: asset, ...(video !== null && { video }), name, ring, claim: value.claim as Claim, badge, ui, ...(value.turn === true ? { turn: true as const } : {}), ...(value.held === true ? { held: true as const } : {}), ...(move !== undefined && { move }) };
 }
 
 /** The tokens of a `tokens` message, or null when the list or any token in it is malformed. */

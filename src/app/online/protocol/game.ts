@@ -5,11 +5,13 @@ import { parseBookRestMessage, type BookRestMessage } from './bookRest.ts';
 import { parseBump, parseDoorAnswer, parseDoorAsk, type DoorAnswer, type PlayerBump, type PlayerDoorAsk } from './doors.ts';
 import { isDeltaOf, parseDelta, parseSeq, type DeltaMessage, type DeltaOf } from './delta.ts';
 import { parseFloor, type SharedFloor } from './floor.ts';
-import type { SharedFog, SharedFogEdge } from './fog.ts';
+import { parseGmScreenWire, type SealedFrame, type SealOpen } from './gmScreenWire.ts';
+import type { SharedFog, SharedFogEdge, SharedFogLook } from './fog.ts';
 import { parseImageMessage, type ImageMessage } from './image.ts';
 import type { SharedInitiative } from './initiative.ts';
 import type { SharedLightingScene, SharedSight } from './lighting.ts';
 import type { SharedLiquid } from './liquids.ts';
+import type { SharedWeather } from './weather.ts';
 import type { LiveMessage } from './live.ts';
 import type { LogMessage, PlayerLogMessage } from './log.ts';
 import { isPlayerLogType, parseLogMessage, parsePlayerLog } from './logParse.ts';
@@ -68,8 +70,9 @@ export type GmMessage =
    */
   | { readonly t: 'tokens'; readonly scene: string; readonly seq?: number; readonly tokens: readonly SharedToken[]; readonly cell: number; readonly snap: SnapGrid | null }
   /**
-   * Sent to one player: the ids of the tokens in scene `scene`'s list that are theirs, and by id the
-   * dice a roll for one of them is made with where they are not the scene's (`SharedRules.dice`: its
+   * Sent to one player: the ids of the tokens in scene `scene`'s list that are theirs, and of their
+   * combatants beside the map (`SharedCombatant.beside`; an older GM names none), and by id the dice a
+   * roll for one of them is made with where they are not the scene's (`SharedRules.dice`: its
    * character's template names a set of its own). Added later: an older GM names no dice.
    */
   | { readonly t: 'mine'; readonly scene: string; readonly tokens: readonly string[]; readonly dice?: Readonly<Record<string, SharedRollDice>> }
@@ -77,9 +80,10 @@ export type GmMessage =
   | AssetProgress
   /**
    * The committed fog of the scene `scene`; `seq` numbers it for the deltas that follow. `edge` is
-   * how the GM's fog edge looks; added later: without it the fog's edge is hard.
+   * how the GM's fog edge looks; added later: without it the fog's edge is hard. `look` is the picture
+   * the fog shows where it covers; added later: without it the fog is plain.
    */
-  | { readonly t: 'fog'; readonly scene: string; readonly seq?: number; readonly fog: SharedFog; readonly edge?: SharedFogEdge }
+  | { readonly t: 'fog'; readonly scene: string; readonly seq?: number; readonly fog: SharedFog; readonly edge?: SharedFogEdge; readonly look?: SharedFogLook }
   | ({ readonly t: 'lighting'; readonly scene: string } & SharedLightingScene)
   | ({ readonly t: 'sight'; readonly scene: string; readonly seq?: number } & SharedSight)
   /** The change from the last `tokens`, `sight` or `fog` message to the next. */
@@ -102,6 +106,8 @@ export type GmMessage =
   | { readonly t: 'part'; readonly id: string; readonly index: number; readonly count: number; readonly data: string }
   /** The water, lava and acid that move on the map of scene `scene`, in drawing order. Added later: an older page shows the still map. */
   | { readonly t: 'liquids'; readonly scene: string; readonly liquids: readonly SharedLiquid[] }
+  /** The weather over scene `scene`, null for none. Added later: an older page shows none. */
+  | { readonly t: 'weather'; readonly scene: string; readonly weather: SharedWeather | null }
   /** The grid as the players' picture draws it in scene `scene`; null when it shows none. */
   | { readonly t: 'grid'; readonly scene: string; readonly grid: SharedGrid | null }
   /** The badges of the doors the players see now (a lit scene only). */
@@ -140,7 +146,10 @@ export type GmMessage =
   | SoundMessage
   | SoundPrepare
   /** A player's own pages besides the table: character, items, notes, pins. It belongs to the table, not to a scene. */
-  | BookMessage;
+  | BookMessage
+  /** The opening of a GM screen's channel to one of the GM's devices, and its sealed frames: never sent to a table's players. */
+  | SealOpen
+  | SealedFrame;
 
 /** A player whose `tokens`, `sight` or `fog` messages no longer follow on (a delta it cannot apply) asks for the whole message. */
 export interface PlayerResync {
@@ -246,6 +255,9 @@ export function parseGmMessage(value: unknown): GmMessage | null {
       return parseSoundMessage(value);
     case 'sound-prepare':
       return parseSoundPrepare(value);
+    case 'seal-open':
+    case 'sealed':
+      return parseGmScreenWire(value);
     default:
       if (isBookType(value.t)) return parseBookMessage(value);
       return isSceneId(value.scene) ? parseSceneInput(value, value.scene) : null;

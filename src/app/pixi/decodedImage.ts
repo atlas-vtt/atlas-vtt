@@ -1,26 +1,15 @@
 import { CanvasSource, ImageSource, type TextureSourceOptions } from 'pixi.js';
 import { withDecodedImage } from '../imageProcessing/imageElement';
 import { fitWithin } from '../imageProcessing/imageLayout';
+import { textureCanvas } from './utils/textureCanvas';
+import { mimeTypeIn } from '../utils/assetFormats';
 
 /** An image ready for a texture: a bitmap, or the canvas an `<img>` was drawn on. */
 export type DecodedImage = ImageBitmap | HTMLCanvasElement;
 
-const MIME_TYPES: Record<string, string> = {
-  'png': 'image/png',
-  'jpg': 'image/jpeg',
-  'jpeg': 'image/jpeg',
-  'gif': 'image/gif',
-  'webp': 'image/webp',
-  'svg': 'image/svg+xml',
-  'bmp': 'image/bmp',
-  'ico': 'image/x-icon',
-  'tiff': 'image/tiff',
-  'tif': 'image/tiff',
-};
-
-/** The MIME type of an image file by its extension. */
+/** The MIME type of an image file by its extension; one the decoder does not know is read as PNG. */
 export function imageMimeType(extension: string): string {
-  return MIME_TYPES[extension.toLowerCase()] || 'image/png';
+  return mimeTypeIn('decoded-image', extension) ?? 'image/png';
 }
 
 /**
@@ -48,11 +37,10 @@ export async function decodeImage(buffer: ArrayBuffer, mimeType: string, maxSize
   }
   return withDecodedImage(blob, (img) => {
     const target = fitWithin({ width: img.naturalWidth || 512, height: img.naturalHeight || 512 }, maxSize, maxSize);
-    const canvas = createEl('canvas');
-    canvas.width = target.width;
-    canvas.height = target.height;
-    canvas.getContext('2d')!.drawImage(img, 0, 0, target.width, target.height);
-    return canvas;
+    const drawn = textureCanvas(target.width, target.height);
+    if (!drawn) throw new Error('Could not create a drawing surface for the image.');
+    drawn.context.drawImage(img, 0, 0, target.width, target.height);
+    return drawn.canvas;
   });
 }
 

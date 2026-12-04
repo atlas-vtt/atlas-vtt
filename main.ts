@@ -1,5 +1,5 @@
 import './src/app/plugin/host/initializeHost';
-import { Plugin, type Component } from 'obsidian';
+import { normalizePath, Plugin, type Component } from 'obsidian';
 // Tailwind first, so the custom SCSS can override it.
 import './styles/index.css';
 import './styles/main.scss';
@@ -101,6 +101,7 @@ import { registerReturnToAtlasOnClose } from './src/app/plugin/returnToAtlasOnCl
 import { runStartupMigration } from './src/app/plugin/startupMigration';
 import { migrateLegacySnapshots } from './src/app/snapshots/legacySnapshotMigration';
 import { migrateSettingsToPluginData } from './src/app/plugin/settingsMigration';
+import { pluginDataStore } from './src/app/plugin/pluginDataStore';
 import { SystemPresetFiles } from './src/app/services/systemPresets/SystemPresetFiles';
 import { DiceSetFiles } from './src/app/services/diceSets/DiceSetFiles';
 import { registerChromeVisibility } from './src/app/plugin/chromeVisibility';
@@ -230,14 +231,15 @@ export default class AtlasVTTPlugin extends Plugin {
     registerPlayerTokens(this, campaignPlayers, campaignsRead);
     // The vault's dice sets are vault files too; collections and templates pick from them.
     void DiceSetFiles.open(this.app).load().catch((error: unknown) => console.error('[Atlas] Reading the dice sets failed:', error));
+    const data = pluginDataStore(this, this.app.vault.adapter, normalizePath(`${this.manifest.dir ?? ''}/data.json`));
     // Settings carried over even when the data file migration failed, so they are not lost to the defaults.
     const settingsReady = storageReady.catch(() => undefined).then(async () => {
       await presetFiles.load();
-      await migrateSettingsToPluginData(this.app, this, presetFiles);
+      await migrateSettingsToPluginData(this.app, data, presetFiles);
     }).catch((error: unknown) => console.error('[Atlas] Carrying the settings over into the plugin data failed:', error));
     // Created before the views so every restored tab shares it; it reads the
     // plugin's data only once the migration has put the settings there.
-    this.settingsService = new SettingsService(this.app, settingsReady, this);
+    this.settingsService = new SettingsService(this.app, settingsReady, data);
     // Before the views too: every restored map view joins it, for its fights.
     const soundDirector = registerSoundDirector(this);
     registerDownloads(this);

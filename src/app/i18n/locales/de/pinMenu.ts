@@ -5,7 +5,7 @@ export const pinMenu: Translation = {
   'pinMenu.open': 'Notiz öffnen',
   'pinMenu.edit': 'Pin bearbeiten',
   'pinMenu.rollEncounter': 'Encounter würfeln',
-  'pinMenu.readable': 'Den Spielern zeigen',
+  'pinMenu.readable': 'Für Spieler aufdecken',
   'pinMenu.showName': 'Namen zeigen',
   'pinMenu.rename': 'Umbenennen…',
   'pinMenu.renameTitle': 'Name des Pins',

@@ -6,7 +6,6 @@ import { TEMPLATE_EDITOR_VIEW_TYPE } from '../../../../src/app/statblocks/editor
 import { removeHostedDialogs } from '../../../../src/app/statblocks/editor/hostedDialog';
 import { TemplateSession } from '../../../../src/app/statblocks/library/TemplateSession';
 import type { StatblockTemplate } from '../../../../src/app/statblocks/model/templateTypes';
-import { withStatblockEditor } from '../../../mocks/experimentalFeatures';
 import { FakeLeaf, fakeWorkspace, type FakeWorkspace } from '../editor/workspaceKit';
 import { offered } from './editorKit';
 import { closeSessionVault, sessionVault, type SessionVault } from '../library/sessionVault';
@@ -70,7 +69,6 @@ export function editorViews(): { setUp: () => Promise<void>; tearDown: () => Pro
     views,
     setUp: async () => {
       vault = sessionVault();
-      withStatblockEditor(vault.app);
       workspace = fakeWorkspace([], null);
       // The session vault's workspace events stay; leaves come from the fake workspace.
       const { on: _on, offref: _offref, ...leaves } = workspace.workspace;

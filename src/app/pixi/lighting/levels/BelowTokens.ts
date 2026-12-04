@@ -9,8 +9,14 @@ import { destroyTree } from '../../utils/destroyTree';
 
 /** The view's token art, shared by every token that shows it, on the map and below: each holds what it shows (`TextureCache`). */
 export interface TokenArt {
-  acquire(imagePath: string): Promise<Texture>;
-  release(imagePath: string): void;
+  hold(imagePath: string): BelowArtHold;
+}
+
+/** A token's hold on its art (`ArtHold`): unseen, its moving art asks for no frames. */
+interface BelowArtHold {
+  readonly texture: Promise<Texture>;
+  setSeen(seen: boolean): void;
+  release(): void;
 }
 
 interface Shown {
@@ -21,6 +27,7 @@ interface Shown {
   ring: Sprite;
   /** The art this token holds, and the load that brings it. */
   path: string;
+  hold: BelowArtHold | null;
   load: number;
 }
 
@@ -104,7 +111,7 @@ export class BelowTokens {
     ring.anchor.set(0.5);
     group.addChild(mask, art, ring);
     this.view.addChild(group);
-    const shown: Shown = { token, group, art, mask, ring, path: '', load: 0 };
+    const shown: Shown = { token, group, art, mask, ring, path: '', hold: null, load: 0 };
     this.shown.set(token.id, shown);
     return shown;
   }
@@ -158,11 +165,14 @@ export class BelowTokens {
 
   /** Takes the art of `path` for the token, letting go of what it held; a later load wins over an earlier one still on its way. */
   private load(shown: Shown, path: string): void {
-    if (shown.load !== 0) this.art.release(shown.path);
+    shown.hold?.release();
     shown.path = path;
+    // A picture drawn now and then: it shows the frame a video is at and asks for none.
+    shown.hold = this.art.hold(path);
+    shown.hold.setSeen(false);
     const load = ++this.loads;
     shown.load = load;
-    void this.art.acquire(path).then((texture) => {
+    void shown.hold.texture.then((texture) => {
       if (shown.load !== load || shown.art.destroyed) return;
       shown.art.texture = texture;
       // The texture changed the art's size: the token's size again.
@@ -175,7 +185,8 @@ export class BelowTokens {
 
   private remove(id: string, shown: Shown): void {
     this.shown.delete(id);
-    if (shown.load !== 0) this.art.release(shown.path);
+    shown.hold?.release();
+    shown.hold = null;
     shown.load = -1;
     shown.art.mask = null;
     destroyTree(shown.group);

@@ -15,7 +15,7 @@ export const settings = {
   'settings.hotkeys.restoreFailed': 'Could not restore shortcut',
   'settings.hotkeys.shortcutFor': 'Shortcut for {action}',
   'settings.maps.animate': 'Animate maps',
-  'settings.maps.animateHint': 'Video maps play. Off, they show their first frame.',
+  'settings.maps.animateHint': 'Video maps, animated tokens and the weather move. Off, they hold still.',
   'settings.maps.fogEdge': 'Fog edge',
   'settings.maps.fogEdgeCrackled': 'Crackled',
   'settings.maps.fogEdgeHint': 'Soft fades the edge of the fog out; crackled breaks it into a gritty, cracked edge. The slider sets how far it reaches to either side of the fog\'s outline, in pixels of the map, for you and your players, so the map shows that far inside the fog. 0 keeps it hard.',

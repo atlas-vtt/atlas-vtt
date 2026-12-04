@@ -1,5 +1,6 @@
 import type { WorkspaceLeaf } from 'obsidian';
-import { ATLAS_VIEW_TYPE, sceneStoreOf } from '../atlasView.ts';
+import { ATLAS_VIEW_TYPE } from '../atlasView.ts';
+import { sceneStoreOf } from '../mapViewOf.ts';
 import { Dock, type DockDeps } from './Dock.ts';
 
 /** The part of Obsidian's workspace the mounts read. */
@@ -53,6 +54,11 @@ export class DockMounts {
   /** The control on a leaf's view. */
   dockOf(leaf: WorkspaceLeaf): Dock | undefined {
     return this.docks.get(leaf.view);
+  }
+
+  /** Draws every open control again: a token's art shows another picture (`Dock.redraw`). */
+  redraw(): void {
+    for (const dock of this.docks.values()) dock.redraw();
   }
 
   /** Removes every control, giving the toolbar its room back. */

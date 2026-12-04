@@ -31,8 +31,8 @@ export interface TesseraCoreDeps {
   decodedBudget?: number;
   /** The most pixels of a source decoded whole on this device; the desktop's when unset. */
   maxSourcePixels?: number;
-  /** The decoder that reads a source the browser cannot decode in bands, or null; the real lookup when unset. */
-  bandDecoderOf?: (blob: Blob) => Promise<BandDecoder | null>;
+  /** The decoder that reads a source in bands on a device that decodes at most the given pixels whole, or null; `sourceBandDecoder` when unset. */
+  bandDecoderOf?: (blob: Blob, maxWholePixels?: number) => Promise<BandDecoder | null>;
   /** Asks the page for encoder workers (`useEncoders`), once a build is about to encode; builds encode here where unset. */
   wantEncoders?: () => void;
 }

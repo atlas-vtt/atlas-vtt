@@ -9,7 +9,7 @@ import type { InitiativeEntry } from '../../../../src/app/types/initiativeTypes'
 import type { ViewState } from '../../../../src/app/types/viewState';
 import type { WallSegment } from '../../../../src/app/types/wallTypes';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { toBase64 } from '../../../../src/app/online/gm/assetServe.ts';
+import { toBase64 } from '../../../../src/app/utils/base64';
 import { fakeLayers } from './fakeAtlasTab.ts';
 import { GENERIC_SOURCE, gmPerception, PLAYER_SETTINGS } from './gmLighting.ts';
 import { FakeLaser } from './markHarness.ts';
@@ -266,6 +266,8 @@ describe('the messages each feed sends', () => {
     await harness.advance(2000);
     wire.step('Shared vision off');
 
+    await set('snow over the scene', { ...remembered, changes: { exploredMask: NEWER_MASK, weather: { kind: 'snow', direction: 135, speed: 0.3, density: 0.5 } } });
+    await set('the snow stops', remembered);
     await set('another map', { ...remembered, changes: { exploredMask: NEWER_MASK, mapPath: 'Scenes/Vault.atlasmap', background: 'maps/vault.webp' } });
     await set('a burst on the other map', { ...remembered, tokens: { goblin: { x: 700 } }, changes: { exploredMask: NEWER_MASK, mapPath: 'Scenes/Vault.atlasmap', background: 'maps/vault.webp' } }, 30);
     await harness.advance(2000);

@@ -21,17 +21,22 @@
     }
   }
 
-  // A card never grows: whatever the name holds, the row keeps its height and its buttons their place.
+  // A card whose line and answers do not fit on one row puts its answers on a row of their own under
+  // the line, at the card's end: the line then has the card's whole width for the name and its words.
   .atlas-online-knock {
     flex: none;
-    height: $online-control;
+    flex-wrap: wrap;
     overflow: hidden;
   }
 
-  // The name gives way first: "wants to join" and the two buttons always show.
+  // The line: the words around the name and the name, each in a column as wide as it needs while the
+  // line has room. Where it has too little, a column keeps an equal share of it at least: a long name
+  // leaves the card's words whole, long words leave the name its share.
   .atlas-online-knock__text {
-    display: flex;
-    flex: 1;
+    display: grid;
+    grid-auto-columns: minmax(0, max-content);
+    grid-auto-flow: column;
+    flex: 1 1 auto;
     min-width: 0;
     padding-left: $online-text-inset;
     color: var(--text-muted);
@@ -49,8 +54,17 @@
     @include atlas-truncate;
   }
 
-  .atlas-online-knock__rest {
+  .atlas-online-knock__answers {
+    display: flex;
     flex: none;
+    gap: $spacing-xs;
+    margin-left: auto;
+  }
+
+  .atlas-online-knock__rest {
+    min-width: 0;
+    @include atlas-truncate;
+    // Keeps the space between the words and the name, which a grid item would drop.
     white-space: pre;
   }
 
@@ -124,11 +138,11 @@
     }
 
     // Admit runs concentric with the corners it faces: the latest card's at the top, the earliest's at the bottom.
-    > .atlas-online-knock:last-child > .atlas-online-button:last-child {
+    > .atlas-online-knock:last-child .atlas-online-button:last-child {
       @include atlas-panel-inset-radius($spacing-s, top-right);
     }
 
-    > .atlas-online-knock:first-child > .atlas-online-button:last-child {
+    > .atlas-online-knock:first-child .atlas-online-button:last-child {
       @include atlas-panel-inset-radius($spacing-s, bottom-right);
     }
   }

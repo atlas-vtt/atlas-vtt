@@ -5,9 +5,12 @@ import type { Message, Translation } from './types';
 /** Stands in a packed table where the language has no text for the key: a text is a string or its plural forms, never a number. */
 export const MISSING = 0;
 
-/** A language's texts without their keys: `values[i]` belongs to the i-th key of the source table. */
+/**
+ * A language's texts without their keys: `values[i]` belongs to the i-th key of the source table. A text the
+ * table already holds at an earlier position stands there as that position plus one, so it is written once.
+ */
 interface PackedLocale {
-  readonly values: ReadonlyArray<Message | typeof MISSING>;
+  readonly values: ReadonlyArray<Message | number>;
   /** The texts under keys the source table lacks. */
   readonly extra?: Readonly<Record<string, Message>>;
 }
@@ -36,7 +39,16 @@ function packTable(code: string, table: Translation, keys: readonly string[], kn
     if (!isMessage(value)) throw new Error(`${code}: "${key}" is neither a text nor its plural forms, so the language cannot be packed`);
     texts.set(key, value);
   }
-  const values = keys.map((key) => texts.get(key) ?? MISSING);
+  const first = new Map<string, number>();
+  const values = keys.map((key, index) => {
+    const text = texts.get(key);
+    if (text === undefined) return MISSING;
+    if (typeof text !== 'string') return text;
+    const earlier = first.get(text);
+    if (earlier === undefined) first.set(text, index);
+    else if (String(earlier + 1).length < JSON.stringify(text).length) return earlier + 1;
+    return text;
+  });
   const extra = Object.fromEntries([...texts].filter(([key]) => !known.has(key)));
   return Object.keys(extra).length > 0 ? { values, extra } : { values };
 }
@@ -61,7 +73,14 @@ function unpackTable(packed: PackedLocale, keys: readonly string[]): Translation
   const texts: Array<[string, Message]> = [];
   packed.values.forEach((value, index) => {
     const key = keys[index];
-    if (key !== undefined && value !== MISSING) texts.push([key, value]);
+    if (key === undefined || value === MISSING) return;
+    if (typeof value !== 'number') {
+      texts.push([key, value]);
+      return;
+    }
+    const earlier = packed.values[value - 1];
+    if (typeof earlier !== 'string') throw new Error(`The packed text of "${key}" names position ${value}, which holds no text`);
+    texts.push([key, earlier]);
   });
   return Object.fromEntries([...texts, ...Object.entries(packed.extra ?? {})]);
 }
@@ -89,15 +108,64 @@ export function unpackLocales(source: Translation, packed: PackedLocales): Trans
   return Object.fromEntries(packed.languages.map(([code, table]) => [code, table ? unpackTable(table, keys) : source]));
 }
 
-/** `PackedLocales` as a bundle holds them: every packed table as JSON text of its own, so a language costs nothing until it is read. */
+/** `PackedLocales` as a bundle holds them: every packed table as text of its own, so a language costs nothing until it is read. */
 export interface StoredLocales {
   readonly keyCount: number;
   readonly keyHash: string;
   readonly languages: ReadonlyArray<readonly [code: string, table: string | null]>;
 }
 
+/**
+ * A packed table as JSON: two marks, then its texts in one string, one per key, parted by the first mark, so a text
+ * costs one character more instead of three. A slot that starts with the second mark names an earlier position
+ * (`PackedLocale.values`); plural forms and missing texts stand in the map by position, their slot empty.
+ */
+type StoredTable = readonly [marks: string, texts: string, others: Readonly<Record<number, Message | typeof MISSING>>, extra?: PackedLocale['extra']];
+
+/** Characters JSON and a template literal write as themselves, so a mark is one character in the bundle. */
+const MARKS = [...'~^|#@%&*+=<>!;'];
+
+function freeMark(taken: ReadonlySet<string>): string {
+  const mark = MARKS.find((candidate) => !taken.has(candidate));
+  if (mark === undefined) throw new Error(`Every mark the packed languages may use (${MARKS.join(' ')}) stands in a text, so the language cannot be stored`);
+  return mark;
+}
+
+function storeTable(table: PackedLocale): string {
+  const texts = table.values.filter((value) => typeof value === 'string');
+  const separator = freeMark(new Set(texts.join('')));
+  const reference = freeMark(new Set([separator, ...texts.map((text) => text.charAt(0))]));
+  const others: Record<number, Message | typeof MISSING> = {};
+  const slots = table.values.map((value, index) => {
+    if (typeof value === 'string') return value;
+    if (typeof value === 'number' && value !== MISSING) return `${reference}${value}`;
+    others[index] = value;
+    return '';
+  });
+  const stored: StoredTable = [separator + reference, slots.join(separator), others];
+  return JSON.stringify(table.extra ? [...stored, table.extra] : stored);
+}
+
+/** Patches the split texts in place: a language is read once, cold, where a callback for each of its thousands of slots costs more. */
+function readTable(text: string): PackedLocale {
+  const [marks, texts, others, extra] = JSON.parse(text) as StoredTable;
+  const values: Array<Message | number> = texts.split(marks.charAt(0));
+  const reference = marks.charCodeAt(1);
+  for (let index = 0; index < values.length; index++) {
+    const slot = values[index];
+    if (typeof slot === 'string' && slot.charCodeAt(0) === reference) values[index] = Number(slot.slice(1));
+  }
+  for (const [index, value] of Object.entries(others)) values[Number(index)] = value;
+  return extra ? { values, extra } : { values };
+}
+
 export function storeLocales(packed: PackedLocales): StoredLocales {
-  return { ...packed, languages: packed.languages.map(([code, table]) => [code, table && JSON.stringify(table)]) };
+  return { ...packed, languages: packed.languages.map(([code, table]) => [code, table && storeTable(table)]) };
+}
+
+/** The tables `storeLocales` stored, packed again. */
+export function readStoredLocales(stored: StoredLocales): PackedLocales {
+  return { ...stored, languages: stored.languages.map(([code, table]) => [code, table === null ? null : readTable(table)]) };
 }
 
 /**
@@ -110,7 +178,7 @@ export function lazyLocales(source: Translation, stored: StoredLocales): Transla
   const translations: Record<string, Translation> = {};
   for (const [code, text] of stored.languages) {
     let table: Translation | undefined;
-    const unpack = (packed: string): Translation => unpackTable(JSON.parse(packed) as PackedLocale, (keys ??= keysPackedFor(source, stored)));
+    const unpack = (packed: string): Translation => unpackTable(readTable(packed), (keys ??= keysPackedFor(source, stored)));
     Object.defineProperty(translations, code, { enumerable: true, get: () => (table ??= text === null ? source : unpack(text)) });
   }
   return translations;

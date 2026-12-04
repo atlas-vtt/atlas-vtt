@@ -13,8 +13,6 @@ export type TemplateEditorProblem =
   | { kind: 'unreadable'; problems: readonly string[] }
   /** Another file holds the same template id. */
   | { kind: 'duplicate'; of: string }
-  /** The `statblockEditor` experimental switch is off. */
-  | { kind: 'off' }
   /** A template that was never saved, and is closed now (Obsidian restarted since). */
   | { kind: 'gone' };
 
@@ -29,7 +27,6 @@ export interface TemplateEditorSurfaceProps extends Omit<TemplateEditorProps, 's
 }
 
 function problemText(problem: Exclude<TemplateEditorProblem, { kind: 'loading' }>): string {
-  if (problem.kind === 'off') return t('templateEditor.problem.off');
   if (problem.kind === 'gone') return t('templateEditor.problem.gone');
   if (problem.kind === 'duplicate') return t('templateEditor.problem.duplicate', { other: problem.of });
   return problem.problems[0] ? t('templateEditor.problem.unreadableWhy', { problem: problem.problems[0] }) : t('templateEditor.problem.unreadable');

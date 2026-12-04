@@ -27,6 +27,10 @@ const CLEARED_ON_MAP_SWITCH: Record<string, unknown> = {
   camera: { x: 0, y: 0, scale: 1 },
   selectedIds: [],
   dmNotePath: null,
+  tokenSettings: { showNameplates: false, hiddenResources: [], showInstanceBadges: true, tokenRingSize: 1 },
+  initiative: { entries: [], round: 0, isActive: false },
+  initiativeTrackerOpen: false,
+  diceLog: [],
   widgetSettings: { widgets: {}, globalVisible: true, position: 'top', scale: 1 },
   widgetValues: {},
   pinnedNotePreviews: {},
@@ -35,6 +39,8 @@ const CLEARED_ON_MAP_SWITCH: Record<string, unknown> = {
   playerFrames: [],
   sound: null,
   roomSizes: undefined,
+  fogLook: { kind: 'plain' },
+  weather: null,
   exploredMask: null,
   exploredMasks: undefined,
   exploredEdits: 0,
@@ -182,10 +188,7 @@ describe('a map switch', () => {
     store.getState().clearMapState();
 
     const after = stateOf(store);
-    // The tracker follows the tokens that left with the scene (`followTokensInTracker`)
-    expect(after.initiative).toEqual({ ...(before.initiative as object), entries: [] });
     for (const key of new Set([...dataKeys(before), ...dataKeys(after)])) {
-      if (key === 'initiative') continue;
       if (key in CLEARED_ON_MAP_SWITCH) {
         expect(Object.hasOwn(after, key), key).toBe(true);
         expect(after[key], key).toStrictEqual(CLEARED_ON_MAP_SWITCH[key]);
@@ -194,6 +197,29 @@ describe('a map switch', () => {
         expect(after[key], key).toBe(before[key]);
       }
     }
+  });
+
+  const SCENE_TABLE_KEYS = ['diceLog', 'initiative', 'initiativeTrackerOpen', 'tokenSettings'];
+
+  it('opens a scene whose file has no log, fight or token settings with none of the scene shown before', async () => {
+    const newScenePath = 'atlas-vtt/collections/Demo/scenes/New scene.atlasmap';
+    const { diceLog: _log, initiative: _fight, initiativeTrackerOpen: _open, tokenSettings: _tokens, ...bare } = plainSceneFile().state;
+    const harness = await opened(RICH_SCENE_PATH, { ...sceneFiles(), [newScenePath]: JSON.stringify({ version: 5, state: { ...bare, mapPath: newScenePath } }) });
+    const rich = { ...stateOf(harness.store) };
+    expect(rich.diceLog).not.toEqual([]);
+    expect(rich.initiativeTrackerOpen).toBe(true);
+
+    await harness.open(newScenePath);
+    const saved = JSON.parse(await resaved(harness, newScenePath)) as { state: State };
+
+    const started = Object.fromEntries(SCENE_TABLE_KEYS.map((key) => [key, CLEARED_ON_MAP_SWITCH[key]]));
+    for (const key of SCENE_TABLE_KEYS) expect(stateOf(harness.store)[key], key).toStrictEqual(started[key]);
+    // The file adds the fight's `currentIndex` (`initiativeFile`)
+    expect(saved.state).toMatchObject(started);
+
+    await harness.open(RICH_SCENE_PATH);
+    const back = stateOf(harness.store);
+    for (const key of SCENE_TABLE_KEYS) expect(back[key], key).toEqual(rich[key]);
   });
 });
 

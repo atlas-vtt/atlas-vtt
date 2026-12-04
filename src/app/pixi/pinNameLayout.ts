@@ -23,11 +23,12 @@ function onMap(group: Container, box: { left: number; top: number; right: number
 }
 
 /**
- * Which pins' names show at the pins' `scale` on a map `mapWidth` wide (world pixels; null while it
- * has no size): those no wider than their share of the map that cover no other name and no other
- * pin's badge, in the pins' order.
+ * Which pins' names show at the pins' `scale` on a viewport at `zoom`, on a map `mapWidth` wide (world
+ * pixels; null while it has no size): those no wider than their share of the map that cover no other
+ * name and no other pin's badge, in the pins' order. Every shown pin takes part, drawn by the view's
+ * culler or not, so which names show does not depend on where the view looks. It draws no name.
  */
-export function pinNameBoxes(names: ReadonlyMap<string, PinNameLabel>, groups: Readonly<Record<string, Container>>, scale: number, mapWidth: number | null): Set<string> {
+export function pinNameBoxes(names: ReadonlyMap<string, PinNameLabel>, groups: Readonly<Record<string, Container>>, scale: number, zoom: number, mapWidth: number | null): Set<string> {
   if (mapWidth === null || !(mapWidth > 0)) return new Set();
   const badge = { left: -pinSize.badgeRadius, top: -pinSize.badgeRadius, right: pinSize.badgeRadius, bottom: pinSize.badgeRadius };
   const markers: LabelBox[] = [];
@@ -38,9 +39,10 @@ export function pinNameBoxes(names: ReadonlyMap<string, PinNameLabel>, groups: R
   for (const [id, label] of names) {
     const group = groups[id];
     if (!group?.visible) continue;
-    const box = onMap(group, label.box(), scale);
-    if (box.right - box.left > MAX_MAP_SHARE * mapWidth) continue;
-    labels.push({ id, ...onMap(group, label.box(), scale, CLEARANCE) });
+    const box = label.box(scale, zoom);
+    const onTheMap = onMap(group, box, scale);
+    if (onTheMap.right - onTheMap.left > MAX_MAP_SHARE * mapWidth) continue;
+    labels.push({ id, ...onMap(group, box, scale, CLEARANCE) });
   }
   return uncoveredLabels(labels, markers);
 }

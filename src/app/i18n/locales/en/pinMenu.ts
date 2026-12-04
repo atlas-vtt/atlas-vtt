@@ -5,7 +5,7 @@ export const pinMenu = {
   'pinMenu.edit': 'Edit Pin',
   'pinMenu.linkTargetMissing': 'This link points to a pin that no longer exists.',
   'pinMenu.rollEncounter': 'Roll Encounter',
-  'pinMenu.readable': 'Show to players',
+  'pinMenu.readable': 'Reveal to players',
   'pinMenu.showName': 'Show name',
   'pinMenu.rename': 'Rename…',
   'pinMenu.renameTitle': 'Pin name',

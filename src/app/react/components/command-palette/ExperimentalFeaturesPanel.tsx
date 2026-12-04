@@ -1,5 +1,5 @@
 import React from 'react';
-import { EXPERIMENTAL_FEATURES } from '../../../experimental/experimentalFeatures';
+import { EXPERIMENTAL_SWITCHES } from '../../../experimental/experimentalFeatures';
 import { useAtlasSettings } from '../../../keyboard/useMapHotkeys';
 import { SettingToggleRow } from './SettingRows';
 
@@ -9,9 +9,9 @@ export function ExperimentalFeaturesPanel(): React.ReactElement {
 
   return (
     <div className="atlas-command-palette-panel">
-      {EXPERIMENTAL_FEATURES.map(({ id, label, hint }) => {
-        const on = settings?.isExperimentalOn(id) ?? false;
-        return <SettingToggleRow key={id} label={label} hint={hint} value={on} onToggle={() => settings?.setExperimental(id, !on)} />;
+      {EXPERIMENTAL_SWITCHES.map(({ id, label, hint }) => {
+        const on = settings?.get('experimental')[id] === true;
+        return <SettingToggleRow key={id} label={label} hint={hint} value={on} onToggle={() => settings?.set('experimental', { [id]: !on })} />;
       })}
     </div>
   );

@@ -14,7 +14,6 @@ import { frontmatterOfText } from '../../../../src/app/statblocks/notes/statbloc
 import { createStatblock } from '../../../../src/app/statblocks/editor/create/createFlow';
 import { openStatblockEditor } from '../../../../src/app/statblocks/editor/openStatblockEditor';
 import type { Character } from '../../../../src/app/types';
-import { withStatblockEditor } from '../../../mocks/experimentalFeatures';
 import { createInMemoryApp } from '../../../mocks/inMemoryVault';
 
 const opened = vi.hoisted(() => ({ entries: [] as ContextMenuEntry[] }));
@@ -35,7 +34,7 @@ const NATIVE = 'Bestiary/Marsh Warden.md';
 const FANTASY = 'Bestiary/Goblin.md';
 const MAP = 'atlas-vtt/collections/marsh/scenes/Village.atlasmap';
 
-function setup(statblockPath?: string, editorOn = true): { app: App; store: ReturnType<typeof createViewAtlasStore>; rightClick: () => void } {
+function setup(statblockPath?: string): { app: App; store: ReturnType<typeof createViewAtlasStore>; rightClick: () => void } {
   const { app, files } = createInMemoryApp({
     files: {
       [NATIVE]: '---\nstatblock: true\natlas-template: builtin:generic-creature\nname: Marsh Warden\n---\n',
@@ -44,7 +43,6 @@ function setup(statblockPath?: string, editorOn = true): { app: App; store: Retu
   });
   app.metadataCache.getFileCache = vi.fn((file: TFile) => ({ frontmatter: frontmatterOfText(files.get(file.path) ?? '') ?? undefined }));
   Object.assign(app.workspace, { openLinkText: vi.fn(async () => undefined) });
-  if (editorOn) withStatblockEditor(app);
   vi.spyOn(AssetService, 'getInstance').mockReturnValue({
     getDefaultCollectionId: () => 'default',
     getCollectionSettings: () => ({ conditions: [] }),
@@ -75,19 +73,6 @@ afterEach(() => {
 });
 
 describe('the map token menu and statblocks', () => {
-  it('shows only Link statblock while the switch is off, and gives its dialog no New statblock', () => {
-    const { app, rightClick } = setup(undefined, false);
-    rightClick();
-    expect(labels()).toContain('Link statblock…');
-    expect(labels()).not.toContain('Create statblock');
-
-    const link = entryNamed('Link statblock…');
-    if (link?.type === 'item') void link.onClick();
-    const dialog = vi.mocked(StatblockDialogService).mock.instances.at(-1) as unknown as { showStatblockDialog: ReturnType<typeof vi.fn> };
-    expect(dialog.showStatblockDialog.mock.calls[0]?.[4]).toBeUndefined();
-    TemplateLibrary.release(app);
-  });
-
   it('offers Create statblock beside Link statblock, with the map\'s collection, linking the token on this map', async () => {
     const { app, store, rightClick } = setup();
     rightClick();

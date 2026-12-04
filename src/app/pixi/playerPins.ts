@@ -104,7 +104,7 @@ export class PlayerPins {
       face.name.draw(scale, zoom);
       names.set(id, face.name);
     }
-    const visible = pinNameBoxes(names, groups, scale, map?.width ?? null);
+    const visible = pinNameBoxes(names, groups, scale, zoom, map?.width ?? null);
     for (const [id, name] of names) name.view.visible = visible.has(id);
   }
 

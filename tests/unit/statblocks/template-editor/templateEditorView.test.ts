@@ -5,10 +5,8 @@ import type { App, WorkspaceLeaf } from 'obsidian';
 import { TemplateEditorView } from '../../../../src/app/statblocks/editor/TemplateEditorView';
 import { openTemplateEditor } from '../../../../src/app/statblocks/editor/openTemplateEditor';
 import { TEMPLATE_EDITOR_VIEW_TYPE } from '../../../../src/app/statblocks/editor/templateEditorState';
-import { SettingsService } from '../../../../src/app/services/SettingsService';
 import { TemplateLibrary } from '../../../../src/app/statblocks/library/TemplateLibrary';
 import { createInMemoryApp } from '../../../mocks/inMemoryVault';
-import { withStatblockEditor } from '../../../mocks/experimentalFeatures';
 import { MARSH_ID, MARSH_PATH, marshText } from '../library/templateTexts';
 import { FakeLeaf, fakeWorkspace } from '../editor/workspaceKit';
 
@@ -37,12 +35,11 @@ afterEach(async () => {
   for (const app of apps.splice(0)) TemplateLibrary.release(app);
 });
 
-async function open(switchedOn = true): Promise<{ app: App; view: TemplateEditorView; files: Map<string, string> }> {
+async function open(): Promise<{ app: App; view: TemplateEditorView; files: Map<string, string> }> {
   const { app, files } = createInMemoryApp({ files: { [MARSH_PATH]: marshText() } });
   apps.push(app);
   // "Used by n statblocks" reads the notes from the metadata cache; this vault holds none.
   (app.vault as unknown as Record<string, unknown>).getMarkdownFiles = () => [];
-  if (switchedOn) withStatblockEditor(app);
   const leaf = new FakeLeaf({ type: TEMPLATE_EDITOR_VIEW_TYPE }, app);
   const view = new TemplateEditorView(leaf as unknown as WorkspaceLeaf);
   views.push(view);
@@ -80,37 +77,6 @@ describe('TemplateEditorView', () => {
     expect(files.get(MARSH_PATH)).toBe(before);
   });
 
-  it('shows nothing to edit while the statblock editor is switched off', async () => {
-    const { view } = await open(false);
-    await act(async () => { await view.setState({ templateId: BUILT_IN }, { history: false }); });
-    expect(screen.getByText('Turn on the statblock editor under Experimental features to edit templates.')).toBeTruthy();
-  });
-
-  it('follows the switch: a view restored before Atlas\' settings are read shows the editor once they say it is on', async () => {
-    const { app, files } = createInMemoryApp({ files: { [MARSH_PATH]: marshText() } });
-    apps.push(app);
-    (app.vault as unknown as Record<string, unknown>).getMarkdownFiles = () => [];
-    const settings = SettingsService.forApp(app) ?? new SettingsService(app);
-    const listeners: Array<() => void> = [];
-    vi.spyOn(settings, 'onChange').mockImplementation((listener) => {
-      // The view reads the switch itself; what the listener is handed is not looked at.
-      listeners.push(() => listener({} as Parameters<typeof listener>[0]));
-      return () => undefined;
-    });
-    const view = new TemplateEditorView(new FakeLeaf({ type: TEMPLATE_EDITOR_VIEW_TYPE }, app) as unknown as WorkspaceLeaf);
-    views.push(view);
-    document.body.appendChild(view.contentEl);
-    await act(async () => { await view.onOpen(); });
-    await act(async () => { await view.setState({ file: MARSH_PATH, collectionId: null }, { history: false }); });
-    expect(screen.getByText('Turn on the statblock editor under Experimental features to edit templates.')).toBeTruthy();
-
-    withStatblockEditor(app);
-    act(() => { for (const tell of listeners) tell(); });
-    await waitFor(() => expect(capsuleName()).toBe('Marsh creature'));
-    expect(screen.queryByText(/Turn on the statblock editor/)).toBeNull();
-    expect(files.get(MARSH_PATH)).toBe(marshText());
-  });
-
   it('asks the editor first for the keys Obsidian would take, and lets them through when it has none', async () => {
     const { view } = await open();
     const keys = (view.scope as unknown as { keys: Array<{ modifiers: string[]; key: string; func: (event: KeyboardEvent) => unknown }> }).keys;
@@ -120,14 +86,11 @@ describe('TemplateEditorView', () => {
 });
 
 describe('openTemplateEditor', () => {
-  it('opens a template in a tab of its own, behind the switch', async () => {
+  it('opens a template in a tab of its own', async () => {
     const { app } = createInMemoryApp({ files: { [MARSH_PATH]: marshText() } });
     apps.push(app);
     const fake = fakeWorkspace([], null);
     app.workspace = fake.workspace;
-    expect(await openTemplateEditor(app, { templateId: BUILT_IN })).toBeNull();
-
-    withStatblockEditor(app);
     await openTemplateEditor(app, { templateId: BUILT_IN, collectionId: 'campaign', select: 'abc' });
     const [leaf] = fake.leaves;
     expect(leaf?.getViewState()).toEqual({
@@ -145,7 +108,6 @@ describe('openTemplateEditor', () => {
   it('opens a vault template by its file', async () => {
     const { app } = createInMemoryApp({ files: { [MARSH_PATH]: marshText() } });
     apps.push(app);
-    withStatblockEditor(app);
     const fake = fakeWorkspace([], null);
     app.workspace = fake.workspace;
     await waitFor(() => expect(TemplateLibrary.forApp(app).get(MARSH_ID)).not.toBeNull());
@@ -156,7 +118,6 @@ describe('openTemplateEditor', () => {
   it('opens in a note\'s own leaf from "Edit template", remembering the note', async () => {
     const { app } = createInMemoryApp({ files: { [MARSH_PATH]: marshText() } });
     apps.push(app);
-    withStatblockEditor(app);
     const fake = fakeWorkspace([], null);
     app.workspace = fake.workspace;
     const noteLeaf = new FakeLeaf({ type: 'markdown', state: { file: 'Bestiary/Bog Hag.md' } }, app);

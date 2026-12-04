@@ -2,12 +2,11 @@
  * Opening the template gallery outside a dialog of Atlas (the command "New
  * statblock template…"): for the collection named, else the default one. The
  * new template opens in the template editor unsaved; "Use for" gives it to the
- * role once it is saved. Behind the `statblockEditor` switch.
+ * role once it is saved.
  */
 
 import React from 'react';
 import type { App } from 'obsidian';
-import { experimentalFeatureOn } from '../../../experimental/experimentalFeatures';
 import { AssetService } from '../../../services/AssetService';
 import { systemPresetsOf } from '../../../services/mapCollectionRules';
 import { collectionStatblockRoles } from '../../roles/collectionStatblockRoles';
@@ -26,7 +25,6 @@ export function showTemplateGallery(gallery: HostedGallery): void {
 
 /** "New statblock template…": the gallery for a collection, whose new template opens in the template editor. */
 export async function openTemplateGallery(app: App, collectionId: string | null = null): Promise<void> {
-  if (!experimentalFeatureOn(app, 'statblockEditor')) return;
   const assets = AssetService.getInstance(app);
   const known = await assets.getCollections();
   const id = collectionId !== null && known.some((collection) => collection.id === collectionId) ? collectionId : assets.getDefaultCollectionId();

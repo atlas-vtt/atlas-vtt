@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { TRANSLATIONS } from '../../src/app/i18n/languages';
 import { en } from '../../src/app/i18n/locales/en';
-import { lazyLocales, packLocales, unpackLocales, type PackedLocales, type StoredLocales } from '../../src/app/i18n/packedLocale';
+import { lazyLocales, packLocales, readStoredLocales, unpackLocales, type PackedLocales, type StoredLocales } from '../../src/app/i18n/packedLocale';
 import { isRegistry, localePack, packedRegistry } from '../../vite/locale-pack.mts';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
@@ -26,15 +26,14 @@ function hooks({ root = ROOT, production = true, watch = false }: Build = {}): {
   };
 }
 
-/** What a registry module written by the plugin hands to `lazyLocales`: every packed table as JSON text of its own. */
+/** What a registry module written by the plugin hands to `lazyLocales`: every packed table as text of its own. */
 function storedIn(code: string): StoredLocales {
   return JSON.parse(/lazyLocales\(en, (\{.*\})\);\n$/s.exec(code)?.[1] ?? 'null') as StoredLocales;
 }
 
 /** The tables of that registry module, packed. */
 function packedIn(code: string): PackedLocales {
-  const stored = storedIn(code);
-  return { ...stored, languages: stored.languages.map(([language, table]) => [language, table === null ? null : (JSON.parse(table) as never)]) };
+  return readStoredLocales(storedIn(code));
 }
 
 /** Every property name anywhere in `value`. */

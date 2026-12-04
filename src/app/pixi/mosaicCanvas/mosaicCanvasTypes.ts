@@ -1,8 +1,9 @@
-import type { Ticker } from 'pixi.js';
+import type { SystemRunner, Ticker } from 'pixi.js';
 import type { TFile } from 'obsidian';
 import type { TesseraReader } from './mosaicCanvasTesserae';
 import type { OpenedMap } from './TesseraDecoderClient';
 import type { TesseraUploader } from './tesseraTextureCache';
+import type { TesseraBudget, TesseraBudgetRank } from './tesseraBudget';
 import type { MapVideoDeps } from './video/MapVideoSlot';
 
 /**
@@ -40,7 +41,7 @@ export interface MosaicCanvasDeps {
   /** Runs the tessera layer's updates and the texture uploads, once per frame. */
   ticker: Ticker;
   /** The renderer that draws the tesserae; null uploads nothing ahead. */
-  renderer: (TesseraUploader & { resolution: number }) | null;
+  renderer: (TesseraUploader & { resolution: number; runners: { contextChange: SystemRunner } }) | null;
   requestRender: () => void;
   /** Read when a tessera appears: true draws it at once instead of fading it in. */
   drawAtOnce?: () => boolean;
@@ -50,6 +51,8 @@ export interface MosaicCanvasDeps {
   picture?: { width: number; height: number };
   /** Plays animated maps; without it a video map shows its first frame. */
   video?: MapVideoDeps;
-  /** Graphics memory the tessera textures may take, in bytes, as the device allows; the desktop's when unset. */
-  textureBudget?: number;
+  /** The graphics memory and upload time the maps of the view share (`viewTesseraBudget`), and this map's rank in it; a desktop budget of its own when unset. */
+  budget?: { shared: TesseraBudget; rank: TesseraBudgetRank };
+  /** The most device pixels a CSS pixel counts for when the map's level of detail is chosen (`DeviceBudgets.mapLevelPixelRatio`); all of them when unset. */
+  levelPixelRatio?: number;
 }

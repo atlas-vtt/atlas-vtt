@@ -13,8 +13,10 @@
 // Atlas buttons are buttons with an `atlas-` class, and buttons inside an element with one, except in
 // Obsidian's own content Atlas shows (a note rendered in a preview, an embedded editor), which keeps
 // Obsidian's look. Colour swatches keep their fill, since it is the colour being chosen (they press
-// by scale; a dice colour's d20 too), and a text link has no surface to tint. A saved roll's card is pressed whole where its roll is pressed
-// (the roll is the card's body, its ⋯ a control of its own that takes the tint alone).
+// by scale; a dice colour's d20 too), and a text link has no surface to tint. A row whose body is one button beside
+// controls of its own is pressed whole where that button is pressed, while each control takes the tint alone: a saved
+// roll's card (its roll), a sound root in the library's rail (its name) and a composer's head in the starter music
+// panel (its fold).
 @layer atlas-press {
   :is(
       button:where([class^='atlas-'], [class*=' atlas-']),
@@ -30,9 +32,13 @@
       .atlas-swatch,
       .atlas-accent-swatch,
       .atlas-dice-colour-strip__option,
-      .atlas-dice-presets__roll
+      .atlas-dice-presets__roll,
+      .atlas-sound-lib__root-name,
+      .atlas-sound-packs__toggle
     ),
-  .atlas-dice-presets__item:has(> .atlas-dice-presets__roll:active) {
+  .atlas-dice-presets__item:has(> .atlas-dice-presets__roll:active),
+  .atlas-sound-lib__root:has(> .atlas-sound-lib__root-name:active),
+  .atlas-sound-packs__head:has(> .atlas-sound-packs__toggle:active) {
     background-image: linear-gradient(rgba(var(--mono-rgb-100), 0.12), rgba(var(--mono-rgb-100), 0.12)) !important;
   }
 }

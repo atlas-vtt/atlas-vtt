@@ -1,5 +1,6 @@
 import { format, isDeepStrictEqual } from 'node:util';
 import { lightsAsBefore } from './sceneModelLights';
+import { conesOf, sightAsBefore } from './sightAsBefore';
 import { tokenVisionOn } from '../../src/app/lighting/sceneLightingOptions';
 import { withZones } from '../../src/app/lighting/lightZones';
 import { SightTokens, heldForSight } from '../../src/app/lighting/sightOnDrop';
@@ -78,12 +79,13 @@ export function hiddenSightMismatches(scene: SightScene, reference: HiddenRefere
 
   // The GM's outputs: the earlier rules on the whole scene, unchanged.
   const earlier = new EarlierBuilder().update(state, bounds, measurement, rulesOf).model;
-  differ('GM sight', gmSight, earlier.sight);
+  const cones = conesOf(earlierSources(new SightTokens().read(state), unitScaleOf(measurement(), state.grid), bounds, rules));
+  differ('GM sight', sightAsBefore(gmSight, cones), earlier.sight);
   differ('GM footprints', gmSpots, new EarlierSpots().update(earlier, state, measurement, rulesOf));
   for (const field of ['walls', 'lights', 'reaches', 'zones', 'ambient'] as const) differ(`scene ${field}`, field === 'lights' ? lightsAsBefore(model.lights, model.reaches, earlier.lights) : model[field], earlier[field]);
 
   const expected = playersReference(scene, earlier, reference);
-  for (const part of Object.keys(expected) as (keyof PlayersPicture)[]) differ(`player view: ${part}`, today[part], expected[part]);
+  for (const part of Object.keys(expected) as (keyof PlayersPicture)[]) differ(`player view: ${part}`, part === 'sight' ? sightAsBefore(today.sight, cones) : today[part], expected[part]);
 
   // The three differences, named.
   const seeing = Object.values(new SightTokens().read(state)).filter((token) => token.vision?.enabled);

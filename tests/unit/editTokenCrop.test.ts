@@ -4,6 +4,8 @@ import { saveTokenPreviews } from '../../src/app/packages/components/asset-manag
 import { cropReset, STORED_IMAGE_SCALE } from '../../src/app/packages/components/asset-manager/token-creator/cropMath';
 import type { EditTokenInput, TokenPreview } from '../../src/app/packages/components/asset-manager/token-creator/types';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
+import { tokenVideoWebm } from '../fixtures/tokenVideoFixture';
+import type { ProcessedImage } from '../../src/app/imageProcessing/imageProcessing';
 
 // jsdom cannot decode or encode images; the crop itself is covered by cropMath's and the image pipeline's tests
 const cropTokenImage = vi.hoisted(() => vi.fn(async () => ({
@@ -22,7 +24,7 @@ beforeEach(() => {
   thumbnails.tryDiscard.mockClear();
 });
 
-async function setup(stored: string, showRing: boolean, thumbnailPath?: string) {
+async function setup(stored: string, showRing: boolean, thumbnailPath?: string, optimized?: ProcessedImage) {
   const { app, files } = createInMemoryApp({ files: { [stored]: 'original art' } });
   app.workspace = { trigger: vi.fn() };
   const assetService = AssetService.getInstance(app);
@@ -34,7 +36,7 @@ async function setup(stored: string, showRing: boolean, thumbnailPath?: string) 
   };
   const save = (changes: Partial<TokenPreview> = {}): Promise<number> => saveTokenPreviews({
     app, assetService, mode: 'token', previews: [{ ...preview, ...changes }], collection: 'Default', tags: [],
-    editToken, waitForOptimized: async () => undefined,
+    editToken, waitForOptimized: async () => optimized,
   });
   return { app, files, assetService, token, save };
 }
@@ -111,4 +113,26 @@ it('removes the old thumbnail when the stored image is renamed to .webp', async 
   expect(await save()).toBe(1);
   expect(thumbnails.tryDiscard).toHaveBeenCalledWith('atlas-vtt/assets/thumbnails/Acolyte-png.webp');
   expect((await assetService.getAssetById(token.id))).toMatchObject({ thumbnailPath: 'thumbs/atlas-vtt/collections/Default/tokens/Acolyte.webp' });
+});
+
+it('renames the stored art to a video\'s extension when a video is dropped over it, and keeps the video byte for byte', async () => {
+  const bytes = tokenVideoWebm();
+  const video = new File([bytes], 'Wisp.webm', { type: 'video/webm' });
+  const { app, files, assetService, token, save } = await setup(stored, true, undefined, { image: video, thumbnail: null, preview: null, sourcePreview: null });
+  expect(await save({ file: video })).toBe(1);
+  const renamed = 'atlas-vtt/collections/Default/tokens/Acolyte.webm';
+  expect(await assetService.getAssetById(token.id)).toMatchObject({ imagePath: renamed });
+  expect(new Uint8Array(await app.vault.adapter.readBinary(renamed))).toEqual(new Uint8Array(bytes));
+  expect(files.has(stored)).toBe(false);
+  expect(app.vault.createBinary).not.toHaveBeenCalled();
+});
+
+it('names stored art by the file a dropped video came as, where its bytes name no format', async () => {
+  // An MP4 written the QuickTime way: a `wide` and an `mdat` box first, no `ftyp`.
+  const quickTime = new Uint8Array([0, 0, 0, 8, ...[...'wide'].map((c) => c.charCodeAt(0)), 0, 0, 16, 0, ...[...'mdat'].map((c) => c.charCodeAt(0)), 1, 2, 3, 4, 5, 6, 7, 8]);
+  const video = new File([quickTime], 'Wisp.mp4', { type: 'video/mp4' });
+  const { files, assetService, token, save } = await setup(stored, true, undefined, { image: video, thumbnail: null, preview: null, sourcePreview: null });
+  expect(await save({ file: video })).toBe(1);
+  expect(await assetService.getAssetById(token.id)).toMatchObject({ imagePath: 'atlas-vtt/collections/Default/tokens/Acolyte.mp4' });
+  expect(files.has(stored)).toBe(false);
 });

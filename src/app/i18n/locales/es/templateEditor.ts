@@ -201,7 +201,6 @@ export const templateEditor: Translation = {
   'templateEditor.primitive.value': 'Valor',
   'templateEditor.problem.duplicate': 'Este archivo tiene el mismo id de plantilla que {other}. Edita esa, o elimina esta copia.',
   'templateEditor.problem.gone': 'Esta plantilla nunca se guardó y se cerró.',
-  'templateEditor.problem.off': 'Activa el editor de bloques de estadísticas en Funciones experimentales para editar plantillas.',
   'templateEditor.problem.unreadable': 'Este archivo no se puede leer como plantilla de bloque de estadísticas.',
   'templateEditor.problem.unreadableWhy': 'Este archivo no se puede leer como plantilla de bloque de estadísticas: {problem}',
   'templateEditor.properties': 'Propiedades',

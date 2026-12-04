@@ -12,6 +12,8 @@ import { TokenPortrait } from '../../../packages/components/shared/TokenPortrait
 import type { PartyMember } from '../../../types/collectionSettingsTypes';
 import { PartyImagePicker } from './PartyImagePicker';
 import { t } from '../../../i18n';
+import { portraitSrc } from '../../../utils/portraitSrc';
+import { useArtStills } from '../../hooks/useArtStills';
 
 interface PartyTabProps {
   app: App;
@@ -28,6 +30,8 @@ const ENEMY = 'enemy';
 export function PartyTab({ app, party, onChange, enemyImagePath, onEnemyImageChange }: PartyTabProps): React.ReactElement {
   // The member (or `ENEMY`) whose picture is being picked; one at a time
   const [picking, setPicking] = useState<string | null>(null);
+  // Re-renders once a video's first frame was taken, which its picture shows.
+  useArtStills(app);
 
   const update = (id: string, changes: Partial<PartyMember>): void => {
     onChange(party.map((member) => (member.id === id ? { ...member, ...changes } : member)));
@@ -56,7 +60,7 @@ export function PartyTab({ app, party, onChange, enemyImagePath, onEnemyImageCha
                     onClick={() => setPicking(picking === member.id ? null : member.id)}
                   >
                     {member.imagePath
-                      ? <TokenPortrait src={app.vault.adapter.getResourcePath(member.imagePath)} alt="" showRing />
+                      ? <TokenPortrait src={portraitSrc(app, member.imagePath) ?? ''} alt="" showRing />
                       : <User />}
                   </button>
                 </LabelTooltip>
@@ -111,7 +115,7 @@ export function PartyTab({ app, party, onChange, enemyImagePath, onEnemyImageCha
               onClick={() => setPicking(picking === ENEMY ? null : ENEMY)}
             >
               {enemyImagePath
-                ? <TokenPortrait src={app.vault.adapter.getResourcePath(enemyImagePath)} alt="" showRing />
+                ? <TokenPortrait src={portraitSrc(app, enemyImagePath) ?? ''} alt="" showRing />
                 : <Bot />}
             </button>
           </LabelTooltip>

@@ -8,7 +8,7 @@ import type { ViewAtlasState, ViewAtlasStore } from '../storeFactory';
 import { EventEmitter } from '../utils/typedEmitter';
 import { annotationList } from '../annotations/annotationList';
 import { pressScope, type PressScope } from '../annotations/annotationPress';
-import type { Annotation } from '../annotations/annotationTypes';
+import { DEFAULT_CELL, type Annotation } from '../annotations/annotationTypes';
 import type { AnnotationEdit } from './annotations/AnnotationEdit';
 import { SelectionHighlights } from './selection/SelectionHighlights';
 import { measureTextView } from './textLayout';
@@ -25,6 +25,8 @@ import type { Box } from './selection/selectionGeometry';
 import { marqueeSelection, selectMoreAfter } from '../annotations/selectMore';
 import { mapTokens } from '../tokens/offMap';
 import { uiCorner } from './utils/squareCorners';
+import { tokenBounds } from './token-renderer/tokenSizing';
+import { polygonBox, type Box as WorldBox } from '../vision/polygonBounds';
 
 /** What the drawings and texts of a view tell the selection (`AnnotationsRenderer`). */
 export interface AnnotationSelectionHost {
@@ -50,12 +52,19 @@ const MARQUEE_TAP_PX = 4;
 /** A marquee is drawn with the move and select tools. */
 const drawsMarquee = (scope: PressScope): boolean => scope === 'move';
 
+/** Finds tokens by where they are drawn (`TokenRenderer`): the one a press is on, and those a marquee may take, never by looking at every token. */
+export interface TokenFinder {
+  hitTestTokens(worldX: number, worldY: number): string | null;
+  /** The tokens drawn where `box` is, and maybe others near it. */
+  tokensNear(box: WorldBox): Iterable<string>;
+}
+
 export class SelectionManager {
   private viewport: Viewport;
   private tokenRendererProvider: () => ({ [id: string]: Container });
   /** How far a selected token's bars stand out from it, in world units; a group's frame encloses them. */
   public barsProvider: (tokenId: string) => BarsSpan = () => NO_BARS;
-  private hitTestTokensProvider?: (worldX: number, worldY: number) => string | null;
+  private tokenFinder?: TokenFinder;
 
   private readonly highlights: SelectionHighlights;
   private readonly groupRotation: GroupRotation;
@@ -78,7 +87,6 @@ export class SelectionManager {
   private store: ViewAtlasStore;
   private eventBus: EventEmitter;
 
-  // Store handlers to remove them correctly
   private marqueeDownHandler: (e: FederatedPointerEvent) => void;
   private marqueeMoveHandler: (e: FederatedPointerEvent) => void;
   private marqueeUpHandler: (e: FederatedPointerEvent) => void;
@@ -152,8 +160,8 @@ export class SelectionManager {
     this.eventBus.on('map-loaded', this.mapLoadedHandler);
   }
 
-  public setHitTestTokensProvider(fn: (worldX: number, worldY: number) => string | null): void {
-    this.hitTestTokensProvider = fn;
+  public setTokenFinder(finder: TokenFinder): void {
+    this.tokenFinder = finder;
   }
 
   /** What turns the tokens of a group turned from the button above its frame; without one there is no button. */
@@ -241,8 +249,8 @@ export class SelectionManager {
     const worldPos = this.viewport.toWorld(e.global);
     if (scope === 'all') {
       // Its marquee takes drawings and texts alone
-    } else if (this.hitTestTokensProvider) {
-      if (this.hitTestTokensProvider(worldPos.x, worldPos.y) != null) {
+    } else if (this.tokenFinder) {
+      if (this.tokenFinder.hitTestTokens(worldPos.x, worldPos.y) != null) {
         return;
       }
     } else {
@@ -359,23 +367,26 @@ export class SelectionManager {
   /** The tokens a lasso or, without one, a marquee's box takes. A token the canvas hides (session view) is not selectable. */
   private tokensIn(lasso: { x: number; y: number }[] | null, box: Rectangle): string[] {
     const ids: string[] = [];
-    for (const [id, tokenGroup] of Object.entries(this.tokenRendererProvider())) {
+    const state = this.store.getState();
+    const tokens = mapTokens(levelObjects(state));
+    const sprites = this.tokenRendererProvider();
+    const area = lasso ? polygonBox(lasso) : { minX: box.x, minY: box.y, maxX: box.x + box.width, maxY: box.y + box.height };
+    for (const id of this.tokenFinder?.tokensNear(area) ?? Object.keys(sprites)) {
+      const tokenGroup = sprites[id];
       if (!tokenGroup?.visible) continue;
       const { x, y } = tokenGroup.position;
       if (lasso) {
         if (pointInPolygon({ x, y }, lasso)) ids.push(id);
         continue;
       }
-      const halfSize = 35;
-      const tokenRect = new Rectangle(x - halfSize, y - halfSize, halfSize * 2, halfSize * 2);
-      if (box.intersects(tokenRect) || box.contains(tokenRect.x, tokenRect.y)) ids.push(id);
+      const { minX, minY, maxX, maxY } = tokenBounds({ x, y, size: tokens[id]?.size }, state.grid?.size || DEFAULT_CELL).box;
+      if (box.intersects(new Rectangle(minX, minY, maxX - minX, maxY - minY)) || box.contains(minX, minY)) ids.push(id);
     }
     return ids;
   }
 
-  // Helper method to check if a target is part of a token hierarchy
   private isTargetPartOfToken(target: Container): boolean {
-    // Fallback: walk the display hierarchy (used if hitTestTokensProvider is not set)
+    // Fallback: walk the display hierarchy (used if no token finder is set)
     let current: Container | null = target;
     let depth = 0;
     const maxDepth = 10;

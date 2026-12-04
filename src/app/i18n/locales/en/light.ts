@@ -21,7 +21,7 @@ export const light = {
   'light.flicker.smoulder': 'Smoulder',
   'light.beam': 'Beam',
   'light.beamAll': 'All',
-  'light.beamAllAround': 'All around',
+  'light.beamCore': 'Core',
   'light.direction': 'Direction',
   'light.intensity': 'Intensity',
   'light.softness': 'Softness',

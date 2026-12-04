@@ -82,8 +82,9 @@ describe('senses, from where they are edited to what sight does', () => {
   });
 
   it('sees by the senses Edit token saves', () => {
-    const { definitions } = mapSenseRules(current.app, AssetService.getInstance(current.app), state);
-    const form = visionForm({ enabled: true }, definitions);
+    const rules = mapSenseRules(current.app, AssetService.getInstance(current.app), state);
+    const { definitions } = rules;
+    const form = visionForm({ enabled: true }, rules);
     const vision = visionFromForm({ ...form, range: '80', senses: [{ id: 'dnd5e-darkvision', range: '90' }, { id: 'dnd5e-tremorsense', range: '' }] });
     expect(vision.senses).toEqual([{ id: 'dnd5e-darkvision', range: 90 }, { id: 'dnd5e-tremorsense' }]);
     const viewer = token({ vision });
@@ -92,7 +93,7 @@ describe('senses, from where they are edited to what sight does', () => {
     const tremor = definitions.find((definition) => definition.id === 'dnd5e-tremorsense')!.defaultRange;
     expect(reaches(viewer)).toEqual([['dnd5e-darkvision', 90], ['dnd5e-tremorsense', tremor]]);
     // Opened again, the editor shows what sight uses.
-    expect(visionForm(vision, definitions).senses).toEqual([{ id: 'dnd5e-darkvision', range: '90' }, { id: 'dnd5e-tremorsense', range: '' }]);
+    expect(visionForm(vision, rules).senses).toEqual([{ id: 'dnd5e-darkvision', range: '90' }, { id: 'dnd5e-tremorsense', range: '' }]);
   });
 
   it('shows in Edit token the senses and the sight range a token takes from its statblock, as sight uses them', async () => {
@@ -101,7 +102,7 @@ describe('senses, from where they are edited to what sight does', () => {
     const linked = token({ statblockPath: GOBLIN });
     const rules = mapSenseRules(current.app, AssetService.getInstance(current.app), state);
     // What `useStatblockSenses` gives the editor.
-    const shown = inheritedSensesOf({ statblockPath: GOBLIN }, CreatureIndex.forApp(current.app).get(GOBLIN), rules.definitions, rules.unit)!;
+    const shown = inheritedSensesOf({ statblockPath: GOBLIN }, CreatureIndex.forApp(current.app).get(GOBLIN), rules)!;
     const used = resolver.visionOf(linked);
     expect(shown.senses).toEqual(used.senses);
     expect(shown.senses.map((sense) => sense.id)).toEqual(['dnd5e-blindsight', 'dnd5e-darkvision']);
@@ -114,7 +115,7 @@ describe('senses, from where they are edited to what sight does', () => {
     expect(regions).toEqual([['sight', 30], ['dnd5e-blindsight', 30], ['dnd5e-darkvision', 30]]);
     // Once the token has senses of its own, the editor shows no statblock senses and sight uses the token's.
     const own = token({ statblockPath: GOBLIN, vision: { enabled: true, senses: [{ id: 'dnd5e-truesight', range: 20 }] } });
-    expect(inheritedSensesOf(own, CreatureIndex.forApp(current.app).get(GOBLIN), rules.definitions, rules.unit)).toBeNull();
+    expect(inheritedSensesOf(own, CreatureIndex.forApp(current.app).get(GOBLIN), rules)).toBeNull();
     expect(reaches(own)).toEqual([['dnd5e-truesight', 20]]);
   });
 

@@ -2,7 +2,7 @@ import type { App } from 'obsidian';
 import type { SenseRules, SenseRulesSource } from '../creatures/tokenSensesResolver';
 import { BUILT_IN_SYSTEM_PRESETS } from '../gameSystems/builtInPresets';
 import { parseUserPresets } from '../gameSystems/presetValidation';
-import { collectionSenses } from '../gameSystems/senseRules';
+import { collectionSenseSet } from '../gameSystems/senseRules';
 import { GENERIC_SENSES } from '../gameSystems/senses';
 import { resolveMeasurementSettings } from '../grid/measurementFormat';
 import type { ViewAtlasState } from '../storeFactory';
@@ -30,9 +30,12 @@ function userPresets(app: App): readonly SystemPreset[] {
   return presets;
 }
 
-/** The presets the rules' senses may come from; the user's are read only when they name one of them. */
+/**
+ * The presets the rules' senses may come from, or a list of their own was made from; the user's
+ * are read only when they name one of them.
+ */
 function presetsFor(app: App, settings: RulesSettings): readonly SystemPreset[] {
-  if (settings.senses || !settings.systemPresetId) return [];
+  if (!settings.systemPresetId) return [];
   const builtIn = BUILT_IN_SYSTEM_PRESETS.some((preset) => preset.id === settings.systemPresetId);
   return builtIn ? BUILT_IN_SYSTEM_PRESETS : userPresets(app);
 }
@@ -46,7 +49,7 @@ function presetsFor(app: App, settings: RulesSettings): readonly SystemPreset[] 
 export function mapSenseRules(app: App, collections: CollectionLookup, state: MapState): SenseRules {
   const { settings } = rulesForMap(rulesLookup(app, collections), state.mapPath);
   return {
-    definitions: settings ? collectionSenses(settings, presetsFor(app, settings)) : GENERIC_SENSES,
+    ...(settings ? collectionSenseSet(settings, presetsFor(app, settings)) : { definitions: GENERIC_SENSES }),
     unit: resolveMeasurementSettings(settings?.gridDefaults, state.grid),
   };
 }

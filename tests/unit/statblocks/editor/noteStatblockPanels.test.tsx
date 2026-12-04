@@ -59,10 +59,9 @@ interface Harness {
 
 const harnesses: Harness[] = [];
 
-async function setup({ switchedOn = true } = {}): Promise<Harness> {
+async function setup(): Promise<Harness> {
   const { app } = createInMemoryApp({ files: { [WARDEN]: '', [HAG]: '', [GOBLIN]: '', [PLAIN]: '' } });
   const settings = new SettingsService(app);
-  if (switchedOn) settings.setExperimental('statblockEditor', true);
   const listeners = new Map<string, Set<Listener>>();
   const on = (name: string, listener: Listener): { name: string; listener: Listener } => {
     const set = listeners.get(name) ?? new Set();
@@ -136,27 +135,19 @@ describe('the statblock beside its note', () => {
     expect(within(panelOf(view)!).getByRole('separator', { name: 'Statblock width' })).toBeTruthy();
   });
 
-  it('leaves Fantasy Statblocks\' notes, plain notes and deferred leaves alone, and everything while the switch is off', async () => {
-    const harness = await setup({ switchedOn: false });
+  it('leaves Fantasy Statblocks\' notes, plain notes and deferred leaves alone', async () => {
+    const harness = await setup();
     const native = harness.open(WARDEN);
     const fantasy = harness.open(GOBLIN);
     const plain = harness.open(PLAIN);
     harness.leaves.push({ view: { getViewType: () => 'markdown' } });
     await start(harness);
-    for (const view of [native, fantasy, plain]) {
+    expect(panelOf(native)).not.toBeNull();
+    for (const view of [fantasy, plain]) {
       expect(panelOf(view)).toBeNull();
       expect(action(view)).toBeNull();
       expect(view.containerEl.classList.contains('atlas-sb-note')).toBe(false);
     }
-
-    await act(async () => { harness.settings.setExperimental('statblockEditor', true); });
-    expect(panelOf(native)).not.toBeNull();
-    expect(panelOf(fantasy)).toBeNull();
-    expect(panelOf(plain)).toBeNull();
-
-    await act(async () => { harness.settings.setExperimental('statblockEditor', false); });
-    expect(panelOf(native)).toBeNull();
-    expect(native.containerEl.className).toBe('workspace-leaf-content');
   });
 
   it('follows the note a leaf shows, and a note that gains or loses its template', async () => {

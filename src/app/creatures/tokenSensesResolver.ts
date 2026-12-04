@@ -21,16 +21,15 @@
  * a change of the collection's senses or of what it measures in.
  */
 
-import { sameSenses } from '../gameSystems/senseRules';
+import { sameSenseSet, type SenseSet } from '../gameSystems/senseRules';
 import type { GameUnit } from '../grid/statedDistance';
-import type { SenseDefinition, TokenSense } from '../types/senseTypes';
+import type { TokenSense } from '../types/senseTypes';
 import { positiveNumber } from '../utils/numberInput';
 import type { CreatureIndex, IndexedCreature } from './CreatureIndex';
 import { effectiveVision, ownSenses, type EffectiveVision, type SensedToken } from './creatureSenses';
 
-/** What a senses line is read with: the collection's senses and what it measures in. */
-export interface SenseRules {
-  definitions: readonly SenseDefinition[];
+/** What a senses line is read with: the collection's senses (with its game system's) and what it measures in. */
+export interface SenseRules extends SenseSet {
   unit: GameUnit;
 }
 
@@ -57,7 +56,7 @@ export interface TokenSensesResolver {
 function sameRules(a: SenseRules, b: SenseRules): boolean {
   return a.unit.unitType === b.unit.unitType
     && a.unit.ruleDistance === b.unit.ruleDistance
-    && (a.definitions === b.definitions || sameSenses(a.definitions, b.definitions));
+    && sameSenseSet(a, b);
 }
 
 /**
@@ -112,10 +111,9 @@ export function tokenSensesResolver(creatures: CreatureSource, rules: SenseRules
   const visionOf = (token: SensedToken): EffectiveVision => {
     const current = rules.get();
     announcedRules ??= current;
-    const { definitions, unit } = current;
     // A statblock gives a token its senses while it has none, and its sight range while it sets none.
-    const reads = token.statblockPath && (!ownSenses(token, definitions) || positiveNumber(token.vision?.range) === undefined);
-    return effectiveVision(token, token.statblockPath && reads ? creatureOf(token.statblockPath) : null, definitions, unit);
+    const reads = token.statblockPath && (!ownSenses(token, current) || positiveNumber(token.vision?.range) === undefined);
+    return effectiveVision(token, token.statblockPath && reads ? creatureOf(token.statblockPath) : null, current);
   };
 
   return {

@@ -12,6 +12,7 @@ import { isMapClosed } from './tesseraErrors';
 import { ResidentOverviews } from './residentOverviews';
 import { TesseraTextureCache } from './tesseraTextureCache';
 import { imageToWorld, imageWorldRect, NO_STRETCH, sameStretch, turnedBox, type MapStretch } from '../../grid/mapStretch';
+import { viewOnImage } from './viewOnImage';
 import { MapVideoSlot } from './video/MapVideoSlot';
 import type { MapVideoMode } from './video/mapVideoPlayback';
 
@@ -61,6 +62,9 @@ export class MosaicCanvas {
   /** An animated map's video, above the tesserae inside `turned`, so it is stretched and turned like them. */
   private readonly video: MapVideoSlot;
   private readonly stopRestarts: () => void;
+  // The tessera worker composes the overview the albedo is made of on a canvas the GPU process holds:
+  // a restored context finds that bitmap blank, so the albedo is made anew from a new overview.
+  private readonly contextListener = { contextChange: (): void => this.albedo.reset() };
 
   constructor(private readonly deps: MosaicCanvasDeps) {
     this.layer = new Container({ label: 'map-image', eventMode: 'none', interactiveChildren: false });
@@ -72,17 +76,18 @@ export class MosaicCanvas {
       ticker: deps.ticker,
       renderer: deps.renderer,
       requestRender: deps.requestRender,
-      ...(deps.textureBudget !== undefined && { budgetBytes: deps.textureBudget }),
+      ...(deps.budget && { budget: deps.budget }),
       ...(deps.uploadAtOnce && { uploadAtOnce: deps.uploadAtOnce }),
     });
     this.resident = new ResidentOverviews(this.cache);
-    const camera = viewportCamera(deps.viewport, deps.renderer ?? { resolution: 1 });
+    const camera = viewportCamera(deps.viewport, deps.renderer ?? { resolution: 1 }, deps.levelPixelRatio);
     this.camera = (): TesseraView | null => {
       const view = camera();
       return view && this.onImage(view);
     };
     this.albedo = new MapAlbedo(() => this.emit('albedo'));
     this.stopRestarts = deps.service.onRestart(() => this.reopen());
+    deps.renderer?.runners.contextChange.add(this.contextListener);
   }
 
   /** The image in world units, as it is drawn; null before the first load and after `clear`. */
@@ -217,6 +222,7 @@ export class MosaicCanvas {
     if (this.destroyed) return;
     this.destroyed = true;
     this.stopRestarts();
+    this.deps.renderer?.runners.contextChange.remove(this.contextListener);
     this.generation++;
     const previous = this.shown;
     this.shown = null;
@@ -337,33 +343,9 @@ export class MosaicCanvas {
     }
   }
 
-  /**
-   * A view of the world as the tessera layer sees it: in the image's own pixels, at the finer of the two
-   * axes' detail. Of a turned image it is the upright box around the view, which holds a little more.
-   */
+  /** A view of the world as the tessera layer sees it (`viewOnImage`). */
   private onImage(view: TesseraView): TesseraView {
-    const { x, y, rotation, offset } = this.stretch;
-    const { x: shiftX = 0, y: shiftY = 0 } = offset ?? {};
-    if (x === 1 && y === 1 && !rotation && !shiftX && !shiftY) return view;
-    const { rect } = view;
-    const unstretched = { x: (rect.x - shiftX) / x, y: (rect.y - shiftY) / y, width: rect.width / x, height: rect.height / y };
-    const worldPerScreenPixel = view.worldPerScreenPixel / Math.max(x, y);
-    if (!rotation || !this.shown) return { rect: unstretched, worldPerScreenPixel };
-
-    const { width, height } = this.shown;
-    const { cos, sin, corner } = turnedBox(width, height, this.stretch);
-    const xs: number[] = [];
-    const ys: number[] = [];
-    for (const [px, py] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) {
-      // Back from the level box to the image as it lies: turned about its centre.
-      const qx = unstretched.x + px * unstretched.width + corner.x - width / 2;
-      const qy = unstretched.y + py * unstretched.height + corner.y - height / 2;
-      xs.push(width / 2 + cos * qx - sin * qy);
-      ys.push(height / 2 + sin * qx + cos * qy);
-    }
-    const left = Math.min(...xs);
-    const top = Math.min(...ys);
-    return { rect: { x: left, y: top, width: Math.max(...xs) - left, height: Math.max(...ys) - top }, worldPerScreenPixel };
+    return viewOnImage(view, this.stretch, this.shown);
   }
 
   /** Ends what `shown` drew; a cached pyramid's overview stays resident for the next few maps. */

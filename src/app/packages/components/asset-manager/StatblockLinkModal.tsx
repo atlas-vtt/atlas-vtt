@@ -22,7 +22,7 @@ interface StatblockLinkModalProps {
   asset: StatblockPreviewToken & { statblockPath?: string | undefined };
   onLink: (statblockPath: string | null) => void;
   app: App;
-  /** "New statblock…" at the dialog's end, made for this token; absent while the statblock editor is off. */
+  /** "New statblock…" at the dialog's end, made for this token. */
   newStatblock?: NewStatblockOption | undefined;
 }
 

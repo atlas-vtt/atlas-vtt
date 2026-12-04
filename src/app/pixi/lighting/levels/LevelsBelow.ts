@@ -7,6 +7,7 @@ import type { ArtFloors } from '../../../levels/levelSurfaces';
 import type { Sight } from '../../../vision/sight';
 import type { SightRules } from '../../../vision/sightRules';
 import type { FogCover } from '../../../vision/throughSight';
+import type { FogCanvasBudget } from '../../../fog/fogCanvasSize';
 import type { TokenPerception } from '../../../vision/tokenPerception';
 import type { MapBounds } from '../../../vision/visibility';
 import { addBeforeRender, BEFORE_RENDER_ORDER } from '../../RenderScheduler';
@@ -56,8 +57,8 @@ export interface BelowLevelsHost extends RoofHost {
   placeEraser(eraser: Container): void;
   /** Whether the view draws its own level's map another way than the scene places it now (a preview: grid alignment, a floor fitted or placed). */
   previewing(): boolean;
-  /** The longest side of a fog canvas on this device; unset, a level's size decides alone. */
-  fogCanvasSide?: number;
+  /** How large a fog canvas may be on this device; unset, a level's size and the renderer's largest texture decide alone. */
+  fogCanvasBudget?: FogCanvasBudget;
 }
 
 export interface LevelsBelowDeps {
@@ -366,7 +367,7 @@ export class LevelsBelow {
       roofs: deps.host,
       ...(deps.host.createLiquids && { liquids: (changed: () => void) => deps.host.createLiquids!(id, changed) }),
       fadeMs: deps.fadeMs ?? 0,
-      ...(deps.host.fogCanvasSide !== undefined && { fogCanvasSide: deps.host.fogCanvasSide }),
+      ...(deps.host.fogCanvasBudget && { fogCanvasBudget: deps.host.fogCanvasBudget }),
       requestRender: deps.requestRender,
       onReady: deps.onReady,
       guard: deps.guard,

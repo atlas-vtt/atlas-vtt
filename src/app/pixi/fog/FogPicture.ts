@@ -5,10 +5,11 @@
  * and the brush). An edit of the fog fades from the picture before it to the new one (`FogFade`).
  */
 import * as PIXI from 'pixi.js';
+import type { Renderer } from 'pixi.js';
 import type { StoreApi } from 'zustand';
 import type { ViewAtlasState } from '../../storeFactory';
 import type { FogBounds, FogOperation } from '../../types/fogTypes';
-import { HARD_FOG_EDGE, type FogEdge } from '../../fog/fogEdge';
+import type { FogEdge } from '../../fog/fogEdge';
 import { fogPictureStep } from '../../fog/fogFade';
 import type { FogCoverageCache } from '../../fog/FogCoverageCache';
 import { DEFAULT_GM_FOG_OPACITY } from '../../fog/gmFogOpacity';
@@ -18,16 +19,26 @@ import { levelMapKey } from '../../levels/sceneLevels';
 import { prefersReducedMotion } from '../../utils/motion';
 import type { LayerVisibility } from '../playerSafeFrame';
 import { deviceProfile } from '../../platform/deviceProfile';
+import { maxTextureSide } from '../lighting/engine/gpu';
 import { requestRender } from '../RenderScheduler';
 import { FogCanvasCompositor } from './FogCanvasCompositor';
-import { FogEdgeMesh } from './fogEdgeMesh';
+import { FogArt, vaultFogPictures, type FogArtDeps } from './FogArt';
+import { FogDrawing } from './FogDrawing';
 import { FogFade } from './FogFade';
 import { fogBoundsChanged, fogCanvasBounds } from './fogBounds';
-import { changedCanvasRect, changedFogBox, MAX_FADED_PIXELS, unitedCanvasRect, type CanvasRect } from './fogChangedRect';
+import { ringedCanvasRect, type CanvasRect, type FogCanvasFrame } from './fogChangedRect';
+import { changedOnCanvas, strokeShapes, type DrawnFog } from './fogDrawn';
+import { RectCanvasSource } from '../utils/RectCanvasSource';
+import { fogCanvasLimits, sameFogCanvasLimits, type FogCanvasBudget, type FogCanvasLimits } from '../../fog/fogCanvasSize';
 
 const EMPTY_FOG: Readonly<Record<string, FogOperation>> = Object.freeze({});
 /** Canvas pixels per world pixel. */
 const CANVAS_SCALE = 0.5;
+
+/** A texture of the fog's canvas, which takes only what changed of it (`RectCanvasSource`). */
+function canvasTexture(canvas: HTMLCanvasElement): PIXI.Texture<RectCanvasSource> {
+  return new PIXI.Texture<RectCanvasSource>({ source: new RectCanvasSource(canvas) });
+}
 
 /** The fog of the level the view shows. */
 export function viewedFog(state: ViewAtlasState): Readonly<Record<string, FogOperation>> {
@@ -47,16 +58,19 @@ export interface FogPictureDeps {
   readonly showsPlayers: () => boolean;
   /** A fade ended: fog that faded away no longer needs showing. */
   readonly onFadeEnd?: () => void;
+  /** Where the fog's picture is read from; the vault without it. */
+  readonly pictures?: FogArtDeps['pictures'];
+  /** How large the fog's canvas may be; this device's budgets without it. The renderer's largest texture limits it too. */
+  readonly canvasBudget?: FogCanvasBudget;
 }
 
 export class FogPicture {
-  /** What the fog code shows and hides; the edge's mesh draws in its place while the fog has an edge. */
+  /** What the fog code shows and hides; the edge's mesh draws in its place while the fog has an edge, fades or shows a picture. */
   readonly sprite: PIXI.Sprite;
-  private texture: PIXI.Texture;
+  private texture: PIXI.Texture<RectCanvasSource>;
   private readonly compositor: FogCanvasCompositor;
-  /** Draws the fog's edge, and the fog while it fades; there only while the fog has an edge or fades. */
-  private edgeMesh: FogEdgeMesh | null = null;
-  private edge: FogEdge = HARD_FOG_EDGE;
+  private readonly drawing: FogDrawing;
+  private readonly art: FogArt;
   /** How opaque the fog is in the GM's view (`setGmOpacity`). */
   private gmOpacity = DEFAULT_GM_FOG_OPACITY;
   private readonly fade: FogFade;
@@ -66,11 +80,16 @@ export class FogPicture {
   private stroke: 'none' | 'shown' | 'settling' = 'none';
   /** Whether the fog could be drawn the last time; where it could not, the canvas is covered. */
   private rendered = true;
+  /** What the canvas holds, and so its texture; null where that is not known, as before the first picture, once cleared or covered. */
+  private held: DrawnFog | null = null;
+  /** The longest texture side the renderer last told; null before it told one. */
+  private textureSide: number | null = null;
 
   constructor(private readonly deps: FogPictureDeps) {
     const bounds = this.bounds();
-    this.compositor = new FogCanvasCompositor(bounds, CANVAS_SCALE, deps.coverage, () => levelMapKey(deps.store.getState().mapPath, deps.store.getState()), deviceProfile().budgets.fogCanvasSide);
-    this.texture = PIXI.Texture.from(this.compositor.getCanvas());
+    this.compositor = new FogCanvasCompositor(bounds, CANVAS_SCALE, deps.coverage, () => levelMapKey(deps.store.getState().mapPath, deps.store.getState()), this.limits());
+    this.texture = canvasTexture(this.compositor.getCanvas());
+    this.compositor.getCanvas().addEventListener('contextrestored', this.drawAgain);
     this.sprite = new PIXI.Sprite(this.texture);
     this.sprite.position.set(bounds.x, bounds.y);
     this.sprite.width = bounds.width;
@@ -80,19 +99,32 @@ export class FogPicture {
     this.sprite.eventMode = 'none';
     this.sprite.zIndex = 999;
     deps.layer.addChild(this.sprite);
+    this.drawing = new FogDrawing(this.sprite, deps.app, () => this.compositor.getCanvas());
+    this.drawing.setGmView(!deps.showsPlayers());
     this.fade = new FogFade({
       step: () => {
-        this.edgeMesh?.setMix(this.fade.mix);
+        this.drawing.setMix(this.fade.mix);
         // A uniform of the mesh's shader is invisible to the scene graph
         requestRender(deps.app);
       },
-      switched: () => this.edgeMesh?.setMix(this.fade.mix),
-      changed: () => this.followFade(),
+      switched: () => this.drawing.setMix(this.fade.mix),
+      changed: () => this.drawing.follow(this.fade),
       ended: () => {
         deps.onFadeEnd?.();
         requestRender(deps.app);
       },
     });
+    this.art = new FogArt({
+      store: deps.store,
+      pictures: deps.pictures ?? vaultFogPictures(deps.store, () => this.textureSide),
+      mapRect: deps.mapRect,
+      changed: (art) => {
+        this.drawing.setArt(art);
+        this.drawing.follow(this.fade);
+      },
+    });
+    // The GM's look asks for the mesh before any edge, picture or fade does
+    this.drawing.follow(this.fade);
   }
 
   /** Whether the fog is fading from the picture before an edit to the one it has now. */
@@ -114,9 +146,9 @@ export class FogPicture {
   setEdge(edge: FogEdge): void {
     // The picture a fade comes from has the edge that goes
     this.fade.end();
-    this.edge = edge;
+    this.drawing.setEdge(edge);
     this.compositor.setEdgeWidth(edge.width, this.deps.mapRect);
-    this.followFade();
+    this.drawing.follow(this.fade);
     this.drawCommitted();
   }
 
@@ -129,6 +161,7 @@ export class FogPicture {
 
   /** The canvas shows another view (the GM's, the session's, a peek): the fog takes that view's opacity. */
   followView(): void {
+    if (this.drawing.setGmView(!this.deps.showsPlayers())) this.drawing.follow(this.fade);
     const alpha = this.alpha();
     if (alpha === this.sprite.alpha) return;
     this.sprite.alpha = alpha;
@@ -145,7 +178,9 @@ export class FogPicture {
     const state = this.deps.store.getState();
     const fog = viewedFog(state);
     const key = levelMapKey(state.mapPath, state);
-    const canMix = this.canMix();
+    const canMix = this.drawing.canMix();
+    const next: DrawnFog = { fog, key, stroke: [], frame: this.frame() };
+    const rect = changedOnCanvas(this.held, next);
     const step = fogPictureStep({
       edit,
       continues: this.shown !== null && this.shown.key === key,
@@ -155,13 +190,13 @@ export class FogPicture {
       reducedMotion: canMix && prefersReducedMotion(this.deps.app.canvas),
     });
     if (step === 'cut') this.fade.end();
-    else if (step === 'fade' && this.shown) this.beginFade(this.shown.fog, fog);
-    this.rendered = this.compositor.composite(fog);
+    // The part drawn anew is all that changes, at most the whole canvas, which the device's budget holds
+    else if (step === 'fade' && rect) this.fade.start(this.compositor.getCanvas(), ringedCanvasRect(rect, next.frame.width, next.frame.height));
+    if (rect) this.rendered = this.redraw(next, rect);
     // Fog that cannot be drawn covers the map at once
     if (!this.rendered) this.fade.end();
     this.shown = { fog, key };
     this.settleStroke();
-    this.textureChanged();
     return this.rendered;
   }
 
@@ -176,22 +211,27 @@ export class FogPicture {
    */
   drawStroke(stroke: FogOperation | readonly FogOperation[] | undefined): void {
     this.sprite.visible = true;
-    this.compositor.composite(viewedFog(this.deps.store.getState()), stroke);
+    const state = this.deps.store.getState();
+    const shapes = strokeShapes(stroke);
+    const next: DrawnFog = { fog: viewedFog(state), key: levelMapKey(state.mapPath, state), stroke: shapes, frame: this.frame() };
+    const rect = changedOnCanvas(this.held, next);
+    if (rect) this.redraw(next, rect, stroke);
     // The stroke is live: what comes of it is on the canvas already and has nothing to fade from
-    this.stroke = stroke !== undefined && ('kind' in stroke || stroke.length > 0) ? 'shown' : 'none';
-    this.textureChanged();
+    this.stroke = shapes.length > 0 ? 'shown' : 'none';
   }
 
-  /** Sizes the canvas to the map as it is shown now. */
+  /** Sizes the canvas to the map as it is shown now, within what the renderer's textures hold now. */
   fit(): void {
     const bounds = this.bounds();
-    if (!fogBoundsChanged(bounds, this.compositor.getBounds())) return;
+    const limits = this.limits();
+    if (!fogBoundsChanged(bounds, this.compositor.getBounds()) && sameFogCanvasLimits(limits, this.compositor.getLimits())) return;
     this.fade.end();
     this.shown = null;
-    this.compositor.updateBounds(bounds);
-    this.edgeMesh?.releaseFog();
+    this.compositor.updateBounds(bounds, limits);
+    this.drawing.releaseFog();
     if (!this.texture.destroyed) this.texture.destroy(true);
-    this.texture = PIXI.Texture.from(this.compositor.getCanvas());
+    this.texture = canvasTexture(this.compositor.getCanvas());
+    this.held = null;
     this.sprite.texture = this.texture;
     this.sprite.position.set(bounds.x, bounds.y);
     this.sprite.width = bounds.width;
@@ -204,6 +244,8 @@ export class FogPicture {
     this.shown = null;
     this.stroke = 'none';
     this.compositor.clearCanvas();
+    // The texture keeps what it held until the next picture, which is drawn and taken whole
+    this.held = null;
   }
 
   /**
@@ -223,9 +265,10 @@ export class FogPicture {
   }
 
   destroy(): void {
+    this.compositor.getCanvas().removeEventListener('contextrestored', this.drawAgain);
     this.fade.end();
-    this.edgeMesh?.destroy();
-    this.edgeMesh = null;
+    this.art.destroy();
+    this.drawing.destroy();
     this.compositor.destroy();
     if (!this.texture.destroyed) this.texture.destroy(true);
   }
@@ -235,51 +278,10 @@ export class FogPicture {
     return this.deps.showsPlayers() ? 1 : this.gmOpacity;
   }
 
-  /** Two pictures are mixed by the mesh's shader, which needs WebGL: elsewhere a change shows at once. */
-  private canMix(): boolean {
-    const renderer: { readonly name?: string } | undefined = this.deps.app.renderer;
-    return renderer?.name === 'webgl';
-  }
-
-  /**
-   * The fog fades from what the canvas shows to what is drawn on it next: the part of it where
-   * the two will differ is kept as it is. A change too large to keep shows at once, and one that
-   * lies off the canvas changes nothing of the picture.
-   */
-  private beginFade(shown: Readonly<Record<string, FogOperation>>, next: Readonly<Record<string, FogOperation>>): void {
-    const rect = this.changedRect(shown, next);
-    if (!rect) return;
-    // A fade that runs goes on from what it shows, so it keeps what it kept and the new change
-    const kept = this.fade.rect ? unitedCanvasRect(this.fade.rect, rect) : rect;
-    if (kept.width * kept.height > MAX_FADED_PIXELS) this.fade.end();
-    else this.fade.start(this.compositor.getCanvas(), rect);
-  }
-
-  /** Where on the canvas the fog of `next` differs from that of `shown`; null where nowhere. */
-  private changedRect(shown: Readonly<Record<string, FogOperation>>, next: Readonly<Record<string, FogOperation>>): CanvasRect | null {
-    const box = changedFogBox(shown, next);
-    if (!box) return null;
+  /** The fog's canvas as a change is placed on it: a change carries as far as the edge and the growth of a coarse canvas reach. */
+  private frame(): FogCanvasFrame {
     const { width, height } = this.compositor.getCanvas();
-    return changedCanvasRect(box, { bounds: this.compositor.getBounds(), scale: this.compositor.getScale(), width, height, reach: this.edge.width, map: this.deps.mapRect() });
-  }
-
-  /**
-   * The mesh draws the fog while it has an edge or fades, and mixes in the picture a fade comes
-   * from; a hard-edged sprite that does not fade draws itself. On a renderer without WebGL the
-   * sprite draws the canvas' blur, so every edge is soft.
-   */
-  private followFade(): void {
-    const { source, rect } = this.fade;
-    if ((this.edge.width > 0 || source) && this.canMix()) {
-      if (this.edgeMesh) this.edgeMesh.setEdge(this.edge);
-      else this.edgeMesh = new FogEdgeMesh(this.sprite, this.edge);
-      const { width, height } = this.compositor.getCanvas();
-      this.edgeMesh.fadeFrom(source && rect ? { source, rect: [rect.x / width, rect.y / height, rect.width / width, rect.height / height], cut: this.fade.cutsBefore } : null);
-      this.edgeMesh.setMix(this.fade.mix);
-    } else {
-      this.edgeMesh?.destroy();
-      this.edgeMesh = null;
-    }
+    return { bounds: this.compositor.getBounds(), scale: this.compositor.getScale(), width, height, reach: this.drawing.edgeWidth + this.compositor.getGrowth(), map: this.deps.mapRect() };
   }
 
   /**
@@ -292,14 +294,48 @@ export class FogPicture {
     queueMicrotask(() => { if (this.stroke === 'settling') this.stroke = 'none'; });
   }
 
+  /**
+   * How large the canvas may be: the device's budget, and the renderer's largest texture, which is read
+   * at every fit. A renderer whose context is lost cannot tell it and draws nothing; it is read again
+   * at the next fit after the context came back.
+   */
+  private limits(): FogCanvasLimits {
+    const renderer: Renderer | undefined = this.deps.app.renderer;
+    const told = renderer ? maxTextureSide(renderer) : null;
+    this.textureSide = told ?? this.textureSide;
+    return fogCanvasLimits(this.deps.canvasBudget ?? deviceProfile().budgets, this.textureSide, CANVAS_SCALE);
+  }
+
   private bounds(): FogBounds {
     return fogCanvasBounds(this.deps.mapRect(), levelObjects(this.deps.store.getState())?.fog);
   }
 
-  private textureChanged(): void {
-    if (this.texture.destroyed) return;
-    this.texture.source.update();
+  /**
+   * The canvas came back blank after the GPU process died: Chromium keeps an accelerated canvas's
+   * pixels there, and this one stays on the GPU for the blur a composite on every brush move runs.
+   * The fog it showed is drawn again, and the fade's picture, lost with it, ends.
+   */
+  private readonly drawAgain = (): void => {
+    if (!this.shown) return;
+    this.fade.end();
+    // The texture may have been made anew from the blank canvas meanwhile
+    this.held = null;
+    this.drawCommitted();
+  };
+
+  /**
+   * Draws `next`, with `stroke` on it, into `rect` of the canvas, where it may differ from what the
+   * canvas holds, and the texture takes the part the canvas changed: that rect, the whole canvas a
+   * hard-edged fog at rest is drawn on, or the whole canvas covered where the fog cannot be drawn.
+   * False for a covered canvas.
+   */
+  private redraw(next: DrawnFog, rect: CanvasRect, stroke?: FogOperation | readonly FogOperation[]): boolean {
+    const { changed, drawn } = this.compositor.compositeIn(rect, next.fog, stroke);
+    this.held = drawn ? next : null;
+    if (this.texture.destroyed) return drawn;
+    this.texture.source.updateRect(changed);
     // New pixels in an existing texture are invisible to the scene graph
     requestRender(this.deps.app);
+    return drawn;
   }
 }

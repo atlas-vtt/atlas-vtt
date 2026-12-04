@@ -3,7 +3,7 @@ import { VISION_FIELDS, visionFieldLabel, type LightForm, type VisionForm } from
 import { SensesEditor } from '../../react/components/senses/SensesEditor';
 import type { LightPresetDefinition } from '../../types/lightPresetTypes';
 import type { InheritedSenses } from '../../creatures/creatureSenses';
-import type { SenseDefinition } from '../../types/senseTypes';
+import type { SenseSet } from '../../gameSystems/senseRules';
 import { numberText } from '../../utils/numberInput';
 import { LightEmissionFields } from '../lighting/LightEmissionFields';
 import { EditTokenSection, SwitchRow } from './EditTokenSections';
@@ -18,8 +18,8 @@ export interface TokenLightingContext {
   unitDistance: number;
   /** The farthest a light may reach on this map (`maxLightRange`). */
   maxLightRange: number;
-  /** The senses of the map's collection. */
-  senses: readonly SenseDefinition[];
+  /** The senses of the map's collection, with its game system's. */
+  senses: SenseSet;
   /** The lights of the map's collection. */
   lightPresets: readonly LightPresetDefinition[];
   /**
@@ -75,7 +75,7 @@ export function TokenVisionSection({ vision, onChange, context }: TokenVisionSec
           <SensesEditor
             senses={vision.senses}
             onChange={(next) => onChange({ ...vision, senses: next })}
-            definitions={context.senses}
+            known={context.senses}
             unit={unit}
             emptyText={t('senses.emptyToken')}
             {...(inherited && { inheritedSenses: inherited.senses, notRecognised: inherited.notRecognised })}

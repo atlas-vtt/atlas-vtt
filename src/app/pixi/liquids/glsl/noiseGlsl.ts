@@ -1,4 +1,4 @@
-import { MOTION_LOOP, PATTERN_TILE } from '../liquidMotion';
+import { MOTION_LOOP, PATTERN_TILE } from '../../utils/mapMotion';
 
 /**
  * The patterns every liquid is made of. Lattice noise and cells whose lattice repeats every

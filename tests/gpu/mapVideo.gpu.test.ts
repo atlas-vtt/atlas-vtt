@@ -5,7 +5,9 @@ import { MosaicCanvas } from '../../src/app/pixi/mosaicCanvas/MosaicCanvas';
 import type { MosaicCanvasOpener } from '../../src/app/pixi/mosaicCanvas/mosaicCanvasTypes';
 import { pyramidOf, tesseraSourceRect, type TesseraRef } from '../../src/app/pixi/mosaicCanvas/pyramid';
 import type { MapVideoDeps, MapVideoProblem } from '../../src/app/pixi/mosaicCanvas/video/MapVideoSlot';
-import { openVideoElement, type OpenedVideo } from '../../src/app/pixi/mosaicCanvas/video/videoElement';
+import { openVideoElement, type OpenedVideo } from '../../src/app/pixi/video/videoElement';
+import { SharedVideoTextures } from '../../src/app/pixi/video/SharedVideoTextures';
+import { videoFileKey } from '../../src/app/pixi/video/viewVideos';
 import { videoPoster } from '../../src/app/pixi/mosaicCanvas/video/videoPoster';
 import { VIDEO_MAP_SIZE, videoMapWebm } from '../fixtures/videoMapFixture';
 import { requiredMainThreadDecode } from '../../src/app/pixi/mosaicCanvas/mainThreadDecode';
@@ -103,13 +105,14 @@ describe('an animated map', () => {
     let letOpen!: () => void;
     const opening = new Promise<void>((resolve) => { letOpen = resolve; });
     let renders = 0;
+    const videos = new SharedVideoTextures(() => { renders++; });
     const video: MapVideoDeps = {
-      open: async () => {
+      hold: (file) => videos.hold(videoFileKey(file), async () => {
         await opening;
         const element = await openVideoElement(document, videoMapWebm(), 'video/webm');
         opened.push(element);
         return element;
-      },
+      }, 'decoded'),
       maxTextureSize: () => options.maxTextureSize ?? 4096,
       reportStill: (_file, problem) => problems.push(problem),
     };

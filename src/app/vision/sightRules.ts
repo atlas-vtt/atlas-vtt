@@ -1,14 +1,12 @@
 import { conditionEffect } from '../gameSystems/conditionEffects';
-import { sameSenses } from '../gameSystems/senseRules';
+import { sameSenseSet, type SenseSet } from '../gameSystems/senseRules';
 import { GENERIC_SENSES } from '../gameSystems/senses/generic';
 import type { TokenEntity } from '../types';
 import type { ConditionDefinition, ConditionEffect } from '../types/collectionSettingsTypes';
-import type { SenseDefinition, TokenSense } from '../types/senseTypes';
+import type { TokenSense } from '../types/senseTypes';
 
-/** What a scene's collection decides about sight. */
-export interface SightRules {
-  /** The senses tokens of the collection can have (`collectionSenses`). */
-  definitions: readonly SenseDefinition[];
+/** What a scene's collection decides about sight: its senses (`collectionSenseSet`) and the rest. */
+export interface SightRules extends SenseSet {
   /** Its conditions, for those that change sight. */
   conditions: readonly ConditionDefinition[];
   /**
@@ -42,9 +40,9 @@ function effectsKey(conditions: readonly ConditionDefinition[]): string {
   }).sort().join('\n');
 }
 
-/** Whether sight works out the same by two sets of rules: the same senses, the same conditions that change sight, the same way of asking how a token perceives and whether it is defeated. */
+/** Whether sight works out the same by two sets of rules: the same senses and game system, the same conditions that change sight, the same way of asking how a token perceives and whether it is defeated. */
 export function sameSightRules(a: SightRules, b: SightRules): boolean {
-  return (a.definitions === b.definitions || sameSenses(a.definitions, b.definitions))
+  return sameSenseSet(a, b)
     && effectsKey(a.conditions) === effectsKey(b.conditions)
     && a.visionOf === b.visionOf
     && a.defeated === b.defeated;

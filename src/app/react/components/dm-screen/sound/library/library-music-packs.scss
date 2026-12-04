@@ -1,0 +1,216 @@
+@use '../../../../../../../styles/tokens' as *;
+@use '../../../../../../../styles/mixins' as *;
+@use '../../../../../../../styles/viewport' as *;
+@use '../sound-look' as *;
+
+// The starter music's panel: the downloads panel's surface, with rows drawn as the Atlas menu's that it took the
+// place of (a feature row on top, then a folding section per composer). The menu's row height and inset.
+$packs-row-height: var(--atlas-ctx-row-height, 28px);
+// What the toggle holds before the composer's name, so the pack names under it start where the name does.
+$packs-name-indent: calc(#{$spacing-s} * 2 + #{$icon-xs});
+
+.atlas-sound-popover.atlas-sound-packs {
+  // Wide enough for both composers' tagline whole beside the collection's size.
+  width: 480px;
+  max-height: calc(#{atlas-view-height()} - #{$spacing-l});
+  gap: $spacing-xs;
+  padding: $surface-inset;
+  outline: none;
+}
+
+.atlas-sound-packs__row,
+.atlas-sound-packs__toggle,
+.atlas-sound-packs__get {
+  @include bare-button;
+  @include atlas-panel-inset-radius($surface-inset);
+  display: flex;
+  align-items: center;
+  // Obsidian centres what a button holds: a short name stood further in than a long one.
+  justify-content: flex-start;
+  gap: $spacing-s;
+  box-sizing: border-box;
+  min-height: $packs-row-height;
+  min-width: 0;
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  text-align: left;
+  white-space: nowrap;
+  // A name longer than its room ends at the row's edge, never over what stands beside it.
+  overflow: hidden;
+
+  &:disabled {
+    cursor: default;
+  }
+
+  svg {
+    flex: none;
+    width: $icon-xs;
+    height: $icon-xs;
+  }
+}
+
+// A row lights whole; a composer's head is such a row, its fold and its get inside it.
+.atlas-sound-packs__row,
+.atlas-sound-packs__head,
+.atlas-sound-packs__get {
+  @include atlas-hover('&:hover:not(:disabled)') {
+    background: var(--background-modifier-hover);
+  }
+}
+
+.atlas-sound-packs__row,
+.atlas-sound-packs__get {
+  &:active:not(:disabled) {
+    background: var(--background-modifier-active-hover);
+  }
+}
+
+.atlas-sound-packs__row {
+  width: 100%;
+  padding: 0 $spacing-m;
+  column-gap: $spacing-xl;
+
+  &:disabled {
+    opacity: 0.4;
+  }
+}
+
+.atlas-sound-packs__row--feature {
+  flex: none;
+  padding-block: $spacing-s;
+  column-gap: $spacing-2xl;
+
+  .atlas-sound-packs__label {
+    font-size: $font-ui-medium;
+    font-weight: $font-weight-semibold;
+  }
+}
+
+.atlas-sound-packs__stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-2-1);
+  min-width: 0;
+}
+
+.atlas-sound-packs__label {
+  @include atlas-truncate;
+}
+
+.atlas-sound-packs__tagline {
+  @include atlas-truncate;
+  color: var(--text-accent);
+  font-size: var(--font-ui-smaller);
+}
+
+.atlas-sound-packs__detail {
+  @include atlas-truncate;
+  flex-shrink: 0;
+  max-width: 50%;
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
+}
+
+.atlas-sound-packs__tick {
+  display: flex;
+  flex: none;
+}
+
+// The sections scroll together under the feature row, which stays.
+.atlas-sound-packs__sections {
+  @include atlas-flex-col($spacing-xs);
+  align-items: stretch;
+  min-height: 0;
+  padding-top: $spacing-xs;
+  border-top: $border-width-s solid var(--background-modifier-border);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+// Its press is the fold's (`_button-press.scss` too), never the get's: `:active` alone would light it for both.
+.atlas-sound-packs__head {
+  @include atlas-panel-inset-radius($surface-inset);
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: $spacing-xs;
+
+  &:has(> .atlas-sound-packs__toggle:active) {
+    background: var(--background-modifier-active-hover);
+  }
+}
+
+.atlas-sound-packs__toggle {
+  flex: 1;
+  padding: $spacing-s $spacing-m $spacing-s $spacing-s;
+
+  // The head folds wherever it is pressed but on the get, which comes later and lies above.
+  &::after {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    content: '';
+  }
+
+  .atlas-sound-packs__label {
+    font-weight: $font-weight-semibold;
+  }
+}
+
+.atlas-sound-packs__chevron {
+  color: var(--text-muted);
+  transition: rotate $transition-normal $press-ease;
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+// Written out whole, not nested as `[…] > &`: main.scss wraps every file in .atlas-vtt-plugin, which a nested parent selector would put between the two.
+.atlas-sound-packs__toggle[aria-expanded='false'] > .atlas-sound-packs__chevron {
+  rotate: -90deg;
+}
+
+.atlas-sound-packs__get {
+  position: relative;
+  flex: none;
+  max-width: 50%;
+  padding: 0 $spacing-m;
+  color: var(--text-muted);
+
+  .atlas-sound-packs__detail {
+    max-width: none;
+  }
+
+  @include atlas-hover('&:hover:not(:disabled)') {
+    color: var(--text-normal);
+  }
+
+  &:disabled {
+    opacity: 0.4;
+  }
+}
+
+// A collection that is all there has nothing to get: a press on its tick and size folds the head, as anywhere else.
+// One on its way keeps its press, which does nothing, so the head does not fold under a GM who pressed it twice.
+.atlas-sound-packs__get--there {
+  pointer-events: none;
+}
+
+.atlas-sound-packs__packs {
+  @include atlas-flex-col(var(--size-2-1));
+  align-items: stretch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  &[hidden] {
+    display: none;
+  }
+
+  .atlas-sound-packs__row {
+    padding-left: $packs-name-indent;
+  }
+}

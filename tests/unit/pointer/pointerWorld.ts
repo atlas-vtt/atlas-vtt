@@ -36,6 +36,8 @@ export interface PointerCase {
   /** Tokens are being placed by hand. */
   placing?: boolean;
   selected?: readonly string[];
+  /** The tool in hand has a gesture under way: a wall chain or an area drawn, an end or a corner dragged. */
+  gesture?: boolean;
 }
 
 const ANNOTATION_HITS: ReadonlySet<Hit> = new Set(['grip', 'annotation', 'annotationMenu']);
@@ -143,6 +145,7 @@ export class PointerWorld {
         pointerUp: () => log('stairs:up'),
         doubleClick: () => log('stairs:dblclick'),
         cursorAt: () => 'stairs-cursor',
+        busy: () => this.current.gesture ?? false,
       },
       walls: {
         pointerDown: () => hit('wall') && (log('wall:press'), true),
@@ -153,6 +156,7 @@ export class PointerWorld {
         openMenu: () => { if (hit('wallMenu')) log('wall:menu'); },
         menuAt: () => hit('wallMenu'),
         cursorAt: () => 'wall-cursor',
+        busy: () => this.current.gesture ?? false,
       },
       sounds: {
         pointerDown: () => hit('sound') && (log('sound:press'), true),
@@ -202,10 +206,10 @@ export interface FakeLayers {
     gripDown: At; pointerDown: At; menuAt: At; openMenu: At; dragAlong: () => void;
     cursorAt: (x: number, y: number, covered: () => boolean, free?: boolean) => string | null; leave: () => void;
   };
-  stairs: { pointerDown: () => boolean; pointerMove: () => void; pointerUp: () => void; doubleClick: () => void; cursorAt: () => string };
+  stairs: { pointerDown: () => boolean; pointerMove: () => void; pointerUp: () => void; doubleClick: () => void; cursorAt: () => string; busy: () => boolean };
   walls: {
     pointerDown: At; pointerMove: () => void; pointerUp: () => void; pointerCancel: () => void; doubleClick: () => void;
-    openMenu: () => void; menuAt: At; cursorAt: () => string;
+    openMenu: () => void; menuAt: At; cursorAt: () => string; busy: () => boolean;
   };
   sounds: { pointerDown: At };
   hexLinks: { hitTest: (x: number, y: number) => string | null; hover: (id: string | null) => void; press: () => void; openContextMenu: () => void };

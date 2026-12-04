@@ -18,20 +18,30 @@ export function collectionLightPresets(
   return own ?? (ofPreset?.length ? ofPreset : GENERIC_LIGHT_PRESETS);
 }
 
+type FieldSameness<T> = { readonly [K in keyof T]-?: (a: T, b: T) => boolean };
+
+/** How each field of two presets is compared; keyed by every field, so a new one cannot be left out. */
+const SAME_PRESET_FIELD: FieldSameness<LightPresetDefinition> = {
+  id: (a, b) => a.id === b.id,
+  name: (a, b) => a.name === b.name,
+  unit: (a, b) => a.unit === b.unit,
+  bright: (a, b) => a.bright === b.bright,
+  dim: (a, b) => a.dim === b.dim,
+  color: (a, b) => a.color.toLowerCase() === b.color.toLowerCase(),
+  animation: (a, b) => a.animation === b.animation,
+  kind: (a, b) => a.kind === b.kind,
+  sourceRadius: (a, b) => a.sourceRadius === b.sourceRadius,
+  intensity: (a, b) => (a.intensity ?? 1) === (b.intensity ?? 1),
+  darkness: (a, b) => !!a.darkness === !!b.darkness,
+  priority: (a, b) => (a.priority ?? 0) === (b.priority ?? 0),
+  angle: (a, b) => a.angle === b.angle,
+  innerAngle: (a, b) => a.innerAngle === b.innerAngle,
+};
+
+const SAMENESS = Object.values(SAME_PRESET_FIELD);
+
 function sameLightPreset(a: LightPresetDefinition, b: LightPresetDefinition): boolean {
-  return a.id === b.id
-    && a.name === b.name
-    && a.unit === b.unit
-    && a.bright === b.bright
-    && a.dim === b.dim
-    && a.color.toLowerCase() === b.color.toLowerCase()
-    && a.animation === b.animation
-    && a.kind === b.kind
-    && a.sourceRadius === b.sourceRadius
-    && (a.intensity ?? 1) === (b.intensity ?? 1)
-    && !!a.darkness === !!b.darkness
-    && (a.priority ?? 0) === (b.priority ?? 0)
-    && a.angle === b.angle;
+  return SAMENESS.every((same) => same(a, b));
 }
 
 /** Whether two lists offer the same lights, ids included since lights record them; none is the generic set. */

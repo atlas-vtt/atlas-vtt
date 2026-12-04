@@ -105,6 +105,31 @@ describe('bars that show on hover', () => {
     expect(shown('.atlas-bottom-toolbar-row__options')).toBe(true);
   });
 
+  it('keeps the toolbar and the tool bars while a tour points at it or at a button in it, and hides them after', async () => {
+    const toolbar = element('.atlas-main-toolbar');
+    toolbar.toggleAttribute('data-tour-target', true);
+    await settle(500);
+    expect(shown('.atlas-main-toolbar')).toBe(true);
+    expect(shown('.atlas-bottom-toolbar-row__options')).toBe(true);
+    expect(shown('.atlas-bottom-toolbar-row__start')).toBe(false);
+
+    toolbar.toggleAttribute('data-tour-target', false);
+    element('.atlas-main-toolbar button').toggleAttribute('data-tour-target', true);
+    await settle(500);
+    expect(shown('.atlas-main-toolbar')).toBe(true);
+
+    element('.atlas-main-toolbar button').toggleAttribute('data-tour-target', false);
+    await settle(500);
+    expect(getComputedStyle(toolbar).visibility).toBe('hidden');
+  });
+
+  it('keeps a bar beside the toolbar while a tour points into it', async () => {
+    element('.atlas-bottom-toolbar-row__start button').toggleAttribute('data-tour-target', true);
+    await settle(500);
+    expect(shown('.atlas-bottom-toolbar-row__start')).toBe(true);
+    expect(shown('.atlas-main-toolbar')).toBe(false);
+  });
+
   it('hides them again once the menu closes', async () => {
     const menu = element('.atlas-main-toolbar .atlas-dropdown-menu');
     menu.dataset.state = 'open';

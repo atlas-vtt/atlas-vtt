@@ -1,5 +1,6 @@
 import { normalizePath, type App, type TFile } from 'obsidian';
 import { AssetService, type TokenAsset } from '../../../services/AssetService';
+import { artSrc } from '../../../services/artStills';
 
 const WIKI_BRACKETS = /(^!?\[\[|\]\]$)/g;
 const WEB_ADDRESS = /^https?:/;
@@ -24,7 +25,7 @@ export function statblockImageSrc(app: App | undefined, raw: string, sourcePath:
   const src = linkTarget(raw);
   if (WEB_ADDRESS.test(src) || !app) return src;
   const file = statblockImageFile(app, raw, sourcePath);
-  return file ? app.vault.getResourcePath(file) : '';
+  return file ? artSrc(app, file) ?? '' : '';
 }
 
 /** What a value names: a path or a wiki link's target, without its alias. */
@@ -77,7 +78,8 @@ export function linkedTokenArt(app: App, statblockPath: string | undefined): Lin
   for (const token of AssetService.getInstance(app).loadedTokenAssets()) {
     if (token.statblockPath !== statblockPath || !token.imagePath) continue;
     const file = app.vault.getFileByPath(token.imagePath);
-    if (file) return { src: app.vault.getResourcePath(file), token };
+    const src = file ? artSrc(app, file) : null;
+    if (src !== null) return { src, token };
   }
   return null;
 }

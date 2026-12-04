@@ -1,12 +1,10 @@
 /**
  * Importing a Fantasy Statblocks layout file (§6.2): the command "Import
  * Fantasy Statblocks layout…" picks one from the file system, the file menu
- * offers "Import as statblock template" on a JSON file of the vault. Offered
- * only while the `statblockEditor` switch is on.
+ * offers "Import as statblock template" on a JSON file of the vault.
  */
 
 import { TFile, type App, type Menu, type Plugin, type TAbstractFile } from 'obsidian';
-import { experimentalFeatureOn } from '../../../experimental/experimentalFeatures';
 import { runInBackground } from '../../../utils/backgroundTask';
 import { fileInputAttrs } from '../../../platform/fileInputAccept';
 import { importLayoutFile } from './layoutImportFlow';
@@ -32,7 +30,7 @@ export function pickLayoutFile(app: App, doc: Document): void {
 
 /** "Import as statblock template" on a JSON file of the vault. */
 export function addLayoutFileMenuItem(app: App, menu: Menu, file: TAbstractFile): void {
-  if (!(file instanceof TFile) || file.extension !== 'json' || !experimentalFeatureOn(app, 'statblockEditor')) return;
+  if (!(file instanceof TFile) || file.extension !== 'json') return;
   menu.addItem((item) => item
     .setTitle(t('statblockEditor.fs.importAs'))
     .setIcon('layout-template')
@@ -50,10 +48,6 @@ export function registerLayoutImportCommand(plugin: Plugin): void {
   plugin.addCommand({
     id: 'import-fantasy-statblocks-layout',
     name: t('statblockEditor.fs.importCommand'),
-    checkCallback: (checking) => {
-      if (!experimentalFeatureOn(app, 'statblockEditor')) return false;
-      if (!checking) pickLayoutFile(app, activeDocument);
-      return true;
-    },
+    callback: () => pickLayoutFile(app, activeDocument),
   });
 }

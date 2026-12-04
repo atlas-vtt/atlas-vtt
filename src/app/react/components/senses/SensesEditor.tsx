@@ -3,7 +3,7 @@ import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { Pencil, Plus, RotateCcw } from 'lucide-react';
 import { t } from '../../../i18n';
 import { senseDisplayName, senseSummary } from '../../../gameSystems/senseEditing';
-import { findSense } from '../../../gameSystems/senseRules';
+import { findSense, removedSense, type SenseSet } from '../../../gameSystems/senseRules';
 import { senseRows, type SenseRow } from '../../../lighting/tokenLighting';
 import { Button } from '../../../packages/components/primitives/button';
 import { useExclusiveDropdown } from '../../../packages/components/primitives/useExclusiveDropdown';
@@ -16,8 +16,8 @@ interface SensesEditorProps {
   /** The senses being edited; null while the token has none of its own. */
   senses: SenseRow[] | null;
   onChange: (senses: SenseRow[] | null) => void;
-  /** The senses of the collection, which the list offers. */
-  definitions: readonly SenseDefinition[];
+  /** The senses of the collection, which the list offers, with its game system's, which tell a removed one. */
+  known: SenseSet;
   /** Game unit of the map, e.g. "ft". */
   unit: string;
   /** Shown while the list is empty. */
@@ -40,7 +40,7 @@ function fromStatblock(row: SenseRow, inherited: readonly TokenSense[]): boolean
  * A list of senses: one row per sense with its range where it takes one, a way to remove it,
  * and a menu of the collection's other senses to add, each with what it does.
  */
-export function SensesEditor({ senses, onChange, definitions, unit, emptyText, inheritedSenses = [], notRecognised = [] }: SensesEditorProps): React.ReactElement {
+export function SensesEditor({ senses, onChange, known, unit, emptyText, inheritedSenses = [], notRecognised = [] }: SensesEditorProps): React.ReactElement {
   const labelId = useId();
   const { isOpen: adding, setIsOpen: setAdding, onCloseAutoFocus } = useExclusiveDropdown();
   const [focusId, setFocusId] = useState<string | null>(null);
@@ -58,7 +58,7 @@ export function SensesEditor({ senses, onChange, definitions, unit, emptyText, i
 
   const following = senses === null && inheritedSenses.length > 0;
   const rows = senses ?? [];
-  const available = following ? [] : definitions.filter((definition) => !rows.some((row) => row.id === definition.id));
+  const available = following ? [] : known.definitions.filter((definition) => !rows.some((row) => row.id === definition.id));
 
   // The sense just added takes the focus in its range field, or the list's button when it has
   // none; so does the button when a sense was removed, whose own button is gone.
@@ -89,23 +89,27 @@ export function SensesEditor({ senses, onChange, definitions, unit, emptyText, i
         <ul className="atlas-senses__list" role="list">
           {following
             ? inheritedSenses.map((sense) => (
-              <InheritedSenseRow key={sense.id} sense={sense} definition={findSense(definitions, sense.id)} unit={unit} />
+              <InheritedSenseRow key={sense.id} sense={sense} definition={findSense(known.definitions, sense.id, known.system)} unit={unit} />
             ))
-            : rows.map((row, index) => (
-              <SenseRowFields
-                key={row.id}
-                row={row}
-                definition={findSense(definitions, row.id)}
-                unit={unit}
-                fromStatblock={fromStatblock(row, inheritedSenses)}
-                inputRef={(input) => {
-                  if (input) ranges.current.set(row.id, input);
-                  else ranges.current.delete(row.id);
-                }}
-                onRangeChange={(range) => onChange(rows.map((other, i) => (i === index ? { ...other, range } : other)))}
-                onRemove={() => remove(index)}
-              />
-            ))}
+            : rows.map((row, index) => {
+              const removed = removedSense(known, row.id);
+              return (
+                <SenseRowFields
+                  key={row.id}
+                  row={row}
+                  definition={findSense(known.definitions, row.id, known.system) ?? removed}
+                  unit={unit}
+                  fromStatblock={fromStatblock(row, inheritedSenses)}
+                  removed={removed !== undefined}
+                  inputRef={(input) => {
+                    if (input) ranges.current.set(row.id, input);
+                    else ranges.current.delete(row.id);
+                  }}
+                  onRangeChange={(range) => onChange(rows.map((other, i) => (i === index ? { ...other, range } : other)))}
+                  onRemove={() => remove(index)}
+                />
+              );
+            })}
         </ul>
       ) : (
         <p className="atlas-senses__empty">{emptyText}</p>

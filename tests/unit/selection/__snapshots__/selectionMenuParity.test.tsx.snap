@@ -212,7 +212,7 @@ exports[`the desktop menus of what is selected > a pin 1`] = `
   {
     "checked": false,
     "icon": "book-open",
-    "item": "Show to players",
+    "item": "Reveal to players",
   },
   {
     "checked": false,
@@ -256,7 +256,7 @@ exports[`the desktop menus of what is selected > a pin 2`] = `
   {
     "checked": true,
     "icon": "book-open",
-    "item": "Show to players",
+    "item": "Reveal to players",
   },
   {
     "checked": true,
@@ -803,6 +803,19 @@ exports[`the desktop menus of what is selected > a token alone 1`] = `
   },
   {
     "follows": false,
+    "icon": "file-plus",
+    "rows": [
+      {
+        "item": "Creature",
+      },
+      {
+        "item": "NPC",
+      },
+    ],
+    "submenu": "Create statblock",
+  },
+  {
+    "follows": false,
     "icon": "circle",
     "rows": [
       {
@@ -1239,6 +1252,19 @@ exports[`the desktop menus of what is selected > a token of a selection of token
   },
   {
     "follows": false,
+    "icon": "file-plus",
+    "rows": [
+      {
+        "item": "Creature",
+      },
+      {
+        "item": "NPC",
+      },
+    ],
+    "submenu": "Create statblock",
+  },
+  {
+    "follows": false,
     "icon": "circle",
     "rows": [
       {
@@ -1459,6 +1485,19 @@ exports[`the desktop menus of what is selected > a token outside the selection 1
   },
   {
     "follows": false,
+    "icon": "file-plus",
+    "rows": [
+      {
+        "item": "Creature",
+      },
+      {
+        "item": "NPC",
+      },
+    ],
+    "submenu": "Create statblock",
+  },
+  {
+    "follows": false,
     "icon": "circle",
     "rows": [
       {
@@ -1668,6 +1707,19 @@ exports[`the desktop menus of what is selected > a token without values of its o
   {
     "icon": "link",
     "item": "Link statblock…",
+  },
+  {
+    "follows": false,
+    "icon": "file-plus",
+    "rows": [
+      {
+        "item": "Creature",
+      },
+      {
+        "item": "NPC",
+      },
+    ],
+    "submenu": "Create statblock",
   },
   {
     "follows": false,

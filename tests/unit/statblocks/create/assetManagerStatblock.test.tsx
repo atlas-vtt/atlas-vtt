@@ -18,7 +18,6 @@ import { TemplateLibrary } from '../../../../src/app/statblocks/library/Template
 import { createStatblock } from '../../../../src/app/statblocks/editor/create/createFlow';
 import { openStatblockEditor } from '../../../../src/app/statblocks/editor/openStatblockEditor';
 import type { TemplateOffer } from '../../../../src/app/statblocks/editor/create/templateOffers';
-import { withStatblockEditor } from '../../../mocks/experimentalFeatures';
 import { noteHarness, type NoteHarness } from '../notes/noteHarness';
 
 const NATIVE = 'Bestiary/Marsh Warden.md';
@@ -58,9 +57,7 @@ function cardMenu(asset: TokenAsset): { labels: string[]; entries: ReturnType<ty
 }
 
 describe('the token card\'s menu', () => {
-  it('offers Create statblock for a token without one, only while the switch is on', () => {
-    expect(cardMenu(WARDEN).labels).not.toContain('Create statblock');
-    withStatblockEditor(app());
+  it('offers Create statblock for a token without one', () => {
     expect(cardMenu({ ...WARDEN, statblockPath: NATIVE }).labels).not.toContain('Create statblock');
 
     const { entries, onClose, labels } = cardMenu(WARDEN);
@@ -88,7 +85,6 @@ describe('the card\'s statblock button (D9)', () => {
   }
 
   it('never opens a note that is gone, which Obsidian would make anew, and offers to link another (#612)', () => {
-    withStatblockEditor(app());
     const { open, onClose, onLinkStatblock } = handlers();
     open('Bestiary/Gone.md');
     expect(harness.app.workspace.openLinkText).not.toHaveBeenCalled();
@@ -98,25 +94,13 @@ describe('the card\'s statblock button (D9)', () => {
   });
 
   it('opens a native statblock\'s note and gets the asset manager out of the way', () => {
-    withStatblockEditor(app());
     const { open, onClose } = handlers();
     open(NATIVE);
     expect(openStatblockEditor).toHaveBeenCalledWith(app(), { notePath: NATIVE, collectionId: null, from: 'asset-manager' });
     expect(onClose).toHaveBeenCalled();
   });
 
-  it('opens the note as before while the switch is off', () => {
-    const { open, onClose } = handlers();
-    open(NATIVE);
-    open(FANTASY);
-    expect(harness.app.workspace.openLinkText).toHaveBeenCalledWith(NATIVE, '', true);
-    expect(harness.app.workspace.openLinkText).toHaveBeenCalledWith(FANTASY, '', true);
-    expect(openStatblockEditor).not.toHaveBeenCalled();
-    expect(onClose).not.toHaveBeenCalled();
-  });
-
   it('opens a Fantasy Statblocks statblock\'s note as before (M6)', () => {
-    withStatblockEditor(app());
     const { open } = handlers();
     open(FANTASY);
     expect(harness.app.workspace.openLinkText).toHaveBeenCalledWith(FANTASY, '', true);
@@ -144,7 +128,7 @@ describe('the link dialog\'s New statblock…', () => {
     return { onClose, onChoose };
   }
 
-  it('is absent without the option, which the statblock editor\'s switch gives', () => {
+  it('is absent without the option', () => {
     dialog();
     expect(screen.queryByRole('button', { name: /New statblock/ })).toBeNull();
   });

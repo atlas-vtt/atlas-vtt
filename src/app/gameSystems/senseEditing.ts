@@ -167,3 +167,14 @@ export function editedSenses(
 ): readonly SenseDefinition[] | undefined {
   return sameSenses(next, system) ? undefined : next;
 }
+
+/**
+ * `senses` with the senses of the game system (`system`) the GM removed put back: the system's in
+ * its order, then the collection's own; `senses` itself when none is missing.
+ */
+export function withSystemSenses(senses: readonly SenseDefinition[], system: readonly SenseDefinition[]): readonly SenseDefinition[] {
+  const kept = (sense: SenseDefinition): SenseDefinition | undefined => senses.find((other) => other.id === sense.id);
+  if (system.every((sense) => kept(sense))) return senses;
+  const own = senses.filter((sense) => !system.some((other) => other.id === sense.id));
+  return [...system.map((sense) => kept(sense) ?? sense), ...own];
+}

@@ -201,7 +201,6 @@ export const templateEditor: Translation = {
   'templateEditor.primitive.value': 'Valeur',
   'templateEditor.problem.duplicate': 'Ce fichier a le même id de modèle que {other}. Modifiez celui-là, ou supprimez cette copie.',
   'templateEditor.problem.gone': 'Ce modèle n\'a jamais été enregistré, et il a été fermé.',
-  'templateEditor.problem.off': 'Activez l\'éditeur de fiches dans Fonctionnalités expérimentales pour modifier les modèles.',
   'templateEditor.problem.unreadable': 'Ce fichier ne peut pas être lu comme modèle de fiche.',
   'templateEditor.problem.unreadableWhy': 'Ce fichier ne peut pas être lu comme modèle de fiche : {problem}',
   'templateEditor.properties': 'Propriétés',
