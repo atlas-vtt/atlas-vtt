@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { rollDiceFormula, type DiceRollInputs } from '../../../src/app/tools/DiceTool';
+import { checkFormula, repeatFormula } from '../../../src/app/tools/rollUnderCheck';
 import type { DiceSet } from '../../../src/app/types/diceSetTypes';
 
 const WFRP: DiceSet = {
@@ -69,5 +70,43 @@ describe('rolling a bare bonus with a set that checks', () => {
     expect(rollDiceFormula('+65', coc, inputs(1))!.crit).toBe('high');
     expect(rollDiceFormula('+65', coc, inputs(100))!.crit).toBe('low');
     expect(rollDiceFormula('+65', coc, inputs(50))!.crit).toBeNull();
+  });
+});
+
+describe('tray check formulas', () => {
+  it.each([
+    ['1d100 + 65', '+65'],
+    ['1d100 - 10', '-10'],
+    ['1d100+60+5', '+65'],
+    ['1d100+30[Melee]+40[Easy]', '+70'],
+    ['1d100+5-5', '+0'],
+    ['1d100 + 50 adv', '+50 adv'],
+    ['1d100 + 50 Dis', '+50 Dis'],
+  ])('uses the constants of %s as the target %s', (formula, expected) => {
+    expect(checkFormula(formula, WFRP)).toBe(expected);
+  });
+
+  it.each([
+    '1d100', '+65', '1d20 + 5', '2d100 + 5', '1d100 + 1d6 + 5', '-1d100 + 5',
+    '1d100r1 + 5', '1d100kh1 + 5', '1d100! + 5', '1d100cs>50 + 5',
+    '1d100*2 + 5', '1d100/2 + 5', '1d100 + banana',
+  ])('leaves %s as written', (formula) => {
+    expect(checkFormula(formula, WFRP)).toBe(formula);
+  });
+
+  it('only converts the exact single group of a set that checks', () => {
+    expect(checkFormula('1d100 + 65', PLAIN)).toBe('1d100 + 65');
+    expect(checkFormula('1d100 + 65', { ...WFRP, dice: [{ count: 1, sides: 100 }, { count: 1, sides: 6 }] })).toBe('1d100 + 65');
+    expect(checkFormula('2d100 + 65', { ...WFRP, dice: [{ count: 2, sides: 100 }] })).toBe('+65');
+  });
+
+  it('repeats a check against its signed target and other rolls as written', () => {
+    const positive = rollDiceFormula('+65', WFRP, inputs(42))!;
+    const negative = rollDiceFormula('-5', WFRP, inputs(42))!;
+    const sum = rollDiceFormula('1d100+65', PLAIN, inputs(42))!;
+    expect(repeatFormula(positive)).toBe('+65');
+    expect(repeatFormula(negative)).toBe('-5');
+    expect(repeatFormula(sum)).toBe('1d100+65');
+    expect(rollDiceFormula(repeatFormula(positive), WFRP, inputs(42))!.check).toEqual({ target: 65, passed: true, levels: 2 });
   });
 });

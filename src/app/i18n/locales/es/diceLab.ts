@@ -99,7 +99,7 @@ export const diceLab: Translation = {
   'diceLab.fanRemoveEdge': 'Quitar: la ventaja no tira ningún dado',
   'diceLab.fanRemoveDisadvantageEdge': 'Quitar: la desventaja no tira ningún dado',
   'diceLab.check': 'Tirada por debajo',
-  'diceLab.checkHint': 'Un número tirado con el juego, como una habilidad de 65 en una ficha, es el objetivo que hay que igualar o quedar por debajo, en lugar de una bonificación. Los modificadores suben o bajan el objetivo. Una tirada con los dados escritos, como 1d100+5, se tira tal cual.',
+  'diceLab.checkHint': 'Un número tirado con el juego, como una habilidad de 65 en una ficha, es el objetivo que hay que igualar o quedar por debajo, en lugar de una bonificación. Los modificadores suben o bajan el objetivo. En la bandeja de dados, un modificador solo o el d100 del juego con un modificador también usa el modificador como objetivo. Otras tiradas con los dados escritos, como 1d100+1d6, se tiran tal cual.',
   'diceLab.checkDegree': 'Grado de éxito',
   'diceLab.checkDegreeNone': 'Solo éxito o fallo',
   'diceLab.checkDegreeBands': 'Niveles: {names}',

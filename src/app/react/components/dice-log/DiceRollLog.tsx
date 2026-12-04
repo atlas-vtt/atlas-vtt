@@ -7,6 +7,7 @@ import { DiceRollEntry } from './DiceRollEntry';
 import { LabelTooltip } from '../../../packages/components/primitives/tooltip';
 import { CloseButton } from '../../../packages/components/primitives/CloseButton';
 import type { DiceTool } from '../../../tools/DiceTool';
+import { repeatFormula } from '../../../tools/rollUnderCheck';
 import { t } from '../../../i18n';
 
 interface DiceRollLogProps {
@@ -133,7 +134,7 @@ export function DiceRollLog({ isOpen, onClose }: DiceRollLogProps): React.ReactE
               key={result.id}
               result={result}
               isNew={index === 0 && history.length > prevLengthRef.current}
-              onRepeat={() => repeatRoll(result.formula, result.source, result.advantage)}
+              onRepeat={() => repeatRoll(repeatFormula(result), result.source, result.advantage)}
             />
           ))
         )}

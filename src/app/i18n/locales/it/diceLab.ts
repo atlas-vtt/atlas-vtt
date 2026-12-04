@@ -104,7 +104,7 @@ export const diceLab = {
   "diceLab.fanRemoveEdge": "Rimuovi: il vantaggio non tira dadi",
   "diceLab.fanRemoveDisadvantageEdge": "Rimuovi: lo svantaggio non tira dadi",
   "diceLab.check": "Prova sotto soglia",
-  "diceLab.checkHint": "Un numero tirato con il set, come un'abilità di 65 su uno statblock, è il bersaglio da raggiungere o non superare, al posto di un bonus. I modificatori alzano o abbassano il bersaglio. Un tiro con i dadi scritti, come 1d100+5, viene tirato così com'è.",
+  "diceLab.checkHint": "Un numero tirato con il set, come un'abilità di 65 su uno statblock, è il bersaglio da raggiungere o non superare, al posto di un bonus. I modificatori alzano o abbassano il bersaglio. Nel vassoio dei dadi, un modificatore da solo o il d100 del set con un modificatore usa anche il modificatore come bersaglio. Gli altri tiri con i dadi scritti, come 1d100+1d6, vengono tirati così come sono scritti.",
   "diceLab.checkDegree": "Grado di successo",
   "diceLab.checkDegreeNone": "Solo successo o fallimento",
   "diceLab.checkDegreeBands": "Fasce: {names}",

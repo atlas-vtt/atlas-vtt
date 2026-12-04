@@ -98,7 +98,7 @@ export const diceLab: Translation = {
   'diceLab.fanRemoveEdge': 'Entfernen: Vorteil wirft keinen Würfel',
   'diceLab.fanRemoveDisadvantageEdge': 'Entfernen: Nachteil wirft keinen Würfel',
   'diceLab.check': 'Unterwurf-Probe',
-  'diceLab.checkHint': 'Eine mit dem Set gewürfelte Zahl, etwa ein Fertigkeitswert von 65 auf einem Statblock, ist statt eines Bonus der Zielwert, den der Wurf erreichen oder unterbieten muss. Modifikatoren erhöhen oder senken den Zielwert. Ein Wurf mit ausgeschriebenen Würfeln, etwa 1d100+5, wird wie geschrieben gewürfelt.',
+  'diceLab.checkHint': 'Eine mit dem Set gewürfelte Zahl, etwa ein Fertigkeitswert von 65 auf einem Statblock, ist statt eines Bonus der Zielwert, den der Wurf erreichen oder unterbieten muss. Modifikatoren erhöhen oder senken den Zielwert. In der Würfelablage wird auch bei einem Modifikator allein oder dem d100 des Sets mit einem Modifikator gegen den Modifikator als Zielwert gewürfelt. Andere Würfe mit ausgeschriebenen Würfeln, etwa 1d100+1d6, werden wie geschrieben gewürfelt.',
   'diceLab.checkDegree': 'Erfolgsgrad',
   'diceLab.checkDegreeNone': 'Nur bestanden oder nicht',
   'diceLab.checkDegreeBands': 'Stufen: {names}',

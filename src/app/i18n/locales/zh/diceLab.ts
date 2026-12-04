@@ -99,7 +99,7 @@ export const diceLab: Translation = {
   'diceLab.fanRemoveEdge': '移除：优势不再掷骰',
   'diceLab.fanRemoveDisadvantageEdge': '移除：劣势不再掷骰',
   'diceLab.check': '低于检定',
-  'diceLab.checkHint': '用骰组掷出的数字，比如属性块上的 65 点技能，是需要掷出等于或低于的目标值，而不是加值。修正会提高或降低目标值。写出骰子的投掷，比如 1d100+5，按所写投掷。',
+  'diceLab.checkHint': '用骰组掷出的数字，比如属性块上的 65 点技能，是需要掷出等于或低于的目标值，而不是加值。修正会提高或降低目标值。在骰子盘中，单独输入修正值，或使用骰组的 d100 加修正值，也会以修正值为目标进行检定。其他写出骰子的投掷，比如 1d100+1d6，按所写投掷。',
   'diceLab.checkDegree': '成功等级',
   'diceLab.checkDegreeNone': '仅通过或失败',
   'diceLab.checkDegreeBands': '档位：{names}',

@@ -110,7 +110,7 @@ export const diceLab = {
   'diceLab.fanRemoveDisadvantageEdge': 'Remove: disadvantage rolls no die',
 
   'diceLab.check': 'Roll-under check',
-  'diceLab.checkHint': 'A number rolled with the set, such as a skill of 65 on a statblock, is the target to roll at or under instead of a bonus. Modifiers raise or lower the target. A roll with dice written out, such as 1d100+5, rolls as written.',
+  'diceLab.checkHint': 'A number rolled with the set, such as a skill of 65 on a statblock, is the target to roll at or under instead of a bonus. Modifiers raise or lower the target. In the dice tray, a modifier on its own or the set\'s d100 with a modifier also rolls against the modifier as the target. Other rolls with dice written out, such as 1d100+1d6, roll as written.',
   'diceLab.checkDegree': 'Degree of success',
   'diceLab.checkDegreeNone': 'Pass or fail only',
   'diceLab.checkDegreeBands': 'Bands: {names}',

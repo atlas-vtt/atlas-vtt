@@ -99,7 +99,7 @@ export const diceLab: Translation = {
   'diceLab.fanRemoveEdge': 'Remover: a vantagem não rola dado',
   'diceLab.fanRemoveDisadvantageEdge': 'Remover: a desvantagem não rola dado',
   'diceLab.check': 'Teste abaixo do alvo',
-  'diceLab.checkHint': 'Um número rolado com o conjunto, como uma perícia de 65 em uma ficha, é o alvo a igualar ou ficar abaixo, em vez de um bônus. Os modificadores aumentam ou diminuem o alvo. Uma rolagem com dados escritos, como 1d100+5, rola como escrita.',
+  'diceLab.checkHint': 'Um número rolado com o conjunto, como uma perícia de 65 em uma ficha, é o alvo a igualar ou ficar abaixo, em vez de um bônus. Os modificadores aumentam ou diminuem o alvo. Na bandeja de dados, um modificador sozinho ou o d100 do conjunto com um modificador também usa o modificador como alvo. Outras rolagens com dados escritos, como 1d100+1d6, rolam como escritas.',
   'diceLab.checkDegree': 'Grau de sucesso',
   'diceLab.checkDegreeNone': 'Apenas sucesso ou falha',
   'diceLab.checkDegreeBands': 'Faixas: {names}',

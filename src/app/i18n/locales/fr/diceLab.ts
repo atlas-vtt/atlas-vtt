@@ -98,7 +98,7 @@ export const diceLab: Translation = {
   'diceLab.fanRemoveEdge': 'Retirer : l\'avantage ne lance aucun dé',
   'diceLab.fanRemoveDisadvantageEdge': 'Retirer : le désavantage ne lance aucun dé',
   'diceLab.check': 'Test sous le seuil',
-  'diceLab.checkHint': 'Un nombre lancé avec le set, comme une compétence de 65 sur un statblock, est la cible à égaler ou à ne pas dépasser, au lieu d\'un bonus. Les modificateurs relèvent ou abaissent la cible. Un jet avec des dés écrits, comme 1d100+5, se lance tel quel.',
+  'diceLab.checkHint': 'Un nombre lancé avec le set, comme une compétence de 65 sur un statblock, est la cible à égaler ou à ne pas dépasser, au lieu d\'un bonus. Les modificateurs relèvent ou abaissent la cible. Dans le plateau de dés, un modificateur seul ou le d100 du set avec un modificateur utilise aussi le modificateur comme cible. Les autres jets avec des dés écrits, comme 1d100+1d6, se lancent tels quels.',
   'diceLab.checkDegree': 'Degré de réussite',
   'diceLab.checkDegreeNone': 'Réussite ou échec seulement',
   'diceLab.checkDegreeBands': 'Paliers : {names}',

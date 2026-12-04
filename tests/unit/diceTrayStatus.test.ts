@@ -16,6 +16,17 @@ const tool = new DiceTool(new EventEmitter(), () => rollingWith(d20, undefined).
 const check = (formula: string, side: 'advantage' | 'disadvantage' | null): ReturnType<DiceTool['checkRoll']> =>
   tool.checkRoll(formula, side ? { advantage: side } : undefined);
 
+const percentile = BUILT_IN_DICE_SETS.find((set) => set.id === 'builtin:percentile-check')!;
+const checkTool = new DiceTool(new EventEmitter(), () => percentile, {
+  random: () => 0.5, rollId: () => 'check', roller: () => 'GM', onFormulaError: () => undefined,
+});
+const rolling = checkTool.rollingDice();
+const checkAdvantage: TrayAdvantage = {
+  sides: ruledSides(rolling), applies: (formula) => advantageSidesFor(formula, rolling).length > 0, dice: 'd100',
+};
+const checkRoll = (formula: string, side: 'advantage' | 'disadvantage' | null): ReturnType<DiceTool['checkRoll']> =>
+  checkTool.checkRoll(formula, side ? { advantage: side } : undefined);
+
 describe('dice tray status', () => {
   it('says what to do with an empty tray and with a modifier alone', () => {
     expect(trayStatus('', 'normal', advantage, check)).toEqual({ kind: 'empty' });
@@ -27,6 +38,33 @@ describe('dice tray status', () => {
   it('rolls a typed formula the parser takes, with the side where advantage changes it', () => {
     expect(trayStatus('4d6kh3', 'advantage', advantage, check)).toEqual({ kind: 'ready', formula: '4d6kh3', advantage: null });
     expect(trayStatus('1d20 − 2', 'advantage', advantage, check)).toEqual({ kind: 'ready', formula: '1d20 - 2', advantage: 'advantage' });
+  });
+
+  it('rolls a modifier alone or the check set\'s dice and modifier against the target', () => {
+    expect(trayStatus('+65', 'normal', checkAdvantage, checkRoll, rolling)).toEqual({ kind: 'ready', formula: '+65', advantage: null });
+    expect(trayStatus('1d100 + 65', 'normal', checkAdvantage, checkRoll, rolling)).toEqual({ kind: 'ready', formula: '+65', advantage: null });
+    expect(trayStatus('1d100 − 10', 'normal', checkAdvantage, checkRoll, rolling)).toEqual({ kind: 'ready', formula: '-10', advantage: null });
+    expect(trayStatus('1d100 + 60 + 5', 'normal', checkAdvantage, checkRoll, rolling)).toEqual({ kind: 'ready', formula: '+65', advantage: null });
+    expect(trayStatus('', 'normal', checkAdvantage, checkRoll, rolling)).toEqual({ kind: 'empty' });
+  });
+
+  it('applies the check set\'s tens-die advantage to the target formula', () => {
+    expect(trayStatus('+50', 'advantage', checkAdvantage, checkRoll, rolling)).toEqual({ kind: 'ready', formula: '+50', advantage: 'advantage' });
+    expect(trayStatus('1d100 + 50', 'advantage', checkAdvantage, checkRoll, rolling)).toEqual({ kind: 'ready', formula: '+50', advantage: 'advantage' });
+    expect(trayStatus('1d100 + 50 dis', 'normal', checkAdvantage, checkRoll, rolling)).toEqual({ kind: 'ready', formula: '+50 dis', advantage: null });
+  });
+
+  it('keeps other explicit dice and formulas without a check as written', () => {
+    expect(trayStatus('1d100 + 1d6 + 5', 'normal', checkAdvantage, checkRoll, rolling)).toEqual({ kind: 'ready', formula: '1d100 + 1d6 + 5', advantage: null });
+    expect(trayStatus('1d100', 'normal', checkAdvantage, checkRoll, rolling)).toEqual({ kind: 'ready', formula: '1d100', advantage: null });
+    expect(trayStatus('+4', 'normal', advantage, check, d20)).toEqual({ kind: 'no-dice', modifier: 4 });
+    expect(trayStatus('1d100 + 65', 'normal', advantage, check, d20)).toEqual({ kind: 'ready', formula: '1d100 + 65', advantage: null });
+    expect(trayStatus('1d100 + 65', 'normal', advantage, check)).toEqual({ kind: 'ready', formula: '1d100 + 65', advantage: null });
+  });
+
+  it('refuses invalid targets and invalid dice before rolling a check', () => {
+    expect(trayStatus('+65 +', 'normal', checkAdvantage, checkRoll, rolling)).toEqual({ kind: 'invalid', formula: '+65 +', code: 'syntax', byAdvantage: false });
+    expect(trayStatus('1d100kh2 + 65', 'normal', checkAdvantage, checkRoll, rolling)).toEqual({ kind: 'invalid', formula: '1d100kh2 + 65', code: 'modifier', byAdvantage: false });
   });
 
   it('says why a formula cannot be rolled, before anything rolls', () => {

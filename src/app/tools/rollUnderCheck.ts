@@ -9,11 +9,37 @@ import type { CheckDegree, RollingDice, RollUnderCheck } from '../types/diceSetT
 import type { DiceRollResult, RollCheck } from '../types/diceTypes';
 import type { CompleteFormula } from './completeFormula';
 import { defaultDiceOf, type DiceCrit } from './diceCrit';
+import { parseFormula } from './parseFormula';
+import { writtenSide } from './writtenAdvantage';
 
 /** How a check went; `crit` null where the check itself names no critical and the set's own rule decides. */
 export type CheckJudgement = Omit<RollCheck, 'target' | 'terms'> & { crit: DiceCrit };
 
 const tens = (value: number): number => Math.floor(value / 10);
+
+/**
+ * What the dice tray rolls for `formula` with a set that checks: the set's own dice with a modifier
+ * (`1d100 + 65`) as the bare target (`+65`), as a statblock sends it; any other formula as it is.
+ */
+export function checkFormula(formula: string, rolling: RollingDice): string {
+  const [group, ...more] = rolling.dice;
+  if (rolling.check?.kind !== 'roll-under' || !group || more.length > 0) return formula;
+  const written = writtenSide(formula);
+  const parsed = parseFormula(written.formula);
+  if (!parsed.ok || !parsed.linear) return formula;
+  const dice = parsed.terms.filter((term) => term.kind === 'dice');
+  const constants = parsed.terms.filter((term) => term.kind === 'constant');
+  const [die] = dice;
+  if (dice.length !== 1 || !die || constants.length === 0 || die.negative || die.count !== group.count || die.faces !== group.sides
+    || die.fate || die.reroll || die.keep || die.explode || die.tally || die.advantage || die.sharedUnits) return formula;
+  const target = constants.reduce((sum, term) => sum + (term.negative ? -term.value : term.value), 0);
+  return `${target < 0 ? '' : '+'}${target}${written.word ? ` ${written.word}` : ''}`;
+}
+
+/** What rolls a logged roll again: a check's target as a bare bonus, since its `formula` names the dice alone. */
+export function repeatFormula(entry: DiceRollResult): string {
+  return entry.check ? `${entry.check.target < 0 ? '' : '+'}${entry.check.target}` : entry.formula;
+}
 
 /**
  * `result` as a check where `rolling` checks and the formula was a bare bonus
