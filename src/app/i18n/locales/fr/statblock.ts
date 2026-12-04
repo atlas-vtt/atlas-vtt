@@ -32,7 +32,7 @@ export const statblock: Translation = {
   'statblock.playersRead': 'Peuvent voir',
   'statblock.pluginMissing': 'Installez et activez le plugin Fantasy Statblocks pour prévisualiser les fiches.',
   'statblock.rollAsBonus': 'Lancer comme bonus',
-  'statblock.rollAsBonusTarget': 'Avec un set de dés qui teste sous la valeur, le nombre est la cible que le jet doit égaler ou ne pas dépasser.',
+  'statblock.rollAsBonusTarget': 'Avec un set de dés pour les jets sous la cible, le nombre est la cible que le jet doit égaler ou ne pas dépasser.',
   'statblock.spellcasting': 'Incantation',
   'statblock.traitDescription': 'description du trait',
   'statblock.traitName': 'nom du trait',

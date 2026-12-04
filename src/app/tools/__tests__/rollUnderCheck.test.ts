@@ -11,22 +11,22 @@ function judgesAll(check: RollUnderCheck, rows: Row[]): void {
   }
 }
 
-const WFRP_COMBAT: RollUnderCheck = { kind: 'roll-under', degree: { kind: 'tens-difference' }, doubles: true };
-const WFRP: RollUnderCheck = { kind: 'roll-under', degree: { kind: 'tens-difference', autoLevels: true }, autoPass: 5, autoFail: 96, doubles: true };
-const BROKEN_EMPIRES: RollUnderCheck = {
+const TENS_DOUBLES: RollUnderCheck = { kind: 'roll-under', degree: { kind: 'tens-difference' }, doubles: true };
+const AUTO_TENS: RollUnderCheck = { kind: 'roll-under', degree: { kind: 'tens-difference', autoLevels: true }, autoPass: 5, autoFail: 96, doubles: true };
+const ROLL_TENS: RollUnderCheck = {
   kind: 'roll-under', degree: { kind: 'roll-tens', least: 1, critLevels: 3 }, autoPass: 5, autoFail: 99,
   doubles: true, fumbleOnlyOver: true, doubleZero: true, exact: true,
 };
-const BROKEN_EMPIRES_FULL: RollUnderCheck = {
-  ...BROKEN_EMPIRES, degree: { kind: 'roll-tens', least: 1, critLevels: 3, overflow: true }, lowTargetCrit: true,
+const ROLL_TENS_FULL: RollUnderCheck = {
+  ...ROLL_TENS, degree: { kind: 'roll-tens', least: 1, critLevels: 3, overflow: true }, lowTargetCrit: true,
 };
 const CALL_OF_CTHULHU: RollUnderCheck = {
   kind: 'roll-under', degree: { kind: 'bands', bands: [{ name: 'Hard', divisor: 2 }, { name: 'Extreme', divisor: 5 }] }, fumble: { below: 50, from: 96 },
 };
 
 describe('judgeCheck', () => {
-  it('WFRP doubles: levels are the target tens less the roll tens, a double crits on a pass and fumbles on a fail', () => {
-    judgesAll(WFRP_COMBAT, [
+  it('Tens-based doubles: levels are the target tens less the roll tens, a double crits on a pass and fumbles on a fail', () => {
+    judgesAll(TENS_DOUBLES, [
       [14, 49, { passed: true, levels: 3, crit: null }],
       [91, 28, { passed: false, levels: -7, crit: null }],
       [33, 49, { passed: true, levels: 1, crit: 'high' }],
@@ -34,8 +34,8 @@ describe('judgeCheck', () => {
     ]);
   });
 
-  it('WFRP: 01–05 always pass and 96–00 always fail, at least one level either way', () => {
-    judgesAll(WFRP, [
+  it('Automatic endpoints: 01–05 always pass and 96–00 always fail, at least one level either way', () => {
+    judgesAll(AUTO_TENS, [
       [3, 20, { passed: true, automatic: true, levels: 2, crit: null }],
       [4, 2, { passed: true, automatic: true, levels: 1, crit: null }],
       [97, 120, { passed: false, automatic: true, levels: -1, crit: null }],
@@ -45,16 +45,16 @@ describe('judgeCheck', () => {
     ]);
   });
 
-  it('WFRP without automatic levels keeps the tens difference on an automatic result', () => {
-    const plain: RollUnderCheck = { ...WFRP, degree: { kind: 'tens-difference' } };
+  it('Tens-based degrees without automatic levels keeps the tens difference on an automatic result', () => {
+    const plain: RollUnderCheck = { ...AUTO_TENS, degree: { kind: 'tens-difference' } };
     judgesAll(plain, [
       [97, 120, { passed: false, automatic: true, levels: 3, crit: null }],
       [4, 2, { passed: true, automatic: true, levels: 0, crit: null }],
     ]);
   });
 
-  it('The Broken Empires: the roll tens are the levels, doubles and the exact target crit, 00 is a double', () => {
-    judgesAll(BROKEN_EMPIRES, [
+  it('The roll tens are the levels, doubles and the exact target crit, 00 is a double', () => {
+    judgesAll(ROLL_TENS, [
       [47, 65, { passed: true, levels: 4, crit: null }],
       [6, 65, { passed: true, levels: 1, crit: null }],
       [70, 65, { passed: false, crit: null }],
@@ -76,8 +76,8 @@ describe('judgeCheck', () => {
     ]);
   });
 
-  it('The Broken Empires with its two options: the auto-pass face crits at a target of 0 or less, and targets over 100 add levels', () => {
-    judgesAll(BROKEN_EMPIRES_FULL, [
+  it('The auto-pass face crits at a target of 0 or less, and targets over 100 add levels', () => {
+    judgesAll(ROLL_TENS_FULL, [
       [5, 0, { passed: true, automatic: true, levels: 4, crit: 'high' }],
       [3, 0, { passed: true, automatic: true, levels: 1, crit: null }],
       [5, 3, { passed: true, automatic: true, levels: 1, crit: null }],
@@ -89,7 +89,7 @@ describe('judgeCheck', () => {
   });
 
   it('a face of 100 is no double without doubleZero', () => {
-    const { doubleZero: _, ...withoutZero } = BROKEN_EMPIRES;
+    const { doubleZero: _, ...withoutZero } = ROLL_TENS;
     judgesAll(withoutZero, [[100, 65, { passed: false, automatic: true, crit: null }]]);
   });
 
@@ -108,8 +108,8 @@ describe('judgeCheck', () => {
   });
 
   it('on dice other than one d100, doubles and the tens degrees judge nothing', () => {
-    expect(judgeCheck(11, 49, WFRP_COMBAT, null)).toEqual({ passed: true, crit: null });
-    expect(judgeCheck(11, 49, BROKEN_EMPIRES, null)).toEqual({ passed: true, crit: null });
+    expect(judgeCheck(11, 49, TENS_DOUBLES, null)).toEqual({ passed: true, crit: null });
+    expect(judgeCheck(11, 49, ROLL_TENS, null)).toEqual({ passed: true, crit: null });
     expect(judgeCheck(10, 30, CALL_OF_CTHULHU, null)).toEqual({ passed: true, band: 'Hard', crit: null });
   });
 });

@@ -1,7 +1,7 @@
 import { BUILT_IN_DICE_SETS } from '../../gameSystems/builtInDiceSets';
 import { cleanDiceName, parseStoredDiceSet } from '../../gameSystems/diceSetValidation';
 import type { ExplodeRule } from '../../types/diceRulesTypes';
-import type { AdvantageRule, AdvantageSide, DiceSet, DiceSetDie, RollingDice, RollUnderCheck } from '../../types/diceSetTypes';
+import type { AdvantageRule, AdvantageSide, CheckDegree, DiceSet, DiceSetDie, RollingDice, RollUnderCheck } from '../../types/diceSetTypes';
 import type { RecordStorage, StoredRecord } from '../vaultRecords/recordFolder';
 import { t } from '../../i18n';
 import { isRecord } from '../../utils/guards';
@@ -20,6 +20,7 @@ const RULE_FIELDS = new Set(['kind', 'tensOnly', 'sides', 'name', 'colour', 'val
 
 /** The fields this Atlas writes of a check; any other the file holds is a newer Atlas' and stays. */
 const CHECK_FIELDS = new Set(['kind', 'degree', 'autoPass', 'autoFail', 'doubles', 'fumbleOnlyOver', 'doubleZero', 'lowTargetCrit', 'exact', 'fumble']);
+const DEGREE_FIELDS = new Set(['kind', 'bands', 'autoLevels', 'least', 'critLevels', 'overflow']);
 
 /** A group as stored: what this Atlas sets, over what the file held at its place (fields of a newer Atlas). */
 function storedDie(group: DiceSetDie, before: unknown): Record<string, unknown> {
@@ -28,9 +29,14 @@ function storedDie(group: DiceSetDie, before: unknown): Record<string, unknown> 
 }
 
 /** A rule as stored: what this Atlas sets, over the fields of a newer Atlas the stored one held. */
-function storedRule(rule: AdvantageRule | RollUnderCheck, before: unknown, fields: ReadonlySet<string>): Record<string, unknown> {
+function storedRule(rule: AdvantageRule | RollUnderCheck | CheckDegree, before: unknown, fields: ReadonlySet<string>): Record<string, unknown> {
   const kept = isRecord(before) ? Object.fromEntries(Object.entries(before).filter(([key]) => !fields.has(key))) : {};
-  return { ...kept, ...structuredClone(rule) };
+  const stored: Record<string, unknown> = { ...kept, ...structuredClone(rule) };
+  if (rule.kind === 'roll-under' && rule.degree && isRecord(before) && before.kind === rule.kind
+    && isRecord(before.degree) && before.degree.kind === rule.degree.kind) {
+    stored.degree = storedRule(rule.degree, before.degree, DEGREE_FIELDS);
+  }
+  return stored;
 }
 
 /** The rules of both sides a new set is made with. */

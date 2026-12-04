@@ -9,7 +9,7 @@ import { rollLine } from '../../../tools/diceLabels';
 import { listsDice, RolledDiceLine } from './RolledDiceLine';
 import { DiceDetails } from './DiceDetails';
 import { RollAudienceMark } from './RollAudienceMark';
-import { CheckLine } from '../dice3d/CheckLine';
+import { CheckLine } from './CheckLine';
 import { critText, rollName, shownFormula, withSide } from '../dice3d/diceRollText';
 import { RollDigits } from '../dice3d/RollDigits';
 import { ROLL_LINGER_MS, useLingerTimer } from '../dice3d/useLingerTimer';

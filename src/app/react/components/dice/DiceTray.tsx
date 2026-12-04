@@ -53,6 +53,7 @@ interface DiceTrayProps {
   shareRolls?: ShareRolls | undefined;
   /** Left out where the set has no rule for either side. */
   advantage?: TrayAdvantage | undefined;
+  /** The collection's dice and check rules, used to read a target from the tray's formula. */
   rolling?: RollingDice | undefined;
   /** The collection's saved rolls and dice row (`diceShelf.ts`); left out, the seven standard dice. */
   shelf?: DiceShelf | undefined;
@@ -77,7 +78,7 @@ interface DiceTrayProps {
  */
 export function DiceTray({
   memory, onRemember, check, onRoll, history, onRepeat, historyOpen, onHistoryOpen, onClose, mapKeys, shareRolls, advantage,
-  shelf, onShelfChange, onFormula, onRollPreset, presetsPanel, rolling,
+  rolling, shelf, onShelfChange, onFormula, onRollPreset, presetsPanel,
 }: DiceTrayProps): React.ReactElement {
   const row = shelf?.row ?? STANDARD_ROW;
   const presets = shelf?.presets ?? [];

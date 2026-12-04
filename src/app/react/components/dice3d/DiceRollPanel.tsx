@@ -15,7 +15,7 @@ import { RollDigits } from './RollDigits';
 import { ROLL_LINGER_MS, useLingerTimer } from './useLingerTimer';
 import { useTotalCarry } from './useTotalCarry';
 import { listsDice, RolledDiceLine } from '../dice/RolledDiceLine';
-import { CheckLine } from './CheckLine';
+import { CheckLine } from '../dice/CheckLine';
 import { modifierSteps } from '../../../tools/namedModifiers';
 import { t } from '../../../i18n';
 import { useElementHeight } from '../../hooks/useElementHeight';

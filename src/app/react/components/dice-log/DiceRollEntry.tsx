@@ -11,7 +11,7 @@ import { t } from '../../../i18n';
 import { useRollLanded } from '../../../dice3d/rollsInFlight';
 import { withoutConstantLabels } from '../../../tools/namedModifiers';
 import { rollName } from '../dice3d/diceRollText';
-import { CheckLine } from '../dice3d/CheckLine';
+import { CheckLine } from '../dice/CheckLine';
 
 interface DiceRollEntryProps {
   result: DiceRollResult;

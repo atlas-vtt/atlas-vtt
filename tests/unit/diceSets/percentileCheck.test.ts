@@ -29,7 +29,7 @@ describe('the percentile check set', () => {
       id: 'builtin:percentile-check', name: 'Percentile check', builtIn: true,
       dice: [{ count: 1, sides: 100 }], crit: 'roll-under',
       advantage: { kind: 'keep', tensOnly: true }, disadvantage: { kind: 'keep', tensOnly: true },
-      check: { kind: 'roll-under', degree: { kind: 'bands', bands: [{ name: 'Hard', divisor: 2 }, { name: 'Extreme', divisor: 5 }] }, fumble: { below: 50, from: 96 } },
+      check: { kind: 'roll-under', autoPass: 1, autoFail: 100, degree: { kind: 'bands', bands: [{ name: 'Hard', divisor: 2 }, { name: 'Extreme', divisor: 5 }] }, fumble: { below: 50, from: 96 } },
     });
   });
 
@@ -48,12 +48,23 @@ describe('the percentile check set', () => {
   it('judges a skill against its bands, and the set rule crits 01 and fumbles 100', () => {
     expect(rollDiceFormula('+65', percentileCheck, inputs([30, 100]))?.check).toEqual({ target: 65, passed: true, band: 'Hard' });
     const critical = rollDiceFormula('+65', percentileCheck, inputs([1, 100]))!;
-    expect(critical.check).toEqual({ target: 65, passed: true, band: 'Extreme' });
+    expect(critical.check).toEqual({ target: 65, passed: true, automatic: true, band: 'Extreme' });
     expect(critical.crit).toBe('high');
     const fumble = rollDiceFormula('+60', percentileCheck, inputs([100, 100]))!;
-    expect(fumble.check).toEqual({ target: 60, passed: false });
+    expect(fumble.check).toEqual({ target: 60, passed: false, automatic: true });
     expect(fumble.crit).toBe('low');
     expect(rollDiceFormula('+40', percentileCheck, inputs([97, 100]))?.crit).toBe('low');
+  });
+
+  it('always passes 01 and fails 100 even across the target', () => {
+    const passed = rollDiceFormula('+0', percentileCheck, inputs([1, 100]))!;
+    expect(passed.check).toEqual({ target: 0, passed: true, automatic: true });
+    expect(passed.crit).toBe('high');
+    const failed = rollDiceFormula('+100', percentileCheck, inputs([100, 100]))!;
+    expect(failed.check).toEqual({ target: 100, passed: false, automatic: true });
+    expect(failed.crit).toBe('low');
+    expect(rollDiceFormula('+50', percentileCheck, inputs([20, 100]))?.check).toEqual({ target: 50, passed: true, band: 'Hard' });
+    expect(rollDiceFormula('+65', percentileCheck, inputs([81, 100]))?.crit).toBeNull();
   });
 
   it('the old set still adds the bonus', () => {

@@ -32,7 +32,7 @@ export const statblock: Translation = {
   'statblock.playersRead': 'Dürfen sehen',
   'statblock.pluginMissing': 'Installiere und aktiviere das Plugin Fantasy Statblocks, um eine Vorschau von Statblöcken zu sehen.',
   'statblock.rollAsBonus': 'Als Bonus würfeln',
-  'statblock.rollAsBonusTarget': 'Mit einem Würfelset, das Unterwürfe prüft, ist die Zahl der Zielwert, den der Wurf erreichen oder unterbieten muss.',
+  'statblock.rollAsBonusTarget': 'Mit einem Würfelset für Unterwürfeln ist die Zahl der Zielwert, den der Wurf erreichen oder unterbieten muss.',
   'statblock.spellcasting': 'Zauberwirken',
   'statblock.traitDescription': 'Beschreibung des Merkmals',
   'statblock.traitName': 'Name des Merkmals',

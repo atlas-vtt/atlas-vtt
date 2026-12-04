@@ -27,10 +27,10 @@ interface LabWorkspaceProps {
 
 /**
  * The open set: its options in the sidebar under the list of sets (name,
- * critical rule, roll-under check, exploding dice, advantage and disadvantage), and its dice on
- * the tray beside it, the dice advantage rolls among them. Both are
- * cells of the lab's grid, so the list of sets stays as it is while the lab
- * moves from set to set.
+ * critical rule, roll-under check, exploding dice, advantage and disadvantage),
+ * and its dice on the tray beside it, the dice advantage rolls among them.
+ * Both are cells of the lab's grid, so the list of sets stays as it is while
+ * the lab moves from set to set.
  */
 export function LabWorkspace({ service, set, start, onCreated, onDuplicate }: LabWorkspaceProps): React.ReactElement {
   const { draft, edit, nameError, editable } = useLabSet(service, set, start, onCreated);

@@ -41,6 +41,8 @@ export const BUILT_IN_DICE_SETS: readonly DiceSet[] = [
     disadvantage: { kind: 'keep', tensOnly: true },
     check: {
       kind: 'roll-under',
+      autoPass: 1,
+      autoFail: 100,
       degree: { kind: 'bands', bands: [{ name: 'Hard', divisor: 2 }, { name: 'Extreme', divisor: 5 }] },
       fumble: { below: 50, from: 96 },
     },

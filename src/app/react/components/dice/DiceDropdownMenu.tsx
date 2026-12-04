@@ -14,6 +14,7 @@ import { statusMessage } from './diceTrayStatus';
 import type { TrayAdvantage } from './diceTrayStatus';
 import { advantageSidesFor, ruledSides } from '../../../tools/diceAdvantage';
 import { setRollText } from '../../../gameSystems/diceSets';
+import { findDiceSet } from '../../../gameSystems/diceSetResolution';
 import { canRunMapHotkeys } from '../../../keyboard/mapHotkeys';
 import { useAtlasUI } from '../../root/AtlasUIContext';
 import { useShareRolls } from '../../hooks/useShareRolls';
@@ -132,7 +133,9 @@ export function DiceDropdownMenu({ diceTool, isOpen, onToggle, triggerRef }: Dic
           check={(formula, side) => diceTool.checkRoll(formula, side ? { advantage: side } : undefined)}
           onRoll={({ formula, advantage: side }) => diceTool.rollDice(formula, undefined, undefined, side ? { advantage: side } : undefined) !== null}
           history={history}
-          onRepeat={(entry) => diceTool.rollDice(repeatFormula(entry), entry.source, undefined, entry.advantage ? { advantage: entry.advantage } : undefined) !== null}
+          onRepeat={(entry) => diceTool.rollDice(repeatFormula(entry), entry.source, undefined, {
+            set: findDiceSet(saved.sets, entry.diceSet?.id), advantage: entry.advantage,
+          }) !== null}
           historyOpen={historyOpen}
           onHistoryOpen={(open) => {
             setHistoryOpen(open);

@@ -87,7 +87,8 @@ function namesRoll(name: string, roll: string): boolean {
 
 /**
  * The facts of a set for its row, in order: its roll where its name does not
- * say it, whether it checks roll-under, when it is critical, which dice explode, and what advantage does.
+ * say it, whether it checks roll-under, when it is critical, which dice explode,
+ * and what advantage does.
  */
 export function diceSetFacts(set: RollingDice & { name: string }): string[] {
   const roll = namedRollText(set.dice);

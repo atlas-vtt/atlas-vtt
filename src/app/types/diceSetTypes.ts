@@ -60,17 +60,17 @@ export interface RollUnderCheck {
   kind: 'roll-under';
   /** How well it went; unset: pass or fail alone. */
   degree?: CheckDegree;
-  /** Faces 1..autoPass always pass (The Broken Empires: 5). Unset: none. */
+  /** Faces 1..autoPass always pass. Unset: none. */
   autoPass?: number;
-  /** Faces autoFail..top always fail (The Broken Empires: 99, with 100 as 00). Unset: none. */
+  /** Faces autoFail..top always fail. Unset: none. */
   autoFail?: number;
   /** Doubles on the set's one d100 (11, 22 … 99): a critical on a pass, a critical failure on a fail. */
   doubles?: true;
-  /** With `doubles`: a failing double is a critical failure only when it is over the target (The Broken Empires). */
+  /** With `doubles`: a failing double is a critical failure only when it is over the target. */
   fumbleOnlyOver?: true;
-  /** With `doubles`: a face of 100, read as 00, is a double too (The Broken Empires). Unset: it is not. */
+  /** With `doubles`: a face of 100, read as 00, is a double too. Unset: it is not. */
   doubleZero?: true;
-  /** With `autoPass`: at a target of 0 or less, the face equal to `autoPass` is a critical success (The Broken Empires). */
+  /** With `autoPass`: at a target of 0 or less, the face equal to `autoPass` is a critical success. */
   lowTargetCrit?: true;
   /** Rolling the target exactly is a critical, where it passes. */
   exact?: true;
@@ -88,13 +88,13 @@ export type CheckDegree =
   /** Call of Cthulhu: the highest divisor whose band is met names the pass. */
   | { kind: 'bands'; bands: readonly CheckBand[] }
   /**
-   * WFRP: target tens − roll tens, signed, on passes and fails. `autoLevels`: an automatic pass scores at least
-   * +1 and an automatic failure at most −1 (WFRP's Dramatic Test).
+   * Target tens − roll tens, signed, on passes and fails. `autoLevels`: an
+   * automatic pass scores at least +1 and an automatic failure at most −1.
    */
   | { kind: 'tens-difference'; autoLevels?: true }
   /**
-   * The Broken Empires: the roll's own tens digit, on a pass only. `least`: the fewest levels a pass gets
-   * (The Broken Empires: 1, so a tens digit of 0 counts as 1). `critLevels`: added on a critical success (3).
+   * The roll's own tens digit, on a pass only. `least`: the fewest levels a
+   * pass gets. `critLevels`: added on a critical success.
    * `overflow`: at a target over 100, a pass gains ⌊(target − 100) / 10⌋ more levels, at least 1.
    */
   | { kind: 'roll-tens'; least?: number; critLevels?: number; overflow?: true };

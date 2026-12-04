@@ -70,6 +70,12 @@ describe('rolling a bare bonus with a set that checks', () => {
     expect(rollDiceFormula('+65', coc, inputs(1))!.crit).toBe('high');
     expect(rollDiceFormula('+65', coc, inputs(100))!.crit).toBe('low');
     expect(rollDiceFormula('+65', coc, inputs(50))!.crit).toBeNull();
+    const passed = rollDiceFormula('+100', coc, inputs(100))!;
+    expect(passed.check).toEqual({ target: 100, passed: true });
+    expect(passed.crit).toBeNull();
+    const failed = rollDiceFormula('+0', coc, inputs(1))!;
+    expect(failed.check).toEqual({ target: 0, passed: false });
+    expect(failed.crit).toBeNull();
   });
 });
 
@@ -78,7 +84,8 @@ describe('tray check formulas', () => {
     ['1d100 + 65', '+65'],
     ['1d100 - 10', '-10'],
     ['1d100+60+5', '+65'],
-    ['1d100+30[Melee]+40[Easy]', '+70'],
+    ['1d100+30[Melee]+40[Easy]', '+30[Melee]+40[Easy]'],
+    ['1d100+65-20[Hard]', '+65-20[Hard]'],
     ['1d100+5-5', '+0'],
     ['1d100 + 50 adv', '+50 adv'],
     ['1d100 + 50 Dis', '+50 Dis'],
@@ -98,6 +105,13 @@ describe('tray check formulas', () => {
     expect(checkFormula('1d100 + 65', PLAIN)).toBe('1d100 + 65');
     expect(checkFormula('1d100 + 65', { ...WFRP, dice: [{ count: 1, sides: 100 }, { count: 1, sides: 6 }] })).toBe('1d100 + 65');
     expect(checkFormula('2d100 + 65', { ...WFRP, dice: [{ count: 2, sides: 100 }] })).toBe('+65');
+  });
+
+  it('rolls written labeled targets with their named terms', () => {
+    const result = rollDiceFormula(checkFormula('1d100+30[Melee]+40[Easy]', WFRP), WFRP, inputs(42))!;
+    expect(result.check).toEqual({ target: 70, terms: [{ label: 'Melee', value: 30 }, { label: 'Easy', value: 40 }], passed: true, levels: 3 });
+    expect(repeatFormula(result)).toBe('+30[Melee]+40[Easy]');
+    expect(repeatFormula(rollDiceFormula('+65-20[Hard]', WFRP, inputs(42))!)).toBe('+65-20[Hard]');
   });
 
   it('repeats a check against its signed target and other rolls as written', () => {

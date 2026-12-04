@@ -4,7 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { DiceDropdownMenu } from '../../src/app/react/components/dice/DiceDropdownMenu';
 import { DiceRollLog } from '../../src/app/react/components/dice-log/DiceRollLog';
+import { DiceRollEntry } from '../../src/app/react/components/dice-log/DiceRollEntry';
 import { DiceTool } from '../../src/app/tools/DiceTool';
+import { PERCENTILE_CHECK_DICE_SET_ID } from '../../src/app/gameSystems/builtInDiceSets';
+import { defaultDiceSet, findDiceSet } from '../../src/app/gameSystems/diceSetResolution';
 import type { RollingDice } from '../../src/app/types/diceSetTypes';
 import type { DiceRollResult } from '../../src/app/types/diceTypes';
 import { EventEmitter } from '../../src/app/utils/typedEmitter';
@@ -30,6 +33,8 @@ afterEach(cleanup);
 
 const percentile: RollingDice = { dice: [{ count: 1, sides: 100 }], crit: 'roll-under' };
 const checking: RollingDice = { ...percentile, check: { kind: 'roll-under' } };
+const templateSet = findDiceSet([], PERCENTILE_CHECK_DICE_SET_ID)!;
+const collectionSet: RollingDice = { ...checking, advantage: { kind: 'keep', tensOnly: true } };
 
 function harness(rolling: RollingDice = checking): { tool: DiceTool; reopen: () => void } {
   const bus = new EventEmitter();
@@ -43,6 +48,18 @@ function harness(rolling: RollingDice = checking): { tool: DiceTool; reopen: () 
 }
 
 describe('roll-under checks through the dice tray', () => {
+  it('shows an automatic pass below the rolled value as a critical success', () => {
+    const tool = new DiceTool(new EventEmitter(), () => templateSet, {
+      random: () => 0, rollId: () => 'automatic-pass', roller: () => 'GM', onFormulaError: () => undefined,
+    });
+    const entry = tool.rollDice('+0');
+    expect(entry).toMatchObject({ formula: '1d100', total: 1, check: { target: 0, passed: true, automatic: true }, crit: 'high' });
+    if (!entry) throw new Error('Expected the automatic pass to roll');
+    const { container } = render(<DiceRollEntry result={entry} onRepeat={() => undefined} />);
+    expect(screen.getByText('Automatic success vs 0')).toBeTruthy();
+    expect(container.querySelector('.dice-log-entry--crit-success')).not.toBeNull();
+  });
+
   it('rolls a typed target against the collection set', () => {
     const { tool } = harness();
     fireEvent.change(screen.getByRole('textbox', { name: 'Formula' }), { target: { value: '+65' } });
@@ -89,20 +106,23 @@ describe('roll-under checks through the dice tray', () => {
     ]);
   });
 
-  it('keeps the target, advantage and source when a history row repeats a check', () => {
-    const { tool } = harness({ ...checking, advantage: { kind: 'keep', tensOnly: true } });
-    act(() => { tool.rollDice('+65', { type: 'statblock', abilityName: 'Melee' }, undefined, { advantage: 'advantage' }); });
+  it.each(['collection', 'template'])('keeps the target, advantage and source when a history row repeats a %s check', (from) => {
+    const set = from === 'template' ? templateSet : undefined;
+    const { tool } = harness(set ? defaultDiceSet() : collectionSet);
+    act(() => { tool.rollDice('+65', { type: 'statblock', abilityName: 'Melee' }, undefined, { set, advantage: 'advantage' }); });
     fireEvent.click(screen.getByRole('button', { name: /^Roll history/ }));
     fireEvent.click(within(screen.getByRole('list', { name: 'Roll history' })).getByRole('button', { name: 'Roll 1d100 · Advantage again' }));
     expect(tool.state.rollHistory[0]).toMatchObject({ formula: '1d100', total: 51, check: { target: 65, passed: true }, advantage: 'advantage', source: { type: 'statblock', abilityName: 'Melee' } });
     expect(tool.state.rollHistory).toHaveLength(2);
+    expect(tool.state.rollHistory[0]?.diceSet).toEqual(set ? { id: 'builtin:percentile-check', name: 'Percentile check' } : undefined);
   });
 
-  it('keeps the target, advantage and source when the dice log repeats a check', () => {
-    const tool = new DiceTool(new EventEmitter(), () => ({ ...checking, advantage: { kind: 'keep', tensOnly: true } }), {
+  it.each(['collection', 'template'])('keeps the target, advantage and source when the dice log repeats a %s check', (from) => {
+    const set = from === 'template' ? templateSet : undefined;
+    const tool = new DiceTool(new EventEmitter(), () => set ? defaultDiceSet() : collectionSet, {
       random: () => 0.5, rollId: () => crypto.randomUUID(), roller: () => 'GM', onFormulaError: () => undefined,
     });
-    const entry = tool.rollDice('+65', { type: 'statblock', abilityName: 'Melee' }, undefined, { advantage: 'advantage' });
+    const entry = tool.rollDice('+65', { type: 'statblock', abilityName: 'Melee' }, undefined, { set, advantage: 'advantage' });
     expect(entry).not.toBeNull();
     store.diceLog = entry ? [entry] : [];
     store.tool = tool;
@@ -114,6 +134,7 @@ describe('roll-under checks through the dice tray', () => {
       fireEvent.click(container.querySelector<HTMLButtonElement>('.dice-log-entry__repeat')!);
       expect(tool.state.rollHistory[0]).toMatchObject({ formula: '1d100', total: 51, check: { target: 65, passed: true }, advantage: 'advantage', source: { type: 'statblock', abilityName: 'Melee' } });
       expect(tool.state.rollHistory).toHaveLength(2);
+      expect(tool.state.rollHistory[0]?.diceSet).toEqual(set ? { id: 'builtin:percentile-check', name: 'Percentile check' } : undefined);
     } finally {
       if (scrollTo) Object.defineProperty(HTMLElement.prototype, 'scrollTo', scrollTo);
       else Reflect.deleteProperty(HTMLElement.prototype, 'scrollTo');

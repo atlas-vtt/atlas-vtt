@@ -1,11 +1,10 @@
 /**
  * Roll-under checks: a set with a `check` rolls a bare bonus as the target its
- * dice must roll at or under (Call of Cthulhu, WFRP, The Broken Empires), and
- * says how well the roll went.
+ * dice must roll at or under, and says how well the roll went.
  */
 
 import { setRoll } from '../gameSystems/diceSets';
-import type { CheckDegree, RollingDice, RollUnderCheck } from '../types/diceSetTypes';
+import type { CheckBand, CheckDegree, RollingDice, RollUnderCheck } from '../types/diceSetTypes';
 import type { DiceRollResult, RollCheck } from '../types/diceTypes';
 import type { CompleteFormula } from './completeFormula';
 import { defaultDiceOf, type DiceCrit } from './diceCrit';
@@ -16,6 +15,7 @@ import { writtenSide } from './writtenAdvantage';
 export type CheckJudgement = Omit<RollCheck, 'target' | 'terms'> & { crit: DiceCrit };
 
 const tens = (value: number): number => Math.floor(value / 10);
+const signed = (value: number): string => `${value < 0 ? '' : '+'}${value}`;
 
 /**
  * What the dice tray rolls for `formula` with a set that checks: the set's own dice with a modifier
@@ -32,13 +32,19 @@ export function checkFormula(formula: string, rolling: RollingDice): string {
   const [die] = dice;
   if (dice.length !== 1 || !die || constants.length === 0 || die.negative || die.count !== group.count || die.faces !== group.sides
     || die.fate || die.reroll || die.keep || die.explode || die.tally || die.advantage || die.sharedUnits) return formula;
-  const target = constants.reduce((sum, term) => sum + (term.negative ? -term.value : term.value), 0);
-  return `${target < 0 ? '' : '+'}${target}${written.word ? ` ${written.word}` : ''}`;
+  const target = constants.some((term) => term.label)
+    ? constants.map((term) => `${signed(term.negative ? -term.value : term.value)}${term.label ? `[${term.label}]` : ''}`).join('')
+    : signed(constants.reduce((sum, term) => sum + (term.negative ? -term.value : term.value), 0));
+  return `${target}${written.word ? ` ${written.word}` : ''}`;
 }
 
 /** What rolls a logged roll again: a check's target as a bare bonus, since its `formula` names the dice alone. */
 export function repeatFormula(entry: DiceRollResult): string {
-  return entry.check ? `${entry.check.target < 0 ? '' : '+'}${entry.check.target}` : entry.formula;
+  const check = entry.check;
+  if (!check) return entry.formula;
+  if (!check.terms?.length) return signed(check.target);
+  const plain = check.target - check.terms.reduce((sum, term) => sum + term.value, 0);
+  return `${plain ? signed(plain) : ''}${check.terms.map((term) => `${signed(term.value)}[${term.label}]`).join('')}`;
 }
 
 /**
@@ -60,7 +66,7 @@ export function asCheck(result: DiceRollResult, rolling: RollingDice, complete: 
     modifiers: 0,
     total: roll,
     check: { target: result.modifiers, ...(namedModifiers && { terms: namedModifiers }), ...judged },
-    crit: crit ?? result.crit ?? null,
+    crit: crit ?? (result.crit === (judged.passed ? 'high' : 'low') ? result.crit : null),
   };
 }
 
@@ -111,8 +117,8 @@ function isDouble(die: number, zero: boolean): boolean {
 }
 
 /** The band with the highest divisor met: the roll is at or under ⌊target ÷ divisor⌋. */
-function bandMet(roll: number, target: number, bands: Extract<CheckDegree, { kind: 'bands' }>['bands']): string | undefined {
-  let best: { name: string; divisor: number } | undefined;
+function bandMet(roll: number, target: number, bands: readonly CheckBand[]): string | undefined {
+  let best: CheckBand | undefined;
   for (const band of bands) {
     if (roll <= Math.floor(target / band.divisor) && (!best || band.divisor > best.divisor)) best = band;
   }

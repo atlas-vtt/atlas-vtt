@@ -81,6 +81,22 @@ describe('the dice set library', () => {
     expect(service.list().find((entry) => entry.id === copy?.id)?.check).toEqual(check);
   });
 
+  it('keeps newer degree fields only when an edit keeps the degree kind', () => {
+    const storage = memoryPresets([{
+      id: 's1', name: 'Percentile', crit: 'none', dice: [{ count: 1, sides: 100 }],
+      check: { kind: 'roll-under', degree: { kind: 'roll-tens', least: 1, overflow: true, future: 2 } },
+    }]);
+    const service = new DiceSetService(storage);
+    service.update('s1', { check: { kind: 'roll-under', degree: { kind: 'roll-tens', least: 2 } } });
+    expect(storage.current()[0]?.check).toEqual({
+      kind: 'roll-under', degree: { kind: 'roll-tens', least: 2, future: 2 },
+    });
+    service.update('s1', { check: { kind: 'roll-under', degree: { kind: 'tens-difference', autoLevels: true } } });
+    expect(storage.current()[0]?.check).toEqual({
+      kind: 'roll-under', degree: { kind: 'tens-difference', autoLevels: true },
+    });
+  });
+
   it('never writes a set of a newer format', () => {
     const service = new DiceSetService(memoryPresets([{ id: 's1', format: 2, name: 'Later', crit: 'none', dice: [{ count: 1, sides: 6 }] }]));
     expect(service.list().at(-1)).toMatchObject({ readOnly: true });

@@ -17,7 +17,8 @@ export function shownFormula(formula: string): string {
 /**
  * What a roll is named: its action, then the labels of its constants that name something else
  * ("Agility + Pickpocket" for Agility rolled with Pickpocket armed; "Stealth" for a typed
- * `1d20+2[Stealth]`; "Melee + Easy" for a check whose target they made). Empty where it names nothing. The roll's lines show only numbers.
+ * `1d20+2[Stealth]`; "Melee + Easy" for a check whose target they made). Empty where it
+ * names nothing. The roll's lines show only numbers.
  */
 export function rollName(result: Pick<DiceRollResult, 'source' | 'modifiers' | 'namedModifiers' | 'check'>): string {
   const names = new Map<string, string>();
