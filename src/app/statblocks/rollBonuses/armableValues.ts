@@ -37,10 +37,13 @@ function numberField(key: FieldKey, sheet: SheetState): number | null {
   return key !== '' && sheet.fields.get(key)?.type === 'number' ? wholeNumber(sheet.reader(key)) : null;
 }
 
-/** The whole number a Value shows: what its pattern writes where it has one, else its number field's. */
+/**
+ * The whole number a Value shows: what its pattern writes where that is one, else its number
+ * field's, so a pattern that only dresses the number ("{proficiency} PB") keeps the field's.
+ */
 function statNumber(block: StatBlock, display: BlockDisplay, sheet: SheetState): number | null {
-  if (!block.pattern) return numberField(block.field, sheet);
-  return display.state === 'value' && display.text ? wholeNumber(display.text.text) : null;
+  const written = block.pattern && display.state === 'value' && display.text ? wholeNumber(display.text.text) : null;
+  return written ?? numberField(block.field, sheet);
 }
 
 function addBlock(block: TemplateBlock, display: BlockDisplay, sheet: SheetState, found: Map<string, ArmableValue>): void {

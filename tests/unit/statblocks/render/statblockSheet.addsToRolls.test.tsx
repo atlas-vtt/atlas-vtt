@@ -146,10 +146,19 @@ describe('values that add to rolls', () => {
     expect(rolls.map((roll) => roll.formula)).toEqual(['+5[Attack]+3[Proficiency]']);
   });
 
-  it('get none where the block\'s pattern writes more than a whole number', () => {
+  it('add their number field\'s number where the block\'s pattern writes more than a whole number', () => {
+    const rolls: Array<{ formula: string; source: unknown }> = [];
     const fields: TemplateField[] = [...FIELDS, { key: 'level', label: 'Level', type: 'number' }];
     const worded: TemplateBlock = { id: 'profpat2', type: 'stat', field: 'level', look: 'run-in', pattern: '{level} ft.', addsToRolls: true };
-    const { container } = renderSheet(templateOf(fields, [worded]), { level: 5 }, { app: fakeApp(), sourcePath: 'Worded.md' });
-    expect(blockEl(container, 'profpat2')!.querySelector('[role="switch"]')).toBeNull();
+    const { container } = renderSheet(templateOf(fields, [worded, BLOCKS[1]!]), { ...VALUES, level: 5 }, { app: fakeApp(rolls), sourcePath: 'Worded.md' });
+    act(() => { fireEvent.click(within(blockEl(container, 'profpat2')!).getByRole('switch')); });
+    act(() => { attackLink(container).click(); });
+    expect(rolls.map((roll) => roll.formula)).toEqual(['+5[Attack]+5[Level]']);
+  });
+
+  it('get none where the block\'s pattern writes more than a whole number over a text field', () => {
+    const worded: TemplateBlock = { id: 'profpat3', type: 'stat', field: 'motto', look: 'run-in', pattern: '{motto} PB', addsToRolls: true };
+    const { container } = renderSheet(templateOf(FIELDS, [worded]), VALUES, { app: fakeApp(), sourcePath: 'Worded.md' });
+    expect(blockEl(container, 'profpat3')!.querySelector('[role="switch"]')).toBeNull();
   });
 });
