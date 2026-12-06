@@ -39,8 +39,15 @@ class NoteDiceChild extends MarkdownRenderChild {
 }
 
 export function noteDiceProcessor(dice: NoteDice): MarkdownPostProcessor {
+  // Obsidian processes a shown section again in place when a plugin loads, and the earlier pass's child stays loaded:
+  // the section rolls only by its newest pass, or one click rolls once per pass.
+  const rolling = new WeakMap<HTMLElement, NoteDiceChild>();
   return (el, ctx) => {
-    if (linkNoteDice(el)) ctx.addChild(new NoteDiceChild(el, dice));
+    if (!linkNoteDice(el)) return;
+    rolling.get(el)?.unload();
+    const child = new NoteDiceChild(el, dice);
+    rolling.set(el, child);
+    ctx.addChild(child);
   };
 }
 
