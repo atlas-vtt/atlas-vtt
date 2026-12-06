@@ -1,5 +1,5 @@
 import type * as React from 'react';
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import type { App } from 'obsidian';
 import type { AnyAsset, SelectionEvent, TokenAsset } from '../types';
 import type { OpenAsset } from './useOpenAsset';
@@ -47,12 +47,21 @@ interface AssetCardHandlerDeps {
 }
 
 export function useAssetCardHandlers(deps: AssetCardHandlerDeps): AssetCardHandlers {
-  const onSelect = useStableCallback(deps.onAssetSelect);
+  // A double-click begins with a plain click, which narrows a selection to the card: the double-click opens what was
+  // selected when its first click came (file-manager standard), so the selection before every first click is kept.
+  const pressed = useRef<{ assetId: string; selected: string[] } | null>(null);
+  const onSelect = useStableCallback((assetId: string, event?: SelectionEvent, toggle?: boolean): void => {
+    if (event?.detail === 1) pressed.current = { assetId, selected: deps.selectedAssetIds };
+    else if (!event?.detail) pressed.current = null;
+    deps.onAssetSelect(assetId, event, toggle);
+  });
   const onContextMenu = useStableCallback(deps.onAssetContextMenu);
   const onDelete = useStableCallback(deps.onAssetDelete);
   const onSpawnCountChange = useStableCallback(deps.onSpawnCountChange);
   const onOpen = useStableCallback((asset: AnyAsset, spawnCount: number, shown?: boolean): void => {
-    runInBackground(deps.openAsset(asset, spawnCount, deps.selectedAssetIds, shown), `Opening asset ${asset.name}`, 'Could not open the asset');
+    const before = shown && pressed.current?.assetId === asset.id ? pressed.current.selected : null;
+    const selected = before?.includes(asset.id) ? before : deps.selectedAssetIds;
+    runInBackground(deps.openAsset(asset, spawnCount, selected, shown), `Opening asset ${asset.name}`, 'Could not open the asset');
   });
   const onDragStart = useStableCallback((assetId: string, event: React.DragEvent): void => {
     const { selectedAssetIds } = deps;
