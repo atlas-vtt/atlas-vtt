@@ -11,6 +11,7 @@ export interface AtlasLinkOptions {
   name?: string;
   /** A scene snapshot the link names after its `#`. */
   snapshot?: string;
+  /** A pin the link names after its `#` (`#pin=<id>`); wins over `snapshot`. */
   pinId?: string;
 }
 
@@ -32,8 +33,7 @@ export async function copyAtlasLink(app: App, path: string, options: AtlasLinkOp
     showNotice(t('atlasLinks.fileMissing'));
     return;
   }
-  const link = atlasLink(app, file, '', options);
-  await navigator.clipboard.writeText(options.pinId ? `!${link}` : link);
+  await navigator.clipboard.writeText(atlasLink(app, file, '', options));
   showNotice(t('atlasLinks.copied'));
 }
 

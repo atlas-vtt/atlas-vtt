@@ -10,6 +10,7 @@ import { createPinIconPalette, type PinIconPalette } from './pinIconPalette';
 import { createPinNoteSearch } from './pinNoteSearch';
 import { dungeonCreateEntry, noteCreateEntry, type PinCreateEntry } from './pinCreateEntries';
 import { copyAtlasLink } from '../links/atlasLinkText';
+import { pinName } from './pinNames';
 import type { PinActionEventDetail } from '../types/atlasWindowEvents';
 import { animatePanelIn, animatePanelOutAndRemove } from '../ui/panelMotion';
 import { NotePinPreview } from './notePinPreview';
@@ -137,7 +138,7 @@ export class NotePinTool {
         this.eventBus.emit(OPEN_PREVIEW_EVENT, { pin, screenX: at.x, screenY: at.y });
       } else if (action === 'copy-link') {
         const mapPath = this.store.getState().mapPath;
-        if (mapPath) runInBackground(copyAtlasLink(this.app, mapPath, { pinId: pin.id }), 'Copying pin link');
+        if (mapPath) runInBackground(copyAtlasLink(this.app, mapPath, { pinId: pin.id, name: pinName(pin) }), 'Copying pin link');
       } else if (action === 'edit') {
         // Show the note selection dropdown at the pin's position
         runInBackground(this.showNotePinDropdownForExistingPin(pin), 'Opening the note pin editor');
