@@ -110,24 +110,38 @@ describe('timer widget clock', () => {
     expect(shown(bar)).toBe('05:00');
   });
 
-  it('applies relative time edits to the timer duration', () => {
+  it('applies relative time edits to the time left, and a time typed alone as its new duration', () => {
     const { app } = createInMemoryApp();
     const bar = openBar(app, 'map');
     const changes = [
-      { input: '-3', expectedDuration: 120, expectedShown: '02:00' },
-      { input: '+4', expectedDuration: 360, expectedShown: '06:00' },
-      { input: '+0:30', expectedDuration: 390, expectedShown: '06:30' },
-      { input: '-1:15', expectedDuration: 315, expectedShown: '05:15' },
-      { input: '5', expectedDuration: 300, expectedShown: '05:00' },
-      { input: '0', expectedDuration: 300, expectedShown: '05:00' },
-      { input: '+1:30:00', expectedDuration: 5700, expectedShown: '1:35:00' },
+      { input: '-3', expected: { duration: 300, value: 120 }, expectedShown: '02:00' },
+      { input: '+4', expected: { duration: 300, value: 360 }, expectedShown: '06:00' },
+      { input: '+0:30', expected: { duration: 300, value: 390 }, expectedShown: '06:30' },
+      { input: '-1:15', expected: { duration: 300, value: 315 }, expectedShown: '05:15' },
+      { input: '7', expected: { duration: 420, value: 420 }, expectedShown: '07:00' },
+      { input: '0', expected: { duration: 420, value: 420 }, expectedShown: '07:00' },
+      { input: '+1:30:00', expected: { duration: 420, value: 5820 }, expectedShown: '1:37:00' },
     ];
 
-    changes.forEach(({ input, expectedDuration, expectedShown }) => {
+    changes.forEach(({ input, expected, expectedShown }) => {
       editTime(bar, input);
-      expect(timerOf(bar.store)).toMatchObject({ duration: expectedDuration, value: expectedDuration });
+      expect(timerOf(bar.store)).toMatchObject(expected);
       expect(shown(bar)).toBe(expectedShown);
     });
+  });
+
+  it('adds time to a paused timer and still resets to the time it was set up with', () => {
+    const { app } = createInMemoryApp();
+    const bar = openBar(app, 'map');
+    playPause(bar);
+    act(() => { vi.advanceTimersByTime(100_000); });
+    playPause(bar);
+    expect(shown(bar)).toBe('03:20');
+    editTime(bar, '+1:00');
+    expect(shown(bar)).toBe('04:20');
+    reset(bar);
+    expect(timerOf(bar.store)).toMatchObject({ duration: 300, value: 300 });
+    expect(shown(bar)).toBe('05:00');
   });
 
   it('keeps the time on input it cannot read or a change past zero', () => {

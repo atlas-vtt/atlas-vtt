@@ -154,9 +154,10 @@ export function TimerWidgetDisplay({
     if (save && inputRef.current) {
       const parsed = parseTimeInput(inputRef.current.value);
       const next = parsed?.relative ? (currentTimer()?.value ?? duration) + parsed.seconds : parsed?.seconds;
-      // A timer needs time left: a change that would run it to zero or below is refused
+      // A timer needs time left: a change that would run it to zero or below is refused.
+      // A relative change is to the time left only, so Reset still goes back to the duration the timer was set up with.
       if (next !== undefined && next > 0) {
-        store.getState().updateWidget(widget.id, { duration: next });
+        if (!parsed?.relative) store.getState().updateWidget(widget.id, { duration: next });
         store.getState().setTimerState(widget.id, { value: next });
       }
     }
