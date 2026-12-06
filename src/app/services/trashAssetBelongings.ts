@@ -3,7 +3,7 @@ import type { Asset, AssetService, MapAsset } from './AssetService';
 import { belongingsOf, tokenArtwork, trashedOnDelete, type Belonging } from './assetBelongings';
 import { CollectionReferenceCollector, mapPathInRecord } from './collectionBundle/collectionReferences';
 import { trashMapMemories } from '../campaigns/exploredFolders';
-import { encounterThumbnailPath } from '../encounters/encounterThumbnailFile';
+import { thumbnailNamedByAnother } from '../encounters/encounterThumbnailFile';
 import { trashSceneSnapshots } from '../snapshots/sceneSnapshotFolders';
 import { trashVaultItem } from '../utils/trashVaultItem';
 import { assetFilePath } from './vault-sync/assetFiles';
@@ -38,8 +38,7 @@ async function sharedFilesInUse(app: App, assetService: AssetService, asset: Ass
   if (!belongings.some((file) => file.shared)) return () => false;
   if (asset.type === 'map') return mapFilesInUse(app, assetService, asset, others);
   if (asset.type !== 'encounter') return () => false;
-  const thumbnail = encounterThumbnailPath(asset.thumbnailUrl);
-  const copied = others.some((other) => other.id !== asset.id && other.type === 'encounter' && encounterThumbnailPath(other.thumbnailUrl) === thumbnail);
+  const copied = thumbnailNamedByAnother(asset, others);
   return () => copied;
 }
 
