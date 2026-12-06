@@ -8,6 +8,7 @@ import { getDataFilePath } from '../../src/app/utils/dataFileMigration';
 import { copySelection, cutSelection, duplicateSelection, pasteClipboard } from '../../src/app/clipboard/mapClipboardActions';
 import type { GridState } from '../../src/app/types/gridTypes';
 import type { TokenEntity } from '../../src/app/types';
+import type { SceneLevel } from '../../src/app/types/sceneLevelTypes';
 
 const SQUARE: GridState = { enabled: true, type: 'square', size: 50, offsetX: 0, offsetY: 0, opacity: 1 };
 const HEX: GridState = { enabled: true, type: 'hex-vertical', size: 60, offsetX: 0, offsetY: 0, opacity: 1 };
@@ -244,10 +245,9 @@ describe('map copy, paste and duplicate', () => {
   });
 });
 
-
 describe('map clipboard lights', () => {
   function addLight(store: ReturnType<typeof createStore>['store'], x: number, y: number): string {
-    return store.getState().addLight({ x, y, rotation: 35, hidden: true, activeBelowAmbient: 0.4,
+    return store.getState().addObject('lights', { x, y, rotation: 35, hidden: true, activeBelowAmbient: 0.4,
       emission: { bright: 15, dim: 35, color: '#ffbb66', intensity: 0.8, animation: 'torch', kind: 'torch' },
       area: [{ x: x - 10, y: y - 10 }, { x: x + 10, y: y - 10 }, { x: x + 10, y: y + 10 }, { x: x - 10, y: y + 10 }] });
   }
@@ -285,5 +285,30 @@ describe('map clipboard lights', () => {
     const copies = await pasteClipboard(store, { x: 125, y: 125 });
     expect(copies).toHaveLength(1);
     expect(store.getState().objects.lights[copies[0]!]!.x).toBe(125);
+  });
+  it('pastes only the lights with the lighting tool, whose walls keep their own selection', async () => {
+    const { store } = createStore(NO_GRID);
+    const light = addLight(store, 25, 25);
+    const goblin = addGoblin(store, 75, 75);
+    store.getState().setSelection([light, goblin]);
+    expect(await copySelection(store)).toBe(true);
+    store.setState({ activeTool: 'wall' });
+    const copies = await pasteClipboard(store, { x: 300, y: 300 });
+    expect(copies).toHaveLength(1);
+    expect(store.getState().objects.lights[copies[0]!]).toBeDefined();
+    expect(Object.keys(store.getState().objects.tokens)).toEqual([goblin]);
+  });
+  it('lays a pasted light on the level the view shows', async () => {
+    const { store } = createStore(NO_GRID);
+    const light = addLight(store, 25, 25);
+    const levels: SceneLevel[] = [
+      { id: 'ground', name: 'Ground', elevation: { bottom: 0, top: 10 }, background: null },
+      { id: 'cellar', name: 'Cellar', elevation: { bottom: -10, top: 0 }, background: null },
+    ];
+    store.setState({ levels, viewedLevel: 'cellar' });
+    store.getState().setSelection([light]);
+    expect(await copySelection(store)).toBe(true);
+    const copies = await pasteClipboard(store, { x: 125, y: 125 });
+    expect(store.getState().objects.lights[copies[0]!]!.levels).toEqual(['cellar']);
   });
 });

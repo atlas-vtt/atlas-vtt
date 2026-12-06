@@ -31,7 +31,7 @@ export interface Setup {
   torch: string;
   tool: { active: boolean; moves: boolean };
   select: ReturnType<typeof vi.fn>;
-  press: (x: number, y: number, keys?: { ctrl?: boolean; blocked?: boolean }) => boolean;
+  press: (x: number, y: number, keys?: { ctrl?: boolean; shift?: boolean; blocked?: boolean }) => boolean;
   move: (x: number, y: number, alt?: boolean) => void;
   up: () => void;
   steps: () => number;
@@ -69,7 +69,7 @@ export function setup(doc: Document = document): Setup {
   };
   return {
     store, lights, markers, rings, canvas, torch, tool, select,
-    press: (x, y, keys = {}) => lights.pointerDown({ x, y }, { global: { x, y }, ctrlKey: !!keys.ctrl, metaKey: false } as never, keys.blocked),
+    press: (x, y, keys = {}) => lights.pointerDown({ x, y }, { global: { x, y }, ctrlKey: !!keys.ctrl, metaKey: false, shiftKey: !!keys.shift } as never, keys.blocked),
     move: (x, y, alt = false) => { viewport.emit('pointermove', { global: { x, y }, altKey: alt } as never); },
     up: () => { viewport.emit('pointerup', {} as never); },
     steps: () => history.getState().pastStates.length,

@@ -16,16 +16,21 @@ import { withoutOffMap } from '../tokens/offMap';
 
 type ClipboardStore = Pick<StoreApi<ViewAtlasState>, 'getState'>;
 
-/** Players never edit the map; the wall tool's selected lights are copied through its own selection. */
-function canEditMapObjects(state: ViewAtlasState, content?: MapObjectContent): boolean {
-  if (state.isPlayerView) return false;
-  if (state.activeTool !== 'wall') return true;
-  return state.selectedIds.some((id) => !!levelObjects(state).lights[id]) || (content?.lights?.length ?? 0) > 0;
+/** Players never edit the map. */
+function canEditMapObjects(state: ViewAtlasState): boolean {
+  return !state.isPlayerView;
+}
+
+/** What the tool in hand takes of copied objects: the lighting tool, whose walls keep a selection of their own, only the lights. */
+function forTool(state: ViewAtlasState, content: MapObjectContent): MapObjectContent {
+  if (state.activeTool !== 'wall') return content;
+  return { tokens: [], drawings: [], texts: [], pins: [], levelLinks: [], lights: content.lights ?? [] };
 }
 
 /**
- * Ids that copy, cut and duplicate act on: in the stairs tool the stairs whose popover is open, which
- * is how it selects them; never a combatant beside the map, which a cut would delete unseen.
+ * Ids that copy, cut and duplicate act on: in the lighting tool the selected lights, in the stairs tool
+ * the stairs whose popover is open, which is how it selects them; never a combatant beside the map,
+ * which a cut would delete unseen.
  */
 function editableSelection(state: ViewAtlasState): string[] {
   if (!canEditMapObjects(state)) return [];
@@ -78,8 +83,9 @@ export async function cutSelection(store: ClipboardStore): Promise<boolean> {
 export async function pasteClipboard(store: ClipboardStore, target: Point): Promise<string[]> {
   const copied = await readMapClipboard();
   const state = store.getState();
-  if (!copied || !canEditMapObjects(state, copied)) return [];
-  const content = { ...copied, pins: copied.pins.filter((pin) => mayLinkFromScene(state.mapPath, pin.notePath)) };
+  if (!copied || !canEditMapObjects(state)) return [];
+  const usable = forTool(state, copied);
+  const content = { ...usable, pins: usable.pins.filter((pin) => mayLinkFromScene(state.mapPath, pin.notePath)) };
   if (countMapObjects(content) === 0) return [];
   const placed = placeMapObjects(content, pasteOffset(content, target, state.grid), state.grid, levelObjects(state));
   tellStairsLeftOut(state, placed);

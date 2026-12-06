@@ -17,6 +17,18 @@ describe('a press on a light marker', () => {
     expect(select).toHaveBeenCalledWith(torch, false);
   });
 
+  it('adds the light to the selection with Shift or Select more, as tokens are, without opening its popover', () => {
+    const { store, torch, press, up, select } = setup();
+    press(400, 300, { shift: true });
+    up();
+    expect(select).toHaveBeenLastCalledWith(torch, true);
+    store.setState({ selectMore: true });
+    press(400, 300);
+    up();
+    expect(select).toHaveBeenLastCalledWith(torch, true);
+    expect(store.getState().lightPopover).toBeNull();
+  });
+
   it('still counts as a click when the pointer wobbles less than the threshold', () => {
     const { store, torch, press, move, up } = setup();
     press(400, 300);
