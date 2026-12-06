@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ViewAtlasStore } from '../../../src/app/storeFactory';
+import type { SceneLevel } from '../../../src/app/types/sceneLevelTypes';
 import { openStore } from '../../helpers/historyScenes';
 
 vi.mock('../../../src/app/services/ServiceManager', () => ({ ServiceManager: class {} }));
@@ -37,6 +38,24 @@ describe('the token half of the companion API', () => {
     const listed = createTokenAccess(app).list();
     expect(listed.map((each) => each.id).sort()).toEqual([...ids].sort());
     expect(listed.find((each) => each.id === ids[0])).toMatchObject({ x: 10, y: 20 });
+  });
+
+  it('lists and moves only the tokens the GM sees: on the level shown, none kept beside the map', () => {
+    const { store, ids } = sceneWithTokens();
+    const [shown, upstairs] = ids as [string, string];
+    const [beside] = store.getState().addTokens([{ x: 50, y: 60, imagePath: 'art/c.png' }]) as [string];
+    const level = (id: string): SceneLevel => ({ id, name: id, elevation: { bottom: 0, top: 10 }, background: null });
+    const { objects } = store.getState();
+    store.setState({
+      levels: [level('ground'), level('upper')],
+      viewedLevel: 'ground',
+      objects: { ...objects, tokens: { ...objects.tokens, [upstairs]: { ...objects.tokens[upstairs]!, level: 'upper' }, [beside]: { ...objects.tokens[beside]!, offMap: true } } },
+    });
+
+    expect(listMapTokens(app).map((each) => each.id)).toEqual([shown]);
+    placeTokens(app, [{ id: upstairs, x: 1, y: 1 }, { id: beside, x: 2, y: 2 }]);
+    expect(store.getState().objects.tokens[upstairs]).toMatchObject({ x: 30, y: 40 });
+    expect(store.getState().objects.tokens[beside]).toMatchObject({ x: 50, y: 60 });
   });
 
   it('has nothing to list when the GM has no map in front', () => {

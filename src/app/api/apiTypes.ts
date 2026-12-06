@@ -56,13 +56,13 @@ export interface AtlasApi {
   readonly tokens: {
     /** Draws `overlay` over every token on the map, in the player window too. */
     readonly addOverlay: (overlay: TokenOverlay) => Remove;
-    /** The tokens of the map the GM has in front; empty where no map is open. */
+    /** The tokens the GM sees on the map in front: on the level shown, none kept beside the map; empty where no map is open. */
     readonly list: () => readonly TokenHandle[];
     /** World pixels one grid cell spans, so a companion can work in cells; null without a map. */
     readonly cellSize: () => number | null;
     /** Calls `listener` whenever that map changes, including which map it is. */
     readonly onChange: (listener: () => void) => Remove;
-    /** Moves tokens together, so several that moved at once arrive at once. */
+    /** Moves tokens together, so several that moved at once arrive at once; a token `tokens` does not list stays where it is. */
     readonly place: (moves: readonly TokenMove[], options?: PlaceOptions) => void;
   };
 }

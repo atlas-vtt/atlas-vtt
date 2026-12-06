@@ -1,7 +1,9 @@
 import type { App } from 'obsidian';
 import { remoteMapView } from '../soundRemote/remoteMapView';
+import { levelObjects } from '../levels/levelObjects';
 import type { ViewAtlasStore } from '../storeFactory';
 import { runHistoryTransaction, runUntracked } from '../stores/history';
+import { mapTokens } from '../tokens/offMap';
 import type { TokenEntity } from '../types';
 import type { PlaceOptions, Remove, TokenHandle, TokenMove } from './apiTypes';
 
@@ -20,10 +22,14 @@ function nameOf(token: TokenEntity): string {
   return token.name || token.statblockName || '';
 }
 
+/** The tokens the GM sees: on the level shown, and not kept beside the map, where a position means nothing. */
+function shownTokens(store: ViewAtlasStore): Readonly<Record<string, TokenEntity>> {
+  return mapTokens(levelObjects(store.getState()));
+}
+
 function handlesOf(store: ViewAtlasStore | null): readonly TokenHandle[] {
   if (!store) return [];
-  const { tokens } = store.getState().objects;
-  return Object.values(tokens).map((token) => Object.freeze({
+  return Object.values(shownTokens(store)).map((token) => Object.freeze({
     id: token.id,
     name: nameOf(token),
     x: token.x,
@@ -33,12 +39,12 @@ function handlesOf(store: ViewAtlasStore | null): readonly TokenHandle[] {
 
 /**
  * A move a companion asked for, with anything unusable left out: an id the map
- * does not hold, or a coordinate that is not a finite number. A companion
+ * does not show, or a coordinate that is not a finite number. A companion
  * reading positions off hardware can produce either while it is starting up or
  * losing sight of something, and neither should reach the store.
  */
 function usableMoves(store: ViewAtlasStore, moves: readonly TokenMove[]): { id: string; x: number; y: number }[] {
-  const { tokens } = store.getState().objects;
+  const tokens = shownTokens(store);
   const out: { id: string; x: number; y: number }[] = [];
   for (const move of moves) {
     if (!tokens[move.id]) continue;
