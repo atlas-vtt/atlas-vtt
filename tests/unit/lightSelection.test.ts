@@ -36,6 +36,13 @@ describe('the selection of placed lights', () => {
     expect(store.getState().selectedIds).toEqual([torch]);
   });
 
+  it('keeps the selection on a plain press on a light that is already selected, so its popover edits them all', () => {
+    const { store, walls, torch, lamp, goblin } = setup();
+    store.getState().setSelection([goblin, torch, lamp]);
+    walls.selectLight(lamp, false);
+    expect(store.getState().selectedIds).toEqual([goblin, torch, lamp]);
+  });
+
   it('shows on the markers whatever selects the lights, and only when it changed', () => {
     const { store, walls, shown, torch, lamp, goblin } = setup();
     store.getState().setSelection([torch, goblin]);

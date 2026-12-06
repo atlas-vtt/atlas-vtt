@@ -7,6 +7,7 @@ export const light: Translation = {
   'light.turnOn': 'Включить',
   'light.turnOff': 'Выключить',
   'light.popover': 'Свет',
+  'light.count': { one: '{count} источник света', few: '{count} источника света', many: '{count} источников света', other: '{count} источника света' },
   'light.shines': 'Светит',
   'light.schedule.always': 'Всегда',
   'light.schedule.dusk': 'В сумерки',

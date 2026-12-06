@@ -21,6 +21,8 @@ import { LightEmissionFields } from './LightEmissionFields';
 import { useGestureTransactions } from './useGestureTransactions';
 import { useLightPopoverPosition } from './useLightPopoverPosition';
 import { levelObjects } from '../../levels/levelObjects';
+import { lightEditTargets } from '../../lighting/lightSelection';
+import { lightEdits } from './lightEdits';
 import { t } from '../../i18n';
 
 /** Keys the popover's controls use themselves; they must not reach the map's shortcuts (Tab, Space, arrows). */
@@ -29,7 +31,8 @@ const OWN_KEYS = new Set([' ', 'Enter', 'Tab', 'ArrowLeft', 'ArrowRight', 'Arrow
 /**
  * The popover of the light the GM edits (store `lightPopover`), beside its marker on the map.
  * One popover: opening another light moves it there. The canvas draws that light's range rings
- * from the same store field (`LightRangeRings`).
+ * from the same store field (`LightRangeRings`). Opened on one of several selected lights, it
+ * shows that light's values and edits them all (`lightEdits`).
  */
 export function LightPopoverHost(): React.ReactElement {
   const lightId = useAtlasStore((state) => state.lightPopover);
@@ -49,6 +52,7 @@ function LightPopover({ lightId }: { lightId: string }): React.ReactElement | nu
   const unitDistance = useAtlasStore((state) => mapMeasurementSettings(rules, state).unitDistance);
   const maxRange = useAtlasStore((state) => maxLightRange(unitScaleOf({ unitDistance }, state.grid)));
   const current = useAtlasStore((state) => readLight(levelObjects(state).lights[lightId]));
+  const count = useAtlasStore((state) => lightEditTargets(state, lightId).length);
   // While it leaves, the popover still shows the light it had, also when that light was deleted.
   const shown = useRef(current);
   if (current) shown.current = current;
@@ -64,9 +68,11 @@ function LightPopover({ lightId }: { lightId: string }): React.ReactElement | nu
 
   if (!light) return null;
   const emission = light.emission;
+  const edits = lightEdits(store, light.id);
   const update = (next: LightEmission): void => {
-    if (next !== emission) store.getState().patchObject('lights', light.id, { emission: next });
+    if (next !== emission) edits.emission(emission, next);
   };
+  const heading = count > 1 ? t('light.count', { count }) : null;
   const close = (): void => store.getState().closeLightPopover();
 
   return (
@@ -78,7 +84,7 @@ function LightPopover({ lightId }: { lightId: string }): React.ReactElement | nu
       animate="visible"
       exit="exit"
       role="dialog"
-      aria-label={t('light.popover')}
+      aria-label={heading ?? t('light.popover')}
       tabIndex={-1}
       inert={!present}
       onKeyDown={(event) => {
@@ -91,6 +97,7 @@ function LightPopover({ lightId }: { lightId: string }): React.ReactElement | nu
         }
       }}
     >
+      {heading && <span className="atlas-light-popover__heading">{heading}</span>}
       <LightEmissionFields
         emission={emission}
         onChange={update}
@@ -99,19 +106,19 @@ function LightPopover({ lightId }: { lightId: string }): React.ReactElement | nu
         unitDistance={unitDistance}
         maxRange={maxRange}
         surface={!!light.area}
-        more={<ShinesRow light={light} onChange={(activeBelowAmbient) => store.getState().patchObject('lights', light.id, { activeBelowAmbient })} />}
+        more={<ShinesRow light={light} onChange={(activeBelowAmbient) => edits.set({ activeBelowAmbient })} />}
         onBeamCommit={makeWay}
-        direction={{ degrees: light.rotation ?? 0, onChange: (rotation) => store.getState().patchObject('lights', light.id, { rotation }) }}
+        direction={{ degrees: light.rotation ?? 0, onChange: (rotation) => edits.set({ rotation }) }}
         onSliderPointerDown={onSliderPointerDown}
         onPickStart={beginPick}
         onPickEnd={endPick}
       />
       <div className="atlas-light-popover__section atlas-light-popover__actions">
-        <Button variant="ghost" size="sm" onClick={() => store.getState().patchObject('lights', light.id, { hidden: !light.hidden })}>
+        <Button variant="ghost" size="sm" onClick={() => edits.set({ hidden: !light.hidden })}>
           {light.hidden ? <Lightbulb /> : <LightbulbOff />}
           <span>{light.hidden ? t('light.turnOn') : t('light.turnOff')}</span>
         </Button>
-        <Button variant="ghost" size="sm" className="atlas-light-popover__delete" onClick={() => store.getState().removeObjects([light.id])}>
+        <Button variant="ghost" size="sm" className="atlas-light-popover__delete" onClick={edits.remove}>
           <Trash2 />
           <span>{t('common.delete')}</span>
         </Button>
