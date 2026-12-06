@@ -27,6 +27,7 @@ import { followPresentedScene } from './services/PlayerWindowPresenter';
 import type { TableMode } from './tableMode/TableMode';
 import { viewTableMode } from './tableMode/viewTableMode';
 import { isRecord } from './utils/guards';
+import { createMapHotkeyScope } from './keyboard/mapHotkeyScope';
 
 export { ATLAS_VIEW_TYPE };
 
@@ -104,6 +105,7 @@ export class AtlasView extends FileView {
 
     // Create unique view ID
     this.viewId = `view-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
+    this.scope = createMapHotkeyScope(this.app, this.viewId);
 
     // Create isolated store for this view with plugin reference for collection service
     // Pass isPlayerView flag during store creation to ensure it's set from the start
