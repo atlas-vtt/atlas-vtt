@@ -192,7 +192,7 @@ export default class AtlasVTTPlugin extends Plugin {
     // A tablet's keyboard rises over the window: what is placed and typed into stays in the part still seen.
     registerKeyboardViewport(this);
     // Before notes render at startup: the dice in their text roll with Atlas.
-    registerNoteDiceRolling(this);
+    const noteRolls = registerNoteDiceRolling(this);
     // Record errors from the very start so startup problems can be reported too.
     const errorLog = new AtlasErrorLog();
     this.register(errorLog.attach());
@@ -267,9 +267,9 @@ export default class AtlasVTTPlugin extends Plugin {
       throw error;
     }
     // Before the first await, so notes restored at startup draw their statblock fence.
-    registerStatblockFence(this, (path) => { editInStatblockPane(this.app, path, { collectionId: null, from: 'note' }); });
+    registerStatblockFence(this, { onEdit: (path) => { editInStatblockPane(this.app, path, { collectionId: null, from: 'note' }); }, rolls: noteRolls });
     // A native statblock note is frontmatter alone: its link preview shows its card.
-    registerStatblockLinkPreview(this);
+    registerStatblockLinkPreview(this, noteRolls);
     // Statblock edits reach their notes before a window closes or Obsidian quits.
     registerNoteWriterFlush(this);
     // A template's note moves and goes with its template file.

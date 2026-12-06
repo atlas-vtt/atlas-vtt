@@ -7,7 +7,7 @@
  */
 import { MarkdownRenderChild, type App, type MarkdownPostProcessor, type Plugin } from 'obsidian';
 import { attachDiceRolling } from '../services/statblockDiceLinks';
-import { rollStatblockDice } from '../services/statblockRolls';
+import { rollStatblockDice, type OffMapRolls } from '../services/statblockRolls';
 import { editorDiceExtension } from './editorDice';
 import { linkNoteDice, STATBLOCK_SURFACES } from './noteDiceLinks';
 import { NoteDiceDisplays } from './NoteDiceDisplays';
@@ -51,7 +51,8 @@ export function noteDiceProcessor(dice: NoteDice): MarkdownPostProcessor {
   };
 }
 
-export function registerNoteDiceRolling(plugin: Plugin): void {
+/** Makes the dice in notes roll with Atlas; returns the rolls of the notes in a window, for the statblocks drawn in them. */
+export function registerNoteDiceRolling(plugin: Plugin): (doc: Document) => OffMapRolls {
   const displays = new NoteDiceDisplays(plugin.app);
   const menus = new NoteDiceMenus();
   plugin.registerMarkdownPostProcessor(noteDiceProcessor({ app: plugin.app, displays, menus }));
@@ -62,4 +63,5 @@ export function registerNoteDiceRolling(plugin: Plugin): void {
     menus.destroy();
     displays.destroy();
   });
+  return (doc) => displays.rollsIn(doc);
 }
