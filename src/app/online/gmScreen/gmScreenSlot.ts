@@ -40,21 +40,23 @@ export function showingGmScreenControl(): () => void {
 /** Whether a DM screen shows the control now. */
 export const gmScreenControlShown = (): boolean => controls > 0;
 
-let panelAsked = false;
+/** The stores of the map views whose DM screen's control is asked to open its panel. */
+const panelsAsked = new WeakSet<object>();
 const panelListeners = new Set<() => void>();
 
-/** Asks the DM screen's control to open its panel: at once where one shows, else as soon as the next one shows. */
-export function askForGmScreenPanel(): void {
-  panelAsked = true;
+/**
+ * Asks the control on the DM screen of the map view whose store is `viewStore` to open its panel: at once where
+ * it shows, else as soon as it shows. Another view's DM screen, open or not, is not asked.
+ */
+export function askForGmScreenPanel(viewStore: object): void {
+  panelsAsked.add(viewStore);
   for (const listener of [...panelListeners]) listener();
 }
 
-/** Calls `open` once for each ask (`askForGmScreenPanel`), one made before this call included; returns what stops it. */
-export function onGmScreenPanelAsked(open: () => void): () => void {
+/** Calls `open` once for each ask for the panel of `viewStore`'s view, one made before this call included; returns what stops it. */
+export function onGmScreenPanelAsked(viewStore: object, open: () => void): () => void {
   const answer = (): void => {
-    if (!panelAsked) return;
-    panelAsked = false;
-    open();
+    if (panelsAsked.delete(viewStore)) open();
   };
   panelListeners.add(answer);
   answer();

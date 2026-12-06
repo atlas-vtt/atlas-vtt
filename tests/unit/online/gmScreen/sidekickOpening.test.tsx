@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { MotionGlobalConfig } from 'framer-motion';
-import { act, cleanup, screen } from '@testing-library/react';
+import { act, cleanup, screen, within } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setGmScreenHost } from '../../../../src/app/online/gmScreen/gmScreenSlot.ts';
 import { openSidekick, sidekickAvailable } from '../../../../src/app/online/gmScreen/openSidekick.ts';
@@ -41,18 +41,29 @@ describe('opening Sidekick from outside the DM screen', () => {
     const store = mapStore();
     openSidekick(store);
     expect(store.getState().isDMScreenOpen).toBe(true);
-    await shown();
+    await shown(undefined, store);
     expect(panelShown()).toBe(true);
   });
 
   it('shows the panel of a DM screen that is open already, and only once for each time it is asked', async () => {
-    await shown();
+    const store = mapStore();
+    await shown(undefined, store);
     expect(panelShown()).toBe(false);
-    act(() => openSidekick(mapStore()));
+    act(() => openSidekick(store));
     expect(panelShown()).toBe(true);
     cleanup();
-    await shown();
+    await shown(undefined, store);
     expect(panelShown(), 'a DM screen opened later shows its control closed').toBe(false);
+  });
+
+  it('shows the panel on the DM screen of the map it was opened for, not on another map\'s open one', async () => {
+    const [here, there] = [mapStore(), mapStore()];
+    const [hereScreen, thereScreen] = [document.body.appendChild(document.createElement('div')), document.body.appendChild(document.createElement('div'))];
+    await shown(thereScreen, there);
+    act(() => openSidekick(here));
+    await shown(hereScreen, here);
+    expect(within(hereScreen).queryByRole('dialog', { name: 'Sidekick' })).not.toBeNull();
+    expect(within(thereScreen).queryByRole('dialog', { name: 'Sidekick' })).toBeNull();
   });
 
   it('is an entry of Atlas\'s palette that opens it and closes the palette', () => {

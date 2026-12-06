@@ -14,6 +14,7 @@ const pointer = vi.hoisted(() => ({ coarse: false }));
 vi.mock('../../src/app/platform/useCoarsePointer', () => ({ useCoarsePointer: () => pointer.coarse }));
 vi.mock('../../src/app/react/ViewStoreContext', () => ({
   useAtlasStore: (selector: (value: typeof state) => unknown) => selector(state),
+  useViewStoreHook: () => state,
 }));
 
 import DMScreen from '../../src/app/react/components/DMScreen';

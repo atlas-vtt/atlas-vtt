@@ -10,6 +10,6 @@ export const sidekickAvailable = (): boolean => gmScreenHost() !== null;
 
 /** Opens the DM screen of the map whose store this is, with Sidekick's panel shown. */
 export function openSidekick(store: DMScreenStore): void {
-  askForGmScreenPanel();
+  askForGmScreenPanel(store);
   store.getState().setDMScreenOpen(true);
 }

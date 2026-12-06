@@ -16,7 +16,10 @@ const NAME = t('gmScreen.name');
  * control's status dot (green while it runs, grey while not), and its panel, which lists the devices. A device that
  * asks to join opens the panel, as do the Open Sidekick commands. Shown only while online play is loaded.
  */
-export function GmScreenControl(): React.JSX.Element | null {
+export function GmScreenControl({ viewStore }: {
+  /** The store of the map view whose DM screen shows the control: the Open Sidekick commands ask by it. */
+  viewStore: object;
+}): React.JSX.Element | null {
   const handle = useGmScreen();
   const button = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -27,7 +30,7 @@ export function GmScreenControl(): React.JSX.Element | null {
   // While it shows, a knock needs no notice: the panel opens itself.
   useEffect(() => showingGmScreenControl(), []);
   // The Open Sidekick commands open the DM screen and ask for the panel (`openSidekick`).
-  useEffect(() => onGmScreenPanelAsked(() => setOpen(true)), []);
+  useEffect(() => onGmScreenPanelAsked(viewStore, () => setOpen(true)), [viewStore]);
   if (knock !== asked) {
     setAsked(knock);
     if (knock !== null) setOpen(true);
