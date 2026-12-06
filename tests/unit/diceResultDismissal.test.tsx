@@ -11,9 +11,9 @@ const roll: DiceRollResult = {
   rolls: [{ die: 'd20', value: 17, max: 20 }],
 };
 
-function showCard(lingerMs: number): { card: HTMLElement; onDismiss: ReturnType<typeof vi.fn> } {
+function showCard(lingerMs?: number): { card: HTMLElement; onDismiss: ReturnType<typeof vi.fn> } {
   const onDismiss = vi.fn();
-  const { container } = render(<DiceToast result={roll} phase="visible" lingerMs={lingerMs} onDismiss={onDismiss} useAvatar={() => null} />);
+  const { container } = render(<DiceToast result={roll} phase="visible" {...(lingerMs !== undefined && { lingerMs })} onDismiss={onDismiss} useAvatar={() => null} />);
   const card = container.querySelector<HTMLElement>('.atlas-dice-toast');
   if (!card) throw new Error('no card');
   return { card, onDismiss };
@@ -33,6 +33,14 @@ describe('a landed roll as a card', () => {
   it('leaves on its own after 4 s with Fast dice', () => {
     const { onDismiss } = showCard(rollLingerMs('fast'));
     wait(3999);
+    expect(onDismiss).not.toHaveBeenCalled();
+    wait(1);
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it('stands 10 s when its caller names no time', () => {
+    const { onDismiss } = showCard();
+    wait(9999);
     expect(onDismiss).not.toHaveBeenCalled();
     wait(1);
     expect(onDismiss).toHaveBeenCalledTimes(1);

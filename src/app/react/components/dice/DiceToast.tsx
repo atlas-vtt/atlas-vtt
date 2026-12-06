@@ -12,6 +12,7 @@ import { RollAudienceMark } from './RollAudienceMark';
 import { critText, rollName, shownFormula, withSide } from '../dice3d/diceRollText';
 import { RollDigits } from '../dice3d/RollDigits';
 import { useLingerTimer } from '../dice3d/useLingerTimer';
+import { rollLingerMs } from '../../../dice3d/diceDisplay';
 import { dismissOnSurfaceClick } from '../dice3d/dismissOnSurfaceClick';
 import { t } from '../../../i18n';
 
@@ -24,8 +25,8 @@ interface DiceToastProps {
   /** Whom the GM's roll was shown to; unset shows no mark. */
   audience?: RollAudience | undefined;
   phase: ToastPhase;
-  /** How long the card stands before it leaves on its own (`rollLingerMs`). */
-  lingerMs: number;
+  /** How long the card stands before it leaves on its own (`rollLingerMs`); unset, as long as with full dice. */
+  lingerMs?: number;
   onDismiss: () => void;
   /** Finds the portrait; called once per render. */
   useAvatar: UseDiceAvatar;
@@ -37,7 +38,7 @@ interface DiceToastProps {
  * one chip each behind Details (the dropped ones in brackets). A click on the card dismisses it,
  * except on Details, and Escape dismisses every roll.
  */
-export function DiceToast({ result, presentation, audience, phase, lingerMs, onDismiss, useAvatar }: DiceToastProps): React.ReactElement {
+export function DiceToast({ result, presentation, audience, phase, lingerMs = rollLingerMs('full'), onDismiss, useAvatar }: DiceToastProps): React.ReactElement {
   const [isExpanded, setIsExpanded] = useState(false);
   const [hovered, setHovered] = useState(false);
   const detailsId = useId();
