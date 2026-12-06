@@ -12,7 +12,7 @@ vi.mock('../../../src/app/soundRemote/remoteMapView', () => ({
   remoteMapView: () => (viewed.store ? { getStore: () => viewed.store } : null),
 }));
 
-const { createTokenAccess } = await import('../../../src/app/api/tokenAccess');
+const { createTokenAccess, releaseMapWatches } = await import('../../../src/app/api/tokenAccess');
 
 /** The workspace is only reached for its events; the map comes from `remoteMapView`. */
 const app = { workspace: { on: () => ({}), offref: () => undefined } } as never;
@@ -52,8 +52,9 @@ describe('the token half of the companion API', () => {
       objects: { ...objects, tokens: { ...objects.tokens, [upstairs]: { ...objects.tokens[upstairs]!, level: 'upper' }, [beside]: { ...objects.tokens[beside]!, offMap: true } } },
     });
 
-    expect(listMapTokens(app).map((each) => each.id)).toEqual([shown]);
-    placeTokens(app, [{ id: upstairs, x: 1, y: 1 }, { id: beside, x: 2, y: 2 }]);
+    const access = createTokenAccess(app);
+    expect(access.list().map((each) => each.id)).toEqual([shown]);
+    access.place([{ id: upstairs, x: 1, y: 1 }, { id: beside, x: 2, y: 2 }]);
     expect(store.getState().objects.tokens[upstairs]).toMatchObject({ x: 30, y: 40 });
     expect(store.getState().objects.tokens[beside]).toMatchObject({ x: 50, y: 60 });
   });
@@ -111,6 +112,22 @@ describe('the token half of the companion API', () => {
     const { store, ids } = sceneWithTokens();
     createTokenAccess(app).place([{ id: ids[0]!, x: Number.NaN, y: 5 }]);
     expect(store.getState().objects.tokens[ids[0]!]).toMatchObject({ x: 10, y: 20 });
+  });
+
+  it('stops calling a watch once Atlas unloads, and its own stop then does nothing', () => {
+    const { store, ids } = sceneWithTokens();
+    const listener = vi.fn();
+    const access = createTokenAccess(app);
+    const stop = access.onChange(listener);
+    access.place([{ id: ids[0]!, x: 1, y: 1 }]);
+    const heard = listener.mock.calls.length;
+    expect(heard).toBeGreaterThan(0);
+
+    releaseMapWatches();
+    access.place([{ id: ids[0]!, x: 2, y: 2 }]);
+    expect(listener).toHaveBeenCalledTimes(heard);
+    expect(stop).not.toThrow();
+    expect(store.getState().objects.tokens[ids[0]!]).toMatchObject({ x: 2, y: 2 });
   });
 
   it('reports the cell size so a companion can work in cells', () => {

@@ -40,7 +40,9 @@ export interface PlaceOptions {
    * True while the token is still on its way: the move is applied but not
    * recorded, so a companion feeding a position many times a second neither
    * fills the undo history nor leaves a step per frame. Place once more
-   * without it to record where the token came to rest.
+   * without it to record where the token came to rest. That one step holds
+   * only the last move: undoing it puts the token back where the last moving
+   * place left it, not where the moves began.
    */
   readonly moving?: boolean;
 }

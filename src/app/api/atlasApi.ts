@@ -1,6 +1,6 @@
 import type { App, Plugin } from 'obsidian';
 import type { AtlasApi, Remove, SettingMount, TokenOverlay } from './apiTypes';
-import { createTokenAccess } from './tokenAccess';
+import { createTokenAccess, releaseMapWatches } from './tokenAccess';
 import { API_VERSION } from './apiVersion';
 import { appearanceSettings, tokenOverlays } from './extensionPoints';
 
@@ -49,6 +49,7 @@ export function registerAtlasApi(plugin: Plugin & { api?: AtlasApi | undefined }
   const api = createAtlasApi(app, plugin.manifest.version);
   plugin.api = api;
   plugin.register(() => {
+    releaseMapWatches();
     appearanceSettings.clear();
     tokenOverlays.clear();
     plugin.api = undefined;

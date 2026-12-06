@@ -63,6 +63,8 @@ function usableMoves(store: ViewAtlasStore, moves: readonly TokenMove[]): { id: 
  * is a different one, resubscribed to. Without that a companion would go on
  * watching the map the GM left.
  */
+const watches = new Set<Remove>();
+
 function watch(app: App, listener: () => void): Remove {
   let store = storeOf(app);
   let unsubscribeStore = store?.subscribe(listener);
@@ -78,10 +80,18 @@ function watch(app: App, listener: () => void): Remove {
     app.workspace.on('active-leaf-change', resubscribe),
     app.workspace.on('layout-change', resubscribe),
   ];
-  return () => {
+  const stop = (): void => {
+    if (!watches.delete(stop)) return;
     unsubscribeStore?.();
     for (const event of events) app.workspace.offref(event);
   };
+  watches.add(stop);
+  return stop;
+}
+
+/** Ends every `map.onChange` watch, when Atlas unloads. */
+export function releaseMapWatches(): void {
+  for (const stop of [...watches]) stop();
 }
 
 /** The token half of `AtlasApi`, over the map the GM has in front. */
