@@ -52,10 +52,13 @@ export function resourceUrl(app: ObsidianApp, path: string | undefined): string 
   return file instanceof TFile ? artSrc(app, file) ?? '' : '';
 }
 
-/** An encounter's thumbnail from this vault's file of its name; a URL naming no such folder is shown as it is. */
+/**
+ * An encounter's thumbnail from this vault's file of its name. A URL that names no file of the thumbnails
+ * folder shows no picture: an imported record may name any address, and Atlas fetches no content from the web.
+ */
 function encounterThumbnailUrl(app: ObsidianApp, url: string | undefined): string {
   const path = encounterThumbnailPath(url);
-  return path ? resourceUrl(app, path) : url ?? '';
+  return path ? resourceUrl(app, path) : '';
 }
 
 function sceneThumbnailUrl(app: ObsidianApp, mapPath: string | undefined): string {
