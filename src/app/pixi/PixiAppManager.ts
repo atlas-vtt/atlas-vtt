@@ -6,7 +6,7 @@ import { destroyTree } from "./utils/destroyTree";
 import { addRendererSystemsByEntry } from "./utils/rendererSystems";
 import { forgetUniformUploadsWithContext } from "./utils/uniformUploads";
 import { forgetTextureBindingsWithContext } from "./utils/textureBindings";
-import { showNoGraphicsNotice } from './noGraphicsNotice';
+import { showNoGraphicsMessage } from './noGraphicsMessage';
 import { refitZoomRange } from './fitMapRect';
 import { MAX_ZOOM, MIN_ZOOM } from "./zoomRange";
 import { MouseDrag } from './input/MouseDrag';
@@ -42,7 +42,7 @@ export class PixiAppManager {
       return;
     }
     try {
-      await this.initRenderer();
+      await this.initRenderer(containerEl);
 
       this.app.stage.eventMode = 'static'; // Or 'passive'. 'static' means it can be an event target.
       this.app.stage.interactiveChildren = true;
@@ -105,13 +105,13 @@ export class PixiAppManager {
   /**
    * Atlas draws with WebGL alone: its grid, lights, lasers and liquids are GLSL programs, and a
    * machine without WebGL (a blocklisted driver, some virtual machines) is not one it runs on.
-   * When WebGL cannot start the user is told what to turn on, and the view is left without a map.
+   * When WebGL cannot start, the view shows what to turn on in place of the map.
    */
-  private async initRenderer(): Promise<void> {
+  private async initRenderer(containerEl: HTMLElement): Promise<void> {
     try {
       await this.app.init(this.rendererOptions());
     } catch (error) {
-      showNoGraphicsNotice();
+      showNoGraphicsMessage(containerEl);
       throw error;
     }
   }

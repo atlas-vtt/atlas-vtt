@@ -23,4 +23,5 @@ export const view: Translation = {
   'view.playerTitle': 'Vista de jugadores: {name}',
   'view.playerDefault': 'Vista de jugadores',
   'view.noGraphics': 'Atlas necesita aceleración gráfica para dibujar mapas. Activa la aceleración por hardware en los ajustes generales de Obsidian o revisa los controladores gráficos.',
+  'view.noGraphicsHelp': 'Solución de problemas gráficos',
 };
