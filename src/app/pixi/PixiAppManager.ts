@@ -118,7 +118,9 @@ export class PixiAppManager {
 
   private rendererOptions(): Partial<ApplicationOptions> {
     return {
-      preference: 'webgl',
+      // A list, not the string: PIXI takes a lone name as the first choice only and falls back to
+      // WebGPU and then its Canvas 2D renderer, which draws a broken map instead of failing here.
+      preference: ['webgl'],
       canvas: this.canvasEl,
       width: this.width,
       height: this.height,
