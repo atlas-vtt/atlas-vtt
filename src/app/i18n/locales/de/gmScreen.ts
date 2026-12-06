@@ -4,6 +4,7 @@ export const gmScreen: Translation = {
   'gmScreen.name': 'Sidekick',
   'gmScreen.intro': 'Dein Handy oder Tablet als zweiter Bildschirm: Befehlstasten, Sound und Werteblöcke. {name} läuft über Atlas Online und braucht ein kostenloses Atlas-Konto.',
   'gmScreen.start': '{name} starten',
+  'gmScreen.open': '{name} öffnen',
   'gmScreen.starting': '{name} startet…',
   'gmScreen.stop': '{name} beenden',
   'gmScreen.controlRunning': '{name} läuft',

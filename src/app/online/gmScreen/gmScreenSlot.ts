@@ -39,3 +39,24 @@ export function showingGmScreenControl(): () => void {
 
 /** Whether a DM screen shows the control now. */
 export const gmScreenControlShown = (): boolean => controls > 0;
+
+let panelAsked = false;
+const panelListeners = new Set<() => void>();
+
+/** Asks the DM screen's control to open its panel: at once where one shows, else as soon as the next one shows. */
+export function askForGmScreenPanel(): void {
+  panelAsked = true;
+  for (const listener of [...panelListeners]) listener();
+}
+
+/** Calls `open` once for each ask (`askForGmScreenPanel`), one made before this call included; returns what stops it. */
+export function onGmScreenPanelAsked(open: () => void): () => void {
+  const answer = (): void => {
+    if (!panelAsked) return;
+    panelAsked = false;
+    open();
+  };
+  panelListeners.add(answer);
+  answer();
+  return () => panelListeners.delete(answer);
+}

@@ -78,6 +78,8 @@ import { SettingsService } from '../../services/SettingsService';
 import { useDicePreviewWarmUp } from '../hooks/useDicePreviews';
 import { docsCommand } from './command-palette/docsCommand';
 import { armariumCommand } from './command-palette/armariumCommand';
+import { sidekickCommand } from './command-palette/sidekickCommand';
+import { openSidekick, sidekickAvailable } from '../../online/gmScreen/openSidekick';
 import { isSettingsPanelId, type CommandOption, type SettingsPanelId } from './command-palette/types';
 import { t, tPointer } from '../../i18n';
 import { showNotice } from '../../ui/notice';
@@ -607,6 +609,7 @@ export function CommandPalette({ isOpen, onClose, toolbarRef, onCustomizeToolbar
     ...(onCustomizeToolbar ? [customizeToolbarCommand(() => onCustomizeToolbar(choosingByKeyboard.current), onClose)] : []),
     docsCommand(() => store.getState().setDocsOpen(true), onClose),
     armariumCommand(() => store.getState().openArmarium(), onClose),
+    ...(sidekickAvailable() ? [sidekickCommand(() => openSidekick(store), onClose)] : []),
   ];
 
   // Derive rows from current state so open-menu toggles stay in sync.

@@ -3,7 +3,7 @@ import { AnimatePresence } from 'framer-motion';
 import { t } from '../../../i18n';
 import { Button } from '../../../packages/components/primitives/button';
 import { LabelTooltip } from '../../../packages/components/primitives/tooltip';
-import { showingGmScreenControl } from '../gmScreenSlot.ts';
+import { onGmScreenPanelAsked, showingGmScreenControl } from '../gmScreenSlot.ts';
 import { GmScreenPanel } from './GmScreenPanel';
 import { SidekickIcon } from './SidekickIcon';
 import { useGmScreen } from './useGmScreen';
@@ -14,7 +14,7 @@ const NAME = t('gmScreen.name');
 /**
  * The DM screen's control for Sidekick on a phone or tablet: a button that says whether it runs, by the online
  * control's status dot (green while it runs, grey while not), and its panel, which lists the devices. A device that
- * asks to join opens the panel. Shown only while online play is loaded.
+ * asks to join opens the panel, as do the Open Sidekick commands. Shown only while online play is loaded.
  */
 export function GmScreenControl(): React.JSX.Element | null {
   const handle = useGmScreen();
@@ -26,6 +26,8 @@ export function GmScreenControl(): React.JSX.Element | null {
   const [asked, setAsked] = useState<string | null>(null);
   // While it shows, a knock needs no notice: the panel opens itself.
   useEffect(() => showingGmScreenControl(), []);
+  // The Open Sidekick commands open the DM screen and ask for the panel (`openSidekick`).
+  useEffect(() => onGmScreenPanelAsked(() => setOpen(true)), []);
   if (knock !== asked) {
     setAsked(knock);
     if (knock !== null) setOpen(true);
