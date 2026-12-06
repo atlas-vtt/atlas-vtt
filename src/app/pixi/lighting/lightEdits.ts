@@ -1,4 +1,4 @@
-import { emissionChange, withEmissionChange } from '../../lighting/lightEmissionChange';
+import { emissionChange, withEmissionChange, type EmissionFields } from '../../lighting/lightEmissionChange';
 import { readLight } from '../../lighting/lightingObjects';
 import { lightEditTargets } from '../../lighting/lightSelection';
 import { levelObjects } from '../../levels/levelObjects';
@@ -9,11 +9,12 @@ import type { LightChanges, LightEmission, LightSource } from '../../types/light
 /**
  * The edits the light popover of `lightId` makes: to that light alone, or, where it is one of
  * several selected lights, to all of them (`lightEditTargets`). Each edit is one undo step, and
- * writes to the other lights only what it changed, so each keeps its own values otherwise.
+ * writes to the other lights only the fields its control set, so each keeps its own values
+ * otherwise; a preset makes them all that light.
  */
 export interface LightEdits {
-  /** The light's emission became `next`, from `before`: the others take the fields that changed. */
-  emission: (before: LightEmission, next: LightEmission) => void;
+  /** The light's emission became `next` by an edit of `fields`: the others take those fields. */
+  emission: (next: LightEmission, fields: EmissionFields) => void;
   /** Sets the same fields on every light; a light glowing from an area takes no direction. */
   set: (changes: Pick<LightChanges, 'hidden' | 'activeBelowAmbient' | 'rotation'>) => void;
   remove: () => void;
@@ -32,9 +33,10 @@ export function lightEdits(store: ViewAtlasStore, lightId: string): LightEdits {
     });
   };
   return {
-    emission: (before, next) => {
-      const change = emissionChange(before, next);
-      each((light) => ({ emission: light.id === lightId ? next : withEmissionChange(light.emission, change, !!light.area) }));
+    emission: (next, fields) => {
+      each((light) => ({
+        emission: light.id === lightId ? next : withEmissionChange(light.emission, emissionChange(light.emission, next, fields), !!light.area),
+      }));
     },
     set: (changes) => {
       each((light) => (light.area && 'rotation' in changes ? null : changes));

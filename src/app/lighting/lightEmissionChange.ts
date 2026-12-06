@@ -1,7 +1,7 @@
 import type { LightEmission } from '../types/lightingTypes';
 
 /**
- * What an edit changed of a light's emission: the fields it set, and those it took away as
+ * What an edit changes of a light's emission: the fields it sets, and those it takes away as
  * undefined. The light popover edits several selected lights with it, so each keeps the fields
  * the edit did not touch.
  */
@@ -16,18 +16,22 @@ function fieldsOf(value: EmissionChange): Array<keyof LightEmission> {
 }
 
 /**
- * The fields that differ from `before` to `after`, with their values in `after`. A range set past
- * the other pushes it along (`withEmissionValue`); that push is no change of its own, since each
- * light pushes its own range as far as it needs (`withEmissionChange`).
+ * The fields of an emission one control of the light popover sets: a colour, a range, the beam.
+ * A preset sets the whole emission (`'whole'`). A range set past the other pushes it along
+ * (`withEmissionValue`) without naming it, since each light pushes its own range as far as it
+ * needs (`withEmissionChange`).
  */
-export function emissionChange(before: LightEmission, after: LightEmission): EmissionChange {
+export type EmissionFields = readonly (keyof LightEmission)[] | 'whole';
+
+/**
+ * What an edit that set `fields` to their values in `next` changes of `current`, another light's
+ * emission: also where that light already had a value, and a field `next` does not have is taken
+ * away. The whole emission takes away every field of `current` that `next` does not have.
+ */
+export function emissionChange(current: LightEmission, next: LightEmission, fields: EmissionFields): EmissionChange {
+  const named = fields === 'whole' ? new Set([...fieldsOf(current), ...fieldsOf(next)]) : fields;
   const change: EmissionChange = {};
-  for (const field of new Set([...fieldsOf(before), ...fieldsOf(after)])) {
-    if (before[field] !== after[field]) Object.assign(change, { [field]: after[field] });
-  }
-  if (fieldsOf(change).length !== 2 || !('bright' in change) || !('dim' in change) || after.bright !== after.dim) return change;
-  if (before.dim < after.bright) return { bright: after.bright };
-  if (before.bright > after.dim) return { dim: after.dim };
+  for (const field of named) Object.assign(change, { [field]: next[field] });
   return change;
 }
 

@@ -15,7 +15,7 @@ import { useAtlasUI } from '../../react/root/AtlasUIContext';
 import { rulesLookup } from '../../services/mapRules';
 import { mapMeasurementSettings } from '../../services/mapMeasurementSettings';
 import { Select } from '../../packages/components/primitives/Select';
-import type { LightEmission, LightSource } from '../../types/lightingTypes';
+import type { LightSource } from '../../types/lightingTypes';
 import { useMapLightPresets } from '../../react/hooks/useMapLightPresets';
 import { LightEmissionFields } from './LightEmissionFields';
 import { useGestureTransactions } from './useGestureTransactions';
@@ -69,9 +69,6 @@ function LightPopover({ lightId }: { lightId: string }): React.ReactElement | nu
   if (!light) return null;
   const emission = light.emission;
   const edits = lightEdits(store, light.id);
-  const update = (next: LightEmission): void => {
-    if (next !== emission) edits.emission(emission, next);
-  };
   const heading = count > 1 ? t('light.count', { count }) : null;
   const close = (): void => store.getState().closeLightPopover();
 
@@ -100,7 +97,7 @@ function LightPopover({ lightId }: { lightId: string }): React.ReactElement | nu
       {heading && <span className="atlas-light-popover__heading">{heading}</span>}
       <LightEmissionFields
         emission={emission}
-        onChange={update}
+        onChange={edits.emission}
         presets={presets}
         unit={unitLabelFor(unitType, unitName)}
         unitDistance={unitDistance}

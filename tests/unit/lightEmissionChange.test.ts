@@ -6,19 +6,22 @@ const TORCH: LightEmission = { bright: 20, dim: 40, color: '#ff9a3c', intensity:
 const LANTERN: LightEmission = { bright: 30, dim: 60, color: '#ffd28a', intensity: 0.8, animation: 'none', kind: 'lantern', angle: 90 };
 
 describe('a change of a light\'s emission', () => {
-  it('holds only the fields that differ, and a field taken away as undefined', () => {
-    expect(emissionChange(TORCH, { ...TORCH, color: '#0000ff' })).toEqual({ color: '#0000ff' });
-    expect(emissionChange(LANTERN, { ...TORCH, angle: 90 })).toEqual({ bright: 20, dim: 40, color: '#ff9a3c', intensity: 1, animation: 'torch', kind: 'torch' });
+  it('holds the fields the control set, also where the other light already has them, and a field taken away as undefined', () => {
+    expect(emissionChange(LANTERN, { ...TORCH, color: '#0000ff' }, ['color'])).toEqual({ color: '#0000ff' });
+    expect(emissionChange(TORCH, TORCH, ['intensity'])).toEqual({ intensity: 1 });
     const { angle: _gone, ...round } = LANTERN;
-    const change = emissionChange(LANTERN, round);
+    const change = emissionChange(LANTERN, round, ['angle']);
     expect(Object.keys(change)).toEqual(['angle']);
     expect(change.angle).toBeUndefined();
   });
 
-  it('leaves out the range a typed or dragged range pushed along', () => {
-    expect(emissionChange(TORCH, { ...TORCH, bright: 50, dim: 50 })).toEqual({ bright: 50 });
-    expect(emissionChange(TORCH, { ...TORCH, bright: 10, dim: 10 })).toEqual({ dim: 10 });
-    expect(emissionChange(TORCH, { ...TORCH, bright: 30, dim: 30 })).toEqual({ bright: 30, dim: 30 });
+  it('holds the whole emission for a preset, taking away what the other light has beyond it', () => {
+    expect(withEmissionChange(LANTERN, emissionChange(LANTERN, TORCH, 'whole'))).toEqual(TORCH);
+    expect(withEmissionChange({ ...TORCH, intensity: 0.9 }, emissionChange({ ...TORCH, intensity: 0.9 }, TORCH, 'whole'))).toEqual(TORCH);
+  });
+
+  it('leaves the range a typed or dragged range pushed along to each light', () => {
+    expect(withEmissionChange(LANTERN, emissionChange(LANTERN, { ...TORCH, bright: 50, dim: 50 }, ['bright']))).toMatchObject({ bright: 50, dim: 60 });
   });
 
   it('is made on another light, which keeps every field the change does not name', () => {

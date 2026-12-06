@@ -46,6 +46,26 @@ describe('the light popover on one of several selected lights', () => {
     expect([light(), light(lantern), light(candle)].map((one) => one.emission)).toEqual(before);
   });
 
+  it('makes every selected light the preset picked, also where the light it was opened on already shares some of its values', () => {
+    const { light, lantern, candle, steps } = renderSelected();
+    const stepsBefore = steps();
+    fireEvent.click(screen.getByRole('button', { name: 'Lantern' }));
+    for (const id of [undefined, lantern, candle]) expect(light(id).emission).toEqual(genericLight('lantern'));
+    fireEvent.click(screen.getByRole('button', { name: 'Torch' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Torch' }));
+    for (const id of [undefined, lantern, candle]) expect(light(id).emission).toEqual(genericLight('torch'));
+    expect(steps()).toBe(stepsBefore + 3);
+  });
+
+  it('gives every selected light a colour the light it was opened on already has', () => {
+    const { light, lantern, candle } = renderSelected();
+    const torchColour = light().emission.color;
+    expect(torchColour).toBe('#ff9a3c');
+    fireEvent.click(screen.getByRole('button', { name: 'Torch orange' }));
+    expect(light(lantern).emission).toEqual({ ...genericLight('lantern'), color: torchColour });
+    expect(light(candle).emission).toEqual({ ...genericLight('candle'), color: torchColour });
+  });
+
   it('pushes a light\'s dim range out with a bright range typed past it, as the one light\'s fields do', () => {
     const { light, lantern, candle } = renderSelected();
     const bright = screen.getByLabelText('Bright') as HTMLInputElement;
