@@ -30,18 +30,18 @@ export interface TimerWidgetControls {
   reset: () => void;
 }
 
-/** Parse a user-entered time string (M:SS, MM:SS, H:MM:SS, or plain minutes) into seconds */
-function parseTimeInput(input: string): {relative: boolean, seconds: number} | null {
+/**
+ * Parse a user-entered time string (M:SS, MM:SS, H:MM:SS, or plain minutes) into seconds. A leading
+ * `+` or `-` makes it a change to the time left instead of a new duration.
+ */
+function parseTimeInput(input: string): { relative: boolean; seconds: number } | null {
   let trimmed = input.trim();
 
-  const relative = trimmed.startsWith('+') || trimmed.startsWith('-')
-  const multiplier = {
-    '+': 1,
-    '-': -1,
-  }[trimmed[0] ?? ''] ?? 1;
+  const sign = trimmed[0];
+  const relative = sign === '+' || sign === '-';
+  const multiplier = sign === '-' ? -1 : 1;
+  if (relative) trimmed = trimmed.slice(1).trim();
 
-  trimmed = trimmed.replace('-', '').replace('+', '');
-  
   // Try M:SS or MM:SS or H:MM:SS
   const parts = trimmed.split(':');
   if (parts.length === 2) {
@@ -153,15 +153,15 @@ export function TimerWidgetDisplay({
   const commitEdit = useCallback((save: boolean): void => {
     if (save && inputRef.current) {
       const parsed = parseTimeInput(inputRef.current.value);
-      if (parsed?.seconds !== null && parsed!.seconds != 0) {
-        const currentDuration = store.getState().widgetSettings.widgets[widget.id]?.value ?? widget.duration ?? 300;
-        const newDuration = parsed!.relative ? (currentDuration + parsed!.seconds) : parsed!.seconds;
-        store.getState().updateWidget(widget.id, { duration: newDuration });
-        store.getState().setTimerState(widget.id, { value: newDuration });
+      const next = parsed?.relative ? (currentTimer()?.value ?? duration) + parsed.seconds : parsed?.seconds;
+      // A timer needs time left: a change that would run it to zero or below is refused
+      if (next !== undefined && next > 0) {
+        store.getState().updateWidget(widget.id, { duration: next });
+        store.getState().setTimerState(widget.id, { value: next });
       }
     }
     setIsEditing(false);
-  }, [store, widget.id]);
+  }, [store, widget.id, currentTimer, duration]);
 
   // Focus input when entering edit mode
   useEffect(() => {

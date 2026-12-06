@@ -48,6 +48,14 @@ const click = (bar: Bar, index: number): void => {
   act(() => { (bar.root.querySelectorAll('.atlas-timer-btn')[index] as HTMLElement).click(); });
 };
 const playPause = (bar: Bar): void => click(bar, 0);
+const editTime = (bar: Bar, input: string): void => {
+  act(() => { (bar.root.querySelector('.atlas-timer-display') as HTMLElement).click(); });
+  const field = bar.root.querySelector('.atlas-timer-edit-input') as HTMLInputElement;
+  act(() => {
+    field.value = input;
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  });
+};
 const reset = (bar: Bar): void => click(bar, 1);
 
 /** What a hidden window does: the clock moves on while timers wait, then one late tick runs. */
@@ -105,29 +113,31 @@ describe('timer widget clock', () => {
   it('applies relative time edits to the timer duration', () => {
     const { app } = createInMemoryApp();
     const bar = openBar(app, 'map');
-    
     const changes = [
       { input: '-3', expectedDuration: 120, expectedShown: '02:00' },
       { input: '+4', expectedDuration: 360, expectedShown: '06:00' },
-      {input: '+0:30', expectedDuration: 390, expectedShown: '06:30' },
-      {input: '-1:15', expectedDuration: 315, expectedShown: '05:15' },
-      {input: '5', expectedDuration: 300, expectedShown: '05:00' },
-      {input: '0', expectedDuration: 300, expectedShown: '05:00' },
-      {input: '+1:30:00', expectedDuration: 5700, expectedShown: '1:35:00' }
-    ]
-    
-    changes.forEach(({input, expectedDuration, expectedShown}) => {
-      act(() => {
-        (bar.root.querySelector('.atlas-timer-display') as HTMLElement).click();
-      });
-      let field = bar.root.querySelector('.atlas-timer-edit-input') as HTMLInputElement;
-      act(() => {
-        field.value = input;
-        field.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true}));
-      });
-      expect(timerOf(bar.store)).toMatchObject({duration: expectedDuration, value: expectedDuration});
+      { input: '+0:30', expectedDuration: 390, expectedShown: '06:30' },
+      { input: '-1:15', expectedDuration: 315, expectedShown: '05:15' },
+      { input: '5', expectedDuration: 300, expectedShown: '05:00' },
+      { input: '0', expectedDuration: 300, expectedShown: '05:00' },
+      { input: '+1:30:00', expectedDuration: 5700, expectedShown: '1:35:00' },
+    ];
+
+    changes.forEach(({ input, expectedDuration, expectedShown }) => {
+      editTime(bar, input);
+      expect(timerOf(bar.store)).toMatchObject({ duration: expectedDuration, value: expectedDuration });
       expect(shown(bar)).toBe(expectedShown);
     });
+  });
+
+  it('keeps the time on input it cannot read or a change past zero', () => {
+    const { app } = createInMemoryApp();
+    const bar = openBar(app, 'map');
+    for (const input of ['abc', '-10', '-5:00', '1-2', '+']) {
+      editTime(bar, input);
+      expect(timerOf(bar.store)).toMatchObject({ duration: 300, value: 300 });
+      expect(shown(bar)).toBe('05:00');
+    }
   });
 
   it('runs out exactly once, also when the window was hidden past the end', () => {
