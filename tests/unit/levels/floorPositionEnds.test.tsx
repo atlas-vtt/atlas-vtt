@@ -8,6 +8,7 @@ import { startFloorPositioning } from '../../../src/app/react/components/levels/
 import { AtlasUIContext, type AtlasUIContextValue } from '../../../src/app/react/root/AtlasUIContext';
 import { ViewStoreProvider } from '../../../src/app/react/ViewStoreContext';
 import { createViewAtlasStore, type ViewAtlasStore } from '../../../src/app/storeFactory';
+import { barShown } from '../../../src/app/stores/viewSurfaces';
 import { getHistoryStore } from '../../../src/app/stores/history';
 import type { SceneLevel } from '../../../src/app/types/sceneLevelTypes';
 import { createInMemoryApp } from '../../mocks/inMemoryVault';
@@ -57,12 +58,27 @@ function pointer(target: EventTarget, type: string, clientX: number): void {
   target.dispatchEvent(event);
 }
 
+/** The floor bar on the map of `store`; returns the map. */
+function showBar(store: ViewAtlasStore, app: AtlasUIContextValue['app']): MapDouble {
+  const map = mapDouble();
+  const ui = { app, view: { viewId: 'table-view' }, pixiApp: null, renderer: map.renderer } as unknown as AtlasUIContextValue;
+  render(<AtlasUIContext.Provider value={ui}><ViewStoreProvider store={store}><FloorPositionBar /></ViewStoreProvider></AtlasUIContext.Provider>);
+  return map;
+}
+
+/** Drags on the map three cells to the right; returns whether the drag wrote anything. */
+function dragged(store: ViewAtlasStore, map: MapDouble): boolean {
+  const steps = store.temporal.getState().pastStates.length;
+  pointer(map.canvas, 'pointerdown', 0);
+  pointer(window, 'pointermove', 210);
+  pointer(window, 'pointerup', 210);
+  return store.getState().levelAlignments?.upper !== undefined || store.temporal.getState().pastStates.length !== steps;
+}
+
 describe('Position floor when Table mode begins', () => {
   it('ends: the other floor\'s ghost leaves the map, and a drag on the table moves no floor', async () => {
     const { store, app } = twoFloors();
-    const map = mapDouble();
-    const ui = { app, view: { viewId: 'table-view' }, pixiApp: null, renderer: map.renderer } as unknown as AtlasUIContextValue;
-    render(<AtlasUIContext.Provider value={ui}><ViewStoreProvider store={store}><FloorPositionBar /></ViewStoreProvider></AtlasUIContext.Provider>);
+    const map = showBar(store, app);
 
     await act(async () => { startFloorPositioning(store, 'upper'); });
     expect(map.ghost).toBe('ground');
@@ -71,11 +87,38 @@ describe('Position floor when Table mode begins', () => {
     expect(store.getState().isFloorPositioning).toBe(false);
     await waitFor(() => expect(map.ghost).toBeNull());
 
-    const steps = store.temporal.getState().pastStates.length;
-    pointer(map.canvas, 'pointerdown', 0);
-    pointer(window, 'pointermove', 210);
-    pointer(window, 'pointerup', 210);
-    expect(store.getState().levelAlignments?.upper).toBeUndefined();
-    expect(store.temporal.getState().pastStates).toHaveLength(steps);
+    expect(dragged(store, map)).toBe(false);
+  });
+});
+
+describe('Position floor and the tools: one at a time', () => {
+  it('ends when the GM picks another tool: the ghost leaves, and a drag is the new tool\'s', async () => {
+    const { store, app } = twoFloors();
+    const map = showBar(store, app);
+    await act(async () => { startFloorPositioning(store, 'upper'); });
+    expect(map.ghost).toBe('ground');
+
+    await act(async () => { store.getState().setActiveTool('draw'); });
+    expect(store.getState().isFloorPositioning).toBe(false);
+    await waitFor(() => expect(map.ghost).toBeNull());
+    expect(dragged(store, map)).toBe(false);
+  });
+
+  it('puts the tool that was armed away when it starts, so its bar does not stand beside the floor bar', () => {
+    const { store } = twoFloors();
+    store.getState().setActiveTool('draw');
+    startFloorPositioning(store, 'upper');
+    const state = store.getState();
+    expect(state.isFloorPositioning).toBe(true);
+    expect(barShown(state, 'draw')).toBe(false);
+    expect(barShown(state, 'floorPosition')).toBe(true);
+  });
+
+  it('stays while the measure key is held and let go', () => {
+    const { store } = twoFloors();
+    startFloorPositioning(store, 'upper');
+    store.getState().holdRuler();
+    store.getState().releaseRuler();
+    expect(store.getState().isFloorPositioning).toBe(true);
   });
 });
