@@ -12,10 +12,7 @@ export function linkSafeName(name: string): string {
   return name.replace(LINK_BREAKING, ' ').replace(/\s+/g, ' ').trim();
 }
 
-/**
- * The snapshot name a link's subpath (`#Before the fight`) asks for, or null
- * when it asks for none (no subpath, or a block reference `#^id`).
- */
+/** The pin a link's subpath (`#pin=<id>`) names, or null when it names none or its id does not decode. */
 export function pinIdOfSubpath(subpath: string): string | null {
   if (!subpath.startsWith('#pin=')) return null;
   const encoded = subpath.slice('#pin='.length);
@@ -28,7 +25,10 @@ export function pinIdOfSubpath(subpath: string): string | null {
   }
 }
 
-/** A snapshot name is not a pin target or a block reference. */
+/**
+ * The snapshot name a link's subpath (`#Before the fight`) asks for, or null
+ * when it asks for none (no subpath, a block reference `#^id` or a pin `#pin=<id>`).
+ */
 export function snapshotNameOfSubpath(subpath: string): string | null {
   if (!subpath.startsWith('#') || subpath.startsWith('#^') || pinIdOfSubpath(subpath) !== null) return null;
   const name = linkSafeName(subpath.slice(1));
