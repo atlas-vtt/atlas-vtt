@@ -1,13 +1,14 @@
 /**
  * The values of a card that add to rolls: each whole number a Value, Metric
  * or Labels and values block with `addsToRolls` shows, by its id (`bonusId`),
+ * a Value's pattern included ("+{level|lookup:proficiency}"),
  * with the label a roll names it by. Worked out once per card from what it
  * shows; the blocks draw their switches from it, and a roll adds the armed ones
  * as they are at that moment. Pure.
  */
 
-import { isContainerBlock, mayAddToRolls, type FieldKey, type TemplateBlock } from '../model/templateTypes';
-import { blockDisplay } from '../render/blockDisplay';
+import { isContainerBlock, mayAddToRolls, type FieldKey, type StatBlock, type TemplateBlock } from '../model/templateTypes';
+import { blockDisplay, type BlockDisplay } from '../render/blockDisplay';
 import type { SheetState } from '../render/sheetState';
 import { numericValue } from '../values/numberText';
 import { normalisePairs, pairName } from '../values/pairValues';
@@ -36,14 +37,20 @@ function numberField(key: FieldKey, sheet: SheetState): number | null {
   return key !== '' && sheet.fields.get(key)?.type === 'number' ? wholeNumber(sheet.reader(key)) : null;
 }
 
-function addBlock(block: TemplateBlock, sheet: SheetState, found: Map<string, ArmableValue>): void {
+/** The whole number a Value shows: what its pattern writes where it has one, else its number field's. */
+function statNumber(block: StatBlock, display: BlockDisplay, sheet: SheetState): number | null {
+  if (!block.pattern) return numberField(block.field, sheet);
+  return display.state === 'value' && display.text ? wholeNumber(display.text.text) : null;
+}
+
+function addBlock(block: TemplateBlock, display: BlockDisplay, sheet: SheetState, found: Map<string, ArmableValue>): void {
   const add = (id: string, label: string, value: number | null): void => {
     if (value !== null && !found.has(id)) found.set(id, { label, value });
   };
   const labelOf = (key: FieldKey): string => sheet.fields.get(key)?.label ?? key;
   switch (block.type) {
     case 'stat':
-      return add(bonusId(block.field), block.label ?? labelOf(block.field), numberField(block.field, sheet));
+      return add(bonusId(block.field), block.label ?? labelOf(block.field), statNumber(block, display, sheet));
     case 'metric':
       for (const key of block.fields) add(bonusId(key), labelOf(key), numberField(key, sheet));
       return;
@@ -63,7 +70,10 @@ export function armableValues(blocks: readonly TemplateBlock[], sheet: SheetStat
   const visit = (list: readonly TemplateBlock[]): void => {
     for (const block of list) {
       if (isContainerBlock(block)) visit(block.blocks);
-      else if (mayAddToRolls(block) && block.addsToRolls && blockDisplay(block, sheet)?.state === 'value') addBlock(block, sheet, found);
+      else if (mayAddToRolls(block) && block.addsToRolls) {
+        const display = blockDisplay(block, sheet);
+        if (display?.state === 'value') addBlock(block, display, sheet, found);
+      }
     }
   };
   visit(blocks);

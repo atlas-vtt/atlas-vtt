@@ -130,4 +130,26 @@ describe('values that add to rolls', () => {
     act(() => { survival.click(); });
     expect(rolls.at(-1)?.formula).toBe('+2[Survival]');
   });
+
+  it('add a number the block\'s pattern works out, as they add a number the field holds', () => {
+    const rolls: Array<{ formula: string; source: unknown }> = [];
+    const fields: TemplateField[] = [...FIELDS, { key: 'level', label: 'Level', type: 'number' }];
+    const worked: TemplateBlock = {
+      id: 'profpat1', type: 'stat', field: 'level', label: 'Proficiency', look: 'run-in',
+      pattern: '+{level|lookup:proficiency}', rollable: true, addsToRolls: true,
+    };
+    const template = templateOf(fields, [worked, BLOCKS[1]!], { proficiency: { 1: '2', 5: '3' } });
+    const { container } = renderSheet(template, { ...VALUES, level: 5 }, { app: fakeApp(rolls), sourcePath: 'Worked.md' });
+    const toggle = within(blockEl(container, 'profpat1')!).getByRole('switch');
+    act(() => { fireEvent.click(toggle); });
+    act(() => { attackLink(container).click(); });
+    expect(rolls.map((roll) => roll.formula)).toEqual(['+5[Attack]+3[Proficiency]']);
+  });
+
+  it('get none where the block\'s pattern writes more than a whole number', () => {
+    const fields: TemplateField[] = [...FIELDS, { key: 'level', label: 'Level', type: 'number' }];
+    const worded: TemplateBlock = { id: 'profpat2', type: 'stat', field: 'level', look: 'run-in', pattern: '{level} ft.', addsToRolls: true };
+    const { container } = renderSheet(templateOf(fields, [worded]), { level: 5 }, { app: fakeApp(), sourcePath: 'Worded.md' });
+    expect(blockEl(container, 'profpat2')!.querySelector('[role="switch"]')).toBeNull();
+  });
 });
