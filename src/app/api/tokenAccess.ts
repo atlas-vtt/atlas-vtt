@@ -47,7 +47,8 @@ function usableMoves(store: ViewAtlasStore, moves: readonly TokenMove[]): { id: 
   const tokens = shownTokens(store);
   const out: { id: string; x: number; y: number }[] = [];
   for (const move of moves) {
-    if (!tokens[move.id]) continue;
+    // An own key only: `__proto__` or `constructor` would reach the objects every object inherits from.
+    if (typeof move.id !== 'string' || !Object.hasOwn(tokens, move.id)) continue;
     if (!Number.isFinite(move.x) || !Number.isFinite(move.y)) continue;
     out.push({ id: move.id, x: move.x, y: move.y });
   }

@@ -106,6 +106,21 @@ describe('the token half of the companion API', () => {
     expect(store.getState().objects.tokens[ids[1]!]).toMatchObject({ x: 300, y: 310 });
   });
 
+  it('leaves out an id that names a property every object has, writing nothing onto them', () => {
+    const { store, ids } = sceneWithTokens();
+    try {
+      placeTokens(app, ['__proto__', 'constructor', 'toString'].map((id) => ({ id, x: 111, y: 222 })));
+      expect(({} as { x?: number }).x).toBeUndefined();
+      expect((Object as { x?: number }).x).toBeUndefined();
+      expect(store.getState().objects.tokens[ids[0]!]).toMatchObject({ x: 10, y: 20 });
+    } finally {
+      Reflect.deleteProperty(Object.prototype, 'x');
+      Reflect.deleteProperty(Object.prototype, 'y');
+      Reflect.deleteProperty(Object, 'x');
+      Reflect.deleteProperty(Object, 'y');
+    }
+  });
+
   it('leaves a token where it was when a coordinate is not a number', () => {
     // A companion reading hardware can produce these while it loses sight of
     // something; neither should reach the store.

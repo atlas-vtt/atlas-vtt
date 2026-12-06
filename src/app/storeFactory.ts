@@ -701,7 +701,7 @@ export function createViewAtlasStore(app: App, viewId: string, plugin?: AtlasVTT
               return;
             }
             positions.forEach(({id, x, y}) => {
-              const token = draft.objects.tokens[id];
+              const token = Object.hasOwn(draft.objects.tokens, id) ? draft.objects.tokens[id] : undefined;
               if (token) {
                 token.x = x;
                 token.y = y;
