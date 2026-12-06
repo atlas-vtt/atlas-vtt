@@ -23,7 +23,8 @@ export interface OpenAssetDeps {
   collectionId: string;
 }
 
-export type OpenAsset = (asset: AnyAsset, spawnCount: number, selectedIds?: readonly string[]) => Promise<void>;
+/** `shown`: the card was pressed (double-click, its button), so of a selection of scenes it is the one shown. */
+export type OpenAsset = (asset: AnyAsset, spawnCount: number, selectedIds?: readonly string[], shown?: boolean) => Promise<void>;
 
 type SceneDeps = Omit<OpenAssetDeps, 'collectionId'>;
 
@@ -48,18 +49,24 @@ export async function openScene(deps: SceneDeps, assetId: string): Promise<boole
 }
 
 /**
- * Opens several scenes as tabs behind the scene shown, which stays active; without an open map the first of them
- * opens as `openScene` does. Their map images are then built one after another, so each opens quickly later.
+ * Opens several scenes as tabs behind the scene shown, which stays active, or, given `shownId`, opens that one
+ * in front of them; without an open map that one or the first of them opens as `openScene` does. Their map
+ * images are then built one after another, so each opens quickly later.
  */
-export async function openScenes(deps: SceneDeps, assetIds: readonly string[]): Promise<void> {
-  const files = (await Promise.all(assetIds.map((id) => sceneFile(deps, id)))).filter((file): file is TFile => file !== null);
+export async function openScenes(deps: SceneDeps, assetIds: readonly string[], shownId?: string): Promise<void> {
+  const scenes = await Promise.all(assetIds.map(async (id) => ({ id, file: await sceneFile(deps, id) })));
+  const files = scenes.flatMap(({ file }) => (file ? [file] : []));
+  const shown = scenes.find(({ id }) => id === shownId)?.file ?? null;
   const [first] = files;
   if (!first) return;
   deps.onClose();
+  const open = (file: TFile): Promise<void> => deps.app.workspace.getLeaf(false).openFile(file);
   let view = await loadAtlasView(deps.app);
   if (!view) {
-    await deps.app.workspace.getLeaf(false).openFile(first);
+    await open(shown ?? first);
     view = getLoadedAtlasView(deps.app);
+  } else if (shown) {
+    await open(shown);
   }
   for (const file of view?.openInBackground(files) ?? []) {
     const background = await sceneBackground(deps.app, file.path);
@@ -93,7 +100,7 @@ export function useOpenAsset(deps: OpenAssetDeps, tab: Tab): OpenAsset {
     if (tab === 'maps' && assetService) runInBackground(MapScenes.forApp(app).read(assetService, collectionId), 'Reading the scenes of the maps');
   }, [app, assetService, collectionId, tab]);
 
-  return useStableCallback(async (asset: AnyAsset, spawnCount: number, selectedIds?: readonly string[]): Promise<void> => {
+  return useStableCallback(async (asset: AnyAsset, spawnCount: number, selectedIds?: readonly string[], shown = false): Promise<void> => {
     const spawnCtx: SpawnContext = {
       app: deps.app, view: deps.view, assetService: deps.assetService, random: diceRandom,
     };
@@ -106,8 +113,8 @@ export function useOpenAsset(deps: OpenAssetDeps, tab: Tab): OpenAsset {
         await spawnAndClose(spawnCtx, deps.onClose, (ctx) => spawnTokenAsset(ctx, asset, Math.max(1, spawnCount), placement));
         return;
       case 'scenes':
-        // A selected card opens the whole selection, behind the scene shown
-        await (selectedIds && selectedIds.length > 1 && selectedIds.includes(asset.id) ? openScenes(deps, selectedIds) : openScene(deps, asset.id));
+        // A selected card opens the whole selection: behind the scene shown, or, pressed, with that card's scene in front
+        await (selectedIds && selectedIds.length > 1 && selectedIds.includes(asset.id) ? openScenes(deps, selectedIds, shown ? asset.id : undefined) : openScene(deps, asset.id));
         return;
       case 'encounters':
         await spawnAndClose(spawnCtx, deps.onClose, (ctx) => spawnEncounterTokens(ctx, asset, placement));

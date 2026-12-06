@@ -162,7 +162,7 @@ export const AssetCard = memo(function AssetCard({
   const handleDoubleClick = (event: React.MouseEvent): void => {
     event.preventDefault();
     event.stopPropagation();
-    if (!choose && !event.shiftKey && !event.ctrlKey && !event.metaKey) onOpen(asset, spawnCount);
+    if (!choose && !event.shiftKey && !event.ctrlKey && !event.metaKey) onOpen(asset, spawnCount, true);
   };
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void => {
@@ -253,7 +253,7 @@ export const AssetCard = memo(function AssetCard({
                 <SpawnCountBadge
                   count={spawnCount}
                   onChange={(count) => onSpawnCountChange(asset.id, count)}
-                  onSpawn={() => onOpen(asset, spawnCount)}
+                  onSpawn={() => onOpen(asset, spawnCount, true)}
                 />
               )}
             </div>

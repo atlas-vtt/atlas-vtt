@@ -17,7 +17,8 @@ export interface DraggedItems {
 export interface AssetCardHandlers {
   onSelect: (assetId: string, event?: SelectionEvent, toggle?: boolean) => void;
   onContextMenu: (asset: AnyAsset, anchor: MenuAnchor) => void;
-  onOpen: (asset: AnyAsset, spawnCount: number) => void;
+  /** `shown`: a pointer pressed the card (`OpenAsset`). */
+  onOpen: (asset: AnyAsset, spawnCount: number, shown?: boolean) => void;
   /** Asks to delete the selection, or the asset alone where it is not part of it (the Delete key). */
   onDelete: (asset: AnyAsset) => void;
   onDragStart: (assetId: string, event: React.DragEvent) => void;
@@ -50,8 +51,8 @@ export function useAssetCardHandlers(deps: AssetCardHandlerDeps): AssetCardHandl
   const onContextMenu = useStableCallback(deps.onAssetContextMenu);
   const onDelete = useStableCallback(deps.onAssetDelete);
   const onSpawnCountChange = useStableCallback(deps.onSpawnCountChange);
-  const onOpen = useStableCallback((asset: AnyAsset, spawnCount: number): void => {
-    runInBackground(deps.openAsset(asset, spawnCount, deps.selectedAssetIds), `Opening asset ${asset.name}`, 'Could not open the asset');
+  const onOpen = useStableCallback((asset: AnyAsset, spawnCount: number, shown?: boolean): void => {
+    runInBackground(deps.openAsset(asset, spawnCount, deps.selectedAssetIds, shown), `Opening asset ${asset.name}`, 'Could not open the asset');
   });
   const onDragStart = useStableCallback((assetId: string, event: React.DragEvent): void => {
     const { selectedAssetIds } = deps;

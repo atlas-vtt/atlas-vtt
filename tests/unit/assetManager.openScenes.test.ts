@@ -44,4 +44,14 @@ describe('opening several selected scenes from the asset manager', () => {
     expect(openFile).not.toHaveBeenCalled();
     expect(deps.onClose).toHaveBeenCalledTimes(1);
   });
+
+  it('shows the scene of the card pressed, with the others behind', async () => {
+    const { deps, tabMetaStore, openFile } = setup(['Keep']);
+
+    await openScenes(deps, ['Crypt', 'Keep', 'Tower'], 'Tower');
+
+    expect(openFile).toHaveBeenCalledTimes(1);
+    expect(openFile).toHaveBeenCalledWith(expect.objectContaining({ path: scenePath('Tower') }));
+    expect(tabMetaStore.getState().tabs.map((tab) => tab.displayName)).toContain('Crypt');
+  });
 });
