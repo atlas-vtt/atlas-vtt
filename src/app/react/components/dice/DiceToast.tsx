@@ -11,7 +11,8 @@ import { DiceDetails } from './DiceDetails';
 import { RollAudienceMark } from './RollAudienceMark';
 import { critText, rollName, shownFormula, withSide } from '../dice3d/diceRollText';
 import { RollDigits } from '../dice3d/RollDigits';
-import { ROLL_LINGER_MS, useLingerTimer } from '../dice3d/useLingerTimer';
+import { useLingerTimer } from '../dice3d/useLingerTimer';
+import { dismissOnSurfaceClick } from '../dice3d/dismissOnSurfaceClick';
 import { t } from '../../../i18n';
 
 export type ToastPhase = 'entering' | 'visible' | 'exiting';
@@ -23,6 +24,8 @@ interface DiceToastProps {
   /** Whom the GM's roll was shown to; unset shows no mark. */
   audience?: RollAudience | undefined;
   phase: ToastPhase;
+  /** How long the card stands before it leaves on its own (`rollLingerMs`). */
+  lingerMs: number;
   onDismiss: () => void;
   /** Finds the portrait; called once per render. */
   useAvatar: UseDiceAvatar;
@@ -31,15 +34,15 @@ interface DiceToastProps {
 /**
  * A roll as a card, where 3D dice are off or cannot show it: on the same floating surface
  * as the dice panel, its formula in the tray's face, the total large beside it, its dice
- * one chip each behind Details (the dropped ones in brackets). The surface itself takes no
- * click: Details and the close button are the card's controls, and Escape dismisses every roll.
+ * one chip each behind Details (the dropped ones in brackets). A click on the card dismisses it,
+ * except on Details, and Escape dismisses every roll.
  */
-export function DiceToast({ result, presentation, audience, phase, onDismiss, useAvatar }: DiceToastProps): React.ReactElement {
+export function DiceToast({ result, presentation, audience, phase, lingerMs, onDismiss, useAvatar }: DiceToastProps): React.ReactElement {
   const [isExpanded, setIsExpanded] = useState(false);
   const [hovered, setHovered] = useState(false);
   const detailsId = useId();
   // A pointer over the card holds the clock.
-  useLingerTimer(phase === 'exiting' ? null : ROLL_LINGER_MS, onDismiss, hovered);
+  useLingerTimer(phase === 'exiting' ? null : lingerMs, onDismiss, hovered);
 
   const crit = result.crit;
   const critLabel = critText(crit);
@@ -64,6 +67,7 @@ export function DiceToast({ result, presentation, audience, phase, onDismiss, us
       )}
       onPointerEnter={() => setHovered(true)}
       onPointerLeave={() => setHovered(false)}
+      onClick={dismissOnSurfaceClick(onDismiss)}
     >
       <CloseButton className="atlas-dice-toast__close" aria-label={t('diceRoll.dismiss')} onClick={onDismiss} />
       <div className="atlas-dice-toast__body">

@@ -10,7 +10,7 @@ afterEach(cleanup);
 const noAvatar = (): null => null;
 
 function card(result: DiceRollResult): HTMLElement {
-  const { container } = render(<DiceToast result={result} phase="visible" onDismiss={() => undefined} useAvatar={noAvatar} />);
+  const { container } = render(<DiceToast result={result} phase="visible" lingerMs={10000} onDismiss={() => undefined} useAvatar={noAvatar} />);
   return container;
 }
 
