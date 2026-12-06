@@ -8,7 +8,7 @@ import { WidgetIconGlyph } from './WidgetIconGlyph';
 import { LabelTooltip } from '../../packages/components/primitives/tooltip';
 import { t } from '../../i18n';
 import { widgetMotionMark } from '../../initiative/motion/turnMotion';
-import {parseResourceInput} from "src/app/resources/resourceInput.ts";
+import { parseResourceInput } from '../../resources/resourceInput';
 
 interface CounterWidgetDisplayProps {
   widget: CounterWidget;
@@ -57,15 +57,12 @@ export function CounterWidgetDisplay({
   };
 
   const commitEdit = (save: boolean): void => {
-    const typed = parseResourceInput(inputRef.current?.value ?? '');
-
-    const newValue = typed?.relative ? widget.value + typed.amount : (typed?.value ?? widget.value);
-    
-    if (save && !isNaN(newValue)) {
-      store.getState().setWidgetValue(widget.id, clampCounterValue(widget, newValue));
-      onInteraction(widget.id);
-    }
     setIsEditing(false);
+    const typed = save ? parseResourceInput(inputRef.current?.value ?? '') : null;
+    if (!typed) return;
+    const next = typed.relative ? value + typed.amount : typed.value;
+    store.getState().setWidgetValue(widget.id, clampCounterValue(widget, next));
+    onInteraction(widget.id);
   };
 
   const color = widget.color || DEFAULT_COUNTER_COLOR;
@@ -99,8 +96,6 @@ export function CounterWidgetDisplay({
               type="text"
               className="atlas-widget-value-input"
               defaultValue={value}
-              min={widget.min ?? 0}
-              max={widget.max ?? 99}
               autoFocus
               onBlur={() => commitEdit(true)}
               onKeyDown={(e) => {
