@@ -3,7 +3,7 @@ import type { Asset, AssetService, MapAsset } from './AssetService';
 import { belongingsOf, tokenArtwork, trashedOnDelete, type Belonging } from './assetBelongings';
 import { CollectionReferenceCollector, mapPathInRecord } from './collectionBundle/collectionReferences';
 import { trashMapMemories } from '../campaigns/exploredFolders';
-import { encounterThumbnailFile } from '../encounters/encounterThumbnailFile';
+import { encounterThumbnailPath } from '../encounters/encounterThumbnailFile';
 import { trashSceneSnapshots } from '../snapshots/sceneSnapshotFolders';
 import { trashVaultItem } from '../utils/trashVaultItem';
 import { assetFilePath } from './vault-sync/assetFiles';
@@ -16,8 +16,7 @@ import { assetFilePath } from './vault-sync/assetFiles';
 export async function trashAssetBelongings(app: App, assetService: AssetService, asset: Asset, others: readonly Asset[]): Promise<void> {
   // Read before anything goes: an older record names its scene's map only in its JSON.
   const mapPath = asset.type === 'scene' ? (asset.data ? asset.data.mapPath : await mapPathInRecord(app, assetFilePath(asset))) : undefined;
-  const encounterThumbnail = asset.type === 'encounter' ? encounterThumbnailFile(app, asset.thumbnailUrl)?.path : undefined;
-  const belongings = belongingsOf(asset, { mapPath, encounterThumbnail });
+  const belongings = belongingsOf(asset, { mapPath });
   const stillUsed = await sharedFilesInUse(app, assetService, asset, belongings, others);
   const ownedByOthers = tokenArtwork(others.filter((other) => other.id !== asset.id));
   for (const path of trashedOnDelete(belongings, stillUsed, ownedByOthers)) {
@@ -39,7 +38,8 @@ async function sharedFilesInUse(app: App, assetService: AssetService, asset: Ass
   if (!belongings.some((file) => file.shared)) return () => false;
   if (asset.type === 'map') return mapFilesInUse(app, assetService, asset, others);
   if (asset.type !== 'encounter') return () => false;
-  const copied = others.some((other) => other.id !== asset.id && other.type === 'encounter' && other.thumbnailUrl === asset.thumbnailUrl);
+  const thumbnail = encounterThumbnailPath(asset.thumbnailUrl);
+  const copied = others.some((other) => other.id !== asset.id && other.type === 'encounter' && encounterThumbnailPath(other.thumbnailUrl) === thumbnail);
   return () => copied;
 }
 
