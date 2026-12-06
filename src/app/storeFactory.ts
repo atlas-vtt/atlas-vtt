@@ -330,20 +330,21 @@ export function createViewAtlasStore(app: App, viewId: string, plugin?: AtlasVTT
   let delayedStorageRef: ReturnType<typeof createDelayedStorage> | null = null;
 
   const createDelayedStorage = (): AtlasPersistStorage<PersistedViewState> => {
+    // The persisted slice last handed to storage. Immer preserves references for
+    // untouched branches, so a shallow key comparison tells us whether anything
+    // that is actually persisted changed since the last write.
+    let lastPersistedState: PersistedViewState | null = null;
     // Create storage lazily but only ONCE to preserve debounce state
     let currentStorage: AtlasPersistStorage<PersistedViewState> | null = null;
 
     const getOrCreateStorage = (): AtlasPersistStorage<PersistedViewState> | null => {
       if (!currentStorage && storeRef) {
-        currentStorage = createAtlasStorage<ViewAtlasState, PersistedViewState>(app, storeRef, plugin);
+        // A save that did not reach the file leaves nothing counted as saved, so the next store change writes again
+        currentStorage = createAtlasStorage<ViewAtlasState, PersistedViewState>(app, storeRef, plugin, () => { lastPersistedState = null; });
       }
       return currentStorage;
     };
 
-    // The persisted slice last handed to storage. Immer preserves references for
-    // untouched branches, so a shallow key comparison tells us whether anything
-    // that is actually persisted changed since the last write.
-    let lastPersistedState: PersistedViewState | null = null;
     const persistedSliceChanged = (next: PersistedViewState): boolean => {
       if (!lastPersistedState) return true;
       const keys = Object.keys(next) as Array<keyof PersistedViewState>;

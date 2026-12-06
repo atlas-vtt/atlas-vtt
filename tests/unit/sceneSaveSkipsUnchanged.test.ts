@@ -31,7 +31,7 @@ function sceneFile(): string {
   });
 }
 
-interface Harness { store: ViewAtlasStore; writes: () => number; saved: () => Record<string, unknown> }
+interface Harness { store: ViewAtlasStore; writes: () => number; saved: () => Record<string, unknown>; failNextWrite: () => void }
 
 async function openScene(): Promise<Harness> {
   const { app, files } = createInMemoryApp({ files: { [SCENE]: sceneFile(), 'maps/cellar.png': '', 'maps/mist.png': '' } });
@@ -53,6 +53,7 @@ async function openScene(): Promise<Harness> {
     store,
     writes: () => vi.mocked(app.vault.process).mock.calls.length + vi.mocked(app.vault.create).mock.calls.length,
     saved: () => (JSON.parse(files.get(SCENE) ?? '{}') as { state: Record<string, unknown> }).state,
+    failNextWrite: () => { vi.mocked(app.vault.process).mockRejectedValueOnce(new Error('file is locked')); },
   };
 }
 
@@ -95,5 +96,19 @@ describe('saving a scene with widgets and a fog picture', () => {
     harness.store.getState().setFogLook({ kind: 'picture', path: 'maps/mist.png', fit: { mode: 'stretch' } });
     await save(harness.store);
     expect(harness.saved().fogLook).toEqual({ picture: 'maps/mist.png', fit: 'stretch' });
+  });
+
+  it('writes a change whose save failed with the next store change, even one the file does not hold', async () => {
+    const harness = await openScene();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    harness.failNextWrite();
+    harness.store.getState().updateToken('mage', { x: 42 });
+    await save(harness.store);
+    expect((harness.saved().objects as { tokens: Record<string, { x: number }> }).tokens.mage?.x).toBe(1);
+
+    harness.store.getState().setSelection(['mage']);
+    await save(harness.store);
+    expect((harness.saved().objects as { tokens: Record<string, { x: number }> }).tokens.mage?.x).toBe(42);
   });
 });
