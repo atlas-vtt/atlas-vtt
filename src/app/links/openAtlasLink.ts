@@ -15,6 +15,7 @@ import { diceRandom } from '../services/offlineDiceInputs';
 import { everyLevelObjects } from '../levels/levelObjects';
 import { hasLevels, resolveLevel } from '../levels/sceneLevels';
 import { allowZoom } from '../pixi/zoomRange';
+import { animateViewport } from '../pixi/animateViewport';
 
 /** How long a snapshot link waits for its scene to open before it gives up. */
 const SCENE_OPEN_TIMEOUT_MS = 30_000;
@@ -98,7 +99,7 @@ export async function focusLinkedPin(app: App, mapPath: string, pinId: string): 
   if (!viewport) return;
   const scale = Math.max(viewport.scale.x, 2.5);
   allowZoom(viewport, scale);
-  viewport.animate({
+  animateViewport(viewport, {
     position: { x: pin.x, y: pin.y },
     scale,
     time: 500,
