@@ -1,3 +1,5 @@
+import { conditionName } from './conditionName';
+import { oneShot } from './oneShot';
 import type { Translation } from '../../types';
 import { account } from './account';
 import { align } from './align';
@@ -133,6 +135,8 @@ import { wall } from './wall';
 import { widgets } from './widgets';
 
 export const de: Translation = {
+  ...conditionName,
+  ...oneShot,
   'index.unreadable': 'Atlas VTT konnte seinen Asset-Index ({path}) nicht lesen und hat ihn unverändert gelassen. Starte Obsidian neu, um es erneut zu versuchen.',
   'index.rebuilding': 'Atlas VTT konnte seinen Asset-Index nicht lesen und baut ihn aus den Dateien deiner Sammlungen neu auf. Die unlesbare Datei wurde als {path} aufbewahrt.',
   'index.folderMoved': 'Der Atlas-Ordner wurde nach „{path}“ verschoben. Atlas findet seine Bibliothek nur in „{folder}“ auf der obersten Ebene des Tresors: Verschiebe den Ordner dorthin zurück, und deine Karten, Szenen und Tokens sind wieder da.',

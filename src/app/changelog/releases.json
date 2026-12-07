@@ -2,6 +2,11 @@
   "version": "0.22.2-beta.0",
   "releases": [
     {
+      "version": "0.22.2-beta.0",
+      "title": "Coming in 0.22.2",
+      "markdown": "## New\n\n- In a collection’s Conditions tab, translate built-in condition names into your current Atlas language in one step. Custom names stay as they are."
+    },
+    {
       "version": "0.22.1",
       "date": "2026-12-03",
       "title": "Maintenance release",

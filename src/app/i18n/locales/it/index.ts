@@ -1,3 +1,5 @@
+import { conditionName } from './conditionName';
+import { oneShot } from './oneShot';
 import { draw } from './draw';
 import { measure } from './measure';
 import type { Translation } from '../../types';
@@ -135,6 +137,8 @@ import { uvttFloors } from './uvttFloors';
 import { videoMap } from './videoMap';
 
 export const it = {
+  ...conditionName,
+  ...oneShot,
   'index.unreadable': 'Atlas VTT non ha potuto leggere il suo indice delle risorse ({path}) e lo ha lasciato invariato. Riavvia Obsidian per riprovare.',
   'index.rebuilding': 'Atlas VTT non ha potuto leggere il suo indice delle risorse e lo sta ricostruendo dai file delle tue collezioni. Il file illeggibile è stato conservato come {path}.',
   'index.folderMoved': 'La cartella di Atlas è stata spostata in "{path}". Atlas trova la sua libreria solo in "{folder}" al primo livello del vault: riporta lì la cartella e mappe, scene e token torneranno disponibili.',

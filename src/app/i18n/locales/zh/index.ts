@@ -1,3 +1,5 @@
+import { conditionName } from './conditionName';
+import { oneShot } from './oneShot';
 import type { Translation } from '../../types';
 import { align } from './align';
 import { atlasLinks } from './atlasLinks';
@@ -134,6 +136,8 @@ import { videoMap } from './videoMap';
 
 /** Simplified Chinese. Missing keys fall back to English. */
 export const zh: Translation = {
+  ...conditionName,
+  ...oneShot,
   ...align,
   ...atlasLinks,
   ...am,

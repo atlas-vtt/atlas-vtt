@@ -1,3 +1,5 @@
+import { conditionName } from './conditionName';
+import { oneShot } from './oneShot';
 import { align } from './align';
 import { atlasLinks } from './atlasLinks';
 import { am } from './am';
@@ -133,6 +135,8 @@ import { selection } from './selection';
 
 /** English, the source language: every key exists here, and other languages translate a subset of it. */
 export const en = {
+  ...conditionName,
+  ...oneShot,
   ...align,
   ...deviceFiles,
   ...tabletDiag,

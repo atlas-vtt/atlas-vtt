@@ -15,6 +15,8 @@ import type { NamedModifierStatblock } from '../../../initiative/modifierPreview
 import type { DiceSets } from '../../hooks/useDiceSets';
 import { t } from '../../../i18n';
 import { ConditionsTab } from './ConditionsTab';
+import { translateConditions } from '../../../gameSystems/translateConditions';
+import { OneShotTranslationButton } from '../OneShotTranslationButton';
 import { DiceTab } from './DiceTab';
 import { GridMeasurementTab } from './GridMeasurementTab';
 import { InitiativeFields } from './InitiativeFields';
@@ -139,7 +141,21 @@ export function RulesSettingsTabs({
           />
         );
       case 'conditions':
-        return <ConditionsTab conditions={draft.conditions} onChange={draft.setConditions} />;
+        return (
+          <>
+            <ConditionsTab conditions={draft.conditions} onChange={draft.setConditions} />
+            <OneShotTranslationButton
+              label="oneShot.conditions.label"
+              question="oneShot.conditions.question"
+              summary="oneShot.conditions.summary"
+              translate={() => {
+                const result = translateConditions(draft.conditions);
+                if (result.translated > 0) draft.setConditions(result.entries);
+                return result;
+              }}
+            />
+          </>
+        );
       case 'resources':
         return <ResourcesTab resources={draft.resources} onChange={draft.setResources} fieldSuggestions={fieldSuggestions} />;
       case 'initiative':
