@@ -7,6 +7,7 @@
 import { formatGameUnits, isValidRangeBandThreshold, type MeasurementSettings } from '../grid/measurementFormat';
 import type { RangeBand } from '../types/collectionSettingsTypes';
 import type { MovementRules } from './movementRules';
+import { t } from '../i18n';
 
 /** One ring: everything within its reach of what it is drawn around. */
 export interface RangeRing {
@@ -52,9 +53,10 @@ export function stepRings(speed: number, movement: MovementRules, settings: Rang
   if (!(speed > 0) || !Number.isFinite(speed) || !(settings.unitDistance > 0)) return [];
   return movement.steps.slice(0, MAX_RANGE_RINGS).map((step) => {
     const distance = speed * step.multiple;
+    const name = step.name === 'Move' ? t('measure.ranges.move') : step.name === 'Dash' ? t('measure.ranges.dash') : step.name;
     return {
       name: step.name,
-      label: `${step.name} · ${formatGameUnits(distance, settings)}`,
+      label: t('measure.ranges.step', { name, distance: formatGameUnits(distance, settings) }),
       reach: distance / settings.unitDistance + REACH_TOLERANCE,
       color: step.color,
     };

@@ -1,6 +1,9 @@
 import type { Message } from '../../types';
 
 export const measure = {
+  'measure.ranges.move': 'Move',
+  'measure.ranges.dash': 'Dash',
+  'measure.ranges.step': '{name} · {distance}',
   'measure.popover': 'Measurement',
   'measure.shape.ruler': 'Ruler',
   'measure.shape.circle': 'Circle',

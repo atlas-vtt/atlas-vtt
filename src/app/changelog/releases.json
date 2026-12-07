@@ -4,7 +4,7 @@
     {
       "version": "0.22.2-beta.0",
       "title": "Coming in 0.22.2",
-      "markdown": "## Fixed\n\n- In Italian, the initiative tracker and turn banner now say Giro for the round."
+      "markdown": "## Fixed\n\n- In Italian, the initiative tracker and turn banner now say Giro for the round.\n- In Italian, the movement rings are labelled Movimento and Scatto."
     },
     {
       "version": "0.22.1",
