@@ -1,9 +1,6 @@
 import type { Translation } from '../../types';
 
 export const measure: Translation = {
-  'measure.ranges.move': 'Movimiento',
-  'measure.ranges.dash': 'Correr',
-  'measure.ranges.step': '{name} · {distance}',
   'measure.popover': 'Medición',
   'measure.shape.ruler': 'Regla',
   'measure.shape.circle': 'Círculo',
