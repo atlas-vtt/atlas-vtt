@@ -25,21 +25,24 @@ export function OneShotTranslationButton({ label, question, summary, translate }
       if (!await confirmAction({ title: t(question), message: [], confirmLabel: t('oneShot.confirm'), icon: 'languages' })) return;
       const result = translate();
       const language = new Intl.DisplayNames(locale, { type: 'language' }).of(locale) ?? locale;
-      showNotice(t(summary, { ...result, language }));
+      const notice = showNotice(t(summary, { ...result, language }));
+      notice.containerEl?.classList.add('atlas-one-shot-notice');
     } finally {
       setConfirming(false);
     }
   };
 
   return (
-    <Button
-      variant="outline"
-      disabled={unavailable || confirming}
-      title={unavailable ? t('oneShot.unsupported') : undefined}
-      onClick={() => void run()}
-    >
-      <Languages />
-      {t(label)}
-    </Button>
+    <div>
+      <Button
+        variant="outline"
+        disabled={unavailable || confirming}
+        title={unavailable ? t('oneShot.unsupported') : undefined}
+        onClick={() => void run()}
+      >
+        <Languages />
+        {t(label)}
+      </Button>
+    </div>
   );
 }

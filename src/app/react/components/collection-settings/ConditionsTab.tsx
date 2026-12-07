@@ -16,6 +16,7 @@ import { t, tPointer } from '../../../i18n';
 
 interface ConditionsTabProps {
   conditions: ConditionDefinition[];
+  actions?: React.ReactNode;
   onChange: (conditions: ConditionDefinition[]) => void;
 }
 
@@ -43,6 +44,7 @@ function randomColor(): string {
 
 export function ConditionsTab({
   conditions,
+  actions,
   onChange,
 }: ConditionsTabProps): React.ReactElement {
   const [iconPickerId, setIconPickerId] = useState<string | null>(null);
@@ -94,6 +96,7 @@ export function ConditionsTab({
         {tPointer('csm.conditions.intro')}
       </p>
       <p className="atlas-csm-hint">{t('csm.conditions.effectsHint')}</p>
+      {actions}
 
       {conditions.length > 0 ? (
         <div className="atlas-csm-condition-list">

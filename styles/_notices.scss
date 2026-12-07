@@ -15,6 +15,11 @@
   overflow: visible;
 }
 
+// A translation reports its result while the settings dialog is still open.
+.notice-container.atlas-notice-host:has(.atlas-one-shot-notice) {
+  z-index: $z-atlas-modal + 100;
+}
+
 .notice.atlas-notice {
   @include atlas-host-layout;
   @include atlas-elevated-surface;
