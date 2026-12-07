@@ -1,3 +1,4 @@
+import { movementName } from './movementName';
 import { conditionName } from './conditionName';
 import { oneShot } from './oneShot';
 import type { Translation } from '../../types';
@@ -138,6 +139,7 @@ import { videoMap } from './videoMap';
 export const zh: Translation = {
   ...conditionName,
   ...oneShot,
+  ...movementName,
   ...align,
   ...atlasLinks,
   ...am,

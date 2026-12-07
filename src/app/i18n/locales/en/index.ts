@@ -1,3 +1,4 @@
+import { movementName } from './movementName';
 import { conditionName } from './conditionName';
 import { oneShot } from './oneShot';
 import { align } from './align';
@@ -137,6 +138,7 @@ import { selection } from './selection';
 export const en = {
   ...conditionName,
   ...oneShot,
+  ...movementName,
   ...align,
   ...deviceFiles,
   ...tabletDiag,

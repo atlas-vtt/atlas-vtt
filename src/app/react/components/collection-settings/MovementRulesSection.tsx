@@ -4,6 +4,8 @@
  * creature that states none.
  */
 
+import { translateMovement } from '../../../gameSystems/translateMovement';
+import { OneShotTranslationButton } from '../OneShotTranslationButton';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { Button } from '../../../packages/components/primitives/button';
@@ -102,6 +104,7 @@ function StepColour({ label, color, onChange }: StepColourProps): React.ReactEle
 }
 
 interface MovementRulesSectionProps {
+  systemPresetId?: string | undefined;
   /** The rules as typed: a name may be empty and a multiple no number while they are. */
   movement: MovementRules;
   onChange: (movement: MovementRules) => void;
@@ -114,7 +117,7 @@ function stepsAreValid(steps: readonly MovementStep[]): boolean {
   return steps.every((step, i) => step.name.trim() !== '' && isStepMultiple(step.multiple) && step.multiple > (steps[i - 1]?.multiple ?? 0));
 }
 
-export function MovementRulesSection({ movement, onChange, gridDefaults }: MovementRulesSectionProps): React.ReactElement {
+export function MovementRulesSection({ movement, onChange, gridDefaults, systemPresetId }: MovementRulesSectionProps): React.ReactElement {
   const { steps } = movement;
   const listRef = useRef<HTMLDivElement>(null);
   /** The step that was just added: its name is typed next. */
@@ -139,6 +142,16 @@ export function MovementRulesSection({ movement, onChange, gridDefaults }: Movem
     <section className="atlas-csm-section" aria-labelledby="atlas-csm-movement-title">
       <h4 id="atlas-csm-movement-title" className="atlas-csm-section-title">{t('csm.movement.title')}</h4>
       <p className="atlas-csm-hint">{t('csm.movement.hint')}</p>
+      <OneShotTranslationButton
+        label="oneShot.movement.label"
+        question="oneShot.movement.question"
+        summary="oneShot.movement.summary"
+        translate={() => {
+          const result = translateMovement(movement, systemPresetId);
+          if (result.translated > 0) setSteps(result.entries);
+          return result;
+        }}
+      />
       {steps.length > 0 ? (
         <div ref={listRef} className="atlas-csm-band-list">
           {steps.map((step, i) => {

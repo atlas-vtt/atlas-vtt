@@ -12,5 +12,10 @@ const NAME_KEYS = new Map<string, keyof typeof conditionName>(
 );
 
 export function translateConditions(conditions: readonly ConditionDefinition[]): DefaultNameTranslation<ConditionDefinition> {
-  return translateDefaultNames(conditions, SHIPPED_CONDITIONS, ({ name }) => NAME_KEYS.get(name));
+  return translateDefaultNames(conditions, (entry) => {
+    const source = SHIPPED_CONDITIONS.get(entry.id);
+    if (!source) return undefined;
+    const key = NAME_KEYS.get(source.name);
+    return { name: source.name, ...(key && { key }) };
+  });
 }

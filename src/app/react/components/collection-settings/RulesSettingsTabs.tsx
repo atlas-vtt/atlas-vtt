@@ -126,6 +126,7 @@ export function RulesSettingsTabs({
             difficultTerrain={collectionDifficultTerrain(draft.gridDefaults, draft.systemPresetId)}
             onChange={draft.setGridDefaults}
             movement={view.movement}
+            systemPresetId={draft.systemPresetId}
             onMovementChange={movementEdit(draft, view)}
           />
         );

@@ -34,6 +34,7 @@ const MEASUREMENT_MODES: readonly SegmentedOption<MeasurementMode>[] = [
 ];
 
 interface GridMeasurementTabProps {
+  systemPresetId?: string | undefined;
   gridDefaults: CollectionGridDefaults;
   /** The angle the collection measures cones with, its system's while it has none of its own. Defaults to its own. */
   coneAngle?: number;
@@ -86,6 +87,7 @@ export function GridMeasurementTab({
   difficultTerrain,
   onChange,
   movement,
+  systemPresetId,
   onMovementChange,
 }: GridMeasurementTabProps): React.ReactElement {
   const difficultDoubles = (difficultTerrain ?? gridDefaults.difficultTerrain ?? 'none') === 'double';
@@ -205,7 +207,7 @@ export function GridMeasurementTab({
       )}
 
       {movement && onMovementChange && (
-        <MovementRulesSection movement={movement} onChange={onMovementChange} gridDefaults={gridDefaults} />
+        <MovementRulesSection systemPresetId={systemPresetId} movement={movement} onChange={onMovementChange} gridDefaults={gridDefaults} />
       )}
     </>
   );
