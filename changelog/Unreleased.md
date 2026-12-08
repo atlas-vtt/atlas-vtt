@@ -1,5 +1,7 @@
 ## Improved
 
+- Remove individual counters from a statblock, including counters provided by its template; Ctrl-click skips confirmation
+
 - One popover stands open on the map at a time: opening the popover of stairs or of an opening closes the popover of a light, a zone or a measurement, and the other way round
 
 ## Fixed

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FieldValue, TemplateField } from '../../../../src/app/statblocks/model/templateTypes';
 import { restoreCounters, restoresRow, type RegainRoll } from '../../../../src/app/statblocks/values/counterRestore';
-import { readCounterRows, shownCounterRows, withCounterAdded, withCounterDetails, withCounterMax, withCounterReset, withCountersSet, withCounterUsed } from '../../../../src/app/statblocks/values/counterValues';
+import { readCounterRows, shownCounterRows, withCounterAdded, withCounterDetails, withCounterMax, withCounterRemoved, withCounterReset, withCountersSet, withCounterUsed } from '../../../../src/app/statblocks/values/counterValues';
 import { valueMisfit } from '../../../../src/app/statblocks/values/valueFit';
 
 const FIELD: TemplateField = {
@@ -15,6 +15,49 @@ const never: RegainRoll = () => {
 };
 
 describe('a Counters value', () => {
+  it('removes a note counter without changing its neighbours or their indexes', () => {
+    const stored = [{ name: 'Ki', max: 3, used: 1, colour: 'red' }, { name: 'Luck', max: 1, used: 0 }];
+    expect(withCounterRemoved(CHARGES, stored, 1)).toEqual([stored[0], { name: 'Luck', max: 0, used: 0, deleted: true }]);
+    expect(withCounterRemoved(CHARGES, stored, 2)).toBeNull();
+    const removed = withCounterRemoved(CHARGES, stored, 0);
+    expect(removed).toEqual([{ name: 'Ki', max: 0, used: 0, deleted: true }, stored[1]]);
+    expect(withCounterAdded(CHARGES, removed ?? undefined, 'New', 1)).toEqual([
+      { name: 'Ki', max: 0, used: 0, deleted: true }, stored[1], { name: 'New', max: 1, used: 0 },
+    ]);
+  });
+
+  it('keeps a removed preset hidden through later writes and template maximum changes', () => {
+    const removed = withCounterRemoved(FIELD, undefined, 0);
+    expect(removed).toEqual([
+      { name: '1st level', max: 0, used: 0, deleted: true },
+      { name: '2nd level', max: 0, used: 0, regain: '1d4', templateMax: 0 },
+    ]);
+    const updated = { ...FIELD, counterRows: [{ name: '1st level', max: 5 }, { name: '2nd level', max: 2 }] };
+    const added = withCounterAdded(updated, removed ?? undefined, 'Luck', 2);
+    expect(shownCounterRows(updated, added ?? undefined)?.map(({ name, max }) => ({ name, max }))).toEqual([
+      { name: '1st level', max: 0 }, { name: '2nd level', max: 2 }, { name: 'Luck', max: 2 },
+    ]);
+    expect(withCounterUsed(updated, added ?? undefined, 2, 1)).toMatchObject([
+      { name: '1st level', max: 0, deleted: true }, { name: '2nd level', max: 2 }, { name: 'Luck', used: 1 },
+    ]);
+    const zero = { ...updated, counterRows: [{ name: '1st level', max: 0 }, { name: '2nd level', max: 2 }] };
+    const savedAtZero = withCounterUsed(zero, added ?? undefined, 2, 1);
+    expect(shownCounterRows(updated, savedAtZero ?? undefined)?.[0]?.max).toBe(0);
+  });
+
+  it('removes a renamed preset without hiding another counter with the same name', () => {
+    const field: TemplateField = { key: 'slots', label: 'Slots', type: 'counters', counterRows: [{ name: 'First', max: 2 }, { name: 'Second', max: 3 }] };
+    const renamed = withCounterDetails(field, undefined, 0, 'Second', 2);
+    const removed = withCounterRemoved(field, renamed ?? undefined, 0);
+    expect(shownCounterRows(field, removed ?? undefined)?.map(({ name, max }) => ({ name, max }))).toEqual([
+      { name: 'First', max: 0 }, { name: 'Second', max: 3 },
+    ]);
+    const reordered = { ...field, counterRows: [{ name: 'Second', max: 4 }, { name: 'First', max: 5 }] };
+    expect(shownCounterRows(reordered, removed ?? undefined)?.map(({ name, max }) => ({ name, max }))).toEqual([
+      { name: 'First', max: 0 }, { name: 'Second', max: 4 },
+    ]);
+  });
+
   it('renames and changes a counter in one update while keeping its other properties', () => {
     const stored = [{ name: 'Ki', max: 3, used: 2, reset: 'short', colour: 'red' }];
     expect(withCounterDetails(CHARGES, stored, 0, ' Focus ', 1)).toEqual([

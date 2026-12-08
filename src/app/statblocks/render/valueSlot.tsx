@@ -40,9 +40,9 @@ export interface ValueEditing {
    * What stands where a Counters block's rows are drawn: the pane's pressable pips, the template editor's the
    * same drawn inert. Unset: the rows as a read-only card draws them, without buttons.
    */
-  counters?(block: CountersBlock, shown: ShownCounters): React.ReactNode;
-  /** What starts a new counter in this block, if the surface supports adding one. */
-  addCounters?(block: CountersBlock, label: string): React.ReactNode;
+  counters?(block: CountersBlock, shown: ShownCounters, add?: React.ReactNode): React.ReactNode;
+  /** What starts a new counter, as a labeled button in its grid or a plus beside its heading. */
+  addCounters?(block: CountersBlock, label: string, iconOnly: boolean): React.ReactNode;
   /**
    * What stands under the header once for the whole sheet: the note panel's recovery buttons of a player
    * character. Unset: nothing, as a card that is only read (a hover preview, the DM screen) shows.

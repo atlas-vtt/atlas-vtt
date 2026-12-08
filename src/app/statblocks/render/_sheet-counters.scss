@@ -5,10 +5,12 @@
 // over its pips (filled: left, hollow: used), cells wrapping three or four to
 // a line of a column.
 
+$counter-button-size: 20px;
+
 $pip: 9px;
 $pip-hit: 18px;
 $step: 20px;
-$cell-min: 5.5em;
+$cell-min: 8em;
 
 .atlas-sb-sheet {
   .atlas-sb-counters__body {
@@ -23,8 +25,7 @@ $cell-min: 5.5em;
     gap: $spacing-s;
   }
 
-  .atlas-sb-counter-new {
-    grid-column: span 2;
+  .atlas-sb-counter-editor {
     display: flex;
     align-items: end;
     gap: $spacing-xs;
@@ -47,6 +48,7 @@ $cell-min: 5.5em;
     flex-direction: column;
     gap: 2px;
     min-width: 0;
+    padding: 4px;
   }
 
   .atlas-sb-counter__header {
@@ -57,16 +59,16 @@ $cell-min: 5.5em;
     height: 20px
   }
 
-  .atlas-sb-counter__editting {
-    grid-column: span 2;
-  }
-
-  // A long name wraps rather than losing its end: it may be what tells two rows apart.
+  // Keep the old name class for statblocks sent by an older GM screen.
+  .atlas-sb-counter__label,
   .atlas-sb-counter__name {
     min-width: 0;
     color: var(--text-muted);
     font-size: $font-ui-smaller;
-    overflow-wrap: anywhere;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex-grow: 1;
   }
 
   .atlas-sb-counter__pips {
@@ -107,25 +109,25 @@ $cell-min: 5.5em;
     min-height: $pip-hit;
   }
 
-  .atlas-sb-counter__max,
-  .atlas-sb-counter__name {
+  .atlas-sb-counter-editor__max,
+  .atlas-sb-counter-editor__name {
     display: inline-flex;
     align-items: center;
     gap: $spacing-xs;
     color: var(--text-muted);
     font-size: $font-ui-smaller;
 
-    & > span {
+    &>span {
       width: 100%;
     }
   }
 
-  .atlas-sb-counter__name {
+  .atlas-sb-counter-editor__name {
     flex-grow: 1;
   }
 
-  input.atlas-sb-counter__name-input,
-  input.atlas-sb-counter__max-input {
+  input.atlas-sb-counter-editor__name-input,
+  input.atlas-sb-counter-editor__max-input {
     box-sizing: border-box;
     min-width: 0;
     min-height: $pip-hit;
@@ -138,7 +140,7 @@ $cell-min: 5.5em;
     color: var(--text-normal);
     font: inherit;
     font-variant-numeric: tabular-nums;
-    text-align: center;
+    text-align: start;
     background: var(--background-modifier-form-field);
     transition: border-color $transition-fast $transition-ease, box-shadow $transition-fast $transition-ease;
 
@@ -153,22 +155,42 @@ $cell-min: 5.5em;
     }
   }
 
-  input.atlas-sb-counter__name-input {
+  input.atlas-sb-counter-editor__name-input {
     width: 100%;
   }
 
-  input.atlas-sb-counter__max-input {
-    width: 4.5em;
+  input.atlas-sb-counter-editor__max-input {
+    width: 2.5em;
+    text-align: center;
+  }
+
+  span.atlas-sb-counter-editor__max-label {
+    text-align: center;
   }
 }
 
 // Buttons in the card take none of the theme's button look: the pips are the control. A linked statblock (a hover
 // preview, which stands outside Atlas' own elements, and the DM screen) presses them too.
 :is(.atlas-vtt-plugin, .atlas-linked-statblock) .atlas-sb-sheet {
-  button.atlas-sb-counter__settings {
+  button.atlas-sb-counter__settings,
+  button.atlas-sb-counter__delete
+  {
     @include sheet-buttons.quiet-button;
     flex: none;
     margin: 0;
+
+    width: $counter-button-size;
+    height: $counter-button-size;
+  }
+
+  button.atlas-sb-counter__delete {
+    justify-content: center;
+    background: var(--color-red);
+    color: var(--text-on-accent);
+
+    &:hover:not(:disabled) {
+      color: var(--text-on-accent);
+    }
   }
 
   button.atlas-sb-counter__pip-button,
@@ -227,4 +249,11 @@ $cell-min: 5.5em;
     width: $step;
     height: $step;
   }
+}
+
+.atlas-vtt-plugin .atlas-sb-sheet .atlas-sb-counters__cells > button.atlas-sb-add-counter--grid {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
 }

@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Minus, Plus, Settings } from 'lucide-react';
+import { Trash, Minus, Plus, Settings } from 'lucide-react';
 import { t } from '../../../i18n';
 import { LabelTooltip } from '../../../packages/components/primitives/tooltip';
 import type { CounterPress, CounterRow } from '../../values/counterValues';
@@ -21,12 +21,15 @@ export interface CounterControls {
   after?: ((shown: ShownCounter) => React.ReactNode) | undefined;
   /** Sets a row's name and maximum. Unset: no settings are drawn. */
   configure?: ((index: number, details: CounterDetails) => void) | undefined;
+  remove?: ((shown: ShownCounter, skipConfirmation: boolean) => Promise<boolean>) | undefined;
 }
 
 interface CountersGridProps {
   counters: readonly ShownCounter[];
   /** Unset: the counts are only shown, without buttons. */
   controls?: CounterControls | undefined;
+  /** The control that starts a new counter, placed after the rows. */
+  add?: React.ReactNode;
   /** Content placed after the counters, such as a new counter's editor. */
   editor?: React.ReactNode;
 }
@@ -85,17 +88,35 @@ function CounterCell({ row, index, controls }: ShownCounter & { controls: Counte
   const [configMode, setConfigMode] = useState(false);
   const [invalid, setInvalid] = useState({ name: false, max: false });
   const editorRef = useRef<HTMLSpanElement>(null);
+  const discarding = useRef(false);
 
   return (
-    <span className={`atlas-sb-counter${configMode ? " atlas-sb-counter__editting" : ""}`}>
+    <span className="atlas-sb-counter">
       <div className='atlas-sb-counter__header'>
-        <span className="atlas-sb-counter__name">{row.name}</span>
+        <span className="atlas-sb-counter__label">{row.name}</span>
+
+        {configMode && controls?.remove && (
+          <LabelTooltip label={t('statblock.counterRemove', { name: row.name })}>
+            <button type="button" className="atlas-sb-counter__delete"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={(event) => void (async () => {
+                discarding.current = true;
+                const removed = await controls.remove?.({ row, index }, event.ctrlKey);
+                discarding.current = false;
+                if (removed) setConfigMode(false);
+                else editorRef.current?.querySelector<HTMLInputElement>('input')?.focus({ preventScroll: true });
+              })()}>
+              <Trash aria-hidden="true" />
+            </button>
+          </LabelTooltip>
+        )}
+
         {controls?.configure && (
           <button type="button" className="atlas-sb-counter__settings"
             onMouseDown={(event) => { if (configMode) event.preventDefault(); }}
             onClick={() => {
               if (configMode) editorRef.current?.querySelector<HTMLInputElement>('input:focus')?.blur();
-              else setInvalid({ name: false, max: false });
+              else { discarding.current = false; setInvalid({ name: false, max: false }); }
               setConfigMode(!configMode);
             }}>
             <Settings />
@@ -108,7 +129,7 @@ function CounterCell({ row, index, controls }: ShownCounter & { controls: Counte
           ? <Count row={row} index={index} controls={controls} />
           : <Pips row={row} index={index} controls={controls} />
       ) : (
-        controls?.configure && <CounterConfigEditor row={row} index={index} onCommit={controls.configure} editorRef={editorRef}
+        controls?.configure && <CounterConfigEditor row={row} index={index} onCommit={controls.configure} editorRef={editorRef} discarding={discarding}
           onClose={() => setConfigMode(false)} onInvalid={setInvalid} />
       )}
 
@@ -124,13 +145,14 @@ function CounterCell({ row, index, controls }: ShownCounter & { controls: Counte
  * ◇ used), or over its count with − and + where it has more uses than pips fit.
  * A read-only card draws the counts alone.
  */
-export function CountersGrid({ counters, controls, editor }: CountersGridProps): React.JSX.Element {
+export function CountersGrid({ counters, controls, add, editor }: CountersGridProps): React.JSX.Element {
   return (
     <span className="atlas-sb-counters__body">
       <span className="atlas-sb-counters__cells">
         {counters.map((shown) => (
           <CounterCell key={shown.index} {...shown} controls={controls} />
         ))}
+        {add}
         {editor}
       </span>
     </span>

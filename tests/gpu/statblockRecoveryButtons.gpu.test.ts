@@ -125,7 +125,7 @@ describe('Recovery actions in the note panel', () => {
     expect(wandReset.textContent).toBe('Long rest');
     expect(wandReset.classList.contains('is-set')).toBe(true);
     expect(ki!.querySelector('.atlas-sb-counter__reset')!.textContent).toBe('');
-    const name = rectOf('.atlas-sb-counter__name', wand);
+    const name = rectOf('.atlas-sb-counter__label', wand);
     const glyph = wandReset.querySelector('svg')!.getBoundingClientRect();
     expect(glyph.left - name.left).toBeCloseTo(0, 0);
     expect(glyph.top).toBeGreaterThan(rectOf('.atlas-sb-counter__pips', wand).bottom - 1);

@@ -18,6 +18,8 @@ export const statblock = {
   'statblock.counterRegain': 'Uses {name} regains',
   'statblock.counterRegainAll': 'Regains all',
   'statblock.counterRemove': 'Remove {name}',
+  'statblock.counterRemoveConfirm': 'Remove {name} from this statblock?',
+  'statblock.counterRemoveChanged': 'The counter changed before it could be removed.',
   'statblock.counterRow': 'Row {n}',
   'statblock.counterRows': 'Rows',
   'statblock.counterUses': 'Uses of {name}',

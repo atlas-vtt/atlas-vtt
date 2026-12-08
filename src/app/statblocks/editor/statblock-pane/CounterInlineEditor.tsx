@@ -53,7 +53,7 @@ export function CounterInlineEditor({ block, field }: { block: CountersBlock; fi
   };
 
   return (
-    <span ref={root} className="atlas-sb-counter-new" role="group" aria-label={t('statblock.counterAdd')}
+    <span ref={root} className="atlas-sb-counter-editor" role="group" aria-label={t('statblock.counterAdd')}
       onFocus={() => pane.setPending(pending)}
       onBlur={(event) => {
         if (focusStaysIn(root.current, event.relatedTarget)) return;
@@ -71,15 +71,15 @@ export function CounterInlineEditor({ block, field }: { block: CountersBlock; fi
           finish();
         }
       }}>
-      <label className="atlas-sb-counter__name">
+      <label className="atlas-sb-counter-editor__name">
         <span>{t('statblock.counterName')}</span>
-        <input ref={nameInput} className="atlas-sb-counter__name-input" value={name} aria-invalid={invalid && !name.trim() ? true : undefined}
+        <input ref={nameInput} className="atlas-sb-counter-editor__name-input" value={name} aria-invalid={invalid && !name.trim() ? true : undefined}
           onChange={(event) => { const value = event.currentTarget.value; draft.current.name = value; setName(value); }} />
         {invalid && !name.trim() && <span role="alert">{t('common.valueEmpty')}</span>}
       </label>
-      <label className="atlas-sb-counter__max">
-        <span>{t('statblock.counterMaxLabel')}</span>
-        <input type="number" className="atlas-sb-counter__max-input" min={1} max={Number.MAX_SAFE_INTEGER} step={1} value={max}
+      <label className="atlas-sb-counter-editor__max">
+        <span className="atlas-sb-counter-editor__max-label">{t('statblock.counterMaxLabel')}</span>
+        <input type="number" className="atlas-sb-counter-editor__max-input" min={1} max={Number.MAX_SAFE_INTEGER} step={1} value={max}
           aria-invalid={invalid && (!max.trim() || !Number.isSafeInteger(Number(max)) || Number(max) < 1) ? true : undefined}
           onChange={(event) => { const value = event.currentTarget.value; draft.current.max = value; setMax(value); }} />
         {invalid && (!max.trim() || !Number.isSafeInteger(Number(max)) || Number(max) < 1)

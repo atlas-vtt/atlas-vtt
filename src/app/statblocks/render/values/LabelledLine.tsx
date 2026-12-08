@@ -14,7 +14,7 @@ interface LabelledLineProps {
   labelId?: string | undefined;
   /** The label stands in for a name not given yet (a tile just placed), in the faint text of a blank. */
   placeholder?: boolean | undefined;
-  /** A control at the heading's end, on its line ("Add ability"). It is no part of the heading's name. */
+  /** An action beside the label on its line, separate from the label's name. */
   action?: React.ReactNode;
 }
 
@@ -37,6 +37,7 @@ export function LabelledLine({
             <span id={labelId} className={cn('atlas-sb-label', placeholder && 'atlas-sb-placeholder')}>
               {label}
             </span>
+            {" "}
             {action}
           </div>
         )

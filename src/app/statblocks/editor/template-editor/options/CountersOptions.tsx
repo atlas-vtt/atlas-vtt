@@ -5,8 +5,8 @@ import {
 } from '../../../model/counterPresets';
 import type { CounterPreset, TemplateBlock } from '../../../model/templateTypes';
 import { useTemplateEditor } from '../editorContext';
-import { boundFieldOf, editField } from '../inspector/blockEdits';
-import { Setting, SettingNote } from '../inspector/InspectorControls';
+import { boundFieldOf, editBlock, editField } from '../inspector/blockEdits';
+import { Setting, SettingNote, SwitchSetting } from '../inspector/InspectorControls';
 import type { EditorSession } from '../sessionTypes';
 import { AddNameInput } from './AddNameInput';
 import { CounterRowSetting } from './CounterRowSetting';
@@ -29,11 +29,14 @@ export function CountersOptions({ block, session, readOnly }: CountersOptionsPro
   if (block.type !== 'counters') return null;
   if (!field) return <SettingNote>{t('statblock.countersNameFirst')}</SettingNote>;
   const rows = field.counterRows ?? [];
+
   const edit = (change: (rows: readonly CounterPreset[]) => CounterPreset[]): void => {
     const now = boundFieldOf(session.getSnapshot().template, block)?.counterRows ?? [];
     const next = change(now);
     editField(session, field.key, { counterRows: next.length > 0 ? next : undefined });
   };
+
+
   return (
     <Setting label={t('statblock.counterRows')} wide>
       {(labelId) => (
@@ -54,6 +57,12 @@ export function CountersOptions({ block, session, readOnly }: CountersOptionsPro
           ))}
           <AddNameInput labelledBy={labelId} placeholder={t('statblock.counterAdd')} disabled={readOnly}
             onAdd={(label) => edit((current) => addedCounterRow(current, label))} />
+
+          <SwitchSetting
+            label={t('templateEditor.tracked.label')}
+            value={block.tracked === true}
+            disabled={readOnly}
+            onChange={(on) => editBlock(session, block.id, 'counters', { tracked: on ? true : undefined })} />
         </div>
       )}
     </Setting>

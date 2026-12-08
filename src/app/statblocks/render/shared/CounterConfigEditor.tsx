@@ -12,9 +12,11 @@ interface CounterConfigEditorProps extends ShownCounter {
   onClose: () => void;
   onInvalid: (invalid: { name: boolean; max: boolean }) => void;
   editorRef: React.RefObject<HTMLSpanElement | null>;
+  discarding: React.RefObject<boolean>;
 }
 
-export function CounterConfigEditor({ row, index, onCommit, onClose, onInvalid, editorRef }: CounterConfigEditorProps): React.JSX.Element {
+export function CounterConfigEditor({ row, index, onCommit, onClose, onInvalid, editorRef, discarding }: CounterConfigEditorProps): React.JSX.Element {
+  const nameInput = useRef<HTMLInputElement>(null);
   const maxInput = useRef<HTMLInputElement>(null);
   const cancelled = useRef(false);
   const [name, setName] = useState(row.name);
@@ -23,11 +25,11 @@ export function CounterConfigEditor({ row, index, onCommit, onClose, onInvalid, 
   const [invalidMax, setInvalidMax] = useState(false);
 
   useLayoutEffect(() => {
-    maxInput.current?.focus({ preventScroll: true });
+    nameInput.current?.focus({ preventScroll: true });
   }, []);
 
   const finish = (): void => {
-    if (!cancelled.current) {
+    if (!cancelled.current && !discarding.current) {
       const count = maxInput.current?.valueAsNumber;
       const badName = !name.trim() && name !== row.name;
       const badMax = !maxInput.current?.validity.valid || count === undefined || !Number.isSafeInteger(count);
@@ -38,9 +40,11 @@ export function CounterConfigEditor({ row, index, onCommit, onClose, onInvalid, 
   };
 
   return (
-    <span ref={editorRef} className="atlas-sb-counter-new"
+    <span ref={editorRef} className="atlas-sb-counter-editor"
       onBlur={(event) => {
+        if (discarding.current) return;
         if (event.relatedTarget && event.currentTarget.contains(event.relatedTarget)) return;
+        if (event.relatedTarget && event.currentTarget.parentElement?.querySelector('.atlas-sb-counter__delete') === event.relatedTarget) return;
         finish();
       }}
       onKeyDown={(event) => {
@@ -50,18 +54,18 @@ export function CounterConfigEditor({ row, index, onCommit, onClose, onInvalid, 
           event.currentTarget.querySelector<HTMLInputElement>('input:focus')?.blur();
         }
       }}>
-      <label className="atlas-sb-counter__name">
+      <label className="atlas-sb-counter-editor__name">
         <span>{t('statblock.counterName')}</span>
-        <input className="atlas-sb-counter__name-input" value={name} aria-invalid={invalidName || undefined}
+        <input ref={nameInput} className="atlas-sb-counter-editor__name-input" value={name} aria-invalid={invalidName || undefined}
           onChange={(event) => {
             const value = event.currentTarget.value;
             setName(value);
             setInvalidName(!value.trim() && value !== row.name);
           }} />
       </label>
-      <label className="atlas-sb-counter__max">
+      <label className="atlas-sb-counter-editor__max">
         <span>{t('statblock.counterMaxLabel')}</span>
-        <input ref={maxInput} type="number" className="atlas-sb-counter__max-input" required min={1}
+        <input ref={maxInput} type="number" className="atlas-sb-counter-editor__max-input" required min={1}
           max={Number.MAX_SAFE_INTEGER} step={1} value={max}
           aria-label={t('statblock.counterMax', { name: row.name })} aria-invalid={invalidMax || undefined}
           onChange={(event) => {

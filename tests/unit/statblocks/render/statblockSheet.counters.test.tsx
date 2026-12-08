@@ -21,7 +21,7 @@ describe('a Counters block on the card', () => {
       slots: [{ name: '1st level', max: 4, used: 1 }, { name: '2nd level', max: 0 }, { name: 'Ki', max: 2, used: 2, reset: 'short' }],
     });
     expect(blockEl(container, 'slots001')?.querySelector('.atlas-sb-label')?.textContent).toBe('Spell slots');
-    expect(cells(container).map((cell) => cell.querySelector('.atlas-sb-counter__name')?.textContent)).toEqual(['1st level', 'Ki']);
+    expect(cells(container).map((cell) => cell.querySelector('.atlas-sb-counter__label')?.textContent)).toEqual(['1st level', 'Ki']);
     const [first, ki] = cells(container);
     expect(first?.querySelectorAll('.atlas-sb-counter__pip')).toHaveLength(4);
     expect(first?.querySelectorAll('.atlas-sb-counter__pip.is-left')).toHaveLength(3);
@@ -32,7 +32,7 @@ describe('a Counters block on the card', () => {
   it('draws every row the template defines where the note stored only some of them', () => {
     const insight = templateOf([{ ...SLOTS, counterRows: [{ name: 'XP', max: 6 }, { name: 'Device', max: 4 }, { name: 'Doctor', max: 4 }] }], [BLOCK]);
     const { container } = renderSheet(insight, { slots: [{ name: 'XP', max: 6, used: 6 }] });
-    expect(cells(container).map((cell) => cell.querySelector('.atlas-sb-counter__name')?.textContent)).toEqual(['XP', 'Device', 'Doctor']);
+    expect(cells(container).map((cell) => cell.querySelector('.atlas-sb-counter__label')?.textContent)).toEqual(['XP', 'Device', 'Doctor']);
     expect(cells(container).map((cell) => cell.querySelectorAll('.atlas-sb-counter__pip.is-left').length)).toEqual([0, 4, 4]);
   });
 

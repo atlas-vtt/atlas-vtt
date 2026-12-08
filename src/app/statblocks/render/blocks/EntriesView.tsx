@@ -51,6 +51,7 @@ export function EntriesView({ block, display }: BlockViewProps<EntriesBlock>): R
   const named = block.heading?.trim();
   const heading = named || state.provisional?.label;
   const hasHeading = Boolean(heading);
+  
   const add = entries.length > 0 ? editing?.addEntry?.(block, label, hasHeading) : null;
 
   return (

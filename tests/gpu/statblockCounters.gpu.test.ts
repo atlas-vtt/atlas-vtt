@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import css from '../../styles/main.scss?inline';
 import { StatblockSheet } from '../../src/app/statblocks/render/StatblockSheet';
+import { AddCounterRow } from '../../src/app/statblocks/render/shared/AddCounter';
 import { CountersGrid } from '../../src/app/statblocks/render/shared/CountersGrid';
 import { ValueEditingContext, type ValueEditing } from '../../src/app/statblocks/render/valueSlot';
 import { TEMPLATE_FORMAT, type StatblockTemplate } from '../../src/app/statblocks/model/templateTypes';
@@ -77,7 +78,7 @@ describe('Counters in the real stylesheet', () => {
     expect(firstLine.length).toBeLessThanOrEqual(4);
     expect(rects[1]!.left - rects[0]!.right).toBeCloseTo(8, 0);
     for (const cell of cells()) {
-      const name = cell.querySelector('.atlas-sb-counter__name')!.getBoundingClientRect();
+      const name = cell.querySelector('.atlas-sb-counter__label')!.getBoundingClientRect();
       const pips = pipRects(cell);
       expect(pips[0]!.top, 'the pips stand under the name').toBeGreaterThanOrEqual(name.bottom - 1);
       // A diamond: a 9 px square turned a quarter is about 12.7 px across.
@@ -105,5 +106,23 @@ describe('Counters in the real stylesheet', () => {
     pressable.forEach((rects, cell) => rects.forEach((rect, pip) => {
       expect(rect.left, `cell ${cell} pip ${pip}`).toBeCloseTo(drawn[cell]![pip]!.left, 0);
     }));
+  });
+
+  it('applies grid layout only to the labeled add button, not the heading icon', () => {
+    render(React.createElement('div', { className: 'atlas-vtt-plugin' },
+      React.createElement('div', { className: 'atlas-sb-sheet' },
+        React.createElement(AddCounterRow, { label: 'Heading', iconOnly: true, onAdd: () => undefined }),
+        React.createElement('div', { className: 'atlas-sb-counters__cells' },
+          React.createElement(AddCounterRow, { label: 'Add a row', onAdd: () => undefined })))));
+    const gridButton = document.querySelector<HTMLElement>('.atlas-sb-add-counter--grid');
+    const iconButton = document.querySelector<HTMLElement>('.atlas-sb-button--icon');
+    expect(gridButton).not.toBeNull();
+    expect(iconButton).not.toBeNull();
+    const gridStyle = getComputedStyle(gridButton!);
+    const iconStyle = getComputedStyle(iconButton!);
+    expect(gridStyle.marginTop).toBe('0px');
+    expect(gridStyle.flexDirection).toBe('column');
+    expect(iconStyle.width).toBe('20px');
+    expect(iconStyle.flexDirection).toBe('row');
   });
 });

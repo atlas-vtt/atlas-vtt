@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { fsQuantityLook } from '../../../src/app/resources/quantityLooks';
+import { fsQuantityLook, templateQuantityLook } from '../../../src/app/resources/quantityLooks';
 import { tokenQuantities } from '../../../src/app/resources/statblockQuantities';
 import type { StatblockLayout } from '../../../src/app/react/components/statblock/statblockTypes';
+import { TEMPLATE_FORMAT, type StatblockTemplate } from '../../../src/app/statblocks/model/templateTypes';
 import { ARMOR, HP, STRESS } from '../../mocks/resourceFixtures';
 
 const daggerheart = fsQuantityLook({ id: 'daggerheart-adversary', name: 'Daggerheart Adversary', blocks: [] });
@@ -40,6 +41,37 @@ describe('the quantities the DM screen lists for a token', () => {
       { key: 'mana', label: 'Mana', value: { current: 0, max: 8 }, boxes: false },
       { key: 'battery', value: { current: 2, max: 5 } },
       { key: 'resources.Momentum', label: 'Momentum', value: { current: 0, max: 6 } },
+    ]);
+  });
+
+  it('lists remaining uses from tracked Counters blocks, including preset rows and token-held values', () => {
+    const template: StatblockTemplate = {
+      format: TEMPLATE_FORMAT,
+      version: 1,
+      id: 'counter-quantities',
+      fields: [{
+        key: 'uses',
+        label: 'Uses',
+        type: 'counters',
+        counterRows: [{ name: 'Ki', max: 3 }, { name: 'Empty', max: 0 }],
+      }],
+      layout: { maxColumns: 1, columnWidth: 22, blocks: [{ id: 'uses0001', type: 'counters', field: 'uses', tracked: true }] },
+    };
+    const look = templateQuantityLook(template);
+    const hidden = templateQuantityLook({ ...template, layout: { ...template.layout, blocks: [{ id: 'uses0001', type: 'counters', field: 'uses' }] } });
+    expect(tokenQuantities({ uses: [{ name: 'Ki', max: 3, used: 1 }] }, hidden, {}, [])).toEqual([]);
+
+    expect(tokenQuantities({}, look, {}, [])).toEqual([
+      { key: 'uses.0', label: 'Ki', value: { current: 3, max: 3 }, fills: true, boxes: true },
+    ]);
+    expect(tokenQuantities({
+      uses: [{ name: 'Ki', max: 3, used: 1 }, { name: 'Wand', max: 5, used: 2 }],
+    }, look, { resources: { 'uses.1': { current: 4, max: 5 } } }, [])).toEqual([
+      { key: 'uses.0', label: 'Ki', value: { current: 2, max: 3 }, fills: true, boxes: true },
+      { key: 'uses.1', label: 'Wand', value: { current: 4, max: 5 }, fills: true, boxes: true },
+    ]);
+    expect(tokenQuantities({ uses: [{ name: 'Ki', max: 3, used: 3 }] }, look, {}, [])).toEqual([
+      { key: 'uses.0', label: 'Ki', value: { current: 0, max: 3 }, fills: true, boxes: true },
     ]);
   });
 

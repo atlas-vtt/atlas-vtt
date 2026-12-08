@@ -62,6 +62,66 @@ const configure = async (harness: PaneHarness, name: string): Promise<void> => {
 };
 
 describe('Counters in the statblock pane', () => {
+  it('removes a counter without confirmation on Ctrl-click', async () => {
+    const harness = await pane({});
+    await configure(harness, '1st level');
+    const name = within(block(harness)).getByRole<HTMLInputElement>('textbox', { name: 'Name' });
+    fireEvent.change(name, { target: { value: 'Draft' } });
+    const remove = within(block(harness)).getByRole('button', { name: 'Remove 1st level' });
+    await act(async () => {
+      fireEvent.mouseDown(remove, { ctrlKey: true });
+      fireEvent.click(remove, { ctrlKey: true });
+    });
+    expect(within(document.body).queryByRole('dialog')).toBeNull();
+    expect(harness.writer.patches()).toEqual([{
+      op: 'set', path: ['slots'], base: undefined,
+      next: [{ name: '1st level', max: 0, used: 0, deleted: true }, { name: '2nd level', max: 1, used: 0, templateMax: 1 }],
+    }]);
+  });
+
+  it('confirms counter removal, preserving a draft on cancel and discarding it on removal', async () => {
+    const harness = await pane({});
+    await configure(harness, '1st level');
+    const name = within(block(harness)).getByRole<HTMLInputElement>('textbox', { name: 'Name' });
+    fireEvent.change(name, { target: { value: 'Draft' } });
+    let remove = within(block(harness)).getByRole('button', { name: 'Remove 1st level' });
+    fireEvent.mouseDown(remove);
+    await press(remove);
+    let dialog = within(document.body).getByRole('dialog');
+    expect(harness.writer.patches()).toEqual([]);
+    await press(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(harness.writer.patches()).toEqual([]);
+    expect(within(block(harness)).getByRole<HTMLInputElement>('textbox', { name: 'Name' }).value).toBe('Draft');
+    remove = within(block(harness)).getByRole('button', { name: 'Remove 1st level' });
+    fireEvent.mouseDown(remove);
+    await press(remove);
+    dialog = within(document.body).getByRole('dialog');
+    await press(within(dialog).getByRole('button', { name: 'Remove' }));
+    expect(harness.writer.patches()).toEqual([{
+      op: 'set', path: ['slots'], base: undefined,
+      next: [{ name: '1st level', max: 0, used: 0, deleted: true }, { name: '2nd level', max: 1, used: 0, templateMax: 1 }],
+    }]);
+  });
+
+  it('keeps deletion accessible by keyboard and refuses a counter that changed during confirmation', async () => {
+    const harness = await pane({});
+    await configure(harness, '1st level');
+    const remove = within(block(harness)).getByRole('button', { name: 'Remove 1st level' });
+    await act(async () => { remove.focus(); });
+    expect(within(block(harness)).getByRole('textbox', { name: 'Name' })).toBeTruthy();
+    await press(remove);
+    const dialog = within(document.body).getByRole('dialog');
+    await act(async () => {
+      harness.source.set('Bestiary/Marsh Warden.md', {
+        statblock: true, 'atlas-template': TEMPLATE.id, name: 'Elowen',
+        slots: [{ name: 'Different', max: 4, used: 0 }],
+      });
+    });
+    await press(within(dialog).getByRole('button', { name: 'Remove' }));
+    expect(harness.writer.patches()).toEqual([]);
+    expect(harness.result.container.textContent).toContain('The counter changed before it could be removed.');
+  });
+
   it('writes a pressed pip as one patch of the whole value, with the old value as its base', async () => {
     const slots = [{ name: '1st level', max: 3, used: 0, reset: 'long' }, { name: 'Ki', max: 2, used: 1, reset: 'short' }];
     const harness = await pane({ slots });
@@ -78,6 +138,20 @@ describe('Counters in the statblock pane', () => {
     expect(harness.writer.patches()).toEqual([{
       op: 'set', path: ['slots'], base: undefined, next: [{ name: '1st level', max: 2, used: 1, templateMax: 2 }, { name: '2nd level', max: 1, used: 0, templateMax: 1 }],
     }]);
+  });
+
+  it('places the add counter control in the grid and replaces it while the inline editor is open', async () => {
+    const harness = await pane({});
+    const counters = block(harness);
+    const headingButton = within(counters).getByRole<HTMLButtonElement>('button', { name: 'Spell slots' });
+    expect(headingButton.classList.contains('atlas-sb-button--icon')).toBe(true);
+    const cells = counters.querySelector('.atlas-sb-counters__cells');
+    if (!cells) throw new Error('Missing counters grid');
+    const grid = within(cells);
+    await press(grid.getByRole('button', { name: 'Add a row, like Ki' }));
+    expect(grid.queryByRole('button', { name: 'Add a row, like Ki' })).toBeNull();
+    expect(headingButton.disabled).toBe(true);
+    expect(grid.getByRole('group', { name: 'Add a row, like Ki' })).toBeTruthy();
   });
 
   it('makes a row the template gained after the note stored its own pressable, and writes it with the first press', async () => {
@@ -115,15 +189,15 @@ describe('Counters in the statblock pane', () => {
     expect(row.getByRole('spinbutton', { name: 'Maximum uses for Sorcery points' })).toBeTruthy();
   });
 
-  it('focuses the maximum input when settings open, including when reopened', async () => {
+  it('focuses the name input when settings open, including when reopened', async () => {
     const harness = await pane({});
     const row = within(block(harness));
     await configure(harness, '1st level');
-    expect(document.activeElement).toBe(row.getByRole('spinbutton', { name: 'Maximum uses for 1st level' }));
+    expect(document.activeElement).toBe(row.getByRole('textbox', { name: 'Name' }));
     await configure(harness, '1st level');
     expect(row.queryByRole('spinbutton', { name: 'Maximum uses for 1st level' })).toBeNull();
     await configure(harness, '1st level');
-    expect(document.activeElement).toBe(row.getByRole('spinbutton', { name: 'Maximum uses for 1st level' }));
+    expect(document.activeElement).toBe(row.getByRole('textbox', { name: 'Name' }));
   });
 
   it('commits a changed maximum once when its input is left', async () => {
