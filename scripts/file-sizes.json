@@ -1,7 +1,7 @@
 {
   "allowances": {
     "main.ts": 450,
-    "src/app/PixiRendererOrchestrator.ts": 1550,
+    "src/app/PixiRendererOrchestrator.ts": 1400,
     "src/app/annotations/annotationList.ts": 350,
     "src/app/atlas-view.ts": 900,
     "src/app/audio/SpatialAudioEngine.ts": 350,
@@ -72,7 +72,7 @@
     "src/app/pixi/measure/MeasureLayer.ts": 350,
     "src/app/pixi/measure/MeasureRenderer.ts": 450,
     "src/app/pixi/measure/RangeMarks.ts": 350,
-    "src/app/pixi/mosaicCanvas/MosaicCanvas.ts": 450,
+    "src/app/pixi/mosaicCanvas/MosaicCanvas.ts": 389,
     "src/app/pixi/mosaicCanvas/TesseraDecoderClient.ts": 400,
     "src/app/pixi/mosaicCanvas/mapEntries.ts": 350,
     "src/app/pixi/mosaicCanvas/tesseraStore.ts": 350,

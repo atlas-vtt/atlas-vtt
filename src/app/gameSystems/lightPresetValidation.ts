@@ -9,6 +9,7 @@ import type { LightPresetDefinition, LightPresetUnit } from '../types/lightPrese
 import type { LightAnimation } from '../types/lightingTypes';
 import type { SystemPreset } from '../types/systemPresetTypes';
 import { isHexColor } from '../utils/hexColor';
+import { beamInner } from '../lighting/lightBeam';
 import { coneAngle } from '../vision/visionCone';
 import { collectionLightPresets } from './lightPresetRules';
 
@@ -32,7 +33,8 @@ function within(value: unknown, max: number): number | undefined {
  * other field that cannot be used is repaired: distances without a known unit are the
  * collection's own, bright never ends past dim, an unknown colour is white, an unknown flicker
  * steady, an unknown kind the plain marker; intensity and softness stay in their ranges and are
- * left out when they are no numbers. How far a light may reach depends on the map, so the
+ * left out when they are no numbers, and so is a beam's inner angle, which is kept only below the
+ * beam's angle and at least 0. How far a light may reach depends on the map, so the
  * distances are limited where the preset is offered (`lightPresetsOnMap`).
  */
 function parseLightPreset(raw: unknown): LightPresetDefinition | null {
@@ -43,6 +45,7 @@ function parseLightPreset(raw: unknown): LightPresetDefinition | null {
   const intensity = within(raw.intensity, MAX_INTENSITY);
   const unit = oneOf<LightPresetUnit | ''>(UNITS, raw.unit, '');
   const angle = coneAngle(raw.angle);
+  const innerAngle = angle === undefined ? undefined : beamInner({ angle, innerAngle: raw.innerAngle });
   return {
     id: raw.id,
     name: raw.name.trim(),
@@ -55,6 +58,7 @@ function parseLightPreset(raw: unknown): LightPresetDefinition | null {
     ...(sourceRadius !== undefined && { sourceRadius }),
     ...(intensity !== undefined && { intensity }),
     ...(angle !== undefined && { angle }),
+    ...(innerAngle !== undefined && { innerAngle }),
     ...(raw.darkness === true && { darkness: true }),
     ...(typeof raw.priority === 'number' && Number.isFinite(raw.priority) && raw.priority !== 0 && { priority: raw.priority }),
   };

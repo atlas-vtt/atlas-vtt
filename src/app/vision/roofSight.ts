@@ -11,7 +11,7 @@ import type { TokenEntity } from '../types';
 import type { LightLevel, SenseDefinition } from '../types/senseTypes';
 import type { Point } from '../types/visionTypes';
 import type { Sight } from './sight';
-import { coneContains, visionCone, type VisionCone } from './visionCone';
+import { coneContains, tokenFacing, visionCone, type VisionCone } from './visionCone';
 
 /**
  * The senses that see roofs that count, the first so many: the picture reads them in a loop for
@@ -41,7 +41,7 @@ export function roofViewers(sight: Sight, tokens: Readonly<Record<string, TokenE
     if (!showsMap(region.sense)) return [];
     const token = tokens[region.tokenId];
     const eyes = !region.sense.worksWhileBlinded;
-    const cone = region.cone ?? (eyes && token?.vision ? visionCone(token.rotation, token.vision.angle, region.apex) : undefined);
+    const cone = region.cone ?? (eyes && token?.vision ? visionCone(tokenFacing(token.rotation), token.vision.angle, region.apex) : undefined);
     return [{ origin: region.origin, radius: region.radius, cone, sense: region.sense }];
   });
   return withoutCovered(viewers).slice(0, MAX_ROOF_VIEWERS);

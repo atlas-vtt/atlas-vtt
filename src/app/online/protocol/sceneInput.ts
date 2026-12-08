@@ -1,6 +1,6 @@
 import { isCount, parseAsset } from './asset.ts';
 import { parseSeq } from './delta.ts';
-import { parseFog, parseFogEdge } from './fog.ts';
+import { parseFog, parseFogEdge, parseFogLook } from './fog.ts';
 import type { GmMessage } from './game.ts';
 import { parseInitiative } from './initiative.ts';
 import { parseLightingScene, parseSight } from './lighting.ts';
@@ -9,6 +9,7 @@ import { parseLive } from './live.ts';
 import { parseAnnotations } from './annotations.ts';
 import { parseDoors, parseGrid, parsePins, parseSensed } from './mapLayers.ts';
 import { MAX_SCENE_ID } from './moves.ts';
+import { parseWeather } from './weather.ts';
 import { parseWidgetBar } from './widgets.ts';
 
 /** The largest explored memory (a PNG) that goes inline in an `explored` message; a larger one is stored like any asset. */
@@ -29,7 +30,9 @@ export function parseSceneInput(value: Record<string, unknown>, scene: string): 
       const seq = parseSeq(value.seq);
       // An edge that cannot be read is left out: the fog still shows, with a hard edge.
       const edge = value.edge === undefined ? null : parseFogEdge(value.edge);
-      return fog === undefined || seq === null ? null : { t: 'fog', scene, ...(seq !== undefined && { seq }), fog, ...(edge !== null && { edge }) };
+      // A look that cannot be read is left out too: the fog is then plain.
+      const look = value.look === undefined ? null : parseFogLook(value.look);
+      return fog === undefined || seq === null ? null : { t: 'fog', scene, ...(seq !== undefined && { seq }), fog, ...(edge !== null && { edge }), ...(look !== null && { look }) };
     }
     case 'lighting': {
       const lighting = parseLightingScene(value);
@@ -54,6 +57,8 @@ export function parseSceneInput(value: Record<string, unknown>, scene: string): 
       const liquids = parseLiquids(value.liquids);
       return liquids === null ? null : { t: 'liquids', scene, liquids };
     }
+    case 'weather':
+      return { t: 'weather', scene, weather: parseWeather(value.weather) };
     case 'grid': {
       const grid = parseGrid(value.grid);
       return grid === undefined ? null : { t: 'grid', scene, grid };

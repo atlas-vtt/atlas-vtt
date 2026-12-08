@@ -125,13 +125,22 @@ describe('the fog\'s menu on a real picture', () => {
     choose('Reveal');
     expect(history.getState().pastStates).toHaveLength(1);
     const revealed = s.frame();
-    // The hall and the vault are open to their edges, and the blob is as it was, pixel for pixel.
+    // The hall and the vault are open to their edges, and the blob is as it was: the hard-edged fog is
+    // drawn whole again, which antialiases the blob's outline pixels anew, by as much as two whole redraws
+    // differ (`fogRedrawBound`), and leaves its solid fog solid.
     for (let y = 12; y < 84; y++) {
       for (let x = 12; x < 116; x++) expect([x, y, revealed[y * SIZE + x]]).toEqual([x, y, 255]);
     }
+    let blobApart = 0, solidMoved = 0;
     for (let y = 90; y < SIZE; y++) {
-      for (let x = 0; x < 48; x++) expect([x, y, revealed[y * SIZE + x]]).toEqual([x, y, before[y * SIZE + x]]);
+      for (let x = 0; x < 48; x++) {
+        const was = before[y * SIZE + x]!;
+        blobApart = Math.max(blobApart, Math.abs(revealed[y * SIZE + x]! - was));
+        if (was === 0 && revealed[y * SIZE + x] !== 0) solidMoved++;
+      }
     }
+    expect(blobApart).toBeLessThanOrEqual(48);
+    expect(solidMoved).toBe(0);
     expect(s.read(28, 106)).toBe(0);
 
     // The ground of either room offers Hide, which brings back exactly the fog that was there.

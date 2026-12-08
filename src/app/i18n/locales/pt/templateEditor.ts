@@ -201,7 +201,6 @@ export const templateEditor: Translation = {
   'templateEditor.primitive.value': 'Valor',
   'templateEditor.problem.duplicate': 'Este arquivo tem o mesmo id de modelo que {other}. Edite aquele ou exclua esta cópia.',
   'templateEditor.problem.gone': 'Este modelo nunca foi salvo e foi fechado.',
-  'templateEditor.problem.off': 'Ative o editor de fichas em Recursos experimentais para editar modelos.',
   'templateEditor.problem.unreadable': 'Este arquivo não pode ser lido como modelo de ficha.',
   'templateEditor.problem.unreadableWhy': 'Este arquivo não pode ser lido como modelo de ficha: {problem}',
   'templateEditor.properties': 'Propriedades',

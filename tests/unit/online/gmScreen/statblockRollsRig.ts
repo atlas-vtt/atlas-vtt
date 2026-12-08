@@ -3,7 +3,7 @@ import path from 'node:path';
 import { vi } from 'vitest';
 import type { DrawnElement, DrawnNode, GmScreenMessage } from '../../../../src/app/online/protocol/index.ts';
 import type { DiceRollResult } from '../../../../src/app/types/diceTypes';
-import { STATBLOCK_SCENARIOS } from '../../../fixtures/gmScreenStatblockNotes';
+import { STATBLOCK_SCENARIOS, type StatblockScenario } from '../../../fixtures/gmScreenStatblockNotes';
 import { deviceId, type Device } from './sessionRig.ts';
 import { allowed, heardBy, statblocksSession, type StatblocksSession } from './statblocksSession.ts';
 import type { TestScene } from './statblocksRig.ts';
@@ -42,9 +42,9 @@ export async function answerTo(started: StatblocksSession, device: Device, id: n
   return (await heardBy(started.rig, device, 'statblock-roll-answer', (answer) => answer.id === id)).refused;
 }
 
-/** A phone showing the hag's statblock as drawn. */
-export async function showingHag(scene: TestScene): Promise<{ started: StatblocksSession; phone: Device; id: string; drawn: Extract<GmScreenMessage, { t: 'statblock' }> }> {
-  const started = await statblocksSession([native, auto], scene, ART.buffer.slice(ART.byteOffset, ART.byteOffset + ART.byteLength));
+/** A phone showing the hag's statblock as drawn: the native one, or `hag` in its place. */
+export async function showingHag(scene: TestScene, hag: StatblockScenario = native): Promise<{ started: StatblocksSession; phone: Device; id: string; drawn: Extract<GmScreenMessage, { t: 'statblock' }> }> {
+  const started = await statblocksSession([hag, auto], scene, ART.buffer.slice(ART.byteOffset, ART.byteOffset + ART.byteLength));
   const phone = await allowed(started.rig, PHONE);
   const list = await heardBy(started.rig, phone, 'statblocks', (each) => each.entries.length === 2);
   const id = list.entries.find((each) => each.name === 'Marsh Hag')!.id;

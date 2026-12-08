@@ -6,6 +6,7 @@ import type { MapBounds } from '../../../vision/visibility';
 import { destroyTree } from '../../utils/destroyTree';
 import { ENGINE_SHADERS } from './engineShaders';
 import { createDarknessMesh, destroyDarknessMesh, setDarknessMesh, type DarknessMesh, type DrawnDarkness } from './DarknessMap';
+import { ALL_AROUND, coneUniform, innerUniform } from './polygonFans';
 import { addKeepMaxBlend, createPlaceholder, createQuad, createShader, createTarget, destroyQuad, quadGeometry, renderInto, type Quad } from './gpu';
 import type { Tile } from './TileCache';
 import type { ReflectionTile } from './ReflectionTiles';
@@ -21,6 +22,8 @@ export interface DrawnLight {
   cone?: VisionCone | undefined;
   /** Width of the soft edge inside a beam's sides, in world pixels; unset, `softEdge` of its dim radius. */
   edge?: number | undefined;
+  /** Width in radians of a beam's full brightness inside its cone; unset, full out to its soft edge. */
+  inner?: number | undefined;
   /** The light its lit floor gives back (`ReflectionTiles`). */
   reflection?: ReflectionTile | undefined;
 }
@@ -39,9 +42,6 @@ interface Slot {
 function isDarkness(light: DrawnLight | DrawnDarkness): light is DrawnDarkness {
   return 'polygon' in light;
 }
-
-/** No cone: half an angle of a full turn, which the shader reads as all around. */
-const ALL_AROUND = [1, 0, 2 * Math.PI, 0] as const;
 
 /**
  * Every light's direct light over the map in world space (`rgba16float`, HDR): independent of
@@ -95,7 +95,8 @@ export class LightMap {
       u.uIntensity = light.intensity;
       slot.color.set(light.color);
       const { cone } = light;
-      slot.cone.set(cone ? [Math.cos(cone.facing), Math.sin(cone.facing), cone.angle / 2, cone.apex ?? 0] : ALL_AROUND);
+      slot.cone.set(coneUniform(cone));
+      u.uInner = innerUniform(cone, light.inner);
       u.uEdge = light.edge ?? softEdge(light.dim);
       slot.mesh.shader!.resources.uTile = light.tile.texture.source;
       // An area light counts its distances from its outline (`Tile.distance`).
@@ -155,6 +156,7 @@ export class LightMap {
       uTexel: { value: this.texel, type: 'f32' },
       uCone: { value: cone, type: 'vec4<f32>' },
       uEdge: { value: 1, type: 'f32' },
+      uInner: { value: Math.PI, type: 'f32' },
       uIsArea: { value: 0, type: 'f32' },
       uTileOrigin: { value: tileOrigin, type: 'vec2<f32>' },
       uHasReflection: { value: 0, type: 'f32' },

@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SoundKind } from '../../../src/app/sound/soundTypes';
 import { ExternalLocation } from '../../../src/app/soundLibrary/externalLocation';
-import { installedMusicPacks, installMusicPacks, mayInstallMusicPacks, MUSIC_FOLDER, MUSIC_PACK_BYTES, MUSIC_PACKS, INSTRUMENTAL_FOLDER, musicPackTrackCounts, VOCALS_FOLDER } from '../../../src/app/soundLibrary/musicPacks';
+import { installedMusicPacks, installMusicPacks, mayInstallMusicPacks, MUSIC_COLLECTIONS, INSTRUMENTAL_FOLDER, musicPackHoldings, VOCALS_FOLDER, type MusicCollection } from '../../../src/app/soundLibrary/musicPacks';
 import type { NodeFsModule } from '../../../src/app/soundLibrary/nodeFiles';
 import { SoundLibrary } from '../../../src/app/soundLibrary/SoundLibrary';
 import { SoundRoots } from '../../../src/app/soundLibrary/SoundRoots';
@@ -19,6 +19,15 @@ import { createInMemoryApp, type InMemoryApp } from '../../mocks/inMemoryVault';
 let base: string;
 let vault: InMemoryApp;
 let library: SoundLibrary;
+
+function collection(id: MusicCollection['id']): MusicCollection {
+  const found = MUSIC_COLLECTIONS.find((each) => each.id === id);
+  if (!found) throw new Error(`no ${id}`);
+  return found;
+}
+const VINDSVEPT = collection('vindsvept');
+const BUCKLEY = collection('scott-buckley');
+const MUSIC_FOLDER = VINDSVEPT.folder;
 
 const music = (): string => path.join(base, 'Music');
 const inFolder = (...parts: string[]): string => path.join(music(), MUSIC_FOLDER, ...parts);
@@ -78,9 +87,9 @@ async function host(packs: { id: string; name: string; tracks: { key: string; na
   return { manifest: await packed('manifest.json', json), served };
 }
 
-const serving = (served: Map<string, ArrayBuffer>) => vi.fn(async (url: string): Promise<ArrayBuffer> => {
-  const key = url.replace('https://assets.atlas-vtt.dev/starter/vindsvept-1/', '');
-  const bytes = served.get(key);
+const serving = (served: Map<string, ArrayBuffer>, from: MusicCollection = VINDSVEPT) => vi.fn(async (url: string): Promise<ArrayBuffer> => {
+  if (!url.startsWith(from.host)) throw new Error(`404 ${url}`);
+  const bytes = served.get(url.slice(from.host.length));
   if (!bytes) throw new Error(`404 ${url}`);
   return bytes;
 });
@@ -103,17 +112,47 @@ afterEach(() => {
 });
 
 describe('the music packs', () => {
-  it('offers packs with unique ids and names, and counts their bytes', () => {
-    expect(new Set(MUSIC_PACKS.map((pack) => pack.id)).size).toBe(MUSIC_PACKS.length);
-    expect(new Set(MUSIC_PACKS.map((pack) => pack.name)).size).toBe(MUSIC_PACKS.length);
-    expect(MUSIC_PACK_BYTES).toBe(MUSIC_PACKS.reduce((sum, pack) => sum + pack.bytes, 0));
+  it('offers each collection from a host and a folder of its own, its packs with unique ids and names', () => {
+    expect(new Set(MUSIC_COLLECTIONS.map((each) => each.host)).size).toBe(MUSIC_COLLECTIONS.length);
+    expect(new Set(MUSIC_COLLECTIONS.map((each) => each.folder)).size).toBe(MUSIC_COLLECTIONS.length);
+    for (const { packs } of MUSIC_COLLECTIONS) {
+      expect(new Set(packs.map((pack) => pack.id)).size).toBe(packs.length);
+      expect(new Set(packs.map((pack) => pack.name)).size).toBe(packs.length);
+    }
+  });
+
+  it('writes each collection into its own folder from its own host, so packs of one name stay apart', async () => {
+    const vindsvept = await host([TAVERN]);
+    const buckley = await host([{ id: 'tavern', name: 'Tavern', tracks: [{ key: 'tavern/inn.opus', name: 'The Inn.opus', text: 'INN' }] }]);
+    await installMusicPacks(library, VINDSVEPT, ['tavern'], { manifest: vindsvept.manifest, fetch: serving(vindsvept.served, VINDSVEPT) });
+    await installMusicPacks(library, BUCKLEY, ['tavern'], { manifest: buckley.manifest, fetch: serving(buckley.served, BUCKLEY) });
+    expect(fs.readFileSync(path.join(music(), BUCKLEY.folder, 'Tavern', INSTRUMENTAL_FOLDER, 'The Inn.opus'), 'utf8')).toBe('INN');
+    expect(fs.readFileSync(path.join(music(), BUCKLEY.folder, 'Credits.md'), 'utf8')).toBe('CREDITS');
+    expect(fs.existsSync(path.join(music(), BUCKLEY.folder, 'Tavern', INSTRUMENTAL_FOLDER, 'The Old Mill.opus'))).toBe(false);
+    expect(fs.readFileSync(inFolder('Tavern', INSTRUMENTAL_FOLDER, 'The Old Mill.opus'), 'utf8')).toBe('MILL');
+  });
+
+  it('counts each collection\'s packs in its own folder only', async () => {
+    const [pack] = BUCKLEY.packs;
+    if (!pack) throw new Error('no packs');
+    // Both composers have a pack of this name: Vindsvept's folder must not fill Scott Buckley's.
+    expect(VINDSVEPT.packs.some((each) => each.name === pack.name)).toBe(true);
+    library.rescan();
+    await vi.waitFor(() => expect(library.isWalked('music')).toBe(true));
+    const paths = Array.from({ length: pack.tracks }, (_, i) => `${VINDSVEPT.folder}/${pack.name}/${INSTRUMENTAL_FOLDER}/Track ${i}.opus`);
+    fs.mkdirSync(path.join(music(), VINDSVEPT.folder, pack.name, INSTRUMENTAL_FOLDER), { recursive: true });
+    for (const file of paths) fs.writeFileSync(path.join(music(), file), 'X');
+    await library.settle('music', paths);
+    expect(musicPackHoldings(library, VINDSVEPT)?.get(pack.id)?.tracks).toBe(pack.tracks);
+    expect(musicPackHoldings(library, BUCKLEY)?.get(pack.id)?.tracks).toBe(0);
+    expect(installedMusicPacks(library, BUCKLEY)?.has(pack.id)).toBe(false);
   });
 
   it('writes the chosen packs, sung and instrumental tracks in folders of their own, with the credits beside them', async () => {
     const { manifest, served } = await host([TAVERN, DREAD]);
     const fetch = serving(served);
     const { progress, files, total } = recordingProgress();
-    const written = await installMusicPacks(library, ['tavern'], { manifest, fetch, progress });
+    const written = await installMusicPacks(library, VINDSVEPT, ['tavern'], { manifest, fetch, progress });
     expect(fs.readFileSync(inFolder('Tavern', INSTRUMENTAL_FOLDER, 'The Old Mill.opus'), 'utf8')).toBe('MILL');
     expect(fs.readFileSync(inFolder('Tavern', VOCALS_FOLDER, 'Sung.opus'), 'utf8')).toBe('SUNG');
     expect(fs.readFileSync(inFolder('Credits.md'), 'utf8')).toBe('CREDITS');
@@ -130,7 +169,7 @@ describe('the music packs', () => {
     const { manifest, served } = await host([pack]);
     const fetch = serving(served);
     const recording = recordingProgress((count) => { if (count === 2) recording.controller.abort(); });
-    await expect(installMusicPacks(library, ['long'], { manifest, fetch, progress: recording.progress })).rejects.toThrow();
+    await expect(installMusicPacks(library, VINDSVEPT, ['long'], { manifest, fetch, progress: recording.progress })).rejects.toThrow();
     const kept = pack.tracks.filter((track) => fs.existsSync(inFolder('Long', INSTRUMENTAL_FOLDER, track.name)));
     // Two landed before the cancel and the writes already under way finish (four run at a time); no track starts after.
     expect(kept.length).toBeGreaterThanOrEqual(2);
@@ -139,7 +178,7 @@ describe('the music packs', () => {
     // What landed is listed, and a later run fetches only the rest.
     expect(library.filesOf('music').filter(({ entry }) => entry.path.startsWith(`${MUSIC_FOLDER}/Long/`))).toHaveLength(kept.length);
     const again = recordingProgress();
-    await installMusicPacks(library, ['long'], { manifest, fetch: serving(served), progress: again.progress });
+    await installMusicPacks(library, VINDSVEPT, ['long'], { manifest, fetch: serving(served), progress: again.progress });
     expect(again.files.filter((file) => !file.fetched)).toHaveLength(kept.length);
     expect(again.files.filter((file) => file.fetched)).toHaveLength(12 - kept.length);
   });
@@ -149,7 +188,7 @@ describe('the music packs', () => {
     const { manifest, served } = await host([pack]);
     served.delete('long/t0.opus');
     const fetch = serving(served);
-    await expect(installMusicPacks(library, ['long'], { manifest, fetch })).rejects.toThrow('404');
+    await expect(installMusicPacks(library, VINDSVEPT, ['long'], { manifest, fetch })).rejects.toThrow('404');
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(fetch.mock.calls.filter(([url]) => url.endsWith('.opus')).length).toBeLessThanOrEqual(4);
   });
@@ -157,26 +196,26 @@ describe('the music packs', () => {
   it('never writes a track that is not the one the manifest names', async () => {
     const { manifest, served } = await host([TAVERN]);
     served.set('tavern/sung.opus', bytesOf('SUNF'));
-    await expect(installMusicPacks(library, ['tavern'], { manifest, fetch: serving(served) })).rejects.toBeInstanceOf(StockPackError);
+    await expect(installMusicPacks(library, VINDSVEPT, ['tavern'], { manifest, fetch: serving(served) })).rejects.toBeInstanceOf(StockPackError);
     expect(fs.existsSync(inFolder('Tavern', VOCALS_FOLDER, 'Sung.opus'))).toBe(false);
   });
 
   it('trusts no manifest but the pinned one', async () => {
     const { manifest, served } = await host([TAVERN]);
     served.set('manifest.json', bytesOf('{"format":1,"packs":[]}'));
-    await expect(installMusicPacks(library, ['tavern'], { manifest, fetch: serving(served) })).rejects.toBeInstanceOf(StockPackError);
+    await expect(installMusicPacks(library, VINDSVEPT, ['tavern'], { manifest, fetch: serving(served) })).rejects.toBeInstanceOf(StockPackError);
     expect(fs.existsSync(inFolder())).toBe(false);
   });
 
   it('refuses a manifest naming a file outside its folder', async () => {
     const { manifest, served } = await host([{ ...TAVERN, tracks: [{ key: 'tavern/x.opus', name: '../x.opus', text: 'X' }] }]);
-    await expect(installMusicPacks(library, ['tavern'], { manifest, fetch: serving(served) })).rejects.toBeInstanceOf(StockPackError);
+    await expect(installMusicPacks(library, VINDSVEPT, ['tavern'], { manifest, fetch: serving(served) })).rejects.toBeInstanceOf(StockPackError);
     expect(fs.existsSync(path.join(music(), 'x.opus'))).toBe(false);
   });
 
   it('refuses when the manifest lacks a pack this version offers', async () => {
     const { manifest, served } = await host([TAVERN]);
-    await expect(installMusicPacks(library, ['dread'], { manifest, fetch: serving(served) })).rejects.toBeInstanceOf(StockPackError);
+    await expect(installMusicPacks(library, VINDSVEPT, ['dread'], { manifest, fetch: serving(served) })).rejects.toBeInstanceOf(StockPackError);
   });
 
   it('leaves a track already there alone and does not fetch it, so an interrupted download goes on', async () => {
@@ -184,36 +223,36 @@ describe('the music packs', () => {
     fs.writeFileSync(inFolder('Tavern', INSTRUMENTAL_FOLDER, 'The Old Mill.opus'), 'MINE');
     const { manifest, served } = await host([TAVERN]);
     const fetch = serving(served);
-    await installMusicPacks(library, ['tavern'], { manifest, fetch });
+    await installMusicPacks(library, VINDSVEPT, ['tavern'], { manifest, fetch });
     expect(fs.readFileSync(inFolder('Tavern', INSTRUMENTAL_FOLDER, 'The Old Mill.opus'), 'utf8')).toBe('MINE');
-    expect(fetch.mock.calls.map(([url]) => url)).not.toContain('https://assets.atlas-vtt.dev/starter/vindsvept-1/tavern/the-old-mill.opus');
+    expect(fetch.mock.calls.map(([url]) => url)).not.toContain(`${VINDSVEPT.host}tavern/the-old-mill.opus`);
   });
 
   it('with nothing linked goes to the default vault folder, which is then linked', async () => {
     open({}, {});
     const { manifest, served } = await host([DREAD]);
-    await installMusicPacks(library, ['dread'], { manifest, fetch: serving(served) });
+    await installMusicPacks(library, VINDSVEPT, ['dread'], { manifest, fetch: serving(served) });
     expect(vault.files.get(`atlas-vtt/sounds/music/${MUSIC_FOLDER}/Dread/${INSTRUMENTAL_FOLDER}/The Undead Horde.opus`)).toBe('HORDE');
     expect(library.rootOf('music')).toMatchObject({ status: 'vault', path: 'atlas-vtt/sounds/music' });
   });
 
   it('counts a pack as there once all its tracks lie in its folder, and knows nothing before the folder is read', async () => {
-    const [first] = MUSIC_PACKS;
+    const [first] = VINDSVEPT.packs;
     if (!first) throw new Error('no packs');
-    expect(installedMusicPacks(library)).toBeNull();
+    expect(installedMusicPacks(library, VINDSVEPT)).toBeNull();
     library.rescan();
     await vi.waitFor(() => expect(library.isWalked('music')).toBe(true));
-    expect(installedMusicPacks(library)?.has(first.id)).toBe(false);
+    expect(installedMusicPacks(library, VINDSVEPT)?.has(first.id)).toBe(false);
     const paths = Array.from({ length: first.tracks }, (_, i) => `${MUSIC_FOLDER}/${first.name}/${INSTRUMENTAL_FOLDER}/Track ${i}.opus`);
     fs.mkdirSync(inFolder(first.name, INSTRUMENTAL_FOLDER), { recursive: true });
     for (const file of paths.slice(1)) fs.writeFileSync(path.join(music(), file), 'X');
     await library.settle('music', paths.slice(1));
     // A pack stopped part way is offered again, for the tracks it lacks.
-    expect(musicPackTrackCounts(library)?.get(first.id)).toBe(first.tracks - 1);
-    expect(installedMusicPacks(library)?.has(first.id)).toBe(false);
+    expect(musicPackHoldings(library, VINDSVEPT)?.get(first.id)).toEqual({ tracks: first.tracks - 1, bytes: first.tracks - 1 });
+    expect(installedMusicPacks(library, VINDSVEPT)?.has(first.id)).toBe(false);
     fs.writeFileSync(path.join(music(), paths[0] ?? ''), 'X');
     await library.settle('music', paths.slice(0, 1));
-    expect(installedMusicPacks(library)?.has(first.id)).toBe(true);
+    expect(installedMusicPacks(library, VINDSVEPT)?.has(first.id)).toBe(true);
   });
 
   it('is offered only where this device can take it', () => {

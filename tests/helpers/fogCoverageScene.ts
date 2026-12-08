@@ -14,6 +14,7 @@ import type { FogOperation, FogRectangleFill } from '../../src/app/types/fogType
 import type { MapRect } from '../../src/app/grid/cellNumbering';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
 import { viewAudience } from './viewAudience';
+import type { FogArtDeps } from '../../src/app/pixi/fog/FogArt';
 
 export function fogRect(id = 'paint', timestamp = 1, isErasing = false): FogRectangleFill {
   return { id, timestamp, kind: 'fog', type: 'rectangle', isErasing, x: 16, y: 16, width: 64, height: 64 };
@@ -54,7 +55,7 @@ export function reduceMotion(): void {
  * Scenes of fog on a map. A test reads the fog right after it changed, so a change shows at once,
  * as with reduced motion; `fades` leaves the fog its fades, for the tests of those.
  */
-export function fogScenes({ fades = false } = {}): { scene: (ops?: Record<string, FogOperation>, beforeRenderer?: BeforeRenderer) => Promise<FogScene> } {
+export function fogScenes({ fades = false, pictures }: { fades?: boolean; pictures?: FogArtDeps['pictures'] } = {}): { scene: (ops?: Record<string, FogOperation>, beforeRenderer?: BeforeRenderer) => Promise<FogScene> } {
   const cleanups: Array<() => void> = [];
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
@@ -86,7 +87,7 @@ export function fogScenes({ fades = false } = {}): { scene: (ops?: Record<string
     const events = new EventEmitter();
     const view = viewAudience(store, events);
     let mapRect: MapRect | null = null;
-    const fog = new FogOfWarRenderer(viewport, app, events, store, () => mapRect, view.audience);
+    const fog = new FogOfWarRenderer(viewport, app, events, store, () => mapRect, view.audience, pictures);
     viewport.addChild(fog.getContainer());
     const target = RenderTexture.create({ width: 128, height: 128 });
     const pixels = (): Uint8ClampedArray => {

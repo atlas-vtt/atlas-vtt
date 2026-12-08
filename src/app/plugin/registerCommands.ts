@@ -17,21 +17,19 @@ import { TokenStatblockLinkService } from '../services/TokenStatblockLinkService
 import { cleanupMissingAssets } from './cleanupMissingAssets';
 import { registerStatblockEditorCommands } from '../statblocks/editor/create/statblockCommands';
 import { openTemplateGallery } from '../statblocks/editor/gallery/openTemplateGallery';
-import { experimentalFeatureOn } from '../experimental/experimentalFeatures';
 import { runInBackground } from '../utils/backgroundTask';
 import { showNotice } from '../ui/notice';
 import { isDesktopApp } from '../platform/desktopOnly';
 import { toggleTableMode } from '../tableMode/viewTableMode';
+import { takesExtension } from '../utils/assetFormats';
 
 export interface CommandDependencies {
   imageDisplay: ImageDisplayService;
   assetManager: GlobalAssetManagerService;
 }
 
-const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'gif', 'bmp', 'svg', 'webp'];
-
 function isImageFile(file: TFile): boolean {
-  return IMAGE_EXTENSIONS.includes(file.extension.toLowerCase());
+  return takesExtension('shown-image', file.extension);
 }
 
 /**
@@ -269,11 +267,7 @@ function registerStatblockCommands(plugin: Plugin): void {
   plugin.addCommand({
     id: 'new-statblock-template',
     name: t('command.newStatblockTemplate'),
-    checkCallback: (checking) => {
-      if (!experimentalFeatureOn(app, 'statblockEditor')) return false;
-      if (!checking) runInBackground(openTemplateGallery(app), 'Opening the template gallery');
-      return true;
-    },
+    callback: () => runInBackground(openTemplateGallery(app), 'Opening the template gallery'),
   });
 }
 

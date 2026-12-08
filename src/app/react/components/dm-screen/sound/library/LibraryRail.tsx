@@ -22,6 +22,7 @@ import { rootMenu } from './rootMenu';
 import type { RootShelf } from './rowModel';
 import { tagRowMenu } from './tagMenus';
 import type { LibraryActions } from './useLibraryActions';
+import type { MusicPacksControl } from './useMusicPacksPanel';
 
 interface RailProps {
   library: SoundLibrary;
@@ -34,6 +35,8 @@ interface RailProps {
   selected: ReadonlySet<string>;
   onRoot: (kind: SoundKind) => void;
   onTag: (kind: SoundKind, tag: string) => void;
+  /** The starter music's panel, which stands at the music root's row once the offer that opened it has left. */
+  packs: MusicPacksControl;
 }
 
 /** What the rail says of where a root lies. */
@@ -159,7 +162,7 @@ function RailTagsWaiting({ library, kind, found }: { library: SoundLibrary; kind
   );
 }
 
-function RailRoot({ library, actions, shelves, kind, selected, shown, onRoot, onTag }: Omit<RailProps, 'kind' | 'director'> & { kind: SoundKind; shown: boolean }): React.JSX.Element {
+function RailRoot({ library, actions, shelves, kind, selected, shown, onRoot, onTag, packs }: Omit<RailProps, 'kind' | 'director'> & { kind: SoundKind; shown: boolean }): React.JSX.Element {
   const root = library.rootOf(kind);
   const menu = useContextMenu();
   const downloads = useDownloadManager();
@@ -176,7 +179,7 @@ function RailRoot({ library, actions, shelves, kind, selected, shown, onRoot, on
 
   return (
     <section className="atlas-sound-lib__root-block" aria-label={label}>
-      <div className={cn('atlas-sound-lib__root', whole && 'atlas-sound-lib__root--selected', drop.isTarget && 'atlas-sound-lib__root--target')}>
+      <div ref={kind === 'music' ? packs.rootRef : undefined} className={cn('atlas-sound-lib__root', whole && 'atlas-sound-lib__root--selected', drop.isTarget && 'atlas-sound-lib__root--target')}>
         <button type="button" className="atlas-sound-lib__root-name" aria-current={whole ? 'true' : undefined} onClick={() => onRoot(kind)} {...drop.props}>
           {kind === 'music' ? <MusicGlyph /> : <AmbienceGlyph />}
           <span>{label}</span>
@@ -188,9 +191,10 @@ function RailRoot({ library, actions, shelves, kind, selected, shown, onRoot, on
             className="atlas-sound-lib__more"
             aria-label={t('audio.library.rootMenu', { name: label })}
             onClick={(event) => {
-              const box = event.currentTarget.getBoundingClientRect();
-              const win = event.currentTarget.ownerDocument.defaultView ?? window;
-              menu.open(rootMenu(library, actions, kind, win, downloads), { x: box.left, y: box.bottom }, { returnFocus: event.currentTarget, label: t('audio.library.rootMenu', { name: label }) });
+              const more = event.currentTarget;
+              const box = more.getBoundingClientRect();
+              const win = more.ownerDocument.defaultView ?? window;
+              menu.open(rootMenu(library, actions, kind, win, downloads, () => packs.show(more)), { x: box.left, y: box.bottom }, { returnFocus: more, label: t('audio.library.rootMenu', { name: label }) });
             }}
           >
             <MoreHorizontal aria-hidden="true" />
@@ -205,7 +209,7 @@ function RailRoot({ library, actions, shelves, kind, selected, shown, onRoot, on
         <RailTag key={tag.key} actions={actions} kind={kind} name={tag.name} count={tag.count} selected={shown && selected.has(tag.key)} onTag={onTag} />
       ))}
       <RailTagsWaiting library={library} kind={kind} found={shelves[kind].tags.length} />
-      {kind === 'music' && <MusicPacksButton library={library} className="atlas-sound-lib__link" />}
+      {kind === 'music' && <MusicPacksButton library={library} className="atlas-sound-lib__link" packs={packs} />}
       {kind === 'ambience' && <StarterPackButton library={library} actions={actions} className="atlas-sound-lib__link" />}
     </section>
   );

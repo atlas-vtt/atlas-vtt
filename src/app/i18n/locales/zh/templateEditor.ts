@@ -201,7 +201,6 @@ export const templateEditor: Translation = {
   'templateEditor.primitive.value': '数值',
   'templateEditor.problem.duplicate': '这个文件和 {other} 的模板 id 相同。请编辑那一个，或删除这份副本。',
   'templateEditor.problem.gone': '这个模板从未保存过，并且已经关闭。',
-  'templateEditor.problem.off': '在「实验性功能」中打开数据卡编辑器即可编辑模板。',
   'templateEditor.problem.unreadable': '无法把这个文件读取为数据卡模板。',
   'templateEditor.problem.unreadableWhy': '无法把这个文件读取为数据卡模板：{problem}',
   'templateEditor.properties': '属性',

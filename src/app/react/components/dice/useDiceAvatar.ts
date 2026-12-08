@@ -6,6 +6,8 @@ import type { DiceRollResult } from '../../../types/diceTypes';
 import { AssetService, type TokenAsset } from '../../../services/AssetService';
 import { TokenStatblockLinkService } from '../../../services/TokenStatblockLinkService';
 import type { DiceAvatar, RollSourcePresentation } from './diceSourcePresentation';
+import { artSrc } from '../../../services/artStills';
+import { useArtStills } from '../../hooks/useArtStills';
 
 /**
  * Resolves the avatar for a roll at render time rather than storing a URL with
@@ -56,9 +58,12 @@ export function useDiceAvatar(source: DiceRollResult['source'], presentation?: R
     ? mapShowRing !== false
     : libraryTokenShowsRing(assets, imageFile);
 
-  const found = useMemo((): DiceAvatar | null => (
-    imageFile ? { src: app.vault.getResourcePath(imageFile), showRing, ringColor } : null
-  ), [app, imageFile, showRing, ringColor]);
+  // A video's first frame shows once it was taken
+  const stillsTaken = useArtStills(app);
+  const found = useMemo((): DiceAvatar | null => {
+    const src = imageFile ? artSrc(app, imageFile) : null;
+    return src === null ? null : { src, showRing, ringColor };
+  }, [app, imageFile, showRing, ringColor, stillsTaken]);
   return presentation === undefined ? found : presentation?.avatar ?? null;
 }
 

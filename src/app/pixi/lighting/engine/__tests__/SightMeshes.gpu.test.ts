@@ -48,7 +48,7 @@ describe('SightMeshes', () => {
     }
   });
 
-  it('draws a cone with hard edges from the token, never where the full polygon draws nothing', async () => {
+  it('draws a cone soft inside its edges from the token, never where the full polygon draws nothing', async () => {
     const renderer = await createTestRenderer(256);
     const wall: WallSegment = { id: 'w', kind: 'wall', type: 'solid', p1: { x: 200, y: 100 }, p2: { x: 200, y: 200 } };
     const meshes = new SightMeshes();
@@ -66,8 +66,11 @@ describe('SightMeshes', () => {
       const down = render({ facing: Math.PI / 2, angle: Math.PI });
       const red = (px: Uint8ClampedArray, x: number, y: number): number => px[(y * 256 + x) * 4]!;
       expect(red(down, 128, 200)).toBe(255);
-      expect(red(down, 40, 131)).toBe(255);
-      expect(red(down, 180, 131)).toBe(255);
+      // Two and three degrees inside the cone's sides, within their fade (`coneFade`); eleven degrees in, past it.
+      expect(red(down, 40, 131)).toBeGreaterThan(0);
+      expect(red(down, 40, 131)).toBeLessThan(red(down, 180, 131));
+      expect(red(down, 180, 131)).toBeLessThan(255);
+      expect(red(down, 40, 145)).toBe(255);
       expect(red(down, 128, 60)).toBe(0);
       expect(red(down, 40, 124)).toBe(0);
       const right = render({ facing: 0, angle: Math.PI / 2 });
@@ -80,6 +83,75 @@ describe('SightMeshes', () => {
         const px = render(cone);
         let outside = 0;
         for (let i = 0; i < px.length; i += 4) if (full[i] === 0 && px[i]! > 0) outside++;
+        expect(outside).toBe(0);
+      }
+    } finally {
+      meshes.destroy();
+      target.destroy(true);
+      stage.destroy({ children: true });
+      renderer.destroy();
+    }
+  });
+
+  it('fades a cone over a few degrees inside its sides, keeps the token\'s own space, and shows not one pixel outside the cone', async () => {
+    const renderer = await createTestRenderer(256);
+    const wall: WallSegment = { id: 'w', kind: 'wall', type: 'solid', p1: { x: 200, y: 60 }, p2: { x: 220, y: 200 } };
+    const origin = { x: 128, y: 128 };
+    const meshes = new SightMeshes();
+    const stage = new Container();
+    const target = RenderTexture.create({ width: 256, height: 256 });
+    const render = (cone: VisionCone): Uint8ClampedArray => {
+      meshes.draw(computeSight([{ tokenId: 't', origin, range: 400, senses: [], cone }], [wall]), 20, NO_FADE);
+      renderer.render({ container: stage, target, clear: true, clearColor: [0, 0, 0, 0] });
+      return readRgba(renderer, target);
+    };
+    const red = (px: Uint8ClampedArray, x: number, y: number): number => px[(y * 256 + x) * 4]!;
+    /** Where a pixel's centre lies from the token: how far, and how many radians inside the cone's nearer side (below 0 outside). */
+    const placeOf = (x: number, y: number, cone: VisionCone): { d: number; inside: number } => {
+      const bearing = Math.atan2(y + 0.5 - origin.y, x + 0.5 - origin.x);
+      return { d: Math.hypot(x + 0.5 - origin.x, y + 0.5 - origin.y), inside: cone.angle / 2 - Math.abs(Math.atan2(Math.sin(bearing - cone.facing), Math.cos(bearing - cone.facing))) };
+    };
+    const DEGREE = Math.PI / 180;
+    try {
+      stage.addChild(new Graphics().rect(0, 0, 256, 256).fill({ color: 0, alpha: 0 }), meshes.view);
+      const quarter = { facing: 0, angle: Math.PI / 2, apex: 16 };
+      const right = render(quarter);
+      // Between the token's own space and the wall: seen in full past the fade, partly within it, more the farther in.
+      const nearSide: number[] = [];
+      const farSide: number[] = [];
+      for (let y = 0; y < 256; y++) {
+        for (let x = 0; x < 256; x++) {
+          const { d, inside } = placeOf(x, y, quarter);
+          if (d < 40 || d > 70) continue;
+          if (inside > 4.5 * DEGREE) expect([x, y, red(right, x, y)]).toEqual([x, y, 255]);
+          else if (inside > 0.5 * DEGREE && inside < 3.5 * DEGREE) {
+            expect(red(right, x, y)).toBeGreaterThan(0);
+            expect(red(right, x, y)).toBeLessThan(255);
+            if (inside < 1.5 * DEGREE) nearSide.push(red(right, x, y));
+            if (inside > 2.5 * DEGREE) farSide.push(red(right, x, y));
+          }
+        }
+      }
+      const mean = (values: number[]): number => values.reduce((sum, v) => sum + v, 0) / values.length;
+      expect(nearSide.length).toBeGreaterThan(5);
+      expect(mean(nearSide)).toBeLessThan(mean(farSide));
+      // The token's own space is seen all around, behind it too.
+      expect(red(right, 118, 128)).toBe(255);
+      expect(red(right, 128, 138)).toBe(255);
+      // Every pixel whose centre lies outside the cone (and the own space) by more than the rasteriser's rounding stays unseen.
+      for (const cone of [{ facing: 0, angle: Math.PI / 2, apex: 16 }, { facing: 0.4, angle: 2.2, apex: 16 }, { facing: -2.5, angle: 4, apex: 16 }, { facing: Math.PI, angle: 1, apex: 16 }, { facing: 1, angle: 0.2, apex: 16 }, { facing: -1, angle: 6, apex: 16 }, { facing: 2, angle: 1.5 }]) {
+        const px = render(cone);
+        let outside = 0;
+        let seen = 0;
+        for (let y = 0; y < 256; y++) {
+          for (let x = 0; x < 256; x++) {
+            const { d, inside } = placeOf(x, y, cone);
+            const across = d * Math.sin(Math.min(Math.max(-inside, 0), Math.PI / 2));
+            if (red(px, x, y) > 0) seen++;
+            if (across > 0.75 && d > (cone.apex ?? 0) + 0.75 && red(px, x, y) > 0) outside++;
+          }
+        }
+        expect(seen).toBeGreaterThan(0);
         expect(outside).toBe(0);
       }
     } finally {

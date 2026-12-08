@@ -6,6 +6,7 @@ import { TokenPortrait } from '../../shared/TokenPortrait';
 import { LabelTooltip } from '../../primitives/tooltip';
 import type { StatblockImportCandidate, StatblockImportStatus } from '../../../../services/statblockImportCandidates';
 import { t } from '../../../../i18n';
+import { artSrc } from '../../../../services/artStills';
 
 /** A row's height until measured: the 48px portrait, its padding and the border between rows. */
 const ROW_HEIGHT = 73;
@@ -17,7 +18,7 @@ const statusLabels: Record<StatblockImportStatus, string> = {
 
 function thumbnail(app: App, row: StatblockImportCandidate): string | undefined {
   const file = row.imagePath ? app.vault.getAbstractFileByPath(row.imagePath) : null;
-  return file instanceof TFile ? app.vault.getResourcePath(file) : undefined;
+  return file instanceof TFile ? artSrc(app, file) ?? undefined : undefined;
 }
 
 interface StatblockListProps {

@@ -2,7 +2,7 @@ import { lightList, readEmission } from '../lighting/lightingObjects';
 import type { TokenEntity } from '../types';
 import type { LightEmission, LightSource } from '../types/lightingTypes';
 import { isLightOn } from '../lighting/lightActivity';
-import { beamOf } from '../lighting/lightBeam';
+import { beamInner, beamOf } from '../lighting/lightBeam';
 import { tokenFacing } from './visionCone';
 import { gameUnitsToWorld, type UnitScale } from '../lighting/lightingUnits';
 import { MIN_SOFTNESS, TINT_TO_WHITE, softEdge } from '../lighting/lightingConstants';
@@ -61,6 +61,7 @@ function turned(rotation: number | undefined): Pick<ActiveLight, 'rotation'> {
 export function engineLight(light: ActiveLight, scale: UnitScale): EngineLight {
   const { emission } = light;
   const cone = beamOf(light, scale.cellSize / 2);
+  const inner = beamInner(emission);
   // A darkness has one radius, its dim one: nothing in it is bright.
   const bright = emission.darkness ? 0 : gameUnitsToWorld(Math.max(0, emission.bright), scale);
   const dim = Math.max(bright, gameUnitsToWorld(Math.max(0, emission.dim), scale));
@@ -78,6 +79,7 @@ export function engineLight(light: ActiveLight, scale: UnitScale): EngineLight {
     animation: emission.darkness ? 'none' : emission.animation,
     ...kindOf({ ...(emission.darkness && { darkness: true }), ...(emission.priority !== undefined && { priority: emission.priority }), ...(cone && { cone }) }),
     ...(cone && { edge: softEdge(dim) }),
+    ...(cone && inner !== undefined && { inner: (inner * Math.PI) / 180 }),
     ...(light.area && !emission.darkness && { surface: light.area }),
   };
 }

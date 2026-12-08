@@ -37,6 +37,7 @@ export function emissionOf(preset: LightPresetDefinition): LightEmission {
     ...(preset.darkness && { darkness: true }),
     ...(preset.priority !== undefined && preset.priority !== 0 && { priority: preset.priority }),
     ...(preset.angle !== undefined && { angle: preset.angle }),
+    ...(preset.innerAngle !== undefined && { innerAngle: preset.innerAngle }),
   };
 }
 

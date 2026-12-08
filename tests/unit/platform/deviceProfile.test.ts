@@ -50,7 +50,11 @@ describe('the budgets of a desktop', () => {
       generatedMapPixels: Infinity,
       generatedMapSide: Infinity,
       videoMapBytes: 500 * MIB,
+      tokenVideoBytes: 32 * MIB,
+      tokenVideosPlaying: 16,
       fogCanvasSide: Infinity,
+      fogCanvasPixels: 5200 * 5200,
+      mapLevelPixelRatio: Infinity,
     });
   });
 
@@ -93,7 +97,11 @@ describe('the budgets of a tablet', () => {
       generatedMapPixels: 4096 * 4096,
       generatedMapSide: 8192,
       videoMapBytes: 128 * MIB,
+      tokenVideoBytes: 16 * MIB,
+      tokenVideosPlaying: 4,
       fogCanvasSide: 3072,
+      fogCanvasPixels: 3072 * 3072,
+      mapLevelPixelRatio: 1.5,
     });
   });
 

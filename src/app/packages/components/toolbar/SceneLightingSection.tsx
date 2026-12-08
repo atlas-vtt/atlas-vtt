@@ -18,6 +18,8 @@ interface SceneLightingSectionProps {
   onRevealExplored?: () => void
   /** Opens the page with the scene's other lighting options (the command palette's Lighting page). */
   onOpenSettings: () => void
+  /** What else sets the scene's look, after how dark it is: the weather, which lighting off leaves as it is. */
+  children?: React.ReactNode
 }
 
 /**
@@ -28,7 +30,7 @@ interface SceneLightingSectionProps {
  * While lighting is off everything but the switch is shown disabled, so the menu keeps its
  * shape and the switch its place.
  */
-export function SceneLightingSection({ lighting, onChange, onRevealExplored, onOpenSettings }: SceneLightingSectionProps): React.ReactElement {
+export function SceneLightingSection({ lighting, onChange, onRevealExplored, onOpenSettings, children }: SceneLightingSectionProps): React.ReactElement {
   const time = TIMES_OF_DAY.find((stop) => stop.ambient === lighting.ambient)?.value ?? 'custom'
   const disabled = !lighting.enabled
   return (
@@ -65,6 +67,7 @@ export function SceneLightingSection({ lighting, onChange, onRevealExplored, onO
           </LabelTooltip>
         </div>
       </div>
+      {children}
       <div className="atlas-dropdown-section">
         {onRevealExplored && <DropdownMenuItem icon={Eye} label={t('sceneLight.revealAll')} disabled={disabled} onClick={onRevealExplored} />}
         <DropdownMenuItem icon={SlidersHorizontal} label={t('sceneLight.openSettings')} disabled={disabled} onClick={onOpenSettings} />

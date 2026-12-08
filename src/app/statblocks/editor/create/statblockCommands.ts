@@ -2,12 +2,10 @@
  * The statblock editor's commands and file menu items (§7.3): "New
  * statblock…", "New statblock here" on folders, "Edit statblock" on native
  * statblocks, and for Fantasy Statblocks' statblocks "Edit with an Atlas
- * template…" and "Copy into a new statblock". Registered always, offered only
- * while the `statblockEditor` switch is on, so switching it needs no reload.
+ * template…" and "Copy into a new statblock".
  */
 
 import { TFile, TFolder, type App, type Menu, type Plugin, type TAbstractFile } from 'obsidian';
-import { experimentalFeatureOn } from '../../../experimental/experimentalFeatures';
 import { runInBackground } from '../../../utils/backgroundTask';
 import { startStatblockCreation } from './createFlow';
 import { addLayoutFileMenuItem, registerLayoutImportCommand } from '../fs-import/fsImportCommands';
@@ -31,7 +29,6 @@ function copyFence(app: App, file: TFile, event?: MouseEvent | KeyboardEvent): v
 }
 
 function addFileMenuItems(app: App, menu: Menu, file: TAbstractFile): void {
-  if (!experimentalFeatureOn(app, 'statblockEditor')) return;
   if (file instanceof TFolder) {
     menu.addItem((item) => item
       .setTitle(t('statblockEditor.newHere'))
@@ -50,9 +47,9 @@ function addFileMenuItems(app: App, menu: Menu, file: TAbstractFile): void {
   addLayoutFileMenuItem(app, menu, file);
 }
 
-/** The active note, while the statblock editor is switched on and `fits` takes it. */
+/** The active note, where `fits` takes it. */
 function activeNote(app: App, fits: (file: TFile) => boolean): TFile | null {
-  const file = experimentalFeatureOn(app, 'statblockEditor') ? app.workspace.getActiveFile() : null;
+  const file = app.workspace.getActiveFile();
   return file && fits(file) ? file : null;
 }
 
@@ -62,11 +59,7 @@ export function registerStatblockEditorCommands(plugin: Plugin): void {
   plugin.addCommand({
     id: 'new-statblock',
     name: t('statblockEditor.newStatblockMenu'),
-    checkCallback: (checking) => {
-      if (!experimentalFeatureOn(app, 'statblockEditor')) return false;
-      if (!checking) newStatblock(app);
-      return true;
-    },
+    callback: () => newStatblock(app),
   });
 
   plugin.addCommand({

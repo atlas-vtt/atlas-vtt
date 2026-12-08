@@ -6,7 +6,6 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { page } from 'vitest/browser';
 import css from '../../styles/main.scss?inline';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
-import { withStatblockEditor } from '../mocks/experimentalFeatures';
 import { memoryPresets } from '../mocks/memoryPresets';
 import { setLocale } from '../../src/app/i18n';
 import { TRANSLATIONS } from '../../src/app/i18n/languages';
@@ -35,7 +34,6 @@ const h = React.createElement;
 
 async function openSettings(tab: CollectionSettingsTab): Promise<Element> {
   const { app } = createInMemoryApp({ files: TABLE_FILES });
-  withStatblockEditor(app);
   AssetService.resetInstance();
   const assets = AssetService.getInstance(app);
   await assets.initialize();

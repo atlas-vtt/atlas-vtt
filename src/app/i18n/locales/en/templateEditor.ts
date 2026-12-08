@@ -202,7 +202,6 @@ export const templateEditor = {
   'templateEditor.primitive.value': 'Value',
   'templateEditor.problem.duplicate': 'This file has the same template id as {other}. Edit that one, or delete this copy.',
   'templateEditor.problem.gone': 'This template was never saved, and it closed.',
-  'templateEditor.problem.off': 'Turn on the statblock editor under Experimental features to edit templates.',
   'templateEditor.problem.unreadable': 'This file can\'t be read as a statblock template.',
   'templateEditor.problem.unreadableWhy': 'This file can\'t be read as a statblock template: {problem}',
   'templateEditor.properties': 'Properties',

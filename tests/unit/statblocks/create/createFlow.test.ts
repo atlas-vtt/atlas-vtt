@@ -34,10 +34,10 @@ const MARSH: CollectionSettings = {
 let harness: NoteHarness;
 let link: ReturnType<typeof vi.fn>;
 
-/** Atlas' settings as these tests need them: the switch. */
-function settings({ editor = true } = {}): void {
+/** Atlas' settings as these tests need them: nothing set. */
+function settings(): void {
   vi.spyOn(SettingsService, 'forApp').mockReturnValue({
-    get: (name: string): unknown => (name === 'experimental' ? { statblockEditor: editor } : undefined),
+    get: (name: string): unknown => (name === 'experimental' ? {} : undefined),
     onChange: () => () => undefined,
   } as unknown as SettingsService);
 }
@@ -122,13 +122,6 @@ describe('creating a statblock for a token', () => {
     expect(link).toHaveBeenCalledWith('art/warden.webp', 'Marsh Warden.md');
     expect(onLinked).toHaveBeenCalledWith('Marsh Warden.md');
     expect(openStatblockEditor).toHaveBeenCalledWith(app(), { notePath: 'Marsh Warden.md', collectionId: 'marsh', from: 'map', focusFirstEmpty: true });
-  });
-
-  it('makes nothing while the switch is off', async () => {
-    settings({ editor: false });
-    expect(await createStatblock(app(), { collectionId: 'marsh', roleId: 'monster', name: 'Warden', from: 'map' })).toBeNull();
-    expect(harness.files.size).toBe(0);
-    expect(openStatblockEditor).not.toHaveBeenCalled();
   });
 
   it('says so and opens nothing when the note cannot be written', async () => {

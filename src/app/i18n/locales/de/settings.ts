@@ -15,7 +15,7 @@ export const settings: Translation = {
   'settings.hotkeys.restoreFailed': 'Tastenkürzel konnte nicht wiederhergestellt werden',
   'settings.hotkeys.shortcutFor': 'Tastenkürzel für {action}',
   'settings.maps.animate': 'Karten animieren',
-  'settings.maps.animateHint': 'Videokarten werden abgespielt. Ausgeschaltet zeigen sie ihr erstes Bild.',
+  'settings.maps.animateHint': 'Videokarten, animierte Token und das Wetter bewegen sich. Ausgeschaltet steht alles still.',
   'settings.maps.fogEdge': 'Nebelrand',
   'settings.maps.fogEdgeCrackled': 'Rissig',
   'settings.maps.fogEdgeHint': 'Weich lässt den Rand des Nebels auslaufen; rissig bricht ihn zu einem körnigen, rissigen Rand auf. Der Regler legt fest, wie weit er zu beiden Seiten des Nebelumrisses reicht, in Pixeln der Karte, für dich und deine Spieler; so weit zeigt sich die Karte im Nebel. 0 lässt ihn hart.',

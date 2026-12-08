@@ -5,6 +5,8 @@ import { computeSight, SEES_ALL, type Sight } from '../../../../vision/sight';
 import { LightingEngine } from '../LightingEngine';
 import type { EngineLight, EngineScene } from '../types';
 import { createTestRenderer, renderThroughEngine, type PixelReader } from './gpuTestUtils';
+import { GM_UNSEEN_STRENGTH } from '../../../../fog/gmHiddenLook';
+import { channelsApart, gmHidden } from '../../../../../../tests/helpers/gmHiddenLook';
 
 const SIZE = 256;
 const LUMA = [0.2126, 0.7152, 0.0722] as const;
@@ -53,24 +55,16 @@ describe('GM composite', () => {
     return renderThroughEngine(engine, renderer, camera);
   }
 
-  it('shows a light no token sees at full strength', async () => {
+  it('draws a light no token sees in the GM\'s look of hidden ground: its colour mostly gone, darker, still readable', async () => {
     const seen = await renderGm(SEES_ALL);
     const unseen = await renderGm(farSight);
     for (const [x, y] of ring) {
-      const full = luminance(seen(x, y));
-      expect(full).toBeGreaterThan(0.05);
-      // 8-bit channels and dither: a few percent.
-      expect(Math.abs(luminance(unseen(x, y)) - full)).toBeLessThan(0.03 * full + 0.003);
-    }
-  });
-
-  it('marks what no token sees by fading its colour', async () => {
-    const seen = await renderGm(SEES_ALL);
-    const unseen = await renderGm(farSight);
-    for (const [x, y] of ring) {
-      const ratio = saturation(unseen(x, y)) / saturation(seen(x, y));
-      expect(ratio).toBeGreaterThan(0.45);
-      expect(ratio).toBeLessThan(0.8);
+      // The composite's dither moves a channel by up to one step
+      expect(channelsApart(unseen(x, y), gmHidden(seen(x, y), GM_UNSEEN_STRENGTH))).toBeLessThanOrEqual(2);
+      expect(saturation(unseen(x, y)) / saturation(seen(x, y))).toBeLessThan(0.45);
+      const brightness = luminance(unseen(x, y)) / luminance(seen(x, y));
+      expect(brightness).toBeGreaterThan(0.25);
+      expect(brightness).toBeLessThan(0.8);
     }
   });
 

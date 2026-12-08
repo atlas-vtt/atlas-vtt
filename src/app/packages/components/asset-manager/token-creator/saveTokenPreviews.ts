@@ -5,8 +5,8 @@ import { requireResolvedBestiary, statblockImportCandidate, statblockLookup, typ
 import { AssetService, type NewAsset } from '../../../../services/AssetService';
 import { AssetThumbnailService } from '../../../../services/AssetThumbnailService';
 import { t } from '../../../../i18n';
-import { discardAssetFiles, writeAssetFile, writeAssetImage } from '../../../../services/assetImageFiles';
-import { isVideoMapPath, videoMapExtension } from '../../../../pixi/mosaicCanvas/video/videoMapFiles';
+import { discardAssetFiles, writeAssetImage } from '../../../../services/assetImageFiles';
+import { takesVideo } from './creatorKeptArt';
 import { prepareSaveImages, type SaveImageContext } from './prepareSaveImages';
 import { saveEditedPreview } from './saveEditedPreview';
 import type { EditTokenInput, TokenPreview } from './types';
@@ -111,14 +111,14 @@ async function savePreviews(options: SaveTokenPreviewsOptions): Promise<number> 
   const write = async (preview: TokenPreview, pending: Promise<ProcessedImage>): Promise<WrittenPreview | null> => {
     let imagePath: string | undefined;
     let thumbnailPath: string | undefined;
-    const video = mode === 'map' && preview.file !== null && isVideoMapPath(preview.file.name) ? preview.file : null;
+    const video = preview.file !== null && takesVideo(mode, preview.file.name) ? preview.file : null;
     const written = (): (string | undefined)[] => (mode === 'token' || video ? [imagePath, thumbnailPath] : [thumbnailPath]);
     try {
       await checkStatblock(app, preview, lookup);
       const { image, thumbnail } = await pending;
       if (options.signal?.aborted) return null;
       const bytes = await image.arrayBuffer();
-      imagePath = video ? await writeAssetFile(app, preview.name, bytes, videoMapExtension(video.name)) : await writeAssetImage(app, preview.name, bytes);
+      imagePath = await writeAssetImage(app, preview.name, bytes, video?.name);
       // A video without one is left to the background pass: reading it again now would only wait.
       if (thumbnail || !video) thumbnailPath = await thumbnails.tryThumbnailForImage(imagePath, thumbnail);
       const metadata = { collection: destination.id, tags: preview.tags ?? tags, ...(thumbnailPath && { thumbnailPath }) };

@@ -1,7 +1,6 @@
 import '../setup/obsidianDom';
 import { Container, RenderTexture, Sprite, Texture, type Application, type WebGLRenderer } from 'pixi.js';
 import type { App } from 'obsidian';
-import { createStore } from 'zustand/vanilla';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { FogCoverageCache } from '../../src/app/fog/FogCoverageCache';
 import { DEFAULT_FOG_EDGE, HARD_FOG_EDGE } from '../../src/app/fog/fogEdge';
@@ -23,7 +22,9 @@ import { createGlyphTexture, createLineGlyphTexture, createPinIconTexture } from
 import { PIN_ICON_PATHS, type PinIconId } from '../../src/app/types/pinIcons';
 import type { FogOperation } from '../../src/app/types/fogTypes';
 import type { GridSystem } from '../../src/app/grid/GridSystem';
-import type { ViewAtlasState } from '../../src/app/storeFactory';
+import { createViewAtlasStore } from '../../src/app/storeFactory';
+import { createInMemoryApp } from '../mocks/inMemoryVault';
+import { NO_FOG_BUDGET } from '../../src/app/fog/fogCanvasSize';
 import { watchGpuProcess } from './gpuProcessDeath';
 
 /**
@@ -83,7 +84,7 @@ describe('a texture drawn once on a canvas', () => {
     ['the disc of a token without art', () => {
       const cache = new TextureCache({} as App);
       cache.setPixiApp({ renderer } as unknown as Application);
-      return cache.acquire('');
+      return cache.hold('').texture;
     }],
   ];
 
@@ -113,13 +114,16 @@ const FOG: Readonly<Record<string, FogOperation>> = {
 
 it.each([['a hard edge', HARD_FOG_EDGE], ['the default edge', DEFAULT_FOG_EDGE]])('the fog with %s shows again after the GPU process died', async (_name, edge) => {
   const view = new Container();
-  const state = { objects: { fog: FOG }, mapPath: 'a.atlasmap', isPlayerView: true, isGMView: false } as unknown as ViewAtlasState;
+  const store = createViewAtlasStore(createInMemoryApp().app, 'gpu-loss');
+  store.getState().setPersistenceEnabled(false);
+  store.setState((state) => ({ objects: { ...state.objects, fog: FOG }, mapPath: 'a.atlasmap', isMapLoading: false, isPlayerView: true, isGMView: false }));
   const fog = new FogPicture({
     layer: view,
     app: { renderer, canvas: renderer.canvas } as unknown as FogPictureApp,
-    store: createStore<ViewAtlasState>(() => state),
+    store,
     mapRect: () => ({ x: 0, y: 0, width: SIZE, height: SIZE }),
     coverage: new FogCoverageCache(),
+    showsPlayers: () => true,
   });
   fog.sprite.visible = true;
   fog.setEdge(edge);
@@ -130,7 +134,7 @@ it.each([['a hard edge', HARD_FOG_EDGE], ['the default edge', DEFAULT_FOG_EDGE]]
 });
 
 it('the fog of a level below shows again after the GPU process died', async () => {
-  const below = new BelowFog(() => undefined);
+  const below = new BelowFog(() => undefined, renderer, NO_FOG_BUDGET);
   below.sync(FOG, { width: SIZE, height: SIZE }, 'a.atlasmap#below');
   const view = new Container();
   view.addChild(below.view);

@@ -173,3 +173,57 @@ describe('the liquids that move on the map', () => {
     expect(of(BEN).flat().some(({ liquid }) => liquid === 'water')).toBe(false);
   });
 });
+
+const SNOW = { kind: 'snow', direction: 135, speed: 0.3, density: 0.5 } as const;
+
+describe('the weather over the scene', () => {
+  it('goes to every player as its kind and three numbers, and nothing else the store holds beside them', async () => {
+    const stored = { ...SNOW, note: 'Scenes/Secret.atlasmap' } as unknown as SceneState['weather'];
+    const table = await liquidTable(withLiquids(undefined, { weather: stored }));
+    expect(ofKind(table.sent, 'weather')).toEqual([{ t: 'weather', scene: '000000000000000000000001', weather: SNOW }]);
+    expect(table.sent.filter(({ body }) => body.t === 'weather').map(({ to }) => to)).toEqual([undefined]);
+  });
+
+  it('goes again when it changes, never for a change of something else, and as none once the GM clears it', async () => {
+    const table = await liquidTable(withLiquids(undefined, { weather: SNOW }));
+    await table.show(withLiquids(undefined, { weather: { ...SNOW }, objects: { ...sceneState().objects, tokens: { hero: token('hero') } } }));
+    expect(ofKind(table.sent, 'weather')).toHaveLength(1);
+    await table.show(withLiquids(undefined, { weather: { ...SNOW, direction: 140, density: 0.6 } }));
+    await table.show(withLiquids(undefined, { weather: { ...SNOW, kind: 'embers', direction: 140, density: 0.6 } }));
+    await table.show(withLiquids(undefined, { weather: null }));
+    expect(ofKind(table.sent, 'weather').map(({ weather }) => weather)).toEqual([SNOW, { ...SNOW, direction: 140, density: 0.6 }, { ...SNOW, kind: 'embers', direction: 140, density: 0.6 }, null]);
+  });
+
+  it('costs no message for a scene that never had any', async () => {
+    const table = await liquidTable(withLiquids(undefined));
+    await table.show(withLiquids(undefined, { weather: null }));
+    expect(ofKind(table.sent, 'weather')).toEqual([]);
+  });
+
+  it('comes again to a player who joins, and is forgotten with its scene', async () => {
+    const table = await liquidTable(withLiquids(undefined, { weather: SNOW }));
+    const sent = table.sent.length;
+    table.share.resend('bob');
+    expect(table.sent.slice(sent).filter(({ body }) => body.t === 'weather')).toEqual([{ to: 'bob', body: { t: 'weather', scene: '000000000000000000000001', weather: SNOW } }]);
+    const before = ofKind(table.sent, 'weather').length;
+    await table.show(withLiquids(undefined, { mapPath: 'Scenes/Vault.atlasmap', weather: null }));
+    expect(ofKind(table.sent, 'weather')).toHaveLength(before);
+  });
+
+  it('goes to the players of every floor, the same there as on the floor the GM shows', async () => {
+    const ANA = 'a'.repeat(20);
+    const BEN = 'b'.repeat(20);
+    const levels: SceneLevel[] = [
+      { id: 'ground', name: 'Ground', elevation: { bottom: 0, top: 10 }, background: 'maps/ground.webp' },
+      { id: 'upper', name: 'Upper', elevation: { bottom: 10, top: 20 }, background: 'maps/upper.webp' },
+    ];
+    const owners: Readonly<Record<string, string>> = { ana: ANA, ben: BEN };
+    const seats: SeatSource = { onlinePlayers: () => [ANA, BEN], ownerOf: (id) => owners[id], claimOf: (_map, id) => (owners[id] === undefined ? null : 'taken') };
+    const base = withLiquids(undefined, { levels, viewedLevel: 'ground', background: 'maps/ground.webp', weather: SNOW });
+    const state = { ...base, objects: { ...base.objects, tokens: { ana: token('ana'), ben: token('ben', { level: 'upper' }) } } };
+    const table = await liquidTable(state, seats, new Map([['maps/ground.webp', IMAGE], ['maps/upper.webp', POSTER]]));
+    table.presented = 'ground';
+    await table.advance(1000);
+    for (const player of [ANA, BEN]) expect(table.pages.of(player).all('weather').map(({ weather }) => weather).at(-1), player).toEqual(SNOW);
+  });
+});

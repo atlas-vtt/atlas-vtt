@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Translations } from '../src/app/i18n/index.ts';
-import { lazyLocales, packLocales, storeLocales, unpackLocales, type PackedLocales } from '../src/app/i18n/packedLocale.ts';
+import { lazyLocales, packLocales, readStoredLocales, storeLocales, unpackLocales, type PackedLocales } from '../src/app/i18n/packedLocale.ts';
 
 /** The module that registers every language, from the project root, and the language whose keys the others share. */
 const REGISTRY = 'src/app/i18n/languages.ts';
@@ -52,6 +52,7 @@ function verifiedPack(translations: Translations): PackedLocales {
   const pack = JSON.parse(JSON.stringify(packLocales(translations, SOURCE))) as PackedLocales;
   assert.deepStrictEqual(unpackLocales(source, pack), translations, 'the packed languages do not unpack to the same texts');
   const stored = JSON.parse(JSON.stringify(storeLocales(pack))) as ReturnType<typeof storeLocales>;
+  assert.deepStrictEqual(readStoredLocales(stored), pack, 'the stored languages do not read back as they were packed');
   assert.deepStrictEqual(Object.fromEntries(Object.entries(lazyLocales(source, stored))), translations, 'the languages as the bundle holds them do not unpack to the same texts');
   return pack;
 }

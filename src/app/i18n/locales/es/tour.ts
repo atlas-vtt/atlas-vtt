@@ -68,7 +68,7 @@ export const tour: Translation = {
   'tour.welcome.slides.sound.chip': 'Sonido',
   'tour.welcome.slides.sound.kicker': 'Sonido',
   'tour.welcome.slides.sound.title': 'Una banda sonora para cada escena',
-  'tour.welcome.slides.sound.body': 'Más de 28 horas de música gratis de Vindsvept, ambientes, atmósferas y compatibilidad con Stream Deck.',
+  'tour.welcome.slides.sound.body': 'Más de 45 horas de música gratis de Vindsvept y Scott Buckley, ambientes, atmósferas y compatibilidad con Stream Deck.',
   'tour.welcome.slides.sound.streamDeck': 'Obtén el plugin de Stream Deck',
   'tour.welcome.slides.players.chip': 'Jugadores',
   'tour.welcome.slides.players.kicker': 'Para tus jugadores',

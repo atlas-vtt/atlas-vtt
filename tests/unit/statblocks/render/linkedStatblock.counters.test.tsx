@@ -5,7 +5,6 @@ import { TemplateLibrary } from '../../../../src/app/statblocks/library/Template
 import { NoteFieldWriter, type WriteOutcome } from '../../../../src/app/statblocks/notes/NoteFieldWriter';
 import { NoteSource } from '../../../../src/app/statblocks/notes/noteSource';
 import { addNote, creatureVault, type CreatureVault } from '../../../mocks/creatureVault';
-import { withStatblockEditor } from '../../../mocks/experimentalFeatures';
 import { MARSH_PATH, marshText } from '../library/templateTexts';
 import { NATIVE, WARDEN, renderLinked } from './linkedStatblockKit';
 
@@ -55,7 +54,6 @@ const press = async (button: HTMLElement): Promise<void> => { await act(async ()
 
 describe('Counters on a card that is only read (#581)', () => {
   it('writes a pressed pip into the note in the DM screen, as one patch of the whole value with the old value as its base', async () => {
-    withStatblockEditor(current.app);
     const { container } = renderLinked(current, { path: WARDEN, variant: 'feed', pressableCounters: true });
     await press(within(await pipsOf(container, '1st level')).getByRole('button', { name: '1st level 3 of 3' }));
     expect(write).toHaveBeenCalledTimes(1);
@@ -63,7 +61,6 @@ describe('Counters on a card that is only read (#581)', () => {
   });
 
   it('builds a second press in the hover preview on the first while the note does not hold it yet', async () => {
-    withStatblockEditor(current.app);
     const { container } = renderLinked(current, { path: WARDEN, variant: 'hover', pressableCounters: true });
     const pips = await pipsOf(container, '1st level');
     await press(within(pips).getByRole('button', { name: '1st level 3 of 3' }));
@@ -72,18 +69,13 @@ describe('Counters on a card that is only read (#581)', () => {
     expect(write.mock.calls.at(-1)).toEqual([WARDEN, [{ op: 'set', path: ['slots'], base: first, next: [{ ...SLOTS[0], used: 2 }, SLOTS[1]] }]]);
   });
 
-  it('draws the pips read-only where the mount does not ask for them, or the statblock editor is off', async () => {
-    const off = renderLinked(current, { path: WARDEN, variant: 'feed', pressableCounters: true });
-    expect(await readOnly(off.container, '1st level')).toBe(true);
-    cleanup();
-    withStatblockEditor(current.app);
+  it('draws the pips read-only where the mount does not ask for them', async () => {
     const notAsked = renderLinked(current, { path: WARDEN, variant: 'feed' });
     expect(await readOnly(notAsked.container, '1st level')).toBe(true);
     expect(write).not.toHaveBeenCalled();
   });
 
   it('never writes a note that is not in the vault', async () => {
-    withStatblockEditor(current.app);
     const text = current.files.get(WARDEN) ?? '';
     const { container } = renderLinked(current, { path: WARDEN, noteText: text, variant: 'hover', pressableCounters: true });
     expect(await readOnly(container, '1st level')).toBe(true);

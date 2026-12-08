@@ -56,6 +56,11 @@ export class DockMounts {
     return this.docks.get(leaf.view);
   }
 
+  /** Draws every open control again: a token's art shows another picture (`Dock.redraw`). */
+  redraw(): void {
+    for (const dock of this.docks.values()) dock.redraw();
+  }
+
   /** Removes every control, giving the toolbar its room back. */
   dispose(): void {
     for (const dock of this.docks.values()) dock.dispose();

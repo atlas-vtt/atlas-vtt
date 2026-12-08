@@ -3,7 +3,11 @@ import { cleanup } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CONTROL_BURST } from '../../../../src/app/online/gmScreen/statblocks/statblockPresses.ts';
 import type { DrawnElement, DrawnNode, GmScreenMessage } from '../../../../src/app/online/protocol/index.ts';
+import { serializeTemplate } from '../../../../src/app/statblocks/format/templateFormat';
 import { TemplateLibrary } from '../../../../src/app/statblocks/library/TemplateLibrary';
+import { updateBlock } from '../../../../src/app/statblocks/model/treeOps';
+import { FIVE_E_2014_MONSTER } from '../../../../src/app/statblocks/presets/fiveE2014';
+import type { StatblockScenario } from '../../../fixtures/gmScreenStatblockNotes';
 import { auto, native, showingHag } from './statblockRollsRig.ts';
 import { heardBy, type StatblocksSession } from './statblocksSession.ts';
 import { TestScene, tokensOf } from './statblocksRig.ts';
@@ -22,6 +26,32 @@ afterEach(() => {
   vi.restoreAllMocks();
   document.body.replaceChildren();
 });
+
+/** The hag casting spells, on a template of the vault that shows each level of spells as a tab, cantrips open. */
+const spellcaster: StatblockScenario = {
+  ...native,
+  note: native.note
+    .replace('atlas-template: builtin:5e-2014-monster', 'atlas-template: marsh-spellcaster-a1b2c3')
+    .replace('actions:\n', 'spells:\n  - The hag casts spells.\n  - Cantrips (at will): mage hand\n  - 1st level (2 slots): charm person\nactions:\n'),
+  templates: {
+    'Templates/Spellcaster.atlastemplate': serializeTemplate({
+      ...FIVE_E_2014_MONSTER.template,
+      id: 'marsh-spellcaster-a1b2c3',
+      layout: updateBlock(FIVE_E_2014_MONSTER.template.layout, 'e4spell0', 'spells', { look: 'tabs' }).layout,
+    }),
+  },
+};
+
+/** The texts an element and everything it holds show. */
+const textIn = (node: DrawnNode): string => (typeof node === 'string' ? node : (node.k ?? []).map(textIn).join(''));
+
+/** The tabs of a drawn statblock's tab strips, each with its number where Atlas numbered it. */
+function tabsIn(nodes: readonly DrawnNode[]): { readonly text: string; readonly press: number | undefined }[] {
+  return nodes.flatMap((node) => (typeof node === 'string' ? [] : [
+    ...(node.c?.includes('atlas-sb-tab') ? [{ text: textIn(node), press: node.press }] : []),
+    ...tabsIn(node.k ?? []),
+  ]));
+}
 
 const hagScene = (): TestScene => new TestScene('view-1', { ...tokensOf(native), ...tokensOf(auto) });
 
@@ -99,5 +129,20 @@ describe('what a device\'s press on a statblock\'s token controls does', { timeo
     });
     expect(pressAnswers(phone).map((answer) => answer.refused)).toEqual([...Array<null>(CONTROL_BURST).fill(null), 'too-fast', 'too-fast', 'too-fast']);
     expect(scene.locateToken).toHaveBeenCalledTimes(CONTROL_BURST);
+  });
+
+  it('shows the tab a device pressed, as the GM\'s click on it does', async () => {
+    const { started, phone, id } = await showingHag(hagScene(), spellcaster);
+    session = started;
+    // The template is read from the vault after the first drawing.
+    const drawn = await heardBy(started.rig, phone, 'statblock', (each) => each.id === id && tabsIn(each.nodes).length > 0);
+    const tabs = tabsIn(drawn.nodes);
+    expect(tabs).toEqual([{ text: 'Cantrips (at will)', press: expect.any(Number) }, { text: '1st level (2 slots)', press: expect.any(Number) }]);
+    expect(drawn.nodes.map(textIn).join('')).toContain('mage hand');
+    await phone.say({ t: 'statblock-press', id: 1, statblock: id, drawing: drawn.drawing!, press: tabs[1]!.press! });
+    expect(await pressAnswerTo(started, phone, 1)).toBeNull();
+    const shown = await heardBy(started.rig, phone, 'statblock', (each) => each.id === id && each.drawing! > drawn.drawing!);
+    expect(shown.nodes.map(textIn).join('')).toContain('charm person');
+    expect(shown.nodes.map(textIn).join('')).not.toContain('mage hand');
   });
 });

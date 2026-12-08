@@ -202,7 +202,6 @@ export const templateEditor: Translation = {
   'templateEditor.primitive.value': 'Значение',
   'templateEditor.problem.duplicate': 'У этого файла тот же id шаблона, что у {other}. Редактируйте тот шаблон или удалите эту копию.',
   'templateEditor.problem.gone': 'Этот шаблон так и не был сохранён и закрылся.',
-  'templateEditor.problem.off': 'Включите редактор статблоков в экспериментальных функциях, чтобы редактировать шаблоны.',
   'templateEditor.problem.unreadable': 'Этот файл не читается как шаблон статблока.',
   'templateEditor.problem.unreadableWhy': 'Этот файл не читается как шаблон статблока: {problem}',
   'templateEditor.properties': 'Свойства',

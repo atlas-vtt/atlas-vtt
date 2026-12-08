@@ -84,6 +84,12 @@ export interface LightEmission {
    */
   angle?: number;
   /**
+   * Width in degrees of a beam's full brightness, from 0 up to its `angle`: beyond it the light
+   * fades to nothing at the beam's sides, which stay where the rules end it. Unset, the beam is at
+   * full brightness out to its soft sides. Read with `beamInner`.
+   */
+  innerAngle?: number;
+  /**
    * Id of the collection's light preset the light was made from (`LightPresetDefinition.id`); it
    * stays while the light's values are edited. Read with `lightPresetOf`, which also reads lights
    * without one.

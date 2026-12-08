@@ -67,7 +67,7 @@ export const tour: Translation = {
   'tour.welcome.slides.sound.chip': '声音',
   'tour.welcome.slides.sound.kicker': '声音',
   'tour.welcome.slides.sound.title': '每个场景都有配乐',
-  'tour.welcome.slides.sound.body': '超过 28 小时由 Vindsvept 创作的免费音乐，还有环境音、氛围和 Stream Deck 支持。',
+  'tour.welcome.slides.sound.body': '超过 45 小时由 Vindsvept 和 Scott Buckley 创作的免费音乐，还有环境音、氛围和 Stream Deck 支持。',
   'tour.welcome.slides.sound.streamDeck': '获取 Stream Deck 插件',
   'tour.welcome.slides.players.chip': '玩家',
   'tour.welcome.slides.players.kicker': '为你的玩家',

@@ -3,6 +3,7 @@ import { HALO, LIGHT_LEVELS, softEdge } from '../../../lighting/lightingConstant
 import type { Rect } from '../../../lighting/segments';
 import type { Point } from '../../../types/visionTypes';
 import type { Polygon } from '../../../vision/visibility';
+import type { VisionCone } from '../../../vision/visionCone';
 import { fanTriangles } from './fanTriangles';
 import type { EngineLight } from './types';
 
@@ -40,6 +41,16 @@ export function fansGeometry(fans: readonly Fan[], texel: number): Geometry {
 /** No cone: half an angle of a full turn, which the falloff reads as all around. */
 export const ALL_AROUND = [1, 0, 2 * Math.PI, 0] as const;
 
+/** A light's or a viewer's cone as `uCone` holds it: where it faces as a unit vector, half its angle, the radius of its own space. */
+export function coneUniform(cone: VisionCone | undefined): readonly number[] {
+  return cone ? [Math.cos(cone.facing), Math.sin(cone.facing), cone.angle / 2, cone.apex ?? 0] : ALL_AROUND;
+}
+
+/** Half the width of a beam's full brightness, as `uInner` holds it: half the cone's angle where the beam is bright out to its soft edge. */
+export function innerUniform(cone: VisionCone | undefined, inner: number | undefined): number {
+  return Math.min(inner ?? Infinity, cone?.angle ?? 2 * Math.PI) / 2;
+}
+
 /** A light's falloff as a program reads it (`LIGHT_FALLOFF_GLSL`), with the rect of the target it is drawn into in world px. */
 export interface Falloff {
   uniforms: UniformGroup;
@@ -66,6 +77,7 @@ export function createFalloff(texel: number, target: readonly number[]): Falloff
     uTexel: { value: texel, type: 'f32' },
     uCone: { value: cone, type: 'vec4<f32>' },
     uEdge: { value: 1, type: 'f32' },
+    uInner: { value: Math.PI, type: 'f32' },
   });
   return { uniforms, light, color, cone };
 }
@@ -79,7 +91,8 @@ export function setFalloff(falloff: Falloff, light: EngineLight): void {
   u.uIntensity = light.intensity;
   falloff.color.set(light.color);
   const { cone } = light;
-  falloff.cone.set(cone ? [Math.cos(cone.facing), Math.sin(cone.facing), cone.angle / 2, cone.apex ?? 0] : ALL_AROUND);
+  falloff.cone.set(coneUniform(cone));
+  u.uInner = innerUniform(cone, light.inner);
   u.uEdge = light.edge ?? softEdge(light.dim);
   falloff.uniforms.update();
 }

@@ -1,12 +1,9 @@
 /**
  * The statblock editor's entry points (§7.3, §11, D9): the token menu, the
  * asset card, the link dialog, the DM screen and the note fence ask here.
- * While the `statblockEditor` switch is off each answer is "nothing", so
- * every entry point behaves as before.
  */
 
 import type { App } from 'obsidian';
-import { experimentalFeatureOn } from '../../../experimental/experimentalFeatures';
 import { t } from '../../../i18n';
 import type { ContextMenuEntry } from '../../../react/components/context-menu/AtlasContextMenu';
 import { runInBackground } from '../../../utils/backgroundTask';
@@ -38,15 +35,15 @@ export interface TokenCreationContext extends EntryContext {
   onLinked?: ((notePath: string) => void) | undefined;
 }
 
-/** Whether "Edit statblock" opens the note with its statblock beside it: a native statblock, with the switch on (D9). */
+/** Whether "Edit statblock" opens the note with its statblock beside it: a native statblock (D9). */
 export function opensStatblockEditor(app: App, path: string): boolean {
-  const file = experimentalFeatureOn(app, 'statblockEditor') ? app.vault.getFileByPath(path) : null;
+  const file = app.vault.getFileByPath(path);
   return file !== null && cachedTemplateId(app, file) !== null;
 }
 
 /**
  * "Edit statblock": opens a native statblock's note with its statblock beside
- * it while the switch is on, and returns true. Returns false for everything
+ * it, and returns true. Returns false for everything
  * else, Fantasy Statblocks' statblocks included, where the caller opens the
  * note as it always did.
  */
@@ -97,15 +94,13 @@ function createForToken(app: App, context: TokenCreationContext, offer: Template
   }), `Creating a statblock for ${context.token.name}`);
 }
 
-/** "Create statblock" for a token without one (token menu, asset card); null while the switch is off. */
+/** "Create statblock" for a token without one (token menu, asset card). */
 export function createStatblockEntry(app: App, context: TokenCreationContext): ContextMenuEntry | null {
-  if (!experimentalFeatureOn(app, 'statblockEditor')) return null;
   return createStatblockMenuEntry(tokenOffers(app, context.collectionId), (offer) => createForToken(app, context, offer));
 }
 
-/** The link dialog's "New statblock…" for its token; undefined while the switch is off. */
-export function newStatblockOption(app: App, context: TokenCreationContext): NewStatblockOption | undefined {
-  if (!experimentalFeatureOn(app, 'statblockEditor')) return undefined;
+/** The link dialog's "New statblock…" for its token. */
+export function newStatblockOption(app: App, context: TokenCreationContext): NewStatblockOption {
   return {
     choices: tokenOffers(app, context.collectionId),
     onChoose: (offer) => createForToken(app, context, offer),

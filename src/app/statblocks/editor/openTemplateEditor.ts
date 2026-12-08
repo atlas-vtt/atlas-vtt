@@ -2,13 +2,11 @@
  * Opening the template editor (§4.6, §7.4, §8.4): in its own tab, in the tab
  * it already has for that template, or in a note's own leaf ("Edit template"
  * from a note). A template made from the gallery opens unsaved, to be named
- * by its first save. Every way in is behind the `statblockEditor`
- * experimental switch.
+ * by its first save.
  */
 
 import { type App, type WorkspaceLeaf } from 'obsidian';
 import { showNotice } from '../../ui/notice';
-import { experimentalFeatureOn } from '../../experimental/experimentalFeatures';
 import { TemplateLibrary } from '../library/TemplateLibrary';
 import { TemplateSession, type RoleOnSave } from '../library/TemplateSession';
 import { isBuiltInTemplateId, type StatblockTemplate, type TemplateId } from '../model/templateTypes';
@@ -55,7 +53,6 @@ function viewState(id: TemplateId, path: string | null, unsaved: boolean): Recor
 
 /** Opens the template editor on a template; resolves with its leaf, or null when it did not open. */
 export async function openTemplateEditor(app: App, options: OpenTemplateEditorOptions): Promise<WorkspaceLeaf | null> {
-  if (!experimentalFeatureOn(app, 'statblockEditor')) return null;
   const id = options.templateId;
   const unsaved = options.unsaved === true;
   const path = isBuiltInTemplateId(id) || unsaved ? null : options.path ?? TemplateLibrary.forApp(app).get(id)?.path ?? null;
@@ -89,7 +86,6 @@ export interface NewTemplateOptions {
  * holds the session; the hold taken here only bridges the opening.
  */
 export async function openNewTemplate(app: App, options: NewTemplateOptions): Promise<WorkspaceLeaf | null> {
-  if (!experimentalFeatureOn(app, 'statblockEditor')) return null;
   const session = TemplateSession.openUnsaved(app, options.template, options.name, options.role ?? null, options.body ?? '');
   try {
     return await openTemplateEditor(app, {
