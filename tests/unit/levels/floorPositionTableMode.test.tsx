@@ -79,3 +79,13 @@ describe('Position floor when Table mode begins', () => {
     expect(store.temporal.getState().pastStates).toHaveLength(steps);
   });
 });
+
+describe('Position floor and the tools', () => {
+  it('starts with the move tool, so no other tool\'s bar stays beside it', () => {
+    const { store } = twoFloors();
+    store.getState().setActiveTool('draw');
+    startFloorPositioning(store, 'upper');
+    expect(store.getState().isFloorPositioning).toBe(true);
+    expect(store.getState().activeTool).toBe('move');
+  });
+});

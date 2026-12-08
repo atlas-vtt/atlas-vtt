@@ -67,6 +67,7 @@ export function startFloorPositioning(store: ViewAtlasStore, id: string): void {
   state.setViewedLevel(id);
   state.setCommandPaletteOpen(false);
   state.setGridAlignmentOpen(false);
+  state.setActiveTool('move');
   state.setFloorPositioning(true);
 }
 
