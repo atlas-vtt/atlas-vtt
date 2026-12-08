@@ -3,7 +3,7 @@ import { Sprite, type Container, type Texture } from 'pixi.js';
 import { MOTION_NORMAL_MS } from '../../utils/motion';
 import { destroyTree } from '../utils/destroyTree';
 import { ValueTransition } from '../utils/ValueTransition';
-import { tesseraContentRect, tesseraKey, type Pyramid, type TesseraRef } from './pyramid';
+import { parentTessera, tesseraContentRect, tesseraKey, type Pyramid, type TesseraRef } from './pyramid';
 
 export interface TesseraSpritesOptions {
   pyramid: Pyramid;
@@ -42,8 +42,9 @@ export class TesseraSprites {
   }
 
   /**
-   * Gives every tessera of `draw` a sprite (fading in), releases the sprites of tesserae neither drawn nor
-   * kept, and shows on the canvas only the tesserae of `shown`.
+   * Gives every tessera of `draw` a sprite, releases the sprites of tesserae neither drawn nor kept, and
+   * shows on the canvas only the tesserae of `shown`. A new sprite fades in over an opaque ancestor drawn
+   * beneath it; with none it shows at once, as fading in it would leave its part of the picture blank.
    */
   sync(draw: Iterable<TesseraRef>, keep: ReadonlySet<string>, shown: ReadonlySet<string>): void {
     this.shown = new Set(shown);
@@ -56,7 +57,7 @@ export class TesseraSprites {
     }
     for (const [key, ref] of drawn) {
       if (this.sprites.has(key)) continue;
-      if (this.add(ref)) changed = true;
+      if (this.add(ref, !this.overOpaqueAncestor(ref, drawn))) changed = true;
     }
     if (this.showOnly(this.shown)) changed = true;
     if (changed) this.options.requestRender();
@@ -103,13 +104,13 @@ export class TesseraSprites {
     return changed;
   }
 
-  private add(ref: TesseraRef): boolean {
+  private add(ref: TesseraRef, atOnce: boolean): boolean {
     const sprite = this.spriteOf(ref);
     if (!sprite) return false;
     const key = tesseraKey(ref);
     const tessera: TesseraSprite = { ref, sprite, fade: null };
     this.sprites.set(key, tessera);
-    if (this.options.drawAtOnce?.()) {
+    if (atOnce || this.options.drawAtOnce?.()) {
       this.opaque.add(key);
       this.options.onOpaque();
       return true;
@@ -125,6 +126,14 @@ export class TesseraSprites {
       this.options.onOpaque();
     });
     return true;
+  }
+
+  private overOpaqueAncestor(ref: TesseraRef, drawn: ReadonlyMap<string, TesseraRef>): boolean {
+    for (let up = parentTessera(this.options.pyramid, ref); up; up = parentTessera(this.options.pyramid, up)) {
+      const key = tesseraKey(up);
+      if (drawn.has(key) && this.opaque.has(key)) return true;
+    }
+    return false;
   }
 
   private spriteOf(ref: TesseraRef): Sprite | null {

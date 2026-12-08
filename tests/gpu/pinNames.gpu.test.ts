@@ -52,15 +52,15 @@ describe('pin names on the map', () => {
       }
     }
     // A map shown small carries no names: each would cover more than its share of it
-    expect(pinNameBoxes(names, groups, 1, 120).size).toBe(0);
-    const shown = pinNameBoxes(names, groups, 1, 2000);
+    expect(pinNameBoxes(names, groups, 1, 1, 120).size).toBe(0);
+    const shown = pinNameBoxes(names, groups, 1, 1, 2000);
     for (const [id, name] of names) name.view.visible = shown.has(id);
     app.render();
 
     // Saltmarsh's name would cover Harbour's badge, so it waits for the map to zoom in
     expect([...shown].sort()).toEqual(['Harbour', 'Old Mill', 'Seawall']);
     for (const [id, name] of names) {
-      const box = name.box();
+      const box = name.box(1, 1);
       expect(box.left + box.right, id).toBeCloseTo(0, 5);
       expect(box.top, id).toBeGreaterThan(pinSize.badgeRadius);
     }

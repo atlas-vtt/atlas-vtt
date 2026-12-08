@@ -15,7 +15,7 @@ export const settings: Translation = {
   'settings.hotkeys.restoreFailed': 'Não foi possível restaurar o atalho',
   'settings.hotkeys.shortcutFor': 'Atalho para {action}',
   'settings.maps.animate': 'Animar mapas',
-  'settings.maps.animateHint': 'Mapas em vídeo são reproduzidos. Desligado, mostram o primeiro quadro.',
+  'settings.maps.animateHint': 'Mapas em vídeo, tokens animados e o clima se movem. Desligado, tudo fica parado.',
   'settings.maps.fogEdge': 'Borda da névoa',
   'settings.maps.fogEdgeCrackled': 'Rachada',
   'settings.maps.fogEdgeHint': 'Suave esmaece a borda da névoa; rachada a quebra numa borda áspera e trincada. O controle define até onde ela vai para cada lado do contorno da névoa, em pixels do mapa, para você e seus jogadores, então o mapa aparece até essa distância dentro da névoa. 0 a mantém nítida.',

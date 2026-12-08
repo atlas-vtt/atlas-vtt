@@ -260,6 +260,16 @@ describe('regionContains', () => {
     expect(region.cone!.apex).toBeGreaterThan(0);
     expect(regionContains(region, { x: 100, y: 100 + region.cone!.apex! / 2 })).toBe(true);
   });
+
+  it('names the cone a polygon of the eyes was clipped to, for the picture to fade inside, and none to a sense that is no sense of the eyes', () => {
+    const viewer = { ...token('viewer', VIEWER, { vision: { enabled: true, angle: 90, senses: [{ id: 'tremorsense', range: 30 }] } }), rotation: 270 };
+    const [sight, tremor] = computeSight(sightSources({ viewer }, scale, bounds, rules), [wall]).regions;
+    expect(sight!.clippedBy).toEqual(sightSources({ viewer }, scale, bounds, rules)[0]!.cone);
+    expect(sight).not.toHaveProperty('cone');
+    expect(tremor).not.toHaveProperty('clippedBy');
+    const [allAround] = computeSight(sightSources({ viewer: { ...viewer, vision: { enabled: true } } }, scale, bounds, rules), [wall]).regions;
+    expect(allAround).not.toHaveProperty('clippedBy');
+  });
 });
 
 describe('seenSpots', () => {

@@ -228,7 +228,7 @@ export async function openLevelsView({ map, pane, paneHeight = pane, resolution 
   // The first level's map is the scene's own.
   store.setState({ background: levels[0]?.background ?? null });
   const art = tokenArt ?? Texture.WHITE;
-  const tokens: TokenArt = { acquire: () => Promise.resolve(art), release: () => undefined };
+  const tokens: TokenArt = { hold: () => ({ texture: Promise.resolve(art), seen: true, setSeen: () => undefined, release: () => undefined }) };
   let releaseBelowImage = (): void => undefined;
   const belowLoaded = holdBelowImage ? new Promise<void>((resolve) => { releaseBelowImage = resolve; }) : Promise.resolve();
   const readRoof = (path: string): Promise<RoofImageRead> => {

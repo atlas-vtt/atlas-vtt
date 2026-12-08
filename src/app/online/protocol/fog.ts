@@ -1,3 +1,4 @@
+import { parseAsset, type AssetRef } from './asset.ts';
 import { isRecord } from './shape.ts';
 import { TOKEN_ID_PATTERN } from './tokens.ts';
 
@@ -37,6 +38,15 @@ export interface SharedFogEdge {
   readonly width: number;
 }
 
+/**
+ * A picture the GM's fog shows where it covers: stretched over the map's rectangle, or, with `tile`,
+ * repeated from the map's corner in tiles of that size in world pixels, as the GM's Atlas lays it.
+ */
+export interface SharedFogLook {
+  readonly picture: AssetRef;
+  readonly tile?: { readonly width: number; readonly height: number };
+}
+
 const isCoordinate = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= MAX_FOG_COORDINATE;
 
 function parsePoints(value: unknown, budget: { left: number }): number[] | null {
@@ -66,6 +76,18 @@ export function parseFogEdge(value: unknown): SharedFogEdge | null {
   const { style, width } = value;
   if (style !== 'soft' && style !== 'crackle') return null;
   return typeof width === 'number' && Number.isFinite(width) && width >= 0 && width <= MAX_SHARED_FOG_EDGE ? { style, width } : null;
+}
+
+const isTileSide = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 1 && value <= MAX_FOG_COORDINATE;
+
+/** A `fog` message's look, or null when it is malformed or its picture is no single image. */
+export function parseFogLook(value: unknown): SharedFogLook | null {
+  if (!isRecord(value)) return null;
+  const picture = parseAsset(value.picture);
+  if (picture === null || picture.tiles === true || picture.segments === true) return null;
+  const { tile } = value;
+  if (tile === undefined) return { picture };
+  return isRecord(tile) && isTileSide(tile.width) && isTileSide(tile.height) ? { picture, tile: { width: tile.width, height: tile.height } } : null;
 }
 
 /** The fog of a `fog` message, or undefined when it or any operation in it is malformed. */

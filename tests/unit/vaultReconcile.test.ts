@@ -268,6 +268,18 @@ describe('Atlas\' own folders at a collection\'s root', () => {
 });
 
 describe('recovered tokens', () => {
+  it('take in a token video in a collection\'s tokens folder as they take in an image, and follow it when it moves', async () => {
+    const vault = await setup();
+    await vault.app.vault.create(`${camp}/tokens/wisp_1790000000000_abcdef.webm`, 'WEBM');
+    await vault.service.reconcileWithVault();
+    const wisp = (await vault.service.getAssets('Winter Camp', 'token')).find((token) => token.name === 'Wisp');
+    expect(wisp).toMatchObject({ imagePath: `${camp}/tokens/wisp_1790000000000_abcdef.webm` });
+
+    await moveOutside(vault, `${camp}/tokens/wisp_1790000000000_abcdef.webm`, `${camp}/tokens/Spirits/wisp_1790000000000_abcdef.webm`);
+    await vault.service.reconcileWithVault();
+    expect(await vault.service.getAssetById(wisp!.id)).toMatchObject({ imagePath: `${camp}/tokens/Spirits/wisp_1790000000000_abcdef.webm` });
+  });
+
   it('keep a name the user gave them', async () => {
     const vault = await setup();
     await vault.app.vault.create(`${camp}/tokens/orc_1790000000000_abcdef.webp`, 'IMG');

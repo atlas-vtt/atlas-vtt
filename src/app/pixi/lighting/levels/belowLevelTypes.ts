@@ -8,6 +8,7 @@ import type { LightingStore } from '../LightingRenderer';
 import type { SnapshotView } from './belowSnapshot';
 import type { TokenArt } from './BelowTokens';
 import type { RoofHost } from './Roof';
+import type { FogCanvasBudget } from '../../../fog/fogCanvasSize';
 
 /** What a level below (`BelowLevel`) is made with, and what its snapshots are drawn at. */
 
@@ -51,8 +52,8 @@ export interface BelowLevelDeps {
   liquids?: (changed: () => void) => BelowLiquids;
   /** How long a piece of the roof takes to fade. */
   fadeMs: number;
-  /** The longest side of the canvas the level's fog is composed on (`BelowLevelsHost.fogCanvasSide`). */
-  fogCanvasSide?: number;
+  /** How large the canvas the level's fog is composed on may be (`BelowLevelsHost.fogCanvasBudget`). */
+  fogCanvasBudget?: FogCanvasBudget;
   requestRender: () => void;
   /** The level's picture became ready, or stopped being: the stack must be worked out again. */
   onReady: () => void;

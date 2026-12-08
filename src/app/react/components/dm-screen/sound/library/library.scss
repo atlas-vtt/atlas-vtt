@@ -118,6 +118,12 @@ $root-more-inset: (40px - 28px) * 0.5;
   &:hover small {
     opacity: 0;
   }
+
+  // The whole row lights, its count and ⋯ with it; the chosen root keeps its own fill. Its press is the name's
+  // (`_button-press.scss`), which reaches over the whole row.
+  @include atlas-hover('&:not(.atlas-sound-lib__root--selected):hover') {
+    background: var(--background-modifier-hover);
+  }
 }
 
 .atlas-sound-lib__root--selected {
@@ -147,6 +153,14 @@ $root-more-inset: (40px - 28px) * 0.5;
   border-radius: inherit;
   font-weight: $font-weight-semibold;
   text-align: left;
+
+  // The name is pressed anywhere on its row, its count included; the ⋯ comes later and lies above.
+  &::after {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    content: '';
+  }
 }
 
 .atlas-sound-lib__where {
@@ -169,8 +183,16 @@ $root-more-inset: (40px - 28px) * 0.5;
   font-weight: $font-weight-medium;
 }
 
+// The line, not its tag, lights under the pointer, so the row stays lit while the pointer is on its ⋯.
 .atlas-sound-lib__tag-line {
   position: relative;
+  border-radius: $radius-m;
+  transition: background-color 120ms var(--atlas-sound-lib-press);
+
+  // A skeleton line, while the tags are still read, is no row to press.
+  @include atlas-hover('&:hover:not(.atlas-sound-lib__tags-waiting > *)') {
+    background: var(--background-modifier-hover);
+  }
 
   small {
     transition: opacity 120ms var(--atlas-sound-lib-press);
@@ -207,11 +229,6 @@ $root-more-inset: (40px - 28px) * 0.5;
   color: var(--text-normal);
   text-align: left;
   transition: background-color 120ms var(--atlas-sound-lib-press), color 120ms var(--atlas-sound-lib-press);
-
-  &:hover {
-    background: var(--atlas-sound-lib-hairline);
-    color: var(--text-normal);
-  }
 
   // The name takes the room, so the count stands at the end with no auto margin.
   span {

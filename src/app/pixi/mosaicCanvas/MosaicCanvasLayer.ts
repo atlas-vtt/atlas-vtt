@@ -2,14 +2,15 @@
  * Draws a map image from its tessera pyramid at the level of detail of each picture that shows it, over
  * coarser tesserae while finer ones load. Every view (the GM's camera, each demand region, a picture of the
  * whole map) has its own tesserae; the layer keeps sprites for all of them, so textures and fades are
- * shared, and the canvas shows only the camera's. `drawFor` shows another view's for one render.
+ * shared, and the canvas shows only the camera's tesserae that meet its rect: those of the prefetch ring
+ * have their sprites, faded in, but are not drawn. `drawFor` shows another view's for one render.
  * One render group of one container per level.
  */
 import { Container, Rectangle, UPDATE_PRIORITY, type Ticker } from 'pixi.js';
 import { destroyTree } from '../utils/destroyTree';
 import { finestLevel, levelFor, orderByPriority, pictureView, visibleTesserae, type TesseraView } from './levelOfDetail';
 import { tesseraContentFrame, tesseraKey, type TesseraRef } from './pyramid';
-import { coversView, tesseraCoverage, type TesseraKeySet } from './tesseraCoverage';
+import { coversView, meetingRect, tesseraCoverage, type TesseraCoverage, type TesseraKeySet } from './tesseraCoverage';
 import { TesseraRequests, type TesseraSource } from './tesseraRequests';
 import { TesseraSprites } from './tesseraSprites';
 import { tesseraTextureKey, type TesseraTextureCache } from './tesseraTextureCache';
@@ -57,6 +58,8 @@ export class MosaicCanvasLayer {
   private readonly stopReady: () => void;
   private camera: CameraSource | null;
   private lastCamera: TesseraView | null = null;
+  /** The camera's level of detail, which it keeps at a level's edge (`levelFor`). */
+  private cameraLevel: number | undefined;
   private dirty = true;
   private destroyed = false;
   /** The finest level the source serves: no view asks for a finer one. */
@@ -118,10 +121,10 @@ export class MosaicCanvasLayer {
     if (this.destroyed) return noop;
     const { pyramid } = this.options.source;
     // As `update` covers a view, so a demand region's picture is the one its tesserae were loaded for.
-    const tesserae = visibleTesserae(pyramid, levelFor(pyramid, view.worldPerScreenPixel, this.finest), view.rect, PREFETCH_RING);
+    const tesserae = this.tesseraeOf(view, 0);
     // The render shows each tessera as it is now: one with no fade under way is opaque in it.
     const settled: TesseraKeySet = { has: key => this.sprites.isSettled(key) };
-    return this.sprites.drawOnly(tesseraCoverage(pyramid, tesserae, this.loaded, settled).draw);
+    return this.sprites.drawOnly(meetingRect(pyramid, tesseraCoverage(pyramid, tesserae, this.loaded, settled).draw, view.rect));
   }
 
   /**
@@ -173,45 +176,69 @@ export class MosaicCanvasLayer {
     this.update(camera);
   };
 
-  /** Each view's tesserae by its own coverage; the union is loaded and kept, the camera's shown. */
+  /**
+   * Each view's tesserae by its own coverage; the union is loaded and kept, the camera's shown. A view's
+   * prefetch ring loads after it and its loaded tesserae get their sprites, but it is not drawn.
+   */
   private update(camera: TesseraView | null): void {
     const { pyramid } = this.options.source;
+    this.cameraLevel = camera ? levelFor(pyramid, camera.worldPerScreenPixel, this.finest, this.cameraLevel) : undefined;
     const views = camera ? [camera, ...this.regions] : [...this.regions];
-    const draw: TesseraRef[] = [];
-    const keep = new Set<string>();
-    const retained: TesseraRef[] = [];
-    const wanted: TesseraRef[] = [...this.overviewTesserae];
-    const missing: TesseraRef[] = [];
-    let shown = new Set<string>();
-    const cover = (view: TesseraView): TesseraRef[] => {
-      const tesserae = visibleTesserae(pyramid, levelFor(pyramid, view.worldPerScreenPixel, this.finest), view.rect, PREFETCH_RING);
-      wanted.push(...tesserae);
-      const coverage = tesseraCoverage(pyramid, tesserae, this.loaded, this.sprites.opaqueKeys);
-      draw.push(...coverage.draw);
-      retained.push(...coverage.retain);
-      for (const ref of coverage.retain) keep.add(tesseraKey(ref));
-      if (view === camera) shown = new Set(coverage.draw.map(tesseraKey));
-      return coverage.missing;
-    };
-    for (const view of views) missing.push(...cover(view));
+    const covers = views.map(view => this.coverOf(view));
     // A picture of the whole map waits behind every view someone looks at.
-    const pictureMissing = this.picture ? cover(this.picture) : [];
+    const picture = this.picture ? this.coverOf(this.picture) : null;
+    const all = picture ? [...covers, picture] : covers;
+    const pictureWanted = picture ? [...picture.inView, ...picture.ring] : [];
+    const inView = covers.flatMap(cover => cover.inView);
+    const rings = orderByPriority(pyramid, covers.flatMap(cover => cover.ring), views);
+    const retained = all.flatMap(cover => cover.retain);
 
     const toRequest = (ref: TesseraRef): boolean => !this.failed.has(tesseraKey(ref)) && !this.options.cache.has(this.textureKey(ref));
-    const queue = [...this.overviewTesserae, ...orderByPriority(pyramid, missing, views), ...pictureMissing];
-    this.requests.sync(queue.filter(toRequest), new Set(wanted.map(tesseraKey)));
+    const queue = [
+      ...this.overviewTesserae,
+      ...orderByPriority(pyramid, covers.flatMap(cover => cover.missing), views),
+      ...rings,
+      ...(picture ? [...picture.missing, ...picture.ring] : []),
+    ];
+    const kept = [...this.overviewTesserae, ...inView, ...rings, ...pictureWanted];
+    this.requests.sync(queue.filter(toRequest), new Set(kept.map(tesseraKey)));
 
-    this.sprites.sync(draw, keep, shown);
+    const shown = camera ? new Set(meetingRect(pyramid, covers[0]!.draw, camera.rect).map(tesseraKey)) : new Set<string>();
+    this.sprites.sync(all.flatMap(cover => cover.draw), new Set(retained.map(tesseraKey)), shown);
+    // In the order they upload: the overview, then what the views show by nearness to their centres, then their rings.
     const pinned = new Set<string>();
-    for (const ref of [...wanted, ...retained]) pinned.add(this.textureKey(ref));
+    const byNeed = [...this.overviewTesserae, ...orderByPriority(pyramid, inView, views), ...rings, ...pictureWanted, ...retained];
+    for (const ref of byNeed) pinned.add(this.textureKey(ref));
     this.options.cache.pin(this, pinned);
     for (const waiter of [...this.waiters]) if (this.isReady(waiter.view)) waiter.settle();
   }
 
+  /**
+   * What `view` shows of the map: its tesserae, falling back on coarser or finer loaded ones where they are
+   * missing (`tesseraCoverage`), and its prefetch ring, whose loaded tesserae are drawn and kept but which
+   * falls back on nothing.
+   */
+  private coverOf(view: TesseraView): TesseraCoverage & { inView: TesseraRef[]; ring: TesseraRef[] } {
+    const { pyramid } = this.options.source;
+    const inView = this.tesseraeOf(view, 0);
+    const inside = new Set(inView.map(tesseraKey));
+    const ring = this.tesseraeOf(view, PREFETCH_RING).filter(ref => !inside.has(tesseraKey(ref)));
+    const coverage = tesseraCoverage(pyramid, inView, this.loaded, this.sprites.opaqueKeys);
+    const ringLoaded = ring.filter(ref => this.loaded.has(tesseraKey(ref)));
+    return { ...coverage, draw: [...coverage.draw, ...ringLoaded], retain: [...coverage.retain, ...ringLoaded], inView, ring };
+  }
+
   private isReady(view: TesseraView): boolean {
     const { pyramid } = this.options.source;
-    const tesserae = visibleTesserae(pyramid, levelFor(pyramid, view.worldPerScreenPixel, this.finest), view.rect, 0);
+    const tesserae = this.tesseraeOf(view, 0);
     return coversView(pyramid, tesserae, [...this.sprites.opaqueTesserae(), ...this.failed.values()], view.rect);
+  }
+
+  /** The tesserae of `view`'s level of detail it meets, widened by `ring`; the camera's at the level it holds. */
+  private tesseraeOf(view: TesseraView, ring: number): TesseraRef[] {
+    const { pyramid } = this.options.source;
+    const current = sameView(view, this.lastCamera) ? this.cameraLevel : undefined;
+    return visibleTesserae(pyramid, levelFor(pyramid, view.worldPerScreenPixel, this.finest, current), view.rect, ring);
   }
 
   private isLoaded(key: string): boolean {
@@ -240,17 +267,21 @@ export class MosaicCanvasLayer {
 
 function noop(): void {}
 
-/** The GM camera of a pixi-viewport: what it shows and the world units per device pixel. */
+/**
+ * The GM camera of a pixi-viewport: what it shows and the world units per device pixel, counting at most
+ * `maxPixelRatio` device pixels a CSS pixel (`DeviceBudgets.mapLevelPixelRatio`).
+ */
 export function viewportCamera(
   viewport: { left: number; top: number; worldScreenWidth: number; worldScreenHeight: number; scale: { x: number } },
   renderer: { resolution: number },
+  maxPixelRatio = Infinity,
 ): CameraSource {
   return () => {
     const zoom = viewport.scale.x;
     if (!(zoom > 0) || !(viewport.worldScreenWidth > 0) || !(viewport.worldScreenHeight > 0)) return null;
     return {
       rect: { x: viewport.left, y: viewport.top, width: viewport.worldScreenWidth, height: viewport.worldScreenHeight },
-      worldPerScreenPixel: 1 / (zoom * renderer.resolution),
+      worldPerScreenPixel: 1 / (zoom * Math.min(renderer.resolution, maxPixelRatio)),
     };
   };
 }

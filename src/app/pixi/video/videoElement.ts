@@ -1,6 +1,6 @@
-import { getDomHost } from '../../../host/dom';
+import { getDomHost } from '../../host/dom';
 
-/** A muted, looping video of a map, with its first frame decoded; nothing plays until asked. */
+/** A muted, looping video with its first frame decoded; nothing plays until asked. */
 export interface OpenedVideo {
   readonly element: HTMLVideoElement;
   /** Stops the video and gives its memory back: the element loses its source and the object URL is revoked. Once only. */
@@ -18,7 +18,7 @@ const LOAD_TIMEOUT_MS = 30_000;
 
 /**
  * Makes a video of `bytes` in `doc` (the document of the view that shows it) through an object
- * URL, never a resource URL: the vault's bytes stay the one way a map reaches the view. The element is never attached; PIXI draws its frames.
+ * URL, never a resource URL: the vault's bytes stay the one way a video reaches the view. The element is never attached; PIXI draws its frames.
  * Resolves once its first frame is decoded; rejects when it cannot be played, the URL revoked.
  */
 export function openVideoElement(doc: Document, bytes: BlobPart, mime: string, urls: ObjectUrls = URL): Promise<OpenedVideo> {

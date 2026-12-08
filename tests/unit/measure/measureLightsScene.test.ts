@@ -1,11 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import type { MeasurementSettings } from '../../../src/app/grid/measurementFormat';
+import { holdTokens } from '../../../src/app/lighting/sightOnDrop';
+import { anchorOf, followTokensWithMeasures } from '../../../src/app/measure/measureFollowers';
+import { measureLightKey } from '../../../src/app/measure/measureLights';
 import type { KeptMeasure } from '../../../src/app/measure/measureTypes';
 import { sharedSight } from '../../../src/app/online/gm/sceneInputs.ts';
+import { createViewAtlasStore } from '../../../src/app/storeFactory';
+import type { TokenEntity } from '../../../src/app/types';
 import type { LightEmission } from '../../../src/app/types/lightingTypes';
 import { lightLevelAt } from '../../../src/app/vision/lightLevels';
 import { SceneModelBuilder, type SceneState } from '../../../src/app/vision/sceneModel';
 import { GENERIC_SIGHT_RULES } from '../../../src/app/vision/sightRules';
+import { createInMemoryApp } from '../../mocks/inMemoryVault';
 import { sceneState, token } from '../online/gm/shareHarness.ts';
 
 const BOUNDS = { width: 1400, height: 700 };
@@ -75,6 +81,100 @@ describe('the lighting of a scene with kept areas that give light', () => {
     const dragged = builder.update({ ...waiting, objects: { ...waiting.objects, tokens: { paladin: { ...paladin, x: 560 } } } }, BOUNDS, measurement);
     expect(dragged.rebuilt).toBe(false);
     expect(dragged.model.lights[0]).toMatchObject({ x: 350, y: 210 });
+  });
+
+  it('holds the light of a circle grouped with a dragged token where the drag began, as the token\'s own, until the drop', () => {
+    const { app } = createInMemoryApp({ files: {} });
+    const store = createViewAtlasStore(app, `grouped-light-${Math.random()}`);
+    store.getState().setPersistenceEnabled(false);
+    store.getState().setMapPath('maps/grouped-light.atlasmap');
+    const hero: TokenEntity = { id: 'hero', kind: 'character', name: 'hero', imagePath: '', x: 210, y: 210, light: TORCH };
+    const { objects, grid } = scene({}, { hero });
+    store.setState({ objects: { ...store.getState().objects, ...objects }, lighting: { enabled: true, ambient: 0, sightOnDrop: true }, grid });
+    const stop = followTokensWithMeasures(store);
+    const id = store.getState().addMeasure({ shape: 'circle', points: [{ x: 210, y: 210 }, { x: 350, y: 210 }], follows: 'hero', anchor: anchorOf(hero), light: TORCH })!;
+    const circle = measureLightKey(id);
+    const builder = new SceneModelBuilder();
+    builder.update(store.getState(), BOUNDS, measurement);
+    const drag = (to: { x: number; y: number }[]): void => {
+      holdTokens(store, ['hero']);
+      for (const { x, y } of to) store.getState().setTokenPositions([{ id: 'hero', x, y }]);
+    };
+    /** Where the GM's lighting and online play put the token's light and the circle's, and whether the GM's was built anew. */
+    const lit = (): { gm: Record<string, { x: number; y: number }>; rebuilt: boolean; online: { x: number; y: number } | undefined } => {
+      const { model, rebuilt } = builder.update(store.getState(), BOUNDS, measurement);
+      const online = sharedSight({ state: store.getState(), rules: GENERIC_SIGHT_RULES, shown: new Set(), tokenAlias: (alias) => alias, lightAlias: (alias) => alias, measurement: MEASUREMENT }).lights;
+      return { gm: Object.fromEntries(model.lights.map(({ key, x, y }) => [key, { x, y }])), rebuilt, online: online.find((light) => light.id === circle) };
+    };
+
+    drag([{ x: 420, y: 210 }, { x: 560, y: 245 }]);
+    // The store carries the circle with its token at every step; light waits for the drop.
+    expect(store.getState().objects.measures?.[id]?.points[0]).toEqual({ x: 560, y: 245 });
+    expect(lit()).toMatchObject({ gm: { 'token:hero': { x: 210, y: 210 }, [circle]: { x: 210, y: 210 } }, rebuilt: false, online: { x: 210, y: 210 } });
+
+    holdTokens(store, []);
+    expect(lit()).toMatchObject({ gm: { 'token:hero': { x: 560, y: 245 }, [circle]: { x: 560, y: 245 } }, rebuilt: true, online: { x: 560, y: 245 } });
+
+    // Sight on drop off: both lights follow the drag.
+    store.setState({ lighting: { enabled: true, ambient: 0 } });
+    drag([{ x: 420, y: 210 }]);
+    expect(lit()).toMatchObject({ gm: { 'token:hero': { x: 420, y: 210 }, [circle]: { x: 420, y: 210 } }, online: { x: 420, y: 210 } });
+    holdTokens(store, []);
+    stop();
+  });
+
+  it('holds for online players the light of a circle grouped with a token hidden from them, while that token is dragged', () => {
+    const { app } = createInMemoryApp({ files: {} });
+    const store = createViewAtlasStore(app, `grouped-light-${Math.random()}`);
+    store.getState().setPersistenceEnabled(false);
+    store.getState().setMapPath('maps/grouped-light.atlasmap');
+    const lurker: TokenEntity = { id: 'lurker', kind: 'character', name: 'lurker', imagePath: '', x: 210, y: 210, isHidden: true };
+    const { objects, grid } = scene({}, { lurker });
+    store.setState({ objects: { ...store.getState().objects, ...objects }, lighting: { enabled: true, ambient: 0, sightOnDrop: true }, grid });
+    const stop = followTokensWithMeasures(store);
+    const id = store.getState().addMeasure({ shape: 'circle', points: [{ x: 210, y: 210 }, { x: 350, y: 210 }], follows: 'lurker', anchor: anchorOf(lurker), light: TORCH })!;
+    const online = (): { x: number; y: number } | undefined => {
+      const { lights } = sharedSight({ state: store.getState(), rules: GENERIC_SIGHT_RULES, shown: new Set(), tokenAlias: (alias) => alias, lightAlias: (alias) => alias, measurement: MEASUREMENT });
+      return lights.find((light) => light.id === measureLightKey(id));
+    };
+
+    holdTokens(store, ['lurker']);
+    store.getState().setTokenPositions([{ id: 'lurker', x: 560, y: 245 }]);
+    expect(online()).toMatchObject({ x: 210, y: 210 });
+
+    holdTokens(store, []);
+    expect(online()).toMatchObject({ x: 560, y: 245 });
+    stop();
+  });
+
+  it.each([
+    ['a circle in its own colour', { shape: 'circle', color: '#08b94e' }],
+    ['a cone', { shape: 'cone' }],
+    ['a square', { shape: 'square' }],
+  ] as const)('builds the lighting once for a whole drag of a token grouped with %s, wherever the pointer goes', (_name, look) => {
+    const { app } = createInMemoryApp({ files: {} });
+    const store = createViewAtlasStore(app, `grouped-light-${Math.random()}`);
+    store.getState().setPersistenceEnabled(false);
+    store.getState().setMapPath('maps/grouped-light.atlasmap');
+    const hero: TokenEntity = { id: 'hero', kind: 'character', name: 'hero', imagePath: '', x: 210.3, y: 209.7 };
+    const { objects, grid } = scene({}, { hero });
+    store.setState({ objects: { ...store.getState().objects, ...objects }, lighting: { enabled: true, ambient: 0, sightOnDrop: true }, grid });
+    const stop = followTokensWithMeasures(store);
+    store.getState().addMeasure({ ...look, points: [{ x: 233.1, y: 187.9 }, { x: 350.4, y: 222.2 }], follows: 'hero', anchor: anchorOf(hero), light: TORCH });
+    const builder = new SceneModelBuilder();
+    builder.update(store.getState(), BOUNDS, measurement);
+
+    holdTokens(store, ['hero']);
+    // A pointer's places are no whole numbers, so carrying the area there and back leaves rounding behind.
+    const rebuilt = [{ x: 301.37, y: 244.91 }, { x: 420.123, y: 210.456 }, { x: 560.7, y: 245.05 }].map(({ x, y }) => {
+      store.getState().setTokenPositions([{ id: 'hero', x, y }]);
+      return builder.update(store.getState(), BOUNDS, measurement).rebuilt;
+    });
+    expect(rebuilt).toEqual([false, false, false]);
+
+    holdTokens(store, []);
+    expect(builder.update(store.getState(), BOUNDS, measurement).rebuilt).toBe(true);
+    stop();
   });
 
   it('puts a light out that stands in the darkness of a kept circle', () => {

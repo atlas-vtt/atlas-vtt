@@ -6,6 +6,7 @@ import { AssetService } from '../../src/app/services/AssetService';
 import { TokenStatblockLinkService } from '../../src/app/services/TokenStatblockLinkService';
 import { TemplateLibrary } from '../../src/app/statblocks/library/TemplateLibrary';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
+import { tokenVideoWebm } from '../fixtures/tokenVideoFixture';
 
 // Workers and canvases do not exist in jsdom; the conversion itself is covered by the image pipeline's tests.
 const bytes = (text: string): Blob => ({ arrayBuffer: async () => new TextEncoder().encode(text).buffer } as Blob);
@@ -81,6 +82,20 @@ describe('statblock token import', () => {
 // The importer exercises real asset persistence; only the Obsidian filesystem is simulated.
 
 describe('bulk importing recognized statblock notes', () => {
+  it('stores a statblock\'s video picture byte for byte under a video\'s extension, and the token names it', async () => {
+    const { app, frontmatter, assets } = setup();
+    const video = tokenVideoWebm();
+    await app.vault.adapter.writeBinary('Artwork/wisp.webm', video);
+    frontmatter[note]!.image = 'Artwork/wisp.webm';
+    // As convertTokenArt keeps a video: the file itself, read from the vault.
+    convert.mockImplementationOnce(async (file: File) => ({ image: file, thumbnail: bytes('poster'), preview: null }));
+    expect((await new StatblockTokenImportService(app, assets).import([note], 'Default')).items[0]?.status).toBe('created');
+    const [path, written] = vi.mocked(app.vault.createBinary).mock.calls[0]!;
+    expect(path).toMatch(/^atlas-vtt\/assets\/Goblin_.+\.webm$/);
+    expect(new Uint8Array(written)).toEqual(new Uint8Array(video));
+    expect((await assets.getTokenAssets())[0]?.imagePath).toBe(path);
+  });
+
   it.each([['Tiny', 0.75], ['Small', 0.875], ['Large', 1.5]] as const)('persists the %s size on a newly imported asset', async (size, multiplier) => {
     const { app, assets, frontmatter } = setup();
     frontmatter[note]!.size = size;

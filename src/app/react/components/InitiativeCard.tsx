@@ -19,6 +19,8 @@ import { InitiativeNumber, type NumberStep } from './InitiativeNumber';
 import { woundShare } from '../../initiative/woundShare';
 import { useCardPreviewHover } from './useCardPreviewHover';
 import { useArtViewBox } from './useArtViewBox';
+import { useArtStills } from '../hooks/useArtStills';
+import { portraitSrc } from '../../utils/portraitSrc';
 import { t } from '../../i18n';
 import { DealtCard } from './DealtCard';
 import { entryToken } from '../../initiative/party';
@@ -132,22 +134,16 @@ export const InitiativeCard: React.FC<InitiativeCardProps> = ({
   const artViewBox = useArtViewBox(app, entry.imagePath);
   const artStyle = artViewBox ? ({ '--atlas-art-view-box': artViewBox } as React.CSSProperties) : undefined;
 
-  // Get image URL from vault path
+  // A video's first frame shows once it was taken
+  const stillsTaken = useArtStills(app);
   const getImageUrl = useCallback((imagePath: string): string => {
     if (!imagePath || !app) return '';
-
-    // Handle already-resolved URLs
-    if (imagePath.startsWith('http') || imagePath.startsWith('data:') || imagePath.startsWith('blob:')) {
-      return imagePath;
-    }
-
-    // Resolve vault path to resource URL
     try {
-      return app.vault.adapter.getResourcePath(imagePath);
+      return portraitSrc(app, imagePath) ?? '';
     } catch {
       return '';
     }
-  }, [app]);
+  }, [app, stillsTaken]);
 
   // Handle context menu
   const handleContextMenu = (e: React.MouseEvent): void => {

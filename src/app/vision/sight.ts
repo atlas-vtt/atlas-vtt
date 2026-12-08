@@ -71,6 +71,8 @@ export interface SightRegion {
   apex: number;
   /** The cone a disc is cut to: only for a sense of the eyes without a polygon. */
   cone?: VisionCone;
+  /** The cone `polygon` was clipped to, for a sense of the eyes: its picture fades inside the cone's sides (`SightMeshes`). */
+  clippedBy?: VisionCone;
   /** The sense perceives invisible tokens, by itself or because the token's eyes do. */
   seesInvisible: boolean;
 }
@@ -242,7 +244,7 @@ function regionsOf(source: SightSource, walls: readonly WallSegment[], polygons 
       radius,
       polygon: sense.lineOfSight ? polygonOf(radius, eyes) : null,
       apex: eyes ? cone?.apex ?? 0 : 0,
-      ...(eyes && !sense.lineOfSight && cone && { cone }),
+      ...(eyes && cone && (sense.lineOfSight ? { clippedBy: cone } : { cone })),
       seesInvisible: sense.seesInvisible || (eyes && !!source.seesInvisible),
     };
   };

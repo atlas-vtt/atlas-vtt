@@ -20,6 +20,8 @@ export interface StatblockScenario {
   /** Fantasy Statblocks loaded with these layouts and this bestiary creature; null where it is not installed. */
   readonly fantasy: { readonly layouts: readonly StatblockLayout[]; readonly creature: Record<string, unknown> } | null;
   readonly tokens: readonly TokenVitals[];
+  /** Template files of the vault, by path, for a note whose `atlas-template` names one of them. */
+  readonly templates?: Readonly<Record<string, string>>;
 }
 
 export const LAYOUTS = {

@@ -1,6 +1,7 @@
 /**
- * Where on the fog's canvas a change of the fog shows. Outside it the canvas holds the same
- * before and after, so a fade keeps only that part of the picture before it.
+ * Where on the fog's canvas a change of the fog shows: the canvas is drawn anew there alone (a
+ * hard-edged fog at rest wholly, which outside it moves only outline pixels), and a fade keeps only
+ * that part of the picture before it.
  */
 import type { FogBounds, FogOperation } from '../../types/fogTypes';
 import { calculateOperationBounds } from './fogRenderUtils';
@@ -37,17 +38,11 @@ export interface FogCanvasFrame {
   readonly map: FogBounds | null;
 }
 
-/**
- * The most canvas pixels a fade keeps of the picture before it: the whole fog of an 8,192 px map.
- * A canvas and a texture of that size take about 10 ms to make and 150 MB while the fade runs; a
- * change that reaches further shows at once.
- */
-export const MAX_FADED_PIXELS = 4296 * 4296;
-
-/** Canvas pixels around a change: its antialiased rim, and the ring of the kept picture that is never read. */
+/** Canvas pixels around a change: its antialiased rim. */
 const GUARD = 3;
 
-const EVERYWHERE: WorldBox = { left: -Infinity, top: -Infinity, right: Infinity, bottom: Infinity };
+/** A box that holds the whole world: a change that cannot be placed. */
+export const EVERYWHERE: Readonly<WorldBox> = Object.freeze({ left: -Infinity, top: -Infinity, right: Infinity, bottom: Infinity });
 
 /**
  * The box around every operation the two records do not share: one added, one gone, one replaced
@@ -56,37 +51,54 @@ const EVERYWHERE: WorldBox = { left: -Infinity, top: -Infinity, right: Infinity,
  * they do not share cannot be read.
  */
 export function changedFogBox(before: Operations, after: Operations): WorldBox | null {
+  const changed: FogOperation[] = [];
+  for (const [id, operation] of Object.entries(after)) {
+    const was = Object.hasOwn(before, id) ? before[id] : undefined;
+    if (was === operation) continue;
+    changed.push(operation);
+    if (was) changed.push(was);
+  }
+  for (const [id, operation] of Object.entries(before)) {
+    if (!Object.hasOwn(after, id)) changed.push(operation);
+  }
+  return operationsBox(changed);
+}
+
+/** The box around `operations`; null without any, unbounded where one of them cannot be read. */
+export function operationsBox(operations: readonly FogOperation[]): WorldBox | null {
+  if (operations.length === 0) return null;
   const box: WorldBox = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
-  let changed = false;
-  const add = (operation: FogOperation): void => {
-    const { x, y, width, height } = calculateOperationBounds(operation);
-    if (![x, y, width, height].every(Number.isFinite)) throw new RangeError('Fog operation without bounds');
-    box.left = Math.min(box.left, x);
-    box.top = Math.min(box.top, y);
-    box.right = Math.max(box.right, x + width);
-    box.bottom = Math.max(box.bottom, y + height);
-    changed = true;
-  };
   try {
-    for (const [id, operation] of Object.entries(after)) {
-      const was = Object.hasOwn(before, id) ? before[id] : undefined;
-      if (was === operation) continue;
-      add(operation);
-      if (was) add(was);
-    }
-    for (const [id, operation] of Object.entries(before)) {
-      if (!Object.hasOwn(after, id)) add(operation);
+    for (const operation of operations) {
+      const { x, y, width, height } = calculateOperationBounds(operation);
+      if (![x, y, width, height].every(Number.isFinite)) return EVERYWHERE;
+      box.left = Math.min(box.left, x);
+      box.top = Math.min(box.top, y);
+      box.right = Math.max(box.right, x + width);
+      box.bottom = Math.max(box.bottom, y + height);
     }
   } catch {
     return EVERYWHERE;
   }
-  return changed ? box : null;
+  return box;
+}
+
+/** The smallest box that holds every one given; null where none is. */
+export function unitedWorldBox(...boxes: ReadonlyArray<WorldBox | null>): WorldBox | null {
+  let united: WorldBox | null = null;
+  for (const box of boxes) {
+    if (!box) continue;
+    united = united
+      ? { left: Math.min(united.left, box.left), top: Math.min(united.top, box.top), right: Math.max(united.right, box.right), bottom: Math.max(united.bottom, box.bottom) }
+      : box;
+  }
+  return united;
 }
 
 /**
  * The canvas pixels a change within `box` can show in: the box with the reach of the fog's edge
  * and a rim around it. A fog with an edge repeats what lies at the map's edge out to the canvas'
- * (`drawWithSpreadEdges`), so a change that reaches the map's edge reaches the canvas' on that
+ * (`spreadEdges`), so a change that reaches the map's edge reaches the canvas' on that
  * side. Null where the change lies off the canvas.
  */
 export function changedCanvasRect(box: WorldBox, frame: FogCanvasFrame): CanvasRect | null {
@@ -107,6 +119,16 @@ export function changedCanvasRect(box: WorldBox, frame: FogCanvasFrame): CanvasR
   right = Math.min(width, right);
   bottom = Math.min(height, bottom);
   return right > left && bottom > top ? { x: left, y: top, width: right - left, height: bottom - top } : null;
+}
+
+/**
+ * `rect` of a canvas of `width` by `height` with a ring of one pixel around it, as far as the canvas
+ * goes: the ring of a fade's kept picture that is never read lies on pixels a redraw of `rect` left alone.
+ */
+export function ringedCanvasRect(rect: CanvasRect, width: number, height: number): CanvasRect {
+  const x = Math.max(0, rect.x - 1);
+  const y = Math.max(0, rect.y - 1);
+  return { x, y, width: Math.min(width, rect.x + rect.width + 1) - x, height: Math.min(height, rect.y + rect.height + 1) - y };
 }
 
 /** The smallest box of canvas pixels that holds both. */

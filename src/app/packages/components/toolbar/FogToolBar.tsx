@@ -19,6 +19,7 @@ import { DropdownSliderRow } from "../primitives/DropdownSliderRow"
 import { ToolButton } from "../primitives/ToolButton"
 import { LabelTooltip, TooltipProvider } from "../primitives/tooltip"
 import { FOG_MODES, FOG_SHAPES } from "./fogToolChoices"
+import { FogLookSection } from "./FogLookSection"
 import { ChoiceButtons, GroupBreak, TOOL_BAR_CHOICE_CLASS, ToolOptionsBars } from "./ToolOptionsBar"
 import { ToolSwitchRow } from "./ToolSwitchRow"
 import { shownTool } from "../../../measure/heldRuler"
@@ -166,7 +167,7 @@ function WholeMap(): React.ReactElement {
   )
 }
 
-/** What is rarely changed or done: how opaque fog is in the GM's view, kept on this device, how a shape's corners land, and hiding every room of the level shown. */
+/** What is rarely changed or done: what the scene's fog looks like, how opaque fog is in the GM's view, kept on this device, how a shape's corners land, and hiding every room of the level shown. */
 function MoreMenu(): React.ReactElement {
   const { renderer } = useAtlasUI()
   const settings = useAtlasSettings()
@@ -194,6 +195,7 @@ function MoreMenu(): React.ReactElement {
       // The wrapper around the trigger takes the click.
       triggerButton={<ToolButton icon={MoreHorizontal} label={t('fog.more')} isActive={false} menuExpanded={open} onClick={() => undefined} />}
     >
+      <FogLookSection closeMenu={() => setOpen(false)} />
       <div className="atlas-dropdown-section">
         <DropdownSliderRow
           label={t('fog.gmOpacity')}

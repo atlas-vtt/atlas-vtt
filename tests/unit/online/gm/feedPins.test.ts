@@ -266,6 +266,8 @@ describe('the messages each feed sends', () => {
     await harness.advance(2000);
     wire.step('Shared vision off');
 
+    await set('snow over the scene', { ...remembered, changes: { exploredMask: NEWER_MASK, weather: { kind: 'snow', direction: 135, speed: 0.3, density: 0.5 } } });
+    await set('the snow stops', remembered);
     await set('another map', { ...remembered, changes: { exploredMask: NEWER_MASK, mapPath: 'Scenes/Vault.atlasmap', background: 'maps/vault.webp' } });
     await set('a burst on the other map', { ...remembered, tokens: { goblin: { x: 700 } }, changes: { exploredMask: NEWER_MASK, mapPath: 'Scenes/Vault.atlasmap', background: 'maps/vault.webp' } }, 30);
     await harness.advance(2000);

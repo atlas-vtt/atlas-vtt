@@ -16,7 +16,6 @@ import { openTemplateGallery } from '../../../../src/app/statblocks/editor/galle
 import { registerHostedDialogRelease } from '../../../../src/app/statblocks/editor/hostedDialog';
 import type { StatblockTemplate } from '../../../../src/app/statblocks/model/templateTypes';
 import type { CollectionSettings } from '../../../../src/app/types/collectionSettingsTypes';
-import { withStatblockEditor } from '../../../mocks/experimentalFeatures';
 import { closeSessionVault, sessionVault, type SessionVault } from '../library/sessionVault';
 import { MARSH_ID, MARSH_PATH, TEMPLATE_FOLDER } from '../library/templateTexts';
 
@@ -164,15 +163,15 @@ describe('New statblock template…', () => {
     return added;
   }
 
-  it('is offered only while the statblock editor is switched on', () => {
+  it('opens from its command', async () => {
     const command = commands().find((entry) => entry.id === 'new-statblock-template')!;
-    expect(command.checkCallback?.(true)).toBe(false);
-    withStatblockEditor(vault.app);
-    expect(command.checkCallback?.(true)).toBe(true);
+    act(() => { command.callback?.(); });
+    await waitFor(() => expect(screen.getByRole('dialog', { name: 'New template' })).toBeTruthy());
+    act(() => { screen.getByRole('button', { name: 'Cancel' }).click(); });
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'New template' })).toBeNull());
   });
 
   it('opens the gallery for the default collection, with its system\'s templates', async () => {
-    withStatblockEditor(vault.app);
     await act(async () => { await openTemplateGallery(vault.app); });
     expect(screen.getByRole('dialog', { name: 'New template' })).toBeTruthy();
     expect(screen.getAllByRole('radio').map((radio) => radio.textContent)).toEqual(['5E (2024 rules)']);
@@ -183,7 +182,6 @@ describe('New statblock template…', () => {
   });
 
   it('goes with its window when that closes, and with Atlas when it unloads', async () => {
-    withStatblockEditor(vault.app);
     const unloads: Array<() => void> = [];
     const plugin = { app: vault.app, registerEvent: vi.fn(), register: (unload: () => void) => unloads.push(unload) };
     registerHostedDialogRelease(plugin as unknown as Plugin);
@@ -201,10 +199,5 @@ describe('New statblock template…', () => {
     act(() => { for (const unload of unloads) unload(); });
     expect(gallery()).toBeNull();
     expect(document.querySelector('.atlas-te-gallery-host')).toBeNull();
-  });
-
-  it('does nothing while the statblock editor is switched off', async () => {
-    await openTemplateGallery(vault.app);
-    expect(screen.queryByRole('dialog', { name: 'New template' })).toBeNull();
   });
 });

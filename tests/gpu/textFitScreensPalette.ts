@@ -9,7 +9,6 @@ import { ViewStoreProvider } from '../../src/app/react/ViewStoreContext';
 import { SettingsService } from '../../src/app/services/SettingsService';
 import { createViewAtlasStore } from '../../src/app/storeFactory';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
-import { withStatblockEditor } from '../mocks/experimentalFeatures';
 import { settle, type OpenedSurface, type ScreenSurface } from './textFitScreensSurfaces';
 
 const h = React.createElement;
@@ -17,7 +16,6 @@ const h = React.createElement;
 /** The palette as the map's UI holds it, open on its command list or on one of its pages. */
 async function openPalette(page: SettingsPanelId | null): Promise<OpenedSurface> {
   const { app } = createInMemoryApp({ files: {} });
-  withStatblockEditor(app);
   const settings = new SettingsService(app);
   await settings.initialize();
   const store = createViewAtlasStore(app, `text-fit-palette-${Math.random()}`);

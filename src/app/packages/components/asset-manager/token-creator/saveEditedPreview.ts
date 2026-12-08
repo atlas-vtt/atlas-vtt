@@ -52,7 +52,7 @@ export async function saveEditedPreview(save: EditedPreviewSave): Promise<number
       return 0;
     }
     const data = await prepared.image.arrayBuffer();
-    imagePath = await overwriteStoredImage(app, editToken.imagePath, data) ?? await writeAssetImage(app, preview.name, data);
+    imagePath = await overwriteStoredImage(app, editToken.imagePath, data, source.name) ?? await writeAssetImage(app, preview.name, data, source.name);
     thumbnailPath = await thumbnails.tryThumbnailForImage(imagePath, prepared.thumbnail);
     if (mode === 'map') prebuildMosaicCanvasAt(app, imagePath);
   }
@@ -62,7 +62,7 @@ export async function saveEditedPreview(save: EditedPreviewSave): Promise<number
     name: preview.name, imagePath, showRing: preview.showRing !== false, size: preview.size, tags: preview.tags ?? tags,
     ...(source && { thumbnailPath }),
   });
-  // A new image path (an upload, or stored art renamed to .webp) gets a thumbnail of its own
+  // A new image path (an upload, or stored art renamed to its new format) gets a thumbnail of its own
   if (source && previousThumbnail && previousThumbnail !== thumbnailPath) await thumbnails.tryDiscard(previousThumbnail);
   const stored = await assetService.getAssetById(editToken.id);
   if (stored && stored.collection !== collectionId) {

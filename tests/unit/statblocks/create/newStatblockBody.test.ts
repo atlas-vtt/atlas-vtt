@@ -14,7 +14,6 @@ import { templateBodyPath } from '../../../../src/app/statblocks/library/templat
 import { NoteFieldWriter } from '../../../../src/app/statblocks/notes/NoteFieldWriter';
 import { frontmatterOfText } from '../../../../src/app/statblocks/notes/statblockSource';
 import { libraryLoaded } from '../../../../src/app/statblocks/resolve/readStatblock';
-import { withStatblockEditor } from '../../../mocks/experimentalFeatures';
 import { MARSH_ID, MARSH_PATH, marshText } from '../library/templateTexts';
 import { noteHarness, type NoteHarness } from '../notes/noteHarness';
 
@@ -43,7 +42,6 @@ beforeEach(() => {
     [templateBodyPath(MARSH_PATH)]: BODY,
     [FENCE_NOTE]: 'She waits.\n\n```statblock\nname: Fen hag\nhp: 9\n```\n',
   });
-  withStatblockEditor(app());
   vi.mocked(TokenStatblockLinkService.getInstance).mockReturnValue({ linkTokenToStatblock: vi.fn(async () => true) } as unknown as TokenStatblockLinkService);
   vi.spyOn(AssetService, 'getInstance').mockReturnValue({
     getDefaultCollectionId: () => 'marsh',

@@ -99,6 +99,12 @@ export class Dock {
     if (this.state.surface !== 'closed') this.go(close(this.state), false);
   }
 
+  /** A token's art shows another picture than its path says (a video's first frame was taken): the open surface is drawn again. */
+  redraw(): void {
+    this.shownKey = '';
+    this.update();
+  }
+
   dispose(): void {
     if (this.frame !== null) this.win.cancelAnimationFrame(this.frame);
     for (const cleanup of this.cleanups.splice(0)) cleanup();

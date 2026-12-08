@@ -6,14 +6,12 @@ import type { ViewState } from '../../types/viewState';
 import type { MapVideoMode } from '../mosaicCanvas/video/mapVideoPlayback';
 import { destroyTree } from '../utils/destroyTree';
 import { frameTime } from '../utils/animationFrames';
-import { LIQUID_FPS, liquidFrameDue } from './liquidMotion';
+import { MapMotionClock, MOTION_FPS } from '../utils/mapMotion';
 import { LiquidMesh, type WorldBox } from './LiquidMesh';
 import type { LiquidDetail } from './liquidShader';
 
 /** How long building surfaces may take in one frame; one that takes longer is still built whole. */
 const BUILD_BUDGET_MS = 6;
-/** The longest step the clock takes between two frames: a stalled window resumes where it was. */
-const MAX_STEP_MS = 100;
 
 type LiquidsState = Pick<ViewState, 'objects' | 'levels' | 'viewedLevel' | 'grid'>;
 
@@ -27,9 +25,9 @@ export interface LiquidLayerDeps {
   /** False on a renderer without WebGL: the still map shows, nothing is built. */
   drawable: boolean;
   /**
-   * How many frames a second the surfaces may move at now (at most `LIQUID_FPS`; 0 holds the
+   * How many frames a second the surfaces may move at now (at most `MOTION_FPS`; 0 holds the
    * moment shown): fewer on a device that asks the lighting for less, and zoomed far out, where
-   * their detail is too fine to see move. Unset, `LIQUID_FPS`.
+   * their detail is too fine to see move. Unset, `MOTION_FPS`.
    */
   fps?: () => number;
   /** How much of its material each surface draws (`LiquidDetail`), by quality alone, never by zoom; unset, 2. */
@@ -47,9 +45,9 @@ interface Built {
 /**
  * The water, lava and acid of the level a view shows, moving over its map image (`LiquidMesh`).
  * It stands right above the map, so the lighting lights it as floor, and is played by the map
- * video's rules (`setMode`): `play` moves it at most `LIQUID_FPS` times a second (`fps`) while a surface is
- * in view, `pause` holds the moment shown, `poster` shows the still moment every picture of the
- * scene shows (`stillFor`).
+ * video's rules (`setMode`, `MapMotionClock`): `play` moves it at most `MOTION_FPS` times a second
+ * (`fps`) while a surface is in view, `pause` holds the moment shown, `poster` shows the still
+ * moment every picture of the scene shows (`stillFor`).
  */
 export class LiquidLayer {
   readonly container = new Container({ label: 'liquids', eventMode: 'none', interactiveChildren: false });
@@ -58,14 +56,8 @@ export class LiquidLayer {
   private cell = 0;
   private detail: LiquidDetail = 2;
   private record: unknown = undefined;
-  private mode: MapVideoMode = 'pause';
-  /** Seconds of motion, which only playing advances. */
-  private seconds = 0;
-  /** The moment on screen: a pause holds it, and the clock resumes from it. */
-  private shownSeconds = 0;
+  private readonly clock = new MapMotionClock();
   private shownLightTime = 0;
-  private lastTick: number | null = null;
-  private lastFrame: number | null = null;
   private readonly unsubscribe: () => void;
   private readonly now: () => number;
   private destroyed = false;
@@ -78,20 +70,15 @@ export class LiquidLayer {
   }
 
   setMode(mode: MapVideoMode): void {
-    if (this.destroyed || mode === this.mode) return;
-    this.mode = mode;
-    this.lastTick = null;
-    this.lastFrame = null;
-    // Animation switched off shows the still moment pictures of the scene show.
-    this.seconds = mode === 'poster' ? 0 : this.shownSeconds;
-    this.show(this.seconds);
+    if (this.destroyed || !this.clock.setMode(mode)) return;
+    this.show();
   }
 
   /** Shows the still moment for one picture of the scene (a thumbnail); returns what puts the moment shown back. */
   stillFor(): () => void {
     for (const { mesh } of this.built.values()) mesh.setTime(0);
     return (): void => {
-      for (const { mesh } of this.built.values()) mesh.setTime(this.shownSeconds, this.shownLightTime);
+      for (const { mesh } of this.built.values()) mesh.setTime(this.clock.seconds, this.shownLightTime);
     };
   }
 
@@ -147,7 +134,7 @@ export class LiquidLayer {
       const surface = this.pending.shift()!;
       const mesh = new LiquidMesh(surface, this.cell);
       mesh.setDetail(this.detail);
-      mesh.setTime(this.shownSeconds, this.shownLightTime);
+      mesh.setTime(this.clock.seconds, this.shownLightTime);
       this.built.set(surface.id, { entry: record?.[surface.id], mesh });
       if (this.now() - start >= budget) break;
     }
@@ -161,10 +148,10 @@ export class LiquidLayer {
     this.deps.requestRender();
   }
 
-  /** Shows `seconds` of motion on every surface and asks for the frame. */
-  private show(seconds: number): void {
-    this.shownSeconds = seconds;
-    this.shownLightTime = this.mode === 'play' ? this.now() : this.mode === 'poster' ? 0 : this.shownLightTime;
+  /** Shows the clock's moment on every surface and asks for the frame. */
+  private show(): void {
+    const { mode, seconds } = this.clock;
+    this.shownLightTime = mode === 'play' ? this.now() : mode === 'poster' ? 0 : this.shownLightTime;
     for (const { mesh } of this.built.values()) mesh.setTime(seconds, this.shownLightTime);
     if (this.built.size > 0) this.deps.requestRender();
   }
@@ -175,7 +162,7 @@ export class LiquidLayer {
     if (detail === this.detail) return;
     this.detail = detail;
     for (const { mesh } of this.built.values()) mesh.setDetail(detail);
-    this.show(this.shownSeconds);
+    this.show();
   }
 
   private inView(): boolean {
@@ -186,14 +173,7 @@ export class LiquidLayer {
   private readonly tick = (): void => {
     this.followDetail();
     if (this.pending.length > 0) this.build(BUILD_BUDGET_MS);
-    if (this.mode !== 'play' || this.built.size === 0) return;
-    const now = this.now();
-    // The clock runs only while the surfaces play: a pause holds the moment and resumes from it.
-    if (this.lastTick !== null) this.seconds += Math.min(now - this.lastTick, MAX_STEP_MS) / 1000;
-    this.lastTick = now;
-    const fps = this.deps.fps?.() ?? LIQUID_FPS;
-    if (fps <= 0 || !liquidFrameDue(now, this.lastFrame, fps) || !this.inView()) return;
-    this.lastFrame = now;
-    this.show(this.seconds);
+    if (this.clock.mode !== 'play' || this.built.size === 0) return;
+    if (this.clock.tick(this.now(), this.deps.fps?.() ?? MOTION_FPS, () => this.inView())) this.show();
   };
 }

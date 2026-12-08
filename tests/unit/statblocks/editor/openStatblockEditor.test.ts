@@ -4,16 +4,14 @@ import type { App } from 'obsidian';
 import { openStatblockEditor } from '../../../../src/app/statblocks/editor/openStatblockEditor';
 import { NoteStatblockPanels } from '../../../../src/app/statblocks/editor/note-panel/noteStatblockPanels';
 import { createInMemoryApp } from '../../../mocks/inMemoryVault';
-import { withStatblockEditor } from '../../../mocks/experimentalFeatures';
 import { FakeLeaf, fakeWorkspace, noteLeaf, type FakeWorkspace } from './workspaceKit';
 
 const NOTE = 'Bestiary/Marsh Warden.md';
 
-function setup(leaves: FakeLeaf[], current: FakeLeaf | null, switchedOn = true): { app: App; fake: FakeWorkspace; reveal: ReturnType<typeof vi.fn> } {
+function setup(leaves: FakeLeaf[], current: FakeLeaf | null): { app: App; fake: FakeWorkspace; reveal: ReturnType<typeof vi.fn> } {
   const { app } = createInMemoryApp({ files: { [NOTE]: '---\nstatblock: true\n---\n' } });
   const fake = fakeWorkspace(leaves, current);
   app.workspace = fake.workspace;
-  if (switchedOn) withStatblockEditor(app);
   const reveal = vi.fn();
   vi.spyOn(NoteStatblockPanels, 'forApp').mockReturnValue({ reveal } as unknown as NoteStatblockPanels);
   return { app, fake, reveal };
@@ -73,15 +71,11 @@ describe('openStatblockEditor', () => {
     expect(graph.openFile).not.toHaveBeenCalled();
   });
 
-  it('opens nothing while the statblock editor is switched off, or for a note that is gone', async () => {
+  it('opens nothing for a note that is gone', async () => {
     const current = new FakeLeaf();
-    const off = setup([current], current, false);
-    await openStatblockEditor(off.app, { notePath: NOTE });
+    const { app, reveal } = setup([current], current);
+    await openStatblockEditor(app, { notePath: 'Bestiary/Gone.md' });
     expect(current.openFile).not.toHaveBeenCalled();
-
-    const on = setup([current], current);
-    await openStatblockEditor(on.app, { notePath: 'Bestiary/Gone.md' });
-    expect(current.openFile).not.toHaveBeenCalled();
-    expect(on.reveal).not.toHaveBeenCalled();
+    expect(reveal).not.toHaveBeenCalled();
   });
 });

@@ -1,8 +1,6 @@
 import React from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { FileView, Scope, type Modifier, type TFile, type ViewStateResult, type WorkspaceLeaf } from 'obsidian';
-import { experimentalFeatureOn } from '../../experimental/experimentalFeatures';
-import { SettingsService } from '../../services/SettingsService';
 import { TemplateLibrary } from '../library/TemplateLibrary';
 import { TemplateSession } from '../library/TemplateSession';
 import { TEMPLATE_EXTENSION } from '../library/templateFiles';
@@ -52,7 +50,6 @@ export class TemplateEditorView extends FileView {
   private root: Root | null = null;
   private keyHandler: KeyHandler | null = null;
   private stopLibrary: (() => void) | null = null;
-  private stopSettings: (() => void) | null = null;
   private readonly host: TemplateEditorHost;
   private readonly registerKeys = (handler: KeyHandler | null): void => {
     this.keyHandler = handler;
@@ -137,16 +134,12 @@ export class TemplateEditorView extends FileView {
     this.root = createRoot(this.contentEl);
     // The library reads files after the layout is ready; a restored editor waits for its file.
     this.stopLibrary = TemplateLibrary.forApp(this.app).subscribe(() => this.resolve());
-    // The experimental switch is read from Atlas' settings, which a view restored at startup meets before they are loaded.
-    this.stopSettings = SettingsService.forApp(this.app)?.onChange(() => this.resolve()) ?? null;
     this.resolve();
   }
 
   async onClose(): Promise<void> {
     this.stopLibrary?.();
     this.stopLibrary = null;
-    this.stopSettings?.();
-    this.stopSettings = null;
     this.letGo();
     const root = this.root;
     this.root = null;
@@ -155,12 +148,6 @@ export class TemplateEditorView extends FileView {
 
   /** The template the view shows: its built-in, its unsaved template, else its file's; the session follows it. */
   private resolve(): void {
-    if (!experimentalFeatureOn(this.app, 'statblockEditor')) {
-      this.letGo();
-      this.problem = { kind: 'off' };
-      this.render();
-      return;
-    }
     const library = TemplateLibrary.forApp(this.app);
     let id: TemplateId | null = this.builtInId ?? this.draftId;
     let problem: TemplateEditorProblem | null = null;
