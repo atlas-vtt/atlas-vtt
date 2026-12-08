@@ -13,7 +13,7 @@ import { isPressableRoll } from './pressableRoll.ts';
  * their text, controls become plain elements that show their state, a picture is kept only as the hash of a
  * vault image (`PortraitOf`), and scripts, styles, embedded content and form fields are left out with all
  * they hold. Only a roll a device may press (`isPressableRoll`) is sent as one, numbered; any other roll link is
- * sent as its text. The token controls a device may press now (`isPressableControl`) are numbered too.
+ * sent as its text. The controls a device may press now (`isPressableControl`: a token's, a tab) are numbered too.
  */
 export interface DrawnTree {
   readonly nodes: readonly DrawnNode[];

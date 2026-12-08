@@ -287,17 +287,24 @@ describe('PictureViews', () => {
     return { camera, told, pictures: new PictureViews(camera as unknown as Viewport, told) };
   }
 
-  it('tells the camera\'s part of the world with a margin when it is another, and nothing while it rests', () => {
+  it('tells the camera\'s part of the world with half of it on every side, and again only once the camera leaves it or zooms in far', () => {
     const { camera, pictures, told } = views();
     pictures.look();
-    expect(told).toHaveBeenLastCalledWith([{ minX: -200, minY: -150, maxX: 1000, maxY: 750 }], false);
+    expect(told).toHaveBeenLastCalledWith([{ minX: -400, minY: -300, maxX: 1200, maxY: 900 }], false);
+    pictures.look();
+    // Panned 200 px to the right: still inside what was told.
+    Object.assign(camera, { x: -200 });
     pictures.look();
     expect(told).toHaveBeenCalledOnce();
-    // Panned 100 px to the right at twice the size: the camera shows the half of it.
-    Object.assign(camera, { x: -200, scale: { x: 2 } });
+    // 500 px: past its right edge.
+    Object.assign(camera, { x: -500 });
     pictures.look();
-    expect(told).toHaveBeenLastCalledWith([{ minX: 0, minY: -75, maxX: 600, maxY: 375 }], false);
-    expect(told).toHaveBeenCalledTimes(2);
+    expect(told).toHaveBeenLastCalledWith([{ minX: 100, minY: -300, maxX: 1700, maxY: 900 }], false);
+    // Four times the size, inside what was told, which is now mostly off screen.
+    Object.assign(camera, { x: -2400, scale: { x: 4 } });
+    pictures.look();
+    expect(told).toHaveBeenLastCalledWith([{ minX: 500, minY: -75, maxX: 900, maxY: 225 }], false);
+    expect(told).toHaveBeenCalledTimes(3);
   });
 
   it('tells everything while the camera has no size', () => {
@@ -318,7 +325,7 @@ describe('PictureViews', () => {
     const release = pictures.addRegion({ rect: { x: 2000, y: 2000, width: 400, height: 200 }, worldPerScreenPixel: 1 });
     expect(told).toHaveBeenCalledOnce();
     pictures.look();
-    expect(told.mock.lastCall?.[0]).toEqual([{ minX: -200, minY: -150, maxX: 1000, maxY: 750 }, { minX: 1900, minY: 1950, maxX: 2500, maxY: 2250 }]);
+    expect(told.mock.lastCall?.[0]).toEqual([{ minX: -400, minY: -300, maxX: 1200, maxY: 900 }, { minX: 1800, minY: 1900, maxX: 2600, maxY: 2300 }]);
     release();
     pictures.look();
     expect(told.mock.lastCall?.[0]).toHaveLength(1);

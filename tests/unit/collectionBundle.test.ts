@@ -313,6 +313,25 @@ describe('installing', () => {
     expect(fan.vault.files.get(installed)).toBe('WEBM');
   });
 
+  it('carries a token whose art is a video, in the bundle format an image token takes, and installs a token that plays it', async () => {
+    const creator = await creatorVault();
+    const formatWithoutVideo = (await manifestOf(await exportFrom(creator))).format;
+    const wisp = 'atlas-vtt/assets/wisp_1.webm';
+    await creator.vault.app.vault.create(wisp, 'WEBM');
+    await creator.assets.addTokenAsset({ name: 'Wisp', imagePath: wisp, showRing: true, collection: 'source', tags: [] });
+
+    const blob = await exportFrom(creator);
+    const manifest = await manifestOf(blob);
+    expect(manifest.files).toContainEqual(expect.objectContaining({ vaultPath: wisp, role: 'token-image' }));
+    expect(manifest.format).toBe(formatWithoutVideo);
+
+    const fan = await emptyVault();
+    await importInto(fan, blob);
+    const installed = (await fan.assets.getAssets('source', 'token')).find((token) => token.name === 'Wisp');
+    expect(installed?.imagePath).toMatch(/\.webm$/);
+    expect(fan.vault.files.get(installed!.imagePath!)).toBe('WEBM');
+  });
+
   it('carries scene snapshots with their thumbnails and artwork into the installed collection', async () => {
     const creator = await creatorVault();
     const ogreImage = 'atlas-vtt/assets/ogre.webp';

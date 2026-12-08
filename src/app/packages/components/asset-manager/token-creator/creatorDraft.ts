@@ -1,7 +1,10 @@
 import type { ProcessedImage } from '../../../../imageProcessing/imageProcessing';
 import type { CreatorMode, TokenPreview } from './types';
 
-/** What a background conversion produced: a framed token's default crop, or the whole image. */
+/**
+ * What a background conversion was started for: a framed token's default crop, or the whole image.
+ * Kept art (`keptArtOf`) comes out whole either way, and its save takes it from `optimizeUpload`'s shared conversion.
+ */
 export type PreviewConversionKind = 'default-crop' | 'whole';
 
 /** A finished background conversion, kept with its preview so saving does not convert the image again. */

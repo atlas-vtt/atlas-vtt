@@ -52,7 +52,7 @@ export const settings: Translation = {
   'settings.updates.showAfterUpdatesDesc': '更新 Atlas 后打开一次版本说明。你也可以随时在这里查看更新日志。',
   'settings.updates.viewChangelog': '查看更新日志',
   'settings.maps.animate': '播放动态地图',
-  'settings.maps.animateHint': '视频地图会播放。关闭后只显示第一帧。',
+  'settings.maps.animateHint': '视频地图、动态指示物和天气会动起来。关闭后全部静止。',
   'settings.maps.fogEdge': '迷雾边缘',
   'settings.maps.fogEdgeCrackled': '龟裂',
   'settings.maps.fogEdgeHint': '柔和会让迷雾边缘渐渐淡出；龟裂会把它碎成粗糙的裂纹边缘。滑块设定它在迷雾轮廓两侧延伸多远（以地图像素计），对你和玩家都一样，所以迷雾内这段距离仍能看到地图。设为 0 保持硬边。',

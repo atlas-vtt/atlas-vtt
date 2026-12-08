@@ -57,7 +57,7 @@ function installFantasyStatblocks(app: App, layouts: readonly StatblockLayout[],
  * frontmatter, with Fantasy Statblocks installed where the scenario has it. `art` is the token art's bytes.
  */
 export function scenarioApp(scenarios: readonly StatblockScenario[], art: ArrayBuffer = new ArrayBuffer(8), parsing = false): ScenarioApp {
-  const { app, files } = createInMemoryApp({ files: Object.fromEntries(scenarios.map((scenario) => [scenario.path, scenario.note])) });
+  const { app, files } = createInMemoryApp({ files: Object.fromEntries(scenarios.flatMap((scenario) => [[scenario.path, scenario.note], ...Object.entries(scenario.templates ?? {})])) });
   void app.vault.createBinary(TOKEN_ART, art);
   // A file's address as Obsidian's desktop app gives it: the vault's folder on disk, the path encoded, the file's time.
   Object.assign(app.vault.adapter, { getFullPath: (path: string) => `${VAULT_FOLDER}/${path}` });

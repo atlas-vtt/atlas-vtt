@@ -117,6 +117,7 @@ export function openPicture(store: SceneStore, ports: FloorPicturePorts, floor: 
         tokens.refreshArt();
         layers.refreshArt();
         explored.refreshAssets();
+        inputs.refreshAssets();
         return;
       default:
         // Which tokens are a player's and their dice follow the scene and Atlas.

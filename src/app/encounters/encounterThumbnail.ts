@@ -1,4 +1,5 @@
 import { TFile, App as ObsidianApp } from 'obsidian';
+import { whenArtSrc } from '../services/artStills';
 
 interface ThumbnailToken {
   imagePath?: string;
@@ -12,6 +13,11 @@ export async function generateEncounterThumbnail(
   app: ObsidianApp,
   tokenAssets: ThumbnailToken[]
 ): Promise<string> {
+  // A video's first frame, which an image can show.
+  const urls = new Map(await Promise.all(tokenAssets.slice(0, 3).map(async (token): Promise<[ThumbnailToken, string]> => {
+    const file = app.vault.getAbstractFileByPath(token.imagePath ?? '');
+    return [token, file instanceof TFile ? (await whenArtSrc(app, file)) ?? '' : token.imagePath || ''];
+  })));
   return new Promise((resolve) => {
     const canvas = createEl('canvas');
     const ctx = canvas.getContext('2d');
@@ -34,11 +40,7 @@ export async function generateEncounterThumbnail(
       return;
     }
 
-    const getUrl = (token: ThumbnailToken): string => {
-      const file = app.vault.getAbstractFileByPath(token.imagePath ?? '');
-      if (file instanceof TFile) return app.vault.getResourcePath(file);
-      return token.imagePath || '';
-    };
+    const getUrl = (token: ThumbnailToken): string => urls.get(token) ?? '';
 
     const drawCircle = (
       img: HTMLImageElement,

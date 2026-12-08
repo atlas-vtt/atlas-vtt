@@ -4,6 +4,7 @@ import { ambientLevelOn, ambientRaster } from '../../../src/app/lighting/ambient
 import { pointInPolygon } from '../../../src/app/vision/visibility';
 import { ambientAt, ambientLevel } from '../../../src/app/vision/lightLevels';
 import { roofSeenAt, roofViewers } from '../../../src/app/vision/roofSight';
+import { tokenFacing, visionCone } from '../../../src/app/vision/visionCone';
 import { NORMAL_SIGHT } from '../../../src/app/gameSystems/senses/generic';
 import { NO_STRETCH } from '../../../src/app/grid/mapStretch';
 import type { Sight, SightRegion } from '../../../src/app/vision/sight';
@@ -132,7 +133,9 @@ describe('where the players see a roof', () => {
   const region = (sense: SenseDefinition, radius: number): SightRegion => ({
     tokenId: 't', sense, origin: { x: 0, y: 0 }, radius, polygon: [], apex: 0, seesInvisible: false,
   });
-  const facingRight = { t: { id: 't', kind: 'token', x: 0, y: 0, imagePath: 't.png', rotation: 90, vision: { enabled: true, angle: 90 } } as TokenEntity };
+  const looking = (rotation: number): Record<string, TokenEntity> => ({ t: { id: 't', kind: 'token', x: 0, y: 0, imagePath: 't.png', rotation, vision: { enabled: true, angle: 90 } } as TokenEntity });
+  // A token looks towards its art's bottom (`tokenFacing`), so one turned by 270° looks right.
+  const facingRight = looking(270);
 
   it('is within a sense\'s reach and its token\'s cone, whatever walls stand between, in light the sense perceives in', () => {
     const viewers = roofViewers({ all: false, regions: [region(NORMAL_SIGHT, 100)] }, facingRight);
@@ -142,6 +145,14 @@ describe('where the players see a roof', () => {
     expect(roofSeenAt({ x: 90, y: 0 }, viewers, 'dark')).toBe(false);
     // Without its token the cone is not known: the disc.
     expect(roofSeenAt({ x: 0, y: 90 }, roofViewers({ all: false, regions: [region(NORMAL_SIGHT, 100)] }, {}), 'bright')).toBe(true);
+  });
+
+  it('is seen the way the token looks, as its sight is: a token that is not turned looks down the map', () => {
+    const viewers = roofViewers({ all: false, regions: [region(NORMAL_SIGHT, 100)] }, looking(0));
+    expect(roofSeenAt({ x: 0, y: 90 }, viewers, 'bright')).toBe(true);
+    expect(roofSeenAt({ x: 0, y: -90 }, viewers, 'bright')).toBe(false);
+    const cone = (viewers as Exclude<typeof viewers, 'all'>)[0]?.cone;
+    expect(cone).toEqual(visionCone(tokenFacing(0), 90));
   });
 
   it('leaves out the senses another sees all of, largest first, and is seen where it was', () => {

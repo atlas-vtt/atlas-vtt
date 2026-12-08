@@ -201,7 +201,6 @@ export const templateEditor: Translation = {
   'templateEditor.primitive.value': 'Wert',
   'templateEditor.problem.duplicate': 'Diese Datei hat dieselbe Vorlagen-ID wie {other}. Bearbeite jene oder lösche diese Kopie.',
   'templateEditor.problem.gone': 'Diese Vorlage wurde nie gespeichert und ist geschlossen.',
-  'templateEditor.problem.off': 'Schalte den Statblock-Editor unter Experimentelle Funktionen ein, um Vorlagen zu bearbeiten.',
   'templateEditor.problem.unreadable': 'Diese Datei lässt sich nicht als Statblock-Vorlage lesen.',
   'templateEditor.problem.unreadableWhy': 'Diese Datei lässt sich nicht als Statblock-Vorlage lesen: {problem}',
   'templateEditor.properties': 'Eigenschaften',

@@ -3,6 +3,7 @@ import type { TFile } from 'obsidian';
 import type { TesseraReader } from './mosaicCanvasTesserae';
 import type { OpenedMap } from './TesseraDecoderClient';
 import type { TesseraUploader } from './tesseraTextureCache';
+import type { TesseraBudget, TesseraBudgetRank } from './tesseraBudget';
 import type { MapVideoDeps } from './video/MapVideoSlot';
 
 /**
@@ -50,6 +51,8 @@ export interface MosaicCanvasDeps {
   picture?: { width: number; height: number };
   /** Plays animated maps; without it a video map shows its first frame. */
   video?: MapVideoDeps;
-  /** Graphics memory the tessera textures may take, in bytes, as the device allows; the desktop's when unset. */
-  textureBudget?: number;
+  /** The graphics memory and upload time the maps of the view share (`viewTesseraBudget`), and this map's rank in it; a desktop budget of its own when unset. */
+  budget?: { shared: TesseraBudget; rank: TesseraBudgetRank };
+  /** The most device pixels a CSS pixel counts for when the map's level of detail is chosen (`DeviceBudgets.mapLevelPixelRatio`); all of them when unset. */
+  levelPixelRatio?: number;
 }

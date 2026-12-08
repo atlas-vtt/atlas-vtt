@@ -126,6 +126,12 @@ export class TokenUIRenderer {
   public zoomProvider: (() => number) | null = null;
   /** Receives every new UI scale, so the +/- controls can match the bars. */
   public onScaleChange: ((scale: number) => void) | null = null;
+  /**
+   * Hears that the UI may reach elsewhere in the world: its scale changed (a selected token's
+   * follows the zoom) or a part of it showed or hid. Whoever finds tokens by where they are drawn
+   * measures this one again.
+   */
+  public onExtentChange: (() => void) | null = null;
   
 
   /** Bar value changes animate on `ticker`, in step with the frames it renders; `doc` is the document of the canvas it is drawn on. */
@@ -536,9 +542,9 @@ export class TokenUIRenderer {
     if (this.currentTokenSize <= 0) return;
     this.zoomMissed = !this.followsZoom();
     if (this.zoomMissed) return;
-    this.layoutUIScale();
     const { ringRadius, cardScale } = this.conditionsLayout();
     this.conditionUI.setCardScale(ringRadius, cardScale);
+    this.layoutUIScale();
   }
 
   /** Whether something this UI shows follows the zoom: a selected token's size, the height chip, the conditions card. */
@@ -546,9 +552,14 @@ export class TokenUIRenderer {
     return this.emphasis.value > 0 || this.emphasis.targetValue > 0 || this.heightChip.view.visible || this.conditionUI.cardShown;
   }
 
-  /** Places what follows the zoom, if the zoom changed while nothing of it showed. */
-  private catchUpZoom(): void {
+  /**
+   * What shows of the UI changed: places what follows the zoom, if the zoom changed while nothing of
+   * it showed, and has the UI measured again (laying it out has it measured). A UI that stays laid
+   * out for a zoom gone by shows nothing that follows the zoom, so it reaches no further than measured.
+   */
+  private shownChanged(): void {
     if (this.zoomMissed) this.refreshScale();
+    else this.onExtentChange?.();
   }
 
   /** Redraws the condition badges from the current definitions, e.g. after an icon or colour was edited. */
@@ -600,7 +611,7 @@ export class TokenUIRenderer {
   /** The chip steps aside while its token is resized, turned, pressed or dragged, as the conditions card does. */
   private updateHeightChipVisibility(): void {
     this.heightChip.view.visible = this.heightText !== '' && !this.isHiddenDuringResize && !this.isHiddenDuringRotation && !this.isHeld;
-    this.catchUpZoom();
+    this.shownChanged();
   }
 
   /** Eases the UI to a selected token's on-screen size, or back to rest while unselected or held. */
@@ -609,7 +620,7 @@ export class TokenUIRenderer {
     if (target === this.emphasis.targetValue) return;
     if (prefersReducedMotion(this.doc.body)) this.emphasis.jumpTo(target);
     else this.emphasis.animateTo(target);
-    this.catchUpZoom();
+    this.shownChanged();
   }
 
   /** The scale of a selected token's UI: its constant size on screen, never below the resting size. */
@@ -659,6 +670,7 @@ export class TokenUIRenderer {
     // A selected token's text keeps a constant screen size, which the resting resolution covers
     this.setTextResolution(tokenTextResolution(resting));
     this.onScaleChange?.(scale);
+    this.onExtentChange?.();
   }
 
   /** Re-rasterises the nameplate and bar numbers only when their resolution changes. */
@@ -682,7 +694,7 @@ export class TokenUIRenderer {
   /** The conditions card is for looking at a token: selecting, pressing or dragging it hides the card. */
   private updateConditionCard(): void {
     this.conditionUI.setHovered(this.showsConditionCard());
-    this.catchUpZoom();
+    this.shownChanged();
   }
 
   /** Whether the card naming the token's conditions shows: the token is looked at, not selected, pressed or dragged. */
@@ -697,7 +709,7 @@ export class TokenUIRenderer {
    */
   public showConditionCard(shown: boolean): void {
     this.conditionUI.setHovered(shown);
-    this.catchUpZoom();
+    this.shownChanged();
   }
   
   /** Where the token lies in the pile, which this UI follows. */

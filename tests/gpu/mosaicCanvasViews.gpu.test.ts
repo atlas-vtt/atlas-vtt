@@ -72,7 +72,7 @@ describe('a map image drawn for several views', () => {
   }> {
     const ticker = new Ticker();
     const cache = new TesseraTextureCache({ ticker, renderer, requestRender: () => undefined });
-    const layer = new MosaicCanvasLayer({ source: levelColouredMap(), cache, ticker, requestRender: () => undefined, reducedMotion: () => true, camera: () => camera.view });
+    const layer = new MosaicCanvasLayer({ source: levelColouredMap(), cache, ticker, requestRender: () => undefined, drawAtOnce: () => true, camera: () => camera.view });
     const stage = new Container();
     stage.addChild(layer.container);
     let time = 0;
@@ -91,8 +91,8 @@ describe('a map image drawn for several views', () => {
   it('renders the GM camera, then the players\' frame, then the GM camera again', async () => {
     const camera = { view: { rect: { x: 0, y: 0, width: SCREEN, height: SCREEN }, worldPerScreenPixel: 1 } };
     const { layer, stage, settle, destroy } = await setup(camera);
-    // The players see the whole map at an eighth: level 2.
-    const players: TesseraView = { rect: { x: 0, y: 0, width: WIDTH, height: HEIGHT }, worldPerScreenPixel: 8 };
+    // The players see the whole map at a sixth: level 2.
+    const players: TesseraView = { rect: { x: 0, y: 0, width: WIDTH, height: HEIGHT }, worldPerScreenPixel: 6 };
     layer.addDemandRegion(players);
     let ready = false;
     void Promise.all([layer.whenReady(camera.view, 20_000), layer.whenReady(players, 20_000)]).then(() => { ready = true; });
@@ -126,10 +126,10 @@ describe('a map image drawn for several views', () => {
     await settle(() => ready);
     expect(drawnLevel(renderer, stage)).toBe(0);
 
-    // Zoomed out to an eighth: the stage shows the camera's world at that scale.
-    camera.view = { rect: { x: 0, y: 0, width: SCREEN * 8, height: SCREEN * 8 }, worldPerScreenPixel: 8 };
-    stage.scale.set(1 / 8);
-    const level = levelFor(pyramidOf(WIDTH, HEIGHT), 8);
+    // Zoomed out to a sixth: the stage shows the camera's world at that scale.
+    camera.view = { rect: { x: 0, y: 0, width: SCREEN * 6, height: SCREEN * 6 }, worldPerScreenPixel: 6 };
+    stage.scale.set(1 / 6);
+    const level = levelFor(pyramidOf(WIDTH, HEIGHT), 6);
     expect(level).toBe(2);
     await settle(() => drawnLevel(renderer, stage) === level);
     destroy();

@@ -1,6 +1,7 @@
 import { Ticker, type TextureSource } from 'pixi.js';
 import { describe, expect, it, vi } from 'vitest';
 import { TesseraTextureCache, tesseraTextureKey, type TesseraUploader } from '../../../src/app/pixi/mosaicCanvas/tesseraTextureCache';
+import { UploadPacer } from '../../../src/app/pixi/mosaicCanvas/uploadPacer';
 
 class Bitmap {
   readonly close = vi.fn();
@@ -11,6 +12,9 @@ const bitmap = (width?: number, height?: number): ImageBitmap => new Bitmap(widt
 const frame = { x: 1, y: 1, width: 510, height: 510 };
 const TESSERA_BYTES = 512 * 512 * 4;
 
+/** Each upload takes this long on the harness' clock: two of them pass the pacer's 2 ms a frame. */
+const UPLOAD_MS = 1.5;
+
 function harness(options: { budgetBytes?: number; renderer?: TesseraUploader | null; uploadAtOnce?: () => boolean } = {}): {
   cache: TesseraTextureCache;
   tick: () => void;
@@ -19,12 +23,14 @@ function harness(options: { budgetBytes?: number; renderer?: TesseraUploader | n
 } {
   const ticker = new Ticker();
   let time = 0;
+  let clock = 0;
   const uploaded: TextureSource[] = [];
   const renderer: TesseraUploader | null = options.renderer === undefined
-    ? { texture: { initSource: (source: TextureSource): void => { uploaded.push(source); } } }
+    ? { texture: { initSource: (source: TextureSource): void => { uploaded.push(source); clock += UPLOAD_MS; } } }
     : options.renderer;
   const requestRender = vi.fn();
-  const cache = new TesseraTextureCache({ ticker, renderer, requestRender, budgetBytes: options.budgetBytes, ...(options.uploadAtOnce && { uploadAtOnce: options.uploadAtOnce }) });
+  const pacer = new UploadPacer(2, () => clock);
+  const cache = new TesseraTextureCache({ ticker, renderer, requestRender, pacer, budgetBytes: options.budgetBytes, ...(options.uploadAtOnce && { uploadAtOnce: options.uploadAtOnce }) });
   return { cache, tick: () => ticker.update((time += 16)), uploaded, requestRender };
 }
 
@@ -43,21 +49,32 @@ describe('TesseraTextureCache', () => {
     expect(tesseraTextureKey('abc', { level: 2, col: 3, row: 4 })).toBe('abc/2/3/4');
   });
 
-  it('uploads at most four textures a frame, then asks for a render and reports them ready', () => {
+  it('uploads within the frame\'s time budget, then asks for a render and reports them ready', () => {
     const { cache, tick, uploaded, requestRender } = harness();
     const ready: string[] = [];
     cache.onReady(key => ready.push(key));
-    const textures = Array.from({ length: 6 }, (_, i) => cache.add(`h/0/${i}/0`, bitmap(), frame));
+    const textures = Array.from({ length: 3 }, (_, i) => cache.add(`h/0/${i}/0`, bitmap(), frame));
     expect(cache.isReady('h/0/0/0')).toBe(false);
     tick();
-    expect(uploaded).toEqual(textures.slice(0, 4).map(t => t.source));
-    expect(ready).toEqual(['h/0/0/0', 'h/0/1/0', 'h/0/2/0', 'h/0/3/0']);
+    expect(uploaded).toEqual([textures[0]!.source]);
+    expect(ready).toEqual(['h/0/0/0']);
     expect(requestRender).toHaveBeenCalledTimes(1);
     tick();
-    expect(uploaded).toHaveLength(6);
-    expect(cache.isReady('h/0/5/0')).toBe(true);
     tick();
-    expect(requestRender).toHaveBeenCalledTimes(2);
+    expect(uploaded).toHaveLength(3);
+    expect(cache.isReady('h/0/2/0')).toBe(true);
+    tick();
+    expect(requestRender).toHaveBeenCalledTimes(3);
+  });
+
+  it('uploads the tesserae pinned first before the others, in the order they were pinned', () => {
+    const { cache, tick } = harness();
+    const ready: string[] = [];
+    cache.onReady(key => ready.push(key));
+    for (const key of ['h/0/0/0', 'h/0/1/0', 'h/0/2/0', 'h/0/3/0']) cache.add(key, bitmap(), frame);
+    cache.pin({}, ['h/0/2/0', 'h/0/1/0']);
+    for (let i = 0; i < 4; i++) tick();
+    expect(ready).toEqual(['h/0/2/0', 'h/0/1/0', 'h/0/0/0', 'h/0/3/0']);
   });
 
   it('uploads every texture in one frame while nothing is drawn', () => {
@@ -69,7 +86,7 @@ describe('TesseraTextureCache', () => {
     held = false;
     Array.from({ length: 6 }, (_, i) => cache.add(`h/1/${i}/0`, bitmap(), frame));
     tick();
-    expect(uploaded).toHaveLength(10);
+    expect(uploaded).toHaveLength(7);
   });
 
   it('makes tesserae ready without an upload where the renderer cannot upload ahead', () => {

@@ -2,7 +2,7 @@
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { EXPERIMENTAL_FEATURES, experimentalFeatureOn } from '../../src/app/experimental/experimentalFeatures';
+import { EXPERIMENTAL_FEATURES, EXPERIMENTAL_SWITCHES, experimentalFeatureOn } from '../../src/app/experimental/experimentalFeatures';
 import { ExperimentalFeaturesPanel } from '../../src/app/react/components/command-palette/ExperimentalFeaturesPanel';
 import { AtlasUIContext } from '../../src/app/react/root/AtlasUIContext';
 import { SettingsService } from '../../src/app/services/SettingsService';
@@ -35,38 +35,39 @@ afterEach(() => { cleanup(); vi.useRealTimers(); });
 describe('experimental features in the settings', () => {
   it('are all off until the GM switches them on', async () => {
     const settings = await settingsFrom({});
-    for (const { id } of EXPERIMENTAL_FEATURES) expect(settings.get('experimental')[id] === true).toBe(false);
+    for (const { id } of EXPERIMENTAL_SWITCHES) expect(settings.get('experimental')[id] === true).toBe(false);
   });
 
   it('are off in a vault whose settings cannot be reached', () => {
-    expect(experimentalFeatureOn(undefined, 'statblockEditor')).toBe(false);
-    expect(experimentalFeatureOn(createInMemoryApp({ files: {} }).app, 'statblockEditor')).toBe(false);
+    expect(experimentalFeatureOn(undefined, 'onlinePlay')).toBe(false);
+    expect(experimentalFeatureOn(createInMemoryApp({ files: {} }).app, 'onlinePlay')).toBe(false);
   });
 
   it('are on where the file says so, and off for anything else it holds', async () => {
-    expect((await settingsFrom({ experimental: { statblockEditor: true } })).get('experimental').statblockEditor === true).toBe(true);
-    for (const experimental of [null, 'all', [], { statblockEditor: 'yes' }, { statblockEditor: 1 }]) {
-      expect((await settingsFrom({ experimental })).get('experimental').statblockEditor === true).toBe(false);
+    expect((await settingsFrom({ experimental: { onlinePlay: true } })).get('experimental').onlinePlay === true).toBe(true);
+    for (const experimental of [null, 'all', [], { onlinePlay: 'yes' }, { onlinePlay: 1 }]) {
+      expect((await settingsFrom({ experimental })).get('experimental').onlinePlay === true).toBe(false);
     }
   });
 
   it('read the switch of a feature that is no longer experimental as nothing, and keep it in the file', async () => {
-    const settings = await settingsFrom({ experimental: { dynamicLighting: true, statblockEditor: true } });
-    expect(EXPERIMENTAL_FEATURES.map(({ id }) => id)).not.toContain('dynamicLighting');
-    expect(settings.get('experimental').statblockEditor === true).toBe(true);
-    expect(await savedSwitches(settings)).toEqual({ dynamicLighting: true, statblockEditor: true });
+    const settings = await settingsFrom({ experimental: { dynamicLighting: true, statblockEditor: true, onlinePlay: true } });
+    expect(EXPERIMENTAL_SWITCHES.map(({ id }): string => id)).not.toContain('statblockEditor');
+    expect(EXPERIMENTAL_FEATURES.map(({ id }) => id)).toContain('statblockEditor');
+    expect(settings.get('experimental').onlinePlay === true).toBe(true);
+    expect(await savedSwitches(settings)).toEqual({ dynamicLighting: true, statblockEditor: true, onlinePlay: true });
   });
 
   it('tell their listeners when one is switched, and only then', async () => {
     const settings = await settingsFrom({});
     const heard = vi.fn();
     settings.onChange(heard);
-    settings.set('experimental', { statblockEditor: false });
+    settings.set('experimental', { onlinePlay: false });
     expect(heard).not.toHaveBeenCalled();
-    settings.set('experimental', { statblockEditor: true });
+    settings.set('experimental', { onlinePlay: true });
     expect(heard).toHaveBeenCalledOnce();
-    expect(settings.get('experimental').statblockEditor === true).toBe(true);
-    expect(await savedSwitches(settings)).toEqual({ statblockEditor: true });
+    expect(settings.get('experimental').onlinePlay === true).toBe(true);
+    expect(await savedSwitches(settings)).toEqual({ onlinePlay: true });
   });
 });
 
@@ -81,13 +82,13 @@ describe('the command palette\'s Experimental features page', () => {
       </AtlasUIContext.Provider>,
     );
     expect(screen.queryByRole('switch', { name: 'Dynamic lighting' })).toBeNull();
-    const toggle = screen.getByRole('switch', { name: 'Statblock editor' });
+    const toggle = screen.getByRole('switch', { name: 'Online play' });
     expect(toggle.getAttribute('aria-checked')).toBe('false');
     fireEvent.click(toggle);
-    expect(settings.get('experimental').statblockEditor === true).toBe(true);
-    expect(screen.getByRole('switch', { name: 'Statblock editor' }).getAttribute('aria-checked')).toBe('true');
-    fireEvent.click(screen.getByRole('switch', { name: 'Statblock editor' }));
-    expect(settings.get('experimental').statblockEditor === true).toBe(false);
+    expect(settings.get('experimental').onlinePlay === true).toBe(true);
+    expect(screen.getByRole('switch', { name: 'Online play' }).getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(screen.getByRole('switch', { name: 'Online play' }));
+    expect(settings.get('experimental').onlinePlay === true).toBe(false);
   });
 });
 
@@ -103,7 +104,7 @@ describe('Atlas\' settings tab', () => {
   it('lists every experimental feature with the palette\'s name and hint', async () => {
     const section = experimentalSettingsSection(await settingsFrom({}));
     expect(section.heading).toBe('Experimental features');
-    expect(section.rows.map(({ name, desc }) => [name, desc])).toEqual(EXPERIMENTAL_FEATURES.map(({ label, hint }) => [label, hint]));
+    expect(section.rows.map(({ name, desc }) => [name, desc])).toEqual(EXPERIMENTAL_SWITCHES.map(({ label, hint }) => [label, hint]));
   });
 
   it('switches the same setting as the palette page, and each follows the other', async () => {
@@ -115,21 +116,21 @@ describe('Atlas\' settings tab', () => {
         <ExperimentalFeaturesPanel />
       </AtlasUIContext.Provider>,
     );
-    const row = experimentalSettingsSection(settings).rows.find(({ name }) => name === 'Statblock editor')!;
+    const row = experimentalSettingsSection(settings).rows.find(({ name }) => name === 'Online play')!;
     const setting = new SwitchRow(document.body.createDiv());
     const stopFollowing = row.render(setting);
-    const paletteSwitch = (): string | null => screen.getByRole('switch', { name: 'Statblock editor' }).getAttribute('aria-checked');
+    const paletteSwitch = (): string | null => screen.getByRole('switch', { name: 'Online play' }).getAttribute('aria-checked');
 
     act(() => { setting.toggle!.setValue(true); });
-    expect(settings.get('experimental').statblockEditor === true).toBe(true);
+    expect(settings.get('experimental').onlinePlay === true).toBe(true);
     expect(paletteSwitch()).toBe('true');
 
-    fireEvent.click(screen.getByRole('switch', { name: 'Statblock editor' }));
-    expect(settings.get('experimental').statblockEditor === true).toBe(false);
+    fireEvent.click(screen.getByRole('switch', { name: 'Online play' }));
+    expect(settings.get('experimental').onlinePlay === true).toBe(false);
     expect(setting.toggle!.toggleEl.classList.contains('is-enabled')).toBe(false);
 
     stopFollowing?.();
-    act(() => { settings.set('experimental', { statblockEditor: true }); });
+    act(() => { settings.set('experimental', { onlinePlay: true }); });
     expect(setting.toggle!.toggleEl.classList.contains('is-enabled')).toBe(false);
     document.body.empty();
   });

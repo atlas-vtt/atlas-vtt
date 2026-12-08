@@ -10,6 +10,7 @@ import type { HideableLayer } from '../playerSafeFrame';
 import type { ViewRoofs } from '../roofs/ViewRoofs';
 import { NOTHING_SEEN } from '../../perception/framePerception';
 import type { TokenRenderer } from '../TokenRenderer';
+import type { WeatherLayer } from '../weather/WeatherLayer';
 import type { Picture, PicturePart } from './picture';
 
 const noop = (): void => undefined;
@@ -72,6 +73,11 @@ export function measuresPicture(
 /** The liquids hold their still moment in a picture of the scene, so it is the same however long they played. */
 export function liquidsPicture(liquids: Pick<LiquidLayer, 'stillFor'>): PicturePart {
   return { showFor: (picture) => (picture.kind === 'scene' ? liquids.stillFor() : noop) };
+}
+
+/** The weather shows its still second 0 in a picture of the scene, as the liquids do. */
+export function weatherPicture(weather: Pick<WeatherLayer, 'stillFor'>): PicturePart {
+  return { showFor: (picture) => (picture.kind === 'scene' ? weather.stillFor() : noop) };
 }
 
 /**

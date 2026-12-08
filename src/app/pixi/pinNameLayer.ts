@@ -12,7 +12,8 @@ export interface NamedPin {
 /**
  * The names of a set of pins in one layer above the fog (`MAP_LAYER_Z.pinNames`), so fog never
  * cuts a name off. Each name stands in a holder that takes its pin group's place and scale, so it
- * is laid out in the group's units as if it were part of the pin; it shows only while its pin does.
+ * is laid out in the group's units as if it were part of the pin; it shows only while its pin does,
+ * and is drawn only while the view's culler draws its pin.
  */
 export class PinNameLayer {
   readonly view: Container;
@@ -44,6 +45,7 @@ export class PinNameLayer {
       holder.position.copyFrom(group.position);
       holder.scale.copyFrom(group.scale);
       holder.visible = group.visible;
+      holder.renderable = group.renderable;
     }
   }
 

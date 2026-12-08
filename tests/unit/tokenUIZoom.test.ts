@@ -76,3 +76,46 @@ describe('a token\'s UI on zoom', () => {
     expect(chip.scale.x * zoom).toBeCloseTo(onScreen);
   });
 });
+
+describe('where a token\'s UI reaches, told to whoever finds tokens by it', () => {
+  /** The UI's bounds around the token each time it told that they may have changed. */
+  function telling(ui: TokenUIRenderer): number[] {
+    const widths: number[] = [];
+    ui.onExtentChange = () => widths.push(ui.getContainer().getLocalBounds().width);
+    return widths;
+  }
+
+  it('tells as a selected token\'s UI grows with a zoom out, as it stands once laid out, and nothing of a resting token\'s zoom', () => {
+    let zoom = 1;
+    const { ui } = tokenUI(() => zoom);
+    ui.update(goblin(), SPRITE);
+    const told = telling(ui);
+    zoom = 0.25;
+    ui.refreshScale();
+    expect(told).toEqual([]);
+    ui.setSelectionState(true);
+    const selected = ui.getContainer().getLocalBounds().width;
+    expect(told.at(-1)).toBeCloseTo(selected);
+    told.length = 0;
+    zoom = 0.1;
+    ui.refreshScale();
+    const zoomedOut = ui.getContainer().getLocalBounds().width;
+    expect(zoomedOut).toBeGreaterThan(selected * 2);
+    expect(told.at(-1)).toBeCloseTo(zoomedOut);
+    ui.setSelectionState(false);
+    expect(told.at(-1)).toBeCloseTo(ui.getContainer().getLocalBounds().width);
+    expect(told.at(-1)).toBeLessThan(zoomedOut / 2);
+  });
+
+  it('tells when its height chip, which keeps its size on screen, shows again', () => {
+    const zoom = 0.1;
+    const { ui } = tokenUI(() => zoom);
+    ui.update(goblin({ elevation: 30 }), SPRITE);
+    const told = telling(ui);
+    ui.setHeld(true);
+    const held = told.at(-1);
+    ui.setHeld(false);
+    expect(told.at(-1)).toBeGreaterThan(held!);
+    expect(told.at(-1)).toBeCloseTo(ui.getContainer().getLocalBounds().width);
+  });
+});

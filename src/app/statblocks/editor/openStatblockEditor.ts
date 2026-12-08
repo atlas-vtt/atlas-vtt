@@ -1,12 +1,10 @@
 /**
  * Opening a native statblock note (§7.1): the note opens in a leaf like any
  * note, and its statblock shows beside it in the same view (note-panel/).
- * Every way in is behind the `statblockEditor` experimental switch.
  */
 
 import { TFile, type App, type WorkspaceLeaf } from 'obsidian';
 import { showNotice } from '../../ui/notice';
-import { experimentalFeatureOn } from '../../experimental/experimentalFeatures';
 import { NoteStatblockPanels } from './note-panel/noteStatblockPanels';
 import { t } from '../../i18n';
 
@@ -68,7 +66,6 @@ function noteLeafFor(app: App, notePath: string, from: StatblockEditorEntry | un
 
 /** Opens a native statblock note, or focuses the leaf already showing it; its statblock shows beside it, also when hidden. */
 export async function openStatblockEditor(app: App, options: OpenStatblockEditorOptions): Promise<void> {
-  if (!experimentalFeatureOn(app, 'statblockEditor')) return;
   const file = app.vault.getAbstractFileByPath(options.notePath);
   if (!(file instanceof TFile)) {
     showNotice(t('statblockEditor.notFound', { path: options.notePath }));

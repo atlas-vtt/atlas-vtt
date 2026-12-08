@@ -1,5 +1,6 @@
 import { format, isDeepStrictEqual } from 'node:util';
 import { lightsAsBefore } from './sceneModelLights';
+import { conesOf, sightAsBefore } from './sightAsBefore';
 import { vi } from 'vitest';
 import { SightTokens, heldForSight } from '../../src/app/lighting/sightOnDrop';
 import { unitScaleOf } from '../../src/app/lighting/lightingUnits';
@@ -112,8 +113,15 @@ export function sightPolicyMismatches(scene: SightScene): SceneMismatch[] {
   }
   const ours = now.value.model;
   const theirs = before.value.model;
+  const gmSources = outcome(() => frozen.sources(sightTokens, scale, bounds, rules, 'GM'));
+  const cones = conesOf('value' in gmSources ? gmSources.value : []);
+  const asBefore = (field: keyof frozen.Model): unknown => {
+    if (field === 'lights') return lightsAsBefore(ours.lights, ours.reaches, theirs.lights);
+    if (field === 'sight' || field === 'gmSight') return ours[field] && sightAsBefore(ours[field], cones);
+    return ours[field];
+  };
   differ('scene model fields', Object.keys(ours).sort(), Object.keys(theirs).sort());
-  for (const field of Object.keys(theirs) as (keyof frozen.Model)[]) differ(`scene model ${field}`, field === 'lights' ? lightsAsBefore(ours.lights, ours.reaches, theirs.lights) : ours[field], theirs[field]);
+  for (const field of Object.keys(theirs) as (keyof frozen.Model)[]) differ(`scene model ${field}`, asBefore(field), theirs[field]);
   const gmNow = ours.gmSight ?? ours.sight;
   const gmBefore = theirs.gmSight ?? theirs.sight;
   differ('player sight identity', relations(ours.sight, gmNow, current), relations(theirs.sight, gmBefore, frozen));
@@ -124,7 +132,7 @@ export function sightPolicyMismatches(scene: SightScene): SceneMismatch[] {
   for (const [record, tokens] of [['sight tokens', sightTokens], ['store tokens', state.objects.tokens]] as const) {
     const selectedNow = outcome(() => current.select(gmNow, tokens));
     const selectedBefore = outcome(() => frozen.select(gmBefore, tokens));
-    differ(`player selection from ${record}`, selectedNow, selectedBefore);
+    differ(`player selection from ${record}`, 'value' in selectedNow ? { value: sightAsBefore(selectedNow.value, cones) } : selectedNow, selectedBefore);
     if ('value' in selectedNow && 'value' in selectedBefore) {
       differ(`player selection identity from ${record}`, { input: selectedNow.value === gmNow, ...relations(selectedNow.value, ours.sight, current) },
         { input: selectedBefore.value === gmBefore, ...relations(selectedBefore.value, theirs.sight, frozen) });

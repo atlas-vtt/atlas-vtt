@@ -11,11 +11,19 @@ import { createInMemoryApp } from '../mocks/inMemoryVault';
 import { viewAudience } from '../helpers/viewAudience';
 
 // The mesh that mixes two pictures needs WebGL; what it draws is measured in tests/gpu/fogFade.gpu.test.ts.
+// jsdom has no WebGL to compile the look's program.
+vi.mock('../../src/app/pixi/fog/fogGmLookFilter', () => ({
+  FogGmLookFilter: class {
+    destroy(): void {}
+  },
+}));
 vi.mock('../../src/app/pixi/fog/fogEdgeMesh', () => ({
   FogEdgeMesh: class {
     setEdge(): void {}
     fadeFrom(): void {}
     setMix(): void {}
+    setArt(): void {}
+    setGmLook(): void {}
     destroy(): void {}
   },
 }));
@@ -164,16 +172,14 @@ describe('when a change of the fog starts a fade', () => {
     expect(view.fog.fading).toBe(true);
   });
 
-  it('shows a change at once that is too large to keep the picture before it: the whole of a very large map', () => {
+  it('fades a change of the whole of a very large map, whose canvas the device\'s budget holds, as one of any other map', () => {
     const huge = { x: 0, y: 0, width: 9000, height: 9000 };
     const view = fogView(HALL, huge);
     view.setFog(BOTH);
     expect(view.fog.fading).toBe(true);
-    // The whole map covered while that fade runs: it ends, and the cover shows at once
+    // The whole map covered while that fade runs: it fades on from what it shows
     view.store.getState().coverAllFog(huge);
-    expect(view.fog.fading).toBe(false);
-    view.store.getState().clearFog();
-    expect(view.fog.fading).toBe(false);
+    expect(view.fog.fading).toBe(true);
   });
 
   it('starts none for a change that lies off the canvas', () => {

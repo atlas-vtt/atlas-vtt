@@ -12,7 +12,6 @@ import { AssetService } from '../../../../src/app/services/AssetService';
 import { SystemPresetService } from '../../../../src/app/services/SystemPresetService';
 import { TemplateLibrary } from '../../../../src/app/statblocks/library/TemplateLibrary';
 import type { CollectionSettings } from '../../../../src/app/types/collectionSettingsTypes';
-import { withStatblockEditor } from '../../../mocks/experimentalFeatures';
 import { createInMemoryApp } from '../../../mocks/inMemoryVault';
 import { memoryPresets } from '../../../mocks/memoryPresets';
 
@@ -39,7 +38,6 @@ afterEach(() => {
 function open(): { events: string[]; onEditTemplate: ReturnType<typeof vi.fn> } {
   const { app } = createInMemoryApp({ files: {} });
   apps.push(app);
-  withStatblockEditor(app);
   const settings = { ...rulesOfPreset(dnd5e), systemPresetId: dnd5e.id } as CollectionSettings;
   const events: string[] = [];
   vi.spyOn(AssetService, 'getInstance').mockReturnValue({

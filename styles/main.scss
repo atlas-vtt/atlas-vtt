@@ -166,6 +166,7 @@ body.theme-light {
   @import '../src/app/react/components/dm-screen/sound/library/library-rows.scss';
   @import '../src/app/react/components/dm-screen/sound/library/library-foot.scss';
   @import '../src/app/react/components/dm-screen/sound/library/library-offers.scss';
+  @import '../src/app/react/components/dm-screen/sound/library/library-music-packs.scss';
   @import '../src/app/react/components/dm-screen/sound/library/library-narrow.scss';
   @import '../src/app/react/components/dm-screen/sound/library/library-sort.scss';
   @import '../src/app/react/components/player-dashboard.scss';
@@ -1094,7 +1095,8 @@ body {
 // Corners are concentric: the icon row spans the top, $surface-inset inside the surface with a
 // control's corner (`--pin-inset-radius`), and the row's buttons $surface-inset inside the row with
 // `$control-inset-radius` (`--pin-btn-radius`, set on the row). The results light up as rows at
-// $surface-inset too; the name switch and the search stand on the menus' text edge, $spacing-m inside the padding.
+// $surface-inset too, and the search is a row like them; the name switch stands on the menus' text edge,
+// $spacing-m inside the padding.
 
 .atlas-note-pin-dropdown {
   --pin-btn-radius: #{$radius-m};
@@ -1119,21 +1121,19 @@ body {
   }
 
   // ── Search ─────────────────────────────────────────────────────
-  // Between the icon row and the results, on the menus' text edge ($spacing-m inside the padding).
+  // A row like the results under it, as wide as the icon row and without a frame: its icon stands
+  // over theirs and what is typed over their names.
   .pin-search-wrapper {
-    position: relative;
+    @include atlas-flex-row($gap: $spacing-s);
     flex-shrink: 0;
-    margin-inline: $spacing-m;
+    min-height: var(--input-height);
+    padding: 0 $spacing-s;
 
     .pin-search-icon {
-      position: absolute;
-      left: $spacing-s;
-      top: 50%;
+      flex-shrink: 0;
       width: $icon-s;
       height: $icon-s;
-      transform: translateY(-50%);
       color: var(--text-faint);
-      pointer-events: none;
 
       svg {
         width: 100%;
@@ -1143,9 +1143,9 @@ body {
   }
 
   .pin-search-input {
-    @include atlas-text-input;
-    padding-left: calc(#{$spacing-s} + #{$icon-s} + #{$spacing-s});
-    border-radius: $radius-m;
+    @include atlas-flush-input;
+    // The whole height of the row takes the click
+    align-self: stretch;
   }
 
   // ── Results ────────────────────────────────────────────────────

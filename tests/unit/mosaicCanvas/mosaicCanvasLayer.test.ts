@@ -5,6 +5,7 @@ import { MosaicCanvasLayer, viewportCamera, type TesseraSource } from '../../../
 import { pictureView, visibleTesserae, type TesseraView } from '../../../src/app/pixi/mosaicCanvas/levelOfDetail';
 import { parentTessera, pyramidOf, tesseraContentFrame, tesseraKey, tesseraSourceRect, type TesseraRef } from '../../../src/app/pixi/mosaicCanvas/pyramid';
 import { TesseraTextureCache } from '../../../src/app/pixi/mosaicCanvas/tesseraTextureCache';
+import { UploadPacer } from '../../../src/app/pixi/mosaicCanvas/uploadPacer';
 import { MOTION_NORMAL_MS } from '../../../src/app/utils/motion';
 
 class Bitmap {
@@ -35,7 +36,7 @@ function harness(options: { camera?: TesseraView | null; drawAtOnce?: boolean; p
   const ticker = new Ticker();
   let time = 0;
   const requestRender = vi.fn();
-  const cache = new TesseraTextureCache({ ticker, renderer: null, requestRender, uploadsPerFrame: 64 });
+  const cache = new TesseraTextureCache({ ticker, renderer: null, requestRender, pacer: new UploadPacer(2, () => 0) });
   const pending: Pending[] = [];
   const all: string[] = [];
   const source: TesseraSource = {
@@ -121,27 +122,42 @@ describe('MosaicCanvasLayer', () => {
     expect(edge.texture.frame).toMatchObject({ x: 1, y: 1, width: 450, height: 470 });
   });
 
-  it('fades tesserae in over the normal motion time, asking for a render at each step, then lets the fallback go', async () => {
+  it('fades tesserae in over an opaque ancestor over the normal motion time, asking for a render at each step, then lets the fallback go', async () => {
     const { layer, cache, serve, frame, requestRender } = harness({ camera: level0({ x: 0, y: 0, width: 1020, height: 1020 }) });
     await frame();
     await serve(ref => ref.level === pyramid.overview);
+    // Nothing lies beneath the overview: fading in, it would leave the picture blank.
     const overview = spriteOf(layer, '1/0/0')!;
-    expect(overview.alpha).toBeLessThan(1);
-    requestRender.mockClear();
-    await vi.advanceTimersByTimeAsync(MOTION_NORMAL_MS / 2);
-    expect(overview.alpha).toBeGreaterThan(0);
-    expect(overview.alpha).toBeLessThan(1);
-    expect(requestRender).toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(MOTION_NORMAL_MS);
     expect(overview.alpha).toBe(1);
     await serve();
+    const tessera = spriteOf(layer, '0/1/1')!;
+    expect(tessera.alpha).toBeLessThan(1);
+    requestRender.mockClear();
+    await vi.advanceTimersByTimeAsync(MOTION_NORMAL_MS / 2);
+    expect(tessera.alpha).toBeGreaterThan(0);
+    expect(tessera.alpha).toBeLessThan(1);
+    expect(requestRender).toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(MOTION_NORMAL_MS * 2);
     await frame();
     // Its four children are opaque now: the overview tessera is no longer drawn, its texture stays resident.
-    expect(spriteOf(layer, '0/1/1')!.alpha).toBe(1);
+    expect(tessera.alpha).toBe(1);
     expect(spriteOf(layer, '1/0/0')).toBeUndefined();
     expect(overview.destroyed).toBe(true);
     expect(cache.isReady('hash/1/0/0')).toBe(true);
+  });
+
+  it('shows a tessera with no opaque ancestor beneath it at once, where a fade would leave the picture blank', async () => {
+    const { layer, serve, frame, setCamera } = harness({ camera: level0({ x: 0, y: 0, width: 800, height: 600 }) });
+    await frame();
+    await serve();
+    await vi.advanceTimersByTimeAsync(MOTION_NORMAL_MS * 2);
+    await frame();
+    expect(spriteOf(layer, '0/0/0')?.alpha).toBe(1);
+    expect(spriteOf(layer, '1/2/1')).toBeUndefined();
+    // A jump far away: the overview is the fallback there, and it was never drawn.
+    setCamera(level0({ x: 2000, y: 1400, width: 800, height: 600 }));
+    await frame();
+    expect(spriteOf(layer, '1/2/1')?.alpha).toBe(1);
   });
 
   it('drops the finer tesserae once the coarser ones are opaque when the camera zooms out', async () => {
@@ -149,8 +165,8 @@ describe('MosaicCanvasLayer', () => {
     await frame();
     await serve();
     expect(spriteOf(layer, '0/0/0')?.visible).toBe(true);
-    // The whole map at 1/8: level 2, whose texels cover half a screen pixel or more.
-    setCamera({ rect: { x: 0, y: 0, width: 3000, height: 2000 }, worldPerScreenPixel: 8 });
+    // The whole map at 1/6: level 2, whose texels cover two thirds of a screen pixel.
+    setCamera({ rect: { x: 0, y: 0, width: 3000, height: 2000 }, worldPerScreenPixel: 6 });
     await frame();
     await serve();
     await frame();
@@ -159,10 +175,40 @@ describe('MosaicCanvasLayer', () => {
     expect(sprites(layer).filter(sprite => sprite.label.startsWith('0/'))).toEqual([]);
   });
 
+  it('draws only the camera\'s tesserae that meet its rect: the prefetch ring has its sprites, faded in, but is not drawn', async () => {
+    const { layer, serve, frame } = harness({ camera: level0({ x: 0, y: 0, width: 800, height: 600 }), drawAtOnce: true });
+    await frame();
+    await serve();
+    await frame();
+    const level0Sprites = sprites(layer).filter(sprite => sprite.label.startsWith('0/'));
+    expect(level0Sprites.filter(sprite => sprite.visible).map(sprite => sprite.label).sort()).toEqual(['0/0/0', '0/0/1', '0/1/0', '0/1/1']);
+    expect(level0Sprites.filter(sprite => !sprite.visible).map(sprite => sprite.label).sort()).toEqual(['0/0/2', '0/1/2', '0/2/0', '0/2/1', '0/2/2']);
+    expect(level0Sprites.every(sprite => sprite.alpha === 1)).toBe(true);
+  });
+
+  it('keeps the camera on its level while its zoom hovers about the level\'s edge', async () => {
+    const { layer, serve, frame, setCamera } = harness({ camera: level0({ x: 0, y: 0, width: 800, height: 600 }), drawAtOnce: true });
+    const shownLevels = (): number[] => [...new Set(sprites(layer).filter(sprite => sprite.visible).map(sprite => Number(sprite.label.split('/')[0])))];
+    const at = async (zoom: number): Promise<number[]> => {
+      setCamera({ rect: { x: 0, y: 0, width: 800 / zoom, height: 600 / zoom }, worldPerScreenPixel: 1 / zoom });
+      await frame();
+      await serve();
+      await frame();
+      return shownLevels();
+    };
+    expect(await at(1)).toEqual([0]);
+    expect(await at(0.45)).toEqual([0]);
+    expect(await at(0.42)).toEqual([1]);
+    expect(await at(0.45)).toEqual([1]);
+    expect(await at(0.49)).toEqual([1]);
+    expect(await at(0.5)).toEqual([0]);
+    expect(await at(0.45)).toEqual([0]);
+  });
+
   it('shows on the canvas only the camera\'s tesserae, and another view\'s for one render', async () => {
     const { layer, serve, frame, requestRender } = harness({ camera: level0({ x: 0, y: 0, width: 800, height: 600 }), drawAtOnce: true });
-    // A player window looking at the bottom right corner at a quarter: level 1.
-    const player: TesseraView = { rect: { x: 2000, y: 1000, width: 1000, height: 1000 }, worldPerScreenPixel: 4 };
+    // A player window looking at the bottom right corner at a third: level 1.
+    const player: TesseraView = { rect: { x: 2000, y: 1000, width: 1000, height: 1000 }, worldPerScreenPixel: 3 };
     layer.addDemandRegion(player);
     await frame();
     await serve();
@@ -174,8 +220,8 @@ describe('MosaicCanvasLayer', () => {
 
     requestRender.mockClear();
     const restore = layer.drawFor(player);
-    // Its level's tesserae and their prefetch ring, as its region loaded them.
-    expect(visible()).toEqual(OVERVIEW.slice().sort());
+    // Its level's tesserae that meet its rect; the prefetch ring its region loaded is not drawn.
+    expect(visible()).toEqual(['1/1/0', '1/1/1', '1/2/0', '1/2/1']);
     restore();
     expect(visible()).toEqual(canvas);
     expect(requestRender).not.toHaveBeenCalled();
@@ -212,13 +258,15 @@ describe('MosaicCanvasLayer', () => {
     expect(spriteOf(layer, '0/0/0')).toBeUndefined();
   });
 
-  it('keeps every part of the map drawn under a camera zoomed far out on a corner', async () => {
-    const { layer, serve, frame } = harness({ camera: { rect: { x: 2900, y: 1900, width: 4000, height: 3000 }, worldPerScreenPixel: 8 }, drawAtOnce: true });
+  it('keeps every part of the map on screen drawn under a camera zoomed far out on a corner', async () => {
+    const rect = { x: 2900, y: 1900, width: 4000, height: 3000 };
+    const { layer, serve, frame } = harness({ camera: { rect, worldPerScreenPixel: 8 }, drawAtOnce: true });
     await frame();
     await serve();
     await frame();
     const drawnOver = (ref: TesseraRef | null): boolean => !!ref && (spriteOf(layer, tesseraKey(ref))?.visible === true || drawnOver(parentTessera(pyramid, ref)));
-    const overview = visibleTesserae(pyramid, pyramid.overview, { x: 0, y: 0, width: 3000, height: 2000 }, 0);
+    const overview = visibleTesserae(pyramid, pyramid.overview, rect, 0);
+    expect(overview.length).toBeGreaterThan(0);
     expect(overview.filter(ref => !drawnOver(ref))).toEqual([]);
   });
 
@@ -326,4 +374,10 @@ describe('viewportCamera', () => {
     expect(viewportCamera({ left: 0, top: 0, worldScreenWidth: 0, worldScreenHeight: 0, scale: { x: 1 } }, { resolution: 1 })()).toBeNull();
   });
 
+  it('counts at most the pixel ratio a device picks levels by (a tablet\'s 1.5)', () => {
+    const viewport = { left: 100, top: 50, worldScreenWidth: 800, worldScreenHeight: 600, scale: { x: 0.5 } };
+    expect(viewportCamera(viewport, { resolution: 2 })()?.worldPerScreenPixel).toBe(1);
+    expect(viewportCamera(viewport, { resolution: 2 }, 1.5)()?.worldPerScreenPixel).toBeCloseTo(1 / 0.75);
+    expect(viewportCamera(viewport, { resolution: 1 }, 1.5)()?.worldPerScreenPixel).toBe(2);
+  });
 });

@@ -1,7 +1,6 @@
 /**
  * StatblocksTab: the kinds of statblock a collection makes (its roles), each with the template
- * a new statblock of it starts from and the folder it is created in. Offered while the
- * statblock editor is switched on (Experimental features).
+ * a new statblock of it starts from and the folder it is created in.
  */
 
 import React, { useState } from 'react';

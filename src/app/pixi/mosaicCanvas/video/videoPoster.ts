@@ -1,6 +1,6 @@
 import { getDomHost } from '../../../host/dom';
 import { fittingCanvas, learnCanvasLimit, releaseCanvas } from '../../../imageProcessing/canvasLimit';
-import { openVideoElement } from './videoElement';
+import { openVideoElement } from '../../video/videoElement';
 
 /**
  * The poster of an animated map: its first frame, at the video's own size. Everything that reads a

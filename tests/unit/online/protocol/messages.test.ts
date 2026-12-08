@@ -148,6 +148,14 @@ describe('game messages', () => {
     expect(parsePlayerMessage({ t: 'asset-request', hash: HASH })).toBeNull();
     expect(parseGmMessage({ t: 'part', id: 'p', index: 0, count: 1, data: 'A'.repeat((PART_BYTES / 3) * 4 + 4) })).toBeNull();
   });
+
+  it("read a scene's weather, and none for a weather of a kind the page does not know", () => {
+    const snow = { kind: 'snow', direction: 135, speed: 0.3, density: 0.5 };
+    expect(parseGmMessage({ t: 'weather', scene: 's', weather: snow })).toEqual({ t: 'weather', scene: 's', weather: snow });
+    expect(parseGmMessage({ t: 'weather', scene: 's', weather: null })).toEqual({ t: 'weather', scene: 's', weather: null });
+    expect(parseGmMessage({ t: 'weather', scene: 's', weather: { ...snow, kind: 'hail' } })).toEqual({ t: 'weather', scene: 's', weather: null });
+    expect(parseGmMessage({ t: 'weather', weather: snow })).toBeNull();
+  });
 });
 
 describe('mine', () => {
@@ -178,6 +186,15 @@ describe('token lists', () => {
     expect(parseGmMessage({ t: 'tokens', scene: 's', tokens: [creature], cell: 70, snap: null })).toEqual({ t: 'tokens', scene: 's', tokens: [creature], cell: 70, snap: null });
     const older = Object.fromEntries(Object.entries(token).filter(([key]) => key !== 'badge' && key !== 'ui'));
     expect(parseGmMessage({ t: 'tokens', scene: 's', tokens: [older], cell: 70, snap: null })).toEqual({ t: 'tokens', scene: 's', tokens: [token], cell: 70, snap: null });
+  });
+
+  it('read a token video beside its still, and leave out a video that cannot be read, never the token or the list', () => {
+    const video = { hash: HASH, size: 3000, mime: 'video/webm', id: 'f'.repeat(64) };
+    const playing = { ...token, art: { ...token.art, mime: 'image/png' }, video };
+    expect(parseGmMessage({ t: 'tokens', scene: 's', tokens: [playing, token], cell: 70, snap: null })).toEqual({ t: 'tokens', scene: 's', tokens: [playing, token], cell: 70, snap: null });
+    for (const bad of [{ ...video, mime: 'image/png' }, { ...video, mime: 'video/quicktime' }, { ...video, hash: 'x' }, { ...video, id: undefined }, { ...video, size: -1 }, { ...video, tiles: true }, { ...video, segments: true }, 'clip.webm', null, 7]) {
+      expect(parseGmMessage({ t: 'tokens', scene: 's', tokens: [{ ...token, video: bad }, token], cell: 70, snap: null }), JSON.stringify(bad)).toEqual({ t: 'tokens', scene: 's', tokens: [token, token], cell: 70, snap: null });
+    }
   });
 
   it('refuse a token whose UI is malformed', () => {
@@ -262,6 +279,9 @@ describe('fog and lighting', () => {
     expect(parseGmMessage({ t: 'fog', scene: 's', fog: null })).toEqual({ t: 'fog', scene: 's', fog: null });
     expect(parseGmMessage({ ...fog, edge: { style: 'crackle', width: 15 } })).toEqual({ ...fog, edge: { style: 'crackle', width: 15 } });
     expect(parseGmMessage({ ...fog, edge: { style: 'soft', width: 0 } })).toEqual({ ...fog, edge: { style: 'soft', width: 0 } });
+    const picture = { hash: 'a'.repeat(64), size: 4, mime: 'image/webp', id: 'b'.repeat(64) };
+    expect(parseGmMessage({ ...fog, look: { picture } })).toEqual({ ...fog, look: { picture } });
+    expect(parseGmMessage({ ...fog, look: { picture, tile: { width: 409.6, height: 300 } } })).toEqual({ ...fog, look: { picture, tile: { width: 409.6, height: 300 } } });
     expect(parseGmMessage(lighting)).toEqual(lighting);
     expect(parseGmMessage(sight)).toEqual(sight);
     expect(parseGmMessage({ ...sight, blind: true })).toEqual({ ...sight, blind: true });
@@ -275,6 +295,11 @@ describe('fog and lighting', () => {
     // An edge that cannot be read leaves the fog as it is, with a hard edge
     for (const edge of [{ style: 'blur', width: 15 }, { style: 'soft', width: -1 }, { style: 'soft', width: 301 }, { style: 'soft', width: Number.NaN }, 'soft']) {
       expect(parseGmMessage({ t: 'fog', scene: 's', fog: [], edge })).toEqual({ t: 'fog', scene: 's', fog: [] });
+    }
+    // So does a look that cannot be read: the fog is plain
+    const picture = { hash: 'a'.repeat(64), size: 4, mime: 'image/png', id: 'b'.repeat(64) };
+    for (const look of [{ picture: { ...picture, mime: 'image/svg+xml' } }, { picture: { ...picture, tiles: true } }, { picture: { ...picture, id: undefined } }, { picture, tile: { width: 0, height: 5 } }, { picture, tile: { width: 5 } }, 'picture']) {
+      expect(parseGmMessage({ t: 'fog', scene: 's', fog: [], look })).toEqual({ t: 'fog', scene: 's', fog: [] });
     }
     expect(parseGmMessage({ ...lighting, walls: [{ p: [0, 0, 10] }] })).toBeNull();
     expect(parseGmMessage({ ...lighting, walls: [{ p: [0, 0, 10, 10], door: 'locked' }] })).toBeNull();

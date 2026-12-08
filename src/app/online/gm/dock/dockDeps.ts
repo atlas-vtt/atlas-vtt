@@ -13,7 +13,7 @@ export interface DockDeps {
   readonly campaigns: CampaignChoices;
   /** Opens Atlas's dashboard, where campaigns are made. */
   openCampaigns(): void;
-  /** The URL the vault serves an image at. */
+  /** Where an `<img>` shows a token's art from: a video's first frame, empty until it is taken. */
   imageSrc(path: string): string;
   /** Where the panel's feedback goes, and the switch for error reports. */
   readonly feedback: CompanionFeedback;

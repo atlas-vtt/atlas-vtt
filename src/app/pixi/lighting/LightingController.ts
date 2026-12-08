@@ -97,7 +97,7 @@ export class LightingController {
   private readonly editor: WallEditor;
   private readonly modes: LightingModes;
   private readonly doors: DoorIcons;
-  private readonly lightMarkers: LightMarkers;
+  readonly lightMarkers: LightMarkers;
   private readonly rangeRings: LightRangeRings;
   private readonly lights: LightInteraction;
   private readonly session: SessionLighting;

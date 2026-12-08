@@ -51,7 +51,7 @@ export const settings = {
   "settings.updates.showAfterUpdatesDesc": "Apri le note di versione una volta dopo aver aggiornato Atlas. Puoi sempre consultarle qui.",
   "settings.updates.viewChangelog": "Mostra note di versione",
   "settings.maps.animate": "Anima le mappe",
-  "settings.maps.animateHint": "Riproduce le mappe video. Se disattivato, mostra il primo fotogramma.",
+  "settings.maps.animateHint": "Le mappe video, i token animati e il meteo si muovono. Se disattivato, tutto resta fermo.",
   "settings.maps.fogEdge": "Bordo della nebbia",
   "settings.maps.fogEdgeCrackled": "Frastagliato",
   "settings.maps.fogEdgeSoft": "Sfumato",

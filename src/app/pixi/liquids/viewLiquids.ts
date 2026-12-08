@@ -3,8 +3,10 @@ import type { Viewport } from 'pixi-viewport';
 import { DEFAULT_LIGHTING_QUALITY, type LightingQualitySource } from '../../lighting/lightingQuality';
 import { requestRender } from '../RenderScheduler';
 import { LiquidLayer, type LiquidLayerDeps } from './LiquidLayer';
-import type { WorldBox } from './LiquidMesh';
+import type { Box } from '../../vision/polygonBounds';
+import { cameraBox, grownBox, viewSees, type ShownView } from '../utils/shownView';
 import type { LiquidDetail } from './liquidShader';
+import type { ViewState } from '../../types/viewState';
 
 /** The view rect, in world units. */
 interface WorldRect { left: number; top: number; right: number; bottom: number }
@@ -20,19 +22,13 @@ const STILL_BELOW_CELL_PX = 10;
 /** Below this many screen points a cell, a surface moves at half its rate: its finest layers have faded out (`near`). */
 const HALF_RATE_BELOW_CELL_PX = 40;
 
-/**
- * Whether anything of `box` lies in `view` grown by `margin` of its size on every side: the
- * player window frames at least the GM's view and often a little more around it.
- */
-export function boxInView(view: WorldRect, box: WorldBox, margin = 0.5): boolean {
-  const growX = (view.right - view.left) * margin;
-  const growY = (view.bottom - view.top) * margin;
-  return box.maxX >= view.left - growX && box.minX <= view.right + growX && box.maxY >= view.top - growY && box.minY <= view.bottom + growY;
-}
+/** The GM's view grows by half its size on every side: the player window frames at least the GM's view and often a little more around it. */
+const GM_VIEW_MARGIN = { share: 0.5 };
 
-/** Whether anything of `box` is seen: in the GM's `view` (grown, `boxInView`), or in what the player window frames. */
-export function liquidSeen(view: WorldRect, players: PlayersView | null, box: WorldBox): boolean {
-  return boxInView(view, box) || (players !== null && boxInView(players.view, box, 0));
+/** What is seen of a view's map: the GM's `camera` (grown, `GM_VIEW_MARGIN`) and just what the player window frames. */
+export function seenView(camera: Box | null, players: PlayersView | null): ShownView {
+  const frame = players?.view;
+  return { camera: camera && grownBox(camera, GM_VIEW_MARGIN), players: frame ? { minX: frame.left, minY: frame.top, maxX: frame.right, maxY: frame.bottom } : null };
 }
 
 /**
@@ -73,7 +69,7 @@ export type ViewPlayback = Pick<LiquidLayerDeps, 'ticker' | 'requestRender' | 'i
  * GM's zoom, see it move as the GM's view would there. The liquids and the effects of measured
  * areas are both played by it.
  */
-export function viewPlayback(app: Application, viewport: Viewport, store: Pick<LiquidLayerDeps['store'], 'getState'>, quality?: LightingQualitySource, players: () => PlayersView | null = () => null): ViewPlayback {
+export function viewPlayback(app: Application, viewport: Viewport, store: { getState(): Pick<ViewState, 'grid'> }, quality?: LightingQualitySource, players: () => PlayersView | null = () => null): ViewPlayback {
   const qualityFps = (): number => (quality?.current() ?? DEFAULT_LIGHTING_QUALITY).liquidFps;
   // Working the players' frame out reads the window and the TV's settings: once a tick, for every surface
   let shown: { at: number; view: PlayersView | null } | null = null;
@@ -84,7 +80,7 @@ export function viewPlayback(app: Application, viewport: Viewport, store: Pick<L
   return {
     ticker: app.ticker,
     requestRender: () => requestRender(app),
-    inView: (box) => liquidSeen(viewport.getVisibleBounds(), playersNow(), box),
+    inView: (box) => viewSees(seenView(cameraBox(viewport), playersNow()), box),
     fps: () => seenLiquidFps(qualityFps(), store.getState().grid?.size ?? 0, viewport.scale.x, playersNow),
     detail: () => liquidDetail(qualityFps()),
     drawable: app.renderer.name === 'webgl',
