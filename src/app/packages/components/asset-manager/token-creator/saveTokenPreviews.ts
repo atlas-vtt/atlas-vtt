@@ -80,7 +80,9 @@ async function savePreviews(options: SaveTokenPreviewsOptions): Promise<number> 
   }
 
   // Built once: every preview of this save links a different note, so the tokens it adds never change another's check.
-  const lookup = hasStatblocks ? statblockLookup(await assetService.getTokenAssets(), requireResolvedBestiary()) : null;
+  const lookup = hasStatblocks
+    ? statblockLookup(await assetService.getTokenAssets(), requireResolvedBestiary(), { collection: destination.id, collections: destinations })
+    : null;
   const conversion = new AbortController();
   const stopConversion = (): void => conversion.abort();
   options.signal?.addEventListener('abort', stopConversion, { once: true });

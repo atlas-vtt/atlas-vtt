@@ -17,6 +17,7 @@ export const sbImport = {
   'sbImport.selectShown': 'Select all shown',
   'sbImport.list': 'Statblocks',
   'sbImport.added': 'Added to import',
+  'sbImport.inCollection': 'In {collections}',
   'sbImport.noMatch': 'No statblocks match your search.',
   'sbImport.noneFound': 'No statblock notes found. Enable frontmatter parsing in Fantasy Statblocks, or add a statblock code block to a note.',
   'sbImport.noneFoundInVault': 'No statblock notes found in your vault.',
