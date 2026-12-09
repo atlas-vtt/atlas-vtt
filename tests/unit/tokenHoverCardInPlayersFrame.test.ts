@@ -106,7 +106,7 @@ function conditionCardOf(tokenUIContainer: Container): Container {
 }
 
 /** Captures a players' frame at `frameScale` and reads the players' hover card and the GM's hover card during the frame. */
-function captureCard(h: Harness, frameScale: number): { playerVisible: boolean; playerScale: number; gmScale: number } {
+function captureCard(h: Harness, frameScale: number): { playerVisible: boolean; gmVisible: boolean; gmScale: number } {
   const pictures = picturesOf({ tokens: tokensPicture(h.tokens) });
   return pictures.capture(playersFrame({ ...FRAME, scale: frameScale }), () => {
     const uiLayer = h.viewport.children.find((child) => child.visible && child.zIndex === 100 && child.eventMode === 'none') as Container | undefined;
@@ -119,7 +119,7 @@ function captureCard(h: Harness, frameScale: number): { playerVisible: boolean; 
     }
     const playerCard = conditionCardOf(uiLayer.children[0]);
     const gmCard = conditionCardOf(gmLayer.children[0]);
-    return { playerVisible: playerCard.visible, playerScale: playerCard.scale.x, gmScale: gmCard.scale.x };
+    return { playerVisible: playerCard.visible, gmVisible: gmCard.visible, gmScale: gmCard.scale.x };
   });
 }
 
@@ -129,9 +129,8 @@ function zoomGmTo(h: Harness, zoom: number): void {
 }
 
 describe('token condition hover card in the player window', () => {
-  it('stays tooltip-sized for the player frame on a Huge token whatever the GM zoom, instead of scaling with the token', async () => {
+  it('stays hidden in the player window when the GM hovers a token on the map, while showing tooltip-sized on the GM canvas', async () => {
     const h = await setup(3);
-    // Sanity check: a Huge token's badge scale is ~3x, far larger than 1 / playerZoom.
     expect(tokenUIScale(computeTokenPixelSize(GRID, 3))).toBeGreaterThan(2);
 
     h.tokens.pointer.hover('dragon', undefined);
@@ -140,17 +139,15 @@ describe('token condition hover card in the player window', () => {
     zoomGmTo(h, 3);
     const atGmZoom3 = captureCard(h, 0.5);
 
-    expect(atGmZoom1.playerVisible).toBe(true);
-    expect(atGmZoom1.playerScale).toBeCloseTo(1 / 0.5);
-    expect(atGmZoom3.playerScale).toBeCloseTo(1 / 0.5);
-    // On screen in the player window (worldScale * frameScale), the card is 1:1 tooltip size.
-    expect(atGmZoom3.playerScale * 0.5).toBeCloseTo(1);
-    // The GM's own card still follows the GM's zoom.
+    expect(atGmZoom1.playerVisible).toBe(false);
+    expect(atGmZoom3.playerVisible).toBe(false);
+    expect(atGmZoom1.gmVisible).toBe(true);
+    expect(atGmZoom3.gmVisible).toBe(true);
     expect(atGmZoom1.gmScale).toBeCloseTo(1);
     expect(atGmZoom3.gmScale).toBeCloseTo(1 / 3);
   });
 
-  it('gives Medium and Huge tokens the same card scale in the player window while ring badges still scale with the token', async () => {
+  it('keeps condition hover cards hidden for Medium and Huge tokens in the player window while ring badges still scale with the token', async () => {
     const medium = await setup(1);
     medium.tokens.pointer.hover('dragon', undefined);
     const mediumCard = captureCard(medium, 0.75);
@@ -165,27 +162,19 @@ describe('token condition hover card in the player window', () => {
     const hugeRingScale = (huge.viewport.children.find((child) => child.zIndex === 100 && child.eventMode === 'none') as Container)
       .children[0]!.children[4]!.children[0]!.children[0]!.scale.x;
 
-    expect(mediumCard.playerScale).toBeCloseTo(1 / 0.75);
-    expect(hugeCard.playerScale).toBeCloseTo(mediumCard.playerScale);
+    expect(mediumCard.playerVisible).toBe(false);
+    expect(hugeCard.playerVisible).toBe(false);
     expect(hugeRingScale).toBeGreaterThan(mediumRingScale * 2);
   });
 
-  it('resizes when the player frame zoom changes, both while hovered and when hovered after a zoom change', async () => {
+  it('stays hidden in the player window across player zoom changes before and during GM token hover', async () => {
     const h = await setup(3);
 
-    // First frame without hover at zoom 0.5, then zoom changes to 2 before the GM hovers.
-    const hidden = captureCard(h, 0.5);
-    expect(hidden.playerVisible).toBe(false);
+    expect(captureCard(h, 0.5).playerVisible).toBe(false);
     captureCard(h, 2);
 
     h.tokens.pointer.hover('dragon', undefined);
-    const hoveredAt2 = captureCard(h, 2);
-    expect(hoveredAt2.playerVisible).toBe(true);
-    expect(hoveredAt2.playerScale).toBeCloseTo(1 / 2);
-
-    // While still hovered, the player window zooms to 0.25.
-    const hoveredAtQuarter = captureCard(h, 0.25);
-    expect(hoveredAtQuarter.playerVisible).toBe(true);
-    expect(hoveredAtQuarter.playerScale).toBeCloseTo(1 / 0.25);
+    expect(captureCard(h, 2).playerVisible).toBe(false);
+    expect(captureCard(h, 0.25).playerVisible).toBe(false);
   });
 });

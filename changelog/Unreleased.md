@@ -28,7 +28,8 @@
 
 ## Fixed
 
-- **Player window:** Token condition cards and measurement labels keep a steady size regardless of token size or GM zoom
+- **Player window:** Hovering a token on the map no longer shows its condition card to players (hovering a combatant in the initiative tracker still shows its conditions)
+- **Player window:** Measurement labels keep a steady size when the GM zooms
 - **Player window:** Resumes going live when the shown level is deleted while viewing another level, or when the shown scene tab is closed and reopened
 - **Statblocks:** Computed template values (like proficiency from level) work in `@` references (e.g. `@proficiency + 3`) and can be added to the next roll, including templates using `addToRolls`
 - **Statblocks:** Empty sections opened from their chip (such as Spellcasting) can fold back into their chip again
