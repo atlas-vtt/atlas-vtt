@@ -535,10 +535,7 @@ export class UIManager {
   }
 
   /** Cached player overlays keep player preferences independent of the DM UI. */
-  getPlayerViewLayers(
-    settings: Pick<AtlasSettings['localPlayerView'], 'showTokenNameplates'>,
-    isSeen: (tokenId: string) => boolean = () => true,
-  ): LayerVisibility[] {
+  getPlayerViewLayers(settings: Pick<AtlasSettings['localPlayerView'], 'showTokenNameplates'>, isSeen: (tokenId: string) => boolean = () => true): LayerVisibility[] {
     if (!this.playerUIContainer) {
       this.playerUIContainer = new Container({ zIndex: this.uiContainer.zIndex, sortableChildren: true, eventMode: 'none', visible: false });
       this.viewport.addChild(this.playerUIContainer);
