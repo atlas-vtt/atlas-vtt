@@ -31,16 +31,24 @@ export interface TimerWidgetControls {
 }
 
 /** Parse a user-entered time string (M:SS, MM:SS, H:MM:SS, or plain minutes) into seconds */
-function parseTimeInput(input: string): number | null {
-  const trimmed = input.trim();
+function parseTimeInput(input: string): {relative: boolean, seconds: number} | null {
+  let trimmed = input.trim();
 
+  const relative = trimmed.startsWith('+') || trimmed.startsWith('-')
+  const multiplier = {
+    '+': 1,
+    '-': -1,
+  }[trimmed[0] ?? ''] ?? 1;
+
+  trimmed = trimmed.replace('-', '').replace('+', '');
+  
   // Try M:SS or MM:SS or H:MM:SS
   const parts = trimmed.split(':');
   if (parts.length === 2) {
     const mins = parseInt(parts[0]!, 10);
     const secs = parseInt(parts[1]!, 10);
     if (!isNaN(mins) && !isNaN(secs) && secs < 60) {
-      return mins * 60 + secs;
+      return { relative, seconds: (mins * 60 + secs) * multiplier };
     }
   }
   if (parts.length === 3) {
@@ -48,7 +56,7 @@ function parseTimeInput(input: string): number | null {
     const mins = parseInt(parts[1]!, 10);
     const secs = parseInt(parts[2]!, 10);
     if (!isNaN(hrs) && !isNaN(mins) && !isNaN(secs) && mins < 60 && secs < 60) {
-      return hrs * 3600 + mins * 60 + secs;
+      return { relative, seconds: (hrs * 3600 + mins * 60 + secs) * multiplier };
     }
   }
 
@@ -62,13 +70,13 @@ function parseTimeInput(input: string): number | null {
       const mins = parseInt(minStr, 10);
       const secs = parseInt(secStr, 10);
       if (secs < 60) {
-        return mins * 60 + secs;
+        return { relative, seconds: (mins * 60 + secs) * multiplier };
       }
     }
     // 1-2 digits → treat as minutes
     const asNum = parseInt(trimmed, 10);
     if (!isNaN(asNum) && asNum >= 0) {
-      return asNum * 60;
+      return { relative, seconds: asNum * 60 * multiplier };
     }
   }
 
@@ -144,10 +152,12 @@ export function TimerWidgetDisplay({
 
   const commitEdit = useCallback((save: boolean): void => {
     if (save && inputRef.current) {
-      const seconds = parseTimeInput(inputRef.current.value);
-      if (seconds !== null && seconds > 0) {
-        store.getState().updateWidget(widget.id, { duration: seconds });
-        store.getState().setTimerState(widget.id, { value: seconds });
+      const parsed = parseTimeInput(inputRef.current.value);
+      if (parsed?.seconds !== null && parsed!.seconds != 0) {
+        const currentDuration = store.getState().widgetSettings.widgets[widget.id]?.value ?? widget.duration ?? 300;
+        const newDuration = parsed!.relative ? (currentDuration + parsed!.seconds) : parsed!.seconds;
+        store.getState().updateWidget(widget.id, { duration: newDuration });
+        store.getState().setTimerState(widget.id, { value: newDuration });
       }
     }
     setIsEditing(false);

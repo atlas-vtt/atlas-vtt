@@ -102,6 +102,34 @@ describe('timer widget clock', () => {
     expect(shown(bar)).toBe('05:00');
   });
 
+  it('applies relative time edits to the timer duration', () => {
+    const { app } = createInMemoryApp();
+    const bar = openBar(app, 'map');
+    
+    const changes = [
+      { input: '-3', expectedDuration: 120, expectedShown: '02:00' },
+      { input: '+4', expectedDuration: 360, expectedShown: '06:00' },
+      {input: '+0:30', expectedDuration: 390, expectedShown: '06:30' },
+      {input: '-1:15', expectedDuration: 315, expectedShown: '05:15' },
+      {input: '5', expectedDuration: 300, expectedShown: '05:00' },
+      {input: '0', expectedDuration: 300, expectedShown: '05:00' },
+      {input: '+1:30:00', expectedDuration: 5700, expectedShown: '1:35:00' }
+    ]
+    
+    changes.forEach(({input, expectedDuration, expectedShown}) => {
+      act(() => {
+        (bar.root.querySelector('.atlas-timer-display') as HTMLElement).click();
+      });
+      let field = bar.root.querySelector('.atlas-timer-edit-input') as HTMLInputElement;
+      act(() => {
+        field.value = input;
+        field.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true}));
+      });
+      expect(timerOf(bar.store)).toMatchObject({duration: expectedDuration, value: expectedDuration});
+      expect(shown(bar)).toBe(expectedShown);
+    });
+  });
+
   it('runs out exactly once, also when the window was hidden past the end', () => {
     const { app } = createInMemoryApp();
     const bar = openBar(app, 'map');
