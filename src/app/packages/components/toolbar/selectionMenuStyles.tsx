@@ -1,4 +1,3 @@
-import React from "react"
 import { isLocked } from "../../../annotations/annotationLock"
 import type { Annotation } from "../../../annotations/annotationTypes"
 import { drawCell } from "../../../annotations/drawSizes"

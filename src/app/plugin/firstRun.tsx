@@ -1,4 +1,3 @@
-import React from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Plugin } from 'obsidian';
 import type { SettingsService } from '../services/SettingsService';
