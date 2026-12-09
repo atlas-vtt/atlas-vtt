@@ -63,10 +63,23 @@ export interface HeadingSection {
 /** The section `heading` opens in a note, as Obsidian resolves a link to it; null when the note lacks it. */
 export function headingSection(cache: CachedMetadata, heading: string): HeadingSection | null {
   const found = headingNamed(cache, heading);
-  if (found === undefined) return null;
+  if (found === undefined || typeof found.position?.end?.offset !== 'number') return null;
   const headings = cache.headings ?? [];
   const next = headings.slice(headings.indexOf(found) + 1).find((cached) => cached.level <= found.level);
-  return { heading: found.heading, start: found.position.end.offset, end: next?.position.start.offset ?? null };
+  const nextOffset = next?.position?.start?.offset;
+  return { heading: found.heading, start: found.position.end.offset, end: typeof nextOffset === 'number' ? nextOffset : null };
+}
+
+/**
+ * The Markdown body of `heading`'s section in `content` (after the heading line, up to the next
+ * heading of its level or higher), built from `headingSection` so the GM preview and Atlas Online
+ * select the exact same slice. Null when the note or cache lacks the heading.
+ */
+export function headingSectionMarkdown(content: string, cache: CachedMetadata | null, heading: string): string | null {
+  if (cache === null) return null;
+  const section = headingSection(cache, heading);
+  if (section === null) return null;
+  return content.slice(section.start, section.end ?? content.length).trim();
 }
 
 /**

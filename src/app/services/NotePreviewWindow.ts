@@ -13,6 +13,7 @@ import { NOTE_PREVIEW_LAYER_CLASS } from './uiLayers';
 import { applyNoteScroll, readNoteViewState, toOpenViewState } from './noteViewState';
 import { t } from '../i18n';
 import { findEditorHeading, findRenderedHeading, linkedHeading, openPinNote } from './noteHeadings';
+import { NoteSectionPreview } from './notePreviewSection';
 import { headingTitle } from '../utils/pathUtils';
 import { alignHeading, holdHeadingInView } from './headingScroll';
 import { isModKey } from '../keyboard/modKey';
@@ -60,6 +61,8 @@ export class NotePreviewWindow {
   /** How a reopened note was left, kept until its view is mounted and has taken it over. */
   private savedViewState: NoteViewState | null = null;
   private stateSaveTimer: number | null = null;
+  private sectionPreview: NoteSectionPreview | null = null;
+  private loadGeneration = 0;
 
   // Resize properties
   private isResizing: boolean = false;
@@ -89,7 +92,7 @@ export class NotePreviewWindow {
     const hashIndex = notePath.indexOf('#');
     if (hashIndex !== -1) {
       this.notePath = notePath.substring(0, hashIndex);
-      this.headerToScrollTo = notePath.substring(hashIndex + 1);
+      this.headerToScrollTo = notePath.substring(hashIndex + 1) || null;
     } else {
       this.notePath = notePath;
       this.headerToScrollTo = null;
@@ -166,6 +169,8 @@ export class NotePreviewWindow {
     // Content area for the leaf
     const contentArea = this.element.createDiv({ cls: 'atlas-note-preview-content' });
     contentArea.id = 'atlas-note-preview-leaf-container';
+    this.sectionPreview = new NoteSectionPreview(this.element, () => this.toggleSectionMode(), this.savedViewState !== null);
+    this.interceptLinkClicks(contentArea);
 
     // Scrolling, typing and clicking change where the note is left
     const saveStateSoon = (): void => this.scheduleStateSave();
@@ -255,6 +260,7 @@ export class NotePreviewWindow {
   }
 
   private async openNoteInLeaf(): Promise<void> {
+    const generation = ++this.loadGeneration;
     const file = this.app.vault.getAbstractFileByPath(this.notePath);
     if (!(file instanceof TFile)) {
       if (this.titleElement) this.titleElement.setText(t('preview.notFound'));
@@ -270,65 +276,59 @@ export class NotePreviewWindow {
         : file.basename || t('preview.loading');
       this.titleElement.setText(displayTitle);
     }
-    
-    const ws = this.app.workspace;
+
     const contentContainer = this.element?.querySelector('#atlas-note-preview-leaf-container') as HTMLElement | null;
     if (!contentContainer) {
       console.error("[NotePreviewWindow] Content container not found in rendered element.");
       return;
     }
 
-    /* ------------------------------------------------------------
-     * Strategy 1  Preferred → use Obsidian's pop-over helpers
-     * ------------------------------------------------------------
-     * Obsidian ≥ v1.5 exposes two unpublished helpers that give us
-     * a detached WorkspaceLeaf and a utility to render that leaf
-     * inside an arbitrary host element (typically an element with
-     * position:fixed so it behaves like a tooltip/pop-over).
-     * If both helpers are present we use them and bail out early;
-     * otherwise we fall back to the manual DOM re-parenting logic
-     * implemented below (Strategy 2).
-     */
+    const isCurrent = (): boolean => generation === this.loadGeneration && this.element !== null;
+    if (await this.sectionPreview?.tryRender(this.app, file, this.headerToScrollTo, contentContainer, isCurrent)) return;
 
-    // Temporarily suppress setActiveLeaf during leaf creation + file opening
-    // so Obsidian never switches away from the atlas canvas view. Without this,
-    // getLeaf(true) / getLeafPopover() + openFile() briefly activate the new
-    // leaf, causing a visible flash of the note view behind the canvas.
+    await this.openWholeNote(file, contentContainer, generation);
+  }
+
+  private toggleSectionMode(): void {
+    const showingWholeNote = this.sectionPreview?.toggle() ?? false;
+    this.savedViewState = null;
+    const { leaf, usesPopover } = this;
+    this.leaf = null;
+    this.usesPopover = false;
+    this.closeLeaf(leaf, usesPopover);
+    if (!showingWholeNote && this.isPinned) this.saveStateNow();
+    runInBackground(this.openNoteInLeaf(), `Switching preview mode for ${this.originalNotePath}`);
+  }
+
+  private async openWholeNote(file: TFile, contentContainer: HTMLElement, generation: number): Promise<void> {
+    const ws = this.app.workspace;
+    // Temporarily suppress setActiveLeaf during leaf creation + file opening so Obsidian
+    // never flashes the note view behind the atlas canvas.
     let restoreActiveLeaf: () => void = () => {};
 
     if (typeof ws.getLeafPopover === 'function' && typeof ws.openPopover === 'function') {
       try {
         const currentActiveLeaf = this.preferredActiveLeaf ?? getActiveWorkspaceLeaf(this.app.workspace);
-
         restoreActiveLeaf = suppressActiveLeaf(ws);
-        this.leaf = ws.getLeafPopover() ?? null;
+        const popoverLeaf = ws.getLeafPopover() ?? null;
 
-        if (this.leaf) {
-          await this.leaf.openFile(file, toOpenViewState(this.savedViewState));
-
-          // Restore before openPopover so it can set up properly
+        if (popoverLeaf) {
+          await popoverLeaf.openFile(file, toOpenViewState(this.savedViewState));
           restoreActiveLeaf();
-
-          contentContainer.empty();
-          ws.openPopover(this.leaf, contentContainer, { focus: false });
-          this.positionMountedNote();
-
-          // Mark that we used the pop-over pathway so _forceHide()
-          // doesn't try to manually yank the containerEl later on.
-          this.usesPopover = true;
-
-          // Ensure the original leaf stays active
-          if (currentActiveLeaf) {
-            this.app.workspace.setActiveLeaf(currentActiveLeaf, { focus: false });
+          if (generation !== this.loadGeneration || !this.element) {
+            this.closeLeaf(popoverLeaf, false);
+            return;
           }
-
-          // Intercept link clicks to prevent navigation away from map view
-          this.interceptLinkClicks(contentContainer);
-
-          return; // ‑► Done, no further work required
-        } else {
-          restoreActiveLeaf();
+          this.leaf = popoverLeaf;
+          contentContainer.empty();
+          contentContainer.classList.remove('atlas-note-preview-content--scrollable');
+          ws.openPopover(popoverLeaf, contentContainer, { focus: false });
+          this.positionMountedNote();
+          this.usesPopover = true;
+          if (currentActiveLeaf) this.app.workspace.setActiveLeaf(currentActiveLeaf, { focus: false });
+          return;
         }
+        restoreActiveLeaf();
       } catch (err) {
         restoreActiveLeaf();
         console.error('[NotePreviewWindow] openPopover strategy failed – falling back.', err);
@@ -336,16 +336,18 @@ export class NotePreviewWindow {
     }
 
     // Strategy 2: a leaf of its own, out of the workspace, for full editing.
-    this.leaf = await this.openLeafOfItsOwn(file);
+    const leaf = await this.openLeafOfItsOwn(file);
+    if (generation !== this.loadGeneration || !this.element) {
+      this.closeLeaf(leaf, false);
+      return;
+    }
+    this.leaf = leaf;
     if (this.leaf?.view) {
       contentContainer.empty();
       contentContainer.classList.add('atlas-note-preview-content--scrollable');
       contentContainer.appendChild(this.leaf.view.containerEl);
       this.leaf.view.containerEl.classList.add('atlas-embedded-leaf-view');
       this.positionMountedNote();
-
-      // Intercept link clicks to prevent navigation away from map view
-      this.interceptLinkClicks(contentContainer);
     }
 
     if (!this.leaf && contentContainer) {
@@ -376,9 +378,12 @@ export class NotePreviewWindow {
    */
   private positionMountedNote(): void {
     const saved = this.savedViewState;
-    if (!saved && !this.headerToScrollTo) return;
+    const mountedLeaf = this.leaf;
+    if (!mountedLeaf || (!saved && !this.headerToScrollTo)) return;
     window.requestAnimationFrame(() => {
+      if (this.leaf !== mountedLeaf || !mountedLeaf.view) return;
       this.waitForViewReady().then(() => {
+        if (this.leaf !== mountedLeaf) return;
         const view = this.leaf?.view;
         if (!view) return;
         if (saved) {
@@ -410,8 +415,6 @@ export class NotePreviewWindow {
         this.scrollRenderedMarkdownToHeader(file, contentContainer, this.headerToScrollTo!);
       });
     }
-
-    this.interceptLinkClicks(contentContainer);
   }
 
   private scrollRenderedMarkdownToHeader(file: TFile, container: HTMLElement, headerText: string): void {
@@ -669,7 +672,9 @@ export class NotePreviewWindow {
     this._forceHide();
   }
   private _forceHide(): void {
+    this.loadGeneration++;
     this.cancelStateSave();
+    this.sectionPreview?.unload();
     const { leaf, usesPopover } = this;
     const leaving = this.element !== null && this.wrapperEl !== null;
     if (this.element) {
