@@ -73,6 +73,12 @@ function addCopies(draft: MapObjectsStoreState, content: MapObjectContent, linkR
   // Copies land on the level the view shows, as new objects do.
   const level = placedOnViewedLevel(draft);
   const ids: string[] = [];
+  for (const light of content.lights ?? []) {
+    objects.lights ??= {};
+    const id = newId('light');
+    objects.lights[id] = { ...light, id, ...level };
+    ids.push(id);
+  }
   for (const token of content.tokens) {
     const id = newId('tok');
     objects.tokens[id] = { ...token, id, instanceNumber: computeNextInstanceNumber(objects.tokens, token.imagePath), ...level };
