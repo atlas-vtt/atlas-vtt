@@ -1,6 +1,7 @@
 import type { App } from 'obsidian';
 import { PlayedRules } from '../../campaigns/playedRules';
 import { CreatureIndex } from '../../creatures/CreatureIndex';
+import { AssetService } from '../../services/AssetService';
 import { SystemPresetFiles } from '../../services/systemPresets/SystemPresetFiles';
 import { atlasPlayerSettings, followAtlasSettings } from './atlasLighting.ts';
 import type { ObservedStore } from './atlasView.ts';
@@ -29,6 +30,15 @@ function onWorkspace(app: App, name: 'atlas-vtt:collection-settings-changed' | '
   };
 }
 
+/** Calls `listener` once the asset index has loaded: a table started before that reads the map as outside every collection. */
+function onAssetIndexReady(app: App): Follow {
+  return (listener) => {
+    let live = true;
+    AssetService.getInstance(app).initialize().then(() => { if (live) listener(); }, () => undefined);
+    return () => { live = false; };
+  };
+}
+
 /**
  * Every input of what players see of a shared view beside its store, and what tells of each change: the
  * view's canvas audience (the players' sight, the roof, a token drawn once its art loaded, a level's map image),
@@ -44,8 +54,9 @@ export function sceneSources(app: App, store: ObservedStore, renderer: MapCanvas
     settings: { read: () => atlasPlayerSettings(app), follow: whenRead(() => JSON.stringify(atlasPlayerSettings(app)), (listener) => followAtlasSettings(app, listener)) },
     accent,
     atlas: [
-      // The map's rules change where `onMapRulesChange` hears them, any collection's: the table runs long after the asset index loaded.
+      // The map's rules change where `onMapRulesChange` hears them, any collection's, including once the asset index loads.
       onWorkspace(app, 'atlas-vtt:collection-settings-changed'),
+      onAssetIndexReady(app),
       (listener) => PlayedRules.forApp(app)?.onChange(listener) ?? (() => undefined),
       (listener) => SystemPresetFiles.forApp(app)?.onChange(listener) ?? (() => undefined),
       (listener) => gatedStatblocks.onChange(() => listener()),
