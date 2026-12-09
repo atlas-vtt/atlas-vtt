@@ -68,6 +68,7 @@ vi.mock('../../src/app/services/PlayerWindowService', async () => {
 import { followPresentedScene, openPlayerWindow, restorePlayerWindow, presentTab } from '../../src/app/services/PlayerWindowPresenter';
 import { setPlatformSource } from '../../src/app/i18n';
 import { presentedSceneOf, PRESENTED_SCENE_KEY } from '../../src/app/services/presentedScene';
+import { presentLevelInsteadOf } from '../../src/app/services/presentedLevel';
 
 import { AtlasView } from '../../src/app/atlas-view';
 import { MapController } from '../../src/app/MapController';
@@ -609,6 +610,27 @@ describe('the presented level', () => {
     store.setState({ viewedLevel: 'upper' });
     await waitForRelease(atlasStore);
     expect(shownSource().canRender?.()).toBe(true);
+  });
+
+  test('shows players the level the DM views live again once the presented level is deleted into it', async () => {
+    const app = deviceApp();
+    const { view, atlasStore } = createFakeView();
+    view.app = app;
+    view.serviceManager.getRendererService().getRenderer().getMapImage = () => null;
+    const store = atlasStore as unknown as ReturnType<typeof createStore<Record<string, unknown>>>;
+    store.setState({ mapPath: 'maps/tower.md', levels, viewedLevel: 'upper', setViewedLevel: (id: string) => store.setState({ viewedLevel: id }) });
+    const tower = view.tabMetaStore.getState().addTab('maps/tower.md', 'Tower');
+    await presentTab(app, view, tower, { levelId: 'upper' });
+    store.setState({ viewedLevel: 'ground' });
+    expect(serviceMock.holdCurrentFrame).toHaveBeenCalled();
+    serviceMock.releaseHeldFrame.mockClear();
+
+    // The upper floor is deleted while the DM views the ground floor, which takes its objects
+    store.setState({ levels: [levels[0]] });
+    presentLevelInsteadOf(view, 'upper', 'ground');
+
+    expect(presentedSceneOf(app).get()?.levelId).toBe('ground');
+    await waitForRelease(atlasStore);
   });
 
   test('shows players the presented level live again once its map has loaded, after the DM came back to it before it had', async () => {

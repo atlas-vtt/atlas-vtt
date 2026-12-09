@@ -210,7 +210,7 @@ exports[`the presented scene, in the player window and at a running table > foll
 [
   "the eye on the Tower, attic level | window: live v1 v1:Tower | table: live v1, sent scene maps/hall.png, scene maps/hall.png",
   "the GM looks at the upper level | window: held | table: live v1, sent nothing",
-  "the presented attic is deleted while the window is held on the upper level, players shown the upper level instead | window: held | table: live v1, sent scene maps/upper.png",
+  "the presented attic is deleted while the window is held on the upper level, players shown the upper level instead | window: live v1 v1:Tower | table: live v1, sent scene maps/upper.png",
   "the GM looks at the ground level | window: held | table: live v1, sent nothing",
   "the GM looks at the upper level again | window: live v1 v1:Tower | table: live v1, sent nothing",
   "the presented upper level is deleted while the GM is on it | window: live v1 v1:Tower | table: live v1, sent scene maps/crypt.png",
