@@ -284,7 +284,9 @@ export class NotePreviewWindow {
     }
 
     const isCurrent = (): boolean => generation === this.loadGeneration && this.element !== null;
-    if (await this.sectionPreview?.tryRender(this.app, file, this.headerToScrollTo, contentContainer, isCurrent)) return;
+    // Only a heading link waits on the section read: a whole note must start opening in this tick.
+    const header = this.headerToScrollTo;
+    if (header !== null && await this.sectionPreview?.tryRender(this.app, file, header, contentContainer, isCurrent)) return;
 
     await this.openWholeNote(file, contentContainer, generation);
   }
