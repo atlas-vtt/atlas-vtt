@@ -109,7 +109,7 @@ describe('the token half of the companion API', () => {
   it('leaves out an id that names a property every object has, writing nothing onto them', () => {
     const { store, ids } = sceneWithTokens();
     try {
-      placeTokens(app, ['__proto__', 'constructor', 'toString'].map((id) => ({ id, x: 111, y: 222 })));
+      createTokenAccess(app).place(['__proto__', 'constructor', 'toString'].map((id) => ({ id, x: 111, y: 222 })));
       expect(({} as { x?: number }).x).toBeUndefined();
       expect((Object as { x?: number }).x).toBeUndefined();
       expect(store.getState().objects.tokens[ids[0]!]).toMatchObject({ x: 10, y: 20 });
