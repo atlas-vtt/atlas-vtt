@@ -270,6 +270,9 @@ export class TokenRenderer {
       // A token released out of the players' sight now follows it.
       this.audience.refresh();
     });
+    this.interactionController.setTokensLiftedCallback((tokenIds) => {
+      if (this.pile.lift(tokenIds)) this.restack();
+    });
     this.interactionController.setSelectionUpdateCallback(() => {
       if (typeof this.selectionOverlayUpdater === 'function') {
         this.selectionOverlayUpdater();
@@ -545,6 +548,7 @@ export class TokenRenderer {
   
   private restack(): void {
     for (const [id, group] of Object.entries(this.tokenSprites)) if (group) this.placeInPile(id, group);
+    if (this.tokenContainer.children.length > 0) this.tokenContainer.sortChildren();
     this.requestSort();
   }
 
@@ -910,7 +914,8 @@ export class TokenRenderer {
     }
 
     const totalChanges = changedTokenIds.size + newTokenIds.size + deletedTokenIds.size;
-    if (this.pile.update(tokensRecord)) this.restack();
+    const heldLiftChanged = this.store.getState().isPlayerView && this.pile.lift(Object.keys(this.store.getState().heldTokens));
+    if (this.pile.update(tokensRecord) || heldLiftChanged) this.restack();
 
     // Deleted tokens leave the renderer at once and play out on their own
     const leaving = this.releaseLeavingTokens(deletedTokenIds);

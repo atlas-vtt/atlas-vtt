@@ -173,6 +173,8 @@ export interface ViewAtlasState extends ViewState, UIActions {
   clearSelection: () => void;
   moveTokensBulk: (ids: string[], dx: number, dy: number) => void;
   setTokenPositions: (positions: Array<{id: string, x: number, y: number}>) => void;
+  /** Puts `ids` above every other token in the map, preserving their relative order (`raiseTokens`). */
+  raiseTokens: (ids: readonly string[]) => void;
   /**
    * The pointer lets go of the tokens it dragged: `placeTokens` puts them at `positions`, on top
    * of every other token, and they are no longer held. One write, so sight works the drop out once.
@@ -708,6 +710,10 @@ export function createViewAtlasStore(app: App, viewId: string, plugin?: AtlasVTT
                 token.y = y;
               }
             });
+          }),
+
+          raiseTokens: (ids) => set((draft) => {
+            raiseTokens(draft.objects.tokens, ids);
           }),
 
           dropTokens: (positions, art) => set((draft) => {
