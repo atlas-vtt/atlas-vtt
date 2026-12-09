@@ -803,6 +803,42 @@ describe('a map view reopening the presented scene', () => {
     expect(presentedSceneOf(app).get()).toEqual({ tabId: 'fresh-tab', filePath: TAVERN });
   });
 
+  test('shows players the presented scene again once its closed tab is opened anew in the same view', async () => {
+    const fake = createFakeView();
+    const tavern = fake.view.tabMetaStore.getState().addTab(TAVERN, 'Tavern');
+    fake.view.tabMetaStore.getState().addTab('maps/dungeon.md', 'Dungeon', false);
+    load(fake, TAVERN);
+    const stop = followPresentedScene(app, fake.view);
+    await presentTab(app, fake.view, tavern);
+    serviceMock.presentCanvas.mockClear();
+
+    // The tab closes and the view moves on to Dungeon: the window lets go of the view
+    fake.view.tabMetaStore.getState().removeTab(tavern);
+    fake.atlasStore.setState({ mapLoaded: false, isMapLoading: true });
+    load(fake, 'maps/dungeon.md');
+    expect(serviceMock.releaseSource).toHaveBeenCalledWith(fake.atlasStore);
+    serviceMock.awaitsSource.mockReturnValue(true);
+
+    const reopened = fake.view.tabMetaStore.getState().addTab(TAVERN, 'Tavern');
+    fake.atlasStore.setState({ mapLoaded: false, isMapLoading: true });
+    load(fake, TAVERN);
+    await vi.waitFor(() => expect(serviceMock.presentCanvas).toHaveBeenCalledWith(frameSourceFor(fake.atlasStore), reopened));
+    expect(presentedSceneOf(app).get()).toEqual({ tabId: reopened, filePath: TAVERN });
+    stop();
+  });
+
+  test('lets go of the view when the presented tab closes behind another', async () => {
+    const fake = createFakeView();
+    const tavern = fake.view.tabMetaStore.getState().addTab(TAVERN, 'Tavern');
+    const dungeon = fake.view.tabMetaStore.getState().addTab('maps/dungeon.md', 'Dungeon', false);
+    await presentTab(app, fake.view, tavern);
+    fake.view.tabMetaStore.getState().setActiveTab(dungeon);
+    expect(serviceMock.releaseSource).not.toHaveBeenCalled();
+
+    fake.view.tabMetaStore.getState().removeTab(tavern);
+    expect(serviceMock.releaseSource).toHaveBeenCalledWith(fake.atlasStore);
+  });
+
   test('never shows players another scene the view loads', async () => {
     await presentTavernThenClose();
     const reopened = openView([{ filePath: 'maps/dungeon.md' }, { filePath: TAVERN }]);

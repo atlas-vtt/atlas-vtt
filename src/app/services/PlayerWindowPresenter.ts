@@ -279,6 +279,10 @@ function watchPresentedTab(app: App, view: AtlasView, service: PlayerWindowServi
     const { shownTabId } = playerWindowStore.getState();
     return shownTabId ? findTab(view, shownTabId) ?? null : null;
   };
+  // A closed presented tab lets go of the view as a closed view does, so a tab of its scene opened anew shows it again
+  const stopWatchingTabs = view.tabMetaStore.subscribe(() => {
+    if (playerWindowStore.getState().shownTabId && !shownTab()) service.releaseSource(view.atlasStore);
+  });
   // Players see the tab shown on its level only: every change of the active tab away from it, and every change of
   // level off theirs, holds their frame at once, before the canvas changes, also where the tab or level shown before
   // was not theirs either; so does a tab that finishes loading on another level. A level whose map is replaced under
@@ -300,6 +304,7 @@ function watchPresentedTab(app: App, view: AtlasView, service: PlayerWindowServi
   stopWatchingPresentedTab = (): void => {
     tracker.stop();
     stopWatchingWindow();
+    stopWatchingTabs();
     stopWatchingPresentedTab = null;
     watchedView = null;
   };

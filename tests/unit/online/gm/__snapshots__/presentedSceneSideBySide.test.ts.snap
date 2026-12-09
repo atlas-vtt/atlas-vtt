@@ -8,10 +8,10 @@ exports[`the presented scene, in the player window and at a running table > answ
     "v1 replaces the map of the level it shows with maps/hall.png | window: live v1 v1:Cave | table: live v1, sent scene maps/hall.png, scene maps/hall.png",
     "v1's map image starts loading slowly | window: live v1 v1:Cave | table: live v1, sent nothing",
     "v1 opens its Cave tab | window: live v1 v1:Cave | table: live v1, sent nothing",
-    "v1 closes its Cave tab | window: held | table: none, sent scene none",
-    "the eye on v1's Cave, upper level | window: held | table: none, sent nothing",
-    "v1 starts loading its Hall tab | window: held | table: none, sent nothing",
-    "v1 starts loading its Hall tab | window: held | table: none, sent nothing",
+    "v1 closes its Cave tab | window: held, its view gone | table: none, sent scene none",
+    "the eye on v1's Cave, upper level | window: held, its view gone | table: none, sent nothing",
+    "v1 starts loading its Hall tab | window: held, its view gone | table: none, sent nothing",
+    "v1 starts loading its Hall tab | window: held, its view gone | table: none, sent nothing",
   ],
   [
     "the eye on v1's Cave | window: live v1 v1:Cave | table: live v1, sent scene maps/cave.png, scene maps/cave.png",
@@ -53,8 +53,8 @@ exports[`the presented scene, in the player window and at a running table > answ
     "v1 closes its Hall tab | window: live v1 v1:Cave | table: live v1, sent nothing",
     "the eye on v1's Cave, ground level | window: live v1 v1:Cave | table: live v1, sent nothing",
     "v1 loads its scene again | window: live v1 v1:Cave | table: live v1, sent nothing",
-    "v1 closes its Cave tab | window: held | table: none, sent scene none",
-    "the eye on v1's Cave, upper level | window: held | table: none, sent nothing",
+    "v1 closes its Cave tab | window: held, its view gone | table: none, sent scene none",
+    "the eye on v1's Cave, upper level | window: held, its view gone | table: none, sent nothing",
     "v1 closes | window: held, its view gone | table: none, sent nothing",
   ],
   [
@@ -188,7 +188,7 @@ exports[`the presented scene, in the player window and at a running table > foll
   "the load ends | window: live v1 v1:Cave | table: live v1, sent nothing",
   "the GM opens a note | window: live v1 v1:Cave | table: live v1, sent nothing",
   "the GM goes back to the map | window: live v1 v1:Cave | table: live v1, sent nothing",
-  "the GM closes the Cave tab | window: held | table: none, sent scene none",
+  "the GM closes the Cave tab | window: held, its view gone | table: none, sent scene none",
 ]
 `;
 
