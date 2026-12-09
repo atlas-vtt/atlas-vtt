@@ -99,7 +99,6 @@ import { draw } from './draw';
 import { dungeon } from './dungeon';
 import { dungeonProp } from './dungeonProp';
 import { dungeonScene } from './dungeonScene';
-import { experimental } from './experimental';
 import { fog } from './fog';
 import { glass } from './glass';
 import { graphics } from './graphics';
@@ -237,7 +236,6 @@ export const zh: Translation = {
   ...dungeon,
   ...dungeonProp,
   ...dungeonScene,
-  ...experimental,
   ...fog,
   ...glass,
   ...graphics,

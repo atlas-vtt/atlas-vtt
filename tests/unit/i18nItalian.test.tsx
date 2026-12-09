@@ -124,7 +124,7 @@ it('selects Italian before importing module-level toolbar labels and tutorial st
     expect(ONLINE_COMMANDS.find((command) => command.id === 'start-online-table')?.name).toBe('Avvia tavolo online');
     expect(LOOT_SETTINGS_STEPS[0]?.title).toBe('Il bottino è nelle tue note');
     expect(LOOT_SETTINGS_STEPS[0]?.image?.alt).toBe('Una base di note di oggetti con una vista per ogni tipo di oggetto');
-    expect(EXPERIMENTAL_SWITCHES.find((feature) => feature.id === 'onlinePlay')?.label).toBe('Gioco online');
+    expect(EXPERIMENTAL_SWITCHES.find((feature) => feature.id === 'roomBucket')?.label).toBe('Secchio delle stanze');
   } finally {
     runtime?.setLocale('en', TRANSLATIONS);
     vi.doUnmock('obsidian');

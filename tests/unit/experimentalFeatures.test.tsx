@@ -39,40 +39,42 @@ describe('experimental features in the settings', () => {
   });
 
   it('are off in a vault whose settings cannot be reached', () => {
-    expect(experimentalFeatureOn(undefined, 'onlinePlay')).toBe(false);
-    expect(experimentalFeatureOn(createInMemoryApp({ files: {} }).app, 'onlinePlay')).toBe(false);
+    expect(experimentalFeatureOn(undefined, 'roomBucket')).toBe(false);
+    expect(experimentalFeatureOn(createInMemoryApp({ files: {} }).app, 'roomBucket')).toBe(false);
   });
 
   it('are on where the file says so, and off for anything else it holds', async () => {
-    expect((await settingsFrom({ experimental: { onlinePlay: true } })).get('experimental').onlinePlay === true).toBe(true);
-    for (const experimental of [null, 'all', [], { onlinePlay: 'yes' }, { onlinePlay: 1 }]) {
-      expect((await settingsFrom({ experimental })).get('experimental').onlinePlay === true).toBe(false);
+    expect((await settingsFrom({ experimental: { roomBucket: true } })).get('experimental').roomBucket === true).toBe(true);
+    for (const experimental of [null, 'all', [], { roomBucket: 'yes' }, { roomBucket: 1 }]) {
+      expect((await settingsFrom({ experimental })).get('experimental').roomBucket === true).toBe(false);
     }
   });
 
   it('read the switch of a feature that is no longer experimental as nothing, and keep it in the file', async () => {
-    const settings = await settingsFrom({ experimental: { dynamicLighting: true, statblockEditor: true, onlinePlay: true } });
-    expect(EXPERIMENTAL_SWITCHES.map(({ id }): string => id)).not.toContain('statblockEditor');
-    expect(EXPERIMENTAL_FEATURES.map(({ id }) => id)).toContain('statblockEditor');
-    expect(settings.get('experimental').onlinePlay === true).toBe(true);
-    expect(await savedSwitches(settings)).toEqual({ dynamicLighting: true, statblockEditor: true, onlinePlay: true });
+    const settings = await settingsFrom({ experimental: { dynamicLighting: true, statblockEditor: true, onlinePlay: true, roomBucket: true } });
+    for (const graduated of ['statblockEditor', 'onlinePlay']) {
+      expect(EXPERIMENTAL_SWITCHES.map(({ id }): string => id)).not.toContain(graduated);
+      expect(EXPERIMENTAL_FEATURES.map(({ id }) => id)).toContain(graduated);
+    }
+    expect(settings.get('experimental').roomBucket === true).toBe(true);
+    expect(await savedSwitches(settings)).toEqual({ dynamicLighting: true, statblockEditor: true, onlinePlay: true, roomBucket: true });
   });
 
   it('tell their listeners when one is switched, and only then', async () => {
     const settings = await settingsFrom({});
     const heard = vi.fn();
     settings.onChange(heard);
-    settings.set('experimental', { onlinePlay: false });
+    settings.set('experimental', { roomBucket: false });
     expect(heard).not.toHaveBeenCalled();
-    settings.set('experimental', { onlinePlay: true });
+    settings.set('experimental', { roomBucket: true });
     expect(heard).toHaveBeenCalledOnce();
-    expect(settings.get('experimental').onlinePlay === true).toBe(true);
-    expect(await savedSwitches(settings)).toEqual({ onlinePlay: true });
+    expect(settings.get('experimental').roomBucket === true).toBe(true);
+    expect(await savedSwitches(settings)).toEqual({ roomBucket: true });
   });
 });
 
 describe('the command palette\'s Experimental features page', () => {
-  it('switches a feature on and off, and has no switch for dynamic lighting', async () => {
+  it('switches a feature on and off, and has no switch for dynamic lighting or online play', async () => {
     const { app } = createInMemoryApp({ files: {} });
     const settings = new SettingsService(app);
     await settings.initialize();
@@ -82,13 +84,14 @@ describe('the command palette\'s Experimental features page', () => {
       </AtlasUIContext.Provider>,
     );
     expect(screen.queryByRole('switch', { name: 'Dynamic lighting' })).toBeNull();
-    const toggle = screen.getByRole('switch', { name: 'Online play' });
+    expect(screen.queryByRole('switch', { name: 'Online play' })).toBeNull();
+    const toggle = screen.getByRole('switch', { name: 'Room bucket' });
     expect(toggle.getAttribute('aria-checked')).toBe('false');
     fireEvent.click(toggle);
-    expect(settings.get('experimental').onlinePlay === true).toBe(true);
-    expect(screen.getByRole('switch', { name: 'Online play' }).getAttribute('aria-checked')).toBe('true');
-    fireEvent.click(screen.getByRole('switch', { name: 'Online play' }));
-    expect(settings.get('experimental').onlinePlay === true).toBe(false);
+    expect(settings.get('experimental').roomBucket === true).toBe(true);
+    expect(screen.getByRole('switch', { name: 'Room bucket' }).getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(screen.getByRole('switch', { name: 'Room bucket' }));
+    expect(settings.get('experimental').roomBucket === true).toBe(false);
   });
 });
 
@@ -116,21 +119,21 @@ describe('Atlas\' settings tab', () => {
         <ExperimentalFeaturesPanel />
       </AtlasUIContext.Provider>,
     );
-    const row = experimentalSettingsSection(settings).rows.find(({ name }) => name === 'Online play')!;
+    const row = experimentalSettingsSection(settings).rows.find(({ name }) => name === 'Room bucket')!;
     const setting = new SwitchRow(document.body.createDiv());
     const stopFollowing = row.render(setting);
-    const paletteSwitch = (): string | null => screen.getByRole('switch', { name: 'Online play' }).getAttribute('aria-checked');
+    const paletteSwitch = (): string | null => screen.getByRole('switch', { name: 'Room bucket' }).getAttribute('aria-checked');
 
     act(() => { setting.toggle!.setValue(true); });
-    expect(settings.get('experimental').onlinePlay === true).toBe(true);
+    expect(settings.get('experimental').roomBucket === true).toBe(true);
     expect(paletteSwitch()).toBe('true');
 
-    fireEvent.click(screen.getByRole('switch', { name: 'Online play' }));
-    expect(settings.get('experimental').onlinePlay === true).toBe(false);
+    fireEvent.click(screen.getByRole('switch', { name: 'Room bucket' }));
+    expect(settings.get('experimental').roomBucket === true).toBe(false);
     expect(setting.toggle!.toggleEl.classList.contains('is-enabled')).toBe(false);
 
     stopFollowing?.();
-    act(() => { settings.set('experimental', { onlinePlay: true }); });
+    act(() => { settings.set('experimental', { roomBucket: true }); });
     expect(setting.toggle!.toggleEl.classList.contains('is-enabled')).toBe(false);
     document.body.empty();
   });

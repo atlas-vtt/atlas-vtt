@@ -117,7 +117,6 @@ import { armariumUpload } from './armariumUpload';
 import { deviceFiles } from './deviceFiles';
 import { docs } from './docs';
 import { draw } from './draw';
-import { experimental } from './experimental';
 import { fog } from './fog';
 import { glass } from './glass';
 import { graphics } from './graphics';
@@ -254,7 +253,6 @@ export const ru: Translation = {
   ...deviceFiles,
   ...docs,
   ...draw,
-  ...experimental,
   ...fog,
   ...glass,
   ...graphics,

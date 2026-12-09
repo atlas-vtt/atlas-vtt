@@ -84,7 +84,7 @@ describe('a Counters tile in the template editor', () => {
     typeAndLeave(within(tileOptions()).getByRole('textbox', { name: 'Uses 1st regains' }), '');
     expect(rows(session)?.[0]).toEqual({ name: '1st', max: 2 });
     expect(session.steps).toBe(4);
-    expect(within(tileOptions()).queryByRole('combobox')).toBeNull();
+    expect(within(tileOptions()).getAllByRole('combobox')).toEqual([within(tileOptions()).getByRole('combobox', { name: 'Players' })]);
   });
 
   it('offers no Roll as a bonus', () => {

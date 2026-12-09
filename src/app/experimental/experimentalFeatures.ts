@@ -9,11 +9,6 @@ import { SettingsService } from '../services/SettingsService';
  */
 export const EXPERIMENTAL_SWITCHES = [
   {
-    id: 'onlinePlay',
-    label: t('experimental.onlinePlay'),
-    hint: t('experimental.onlinePlayHint'),
-  },
-  {
     id: 'roomBucket',
     label: t('rooms.experimental.label'),
     hint: t('rooms.experimental.hint'),
@@ -23,11 +18,11 @@ export const EXPERIMENTAL_SWITCHES = [
 export type ExperimentalFeatureId = (typeof EXPERIMENTAL_SWITCHES)[number]['id'];
 
 /**
- * Every id a switch was stored under: the switches', and `statblockEditor`, whose feature
- * (statblock templates) is no longer experimental. A GM's `data.json` may still hold that
- * switch; nothing reads it, and no other feature may take the id.
+ * Every id a switch was stored under: the switches', and those of features that are no longer
+ * experimental (`statblockEditor` for statblock templates, `onlinePlay`). A GM's `data.json` may
+ * still hold such a switch; nothing reads it, and no other feature may take the id.
  */
-export const EXPERIMENTAL_FEATURES: readonly { id: string }[] = [{ id: 'statblockEditor' }, ...EXPERIMENTAL_SWITCHES];
+export const EXPERIMENTAL_FEATURES: readonly { id: string }[] = [{ id: 'statblockEditor' }, { id: 'onlinePlay' }, ...EXPERIMENTAL_SWITCHES];
 
 /** Whether the GM switched the feature on; off wherever Atlas' settings cannot be reached. */
 export function experimentalFeatureOn(app: App | undefined, id: ExperimentalFeatureId): boolean {

@@ -16,7 +16,7 @@ export function setGmScreenHost(host: GmScreenHost | null): void {
   for (const listener of [...listeners]) listener();
 }
 
-/** What the DM screen's control drives, or null while online play is switched off. */
+/** What the DM screen's control drives, or null where online play does not run. */
 export const gmScreenHost = (): GmScreenHost | null => current;
 
 /** Calls `listener` when another host is named; returns what stops it. */

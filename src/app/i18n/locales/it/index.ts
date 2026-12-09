@@ -1,7 +1,6 @@
 import { draw } from './draw';
 import { measure } from './measure';
 import type { Translation } from '../../types';
-import { experimental } from './experimental';
 import { align } from './align';
 import { am } from './am';
 import { atlasLinks } from './atlasLinks';
@@ -140,7 +139,6 @@ export const it = {
   'index.folderMoved': 'La cartella di Atlas è stata spostata in "{path}". Atlas trova la sua libreria solo in "{folder}" al primo livello del vault: riporta lì la cartella e mappe, scene e token torneranno disponibili.',
   ...draw,
   ...measure,
-  ...experimental,
   ...align,
   ...am,
   ...atlasLinks,

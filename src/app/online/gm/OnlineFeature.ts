@@ -62,7 +62,7 @@ const tokensText = (count: number): string => t('online.tokens', { count });
 
 /**
  * Online play: shares the scene of an Atlas map tab with players in their browsers. A child of the
- * plugin, loaded while the GM has online play switched on. Nothing connects until the GM starts a table.
+ * plugin, loaded with it where online play can run. Nothing connects until the GM starts a table.
  */
 export class OnlineFeature extends Component {
   settings: OnlineSettings = { ...DEFAULT_SETTINGS };
@@ -169,7 +169,7 @@ export class OnlineFeature extends Component {
     }, version, () => version);
     this.register(diagnostics.listen(window));
     const data = await this.data.read();
-    // Switched off while the data was read: nothing more is set up.
+    // Unloaded while the data was read: nothing more is set up.
     if (!this.live) return;
     this.settings = readSettings(data);
     this.ready = true;

@@ -158,7 +158,7 @@ export default class AtlasVTTPlugin extends Plugin {
     return presentedSceneOf(this.app);
   }
 
-  /** The online table's log for other plugins (post, roll, prompt for rolls, hear entries); null while online play is switched off. */
+  /** The online table's log for other plugins (post, roll, prompt for rolls, hear entries); null where online play does not run. */
   get tableChat(): TableChat | null {
     return this.onlinePlay?.chat() ?? null;
   }
@@ -302,7 +302,7 @@ export default class AtlasVTTPlugin extends Plugin {
     this.imageDisplayService = new ImageDisplayService(this.app);
 
     const account = registerAtlasAccount(this);
-    const onlinePlay = registerOnlinePlay(this, this.settingsService, account);
+    const onlinePlay = registerOnlinePlay(this, account);
     this.onlinePlay = onlinePlay;
     this.addSettingTab(new AtlasSettingTab(this.app, this, () => [
       navigationSettingsSection(this.settingsService, FingerSettings.forApp(this.app), zoomButtonsRow(this.app)),

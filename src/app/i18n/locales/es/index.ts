@@ -40,7 +40,6 @@ import { dungeonProp } from './dungeonProp';
 import { dungeonScene } from './dungeonScene';
 import { editToken } from './editToken';
 import { encounter } from './encounter';
-import { experimental } from './experimental';
 import { exportDialog } from './exportDialog';
 import { filters } from './filters';
 import { fog } from './fog';
@@ -177,7 +176,6 @@ export const es: Translation = {
   ...dungeonScene,
   ...editToken,
   ...encounter,
-  ...experimental,
   ...exportDialog,
   ...filters,
   ...fog,
