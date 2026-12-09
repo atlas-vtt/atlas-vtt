@@ -151,6 +151,7 @@ export const online = {
   "online.noCampaignMatch": "Nessuna campagna con questo nome",
   "online.noCampaigns": "Un tavolo gioca una campagna: i suoi giocatori tornano con i propri codici. Creane una nella bacheca di Atlas.",
   "online.noPlayers": "Ancora nessun giocatore",
+  "online.noTokenYet": "Ancora nessun token",
   "online.outdated": "Il gioco online richiede una versione più recente di Atlas.",
   "online.plan.legend": "Legend",
   "online.plan.mythos": "Mythos",

@@ -112,6 +112,7 @@ export const online: Translation = {
   'online.noCampaignMatch': 'Aucune campagne de ce nom',
   'online.noCampaigns': 'Une table joue une campagne : ses joueurs reviennent avec leur propre code. Créez-en une dans le tableau de bord d\'Atlas.',
   'online.noPlayers': 'Pas encore de joueurs',
+  'online.noTokenYet': 'Pas encore de jeton',
   'online.notAssigned': 'Non attribué',
   'online.notPlayerToken': 'Pas un jeton de joueur',
   'online.openDashboard': 'Ouvrir le tableau de bord',

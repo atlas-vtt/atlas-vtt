@@ -112,6 +112,7 @@ export const online: Translation = {
   'online.noCampaignMatch': 'Keine Kampagne mit diesem Namen',
   'online.noCampaigns': 'Ein Tisch spielt eine Kampagne: Ihre Spieler kommen mit ihren eigenen Codes zurück. Erstelle eine in der Atlas-Übersicht.',
   'online.noPlayers': 'Noch keine Spieler',
+  'online.noTokenYet': 'Noch kein Token',
   'online.notAssigned': 'Nicht zugewiesen',
   'online.notPlayerToken': 'Kein Spieler-Token',
   'online.openDashboard': 'Übersicht öffnen',

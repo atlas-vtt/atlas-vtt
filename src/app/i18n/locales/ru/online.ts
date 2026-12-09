@@ -109,6 +109,7 @@ export const online: Translation = {
   'online.noCampaignMatch': 'Кампании с таким названием нет',
   'online.noCampaigns': 'Стол играет кампанию: её игроки возвращаются со своими кодами. Создайте кампанию на главной Atlas.',
   'online.noPlayers': 'Игроков пока нет',
+  'online.noTokenYet': 'Пока без токена',
   'online.notAssigned': 'Не назначены',
   'online.notPlayerToken': 'Не токен игрока',
   'online.openDashboard': 'Открыть главную',

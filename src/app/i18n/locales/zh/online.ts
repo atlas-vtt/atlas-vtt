@@ -112,6 +112,7 @@ export const online: Translation = {
   'online.noCampaignMatch': '没有这个名称的战役',
   'online.noCampaigns': '一张游戏桌进行一个战役：它的玩家凭自己的验证码回来。请在 Atlas 仪表盘中创建一个。',
   'online.noPlayers': '还没有玩家',
+  'online.noTokenYet': '还没有指示物',
   'online.notAssigned': '未分配',
   'online.notPlayerToken': '不是玩家指示物',
   'online.openDashboard': '打开仪表盘',

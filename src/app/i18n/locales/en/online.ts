@@ -113,6 +113,7 @@ export const online = {
   'online.noCampaignMatch': 'No campaign by that name',
   'online.noCampaigns': 'A table plays a campaign: its players come back with their own codes. Make one in the Atlas dashboard.',
   'online.noPlayers': 'No players yet',
+  'online.noTokenYet': 'No token yet',
   'online.notAssigned': 'Not assigned',
   'online.notPlayerToken': 'Not a player token',
   'online.openDashboard': 'Open dashboard',

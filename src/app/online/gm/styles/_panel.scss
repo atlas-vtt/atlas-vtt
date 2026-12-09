@@ -239,6 +239,14 @@
     @include atlas-truncate;
   }
 
+  .atlas-online-player__hint {
+    flex: 0 1 auto;
+    min-width: 0;
+    color: var(--text-muted);
+    font-size: $font-ui-smaller;
+    @include atlas-truncate;
+  }
+
   .atlas-online-player.is-away {
     .atlas-online-avatar {
       opacity: 0.6;
