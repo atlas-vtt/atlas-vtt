@@ -18,7 +18,6 @@
 
 - **Asset manager:** Bulk-deleting tokens, maps, scenes or encounters removes them from the grid together in a single library save
 - **Tokens:** Clicking or dragging a token immediately brings it to the top of the stack so dragged tokens always move above others
-- **Nameplates:** Size is now a number from 6 to 36 (default 8), configurable per scene, for Player View, or per token in Edit Token (keeping that token larger on every screen). Contributed by delthazor
 - **Counter & timer widgets:** Accept relative changes such as `+3`, `-2`, or `-9/2` on counters, and `+5` or `-1:30` on stopped timers. Contributed by young-george
 - **Fast dice:** Roll results dismiss after 4 seconds instead of 10; click any result to dismiss immediately or hover to keep it open
 - **Shortcuts:** `Ctrl/Cmd+D` duplicates selected tokens and lights on the map without breaking Obsidian's Delete paragraph hotkey in notes
