@@ -122,7 +122,7 @@ export class TokenUIRenderer {
   public measurementProvider: (() => MeasurementSettings) | null = null;
   /** The resources of the map's collection, in the order they show. */
   public resourceDefsProvider: ResourceDefsProvider = () => [];
-  /** Viewport zoom, for the constant on-screen size of a selected token's UI; none in the player view. */
+  /** Zoom of the view rendering this UI, for screen-sized parts (selected UI, condition card, height chip). */
   public zoomProvider: (() => number) | null = null;
   /** Receives every new UI scale, so the +/- controls can match the bars. */
   public onScaleChange: ((scale: number) => void) | null = null;

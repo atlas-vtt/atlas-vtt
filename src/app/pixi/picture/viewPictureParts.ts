@@ -49,9 +49,15 @@ export function pinsPicture(pins: Pick<PinRenderer, 'playerLayers' | 'pictureLay
   return { layersFor: (picture) => (picture.kind === 'players' ? pins.playerLayers() : pins.pictureLayers()) };
 }
 
-/** The tokens: those the players perceive in their frame, as the GM view shows them in a picture of the scene. */
-export function tokensPicture(tokens: Pick<TokenRenderer, 'getPlayerViewLayers' | 'getGmViewLayers'>): PicturePart {
-  return { layersFor: (picture) => (picture.kind === 'players' ? tokens.getPlayerViewLayers(picture.settings, picture.sight) : tokens.getGmViewLayers()) };
+/**
+ * The tokens: those the players perceive in their frame, their screen-sized UI sized for the
+ * frame's camera, as the GM view shows them in a picture of the scene.
+ */
+export function tokensPicture(tokens: Pick<TokenRenderer, 'getPlayerViewLayers' | 'getGmViewLayers' | 'playerUIFor'>): PicturePart {
+  return {
+    showFor: (picture) => (picture.kind === 'players' ? tokens.playerUIFor(picture.frame.scale) : noop),
+    layersFor: (picture) => (picture.kind === 'players' ? tokens.getPlayerViewLayers(picture.settings, picture.sight) : tokens.getGmViewLayers()),
+  };
 }
 
 /**

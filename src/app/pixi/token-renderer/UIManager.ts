@@ -35,6 +35,7 @@ export class UIManager {
   private uiContainer: Container;
   private playerUIContainer: Container | null = null;
   private playerTokenUIs: Record<string, TokenUIRenderer> = {};
+  private playerFrameZoom = 1;
   private tokenUIs: Record<string, TokenUIRenderer> = {};
   /** Each token's place in the pile (`TokenRenderer`), which its UIs, the GM's and the players', follow. */
   private readonly pilePlaces = new Map<string, number>();
@@ -523,17 +524,23 @@ export class UIManager {
     ];
   }
 
+  /** Sizes the players' token UIs for a frame at `zoom`, leaving the GM's own UIs untouched. */
+  playerUIFor(zoom: number): () => void {
+    const next = Number.isFinite(zoom) && zoom > 0 ? zoom : 1;
+    if (next !== this.playerFrameZoom) {
+      this.playerFrameZoom = next;
+      for (const ui of Object.values(this.playerTokenUIs)) ui.refreshScale();
+    }
+    return (): void => undefined;
+  }
+
   /** Cached player overlays keep player preferences independent of the DM UI. */
   getPlayerViewLayers(
     settings: Pick<AtlasSettings['localPlayerView'], 'showTokenNameplates'>,
     isSeen: (tokenId: string) => boolean = () => true,
   ): LayerVisibility[] {
     if (!this.playerUIContainer) {
-      this.playerUIContainer = new Container();
-      this.playerUIContainer.zIndex = this.uiContainer.zIndex;
-      this.playerUIContainer.sortableChildren = true;
-      this.playerUIContainer.eventMode = 'none';
-      this.playerUIContainer.visible = false;
+      this.playerUIContainer = new Container({ zIndex: this.uiContainer.zIndex, sortableChildren: true, eventMode: 'none', visible: false });
       this.viewport.addChild(this.playerUIContainer);
     }
     const state = this.store.getState();
@@ -544,6 +551,7 @@ export class UIManager {
       let ui = this.playerTokenUIs[tokenId];
       if (!ui) {
         ui = new TokenUIRenderer(this.store, this.viewport.options?.ticker, viewportDocument(this.viewport));
+        ui.zoomProvider = () => this.playerFrameZoom;
         this.playerTokenUIs[tokenId] = ui;
         ui.setPilePlace(this.pilePlaces.get(tokenId) ?? 0);
         this.playerUIContainer.addChild(ui.getContainer());
