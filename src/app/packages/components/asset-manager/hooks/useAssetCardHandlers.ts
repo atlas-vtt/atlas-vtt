@@ -51,7 +51,7 @@ export function useAssetCardHandlers(deps: AssetCardHandlerDeps): AssetCardHandl
   const onDelete = useStableCallback(deps.onAssetDelete);
   const onSpawnCountChange = useStableCallback(deps.onSpawnCountChange);
   const onOpen = useStableCallback((asset: AnyAsset, spawnCount: number): void => {
-    runInBackground(deps.openAsset(asset, spawnCount), `Opening asset ${asset.name}`, 'Could not open the asset');
+    runInBackground(deps.openAsset(asset, spawnCount, deps.selectedAssetIds), `Opening asset ${asset.name}`, 'Could not open the asset');
   });
   const onDragStart = useStableCallback((assetId: string, event: React.DragEvent): void => {
     const { selectedAssetIds } = deps;

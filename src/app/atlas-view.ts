@@ -393,6 +393,18 @@ export class AtlasView extends FileView {
     this.app.workspace.requestSaveLayout();
   }
 
+  /**
+   * Opens scenes as tabs behind the one shown, each loaded when switched to; scenes already open stay as they are.
+   * @returns the scenes that got a tab
+   */
+  openInBackground(files: readonly TFile[]): TFile[] {
+    const tabs = this.tabMetaStore.getState();
+    const added = files.filter((file) => isScenePath(file.path) && !tabs.getTabByFilePath(file.path));
+    for (const file of added) tabs.addTab(file.path, file.basename, false);
+    if (added.length > 0) this.app.workspace.requestSaveLayout();
+    return added;
+  }
+
   /** Moves an open scene tab to another place in the bar; the order is saved with the workspace. */
   moveTab(tabId: string, toIndex: number): void {
     if (this.tabMetaStore.getState().moveTab(tabId, toIndex)) this.app.workspace.requestSaveLayout();
