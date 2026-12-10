@@ -1,4 +1,3 @@
-import React from 'react';
 import { createRoot } from 'react-dom/client';
 import type { App } from 'obsidian';
 import { sampleRecord } from '../../../statblocks/model/sampleValues';

@@ -1,4 +1,3 @@
-import React from 'react';
 import { Modal, Scope, type App } from 'obsidian';
 import { createRoot, type Root } from 'react-dom/client';
 import { handledByAnotherControl } from '../../../../keyboard/tooltipEscape';
