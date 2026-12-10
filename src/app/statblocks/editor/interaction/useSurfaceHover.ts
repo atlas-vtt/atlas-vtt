@@ -8,6 +8,7 @@
  */
 
 import { useEffect, type RefObject } from 'react';
+import { isElement } from '../../../utils/guards';
 import type { HoverStore, HoverTarget } from './hoverStore';
 
 /** An ability of a list: its identity in the list's values. */
@@ -27,9 +28,8 @@ export interface SurfaceHoverOptions {
 }
 
 function closestIn(node: EventTarget | null, selector: string, within: Element): HTMLElement | null {
-  const element = node as Partial<Element> | null;
-  if (typeof element?.closest !== 'function') return null;
-  const found = element.closest(selector);
+  if (!isElement(node)) return null;
+  const found = node.closest(selector);
   return found && within.contains(found) && found.instanceOf(HTMLElement) ? found : null;
 }
 
@@ -56,8 +56,7 @@ export function useSurfaceHover(rootRef: RefObject<HTMLElement | null>, store: H
     const root = rootRef.current;
     if (!root || !enabled) return undefined;
     const ignored = (node: EventTarget | null): boolean => {
-      const element = node as Partial<Element> | null;
-      return ignore !== undefined && typeof element?.closest === 'function' && element.closest(ignore) !== null;
+      return ignore !== undefined && isElement(node) && node.closest(ignore) !== null;
     };
     const point = (event: PointerEvent): void => {
       if (event.pointerType === 'touch' || ignored(event.target)) return;
@@ -72,7 +71,7 @@ export function useSurfaceHover(rootRef: RefObject<HTMLElement | null>, store: H
     };
     const leave = (): void => store.scheduleClear(root.win);
     const focus = (event: FocusEvent): void => {
-      const element = event.target as Partial<Element> | null;
+      const element = event.target as { matches?: Element['matches'] } | null;
       if (typeof element?.matches !== 'function') return;
       if (!element.matches(FRAME_SELECTOR) && !(items && element.matches(ITEM_SELECTOR))) return;
       const found = targetAt(root, event.target, items);

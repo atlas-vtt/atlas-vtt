@@ -5,7 +5,6 @@
  * role once it is saved.
  */
 
-import React from 'react';
 import type { App } from 'obsidian';
 import { AssetService } from '../../../services/AssetService';
 import { systemPresetsOf } from '../../../services/mapCollectionRules';

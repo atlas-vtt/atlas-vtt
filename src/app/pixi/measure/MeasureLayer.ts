@@ -8,6 +8,7 @@ import { MAP_LAYER_Z } from '../mapLayerOrder';
 import type { LiveMeasureParts, MeasureParts } from '../measurePartsVisibility';
 import { destroyTree } from '../utils/destroyTree';
 import { MeasureInkLayer } from '../utils/measureInk';
+import { placeUnderTokens } from '../utils/placeUnderTokens';
 import { AuraPlaces } from './AuraPlaces';
 import type { DrawnMeasure, MeasureLook, MeasureSurfaces } from './DrawnMeasure';
 import type { AreaEffects } from './effects/AreaEffects';
@@ -34,25 +35,10 @@ export interface ShownWay {
   readonly shift: Point;
 }
 
-/** The label of the layer the tokens are drawn in (`TokenRenderer`). */
-const TOKEN_LAYER = 'tokenContainer';
 const NO_IDS: ReadonlySet<string> = new Set<string>();
-
 
 const sameMeasurement = (a: Measurement, b: Measurement): boolean =>
   a.shape === b.shape && a.points.length === b.points.length && a.points.every((point, index) => point.x === b.points[index]?.x && point.y === b.points[index]?.y);
-
-/**
- * Puts `layer` among `parent`'s children right under the tokens, and so above the map, the liquids
- * and the grid, which are put in beneath whatever is there. Layers of one zIndex lie in the order
- * of the children, so this is where the lighting lights the layer like the floor and tokens cover
- * it. Without a token layer (a view that draws none) it goes on top of what is there.
- */
-export function placeUnderTokens(parent: Container, layer: Container): void {
-  const tokens = parent.children.findIndex((child) => child.label === TOKEN_LAYER);
-  if (tokens >= 0) parent.addChildAt(layer, tokens);
-  else parent.addChild(layer);
-}
 
 /** Where a measure layer's parts go, beyond the container it is given. */
 export interface MeasureLayerOptions {
@@ -322,6 +308,12 @@ export class MeasureLayer {
     }
     this.live.replacePin(look.zoom);
     return moved;
+  }
+
+  /** Every label, also of what leaves the map, stands as at `zoom` until the returned function puts them back. */
+  labelsFor(zoom: number): () => void {
+    const restores = [this.live, ...this.kept.values(), ...this.leaving].map(({ drawn }) => drawn.labelsFor(zoom));
+    return () => restores.forEach((restore) => restore());
   }
 
   destroy(): void {

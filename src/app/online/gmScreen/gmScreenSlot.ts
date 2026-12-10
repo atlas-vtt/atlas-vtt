@@ -16,7 +16,7 @@ export function setGmScreenHost(host: GmScreenHost | null): void {
   for (const listener of [...listeners]) listener();
 }
 
-/** What the DM screen's control drives, or null while online play is switched off. */
+/** What the DM screen's control drives, or null where online play does not run. */
 export const gmScreenHost = (): GmScreenHost | null => current;
 
 /** Calls `listener` when another host is named; returns what stops it. */
@@ -39,3 +39,26 @@ export function showingGmScreenControl(): () => void {
 
 /** Whether a DM screen shows the control now. */
 export const gmScreenControlShown = (): boolean => controls > 0;
+
+/** The stores of the map views whose DM screen's control is asked to open its panel. */
+const panelsAsked = new WeakSet<object>();
+const panelListeners = new Set<() => void>();
+
+/**
+ * Asks the control on the DM screen of the map view whose store is `viewStore` to open its panel: at once where
+ * it shows, else as soon as it shows. Another view's DM screen, open or not, is not asked.
+ */
+export function askForGmScreenPanel(viewStore: object): void {
+  panelsAsked.add(viewStore);
+  for (const listener of [...panelListeners]) listener();
+}
+
+/** Calls `open` once for each ask for the panel of `viewStore`'s view, one made before this call included; returns what stops it. */
+export function onGmScreenPanelAsked(viewStore: object, open: () => void): () => void {
+  const answer = (): void => {
+    if (panelsAsked.delete(viewStore)) open();
+  };
+  panelListeners.add(answer);
+  answer();
+  return () => panelListeners.delete(answer);
+}

@@ -1,4 +1,4 @@
-import React, { FC, useId } from "react"
+import { FC, useId } from "react"
 import { Slider } from "./slider"
 
 export interface DropdownSliderRowProps {

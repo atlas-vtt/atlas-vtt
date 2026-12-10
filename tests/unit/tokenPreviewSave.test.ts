@@ -24,7 +24,7 @@ beforeEach(() => {
 afterEach(() => Reflect.deleteProperty(window, 'FantasyStatblocks'));
 function setup() {
   const { app, files } = createInMemoryApp({ files: { [note]: 'original note', [image]: 'original art' } });
-  app.workspace = { trigger: vi.fn() };
+  app.workspace = { ...app.workspace, trigger: vi.fn() };
   app.vault.cachedRead = app.vault.read;
   app.vault.createBinary = vi.fn(async (path: string) => { files.set(path, 'token copy'); return new TFile(path); });
   app.metadataCache.getFileCache = () => ({ frontmatter: { statblock: true, name: 'Goblin', image } });
@@ -119,4 +119,14 @@ it('leaves no video behind when its map cannot be recorded', async () => {
   expect(await saveTokenPreviews({ ...options, mode: 'map', previews: [map], waitForOptimized: async () => ({ ...converted, image: file }) })).toBe(0);
   expect(app.vault.createBinary.mock.calls.map(([path]: [string]) => path)).toEqual([expect.stringMatching(/\.webm$/)]);
   expect([...files.keys()].filter((path) => path.endsWith('.webm'))).toEqual([]);
+});
+
+it('allows saving a statblock token into another collection even when one exists elsewhere', async () => {
+  const { assetService, options } = setup();
+  await assetService.initialize();
+  await assetService.createCollection('Campaign');
+  expect(await saveTokenPreviews(options)).toBe(1);
+  expect(await saveTokenPreviews({ ...options, collection: 'Campaign' })).toBe(1);
+  expect(await saveTokenPreviews({ ...options, collection: 'Campaign' })).toBe(0);
+  expect((await assetService.getTokenAssets()).map(t => t.collection)).toEqual(['Default', 'Campaign']);
 });

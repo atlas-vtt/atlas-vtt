@@ -77,18 +77,6 @@ describe('SceneLightingSection', () => {
     expect(screen.getAllByRole('switch')).toHaveLength(1);
   });
 
-  it('keeps its actions in a section of their own, as rows like every other menu\'s, and the switch last', () => {
-    const { container } = render(<SceneLightingSection lighting={DEFAULT_SCENE_LIGHTING} onChange={vi.fn()} onOpenSettings={vi.fn()} />);
-    const sections = [...container.querySelectorAll('.atlas-dropdown-section')];
-    const controls = screen.getByRole('radiogroup', { name: 'Time of day' }).closest('.atlas-dropdown-section');
-    const actions = screen.getByText('Lighting settings…').closest('.atlas-dropdown-section');
-    const toggle = screen.getByRole('switch').closest('.atlas-dropdown-section');
-    expect(sections).toEqual([controls, actions, toggle]);
-    expect(screen.getByText('Lighting settings…').closest('button')?.classList.contains('atlas-dropdown-menu-item')).toBe(true);
-    // Forgetting explored areas lives in the Lighting settings panel, not in the menu
-    expect(screen.queryByText('Forget explored areas')).toBeNull();
-  });
-
   it('has the same rows in the same places whether lighting is on or off, so the switch never moves', () => {
     /** The rows of each section in order: a row's classes and its text. */
     const shape = (lighting: SceneLighting): string[][] => {

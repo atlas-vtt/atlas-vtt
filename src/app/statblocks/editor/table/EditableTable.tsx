@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { isElement } from '../../../utils/guards';
 import { pasteCells, renameColumn, setCell } from '../../model/tableEdits';
 import { HEADER_ROW, type CellAt, type TableGrid } from '../../model/tableGrid';
 import type { ScoresBlock } from '../../model/templateTypes';
@@ -44,8 +45,7 @@ function cellAtElement(cell: Element | null): CellAt | null {
 }
 
 function cellFrom(target: EventTarget | null, frame: HTMLElement): CellAt | null {
-  const node = target as Partial<Element> | null;
-  const cell = typeof node?.closest === 'function' ? node.closest(`[${TABLE_ROW_ATTRIBUTE}]`) : null;
+  const cell = isElement(target) ? target.closest(`[${TABLE_ROW_ATTRIBUTE}]`) : null;
   return cell && frame.contains(cell) ? cellAtElement(cell) : null;
 }
 
@@ -225,9 +225,8 @@ function LiveTable({ block, shown, look, host }: EditableTableProps & { host: Ta
       [LIVE_TABLE_ATTRIBUTE]: '',
       onClick: (event) => {
         const frame = frameRef.current;
-        const node = event.target as Partial<Element>;
         // A link in a cell opens its note, as in a note's table; the cell is typed by a click beside it.
-        if (!frame || (typeof node.closest === 'function' && node.closest('button, textarea, a'))) return;
+        if (!frame || (isElement(event.target) && event.target.closest('button, textarea, a'))) return;
         event.stopPropagation();
         const hit = cellFrom(event.target, frame);
         const typed = (at: CellAt): boolean => at.row !== HEADER_ROW || (shown.header && room.names && look === 'grid');
@@ -241,8 +240,7 @@ function LiveTable({ block, shown, look, host }: EditableTableProps & { host: Ta
       onContextMenu: (event) => {
         const frame = frameRef.current;
         if (!frame) return;
-        const node = event.target as Partial<Element>;
-        const handle = typeof node.closest === 'function' ? node.closest(`[${TABLE_HANDLE_ATTRIBUTE}]`) : null;
+        const handle = isElement(event.target) ? event.target.closest(`[${TABLE_HANDLE_ATTRIBUTE}]`) : null;
         const axis = handle?.getAttribute(TABLE_HANDLE_ATTRIBUTE);
         const picked: TableSelection | null = handle && (axis === 'row' || axis === 'column') ? { axis, index: Number(handle.getAttribute('data-index')) } : null;
         const at = picked ?? cellFrom(event.target, frame);

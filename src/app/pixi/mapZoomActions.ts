@@ -4,12 +4,13 @@ import { mapFit } from './fitMapRect';
 import type { PixelRect } from './mosaicCanvas/pyramid';
 import { SmoothWheelZoom } from './SmoothWheelZoom';
 import { allowZoom } from './zoomRange';
+import { animateViewport } from './animateViewport';
 
 /** Glides the camera to where the whole map shows: what the Fit map hotkey and the zoom buttons' Fit do. */
 export function fitMapInView(viewport: Viewport, rect: PixelRect): void {
   const fit = mapFit(viewport, rect);
   allowZoom(viewport, fit.scale);
-  viewport.animate({
+  animateViewport(viewport, {
     position: { x: fit.x, y: fit.y },
     scale: fit.scale,
     time: 400,

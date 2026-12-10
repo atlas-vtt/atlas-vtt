@@ -12,8 +12,8 @@ import { filesOfRows, type LibraryRow } from './rowModel';
 import type { LibraryActions } from './useLibraryActions';
 import { SOUND_KEYS } from '../useSoundKeys';
 
-/** Play says what it plays: the whole root, what the tags leave, or the search's music. */
-const PLAY_WORDS = { all: 'audio.library.playAll', tagged: 'audio.library.playTagged', results: 'audio.library.playResults' } as const;
+/** Play says what it plays: the whole root, what the tags leave, what no tag is on, or the search's music. */
+const PLAY_WORDS = { all: 'audio.library.playAll', tagged: 'audio.library.playTagged', untagged: 'audio.library.playUntagged', results: 'audio.library.playResults' } as const;
 
 interface LibraryHeadProps {
   library: SoundLibrary;
@@ -22,7 +22,7 @@ interface LibraryHeadProps {
   /** What the list shows: what Play takes, its music. */
   rows: readonly LibraryRow[];
   /** What narrows the list, which Play's words name. */
-  scope: 'all' | 'tagged' | 'results';
+  scope: keyof typeof PLAY_WORDS;
   query: string;
   onQuery: (query: string) => void;
   /** The shuffle the music is on: a list played here goes on as it was. */

@@ -23,4 +23,5 @@ export const view: Translation = {
   'view.playerTitle': 'Spieleransicht: {name}',
   'view.playerDefault': 'Spieleransicht',
   'view.noGraphics': 'Atlas braucht Grafikbeschleunigung, um Karten zu zeichnen. Schalte die Hardwarebeschleunigung in den allgemeinen Einstellungen von Obsidian ein oder prüfe deine Grafiktreiber.',
+  'view.noGraphicsHelp': 'Grafikprobleme beheben',
 };

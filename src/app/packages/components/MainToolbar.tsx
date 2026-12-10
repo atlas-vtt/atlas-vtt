@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect, useLayoutEffect, useRef, useMemo, forwardRef, useId } from "react"
+import { useState, useCallback, useEffect, useLayoutEffect, useRef, useMemo, forwardRef, useId } from "react"
 import { useAtlasStore, useViewStoreHook } from "src/app/react/ViewStoreContext"
 import { AnimatePresence, MotionConfig } from "framer-motion"
 import { createPortal } from "react-dom"
@@ -17,7 +17,6 @@ import { PeekButton } from "./toolbar/PeekButton"
 import { useCoarsePointer } from "../../platform/useCoarsePointer"
 import { isAtlasToolAvailable } from "../../tools/toolAvailability"
 import { availableToolbarControls, DEFAULT_TOOLBAR_ORDER, ONLINE_BAR, SIDE_BAR_IDS, type SideBarId } from "../../toolbar/toolbarCatalog"
-import { useOnlinePlayOn } from "../../react/hooks/useOnlinePlayOn"
 import { ResponsiveToolbar } from "./toolbar/ResponsiveToolbar"
 import { useToolbarHotkeys } from "./toolbar/useToolbarHotkeys"
 import { useToolbarLayout } from "./toolbar/useToolbarLayout"
@@ -28,6 +27,7 @@ import { ToolbarLiveRegion } from "./toolbar/editor/ToolbarLiveRegion"
 import { createToolbarEditStore, ToolbarEditStoreContext } from "./toolbar/editor/toolbarEditStore"
 import { useToolbarRowBridge } from "./toolbar/editor/toolbarRowBridge"
 import { useToolbarEditor } from "./toolbar/editor/useToolbarEditor"
+import { onlinePlayAvailable } from "../../account/tokenStore"
 import type { Tool } from "./toolbar/toolFaces"
 import type { ToolbarContext, ToolMenu } from "./toolbar/toolbarContext"
 import type { ResponsiveToolbarItem } from "./toolbar/toolbarTypes"
@@ -169,9 +169,8 @@ export const MainToolbar = forwardRef<HTMLDivElement, MainToolbarProps>(({ viewI
   const available = availableToolbarControls(!dm)
   const order = (dm ? layout.order : DEFAULT_TOOLBAR_ORDER).filter((id) => available.has(id))
   const items: ResponsiveToolbarItem[] = order.map((id) => ({ id, ...TOOLBAR_CONTROL_ITEMS[id](ctx) }))
-  // The GM's bars beside the toolbar; online play's only while it runs.
-  const onlinePlayOn = useOnlinePlayOn()
-  const sideBars = useMemo<readonly SideBarId[]>(() => dm ? SIDE_BAR_IDS.filter((id) => id !== ONLINE_BAR.id || onlinePlayOn) : [], [dm, onlinePlayOn])
+  // The GM's bars beside the toolbar; online play's only in an Obsidian it runs in.
+  const sideBars = useMemo<readonly SideBarId[]>(() => dm ? SIDE_BAR_IDS.filter((id) => id !== ONLINE_BAR.id || onlinePlayAvailable()) : [], [dm])
   const editor = useToolbarEditor({ access: layoutAccess, store: editStore, items, available, sideBars, hotkeyLabel, editing, stop: stopEditing })
   const hiddenIds: ReadonlySet<string> = layout.hidden
   const publishedEdit = editing ? editor.api : null

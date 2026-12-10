@@ -5,13 +5,14 @@ import { Slider } from '../../packages/components/primitives/slider';
 import { LabelTooltip } from '../../packages/components/primitives/tooltip';
 import { editEmission, withEmissionValue } from '../../lighting/lightEmissionForm';
 import { formatRange, rangeSliderScale, type RangeField } from '../../lighting/lightRanges';
+import type { EmissionFields } from '../../lighting/lightEmissionChange';
 import type { LightAnimation, LightEmission } from '../../types/lightingTypes';
 import { useColourPick, type ColourPick } from './useGestureTransactions';
 import { t } from '../../i18n';
 
 interface EmissionFieldProps {
   emission: LightEmission;
-  onChange: (next: LightEmission) => void;
+  onChange: (next: LightEmission, fields: EmissionFields) => void;
 }
 
 /** Colours lights commonly have: the kinds' own, and a few for magic. */
@@ -55,7 +56,7 @@ export function FlickerField({ emission, onChange }: EmissionFieldProps): React.
   return (
     <div className="atlas-light-popover__flicker">
       <span id={id}>{t('light.flicker')}</span>
-      <Select value={emission.animation} options={FLICKERS} labelledBy={id} onChange={(animation) => onChange({ ...emission, animation })} />
+      <Select value={emission.animation} options={FLICKERS} labelledBy={id} onChange={(animation) => onChange({ ...emission, animation }, ['animation'])} />
     </div>
   );
 }
@@ -93,7 +94,7 @@ export function RangeFields({ emission, unit, unitDistance, maxRange, onChange, 
           getValueText={(value) => `${formatRange(value)} ${unit}`.trim()}
           onPointerDown={onSliderPointerDown}
           onValueChange={([dim]) => {
-            if (dim !== undefined && dim !== emission.dim) onChange(withEmissionValue(emission, 'dim', dim, maxRange));
+            if (dim !== undefined && dim !== emission.dim) onChange(withEmissionValue(emission, 'dim', dim, maxRange), ['dim']);
           }}
         />
       </div>
@@ -115,8 +116,8 @@ export function RangeFields({ emission, unit, unitDistance, maxRange, onChange, 
         getValueText={(value) => `${formatRange(value)} ${unit}`.trim()}
         onPointerDown={onSliderPointerDown}
         onValueChange={([bright, dim]) => {
-          if (bright !== undefined && bright !== emission.bright) onChange(withEmissionValue(emission, 'bright', bright, maxRange));
-          else if (dim !== undefined && dim !== emission.dim) onChange(withEmissionValue(emission, 'dim', dim, maxRange));
+          if (bright !== undefined && bright !== emission.bright) onChange(withEmissionValue(emission, 'bright', bright, maxRange), ['bright']);
+          else if (dim !== undefined && dim !== emission.dim) onChange(withEmissionValue(emission, 'dim', dim, maxRange), ['dim']);
         }}
       />
     </div>
@@ -142,7 +143,7 @@ function RangeInput({ label, field, emission, maxRange, onChange }: RangeInputPr
     const next = editEmission(emission, field, text, maxRange);
     // Also when the range stays as it is: the field shows the range, not what was typed.
     setText(formatRange(next[field]));
-    if (next !== emission) onChange(next);
+    if (next !== emission) onChange(next, [field]);
   };
   return (
     <label className="atlas-light-popover__range" htmlFor={id}>

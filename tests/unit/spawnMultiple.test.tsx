@@ -74,7 +74,7 @@ describe('typing a spawn count', () => {
     fireEvent.click(step('−'));
     expect(onSpawnCountChange.mock.calls).toEqual([['goblin', 4], ['goblin', 2]]);
     fireEvent.click(step('Go'));
-    expect(handlers.onOpen).toHaveBeenCalledWith(goblin, 3);
+    expect(handlers.onOpen).toHaveBeenCalledWith(goblin, 3, true);
   });
 });
 

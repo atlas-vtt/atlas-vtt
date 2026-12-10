@@ -75,7 +75,7 @@ export interface AssetCrudActions extends CollectionTransferActions {
   createFolderInVault: (folderName: string) => Promise<string | null>;
   /** Whether a new folder of this name would take the place of a file or folder already there. */
   isFolderNameTaken: (folderName: string) => boolean;
-  deleteAssetFromVault: (asset: { id: string; name: string }) => Promise<boolean>;
+  deleteAssetsFromVault: (assets: readonly { id: string; name: string }[]) => Promise<boolean>;
   moveAssetsToFolder: (assetIds: string[], targetFolderId: string | null) => Promise<void>;
   handleDrop: (targetFolderId: string | null) => void;
   handleSaveAsEncounter: (tokenAssets: AnyAsset[]) => Promise<void>;
@@ -181,14 +181,19 @@ export function useAssetCrud(
     }
   };
 
-  const deleteAssetFromVault = async (asset: { id: string; name: string }): Promise<boolean> => {
-    if (!assetService) return false;
+  const deleteAssetsFromVault = async (assets: readonly { id: string; name: string }[]): Promise<boolean> => {
+    if (!assetService || assets.length === 0) return false;
     try {
-      await assetService.deleteAsset(asset.id);
+      await assetService.deleteAssets(assets.map((asset) => asset.id));
       return true;
     } catch (error) {
-      console.error('[useAssetCrud] Error deleting asset:', error);
-      showAtlasToast(t('am.deleteFailed', { name: asset.name, error: error instanceof Error ? error.message : String(error) }));
+      console.error('[useAssetCrud] Error deleting assets:', error);
+      const reason = error instanceof Error ? error.message : String(error);
+      const [first] = assets;
+      const message = assets.length === 1 && first
+        ? t('am.deleteFailed', { name: first.name, error: reason })
+        : t('am.deleteManyFailed', { count: assets.length, error: reason });
+      showAtlasToast(message);
       return false;
     }
   };
@@ -264,7 +269,7 @@ export function useAssetCrud(
     setTargetFolderName, setSettingsModalCollectionId, setIsCreateCollectionModalOpen, showCreatedCollection, setInputModalState,
     handleCreateFolder, handleCreateMap,
     handleCreateCollection, handleRefresh,
-    createFolderInVault, isFolderNameTaken, deleteAssetFromVault,
+    createFolderInVault, isFolderNameTaken, deleteAssetsFromVault,
     moveAssetsToFolder, handleDrop, handleSaveAsEncounter,
     ...transfer,
   };

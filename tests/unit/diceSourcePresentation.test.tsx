@@ -29,7 +29,7 @@ function inView(app: App, element: React.ReactElement): HTMLElement {
 }
 
 const shown = (presentation: RollSourcePresentation | null | undefined, app: App): HTMLElement[] => [
-  inView(app, <DiceToast result={result} presentation={presentation} phase="visible" onDismiss={() => undefined} useAvatar={useDiceAvatar} />),
+  inView(app, <DiceToast result={result} presentation={presentation} phase="visible" lingerMs={10000} onDismiss={() => undefined} useAvatar={useDiceAvatar} />),
   inView(app, <DiceRollHeader result={result} presentation={presentation} label="Bite" useAvatar={useDiceAvatar} />),
 ];
 

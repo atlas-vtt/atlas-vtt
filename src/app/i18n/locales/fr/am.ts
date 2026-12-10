@@ -65,6 +65,7 @@ export const am: Translation = {
   'am.menu.newSubfolder': 'Créer un sous-dossier…',
   'am.menu.unlinkStatblock': 'Délier la fiche',
   'am.deleteFailed': 'Impossible de supprimer la ressource « {name} » : {error}',
+  'am.deleteManyFailed': { one: 'Impossible de supprimer {count} élément : {error}', other: 'Impossible de supprimer {count} éléments : {error}' },
   'am.spawnedPartial': '{count} jetons sur {expected} placés depuis « {name} » (certaines images manquaient)',
   'am.spawned': { one: '{count} jeton placé depuis « {name} »', other: '{count} jetons placés depuis « {name} »' },
   'am.besidePartial': '{count} combattants sur {expected} de « {name} » ajoutés à l\'initiative (certaines images manquaient)',

@@ -23,14 +23,15 @@ const SPDX: Readonly<Record<string, string>> = {
   'generic.ts': 'AGPL-3.0-only',
   'index.ts': 'AGPL-3.0-only',
   'narrativeNpc.ts': 'AGPL-3.0-only',
+  'pathfinder2e.ts': 'AGPL-3.0-only AND LicenseRef-ORC-License',
   'percentileCreature.ts': 'AGPL-3.0-only',
   'presetParts.ts': 'AGPL-3.0-only',
 };
 
 /** Publisher marks no shipped template has a licence route for (§10.2–10.4 of the plan). */
 const UNLICENSED_MARKS = [
-  /D\s*&\s*D/i, /Dungeons\s*(&|and)\s*Dragons/i, /Pathfinder/i, /Daggerheart/i, /Shadowdark/i, /Cthulhu/i,
-  /Old[-\s]School Essentials/i, /\bOSE\b/, /Cyberpunk/i, /Wizards of the Coast/i, /Paizo/i, /Chaosium/i,
+  /D\s*&\s*D/i, /Dungeons\s*(&|and)\s*Dragons/i, /Daggerheart/i, /Shadowdark/i, /Cthulhu/i,
+  /Old[-\s]School Essentials/i, /\bOSE\b/, /Cyberpunk/i, /Wizards of the Coast/i, /Chaosium/i,
   /Darrington/i, /Necrotic Gnome/i, /Talsorian/i, /Bunkers/i,
 ];
 
@@ -38,7 +39,11 @@ const UNLICENSED_MARKS = [
 const LICENSED_MARKS: readonly (readonly [RegExp, TemplateLicence])[] = [
   [/\b5E\b/i, 'CC-BY-4.0'], [/\bSRD\b/i, 'CC-BY-4.0'], [/Cairn/i, 'CC-BY-SA-4.0'], [/Draw Steel/i, 'DS-Creator'],
   [/MCDM/i, 'DS-Creator'], [/\bFate\b/i, 'CC-BY-3.0'], [/Evil Hat/i, 'CC-BY-3.0'],
+  [/Pathfinder/i, 'ORC'], [/Paizo/i, 'ORC'],
 ];
+
+/** Marks the licence grants no trademark in: a template naming one carries a line saying whose trademark it is. */
+const TRADEMARKS: readonly (readonly [RegExp, string])[] = [[/Pathfinder/i, 'Pathfinder is a trademark of Paizo Inc.']];
 
 /** Everything a template shows or stores except its source: name, labels, headings, patterns, samples. */
 function shownText(builtIn: BuiltInTemplate): string {
@@ -72,7 +77,7 @@ describe('built-in attribution', () => {
     for (const source of sources) {
       expect(NOTICES.includes(source.attribution), `${source.system} in THIRD_PARTY_NOTICES.md`).toBe(true);
       expect(README.includes(source.attribution), `${source.system} in README.md`).toBe(true);
-      if (source.trademarkNotice) expect(NOTICES.includes(source.trademarkNotice), source.system).toBe(true);
+      if (source.trademarkNotice) expect(NOTICES.includes(source.trademarkNotice) && README.includes(source.trademarkNotice), source.system).toBe(true);
     }
   });
 
@@ -88,12 +93,15 @@ describe('built-in attribution', () => {
     for (const [mark, licence] of LICENSED_MARKS) {
       if (mark.test(text)) expect(builtIn.template.source?.licences, `${id}: ${mark.source}`).toContain(licence);
     }
+    for (const [mark, statement] of TRADEMARKS) {
+      if (mark.test(text)) expect(builtIn.template.source?.trademarkNotice, `${id}: ${mark.source}`).toContain(statement);
+    }
   });
 
   it('would notice a publisher in a label', () => {
     const [first] = BUILT_IN_TEMPLATES;
     if (!first) throw new Error('no built-ins');
-    const renamed: BuiltInTemplate = { ...first, name: 'Pathfinder creature' };
+    const renamed: BuiltInTemplate = { ...first, name: 'Shadowdark creature' };
     expect(UNLICENSED_MARKS.some((mark) => mark.test(shownText(renamed)))).toBe(true);
   });
 

@@ -65,6 +65,7 @@ export const am: Translation = {
   'am.menu.newSubfolder': 'Unterordner erstellen…',
   'am.menu.unlinkStatblock': 'Statblock-Verknüpfung lösen',
   'am.deleteFailed': 'Asset „{name}“ konnte nicht gelöscht werden: {error}',
+  'am.deleteManyFailed': { one: '{count} Element konnte nicht gelöscht werden: {error}', other: '{count} Elemente konnten nicht gelöscht werden: {error}' },
   'am.spawnedPartial': '{count} von {expected} Tokens aus „{name}“ platziert (bei einigen fehlten Bilder)',
   'am.spawned': { one: '{count} Token aus „{name}“ platziert', other: '{count} Tokens aus „{name}“ platziert' },
   'am.besidePartial': '{count} von {expected} Kampfteilnehmern aus „{name}“ zur Initiative hinzugefügt (bei einigen fehlten Bilder)',

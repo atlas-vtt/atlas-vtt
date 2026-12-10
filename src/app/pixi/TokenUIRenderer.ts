@@ -122,7 +122,7 @@ export class TokenUIRenderer {
   public measurementProvider: (() => MeasurementSettings) | null = null;
   /** The resources of the map's collection, in the order they show. */
   public resourceDefsProvider: ResourceDefsProvider = () => [];
-  /** Viewport zoom, for the constant on-screen size of a selected token's UI; none in the player view. */
+  /** Zoom of the view rendering this UI, for screen-sized parts (selected UI, condition card, height chip). */
   public zoomProvider: (() => number) | null = null;
   /** Receives every new UI scale, so the +/- controls can match the bars. */
   public onScaleChange: ((scale: number) => void) | null = null;
@@ -693,19 +693,13 @@ export class TokenUIRenderer {
 
   /** The conditions card is for looking at a token: selecting, pressing or dragging it hides the card. */
   private updateConditionCard(): void {
-    this.conditionUI.setHovered(this.showsConditionCard());
+    this.conditionUI.setHovered(this.isPlainHover && !this.isSelected && !this.isHeld);
     this.shownChanged();
   }
 
-  /** Whether the card naming the token's conditions shows: the token is looked at, not selected, pressed or dragged. */
-  public showsConditionCard(): boolean {
-    return this.isPlainHover && !this.isSelected && !this.isHeld;
-  }
-
   /**
-   * Shows the conditions card or hides it whatever this UI's own hover: the players' picture shows the card the GM's
-   * canvas shows (`UIManager.getPlayerViewLayers`), and the online page the card of the token under a player's pointer.
-   * The bars' numbers and the nameplate stay at rest, as `setHoverState` would not leave them.
+   * Shows the conditions card or hides it whatever this UI's own hover: used by an online player
+   * view to show the card of the token under a player's pointer while leaving bars and nameplate at rest.
    */
   public showConditionCard(shown: boolean): void {
     this.conditionUI.setHovered(shown);

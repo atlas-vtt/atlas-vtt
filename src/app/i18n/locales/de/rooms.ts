@@ -14,8 +14,6 @@ export const rooms: Translation = {
   'rooms.bucketRadius': 'Eimerradius',
   'rooms.bucketSensitivity': 'Kantenempfindlichkeit',
   'rooms.stabilize': 'Stabilisierung',
-  'rooms.experimental.label': 'Raum-Eimer',
-  'rooms.experimental.hint': 'Der Eimer im Räume-Modus des Lichtwerkzeugs: Klicke oder ziehe über eine gemalte Karte, und der Boden wird bis zu den gezeichneten Wänden gefunden und ausgehöhlt. Ausgeschaltet ist der Eimer verborgen.',
   'rooms.bucketFoundNothing': 'Der Eimer hat hier keinen Boden gefunden. Versuche eine andere Stelle oder eine andere Empfindlichkeit',
   'rooms.carveTip': 'Höhle einen Raum aus dem Fels. Halte Alt zum Auffüllen',
   'rooms.fillTip': 'Fülle Fels wieder auf. Halte Alt zum Aushöhlen',

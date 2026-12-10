@@ -5,10 +5,12 @@ import {
 } from '../../../src/app/gameSystems/itemRarities';
 import { parseSystemRules } from '../../../src/app/gameSystems/presetValidation';
 import { sameSystemRules, vanillaSystemSettings } from '../../../src/app/gameSystems/systemRules';
+import { tablesOfNote } from '../../../src/app/randomTables/noteTables';
+import { findNoteTables } from '../../../src/app/randomTables/tableLookup';
 import { tablesFolder } from '../../../src/app/randomTables/tablePaths';
 import {
-  readRandomTables, storedRandomTable, withMovedTableNotes, withRandomTable, withRandomTableChanged, withRestoredRandomTable,
-  withoutRandomTable,
+  readRandomTables, reindexedNoteTables, storedRandomTable, withMovedTableNotes, withRandomTable, withRandomTableChanged,
+  withReindexedNoteTables, withRestoredRandomTable, withoutRandomTable,
 } from '../../../src/app/randomTables/tableSettings';
 import { isReservedCollectionPath } from '../../../src/app/services/vault-sync/reservedPaths';
 import type { CollectionSettings } from '../../../src/app/types/collectionSettingsTypes';
@@ -105,6 +107,54 @@ describe('writing the tables of a collection', () => {
       { path: 'Stay.md', index: 0, kind: 'text' },
     ]);
     expect(withMovedTableNotes(settings, () => null)).toBeNull();
+  });
+
+  it('reindexes shifted, reordered and pruned note tables without colliding or losing settings', () => {
+    const note = (headings: string[]): ReturnType<typeof tablesOfNote> =>
+      tablesOfNote(headings.map((h) => `## ${h}\n\n| d4 | Result |\n| --- | --- |\n| 1-4 | X |\n`).join('\n'), 'Brew');
+    const encounters = { path: RUMOURS.path, table: 'Encounters', index: 0, kind: 'text', label: 'Tunnel', noRepeats: true, future: 1 };
+    const rumours = { ...RUMOURS, index: 1 };
+    const other = { path: 'Stay.md', index: 0, kind: 'text' };
+
+    // Insert above both existing tables: indices shift 0->1 and 1->2, all fields stay.
+    const inserted = reindexedNoteTables(stored([encounters, rumours, other]), RUMOURS.path, note(['Weather', 'Encounters', 'Rumours']));
+    expect(inserted?.randomTables).toEqual([
+      { ...encounters, index: 1 },
+      { ...rumours, index: 2 },
+      other,
+    ]);
+    expect(Object.fromEntries(inserted?.movedIds ?? [])).toEqual({
+      'Adventures/Brew.md#0': 'Adventures/Brew.md#1',
+      'Adventures/Brew.md#1': 'Adventures/Brew.md#2',
+    });
+
+    // Already aligned or tooLarge returns null.
+    expect(withReindexedNoteTables(stored(inserted?.randomTables), RUMOURS.path, note(['Weather', 'Encounters', 'Rumours']))).toBeNull();
+    expect(withReindexedNoteTables(stored([encounters, rumours]), RUMOURS.path, { tables: [], tooLarge: true, moreTables: false })).toBeNull();
+
+    // Swapping two tables updates both simultaneously without collision.
+    const swapped = reindexedNoteTables(stored([encounters, rumours]), RUMOURS.path, note(['Rumours', 'Encounters']));
+    expect(swapped?.randomTables).toEqual([
+      { ...encounters, index: 1 },
+      { ...rumours, index: 0 },
+    ]);
+    expect(Object.fromEntries(swapped?.movedIds ?? [])).toEqual({
+      'Adventures/Brew.md#0': 'Adventures/Brew.md#1',
+      'Adventures/Brew.md#1': 'Adventures/Brew.md#0',
+    });
+
+    // Deleting an imported top table moves it out of the way so the shifted table keeps index 0 uniquely.
+    const prunedTables = note(['Rumours']);
+    const pruned = withReindexedNoteTables(stored([encounters, rumours]), RUMOURS.path, prunedTables)!;
+    const read = readRandomTables(stored(pruned));
+    expect(read).toHaveLength(2);
+    expect(read[1]).toEqual({ ...rumours, index: 0 });
+    expect(read[0]!.index).not.toBe(0);
+    expect(findNoteTables(read, { kind: 'read', tables: prunedTables }).map((entry) => entry.status)).toEqual(['table-missing', 'found']);
+
+    // Unknown-kind entries from a newer Atlas stay untouched and never collide.
+    const newer = { path: RUMOURS.path, index: 0, kind: 'npcs' };
+    expect(withReindexedNoteTables(stored([newer, rumours]), RUMOURS.path, prunedTables)).toBeNull();
   });
 });
 

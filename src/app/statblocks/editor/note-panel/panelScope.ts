@@ -13,6 +13,7 @@ import { OWNER_ATTRIBUTE } from '../interaction/chrome';
 import type { InlineMark } from '../markdown-typing/markdownMarks';
 import { toggleMarkIn } from '../markdown-typing/markIn';
 import { t } from '../../../i18n';
+import { isElement } from '../../../utils/guards';
 
 export interface PanelScopeHost {
   /** The panel's element; null while hidden. */
@@ -27,11 +28,10 @@ export interface PanelScopeHost {
 
 /** Whether `node` lies in the panel, or in a menu the panel's surface opened. */
 export function ownedBy(host: HTMLElement, node: EventTarget | null): boolean {
-  const element = node as Partial<Element> | null;
-  if (typeof element?.closest !== 'function') return false;
-  if (host.contains(element as Element)) return true;
+  if (!isElement(node)) return false;
+  if (host.contains(node)) return true;
   const surface = host.querySelector('[data-atlas-surface]')?.getAttribute('data-atlas-surface');
-  const owner = element.closest(`[${OWNER_ATTRIBUTE}]`)?.getAttribute(OWNER_ATTRIBUTE);
+  const owner = node.closest(`[${OWNER_ATTRIBUTE}]`)?.getAttribute(OWNER_ATTRIBUTE);
   return surface !== undefined && surface !== null && owner === surface;
 }
 

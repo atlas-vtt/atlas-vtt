@@ -2,13 +2,13 @@ import { normalizePath, type App, type TFile } from 'obsidian';
 import { getFantasyStatblocksApi, type FantasyStatblocksCreature } from './FantasyStatblocksService';
 import { statblockDisplayName } from '../creatures/statblockRating';
 import { boundedList } from '../creatures/statblockValues';
-import type { TokenAsset } from './AssetService';
+import type { CollectionMetadata, TokenAsset } from './AssetService';
 import type { BestiaryLookup } from '../creatures/linkedCreature';
 import { tokenSizeFromStatblock } from '../pixi/token-renderer/tokenSizing';
 import { statblockSourceOf } from '../statblocks/notes/statblockSource';
 import { readStatblock } from '../statblocks/resolve/readStatblock';
 import { STATBLOCK_IMAGE_KEYS, type StatblockImageKey } from './statblockImageKeys';
-import { t } from '../i18n';
+import { formatList, t } from '../i18n';
 import { isVaultImage } from '../utils/vaultImage';
 import { takesExtension } from '../utils/assetFormats';
 import { statblockImageFile } from '../statblocks/render/shared/statblockImage';
@@ -24,6 +24,8 @@ export interface StatblockImportCandidate {
   showRing?: boolean;
   /** Default token footprint read from the creature's size, when it names one. */
   size?: number;
+  /** Other collections that already hold a token linked to this note (the destination does not). */
+  otherCollections?: readonly string[];
 }
 
 /** Fantasy Statblocks hands out bestiary creatures with links encoded as `<STATBLOCK-WIKI-LINK>path|alias<STATBLOCK-WIKI-LINK>`. */
@@ -81,12 +83,34 @@ export function requireResolvedBestiary(): FantasyStatblocksCreature[] {
 export interface StatblockLookup {
   creatures: ReadonlyMap<string, FantasyStatblocksCreature>;
   tokens: ReadonlyMap<string, readonly TokenAsset[]>;
+  /** Destination collection id when scanning or importing into a specific collection. */
+  collection?: string;
+  /** Display name of each collection (keyed by lowercased collection id). */
+  collectionNames?: ReadonlyMap<string, string>;
   /** The same entries as the resolver reads them. */
   bestiary: BestiaryLookup;
 }
 
+export interface StatblockLookupOptions {
+  collection?: string;
+  collections?: readonly Pick<CollectionMetadata, 'id' | 'name'>[];
+}
+
+function sameCollection(a: string, b: string): boolean {
+  return a.toLowerCase() === b.toLowerCase();
+}
+
+function collectionNamesOf(tokens: readonly TokenAsset[], names?: ReadonlyMap<string, string>): string[] {
+  return [...new Set(tokens.map((token) => names?.get(token.collection.toLowerCase()) ?? token.collection))]
+    .sort((a, b) => a.localeCompare(b));
+}
+
 /** Built once per scan: looking notes up in the bestiary one by one grows with notes × creatures. */
-export function statblockLookup(assets: readonly TokenAsset[], bestiary: readonly FantasyStatblocksCreature[]): StatblockLookup {
+export function statblockLookup(
+  assets: readonly TokenAsset[],
+  bestiary: readonly FantasyStatblocksCreature[],
+  options?: StatblockLookupOptions,
+): StatblockLookup {
   const creatures = new Map<string, FantasyStatblocksCreature>();
   for (const creature of bestiary) {
     const path = creature.path && normalizePath(creature.path);
@@ -98,7 +122,16 @@ export function statblockLookup(assets: readonly TokenAsset[], bestiary: readonl
     const path = normalizePath(asset.statblockPath);
     tokens.set(path, [...(tokens.get(path) ?? []), asset]);
   }
-  return { creatures, tokens, bestiary: { api: getFantasyStatblocksApi(), byPath: creatures } };
+  const collectionNames = options?.collections
+    ? new Map(options.collections.map((entry) => [entry.id.toLowerCase(), entry.name]))
+    : undefined;
+  return {
+    creatures,
+    tokens,
+    ...(options?.collection !== undefined && { collection: options.collection }),
+    ...(collectionNames && { collectionNames }),
+    bestiary: { api: getFantasyStatblocksApi(), byPath: creatures },
+  };
 }
 
 /**
@@ -112,8 +145,10 @@ export async function statblockImportCandidate(app: App, file: TFile, lookup: St
   const statblock = await readStatblock(app, path, lookup.bestiary);
   const name = (statblock && statblockDisplayName(statblock.fields, statblock.meanings)) || file.basename;
   const row = { path, name, layoutName: statblock?.lookName ?? t('sbImport.unspecified') };
-  // A note any token links already has its token; it may have several.
-  const existing = lookup.tokens.get(path)?.[0];
+  const linked = lookup.tokens.get(path) ?? [];
+  const existing = lookup.collection !== undefined
+    ? linked.find((token) => sameCollection(token.collection, lookup.collection!))
+    : linked[0];
   if (existing) return { ...row, status: 'imported', detail: t('sbCandidate.imported'), imagePath: existing.imagePath, showRing: existing.showRing !== false };
   if (!statblock) return { ...row, status: 'conflict', detail: t('sbCandidate.unresolved') };
   const { fields, meanings } = statblock;
@@ -123,5 +158,16 @@ export async function statblockImportCandidate(app: App, file: TFile, lookup: St
   const imageFile = localTokenArt(app, image, path);
   if (!imageFile) return { ...row, status: 'missing-image', detail: t('sbCandidate.missingImage') };
   const size = tokenSizeFromStatblock(fields, meanings);
-  return { ...row, status: 'ready', detail: t('sbCandidate.ready'), imagePath: imageFile.path, ...(size !== undefined && { size }) };
+  const otherCollections = lookup.collection !== undefined ? collectionNamesOf(linked, lookup.collectionNames) : [];
+  const detail = otherCollections.length > 0
+    ? t('sbCandidate.inOtherCollection', { collections: formatList(otherCollections) })
+    : t('sbCandidate.ready');
+  return {
+    ...row,
+    status: 'ready',
+    detail,
+    imagePath: imageFile.path,
+    ...(size !== undefined && { size }),
+    ...(otherCollections.length > 0 && { otherCollections }),
+  };
 }
