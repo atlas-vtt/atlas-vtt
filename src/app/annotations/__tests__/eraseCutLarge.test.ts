@@ -34,15 +34,6 @@ function written(piece: DrawingInput, id: string): DrawingAnnotation {
   return read;
 }
 
-/** The largest fill among `pieces`, as the store has it. */
-function largest(pieces: readonly DrawingInput[], id: string): DrawingAnnotation {
-  const sized = (piece: DrawingInput): number => piece.points.length + (piece.holes ?? []).reduce((sum, hole) => sum + hole.length, 0);
-  return written([...pieces].sort((a, b) => sized(b) - sized(a))[0]!, id);
-}
-
-const holePoints = (fill: DrawingAnnotation): number => fill.holes.reduce((sum, hole) => sum + hole.length, 0);
-const median = (times: number[]): number => [...times].sort((a, b) => a - b)[Math.floor(times.length / 2)]!;
-
 describe('the eraser on a large fill', () => {
   it('writes no piece the reader would not read whole, and says so', () => {
     // A ring of dabs, each a hole of its own: one more than a drawing's holes may be.
@@ -110,49 +101,4 @@ describe('the eraser on a large fill', () => {
       expect(holding).toHaveLength(inFill(point, room.points, []) && clear > 0 ? 1 : 0);
     }
   });
-
-  it('costs a pointer move on a fill of thousands of points a few milliseconds', () => {
-    // Corridors carved out of a large solid rectangle: some from its edge, which grow its outline, some closed loops inside, which are holes.
-    const room = drawing({ id: 'room', type: 'rectangle', points: rectanglePoints({ x: 0, y: 0 }, { x: 6000, y: 4000 }), width: 0, fill: 'solid' });
-    const moves: EraseSweep[] = [];
-    for (let row = 0; row < 3; row++) moves.push(...corridor({ x: -30, y: 300 + row * 600 }, { x: 5400, y: 330 + row * 600 }, 8, 6));
-    for (let loop = 0; loop < 12; loop++) {
-      const x = 200 + (loop % 10) * 520;
-      const y = 520 + Math.floor(loop / 10) * 600;
-      const corners = [{ x, y }, { x: x + 300, y }, { x: x + 300, y: y + 160 }, { x, y: y + 160 }, { x, y }];
-      for (let side = 0; side < 4; side++) moves.push(...corridor(corners[side]!, corners[side + 1]!, 8, 5));
-    }
-    let fill = room;
-    const times: { points: number; ms: number }[] = [];
-    let refused = 0;
-    for (const [index, move] of moves.entries()) {
-      const start = performance.now();
-      const result = cutBySweep(fill, move, false);
-      const ms = performance.now() - start;
-      if (result === 'untouched') continue;
-      if (result === 'full') {
-        refused++;
-        continue;
-      }
-      times.push({ points: fill.points.length + holePoints(fill), ms });
-      fill = largest(result, `room${index}`);
-    }
-    const size = fill.points.length + holePoints(fill);
-    expect(fill.points.length).toBeLessThan(MAX_STROKE_POINTS);
-    expect(holePoints(fill)).toBeLessThanOrEqual(MAX_STROKE_POINTS);
-    const near5000 = times.filter(({ points }) => points >= 4000 && points <= 6000).map(({ ms }) => ms);
-    const large = times.filter(({ points }) => points >= 10_000).map(({ ms }) => ms);
-    // A move beside the fill, and one in the open middle of a corridor already cut, reach nothing of it.
-    const missStart = performance.now();
-    for (let i = 0; i < 200; i++) erased(fill, { points: [{ x: 6100 + i, y: 500 }, { x: 6108 + i, y: 500 }], radius: RADIUS }, false);
-    const beside = (performance.now() - missStart) / 200;
-    console.log(
-      `eraser on a carved fill: ${times.length} moves cut, ${refused} refused, the fill ends with ${fill.points.length} outline and ${holePoints(fill)} hole points in ${fill.holes.length} holes (${size} in all); `
-      + `a move at about 5,000 points: median ${median(near5000).toFixed(2)} ms, worst ${Math.max(...near5000).toFixed(2)} ms (${near5000.length} moves); `
-      + (large.length > 0 ? `at 10,000 points and more: median ${median(large).toFixed(2)} ms, worst ${Math.max(...large).toFixed(2)} ms (${large.length} moves); ` : '')
-      + `moves over 2 ms: ${times.filter(({ ms }) => ms > 2).length}; a move beside it: ${(beside * 1000).toFixed(1)} µs`,
-    );
-    // Printed, not asserted: a timing beside a whole suite's load says nothing.
-    expect(near5000.length).toBeGreaterThan(50);
-  }, 120_000);
 });

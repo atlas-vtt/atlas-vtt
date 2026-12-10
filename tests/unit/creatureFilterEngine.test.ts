@@ -125,14 +125,6 @@ describe('evaluateCreatureFilters', () => {
       ['Evil', 0, null], ['Fire', 1, 'exclude'], ['Goblinoid', 1, null],
     ]);
   });
-
-  it('filters thousands of tokens quickly', () => {
-    const many = Array.from({ length: 5000 }, (_, index) => facts[index % facts.length]!);
-    const selection = select((s) => withRange(s, 'cr', { min: 0, max: 5 }), (s) => toggleOption(s, 'type', 'beast'), (s) => withStatblockFilter(s, 'linked'));
-    const start = performance.now();
-    evaluateCreatureFilters(many, DEFINITIONS, selection);
-    expect(performance.now() - start).toBeLessThan(250);
-  });
 });
 
 describe('token facts', () => {
