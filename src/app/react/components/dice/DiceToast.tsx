@@ -9,6 +9,7 @@ import { rollLine } from '../../../tools/diceLabels';
 import { listsDice, RolledDiceLine } from './RolledDiceLine';
 import { DiceDetails } from './DiceDetails';
 import { RollAudienceMark } from './RollAudienceMark';
+import { CheckLine } from './CheckLine';
 import { critText, rollName, shownFormula, withSide } from '../dice3d/diceRollText';
 import { RollDigits } from '../dice3d/RollDigits';
 import { ROLL_LINGER_MS, useLingerTimer } from '../dice3d/useLingerTimer';
@@ -89,6 +90,7 @@ export function DiceToast({ result, presentation, audience, phase, onDismiss, us
               <RollAudienceMark audience={audience} />
             </span>
             {listsDice(result) && <RolledDiceLine result={result} className="atlas-dice-toast__dice" />}
+            <CheckLine check={result.check} />
             {critLabel && <span className={cn('atlas-roll-crit', `atlas-roll-crit--${crit}`)}>{critLabel}</span>}
           </div>
         </div>

@@ -131,6 +131,7 @@ export const BOUNDARIES = {
       "src/app/react/components/dice/DiceToast.tsx",
       "src/app/react/components/dice/DiceDetails.tsx",
       "src/app/react/components/dice/RolledDiceLine.tsx",
+      "src/app/react/components/dice/CheckLine.tsx",
       "src/app/react/components/dice/diceSourcePresentation.ts",
       "src/app/react/components/dice/RollAudienceMark.tsx",
       "src/app/react/hooks/useElementHeight.ts",

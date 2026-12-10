@@ -1,4 +1,4 @@
-import { PERCENTILE_DICE_SET_ID } from '../builtInDiceSets';
+import { PERCENTILE_CHECK_DICE_SET_ID } from '../builtInDiceSets';
 import type { SystemPreset } from '../../types/systemPresetTypes';
 import { HP_RESOURCE } from '../../resources/resourceDefinitions';
 import { builtInPresetId, conditionsOf } from './presetHelpers';
@@ -30,9 +30,9 @@ export const CALL_OF_CTHULHU: SystemPreset = {
       countPerTurn: true,
       speed: 8,
     },
-    // Percentile skill rolls: 01 is a critical success, 100 a fumble.
+    // Percentile skill rolls: the skill is the target, 01 is a critical success, 100 a fumble.
     dice: { defaultRoll: '1d100', crit: 'roll-under' },
-    diceSetId: PERCENTILE_DICE_SET_ID,
+    diceSetId: PERCENTILE_CHECK_DICE_SET_ID,
     conditions: conditionsOf('coc7e', [
       { name: 'Major Wound', color: '#dc2626', icon: 'bleeding-wound' },
       { name: 'Dying', color: '#7f1d1d', icon: 'heartbeat' },

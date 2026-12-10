@@ -36,6 +36,7 @@ export const statblock = {
   "statblock.playersHidden": "Nascosto",
   "statblock.playersRead": "Può vedere",
   "statblock.rollAsBonus": "Tira come bonus",
+  "statblock.rollAsBonusTarget": "Con un set di dadi che verifica i tiri sotto soglia, il numero è il bersaglio che il tiro deve eguagliare o non superare.",
   "statblock.deletedUndo": "{what} eliminato. Premi {keys} per annullare.",
   "statblock.removedUndo": "{what} rimosso. Premi {keys} per annullare.",
 } satisfies Translation;

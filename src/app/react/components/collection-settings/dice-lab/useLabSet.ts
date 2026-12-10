@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { parseExplodeRule } from '../../../../gameSystems/diceRules';
-import { parseAdvantageRule } from '../../../../gameSystems/diceSetValidation';
+import { parseAdvantageRule, parseCheckRule } from '../../../../gameSystems/diceSetValidation';
 import type { DiceSetChanges, DiceSetService } from '../../../../services/diceSets/DiceSetService';
 import type { CritRule, ExplodeRule } from '../../../../types/diceRulesTypes';
-import type { AdvantageRule, AdvantageSide, DiceSet, RollingDice } from '../../../../types/diceSetTypes';
+import type { AdvantageRule, AdvantageSide, DiceSet, RollingDice, RollUnderCheck } from '../../../../types/diceSetTypes';
 import { diceLimit, diceOfGroups, groupsOfDice, type LabDie } from './labDice';
 
 /** The set open in the lab, as it is being changed. */
@@ -15,6 +15,8 @@ export interface LabDraft {
   /** As edited: a number or a die's name may be half typed. */
   advantage?: AdvantageRule | undefined;
   disadvantage?: AdvantageRule | undefined;
+  /** As edited: a number may be half typed. */
+  check?: RollUnderCheck | undefined;
 }
 
 const SIDES: readonly AdvantageSide[] = ['advantage', 'disadvantage'];
@@ -22,6 +24,13 @@ const SIDES: readonly AdvantageSide[] = ['advantage', 'disadvantage'];
 /** The rule of a side as it is saved (a die's name trimmed); null where it cannot be yet, undefined for none. */
 function savedRule(rule: AdvantageRule | undefined): AdvantageRule | null | undefined {
   return rule === undefined ? undefined : parseAdvantageRule(rule);
+}
+
+/** The check as it is saved; null where an option cannot be yet (a number half typed), undefined for none. */
+function savedCheck(check: RollUnderCheck | undefined): RollUnderCheck | null | undefined {
+  if (check === undefined) return undefined;
+  const read = parseCheckRule(check);
+  return read && !read.unread ? read.check : null;
 }
 
 /** The rules of both sides as a set is made with them. */
@@ -52,6 +61,7 @@ function draftOf(set: DiceSet | null, start: NewSetStart): LabDraft {
     ...(set.explode && { explode: set.explode }),
     ...(set.advantage && { advantage: set.advantage }),
     ...(set.disadvantage && { disadvantage: set.disadvantage }),
+    ...(set.check && { check: set.check }),
   };
 }
 
@@ -62,6 +72,7 @@ export interface Writable {
   explode: boolean;
   advantage: boolean;
   disadvantage: boolean;
+  check: boolean;
 }
 
 export function writable(draft: LabDraft, nameError: string | null): Writable {
@@ -71,6 +82,7 @@ export function writable(draft: LabDraft, nameError: string | null): Writable {
     explode: draft.explode === undefined || parseExplodeRule(draft.explode) !== null,
     advantage: savedRule(draft.advantage) !== null,
     disadvantage: savedRule(draft.disadvantage) !== null,
+    check: savedCheck(draft.check) !== null,
   };
 }
 
@@ -86,6 +98,8 @@ function changesOf(draft: LabDraft, set: DiceSet, can: Writable): DiceSetChanges
     const rule = savedRule(draft[side]) ?? undefined;
     if (can[side] && JSON.stringify(rule) !== JSON.stringify(set[side])) changes[side] = rule;
   }
+  const check = savedCheck(draft.check) ?? undefined;
+  if (can.check && JSON.stringify(check) !== JSON.stringify(set.check)) changes.check = check;
   return Object.keys(changes).length > 0 ? changes : null;
 }
 
@@ -123,12 +137,14 @@ export function useLabSet(service: DiceSetService | null, set: DiceSet | null, s
     const can = writable(next, nameErrorOf(next.name));
     if (target.current === null) {
       // A new set is made whole: with its name, its first dice and its rules.
-      if (!can.name || !can.dice || !can.explode || !can.advantage || !can.disadvantage) return;
+      if (!can.name || !can.dice || !can.explode || !can.advantage || !can.disadvantage || !can.check) return;
+      const check = savedCheck(next.check);
       const created = service.create(next.name, {
         dice: groupsOfDice(next.dice),
         crit: next.crit,
         ...(next.explode && { explode: next.explode }),
         ...advantageRules(next),
+        ...(check && { check }),
       });
       target.current = created.id;
       onCreated(created);

@@ -11,6 +11,7 @@ import { t } from '../../../i18n';
 import { useRollLanded } from '../../../dice3d/rollsInFlight';
 import { withoutConstantLabels } from '../../../tools/namedModifiers';
 import { rollName } from '../dice3d/diceRollText';
+import { CheckLine } from '../dice/CheckLine';
 
 interface DiceRollEntryProps {
   result: DiceRollResult;
@@ -99,6 +100,8 @@ export function DiceRollEntry({ result, isNew, onRepeat }: DiceRollEntryProps): 
           <span className="dice-log-entry__eq">=</span>
           <span className="dice-log-entry__total">{landed ? result.total : '…'}</span>
         </div>
+
+        {landed && <CheckLine check={result.check} />}
 
         {/* Footer: callout + reroll on same row */}
         <div className="dice-log-entry__footer">

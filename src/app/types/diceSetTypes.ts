@@ -51,7 +51,53 @@ export interface RollingDice {
   advantage?: AdvantageRule;
   /** Unset: the set rolls no differently with disadvantage. */
   disadvantage?: AdvantageRule;
+  /** Unset: a bare bonus rolled with the set is added to its dice. */
+  check?: RollUnderCheck;
 }
+
+/** A set that checks: a bare bonus rolled with it is the target to roll at or under, not a bonus. */
+export interface RollUnderCheck {
+  kind: 'roll-under';
+  /** How well it went; unset: pass or fail alone. */
+  degree?: CheckDegree;
+  /** Faces 1..autoPass always pass. Unset: none. */
+  autoPass?: number;
+  /** Faces autoFail..top always fail. Unset: none. */
+  autoFail?: number;
+  /** Doubles on the set's one d100 (11, 22 … 99): a critical on a pass, a critical failure on a fail. */
+  doubles?: true;
+  /** With `doubles`: a failing double is a critical failure only when it is over the target. */
+  fumbleOnlyOver?: true;
+  /** With `doubles`: a face of 100, read as 00, is a double too. Unset: it is not. */
+  doubleZero?: true;
+  /** With `autoPass`: at a target of 0 or less, the face equal to `autoPass` is a critical success. */
+  lowTargetCrit?: true;
+  /** Rolling the target exactly is a critical, where it passes. */
+  exact?: true;
+  /** A failing roll of `from` or more is a critical failure where the target is under `below` (Call of Cthulhu: 50, 96). */
+  fumble?: { below: number; from: number };
+}
+
+/** A named band of a `bands` degree: passed at or under the target ÷ `divisor`, rounded down. */
+export interface CheckBand {
+  name: string;
+  divisor: number;
+}
+
+export type CheckDegree =
+  /** Call of Cthulhu: the highest divisor whose band is met names the pass. */
+  | { kind: 'bands'; bands: readonly CheckBand[] }
+  /**
+   * Target tens − roll tens, signed, on passes and fails. `autoLevels`: an
+   * automatic pass scores at least +1 and an automatic failure at most −1.
+   */
+  | { kind: 'tens-difference'; autoLevels?: true }
+  /**
+   * The roll's own tens digit, on a pass only. `least`: the fewest levels a
+   * pass gets. `critLevels`: added on a critical success.
+   * `overflow`: at a target over 100, a pass gains ⌊(target − 100) / 10⌋ more levels, at least 1.
+   */
+  | { kind: 'roll-tens'; least?: number; critLevels?: number; overflow?: true };
 
 export interface DiceSet extends RollingDice {
   /** The identity: never changes, collections and templates name it. Built-ins start with `builtin:`. */

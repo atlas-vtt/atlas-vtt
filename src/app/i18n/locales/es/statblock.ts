@@ -32,6 +32,7 @@ export const statblock: Translation = {
   'statblock.playersRead': 'Pueden ver',
   'statblock.pluginMissing': 'Instala y activa el plugin Fantasy Statblocks para previsualizar bloques de estadísticas.',
   'statblock.rollAsBonus': 'Tirar como bonificador',
+  'statblock.rollAsBonusTarget': 'Con un juego de dados que comprueba tiradas por debajo, el número es el objetivo que la tirada debe igualar o no superar.',
   'statblock.spellcasting': 'Lanzamiento de conjuros',
   'statblock.traitDescription': 'descripción del rasgo',
   'statblock.traitName': 'nombre del rasgo',

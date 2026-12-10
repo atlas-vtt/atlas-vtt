@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { cn } from 'src/utils/cn';
 import { useKeepInView } from '../../../packages/components/primitives/useKeepInView';
 import { DiceTool } from '../../../tools/DiceTool';
+import { repeatFormula } from '../../../tools/rollUnderCheck';
 import { DiceTray } from './DiceTray';
 import { DicePresetsPanel } from './DicePresetsPanel';
 import { useSavedRolls } from './useSavedRolls';
@@ -13,6 +14,7 @@ import { statusMessage } from './diceTrayStatus';
 import type { TrayAdvantage } from './diceTrayStatus';
 import { advantageSidesFor, ruledSides } from '../../../tools/diceAdvantage';
 import { setRollText } from '../../../gameSystems/diceSets';
+import { findDiceSet } from '../../../gameSystems/diceSetResolution';
 import { canRunMapHotkeys } from '../../../keyboard/mapHotkeys';
 import { useAtlasUI } from '../../root/AtlasUIContext';
 import { useShareRolls } from '../../hooks/useShareRolls';
@@ -50,6 +52,7 @@ export function DiceDropdownMenu({ diceTool, isOpen, onToggle, triggerRef }: Dic
   const shareRolls = useShareRolls();
   // Read as the tray opens: it unmounts when closed, so a set changed meanwhile is read anew.
   const advantage = isOpen ? trayAdvantage(diceTool) : undefined;
+  const rolling = isOpen ? diceTool.rollingDice() : undefined;
   const saved = useSavedRolls(diceTool);
   const { shelf, change } = saved;
   const [presetsOpen, setPresetsOpen] = useState<boolean>(() => app?.loadLocalStorage?.(PRESETS_OPEN_KEY) === true);
@@ -130,7 +133,9 @@ export function DiceDropdownMenu({ diceTool, isOpen, onToggle, triggerRef }: Dic
           check={(formula, side) => diceTool.checkRoll(formula, side ? { advantage: side } : undefined)}
           onRoll={({ formula, advantage: side }) => diceTool.rollDice(formula, undefined, undefined, side ? { advantage: side } : undefined) !== null}
           history={history}
-          onRepeat={(entry) => diceTool.rollDice(entry.formula, entry.source, undefined, entry.advantage ? { advantage: entry.advantage } : undefined) !== null}
+          onRepeat={(entry) => diceTool.rollDice(repeatFormula(entry), entry.source, undefined, {
+            set: findDiceSet(saved.sets, entry.diceSet?.id), advantage: entry.advantage,
+          }) !== null}
           historyOpen={historyOpen}
           onHistoryOpen={(open) => {
             setHistoryOpen(open);
@@ -139,6 +144,7 @@ export function DiceDropdownMenu({ diceTool, isOpen, onToggle, triggerRef }: Dic
           onClose={onToggle}
           mapKeys={(event) => canRunMapHotkeys(event, viewId)}
           advantage={advantage}
+          rolling={rolling}
           shelf={shelf}
           onShelfChange={change ?? undefined}
           onFormula={setTrayFormula}

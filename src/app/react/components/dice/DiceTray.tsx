@@ -2,7 +2,7 @@ import React, { useId, useRef, useState } from 'react';
 import { cn } from '../../../../utils/cn';
 import { emptyTrayMemory, type DiceTrayMemory, type TrayRoll } from '../../../tools/diceTrayMemory';
 import type { DicePreset, DiceRowSlot } from '../../../types/dicePresetTypes';
-import type { AdvantageSide } from '../../../types/diceSetTypes';
+import type { AdvantageSide, RollingDice } from '../../../types/diceSetTypes';
 import type { DiceRollResult } from '../../../types/diceTypes';
 import { DiceTrayAdvantage, SIDE_KEYS } from './DiceTrayAdvantage';
 import { DiceTrayDice } from './DiceTrayDice';
@@ -53,6 +53,8 @@ interface DiceTrayProps {
   shareRolls?: ShareRolls | undefined;
   /** Left out where the set has no rule for either side. */
   advantage?: TrayAdvantage | undefined;
+  /** The collection's dice and check rules, used to read a target from the tray's formula. */
+  rolling?: RollingDice | undefined;
   /** The collection's saved rolls and dice row (`diceShelf.ts`); left out, the seven standard dice. */
   shelf?: DiceShelf | undefined;
   /** Writes a change of the row; left out where it cannot change (a scene in no collection): no edit mode then. */
@@ -76,7 +78,7 @@ interface DiceTrayProps {
  */
 export function DiceTray({
   memory, onRemember, check, onRoll, history, onRepeat, historyOpen, onHistoryOpen, onClose, mapKeys, shareRolls, advantage,
-  shelf, onShelfChange, onFormula, onRollPreset, presetsPanel,
+  rolling, shelf, onShelfChange, onFormula, onRollPreset, presetsPanel,
 }: DiceTrayProps): React.ReactElement {
   const row = shelf?.row ?? STANDARD_ROW;
   const presets = shelf?.presets ?? [];
@@ -114,7 +116,7 @@ export function DiceTray({
   const { formula, side } = held;
   // The row's dice count only their own: the dice of a saved roll in the tray belong to that roll.
   const counts = rowDiceCounts(formula, presets);
-  const status = trayStatus(formula, side, advantage, check);
+  const status = trayStatus(formula, side, advantage, check, rolling);
   const moot = advantageMoot(formula, advantage);
   const message = statusMessage(status, counts);
   const spokenMessage = useSpokenOnce(message, ANNOUNCE_REST_MS);
@@ -135,7 +137,7 @@ export function DiceTray({
   /** Rolls what the tray holds; an empty tray rolls its newest recent roll again. */
   const throwDice = (): boolean => {
     if (again) return rollAgain(again);
-    if (status.kind !== 'ready' || !roll({ formula, advantage: status.advantage })) return false;
+    if (status.kind !== 'ready' || !roll({ formula: status.formula, advantage: status.advantage })) return false;
     keep(emptyTrayMemory());
     onClose();
     return true;

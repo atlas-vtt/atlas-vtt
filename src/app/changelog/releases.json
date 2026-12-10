@@ -2,6 +2,11 @@
   "version": "0.22.2-beta.0",
   "releases": [
     {
+      "version": "0.22.2-beta.0",
+      "title": "Coming in 0.22.2",
+      "markdown": "## New\n\n**New Feature: Roll-under checks**\n- Dice sets can roll checks: a statblock number such as Stealth 65 is the target for the d100\n- Modifiers you add raise or lower the target\n- Dice tray: type a target such as +65, or pick the d100 and set the modifier\n- Rolls show Success or Failure against the target, how well they went, criticals and fumbles\n- Dice Lab: set a dice set's check, with automatic passes and failures, doubles and a fumble range\n- New built-in dice set Percentile check rolls Call of Cthulhu's way, with bonus and penalty dice on the tens die\n- Percentile creature: characteristics and skills can be clicked to roll\n\n## Important changes\n\n- Call of Cthulhu collections made before dice sets now roll checks; ones that picked d100 roll-under keep it"
+    },
+    {
       "version": "0.22.1",
       "date": "2026-12-03",
       "title": "Maintenance release",
