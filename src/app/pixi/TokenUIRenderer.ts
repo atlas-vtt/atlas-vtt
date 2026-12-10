@@ -696,6 +696,15 @@ export class TokenUIRenderer {
     this.conditionUI.setHovered(this.isPlainHover && !this.isSelected && !this.isHeld);
     this.shownChanged();
   }
+
+  /**
+   * Shows the conditions card or hides it whatever this UI's own hover: used by an online player
+   * view to show the card of the token under a player's pointer while leaving bars and nameplate at rest.
+   */
+  public showConditionCard(shown: boolean): void {
+    this.conditionUI.setHovered(shown);
+    this.shownChanged();
+  }
   
   /** Where the token lies in the pile, which this UI follows. */
   public setPilePlace(place: number): void {
