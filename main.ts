@@ -51,6 +51,7 @@ import { navigationSettingsSection } from './src/app/settings/navigationSettings
 import { diceSettingsSection } from './src/app/settings/diceSettingsSection';
 import { experimentalSettingsSection } from './src/app/settings/experimentalSettingsSection';
 import { mapsSettingsSection } from './src/app/settings/mapsSettingsSection';
+import { oneShotSettingsSections } from './src/app/settings/oneShotSettingsSections';
 import { mapImageCacheSettingsSection } from './src/app/settings/mapImageCacheSettingsSection';
 import { registerDiceLookSync } from './src/app/plugin/diceLookSync';
 import { registerLookSync } from './src/app/appearance/atlasLook';
@@ -310,6 +311,7 @@ export default class AtlasVTTPlugin extends Plugin {
       soundSettingsSection(this.settingsService, soundDirector),
       ...(isDesktopApp() ? [soundRemoteSettingsSection(soundRemote)] : []),
       mapsSettingsSection(this.settingsService),
+      ...oneShotSettingsSections(this.app),
       mapImageCacheSettingsSection(() => TesseraDecoderClient.forApp(this.app)),
       hotkeySettingsSection(this.settingsService),
       onboardingSettingsSection(this.settingsService),

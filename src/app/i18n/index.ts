@@ -10,6 +10,7 @@ const DEFAULT_LOCALE = 'en';
 const DEFAULT_PLURAL_RULES = new Intl.PluralRules(DEFAULT_LOCALE);
 
 let locale = DEFAULT_LOCALE;
+let requestedLocale = DEFAULT_LOCALE;
 let translation: Translation = en;
 let pluralRules = DEFAULT_PLURAL_RULES;
 
@@ -26,6 +27,7 @@ export function resolveLocale(language: string, translations: Translations): str
  * (`./languages`), which only it imports: everything else renders English without loading other languages.
  */
 export function setLocale(language: string, translations: Translations): void {
+  requestedLocale = language;
   locale = resolveLocale(language, translations);
   translation = translations[locale] ?? en;
   pluralRules = new Intl.PluralRules(locale);
@@ -34,6 +36,17 @@ export function setLocale(language: string, translations: Translations): void {
 /** The active language code, for `Intl` formatters that should match Atlas' texts. */
 export function getLocale(): string {
   return locale;
+}
+
+/** The host's requested locale before Atlas applies its English fallback. */
+export function getRequestedLocale(): string {
+  return requestedLocale;
+}
+
+/** Looks up a string for persisted content in the active catalogue only. */
+export function ownText(key: MessageKey): string | undefined {
+  const message = translation[key];
+  return typeof message === 'string' ? message : undefined;
 }
 
 /**

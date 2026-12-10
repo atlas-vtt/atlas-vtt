@@ -1,3 +1,6 @@
+import { movementName } from './movementName';
+import { conditionName } from './conditionName';
+import { oneShot } from './oneShot';
 import type { Translation } from '../../types';
 import { align } from './align';
 import { atlasLinks } from './atlasLinks';
@@ -133,6 +136,9 @@ import { tableTv } from './tableTv';
 import { tabletDiag } from './tabletDiag';
 
 export const ru: Translation = {
+  ...conditionName,
+  ...oneShot,
+  ...movementName,
   ...align,
   ...atlasLinks,
   ...am,

@@ -1,0 +1,16 @@
+export const oneShot = {
+  "oneShot.movement.label": "Translate built-in movement steps",
+  "oneShot.movement.question": "Translate Atlas’s default English movement steps into the current language?",
+  "oneShot.movement.summary": "Built-in steps found: {found}. Translated into {language}: {translated}.",
+  "oneShot.vault.heading": "One-shot Translation",
+  "oneShot.vault.label": "Translate all supported defaults",
+  "oneShot.vault.description": "Translate English condition and movement names in saved collections and campaigns.",
+  "oneShot.vault.question": "Translate the default conditions and movement steps in this vault into the current language?",
+  "oneShot.vault.summary": "Default names found: {found}. Translated into {language}: {translated}.",
+  "oneShot.failed": "Translation could not be saved in {count} places. Check the console for details.",
+  "oneShot.conditions.label": "Translate built-in conditions",
+  "oneShot.conditions.question": "Translate Atlas’s default English conditions into the current language?",
+  "oneShot.conditions.summary": "Built-in conditions found: {found}. Translated into {language}: {translated}.",
+  "oneShot.confirm": "Translate",
+  "oneShot.unsupported": "Atlas has no translation for the current language.",
+} as const;
