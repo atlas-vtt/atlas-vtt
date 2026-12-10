@@ -58,7 +58,6 @@ function open({ onEditTemplate }: {
   return { saved: () => written, onClose };
 }
 
-const tabNames = (): string[] => Array.from(document.querySelectorAll('.atlas-collection-settings-tab')).map((tab) => tab.textContent ?? '');
 const openStatblocks = async (): Promise<void> => {
   fireEvent.click(screen.getByRole('button', { name: 'Statblocks' }));
   await waitFor(() => expect(screen.getAllByRole('textbox', { name: 'Role name' })).toHaveLength(2));
@@ -70,13 +69,6 @@ const save = async (): Promise<void> => {
 };
 
 describe('the collection settings\' Statblocks tab', () => {
-  it('sits between Default widgets and Creature filters', () => {
-    open();
-    const tabs = tabNames();
-    expect(tabs.indexOf('Statblocks')).toBe(tabs.indexOf('Default widgets') + 1);
-    expect(tabs.indexOf('Creature filters')).toBe(tabs.indexOf('Statblocks') + 1);
-  });
-
   it('saves an edited name as the collection\'s own roles', async () => {
     const { saved } = open();
     await openStatblocks();

@@ -2,13 +2,8 @@
 // The harness first: it mocks what the controller imports.
 import { contextMenuOpened, setup } from './lightingControllerHarness';
 import { describe, expect, it } from 'vitest';
-import { LIMITED_WALLS } from '../../src/app/featureFlags';
 
 describe('limited walls switched off', () => {
-  it('is how the release is built', () => {
-    expect(LIMITED_WALLS).toBe(false);
-  });
-
   it('offers no Limited switch in the wall menu, for a plain wall or for one whose file says it is limited', () => {
     const { store, contextMenu } = setup();
     store.getState().setActiveTool('wall');

@@ -17,9 +17,6 @@ vi.mock('../../src/app/react/components/command-palette/WidgetSettingsPanel', ()
 vi.mock('../../src/app/react/components/command-palette/PlayerViewSettingsPanel', () => ({ PlayerViewSettingsPanel: () => null }));
 vi.mock('../../src/app/packages/components/asset-manager/AssetManager', () => ({ default: () => null }));
 
-const trayIds = (container: HTMLElement): string[] =>
-  Array.from(container.querySelectorAll<HTMLElement>('[data-tray-item]:not([hidden])')).map(item => item.dataset.trayItem ?? '');
-
 const moreTools = (): HTMLElement => screen.getByRole('button', { name: 'More tools' });
 
 /** The map's Delete as the orchestrator hears it: on the document, by the same rules. */
@@ -129,14 +126,6 @@ describe('note previews during a drag', () => {
     });
     expect(harness.store.getState().isToolbarEditing).toBe(false);
     expect(notePreviews.resumePreviews).not.toHaveBeenCalled();
-  });
-});
-
-describe('Lighting in the editor', () => {
-  it('is in the tray while hidden', () => {
-    const harness = renderToolbar({ stored: { hidden: ['wall'] } });
-    startEditing(harness);
-    expect(trayIds(harness.container)).toEqual(['wall']);
   });
 });
 

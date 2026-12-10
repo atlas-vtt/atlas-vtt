@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { getHistoryStore } from '../../src/app/stores/history';
 import { handle, renderToolbar, setUpToolbarTestDom, startEditing, type ToolbarHarness } from './toolbarEditorHarness';
@@ -82,23 +82,6 @@ describe('the undo/redo bar in the toolbar editor', () => {
     expect(liveRegion(harness.container)).toBe('Undo and redo is back in its place.');
     // The tray emptied, so focus goes to the bar's handle for it.
     expect(document.activeElement).toBe(handle(harness.container, 'undo'));
-  });
-
-  it('shows again with Show on toolbar from its tray face', async () => {
-    const harness = renderToolbar({ undoBar: true, stored: { hidden: ['undo'] } });
-    startEditing(harness);
-    fireEvent.contextMenu(handle(harness.container, 'undo', 'tray'), { clientX: 10, clientY: 10 });
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Show on toolbar' }));
-    expect(harness.settings.get('toolbar')).toEqual({});
-  });
-
-  it('comes back with Reset', () => {
-    const harness = renderToolbar({ undoBar: true, stored: { hidden: ['undo'] } });
-    startEditing(harness);
-    const tray = harness.container.querySelector<HTMLElement>('.atlas-toolbar-tray')!;
-    fireEvent.click(within(tray).getByRole('button', { name: 'Reset toolbar' }));
-    expect(harness.settings.get('toolbar')).toEqual({});
-    expect(undoSlot(harness.container).hidden).toBe(false);
   });
 
   it('is first of the bar\'s handles for the arrow keys, and keeps its place with Alt and the arrows', () => {

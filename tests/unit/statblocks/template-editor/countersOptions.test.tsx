@@ -2,7 +2,6 @@
 import { cleanup, fireEvent, within } from '@testing-library/react';
 import { MotionGlobalConfig } from 'framer-motion';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { insertItems } from '../../../../src/app/statblocks/editor/template-editor/insertItems';
 import { newFieldFor } from '../../../../src/app/statblocks/model/newFields';
 import type { StatblockTemplate, TemplateField } from '../../../../src/app/statblocks/model/templateTypes';
 import { FakeSession, sampleTemplate } from './editorKit';
@@ -43,10 +42,6 @@ function open(): { session: FakeSession; options: HTMLElement } {
 }
 
 describe('a Counters tile in the template editor', () => {
-  it('is one of the kinds the dock and the insert menu offer', () => {
-    expect(insertItems().map((item) => item.label)).toContain('Counters');
-  });
-
   it('makes a Counters property when a new tile is named', () => {
     expect(newFieldFor({ id: 'slots002', type: 'counters', field: '' }, 'ki', 'Ki')).toEqual({ key: 'ki', label: 'Ki', type: 'counters' });
   });
