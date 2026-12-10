@@ -309,7 +309,7 @@ export interface EntriesBlock extends BlockBase { type: 'entries'; field: FieldK
 export interface PairsBlock extends BlockBase, Rollable, AddsToRolls { type: 'pairs'; field: FieldKey; label?: string; display?: 'plain' | 'signed' }
 export interface TrackBlock extends BlockBase { type: 'track'; field: FieldKey; label?: string; resource?: string; look: 'boxes' | 'gauge'; counts: 'down' | 'up' }
 /** Rows of limited uses (spell slots per level, ki, a feature's uses per day), each a cell of pips. */
-export interface CountersBlock extends BlockBase { type: 'counters'; field: FieldKey; label?: string }
+export interface CountersBlock extends BlockBase { type: 'counters'; field: FieldKey; label?: string; tracked?: true }
 export interface ImageBlock extends BlockBase { type: 'image'; field: FieldKey; shape: 'token' | 'portrait' }
 /** `look: 'tabs'` shows each group as a tab, loose lines above the strip; unset is 'lines'. */
 export interface SpellsBlock extends BlockBase { type: 'spells'; field: FieldKey; heading?: string; look?: 'lines' | 'tabs' }

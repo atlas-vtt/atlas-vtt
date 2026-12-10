@@ -97,7 +97,7 @@ const BLOCK_PROPS: { [T in FileBlockType]: Record<OwnBlockKeys<T>, true> } = {
   entries: { field: true, heading: true, introField: true, nameStyle: true, addLabel: true },
   pairs: { field: true, label: true, display: true, rollable: true, addsToRolls: true },
   track: { field: true, label: true, resource: true, look: true, counts: true },
-  counters: { field: true, label: true },
+  counters: { field: true, label: true, tracked: true },
   image: { field: true, shape: true },
   spells: { field: true, heading: true, look: true },
   heading: { text: true, level: true },

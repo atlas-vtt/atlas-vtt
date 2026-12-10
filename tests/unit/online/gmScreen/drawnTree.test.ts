@@ -104,6 +104,13 @@ describe('a statblock drawn for a GM screen device', () => {
     ]);
   });
 
+  it('keeps the counter label class when sending a statblock to a GM screen device', () => {
+    const { nodes } = drawn('<span class="atlas-sb-counter"><span class="atlas-sb-counter__label">Ki</span></span>');
+    expect(nodes).toEqual([{ e: 'span', c: ['atlas-sb-counter'], k: [
+      { e: 'span', c: ['atlas-sb-counter__label'], k: ['Ki'] },
+    ] }]);
+  });
+
   it('numbers the rolls it sends in their order, and names each roll link a press may name by its number', () => {
     const root = document.createElement('div');
     root.innerHTML = `

@@ -36,6 +36,7 @@ describe('the classes a drawn statblock keeps', { timeout: 60_000 }, () => {
   });
 
   it('are the only classes the device\'s parser keeps, and never the scope of Atlas\'s whole interface', () => {
+    expect(new Set(STATBLOCK_STYLE_CLASSES).size).toBe(STATBLOCK_STYLE_CLASSES.length);
     const nodes = parseDrawnNodes([{ e: 'div', c: ['atlas-sb-item', 'atlas-sidekick-tab', 'modal-container', SCOPE, 'atlas-token-ring', 'Evil_1'] }]);
     expect(nodes).toEqual([{ e: 'div', c: ['atlas-sb-item', 'atlas-token-ring'] }]);
     expect(parseDrawnNodes([{ e: 'p', c: [...DRAWN_CLASSES].slice(0, 16) }])?.[0]).toEqual({ e: 'p', c: [...DRAWN_CLASSES].slice(0, 16) });

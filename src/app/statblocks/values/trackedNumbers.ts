@@ -60,6 +60,11 @@ export function trackedMax(tracked: TrackedNumber, read: (key: FieldKey) => Fiel
   return max === null || max < 1 ? null : Math.floor(max);
 }
 
+export function countedMax(tracked: TrackedNumber, read: (key: FieldKey) => FieldValue | undefined): number | null {
+  const max = numericValue(read(tracked.maxField));
+  return max === null || max < 1 ? null : Math.floor(max);
+}
+
 /**
  * A tracked number's value: the note's maximum, and the current value held (kept within it), else
  * where it starts, full when it counts down and empty when it counts up. `current` counts in its

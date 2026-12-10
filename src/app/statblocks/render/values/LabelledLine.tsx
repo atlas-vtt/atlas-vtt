@@ -14,6 +14,8 @@ interface LabelledLineProps {
   labelId?: string | undefined;
   /** The label stands in for a name not given yet (a tile just placed), in the faint text of a blank. */
   placeholder?: boolean | undefined;
+  /** An action beside the label on its line, separate from the label's name. */
+  action?: React.ReactNode;
 }
 
 /**
@@ -21,11 +23,25 @@ interface LabelledLineProps {
  * from the values are named after the label.
  */
 export function LabelledLine({
-  label, children, look = 'run-in', className, hitPoints = false, labelId, placeholder = false,
+  label, children, look = 'run-in', className, hitPoints = false, labelId, placeholder = false, action
 }: LabelledLineProps): React.JSX.Element {
   return (
     <div className={cn('atlas-sb-labelled', `atlas-sb-labelled--${look}`, className)} {...hitPointsAttribute(hitPoints)}>
-      {label && <span id={labelId} className={cn('atlas-sb-label', placeholder && 'atlas-sb-placeholder')}>{label}</span>}
+      {label &&
+        (!action ?
+          <span id={labelId} className={cn('atlas-sb-label', placeholder && 'atlas-sb-placeholder')}>
+            {label}
+          </span>
+          :
+          <div>
+            <span id={labelId} className={cn('atlas-sb-label', placeholder && 'atlas-sb-placeholder')}>
+              {label}
+            </span>
+            {" "}
+            {action}
+          </div>
+        )
+      }
       {children}
     </div>
   );

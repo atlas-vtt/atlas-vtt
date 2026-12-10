@@ -104,7 +104,7 @@ const TEMPLATE_MAX_KEY = 'templateMax';
 
 /** Whether a stored row's maximum is still the one it took from its template, so it has none of its own. */
 function takesTemplateMax(stored: FieldValue | undefined, row: CounterRow): boolean {
-  return isPlainRecord(stored) && stored[TEMPLATE_MAX_KEY] === row.max;
+  return isPlainRecord(stored) && !(stored.deleted === true && row.max === 0) && stored[TEMPLATE_MAX_KEY] === row.max;
 }
 
 /** The row with its template row's maximum as it is now, its uses within it. */
@@ -127,12 +127,27 @@ function heldRows(field: Pick<TemplateField, 'counterRows'>, value: FieldValue |
   const own = readCounterRows(value);
   if (!own || !Array.isArray(value)) return null;
   const heldByName = (preset: CounterRow): boolean => own.some((row) => sameRowName(row, preset));
+  const matched = new Map<number, number>();
+  const claimed = new Set<number>();
+  const claim = (row: number, preset: number): void => { matched.set(row, preset); claimed.add(preset); };
+  own.forEach((row, index) => {
+    const preset = presets[index];
+    if (preset && sameRowName(row, preset)) claim(index, index);
+  });
+  own.forEach((row, index) => {
+    if (matched.has(index)) return;
+    const preset = presets.findIndex((each, at) => !claimed.has(at) && sameRowName(row, each));
+    if (preset >= 0) claim(index, preset);
+  });
+  own.forEach((_row, index) => {
+    if (!matched.has(index) && presets[index] && !claimed.has(index)) claim(index, index);
+  });
   const held = own.map((row, index): HeldRow => {
-    const atPlace = presets[index];
-    const preset = presets.find((each) => sameRowName(row, each)) ?? (atPlace && !heldByName(atPlace) ? atPlace : undefined);
+    const presetIndex = matched.get(index);
+    const preset = presetIndex === undefined ? undefined : presets[presetIndex];
     return { row: preset && takesTemplateMax(value[index], row) ? atTemplateMax(row, preset) : row, preset };
   });
-  const gained = presets.filter((preset, index) => isDrawnCounter(preset) && !heldByName(preset) && held[index]?.preset !== preset);
+  const gained = presets.filter((preset, index) => isDrawnCounter(preset) && !heldByName(preset) && !claimed.has(index));
   return [...held, ...gained.map(fromTemplate)];
 }
 
@@ -159,7 +174,7 @@ function storedRow(row: CounterRow, preset: CounterRow | undefined, kept: Record
   return {
     name: row.name, max: row.max, used: row.used,
     ...(row.reset !== null && { reset: row.reset }), ...(row.regain !== null && { regain: row.regain }),
-    ...(preset?.max === row.max && { [TEMPLATE_MAX_KEY]: row.max }),
+    ...(!(kept.deleted === true && row.max === 0) && preset?.max === row.max && { [TEMPLATE_MAX_KEY]: row.max }),
     ...Object.fromEntries(rest),
   };
 }
@@ -175,6 +190,25 @@ function changedRows(field: Pick<TemplateField, 'counterRows'>, value: FieldValu
   });
 }
 
+/** Adds a note's own counter after its existing and template-derived rows. */
+export function withCounterAdded(field: Pick<TemplateField, 'counterRows'>, value: FieldValue | undefined, name: string, max: number): FieldValue | null {
+  const trimmed = name.trim();
+  if (!trimmed || !Number.isSafeInteger(max) || max < 1) return null;
+  const rows = changedRows(field, value, (row) => row);
+  return Array.isArray(rows) ? [...rows, { name: trimmed, max, used: 0 }] : null;
+}
+
+/** Removes a counter while retaining its index and preventing a preset from being added back. */
+export function withCounterRemoved(field: Pick<TemplateField, 'counterRows'>, value: FieldValue | undefined, index: number): FieldValue | null {
+  const held = heldRows(field, value);
+  const target = held?.[index];
+  if (!target || !isDrawnCounter(target.row)) return null;
+  const rows = changedRows(field, value, (row) => row);
+  if (!Array.isArray(rows)) return null;
+  rows[index] = { name: target.preset?.name ?? target.row.name, max: 0, used: 0, deleted: true };
+  return rows;
+}
+
 /** The value with row `index` at `used` uses (kept within 0 and its maximum); null where the value is no list of counters or holds no such row. */
 export function withCounterUsed(field: Pick<TemplateField, 'counterRows'>, value: FieldValue | undefined, index: number, used: number): FieldValue | null {
   const rows = shownCounterRows(field, value);
@@ -183,6 +217,22 @@ export function withCounterUsed(field: Pick<TemplateField, 'counterRows'>, value
   const next = Math.max(0, Math.min(row.max, Math.round(used)));
   if (next === row.used) return null;
   return changedRows(field, value, (each, at) => (at === index ? { ...each, used: next } : each));
+}
+
+/** Sets a row's name and maximum, clamping its spent uses to the new maximum. */
+export function withCounterDetails(field: Pick<TemplateField, 'counterRows'>, value: FieldValue | undefined, index: number, name: string, max: number): FieldValue | null {
+  const rows = shownCounterRows(field, value);
+  const row = rows?.[index];
+  if (!row || (!name.trim() && name !== row.name) || !Number.isSafeInteger(max) || max < 1) return null;
+  const trimmed = name === row.name ? row.name : name.trim();
+  if (trimmed === row.name && max === row.max) return null;
+  return changedRows(field, value, (each, at) => (at === index ? { ...each, name: trimmed, max, used: Math.min(each.used, max) } : each));
+}
+
+/** Sets a row's per-character maximum (at least one), clamping its spent uses to the new maximum. */
+export function withCounterMax(field: Pick<TemplateField, 'counterRows'>, value: FieldValue | undefined, index: number, max: number): FieldValue | null {
+  const row = shownCounterRows(field, value)?.[index];
+  return row ? withCounterDetails(field, value, index, row.name, max) : null;
 }
 
 /** A press on a row's controls: the pip at `pip` (left ones first), or − and + (`step`: the change of the uses left). */

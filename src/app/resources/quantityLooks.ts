@@ -7,7 +7,7 @@
  */
 
 import type { StatblockItem, StatblockLayout } from '../react/components/statblock/statblockTypes';
-import type { StatblockTemplate } from '../statblocks/model/templateTypes';
+import type { StatblockTemplate, TemplateField } from '../statblocks/model/templateTypes';
 import { meaningsOf, type FieldMeanings } from '../statblocks/resolve/fieldMeanings';
 import { flattenReadingOrder } from '../statblocks/model/treeQueries';
 import { isHitPointsKey, normalizedKey } from './resourceFields';
@@ -22,6 +22,8 @@ export interface QuantityLook {
   tracked?: readonly TrackedNumber[];
   /** What the native template's fields mean (`meaningsOf`), so a tracked number a resource reads under another key is that resource. */
   meanings?: FieldMeanings;
+  /** Native Counters fields shown by the template, including their preset rows. */
+  counters?: readonly Pick<TemplateField, 'key' | 'counterRows'>[];
 }
 
 /** A statblock that draws no tracks and names nothing: every quantity is a gauge under its field's name. */
@@ -74,15 +76,26 @@ export function fsQuantityLook(layout: StatblockLayout): QuantityLook {
 export function templateQuantityLook(template: StatblockTemplate): QuantityLook {
   const tracks = new Set<string>();
   const labels = new Map<string, string>();
+  const counters = new Map<string, Pick<TemplateField, 'key' | 'counterRows'>>();
+
   for (const field of template.fields) {
     if (field.type === 'scores') field.slots?.forEach((slot, index) => setOnce(labels, `${field.key}.${index}`, slot));
   }
+
   for (const block of flattenReadingOrder(template.layout.blocks)) {
+    if (block.type === 'counters' && block.tracked === true) {
+      const field = template.fields.find((each) => each.key === block.field && each.type === 'counters');
+      if (field) counters.set(field.key, field);
+      continue;
+    }
+
     if (block.type !== 'track') continue;
     setOnce(labels, block.field, block.label ?? template.fields.find((field) => field.key === block.field)?.label ?? '');
+
     if (block.look !== 'boxes') continue;
     tracks.add(quantityKey(block.field));
     if (block.resource) tracks.add(block.resource);
   }
-  return { tracks, labels, tracked: trackedNumbers(template), meanings: meaningsOf(template.fields) };
+
+  return { tracks, labels, tracked: trackedNumbers(template), meanings: meaningsOf(template.fields), counters: [...counters.values()] };
 }

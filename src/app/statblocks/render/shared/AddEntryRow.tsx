@@ -21,7 +21,7 @@ export function AddEntryRow({ label, onAdd, iconOnly = false }: AddEntryRowProps
   const attributes = { type: 'button', disabled: !onAdd, tabIndex: onAdd ? undefined : -1, onClick: onAdd } as const;
   if (!iconOnly) {
     return (
-      <button {...attributes} className="atlas-sb-add-entry">
+      <button {...attributes} className="atlas-sb-add-entry atlas-sb-button atlas-sb-button--quiet">
         <Plus aria-hidden="true" />
         {label}
       </button>
@@ -29,7 +29,7 @@ export function AddEntryRow({ label, onAdd, iconOnly = false }: AddEntryRowProps
   }
   return (
     <LabelTooltip label={label}>
-      <button {...attributes} className="atlas-sb-add-entry atlas-sb-add-entry--icon">
+      <button {...attributes} className="atlas-sb-add-entry atlas-sb-button atlas-sb-button--quiet atlas-sb-button--icon">
         <Plus aria-hidden="true" />
       </button>
     </LabelTooltip>

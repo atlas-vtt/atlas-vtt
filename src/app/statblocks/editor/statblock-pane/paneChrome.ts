@@ -94,7 +94,9 @@ function valueChrome(
         attributes: { 'aria-label': t('statblockEditor.editNamed', { name: fields.map((field) => field.label).join(', ') }) },
         handlers: {
           onClick: (event: MouseEvent<HTMLDivElement>) => {
-            if (!clickedInside(event.target, OWN_CLICKS)) beginAt(event);
+            if (block.type !== 'counters' && !clickedInside(event.target, OWN_CLICKS)) {
+              beginAt(event);
+            }
           },
           onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => {
             if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return;
