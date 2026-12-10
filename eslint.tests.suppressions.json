@@ -1,9 +1,4 @@
 {
-  "src/app/pixi/lighting/__tests__/lightingUnavailableNotice.test.ts": {
-    "atlas/test-obsidian-mock": {
-      "count": 1
-    }
-  },
   "src/app/pixi/lighting/__tests__/playerDoorBadges.gpu.test.ts": {
     "atlas/test-obsidian-mock": {
       "count": 1
@@ -329,11 +324,6 @@
       "count": 1
     }
   },
-  "tests/unit/offlineDiceInputs.test.ts": {
-    "atlas/test-obsidian-mock": {
-      "count": 1
-    }
-  },
   "tests/unit/online/gm/assetStoreClient.test.ts": {
     "atlas/test-obsidian-mock": {
       "count": 1
@@ -531,7 +521,7 @@
   },
   "tests/unit/playerWindowBar.test.tsx": {
     "atlas/test-mock-count": {
-      "count": 3
+      "count": 2
     }
   },
   "tests/unit/playerWindowFreeze.test.ts": {
@@ -617,11 +607,6 @@
   "tests/unit/tokenRenderer.ring-update.test.ts": {
     "atlas/test-private-access": {
       "count": 4
-    }
-  },
-  "tests/unit/tokenRendererApiCompat.test.ts": {
-    "atlas/test-private-access": {
-      "count": 1
     }
   },
   "tests/unit/tokenResizeUI.commit.test.ts": {
