@@ -31,6 +31,7 @@ const ESLINT = eslint('eslint.config.mjs', 'eslint.suppressions.json');
 const ESLINT_TESTS = eslint('scripts/eslint/testsConfig.mjs', 'eslint.tests.suppressions.json');
 const steps = [
   [TSC, '--noEmit'],
+  [TSC, '-p', 'tsconfig.i18n.json', '--noEmit'],
   [TSC, '-p', 'tsconfig.tooling.json', '--noEmit'],
   ...lintRuns.map((files) => [...ESLINT, ...files]),
   ...lintRuns.map((files) => [...ESLINT_TESTS, ...files]),

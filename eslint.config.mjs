@@ -29,7 +29,7 @@ const nodeNames = builtinModules.map(name => name.replace(/^node:/, "").replace(
 const SCRIPT_FILES = ["**/*.{ts,cts,mts,tsx,js,cjs,mjs,jsx}"];
 
 export default defineConfig([
-  globalIgnores(["atlas-website/", "token-ui-examples/", "party/", "logs/", "benchmarks/", "release/", "dist/", "node_modules/", "test-vault/", "networking-test-vault/", "tests/", "**/__tests__/**", "scripts/", "docs/", "vite/", "**/*.test.*", "*.js", "*.cjs", "*.mjs", "*.mts", "*.config.ts"]),
+  globalIgnores(["atlas-website/", "token-ui-examples/", "party/", "logs/", "benchmarks/", "release/", "dist/", "node_modules/", "test-vault/", "networking-test-vault/", "tests/", "**/__tests__/**", "src/app/i18n/locales/de/", "src/app/i18n/locales/es/", "src/app/i18n/locales/fr/", "src/app/i18n/locales/it/", "src/app/i18n/locales/pt/", "src/app/i18n/locales/ru/", "src/app/i18n/locales/zh/", "scripts/", "docs/", "vite/", "**/*.test.*", "*.js", "*.cjs", "*.mjs", "*.mts", "*.config.ts"]),
   ...obsidianmd.configs.recommended,
   {
     files: SCRIPT_FILES,

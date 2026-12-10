@@ -65,7 +65,8 @@ export function t(key: MessageKey, values?: MessageValues): string {
  * The keys whose text names what a mouse or a keyboard does ("Right-click a token to add it") and that
  * have a second text for a finger under `<key>.touch` ("Touch and hold a token to add it").
  */
-export type PointerKey = { [Key in MessageKey]: `${Key}.touch` extends MessageKey ? Key : never }[MessageKey];
+type TouchKey = Extract<MessageKey, `${string}.touch`>;
+export type PointerKey = (TouchKey extends `${infer Base}.touch` ? Base : never) & MessageKey;
 
 let fingerInUse: () => boolean = () => false;
 
@@ -87,7 +88,8 @@ export function tPointer(key: PointerKey, values?: MessageValues): string {
  * The keys whose text names what only the desktop app has (the player window, a second screen) and
  * that have a second text for Obsidian mobile under `<key>.mobile` (Table mode, an online table).
  */
-export type PlatformKey = { [Key in MessageKey]: `${Key}.mobile` extends MessageKey ? Key : never }[MessageKey];
+type MobileKey = Extract<MessageKey, `${string}.mobile`>;
+export type PlatformKey = (MobileKey extends `${infer Base}.mobile` ? Base : never) & MessageKey;
 
 let onMobile: () => boolean = () => false;
 
