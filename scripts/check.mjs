@@ -31,6 +31,7 @@ const ESLINT = eslint('eslint.config.mjs', 'eslint.suppressions.json');
 const ESLINT_TESTS = eslint('scripts/eslint/testsConfig.mjs', 'eslint.tests.suppressions.json');
 const steps = [
   [TSC, '--noEmit'],
+  [TSC, '-p', 'tsconfig.tooling.json', '--noEmit'],
   ...lintRuns.map((files) => [...ESLINT, ...files]),
   ...lintRuns.map((files) => [...ESLINT_TESTS, ...files]),
   !process.argv.includes('--no-tests') && ['node_modules/vitest/vitest.mjs', 'run', '--project', 'unit', '--changed', base.commit],

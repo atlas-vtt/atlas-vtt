@@ -86,8 +86,9 @@ export function checkBoundaries(root, manifest) {
       }
       const resolved = ts.resolveModuleName(clean, absolute, options, ts.sys).resolvedModule;
       if (!resolved) { fail('unresolved module'); continue; }
-      if (!local && resolved.isExternalLibraryImport) continue;
       const target = normalized(path.relative(root, resolved.resolvedFileName));
+      // Bare-specifier shims under scripts/types/ stand in for packages already verified against rule.packages above.
+      if (!local && (resolved.isExternalLibraryImport || target.startsWith('scripts/types/'))) continue;
       const targetClass = memberships.get(target) ?? 'plugin';
       if (!rule.mayImport.includes(targetClass)) fail(`class ${targetClass}: ${target}`);
     }

@@ -4,7 +4,7 @@
     "inlineSources": true,
     "module": "ESNext",
     "target": "ES2022",
-    "allowJs": true,
+    "allowJs": false,
     "noEmit": true,
     "noImplicitAny": true,
     "moduleResolution": "Bundler",
@@ -21,26 +21,33 @@
       "DOM.Iterable",
       "ES2023"
     ],
+    "types": [],
     "skipLibCheck": true,
     "allowSyntheticDefaultImports": true,
     "forceConsistentCasingInFileNames": true,
     "jsx": "react-jsx",
     "resolveJsonModule": true,
     "allowImportingTsExtensions": true,
+    // Slim declarations under scripts/types/ keep Node-only and oversized third-party declaration
+    // trees out of the plugin TypeScript program (and Obsidian's type-aware ESLint scanner).
+    // tsconfig.shared.json overrides `paths` and checks shared modules against the real packages.
     "paths": {
-      "src/*": ["./src/*"]
+      "src/*": ["./src/*"],
+      "jszip": ["./scripts/types/jszip-browser.d.ts"],
+      "pixi-filters": ["./scripts/types/pixi-filters-slim.d.ts"],
+      "tailwind-merge": ["./scripts/types/tailwind-merge-slim.d.ts"],
+      "three": ["./scripts/types/three-slim.d.ts"],
+      "three/examples/jsm/environments/RoomEnvironment.js": ["./scripts/types/three-room-env.d.ts"]
     }
   },
   "include": [
     "src/**/*.ts",
     "src/**/*.tsx",
-    "src/**/*.js",
-    "main.ts",
-    "*.mts",
-    "*.cjs",
-    "vite/**/*.mts",
-    "scripts/**/*.js",
-    "scripts/**/*.mjs",
-    "scripts/**/*.d.ts"
+    "main.ts"
+  ],
+  "exclude": [
+    "src/**/*.test.*",
+    "src/**/*.spec.*",
+    "src/**/__tests__/**"
   ]
 }
