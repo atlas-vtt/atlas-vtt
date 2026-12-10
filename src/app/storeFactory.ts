@@ -29,7 +29,7 @@ import { createPinnedNotePreviewActions, type PinnedNotePreviewSlice } from './s
 import { createLootRollerActions, type LootRollerSlice } from './stores/lootRollerSlice';
 import { newId } from './utils/ids';
 import { withHistory } from './stores/history';
-import { withSurfaces } from './stores/viewSurfaces';
+import { closeIn, withSurfaces } from './stores/viewSurfaces';
 import { withWidgetOff } from './utils/widgetActivation';
 import type { TimerState } from './utils/timerWidget';
 import { createMapObjectsActions, type MapObjectsSlice } from './stores/mapObjectsSlice';
@@ -583,6 +583,7 @@ export function createViewAtlasStore(app: App, viewId: string, plugin?: AtlasVTT
             if (!isAtlasToolAvailable(tool)) {
               return;
             }
+            if (tool !== draft.activeTool) closeIn(draft, 'isFloorPositioning');
             draft.activeTool = tool;
             draft.heldRulerFrom = undefined;
           }),
