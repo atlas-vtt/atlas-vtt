@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
 import type { AnyAsset, TokenAsset } from '../../src/app/packages/components/asset-manager/types';
 import { createInMemoryApp } from '../mocks/inMemoryVault';

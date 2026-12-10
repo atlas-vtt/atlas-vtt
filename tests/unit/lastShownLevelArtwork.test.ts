@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import type { Asset } from '../../src/app/services/AssetService';
 import { lastShownLevelArtwork } from '../../src/app/react/components/dashboard/libraryPictures';
