@@ -67,7 +67,7 @@ export interface StandingChange {
   readonly tabChanged: boolean;
   /** Whether the level the view shows changed. */
   readonly levelChanged: boolean;
-  /** Whether the level source told of its change: the view's map image finished loading a level's background. */
+  /** Whether the level source told of its change: the view's map image finished loading a level's background, or players are shown another level. */
   readonly levelLoaded: boolean;
 }
 

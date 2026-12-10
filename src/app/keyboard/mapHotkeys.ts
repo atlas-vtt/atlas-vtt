@@ -1,7 +1,7 @@
 import { AMBIENT_AUDIO_ENABLED } from '../featureFlags';
 import { isActiveAtlasLeaf } from '../utils/activeLeafGuard';
 import { handledByAnotherControl } from './tooltipEscape';
-import { isTextEntryTarget } from './textEntry';
+import { hasTextSelection, isTextEntryTarget } from './textEntry';
 import type { SettingsService } from '../services/SettingsService';
 import { t } from '../i18n';
 
@@ -97,6 +97,11 @@ export function matchesHotkey(event: KeyboardEvent, binding: string, allowRepeat
 /** Whether `event` is the key of the action `id`. A key that is held counts only for an action that `repeats` (the size keys). */
 export function matchesMapHotkey(event: KeyboardEvent, id: MapHotkeyId, settings?: SettingsService): boolean {
   return matchesHotkey(event, (settings?.getHotkeys() ?? DEFAULT_MAP_HOTKEYS)[id], event.repeat && 'repeats' in hotkeyAction(id));
+}
+/** The map shortcut `event` is the key of, of those `handled`: none for one that leaves selected text to the browser's copy while there is some. */
+export function mapHotkeyOfEvent(event: KeyboardEvent, settings: SettingsService | undefined, handled: (id: MapHotkeyId) => boolean = () => true): MapHotkey | undefined {
+  const action = availableHotkeys(false).find(action => handled(action.id) && matchesMapHotkey(event, action.id, settings));
+  return action && !('yieldsToTextSelection' in action && hasTextSelection(event)) ? action : undefined;
 }
 const UNASSIGNED_HOTKEY = t('hotkey.unassigned');
 export function formatHotkey(binding: string): string {

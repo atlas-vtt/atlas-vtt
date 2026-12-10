@@ -117,7 +117,7 @@ const EXPECTED: Record<PreferenceName, Expected> = {
   },
   experimental: {
     empty: false, malformed: { stored: { experimental: 'all' }, reads: false },
-    change: true, reads: true, stores: { experimental: { onlinePlay: true } }, again: { saves: false, notifies: 0 }, newerField: true,
+    change: true, reads: true, stores: { experimental: { roomBucket: true } }, again: { saves: false, notifies: 0 }, newerField: true,
   },
   toolbar: {
     empty: {}, malformed: { stored: { toolbar: 'none' }, reads: {} },

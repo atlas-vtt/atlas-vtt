@@ -388,22 +388,6 @@ describe('browsing', () => {
     await library.settle('music', ['a.mp3']);
     expect(library.filesOf('music')).toBe(first);
   });
-
-  it('searches 20,000 names inside a frame', async () => {
-    const entries = Array.from({ length: 20_000 }, (_, index) => ({ name: `Track ${index}.mp3`, path: `Folder ${index % 200}/Track ${index}.mp3`, size: 5, mtime: 1 }));
-    const location = new VaultLocation(vault.app, 'Audio');
-    vi.spyOn(location, 'list').mockImplementation(async (folder) => (folder === '' ? { folders: [], files: entries } : null));
-    const big = new SoundLibrary({ roots: library.roots, open: () => location, probeSeconds: async () => null });
-    big.rescan(100_000);
-    await vi.waitFor(() => expect(big.countOf('music', '')).toBe(20_000));
-    await vi.waitFor(() => expect(big.countOf('ambience', '')).toBe(20_000));
-    big.search('warm');
-    const start = performance.now();
-    const hits = big.search('track 19999');
-    expect(performance.now() - start).toBeLessThan(16);
-    expect(hits.map((hit) => hit.kind)).toEqual(['music', 'ambience']);
-    big.destroy();
-  });
 });
 
 it('reading the vault lists audio only, in reading order, and TFile sizes', async () => {

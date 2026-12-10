@@ -33,7 +33,7 @@ export function FenceStatblock({ app, path, onEdit }: FenceStatblockProps): Reac
           </Button>
         </div>
       )}
-      <LinkedStatblock app={app} path={path} variant="full" />
+      <LinkedStatblock app={app} path={path} variant="full" pressableCounters />
     </>
   );
 }

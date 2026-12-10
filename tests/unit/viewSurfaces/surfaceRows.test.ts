@@ -35,7 +35,7 @@ const CLOSED_BY: Readonly<Record<SurfaceName, readonly EventName[]>> = {
   gridSettings: ['tableMode'],
   dmScreen: [],
   gridAlignment: ['tableMode'],
-  floorPositioning: ['tableMode', 'mapLoading', 'gridAlignment', 'oneLevel'],
+  floorPositioning: ['tableMode', 'mapLoading', 'gridAlignment', 'oneLevel', 'otherTool'],
   diceLog: [],
   hotkeyHelp: ['tableMode'],
   docs: [],

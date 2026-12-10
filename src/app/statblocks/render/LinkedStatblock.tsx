@@ -35,7 +35,7 @@ export interface LinkedStatblockProps {
   tokenActions?: StatblockTokenActions | undefined;
   /** Offered beside "Template not found"; without it the notice offers nothing. */
   onChooseTemplate?: ((path: string) => void) | undefined;
-  /** A press on a Counters pip of a native vault note writes the note (a map's hover preview, the DM screen). */
+  /** A press on a Counters pip of a native vault note writes the note (a map's hover preview, the DM screen, a note's fence). */
   pressableCounters?: boolean | undefined;
   className?: string | undefined;
 }

@@ -7,7 +7,7 @@
  */
 import { MarkdownRenderChild, type App, type MarkdownPostProcessor, type Plugin } from 'obsidian';
 import { attachDiceRolling } from '../services/statblockDiceLinks';
-import { rollStatblockDice } from '../services/statblockRolls';
+import { rollStatblockDice, type OffMapRolls } from '../services/statblockRolls';
 import { editorDiceExtension } from './editorDice';
 import { linkNoteDice, STATBLOCK_SURFACES } from './noteDiceLinks';
 import { NoteDiceDisplays } from './NoteDiceDisplays';
@@ -39,12 +39,20 @@ class NoteDiceChild extends MarkdownRenderChild {
 }
 
 export function noteDiceProcessor(dice: NoteDice): MarkdownPostProcessor {
+  // Obsidian processes a shown section again in place when a plugin loads, and the earlier pass's child stays loaded:
+  // the section rolls only by its newest pass, or one click rolls once per pass.
+  const rolling = new WeakMap<HTMLElement, NoteDiceChild>();
   return (el, ctx) => {
-    if (linkNoteDice(el)) ctx.addChild(new NoteDiceChild(el, dice));
+    if (!linkNoteDice(el)) return;
+    rolling.get(el)?.unload();
+    const child = new NoteDiceChild(el, dice);
+    rolling.set(el, child);
+    ctx.addChild(child);
   };
 }
 
-export function registerNoteDiceRolling(plugin: Plugin): void {
+/** Makes the dice in notes roll with Atlas; returns the rolls of the notes in a window, for the statblocks drawn in them. */
+export function registerNoteDiceRolling(plugin: Plugin): (doc: Document) => OffMapRolls {
   const displays = new NoteDiceDisplays(plugin.app);
   const menus = new NoteDiceMenus();
   plugin.registerMarkdownPostProcessor(noteDiceProcessor({ app: plugin.app, displays, menus }));
@@ -55,4 +63,5 @@ export function registerNoteDiceRolling(plugin: Plugin): void {
     menus.destroy();
     displays.destroy();
   });
+  return (doc) => displays.rollsIn(doc);
 }

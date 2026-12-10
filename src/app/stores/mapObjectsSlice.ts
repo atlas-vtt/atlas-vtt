@@ -12,7 +12,7 @@ import { aurasToTokenLevels } from '../measure/auraUpkeep';
 import { placeTokens, raiseTokens } from './tokenStacking';
 import { isOffMap } from '../tokens/offMap';
 import type { SceneLevel } from '../types/sceneLevelTypes';
-import { placedOnViewedLevel, viewedLevelId } from '../levels/sceneLevels';
+import { placedOnViewedLevel, placedOnViewedLevels, viewedLevelId } from '../levels/sceneLevels';
 import { levelObjects } from '../levels/levelObjects';
 import { levelLinkList, MAX_LEVEL_LINKS } from '../levels/levelLinks';
 import { placedLevelLink } from '../levels/levelLinkCopies';
@@ -95,6 +95,14 @@ function addCopies(draft: MapObjectsStoreState, content: MapObjectContent, linkR
   for (const pin of content.pins) {
     const id = newId('pin');
     objects.pins[id] = isPinLabelKind(pin.icon) ? { ...pin, id, label: nextPinLabel(objects.pins, pin.icon), ...level } : { ...pin, id, ...level };
+    ids.push(id);
+  }
+  // Last, so token copies come first and line up with the tokens they copy (`copyDragSelection`). A light lies on the levels the view shows, as a new one does.
+  const lightLevels = placedOnViewedLevels(draft);
+  for (const light of content.lights ?? []) {
+    objects.lights ??= {};
+    const id = newId('light');
+    objects.lights[id] = { ...light, id, ...lightLevels };
     ids.push(id);
   }
   if (ids.length > 0) draft.selectedIds = ids;

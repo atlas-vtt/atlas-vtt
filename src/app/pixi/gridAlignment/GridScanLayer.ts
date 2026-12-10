@@ -4,7 +4,7 @@
  * the GM's alone and moves only while a scan is under way.
  */
 
-import { AlphaFilter, Color, Container, Geometry, Mesh, RenderTexture } from 'pixi.js';
+import { AlphaFilter, Color, Container, Geometry, Mesh, Rectangle, RenderTexture } from 'pixi.js';
 import type { Application, Shader, Texture, Ticker, WebGLRenderer } from 'pixi.js';
 import type { Viewport } from 'pixi-viewport';
 import { alignmentGridColor } from '../../grid/GridSystem';
@@ -66,6 +66,7 @@ export class GridScanLayer {
   private onQuiet: (() => void) | null = null;
   /** Passes the scan through as it is, at whatever resolution it is given. */
   private readonly half = new AlphaFilter({ alpha: 1 });
+  private readonly halfArea = new Rectangle();
   private ticking = false;
   private destroyed = false;
   /** False once the scan's first draw failed on this device. */
@@ -300,7 +301,8 @@ export class GridScanLayer {
     const coarse = this.pace.quality === 'half';
     this.half.resolution = app.renderer.resolution / 2;
     this.view.filters = coarse ? [this.half] : null;
-    if (coarse) this.view.filterArea = app.screen;
+    // A filter's area is in the view's own coordinates, which the viewport's zoom and pan carry to the screen: the map's rect, not the screen's.
+    if (coarse) this.view.filterArea = Object.assign(this.halfArea, { x: rect.x, y: rect.y, width: rect.width, height: rect.height });
     // A swell bends the map's own picture, which is the unlit map: over a lit scene it would show what the light hides.
     this.shader.setPicture(this.host.bendsMap?.() === false ? null : map.albedoTexture?.()?.source ?? null);
     this.shader.update({

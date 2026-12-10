@@ -22,6 +22,7 @@ import { showNotice } from '../ui/notice';
 import { isDesktopApp } from '../platform/desktopOnly';
 import { toggleTableMode } from '../tableMode/viewTableMode';
 import { takesExtension } from '../utils/assetFormats';
+import { openSidekick, sidekickAvailable } from '../online/gmScreen/openSidekick';
 
 export interface CommandDependencies {
   imageDisplay: ImageDisplayService;
@@ -224,6 +225,17 @@ function registerMapCommands(plugin: Plugin, deps: CommandDependencies): void {
       const view = app.workspace.getActiveViewOfType(AtlasView);
       if (!view) return false;
       if (!checking) view.getStore().getState().setDocsOpen(true);
+      return true;
+    },
+  });
+
+  plugin.addCommand({
+    id: 'open-sidekick',
+    name: t('gmScreen.open', { name: t('gmScreen.name') }),
+    checkCallback: (checking) => {
+      const view = app.workspace.getActiveViewOfType(AtlasView);
+      if (!view || !sidekickAvailable()) return false;
+      if (!checking) openSidekick(view.getStore());
       return true;
     },
   });

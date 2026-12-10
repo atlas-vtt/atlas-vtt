@@ -5,7 +5,7 @@ import { useAtlasUI } from '../../root/AtlasUIContext';
 import { useDiceDisplay, useDiceVolume } from '../../hooks/useDiceDisplay';
 import { diceFontClass, useDiceLook } from '../../hooks/useDiceLook';
 import { cn } from '../../../../utils/cn';
-import { throwStyle } from '../../../dice3d/diceDisplay';
+import { rollLingerMs, throwStyle } from '../../../dice3d/diceDisplay';
 import { diceSceneToShow } from '../../../dice3d/rollPresentation';
 import { setDiceVolume, warmDiceSounds } from '../../../dice3d/audio/diceSamples';
 import { playDiceReveal } from '../../../audio/diceRevealSound';
@@ -183,7 +183,7 @@ export function DiceRollDisplay({ container, prepare, muted: windowMuted = false
     >
       <DiceRollStack rolls={rolls} muted={windowMuted} onClose={close} onDone={dismiss} useAvatar={useDiceAvatar} />
       {toasts.map((toast) => (
-        <DiceToast key={toast.id} result={toast.result} presentation={toast.sourcePresentation} audience={toast.audience} phase={toast.phase} onDismiss={() => dismissToast(toast.id)} useAvatar={useDiceAvatar} />
+        <DiceToast key={toast.id} result={toast.result} presentation={toast.sourcePresentation} audience={toast.audience} phase={toast.phase} lingerMs={rollLingerMs(display)} onDismiss={() => dismissToast(toast.id)} useAvatar={useDiceAvatar} />
       ))}
     </div>
   );

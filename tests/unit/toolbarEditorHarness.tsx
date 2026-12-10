@@ -40,8 +40,8 @@ export interface ToolbarHarnessOptions {
   notePreviews?: { suspendPreviews: () => void; resumePreviews: () => void };
   /** The bottom row as UIRoot lays it out, the undo/redo bar in its start slot; the row then gives the bar no room limit. */
   undoBar?: boolean;
-  /** With the undo/redo bar's row: the keyboard shortcuts button at its end and, with online play on, online play's place at its left edge. */
-  sideBars?: { online: boolean };
+  /** With the undo/redo bar's row: the keyboard shortcuts button at its end and online play's place at its left edge. */
+  sideBars?: boolean;
 }
 
 // jsdom lays nothing out: every control of the bar is 40px wide where the bar has room to measure.
@@ -53,7 +53,6 @@ export function renderToolbar({ player = false, stored = {}, space = null, noteP
   // The palette's first-run tutorial would cover it and take its keys.
   settings.completeTutorial('palette');
   settings.set('toolbar', stored);
-  if (sideBars?.online) settings.set('experimental', { onlinePlay: true });
   const store = createViewAtlasStore(app, `toolbar-editor-${Math.random()}`);
   store.getState().setPersistenceEnabled(false);
   const bus = new EventEmitter();

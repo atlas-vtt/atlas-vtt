@@ -14,11 +14,14 @@ export async function hosted(session: GmScreenSession): Promise<void> {
   setGmScreenHost({ session, account: account.control });
 }
 
-/** The control over a session the rig runs, rendered into `container` (the body of the test's document unless told). */
-export async function shown(container?: HTMLElement): Promise<Rig> {
+/**
+ * The control over a session the rig runs, rendered into `container` (the body of the test's document unless told),
+ * on the DM screen of the map view whose store is `viewStore`.
+ */
+export async function shown(container?: HTMLElement, viewStore: object = {}): Promise<Rig> {
   const rig = sessionRig();
   await hosted(rig.session);
-  render(<GmScreenControl />, container === undefined ? undefined : { container });
+  render(<GmScreenControl viewStore={viewStore} />, container === undefined ? undefined : { container });
   return rig;
 }
 

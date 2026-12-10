@@ -1,8 +1,8 @@
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { LoudnessMeter } from '@/app/sound/codec/loudness';
 import { soundGainDb, soundInfoOf } from '@/app/sound/codec/soundInfo';
 
@@ -148,8 +148,7 @@ describe.runIf(ffmpeg)('loudness against ffmpeg ebur128', () => {
     expect(Math.abs(ours.truePeakDb - theirs.peak)).toBeLessThanOrEqual(0.5);
   }, 30_000);
 
-  it('cleans up', () => {
-    rmSync(dir, { recursive: true });
-    expect(execFileSync('ffmpeg', ['-version']).length).toBeGreaterThan(0);
+  afterAll(() => {
+    rmSync(dir, { recursive: true, force: true });
   });
 });

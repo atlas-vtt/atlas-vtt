@@ -24,14 +24,6 @@ describe("Atlas's markup the control relies on", () => {
     expect(read('src/app/react/components/OnlinePlaySlot.tsx')).toContain(`contentClassName="${PLACE_CLASS}"`);
   });
 
-  it('has the token portrait the panel draws, and the bars the collapsed control stands level with', () => {
-    expect(read('src/app/packages/components/shared/tokenPortraitElement.ts')).toContain("cls: 'atlas-token-portrait'");
-    // dock.scss sizes the button as a 40 px control with $surface-inset around it, as Atlas's bars are.
-    const styles = read('styles/main.scss');
-    expect(styles).toMatch(/\.atlas-vtt-toolbar \{[^}]*padding: \$surface-inset;/);
-    expect(styles).toMatch(/\.btn--icon \{\s*width: \$button-height-l;\s*height: \$button-height-l;/);
-  });
-
   it('has the store flags the control gives way to', () => {
     const slice = read('src/app/stores/uiSlice.ts');
     expect(slice).toContain('setDiceLogOpen: (open) =>');

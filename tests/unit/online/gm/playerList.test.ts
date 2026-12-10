@@ -61,6 +61,15 @@ describe('the players of an online table', () => {
     expect(el.querySelector('.atlas-online-sr-only')?.textContent).toBe('Away');
   });
 
+  it('tells the GM which player at the table plays no token yet, so they know why that player cannot move', () => {
+    const hint = (over: Partial<OnlineSnapshot>): (string | null)[] =>
+      [...list(over).el.querySelectorAll('.atlas-online-player')].map((row) => row.querySelector('.atlas-online-player__hint')?.textContent ?? null);
+    const here = { ...BEN, online: true };
+    expect(hint({ players: [ANA, here], playerTokens: [{ tokenId: 'cleric', label: 'Cleric', ownerId: ANA.id }] })).toEqual([null, 'No token yet']);
+    expect(hint({ players: [BEN], playerTokens: [] }), 'an away player needs no token now').toEqual([null]);
+    expect(hint({ players: [here], playerTokens: [{ tokenId: 'bear', label: 'Bear', ownerId: null }] }), 'a free token is not theirs').toEqual(['No token yet']);
+  });
+
   it('lists a player\'s further tokens under them, and the tokens nobody plays under Not assigned', () => {
     const { el } = list({ players: [ANA], playerTokens: [{ tokenId: 'cleric', label: 'Cleric', ownerId: ANA.id }, { tokenId: 'wolf', label: 'Wolf', ownerId: ANA.id }, { tokenId: 'bear', label: 'Bear', ownerId: null }] });
     const groups = [...el.querySelectorAll('.atlas-online-group')];

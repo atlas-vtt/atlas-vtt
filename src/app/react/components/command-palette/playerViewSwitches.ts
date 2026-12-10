@@ -1,4 +1,5 @@
 import { useAtlasSettings } from '../../../keyboard/useMapHotkeys';
+import { onlinePlayAvailable } from '../../../account/tokenStore';
 import { playerAudience, withPlayerAudience, type PlayerAudience } from '../../../resources/playerAudience';
 import { slottedResources } from '../../../resources/resourceSlots';
 import { useMapResources } from '../../../resources/useMapResources';
@@ -32,7 +33,7 @@ const UI_SWITCHES: ReadonlyArray<SwitchText> = [
   { key: 'showDiceRolls', label: t('lpv.showDiceRolls') },
 ];
 
-/** What only an online table has: shown while online play is switched on. */
+/** What only an online table has: shown where online play runs. */
 const ONLINE_SWITCHES: ReadonlyArray<SwitchText> = [
   { key: 'showCursors', label: t('lpv.showCursors') },
   { key: 'playersDraw', label: t('lpv.playersDraw'), hint: t('lpv.playersDrawHint') },
@@ -105,7 +106,6 @@ export function usePlayerViewSwitches(explicit?: SettingsService): PlayerViewSwi
   const mapPath = useAtlasStore((state) => state.mapPath);
   const values = settings?.get('localPlayerView') ?? DEFAULT_SETTINGS.localPlayerView;
   const view4k = settings?.get('playerView4k') ?? false;
-  const onlinePlay = settings?.get('experimental').onlinePlay === true;
 
   const switchOf = ({ key, label, hint }: SwitchText): PlayerViewSwitch => ({
     id: key,
@@ -164,7 +164,7 @@ export function usePlayerViewSwitches(explicit?: SettingsService): PlayerViewSwi
   return {
     shared: UI_SWITCHES.map(switchOf),
     initiativeLayout: [initiativeRows, initiativeMirrored],
-    online: onlinePlay ? [...ONLINE_SWITCHES.map(switchOf), movesOnTurnSwitch] : [],
+    online: onlinePlayAvailable() ? [...ONLINE_SWITCHES.map(switchOf), movesOnTurnSwitch] : [],
     initiative: INITIATIVE_SWITCHES.map(switchOf),
     view4k: { id: 'view4k', label: t('lpv.view4k'), value: view4k, onToggle: () => settings?.set('playerView4k', !view4k) },
     hasRules: source.kind !== 'none',

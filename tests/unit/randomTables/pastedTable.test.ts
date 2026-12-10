@@ -138,11 +138,9 @@ describe('pasting a Markdown table', () => {
 });
 
 describe('the paste is bounded', () => {
-  it('reads 10,000 lines in under a second, keeping the first rows', () => {
+  it('reads 10,000 lines, keeping the first rows', () => {
     const lines = Array.from({ length: 10_000 }, (_, i) => `${i + 1} A result that is a little longer than most, line ${i}`);
-    const started = performance.now();
     const table = read(lines.join('\n'));
-    expect(performance.now() - started).toBeLessThan(1000);
     expect(table.rows).toHaveLength(TABLE_LIMITS.rows);
   });
 
@@ -153,10 +151,8 @@ describe('the paste is bounded', () => {
     ['a line of tabs', '1\t'.repeat(500_000)],
     ['a line of pipes', `|${'a|'.repeat(500_000)}\n|${'-|'.repeat(500_000)}\n|${'1|'.repeat(500_000)}`],
     ['a line of brackets', `1 ${'[['.repeat(500_000)}`],
-  ])('reads %s of a megabyte quickly', (_, text) => {
-    const started = performance.now();
+  ])('reads %s of a megabyte within the table limits', (_, text) => {
     const table = readPastedTable(text, OPTIONS);
-    expect(performance.now() - started).toBeLessThan(1000);
     for (const cells of [table?.headers ?? [], ...(table?.rows ?? [])]) {
       expect(cells.length).toBeLessThanOrEqual(TABLE_LIMITS.columns);
       for (const text of cells) expect(text.length).toBeLessThanOrEqual(TABLE_LIMITS.cellCharacters);

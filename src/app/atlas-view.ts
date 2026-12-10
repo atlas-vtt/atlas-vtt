@@ -12,7 +12,8 @@ import { claimWorkspaceLeafFocus } from './utils/activeLeafGuard';
 import { t } from './i18n';
 import { isScenePath } from './utils/sceneFiles';
 import { runInBackground } from './utils/backgroundTask';
-import { restoreLinkedSnapshot } from './links/openAtlasLink';
+import { focusLinkedPin, restoreLinkedSnapshot } from './links/openAtlasLink';
+import { pinIdOfSubpath } from './links/atlasLinkTargets';
 import type { ViewCamera } from './pixi/viewCamera';
 import type { PixiRendererOrchestrator } from './PixiRendererOrchestrator';
 import { showNotice } from './ui/notice';
@@ -26,6 +27,7 @@ import { followPresentedScene } from './services/PlayerWindowPresenter';
 import type { TableMode } from './tableMode/TableMode';
 import { viewTableMode } from './tableMode/viewTableMode';
 import { isRecord } from './utils/guards';
+import { createMapHotkeyScope } from './keyboard/mapHotkeyScope';
 
 export { ATLAS_VIEW_TYPE };
 
@@ -103,6 +105,7 @@ export class AtlasView extends FileView {
 
     // Create unique view ID
     this.viewId = `view-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
+    this.scope = createMapHotkeyScope(this.app, this.viewId);
 
     // Create isolated store for this view with plugin reference for collection service
     // Pass isPlayerView flag during store creation to ensure it's set from the start
@@ -188,6 +191,11 @@ export class AtlasView extends FileView {
     const subpath = isRecord(state) && typeof state.subpath === 'string' ? state.subpath : null;
     const mapPath = this.file?.path;
     if (!subpath || !mapPath) return;
+    const pinId = pinIdOfSubpath(subpath);
+    if (pinId) {
+      runInBackground(focusLinkedPin(this.app, mapPath, pinId), `Opening a link to pin ${pinId} on ${mapPath}`);
+      return;
+    }
     runInBackground(restoreLinkedSnapshot(this.app, mapPath, subpath), `Opening a link to a snapshot of ${mapPath}`, t('snapshots.restoreFailed'));
   }
 
@@ -391,6 +399,18 @@ export class AtlasView extends FileView {
 
     // Tell Obsidian the view state changed so workspace.json is updated
     this.app.workspace.requestSaveLayout();
+  }
+
+  /**
+   * Opens scenes as tabs behind the one shown, each loaded when switched to; scenes already open stay as they are.
+   * @returns the scenes that got a tab
+   */
+  openInBackground(files: readonly TFile[]): TFile[] {
+    const tabs = this.tabMetaStore.getState();
+    const added = files.filter((file) => isScenePath(file.path) && !tabs.getTabByFilePath(file.path));
+    for (const file of added) tabs.addTab(file.path, file.basename, false);
+    if (added.length > 0) this.app.workspace.requestSaveLayout();
+    return added;
   }
 
   /** Moves an open scene tab to another place in the bar; the order is saved with the workspace. */

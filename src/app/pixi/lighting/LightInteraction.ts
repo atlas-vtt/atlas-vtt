@@ -14,12 +14,13 @@ import type { LightRangeRings } from './LightRangeRings';
 import { ringHandleCursor, ringRadiusAt } from './lightRingGeometry';
 import { levelObjects } from '../../levels/levelObjects';
 import { dragThreshold } from '../utils/pointerReach';
+import { picksMore } from '../../annotations/selectMore';
 
 /** Screen pixels the pointer may move before a press on a marker is a drag, not a click. */
 export const LIGHT_DRAG_THRESHOLD = 5;
 
 /** What a press needs of the pointer event; PIXI reuses its event objects, so it is read at once. */
-type Press = Pick<FederatedPointerEvent, 'global' | 'ctrlKey' | 'metaKey'>;
+type Press = Pick<FederatedPointerEvent, 'global' | 'ctrlKey' | 'metaKey' | 'shiftKey'>;
 
 /** What the map's pointer (`MapPointer`) asks about placed lights, with any tool. */
 export interface LightPointerHandlers {
@@ -37,11 +38,11 @@ export interface LightInteractionDeps {
   store: ViewAtlasStore;
   markers: LightMarkers;
   rings: LightRangeRings;
-  /** The lighting tool is in use: a press selects the light (and with the select or move tool too, a drag moves it). */
+  /** The lighting tool is in use: a drag moves a light (as with the select or move tool). */
   canMove: () => boolean;
-  /** A tool that moves things is in use (select or move): a drag moves a light, without selecting it for the lighting tool. */
+  /** A tool that moves things is in use (select or move): a drag moves a light. */
   movesThings: () => boolean;
-  /** Selects the light for the lighting tool; `add` toggles it in the selection. */
+  /** Selects the light, with any tool; `add` toggles it in the selection and keeps the rest selected. */
   select: (lightId: string, add: boolean) => void;
 }
 
@@ -152,10 +153,10 @@ export class LightInteraction {
     const start = { x: event.global.x, y: event.global.y };
     const grabbed = viewport.toWorld(start.x, start.y);
     const origin = { x: light.x, y: light.y };
-    const add = event.ctrlKey || event.metaKey;
-    const editing = this.deps.canMove();
-    if (editing) this.deps.select(lightId, add);
-    const canMove = (editing || this.deps.movesThings()) && !light.area;
+    // Shift and Select more add to the selection as they do for tokens; Ctrl and Cmd as the lighting tool always did.
+    const add = picksMore(store.getState(), event) || event.ctrlKey || event.metaKey;
+    this.deps.select(lightId, add);
+    const canMove = (this.deps.canMove() || this.deps.movesThings()) && !light.area;
     let dragging = false;
     let moved = false;
 

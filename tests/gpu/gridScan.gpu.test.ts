@@ -188,27 +188,33 @@ describe('grid scan', () => {
     return pace;
   }
 
-  it('draws the scan at half its pixels on a device that is slow, with the grid still on its lines', async () => {
-    const pace = paceAfter(40, 40);
-    expect(pace.quality).toBe('half');
-    const view = await stage(1, 0, 0, pace);
-    const grid = grids[0]!;
-    await new Promise<void>((resolve) => view.scan.lock(grid as AlignmentResult, null, resolve));
-    await wait(900);
-    const at = brightness(view);
+  // A map zoomed out and moved, as a new scene opens fitted to the view: the half-pixel layer must lie on the whole map, not on a screen's worth of it scaled by the zoom.
+  for (const [scale, x, y] of [[1, 0, 0], [0.6, 40, -25]] as const) {
+    it(`draws the scan at half its pixels on a device that is slow, over the whole map at ${scale}, with the grid still on its lines`, async () => {
+      const pace = paceAfter(40, 40);
+      expect(pace.quality).toBe('half');
+      const view = await stage(scale, x, y, pace);
+      const grid = grids[0]!;
+      await new Promise<void>((resolve) => view.scan.lock(grid as AlignmentResult, null, resolve));
+      await wait(900);
+      const at = brightness(view);
 
-    // Lines are twice as wide and softer at half the pixels: each of the drawers' lines still has light on it.
-    const bounds = { minX: MAP.x, minY: MAP.y, maxX: MAP.x + MAP.width, maxY: MAP.y + MAP.height };
-    const samples = gridLineSamples(grid.gridType, grid.cellSize, grid.offsetX, grid.offsetY, bounds, 7)
-      .filter((sample) => sample.x > 4 && sample.y > 4 && sample.x < SIZE - 4 && sample.y < SIZE - 4);
-    const dark = samples.filter(({ x, y }) => {
-      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (at(Math.floor(x) + dx, Math.floor(y) + dy) > 0.2) return false;
-      return true;
+      // Lines are twice as wide and softer at half the pixels: each of the drawers' lines still has light on it.
+      const bounds = { minX: MAP.x, minY: MAP.y, maxX: MAP.x + MAP.width, maxY: MAP.y + MAP.height };
+      const samples = gridLineSamples(grid.gridType, grid.cellSize, grid.offsetX, grid.offsetY, bounds, 7)
+        .map((sample) => ({ x: sample.x * scale + x, y: sample.y * scale + y }))
+        .filter((point) => point.x > 4 && point.y > 4 && point.x < SIZE - 4 && point.y < SIZE - 4);
+      expect(samples.some((point) => point.x > SIZE * 0.8 && point.y > SIZE * 0.8)).toBe(true);
+      const dark = samples.filter((point) => {
+        for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (at(Math.floor(point.x) + dx, Math.floor(point.y) + dy) > 0.2) return false;
+        return true;
+      });
+      expect(dark).toEqual([]);
+      // And the middle of a cell has none.
+      const middle = (n: number, offset: number, shift: number): number => Math.round((offset + grid.cellSize * n) * scale + shift);
+      expect(at(middle(2.5, grid.offsetX, x), middle(2.5, grid.offsetY, y))).toBeLessThan(0.1);
     });
-    expect(dark).toEqual([]);
-    // And the middle of a cell has none.
-    expect(at(Math.round(grid.offsetX + grid.cellSize * 2.5), Math.round(grid.offsetY + grid.cellSize * 2.5))).toBeLessThan(0.1);
-  });
+  }
 
   it('makes no scan at all for a device that was too slow even at half the pixels', async () => {
     const pace = paceAfter(60, 80);

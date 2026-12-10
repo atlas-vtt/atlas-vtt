@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useMotionValue } from 'framer-motion'
 import { isToolbarUnitId, type ToolbarUnitId } from '../../../../toolbar/toolbarCatalog'
 import { workSlices } from '../../../../utils/workSlices'
+import { isElement } from '../../../../utils/guards'
 import { TOOLBAR_SCREENSHOTS } from '../toolbarScreenshots'
 import { appearCard, cardFits, vanishCard, type CardEntrance, type EditCardMotion } from './editCardMotion'
 import { CARD_OPEN_DELAY_MS, CARD_SKIP_MS } from './editorMotion'
@@ -28,9 +29,8 @@ type CardSource = 'pointer' | 'focus'
 
 /** Not `instanceof`: an element of a popout window is none of this window's classes. */
 function handleFrom(target: EventTarget | null): HTMLElement | null {
-  const element = target as Partial<Element> | null
-  if (typeof element?.closest !== 'function') return null
-  return (element as Element).closest<HTMLElement>('.atlas-toolbar-handle')
+  if (!isElement(target)) return null
+  return target.closest<HTMLElement>('.atlas-toolbar-handle')
 }
 
 function isFocusVisible(element: Element): boolean {

@@ -270,6 +270,9 @@ export class TokenRenderer {
       // A token released out of the players' sight now follows it.
       this.audience.refresh();
     });
+    this.interactionController.setTokensLiftedCallback((tokenIds) => {
+      if (this.pile.lift(tokenIds)) this.restack();
+    });
     this.interactionController.setSelectionUpdateCallback(() => {
       if (typeof this.selectionOverlayUpdater === 'function') {
         this.selectionOverlayUpdater();
@@ -545,6 +548,7 @@ export class TokenRenderer {
   
   private restack(): void {
     for (const [id, group] of Object.entries(this.tokenSprites)) if (group) this.placeInPile(id, group);
+    if (this.tokenContainer.children.length > 0) this.tokenContainer.sortChildren();
     this.requestSort();
   }
 
@@ -910,7 +914,8 @@ export class TokenRenderer {
     }
 
     const totalChanges = changedTokenIds.size + newTokenIds.size + deletedTokenIds.size;
-    if (this.pile.update(tokensRecord)) this.restack();
+    const heldLiftChanged = this.store.getState().isPlayerView && this.pile.lift(Object.keys(this.store.getState().heldTokens));
+    if (this.pile.update(tokensRecord) || heldLiftChanged) this.restack();
 
     // Deleted tokens leave the renderer at once and play out on their own
     const leaving = this.releaseLeavingTokens(deletedTokenIds);
@@ -1037,17 +1042,12 @@ export class TokenRenderer {
           
           // Create sprite through factory
           tokenGroup = await this.spriteFactory.createTokenSprite(character, texture, heldArt);
+          // The view may have closed meanwhile (a leaf folded into the Atlas view), and its viewport with it.
+          if (this.dropStaleSprite(generation, tokenGroup)) return;
           // On the GPU before the token is added: the frame that first draws it, often a scene's reveal, uploads nothing.
           // Outside a load, tokens are added a few a frame.
           await this.artUploads.whenUploaded(texture.source, this.distanceFromView(token));
-
-          // Another map loaded meanwhile (possibly this one again, with its own load of this
-          // token), so this sprite must neither show nor touch the new load's state.
-          if (this.isStaleLoad(generation)) {
-            this.freeTokenGroup(tokenGroup);
-            this.evictUnusedArt();
-            return;
-          }
+          if (this.dropStaleSprite(generation, tokenGroup)) return;
 
           // Syncs skip tokens whose sprite is still loading, so check what happened meanwhile.
           const latest = mapTokens(levelObjects(this.store.getState()))[token.id];
@@ -1248,6 +1248,17 @@ export class TokenRenderer {
   }
 
   /**
+   * Frees a sprite whose load another map (possibly this one again, with its own load of the token) or the view's
+   * teardown overtook: it must neither show nor touch the new load's state. True when it was dropped.
+   */
+  private dropStaleSprite(generation: number, tokenGroup: TokenGroupContainer): boolean {
+    if (!this.isStaleLoad(generation)) return false;
+    this.freeTokenGroup(tokenGroup);
+    this.evictUnusedArt();
+    return true;
+  }
+
+  /**
    * Frees decoded art no token holds, keeping the art of every token on the map, on every level: a
    * floor switched back to decodes and uploads none of its art again.
    */
@@ -1444,6 +1455,9 @@ export class TokenRenderer {
     return [...this.playerSight.frameLayers(perception), ...this.uiManager.getPlayerViewLayers(settings, isSeen), ...this.dragRuler.getPlayerViewLayers(isSeen), ...this.exit.playerViewLayers(),
       ...this.turnMarkers.playerLayers(seenByPlayers(mapTokens(levelObjects(state)), perception), turnShown), ...this.hiddenTurnLayers()];
   }
+
+  /** Sizes the players' token UIs for a frame at `zoom`, leaving the GM's own UIs untouched. */
+  public playerUIFor(zoom: number): () => void { return this.uiManager.playerUIFor(zoom); }
 
   /** The chevrons of a Shift-drag turn are the GM's alone: neither the players' frame nor a picture of the scene shows them. */
   private hiddenTurnLayers(): LayerVisibility[] {

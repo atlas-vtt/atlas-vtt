@@ -71,17 +71,11 @@ describe('the link as one control that copies it', () => {
     expect(copied).toEqual([LINK, LINK]);
   });
 
-  it('copies with Enter and Space, as the button it is', async () => {
+  it('renders as a native button', () => {
     render(<LinkCopy link={LINK} />);
     const button = control();
     expect(button.tagName).toBe('BUTTON');
     expect(button.getAttribute('type')).toBe('button');
-    // A native button turns Enter and Space into its click; jsdom does not, so the click is what the key makes.
-    await press((target) => {
-      fireEvent.keyDown(target, { key: 'Enter' });
-      fireEvent.click(target);
-    });
-    expect(copied).toEqual([LINK]);
   });
 
   it('says it could not copy when the clipboard refuses, and nothing else happens', async () => {

@@ -9,7 +9,6 @@ import { createInMemoryApp } from '../mocks/inMemoryVault';
 import { SettingsService } from '../../src/app/services/SettingsService';
 import { playerWindowStore, resetPlayerWindowStore } from '../../src/app/stores/playerWindowStore';
 import { tableControlsStore } from '../../src/app/stores/tableControlsStore';
-import { switchOn } from '../mocks/experimentalFeatures';
 
 const context = vi.hoisted(() => ({
   settings: null as unknown,
@@ -121,7 +120,6 @@ describe('the player window bar', () => {
 
   it('says how online players play in what players see, with online play\'s own switches, and drops the window\'s rows while it is closed', () => {
     playerWindowStore.setState({ isOpen: false });
-    switchOn(context.settings as SettingsService, 'onlinePlay');
     act(() => tableControlsStore.setState({ online: true }));
     render(<PlayerWindowBar view={null} />);
     fireEvent.click(screen.getByRole('button', { name: 'Table settings' }));
@@ -134,17 +132,10 @@ describe('the player window bar', () => {
     expect(screen.queryByRole('button', { name: 'Table settings' })).toBeNull();
   });
 
-  it('lets the GM set the play mode before a table runs, while online play is switched on', () => {
-    switchOn(context.settings as SettingsService, 'onlinePlay');
+  it('lets the GM set the play mode before a table runs', () => {
     render(<PlayerWindowBar view={null} />);
     fireEvent.click(screen.getByRole('button', { name: 'Table settings' }));
     expect(screen.getByRole('radiogroup', { name: 'Play mode' })).toBeTruthy();
-  });
-
-  it('keeps the play mode out of what players see while online play is switched off', () => {
-    render(<PlayerWindowBar view={null} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Table settings' }));
-    expect(screen.queryByRole('radiogroup', { name: 'Play mode' })).toBeNull();
   });
 
   /** Atlas's image display, over a vault that holds the handout. */

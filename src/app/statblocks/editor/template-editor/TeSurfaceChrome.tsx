@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
+import { isElement } from '../../../utils/guards';
 import { isGridTile, kindName, selectableFor } from '../../model/templateGrid';
 import { headerPartOf, templateBlock } from '../../model/templateHeader';
 import type { TemplateBlock } from '../../model/templateTypes';
@@ -119,8 +120,7 @@ export function TeSurfaceChrome(props: TeSurfaceChromeProps): React.JSX.Element 
   // A right-click on the card: its tile's menu (selected first), or the card's own on empty space.
   useEffect(() => {
     const onContextMenu = (event: MouseEvent): void => {
-      const node = event.target as Partial<Element> | null;
-      if (typeof node?.closest === 'function' && node.closest(NATIVE_MENU)) return;
+      if (isElement(event.target) && event.target.closest(NATIVE_MENU)) return;
       event.preventDefault();
       const found = targetAt(stage, event.target, false);
       const at = { x: event.clientX, y: event.clientY };

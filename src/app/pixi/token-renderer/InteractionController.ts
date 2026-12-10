@@ -17,7 +17,7 @@ import type { TokenEntity } from '../../types';
 import type { ViewAtlasState } from '../../storeFactory';
 import type { StoreApi } from 'zustand';
 import type { GridSystem } from '../../grid/GridSystem';
-import { abandonHistoryTransaction, beginHistoryTransaction, endHistoryTransaction } from '../../stores/history';
+import { abandonHistoryTransaction, beginHistoryTransaction, endHistoryTransaction, runUntracked } from '../../stores/history';
 import { EventEmitter } from '../../utils/typedEmitter';
 import type { ConditionDefinition } from '../../types/collectionSettingsTypes';
 import { copyDragSelection } from './dragCopy';
@@ -110,6 +110,7 @@ export class InteractionController {
   /** The map's size in world pixels, which sets how wide walls stop a dragged token. */
   private mapSize: () => MapSize | null = () => null;
   private onTokensHeldChange?: (tokenIds: string[]) => void;
+  private onTokensLiftedChange?: (tokenIds: string[]) => void;
   private updateHandlePositions?: () => void;
   private dragRuler?: DragRuler;
   /** The map's movement rules and its tokens' speeds (`tokenMovement`); a view without them moves tokens as ever. */
@@ -263,15 +264,15 @@ export class InteractionController {
     this.dragState.dragStartPointer = { x: worldPos.x, y: worldPos.y };
     this.dragState.lastPointer = this.dragState.dragStartPointer;
     this.dragState.initialPositions = {};
-    
     for (const id of this.dragState.dragIds) {
       const sprite = this.getTokenSprite?.(id);
       if (sprite) {
         this.dragState.initialPositions[id] = { x: sprite.position.x, y: sprite.position.y };
       }
     }
-    
+
     this.dragState.isDragging = true;
+    if (!leaves) this.onTokensLiftedChange?.(this.dragState.dragIds);
     // Tokens outside the selection stay at rest until release, so a drag never grows their UI
     this.reportHeld(this.dragState.dragIds.filter((id) => !selectedIds.includes(id)));
     
@@ -339,13 +340,7 @@ export class InteractionController {
     delete this.dragState.rulerTokenId;
     delete this.dragState.walls;
     delete this.dragState.current;
-    this.viewport.plugins.resume('drag');
-    this.dragState.pendingUpdate = false;
-    this.dragState.hasMoved = false;
-    delete this.dragState.clickToken;
-    this.dragState.selectsOnRelease = false;
-    this.dragState.deselectsOnRelease = false;
-    this.reportHeld([]);
+    this.resetGesture();
   }
 
   private onPointerMove = (e: FederatedPointerEvent): void => {
@@ -413,6 +408,7 @@ export class InteractionController {
     beginHistoryTransaction(this.store);
     const grabbedIndex = Math.max(0, this.dragState.dragIds.indexOf(this.dragState.clickToken?.id ?? ''));
     if (this.dragState.copyOnDrag) this.dragCopiesInstead();
+    this.onTokensLiftedChange?.(this.dragState.dragIds);
     // Held are the tokens that move: the copies of an Alt-drag, before anything has moved.
     this.reportHeld(this.dragState.dragIds);
     this.startDragRuler(this.dragState.dragIds[grabbedIndex]);
@@ -435,13 +431,8 @@ export class InteractionController {
     if (keep) this.turnDrag?.end();
     else this.turnDrag?.cancel();
     this.cleanupDragListeners();
-    this.viewport.plugins.resume('drag');
-    this.dragState.hasMoved = false;
     this.dragState.turnsOnDrag = false;
-    delete this.dragState.clickToken;
-    this.dragState.selectsOnRelease = false;
-    this.dragState.deselectsOnRelease = false;
-    this.reportHeld([]);
+    this.resetGesture();
   }
 
   /** The chevrons of a turn under way: the GM's alone (`markerLayers`). */
@@ -515,6 +506,7 @@ export class InteractionController {
         const { id } = this.dragState.clickToken;
         if (this.dragState.selectsOnRelease) this.store.getState().setSelection([id]);
         else if (this.dragState.deselectsOnRelease) this.store.getState().setSelection(this.store.getState().selectedIds.filter((selected) => selected !== id));
+        if (!this.dragState.deselectsOnRelease) runUntracked(this.store, () => this.store.getState().raiseTokens?.([id]));
         this.cleanupDragListeners();
         this.viewport.plugins.resume('drag');
         delete this.dragState.clickToken;
@@ -588,20 +580,20 @@ export class InteractionController {
       delete this.dragState.walls;
       delete this.dragState.current;
 
-      // Always clean up event listeners to prevent accumulation
       this.cleanupDragListeners();
-
-      // Always resume viewport drag
-      this.viewport.plugins.resume('drag');
-
-      // Reset drag state
-      this.dragState.pendingUpdate = false;
-      this.dragState.hasMoved = false;
-      delete this.dragState.clickToken;
-      this.dragState.selectsOnRelease = false;
-      this.dragState.deselectsOnRelease = false;
-      this.reportHeld([]);
+      this.resetGesture();
     }
+  }
+
+  private resetGesture(): void {
+    this.viewport.plugins.resume('drag');
+    this.dragState.pendingUpdate = false;
+    this.dragState.hasMoved = false;
+    delete this.dragState.clickToken;
+    this.dragState.selectsOnRelease = false;
+    this.dragState.deselectsOnRelease = false;
+    this.onTokensLiftedChange?.([]);
+    this.reportHeld([]);
   }
 
   /** The store notes where the held tokens stand (`holdTokens`: sight waits there for the drop); then the token UI. */
@@ -683,6 +675,11 @@ export class InteractionController {
     this.onTokensHeldChange = callback;
   }
 
+  /** Receives the tokens pressed or dragged, which rise to the top of the pile until release. */
+  setTokensLiftedCallback(callback: (tokenIds: string[]) => void): void {
+    this.onTokensLiftedChange = callback;
+  }
+
   setTokenMovement(movement: TokenMovement): void {
     this.movement = movement;
   }
@@ -738,6 +735,7 @@ export class InteractionController {
     this.turnDrag?.destroy();
     this.turnDrag = null;
     if (this.dragState.hasMoved && !turning) endHistoryTransaction(this.store);
+    this.onTokensLiftedChange?.([]);
     holdTokens(this.store, []);
     this.dragRuler?.end();
     this.selectionEditing?.close();
