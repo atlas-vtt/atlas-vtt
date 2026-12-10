@@ -1,3 +1,5 @@
+import { isElement } from '../utils/guards';
+
 /**
  * Escape presses a tooltip took to close itself. Its layer (Radix) prevents the key's default
  * when it dismisses, which everything else reads as "a control used this key" and then leaves
@@ -42,8 +44,7 @@ function hasOpenList(target: Element): boolean {
  */
 export function noteTooltipDismissal(event: Event): void {
   // Not `instanceof`: an element of a popout window is none of this window's classes.
-  const target = event.target as Partial<Element> | null;
-  if (typeof target?.closest !== 'function' || !hasOpenList(target as Element)) tooltipDismissals.add(event);
+  if (!isElement(event.target) || !hasOpenList(event.target)) tooltipDismissals.add(event);
 }
 
 /** Whether a control used the key for itself (an open list that closed, a switch): its default was prevented, and not by a tooltip closing. */

@@ -281,7 +281,7 @@
   },
   "tests/unit/mainToolbar.draw-tool.test.tsx": {
     "atlas/test-mock-count": {
-      "count": 9
+      "count": 8
     }
   },
   "tests/unit/mapPersistence.flush.test.ts": {

@@ -1,4 +1,5 @@
 import { isTextEntryTarget } from '../../../../../keyboard/textEntry';
+import { isElement } from '../../../../../utils/guards';
 
 /** The search where a narrow header has folded it into a button; focus opens it over the toolbar row. */
 const FOLDED_SEARCH_FIELD = '.atlas-am-toolbar[data-compact~="search"] .atlas-asset-manager-search input';
@@ -20,7 +21,7 @@ export function typeToSearch(event: KeyboardEvent, root: HTMLElement | null, set
   if (event.defaultPrevented || !typesCharacter(event) || !root) return false;
   const target = event.target as Node | null;
   if (!target || !root.contains(target) || isTextEntryTarget(target)) return false;
-  if ((target as Partial<Element>).closest?.(OWNS_CHARACTERS)) return false;
+  if (isElement(target) && target.closest(OWNS_CHARACTERS)) return false;
   const field = root.querySelector<HTMLInputElement>(FOLDED_SEARCH_FIELD);
   if (!field) return false;
   event.preventDefault();

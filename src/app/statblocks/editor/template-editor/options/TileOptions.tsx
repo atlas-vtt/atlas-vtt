@@ -4,6 +4,7 @@ import { motion, useIsPresent } from 'framer-motion';
 import { handledByAnotherControl } from '../../../../keyboard/tooltipEscape';
 import { useAnchoredPopoverVariants } from '../../../../packages/components/primitives/dialogMotion';
 import { observeResize } from '../../../../utils/observeResize';
+import { isElement } from '../../../../utils/guards';
 import { findBlock } from '../../../model/treeQueries';
 import { PANEL_SCROLL_SELECTOR } from '../../panel-frame/panelSelectors';
 import { blockName } from '../blockNames';
@@ -131,9 +132,8 @@ export function TileOptions({ layer, stage, blockId, revision, focusKey, onClose
     if (!present) return undefined;
     const doc = layer.doc;
     const onPointerDown = (event: PointerEvent): void => {
-      const pressed = event.target as Partial<Element> | null;
       // The Options button closes it on its click; closing here too would have that click open it again.
-      if (typeof pressed?.closest === 'function' && pressed.closest(OPTIONS_BUTTON)) return;
+      if (isElement(event.target) && event.target.closest(OPTIONS_BUTTON)) return;
       if (ref.current && !event.composedPath().includes(ref.current)) onClose(false);
     };
     const onKeyDown = (event: KeyboardEvent): void => {

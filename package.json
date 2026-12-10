@@ -37,7 +37,7 @@
     "check:case": "node scripts/check-case-clashes.mjs",
     "check:docs": "node scripts/check-doc-refs.mjs",
     "check:guards": "node scripts/check-guards.mjs",
-    "verify": "tsc --noEmit && npm run lint && npm run lint:tests && npm run changelog:check && npm run check:boundaries && npm run check:sizes && npm run check:case && npm run check:docs && vitest run --project unit"
+    "verify": "tsc --noEmit && tsc -p tsconfig.i18n.json --noEmit && tsc -p tsconfig.tooling.json --noEmit && tsc -p tsconfig.srctests.json --noEmit && npm run lint && npm run lint:tests && npm run changelog:check && npm run check:boundaries && npm run check:sizes && npm run check:case && npm run check:docs && vitest run --project unit"
   },
   "keywords": [
     "obsidian",

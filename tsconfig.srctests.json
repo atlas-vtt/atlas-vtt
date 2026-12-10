@@ -1,0 +1,23 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node", "vitest/globals"],
+    "paths": {
+      "src/*": ["./src/*"]
+    }
+  },
+  "include": [
+    "src/**/*.d.ts",
+    "src/**/*.test.ts",
+    "src/**/*.test.tsx",
+    "src/**/*.spec.ts",
+    "src/**/*.spec.tsx",
+    "src/**/__tests__/**/*.ts",
+    "src/**/__tests__/**/*.tsx",
+    "src/app/randomTables/import/workbookTables.ts",
+    "src/app/randomTables/import/workbookZip.ts",
+    "src/app/services/collectionBundle/bundleReader.ts",
+    "src/app/services/musicBundle/musicBundleFiles.ts"
+  ],
+  "exclude": []
+}
