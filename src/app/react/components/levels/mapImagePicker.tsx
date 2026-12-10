@@ -1,4 +1,3 @@
-import React from 'react';
 import { createRoot } from 'react-dom/client';
 import AssetManager from '../../../packages/components/asset-manager/AssetManager';
 import { AtlasUIContext, type AtlasUIContextValue } from '../../root/AtlasUIContext';
