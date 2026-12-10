@@ -52,7 +52,7 @@ const MUSIC_WORDING: Readonly<Record<SubjectSentence, MessageKey>> = {
   'armariumUpload.error.declaration-missing': 'armariumMusic.declarationMissing',
 };
 
-const WORDING: Readonly<Record<ShareSnapshot['subject'], Readonly<Partial<Record<MessageKey, MessageKey>>>>> = {
+const WORDING: Readonly<Record<ShareSnapshot['subject'], Readonly<Record<string, MessageKey>>>> = {
   collection: {},
   item: { ...ITEM_WORDING, ...ITEM_FINDINGS },
   music: { ...MUSIC_WORDING, ...MUSIC_FINDINGS },

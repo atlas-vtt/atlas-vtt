@@ -1,4 +1,5 @@
 import { useEffect, useRef, type RefObject } from 'react';
+import { isElement } from '../../utils/guards';
 
 /** What a host marks its button for the log with: a press on it is no press outside the panel. */
 export const LOG_TOGGLE = '.atlas-online-log-button';
@@ -35,10 +36,9 @@ export function usePanelDismissal(root: RefObject<HTMLElement | null>, on: boole
     };
     const onPress = (event: PointerEvent): void => {
       // Not `instanceof Element`: an element of a popout window is none of this window's classes.
-      const target = event.target as Partial<Element> | null;
-      if (event.button !== 0 || typeof target?.closest !== 'function' || covered(panel)) return;
+      if (event.button !== 0 || !isElement(event.target) || covered(panel)) return;
       // The host's button that opens and closes the log does that itself: closing here would open it again.
-      if (target.closest(`.atlas-online-log, ${LOG_TOGGLE}`) === null) latest.current.close();
+      if (event.target.closest(`.atlas-online-log, ${LOG_TOGGLE}`) === null) latest.current.close();
     };
     view.addEventListener('keydown', onKey, true);
     doc.addEventListener('pointerdown', onPress, true);

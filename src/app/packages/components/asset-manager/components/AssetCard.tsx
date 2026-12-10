@@ -8,6 +8,7 @@ import { AssetTagMenu } from './AssetTagMenu';
 import { ProcessingBadge } from './ProcessingBadge';
 import { SpawnCountBadge } from './SpawnCountBadge';
 import { RevealImage } from '../../primitives/RevealImage';
+import { isElement } from '../../../../utils/guards';
 import { Skeleton } from '../../primitives/Skeleton';
 import { encounterPreviewStyle } from '../utils/encounterPreviewLayout';
 import { cardKeyAction } from '../utils/gridNavigation';
@@ -138,7 +139,7 @@ export const AssetCard = memo(function AssetCard({
   };
   const [overControl, setOverControl] = useState(false);
   const trackControl = (event: React.PointerEvent): void => {
-    setOverControl((event.target as Partial<Element>).closest?.(OWN_TOOLTIP) != null);
+    setOverControl(isElement(event.target) && event.target.closest(OWN_TOOLTIP) != null);
   };
 
   // A dialog or menu that opens while the tooltip shows takes it away, however it opened: a pointer that left the card
