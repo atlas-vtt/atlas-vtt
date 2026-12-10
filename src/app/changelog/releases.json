@@ -2,6 +2,11 @@
   "version": "0.22.2-beta.0",
   "releases": [
     {
+      "version": "0.22.2-beta.0",
+      "title": "Coming in 0.22.2",
+      "markdown": "## Fixed\n\n- In Italian, the initiative tracker and turn banner now say Giro for the round."
+    },
+    {
       "version": "0.22.1",
       "date": "2026-12-03",
       "title": "Maintenance release",
