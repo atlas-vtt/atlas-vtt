@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EXPERIMENTAL_FEATURES, EXPERIMENTAL_SWITCHES, experimentalFeatureOn } from '../../src/app/experimental/experimentalFeatures';
 import { ExperimentalFeaturesPanel } from '../../src/app/react/components/command-palette/ExperimentalFeaturesPanel';
@@ -8,7 +8,7 @@ import { AtlasUIContext } from '../../src/app/react/root/AtlasUIContext';
 import { SettingsService } from '../../src/app/services/SettingsService';
 import { experimentalSettingsSection } from '../../src/app/settings/experimentalSettingsSection';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
-import { App, Setting, type ToggleComponent } from 'obsidian';
+import { App } from 'obsidian';
 import { memoryPluginData } from '../mocks/pluginData';
 
 const files = new WeakMap<SettingsService, ReturnType<typeof memoryPluginData>>();
@@ -52,11 +52,10 @@ describe('experimental features in the settings', () => {
 
   it('read the switch of a feature that is no longer experimental as nothing, and keep it in the file', async () => {
     const settings = await settingsFrom({ experimental: { dynamicLighting: true, statblockEditor: true, onlinePlay: true, roomBucket: true } });
-    for (const graduated of ['statblockEditor', 'onlinePlay']) {
+    for (const graduated of ['statblockEditor', 'onlinePlay', 'roomBucket']) {
       expect(EXPERIMENTAL_SWITCHES.map(({ id }): string => id)).not.toContain(graduated);
       expect(EXPERIMENTAL_FEATURES.map(({ id }) => id)).toContain(graduated);
     }
-    expect(settings.get('experimental').roomBucket === true).toBe(true);
     expect(await savedSwitches(settings)).toEqual({ dynamicLighting: true, statblockEditor: true, onlinePlay: true, roomBucket: true });
   });
 
@@ -74,7 +73,7 @@ describe('experimental features in the settings', () => {
 });
 
 describe('the command palette\'s Experimental features page', () => {
-  it('switches a feature on and off, and has no switch for dynamic lighting or online play', async () => {
+  it('has no switch for dynamic lighting, online play or room bucket', async () => {
     const { app } = createInMemoryApp({ files: {} });
     const settings = new SettingsService(app);
     await settings.initialize();
@@ -85,56 +84,15 @@ describe('the command palette\'s Experimental features page', () => {
     );
     expect(screen.queryByRole('switch', { name: 'Dynamic lighting' })).toBeNull();
     expect(screen.queryByRole('switch', { name: 'Online play' })).toBeNull();
-    const toggle = screen.getByRole('switch', { name: 'Room bucket' });
-    expect(toggle.getAttribute('aria-checked')).toBe('false');
-    fireEvent.click(toggle);
-    expect(settings.get('experimental').roomBucket === true).toBe(true);
-    expect(screen.getByRole('switch', { name: 'Room bucket' }).getAttribute('aria-checked')).toBe('true');
-    fireEvent.click(screen.getByRole('switch', { name: 'Room bucket' }));
-    expect(settings.get('experimental').roomBucket === true).toBe(false);
+    expect(screen.queryByRole('switch', { name: 'Room bucket' })).toBeNull();
+    expect(screen.queryAllByRole('switch')).toHaveLength(EXPERIMENTAL_SWITCHES.length);
   });
 });
-
-/** A settings row that keeps the switch it was given. */
-class SwitchRow extends Setting {
-  toggle: ToggleComponent | undefined;
-  override addToggle(callback: (component: ToggleComponent) => void): this {
-    return super.addToggle((component) => { this.toggle = component; callback(component); });
-  }
-}
 
 describe('Atlas\' settings tab', () => {
   it('lists every experimental feature with the palette\'s name and hint', async () => {
     const section = experimentalSettingsSection(await settingsFrom({}));
     expect(section.heading).toBe('Experimental features');
     expect(section.rows.map(({ name, desc }) => [name, desc])).toEqual(EXPERIMENTAL_SWITCHES.map(({ label, hint }) => [label, hint]));
-  });
-
-  it('switches the same setting as the palette page, and each follows the other', async () => {
-    const { app } = createInMemoryApp({ files: {} });
-    const settings = new SettingsService(app);
-    await settings.initialize();
-    render(
-      <AtlasUIContext.Provider value={{ app, view: null, pixiApp: null, renderer: null }}>
-        <ExperimentalFeaturesPanel />
-      </AtlasUIContext.Provider>,
-    );
-    const row = experimentalSettingsSection(settings).rows.find(({ name }) => name === 'Room bucket')!;
-    const setting = new SwitchRow(document.body.createDiv());
-    const stopFollowing = row.render(setting);
-    const paletteSwitch = (): string | null => screen.getByRole('switch', { name: 'Room bucket' }).getAttribute('aria-checked');
-
-    act(() => { setting.toggle!.setValue(true); });
-    expect(settings.get('experimental').roomBucket === true).toBe(true);
-    expect(paletteSwitch()).toBe('true');
-
-    fireEvent.click(screen.getByRole('switch', { name: 'Room bucket' }));
-    expect(settings.get('experimental').roomBucket === true).toBe(false);
-    expect(setting.toggle!.toggleEl.classList.contains('is-enabled')).toBe(false);
-
-    stopFollowing?.();
-    act(() => { settings.set('experimental', { roomBucket: true }); });
-    expect(setting.toggle!.toggleEl.classList.contains('is-enabled')).toBe(false);
-    document.body.empty();
   });
 });

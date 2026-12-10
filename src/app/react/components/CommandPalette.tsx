@@ -55,6 +55,7 @@ import { WidgetSettingsPanel } from './command-palette/WidgetSettingsPanel';
 import { PlayerViewSettingsPanel } from './command-palette/PlayerViewSettingsPanel';
 import { searchOptions } from './command-palette/paletteSearch';
 import { DiceSettingsPanel } from './command-palette/DiceSettingsPanel';
+import { EXPERIMENTAL_SWITCHES } from '../../experimental/experimentalFeatures';
 import { ExperimentalFeaturesPanel } from './command-palette/ExperimentalFeaturesPanel';
 import { AppearancePanel } from './command-palette/AppearancePanel';
 import { GraphicsPanel } from './command-palette/GraphicsPanel';
@@ -589,12 +590,12 @@ export function CommandPalette({ isOpen, onClose, toolbarRef, onCustomizeToolbar
         },
       ],
     },
-    {
+    ...(EXPERIMENTAL_SWITCHES.length > 0 ? [{
       id: "experimental-features",
       icon: <FlaskConical />,
       label: t('settings.experimental.heading'),
       keywords: ["beta", "feature", "dynamic lighting", "walls", "lights", "vision"],
-      section: "settings",
+      section: "settings" as const,
       hasSubmenu: true,
       submenu: [
         {
@@ -605,7 +606,7 @@ export function CommandPalette({ isOpen, onClose, toolbarRef, onCustomizeToolbar
           hasSubmenu: false,
         },
       ],
-    },
+    }] : []),
     ...(onCustomizeToolbar ? [customizeToolbarCommand(() => onCustomizeToolbar(choosingByKeyboard.current), onClose)] : []),
     docsCommand(() => store.getState().setDocsOpen(true), onClose),
     armariumCommand(() => store.getState().openArmarium(), onClose),

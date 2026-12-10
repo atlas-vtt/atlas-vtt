@@ -49,6 +49,7 @@ import { changelogSettingsSection } from './src/app/settings/changelogSettingsSe
 import { hotkeySettingsSection, onboardingSettingsSection } from './src/app/settings/hotkeySettingsSection';
 import { navigationSettingsSection } from './src/app/settings/navigationSettingsSection';
 import { diceSettingsSection } from './src/app/settings/diceSettingsSection';
+import { EXPERIMENTAL_SWITCHES } from './src/app/experimental/experimentalFeatures';
 import { experimentalSettingsSection } from './src/app/settings/experimentalSettingsSection';
 import { mapsSettingsSection } from './src/app/settings/mapsSettingsSection';
 import { mapImageCacheSettingsSection } from './src/app/settings/mapImageCacheSettingsSection';
@@ -316,7 +317,7 @@ export default class AtlasVTTPlugin extends Plugin {
       changelogSettingsSection(this.settingsService, changelogService, this.manifest.version, updateWatch),
       accountSettingsSection(account),
       ...onlinePlay.settingsSections(),
-      experimentalSettingsSection(this.settingsService),
+      ...(EXPERIMENTAL_SWITCHES.length > 0 ? [experimentalSettingsSection(this.settingsService)] : []),
       supportSettingsSection(issueReporter),
     ]));
     this.registerEditorSuggest(new HeaderAutocompleteSuggest(this.app));

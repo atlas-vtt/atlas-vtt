@@ -10,6 +10,7 @@
 
 **General**
 - **Atlas Online is no longer experimental:** Its bottom-left button, commands and settings are enabled by default (requires Obsidian 1.11.4 or newer)
+- **Room bucket fill is no longer experimental:** The Bucket tool and its radius/sensitivity settings are now always available in the lighting tool's Draw rooms mode
 - **Sound library:** An **Untagged** filter appears under Music and Ambience whenever tracks lack tags, making newly imported audio easy to find and tag. Contributed by bbell-sys
 - **Asset manager:** Select multiple scenes and press `Enter` to open them as background tabs with their maps preloaded. Contributed by ThatMattLatt
 - **Pins:** Right-click a pin → **Copy link** to link to it from notes; opening the link jumps to its scene and level and glides to the pin. Contributed by CatapultTV
