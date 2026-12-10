@@ -18,14 +18,18 @@ const MUSIC_CODES = ['zip-too-large', 'zip-total-too-large', 'check-too-slow', '
 const itemKey = (code: (typeof ITEM_CODES)[number]): MessageKey => `armariumFindings.item.${code}`;
 const musicKey = (code: (typeof MUSIC_CODES)[number]): MessageKey => `armariumFindings.music.${code}`;
 
-export const ITEM_FINDINGS: Readonly<Record<string, MessageKey>> = {
-  ...Object.fromEntries(ITEM_CODES.map((code): [MessageKey, MessageKey] => [`armariumFindings.code.${code}`, itemKey(code)])),
-  'armariumFindings.detail.fileTypeNamed': 'armariumFindings.item.fileTypeNamed',
-  'armariumFindings.detail.rebuildTooManyPaths': 'armariumFindings.item.rebuildTooManyPaths',
-};
+const ITEM_ENTRIES: readonly [MessageKey, MessageKey][] = [
+  ...ITEM_CODES.map((code): [MessageKey, MessageKey] => [`armariumFindings.code.${code}`, itemKey(code)]),
+  ['armariumFindings.detail.fileTypeNamed', 'armariumFindings.item.fileTypeNamed'],
+  ['armariumFindings.detail.rebuildTooManyPaths', 'armariumFindings.item.rebuildTooManyPaths'],
+];
 
-export const MUSIC_FINDINGS: Readonly<Record<string, MessageKey>> = {
-  ...ITEM_FINDINGS,
-  ...Object.fromEntries(MUSIC_CODES.map((code): [MessageKey, MessageKey] => [`armariumFindings.code.${code}`, musicKey(code)])),
-  'armariumFindings.detail.rebuildTooManyPaths': 'armariumFindings.music.rebuildTooManyPaths',
-};
+const MUSIC_ENTRIES: readonly [MessageKey, MessageKey][] = [
+  ...ITEM_ENTRIES,
+  ...MUSIC_CODES.map((code): [MessageKey, MessageKey] => [`armariumFindings.code.${code}`, musicKey(code)]),
+  ['armariumFindings.detail.rebuildTooManyPaths', 'armariumFindings.music.rebuildTooManyPaths'],
+];
+
+export const ITEM_FINDINGS: Readonly<Record<string, MessageKey>> = Object.fromEntries(ITEM_ENTRIES);
+
+export const MUSIC_FINDINGS: Readonly<Record<string, MessageKey>> = Object.fromEntries(MUSIC_ENTRIES);

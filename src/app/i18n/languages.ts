@@ -14,7 +14,8 @@ function collectTranslations(): Translations {
   for (const [modulePath, exported] of Object.entries(OTHER_LOCALES)) {
     const code = /^\.\/locales\/([^/]+)\/index\.ts$/.exec(modulePath)?.[1];
     const table = code ? exported[code] : undefined;
-    if (code && table) entries.push([code, table]);
+    if (!code || !table) throw new Error(`Locale module ${modulePath} must export a table named "${code ?? ''}"`);
+    entries.push([code, table]);
   }
   entries.sort(([left], [right]) => left.localeCompare(right));
   return Object.fromEntries(entries);

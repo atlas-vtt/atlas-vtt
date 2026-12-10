@@ -42,7 +42,7 @@ jobs:
         run: npm ci
 
       - name: Typecheck
-        run: npx tsc --noEmit && npx tsc -p tsconfig.i18n.json --noEmit && npx tsc -p tsconfig.tooling.json --noEmit
+        run: npx tsc --noEmit && npx tsc -p tsconfig.i18n.json --noEmit && npx tsc -p tsconfig.tooling.json --noEmit && npx tsc -p tsconfig.srctests.json --noEmit
 
       # The rule set Obsidian's community directory scores the plugin with.
       # Zero tolerance; accepted exceptions live in eslint.suppressions.json.

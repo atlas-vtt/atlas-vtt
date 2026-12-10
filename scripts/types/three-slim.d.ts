@@ -12,9 +12,7 @@ export declare const VSMShadowMap: ShadowMapType;
 export declare const SRGBColorSpace: ColorSpace;
 
 export declare class Color {
-  r: number;
-  g: number;
-  b: number;
+  r: number; g: number; b: number;
   constructor(color?: ColorRepresentation);
   constructor(r: number, g: number, b: number);
   set(value: ColorRepresentation): this;
@@ -28,16 +26,13 @@ export declare class Color {
 }
 
 export declare class Vector2 {
-  x: number;
-  y: number;
+  x: number; y: number;
   constructor(x?: number, y?: number);
   set(x: number, y: number): this;
 }
 
 export declare class Vector3 {
-  x: number;
-  y: number;
-  z: number;
+  x: number; y: number; z: number;
   constructor(x?: number, y?: number, z?: number);
   set(x: number, y: number, z: number): this;
   copy(v: Vector3): this;
@@ -54,10 +49,7 @@ export declare class Vector3 {
 }
 
 export declare class Quaternion {
-  x: number;
-  y: number;
-  z: number;
-  w: number;
+  x: number; y: number; z: number; w: number;
   constructor(x?: number, y?: number, z?: number, w?: number);
   set(x: number, y: number, z: number, w: number): this;
   copy(q: Quaternion): this;
@@ -67,8 +59,7 @@ export declare class Quaternion {
 }
 
 export declare class Sphere {
-  center: Vector3;
-  radius: number;
+  center: Vector3; radius: number;
   constructor(center?: Vector3, radius?: number);
   set(center: Vector3, radius: number): this;
 }
@@ -159,33 +150,16 @@ export declare class Material {
 }
 
 export interface MeshPhysicalMaterialParameters {
-  color?: ColorRepresentation;
-  map?: Texture | null;
-  bumpMap?: Texture | null;
-  bumpScale?: number;
-  roughnessMap?: Texture | null;
-  roughness?: number;
-  metalness?: number;
-  clearcoat?: number;
-  clearcoatRoughness?: number;
-  reflectivity?: number;
-  envMapIntensity?: number;
-  transparent?: boolean;
-  opacity?: number;
-  depthWrite?: boolean;
+  color?: ColorRepresentation; map?: Texture | null; bumpMap?: Texture | null; bumpScale?: number;
+  roughnessMap?: Texture | null; roughness?: number; metalness?: number; clearcoat?: number;
+  clearcoatRoughness?: number; reflectivity?: number; envMapIntensity?: number;
+  transparent?: boolean; opacity?: number; depthWrite?: boolean;
 }
 
 export declare class MeshPhysicalMaterial extends Material {
-  color: Color;
-  map: Texture | null;
-  bumpMap: Texture | null;
-  bumpScale: number;
-  roughnessMap: Texture | null;
-  roughness: number;
-  metalness: number;
-  clearcoat: number;
-  clearcoatRoughness: number;
-  envMapIntensity: number;
+  color: Color; map: Texture | null; bumpMap: Texture | null; bumpScale: number;
+  roughnessMap: Texture | null; roughness: number; metalness: number; clearcoat: number;
+  clearcoatRoughness: number; envMapIntensity: number;
   constructor(params?: MeshPhysicalMaterialParameters);
 }
 
@@ -194,105 +168,71 @@ export declare class ShadowMaterial extends Material {
   constructor(params?: { color?: ColorRepresentation; opacity?: number; transparent?: boolean; depthWrite?: boolean });
 }
 
-export interface IUniform<T = unknown> {
-  value: T;
-}
+export interface IUniform<T = unknown> { value: T; }
 
 export declare class ShaderMaterial extends Material {
   uniforms: Record<string, IUniform>;
   vertexShader: string;
   fragmentShader: string;
   constructor(params?: {
-    uniforms?: Record<string, IUniform>;
-    vertexShader?: string;
-    fragmentShader?: string;
-    transparent?: boolean;
-    depthWrite?: boolean;
-    depthTest?: boolean;
-    blending?: number;
+    uniforms?: Record<string, IUniform>; vertexShader?: string; fragmentShader?: string;
+    transparent?: boolean; depthWrite?: boolean; depthTest?: boolean; blending?: number;
   });
 }
 
 export declare class PointsMaterial extends Material {
-  color: Color;
-  size: number;
-  sizeAttenuation: boolean;
-  vertexColors: boolean;
+  color: Color; size: number; sizeAttenuation: boolean; vertexColors: boolean;
   constructor(params?: {
-    color?: ColorRepresentation;
-    size?: number;
-    sizeAttenuation?: boolean;
-    transparent?: boolean;
-    opacity?: number;
-    depthWrite?: boolean;
-    vertexColors?: boolean;
+    color?: ColorRepresentation; size?: number; sizeAttenuation?: boolean;
+    transparent?: boolean; opacity?: number; depthWrite?: boolean; vertexColors?: boolean;
   });
 }
 
 export declare class Mesh<G extends BufferGeometry = BufferGeometry, M extends Material | Material[] = Material> extends Object3D {
-  geometry: G;
-  material: M;
+  geometry: G; material: M;
   constructor(geometry?: G, material?: M);
 }
 
 export declare class Points<G extends BufferGeometry = BufferGeometry, M extends Material = Material> extends Object3D {
-  geometry: G;
-  material: M;
+  geometry: G; material: M;
   constructor(geometry?: G, material?: M);
 }
 
 export declare class Scene extends Object3D {
-  environment: Texture | null;
-  background: Color | Texture | null;
+  environment: Texture | null; background: Color | Texture | null;
   constructor();
 }
 
 export declare class Camera extends Object3D {
-  projectionMatrix: unknown;
-  matrixWorldInverse: unknown;
+  projectionMatrix: unknown; matrixWorldInverse: unknown;
   updateProjectionMatrix(): void;
 }
 
 export declare class PerspectiveCamera extends Camera {
-  fov: number;
-  aspect: number;
-  near: number;
-  far: number;
+  fov: number; aspect: number; near: number; far: number;
   constructor(fov?: number, aspect?: number, near?: number, far?: number);
   setViewOffset(fullWidth: number, fullHeight: number, x: number, y: number, width: number, height: number): void;
   clearViewOffset(): void;
 }
 
 export declare class OrthographicCamera extends Camera {
-  left: number;
-  right: number;
-  top: number;
-  bottom: number;
-  near: number;
-  far: number;
+  left: number; right: number; top: number; bottom: number; near: number; far: number;
   constructor(left?: number, right?: number, top?: number, bottom?: number, near?: number, far?: number);
 }
 
 export declare class DirectionalLightShadow {
-  camera: OrthographicCamera;
-  mapSize: Vector2;
-  bias: number;
-  normalBias: number;
-  radius: number;
-  blurSamples: number;
-  map: WebGLRenderTarget | null;
+  camera: OrthographicCamera; mapSize: Vector2; bias: number; normalBias: number;
+  radius: number; blurSamples: number; map: WebGLRenderTarget | null;
   dispose(): void;
 }
 
 export declare class Light extends Object3D {
-  color: Color;
-  intensity: number;
+  color: Color; intensity: number;
   dispose(): void;
 }
 
 export declare class DirectionalLight extends Light {
-  target: Object3D;
-  shadow: DirectionalLightShadow;
+  target: Object3D; shadow: DirectionalLightShadow;
   constructor(color?: ColorRepresentation, intensity?: number);
 }
 
@@ -301,17 +241,12 @@ export declare class AmbientLight extends Light {
 }
 
 export declare class WebGLRenderTarget {
-  texture: Texture;
-  width: number;
-  height: number;
+  texture: Texture; width: number; height: number;
   dispose(): void;
 }
 
 export declare class WebGLShadowMap {
-  enabled: boolean;
-  type: ShadowMapType;
-  autoUpdate: boolean;
-  needsUpdate: boolean;
+  enabled: boolean; type: ShadowMapType; autoUpdate: boolean; needsUpdate: boolean;
 }
 
 export declare class WebGLRenderer {
@@ -319,10 +254,7 @@ export declare class WebGLRenderer {
   toneMapping: ToneMapping;
   toneMappingExposure: number;
   shadowMap: WebGLShadowMap;
-  capabilities: {
-    getMaxAnisotropy(): number;
-    maxTextureSize: number;
-  };
+  capabilities: { getMaxAnisotropy(): number; maxTextureSize: number };
   constructor(params?: { canvas?: HTMLCanvasElement; alpha?: boolean; antialias?: boolean; preserveDrawingBuffer?: boolean; powerPreference?: string });
   setPixelRatio(value: number): void;
   setSize(width: number, height: number, updateStyle?: boolean): void;
