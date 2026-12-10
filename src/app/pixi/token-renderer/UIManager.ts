@@ -1,5 +1,4 @@
 import type { ResourceDefsProvider } from '../../resources/resourceTypes';
-import type { AtlasSettings } from '../../services/SettingsService';
 import type { LayerVisibility } from '../playerSafeFrame';
 /**
  * Token UI Manager
@@ -13,7 +12,7 @@ import { Viewport } from 'pixi-viewport';
 import type { BarsSpan, TokenGroupContainer } from './types';
 import type { TokenEntity } from '../../types';
 import type { ViewAtlasState, ViewAtlasStore } from '../../storeFactory';
-import { TokenUIRenderer } from '../TokenUIRenderer';
+import { TokenUIRenderer, type PlayerNameplateSettings } from '../TokenUIRenderer';
 import { TOKEN_UI_Z_INDEX, TokenControlsUI } from '../TokenControlsUI';
 import { TokenRotationUI } from '../TokenRotationUI';
 import { TokenResizeUI } from '../TokenResizeUI';
@@ -54,8 +53,8 @@ export class UIManager {
   public resourceDefsProvider: ResourceDefsProvider = () => [];
   /** What the map measures in, for the tokens' height chips. */
   public measurementProvider: (() => MeasurementSettings) | null = null;
-  /** Whether players see names while the canvas is the table's picture (`TokenUIRenderer.tableNameplates`). */
-  public tableNameplates: (() => boolean | undefined) | null = null;
+  /** The player view's nameplate settings while the canvas is the table's picture (`TokenUIRenderer.tableNameplates`). */
+  public tableNameplates: (() => PlayerNameplateSettings | undefined) | null = null;
   /** Called once the handles and controls of a new selection stand: the selection highlight passes behind them. */
   public onSelectionUIChange: (() => void) | null = null;
   /** A token's UI may reach elsewhere in the world (`TokenUIRenderer.onExtentChange`). */
@@ -525,7 +524,7 @@ export class UIManager {
 
   /** Cached player overlays keep player preferences independent of the DM UI. */
   getPlayerViewLayers(
-    settings: Pick<AtlasSettings['localPlayerView'], 'showTokenNameplates'>,
+    settings: PlayerNameplateSettings,
     isSeen: (tokenId: string) => boolean = () => true,
   ): LayerVisibility[] {
     if (!this.playerUIContainer) {

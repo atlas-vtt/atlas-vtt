@@ -1,6 +1,7 @@
 import React, { useId } from 'react';
 import { ToggleSwitch } from '../../packages/components/primitives/Toggle';
 import type { ResourceDefinition, ResourceValue } from '../../resources/resourceTypes';
+import { NAMEPLATE_SIZE } from '../../services/nameplateSize';
 import { NumberOverrideField } from './NumberOverrideField';
 import { TokenSpeedField, type TokenSpeedContext } from './TokenSpeedField';
 import { t } from '../../i18n';
@@ -54,6 +55,11 @@ interface TokenIdentitySectionProps {
   onNameChange: (name: string) => void;
   showNameplate: boolean;
   onShowNameplateChange: (show: boolean) => void;
+  /** The token's own nameplate size, as typed; empty follows the scene's default. */
+  nameplateSize: string;
+  onNameplateSizeChange: (size: string) => void;
+  /** The size the scene's nameplates have, which an empty field follows. */
+  sceneNameplateSize: number;
   /** The name field, which takes the focus when the dialog opens. */
   nameRef: React.Ref<HTMLInputElement>;
   /** The token's own speed, as typed; empty follows its statblock, else the map's movement rules. */
@@ -66,7 +72,7 @@ interface TokenIdentitySectionProps {
 }
 
 export function TokenIdentitySection({
-  name, onNameChange, showNameplate, onShowNameplateChange, nameRef, speed, onSpeedChange, speedContext, statblockSpeed,
+  name, onNameChange, showNameplate, onShowNameplateChange, nameplateSize, onNameplateSizeChange, sceneNameplateSize, nameRef, speed, onSpeedChange, speedContext, statblockSpeed,
 }: TokenIdentitySectionProps): React.ReactElement {
   const nameId = useId();
   return (
@@ -84,6 +90,16 @@ export function TokenIdentitySection({
         />
       </div>
       <SwitchRow label={t('editToken.showNameplate')} value={showNameplate} onChange={onShowNameplateChange} />
+      <NumberOverrideField
+        label={t('editToken.nameplateSize')}
+        value={nameplateSize}
+        onChange={onNameplateSizeChange}
+        placeholder={t('editToken.nameplateSizeDefault', { value: sceneNameplateSize })}
+        resetLabel={t('editToken.nameplateSizeReset')}
+        hint={t('editToken.nameplateSizeHint')}
+        min={NAMEPLATE_SIZE.min}
+        max={NAMEPLATE_SIZE.max}
+      />
       <TokenSpeedField value={speed} onChange={onSpeedChange} context={speedContext} statblockSpeed={statblockSpeed} />
     </EditTokenSection>
   );

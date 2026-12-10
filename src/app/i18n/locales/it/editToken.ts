@@ -12,4 +12,8 @@ export const editToken = {
   "editToken.resetStatblock": "Ripristina valore dello statblock",
   "editToken.speed": "Velocità",
   "editToken.speedDefault": "Predefinita: {value}",
+  "editToken.nameplateSize": "Dimensione del nome",
+  "editToken.nameplateSizeDefault": "Predefinita della scena: {value}",
+  "editToken.nameplateSizeReset": "Usa la dimensione della scena",
+  "editToken.nameplateSizeHint": "Il tuo schermo mostra questa dimensione. Gli altri schermi la scalano con la propria dimensione predefinita.",
 } satisfies Translation;

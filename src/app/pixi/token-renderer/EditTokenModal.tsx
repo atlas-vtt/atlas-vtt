@@ -32,6 +32,7 @@ import { unitScaleOf } from '../../lighting/lightingUnits';
 import { maxLightRange } from '../../lighting/lightRanges';
 import { lightForm, lightFromForm, visionForm, visionFromForm, type LightForm, type VisionForm } from '../../lighting/tokenLighting';
 import { numberText, positiveNumber } from '../../utils/numberInput';
+import { clampNameplateSize } from '../../services/nameplateSize';
 import { t } from '../../i18n';
 import { sceneTokens } from '../../tokens/offMap';
 import { everyLevelObjects } from '../../levels/levelObjects';
@@ -43,6 +44,8 @@ interface EditTokenValues {
   showNameplate: boolean;
   /** The token's own speed in game units; undefined follows the statblock. */
   speed: number | undefined;
+  /** The token's own nameplate size; undefined follows the scene's. */
+  nameplateSize: number | undefined;
   /** Maximum per resource key; undefined follows the statblock, or removes a resource the statblock lacks. */
   maxima: Record<string, number | undefined>;
   vision: VisionForm;
@@ -56,6 +59,8 @@ interface EditTokenModalProps {
   lighting: TokenLightingContext;
   /** What a speed is typed and shown in on the token's map. */
   speedContext: TokenSpeedContext;
+  /** The nameplate size of the token's scene, which a token without a size of its own follows. */
+  sceneNameplateSize: number;
   /** The statblock the token links, whose senses it follows while it has none of its own. */
   statblock: StatblockLink | null;
   /** Saves the form; `resourceDefaults` is what the linked statblock gives each resource. */
@@ -68,13 +73,14 @@ interface EditTokenModalProps {
  * vision) and the light it carries on the right, so the fields are read and tabbed through
  * column by column. A dialog too narrow for two columns stacks them in the same order.
  */
-function EditTokenModalInner({ initial, definitions, lighting, speedContext, statblock, onSave, onClose }: EditTokenModalProps): React.ReactElement {
+function EditTokenModalInner({ initial, definitions, lighting, speedContext, sceneNameplateSize, statblock, onSave, onClose }: EditTokenModalProps): React.ReactElement {
   const inherited = useStatblockSenses(statblock);
   const resourceDefaults = useStatblockResourceDefaults(statblock, definitions);
   const statblockSpeed = useStatblockSpeed(statblock, speedContext.settings);
   const [name, setName] = useState(initial.name);
   const [showNameplate, setShowNameplate] = useState(initial.showNameplate);
   const [speed, setSpeed] = useState(numberText(initial.speed));
+  const [nameplateSize, setNameplateSize] = useState(numberText(initial.nameplateSize));
   const [maxInputs, setMaxInputs] = useState<Record<string, string>>(
     () => Object.fromEntries(definitions.map(({ key }) => [key, numberText(initial.maxima[key])])),
   );
@@ -98,6 +104,7 @@ function EditTokenModalInner({ initial, definitions, lighting, speedContext, sta
       name,
       showNameplate,
       speed: positiveNumber(parseNumberInput(speed)),
+      nameplateSize: ownNameplateSize(parseNumberInput(nameplateSize)),
       maxima: Object.fromEntries(definitions.map(({ key }) => [key, parseNumberInput(maxInputs[key] ?? '')])),
       vision,
       light,
@@ -138,6 +145,9 @@ function EditTokenModalInner({ initial, definitions, lighting, speedContext, sta
               onNameChange={setName}
               showNameplate={showNameplate}
               onShowNameplateChange={setShowNameplate}
+              nameplateSize={nameplateSize}
+              onNameplateSizeChange={setNameplateSize}
+              sceneNameplateSize={sceneNameplateSize}
               nameRef={inputRef}
               speed={speed}
               onSpeedChange={setSpeed}
@@ -166,6 +176,11 @@ function EditTokenModalInner({ initial, definitions, lighting, speedContext, sta
       </div>
     </div>
   );
+}
+
+/** A typed nameplate size kept in its range; none follows the scene. */
+function ownNameplateSize(typed: number | undefined): number | undefined {
+  return typed === undefined ? undefined : clampNameplateSize(typed);
 }
 
 /**
@@ -219,6 +234,7 @@ export function openEditTokenModal(
     name: character?.name ?? '',
     showNameplate: token.showNameplate ?? false,
     speed: ownSpeed(token),
+    nameplateSize: token.nameplateSize,
     maxima: Object.fromEntries(definitions.map(({ key }) => [key, character?.resources?.[key]?.max])),
     vision: visionForm(token.vision, lighting.senses),
     light: lightForm(token.light, lighting.lightPresets),
@@ -238,6 +254,7 @@ export function openEditTokenModal(
       ...(changed('name') && { name: values.name }),
       ...(changed('showNameplate') && { showNameplate: values.showNameplate }),
       ...(changed('speed') && { speed: values.speed }),
+      ...(changed('nameplateSize') && { nameplateSize: values.nameplateSize }),
       ...(changed('vision') && { vision: visionFromForm(values.vision) }),
       ...(changed('light') && { light: lightFromForm(values.light) }),
       ...(maxima.length > 0 && current && buildResourceEdits(
@@ -257,6 +274,7 @@ export function openEditTokenModal(
         initial={initial}
         lighting={lighting}
         speedContext={speedContext}
+        sceneNameplateSize={clampNameplateSize(store.getState().tokenSettings?.nameplateSize)}
         statblock={statblock}
         definitions={definitions}
         onSave={handleSave}

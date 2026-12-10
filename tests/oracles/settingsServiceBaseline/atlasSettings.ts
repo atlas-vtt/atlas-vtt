@@ -122,6 +122,8 @@ export interface AtlasSettings {
     playersOpenDoors: boolean;
     /** Online play: every player sees through every player character's vision; off, each through their own characters' alone. */
     sharedVision: boolean;
+    /** Text size of nameplates in the player window and table mode, 6 to 36. */
+    nameplateSize: number;
   };
   /** The player view on a TV lying on the table (TrueScale). Read with `getTableTvSettings`. */
   tableTv: TableTvSettings;
@@ -171,6 +173,7 @@ export const DEFAULT_SETTINGS: AtlasSettings = {
     playersDraw: false,
     playersOpenDoors: false,
     sharedVision: false,
+    nameplateSize: 8,
   },
   tableTv: DEFAULT_TABLE_TV_SETTINGS,
 };

@@ -41,4 +41,6 @@ export const lpv: Translation = {
   'lpv.turnBannerAtLists': 'Aviso de turno junto a las listas de iniciativa',
   'lpv.turnBannerAtListsHint': 'El aviso de turno aparece justo encima de cada lista de iniciativa, girado con ella, en lugar de en el centro de la mesa.',
   'lpv.showWidgets': 'Mostrar widgets',
+  'lpv.nameplateSize': 'Tamaño del nombre',
+  'lpv.nameplateSizeHint': 'El tamaño del texto de los nombres en las pantallas de los jugadores. Solo este dispositivo.',
 };

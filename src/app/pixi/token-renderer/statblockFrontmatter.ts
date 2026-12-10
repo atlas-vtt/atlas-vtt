@@ -13,7 +13,7 @@ import type { Character } from '../../types';
 
 /**
  * Fields a token takes over when it is first linked to a statblock. Display
- * preferences such as `showNameplate` belong to the user and are not touched.
+ * preferences such as `showNameplate` and `nameplateSize` belong to the user and are not touched.
  */
 export type StatblockLinkUpdates =
   Partial<Pick<Character, 'name' | 'difficulty' | 'resources'>>;

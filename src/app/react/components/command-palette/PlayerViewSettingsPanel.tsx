@@ -5,6 +5,7 @@ import { useAtlasUI } from '../../root/AtlasUIContext';
 import { openPlayerWindow } from '../../../services/PlayerWindowPresenter';
 import type { AtlasSettings, SettingsService } from '../../../services/SettingsService';
 import { DEFAULT_SETTINGS } from '../../../services/atlasSettings';
+import { clampNameplateSize, NAMEPLATE_SIZE } from '../../../services/nameplateSize';
 import { initiativeMaxCardsOf, initiativeScaleOf, MAX_INITIATIVE_CARDS, MAX_INITIATIVE_SCALE } from '../../../services/playerInitiativeView';
 import { SettingRow, SettingSliderRow, SettingToggleRow } from './SettingRows';
 import { usePlayerViewSwitches, type PlayerViewSwitch, type ResourceAudienceChoice } from './playerViewSwitches';
@@ -22,6 +23,23 @@ const renderAudience = ({ id, label, audience, onChange }: ResourceAudienceChoic
     <PlayerAudienceControl name={label} audience={audience} onChange={onChange} />
   </SettingRow>
 );
+
+function NameplateSizeSlider({ settings }: { settings: SettingsService | undefined }): React.ReactElement {
+  const values: AtlasSettings['localPlayerView'] = settings?.get('localPlayerView') ?? DEFAULT_SETTINGS.localPlayerView;
+  const size = clampNameplateSize(values.nameplateSize);
+  return (
+    <SettingSliderRow
+      label={t('lpv.nameplateSize')}
+      hint={t('lpv.nameplateSizeHint')}
+      value={size}
+      min={NAMEPLATE_SIZE.min}
+      max={NAMEPLATE_SIZE.max}
+      step={1}
+      displayValue={String(size)}
+      onChange={(nameplateSize) => settings?.set('localPlayerView', { nameplateSize })}
+    />
+  );
+}
 
 /** The sliders: how large the players' initiative list is, and how many cards it shows. */
 function InitiativeLookSliders({ settings }: { settings: SettingsService | undefined }): React.ReactElement {
@@ -66,6 +84,7 @@ export function PlayerViewSettingsPanel(): React.ReactElement {
         <h3 className="atlas-command-palette-panel-heading">{t('lpv.shared')}</h3>
         {switches.shared.map(renderSwitch)}
         {switches.tokens.map(renderSwitch)}
+        <NameplateSizeSlider settings={settingsService} />
         {switches.resources.map(renderAudience)}
       </div>
 
