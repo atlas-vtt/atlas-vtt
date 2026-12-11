@@ -39,7 +39,7 @@ export function SidebarTagList({ items, selectedIds, onSelect, loading, failed, 
   }
   return (
     <div className="atlas-tags-list">
-      {items.map((tag, index) => {
+      {items.toSorted((a, b) => a.name.localeCompare(b.name)).map((tag, index) => {
         const selected = selectedIds.includes(tag.id);
         const heading = tag.group !== undefined && tag.group !== items[index - 1]?.group ? tag.group : null;
         return (
