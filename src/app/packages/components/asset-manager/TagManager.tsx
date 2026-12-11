@@ -250,7 +250,7 @@ const TagManager: React.FC<TagManagerProps> = ({
                   </div>
                 )}
 
-                {filteredItems.map((item) => (
+                {filteredItems.toSorted((a, b) => a.name.localeCompare(b.name)).map((item) => (
                   <ManagedItemRow
                     key={item.id}
                     item={item}
