@@ -1,45 +1,90 @@
 <p align="center">
-  <img src=".github/images/atlas-vtt-icon.webp" alt="AtlasVTT icon" width="160" height="160">
+  <img src=".github/images/atlas-vtt-icon.webp" alt="Atlas VTT icon" width="160" height="160">
 </p>
 
-# AtlasVTT
+# Atlas VTT
 
-A game system agnostic virtual tabletop for tabletop RPGs that runs inside [Obsidian](https://obsidian.md). 
+A game system agnostic virtual tabletop for tabletop RPGs that runs inside [Obsidian](https://obsidian.md). Your battle maps, tokens, fog of war and dice sit beside your campaign notes, as files in your own vault.
 
-The guides, with screenshots and clips of every feature, are on **[atlas-vtt.dev](https://atlas-vtt.dev)**.
+[![Watch the Atlas VTT trailer on YouTube](.github/images/trailer.webp)](https://www.youtube.com/watch?v=1oLAEWFxmQw)
 
-I built Atlas as part of my bachelor's thesis to give the TTRPG community a virtual tabletop that's open source, hackable, and free to use. Every file Atlas creates, every token, every map, every world you build, stays yours and stays local. It follows the same philosophy as Obsidian: your work lives on your machine, in formats you control, with no account and no server in between. Atlas VTT also has an online play service, Atlas Online, to share your maps with players over the internet. Atlas Online requires an account and an internet connection.
+I built Atlas as part of my bachelor's thesis to give the TTRPG community a virtual tabletop that's open source, hackable, and free to use. Every file Atlas creates, every token, every map, every world you build, stays yours and stays local. It follows the same philosophy as Obsidian: your work lives on your machine, in formats you control, with no account and no server in between. Atlas VTT also has an online play service, Atlas Online, to share your maps with players over the internet. Hosting with Atlas Online requires an account, an internet connection and, for now, payment or a beta invite (see [What costs money](#what-costs-money)).
 
 TTRPG worlds in my opinion are something very personal and players and DMs get attached to them. That attachment deserves better than a subscription and someone else's database. Atlas makes sure your creative output stays yours, just like a sheet of paper would.
 
-Ease of use matters just as much to me. Atlas aims for a minimal, streamlined interface that feels native to Obsidian, with clear controls and simple workflows that keep your attention on the game.
+Ease of use matters just as much to me. Atlas aims for a minimal interface that feels native to Obsidian, with clear controls and simple workflows that keep your attention on the game.
 
-AtlasVTT is desktop only for now
-
-Documentation at: [atlas-vtt.dev](https://atlas-vtt.dev/)
-
-![Atlas VTT showing a battle map, character tokens, a linked statblock, and the initiative tracker](.github/images/atlas-overview.webp)
+Atlas VTT is desktop only for now. The guides, with screenshots and clips of every feature, are on **[atlas-vtt.dev](https://atlas-vtt.dev)**.
 
 ## At the table
 
-- **Maps and grids:** Build scenes from your own map images. Align square or hex grids manually or with automatic detection.
-- **Tokens and encounters:** Import characters, move and resize tokens, and save groups as reusable encounters. Link creature notes with the optional [Fantasy Statblocks](https://github.com/javalent/fantasy-statblocks) plugin. Simple die syntax like 2d8+2 will be turned into a clickable dice roll.
-- **Fog and player view:** Reveal the map as your players explore. Show a separate player window on a second screen while keeping GM information hidden.
-- **Drawing and notes:** Sketch, add text, measure distances, and pin Markdown notes or other Atlas maps to locations.
-- **Dice and initiative:** Roll dice, review the roll log, track turns, and keep counters and timers close at hand.
-- **Online play (closed beta):** Host a table that your players join from their web browsers. Hosting needs an Atlas account with closed beta access.
+![Atlas VTT during a fight in a cave: a lightning spell measured across the map, tokens with health bars, the statblock of a fire elemental, the turn order and a rolled die](.github/images/atlas-tabletop.webp)
 
-## Your notes, right on the map
+- **Maps and grids:** Build scenes from your own map images, still or animated, with several floors if the place has them. Maps of up to 2 GB stay sharp at every zoom, and maps from Dungeondraft, DungeonFog and Dungeon Alchemist arrive with their walls and lights. Align square or hex grids manually or with automatic detection.
+- **Tokens and statblocks:** Atlas comes with 155 free tokens, and a token's art can be a still image or an animation. Link creatures to statblocks from Atlas's own templates or from the optional [Fantasy Statblocks](https://github.com/javalent/fantasy-statblocks) plugin. Simple die syntax like 2d8+2 will be turned into a clickable dice roll.
+- **Fog and player view:** Reveal the map as your players explore. Show a separate player window on a second screen while keeping GM information hidden, or lay a TV on the table and show the map at its true size with [TrueScale](https://atlas-vtt.dev/docs/guides/truescale).
+- **Notes on the map:** Pin an Obsidian note or another Atlas map to a location, then read and edit it in a floating panel without leaving the map. Press Tab for the [DM screen](https://atlas-vtt.dev/docs/guides/dm-screen), your adventure note beside the statblock of every creature in play.
+- **Drawing and measuring:** Sketch, add text, and measure distances and spell areas, with effects such as fire, frost and lightning.
+- **Dice and initiative:** Roll 3D dice, review the roll log, track turns, hit points and conditions, and keep counters and timers close at hand.
+- **Weather:** Snow, rain, embers, sand, clouds or mist drift with the wind you set.
+- **Stream Deck:** Change the music and run commands from the keys of a [Stream Deck](https://atlas-vtt.dev/stream-deck).
+- **Languages:** English, German, French, Spanish, Portuguese, Italian, Russian and Chinese. Atlas follows Obsidian's language.
 
-Pin an Obsidian markdown note or even another Atlas map to a location, then read and edit it in a floating panel without leaving the map. Keep room descriptions, session prep, and character details close at hand, with Obsidian's familiar note linking built in.
+## Dungeons, light and sound
 
-![Atlas VTT showing the note picker beside a linked note open on the map, with editing and Obsidian link suggestions](.github/images/note-linking-preview.webp)
+![The dungeon generator with its styles beside a generated map, a cave with animated lava, a scene under dynamic lighting and the Sound page](.github/images/atlas-dungeons-light-sound.webp)
 
-## Organise your campaign
+### Dungeon generator
 
-Keep scenes, maps, encounters, and characters together in collections. Use folders and tags to find what you need, then bring it onto the map.
+Dungeons, caves and forests in 17 styles, several floors deep. Every map arrives ready to play, with walls, doors, secret doors and rooms, lights already placed, and animated water, lava and acid. [Generate a dungeon](https://atlas-vtt.dev/docs/guides/dungeon-generator)
 
-![Atlas VTT collection manager with character tokens, folders, tags, and actions for spawning tokens and linking statblocks](.github/images/collection-manager.webp)
+### Dynamic lighting
+
+Walls, doors and torches cast light and shadow. Players see only what their characters can see, and the rooms they have explored can stay dimly visible behind them. [Lights and darkness](https://atlas-vtt.dev/docs/guides/lights)
+
+### Music and ambience
+
+A mood keeps music and up to eight ambience tracks, each with its own volume and reverb. One click changes the mood, and the tracks fade into one another. Over 45 hours of free music by Vindsvept and Scott Buckley come with Atlas. [Music and ambience](https://atlas-vtt.dev/docs/guides/sound)
+
+## Your campaign, in collections
+
+![The asset manager with the tokens of a collection, its tags and folders, beside the encounter builder](.github/images/atlas-collections.webp)
+
+Keep scenes, maps, encounters, and characters together in collections. Use folders and tags to find what you need, then bring it onto the map. A [campaign](https://atlas-vtt.dev/docs/guides/campaigns) keeps its world map and its quests on one page.
+
+### Encounter builder
+
+Build fights from monster stats and let dice set the numbers, so 2d4 wolves means two to eight. Pin a folder of encounters to the map, and it works like a random encounter table: one click picks a fight and rolls how many appear. [Build encounters](https://atlas-vtt.dev/docs/guides/encounters)
+
+### Random tables and loot
+
+Roll on the tables in your notes, build generators from them, and show the party what it finds. **Random tables → New table** turns pasted text into a Markdown table in your collection. Copy a table from a PDF, spreadsheet, website or Markdown note, enter its name and review the preview before choosing **Save and roll**. [Random tables and loot](https://atlas-vtt.dev/docs/guides/loot)
+
+The imports stay on your device. The XLSX reader uses the `http://schemas.openxmlformats.org` XML namespace identifiers locally and makes no requests to that address.
+
+### The Armarium
+
+A library of content made by game masters, inside Atlas: maps, tokens, monster stats, music, templates and rule presets. A collection installs with one click, and you share your own the same way. [Browse the Armarium](https://atlas-vtt.dev/docs/guides/armarium)
+
+## Sidekick
+
+![Sidekick on three phones: the command keys, the turn order with wounded combatants, and the sound controls](.github/images/atlas-sidekick.webp)
+
+Your DM screen on your phone or tablet, with command keys, music, turn order, dice and the stats of every creature in play. Start it from the DM screen, scan the code with your phone and allow the device in Atlas. It is end-to-end encrypted and free with any Atlas account. [Use Sidekick](https://atlas-vtt.dev/docs/online/sidekick)
+
+## Make it yours
+
+![The Appearance settings, and one statblock in the Medieval and in the Sci-fi look](.github/images/atlas-looks.webp)
+
+Keep any Obsidian theme, or pick one of the two looks Atlas brings. Medieval sets your notes on parchment and grows ivy over the panels, with parchment by day and candle light by night. Sci-fi is clean, with contour lines like a star chart. Both follow your light or dark scheme, and the dice, the accent and the ivy take the colours you choose. [Change how Atlas looks](https://atlas-vtt.dev/docs/guides/theme)
+
+The rules are yours to set as well. Presets for popular systems set the dice, measurement and conditions. Adjust any of them, or build a system of your own for your homebrew game. [Game system presets](https://atlas-vtt.dev/docs/guides/game-systems)
+
+## Atlas Online (closed beta)
+
+For groups that are not in the same room. You run the game in Obsidian as always, and your players open a link in the browser on a computer, a phone or a tablet. Only you need an Atlas account. Your players need neither Obsidian nor an account. At a table at home, Remote Control lets players move their tokens from their phones while everyone watches the same screen.
+
+Hosting needs an Atlas account with a beta invite or a paid Founder seat (see [What costs money](#what-costs-money)). [About Atlas Online](https://atlas-vtt.dev/online)
 
 ## Atlas Sidebar
 
@@ -47,9 +92,17 @@ Keep scenes, maps, encounters, and characters together in collections. Use folde
 
 [![Atlas Sidebar, vertical tabs for Atlas VTT. The sidebar with the Atlas pin and the open notes beside a world map in Atlas.](.github/images/atlas-sidebar.webp)](https://github.com/atlas-vtt/atlas-sidebar)
 
+## What costs money
+
+Atlas is free and open source. Everything at your own table (maps, tokens, fog, lighting, dice, sound, the player window on a second screen) works offline, without an account and without payment.
+
+Hosting **online play** is the one part that needs an Atlas account and, for full access, payment. While online play is in closed beta, you can host with a beta invite or with a paid Founder seat, a one-time purchase with lifetime access. A free plan for tables of up to two players comes with the open beta, and paid subscriptions for larger tables are planned. Players never pay and need no account. Plans and prices are on [atlas-vtt.dev/pricing](https://atlas-vtt.dev/pricing).
+
+**Sidekick** needs an Atlas account and is free with any account.
+
 ## Install
 
-Requires **Obsidian 1.8.7 or newer on desktop**. Atlas VTT is available through Obsidian's community plugins.
+Requires **Obsidian 1.8.7 or newer on desktop**; signing in to an Atlas account, Sidekick and online play need Obsidian 1.11.4 or newer. Atlas VTT is available through Obsidian's community plugins.
 
 1. Open **Settings → Community plugins** and turn off **Restricted mode** if it is enabled.
 2. Select **Browse** and search for **Atlas VTT**.
@@ -60,10 +113,6 @@ Check for updates under **Settings → Community plugins**.
 New to Atlas? [Start here](https://atlas-vtt.dev/docs/start/install) takes you from installing it to showing your first map to your players.
 
 Want to try upcoming features early? Beta builds are available through BRAT, see [.github/beta-testing.md](.github/beta-testing.md).
-
-In the beta, **Random tables → New table** turns pasted text into a Markdown table in your collection. Copy a table from a PDF, spreadsheet, website or Markdown note, enter its name and review the preview before choosing **Save and roll**.
-
-The imports stay on your device. The XLSX reader uses the `http://schemas.openxmlformats.org` XML namespace identifiers locally and makes no requests to that address.
 
 <details>
 <summary>Manual installation</summary>
@@ -98,7 +147,7 @@ Atlas connects to the internet only for the features below, each of which you st
 - **Atlas account** (`api.atlas-vtt.dev`, optional): only sharing in the Armarium and hosting online play need one. You sign in from **Settings → Atlas VTT → Atlas account** and approve the sign-in at `https://atlas-vtt.dev/device`. The token is kept in Obsidian's secret storage on this device and sent only to `https://api.atlas-vtt.dev` and, for online play, `https://play.atlas-vtt.dev`.
 - **Sharing in the Armarium** (`api.atlas-vtt.dev`, needs an account): when you choose **Share in the Armarium** for one of your collections, Atlas packs it in memory as **Export collection** would, uploads it, shows what the Armarium's checks found, and publishes it with the listing details you write only when you confirm; if you stop before that, the upload is discarded. Sharing a track or an album from the Sound library works the same way and uploads only the audio of the tracks you chose, with the cover and the names you give them; Atlas' own notes in the audio (where it came from, your file names) are left out.
 - **Issue reports** (`srv1871379.hstgr.cloud`): only when you submit a report does Atlas send it, with the versions and system details listed in [PRIVACY.md](PRIVACY.md), to `https://srv1871379.hstgr.cloud/atlas/reports`, which publishes it as a public GitHub issue.
-- **Online play** (closed beta; `play.atlas-vtt.dev`, `assets.atlas-vtt.dev`, needs an account): hosting a table needs an Atlas account with closed beta access. While you are signed in, Atlas asks `https://play.atlas-vtt.dev` what your account may host when it starts and when you sign in. A running table connects to `https://play.atlas-vtt.dev`, which passes what your players may see (the shared scene, dice, chat, handouts, their sheets and quests, the sound that plays) on to their browsers and keeps none of it. The files players need for it, sound from the Sound page included, are uploaded to `https://assets.atlas-vtt.dev` and kept there for up to 30 days after you last shared them. Players need no account. **Sidekick** on the DM screen connects there too, only from Start until it has seen the room ended after Stop (where the server cannot be reached then, until it can), and its messages to your phone or tablet are encrypted with a key the server never receives. Those messages carry the statblocks of the map in front, the running fight and their token art, only while Sidekick runs.
+- **Online play** (closed beta; `play.atlas-vtt.dev`, `assets.atlas-vtt.dev`, needs an account): hosting a table needs an Atlas account with a beta invite or a paid Founder seat. While you are signed in, Atlas asks `https://play.atlas-vtt.dev` what your account may host when it starts and when you sign in. A running table connects to `https://play.atlas-vtt.dev`, which passes what your players may see (the shared scene, dice, chat, handouts, their sheets and quests, the sound that plays) on to their browsers and keeps none of it. The files players need for it, sound from the Sound page included, are uploaded to `https://assets.atlas-vtt.dev` and kept there for up to 30 days after you last shared them. Players need no account. **Sidekick** on the DM screen connects there too, only from Start until it has seen the room ended after Stop (where the server cannot be reached then, until it can), and its messages to your phone or tablet are encrypted with a key the server never receives. Those messages carry the statblocks of the map in front, the running fight and their token art, only while Sidekick runs.
 
 ### Stream Deck
 
@@ -112,7 +161,7 @@ See [PRIVACY.md](PRIVACY.md) for the details of every connection and what each s
 
 ## Help and contributing
 
-Found a bug or have an idea? Run the **Report an issue** command inside Obsidian or use **Settings → Atlas VTT → Help and feedback**. Atlas fills in your versions and submits your report directly, without a GitHub account or a second form; see [.github/reporting-issues.md](.github/reporting-issues.md). To contribute code, see [CONTRIBUTING.md](CONTRIBUTING.md).
+Found a bug or have an idea? Run the **Report an issue** command inside Obsidian or use **Settings → Atlas VTT → Help and feedback**. Atlas fills in your versions and submits your report directly, without a GitHub account or a second form; see [.github/reporting-issues.md](.github/reporting-issues.md). To contribute code, see [CONTRIBUTING.md](CONTRIBUTING.md). Questions are welcome on [Discord](https://discord.gg/p8unR7zQVr).
 
 <details>
 <summary>Build from source</summary>
