@@ -43,7 +43,7 @@ describe('the sidebar while the Armarium is shown', () => {
     expect(screen.queryByText('Library tag')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Manage' })).toBeNull();
     const labels = [...document.querySelectorAll('.atlas-tags-group-label, .atlas-tag-text')].map((node) => node.textContent);
-    expect(labels).toEqual(['Dark fantasy', 'Dungeon', 'Forest', 'Genre', 'Place']);
+    expect(labels).toEqual(['Genre', 'Dark fantasy', 'Place', 'Dungeon', 'Forest']);
     expect(screen.getByRole('button', { name: /Forest/ }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByRole('button', { name: /Dark fantasy/ }).getAttribute('aria-pressed')).toBe('false');
     expect(screen.getByRole('button', { name: /Dark fantasy/ }).textContent).toContain('3');
