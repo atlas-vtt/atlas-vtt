@@ -80,6 +80,7 @@ export function DiceToast({ result, presentation, audience, phase, lingerMs = ro
               alt={sourceTokenName}
               showRing={avatar.showRing}
               ringColor={avatar.ringColor}
+              look={avatar.look}
             />
           ) : (
             <div className="atlas-dice-toast__avatar atlas-dice-toast__avatar--fallback">
