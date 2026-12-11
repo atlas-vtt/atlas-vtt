@@ -11,6 +11,7 @@ import { PlayerDiceToasts } from '../react/components/dice/PlayerDiceToasts';
 import type { PlayerOverlay } from './PlayerSceneOverlay';
 import { PlayerRollScene } from './PlayerRollScene';
 import { artSrc } from './artStills';
+import { portraitLookOf } from '../packages/components/shared/tokenPortraitElement';
 import { rollForPlayers, type PlayerRollSources } from './playerRollSource';
 import type { SettingsService } from './SettingsService';
 
@@ -80,6 +81,7 @@ export class PlayerDiceRolls implements PlayerOverlay {
         const file = this.app.vault.getAbstractFileByPath(path);
         return file instanceof TFile ? artSrc(this.app, file) : null;
       },
+      look: portraitLookOf,
     });
 
   private render(): void {

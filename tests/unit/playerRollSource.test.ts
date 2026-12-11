@@ -189,6 +189,17 @@ describe('a roll as the player window shows it', () => {
     expect(raw).toEqual(before);
   });
 
+  it('hands the portrait the look other plugins draw on the token, where the view can show it', () => {
+    const drawn = { over: [], under: [], hideRing: true, artShare: null };
+    const look = vi.fn(() => drawn);
+    const prepared = rollForPlayers(rawRoll(), origin, sceneShowing(wolf), { ...view, look });
+    expect(look).toHaveBeenCalledWith({ id: 'canary-token-id', imagePath: 'tokens/wolf.webp', ringColor: '#aa0000', showRing: true });
+    expect(prepared.sourcePresentation?.avatar?.look).toBe(drawn);
+    // A view that cannot show plugins' pictures (a device) hands none, and a token without a look has none.
+    expect(rollForPlayers(rawRoll(), origin, sceneShowing(wolf), view).sourcePresentation?.avatar).not.toHaveProperty('look');
+    expect(rollForPlayers(rawRoll(), origin, sceneShowing(wolf), { ...view, look: () => undefined }).sourcePresentation?.avatar).not.toHaveProperty('look');
+  });
+
   it('leaves the name out while nameplates are off, keeping portrait and ability', () => {
     const prepared = rollForPlayers(rawRoll(), origin, sceneShowing(wolf), { ...view, showNames: false });
     expect(prepared.sourcePresentation).toEqual({ name: null, avatar: { src: 'app://vault/tokens/wolf.webp', showRing: true, ringColor: '#aa0000' } });
