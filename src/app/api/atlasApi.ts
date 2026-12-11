@@ -1,6 +1,7 @@
 import type { App, Plugin } from 'obsidian';
 import type { AtlasApi, Remove, SettingMount, TokenOverlay } from './apiTypes';
 import { createTokenAccess, releaseMapWatches } from './tokenAccess';
+import { createViewAccess, releaseViewWatches } from './viewAccess';
 import { API_VERSION } from './apiVersion';
 import { appearanceSettings, tokenOverlays } from './extensionPoints';
 
@@ -21,6 +22,7 @@ function readOverlay(value: unknown): TokenOverlay | null {
 /** The API object: frozen; what other plugins add goes when Atlas unloads (`releaseExtensions`). */
 export function createAtlasApi(app: App, atlasVersion: string): AtlasApi {
   const tokenAccess = createTokenAccess(app);
+  const viewAccess = createViewAccess(app);
   return Object.freeze({
     apiVersion: API_VERSION,
     atlasVersion,
@@ -37,6 +39,14 @@ export function createAtlasApi(app: App, atlasVersion: string): AtlasApi {
       onChange: tokenAccess.onChange,
       place: tokenAccess.place,
     }),
+    view: Object.freeze({
+      playerFrame: viewAccess.playerFrame,
+      movePlayers: viewAccess.movePlayers,
+      onPlayerFrameChange: viewAccess.onPlayerFrameChange,
+      isTrueScale: viewAccess.isTrueScale,
+      camera: viewAccess.camera,
+      showCamera: viewAccess.showCamera,
+    }),
   });
 }
 
@@ -50,6 +60,7 @@ export function registerAtlasApi(plugin: Plugin & { api?: AtlasApi | undefined }
   plugin.api = api;
   plugin.register(() => {
     releaseMapWatches();
+    releaseViewWatches();
     appearanceSettings.clear();
     tokenOverlays.clear();
     plugin.api = undefined;
