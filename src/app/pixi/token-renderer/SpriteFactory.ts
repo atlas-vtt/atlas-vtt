@@ -14,7 +14,7 @@ import { destroyTree } from '../utils/destroyTree';
 import { textureCanvas } from '../utils/textureCanvas';
 import { getTokenRingOuterDiameter } from './tokenRingMetrics';
 import { loadedTokenRingTexture, loadTokenRingTexture } from './tokenRingTexture';
-import { OVERLAYS_LABEL } from './TokenOverlays';
+import { LOOK_LABEL, LOOK_UNDER_LABEL, OVERLAYS_LABEL } from './TokenOverlays';
 import { computeTokenPixelSize, computeTokenStrokeWidth } from './tokenSizing';
 
 // Cached textures - generated once, reused for all tokens
@@ -133,7 +133,7 @@ export class SpriteFactory {
   /** Turns the token's art, its ring and the overlays other plugins draw on it, never the container: its UI and glass stay upright. */
   updateTokenRotation(container: Container, rotation: number): void {
     const radians = (rotation * Math.PI) / 180;
-    for (const label of ['tokenSprite', TOKEN_ART_DISC_LABEL, 'tokenRing', OVERLAYS_LABEL]) {
+    for (const label of ['tokenSprite', TOKEN_ART_DISC_LABEL, 'tokenRing', OVERLAYS_LABEL, LOOK_LABEL, LOOK_UNDER_LABEL]) {
       const part = container.getChildByLabel(label);
       if (part) part.rotation = radians;
     }

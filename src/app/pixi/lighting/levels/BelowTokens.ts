@@ -10,6 +10,15 @@ import { destroyTree } from '../../utils/destroyTree';
 /** The view's token art, shared by every token that shows it, on the map and below: each holds what it shows (`TextureCache`). */
 export interface TokenArt {
   hold(imagePath: string): BelowArtHold;
+  /** What other plugins draw on single tokens (`TokenOverlays`), where the view has any; `redraw` is called when it changed. */
+  looks?(redraw: () => void): BelowLooks;
+}
+
+/** A plugin's look on the tokens below: its layers in a token's `group`, by its `art` and a ring `diameter` wide. */
+export interface BelowLooks {
+  draw(group: Container, token: TokenEntity, art: Container, diameter: number): void;
+  hidesRing(token: TokenEntity): boolean;
+  destroy(): void;
 }
 
 /** A token's hold on its art (`ArtHold`): unseen, its moving art asks for no frames. */
@@ -44,7 +53,7 @@ export function tokenLook(perception: TokenPerception | null): (token: TokenEnti
 
 /**
  * The tokens of a level below the view, as its picture through the view's openings draws them:
- * their art in its circle with its ring (unframed art whole), at its size, turn and place in the order, and nothing else
+ * their art in its circle with its ring (unframed art whole) and what other plugins draw on them (`BelowLooks`), at its size, turn and place in the order, and nothing else
  * (no name, bars or controls), never hit-tested. Which of them show is the picture's (`show`).
  */
 export class BelowTokens {
@@ -54,8 +63,20 @@ export class BelowTokens {
   private cellSize = 0;
   private ringScale = 1;
   private loads = 0;
+  private readonly looks: BelowLooks | null;
 
-  constructor(private readonly art: TokenArt, private readonly onArt: () => void) {}
+  constructor(private readonly art: TokenArt, private readonly onArt: () => void) {
+    this.looks = art.looks?.(() => this.drawLooks()) ?? null;
+  }
+
+  /** A plugin changed what it draws on tokens, or a picture of it arrived: every token below wears it anew. */
+  private drawLooks(): void {
+    for (const shown of this.shown.values()) {
+      this.fitArt(shown);
+      this.drawRing(shown);
+    }
+    this.onArt();
+  }
 
   /** Follows the level's tokens; the same record, cell size and ring size (`tokenSettings.tokenRingSize`) again do nothing. */
   sync(tokens: Record<string, TokenEntity>, cellSize: number, ringScale: number): void {
@@ -96,6 +117,7 @@ export class BelowTokens {
 
   /** Lets go of every token and of the art each holds. */
   destroy(): void {
+    this.looks?.destroy();
     for (const [id, shown] of this.shown) this.remove(id, shown);
     destroyTree(this.view);
   }
@@ -140,13 +162,14 @@ export class BelowTokens {
     art.height = box.height;
     art.mask = framed ? mask : null;
     mask.visible = framed;
+    this.looks?.draw(shown.group, token, art, getTokenRingOuterDiameter(size * this.ringScale, computeTokenStrokeWidth(this.cellSize), this.ringScale));
   }
 
   /** The ring the map draws around the token (`SpriteFactory.createTokenRing`): its texture, tinted, white without a colour. */
   private drawRing(shown: Shown): void {
     const { ring, token } = shown;
     const texture = loadedTokenRingTexture();
-    ring.visible = token.showRing !== false && texture !== null;
+    ring.visible = token.showRing !== false && texture !== null && this.looks?.hidesRing(token) !== true;
     if (token.showRing === false) return;
     if (!texture) {
       void loadTokenRingTexture().then((loaded) => {

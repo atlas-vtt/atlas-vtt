@@ -17,6 +17,44 @@ export interface TokenOverlay {
   readonly span: number;
 }
 
+/** A picture Atlas draws on one token, turned with the token's art. */
+export interface TokenLayer {
+  /** The picture's URL; a data URL keeps it offline. */
+  readonly image: string;
+  /** The picture's width in diameters of what `of` names: 1 fits it, more reaches past it. */
+  readonly span: number;
+  /** What sizes the picture: the token's ring (the default), or the disc its art fills. */
+  readonly of?: 'ring' | 'art';
+  /** True draws the picture in the token's ring colour, as Atlas tints its own ring: a white picture takes the colour whole. */
+  readonly tint?: boolean;
+  /** True draws the picture under the token's art; otherwise it lies over the ring. */
+  readonly under?: boolean;
+}
+
+/** What a companion draws on one token. */
+export interface TokenLook {
+  /** Drawn in this order, the last on top; at most eight are drawn. */
+  readonly layers: readonly TokenLayer[];
+  /** True leaves out Atlas' own ring, for a companion that draws the token's ring itself. */
+  readonly hideRing?: boolean;
+}
+
+/**
+ * Says what to draw on `token`, or nothing for a token the companion leaves alone. `token` is a frozen copy of
+ * the token as the map stores it, a companion's own fields on it included; its fields are Atlas' own and may
+ * change while the API is 0.x. Atlas asks whenever it draws the token anew, a token being dragged included:
+ * answer at once, from what is already at hand.
+ */
+export type TokenLookSource = (token: Readonly<Record<string, unknown>>) => TokenLook | null | undefined;
+
+/** A companion's hold on the look it added. */
+export interface TokenLooks {
+  /** Takes the look off every token. */
+  readonly remove: Remove;
+  /** Has Atlas ask again for every token, after what the source answers changed. */
+  readonly refresh: () => void;
+}
+
 /** A token on the map a companion can follow and move. */
 export interface TokenHandle {
   readonly id: string;
@@ -58,6 +96,11 @@ export interface AtlasApi {
   readonly tokens: {
     /** Draws `overlay` over every token on the map, in the player window too. */
     readonly addOverlay: (overlay: TokenOverlay) => Remove;
+    /**
+     * Draws on single tokens what `source` answers for each: on the map, in the player window, on a token being
+     * placed and on one seen from the level above.
+     */
+    readonly addLook: (source: TokenLookSource) => TokenLooks;
     /** The tokens the GM sees on the map in front: on the level shown, none kept beside the map; empty where no map is open. */
     readonly list: () => readonly TokenHandle[];
     /** World pixels one grid cell spans, so a companion can work in cells; null without a map. */
