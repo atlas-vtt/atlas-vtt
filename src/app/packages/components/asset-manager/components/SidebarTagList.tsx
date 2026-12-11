@@ -37,11 +37,14 @@ export function SidebarTagList({ items, selectedIds, onSelect, loading, failed, 
       </div>
     );
   }
+  
+  const sortedItems = items.toSorted((a, b) => (a.group ?? '').localeCompare(b.group ?? '') || a.name.localeCompare(b.name) );
+  
   return (
     <div className="atlas-tags-list">
-      {items.toSorted((a, b) => a.name.localeCompare(b.name)).map((tag, index) => {
+      {sortedItems.map((tag, index) => {
         const selected = selectedIds.includes(tag.id);
-        const heading = tag.group !== undefined && tag.group !== items[index - 1]?.group ? tag.group : null;
+        const heading = tag.group !== undefined && tag.group !== sortedItems[index - 1]?.group ? tag.group : null;
         return (
           <React.Fragment key={tag.id}>
             {heading !== null && <div className="atlas-tags-group-label">{heading}</div>}
