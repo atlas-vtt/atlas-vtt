@@ -4,6 +4,7 @@ import { tokenLooks, tokenOverlays } from '../../api/extensionPoints';
 import type { TokenEntity } from '../../types';
 import { loadAsset } from '../utils/assetLifecycle';
 import { destroyTree } from '../utils/destroyTree';
+import { setTokenArtShare } from './tokenArtwork';
 import { getTokenRingOuterDiameter } from './tokenRingMetrics';
 import type { TokenGroupContainer } from './types';
 
@@ -20,15 +21,18 @@ const LOOK_Z_INDEX = 2.5;
 /** Under the art (0), over the token's background. */
 const LOOK_UNDER_Z_INDEX = -1;
 const MAX_LAYERS = 8;
+const MIN_ART_SHARE = 0.3;
 
 /** What other plugins draw on one token, checked. */
 export interface ResolvedLook {
   readonly over: readonly TokenLayer[];
   readonly under: readonly TokenLayer[];
   readonly hideRing: boolean;
+  /** How much of the ring's diameter framed art fills; null where no plugin said. */
+  readonly artShare: number | null;
 }
 
-const NO_LOOK: ResolvedLook = Object.freeze({ over: Object.freeze([]), under: Object.freeze([]), hideRing: false });
+const NO_LOOK: ResolvedLook = Object.freeze({ over: Object.freeze([]), under: Object.freeze([]), hideRing: false, artShare: null });
 
 /** Each token's look until a plugin's answers change: a token that changed is a new object (Immer). */
 let looks = new WeakMap<object, ResolvedLook>();
@@ -46,6 +50,7 @@ function askLooks(token: TokenEntity): ResolvedLook {
   const over: TokenLayer[] = [];
   const under: TokenLayer[] = [];
   let hideRing = false;
+  let artShare: number | null = null;
   const copy: Readonly<Record<string, unknown>> = Object.freeze({ ...token });
   for (const source of tokenLooks.list()) {
     try {
@@ -59,11 +64,13 @@ function askLooks(token: TokenEntity): ResolvedLook {
         }
       }
       hideRing ||= Reflect.get(look, 'hideRing') === true;
+      const share: unknown = Reflect.get(look, 'artShare');
+      if (typeof share === 'number' && Number.isFinite(share)) artShare = Math.min(1, Math.max(MIN_ART_SHARE, share));
     } catch (error: unknown) {
       console.error('[TokenOverlays] A plugin failed to say how a token looks:', error);
     }
   }
-  return { over, under, hideRing };
+  return { over, under, hideRing, artShare };
 }
 
 /** Every plugin's answer for `token`; a source that throws or answers nonsense adds nothing. */
@@ -123,6 +130,7 @@ export class TokenOverlays {
     const overlays = tokenOverlays.list();
     this.sync(tokenGroup, OVERLAYS_LABEL, OVERLAYS_Z_INDEX, overlays, overlays, 0xffffff);
     this.syncLook(tokenGroup, token);
+    setTokenArtShare(tokenGroup, tokenLookOf(token).artShare);
     this.refresh(tokenGroup);
   }
 
@@ -200,10 +208,10 @@ export class TokenOverlays {
 }
 
 /** The looks for a view's tokens seen from the level above (`BelowTokens`); `redraw` is called when a plugin changed them or a picture arrived. */
-export function belowLooks(redraw: () => void): { draw: TokenOverlays['drawLook']; hidesRing: (token: TokenEntity) => boolean; destroy: () => void } {
+export function belowLooks(redraw: () => void): { draw: TokenOverlays['drawLook']; hidesRing: (token: TokenEntity) => boolean; artShare: (token: TokenEntity) => number | null; destroy: () => void } {
   const overlays = new TokenOverlays(redraw);
   const stop = tokenLooks.subscribe(redraw);
-  return { draw: (group, token, art, diameter) => overlays.drawLook(group, token, art, diameter), hidesRing: (token) => tokenLookOf(token).hideRing, destroy: stop };
+  return { draw: (group, token, art, diameter) => overlays.drawLook(group, token, art, diameter), hidesRing: (token) => tokenLookOf(token).hideRing, artShare: (token) => tokenLookOf(token).artShare, destroy: stop };
 }
 
 /** The ring's outer diameter, or where it would be on a token without one. */

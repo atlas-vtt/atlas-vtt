@@ -18,6 +18,8 @@ export interface TokenArt {
 export interface BelowLooks {
   draw(group: Container, token: TokenEntity, art: Container, diameter: number): void;
   hidesRing(token: TokenEntity): boolean;
+  /** How much of the ring's diameter the token's framed art fills, or null for the disc inside Atlas' ring. */
+  artShare(token: TokenEntity): number | null;
   destroy(): void;
 }
 
@@ -140,12 +142,10 @@ export class BelowTokens {
 
   private place(shown: Shown, token: TokenEntity): void {
     shown.token = token;
-    const size = computeTokenPixelSize(this.cellSize, token.size || 1);
     shown.group.position.set(token.x, token.y);
     shown.group.zIndex = token.layer ?? 0;
     shown.art.rotation = ((token.rotation ?? 0) * Math.PI) / 180;
     shown.ring.rotation = shown.art.rotation;
-    shown.mask.clear().circle(0, 0, size / 2).fill({ color: 0xffffff });
     this.fitArt(shown);
     this.drawRing(shown);
     const path = token.imagePath ?? '';
@@ -157,12 +157,17 @@ export class BelowTokens {
     const { art, mask, token } = shown;
     const framed = token.showRing !== false;
     const size = computeTokenPixelSize(this.cellSize, token.size || 1);
-    const box = tokenArtBox(size, computeTokenStrokeWidth(this.cellSize), framed, art.texture.width, art.texture.height);
+    const stroke = computeTokenStrokeWidth(this.cellSize);
+    const ring = getTokenRingOuterDiameter(size * this.ringScale, stroke, this.ringScale);
+    const share = framed ? this.looks?.artShare(token) ?? null : null;
+    const disc = share === null ? size : ring * share;
+    const box = tokenArtBox(disc, stroke, framed, art.texture.width, art.texture.height);
     art.width = box.width;
     art.height = box.height;
+    mask.clear().circle(0, 0, disc / 2).fill({ color: 0xffffff });
     art.mask = framed ? mask : null;
     mask.visible = framed;
-    this.looks?.draw(shown.group, token, art, getTokenRingOuterDiameter(size * this.ringScale, computeTokenStrokeWidth(this.cellSize), this.ringScale));
+    this.looks?.draw(shown.group, token, art, ring);
   }
 
   /** The ring the map draws around the token (`SpriteFactory.createTokenRing`): its texture, tinted, white without a colour. */

@@ -4,6 +4,7 @@ import { tokenLooks, tokenOverlays } from '../../src/app/api/extensionPoints';
 import { LOOK_LABEL, LOOK_UNDER_LABEL, OVERLAYS_LABEL, TokenOverlays } from '../../src/app/pixi/token-renderer/TokenOverlays';
 import { SpriteFactory } from '../../src/app/pixi/token-renderer/SpriteFactory';
 import type { GridSystem } from '../../src/app/pixi/GridSystem';
+import { TOKEN_ART_DISC_LABEL } from '../../src/app/pixi/token-renderer/tokenArtwork';
 import type { TokenGroupContainer } from '../../src/app/pixi/token-renderer/types';
 
 type TokenData = TokenGroupContainer['tokenData'];
@@ -137,4 +138,31 @@ it('draws nothing for a plugin that throws or answers nonsense, and still asks t
   errors.mockRestore();
   expect(group.getChildByLabel(LOOK_LABEL)).toBeNull();
   expect(ring.visible).toBe(false);
+});
+
+it('fits framed art to the share of the ring a plugin names, and to Atlas\' own disc again without it', () => {
+  const overlays = new TokenOverlays(() => undefined);
+  const group = tokenGroup(70, 0, { id: 'a' });
+  let artShare: number | undefined = 0.5;
+  tokenLooks.add(() => ({ layers: [], artShare }));
+  overlays.update(group);
+  const art = group.getChildByLabel('tokenSprite')!;
+  // Half of the ring of a 70 px token: 70 + 2 × 4 px of stroke.
+  expect(art.width).toBeCloseTo(39);
+  expect(group.getChildByLabel(TOKEN_ART_DISC_LABEL)!.width).toBeCloseTo(39, 0);
+  // A share out of range is brought into it.
+  artShare = 0.01;
+  tokenLooks.changed();
+  overlays.update(group);
+  expect(art.width).toBeCloseTo(78 * 0.3);
+  artShare = undefined;
+  tokenLooks.changed();
+  overlays.update(group);
+  expect(art.width).toBeCloseTo(70);
+  // Unframed art is whole and takes no share.
+  const unframed = tokenGroup(70, 0, { id: 'b', showRing: false });
+  artShare = 0.5;
+  tokenLooks.changed();
+  overlays.update(unframed);
+  expect(unframed.getChildByLabel('tokenSprite')!.width).toBeCloseTo(78);
 });

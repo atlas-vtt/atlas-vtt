@@ -37,6 +37,11 @@ export interface TokenLook {
   readonly layers: readonly TokenLayer[];
   /** True leaves out Atlas' own ring, for a companion that draws the token's ring itself. */
   readonly hideRing?: boolean;
+  /**
+   * How much of the ring's diameter the token's framed art fills, from 0.3 to 1, for a companion whose own ring is
+   * wider or narrower than Atlas'. Unset, the art fills the disc inside Atlas' ring.
+   */
+  readonly artShare?: number;
 }
 
 /**
