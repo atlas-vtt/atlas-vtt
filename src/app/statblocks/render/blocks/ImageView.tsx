@@ -15,7 +15,7 @@ function ImageContent({ block, display }: BlockViewProps<ImageBlock>): React.JSX
   const art = state.token?.art;
   const name = valueText(state.reader('name'));
   if (art) {
-    return <TokenPortrait className="atlas-sb-token-image" src={art.src} alt={name} ringColor={art.ringColor} showRing={art.showRing} />;
+    return <TokenPortrait className="atlas-sb-token-image" src={art.src} alt={name} ringColor={art.ringColor} showRing={art.showRing} look={art.look} />;
   }
 
   const raw = valueText(state.reader(block.field));

@@ -4,6 +4,7 @@ import type { SettingMount, TokenLookSource, TokenOverlay } from './apiTypes';
 export class Extensions<T> {
   private items: readonly T[] = [];
   private readonly listeners = new Set<() => void>();
+  private changes = 0;
 
   add(item: T): () => void {
     this.items = [...this.items, item];
@@ -16,6 +17,9 @@ export class Extensions<T> {
   }
 
   list = (): readonly T[] => this.items;
+
+  /** Counts the changes the listeners were told of, for a view that follows them (`useSyncExternalStore`). */
+  version = (): number => this.changes;
 
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
@@ -34,6 +38,7 @@ export class Extensions<T> {
   }
 
   private notify(): void {
+    this.changes += 1;
     for (const listener of [...this.listeners]) listener();
   }
 }

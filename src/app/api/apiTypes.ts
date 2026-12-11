@@ -49,6 +49,11 @@ export interface TokenLook {
  * the token as the map stores it, a companion's own fields on it included; its fields are Atlas' own and may
  * change while the API is 0.x. Atlas asks whenever it draws the token anew, a token being dragged included:
  * answer at once, from what is already at hand.
+ *
+ * Atlas also asks for a token's portrait away from the map (a roll, a statblock, the turn banner). A portrait
+ * knows less than the map: `token` then holds only `imagePath`, `ringColor` and `showRing`, and `id` where the
+ * portrait stands for one token on the map in front. A source that answers by those fields frames the token
+ * alike everywhere; in a portrait nothing turns, and `span` past 1 may be cut off by what surrounds it.
  */
 export type TokenLookSource = (token: Readonly<Record<string, unknown>>) => TokenLook | null | undefined;
 
@@ -103,7 +108,8 @@ export interface AtlasApi {
     readonly addOverlay: (overlay: TokenOverlay) => Remove;
     /**
      * Draws on single tokens what `source` answers for each: on the map, in the player window, on a token being
-     * placed and on one seen from the level above.
+     * placed and on one seen from the level above, and on the token's portrait beside rolls, on statblocks and in
+     * the turn banner.
      */
     readonly addLook: (source: TokenLookSource) => TokenLooks;
     /** The tokens the GM sees on the map in front: on the level shown, none kept beside the map; empty where no map is open. */

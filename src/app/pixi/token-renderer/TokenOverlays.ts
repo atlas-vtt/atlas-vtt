@@ -46,7 +46,7 @@ function readLayer(value: unknown): TokenLayer | null {
   return { image, span, of: Reflect.get(value, 'of') === 'art' ? 'art' : 'ring', tint: Reflect.get(value, 'tint') === true, under: Reflect.get(value, 'under') === true };
 }
 
-function askLooks(token: TokenEntity): ResolvedLook {
+function askLooks(token: Partial<TokenEntity>): ResolvedLook {
   const over: TokenLayer[] = [];
   const under: TokenLayer[] = [];
   let hideRing = false;
@@ -74,7 +74,7 @@ function askLooks(token: TokenEntity): ResolvedLook {
 }
 
 /** Every plugin's answer for `token`; a source that throws or answers nonsense adds nothing. */
-export function tokenLookOf(token: TokenEntity | undefined): ResolvedLook {
+export function tokenLookOf(token: Partial<TokenEntity> | undefined): ResolvedLook {
   if (!token || tokenLooks.list().length === 0) return NO_LOOK;
   let look = looks.get(token);
   if (!look) {

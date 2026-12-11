@@ -8,6 +8,7 @@ import { TokenStatblockLinkService } from '../../../services/TokenStatblockLinkS
 import type { DiceAvatar, RollSourcePresentation } from './diceSourcePresentation';
 import { artSrc } from '../../../services/artStills';
 import { useArtStills } from '../../hooks/useArtStills';
+import { usePortraitLook } from '../../../packages/components/shared/tokenPortraitElement';
 
 /**
  * Resolves the avatar for a roll at render time rather than storing a URL with
@@ -60,10 +61,12 @@ export function useDiceAvatar(source: DiceRollResult['source'], presentation?: R
 
   // A video's first frame shows once it was taken
   const stillsTaken = useArtStills(app);
+  // The map token by its id; a library token or a statblock's art by its picture alone.
+  const look = usePortraitLook(imageFile ? { id: currentImagePath === undefined ? undefined : tokenId, imagePath: imageFile.path, ringColor, showRing } : null);
   const found = useMemo((): DiceAvatar | null => {
     const src = imageFile ? artSrc(app, imageFile) : null;
-    return src === null ? null : { src, showRing, ringColor };
-  }, [app, imageFile, showRing, ringColor, stillsTaken]);
+    return src === null ? null : { src, showRing, ringColor, look };
+  }, [app, imageFile, showRing, ringColor, look, stillsTaken]);
   return presentation === undefined ? found : presentation?.avatar ?? null;
 }
 
