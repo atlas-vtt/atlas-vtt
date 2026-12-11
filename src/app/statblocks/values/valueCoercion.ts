@@ -14,7 +14,7 @@ import { isWholeNumberText, parseNumberText } from './numberText';
 import { splitEscapedList } from './listText';
 import { parsePairText } from './pairValues';
 import { quoted } from './valueText';
-import { NUMBER_SUM, withReferencesAsOne } from './fillReferences';
+import { NUMBER_SUM, withReferencesAsTwo } from './fillReferences';
 import { namesReference } from './references';
 import { writtenSide } from '../../tools/writtenAdvantage';
 
@@ -49,7 +49,7 @@ function coerceNumber(text: string, input: string): CoercionResult {
   const value = parseNumberText(text);
   if (value !== null) return kept(value);
   // `10 + @dex` is kept as written: the card shows its total
-  if (namesReference(text) && NUMBER_SUM.test(withReferencesAsOne(text).trim())) return kept(text);
+  if (namesReference(text) && NUMBER_SUM.test(withReferencesAsTwo(text).trim())) return kept(text);
   return refused(input, `${quoted(text)} isn't a number.`);
 }
 
@@ -60,7 +60,7 @@ function coerceRating(text: string, input: string): CoercionResult {
 
 function coerceDice(text: string, input: string): CoercionResult {
   // `2d6 + @str` is kept as written: the card shows and rolls it with the number in
-  if (isDiceValue(namesReference(text) ? withReferencesAsOne(text) : text)) return kept(text);
+  if (isDiceValue(namesReference(text) ? withReferencesAsTwo(text) : text)) return kept(text);
   const problem = parseDiceNotation(text) ? `${quoted(text)} rolls no dice, ${DICE_EXAMPLE}.` : `${quoted(text)} isn't dice, ${DICE_EXAMPLE}.`;
   return refused(input, problem);
 }

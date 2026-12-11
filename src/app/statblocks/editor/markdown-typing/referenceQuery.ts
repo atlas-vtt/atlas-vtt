@@ -9,8 +9,8 @@ export interface ReferenceQuery {
   readonly typed: string;
 }
 
-/** An `@` that starts a reference (not one inside a word, as in an address) and the path typed after it. */
-const TYPING = /(?:^|[^\w@])@([\w.-]*)$/;
+/** An `@` that starts a reference (not one inside a word, as in an address, but one after a die's `d`, `1d@`) and the path typed after it. */
+const TYPING = /(?:^|[^\w@]|(?:^|[^\p{L}_])[dD])@([\w.-]*)$/u;
 /** The rest of a path written right after the caret, which a picked name takes the place of. */
 const PATH_AFTER = /^[\w.-]*/;
 

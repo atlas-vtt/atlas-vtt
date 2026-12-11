@@ -2,6 +2,11 @@
   "version": "0.23.1-beta.0",
   "releases": [
     {
+      "version": "0.23.1-beta.0",
+      "title": "Coming in 0.23.1",
+      "markdown": "## New\n\n**Statblocks**\n- A reference can set a die's size: `1d@dex + 1d@ins + 1` rolls a d8 and a d10 when Dexterity is 8 and Insight is 10, and follows them when they change"
+    },
+    {
       "version": "0.23.0",
       "date": "2026-12-10",
       "title": "Founder Edition",

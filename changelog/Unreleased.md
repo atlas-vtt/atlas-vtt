@@ -1,0 +1,4 @@
+## New
+
+**Statblocks**
+- A reference can set a die's size: `1d@dex + 1d@ins + 1` rolls a d8 and a d10 when Dexterity is 8 and Insight is 10, and follows them when they change
