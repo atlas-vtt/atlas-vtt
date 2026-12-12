@@ -1,6 +1,11 @@
 {
-  "version": "0.23.1-beta.0",
+  "version": "0.24.0-beta.0",
   "releases": [
+    {
+      "version": "0.24.0-beta.0",
+      "title": "Coming in 0.24.0",
+      "markdown": "## Improved\n\n- Sort tags in the Asset Manager and Armarium alphabetically."
+    },
     {
       "version": "0.23.0",
       "date": "2026-12-10",
