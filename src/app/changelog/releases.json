@@ -1,6 +1,11 @@
 {
-  "version": "0.23.0",
+  "version": "0.24.0-beta.0",
   "releases": [
+    {
+      "version": "0.24.0-beta.0",
+      "title": "Coming in 0.24.0",
+      "markdown": "## New\n\n**DM Screen**\n- **Hide note button:** The DM screen's linked note on the DM screen can now be hidden, freeing up space for viewing statblocks."
+    },
     {
       "version": "0.23.0",
       "date": "2026-12-10",
