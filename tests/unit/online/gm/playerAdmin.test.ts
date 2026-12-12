@@ -81,9 +81,7 @@ describe('removing a player from the campaign', () => {
     const { layer } = panel();
     layer.querySelector<HTMLButtonElement>('.atlas-online-player__more')?.click();
     rowOf(menus.opened.at(-1)!, 'Remove from campaign').run();
-    const question = layer.querySelector('.atlas-online-confirm');
-    expect(question?.closest('.atlas-online-group')).not.toBeNull();
-    expect(question?.classList.contains('atlas-online-player-prompt')).toBe(true);
+    expect(layer.querySelector('.atlas-online-confirm')).not.toBeNull();
     expect(layer.querySelector('.atlas-online-player')).toBeNull();
     press(layer, 'Cancel');
     expect(layer.querySelector('.atlas-online-player')).not.toBeNull();

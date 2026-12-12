@@ -42,7 +42,6 @@ vi.mock('../../../../src/app/services/AssetService', async (importOriginal) => {
   };
   return { ...actual, AssetService: { getInstance: () => assets } };
 });
-vi.mock('../../../../src/app/react/hooks/useExperimentalFeature', () => ({ useExperimentalFeature: () => true }));
 vi.mock('../../../../src/app/recovery/takeRest', () => ({ takeRest }));
 vi.mock('../../../../src/app/recovery/characterRest', async () => {
   const { character } = await import('../../recovery/restFixtures');

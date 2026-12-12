@@ -376,6 +376,27 @@ describe('TokenRenderer Integration Tests', () => {
       await vi.waitFor(() => expect(tokenGroups()).toEqual([tokenGroup('goblin')]));
       expect(tokenSprite('goblin').texture.source).not.toBeNull();
     });
+
+    it('builds nothing and reports no error when the view closes while a token\'s art loads', async () => {
+      const { reads, release } = holdImageReads();
+      const errors = vi.spyOn(console, 'error');
+      onTestFinished(() => errors.mockRestore());
+      store.getState().addTokens([token({ id: 'goblin' })]);
+      await vi.waitFor(() => expect(reads).toHaveBeenCalledTimes(1));
+      const container = tokenRenderer.getTokenContainer();
+
+      // A view folded into another closes in the middle of its scene's load: the orchestrator tears down
+      // the token renderer, then the viewport
+      destroyRenderer();
+      viewport.destroy();
+      viewport = new Viewport({ screenWidth: 800, screenHeight: 600, events: { domElement: document.createElement('canvas') } as unknown as EventSystem });
+      release();
+      await vi.waitFor(() => expect(reads).toHaveBeenCalledTimes(1));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+
+      expect(errors).not.toHaveBeenCalled();
+      expect(container.children.filter((child) => child.label === 'tokenGroup')).toEqual([]);
+    });
   });
 
   describe('Instance Badges', () => {

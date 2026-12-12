@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../src/app/react/root/ContextMenuContext', () => ({ openContextMenuGlobal: vi.fn(() => true), closeContextMenuGlobal: vi.fn() }));

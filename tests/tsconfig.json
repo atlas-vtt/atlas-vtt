@@ -1,5 +1,11 @@
 {
   "extends": "../tsconfig.json",
-  "compilerOptions": { "types": ["node", "vitest/globals"] },
-  "include": ["./**/*.ts", "./**/*.tsx", "../src/**/*.ts", "../src/**/*.tsx", "../main.ts"]
+  "compilerOptions": {
+    "types": ["node", "vitest/globals"],
+    "paths": {
+      "src/*": ["../src/*"]
+    }
+  },
+  "include": ["./**/*.ts", "./**/*.tsx", "../src/**/*.ts", "../src/**/*.tsx", "../main.ts"],
+  "exclude": []
 }

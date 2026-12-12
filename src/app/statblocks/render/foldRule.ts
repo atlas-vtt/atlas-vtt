@@ -9,7 +9,7 @@
  * drawn at all, as at runtime), that is the template's main list of
  * abilities (the first that says what one of it is called, "Add action", else
  * the first: a new statblock keeps its prompt), or that was unfolded on this
- * card.
+ * card. An unfolded block folds back while it is still empty (`refoldable`).
  */
 
 import { evaluateCondition } from '../expressions/conditions';
@@ -93,6 +93,18 @@ export function foldedBlocks(template: StatblockTemplate, record: FieldRecord, u
   };
   visit(template.layout.blocks, false);
   return folded;
+}
+
+/**
+ * The blocks unfolded on a card that would fold again if they had not been
+ * unfolded: each is still empty, so it may go back into its chip.
+ */
+export function refoldable(template: StatblockTemplate, record: FieldRecord, unfolded: ReadonlySet<string>): FoldedBlock[] {
+  return [...unfolded].flatMap((blockId) => {
+    const others = new Set(unfolded);
+    others.delete(blockId);
+    return foldedBlocks(template, record, others).filter((block) => block.blockId === blockId);
+  });
 }
 
 /** The ids of the folded blocks, as the sheet takes them. */

@@ -4,8 +4,8 @@ import type { App } from 'obsidian';
 import { Button } from '../../../../packages/components/primitives/button';
 import { tablesOfNote } from '../../../../randomTables/noteTables';
 import { guessTableKind } from '../../../../randomTables/tableKind';
-import type { NoteTables } from '../../../../randomTables/tableModel';
-import { tableSourceId } from '../../../../randomTables/tableLookup';
+import type { NoteTables, RandomTable } from '../../../../randomTables/tableModel';
+import { findNoteTables } from '../../../../randomTables/tableLookup';
 import type { RandomTableSource } from '../../../../types/randomTableTypes';
 import LinkedNotePicker from '../../LinkedNotePicker';
 import { problemLines, rollFact } from '../../randomTables/tableFacts';
@@ -13,9 +13,9 @@ import { t } from '../../../../i18n';
 
 interface NoteTablePickerProps {
   app: App;
-  /** Tables the collection rolls on already, by `tableSourceId`. */
-  listed: ReadonlySet<string>;
-  onAdd: (sources: RandomTableSource[]) => void;
+  /** Tables the collection rolls on already, resolved against the note as read. */
+  sources: readonly RandomTableSource[];
+  onAdd: (sources: RandomTableSource[], path: string, note: NoteTables) => void;
   onCancel: () => void;
 }
 
@@ -38,11 +38,18 @@ function useNote(app: App, path: string | null): Read {
 }
 
 /** Picks a Markdown note, then which of its tables the collection rolls on. */
-export function NoteTablePicker({ app, listed, onAdd, onCancel }: NoteTablePickerProps): React.ReactElement {
+export function NoteTablePicker({ app, sources, onAdd, onCancel }: NoteTablePickerProps): React.ReactElement {
   const [path, setPath] = useState<string | null>(null);
   const [unticked, setUnticked] = useState<ReadonlySet<number>>(new Set());
   const notes = useMemo(() => app.vault.getMarkdownFiles(), [app]);
   const read = useNote(app, path);
+
+  const listed = useMemo(() => {
+    if (path === null || read.kind !== 'read') return new Set<RandomTable>();
+    const noteSources = sources.filter((source) => source.path === path);
+    const found = findNoteTables(noteSources, read);
+    return new Set(found.map((entry) => entry.table).filter((table): table is RandomTable => table !== null));
+  }, [path, read, sources]);
 
   if (path === null) {
     return (
@@ -54,19 +61,26 @@ export function NoteTablePicker({ app, listed, onAdd, onCancel }: NoteTablePicke
   }
 
   const tables = read.kind === 'read' ? read.tables.tables : [];
-  const fresh = tables.filter((table) => !listed.has(tableSourceId({ path, index: table.index })));
+  const fresh = tables.filter((table) => !listed.has(table));
   const chosen = fresh.filter((table) => !unticked.has(table.index));
   const toggle = (index: number): void => {
     const next = new Set(unticked);
     if (!next.delete(index)) next.add(index);
     setUnticked(next);
   };
-  const add = (): void => onAdd(chosen.map((table) => ({
-    path,
-    ...(table.heading !== undefined && { table: table.name }),
-    index: table.index,
-    kind: guessTableKind(table.columns),
-  })));
+  const add = (): void => {
+    if (read.kind !== 'read') return;
+    onAdd(
+      chosen.map((table) => ({
+        path,
+        ...(table.heading !== undefined && { table: table.name }),
+        index: table.index,
+        kind: guessTableKind(table.columns),
+      })),
+      path,
+      read.tables,
+    );
+  };
 
   return (
     <div className="atlas-rt-picker">
@@ -76,7 +90,7 @@ export function NoteTablePicker({ app, listed, onAdd, onCancel }: NoteTablePicke
       {read.kind === 'read' && tables.length === 0 && !read.tables.tooLarge && <p className="atlas-csm-hint">{t('tables.settings.noTables')}</p>}
       <ul className="atlas-rt-picker__tables">
         {tables.map((table) => {
-          const already = listed.has(tableSourceId({ path, index: table.index }));
+          const already = listed.has(table);
           const problems = problemLines(table.problems);
           return (
             <li key={table.index}>

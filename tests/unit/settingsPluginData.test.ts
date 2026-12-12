@@ -19,15 +19,15 @@ describe('Atlas settings in the plugin data', () => {
   it('saves the preferences into the plugin data and reads them back', async () => {
     const { settings, data, app } = await loaded();
     settings.set('diceLook', { colour: 'dark' });
-    settings.set('experimental', { onlinePlay: true });
+    settings.set('experimental', { roomBucket: true });
     settings.setHotkey('assets', 'q');
     await settings.saveSettingsNow();
-    expect(data.stored()).toMatchObject({ diceColour: 'dark', experimental: { onlinePlay: true }, hotkeys: { assets: 'q' } });
+    expect(data.stored()).toMatchObject({ diceColour: 'dark', experimental: { roomBucket: true }, hotkeys: { assets: 'q' } });
 
     const reopened = new SettingsService(app, undefined, data);
     await reopened.initialize();
     expect(reopened.get('diceLook').colour).toBe('dark');
-    expect(reopened.get('experimental').onlinePlay === true).toBe(true);
+    expect(reopened.get('experimental').roomBucket === true).toBe(true);
     expect(reopened.getHotkeys().assets).toBe('q');
   });
 
@@ -111,12 +111,12 @@ describe('Atlas settings in the plugin data', () => {
     const { settings, data } = await loaded({ diceColour: 'card' });
     const heard = vi.fn();
     settings.onChange(heard);
-    data.set({ diceColour: 'dark', hotkeys: { assets: 'q' }, experimental: { onlinePlay: true } });
+    data.set({ diceColour: 'dark', hotkeys: { assets: 'q' }, experimental: { roomBucket: true } });
     await settings.reload();
     expect(heard).toHaveBeenCalledOnce();
     expect(settings.get('diceLook').colour).toBe('dark');
     expect(settings.getHotkeys().assets).toBe('q');
-    expect(settings.get('experimental').onlinePlay === true).toBe(true);
+    expect(settings.get('experimental').roomBucket === true).toBe(true);
     expect(data.saveData).not.toHaveBeenCalled();
   });
 
@@ -190,13 +190,13 @@ describe('Atlas settings in the plugin data', () => {
   });
 
   it('keeps the settings when the file reads as nothing, as while a sync tool rewrites it', async () => {
-    const { settings, data } = await loaded({ diceColour: 'dark', experimental: { onlinePlay: true } });
+    const { settings, data } = await loaded({ diceColour: 'dark', experimental: { roomBucket: true } });
     const heard = vi.fn();
     settings.onChange(heard);
     data.set(null);
     await settings.reload();
     expect(settings.get('diceLook').colour).toBe('dark');
-    expect(settings.get('experimental').onlinePlay === true).toBe(true);
+    expect(settings.get('experimental').roomBucket === true).toBe(true);
     expect(heard).not.toHaveBeenCalled();
   });
 

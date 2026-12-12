@@ -23,4 +23,5 @@ export const view: Translation = {
   'view.playerTitle': 'Vue joueurs : {name}',
   'view.playerDefault': 'Vue joueurs',
   'view.noGraphics': 'Atlas a besoin de l\'accélération graphique pour dessiner les cartes. Activez l\'accélération matérielle dans les paramètres généraux d\'Obsidian, ou vérifiez vos pilotes graphiques.',
+  'view.noGraphicsHelp': 'Dépannage graphique',
 };

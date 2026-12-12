@@ -15,8 +15,6 @@ export const rooms = {
   'rooms.bucketRadius': 'Bucket radius',
   'rooms.bucketSensitivity': 'Edge sensitivity',
   'rooms.stabilize': 'Stabilization',
-  'rooms.experimental.label': 'Room bucket',
-  'rooms.experimental.hint': 'The Bucket in the lighting tool\'s rooms mode: click or drag over a painted map and the floor is found up to the walls the art draws, and carved. While off, the bucket is hidden.',
   'rooms.bucketFoundNothing': 'The bucket found no floor here. Try another spot or another sensitivity',
   'rooms.carveTip': 'Carve a room out of the rock. Hold Alt to fill in',
   'rooms.fillTip': 'Fill rock back in. Hold Alt to carve',

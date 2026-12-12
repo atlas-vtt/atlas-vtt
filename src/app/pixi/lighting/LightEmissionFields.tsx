@@ -1,6 +1,7 @@
 import React, { useId } from 'react';
 import { BEAM_SLIDER, DIRECTION_STEP, INNER_SLIDER, beamInner, withBeam, withInner } from '../../lighting/lightBeam';
 import { editEmission } from '../../lighting/lightEmissionForm';
+import type { EmissionFields } from '../../lighting/lightEmissionChange';
 import { ToggleSwitch } from '../../packages/components/primitives/Toggle';
 import type { LightPresetDefinition } from '../../types/lightPresetTypes';
 import type { LightEmission } from '../../types/lightingTypes';
@@ -14,7 +15,8 @@ const NOTHING = (): void => undefined;
 
 interface LightEmissionFieldsProps {
   emission: LightEmission;
-  onChange: (next: LightEmission) => void;
+  /** The whole emission after an edit, and the fields the control set: a host that edits several lights writes those. */
+  onChange: (next: LightEmission, fields: EmissionFields) => void;
   /** The lights of the map's collection. */
   presets: readonly LightPresetDefinition[];
   /** "ft", "m" or nothing. */
@@ -46,7 +48,7 @@ interface LightEmissionFieldsProps {
  * that glows from an area keeps the beam, core, direction and softness rows, disabled: it shines from
  * its whole area, and its shadows are as soft as the area is wide.
  * A source of magical darkness has its kind and one radius, nothing else: it gives no light to
- * colour or dim. Every control reports the whole emission at once.
+ * colour or dim. Every control reports the whole emission at once, and which of its fields it set.
  */
 export function LightEmissionFields({
   emission, onChange, presets, unit, unitDistance, maxRange, direction, more, surface = false, onBeamCommit, onSliderPointerDown = NOTHING, onPickStart = NOTHING, onPickEnd = NOTHING,
@@ -68,29 +70,29 @@ export function LightEmissionFields({
     <>
       <LightPresetChips emission={emission} presets={presets} onChange={onChange} />
       <div className="atlas-light-popover__section">
-        <ColorSwatches color={emission.color} onChange={(color) => onChange({ ...emission, color })} onPickStart={onPickStart} onPickEnd={onPickEnd} />
+        <ColorSwatches color={emission.color} onChange={(color) => onChange({ ...emission, color }, ['color'])} onPickStart={onPickStart} onPickEnd={onPickEnd} />
       </div>
       <div className="atlas-light-popover__section">
         {ranges}
         <div className="atlas-light-popover__beam">
           <SliderField label={t('light.beam')} value={beam} {...BEAM_SLIDER} display={surface ? '–' : narrow ? `${beam}°` : t('light.beamAll')} disabled={surface}
-            onPointerDown={onSliderPointerDown} onChange={(value) => onChange(withBeam(emission, value))} {...(onBeamCommit && { onCommit: onBeamCommit })} />
+            onPointerDown={onSliderPointerDown} onChange={(value) => onChange(withBeam(emission, value), ['angle'])} {...(onBeamCommit && { onCommit: onBeamCommit })} />
           <SliderField label={t('light.beamCore')} value={core} min={INNER_SLIDER.min} max={beam} step={INNER_SLIDER.step} display={narrow ? `${Math.round(core)}°` : '–'}
-            disabled={!narrow} onPointerDown={onSliderPointerDown} onChange={(value) => onChange(withInner(emission, value))} {...(onBeamCommit && { onCommit: onBeamCommit })} />
+            disabled={!narrow} onPointerDown={onSliderPointerDown} onChange={(value) => onChange(withInner(emission, value), ['innerAngle'])} {...(onBeamCommit && { onCommit: onBeamCommit })} />
           {direction && (
             <SliderField label={t('light.direction')} value={direction.degrees} min={0} max={360 - DIRECTION_STEP} step={DIRECTION_STEP} display={narrow ? `${direction.degrees}°` : '–'}
               disabled={!narrow} onPointerDown={onSliderPointerDown} onChange={direction.onChange} {...(onBeamCommit && { onCommit: onBeamCommit })} />
           )}
         </div>
         <SliderField label={t('light.intensity')} value={emission.intensity} min={0} max={2} step={0.05} display={`${Math.round(emission.intensity * 100)} %`}
-          onPointerDown={onSliderPointerDown} onChange={(value) => onChange(editEmission(emission, 'intensity', String(value)))} />
+          onPointerDown={onSliderPointerDown} onChange={(value) => onChange(editEmission(emission, 'intensity', String(value)), ['intensity'])} />
         <SliderField label={t('light.softness')} value={emission.sourceRadius ?? 1} min={0} max={5} step={0.25} display={surface ? '–' : String(emission.sourceRadius ?? 1)} disabled={surface}
-          onPointerDown={onSliderPointerDown} onChange={(value) => onChange(editEmission(emission, 'sourceRadius', String(value)))} />
+          onPointerDown={onSliderPointerDown} onChange={(value) => onChange(editEmission(emission, 'sourceRadius', String(value)), ['sourceRadius'])} />
         <FlickerField emission={emission} onChange={onChange} />
         {more}
         <div className="atlas-light-popover__flicker">
           <span id={outshinesId}>{t('light.outshines')}</span>
-          <ToggleSwitch value={(emission.priority ?? 0) > 0} labelledBy={outshinesId} onChange={() => onChange(withPriority(emission, (emission.priority ?? 0) > 0 ? 0 : 1))} />
+          <ToggleSwitch value={(emission.priority ?? 0) > 0} labelledBy={outshinesId} onChange={() => onChange(withPriority(emission, (emission.priority ?? 0) > 0 ? 0 : 1), ['priority'])} />
         </div>
       </div>
     </>

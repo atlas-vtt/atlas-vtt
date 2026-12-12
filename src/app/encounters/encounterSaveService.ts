@@ -8,7 +8,7 @@ import { getLocale, t } from '../i18n';
 import { showNotice } from '../ui/notice';
 import { createDialogShell } from '../ui/dialogShell';
 import { trashVaultItem } from '../utils/trashVaultItem';
-import { ENCOUNTER_THUMBNAIL_DIR, encounterThumbnailFile } from './encounterThumbnailFile';
+import { ENCOUNTER_THUMBNAIL_DIR, encounterThumbnailFile, thumbnailNamedByAnother } from './encounterThumbnailFile';
 import { refsRange } from './encounterQuantity';
 import { formatRange } from '../creatures/creatureValues';
 import { createAtlasButton } from '../ui/atlasButton';
@@ -169,9 +169,9 @@ export async function updateEncounter(
       ...(thumbnailUrl ? { thumbnailUrl } : {}),
       data: { ...current.data, tokens, description: describeTokens(tokens) },
     });
-    // The new thumbnail replaces the old one, which nothing else shows.
+    // The new thumbnail replaces the old one, unless another encounter still shows it.
     const replaced = fresh ? encounterThumbnailFile(app, current.thumbnailUrl) : null;
-    if (replaced) await trashVaultItem(app, replaced);
+    if (replaced && !thumbnailNamedByAnother(current, await assetService.getAssets(undefined, 'encounter'))) await trashVaultItem(app, replaced);
     showNotice(t('encounter.saved', { name }));
     return true;
   } catch (error) {

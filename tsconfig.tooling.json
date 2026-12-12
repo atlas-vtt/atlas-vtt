@@ -1,0 +1,19 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "allowJs": true,
+    "types": ["node"],
+    "paths": {
+      "src/*": ["./src/*"]
+    }
+  },
+  "include": [
+    "*.mts",
+    "*.cjs",
+    "vite/**/*.mts",
+    "scripts/**/*.js",
+    "scripts/**/*.mjs",
+    "scripts/**/*.d.ts"
+  ],
+  "exclude": []
+}

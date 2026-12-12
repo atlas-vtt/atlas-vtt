@@ -25,6 +25,8 @@ export type LibraryRow =
 export interface RootShelf {
   rows: readonly LibraryRow[];
   tags: readonly RootTag[];
+  /** How many of the rows no tag is on (`untaggedRows`). */
+  untagged: number;
 }
 
 const rowIdOf = (kind: SoundKind, path: string): string => `${kind}:${path}`;
@@ -89,21 +91,22 @@ export function shelfOf(library: SoundLibrary, sounds: readonly StoredSound[], b
     }
     return shelf.row;
   };
-  return {
-    tags,
-    rows: [
-      ...files.map(fileRow),
-      ...waiting.map(({ sound, names }): LibraryRow => {
-        const keys = names.map(tagKey);
-        return { type: 'waiting', id: sound.id, sound, name: sound.name, order: `${sortKey(sound.name)}\0${sound.id}`, where: whereOf(keys), tagKeys: keys };
-      }),
-    ],
-  };
+  const rows = [
+    ...files.map(fileRow),
+    ...waiting.map(({ sound, names }): LibraryRow => {
+      const keys = names.map(tagKey);
+      return { type: 'waiting', id: sound.id, sound, name: sound.name, order: `${sortKey(sound.name)}\0${sound.id}`, where: whereOf(keys), tagKeys: keys };
+    }),
+  ];
+  return { tags, rows, untagged: untaggedRows(rows).length };
 }
 
 /** The rows with all of these tags; the same list where there are none. */
 export const rowsWithTags = (rows: readonly LibraryRow[], keys: readonly string[]): readonly LibraryRow[] =>
   (keys.length === 0 ? rows : rows.filter((row) => keys.every((key) => row.tagKeys.includes(key))));
+
+/** The rows no tag is on, their own or a folder's: what lies at the top of a root, as an import leaves it, and was not sorted yet. */
+export const untaggedRows = (rows: readonly LibraryRow[]): readonly LibraryRow[] => rows.filter((row) => row.tagKeys.length === 0);
 
 export const filesOfRows = (rows: readonly LibraryRow[]): LibraryFile[] => rows.flatMap((row) => (row.type === 'file' ? [row.file] : []));
 

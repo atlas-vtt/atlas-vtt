@@ -671,9 +671,9 @@ export class AssetService {
     });
   }
 
-  private removeTokenReferencesFromGroups(tokenId: string): boolean {
+  private removeTokenReferencesFromGroups(tokenIds: ReadonlySet<string>): boolean {
     return this.rewriteGroupTokenRefs((tokens) => {
-      const next = tokens.filter((tokenRef) => tokenRef?.id !== tokenId);
+      const next = tokens.filter((tokenRef) => !tokenRef || !tokenIds.has(tokenRef.id));
       return next.length !== tokens.length ? next : null;
     });
   }
@@ -688,13 +688,6 @@ export class AssetService {
     await this.ensureLoaded();
     const ids = new Set(tokenIds);
     return this.listGroups().filter((group) => groupTokenRefs(group).some((ref) => ids.has(ref.id)));
-  }
-
-  /** Deletes the given encounters if their token list is now empty. */
-  private async deleteEmptiedGroups(groups: GroupAsset[]): Promise<void> {
-    for (const group of groups) {
-      if (groupTokenRefs(group).length === 0) await this.removeAsset(group.id);
-    }
   }
 
   // Collection management
@@ -965,26 +958,15 @@ export class AssetService {
   }
 
   async deleteCollection(collectionId: string): Promise<void> {
-    if (!this.metadata || collectionId === defaultCollectionIdOf(this.metadata)) {
-      return; // The default collection stays
-    }
+    if (!this.metadata || collectionId === defaultCollectionIdOf(this.metadata)) return;
+    const assetIds = Object.values(this.metadata.assets)
+      .filter((asset) => asset.collection === collectionId)
+      .map((asset) => asset.id);
+    if (assetIds.length > 0) await this.deleteAssets(assetIds);
 
-    // Delete all assets in the collection
-    const assetsToDelete = Object.values(this.metadata.assets)
-      .filter(asset => asset.collection === collectionId);
-    
-    for (const asset of assetsToDelete) {
-      await this.deleteAsset(asset.id);
-    }
+    const folder = this.app.vault.getAbstractFileByPath(`${COLLECTIONS_DIR}/${collectionId}`);
+    if (folder instanceof TFolder) await trashVaultItem(this.app, folder);
 
-    // Delete collection folder
-    const collectionPath = `${COLLECTIONS_DIR}/${collectionId}`;
-    const folder = this.app.vault.getAbstractFileByPath(collectionPath);
-    if (folder instanceof TFolder) {
-      await trashVaultItem(this.app, folder);
-    }
-
-    // Remove from metadata
     delete this.metadata.collections[collectionId];
     await this.saveMetadata();
   }
@@ -1125,26 +1107,35 @@ export class AssetService {
    * would be taken in again as a scene of its own.
    */
   deleteAsset(id: string): Promise<void> {
-    return this.runExclusive(() => this.removeAsset(id));
+    return this.deleteAssets([id]);
   }
 
-  private async removeAsset(id: string): Promise<void> {
-    await this.ensureLoaded();
+  /** Deletes several assets with their files, group references and emptied encounters in one save. */
+  deleteAssets(ids: readonly string[]): Promise<void> {
+    return this.runExclusive(() => this.removeAssets(ids));
+  }
 
-    const asset = this.metadata!.assets[id];
-    if (!asset) return;
+  private async removeAssets(ids: readonly string[]): Promise<void> {
+    await this.ensureLoaded();
+    const assets = [...new Set(ids)].map((id) => this.metadata!.assets[id]).filter((asset): asset is Asset => asset !== undefined);
+    if (assets.length === 0) return;
+
+    const deletingIds = new Set(assets.map((asset) => asset.id));
+    const tokenIds = new Set(assets.filter((asset) => asset.type === 'token').map((asset) => asset.id));
+    const emptiedGroups = tokenIds.size === 0 ? [] : this.listGroups().filter((group) => {
+      if (deletingIds.has(group.id)) return false;
+      const refs = groupTokenRefs(group);
+      return refs.length > 0 && refs.every((ref) => tokenIds.has(ref.id));
+    });
+    const allDeleting: Asset[] = [...assets, ...emptiedGroups];
 
     // Loaded when needed: the reference collector reaches into statblocks and scenes, which import this service.
-    const { trashAssetBelongings } = await import('./trashAssetBelongings');
-    await trashAssetBelongings(this.app, this, asset, Object.values(this.metadata!.assets));
+    const { trashAssetsBelongings } = await import('./trashAssetBelongings');
+    await trashAssetsBelongings(this.app, this, allDeleting, Object.values(this.metadata!.assets));
 
-    const emptiedGroups = asset.type === 'token' ? await this.getGroupsUsingTokens([asset.id]) : [];
-    if (asset.type === 'token') this.removeTokenReferencesFromGroups(asset.id);
-
-    delete this.metadata!.assets[id];
+    if (tokenIds.size > 0) this.removeTokenReferencesFromGroups(tokenIds);
+    for (const asset of allDeleting) delete this.metadata!.assets[asset.id];
     await this.saveMetadata();
-
-    await this.deleteEmptiedGroups(emptiedGroups);
   }
 
   private async trashFileIfPresent(path: string | undefined): Promise<void> {

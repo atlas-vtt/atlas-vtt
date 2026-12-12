@@ -27,7 +27,6 @@ describe('the sidebar card', () => {
 
   it.each([
     ['hidden and shown again', sidebarMotionState(true, false), sidebarMotionState(false, false)],
-    ['hidden while floating and docked by a wider window', sidebarMotionState(true, false), sidebarMotionState(false, false)],
     ['hidden and peeked again', sidebarMotionState(true, false), sidebarMotionState(true, true)],
   ])('%s within 120 ms ends where its state says, and visible', async (_label, middle, end) => {
     for (const variants of [sidebarVariants, stillSidebarVariants]) {

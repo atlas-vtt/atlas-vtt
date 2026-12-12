@@ -65,6 +65,7 @@ export const am: Translation = {
   'am.menu.newSubfolder': 'Criar subpasta…',
   'am.menu.unlinkStatblock': 'Desvincular ficha',
   'am.deleteFailed': 'Falha ao excluir o asset "{name}": {error}',
+  'am.deleteManyFailed': { one: 'Falha ao excluir {count} item: {error}', other: 'Falha ao excluir {count} itens: {error}' },
   'am.spawnedPartial': '{count} de {expected} tokens de "{name}" colocados (algumas imagens estavam faltando)',
   'am.spawned': { one: '{count} token de "{name}" colocado', other: '{count} tokens de "{name}" colocados' },
   'am.besidePartial': '{count} de {expected} combatentes de "{name}" adicionados à iniciativa (algumas imagens estavam faltando)',

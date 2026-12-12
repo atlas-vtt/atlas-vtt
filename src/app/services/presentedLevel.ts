@@ -1,7 +1,9 @@
+import type { App } from 'obsidian';
 import type { AtlasView } from '../atlas-view';
 import { MapController } from '../MapController';
 import { hasLevels, resolveLevel, viewedLevelId } from '../levels/sceneLevels';
 import { presentedSceneOf } from './presentedScene';
+import type { TrackedSources } from './presentedSceneTracker';
 
 /**
  * Whether `view` shows players' level of the presented scene, its map image loaded, while its tab
@@ -26,3 +28,21 @@ export function presentLevelInsteadOf(view: AtlasView, deleted: string, target: 
   if (scene?.levelId !== deleted || scene.tabId !== view.tabMetaStore.getState().activeTabId) return;
   presented.set({ ...scene, levelId: target });
 }
+
+/**
+ * Whether `view` shows players' level of the presented scene, which a level switch changes, and its map image loading
+ * that level's background or players being shown another level, as when the level they saw is deleted.
+ */
+export const presentedLevelSource = (app: App, view: AtlasView): NonNullable<TrackedSources['level']> => ({
+  shows: () => showsPresentedLevel(view),
+  viewed: () => viewedLevelId(view.atlasStore.getState()),
+  follow: (listener) => {
+    // Presenting nothing shows players no level: a held window stays held
+    const stops = [presentedSceneOf(app).onChange((scene) => {
+      if (scene) listener();
+    }), MapController.onBackgroundLoaded((mapImage) => {
+      if (mapImage === view.serviceManager.getRendererService().getRenderer()?.getMapImage()) listener();
+    })];
+    return () => stops.forEach((stop) => stop());
+  },
+});

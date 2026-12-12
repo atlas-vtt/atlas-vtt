@@ -40,6 +40,7 @@ export const statblockEditor = {
   "statblockEditor.fit.not.scores": "Non sono valori di tabella",
   "statblockEditor.fit.not.spells": "Non sono incantesimi",
   "statblockEditor.fit.not.text": "Non è testo",
+  "statblockEditor.foldNamed": "Comprimi {name}",
   "statblockEditor.folderDefault": "Posizione predefinita delle nuove note",
   "statblockEditor.folders": "Cartelle",
   "statblockEditor.fromLayout": "Dalla sua impaginazione",

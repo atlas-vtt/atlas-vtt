@@ -17,6 +17,7 @@ export const sbImport: Translation = {
   'sbImport.selectShown': 'Seleccionar todos los mostrados',
   'sbImport.list': 'Bloques de estadísticas',
   'sbImport.added': 'Añadido a la importación',
+  'sbImport.inCollection': 'En {collections}',
   'sbImport.noMatch': 'Ningún bloque de estadísticas coincide con tu búsqueda.',
   'sbImport.noneFound': 'No se encontraron notas con bloques de estadísticas. Activa el análisis del frontmatter en Fantasy Statblocks o añade un bloque de código statblock a una nota.',
   'sbImport.noneFoundInVault': 'No se encontraron notas con bloques de estadísticas en tu bóveda.',

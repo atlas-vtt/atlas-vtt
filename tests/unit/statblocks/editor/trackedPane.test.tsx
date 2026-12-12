@@ -45,7 +45,6 @@ vi.mock('../../../../src/app/services/AssetService', async (importOriginal) => {
   };
   return { ...actual, AssetService: { getInstance: () => assets } };
 });
-vi.mock('../../../../src/app/react/hooks/useExperimentalFeature', () => ({ useExperimentalFeature: () => true }));
 vi.mock('../../../../src/app/recovery/characterRest', () => {
   const character = { id: 'mira', name: 'Mira', resources: [], conditions: [], fields: new Map(), resourceValue: () => undefined, conditionValue: () => null, fieldValue: () => undefined, lookup: () => undefined };
   const rest = { character, holds: [], resourcePlace: () => (place.kept ? { kind: 'party', campaignId: 'camp' } : null) };

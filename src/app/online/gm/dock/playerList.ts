@@ -76,6 +76,8 @@ function playerRow(list: HTMLElement, player: GroupPlayer, face: TokenRow | null
     : row.createEl('button', { cls: 'atlas-online-player__main', attr: { type: 'button', 'data-focus-key': `face:${face.tokenId}` } });
   avatar(main, player, face, actions);
   main.createSpan({ cls: 'atlas-online-player__name', text: player.name });
+  // A player at the table who plays nothing can move nothing: this is how the GM sees why.
+  if (player.online && face === null) main.createSpan({ cls: 'atlas-online-player__hint', text: t('online.noTokenYet') });
   if (face?.hidden) hiddenMark(main);
   main.createSpan({ cls: 'atlas-online-sr-only', text: `${player.online ? 'Online' : 'Away'}${face === null ? '' : `, plays ${face.label}`}` });
   if (face !== null) main.addEventListener('click', () => actions.selectToken(face.tokenId));
