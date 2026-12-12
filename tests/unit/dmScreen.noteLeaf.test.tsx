@@ -89,4 +89,28 @@ describe('DM screen note', () => {
     render(<DMScreen isOpen onClose={vi.fn()} />);
     expect(screen.queryByRole('button', { name: 'Close DM screen' })).toBeNull();
   });
+
+  it('hides the note pane and offers a show button when Hide note is pressed', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { container } = render(<DMScreen isOpen onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Hide note' }));
+
+    await waitFor(() => {
+      expect(container.querySelector('.atlas-dm-notes-section')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Show note' })).not.toBeNull();
+    });
+  });
+
+  it('shows the note pane again when Show note is pressed', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { container } = render(<DMScreen isOpen onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Hide note' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Show note' })).not.toBeNull());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show note' }));
+    await waitFor(() => {
+      expect(container.querySelector('.atlas-dm-notes-section')).not.toBeNull();
+      expect(screen.queryByRole('button', { name: 'Show note' })).toBeNull();
+    });
+  });
 });

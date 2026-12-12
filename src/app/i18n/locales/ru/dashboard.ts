@@ -5,6 +5,8 @@ export const dashboard: Translation = {
   'dashboard.linkOther': 'Привязать другую заметку',
   'dashboard.loading': 'Загрузка статблоков…',
   'dashboard.openNote': 'Открыть заметку в новой вкладке',
+  'dashboard.hideNote': 'Скрыть заметку',
+  'dashboard.showNote': 'Показать заметку',
   'dashboard.pickNote': 'Выберите заметку, которая будет рядом с картой',
   'dashboard.justNow': 'Только что',
   'dashboard.minutesAgo': '{count} мин назад',

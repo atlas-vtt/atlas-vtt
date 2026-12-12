@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight } from 'lucide-react';
+import { ArrowLeft, ArrowRight, File } from 'lucide-react';
 import { t } from '../../i18n';
 import { matchesMapHotkey } from '../../keyboard/mapHotkeys';
 import { CloseButton } from '../../packages/components/primitives/CloseButton';
@@ -21,6 +21,8 @@ import { handledByAnotherControl } from '../../keyboard/tooltipEscape';
 import { sideOf, usePageTurn } from './dm-screen/usePageTurn';
 import type { TokenEntity } from '../../types';
 import { GmScreenControl } from '../../online/gmScreen/ui/GmScreenControl';
+import {LabelTooltip} from "src/app/packages/components/primitives/tooltip.tsx";
+import {Button} from "src/app/packages/components/primitives/button.tsx";
 
 interface DMScreenProps {
   isOpen: boolean;
@@ -73,6 +75,7 @@ export default function DMScreen({ isOpen, onClose }: DMScreenProps): React.JSX.
   const [closing, setClosing] = useState(false);
   const screenRef = useRef<HTMLDivElement>(null);
   const [isNoteFocused, setIsNoteFocused] = useNoteFocus(isOpen, screenRef);
+  const [hideNote, setHideNote] = useState(false);
   // Mounted on first open, and kept: what it shows lives in the sound's owner anyway.
   const soundOpened = usePageOpened(page === 'sound', isOpen);
   // The note beside the statblocks (an editor, or the picker that reads every note) waits until its page shows.
@@ -191,13 +194,26 @@ export default function DMScreen({ isOpen, onClose }: DMScreenProps): React.JSX.
           <SegmentedControl className="atlas-dm-screen-pages" value={page} options={PAGES} onChange={setPage} ariaLabel={t('audio.screen.pages')} roving />
           <kbd className="atlas-dm-screen-key" aria-hidden="true"><ArrowRight /></kbd>
           {/* A finger has no Escape and no backdrop to press: the screen fills the view */}
+
+          {hideNote && <LabelTooltip label={t('dashboard.showNote')}>
+            <Button
+                type="button"
+                variant="secondary"
+                size="icon"
+                onClick={() => setHideNote(false)}
+                className="atlas-dm-screen-show-note"
+            >
+              <File />
+            </Button>
+          </LabelTooltip>}
+          
           {coarse && <CloseButton className="atlas-dm-screen-close" onClick={handleClose} aria-label={t('dashboard.closeScreen')} />}
         </div>
         <div className="atlas-dm-screen-stage" data-turning={leaving !== null || undefined}>
           {/* Stays mounted while hidden: the note's editor needs its own cleanup, and statblocks are not loaded twice. */}
           <div className="atlas-dm-screen-content atlas-dm-page" {...pageProps('statblocks')}>
             <DMStatblocksPane app={app} shown={shown} scopeSwitch={scopeSwitch} loading={loading} onClose={handleClose} />
-            <DMNotePane app={app} shown={statblocksOpened} onNoteFocus={() => setIsNoteFocused(true)} />
+            {!hideNote && <DMNotePane app={app} shown={statblocksOpened} onNoteFocus={() => setIsNoteFocused(true)} onHideNote={() => setHideNote(true)} />}
           </div>
           {soundOpened && (
             <div className="atlas-dm-sound-page atlas-dm-page" {...pageProps('sound')}>

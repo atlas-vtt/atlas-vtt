@@ -5,6 +5,8 @@ export const dashboard: Translation = {
   'dashboard.linkOther': '关联另一篇笔记',
   'dashboard.loading': '正在加载数据卡…',
   'dashboard.openNote': '在新标签页打开笔记',
+  'dashboard.hideNote': '隐藏笔记',
+  'dashboard.showNote': '显示笔记',
   'dashboard.pickNote': '选一篇笔记放在地图旁边',
   'dashboard.justNow': '刚刚',
   'dashboard.minutesAgo': '{count} 分钟前',

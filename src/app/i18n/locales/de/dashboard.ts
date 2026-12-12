@@ -10,6 +10,8 @@ export const dashboard: Translation = {
   'dashboard.linkOther': 'Andere Notiz verknüpfen',
   'dashboard.loading': 'Statblöcke werden geladen…',
   'dashboard.openNote': 'Notiz in neuem Tab öffnen',
+  'dashboard.hideNote': 'Notiz ausblenden',
+  'dashboard.showNote': 'Notiz anzeigen',
   'dashboard.pickNote': 'Wähle eine Notiz, die neben der Karte bleibt',
   'dashboard.justNow': 'Gerade eben',
   'dashboard.minutesAgo': 'vor {count} Min.',

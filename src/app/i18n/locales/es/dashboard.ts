@@ -10,6 +10,8 @@ export const dashboard: Translation = {
   'dashboard.linkOther': 'Vincular otra nota',
   'dashboard.loading': 'Cargando bloques de estadísticas…',
   'dashboard.openNote': 'Abrir nota en una pestaña nueva',
+  'dashboard.hideNote': 'Ocultar nota',
+  'dashboard.showNote': 'Mostrar nota',
   'dashboard.pickNote': 'Elige una nota para tenerla junto al mapa',
   'dashboard.justNow': 'Ahora mismo',
   'dashboard.minutesAgo': 'hace {count} min',
