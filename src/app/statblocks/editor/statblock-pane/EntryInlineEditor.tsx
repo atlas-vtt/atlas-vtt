@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { handledByAnotherControl } from '../../../keyboard/tooltipEscape';
 import { isModHeld } from '../../../keyboard/modKey';
+import { isElement } from '../../../utils/guards';
 import type { EntriesBlock, FieldValue, TemplateField } from '../../model/templateTypes';
 import type { NotePatch } from '../../notes/patchTypes';
 import { entryExtraTexts, entryName, entryText } from '../../values/entryValues';
@@ -202,7 +203,7 @@ export function EntryInlineEditor({ block, field, editing }: EntryInlineEditorPr
     }
     const inText = event.target === textRef.current;
     const inName = event.target === nameRef.current;
-    const inPart = !inText && !inName && (event.target as Partial<Element>).hasAttribute?.(ENTRY_PART_CONTROL) === true;
+    const inPart = !inText && !inName && (event.target as { hasAttribute?: Element['hasAttribute'] } | null)?.hasAttribute?.(ENTRY_PART_CONTROL) === true;
     const step = event.altKey && editing.kind === 'edit' ? (event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0) : 0;
     if (event.key === 'Escape') {
       event.preventDefault();
@@ -249,7 +250,7 @@ export function EntryInlineEditor({ block, field, editing }: EntryInlineEditorPr
   /** A press on a part of the ability that is no control (a part's label, a gap) keeps focus where it is: it would leave the ability and close it. */
   const keepFocusOnBareParts = (event: React.MouseEvent): void => {
     if (event.button !== 0) return;
-    if ((event.target as Partial<Element>).closest?.(FOCUSABLE) == null) event.preventDefault();
+    if (!isElement(event.target) || event.target.closest(FOCUSABLE) == null) event.preventDefault();
   };
 
   const onBlur = (event: React.FocusEvent): void => {

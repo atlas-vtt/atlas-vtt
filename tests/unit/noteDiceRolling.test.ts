@@ -76,6 +76,19 @@ describe('rolling the dice in a note', () => {
     expect(calls).toHaveLength(3);
   });
 
+  it('rolls once per click when the same section is processed again, as a re-rendered Reading view does', () => {
+    const { app, calls } = appWith({ doc: document, shown: true });
+    const processor = noteDiceProcessor({ app, displays: { rollsIn: () => offMapIn(document) }, menus: menus() });
+    const ctx = { addChild: (child: MarkdownRenderChild) => { children.push(child); child.onload(); } } as unknown as MarkdownPostProcessorContext;
+    const el = document.body.createDiv();
+    for (let pass = 0; pass < 3; pass++) {
+      el.innerHTML = '<p>Attack: +2</p>';
+      processor(el, ctx);
+    }
+    el.querySelector<HTMLElement>('.atlas-dice-link')!.click();
+    expect(calls.map(([formula]) => formula)).toEqual(['+2']);
+  });
+
   it('names the roll by the bold label it stands under', () => {
     const { app, calls } = appWith({ doc: document, shown: true });
     const el = note('<p><strong>Longsword.</strong> Hit: 1d8+3 slashing</p>', { app, displays: { rollsIn: () => offMapIn(document) }, menus: menus() });

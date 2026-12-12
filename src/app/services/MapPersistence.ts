@@ -196,13 +196,15 @@ export type AtlasPersistStorage<S> = PersistStorage<S> & { flush: () => Promise<
 export function createAtlasStorage<T extends { mapPath: string | null; mapLoaded?: boolean; objects?: { walls?: Record<string, WallSegment> } }, S = unknown>(
   app: App, 
   store: { getState: () => T },
-  plugin?: AtlasVTTPlugin
+  plugin?: AtlasVTTPlugin,
+  onUnwritten?: () => void,
 ): AtlasPersistStorage<S> {
   const writer = new SceneFileWriter<StorageValue<S>>(
     app,
     (path) => store.getState().mapPath === path,
     // Only here, once per write: the store hands over its state on every change
     (value) => JSON.stringify(withFileVersion({ ...value, state: sceneToFile(sceneInitiativeToFile(value.state as object)) })),
+    onUnwritten,
   );
 
   return {

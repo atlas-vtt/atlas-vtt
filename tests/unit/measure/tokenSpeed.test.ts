@@ -74,6 +74,7 @@ describe('statblockSpeeds', () => {
       'builtin:bx-creature': 'movement',
       'builtin:draw-steel-monster': 'speed',
       'builtin:percentile-creature': 'move',
+      'builtin:pf2e-creature': 'speed',
     });
   });
 });

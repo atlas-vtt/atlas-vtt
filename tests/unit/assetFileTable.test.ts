@@ -247,7 +247,6 @@ const ROWS: Row[] = [
       `token-image ${A}/ogre.webp`,
     ],
   },
-  // A delete trashes the thumbnail, an export does not carry it (#882).
   {
     name: 'an encounter', subject: 'Ambush',
     build: async (b) => {
@@ -271,6 +270,7 @@ const ROWS: Row[] = [
       `asset-file ${S}/encounters/{Ambush}.json`,
       'statblock-image Bestiary/goblin.png',
       'statblock-note Bestiary/Goblin.md',
+      `thumbnail ${A}/encounter-thumbnails/ambush.png`,
       `thumbnail ${A}/thumbnails/goblin-1.webp`,
       `token-image ${A}/goblin.webp`,
     ],
@@ -676,6 +676,7 @@ const ROWS: Row[] = [
       `asset-file ${S}/encounters/{Ambush}.json`,
       'statblock-image Bestiary/goblin.png',
       'statblock-note Bestiary/Goblin.md',
+      `thumbnail ${A}/encounter-thumbnails/ambush.png`,
       `thumbnail ${A}/thumbnails/goblin-1.webp`,
       `token-image ${A}/goblin.webp`,
     ],

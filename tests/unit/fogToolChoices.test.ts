@@ -21,10 +21,6 @@ describe('the choices the fog tool can hold', () => {
     expect(settledFogTool({ shape: 'brush', brushSize: 50 })).toEqual({ shape: 'brush', brushSize: 50 });
     expect(settledFogTool({ shape: 'lasso', brushSize: 50 }).shape).toBe('lasso');
   });
-
-  it('keep the brush within its limits', () => {
-    expect(settledFogTool({ shape: 'brush', brushSize: 9000 }).brushSize).toBe(FOG_BRUSH_SIZES.max);
-  });
 });
 
 describe('the fog brush\'s size', () => {

@@ -16,12 +16,6 @@ describe('the companion plugin', () => {
     expect(/export const LOCAL_PLAYER_VIEW_TYPE = ["']([^"']+)["'];/.exec(vendor('src/app/local-player-view.ts'))?.[1]).toBe(LOCAL_PLAYER_VIEW_TYPE);
   });
 
-  it('finds Atlas\'s image display on its plugin instance, with the three calls it stands in front of', () => {
-    expect(vendor('main.ts')).toMatch(/this\.imageDisplayService = new ImageDisplayService\(/);
-    const service = vendor('src/app/services/ImageDisplayService.ts');
-    for (const call of ['public async displayImageOnPlayerView(file: TFile): Promise<void>', 'public closeImageDisplay(options?: { quiet?: boolean }): void', 'public isImageDisplayed(): boolean']) expect(service).toContain(call);
-  });
-
   it('is reached by every caller: menus, the overlay\'s own × and the commands call through the instance', () => {
     const service = vendor('src/app/services/ImageDisplayService.ts');
     expect(service).toMatch(/onClick\(async \(\) => \{\s*await this\.displayImageOnPlayerView\(file\);/);

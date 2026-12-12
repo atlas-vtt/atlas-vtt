@@ -107,11 +107,6 @@ it('names Obsidian\'s default theme where the GM has no theme of their own', () 
   expect(screen.getByText('Obsidian’s default')).toBeTruthy();
 });
 
-it('names the theme in use while the GM keeps their own', () => {
-  render(<LookCards looks={looksOn('Minimal')} />);
-  expect(screen.getByText('Minimal')).toBeTruthy();
-});
-
 it('renames the GM\'s own theme when they switch it in Obsidian while the cards show', () => {
   const { unmount } = render(<LookCards looks={looksOn('Minimal')} />);
   act(() => {

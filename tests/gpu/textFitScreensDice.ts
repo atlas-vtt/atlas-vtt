@@ -105,7 +105,7 @@ async function openHistory(): Promise<OpenedSurface> {
 /** Rolls shown as cards, where 3D dice are off: one with its details open. */
 async function openRollCards(): Promise<OpenedSurface> {
   render(h('div', { className: 'atlas-dice-rolls atlas-vtt-plugin', style: { position: 'absolute', top: 16, right: 16 } },
-    ROLLS.map((result) => h(DiceToast, { key: result.id, result, phase: 'visible', onDismiss: noop, useAvatar: () => null }))));
+    ROLLS.map((result) => h(DiceToast, { key: result.id, result, phase: 'visible', lingerMs: 10000, onDismiss: noop, useAvatar: () => null }))));
   await settle();
   return {
     parts: {

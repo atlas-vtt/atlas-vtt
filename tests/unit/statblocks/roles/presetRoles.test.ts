@@ -8,7 +8,7 @@ const EXPECTED: Record<string, Array<[id: string, name: string, templateId: stri
   'D&D 5e': [['monster', 'Monster', 'builtin:5e-2024-monster'], ['npc', 'NPC', 'builtin:5e-2024-monster']],
   Cairn: [['creature', 'Creature', 'builtin:cairn-creature']],
   'Draw Steel': [['monster', 'Monster', 'builtin:draw-steel-monster']],
-  'Pathfinder 2e': [['creature', 'Creature', 'builtin:d20-creature']],
+  'Pathfinder 2e': [['creature', 'Creature', 'builtin:pf2e-creature'], ['hazard', 'Hazard', 'builtin:pf2e-hazard']],
   Daggerheart: [['adversary', 'Adversary', 'builtin:generic-creature'], ['environment', 'Environment', 'builtin:generic-hazard']],
   Shadowdark: [['monster', 'Monster', 'builtin:bx-creature']],
   'Old-School Essentials': [['monster', 'Monster', 'builtin:bx-creature']],

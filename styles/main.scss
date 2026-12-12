@@ -794,12 +794,6 @@ body.theme-light {
   // States of the buttons in a bar's menus (tool groups, the player window bar) that the bar's
   // button rules above would flatten
   #{$toolbars} .atlas-dropdown-content button.btn {
-    &.atlas-dropdown-mode-btn--active {
-      background: transparent !important;
-      color: var(--interactive-accent) !important;
-      border: $border-width-s solid var(--interactive-accent) !important;
-    }
-
     &.atlas-dropdown-btn--destructive {
       color: var(--text-error) !important;
 

@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { recordsForFiles } from '../../../src/app/soundLibrary/libraryRecords';
-import { rowsWithTags, type LibraryRow } from '../../../src/app/react/components/dm-screen/sound/library/rowModel';
+import { rowsWithTags, untaggedRows, type LibraryRow } from '../../../src/app/react/components/dm-screen/sound/library/rowModel';
 import { tagRowMenu, tagsSubmenu } from '../../../src/app/react/components/dm-screen/sound/library/tagMenus';
 import type { LibraryActions } from '../../../src/app/react/components/dm-screen/sound/library/useLibraryActions';
 import { wireState } from '../../../src/app/online/gm/sound/soundWire';
@@ -70,6 +70,11 @@ describe('the selection of tags', () => {
   it('toggles with a press, whatever the case', () => {
     expect(toggledTag(['Battle'], 'Night')).toEqual(['Battle', 'Night']);
     expect(toggledTag(['Battle', 'Night'], 'BATTLE')).toEqual(['Night']);
+  });
+
+  it('Untagged leaves the tracks no tag is on', () => {
+    expect(untaggedRows([...rows, row('d', []), row('e', [])]).map((one) => one.id)).toEqual(['d', 'e']);
+    expect(untaggedRows(rows)).toEqual([]);
   });
 });
 
@@ -281,7 +286,7 @@ describe('editing tags', () => {
       fireEvent.click(tagRow('Bosses'));
       expect(titles()).toEqual(['d']);
       expect(host.querySelector('.atlas-sound-lib__crumb')).toBeNull();
-      expect(rig.library.place.current).toEqual({ kind: 'music', tags: ['Battle', 'Bosses'] });
+      expect(rig.library.place.current).toEqual({ kind: 'music', tags: ['Battle', 'Bosses'], untagged: false });
       fireEvent.click(tagRow('Battle'));
       expect(titles()).toEqual(['d']);
       fireEvent.click(host.querySelector<HTMLElement>('.atlas-sound-lib__root-name')!);
@@ -371,6 +376,84 @@ describe('editing tags', () => {
       expect(vi.mocked(confirmAction).mock.calls[0]?.[0].title).toBe('Remove Dusk from 2 tracks?');
       await waitFor(() => expect(tagNames()).not.toContain('Dusk'));
       expect(titles()).toEqual(['a', 'b', 'c', 'd']);
+    });
+
+    describe('Untagged', () => {
+      const untagged = (root = 'Music'): HTMLButtonElement | null => host.querySelector<HTMLButtonElement>(`section[aria-label="${root}"] .atlas-sound-lib__untagged`);
+      const rootName = (): HTMLElement => host.querySelector<HTMLElement>('section[aria-label="Music"] .atlas-sound-lib__root-name')!;
+
+      it('stands under a root\'s name with how many of its tracks no tag is on, a folder\'s name being one, and is no tag itself', () => {
+        expect(untagged()?.querySelector('span')?.textContent).toBe('Untagged');
+        expect(untagged()?.querySelector('small')?.textContent).toBe('1');
+        expect(untagged('Ambience')?.querySelector('small')?.textContent).toBe('1');
+        expect(untagged()?.previousElementSibling?.classList.contains('atlas-sound-lib__root')).toBe(true);
+        expect(tagNames()).toEqual(['Battle', 'Bosses']);
+      });
+
+      it('a press shows only those tracks, and a second press the whole root again', () => {
+        fireEvent.click(untagged()!);
+        expect(titles()).toEqual(['c']);
+        expect(untagged()?.getAttribute('aria-pressed')).toBe('true');
+        expect(rootName().getAttribute('aria-current')).toBeNull();
+        fireEvent.click(untagged()!);
+        expect(titles()).toEqual(['a', 'b', 'c', 'd']);
+        expect(untagged()?.getAttribute('aria-pressed')).toBe('false');
+        expect(rootName().getAttribute('aria-current')).toBe('true');
+      });
+
+      it('and tags take each other\'s place, since no track is both', () => {
+        fireEvent.click(tagRow('Battle'));
+        fireEvent.click(untagged()!);
+        expect(titles()).toEqual(['c']);
+        expect(tagRow('Battle').getAttribute('aria-pressed')).toBe('false');
+        expect(rig.library.place.current).toEqual({ kind: 'music', tags: [], untagged: true });
+        fireEvent.click(tagRow('Battle'));
+        expect(titles()).toEqual(['a', 'b', 'd']);
+        expect(untagged()?.getAttribute('aria-pressed')).toBe('false');
+        expect(rig.library.place.current).toEqual({ kind: 'music', tags: ['Battle'], untagged: false });
+      });
+
+      it('a press on another root\'s shows that root\'s', async () => {
+        fireEvent.click(untagged('Ambience')!);
+        await waitFor(() => expect(titles()).toEqual(['Rain']));
+        expect(untagged('Ambience')?.getAttribute('aria-pressed')).toBe('true');
+        expect(untagged()?.getAttribute('aria-pressed')).toBe('false');
+      });
+
+      it('clears a search, as every place shown', async () => {
+        fireEvent.change(host.querySelector('.atlas-sound-lib__search input')!, { target: { value: 'Bosses' } });
+        await waitFor(() => expect(titles()).toEqual(['d']));
+        fireEvent.click(untagged()!);
+        await waitFor(() => expect(titles()).toEqual(['c']));
+        expect(host.querySelector<HTMLInputElement>('.atlas-sound-lib__search input')?.value).toBe('');
+      });
+
+      it('pressed while a search hides it, it is shown again and not taken off', async () => {
+        fireEvent.click(untagged()!);
+        fireEvent.change(host.querySelector('.atlas-sound-lib__search input')!, { target: { value: 'Bosses' } });
+        await waitFor(() => expect(titles()).toEqual(['d']));
+        expect(untagged()?.getAttribute('aria-pressed')).toBe('false');
+        fireEvent.click(untagged()!);
+        await waitFor(() => expect(titles()).toEqual(['c']));
+        expect(untagged()?.getAttribute('aria-pressed')).toBe('true');
+      });
+
+      it('goes with the last track without a tag, and the root is shown whole', async () => {
+        fireEvent.click(untagged()!);
+        await act(async () => { await addTag(rig.records, rig.library, [fileOf('music', 'c.mp3')], 'Dawn'); });
+        await waitFor(() => expect(untagged()).toBeNull());
+        expect(titles()).toEqual(['a', 'b', 'c', 'd']);
+        expect(rootName().getAttribute('aria-current')).toBe('true');
+      });
+
+      it('Play untagged plays what it leaves', async () => {
+        const list = vi.spyOn(rig.director.desk, 'playList').mockImplementation(() => undefined);
+        vi.spyOn(rig.director, 'tap').mockImplementation(() => undefined);
+        fireEvent.click(untagged()!);
+        pressButton('Play untagged');
+        await waitFor(() => expect(list).toHaveBeenCalledTimes(1));
+        expect(list.mock.calls[0]?.[0].map((sound) => sound.name)).toEqual(['c']);
+      });
     });
   });
 });

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo } from 'react';
 import type { App } from 'obsidian';
 import { MOTION_EASE_OUT, MOTION_NORMAL_MS, prefersReducedMotion } from '../../../utils/motion';
+import { isElement } from '../../../utils/guards';
 import type { StatblockTemplate } from '../../model/templateTypes';
 import type { FieldRecord } from '../../values/fieldValues';
 import { useCanvasKeyDrag } from '../dnd/useDragSources';
@@ -135,7 +136,7 @@ export function Canvas(props: CanvasProps): React.JSX.Element {
     const hit = frame?.getAttribute('data-block-id');
     const id = (sheet ? tabAt(event.target as Element, sheet)?.sectionId : null) ?? (hit ? selectableFor(template, hit) : null);
     // A double click in a Table selects a word of the cell being typed.
-    if (!id || event.shiftKey || (event.target as Partial<Element>).closest?.(`[${LIVE_TABLE_ATTRIBUTE}]`)) return;
+    if (!id || event.shiftKey || (isElement(event.target) && event.target.closest(`[${LIVE_TABLE_ATTRIBUTE}]`))) return;
     event.preventDefault();
     // A Metric names each number where it is clicked; elsewhere in a Metric's box, its group.
     props.onEditLabel(id, frame && hit === id ? labelPartAt(event.target, frame) : undefined);

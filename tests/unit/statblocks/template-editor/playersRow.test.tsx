@@ -1,17 +1,15 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, renderHook, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { MotionGlobalConfig } from 'framer-motion';
-import type { App } from 'obsidian';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StatblockTemplate, TemplateBlock, TemplateField } from '../../../../src/app/statblocks/model/templateTypes';
-import { withOnlinePlay } from '../../../mocks/experimentalFeatures';
 import { FakeSession, sampleTemplate } from './editorKit';
 import { mountEditor, tileOptions } from './sidePanesKit';
 
 const flag = vi.hoisted(() => ({ on: false }));
-vi.mock('../../../../src/app/statblocks/editor/template-editor/options/usePlayersRow', async (original) => ({
-  ...await original<typeof import('../../../../src/app/statblocks/editor/template-editor/options/usePlayersRow')>(),
-  usePlayersRow: (): boolean => flag.on,
+vi.mock('../../../../src/app/account/tokenStore', async (original) => ({
+  ...await original<typeof import('../../../../src/app/account/tokenStore')>(),
+  onlinePlayAvailable: (): boolean => flag.on,
 }));
 
 beforeAll(() => {
@@ -81,15 +79,5 @@ describe('the Players row of a tile\'s Options', () => {
     fireEvent.click(frame('metric01'));
     choose(tileOptions(), 'Can see');
     expect(session.template.players).toEqual({ major: 'read', severe: 'read' });
-  });
-});
-
-describe('whether the Players row shows', () => {
-  it('follows the GM\'s online play switch', async () => {
-    const { usePlayersRow } = await vi.importActual<typeof import('../../../../src/app/statblocks/editor/template-editor/options/usePlayersRow')>('../../../../src/app/statblocks/editor/template-editor/options/usePlayersRow');
-    const off = {} as App;
-    expect(renderHook(() => usePlayersRow(off)).result.current).toBe(false);
-    const on = withOnlinePlay({} as App);
-    expect(renderHook(() => usePlayersRow(on)).result.current).toBe(true);
   });
 });

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { EditorState, RangeSetBuilder } from '@codemirror/state';
 import { Decoration, EditorView } from '@codemirror/view';
 import { App, TFile } from 'obsidian';
-import { findEditorHeading, findRenderedHeading, linkedHeading, type LinkedHeading } from '../../src/app/services/noteHeadings';
+import { findEditorHeading, findRenderedHeading, headingSection, headingSectionMarkdown, linkedHeading, type LinkedHeading } from '../../src/app/services/noteHeadings';
 
 const NOTE = new TFile('Dungeon.md');
 
@@ -145,5 +145,61 @@ describe('findRenderedHeading', () => {
     const container = document.body.createDiv();
     const heading = rendered(container, 'Overview', 110);
     expect(findRenderedHeading(container, { text: 'Overview', line: 400, occurrence: 0, count: 1 }, () => 3)).toBe(heading);
+  });
+});
+
+function cacheForMarkdown(text: string): {
+  headings: Array<{
+    heading: string;
+    level: number;
+    position: { start: { line: number; col: number; offset: number }; end: { line: number; col: number; offset: number } };
+  }>;
+} {
+  let offset = 0;
+  const headings = text.split('\n').flatMap((line, index) => {
+    const start = offset;
+    offset += line.length + 1;
+    const match = /^(#+) (.*)$/.exec(line);
+    if (!match) return [];
+    return [{
+      heading: match[2]!,
+      level: match[1]!.length,
+      position: { start: { line: index, col: 0, offset: start }, end: { line: index, col: line.length, offset: start + line.length } },
+    }];
+  });
+  return { headings };
+}
+
+describe('headingSectionMarkdown', () => {
+  const doc = [
+    '# Intro',
+    'Before.',
+    '## Cellar',
+    'Barrels.',
+    '### Alcove',
+    'Hidden door.',
+    '## Empty',
+    '## Attic',
+    'Dusty beams.',
+  ].join('\n');
+
+  it('slices from after the heading line to the next heading of its level or higher, keeping nested subheadings', () => {
+    expect(headingSectionMarkdown(doc, cacheForMarkdown(doc), 'Cellar')).toBe('Barrels.\n### Alcove\nHidden door.');
+  });
+
+  it('runs through the end of the note for the last section', () => {
+    expect(headingSectionMarkdown(doc, cacheForMarkdown(doc), 'Attic')).toBe('Dusty beams.');
+  });
+
+  it('returns an empty string for a heading with no content before the next heading', () => {
+    expect(headingSectionMarkdown(doc, cacheForMarkdown(doc), 'Empty')).toBe('');
+  });
+
+  it('returns null when the heading is missing, cache is null, or cached offsets are absent', () => {
+    expect(headingSectionMarkdown(doc, cacheForMarkdown(doc), 'Roof')).toBeNull();
+    expect(headingSectionMarkdown(doc, null, 'Cellar')).toBeNull();
+    const withoutOffsets = { headings: [{ heading: 'Cellar', level: 2, position: { start: { line: 2 } } }] } as never;
+    expect(headingSection(withoutOffsets, 'Cellar')).toBeNull();
+    expect(headingSectionMarkdown(doc, withoutOffsets, 'Cellar')).toBeNull();
   });
 });

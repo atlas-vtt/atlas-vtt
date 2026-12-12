@@ -33,6 +33,7 @@ it('stages statblocks beside uploads and applies ring and tag edits to the same 
   await screen.findByDisplayValue('Wolf');
   fireEvent.click(screen.getByRole('button', { name: 'Choose statblock notes…' }));
   await screen.findByLabelText('System / layout');
+  expect(fake.scan).toHaveBeenCalledWith(expect.any(AbortSignal), expect.any(Function), 'default');
   fireEvent.click(screen.getByRole('button', { name: 'Add 1 to import' }));
   await screen.findByDisplayValue('Goblin');
   expect(screen.getAllByRole('dialog')).toHaveLength(1);

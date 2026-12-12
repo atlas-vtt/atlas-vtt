@@ -3,7 +3,7 @@ import type { App } from 'obsidian';
 import type { StatblockTemplate } from '../../model/templateTypes';
 import { isEmptyValue } from '../../values/emptyValue';
 import { readField, type FieldRecord } from '../../values/fieldValues';
-import { foldedBlocks } from '../../render/foldRule';
+import { foldedBlocks, refoldable, type FoldedBlock } from '../../render/foldRule';
 import { FoldedChips } from '../panel-frame/FoldedChips';
 import { PanelCard } from '../panel-frame/PanelFrame';
 import type { PaneServices } from '../paneServices';
@@ -43,6 +43,8 @@ export interface PaneCanvasProps {
   children?: React.ReactNode;
 }
 
+const NONE: readonly FoldedBlock[] = [];
+
 /**
  * The runtime card in the editing mode (§7.2, §7.11): empty fields show their
  * prompts, and the pane's chrome and inputs come in through the renderer's
@@ -54,9 +56,12 @@ export function PaneCanvas(props: PaneCanvasProps): React.JSX.Element {
   // Sections unfolded on this card stay open for its life, empty or not (§8.2): no focus decides it.
   const [unfolded, setUnfoldedIds] = useState<ReadonlySet<string>>(() => new Set());
   const folded = useMemo(() => (writable ? foldedBlocks(template, record, unfolded) : []), [writable, template, record, unfolded]);
+  const refold = useMemo(() => (writable && unfolded.size > 0 ? refoldable(template, record, unfolded) : NONE), [writable, template, record, unfolded]);
   const opening = useRef<string | null>(null);
+  const closing = useRef<string | null>(null);
   const setUnfolded = useCallback((blockId: string, open: boolean): void => {
     if (open) opening.current = blockId;
+    else closing.current = blockId;
     setUnfoldedIds((now) => {
       if (now.has(blockId) === open) return now;
       const next = new Set(now);
@@ -65,7 +70,7 @@ export function PaneCanvas(props: PaneCanvasProps): React.JSX.Element {
       return next;
     });
   }, []);
-  const editor = usePaneEditor({ ...props, cardRef, folded, setUnfolded });
+  const editor = usePaneEditor({ ...props, cardRef, folded, refold, setUnfolded });
   const recovery = usePaneRecovery(app, notePath, template);
   const character = usePaneCharacterValues(app, notePath, template, record);
   const { spots } = editor.controller;
@@ -78,6 +83,14 @@ export function PaneCanvas(props: PaneCanvasProps): React.JSX.Element {
     opening.current = null;
     editor.controller.start({ blockId, field: first.key });
   }, [spots, editor.controller]);
+
+  // A section folded back hands focus to its chip, so the keyboard keeps its place.
+  useEffect(() => {
+    const blockId = closing.current;
+    if (!blockId || !folded.some((block) => block.blockId === blockId)) return;
+    closing.current = null;
+    cardRef.current?.parentElement?.querySelector<HTMLElement>(`[data-block-id-chip="${blockId}"]`)?.focus();
+  }, [folded]);
 
   // A statblock just created opens with its first empty value being typed; a restored workspace never moves focus.
   const startRef = useRef(editor.controller.start);

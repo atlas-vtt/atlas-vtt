@@ -131,4 +131,27 @@ describe('partitionByTab', () => {
       tokens: ['goblin'], party: ['ranger'], maps: ['map'], scenes: ['scene'], encounters: ['enc'],
     });
   });
+
+  it('shows an encounter\'s thumbnail by its file here, whichever device or vault saved it', () => {
+    const thumbnail = 'atlas-vtt/assets/encounter-thumbnails/encounter-1792500000000.png';
+    const app = createAppWithFiles([thumbnail]);
+    const encounter = (thumbnailUrl: string): EncounterAsset => ({
+      id: 'enc', type: 'encounter', name: 'Ambush', tags: [], collection: 'default', createdAt: 1, modifiedAt: 1, tokens: [], thumbnailUrl,
+    });
+    const shown = (thumbnailUrl: string): string => formatServiceAsset(encounter(thumbnailUrl), 'atlas-vtt/collections/default/encounters', app).thumbnailUrl;
+    expect(shown(`app://5ab3/C:/Users/Mira/Other%20vault/${thumbnail}?1792500000000`)).toBe(`resource://${thumbnail}`);
+    expect(shown(`app://local/${thumbnail}`)).toBe(`resource://${thumbnail}`);
+    expect(shown('app://5ab3/Vault/atlas-vtt/assets/encounter-thumbnails/gone.png?1')).toBe('');
+  });
+
+  it('shows no picture for an encounter whose thumbnail names no file of the thumbnails folder, so nothing is fetched', () => {
+    const app = createAppWithFiles(['atlas-vtt/assets/elsewhere.png']);
+    const encounter: EncounterAsset = {
+      id: 'enc', type: 'encounter', name: 'Ambush', tags: [], collection: 'default', createdAt: 1, modifiedAt: 1, tokens: [], thumbnailUrl: '',
+    };
+    const shown = (thumbnailUrl: string): string => formatServiceAsset({ ...encounter, thumbnailUrl }, 'atlas-vtt/collections/default/encounters', app).thumbnailUrl;
+    expect(shown('https://example.org/p.png')).toBe('');
+    expect(shown('//example.org/p.png')).toBe('');
+    expect(shown('app://5ab3/Vault/atlas-vtt/assets/elsewhere.png')).toBe('');
+  });
 });

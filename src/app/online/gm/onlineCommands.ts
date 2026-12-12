@@ -1,5 +1,5 @@
 import { t } from '../../i18n';
-/** Online play's commands. Each is offered only while online play is switched on and has something to do. */
+/** Online play's commands. Each is offered only while online play runs and has something to do. */
 export const ONLINE_COMMANDS = [
   { id: 'start-online-table', name: t('online.command.startTable') },
   { id: 'toggle-online-panel', name: t('online.command.togglePanel') },

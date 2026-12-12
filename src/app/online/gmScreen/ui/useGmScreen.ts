@@ -3,7 +3,7 @@ import type { AccountApi } from '../../gm/account/AccountControl.ts';
 import type { GmScreenSession, GmScreenView } from '../GmScreenSession.ts';
 import { gmScreenHost, onGmScreenHost } from '../gmScreenSlot.ts';
 
-/** The session the DM screen's control drives, what it shows now, and the account it signs in with; null while online play is off. */
+/** The session the DM screen's control drives, what it shows now, and the account it signs in with; null where online play does not run. */
 export interface GmScreenHandle {
   readonly session: GmScreenSession;
   readonly view: GmScreenView;

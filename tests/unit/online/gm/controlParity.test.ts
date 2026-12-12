@@ -1,4 +1,3 @@
-import fs from 'node:fs';
 import type { ResourceDefinition } from '../../../../src/app/resources/resourceTypes';
 import { visibleResources } from '../../../../src/app/resources/visibleResources';
 import type { TokenEntity } from '../../../../src/app/types';
@@ -26,8 +25,6 @@ const { createViewAtlasStore } = (await import(/* @vite-ignore */ STORE_FACTORY)
  * - everything else is the scene as the store holds it.
  * Settings change without a store write, so players must get them within the companion's poll.
  */
-
-const vendor = (file: string): string => fs.readFileSync(new URL(`../../../../src/app/${file}`, import.meta.url), 'utf8');
 
 /** Everything sent from `from` on, as text. */
 const sentSince = (table: ShareHarness, from: number): string => table.sent.slice(from).map(({ body }) => JSON.stringify(body)).join('\n');
@@ -138,30 +135,5 @@ describe('scene lighting options', () => {
     const sight = sequenced(table.sent, 'sight').at(-1);
     expect(sight?.lighting).toEqual(store.getState().lighting);
     expect(sight?.lighting).toMatchObject(changes);
-  });
-});
-
-describe("Atlas's player window rules, read from its source at the pin", () => {
-  it('captures the grid as the GM has it: no grid layer in the capture, hidden while the GM hides it', () => {
-    const orchestrator = vendor('PixiRendererOrchestrator.ts');
-    const capture = /public withPlayerSafeFrame\([\s\S]*?\n {2}\}\n/.exec(orchestrator)?.[0] ?? '';
-    expect(capture).toContain('this.pictures.capture(picture,');
-    const parts = orchestrator.match(/this\.pictures\.attach\(.*/g) ?? [];
-    expect(parts.length).toBeGreaterThan(0);
-    const pictures = ['pixi/picture/picture.ts', 'pixi/picture/PictureCapture.ts', 'pixi/picture/viewPictureParts.ts'].map(vendor).join('\n');
-    expect(`${capture}${parts.join('\n')}${pictures}`).not.toMatch(/getGridSprite|showGrid|gridSystem/);
-    const grid = vendor('grid/GridSystem.ts');
-    expect(grid).toContain('grid.visible = this.options.enabled !== false;');
-    expect(grid).toMatch(/public setEnabled\(enabled: boolean\): void \{\s*this\.options\.enabled = enabled;\s*if \(enabled\) \{\s*this\.createGrid\(\);\s*\} else if \(this\.gridSprite\) \{\s*this\.gridSprite\.visible = false;\s*\}/);
-  });
-
-  it("draws players' nameplates where the map shows them while Show nameplates is on, and their bars by the resources they may see, never the map's hidden ones", () => {
-    const ui = vendor('pixi/TokenUIRenderer.ts');
-    expect(ui).toContain('const forPlayers = playerSettings !== undefined || this.playersView;');
-    expect(ui).toContain("const viewer: ResourceViewer = forPlayers ? 'player' : 'dm';");
-    expect(ui).toContain('const hidden = forPlayers ? [] : tokenSettings?.hiddenResources ?? [];');
-    expect(ui).toContain('const playersSeeNames = playerSettings?.showTokenNameplates ?? (this.playersView ? this.tableNameplates?.() : undefined);');
-    expect(ui).toContain('const showNameplate = playersSeeNames === undefined ? isNameplateVisible(token, mapShowsNameplates) : nameplateShownToPlayers(token, mapShowsNameplates, playersSeeNames);');
-    expect(vendor('pixi/token-renderer/UIManager.ts')).toContain('ui.update(token, sprite.tokenSize || 70, settings);');
   });
 });

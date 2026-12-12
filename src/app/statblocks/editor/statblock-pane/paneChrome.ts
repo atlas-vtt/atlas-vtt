@@ -1,10 +1,12 @@
-import type { KeyboardEvent, MouseEvent } from 'react';
+import { createElement, type KeyboardEvent, type MouseEvent } from 'react';
 import type { TemplateBlock, TemplateField } from '../../model/templateTypes';
 import type { BlockChrome, BlockDecoration } from '../../render/blockChrome';
 import { METRIC_INDEX_ATTRIBUTE } from '../../render/blocks/MetricView';
+import type { FoldedBlock } from '../../render/foldRule';
 import { LIVE_TABLE_ATTRIBUTE } from '../table/EditableTable';
 import type { EditableSpots } from './editableSpots';
 import type { EditTarget } from './paneEditContext';
+import { PaneFoldBack } from './PaneFoldBack';
 import { t } from '../../../i18n';
 
 /**
@@ -41,7 +43,7 @@ function clickedNumber(event: MouseEvent<HTMLDivElement>, block: TemplateBlock, 
  * clicked; a Table types the cell clicked itself), with a hover wash that
  * changes no box. The block being edited carries only a class.
  */
-export function paneChrome(
+function valueChrome(
   spots: EditableSpots,
   editing: EditTarget | null,
   writable: boolean,
@@ -101,6 +103,25 @@ export function paneChrome(
           },
         },
       };
+    },
+  };
+}
+
+/** The pane's chrome: a section opened from its chip and still empty (`refold`) also carries the minus that folds it back. */
+export function paneChrome(
+  spots: EditableSpots,
+  editing: EditTarget | null,
+  writable: boolean,
+  start: (target: EditTarget) => void,
+  refold: readonly FoldedBlock[],
+): BlockChrome {
+  const values = valueChrome(spots, editing, writable, start);
+  return {
+    decorate(block, display): BlockDecoration | null {
+      const decoration = values.decorate(block, display);
+      const fold = writable ? refold.find((each) => each.blockId === block.id) : undefined;
+      if (!fold) return decoration;
+      return { ...decoration, overlay: createElement(PaneFoldBack, { blockId: block.id, name: fold.heading }) };
     },
   };
 }

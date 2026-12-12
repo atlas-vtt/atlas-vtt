@@ -7,7 +7,8 @@ export interface TabMetaState {
 }
 
 export interface TabMetaActions {
-  addTab: (filePath: string, displayName: string) => string;
+  /** Adds a tab at the end; `activate` false leaves the active tab as it is. */
+  addTab: (filePath: string, displayName: string, activate?: boolean) => string;
   removeTab: (tabId: string) => void;
   setActiveTab: (tabId: string) => void;
   getTabByFilePath: (filePath: string) => SceneTab | undefined;
@@ -30,11 +31,11 @@ export function createTabMetaStore(): TabMetaStore {
     tabs: [],
     activeTabId: null,
 
-    addTab: (filePath: string, displayName: string): string => {
+    addTab: (filePath: string, displayName: string, activate = true): string => {
       const id = generateTabId();
       set((s) => ({
         tabs: [...s.tabs, { id, filePath, displayName, isLoaded: false, isDirty: false }],
-        activeTabId: id,
+        activeTabId: activate ? id : s.activeTabId,
       }));
       return id;
     },

@@ -8,18 +8,11 @@ function makeFakeGrid(size = 70, type: GridType = 'square', offsetX = 0, offsetY
   const fake: any = { options: { type, size, offsetX, offsetY } };
   // Bind prototype methods to this fake object so `this` works
   fake.getHexLayout = (GridSystem.prototype as any).getHexLayout.bind(fake);
-  fake.snapToGrid = GridSystem.prototype.snapToGrid.bind(fake);
   fake.snapToCellCenter = GridSystem.prototype.snapToCellCenter.bind(fake);
   return fake;
 }
 
 describe('Grid snapping helpers', () => {
-  it('snapToGrid floors to cell origin', () => {
-    const grid = makeFakeGrid(70);
-    const res = grid.snapToGrid(123, 99);
-    expect(res).toEqual({ x: 70, y: 70 });
-  });
-
   it('snapToCellCenter returns centre of nearest cell', () => {
     const grid = makeFakeGrid(70);
     const res = grid.snapToCellCenter(123, 99);

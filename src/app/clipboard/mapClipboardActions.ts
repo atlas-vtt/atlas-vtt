@@ -16,17 +16,25 @@ import { withoutOffMap } from '../tokens/offMap';
 
 type ClipboardStore = Pick<StoreApi<ViewAtlasState>, 'getState'>;
 
-/** Players never edit the map, and walls keep their own selection, so the wall tool opts out too. */
+/** Players never edit the map. */
 function canEditMapObjects(state: ViewAtlasState): boolean {
-  return !state.isPlayerView && state.activeTool !== 'wall';
+  return !state.isPlayerView;
+}
+
+/** What the tool in hand takes of copied objects: the lighting tool, whose walls keep a selection of their own, only the lights. */
+function forTool(state: ViewAtlasState, content: MapObjectContent): MapObjectContent {
+  if (state.activeTool !== 'wall') return content;
+  return { tokens: [], drawings: [], texts: [], pins: [], levelLinks: [], lights: content.lights ?? [] };
 }
 
 /**
- * Ids that copy, cut and duplicate act on: in the stairs tool the stairs whose popover is open, which
- * is how it selects them; never a combatant beside the map, which a cut would delete unseen.
+ * Ids that copy, cut and duplicate act on: in the lighting tool the selected lights, in the stairs tool
+ * the stairs whose popover is open, which is how it selects them; never a combatant beside the map,
+ * which a cut would delete unseen.
  */
 function editableSelection(state: ViewAtlasState): string[] {
   if (!canEditMapObjects(state)) return [];
+  if (state.activeTool === 'wall') return state.selectedIds.filter((id) => !!levelObjects(state).lights[id]);
   if (state.activeTool === 'stairs') return state.levelLinkPopover ? [state.levelLinkPopover] : [];
   return withoutOffMap(state.objects, state.selectedIds);
 }
@@ -44,7 +52,7 @@ function tellStairsLeftOut(state: ViewAtlasState, content: MapObjectContent): vo
   else if (count > MAX_LEVEL_LINKS - levelLinkList(state.objects.levelLinks).length) showNotice(t('levels.stairsFull', { count: MAX_LEVEL_LINKS }));
 }
 
-/** Puts the tokens, drawings, texts, pins and stairs with the given ids on the clipboard. Returns whether anything was copied. */
+/** Puts selected map objects, including lights, on the clipboard. Returns whether anything was copied. */
 export async function copyMapObjects(store: ClipboardStore, ids: readonly string[]): Promise<boolean> {
   const content = copyableContent(store.getState(), ids);
   if (!content) return false;
@@ -76,7 +84,8 @@ export async function pasteClipboard(store: ClipboardStore, target: Point): Prom
   const copied = await readMapClipboard();
   const state = store.getState();
   if (!copied || !canEditMapObjects(state)) return [];
-  const content = { ...copied, pins: copied.pins.filter((pin) => mayLinkFromScene(state.mapPath, pin.notePath)) };
+  const usable = forTool(state, copied);
+  const content = { ...usable, pins: usable.pins.filter((pin) => mayLinkFromScene(state.mapPath, pin.notePath)) };
   if (countMapObjects(content) === 0) return [];
   const placed = placeMapObjects(content, pasteOffset(content, target, state.grid), state.grid, levelObjects(state));
   tellStairsLeftOut(state, placed);

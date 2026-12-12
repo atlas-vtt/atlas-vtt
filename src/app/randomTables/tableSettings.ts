@@ -8,7 +8,8 @@
 import type { CollectionSettings } from '../types/collectionSettingsTypes';
 import type { RandomTableKind, RandomTableSource } from '../types/randomTableTypes';
 import { isRecord } from '../utils/guards';
-import { TABLE_LIMITS } from './tableModel';
+import { findNoteTables, tableSourceId } from './tableLookup';
+import { TABLE_LIMITS, type NoteTables } from './tableModel';
 
 type TableSettings = Pick<CollectionSettings, 'randomTables'>;
 
@@ -119,6 +120,93 @@ export function withRestoredRandomTable(settings: TableSettings, entry: unknown,
   const next = [...entries];
   next.splice(Math.min(at, next.length), 0, entry);
   return next as RandomTableSource[];
+}
+
+export interface ReindexedTables {
+  randomTables: RandomTableSource[];
+  /** Stored ids (`path#index`) that moved, from old id to new id. */
+  movedIds: ReadonlyMap<string, string>;
+}
+
+/** Highest free table index past the note's tables so a missing entry never claims a later table. */
+function freeIndex(used: ReadonlySet<number>, tableCount: number): number | null {
+  for (let index = TABLE_LIMITS.tables - 1; index >= tableCount; index--) {
+    if (!used.has(index)) return index;
+  }
+  return null;
+}
+
+/**
+ * Updates stored entries of `path` to the indices where their tables now stand in `tables`,
+ * keeping every other field (fields of a newer Atlas included). Missing entries keep their index
+ * unless a moved table took it, in which case they move past the note's tables so `path#index`
+ * stays unique. Returns null when every entry already sits at its place.
+ */
+export function reindexedNoteTables(settings: TableSettings, path: string, tables: NoteTables): ReindexedTables | null {
+  if (tables.tooLarge) return null;
+  const entries = storedEntries(settings);
+  const seen = new Set<string>();
+  const noteItems: { entryAt: number; source: RandomTableSource }[] = [];
+  const reserved = new Set<number>();
+
+  entries.forEach((entry, entryAt) => {
+    const source = readSource(entry);
+    if (source) {
+      const key = tableSourceId(source);
+      if (!seen.has(key)) {
+        seen.add(key);
+        if (source.path === path) noteItems.push({ entryAt, source });
+        return;
+      }
+    }
+    if (isRecord(entry) && entry.path === path && typeof entry.index === 'number') {
+      reserved.add(entry.index);
+    }
+  });
+  if (noteItems.length === 0) return null;
+
+  const found = findNoteTables(noteItems.map((item) => item.source), { kind: 'read', tables });
+  const assigned = new Map<number, number>();
+  const used = new Set<number>(reserved);
+
+  noteItems.forEach((item, i) => {
+    const table = found[i]?.table;
+    if (!table || used.has(table.index)) return;
+    assigned.set(item.entryAt, table.index);
+    used.add(table.index);
+  });
+
+  for (const item of noteItems) {
+    if (assigned.has(item.entryAt)) continue;
+    if (!used.has(item.source.index)) {
+      assigned.set(item.entryAt, item.source.index);
+      used.add(item.source.index);
+      continue;
+    }
+    const free = freeIndex(used, tables.tables.length);
+    if (free === null) return null;
+    assigned.set(item.entryAt, free);
+    used.add(free);
+  }
+
+  const movedIds = new Map<string, string>();
+  let changed = false;
+  const next = entries.map((entry, entryAt) => {
+    const index = assigned.get(entryAt);
+    if (index === undefined || !isRecord(entry) || entry.index === index) return entry;
+    changed = true;
+    movedIds.set(tableSourceId({ path, index: Number(entry.index) }), tableSourceId({ path, index }));
+    return { ...entry, index };
+  });
+  return changed ? { randomTables: next as RandomTableSource[], movedIds } : null;
+}
+
+/**
+ * The stored list with the entries of `path` updated to where their tables now stand in `tables`,
+ * or null when every entry already sits at its place. Every other field of an entry stays.
+ */
+export function withReindexedNoteTables(settings: TableSettings, path: string, tables: NoteTables): RandomTableSource[] | null {
+  return reindexedNoteTables(settings, path, tables)?.randomTables ?? null;
 }
 
 /**

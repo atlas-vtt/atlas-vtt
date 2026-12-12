@@ -266,6 +266,50 @@ describe('the sound library', () => {
     expectNoOverflow();
   });
 
+  it('Untagged stands first under its root in a tag\'s shape, with its own glyph, and shows when it is selected', async () => {
+    const r = await open();
+    expect(document.querySelector('.atlas-sound-lib__untagged')).toBeNull();
+    for (const name of ['New arrival 1', 'New arrival 2', 'New arrival 3']) r.locations.music.addFile(`${name}.ogg`);
+    r.library.rescan(Date.now() + 200_000);
+    await expect.poll(() => document.querySelector('.atlas-sound-lib__untagged small')?.textContent).toBe('3');
+    await settled();
+
+    const untagged = document.querySelector<HTMLButtonElement>('.atlas-sound-lib__untagged')!;
+    const tag = tagNamed('Battle');
+    const [own, tags] = [untagged.getBoundingClientRect(), tag.getBoundingClientRect()];
+    expect([own.left, own.width, own.height]).toEqual([tags.left, tags.width, tags.height]);
+    // Between the root's name and its first tag, as far from each as the tags are from each other.
+    const gap = tagNamed('Bosses').getBoundingClientRect().top - tags.bottom;
+    expect(tags.top - own.bottom).toBe(gap);
+    expect(own.top - box('.atlas-sound-lib__root').bottom).toBe(gap);
+    const left = (element: Element, selector: string): number => element.querySelector(selector)!.getBoundingClientRect().left;
+    expect(left(untagged, '.atlas-sound-lib__glyph')).toBe(left(tag, '.atlas-sound-lib__glyph'));
+    expect(left(untagged, 'span')).toBe(left(tag, 'span'));
+    expect(untagged.querySelector('small')!.getBoundingClientRect().right).toBe(tag.querySelector('small')!.getBoundingClientRect().right);
+    expect(getComputedStyle(untagged).justifyContent).toBe(getComputedStyle(tag).justifyContent);
+    // It has no menu, so its count stays under the pointer.
+    await userEvent.hover(untagged);
+    await settled();
+    expect(getComputedStyle(untagged.querySelector('small')!).opacity).toBe('1');
+
+    await userEvent.click(untagged);
+    await expect.poll(() => document.querySelectorAll('.atlas-sound-lib__row').length).toBe(3);
+    // Selected, it looks as a selected tag does once the pointer has left (a hover looks the same on both).
+    const lookOf = (button: HTMLElement): { color: string; background: string } => ({ color: getComputedStyle(button).color, background: getComputedStyle(button).backgroundColor });
+    await pressTag('Battle');
+    await userEvent.unhover(tag);
+    await expect.poll(() => lookOf(tag).color).toBe('rgb(229, 113, 113)');
+    await settled();
+    const selectedTag = lookOf(tag);
+    await userEvent.click(untagged);
+    await userEvent.unhover(untagged);
+    expect(untagged.getAttribute('aria-pressed')).toBe('true');
+    expect(tag.getAttribute('aria-pressed')).toBe('false');
+    await expect.poll(() => lookOf(untagged)).toEqual(selectedTag);
+    await page.screenshot({ path: `${SHOTS}/library-untagged.png`, element: LIBRARY_SHOT(frame!.host) });
+    expectNoOverflow();
+  });
+
   it('says where to begin when nothing is linked', async () => {
     await page.viewport(1644, 960);
     const { libraryRig } = await import('../helpers/libraryRig');

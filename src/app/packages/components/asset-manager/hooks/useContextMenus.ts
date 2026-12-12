@@ -66,7 +66,7 @@ export function useContextMenus({
     openStatblock: (token) => openTokenStatblock(data.app, token, { onMissing: statblock.openStatblockLinkModal, onEditorOpened: onClose }),
     openStatblockLinkModal: statblock.openStatblockLinkModal,
     unlinkStatblock: statblock.unlinkStatblock,
-    deleteAssetFromVault: crud.deleteAssetFromVault,
+    deleteAssetsFromVault: crud.deleteAssetsFromVault,
     pickCollection: (assets, mode) => {
       const context = { app: data.app, assetService: data.assetService, setAssets: data.setAssets, setSelectedAssetIds: sel.setSelectedAssetIds, openCollection };
       crud.setCollectionPick({ mode, assets, transfer: (target) => { void transferToCollection(context, assets, target, mode); } });

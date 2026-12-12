@@ -41,10 +41,19 @@ export function readFogLook(stored: unknown): FogLook {
   return { kind: 'picture', path: picture, fit: fit === 'tile' ? { mode: 'tile', scale: clampTileScale(scale) } : STRETCHED };
 }
 
-/** The look as a scene's file holds it: left out for plain fog. */
+const forFile = new WeakMap<FogLook, StoredFogLook>();
+
+/**
+ * The look as a scene's file holds it: left out for plain fog. The same object for as long as the
+ * look is, so a save of a scene whose look stayed compares equal.
+ */
 export function fogLookForFile(look: FogLook): StoredFogLook | undefined {
   if (look.kind === 'plain') return undefined;
-  return look.fit.mode === 'tile' ? { picture: look.path, fit: 'tile', scale: look.fit.scale } : { picture: look.path, fit: 'stretch' };
+  const known = forFile.get(look);
+  if (known) return known;
+  const stored: StoredFogLook = look.fit.mode === 'tile' ? { picture: look.path, fit: 'tile', scale: look.fit.scale } : { picture: look.path, fit: 'stretch' };
+  forFile.set(look, stored);
+  return stored;
 }
 
 /** The look the fog takes: a picture whose file is no longer in the vault is plain fog. */

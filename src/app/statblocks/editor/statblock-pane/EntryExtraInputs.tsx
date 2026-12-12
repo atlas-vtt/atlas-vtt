@@ -5,6 +5,7 @@ import { choiceText, newPick, optionsLeft, readChoice, type ChoiceShape } from '
 import { useOptionList, type ChoiceOption } from './ChoiceOptionList';
 import { ChipRemove, UnreadChip } from './PaneChips';
 import { t } from '../../../i18n';
+import { isElement } from '../../../utils/guards';
 
 /** Marks the input of each part, which Enter steps through after the name. */
 export const ENTRY_PART_CONTROL = 'data-entry-control';
@@ -61,7 +62,7 @@ function usePartList(labelText: string, options: readonly ChoiceOption[], onPick
       onMouseDown: (event) => {
         const input = inputRef.current;
         // The input and the box's own controls (a chip's cross) take their press themselves
-        if (input === null || event.button !== 0 || (event.target as Partial<Element>).closest?.('input, button') != null) return;
+        if (input === null || event.button !== 0 || (isElement(event.target) && event.target.closest('input, button') != null)) return;
         // A press that lands on no control would take focus out of the ability and close it
         event.preventDefault();
         input.focus();

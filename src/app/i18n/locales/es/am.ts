@@ -65,6 +65,7 @@ export const am: Translation = {
   'am.menu.newSubfolder': 'Crear subcarpeta…',
   'am.menu.unlinkStatblock': 'Desvincular bloque de estadísticas',
   'am.deleteFailed': 'No se pudo eliminar el recurso "{name}": {error}',
+  'am.deleteManyFailed': { one: 'No se pudo eliminar {count} elemento: {error}', other: 'No se pudieron eliminar {count} elementos: {error}' },
   'am.spawnedPartial': 'Se colocaron {count} de {expected} tokens de "{name}" (a algunos les faltaba la imagen)',
   'am.spawned': { one: 'Se colocó {count} token de "{name}"', other: 'Se colocaron {count} tokens de "{name}"' },
   'am.besidePartial': 'Se añadieron a la iniciativa {count} de {expected} combatientes de "{name}" (a algunos les faltaba la imagen)',

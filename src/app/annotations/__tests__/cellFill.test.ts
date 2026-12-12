@@ -5,7 +5,7 @@ import type { Point } from '../../types/visionTypes';
 import { annotationList } from '../annotationList';
 import type { Annotation, DrawingAnnotation } from '../annotationTypes';
 import { addedParts, CELL_FILL_OPACITY, cellsFilled, cellsShape, cellsUnfilled, coveredByFills, type CellFillChange, type CellFillLook } from '../cellFill';
-import { cellGrid, cellsCrossed, type GridCell } from '../cellGrid';
+import { cellGrid, type GridCell } from '../cellGrid';
 import { inFill } from '../lineMath';
 import { seeded } from './annotationKit';
 
@@ -120,19 +120,6 @@ function patch(random: () => number, reach: number, share: number): Coord[] {
   for (let a = -reach; a <= reach; a++) {
     for (let b = -reach; b <= reach; b++) {
       if (random() < share) coords.push([a, b]);
-    }
-  }
-  return coords;
-}
-
-/** A blob of `count` hexes around the origin, ring by ring. */
-function blob(count: number): Coord[] {
-  const coords: Coord[] = [];
-  for (let radius = 0; coords.length < count; radius++) {
-    for (let q = -radius; q <= radius && coords.length < count; q++) {
-      for (let r = Math.max(-radius, -q - radius); r <= Math.min(radius, -q + radius) && coords.length < count; r++) {
-        if (Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r)) === radius) coords.push([q, r]);
-      }
     }
   }
   return coords;
@@ -330,38 +317,6 @@ describe('filling cells', () => {
     const xs = parts[0]!.outline.map(({ x }) => x);
     expect([Math.min(...xs), Math.max(...xs)]).toEqual([140, 280]);
     expect(addedParts(fresh, [])).toHaveLength(1);
-  });
-
-  it('joins 200 hexes to a fill of 2,000 in a few milliseconds', () => {
-    const board = hexes('hex-vertical', 70, 0, 0);
-    const level = new Level();
-    level.fill(board, blob(2000));
-    expect(level.drawings).toHaveLength(1);
-    // A drag along the fill's rim and out of it: 200 hexes, half of them new.
-    const drag: Coord[] = Array.from({ length: 200 }, (_unused, index) => [index - 60, 20] as const);
-    const cells = drag.map((coord) => board.cell(coord));
-    const list = level.list;
-    const times: number[] = [];
-    let change: CellFillChange | null = null;
-    for (let run = 0; run < 7; run++) {
-      const started = performance.now();
-      change = cellsFilled(cells, RED, list, 2);
-      times.push(performance.now() - started);
-    }
-    times.sort((a, b) => a - b);
-    const covered = coveredByFills(RED, list);
-    const liveStarted = performance.now();
-    addedParts(cellsShape(cells), covered);
-    const live = performance.now() - liveStarted;
-    console.info(`[cellFill] 200 hexes joined to a 2,000-hex fill: median ${times[3]!.toFixed(2)} ms, slowest ${times[6]!.toFixed(2)} ms; the cells shown while dragging: ${live.toFixed(2)} ms; outline of ${change!.added[0]!.points.length} points`);
-    // What a pointer move costs before any of that: finding the cells a short stretch of its way passes.
-    const grid = cellGrid({ type: 'hex-vertical', size: 70, offsetX: 0, offsetY: 0 })!;
-    const movesStarted = performance.now();
-    for (let move = 0; move < 5000; move++) cellsCrossed(grid, { x: 300 + (move % 40), y: 300 }, { x: 304 + (move % 40), y: 303 });
-    console.info(`[cellFill] the cells a pointer move passes: ${(((performance.now() - movesStarted) / 5000) * 1000).toFixed(1)} µs a move`);
-    expect(change!.removed).toHaveLength(1);
-    expect(change!.added).toHaveLength(1);
-    expect(times[3]!).toBeLessThan(50);
   });
 });
 

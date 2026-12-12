@@ -160,22 +160,6 @@ describe('TemplateEditor', () => {
     expect(document.activeElement?.getAttribute('data-block-id')).toBe(added?.id);
   });
 
-  it('takes a block just inserted away again on Escape, focus back on the tile the menu opened from', async () => {
-    const { session, frame } = setup();
-    const before = session.template;
-    fireEvent.click(frame('divider1'));
-    act(() => frame('divider1').focus());
-    key(frame('divider1'), '/');
-    const search = screen.getByRole('combobox', { name: 'Find a kind' });
-    fireEvent.change(search, { target: { value: 'abilities' } });
-    key(search, 'Enter');
-    expect(session.template.layout.blocks.at(-1)?.type).toBe('entries');
-    key(screen.getByRole('textbox', { name: 'Name component' }), 'Escape');
-    await waitFor(() => expect(document.activeElement).toBe(frame('divider1')));
-    expect(session.template).toBe(before);
-    expect(session.steps).toBe(0);
-  });
-
   it('closes the insert menu with Escape, inserting nothing', async () => {
     const { session, frame } = setup();
     fireEvent.click(frame('title001'));

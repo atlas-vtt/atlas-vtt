@@ -6,6 +6,8 @@ export const preview: Translation = {
   'preview.pin': 'Fenster anheften',
   'preview.unpin': 'Fenster lösen',
   'preview.openFile': 'Datei öffnen',
+  'preview.showWholeNote': 'Ganze Notiz anzeigen',
+  'preview.showSection': 'Nur Abschnitt anzeigen',
   'preview.close': 'Fenster schließen',
   'preview.notFound': 'Fehler: Datei nicht gefunden',
   'preview.openLinkFailed': 'Die verlinkte Notiz konnte nicht geöffnet werden',

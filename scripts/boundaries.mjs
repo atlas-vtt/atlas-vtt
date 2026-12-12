@@ -223,7 +223,14 @@ export const BOUNDARIES = {
       "src/app/pixi/utils/tokenHighlight.ts",
       "**/*.test.*",
       "**/*.spec.*",
-      "**/__tests__/**"
+      "**/__tests__/**",
+      "src/app/i18n/locales/de/**",
+      "src/app/i18n/locales/es/**",
+      "src/app/i18n/locales/fr/**",
+      "src/app/i18n/locales/it/**",
+      "src/app/i18n/locales/pt/**",
+      "src/app/i18n/locales/ru/**",
+      "src/app/i18n/locales/zh/**"
     ],
     "mayImport": [
       "shared"

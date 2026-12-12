@@ -7,6 +7,7 @@ export const light = {
   'light.turnOn': 'Turn on',
   'light.turnOff': 'Turn off',
   'light.popover': 'Light',
+  'light.count': { one: '{count} light', other: '{count} lights' },
   'light.shines': 'Shines',
   'light.schedule.always': 'Always',
   'light.schedule.dusk': 'From dusk',

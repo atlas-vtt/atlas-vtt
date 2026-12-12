@@ -47,7 +47,7 @@ describe('Sidekick\'s panel in each of its states', () => {
     let answer = (): void => undefined;
     const rig = sessionRig(null, (code) => new Promise((resolve) => (answer = () => resolve({ room: { code, secret: 'room-secret-0123456789abcdef', maxPlayers: 4, kind: 'gm-screen' } }))));
     await hosted(rig.session);
-    render(<GmScreenControl />);
+    render(<GmScreenControl viewStore={{}} />);
     fireEvent.click(screen.getByRole('button', { name: 'Start Sidekick' }));
     expect(within(panel()).getByText(/Your phone or tablet as a second screen/)).toBeTruthy();
     fireEvent.click(within(panel()).getByRole('button', { name: 'Start Sidekick' }));

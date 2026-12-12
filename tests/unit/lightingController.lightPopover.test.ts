@@ -43,14 +43,15 @@ describe('opening a light', () => {
     expect(placed?.emission.kind).toBe('torch');
   });
 
-  it('leaves a press to the lighting tool where a wall handle is, and with Shift, which draws past lights', () => {
-    const { store, light, click } = setup();
+  it('leaves a press to the lighting tool where a wall handle is, and adds a light to the selection with Shift', () => {
+    const { store, light, lantern, click } = setup();
     store.getState().setActiveTool('wall');
     store.getState().setLightingTool({ mode: 'draw' });
     store.getState().addObject('walls', { type: 'solid', p1: { x: 402, y: 300 }, p2: { x: 402, y: 500 }, closed: true });
     expect(click(400, 300)).toBe(false);
     expect(light.cursorAt(400, 300)).toBeNull();
-    expect(click(600, 300, { shift: true })).toBe(false);
+    expect(click(600, 300, { shift: true })).toBe(true);
+    expect(store.getState().selectedIds).toContain(lantern);
     expect(click(600, 300)).toBe(true);
   });
 
