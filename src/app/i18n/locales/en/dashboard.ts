@@ -10,6 +10,8 @@ export const dashboard = {
   'dashboard.linkOther': 'Link a different note',
   'dashboard.loading': 'Loading statblocks…',
   'dashboard.openNote': 'Open note in new tab',
+  'dashboard.hideNote': 'Hide note',
+  'dashboard.showNote': 'Show note',
   'dashboard.pickNote': 'Pick a note to keep beside the map',
   'dashboard.justNow': 'Just now',
   'dashboard.minutesAgo': '{count}m ago',

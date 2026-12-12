@@ -1,5 +1,5 @@
 import React from 'react';
-import { ExternalLink, FileText, Replace } from 'lucide-react';
+import { ExternalLink, FileText, Replace, EyeOff } from 'lucide-react';
 import type { App } from 'obsidian';
 import { t } from '../../../i18n';
 import { Button } from '../../../packages/components/primitives/button';
@@ -14,13 +14,15 @@ interface DMNotePaneProps {
   /** Its page has been shown: until then neither the note nor the picker is mounted. */
   shown: boolean;
   onNoteFocus: () => void;
+  onHideNote: () => void;
 }
 
 /** Right side of the DM screen's first page: the note linked to this map. */
-export function DMNotePane({ app, shown, onNoteFocus }: DMNotePaneProps): React.JSX.Element {
+export function DMNotePane({ app, shown, onNoteFocus, onHideNote }: DMNotePaneProps): React.JSX.Element {
   const linkedNotePath = useAtlasStore((state) => state.dmNotePath);
   const setLinkedNotePath = useAtlasStore((state) => state.setDMNotePath);
   const linkedNoteName = linkedNotePath?.split('/').pop()?.replace(/\.md$/, '');
+  
   return (
     <div className="atlas-dm-notes-section">
       <div className="atlas-linked-note-header">
@@ -49,6 +51,19 @@ export function DMNotePane({ app, shown, onNoteFocus }: DMNotePaneProps): React.
             </LabelTooltip>
           </div>
         )}
+          <div className="atlas-linked-note-actions">
+              <LabelTooltip label={t('dashboard.hideNote')}>
+                  <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="atlas-linked-note-action"
+                      onClick={() => onHideNote()}
+                  >
+                      <EyeOff />
+                  </Button>
+              </LabelTooltip>
+          </div>
       </div>
       <div className="atlas-dm-notes-content">
         {shown && (linkedNotePath ? <NoteContent notePath={linkedNotePath} app={app} onFocus={onNoteFocus} /> : <LinkedNotePicker app={app} onSelect={setLinkedNotePath} />)}

@@ -5,6 +5,8 @@ export const dashboard = {
   "dashboard.linkOther": "Collega un’altra nota",
   "dashboard.loading": "Caricamento degli statblock…",
   "dashboard.openNote": "Apri nota in una nuova scheda",
+  "dashboard.hideNote": "Nascondi nota",
+  "dashboard.showNote": "Mostra nota",
   "dashboard.pickNote": "Scegli una nota da tenere accanto alla mappa",
   "dashboard.justNow": "Ora",
   "dashboard.minutesAgo": "{count} min fa",

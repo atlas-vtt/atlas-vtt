@@ -355,7 +355,6 @@ $page-shift: clamp(24px, 3cqi, 56px);
   // Keep statblocks from consuming the notes pane.
   // Extra statblock width should scroll inside this pane, not push layout.
   flex: 1 1 58%;
-  max-width: 62%;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -439,4 +438,16 @@ $page-shift: clamp(24px, 3cqi, 56px);
   // A switch, not a heading: as wide as three short choices, not the whole pane.
   max-width: 480px;
   margin-bottom: $spacing-s;
+}
+
+.atlas-dm-screen-show-note {
+  position: absolute;
+  inset-block: 16px 0;
+  inset-inline-end: calc(var(--atlas-dm-screen-inset));
+  margin-block: auto;
+  
+  // Move the show note button to the left if the close button is present, so it doesn't overlap with it.
+  &:has(~ .atlas-dm-screen-close) {
+    inset-inline-end: calc(var(--atlas-dm-screen-inset) + var(--input-height) + 0.5rem);
+  }
 }
