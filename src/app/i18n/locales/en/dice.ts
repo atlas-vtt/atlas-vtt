@@ -41,4 +41,11 @@ export const dice = {
   'dice.volumeHint': 'How loud dice sound when they roll and land. All the way down turns them off.',
   'dice.volumeOff': 'Off',
   'dice.volumePercent': '{percent}%',
+  'dice.tableStep': 'Rolled {total}: {table}, row {row} gives {value}',
+  'dice.tableCrit': 'Crit',
+  'dice.tableStepFormula': 'Rolled {total}: {table}, row {row} is {text}, which comes to {value}',
+  'dice.tableStepText': 'Rolled {total}: {table}, row {row} says “{text}”',
+  'dice.tableStepMissing': 'Rolled {total}: {table} has no row {row}, so it gives nothing',
+  'dice.tableStoppedDepth': 'Stopped: tables called each other {limit} deep',
+  'dice.tableStoppedRolls': 'Stopped after {limit} rolls on tables',
 } as const satisfies Record<string, Message>;

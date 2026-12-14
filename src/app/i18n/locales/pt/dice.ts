@@ -41,4 +41,11 @@ export const dice: Translation = {
   'dice.volumeHint': 'O volume dos dados ao rolar e cair. No mínimo, eles ficam mudos.',
   'dice.volumeOff': 'Desligado',
   'dice.volumePercent': '{percent}%',
+  "dice.tableStep": "Tirou {total}: {table}, linha {row} dá {value}",
+  "dice.tableCrit": "Crítico",
+  "dice.tableStepFormula": "Tirou {total}: {table}, linha {row} é {text}, que dá {value}",
+  "dice.tableStepText": "Tirou {total}: {table}, linha {row} diz “{text}”",
+  "dice.tableStepMissing": "Tirou {total}: {table} não tem linha {row}, então não dá nada",
+  "dice.tableStoppedDepth": "Parado: as tabelas chamaram umas às outras {limit} níveis a fundo",
+  "dice.tableStoppedRolls": "Parado após {limit} rolagens em tabelas",
 };

@@ -11,6 +11,7 @@ import { t } from '../../../i18n';
 import { useRollLanded } from '../../../dice3d/rollsInFlight';
 import { withoutConstantLabels } from '../../../tools/namedModifiers';
 import { rollName } from '../dice3d/diceRollText';
+import { TableSteps } from './TableSteps';
 
 interface DiceRollEntryProps {
   result: DiceRollResult;
@@ -135,6 +136,7 @@ export function DiceRollEntry({ result, isNew, onRepeat }: DiceRollEntryProps): 
             ))}
           </div>
         )}
+        {landed && <TableSteps result={result} />}
       </div>
     </div>
   );

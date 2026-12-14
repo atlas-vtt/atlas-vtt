@@ -1,0 +1,3 @@
+## New
+
+- Rolls that read their result off a statblock template's lookup tables. Write `table(p, 15) + 4` where a card shows a roll: a click rolls the template's dice, reads lookup `p` followed by the total (`p10` for a 10) at row 15, and adds 4 to what the table gives, not to the dice. `table(xp)` reads lookup `xp` at the total. Add `crit=10` to roll the table again and add each result while the dice come to 10 or more, as Sword World's power tables do. A lookup cell that starts with `=` is a roll of its own and may call tables in turn; `$roll` in it stands for the total that picked it. The dice log lists each roll on a table on its own line.

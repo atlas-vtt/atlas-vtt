@@ -41,4 +41,11 @@ export const dice: Translation = {
   'dice.volumeOff': 'Выкл.',
   'dice.volumePercent': '{percent}%',
   'dice.showRollsToPlayersHint.mobile': 'Ваши броски появляются и в режиме стола.',
+  "dice.tableStep": "Выпало {total}: {table}, строка {row} даёт {value}",
+  "dice.tableCrit": "Крит",
+  "dice.tableStepFormula": "Выпало {total}: {table}, строка {row} — это {text}, что даёт {value}",
+  "dice.tableStepText": "Выпало {total}: {table}, строка {row} гласит «{text}»",
+  "dice.tableStepMissing": "Выпало {total}: в {table} нет строки {row}, поэтому ничего",
+  "dice.tableStoppedDepth": "Остановлено: таблицы вызывали друг друга на глубину {limit}",
+  "dice.tableStoppedRolls": "Остановлено после {limit} бросков по таблицам",
 };

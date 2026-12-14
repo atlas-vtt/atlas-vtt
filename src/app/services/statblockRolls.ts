@@ -14,6 +14,8 @@ import type { DiceRollOrigin, TokenRollContext } from '../types/diceRollOrigin';
 import { rollOrigin } from '../tools/diceRollOrigins';
 import type { AdvantageSide, RollingDice } from '../types/diceSetTypes';
 import { templateDiceSet } from '../statblocks/resolve/templateDiceSet';
+import { templateLookups } from '../statblocks/resolve/templateLookups';
+import { hasTableCall } from '../tools/tableRolls/tableCalls';
 import type { RollOptions } from '../tools/DiceTool';
 import { ArmedBonuses, type ArmedBonus } from '../statblocks/rollBonuses/armedBonuses';
 import type { ArmableValues } from '../statblocks/rollBonuses/armableValues';
@@ -180,7 +182,9 @@ function rollWithSource(
 ): DiceRollResult | null {
   const rollSource = rollSourceOf(source);
   const set = templateDiceSet(app, source.statblockPath);
-  const options: RollOptions | undefined = set || advantage ? { ...(set && { set }), ...(advantage && { advantage }) } : undefined;
+  const lookups = hasTableCall(formula) ? templateLookups(app, source.statblockPath) : undefined;
+  const options: RollOptions | undefined = set || advantage || lookups
+    ? { ...(set && { set }), ...(advantage && { advantage }), ...(lookups && { lookups }) } : undefined;
   const context = source.originContext;
   const map = mapDice(app, context?.viewId ?? source.viewId);
   if (map) {

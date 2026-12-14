@@ -41,4 +41,11 @@ export const dice: Translation = {
   'dice.volumeHint': 'Cuánto suenan los dados al rodar y caer. Al mínimo se silencian.',
   'dice.volumeOff': 'Desactivado',
   'dice.volumePercent': '{percent}%',
+  "dice.tableStep": "Sacaste {total}: {table}, fila {row} da {value}",
+  "dice.tableCrit": "Crítico",
+  "dice.tableStepFormula": "Sacaste {total}: {table}, fila {row} es {text}, que da {value}",
+  "dice.tableStepText": "Sacaste {total}: {table}, fila {row} dice «{text}»",
+  "dice.tableStepMissing": "Sacaste {total}: {table} no tiene fila {row}, así que no da nada",
+  "dice.tableStoppedDepth": "Detenido: las tablas se llamaron entre sí {limit} niveles de profundidad",
+  "dice.tableStoppedRolls": "Detenido tras {limit} tiradas en tablas",
 };
