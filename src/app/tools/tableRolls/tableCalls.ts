@@ -8,9 +8,14 @@
  *   something else, such as a weapon's power.
  * - `crit=N` rolls the same table again while the dice alone come to N or more,
  *   and adds each result.
+ * - `times=F` rolls the table as many times as the formula `F` comes to
+ *   (`times=1d5+3` for four to eight gems), and adds the results.
+ * - `dice=F` rolls the table with the dice of `F` (`dice=1d100`) instead of the
+ *   template's.
  *
- * Everything else in the formula is dice and numbers as the dice parser reads
- * them. Pure.
+ * The options follow the name and key in any order. A call that names an option
+ * twice, or one the parser refuses, is no call. Everything else in the formula is
+ * dice and numbers as the dice parser reads them. Pure.
  */
 
 import { FORMULA_LIMITS, parseFormula, type FormulaError } from '../parseFormula';
@@ -22,27 +27,57 @@ export interface TableCall {
   readonly key?: string;
   /** The dice alone at or above this roll the table again. */
   readonly crit?: number;
+  /** How many times the table is rolled: a formula the dice parser reads. */
+  readonly times?: string;
+  /** The dice the table is rolled with, where not the template's: a formula that rolls dice. */
+  readonly dice?: string;
   /** Where the call starts and ends in the formula. */
   readonly at: number;
   readonly end: number;
 }
 
-const NAME = String.raw`[\p{L}_][\p{L}\p{N}_-]{0,63}`;
-const KEY = String.raw`[\p{L}\p{N}_.-]{1,32}`;
-const CALL = new RegExp(
-  String.raw`(?<![\p{L}\p{N}_])table\(\s*(${NAME})\s*(?:,\s*(?!crit\s*=)(${KEY})\s*)?(?:,\s*crit\s*=\s*(\d{1,4})\s*)?\)`,
-  'giu',
-);
+const CALL = /(?<![\p{L}\p{N}_])table\(([^()\n]{1,100})\)/giu;
+const NAME = /^[\p{L}_][\p{L}\p{N}_-]{0,63}$/u;
+const KEY = /^[\p{L}\p{N}_.-]{1,32}$/u;
+const OPTION = /^(crit|times|dice)\s*=\s*(.+)$/;
+
+type Options = Pick<TableCall, 'crit' | 'times' | 'dice'>;
+
+/** An option's value, or null where the option refuses it. */
+function optionValue(name: string, value: string): number | string | null {
+  if (name === 'crit') return /^\d{1,4}$/.test(value) ? Number(value) : null;
+  const parsed = parseFormula(value.replace(/\s+/g, ''));
+  if (!parsed.ok) return null;
+  return name === 'dice' && !parsed.terms.some((term) => term.kind === 'dice') ? null : value.replace(/\s+/g, '');
+}
+
+/** The call written between the brackets, or null where it is none. */
+function readCall(inside: string): Omit<TableCall, 'at' | 'end'> | null {
+  const [name = '', ...rest] = inside.split(',').map((part) => part.trim());
+  if (!NAME.test(name)) return null;
+  let key: string | undefined;
+  const options: Record<string, number | string> = {};
+  for (const [index, part] of rest.entries()) {
+    const option = OPTION.exec(part);
+    if (!option) {
+      if (index !== 0 || !KEY.test(part)) return null;
+      key = part;
+      continue;
+    }
+    const [, optionName = '', written = ''] = option;
+    const value = optionValue(optionName, written.trim());
+    if (value === null || Object.hasOwn(options, optionName)) return null;
+    options[optionName] = value;
+  }
+  return { name, ...(key !== undefined && { key }), ...(options as Options) };
+}
 
 /** The table calls of `formula`, in order. */
 export function tableCalls(formula: string): TableCall[] {
-  return [...formula.matchAll(CALL)].map((match) => ({
-    name: match[1]!,
-    ...(match[2] !== undefined && { key: match[2] }),
-    ...(match[3] !== undefined && { crit: Number(match[3]) }),
-    at: match.index,
-    end: match.index + match[0].length,
-  }));
+  return [...formula.matchAll(CALL)].flatMap((match) => {
+    const call = readCall(match[1]!);
+    return call ? [{ ...call, at: match.index, end: match.index + match[0].length }] : [];
+  });
 }
 
 /** Whether `formula` holds a table call. */

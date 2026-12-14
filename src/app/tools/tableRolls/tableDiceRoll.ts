@@ -6,6 +6,7 @@
  */
 
 import { rollingRules } from '../../gameSystems/diceSets';
+import { readRollCell } from '../../randomTables/dieRanges';
 import { lookupRow } from '../../statblocks/expressions/filters';
 import type { DiceRollResult } from '../../types/diceTypes';
 import type { DiceRules } from '../../types/diceRulesTypes';
@@ -19,9 +20,21 @@ import { tableFormulaProblem } from './tableCalls';
 /** A statblock template's lookup tables: name, then row, then the row's text. */
 export type TableLookups = Readonly<Record<string, Readonly<Record<string, string>>>>;
 
-/** The cell reader of `lookups`, finding a row as a pattern's `lookup` filter does. */
+/** The row of `table` whose range (`01-15`, `96+`) holds the total `row`, as a note table reads its roll column. */
+function rangeRow(table: Readonly<Record<string, string>>, row: string): string | undefined {
+  if (!/^-?\d{1,9}$/.test(row)) return undefined;
+  const total = Number(row);
+  const found = Object.entries(table).find(([key]) => readRollCell(key)?.some((range) => range.min <= total && total <= range.max));
+  return found?.[1];
+}
+
+/** The cell reader of `lookups`, finding a row as a pattern's `lookup` filter does, else a total by the range it falls in. */
 function cellsOf(lookups: TableLookups): TableRollContext['cell'] {
-  return (table, row) => (Object.hasOwn(lookups, table) ? lookupRow(lookups[table]!, row) : undefined);
+  return (table, row) => {
+    if (!Object.hasOwn(lookups, table)) return undefined;
+    const rows = lookups[table]!;
+    return lookupRow(rows, row) ?? rangeRow(rows, row);
+  };
 }
 
 /** A table roll before the dice tool decides its critical. */
