@@ -147,3 +147,37 @@ describe('a treasure type', () => {
     expect(itemCounts).toEqual(new Set([1, 2]));
   });
 });
+
+/** arden's Kingmaker encounter table from the feature-request forum, weighted: table links roll, monster links stay links. */
+describe('a weighted encounter table', () => {
+  const ENCOUNTERS = '| Weight | Encounter | Challenge |\n| --- | --- | --- |\n'
+    + '| 5 | Roll on [[Zone 3]] | Varies |\n| 3 | [[6 x Zone 4#Goblins]] | Low 4 |\n| 3 | 1x [[Forest Troll]] | Low 4 |\n'
+    + '| 2 | 3x [[Twigjack]] | Moderate 4 |\n| 1 | 4x [[Dire Wolf]] | Severe 4 |\n';
+  const notes = {
+    Encounters: ENCOUNTERS,
+    'Zone 3': '| d2 | Encounter |\n| --- | --- |\n| 1 | bandits |\n| 2 | boggards |\n',
+    'Zone 4': '## Goblins\n\n| d4 | Goblin |\n| --- | --- |\n| 1 | goblin archer |\n| 2 | goblin cutthroat |\n| 3 | goblin shaman |\n| 4 | goblin dog |\n',
+    'Forest Troll': '# Forest Troll\n\nA statblock, not a table.\n',
+  };
+  const goblins = /^(goblin archer|goblin cutthroat|goblin shaman|goblin dog)$/;
+
+  it('rolls six goblins, a zone 3 encounter or names a monster, each row in turn', async () => {
+    const kinds = new Set<string>();
+    for (let seed = 1; seed <= 60; seed++) {
+      const text = (await resolveCell('[[Encounters]]', context(notes, seed))).text;
+      if (text.startsWith('Roll on ')) {
+        expect(text).toMatch(/^Roll on (bandits|boggards)$/);
+        kinds.add('zone 3');
+      } else if (text.includes('[[')) {
+        expect(['1x [[Forest Troll]]', '3x [[Twigjack]]', '4x [[Dire Wolf]]']).toContain(text);
+        kinds.add(text);
+      } else {
+        const rolled = text.split(', ');
+        expect(rolled).toHaveLength(6);
+        for (const goblin of rolled) expect(goblin).toMatch(goblins);
+        kinds.add('goblins');
+      }
+    }
+    expect(kinds).toEqual(new Set(['zone 3', 'goblins', '1x [[Forest Troll]]', '3x [[Twigjack]]', '4x [[Dire Wolf]]']));
+  });
+});
