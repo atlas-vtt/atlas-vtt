@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef } from 'react';
 import { Component, MarkdownRenderer, type App } from 'obsidian';
 import { cn } from '../../../../utils/cn';
 import { linkDiceIn } from '../../../services/statblockDiceLinks';
+import { STATBLOCK_TEXT } from '../../../services/statblockDiceText';
 import { decodeStatblockLinks, statblockLinksAsText } from '../../../services/statblockLinks';
 import { runInBackground } from '../../../utils/backgroundTask';
 import { DiceText } from './DiceText';
@@ -60,7 +61,7 @@ export function StatblockMarkdown({
 
     // Safe to rewrite: this subtree is Obsidian's markdown output, which this
     // effect rebuilds from scratch on every run. React never owns these nodes.
-    if (dice) linkDiceIn(el);
+    if (dice) linkDiceIn(el, undefined, STATBLOCK_TEXT);
     const stopLinks = followLinksIn(el, app, sourcePath);
 
     return () => {

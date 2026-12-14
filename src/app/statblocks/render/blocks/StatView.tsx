@@ -1,6 +1,6 @@
 import React from 'react';
 import { diceLinkProps } from '../../../services/statblockDiceLinks';
-import { splitDiceSegments } from '../../../services/statblockDiceText';
+import { splitDiceSegments, STATBLOCK_TEXT } from '../../../services/statblockDiceText';
 import type { StatBlock } from '../../model/templateTypes';
 import { isDiceValue } from '../../values/diceValues';
 import type { BlockDisplay } from '../blockDisplay';
@@ -28,7 +28,7 @@ function rollFromDice(block: StatBlock, sheet: SheetState, display: BlockDisplay
   const dice = shownField(block.rollFrom, sheet).text.trim();
   if (!isDiceValue(dice)) return null;
   const shown = display.text?.text ?? '';
-  return splitDiceSegments(shown).some((segment) => segment.dice) ? null : dice;
+  return splitDiceSegments(shown, STATBLOCK_TEXT).some((segment) => segment.dice) ? null : dice;
 }
 
 /** A labelled value: "**Armor Class** 14" run in, or the label over the value in a stat strip. */

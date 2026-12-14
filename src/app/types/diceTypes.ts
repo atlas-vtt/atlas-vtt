@@ -1,6 +1,7 @@
 import type { DiceCrit } from '../tools/diceCrit';
 import type { NamedModifier, RolledDie } from '../tools/diceFormula';
 import type { AdvantageSide, RolledWithSet } from './diceSetTypes';
+import type { TableRollStep, TableRollStop } from './tableRollTypes';
 
 export interface DiceRollResult {
   id: string;
@@ -24,6 +25,13 @@ export interface DiceRollResult {
   diceSet?: RolledWithSet;
   /** The side of advantage the roll was made with, where the set's rule changed it; the dice it dropped are marked `dropped`. */
   advantage?: AdvantageSide;
+  /**
+   * A roll that read its result off lookup tables (`table(p, 15) + 4`): each roll on them in order. Its
+   * dice are all in `rolls` and it is never `linear`; missing on every other roll.
+   */
+  tableSteps?: TableRollStep[];
+  /** The table roll stopped early, and why: its total holds what it rolled before. */
+  tableStopped?: TableRollStop;
   player?: string;
   source?: {
     type: 'toolbar' | 'statblock';

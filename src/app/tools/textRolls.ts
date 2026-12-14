@@ -26,9 +26,21 @@
  * `@level d6`) is part of one that cannot be made: text is read once its references that name a
  * number are filled in, so one left names none, and the roll beside it rolls nothing. An `@` inside
  * a word (an address) is none.
+ *
+ * Where the text is a statblock's (`{ tables: true }`), a roll may also open on a table call
+ * (`table(p, 15, crit=10) + 4`, `tableRolls/tableCalls.ts`), which reads its result off the
+ * statblock template's lookup tables; the rest of it is dice and numbers as above. Any other text
+ * (a note's, a player's bonus) has no lookup tables, so it reads none, nor does the online player
+ * page's copy.
  */
 import { parseFormula } from './parseFormula';
+import { hasTableCall, tableFormulaProblem } from './tableRolls/tableCalls';
 import { writtenSide } from './writtenAdvantage';
+
+/** How a text is read: `tables` where it is a statblock's, whose template's lookup tables its table calls roll on. */
+export interface RollReading {
+  readonly tables?: boolean;
+}
 
 /** A piece of a text: words, or a roll written in it with the formula a click on it rolls. */
 export interface RollPiece {
@@ -56,10 +68,15 @@ const SIGN = '[+\\-−]';
 const OPERATOR = String.raw`[ \t]*(?:\+[ \t]*-|[+\-−–*/×])[ \t]*`;
 const SIDE = String.raw`(?:[ \t]+(?:adv|dis)${ENDS})?`;
 
-const ROLLS = new RegExp(
-  String.raw`${OPENS}(?:(?:ATK|Attack)[ \t]*:[ \t]*${SIGN}${TERM}|${SIGN}${TERM}|${DIE_TERM})(?:${OPERATOR}${TERM})*${SIDE}`,
+/** A table call (`tableRolls/tableCalls.ts`) opening a roll: `table(p, 15, crit=10) + 4`. */
+const TABLE = String.raw`table\([^()\n]{1,100}\)`;
+
+const rollsOpening = (opening: string): RegExp => new RegExp(
+  String.raw`${OPENS}(?:(?:ATK|Attack)[ \t]*:[ \t]*${SIGN}${TERM}|${SIGN}${TERM}|${opening})(?:${OPERATOR}${TERM})*${SIDE}`,
   'giu',
 );
+const ROLLS = rollsOpening(DIE_TERM);
+const ROLLS_WITH_TABLES = rollsOpening(`${DIE_TERM}|${TABLE}`);
 
 const REFERENCE_AFTER = /^[\s()+\-−–*/×]*(?<![\w.])@[A-Za-z_]/;
 const REFERENCE_BEFORE = /(?<![\w.])@[A-Za-z_][\w.-]*[\s()+\-−–*/×]*$/;
@@ -84,19 +101,23 @@ export function toRollFormula(written: string): string {
   return word === '' ? roll : `${roll} ${word}`;
 }
 
-/** Whether a formula is a roll: the parser accepts it, and it throws dice or opens with a sign. */
-export function isRollFormula(formula: string): boolean {
+/**
+ * Whether a formula is a roll: the parser accepts it, and it throws dice or opens with a sign. Read
+ * with `tables`, one with table calls is a roll where the parser reads what is around them.
+ */
+export function isRollFormula(formula: string, reading: RollReading = {}): boolean {
+  if (reading.tables === true && hasTableCall(formula)) return tableFormulaProblem(formula) === null;
   const parsed = parseFormula(formula);
   return parsed.ok && (/^[+-]/.test(formula) || parsed.terms.some((term) => term.kind === 'dice' && term.count > 0));
 }
 
 /** The formula a text written as one roll rolls, or null where it is no roll. */
-export function writtenRoll(written: string): string | null {
-  return isRollFormula(spelled(writtenSide(written.trim()).formula)) ? toRollFormula(written) : null;
+export function writtenRoll(written: string, reading: RollReading = {}): string | null {
+  return isRollFormula(spelled(writtenSide(written.trim()).formula), reading) ? toRollFormula(written) : null;
 }
 
 /** The text in pieces as running text reads it, before a stray number sends it to be read whole. */
-function scanned(text: string): RollPiece[] {
+function scanned(text: string, reading: RollReading): RollPiece[] {
   const pieces: RollPiece[] = [];
   const words = (part: string): void => {
     const last = pieces[pieces.length - 1];
@@ -104,11 +125,11 @@ function scanned(text: string): RollPiece[] {
     else pieces.push({ text: part, formula: null });
   };
   let at = 0;
-  for (const found of text.matchAll(ROLLS)) {
+  for (const found of text.matchAll(reading.tables === true ? ROLLS_WITH_TABLES : ROLLS)) {
     if (found.index > at) words(text.slice(at, found.index));
     const end = found.index + found[0].length;
     const joined = REFERENCE_AFTER.test(text.slice(end)) || REFERENCE_BEFORE.test(text.slice(0, found.index));
-    const formula = joined ? null : writtenRoll(found[0]);
+    const formula = joined ? null : writtenRoll(found[0], reading);
     if (formula === null) words(found[0]);
     else pieces.push({ text: found[0], formula });
     at = end;
@@ -118,9 +139,9 @@ function scanned(text: string): RollPiece[] {
 }
 
 /** The whole text as one roll, its spaces around it as words; null where it is no roll. */
-function wholeRoll(text: string): RollPiece[] | null {
+function wholeRoll(text: string, reading: RollReading): RollPiece[] | null {
   const written = text.trim();
-  const formula = written === '' ? null : writtenRoll(written);
+  const formula = written === '' ? null : writtenRoll(written, reading);
   if (formula === null) return null;
   const at = text.indexOf(written);
   const pieces: RollPiece[] = [
@@ -131,9 +152,9 @@ function wholeRoll(text: string): RollPiece[] | null {
   return pieces.filter((piece) => piece.text !== '');
 }
 
-/** A text in pieces: its words, and every roll written in it on its own. */
-export function rollPieces(text: string): RollPiece[] {
-  const pieces = scanned(text);
+/** A text in pieces: its words, and every roll written in it on its own; table calls only where `reading` asks for them. */
+export function rollPieces(text: string, reading: RollReading = {}): RollPiece[] {
+  const pieces = scanned(text, reading);
   const strayNumber = pieces.some((piece) => piece.formula === null && /\d/.test(piece.text));
-  return strayNumber ? wholeRoll(text) ?? pieces : pieces;
+  return strayNumber ? wholeRoll(text, reading) ?? pieces : pieces;
 }

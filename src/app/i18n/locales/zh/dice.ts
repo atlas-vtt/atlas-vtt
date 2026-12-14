@@ -41,4 +41,11 @@ export const dice: Translation = {
   'dice.volumeHint': '骰子滚动和落定时的声音大小。调到最低即关闭声音。',
   'dice.volumeOff': '关',
   'dice.volumePercent': '{percent}%',
+  "dice.tableStep": "掷出 {total}：{table} 第 {row} 行得 {value}",
+  "dice.tableCrit": "暴击",
+  "dice.tableStepFormula": "掷出 {total}：{table} 第 {row} 行为 {text}，结果为 {value}",
+  "dice.tableStepText": "掷出 {total}：{table} 第 {row} 行写着“{text}”",
+  "dice.tableStepMissing": "掷出 {total}：{table} 没有第 {row} 行，因此不加任何值",
+  "dice.tableStoppedDepth": "已停止：表格相互调用达 {limit} 层",
+  "dice.tableStoppedRolls": "已在 {limit} 次表格掷骰后停止",
 };

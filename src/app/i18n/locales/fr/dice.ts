@@ -41,4 +41,11 @@ export const dice: Translation = {
   'dice.volumeHint': 'Le volume des dés quand ils roulent et retombent. Tout en bas, ils sont coupés.',
   'dice.volumeOff': 'Coupé',
   'dice.volumePercent': '{percent} %',
+  "dice.tableStep": "{total} obtenu : {table}, ligne {row} donne {value}",
+  "dice.tableCrit": "Critique",
+  "dice.tableStepFormula": "{total} obtenu : {table}, ligne {row} vaut {text}, soit {value}",
+  "dice.tableStepText": "{total} obtenu : {table}, ligne {row} indique « {text} »",
+  "dice.tableStepMissing": "{total} obtenu : {table} n’a pas de ligne {row}, donc rien",
+  "dice.tableStoppedDepth": "Arrêté : les tables se sont appelées sur {limit} niveaux",
+  "dice.tableStoppedRolls": "Arrêté après {limit} jets sur des tables",
 };

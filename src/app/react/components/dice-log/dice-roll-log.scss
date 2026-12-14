@@ -266,6 +266,29 @@ $log-width: 360px;
   }
 }
 
+// A table roll's rolls on its tables, one line each
+.dice-log-entry__table-steps {
+  margin: $spacing-xs 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.dice-log-entry__table-step {
+  padding-inline-start: calc(var(--atlas-table-depth, 0) * #{$spacing-s});
+
+  &--stopped {
+    color: var(--text-error);
+  }
+}
+
+.dice-log-entry__table-crit {
+  margin-inline-end: $spacing-xs;
+  font-weight: 600;
+  color: var(--color-green);
+}
+
 // Individual dice results (inside callout)
 .dice-log-entry__details {
   display: flex;

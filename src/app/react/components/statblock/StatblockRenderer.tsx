@@ -5,6 +5,7 @@ import { runCallback } from './layoutCallbacks';
 import { isVisible, slugify, stringify } from './statblockUtils';
 import { boundedStatblock } from '../../../creatures/statblockValues';
 import { linkDiceIn } from '../../../services/statblockDiceLinks';
+import { STATBLOCK_TEXT } from '../../../services/statblockDiceText';
 import { StatblockEditContext, type StatblockEditApi } from '../../../statblocks/render/shared/statblockEditContext';
 import type { StatblockPortrait } from '../../../statblocks/render/shared/tokenPortrait';
 import {
@@ -68,7 +69,7 @@ function JavaScriptBlock({ item, monster, replaceVitals }: BlockViewProps): Reac
         });
       }
       // The layout's script built these nodes and this effect builds them anew: React never owns them.
-      linkDiceIn(el);
+      linkDiceIn(el, undefined, STATBLOCK_TEXT);
     }
     el.hidden = removedVitals && !el.textContent?.trim() && !el.querySelector('input, img, canvas, svg, progress, meter');
 

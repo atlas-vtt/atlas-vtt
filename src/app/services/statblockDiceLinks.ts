@@ -26,6 +26,7 @@ import type { AdvantageSide } from '../types/diceSetTypes';
 import { t } from '../i18n';
 import { BONUS_ID_ATTRIBUTE } from '../statblocks/rollBonuses/armedBonuses';
 import { splitDiceSegments, toRollFormula } from './statblockDiceText';
+import type { RollReading } from '../tools/textRolls';
 import { isHitDice, markOwnDiceLink } from './ownDiceLinks';
 
 const LINK_CLASS = 'atlas-dice-link';
@@ -89,9 +90,9 @@ export function createDiceLink(text: string, formula: string): HTMLElement {
 }
 
 /** Whether the text node held a roll, now linked. */
-function linkTextNode(textNode: Text): boolean {
+function linkTextNode(textNode: Text, reading: RollReading): boolean {
   const text = textNode.nodeValue ?? '';
-  const segments = splitDiceSegments(text);
+  const segments = splitDiceSegments(text, reading);
   if (!segments.some((segment) => segment.dice)) return false;
 
   const fragment = createFragment();
@@ -104,10 +105,11 @@ function linkTextNode(textNode: Text): boolean {
 
 /**
  * Wraps dice notation in `root` with clickable spans, leaving the text inside elements that match
- * `skip` alone. Whether any was linked.
+ * `skip` alone, read as `reading` says (a statblock's text links its table calls, a note's none).
+ * Whether any was linked.
  * Only safe on static, Atlas-owned DOM — see the note at the top of this file.
  */
-export function linkDiceIn(root: HTMLElement, skip?: string): boolean {
+export function linkDiceIn(root: HTMLElement, skip?: string, reading: RollReading = {}): boolean {
   const walker = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
     acceptNode: (node) =>
       isSkipped(node, skip) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
@@ -120,7 +122,7 @@ export function linkDiceIn(root: HTMLElement, skip?: string): boolean {
     current = walker.nextNode();
   }
 
-  return targets.map((textNode) => linkTextNode(textNode)).some(Boolean);
+  return targets.map((textNode) => linkTextNode(textNode, reading)).some(Boolean);
 }
 
 /** What a container's roll links do beyond rolling. */

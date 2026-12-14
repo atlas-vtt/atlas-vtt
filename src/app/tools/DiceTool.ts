@@ -12,6 +12,8 @@ import { rollFormula } from './diceFormula';
 import { dressSetDice } from './diceAppearance';
 import type { FormulaError } from './parseFormula';
 import { emptyTrayMemory, type DiceTrayMemory } from './diceTrayMemory';
+import { hasTableCall, tableFormulaProblem } from './tableRolls/tableCalls';
+import { rollTableDice, type TableLookups } from './tableRolls/tableDiceRoll';
 
 /** How a roll is made besides its formula. */
 export interface RollOptions {
@@ -21,6 +23,24 @@ export interface RollOptions {
   advantage?: AdvantageSide | undefined;
   /** Gives an explicit matching pool the set’s names and colours; never changes its dice. */
   setAppearance?: boolean | undefined;
+  /** The statblock template's lookup tables, which a formula with table calls (`table(p, 15) + 4`) reads. */
+  lookups?: TableLookups | undefined;
+}
+
+/**
+ * Rolls a formula with table calls on `lookups` (`tableRolls/tableDiceRoll.ts`), as `rollDiceFormula` rolls
+ * any other: refused formulas reported to `inputs`, the critical decided by the dice of its first roll on a table.
+ */
+export function rollTableFormulaDice(
+  formula: string, rules: DiceRules | RollingDice, lookups: TableLookups, inputs: DiceRollInputs, shown?: RolledWithSet,
+): DiceRollResult | null {
+  const rolled = rollTableDice(formula, rules, lookups, inputs, shown);
+  return rolled && { ...rolled.result, crit: getDiceCrit(rolled.first, rules) };
+}
+
+/** Whether `formula` reads its result off `options`' lookup tables rather than adding up dice. */
+export function rollsOnTables(formula: string, options: RollOptions | undefined): options is RollOptions & { lookups: TableLookups } {
+  return options?.lookups !== undefined && hasTableCall(formula);
 }
 
 export interface DiceToolState {
@@ -88,6 +108,7 @@ export class DiceTool {
   /** Rolls the formula; one without dice (`+3`) is added to the dice of the set. */
   private parseAndRoll(formula: string, options: RollOptions | undefined): DiceRollResult | null {
     const { rules, shown } = rollingWith(this.getDiceRules(), options?.set);
+    if (rollsOnTables(formula, options)) return rollTableFormulaDice(formula, rules, options.lookups, this.inputs, shown);
     return rollDiceFormula(formula, rules, this.inputs, shown, options?.advantage, options?.setAppearance);
   }
 
@@ -103,6 +124,7 @@ export class DiceTool {
 
   /** Whether a roll of `formula` would be refused, and why, without rolling anything: the tray's check as it is typed. */
   public checkRoll(formula: string, options?: RollOptions): FormulaError | null {
+    if (rollsOnTables(formula, options)) return tableFormulaProblem(formula);
     const { rules } = rollingWith(this.getDiceRules(), options?.set);
     const prepared = prepareDiceRoll(formula, rules, options?.advantage);
     return 'code' in prepared ? prepared : null;

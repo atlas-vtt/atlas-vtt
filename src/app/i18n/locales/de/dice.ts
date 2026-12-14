@@ -41,4 +41,11 @@ export const dice: Translation = {
   'dice.volumeHint': 'Wie laut die Würfel klingen, wenn sie rollen und landen. Ganz unten schaltet sie stumm.',
   'dice.volumeOff': 'Aus',
   'dice.volumePercent': '{percent} %',
+  "dice.tableStep": "{total} gewürfelt: {table}, Zeile {row} ergibt {value}",
+  "dice.tableCrit": "Kritisch",
+  "dice.tableStepFormula": "{total} gewürfelt: {table}, Zeile {row} ist {text} und ergibt {value}",
+  "dice.tableStepText": "{total} gewürfelt: {table}, Zeile {row} sagt „{text}“",
+  "dice.tableStepMissing": "{total} gewürfelt: {table} hat keine Zeile {row} und ergibt nichts",
+  "dice.tableStoppedDepth": "Abgebrochen: Tabellen riefen einander {limit} Ebenen tief auf",
+  "dice.tableStoppedRolls": "Abgebrochen nach {limit} Würfen auf Tabellen",
 };

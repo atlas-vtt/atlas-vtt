@@ -41,4 +41,11 @@ export const dice = {
   "dice.showRollsToPlayersHint": "I tuoi tiri appaiono anche nella finestra giocatori.",
   "dice.volumeOff": "Disattivati",
   "dice.showRollsToPlayersHint.mobile": "I tuoi tiri appaiono anche in modalità tavolo.",
+  "dice.tableStep": "Ottenuto {total}: {table}, riga {row} dà {value}",
+  "dice.tableCrit": "Critico",
+  "dice.tableStepFormula": "Ottenuto {total}: {table}, riga {row} è {text}, che fa {value}",
+  "dice.tableStepText": "Ottenuto {total}: {table}, riga {row} dice «{text}»",
+  "dice.tableStepMissing": "Ottenuto {total}: {table} non ha la riga {row}, quindi non dà nulla",
+  "dice.tableStoppedDepth": "Interrotto: le tabelle si sono chiamate a vicenda per {limit} livelli",
+  "dice.tableStoppedRolls": "Interrotto dopo {limit} tiri sulle tabelle",
 } satisfies Translation;
