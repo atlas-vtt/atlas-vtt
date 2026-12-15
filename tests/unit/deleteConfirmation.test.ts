@@ -2,24 +2,37 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen } from '@testing-library/dom';
 import { deleteConfirmation } from '../../src/app/packages/components/asset-manager/utils/deleteConfirmation';
-import type { AnyAsset } from '../../src/app/packages/components/asset-manager/types';
+import { AssetService, type Asset } from '../../src/app/services/AssetService';
+import { planAssetDelete } from '../../src/app/services/assetDelete';
 import { confirmAction } from '../../src/app/ui/confirmDialog';
-
-const token = (name: string): AnyAsset => ({ id: name, name, type: 'tokens', imageUrl: '', modifiedAt: 0 });
-const scene = (name: string): AnyAsset => ({ id: name, name, type: 'scenes', imageUrl: '', modifiedAt: 0 }) as AnyAsset;
+import { createInMemoryApp } from '../mocks/inMemoryVault';
 
 describe('the confirmation of a deletion in the asset manager', () => {
-  it('names one asset in its title and says what goes with it', () => {
-    const options = deleteConfirmation([token('Goblin')], null);
+  const confirmationOf = async (make: (assets: AssetService) => Promise<Asset[]>): Promise<ReturnType<typeof deleteConfirmation>> => {
+    const vault = createInMemoryApp();
+    AssetService.resetInstance();
+    const assets = AssetService.getInstance(vault.app);
+    await assets.initialize();
+    const chosen = await make(assets);
+    return deleteConfirmation(await planAssetDelete(vault.app, assets, chosen.map((asset) => asset.id)));
+  };
+  const token = (assets: AssetService, name: string): Promise<Asset> =>
+    assets.addTokenAsset({ name, imagePath: `atlas-vtt/assets/${name}.webp`, collection: AssetService.defaultCollectionId(), tags: [] });
+  const scene = (assets: AssetService, name: string): Promise<Asset> =>
+    assets.addAsset({ type: 'scene', name, collection: AssetService.defaultCollectionId(), tags: [], data: { mapPath: `Maps/${name}.atlasmap` } });
+
+  it('names one asset in its title and says what goes with it', async () => {
+    const options = await confirmationOf(async (assets) => [await token(assets, 'Goblin')]);
     expect(options.title).toBe('Delete “Goblin”?');
     expect(options.list).toBeUndefined();
     expect(options.message).toEqual(['It goes to the trash.', 'The token’s art file goes with it.']);
     expect(options.confirmLabel).toBe('Delete');
   });
 
-  it('names the first three of many and counts the rest, with what goes with each kind', () => {
-    const assets = [token('Goblin'), token('Orc'), scene('Cave'), token('Wolf'), scene('Keep')];
-    const options = deleteConfirmation(assets, null);
+  it('names the first three of many and counts the rest, with what goes with each kind', async () => {
+    const options = await confirmationOf(async (assets) => [
+      await token(assets, 'Goblin'), await token(assets, 'Orc'), await scene(assets, 'Cave'), await token(assets, 'Wolf'), await scene(assets, 'Keep'),
+    ]);
     expect(options.title).toBe('Delete 5 items?');
     expect(options.list).toEqual(['Goblin', 'Orc', 'Cave', 'and 2 more']);
     expect(options.message).toEqual([

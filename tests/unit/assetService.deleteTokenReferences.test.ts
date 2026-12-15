@@ -1,5 +1,6 @@
 import { beforeEach, expect, it } from 'vitest';
 import { AssetService } from '../../src/app/services/AssetService';
+import { planAssetDelete } from '../../src/app/services/assetDelete';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
 
 beforeEach(() => { (AssetService as any).instance = null; });
@@ -13,13 +14,14 @@ async function setup() {
   const ref = (t: typeof goblin) => ({ id: t.id, name: t.name, imagePath: t.imagePath, size: 1 });
   const mixed = await service.createEncounter({ name: 'Mixed', tags: [], tokens: [ref(goblin), ref(orc)], data: {} });
   const solo = await service.createEncounter({ name: 'Solo', tags: [], tokens: [ref(goblin)], data: {} });
-  return { service, files, goblin, orc, mixed, solo };
+  return { app, service, files, goblin, orc, mixed, solo };
 }
 
 it('lists the encounters that use a token', async () => {
-  const { service, goblin, orc, mixed, solo } = await setup();
-  expect((await service.getGroupsUsingTokens([goblin.id])).map((g) => g.id).sort()).toEqual([mixed.id, solo.id].sort());
-  expect((await service.getGroupsUsingTokens([orc.id])).map((g) => g.id)).toEqual([mixed.id]);
+  const { app, service, goblin, orc, mixed, solo } = await setup();
+  const encountersUsing = async (id: string): Promise<string[]> => (await planAssetDelete(app, service, [id])).encounters.map((g) => g.id);
+  expect((await encountersUsing(goblin.id)).sort()).toEqual([mixed.id, solo.id].sort());
+  expect(await encountersUsing(orc.id)).toEqual([mixed.id]);
 });
 
 it('removes a deleted token from encounters and deletes encounters left empty', async () => {

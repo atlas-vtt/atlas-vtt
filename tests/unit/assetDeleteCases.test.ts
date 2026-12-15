@@ -67,7 +67,6 @@ describe('deleting from the asset manager: what the confirmation announces and w
       assetService: assets,
       setAssets: () => undefined,
       setSelectedAssetIds: () => undefined,
-      deleteAssetsFromVault: async (cards) => { await assets.deleteAssets(cards.map((card) => card.id)); return true; },
       loadAssetsForActiveTab: async () => undefined,
     });
     const options = vi.mocked(confirmAction).mock.lastCall![0];

@@ -2,6 +2,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AssetService, type Asset, type TokenAsset } from '../../../src/app/services/AssetService';
 import { AssetThumbnailService, THUMBNAIL_DIR } from '../../../src/app/services/AssetThumbnailService';
+import { planAssetDelete } from '../../../src/app/services/assetDelete';
 import { transferAssets } from '../../../src/app/services/assetTransfer/assetTransfer';
 import { COPY_SETTLE_MS, libraryClock } from '../../../src/app/services/library/libraryState';
 import { createInMemoryApp, type InMemoryApp } from '../../mocks/inMemoryVault';
@@ -114,7 +115,7 @@ class Trial {
       if (token) {
         this.deleted.add(token.id);
         // An encounter left without tokens goes with its last one.
-        for (const group of await assets.getGroupsUsingTokens([token.id])) this.deleted.add(group.id);
+        for (const group of (await planAssetDelete(vault.app, assets, [token.id])).encounters) this.deleted.add(group.id);
         await assets.deleteAsset(token.id);
       }
     } else if (roll < 0.72) {

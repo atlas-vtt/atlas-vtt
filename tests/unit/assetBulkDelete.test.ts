@@ -2,8 +2,7 @@ import { TFile } from 'obsidian';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AssetService, type Asset } from '../../src/app/services/AssetService';
 import { findTokenPlacements } from '../../src/app/services/tokenAssetPlacements';
-import { findTokenDeleteImpact } from '../../src/app/packages/components/asset-manager/utils/tokenDeleteImpact';
-import type { MapAsset as CardMapAsset } from '../../src/app/packages/components/asset-manager/types';
+import { planAssetDelete } from '../../src/app/services/assetDelete';
 import { trashVaultItems } from '../../src/app/utils/trashVaultItem';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
 
@@ -162,7 +161,7 @@ describe('trashVaultItems', () => {
   });
 });
 
-describe('findTokenDeleteImpact and findTokenPlacements short-circuit', () => {
+describe('planAssetDelete and findTokenPlacements short-circuit', () => {
   it('does not read any map files when deleting non-tokens or empty image paths', async () => {
     const vault = createInMemoryApp({
       files: {
@@ -179,24 +178,15 @@ describe('findTokenDeleteImpact and findTokenPlacements short-circuit', () => {
       tags: [],
       mapFilePath: 'atlas-vtt/assets/one.webp',
     });
-    const card: CardMapAsset = {
-      id: mapAsset.id,
-      name: mapAsset.name,
-      type: 'maps',
-      imageUrl: '',
-      mapFilePath: 'atlas-vtt/assets/one.webp',
-      modifiedAt: 0,
-    };
-
     const cachedReadSpy = vi.mocked(vault.app.vault.cachedRead);
     const readSpy = vi.mocked(vault.app.vault.read);
     cachedReadSpy.mockClear();
     readSpy.mockClear();
 
-    const impact = await findTokenDeleteImpact(vault.app, service, [card]);
+    const plan = await planAssetDelete(vault.app, service, [mapAsset.id]);
     const placements = await findTokenPlacements(vault.app, []);
 
-    expect(impact).toEqual({ groups: [], maps: [], tokenIds: [], imagePaths: [] });
+    expect(plan).toMatchObject({ encounters: [], scenes: [], tokenArt: { goes: [], stays: [] } });
     expect(placements).toEqual([]);
     expect(cachedReadSpy).not.toHaveBeenCalled();
     expect(readSpy).not.toHaveBeenCalled();
