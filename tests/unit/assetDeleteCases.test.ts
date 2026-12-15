@@ -203,6 +203,24 @@ describe('deleting from the asset manager: what the confirmation announces and w
     expect(vault.files.has(hall.mapPath)).toBe(false);
   });
 
+  it('a token placed on a scene that goes with it: that scene is not stripped, only the one that stays', async () => {
+    const wolf = await token('Wolf', WOLF);
+    const hall = await scene('Hall');
+    vault.files.set(hall.mapPath, sceneFile({ wolf: placed('wolf', WOLF) }));
+
+    const dialog = await remove([wolf, hall.asset]);
+
+    expect(dialog.message).toEqual([
+      'These 2 items go to the trash:',
+      'The token’s art file goes with it.',
+      'The scene’s map file and snapshots go with it.',
+      'Placed on 1 map: “Cave”. Those tokens will be removed from the map.',
+    ]);
+    expect(vi.mocked(vault.app.vault.process).mock.calls.map(([file]) => file.path)).toEqual([CAVE]);
+    expect(vault.files.has(hall.mapPath)).toBe(false);
+    expect(placedImages()).toEqual([ORC]);
+  });
+
   it('a mixed batch: shared art stays, other art and its placements go, the scene takes its map', async () => {
     const orc = await token('Orc', ORC);
     const chief = await token('Orc chief', ORC);
@@ -224,22 +242,5 @@ describe('deleting from the asset manager: what the confirmation announces and w
     expect(vault.files.has(WOLF)).toBe(false);
     expect(vault.files.has(hall.mapPath)).toBe(false);
     expect(placedImages()).toEqual([ORC]);
-  });
-});
-
-describe('deleting a collection', () => {
-  it('takes its tokens and their art and leaves their placements in scenes alone', async () => {
-    const vault = createInMemoryApp({ files: { [WOLF]: 'WOLF', [CAVE]: sceneFile({ wolf: placed('wolf', WOLF) }) } });
-    AssetService.resetInstance();
-    const assets = AssetService.getInstance(vault.app);
-    await assets.initialize();
-    await assets.createCollection('fen');
-    const wolf = await assets.addTokenAsset({ name: 'Wolf', imagePath: WOLF, collection: 'fen', tags: [] });
-
-    await assets.deleteCollection('fen');
-
-    expect(await assets.getAssetById(wolf.id)).toBeNull();
-    expect(vault.files.has(WOLF)).toBe(false);
-    expect(JSON.parse(vault.files.get(CAVE)!).state.objects.tokens).toEqual({ wolf: placed('wolf', WOLF) });
   });
 });

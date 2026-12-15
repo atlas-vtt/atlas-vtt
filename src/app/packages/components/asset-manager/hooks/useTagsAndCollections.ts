@@ -1,10 +1,15 @@
 import type * as React from 'react';
 import { useState, useCallback } from 'react';
+import type { App } from 'obsidian';
 import type { AnyAsset, Tag } from '../types';
 import type { AssetService } from '../../../../services/AssetService';
+import { carryOutCollectionDelete, planCollectionDelete } from '../../../../services/assetDelete';
+import { confirmAction } from '../../../../ui/confirmDialog';
+import type { ManagedItem } from '../components/ManagedItemRow';
 import { hasAssetTag, type TagGroup } from '../../../../services/tagGroups';
 import { showAtlasToast } from '../../../../react/components/AtlasToast';
 import { tagGroupOfTab, type AssetTagChange, type TagsByGroup } from '../utils/assetTags';
+import { collectionDeleteConfirmation } from '../utils/deleteConfirmation';
 import { t } from '../../../../i18n';
 
 export interface TagsAndCollectionsState {
@@ -21,10 +26,12 @@ export interface TagsAndCollectionsState {
   setAssetTags: (asset: AnyAsset, tags: string[]) => Promise<void>;
   // Collection CRUD
   handleUpdateCollection: (collectionId: string, name: string) => Promise<void>;
-  handleDeleteCollection: (collectionId: string) => Promise<void>;
+  /** Deletes `collections` once the GM confirmed it, with what goes outside them; false when nothing was confirmed. */
+  handleDeleteCollections: (collections: readonly ManagedItem[]) => Promise<boolean>;
 }
 
 export function useTagsAndCollections(
+  app: App,
   assetService: AssetService | null,
   collection: string,
   tagsByGroup: TagsByGroup,
@@ -116,24 +123,28 @@ export function useTagsAndCollections(
     }
   }, [assetService, reloadCollections]);
 
-  const handleDeleteCollection = useCallback(async (collectionId: string): Promise<void> => {
-    if (!assetService) return;
+  const handleDeleteCollections = useCallback(async (collections: readonly ManagedItem[]): Promise<boolean> => {
+    if (!assetService) return false;
+    const defaultId = assetService.getDefaultCollectionId();
+    if (collections.some((collection) => collection.id === defaultId)) showAtlasToast(t('am.collection.defaultUndeletable'));
+    const deletable = collections.filter((collection) => collection.id !== defaultId);
+    if (deletable.length === 0) return false;
+    const ids = deletable.map((collection) => collection.id);
     try {
-      if (collectionId === assetService.getDefaultCollectionId()) {
-        showAtlasToast(t('am.collection.defaultUndeletable'));
-        return;
-      }
-      await assetService.deleteCollection(collectionId);
+      const plan = await planCollectionDelete(app, assetService, ids);
+      if (!(await confirmAction(collectionDeleteConfirmation(deletable, plan)))) return false;
+      await carryOutCollectionDelete(app, assetService, ids, plan);
       await reloadCollections();
     } catch (error) {
       console.error('[AssetManager] Failed to delete collection:', error);
       showAtlasToast(t('am.collection.deleteFailed'));
     }
-  }, [assetService, reloadCollections]);
+    return true;
+  }, [app, assetService, reloadCollections]);
 
   return {
     isTagManagerOpen, setIsTagManagerOpen,
     handleCreateTag, handleUpdateTag, handleDeleteTag, setTagsOfAssets, setAssetTags,
-    handleUpdateCollection, handleDeleteCollection,
+    handleUpdateCollection, handleDeleteCollections,
   };
 }

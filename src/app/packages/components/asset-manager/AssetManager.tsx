@@ -143,7 +143,7 @@ export default function AssetManager({ isOpen: isOpenProp, onClose, initialTab, 
   }, [armarium.shown]);
 
   const tags = useTagsAndCollections(
-    data.assetService, selectedCollection, data.tagsByGroup,
+    data.app, data.assetService, selectedCollection, data.tagsByGroup,
     data.setAssets, data.reloadCollections, data.reloadGlobalTags,
   );
   const tagGroup = tagGroupOfTab(activeTab);

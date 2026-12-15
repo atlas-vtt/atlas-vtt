@@ -3,7 +3,6 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Search, Plus } from 'lucide-react';
 import { openContextMenuGlobal, type ContextMenuEntry } from '../../../react/root/ContextMenuContext';
 import type { TagGroup } from '../../../services/tagGroups';
-import { confirmAction } from '../../../ui/confirmDialog';
 import { isShortcutScopeActive } from '../../../utils/activeLeafGuard';
 import { CloseButton } from '../primitives/CloseButton';
 import { Button } from '../primitives/button';
@@ -26,7 +25,8 @@ interface TagManagerProps {
   onUpdateTag: (group: TagGroup, tagId: string, name: string) => void | Promise<void>;
   onUpdateCollection: (collectionId: string, name: string) => void | Promise<void>;
   onDeleteTag: (group: TagGroup, tagId: string) => Promise<void>;
-  onDeleteCollection: (collectionId: string) => Promise<void>;
+  /** Confirms and deletes; false when the GM did not confirm. */
+  onDeleteCollections: (collections: readonly ManagedItem[]) => Promise<boolean>;
 }
 
 const TagManager: React.FC<TagManagerProps> = ({
@@ -40,7 +40,7 @@ const TagManager: React.FC<TagManagerProps> = ({
   onUpdateTag,
   onUpdateCollection,
   onDeleteTag,
-  onDeleteCollection,
+  onDeleteCollections,
 }) => {
   const [activeTab, setActiveTab] = useState<TagManagerTab>(initialTab);
   const [wasOpen, setWasOpen] = useState(false);
@@ -59,7 +59,6 @@ const TagManager: React.FC<TagManagerProps> = ({
   const createItem = (name: string): void => tagGroup ? onCreateTag(tagGroup, name) : onCreateCollection(name);
   const updateItem = (id: string, name: string): void | Promise<void> =>
     tagGroup ? onUpdateTag(tagGroup, id, name) : onUpdateCollection(id, name);
-  const deleteItem = (id: string): Promise<void> => tagGroup ? onDeleteTag(tagGroup, id) : onDeleteCollection(id);
   const existsMessage = tagGroup ? t('am.manage.tagExists') : t('am.manage.collectionExists');
 
   const filteredItems = items.filter((item) => item.name.toLowerCase().includes(searchValue.toLowerCase()));
@@ -144,19 +143,13 @@ const TagManager: React.FC<TagManagerProps> = ({
     handleCancelEdit();
   };
 
-  const confirmDelete = async (targets: readonly ManagedItem[]): Promise<boolean> => {
-    if (tagGroup) return true;
-    return confirmAction({
-      title: targets.length === 1 ? t('am.manage.deleteCollection', { name: targets[0]!.name }) : t('am.manage.deleteCollections', { count: targets.length }),
-      message: [t('am.manage.toTrash')],
-      confirmLabel: t('common.delete'),
-      destructive: true,
-    });
-  };
-
   const deleteItems = async (targets: readonly ManagedItem[]): Promise<void> => {
-    if (targets.length === 0 || !(await confirmDelete(targets))) return;
-    for (const target of targets) await deleteItem(target.id);
+    if (targets.length === 0) return;
+    if (tagGroup) {
+      for (const target of targets) await onDeleteTag(tagGroup, target.id);
+    } else if (!(await onDeleteCollections(targets))) {
+      return;
+    }
     selection.clear();
   };
 
