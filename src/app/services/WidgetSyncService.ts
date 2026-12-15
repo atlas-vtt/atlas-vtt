@@ -13,9 +13,6 @@ import { runUntracked } from '../stores/history';
 import { TimerSessions } from './widgetTimerSessions';
 import { AssetService } from './AssetService';
 import { CollectionWidgetStore } from './CollectionWidgetStore';
-import type { WidgetAnimationPayloads, WidgetAnimationState, WidgetAnimationType } from './widgetAnimationTypes';
-
-export type { WidgetAnimationPayloads, WidgetAnimationState, WidgetAnimationType } from './widgetAnimationTypes';
 
 /** Shared fallback, so a store without widget settings never looks changed. */
 const NO_WIDGETS: WidgetRecord = {};
@@ -52,7 +49,6 @@ export class WidgetSyncService {
   private shown = new WeakMap<ViewAtlasStore, ShownCollectionWidgets>();
   private timers: TimerSessions;
   private isUpdating = false;
-  private animationListeners: Map<string, Set<(state: WidgetAnimationState) => void>> = new Map();
   
   constructor(plugin: Plugin) {
     this.plugin = plugin;
@@ -148,9 +144,6 @@ export class WidgetSyncService {
     this.unsubscribers.delete(viewId);
     this.stores.delete(viewId);
     this.timers.forget(viewId);
-    
-    // Clean up animation listeners
-    this.animationListeners.delete(viewId);
   }
 
   /** Stops the scene's own timers only this view shows; call before the view leaves its scene. */
@@ -261,60 +254,6 @@ export class WidgetSyncService {
   }
   
   /**
-   * Broadcast widget animation events to all views
-   */
-  public broadcastWidgetAnimation<T extends WidgetAnimationType>(
-    sourceViewId: string,
-    animationType: T,
-    widgetId: string,
-    data?: WidgetAnimationPayloads[T],
-  ): void {
-    // The signature ties `data` to `animationType`; TypeScript cannot carry that
-    // correlation from a generic into the union, hence the assertion.
-    const animationState = {
-      sourceViewId,
-      animationType,
-      widgetId,
-      data,
-      timestamp: Date.now()
-    } as WidgetAnimationState;
-    
-    // Directly notify all registered listeners in ALL views (including other windows)
-    // This is the key - we iterate through all stores just like widget value sync does
-    this.animationListeners.forEach((listeners, viewId) => {
-      if (viewId !== sourceViewId) {
-        listeners.forEach(listener => {
-          try {
-            listener(animationState);
-          } catch (e) {
-            console.error(`[WidgetSync] Error triggering animation in view ${viewId}:`, e);
-          }
-        });
-      }
-    });
-  }
-  
-  /**
-   * Subscribe to animation events for a specific view
-   */
-  public subscribeToAnimations(viewId: string, callback: (state: WidgetAnimationState) => void): () => void {
-    if (!this.animationListeners.has(viewId)) {
-      this.animationListeners.set(viewId, new Set());
-    }
-    
-    const listeners = this.animationListeners.get(viewId)!;
-    listeners.add(callback);
-    
-    // Return unsubscribe function
-    return () => {
-      listeners.delete(callback);
-      if (listeners.size === 0) {
-        this.animationListeners.delete(viewId);
-      }
-    };
-  }
-  
-  /**
    * Get all registered view IDs
    */
   getRegisteredViews(): string[] {
@@ -333,8 +272,6 @@ export class WidgetSyncService {
     this.unsubscribers.forEach((unsubscribe) => unsubscribe());
     this.unsubscribers.clear();
 
-    // Clear all listeners and states
-    this.animationListeners.clear();
     this.stores.clear();
   }
 }
