@@ -5,7 +5,7 @@ import { AssetThumbnailService } from './AssetThumbnailService';
 import { AssetRegistrationUncertainError } from './assetRegistrationRecovery';
 import { t } from '../i18n';
 import { requireResolvedBestiary, statblockImportCandidate, statblockLookup, type StatblockImportCandidate, type StatblockLookup } from './statblockImportCandidates';
-import { discardAssetFiles, writeAssetImage } from './assetImageFiles';
+import { ArtBatch } from './storedArt';
 import { vaultImageFile } from '../packages/components/asset-manager/token-creator/vaultImageFile';
 import type { ProcessedImage } from '../imageProcessing/imageProcessing';
 import { convertTokenArt } from '../packages/components/asset-manager/token-creator/tokenImages';
@@ -133,21 +133,17 @@ export class StatblockTokenImportService {
 
   private async register(entry: ConvertingImport, collection: string): Promise<StatblockImportItem> {
     const { path, name, showRing, size } = entry;
-    let imagePath: string | undefined;
-    let thumbnailPath: string | undefined;
+    const batch = new ArtBatch<never>(this.app, AssetThumbnailService.getInstance(this.app, this.assets));
     try {
       const { image, thumbnail } = await entry.converted;
-      imagePath = await writeAssetImage(this.app, name, await image.arrayBuffer());
-      thumbnailPath = await AssetThumbnailService.getInstance(this.app, this.assets).tryThumbnailForImage(imagePath, thumbnail);
-      const asset = await this.assets.addTokenAsset({
-        name, imagePath, statblockPath: path, showRing, tags: [], collection, ...(thumbnailPath && { thumbnailPath }),
+      const art = await batch.write({ name, bytes: await image.arrayBuffer(), thumbnail });
+      const asset = await batch.register(() => this.assets.addTokenAsset({
+        name, imagePath: art.imagePath, statblockPath: path, showRing, tags: [], collection, ...(art.thumbnailPath && { thumbnailPath: art.thumbnailPath }),
         ...(size !== undefined && { size }),
-      });
+      }));
       return { path, name, status: 'created', message: t('sbToken.created'), asset };
     } catch (error) {
-      // An unconfirmed write may have committed. Never delete the image in this case.
       if (error instanceof AssetRegistrationUncertainError) return { path, name, status: 'failed', message: error.message, uncertain: true };
-      await discardAssetFiles(this.app, [imagePath, thumbnailPath]);
       return { path, name, status: 'failed', message: error instanceof Error ? error.message : t('sbToken.failed') };
     }
   }

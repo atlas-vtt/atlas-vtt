@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AssetService } from '../../src/app/services/AssetService';
+import { AssetRegistrationUncertainError } from '../../src/app/services/assetRegistrationRecovery';
 import { SettingsService } from '../../src/app/services/SettingsService';
 import { hasBestiaryTokens, installBestiaryTokens } from '../../src/app/services/stockPacks/bestiaryTokens';
 import { StockPackError, type PackedFile } from '../../src/app/services/stockPacks/verifiedFetch';
 import { sha256 } from '../../src/app/utils/hashing';
-import { createInMemoryApp, type InMemoryApp } from '../mocks/inMemoryVault';
+import { createInMemoryApp, interceptWrites, type InMemoryApp } from '../mocks/inMemoryVault';
 
 const HOST = 'https://assets.atlas-vtt.dev/starter/bestiary-2/';
 
@@ -194,6 +195,52 @@ describe('the bestiary tokens', () => {
     await expect(installBestiaryTokens(vault.app, assets, collection, { fetch: serving(served), manifest, statblocks: '5e', statblockManifest: escaping })).rejects.toThrow('does not describe');
     expect(vault.files.size).toBe(files);
     expect(await hasBestiaryTokens(assets, collection)).toBe(false);
+  });
+
+  it('takes back every image and statblock it wrote when the index cannot be saved', async () => {
+    const { vault, assets } = await setup();
+    const collection = assets.getDefaultCollectionId();
+    const { served, manifest } = await packOf(['Wolf', 'Black Dragon']);
+    const statblockManifest = await statblocksFor(served, { wolf: { name: 'Wolf', size: 'Medium' } });
+    const before = [...vault.files.keys()].sort();
+    const restore = interceptWrites(vault.app.vault.adapter, 'write', (path, content) => {
+      if (path.endsWith('assets-metadata.json') && String(content).includes('token-bestiary-')) throw new Error('Disk full');
+    });
+
+    await expect(installBestiaryTokens(vault.app, assets, collection, { fetch: serving(served), manifest, statblocks: '5e', statblockManifest })).rejects.toThrow('Disk full');
+
+    restore();
+    expect(vault.app.vault.createBinary).toHaveBeenCalledTimes(2);
+    expect([...vault.files.keys()].filter((path) => !path.endsWith('.json')).sort()).toEqual(before.filter((path) => !path.endsWith('.json')));
+    expect(await hasBestiaryTokens(assets, collection)).toBe(false);
+  });
+
+  it('keeps the images and statblocks it wrote when the save cannot be checked, since it may have committed', async () => {
+    const { vault, assets } = await setup();
+    const collection = assets.getDefaultCollectionId();
+    const { served, manifest } = await packOf(['Wolf', 'Black Dragon']);
+    const statblockManifest = await statblocksFor(served, { wolf: { name: 'Wolf', size: 'Medium' } });
+    let refused = false;
+    const restore = interceptWrites(vault.app.vault.adapter, 'write', (path, content) => {
+      if (!path.endsWith('assets-metadata.json') || !String(content).includes('token-bestiary-')) return;
+      refused = true;
+      throw new Error('Disk full');
+    });
+    const read = vi.spyOn(vault.app.vault.adapter, 'read');
+    const readForReal = read.getMockImplementation()!;
+    read.mockImplementation(async (path) => {
+      if (refused) throw new Error('Storage unavailable');
+      return readForReal(path);
+    });
+
+    await expect(installBestiaryTokens(vault.app, assets, collection, { fetch: serving(served), manifest, statblocks: '5e', statblockManifest })).rejects.toBeInstanceOf(AssetRegistrationUncertainError);
+
+    restore();
+    read.mockImplementation(readForReal);
+    const written = vi.mocked(vault.app.vault.createBinary).mock.calls.map(([path]) => path);
+    expect(written).toHaveLength(2);
+    expect(written.every((path) => vault.files.has(path))).toBe(true);
+    expect(vault.files.has(`atlas-vtt/collections/${collection}/statblocks/Wolf.md`)).toBe(true);
   });
 
   it('give a statblock a free name where one of that name lies in the collection already', async () => {
