@@ -42,7 +42,7 @@ function whatGoes(index: readonly Asset[], ids: readonly string[]): WhatGoes {
   const byId = new Map(index.map((asset) => [asset.id, asset]));
   const asked = [...new Set(ids)].flatMap((id) => byId.get(id) ?? []);
   const tokenIds = new Set(asked.filter((asset) => asset.type === 'token').map((asset) => asset.id));
-  const encounters = index.filter(isGroup).filter((group) => groupTokenRefs(group).some((ref) => tokenIds.has(ref.id)));
+  const encounters = tokenIds.size === 0 ? [] : index.filter(isGroup).filter((group) => groupTokenRefs(group).some((ref) => tokenIds.has(ref.id)));
   const emptied = encounters.filter((group) => groupTokenRefs(group).every((ref) => tokenIds.has(ref.id)));
   const askedIds = new Set(asked.map((asset) => asset.id));
   const records = [...asked, ...emptied.filter((group) => !askedIds.has(group.id))];

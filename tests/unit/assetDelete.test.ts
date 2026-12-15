@@ -57,6 +57,18 @@ describe('what deleting tokens does to the maps that place their art', () => {
     expect(placedImages()).toEqual([ORC]);
   });
 
+  it('keeps art a token added while the confirmation was open shows: the delete asks again of the index as it is then', async () => {
+    const wolf = await token('Wolf', WOLF);
+
+    const plan = await planAssetDelete(vault.app, assets, [wolf.id]);
+    const twin = await token('Wolf twin', WOLF);
+    await carryOutAssetDelete(vault.app, assets, plan);
+
+    expect(plan.tokenArt.goes.map((asset) => asset.id)).toEqual([wolf.id]);
+    expect(vault.files.has(WOLF)).toBe(true);
+    expect((await assets.getAssets()).map((asset) => asset.id)).toEqual([twin.id]);
+  });
+
   it('removes the placements of art every token showing it leaves with', async () => {
     const orc = await token('Orc', ORC);
     const chief = await token('Orc chief', ORC);
@@ -65,5 +77,19 @@ describe('what deleting tokens does to the maps that place their art', () => {
     await carryOutAssetDelete(vault.app, assets, plan);
 
     expect(placedImages()).toEqual([WOLF]);
+  });
+
+  it('deletes what is no token while an encounter holds a reference it cannot read', async () => {
+    const orc = await token('Orc', ORC);
+    const ambush = await assets.createEncounter({ name: 'Ambush', collection: 'fen', tags: [], tokens: [{ id: orc.id, name: orc.name, imagePath: ORC, size: 1 }], data: {} });
+    const lair = await assets.createEncounter({ name: 'Lair', collection: 'fen', tags: [], tokens: [], data: {} });
+    // As a hand-edited or half-synced record holds it.
+    (ambush.tokens as unknown[]).unshift(null);
+
+    const plan = await planAssetDelete(vault.app, assets, [lair.id]);
+    await carryOutAssetDelete(vault.app, assets, plan);
+
+    expect(plan.encounters).toEqual([]);
+    expect((await assets.getAssets()).map((asset) => asset.id).sort()).toEqual([ambush.id, orc.id].sort());
   });
 });
