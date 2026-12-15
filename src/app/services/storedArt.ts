@@ -84,7 +84,9 @@ export class ArtBatch<R> {
       this.unsaved.length = 0;
       return saved;
     } catch (error) {
-      if (!(error instanceof AssetRegistrationUncertainError)) await this.discard();
+      // What may have committed is never taken back, by a later failure on this batch either.
+      if (error instanceof AssetRegistrationUncertainError) this.unsaved.length = 0;
+      else await this.discard();
       throw error;
     }
   }

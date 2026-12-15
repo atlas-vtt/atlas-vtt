@@ -69,7 +69,6 @@ export async function addStarterTokens(app: App, assets: AssetService, settings:
     for (const token of STARTER_TOKENS) {
       const bytes = base64ToArrayBuffer(token.image.slice(token.image.indexOf(',') + 1));
       const { imagePath } = await art.write({ name: token.name, bytes });
-      // One save each, so each has a creation time of its own: player characters are listed by it.
       await art.register(() => assets.addTokenAsset(
         { name: token.name, imagePath, collection, tags: [tag.name], showRing: true },
         { userImport: false, id: starterTokenId(token.name) },

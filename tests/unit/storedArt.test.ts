@@ -92,6 +92,18 @@ describe('art for new assets', () => {
     expect(vault.app.fileManager.trashFile).not.toHaveBeenCalled();
   });
 
+  it('is not taken back by a later failure on the same batch once its save may have committed', async () => {
+    const { vault, thumbnails, stored } = setup();
+    const batch = new ArtBatch<string>(vault.app, thumbnails);
+    const goblin = await batch.write({ name: 'Goblin', bytes: png, thumbnail: thumbnail() });
+    await expect(batch.register(async () => { throw new AssetRegistrationUncertainError(); })).rejects.toBeInstanceOf(AssetRegistrationUncertainError);
+
+    await batch.write({ name: 'Orc', bytes: png });
+    await expect(batch.register(async () => { throw new Error('Disk full'); })).rejects.toThrow('Disk full');
+
+    expect(stored().sort()).toEqual([goblin.imagePath, goblin.thumbnailPath].sort());
+  });
+
   it('names the files the trash refused, and tries them again on the next discard', async () => {
     const { vault, thumbnails, stored } = setup();
     const batch = new ArtBatch<string>(vault.app, thumbnails);
