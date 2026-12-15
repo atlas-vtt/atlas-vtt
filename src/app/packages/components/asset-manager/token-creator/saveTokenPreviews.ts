@@ -5,7 +5,7 @@ import { requireResolvedBestiary, statblockImportCandidate, statblockLookup, typ
 import { AssetService, type NewAsset } from '../../../../services/AssetService';
 import { AssetThumbnailService } from '../../../../services/AssetThumbnailService';
 import { t } from '../../../../i18n';
-import { discardAssetFiles, writeAssetImage } from '../../../../services/assetImageFiles';
+import { ArtBatch } from '../../../../services/storedArt';
 import { takesVideo } from './creatorKeptArt';
 import { prepareSaveImages, type SaveImageContext } from './prepareSaveImages';
 import { saveEditedPreview } from './saveEditedPreview';
@@ -33,15 +33,10 @@ export interface SaveTokenPreviewsOptions extends SaveImageContext {
   signal?: AbortSignal;
 }
 
-/** Previews registered with one save of the asset index (see `AssetService.addAssets`); 6,000 tokens saved one by one wrote about 20 GB. */
-const REGISTER_BATCH = 100;
-
 /** A preview whose files are written, waiting for its batch to be registered. */
 interface WrittenPreview {
   id: string;
   asset: NewAsset;
-  /** What to trash if the batch cannot be registered: a token's image and thumbnail, a video map's file and thumbnail, a map's thumbnail. */
-  discard: (string | undefined)[];
 }
 
 /** Throws when a queued statblock note no longer resolves to an importable creature. */
@@ -90,14 +85,14 @@ async function savePreviews(options: SaveTokenPreviewsOptions): Promise<number> 
   let saved = 0;
   let done = 0;
 
-  const register = async (written: readonly WrittenPreview[]): Promise<void> => {
+  const batch = new ArtBatch<WrittenPreview>(app, thumbnails);
+  const register = async (): Promise<void> => {
+    const written = batch.pending;
     if (written.length === 0) return;
     try {
-      await assetService.addAssets(written.map(w => w.asset));
+      await batch.register((previews) => assetService.addAssets(previews.map(w => w.asset)));
     } catch (error) {
-      // An unconfirmed write may have committed; its files must stay.
       if (error instanceof AssetRegistrationUncertainError) throw error;
-      await discardAssetFiles(app, written.flatMap(w => w.discard));
       showNotice(t(`creator.${mode}.saveFailedCount`, { count: written.length, error: error instanceof Error ? error.message : t('creator.indexWriteFailed') }));
       return;
     }
@@ -109,20 +104,20 @@ async function savePreviews(options: SaveTokenPreviewsOptions): Promise<number> 
     options.onTokensSaved?.(written.flatMap(({ asset }) => (asset.type === 'token' ? [{ name: asset.name, imagePath: asset.imagePath, statblockPath: asset.statblockPath }] : [])));
   };
 
-  /** Writes a preview's files; a failure is reported and leaves nothing behind. */
-  const write = async (preview: TokenPreview, pending: Promise<ProcessedImage>): Promise<WrittenPreview | null> => {
-    let imagePath: string | undefined;
-    let thumbnailPath: string | undefined;
+  /** Writes a preview's files into the batch; a failure is reported and leaves nothing behind. */
+  const write = async (preview: TokenPreview, pending: Promise<ProcessedImage>): Promise<void> => {
     const video = preview.file !== null && takesVideo(mode, preview.file.name) ? preview.file : null;
-    const written = (): (string | undefined)[] => (mode === 'token' || video ? [imagePath, thumbnailPath] : [thumbnailPath]);
     try {
       await checkStatblock(app, preview, lookup);
       const { image, thumbnail } = await pending;
-      if (options.signal?.aborted) return null;
-      const bytes = await image.arrayBuffer();
-      imagePath = await writeAssetImage(app, preview.name, bytes, video?.name);
-      // A video without one is left to the background pass: reading it again now would only wait.
-      if (thumbnail || !video) thumbnailPath = await thumbnails.tryThumbnailForImage(imagePath, thumbnail);
+      if (options.signal?.aborted) return;
+      const { imagePath, thumbnailPath } = await batch.write({
+        name: preview.name, bytes: await image.arrayBuffer(),
+        ...(video && { keptName: video.name }),
+        // A video without one is left to the background pass: reading it again now would only wait.
+        ...((thumbnail || !video) && { thumbnail }),
+        ...(mode === 'map' && !video && { keepArtIfUnsaved: true as const }),
+      });
       const metadata = { collection: destination.id, tags: preview.tags ?? tags, ...(thumbnailPath && { thumbnailPath }) };
       const asset: NewAsset = mode === 'map'
         ? { type: 'map', name: preview.name, mapFilePath: imagePath, ...metadata }
@@ -132,11 +127,9 @@ async function savePreviews(options: SaveTokenPreviewsOptions): Promise<number> 
           ...(preview.statblockPath ? { statblockPath: preview.statblockPath } : {}),
           ...(options.playerCharacters && { playerCharacter: true as const }), ...metadata,
         };
-      return { id: preview.id, asset, discard: written() };
+      batch.add({ id: preview.id, asset });
     } catch (error) {
-      await discardAssetFiles(app, written());
       showNotice(`${preview.name}: ${error instanceof Error ? error.message : t('creator.saveFailed')}`);
-      return null;
     } finally {
       if (!options.signal?.aborted) options.onProgress?.(++done, prepared.size);
     }
@@ -144,19 +137,14 @@ async function savePreviews(options: SaveTokenPreviewsOptions): Promise<number> 
 
   options.onProgress?.(done, prepared.size);
   try {
-    let batch: WrittenPreview[] = [];
     for (const preview of previews) {
       if (options.signal?.aborted) break;
       const pending = prepared.get(preview.id);
       if (!pending) continue;
-      const written = await write(preview, pending);
-      if (written) batch.push(written);
-      if (batch.length >= REGISTER_BATCH) {
-        await register(batch);
-        batch = [];
-      }
+      await write(preview, pending);
+      if (batch.full) await register();
     }
-    await register(batch);
+    await register();
   } finally {
     options.signal?.removeEventListener('abort', stopConversion);
     conversion.abort();

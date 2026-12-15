@@ -10,7 +10,7 @@ import rogue from '../assets/starter-tokens/rogue.webp?inline';
 import warlock from '../assets/starter-tokens/warlock.webp?inline';
 import wizard from '../assets/starter-tokens/wizard.webp?inline';
 import type { AssetService } from './AssetService';
-import { writeAssetImage } from './assetImageFiles';
+import { ArtBatch } from './storedArt';
 import type { SettingsService } from './SettingsService';
 
 interface StarterToken {
@@ -65,9 +65,10 @@ export async function addStarterTokens(app: App, assets: AssetService, settings:
   await assets.runExclusive(async () => {
     const collection = assets.getDefaultCollectionId();
     const tag = await assets.createTag(collection, 'tokens', STARTER_TAG);
+    const art = new ArtBatch<never>(app, null);
     for (const token of STARTER_TOKENS) {
-      const data = base64ToArrayBuffer(token.image.slice(token.image.indexOf(',') + 1));
-      const imagePath = await writeAssetImage(app, token.name, data);
+      const bytes = base64ToArrayBuffer(token.image.slice(token.image.indexOf(',') + 1));
+      const { imagePath } = await art.write({ name: token.name, bytes });
       await assets.addTokenAsset(
         { name: token.name, imagePath, collection, tags: [tag.name], showRing: true },
         { userImport: false, id: starterTokenId(token.name) },

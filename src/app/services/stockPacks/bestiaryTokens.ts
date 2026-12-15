@@ -1,9 +1,9 @@
 import type { App } from 'obsidian';
 import { ensureFolder } from '../../plugin/vaultFolders';
 import { isRecord } from '../../utils/guards';
-import { discardAssetFiles, writeAssetImage } from '../assetImageFiles';
 import { collectionFolderPath } from '../assetPaths';
-import type { AssetService } from '../AssetService';
+import type { AssetService, TokenAsset } from '../AssetService';
+import { ArtBatch } from '../storedArt';
 import { fetchStatblock, fetchStatblockManifest, writeStatblock, type StatblockSet } from './starterStatblocks';
 import { fetchBytes, fetchVerified, inPool, StockPackError, type FetchBytes, type PackedFile } from './verifiedFetch';
 
@@ -121,23 +121,21 @@ export async function installBestiaryTokens(app: App, assets: AssetService, coll
     // The collection's own spelling of a tag it has already, else the pack's.
     const tagNames = new Map<string, string>();
     for (const name of new Set(fresh.flatMap(({ token }) => token.tags))) tagNames.set(name, (await assets.createTag(collection, 'tokens', name)).name);
-    const written: string[] = [];
+    const batch = new ArtBatch<Omit<TokenAsset, 'createdAt' | 'modifiedAt' | 'type'>>(app, null);
     try {
-      const records = [];
       for (const { token, bytes, id } of fresh) {
-        const imagePath = await writeAssetImage(app, token.name, bytes);
-        written.push(imagePath);
+        const { imagePath } = await batch.write({ name: token.name, bytes });
         const statblock = statblockOf.get(tokenKeyOf(token));
         const note = statblock ? await writeStatblock(app, collection, statblock, imagePath) : null;
-        if (note) written.push(note.path);
-        records.push({
+        if (note) batch.hold(note.path);
+        batch.add({
           id, name: token.name, imagePath, collection, tags: token.tags.map((tag) => tagNames.get(tag) ?? tag), showRing: true,
           ...(note && { statblockPath: note.path }), ...(note?.size !== undefined && { size: note.size }),
         });
       }
-      await assets.addTokenAssets(records);
+      await batch.register((records) => assets.addTokenAssets(records));
     } catch (error) {
-      await discardAssetFiles(app, written);
+      await batch.discard();
       throw error;
     }
     await writeCredits(app, assets, collection, credits);
