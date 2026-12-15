@@ -79,11 +79,13 @@ export async function planAssetDelete(app: App, assetService: AssetService, ids:
 
 /**
  * What deleting the collections `collectionIds` takes: every asset in them, as one delete, so art
- * that two of them share is judged once. The default collection is never among them.
+ * that two of them share is judged once. The default collection cannot be deleted, so nothing of it
+ * is planned.
  */
 export async function planCollectionDelete(app: App, assetService: AssetService, collectionIds: readonly string[]): Promise<AssetDeletePlan> {
   const index = await assetService.getAssets();
-  const deleted = new Set(collectionIds);
+  const defaultId = assetService.getDefaultCollectionId();
+  const deleted = new Set(collectionIds.filter((id) => id !== defaultId));
   return planDelete(app, index, index.filter((asset) => deleted.has(asset.collection)).map((asset) => asset.id));
 }
 

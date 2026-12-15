@@ -3,6 +3,7 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { AssetService, type Asset } from '../../src/app/services/AssetService';
+import { planCollectionDelete } from '../../src/app/services/assetDelete';
 import { confirmAction } from '../../src/app/ui/confirmDialog';
 import TagManager from '../../src/app/packages/components/asset-manager/TagManager';
 import { useTagsAndCollections } from '../../src/app/packages/components/asset-manager/hooks/useTagsAndCollections';
@@ -197,6 +198,15 @@ it('never deletes the default collection', async () => {
   await waitFor(() => expect(toast).toHaveBeenCalledWith('The default collection cannot be deleted'));
   expect(confirmAction).not.toHaveBeenCalled();
   expect(await inIndex(goblin)).toBe(true);
+});
+
+it('plans nothing of the default collection, whoever asks', async () => {
+  await token('Wolf', WOLF, 'Default');
+
+  const plan = await planCollectionDelete(vault.app, assets, ['Default']);
+
+  expect(plan.asked).toEqual([]);
+  expect(plan.scenes).toEqual([]);
 });
 
 it('says so when the delete fails', async () => {
