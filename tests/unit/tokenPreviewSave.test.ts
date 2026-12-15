@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TFile } from 'obsidian';
 import { AssetService } from '../../src/app/services/AssetService';
+import { AssetRegistrationUncertainError } from '../../src/app/services/assetRegistrationRecovery';
 import { saveTokenPreviews } from '../../src/app/packages/components/asset-manager/token-creator/saveTokenPreviews';
 import type { TokenPreview } from '../../src/app/packages/components/asset-manager/token-creator/types';
 import { prebuildMosaicCanvasAt } from '../../src/app/pixi/mosaicCanvas/prebuildMosaicCanvas';
@@ -119,6 +120,73 @@ it('leaves no video behind when its map cannot be recorded', async () => {
   expect(await saveTokenPreviews({ ...options, mode: 'map', previews: [map], waitForOptimized: async () => ({ ...converted, image: file }) })).toBe(0);
   expect(app.vault.createBinary.mock.calls.map(([path]: [string]) => path)).toEqual([expect.stringMatching(/\.webm$/)]);
   expect([...files.keys()].filter((path) => path.endsWith('.webm'))).toEqual([]);
+});
+
+describe('a save of the asset index that fails', () => {
+  const withThumbnail = async () => ({ ...converted, thumbnail: { arrayBuffer: async () => new Uint8Array([3]).buffer } as Blob });
+  const wolf = (preview: TokenPreview, id = 'wolf'): TokenPreview => ({ ...preview, id, name: `Wolf ${id}`, statblockPath: undefined, tags: [] });
+  const stored = (files: Map<string, string>): string[] => [...files.keys()].filter((path) => path.startsWith('atlas-vtt/assets/')).sort();
+
+  /** The index cannot be written; where `readable` is false it cannot be read back either, so the save cannot be checked. */
+  function refuseIndex(app: ReturnType<typeof setup>['app'], readable: boolean): void {
+    const { write, read } = app.vault.adapter;
+    let refused = false;
+    app.vault.adapter.write = vi.fn(async (path: string, data: string) => {
+      if (!path.endsWith('assets-metadata.json')) return write(path, data);
+      refused = true;
+      throw new Error('Disk full');
+    });
+    app.vault.adapter.read = vi.fn(async (path: string) => {
+      if (refused && !readable) throw new Error('Storage unavailable');
+      return read(path);
+    });
+  }
+
+  it('takes back a token\'s art and thumbnail when the save fails for certain', async () => {
+    const { app, files, assetService, options, preview } = setup();
+    await assetService.initialize();
+    app.fileManager.trashFile = vi.fn(async (trashed: TFile) => { files.delete(trashed.path); });
+    refuseIndex(app, true);
+    expect(await saveTokenPreviews({ ...options, previews: [wolf(preview)], waitForOptimized: withThumbnail })).toBe(0);
+    expect(app.vault.createBinary).toHaveBeenCalledTimes(2);
+    expect(stored(files)).toEqual([]);
+    expect(await assetService.getTokenAssets()).toEqual([]);
+    expect(options.onSaved).not.toHaveBeenCalled();
+  });
+
+  it('keeps a still map\'s art and takes back only its thumbnail', async () => {
+    const { app, files, assetService, options, preview } = setup();
+    await assetService.initialize();
+    app.fileManager.trashFile = vi.fn(async (trashed: TFile) => { files.delete(trashed.path); });
+    refuseIndex(app, true);
+    expect(await saveTokenPreviews({ ...options, mode: 'map', previews: [wolf(preview)], waitForOptimized: withThumbnail })).toBe(0);
+    const written = app.vault.createBinary.mock.calls.map(([path]: [string]) => path);
+    expect(written).toHaveLength(2);
+    expect(stored(files)).toEqual(written.filter((path) => !path.includes('/thumbnails/')));
+    expect(options.onSaved).not.toHaveBeenCalled();
+  });
+
+  it('goes on with the next hundred after a batch fails, and takes back only that batch\'s files', async () => {
+    const { app, files, assetService, options, preview } = setup();
+    app.fileManager.trashFile = vi.fn(async (trashed: TFile) => { files.delete(trashed.path); });
+    vi.spyOn(assetService, 'addAssets').mockRejectedValueOnce(new Error('index locked'));
+    const previews = Array.from({ length: 101 }, (_, index) => wolf(preview, `wolf-${index}`));
+    expect(await saveTokenPreviews({ ...options, previews })).toBe(1);
+    expect(options.onSaved.mock.calls).toEqual([[['wolf-100']]]);
+    const [token] = await assetService.getTokenAssets();
+    expect(token!.name).toBe('Wolf wolf-100');
+    expect(stored(files)).toEqual([token!.imagePath]);
+  });
+
+  it('keeps the art and thumbnail and stops when the save cannot be checked', async () => {
+    const { app, files, assetService, options, preview } = setup();
+    await assetService.initialize();
+    refuseIndex(app, false);
+    await expect(saveTokenPreviews({ ...options, previews: [wolf(preview)], waitForOptimized: withThumbnail })).rejects.toBeInstanceOf(AssetRegistrationUncertainError);
+    expect(stored(files)).toHaveLength(2);
+    expect(app.fileManager.trashFile).not.toHaveBeenCalled();
+    expect(options.onSaved).not.toHaveBeenCalled();
+  });
 });
 
 it('allows saving a statblock token into another collection even when one exists elsewhere', async () => {

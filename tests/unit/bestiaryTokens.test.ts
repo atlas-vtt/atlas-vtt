@@ -4,7 +4,7 @@ import { SettingsService } from '../../src/app/services/SettingsService';
 import { hasBestiaryTokens, installBestiaryTokens } from '../../src/app/services/stockPacks/bestiaryTokens';
 import { StockPackError, type PackedFile } from '../../src/app/services/stockPacks/verifiedFetch';
 import { sha256 } from '../../src/app/utils/hashing';
-import { createInMemoryApp, type InMemoryApp } from '../mocks/inMemoryVault';
+import { createInMemoryApp, interceptWrites, type InMemoryApp } from '../mocks/inMemoryVault';
 
 const HOST = 'https://assets.atlas-vtt.dev/starter/bestiary-2/';
 
@@ -193,6 +193,24 @@ describe('the bestiary tokens', () => {
     const escaping = await statblocksFor(served, { wolf: { name: '../Wolf', size: 'Medium' } });
     await expect(installBestiaryTokens(vault.app, assets, collection, { fetch: serving(served), manifest, statblocks: '5e', statblockManifest: escaping })).rejects.toThrow('does not describe');
     expect(vault.files.size).toBe(files);
+    expect(await hasBestiaryTokens(assets, collection)).toBe(false);
+  });
+
+  it('takes back every image and statblock it wrote when the index cannot be saved', async () => {
+    const { vault, assets } = await setup();
+    const collection = assets.getDefaultCollectionId();
+    const { served, manifest } = await packOf(['Wolf', 'Black Dragon']);
+    const statblockManifest = await statblocksFor(served, { wolf: { name: 'Wolf', size: 'Medium' } });
+    const before = [...vault.files.keys()].sort();
+    const restore = interceptWrites(vault.app.vault.adapter, 'write', (path, content) => {
+      if (path.endsWith('assets-metadata.json') && String(content).includes('token-bestiary-')) throw new Error('Disk full');
+    });
+
+    await expect(installBestiaryTokens(vault.app, assets, collection, { fetch: serving(served), manifest, statblocks: '5e', statblockManifest })).rejects.toThrow('Disk full');
+
+    restore();
+    expect(vault.app.vault.createBinary).toHaveBeenCalledTimes(2);
+    expect([...vault.files.keys()].filter((path) => !path.endsWith('.json')).sort()).toEqual(before.filter((path) => !path.endsWith('.json')));
     expect(await hasBestiaryTokens(assets, collection)).toBe(false);
   });
 
