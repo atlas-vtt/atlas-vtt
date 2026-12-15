@@ -133,11 +133,11 @@ export async function installBestiaryTokens(app: App, assets: AssetService, coll
           ...(note && { statblockPath: note.path }), ...(note?.size !== undefined && { size: note.size }),
         });
       }
-      await batch.register((records) => assets.addTokenAssets(records));
     } catch (error) {
       await batch.discard();
       throw error;
     }
+    await batch.register((records) => assets.addTokenAssets(records));
     await writeCredits(app, assets, collection, credits);
     return fresh.length;
   });
