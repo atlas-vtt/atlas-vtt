@@ -4,7 +4,7 @@
     {
       "version": "0.23.1-beta.0",
       "title": "Coming in 0.23.1",
-      "markdown": "## Fixed\n\n- Deleting a token whose art another token still uses no longer says its art file goes to the trash."
+      "markdown": "## Fixed\n\n- Deleting a token whose art another token still uses no longer says its art file goes to the trash.\n- Deleting a collection now also takes its tokens off the maps that stay, where they were left behind without art, and its confirmation names those maps and the encounters the tokens leave."
     },
     {
       "version": "0.23.0",

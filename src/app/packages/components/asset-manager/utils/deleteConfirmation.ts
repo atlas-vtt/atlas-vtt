@@ -32,7 +32,7 @@ function companions(plan: AssetDeletePlan): string[] {
 }
 
 /** Where the tokens are used: the encounters they leave, those left empty, and the maps that place them. */
-function uses(plan: AssetDeletePlan): string[] {
+function uses(plan: Pick<AssetDeletePlan, 'encounters' | 'emptied' | 'scenes'>): string[] {
   const { encounters, emptied, scenes } = plan;
   return [
     ...(encounters.length > 0 ? [t('am.impact.encounters', { count: encounters.length, names: listNames(encounters.map((group) => group.name)) })] : []),
@@ -55,6 +55,27 @@ export function deleteConfirmation(plan: AssetDeletePlan): ConfirmDialogOptions 
     list: single ? undefined : namedItems(asked),
     icon: 'trash-2',
     confirmLabel: single ? t('common.delete') : t('am.manage.deleteItems', { count: asked.length }),
+    destructive: true,
+  };
+}
+
+/**
+ * The confirmation of deleting collections from the Manage dialog. It says what happens outside
+ * them: the encounters that stay and lose tokens, those left empty, and the maps that stay and lose
+ * placements. What lies inside them goes whole, as its first line says.
+ */
+export function collectionDeleteConfirmation(collections: readonly { id: string; name: string }[], plan: AssetDeletePlan): ConfirmDialogOptions {
+  const [first] = collections;
+  const deleted = new Set(collections.map((collection) => collection.id));
+  const emptied = new Set(plan.emptied.map((group) => group.id));
+  return {
+    title: collections.length === 1 && first ? t('am.manage.deleteCollection', { name: first.name }) : t('am.manage.deleteCollections', { count: collections.length }),
+    message: [t('am.manage.toTrash'), ...uses({
+      encounters: plan.encounters.filter((group) => !deleted.has(group.collection) && !emptied.has(group.id)),
+      emptied: plan.emptied.filter((group) => !deleted.has(group.collection)),
+      scenes: plan.scenes,
+    })],
+    confirmLabel: t('common.delete'),
     destructive: true,
   };
 }

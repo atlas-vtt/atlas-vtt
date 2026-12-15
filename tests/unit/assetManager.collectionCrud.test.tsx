@@ -10,6 +10,8 @@ import { useTagsAndCollections } from '../../src/app/packages/components/asset-m
 import type { AssetTagChange } from '../../src/app/packages/components/asset-manager/utils/assetTags';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
 
+vi.mock('../../src/app/ui/confirmDialog', () => ({ confirmAction: vi.fn(async () => true) }));
+
 let app: ReturnType<typeof createInMemoryApp>['app'];
 let service: AssetService;
 
@@ -30,7 +32,7 @@ function useManager(initialCollection: string) {
   const data = useAssetData('tokens', selected, true);
   useFollowSelectedCollection(data.collections, selected, setSelected);
   const manage = useTagsAndCollections(
-    data.assetService, selected, data.tagsByGroup, data.setAssets,
+    app, data.assetService, selected, data.tagsByGroup, data.setAssets,
     data.reloadCollections, data.reloadGlobalTags,
   );
   return { selected, setSelected, data, manage };
@@ -108,7 +110,7 @@ it('shows a renamed non-default collection and deletes it by id', async () => {
   await waitFor(() => expect(result.current.selected).toBe('Frozen Keep'));
   await waitFor(() => expect(shownTokens(result)).toEqual(['Wolf']));
 
-  await act(() => result.current.manage.handleDeleteCollection('Frozen Keep'));
+  await act(() => result.current.manage.handleDeleteCollections([{ id: 'Frozen Keep', name: 'Frozen Keep' }]));
   await waitFor(() => expect(result.current.selected).toBe('Default'));
   await waitFor(() => expect(shownTokens(result)).toEqual(['Goblin']));
   expect(result.current.data.collections.map((c) => c.id)).toEqual(['Default']);

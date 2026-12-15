@@ -9,7 +9,6 @@ const menu = vi.hoisted(() => ({ entries: [] as ContextMenuEntry[] }));
 vi.mock('../../src/app/react/root/ContextMenuContext', () => ({
   openContextMenuGlobal: (entries: ContextMenuEntry[]) => { menu.entries = entries; },
 }));
-vi.mock('../../src/app/ui/confirmDialog', () => ({ confirmAction: vi.fn(async () => true) }));
 
 import TagManager from '../../src/app/packages/components/asset-manager/TagManager';
 
@@ -19,7 +18,7 @@ const handlers = {
   onUpdateTag: vi.fn(),
   onUpdateCollection: vi.fn(),
   onDeleteTag: vi.fn(async () => {}),
-  onDeleteCollection: vi.fn(async () => {}),
+  onDeleteCollections: vi.fn(async () => true),
 };
 
 beforeEach(() => {
@@ -63,7 +62,7 @@ it('deletes a selected collection by id, never the one sharing its name', async 
   fireEvent.click(checkbox('Default 2'));
   fireEvent.click(screen.getByText('Delete selected'));
 
-  await waitFor(() => expect(handlers.onDeleteCollection.mock.calls).toEqual([['default-2']]));
+  await waitFor(() => expect(handlers.onDeleteCollections.mock.calls).toEqual([[[{ id: 'default-2', name: 'Default 2' }]]]));
 });
 
 it('clears the selection when switching tabs', () => {

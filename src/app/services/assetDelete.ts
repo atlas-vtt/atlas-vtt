@@ -1,9 +1,10 @@
 import type { App, TFile } from 'obsidian';
-import type { Asset, AssetService, GroupAsset, TokenAsset } from './AssetService';
-import { tokenArtwork } from './assetBelongings';
+import type { Asset, AssetService, GroupAsset, SceneAsset, TokenAsset } from './AssetService';
+import { belongingsOf, tokenArtwork } from './assetBelongings';
+import { mapPathInRecord } from './collectionBundle/collectionReferences';
 import { findTokenPlacements, removeTokenPlacements } from './tokenAssetPlacements';
 import { trashAssetsBelongings } from './trashAssetBelongings';
-import { groupTokenRefs } from './vault-sync/assetFiles';
+import { assetFilePath, groupTokenRefs } from './vault-sync/assetFiles';
 
 /** What deleting a set of assets takes from an index, by the one rule the confirmation and the delete share. */
 export interface WhatGoes {
@@ -31,7 +32,10 @@ export interface AssetDeletePlan {
   readonly trashedArt: readonly TokenAsset[];
   readonly encounters: readonly GroupAsset[];
   readonly emptied: readonly GroupAsset[];
-  /** Scene files placing art that goes; those placements leave them before it does. */
+  /**
+   * Scene files that stay and place art that goes; those placements leave them before it does. A
+   * scene that goes keeps them, so that restoring it from the trash brings it back whole.
+   */
   readonly scenes: readonly TFile[];
 }
 
@@ -52,12 +56,41 @@ function whatGoes(index: readonly Asset[], ids: readonly string[]): WhatGoes {
 
 const trashedImages = (trashedArt: readonly TokenAsset[]): string[] => trashedArt.map((token) => token.imagePath);
 
-/** What deleting `ids` takes, read from the index as it is now: what the confirmation shows. */
-export async function planAssetDelete(app: App, assetService: AssetService, ids: readonly string[]): Promise<AssetDeletePlan> {
-  const goes = whatGoes(await assetService.getAssets(), ids);
+/** The files of the scenes among `records`; an older scene record names its map only in its JSON. */
+async function sceneFiles(app: App, records: readonly Asset[]): Promise<Set<string>> {
+  const scenes = records.filter((asset): asset is SceneAsset => asset.type === 'scene');
+  const mapPaths = await Promise.all(scenes.map(async (scene) => (scene.data ? scene.data.mapPath : mapPathInRecord(app, assetFilePath(scene)))));
+  return new Set(scenes.flatMap((scene, i) => belongingsOf(scene, { mapPath: mapPaths[i] }).map((file) => file.path)));
+}
+
+async function planDelete(app: App, index: readonly Asset[], ids: readonly string[]): Promise<AssetDeletePlan> {
+  const goes = whatGoes(index, ids);
   const { asked, encounters, emptied } = goes;
   const trashedArt = asked.filter((asset): asset is TokenAsset => asset.type === 'token' && !!asset.imagePath && !goes.keptArt.has(asset.imagePath));
-  return { ids: [...ids], asked, trashedArt, encounters, emptied, scenes: await findTokenPlacements(app, trashedImages(trashedArt)) };
+  const placing = await findTokenPlacements(app, trashedImages(trashedArt));
+  const going = placing.length > 0 ? await sceneFiles(app, goes.records) : new Set<string>();
+  return { ids: [...ids], asked, trashedArt, encounters, emptied, scenes: placing.filter((file) => !going.has(file.path)) };
+}
+
+/** What deleting `ids` takes, read from the index as it is now: what the confirmation shows. */
+export async function planAssetDelete(app: App, assetService: AssetService, ids: readonly string[]): Promise<AssetDeletePlan> {
+  return planDelete(app, await assetService.getAssets(), ids);
+}
+
+/**
+ * What deleting the collections `collectionIds` takes: every asset in them, as one delete, so art
+ * that two of them share is judged once. The default collection cannot be deleted, so nothing of it
+ * is planned.
+ */
+export async function planCollectionDelete(app: App, assetService: AssetService, collectionIds: readonly string[]): Promise<AssetDeletePlan> {
+  const index = await assetService.getAssets();
+  const defaultId = assetService.getDefaultCollectionId();
+  const deleted = new Set(collectionIds.filter((id) => id !== defaultId));
+  return planDelete(app, index, index.filter((asset) => deleted.has(asset.collection)).map((asset) => asset.id));
+}
+
+async function removePlacements(app: App, plan: AssetDeletePlan): Promise<void> {
+  if (plan.scenes.length > 0) await removeTokenPlacements(app, plan.scenes, trashedImages(plan.trashedArt));
 }
 
 /**
@@ -66,8 +99,14 @@ export async function planAssetDelete(app: App, assetService: AssetService, ids:
  * library changed while the confirmation was open is deleted by the same rule.
  */
 export async function carryOutAssetDelete(app: App, assetService: AssetService, plan: AssetDeletePlan): Promise<void> {
-  if (plan.scenes.length > 0) await removeTokenPlacements(app, plan.scenes, trashedImages(plan.trashedArt));
+  await removePlacements(app, plan);
   await assetService.deleteAssets(plan.ids);
+}
+
+/** Takes the placements `plan` names out of their scenes, then deletes each collection with what it holds. */
+export async function carryOutCollectionDelete(app: App, assetService: AssetService, collectionIds: readonly string[], plan: AssetDeletePlan): Promise<void> {
+  await removePlacements(app, plan);
+  for (const id of collectionIds) await assetService.deleteCollection(id);
 }
 
 /** For `AssetService.deleteAssets`, holding the index lock: trashes the files of what deleting `ids` from `index` takes, and says what that is. */

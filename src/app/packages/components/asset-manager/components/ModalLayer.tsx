@@ -247,7 +247,7 @@ export function ModalLayer({
         onUpdateTag={tags.handleUpdateTag}
         onUpdateCollection={tags.handleUpdateCollection}
         onDeleteTag={tags.handleDeleteTag}
-        onDeleteCollection={tags.handleDeleteCollection}
+        onDeleteCollections={tags.handleDeleteCollections}
       />
 
       {/* Statblock Link Modal */}
