@@ -14,7 +14,7 @@ import { collectionFolderName, collectionFolderPath, collectionIdOfFolder, colle
 import { planFolderNameFixes } from './collectionFolderNames';
 import { migrateInstallRecords } from './collectionBundle/installRecord';
 import { createCollectionRecord, derivedCollectionRecord, defaultCollectionIdOf, forgetCollection, INITIAL_COLLECTION_ID, moveCollectionRecord, numberedCollectionName, prettifyIdentifier } from './collectionRecords';
-import { assetFilePath, groupTokenRefs } from './vault-sync/assetFiles';
+import { assetFilePath } from './vault-sync/assetFiles';
 import { nothingReconciled, reconcileIndex, type VaultReconciliation } from './vault-sync/reconcileIndex';
 import { listVault, readVault } from './vault-sync/vaultListing';
 import type { CollectionSettings } from '../types/collectionSettingsTypes';
@@ -168,7 +168,6 @@ export type AssetUpdates = AssetUpdatesOf<Asset>;
 
 export type GroupAsset = EncounterAsset | PlayerAsset;
 
-export { groupTokenRefs };
 export { ATLAS_VTT_DIR, COLLECTIONS_DIR, GLOBAL_ASSETS_DIR };
 export type { VaultReconciliation };
 
@@ -678,18 +677,6 @@ export class AssetService {
     });
   }
 
-  private listGroups(): GroupAsset[] {
-    return Object.values(this.metadata!.assets)
-      .filter((asset): asset is GroupAsset => asset.type === 'encounter' || asset.type === 'player');
-  }
-
-  /** Encounters that contain any of the given token assets. */
-  async getGroupsUsingTokens(tokenIds: readonly string[]): Promise<GroupAsset[]> {
-    await this.ensureLoaded();
-    const ids = new Set(tokenIds);
-    return this.listGroups().filter((group) => groupTokenRefs(group).some((ref) => ids.has(ref.id)));
-  }
-
   // Collection management
   /** Creates a collection in a folder named like it; `name` must be a valid folder name no collection uses. */
   async createCollection(name: string, description?: string): Promise<CollectionMetadata> {
@@ -1117,24 +1104,13 @@ export class AssetService {
 
   private async removeAssets(ids: readonly string[]): Promise<void> {
     await this.ensureLoaded();
-    const assets = [...new Set(ids)].map((id) => this.metadata!.assets[id]).filter((asset): asset is Asset => asset !== undefined);
-    if (assets.length === 0) return;
-
-    const deletingIds = new Set(assets.map((asset) => asset.id));
-    const tokenIds = new Set(assets.filter((asset) => asset.type === 'token').map((asset) => asset.id));
-    const emptiedGroups = tokenIds.size === 0 ? [] : this.listGroups().filter((group) => {
-      if (deletingIds.has(group.id)) return false;
-      const refs = groupTokenRefs(group);
-      return refs.length > 0 && refs.every((ref) => tokenIds.has(ref.id));
-    });
-    const allDeleting: Asset[] = [...assets, ...emptiedGroups];
-
     // Loaded when needed: the reference collector reaches into statblocks and scenes, which import this service.
-    const { trashAssetsBelongings } = await import('./trashAssetBelongings');
-    await trashAssetsBelongings(this.app, this, allDeleting, Object.values(this.metadata!.assets));
+    const { trashWhatGoes } = await import('./assetDelete');
+    const goes = await trashWhatGoes(this.app, this, Object.values(this.metadata!.assets), ids);
+    if (goes.records.length === 0) return;
 
-    if (tokenIds.size > 0) this.removeTokenReferencesFromGroups(tokenIds);
-    for (const asset of allDeleting) delete this.metadata!.assets[asset.id];
+    if (goes.tokenIds.size > 0) this.removeTokenReferencesFromGroups(goes.tokenIds);
+    for (const asset of goes.records) delete this.metadata!.assets[asset.id];
     await this.saveMetadata();
   }
 

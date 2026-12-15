@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { AssetService, type Asset } from '../../src/app/services/AssetService';
-import { applyTokenDeleteImpact, findTokenDeleteImpact } from '../../src/app/packages/components/asset-manager/utils/tokenDeleteImpact';
-import type { TokenAsset } from '../../src/app/packages/components/asset-manager/types';
+import { carryOutAssetDelete, planAssetDelete } from '../../src/app/services/assetDelete';
 import { createInMemoryApp, type InMemoryApp } from '../mocks/inMemoryVault';
 
 const ORC = 'atlas-vtt/assets/orc.webp';
@@ -16,11 +15,6 @@ const cave = JSON.stringify({
     schema: 'atlas-vtt', version: 4, background: null, grid: null, camera: { x: 0, y: 0, scale: 1 },
     objects: { tokens: { chief: placed('chief', ORC), wolf: placed('wolf', WOLF) }, pins: {}, fog: {}, texts: {}, drawings: {}, walls: {}, lights: {} },
   },
-});
-
-const card = (asset: Asset): TokenAsset => ({
-  id: asset.id, name: asset.name, type: 'tokens', tags: [], folderId: null, modifiedAt: 0, imageUrl: '',
-  imagePath: asset.type === 'token' ? asset.imagePath : '',
 });
 
 describe('what deleting tokens does to the maps that place their art', () => {
@@ -45,10 +39,10 @@ describe('what deleting tokens does to the maps that place their art', () => {
     const orc = await token('Orc', ORC);
     await token('Orc chief', ORC);
 
-    const impact = await findTokenDeleteImpact(vault.app, assets, [card(orc)]);
-    await applyTokenDeleteImpact(vault.app, impact);
+    const plan = await planAssetDelete(vault.app, assets, [orc.id]);
+    await carryOutAssetDelete(vault.app, assets, plan);
 
-    expect(impact.maps).toEqual([]);
+    expect(plan.scenes).toEqual([]);
     expect(placedImages()).toEqual([ORC, WOLF]);
   });
 
@@ -56,20 +50,46 @@ describe('what deleting tokens does to the maps that place their art', () => {
     const wolf = await token('Wolf', WOLF);
     await token('Orc', ORC);
 
-    const impact = await findTokenDeleteImpact(vault.app, assets, [card(wolf)]);
-    await applyTokenDeleteImpact(vault.app, impact);
+    const plan = await planAssetDelete(vault.app, assets, [wolf.id]);
+    await carryOutAssetDelete(vault.app, assets, plan);
 
-    expect(impact.maps.map((map) => map.path)).toEqual([CAVE]);
+    expect(plan.scenes.map((map) => map.path)).toEqual([CAVE]);
     expect(placedImages()).toEqual([ORC]);
+  });
+
+  it('keeps art a token added while the confirmation was open shows: the delete asks again of the index as it is then', async () => {
+    const wolf = await token('Wolf', WOLF);
+
+    const plan = await planAssetDelete(vault.app, assets, [wolf.id]);
+    const twin = await token('Wolf twin', WOLF);
+    await carryOutAssetDelete(vault.app, assets, plan);
+
+    expect(plan.trashedArt.map((asset) => asset.id)).toEqual([wolf.id]);
+    expect(vault.files.has(WOLF)).toBe(true);
+    expect((await assets.getAssets()).map((asset) => asset.id)).toEqual([twin.id]);
   });
 
   it('removes the placements of art every token showing it leaves with', async () => {
     const orc = await token('Orc', ORC);
     const chief = await token('Orc chief', ORC);
 
-    const impact = await findTokenDeleteImpact(vault.app, assets, [card(orc), card(chief)]);
-    await applyTokenDeleteImpact(vault.app, impact);
+    const plan = await planAssetDelete(vault.app, assets, [orc.id, chief.id]);
+    await carryOutAssetDelete(vault.app, assets, plan);
 
     expect(placedImages()).toEqual([WOLF]);
+  });
+
+  it('deletes what is no token while an encounter holds a reference it cannot read', async () => {
+    const orc = await token('Orc', ORC);
+    const ambush = await assets.createEncounter({ name: 'Ambush', collection: 'fen', tags: [], tokens: [{ id: orc.id, name: orc.name, imagePath: ORC, size: 1 }], data: {} });
+    const lair = await assets.createEncounter({ name: 'Lair', collection: 'fen', tags: [], tokens: [], data: {} });
+    // As a hand-edited or half-synced record holds it.
+    (ambush.tokens as unknown[]).unshift(null);
+
+    const plan = await planAssetDelete(vault.app, assets, [lair.id]);
+    await carryOutAssetDelete(vault.app, assets, plan);
+
+    expect(plan.encounters).toEqual([]);
+    expect((await assets.getAssets()).map((asset) => asset.id).sort()).toEqual([ambush.id, orc.id].sort());
   });
 });

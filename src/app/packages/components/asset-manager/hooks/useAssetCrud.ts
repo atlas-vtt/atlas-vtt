@@ -4,7 +4,6 @@ import type { App as ObsidianApp } from 'obsidian';
 import type { AnyAsset, CollectionOption, EncounterAsset, TokenAsset, Folder, Tab, InputModalState } from '../types';
 import { saveEncounter, type EncounterTokenDraft } from '../../../../encounters/encounterSaveService';
 import type { AssetService } from '../../../../services/AssetService';
-import { showAtlasToast } from '../../../../react/components/AtlasToast';
 import { ensureFolder, isPathTaken } from '../../../../plugin/vaultFolders';
 import { useCollectionTransfer, type CollectionTransferActions } from './useCollectionTransfer';
 import { t } from '../../../../i18n';
@@ -75,7 +74,6 @@ export interface AssetCrudActions extends CollectionTransferActions {
   createFolderInVault: (folderName: string) => Promise<string | null>;
   /** Whether a new folder of this name would take the place of a file or folder already there. */
   isFolderNameTaken: (folderName: string) => boolean;
-  deleteAssetsFromVault: (assets: readonly { id: string; name: string }[]) => Promise<boolean>;
   moveAssetsToFolder: (assetIds: string[], targetFolderId: string | null) => Promise<void>;
   handleDrop: (targetFolderId: string | null) => void;
   handleSaveAsEncounter: (tokenAssets: AnyAsset[]) => Promise<void>;
@@ -181,23 +179,6 @@ export function useAssetCrud(
     }
   };
 
-  const deleteAssetsFromVault = async (assets: readonly { id: string; name: string }[]): Promise<boolean> => {
-    if (!assetService || assets.length === 0) return false;
-    try {
-      await assetService.deleteAssets(assets.map((asset) => asset.id));
-      return true;
-    } catch (error) {
-      console.error('[useAssetCrud] Error deleting assets:', error);
-      const reason = error instanceof Error ? error.message : String(error);
-      const [first] = assets;
-      const message = assets.length === 1 && first
-        ? t('am.deleteFailed', { name: first.name, error: reason })
-        : t('am.deleteManyFailed', { count: assets.length, error: reason });
-      showAtlasToast(message);
-      return false;
-    }
-  };
-
   const moveAssetsToFolder = useFolderMove({
     app, assetService, activeTab, selectedCollection, folders, setAssets, loadAssetsForActiveTab, openFolder,
   });
@@ -269,7 +250,7 @@ export function useAssetCrud(
     setTargetFolderName, setSettingsModalCollectionId, setIsCreateCollectionModalOpen, showCreatedCollection, setInputModalState,
     handleCreateFolder, handleCreateMap,
     handleCreateCollection, handleRefresh,
-    createFolderInVault, isFolderNameTaken, deleteAssetsFromVault,
+    createFolderInVault, isFolderNameTaken,
     moveAssetsToFolder, handleDrop, handleSaveAsEncounter,
     ...transfer,
   };
