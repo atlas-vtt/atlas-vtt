@@ -162,7 +162,7 @@ describe('trashVaultItems', () => {
 });
 
 describe('planAssetDelete and findTokenPlacements short-circuit', () => {
-  it('does not read any map files when deleting non-tokens or empty image paths', async () => {
+  it('does not read any map files when deleting non-tokens', async () => {
     const vault = createInMemoryApp({
       files: {
         'Maps/One.atlasmap': JSON.stringify({ version: 4, state: { objects: { tokens: {} } } }),
@@ -186,7 +186,7 @@ describe('planAssetDelete and findTokenPlacements short-circuit', () => {
     const plan = await planAssetDelete(vault.app, service, [mapAsset.id]);
     const placements = await findTokenPlacements(vault.app, []);
 
-    expect(plan).toMatchObject({ encounters: [], scenes: [], tokenArt: { goes: [], stays: [] } });
+    expect(plan).toMatchObject({ encounters: [], scenes: [], trashedArt: [] });
     expect(placements).toEqual([]);
     expect(cachedReadSpy).not.toHaveBeenCalled();
     expect(readSpy).not.toHaveBeenCalled();

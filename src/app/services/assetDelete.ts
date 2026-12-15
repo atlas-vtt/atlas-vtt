@@ -27,9 +27,8 @@ export interface AssetDeletePlan {
   /** The ids asked for, as the delete is handed them. */
   readonly ids: readonly string[];
   readonly asked: readonly Asset[];
-  readonly records: readonly Asset[];
-  /** The tokens asked for, by whether their art goes to the trash or stays with a token that keeps it. */
-  readonly tokenArt: { readonly goes: readonly TokenAsset[]; readonly stays: readonly TokenAsset[] };
+  /** The tokens asked for whose art goes to the trash: art a token that stays shows stays with it. */
+  readonly trashedArt: readonly TokenAsset[];
   readonly encounters: readonly GroupAsset[];
   readonly emptied: readonly GroupAsset[];
   /** Scene files placing art that goes; those placements leave them before it does. */
@@ -51,16 +50,14 @@ function whatGoes(index: readonly Asset[], ids: readonly string[]): WhatGoes {
   return { asked, records, remaining, tokenIds, keptArt: tokenArtwork(remaining), encounters, emptied };
 }
 
-const trashedImages = (plan: Pick<AssetDeletePlan, 'tokenArt'>): string[] => plan.tokenArt.goes.map((token) => token.imagePath);
+const trashedImages = (trashedArt: readonly TokenAsset[]): string[] => trashedArt.map((token) => token.imagePath);
 
 /** What deleting `ids` takes, read from the index as it is now: what the confirmation shows. */
 export async function planAssetDelete(app: App, assetService: AssetService, ids: readonly string[]): Promise<AssetDeletePlan> {
   const goes = whatGoes(await assetService.getAssets(), ids);
-  const tokens = goes.asked.filter((asset): asset is TokenAsset => asset.type === 'token');
-  const artGoes = (token: TokenAsset): boolean => !!token.imagePath && !goes.keptArt.has(token.imagePath);
-  const tokenArt = { goes: tokens.filter(artGoes), stays: tokens.filter((token) => !artGoes(token)) };
-  const { asked, records, encounters, emptied } = goes;
-  return { ids: [...ids], asked, records, tokenArt, encounters, emptied, scenes: await findTokenPlacements(app, trashedImages({ tokenArt })) };
+  const { asked, encounters, emptied } = goes;
+  const trashedArt = asked.filter((asset): asset is TokenAsset => asset.type === 'token' && !!asset.imagePath && !goes.keptArt.has(asset.imagePath));
+  return { ids: [...ids], asked, trashedArt, encounters, emptied, scenes: await findTokenPlacements(app, trashedImages(trashedArt)) };
 }
 
 /**
@@ -69,7 +66,7 @@ export async function planAssetDelete(app: App, assetService: AssetService, ids:
  * library changed while the confirmation was open is deleted by the same rule.
  */
 export async function carryOutAssetDelete(app: App, assetService: AssetService, plan: AssetDeletePlan): Promise<void> {
-  if (plan.scenes.length > 0) await removeTokenPlacements(app, plan.scenes, trashedImages(plan));
+  if (plan.scenes.length > 0) await removeTokenPlacements(app, plan.scenes, trashedImages(plan.trashedArt));
   await assetService.deleteAssets(plan.ids);
 }
 

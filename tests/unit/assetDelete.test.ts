@@ -64,7 +64,7 @@ describe('what deleting tokens does to the maps that place their art', () => {
     const twin = await token('Wolf twin', WOLF);
     await carryOutAssetDelete(vault.app, assets, plan);
 
-    expect(plan.tokenArt.goes.map((asset) => asset.id)).toEqual([wolf.id]);
+    expect(plan.trashedArt.map((asset) => asset.id)).toEqual([wolf.id]);
     expect(vault.files.has(WOLF)).toBe(true);
     expect((await assets.getAssets()).map((asset) => asset.id)).toEqual([twin.id]);
   });
