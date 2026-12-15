@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FieldValue, TemplateField } from '../../../../src/app/statblocks/model/templateTypes';
 import { restoreCounters, restoresRow, type RegainRoll } from '../../../../src/app/statblocks/values/counterRestore';
-import { readCounterRows, shownCounterRows, withCounterReset, withCountersSet, withCounterUsed } from '../../../../src/app/statblocks/values/counterValues';
+import { readCounterRows, shownCounterRows, withCounterAdded, withCounterDetails, withCounterMax, withCounterRemoved, withCounterReset, withCountersSet, withCounterUsed } from '../../../../src/app/statblocks/values/counterValues';
 import { valueMisfit } from '../../../../src/app/statblocks/values/valueFit';
 
 const FIELD: TemplateField = {
@@ -15,6 +15,86 @@ const never: RegainRoll = () => {
 };
 
 describe('a Counters value', () => {
+  it('removes a note counter without changing its neighbours or their indexes', () => {
+    const stored = [{ name: 'Ki', max: 3, used: 1, colour: 'red' }, { name: 'Luck', max: 1, used: 0 }];
+    expect(withCounterRemoved(CHARGES, stored, 1)).toEqual([stored[0], { name: 'Luck', max: 0, used: 0, deleted: true }]);
+    expect(withCounterRemoved(CHARGES, stored, 2)).toBeNull();
+    const removed = withCounterRemoved(CHARGES, stored, 0);
+    expect(removed).toEqual([{ name: 'Ki', max: 0, used: 0, deleted: true }, stored[1]]);
+    expect(withCounterAdded(CHARGES, removed ?? undefined, 'New', 1)).toEqual([
+      { name: 'Ki', max: 0, used: 0, deleted: true }, stored[1], { name: 'New', max: 1, used: 0 },
+    ]);
+  });
+
+  it('keeps a removed preset hidden through later writes and template maximum changes', () => {
+    const removed = withCounterRemoved(FIELD, undefined, 0);
+    expect(removed).toEqual([
+      { name: '1st level', max: 0, used: 0, deleted: true },
+      { name: '2nd level', max: 0, used: 0, regain: '1d4', templateMax: 0 },
+    ]);
+    const updated = { ...FIELD, counterRows: [{ name: '1st level', max: 5 }, { name: '2nd level', max: 2 }] };
+    const added = withCounterAdded(updated, removed ?? undefined, 'Luck', 2);
+    expect(shownCounterRows(updated, added ?? undefined)?.map(({ name, max }) => ({ name, max }))).toEqual([
+      { name: '1st level', max: 0 }, { name: '2nd level', max: 2 }, { name: 'Luck', max: 2 },
+    ]);
+    expect(withCounterUsed(updated, added ?? undefined, 2, 1)).toMatchObject([
+      { name: '1st level', max: 0, deleted: true }, { name: '2nd level', max: 2 }, { name: 'Luck', used: 1 },
+    ]);
+    const zero = { ...updated, counterRows: [{ name: '1st level', max: 0 }, { name: '2nd level', max: 2 }] };
+    const savedAtZero = withCounterUsed(zero, added ?? undefined, 2, 1);
+    expect(shownCounterRows(updated, savedAtZero ?? undefined)?.[0]?.max).toBe(0);
+  });
+
+  it('removes a renamed preset without hiding another counter with the same name', () => {
+    const field: TemplateField = { key: 'slots', label: 'Slots', type: 'counters', counterRows: [{ name: 'First', max: 2 }, { name: 'Second', max: 3 }] };
+    const renamed = withCounterDetails(field, undefined, 0, 'Second', 2);
+    const removed = withCounterRemoved(field, renamed ?? undefined, 0);
+    expect(shownCounterRows(field, removed ?? undefined)?.map(({ name, max }) => ({ name, max }))).toEqual([
+      { name: 'First', max: 0 }, { name: 'Second', max: 3 },
+    ]);
+    const reordered = { ...field, counterRows: [{ name: 'Second', max: 4 }, { name: 'First', max: 5 }] };
+    expect(shownCounterRows(reordered, removed ?? undefined)?.map(({ name, max }) => ({ name, max }))).toEqual([
+      { name: 'First', max: 0 }, { name: 'Second', max: 4 },
+    ]);
+  });
+
+  it('renames and changes a counter in one update while keeping its other properties', () => {
+    const stored = [{ name: 'Ki', max: 3, used: 2, reset: 'short', colour: 'red' }];
+    expect(withCounterDetails(CHARGES, stored, 0, ' Focus ', 1)).toEqual([
+      { name: 'Focus', max: 1, used: 1, reset: 'short', colour: 'red' },
+    ]);
+    expect(withCounterDetails(CHARGES, stored, 0, ' ', 1)).toBeNull();
+    expect(withCounterDetails(CHARGES, stored, 0, 'Focus', 0)).toBeNull();
+    expect(withCounterMax(CHARGES, [{ name: 'Ki ', max: 3 }], 0, 4)).toEqual([{ name: 'Ki ', max: 4, used: 0 }]);
+  });
+
+  it('keeps two template counters distinct when one is renamed to the other name', () => {
+    const field: TemplateField = { key: 'slots', label: 'Slots', type: 'counters', counterRows: [{ name: 'First', max: 2 }, { name: 'Second', max: 3 }] };
+    const renamed = withCounterDetails(field, undefined, 0, 'Second', 2);
+    expect(shownCounterRows(field, renamed ?? undefined)?.map(({ name, max }) => ({ name, max }))).toEqual([
+      { name: 'Second', max: 2 }, { name: 'Second', max: 3 },
+    ]);
+    const updated = { ...field, counterRows: [{ name: 'First', max: 4 }, { name: 'Second', max: 5 }] };
+    expect(shownCounterRows(updated, renamed ?? undefined)?.map(({ name, max }) => ({ name, max }))).toEqual([
+      { name: 'Second', max: 4 }, { name: 'Second', max: 5 },
+    ]);
+  });
+
+  it('adds a named counter after the existing rows, keeping template defaults and note properties', () => {
+    expect(withCounterAdded(FIELD, undefined, ' Ki ', 3)).toEqual([
+      { name: '1st level', max: 2, used: 0, templateMax: 2 },
+      { name: '2nd level', max: 0, used: 0, regain: '1d4', templateMax: 0 },
+      { name: 'Ki', max: 3, used: 0 },
+    ]);
+    expect(withCounterAdded(CHARGES, [{ name: 'Wand', max: 3, used: 1, colour: 'red' }], 'Luck', 1)).toEqual([
+      { name: 'Wand', max: 3, used: 1, colour: 'red' },
+      { name: 'Luck', max: 1, used: 0 },
+    ]);
+    expect(withCounterAdded(CHARGES, 'broken', 'Ki', 1)).toBeNull();
+    expect(withCounterAdded(CHARGES, undefined, ' ', 1)).toBeNull();
+    expect(withCounterAdded(CHARGES, undefined, 'Ki', 0)).toBeNull();
+  });
+
   it('shows the rows a template gained after the note stored its own, after the note\'s, none used', () => {
     const insight: TemplateField = { key: 'insight', label: 'Insight', type: 'counters', counterRows: [{ name: 'XP', max: 6 }, { name: 'Device', max: 4 }, { name: 'Doctor', max: 0 }] };
     const stored = [{ name: 'xp ', max: 6, used: 6 }];
@@ -127,6 +207,18 @@ describe('a Counters row and its template\'s maximum', () => {
     expect(own).toEqual([{ name: 'Ki', max: 4, used: 1 }]);
     expect(drawn(ki(5), own)).toEqual([{ name: 'Ki', max: 4, used: 1 }]);
     expect(withCountersSet(ki(5), own ?? undefined, [{ max: 5, used: 1 }])).toEqual([{ name: 'Ki', max: 5, used: 1, templateMax: 5 }]);
+  });
+
+  it('sets a per-character maximum, clamps uses when lowering it, and resumes following the template when matched', () => {
+    const field = ki(3);
+    const spent = [{ name: 'Ki', max: 3, used: 3, templateMax: 3, colour: 'red' }];
+    const lowered = withCounterMax(field, spent, 0, 2);
+    expect(lowered).toEqual([{ name: 'Ki', max: 2, used: 2, colour: 'red' }]);
+    expect(withCounterMax(field, lowered ?? undefined, 0, 3)).toEqual([{ name: 'Ki', max: 3, used: 2, templateMax: 3, colour: 'red' }]);
+    expect(withCounterMax(field, spent, 0, 3)).toBeNull();
+    expect(withCounterMax(field, spent, 0, 0)).toBeNull();
+    expect(withCounterMax(field, spent, 0, 2.5)).toBeNull();
+    expect(withCounterMax(field, spent, 0, Number.MAX_SAFE_INTEGER + 1)).toBeNull();
   });
 });
 

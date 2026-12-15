@@ -15,7 +15,7 @@ import { tableCell } from './tableWrites';
 import { entryList, moveEntryToPatch } from './entryPatches';
 import type { EditTarget, FieldConflict, ListMover, PaneEditController } from './paneEditContext';
 import { paneChrome } from './paneChrome';
-import { renderPaneCounters } from './PaneCounters';
+import { renderPaneAddCounter, renderPaneCounters } from './PaneCounters';
 import { renderPaneAddEntry, renderPaneEntry } from './PaneEntry';
 import { renderPaneRecovery } from './PaneRecovery';
 import { renderPaneTrack, renderPaneTracked } from './PaneTracked';
@@ -68,7 +68,7 @@ function inCell(target: EditTarget, spots: EditableSpots, read: (field: Template
 
 /** Rendering a value's slot never changes: what it shows comes from the controller's context. */
 const VALUE_EDITING: ValueEditing = {
-  slot: renderPaneSlot, entry: renderPaneEntry, addEntry: renderPaneAddEntry, table: renderPaneTable, counters: renderPaneCounters,
+  slot: renderPaneSlot, entry: renderPaneEntry, addEntry: renderPaneAddEntry, table: renderPaneTable, counters: renderPaneCounters, addCounters: renderPaneAddCounter,
   recovery: renderPaneRecovery, tracked: renderPaneTracked, track: renderPaneTrack,
 };
 

@@ -126,6 +126,9 @@ function PaneSlot({ block, values, field }: { block: TemplateBlock; values: Reac
     const drawn = words ? <DerivedValue words={words}>{shown}</DerivedValue> : shown;
     return marks.length ? <>{drawn}{marks}</> : drawn;
   }
+  if (block.type === 'counters') {
+    return marks.length ? <>{values}{marks}</> : values;
+  }
   const words = derivedWords(block, pane);
   const drawn = words ? <DerivedValue words={words}>{values}</DerivedValue> : values;
   // The values stay mounted while edited, hidden under the inputs: their box is the inputs' least size (_pane-inputs.scss).
