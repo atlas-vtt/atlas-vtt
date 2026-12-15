@@ -21,9 +21,9 @@ function listNames(names: readonly string[]): string {
   return names.length > NAMED_USES ? t('am.impact.more', { names: shown, count: names.length - NAMED_USES }) : shown;
 }
 
-/** What goes to the trash along with the assets themselves, by their kinds. */
+/** What goes to the trash along with the assets themselves, by their kinds: a token's art only where no token that stays shows it. */
 function companions(plan: AssetDeletePlan): string[] {
-  const tokens = plan.tokenArt.goes.length + plan.tokenArt.stays.length;
+  const tokens = plan.tokenArt.goes.length;
   const scenes = plan.asked.filter((asset) => asset.type === 'scene').length;
   return [
     ...(tokens > 0 ? [t('am.delete.tokenArt', { count: tokens })] : []),

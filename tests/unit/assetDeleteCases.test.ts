@@ -29,9 +29,6 @@ const sceneFile = (tokens: Record<string, Record<string, unknown>>): string => J
   },
 });
 
-/** The line saying token art goes, whatever it counts: its count is C1's own case. */
-const TOKEN_ART_LINE = /^The (token’s art file goes with it|art files of the \d+ tokens go with them)\.$/;
-
 describe('deleting from the asset manager: what the confirmation announces and what goes', () => {
   let vault: InMemoryApp;
   let assets: AssetService;
@@ -102,7 +99,7 @@ describe('deleting from the asset manager: what the confirmation announces and w
     const dialog = await remove([orc]);
 
     expect(dialog.title).toBe('Delete “Orc”?');
-    expect(dialog.message.filter((line) => !TOKEN_ART_LINE.test(line))).toEqual(['It goes to the trash.']);
+    expect(dialog.message).toEqual(['It goes to the trash.']);
     expect(await inIndex(orc)).toBe(false);
     expect(await inIndex(chief)).toBe(true);
     expect(vault.files.has(ORC)).toBe(true);
@@ -216,8 +213,9 @@ describe('deleting from the asset manager: what the confirmation announces and w
 
     expect(dialog.title).toBe('Delete 3 items?');
     expect(dialog.list).toEqual(['Orc', 'Wolf', 'Hall']);
-    expect(dialog.message.filter((line) => !TOKEN_ART_LINE.test(line))).toEqual([
+    expect(dialog.message).toEqual([
       'These 3 items go to the trash:',
+      'The token’s art file goes with it.',
       'The scene’s map file and snapshots go with it.',
       'Placed on 1 map: “Cave”. Those tokens will be removed from the map.',
     ]);
