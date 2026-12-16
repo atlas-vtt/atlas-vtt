@@ -43,7 +43,10 @@ beforeEach(() => {
 });
 
 /** An open asset manager on the default collection, hearing the workspace's events. */
-async function openManager(): Promise<{ app: App; assets: AssetService; collection: string; announce: (name: string) => void; result: { current: ReturnType<typeof useAssetData> } }> {
+async function openManager(): Promise<{
+  app: App; assets: AssetService; collection: string; announce: (name: string) => void;
+  result: { current: ReturnType<typeof useAssetData> }; select: (collection: string) => void;
+}> {
   const { app } = createInMemoryApp();
   ui.app = app;
   const listeners = new Map<string, (() => void)[]>();
@@ -59,9 +62,9 @@ async function openManager(): Promise<{ app: App; assets: AssetService; collecti
   await assets.initialize();
   vi.spyOn(AssetThumbnailService, 'getInstance').mockReturnValue(new AssetThumbnailService(app, assets, () => new Promise<ArrayBuffer>(() => undefined)));
   const collection = assets.getDefaultCollectionId();
-  const { result } = renderHook(() => useAssetData('tokens', collection, true));
+  const { result, rerender } = renderHook(({ selected }) => useAssetData('tokens', selected, true), { initialProps: { selected: collection } });
   await waitFor(() => expect(result.current.tagsLoading).toBe(false));
-  return { app, assets, collection, result, announce: (name) => app.workspace.trigger(name) };
+  return { app, assets, collection, result, announce: (name) => app.workspace.trigger(name), select: (selected) => rerender({ selected }) };
 }
 
 it('shows the tags of tokens another writer added once it announces them, without reopening', async () => {
@@ -88,4 +91,32 @@ it('keeps the very same tags when a refresh finds them unchanged', async () => {
   await act(async () => { await Promise.all(loads.mock.results.map((load) => load.value)); });
 
   expect(result.current.tagsByGroup).toBe(before);
+});
+
+it('shows the collection selected while a refresh waited, with its tags and assets, once the refresh ends', async () => {
+  const { assets, collection, announce, result, select } = await openManager();
+  const crypt = (await assets.createCollection('Crypt')).id;
+  await assets.createTag(collection, 'tokens', 'Beasts');
+  await assets.createTag(crypt, 'tokens', 'Undead');
+  await assets.addTokenAsset({ name: 'Wolf', imagePath: 'atlas-vtt/assets/wolf.webp', tags: [], collection });
+  await assets.addTokenAsset({ name: 'Ghoul', imagePath: 'atlas-vtt/assets/ghoul.webp', tags: [], collection: crypt });
+  let listed = (): void => undefined;
+  const reading = new Promise<void>((resolve) => { listed = resolve; });
+  const collections = assets.getCollections.bind(assets);
+  vi.spyOn(assets, 'getCollections').mockImplementationOnce(async () => { await reading; return collections(); });
+
+  await act(async () => { announce('atlas-vtt:refresh-assets'); });
+  act(() => { select(crypt); });
+  await waitFor(() => expect(result.current.availableTags.map((tag) => tag.name)).toEqual(['Undead']));
+  const tagLoads = vi.spyOn(assets, 'getCollectionTags');
+  await act(async () => { listed(); });
+  // The refresh ends with its tags, read for whichever collection it reads them for
+  await waitFor(() => expect(tagLoads).toHaveBeenCalledTimes(2));
+  await act(async () => { await Promise.all(tagLoads.mock.results.map((load) => load.value)); });
+
+  expect(result.current.assets.map((asset) => asset.name)).toEqual(['Ghoul']);
+  expect(result.current.availableTags.map((tag) => tag.name)).toEqual(['Undead']);
+  expect(result.current.tagsCollection).toBe(crypt);
+  expect(result.current.tagsLoading).toBe(false);
+  expect(result.current.assetsLoading).toBe(false);
 });
