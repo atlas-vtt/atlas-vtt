@@ -3,6 +3,7 @@ import type { AnyAsset, Folder, Tab } from '../types';
 import type { AssetData } from './useAssetData';
 import type { SelectionState, VisibleIds } from './useSelectionHandlers';
 import { useHeldWhile } from './useHeldWhile';
+import { useSelectionFollowsShown } from './useSelectionFollowsShown';
 import { useCreatureFilters, type CreatureFiltering } from './useCreatureFilters';
 import { useCollectionFilterDefinitions } from './useCollectionFilterDefinitions';
 import { useFilterSearch, useSearchKeywords, type FilterSearch, type SearchKeywords } from './useFilterSearch';
@@ -106,6 +107,7 @@ export function useDisplayedContent({ isOpen, activeTab, selectedCollection, sea
     assets: displayedAssets.map((asset) => asset.id),
     folders: displayedFolders.map((folder) => folder.id),
   };
+  useSelectionFollowsShown(displayedAssets, displayedFolders, !data.assetsLoading && !creature.panel?.pending, sel.setSelectedAssetIds, sel.setSelectedFolderIds);
 
   return { searchKeywords, creature, filterSearch, shown, showSkeleton, showTagSkeleton, isFiltering };
 }

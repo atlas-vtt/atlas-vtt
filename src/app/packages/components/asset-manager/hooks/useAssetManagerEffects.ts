@@ -86,8 +86,9 @@ export function useAssetManagerEffects({
         // A menu, picker or dialog over the manager took this Escape for itself.
         if (handledByAnotherControl(e) || doc.querySelector(OPEN_LAYERS)) return;
         e.preventDefault();
-        if (sel.selectedAssetIds.length > 0) {
+        if (sel.selectedAssetIds.length > 0 || sel.selectedFolderIds.length > 0) {
           sel.setSelectedAssetIds([]);
+          sel.setSelectedFolderIds([]);
           return;
         }
         onClose();
@@ -110,7 +111,7 @@ export function useAssetManagerEffects({
     };
     doc.addEventListener('keydown', handler);
     return () => doc.removeEventListener('keydown', handler);
-  }, [isOpen, onClose, sel.selectedAssetIds, isAnySubModalOpen, data.app, activeTab, changeTab, setSearch]);
+  }, [isOpen, onClose, sel.selectedAssetIds, sel.selectedFolderIds, isAnySubModalOpen, data.app, activeTab, changeTab, setSearch]);
 
   useEffect(() => {
     if (!isOpen) return;
