@@ -1,3 +1,4 @@
+import { webcrypto } from 'node:crypto';
 import { vi } from 'vitest';
 import { checkNumber, DeviceChannel, linkKey } from '../../../../src/app/online/gmScreen/channel/index.ts';
 import { GmScreenSession, readGmScreenRecord, readHeldMark, type CreateRoom, type GmScreenRecord, type HeldMark, type HeldStore } from '../../../../src/app/online/gmScreen/index.ts';
@@ -83,42 +84,65 @@ export interface Device {
 
 const macrotask = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
+/** How long a Web Crypto call may run before the settle waiting for it fails: well within a unit test's 5 s. */
+export const CRYPTO_STUCK_MS = 2000;
+
 /**
- * The machine's crypto, every operation on it counted until it settles. Sealing and opening run on the
- * process's thread pool, which a busy machine or other tests may hold for longer than any number of ticks.
+ * The machine's Web Crypto, every call on it counted until it settles: what the session's ports hand it and
+ * what it reaches as the global `crypto` (the room's print). Sealing, opening and hashing run on the process's
+ * thread pool, which a busy machine or other tests may hold for longer than any number of ticks.
+ * One for every rig, so rigs built one after the other never wrap it twice.
  */
-function watchedCrypto(): { crypto: () => ChannelCrypto; started: () => number; settled: () => Promise<void> } {
-  const running = new Set<Promise<unknown>>();
+const work = (() => {
+  const running = new Map<Promise<unknown>, { name: string; at: number }>();
   let started = 0;
-  const watch = (subtle: SubtleCrypto): SubtleCrypto => new Proxy(subtle, {
+  const subtle: SubtleCrypto = new Proxy(webcrypto.subtle as SubtleCrypto, {
     get: (target, key) => {
       const member: unknown = Reflect.get(target, key);
       if (typeof member !== 'function') return member;
       return (...args: unknown[]): unknown => {
         started += 1;
         const operation = Promise.resolve(Reflect.apply(member, target, args));
-        running.add(operation);
+        running.set(operation, { name: `crypto.subtle.${String(key)}`, at: performance.now() });
         const done = (): void => void running.delete(operation);
         operation.then(done, done);
         return operation;
       };
     },
   });
-  return {
-    crypto: () => {
-      const crypto = nodeCrypto();
-      return { ...crypto, subtle: watch(crypto.subtle) };
+  const global: Crypto = new Proxy(webcrypto as Crypto, {
+    get: (target, key) => {
+      if (key === 'subtle') return subtle;
+      const member: unknown = Reflect.get(target, key);
+      return typeof member === 'function' ? member.bind(target) : member;
     },
-    started: () => started,
+  });
+  /** Resolves once every call running now has settled; rejects, naming them, when one has run for `CRYPTO_STUCK_MS`. */
+  const allSettled = (): Promise<void> => new Promise((resolve, reject) => {
+    const calls = [...running.values()];
+    const oldest = Math.min(...calls.map(({ at }) => at));
+    const timer = setTimeout(() => {
+      const names = [...new Set(calls.map(({ name }) => name))].join(', ');
+      reject(new Error(`${names} has not settled after ${CRYPTO_STUCK_MS} ms`));
+    }, Math.max(0, oldest + CRYPTO_STUCK_MS - performance.now()));
+    void Promise.allSettled(running.keys()).then(() => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
+  return {
+    crypto: (): ChannelCrypto => ({ ...nodeCrypto(), subtle }),
+    global,
+    started: (): number => started,
     // What a finished operation lets run may start the next one
-    settled: async () => {
+    settled: async (): Promise<void> => {
       while (running.size > 0) {
-        await Promise.allSettled(running);
+        await allSettled();
         await macrotask();
       }
     },
   };
-}
+})();
 
 export interface Rig {
   readonly session: GmScreenSession;
@@ -157,8 +181,8 @@ export function heldStore(): Rig['held'] {
 /** A session as Atlas runs it, with the relay played by the rig; `saved` is the record it starts from, `held` this computer's storage. */
 export function sessionRig(saved: GmScreenRecord | null = null, create?: CreateRoom, held: Rig['held'] = heldStore()): Rig {
   vi.stubGlobal('WebSocket', RelaySocket);
+  vi.stubGlobal('crypto', work.global);
   const timers = fakeTimers();
-  const work = watchedCrypto();
   const created: string[] = [];
   const records: GmScreenRecord[] = [];
   const notices: string[] = [];
