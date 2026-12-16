@@ -103,7 +103,7 @@ it('a token delete names an encounter saved from the map, takes the token out of
   expect(await refsOf(camp)).toEqual([wolf.id]);
 });
 
-it('a token delete finds the encounters stored under placement ids: by the token a placement came from, else by its art going', async () => {
+it('a token delete finds the encounters stored under placement ids by their art going', async () => {
   const goblin = await token('Goblin', GOBLIN);
   const ambush = await storedFromMap('Ambush', [{ id: 'tok_a', imagePath: GOBLIN, assetId: goblin.id }]);
   const camp = await storedFromMap('Camp', [{ id: 'tok_b', imagePath: GOBLIN }, { id: 'tok_c', imagePath: WOLF }]);
@@ -128,15 +128,15 @@ it('a reference that names a library token leaves with that token, though a toke
   expect(vault.files.has(GOBLIN)).toBe(true);
 });
 
-it('a reference stored under a placement id stays while a token that stays shows its art', async () => {
+it('a reference stored under a placement id stays while a token that stays shows its art, whatever token its placement came from', async () => {
   const goblin = await token('Goblin', GOBLIN);
   await token('Goblin chief', GOBLIN);
-  const camp = await storedFromMap('Camp', [{ id: 'tok_b', imagePath: GOBLIN }]);
+  const camp = await storedFromMap('Camp', [{ id: 'tok_b', imagePath: GOBLIN }, { id: 'tok_c', imagePath: GOBLIN, assetId: goblin.id }]);
 
   const message = await remove(goblin);
 
   expect(message).toEqual(['It goes to the trash.']);
-  expect(await refsOf(camp)).toEqual(['tok_b']);
+  expect(await refsOf(camp)).toEqual(['tok_b', 'tok_c']);
   expect(vault.files.has(GOBLIN)).toBe(true);
 });
 
@@ -166,14 +166,14 @@ it('a reference to art that goes leaves its encounter whatever form its path is 
   expect(await refsOf(camp)).toEqual(['tok_b']);
 });
 
-it('a reference whose art goes leaves its encounter though the token it names stays', async () => {
+it('a reference that names a library token stays while that token stays, though its art goes', async () => {
   const goblin = await token('Goblin', GOBLIN);
   const orc = await token('Orc', ORC);
   const camp = await storedFromMap('Camp', [{ id: orc.id, imagePath: GOBLIN }, { id: 'tok_b', imagePath: WOLF }]);
 
   await remove(goblin);
 
-  expect(await refsOf(camp)).toEqual(['tok_b']);
+  expect(await refsOf(camp)).toEqual([orc.id, 'tok_b']);
 });
 
 it('an encounter saved from the map keeps the name a placement had when its library token is renamed', async () => {

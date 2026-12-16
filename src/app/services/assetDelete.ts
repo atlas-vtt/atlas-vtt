@@ -57,23 +57,20 @@ const trashedArtOf = ({ asked, keptArt }: Pick<WhatGoes, 'asked' | 'keptArt'>): 
   asked.filter((asset): asset is TokenAsset => asset.type === 'token' && !!asset.imagePath && !keptArt.has(asset.imagePath));
 
 /**
- * Whether a token reference leaves with the delete: nothing in the library stands behind it once
- * it is done. Its art goes to the trash, or the library token it names goes and no token that stays
- * shows its art. One saved from the map by an older Atlas names its placement, whose state names
- * the library token it came from (`assetId`). Paths compare as the placement strip compares them.
+ * Whether a token reference leaves with the delete. One whose `id` is a library token's stands for
+ * that token, as the asset manager and a map save store it, and leaves exactly when that token is
+ * deleted. Any other was saved from a map by an older Atlas under its placement's id and goes as the
+ * placement does: exactly when its art goes to the trash, paths compared as the placement strip
+ * compares them.
  */
-function leavesWith(index: readonly Asset[], { asked, keptArt }: Pick<WhatGoes, 'asked' | 'keptArt'>): (ref: EncounterTokenRef | null) => boolean {
+function leavesWith(index: readonly Asset[], goes: Pick<WhatGoes, 'asked' | 'keptArt'>): (ref: EncounterTokenRef | null) => boolean {
   const library = new Set(index.filter((asset) => asset.type === 'token').map((asset) => asset.id));
-  const tokenIds = new Set(asked.filter((asset) => asset.type === 'token').map((asset) => asset.id));
-  const trashed = new Set(trashedArtOf({ asked, keptArt }).map((token) => normalizeImagePath(token.imagePath)));
-  const kept = new Set([...keptArt].map(normalizeImagePath));
+  const deleted = new Set(goes.asked.filter((asset) => asset.type === 'token').map((asset) => asset.id));
+  const trashed = new Set(trashedArtOf(goes).map((token) => normalizeImagePath(token.imagePath)));
   return (ref) => {
     // A damaged encounter may hold an entry that is no reference: it is left where it is.
     if (!ref) return false;
-    const art = normalizeImagePath(ref.imagePath);
-    if (trashed.has(art)) return true;
-    const named = [ref.id, ref.state?.assetId].find((id) => id !== undefined && library.has(id));
-    return named !== undefined && tokenIds.has(named) && !kept.has(art);
+    return library.has(ref.id) ? deleted.has(ref.id) : trashed.has(normalizeImagePath(ref.imagePath));
   };
 }
 
