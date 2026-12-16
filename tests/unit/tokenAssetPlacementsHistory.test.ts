@@ -74,4 +74,25 @@ describe('the placements of art a delete trashes, in an open scene', () => {
     }
     expect(seen).toEqual([{ orc: 0 }, { orc: 140 }]);
   });
+
+  it('leave the scene once the index no longer names the token and before its art goes to the trash', async () => {
+    const { app, store } = openScene();
+    AssetService.resetInstance();
+    const assets = AssetService.getInstance(app);
+    await assets.initialize();
+    const goblin = await assets.addTokenAsset({ name: 'Goblin', imagePath: 'goblin.webp', collection: AssetService.defaultCollectionId(), tags: [] });
+    await app.vault.process(app.vault.getFileByPath(SCENE)!, () => JSON.stringify({ version: 4, state: { objects: store.getState().objects } }));
+    const plan = await planAssetDelete(app, assets, [goblin.id]);
+    const leaving: { indexed: boolean; art: boolean }[] = [];
+    store.subscribe((state) => {
+      if (!state.objects.tokens.goblin && leaving.length === 0) {
+        leaving.push({ indexed: assets.loadedTokenAssets().some((token) => token.id === goblin.id), art: !!app.vault.getFileByPath('goblin.webp') });
+      }
+    });
+
+    await carryOutAssetDelete(app, assets, plan);
+
+    expect(leaving).toEqual([{ indexed: false, art: true }]);
+    expect(app.vault.getFileByPath('goblin.webp')).toBeNull();
+  });
 });

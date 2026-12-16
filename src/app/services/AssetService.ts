@@ -1107,12 +1107,12 @@ export class AssetService {
     return this.deleteAssets([id]);
   }
 
-  /** Deletes several assets with their files, group references and emptied encounters in one save. */
-  deleteAssets(ids: readonly string[]): Promise<void> {
-    return this.runExclusive(() => this.removeAssets(ids));
+  /** Deletes several assets with their files, group references and emptied encounters in one save; art that goes leaves the scenes `placing` names. */
+  deleteAssets(ids: readonly string[], placing?: readonly TFile[]): Promise<void> {
+    return this.runExclusive(() => this.removeAssets(ids, placing));
   }
 
-  private async removeAssets(ids: readonly string[]): Promise<void> {
+  private async removeAssets(ids: readonly string[], placing: readonly TFile[] | undefined): Promise<void> {
     await this.ensureLoaded();
     // Loaded when needed: the reference collector reaches into statblocks and scenes, which import this service.
     const { deleteWhatGoes } = await import('./assetDelete');
@@ -1121,7 +1121,7 @@ export class AssetService {
       if (goes.tokenIds.size > 0) this.removeTokenReferencesFromGroups(goes.tokenIds);
       for (const asset of goes.records) delete this.metadata!.assets[asset.id];
       await this.orRollBack(previous);
-    });
+    }, placing);
   }
 
   private async trashFileIfPresent(path: string | undefined): Promise<void> {

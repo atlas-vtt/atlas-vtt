@@ -54,6 +54,10 @@ function whatGoes(index: readonly Asset[], ids: readonly string[]): WhatGoes {
   return { asked, records, remaining, tokenIds, keptArt: tokenArtwork(remaining), encounters, emptied };
 }
 
+/** The tokens asked for whose art goes to the trash: art a token that stays shows stays with it. */
+const trashedArtOf = ({ asked, keptArt }: WhatGoes): TokenAsset[] =>
+  asked.filter((asset): asset is TokenAsset => asset.type === 'token' && !!asset.imagePath && !keptArt.has(asset.imagePath));
+
 const trashedImages = (trashedArt: readonly TokenAsset[]): string[] => trashedArt.map((token) => token.imagePath);
 
 /** The files of the scenes among `records`; an older scene record names its map only in its JSON. */
@@ -66,7 +70,7 @@ async function sceneFiles(app: App, records: readonly Asset[]): Promise<Set<stri
 async function planDelete(app: App, index: readonly Asset[], ids: readonly string[]): Promise<AssetDeletePlan> {
   const goes = whatGoes(index, ids);
   const { asked, encounters, emptied } = goes;
-  const trashedArt = asked.filter((asset): asset is TokenAsset => asset.type === 'token' && !!asset.imagePath && !goes.keptArt.has(asset.imagePath));
+  const trashedArt = trashedArtOf(goes);
   const placing = await findTokenPlacements(app, trashedImages(trashedArt));
   const going = placing.length > 0 ? await sceneFiles(app, goes.records) : new Set<string>();
   return { ids: [...ids], asked, trashedArt, encounters, emptied, scenes: placing.filter((file) => !going.has(file.path)) };
@@ -89,38 +93,41 @@ export async function planCollectionDelete(app: App, assetService: AssetService,
   return planDelete(app, index, index.filter((asset) => deleted.has(asset.collection)).map((asset) => asset.id));
 }
 
-/** Also with no scene to strip: an open view's history may still hold a placement the GM undid. */
-async function removePlacements(app: App, plan: AssetDeletePlan): Promise<void> {
-  if (plan.trashedArt.length > 0) await removeTokenPlacements(app, plan.scenes, trashedImages(plan.trashedArt));
+/**
+ * Deletes under the index lock (`AssetService.deleteAssets`), which asks `deleteWhatGoes` again of
+ * the index as it is then, so a library changed while the confirmation was open is deleted by the
+ * same rule, and takes the placements of art that goes out of the scenes `plan` names.
+ */
+export async function carryOutAssetDelete(app: App, assetService: AssetService, plan: AssetDeletePlan): Promise<void> {
+  await assetService.deleteAssets(plan.ids, plan.scenes);
 }
 
 /**
- * Takes the placements `plan` names out of their scenes, then deletes under the index lock
- * (`AssetService.deleteAssets`), which asks `deleteWhatGoes` again of the index as it is then: a
- * library changed while the confirmation was open is deleted by the same rule.
+ * Deletes what the collections hold as the one delete `plan` is, then each collection: a delete of
+ * their assets that fails leaves every collection whole.
  */
-export async function carryOutAssetDelete(app: App, assetService: AssetService, plan: AssetDeletePlan): Promise<void> {
-  await removePlacements(app, plan);
-  await assetService.deleteAssets(plan.ids);
-}
-
-/** Takes the placements `plan` names out of their scenes, then deletes each collection with what it holds. */
 export async function carryOutCollectionDelete(app: App, assetService: AssetService, collectionIds: readonly string[], plan: AssetDeletePlan): Promise<void> {
-  await removePlacements(app, plan);
+  await assetService.deleteAssets(plan.ids, plan.scenes);
   for (const id of collectionIds) await assetService.deleteCollection(id);
 }
 
 /**
  * For `AssetService.deleteAssets`, holding the index lock: has `save` take what deleting `ids` from
- * `index` takes out of the index, and only once it is saved trashes their files. A save that fails
- * has trashed nothing, so the delete has not happened, as the error says.
+ * `index` takes out of the index, and only once it is saved takes the placements of art that goes
+ * out of `placing` and trashes the files. A save that fails has changed nothing, so the delete has
+ * not happened, as the error says. The placements leave before their art: a token whose art is gone
+ * fails to load wherever a scene draws it anew.
  */
 export async function deleteWhatGoes(
-  app: App, assetService: AssetService, index: readonly Asset[], ids: readonly string[], save: (goes: WhatGoes) => Promise<void>,
+  app: App, assetService: AssetService, index: readonly Asset[], ids: readonly string[],
+  save: (goes: WhatGoes) => Promise<void>, placing?: readonly TFile[],
 ): Promise<void> {
   const goes = whatGoes(index, ids);
   if (goes.records.length === 0) return;
   const belongings = await belongingsOfDeleted(app, assetService, goes);
   await save(goes);
+  const images = trashedImages(trashedArtOf(goes));
+  // Also with no scene to strip: an open view's history may still hold a placement the GM undid.
+  if (placing && images.length > 0) await removeTokenPlacements(app, placing, images);
   await trashBelongings(app, belongings);
 }
