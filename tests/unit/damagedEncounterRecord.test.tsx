@@ -134,6 +134,24 @@ it('shows it with the references it holds in a vault an older version took the f
   expect(artOf(card.tokens)).toEqual([GOBLIN, BAT, WOLF]);
 });
 
+it('shows it with the references it holds where an older version cached them only in its data, and a save keeps them', async () => {
+  const cache = JSON.parse(vault.files.get(CACHE)!) as { assets: Record<string, { tokens?: unknown[]; data: { tokens: unknown[] } }> };
+  const cached = cache.assets[camp.id]!;
+  delete cached.tokens;
+  cached.data.tokens = [null, ...cached.data.tokens];
+  await vault.app.vault.adapter.write(CACHE, JSON.stringify(cache));
+  await start();
+
+  expect(artOf((await campCard()).tokens)).toEqual([GOBLIN, BAT, WOLF]);
+
+  await assets.updateAsset(camp.id, { name: 'Camp by the river' });
+  const second = createInMemoryApp({ files: Object.fromEntries([...vault.files].filter(([path]) => !path.includes('/.atlas-data/'))) });
+  ui.app = second.app;
+  await start(second);
+
+  expect(artOf((await campCard()).tokens)).toEqual([GOBLIN, BAT, WOLF]);
+});
+
 it('opens it in the builder with its references, and saving it there keeps them', async () => {
   const card = await campCard();
   const { result } = renderHook(() => useEncounterDraft(vault.app, assets, COLLECTION, card, { all: [], loading: false }));
