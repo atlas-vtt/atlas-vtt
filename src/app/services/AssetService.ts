@@ -591,6 +591,16 @@ export class AssetService {
     }
   }
 
+  /** Runs `step`, a save of the index by default; one that fails puts `previous` back (`rollBackTo`) and throws. */
+  private async orRollBack(previous: AssetMetadata, step = (): Promise<void> => this.saveMetadata()): Promise<void> {
+    try {
+      await step();
+    } catch (error) {
+      await this.rollBackTo(previous);
+      throw error;
+    }
+  }
+
   private async writeMetadataFile(content: string): Promise<void> {
     await this.ensureDirectoryViaAdapter(ASSETS_METADATA_PATH.substring(0, ASSETS_METADATA_PATH.lastIndexOf('/')));
     await this.app.vault.adapter.write(ASSETS_METADATA_PATH, content);
@@ -946,16 +956,16 @@ export class AssetService {
 
   async deleteCollection(collectionId: string): Promise<void> {
     if (!this.metadata || collectionId === defaultCollectionIdOf(this.metadata)) return;
-    const assetIds = Object.values(this.metadata.assets)
-      .filter((asset) => asset.collection === collectionId)
-      .map((asset) => asset.id);
+    const assetIds = Object.values(this.metadata.assets).filter((asset) => asset.collection === collectionId).map((asset) => asset.id);
     if (assetIds.length > 0) await this.deleteAssets(assetIds);
-
-    const folder = this.app.vault.getAbstractFileByPath(`${COLLECTIONS_DIR}/${collectionId}`);
-    if (folder instanceof TFolder) await trashVaultItem(this.app, folder);
-
+    const previous = this.metadata;
+    this.metadata = { ...previous, collections: { ...previous.collections } };
     delete this.metadata.collections[collectionId];
-    await this.saveMetadata();
+    await this.orRollBack(previous, async () => {
+      await this.saveMetadata();
+      const folder = this.app.vault.getAbstractFileByPath(`${COLLECTIONS_DIR}/${collectionId}`);
+      if (folder instanceof TFolder) await trashVaultItem(this.app, folder);
+    });
   }
 
   // Generic asset management
@@ -1105,13 +1115,13 @@ export class AssetService {
   private async removeAssets(ids: readonly string[]): Promise<void> {
     await this.ensureLoaded();
     // Loaded when needed: the reference collector reaches into statblocks and scenes, which import this service.
-    const { trashWhatGoes } = await import('./assetDelete');
-    const goes = await trashWhatGoes(this.app, this, Object.values(this.metadata!.assets), ids);
-    if (goes.records.length === 0) return;
-
-    if (goes.tokenIds.size > 0) this.removeTokenReferencesFromGroups(goes.tokenIds);
-    for (const asset of goes.records) delete this.metadata!.assets[asset.id];
-    await this.saveMetadata();
+    const { deleteWhatGoes } = await import('./assetDelete');
+    await deleteWhatGoes(this.app, this, Object.values(this.metadata!.assets), ids, async (goes) => {
+      const previous = structuredClone(this.metadata!);
+      if (goes.tokenIds.size > 0) this.removeTokenReferencesFromGroups(goes.tokenIds);
+      for (const asset of goes.records) delete this.metadata!.assets[asset.id];
+      await this.orRollBack(previous);
+    });
   }
 
   private async trashFileIfPresent(path: string | undefined): Promise<void> {
@@ -1293,12 +1303,7 @@ export class AssetService {
     };
     const next: AssetMetadata = { ...current, collections: { ...current.collections, [collectionId]: recorded }, assets };
     this.metadata = next;
-    try {
-      await this.saveMetadata();
-    } catch (error) {
-      await this.rollBackTo(current);
-      throw error;
-    }
+    await this.orRollBack(current);
     if (upsert.some((asset) => asset.type === 'token')) SettingsService.forApp(this.app)?.markTokenImported();
     return recorded;
   }
@@ -1322,12 +1327,7 @@ export class AssetService {
       collections: { ...current.collections, [collectionId]: { ...collection, tags: collectionTags, modifiedAt: Date.now() } },
       assets,
     };
-    try {
-      await this.saveMetadata();
-    } catch (error) {
-      await this.rollBackTo(current);
-      throw error;
-    }
+    await this.orRollBack(current);
   }
 
   // Backward compatibility methods

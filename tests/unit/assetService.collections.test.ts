@@ -85,8 +85,10 @@ it('keeps a collection whose folder could not be trashed', async () => {
   const service = await setup();
   const { app } = service.vault;
   app.fileManager.trashFile = vi.fn(async () => { throw new Error('EACCES: permission denied'); });
-  await expect(service.deleteCollection('Winter Camp')).rejects.toThrow('EACCES');
+  // The index lets the collection go first, and saving it trashes the collection's own file, which fails the same way.
+  await expect(service.deleteCollection('Winter Camp')).rejects.toThrow('Winter Camp/collection.json');
   expect(await service.getCollection('Winter Camp')).not.toBeNull();
+  expect(service.vault.files.has('atlas-vtt/collections/Winter Camp/collection.json')).toBe(true);
 });
 
 it('never lets two collections share a name or a folder', async () => {

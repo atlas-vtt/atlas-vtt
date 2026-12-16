@@ -3,7 +3,7 @@ import type { Asset, AssetService, GroupAsset, SceneAsset, TokenAsset } from './
 import { belongingsOf, tokenArtwork } from './assetBelongings';
 import { mapPathInRecord } from './collectionBundle/collectionReferences';
 import { findTokenPlacements, removeTokenPlacements } from './tokenAssetPlacements';
-import { trashAssetsBelongings } from './trashAssetBelongings';
+import { belongingsOfDeleted, trashBelongings } from './trashAssetBelongings';
 import { assetFilePath, groupTokenRefs } from './vault-sync/assetFiles';
 
 /** What deleting a set of assets takes from an index, by the one rule the confirmation and the delete share. */
@@ -95,7 +95,7 @@ async function removePlacements(app: App, plan: AssetDeletePlan): Promise<void> 
 
 /**
  * Takes the placements `plan` names out of their scenes, then deletes under the index lock
- * (`AssetService.deleteAssets`), which asks `trashWhatGoes` again of the index as it is then: a
+ * (`AssetService.deleteAssets`), which asks `deleteWhatGoes` again of the index as it is then: a
  * library changed while the confirmation was open is deleted by the same rule.
  */
 export async function carryOutAssetDelete(app: App, assetService: AssetService, plan: AssetDeletePlan): Promise<void> {
@@ -109,9 +109,17 @@ export async function carryOutCollectionDelete(app: App, assetService: AssetServ
   for (const id of collectionIds) await assetService.deleteCollection(id);
 }
 
-/** For `AssetService.deleteAssets`, holding the index lock: trashes the files of what deleting `ids` from `index` takes, and says what that is. */
-export async function trashWhatGoes(app: App, assetService: AssetService, index: readonly Asset[], ids: readonly string[]): Promise<WhatGoes> {
+/**
+ * For `AssetService.deleteAssets`, holding the index lock: has `save` take what deleting `ids` from
+ * `index` takes out of the index, and only once it is saved trashes their files. A save that fails
+ * has trashed nothing, so the delete has not happened, as the error says.
+ */
+export async function deleteWhatGoes(
+  app: App, assetService: AssetService, index: readonly Asset[], ids: readonly string[], save: (goes: WhatGoes) => Promise<void>,
+): Promise<void> {
   const goes = whatGoes(index, ids);
-  if (goes.records.length > 0) await trashAssetsBelongings(app, assetService, goes);
-  return goes;
+  if (goes.records.length === 0) return;
+  const belongings = await belongingsOfDeleted(app, assetService, goes);
+  await save(goes);
+  await trashBelongings(app, belongings);
 }
