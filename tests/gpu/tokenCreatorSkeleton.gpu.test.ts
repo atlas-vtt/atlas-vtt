@@ -9,11 +9,12 @@ import { PreviewGrid } from '../../src/app/packages/components/asset-manager/tok
 import { useTokenPreviews } from '../../src/app/packages/components/asset-manager/token-creator/useTokenPreviews';
 import type { CreatorMode, TokenPreview } from '../../src/app/packages/components/asset-manager/token-creator/types';
 
-/** The Obsidian variables the creator's sizes come from, at their default values. */
+/** The Obsidian variables the creator's sizes come from, at their default values, and Obsidian's height of every button. */
 const OBSIDIAN = `
   body { margin: 0; --input-height: 30px; --font-ui-small: 13px; --font-ui-smaller: 12px; --font-ui-medium: 15px; --font-medium: 500;
     --radius-s: 4px; --radius-m: 8px; --radius-l: 12px; --radius-xl: 16px; --font-interface: sans-serif; --line-height-tight: 1.3;
     --background-primary: #1e1e1e; --background-secondary: #262626; --text-normal: #dadada; --text-muted: #b3b3b3; --text-faint: #666; }
+  button { height: var(--input-height); }
 `;
 /** A 2 × 2 px image, so the card's art loads without the network. */
 const PIXEL = 'data:image/gif;base64,R0lGODlhAgACAIAAAP///wAAACH5BAAAAAAALAAAAAACAAIAAAIChFEAOw==';
