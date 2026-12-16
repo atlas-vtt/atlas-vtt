@@ -277,7 +277,7 @@ describe('a copy taken in by an Atlas that adopted its encounter before the copi
    * record, without name, tags or thumbnail, naming the original's tokens; the copy's tokens taken in as copies.
    */
   async function olderCopy(edited = false): Promise<{ files: Record<string, string>; hag: Asset; wolf: Asset; copiedHag: Asset; older: EncounterAsset }> {
-    const { device: a, hag, wolf } = await fenWithAmbush();
+    const { device: a, hag, wolf, ambush } = await fenWithAmbush();
     await copyFen(a);
     await settle(a);
     const copiedHag = await tokenIn(a, 'Fen copy', 'Hag');
@@ -285,12 +285,15 @@ describe('a copy taken in by an Atlas that adopted its encounter before the copi
     a.assets.cancelScheduledChecks();
     const back = (refs: GroupTokenRef[]): GroupTokenRef[] => refs.map((ref) => (ref.id === copiedHag.id ? { ...ref, id: hag.id } : ref));
     const adoptedAt = now;
+    // That Atlas left the copied file under the original's name.
+    const path = `${COPY}/encounters/${ambush.id}.json`;
     const older: EncounterAsset = {
-      id: recoveredId('encounter', copied.filePath!), type: 'encounter', name: 'Encounter', tags: [], collection: 'Fen copy', filePath: copied.filePath,
+      id: recoveredId('encounter', path), type: 'encounter', name: 'Encounter', tags: [], collection: 'Fen copy', filePath: path,
       createdAt: adoptedAt, modifiedAt: edited ? adoptedAt + 1 : adoptedAt, tokens: back(copied.tokens), data: { ...copied.data, tokens: back(copied.data!.tokens!) },
     };
     const files = Object.fromEntries(a.files);
-    files[copied.filePath!] = serializeRecord(older);
+    delete files[copied.filePath!];
+    files[path] = serializeRecord(older);
     const cache = JSON.parse(files[CACHE]!) as { assets: Record<string, unknown> };
     delete cache.assets[copied.id];
     cache.assets[older.id] = older;
