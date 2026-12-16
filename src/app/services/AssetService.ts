@@ -447,13 +447,7 @@ export class AssetService {
     }
     if (!this.metadata || this.automaticDepth > 0) return;
     this.library.markDerived(this.metadata, before);
-    if (!changed && this.saveCount === savesBefore && !this.library.owesWrite) return;
-    try {
-      await this.saveMetadata();
-    } catch (error) {
-      this.library.tellUnwritten(error);
-      throw error;
-    }
+    if (changed || this.saveCount !== savesBefore || this.library.owesWrite) await this.saveMetadata().catch((error: unknown) => this.library.failedByItself(error));
   }
 
   /**
@@ -575,11 +569,7 @@ export class AssetService {
       // It lies in the library's folder: while that is away, writing it would put a folder in the way of its return.
       const writeCache = async (bookkeeping: LibraryState): Promise<void> => {
         if (this.libraryAway && !this.app.vault.getFolderByPath(COLLECTIONS_DIR)) return;
-        try {
-          await this.writeMetadataFile(indexText(snapshot, LIBRARY_STATE_KEY, JSON.stringify(bookkeeping)));
-        } catch (error) {
-          throw new CacheWriteError(error);
-        }
+        await this.writeMetadataFile(indexText(snapshot, LIBRARY_STATE_KEY, JSON.stringify(bookkeeping))).catch((error: unknown) => { throw new CacheWriteError(error); });
       };
       await (persistFiles ? this.library.persist(snapshot, writeCache, kind) : writeCache(this.library.bookkeeping));
     });

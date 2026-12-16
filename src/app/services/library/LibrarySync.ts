@@ -67,11 +67,16 @@ export class LibrarySync {
     return this.filesRead && !this.filesWritten;
   }
 
-  /** Tells the GM that a save Atlas made by itself could not write library files, once until a save writes them all. */
-  tellUnwritten(error: unknown): void {
-    if (!(error instanceof LibraryFilesError) || this.toldUnwritten) return;
-    this.toldUnwritten = true;
-    showNotice(t('index.filesUnsaved', { path: error.paths[0] ?? '' }), 0);
+  /**
+   * Throws `error`, the failure of a save Atlas made by itself (a vault check's closing save), which
+   * no caller shows: one that could not write library files tells the GM, once until a save writes them all.
+   */
+  failedByItself(error: unknown): never {
+    if (error instanceof LibraryFilesError && !this.toldUnwritten) {
+      this.toldUnwritten = true;
+      showNotice(t('index.filesUnsaved', { path: error.paths[0] ?? '' }), 0);
+    }
+    throw error;
   }
 
   /** Reads the library files that changed and takes them into `metadata`. */

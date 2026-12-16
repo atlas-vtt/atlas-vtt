@@ -46,11 +46,12 @@ export class LibraryWriter {
 
   /**
    * Writes the files, then the cache as it is once the files that leave are gone (`writeCache`),
-   * and only then trashes them: a save whose cache fails is put back, and a file it had trashed
-   * would come back as a new file, its copy left in the trash. The cache never names a file the
-   * save took away, so one put back from the trash is new to the next start. A file that could
-   * not be trashed is named again. Putting back (`undo`) trashes before the cache: what it takes
-   * away is what the failed save made, which a cache that cannot be written either never named.
+   * and only then trashes them: a save whose cache fails trashes nothing, since an undoable one is
+   * put back and a file it had trashed would come back as a new file, its copy left in the trash.
+   * The cache never names a file the save took away, so one put back from the trash is new to the
+   * next start; a file that could not be trashed is named again. Putting back (`undo`) trashes
+   * before the cache: what it takes away is what the failed save made, which a cache that cannot
+   * be written either never named.
    */
   async write(desired: readonly DesiredFile[], writeCache: (state: LibraryState) => Promise<void>, kind: SaveKind): Promise<void> {
     const failures = await this.writeChanged(desired);
