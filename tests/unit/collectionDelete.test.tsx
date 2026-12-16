@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { AssetService, type Asset } from '../../src/app/services/AssetService';
 import { planCollectionDelete } from '../../src/app/services/assetDelete';
+import { transferAssets } from '../../src/app/services/assetTransfer/assetTransfer';
 import { confirmAction } from '../../src/app/ui/confirmDialog';
 import TagManager from '../../src/app/packages/components/asset-manager/TagManager';
 import { useTagsAndCollections } from '../../src/app/packages/components/asset-manager/hooks/useTagsAndCollections';
@@ -178,6 +179,39 @@ it('leaves a scene of its own whole, so that it comes back whole from the trash'
   expect(message()).toEqual([TO_TRASH, ON_CAVE]);
   expect(vi.mocked(vault.app.vault.process).mock.calls.map(([file]) => file.path)).toEqual([CAVE]);
   expect(vault.files.has(LAIR)).toBe(false);
+});
+
+it('deletes what the collection holds when the delete runs: a token moved out while the confirmation was open stays', async () => {
+  const wolf = await token('Wolf', WOLF, 'Fen');
+  const bat = await token('Bat', BAT, 'Fen');
+  vi.mocked(confirmAction).mockImplementationOnce(async () => {
+    await transferAssets(vault.app, assets, { assetIds: [wolf.id], targetCollectionId: 'Moor', mode: 'move' });
+    return true;
+  });
+
+  await deleteCollections('Fen');
+
+  expect(await assets.getAssetById(wolf.id)).toMatchObject({ collection: 'Moor' });
+  expect(vault.files.has(WOLF)).toBe(true);
+  expect(placedImages(CAVE)).toEqual([WOLF]);
+  expect(await inIndex(bat)).toBe(false);
+});
+
+it('deletes nothing of a collection that became the default one while the confirmation was open', async () => {
+  const wolf = await token('Wolf', WOLF, 'Fen');
+  vi.mocked(confirmAction).mockImplementationOnce(async () => {
+    // A sync took the default collection's folder away: the oldest collection takes over.
+    for (const path of [...vault.folders]) if (path.startsWith('atlas-vtt/collections/Default')) vault.folders.delete(path);
+    await assets.reconcileWithVault();
+    return true;
+  });
+
+  await deleteCollections('Fen');
+
+  expect(assets.getDefaultCollectionId()).toBe('Fen');
+  expect(await assets.getAssetById(wolf.id)).toMatchObject({ collection: 'Fen' });
+  expect(vault.files.has(WOLF)).toBe(true);
+  expect(placedImages(CAVE)).toEqual([WOLF]);
 });
 
 it('changes nothing when the GM does not confirm', async () => {

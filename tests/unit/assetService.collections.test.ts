@@ -105,6 +105,18 @@ it('deletes a collection whose folder could not be trashed, and leaves the folde
   expect(service.vault.folders.has('atlas-vtt/collections/Winter Camp')).toBe(true);
 });
 
+it('deletes no collection the index does not know: nothing is saved, and a folder of that name stays', async () => {
+  const service = await setup();
+  await service.vault.app.vault.create('atlas-vtt/collections/Stray/notes.md', 'Kept');
+  const write = vi.spyOn(service.vault.app.vault.adapter, 'write');
+  write.mockClear();
+
+  expect(await service.deleteAssets([], { collections: ['Stray'] })).toBeNull();
+
+  expect(write.mock.calls.map(([path]) => path)).not.toContain(METADATA_PATH);
+  expect(service.vault.files.get('atlas-vtt/collections/Stray/notes.md')).toBe('Kept');
+});
+
 it('keeps a collection whose own file could not be trashed', async () => {
   const service = await setup();
   const goblin = await service.addTokenAsset({ name: 'Goblin', imagePath: 'goblin.webp', collection: 'Winter Camp', tags: [] });
