@@ -76,8 +76,9 @@ export function useCreatorSave({ app, assetService, mode, collection, editToken,
       const saved = await (editToken ? run : keepCreatorSave(mode, run));
       if (saved > 0) app.workspace.trigger('atlas-vtt:refresh-assets');
       // A save its creator's close stopped closes nothing: the creator open by now is another one.
-      if (saved === total && !signal.aborted) onSaved();
-      else if (saved > 0) setSaveError(t('creator.savedSome', { saved, total }));
+      if (signal.aborted) return;
+      if (saved === total) onSaved();
+      else setSaveError(t('creator.savedSome', { saved, total }));
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : t('creator.savePreviewsFailed'));
       if (error instanceof AssetRegistrationUncertainError) setSaveBlocked(true);
