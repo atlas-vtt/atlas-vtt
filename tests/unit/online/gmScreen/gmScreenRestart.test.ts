@@ -263,8 +263,11 @@ describe('the rig that plays the relay', () => {
     vi.spyOn(webcrypto.subtle, 'digest').mockImplementation(() => new Promise((resolve) => { finish = () => resolve(new ArrayBuffer(32)); }));
     const rig = sessionRig(null, relay().create);
     const starting = rig.session.start();
-    await expect(rig.settle()).rejects.toThrow(/^crypto.subtle.digest has not settled after \d+ ms/);
-    finish();
+    try {
+      await expect(rig.settle()).rejects.toThrow(/^crypto.subtle.digest has not settled after \d+ ms/);
+    } finally {
+      finish();
+    }
     await starting;
   });
 });

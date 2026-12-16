@@ -117,12 +117,15 @@ const work = (() => {
       return typeof member === 'function' ? member.bind(target) : member;
     },
   });
-  /** Resolves once every call running now has settled; rejects, naming them, when one has run for `CRYPTO_STUCK_MS`. */
+  /**
+   * Resolves once every call running now has settled; rejects when one has run for `CRYPTO_STUCK_MS`, naming
+   * the calls still running then and counting them no longer, so the tests after it do not wait for them.
+   */
   const allSettled = (): Promise<void> => new Promise((resolve, reject) => {
-    const calls = [...running.values()];
-    const oldest = Math.min(...calls.map(({ at }) => at));
+    const oldest = Math.min(...[...running.values()].map(({ at }) => at));
     const timer = setTimeout(() => {
-      const names = [...new Set(calls.map(({ name }) => name))].join(', ');
+      const names = [...new Set([...running.values()].map(({ name }) => name))].join(', ');
+      running.clear();
       reject(new Error(`${names} has not settled after ${CRYPTO_STUCK_MS} ms`));
     }, Math.max(0, oldest + CRYPTO_STUCK_MS - performance.now()));
     void Promise.allSettled(running.keys()).then(() => {
