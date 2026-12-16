@@ -111,6 +111,17 @@ describe('the token creator while its previews are not known yet', () => {
     expect(Math.abs(card.height - placeholder.height), `height ${card.height} was ${placeholder.height}`).toBeLessThanOrEqual(SLACK);
   });
 
+  it('draws the bar of a token placeholder\'s zoom row as wide as the bars above it, and gives a reader no button', async () => {
+    flushSync(() => root.render(React.createElement(SettlingPane, { mode: 'token' })));
+    await expect.poll(() => boxOf(host, '.atlas-token-creator__grid-skeleton .atlas-token-card__zoom-skeleton')).not.toBeNull();
+    await nextFrame();
+    const zoom = boxOf(host, '.atlas-token-creator__grid-skeleton .atlas-token-card__zoom-skeleton')!;
+    const ring = boxOf(host, '.atlas-token-creator__grid-skeleton .atlas-token-card__ring-skeleton')!;
+
+    expect(Math.abs(ring.width - zoom.width), `zoom bar ${zoom.width} against ${ring.width}`).toBeLessThanOrEqual(SLACK);
+    expect(host.querySelector('.atlas-token-creator__grid-skeleton button:not([aria-hidden="true"])')).toBeNull();
+  });
+
   it('fills a tall pane with rows of placeholders', async () => {
     host.style.cssText = WINDOW_ROOM;
     flushSync(() => root.render(inWindow(React.createElement(SettlingPane, { mode: 'token' }))));
