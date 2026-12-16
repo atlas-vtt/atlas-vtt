@@ -86,8 +86,8 @@ describe('StatblockTokenSync', () => {
     f.link({ type: 'unlinked', tokenImagePath: 'hero.png', statblockPath: null });
     await vi.waitFor(() => expect(f.store.getState().objects.tokens.hero?.statblockPath).toBeUndefined());
     const hero = f.store.getState().objects.tokens.hero;
-    expect(hero).toMatchObject({ x: 10, y: 20, imagePath: 'hero.png' });
-    for (const key of ['statblockPath', 'name', 'statblockName', 'resources', 'difficulty', 'overriddenMax']) {
+    expect(hero).toMatchObject({ x: 10, y: 20, imagePath: 'hero.png', name: 'Hero' });
+    for (const key of ['statblockPath', 'statblockName', 'resources', 'difficulty', 'overriddenMax']) {
       expect(hero).not.toHaveProperty(key, expect.anything());
     }
     expect(f.store.getState().objects.tokens.other).toMatchObject({ name: 'Custom', statblockPath: 'Hero.md' });

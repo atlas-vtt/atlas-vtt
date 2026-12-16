@@ -18,10 +18,12 @@ import type { Character } from '../../types';
 export type StatblockLinkUpdates =
   Partial<Pick<Character, 'name' | 'difficulty' | 'resources'>>;
 
-/** Clears every statblock-derived field when a token is unlinked; user preferences stay. */
+/**
+ * Clears every statblock-derived field when a token is unlinked. User preferences stay, and so does
+ * `name`: the token's own, which a link only renamed.
+ */
 export const STATBLOCK_UNLINK_UPDATES = {
   statblockPath: undefined,
-  name: undefined,
   statblockName: undefined,
   resources: undefined,
   overriddenMax: undefined,
