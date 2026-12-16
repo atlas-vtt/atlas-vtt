@@ -179,6 +179,44 @@ describe('a save its creator was closed during', () => {
     await waitFor(() => expect((screen.getByRole('button', { name: /Create.*↵/ }) as HTMLButtonElement).disabled).toBe(false));
   });
 
+  it('shows a creator opened before it ends loading in its own pane, whatever it stores meanwhile, with the rail at rest', async () => {
+    const { app } = createInMemoryApp();
+    app.workspace = { trigger: vi.fn(), onLayoutReady: vi.fn() };
+    let storeAll!: () => Promise<void>;
+    let finish!: () => Promise<void>;
+    fake.save.mockImplementationOnce((options: { previews: { id: string }[]; onSaved: (ids: string[]) => void }) => new Promise<number>((resolve) => {
+      storeAll = async () => act(async () => { options.onSaved(options.previews.map(p => p.id)); });
+      finish = async () => act(async () => { resolve(options.previews.length); });
+    }));
+    const open = (onClose = vi.fn()): ReturnType<typeof render> => render(<AtlasUIContext.Provider value={{ app, view: null, pixiApp: null, renderer: null }}><TokenCreator isOpen onClose={onClose} /></AtlasUIContext.Provider>);
+    const first = open();
+    fireEvent.change(first.container.querySelector('input[type=file]')!, { target: { files: ['Wolf', 'Bear'].map(name => new File(['art'], `${name}.png`, { type: 'image/png' })) } });
+    await screen.findByDisplayValue('Bear');
+    await waitFor(() => expect(first.container.querySelectorAll('.atlas-token-card__busy')).toHaveLength(0));
+    fireEvent.click(screen.getByRole('button', { name: /Create.*↵/ }));
+    await waitFor(() => expect(fake.save).toHaveBeenCalledTimes(1));
+    first.unmount();
+
+    const onClose = vi.fn();
+    const again = open(onClose);
+    const rail = again.container.querySelector('.atlas-token-creator__rail')!;
+    const shown = (): Record<string, unknown> => ({
+      placeholders: again.container.querySelectorAll('.atlas-token-creator__grid-skeleton .atlas-token-card').length > 0,
+      empty: again.container.querySelector('.atlas-token-creator__empty') !== null,
+      status: screen.queryByRole('status')?.textContent ?? null,
+      railInert: rail.hasAttribute('inert'),
+      railCountsDrafts: rail.textContent?.includes('Selection') ?? false,
+      discard: screen.queryByRole('button', { name: 'Discard' }) !== null,
+    });
+    const atRest = { placeholders: true, empty: false, status: 'Loading tokens', railInert: true, railCountsDrafts: false, discard: false };
+    const whileItSaves = shown();
+    await storeAll();
+    expect({ whileItSaves, onceItStoredAll: shown() }).toEqual({ whileItSaves: atRest, onceItStoredAll: atRest });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    await finish();
+  });
+
   it('closes no creator once it stored every preview', async () => {
     const closeFirst = vi.fn();
     const { open, finish } = await closedWhileSaving(closeFirst);
