@@ -43,10 +43,10 @@ async function setup(stored: string, showRing: boolean, thumbnailPath?: string, 
 
 const stored = 'atlas-vtt/collections/Default/tokens/Acolyte.webp';
 
-it('crops the stored image into its own file when the ring is turned on', async () => {
+it('crops the stored image into its own file as a new token when the ring is turned on', async () => {
   const { app, files, assetService, token, save } = await setup(stored, false);
-  expect(await save()).toBe(1);
-  expect(cropTokenImage).toHaveBeenCalledWith(expect.any(File), STORED_IMAGE_SCALE, { x: 0, y: 0 }, undefined);
+  expect(await save({ storedRing: false, ...cropReset({ file: null, showRing: true, storedRing: false }) })).toBe(1);
+  expect(cropTokenImage).toHaveBeenCalledWith(expect.any(File), 1, { x: 0, y: 0 }, undefined);
   expect(files.get(stored)).toBe('cropped');
   expect(app.vault.createBinary).not.toHaveBeenCalled();
   expect(await assetService.getAssetById(token.id)).toMatchObject({ imagePath: stored, showRing: true });

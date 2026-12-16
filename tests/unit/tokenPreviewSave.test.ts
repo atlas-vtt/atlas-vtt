@@ -6,7 +6,8 @@ import { AssetRegistrationUncertainError } from '../../src/app/services/assetReg
 import { saveTokenPreviews } from '../../src/app/packages/components/asset-manager/token-creator/saveTokenPreviews';
 import type { TokenPreview } from '../../src/app/packages/components/asset-manager/token-creator/types';
 import { prebuildMosaicCanvasAt } from '../../src/app/pixi/mosaicCanvas/prebuildMosaicCanvas';
-import { createInMemoryApp } from '../mocks/inMemoryVault';
+import { createInMemoryApp, interceptWrites } from '../mocks/inMemoryVault';
+import { recordFilePath } from '../../src/app/services/library/libraryPaths';
 import { tokenVideoWebm } from '../fixtures/tokenVideoFixture';
 import { videoMapWebm } from '../fixtures/videoMapFixture';
 
@@ -14,6 +15,12 @@ import { videoMapWebm } from '../fixtures/videoMapFixture';
 const MP4 = new Uint8Array([0, 0, 0, 24, ...[...'ftypisom'].map((c) => c.charCodeAt(0)), 0, 0, 2, 0, ...[...'isommp41'].map((c) => c.charCodeAt(0))]);
 
 vi.mock('../../src/app/pixi/mosaicCanvas/prebuildMosaicCanvas', () => ({ prebuildMosaicCanvasAt: vi.fn() }));
+/** Where set, the next vault check waits inside its reading of the vault for it. */
+const vaultReading = vi.hoisted((): { hold: (() => Promise<void>) | null } => ({ hold: null }));
+vi.mock('../../src/app/services/vault-sync/vaultListing', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/app/services/vault-sync/vaultListing')>();
+  return { ...actual, readVault: async (...args: Parameters<typeof actual.readVault>) => { await vaultReading.hold?.(); return actual.readVault(...args); } };
+});
 
 const note = 'Bestiary/Goblin.md';
 const image = 'Artwork/goblin.webp';
@@ -154,16 +161,110 @@ describe('a save of the asset index that fails', () => {
     expect(options.onSaved).not.toHaveBeenCalled();
   });
 
-  it('keeps a still map\'s art and takes back only its thumbnail', async () => {
+  it('takes back a still map\'s art and thumbnail and keeps no record of it when the save fails for certain', async () => {
     const { app, files, assetService, options, preview } = setup();
     await assetService.initialize();
     app.fileManager.trashFile = vi.fn(async (trashed: TFile) => { files.delete(trashed.path); });
     refuseIndex(app, true);
     expect(await saveTokenPreviews({ ...options, mode: 'map', previews: [wolf(preview)], waitForOptimized: withThumbnail })).toBe(0);
-    const written = app.vault.createBinary.mock.calls.map(([path]: [string]) => path);
-    expect(written).toHaveLength(2);
-    expect(stored(files)).toEqual(written.filter((path) => !path.includes('/thumbnails/')));
+    expect(app.vault.createBinary).toHaveBeenCalledTimes(2);
+    expect(await assetService.getAssets(undefined, 'map')).toEqual([]);
+    expect([...files.keys()].filter((path) => path.includes('/maps/'))).toEqual([]);
+    expect(stored(files)).toEqual([]);
     expect(options.onSaved).not.toHaveBeenCalled();
+  });
+
+  /** Record files under the folder `kind` cannot be created, from the `from`th on; the index's cache can still be written. */
+  function refuseRecords(app: ReturnType<typeof setup>['app'], kind: string, from = 1): void {
+    let seen = 0;
+    interceptWrites(app.vault, 'create', (path) => {
+      if (path.includes(`/${kind}/`) && ++seen >= from) throw new Error('Disk full');
+    });
+  }
+  const cachedIds = (files: Map<string, string>): string[] => Object.keys((JSON.parse(files.get('atlas-vtt/.atlas-data/assets-metadata.json')!) as { assets: object }).assets);
+
+  it('takes back a map, its art and the cache\'s entry when its record file cannot be written', async () => {
+    const { app, files, assetService, options, preview } = setup();
+    await assetService.initialize();
+    refuseRecords(app, 'maps');
+    expect(await saveTokenPreviews({ ...options, mode: 'map', previews: [wolf(preview)], waitForOptimized: withThumbnail })).toBe(0);
+    expect(await assetService.getAssets(undefined, 'map')).toEqual([]);
+    expect(cachedIds(files)).toEqual([]);
+    expect(stored(files)).toEqual([]);
+    expect(options.onSaved).not.toHaveBeenCalled();
+  });
+
+  it('takes back a whole batch of tokens when a later token\'s record file cannot be written', async () => {
+    const { app, files, assetService, options, preview } = setup();
+    await assetService.initialize();
+    refuseRecords(app, 'tokens', 2);
+    expect(await saveTokenPreviews({ ...options, previews: [wolf(preview, 'a'), wolf(preview, 'b')], waitForOptimized: withThumbnail })).toBe(0);
+    expect(await assetService.getTokenAssets()).toEqual([]);
+    expect(cachedIds(files)).toEqual([]);
+    expect([...files.keys()].filter((path) => path.includes('/tokens/'))).toEqual([]);
+    expect(stored(files)).toEqual([]);
+    expect(options.onSaved).not.toHaveBeenCalled();
+  });
+
+  it('counts a token as saved when the cache\'s write threw after it landed, before the library files were read', async () => {
+    const { app, files, assetService, options, preview } = setup();
+    await assetService.getTokenAssets();
+    interceptWrites(app.vault.adapter, 'write', (path, data) => {
+      if (!path.endsWith('assets-metadata.json')) return;
+      files.set(path, data as string);
+      throw new Error('Disk full');
+    });
+    expect(await saveTokenPreviews({ ...options, previews: [wolf(preview)] })).toBe(1);
+    const [token] = await assetService.getTokenAssets();
+    expect(cachedIds(files)).toEqual([token!.id]);
+    expect(stored(files)).toEqual([token!.imagePath]);
+  });
+
+  /** Starts a vault check and returns once it waits inside its reading of the vault, with what resumes it and its end. */
+  async function pauseVaultCheck(assetService: AssetService): Promise<{ resume: () => void; checked: Promise<unknown> }> {
+    let resume!: () => void;
+    const held = new Promise<void>((resolve) => { resume = resolve; });
+    const reached = new Promise<void>((resolve) => {
+      vaultReading.hold = async () => { vaultReading.hold = null; resolve(); await held; };
+    });
+    const checked = assetService.reconcileWithVault();
+    await reached;
+    return { resume, checked };
+  }
+
+  it('keeps a token whose save ran during a vault check when the cache\'s write threw after it landed', async () => {
+    const { app, files, assetService, options, preview } = setup();
+    await assetService.vaultChecked();
+    app.fileManager.trashFile = vi.fn(async (trashed: TFile) => { files.delete(trashed.path); });
+    const check = await pauseVaultCheck(assetService);
+    const restore = interceptWrites(app.vault.adapter, 'write', (path, data) => {
+      if (!path.endsWith('assets-metadata.json')) return;
+      files.set(path, data as string);
+      throw new Error('Disk full');
+    });
+    expect(await saveTokenPreviews({ ...options, previews: [wolf(preview)], waitForOptimized: withThumbnail })).toBe(1);
+    restore();
+    check.resume();
+    await check.checked;
+    const [token] = await assetService.getTokenAssets();
+    expect(token!.name).toBe('Wolf wolf');
+    expect(stored(files)).toEqual([token!.imagePath, token!.thumbnailPath].sort());
+    expect(cachedIds(files)).toEqual([token!.id]);
+    expect(files.has(recordFilePath(token!))).toBe(true);
+    expect(options.onSaved).toHaveBeenCalledWith(['wolf']);
+  });
+
+  it('keeps a token\'s art and stops when its save ran during a vault check and cannot be checked', async () => {
+    const { app, files, assetService, options, preview } = setup();
+    await assetService.vaultChecked();
+    const check = await pauseVaultCheck(assetService);
+    refuseIndex(app, false);
+    await expect(saveTokenPreviews({ ...options, previews: [wolf(preview)], waitForOptimized: withThumbnail })).rejects.toBeInstanceOf(AssetRegistrationUncertainError);
+    expect(stored(files)).toHaveLength(2);
+    expect(app.fileManager.trashFile).not.toHaveBeenCalled();
+    expect(options.onSaved).not.toHaveBeenCalled();
+    check.resume();
+    await check.checked.catch(() => undefined);
   });
 
   it('goes on with the next hundred after a batch fails, and takes back only that batch\'s files', async () => {
@@ -186,6 +287,16 @@ describe('a save of the asset index that fails', () => {
     expect(stored(files)).toHaveLength(2);
     expect(app.fileManager.trashFile).not.toHaveBeenCalled();
     expect(options.onSaved).not.toHaveBeenCalled();
+  });
+
+  it('keeps a map whole, its art, thumbnail and record, and stops when the save cannot be checked', async () => {
+    const { app, files, assetService, options, preview } = setup();
+    await assetService.initialize();
+    refuseIndex(app, false);
+    await expect(saveTokenPreviews({ ...options, mode: 'map', previews: [wolf(preview)], waitForOptimized: withThumbnail })).rejects.toBeInstanceOf(AssetRegistrationUncertainError);
+    const [map] = await assetService.getAssets(undefined, 'map');
+    expect(stored(files)).toEqual([map!.mapFilePath, map!.thumbnailPath].sort());
+    expect(app.fileManager.trashFile).not.toHaveBeenCalled();
   });
 });
 

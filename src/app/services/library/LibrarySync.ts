@@ -1,5 +1,5 @@
 import type { App } from 'obsidian';
-import type { AssetMetadata } from '../AssetService';
+import type { Asset, AssetMetadata } from '../AssetService';
 import { LibraryFileMemo } from './libraryFiles';
 import type { IndexSnapshot } from './indexSnapshot';
 import { readLibraryChanges } from './libraryReader';
@@ -131,6 +131,14 @@ export class LibrarySync {
     } catch (error) {
       console.error('[Atlas library] Could not remove the old visible index:', error);
     }
+  }
+
+  /** Whether the record file of each of `assets` is in the vault, written by this device; until the files were read once, none is written and none is owed. */
+  wroteRecordsOf(assets: readonly Asset[]): boolean {
+    return !this.filesRead || assets.every((asset) => {
+      const path = recordFilePath(asset);
+      return this.hasRecordFile(asset.id, path) && this.app.vault.getFileByPath(path) !== null;
+    });
   }
 
   /** Whether the record of `id` has a file this device read or wrote, so its art or map missing for now does not remove it. */

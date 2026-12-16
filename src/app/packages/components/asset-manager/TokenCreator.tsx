@@ -118,11 +118,12 @@ export function TokenCreator({ isOpen, onClose, mode = 'token', selectedCollecti
       const file = files[0];
       if (!file) return;
       const current = previews.previews[0];
+      const name = current?.name ?? editToken.name;
       const tags = current?.tags ?? editToken.tags;
       const showRing = current?.showRing ?? editToken.showRing ?? true;
       const size = current?.size ?? editToken.size;
       previews.reset(null);
-      previews.addImages([{ file, tags, showRing, size }]);
+      previews.addImages([{ file, name, tags, showRing, size }]);
       return;
     }
     const maps = onImportMaps ? files.filter(file => isUvttFileName(file.name)) : [];

@@ -1,5 +1,5 @@
 import { parseResourceDefinitions } from '../resources/resourceDefinitions';
-import { wasTokenRegistrationSaved } from './assetRegistrationRecovery';
+import { isCheckableBatch, wasRegistrationSaved } from './assetRegistrationRecovery';
 import { SettingsService } from './SettingsService';
 import { App, TFile, TFolder } from 'obsidian';
 import { ensureAdapterFolder, renameFolderInVault } from '../plugin/vaultFolders';
@@ -1006,13 +1006,12 @@ export class AssetService {
     }
 
     for (const newAsset of newAssets) this.metadata!.assets[newAsset.id] = newAsset;
+    const saveWritesRecordFiles = this.automaticDepth === 0;
     try {
       await this.saveMetadata();
     } catch (error) {
-      // One write holds every asset, so one token tells whether all were saved
-      const token = newAssets.find((asset): asset is TokenAsset => asset.type === 'token');
-      if (!token || newAssets.some((asset) => asset.type !== 'token')) throw error;
-      if (!await wasTokenRegistrationSaved(this.app, token)) {
+      if (!isCheckableBatch(newAssets)) throw error;
+      if ((saveWritesRecordFiles && !this.library.wroteRecordsOf(newAssets)) || !await wasRegistrationSaved(this.app, newAssets)) {
         const previous = structuredClone(this.metadata!);
         for (const newAsset of newAssets) delete previous.assets[newAsset.id];
         await this.rollBackTo(previous);

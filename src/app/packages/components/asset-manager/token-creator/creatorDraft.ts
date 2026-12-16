@@ -30,6 +30,9 @@ export interface CreatorSettings {
 // Only saving it or Discard clears it.
 const drafts = new Map<CreatorMode, CreatorDraft>();
 const settings = new Map<CreatorMode, CreatorSettings>();
+// A save goes on for a moment after its creator closed, and a creator may open with the draft before it ends.
+const takers = new Map<CreatorMode, (ids: readonly string[]) => void>();
+const saves = new Map<CreatorMode, Promise<void>>();
 
 function revokePreviews(previews: readonly TokenPreview[]): void {
   for (const preview of previews) if (preview.previewUrl.startsWith('blob:')) URL.revokeObjectURL(preview.previewUrl);
@@ -46,9 +49,46 @@ export function keepCreatorDraft(mode: CreatorMode, draft: CreatorDraft): void {
   else drafts.set(mode, draft);
 }
 
-/** Forgets the draft without revoking its images: a creator that opened with it holds them now. */
-export function forgetCreatorDraft(mode: CreatorMode): void {
+/**
+ * Forgets the draft without revoking its images: the creator that opened with it holds them now, and
+ * `removeSaved` takes out those the closed creator's save stores later, until the returned release.
+ * Those it stored between that creator's render with `opened` and this take have left the draft already.
+ */
+export function takeCreatorDraft(mode: CreatorMode, opened: CreatorDraft, removeSaved: (ids: readonly string[]) => void): () => void {
+  const kept = new Set(drafts.get(mode)?.previews.map(p => p.id));
+  const saved = opened.previews.filter(p => !kept.has(p.id)).map(p => p.id);
   drafts.delete(mode);
+  takers.set(mode, removeSaved);
+  if (saved.length > 0) removeSaved(saved);
+  return () => { if (takers.get(mode) === removeSaved) takers.delete(mode); };
+}
+
+/** Previews a closed creator's save stored: they leave the creator that opened with its draft since, or else the draft. */
+export function dropSavedPreviews(mode: CreatorMode, ids: readonly string[]): void {
+  const taker = takers.get(mode);
+  if (taker) return taker(ids);
+  const draft = drafts.get(mode);
+  if (!draft) return;
+  const saved = new Set(ids);
+  revokePreviews(draft.previews.filter(p => saved.has(p.id)));
+  keepCreatorDraft(mode, {
+    ...draft,
+    previews: draft.previews.filter(p => !saved.has(p.id)),
+    conversions: new Map([...draft.conversions].filter(([id]) => !saved.has(id))),
+  });
+}
+
+/** Runs a creator's save, which a creator of this kind that opens before it ends waits for: it may store previews of the draft. */
+export function keepCreatorSave<T>(mode: CreatorMode, save: Promise<T>): Promise<T> {
+  const settled = save.then(() => undefined, () => undefined);
+  saves.set(mode, settled);
+  void settled.then(() => { if (saves.get(mode) === settled) saves.delete(mode); });
+  return save;
+}
+
+/** The save a creator of this kind runs, if one does; it settles once that save ended, whatever its outcome. */
+export function runningCreatorSave(mode: CreatorMode): Promise<void> | undefined {
+  return saves.get(mode);
 }
 
 export function creatorSettings(mode: CreatorMode): CreatorSettings {

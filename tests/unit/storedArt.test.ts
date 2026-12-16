@@ -71,16 +71,6 @@ describe('art for new assets', () => {
     expect(batch.pending).toEqual([]);
   });
 
-  it('keeps art that asks to stay, and takes back its thumbnail', async () => {
-    const { vault, thumbnails, stored } = setup();
-    const batch = new ArtBatch<string>(vault.app, thumbnails);
-    const map = await batch.write({ name: 'Crypt', bytes: png, thumbnail: thumbnail(), keepArtIfUnsaved: true });
-
-    await expect(batch.register(async () => { throw new Error('Disk full'); })).rejects.toThrow('Disk full');
-
-    expect(stored()).toEqual([map.imagePath]);
-  });
-
   it('stays, with its thumbnail, when the save may have committed', async () => {
     const { vault, thumbnails, stored } = setup();
     const batch = new ArtBatch<string>(vault.app, thumbnails);
