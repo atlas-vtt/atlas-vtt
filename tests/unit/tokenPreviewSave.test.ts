@@ -6,7 +6,7 @@ import { AssetRegistrationUncertainError } from '../../src/app/services/assetReg
 import { saveTokenPreviews } from '../../src/app/packages/components/asset-manager/token-creator/saveTokenPreviews';
 import type { TokenPreview } from '../../src/app/packages/components/asset-manager/token-creator/types';
 import { prebuildMosaicCanvasAt } from '../../src/app/pixi/mosaicCanvas/prebuildMosaicCanvas';
-import { createInMemoryApp } from '../mocks/inMemoryVault';
+import { createInMemoryApp, interceptWrites } from '../mocks/inMemoryVault';
 import { tokenVideoWebm } from '../fixtures/tokenVideoFixture';
 import { videoMapWebm } from '../fixtures/videoMapFixture';
 
@@ -163,6 +163,38 @@ describe('a save of the asset index that fails', () => {
     expect(app.vault.createBinary).toHaveBeenCalledTimes(2);
     expect(await assetService.getAssets(undefined, 'map')).toEqual([]);
     expect([...files.keys()].filter((path) => path.includes('/maps/'))).toEqual([]);
+    expect(stored(files)).toEqual([]);
+    expect(options.onSaved).not.toHaveBeenCalled();
+  });
+
+  /** Record files under the folder `kind` cannot be created, from the `from`th on; the index's cache can still be written. */
+  function refuseRecords(app: ReturnType<typeof setup>['app'], kind: string, from = 1): void {
+    let seen = 0;
+    interceptWrites(app.vault, 'create', (path) => {
+      if (path.includes(`/${kind}/`) && ++seen >= from) throw new Error('Disk full');
+    });
+  }
+  const cachedIds = (files: Map<string, string>): string[] => Object.keys((JSON.parse(files.get('atlas-vtt/.atlas-data/assets-metadata.json')!) as { assets: object }).assets);
+
+  it('takes back a map, its art and the cache\'s entry when its record file cannot be written', async () => {
+    const { app, files, assetService, options, preview } = setup();
+    await assetService.initialize();
+    refuseRecords(app, 'maps');
+    expect(await saveTokenPreviews({ ...options, mode: 'map', previews: [wolf(preview)], waitForOptimized: withThumbnail })).toBe(0);
+    expect(await assetService.getAssets(undefined, 'map')).toEqual([]);
+    expect(cachedIds(files)).toEqual([]);
+    expect(stored(files)).toEqual([]);
+    expect(options.onSaved).not.toHaveBeenCalled();
+  });
+
+  it('takes back a whole batch of tokens when a later token\'s record file cannot be written', async () => {
+    const { app, files, assetService, options, preview } = setup();
+    await assetService.initialize();
+    refuseRecords(app, 'tokens', 2);
+    expect(await saveTokenPreviews({ ...options, previews: [wolf(preview, 'a'), wolf(preview, 'b')], waitForOptimized: withThumbnail })).toBe(0);
+    expect(await assetService.getTokenAssets()).toEqual([]);
+    expect(cachedIds(files)).toEqual([]);
+    expect([...files.keys()].filter((path) => path.includes('/tokens/'))).toEqual([]);
     expect(stored(files)).toEqual([]);
     expect(options.onSaved).not.toHaveBeenCalled();
   });
