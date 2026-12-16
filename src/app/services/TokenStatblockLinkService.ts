@@ -15,7 +15,7 @@ import { readStatblockRecord } from '../statblocks/resolve/statblockRecord';
 import { isPersistedMapEnvelope } from './MapPersistence';
 import { statblockPicture } from './statblockImageKeys';
 import { statblockImageSrc } from '../statblocks/render/shared/statblockImage';
-import { NoteFieldWriter } from '../statblocks/notes/NoteFieldWriter';
+import { patchForLink } from './statblockLinkWrites';
 import type { NotePatch } from '../statblocks/notes/patchTypes';
 import type { BaseToken, Character } from '../types';
 import { t } from '../i18n';
@@ -334,7 +334,7 @@ export class TokenStatblockLinkService extends EventEmitter {
    */
   private async updateStatblockImage(statblockPath: string, tokenImagePath: string, linked = true, replacing?: string): Promise<void> {
     if (!this.app.vault.getFileByPath(statblockPath)) return;
-    const outcome = await NoteFieldWriter.forApp(this.app).patchNow(statblockPath, (frontmatter): NotePatch[] => {
+    const outcome = await patchForLink(this.app, statblockPath, (frontmatter): NotePatch[] => {
       const picture = statblockPicture(frontmatter);
       // Path comparison handles differing formats (app:// URLs, relative paths).
       if (replacing !== undefined && (!picture || !sameTokenImage(picture, replacing))) return [];

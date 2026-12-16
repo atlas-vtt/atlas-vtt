@@ -11,6 +11,7 @@ import { TFile, type App } from 'obsidian';
 import type { TokenAsset } from '../../../services/AssetService';
 import { TokenStatblockLinkService } from '../../../services/TokenStatblockLinkService';
 import { setTokenRing } from '../../../services/tokenRingSync';
+import { rememberLinkWrite } from '../../../services/statblockLinkWrites';
 import { linkedTokenArt, statblockImageFile, statblockImageSrc, statblockImageToken } from '../../render/shared/statblockImage';
 import type { TemplateField } from '../../model/templateTypes';
 import { valueText } from '../../values/valueText';
@@ -89,7 +90,10 @@ export async function linkToken(pane: PaneEditController, field: TemplateField, 
     updateStatblockAvatar: true,
     notice: false,
   });
-  if (linked && !hadArt && field.key !== LINK_IMAGE_KEY) await setArt(pane, field, token.imagePath);
+  if (linked && !hadArt && field.key !== LINK_IMAGE_KEY) {
+    await setArt(pane, field, token.imagePath);
+    await rememberLinkWrite(pane.app, pane.notePath);
+  }
   return linked;
 }
 

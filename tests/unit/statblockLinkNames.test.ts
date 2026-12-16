@@ -211,6 +211,19 @@ it('keeps the names of the tokens of a statblock whose picture an unlink hands t
   expect({ open: placedOn(store, id), closed: file.state.objects.tokens.vex?.name }).toEqual({ open: 'Captain Vex', closed: 'Captain Vex' });
 });
 
+it('renames the tokens at an edit of the GM that Obsidian reports in the seconds after a link', async () => {
+  const { vault, still } = await library({ name: 'Hazlik' });
+  const edit = async (_vault: CreatureVault, links: Links): Promise<void> => {
+    await fromCardReported(vault, links);
+    addNote(vault, note, { ...vault.frontmatter[note], name: 'Hazlik the Red' });
+    report(vault, note);
+  };
+
+  const names = await namesAfterLink(vault, { renamed: { assetId: still.id, name: 'Captain Vex' } }, edit);
+
+  expect(names).toEqual({ closed: { renamed: 'Captain Vex' }, open: { renamed: 'Hazlik the Red' } });
+});
+
 it('gives a token of an open map that carried its statblock\'s former name the new one at an edit of the note, also where it was renamed while the map was closed', async () => {
   const { vault, still } = await library({ name: 'Hazlik the Red' });
   const links = TokenStatblockLinkService.getInstance(vault.app);

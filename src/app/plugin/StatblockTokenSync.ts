@@ -12,6 +12,7 @@ import { buildStatblockLinkUpdates, statblockLinkName, statblockOnlyNames, type 
 import { applyLinkChange, syncLinkedTokens } from '../pixi/token-renderer/statblockTokenSync';
 import { runInBackground } from '../utils/backgroundTask';
 import { statblockTokenAppearance } from './statblockTokenAppearance';
+import { isLinkWrite } from '../services/statblockLinkWrites';
 
 interface StatblockTokenLinks extends Pick<TokenStatblockLinkService,
   'readStatblockImage' | 'findAssetByAnyPath' | 'getStatblockLinkedToToken' |
@@ -35,7 +36,7 @@ export class StatblockTokenSync {
     private readonly tokenStatblockLinkService: StatblockTokenLinks,
     private readonly resourceDefsProvider: ResourceDefsProvider,
   ) {
-    this.metadataChange = obsApp.metadataCache.on('changed', (file) => this.metadataChanged(file));
+    this.metadataChange = obsApp.metadataCache.on('changed', (file, text) => this.metadataChanged(file, text));
     tokenStatblockLinkService.on('link-changed', this.handleLinkChange);
   }
 
@@ -49,7 +50,7 @@ export class StatblockTokenSync {
     this.tokenStatblockLinkService.off('link-changed', this.handleLinkChange);
   }
 
-  private metadataChanged(file: TFile): Promise<void> {
+  private metadataChanged(file: TFile, text: string): Promise<void> {
     const frontmatter = this.obsApp.metadataCache.getFileCache(file)?.frontmatter;
     if (!frontmatter) return this.changes;
 
@@ -63,6 +64,8 @@ export class StatblockTokenSync {
     // The tokens the note's picture links take their names from the link, as from a card, so they are
     // linked after the tokens linked already followed the edit.
     this.changes = this.changes.then(async () => {
+      // A link's own write into the note is no edit: the tokens keep the names the link gave them.
+      if (isLinkWrite(this.obsApp, file.path, text)) return;
       await this.followStatblock(file.path);
       await this.linkTokenNamedByImage(file);
     }).catch((error: unknown) => console.error('[StatblockTokenSync] Failed to follow a statblock edit:', error));
