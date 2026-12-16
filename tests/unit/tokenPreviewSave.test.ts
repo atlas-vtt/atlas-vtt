@@ -7,6 +7,7 @@ import { saveTokenPreviews } from '../../src/app/packages/components/asset-manag
 import type { TokenPreview } from '../../src/app/packages/components/asset-manager/token-creator/types';
 import { prebuildMosaicCanvasAt } from '../../src/app/pixi/mosaicCanvas/prebuildMosaicCanvas';
 import { createInMemoryApp, interceptWrites } from '../mocks/inMemoryVault';
+import { recordFilePath } from '../../src/app/services/library/libraryPaths';
 import { tokenVideoWebm } from '../fixtures/tokenVideoFixture';
 import { videoMapWebm } from '../fixtures/videoMapFixture';
 
@@ -14,6 +15,12 @@ import { videoMapWebm } from '../fixtures/videoMapFixture';
 const MP4 = new Uint8Array([0, 0, 0, 24, ...[...'ftypisom'].map((c) => c.charCodeAt(0)), 0, 0, 2, 0, ...[...'isommp41'].map((c) => c.charCodeAt(0))]);
 
 vi.mock('../../src/app/pixi/mosaicCanvas/prebuildMosaicCanvas', () => ({ prebuildMosaicCanvasAt: vi.fn() }));
+/** Where set, the next vault check waits inside its reading of the vault for it. */
+const vaultReading = vi.hoisted((): { hold: (() => Promise<void>) | null } => ({ hold: null }));
+vi.mock('../../src/app/services/vault-sync/vaultListing', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/app/services/vault-sync/vaultListing')>();
+  return { ...actual, readVault: async (...args: Parameters<typeof actual.readVault>) => { await vaultReading.hold?.(); return actual.readVault(...args); } };
+});
 
 const note = 'Bestiary/Goblin.md';
 const image = 'Artwork/goblin.webp';
@@ -211,6 +218,53 @@ describe('a save of the asset index that fails', () => {
     const [token] = await assetService.getTokenAssets();
     expect(cachedIds(files)).toEqual([token!.id]);
     expect(stored(files)).toEqual([token!.imagePath]);
+  });
+
+  /** Starts a vault check and returns once it waits inside its reading of the vault, with what resumes it and its end. */
+  async function pauseVaultCheck(assetService: AssetService): Promise<{ resume: () => void; checked: Promise<unknown> }> {
+    let resume!: () => void;
+    const held = new Promise<void>((resolve) => { resume = resolve; });
+    const reached = new Promise<void>((resolve) => {
+      vaultReading.hold = async () => { vaultReading.hold = null; resolve(); await held; };
+    });
+    const checked = assetService.reconcileWithVault();
+    await reached;
+    return { resume, checked };
+  }
+
+  it('keeps a token whose save ran during a vault check when the cache\'s write threw after it landed', async () => {
+    const { app, files, assetService, options, preview } = setup();
+    await assetService.vaultChecked();
+    app.fileManager.trashFile = vi.fn(async (trashed: TFile) => { files.delete(trashed.path); });
+    const check = await pauseVaultCheck(assetService);
+    const restore = interceptWrites(app.vault.adapter, 'write', (path, data) => {
+      if (!path.endsWith('assets-metadata.json')) return;
+      files.set(path, data as string);
+      throw new Error('Disk full');
+    });
+    expect(await saveTokenPreviews({ ...options, previews: [wolf(preview)], waitForOptimized: withThumbnail })).toBe(1);
+    restore();
+    check.resume();
+    await check.checked;
+    const [token] = await assetService.getTokenAssets();
+    expect(token!.name).toBe('Wolf wolf');
+    expect(stored(files)).toEqual([token!.imagePath, token!.thumbnailPath].sort());
+    expect(cachedIds(files)).toEqual([token!.id]);
+    expect(files.has(recordFilePath(token!))).toBe(true);
+    expect(options.onSaved).toHaveBeenCalledWith(['wolf']);
+  });
+
+  it('keeps a token\'s art and stops when its save ran during a vault check and cannot be checked', async () => {
+    const { app, files, assetService, options, preview } = setup();
+    await assetService.vaultChecked();
+    const check = await pauseVaultCheck(assetService);
+    refuseIndex(app, false);
+    await expect(saveTokenPreviews({ ...options, previews: [wolf(preview)], waitForOptimized: withThumbnail })).rejects.toBeInstanceOf(AssetRegistrationUncertainError);
+    expect(stored(files)).toHaveLength(2);
+    expect(app.fileManager.trashFile).not.toHaveBeenCalled();
+    expect(options.onSaved).not.toHaveBeenCalled();
+    check.resume();
+    await check.checked.catch(() => undefined);
   });
 
   it('goes on with the next hundred after a batch fails, and takes back only that batch\'s files', async () => {
