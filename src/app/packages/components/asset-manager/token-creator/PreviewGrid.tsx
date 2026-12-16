@@ -102,7 +102,11 @@ function CardSkeleton({ mode, index }: { mode: CreatorMode; index: number }): Re
       {mode === 'token' && <>
         <Skeleton className="atlas-token-card__ring-skeleton" />
         <Skeleton className="atlas-token-card__field-skeleton" />
-        <div className="atlas-token-card__zoom"><Skeleton className="atlas-token-card__zoom-skeleton" /></div>
+        <div className="atlas-token-card__zoom">
+          <Skeleton className="atlas-token-card__zoom-skeleton" />
+          {/* The card's zoom row is as tall as its percent button, whose height the host's rules for buttons set. */}
+          <button type="button" className="atlas-token-card__zoom-value" tabIndex={-1} inert />
+        </div>
       </>}
     </div>
   );
