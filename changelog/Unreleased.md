@@ -19,3 +19,4 @@
 - The tags of the starter tokens show right after the download, without a restart.
 - Unlinking a token from its statblock gives its tokens on your maps their own name back.
 - A token in the library whose picture cannot be loaded shows its first letter instead of an empty ring.
+- When Sidekick won't start because its link belongs to another Atlas account, New link now takes the place of Start and starts Sidekick on a new link.
