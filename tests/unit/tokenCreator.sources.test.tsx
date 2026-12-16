@@ -146,6 +146,39 @@ describe('a save its creator was closed during', () => {
     await waitFor(() => expect(create.disabled).toBe(false));
   });
 
+  it('shows a creator opened before it ends loading, never a preview it stores, and then only the others', async () => {
+    const { app } = createInMemoryApp();
+    app.workspace = { trigger: vi.fn(), onLayoutReady: vi.fn() };
+    let store!: (names: string[]) => Promise<void>;
+    fake.save.mockImplementationOnce((options: { previews: { id: string; name: string }[]; onSaved: (ids: string[]) => void }) => new Promise<number>((resolve) => {
+      store = async (names) => act(async () => {
+        options.onSaved(options.previews.filter(p => names.includes(p.name)).map(p => p.id));
+        resolve(names.length);
+      });
+    }));
+    const open = (): ReturnType<typeof render> => render(<AtlasUIContext.Provider value={{ app, view: null, pixiApp: null, renderer: null }}><TokenCreator isOpen onClose={vi.fn()} /></AtlasUIContext.Provider>);
+    const first = open();
+    fireEvent.change(first.container.querySelector('input[type=file]')!, { target: { files: ['Wolf', 'Bear'].map(name => new File(['art'], `${name}.png`, { type: 'image/png' })) } });
+    await screen.findByDisplayValue('Bear');
+    await waitFor(() => expect(first.container.querySelectorAll('.atlas-token-card__busy')).toHaveLength(0));
+    fireEvent.click(screen.getByRole('button', { name: /Create.*↵/ }));
+    await waitFor(() => expect(fake.save).toHaveBeenCalledTimes(1));
+    first.unmount();
+
+    const again = open();
+    const whileSaving = {
+      listed: ['Wolf', 'Bear'].filter(name => screen.queryByDisplayValue(name)),
+      footer: again.container.querySelector('.atlas-token-creator__footer')!.textContent,
+      loading: again.container.querySelector('.atlas-token-creator__previews .atlas-skeleton') !== null,
+      createOff: (screen.getByRole('button', { name: /Create.*↵/ }) as HTMLButtonElement).disabled,
+    };
+    await store(['Wolf']);
+    expect(whileSaving).toEqual({ listed: [], footer: expect.not.stringMatching(/ready/), loading: true, createOff: true });
+    await screen.findByDisplayValue('Bear');
+    expect(screen.queryByDisplayValue('Wolf')).toBeNull();
+    await waitFor(() => expect((screen.getByRole('button', { name: /Create.*↵/ }) as HTMLButtonElement).disabled).toBe(false));
+  });
+
   it('closes no creator once it stored every preview', async () => {
     const closeFirst = vi.fn();
     const { open, finish } = await closedWhileSaving(closeFirst);
