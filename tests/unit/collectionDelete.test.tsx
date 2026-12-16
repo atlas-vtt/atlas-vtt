@@ -245,6 +245,26 @@ it('plans nothing of the default collection, whoever asks', async () => {
   expect(plan.scenes).toEqual([]);
 });
 
+it('tells the GM when a folder could not be trashed, and carries out the rest of the delete', async () => {
+  await token('Wolf', WOLF, 'Fen');
+  await token('Bat', BAT, 'Moor');
+  const trash = vault.app.fileManager.trashFile.bind(vault.app.fileManager);
+  vault.app.fileManager.trashFile = vi.fn(async (file) => {
+    if (file.path === 'atlas-vtt/collections/Fen') throw new Error('EBUSY: resource busy or locked');
+    await trash(file);
+  });
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+  await deleteCollections('Fen', 'Moor');
+
+  expect(toast).toHaveBeenCalledWith('Could not delete the collection');
+  expect((await assets.getCollections()).map((collection) => collection.id)).toEqual(['Default']);
+  expect([vault.folders.has('atlas-vtt/collections/Fen'), vault.folders.has('atlas-vtt/collections/Moor')]).toEqual([true, false]);
+  expect([vault.files.has(WOLF), vault.files.has(BAT)]).toEqual([false, false]);
+  expect(placedImages(CAVE)).toEqual([]);
+  expect(reloadCollections).toHaveBeenCalledOnce();
+});
+
 it('shows the collections as they are after a delete that failed', async () => {
   await token('Wolf', WOLF, 'Fen');
   interceptWrites(vault.app.vault.adapter, 'write', (path) => {
