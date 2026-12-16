@@ -42,7 +42,8 @@ beforeEach(() => {
   AssetService.resetInstance();
 });
 
-it('shows the tags of tokens another writer added once it announces them, without reopening', async () => {
+/** An open asset manager on the default collection, hearing the workspace's events. */
+async function openManager(): Promise<{ app: App; assets: AssetService; collection: string; announce: (name: string) => void; result: { current: ReturnType<typeof useAssetData> } }> {
   const { app } = createInMemoryApp();
   ui.app = app;
   const listeners = new Map<string, (() => void)[]>();
@@ -60,6 +61,11 @@ it('shows the tags of tokens another writer added once it announces them, withou
   const collection = assets.getDefaultCollectionId();
   const { result } = renderHook(() => useAssetData('tokens', collection, true));
   await waitFor(() => expect(result.current.tagsLoading).toBe(false));
+  return { app, assets, collection, result, announce: (name) => app.workspace.trigger(name) };
+}
+
+it('shows the tags of tokens another writer added once it announces them, without reopening', async () => {
+  const { app, assets, collection, result } = await openManager();
   expect(result.current.availableTags).toEqual([]);
 
   const { fetch, manifest } = await pack();
@@ -67,4 +73,19 @@ it('shows the tags of tokens another writer added once it announces them, withou
 
   await waitFor(() => expect(result.current.assets.map((asset) => asset.name).sort()).toEqual(['Black Dragon', 'Wolf']));
   await waitFor(() => expect(result.current.availableTags.map((tag) => tag.name).sort()).toEqual(['Beasts', 'Dragons']));
+});
+
+it('keeps the very same tags when a refresh finds them unchanged', async () => {
+  const { assets, collection, announce, result } = await openManager();
+  await act(async () => { await assets.createTag(collection, 'tokens', 'Beasts'); });
+  await act(async () => { announce('atlas-vtt:refresh-assets'); });
+  await waitFor(() => expect(result.current.availableTags.map((tag) => tag.name)).toEqual(['Beasts']));
+  const before = result.current.tagsByGroup;
+
+  const loads = vi.spyOn(assets, 'getCollectionTags');
+  await act(async () => { announce('atlas-vtt:refresh-assets'); });
+  await waitFor(() => expect(loads).toHaveBeenCalled());
+  await act(async () => { await Promise.all(loads.mock.results.map((load) => load.value)); });
+
+  expect(result.current.tagsByGroup).toBe(before);
 });
