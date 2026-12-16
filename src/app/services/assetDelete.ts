@@ -156,13 +156,13 @@ export async function planCollectionDelete(app: App, assetService: AssetService,
  * What leaves with the art a delete trashes, once the index no longer names its tokens and before
  * the art goes: its placements on the scenes `plan` names, and the picture of the notes it names.
  */
-function leavingWithArt(app: App, plan: AssetDeletePlan): (goes: WhatGoes) => Promise<void> {
+function leavingWithArt(app: App, plan: AssetDeletePlan): NonNullable<DeleteOptions['beforeTrash']> {
   const notes = new Set(plan.notes.map((note) => note.path));
-  return async (goes) => {
+  return async (goes, trashed) => {
     const art = trashedArtOf(goes);
     if (art.length === 0) return;
-    // Also with no scene to strip: an open view's history may still hold a placement the GM undid.
-    await removeTokenPlacements(app, plan.scenes, trashedImages(art));
+    // Also with no scene the plan saw: an open view may show a placement not saved yet, or its history one the GM undid.
+    await removeTokenPlacements(app, plan.scenes, trashedImages(art), trashed);
     const released = art.flatMap(({ statblockPath, imagePath }) => (statblockPath && notes.has(statblockPath) ? [{ statblockPath, imagePath }] : []));
     if (released.length === 0) return;
     const links = await statblockLinks(app);
@@ -201,8 +201,8 @@ function redrawThumbnailsOfLeft(app: App, assetService: AssetService, goes: What
 export interface DeleteOptions {
   /** Collections deleted with all they hold: they leave the index in the same save, and their folders go last. */
   readonly collections?: readonly string[];
-  /** Runs once the index is saved, before the files go. */
-  readonly beforeTrash?: ((goes: WhatGoes) => Promise<void>) | undefined;
+  /** Runs once the index is saved, before the files go; `trashed` tells the paths that go to the trash. */
+  readonly beforeTrash?: ((goes: WhatGoes, trashed: (path: string) => boolean) => Promise<void>) | undefined;
 }
 
 /**
@@ -220,7 +220,8 @@ export async function deleteWhatGoes(
   if (goes.records.length === 0 && collections.length === 0) return null;
   const belongings = await belongingsOfDeleted(app, assetService, goes);
   await save(goes);
-  await beforeTrash?.(goes);
+  const folders = collections.map((id) => `${collectionFolderPath(id)}/`);
+  await beforeTrash?.(goes, (path) => belongings.paths.has(path) || folders.some((folder) => path.startsWith(folder)));
   await trashBelongings(app, belongings);
   for (const id of collections) await trashCollectionFolder(app, id);
   return goes;
