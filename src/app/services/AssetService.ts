@@ -680,9 +680,9 @@ export class AssetService {
     });
   }
 
-  private removeTokenReferencesFromGroups(tokenIds: ReadonlySet<string>): boolean {
+  private removeTokenReferencesFromGroups(leaves: (ref: EncounterTokenRef) => boolean): boolean {
     return this.rewriteGroupTokenRefs((tokens) => {
-      const next = tokens.filter((tokenRef) => !tokenRef || !tokenIds.has(tokenRef.id));
+      const next = tokens.filter((tokenRef) => !tokenRef || !leaves(tokenRef));
       return next.length !== tokens.length ? next : null;
     });
   }
@@ -1118,7 +1118,7 @@ export class AssetService {
     const { deleteWhatGoes } = await import('./assetDelete');
     await deleteWhatGoes(this.app, this, Object.values(this.metadata!.assets), ids, async (goes) => {
       const previous = structuredClone(this.metadata!);
-      if (goes.tokenIds.size > 0) this.removeTokenReferencesFromGroups(goes.tokenIds);
+      if (goes.tokenIds.size > 0) this.removeTokenReferencesFromGroups(goes.leaves);
       for (const asset of goes.records) delete this.metadata!.assets[asset.id];
       await this.orRollBack(previous);
     }, placing);

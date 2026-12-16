@@ -11,6 +11,7 @@ const collections = ['default', 'Goblin Warrens'];
 const assetService = {
   getCollectionForMap: (mapPath: string): string | null => collections.find((id) => mapPath.startsWith(`atlas-vtt/collections/${id}/`)) ?? null,
   getDefaultCollectionId: (): string => 'default',
+  getTokenAssets: async (): Promise<[]> => [],
 };
 
 function storeWith(mapPath: string | null): StoreApi<ViewAtlasState> {
