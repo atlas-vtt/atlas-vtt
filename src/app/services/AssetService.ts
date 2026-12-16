@@ -998,7 +998,7 @@ export class AssetService {
     for (const newAsset of newAssets) this.metadata!.assets[newAsset.id] = newAsset;
     const saveWritesRecordFiles = this.automaticDepth === 0;
     try {
-      await this.saveMetadata('undoable');
+      await this.saveMetadata(isCheckableBatch(newAssets) ? 'undoable' : 'save');
     } catch (error) {
       if (!isCheckableBatch(newAssets)) throw error;
       if ((saveWritesRecordFiles && !this.library.wroteRecordsOf(newAssets)) || !await wasRegistrationSaved(this.app, newAssets)) {
