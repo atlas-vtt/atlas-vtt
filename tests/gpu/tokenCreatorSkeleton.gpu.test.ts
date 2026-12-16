@@ -9,11 +9,12 @@ import { PreviewGrid } from '../../src/app/packages/components/asset-manager/tok
 import { useTokenPreviews } from '../../src/app/packages/components/asset-manager/token-creator/useTokenPreviews';
 import type { CreatorMode, TokenPreview } from '../../src/app/packages/components/asset-manager/token-creator/types';
 
-/** The Obsidian variables the creator's sizes come from, at their default values. */
+/** The Obsidian variables the creator's sizes come from, at their default values, and Obsidian's height of every button. */
 const OBSIDIAN = `
   body { margin: 0; --input-height: 30px; --font-ui-small: 13px; --font-ui-smaller: 12px; --font-ui-medium: 15px; --font-medium: 500;
     --radius-s: 4px; --radius-m: 8px; --radius-l: 12px; --radius-xl: 16px; --font-interface: sans-serif; --line-height-tight: 1.3;
     --background-primary: #1e1e1e; --background-secondary: #262626; --text-normal: #dadada; --text-muted: #b3b3b3; --text-faint: #666; }
+  button { height: var(--input-height); }
 `;
 /** A 2 × 2 px image, so the card's art loads without the network. */
 const PIXEL = 'data:image/gif;base64,R0lGODlhAgACAIAAAP///wAAACH5BAAAAAAALAAAAAACAAIAAAIChFEAOw==';
@@ -108,6 +109,17 @@ describe('the token creator while its previews are not known yet', () => {
 
     expect(Math.abs(card.width - placeholder.width), `width ${card.width} was ${placeholder.width}`).toBeLessThanOrEqual(SLACK);
     expect(Math.abs(card.height - placeholder.height), `height ${card.height} was ${placeholder.height}`).toBeLessThanOrEqual(SLACK);
+  });
+
+  it('draws the bar of a token placeholder\'s zoom row as wide as the bars above it, and gives a reader no button', async () => {
+    flushSync(() => root.render(React.createElement(SettlingPane, { mode: 'token' })));
+    await expect.poll(() => boxOf(host, '.atlas-token-creator__grid-skeleton .atlas-token-card__zoom-skeleton')).not.toBeNull();
+    await nextFrame();
+    const zoom = boxOf(host, '.atlas-token-creator__grid-skeleton .atlas-token-card__zoom-skeleton')!;
+    const ring = boxOf(host, '.atlas-token-creator__grid-skeleton .atlas-token-card__ring-skeleton')!;
+
+    expect(Math.abs(ring.width - zoom.width), `zoom bar ${zoom.width} against ${ring.width}`).toBeLessThanOrEqual(SLACK);
+    expect(host.querySelector('.atlas-token-creator__grid-skeleton button:not([aria-hidden="true"])')).toBeNull();
   });
 
   it('fills a tall pane with rows of placeholders', async () => {

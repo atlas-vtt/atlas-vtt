@@ -5,7 +5,7 @@ import type { AssetService } from '../../../../services/AssetService';
 import type { ProgressCount } from '../../primitives/useLingeringTask';
 import { useFrameProgress } from '../../primitives/useFrameProgress';
 import { saveTokenPreviews } from './saveTokenPreviews';
-import { keepCreatorSave, keepUnsettledPreviews } from './creatorDraft';
+import { hasUnsettledPreviews, keepCreatorSave, keepUnsettledPreviews } from './creatorDraft';
 import { useSettledDraft } from './useSettledDraft';
 import type { SavedToken } from './tokenStatblocks';
 import type { useTokenPreviews } from './useTokenPreviews';
@@ -66,6 +66,8 @@ export function useCreatorSave({ app, assetService, libraryFailed, mode, collect
     setSaveError('');
     setSaveFailed(false);
     const savedTokens: SavedToken[] = [];
+    // Counted as batches register: a save that cannot tell whether it registered its last batch throws instead of counting.
+    let registered = 0;
     try {
       const run = saveTokenPreviews({
         app,
@@ -74,7 +76,7 @@ export function useCreatorSave({ app, assetService, libraryFailed, mode, collect
         previews: previews.previews,
         collection,
         tags: [],
-        onSaved: previews.removeMany,
+        onSaved: (ids) => { registered += ids.length; previews.removeMany(ids); },
         onUnsettled: (unsettled) => keepUnsettledPreviews(mode, unsettled),
         signal,
         editToken,
@@ -83,7 +85,11 @@ export function useCreatorSave({ app, assetService, libraryFailed, mode, collect
         onProgress: report,
         onTokensSaved: (tokens) => savedTokens.push(...tokens),
       });
-      const saved = await (editToken ? run : keepCreatorSave(mode, run));
+      // A creator open through a save in doubt ends as one opened after it does: the previews the library holds count as saved.
+      const saved = await (editToken ? run : keepCreatorSave(mode, run)).catch(async (error: unknown) => {
+        if (!(error instanceof AssetRegistrationUncertainError)) throw error;
+        return registered + await settle();
+      });
       if (saved > 0) app.workspace.trigger('atlas-vtt:refresh-assets');
       // A save its creator's close stopped closes nothing: the creator open by now is another one.
       if (signal.aborted) return;
@@ -91,13 +97,12 @@ export function useCreatorSave({ app, assetService, libraryFailed, mode, collect
         onSaved();
       } else {
         setSaveFailed(true);
-        if (saved > 0) setSaveError(t('creator.savedSome', { saved, total }));
+        // While a draft is in doubt the footer says so; "the others stay here" is not true of it once it settles or goes.
+        if (saved > 0 && !hasUnsettledPreviews(mode)) setSaveError(t('creator.savedSome', { saved, total }));
       }
     } catch (error) {
       setSaveFailed(true);
-      // A creator open through such a save ends as one opened after it does.
-      if (error instanceof AssetRegistrationUncertainError) await settle();
-      else setSaveError(error instanceof Error ? error.message : t('creator.savePreviewsFailed'));
+      setSaveError(error instanceof Error ? error.message : t('creator.savePreviewsFailed'));
     } finally {
       // Tokens registered before a failure get their statblocks too.
       statblockRow.createFor(savedTokens);

@@ -62,10 +62,11 @@ function vault({ listed = true } = {}) {
     if (path.includes('Bear')) throw new Error('Disk full');
     return createBinary(path, data);
   });
+  const onClose = vi.fn();
   const open = (selectedCollection?: string): ReturnType<typeof render> => render(
-    <AtlasUIContext.Provider value={{ app, view: null, pixiApp: null, renderer: null }}><TokenCreator isOpen onClose={vi.fn()} {...(selectedCollection && { selectedCollection })} /></AtlasUIContext.Provider>,
+    <AtlasUIContext.Provider value={{ app, view: null, pixiApp: null, renderer: null }}><TokenCreator isOpen onClose={onClose} {...(selectedCollection && { selectedCollection })} /></AtlasUIContext.Provider>,
   );
-  return { app, state, open, listVault: () => waitingForList.splice(0).forEach(ready => ready()) };
+  return { app, state, open, onClose, listVault: () => waitingForList.splice(0).forEach(ready => ready()) };
 }
 
 const createButton = (): HTMLButtonElement => screen.getByRole('button', { name: /Create.*↵/ });
@@ -74,10 +75,10 @@ const loading = (view: ReturnType<typeof render>): boolean => view.container.que
 const cardOf = (name: string): HTMLElement => screen.getByDisplayValue(name).closest<HTMLElement>('.atlas-token-card')!;
 
 /** Wolf and Bear in a creator whose save Wolf's registration leaves uncertain; Bear's art is never written. */
-async function saveUncertainly(setup: ReturnType<typeof vault>): Promise<ReturnType<typeof render>> {
+async function saveUncertainly(setup: ReturnType<typeof vault>, names = ['Wolf', 'Bear']): Promise<ReturnType<typeof render>> {
   const view = setup.open();
-  fireEvent.change(view.container.querySelector('input[type=file]')!, { target: { files: ['Wolf', 'Bear'].map(name => new File(['art'], `${name}.png`, { type: 'image/png' })) } });
-  await screen.findByDisplayValue('Bear');
+  fireEvent.change(view.container.querySelector('input[type=file]')!, { target: { files: names.map(name => new File(['art'], `${name}.png`, { type: 'image/png' })) } });
+  await screen.findByDisplayValue(names.at(-1)!);
   await waitFor(() => expect(createButton().disabled).toBe(false));
   setup.state.refusing = true;
   fireEvent.click(createButton());
@@ -95,6 +96,45 @@ async function settled(view: ReturnType<typeof render>) {
     saysWhy: UNCERTAIN.test(footer(view)),
   };
 }
+
+describe('a save that could not tell whether it registered its drafts', () => {
+  it('ends as a save that stored them all once every draft turns out stored: the library is refreshed and the creator closes', async () => {
+    const setup = vault();
+    await AssetService.getInstance(setup.app).initialize();
+    await saveUncertainly(setup, ['Wolf']);
+    await waitFor(() => expect(setup.onClose).toHaveBeenCalled());
+    expect(setup.app.workspace.trigger).toHaveBeenCalledWith('atlas-vtt:refresh-assets');
+  });
+
+  it('stays open with the drafts not stored, and refreshes the library for those that turn out stored', async () => {
+    const setup = vault();
+    await AssetService.getInstance(setup.app).initialize();
+    const view = await saveUncertainly(setup);
+    expect(await settled(view)).toEqual({ listed: ['Bear'], createOff: false, saysWhy: false });
+    expect(setup.app.workspace.trigger).toHaveBeenCalledWith('atlas-vtt:refresh-assets');
+    expect(setup.onClose).not.toHaveBeenCalled();
+  });
+
+  it('says nothing of a part saved once the GM removed the draft that was still in doubt', async () => {
+    const setup = vault();
+    const assets = AssetService.getInstance(setup.app);
+    await assets.initialize();
+    const { exists } = setup.app.vault.adapter;
+    setup.app.vault.adapter.exists = vi.fn(async (path: string) => {
+      const fox = (await assets.getTokenAssets()).find(token => token.name === 'Fox');
+      if (fox && path.endsWith(`/tokens/${fox.id}.json`)) throw new Error('I/O error');
+      return exists(path);
+    });
+    const view = await saveUncertainly(setup, ['Wolf', 'Fox']);
+    await waitFor(() => expect(footer(view)).toMatch(UNCERTAIN));
+    expect(screen.queryByDisplayValue('Wolf')).toBeNull();
+
+    fireEvent.click(cardOf('Fox').querySelector('.atlas-token-card__remove')!);
+
+    await waitFor(() => expect(footer(view)).not.toMatch(UNCERTAIN));
+    expect(footer(view)).not.toMatch(/Saved 1 of 2/);
+  });
+});
 
 describe('a draft of a save that could not tell whether it registered it', () => {
   it('leaves, in the creator that saved it and in one opened after it, once its record file is in the vault', async () => {

@@ -131,20 +131,21 @@ export function forgetUnsettledPreviews(mode: CreatorMode, ids: readonly string[
 /**
  * Settles the unsettled previews by where each stands (`standingsOf`): the stored ones leave by `removeSaved`, as a
  * closed creator's saved previews do, those no record names are previews like any other, and the others stay
- * unsettled for the next creator that asks. So does a preview kept while this asks.
+ * unsettled for the next creator that asks. So does a preview kept while this asks. Returns how many were stored.
  */
 export async function settleCreatorDraft(
   mode: CreatorMode,
   standingsOf: (waiting: readonly UnsettledPreview[]) => Promise<ReadonlyMap<UnsettledPreview, DraftStanding>>,
   removeSaved: (ids: readonly string[]) => void,
-): Promise<void> {
+): Promise<number> {
   const waiting = unsettled.get(mode);
-  if (!waiting) return;
+  if (!waiting) return 0;
   const standings = await standingsOf(waiting);
   const known = new Set(waiting.filter(preview => standings.get(preview) === 'stored' || standings.get(preview) === 'unregistered'));
   keepUnsettledOnly(mode, (unsettled.get(mode) ?? []).filter(preview => !known.has(preview)));
   const stored = waiting.filter(preview => standings.get(preview) === 'stored').map(preview => preview.id);
   if (stored.length > 0) removeSaved(stored);
+  return stored.length;
 }
 
 export function creatorSettings(mode: CreatorMode): CreatorSettings {
