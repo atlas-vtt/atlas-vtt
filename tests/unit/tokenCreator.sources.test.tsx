@@ -154,3 +154,20 @@ describe('a save its creator was closed during', () => {
     expect(closeFirst).not.toHaveBeenCalled();
   });
 });
+
+it('shows no finished step in the footer when a save stored none of its previews', async () => {
+  const { app } = createInMemoryApp();
+  app.workspace = { trigger: vi.fn(), onLayoutReady: vi.fn() };
+  // Long enough for the footer to show the step, as a save of a large map is.
+  fake.save.mockImplementationOnce(() => new Promise<number>((resolve) => { window.setTimeout(() => resolve(0), 400); }));
+  const { container } = render(<AtlasUIContext.Provider value={{ app, view: null, pixiApp: null, renderer: null }}><TokenCreator isOpen onClose={vi.fn()} /></AtlasUIContext.Provider>);
+  fireEvent.change(container.querySelector('input[type=file]')!, { target: { files: [new File(['art'], 'Wolf.png', { type: 'image/png' })] } });
+  await screen.findByDisplayValue('Wolf');
+  await waitFor(() => expect(container.querySelectorAll('.atlas-token-card__busy')).toHaveLength(0));
+  fireEvent.click(screen.getByRole('button', { name: /Create.*↵/ }));
+  await screen.findByText('Creating tokens');
+  await waitFor(() => expect(screen.queryByText('Creating…')).toBeNull());
+  const footer = container.querySelector('.atlas-token-creator__footer')!;
+  expect(footer.querySelector('.atlas-progress-status__check')).toBeNull();
+  expect(footer.textContent).not.toContain('Creating tokens');
+});
