@@ -116,6 +116,30 @@ it('takes away the file of a record the check drops while another record file ke
   expect(vault.files.has(recordFilePath(raid)!)).toBe(false);
 });
 
+it('takes away the file of a record that left with the next encounter made while another record file keeps failing', async () => {
+  const THUMBNAIL = 'atlas-vtt/assets/encounter-thumbnails/raid.png';
+  vault.files.set(THUMBNAIL, 'RAID');
+  const raid = await assets.addTokenAsset({ name: 'Raid', imagePath: THUMBNAIL, collection: AssetService.defaultCollectionId(), tags: [] });
+  const hagRecord = recordFilePath(hag)!;
+  const process = vi.mocked(vault.app.vault.process);
+  const original = process.getMockImplementation()!;
+  process.mockImplementation(async (file, edit) => {
+    if (file.path === hagRecord) throw new Error('EACCES: permission denied');
+    return original(file, edit);
+  });
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  await expect(assets.updateAsset(hag.id, { tags: ['swamp'] })).rejects.toThrow('library file');
+  // The check drops the raid, and its file cannot be trashed this once.
+  const trash = vi.spyOn(vault.app.fileManager, 'trashFile');
+  trash.mockRejectedValueOnce(new Error('EBUSY: resource busy'));
+  await expect(assets.reconcileWithVault()).rejects.toThrow('library file');
+  expect(vault.files.has(recordFilePath(raid)!)).toBe(true);
+
+  await expect(assets.createEncounter({ name: 'Ambush', collection: AssetService.defaultCollectionId(), tags: [], tokens: [] })).rejects.toThrow('library file');
+
+  expect(vault.files.has(recordFilePath(raid)!)).toBe(false);
+});
+
 it('writes that record file at the next start', async () => {
   const { bat, letWritesThrough } = await batDuringFailingCheck();
   letWritesThrough();
