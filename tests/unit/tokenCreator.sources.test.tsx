@@ -204,3 +204,30 @@ it('shows no finished step in the footer when a save stored none of its previews
   expect(footer.querySelector('.atlas-progress-status__check')).toBeNull();
   expect(footer.textContent).not.toContain('Creating tokens');
 });
+
+describe('the footer after a save that stored fewer previews than it was given', () => {
+  async function saveStoring(saved: number, names: string[]): Promise<{ before: string; after: string; tick: boolean }> {
+    const { app } = createInMemoryApp();
+    app.workspace = { trigger: vi.fn(), onLayoutReady: vi.fn() };
+    fake.save.mockImplementationOnce(() => new Promise<number>((resolve) => { window.setTimeout(() => resolve(saved), 400); }));
+    const { container } = render(<AtlasUIContext.Provider value={{ app, view: null, pixiApp: null, renderer: null }}><TokenCreator isOpen onClose={vi.fn()} /></AtlasUIContext.Provider>);
+    fireEvent.change(container.querySelector('input[type=file]')!, { target: { files: names.map(name => new File(['art'], `${name}.png`, { type: 'image/png' })) } });
+    await screen.findByDisplayValue(names[names.length - 1]!);
+    await waitFor(() => expect(container.querySelectorAll('.atlas-token-card__busy')).toHaveLength(0));
+    const footer = container.querySelector('.atlas-token-creator__footer .atlas-token-creator__status')!;
+    await waitFor(() => expect(footer.querySelector('.atlas-progress-status')).toBeNull());
+    const before = footer.textContent ?? '';
+    fireEvent.click(screen.getByRole('button', { name: /Create.*↵/ }));
+    await screen.findByText('Creating tokens');
+    await waitFor(() => expect(screen.queryByText('Creating…')).toBeNull());
+    return { before, after: footer.textContent ?? '', tick: footer.querySelector('.atlas-progress-status__check') !== null };
+  }
+
+  it('says what it said before the save when the save stored none', async () => {
+    expect(await saveStoring(0, ['Wolf'])).toEqual({ before: '1 token ready', after: '1 token ready', tick: false });
+  });
+
+  it('says how many it stored when the save stored some', async () => {
+    expect(await saveStoring(1, ['Wolf', 'Bear'])).toEqual({ before: '2 tokens ready', after: 'Saved 1 of 2. The others stay here so you can try again.', tick: false });
+  });
+});
