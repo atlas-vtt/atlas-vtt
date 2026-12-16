@@ -7,45 +7,67 @@ import { isRecord } from '../utils/guards';
 
 type Timeline = Pick<HistoryState, 'pastStates' | 'futureStates'>;
 
-/** Whether two `objects` hold the same objects, by reference, in the same collections and order. */
-function sameObjects(a: unknown, b: unknown): boolean {
+const EMPTY: Readonly<Record<string, unknown>> = Object.freeze({});
+
+/** How deep a step's branches are compared: `objects` by collection and object, `turnMoves` by token, the rest by reference. */
+const DEPTHS: Readonly<Record<string, number>> = { objects: 2, turnMoves: 1 };
+
+/**
+ * Whether `a` and `b` hold the same values by reference, `depth` records deep: the last level in the
+ * same order (the order tokens lie in), and a missing record counting as an empty one, as the
+ * history's own comparison has it (`towards`).
+ */
+function same(a: unknown, b: unknown, depth: number): boolean {
   if (a === b) return true;
-  if (!isRecord(a) || !isRecord(b)) return false;
-  return sameEntries(a, b, (x, y) => x === y || (isRecord(x) && isRecord(y) && sameEntries(x, y, Object.is)));
+  const x = a ?? EMPTY;
+  const y = b ?? EMPTY;
+  if (depth === 0 || !isRecord(x) || !isRecord(y)) return false;
+  if (depth > 1) return [...new Set([...Object.keys(x), ...Object.keys(y)])].every((key) => same(x[key], y[key], depth - 1));
+  const keys = Object.keys(x);
+  const other = Object.keys(y);
+  return keys.length === other.length && keys.every((key, i) => other[i] === key && Object.is(x[key], y[key]));
 }
 
-function sameEntries(a: Record<string, unknown>, b: Record<string, unknown>, same: (x: unknown, y: unknown) => boolean): boolean {
-  const keys = Object.keys(a);
-  const other = Object.keys(b);
-  return keys.length === other.length && keys.every((key, i) => other[i] === key && same(a[key], b[key]));
+/** `rewrite`, run once per value: a side the steps share stays shared. */
+function once(rewrite: (value: unknown) => unknown): (value: unknown) => unknown {
+  const done = new Map<unknown, unknown>();
+  return (value) => {
+    if (!done.has(value)) done.set(value, rewrite(value));
+    return done.get(value);
+  };
 }
 
-function withoutTokensIn(objects: SceneObjectRecords, goes: (token: TokenEntity) => boolean): SceneObjectRecords {
-  const ids = Object.entries(objects.tokens ?? {}).filter(([, token]) => goes(token)).map(([id]) => id);
-  return ids.length === 0 ? objects : produce(objects, (draft) => removeObjectsIn({ objects: draft }, ids, 'go'));
+function pickedIn(objects: unknown, goes: (token: TokenEntity) => boolean): string[] {
+  if (!isRecord(objects)) return [];
+  const { tokens }: SceneObjectRecords = objects;
+  return Object.entries(tokens ?? {}).filter(([, token]) => goes(token)).map(([id]) => id);
 }
 
 /**
  * A history in which the tokens `goes` picks never were: tokens whose art went to the trash must
  * not come back by undo or redo. Every step loses them, with what goes along with them (a token's
- * auras), on both sides; a step that changed nothing else goes, so no undo is left that does
- * nothing. A side the steps share stays shared.
+ * auras) and what it counted of their movement, on both sides; a step that then changes nothing
+ * the GM sees goes, so no undo is left that does nothing.
  */
 export function withoutTokens({ pastStates, futureStates }: Timeline, goes: (token: TokenEntity) => boolean): Timeline {
-  const rewritten = new Map<unknown, unknown>();
-  const forget = (objects: unknown): unknown => {
-    if (!isRecord(objects)) return objects;
-    if (!rewritten.has(objects)) rewritten.set(objects, withoutTokensIn(objects, goes));
-    return rewritten.get(objects);
-  };
+  const steps = [...pastStates, ...futureStates];
+  const gone = new Set(steps.flatMap(({ before, after }) => [...pickedIn(before.objects, goes), ...pickedIn(after.objects, goes)]));
+  const forgetObjects = once((objects) => {
+    const ids = pickedIn(objects, goes);
+    return ids.length === 0 || !isRecord(objects) ? objects : produce<SceneObjectRecords>(objects, (draft) => removeObjectsIn({ objects: draft }, ids, 'go'));
+  });
+  const forgetMoves = once((moves) => {
+    if (!isRecord(moves) || !Object.keys(moves).some((id) => gone.has(id))) return moves;
+    return Object.fromEntries(Object.entries(moves).filter(([id]) => !gone.has(id)));
+  });
   const side = (snapshot: HistorySnapshot): HistorySnapshot => {
-    const objects = forget(snapshot.objects);
-    return objects === snapshot.objects ? snapshot : { ...snapshot, objects };
+    const objects = forgetObjects(snapshot.objects);
+    const turnMoves = forgetMoves(snapshot.turnMoves);
+    if (objects === snapshot.objects && turnMoves === snapshot.turnMoves) return snapshot;
+    return { ...snapshot, objects, ...('turnMoves' in snapshot && { turnMoves }) };
   };
-  const kept = (steps: readonly HistoryStep[]): HistoryStep[] => steps
+  const kept = (timeline: readonly HistoryStep[]): HistoryStep[] => timeline
     .map(({ before, after }) => ({ before: side(before), after: side(after) }))
-    .filter(({ before, after }) => Object.keys(before).some((branch) => (
-      branch === 'objects' ? !sameObjects(before.objects, after.objects) : before[branch] !== after[branch]
-    )));
+    .filter(({ before, after }) => Object.keys(before).some((branch) => !same(before[branch], after[branch], DEPTHS[branch] ?? 0)));
   return { pastStates: kept(pastStates), futureStates: kept(futureStates) };
 }
