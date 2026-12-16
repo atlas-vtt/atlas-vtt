@@ -73,6 +73,27 @@ it('writes that record file with the next save of anything', async () => {
   expect(JSON.parse(vault.files.get(recordFilePath(bat)!)!)).toMatchObject({ atlasRecord: { id: bat.id, name: 'Bat' } });
 });
 
+it('takes away the file of a record the check drops while another record file keeps failing', async () => {
+  // A token made of an encounter's thumbnail is no token: the vault check drops it.
+  const THUMBNAIL = 'atlas-vtt/assets/encounter-thumbnails/raid.png';
+  vault.files.set(THUMBNAIL, 'RAID');
+  const raid = await assets.addTokenAsset({ name: 'Raid', imagePath: THUMBNAIL, collection: AssetService.defaultCollectionId(), tags: [] });
+  const hagRecord = recordFilePath(hag)!;
+  const process = vi.mocked(vault.app.vault.process);
+  const original = process.getMockImplementation()!;
+  process.mockImplementation(async (file, edit) => {
+    if (file.path === hagRecord) throw new Error('EACCES: permission denied');
+    return original(file, edit);
+  });
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  await expect(assets.updateAsset(hag.id, { tags: ['swamp'] })).rejects.toThrow('library file');
+
+  await expect(assets.reconcileWithVault()).rejects.toThrow('library file');
+
+  expect(await assets.getAssetById(raid.id)).toBeNull();
+  expect(vault.files.has(recordFilePath(raid)!)).toBe(false);
+});
+
 it('writes that record file at the next start', async () => {
   const { bat, letWritesThrough } = await batDuringFailingCheck();
   letWritesThrough();
