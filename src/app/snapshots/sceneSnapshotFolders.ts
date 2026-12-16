@@ -7,7 +7,7 @@ import { collectionSnapshotsFolder, isSnapshotJsonPath, legacySnapshotFolderFor,
 import { removeEmptyHiddenFolders } from '../utils/hiddenVaultFiles';
 import { COLLECTIONS_DIR } from '../services/assetPaths';
 import { ensureAdapterFolder, ensureFolder } from '../plugin/vaultFolders';
-import { originalOfCopy } from '../services/library/recordHolders';
+import { copyId, originalOfCopy } from '../services/library/recordHolders';
 import { defaultJsonPath } from '../services/vault-sync/assetFiles';
 
 type SceneKey = Pick<SceneAsset, 'id' | 'collection'>;
@@ -53,9 +53,9 @@ export async function trashSceneSnapshots(app: App, scene: SceneKey): Promise<vo
  * they stay with the scene. Only once every scene has taken a folder of its own
  * id does a scene taken in from a copied collection folder take the folder
  * copied with it, named for the scene it was copied from: while no scene of
- * that id is in its collection, it is the one copy of that scene there, and no
- * other copy's file waits there to settle. A scene whose folder is in place is
- * left alone.
+ * that id is in its collection, it is the one copy of that scene there, and the
+ * file at the place its record file was copied to would become no other copy.
+ * A scene whose folder is in place is left alone.
  */
 export async function followSceneSnapshots(app: App, scenes: readonly SceneKey[]): Promise<void> {
   const collections = (app.vault.getFolderByPath(COLLECTIONS_DIR)?.children ?? []).filter((child) => child instanceof TFolder);
@@ -78,7 +78,8 @@ export async function followSceneSnapshots(app: App, scenes: readonly SceneKey[]
     if (original === scene.id || app.vault.getFolderByPath(snapshotFolderOf(scene))) continue;
     const copied = sceneSnapshotFolder(scene.collection, original);
     const copies = scenes.filter((other) => other.collection === scene.collection && originalOfCopy(other.id) === original);
-    if (held.has(copied) || copies.length > 1 || app.vault.getFileByPath(defaultJsonPath('scene', scene.collection, original))) continue;
+    const waiting = defaultJsonPath('scene', scene.collection, original);
+    if (held.has(copied) || copies.length > 1 || (app.vault.getFileByPath(waiting) && copyId(original, waiting) !== scene.id)) continue;
     const found = app.vault.getFolderByPath(copied);
     if (found) await moveTo(found, snapshotFolderOf(scene));
   }
