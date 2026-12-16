@@ -1,8 +1,10 @@
+import { webcrypto } from 'node:crypto';
 import { vi } from 'vitest';
 import { checkNumber, DeviceChannel, linkKey } from '../../../../src/app/online/gmScreen/channel/index.ts';
 import { GmScreenSession, readGmScreenRecord, readHeldMark, type CreateRoom, type GmScreenRecord, type HeldMark, type HeldStore } from '../../../../src/app/online/gmScreen/index.ts';
 import { BATCH_MS } from '../../../../src/app/online/gm/sendQueue.ts';
 import { TableConnection } from '../../../../src/app/online/gm/TableConnection.ts';
+import type { ChannelCrypto } from '../../../../src/app/online/gmScreen/channel/channelKeys.ts';
 import { CLOSE, KEEPALIVE_PING, KEEPALIVE_PONG, type DeviceMessage, type GmScreenMessage } from '../../../../src/app/online/protocol/index.ts';
 import { nodeCrypto } from './channelPair.ts';
 import { fakeTimers } from './fakeTimers.ts';
@@ -82,6 +84,69 @@ export interface Device {
 
 const macrotask = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
+/** How long a Web Crypto call may run before the settle waiting for it fails: well within a unit test's 5 s. */
+export const CRYPTO_STUCK_MS = 2000;
+
+/**
+ * The machine's Web Crypto, every call on it counted until it settles: what the session's ports hand it and
+ * what it reaches as the global `crypto` (the room's print). Sealing, opening and hashing run on the process's
+ * thread pool, which a busy machine or other tests may hold for longer than any number of ticks.
+ * One for every rig, so rigs built one after the other never wrap it twice.
+ */
+const work = (() => {
+  const running = new Map<Promise<unknown>, { name: string; at: number }>();
+  let started = 0;
+  const subtle: SubtleCrypto = new Proxy(webcrypto.subtle as SubtleCrypto, {
+    get: (target, key) => {
+      const member: unknown = Reflect.get(target, key);
+      if (typeof member !== 'function') return member;
+      return (...args: unknown[]): unknown => {
+        started += 1;
+        const operation = Promise.resolve(Reflect.apply(member, target, args));
+        running.set(operation, { name: `crypto.subtle.${String(key)}`, at: performance.now() });
+        const done = (): void => void running.delete(operation);
+        operation.then(done, done);
+        return operation;
+      };
+    },
+  });
+  const global: Crypto = new Proxy(webcrypto as Crypto, {
+    get: (target, key) => {
+      if (key === 'subtle') return subtle;
+      const member: unknown = Reflect.get(target, key);
+      return typeof member === 'function' ? member.bind(target) : member;
+    },
+  });
+  /**
+   * Resolves once every call running now has settled; rejects when one has run for `CRYPTO_STUCK_MS`, naming
+   * the calls still running then and counting them no longer, so the tests after it do not wait for them.
+   */
+  const allSettled = (): Promise<void> => new Promise((resolve, reject) => {
+    const oldest = Math.min(...[...running.values()].map(({ at }) => at));
+    const timer = setTimeout(() => {
+      const names = [...new Set([...running.values()].map(({ name }) => name))].join(', ');
+      running.clear();
+      reject(new Error(`${names} has not settled after ${CRYPTO_STUCK_MS} ms`));
+    }, Math.max(0, oldest + CRYPTO_STUCK_MS - performance.now()));
+    void Promise.allSettled(running.keys()).then(() => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
+  return {
+    crypto: (): ChannelCrypto => ({ ...nodeCrypto(), subtle }),
+    global,
+    started: (): number => started,
+    // What a finished operation lets run may start the next one
+    settled: async (): Promise<void> => {
+      while (running.size > 0) {
+        await allSettled();
+        await macrotask();
+      }
+    },
+  };
+})();
+
 export interface Rig {
   readonly session: GmScreenSession;
   readonly timers: ReturnType<typeof fakeTimers>;
@@ -97,7 +162,7 @@ export interface Rig {
   device(id: string, key?: string): Promise<Device>;
   /**
    * Hands on everything Atlas and the devices sent, a send window (`BATCH_MS`) of the clock at a time, until
-   * neither has said anything for `quietRounds` windows.
+   * neither has said or sealed anything for `quietRounds` windows; a window ends once the crypto it started is done.
    */
   settle(quietRounds?: number): Promise<void>;
 }
@@ -119,6 +184,7 @@ export function heldStore(): Rig['held'] {
 /** A session as Atlas runs it, with the relay played by the rig; `saved` is the record it starts from, `held` this computer's storage. */
 export function sessionRig(saved: GmScreenRecord | null = null, create?: CreateRoom, held: Rig['held'] = heldStore()): Rig {
   vi.stubGlobal('WebSocket', RelaySocket);
+  vi.stubGlobal('crypto', work.global);
   const timers = fakeTimers();
   const created: string[] = [];
   const records: GmScreenRecord[] = [];
@@ -126,7 +192,7 @@ export function sessionRig(saved: GmScreenRecord | null = null, create?: CreateR
   const devices = new Map<string, { device: Device; outbox: unknown[] }>();
   let secrets = 0;
   const session = new GmScreenSession({
-    crypto: nodeCrypto(),
+    crypto: work.crypto(),
     timers,
     origin: RELAY,
     create: create ?? ((code) => {
@@ -175,7 +241,7 @@ export function sessionRig(saved: GmScreenRecord | null = null, create?: CreateR
   return {
     session, timers, created, saved: records, held, notices, socket,
     device: async (id, key) => {
-      const crypto = nodeCrypto();
+      const crypto = work.crypto();
       const link = await linkKey(crypto, key ?? records.at(-1)?.link.key ?? '');
       if (link === null) throw new Error('no link key');
       const heard: GmScreenMessage[] = [];
@@ -187,9 +253,12 @@ export function sessionRig(saved: GmScreenRecord | null = null, create?: CreateR
     },
     settle: async (quietRounds = 6) => {
       for (let quiet = 0; quiet < quietRounds;) {
+        const startedBefore = work.started();
         timers.advance(BATCH_MS);
-        quiet = deliver() ? 0 : quiet + 1;
+        const moved = deliver();
         await macrotask();
+        await work.settled();
+        quiet = moved || work.started() !== startedBefore ? 0 : quiet + 1;
       }
     },
   };
