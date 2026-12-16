@@ -91,7 +91,6 @@ describe('a record file the index lost track of', () => {
     await a.assets.createCollection('Hills');
     await a.app.vault.create(`${HILLS}/tokens/wolf.webp`, 'WOLF');
     await a.assets.addTokenAsset({ name: 'Wolf', imagePath: `${HILLS}/tokens/wolf.webp`, collection: 'Hills', tags: [] });
-    a.assets.cancelScheduledChecks();
     const synced = (d: InMemoryApp): Map<string, string> => new Map([...d.files].filter(([path]) => !path.split('/').some((part) => part.startsWith('.'))));
     const shared = synced(a);
     AssetService.resetInstance();
@@ -115,6 +114,29 @@ describe('a record file the index lost track of', () => {
 
     expect(await b.assets.getAssetById(hag!.id)).toMatchObject({ collection: 'Hills', imagePath: `${HILLS}/tokens/hag.webp` });
     expect(b.files.has(`${HILLS}/tokens/${hag!.id}.json`)).toBe(true);
-    b.assets.cancelScheduledChecks();
+    for (const d of [a, b]) d.assets.cancelScheduledChecks();
+  });
+});
+
+describe('a recovered token in a copied folder', () => {
+  it("is written as the copy's own record once taken in, so a device that reads the files holds it too", async () => {
+    const vault = createInMemoryApp({ files: {}, folders: ['atlas-vtt/collections'] });
+    const assets = AssetService.getInstance(vault.app);
+    await assets.initialize();
+    await assets.createCollection('Fen');
+    // Art without a record comes in as a recovered token; the GM names it, so its record file is written.
+    await vault.app.vault.create(`${FEN}/tokens/bat.webp`, 'BAT');
+    await assets.reconcileWithVault();
+    const [bat] = await assets.getAssets('Fen', 'token');
+    await assets.updateAsset(bat!.id, { name: 'Cave bat' });
+    const a: Device = { ...vault, assets };
+    await copyFolder(a, FEN, COPY);
+    await settle(a);
+
+    const [copied] = await tokensIn(a, 'Fen copy');
+    expect(copied).toMatchObject({ name: 'Cave bat', imagePath: `${COPY}/tokens/bat.webp` });
+    expect(a.files.has(`${COPY}/tokens/${copied!.id}.json`)).toBe(true);
+    expect(a.files.has(`${COPY}/tokens/${bat!.id}.json`)).toBe(false);
+    a.assets.cancelScheduledChecks();
   });
 });
