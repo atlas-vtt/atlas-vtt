@@ -114,6 +114,26 @@ describe('a save that could not tell whether it registered its drafts', () => {
     expect(setup.app.workspace.trigger).toHaveBeenCalledWith('atlas-vtt:refresh-assets');
     expect(setup.onClose).not.toHaveBeenCalled();
   });
+
+  it('says nothing of a part saved once the GM removed the draft that was still in doubt', async () => {
+    const setup = vault();
+    const assets = AssetService.getInstance(setup.app);
+    await assets.initialize();
+    const { exists } = setup.app.vault.adapter;
+    setup.app.vault.adapter.exists = vi.fn(async (path: string) => {
+      const fox = (await assets.getTokenAssets()).find(token => token.name === 'Fox');
+      if (fox && path.endsWith(`/tokens/${fox.id}.json`)) throw new Error('I/O error');
+      return exists(path);
+    });
+    const view = await saveUncertainly(setup, ['Wolf', 'Fox']);
+    await waitFor(() => expect(footer(view)).toMatch(UNCERTAIN));
+    expect(screen.queryByDisplayValue('Wolf')).toBeNull();
+
+    fireEvent.click(cardOf('Fox').querySelector('.atlas-token-card__remove')!);
+
+    await waitFor(() => expect(footer(view)).not.toMatch(UNCERTAIN));
+    expect(footer(view)).not.toMatch(/Saved 1 of 2/);
+  });
 });
 
 describe('a draft of a save that could not tell whether it registered it', () => {
