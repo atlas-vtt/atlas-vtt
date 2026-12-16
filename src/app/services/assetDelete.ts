@@ -7,7 +7,7 @@ import type { TokenStatblockLinkService } from './TokenStatblockLinkService';
 import { sameTokenImage } from './tokenImagePaths';
 import { collectionFolderPath } from './assetPaths';
 import { belongingsOfDeleted, trashBelongings } from './trashAssetBelongings';
-import { assetFilePath, groupTokenRefs } from './vault-sync/assetFiles';
+import { assetFilePath, presentTokenRefs } from './vault-sync/assetFiles';
 import { descriptionAfter } from '../encounters/encounterDescription';
 import { redrawEncounterThumbnail } from '../encounters/storedEncounterThumbnail';
 import { runInBackground } from '../utils/backgroundTask';
@@ -57,23 +57,20 @@ const trashedArtOf = ({ asked, keptArt }: Pick<WhatGoes, 'asked' | 'keptArt'>): 
   asked.filter((asset): asset is TokenAsset => asset.type === 'token' && !!asset.imagePath && !keptArt.has(asset.imagePath));
 
 /**
- * Whether a token reference leaves with the delete: nothing in the library stands behind it once
- * it is done. Its art goes to the trash, or the library token it names goes and no token that stays
- * shows its art. One saved from the map by an older Atlas names its placement, whose state names
- * the library token it came from (`assetId`). Paths compare as the placement strip compares them.
+ * Whether a token reference leaves with the delete. One whose `id` is a library token's stands for
+ * that token, as the asset manager and a map save store it, and leaves exactly when that token is
+ * deleted. Any other was saved from a map by an older Atlas under its placement's id and goes as the
+ * placement does: exactly when its art goes to the trash, paths compared as the placement strip
+ * compares them.
  */
-function leavesWith(index: readonly Asset[], { asked, keptArt }: Pick<WhatGoes, 'asked' | 'keptArt'>): (ref: EncounterTokenRef | null) => boolean {
+function leavesWith(index: readonly Asset[], goes: Pick<WhatGoes, 'asked' | 'keptArt'>): (ref: EncounterTokenRef | null) => boolean {
   const library = new Set(index.filter((asset) => asset.type === 'token').map((asset) => asset.id));
-  const tokenIds = new Set(asked.filter((asset) => asset.type === 'token').map((asset) => asset.id));
-  const trashed = new Set(trashedArtOf({ asked, keptArt }).map((token) => normalizeImagePath(token.imagePath)));
-  const kept = new Set([...keptArt].map(normalizeImagePath));
+  const deleted = new Set(goes.asked.filter((asset) => asset.type === 'token').map((asset) => asset.id));
+  const trashed = new Set(trashedArtOf(goes).map((token) => normalizeImagePath(token.imagePath)));
   return (ref) => {
     // A damaged encounter may hold an entry that is no reference: it is left where it is.
     if (!ref) return false;
-    const art = normalizeImagePath(ref.imagePath);
-    if (trashed.has(art)) return true;
-    const named = [ref.id, ref.state?.assetId].find((id) => id !== undefined && library.has(id));
-    return named !== undefined && tokenIds.has(named) && !kept.has(art);
+    return library.has(ref.id) ? deleted.has(ref.id) : trashed.has(normalizeImagePath(ref.imagePath));
   };
 }
 
@@ -87,7 +84,7 @@ function leftBy(asset: Asset, leaves: (ref: EncounterTokenRef) => boolean, now: 
   if (Array.isArray(asset.tokens)) left.tokens = asset.tokens.filter((ref) => !leaves(ref));
   if (asset.data && Array.isArray(asset.data.tokens)) left.data = { ...asset.data, tokens: asset.data.tokens.filter((ref) => !leaves(ref)) };
   if (left.type !== 'encounter' || left.data?.description === undefined) return left;
-  return { ...left, data: { ...left.data, description: descriptionAfter(left.data.description, groupTokenRefs(asset), groupTokenRefs(left)) } };
+  return { ...left, data: { ...left.data, description: descriptionAfter(left.data.description, presentTokenRefs(asset), presentTokenRefs(left)) } };
 }
 
 function whatGoes(index: readonly Asset[], ids: readonly string[]): WhatGoes {
@@ -96,8 +93,8 @@ function whatGoes(index: readonly Asset[], ids: readonly string[]): WhatGoes {
   const askedIds = new Set(asked.map((asset) => asset.id));
   const keptArt = tokenArtwork(index.filter((asset) => !askedIds.has(asset.id)));
   const leaves = leavesWith(index, { asked, keptArt });
-  const encounters = asked.some((asset) => asset.type === 'token') ? index.filter(isGroup).filter((group) => groupTokenRefs(group).some(leaves)) : [];
-  const emptied = encounters.filter((group) => groupTokenRefs(group).every(leaves));
+  const encounters = asked.some((asset) => asset.type === 'token') ? index.filter(isGroup).filter((group) => presentTokenRefs(group).some(leaves)) : [];
+  const emptied = encounters.filter((group) => presentTokenRefs(group).every(leaves));
   const records = [...asked, ...emptied.filter((group) => !askedIds.has(group.id))];
   const going = new Set(records.map((asset) => asset.id));
   const remaining = index.filter((asset) => !going.has(asset.id));
@@ -191,23 +188,40 @@ export async function carryOutAssetDelete(app: App, assetService: AssetService, 
   redrawThumbnailsOfLeft(app, assetService, await assetService.deleteAssets(plan.ids, { beforeTrash: leavingWithArt(app, plan) }));
 }
 
-/** Deletes the collections with all they hold as the one delete `plan` is: a save that fails leaves every one whole. */
+/**
+ * Deletes the collections with all they hold as one delete: what they hold when it runs under the
+ * index lock, not what `plan` saw. A save that fails leaves every one whole.
+ */
 export async function carryOutCollectionDelete(app: App, assetService: AssetService, collectionIds: readonly string[], plan: AssetDeletePlan): Promise<void> {
-  redrawThumbnailsOfLeft(app, assetService, await assetService.deleteAssets(plan.ids, { collections: collectionIds, beforeTrash: leavingWithArt(app, plan) }));
+  const done = await assetService.deleteAssets([], { collections: collectionIds, beforeTrash: leavingWithArt(app, plan) });
+  redrawThumbnailsOfLeft(app, assetService, done);
+  // The vault check takes a folder left over in again, as a collection of what it still holds.
+  if (done && done.foldersLeft.length > 0) throw new Error(`[assetDelete] Could not trash the folders of ${done.foldersLeft.join(', ')}`);
 }
 
 /**
  * Draws anew the thumbnail of every encounter that stays and that the tokens of a delete left, as
- * editing it does. In the background: the delete is done, and a thumbnail that cannot be drawn
- * keeps the old one.
+ * editing it does. In the background: the delete is done, and an encounter whose thumbnail cannot
+ * be drawn keeps the old one.
  */
 function redrawThumbnailsOfLeft(app: App, assetService: AssetService, goes: WhatGoes | null): void {
   const going = new Set(goes?.records.map((asset) => asset.id));
   const left = (goes?.encounters ?? []).filter((group) => group.type === 'encounter' && !going.has(group.id));
   if (left.length === 0) return;
   runInBackground((async () => {
-    for (const encounter of left) await redrawEncounterThumbnail(app, assetService, encounter.id);
+    for (const encounter of left) {
+      try {
+        await redrawEncounterThumbnail(app, assetService, encounter.id);
+      } catch (error) {
+        console.error(`[assetDelete] Could not draw the thumbnail of ${encounter.id} anew:`, error);
+      }
+    }
   })(), 'Drawing the thumbnails of encounters a delete took tokens out of');
+}
+
+/** What a delete did: what went, and the deleted collections whose folder could not be trashed. */
+export interface DoneDelete extends WhatGoes {
+  readonly foldersLeft: readonly string[];
 }
 
 export interface DeleteOptions {
@@ -227,7 +241,7 @@ export interface DeleteOptions {
 export async function deleteWhatGoes(
   app: App, assetService: AssetService, index: readonly Asset[],
   { ids, collections = [], beforeTrash, save }: DeleteOptions & { ids: readonly string[]; save: (goes: WhatGoes) => Promise<void> },
-): Promise<WhatGoes | null> {
+): Promise<DoneDelete | null> {
   const goes = whatGoes(index, ids);
   if (goes.records.length === 0 && collections.length === 0) return null;
   const belongings = await belongingsOfDeleted(app, assetService, goes);
@@ -241,19 +255,22 @@ export async function deleteWhatGoes(
     console.error('[assetDelete] What leaves with the deleted art could not all leave:', error);
   }
   await trashBelongings(app, belongings);
-  for (const id of collections) await trashCollectionFolder(app, id);
-  return goes;
+  const foldersLeft: string[] = [];
+  for (const id of collections) if (!(await trashCollectionFolder(app, id))) foldersLeft.push(id);
+  return { ...goes, foldersLeft };
 }
 
 /**
- * A folder that cannot be trashed is left over without a collection: the vault check takes it in
- * again as a collection of what it still holds, as it does any folder that appears there.
+ * False when the folder could not be trashed: it is left over without a collection, and the vault
+ * check takes it in again as a collection of what it still holds, as it does any folder that appears there.
  */
-async function trashCollectionFolder(app: App, collectionId: string): Promise<void> {
+async function trashCollectionFolder(app: App, collectionId: string): Promise<boolean> {
   const folder = app.vault.getFolderByPath(collectionFolderPath(collectionId));
   try {
     if (folder) await trashVaultItem(app, folder);
+    return true;
   } catch (error) {
     console.error(`[assetDelete] Could not trash the folder of the deleted collection ${collectionId}:`, error);
+    return false;
   }
 }

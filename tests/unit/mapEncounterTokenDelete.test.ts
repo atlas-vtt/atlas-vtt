@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { storeEncounter } from '../../src/app/encounters/encounterSaveService';
 import { saveMapTokensAsEncounter } from '../../src/app/encounters/saveMapTokensAsEncounter';
 import { AssetService, type Asset, type EncounterAsset, type EncounterTokenRef } from '../../src/app/services/AssetService';
 import { carryOutAssetDelete, planAssetDelete } from '../../src/app/services/assetDelete';
@@ -8,7 +9,10 @@ import { deleteConfirmation } from '../../src/app/packages/components/asset-mana
 import { createInMemoryApp, type InMemoryApp } from '../mocks/inMemoryVault';
 
 vi.mock('../../src/app/services/ServiceManager', () => ({ ServiceManager: class {} }));
-vi.mock('../../src/app/encounters/encounterThumbnail', () => ({ generateEncounterThumbnail: vi.fn(async () => null) }));
+/** The drawing alone is left out: it reads the references it is handed, as the real one does. */
+vi.mock('../../src/app/encounters/encounterThumbnail', () => ({
+  generateEncounterThumbnail: vi.fn(async (_app: unknown, tokens: { imagePath?: string }[]) => `data:image/png;base64,${btoa(tokens.map((token) => token.imagePath).join(' '))}`),
+}));
 
 /**
  * An encounter saved from the map holds one reference per placed token. A token delete finds it as
@@ -51,13 +55,14 @@ async function saveFromMap(name: string, placements: { id: string; imagePath: st
   return (await assets.getAssets(undefined, 'encounter')).find((encounter) => encounter.name === name) as EncounterAsset;
 }
 
-/** An encounter as an Atlas before this one saved it from the map: each reference under its placement's id. */
-const storedFromMap = (name: string, refs: { id: string; imagePath: string; assetId?: string }[], collection = AssetService.defaultCollectionId()): Promise<EncounterAsset> => assets.createEncounter({
-  name, collection, tags: [], data: {},
-  tokens: refs.map(({ id, imagePath, assetId }): EncounterTokenRef => ({
+/** An encounter as an Atlas before this one saved it from the map, with its description and thumbnail: each reference under its placement's id. */
+const storedFromMap = async (name: string, refs: { id: string; imagePath: string; assetId?: string }[], collection = AssetService.defaultCollectionId()): Promise<EncounterAsset> => (await storeEncounter(
+  vault.app, assets, collection,
+  refs.map(({ id, imagePath, assetId }): EncounterTokenRef => ({
     id, name: id, imagePath, size: 1, state: { kind: 'character', name: id, imagePath, ...(assetId !== undefined && { assetId }) },
   })),
-});
+  name,
+))!;
 
 const refsOf = async (encounter: Asset): Promise<string[] | null> => {
   const stored = await assets.getAssetById(encounter.id);
@@ -102,7 +107,7 @@ it('a token delete names an encounter saved from the map, takes the token out of
   expect(await refsOf(camp)).toEqual([wolf.id]);
 });
 
-it('a token delete finds the encounters stored under placement ids: by the token a placement came from, else by its art going', async () => {
+it('a token delete finds the encounters stored under placement ids by their art going', async () => {
   const goblin = await token('Goblin', GOBLIN);
   const ambush = await storedFromMap('Ambush', [{ id: 'tok_a', imagePath: GOBLIN, assetId: goblin.id }]);
   const camp = await storedFromMap('Camp', [{ id: 'tok_b', imagePath: GOBLIN }, { id: 'tok_c', imagePath: WOLF }]);
@@ -114,15 +119,28 @@ it('a token delete finds the encounters stored under placement ids: by the token
   expect(await refsOf(camp)).toEqual(['tok_c']);
 });
 
-it('a reference stored under a placement id stays while a token that stays shows its art', async () => {
+it('a reference that names a library token leaves with that token, though a token that stays shows its art', async () => {
+  const goblin = await token('Goblin', GOBLIN);
+  const chief = await token('Goblin chief', GOBLIN);
+  const refs = [goblin, chief].map((asset): EncounterTokenRef => ({ id: asset.id, name: asset.name, imagePath: GOBLIN, size: 1 }));
+  const camp = (await storeEncounter(vault.app, assets, AssetService.defaultCollectionId(), refs, 'Camp'))!;
+
+  const message = await remove(goblin);
+
+  expect(message).toEqual(['It goes to the trash.', 'Used in 1 encounter: “Camp”. The token will be removed from it.']);
+  expect(await refsOf(camp)).toEqual([chief.id]);
+  expect(vault.files.has(GOBLIN)).toBe(true);
+});
+
+it('a reference stored under a placement id stays while a token that stays shows its art, whatever token its placement came from', async () => {
   const goblin = await token('Goblin', GOBLIN);
   await token('Goblin chief', GOBLIN);
-  const camp = await storedFromMap('Camp', [{ id: 'tok_b', imagePath: GOBLIN }]);
+  const camp = await storedFromMap('Camp', [{ id: 'tok_b', imagePath: GOBLIN }, { id: 'tok_c', imagePath: GOBLIN, assetId: goblin.id }]);
 
   const message = await remove(goblin);
 
   expect(message).toEqual(['It goes to the trash.']);
-  expect(await refsOf(camp)).toEqual(['tok_b']);
+  expect(await refsOf(camp)).toEqual(['tok_b', 'tok_c']);
   expect(vault.files.has(GOBLIN)).toBe(true);
 });
 
@@ -152,14 +170,14 @@ it('a reference to art that goes leaves its encounter whatever form its path is 
   expect(await refsOf(camp)).toEqual(['tok_b']);
 });
 
-it('a reference whose art goes leaves its encounter though the token it names stays', async () => {
+it('a reference that names a library token stays while that token stays, though its art goes', async () => {
   const goblin = await token('Goblin', GOBLIN);
   const orc = await token('Orc', ORC);
   const camp = await storedFromMap('Camp', [{ id: orc.id, imagePath: GOBLIN }, { id: 'tok_b', imagePath: WOLF }]);
 
   await remove(goblin);
 
-  expect(await refsOf(camp)).toEqual(['tok_b']);
+  expect(await refsOf(camp)).toEqual([orc.id, 'tok_b']);
 });
 
 it('an encounter saved from the map keeps the name a placement had when its library token is renamed', async () => {
@@ -176,8 +194,10 @@ it('a token delete passes over an entry of a damaged encounter that is no refere
   const goblin = await token('Goblin', GOBLIN);
   const wolf = await token('Wolf', WOLF);
   const refs = [goblin, wolf].map((asset): EncounterTokenRef => ({ id: asset.id, name: asset.name, imagePath: asset.type === 'token' ? asset.imagePath : '', size: 1 }));
-  const damaged: unknown[] = [null, ...refs];
-  const camp = await assets.createEncounter({ name: 'Camp', collection: AssetService.defaultCollectionId(), tags: [], data: {}, tokens: damaged as EncounterTokenRef[] });
+  const camp = (await storeEncounter(vault.app, assets, AssetService.defaultCollectionId(), refs, 'Camp'))!;
+  // Damaged after it was stored, as a broken sync or a hand edit can.
+  const damaged = [null, ...camp.tokens] as unknown as EncounterTokenRef[];
+  await assets.updateAsset(camp.id, { tokens: damaged, data: { ...camp.data, tokens: damaged } });
 
   const message = await remove(goblin);
 

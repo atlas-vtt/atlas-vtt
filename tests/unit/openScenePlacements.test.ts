@@ -32,11 +32,11 @@ beforeEach(async () => {
 
 const goblinIn = (collection: string): Promise<Asset> => assets.addTokenAsset({ name: 'Goblin', imagePath: GOBLIN, collection, tags: [] });
 
-/** A view of the scene at `path`, its store as the GM left it, nothing saved since. */
-function viewOf(path: string): { store: ViewAtlasStore; view: AtlasView } {
+/** A view of the scene at `path`, its store as the GM left it, nothing saved since; its tab may name another scene. */
+function viewOf(path: string, tab = path): { store: ViewAtlasStore; view: AtlasView } {
   const store = createViewAtlasStore(vault.app, `open-scene-${Math.random()}`);
   store.setState({ persistenceEnabled: false, mapLoaded: true, mapPath: path });
-  const view = Object.setPrototypeOf({ store, file: { path }, temporalCache: new Map(), saveMap: async () => {} }, AtlasView.prototype) as AtlasView;
+  const view = Object.setPrototypeOf({ store, file: { path: tab }, temporalCache: new Map(), saveMap: async () => {} }, AtlasView.prototype) as AtlasView;
   return { store, view };
 }
 
@@ -108,4 +108,80 @@ it('leaves an open scene that goes with the delete as it is', async () => {
   await carryOutCollectionDelete(vault.app, assets, ['Fen'], await planCollectionDelete(vault.app, assets, ['Fen']));
 
   expect(Object.keys(store.getState().objects.tokens)).toEqual(['goblin']);
+});
+
+const PLACING_SCENE = JSON.stringify({ version: 4, state: { objects: { tokens: { goblin: { id: 'goblin', x: 0, y: 0, imagePath: GOBLIN } } } } });
+const OTHER = 'Maps/Other.atlasmap';
+
+const tokensIn = (path: string): Record<string, unknown> => (JSON.parse(vault.files.get(path)!) as { state: { objects: { tokens: Record<string, unknown> } } }).state.objects.tokens;
+
+/**
+ * A view still loading the scene at `path`: its store bound to the scene, not saved while it loads,
+ * and its load, run again, reading the file as it is then.
+ */
+function loadingViewOf(path: string): { store: ViewAtlasStore; view: AtlasView } {
+  const { store, view } = viewOf(path);
+  store.setState({ mapLoaded: false });
+  view.reloadActiveScene = async (rewrite) => {
+    await rewrite(vault.app.vault.getFileByPath(path)!);
+    store.setState((state) => ({ mapLoaded: true, objects: { ...state.objects, tokens: tokensIn(path) as typeof state.objects.tokens } }));
+  };
+  return { store, view };
+}
+
+it('takes the placement out of a scene whose view has not read it yet, so the load finishes without it', async () => {
+  const goblin = await goblinIn(AssetService.defaultCollectionId());
+  vault.files.set(OPEN, PLACING_SCENE);
+  const { store, view } = loadingViewOf(OPEN);
+  showViews(view);
+
+  await carryOutAssetDelete(vault.app, assets, await planAssetDelete(vault.app, assets, [goblin.id]));
+
+  expect(tokensIn(OPEN)).toEqual({});
+  expect(store.getState().objects.tokens).toEqual({});
+});
+
+it('takes the placement out of a scene whose view read it and does not save yet, so the load finishes without it', async () => {
+  const goblin = await goblinIn(AssetService.defaultCollectionId());
+  vault.files.set(OPEN, PLACING_SCENE);
+  const { store, view } = loadingViewOf(OPEN);
+  placeGoblin(store);
+  showViews(view);
+
+  await carryOutAssetDelete(vault.app, assets, await planAssetDelete(vault.app, assets, [goblin.id]));
+
+  expect(tokensIn(OPEN)).toEqual({});
+  expect(store.getState().objects.tokens).toEqual({});
+});
+
+it('goes by the scene a view\'s store holds, not by its tab', async () => {
+  const goblin = await goblinIn(AssetService.defaultCollectionId());
+  vault.files.set(OTHER, EMPTY_SCENE);
+  const { store, view } = viewOf(OPEN, OTHER);
+  showViews(view);
+  placeGoblin(store);
+
+  const plan = await planAssetDelete(vault.app, assets, [goblin.id]);
+  await carryOutAssetDelete(vault.app, assets, plan);
+
+  expect([deleteConfirmation(plan).message].flat()).toContain('Placed on 1 map: “Open”. Those tokens will be removed from the map.');
+  expect(everShown(store).flat()).not.toContain('goblin');
+  expect(vault.files.get(OTHER)).toBe(EMPTY_SCENE);
+});
+
+it('strips a scene that stays and leaves one that goes, whatever their views\' tabs name', async () => {
+  await assets.createCollection('Fen');
+  await goblinIn('Fen');
+  vault.files.set(LAIR, EMPTY_SCENE);
+  await assets.addAsset({ type: 'scene', name: 'Lair', collection: 'Fen', tags: [], data: { mapPath: LAIR } });
+  const onOpen = viewOf(OPEN, LAIR);
+  const onLair = viewOf(LAIR, OPEN);
+  showViews(onOpen.view, onLair.view);
+  placeGoblin(onOpen.store);
+  placeGoblin(onLair.store);
+
+  await carryOutCollectionDelete(vault.app, assets, ['Fen'], await planCollectionDelete(vault.app, assets, ['Fen']));
+
+  expect(Object.keys(onOpen.store.getState().objects.tokens)).toEqual([]);
+  expect(Object.keys(onLair.store.getState().objects.tokens)).toEqual(['goblin']);
 });

@@ -1,6 +1,6 @@
 import { TFile, App as ObsidianApp, base64ToArrayBuffer } from 'obsidian';
 import type { AssetService, EncounterAsset, EncounterTokenRef } from '../services/AssetService';
-import { groupTokenRefs } from '../services/vault-sync/assetFiles';
+import { presentTokenRefs } from '../services/vault-sync/assetFiles';
 import { randomHex } from '../utils/randomHex';
 import { trashVaultItem } from '../utils/trashVaultItem';
 import { generateEncounterThumbnail } from './encounterThumbnail';
@@ -42,7 +42,7 @@ export async function trashReplacedThumbnail(app: ObsidianApp, assetService: Ass
 export async function redrawEncounterThumbnail(app: ObsidianApp, assetService: AssetService, encounterId: string): Promise<void> {
   const current = await assetService.getAssetById(encounterId);
   if (current?.type !== 'encounter') return;
-  const thumbnailUrl = await saveThumbnailToVault(app, groupTokenRefs(current));
+  const thumbnailUrl = await saveThumbnailToVault(app, presentTokenRefs(current));
   if (!thumbnailUrl) return;
   await assetService.updateAsset(encounterId, { thumbnailUrl });
   await trashReplacedThumbnail(app, assetService, current);

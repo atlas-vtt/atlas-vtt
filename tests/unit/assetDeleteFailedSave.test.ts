@@ -184,13 +184,13 @@ describe('a delete of several collections', () => {
     expect(await assetIds()).toEqual(tokens);
   });
 
-  it('is done when a folder cannot be trashed: the folder is left over, no collection names it', async () => {
+  it('is done when a folder cannot be trashed, and says so: the folder is left over, no collection names it', async () => {
     await fenAndMoor();
     const plan = await planCollectionDelete(vault.app, assets, ['Fen', 'Moor']);
     failTrashOf('atlas-vtt/collections/Fen');
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
-    await carryOutCollectionDelete(vault.app, assets, ['Fen', 'Moor'], plan);
+    await expect(carryOutCollectionDelete(vault.app, assets, ['Fen', 'Moor'], plan)).rejects.toThrow('Could not trash the folders of Fen');
 
     expect(await collectionIds()).toEqual(['Default']);
     expect(await assetIds()).toEqual([]);

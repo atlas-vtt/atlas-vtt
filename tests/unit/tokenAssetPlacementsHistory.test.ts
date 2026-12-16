@@ -21,7 +21,7 @@ const SCENE = 'scene.atlasmap';
 function openScene(): { app: App; store: ViewAtlasStore; positions: () => Record<string, number> } {
   const { app } = createInMemoryApp({ files: { [SCENE]: JSON.stringify({ version: 4, state: { objects: { tokens: {} } } }), 'goblin.webp': 'GOBLIN' } });
   const store = createViewAtlasStore(app, `placements-history-${Math.random()}`);
-  store.setState({ persistenceEnabled: false, mapLoaded: true });
+  store.setState({ persistenceEnabled: false, mapLoaded: true, mapPath: SCENE });
   store.getState().addTokens([{ id: 'goblin', x: 0, y: 0, imagePath: 'goblin.webp' }]);
   store.getState().addTokens([{ id: 'orc', x: 0, y: 0, imagePath: 'orc.webp' }]);
   store.getState().setTokenPositions([{ id: 'goblin', x: 70, y: 0 }]);
