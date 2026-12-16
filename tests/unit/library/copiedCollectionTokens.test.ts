@@ -1,0 +1,190 @@
+// @vitest-environment jsdom
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { AssetService, type Asset, type EncounterAsset, type GroupTokenRef } from '../../../src/app/services/AssetService';
+import { carryOutAssetDelete, carryOutCollectionDelete, planAssetDelete, planCollectionDelete } from '../../../src/app/services/assetDelete';
+import { RECORD_KEY } from '../../../src/app/services/library/recordFile';
+import { COPY_SETTLE_MS, libraryClock } from '../../../src/app/services/library/libraryState';
+import { createInMemoryApp, type InMemoryApp } from '../../mocks/inMemoryVault';
+
+const FEN = 'atlas-vtt/collections/Fen';
+const COPY = 'atlas-vtt/collections/Fen copy';
+const HAG_ART = 'atlas-vtt/assets/hag.webp';
+const WOLF_ART = 'atlas-vtt/assets/wolf.webp';
+const CACHE = 'atlas-vtt/.atlas-data/assets-metadata.json';
+
+interface Device extends InMemoryApp {
+  assets: AssetService;
+}
+
+let now = 1_000_000;
+const realClock = libraryClock.now;
+beforeAll(() => { libraryClock.now = (): number => now; });
+afterAll(() => { libraryClock.now = realClock; });
+beforeEach(() => AssetService.resetInstance());
+
+async function device(files: Record<string, string>): Promise<Device> {
+  AssetService.resetInstance();
+  const vault = createInMemoryApp({ files, folders: ['atlas-vtt/collections'] });
+  const assets = AssetService.getInstance(vault.app);
+  await assets.initialize();
+  return { ...vault, assets };
+}
+
+const synced = (vault: InMemoryApp): Record<string, string> =>
+  Object.fromEntries([...vault.files].filter(([path]) => !path.split('/').some((part) => part.startsWith('.'))));
+
+const refTo = (token: Asset): GroupTokenRef => ({ id: token.id, name: token.name, imagePath: token.type === 'token' ? token.imagePath : '', size: 1 });
+
+/** Fen holds the Hag and an ambush of the Hag and the Wolf, a token of the Hills. */
+async function fenWithAmbush(): Promise<{ device: Device; hag: Asset; wolf: Asset; ambush: Asset }> {
+  const a = await device({ [HAG_ART]: 'HAG', [WOLF_ART]: 'WOLF' });
+  await a.assets.createCollection('Fen');
+  await a.assets.createCollection('Hills');
+  const hag = await a.assets.addTokenAsset({ name: 'Hag', imagePath: HAG_ART, collection: 'Fen', tags: [] });
+  const wolf = await a.assets.addTokenAsset({ name: 'Wolf', imagePath: WOLF_ART, collection: 'Hills', tags: [] });
+  const ambush = await a.assets.createEncounter({ name: 'Ambush', collection: 'Fen', tags: [], data: { description: 'At the ford' }, tokens: [refTo(hag), refTo(wolf)] });
+  return { device: a, hag, wolf, ambush };
+}
+
+/** The file manager copies Fen's folder; the copy is taken in once it stood beside the original. */
+async function copyFen(target: InMemoryApp, from: InMemoryApp = target): Promise<void> {
+  for (const [path, content] of [...from.files]) {
+    if (path.startsWith(`${FEN}/`)) await target.app.vault.adapter.write(COPY + path.slice(FEN.length), content);
+  }
+}
+
+async function settle(...devices: Device[]): Promise<void> {
+  for (const d of devices) await d.assets.reconcileWithVault();
+  now += COPY_SETTLE_MS;
+  for (const d of devices) await d.assets.reconcileWithVault();
+}
+
+const encounterIn = async (d: Device, collection: string): Promise<EncounterAsset> =>
+  (await d.assets.getAssets(collection, 'encounter'))[0] as EncounterAsset;
+const tokenIn = async (d: Device, collection: string, name: string): Promise<Asset> =>
+  (await d.assets.getAssets(collection, 'token')).find((token) => token.name === name)!;
+const refIds = (encounter: EncounterAsset): { tokens: string[]; data: string[] } =>
+  ({ tokens: encounter.tokens.map((ref) => ref.id), data: (encounter.data?.tokens ?? []).map((ref) => ref.id) });
+const fileRefIds = (d: Device, encounter: Asset): string[] =>
+  (JSON.parse(d.files.get(encounter.filePath!)!) as { tokens: GroupTokenRef[] }).tokens.map((ref) => ref.id);
+
+describe('a collection folder copied in the file manager', () => {
+  it("names the copy's own tokens in its encounters, and a token of a third collection as before", async () => {
+    const { device: a, hag, wolf } = await fenWithAmbush();
+    await copyFen(a);
+    await settle(a);
+
+    const copiedHag = await tokenIn(a, 'Fen copy', 'Hag');
+    expect(copiedHag.id).not.toBe(hag.id);
+    const copied = await encounterIn(a, 'Fen copy');
+    expect(refIds(copied)).toEqual({ tokens: [copiedHag.id, wolf.id], data: [copiedHag.id, wolf.id] });
+    expect(fileRefIds(a, copied)).toEqual([copiedHag.id, wolf.id]);
+    expect(refIds(await encounterIn(a, 'Fen')).tokens).toEqual([hag.id, wolf.id]);
+    a.assets.cancelScheduledChecks();
+  });
+
+  it('gives the copy the same ids on a device that takes it in from the copied files and on one that reads what the first wrote', async () => {
+    const { device: a } = await fenWithAmbush();
+    const b = await device(synced(a));
+    await copyFen(a);
+    // The sync brings b the copied files as the file manager made them, before a took them in.
+    await copyFen(b, a);
+    await settle(a, b);
+    const c = await device(synced(a));
+
+    const expected = refIds(await encounterIn(a, 'Fen copy'));
+    expect(refIds(await encounterIn(b, 'Fen copy'))).toEqual(expected);
+    expect(refIds(await encounterIn(c, 'Fen copy'))).toEqual(expected);
+    expect(expected.tokens[0]).toBe((await tokenIn(b, 'Fen copy', 'Hag')).id);
+    for (const d of [a, b, c]) d.assets.cancelScheduledChecks();
+  });
+
+  it("leaves the copy's encounter whole when the original's token is deleted", async () => {
+    const { device: a, hag } = await fenWithAmbush();
+    await copyFen(a);
+    await settle(a);
+    const copied = await encounterIn(a, 'Fen copy');
+
+    const plan = await planAssetDelete(a.app, a.assets, [hag.id]);
+    expect(plan.encounters.map((group) => group.collection)).toEqual(['Fen']);
+    await carryOutAssetDelete(a.app, a.assets, plan);
+    await a.assets.reconcileWithVault();
+
+    expect(refIds(await encounterIn(a, 'Fen copy'))).toEqual(refIds(copied));
+    expect(a.files.has(HAG_ART)).toBe(true);
+    a.assets.cancelScheduledChecks();
+  });
+
+  it("leaves the copy's encounter whole when the original collection is deleted", async () => {
+    const { device: a } = await fenWithAmbush();
+    await copyFen(a);
+    await settle(a);
+    const copied = await encounterIn(a, 'Fen copy');
+
+    const plan = await planCollectionDelete(a.app, a.assets, ['Fen']);
+    expect(plan.encounters.map((group) => group.collection)).toEqual(['Fen']);
+    await carryOutCollectionDelete(a.app, a.assets, ['Fen'], plan);
+    await a.assets.reconcileWithVault();
+
+    const after = await encounterIn(a, 'Fen copy');
+    expect(after.tokens.map((ref) => ref.name)).toEqual(['Hag', 'Wolf']);
+    expect(refIds(after).tokens[0]).toBe((await tokenIn(a, 'Fen copy', 'Hag')).id);
+    expect(refIds(after)).toEqual(refIds(copied));
+    a.assets.cancelScheduledChecks();
+  });
+
+  it("takes a token of the copy out of the copy's encounter, and names that encounter in the plan", async () => {
+    const { device: a, hag, wolf } = await fenWithAmbush();
+    await copyFen(a);
+    await settle(a);
+    const copiedHag = await tokenIn(a, 'Fen copy', 'Hag');
+
+    const plan = await planAssetDelete(a.app, a.assets, [copiedHag.id]);
+    expect(plan.encounters.map((group) => group.collection)).toEqual(['Fen copy']);
+    await carryOutAssetDelete(a.app, a.assets, plan);
+
+    expect(refIds(await encounterIn(a, 'Fen copy')).tokens).toEqual([wolf.id]);
+    expect(refIds(await encounterIn(a, 'Fen')).tokens).toEqual([hag.id, wolf.id]);
+    a.assets.cancelScheduledChecks();
+  });
+});
+
+describe('a copy taken in by an Atlas before its encounters followed the copied tokens', () => {
+  /** The files and the cache such an Atlas left: the copy's encounter still names the original's tokens. */
+  async function olderCopy(): Promise<{ files: Record<string, string>; hag: Asset; copiedHag: Asset }> {
+    const { device: a, hag } = await fenWithAmbush();
+    await copyFen(a);
+    await settle(a);
+    const copiedHag = await tokenIn(a, 'Fen copy', 'Hag');
+    const copied = await encounterIn(a, 'Fen copy');
+    a.assets.cancelScheduledChecks();
+    const back = (text: string): string => text.split(copiedHag.id).join(hag.id);
+    const files = Object.fromEntries(a.files);
+    files[copied.filePath!] = back(files[copied.filePath!]!);
+    const cache = JSON.parse(files[CACHE]!) as { assets: Record<string, unknown> };
+    cache.assets[copied.id] = JSON.parse(back(JSON.stringify(cache.assets[copied.id])));
+    files[CACHE] = JSON.stringify(cache);
+    expect(JSON.parse(files[copied.filePath!]!)[RECORD_KEY]).toMatchObject({ id: copied.id, collection: 'Fen copy' });
+    return { files, hag, copiedHag };
+  }
+
+  it("is repaired on the device that took it in: the copy's encounter names the copy's token", async () => {
+    const { files, copiedHag } = await olderCopy();
+    const a = await device(files);
+    await a.assets.reconcileWithVault();
+
+    const copied = await encounterIn(a, 'Fen copy');
+    expect(refIds(copied).tokens[0]).toBe(copiedHag.id);
+    expect(fileRefIds(a, copied)[0]).toBe(copiedHag.id);
+    a.assets.cancelScheduledChecks();
+  });
+
+  it('is repaired the same way on a device that reads only its files', async () => {
+    const { files, copiedHag } = await olderCopy();
+    const { [CACHE]: _cache, ...vaultFiles } = files;
+    const b = await device(vaultFiles);
+
+    expect(refIds(await encounterIn(b, 'Fen copy')).tokens[0]).toBe(copiedHag.id);
+    b.assets.cancelScheduledChecks();
+  });
+});
