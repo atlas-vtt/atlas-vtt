@@ -67,6 +67,22 @@ it('preserves edited tags and ring choice when replacing a token image', async (
   expect(screen.getByRole('button', { name: 'Enemy' }).getAttribute('aria-pressed')).toBe('true');
 });
 
+it.each([
+  { edited: undefined, kept: 'Goblin' },
+  { edited: 'Goblin chief', kept: 'Goblin chief' },
+])('keeps the token\'s name, $kept, when its art is replaced', async ({ edited, kept }) => {
+  const { app } = createInMemoryApp();
+  app.workspace = { trigger: vi.fn() };
+  const { container } = render(<AtlasUIContext.Provider value={{ app, view: null, pixiApp: null, renderer: null }}><TokenCreator isOpen onClose={vi.fn()} editToken={{ id: 'existing', name: 'Goblin', imageUrl: 'goblin.webp', tags: [], showRing: true }} /></AtlasUIContext.Provider>);
+  if (edited) fireEvent.change(screen.getByDisplayValue('Goblin'), { target: { value: edited } });
+  const replacement = new File(['art'], 'Replacement.png', { type: 'image/png' });
+  fireEvent.change(container.querySelector('input[type=file]')!, { target: { files: [replacement] } });
+  await waitFor(() => expect(container.querySelectorAll('.atlas-token-card__busy')).toHaveLength(0));
+  fireEvent.click(screen.getByRole('button', { name: /Update/ }));
+  await waitFor(() => expect(fake.save).toHaveBeenCalled());
+  expect(fake.save.mock.lastCall![0].previews).toEqual([expect.objectContaining({ name: kept, file: replacement })]);
+});
+
 it('Escape dismisses the layout menu before closing the importer over an active map', async () => {
   const { app } = createInMemoryApp();
   const onClose = vi.fn();
