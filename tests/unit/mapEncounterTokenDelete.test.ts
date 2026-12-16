@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { storeEncounter } from '../../src/app/encounters/encounterSaveService';
 import { saveMapTokensAsEncounter } from '../../src/app/encounters/saveMapTokensAsEncounter';
 import { AssetService, type Asset, type EncounterAsset, type EncounterTokenRef } from '../../src/app/services/AssetService';
 import { carryOutAssetDelete, planAssetDelete } from '../../src/app/services/assetDelete';
@@ -112,6 +113,19 @@ it('a token delete finds the encounters stored under placement ids: by the token
   expect(message).toContain('Used in 2 encounters: “Ambush”, “Camp”. The token will be removed from them.');
   expect(await refsOf(ambush)).toBeNull();
   expect(await refsOf(camp)).toEqual(['tok_c']);
+});
+
+it('a reference that names a library token leaves with that token, though a token that stays shows its art', async () => {
+  const goblin = await token('Goblin', GOBLIN);
+  const chief = await token('Goblin chief', GOBLIN);
+  const refs = [goblin, chief].map((asset): EncounterTokenRef => ({ id: asset.id, name: asset.name, imagePath: GOBLIN, size: 1 }));
+  const camp = (await storeEncounter(vault.app, assets, AssetService.defaultCollectionId(), refs, 'Camp'))!;
+
+  const message = await remove(goblin);
+
+  expect(message).toEqual(['It goes to the trash.', 'Used in 1 encounter: “Camp”. The token will be removed from it.']);
+  expect(await refsOf(camp)).toEqual([chief.id]);
+  expect(vault.files.has(GOBLIN)).toBe(true);
 });
 
 it('a reference stored under a placement id stays while a token that stays shows its art', async () => {
