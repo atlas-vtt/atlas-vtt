@@ -67,6 +67,15 @@ export function ResponsiveWidgetBar({ isPlayerView = false, store, viewId }: Res
     }, 4000);
   }, []);
   
+  // The bar's own collapse slides a card out from under a resting pointer, and the browser answers with a
+  // leave where the pointer already was: only a pointer that moved has used the bar.
+  const pointerAt = useRef<{ x: number; y: number } | null>(null);
+  const pointerMoved = (event: React.MouseEvent): boolean => {
+    const last = pointerAt.current;
+    pointerAt.current = { x: event.clientX, y: event.clientY };
+    return last?.x !== event.clientX || last.y !== event.clientY;
+  };
+
   /** A short-lived visual state change, cancelled if the bar unmounts before it fires. */
   const later = useCallback((run: () => void, ms: number): void => {
     const id = window.setTimeout(() => {
@@ -232,10 +241,11 @@ export function ResponsiveWidgetBar({ isPlayerView = false, store, viewId }: Res
   return (
     <div
       onMouseEnter={(event) => {
+        if (!pointerMoved(event)) return;
         handleInteraction();
         windowControls.clear(event.currentTarget);
       }}
-      onMouseLeave={resetActiveTimer}
+      onMouseLeave={(event) => { if (pointerMoved(event)) resetActiveTimer(); }}
       ref={stack.barRef}
       style={{ ...stack.barStyle, ...windowControls.style }}
       className={`atlas-widget-bar ${awake ? 'active' : 'passive'}${leaving ? ' atlas-widget-bar--leaving' : ''}`}

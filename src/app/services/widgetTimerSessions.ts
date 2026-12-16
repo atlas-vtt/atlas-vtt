@@ -40,7 +40,7 @@ export class TimerSessions {
    */
   leaveScene(viewId: string): void {
     const store = this.host.stores.get(viewId);
-    if (!store || !showsScene(store)) return;
+    if (!store || !holdsScene(store)) return;
     const now = Date.now();
     const { mapPath, widgetSettings, setTimerState } = store.getState();
     if (!this.otherViewShowing(viewId, (path) => path === mapPath)) {
@@ -135,6 +135,11 @@ export class TimerSessions {
 
 /** True while the store shows its scene: loaded and not loading. */
 function showsScene(store: ViewAtlasStore): boolean {
-  const { mapLoaded, isMapLoading, mapPath } = store.getState();
-  return mapLoaded && !isMapLoading && mapPath !== null;
+  return holdsScene(store) && !store.getState().isMapLoading;
+}
+
+/** True while the store holds a loaded scene, also behind the loading screen of the next one, until that load clears it. */
+function holdsScene(store: ViewAtlasStore): boolean {
+  const { mapLoaded, mapPath } = store.getState();
+  return mapLoaded && mapPath !== null;
 }
