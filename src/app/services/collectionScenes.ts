@@ -79,8 +79,9 @@ export async function updateScenes(app: App, files: readonly TFile[], update: Sc
           update.updateOpen(view);
           await view.saveMap();
           // A store that does not save now (a load leaves the scene, a pin is dragged) saved none of
-          // the update. Its saves under way are older than the update and have reached the file once
-          // saveMap returns; each later one carries the update. So the file takes it now, as a closed one.
+          // the update. Its saves under way are older than the update, and saveMap waits for them, but
+          // for one it gives up on as stalled; each later one carries the update. So the file takes it now,
+          // as a closed one.
           if (!persistenceEnabled) await rewriteFile();
         } else {
           // The scene is still loading: its load must not finish on the content from before
