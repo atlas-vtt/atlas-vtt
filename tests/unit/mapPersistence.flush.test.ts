@@ -154,6 +154,22 @@ describe('map save flushing', () => {
     expect(JSON.parse(files.get(path)!).state.revision).toBe(then === 'save' ? 2 : 0);
   });
 
+  it('never writes a save that was waiting to start once the scene was loaded again from its file', async () => {
+    vi.useFakeTimers();
+    const { app, files } = createInMemoryApp({ files: { [path]: JSON.stringify({ version: 4, state: { revision: 0 } }) } });
+    app.vault.getFileByPath = app.vault.getAbstractFileByPath;
+    const storage = createAtlasStorage(app, { getState: () => ({ mapPath: path }) });
+
+    await storage.setItem('atlas', { state: { revision: 1 }, version: 4 });
+    // Before that save starts, something else rewrites the scene's file and the scene is loaded from it
+    await app.vault.process(app.vault.getFileByPath(path)!, () => JSON.stringify({ version: 4, state: { revision: 5 } }));
+    await storage.getItem('atlas');
+    await vi.advanceTimersByTimeAsync(600);
+    await storage.flush();
+
+    expect(JSON.parse(files.get(path)!).state.revision).toBe(5);
+  });
+
   it('still creates the file of a new map on its first save', async () => {
     vi.useFakeTimers();
     const { app, files } = createInMemoryApp();
