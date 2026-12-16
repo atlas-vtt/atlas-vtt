@@ -32,10 +32,16 @@ const idle = (): void => { act(() => { vi.advanceTimersByTime(4000); }); };
 beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
+/** A hand's way onto the card: across its edge, then on to where the pointer rests. */
+function arriveAt(x: number, y: number): void {
+  fireEvent.mouseEnter(card(), { clientX: 980, clientY: y });
+  for (const at of [960, 940, 920, x]) fireEvent.mouseMove(card(), { clientX: at, clientY: y });
+}
+
 describe('the widget bar under a pointer', () => {
   it('stays passive while the pointer rests, though the card it collapses to slides out from under it', () => {
     renderBar();
-    fireEvent.mouseEnter(card(), { clientX: 900, clientY: 20 });
+    arriveAt(900, 20);
     idle();
     expect(bar().classList).toContain('passive');
 
@@ -44,13 +50,43 @@ describe('the widget bar under a pointer', () => {
     expect(bar().classList).toContain('passive');
   });
 
+  it('goes passive four seconds after the pointer last moved over it', () => {
+    renderBar();
+    arriveAt(900, 20);
+    act(() => { vi.advanceTimersByTime(3000); });
+    fireEvent.mouseMove(card(), { clientX: 905, clientY: 20 });
+    act(() => { vi.advanceTimersByTime(3000); });
+    expect(bar().classList).toContain('active');
+
+    idle();
+    expect(bar().classList).toContain('passive');
+  });
+
+  it('wakes once a resting pointer moves over it again', () => {
+    renderBar();
+    arriveAt(900, 20);
+    idle();
+
+    fireEvent.mouseMove(card(), { clientX: 898, clientY: 21 });
+    expect(bar().classList).toContain('active');
+  });
+
   it('wakes once the pointer moves onto it again', () => {
     renderBar();
-    fireEvent.mouseEnter(card(), { clientX: 900, clientY: 20 });
+    arriveAt(900, 20);
     idle();
     fireEvent.mouseLeave(card(), { clientX: 900, clientY: 20 });
 
     fireEvent.mouseEnter(card(), { clientX: 880, clientY: 22 });
     expect(bar().classList).toContain('active');
+  });
+
+  it('stays passive when the pointer moves off it', () => {
+    renderBar();
+    arriveAt(900, 20);
+    idle();
+
+    fireEvent.mouseLeave(card(), { clientX: 900, clientY: 60 });
+    expect(bar().classList).toContain('passive');
   });
 });

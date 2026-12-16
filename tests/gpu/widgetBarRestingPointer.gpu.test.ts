@@ -1,9 +1,10 @@
 import { createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { page, userEvent } from 'vitest/browser';
+import { page } from 'vitest/browser';
 import css from '../../styles/main.scss?inline';
 import { DASHBOARD_THEME } from './dashboardTheme';
+import { mouse } from './realMouse';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
 import { createViewAtlasStore } from '../../src/app/storeFactory';
 import { AtlasUIContext } from '../../src/app/react/root/AtlasUIContext';
@@ -13,7 +14,8 @@ import type { CounterWidget } from '../../src/app/types/widgetTypes';
 /**
  * The bar collapses its cards four seconds after its last use. A card that shrinks out from under
  * a resting mouse makes the browser send a leave with the mouse where it was; that is no use, so
- * the bar stays passive instead of waking and collapsing again. Real stylesheet, real mouse.
+ * the bar stays passive instead of waking and collapsing again. Real stylesheet, real mouse, moved as a
+ * hand moves it: across the bar's edge and on to where it rests.
  */
 
 const fear: CounterWidget = {
@@ -37,7 +39,20 @@ describe('the widget bar under a resting mouse', () => {
     style.remove();
   });
 
-  it('goes passive once and stays so while the mouse rests on the card', async () => {
+  const sleep = (ms: number): Promise<void> => new Promise((resolve) => { window.setTimeout(resolve, ms); });
+  let pointer = { x: 500, y: 300 };
+
+  /** A step a frame, twenty of them, from where the mouse is to `to`. */
+  async function glide(to: { x: number; y: number }): Promise<void> {
+    const from = pointer;
+    for (let step = 1; step <= 20; step++) {
+      await mouse.hover(from.x + ((to.x - from.x) * step) / 20, from.y + ((to.y - from.y) * step) / 20);
+      await sleep(16);
+    }
+    pointer = to;
+  }
+
+  async function showBar(): Promise<Element> {
     const { app } = createInMemoryApp();
     const store = createViewAtlasStore(app, 'map');
     store.getState().setPersistenceEnabled(false);
@@ -48,19 +63,44 @@ describe('the widget bar under a resting mouse', () => {
     root.render(createElement(AtlasUIContext.Provider, { value: { app, view: null, pixiApp: null, renderer: null } },
       createElement(ResponsiveWidgetBar, { store, viewId: 'map' })));
     await expect.poll(() => document.querySelector('.atlas-widget-label-text')).toBeTruthy();
+    pointer = { x: 500, y: 300 };
+    await mouse.hover(pointer.x, pointer.y);
+    return document.querySelector('.atlas-widget-bar')!;
+  }
 
-    // On the label's left end, which the passive card no longer covers
-    await userEvent.hover(page.getByText(fear.label), { position: { x: 2, y: 4 } });
-    const bar = document.querySelector('.atlas-widget-bar')!;
+  /** The bar's states, each change once, over `ms`. */
+  async function statesOver(bar: Element, ms: number, meanwhile?: () => Promise<void>): Promise<string[]> {
     const states: string[] = [];
     const observer = new MutationObserver(() => {
       const state = bar.classList.contains('passive') ? 'passive' : 'active';
       if (states.at(-1) !== state) states.push(state);
     });
     observer.observe(bar, { attributes: true, attributeFilter: ['class'] });
-    await new Promise((resolve) => { window.setTimeout(resolve, 5500); });
+    await meanwhile?.();
+    await sleep(ms);
     observer.disconnect();
+    return states;
+  }
 
-    expect(states).toEqual(['passive']);
+  /** On the label's left end, which the passive card no longer covers. */
+  const restingPlace = (): { x: number; y: number } => {
+    const label = document.querySelector('.atlas-widget-label-text')!.getBoundingClientRect();
+    return { x: label.left + 2, y: label.top + 4 };
+  };
+
+  it('goes passive once and stays so while the mouse rests on the card', async () => {
+    const bar = await showBar();
+    await glide(restingPlace());
+
+    expect(await statesOver(bar, 5500)).toEqual(['passive']);
+  });
+
+  it('stays passive when the mouse leaves it', async () => {
+    const bar = await showBar();
+    await glide(restingPlace());
+    await sleep(4500);
+    expect(bar.classList).toContain('passive');
+
+    expect(await statesOver(bar, 500, () => glide({ x: 500, y: 300 }))).toEqual([]);
   });
 });
