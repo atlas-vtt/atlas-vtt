@@ -26,12 +26,25 @@ export class LibraryWriter {
     return this.stateOf();
   }
 
-  async write(desired: readonly DesiredFile[]): Promise<void> {
+  /**
+   * Writes the files, then the cache (`writeCache`), and only once both went through trashes the
+   * files that leave: a save that fails is put back (`undoing`), and a file it had trashed would come
+   * back as a new file, its copy left in the trash. A file that is to leave stays until a save went
+   * through, its stamp in the cache saying so. Putting back trashes before the cache: what it takes
+   * away is what the failed save made, which a cache that cannot be written either never named.
+   */
+  async write(desired: readonly DesiredFile[], writeCache: () => Promise<void>, undoing: boolean): Promise<void> {
+    const failures = await this.writeChanged(desired);
+    if (undoing) failures.push(...(await this.removeLeft(desired)));
+    await writeCache();
+    if (!undoing && failures.length === 0) failures.push(...(await this.removeLeft(desired)));
+    if (failures.length > 0) throw new Error(`Atlas could not save ${failures.length} library file${failures.length === 1 ? '' : 's'} (${failures[0]})`);
+  }
+
+  /** Writes what changed; returns the paths that could not be written. */
+  private async writeChanged(desired: readonly DesiredFile[]): Promise<string[]> {
     const pathsByKey = new Map<string, string>();
     for (const [path, stamp] of Object.entries(this.state.files)) pathsByKey.set(stamp.key, path);
-    const desiredKeys = new Set(desired.map((file) => file.key));
-    const desiredPaths = new Set(desired.map((file) => file.path));
-
     const failures: string[] = [];
     for (const file of desired) {
       try {
@@ -41,6 +54,14 @@ export class LibraryWriter {
         failures.push(file.path);
       }
     }
+    return failures;
+  }
+
+  /** Trashes the files of records that left; returns the paths that could not be removed. */
+  private async removeLeft(desired: readonly DesiredFile[]): Promise<string[]> {
+    const desiredKeys = new Set(desired.map((file) => file.key));
+    const desiredPaths = new Set(desired.map((file) => file.path));
+    const failures: string[] = [];
     const removals: string[] = [];
     for (const [path, stamp] of Object.entries(this.state.files)) {
       if (desiredPaths.has(path) || stamp.readOnly) continue;
@@ -69,7 +90,7 @@ export class LibraryWriter {
       removals.push(path);
     }
     failures.push(...(await this.removeAll(removals)));
-    if (failures.length > 0) throw new Error(`Atlas could not save ${failures.length} library file${failures.length === 1 ? '' : 's'} (${failures[0]})`);
+    return failures;
   }
 
   private writtenElsewhere(key: string, path: string): boolean {

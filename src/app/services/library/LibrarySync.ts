@@ -112,10 +112,13 @@ export class LibrarySync {
     for (const identity of Object.keys(this.state.derived)) if (!present.has(identity)) delete this.state.derived[identity];
   }
 
-  /** Writes what changed to the library files, once they have been read; the first full write migrates this device. */
-  async persist(snapshot: IndexSnapshot): Promise<void> {
-    if (!this.filesRead) return;
-    await this.writer.write(this.memo.files(snapshot));
+  /**
+   * Writes what changed to the library files, once they have been read, and the cache with them
+   * (`LibraryWriter.write`); `undoing` when it puts back a save that failed. The first full write migrates this device.
+   */
+  async persist(snapshot: IndexSnapshot, writeCache: () => Promise<void>, undoing: boolean): Promise<void> {
+    if (!this.filesRead) return writeCache();
+    await this.writer.write(this.memo.files(snapshot), writeCache, undoing);
     this.filesWritten = true;
     if (this.migrated) return;
     this.app.saveLocalStorage(MIGRATED_KEY, true);

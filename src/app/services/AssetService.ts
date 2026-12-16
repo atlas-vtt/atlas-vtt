@@ -268,6 +268,7 @@ export class AssetService {
   private libraryAway = false;
   /** Above zero while Atlas changes the index by itself (loading, a vault check); saves then reach only the cache. */
   private automaticDepth = 0;
+  private cacheWriteFailed = false;
   /** A vault check waiting for files that look like copies to stand long enough. */
   private copyCheck: number | null = null;
 
@@ -552,29 +553,26 @@ export class AssetService {
 
   /**
    * Saves the index: the library files that changed first, then the cache, so
-   * the cache never holds a record its file lacks. Saves reach the disk in the
+   * the cache never holds a record its file lacks (`LibraryWriter.write`). Saves reach the disk in the
    * order they were made, each with the index as it is when its turn comes, so
    * a save waiting behind a read of the files never writes what the read replaced.
    */
-  private saveMetadata(): Promise<void> {
+  private saveMetadata(undoing = false): Promise<void> {
     if (!this.metadata) return Promise.resolve();
     const persistFiles = this.automaticDepth === 0;
     this.saveCount++;
     return this.writes.run(async () => {
       if (!this.metadata) return;
       const snapshot = snapshotIndex(this.metadata);
-      let failure: Error | null = null;
-      try {
-        if (persistFiles) await this.library.persist(snapshot);
-      } catch (error) {
-        failure = error instanceof Error ? error : new Error(String(error));
-      }
       // The cache follows even when a library file failed, so this device keeps what the files will get on the next save.
       // It lies in the library's folder: while that is away, writing it would put a folder in the way of its return.
-      if (!this.libraryAway || this.app.vault.getFolderByPath(COLLECTIONS_DIR)) {
+      const writeCache = async (): Promise<void> => {
+        if (this.libraryAway && !this.app.vault.getFolderByPath(COLLECTIONS_DIR)) return;
+        this.cacheWriteFailed = true;
         await this.writeMetadataFile(indexText(snapshot, LIBRARY_STATE_KEY, JSON.stringify(this.library.bookkeeping)));
-      }
-      if (failure) throw failure;
+        this.cacheWriteFailed = false;
+      };
+      await (persistFiles ? this.library.persist(snapshot, writeCache, undoing) : writeCache());
     });
   }
 
@@ -584,11 +582,13 @@ export class AssetService {
    * leaves nothing behind.
    */
   private async rollBackTo(previous: AssetMetadata): Promise<void> {
+    const cacheFailed = this.cacheWriteFailed;
     this.metadata = previous;
     try {
-      await this.saveMetadata();
+      await this.saveMetadata(true);
     } catch (error) {
-      console.error('[AssetService] Could not put the library files back after a failed save:', error);
+      // A cache the failed save could not write either is still the one before it: that save's error says so.
+      if (!(cacheFailed && this.cacheWriteFailed)) console.error('[AssetService] Could not put the library files back after a failed save:', error);
     }
   }
 
