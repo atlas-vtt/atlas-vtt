@@ -4,7 +4,9 @@ import React, { useState } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { PreviewGrid, PreviewGridSkeleton } from '../../src/app/packages/components/asset-manager/token-creator/PreviewGrid';
+import { CreatorPreviewPane } from '../../src/app/packages/components/asset-manager/token-creator/CreatorPreviewPane';
+import { PreviewGrid } from '../../src/app/packages/components/asset-manager/token-creator/PreviewGrid';
+import { useTokenPreviews } from '../../src/app/packages/components/asset-manager/token-creator/useTokenPreviews';
 import type { CreatorMode, TokenPreview } from '../../src/app/packages/components/asset-manager/token-creator/types';
 
 /** The Obsidian variables the creator's sizes come from, at their default values. */
@@ -23,10 +25,38 @@ const wolf: TokenPreview = {
   id: 'wolf', name: 'Wolf', file: null, previewUrl: PIXEL, imageScale: 1, imagePosition: { x: 0, y: 0 }, isSelected: false, isOptimizing: false, showRing: true,
 };
 
+/** Room for the creator's window with the rail beside the previews, its pane as tall as the window lets it be. */
+const WINDOW_ROOM = 'position: relative; width: 960px; height: 1000px';
+
+/** The creator's window with its previews pane alone, which takes the window's height as in the creator. */
+function inWindow(pane: React.ReactElement): React.ReactElement {
+  return React.createElement('div', { className: 'atlas-token-creator__window' }, pane);
+}
+
+/** A creator's previews pane while its draft settles, mounted as the creator mounts it. */
+function SettlingPane({ mode }: { mode: CreatorMode }): React.JSX.Element {
+  return React.createElement(CreatorPreviewPane, { mode, previews: useTokenPreviews(mode), inert: false, settling: true });
+}
+
 function Previews({ mode }: { mode: CreatorMode }): React.JSX.Element {
   const [pane, setPane] = useState<HTMLDivElement | null>(null);
   return React.createElement('div', { ref: setPane, className: 'atlas-token-creator__previews' },
     React.createElement(PreviewGrid, { previews: [wolf], mode, scrollElement: pane, onChange: noop, onToggleSelected: noop, onRemove: noop }));
+}
+
+/** The rows of placeholders in the pane, by the top of each, and whether they fill its content: reach its foot, and none starts below it. */
+async function placeholderRows(host: HTMLElement): Promise<{ rows: number; filled: boolean }> {
+  await expect.poll(() => host.querySelectorAll('.atlas-token-creator__grid-skeleton .atlas-token-card').length).toBeGreaterThan(0);
+  await nextFrame();
+  const pane = host.querySelector<HTMLElement>('.atlas-token-creator__previews')!;
+  const cards = Array.from(pane.querySelectorAll<HTMLElement>('.atlas-token-card'));
+  // The grid stands inside the pane's padding.
+  const bottom = pane.getBoundingClientRect().bottom - parseFloat(getComputedStyle(pane).paddingBottom);
+  const tops = new Set(cards.map((card) => Math.round(card.getBoundingClientRect().top)));
+  return {
+    rows: tops.size,
+    filled: Math.max(...cards.map((card) => card.getBoundingClientRect().bottom)) >= bottom && Math.max(...tops) < bottom,
+  };
 }
 
 function nextFrame(): Promise<void> {
@@ -64,7 +94,7 @@ describe('the token creator while its previews are not known yet', () => {
 
   it.each<[CreatorMode, string]>([['token', 'fine'], ['map', 'fine'], ['token', 'coarse'], ['map', 'coarse']])('gives a %s placeholder the size of its card under a %s pointer', async (mode, pointer) => {
     if (pointer === 'coarse') document.body.dataset.atlasPointer = 'coarse';
-    flushSync(() => root.render(React.createElement('div', { className: 'atlas-token-creator__previews' }, React.createElement(PreviewGridSkeleton, { mode }))));
+    flushSync(() => root.render(React.createElement(SettlingPane, { mode })));
     await expect.poll(() => boxOf(host, '.atlas-token-creator__grid-skeleton .atlas-token-card')).not.toBeNull();
     await nextFrame();
     const placeholder = boxOf(host, '.atlas-token-creator__grid-skeleton .atlas-token-card')!;
@@ -80,17 +110,17 @@ describe('the token creator while its previews are not known yet', () => {
     expect(Math.abs(card.height - placeholder.height), `height ${card.height} was ${placeholder.height}`).toBeLessThanOrEqual(SLACK);
   });
 
-  it('fills the pane with rows of placeholders, and at least one', async () => {
-    flushSync(() => root.render(React.createElement('div', { className: 'atlas-token-creator__previews' }, React.createElement(PreviewGridSkeleton, { mode: 'token' }))));
-    await expect.poll(() => host.querySelectorAll('.atlas-token-creator__grid-skeleton .atlas-token-card').length).toBeGreaterThan(0);
-    await nextFrame();
-    const pane = host.querySelector<HTMLElement>('.atlas-token-creator__previews')!;
-    const cards = Array.from(pane.querySelectorAll<HTMLElement>('.atlas-token-card'));
-    // The grid stands inside the pane's padding.
-    const bottom = pane.getBoundingClientRect().bottom - parseFloat(getComputedStyle(pane).paddingBottom);
-    const tops = [...new Set(cards.map((card) => Math.round(card.getBoundingClientRect().top)))];
+  it('fills a tall pane with rows of placeholders', async () => {
+    host.style.cssText = WINDOW_ROOM;
+    flushSync(() => root.render(inWindow(React.createElement(SettlingPane, { mode: 'token' }))));
+    const { rows, filled } = await placeholderRows(host);
+    expect(rows).toBeGreaterThan(1);
+    expect(filled).toBe(true);
+  });
 
-    expect(Math.max(...cards.map((card) => card.getBoundingClientRect().bottom))).toBeGreaterThanOrEqual(bottom);
-    expect(Math.max(...tops)).toBeLessThan(bottom);
+  it('shows a row of placeholders in a pane shorter than a card', async () => {
+    host.style.cssText = `${WINDOW_ROOM}; height: 300px`;
+    flushSync(() => root.render(inWindow(React.createElement(SettlingPane, { mode: 'token' }))));
+    expect(await placeholderRows(host)).toEqual({ rows: 1, filled: true });
   });
 });
