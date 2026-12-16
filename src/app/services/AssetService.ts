@@ -857,7 +857,7 @@ export class AssetService {
         // Library files first: they are the library, the index only this device's cache of them.
         const library = await this.readLibraryFiles();
         await pace();
-        const readings = await readVault(this.app, this.metadata!, this.library.bookkeeping.files);
+        const readings = await readVault(this.app, this.metadata!);
         await pace();
         // From the listing on, nothing awaits until the index is changed, so no other edit interleaves.
         const listing = listVault(this.app, readings, deleted, this.recordedAssets());

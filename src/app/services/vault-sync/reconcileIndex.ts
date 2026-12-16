@@ -3,7 +3,7 @@ import { derivedCollectionRecord, defaultCollectionIdOf, INITIAL_COLLECTION_ID }
 import type { PathMove } from '../renamedPaths';
 import { adoptUnindexedFiles } from './assetAdoption';
 import { indexedPaths } from './assetFiles';
-import { relinkAssets, type DescribingFile, type VaultFileOps } from './assetRelink';
+import { relinkAssets, type VaultFileOps } from './assetRelink';
 import { followCollectionFolders, forgetCollectionsWithoutFolder } from './collectionFolders';
 import { repairOlderCopiedGroups } from './olderCopiedGroups';
 import { adoptTokenArtwork, dropShadowedRecoveries, tidyRecoveredTokens } from './recoveredTokens';
@@ -18,8 +18,10 @@ export interface VaultListing {
   deleted: ReadonlySet<string>;
   /** Parsed content of the unindexed asset JSON files that keep no record. */
   json: ReadonlyMap<string, unknown>;
-  /** The paths described by record files the index owns no file of (a copy waiting to settle, another version of a record), with those files: the library merge's, never adopted. */
-  described?: ReadonlyMap<string, readonly DescribingFile[]>;
+  /** The paths described by record files the index owns no file of (a copy waiting to settle): the library merge's, never adopted. */
+  described?: ReadonlySet<string>;
+  /** The described paths whose record file was written for another collection's folder: a copy's, which no record whose file went may take. */
+  copied?: ReadonlySet<string>;
   /** Assets whose record file this device has read or written; art or a map missing for now does not remove them. */
   recorded?: ReadonlySet<string>;
 }
@@ -77,16 +79,18 @@ export function reconcileIndex(metadata: AssetMetadata, listing: VaultListing, n
   let changed = folders.moves.length > 0 || folders.added.length > 0;
 
   const owned = indexedPaths(metadata);
-  const described = listing.described ?? new Map<string, readonly DescribingFile[]>();
+  // What a copy's record file describes is no other record's to take. A record file written for the folder it lies
+  // in may be the file of a record here whose paths went elsewhere (its folder renamed on another device): it follows it.
+  for (const path of listing.copied ?? []) owned.add(path);
   // A listing without any file or collection folder is not trusted to remove anything:
   // the default collection's folder always exists, so the vault is not listed yet.
-  const relinked = files.size > 0 ? relinkAssets(metadata, files, deleted, owned, ops, listing.recorded, described) : { changed: false, fileMoves: [] };
+  const relinked = files.size > 0 ? relinkAssets(metadata, files, deleted, owned, ops, listing.recorded) : { changed: false, fileMoves: [] };
   changed = relinked.changed || changed;
   if (collectionFolders.size > 0) changed = forgetCollectionsWithoutFolder(metadata, collectionFolders, now) || changed;
   changed = dropShadowedRecoveries(metadata) || changed;
   changed = tidyRecoveredTokens(metadata, now) || changed;
   // What a record file describes is the library merge's to take in, even while it waits.
-  for (const path of described.keys()) owned.add(path);
+  for (const path of listing.described ?? []) owned.add(path);
   changed = adoptUnindexedFiles(metadata, files, listing.json, owned, now) || changed;
   changed = repairOlderCopiedGroups(metadata) || changed;
   changed = adoptTokenArtwork(metadata, files, owned, now) || changed;
