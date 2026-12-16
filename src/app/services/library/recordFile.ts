@@ -1,5 +1,6 @@
 import type { Asset, MapAsset } from '../AssetService';
 import { collectionIdOfPath } from '../assetPaths';
+import { parseGroupTokenRefs } from '../assetMetadataGuards';
 import { isRecord, isStringArray } from '../../utils/guards';
 
 /** The key under which a record file keeps the asset record, beside the payload older versions read. */
@@ -136,7 +137,10 @@ function assetFromEnvelope(envelope: Record<string, unknown>, payload: Record<st
       if (!(key in record) && key in payload) record[key] = payload[key];
     }
   }
-  if ((type === 'encounter' || type === 'player') && !Array.isArray(record.tokens)) record.tokens = [];
+  if (type === 'encounter' || type === 'player') {
+    record.tokens = parseGroupTokenRefs(record.tokens);
+    if (isRecord(record.data) && 'tokens' in record.data) record.data = { ...record.data, tokens: parseGroupTokenRefs(record.data.tokens) };
+  }
   return isAssetRecord(record) ? record : null;
 }
 
