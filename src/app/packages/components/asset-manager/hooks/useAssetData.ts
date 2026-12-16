@@ -5,7 +5,7 @@ import type { AnyAsset, CollectionOption, Folder, Tag, Tab } from '../types';
 import { tabs } from '../types';
 import { AssetService } from '../../../../services/AssetService';
 import { AssetThumbnailService, type ThumbnailAsset, type ThumbnailState } from '../../../../services/AssetThumbnailService';
-import { tagGroupOfTab, type TagsByGroup } from '../utils/assetTags';
+import { sameTags, tagGroupOfTab, type TagsByGroup } from '../utils/assetTags';
 import { readTabFolders, tabFolderPath } from '../utils/assetFolders';
 import type { TagGroup } from '../../../../services/tagGroups';
 import { assetFolderId, formatServiceAsset, partitionByTab, tokenPreviewSources, withThumbnails, type TabServiceAsset } from '../utils/assetFormatters';
@@ -190,7 +190,8 @@ export function useAssetData(
         (await assetService.getCollectionTags(selectedCollection, group)).map((t) => ({ id: t.id, name: t.name }));
       const loaded = { tokens: await load('tokens'), maps: await load('maps') };
       if (request !== latestTagsLoad.current) return;
-      setTagsByGroup(loaded);
+      // Every refresh reloads them, and filters and menus follow the list: keep it while nothing changed.
+      setTagsByGroup((previous) => (sameTags(previous, loaded) ? previous : loaded));
       setTagsCollection(selectedCollection);
     } catch (error) {
       console.error('[useAssetData] Error reloading tags:', error);
@@ -237,20 +238,19 @@ export function useAssetData(
 
   // ── Refresh from disk on open and on refresh events ───────────
   // Reading the index from disk takes a while, and the selection may change
-  // meanwhile (an import selects its collection, then announces it). The
-  // reload afterwards therefore always uses the current selection.
-  const showLoaded = useCallback(async (): Promise<void> => {
-    await reloadCollections();
-    await loadAssetsForActiveTab();
-  }, [reloadCollections, loadAssetsForActiveTab]);
-  const latestShowLoaded = useRef(showLoaded);
-  useEffect(() => { latestShowLoaded.current = showLoaded; }, [showLoaded]);
+  // meanwhile (an import selects its collection, then announces it). Each
+  // reload afterwards therefore uses the selection current when it starts.
+  // Tags too: a writer that tags what it adds (a pack, an import, another device's sync) announces only the refresh.
+  const latestLoads = useRef({ loadAssetsForActiveTab, reloadGlobalTags });
+  useEffect(() => { latestLoads.current = { loadAssetsForActiveTab, reloadGlobalTags }; }, [loadAssetsForActiveTab, reloadGlobalTags]);
 
   const refreshFromDisk = useCallback(async (): Promise<void> => {
     if (!assetService) return;
     await assetService.refreshMetadata();
-    await latestShowLoaded.current();
-  }, [assetService]);
+    await reloadCollections();
+    await latestLoads.current.loadAssetsForActiveTab();
+    await latestLoads.current.reloadGlobalTags();
+  }, [assetService, reloadCollections]);
 
   // Once the window has opened: run in the commit that mounts it, reading the library held its first frame up by 10
   // to 15 ms, and what it changes renders the window again while it animates in.

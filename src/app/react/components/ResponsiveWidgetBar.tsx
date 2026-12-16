@@ -11,6 +11,7 @@ import { isSteppedWidget, stepCounter } from '../../utils/counterWidget';
 import { useWidgetStack } from './useWidgetStack';
 import { listedWidgets, useHeldWidgets, useWidgetBarMotion } from './useWidgetBarMotion';
 import { useClearOfWindowControls } from './useClearOfWindowControls';
+import { useBarPointer } from './useBarPointer';
 import { t } from '../../i18n';
 import { useCoarsePointer } from '../../platform/useCoarsePointer';
 
@@ -101,9 +102,12 @@ export function ResponsiveWidgetBar({ isPlayerView = false, store, viewId }: Res
       }, 150);
     }
   }, [resetActiveTimer, later]);
-  
-  
-  
+
+  const pointer = useBarPointer(isActive, (bar, waking) => {
+    resetActiveTimer();
+    if (waking) windowControls.clear(bar);
+  });
+
   // Trigger pulse animation with stacking intensity
   const triggerPulse = useCallback((widgetId: string) => {
     // Clear existing timeout if any
@@ -231,11 +235,7 @@ export function ResponsiveWidgetBar({ isPlayerView = false, store, viewId }: Res
 
   return (
     <div
-      onMouseEnter={(event) => {
-        handleInteraction();
-        windowControls.clear(event.currentTarget);
-      }}
-      onMouseLeave={resetActiveTimer}
+      {...pointer}
       ref={stack.barRef}
       style={{ ...stack.barStyle, ...windowControls.style }}
       className={`atlas-widget-bar ${awake ? 'active' : 'passive'}${leaving ? ' atlas-widget-bar--leaving' : ''}`}

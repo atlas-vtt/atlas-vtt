@@ -21,6 +21,7 @@ import { openTemplateEditor } from './src/app/statblocks/editor/openTemplateEdit
 import { TEMPLATE_EXTENSION } from './src/app/statblocks/library/templateFiles';
 import { appPaneServices } from './src/app/statblocks/editor/paneServices';
 import { registerNoteWriterFlush } from './src/app/plugin/noteWriterFlush';
+import { registerWidgetTimerQuit } from './src/app/plugin/widgetTimerQuit';
 import { followTemplateBodies } from './src/app/statblocks/library/templateBodyNotes';
 import { registerHostedDialogRelease } from './src/app/statblocks/editor/hostedDialog';
 import { editInStatblockPane } from './src/app/statblocks/editor/create/entryPoints';
@@ -273,6 +274,7 @@ export default class AtlasVTTPlugin extends Plugin {
     registerStatblockLinkPreview(this, noteRolls);
     // Statblock edits reach their notes before a window closes or Obsidian quits.
     registerNoteWriterFlush(this);
+    registerWidgetTimerQuit(this);
     // A template's note moves and goes with its template file.
     this.register(followTemplateBodies(this.app));
     // The template gallery and the layout import report go with their window, and with Atlas.

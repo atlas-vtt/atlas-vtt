@@ -15,7 +15,7 @@ import type { ViewAtlasStore } from '../../storeFactory';
 import type { TokenUpdates } from '../../types/viewState';
 import { runUntracked } from '../../stores/history';
 import type { TokenEntity } from '../../types';
-import { STATBLOCK_UNLINK_UPDATES } from './statblockFrontmatter';
+import { statblockUnlinkUpdates } from './statblockFrontmatter';
 import { sceneTokens } from '../../tokens/offMap';
 
 export type TokenChanges = Array<{ id: string; changes: TokenUpdates }>;
@@ -71,10 +71,11 @@ export type LinkUpdates = (token: TokenEntity, statblockPath: string) => TokenUp
  */
 export function applyLinkChange(store: ViewAtlasStore, event: LinkChangeEvent, linkUpdates: LinkUpdates): void {
   const entries: TokenChanges = [];
+  const { mapPath } = store.getState();
   for (const [id, token] of Object.entries(sceneTokens(everyLevelObjects(store.getState())))) {
     if (token.imagePath !== event.tokenImagePath) continue;
     const changes = event.type === 'unlinked'
-      ? STATBLOCK_UNLINK_UPDATES
+      ? statblockUnlinkUpdates(token, event.names, mapPath)
       : event.statblockPath ? linkUpdates(token, event.statblockPath) : null;
     if (changes) entries.push({ id, changes });
   }
