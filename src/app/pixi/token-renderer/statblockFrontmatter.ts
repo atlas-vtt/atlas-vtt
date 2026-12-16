@@ -37,12 +37,17 @@ export interface LinkNames {
   collectionOf: (mapPath: string) => string | null;
 }
 
+/** The name a statblock gives the tokens linked to it (`statblockDisplayName`); null when it names nothing. */
+export function statblockNameOf(statblock: StatblockFields): string | null {
+  return statblockDisplayName(statblock.fields, statblock.meanings ?? NO_MEANINGS);
+}
+
 /**
  * The names of a link that knows no library token (a token just made from the statblock's art, one drawn
  * for the first time with linked art): every token takes the statblock's name.
  */
 export function statblockOnlyNames(statblock: StatblockFields): LinkNames {
-  return { statblockName: statblockDisplayName(statblock.fields, statblock.meanings ?? NO_MEANINGS), library: [], collectionOf: () => null };
+  return { statblockName: statblockNameOf(statblock), library: [], collectionOf: () => null };
 }
 
 /**

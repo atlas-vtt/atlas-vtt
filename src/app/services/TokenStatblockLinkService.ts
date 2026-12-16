@@ -2,15 +2,15 @@ import { StatblockTokenImportService } from './StatblockTokenImportService';
 import { App, TFile } from 'obsidian';
 import { EventEmitter } from '../utils/typedEmitter';
 import { AssetService, type TokenAsset } from './AssetService';
-import { difficultyLabel, statblockDisplayName } from '../creatures/statblockRating';
+import { difficultyLabel } from '../creatures/statblockRating';
 import { mapResources } from '../resources/collectionResources';
 import { rulesLookup } from './mapRules';
 import { tokenFromFile, tokenToFile } from '../resources/resourceFileFormat';
-import { statblockLinkName, statblockUnlinkUpdates, type LinkNames } from '../pixi/token-renderer/statblockFrontmatter';
+import { statblockLinkName, statblockNameOf, statblockUnlinkUpdates, type LinkNames } from '../pixi/token-renderer/statblockFrontmatter';
 import type { ResourceDefinition } from '../resources/resourceTypes';
 import { startingResources } from '../resources/statblockResourceValues';
 import type { StatblockFields } from '../resources/statblockResourceSync';
-import { NO_MEANINGS, type FieldMeanings } from '../statblocks/resolve/fieldMeanings';
+import type { FieldMeanings } from '../statblocks/resolve/fieldMeanings';
 import { readStatblockRecord } from '../statblocks/resolve/statblockRecord';
 import { isPersistedMapEnvelope } from './MapPersistence';
 import { statblockPicture } from './statblockImageKeys';
@@ -148,7 +148,7 @@ export class TokenStatblockLinkService extends EventEmitter {
     
     // Force the AssetService to reload its metadata
     await this.assetService.refreshMetadata();
-    const names = await this.linkNames(statblockPath);
+    const names = await this.linkNames(await this.readStatblockRecord(statblockPath));
     
     // Emit event
     this.emit('link-changed', {
@@ -197,7 +197,7 @@ export class TokenStatblockLinkService extends EventEmitter {
     const statblockPath = await this.getStatblockLinkedToToken(tokenImagePath);
     if (!statblockPath) return true; // Already unlinked
     
-    const names = await this.linkNames(statblockPath);
+    const names = await this.linkNames(await this.readStatblockRecord(statblockPath));
     const tokenAssets = names.library.filter(asset => asset.imagePath === tokenImagePath);
 
     for (const asset of tokenAssets) {
@@ -233,12 +233,11 @@ export class TokenStatblockLinkService extends EventEmitter {
     return true;
   }
 
-  /** What naming the placed tokens of a link or an unlink of `statblockPath` reads (`LinkNames`). */
-  private async linkNames(statblockPath: string): Promise<LinkNames> {
+  /** What naming the placed tokens of a link or an unlink of `statblock` reads (`LinkNames`). */
+  async linkNames(statblock: StatblockFields | null): Promise<LinkNames> {
     const library = await this.assetService.getTokenAssets();
-    const statblock = await this.readStatblockRecord(statblockPath);
     return {
-      statblockName: statblock && statblockDisplayName(statblock.fields, statblock.meanings ?? NO_MEANINGS),
+      statblockName: statblock && statblockNameOf(statblock),
       library,
       collectionOf: (mapPath) => this.assetService.getCollectionForMap(mapPath),
     };

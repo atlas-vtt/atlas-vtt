@@ -337,9 +337,9 @@ describe('every reader of a note\'s YAML', () => {
     const token = { id: 't1', kind: 'character', statblockPath: 'Bestiary/Goblin.md', x: 0, y: 0 } as TokenEntity;
     const links = { getStatblockLinkedToToken: async () => null };
 
-    await expect(statblockTokenAppearance(noteOf(`name: Goblin\n${beyond}`), token, links, () => [])).resolves.toEqual(token);
+    await expect(statblockTokenAppearance(noteOf(`name: Goblin\n${beyond}`), token, links, () => [], null)).resolves.toEqual(token);
     expect(parser.calls).toEqual([]);
-    await expect(statblockTokenAppearance(noteOf('name: Goblin\n'), token, links, () => [])).resolves.toMatchObject({ statblockName: 'Goblin' });
+    await expect(statblockTokenAppearance(noteOf('name: Goblin\n'), token, links, () => [], null)).resolves.toMatchObject({ statblockName: 'Goblin' });
     errors.mockRestore();
   });
 

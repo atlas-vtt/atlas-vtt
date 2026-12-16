@@ -2,20 +2,21 @@ import { App, TFile } from 'obsidian';
 import type { TokenEntity } from '../types';
 import type { ResourceDefsProvider } from '../resources/resourceTypes';
 import type { TokenStatblockLinkService } from '../services/TokenStatblockLinkService';
-import { buildStatblockLinkUpdates, statblockLinkName, statblockOnlyNames } from '../pixi/token-renderer/statblockFrontmatter';
+import { buildStatblockLinkUpdates, statblockLinkName } from '../pixi/token-renderer/statblockFrontmatter';
 import { parseNoteYaml } from '../services/noteYaml';
 
-/** Reads linked note fields used when a token sprite is first created. */
+/** Reads linked note fields used when a token sprite is first created on the map at `mapPath`. */
 export async function statblockTokenAppearance(
   app: App,
   token: TokenEntity,
-  links: Pick<TokenStatblockLinkService, 'getStatblockLinkedToToken' | 'readStatblockRecord'>,
+  links: Pick<TokenStatblockLinkService, 'getStatblockLinkedToToken' | 'readStatblockRecord' | 'linkNames'>,
   resourceDefsProvider: ResourceDefsProvider,
+  mapPath: string | null,
 ): Promise<TokenEntity> {
   let character: TokenEntity = token;
 
   // A character whose image is linked to a statblock but that has no path set yet
-  // starts out with the statblock's data
+  // starts out with the statblock's data, and its name as a link gives it
   if (token.imagePath) {
     const linkedStatblockPath = await links.getStatblockLinkedToToken(token.imagePath);
     if (linkedStatblockPath && token.kind === 'character' && !token.statblockPath) {
@@ -25,7 +26,8 @@ export async function statblockTokenAppearance(
         // Read through the resolver, as every linked token is: renamed keys and a template's meanings count.
         const statblock = await links.readStatblockRecord(linkedStatblockPath);
         if (statblock) {
-          character = { ...character, ...buildStatblockLinkUpdates(statblock, statblockLinkName(token, statblockOnlyNames(statblock), null), resourceDefsProvider(), token.resources) };
+          const name = statblockLinkName(token, await links.linkNames(statblock), mapPath);
+          character = { ...character, ...buildStatblockLinkUpdates(statblock, name, resourceDefsProvider(), token.resources) };
         }
       } catch (error) {
         console.error(`[TokenRenderer] Failed to load statblock data for token ${token.id}:`, error);

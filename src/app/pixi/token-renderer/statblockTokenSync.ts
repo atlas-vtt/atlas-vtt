@@ -5,7 +5,7 @@
  * change of their art's link (`applyLinkChange`).
  */
 
-import { difficultyLabel, statblockDisplayName } from '../../creatures/statblockRating';
+import { difficultyLabel } from '../../creatures/statblockRating';
 import { everyLevelObjects } from '../../levels/levelObjects';
 import type { ResourceDefinition } from '../../resources/resourceTypes';
 import type { LinkChangeEvent } from '../../services/TokenStatblockLinkService';
@@ -15,7 +15,7 @@ import type { ViewAtlasStore } from '../../storeFactory';
 import type { TokenUpdates } from '../../types/viewState';
 import { runUntracked } from '../../stores/history';
 import type { TokenEntity } from '../../types';
-import { statblockUnlinkUpdates } from './statblockFrontmatter';
+import { statblockNameOf, statblockUnlinkUpdates } from './statblockFrontmatter';
 import { sceneTokens } from '../../tokens/offMap';
 
 export type TokenChanges = Array<{ id: string; changes: TokenUpdates }>;
@@ -23,7 +23,9 @@ export type TokenChanges = Array<{ id: string; changes: TokenUpdates }>;
 /**
  * What each token linked to the statblock takes from it: its name, its rating, the maxima of
  * its resources (current values kept and clamped, hand-set maxima left alone) and its image.
- * Tokens already in step get no entry.
+ * The name goes only to a token that has none or carried `before`, the statblock's name when the
+ * tokens were last brought in step with it: any other is a name the GM gave. Where `before` is
+ * not known (undefined), every token takes it. Tokens already in step get no entry.
  */
 export function statblockTokenChanges(
   tokens: Readonly<Record<string, TokenEntity>>,
@@ -31,15 +33,17 @@ export function statblockTokenChanges(
   statblock: StatblockFields,
   definitions: readonly ResourceDefinition[],
   image: string | null,
+  before?: string | null,
 ): TokenChanges {
   const meanings = statblock.meanings ?? NO_MEANINGS;
-  const name = statblockDisplayName(statblock.fields, meanings);
+  const name = statblockNameOf(statblock);
   const difficulty = difficultyLabel(statblock.fields, meanings);
   const entries: TokenChanges = [];
   for (const [id, token] of Object.entries(tokens)) {
     if (token.kind !== 'character' || token.statblockPath !== statblockPath) continue;
     const changes: TokenUpdates = {};
-    if (name !== null && name !== token.name) changes.name = name;
+    const follows = before === undefined || !token.name || token.name === before;
+    if (name !== null && name !== token.name && follows) changes.name = name;
     const resources = syncedResources(token, statblock.fields, definitions, meanings, statblock.emptyFields);
     if (JSON.stringify(resources) !== JSON.stringify(token.resources ?? {})) changes.resources = resources;
     if (difficulty !== undefined && difficulty !== token.difficulty) changes.difficulty = difficulty;
@@ -49,15 +53,19 @@ export function statblockTokenChanges(
   return entries;
 }
 
-/** Brings the map's linked tokens in step with their statblock, untracked: a statblock edit is not the map's undo step. */
+/**
+ * Brings the map's linked tokens in step with their statblock (`statblockTokenChanges`, with `before`), untracked:
+ * a statblock edit is not the map's undo step.
+ */
 export function syncLinkedTokens(
   store: ViewAtlasStore,
   statblockPath: string,
   statblock: StatblockFields,
   definitions: readonly ResourceDefinition[],
   image: string | null,
+  before?: string | null,
 ): void {
-  const entries = statblockTokenChanges(sceneTokens(everyLevelObjects(store.getState())), statblockPath, statblock, definitions, image);
+  const entries = statblockTokenChanges(sceneTokens(everyLevelObjects(store.getState())), statblockPath, statblock, definitions, image, before);
   if (entries.length > 0) runUntracked(store, () => store.getState().updateTokens(entries));
 }
 
