@@ -3,6 +3,7 @@ import { derivedCollectionRecord, defaultCollectionIdOf, INITIAL_COLLECTION_ID }
 import type { PathMove } from '../renamedPaths';
 import { adoptUnindexedFiles } from './assetAdoption';
 import { indexedPaths } from './assetFiles';
+import { followCopiedTokens } from './copiedTokenRefs';
 import { relinkAssets, type VaultFileOps } from './assetRelink';
 import { followCollectionFolders, forgetCollectionsWithoutFolder } from './collectionFolders';
 import { adoptTokenArtwork, dropShadowedRecoveries, tidyRecoveredTokens } from './recoveredTokens';
@@ -82,6 +83,7 @@ export function reconcileIndex(metadata: AssetMetadata, listing: VaultListing, n
   changed = dropShadowedRecoveries(metadata) || changed;
   changed = tidyRecoveredTokens(metadata, now) || changed;
   changed = adoptUnindexedFiles(metadata, files, listing.json, owned, now) || changed;
+  changed = followCopiedTokens(metadata) || changed;
   changed = adoptTokenArtwork(metadata, files, owned, now) || changed;
   changed = ensureCollectionRecords(metadata) || changed;
 
