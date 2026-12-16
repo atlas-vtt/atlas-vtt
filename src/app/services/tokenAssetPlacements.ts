@@ -85,14 +85,14 @@ export async function removeTokenPlacements(
       console.error(`[tokenAssetPlacements] Error updating map ${view.file.path}:`, error);
     }
   }
-  for (const mapFile of mapFiles) {
-    if (open.has(mapFile.path) || goes(mapFile.path)) continue;
+  // In a pool, as the search reads them: a delete holds the index lock while it rewrites them.
+  await inPool(mapFiles.filter((file) => !open.has(file.path) && !goes(file.path)), MAP_READ_CONCURRENCY, async (mapFile) => {
     try {
       await app.vault.process(mapFile, (content) => stripTokensFromMapJson(content, images));
     } catch (error) {
       console.error(`[tokenAssetPlacements] Error updating map ${mapFile.path}:`, error);
     }
-  }
+  });
   for (const view of views) {
     try {
       view.forgetTokens((token) => placesImage(images, token.imagePath));
