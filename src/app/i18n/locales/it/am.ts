@@ -102,7 +102,10 @@ export const am = {
   "am.tag.saveFailed": "Impossibile salvare le etichette",
   "am.collection.renameFailed": "Impossibile rinominare la collezione",
   "am.collection.defaultUndeletable": "La collezione predefinita non può essere eliminata",
-  "am.collection.deleteFailed": "Impossibile eliminare la collezione",
+  "am.collection.deleteFailed": {
+    "one": "Impossibile eliminare la collezione",
+    "other": "Impossibile eliminare le collezioni"
+  },
   "am.manage.tagExists": "L’etichetta esiste già",
   "am.manage.collectionExists": "La collezione esiste già",
   "am.manage.deleteCollection": "Eliminare la collezione \"{name}\"?",

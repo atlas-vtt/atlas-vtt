@@ -71,7 +71,7 @@ export function collectionDeleteConfirmation(collections: readonly { id: string;
   const emptied = new Set(plan.emptied.map((group) => group.id));
   return {
     title: collections.length === 1 && first ? t('am.manage.deleteCollection', { name: first.name }) : t('am.manage.deleteCollections', { count: collections.length }),
-    message: [t('am.manage.toTrash'), ...uses({
+    message: [t('am.manage.toTrash', { count: collections.length }), ...uses({
       encounters: plan.encounters.filter((group) => !deleted.has(group.collection) && !emptied.has(group.id)),
       emptied: plan.emptied.filter((group) => !deleted.has(group.collection)),
       scenes: plan.scenes,
