@@ -12,17 +12,25 @@ import { assetFilePath } from './vault-sync/assetFiles';
 
 const RECORD_READ_CONCURRENCY = 8;
 
+/** The files a batch of deleted assets leaves behind, read while their records are still there. */
+export interface Belongings {
+  readonly paths: ReadonlySet<string>;
+  /** The scenes among the assets, with the map each names: its snapshots and explored memories go too. */
+  readonly scenes: readonly { readonly scene: SceneAsset; readonly mapPath: string | undefined }[];
+}
+
 /**
- * Trashes the files a batch of deleted assets leaves behind (`belongingsOf`, `trashedOnDelete`), and
- * for a scene its snapshots and what players explored of its map in every campaign: map and scene
- * references are read once against the assets that stay, file paths deduplicated and trashed with
- * bounded concurrency. A shared file stays while an asset that stays or a note still uses it.
+ * The files a batch of deleted assets leaves behind (`belongingsOf`, `trashedOnDelete`), and for a
+ * scene its snapshots and what players explored of its map in every campaign: map and scene
+ * references are read once against the assets that stay. A shared file stays while an asset that
+ * stays or a note still uses it. Read before the index lets the records go, since saving it
+ * trashes their files and an older record names its scene's map only in its JSON.
  */
-export async function trashAssetsBelongings(
+export async function belongingsOfDeleted(
   app: App,
   assetService: AssetService,
   goes: Pick<WhatGoes, 'records' | 'remaining' | 'keptArt'>,
-): Promise<void> {
+): Promise<Belongings> {
   const { records: deleting, remaining } = goes;
 
   // Read before anything goes: an older record names its scene's map only in its JSON.
@@ -43,17 +51,20 @@ export async function trashAssetsBelongings(
   const needsEncounterCheck = entries.some(({ asset, belongings }) => asset.type === 'encounter' && belongings.some((file) => file.shared));
   const encounterThumbnailsInUse = needsEncounterCheck ? remainingEncounterThumbnails(remaining) : new Set<string>();
 
-  const pathsToTrash = new Set<string>();
-  for (const { asset, mapPath, belongings } of entries) {
+  const paths = new Set<string>();
+  for (const { asset, belongings } of entries) {
     const stillUsed = sharedFilePredicate(asset, mapInUse, encounterThumbnailsInUse);
-    for (const path of trashedOnDelete(belongings, stillUsed, goes.keptArt)) {
-      if (path === mapPath && !closeMarkdownLeaves(app, path)) continue;
-      pathsToTrash.add(path);
-    }
+    for (const path of trashedOnDelete(belongings, stillUsed, goes.keptArt)) paths.add(path);
   }
+  return { paths, scenes: scenes.map((scene) => ({ scene, mapPath: sceneMapPaths.get(scene.id) })) };
+}
 
+/** Trashes `belongings` with bounded concurrency, once the index no longer names their assets. */
+export async function trashBelongings(app: App, { paths, scenes }: Belongings): Promise<void> {
+  const maps = new Set(scenes.map(({ mapPath }) => mapPath));
   const filesToTrash: TFile[] = [];
-  for (const path of pathsToTrash) {
+  for (const path of paths) {
+    if (maps.has(path) && !closeMarkdownLeaves(app, path)) continue;
     const file = app.vault.getAbstractFileByPath(path);
     if (file instanceof TFile) filesToTrash.push(file);
   }
@@ -61,8 +72,7 @@ export async function trashAssetsBelongings(
     if (error) console.error('[AssetService] Error deleting file:', file.path, error);
   });
 
-  for (const scene of scenes) {
-    const mapPath = sceneMapPaths.get(scene.id);
+  for (const { scene, mapPath } of scenes) {
     try {
       await trashSceneSnapshots(app, scene);
       if (mapPath !== undefined) await trashMapMemories(app, mapPath);

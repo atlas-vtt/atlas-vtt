@@ -30,6 +30,7 @@ import { assetKey, emptyLibraryState, libraryClock, parseLibraryState } from './
 import { indexText, snapshotIndex } from './library/indexSnapshot';
 import { showNotice } from '../ui/notice';
 import { workSlices } from '../utils/workSlices';
+import type { DeleteOptions, WhatGoes } from './assetDelete';
 
 export interface BaseAsset {
   id: string;
@@ -591,6 +592,16 @@ export class AssetService {
     }
   }
 
+  /** Saves the index; a save that fails puts `previous` back (`rollBackTo`) and throws. */
+  private async orRollBack(previous: AssetMetadata): Promise<void> {
+    try {
+      await this.saveMetadata();
+    } catch (error) {
+      await this.rollBackTo(previous);
+      throw error;
+    }
+  }
+
   private async writeMetadataFile(content: string): Promise<void> {
     await this.ensureDirectoryViaAdapter(ASSETS_METADATA_PATH.substring(0, ASSETS_METADATA_PATH.lastIndexOf('/')));
     await this.app.vault.adapter.write(ASSETS_METADATA_PATH, content);
@@ -647,15 +658,13 @@ export class AssetService {
           return tokenRef;
         }
 
-        const unchanged =
-          tokenRef.name === token.name &&
-          tokenRef.imagePath === token.imagePath &&
-          tokenRef.statblockPath === token.statblockPath;
-        if (unchanged) {
+        // A placement saved from the map keeps the name it had there.
+        const name = 'state' in tokenRef ? tokenRef.name : token.name;
+        if (tokenRef.name === name && tokenRef.imagePath === token.imagePath && tokenRef.statblockPath === token.statblockPath) {
           return tokenRef;
         }
 
-        const updatedRef: GroupTokenRef = { ...tokenRef, name: token.name, imagePath: token.imagePath };
+        const updatedRef: GroupTokenRef = { ...tokenRef, name, imagePath: token.imagePath };
         if (token.statblockPath !== undefined) {
           updatedRef.statblockPath = token.statblockPath;
         } else {
@@ -667,13 +676,6 @@ export class AssetService {
       });
 
       return changed ? next : null;
-    });
-  }
-
-  private removeTokenReferencesFromGroups(tokenIds: ReadonlySet<string>): boolean {
-    return this.rewriteGroupTokenRefs((tokens) => {
-      const next = tokens.filter((tokenRef) => !tokenRef || !tokenIds.has(tokenRef.id));
-      return next.length !== tokens.length ? next : null;
     });
   }
 
@@ -945,17 +947,7 @@ export class AssetService {
   }
 
   async deleteCollection(collectionId: string): Promise<void> {
-    if (!this.metadata || collectionId === defaultCollectionIdOf(this.metadata)) return;
-    const assetIds = Object.values(this.metadata.assets)
-      .filter((asset) => asset.collection === collectionId)
-      .map((asset) => asset.id);
-    if (assetIds.length > 0) await this.deleteAssets(assetIds);
-
-    const folder = this.app.vault.getAbstractFileByPath(`${COLLECTIONS_DIR}/${collectionId}`);
-    if (folder instanceof TFolder) await trashVaultItem(this.app, folder);
-
-    delete this.metadata.collections[collectionId];
-    await this.saveMetadata();
+    await this.deleteAssets([], { collections: [collectionId] });
   }
 
   // Generic asset management
@@ -1092,25 +1084,34 @@ export class AssetService {
    * meets a half-deleted asset: a scene whose record file is gone while its map is still there
    * would be taken in again as a scene of its own.
    */
-  deleteAsset(id: string): Promise<void> {
-    return this.deleteAssets([id]);
+  async deleteAsset(id: string): Promise<void> {
+    await this.deleteAssets([id]);
   }
 
-  /** Deletes several assets with their files, group references and emptied encounters in one save. */
-  deleteAssets(ids: readonly string[]): Promise<void> {
-    return this.runExclusive(() => this.removeAssets(ids));
+  /**
+   * Deletes several assets, and the collections `collections` with all they hold but the default one, as one
+   * delete (`deleteWhatGoes`): one save takes them, group references and emptied encounters out of the index.
+   * Says what went, null when nothing did.
+   */
+  deleteAssets(ids: readonly string[], options: DeleteOptions = {}): Promise<WhatGoes | null> {
+    return this.runExclusive(() => this.removeAssets(ids, options));
   }
 
-  private async removeAssets(ids: readonly string[]): Promise<void> {
+  private async removeAssets(ids: readonly string[], { collections = [], beforeTrash }: DeleteOptions): Promise<WhatGoes | null> {
     await this.ensureLoaded();
+    const metadata = this.metadata!;
+    const deleted = collections.filter((id) => id !== defaultCollectionIdOf(metadata));
+    const index = Object.values(metadata.assets);
+    const held = index.filter((asset) => deleted.includes(asset.collection)).map((asset) => asset.id);
     // Loaded when needed: the reference collector reaches into statblocks and scenes, which import this service.
-    const { trashWhatGoes } = await import('./assetDelete');
-    const goes = await trashWhatGoes(this.app, this, Object.values(this.metadata!.assets), ids);
-    if (goes.records.length === 0) return;
-
-    if (goes.tokenIds.size > 0) this.removeTokenReferencesFromGroups(goes.tokenIds);
-    for (const asset of goes.records) delete this.metadata!.assets[asset.id];
-    await this.saveMetadata();
+    const { deleteWhatGoes } = await import('./assetDelete');
+    return deleteWhatGoes(this.app, this, index, { ids: [...ids, ...held], collections: deleted, beforeTrash, save: async (goes) => {
+      const previous = structuredClone(this.metadata!);
+      for (const { id } of goes.encounters) this.metadata!.assets[id] = goes.left(this.metadata!.assets[id]!);
+      for (const asset of goes.records) delete this.metadata!.assets[asset.id];
+      for (const id of deleted) delete this.metadata!.collections[id];
+      await this.orRollBack(previous);
+    } });
   }
 
   private async trashFileIfPresent(path: string | undefined): Promise<void> {
@@ -1292,12 +1293,7 @@ export class AssetService {
     };
     const next: AssetMetadata = { ...current, collections: { ...current.collections, [collectionId]: recorded }, assets };
     this.metadata = next;
-    try {
-      await this.saveMetadata();
-    } catch (error) {
-      await this.rollBackTo(current);
-      throw error;
-    }
+    await this.orRollBack(current);
     if (upsert.some((asset) => asset.type === 'token')) SettingsService.forApp(this.app)?.markTokenImported();
     return recorded;
   }
@@ -1321,12 +1317,7 @@ export class AssetService {
       collections: { ...current.collections, [collectionId]: { ...collection, tags: collectionTags, modifiedAt: Date.now() } },
       assets,
     };
-    try {
-      await this.saveMetadata();
-    } catch (error) {
-      await this.rollBackTo(current);
-      throw error;
-    }
+    await this.orRollBack(current);
   }
 
   // Backward compatibility methods

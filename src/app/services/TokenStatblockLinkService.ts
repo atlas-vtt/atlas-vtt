@@ -13,7 +13,7 @@ import type { StatblockFields } from '../resources/statblockResourceSync';
 import { NO_MEANINGS, type FieldMeanings } from '../statblocks/resolve/fieldMeanings';
 import { readStatblockRecord } from '../statblocks/resolve/statblockRecord';
 import { isPersistedMapEnvelope } from './MapPersistence';
-import { STATBLOCK_IMAGE_KEYS } from './statblockImageKeys';
+import { statblockPicture } from './statblockImageKeys';
 import { statblockImageSrc } from '../statblocks/render/shared/statblockImage';
 import { NoteFieldWriter } from '../statblocks/notes/NoteFieldWriter';
 import type { NotePatch } from '../statblocks/notes/patchTypes';
@@ -247,15 +247,9 @@ export class TokenStatblockLinkService extends EventEmitter {
    * A statblock whose picture is the art of a token that left it shows the
    * art of a token still linked to it, or no picture when none is left.
    */
-  private async releaseStatblockImage(statblockPath: string, tokenImagePath: string): Promise<void> {
-    const statblockFile = this.app.vault.getAbstractFileByPath(statblockPath);
-    if (!(statblockFile instanceof TFile)) return;
-    const currentImage = this.readStatblockImage(statblockFile);
-    // Path comparison handles differing formats (app:// URLs, relative paths).
-    if (!currentImage || !sameTokenImage(currentImage, tokenImagePath)) return;
+  async releaseStatblockImage(statblockPath: string, tokenImagePath: string): Promise<void> {
     const [remaining] = await this.getTokensLinkedToStatblock(statblockPath);
-    if (remaining) await this.updateStatblockImage(statblockPath, remaining);
-    else await this.updateStatblockImage(statblockPath, tokenImagePath, false);
+    await this.updateStatblockImage(statblockPath, remaining ?? tokenImagePath, remaining !== undefined, tokenImagePath);
   }
   
   async getStatblockLinkedToToken(tokenImagePath: string): Promise<string | null> {
@@ -316,9 +310,7 @@ export class TokenStatblockLinkService extends EventEmitter {
    * system are read where it names none.
    */
   public readStatblockImage(file: TFile): string | null {
-    const frontmatter: Record<string, unknown> | undefined = this.app.metadataCache.getFileCache(file)?.frontmatter;
-    const images = STATBLOCK_IMAGE_KEYS.map((key) => frontmatter?.[key]);
-    return images.find((image): image is string => typeof image === 'string' && image.length > 0) ?? null;
+    return statblockPicture(this.app.metadataCache.getFileCache(file)?.frontmatter);
   }
 
   /** Whether the statblock has a picture that shows: a web address, or a file the vault holds. */
@@ -336,11 +328,16 @@ export class TokenStatblockLinkService extends EventEmitter {
    * system) is still read elsewhere as a fallback but is no longer written; it
    * is cleared alongside `image` on unlink so a stale value cannot resurface.
    * A `token` property is the user's own: an unlink clears it only when it
-   * names the token being unlinked.
+   * names the token being unlinked. Given `replacing`, the note changes only
+   * while its picture, as the write finds it, is still that image: Obsidian's
+   * cache may not have read a picture the user put in a moment ago.
    */
-  private async updateStatblockImage(statblockPath: string, tokenImagePath: string, linked = true): Promise<void> {
+  private async updateStatblockImage(statblockPath: string, tokenImagePath: string, linked = true, replacing?: string): Promise<void> {
     if (!this.app.vault.getFileByPath(statblockPath)) return;
     const outcome = await NoteFieldWriter.forApp(this.app).patchNow(statblockPath, (frontmatter): NotePatch[] => {
+      const picture = statblockPicture(frontmatter);
+      // Path comparison handles differing formats (app:// URLs, relative paths).
+      if (replacing !== undefined && (!picture || !sameTokenImage(picture, replacing))) return [];
       if (linked) return [{ op: 'set', path: ['image'], base: frontmatter?.image, next: tokenImagePath }];
       const cleared = (['image', 'token-image'] as const).flatMap((key): NotePatch[] => {
         const value = frontmatter?.[key];

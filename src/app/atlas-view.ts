@@ -5,6 +5,7 @@ import { SceneOpenHistory } from './services/sceneOpenHistory';
 import { createViewAtlasStore, ViewAtlasStore } from './storeFactory';
 import { getHistoryStore, runUntracked, type HistoryState } from './stores/history';
 import { withoutExploredEdits } from './stores/exploredEditHistory';
+import { withoutTokens } from './stores/forgottenTokens';
 import { createTabMetaStore, type TabMetaStore } from './stores/tabMetaStore';
 import type { SceneTab } from './types/sceneTabTypes';
 import type AtlasVTTPlugin from '../../main';
@@ -479,6 +480,12 @@ export class AtlasView extends FileView {
       pastStates: cached.pastStates,
       futureStates: cached.futureStates,
     });
+  }
+
+  /** Takes the tokens `goes` picks out of every history this view keeps, its scene's and its other tabs': they left for good. */
+  forgetTokens(goes: Parameters<typeof withoutTokens>[1]): void {
+    getHistoryStore(this.store)?.setState((history) => withoutTokens(history, goes));
+    for (const [tabId, kept] of this.temporalCache) this.temporalCache.set(tabId, withoutTokens(kept, goes));
   }
 
   /** Save the current viewport position/zoom for a tab. */

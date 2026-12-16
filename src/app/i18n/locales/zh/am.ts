@@ -226,6 +226,7 @@ export const am: Translation = {
   'am.impact.encounters': { other: '用于 {count} 个遭遇：{names}。指示物会从中移除。' },
   'am.impact.emptied': '{names} 将会变空，并一并删除。',
   'am.impact.maps': { other: '放在 {count} 张地图上：{names}。这些指示物会从地图上移除。' },
+  'am.impact.notes': { other: '数据卡笔记 {names} 将不再显示已删除的图片。' },
   'am.impact.more': '{names}，另有 {count} 个',
   'am.manage.mapTags': '地图标签',
   'am.manage.characterTags': '指示物标签',
