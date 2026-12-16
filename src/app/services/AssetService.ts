@@ -1312,9 +1312,11 @@ export class AssetService {
     for (const tag of tags) collectionTags[tagKey(tag.group, tag.id)] ??= tag;
     const assets = { ...current.assets };
     for (const record of records) assets[record.id] = record;
+    // The collection's file is written only when one of its tags is new: a sync tool sees no change otherwise.
+    const tagsAdded = Object.keys(collectionTags).length > Object.keys(collection.tags).length;
     this.metadata = {
       ...current,
-      collections: { ...current.collections, [collectionId]: { ...collection, tags: collectionTags, modifiedAt: Date.now() } },
+      collections: tagsAdded ? { ...current.collections, [collectionId]: { ...collection, tags: collectionTags, modifiedAt: Date.now() } } : current.collections,
       assets,
     };
     await this.orRollBack(current);
