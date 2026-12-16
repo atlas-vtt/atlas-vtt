@@ -74,9 +74,14 @@ export async function updateScenes(app: App, files: readonly TFile[], update: Sc
       const views = viewsOnScene(app, file.path);
       if (views.length === 0) await rewriteFile();
       for (const view of views) {
-        if (view.getStore().getState().mapLoaded) {
+        const { mapLoaded, persistenceEnabled } = view.getStore().getState();
+        if (mapLoaded) {
           update.updateOpen(view);
           await view.saveMap();
+          // A store that does not save now (a load leaves the scene, a pin is dragged) saved none of
+          // the update. Its saves under way are older than the update and have reached the file once
+          // saveMap returns; each later one carries the update. So the file takes it now, as a closed one.
+          if (!persistenceEnabled) await rewriteFile();
         } else {
           // The scene is still loading: its load must not finish on the content from before
           await view.reloadActiveScene(rewriteFile);

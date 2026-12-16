@@ -23,7 +23,7 @@ function setup(scene: { mapLoaded: boolean; mapPath: string | null }, otherFiles
   const reloadActiveScene = vi.fn(async (rewrite: (file: TFile) => Promise<void>) => rewrite(new TFile(SCENE)));
   const view = Object.assign(Object.create(AtlasView.prototype) as AtlasView, {
     file: new TFile(SCENE),
-    getStore: () => ({ getState: () => ({ isPlayerView: false, ...scene }) }),
+    getStore: () => ({ getState: () => ({ isPlayerView: false, persistenceEnabled: true, ...scene }) }),
     saveMap,
     reloadActiveScene,
   });
