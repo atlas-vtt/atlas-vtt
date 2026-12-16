@@ -83,6 +83,21 @@ describe('a collection folder copied in the file manager', () => {
     a.assets.cancelScheduledChecks();
   });
 
+  it("names the copy's own token in the token state an encounter saved from a map keeps with a reference", async () => {
+    const { device: a, hag, wolf } = await fenWithAmbush();
+    const placed = (token: Asset): GroupTokenRef & EncounterAsset['tokens'][number] =>
+      ({ ...refTo(token), state: { kind: 'token', name: token.name, imagePath: HAG_ART, assetId: token.id } });
+    await a.assets.createEncounter({ name: 'Raid', collection: 'Fen', tags: [], data: { description: 'From the map' }, tokens: [placed(hag), placed(wolf)] });
+    await copyFen(a);
+    await settle(a);
+
+    const copiedHag = await tokenIn(a, 'Fen copy', 'Hag');
+    const copied = (await a.assets.getAssets('Fen copy', 'encounter') as EncounterAsset[]).find((group) => group.data?.description === 'From the map')!;
+    expect(copied.tokens.map((ref) => ref.state?.assetId)).toEqual([copiedHag.id, wolf.id]);
+    expect(copied.data?.tokens?.map((ref) => ref.state?.assetId)).toEqual([copiedHag.id, wolf.id]);
+    a.assets.cancelScheduledChecks();
+  });
+
   it('gives the copy the same ids on a device that takes it in from the copied files and on one that reads what the first wrote', async () => {
     const { device: a } = await fenWithAmbush();
     const b = await device(synced(a));
