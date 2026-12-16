@@ -3,6 +3,7 @@ import { checkNumber, DeviceChannel, linkKey } from '../../../../src/app/online/
 import { GmScreenSession, readGmScreenRecord, readHeldMark, type CreateRoom, type GmScreenRecord, type HeldMark, type HeldStore } from '../../../../src/app/online/gmScreen/index.ts';
 import { BATCH_MS } from '../../../../src/app/online/gm/sendQueue.ts';
 import { TableConnection } from '../../../../src/app/online/gm/TableConnection.ts';
+import type { ChannelCrypto } from '../../../../src/app/online/gmScreen/channel/channelKeys.ts';
 import { CLOSE, KEEPALIVE_PING, KEEPALIVE_PONG, type DeviceMessage, type GmScreenMessage } from '../../../../src/app/online/protocol/index.ts';
 import { nodeCrypto } from './channelPair.ts';
 import { fakeTimers } from './fakeTimers.ts';
@@ -82,6 +83,43 @@ export interface Device {
 
 const macrotask = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
+/**
+ * The machine's crypto, every operation on it counted until it settles. Sealing and opening run on the
+ * process's thread pool, which a busy machine or other tests may hold for longer than any number of ticks.
+ */
+function watchedCrypto(): { crypto: () => ChannelCrypto; started: () => number; settled: () => Promise<void> } {
+  const running = new Set<Promise<unknown>>();
+  let started = 0;
+  const watch = (subtle: SubtleCrypto): SubtleCrypto => new Proxy(subtle, {
+    get: (target, key) => {
+      const member: unknown = Reflect.get(target, key);
+      if (typeof member !== 'function') return member;
+      return (...args: unknown[]): unknown => {
+        started += 1;
+        const operation = Promise.resolve(Reflect.apply(member, target, args));
+        running.add(operation);
+        const done = (): void => void running.delete(operation);
+        operation.then(done, done);
+        return operation;
+      };
+    },
+  });
+  return {
+    crypto: () => {
+      const crypto = nodeCrypto();
+      return { ...crypto, subtle: watch(crypto.subtle) };
+    },
+    started: () => started,
+    // What a finished operation lets run may start the next one
+    settled: async () => {
+      while (running.size > 0) {
+        await Promise.allSettled(running);
+        await macrotask();
+      }
+    },
+  };
+}
+
 export interface Rig {
   readonly session: GmScreenSession;
   readonly timers: ReturnType<typeof fakeTimers>;
@@ -97,7 +135,7 @@ export interface Rig {
   device(id: string, key?: string): Promise<Device>;
   /**
    * Hands on everything Atlas and the devices sent, a send window (`BATCH_MS`) of the clock at a time, until
-   * neither has said anything for `quietRounds` windows.
+   * neither has said or sealed anything for `quietRounds` windows; a window ends once the crypto it started is done.
    */
   settle(quietRounds?: number): Promise<void>;
 }
@@ -120,13 +158,14 @@ export function heldStore(): Rig['held'] {
 export function sessionRig(saved: GmScreenRecord | null = null, create?: CreateRoom, held: Rig['held'] = heldStore()): Rig {
   vi.stubGlobal('WebSocket', RelaySocket);
   const timers = fakeTimers();
+  const work = watchedCrypto();
   const created: string[] = [];
   const records: GmScreenRecord[] = [];
   const notices: string[] = [];
   const devices = new Map<string, { device: Device; outbox: unknown[] }>();
   let secrets = 0;
   const session = new GmScreenSession({
-    crypto: nodeCrypto(),
+    crypto: work.crypto(),
     timers,
     origin: RELAY,
     create: create ?? ((code) => {
@@ -175,7 +214,7 @@ export function sessionRig(saved: GmScreenRecord | null = null, create?: CreateR
   return {
     session, timers, created, saved: records, held, notices, socket,
     device: async (id, key) => {
-      const crypto = nodeCrypto();
+      const crypto = work.crypto();
       const link = await linkKey(crypto, key ?? records.at(-1)?.link.key ?? '');
       if (link === null) throw new Error('no link key');
       const heard: GmScreenMessage[] = [];
@@ -187,9 +226,12 @@ export function sessionRig(saved: GmScreenRecord | null = null, create?: CreateR
     },
     settle: async (quietRounds = 6) => {
       for (let quiet = 0; quiet < quietRounds;) {
+        const startedBefore = work.started();
         timers.advance(BATCH_MS);
-        quiet = deliver() ? 0 : quiet + 1;
+        const moved = deliver();
         await macrotask();
+        await work.settled();
+        quiet = moved || work.started() !== startedBefore ? 0 : quiet + 1;
       }
     },
   };
