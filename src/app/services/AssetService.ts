@@ -29,6 +29,7 @@ import { isKnownAssetType, isPayloadUnread, serializeRecord } from './library/re
 import { assetKey, emptyLibraryState, libraryClock, parseLibraryState, type LibraryState } from './library/libraryState';
 import { indexText, snapshotIndex } from './library/indexSnapshot';
 import type { SaveKind } from './library/libraryWriter';
+import { CacheWriteError } from './library/saveFailures';
 import { showNotice } from '../ui/notice';
 import { workSlices } from '../utils/workSlices';
 import type { DeleteOptions, DoneDelete } from './assetDelete';
@@ -269,7 +270,6 @@ export class AssetService {
   private libraryAway = false;
   /** Above zero while Atlas changes the index by itself (loading, a vault check); saves then reach only the cache. */
   private automaticDepth = 0;
-  private cacheWriteFailed = false;
   /** A vault check waiting for files that look like copies to stand long enough. */
   private copyCheck: number | null = null;
 
@@ -569,9 +569,11 @@ export class AssetService {
       // It lies in the library's folder: while that is away, writing it would put a folder in the way of its return.
       const writeCache = async (bookkeeping: LibraryState): Promise<void> => {
         if (this.libraryAway && !this.app.vault.getFolderByPath(COLLECTIONS_DIR)) return;
-        this.cacheWriteFailed = true;
-        await this.writeMetadataFile(indexText(snapshot, LIBRARY_STATE_KEY, JSON.stringify(bookkeeping)));
-        this.cacheWriteFailed = false;
+        try {
+          await this.writeMetadataFile(indexText(snapshot, LIBRARY_STATE_KEY, JSON.stringify(bookkeeping)));
+        } catch (error) {
+          throw new CacheWriteError(error);
+        }
       };
       await (persistFiles ? this.library.persist(snapshot, writeCache, kind) : writeCache(this.library.bookkeeping));
     });
@@ -582,14 +584,13 @@ export class AssetService {
    * library files it already wrote with it, so a failed import or transfer
    * leaves nothing behind.
    */
-  private async rollBackTo(previous: AssetMetadata): Promise<void> {
-    const cacheFailed = this.cacheWriteFailed;
+  private async rollBackTo(previous: AssetMetadata, failure: unknown): Promise<void> {
     this.metadata = previous;
     try {
       await this.saveMetadata('undo');
     } catch (error) {
       // A cache the failed save could not write either is still the one before it: that save's error says so.
-      if (!(cacheFailed && this.cacheWriteFailed)) console.error('[AssetService] Could not put the library files back after a failed save:', error);
+      if (!(failure instanceof CacheWriteError && error instanceof CacheWriteError)) console.error('[AssetService] Could not put the library files back after a failed save:', error);
     }
   }
 
@@ -598,7 +599,7 @@ export class AssetService {
     try {
       await this.saveMetadata('undoable');
     } catch (error) {
-      await this.rollBackTo(previous);
+      await this.rollBackTo(previous, error);
       throw error;
     }
   }
@@ -1007,7 +1008,7 @@ export class AssetService {
       if ((saveWritesRecordFiles && !this.library.wroteRecordsOf(newAssets)) || !await wasRegistrationSaved(this.app, newAssets)) {
         const previous = structuredClone(this.metadata!);
         for (const newAsset of newAssets) delete previous.assets[newAsset.id];
-        await this.rollBackTo(previous);
+        await this.rollBackTo(previous, error);
         throw error;
       }
     }

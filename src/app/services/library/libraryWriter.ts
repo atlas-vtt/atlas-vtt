@@ -5,6 +5,7 @@ import { parentPath } from '../../utils/pathUtils';
 import type { DesiredFile } from './libraryFiles';
 import { assetKey, idOfKey, type FileStamp, type LibraryState } from './libraryState';
 import { hashText } from '../../utils/hashing';
+import { LibraryFilesError } from './saveFailures';
 
 const stampOf = (file: TFile, key: string, hash: string): FileStamp => ({ key, hash, mtime: file.stat.mtime, size: file.stat.size });
 
@@ -64,7 +65,7 @@ export class LibraryWriter {
       failures.push(...reported(stayed));
       if (stayed.length > 0) await this.cache(writeCache, this.state, failures);
     }
-    if (failures.length > 0) throw new Error(`Atlas could not save ${failures.length} library file${failures.length === 1 ? '' : 's'} (${failures[0]})`);
+    if (failures.length > 0) throw new LibraryFilesError(failures);
   }
 
   /** Writes the cache; when it fails after library files did, the save fails on those. */
@@ -73,7 +74,7 @@ export class LibraryWriter {
       await writeCache(state);
     } catch (error) {
       if (failures.length === 0) throw error;
-      throw new Error(`Atlas could not save ${failures.length} library file${failures.length === 1 ? '' : 's'} (${failures[0]})`, { cause: error });
+      throw new LibraryFilesError(failures, error);
     }
   }
 
