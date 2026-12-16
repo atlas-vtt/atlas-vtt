@@ -1006,12 +1006,12 @@ export class AssetService {
     }
 
     for (const newAsset of newAssets) this.metadata!.assets[newAsset.id] = newAsset;
+    const saveWritesRecordFiles = this.automaticDepth === 0;
     try {
       await this.saveMetadata();
     } catch (error) {
       if (!isCheckableBatch(newAssets)) throw error;
-      // A record file not written fails the save for certain; with every one written, only the cache's own write may have failed.
-      if (!this.library.wroteRecordsOf(newAssets) || !await wasRegistrationSaved(this.app, newAssets)) {
+      if ((saveWritesRecordFiles && !this.library.wroteRecordsOf(newAssets)) || !await wasRegistrationSaved(this.app, newAssets)) {
         const previous = structuredClone(this.metadata!);
         for (const newAsset of newAssets) delete previous.assets[newAsset.id];
         await this.rollBackTo(previous);

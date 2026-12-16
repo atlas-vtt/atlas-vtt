@@ -18,8 +18,9 @@ export function isCheckableBatch(assets: readonly Asset[]): assets is readonly (
 }
 
 /**
- * Whether the cache holds a batch whose save threw after its record files were written:
- * the write of the cache itself failed, and nobody knows whether it landed.
+ * Whether the cache holds a batch whose save threw although no record file failed: every one was
+ * written, or none was owed because an automatic pass such as the vault check ran and writes them
+ * when it ends. Then the write of the cache itself failed, and nobody knows whether it landed.
  */
 export async function wasRegistrationSaved(app: App, assets: readonly (TokenAsset | MapAsset)[]): Promise<boolean> {
   try {
