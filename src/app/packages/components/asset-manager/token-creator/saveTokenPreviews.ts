@@ -116,7 +116,6 @@ async function savePreviews(options: SaveTokenPreviewsOptions): Promise<number> 
         ...(video && { keptName: video.name }),
         // A video without one is left to the background pass: reading it again now would only wait.
         ...((thumbnail || !video) && { thumbnail }),
-        ...(mode === 'map' && !video && { keepArtIfUnsaved: true as const }),
       });
       const metadata = { collection: destination.id, tags: preview.tags ?? tags, ...(thumbnailPath && { thumbnailPath }) };
       const asset: NewAsset = mode === 'map'

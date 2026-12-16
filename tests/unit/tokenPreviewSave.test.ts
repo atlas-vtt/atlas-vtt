@@ -188,6 +188,16 @@ describe('a save of the asset index that fails', () => {
     expect(app.fileManager.trashFile).not.toHaveBeenCalled();
     expect(options.onSaved).not.toHaveBeenCalled();
   });
+
+  it('keeps a map whole, its art, thumbnail and record, and stops when the save cannot be checked', async () => {
+    const { app, files, assetService, options, preview } = setup();
+    await assetService.initialize();
+    refuseIndex(app, false);
+    await expect(saveTokenPreviews({ ...options, mode: 'map', previews: [wolf(preview)], waitForOptimized: withThumbnail })).rejects.toBeInstanceOf(AssetRegistrationUncertainError);
+    const [map] = await assetService.getAssets(undefined, 'map');
+    expect(stored(files)).toEqual([map!.mapFilePath, map!.thumbnailPath].sort());
+    expect(app.fileManager.trashFile).not.toHaveBeenCalled();
+  });
 });
 
 it('allows saving a statblock token into another collection even when one exists elsewhere', async () => {

@@ -20,8 +20,6 @@ export interface NewArt {
   keptName?: string;
   /** The thumbnail rendered along with the art, or null to render one from the stored art. Left out, none is made now and the background pass makes it. */
   thumbnail?: Blob | null;
-  /** The art stays where its record's save fails for certain; only its thumbnail goes. */
-  keepArtIfUnsaved?: true;
 }
 
 /** Where art was stored, and its thumbnail where one was made. */
@@ -57,7 +55,7 @@ export class ArtBatch<R> {
   /** Writes `art` into Atlas' shared assets folder under a unique name, with its thumbnail where it asks for one. */
   async write(art: NewArt): Promise<StoredArt> {
     const imagePath = await writeAssetFile(this.app, art.name, art.bytes, storedArtExtension(art.bytes, art.keptName));
-    if (!art.keepArtIfUnsaved) this.unsaved.push(imagePath);
+    this.unsaved.push(imagePath);
     if (art.thumbnail === undefined || !this.thumbnails) return { imagePath };
     const thumbnailPath = await this.thumbnails.tryThumbnailForImage(imagePath, art.thumbnail);
     if (!thumbnailPath) return { imagePath };
