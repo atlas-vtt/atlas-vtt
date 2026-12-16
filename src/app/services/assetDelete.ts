@@ -191,9 +191,12 @@ export async function carryOutAssetDelete(app: App, assetService: AssetService, 
   redrawThumbnailsOfLeft(app, assetService, await assetService.deleteAssets(plan.ids, { beforeTrash: leavingWithArt(app, plan) }));
 }
 
-/** Deletes the collections with all they hold as the one delete `plan` is: a save that fails leaves every one whole. */
+/**
+ * Deletes the collections with all they hold as one delete: what they hold when it runs under the
+ * index lock, not what `plan` saw. A save that fails leaves every one whole.
+ */
 export async function carryOutCollectionDelete(app: App, assetService: AssetService, collectionIds: readonly string[], plan: AssetDeletePlan): Promise<void> {
-  redrawThumbnailsOfLeft(app, assetService, await assetService.deleteAssets(plan.ids, { collections: collectionIds, beforeTrash: leavingWithArt(app, plan) }));
+  redrawThumbnailsOfLeft(app, assetService, await assetService.deleteAssets([], { collections: collectionIds, beforeTrash: leavingWithArt(app, plan) }));
 }
 
 /**

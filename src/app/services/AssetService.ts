@@ -1101,7 +1101,7 @@ export class AssetService {
   private async removeAssets(ids: readonly string[], { collections = [], beforeTrash }: DeleteOptions): Promise<WhatGoes | null> {
     await this.ensureLoaded();
     const metadata = this.metadata!;
-    const deleted = collections.filter((id) => id !== defaultCollectionIdOf(metadata));
+    const deleted = [...new Set(collections)].filter((id) => metadata.collections[id] && id !== defaultCollectionIdOf(metadata));
     const index = Object.values(metadata.assets);
     const held = index.filter((asset) => deleted.includes(asset.collection)).map((asset) => asset.id);
     // Loaded when needed: the reference collector reaches into statblocks and scenes, which import this service.
