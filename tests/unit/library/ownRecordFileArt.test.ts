@@ -173,3 +173,44 @@ describe('art described by another version of a record file', () => {
     d.assets.cancelScheduledChecks();
   });
 });
+
+describe("art at the place a deleted record's file of a newer format describes", () => {
+  /** Fen's Hag, whose record file a newer Atlas wrote, deleted; Crypt made for a token drawn with art of the same name. */
+  async function hagDeleted(): Promise<Device> {
+    const { device: d, hag } = await fenAndHills();
+    const file = `${FEN}/tokens/${hag.id}.json`;
+    await d.app.vault.adapter.write(file, d.files.get(file)!.replace('"format": 1', '"format": 2'));
+    await d.assets.reconcileWithVault();
+    await d.assets.deleteAsset(hag.id);
+    expect(d.files.has(file)).toBe(true);
+    await d.assets.createCollection('Crypt');
+    await d.app.vault.create(`${CRYPT}/tokens/hag.webp`, 'CRYPT HAG');
+    return d;
+  }
+
+  /** The Ghoul's art moved from Crypt into Fen in the file manager, and the vault check that follows. */
+  async function moveGhoulArtToFen(d: Device): Promise<void> {
+    await d.app.vault.adapter.write(`${FEN}/tokens/hag.webp`, 'CRYPT HAG');
+    await d.app.vault.adapter.remove(`${CRYPT}/tokens/hag.webp`);
+    await d.assets.reconcileWithVault(new Set([`${CRYPT}/tokens/hag.webp`]));
+  }
+
+  it('is followed by a recorded token whose art moved there', async () => {
+    const d = await hagDeleted();
+    const ghoul = await d.assets.addTokenAsset({ name: 'Ghoul', imagePath: `${CRYPT}/tokens/hag.webp`, collection: 'Crypt', tags: [] }) as TokenAsset;
+    await moveGhoulArtToFen(d);
+
+    expect(await d.assets.getAssetById(ghoul.id)).toMatchObject({ collection: 'Fen', imagePath: `${FEN}/tokens/hag.webp` });
+    d.assets.cancelScheduledChecks();
+  });
+
+  it('is followed by a token recovered from its art', async () => {
+    const d = await hagDeleted();
+    await d.assets.reconcileWithVault();
+    const [ghoul] = await d.assets.getAssets('Crypt', 'token');
+    await moveGhoulArtToFen(d);
+
+    expect(await d.assets.getAssetById(ghoul!.id)).toMatchObject({ collection: 'Fen', imagePath: `${FEN}/tokens/hag.webp` });
+    d.assets.cancelScheduledChecks();
+  });
+});
