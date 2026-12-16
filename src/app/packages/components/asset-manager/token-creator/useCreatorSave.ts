@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import type { App } from 'obsidian';
 import { AssetRegistrationUncertainError } from '../../../../services/assetRegistrationRecovery';
 import type { AssetService } from '../../../../services/AssetService';
 import type { ProgressCount } from '../../primitives/useLingeringTask';
 import { useFrameProgress } from '../../primitives/useFrameProgress';
 import { saveTokenPreviews } from './saveTokenPreviews';
-import { keepCreatorSave, runningCreatorSave } from './creatorDraft';
+import { keepCreatorSave, keepUnsettledPreviews } from './creatorDraft';
+import { useSettledDraft } from './useSettledDraft';
 import type { SavedToken } from './tokenStatblocks';
 import type { useTokenPreviews } from './useTokenPreviews';
 import type { useStatblockRow } from './useStatblockRow';
@@ -30,7 +31,7 @@ interface CreatorSaveOptions {
 export interface CreatorSave {
   isSubmitting: boolean;
   saveError: string;
-  /** A registration that may have half happened, or a closed creator's save still running: saving again could register the tokens twice. */
+  /** A registration that may have half happened, or a draft not settled against the saves before: saving again could register the tokens twice. */
   saveBlocked: boolean;
   /** Saving's progress, at most once a frame; null while nothing is saving. */
   saving: ProgressCount | null;
@@ -46,16 +47,11 @@ export function useCreatorSave({ app, assetService, mode, collection, editToken,
   const [isSubmitting, setIsSubmitting] = useState(false);
   // Saving reports every preview; the footer shows it at most once a frame
   const { progress, report, clear: clearProgress } = useFrameProgress();
-  // Creating opens with the draft a closed creator left, whose save may still store some of it.
-  const [earlierSave, setEarlierSave] = useState(() => (editToken ? undefined : runningCreatorSave(mode)));
-  useEffect(() => {
-    let mounted = true;
-    void earlierSave?.then(() => { if (mounted) setEarlierSave(undefined); });
-    return () => { mounted = false; };
-  }, [earlierSave]);
+  // Creating opens with the draft a closed creator left, which the saves before may have stored some of.
+  const draft = useSettledDraft(mode, !editToken, assetService);
 
   const submit = useCallback(async (): Promise<void> => {
-    if (!allowed || isSubmitting || saveBlocked || earlierSave || !assetService || !app || previews.previews.length === 0) return;
+    if (!allowed || isSubmitting || saveBlocked || draft.blocked || !assetService || !app || previews.previews.length === 0) return;
     const total = previews.previews.length;
     setIsSubmitting(true);
     setSaveError('');
@@ -69,6 +65,7 @@ export function useCreatorSave({ app, assetService, mode, collection, editToken,
         collection,
         tags: [],
         onSaved: previews.removeMany,
+        onUnsettled: (unsettled) => keepUnsettledPreviews(mode, unsettled),
         signal,
         editToken,
         playerCharacters,
@@ -90,7 +87,7 @@ export function useCreatorSave({ app, assetService, mode, collection, editToken,
       setIsSubmitting(false);
       clearProgress();
     }
-  }, [allowed, isSubmitting, saveBlocked, earlierSave, app, assetService, collection, editToken, mode, playerCharacters, onSaved, previews, signal, report, clearProgress, statblockRow]);
+  }, [allowed, isSubmitting, saveBlocked, draft.blocked, app, assetService, collection, editToken, mode, playerCharacters, onSaved, previews, signal, report, clearProgress, statblockRow]);
 
   const clear = useCallback((): void => {
     setIsSubmitting(false);
@@ -100,5 +97,5 @@ export function useCreatorSave({ app, assetService, mode, collection, editToken,
   }, [clearProgress]);
 
   const saving = isSubmitting ? progress ?? { done: 0, total: previews.previews.length } : null;
-  return { isSubmitting, saveError, saveBlocked: saveBlocked || earlierSave !== undefined, saving, submit, clear };
+  return { isSubmitting, saveError, saveBlocked: saveBlocked || draft.blocked, saving, submit, clear };
 }

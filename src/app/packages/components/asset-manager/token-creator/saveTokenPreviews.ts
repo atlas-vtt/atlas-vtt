@@ -10,6 +10,7 @@ import { takesVideo } from './creatorKeptArt';
 import { prepareSaveImages, type SaveImageContext } from './prepareSaveImages';
 import { saveEditedPreview } from './saveEditedPreview';
 import type { EditTokenInput, TokenPreview } from './types';
+import type { UnsettledPreview } from './creatorDraft';
 import type { ProcessedImage } from '../../../../imageProcessing/imageProcessing';
 import type { SavedToken } from './tokenStatblocks';
 import { prebuildMosaicCanvasAt } from '../../../../pixi/mosaicCanvas/prebuildMosaicCanvas';
@@ -28,6 +29,8 @@ export interface SaveTokenPreviewsOptions extends SaveImageContext {
   onSaved?: (ids: string[]) => void;
   /** Called with the tokens of every batch once they are registered (the Statblocks row makes their notes). */
   onTokensSaved?: (tokens: SavedToken[]) => void;
+  /** Called with the previews of a batch whose save may or may not have registered them, before that error reaches the caller. */
+  onUnsettled?: (previews: UnsettledPreview[]) => void;
   /** Called once per preview as it is saved or fails, with the count so far and the number being saved. */
   onProgress?: (done: number, total: number) => void;
   signal?: AbortSignal;
@@ -37,6 +40,7 @@ export interface SaveTokenPreviewsOptions extends SaveImageContext {
 interface WrittenPreview {
   id: string;
   asset: NewAsset;
+  art: string;
 }
 
 /** Throws when a queued statblock note no longer resolves to an importable creature. */
@@ -92,7 +96,10 @@ async function savePreviews(options: SaveTokenPreviewsOptions): Promise<number> 
     try {
       await batch.register((previews) => assetService.addAssets(previews.map(w => w.asset)));
     } catch (error) {
-      if (error instanceof AssetRegistrationUncertainError) throw error;
+      if (error instanceof AssetRegistrationUncertainError) {
+        options.onUnsettled?.(written.map(({ id, art }) => ({ id, art })));
+        throw error;
+      }
       showNotice(t(`creator.${mode}.saveFailedCount`, { count: written.length, error: error instanceof Error ? error.message : t('creator.indexWriteFailed') }));
       return;
     }
@@ -126,7 +133,7 @@ async function savePreviews(options: SaveTokenPreviewsOptions): Promise<number> 
           ...(preview.statblockPath ? { statblockPath: preview.statblockPath } : {}),
           ...(options.playerCharacters && { playerCharacter: true as const }), ...metadata,
         };
-      batch.add({ id: preview.id, asset });
+      batch.add({ id: preview.id, asset, art: imagePath });
     } catch (error) {
       showNotice(`${preview.name}: ${error instanceof Error ? error.message : t('creator.saveFailed')}`);
     } finally {

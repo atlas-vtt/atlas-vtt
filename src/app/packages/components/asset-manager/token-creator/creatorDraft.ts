@@ -20,6 +20,12 @@ export interface CreatorDraft {
   conversions: ReadonlyMap<string, KeptConversion>;
 }
 
+/** A preview whose save may or may not have registered it, with the art that save stored for it. */
+export interface UnsettledPreview {
+  id: string;
+  art: string;
+}
+
 /** The creator's own choices: the collection picked in it (for the collection it was opened in) and the statblock role. */
 export interface CreatorSettings {
   collection?: { openedFor: string; chosen: string };
@@ -33,6 +39,8 @@ const settings = new Map<CreatorMode, CreatorSettings>();
 // A save goes on for a moment after its creator closed, and a creator may open with the draft before it ends.
 const takers = new Map<CreatorMode, (ids: readonly string[]) => void>();
 const saves = new Map<CreatorMode, Promise<void>>();
+// Previews of a save that could not tell whether it registered them, until a creator opening asks the library.
+const unsettled = new Map<CreatorMode, readonly UnsettledPreview[]>();
 
 function revokePreviews(previews: readonly TokenPreview[]): void {
   for (const preview of previews) if (preview.previewUrl.startsWith('blob:')) URL.revokeObjectURL(preview.previewUrl);
@@ -91,6 +99,29 @@ export function runningCreatorSave(mode: CreatorMode): Promise<void> | undefined
   return saves.get(mode);
 }
 
+/** Previews a save may or may not have registered: saving them again could register them twice. */
+export function keepUnsettledPreviews(mode: CreatorMode, previews: readonly UnsettledPreview[]): void {
+  unsettled.set(mode, [...(unsettled.get(mode) ?? []), ...previews]);
+}
+
+export function hasUnsettledPreviews(mode: CreatorMode): boolean {
+  return unsettled.has(mode);
+}
+
+/**
+ * Settles the unsettled previews by the art the library's records name (`libraryArt`): those it names were
+ * stored and leave as a closed creator's saved previews do, the others are previews like any other.
+ * While the library cannot be read they stay unsettled, and the error reaches the caller.
+ */
+export async function settleCreatorDraft(mode: CreatorMode, libraryArt: () => Promise<ReadonlySet<string>>): Promise<void> {
+  const waiting = unsettled.get(mode);
+  if (!waiting) return;
+  const art = await libraryArt();
+  unsettled.delete(mode);
+  const stored = waiting.filter(preview => art.has(preview.art)).map(preview => preview.id);
+  if (stored.length > 0) dropSavedPreviews(mode, stored);
+}
+
 export function creatorSettings(mode: CreatorMode): CreatorSettings {
   return settings.get(mode) ?? {};
 }
@@ -111,10 +142,12 @@ export function discardCreatorDraft(mode: CreatorMode): void {
   if (draft) revokePreviews(draft.previews);
   drafts.delete(mode);
   settings.delete(mode);
+  unsettled.delete(mode);
 }
 
 /** Every creator's draft, as when Atlas unloads. */
 export function discardCreatorDrafts(): void {
   for (const mode of [...drafts.keys()]) discardCreatorDraft(mode);
   settings.clear();
+  unsettled.clear();
 }
