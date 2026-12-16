@@ -211,6 +211,7 @@ export function TokenCreator({ isOpen, onClose, mode = 'token', selectedCollecti
             count={count}
             settling={save.settling}
             saveError={save.saveError}
+            saveFailed={save.saveFailed}
             optimization={previews.optimization}
             saving={save.saving}
             canSubmit={canSubmit}

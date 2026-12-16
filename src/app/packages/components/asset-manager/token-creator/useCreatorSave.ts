@@ -33,6 +33,8 @@ interface CreatorSaveOptions {
 export interface CreatorSave {
   isSubmitting: boolean;
   saveError: string;
+  /** The last save stored fewer previews than it was given, so its step did not finish. */
+  saveFailed: boolean;
   /** Previews whose registration is in doubt: saving again could register them twice. */
   saveBlocked: boolean;
   /** Which previews of the draft it opened with are still to be saved is not known yet: a save before may store some. */
@@ -47,6 +49,7 @@ export interface CreatorSave {
 /** Saving the creator's previews: one at a time, with progress, and what is left after a failure staying in place. */
 export function useCreatorSave({ app, assetService, libraryFailed, mode, collection, editToken, playerCharacters, previews, statblockRow, signal, allowed, onSaved }: CreatorSaveOptions): CreatorSave {
   const [saveError, setSaveError] = useState('');
+  const [saveFailed, setSaveFailed] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   // Saving reports every preview; the footer shows it at most once a frame
   const { progress, report, clear: clearProgress } = useFrameProgress();
@@ -59,6 +62,7 @@ export function useCreatorSave({ app, assetService, libraryFailed, mode, collect
     const total = previews.previews.length;
     setIsSubmitting(true);
     setSaveError('');
+    setSaveFailed(false);
     const savedTokens: SavedToken[] = [];
     try {
       const run = saveTokenPreviews({
@@ -81,9 +85,14 @@ export function useCreatorSave({ app, assetService, libraryFailed, mode, collect
       if (saved > 0) app.workspace.trigger('atlas-vtt:refresh-assets');
       // A save its creator's close stopped closes nothing: the creator open by now is another one.
       if (signal.aborted) return;
-      if (saved === total) onSaved();
-      else setSaveError(t('creator.savedSome', { saved, total }));
+      if (saved === total) {
+        onSaved();
+      } else {
+        setSaveFailed(true);
+        if (saved > 0) setSaveError(t('creator.savedSome', { saved, total }));
+      }
     } catch (error) {
+      setSaveFailed(true);
       // A creator open through such a save ends as one opened after it does.
       if (error instanceof AssetRegistrationUncertainError) await settle();
       else setSaveError(error instanceof Error ? error.message : t('creator.savePreviewsFailed'));
@@ -99,12 +108,14 @@ export function useCreatorSave({ app, assetService, libraryFailed, mode, collect
     setIsSubmitting(false);
     clearProgress();
     setSaveError('');
+    setSaveFailed(false);
   }, [clearProgress]);
 
   const saving = isSubmitting ? progress ?? { done: 0, total: previews.previews.length } : null;
   return {
     isSubmitting,
     saveError: draft.phase === 'unknown' ? t('recovery.uncertain') : saveError,
+    saveFailed,
     saveBlocked: draft.phase !== 'settled',
     settling: draft.phase === 'waiting' || draft.phase === 'checking',
     saving,
