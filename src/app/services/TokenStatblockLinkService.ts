@@ -2,7 +2,7 @@ import { StatblockTokenImportService } from './StatblockTokenImportService';
 import { App, TFile } from 'obsidian';
 import { EventEmitter } from '../utils/typedEmitter';
 import { AssetService, type TokenAsset } from './AssetService';
-import { difficultyLabel } from '../creatures/statblockRating';
+import { difficultyLabel, statblockDisplayName } from '../creatures/statblockRating';
 import { mapResources } from '../resources/collectionResources';
 import { rulesLookup } from './mapRules';
 import { tokenFromFile, tokenToFile } from '../resources/resourceFileFormat';
@@ -10,7 +10,7 @@ import { statblockUnlinkUpdates, type UnlinkedNames } from '../pixi/token-render
 import type { ResourceDefinition } from '../resources/resourceTypes';
 import { startingResources } from '../resources/statblockResourceValues';
 import type { StatblockFields } from '../resources/statblockResourceSync';
-import type { FieldMeanings } from '../statblocks/resolve/fieldMeanings';
+import { NO_MEANINGS, type FieldMeanings } from '../statblocks/resolve/fieldMeanings';
 import { readStatblockRecord } from '../statblocks/resolve/statblockRecord';
 import { isPersistedMapEnvelope } from './MapPersistence';
 import { STATBLOCK_IMAGE_KEYS } from './statblockImageKeys';
@@ -202,7 +202,12 @@ export class TokenStatblockLinkService extends EventEmitter {
     if (!statblockPath) return true; // Already unlinked
     
     const library = await this.assetService.getTokenAssets();
-    const names: UnlinkedNames = { statblockName: (await this.extractStatblockData(statblockPath))?.name ?? null, library };
+    const statblock = await this.readStatblockRecord(statblockPath);
+    const names: UnlinkedNames = {
+      statblockName: statblock && statblockDisplayName(statblock.fields, statblock.meanings ?? NO_MEANINGS),
+      library,
+      collectionOf: (mapPath) => this.assetService.getCollectionForMap(mapPath),
+    };
     const tokenAssets = library.filter(asset => asset.imagePath === tokenImagePath);
 
     for (const asset of tokenAssets) {
@@ -358,7 +363,7 @@ export class TokenStatblockLinkService extends EventEmitter {
     const statblockData = statblockPath ? await this.extractStatblockData(statblockPath, true) : null;
 
     /** Returns the rewritten map JSON, or null when no token on the map uses the image. */
-    const rewriteMap = (content: string, definitions: readonly ResourceDefinition[]): string | null => {
+    const rewriteMap = (mapPath: string, content: string, definitions: readonly ResourceDefinition[]): string | null => {
       const mapData: unknown = JSON.parse(content);
       if (!isPersistedMapEnvelope(mapData)) return null;
 
@@ -381,7 +386,7 @@ export class TokenStatblockLinkService extends EventEmitter {
             delete token.overriddenMax;
           }
         } else {
-          Object.assign(token, statblockUnlinkUpdates(token, names));
+          Object.assign(token, statblockUnlinkUpdates(token, names, mapPath));
         }
         (tokens as Record<string, object>)[id] = tokenToFile(token);
         modified = true;
@@ -394,8 +399,8 @@ export class TokenStatblockLinkService extends EventEmitter {
       try {
         // Only a link reads the map's resources; an unlink clears whatever the token holds.
         const definitions = statblockData ? mapResources(rulesLookup(this.app, this.assetService), mapFile.path) : [];
-        if (rewriteMap(await this.app.vault.read(mapFile), definitions) === null) continue;
-        await this.app.vault.process(mapFile, (latest) => rewriteMap(latest, definitions) ?? latest);
+        if (rewriteMap(mapFile.path, await this.app.vault.read(mapFile), definitions) === null) continue;
+        await this.app.vault.process(mapFile, (latest) => rewriteMap(mapFile.path, latest, definitions) ?? latest);
       } catch (error) {
         console.error(`Error updating tokens in map ${mapFile.path}:`, error);
       }

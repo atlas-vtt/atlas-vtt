@@ -71,10 +71,11 @@ export type LinkUpdates = (token: TokenEntity, statblockPath: string) => TokenUp
  */
 export function applyLinkChange(store: ViewAtlasStore, event: LinkChangeEvent, linkUpdates: LinkUpdates): void {
   const entries: TokenChanges = [];
+  const { mapPath } = store.getState();
   for (const [id, token] of Object.entries(sceneTokens(everyLevelObjects(store.getState())))) {
     if (token.imagePath !== event.tokenImagePath) continue;
     const changes = event.type === 'unlinked'
-      ? statblockUnlinkUpdates(token, event.names)
+      ? statblockUnlinkUpdates(token, event.names, mapPath)
       : event.statblockPath ? linkUpdates(token, event.statblockPath) : null;
     if (changes) entries.push({ id, changes });
   }

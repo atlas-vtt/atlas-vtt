@@ -37,7 +37,7 @@ describe('per-token nameplate preference', () => {
     const shown = store.getState().addTokens([{ ...hero, showNameplate: true } as never])[0]!;
     const hidden = store.getState().addTokens([{ ...hero, showNameplate: false } as never])[0]!;
 
-    store.getState().updateToken(shown, statblockUnlinkUpdates(hero, undefined));
+    store.getState().updateToken(shown, statblockUnlinkUpdates(hero, undefined, null));
     store.getState().updateToken(hidden, buildStatblockLinkUpdates({ fields: { name: 'Goblin', hp: 7 } }, 'Hero', [HP_RESOURCE], undefined));
 
     expect(store.getState().objects.tokens[shown]?.showNameplate).toBe(true);
