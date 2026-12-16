@@ -145,4 +145,12 @@ describe('a save its creator was closed during', () => {
     await finish(0);
     await waitFor(() => expect(create.disabled).toBe(false));
   });
+
+  it('closes no creator once it stored every preview', async () => {
+    const closeFirst = vi.fn();
+    const { open, finish } = await closedWhileSaving(closeFirst);
+    open(vi.fn());
+    await finish(1);
+    expect(closeFirst).not.toHaveBeenCalled();
+  });
 });
