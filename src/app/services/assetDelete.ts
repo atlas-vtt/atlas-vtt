@@ -5,6 +5,9 @@ import { mapPathInRecord } from './collectionBundle/collectionReferences';
 import { findTokenPlacements, removeTokenPlacements } from './tokenAssetPlacements';
 import { belongingsOfDeleted, trashBelongings } from './trashAssetBelongings';
 import { assetFilePath, groupTokenRefs } from './vault-sync/assetFiles';
+import { descriptionAfter } from '../encounters/encounterDescription';
+import { redrawEncounterThumbnail } from '../encounters/storedEncounterThumbnail';
+import { runInBackground } from '../utils/backgroundTask';
 
 /** What deleting a set of assets takes from an index, by the one rule the confirmation and the delete share. */
 export interface WhatGoes {
@@ -14,11 +17,10 @@ export interface WhatGoes {
   readonly records: readonly Asset[];
   /** The index without `records`. */
   readonly remaining: readonly Asset[];
-  readonly tokenIds: ReadonlySet<string>;
   /** Art of the tokens that stay: art a deleted token shows among it stays too, since two tokens may name one image. */
   readonly keptArt: ReadonlySet<string>;
-  /** Whether a token reference of an encounter stands for one of the tokens (`leavesWith`). */
-  readonly leaves: (ref: EncounterTokenRef) => boolean;
+  /** An encounter of `encounters` once the tokens left it (`leftBy`). */
+  readonly left: (encounter: Asset) => Asset;
   /** Encounters holding any of the tokens, those asked for included. */
   readonly encounters: readonly GroupAsset[];
   /** Those of `encounters` that hold no other token. */
@@ -62,6 +64,19 @@ function leavesWith(index: readonly Asset[], tokenIds: ReadonlySet<string>, tras
   };
 }
 
+/**
+ * `asset`, a group, once the references `leaves` picks left both its token lists: a description
+ * Atlas wrote for its tokens follows them, one the GM wrote stays.
+ */
+function leftBy(asset: Asset, leaves: (ref: EncounterTokenRef) => boolean, now: number): Asset {
+  if (!isGroup(asset)) return asset;
+  const left = { ...asset, modifiedAt: now };
+  if (Array.isArray(asset.tokens)) left.tokens = asset.tokens.filter((ref) => !leaves(ref));
+  if (asset.data && Array.isArray(asset.data.tokens)) left.data = { ...asset.data, tokens: asset.data.tokens.filter((ref) => !leaves(ref)) };
+  if (left.type !== 'encounter' || left.data?.description === undefined) return left;
+  return { ...left, data: { ...left.data, description: descriptionAfter(left.data.description, groupTokenRefs(asset), groupTokenRefs(left)) } };
+}
+
 function whatGoes(index: readonly Asset[], ids: readonly string[]): WhatGoes {
   const byId = new Map(index.map((asset) => [asset.id, asset]));
   const asked = [...new Set(ids)].flatMap((id) => byId.get(id) ?? []);
@@ -74,7 +89,7 @@ function whatGoes(index: readonly Asset[], ids: readonly string[]): WhatGoes {
   const records = [...asked, ...emptied.filter((group) => !askedIds.has(group.id))];
   const going = new Set(records.map((asset) => asset.id));
   const remaining = index.filter((asset) => !going.has(asset.id));
-  return { asked, records, remaining, tokenIds, keptArt, leaves, encounters, emptied };
+  return { asked, records, remaining, keptArt, left: (encounter) => leftBy(encounter, leaves, Date.now()), encounters, emptied };
 }
 
 const trashedImages = (trashedArt: readonly TokenAsset[]): string[] => trashedArt.map((token) => token.imagePath);
@@ -119,6 +134,7 @@ export async function planCollectionDelete(app: App, assetService: AssetService,
  */
 export async function carryOutAssetDelete(app: App, assetService: AssetService, plan: AssetDeletePlan): Promise<void> {
   await assetService.deleteAssets(plan.ids, plan.scenes);
+  redrawThumbnailsOfLeft(app, assetService, plan);
 }
 
 /**
@@ -128,6 +144,20 @@ export async function carryOutAssetDelete(app: App, assetService: AssetService, 
 export async function carryOutCollectionDelete(app: App, assetService: AssetService, collectionIds: readonly string[], plan: AssetDeletePlan): Promise<void> {
   await assetService.deleteAssets(plan.ids, plan.scenes);
   for (const id of collectionIds) await assetService.deleteCollection(id);
+  redrawThumbnailsOfLeft(app, assetService, plan);
+}
+
+/**
+ * Draws anew the thumbnail of every encounter that stays and that tokens left, as editing it does.
+ * In the background: the delete is done, and a thumbnail that cannot be drawn keeps the old one.
+ */
+function redrawThumbnailsOfLeft(app: App, assetService: AssetService, plan: AssetDeletePlan): void {
+  const going = new Set([...plan.asked, ...plan.emptied].map((asset) => asset.id));
+  const left = plan.encounters.filter((group) => group.type === 'encounter' && !going.has(group.id));
+  if (left.length === 0) return;
+  runInBackground((async () => {
+    for (const encounter of left) await redrawEncounterThumbnail(app, assetService, encounter.id);
+  })(), 'Drawing the thumbnails of encounters a delete took tokens out of');
 }
 
 /**
