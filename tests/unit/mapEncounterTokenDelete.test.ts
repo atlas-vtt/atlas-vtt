@@ -9,7 +9,10 @@ import { deleteConfirmation } from '../../src/app/packages/components/asset-mana
 import { createInMemoryApp, type InMemoryApp } from '../mocks/inMemoryVault';
 
 vi.mock('../../src/app/services/ServiceManager', () => ({ ServiceManager: class {} }));
-vi.mock('../../src/app/encounters/encounterThumbnail', () => ({ generateEncounterThumbnail: vi.fn(async () => null) }));
+/** The drawing alone is left out: it reads the references it is handed, as the real one does. */
+vi.mock('../../src/app/encounters/encounterThumbnail', () => ({
+  generateEncounterThumbnail: vi.fn(async (_app: unknown, tokens: { imagePath?: string }[]) => `data:image/png;base64,${btoa(tokens.map((token) => token.imagePath).join(' '))}`),
+}));
 
 /**
  * An encounter saved from the map holds one reference per placed token. A token delete finds it as
@@ -52,13 +55,14 @@ async function saveFromMap(name: string, placements: { id: string; imagePath: st
   return (await assets.getAssets(undefined, 'encounter')).find((encounter) => encounter.name === name) as EncounterAsset;
 }
 
-/** An encounter as an Atlas before this one saved it from the map: each reference under its placement's id. */
-const storedFromMap = (name: string, refs: { id: string; imagePath: string; assetId?: string }[], collection = AssetService.defaultCollectionId()): Promise<EncounterAsset> => assets.createEncounter({
-  name, collection, tags: [], data: {},
-  tokens: refs.map(({ id, imagePath, assetId }): EncounterTokenRef => ({
+/** An encounter as an Atlas before this one saved it from the map, with its description and thumbnail: each reference under its placement's id. */
+const storedFromMap = async (name: string, refs: { id: string; imagePath: string; assetId?: string }[], collection = AssetService.defaultCollectionId()): Promise<EncounterAsset> => (await storeEncounter(
+  vault.app, assets, collection,
+  refs.map(({ id, imagePath, assetId }): EncounterTokenRef => ({
     id, name: id, imagePath, size: 1, state: { kind: 'character', name: id, imagePath, ...(assetId !== undefined && { assetId }) },
   })),
-});
+  name,
+))!;
 
 const refsOf = async (encounter: Asset): Promise<string[] | null> => {
   const stored = await assets.getAssetById(encounter.id);
@@ -190,8 +194,10 @@ it('a token delete passes over an entry of a damaged encounter that is no refere
   const goblin = await token('Goblin', GOBLIN);
   const wolf = await token('Wolf', WOLF);
   const refs = [goblin, wolf].map((asset): EncounterTokenRef => ({ id: asset.id, name: asset.name, imagePath: asset.type === 'token' ? asset.imagePath : '', size: 1 }));
-  const damaged: unknown[] = [null, ...refs];
-  const camp = await assets.createEncounter({ name: 'Camp', collection: AssetService.defaultCollectionId(), tags: [], data: {}, tokens: damaged as EncounterTokenRef[] });
+  const camp = (await storeEncounter(vault.app, assets, AssetService.defaultCollectionId(), refs, 'Camp'))!;
+  // Damaged after it was stored, as a broken sync or a hand edit can.
+  const damaged = [null, ...camp.tokens] as unknown as EncounterTokenRef[];
+  await assets.updateAsset(camp.id, { tokens: damaged, data: { ...camp.data, tokens: damaged } });
 
   const message = await remove(goblin);
 
