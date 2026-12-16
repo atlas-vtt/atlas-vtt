@@ -6,6 +6,7 @@ import { difficultyLabel } from '../creatures/statblockRating';
 import { mapResources } from '../resources/collectionResources';
 import { rulesLookup } from './mapRules';
 import { tokenFromFile, tokenToFile } from '../resources/resourceFileFormat';
+import { statblockUnlinkUpdates, type UnlinkedNames } from '../pixi/token-renderer/statblockFrontmatter';
 import type { ResourceDefinition } from '../resources/resourceTypes';
 import { startingResources } from '../resources/statblockResourceValues';
 import type { StatblockFields } from '../resources/statblockResourceSync';
@@ -30,7 +31,7 @@ export interface TokenStatblockLink {
  * The statblock-derived fields of a token read from a map file. Linking
  * writes them onto the token whatever its `kind`, so all are optional here.
  */
-type StoredStatblockFields = Pick<BaseToken, 'imagePath'>
+type StoredStatblockFields = Pick<BaseToken, 'imagePath' | 'assetId'>
   & Partial<Pick<Character, 'name' | 'difficulty' | 'statblockPath' | 'statblockName' | 'resources' | 'overriddenMax'>>;
 
 function nonEmpty<T extends object>(record: T): T | undefined {
@@ -63,6 +64,8 @@ export interface LinkChangeEvent {
   previousStatblockPath?: string | null;
   /** A statblock note's image moved the link: open maps apply it untracked, as no edit of theirs. */
   fromNote?: boolean;
+  /** An unlink's names (`statblockUnlinkUpdates`), the same for open and closed maps. */
+  names?: UnlinkedNames;
 }
 
 /**
@@ -198,9 +201,9 @@ export class TokenStatblockLinkService extends EventEmitter {
     const statblockPath = await this.getStatblockLinkedToToken(tokenImagePath);
     if (!statblockPath) return true; // Already unlinked
     
-    // Update the asset service
-    const tokenAssets = (await this.assetService.getTokenAssets())
-      .filter(asset => asset.imagePath === tokenImagePath);
+    const library = await this.assetService.getTokenAssets();
+    const names: UnlinkedNames = { statblockName: (await this.extractStatblockData(statblockPath))?.name ?? null, library };
+    const tokenAssets = library.filter(asset => asset.imagePath === tokenImagePath);
 
     for (const asset of tokenAssets) {
       // Explicitly set statblockPath to undefined to trigger removal
@@ -226,10 +229,11 @@ export class TokenStatblockLinkService extends EventEmitter {
       statblockPath: null,
       previousStatblockPath: statblockPath,
       ...(fromNote && { fromNote }),
+      names,
     });
     
     // Update all spawned tokens on all maps
-    await this.updateAllSpawnedTokens(tokenImagePath, null);
+    await this.updateAllSpawnedTokens(tokenImagePath, null, names);
     
     return true;
   }
@@ -347,9 +351,9 @@ export class TokenStatblockLinkService extends EventEmitter {
 
   /**
    * Updates all spawned tokens on all maps that use the given image. A link whose
-   * statblock is not known whole yet gives them the link alone.
+   * statblock is not known whole yet gives them the link alone; an unlink renames them by `names`.
    */
-  private async updateAllSpawnedTokens(tokenImagePath: string, statblockPath: string | null): Promise<void> {
+  private async updateAllSpawnedTokens(tokenImagePath: string, statblockPath: string | null, names?: UnlinkedNames): Promise<void> {
     const mapFiles = this.app.vault.getFiles().filter(f => f.extension === 'atlasmap');
     const statblockData = statblockPath ? await this.extractStatblockData(statblockPath, true) : null;
 
@@ -377,12 +381,7 @@ export class TokenStatblockLinkService extends EventEmitter {
             delete token.overriddenMax;
           }
         } else {
-          // What the statblock supplied goes; `name` is the token's own (a link only renamed it), so it stays as last shown.
-          delete token.statblockPath;
-          delete token.statblockName;
-          delete token.resources;
-          delete token.overriddenMax;
-          delete token.difficulty;
+          Object.assign(token, statblockUnlinkUpdates(token, names));
         }
         (tokens as Record<string, object>)[id] = tokenToFile(token);
         modified = true;

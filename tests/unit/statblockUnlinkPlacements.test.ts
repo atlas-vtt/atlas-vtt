@@ -4,7 +4,7 @@ import { AssetService } from '../../src/app/services/AssetService';
 import { TokenStatblockLinkService, type LinkChangeEvent } from '../../src/app/services/TokenStatblockLinkService';
 import { applyLinkChange } from '../../src/app/pixi/token-renderer/statblockTokenSync';
 import { createViewAtlasStore } from '../../src/app/storeFactory';
-import { creatureVault, type CreatureVault } from '../mocks/creatureVault';
+import { addNote, creatureVault, type CreatureVault } from '../mocks/creatureVault';
 
 const image = 'atlas-vtt/assets/hazlik.webp';
 const note = 'Bestiary/Hazlik.md';
@@ -22,7 +22,7 @@ interface Placed {
  */
 async function linkedAndPlaced(): Promise<Placed> {
   const vault = creatureVault();
-  vault.files.set(note, '---\nstatblock: true\nname: Hazlik\nhp: 40\n---\n');
+  addNote(vault, note, { statblock: true, name: 'Hazlik', hp: 40 });
   const assets = AssetService.getInstance(vault.app);
   await assets.initialize();
   const still = await assets.addTokenAsset({ name: 'qa still', imagePath: image, statblockPath: note, tags: [], collection: 'Default' });

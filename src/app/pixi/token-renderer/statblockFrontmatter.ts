@@ -4,11 +4,13 @@
  * a template's meanings count, as on closed maps.
  */
 
+import { libraryTokenOf, type PlacedTokenSource } from '../../characters/playerCharacters';
 import { difficultyLabel, statblockDisplayName } from '../../creatures/statblockRating';
 import type { ResourceDefinition, ResourceHolder } from '../../resources/resourceTypes';
 import type { StatblockFields } from '../../resources/statblockResourceSync';
 import { startingResources } from '../../resources/statblockResourceValues';
 import { NO_MEANINGS } from '../../statblocks/resolve/fieldMeanings';
+import type { TokenAsset } from '../../services/AssetService';
 import type { Character } from '../../types';
 
 /**
@@ -18,17 +20,34 @@ import type { Character } from '../../types';
 export type StatblockLinkUpdates =
   Partial<Pick<Character, 'name' | 'difficulty' | 'resources'>>;
 
-/**
- * Clears every statblock-derived field when a token is unlinked. User preferences stay, and so does
- * `name`: the token's own, which a link only renamed.
- */
-export const STATBLOCK_UNLINK_UPDATES = {
+const STATBLOCK_UNLINK_UPDATES = {
   statblockPath: undefined,
   statblockName: undefined,
   resources: undefined,
   overriddenMax: undefined,
   difficulty: undefined,
 } as const;
+
+/** What an unlink reads once for every placed token of the art: the name its statblock gave them, and the library. */
+export interface UnlinkedNames {
+  /** Null when the statblock can no longer be read. */
+  statblockName: string | null;
+  library: readonly TokenAsset[];
+}
+
+/**
+ * What a placed token takes when its art is unlinked: every statblock-derived field goes, user preferences
+ * stay. The name the statblock gave goes back to the name of the library token it was placed from, so a
+ * statblock linked later never carries it on; a name the GM gave stays, and so does the statblock's where no
+ * library token is known.
+ */
+export function statblockUnlinkUpdates(
+  token: PlacedTokenSource & { name?: string },
+  names: UnlinkedNames | undefined,
+): typeof STATBLOCK_UNLINK_UPDATES & { name?: string } {
+  const own = names && token.name === names.statblockName ? libraryTokenOf(token, names.library)?.name : undefined;
+  return own === undefined ? STATBLOCK_UNLINK_UPDATES : { ...STATBLOCK_UNLINK_UPDATES, name: own };
+}
 
 /**
  * A freshly linked token starts every resource its statblock supplies. What it holds of
