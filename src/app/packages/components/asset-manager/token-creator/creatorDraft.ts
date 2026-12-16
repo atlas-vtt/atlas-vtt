@@ -51,10 +51,14 @@ export function keepCreatorDraft(mode: CreatorMode, draft: CreatorDraft): void {
 /**
  * Forgets the draft without revoking its images: the creator that opened with it holds them now, and
  * `removeSaved` takes out those the closed creator's save stores later, until the returned release.
+ * Those it stored between that creator's render with `opened` and this take have left the draft already.
  */
-export function takeCreatorDraft(mode: CreatorMode, removeSaved: (ids: readonly string[]) => void): () => void {
+export function takeCreatorDraft(mode: CreatorMode, opened: CreatorDraft, removeSaved: (ids: readonly string[]) => void): () => void {
+  const kept = new Set(drafts.get(mode)?.previews.map(p => p.id));
+  const saved = opened.previews.filter(p => !kept.has(p.id)).map(p => p.id);
   drafts.delete(mode);
   takers.set(mode, removeSaved);
+  if (saved.length > 0) removeSaved(saved);
   return () => { if (takers.get(mode) === removeSaved) takers.delete(mode); };
 }
 

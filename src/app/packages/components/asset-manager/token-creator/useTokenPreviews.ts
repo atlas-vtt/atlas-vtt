@@ -242,8 +242,8 @@ export function useTokenPreviews(mode: CreatorMode, keepsDraft = false): TokenPr
   // A draft's images whose conversion had not finished convert again; the others keep theirs.
   useEffect(() => {
     if (!restored) return undefined;
-    const release = takeCreatorDraft(mode, removeMany);
-    const waiting = restored.previews.filter(p => p.isOptimizing && p.file && !p.refused);
+    const release = takeCreatorDraft(mode, restored, removeMany);
+    const waiting = restored.previews.filter(p => liveIds.current.has(p.id) && p.isOptimizing && p.file && !p.refused);
     if (waiting.length > 0) startConversions(waiting);
     return release;
   }, [restored, mode, startConversions, removeMany]);
