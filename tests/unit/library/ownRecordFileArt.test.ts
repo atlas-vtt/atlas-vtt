@@ -115,6 +115,35 @@ describe('a record whose only file names another collection as the one it was wr
   });
 });
 
+describe('art two records share, moved with both their files', () => {
+  /** Fen and Hills, and the Crone in Fen drawn with the Hag's art. */
+  async function sharedArt(): Promise<{ device: Device; hag: TokenAsset }> {
+    const { device, hag } = await fenAndHills();
+    await device.assets.addTokenAsset({ name: 'Crone', imagePath: `${FEN}/tokens/hag.webp`, collection: 'Fen', tags: [] });
+    return { device, hag };
+  }
+
+  it('is followed by the first of them when the folder it went to is renamed on another device', async () => {
+    const { device: a, hag } = await sharedArt();
+    const b = await moveWhileRenamed(a, async (device) => { await device.assets.reconcileWithVault(await moveHagToHills(device)); });
+
+    expect(await b.assets.getAssetById(hag.id)).toMatchObject({ imagePath: `${HILLS}/tokens/hag.webp` });
+    expect(b.files.has(`${HILLS}/tokens/${hag.id}.json`)).toBe(true);
+    b.assets.cancelScheduledChecks();
+  });
+
+  it('is followed by the first of them on a device that has not written its library files', async () => {
+    const { device: d, hag } = await sharedArt();
+    const deleted = await moveHagToHills(d);
+    d.localStorage.clear();
+    await d.assets.reconcileWithVault(deleted);
+
+    expect(await d.assets.getAssetById(hag.id)).toMatchObject({ collection: 'Hills', imagePath: `${HILLS}/tokens/hag.webp` });
+    expect(d.files.has(`${HILLS}/tokens/${hag.id}.json`)).toBe(true);
+    d.assets.cancelScheduledChecks();
+  });
+});
+
 describe('art described by another version of a record file', () => {
   it("is its record's own when that version was written for the folder it lies in: a move on one device raced an edit on another", async () => {
     const { device: d, hag } = await fenAndHills();
