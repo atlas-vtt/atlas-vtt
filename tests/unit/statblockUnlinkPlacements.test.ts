@@ -2,7 +2,10 @@
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { AssetService } from '../../src/app/services/AssetService';
 import { TokenStatblockLinkService } from '../../src/app/services/TokenStatblockLinkService';
+import { applyLinkChange } from '../../src/app/pixi/token-renderer/statblockTokenSync';
+import { createViewAtlasStore } from '../../src/app/storeFactory';
 import { creatureVault, type CreatureVault } from '../mocks/creatureVault';
+import { createInMemoryApp } from '../mocks/inMemoryVault';
 
 const image = 'atlas-vtt/assets/hazlik.webp';
 const note = 'Bestiary/Hazlik.md';
@@ -42,4 +45,19 @@ it('leaves every placed token its name when its token is unlinked from the statb
   expect(t2?.statblockPath).toBeUndefined();
   expect(t1?.name).toBe('Hazlik');
   expect(t2?.name).toBe('Hazlik the Red');
+});
+
+it('leaves the tokens of an open map their names when their token is unlinked', () => {
+  const { app } = createInMemoryApp();
+  const store = createViewAtlasStore(app, 'unlink-test');
+  store.setState({ mapPath, mapLoaded: true });
+  const linked = { kind: 'character', imagePath: image, x: 0, y: 0, statblockPath: note, statblockName: 'Hazlik' } as const;
+  const [named, renamed] = store.getState().addTokens([{ ...linked, name: 'Hazlik' }, { ...linked, name: 'Hazlik the Red' }] as never);
+
+  applyLinkChange(store, { type: 'unlinked', tokenImagePath: image, statblockPath: null, previousStatblockPath: note }, () => null);
+
+  const tokens = store.getState().objects.tokens;
+  expect(tokens[named!]).toMatchObject({ name: 'Hazlik' });
+  expect(tokens[renamed!]).toMatchObject({ name: 'Hazlik the Red' });
+  expect(tokens[named!]?.statblockPath).toBeUndefined();
 });
