@@ -1,10 +1,14 @@
-import { describe, expect, it } from 'vitest';
+// @vitest-environment jsdom
+import { describe, expect, it, vi } from 'vitest';
 import type { App } from 'obsidian';
+import { AtlasView } from '../../src/app/atlas-view';
 import { AssetService } from '../../src/app/services/AssetService';
 import { carryOutAssetDelete, planAssetDelete } from '../../src/app/services/assetDelete';
 import { removeTokenPlacements } from '../../src/app/services/tokenAssetPlacements';
 import { createViewAtlasStore, type ViewAtlasStore } from '../../src/app/storeFactory';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
+
+vi.mock('../../src/app/services/ServiceManager', () => ({ ServiceManager: class {} }));
 
 /**
  * A token whose art a delete trashes leaves the scenes that place it for good: no undo or redo
@@ -22,8 +26,8 @@ function openScene(): { app: App; store: ViewAtlasStore; positions: () => Record
   store.getState().addTokens([{ id: 'orc', x: 0, y: 0, imagePath: 'orc.webp' }]);
   store.getState().setTokenPositions([{ id: 'goblin', x: 70, y: 0 }]);
   store.getState().setTokenPositions([{ id: 'orc', x: 140, y: 0 }]);
-  const view = { getViewType: () => 'atlas-vtt', atlasStore: store, file: { path: SCENE }, getStore: () => store, saveMap: async () => {} };
-  (app as unknown as { workspace: unknown }).workspace = { getLeavesOfType: () => [{ view }] };
+  const view = Object.setPrototypeOf({ store, file: { path: SCENE }, temporalCache: new Map(), saveMap: async () => {} }, AtlasView.prototype) as AtlasView;
+  vi.mocked(app.workspace.getLeavesOfType).mockReturnValue([{ view } as never]);
   const positions = () => Object.fromEntries(Object.values(store.getState().objects.tokens).map((token) => [token.id, token.x]));
   return { app, store, positions };
 }

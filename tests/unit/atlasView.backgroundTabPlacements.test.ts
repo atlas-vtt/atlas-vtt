@@ -41,7 +41,8 @@ it('a scene in a background tab takes the history it keeps for that tab without 
   };
   Object.setPrototypeOf(view, AtlasView.prototype);
   const atlasView = view as unknown as AtlasView;
-  (app as unknown as { workspace: unknown }).workspace = { getLeavesOfType: () => [{ view }], requestSaveLayout: () => {} };
+  vi.mocked(app.workspace.getLeavesOfType).mockReturnValue([{ view } as never]);
+  Object.assign(app.workspace, { requestSaveLayout: () => {} });
 
   await atlasView.switchToTab(towerTab);
   await removeTokenPlacements(app, [app.vault.getFileByPath(CAVE)!], ['goblin.webp']);

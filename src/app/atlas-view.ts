@@ -5,7 +5,7 @@ import { SceneOpenHistory } from './services/sceneOpenHistory';
 import { createViewAtlasStore, ViewAtlasStore } from './storeFactory';
 import { getHistoryStore, runUntracked, type HistoryState } from './stores/history';
 import { withoutExploredEdits } from './stores/exploredEditHistory';
-import { withoutObjects } from './stores/forgottenObjects';
+import { withoutTokens } from './stores/forgottenTokens';
 import { createTabMetaStore, type TabMetaStore } from './stores/tabMetaStore';
 import type { SceneTab } from './types/sceneTabTypes';
 import type AtlasVTTPlugin from '../../main';
@@ -482,11 +482,10 @@ export class AtlasView extends FileView {
     });
   }
 
-  /** Takes `ids` out of the history kept for the tab of `mapPath`: they left its scene for good. */
-  forgetObjectsInTab(mapPath: string, ids: readonly string[]): void {
-    const tabId = this.tabMetaStore.getState().getTabByFilePath(mapPath)?.id;
-    const kept = tabId === undefined ? undefined : this.temporalCache.get(tabId);
-    if (tabId !== undefined && kept) this.temporalCache.set(tabId, withoutObjects(kept, ids));
+  /** Takes the tokens `goes` picks out of every history this view keeps, its scene's and its other tabs': they left for good. */
+  forgetTokens(goes: Parameters<typeof withoutTokens>[1]): void {
+    getHistoryStore(this.store)?.setState((history) => withoutTokens(history, goes));
+    for (const [tabId, kept] of this.temporalCache) this.temporalCache.set(tabId, withoutTokens(kept, goes));
   }
 
   /** Save the current viewport position/zoom for a tab. */

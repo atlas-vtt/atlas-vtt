@@ -1,4 +1,5 @@
 import { produce } from 'immer';
+import type { TokenEntity } from '../types';
 import type { HistorySnapshot, HistoryState, HistoryStep } from './history';
 import type { SceneObjectRecords } from './sceneObjectKinds';
 import { removeObjectsIn } from './sceneObjectWrites';
@@ -19,19 +20,22 @@ function sameEntries(a: Record<string, unknown>, b: Record<string, unknown>, sam
   return keys.length === other.length && keys.every((key, i) => other[i] === key && same(a[key], b[key]));
 }
 
+function withoutTokensIn(objects: SceneObjectRecords, goes: (token: TokenEntity) => boolean): SceneObjectRecords {
+  const ids = Object.entries(objects.tokens ?? {}).filter(([, token]) => goes(token)).map(([id]) => id);
+  return ids.length === 0 ? objects : produce(objects, (draft) => removeObjectsIn({ objects: draft }, ids, 'go'));
+}
+
 /**
- * A history in which the scene objects `ids` never were: objects that left the scene for good
- * (their art went to the trash) must not come back by undo or redo. Every step loses them, with
- * what goes along with them (a token's auras), on both sides; a step that changed nothing else
- * goes, so no undo is left that does nothing. A side the steps share stays shared.
+ * A history in which the tokens `goes` picks never were: tokens whose art went to the trash must
+ * not come back by undo or redo. Every step loses them, with what goes along with them (a token's
+ * auras), on both sides; a step that changed nothing else goes, so no undo is left that does
+ * nothing. A side the steps share stays shared.
  */
-export function withoutObjects({ pastStates, futureStates }: Timeline, ids: readonly string[]): Timeline {
+export function withoutTokens({ pastStates, futureStates }: Timeline, goes: (token: TokenEntity) => boolean): Timeline {
   const rewritten = new Map<unknown, unknown>();
   const forget = (objects: unknown): unknown => {
     if (!isRecord(objects)) return objects;
-    if (!rewritten.has(objects)) {
-      rewritten.set(objects, produce(objects as SceneObjectRecords, (draft) => removeObjectsIn({ objects: draft }, ids, 'go')));
-    }
+    if (!rewritten.has(objects)) rewritten.set(objects, withoutTokensIn(objects, goes));
     return rewritten.get(objects);
   };
   const side = (snapshot: HistorySnapshot): HistorySnapshot => {

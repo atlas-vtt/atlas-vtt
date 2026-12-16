@@ -2,8 +2,7 @@ import { App, TFile } from 'obsidian';
 import { ATLAS_VIEW_TYPE, isAtlasView } from '../atlasViewType';
 import { dropAurasOf } from '../measure/auraUpkeep';
 import { isPersistedMapEnvelope } from './MapPersistence';
-import { withoutObjects } from '../stores/forgottenObjects';
-import { getHistoryStore, runUntracked } from '../stores/history';
+import { runUntracked } from '../stores/history';
 import { normalizeImagePath } from '../utils/pathUtils';
 import { inPool } from '../utils/inPool';
 
@@ -36,13 +35,12 @@ export async function findTokenPlacements(app: App, imagePaths: readonly string[
   return matches.filter((file): file is TFile => file !== null);
 }
 
-/** Strips the placements of `images` from a map file's text; `removed` gets their ids. */
-function stripTokensFromMapJson(content: string, images: Set<string>, removed: string[]): string {
+function stripTokensFromMapJson(content: string, images: Set<string>): string {
   const raw: unknown = JSON.parse(content);
   const objects = isPersistedMapEnvelope(raw) ? raw.state?.objects : undefined;
   const tokens = objects?.tokens;
   if (!objects || !tokens) return content;
-  removed.push(...Object.entries(tokens).filter(([, token]) => placesImage(images, token.imagePath)).map(([id]) => id));
+  const removed = Object.entries(tokens).filter(([, token]) => placesImage(images, token.imagePath)).map(([id]) => id);
   for (const id of removed) delete tokens[id];
   // A token's auras go with it, as in an open map.
   dropAurasOf({ measures: objects.measures, tokens }, removed);
@@ -50,9 +48,10 @@ function stripTokensFromMapJson(content: string, images: Set<string>, removed: s
 }
 
 /**
- * Removes every placement of the given images from open map views and from map files on disk.
- * Their art goes to the trash, so they leave for good: the removal is no step of the GM, and the
- * histories kept for the scene, its open view's and its background tabs', forget them.
+ * Removes every placement of the given images from the map files, open in a view or on disk.
+ * Their art goes to the trash, so they leave for good: the removal is no step of the GM, and
+ * every history an open view keeps, its scene's and its other tabs', forgets them, those of
+ * placements the GM has undone included.
  */
 export async function removeTokenPlacements(app: App, mapFiles: readonly TFile[], imagePaths: readonly string[]): Promise<void> {
   const images = new Set(imagePaths.map(normalizeImagePath));
@@ -63,22 +62,19 @@ export async function removeTokenPlacements(app: App, mapFiles: readonly TFile[]
   for (const mapFile of mapFiles) {
     const view = openViews.find((v) => v.file?.path === mapFile.path);
     try {
-      const removed: string[] = [];
       if (view) {
         const store = view.getStore();
-        removed.push(...Object.values(store.getState().objects.tokens)
+        const ids = Object.values(store.getState().objects.tokens)
           .filter((token) => placesImage(images, token.imagePath))
-          .map((token) => token.id));
-        runUntracked(store, () => store.getState().removeObjects(removed));
-        const history = getHistoryStore(store);
-        history?.setState(withoutObjects(history.getState(), removed));
+          .map((token) => token.id);
+        runUntracked(store, () => store.getState().removeObjects(ids));
         await view.saveMap();
       } else {
-        await app.vault.process(mapFile, (content) => stripTokensFromMapJson(content, images, removed));
+        await app.vault.process(mapFile, (content) => stripTokensFromMapJson(content, images));
       }
-      for (const other of openViews) other.forgetObjectsInTab(mapFile.path, removed);
     } catch (error) {
       console.error(`[tokenAssetPlacements] Error updating map ${mapFile.path}:`, error);
     }
   }
+  for (const view of openViews) view.forgetTokens((token) => placesImage(images, token.imagePath));
 }

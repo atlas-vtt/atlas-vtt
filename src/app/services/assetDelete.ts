@@ -89,8 +89,9 @@ export async function planCollectionDelete(app: App, assetService: AssetService,
   return planDelete(app, index, index.filter((asset) => deleted.has(asset.collection)).map((asset) => asset.id));
 }
 
+/** Also with no scene to strip: an open view's history may still hold a placement the GM undid. */
 async function removePlacements(app: App, plan: AssetDeletePlan): Promise<void> {
-  if (plan.scenes.length > 0) await removeTokenPlacements(app, plan.scenes, trashedImages(plan.trashedArt));
+  if (plan.trashedArt.length > 0) await removeTokenPlacements(app, plan.scenes, trashedImages(plan.trashedArt));
 }
 
 /**
