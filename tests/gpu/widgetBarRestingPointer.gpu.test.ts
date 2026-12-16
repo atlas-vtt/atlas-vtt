@@ -97,10 +97,14 @@ describe('the widget bar under a resting mouse', () => {
 
   it('stays passive when the mouse leaves it', async () => {
     const bar = await showBar();
-    await glide(restingPlace());
+    // On the card's right end, which the passive card still covers
+    const card = document.querySelector('.atlas-widget')!.getBoundingClientRect();
+    await glide({ x: card.right - 6, y: card.top + card.height / 2 });
     await sleep(4500);
     expect(bar.classList).toContain('passive');
+    expect(bar.matches(':hover')).toBe(true);
 
-    expect(await statesOver(bar, 500, () => glide({ x: 500, y: 300 }))).toEqual([]);
+    expect(await statesOver(bar, 500, () => mouse.hover(500, 300))).toEqual([]);
+    expect(bar.matches(':hover')).toBe(false);
   });
 });
