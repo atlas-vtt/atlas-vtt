@@ -30,7 +30,7 @@ import { assetKey, emptyLibraryState, libraryClock, parseLibraryState } from './
 import { indexText, snapshotIndex } from './library/indexSnapshot';
 import { showNotice } from '../ui/notice';
 import { workSlices } from '../utils/workSlices';
-import type { DeleteOptions } from './assetDelete';
+import type { DeleteOptions, WhatGoes } from './assetDelete';
 
 export interface BaseAsset {
   id: string;
@@ -1087,19 +1087,20 @@ export class AssetService {
    * meets a half-deleted asset: a scene whose record file is gone while its map is still there
    * would be taken in again as a scene of its own.
    */
-  deleteAsset(id: string): Promise<void> {
-    return this.deleteAssets([id]);
+  async deleteAsset(id: string): Promise<void> {
+    await this.deleteAssets([id]);
   }
 
   /**
    * Deletes several assets, and the collections `collections` with all they hold but the default one, as one
    * delete (`deleteWhatGoes`): one save takes them, group references and emptied encounters out of the index.
+   * Says what went, null when nothing did.
    */
-  deleteAssets(ids: readonly string[], options: DeleteOptions = {}): Promise<void> {
+  deleteAssets(ids: readonly string[], options: DeleteOptions = {}): Promise<WhatGoes | null> {
     return this.runExclusive(() => this.removeAssets(ids, options));
   }
 
-  private async removeAssets(ids: readonly string[], { collections = [], beforeTrash }: DeleteOptions): Promise<void> {
+  private async removeAssets(ids: readonly string[], { collections = [], beforeTrash }: DeleteOptions): Promise<WhatGoes | null> {
     await this.ensureLoaded();
     const metadata = this.metadata!;
     const deleted = collections.filter((id) => id !== defaultCollectionIdOf(metadata));
@@ -1107,7 +1108,7 @@ export class AssetService {
     const held = index.filter((asset) => deleted.includes(asset.collection)).map((asset) => asset.id);
     // Loaded when needed: the reference collector reaches into statblocks and scenes, which import this service.
     const { deleteWhatGoes } = await import('./assetDelete');
-    await deleteWhatGoes(this.app, this, index, { ids: [...ids, ...held], collections: deleted, beforeTrash, save: async (goes) => {
+    return deleteWhatGoes(this.app, this, index, { ids: [...ids, ...held], collections: deleted, beforeTrash, save: async (goes) => {
       const previous = structuredClone(this.metadata!);
       for (const { id } of goes.encounters) this.metadata!.assets[id] = goes.left(this.metadata!.assets[id]!);
       for (const asset of goes.records) delete this.metadata!.assets[asset.id];

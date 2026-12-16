@@ -1,9 +1,18 @@
 import { TFile, App as ObsidianApp, base64ToArrayBuffer } from 'obsidian';
 import type { AssetService, EncounterAsset, EncounterTokenRef } from '../services/AssetService';
 import { groupTokenRefs } from '../services/vault-sync/assetFiles';
+import { randomHex } from '../utils/randomHex';
 import { trashVaultItem } from '../utils/trashVaultItem';
 import { generateEncounterThumbnail } from './encounterThumbnail';
 import { ENCOUNTER_THUMBNAIL_DIR, encounterThumbnailFile, thumbnailNamedByAnother } from './encounterThumbnailFile';
+
+/** A thumbnail path no file holds: encounters drawn one after another may finish within one millisecond. */
+function freeThumbnailPath(app: ObsidianApp): string {
+  let path: string;
+  do path = `${ENCOUNTER_THUMBNAIL_DIR}/encounter-${Date.now()}-${randomHex(4)}.png`;
+  while (app.vault.getAbstractFileByPath(path));
+  return path;
+}
 
 /** Draws a thumbnail of `tokens` into the encounter thumbnails' folder: its resource URL, '' when none was drawn. */
 export async function saveThumbnailToVault(app: ObsidianApp, tokens: readonly EncounterTokenRef[]): Promise<string> {
@@ -13,7 +22,7 @@ export async function saveThumbnailToVault(app: ObsidianApp, tokens: readonly En
   try {
     const pngData = base64ToArrayBuffer(dataUrl.slice(dataUrl.indexOf(',') + 1));
     try { await app.vault.createFolder(ENCOUNTER_THUMBNAIL_DIR); } catch { /* exists */ }
-    const path = `${ENCOUNTER_THUMBNAIL_DIR}/encounter-${Date.now()}.png`;
+    const path = freeThumbnailPath(app);
     await app.vault.createBinary(path, pngData);
     const file = app.vault.getAbstractFileByPath(path);
     if (file instanceof TFile) return app.vault.getResourcePath(file);

@@ -176,23 +176,22 @@ function leavingWithArt(app: App, plan: AssetDeletePlan): (goes: WhatGoes) => Pr
  * same rule, and takes what leaves with the art out of the scenes and notes `plan` names.
  */
 export async function carryOutAssetDelete(app: App, assetService: AssetService, plan: AssetDeletePlan): Promise<void> {
-  await assetService.deleteAssets(plan.ids, { beforeTrash: leavingWithArt(app, plan) });
-  redrawThumbnailsOfLeft(app, assetService, plan);
+  redrawThumbnailsOfLeft(app, assetService, await assetService.deleteAssets(plan.ids, { beforeTrash: leavingWithArt(app, plan) }));
 }
 
 /** Deletes the collections with all they hold as the one delete `plan` is: a save that fails leaves every one whole. */
 export async function carryOutCollectionDelete(app: App, assetService: AssetService, collectionIds: readonly string[], plan: AssetDeletePlan): Promise<void> {
-  await assetService.deleteAssets(plan.ids, { collections: collectionIds, beforeTrash: leavingWithArt(app, plan) });
-  redrawThumbnailsOfLeft(app, assetService, plan);
+  redrawThumbnailsOfLeft(app, assetService, await assetService.deleteAssets(plan.ids, { collections: collectionIds, beforeTrash: leavingWithArt(app, plan) }));
 }
 
 /**
- * Draws anew the thumbnail of every encounter that stays and that tokens left, as editing it does.
- * In the background: the delete is done, and a thumbnail that cannot be drawn keeps the old one.
+ * Draws anew the thumbnail of every encounter that stays and that the tokens of a delete left, as
+ * editing it does. In the background: the delete is done, and a thumbnail that cannot be drawn
+ * keeps the old one.
  */
-function redrawThumbnailsOfLeft(app: App, assetService: AssetService, plan: AssetDeletePlan): void {
-  const going = new Set([...plan.asked, ...plan.emptied].map((asset) => asset.id));
-  const left = plan.encounters.filter((group) => group.type === 'encounter' && !going.has(group.id));
+function redrawThumbnailsOfLeft(app: App, assetService: AssetService, goes: WhatGoes | null): void {
+  const going = new Set(goes?.records.map((asset) => asset.id));
+  const left = (goes?.encounters ?? []).filter((group) => group.type === 'encounter' && !going.has(group.id));
   if (left.length === 0) return;
   runInBackground((async () => {
     for (const encounter of left) await redrawEncounterThumbnail(app, assetService, encounter.id);
@@ -216,14 +215,15 @@ export interface DeleteOptions {
 export async function deleteWhatGoes(
   app: App, assetService: AssetService, index: readonly Asset[],
   { ids, collections = [], beforeTrash, save }: DeleteOptions & { ids: readonly string[]; save: (goes: WhatGoes) => Promise<void> },
-): Promise<void> {
+): Promise<WhatGoes | null> {
   const goes = whatGoes(index, ids);
-  if (goes.records.length === 0 && collections.length === 0) return;
+  if (goes.records.length === 0 && collections.length === 0) return null;
   const belongings = await belongingsOfDeleted(app, assetService, goes);
   await save(goes);
   await beforeTrash?.(goes);
   await trashBelongings(app, belongings);
   for (const id of collections) await trashCollectionFolder(app, id);
+  return goes;
 }
 
 /**
