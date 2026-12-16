@@ -65,7 +65,7 @@ export class StatblockTokenSync {
     // linked after the tokens linked already followed the edit.
     this.changes = this.changes.then(async () => {
       // A link's own write into the note is no edit: the tokens keep the names the link gave them.
-      if (isLinkWrite(this.obsApp, file.path, text)) return;
+      if (this.destroyed || isLinkWrite(this.obsApp, file.path, text)) return;
       await this.followStatblock(file.path);
       await this.linkTokenNamedByImage(file);
     }).catch((error: unknown) => console.error('[StatblockTokenSync] Failed to follow a statblock edit:', error));
@@ -94,7 +94,7 @@ export class StatblockTokenSync {
     const image = this.tokenStatblockLinkService.readStatblockImage(file);
     if (!image) return;
     const asset = await this.tokenStatblockLinkService.findAssetByAnyPath(image);
-    if (!asset || asset.statblockPath) return;
+    if (!asset || asset.statblockPath || this.destroyed) return;
     await this.tokenStatblockLinkService.linkTokenToStatblock(asset.imagePath, file.path, { updateStatblockAvatar: false, fromNote: true });
   }
 
@@ -146,6 +146,7 @@ export class StatblockTokenSync {
    * as closed maps are linked, so renamed keys and the template's meanings count.
    */
   private async applyStatblockLinkChange(event: LinkChangeEvent): Promise<void> {
+    if (this.destroyed) return;
     try {
       const statblock = event.type === 'linked' && event.statblockPath
         ? await this.tokenStatblockLinkService.readStatblockRecord(event.statblockPath)
