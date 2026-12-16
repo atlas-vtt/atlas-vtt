@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AssetService } from '../../src/app/services/AssetService';
 import { TokenCreator } from '../../src/app/packages/components/asset-manager/TokenCreator';
-import { discardCreatorDrafts } from '../../src/app/packages/components/asset-manager/token-creator/creatorDraft';
+import { discardCreatorDrafts, hasUnsettledPreviews, keepUnsettledPreviews, settleCreatorDraft } from '../../src/app/packages/components/asset-manager/token-creator/creatorDraft';
 import { AtlasUIContext } from '../../src/app/react/root/AtlasUIContext';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
 import { stubLayout } from '../mocks/jsdomLayout';
@@ -24,10 +24,22 @@ afterEach(() => {
   discardCreatorDrafts();
 });
 
-/** A vault whose index cannot be written, nor read back once a write of it failed, while `refusing` holds; Bear's art cannot be written. */
-function vault() {
+const UNCERTAIN = /Could not verify whether the token was saved/;
+
+/**
+ * A vault whose index cannot be written, nor read back once a write of it failed, while `refusing` holds;
+ * Bear's art cannot be written. With `listed: false` Obsidian has not listed the vault yet, so the first
+ * vault check, which reads the library's record files, waits for `listVault`.
+ */
+function vault({ listed = true } = {}) {
   const { app } = createInMemoryApp();
-  app.workspace = { ...app.workspace, trigger: vi.fn() };
+  const waitingForList: (() => void)[] = [];
+  app.workspace = {
+    ...app.workspace,
+    trigger: vi.fn(),
+    layoutReady: listed,
+    onLayoutReady: vi.fn((ready: () => void) => { if (listed) ready(); else waitingForList.push(ready); }),
+  };
   const state = { refusing: false, refused: false };
   const { write, read } = app.vault.adapter;
   app.vault.adapter.write = vi.fn(async (path: string, data: string) => {
@@ -44,38 +56,107 @@ function vault() {
     if (path.includes('Bear')) throw new Error('Disk full');
     return createBinary(path, data);
   });
-  return { app, state };
+  const open = (selectedCollection?: string): ReturnType<typeof render> => render(
+    <AtlasUIContext.Provider value={{ app, view: null, pixiApp: null, renderer: null }}><TokenCreator isOpen onClose={vi.fn()} {...(selectedCollection && { selectedCollection })} /></AtlasUIContext.Provider>,
+  );
+  return { app, state, open, listVault: () => waitingForList.splice(0).forEach(ready => ready()) };
 }
 
 const createButton = (): HTMLButtonElement => screen.getByRole('button', { name: /Create.*↵/ });
+const footer = (view: ReturnType<typeof render>): string => view.container.querySelector('.atlas-token-creator__footer')!.textContent ?? '';
+const loading = (view: ReturnType<typeof render>): boolean => view.container.querySelector('.atlas-token-creator__previews .atlas-skeleton') !== null;
 
-it('offers no draft again whose save may have landed, and offers the others once the library tells which landed', async () => {
-  const { app, state } = vault();
-  const assets = AssetService.getInstance(app);
-  await assets.initialize();
-  const open = (): ReturnType<typeof render> => render(<AtlasUIContext.Provider value={{ app, view: null, pixiApp: null, renderer: null }}><TokenCreator isOpen onClose={vi.fn()} /></AtlasUIContext.Provider>);
-
-  const first = open();
-  fireEvent.change(first.container.querySelector('input[type=file]')!, { target: { files: ['Wolf', 'Bear'].map(name => new File(['art'], `${name}.png`, { type: 'image/png' })) } });
+/** Wolf and Bear in a creator whose save Wolf's registration leaves uncertain; Bear's art is never written. */
+async function saveUncertainly(setup: ReturnType<typeof vault>): Promise<ReturnType<typeof render>> {
+  const view = setup.open();
+  fireEvent.change(view.container.querySelector('input[type=file]')!, { target: { files: ['Wolf', 'Bear'].map(name => new File(['art'], `${name}.png`, { type: 'image/png' })) } });
   await screen.findByDisplayValue('Bear');
   await waitFor(() => expect(createButton().disabled).toBe(false));
-  state.refusing = true;
-  fireEvent.click(createButton());
-  await screen.findByText(/Could not verify whether the token was saved/);
-  expect(createButton().disabled).toBe(true);
-  first.unmount();
-  state.refusing = false;
-
-  open();
-  const offeredAgain: string[] = [];
-  await waitFor(() => {
-    if (screen.queryByDisplayValue('Wolf') && !createButton().disabled) offeredAgain.push('Wolf');
-    expect(screen.queryByDisplayValue('Wolf')).toBeNull();
-    expect(screen.getByDisplayValue('Bear')).toBeTruthy();
-  });
-  expect(offeredAgain).toEqual([]);
-  await waitFor(() => expect(createButton().disabled).toBe(false));
+  setup.state.refusing = true;
   fireEvent.click(createButton());
   await waitFor(() => expect(screen.queryByText('Creating…')).toBeNull());
-  expect((await assets.getTokenAssets()).map(token => token.name)).toEqual(['Wolf']);
+  return view;
+}
+
+/** What a creator shows once nothing of it is loading any more. */
+async function settled(view: ReturnType<typeof render>) {
+  await waitFor(() => expect(loading(view)).toBe(false));
+  await new Promise(resolve => setTimeout(resolve, 50));
+  return {
+    listed: ['Wolf', 'Bear'].filter(name => screen.queryByDisplayValue(name)),
+    createOff: createButton().disabled,
+    saysWhy: UNCERTAIN.test(footer(view)),
+  };
+}
+
+describe('a draft of a save that could not tell whether it registered it', () => {
+  it('leaves, in the creator that saved it and in one opened after it, once its record file is in the vault', async () => {
+    const setup = vault();
+    const assets = AssetService.getInstance(setup.app);
+    await assets.initialize();
+
+    const first = await saveUncertainly(setup);
+    expect(await settled(first)).toEqual({ listed: ['Bear'], createOff: false, saysWhy: false });
+    first.unmount();
+
+    expect(await settled(setup.open())).toEqual({ listed: ['Bear'], createOff: false, saysWhy: false });
+
+    setup.state.refusing = false;
+    Reflect.set(AssetService, 'instance', null);
+    const restarted = AssetService.getInstance(setup.app);
+    await restarted.initialize();
+    expect((await restarted.getTokenAssets()).map(token => token.name)).toEqual(['Wolf']);
+  });
+
+  it('stays listed with Create off, saying why, while only memory holds its record, and leaves once a save stored it', async () => {
+    const setup = vault({ listed: false });
+    const assets = AssetService.getInstance(setup.app);
+    await assets.initialize();
+
+    const first = await saveUncertainly(setup);
+    expect(await settled(first)).toEqual({ listed: ['Wolf', 'Bear'], createOff: true, saysWhy: true });
+    first.rerender(<AtlasUIContext.Provider value={{ app: setup.app, view: null, pixiApp: null, renderer: null }}><TokenCreator isOpen onClose={vi.fn()} selectedCollection="Dungeons" /></AtlasUIContext.Provider>);
+    expect(await settled(first)).toEqual({ listed: ['Wolf', 'Bear'], createOff: true, saysWhy: true });
+    first.unmount();
+
+    const again = setup.open();
+    expect(await settled(again)).toEqual({ listed: ['Wolf', 'Bear'], createOff: true, saysWhy: true });
+    again.unmount();
+
+    setup.state.refusing = false;
+    setup.listVault();
+    await assets.vaultChecked();
+    expect(await settled(setup.open())).toEqual({ listed: ['Bear'], createOff: false, saysWhy: false });
+  });
+
+  it('is a draft like any other once no record names its art', async () => {
+    const setup = vault({ listed: false });
+    await AssetService.getInstance(setup.app).initialize();
+    (await saveUncertainly(setup)).unmount();
+
+    // The library is read again from the vault, where nothing of Wolf's record landed.
+    setup.state.refusing = false;
+    Reflect.set(AssetService, 'instance', null);
+    expect(await settled(setup.open())).toEqual({ listed: ['Wolf', 'Bear'], createOff: false, saysWhy: false });
+  });
+
+  it('stays listed with Create off, saying why, when the library cannot be read', async () => {
+    const setup = vault({ listed: false });
+    await AssetService.getInstance(setup.app).initialize();
+    (await saveUncertainly(setup)).unmount();
+
+    // Atlas starts its library anew, and can neither read its index nor write one.
+    Reflect.set(AssetService, 'instance', null);
+    expect(await settled(setup.open())).toEqual({ listed: ['Wolf', 'Bear'], createOff: true, saysWhy: true });
+  });
+});
+
+it('keeps unsettled a preview that a save added while the library was asked about the others', async () => {
+  keepUnsettledPreviews('token', [{ id: 'wolf', art: 'atlas-vtt/assets/Wolf.webp' }]);
+  let answer = (): void => undefined;
+  const settling = settleCreatorDraft('token', () => new Promise(resolve => { answer = () => resolve(new Set()); }));
+  keepUnsettledPreviews('token', [{ id: 'bear', art: 'atlas-vtt/assets/Bear.webp' }]);
+  answer();
+  await settling;
+  expect(hasUnsettledPreviews('token')).toBe(true);
 });
