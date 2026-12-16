@@ -4,14 +4,17 @@ import { LibraryFileMemo } from './libraryFiles';
 import type { IndexSnapshot } from './indexSnapshot';
 import { readLibraryChanges } from './libraryReader';
 import { mergeLibraryChanges, type LibraryMergeResult } from './mergeLibraryChanges';
-import { LibraryWriter } from './libraryWriter';
+import { LibraryWriter, type SaveKind } from './libraryWriter';
 import { LIBRARY_FILE_FORMAT } from './collectionFile';
-import { assetKey, collectionIdentity, COPY_SETTLE_MS, emptyLibraryState, libraryClock, type LibraryState } from './libraryState';
+import { assetKey, collectionIdentity, COPY_SETTLE_MS, copyKey, emptyLibraryState, libraryClock, type LibraryState } from './libraryState';
 import { hashText } from '../../utils/hashing';
 import { collectionFilePath, LEGACY_INDEX_FILE, recordFilePath } from './libraryPaths';
 import { trashVaultItem } from '../../utils/trashVaultItem';
 import { RECORD_FORMAT, serializeRecord } from './recordFile';
 import { isRecoveredId } from '../vault-sync/recoveredIds';
+import { LibraryFilesError } from './saveFailures';
+import { showNotice } from '../../ui/notice';
+import { t } from '../../i18n';
 
 /** Local-storage key recording that this device keeps its library in vault files. Per device on purpose: every device migrates its own index. */
 const MIGRATED_KEY = 'atlas-vtt:library-files';
@@ -29,7 +32,10 @@ export class LibrarySync {
   private memo = new LibraryFileMemo();
   /** Whether the files have been read once; until then nothing is written, so no file is written from an index older than the vault. */
   private filesRead = false;
+  /** Whether the last save wrote every library file it owed. */
   private filesWritten = false;
+  /** Whether the GM was told that a save Atlas made by itself could not write library files; once until a save writes them all. */
+  private toldUnwritten = false;
   /** When this device first saw each file that looks like a copy and is not taken in yet. */
   private readonly copySince = new Map<string, number>();
 
@@ -53,9 +59,24 @@ export class LibrarySync {
     return this.app.loadLocalStorage(MIGRATED_KEY) === true;
   }
 
-  /** Whether the files were read but not yet written this session: the first write brings them in line with the index (on the first start, it migrates). */
-  get awaitsFirstWrite(): boolean {
+  /**
+   * Whether the files were read and no save since wrote all it owed: the first write brings them in line
+   * with the index (on the first start, it migrates), and a file a save could not write waits for the next.
+   */
+  get owesWrite(): boolean {
     return this.filesRead && !this.filesWritten;
+  }
+
+  /**
+   * Throws `error`, the failure of a save Atlas made by itself (a vault check's closing save), which
+   * no caller shows: one that could not write library files tells the GM, once until a save writes them all.
+   */
+  failedByItself(error: unknown): never {
+    if (error instanceof LibraryFilesError && !this.toldUnwritten) {
+      this.toldUnwritten = true;
+      showNotice(t('index.filesUnsaved', { path: error.paths[0] ?? '' }), 0);
+    }
+    throw error;
   }
 
   /** Reads the library files that changed and takes them into `metadata`. */
@@ -103,7 +124,7 @@ export class LibrarySync {
     for (const asset of Object.values(metadata.assets)) {
       const identity = assetKey(asset.id);
       present.add(identity);
-      if (this.state.derived[identity] !== undefined || !isRecoveredId(asset.id) || fromFiles.has(identity)) continue;
+      if (this.state.derived[identity] !== undefined || !isRecoveredId(asset.id) || fromFiles.has(identity) || fromFiles.has(copyKey(asset.id))) continue;
       if (this.app.vault.getFileByPath(recordFilePath(asset))) continue;
       const adoptedNow = !before.has(asset.id);
       const untouchedFromBefore = !migrated && asset.modifiedAt === asset.createdAt;
@@ -112,11 +133,16 @@ export class LibrarySync {
     for (const identity of Object.keys(this.state.derived)) if (!present.has(identity)) delete this.state.derived[identity];
   }
 
-  /** Writes what changed to the library files, once they have been read; the first full write migrates this device. */
-  async persist(snapshot: IndexSnapshot): Promise<void> {
-    if (!this.filesRead) return;
-    await this.writer.write(this.memo.files(snapshot));
+  /**
+   * Writes what changed to the library files, once they have been read, and the cache with them
+   * (`LibraryWriter.write`). The first full write migrates this device.
+   */
+  async persist(snapshot: IndexSnapshot, writeCache: (state: LibraryState) => Promise<void>, kind: SaveKind): Promise<void> {
+    if (!this.filesRead) return writeCache(this.state);
+    this.filesWritten = false;
+    await this.writer.write(this.memo.files(snapshot), writeCache, kind);
     this.filesWritten = true;
+    this.toldUnwritten = false;
     if (this.migrated) return;
     this.app.saveLocalStorage(MIGRATED_KEY, true);
     await this.retireLegacyIndex();

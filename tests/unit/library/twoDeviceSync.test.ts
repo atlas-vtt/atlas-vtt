@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { AssetService, type Asset, type TokenAsset } from '../../../src/app/services/AssetService';
+import { AssetService, type Asset, type GroupAsset, type TokenAsset } from '../../../src/app/services/AssetService';
+import { groupTokenRefs } from '../../../src/app/services/vault-sync/assetFiles';
 import { AssetThumbnailService, THUMBNAIL_DIR } from '../../../src/app/services/AssetThumbnailService';
 import { planAssetDelete } from '../../../src/app/services/assetDelete';
 import { transferAssets } from '../../../src/app/services/assetTransfer/assetTransfer';
@@ -39,12 +40,15 @@ const isSynced = (path: string): boolean => !path.split('/').some((part) => part
 const synced = (vault: InMemoryApp): Record<string, string> => Object.fromEntries([...vault.files].filter(([path]) => isSynced(path)));
 const syncedFolders = (vault: InMemoryApp): string[] => [...vault.folders].filter(isSynced);
 
+const isGroup = (asset: Asset): asset is GroupAsset => asset.type === 'encounter' || asset.type === 'player';
+
 /** What two devices must agree on about each record. */
 async function library(assets: AssetService): Promise<Record<string, unknown>> {
   const records = await assets.getAssets();
   const collections = await assets.getCollections();
+  const tokensOf = (asset: Asset): { tokens?: string[] } => (isGroup(asset) ? { tokens: groupTokenRefs(asset).map((ref) => ref.id) } : {});
   return {
-    assets: Object.fromEntries(records.map((asset: Asset) => [asset.id, { type: asset.type, name: asset.name, tags: asset.tags, collection: asset.collection }])),
+    assets: Object.fromEntries(records.map((asset: Asset) => [asset.id, { type: asset.type, name: asset.name, tags: asset.tags, collection: asset.collection, ...tokensOf(asset) }])),
     collections: Object.fromEntries(collections.map((collection) => [collection.id, { uid: collection.uid, conditions: collection.settings.conditions }])),
   };
 }
@@ -53,6 +57,8 @@ class Trial {
   private serial = 0;
   readonly created = new Set<string>();
   readonly deleted = new Set<string>();
+  /** Tokens the GM moved out of their collection: the encounters there still name them. */
+  readonly moved = new Set<string>();
 
   constructor(private readonly random: () => number) {}
 
@@ -80,10 +86,12 @@ class Trial {
     } else if (roll < 0.85) {
       const target = this.pick(others);
       const token = this.pick(await assets.getAssets(COLLECTION, 'token'));
-      if (target && token) await transferAssets(vault.app, assets, { assetIds: [token.id], targetCollectionId: target.id, mode: 'move' });
+      if (!target || !token) return;
+      this.moved.add(token.id);
+      await transferAssets(vault.app, assets, { assetIds: [token.id], targetCollectionId: target.id, mode: 'move' });
     } else {
-      // The file manager copies a collection's folder: Atlas sees only the new files.
-      const source = this.pick(others);
+      // The file manager copies a collection's folder, encounters and all: Atlas sees only the new files.
+      const source = this.pick([...others, ...(await assets.getCollections()).filter((collection) => collection.id === COLLECTION)]);
       if (!source) return;
       const from = `atlas-vtt/collections/${source.id}/`;
       const to = `atlas-vtt/collections/${source.id} copy ${device.name}${++this.serial}/`;
@@ -190,6 +198,16 @@ async function runTrial(seed: number): Promise<void> {
   expect(await library(b.assets), `seed ${seed}: both devices hold one library`).toEqual(onA);
   const fresh = await startDevice('c', synced(a.vault), syncedFolders(a.vault));
   expect(await library(fresh.assets), `seed ${seed}: the index is what the files say`).toEqual(onA);
+  const index = await a.assets.getAssets();
+  const collectionOf = new Map(index.filter((asset) => asset.type === 'token').map((asset) => [asset.id, asset.collection]));
+  for (const group of index.filter(isGroup)) {
+    for (const ref of groupTokenRefs(group)) {
+      const collection = collectionOf.get(ref.id);
+      // A copied collection's encounters name its own tokens, not the original's. A token deleted while a copy of its
+      // folder waited to settle lives on as the copy's, under its id; one deleted before the copy was made has no copy.
+      if (collection !== undefined && !trial.moved.has(ref.id) && !trial.deleted.has(ref.id)) expect(collection, `seed ${seed}: ${group.id} names ${ref.id}`).toBe(group.collection);
+    }
+  }
   const kept = Object.keys(onA.assets as Record<string, unknown>);
   for (const id of trial.created) {
     if (!trial.deleted.has(id)) expect(kept, `seed ${seed}: ${id} was never deleted`).toContain(id);

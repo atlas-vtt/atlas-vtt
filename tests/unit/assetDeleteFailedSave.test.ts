@@ -35,6 +35,17 @@ const failIndexSaves = (): void => {
 
 const vaultFiles = (): string[] => [...vault.files.keys()].sort();
 
+/** The paths handed to the system trash from now on. */
+const recordTrash = (): string[] => {
+  const trashed: string[] = [];
+  const trash = vault.app.fileManager.trashFile.bind(vault.app.fileManager);
+  vault.app.fileManager.trashFile = vi.fn(async (file) => {
+    trashed.push(file.path);
+    await trash(file);
+  });
+  return trashed;
+};
+
 const OPEN = 'open.atlasmap';
 const CLOSED = 'closed.atlasmap';
 const sceneFile = (tokens: unknown): string => JSON.stringify({ version: 4, state: { objects: { tokens } } });
@@ -104,6 +115,21 @@ describe('a delete whose index save fails', () => {
     expect((await assets.getCollections()).map((collection) => collection.id)).toContain('Fen');
   });
 
+  it('puts nothing in the system trash, and only its error says it failed', async () => {
+    await assets.createCollection('Fen');
+    const goblin = await assets.addTokenAsset({ name: 'Goblin', imagePath: GOBLIN, thumbnailPath: GOBLIN_THUMB, collection: AssetService.defaultCollectionId(), tags: [] });
+    await assets.addTokenAsset({ name: 'Wolf', imagePath: GOBLIN, collection: 'Fen', tags: [] });
+    const trashed = recordTrash();
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    failIndexSaves();
+
+    await expect(assets.deleteAssets([goblin.id])).rejects.toThrow('EACCES');
+    await expect(assets.deleteCollection('Fen')).rejects.toThrow('EACCES');
+
+    expect(trashed).toEqual([]);
+    expect(logged.mock.calls.map(([message]) => String(message))).toEqual([]);
+  });
+
   it('leaves the placements of the token in every scene and in the history of an open one', async () => {
     const goblin = await assets.addTokenAsset({ name: 'Goblin', imagePath: GOBLIN, thumbnailPath: GOBLIN_THUMB, collection: AssetService.defaultCollectionId(), tags: [] });
     const store = placeGoblin();
@@ -127,6 +153,33 @@ describe('a delete whose index save fails', () => {
     await expect(carryOutCollectionDelete(vault.app, assets, ['Fen'], plan)).rejects.toThrow('EACCES');
 
     expect(scenes(store)).toEqual(before);
+  });
+});
+
+describe('a delete whose save cannot write an encounter it changes', () => {
+  it('leaves the vault as it was and puts nothing in the system trash', async () => {
+    vault.files.set('atlas-vtt/assets/wolf.webp', 'WOLF');
+    const goblin = await assets.addTokenAsset({ name: 'Goblin', imagePath: GOBLIN, thumbnailPath: GOBLIN_THUMB, collection: AssetService.defaultCollectionId(), tags: [] });
+    const wolf = await assets.addTokenAsset({ name: 'Wolf', imagePath: 'atlas-vtt/assets/wolf.webp', collection: AssetService.defaultCollectionId(), tags: [] });
+    await assets.createEncounter({
+      name: 'Camp', collection: AssetService.defaultCollectionId(), tags: [], data: {},
+      tokens: [goblin, wolf].map((token) => ({ id: token.id, name: token.name, imagePath: token.imagePath, size: 1 })),
+    });
+    const before = vaultFiles();
+    const trashed = recordTrash();
+    const process = vi.mocked(vault.app.vault.process);
+    const original = process.getMockImplementation()!;
+    process.mockImplementation(async (file, edit) => {
+      if (file.path.includes('/encounters/')) throw new Error('EACCES: permission denied');
+      return original(file, edit);
+    });
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    await expect(assets.deleteAssets([goblin.id])).rejects.toThrow('library file');
+
+    expect(trashed).toEqual([]);
+    expect(vaultFiles()).toEqual(before);
+    expect(await assets.getAssetById(goblin.id)).toMatchObject({ name: 'Goblin' });
   });
 });
 

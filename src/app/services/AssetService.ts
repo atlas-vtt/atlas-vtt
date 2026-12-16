@@ -26,8 +26,10 @@ import { LibrarySync } from './library/LibrarySync';
 import type { LibraryMergeResult } from './library/mergeLibraryChanges';
 import { LEGACY_INDEX_FILE, LIBRARY_FILE, recordFilePath } from './library/libraryPaths';
 import { isKnownAssetType, isPayloadUnread, serializeRecord } from './library/recordFile';
-import { assetKey, emptyLibraryState, libraryClock, parseLibraryState } from './library/libraryState';
+import { assetKey, emptyLibraryState, libraryClock, parseLibraryState, type LibraryState } from './library/libraryState';
 import { indexText, snapshotIndex } from './library/indexSnapshot';
+import type { SaveKind } from './library/libraryWriter';
+import { CacheWriteError } from './library/saveFailures';
 import { showNotice } from '../ui/notice';
 import { workSlices } from '../utils/workSlices';
 import type { DeleteOptions, DoneDelete } from './assetDelete';
@@ -445,7 +447,7 @@ export class AssetService {
     }
     if (!this.metadata || this.automaticDepth > 0) return;
     this.library.markDerived(this.metadata, before);
-    if (changed || this.saveCount !== savesBefore || this.library.awaitsFirstWrite) await this.saveMetadata();
+    if (changed || this.saveCount !== savesBefore || this.library.owesWrite) await this.saveMetadata().catch((error: unknown) => this.library.failedByItself(error));
   }
 
   /**
@@ -552,29 +554,24 @@ export class AssetService {
 
   /**
    * Saves the index: the library files that changed first, then the cache, so
-   * the cache never holds a record its file lacks. Saves reach the disk in the
+   * the cache never holds a record its file lacks (`LibraryWriter.write`). Saves reach the disk in the
    * order they were made, each with the index as it is when its turn comes, so
    * a save waiting behind a read of the files never writes what the read replaced.
    */
-  private saveMetadata(): Promise<void> {
+  private saveMetadata(kind: SaveKind = 'save'): Promise<void> {
     if (!this.metadata) return Promise.resolve();
     const persistFiles = this.automaticDepth === 0;
     this.saveCount++;
     return this.writes.run(async () => {
       if (!this.metadata) return;
       const snapshot = snapshotIndex(this.metadata);
-      let failure: Error | null = null;
-      try {
-        if (persistFiles) await this.library.persist(snapshot);
-      } catch (error) {
-        failure = error instanceof Error ? error : new Error(String(error));
-      }
       // The cache follows even when a library file failed, so this device keeps what the files will get on the next save.
       // It lies in the library's folder: while that is away, writing it would put a folder in the way of its return.
-      if (!this.libraryAway || this.app.vault.getFolderByPath(COLLECTIONS_DIR)) {
-        await this.writeMetadataFile(indexText(snapshot, LIBRARY_STATE_KEY, JSON.stringify(this.library.bookkeeping)));
-      }
-      if (failure) throw failure;
+      const writeCache = async (bookkeeping: LibraryState): Promise<void> => {
+        if (this.libraryAway && !this.app.vault.getFolderByPath(COLLECTIONS_DIR)) return;
+        await this.writeMetadataFile(indexText(snapshot, LIBRARY_STATE_KEY, JSON.stringify(bookkeeping))).catch((error: unknown) => { throw new CacheWriteError(error); });
+      };
+      await (persistFiles ? this.library.persist(snapshot, writeCache, kind) : writeCache(this.library.bookkeeping));
     });
   }
 
@@ -583,21 +580,22 @@ export class AssetService {
    * library files it already wrote with it, so a failed import or transfer
    * leaves nothing behind.
    */
-  private async rollBackTo(previous: AssetMetadata): Promise<void> {
+  private async rollBackTo(previous: AssetMetadata, failure: unknown): Promise<void> {
     this.metadata = previous;
     try {
-      await this.saveMetadata();
+      await this.saveMetadata('undo');
     } catch (error) {
-      console.error('[AssetService] Could not put the library files back after a failed save:', error);
+      // A cache the failed save could not write either is still the one before it: that save's error says so.
+      if (!(failure instanceof CacheWriteError && error instanceof CacheWriteError)) console.error('[AssetService] Could not put the library files back after a failed save:', error);
     }
   }
 
   /** Saves the index; a save that fails puts `previous` back (`rollBackTo`) and throws. */
   private async orRollBack(previous: AssetMetadata): Promise<void> {
     try {
-      await this.saveMetadata();
+      await this.saveMetadata('undoable');
     } catch (error) {
-      await this.rollBackTo(previous);
+      await this.rollBackTo(previous, error);
       throw error;
     }
   }
@@ -1000,13 +998,13 @@ export class AssetService {
     for (const newAsset of newAssets) this.metadata!.assets[newAsset.id] = newAsset;
     const saveWritesRecordFiles = this.automaticDepth === 0;
     try {
-      await this.saveMetadata();
+      await this.saveMetadata(isCheckableBatch(newAssets) ? 'undoable' : 'save');
     } catch (error) {
       if (!isCheckableBatch(newAssets)) throw error;
       if ((saveWritesRecordFiles && !this.library.wroteRecordsOf(newAssets)) || !await wasRegistrationSaved(this.app, newAssets)) {
         const previous = structuredClone(this.metadata!);
         for (const newAsset of newAssets) delete previous.assets[newAsset.id];
-        await this.rollBackTo(previous);
+        await this.rollBackTo(previous, error);
         throw error;
       }
     }
@@ -1314,9 +1312,11 @@ export class AssetService {
     for (const tag of tags) collectionTags[tagKey(tag.group, tag.id)] ??= tag;
     const assets = { ...current.assets };
     for (const record of records) assets[record.id] = record;
+    // The collection's file is written only when one of its tags is new: a sync tool sees no change otherwise.
+    const tagsAdded = Object.keys(collectionTags).length > Object.keys(collection.tags).length;
     this.metadata = {
       ...current,
-      collections: { ...current.collections, [collectionId]: { ...collection, tags: collectionTags, modifiedAt: Date.now() } },
+      collections: tagsAdded ? { ...current.collections, [collectionId]: { ...collection, tags: collectionTags, modifiedAt: Date.now() } } : current.collections,
       assets,
     };
     await this.orRollBack(current);
