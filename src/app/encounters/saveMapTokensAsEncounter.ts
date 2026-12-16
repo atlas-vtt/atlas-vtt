@@ -50,12 +50,17 @@ export async function saveMapTokensAsEncounter(
   const grid = formationGridFromOptions(gridSystem?.getOptions());
   const { formation, slots } = captureFormation(ordered.map((t) => ({ x: t.x, y: t.y, size: t.size })), grid);
 
+  const mapPath = store.getState().mapPath;
+  const collectionId = (mapPath && assetService.getCollectionForMap(mapPath)) || assetService.getDefaultCollectionId();
+  // A copied collection's scenes still name the original's tokens, so the encounter's own collection is asked first.
+  const own = library.filter((asset) => asset.collection === collectionId);
+
   // The library token a placement came from, as an encounter made in the asset manager names it: a
   // token delete finds the encounter by it. A placement no library token stands behind keeps its own id.
   const drafts = ordered.map((token, index): EncounterTokenDraft => {
     const character = token.kind === 'character' ? token : null;
     const draft: EncounterTokenDraft = {
-      id: libraryTokenOf(token, library)?.id ?? token.id,
+      id: (libraryTokenOf(token, own) ?? libraryTokenOf(token, library))?.id ?? token.id,
       name: character?.name ?? t('initiative.token'),
       imagePath: token.imagePath,
       cell: slots[index]!.cell,
@@ -67,7 +72,5 @@ export async function saveMapTokensAsEncounter(
     return draft;
   });
 
-  const mapPath = store.getState().mapPath;
-  const collectionId = (mapPath && assetService.getCollectionForMap(mapPath)) || assetService.getDefaultCollectionId();
   await saveEncounter(app, assetService, collectionId, drafts, formation);
 }

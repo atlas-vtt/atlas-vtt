@@ -11,6 +11,7 @@ import { assetFilePath, groupTokenRefs } from './vault-sync/assetFiles';
 import { descriptionAfter } from '../encounters/encounterDescription';
 import { redrawEncounterThumbnail } from '../encounters/storedEncounterThumbnail';
 import { runInBackground } from '../utils/backgroundTask';
+import { normalizeImagePath } from '../utils/pathUtils';
 import { trashVaultItem } from '../utils/trashVaultItem';
 
 /** What deleting a set of assets takes from an index, by the one rule the confirmation and the delete share. */
@@ -56,17 +57,21 @@ const trashedArtOf = ({ asked, keptArt }: Pick<WhatGoes, 'asked' | 'keptArt'>): 
   asked.filter((asset): asset is TokenAsset => asset.type === 'token' && !!asset.imagePath && !keptArt.has(asset.imagePath));
 
 /**
- * Whether a token reference stands for one of `tokenIds`: the library token it names. One saved from
- * the map by an older Atlas names its placement instead, so it stands for the library token its
- * placement came from (its state's `assetId`), and for a placement older than that one whose art
- * goes to the trash.
+ * Whether a token reference leaves with the delete: nothing in the library stands behind it once
+ * it is done. Its art goes to the trash, or the library token it names goes and no token that stays
+ * shows its art. One saved from the map by an older Atlas names its placement, whose state names
+ * the library token it came from (`assetId`). Paths compare as the placement strip compares them.
  */
-function leavesWith(index: readonly Asset[], tokenIds: ReadonlySet<string>, trashedArt: readonly TokenAsset[]): (ref: EncounterTokenRef) => boolean {
+function leavesWith(index: readonly Asset[], { asked, keptArt }: Pick<WhatGoes, 'asked' | 'keptArt'>): (ref: EncounterTokenRef) => boolean {
   const library = new Set(index.filter((asset) => asset.type === 'token').map((asset) => asset.id));
-  const trashed = new Set(trashedArt.map((token) => token.imagePath));
+  const tokenIds = new Set(asked.filter((asset) => asset.type === 'token').map((asset) => asset.id));
+  const trashed = new Set(trashedArtOf({ asked, keptArt }).map((token) => normalizeImagePath(token.imagePath)));
+  const kept = new Set([...keptArt].map(normalizeImagePath));
   return (ref) => {
+    const art = normalizeImagePath(ref.imagePath);
+    if (trashed.has(art)) return true;
     const named = [ref.id, ref.state?.assetId].find((id) => id !== undefined && library.has(id));
-    return named === undefined ? trashed.has(ref.imagePath) : tokenIds.has(named);
+    return named !== undefined && tokenIds.has(named) && !kept.has(art);
   };
 }
 
@@ -87,10 +92,9 @@ function whatGoes(index: readonly Asset[], ids: readonly string[]): WhatGoes {
   const byId = new Map(index.map((asset) => [asset.id, asset]));
   const asked = [...new Set(ids)].flatMap((id) => byId.get(id) ?? []);
   const askedIds = new Set(asked.map((asset) => asset.id));
-  const tokenIds = new Set(asked.filter((asset) => asset.type === 'token').map((asset) => asset.id));
   const keptArt = tokenArtwork(index.filter((asset) => !askedIds.has(asset.id)));
-  const leaves = leavesWith(index, tokenIds, trashedArtOf({ asked, keptArt }));
-  const encounters = tokenIds.size === 0 ? [] : index.filter(isGroup).filter((group) => groupTokenRefs(group).some(leaves));
+  const leaves = leavesWith(index, { asked, keptArt });
+  const encounters = asked.some((asset) => asset.type === 'token') ? index.filter(isGroup).filter((group) => groupTokenRefs(group).some(leaves)) : [];
   const emptied = encounters.filter((group) => groupTokenRefs(group).every(leaves));
   const records = [...asked, ...emptied.filter((group) => !askedIds.has(group.id))];
   const going = new Set(records.map((asset) => asset.id));

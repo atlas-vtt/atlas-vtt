@@ -658,15 +658,13 @@ export class AssetService {
           return tokenRef;
         }
 
-        const unchanged =
-          tokenRef.name === token.name &&
-          tokenRef.imagePath === token.imagePath &&
-          tokenRef.statblockPath === token.statblockPath;
-        if (unchanged) {
+        // A placement saved from the map keeps the name it had there.
+        const name = 'state' in tokenRef ? tokenRef.name : token.name;
+        if (tokenRef.name === name && tokenRef.imagePath === token.imagePath && tokenRef.statblockPath === token.statblockPath) {
           return tokenRef;
         }
 
-        const updatedRef: GroupTokenRef = { ...tokenRef, name: token.name, imagePath: token.imagePath };
+        const updatedRef: GroupTokenRef = { ...tokenRef, name, imagePath: token.imagePath };
         if (token.statblockPath !== undefined) {
           updatedRef.statblockPath = token.statblockPath;
         } else {
