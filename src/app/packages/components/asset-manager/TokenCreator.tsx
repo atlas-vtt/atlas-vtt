@@ -43,7 +43,7 @@ interface TokenCreatorProps {
 
 export function TokenCreator({ isOpen, onClose, mode = 'token', selectedCollection = AssetService.defaultCollectionId(), editToken, initialSource = 'images', onImportMaps, initialFiles, playerCharacters = false }: TokenCreatorProps): React.JSX.Element | null {
   const { app } = useAtlasUI();
-  const { assetService, collections } = useAssetCatalog(app, isOpen);
+  const { assetService, failed: libraryFailed, collections } = useAssetCatalog(app, isOpen);
   // Creating keeps its work when the creator closes (decision #11); editing a token keeps nothing.
   const creating = !editToken;
   const previews = useTokenPreviews(mode, creating);
@@ -73,7 +73,7 @@ export function TokenCreator({ isOpen, onClose, mode = 'token', selectedCollecti
   previewCountRef.current = previews.previews.length;
 
   const save = useCreatorSave({
-    app, assetService, mode, collection, editToken: editToken ?? null, playerCharacters, previews, statblockRow,
+    app, assetService, libraryFailed, mode, collection, editToken: editToken ?? null, playerCharacters, previews, statblockRow,
     signal: importController.signal, allowed: !choosingImages && !isCreatingTag, onSaved: onClose,
   });
   const { isSubmitting } = save;
@@ -132,7 +132,7 @@ export function TokenCreator({ isOpen, onClose, mode = 'token', selectedCollecti
     if (maps.length > 0) void onImportMaps?.(maps, collection, () => previewCountRef.current > 0);
     if (images.length > 0) previews.addFiles(images);
   }, [editToken, previews, onImportMaps, collection]);
-  const drop = useFileDrop(handleFiles, !choosingImages);
+  const drop = useFileDrop(handleFiles, !choosingImages && !save.settling);
   const { isDragging } = drop;
 
   const canSubmit = previews.previews.length > 0 && !isSubmitting && !save.saveBlocked && !isCreatingTag && assetService !== null;
@@ -140,6 +140,9 @@ export function TokenCreator({ isOpen, onClose, mode = 'token', selectedCollecti
   // Closing gives focus back to what opened the creator.
   useFocusReturn(windowRef);
 
+  // What the GM removes leaves the previews in doubt too: Create can no longer register it twice.
+  const removePreviews = (ids: readonly string[]): void => { previews.removeMany(ids); save.forget(ids); };
+  const shown = { ...previews, remove: (id: string) => removePreviews([id]), removeSelected: () => removePreviews(previews.selectedIds) };
   const addChosen = (images: PreviewImage[]): void => { previews.addImages(images); setSource('images'); };
   // Closing keeps the draft; this is the one way to drop it.
   const discard = (): void => {
@@ -153,6 +156,8 @@ export function TokenCreator({ isOpen, onClose, mode = 'token', selectedCollecti
   if (!isOpen) return null;
 
   const count = previews.previews.length;
+  // While the draft settles, which previews Discard would drop is not known yet.
+  const discards = creating && count > 0 && !save.settling;
   const title = editToken ? t(`creator.${mode}.edit`) : t(`creator.${mode}.create`);
 
   return (
@@ -171,11 +176,12 @@ export function TokenCreator({ isOpen, onClose, mode = 'token', selectedCollecti
         <TokenCreatorRail
           source={source}
           onSourceChange={next => { if (next !== 'images') setImportController(new AbortController()); setSource(next); }}
-          sourceDisabled={importRunning || isSubmitting}
+          sourceDisabled={importRunning || isSubmitting || save.settling}
+          settling={save.settling}
           mode={mode}
           isEditing={Boolean(editToken)}
           isDragging={isDragging}
-          previews={previews}
+          previews={shown}
           onFiles={handleFiles}
           acceptsMapFiles={Boolean(onImportMaps)}
           collection={collection}
@@ -193,7 +199,7 @@ export function TokenCreator({ isOpen, onClose, mode = 'token', selectedCollecti
         <div className="atlas-token-creator__header">
           <h2>
             <span id={titleId}>{title}</span>
-            {!choosingImages && count > 0 && <span className="atlas-token-creator__subtitle">{t(`creator.${mode}.count`, { count })}</span>}
+            {!choosingImages && !save.settling && count > 0 && <span className="atlas-token-creator__subtitle">{t(`creator.${mode}.count`, { count })}</span>}
           </h2>
           <CloseButton onClick={() => { if (!isSubmitting) onClose(); }} />
         </div>
@@ -202,19 +208,21 @@ export function TokenCreator({ isOpen, onClose, mode = 'token', selectedCollecti
           <StatblockImportContent app={app} collection={collection} queuedPaths={queuedPaths} onAdd={addChosen} onClose={closeChooser} controller={importController} onRunningChange={setImportRunning} />
         ) : usingVault ? (
           <VaultImageContent app={app} mode={mode} queuedPaths={queuedVaultPaths} onAdd={addChosen} onClose={closeChooser} controller={importController} onRunningChange={setImportRunning} />
-        ) : <CreatorPreviewPane mode={mode} previews={previews} inert={isSubmitting} />}
+        ) : <CreatorPreviewPane mode={mode} previews={shown} inert={isSubmitting} settling={save.settling} />}
 
         {!choosingImages && (
           <TokenCreatorFooter
             mode={mode}
             isEditing={Boolean(editToken)}
             count={count}
+            settling={save.settling}
             saveError={save.saveError}
+            saveFailed={save.saveFailed}
             optimization={previews.optimization}
             saving={save.saving}
             canSubmit={canSubmit}
-            discards={creating && count > 0}
-            onCancel={creating && count > 0 ? discard : onClose}
+            discards={discards}
+            onCancel={discards ? discard : onClose}
             onSubmit={() => { void save.submit(); }}
           />
         )}

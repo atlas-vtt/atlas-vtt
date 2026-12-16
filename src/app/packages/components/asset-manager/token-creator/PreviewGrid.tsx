@@ -1,8 +1,11 @@
-import React, { useLayoutEffect, useRef } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
+import { cn } from '../../../../../utils/cn';
+import { Skeleton, SkeletonGroup, skeletonTextWidth } from '../../primitives/Skeleton';
 import { useGridMetrics } from '../components/useGridMetrics';
 import { TokenPreviewCard } from './TokenPreviewCard';
 import type { CreatorMode, TokenPreview, TokenPreviewPatch } from './types';
+import { t } from '../../../../i18n';
 
 /** The narrowest a preview card gets. */
 const CARD_MIN_WIDTH = 196;
@@ -87,5 +90,47 @@ export function PreviewGrid({ previews, mode, scrollElement, onChange, onToggleS
         </div>
       ))}
     </div>
+  );
+}
+
+/** A placeholder of a preview card, row by row as tall as the fields of the card that replaces it. */
+function CardSkeleton({ mode, index }: { mode: CreatorMode; index: number }): React.JSX.Element {
+  return (
+    <div className={cn('atlas-token-card', `atlas-token-card--${mode}`, 'atlas-token-card--settled')}>
+      <div className="atlas-token-card__art"><Skeleton className="atlas-token-card__pending" /></div>
+      <div className="atlas-token-card__field-skeleton"><Skeleton shape="text" width={skeletonTextWidth(index, 60)} /></div>
+      {mode === 'token' && <>
+        <Skeleton className="atlas-token-card__ring-skeleton" />
+        <Skeleton className="atlas-token-card__field-skeleton" />
+        <div className="atlas-token-card__zoom"><Skeleton className="atlas-token-card__zoom-skeleton" /></div>
+      </>}
+    </div>
+  );
+}
+
+/** The grid while which previews it lists is not known yet: placeholders that fill `pane` from where they start, at least a row. */
+export function PreviewGridSkeleton({ mode, pane }: { mode: CreatorMode; pane: HTMLElement | null }): React.JSX.Element {
+  const gridRef = useRef<HTMLDivElement>(null);
+  const { columns, gap, cardWidth } = useGridMetrics(gridRef, CARD_MIN_WIDTH);
+  // One row to begin with: its card is measured, and the rows that fill the pane follow before the first paint.
+  const [rows, setRows] = useState(1);
+
+  useLayoutEffect(() => {
+    const grid = gridRef.current;
+    const card = grid?.querySelector('.atlas-token-card');
+    if (!pane || !grid || !card) return;
+    const room = pane.getBoundingClientRect().bottom - grid.getBoundingClientRect().top;
+    setRows(Math.max(1, Math.ceil(room / (card.getBoundingClientRect().height + gap))));
+  }, [pane, mode, cardWidth, gap]);
+
+  return (
+    <SkeletonGroup
+      ref={gridRef}
+      label={t(`creator.${mode}.loading`)}
+      className="atlas-token-creator__grid atlas-token-creator__grid-skeleton"
+      style={{ '--atlas-grid-columns': columns } as React.CSSProperties}
+    >
+      {Array.from({ length: rows * columns }, (_, index) => <CardSkeleton key={index} mode={mode} index={index} />)}
+    </SkeletonGroup>
   );
 }
