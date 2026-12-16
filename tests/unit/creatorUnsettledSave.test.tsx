@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AssetService } from '../../src/app/services/AssetService';
 import { TokenCreator } from '../../src/app/packages/components/asset-manager/TokenCreator';
 import { discardCreatorDrafts, hasUnsettledPreviews, keepUnsettledPreviews, settleCreatorDraft } from '../../src/app/packages/components/asset-manager/token-creator/creatorDraft';
+import { standingsOf } from '../../src/app/packages/components/asset-manager/token-creator/draftStanding';
 import { AtlasUIContext } from '../../src/app/react/root/AtlasUIContext';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
 import { stubLayout } from '../mocks/jsdomLayout';
@@ -29,7 +30,8 @@ const UNCERTAIN = /Could not verify whether the token was saved/;
 /**
  * A vault whose index cannot be written, nor read back once a write of it failed, while `refusing` holds;
  * Bear's art cannot be written. With `listed: false` Obsidian has not listed the vault yet, so the first
- * vault check, which reads the library's record files, waits for `listVault`.
+ * vault check, which reads the library's record files, waits for `listVault`. While `unreadable` holds,
+ * asking whether a token's record file is in the vault fails.
  */
 function vault({ listed = true } = {}) {
   const { app } = createInMemoryApp();
@@ -40,8 +42,12 @@ function vault({ listed = true } = {}) {
     layoutReady: listed,
     onLayoutReady: vi.fn((ready: () => void) => { if (listed) ready(); else waitingForList.push(ready); }),
   };
-  const state = { refusing: false, refused: false };
-  const { write, read } = app.vault.adapter;
+  const state = { refusing: false, refused: false, unreadable: false };
+  const { write, read, exists } = app.vault.adapter;
+  app.vault.adapter.exists = vi.fn(async (path: string) => {
+    if (state.unreadable && /\/tokens\/[^/]+\.json$/.test(path)) throw new Error('I/O error');
+    return exists(path);
+  });
   app.vault.adapter.write = vi.fn(async (path: string, data: string) => {
     if (!state.refusing || !path.endsWith('assets-metadata.json')) return write(path, data);
     state.refused = true;
@@ -163,6 +169,50 @@ describe('a draft of a save that could not tell whether it registered it', () =>
     expect(await settled(setup.open())).toEqual({ listed: ['Bear'], createOff: false, saysWhy: false });
   });
 
+  it('stays listed with Create off, saying why, while the library\'s folder is away', async () => {
+    const setup = vault({ listed: false });
+    const assets = AssetService.getInstance(setup.app);
+    await assets.initialize();
+    (await saveUncertainly(setup)).unmount();
+
+    // A sync tool took the library's folder; the index lets go of what it held.
+    setup.state.refusing = false;
+    await setup.app.vault.adapter.rmdir('atlas-vtt/collections', true);
+    await assets.refreshMetadata();
+    expect(await settled(setup.open())).toEqual({ listed: ['Wolf', 'Bear'], createOff: true, saysWhy: true });
+  });
+
+  it('stays listed with Create off, saying why, while a record file names it that the index does not', async () => {
+    const setup = vault({ listed: false });
+    const assets = AssetService.getInstance(setup.app);
+    await assets.initialize();
+    (await saveUncertainly(setup)).unmount();
+    // The vault check writes Wolf's record file as it ends; the index it saves then is refused.
+    setup.listVault();
+    await assets.vaultChecked();
+
+    // Atlas starts again before Obsidian lists the vault, with an index that never named Wolf.
+    setup.state.refusing = false;
+    Reflect.set(AssetService, 'instance', null);
+    expect(await settled(setup.open())).toEqual({ listed: ['Wolf', 'Bear'], createOff: true, saysWhy: true });
+  });
+
+  it('stays listed with Create off, saying why, when asking whether its record file is there fails', async () => {
+    const setup = vault({ listed: false });
+    await AssetService.getInstance(setup.app).initialize();
+    (await saveUncertainly(setup)).unmount();
+
+    setup.state.unreadable = true;
+    expect(await settled(setup.open())).toEqual({ listed: ['Wolf', 'Bear'], createOff: true, saysWhy: true });
+  });
+
+  it('keeps Create off, saying why, in the creator that saved it when asking whether its record file is there fails', async () => {
+    const setup = vault({ listed: false });
+    await AssetService.getInstance(setup.app).initialize();
+    setup.state.unreadable = true;
+    expect(await settled(await saveUncertainly(setup))).toEqual({ listed: ['Wolf', 'Bear'], createOff: true, saysWhy: true });
+  });
+
   it('stays listed with Create off, saying why, when the library cannot be read', async () => {
     const setup = vault({ listed: false });
     await AssetService.getInstance(setup.app).initialize();
@@ -172,6 +222,20 @@ describe('a draft of a save that could not tell whether it registered it', () =>
     Reflect.set(AssetService, 'instance', null);
     expect(await settled(setup.open())).toEqual({ listed: ['Wolf', 'Bear'], createOff: true, saysWhy: true });
   });
+});
+
+it('leaves a preview not known yet while the cache on disk names its art and the index in memory does not', async () => {
+  const setup = vault();
+  const stale = AssetService.getInstance(setup.app);
+  await stale.initialize();
+  // Another Atlas on this vault saves its index after this one read it.
+  Reflect.set(AssetService, 'instance', null);
+  const other = AssetService.getInstance(setup.app);
+  await other.initialize();
+  await other.addAssets([{ type: 'token', name: 'Wolf', imagePath: 'atlas-vtt/assets/Wolf.webp', collection: AssetService.defaultCollectionId(), tags: [] }]);
+
+  const wolf = { id: 'wolf', art: 'atlas-vtt/assets/Wolf.webp' };
+  expect(await standingsOf(setup.app, stale, [wolf])).toEqual(new Map([[wolf, 'unknown']]));
 });
 
 it('keeps unsettled a preview that a save added while the library was asked about the others', async () => {
