@@ -7,7 +7,7 @@ import { planCollectionDelete } from '../../src/app/services/assetDelete';
 import { confirmAction } from '../../src/app/ui/confirmDialog';
 import TagManager from '../../src/app/packages/components/asset-manager/TagManager';
 import { useTagsAndCollections } from '../../src/app/packages/components/asset-manager/hooks/useTagsAndCollections';
-import { createInMemoryApp, type InMemoryApp } from '../mocks/inMemoryVault';
+import { createInMemoryApp, interceptWrites, type InMemoryApp } from '../mocks/inMemoryVault';
 
 const toast = vi.hoisted(() => vi.fn());
 vi.mock('../../src/app/react/components/AtlasToast', () => ({ showAtlasToast: toast }));
@@ -33,10 +33,12 @@ const sceneFile = (tokens: Record<string, Record<string, unknown>>): string => J
 
 let vault: InMemoryApp;
 let assets: AssetService;
+const reloadCollections = vi.fn(async () => undefined);
 
 beforeEach(async () => {
   vi.mocked(confirmAction).mockClear();
   toast.mockClear();
+  reloadCollections.mockClear();
   vault = createInMemoryApp({ files: { [WOLF]: 'WOLF', [GOBLIN]: 'GOBLIN', [BAT]: 'BAT', [CAVE]: sceneFile({ wolf: placed('wolf', WOLF) }) } });
   AssetService.resetInstance();
   assets = AssetService.getInstance(vault.app);
@@ -49,7 +51,7 @@ afterEach(cleanup);
 
 /** The Manage dialog's Collections tab, wired as the asset manager wires it. */
 function Manager(): React.JSX.Element {
-  const manage = useTagsAndCollections(vault.app, assets, 'Default', NO_TAGS, () => undefined, async () => undefined, async () => undefined);
+  const manage = useTagsAndCollections(vault.app, assets, 'Default', NO_TAGS, () => undefined, reloadCollections, async () => undefined);
   return (
     <TagManager
       isOpen
@@ -217,4 +219,17 @@ it('says so when the delete fails', async () => {
   await deleteCollections('Fen');
 
   expect(toast).toHaveBeenCalledWith('Could not delete the collection');
+});
+
+it('shows the collections as they are after a delete that failed', async () => {
+  await token('Wolf', WOLF, 'Fen');
+  interceptWrites(vault.app.vault.adapter, 'write', (path) => {
+    if (path.endsWith('assets-metadata.json')) throw new Error('EACCES: permission denied');
+  });
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+  await deleteCollections('Fen');
+
+  expect(toast).toHaveBeenCalledWith('Could not delete the collection');
+  expect(reloadCollections).toHaveBeenCalledOnce();
 });

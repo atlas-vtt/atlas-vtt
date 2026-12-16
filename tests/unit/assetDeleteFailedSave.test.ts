@@ -129,3 +129,56 @@ describe('a delete whose index save fails', () => {
     expect(scenes(store)).toEqual(before);
   });
 });
+
+/** Trashing `path` fails from now on, as for a file another program holds open. */
+const failTrashOf = (path: string): void => {
+  const trash = vault.app.fileManager.trashFile.bind(vault.app.fileManager);
+  vault.app.fileManager.trashFile = vi.fn(async (file) => {
+    if (file.path === path) throw new Error(`EBUSY: resource busy, rename '${path}'`);
+    await trash(file);
+  });
+};
+
+describe('a delete of several collections', () => {
+  const WOLF = 'atlas-vtt/assets/wolf.webp';
+
+  async function fenAndMoor(): Promise<string[]> {
+    vault.files.set(WOLF, 'WOLF');
+    await assets.createCollection('Fen');
+    await assets.createCollection('Moor');
+    const goblin = await assets.addTokenAsset({ name: 'Goblin', imagePath: GOBLIN, thumbnailPath: GOBLIN_THUMB, collection: 'Fen', tags: [] });
+    const wolf = await assets.addTokenAsset({ name: 'Wolf', imagePath: WOLF, collection: 'Moor', tags: [] });
+    return [goblin.id, wolf.id].sort();
+  }
+  const collectionIds = async (): Promise<string[]> => (await assets.getCollections()).map((collection) => collection.id).sort();
+  const assetIds = async (): Promise<string[]> => (await assets.getAssets()).map((asset) => asset.id).sort();
+
+  it('leaves every chosen collection whole when saving it fails on one of them', async () => {
+    const tokens = await fenAndMoor();
+    const plan = await planCollectionDelete(vault.app, assets, ['Fen', 'Moor']);
+    const before = vaultFiles();
+    failTrashOf('atlas-vtt/collections/Fen/collection.json');
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    await expect(carryOutCollectionDelete(vault.app, assets, ['Fen', 'Moor'], plan)).rejects.toThrow('collection.json');
+
+    expect(vaultFiles()).toEqual(before);
+    expect(await collectionIds()).toEqual(['Default', 'Fen', 'Moor']);
+    expect(await assetIds()).toEqual(tokens);
+  });
+
+  it('is done when a folder cannot be trashed: the folder is left over, no collection names it', async () => {
+    await fenAndMoor();
+    const plan = await planCollectionDelete(vault.app, assets, ['Fen', 'Moor']);
+    failTrashOf('atlas-vtt/collections/Fen');
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    await carryOutCollectionDelete(vault.app, assets, ['Fen', 'Moor'], plan);
+
+    expect(await collectionIds()).toEqual(['Default']);
+    expect(await assetIds()).toEqual([]);
+    expect([GOBLIN, GOBLIN_THUMB, WOLF].filter((path) => vault.files.has(path))).toEqual([]);
+    expect(vault.folders.has('atlas-vtt/collections/Fen')).toBe(true);
+    expect(vault.folders.has('atlas-vtt/collections/Moor')).toBe(false);
+  });
+});
