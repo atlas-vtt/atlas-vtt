@@ -7,7 +7,7 @@ import { sensesTextOf } from '../../../../src/app/creatures/sensesText';
 import { difficultyLabel, statblockDisplayName, statblockRating } from '../../../../src/app/creatures/statblockRating';
 import { statblockEntry } from '../../../../src/app/packages/components/asset-manager/statblock-link/statblockEntries';
 import { statblockTokenChanges } from '../../../../src/app/pixi/token-renderer/statblockTokenSync';
-import { buildStatblockLinkUpdates } from '../../../../src/app/pixi/token-renderer/statblockFrontmatter';
+import { statblockLinkName, statblockOnlyNames } from '../../../../src/app/pixi/token-renderer/statblockFrontmatter';
 import { tokenSizeFromStatblock } from '../../../../src/app/pixi/token-renderer/tokenSizing';
 import { statblockImportCandidate, statblockLookup } from '../../../../src/app/services/statblockImportCandidates';
 import { TemplateLibrary } from '../../../../src/app/statblocks/library/TemplateLibrary';
@@ -67,7 +67,7 @@ describe('display name: the template\'s display name first, `name` as the identi
     expect(statblockEntry('Bestiary/Aranea.md', fields, meanings, 'Aranea').name).toBe('Aranea');
     const token = { id: 't1', kind: 'character', x: 0, y: 0, imagePath: 'art/aranea.webp', name: 'Aranea (Cairn)', statblockPath: 'Bestiary/Aranea.md' } as const;
     expect(statblockTokenChanges({ t1: token }, 'Bestiary/Aranea.md', { fields, meanings }, [], null)).toEqual([{ id: 't1', changes: { name: 'Aranea' } }]);
-    expect(buildStatblockLinkUpdates({ fields, meanings }, 'Spider', [], undefined).name).toBe('Aranea');
+    expect(statblockLinkName({ imagePath: 'art/aranea.webp', name: 'Spider' }, statblockOnlyNames({ fields, meanings }), null)).toBe('Aranea');
   });
 });
 

@@ -2,7 +2,7 @@ import { App, TFile } from 'obsidian';
 import type { TokenEntity } from '../types';
 import type { ResourceDefsProvider } from '../resources/resourceTypes';
 import type { TokenStatblockLinkService } from '../services/TokenStatblockLinkService';
-import { buildStatblockLinkUpdates } from '../pixi/token-renderer/statblockFrontmatter';
+import { buildStatblockLinkUpdates, statblockLinkName, statblockOnlyNames } from '../pixi/token-renderer/statblockFrontmatter';
 import { parseNoteYaml } from '../services/noteYaml';
 
 /** Reads linked note fields used when a token sprite is first created. */
@@ -25,7 +25,7 @@ export async function statblockTokenAppearance(
         // Read through the resolver, as every linked token is: renamed keys and a template's meanings count.
         const statblock = await links.readStatblockRecord(linkedStatblockPath);
         if (statblock) {
-          character = { ...character, ...buildStatblockLinkUpdates(statblock, token.name, resourceDefsProvider(), token.resources) };
+          character = { ...character, ...buildStatblockLinkUpdates(statblock, statblockLinkName(token, statblockOnlyNames(statblock), null), resourceDefsProvider(), token.resources) };
         }
       } catch (error) {
         console.error(`[TokenRenderer] Failed to load statblock data for token ${token.id}:`, error);

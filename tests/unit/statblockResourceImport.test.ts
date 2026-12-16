@@ -49,7 +49,7 @@ describe('linking a statblock to the tokens of closed maps', () => {
     Object.assign(window, { FantasyStatblocks: { getBestiaryCreatures: () => [], hasCreature: () => false } });
     const assetService = { getCollectionForMap: () => 'Own', getCollectionSettings: () => ({ conditions: [], resources: DEFINITIONS }) };
     const service = Object.assign(Object.create(TokenStatblockLinkService.prototype), { app, assetService });
-    await service.updateAllSpawnedTokens('mage.webp', statblockPath);
+    await service.updateAllSpawnedTokens('mage.webp', statblockPath, { statblockName: 'Mage', library: [], collectionOf: () => 'Own' });
     return JSON.parse(files.get(mapPath)!).state.objects.tokens;
   };
 

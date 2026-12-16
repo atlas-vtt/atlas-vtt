@@ -6,7 +6,7 @@ import { difficultyLabel, statblockDisplayName } from '../creatures/statblockRat
 import { mapResources } from '../resources/collectionResources';
 import { rulesLookup } from './mapRules';
 import { tokenFromFile, tokenToFile } from '../resources/resourceFileFormat';
-import { statblockUnlinkUpdates, type UnlinkedNames } from '../pixi/token-renderer/statblockFrontmatter';
+import { statblockLinkName, statblockUnlinkUpdates, type LinkNames } from '../pixi/token-renderer/statblockFrontmatter';
 import type { ResourceDefinition } from '../resources/resourceTypes';
 import { startingResources } from '../resources/statblockResourceValues';
 import type { StatblockFields } from '../resources/statblockResourceSync';
@@ -38,12 +38,6 @@ function nonEmpty<T extends object>(record: T): T | undefined {
   return Object.keys(record).length > 0 ? record : undefined;
 }
 
-/** A frontmatter scalar usable as text; YAML may hold a name or tier as a number. */
-function frontmatterLabel(value: unknown): string | undefined {
-  if (typeof value === 'number') return String(value);
-  return typeof value === 'string' && value !== '' ? value : undefined;
-}
-
 /** A note's name as a notice names it: its file name without the folder and extension. */
 function noteName(path: string): string {
   return (path.split('/').pop() ?? path).replace(/\.md$/, '');
@@ -64,8 +58,8 @@ export interface LinkChangeEvent {
   previousStatblockPath?: string | null;
   /** A statblock note's image moved the link: open maps apply it untracked, as no edit of theirs. */
   fromNote?: boolean;
-  /** An unlink's names (`statblockUnlinkUpdates`), the same for open and closed maps. */
-  names?: UnlinkedNames;
+  /** The names of a link or an unlink (`statblockLinkName`, `statblockUnlinkUpdates`), the same for open and closed maps. */
+  names?: LinkNames;
 }
 
 /**
@@ -154,6 +148,7 @@ export class TokenStatblockLinkService extends EventEmitter {
     
     // Force the AssetService to reload its metadata
     await this.assetService.refreshMetadata();
+    const names = await this.linkNames(statblockPath);
     
     // Emit event
     this.emit('link-changed', {
@@ -162,10 +157,11 @@ export class TokenStatblockLinkService extends EventEmitter {
       statblockPath,
       previousStatblockPath: currentStatblockPath,
       ...(fromNote && { fromNote }),
+      names,
     });
     
     // Update all spawned tokens on all maps
-    await this.updateAllSpawnedTokens(finalTokenPath, statblockPath);
+    await this.updateAllSpawnedTokens(finalTokenPath, statblockPath, names);
     
     this.app.workspace.trigger('atlas-vtt:refresh-assets');
     
@@ -201,14 +197,8 @@ export class TokenStatblockLinkService extends EventEmitter {
     const statblockPath = await this.getStatblockLinkedToToken(tokenImagePath);
     if (!statblockPath) return true; // Already unlinked
     
-    const library = await this.assetService.getTokenAssets();
-    const statblock = await this.readStatblockRecord(statblockPath);
-    const names: UnlinkedNames = {
-      statblockName: statblock && statblockDisplayName(statblock.fields, statblock.meanings ?? NO_MEANINGS),
-      library,
-      collectionOf: (mapPath) => this.assetService.getCollectionForMap(mapPath),
-    };
-    const tokenAssets = library.filter(asset => asset.imagePath === tokenImagePath);
+    const names = await this.linkNames(statblockPath);
+    const tokenAssets = names.library.filter(asset => asset.imagePath === tokenImagePath);
 
     for (const asset of tokenAssets) {
       // Explicitly set statblockPath to undefined to trigger removal
@@ -241,6 +231,17 @@ export class TokenStatblockLinkService extends EventEmitter {
     await this.updateAllSpawnedTokens(tokenImagePath, null, names);
     
     return true;
+  }
+
+  /** What naming the placed tokens of a link or an unlink of `statblockPath` reads (`LinkNames`). */
+  private async linkNames(statblockPath: string): Promise<LinkNames> {
+    const library = await this.assetService.getTokenAssets();
+    const statblock = await this.readStatblockRecord(statblockPath);
+    return {
+      statblockName: statblock && statblockDisplayName(statblock.fields, statblock.meanings ?? NO_MEANINGS),
+      library,
+      collectionOf: (mapPath) => this.assetService.getCollectionForMap(mapPath),
+    };
   }
 
   /**
@@ -353,9 +354,9 @@ export class TokenStatblockLinkService extends EventEmitter {
 
   /**
    * Updates all spawned tokens on all maps that use the given image. A link whose
-   * statblock is not known whole yet gives them the link alone; an unlink renames them by `names`.
+   * statblock is not known whole yet gives them the link alone; a link or an unlink names them by `names`.
    */
-  private async updateAllSpawnedTokens(tokenImagePath: string, statblockPath: string | null, names?: UnlinkedNames): Promise<void> {
+  private async updateAllSpawnedTokens(tokenImagePath: string, statblockPath: string | null, names: LinkNames): Promise<void> {
     const mapFiles = this.app.vault.getFiles().filter(f => f.extension === 'atlasmap');
     const statblockData = statblockPath ? await this.extractStatblockData(statblockPath, true) : null;
 
@@ -376,7 +377,8 @@ export class TokenStatblockLinkService extends EventEmitter {
           token.statblockPath = statblockPath;
 
           if (statblockData) {
-            token.name = statblockData.name;
+            const name = statblockLinkName(token, names, mapPath);
+            if (name !== undefined) token.name = name;
             // As on an open map: what the statblock supplies starts anew, the rest stays
             setOrDelete(token, 'resources', nonEmpty({ ...token.resources, ...startingResources(statblockData.record, definitions, statblockData.meanings) }));
             setOrDelete(token, 'difficulty', statblockData.difficulty);
@@ -416,7 +418,6 @@ export class TokenStatblockLinkService extends EventEmitter {
    * another comes without it: with `wholeOnly` such a statblock gives no data.
    */
   private async extractStatblockData(statblockPath: string, wholeOnly = false): Promise<{
-    name: string;
     difficulty?: string;
     /** The statblock's fields as the resolver gives them, with the note's frontmatter laid over them. */
     record: Record<string, unknown>;
@@ -428,11 +429,8 @@ export class TokenStatblockLinkService extends EventEmitter {
     const read = await readStatblockRecord(this.app, statblockPath, wholeOnly);
     if (!read) return null;
     const { record, meanings, emptyFields } = read;
-    const displayKey = meanings['display-name'];
     const difficulty = difficultyLabel(record, meanings);
     return {
-      // The name the statblock goes by on its card (`statblockDisplayName`); `name` stays its identity
-      name: frontmatterLabel(displayKey === undefined ? undefined : record[displayKey]) ?? frontmatterLabel(record.name) ?? t('link.unknown'),
       ...(difficulty !== undefined && { difficulty }),
       record,
       meanings,

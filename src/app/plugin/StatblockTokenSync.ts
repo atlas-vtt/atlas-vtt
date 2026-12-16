@@ -8,7 +8,7 @@ import {
 } from '../resources/statblockResourceSync';
 import { runUntracked } from '../stores/history';
 import type { TokenStatblockLinkService, LinkChangeEvent } from '../services/TokenStatblockLinkService';
-import { buildStatblockLinkUpdates } from '../pixi/token-renderer/statblockFrontmatter';
+import { buildStatblockLinkUpdates, statblockLinkName, statblockOnlyNames, type LinkNames } from '../pixi/token-renderer/statblockFrontmatter';
 import { applyLinkChange, syncLinkedTokens } from '../pixi/token-renderer/statblockTokenSync';
 import { runInBackground } from '../utils/backgroundTask';
 import { statblockTokenAppearance } from './statblockTokenAppearance';
@@ -141,19 +141,19 @@ export class StatblockTokenSync {
         ? await this.tokenStatblockLinkService.readStatblockRecord(event.statblockPath)
         : null;
       if (this.destroyed) return;
-      applyLinkChange(this.store, event, (token, statblockPath) => statblock && this.statblockLinkUpdates(token, statblockPath, statblock));
+      applyLinkChange(this.store, event, (token, statblockPath) => statblock && this.statblockLinkUpdates(token, statblockPath, statblock, event.names ?? statblockOnlyNames(statblock)));
     } catch (error) {
       console.error('[StatblockTokenSync] Failed to apply a statblock link change:', error);
     }
   }
 
-  private statblockLinkUpdates(token: TokenEntity, statblockPath: string, statblock: StatblockFields): TokenUpdates {
-    const currentName = token.kind === 'character' ? token.name : undefined;
+  private statblockLinkUpdates(token: TokenEntity, statblockPath: string, statblock: StatblockFields, names: LinkNames): TokenUpdates {
+    const name = statblockLinkName({ ...token, name: token.kind === 'character' ? token.name : undefined }, names, this.store.getState().mapPath);
     return {
       statblockPath,
       // Maxima set by hand belonged to the previous statblock.
       overriddenMax: undefined,
-      ...buildStatblockLinkUpdates(statblock, currentName, this.resourceDefsProvider(), token.resources),
+      ...buildStatblockLinkUpdates(statblock, name, this.resourceDefsProvider(), token.resources),
     };
   }
 }

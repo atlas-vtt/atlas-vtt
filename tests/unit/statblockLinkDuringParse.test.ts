@@ -81,7 +81,8 @@ async function setup(statblock: Statblock): Promise<Linking> {
 
   const assets = AssetService.getInstance(vault.app);
   await assets.initialize();
-  await assets.addTokenAsset({ name: 'Goblin', imagePath: image, tags: [], collection: 'Default' });
+  // The library token the placed token was placed from, whose name it still has: a link names it anew.
+  await assets.addTokenAsset({ name: 'Old name', imagePath: image, tags: [], collection: 'Default' });
   return {
     vault,
     service: TokenStatblockLinkService.getInstance(vault.app),
