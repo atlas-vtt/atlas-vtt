@@ -266,7 +266,7 @@ export const am = {
   'am.delete.sceneMaps': { one: 'The scene’s map file and snapshots go with it.', other: 'The map files and snapshots of the {count} scenes go with them.' },
   'am.impact.encounters': { one: 'Used in {count} encounter: {names}. The token will be removed from it.', other: 'Used in {count} encounters: {names}. The token will be removed from them.' },
   'am.impact.emptied': '{names} would be left empty and will be deleted too.',
-  'am.impact.maps': { one: 'Placed on {count} map: {names}. Those tokens will be removed from the map.', other: 'Placed on {count} maps: {names}. Those tokens will be removed from the map.' },
+  'am.impact.maps': { one: 'Placed on {count} map: {names}. Those tokens will be removed from the map.', other: 'Placed on {count} maps: {names}. Those tokens will be removed from the maps.' },
   'am.impact.more': '{names} and {count} more',
   'am.manage.mapTags': 'Map tags',
   'am.manage.characterTags': 'Token tags',

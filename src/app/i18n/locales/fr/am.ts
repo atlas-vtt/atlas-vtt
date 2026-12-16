@@ -266,7 +266,7 @@ export const am: Translation = {
   'am.delete.sceneMaps': { one: 'Le fichier de carte et les instantanés de la scène partent avec elle.', other: 'Les fichiers de carte et les instantanés des {count} scènes partent avec elles.' },
   'am.impact.encounters': { one: 'Utilisé dans {count} rencontre : {names}. Le jeton en sera retiré.', other: 'Utilisé dans {count} rencontres : {names}. Le jeton en sera retiré.' },
   'am.impact.emptied': '{names} serait vide et sera aussi supprimé.',
-  'am.impact.maps': { one: 'Placé sur {count} carte : {names}. Ces jetons seront retirés de la carte.', other: 'Placé sur {count} cartes : {names}. Ces jetons seront retirés de la carte.' },
+  'am.impact.maps': { one: 'Placé sur {count} carte : {names}. Ces jetons seront retirés de la carte.', other: 'Placé sur {count} cartes : {names}. Ces jetons seront retirés des cartes.' },
   'am.impact.more': '{names} et {count} de plus',
   'am.manage.mapTags': 'Étiquettes des cartes',
   'am.manage.characterTags': 'Étiquettes des jetons',
