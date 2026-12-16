@@ -25,21 +25,27 @@ vi.mock('../../src/app/encounters/encounterThumbnail', () => ({
 
 /**
  * A GM's hand edit left an entry in an encounter's record file that is no token reference (a
- * `null`). The encounter shows with the entries that can be read, and nothing else breaks.
+ * `null`), and one that names only its art. The encounter shows with every entry that can place a
+ * token, and nothing else breaks.
  */
 
 const COLLECTION = AssetService.defaultCollectionId();
 const GOBLIN = 'atlas-vtt/assets/goblin.webp';
 const WOLF = 'atlas-vtt/assets/wolf.webp';
+const BAT = 'atlas-vtt/assets/bat.webp';
+const CACHE = 'atlas-vtt/.atlas-data/assets-metadata.json';
 
 let vault: InMemoryApp;
+/** The vault's files as the GM left them, before Atlas started on them. */
+let edited: Record<string, string>;
+let warn: ReturnType<typeof vi.spyOn>;
 let assets: AssetService;
 let camp: EncounterAsset;
 let campFile: string;
 
-async function start(): Promise<void> {
+async function start(on: InMemoryApp = vault): Promise<void> {
   AssetService.resetInstance();
-  assets = AssetService.getInstance(vault.app);
+  assets = AssetService.getInstance(on.app);
   await assets.initialize();
 }
 
@@ -48,7 +54,8 @@ const ref = (asset: Asset): EncounterAsset['tokens'][number] => ({ id: asset.id,
 
 beforeEach(async () => {
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
-  vault = createInMemoryApp({ files: { [GOBLIN]: 'GOBLIN', [WOLF]: 'WOLF' } });
+  warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  vault = createInMemoryApp({ files: { [GOBLIN]: 'GOBLIN', [WOLF]: 'WOLF', [BAT]: 'BAT' } });
   vault.app.workspace.revealLeaf = vi.fn(async () => undefined);
   ui.app = vault.app;
   await start();
@@ -57,12 +64,16 @@ beforeEach(async () => {
   camp = (await storeEncounter(vault.app, assets, COLLECTION, [ref(goblin), ref(wolf)], 'Camp'))!;
   await storeEncounter(vault.app, assets, COLLECTION, [ref(wolf)], 'Den');
   campFile = [...vault.files.keys()].find((path) => path.endsWith(`/${camp.id}.json`))!;
-  // The GM puts `null` before the first reference by hand, with Obsidian closed.
+  // With Obsidian closed, the GM puts `null` before the first reference and the bat's art between the two.
   const file = JSON.parse(vault.files.get(campFile)!) as { tokens: unknown[] };
-  file.tokens = [null, ...file.tokens];
+  file.tokens = [null, file.tokens[0], { imagePath: BAT }, file.tokens[1]];
   await vault.app.vault.adapter.write(campFile, JSON.stringify(file, null, 2));
+  edited = Object.fromEntries(vault.files);
+  warn.mockClear();
   await start();
 });
+
+const artOf = (entries: ReadonlyArray<{ imagePath: string }>): string[] => entries.map((entry) => entry.imagePath);
 
 /** The cards of the Encounters tab, once loaded. */
 async function encounterCards(): Promise<EncounterCard[]> {
@@ -74,14 +85,43 @@ async function encounterCards(): Promise<EncounterCard[]> {
 
 const campCard = async (): Promise<EncounterCard> => (await encounterCards()).find((card) => card.id === camp.id)!;
 
-it('lists every encounter of the tab, the damaged one with the references it holds', async () => {
+it('lists every encounter of the tab, the damaged one with every entry that can place a token', async () => {
   const cards = await encounterCards();
 
-  expect(cards.map((card) => [card.name, card.tokens.map((entry) => entry.name)]).sort()).toEqual([['Camp', ['Goblin', 'Wolf']], ['Den', ['Wolf']]]);
+  expect(cards.map((card) => [card.name, artOf(card.tokens)]).sort()).toEqual([['Camp', [GOBLIN, BAT, WOLF]], ['Den', [WOLF]]]);
+});
+
+it('names the file once in the console for the entry it leaves out', async () => {
+  const naming = warn.mock.calls.filter((call) => call.some((part) => String(part).includes(campFile)));
+
+  expect(naming).toHaveLength(1);
+});
+
+it('holds after a start, on this device and on one without a cache, every entry that can place a token, in its order, written the same', async () => {
+  const here = vault.files.get(campFile)!;
+  const second = createInMemoryApp({ files: Object.fromEntries(Object.entries(edited).filter(([path]) => !path.includes('/.atlas-data/'))) });
+  await start(second);
+
+  const written = JSON.parse(here) as { tokens: Array<{ imagePath: string }> };
+  expect(artOf(written.tokens)).toEqual([GOBLIN, BAT, WOLF]);
+  expect(second.files.get(campFile)).toBe(here);
+});
+
+it('shows a file without a record, as an older version wrote it, with every entry that can place a token, also on a device without a cache', async () => {
+  const { [RECORD_KEY]: _record, ...payload } = JSON.parse(edited[campFile]!) as Record<string, unknown>;
+  await vault.app.vault.adapter.write(campFile, JSON.stringify(payload, null, 2));
+  const second = createInMemoryApp({ files: Object.fromEntries([...vault.files].filter(([path]) => !path.includes('/.atlas-data/'))) });
+  await start();
+
+  expect(artOf((await campCard()).tokens)).toEqual([GOBLIN, BAT, WOLF]);
+
+  ui.app = second.app;
+  await start(second);
+
+  expect(artOf((await campCard()).tokens)).toEqual([GOBLIN, BAT, WOLF]);
 });
 
 it('shows it with the references it holds in a vault an older version took the file in already', async () => {
-  const CACHE = 'atlas-vtt/.atlas-data/assets-metadata.json';
   const cache = JSON.parse(vault.files.get(CACHE)!) as { assets: Record<string, { tokens: unknown[]; data: { tokens: unknown[] } }> };
   const cached = cache.assets[camp.id]!;
   cached.tokens = [null, ...cached.tokens];
@@ -91,41 +131,33 @@ it('shows it with the references it holds in a vault an older version took the f
 
   const card = await campCard();
 
-  expect(card.tokens.map((entry) => entry.name)).toEqual(['Goblin', 'Wolf']);
+  expect(artOf(card.tokens)).toEqual([GOBLIN, BAT, WOLF]);
 });
 
-it('leaves the file as the GM left it until the GM changes the encounter', async () => {
-  const edited = vault.files.get(campFile);
-
-  await encounterCards();
-
-  expect(vault.files.get(campFile)).toBe(edited);
-});
-
-it('opens it in the builder with its references, and saving it there puts the file right', async () => {
+it('opens it in the builder with its references, and saving it there keeps them', async () => {
   const card = await campCard();
   const { result } = renderHook(() => useEncounterDraft(vault.app, assets, COLLECTION, card, { all: [], loading: false }));
-  await waitFor(() => expect(result.current.picks.map((pick) => pick.token.name)).toEqual(['Goblin', 'Wolf']));
+  await waitFor(() => expect(result.current.picks.map((pick) => pick.token.imagePath)).toEqual([GOBLIN, BAT, WOLF]));
 
   await act(async () => {
     expect(await result.current.save()).toBe(true);
   });
 
-  const file = JSON.parse(vault.files.get(campFile)!) as { tokens: Array<{ name: string } | null>; [RECORD_KEY]: unknown };
-  expect(file.tokens.map((entry) => entry?.name ?? null)).toEqual(['Goblin', 'Wolf']);
+  const file = JSON.parse(vault.files.get(campFile)!) as { tokens: Array<{ imagePath: string }> };
+  expect(artOf(file.tokens)).toEqual([GOBLIN, BAT, WOLF]);
 });
 
 it('places the tokens it holds on a map', async () => {
-  const spawned: Array<{ name?: string }> = [];
+  const spawned: Array<{ imagePath?: string }> = [];
   const view = {
     leaf: {},
     serviceManager: { getRendererService: () => ({ getViewport: () => ({ screenWidth: 800, screenHeight: 600, toWorld: (p: unknown) => p, scale: { x: 1 } }), getGridSystem: () => null, getRenderer: () => null }) },
-    getStore: () => ({ getState: () => ({ mapPath: 'Maps/Cave.atlasmap', isMapLoading: false, setSelection: () => undefined, addTokens: (tokens: Array<{ name?: string }>) => tokens.map((data) => `tok_${spawned.push(data)}`) }) }),
+    getStore: () => ({ getState: () => ({ mapPath: 'Maps/Cave.atlasmap', isMapLoading: false, setSelection: () => undefined, addTokens: (tokens: Array<{ imagePath?: string }>) => tokens.map((data) => `tok_${spawned.push(data)}`) }) }),
   } as unknown as AtlasView;
 
   await spawnEncounterTokens({ app: vault.app, view, assetService: assets, random: Math.random }, await campCard());
 
-  expect(spawned.map((placed) => placed.name)).toEqual(['Goblin', 'Wolf']);
+  expect(spawned.map((placed) => placed.imagePath)).toEqual([GOBLIN, BAT, WOLF]);
 });
 
 it('draws its thumbnail from the tokens it holds', async () => {
@@ -133,12 +165,12 @@ it('draws its thumbnail from the tokens it holds', async () => {
 
   const record = await assets.getAssetById(camp.id);
   const thumbnail = encounterThumbnailPath(record?.type === 'encounter' ? record.thumbnailUrl : undefined);
-  expect(thumbnail && vault.files.get(thumbnail)).toBe(`${GOBLIN} ${WOLF}`);
+  expect(thumbnail && vault.files.get(thumbnail)).toBe(`${GOBLIN} ${BAT} ${WOLF}`);
 });
 
 it('exports its collection with the art of the tokens it holds', async () => {
   const preview = await prepareCollectionExport(vault.app, assets, COLLECTION);
 
-  expect(preview.files.map((file) => file.vaultPath)).toEqual(expect.arrayContaining([GOBLIN, WOLF]));
+  expect(preview.files.map((file) => file.vaultPath)).toEqual(expect.arrayContaining([GOBLIN, BAT, WOLF]));
   expect(preview.assets.map((asset) => asset.name)).toEqual(expect.arrayContaining(['Camp', 'Den']));
 });
