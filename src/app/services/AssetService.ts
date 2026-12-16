@@ -447,7 +447,13 @@ export class AssetService {
     }
     if (!this.metadata || this.automaticDepth > 0) return;
     this.library.markDerived(this.metadata, before);
-    if (changed || this.saveCount !== savesBefore || this.library.awaitsFirstWrite) await this.saveMetadata();
+    if (!changed && this.saveCount === savesBefore && !this.library.owesWrite) return;
+    try {
+      await this.saveMetadata();
+    } catch (error) {
+      this.library.tellUnwritten(error);
+      throw error;
+    }
   }
 
   /**

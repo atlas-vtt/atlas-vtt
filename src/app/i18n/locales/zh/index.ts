@@ -199,6 +199,7 @@ export const zh: Translation = mergeTranslations(
     'index.unreadable': 'Atlas VTT 无法读取素材索引（{path}），因此没有改动它。请重启 Obsidian 再试。',
     'index.rebuilding': 'Atlas VTT 无法读取素材索引，正在根据合集文件重建。无法读取的文件已保留为 {path}。',
     'index.folderMoved': 'Atlas 文件夹已移到「{path}」。Atlas 只在仓库顶层的「{folder}」中查找素材库：把文件夹移回那里，你的地图、场景和指示物就都回来了。',
+    'index.filesUnsaved': 'Atlas 无法更新仓库中的 {path}，稍后会再试。在此之前，你的其他设备收不到这项更改。',
   },
   link,
   mapPreview,

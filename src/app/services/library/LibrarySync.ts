@@ -12,6 +12,9 @@ import { collectionFilePath, LEGACY_INDEX_FILE, recordFilePath } from './library
 import { trashVaultItem } from '../../utils/trashVaultItem';
 import { RECORD_FORMAT, serializeRecord } from './recordFile';
 import { isRecoveredId } from '../vault-sync/recoveredIds';
+import { LibraryFilesError } from './saveFailures';
+import { showNotice } from '../../ui/notice';
+import { t } from '../../i18n';
 
 /** Local-storage key recording that this device keeps its library in vault files. Per device on purpose: every device migrates its own index. */
 const MIGRATED_KEY = 'atlas-vtt:library-files';
@@ -29,7 +32,10 @@ export class LibrarySync {
   private memo = new LibraryFileMemo();
   /** Whether the files have been read once; until then nothing is written, so no file is written from an index older than the vault. */
   private filesRead = false;
+  /** Whether the last save wrote every library file it owed. */
   private filesWritten = false;
+  /** Whether the GM was told that a save Atlas made by itself could not write library files; once until a save writes them all. */
+  private toldUnwritten = false;
   /** When this device first saw each file that looks like a copy and is not taken in yet. */
   private readonly copySince = new Map<string, number>();
 
@@ -53,9 +59,19 @@ export class LibrarySync {
     return this.app.loadLocalStorage(MIGRATED_KEY) === true;
   }
 
-  /** Whether the files were read but not yet written this session: the first write brings them in line with the index (on the first start, it migrates). */
-  get awaitsFirstWrite(): boolean {
+  /**
+   * Whether the files were read and no save since wrote all it owed: the first write brings them in line
+   * with the index (on the first start, it migrates), and a file a save could not write waits for the next.
+   */
+  get owesWrite(): boolean {
     return this.filesRead && !this.filesWritten;
+  }
+
+  /** Tells the GM that a save Atlas made by itself could not write library files, once until a save writes them all. */
+  tellUnwritten(error: unknown): void {
+    if (!(error instanceof LibraryFilesError) || this.toldUnwritten) return;
+    this.toldUnwritten = true;
+    showNotice(t('index.filesUnsaved', { path: error.paths[0] ?? '' }), 0);
   }
 
   /** Reads the library files that changed and takes them into `metadata`. */
@@ -118,8 +134,10 @@ export class LibrarySync {
    */
   async persist(snapshot: IndexSnapshot, writeCache: (state: LibraryState) => Promise<void>, kind: SaveKind): Promise<void> {
     if (!this.filesRead) return writeCache(this.state);
+    this.filesWritten = false;
     await this.writer.write(this.memo.files(snapshot), writeCache, kind);
     this.filesWritten = true;
+    this.toldUnwritten = false;
     if (this.migrated) return;
     this.app.saveLocalStorage(MIGRATED_KEY, true);
     await this.retireLegacyIndex();
