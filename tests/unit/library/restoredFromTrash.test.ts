@@ -94,3 +94,28 @@ describe('a file a save took away', () => {
     expect(await restarted.getAssetById(goblin.id)).toMatchObject({ name: 'Goblin', collection: 'Fen' });
   });
 });
+
+describe('a file a save could not take away', () => {
+  it('stays named by the cache, so the next start takes it away instead of taking it in', async () => {
+    // A token made of an encounter's thumbnail is no token: the vault check drops it, and its record file goes.
+    const THUMBNAIL = 'atlas-vtt/assets/encounter-thumbnails/raid.png';
+    vault.files.set(THUMBNAIL, 'RAID');
+    const raid = await assets.addTokenAsset({ name: 'Raid', imagePath: THUMBNAIL, collection: AssetService.defaultCollectionId(), tags: [] });
+    const record = recordFilePath(raid)!;
+    const trash = vault.app.fileManager.trashFile.bind(vault.app.fileManager);
+    vault.app.fileManager.trashFile = vi.fn(async (file) => {
+      if (file.path === record) throw new Error(`EBUSY: resource busy, rename '${record}'`);
+      await trash(file);
+    });
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    await expect(assets.reconcileWithVault()).rejects.toThrow('library file');
+    expect(knownButGone()).toEqual([]);
+    expect(Object.keys((JSON.parse(vault.files.get(CACHE)!) as { libraryState: { files: Record<string, unknown> } }).libraryState.files)).toContain(record);
+
+    vault.app.fileManager.trashFile = vi.fn(trash);
+    const restarted = await restart();
+    expect(vault.files.has(record)).toBe(false);
+    expect(await restarted.getAssetById(raid.id)).toBeNull();
+  });
+});

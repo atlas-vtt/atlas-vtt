@@ -26,8 +26,9 @@ import { LibrarySync } from './library/LibrarySync';
 import type { LibraryMergeResult } from './library/mergeLibraryChanges';
 import { LEGACY_INDEX_FILE, LIBRARY_FILE, recordFilePath } from './library/libraryPaths';
 import { isKnownAssetType, isPayloadUnread, serializeRecord } from './library/recordFile';
-import { assetKey, emptyLibraryState, libraryClock, parseLibraryState } from './library/libraryState';
+import { assetKey, emptyLibraryState, libraryClock, parseLibraryState, type LibraryState } from './library/libraryState';
 import { indexText, snapshotIndex } from './library/indexSnapshot';
+import type { SaveKind } from './library/libraryWriter';
 import { showNotice } from '../ui/notice';
 import { workSlices } from '../utils/workSlices';
 import type { DeleteOptions, DoneDelete } from './assetDelete';
@@ -557,7 +558,7 @@ export class AssetService {
    * order they were made, each with the index as it is when its turn comes, so
    * a save waiting behind a read of the files never writes what the read replaced.
    */
-  private saveMetadata(undoing = false): Promise<void> {
+  private saveMetadata(kind: SaveKind = 'save'): Promise<void> {
     if (!this.metadata) return Promise.resolve();
     const persistFiles = this.automaticDepth === 0;
     this.saveCount++;
@@ -566,13 +567,13 @@ export class AssetService {
       const snapshot = snapshotIndex(this.metadata);
       // The cache follows even when a library file failed, so this device keeps what the files will get on the next save.
       // It lies in the library's folder: while that is away, writing it would put a folder in the way of its return.
-      const writeCache = async (): Promise<void> => {
+      const writeCache = async (bookkeeping: LibraryState): Promise<void> => {
         if (this.libraryAway && !this.app.vault.getFolderByPath(COLLECTIONS_DIR)) return;
         this.cacheWriteFailed = true;
-        await this.writeMetadataFile(indexText(snapshot, LIBRARY_STATE_KEY, JSON.stringify(this.library.bookkeeping)));
+        await this.writeMetadataFile(indexText(snapshot, LIBRARY_STATE_KEY, JSON.stringify(bookkeeping)));
         this.cacheWriteFailed = false;
       };
-      await (persistFiles ? this.library.persist(snapshot, writeCache, undoing) : writeCache());
+      await (persistFiles ? this.library.persist(snapshot, writeCache, kind) : writeCache(this.library.bookkeeping));
     });
   }
 
@@ -585,7 +586,7 @@ export class AssetService {
     const cacheFailed = this.cacheWriteFailed;
     this.metadata = previous;
     try {
-      await this.saveMetadata(true);
+      await this.saveMetadata('undo');
     } catch (error) {
       // A cache the failed save could not write either is still the one before it: that save's error says so.
       if (!(cacheFailed && this.cacheWriteFailed)) console.error('[AssetService] Could not put the library files back after a failed save:', error);

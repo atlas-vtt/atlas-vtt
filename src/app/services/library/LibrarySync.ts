@@ -4,7 +4,7 @@ import { LibraryFileMemo } from './libraryFiles';
 import type { IndexSnapshot } from './indexSnapshot';
 import { readLibraryChanges } from './libraryReader';
 import { mergeLibraryChanges, type LibraryMergeResult } from './mergeLibraryChanges';
-import { LibraryWriter } from './libraryWriter';
+import { LibraryWriter, type SaveKind } from './libraryWriter';
 import { LIBRARY_FILE_FORMAT } from './collectionFile';
 import { assetKey, collectionIdentity, COPY_SETTLE_MS, emptyLibraryState, libraryClock, type LibraryState } from './libraryState';
 import { hashText } from '../../utils/hashing';
@@ -114,11 +114,11 @@ export class LibrarySync {
 
   /**
    * Writes what changed to the library files, once they have been read, and the cache with them
-   * (`LibraryWriter.write`); `undoing` when it puts back a save that failed. The first full write migrates this device.
+   * (`LibraryWriter.write`). The first full write migrates this device.
    */
-  async persist(snapshot: IndexSnapshot, writeCache: () => Promise<void>, undoing: boolean): Promise<void> {
-    if (!this.filesRead) return writeCache();
-    await this.writer.write(this.memo.files(snapshot), writeCache, undoing);
+  async persist(snapshot: IndexSnapshot, writeCache: (state: LibraryState) => Promise<void>, kind: SaveKind): Promise<void> {
+    if (!this.filesRead) return writeCache(this.state);
+    await this.writer.write(this.memo.files(snapshot), writeCache, kind);
     this.filesWritten = true;
     if (this.migrated) return;
     this.app.saveLocalStorage(MIGRATED_KEY, true);
