@@ -93,14 +93,11 @@ export class MapService {
       }
       
       const storeState = this.store.getState();
-      
-      // Temporarily disable persistence for THIS store only to prevent saving empty state to the map file
-      storeState.setPersistenceEnabled(false);
-      
-      // Flush any pending saves for the CURRENT/OLD map before switching
-      // This prevents the debounced save from writing cleared state to the old file
+
+      // The previous map's pending saves reach its file. It is saved until the store stops
+      // holding it below: a change that arrives meanwhile (a delete stripping its tokens)
+      // sees a loaded map and must reach the file, or it is lost with the cleared store.
       try {
-        // Force immediate save of current state to the old map file
         await this.store.flushStorage();
       } catch (flushError) {
         console.warn('[MapService] Could not flush pending saves:', flushError);
@@ -109,6 +106,7 @@ export class MapService {
 
       // From here the store no longer holds the previous map. Until this load has
       // finished it holds no loaded map at all, so nothing it contains is saved.
+      storeState.setPersistenceEnabled(false);
       storeState.setMapLoaded(false);
       this.currentMapFilePath = filePath;
       storeState.setMapPath(filePath);
