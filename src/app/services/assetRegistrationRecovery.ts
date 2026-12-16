@@ -2,13 +2,16 @@ import type { App } from 'obsidian';
 import { isAssetMetadata } from './assetMetadataGuards';
 import type { Asset, AssetMetadata, MapAsset, TokenAsset } from './AssetService';
 import { getDataFilePath } from '../utils/dataFileMigration';
-import { recordFilePath } from './vault-sync/assetFiles';
 import { t } from '../i18n';
 
 export class AssetRegistrationUncertainError extends Error {
-  constructor() {
+  /** The records whose registration is in doubt. */
+  readonly records: readonly (TokenAsset | MapAsset)[];
+
+  constructor(records: readonly (TokenAsset | MapAsset)[] = []) {
     super(t('recovery.uncertain'));
     this.name = 'AssetRegistrationUncertainError';
+    this.records = records;
   }
 }
 
@@ -19,7 +22,7 @@ export function isCheckableBatch(assets: readonly Asset[]): assets is readonly (
 }
 
 /** The records of the cache on disk, or null where Atlas has written none; throws while it cannot be read. */
-async function cachedRecords(app: App): Promise<AssetMetadata['assets'] | null> {
+export async function cachedRecords(app: App): Promise<AssetMetadata['assets'] | null> {
   const primary = getDataFilePath('atlas-vtt/assets-metadata.json');
   const path = await app.vault.adapter.exists(primary) ? primary : 'atlas-vtt/assets-metadata.json';
   if (!await app.vault.adapter.exists(path)) return null;
@@ -28,7 +31,8 @@ async function cachedRecords(app: App): Promise<AssetMetadata['assets'] | null> 
   return data.assets;
 }
 
-function holds(records: AssetMetadata['assets'], asset: TokenAsset | MapAsset): boolean {
+/** Whether the cache's `records` name `asset` as it is. */
+export function holds(records: AssetMetadata['assets'], asset: TokenAsset | MapAsset): boolean {
   const saved = records[asset.id];
   if (asset.type === 'map') return saved?.type === 'map' && saved.mapFilePath === asset.mapFilePath;
   return saved?.type === 'token' && saved.imagePath === asset.imagePath && saved.statblockPath === asset.statblockPath;
@@ -44,16 +48,7 @@ export async function wasRegistrationSaved(app: App, assets: readonly (TokenAsse
     const records = await cachedRecords(app);
     return records !== null && assets.every((asset) => holds(records, asset));
   } catch {
-    throw new AssetRegistrationUncertainError();
+    throw new AssetRegistrationUncertainError(assets);
   }
 }
 
-/**
- * The registered assets Atlas started again would find: those whose record file is in the vault, and those the
- * cache on disk names as they are. While the cache cannot be read, only the former.
- */
-export async function storedRegistrations(app: App, assets: readonly (TokenAsset | MapAsset)[]): Promise<ReadonlySet<TokenAsset | MapAsset>> {
-  const filed = await Promise.all(assets.map((asset) => app.vault.adapter.exists(recordFilePath(asset))));
-  const records = filed.every(Boolean) ? null : await cachedRecords(app).catch(() => null);
-  return new Set(assets.filter((asset, i) => filed[i] || (records !== null && holds(records, asset))));
-}

@@ -1,4 +1,5 @@
 import type { ProcessedImage } from '../../../../imageProcessing/imageProcessing';
+import type { MapAsset, TokenAsset } from '../../../../services/AssetService';
 import type { CreatorMode, TokenPreview } from './types';
 
 /**
@@ -24,11 +25,13 @@ export interface CreatorDraft {
 export interface UnsettledPreview {
   id: string;
   art: string;
+  /** The record that save tried to register. */
+  record?: TokenAsset | MapAsset;
 }
 
 /**
- * Where an unsettled preview stands: a record names its art and is on disk (`stored`), no record names its art
- * (`unregistered`), or a record names it that only memory holds, or the library cannot be read (`unknown`).
+ * Where an unsettled preview stands: a record names its art and is on disk (`stored`), neither memory nor disk holds
+ * a record of its art (`unregistered`), or the two disagree or cannot be read (`unknown`).
  */
 export type DraftStanding = 'stored' | 'unregistered' | 'unknown';
 

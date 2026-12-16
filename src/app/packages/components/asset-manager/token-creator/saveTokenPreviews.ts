@@ -15,6 +15,7 @@ import type { ProcessedImage } from '../../../../imageProcessing/imageProcessing
 import type { SavedToken } from './tokenStatblocks';
 import { prebuildMosaicCanvasAt } from '../../../../pixi/mosaicCanvas/prebuildMosaicCanvas';
 import { showNotice } from '../../../../ui/notice';
+import { primaryPath } from '../../../../services/vault-sync/assetFiles';
 
 export interface SaveTokenPreviewsOptions extends SaveImageContext {
   app: App;
@@ -97,7 +98,10 @@ async function savePreviews(options: SaveTokenPreviewsOptions): Promise<number> 
       await batch.register((previews) => assetService.addAssets(previews.map(w => w.asset)));
     } catch (error) {
       if (error instanceof AssetRegistrationUncertainError) {
-        options.onUnsettled?.(written.map(({ id, art }) => ({ id, art })));
+        options.onUnsettled?.(written.map(({ id, art }) => {
+          const record = error.records.find(tried => primaryPath(tried) === art);
+          return { id, art, ...(record && { record }) };
+        }));
         throw error;
       }
       showNotice(t(`creator.${mode}.saveFailedCount`, { count: written.length, error: error instanceof Error ? error.message : t('creator.indexWriteFailed') }));
