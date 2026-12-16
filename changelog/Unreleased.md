@@ -28,3 +28,8 @@
 - After a save Atlas could not confirm, the creator keeps those tokens and says why until it can tell whether they were saved, so pressing Create again cannot add them twice.
 - A save that stored nothing no longer shows a tick in the creator, or says it saved 0 of 1.
 - A creator reopened while a save is still finishing shows placeholders until it knows which images are left, and never lists ones already saved.
+- A collection folder copied in your file manager comes into the library whole: its encounters keep their names, tags and pictures and use the copy's own tokens, so deleting the original collection or one of its tokens no longer empties them, and its scenes keep their snapshots.
+- A delete whose save fails no longer leaves copies of library files in the system trash.
+- Deleting a collection also takes off your maps the tokens that were moved into it while the confirmation was open.
+- When Atlas cannot save a library file to your vault, it tells you once and keeps trying.
+- A map import that fails no longer leaves its collection looking changed to sync tools.
