@@ -487,6 +487,22 @@ describe('an import that fails half way', () => {
     expect(b.vault.files.get([...b.vault.files.keys()].find((path) => path.endsWith('assets-metadata.json'))!)).toBe(index);
   });
 
+  it('writes no file of the vault again when the asset index cannot be saved, so a sync tool sees no change', async () => {
+    const b = await bench();
+    // The cache lies in a hidden folder, out of the vault's sight: a save that comes owed after a failure may write it.
+    const writes = (): Map<string, number> => new Map(filesOf(b).flatMap((path) => {
+      const file = b.vault.app.vault.getFileByPath(path);
+      return file ? [[path, file.stat.mtime] as const] : [];
+    }));
+    const before = writes();
+    // The import runs a while after the collection was made, as it does for a GM.
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 60_000);
+
+    await failingAt(b, /assets-metadata\.json$/, 'adapter');
+
+    expect(writes()).toEqual(before);
+  });
+
   it('leaves the vault ready for the same import to succeed afterwards', async () => {
     const b = await bench();
 
