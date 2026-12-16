@@ -66,6 +66,35 @@ describe('the previews of a creator that closes', () => {
     expect(again.result.current.previews[0]).toMatchObject({ isOptimizing: false, previewUrl: expect.stringMatching(/^blob:/) });
   });
 
+  /** A creator holding three converted images, and the call its save makes once it stored some of them (`onSaved`). */
+  async function creatorWithThree() {
+    const first = renderHook(() => useTokenPreviews('token', true));
+    act(() => first.result.current.addFiles([art('Wolf'), art('Bear'), art('Owl')]));
+    await act(async () => { await vi.advanceTimersByTimeAsync(200); });
+    const [wolf, bear] = first.result.current.previews;
+    return { first, wolf: wolf!.id, bear: bear!.id, stored: first.result.current.removeMany };
+  }
+
+  it('leave out those its save stored after it closed', async () => {
+    const { first, wolf, bear, stored } = await creatorWithThree();
+    first.unmount();
+    stored([wolf, bear]);
+
+    const again = renderHook(() => useTokenPreviews('token', true));
+    expect(again.result.current.previews.map(p => p.name)).toEqual(['Owl']);
+  });
+
+  it('leave the creator opened since when the closed one\'s save stores them', async () => {
+    const { first, wolf, stored } = await creatorWithThree();
+    first.unmount();
+    const again = renderHook(() => useTokenPreviews('token', true));
+    act(() => stored([wolf]));
+
+    expect(again.result.current.previews.map(p => p.name)).toEqual(['Bear', 'Owl']);
+    again.unmount();
+    expect(creatorDraft('token')?.previews.map(p => p.name)).toEqual(['Bear', 'Owl']);
+  });
+
   it('are not kept while a token is edited, and leave a draft of another kind alone', async () => {
     const creating = renderHook(() => useTokenPreviews('map', true));
     act(() => creating.result.current.addFiles([art('Cave')]));
