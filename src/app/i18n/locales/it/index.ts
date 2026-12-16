@@ -137,6 +137,7 @@ export const it: Translation = mergeTranslations(
     'index.unreadable': 'Atlas VTT non ha potuto leggere il suo indice delle risorse ({path}) e lo ha lasciato invariato. Riavvia Obsidian per riprovare.',
     'index.rebuilding': 'Atlas VTT non ha potuto leggere il suo indice delle risorse e lo sta ricostruendo dai file delle tue collezioni. Il file illeggibile è stato conservato come {path}.',
     'index.folderMoved': 'La cartella di Atlas è stata spostata in "{path}". Atlas trova la sua libreria solo in "{folder}" al primo livello del vault: riporta lì la cartella e mappe, scene e token torneranno disponibili.',
+    'index.filesUnsaved': 'Atlas non è riuscito ad aggiornare {path} nel vault e riproverà. Fino ad allora, gli altri tuoi dispositivi non ricevono questa modifica.',
   },
   draw,
   measure,
