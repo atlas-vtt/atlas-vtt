@@ -20,6 +20,8 @@ export interface VaultListing {
   json: ReadonlyMap<string, unknown>;
   /** The paths described by record files the index owns no file of (a copy waiting to settle): the library merge's, never adopted. */
   described?: ReadonlySet<string>;
+  /** The described paths whose record file was written for another collection's folder: a copy's, which no record whose file went may take. */
+  copied?: ReadonlySet<string>;
   /** Assets whose record file this device has read or written; art or a map missing for now does not remove them. */
   recorded?: ReadonlySet<string>;
 }
@@ -76,9 +78,12 @@ export function reconcileIndex(metadata: AssetMetadata, listing: VaultListing, n
   const folders = followCollectionFolders(metadata, collectionFolders, files, now);
   let changed = folders.moves.length > 0 || folders.added.length > 0;
 
+  const owned = indexedPaths(metadata);
+  // What a copy's record file describes is no other record's to take. A record file written for the folder it lies
+  // in may be the file of a record here whose paths went elsewhere (its folder renamed on another device): it follows it.
+  for (const path of listing.copied ?? []) owned.add(path);
   // A listing without any file or collection folder is not trusted to remove anything:
   // the default collection's folder always exists, so the vault is not listed yet.
-  const owned = indexedPaths(metadata);
   const relinked = files.size > 0 ? relinkAssets(metadata, files, deleted, owned, ops, listing.recorded) : { changed: false, fileMoves: [] };
   changed = relinked.changed || changed;
   if (collectionFolders.size > 0) changed = forgetCollectionsWithoutFolder(metadata, collectionFolders, now) || changed;

@@ -2,6 +2,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AssetService, type Asset, type EncounterAsset, type TokenAsset } from '../../../src/app/services/AssetService';
 import { COPY_SETTLE_MS, libraryClock } from '../../../src/app/services/library/libraryState';
+import { transferAssets } from '../../../src/app/services/assetTransfer/assetTransfer';
 import { createInMemoryApp, type InMemoryApp } from '../../mocks/inMemoryVault';
 
 const FEN = 'atlas-vtt/collections/Fen';
@@ -81,5 +82,39 @@ describe('the art of a copied folder that waits to settle', () => {
     await a.assets.reconcileWithVault();
     expect(await tokensIn(a, 'Fen copy')).toEqual([expect.objectContaining({ name: 'Hag', imagePath: `${COPY}/tokens/hag.webp` })]);
     a.assets.cancelScheduledChecks();
+  });
+});
+
+describe('a record file the index lost track of', () => {
+  it("is its own record's: a token moved into a collection whose folder another device renamed meanwhile keeps its art", async () => {
+    const { device: a } = await fenWithHag();
+    await a.assets.createCollection('Hills');
+    await a.app.vault.create(`${HILLS}/tokens/wolf.webp`, 'WOLF');
+    await a.assets.addTokenAsset({ name: 'Wolf', imagePath: `${HILLS}/tokens/wolf.webp`, collection: 'Hills', tags: [] });
+    a.assets.cancelScheduledChecks();
+    const synced = (d: InMemoryApp): Map<string, string> => new Map([...d.files].filter(([path]) => !path.split('/').some((part) => part.startsWith('.'))));
+    const shared = synced(a);
+    AssetService.resetInstance();
+    const vault = createInMemoryApp({ files: Object.fromEntries(shared), folders: ['atlas-vtt/collections'] });
+    const b: Device = { ...vault, assets: AssetService.getInstance(vault.app) };
+    await b.assets.initialize();
+    const [hag] = await tokensIn(b, 'Fen');
+
+    // This device moves the Hag into Hills while the other renames Hills to Moor.
+    await transferAssets(b.app, b.assets, { assetIds: [hag!.id], targetCollectionId: 'Hills', mode: 'move' });
+    await a.assets.renameCollection('Hills', 'Moor');
+    // The sync brings the rename: Moor's files arrive, the files Hills held on both devices go.
+    const deleted = new Set<string>();
+    for (const [path, content] of synced(a)) if (!shared.has(path)) await b.app.vault.adapter.write(path, content);
+    for (const path of shared.keys()) {
+      if (!path.startsWith(`${HILLS}/`) || a.files.has(path)) continue;
+      await b.app.vault.adapter.remove(path);
+      deleted.add(path);
+    }
+    await b.assets.reconcileWithVault(deleted);
+
+    expect(await b.assets.getAssetById(hag!.id)).toMatchObject({ collection: 'Hills', imagePath: `${HILLS}/tokens/hag.webp` });
+    expect(b.files.has(`${HILLS}/tokens/${hag!.id}.json`)).toBe(true);
+    b.assets.cancelScheduledChecks();
   });
 });

@@ -17,7 +17,7 @@ export interface HolderResolution {
 }
 
 /** Whether the file was written for the collection whose folder holds it; a copied folder's files were not. */
-export const atHome = (reading: RecordReading): boolean => reading.writtenFor === null || reading.writtenFor === reading.record.collection;
+export const atHome = (reading: Pick<RecordReading, 'record' | 'writtenFor'>): boolean => reading.writtenFor === null || reading.writtenFor === reading.record.collection;
 
 /** Whether the file is named as Atlas names a record's file, which copies a sync tool makes on a conflict never are. */
 export const hasRecordName = (reading: RecordReading): boolean => baseName(reading.path) === `${reading.record.id}.json`;
