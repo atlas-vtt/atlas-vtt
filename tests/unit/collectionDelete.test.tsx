@@ -197,6 +197,21 @@ it('deletes what the collection holds when the delete runs: a token moved out wh
   expect(await inIndex(bat)).toBe(false);
 });
 
+it('takes a token moved in while the confirmation was open out of the scenes that stay, as it goes', async () => {
+  await token('Bat', BAT, 'Fen');
+  const wolf = await token('Wolf', WOLF, 'Moor');
+  vi.mocked(confirmAction).mockImplementationOnce(async () => {
+    await transferAssets(vault.app, assets, { assetIds: [wolf.id], targetCollectionId: 'Fen', mode: 'move' });
+    return true;
+  });
+
+  await deleteCollections('Fen');
+
+  expect(await inIndex(wolf)).toBe(false);
+  expect(vault.files.has(WOLF)).toBe(false);
+  expect(placedImages(CAVE)).toEqual([]);
+});
+
 it('deletes nothing of a collection that became the default one while the confirmation was open', async () => {
   const wolf = await token('Wolf', WOLF, 'Fen');
   vi.mocked(confirmAction).mockImplementationOnce(async () => {
