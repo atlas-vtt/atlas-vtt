@@ -74,6 +74,17 @@ function setup(libraries: Record<string, WidgetRecord> = {}): Table {
   return { app, sync, open, switchTo, close };
 }
 
+/** Leaves the view's scene for `path` as MapService does, up to where the next scene is loaded and its loading screen still stands. */
+function leaveBehindLoadingScreen(table: Table, viewId: string, store: ViewAtlasStore, path: string): void {
+  const state = store.getState();
+  state.setMapLoading(true);
+  table.sync.leaveScene(viewId);
+  state.setMapLoaded(false);
+  state.setMapPath(path);
+  store.setState({ widgetSettings: { ...state.widgetSettings, widgets: {} } });
+  store.getState().setMapLoaded(true);
+}
+
 const timer = (store: ViewAtlasStore, id = 'torch'): TimerWidget => store.getState().widgetSettings.widgets[id] as TimerWidget;
 const shown = (store: ViewAtlasStore, id = 'torch'): number => timerShownSeconds(timer(store, id), Date.now());
 const start = (store: ViewAtlasStore, id = 'torch'): void => store.getState().setTimerState(id, startedTimer(timer(store, id), Date.now()));
@@ -211,6 +222,32 @@ describe('collection-wide timers', () => {
     pass(MINUTE);
 
     await table.switchTo('map', view, scenePath('other', 'tower'), 5000);
+
+    expect(table.sync.collectionLibrary('campaign').shared).toEqual({ ...sharedTorch, value: 3540 });
+  });
+
+  it('stop at the moment the view left them, though it leaves the next scene again behind its loading screen', async () => {
+    const table = setup({ campaign: { shared: sharedTorch } });
+    const view = await table.open('map', scenePath('campaign', 'cave'));
+    start(view, 'shared');
+    pass(MINUTE);
+
+    leaveBehindLoadingScreen(table, 'map', view, scenePath('other', 'tower'));
+    pass(5000);
+    await table.switchTo('map', view, scenePath('third', 'hall'), 5000);
+
+    expect(table.sync.collectionLibrary('campaign').shared).toEqual({ ...sharedTorch, value: 3540 });
+  });
+
+  it('stop at the moment the view left them, though it closes behind the next scene\'s loading screen', async () => {
+    const table = setup({ campaign: { shared: sharedTorch } });
+    const view = await table.open('map', scenePath('campaign', 'cave'));
+    start(view, 'shared');
+    pass(MINUTE);
+
+    leaveBehindLoadingScreen(table, 'map', view, scenePath('other', 'tower'));
+    pass(5000);
+    table.close('map', view);
 
     expect(table.sync.collectionLibrary('campaign').shared).toEqual({ ...sharedTorch, value: 3540 });
   });
