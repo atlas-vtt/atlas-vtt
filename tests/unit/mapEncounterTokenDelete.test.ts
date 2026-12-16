@@ -171,3 +171,17 @@ it('an encounter saved from the map keeps the name a placement had when its libr
   const stored = await assets.getAssetById(ambush.id);
   expect(stored?.type === 'encounter' ? stored.tokens.map((ref) => [ref.id, ref.name]) : null).toEqual([[goblin.id, 'Grak']]);
 });
+
+it('a token delete passes over an entry of a damaged encounter that is no reference', async () => {
+  const goblin = await token('Goblin', GOBLIN);
+  const wolf = await token('Wolf', WOLF);
+  const refs = [goblin, wolf].map((asset): EncounterTokenRef => ({ id: asset.id, name: asset.name, imagePath: asset.type === 'token' ? asset.imagePath : '', size: 1 }));
+  const damaged: unknown[] = [null, ...refs];
+  const camp = await assets.createEncounter({ name: 'Camp', collection: AssetService.defaultCollectionId(), tags: [], data: {}, tokens: damaged as EncounterTokenRef[] });
+
+  const message = await remove(goblin);
+
+  expect(message).toContain('Used in 1 encounter: “Camp”. The token will be removed from it.');
+  const stored = await assets.getAssetById(camp.id);
+  expect(stored?.type === 'encounter' ? stored.tokens.map((ref) => ref?.id ?? null) : undefined).toEqual([null, wolf.id]);
+});
