@@ -82,3 +82,47 @@ it('names the tokens of an open map as those of a closed map', async () => {
   // Without an id it is the first library token of its art
   expect(tokens[unknown!]).toMatchObject({ name: 'qa still' });
 });
+
+/** What an unlink leaves of a token's name on a closed map and on an open one, both at `path`. */
+async function namesAfterUnlink(vault: CreatureVault, path: string, token: Record<string, unknown>): Promise<{ closed: unknown; open: unknown }> {
+  const placed = { kind: 'character', imagePath: image, x: 0, y: 0, statblockPath: note, ...token };
+  vault.files.set(path, JSON.stringify({ version: 4, state: { version: 4, objects: { tokens: { t1: { ...placed, id: 't1' } } } } }));
+  const links = TokenStatblockLinkService.getInstance(vault.app);
+  let unlinked: LinkChangeEvent | undefined;
+  links.on('link-changed', (event) => { unlinked = event; });
+  const store = createViewAtlasStore(vault.app, 'unlink-test');
+  store.setState({ mapPath: path, mapLoaded: true });
+  const [id] = store.getState().addTokens([placed] as never);
+
+  await links.unlinkToken(image);
+  applyLinkChange(store, unlinked!, () => null);
+
+  const file = JSON.parse(vault.files.get(path)!) as { state: { objects: { tokens: Record<string, { name?: string }> } } };
+  return { closed: file.state.objects.tokens.t1?.name, open: store.getState().objects.tokens[id!]?.name };
+}
+
+it('reads the statblock\'s name as linking does, trimmed, so a name with spaces around it goes back too', async () => {
+  const vault = creatureVault();
+  addNote(vault, note, { statblock: true, name: ' Hazlik ', hp: 40 });
+  const assets = AssetService.getInstance(vault.app);
+  await assets.initialize();
+  const still = await assets.addTokenAsset({ name: 'qa still', imagePath: image, statblockPath: note, tags: [], collection: 'Default' });
+
+  const names = await namesAfterUnlink(vault, mapPath, { assetId: still.id, name: 'Hazlik' });
+
+  expect(names).toEqual({ closed: 'qa still', open: 'qa still' });
+});
+
+it('names a token placed without its library token\'s id after the token of its art in the map\'s own collection first', async () => {
+  const vault = creatureVault();
+  addNote(vault, note, { statblock: true, name: 'Hazlik', hp: 40 });
+  const assets = AssetService.getInstance(vault.app);
+  await assets.initialize();
+  const second = await assets.createCollection('Second');
+  await assets.addTokenAsset({ name: 'qa still', imagePath: image, statblockPath: note, tags: [], collection: 'Default' });
+  await assets.addTokenAsset({ name: 'qa second', imagePath: image, statblockPath: note, tags: [], collection: second.id });
+
+  const names = await namesAfterUnlink(vault, `atlas-vtt/collections/${second.id}/scenes/keep.atlasmap`, { name: 'Hazlik' });
+
+  expect(names).toEqual({ closed: 'qa second', open: 'qa second' });
+});
