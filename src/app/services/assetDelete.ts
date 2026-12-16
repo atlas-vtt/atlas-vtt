@@ -196,7 +196,10 @@ export async function carryOutAssetDelete(app: App, assetService: AssetService, 
  * index lock, not what `plan` saw. A save that fails leaves every one whole.
  */
 export async function carryOutCollectionDelete(app: App, assetService: AssetService, collectionIds: readonly string[], plan: AssetDeletePlan): Promise<void> {
-  redrawThumbnailsOfLeft(app, assetService, await assetService.deleteAssets([], { collections: collectionIds, beforeTrash: leavingWithArt(app, plan) }));
+  const done = await assetService.deleteAssets([], { collections: collectionIds, beforeTrash: leavingWithArt(app, plan) });
+  redrawThumbnailsOfLeft(app, assetService, done);
+  // The vault check takes a folder left over in again, as a collection of what it still holds.
+  if (done && done.foldersLeft.length > 0) throw new Error(`[assetDelete] Could not trash the folders of ${done.foldersLeft.join(', ')}`);
 }
 
 /**
@@ -219,6 +222,11 @@ function redrawThumbnailsOfLeft(app: App, assetService: AssetService, goes: What
   })(), 'Drawing the thumbnails of encounters a delete took tokens out of');
 }
 
+/** What a delete did: what went, and the deleted collections whose folder could not be trashed. */
+export interface DoneDelete extends WhatGoes {
+  readonly foldersLeft: readonly string[];
+}
+
 export interface DeleteOptions {
   /** Collections deleted with all they hold: they leave the index in the same save, and their folders go last. */
   readonly collections?: readonly string[];
@@ -236,7 +244,7 @@ export interface DeleteOptions {
 export async function deleteWhatGoes(
   app: App, assetService: AssetService, index: readonly Asset[],
   { ids, collections = [], beforeTrash, save }: DeleteOptions & { ids: readonly string[]; save: (goes: WhatGoes) => Promise<void> },
-): Promise<WhatGoes | null> {
+): Promise<DoneDelete | null> {
   const goes = whatGoes(index, ids);
   if (goes.records.length === 0 && collections.length === 0) return null;
   const belongings = await belongingsOfDeleted(app, assetService, goes);
@@ -250,19 +258,22 @@ export async function deleteWhatGoes(
     console.error('[assetDelete] What leaves with the deleted art could not all leave:', error);
   }
   await trashBelongings(app, belongings);
-  for (const id of collections) await trashCollectionFolder(app, id);
-  return goes;
+  const foldersLeft: string[] = [];
+  for (const id of collections) if (!(await trashCollectionFolder(app, id))) foldersLeft.push(id);
+  return { ...goes, foldersLeft };
 }
 
 /**
- * A folder that cannot be trashed is left over without a collection: the vault check takes it in
- * again as a collection of what it still holds, as it does any folder that appears there.
+ * False when the folder could not be trashed: it is left over without a collection, and the vault
+ * check takes it in again as a collection of what it still holds, as it does any folder that appears there.
  */
-async function trashCollectionFolder(app: App, collectionId: string): Promise<void> {
+async function trashCollectionFolder(app: App, collectionId: string): Promise<boolean> {
   const folder = app.vault.getFolderByPath(collectionFolderPath(collectionId));
   try {
     if (folder) await trashVaultItem(app, folder);
+    return true;
   } catch (error) {
     console.error(`[assetDelete] Could not trash the folder of the deleted collection ${collectionId}:`, error);
+    return false;
   }
 }

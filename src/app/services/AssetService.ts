@@ -30,7 +30,7 @@ import { assetKey, emptyLibraryState, libraryClock, parseLibraryState } from './
 import { indexText, snapshotIndex } from './library/indexSnapshot';
 import { showNotice } from '../ui/notice';
 import { workSlices } from '../utils/workSlices';
-import type { DeleteOptions, WhatGoes } from './assetDelete';
+import type { DeleteOptions, DoneDelete } from './assetDelete';
 
 export interface BaseAsset {
   id: string;
@@ -1092,13 +1092,13 @@ export class AssetService {
   /**
    * Deletes several assets, and the collections `collections` with all they hold but the default one, as one
    * delete (`deleteWhatGoes`): one save takes them, group references and emptied encounters out of the index.
-   * Says what went, null when nothing did.
+   * Says what went and which collections' folders it could not trash, null when nothing went.
    */
-  deleteAssets(ids: readonly string[], options: DeleteOptions = {}): Promise<WhatGoes | null> {
+  deleteAssets(ids: readonly string[], options: DeleteOptions = {}): Promise<DoneDelete | null> {
     return this.runExclusive(() => this.removeAssets(ids, options));
   }
 
-  private async removeAssets(ids: readonly string[], { collections = [], beforeTrash }: DeleteOptions): Promise<WhatGoes | null> {
+  private async removeAssets(ids: readonly string[], { collections = [], beforeTrash }: DeleteOptions): Promise<DoneDelete | null> {
     await this.ensureLoaded();
     const metadata = this.metadata!;
     const deleted = [...new Set(collections)].filter((id) => metadata.collections[id] && id !== defaultCollectionIdOf(metadata));

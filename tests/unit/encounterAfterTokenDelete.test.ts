@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { storeEncounter } from '../../src/app/encounters/encounterSaveService';
 import { encounterThumbnailPath } from '../../src/app/encounters/encounterThumbnailFile';
 import { AssetService, type Asset, type EncounterAsset } from '../../src/app/services/AssetService';
-import { carryOutAssetDelete, planAssetDelete } from '../../src/app/services/assetDelete';
+import { carryOutAssetDelete, carryOutCollectionDelete, planAssetDelete, planCollectionDelete } from '../../src/app/services/assetDelete';
 import { createInMemoryApp, type InMemoryApp } from '../mocks/inMemoryVault';
 
 /** The drawing alone is left out: a thumbnail's bytes name the art it was drawn from. */
@@ -163,4 +163,22 @@ it('draws the next encounter anew when one cannot be', async () => {
 
   await vi.waitFor(async () => expect((await stored(den.id)).drawnFrom).toBe(WOLF));
   expect(errors).toHaveBeenCalled();
+});
+
+it('draws anew an encounter a collection delete took tokens out of, though the collection\'s folder could not be trashed', async () => {
+  await assets.createCollection('Fen');
+  const goblin = await assets.addTokenAsset({ name: 'Goblin', imagePath: GOBLIN, collection: 'Fen', tags: [] });
+  const wolf = await token('Wolf', WOLF);
+  const camp = await encounter('Camp', [goblin, wolf]);
+  const trash = vault.app.fileManager.trashFile.bind(vault.app.fileManager);
+  vault.app.fileManager.trashFile = vi.fn(async (file) => {
+    if (file.path === 'atlas-vtt/collections/Fen') throw new Error('EBUSY: resource busy or locked');
+    await trash(file);
+  });
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  vi.advanceTimersByTime(1_000);
+
+  await expect(carryOutCollectionDelete(vault.app, assets, ['Fen'], await planCollectionDelete(vault.app, assets, ['Fen']))).rejects.toThrow('Fen');
+
+  await vi.waitFor(async () => expect(await stored(camp.id)).toMatchObject({ description: 'Encounter with 1 token', drawnFrom: WOLF }));
 });
