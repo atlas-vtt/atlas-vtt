@@ -94,3 +94,26 @@ it('keeps a thumbnail another encounter also shows', async () => {
   expect((await stored(copy.id)).thumbnail).toBe(shared);
   expect(vault.files.has(shared)).toBe(true);
 });
+
+it('draws anew every encounter a token left, however many draw in one moment', async () => {
+  const goblin = await token('Goblin', GOBLIN);
+  const wolf = await token('Wolf', WOLF);
+  const camp = await encounter('Camp', [goblin, wolf]);
+  const den = await encounter('Den', [goblin, wolf]);
+
+  await remove(goblin);
+
+  await vi.waitFor(async () => expect([(await stored(camp.id)).drawnFrom, (await stored(den.id)).drawnFrom]).toEqual([WOLF, WOLF]));
+  expect((await stored(camp.id)).thumbnail).not.toBe((await stored(den.id)).thumbnail);
+});
+
+it('draws anew an encounter made while the confirmation was open', async () => {
+  const goblin = await token('Goblin', GOBLIN);
+  const wolf = await token('Wolf', WOLF);
+  const plan = await planAssetDelete(vault.app, assets, [goblin.id]);
+  const camp = await encounter('Camp', [goblin, wolf]);
+
+  await carryOutAssetDelete(vault.app, assets, plan);
+
+  await vi.waitFor(async () => expect(await stored(camp.id)).toMatchObject({ description: 'Encounter with 1 token', drawnFrom: WOLF }));
+});
