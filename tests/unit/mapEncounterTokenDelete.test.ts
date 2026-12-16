@@ -38,9 +38,9 @@ const token = (name: string, imagePath: string): Promise<Asset> =>
   assets.addTokenAsset({ name, imagePath, collection: AssetService.defaultCollectionId(), tags: [] });
 
 /** Places `placements` on an open scene, selects them all and saves them as the encounter `name`, as the token menu does. */
-async function saveFromMap(name: string, placements: { id: string; imagePath: string; assetId?: string }[]): Promise<EncounterAsset> {
+async function saveFromMap(name: string, placements: { id: string; imagePath: string; assetId?: string }[], mapPath?: string): Promise<EncounterAsset> {
   const store = createViewAtlasStore(vault.app, `map-encounter-${Math.random()}`);
-  store.setState({ persistenceEnabled: false, mapLoaded: true });
+  store.setState({ persistenceEnabled: false, mapLoaded: true, ...(mapPath !== undefined && { mapPath }) });
   store.getState().addTokens(placements.map((placement) => ({ ...placement, kind: 'character', name: placement.id, x: 0, y: 0 })));
   const saving = saveMapTokensAsEncounter(vault.app, store, null, placements.map((placement) => placement.id));
   await vi.waitFor(() => expect(document.querySelector('.atlas-encounter-save-input')).not.toBeNull());
@@ -52,8 +52,8 @@ async function saveFromMap(name: string, placements: { id: string; imagePath: st
 }
 
 /** An encounter as an Atlas before this one saved it from the map: each reference under its placement's id. */
-const storedFromMap = (name: string, refs: { id: string; imagePath: string; assetId?: string }[]): Promise<EncounterAsset> => assets.createEncounter({
-  name, collection: AssetService.defaultCollectionId(), tags: [], data: {},
+const storedFromMap = (name: string, refs: { id: string; imagePath: string; assetId?: string }[], collection = AssetService.defaultCollectionId()): Promise<EncounterAsset> => assets.createEncounter({
+  name, collection, tags: [], data: {},
   tokens: refs.map(({ id, imagePath, assetId }): EncounterTokenRef => ({
     id, name: id, imagePath, size: 1, state: { kind: 'character', name: id, imagePath, ...(assetId !== undefined && { assetId }) },
   })),
@@ -124,4 +124,50 @@ it('a reference stored under a placement id stays while a token that stays shows
   expect(message).toEqual(['It goes to the trash.']);
   expect(await refsOf(camp)).toEqual(['tok_b']);
   expect(vault.files.has(GOBLIN)).toBe(true);
+});
+
+it('an encounter saved from a copied collection\'s map names the copy\'s token, and deleting the original keeps every reference the copy stands behind', async () => {
+  await assets.createCollection('Fen');
+  await assets.createCollection('Fen copy');
+  const goblin = await assets.addTokenAsset({ name: 'Goblin', imagePath: GOBLIN, collection: 'Fen', tags: [] });
+  const copied = await assets.addTokenAsset({ name: 'Goblin', imagePath: GOBLIN, collection: 'Fen copy', tags: [] });
+  // The copy's scenes still name the original's token, as nothing rewrites a placement's assetId.
+  const ambush = await saveFromMap('Ambush', [{ id: 'tok_a', imagePath: GOBLIN, assetId: goblin.id }], 'atlas-vtt/collections/Fen copy/scenes/Lair.atlasmap');
+  const camp = await storedFromMap('Camp', [{ id: 'tok_b', imagePath: GOBLIN, assetId: goblin.id }], 'Fen copy');
+  expect(await refsOf(ambush)).toEqual([copied.id]);
+
+  await remove(goblin);
+
+  expect(await refsOf(ambush)).toEqual([copied.id]);
+  expect(await refsOf(camp)).toEqual(['tok_b']);
+  expect(vault.files.has(GOBLIN)).toBe(true);
+});
+
+it('a reference to art that goes leaves its encounter whatever form its path is stored in', async () => {
+  const goblin = await token('Goblin', GOBLIN);
+  const camp = await storedFromMap('Camp', [{ id: 'tok_a', imagePath: `/${GOBLIN}` }, { id: 'tok_b', imagePath: WOLF }]);
+
+  await remove(goblin);
+
+  expect(await refsOf(camp)).toEqual(['tok_b']);
+});
+
+it('a reference whose art goes leaves its encounter though the token it names stays', async () => {
+  const goblin = await token('Goblin', GOBLIN);
+  const orc = await token('Orc', ORC);
+  const camp = await storedFromMap('Camp', [{ id: orc.id, imagePath: GOBLIN }, { id: 'tok_b', imagePath: WOLF }]);
+
+  await remove(goblin);
+
+  expect(await refsOf(camp)).toEqual(['tok_b']);
+});
+
+it('an encounter saved from the map keeps the name a placement had when its library token is renamed', async () => {
+  const goblin = await token('Goblin', GOBLIN);
+  const ambush = await saveFromMap('Ambush', [{ id: 'Grak', imagePath: GOBLIN, assetId: goblin.id }]);
+
+  await assets.updateAsset(goblin.id, { name: 'Goblin boss' });
+
+  const stored = await assets.getAssetById(ambush.id);
+  expect(stored?.type === 'encounter' ? stored.tokens.map((ref) => [ref.id, ref.name]) : null).toEqual([[goblin.id, 'Grak']]);
 });
