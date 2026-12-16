@@ -20,3 +20,11 @@
 - Unlinking a token from its statblock gives its tokens on your maps their own name back.
 - A token in the library whose picture cannot be loaded shows its first letter instead of an empty ring.
 - When Sidekick won't start because its link belongs to another Atlas account, New link now takes the place of Start and starts Sidekick on a new link.
+- A token you delete while you switch scenes or drag a pin no longer stays on the scene you were on.
+- Deleting several collections at once says so in its confirmation, and in the message when it fails.
+- An encounter whose file was edited by hand no longer breaks its collection's Encounters tab: it shows with every token that can still be read.
+- Linking a statblock names the tokens on closed maps exactly as on open ones: never with stray spaces, and never "Unknown".
+- A search or a filter in the asset manager unselects what it hides, so the count and Delete, Move and Tag reach only what you see. Escape clears selected folders as well.
+- After a save Atlas could not confirm, the creator keeps those tokens and says why until it can tell whether they were saved, so pressing Create again cannot add them twice.
+- A save that stored nothing no longer shows a tick in the creator, or says it saved 0 of 1.
+- A creator reopened while a save is still finishing shows placeholders until it knows which images are left, and never lists ones already saved.
