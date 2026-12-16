@@ -1108,7 +1108,9 @@ export class AssetService {
     const { deleteWhatGoes } = await import('./assetDelete');
     return deleteWhatGoes(this.app, this, index, { ids: [...ids, ...held], collections: deleted, beforeTrash, save: async (goes) => {
       const previous = structuredClone(this.metadata!);
-      for (const { id } of goes.encounters) this.metadata!.assets[id] = goes.left(this.metadata!.assets[id]!);
+      // Worked out before the first change: nothing may throw while the index is half changed.
+      const left = goes.encounters.map(goes.left);
+      for (const encounter of left) this.metadata!.assets[encounter.id] = encounter;
       for (const asset of goes.records) delete this.metadata!.assets[asset.id];
       for (const id of deleted) delete this.metadata!.collections[id];
       await this.orRollBack(previous);

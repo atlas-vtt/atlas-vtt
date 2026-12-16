@@ -101,3 +101,8 @@ export function groupTokenRefs(asset: GroupAsset): GroupTokenRef[] {
   if (Array.isArray(asset.tokens)) return asset.tokens;
   return Array.isArray(asset.data?.tokens) ? asset.data.tokens : [];
 }
+
+/** `groupTokenRefs` without the entries of a damaged record that are no reference. */
+export function presentTokenRefs(asset: GroupAsset): GroupTokenRef[] {
+  return groupTokenRefs(asset).filter((ref: unknown) => typeof ref === 'object' && ref !== null);
+}

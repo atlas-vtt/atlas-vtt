@@ -7,7 +7,7 @@ import type { TokenStatblockLinkService } from './TokenStatblockLinkService';
 import { sameTokenImage } from './tokenImagePaths';
 import { collectionFolderPath } from './assetPaths';
 import { belongingsOfDeleted, trashBelongings } from './trashAssetBelongings';
-import { assetFilePath, groupTokenRefs } from './vault-sync/assetFiles';
+import { assetFilePath, presentTokenRefs } from './vault-sync/assetFiles';
 import { descriptionAfter } from '../encounters/encounterDescription';
 import { redrawEncounterThumbnail } from '../encounters/storedEncounterThumbnail';
 import { runInBackground } from '../utils/backgroundTask';
@@ -87,7 +87,7 @@ function leftBy(asset: Asset, leaves: (ref: EncounterTokenRef) => boolean, now: 
   if (Array.isArray(asset.tokens)) left.tokens = asset.tokens.filter((ref) => !leaves(ref));
   if (asset.data && Array.isArray(asset.data.tokens)) left.data = { ...asset.data, tokens: asset.data.tokens.filter((ref) => !leaves(ref)) };
   if (left.type !== 'encounter' || left.data?.description === undefined) return left;
-  return { ...left, data: { ...left.data, description: descriptionAfter(left.data.description, groupTokenRefs(asset), groupTokenRefs(left)) } };
+  return { ...left, data: { ...left.data, description: descriptionAfter(left.data.description, presentTokenRefs(asset), presentTokenRefs(left)) } };
 }
 
 function whatGoes(index: readonly Asset[], ids: readonly string[]): WhatGoes {
@@ -96,8 +96,8 @@ function whatGoes(index: readonly Asset[], ids: readonly string[]): WhatGoes {
   const askedIds = new Set(asked.map((asset) => asset.id));
   const keptArt = tokenArtwork(index.filter((asset) => !askedIds.has(asset.id)));
   const leaves = leavesWith(index, { asked, keptArt });
-  const encounters = asked.some((asset) => asset.type === 'token') ? index.filter(isGroup).filter((group) => groupTokenRefs(group).some(leaves)) : [];
-  const emptied = encounters.filter((group) => groupTokenRefs(group).every(leaves));
+  const encounters = asked.some((asset) => asset.type === 'token') ? index.filter(isGroup).filter((group) => presentTokenRefs(group).some(leaves)) : [];
+  const emptied = encounters.filter((group) => presentTokenRefs(group).every(leaves));
   const records = [...asked, ...emptied.filter((group) => !askedIds.has(group.id))];
   const going = new Set(records.map((asset) => asset.id));
   const remaining = index.filter((asset) => !going.has(asset.id));
@@ -201,15 +201,21 @@ export async function carryOutCollectionDelete(app: App, assetService: AssetServ
 
 /**
  * Draws anew the thumbnail of every encounter that stays and that the tokens of a delete left, as
- * editing it does. In the background: the delete is done, and a thumbnail that cannot be drawn
- * keeps the old one.
+ * editing it does. In the background: the delete is done, and an encounter whose thumbnail cannot
+ * be drawn keeps the old one.
  */
 function redrawThumbnailsOfLeft(app: App, assetService: AssetService, goes: WhatGoes | null): void {
   const going = new Set(goes?.records.map((asset) => asset.id));
   const left = (goes?.encounters ?? []).filter((group) => group.type === 'encounter' && !going.has(group.id));
   if (left.length === 0) return;
   runInBackground((async () => {
-    for (const encounter of left) await redrawEncounterThumbnail(app, assetService, encounter.id);
+    for (const encounter of left) {
+      try {
+        await redrawEncounterThumbnail(app, assetService, encounter.id);
+      } catch (error) {
+        console.error(`[assetDelete] Could not draw the thumbnail of ${encounter.id} anew:`, error);
+      }
+    }
   })(), 'Drawing the thumbnails of encounters a delete took tokens out of');
 }
 
