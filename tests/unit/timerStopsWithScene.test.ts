@@ -22,8 +22,8 @@ interface Table {
   sync: WidgetSyncService;
   /** Opens a scene in a new view; `file` is what the scene file holds. */
   open: (viewId: string, path: string, file?: WidgetRecord) => Promise<ViewAtlasStore>;
-  /** Moves a view to another scene, as MapService does; the load takes `loadMs`. */
-  switchTo: (viewId: string, store: ViewAtlasStore, path: string, loadMs?: number) => Promise<void>;
+  /** Moves a view to another scene, as AtlasView does; the load takes `loadMs`. Returns what the scene left then holds. */
+  switchTo: (viewId: string, store: ViewAtlasStore, path: string, loadMs?: number) => Promise<WidgetRecord>;
   /** Closes a view, as AtlasView does; returns what its scene file then holds. */
   close: (viewId: string, store: ViewAtlasStore) => WidgetRecord;
 }
@@ -57,10 +57,14 @@ function setup(libraries: Record<string, WidgetRecord> = {}): Table {
     await load(store, path, file);
     return store;
   };
-  const switchTo = async (viewId: string, store: ViewAtlasStore, path: string, loadMs = 0): Promise<void> => {
+  const switchTo = async (viewId: string, store: ViewAtlasStore, path: string, loadMs = 0): Promise<WidgetRecord> => {
+    // AtlasView shows the loading screen before MapService says 'map-unloading' and saves the scene it leaves
+    store.getState().setMapLoading(true);
     sync.leaveScene(viewId);
+    const saved = { ...store.getState().widgetSettings.widgets };
     pass(loadMs);
     await load(store, path, {});
+    return saved;
   };
   const close = (viewId: string, store: ViewAtlasStore): WidgetRecord => {
     sync.closeView(viewId);
@@ -106,16 +110,19 @@ describe('timers stop when their scene closes', () => {
     expect(shown(reopened)).toBe(3510);
   });
 
-  it('pauses the timer of a scene the view leaves for another before its last save', async () => {
+  it('pauses the timer of a scene the view leaves for another before its last save, and reopens it there', async () => {
     const table = setup();
     const cave = await table.open('map', scenePath('campaign', 'cave'), { torch });
     start(cave);
-    pass(30_000);
+    pass(16_000);
 
-    // 'map-unloading': the store still holds the scene and is flushed to its file next
-    table.sync.leaveScene('map');
+    const file = await table.switchTo('map', cave, scenePath('campaign', 'keep'));
+    expect(file.torch).toEqual({ ...torch, value: 3584 });
 
-    expect(timer(cave)).toEqual({ ...torch, value: 3570 });
+    pass(MINUTE);
+    const reopened = await table.open('other', scenePath('campaign', 'cave'), file);
+    expect(timer(reopened).running).toBeUndefined();
+    expect(shown(reopened)).toBe(3584);
   });
 
   it('pauses every running timer when Atlas unloads', async () => {
