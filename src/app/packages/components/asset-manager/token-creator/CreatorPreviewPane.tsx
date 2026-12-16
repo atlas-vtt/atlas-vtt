@@ -21,7 +21,7 @@ export function CreatorPreviewPane({ mode, previews, inert, settling }: CreatorP
   const count = previews.previews.length;
   return (
     <div ref={setPane} className={cn('atlas-token-creator__previews', count === 0 && !settling && 'atlas-empty')} inert={inert}>
-      {settling ? <PreviewGridSkeleton mode={mode} count={count} /> : count === 0 ? (
+      {settling ? <PreviewGridSkeleton mode={mode} pane={pane} /> : count === 0 ? (
         <div className="atlas-token-creator__empty">
           <div className="atlas-token-creator__empty-icon"><ImageIcon /></div>
           <h3>{t(`creator.${mode}.none`)}</h3>

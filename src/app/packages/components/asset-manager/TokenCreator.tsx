@@ -132,7 +132,7 @@ export function TokenCreator({ isOpen, onClose, mode = 'token', selectedCollecti
     if (maps.length > 0) void onImportMaps?.(maps, collection, () => previewCountRef.current > 0);
     if (images.length > 0) previews.addFiles(images);
   }, [editToken, previews, onImportMaps, collection]);
-  const drop = useFileDrop(handleFiles, !choosingImages);
+  const drop = useFileDrop(handleFiles, !choosingImages && !save.settling);
   const { isDragging } = drop;
 
   const canSubmit = previews.previews.length > 0 && !isSubmitting && !save.saveBlocked && !isCreatingTag && assetService !== null;
@@ -153,6 +153,8 @@ export function TokenCreator({ isOpen, onClose, mode = 'token', selectedCollecti
   if (!isOpen) return null;
 
   const count = previews.previews.length;
+  // While the draft settles, which previews Discard would drop is not known yet.
+  const discards = creating && count > 0 && !save.settling;
   const title = editToken ? t(`creator.${mode}.edit`) : t(`creator.${mode}.create`);
 
   return (
@@ -171,7 +173,8 @@ export function TokenCreator({ isOpen, onClose, mode = 'token', selectedCollecti
         <TokenCreatorRail
           source={source}
           onSourceChange={next => { if (next !== 'images') setImportController(new AbortController()); setSource(next); }}
-          sourceDisabled={importRunning || isSubmitting}
+          sourceDisabled={importRunning || isSubmitting || save.settling}
+          settling={save.settling}
           mode={mode}
           isEditing={Boolean(editToken)}
           isDragging={isDragging}
@@ -215,8 +218,8 @@ export function TokenCreator({ isOpen, onClose, mode = 'token', selectedCollecti
             optimization={previews.optimization}
             saving={save.saving}
             canSubmit={canSubmit}
-            discards={creating && count > 0}
-            onCancel={creating && count > 0 ? discard : onClose}
+            discards={discards}
+            onCancel={discards ? discard : onClose}
             onSubmit={() => { void save.submit(); }}
           />
         )}

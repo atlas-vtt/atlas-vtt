@@ -277,9 +277,25 @@
 
 // ── Name + zoom ─────────────────────────────────────────────────────────────
 
-// Stands in the name's line while the card is a placeholder
-.atlas-token-card__name-skeleton {
-  align-self: center;
+$zoom-button-size: 24px;
+
+// A placeholder card's rows, each as tall as the field of the real card it stands for
+.atlas-token-card__field-skeleton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--input-height);
+  font-size: $font-ui-small;
+  font-weight: $font-weight-medium;
+}
+
+.atlas-token-card__ring-skeleton {
+  height: $button-height-l;
+}
+
+.atlas-token-card__zoom-skeleton {
+  flex: 1;
+  height: $zoom-button-size;
 }
 
 .atlas-token-card__name {
@@ -313,8 +329,8 @@
 .atlas-token-card__zoom-btn {
   &.btn,
   &.btn--icon {
-    width: 24px;
-    height: 24px;
+    width: $zoom-button-size;
+    height: $zoom-button-size;
     border-radius: $radius-m;
     color: var(--text-faint);
     flex-shrink: 0;
