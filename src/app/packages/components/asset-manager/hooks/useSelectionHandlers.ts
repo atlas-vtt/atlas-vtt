@@ -94,6 +94,7 @@ export function useSelectionHandlers(
     });
     assetAnchor.current = next.anchorId;
     setSelectedAssetIds(next.selected);
+    if (next.alone) setSelectedFolderIds([]);
     setSpawnCounts((prev) =>
       Object.fromEntries(Object.entries(prev).filter(([id]) => next.selected.includes(id)))
     );
@@ -115,6 +116,10 @@ export function useSelectionHandlers(
     });
     folderAnchor.current = next.anchorId;
     setSelectedFolderIds(next.selected);
+    if (next.alone) {
+      setSelectedAssetIds([]);
+      setSpawnCounts({});
+    }
   };
 
   const handleNavigateToFolder = (folderId: string | null): void => {

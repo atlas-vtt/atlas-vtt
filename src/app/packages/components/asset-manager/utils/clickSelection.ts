@@ -15,6 +15,8 @@ export interface ClickSelectionInput {
 export interface ClickSelectionResult {
   selected: string[];
   anchorId: string;
+  /** The click picked the item alone: nothing else stays selected, in the other list either. */
+  alone: boolean;
 }
 
 /**
@@ -36,16 +38,16 @@ export function applyClickSelection({
       const first = Math.min(anchorIdx, targetIdx);
       const last = Math.max(anchorIdx, targetIdx);
       const span = orderedIds.slice(first, last + 1);
-      return { selected: [...new Set([...selected, ...span])], anchorId };
+      return { selected: [...new Set([...selected, ...span])], anchorId, alone: false };
     }
   }
 
   if (toggle || event?.ctrlKey || event?.metaKey) {
     const next = selected.includes(id) ? selected.filter((selectedId) => selectedId !== id) : [...selected, id];
-    return { selected: next, anchorId: id };
+    return { selected: next, anchorId: id, alone: false };
   }
 
-  return { selected: [id], anchorId: id };
+  return { selected: [id], anchorId: id, alone: true };
 }
 
 export interface SelectAllInput {
