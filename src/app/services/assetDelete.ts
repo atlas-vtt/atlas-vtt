@@ -3,6 +3,9 @@ import type { Asset, AssetService, EncounterTokenRef, GroupAsset, SceneAsset, To
 import { belongingsOf, tokenArtwork } from './assetBelongings';
 import { mapPathInRecord } from './collectionBundle/collectionReferences';
 import { findTokenPlacements, removeTokenPlacements } from './tokenAssetPlacements';
+import type { TokenStatblockLinkService } from './TokenStatblockLinkService';
+import { sameTokenImage } from './tokenImagePaths';
+import { collectionFolderPath } from './assetPaths';
 import { belongingsOfDeleted, trashBelongings } from './trashAssetBelongings';
 import { assetFilePath, groupTokenRefs } from './vault-sync/assetFiles';
 import { descriptionAfter } from '../encounters/encounterDescription';
@@ -41,6 +44,8 @@ export interface AssetDeletePlan {
    * scene that goes keeps them, so that restoring it from the trash brings it back whole.
    */
   readonly scenes: readonly TFile[];
+  /** Statblock notes that stay and whose picture is art that goes: it leaves them as unlinking the token takes it. */
+  readonly notes: readonly TFile[];
 }
 
 const isGroup = (asset: Asset): asset is GroupAsset => asset.type === 'encounter' || asset.type === 'player';
@@ -101,13 +106,29 @@ async function sceneFiles(app: App, records: readonly Asset[]): Promise<Set<stri
   return new Set(scenes.flatMap((scene, i) => belongingsOf(scene, { mapPath: mapPaths[i] }).map((file) => file.path)));
 }
 
+/** Loaded only for a token linked to a statblock: the link service brings the statblock importer and the token creator along. */
+const statblockLinks = async (app: App): Promise<TokenStatblockLinkService> => (await import('./TokenStatblockLinkService')).TokenStatblockLinkService.getInstance(app);
+
+/** The statblock notes linked to `trashedArt` whose picture is that art (`TokenStatblockLinkService.releaseStatblockImage`). */
+async function notesShowing(app: App, trashedArt: readonly TokenAsset[]): Promise<TFile[]> {
+  if (!trashedArt.some((token) => token.statblockPath)) return [];
+  const links = await statblockLinks(app);
+  const notes = new Map<string, TFile>();
+  for (const token of trashedArt) {
+    const note = token.statblockPath ? app.vault.getFileByPath(token.statblockPath) : null;
+    const picture = note ? links.readStatblockImage(note) : null;
+    if (note && picture && sameTokenImage(picture, token.imagePath)) notes.set(note.path, note);
+  }
+  return [...notes.values()];
+}
+
 async function planDelete(app: App, index: readonly Asset[], ids: readonly string[]): Promise<AssetDeletePlan> {
   const goes = whatGoes(index, ids);
   const { asked, encounters, emptied } = goes;
   const trashedArt = trashedArtOf(goes);
   const placing = await findTokenPlacements(app, trashedImages(trashedArt));
   const going = placing.length > 0 ? await sceneFiles(app, goes.records) : new Set<string>();
-  return { ids: [...ids], asked, trashedArt, encounters, emptied, scenes: placing.filter((file) => !going.has(file.path)) };
+  return { ids: [...ids], asked, trashedArt, encounters, emptied, scenes: placing.filter((file) => !going.has(file.path)), notes: await notesShowing(app, trashedArt) };
 }
 
 /** What deleting `ids` takes, read from the index as it is now: what the confirmation shows. */
@@ -124,16 +145,37 @@ export async function planCollectionDelete(app: App, assetService: AssetService,
   const index = await assetService.getAssets();
   const defaultId = assetService.getDefaultCollectionId();
   const deleted = new Set(collectionIds.filter((id) => id !== defaultId));
-  return planDelete(app, index, index.filter((asset) => deleted.has(asset.collection)).map((asset) => asset.id));
+  const plan = await planDelete(app, index, index.filter((asset) => deleted.has(asset.collection)).map((asset) => asset.id));
+  // A note in a deleted collection's folder goes to the trash with it, as it was.
+  const going = [...deleted].map((id) => `${collectionFolderPath(id)}/`);
+  return { ...plan, notes: plan.notes.filter((note) => !going.some((folder) => note.path.startsWith(folder))) };
+}
+
+/**
+ * What leaves with the art a delete trashes, once the index no longer names its tokens and before
+ * the art goes: its placements on the scenes `plan` names, and the picture of the notes it names.
+ */
+function leavingWithArt(app: App, plan: AssetDeletePlan): (goes: WhatGoes) => Promise<void> {
+  const notes = new Set(plan.notes.map((note) => note.path));
+  return async (goes) => {
+    const art = trashedArtOf(goes);
+    if (art.length === 0) return;
+    // Also with no scene to strip: an open view's history may still hold a placement the GM undid.
+    await removeTokenPlacements(app, plan.scenes, trashedImages(art));
+    const released = art.flatMap(({ statblockPath, imagePath }) => (statblockPath && notes.has(statblockPath) ? [{ statblockPath, imagePath }] : []));
+    if (released.length === 0) return;
+    const links = await statblockLinks(app);
+    for (const { statblockPath, imagePath } of released) await links.releaseStatblockImage(statblockPath, imagePath);
+  };
 }
 
 /**
  * Deletes under the index lock (`AssetService.deleteAssets`), which asks `deleteWhatGoes` again of
  * the index as it is then, so a library changed while the confirmation was open is deleted by the
- * same rule, and takes the placements of art that goes out of the scenes `plan` names.
+ * same rule, and takes what leaves with the art out of the scenes and notes `plan` names.
  */
 export async function carryOutAssetDelete(app: App, assetService: AssetService, plan: AssetDeletePlan): Promise<void> {
-  await assetService.deleteAssets(plan.ids, plan.scenes);
+  await assetService.deleteAssets(plan.ids, leavingWithArt(app, plan));
   redrawThumbnailsOfLeft(app, assetService, plan);
 }
 
@@ -142,7 +184,7 @@ export async function carryOutAssetDelete(app: App, assetService: AssetService, 
  * their assets that fails leaves every collection whole.
  */
 export async function carryOutCollectionDelete(app: App, assetService: AssetService, collectionIds: readonly string[], plan: AssetDeletePlan): Promise<void> {
-  await assetService.deleteAssets(plan.ids, plan.scenes);
+  await assetService.deleteAssets(plan.ids, leavingWithArt(app, plan));
   for (const id of collectionIds) await assetService.deleteCollection(id);
   redrawThumbnailsOfLeft(app, assetService, plan);
 }
@@ -162,21 +204,19 @@ function redrawThumbnailsOfLeft(app: App, assetService: AssetService, plan: Asse
 
 /**
  * For `AssetService.deleteAssets`, holding the index lock: has `save` take what deleting `ids` from
- * `index` takes out of the index, and only once it is saved takes the placements of art that goes
- * out of `placing` and trashes the files. A save that fails has changed nothing, so the delete has
- * not happened, as the error says. The placements leave before their art: a token whose art is gone
- * fails to load wherever a scene draws it anew.
+ * `index` takes out of the index, and only once it is saved runs `beforeTrash` and trashes the
+ * files. A save that fails has changed nothing, so the delete has not happened, as the error says.
+ * What shows the art leaves before it goes: a token whose art is gone fails to load wherever a
+ * scene draws it anew, and a note shows "Art not found".
  */
 export async function deleteWhatGoes(
   app: App, assetService: AssetService, index: readonly Asset[], ids: readonly string[],
-  save: (goes: WhatGoes) => Promise<void>, placing?: readonly TFile[],
+  save: (goes: WhatGoes) => Promise<void>, beforeTrash?: (goes: WhatGoes) => Promise<void>,
 ): Promise<void> {
   const goes = whatGoes(index, ids);
   if (goes.records.length === 0) return;
   const belongings = await belongingsOfDeleted(app, assetService, goes);
   await save(goes);
-  const images = trashedImages(trashedArtOf(goes));
-  // Also with no scene to strip: an open view's history may still hold a placement the GM undid.
-  if (placing && images.length > 0) await removeTokenPlacements(app, placing, images);
+  await beforeTrash?.(goes);
   await trashBelongings(app, belongings);
 }

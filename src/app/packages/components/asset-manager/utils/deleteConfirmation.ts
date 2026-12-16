@@ -31,13 +31,14 @@ function companions(plan: AssetDeletePlan): string[] {
   ];
 }
 
-/** Where the tokens are used: the encounters they leave, those left empty, and the maps that place them. */
-function uses(plan: Pick<AssetDeletePlan, 'encounters' | 'emptied' | 'scenes'>): string[] {
-  const { encounters, emptied, scenes } = plan;
+/** Where the tokens are used: the encounters they leave, those left empty, the maps that place them and the notes that show their art. */
+function uses(plan: Pick<AssetDeletePlan, 'encounters' | 'emptied' | 'scenes' | 'notes'>): string[] {
+  const { encounters, emptied, scenes, notes } = plan;
   return [
     ...(encounters.length > 0 ? [t('am.impact.encounters', { count: encounters.length, names: listNames(encounters.map((group) => group.name)) })] : []),
     ...(emptied.length > 0 ? [t('am.impact.emptied', { names: listNames(emptied.map((group) => group.name)) })] : []),
     ...(scenes.length > 0 ? [t('am.impact.maps', { count: scenes.length, names: listNames(scenes.map((file) => file.basename)) })] : []),
+    ...(notes.length > 0 ? [t('am.impact.notes', { count: notes.length, names: listNames(notes.map((file) => file.basename)) })] : []),
   ];
 }
 
@@ -74,6 +75,7 @@ export function collectionDeleteConfirmation(collections: readonly { id: string;
       encounters: plan.encounters.filter((group) => !deleted.has(group.collection) && !emptied.has(group.id)),
       emptied: plan.emptied.filter((group) => !deleted.has(group.collection)),
       scenes: plan.scenes,
+      notes: plan.notes,
     })],
     confirmLabel: t('common.delete'),
     destructive: true,

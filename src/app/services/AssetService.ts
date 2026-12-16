@@ -30,6 +30,7 @@ import { assetKey, emptyLibraryState, libraryClock, parseLibraryState } from './
 import { indexText, snapshotIndex } from './library/indexSnapshot';
 import { showNotice } from '../ui/notice';
 import { workSlices } from '../utils/workSlices';
+import type { WhatGoes } from './assetDelete';
 
 export interface BaseAsset {
   id: string;
@@ -1100,12 +1101,12 @@ export class AssetService {
     return this.deleteAssets([id]);
   }
 
-  /** Deletes several assets with their files, group references and emptied encounters in one save; art that goes leaves the scenes `placing` names. */
-  deleteAssets(ids: readonly string[], placing?: readonly TFile[]): Promise<void> {
-    return this.runExclusive(() => this.removeAssets(ids, placing));
+  /** Deletes several assets with their files, group references and emptied encounters in one save; `beforeTrash` runs once it is saved (`deleteWhatGoes`). */
+  deleteAssets(ids: readonly string[], beforeTrash?: (goes: WhatGoes) => Promise<void>): Promise<void> {
+    return this.runExclusive(() => this.removeAssets(ids, beforeTrash));
   }
 
-  private async removeAssets(ids: readonly string[], placing: readonly TFile[] | undefined): Promise<void> {
+  private async removeAssets(ids: readonly string[], beforeTrash: ((goes: WhatGoes) => Promise<void>) | undefined): Promise<void> {
     await this.ensureLoaded();
     // Loaded when needed: the reference collector reaches into statblocks and scenes, which import this service.
     const { deleteWhatGoes } = await import('./assetDelete');
@@ -1114,7 +1115,7 @@ export class AssetService {
       for (const { id } of goes.encounters) this.metadata!.assets[id] = goes.left(this.metadata!.assets[id]!);
       for (const asset of goes.records) delete this.metadata!.assets[asset.id];
       await this.orRollBack(previous);
-    }, placing);
+    }, beforeTrash);
   }
 
   private async trashFileIfPresent(path: string | undefined): Promise<void> {

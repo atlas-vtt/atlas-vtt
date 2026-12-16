@@ -238,7 +238,7 @@ export class TokenStatblockLinkService extends EventEmitter {
    * A statblock whose picture is the art of a token that left it shows the
    * art of a token still linked to it, or no picture when none is left.
    */
-  private async releaseStatblockImage(statblockPath: string, tokenImagePath: string): Promise<void> {
+  async releaseStatblockImage(statblockPath: string, tokenImagePath: string): Promise<void> {
     const statblockFile = this.app.vault.getAbstractFileByPath(statblockPath);
     if (!(statblockFile instanceof TFile)) return;
     const currentImage = this.readStatblockImage(statblockFile);

@@ -2,10 +2,10 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { TFile } from 'obsidian';
 import { AssetService, type Asset } from '../../src/app/services/AssetService';
-import { carryOutAssetDelete, planAssetDelete } from '../../src/app/services/assetDelete';
+import { carryOutAssetDelete, carryOutCollectionDelete, planAssetDelete, planCollectionDelete } from '../../src/app/services/assetDelete';
 import { TokenStatblockLinkService } from '../../src/app/services/TokenStatblockLinkService';
-import { deleteConfirmation } from '../../src/app/packages/components/asset-manager/utils/deleteConfirmation';
-import { createInMemoryApp, parseFrontmatter, type InMemoryApp } from '../mocks/inMemoryVault';
+import { collectionDeleteConfirmation, deleteConfirmation } from '../../src/app/packages/components/asset-manager/utils/deleteConfirmation';
+import { createInMemoryApp, interceptWrites, parseFrontmatter, type InMemoryApp } from '../mocks/inMemoryVault';
 
 vi.mock('../../src/app/ui/notice', () => ({ showNotice: () => undefined }));
 
@@ -19,7 +19,7 @@ const NOTE = 'Bestiary/Goblin.md';
 const RED = 'atlas-vtt/assets/goblin-red.webp';
 const GREEN = 'atlas-vtt/assets/goblin-green.webp';
 const PORTRAIT = 'Artwork/goblin.webp';
-const NOTE_LINE = 'The statblock note “Goblin” stops showing that art.';
+const NOTE_LINE = 'The statblock note “Goblin” stops showing the deleted art.';
 
 let vault: InMemoryApp;
 let assets: AssetService;
@@ -99,4 +99,26 @@ it('leaves a note whose picture is its own', async () => {
 
   expect(message).toEqual(['It goes to the trash.', 'The token’s art file goes with it.']);
   expect(picture()).toBe(PORTRAIT);
+});
+
+it('a collection delete takes its art out of a note outside the collection and lets one inside go to the trash as it was', async () => {
+  const inside = 'atlas-vtt/collections/Fen/statblocks/Green goblin.md';
+  const insideText = '---\nstatblock: true\nname: Green goblin\n---\n';
+  await setup();
+  await assets.createCollection('Fen');
+  await vault.app.vault.create(inside, insideText);
+  await assets.addTokenAsset({ name: 'Goblin', imagePath: RED, tags: [], collection: 'Fen' });
+  await assets.addTokenAsset({ name: 'Green goblin', imagePath: GREEN, tags: [], collection: 'Fen' });
+  await links.linkTokenToStatblock(RED, NOTE);
+  await links.linkTokenToStatblock(GREEN, inside);
+  const trashedAs: (string | undefined)[] = [];
+  interceptWrites(vault.app.fileManager, 'trashFile', () => { trashedAs.push(vault.files.get(inside)); });
+
+  const plan = await planCollectionDelete(vault.app, assets, ['Fen']);
+  await carryOutCollectionDelete(vault.app, assets, ['Fen'], plan);
+
+  expect([collectionDeleteConfirmation([{ id: 'Fen', name: 'Fen' }], plan).message].flat()).toContain(NOTE_LINE);
+  expect(picture()).toBeUndefined();
+  expect(trashedAs[0]).toContain(`image: ${GREEN}`);
+  expect(vault.files.has(inside)).toBe(false);
 });

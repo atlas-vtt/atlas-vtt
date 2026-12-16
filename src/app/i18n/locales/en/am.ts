@@ -267,6 +267,7 @@ export const am = {
   'am.impact.encounters': { one: 'Used in {count} encounter: {names}. The token will be removed from it.', other: 'Used in {count} encounters: {names}. The token will be removed from them.' },
   'am.impact.emptied': '{names} would be left empty and will be deleted too.',
   'am.impact.maps': { one: 'Placed on {count} map: {names}. Those tokens will be removed from the map.', other: 'Placed on {count} maps: {names}. Those tokens will be removed from the maps.' },
+  'am.impact.notes': { one: 'The statblock note {names} stops showing the deleted art.', other: 'The statblock notes {names} stop showing the deleted art.' },
   'am.impact.more': '{names} and {count} more',
   'am.manage.mapTags': 'Map tags',
   'am.manage.characterTags': 'Token tags',

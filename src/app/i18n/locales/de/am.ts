@@ -267,6 +267,7 @@ export const am: Translation = {
   'am.impact.encounters': { one: 'Wird in {count} Encounter verwendet: {names}. Das Token wird daraus entfernt.', other: 'Wird in {count} Encountern verwendet: {names}. Das Token wird daraus entfernt.' },
   'am.impact.emptied': '{names} wäre dann leer und wird ebenfalls gelöscht.',
   'am.impact.maps': { one: 'Auf {count} Karte platziert: {names}. Diese Tokens werden von der Karte entfernt.', other: 'Auf {count} Karten platziert: {names}. Diese Tokens werden von den Karten entfernt.' },
+  'am.impact.notes': { one: 'Die Statblock-Notiz {names} zeigt das gelöschte Bild nicht mehr.', other: 'Die Statblock-Notizen {names} zeigen das gelöschte Bild nicht mehr.' },
   'am.impact.more': '{names} und {count} weitere',
   'am.manage.mapTags': 'Karten-Tags',
   'am.manage.characterTags': 'Token-Tags',

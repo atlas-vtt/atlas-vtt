@@ -267,6 +267,7 @@ export const am: Translation = {
   'am.impact.encounters': { one: 'Usado em {count} encontro: {names}. O token será removido dele.', other: 'Usado em {count} encontros: {names}. O token será removido deles.' },
   'am.impact.emptied': '{names} ficaria vazio e também será excluído.',
   'am.impact.maps': { one: 'Colocado em {count} mapa: {names}. Esses tokens serão removidos do mapa.', other: 'Colocado em {count} mapas: {names}. Esses tokens serão removidos dos mapas.' },
+  'am.impact.notes': { one: 'A nota da ficha {names} deixa de mostrar a arte excluída.', other: 'As notas das fichas {names} deixam de mostrar a arte excluída.' },
   'am.impact.more': '{names} e mais {count}',
   'am.manage.mapTags': 'Tags de mapas',
   'am.manage.characterTags': 'Tags de tokens',

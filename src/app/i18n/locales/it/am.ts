@@ -230,6 +230,10 @@ export const am = {
     "one": "Presente su {count} mappa: {names}. Quei token verranno rimossi dalla mappa.",
     "other": "Presente su {count} mappe: {names}. Quei token verranno rimossi dalle mappe."
   },
+  "am.impact.notes": {
+    "one": "La nota dello statblock {names} non mostrerà più l’immagine eliminata.",
+    "other": "Le note degli statblock {names} non mostreranno più l’immagine eliminata."
+  },
   "am.impact.more": "{names} e altri {count}",
   "am.manage.mapTags": "Etichette delle mappe",
   "am.manage.characterTags": "Etichette dei token",
