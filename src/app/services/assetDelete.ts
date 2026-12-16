@@ -62,12 +62,14 @@ const trashedArtOf = ({ asked, keptArt }: Pick<WhatGoes, 'asked' | 'keptArt'>): 
  * shows its art. One saved from the map by an older Atlas names its placement, whose state names
  * the library token it came from (`assetId`). Paths compare as the placement strip compares them.
  */
-function leavesWith(index: readonly Asset[], { asked, keptArt }: Pick<WhatGoes, 'asked' | 'keptArt'>): (ref: EncounterTokenRef) => boolean {
+function leavesWith(index: readonly Asset[], { asked, keptArt }: Pick<WhatGoes, 'asked' | 'keptArt'>): (ref: EncounterTokenRef | null) => boolean {
   const library = new Set(index.filter((asset) => asset.type === 'token').map((asset) => asset.id));
   const tokenIds = new Set(asked.filter((asset) => asset.type === 'token').map((asset) => asset.id));
   const trashed = new Set(trashedArtOf({ asked, keptArt }).map((token) => normalizeImagePath(token.imagePath)));
   const kept = new Set([...keptArt].map(normalizeImagePath));
   return (ref) => {
+    // A damaged encounter may hold an entry that is no reference: it is left where it is.
+    if (!ref) return false;
     const art = normalizeImagePath(ref.imagePath);
     if (trashed.has(art)) return true;
     const named = [ref.id, ref.state?.assetId].find((id) => id !== undefined && library.has(id));
