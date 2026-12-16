@@ -319,6 +319,21 @@ describe('a copy taken in by an Atlas that adopted its encounter before the copi
     b.assets.cancelScheduledChecks();
   });
 
+  it("leaves alone a file an older Atlas wrote that lies elsewhere in the copy's folder under the name of the original's encounter", async () => {
+    const { device: a, hag } = await fenWithAmbush();
+    await copyFen(a);
+    await settle(a);
+    const original = await encounterIn(a, 'Fen');
+    const path = `${COPY}/encounters/sub/${original.id}.json`;
+    await a.app.vault.adapter.write(path, JSON.stringify({ name: 'Watch', tokens: [refTo(hag)] }));
+    await a.assets.reconcileWithVault();
+
+    const adopted = (await a.assets.getAssets('Fen copy', 'encounter') as EncounterAsset[]).find((group) => group.filePath === path)!;
+    expect(adopted.id).toBe(recoveredId('encounter', path));
+    expect(refIds(adopted).tokens).toEqual([hag.id]);
+    a.assets.cancelScheduledChecks();
+  });
+
   it('is left alone once the GM has edited it, since what it names may be their choice', async () => {
     const { files, hag, wolf, older } = await olderCopy(true);
     const a = await device(files);
