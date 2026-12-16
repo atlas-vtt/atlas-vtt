@@ -18,24 +18,22 @@ interface TokenPortraitProps {
   reveal?: boolean | undefined;
   /** The art is not there yet: the frame shows its placeholder alone. */
   pending?: boolean | undefined;
-  /** Called when revealed art could not be loaded. */
-  onFailed?: (() => void) | undefined;
 }
 
-function Art({ src, alt, lazy, reveal, pending, onFailed }: Pick<TokenPortraitProps, 'src' | 'alt' | 'lazy' | 'reveal' | 'pending' | 'onFailed'>): React.JSX.Element {
+function Art({ src, alt, lazy, reveal, pending }: Pick<TokenPortraitProps, 'src' | 'alt' | 'lazy' | 'reveal' | 'pending'>): React.JSX.Element {
   if (pending) return <Skeleton className="atlas-image-placeholder" live />;
-  if (reveal) return <RevealImage src={src} alt={alt} lazy={lazy} onFailed={onFailed} />;
+  if (reveal) return <RevealImage src={src} alt={alt} lazy={lazy} />;
   return <img src={src} alt={alt} draggable={false} decoding="async" loading={lazy ? 'lazy' : undefined} />;
 }
 
 /** Circular token art framed by the same ring image the canvas draws. */
-export function TokenPortrait({ src, alt, ringColor, showRing = true, className, style, lazy, reveal, pending, onFailed }: TokenPortraitProps): React.JSX.Element {
+export function TokenPortrait({ src, alt, ringColor, showRing = true, className, style, lazy, reveal, pending }: TokenPortraitProps): React.JSX.Element {
   const ringStyle = ringColor ? ({ '--atlas-token-ring-color': ringColor } as React.CSSProperties) : undefined;
 
   return (
     <div className={`atlas-token-portrait ${showRing ? '' : 'atlas-token-portrait--unframed'} ${className ?? ''}`} style={style}>
       <div className="atlas-token-image-wrapper">
-        <Art src={src} alt={alt} lazy={lazy} reveal={reveal} pending={pending} onFailed={onFailed} />
+        <Art src={src} alt={alt} lazy={lazy} reveal={reveal} pending={pending} />
       </div>
       {showRing && <div className="atlas-token-ring" style={ringStyle} />}
     </div>

@@ -54,7 +54,7 @@ function ArtFallback({ asset }: { asset: AnyAsset }): React.JSX.Element {
  * placeholder, never the full image. Images load with their card: the grid
  * mounts rows ahead of the view, so their art is there when they scroll in.
  */
-function Artwork({ asset, awaitsArt, onThumbnailFailed }: { asset: AnyAsset; awaitsArt: boolean; onThumbnailFailed: () => void }): React.JSX.Element {
+function Artwork({ asset }: { asset: AnyAsset }): React.JSX.Element {
   if (asset.type === 'encounters' && asset.tokenPreviews.length > 0) {
     const overflow = Math.max(0, asset.tokens.length - asset.tokenPreviews.length);
     return (
@@ -75,15 +75,15 @@ function Artwork({ asset, awaitsArt, onThumbnailFailed }: { asset: AnyAsset; awa
       </div>
     );
   }
-  if (awaitsArt) {
+  if (asset.thumbnailPending) {
     return asset.type === 'tokens'
       ? <TokenPortrait src="" alt={asset.name} showRing={asset.showRing} pending />
       : <Skeleton className="atlas-asset-card-art-skeleton" live />;
   }
   if (asset.thumbnailUrl) {
     return asset.type === 'tokens'
-      ? <TokenPortrait src={asset.thumbnailUrl} alt={asset.name} showRing={asset.showRing} reveal onFailed={onThumbnailFailed} />
-      : <RevealImage src={asset.thumbnailUrl} alt={asset.name} fallback={<ArtFallback asset={asset} />} onFailed={onThumbnailFailed} />;
+      ? <TokenPortrait src={asset.thumbnailUrl} alt={asset.name} showRing={asset.showRing} reveal />
+      : <RevealImage src={asset.thumbnailUrl} alt={asset.name} fallback={<ArtFallback asset={asset} />} />;
   }
   return <ArtFallback asset={asset} />;
 }
@@ -115,11 +115,7 @@ export const AssetCard = memo(function AssetCard({
   const nameId = useId();
   const statusId = useId();
   const linkedToken = asset.type === 'tokens' && asset.statblockPath ? asset : null;
-  // A thumbnail whose file went while the grid was open (deleted outside Atlas) is made again, as a missing one is.
-  const [lostThumbnail, setLostThumbnail] = useState<string | null>(null);
-  const thumbnailLost = lostThumbnail !== null && lostThumbnail === asset.thumbnailUrl
-    && (asset.type === 'tokens' || asset.type === 'maps') && asset.thumbnailUrl !== asset.imageUrl;
-  const awaitsArt = asset.thumbnailPending === true || thumbnailLost;
+  const awaitsArt = asset.thumbnailPending === true;
   const sceneMarks = useSceneMarks(asset.type === 'scenes' ? asset.scenePath : undefined);
   const status = cardStatus(asset, spawnCount, statblockMissing);
   // A finger types no count over a card: the selected token's counter stands ready at one, and its Go spawns.
@@ -216,7 +212,7 @@ export const AssetCard = memo(function AssetCard({
             onPointerOver={trackControl}
           >
             <div className="atlas-asset-card-thumb" aria-hidden="true">
-              <Artwork asset={asset} awaitsArt={awaitsArt} onThumbnailFailed={() => setLostThumbnail(asset.thumbnailUrl ?? null)} />
+              <Artwork asset={asset} />
 
               {!pick && (
                 <span className="atlas-asset-card-checkbox" onClick={(event) => { event.stopPropagation(); onSelect(asset.id, event, true); }}>

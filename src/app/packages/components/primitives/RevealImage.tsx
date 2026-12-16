@@ -14,8 +14,6 @@ interface RevealImageProps {
   className?: string | undefined;
   /** Shown in place of an image that could not be loaded. */
   fallback?: React.ReactNode;
-  /** Called when the image could not be loaded. */
-  onFailed?: (() => void) | undefined;
 }
 
 /**
@@ -24,7 +22,7 @@ interface RevealImageProps {
  * with the corner radius the placeholder takes over. An image this window has
  * shown before appears at once, so scrolling a list back never flickers.
  */
-export function RevealImage({ src, alt, lazy, className, fallback, onFailed }: RevealImageProps): React.JSX.Element {
+export function RevealImage({ src, alt, lazy, className, fallback }: RevealImageProps): React.JSX.Element {
   const reveal = useImageReveal(src);
   if (reveal.status === 'failed' && fallback !== undefined) return <>{fallback}</>;
 
@@ -46,10 +44,6 @@ export function RevealImage({ src, alt, lazy, className, fallback, onFailed }: R
         decoding="async"
         loading={lazy ? 'lazy' : undefined}
         {...reveal.imageProps}
-        onError={() => {
-          reveal.imageProps.onError();
-          onFailed?.();
-        }}
       />
     </>
   );
