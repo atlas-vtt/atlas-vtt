@@ -6,7 +6,7 @@ import { readLibraryChanges } from './libraryReader';
 import { mergeLibraryChanges, type LibraryMergeResult } from './mergeLibraryChanges';
 import { LibraryWriter, type SaveKind } from './libraryWriter';
 import { LIBRARY_FILE_FORMAT } from './collectionFile';
-import { assetKey, collectionIdentity, COPY_SETTLE_MS, emptyLibraryState, libraryClock, type LibraryState } from './libraryState';
+import { assetKey, collectionIdentity, COPY_SETTLE_MS, copyKey, emptyLibraryState, libraryClock, type LibraryState } from './libraryState';
 import { hashText } from '../../utils/hashing';
 import { collectionFilePath, LEGACY_INDEX_FILE, recordFilePath } from './libraryPaths';
 import { trashVaultItem } from '../../utils/trashVaultItem';
@@ -124,7 +124,7 @@ export class LibrarySync {
     for (const asset of Object.values(metadata.assets)) {
       const identity = assetKey(asset.id);
       present.add(identity);
-      if (this.state.derived[identity] !== undefined || !isRecoveredId(asset.id) || fromFiles.has(identity)) continue;
+      if (this.state.derived[identity] !== undefined || !isRecoveredId(asset.id) || fromFiles.has(identity) || fromFiles.has(copyKey(asset.id))) continue;
       if (this.app.vault.getFileByPath(recordFilePath(asset))) continue;
       const adoptedNow = !before.has(asset.id);
       const untouchedFromBefore = !migrated && asset.modifiedAt === asset.createdAt;
