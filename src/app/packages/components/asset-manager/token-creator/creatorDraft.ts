@@ -30,6 +30,8 @@ export interface CreatorSettings {
 // Only saving it or Discard clears it.
 const drafts = new Map<CreatorMode, CreatorDraft>();
 const settings = new Map<CreatorMode, CreatorSettings>();
+// A save goes on for a moment after its creator closed, and a creator may open with the draft before it ends.
+const takers = new Map<CreatorMode, (ids: readonly string[]) => void>();
 
 function revokePreviews(previews: readonly TokenPreview[]): void {
   for (const preview of previews) if (preview.previewUrl.startsWith('blob:')) URL.revokeObjectURL(preview.previewUrl);
@@ -46,9 +48,29 @@ export function keepCreatorDraft(mode: CreatorMode, draft: CreatorDraft): void {
   else drafts.set(mode, draft);
 }
 
-/** Forgets the draft without revoking its images: a creator that opened with it holds them now. */
-export function forgetCreatorDraft(mode: CreatorMode): void {
+/**
+ * Forgets the draft without revoking its images: the creator that opened with it holds them now, and
+ * `removeSaved` takes out those the closed creator's save stores later, until the returned release.
+ */
+export function takeCreatorDraft(mode: CreatorMode, removeSaved: (ids: readonly string[]) => void): () => void {
   drafts.delete(mode);
+  takers.set(mode, removeSaved);
+  return () => { if (takers.get(mode) === removeSaved) takers.delete(mode); };
+}
+
+/** Previews a closed creator's save stored: they leave the creator that opened with its draft since, or else the draft. */
+export function dropSavedPreviews(mode: CreatorMode, ids: readonly string[]): void {
+  const taker = takers.get(mode);
+  if (taker) return taker(ids);
+  const draft = drafts.get(mode);
+  if (!draft) return;
+  const saved = new Set(ids);
+  revokePreviews(draft.previews.filter(p => saved.has(p.id)));
+  keepCreatorDraft(mode, {
+    ...draft,
+    previews: draft.previews.filter(p => !saved.has(p.id)),
+    conversions: new Map([...draft.conversions].filter(([id]) => !saved.has(id))),
+  });
 }
 
 export function creatorSettings(mode: CreatorMode): CreatorSettings {
