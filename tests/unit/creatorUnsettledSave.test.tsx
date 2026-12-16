@@ -65,6 +65,7 @@ function vault({ listed = true } = {}) {
 const createButton = (): HTMLButtonElement => screen.getByRole('button', { name: /Create.*↵/ });
 const footer = (view: ReturnType<typeof render>): string => view.container.querySelector('.atlas-token-creator__footer')!.textContent ?? '';
 const loading = (view: ReturnType<typeof render>): boolean => view.container.querySelector('.atlas-token-creator__previews .atlas-skeleton') !== null;
+const cardOf = (name: string): HTMLElement => screen.getByDisplayValue(name).closest<HTMLElement>('.atlas-token-card')!;
 
 /** Wolf and Bear in a creator whose save Wolf's registration leaves uncertain; Bear's art is never written. */
 async function saveUncertainly(setup: ReturnType<typeof vault>): Promise<ReturnType<typeof render>> {
@@ -138,6 +139,28 @@ describe('a draft of a save that could not tell whether it registered it', () =>
     setup.state.refusing = false;
     Reflect.set(AssetService, 'instance', null);
     expect(await settled(setup.open())).toEqual({ listed: ['Wolf', 'Bear'], createOff: false, saysWhy: false });
+  });
+
+  it.each<[string, () => void]>([
+    ['its card', () => fireEvent.click(cardOf('Wolf').querySelector('.atlas-token-card__remove')!)],
+    ['the rail', () => {
+      for (const name of ['Wolf', 'Bear']) {
+        const check = cardOf(name).querySelector('[role=checkbox]')!;
+        if ((check.getAttribute('aria-checked') === 'true') !== (name === 'Wolf')) fireEvent.click(check);
+      }
+      fireEvent.click(document.querySelector('.atlas-token-creator__danger')!);
+    }],
+  ])('holds Create back no more once the GM removed it by %s', async (_way, removeWolf) => {
+    const setup = vault({ listed: false });
+    await AssetService.getInstance(setup.app).initialize();
+    const first = await saveUncertainly(setup);
+    expect(await settled(first)).toEqual({ listed: ['Wolf', 'Bear'], createOff: true, saysWhy: true });
+
+    removeWolf();
+    expect(await settled(first)).toEqual({ listed: ['Bear'], createOff: false, saysWhy: false });
+    first.unmount();
+
+    expect(await settled(setup.open())).toEqual({ listed: ['Bear'], createOff: false, saysWhy: false });
   });
 
   it('stays listed with Create off, saying why, when the library cannot be read', async () => {
