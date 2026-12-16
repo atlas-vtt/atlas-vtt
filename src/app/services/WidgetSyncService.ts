@@ -261,14 +261,28 @@ export class WidgetSyncService {
   }
   
   /**
+   * Obsidian quits: pauses every running timer at the time it has left and saves it. Null while no
+   * timer runs, since Obsidian must not be made to wait for nothing (`waitBeforeQuit`).
+   */
+  saveForQuit(): Promise<void> | null {
+    const running = [...this.stores.values()].some((store) => Object.values(store.getState().widgetSettings.widgets)
+      .some((widget) => widget.type === 'timer' && widget.running !== undefined));
+    return running ? this.closeAll() : null;
+  }
+
+  /** Every view closes, so no timer keeps running; resolves once scenes and libraries are saved. */
+  private closeAll(): Promise<void> {
+    for (const viewId of this.stores.keys()) this.closeView(viewId);
+    const saves = [...this.stores.values()].map((store) => store.flushStorage());
+    return Promise.all([...saves, this.collectionWidgets.flush()]).then(() => undefined);
+  }
+
+  /**
    * Clean up resources
    */
   destroy(): void {
     WidgetSyncService.instances.delete(this.plugin.app);
-    // Atlas unloads: every view closes, so no timer keeps running
-    for (const viewId of this.stores.keys()) this.closeView(viewId);
-    this.stores.forEach((store) => { void store.flushStorage(); });
-    this.collectionWidgets.flush();
+    void this.closeAll();
     this.unsubscribers.forEach((unsubscribe) => unsubscribe());
     this.unsubscribers.clear();
 
