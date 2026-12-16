@@ -116,6 +116,17 @@ describe('a record whose only file names another collection as the one it was wr
 });
 
 describe('art described by another version of a record file', () => {
+  it("is its record's own when that version was written for the folder it lies in: a move on one device raced an edit on another", async () => {
+    const { device: d, hag } = await fenAndHills();
+    await d.app.vault.adapter.write(`${HILLS}/tokens/${hag.id}.json`, d.files.get(`${FEN}/tokens/${hag.id}.json`)!.replaceAll('Fen', 'Hills'));
+    await d.app.vault.adapter.write(`${HILLS}/tokens/hag.webp`, 'HAG');
+    await d.app.vault.adapter.remove(`${FEN}/tokens/hag.webp`);
+    await d.assets.reconcileWithVault(new Set([`${FEN}/tokens/hag.webp`]));
+
+    expect(await d.assets.getAssetById(hag.id)).toMatchObject({ collection: 'Hills', imagePath: `${HILLS}/tokens/hag.webp` });
+    d.assets.cancelScheduledChecks();
+  });
+
   it('is taken by no other record whose art of the same name went', async () => {
     const { device: d, hag } = await fenAndHills();
     await d.assets.createCollection('Crypt');

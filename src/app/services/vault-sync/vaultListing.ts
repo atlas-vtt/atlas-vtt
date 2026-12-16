@@ -3,6 +3,7 @@ import type { AssetMetadata } from '../AssetService';
 import { COLLECTIONS_DIR } from '../assetPaths';
 import { isAdoptableJson } from './assetAdoption';
 import { indexedPaths, ownedPaths, primaryPath } from './assetFiles';
+import type { DescribingFile } from './assetRelink';
 import type { VaultListing } from './reconcileIndex';
 import { isRecordFileCandidate } from '../library/libraryPaths';
 import { parseRecordFile, RECORD_FORMAT } from '../library/recordFile';
@@ -14,10 +15,8 @@ export interface VaultReadings {
   unlisted: ReadonlySet<string>;
   /** Parsed content of the asset JSON files the index does not know and no record is kept in. */
   json: ReadonlyMap<string, unknown>;
-  /** The paths described by record files the index owns no file of (a copy waiting to settle): the library merge's, never adopted. */
-  described: ReadonlySet<string>;
-  /** The described paths whose record file was written for another collection's folder: a copy's, which no record whose file went may take. */
-  copied: ReadonlySet<string>;
+  /** The paths described by record files the index owns no file of (a copy waiting to settle, another version of a record), with those files: the library merge's, never adopted. */
+  described: ReadonlyMap<string, readonly DescribingFile[]>;
 }
 
 const listedFiles = (app: App): Set<string> => new Set(app.vault.getFiles().map((file) => file.path));
@@ -45,8 +44,7 @@ export async function readVault(app: App, metadata: AssetMetadata): Promise<Vaul
 
   const owned = indexedPaths(metadata);
   const json = new Map<string, unknown>();
-  const described = new Set<string>();
-  const copied = new Set<string>();
+  const described = new Map<string, DescribingFile[]>();
   for (const path of files) {
     if (owned.has(path) || !(isAdoptableJson(path) || isRecordFileCandidate(path))) continue;
     const parsed = parseRecordFile(await readText(app, path), path);
@@ -56,13 +54,11 @@ export async function readVault(app: App, metadata: AssetMetadata): Promise<Vaul
       if (isAdoptableJson(path) && (parsed.format ?? 0) <= RECORD_FORMAT) json.set(path, parsed.payload);
     } else {
       const reading = { record: parsed.record, writtenFor: parsed.writtenFor };
-      for (const claimed of ownedPaths(placedRecord(reading))) {
-        described.add(claimed);
-        if (!atHome(reading)) copied.add(claimed);
-      }
+      const file = { id: parsed.record.id, atHome: atHome(reading) };
+      for (const claimed of ownedPaths(placedRecord(reading))) described.set(claimed, [...(described.get(claimed) ?? []), file]);
     }
   }
-  return { unlisted, json, described, copied };
+  return { unlisted, json, described };
 }
 
 /**
@@ -78,5 +74,5 @@ export function listVault(app: App, readings: VaultReadings, deleted: ReadonlySe
       .filter((child): child is TFolder => child instanceof TFolder && !child.name.startsWith('.'))
       .map((folder) => folder.name),
   );
-  return { files, collectionFolders, deleted, json: readings.json, described: readings.described, copied: readings.copied, recorded };
+  return { files, collectionFolders, deleted, json: readings.json, described: readings.described, recorded };
 }

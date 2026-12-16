@@ -2,7 +2,7 @@ import type { Asset, AssetMetadata } from '../AssetService';
 import { collectionIdOfPath } from '../assetPaths';
 import type { PathMove } from '../renamedPaths';
 import { baseName } from '../../utils/pathUtils';
-import { defaultJsonPath, primaryPath, setPrimaryPath, sidecarPath } from './assetFiles';
+import { defaultJsonPath, primaryPath, recordFilePath, setPrimaryPath, sidecarPath } from './assetFiles';
 import { isReservedCollectionPath } from './reservedPaths';
 
 /** File operations that bring the collection folders in line with the index. */
@@ -17,11 +17,32 @@ export interface RelinkResult {
   fileMoves: PathMove[];
 }
 
+/** A record file the index owns none of: the id of the record it holds, and whether it was written for the folder it lies in. */
+export interface DescribingFile {
+  id: string;
+  atHome: boolean;
+}
+
+/** A record looking for its file: its id, and whether it has no record file at its own place. */
+interface Claimant {
+  id: string;
+  homeless: boolean;
+}
+
+/**
+ * Whether the files describing a path let `claimant` take it. Each must be its
+ * own: a file of another record is that record's. One written for another
+ * collection's folder is a copy of it while it has its own file in place, and
+ * otherwise its own file, moved before it could be rewritten.
+ */
+const mayTake = (describing: readonly DescribingFile[], claimant: Claimant): boolean =>
+  describing.every((file) => file.id === claimant.id && (file.atHome || claimant.homeless));
+
 /** Files no record owns, by file name, handed out once each to records whose file moved. */
 class UnownedFiles {
   private readonly byName = new Map<string, string[]>();
 
-  constructor(files: ReadonlySet<string>, private readonly owned: Set<string>) {
+  constructor(files: ReadonlySet<string>, private readonly owned: Set<string>, private readonly described: ReadonlyMap<string, readonly DescribingFile[]>) {
     for (const path of files) {
       if (owned.has(path) || isReservedCollectionPath(path)) continue;
       const name = baseName(path);
@@ -31,9 +52,10 @@ class UnownedFiles {
     }
   }
 
-  /** The only unowned file with the name of `path`, now owned; null when there is none or several. */
-  claim(path: string): string | null {
-    const candidates = (this.byName.get(baseName(path)) ?? []).filter((candidate) => !this.owned.has(candidate));
+  /** The only unowned file with the name of `path` that `claimant` may take, now owned; null when there is none or several. */
+  claim(path: string, claimant: Claimant): string | null {
+    const candidates = (this.byName.get(baseName(path)) ?? [])
+      .filter((candidate) => !this.owned.has(candidate) && mayTake(this.described.get(candidate) ?? [], claimant));
     const [only] = candidates;
     if (candidates.length !== 1 || !only) return null;
     this.owned.add(only);
@@ -78,16 +100,18 @@ export function relinkAssets(
   owned: Set<string>,
   ops: VaultFileOps,
   recorded: ReadonlySet<string> = new Set(),
+  described: ReadonlyMap<string, readonly DescribingFile[]> = new Map(),
 ): RelinkResult {
-  const unowned = new UnownedFiles(files, owned);
+  const unowned = new UnownedFiles(files, owned, described);
   const fileMoves: PathMove[] = [];
   let changed = false;
 
   for (const [id, asset] of Object.entries(metadata.assets)) {
+    const claimant: Claimant = { id, homeless: !files.has(recordFilePath(asset)) };
     const sidecar = sidecarPath(asset);
     let sidecarAt = sidecar && files.has(sidecar) ? sidecar : null;
     if (sidecar && !sidecarAt) {
-      sidecarAt = unowned.claim(sidecar);
+      sidecarAt = unowned.claim(sidecar, claimant);
       if (sidecarAt) {
         asset.filePath = sidecarAt;
         changed = true;
@@ -96,7 +120,7 @@ export function relinkAssets(
 
     const primary = primaryPath(asset);
     if (!primary || !files.has(primary)) {
-      const found = primary ? unowned.claim(primary) : null;
+      const found = primary ? unowned.claim(primary, claimant) : null;
       if (found && primary) {
         setPrimaryPath(asset, found);
         fileMoves.push({ from: primary, to: found });
