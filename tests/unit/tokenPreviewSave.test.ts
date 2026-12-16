@@ -199,6 +199,20 @@ describe('a save of the asset index that fails', () => {
     expect(options.onSaved).not.toHaveBeenCalled();
   });
 
+  it('counts a token as saved when the cache\'s write threw after it landed, before the library files were read', async () => {
+    const { app, files, assetService, options, preview } = setup();
+    await assetService.getTokenAssets();
+    interceptWrites(app.vault.adapter, 'write', (path, data) => {
+      if (!path.endsWith('assets-metadata.json')) return;
+      files.set(path, data as string);
+      throw new Error('Disk full');
+    });
+    expect(await saveTokenPreviews({ ...options, previews: [wolf(preview)] })).toBe(1);
+    const [token] = await assetService.getTokenAssets();
+    expect(cachedIds(files)).toEqual([token!.id]);
+    expect(stored(files)).toEqual([token!.imagePath]);
+  });
+
   it('goes on with the next hundred after a batch fails, and takes back only that batch\'s files', async () => {
     const { app, files, assetService, options, preview } = setup();
     app.fileManager.trashFile = vi.fn(async (trashed: TFile) => { files.delete(trashed.path); });

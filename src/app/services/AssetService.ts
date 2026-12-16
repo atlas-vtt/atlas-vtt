@@ -1,5 +1,5 @@
 import { parseResourceDefinitions } from '../resources/resourceDefinitions';
-import { wasRegistrationSaved } from './assetRegistrationRecovery';
+import { isCheckableBatch, wasRegistrationSaved } from './assetRegistrationRecovery';
 import { SettingsService } from './SettingsService';
 import { App, TFile, TFolder } from 'obsidian';
 import { ensureAdapterFolder, renameFolderInVault } from '../plugin/vaultFolders';
@@ -1009,10 +1009,9 @@ export class AssetService {
     try {
       await this.saveMetadata();
     } catch (error) {
-      // One write holds every asset, so one of a batch of tokens or of maps tells whether all were saved
-      const [first] = newAssets;
-      if (!first || (first.type !== 'token' && first.type !== 'map') || newAssets.some((asset) => asset.type !== first.type)) throw error;
-      if (!await wasRegistrationSaved(this.app, first)) {
+      if (!isCheckableBatch(newAssets)) throw error;
+      // A record file not written fails the save for certain; with every one written, only the cache's own write may have failed.
+      if (!this.library.wroteRecordsOf(newAssets) || !await wasRegistrationSaved(this.app, newAssets)) {
         const previous = structuredClone(this.metadata!);
         for (const newAsset of newAssets) delete previous.assets[newAsset.id];
         await this.rollBackTo(previous);
