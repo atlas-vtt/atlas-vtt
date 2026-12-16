@@ -7,6 +7,7 @@ import { collectionSnapshotsFolder, isSnapshotJsonPath, legacySnapshotFolderFor,
 import { removeEmptyHiddenFolders } from '../utils/hiddenVaultFiles';
 import { COLLECTIONS_DIR } from '../services/assetPaths';
 import { ensureAdapterFolder, ensureFolder } from '../plugin/vaultFolders';
+import { originalOfCopy } from '../services/library/recordHolders';
 
 type SceneKey = Pick<SceneAsset, 'id' | 'collection'>;
 
@@ -48,16 +49,22 @@ export async function trashSceneSnapshots(app: App, scene: SceneKey): Promise<vo
 /**
  * Moves the snapshots of scenes whose collection changed outside Atlas (a map
  * dragged into another collection's folder) to their collection's folder, so
- * they stay with the scene. A scene whose folder is in place is left alone.
+ * they stay with the scene. A scene taken in from a copied collection folder
+ * takes the folder copied with it, named for the scene it was copied from,
+ * unless a scene of that id is in its collection. A scene whose folder is in
+ * place is left alone.
  */
 export async function followSceneSnapshots(app: App, scenes: readonly SceneKey[]): Promise<void> {
   const collections = (app.vault.getFolderByPath(COLLECTIONS_DIR)?.children ?? []).filter((child) => child instanceof TFolder);
+  const held = new Set(scenes.map(snapshotFolderOf));
   for (const scene of scenes) {
     const target = snapshotFolderOf(scene);
     if (app.vault.getFolderByPath(target)) continue;
+    const copied = sceneSnapshotFolder(scene.collection, originalOfCopy(scene.id));
     const found = collections
       .map((collection) => app.vault.getFolderByPath(sceneSnapshotFolder(collection.name, scene.id)))
-      .find((folder): folder is TFolder => folder !== null);
+      .find((folder): folder is TFolder => folder !== null)
+      ?? (held.has(copied) ? null : app.vault.getFolderByPath(copied));
     if (!found) continue;
     await ensureFolder(app, parentFolderOf(target));
     await app.fileManager.renameFile(found, target);
