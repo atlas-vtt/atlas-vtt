@@ -298,6 +298,12 @@ $zoom-button-size: 24px;
   height: $zoom-button-size;
 }
 
+// The placeholder's zoom row holds the card's percent button for its height alone: it takes no room beside the bar.
+.atlas-token-creator__grid-skeleton .atlas-token-card__zoom-value {
+  width: 0;
+  margin-inline-start: -$spacing-xs;
+}
+
 .atlas-token-card__name {
   @include atlas-text-input;
   background: transparent;
