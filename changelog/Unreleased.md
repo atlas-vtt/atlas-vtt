@@ -2,3 +2,20 @@
 
 - Deleting a token whose art another token still uses no longer says its art file goes to the trash.
 - Deleting a collection now also takes its tokens off the maps that stay, where they were left behind without art, and its confirmation names those maps and the encounters the tokens leave.
+- A delete that fails no longer moves anything to the trash or takes tokens off your maps: everything stays as it was, and deleting several collections at once is all or nothing.
+- Undo and redo no longer bring back a token you deleted from the asset manager as an empty ring.
+- Deleting a token also removes it from a scene where you had only just placed it, and from a scene that is still opening.
+- Deleting a token now finds the encounters you saved from a map as well: the confirmation names them and the token leaves them.
+- An encounter that loses a token through a delete says how many tokens it holds now and gets a new picture. A description you wrote yourself stays.
+- Deleting a token whose art its linked statblock note shows takes that picture out of the note, and the confirmation names the note.
+- A damaged encounter file no longer stops you from deleting tokens.
+- The delete confirmation says the tokens leave "the maps" when they are placed on several.
+- Turning the token ring on for a token made without one crops its art to fill the ring, as for a new token, instead of shrinking the whole picture into it.
+- Replacing a token's art in its editor keeps the token's name.
+- Closing the asset manager while the creator saves no longer offers the images it had already saved a second time.
+- A map or token whose file cannot be written is no longer reported as created, and the message that a save failed can be read while the creator is open.
+- A running timer pauses at the time it had left when you switch to another scene, close its tab or quit Obsidian, and a timer shared by a collection keeps running while you move between its scenes.
+- The widget bar no longer wakes up by itself while the mouse rests on it.
+- The tags of the starter tokens show right after the download, without a restart.
+- Unlinking a token from its statblock gives its tokens on your maps their own name back.
+- A token in the library whose picture cannot be loaded shows its first letter instead of an empty ring.
