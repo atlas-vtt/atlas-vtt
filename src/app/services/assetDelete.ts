@@ -161,11 +161,15 @@ export async function planCollectionDelete(app: App, assetService: AssetService,
  */
 function leavingWithArt(app: App, plan: AssetDeletePlan): NonNullable<DeleteOptions['beforeTrash']> {
   const notes = new Set(plan.notes.map((note) => note.path));
+  const planned = new Set(plan.trashedArt.map((token) => token.id));
   return async (goes, trashed) => {
     const art = trashedArtOf(goes);
     if (art.length === 0) return;
+    // A token that came into a deleted collection while the confirmation was open goes too: its scenes are read now.
+    const unplanned = trashedImages(art.filter((token) => !planned.has(token.id)));
+    const scenes = unplanned.length > 0 ? [...plan.scenes, ...(await findTokenPlacements(app, unplanned))] : plan.scenes;
     // Also with no scene the plan saw: an open view may show a placement not saved yet, or its history one the GM undid.
-    await removeTokenPlacements(app, plan.scenes, trashedImages(art), trashed);
+    await removeTokenPlacements(app, scenes, trashedImages(art), trashed);
     const released = art.flatMap(({ statblockPath, imagePath }) => (statblockPath && notes.has(statblockPath) ? [{ statblockPath, imagePath }] : []));
     if (released.length === 0) return;
     const links = await statblockLinks(app);
