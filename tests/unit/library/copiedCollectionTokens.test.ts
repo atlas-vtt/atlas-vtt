@@ -2,6 +2,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AssetService, type Asset, type EncounterAsset, type GroupTokenRef } from '../../../src/app/services/AssetService';
 import { carryOutAssetDelete, carryOutCollectionDelete, planAssetDelete, planCollectionDelete } from '../../../src/app/services/assetDelete';
+import { transferAssets } from '../../../src/app/services/assetTransfer/assetTransfer';
 import { RECORD_KEY } from '../../../src/app/services/library/recordFile';
 import { COPY_SETTLE_MS, libraryClock } from '../../../src/app/services/library/libraryState';
 import { createInMemoryApp, type InMemoryApp } from '../../mocks/inMemoryVault';
@@ -11,6 +12,7 @@ const COPY = 'atlas-vtt/collections/Fen copy';
 const HAG_ART = 'atlas-vtt/assets/hag.webp';
 const WOLF_ART = 'atlas-vtt/assets/wolf.webp';
 const CACHE = 'atlas-vtt/.atlas-data/assets-metadata.json';
+const AMBUSH_THUMBNAIL = 'app://vault/atlas-vtt/assets/encounter-thumbnails/ambush.png?1792500000000';
 
 interface Device extends InMemoryApp {
   assets: AssetService;
@@ -42,16 +44,20 @@ async function fenWithAmbush(): Promise<{ device: Device; hag: Asset; wolf: Asse
   await a.assets.createCollection('Hills');
   const hag = await a.assets.addTokenAsset({ name: 'Hag', imagePath: HAG_ART, collection: 'Fen', tags: [] });
   const wolf = await a.assets.addTokenAsset({ name: 'Wolf', imagePath: WOLF_ART, collection: 'Hills', tags: [] });
-  const ambush = await a.assets.createEncounter({ name: 'Ambush', collection: 'Fen', tags: [], data: { description: 'At the ford' }, tokens: [refTo(hag), refTo(wolf)] });
+  const ambush = await a.assets.createEncounter({
+    name: 'Ambush', collection: 'Fen', tags: ['ford'], thumbnailUrl: AMBUSH_THUMBNAIL, data: { description: 'At the ford' }, tokens: [refTo(hag), refTo(wolf)],
+  });
   return { device: a, hag, wolf, ambush };
 }
 
-/** The file manager copies Fen's folder; the copy is taken in once it stood beside the original. */
-async function copyFen(target: InMemoryApp, from: InMemoryApp = target): Promise<void> {
-  for (const [path, content] of [...from.files]) {
-    if (path.startsWith(`${FEN}/`)) await target.app.vault.adapter.write(COPY + path.slice(FEN.length), content);
+/** The file manager copies a collection's folder; the copy is taken in once it stood beside the original. */
+async function copyFolder(target: InMemoryApp, from: string, to: string, source: InMemoryApp = target): Promise<void> {
+  for (const [path, content] of [...source.files]) {
+    if (path.startsWith(`${from}/`)) await target.app.vault.adapter.write(to + path.slice(from.length), content);
   }
 }
+
+const copyFen = (target: InMemoryApp, from: InMemoryApp = target): Promise<void> => copyFolder(target, FEN, COPY, from);
 
 async function settle(...devices: Device[]): Promise<void> {
   for (const d of devices) await d.assets.reconcileWithVault();
@@ -80,6 +86,17 @@ describe('a collection folder copied in the file manager', () => {
     expect(refIds(copied)).toEqual({ tokens: [copiedHag.id, wolf.id], data: [copiedHag.id, wolf.id] });
     expect(fileRefIds(a, copied)).toEqual([copiedHag.id, wolf.id]);
     expect(refIds(await encounterIn(a, 'Fen')).tokens).toEqual([hag.id, wolf.id]);
+    a.assets.cancelScheduledChecks();
+  });
+
+  it("keeps the name, tags, description and thumbnail of the copy's encounter", async () => {
+    const { device: a } = await fenWithAmbush();
+    await copyFen(a);
+    await settle(a);
+
+    const copied = await encounterIn(a, 'Fen copy');
+    expect(copied).toMatchObject({ name: 'Ambush', tags: ['ford'], thumbnailUrl: AMBUSH_THUMBNAIL, data: { description: 'At the ford' } });
+    expect(JSON.parse(a.files.get(copied.filePath!)!)[RECORD_KEY]).toMatchObject({ id: copied.id, name: 'Ambush', tags: ['ford'], collection: 'Fen copy' });
     a.assets.cancelScheduledChecks();
   });
 
@@ -160,6 +177,49 @@ describe('a collection folder copied in the file manager', () => {
 
     expect(refIds(await encounterIn(a, 'Fen copy')).tokens).toEqual([wolf.id]);
     expect(refIds(await encounterIn(a, 'Fen')).tokens).toEqual([hag.id, wolf.id]);
+    a.assets.cancelScheduledChecks();
+  });
+});
+
+describe('references no copy made', () => {
+  it('keeps a token of the original that the GM puts into an encounter of the copy', async () => {
+    const { device: a, hag } = await fenWithAmbush();
+    await copyFen(a);
+    await settle(a);
+
+    const watch = await a.assets.createEncounter({ name: 'Watch', collection: 'Fen copy', tags: [], tokens: [refTo(hag)] });
+    await settle(a);
+
+    expect(refIds((await a.assets.getAssetById(watch.id)) as EncounterAsset).tokens).toEqual([hag.id]);
+    a.assets.cancelScheduledChecks();
+  });
+
+  it("leaves the encounters of a collection a copied token is moved into as they are", async () => {
+    const { device: a, hag } = await fenWithAmbush();
+    const patrol = await a.assets.createEncounter({ name: 'Patrol', collection: 'Hills', tags: [], tokens: [refTo(hag)] });
+    await copyFen(a);
+    await settle(a);
+
+    const copiedHag = await tokenIn(a, 'Fen copy', 'Hag');
+    await transferAssets(a.app, a.assets, { assetIds: [copiedHag.id], targetCollectionId: 'Hills', mode: 'move' });
+    await settle(a);
+
+    expect(refIds((await a.assets.getAssetById(patrol.id)) as EncounterAsset).tokens).toEqual([hag.id]);
+    a.assets.cancelScheduledChecks();
+  });
+
+  it("names the second copy's own tokens in a copy of a copy", async () => {
+    const { device: a, wolf } = await fenWithAmbush();
+    await copyFen(a);
+    await settle(a);
+    await copyFolder(a, COPY, `${COPY} 2`);
+    await settle(a);
+
+    const copied = await encounterIn(a, 'Fen copy 2');
+    const hagOfCopy = await tokenIn(a, 'Fen copy 2', 'Hag');
+    expect(copied.name).toBe('Ambush');
+    expect(refIds(copied)).toEqual({ tokens: [hagOfCopy.id, wolf.id], data: [hagOfCopy.id, wolf.id] });
+    expect(refIds(await encounterIn(a, 'Fen copy')).tokens[0]).toBe((await tokenIn(a, 'Fen copy', 'Hag')).id);
     a.assets.cancelScheduledChecks();
   });
 });
