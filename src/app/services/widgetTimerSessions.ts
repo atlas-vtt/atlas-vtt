@@ -29,7 +29,7 @@ export interface LeftCollection {
 export class TimerSessions {
   /** Views that are closing: they still sync, but no longer keep a timer running for others. */
   private readonly closing = new Set<string>();
-  /** The collection each loading view left, until its next scene has loaded. */
+  /** The collection each loading view showed last, until a scene has loaded: a scene left behind its loading screen was never shown. */
   private readonly leaving = new Map<string, LeftCollection>();
 
   constructor(private readonly host: TimerSessionHost) {}
@@ -49,7 +49,7 @@ export class TimerSessions {
       }
     }
     const collectionId = mapPath ? this.host.collectionFor(mapPath) : null;
-    if (collectionId) this.leaving.set(viewId, { collectionId, at: now });
+    if (collectionId && !this.leaving.has(viewId)) this.leaving.set(viewId, { collectionId, at: now });
   }
 
   /** Stops what only this view shows as it closes; until it is forgotten it keeps no timer running. */
