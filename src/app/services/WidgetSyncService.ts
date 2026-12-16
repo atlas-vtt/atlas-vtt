@@ -261,18 +261,16 @@ export class WidgetSyncService {
   }
   
   /**
-   * Obsidian quits: pauses every running timer at the time it has left and saves it. Null while no
-   * timer runs, since Obsidian must not be made to wait for nothing (`waitBeforeQuit`).
+   * Obsidian quits, or may still stay open: saves every running timer at the time it has left and
+   * leaves it running. Null while no timer runs, since Obsidian must not be made to wait for nothing
+   * (`waitBeforeQuit`).
    */
   saveForQuit(): Promise<void> | null {
-    const running = [...this.stores.values()].some((store) => Object.values(store.getState().widgetSettings.widgets)
-      .some((widget) => widget.type === 'timer' && widget.running !== undefined));
-    return running ? this.closeAll() : null;
+    return this.timers.checkpoint(Date.now()) ? this.saveAll() : null;
   }
 
-  /** Every view closes, so no timer keeps running; resolves once scenes and libraries are saved. */
-  private closeAll(): Promise<void> {
-    for (const viewId of this.stores.keys()) this.closeView(viewId);
+  /** Resolves once every scene and library is saved. */
+  private saveAll(): Promise<void> {
     const saves = [...this.stores.values()].map((store) => store.flushStorage());
     return Promise.all([...saves, this.collectionWidgets.flush()]).then(() => undefined);
   }
@@ -282,7 +280,9 @@ export class WidgetSyncService {
    */
   destroy(): void {
     WidgetSyncService.instances.delete(this.plugin.app);
-    void this.closeAll();
+    // Atlas unloads: every view closes, so no timer keeps running
+    for (const viewId of this.stores.keys()) this.closeView(viewId);
+    void this.saveAll();
     this.unsubscribers.forEach((unsubscribe) => unsubscribe());
     this.unsubscribers.clear();
 

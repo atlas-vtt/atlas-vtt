@@ -1,6 +1,6 @@
 import type { ViewAtlasStore } from '../storeFactory';
 import type { WidgetRecord } from '../utils/collectionWidgets';
-import { pausedTimers, timerAt } from '../utils/timerWidget';
+import { checkpointedTimers, pausedTimers, timerAt, timerRun } from '../utils/timerWidget';
 
 /** What `TimerSessions` needs of the widget sync. */
 export interface TimerSessionHost {
@@ -50,6 +50,40 @@ export class TimerSessions {
     }
     const collectionId = mapPath ? this.host.collectionFor(mapPath) : null;
     if (collectionId && !this.leaving.has(viewId)) this.leaving.set(viewId, { collectionId, at: now });
+  }
+
+  /**
+   * Writes every running timer at the time it has left, running on, as the clock's one-minute save
+   * does, so a quit that completes reopens it paused there and one that is cancelled changes nothing
+   * on screen. A collection only a loading view still holds is written at the moment the view left
+   * it, where `collectionLoaded` will stop it. False when no timer runs.
+   */
+  checkpoint(now: number): boolean {
+    let running = false;
+    const collections = new Map<string, number>();
+    for (const left of this.leaving.values()) collections.set(left.collectionId, left.at);
+    const scenes = new Set<string>();
+    for (const store of this.host.stores.values()) {
+      const { mapPath, widgetSettings, setTimerState } = store.getState();
+      if (!showsScene(store) || !mapPath) continue;
+      const collectionId = this.host.collectionFor(mapPath);
+      if (collectionId) collections.set(collectionId, now);
+      if (scenes.has(mapPath)) continue;
+      scenes.add(mapPath);
+      for (const widget of Object.values(widgetSettings.widgets)) {
+        if (widget.type !== 'timer' || widget.scope === 'collection' || !timerRun(widget)) continue;
+        running = true;
+        setTimerState(widget.id, timerAt(widget, now, true));
+      }
+    }
+    for (const [collectionId, at] of collections) {
+      const library = this.host.library(collectionId);
+      const checkpointed = checkpointedTimers(library, at);
+      if (checkpointed === library) continue;
+      running = true;
+      this.host.editLibrary(collectionId, () => checkpointed);
+    }
+    return running;
   }
 
   /** Stops what only this view shows as it closes; until it is forgotten it keeps no timer running. */

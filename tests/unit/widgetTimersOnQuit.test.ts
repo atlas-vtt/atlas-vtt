@@ -131,7 +131,7 @@ describe('running timers when Obsidian quits', () => {
     expect(timerRun(timer(twin, 'shared'))).toBeDefined();
   });
 
-  it('saves the collection-wide timer of a collection a view is leaving behind the next scene\'s loading screen', async () => {
+  it('saves the collection-wide timer of a collection a view is leaving behind the next scene\'s loading screen, at the moment the view left it', async () => {
     const atlas = await startAtlas();
     const first = atlas.assets.getDefaultCollectionId();
     const second = (await atlas.assets.createCollection('Second')).id;
@@ -140,6 +140,7 @@ describe('running timers when Obsidian quits', () => {
     start(cave, 'shared');
     pass(30_000);
     leaveBehindLoadingScreen(atlas, 'map', cave, scenePath(second, 'keep'));
+    pass(5_000);
 
     const tasks = quit(atlas.workspace);
     expect(tasks.isEmpty()).toBe(false);
