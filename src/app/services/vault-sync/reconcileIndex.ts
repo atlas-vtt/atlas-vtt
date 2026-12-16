@@ -3,9 +3,9 @@ import { derivedCollectionRecord, defaultCollectionIdOf, INITIAL_COLLECTION_ID }
 import type { PathMove } from '../renamedPaths';
 import { adoptUnindexedFiles } from './assetAdoption';
 import { indexedPaths } from './assetFiles';
-import { followCopiedTokens } from './copiedTokenRefs';
 import { relinkAssets, type VaultFileOps } from './assetRelink';
 import { followCollectionFolders, forgetCollectionsWithoutFolder } from './collectionFolders';
+import { repairOlderCopiedGroups } from './olderCopiedGroups';
 import { adoptTokenArtwork, dropShadowedRecoveries, tidyRecoveredTokens } from './recoveredTokens';
 
 /** What the vault holds, as the check against the index sees it. */
@@ -16,8 +16,10 @@ export interface VaultListing {
   collectionFolders: ReadonlySet<string>;
   /** Paths deleted since the last check. */
   deleted: ReadonlySet<string>;
-  /** Parsed content of the unindexed asset JSON files. */
+  /** Parsed content of the unindexed asset JSON files that keep no record. */
   json: ReadonlyMap<string, unknown>;
+  /** The paths described by record files the index owns no file of (a copy waiting to settle): the library merge's, never adopted. */
+  described?: ReadonlySet<string>;
   /** Assets whose record file this device has read or written; art or a map missing for now does not remove them. */
   recorded?: ReadonlySet<string>;
 }
@@ -82,8 +84,10 @@ export function reconcileIndex(metadata: AssetMetadata, listing: VaultListing, n
   if (collectionFolders.size > 0) changed = forgetCollectionsWithoutFolder(metadata, collectionFolders, now) || changed;
   changed = dropShadowedRecoveries(metadata) || changed;
   changed = tidyRecoveredTokens(metadata, now) || changed;
+  // What a record file describes is the library merge's to take in, even while it waits.
+  for (const path of listing.described ?? []) owned.add(path);
   changed = adoptUnindexedFiles(metadata, files, listing.json, owned, now) || changed;
-  changed = followCopiedTokens(metadata) || changed;
+  changed = repairOlderCopiedGroups(metadata) || changed;
   changed = adoptTokenArtwork(metadata, files, owned, now) || changed;
   changed = ensureCollectionRecords(metadata) || changed;
 
