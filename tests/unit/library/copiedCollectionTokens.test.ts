@@ -52,9 +52,9 @@ async function fenWithAmbush(): Promise<{ device: Device; hag: Asset; wolf: Asse
 }
 
 /** The file manager copies a collection's folder; the copy is taken in once it stood beside the original. */
-async function copyFolder(target: InMemoryApp, from: string, to: string, source: InMemoryApp = target): Promise<void> {
+async function copyFolder(target: InMemoryApp, from: string, to: string, source: InMemoryApp = target, only = (_path: string): boolean => true): Promise<void> {
   for (const [path, content] of [...source.files]) {
-    if (path.startsWith(`${from}/`)) await target.app.vault.adapter.write(to + path.slice(from.length), content);
+    if (path.startsWith(`${from}/`) && only(path)) await target.app.vault.adapter.write(to + path.slice(from.length), content);
   }
 }
 
@@ -178,6 +178,52 @@ describe('a collection folder copied in the file manager', () => {
 
     expect(refIds(await encounterIn(a, 'Fen copy')).tokens).toEqual([wolf.id]);
     expect(refIds(await encounterIn(a, 'Fen')).tokens).toEqual([hag.id, wolf.id]);
+    a.assets.cancelScheduledChecks();
+  });
+});
+
+describe('the files of a copied folder arriving at different times', () => {
+  const isToken = (path: string): boolean => path.includes('/tokens/');
+
+  it("names the copy's token in an encounter that arrives after that token was taken in", async () => {
+    const { device: a, wolf } = await fenWithAmbush();
+    await copyFolder(a, FEN, COPY, a, isToken);
+    await settle(a);
+    const copiedHag = await tokenIn(a, 'Fen copy', 'Hag');
+    await copyFolder(a, FEN, COPY, a, (path) => !isToken(path));
+    await settle(a);
+
+    expect(refIds(await encounterIn(a, 'Fen copy')).tokens).toEqual([copiedHag.id, wolf.id]);
+    a.assets.cancelScheduledChecks();
+  });
+
+  it('lets an encounter that has stood long enough wait for a token of its folder that has not', async () => {
+    const { device: a, wolf } = await fenWithAmbush();
+    await copyFolder(a, FEN, COPY, a, (path) => !isToken(path));
+    await a.assets.reconcileWithVault();
+    now += COPY_SETTLE_MS / 2;
+    await copyFolder(a, FEN, COPY, a, isToken);
+    await a.assets.reconcileWithVault();
+    now += COPY_SETTLE_MS / 2;
+    await a.assets.reconcileWithVault();
+    expect(await a.assets.getAssets('Fen copy', 'encounter')).toEqual([]);
+
+    now += COPY_SETTLE_MS / 2;
+    await a.assets.reconcileWithVault();
+    expect(refIds(await encounterIn(a, 'Fen copy')).tokens).toEqual([(await tokenIn(a, 'Fen copy', 'Hag')).id, wolf.id]);
+    a.assets.cancelScheduledChecks();
+  });
+
+  it("names the copy's token in an encounter whose original was deleted while the copy waited", async () => {
+    const { device: a, wolf, ambush } = await fenWithAmbush();
+    await copyFen(a);
+    await a.assets.reconcileWithVault();
+    await a.assets.deleteAsset(ambush.id);
+    await settle(a);
+
+    const moved = await encounterIn(a, 'Fen copy');
+    expect(moved).toMatchObject({ id: ambush.id, name: 'Ambush', tags: ['ford'] });
+    expect(refIds(moved).tokens).toEqual([(await tokenIn(a, 'Fen copy', 'Hag')).id, wolf.id]);
     a.assets.cancelScheduledChecks();
   });
 });
