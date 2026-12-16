@@ -1,6 +1,12 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { AtlasView } from '../../src/app/atlas-view';
 import { AssetService } from '../../src/app/services/AssetService';
+import { carryOutAssetDelete, carryOutCollectionDelete, planAssetDelete, planCollectionDelete } from '../../src/app/services/assetDelete';
+import { createViewAtlasStore, type ViewAtlasStore } from '../../src/app/storeFactory';
 import { createInMemoryApp, interceptWrites, type InMemoryApp } from '../mocks/inMemoryVault';
+
+vi.mock('../../src/app/services/ServiceManager', () => ({ ServiceManager: class {} }));
 
 /**
  * A delete whose save of the index fails has not happened: the toast says it failed, so the
@@ -28,6 +34,39 @@ const failIndexSaves = (): void => {
 };
 
 const vaultFiles = (): string[] => [...vault.files.keys()].sort();
+
+const OPEN = 'open.atlasmap';
+const CLOSED = 'closed.atlasmap';
+const sceneFile = (tokens: unknown): string => JSON.stringify({ version: 4, state: { objects: { tokens } } });
+const placedImages = (path: string): string[] => Object.values(JSON.parse(vault.files.get(path)!).state.objects.tokens as Record<string, { imagePath: string }>)
+  .map((placement) => placement.imagePath);
+
+/** A goblin placed on a closed scene and on an open one, where the GM placed it and then moved it. */
+function placeGoblin(): ViewAtlasStore {
+  const store = createViewAtlasStore(vault.app, `failed-delete-${Math.random()}`);
+  store.setState({ persistenceEnabled: false, mapLoaded: true, mapPath: OPEN });
+  store.getState().addTokens([{ id: 'goblin', x: 0, y: 0, imagePath: GOBLIN }]);
+  store.getState().setTokenPositions([{ id: 'goblin', x: 70, y: 0 }]);
+  vault.files.set(OPEN, sceneFile(store.getState().objects.tokens));
+  vault.files.set(CLOSED, sceneFile({ goblin: { id: 'goblin', x: 0, y: 0, imagePath: GOBLIN } }));
+  const view = Object.setPrototypeOf({ store, file: { path: OPEN }, temporalCache: new Map(), saveMap: async () => {} }, AtlasView.prototype) as AtlasView;
+  vi.mocked(vault.app.workspace.getLeavesOfType).mockReturnValue([{ view } as never]);
+  return store;
+}
+
+type Step = { before: { objects?: unknown }; after: { objects?: unknown } };
+const positions = (objects: unknown): string[] => Object.values((objects as { tokens?: Record<string, { id: string; x: number }> } | undefined)?.tokens ?? {})
+  .map((token) => `${token.id}@${token.x}`);
+const steps = (history: readonly Step[]): string[][][] => history.map(({ before, after }) => [positions(before.objects), positions(after.objects)]);
+
+/** The scenes as a user sees them: what each file places, what the open one shows, and the steps undo and redo walk through. */
+function scenes(store: ViewAtlasStore): unknown {
+  const { pastStates, futureStates } = store.temporal.getState();
+  return {
+    open: placedImages(OPEN), closed: placedImages(CLOSED), shown: positions(store.getState().objects),
+    undo: steps(pastStates as Step[]), redo: steps(futureStates as Step[]),
+  };
+}
 
 describe('a delete whose index save fails', () => {
   it('leaves the token, its art and its thumbnail where they were', async () => {
@@ -63,5 +102,30 @@ describe('a delete whose index save fails', () => {
 
     expect(vaultFiles()).toEqual(before);
     expect((await assets.getCollections()).map((collection) => collection.id)).toContain('Fen');
+  });
+
+  it('leaves the placements of the token in every scene and in the history of an open one', async () => {
+    const goblin = await assets.addTokenAsset({ name: 'Goblin', imagePath: GOBLIN, thumbnailPath: GOBLIN_THUMB, collection: AssetService.defaultCollectionId(), tags: [] });
+    const store = placeGoblin();
+    const plan = await planAssetDelete(vault.app, assets, [goblin.id]);
+    const before = scenes(store);
+    failIndexSaves();
+
+    await expect(carryOutAssetDelete(vault.app, assets, plan)).rejects.toThrow('EACCES');
+
+    expect(scenes(store)).toEqual(before);
+  });
+
+  it('leaves the placements of a deleted collection\'s token in every scene and in the history of an open one', async () => {
+    await assets.createCollection('Fen');
+    await assets.addTokenAsset({ name: 'Goblin', imagePath: GOBLIN, thumbnailPath: GOBLIN_THUMB, collection: 'Fen', tags: [] });
+    const store = placeGoblin();
+    const plan = await planCollectionDelete(vault.app, assets, ['Fen']);
+    const before = scenes(store);
+    failIndexSaves();
+
+    await expect(carryOutCollectionDelete(vault.app, assets, ['Fen'], plan)).rejects.toThrow('EACCES');
+
+    expect(scenes(store)).toEqual(before);
   });
 });
