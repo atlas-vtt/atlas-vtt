@@ -32,6 +32,7 @@ const drafts = new Map<CreatorMode, CreatorDraft>();
 const settings = new Map<CreatorMode, CreatorSettings>();
 // A save goes on for a moment after its creator closed, and a creator may open with the draft before it ends.
 const takers = new Map<CreatorMode, (ids: readonly string[]) => void>();
+const saves = new Map<CreatorMode, Promise<void>>();
 
 function revokePreviews(previews: readonly TokenPreview[]): void {
   for (const preview of previews) if (preview.previewUrl.startsWith('blob:')) URL.revokeObjectURL(preview.previewUrl);
@@ -75,6 +76,19 @@ export function dropSavedPreviews(mode: CreatorMode, ids: readonly string[]): vo
     previews: draft.previews.filter(p => !saved.has(p.id)),
     conversions: new Map([...draft.conversions].filter(([id]) => !saved.has(id))),
   });
+}
+
+/** Runs a creator's save, which a creator of this kind that opens before it ends waits for: it may store previews of the draft. */
+export function keepCreatorSave<T>(mode: CreatorMode, save: Promise<T>): Promise<T> {
+  const settled = save.then(() => undefined, () => undefined);
+  saves.set(mode, settled);
+  void settled.then(() => { if (saves.get(mode) === settled) saves.delete(mode); });
+  return save;
+}
+
+/** The save a creator of this kind runs, if one does; it settles once that save ended, whatever its outcome. */
+export function runningCreatorSave(mode: CreatorMode): Promise<void> | undefined {
+  return saves.get(mode);
 }
 
 export function creatorSettings(mode: CreatorMode): CreatorSettings {
