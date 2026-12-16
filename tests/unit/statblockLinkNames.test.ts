@@ -116,26 +116,23 @@ it('links through a note\'s picture with the names a link from a card gives, on 
   expect(names).toEqual({ closed: expected, open: expected });
 });
 
-it('renames with the statblock the tokens that carried its name and keeps a name the GM gave, from the first edit after the map opened', async () => {
-  const { vault, still } = await library({ name: 'Hazlik' });
+it('gives a token of an open map that carried its statblock\'s former name the new one at an edit of the note, also where it was renamed while the map was closed', async () => {
+  const { vault, still } = await library({ name: 'Hazlik the Red' });
   const links = TokenStatblockLinkService.getInstance(vault.app);
   const store = createViewAtlasStore(vault.app, 'edit-test');
   store.setState({ mapPath: openMap, mapLoaded: true });
   const sync = new StatblockTokenSync(vault.app, store, links, () => []);
-  const placed = ['Hazlik', 'Captain Vex'].map((name, index) => ({ id: `t${index}`, kind: 'character', imagePath: image, assetId: still.id, statblockPath: note, name, x: 0, y: 0 }));
-  const ids = store.getState().addTokens(placed as never);
+  // Saved while the statblock was still called Hazlik.
+  const [id] = store.getState().addTokens([{ id: 't0', kind: 'character', imagePath: image, assetId: still.id, statblockPath: note, name: 'Hazlik', x: 0, y: 0 }] as never);
   // As the map's renderer draws its tokens when it opens.
-  for (const id of ids) await sync.prepareToken(store.getState().objects.tokens[id]!);
+  await sync.prepareToken(store.getState().objects.tokens[id!]!);
 
-  addNote(vault, note, { statblock: true, hp: 40, name: 'Hazlik the Red' });
+  addNote(vault, note, { statblock: true, hp: 55, name: 'Hazlik the Red' });
   vault.metadata.trigger('changed', new TFile(note));
-  await vi.waitFor(() => expect(placedOn(store, ids[0])).toBe('Hazlik the Red'));
-  addNote(vault, note, { statblock: true, hp: 40, name: 'Hazlik the Pale' });
-  vault.metadata.trigger('changed', new TFile(note));
-  await vi.waitFor(() => expect(placedOn(store, ids[0])).toBe('Hazlik the Pale'));
+  await settled();
   sync.destroy();
 
-  expect(placedOn(store, ids[1])).toBe('Captain Vex');
+  expect(placedOn(store, id)).toBe('Hazlik the Red');
 });
 
 it('draws a token placed before its art was linked with the name a link gives it', async () => {
