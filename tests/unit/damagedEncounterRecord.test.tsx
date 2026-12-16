@@ -80,6 +80,20 @@ it('lists every encounter of the tab, the damaged one with the references it hol
   expect(cards.map((card) => [card.name, card.tokens.map((entry) => entry.name)]).sort()).toEqual([['Camp', ['Goblin', 'Wolf']], ['Den', ['Wolf']]]);
 });
 
+it('shows it with the references it holds in a vault an older version took the file in already', async () => {
+  const CACHE = 'atlas-vtt/.atlas-data/assets-metadata.json';
+  const cache = JSON.parse(vault.files.get(CACHE)!) as { assets: Record<string, { tokens: unknown[]; data: { tokens: unknown[] } }> };
+  const cached = cache.assets[camp.id]!;
+  cached.tokens = [null, ...cached.tokens];
+  cached.data.tokens = [null, ...cached.data.tokens];
+  await vault.app.vault.adapter.write(CACHE, JSON.stringify(cache));
+  await start();
+
+  const card = await campCard();
+
+  expect(card.tokens.map((entry) => entry.name)).toEqual(['Goblin', 'Wolf']);
+});
+
 it('leaves the file as the GM left it until the GM changes the encounter', async () => {
   const edited = vault.files.get(campFile);
 
