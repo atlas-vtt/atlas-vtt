@@ -62,7 +62,7 @@ it('preserves edited tags and ring choice when replacing a token image', async (
   app.workspace = { trigger: vi.fn() };
   const { container } = render(<AtlasUIContext.Provider value={{ app, view: null, pixiApp: null, renderer: null }}><TokenCreator isOpen onClose={vi.fn()} editToken={{ id: 'existing', name: 'Goblin', imageUrl: 'goblin.webp', tags: ['Enemy'], showRing: false }} /></AtlasUIContext.Provider>);
   fireEvent.change(container.querySelector('input[type=file]')!, { target: { files: [new File(['art'], 'Replacement.png', { type: 'image/png' })] } });
-  await screen.findByDisplayValue('Replacement');
+  await waitFor(() => expect(container.querySelector('[style*="blob:preview"]')).not.toBeNull());
   expect(container.querySelector('.atlas-token-card__ring')).toBeNull();
   expect(screen.getByRole('button', { name: 'Enemy' }).getAttribute('aria-pressed')).toBe('true');
 });
