@@ -30,7 +30,7 @@ import { assetKey, emptyLibraryState, libraryClock, parseLibraryState } from './
 import { indexText, snapshotIndex } from './library/indexSnapshot';
 import { showNotice } from '../ui/notice';
 import { workSlices } from '../utils/workSlices';
-import type { WhatGoes } from './assetDelete';
+import type { DeleteOptions } from './assetDelete';
 
 export interface BaseAsset {
   id: string;
@@ -592,10 +592,10 @@ export class AssetService {
     }
   }
 
-  /** Runs `step`, a save of the index by default; one that fails puts `previous` back (`rollBackTo`) and throws. */
-  private async orRollBack(previous: AssetMetadata, step = (): Promise<void> => this.saveMetadata()): Promise<void> {
+  /** Saves the index; a save that fails puts `previous` back (`rollBackTo`) and throws. */
+  private async orRollBack(previous: AssetMetadata): Promise<void> {
     try {
-      await step();
+      await this.saveMetadata();
     } catch (error) {
       await this.rollBackTo(previous);
       throw error;
@@ -949,17 +949,7 @@ export class AssetService {
   }
 
   async deleteCollection(collectionId: string): Promise<void> {
-    if (!this.metadata || collectionId === defaultCollectionIdOf(this.metadata)) return;
-    const assetIds = Object.values(this.metadata.assets).filter((asset) => asset.collection === collectionId).map((asset) => asset.id);
-    if (assetIds.length > 0) await this.deleteAssets(assetIds);
-    const previous = this.metadata;
-    this.metadata = { ...previous, collections: { ...previous.collections } };
-    delete this.metadata.collections[collectionId];
-    await this.orRollBack(previous, async () => {
-      await this.saveMetadata();
-      const folder = this.app.vault.getAbstractFileByPath(`${COLLECTIONS_DIR}/${collectionId}`);
-      if (folder instanceof TFolder) await trashVaultItem(this.app, folder);
-    });
+    await this.deleteAssets([], { collections: [collectionId] });
   }
 
   // Generic asset management
@@ -1101,21 +1091,29 @@ export class AssetService {
     return this.deleteAssets([id]);
   }
 
-  /** Deletes several assets with their files, group references and emptied encounters in one save; `beforeTrash` runs once it is saved (`deleteWhatGoes`). */
-  deleteAssets(ids: readonly string[], beforeTrash?: (goes: WhatGoes) => Promise<void>): Promise<void> {
-    return this.runExclusive(() => this.removeAssets(ids, beforeTrash));
+  /**
+   * Deletes several assets, and the collections `collections` with all they hold but the default one, as one
+   * delete (`deleteWhatGoes`): one save takes them, group references and emptied encounters out of the index.
+   */
+  deleteAssets(ids: readonly string[], options: DeleteOptions = {}): Promise<void> {
+    return this.runExclusive(() => this.removeAssets(ids, options));
   }
 
-  private async removeAssets(ids: readonly string[], beforeTrash: ((goes: WhatGoes) => Promise<void>) | undefined): Promise<void> {
+  private async removeAssets(ids: readonly string[], { collections = [], beforeTrash }: DeleteOptions): Promise<void> {
     await this.ensureLoaded();
+    const metadata = this.metadata!;
+    const deleted = collections.filter((id) => id !== defaultCollectionIdOf(metadata));
+    const index = Object.values(metadata.assets);
+    const held = index.filter((asset) => deleted.includes(asset.collection)).map((asset) => asset.id);
     // Loaded when needed: the reference collector reaches into statblocks and scenes, which import this service.
     const { deleteWhatGoes } = await import('./assetDelete');
-    await deleteWhatGoes(this.app, this, Object.values(this.metadata!.assets), ids, async (goes) => {
+    await deleteWhatGoes(this.app, this, index, { ids: [...ids, ...held], collections: deleted, beforeTrash, save: async (goes) => {
       const previous = structuredClone(this.metadata!);
       for (const { id } of goes.encounters) this.metadata!.assets[id] = goes.left(this.metadata!.assets[id]!);
       for (const asset of goes.records) delete this.metadata!.assets[asset.id];
+      for (const id of deleted) delete this.metadata!.collections[id];
       await this.orRollBack(previous);
-    }, beforeTrash);
+    } });
   }
 
   private async trashFileIfPresent(path: string | undefined): Promise<void> {

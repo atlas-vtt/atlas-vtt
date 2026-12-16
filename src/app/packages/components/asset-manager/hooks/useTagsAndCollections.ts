@@ -133,8 +133,7 @@ export function useTagsAndCollections(
     try {
       const plan = await planCollectionDelete(app, assetService, ids);
       if (!(await confirmAction(collectionDeleteConfirmation(deletable, plan)))) return false;
-      await carryOutCollectionDelete(app, assetService, ids, plan);
-      await reloadCollections();
+      await carryOutCollectionDelete(app, assetService, ids, plan).finally(reloadCollections);
     } catch (error) {
       console.error('[AssetManager] Failed to delete collection:', error);
       showAtlasToast(t('am.collection.deleteFailed'));

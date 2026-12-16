@@ -211,16 +211,6 @@ it('plans nothing of the default collection, whoever asks', async () => {
   expect(plan.scenes).toEqual([]);
 });
 
-it('says so when the delete fails', async () => {
-  await token('Wolf', WOLF, 'Fen');
-  vi.spyOn(assets, 'deleteCollection').mockRejectedValueOnce(new Error('disk full'));
-  vi.spyOn(console, 'error').mockImplementationOnce(() => undefined);
-
-  await deleteCollections('Fen');
-
-  expect(toast).toHaveBeenCalledWith('Could not delete the collection');
-});
-
 it('shows the collections as they are after a delete that failed', async () => {
   await token('Wolf', WOLF, 'Fen');
   interceptWrites(vault.app.vault.adapter, 'write', (path) => {

@@ -11,6 +11,7 @@ import { assetFilePath, groupTokenRefs } from './vault-sync/assetFiles';
 import { descriptionAfter } from '../encounters/encounterDescription';
 import { redrawEncounterThumbnail } from '../encounters/storedEncounterThumbnail';
 import { runInBackground } from '../utils/backgroundTask';
+import { trashVaultItem } from '../utils/trashVaultItem';
 
 /** What deleting a set of assets takes from an index, by the one rule the confirmation and the delete share. */
 export interface WhatGoes {
@@ -175,17 +176,13 @@ function leavingWithArt(app: App, plan: AssetDeletePlan): (goes: WhatGoes) => Pr
  * same rule, and takes what leaves with the art out of the scenes and notes `plan` names.
  */
 export async function carryOutAssetDelete(app: App, assetService: AssetService, plan: AssetDeletePlan): Promise<void> {
-  await assetService.deleteAssets(plan.ids, leavingWithArt(app, plan));
+  await assetService.deleteAssets(plan.ids, { beforeTrash: leavingWithArt(app, plan) });
   redrawThumbnailsOfLeft(app, assetService, plan);
 }
 
-/**
- * Deletes what the collections hold as the one delete `plan` is, then each collection: a delete of
- * their assets that fails leaves every collection whole.
- */
+/** Deletes the collections with all they hold as the one delete `plan` is: a save that fails leaves every one whole. */
 export async function carryOutCollectionDelete(app: App, assetService: AssetService, collectionIds: readonly string[], plan: AssetDeletePlan): Promise<void> {
-  await assetService.deleteAssets(plan.ids, leavingWithArt(app, plan));
-  for (const id of collectionIds) await assetService.deleteCollection(id);
+  await assetService.deleteAssets(plan.ids, { collections: collectionIds, beforeTrash: leavingWithArt(app, plan) });
   redrawThumbnailsOfLeft(app, assetService, plan);
 }
 
@@ -202,21 +199,42 @@ function redrawThumbnailsOfLeft(app: App, assetService: AssetService, plan: Asse
   })(), 'Drawing the thumbnails of encounters a delete took tokens out of');
 }
 
+export interface DeleteOptions {
+  /** Collections deleted with all they hold: they leave the index in the same save, and their folders go last. */
+  readonly collections?: readonly string[];
+  /** Runs once the index is saved, before the files go. */
+  readonly beforeTrash?: ((goes: WhatGoes) => Promise<void>) | undefined;
+}
+
 /**
  * For `AssetService.deleteAssets`, holding the index lock: has `save` take what deleting `ids` from
- * `index` takes out of the index, and only once it is saved runs `beforeTrash` and trashes the
- * files. A save that fails has changed nothing, so the delete has not happened, as the error says.
- * What shows the art leaves before it goes: a token whose art is gone fails to load wherever a
- * scene draws it anew, and a note shows "Art not found".
+ * `index` takes, and the collections, out of the index, and only once it is saved runs `beforeTrash`
+ * and trashes the files and the collections' folders. A save that fails has changed nothing, so the
+ * delete has not happened, as the error says. What shows the art leaves before it goes: a token whose
+ * art is gone fails to load wherever a scene draws it anew, and a note shows "Art not found".
  */
 export async function deleteWhatGoes(
-  app: App, assetService: AssetService, index: readonly Asset[], ids: readonly string[],
-  save: (goes: WhatGoes) => Promise<void>, beforeTrash?: (goes: WhatGoes) => Promise<void>,
+  app: App, assetService: AssetService, index: readonly Asset[],
+  { ids, collections = [], beforeTrash, save }: DeleteOptions & { ids: readonly string[]; save: (goes: WhatGoes) => Promise<void> },
 ): Promise<void> {
   const goes = whatGoes(index, ids);
-  if (goes.records.length === 0) return;
+  if (goes.records.length === 0 && collections.length === 0) return;
   const belongings = await belongingsOfDeleted(app, assetService, goes);
   await save(goes);
   await beforeTrash?.(goes);
   await trashBelongings(app, belongings);
+  for (const id of collections) await trashCollectionFolder(app, id);
+}
+
+/**
+ * A folder that cannot be trashed is left over without a collection: the vault check takes it in
+ * again as a collection of what it still holds, as it does any folder that appears there.
+ */
+async function trashCollectionFolder(app: App, collectionId: string): Promise<void> {
+  const folder = app.vault.getFolderByPath(collectionFolderPath(collectionId));
+  try {
+    if (folder) await trashVaultItem(app, folder);
+  } catch (error) {
+    console.error(`[assetDelete] Could not trash the folder of the deleted collection ${collectionId}:`, error);
+  }
 }
