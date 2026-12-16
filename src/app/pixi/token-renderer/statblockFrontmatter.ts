@@ -43,8 +43,8 @@ export function statblockNameOf(statblock: StatblockFields): string | null {
 }
 
 /**
- * The names of a link that knows no library token (a token just made from the statblock's art, one drawn
- * for the first time with linked art): every token takes the statblock's name.
+ * The names of a link that knows no library token (a token just made from the statblock's art): every token
+ * takes the statblock's name.
  */
 export function statblockOnlyNames(statblock: StatblockFields): LinkNames {
   return { statblockName: statblockNameOf(statblock), library: [], collectionOf: () => null };
