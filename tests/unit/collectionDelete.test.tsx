@@ -101,6 +101,7 @@ const encounter = (name: string, collection: string, tokens: Asset[]): Promise<A
 const inIndex = async (asset: Asset): Promise<boolean> => (await assets.getAssetById(asset.id)) !== null;
 
 const TO_TRASH = 'Every scene, map, token and encounter in it moves to the trash.';
+const TO_TRASH_MANY = 'Every scene, map, token and encounter in them moves to the trash.';
 const ON_CAVE = 'Placed on 1 map: “Cave”. Those tokens will be removed from the map.';
 
 it('takes the placements of its tokens out of the scenes that stay', async () => {
@@ -143,7 +144,7 @@ it('judges art two deleted collections share once, under one confirmation', asyn
   await deleteCollections('Fen', 'Moor');
 
   expect(confirmAction).toHaveBeenCalledOnce();
-  expect(confirmation()).toMatchObject({ title: 'Delete 2 collections?', message: [TO_TRASH, ON_CAVE] });
+  expect(confirmation()).toMatchObject({ title: 'Delete 2 collections?', message: [TO_TRASH_MANY, ON_CAVE] });
   expect((await assets.getCollections()).map((collection) => collection.id)).toEqual(['Default']);
   expect(vault.files.has(WOLF)).toBe(false);
   expect(placedImages(CAVE)).toEqual([]);
@@ -257,7 +258,7 @@ it('tells the GM when a folder could not be trashed, and carries out the rest of
 
   await deleteCollections('Fen', 'Moor');
 
-  expect(toast).toHaveBeenCalledWith('Could not delete the collection');
+  expect(toast).toHaveBeenCalledWith('Could not delete the collections');
   expect((await assets.getCollections()).map((collection) => collection.id)).toEqual(['Default']);
   expect([vault.folders.has('atlas-vtt/collections/Fen'), vault.folders.has('atlas-vtt/collections/Moor')]).toEqual([true, false]);
   expect([vault.files.has(WOLF), vault.files.has(BAT)]).toEqual([false, false]);
