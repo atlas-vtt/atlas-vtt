@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { App } from 'obsidian';
 import type { AssetService } from '../../../../services/AssetService';
-import { hasUnsettledPreviews, runningCreatorSave, settleCreatorDraft } from './creatorDraft';
+import { forgetUnsettledPreviews, hasUnsettledPreviews, runningCreatorSave, settleCreatorDraft } from './creatorDraft';
 import { standingsOf } from './draftStanding';
 import type { CreatorMode } from './types';
 
@@ -23,6 +23,8 @@ export interface SettledDraft {
   phase: DraftPhase;
   /** Asks the library where the previews a save of this creator left in doubt stand. */
   settle: () => Promise<void>;
+  /** Previews the GM removed: they hold saving back no more. */
+  forget: (ids: readonly string[]) => void;
 }
 
 function phaseAfterSave(mode: CreatorMode): DraftPhase {
@@ -57,5 +59,9 @@ export function useSettledDraft(mode: CreatorMode, creating: boolean, { app, ass
   }, [phase, assetService, failed, ask]);
 
   const settle = useCallback(async (): Promise<void> => setPhase(await ask()), [ask]);
-  return { phase, settle };
+  const forget = useCallback((ids: readonly string[]): void => {
+    forgetUnsettledPreviews(mode, ids);
+    if (!hasUnsettledPreviews(mode)) setPhase(current => (current === 'unknown' ? 'settled' : current));
+  }, [mode]);
+  return { phase, settle, forget };
 }

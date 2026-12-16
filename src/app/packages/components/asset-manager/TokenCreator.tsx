@@ -140,6 +140,9 @@ export function TokenCreator({ isOpen, onClose, mode = 'token', selectedCollecti
   // Closing gives focus back to what opened the creator.
   useFocusReturn(windowRef);
 
+  // What the GM removes leaves the previews in doubt too: Create can no longer register it twice.
+  const removePreviews = (ids: readonly string[]): void => { previews.removeMany(ids); save.forget(ids); };
+  const shown = { ...previews, remove: (id: string) => removePreviews([id]), removeSelected: () => removePreviews(previews.selectedIds) };
   const addChosen = (images: PreviewImage[]): void => { previews.addImages(images); setSource('images'); };
   // Closing keeps the draft; this is the one way to drop it.
   const discard = (): void => {
@@ -178,7 +181,7 @@ export function TokenCreator({ isOpen, onClose, mode = 'token', selectedCollecti
           mode={mode}
           isEditing={Boolean(editToken)}
           isDragging={isDragging}
-          previews={previews}
+          previews={shown}
           onFiles={handleFiles}
           acceptsMapFiles={Boolean(onImportMaps)}
           collection={collection}
@@ -205,7 +208,7 @@ export function TokenCreator({ isOpen, onClose, mode = 'token', selectedCollecti
           <StatblockImportContent app={app} collection={collection} queuedPaths={queuedPaths} onAdd={addChosen} onClose={closeChooser} controller={importController} onRunningChange={setImportRunning} />
         ) : usingVault ? (
           <VaultImageContent app={app} mode={mode} queuedPaths={queuedVaultPaths} onAdd={addChosen} onClose={closeChooser} controller={importController} onRunningChange={setImportRunning} />
-        ) : <CreatorPreviewPane mode={mode} previews={previews} inert={isSubmitting} settling={save.settling} />}
+        ) : <CreatorPreviewPane mode={mode} previews={shown} inert={isSubmitting} settling={save.settling} />}
 
         {!choosingImages && (
           <TokenCreatorFooter

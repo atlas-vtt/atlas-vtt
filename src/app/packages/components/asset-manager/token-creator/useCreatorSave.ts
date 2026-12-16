@@ -44,6 +44,8 @@ export interface CreatorSave {
   submit: () => Promise<void>;
   /** Forgets the state of an earlier save, as a creator opening again does; previews in doubt stay so. */
   clear: () => void;
+  /** Previews the GM removed, which no longer hold saving back. */
+  forget: (ids: readonly string[]) => void;
 }
 
 /** Saving the creator's previews: one at a time, with progress, and what is left after a failure staying in place. */
@@ -121,5 +123,6 @@ export function useCreatorSave({ app, assetService, libraryFailed, mode, collect
     saving,
     submit,
     clear,
+    forget: draft.forget,
   };
 }

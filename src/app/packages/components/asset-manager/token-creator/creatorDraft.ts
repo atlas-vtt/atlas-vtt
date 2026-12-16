@@ -114,6 +114,17 @@ export function hasUnsettledPreviews(mode: CreatorMode): boolean {
   return unsettled.has(mode);
 }
 
+function keepUnsettledOnly(mode: CreatorMode, left: readonly UnsettledPreview[]): void {
+  if (left.length > 0) unsettled.set(mode, left);
+  else unsettled.delete(mode);
+}
+
+/** Previews the GM took out of the creator: Create can no longer register them twice. */
+export function forgetUnsettledPreviews(mode: CreatorMode, ids: readonly string[]): void {
+  const removed = new Set(ids);
+  keepUnsettledOnly(mode, (unsettled.get(mode) ?? []).filter(preview => !removed.has(preview.id)));
+}
+
 /**
  * Settles the unsettled previews by where each stands (`standingsOf`): the stored ones leave by `removeSaved`, as a
  * closed creator's saved previews do, those no record names are previews like any other, and the others stay
@@ -128,9 +139,7 @@ export async function settleCreatorDraft(
   if (!waiting) return;
   const standings = await standingsOf(waiting);
   const known = new Set(waiting.filter(preview => standings.get(preview) === 'stored' || standings.get(preview) === 'unregistered'));
-  const left = (unsettled.get(mode) ?? []).filter(preview => !known.has(preview));
-  if (left.length > 0) unsettled.set(mode, left);
-  else unsettled.delete(mode);
+  keepUnsettledOnly(mode, (unsettled.get(mode) ?? []).filter(preview => !known.has(preview)));
   const stored = waiting.filter(preview => standings.get(preview) === 'stored').map(preview => preview.id);
   if (stored.length > 0) removeSaved(stored);
 }
