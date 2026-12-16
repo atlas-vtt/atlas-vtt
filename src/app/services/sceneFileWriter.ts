@@ -61,7 +61,6 @@ export class SceneFileWriter<V> {
 
   /** The scene's file is being read: whatever is still on its way to it is older than what is read now. */
   supersedeWrites(path: string): void {
-    this.savers.get(path)?.cancel();
     this.nextGeneration(path);
   }
 
@@ -70,16 +69,12 @@ export class SceneFileWriter<V> {
     this.seenOnDisk.add(path);
   }
 
-  /**
-   * Writes every scheduled snapshot now and waits for the writes, but not forever. When it
-   * returns, no save is left scheduled, also of changes made while it waited.
-   */
+  /** Writes every scheduled snapshot now and waits for the writes, but not forever. */
   async flush(): Promise<void> {
-    for (;;) {
-      // ALL scenes, not just the current one: a scene switch must see the old scene's saves complete
-      for (const saver of this.savers.values()) saver.flush();
-      // A timer may already have started a save before flush was called.
-      if (this.pendingWrites.size === 0) return;
+    // ALL scenes, not just the current one: a scene switch must see the old scene's saves complete
+    for (const saver of this.savers.values()) saver.flush();
+    // A timer may already have started a save before flush was called.
+    while (this.pendingWrites.size > 0) {
       if (await settledWithin(Promise.all(this.pendingWrites.values()), STALLED_SAVE_MS)) continue;
       // Whoever waits for the flush (a scene switch, closing the view) must not wait forever.
       // The stuck writes are let go, so later saves of these scenes are not queued behind them.
