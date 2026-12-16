@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { findTokenPlacements, removeTokenPlacements } from '../../src/app/services/tokenAssetPlacements';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
 
@@ -33,4 +33,30 @@ it('takes the auras of the tokens it strips from a closed map along, and leaves 
   app.workspace = { getLeavesOfType: () => [] } as any;
   await removeTokenPlacements(app as any, await findTokenPlacements(app as any, ['goblin.webp']), ['goblin.webp']);
   expect(Object.keys(JSON.parse(files.get('a.atlasmap')!).state.objects.measures)).toEqual(['b', 'c']);
+});
+
+it('rewrites closed maps side by side, so a slow one holds up no other', async () => {
+  const goblin = map({ t1: { id: 't1', imagePath: 'goblin.webp' } });
+  const { app, files } = createInMemoryApp({ files: { 'a.atlasmap': goblin, 'b.atlasmap': goblin } });
+  app.workspace = { getLeavesOfType: () => [] } as any;
+  const process = vi.mocked(app.vault.process).getMockImplementation()!;
+  let letFirstFinish = (): void => undefined;
+  const firstHeld = new Promise<void>((resolve) => { letFirstFinish = resolve; });
+  let started = 0;
+  vi.mocked(app.vault.process).mockImplementation(async (file, fn) => {
+    started += 1;
+    // The first rewrite finishes only once another has started beside it.
+    if (started === 1) await firstHeld;
+    else letFirstFinish();
+    return process(file, fn);
+  });
+
+  const outcome = await Promise.race([
+    removeTokenPlacements(app as any, await findTokenPlacements(app as any, ['goblin.webp']), ['goblin.webp']).then(() => 'done'),
+    new Promise((resolve) => { setTimeout(() => resolve('held up'), 500); }),
+  ]);
+  letFirstFinish();
+
+  expect(outcome).toBe('done');
+  expect([files.get('a.atlasmap'), files.get('b.atlasmap')].map((text) => Object.keys(JSON.parse(text!).state.objects.tokens))).toEqual([[], []]);
 });
