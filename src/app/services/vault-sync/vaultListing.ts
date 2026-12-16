@@ -2,24 +2,29 @@ import { TFolder, type App } from 'obsidian';
 import type { AssetMetadata } from '../AssetService';
 import { COLLECTIONS_DIR } from '../assetPaths';
 import { isAdoptableJson } from './assetAdoption';
-import { indexedPaths, primaryPath } from './assetFiles';
+import { indexedPaths, ownedPaths, primaryPath } from './assetFiles';
 import type { VaultListing } from './reconcileIndex';
+import { isRecordFileCandidate } from '../library/libraryPaths';
+import { parseRecordFile } from '../library/recordFile';
+import { placedRecord } from '../library/recordHolders';
 
 /** What reading files adds to the vault listing; gathered before the listing is taken. */
 export interface VaultReadings {
   /** Files the index uses that Obsidian did not list but the adapter found. */
   unlisted: ReadonlySet<string>;
-  /** Parsed content of the asset JSON files the index does not know. */
+  /** Parsed content of the asset JSON files the index does not know and no record is kept in. */
   json: ReadonlyMap<string, unknown>;
+  /** The paths described by record files the index owns no file of (a copy waiting to settle): the library merge's, never adopted. */
+  described: ReadonlySet<string>;
 }
 
 const listedFiles = (app: App): Set<string> => new Set(app.vault.getFiles().map((file) => file.path));
 
-async function readJson(app: App, path: string): Promise<unknown> {
+async function readText(app: App, path: string): Promise<string> {
   try {
-    return JSON.parse(await app.vault.adapter.read(path));
+    return await app.vault.adapter.read(path);
   } catch {
-    return null;
+    return '';
   }
 }
 
@@ -38,10 +43,17 @@ export async function readVault(app: App, metadata: AssetMetadata): Promise<Vaul
 
   const owned = indexedPaths(metadata);
   const json = new Map<string, unknown>();
+  const described = new Set<string>();
   for (const path of files) {
-    if (isAdoptableJson(path) && !owned.has(path)) json.set(path, await readJson(app, path));
+    if (owned.has(path) || !(isAdoptableJson(path) || isRecordFileCandidate(path))) continue;
+    const parsed = parseRecordFile(await readText(app, path), path);
+    if (parsed?.format === null) {
+      if (isAdoptableJson(path)) json.set(path, parsed.payload);
+    } else if (parsed?.record) {
+      for (const claimed of ownedPaths(placedRecord({ record: parsed.record, writtenFor: parsed.writtenFor }))) described.add(claimed);
+    }
   }
-  return { unlisted, json };
+  return { unlisted, json, described };
 }
 
 /**
@@ -57,5 +69,5 @@ export function listVault(app: App, readings: VaultReadings, deleted: ReadonlySe
       .filter((child): child is TFolder => child instanceof TFolder && !child.name.startsWith('.'))
       .map((folder) => folder.name),
   );
-  return { files, collectionFolders, deleted, json: readings.json, recorded };
+  return { files, collectionFolders, deleted, json: readings.json, described: readings.described, recorded };
 }

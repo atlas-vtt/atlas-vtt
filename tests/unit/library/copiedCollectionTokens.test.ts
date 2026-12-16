@@ -3,7 +3,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AssetService, type Asset, type EncounterAsset, type GroupTokenRef } from '../../../src/app/services/AssetService';
 import { carryOutAssetDelete, carryOutCollectionDelete, planAssetDelete, planCollectionDelete } from '../../../src/app/services/assetDelete';
 import { transferAssets } from '../../../src/app/services/assetTransfer/assetTransfer';
-import { RECORD_KEY } from '../../../src/app/services/library/recordFile';
+import { RECORD_KEY, serializeRecord } from '../../../src/app/services/library/recordFile';
+import { recoveredId } from '../../../src/app/services/vault-sync/recoveredIds';
 import { COPY_SETTLE_MS, libraryClock } from '../../../src/app/services/library/libraryState';
 import { createInMemoryApp, type InMemoryApp } from '../../mocks/inMemoryVault';
 
@@ -224,42 +225,60 @@ describe('references no copy made', () => {
   });
 });
 
-describe('a copy taken in by an Atlas before its encounters followed the copied tokens', () => {
-  /** The files and the cache such an Atlas left: the copy's encounter still names the original's tokens. */
-  async function olderCopy(): Promise<{ files: Record<string, string>; hag: Asset; copiedHag: Asset }> {
-    const { device: a, hag } = await fenWithAmbush();
+describe('a copy taken in by an Atlas that adopted its encounter before the copied tokens', () => {
+  /**
+   * The files and the cache such an Atlas left: the copy's encounter adopted from its file as a recovered
+   * record, without name, tags or thumbnail, naming the original's tokens; the copy's tokens taken in as copies.
+   */
+  async function olderCopy(edited = false): Promise<{ files: Record<string, string>; hag: Asset; wolf: Asset; copiedHag: Asset; older: EncounterAsset }> {
+    const { device: a, hag, wolf } = await fenWithAmbush();
     await copyFen(a);
     await settle(a);
     const copiedHag = await tokenIn(a, 'Fen copy', 'Hag');
     const copied = await encounterIn(a, 'Fen copy');
     a.assets.cancelScheduledChecks();
-    const back = (text: string): string => text.split(copiedHag.id).join(hag.id);
+    const back = (refs: GroupTokenRef[]): GroupTokenRef[] => refs.map((ref) => (ref.id === copiedHag.id ? { ...ref, id: hag.id } : ref));
+    const adoptedAt = now;
+    const older: EncounterAsset = {
+      id: recoveredId('encounter', copied.filePath!), type: 'encounter', name: 'Encounter', tags: [], collection: 'Fen copy', filePath: copied.filePath,
+      createdAt: adoptedAt, modifiedAt: edited ? adoptedAt + 1 : adoptedAt, tokens: back(copied.tokens), data: { ...copied.data, tokens: back(copied.data!.tokens!) },
+    };
     const files = Object.fromEntries(a.files);
-    files[copied.filePath!] = back(files[copied.filePath!]!);
+    files[copied.filePath!] = serializeRecord(older);
     const cache = JSON.parse(files[CACHE]!) as { assets: Record<string, unknown> };
-    cache.assets[copied.id] = JSON.parse(back(JSON.stringify(cache.assets[copied.id])));
+    delete cache.assets[copied.id];
+    cache.assets[older.id] = older;
     files[CACHE] = JSON.stringify(cache);
-    expect(JSON.parse(files[copied.filePath!]!)[RECORD_KEY]).toMatchObject({ id: copied.id, collection: 'Fen copy' });
-    return { files, hag, copiedHag };
+    return { files, hag, wolf, copiedHag, older };
   }
 
-  it("is repaired on the device that took it in: the copy's encounter names the copy's token", async () => {
-    const { files, copiedHag } = await olderCopy();
+  it("is repaired on the device that took it in: the copy's encounter names the copy's token, a third collection's stays", async () => {
+    const { files, wolf, copiedHag, older } = await olderCopy();
     const a = await device(files);
     await a.assets.reconcileWithVault();
 
-    const copied = await encounterIn(a, 'Fen copy');
-    expect(refIds(copied).tokens[0]).toBe(copiedHag.id);
-    expect(fileRefIds(a, copied)[0]).toBe(copiedHag.id);
+    const repaired = (await a.assets.getAssetById(older.id)) as EncounterAsset;
+    expect(refIds(repaired)).toEqual({ tokens: [copiedHag.id, wolf.id], data: [copiedHag.id, wolf.id] });
+    expect(fileRefIds(a, repaired)).toEqual([copiedHag.id, wolf.id]);
+    expect(repaired.modifiedAt).toBe(older.modifiedAt);
     a.assets.cancelScheduledChecks();
   });
 
   it('is repaired the same way on a device that reads only its files', async () => {
-    const { files, copiedHag } = await olderCopy();
+    const { files, wolf, copiedHag, older } = await olderCopy();
     const { [CACHE]: _cache, ...vaultFiles } = files;
     const b = await device(vaultFiles);
 
-    expect(refIds(await encounterIn(b, 'Fen copy')).tokens[0]).toBe(copiedHag.id);
+    expect(refIds((await b.assets.getAssetById(older.id)) as EncounterAsset).tokens).toEqual([copiedHag.id, wolf.id]);
     b.assets.cancelScheduledChecks();
+  });
+
+  it('is left alone once the GM has edited it, since what it names may be their choice', async () => {
+    const { files, hag, wolf, older } = await olderCopy(true);
+    const a = await device(files);
+    await a.assets.reconcileWithVault();
+
+    expect(refIds((await a.assets.getAssetById(older.id)) as EncounterAsset).tokens).toEqual([hag.id, wolf.id]);
+    a.assets.cancelScheduledChecks();
   });
 });
