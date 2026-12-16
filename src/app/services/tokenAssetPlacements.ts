@@ -93,5 +93,11 @@ export async function removeTokenPlacements(
       console.error(`[tokenAssetPlacements] Error updating map ${mapFile.path}:`, error);
     }
   }
-  for (const view of views) view.forgetTokens((token) => placesImage(images, token.imagePath));
+  for (const view of views) {
+    try {
+      view.forgetTokens((token) => placesImage(images, token.imagePath));
+    } catch (error) {
+      console.error(`[tokenAssetPlacements] Error forgetting placements in the history of ${view.file?.path ?? 'a view'}:`, error);
+    }
+  }
 }

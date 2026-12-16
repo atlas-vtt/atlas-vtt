@@ -170,7 +170,13 @@ function leavingWithArt(app: App, plan: AssetDeletePlan): NonNullable<DeleteOpti
     const released = art.flatMap(({ statblockPath, imagePath }) => (statblockPath && notes.has(statblockPath) ? [{ statblockPath, imagePath }] : []));
     if (released.length === 0) return;
     const links = await statblockLinks(app);
-    for (const { statblockPath, imagePath } of released) await links.releaseStatblockImage(statblockPath, imagePath);
+    for (const { statblockPath, imagePath } of released) {
+      try {
+        await links.releaseStatblockImage(statblockPath, imagePath);
+      } catch (error) {
+        console.error(`[assetDelete] Could not take the deleted art out of ${statblockPath}:`, error);
+      }
+    }
   };
 }
 
@@ -224,8 +230,14 @@ export async function deleteWhatGoes(
   if (goes.records.length === 0 && collections.length === 0) return null;
   const belongings = await belongingsOfDeleted(app, assetService, goes);
   await save(goes);
+  // Saved, the delete has happened: what follows is carried through whatever fails in it. A scene
+  // that keeps a placement of trashed art shows the missing-assets notice when it is next opened.
   const folders = collections.map((id) => `${collectionFolderPath(id)}/`);
-  await beforeTrash?.(goes, (path) => belongings.paths.has(path) || folders.some((folder) => path.startsWith(folder)));
+  try {
+    await beforeTrash?.(goes, (path) => belongings.paths.has(path) || folders.some((folder) => path.startsWith(folder)));
+  } catch (error) {
+    console.error('[assetDelete] What leaves with the deleted art could not all leave:', error);
+  }
   await trashBelongings(app, belongings);
   for (const id of collections) await trashCollectionFolder(app, id);
   return goes;
