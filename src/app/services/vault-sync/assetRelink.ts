@@ -30,13 +30,13 @@ interface Claimant {
 }
 
 /**
- * Whether the files describing a path let `claimant` take it. Each must be its
- * own: a file of another record is that record's. One written for another
+ * Whether the files describing a path let `claimant` take it: none does, or one
+ * is its own, as when records share art. Its own file written for another
  * collection's folder is a copy of it while it has its own file in place, and
  * otherwise its own file, moved before it could be rewritten.
  */
 const mayTake = (describing: readonly DescribingFile[], claimant: Claimant): boolean =>
-  describing.every((file) => file.id === claimant.id && (file.atHome || claimant.homeless));
+  describing.length === 0 || describing.some((file) => file.id === claimant.id && (file.atHome || claimant.homeless));
 
 /** Files no record owns, by file name, handed out once each to records whose file moved. */
 class UnownedFiles {
