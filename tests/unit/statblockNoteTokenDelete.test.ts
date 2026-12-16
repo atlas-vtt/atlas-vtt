@@ -122,3 +122,33 @@ it('a collection delete takes its art out of a note outside the collection and l
   expect(trashedAs[0]).toContain(`image: ${GREEN}`);
   expect(vault.files.has(inside)).toBe(false);
 });
+
+/** The GM puts `image` into the note; Obsidian's cache has not parsed that edit yet. */
+function changePictureUnseen(image: string): void {
+  const cached = parseFrontmatter(vault.files.get(NOTE)!);
+  vault.app.metadataCache.getFileCache = () => ({ frontmatter: cached });
+  vault.files.set(NOTE, vault.files.get(NOTE)!.replace(/^image: .*$/m, `image: ${image}`));
+}
+
+it('leaves a picture the GM put into the note while the delete was under way', async () => {
+  await setup();
+  const red = await token('Goblin', RED);
+  await links.linkTokenToStatblock(RED, NOTE);
+  const plan = await planAssetDelete(vault.app, assets, [red.id]);
+  changePictureUnseen(PORTRAIT);
+
+  await carryOutAssetDelete(vault.app, assets, plan);
+
+  expect(picture()).toBe(PORTRAIT);
+});
+
+it('an unlink leaves a picture the GM put into the note that the cache has not seen yet', async () => {
+  await setup();
+  await token('Goblin', RED);
+  await links.linkTokenToStatblock(RED, NOTE);
+  changePictureUnseen(PORTRAIT);
+
+  await links.unlinkToken(RED, { notice: false });
+
+  expect(picture()).toBe(PORTRAIT);
+});
