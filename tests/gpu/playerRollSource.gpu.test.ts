@@ -102,7 +102,11 @@ describe('a roll in the player window, drawn by the browser', () => {
     const app = appShowing(mode);
     const player = mount(app, playerPrepare(app, null, true));
     const gm = mount(app);
+    // Both windows show the roll at once. Thrown dice go to the GM's window once the players' lie, so the
+    // pointer holds one panel at a time; in Atlas the two are windows of their own.
+    const atOnce = mode === 'card';
     roll(player);
+    if (atOnce) roll(gm);
 
     await shownTotal(player.host);
     // The card writes the formula; landed dice write the die and the modifier
@@ -110,13 +114,14 @@ describe('a roll in the player window, drawn by the browser', () => {
     for (const canary of CANARIES) expect(player.host.innerHTML).not.toContain(canary);
     expect(player.host.querySelector('img')).toBeNull();
 
-    // The GM's window shows the same roll whole. Thrown once the players' dice lie, so the pointer holds one
-    // panel at a time; in Atlas the two are windows of their own.
-    roll(gm);
+    // The GM's window shows the same roll whole, and the players' still nothing of it
+    if (!atOnce) roll(gm);
     await shownTotal(gm.host);
     expect(gm.host.innerHTML).toContain('Canary Name');
     expect(gm.host.innerHTML).toContain('Canary Ability');
     expect(gm.host.querySelector('img')?.getAttribute('src')).toContain('canary-raw.webp');
+    for (const canary of CANARIES) expect(player.host.innerHTML).not.toContain(canary);
+    expect(player.host.querySelector('img')).toBeNull();
   });
 
   it.each(['card', 'full'] as const)('shows the map art and the ability, no name, while nameplates are off (%s)', async (mode) => {
