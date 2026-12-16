@@ -5,7 +5,7 @@ import type { AssetService } from '../../../../services/AssetService';
 import type { ProgressCount } from '../../primitives/useLingeringTask';
 import { useFrameProgress } from '../../primitives/useFrameProgress';
 import { saveTokenPreviews } from './saveTokenPreviews';
-import { keepCreatorSave, keepUnsettledPreviews } from './creatorDraft';
+import { hasUnsettledPreviews, keepCreatorSave, keepUnsettledPreviews } from './creatorDraft';
 import { useSettledDraft } from './useSettledDraft';
 import type { SavedToken } from './tokenStatblocks';
 import type { useTokenPreviews } from './useTokenPreviews';
@@ -97,7 +97,8 @@ export function useCreatorSave({ app, assetService, libraryFailed, mode, collect
         onSaved();
       } else {
         setSaveFailed(true);
-        if (saved > 0) setSaveError(t('creator.savedSome', { saved, total }));
+        // While a draft is in doubt the footer says so; "the others stay here" is not true of it once it settles or goes.
+        if (saved > 0 && !hasUnsettledPreviews(mode)) setSaveError(t('creator.savedSome', { saved, total }));
       }
     } catch (error) {
       setSaveFailed(true);
