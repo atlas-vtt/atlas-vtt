@@ -107,7 +107,9 @@ export function useDisplayedContent({ isOpen, activeTab, selectedCollection, sea
     assets: displayedAssets.map((asset) => asset.id),
     folders: displayedFolders.map((folder) => folder.id),
   };
-  useSelectionFollowsShown(displayedAssets, displayedFolders, !data.assetsLoading && !creature.panel?.pending, sel.setSelectedAssetIds, sel.setSelectedFolderIds);
+  // Only a creature filter waits for the statblocks it reads; folders never do.
+  const settled = { assets: !data.assetsLoading && !(creature.isActive && creature.panel?.pending), folders: !data.assetsLoading };
+  useSelectionFollowsShown(displayedAssets, displayedFolders, settled, sel);
 
   return { searchKeywords, creature, filterSearch, shown, showSkeleton, showTagSkeleton, isFiltering };
 }

@@ -1,31 +1,31 @@
 import { useEffect } from 'react';
-import type * as React from 'react';
+import type { SelectionState } from './useSelectionHandlers';
 
-type SetIds = React.Dispatch<React.SetStateAction<string[]>>;
+type SetIds = SelectionState['setSelectedAssetIds'];
 
-/** `shown` as a selection update: the ids it no longer holds leave, and an unchanged selection stays the same list. */
-const keepShown = (shown: readonly { id: string }[]) => (selected: string[]): string[] => {
-  const ids = new Set(shown.map((item) => item.id));
-  const kept = selected.filter((id) => ids.has(id));
-  return kept.length === selected.length ? selected : kept;
-};
+/** Takes out of `selected` the ids `shown` does not hold, once `settled`, whenever either changes. */
+function useShownOnly(shown: readonly { id: string }[], settled: boolean, selected: readonly string[], setSelected: SetIds): void {
+  useEffect(() => {
+    if (!settled) return;
+    const ids = new Set(shown.map((item) => item.id));
+    if (selected.every((id) => ids.has(id))) return;
+    setSelected((current) => current.filter((id) => ids.has(id)));
+  }, [shown, settled, selected, setSelected]);
+}
 
 /**
  * The selection holds only what the list shows: when a search, tags, creature filters or another place narrow it,
- * the cards and folders it no longer shows leave the selection, so the bar counts what is marked and Delete, Move
- * and Tag never reach a card out of sight. Nothing leaves while the list is not `settled` (its place still loading,
- * the creature filters still reading statblocks): a card not read yet is not hidden.
+ * or whoever writes the selection names what it does not show, the cards and folders out of sight leave it, so the
+ * bar counts what is marked and Delete, Move and Tag never reach a card out of sight. Nothing leaves a list that is
+ * not `settled` (its place still loading, the creature filters still reading statblocks): a card not read yet is not
+ * hidden.
  */
 export function useSelectionFollowsShown(
   assets: readonly { id: string }[],
   folders: readonly { id: string }[],
-  settled: boolean,
-  setSelectedAssetIds: SetIds,
-  setSelectedFolderIds: SetIds,
+  settled: { assets: boolean; folders: boolean },
+  sel: Pick<SelectionState, 'selectedAssetIds' | 'selectedFolderIds' | 'setSelectedAssetIds' | 'setSelectedFolderIds'>,
 ): void {
-  useEffect(() => {
-    if (!settled) return;
-    setSelectedAssetIds(keepShown(assets));
-    setSelectedFolderIds(keepShown(folders));
-  }, [assets, folders, settled, setSelectedAssetIds, setSelectedFolderIds]);
+  useShownOnly(assets, settled.assets, sel.selectedAssetIds, sel.setSelectedAssetIds);
+  useShownOnly(folders, settled.folders, sel.selectedFolderIds, sel.setSelectedFolderIds);
 }
