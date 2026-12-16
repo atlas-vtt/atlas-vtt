@@ -117,3 +117,50 @@ it('draws anew an encounter made while the confirmation was open', async () => {
 
   await vi.waitFor(async () => expect(await stored(camp.id)).toMatchObject({ description: 'Encounter with 1 token', drawnFrom: WOLF }));
 });
+
+const refIds = async (id: string): Promise<(string | null)[]> => {
+  const record = await assets.getAssetById(id);
+  return record?.type === 'encounter' ? record.tokens.map((entry) => entry?.id ?? null) : [];
+};
+
+/** Damages a stored encounter as a broken sync or a hand edit can: an entry of its tokens that is no reference. */
+async function damage(encounter: EncounterAsset): Promise<void> {
+  const tokens = [null, ...encounter.tokens] as unknown as EncounterAsset['tokens'];
+  await assets.updateAsset(encounter.id, { tokens, data: { ...encounter.data, tokens } });
+}
+
+it('passes over an entry of a damaged encounter that is no reference: the delete goes through and every encounter it left is drawn anew', async () => {
+  const goblin = await token('Goblin', GOBLIN);
+  const wolf = await token('Wolf', WOLF);
+  const den = await encounter('Den', [goblin, wolf]);
+  const camp = await encounter('Camp', [goblin, wolf]);
+  await damage(camp);
+
+  await remove(goblin);
+
+  expect(vault.files.has(GOBLIN)).toBe(false);
+  expect([await refIds(den.id), await refIds(camp.id)]).toEqual([[wolf.id], [null, wolf.id]]);
+  await vi.waitFor(async () => expect([await stored(den.id), await stored(camp.id)]).toMatchObject([
+    { description: 'Encounter with 1 token', drawnFrom: WOLF },
+    { description: 'Encounter with 1 token', drawnFrom: WOLF },
+  ]));
+});
+
+it('draws the next encounter anew when one cannot be', async () => {
+  const goblin = await token('Goblin', GOBLIN);
+  const wolf = await token('Wolf', WOLF);
+  const camp = await encounter('Camp', [goblin, wolf]);
+  const den = await encounter('Den', [goblin, wolf]);
+  const held = (await stored(camp.id)).thumbnail!;
+  const trash = vault.app.fileManager.trashFile.bind(vault.app.fileManager);
+  vault.app.fileManager.trashFile = vi.fn(async (file) => {
+    if (file.path === held) throw new Error('EBUSY: resource busy or locked');
+    await trash(file);
+  });
+  const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+  await remove(goblin);
+
+  await vi.waitFor(async () => expect((await stored(den.id)).drawnFrom).toBe(WOLF));
+  expect(errors).toHaveBeenCalled();
+});
