@@ -238,22 +238,19 @@ export function useAssetData(
 
   // ── Refresh from disk on open and on refresh events ───────────
   // Reading the index from disk takes a while, and the selection may change
-  // meanwhile (an import selects its collection, then announces it). The
-  // reload afterwards therefore always uses the current selection.
+  // meanwhile (an import selects its collection, then announces it). Each
+  // reload afterwards therefore uses the selection current when it starts.
   // Tags too: a writer that tags what it adds (a pack, an import, another device's sync) announces only the refresh.
-  const showLoaded = useCallback(async (): Promise<void> => {
-    await reloadCollections();
-    await loadAssetsForActiveTab();
-    await reloadGlobalTags();
-  }, [reloadCollections, loadAssetsForActiveTab, reloadGlobalTags]);
-  const latestShowLoaded = useRef(showLoaded);
-  useEffect(() => { latestShowLoaded.current = showLoaded; }, [showLoaded]);
+  const latestLoads = useRef({ loadAssetsForActiveTab, reloadGlobalTags });
+  useEffect(() => { latestLoads.current = { loadAssetsForActiveTab, reloadGlobalTags }; }, [loadAssetsForActiveTab, reloadGlobalTags]);
 
   const refreshFromDisk = useCallback(async (): Promise<void> => {
     if (!assetService) return;
     await assetService.refreshMetadata();
-    await latestShowLoaded.current();
-  }, [assetService]);
+    await reloadCollections();
+    await latestLoads.current.loadAssetsForActiveTab();
+    await latestLoads.current.reloadGlobalTags();
+  }, [assetService, reloadCollections]);
 
   // Once the window has opened: run in the commit that mounts it, reading the library held its first frame up by 10
   // to 15 ms, and what it changes renders the window again while it animates in.
