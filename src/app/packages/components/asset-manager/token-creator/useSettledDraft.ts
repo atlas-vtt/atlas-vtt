@@ -21,8 +21,8 @@ export interface DraftLibrary {
 
 export interface SettledDraft {
   phase: DraftPhase;
-  /** Asks the library where the previews a save of this creator left in doubt stand. */
-  settle: () => Promise<void>;
+  /** Asks the library where the previews a save of this creator left in doubt stand; returns how many it stored. */
+  settle: () => Promise<number>;
   /** Previews the GM removed: they hold saving back no more. */
   forget: (ids: readonly string[]) => void;
 }
@@ -39,9 +39,9 @@ export function useSettledDraft(mode: CreatorMode, creating: boolean, { app, ass
   const [earlierSave] = useState(() => (creating ? runningCreatorSave(mode) : undefined));
   const [phase, setPhase] = useState<DraftPhase>(() => (!creating ? 'settled' : earlierSave ? 'waiting' : phaseAfterSave(mode)));
 
-  const ask = useCallback(async (): Promise<DraftPhase> => {
-    await settleCreatorDraft(mode, (waiting) => standingsOf(app, assetService, waiting), removeSaved);
-    return hasUnsettledPreviews(mode) ? 'unknown' : 'settled';
+  const ask = useCallback(async (): Promise<{ next: DraftPhase; stored: number }> => {
+    const stored = await settleCreatorDraft(mode, (waiting) => standingsOf(app, assetService, waiting), removeSaved);
+    return { next: hasUnsettledPreviews(mode) ? 'unknown' : 'settled', stored };
   }, [mode, app, assetService, removeSaved]);
 
   useEffect(() => {
@@ -54,11 +54,15 @@ export function useSettledDraft(mode: CreatorMode, creating: boolean, { app, ass
   useEffect(() => {
     if (phase !== 'checking' || (!assetService && !failed)) return undefined;
     let mounted = true;
-    void ask().then((next) => { if (mounted) setPhase(next); });
+    void ask().then(({ next }) => { if (mounted) setPhase(next); });
     return () => { mounted = false; };
   }, [phase, assetService, failed, ask]);
 
-  const settle = useCallback(async (): Promise<void> => setPhase(await ask()), [ask]);
+  const settle = useCallback(async (): Promise<number> => {
+    const { next, stored } = await ask();
+    setPhase(next);
+    return stored;
+  }, [ask]);
   const forget = useCallback((ids: readonly string[]): void => {
     forgetUnsettledPreviews(mode, ids);
     if (!hasUnsettledPreviews(mode)) setPhase(current => (current === 'unknown' ? 'settled' : current));
