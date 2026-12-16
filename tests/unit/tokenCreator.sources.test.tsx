@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TokenCreator } from '../../src/app/packages/components/asset-manager/TokenCreator';
+import { discardCreatorDrafts } from '../../src/app/packages/components/asset-manager/token-creator/creatorDraft';
 import { AtlasUIContext } from '../../src/app/react/root/AtlasUIContext';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
 import { stubLayout } from '../mocks/jsdomLayout';
@@ -13,7 +14,10 @@ vi.mock('../../src/app/services/StatblockTokenImportService', () => ({ Statblock
 vi.mock('../../src/app/packages/components/asset-manager/token-creator/saveTokenPreviews', () => ({ saveTokenPreviews: fake.save }));
 vi.mock('../../src/app/packages/components/asset-manager/token-creator/tokenImages', () => ({ convertForPreview: async () => ({ image: new Blob(['art']), thumbnail: null, preview: null, sourcePreview: null }) }));
 stubLayout({ width: 800, height: 600 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  discardCreatorDrafts();
+});
 beforeEach(() => {
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   URL.createObjectURL = vi.fn(() => 'blob:preview');
@@ -112,4 +116,33 @@ it('makes maps of vault images through the same preview cards as uploads', async
   expect(container.querySelectorAll('.atlas-token-card')).toHaveLength(1);
   fireEvent.click(screen.getByRole('button', { name: 'Choose from vault…' }));
   expect((screen.getByRole('checkbox', { name: 'Select Cave' }) as HTMLInputElement).disabled).toBe(true);
+});
+
+describe('a save its creator was closed during', () => {
+  /** A creator that started saving Wolf and was closed; the save ends with `finish(saved)`. */
+  async function closedWhileSaving(onClose = vi.fn()) {
+    const { app } = createInMemoryApp();
+    app.workspace = { trigger: vi.fn(), onLayoutReady: vi.fn() };
+    let finish!: (saved: number) => void;
+    fake.save.mockImplementationOnce(() => new Promise<number>((resolve) => { finish = resolve; }));
+    const open = (close: () => void): ReturnType<typeof render> => render(<AtlasUIContext.Provider value={{ app, view: null, pixiApp: null, renderer: null }}><TokenCreator isOpen onClose={close} /></AtlasUIContext.Provider>);
+    const first = open(onClose);
+    fireEvent.change(first.container.querySelector('input[type=file]')!, { target: { files: [new File(['art'], 'Wolf.png', { type: 'image/png' })] } });
+    await screen.findByDisplayValue('Wolf');
+    await waitFor(() => expect(first.container.querySelectorAll('.atlas-token-card__busy')).toHaveLength(0));
+    fireEvent.click(screen.getByRole('button', { name: /Create.*↵/ }));
+    await waitFor(() => expect(fake.save).toHaveBeenCalledTimes(1));
+    first.unmount();
+    return { open, finish: (saved: number) => act(async () => { finish(saved); }) };
+  }
+
+  it('keeps Create off in a creator opened before it ends, and on again once it ended', async () => {
+    const { open, finish } = await closedWhileSaving();
+    open(vi.fn());
+    await screen.findByDisplayValue('Wolf');
+    const create = screen.getByRole('button', { name: /Create.*↵/ }) as HTMLButtonElement;
+    expect(create.disabled).toBe(true);
+    await finish(0);
+    await waitFor(() => expect(create.disabled).toBe(false));
+  });
 });
