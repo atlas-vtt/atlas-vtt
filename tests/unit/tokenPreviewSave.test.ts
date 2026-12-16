@@ -154,15 +154,16 @@ describe('a save of the asset index that fails', () => {
     expect(options.onSaved).not.toHaveBeenCalled();
   });
 
-  it('keeps a still map\'s art and takes back only its thumbnail', async () => {
+  it('takes back a still map\'s art and thumbnail and keeps no record of it when the save fails for certain', async () => {
     const { app, files, assetService, options, preview } = setup();
     await assetService.initialize();
     app.fileManager.trashFile = vi.fn(async (trashed: TFile) => { files.delete(trashed.path); });
     refuseIndex(app, true);
     expect(await saveTokenPreviews({ ...options, mode: 'map', previews: [wolf(preview)], waitForOptimized: withThumbnail })).toBe(0);
-    const written = app.vault.createBinary.mock.calls.map(([path]: [string]) => path);
-    expect(written).toHaveLength(2);
-    expect(stored(files)).toEqual(written.filter((path) => !path.includes('/thumbnails/')));
+    expect(app.vault.createBinary).toHaveBeenCalledTimes(2);
+    expect(await assetService.getAssets(undefined, 'map')).toEqual([]);
+    expect([...files.keys()].filter((path) => path.includes('/maps/'))).toEqual([]);
+    expect(stored(files)).toEqual([]);
     expect(options.onSaved).not.toHaveBeenCalled();
   });
 
