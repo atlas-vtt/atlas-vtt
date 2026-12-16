@@ -43,7 +43,7 @@ interface TokenCreatorProps {
 
 export function TokenCreator({ isOpen, onClose, mode = 'token', selectedCollection = AssetService.defaultCollectionId(), editToken, initialSource = 'images', onImportMaps, initialFiles, playerCharacters = false }: TokenCreatorProps): React.JSX.Element | null {
   const { app } = useAtlasUI();
-  const { assetService, collections } = useAssetCatalog(app, isOpen);
+  const { assetService, failed: libraryFailed, collections } = useAssetCatalog(app, isOpen);
   // Creating keeps its work when the creator closes (decision #11); editing a token keeps nothing.
   const creating = !editToken;
   const previews = useTokenPreviews(mode, creating);
@@ -73,7 +73,7 @@ export function TokenCreator({ isOpen, onClose, mode = 'token', selectedCollecti
   previewCountRef.current = previews.previews.length;
 
   const save = useCreatorSave({
-    app, assetService, mode, collection, editToken: editToken ?? null, playerCharacters, previews, statblockRow,
+    app, assetService, libraryFailed, mode, collection, editToken: editToken ?? null, playerCharacters, previews, statblockRow,
     signal: importController.signal, allowed: !choosingImages && !isCreatingTag, onSaved: onClose,
   });
   const { isSubmitting } = save;

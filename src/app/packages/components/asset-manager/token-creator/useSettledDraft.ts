@@ -1,34 +1,46 @@
-import { useEffect, useState } from 'react';
-import type { Asset, AssetService } from '../../../../services/AssetService';
+import { useCallback, useEffect, useState } from 'react';
+import type { App } from 'obsidian';
+import type { AssetService } from '../../../../services/AssetService';
 import { hasUnsettledPreviews, runningCreatorSave, settleCreatorDraft } from './creatorDraft';
+import { standingsOf } from './draftStanding';
 import type { CreatorMode } from './types';
 
 /**
- * Where the draft a creator opened with stands: a closed creator's save may still store some of it
- * (`waiting`), a save that could not tell whether it registered some of it left those for the library
- * to tell (`checking`), or the library could not be read for that (`unknown`).
+ * Where the draft a creator holds stands: a closed creator's save may still store some of it (`waiting`), the
+ * library is asked about previews a save could not tell it registered (`checking`), some of those it could not
+ * tell either (`unknown`, until a creator opening asks again), or none is left in doubt (`settled`).
  */
-type DraftPhase = 'waiting' | 'checking' | 'unknown' | 'settled';
+export type DraftPhase = 'waiting' | 'checking' | 'unknown' | 'settled';
 
-export interface SettledDraft {
-  /** Which previews of the draft are still to be saved is not known yet. */
-  settling: boolean;
-  /** Saving now could register previews of the draft twice. */
-  blocked: boolean;
+export interface DraftLibrary {
+  app: App | null;
+  assetService: AssetService | null;
+  /** The asset service could not start, so the library cannot be asked. */
+  failed: boolean;
 }
 
-function artOf(assets: readonly Asset[]): ReadonlySet<string> {
-  return new Set(assets.flatMap(asset => (asset.type === 'token' ? [asset.imagePath] : asset.type === 'map' ? [asset.mapFilePath] : [])));
+export interface SettledDraft {
+  phase: DraftPhase;
+  /** Asks the library where the previews a save of this creator left in doubt stand. */
+  settle: () => Promise<void>;
 }
 
 function phaseAfterSave(mode: CreatorMode): DraftPhase {
   return hasUnsettledPreviews(mode) ? 'checking' : 'settled';
 }
 
-/** Settles the draft a creating creator opens with, against the saves of the creators of its kind before it. */
-export function useSettledDraft(mode: CreatorMode, creating: boolean, assetService: AssetService | null): SettledDraft {
+/**
+ * Settles the draft a creating creator opens with against the saves of the creators of its kind before it, and
+ * the previews its own saves leave in doubt. `removeSaved` takes out the previews the library stored.
+ */
+export function useSettledDraft(mode: CreatorMode, creating: boolean, { app, assetService, failed }: DraftLibrary, removeSaved: (ids: readonly string[]) => void): SettledDraft {
   const [earlierSave] = useState(() => (creating ? runningCreatorSave(mode) : undefined));
   const [phase, setPhase] = useState<DraftPhase>(() => (!creating ? 'settled' : earlierSave ? 'waiting' : phaseAfterSave(mode)));
+
+  const ask = useCallback(async (): Promise<DraftPhase> => {
+    await settleCreatorDraft(mode, (waiting) => standingsOf(app, assetService, waiting), removeSaved);
+    return hasUnsettledPreviews(mode) ? 'unknown' : 'settled';
+  }, [mode, app, assetService, removeSaved]);
 
   useEffect(() => {
     if (phase !== 'waiting') return undefined;
@@ -38,17 +50,12 @@ export function useSettledDraft(mode: CreatorMode, creating: boolean, assetServi
   }, [phase, earlierSave, mode]);
 
   useEffect(() => {
-    if (phase !== 'checking' || !assetService) return undefined;
+    if (phase !== 'checking' || (!assetService && !failed)) return undefined;
     let mounted = true;
-    settleCreatorDraft(mode, async () => artOf(await assetService.getAssets())).then(
-      () => { if (mounted) setPhase('settled'); },
-      (error: unknown) => {
-        console.error('[TokenCreator] Could not read the library to settle the draft:', error);
-        if (mounted) setPhase('unknown');
-      },
-    );
+    void ask().then((next) => { if (mounted) setPhase(next); });
     return () => { mounted = false; };
-  }, [phase, assetService, mode]);
+  }, [phase, assetService, failed, ask]);
 
-  return { settling: phase === 'waiting' || phase === 'checking', blocked: phase !== 'settled' };
+  const settle = useCallback(async (): Promise<void> => setPhase(await ask()), [ask]);
+  return { phase, settle };
 }

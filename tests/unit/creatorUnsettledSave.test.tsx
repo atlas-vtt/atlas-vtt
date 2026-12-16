@@ -154,7 +154,7 @@ describe('a draft of a save that could not tell whether it registered it', () =>
 it('keeps unsettled a preview that a save added while the library was asked about the others', async () => {
   keepUnsettledPreviews('token', [{ id: 'wolf', art: 'atlas-vtt/assets/Wolf.webp' }]);
   let answer = (): void => undefined;
-  const settling = settleCreatorDraft('token', () => new Promise(resolve => { answer = () => resolve(new Set()); }));
+  const settling = settleCreatorDraft('token', (waiting) => new Promise(resolve => { answer = () => resolve(new Map(waiting.map(preview => [preview, 'unregistered']))); }), vi.fn());
   keepUnsettledPreviews('token', [{ id: 'bear', art: 'atlas-vtt/assets/Bear.webp' }]);
   answer();
   await settling;

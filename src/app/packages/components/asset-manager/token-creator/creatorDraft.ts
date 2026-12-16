@@ -26,6 +26,12 @@ export interface UnsettledPreview {
   art: string;
 }
 
+/**
+ * Where an unsettled preview stands: a record names its art and is on disk (`stored`), no record names its art
+ * (`unregistered`), or a record names it that only memory holds, or the library cannot be read (`unknown`).
+ */
+export type DraftStanding = 'stored' | 'unregistered' | 'unknown';
+
 /** The creator's own choices: the collection picked in it (for the collection it was opened in) and the statblock role. */
 export interface CreatorSettings {
   collection?: { openedFor: string; chosen: string };
@@ -109,17 +115,24 @@ export function hasUnsettledPreviews(mode: CreatorMode): boolean {
 }
 
 /**
- * Settles the unsettled previews by the art the library's records name (`libraryArt`): those it names were
- * stored and leave as a closed creator's saved previews do, the others are previews like any other.
- * While the library cannot be read they stay unsettled, and the error reaches the caller.
+ * Settles the unsettled previews by where each stands (`standingsOf`): the stored ones leave by `removeSaved`, as a
+ * closed creator's saved previews do, those no record names are previews like any other, and the others stay
+ * unsettled for the next creator that asks. So does a preview kept while this asks.
  */
-export async function settleCreatorDraft(mode: CreatorMode, libraryArt: () => Promise<ReadonlySet<string>>): Promise<void> {
+export async function settleCreatorDraft(
+  mode: CreatorMode,
+  standingsOf: (waiting: readonly UnsettledPreview[]) => Promise<ReadonlyMap<UnsettledPreview, DraftStanding>>,
+  removeSaved: (ids: readonly string[]) => void,
+): Promise<void> {
   const waiting = unsettled.get(mode);
   if (!waiting) return;
-  const art = await libraryArt();
-  unsettled.delete(mode);
-  const stored = waiting.filter(preview => art.has(preview.art)).map(preview => preview.id);
-  if (stored.length > 0) dropSavedPreviews(mode, stored);
+  const standings = await standingsOf(waiting);
+  const known = new Set(waiting.filter(preview => standings.get(preview) === 'stored' || standings.get(preview) === 'unregistered'));
+  const left = (unsettled.get(mode) ?? []).filter(preview => !known.has(preview));
+  if (left.length > 0) unsettled.set(mode, left);
+  else unsettled.delete(mode);
+  const stored = waiting.filter(preview => standings.get(preview) === 'stored').map(preview => preview.id);
+  if (stored.length > 0) removeSaved(stored);
 }
 
 export function creatorSettings(mode: CreatorMode): CreatorSettings {
