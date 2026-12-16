@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import React from 'react';
+import React, { useLayoutEffect } from 'react';
+import { createRoot } from 'react-dom/client';
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ProcessedImage } from '../../src/app/imageProcessing/imageProcessing';
-import { useTokenPreviews } from '../../src/app/packages/components/asset-manager/token-creator/useTokenPreviews';
+import { useTokenPreviews, type TokenPreviewsApi } from '../../src/app/packages/components/asset-manager/token-creator/useTokenPreviews';
 import { creatorDraft, discardCreatorDrafts, keepCreatorSettings, rememberedCollection } from '../../src/app/packages/components/asset-manager/token-creator/creatorDraft';
 import { TokenCreator } from '../../src/app/packages/components/asset-manager/TokenCreator';
 import { AtlasUIContext } from '../../src/app/react/root/AtlasUIContext';
@@ -92,6 +93,32 @@ describe('the previews of a creator that closes', () => {
 
     expect(again.result.current.previews.map(p => p.name)).toEqual(['Bear', 'Owl']);
     again.unmount();
+    expect(creatorDraft('token')?.previews.map(p => p.name)).toEqual(['Bear', 'Owl']);
+  });
+
+  it('leave the creator opening when the closed one\'s save stores them between its render and its effects, and are not converted', async () => {
+    convert.mockImplementationOnce(() => new Promise<ProcessedImage>(() => {}));
+    const { first, wolf, stored } = await creatorWithThree();
+    first.unmount();
+    let reopened: TokenPreviewsApi | undefined;
+    // The save ends in a microtask after the commit, before React runs the passive effects, as a vault write settling may.
+    function Reopened(): null {
+      reopened = useTokenPreviews('token', true);
+      useLayoutEffect(() => { queueMicrotask(() => stored([wolf])); }, []);
+      return null;
+    }
+    const actEnvironment: unknown = Reflect.get(globalThis, 'IS_REACT_ACT_ENVIRONMENT');
+    Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', false);
+    const root = createRoot(document.createElement('div'));
+    try {
+      root.render(<Reopened />);
+      await vi.waitFor(() => expect(reopened?.previews.map(p => p.name)).toEqual(['Bear', 'Owl']));
+      await vi.advanceTimersByTimeAsync(200);
+      expect(convert).toHaveBeenCalledTimes(3);
+    } finally {
+      root.unmount();
+      Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', actEnvironment);
+    }
     expect(creatorDraft('token')?.previews.map(p => p.name)).toEqual(['Bear', 'Owl']);
   });
 
