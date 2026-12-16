@@ -71,7 +71,7 @@ describe('StatblockTokenSync', () => {
     f.sync.destroy();
   });
 
-  it('links every matching image and clears only derived fields when unlinked', async () => {
+  it('links every matching image, and on unlink clears what the statblock gave: fields and its name', async () => {
     const f = setup();
     f.store.getState().addTokens([character({ overriddenMax: ['hp'], resources: { hp: { current: 2, max: 7 } } })]);
     f.store.getState().addTokens([{ ...character({ id: 'plain' }), kind: 'token' }]);
@@ -83,14 +83,24 @@ describe('StatblockTokenSync', () => {
       expect(f.store.getState().objects.tokens[id]).toMatchObject({ statblockPath: 'Hero.md', name: 'Hero', difficulty: '15', resources: { hp: { current: 20, max: 20 } } });
       expect(f.store.getState().objects.tokens[id]?.overriddenMax).toBeUndefined();
     }
-    f.link({ type: 'unlinked', tokenImagePath: 'hero.png', statblockPath: null });
+    // 'hero' was placed from the library token 'Custom', which has other art by now; for 'plain' no library token is known
+    const library = [tokenAsset({ id: 'custom', name: 'Custom', imagePath: 'redrawn.png' })];
+    f.store.getState().updateTokens([{ id: 'hero', changes: { assetId: 'custom' } }]);
+    f.link({ type: 'unlinked', tokenImagePath: 'hero.png', statblockPath: null, previousStatblockPath: 'Hero.md', names: { statblockName: 'Hero', library } });
     await vi.waitFor(() => expect(f.store.getState().objects.tokens.hero?.statblockPath).toBeUndefined());
     const hero = f.store.getState().objects.tokens.hero;
-    expect(hero).toMatchObject({ x: 10, y: 20, imagePath: 'hero.png', name: 'Hero' });
+    expect(hero).toMatchObject({ x: 10, y: 20, imagePath: 'hero.png', name: 'Custom' });
     for (const key of ['statblockPath', 'statblockName', 'resources', 'difficulty', 'overriddenMax']) {
       expect(hero).not.toHaveProperty(key, expect.anything());
     }
+    expect(f.store.getState().objects.tokens.plain).toMatchObject({ name: 'Hero' });
     expect(f.store.getState().objects.tokens.other).toMatchObject({ name: 'Custom', statblockPath: 'Hero.md' });
+
+    // A statblock without a name, linked later, leaves the name as it is
+    f.links.readStatblockRecord.mockResolvedValue({ fields: { hp: 20 } });
+    f.link({ type: 'linked', tokenImagePath: 'hero.png', statblockPath: 'Nameless.md' });
+    await vi.waitFor(() => expect(f.store.getState().objects.tokens.hero?.statblockPath).toBe('Nameless.md'));
+    expect(f.store.getState().objects.tokens.hero).toMatchObject({ name: 'Custom' });
     f.sync.destroy();
   });
 
