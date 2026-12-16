@@ -377,9 +377,8 @@ export class TokenStatblockLinkService extends EventEmitter {
             delete token.overriddenMax;
           }
         } else {
-          // Unlink from statblock - clear ALL statblock-derived data
+          // What the statblock supplied goes; `name` is the token's own (a link only renamed it), so it stays as last shown.
           delete token.statblockPath;
-          delete token.name;
           delete token.statblockName;
           delete token.resources;
           delete token.overriddenMax;
