@@ -44,3 +44,16 @@ function isGroupTokenRef(value: unknown): value is EncounterTokenRef {
 export function parseGroupTokenRefs(value: unknown): EncounterTokenRef[] {
   return Array.isArray(value) ? value.filter(isGroupTokenRef) : [];
 }
+
+/**
+ * `metadata` with only token references in its encounters and player groups, as a record file is
+ * read: a cache written by an older version can hold an entry a hand edit put into the file.
+ */
+export function withGroupTokenRefs(metadata: AssetMetadata): AssetMetadata {
+  for (const asset of Object.values(metadata.assets) as unknown[]) {
+    if (!isRecord(asset) || (asset.type !== 'encounter' && asset.type !== 'player')) continue;
+    asset.tokens = parseGroupTokenRefs(asset.tokens);
+    if (isRecord(asset.data) && 'tokens' in asset.data) asset.data.tokens = parseGroupTokenRefs(asset.data.tokens);
+  }
+  return metadata;
+}
