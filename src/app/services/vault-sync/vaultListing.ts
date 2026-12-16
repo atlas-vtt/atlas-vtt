@@ -7,6 +7,7 @@ import type { DescribingFile } from './assetRelink';
 import type { VaultListing } from './reconcileIndex';
 import { isRecordFileCandidate } from '../library/libraryPaths';
 import { parseRecordFile, RECORD_FORMAT } from '../library/recordFile';
+import { idOfKey, type FileStamp } from '../library/libraryState';
 import { atHome, placedRecord } from '../library/recordHolders';
 
 /** What reading files adds to the vault listing; gathered before the listing is taken. */
@@ -21,6 +22,12 @@ export interface VaultReadings {
 
 const listedFiles = (app: App): Set<string> => new Set(app.vault.getFiles().map((file) => file.path));
 
+/** Whether the file is a newer version's file of a record that left the index: kept, and never read again while unchanged. */
+function isLeftBehind(stamp: FileStamp | undefined, metadata: AssetMetadata): boolean {
+  const id = stamp?.readOnly ? idOfKey(stamp.key, 'asset') : null;
+  return id !== null && !metadata.assets[id];
+}
+
 async function readText(app: App, path: string): Promise<string> {
   try {
     return await app.vault.adapter.read(path);
@@ -34,7 +41,7 @@ async function readText(app: App, path: string): Promise<string> {
  * behind the disk, so a file the index uses counts as present while the adapter
  * still finds it.
  */
-export async function readVault(app: App, metadata: AssetMetadata): Promise<VaultReadings> {
+export async function readVault(app: App, metadata: AssetMetadata, stamps: Readonly<Record<string, FileStamp>>): Promise<VaultReadings> {
   const files = listedFiles(app);
   const unlisted = new Set<string>();
   for (const asset of Object.values(metadata.assets)) {
@@ -46,7 +53,7 @@ export async function readVault(app: App, metadata: AssetMetadata): Promise<Vaul
   const json = new Map<string, unknown>();
   const described = new Map<string, DescribingFile[]>();
   for (const path of files) {
-    if (owned.has(path) || !(isAdoptableJson(path) || isRecordFileCandidate(path))) continue;
+    if (owned.has(path) || !(isAdoptableJson(path) || isRecordFileCandidate(path)) || isLeftBehind(stamps[path], metadata)) continue;
     const parsed = parseRecordFile(await readText(app, path), path);
     if (!parsed) continue;
     // A record this version cannot read is taken in from its payload, as an older version's file; a newer version's stays.
