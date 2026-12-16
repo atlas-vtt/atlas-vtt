@@ -130,6 +130,23 @@ describe('a delete whose index save fails', () => {
   });
 });
 
+describe('a delete that fails after its save', () => {
+  it('is carried through: the scenes are stripped, the art and its thumbnail go, and no error says it failed', async () => {
+    const goblin = await assets.addTokenAsset({ name: 'Goblin', imagePath: GOBLIN, thumbnailPath: GOBLIN_THUMB, collection: AssetService.defaultCollectionId(), tags: [] });
+    placeGoblin();
+    const [leaf] = vault.app.workspace.getLeavesOfType('atlas-vtt-view') as unknown as { view: AtlasView }[];
+    vi.spyOn(leaf!.view, 'forgetTokens').mockImplementation(() => { throw new Error('A history that cannot be read'); });
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const plan = await planAssetDelete(vault.app, assets, [goblin.id]);
+
+    await carryOutAssetDelete(vault.app, assets, plan);
+
+    expect(await assets.getAssetById(goblin.id)).toBeNull();
+    expect([GOBLIN, GOBLIN_THUMB].filter((path) => vault.files.has(path))).toEqual([]);
+    expect(placedImages(CLOSED)).toEqual([]);
+  });
+});
+
 /** Trashing `path` fails from now on, as for a file another program holds open. */
 const failTrashOf = (path: string): void => {
   const trash = vault.app.fileManager.trashFile.bind(vault.app.fileManager);
