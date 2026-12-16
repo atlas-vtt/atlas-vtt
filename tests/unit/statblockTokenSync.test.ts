@@ -8,6 +8,9 @@ import { character, statblockFixture, tokenAsset } from '../mocks/statblockToken
 
 afterEach(() => vi.restoreAllMocks());
 
+/** Long enough for whatever the sync still has queued to run. */
+const settled = (): Promise<void> => new Promise((resolve) => { setTimeout(resolve, 20); });
+
 function setup(isPlayerView = false) {
   const fixture = statblockFixture();
   const store = createViewAtlasStore(fixture.app, 'statblock-sync-test', undefined, isPlayerView);
@@ -148,6 +151,42 @@ describe('StatblockTokenSync', () => {
     f.sync.fillMissingResources();
     expect(f.links.readStatblockRecord).not.toHaveBeenCalled();
     f.sync.destroy();
+  });
+
+  it('runs nothing it queued once the view is destroyed: no edit read, no link through the picture, no link change', async () => {
+    const f = setup();
+    f.store.getState().addTokens([character()]);
+    f.links.readStatblockImage.mockReturnValue('new.png');
+    f.links.findAssetByAnyPath.mockResolvedValue(tokenAsset());
+    let read: (statblock: { fields: Record<string, unknown> }) => void = () => {};
+    f.links.readStatblockRecord.mockImplementationOnce(() => new Promise((resolve) => { read = resolve; }));
+    void f.change();
+    void f.change();
+    f.link({ type: 'linked', tokenImagePath: 'new.png', statblockPath: 'Hero.md' });
+    await vi.waitFor(() => expect(f.links.readStatblockRecord).toHaveBeenCalled());
+
+    f.sync.destroy();
+    read({ fields: { name: 'Hero', hp: 20 } });
+    await settled();
+
+    expect(f.links.readStatblockRecord).toHaveBeenCalledTimes(1);
+    expect(f.links.linkTokenToStatblock).not.toHaveBeenCalled();
+    expect(f.store.getState().objects.tokens.hero).toMatchObject({ name: 'Custom' });
+  });
+
+  it('links no token the picture names once the view was destroyed while it looked the token up', async () => {
+    const f = setup();
+    f.links.readStatblockImage.mockReturnValue('new.png');
+    let found: (asset: ReturnType<typeof tokenAsset>) => void = () => {};
+    f.links.findAssetByAnyPath.mockImplementationOnce(() => new Promise((resolve) => { found = resolve; }));
+    void f.change();
+    await vi.waitFor(() => expect(f.links.findAssetByAnyPath).toHaveBeenCalled());
+
+    f.sync.destroy();
+    found(tokenAsset());
+    await settled();
+
+    expect(f.links.linkTokenToStatblock).not.toHaveBeenCalled();
   });
 
   it('removes its metadata and link listeners on destruction', () => {
