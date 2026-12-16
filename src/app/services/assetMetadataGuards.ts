@@ -67,17 +67,17 @@ export function withTokenRefsIn(payload: Record<string, unknown>, file: string):
 
 /**
  * `metadata` with only token references in its encounters and player groups, as a record file is
- * read: a cache written by an older version can hold an entry a hand edit put into the file.
+ * read: a cache written by an older version can hold an entry a hand edit put into the file, and an
+ * encounter whose tokens it holds only in its data gets them as its own list.
  */
 export function withGroupTokenRefs(metadata: AssetMetadata, file: string): AssetMetadata {
   for (const asset of Object.values(metadata.assets) as unknown[]) {
     if (!isRecord(asset) || (asset.type !== 'encounter' && asset.type !== 'player')) continue;
     const source = typeof asset.filePath === 'string' ? asset.filePath : file;
-    const tokens = parseGroupTokenRefs(asset.tokens, source);
-    if (isRecord(asset.data) && 'tokens' in asset.data) {
-      asset.data.tokens = JSON.stringify(asset.data.tokens) === JSON.stringify(asset.tokens) ? tokens : parseGroupTokenRefs(asset.data.tokens, source);
-    }
-    asset.tokens = tokens;
+    const own = asset.tokens === undefined ? undefined : parseGroupTokenRefs(asset.tokens, source);
+    const data = isRecord(asset.data) && 'tokens' in asset.data ? asset.data : null;
+    if (data) data.tokens = own && JSON.stringify(data.tokens) === JSON.stringify(asset.tokens) ? own : parseGroupTokenRefs(data.tokens, source);
+    asset.tokens = own ?? data?.tokens ?? [];
   }
   return metadata;
 }
