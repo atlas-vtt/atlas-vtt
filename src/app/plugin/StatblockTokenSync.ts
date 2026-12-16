@@ -8,15 +8,14 @@ import {
 } from '../resources/statblockResourceSync';
 import { runUntracked } from '../stores/history';
 import type { TokenStatblockLinkService, LinkChangeEvent } from '../services/TokenStatblockLinkService';
-import { buildStatblockLinkUpdates, statblockLinkName, statblockOnlyNames, type LinkNames } from '../pixi/token-renderer/statblockFrontmatter';
+import { buildStatblockLinkUpdates } from '../pixi/token-renderer/statblockFrontmatter';
 import { applyLinkChange, syncLinkedTokens } from '../pixi/token-renderer/statblockTokenSync';
 import { runInBackground } from '../utils/backgroundTask';
 import { statblockTokenAppearance } from './statblockTokenAppearance';
-import { isLinkWrite } from '../services/statblockLinkWrites';
 
 interface StatblockTokenLinks extends Pick<TokenStatblockLinkService,
   'readStatblockImage' | 'findAssetByAnyPath' | 'getStatblockLinkedToToken' |
-  'linkTokenToStatblock' | 'readStatblockRecord' | 'linkNames'> {
+  'linkTokenToStatblock' | 'readStatblockRecord'> {
   on(event: 'link-changed', listener: (change: LinkChangeEvent) => void): void;
   off(event: 'link-changed', listener: (change: LinkChangeEvent) => void): void;
 }
@@ -24,8 +23,8 @@ interface StatblockTokenLinks extends Pick<TokenStatblockLinkService,
 /** Keeps the tokens of one map in step with their linked notes, read through the statblock resolver. */
 export class StatblockTokenSync {
   private readonly metadataChange: EventRef;
-  /** Link changes of the statblock link service and edits of statblock notes, applied in the order they came. */
-  private changes: Promise<void> = Promise.resolve();
+  /** Link changes of the statblock link service, applied in the order they came. */
+  private linkChanges: Promise<void> = Promise.resolve();
   private destroyed = false;
   /** The resource definitions this map's tokens last followed, and the map they were read for. */
   private followedRules: { mapPath: string | null; definitions: readonly ResourceDefinition[] } | null = null;
@@ -36,12 +35,12 @@ export class StatblockTokenSync {
     private readonly tokenStatblockLinkService: StatblockTokenLinks,
     private readonly resourceDefsProvider: ResourceDefsProvider,
   ) {
-    this.metadataChange = obsApp.metadataCache.on('changed', (file, text) => this.metadataChanged(file, text));
+    this.metadataChange = obsApp.metadataCache.on('changed', (file) => this.metadataChanged(file));
     tokenStatblockLinkService.on('link-changed', this.handleLinkChange);
   }
 
   public prepareToken(token: TokenEntity): Promise<TokenEntity> {
-    return statblockTokenAppearance(this.obsApp, token, this.tokenStatblockLinkService, this.resourceDefsProvider, this.store.getState().mapPath);
+    return statblockTokenAppearance(this.obsApp, token, this.tokenStatblockLinkService, this.resourceDefsProvider);
   }
 
   public destroy(): void {
@@ -50,36 +49,27 @@ export class StatblockTokenSync {
     this.tokenStatblockLinkService.off('link-changed', this.handleLinkChange);
   }
 
-  private metadataChanged(file: TFile, text: string): Promise<void> {
+  private async metadataChanged(file: TFile): Promise<void> {
     const frontmatter = this.obsApp.metadataCache.getFileCache(file)?.frontmatter;
-    if (!frontmatter) return this.changes;
+    if (!frontmatter) return;
 
     // A character or statblock note: it has hit points or is marked as one.
     const isCharacter = frontmatter.hp !== undefined ||
                        frontmatter.statblock !== undefined ||
                        frontmatter.isCharacter === true ||
                        frontmatter.type === 'character';
-    if (!isCharacter) return this.changes;
+    if (!isCharacter) return;
 
-    // The tokens the note's picture links take their names from the link, as from a card, so they are
-    // linked after the tokens linked already followed the edit.
-    this.changes = this.changes.then(async () => {
-      // A link's own write into the note is no edit: the tokens keep the names the link gave them.
-      if (this.destroyed || isLinkWrite(this.obsApp, file.path, text)) return;
-      await this.followStatblock(file.path);
-      await this.linkTokenNamedByImage(file);
-    }).catch((error: unknown) => console.error('[StatblockTokenSync] Failed to follow a statblock edit:', error));
-    return this.changes;
-  }
+    const statblockPath = file.path;
+    await this.linkTokenNamedByImage(file);
 
-  /**
-   * Linked tokens follow the statblock as the resolver reads it (renamed keys, meanings), untracked: a statblock
-   * edit must not become an undo step of this map. Their art stays: a statblock is shared by many tokens, and its
-   * picture is only one of them.
-   */
-  private async followStatblock(statblockPath: string): Promise<void> {
+    // Linked tokens follow the statblock as the resolver reads it (renamed keys, meanings),
+    // untracked: a statblock edit must not become an undo step of this map. Their art stays:
+    // a statblock is shared by many tokens, and its picture is only one of them.
     const statblock = await this.tokenStatblockLinkService.readStatblockRecord(statblockPath);
-    if (statblock && !this.destroyed) syncLinkedTokens(this.store, statblockPath, statblock, this.resourceDefsProvider(), null);
+    if (statblock && !this.destroyed) {
+      syncLinkedTokens(this.store, statblockPath, statblock, this.resourceDefsProvider(), null);
+    }
   }
 
   /**
@@ -94,13 +84,13 @@ export class StatblockTokenSync {
     const image = this.tokenStatblockLinkService.readStatblockImage(file);
     if (!image) return;
     const asset = await this.tokenStatblockLinkService.findAssetByAnyPath(image);
-    if (!asset || asset.statblockPath || this.destroyed) return;
+    if (!asset || asset.statblockPath) return;
     await this.tokenStatblockLinkService.linkTokenToStatblock(asset.imagePath, file.path, { updateStatblockAvatar: false, fromNote: true });
   }
 
   // A link reads its statblock first, so the changes are applied one after another, in order.
   private readonly handleLinkChange = (event: LinkChangeEvent): void => {
-    this.changes = this.changes.then(() => this.applyStatblockLinkChange(event));
+    this.linkChanges = this.linkChanges.then(() => this.applyStatblockLinkChange(event));
   };
 
   /**
@@ -146,25 +136,24 @@ export class StatblockTokenSync {
    * as closed maps are linked, so renamed keys and the template's meanings count.
    */
   private async applyStatblockLinkChange(event: LinkChangeEvent): Promise<void> {
-    if (this.destroyed) return;
     try {
       const statblock = event.type === 'linked' && event.statblockPath
         ? await this.tokenStatblockLinkService.readStatblockRecord(event.statblockPath)
         : null;
       if (this.destroyed) return;
-      applyLinkChange(this.store, event, (token, statblockPath) => statblock && this.statblockLinkUpdates(token, statblockPath, statblock, event.names ?? statblockOnlyNames(statblock)));
+      applyLinkChange(this.store, event, (token, statblockPath) => statblock && this.statblockLinkUpdates(token, statblockPath, statblock));
     } catch (error) {
       console.error('[StatblockTokenSync] Failed to apply a statblock link change:', error);
     }
   }
 
-  private statblockLinkUpdates(token: TokenEntity, statblockPath: string, statblock: StatblockFields, names: LinkNames): TokenUpdates {
-    const name = statblockLinkName({ ...token, name: token.kind === 'character' ? token.name : undefined }, names, this.store.getState().mapPath);
+  private statblockLinkUpdates(token: TokenEntity, statblockPath: string, statblock: StatblockFields): TokenUpdates {
+    const currentName = token.kind === 'character' ? token.name : undefined;
     return {
       statblockPath,
       // Maxima set by hand belonged to the previous statblock.
       overriddenMax: undefined,
-      ...buildStatblockLinkUpdates(statblock, name, this.resourceDefsProvider(), token.resources),
+      ...buildStatblockLinkUpdates(statblock, currentName, this.resourceDefsProvider(), token.resources),
     };
   }
 }

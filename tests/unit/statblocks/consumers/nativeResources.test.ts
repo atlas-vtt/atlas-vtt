@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadStatblockOverrides } from '../../../../src/app/packages/components/asset-manager/utils/statblockLoader';
-import { buildStatblockLinkUpdates, statblockLinkName, statblockOnlyNames } from '../../../../src/app/pixi/token-renderer/statblockFrontmatter';
+import { buildStatblockLinkUpdates } from '../../../../src/app/pixi/token-renderer/statblockFrontmatter';
 import { HP_RESOURCE } from '../../../../src/app/resources/resourceDefinitions';
 import { resolveField } from '../../../../src/app/resources/resourceFields';
 import { fillMissingResources, syncedResources } from '../../../../src/app/resources/statblockResourceSync';
@@ -82,8 +82,7 @@ describe('native statblocks reach tokens', () => {
 
   it('links a token on an open map with the same values as on closed maps', async () => {
     const statblock = await linkService().readStatblockRecord(GUARD);
-    const name = statblock ? statblockLinkName({ imagePath: 'guard.webp', name: 'Hero' }, statblockOnlyNames(statblock), null) : undefined;
-    expect(statblock && buildStatblockLinkUpdates(statblock, name, [HP_RESOURCE], { mana: { current: 1, max: 4 } })).toEqual({
+    expect(statblock && buildStatblockLinkUpdates(statblock, 'Hero', [HP_RESOURCE], { mana: { current: 1, max: 4 } })).toEqual({
       name: 'Iron Guard',
       difficulty: 'Level 3',
       resources: { mana: { current: 1, max: 4 }, hp: { current: 40, max: 40 } },

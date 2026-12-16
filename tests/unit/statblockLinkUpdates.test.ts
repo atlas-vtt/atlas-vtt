@@ -14,12 +14,11 @@ it('starts the resources the statblock supplies and keeps what the token held of
 
 it('reads the hit points and the rating under the keys the statblock\'s template means', () => {
   const ironGuard = { fields: { name: 'Iron Guard', stamina: 30, level: 3 }, meanings: { 'hit-points': 'stamina', rating: 'level' } };
-  expect(buildStatblockLinkUpdates(ironGuard, undefined, [HP], undefined)).toEqual({
-    difficulty: 'Level 3', resources: { hp: { current: 30, max: 30 } },
+  expect(buildStatblockLinkUpdates(ironGuard, 'Hero', [HP], undefined)).toEqual({
+    name: 'Iron Guard', difficulty: 'Level 3', resources: { hp: { current: 30, max: 30 } },
   });
 });
 
-it('gives the name it is handed, none when it is handed none, and labels its rating as placing does', () => {
-  expect(buildStatblockLinkUpdates({ fields: { name: 'Goblin', cr: '1/4' } }, 'Captain Vex', [], undefined)).toEqual({ name: 'Captain Vex', difficulty: 'CR 1/4', resources: {} });
-  expect(buildStatblockLinkUpdates({ fields: { cr: '1/4' } }, undefined, [], undefined)).toEqual({ difficulty: 'CR 1/4', resources: {} });
+it('keeps the token\'s name where the statblock names none, and labels its rating as placing does', () => {
+  expect(buildStatblockLinkUpdates({ fields: { cr: '1/4' } }, 'Hero', [], undefined)).toEqual({ name: 'Hero', difficulty: 'CR 1/4', resources: {} });
 });

@@ -4,8 +4,6 @@ import { TFile } from 'obsidian';
 import type { Character } from '../../src/app/types';
 import type { LinkChangeEvent } from '../../src/app/services/TokenStatblockLinkService';
 import type { TokenAsset } from '../../src/app/services/AssetService';
-import type { StatblockFields } from '../../src/app/resources/statblockResourceSync';
-import { statblockNameOf, type LinkNames } from '../../src/app/pixi/token-renderer/statblockFrontmatter';
 import { createInMemoryApp } from './inMemoryVault';
 
 export function character(overrides: Partial<Character> = {}): Character {
@@ -34,12 +32,6 @@ function makeFixture() {
     // What the statblock resolver reads from the note: its fields, as the note's frontmatter holds them.
     readStatblockRecord: vi.fn(async (): Promise<{ fields: Readonly<Record<string, unknown>> } | null> => ({
       fields: { name: 'Hero', hp: 20, stress: 6, difficulty: 15 },
-    })),
-    // The library holds the token the art of `character()` was placed from.
-    linkNames: vi.fn(async (statblock: StatblockFields | null): Promise<LinkNames> => ({
-      statblockName: statblock && statblockNameOf(statblock),
-      library: [tokenAsset({ name: 'Hero art', imagePath: 'hero.png' })],
-      collectionOf: () => 'Default',
     })),
   });
   const ref = app.metadataCache.on('changed', () => {});

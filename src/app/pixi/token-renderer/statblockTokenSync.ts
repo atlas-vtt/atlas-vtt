@@ -5,7 +5,7 @@
  * change of their art's link (`applyLinkChange`).
  */
 
-import { difficultyLabel } from '../../creatures/statblockRating';
+import { difficultyLabel, statblockDisplayName } from '../../creatures/statblockRating';
 import { everyLevelObjects } from '../../levels/levelObjects';
 import type { ResourceDefinition } from '../../resources/resourceTypes';
 import type { LinkChangeEvent } from '../../services/TokenStatblockLinkService';
@@ -15,7 +15,7 @@ import type { ViewAtlasStore } from '../../storeFactory';
 import type { TokenUpdates } from '../../types/viewState';
 import { runUntracked } from '../../stores/history';
 import type { TokenEntity } from '../../types';
-import { statblockNameOf, statblockUnlinkUpdates } from './statblockFrontmatter';
+import { statblockUnlinkUpdates } from './statblockFrontmatter';
 import { sceneTokens } from '../../tokens/offMap';
 
 export type TokenChanges = Array<{ id: string; changes: TokenUpdates }>;
@@ -33,7 +33,7 @@ export function statblockTokenChanges(
   image: string | null,
 ): TokenChanges {
   const meanings = statblock.meanings ?? NO_MEANINGS;
-  const name = statblockNameOf(statblock);
+  const name = statblockDisplayName(statblock.fields, meanings);
   const difficulty = difficultyLabel(statblock.fields, meanings);
   const entries: TokenChanges = [];
   for (const [id, token] of Object.entries(tokens)) {
