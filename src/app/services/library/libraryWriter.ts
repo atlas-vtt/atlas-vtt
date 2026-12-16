@@ -8,8 +8,8 @@ import { hashText } from '../../utils/hashing';
 
 const stampOf = (file: TFile, key: string, hash: string): FileStamp => ({ key, hash, mtime: file.stat.mtime, size: file.stat.size });
 
-/** `undo`: a save that puts back one that failed. */
-export type SaveKind = 'save' | 'undo';
+/** `undoable`: a save its caller puts back when it fails, with a save of kind `undo`. */
+export type SaveKind = 'save' | 'undoable' | 'undo';
 
 /** A file a save trashes; one that stays counts as a failure of the save when `reported`. */
 interface Trashed {
@@ -57,8 +57,8 @@ export class LibraryWriter {
       failures.push(...reported(await this.carryOut(await this.leaving(desired))));
       await this.cache(writeCache, this.state, failures);
     } else {
-      // A save whose file failed is put back: what it trashed would come back as new files, their copies left in the trash.
-      const leaving = failures.length > 0 ? NOTHING_LEAVES : await this.leaving(desired);
+      // An undoable save whose file failed is put back: what it trashed would come back as new files, their copies left in the trash.
+      const leaving = kind === 'undoable' && failures.length > 0 ? NOTHING_LEAVES : await this.leaving(desired);
       await this.cache(writeCache, this.without(leaving), failures);
       const stayed = await this.carryOut(leaving);
       failures.push(...reported(stayed));

@@ -596,7 +596,7 @@ export class AssetService {
   /** Saves the index; a save that fails puts `previous` back (`rollBackTo`) and throws. */
   private async orRollBack(previous: AssetMetadata): Promise<void> {
     try {
-      await this.saveMetadata();
+      await this.saveMetadata('undoable');
     } catch (error) {
       await this.rollBackTo(previous);
       throw error;
@@ -1001,7 +1001,7 @@ export class AssetService {
     for (const newAsset of newAssets) this.metadata!.assets[newAsset.id] = newAsset;
     const saveWritesRecordFiles = this.automaticDepth === 0;
     try {
-      await this.saveMetadata();
+      await this.saveMetadata('undoable');
     } catch (error) {
       if (!isCheckableBatch(newAssets)) throw error;
       if ((saveWritesRecordFiles && !this.library.wroteRecordsOf(newAssets)) || !await wasRegistrationSaved(this.app, newAssets)) {
