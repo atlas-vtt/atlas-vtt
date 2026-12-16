@@ -5,7 +5,7 @@ import { isAdoptableJson } from './assetAdoption';
 import { indexedPaths, ownedPaths, primaryPath } from './assetFiles';
 import type { VaultListing } from './reconcileIndex';
 import { isRecordFileCandidate } from '../library/libraryPaths';
-import { parseRecordFile } from '../library/recordFile';
+import { parseRecordFile, RECORD_FORMAT } from '../library/recordFile';
 import { atHome, placedRecord } from '../library/recordHolders';
 
 /** What reading files adds to the vault listing; gathered before the listing is taken. */
@@ -50,9 +50,11 @@ export async function readVault(app: App, metadata: AssetMetadata): Promise<Vaul
   for (const path of files) {
     if (owned.has(path) || !(isAdoptableJson(path) || isRecordFileCandidate(path))) continue;
     const parsed = parseRecordFile(await readText(app, path), path);
-    if (parsed?.format === null) {
-      if (isAdoptableJson(path)) json.set(path, parsed.payload);
-    } else if (parsed?.record) {
+    if (!parsed) continue;
+    // A record this version cannot read is taken in from its payload, as an older version's file; a newer version's stays.
+    if (!parsed.record) {
+      if (isAdoptableJson(path) && (parsed.format ?? 0) <= RECORD_FORMAT) json.set(path, parsed.payload);
+    } else {
       const reading = { record: parsed.record, writtenFor: parsed.writtenFor };
       for (const claimed of ownedPaths(placedRecord(reading))) {
         described.add(claimed);
