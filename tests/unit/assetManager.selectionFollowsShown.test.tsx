@@ -5,6 +5,7 @@ import { CreatureIndex } from '../../src/app/creatures/CreatureIndex';
 import type { AssetData } from '../../src/app/packages/components/asset-manager/hooks/useAssetData';
 import { useContextMenus } from '../../src/app/packages/components/asset-manager/hooks/useContextMenus';
 import { useDisplayedContent } from '../../src/app/packages/components/asset-manager/hooks/useDisplayedContent';
+import { useRevealMoved } from '../../src/app/packages/components/asset-manager/hooks/useRevealMoved';
 import { useSelectionHandlers, type VisibleIds } from '../../src/app/packages/components/asset-manager/hooks/useSelectionHandlers';
 import type { AnyAsset, Folder } from '../../src/app/packages/components/asset-manager/types';
 import { formatServiceAsset } from '../../src/app/packages/components/asset-manager/utils/assetFormatters';
@@ -22,7 +23,11 @@ vi.mock('../../src/app/packages/components/asset-manager/utils/leavingFocus', ()
  * they hide, so nothing out of sight is counted or acted on.
  */
 
+const NOTE = 'Bestiary/Mastiff.md';
 const FOLDER: Folder = { id: 'folder:atlas-vtt/collections/default/tokens/Beasts', name: 'Beasts', type: 'tokens', parentId: null, path: 'Beasts' };
+/** The lists the manager's data holds keep their identity between renders, as `useAssetData` keeps them. */
+const FOLDERS = [FOLDER];
+const NONE: never[] = [];
 const ctrl = { ctrlKey: true, metaKey: false, shiftKey: false } as MouseEvent;
 
 let vault: InMemoryApp;
@@ -46,22 +51,26 @@ const card = (name: string): AnyAsset => cards.find((asset) => asset.name === na
 
 interface Shown { search: string; loading: boolean; assets: AnyAsset[] }
 
-/** The Tokens tab of the asset manager, with the Beasts folder at its top level, as the list shows `search` of `assets`. */
+/**
+ * The Tokens tab of the asset manager, with the Beasts folder at its top level, as the list shows `search` of `assets`,
+ * its hooks called in the manager's order.
+ */
 function manager(assets: AnyAsset[] = cards) {
   const visibleIds = { current: { assets: [], folders: [] } as VisibleIds };
   return renderHook(({ search, loading, assets: listed }: Shown) => {
     const data = {
-      app: vault.app, view: null, assetService: service, assets: listed, folders: [FOLDER], collections: [], availableTags: [],
+      app: vault.app, view: null, assetService: service, assets: listed, folders: FOLDERS, collections: NONE, availableTags: NONE,
       assetsLoading: loading, assetsFailed: false, tagsLoading: false,
       setAssets: () => undefined, loadAssetsForActiveTab: async () => undefined,
     } as unknown as AssetData;
-    const sel = useSelectionHandlers(visibleIds, [FOLDER], 'tokens', true, { current: null });
+    const sel = useSelectionHandlers(visibleIds, FOLDERS, 'tokens', true, { current: null });
     useDisplayedContent({ isOpen: true, activeTab: 'tokens', selectedCollection: AssetService.defaultCollectionId(), search, setSearch: () => undefined, data, sel, visibleIds });
+    const reveal = useRevealMoved({ selectedCollection: AssetService.defaultCollectionId(), changeCollection: () => undefined, assets: listed, assetsLoading: loading, sel });
     const menus = useContextMenus({
       data, sel, crud: {} as never, tags: {} as never, statblock: {} as never,
       selectedCollection: AssetService.defaultCollectionId(), activeTab: 'tokens', onClose: () => undefined, openCollection: () => undefined,
     });
-    return { sel, menus };
+    return { sel, menus, reveal };
   }, { initialProps: { search: '', loading: false, assets } });
 }
 
@@ -111,4 +120,27 @@ it('keeps the selection while the list loads and when the load brings more cards
   view.rerender({ search: '', loading: false, assets: cards });
 
   expect(selected(view)).toEqual([card('Wolf').id]);
+});
+
+it('takes what a search hides out of the selection while a statblock is still being read, when no creature filter is on', () => {
+  vault.files.set(NOTE, '```statblock\nname: Mastiff\n```');
+  vi.spyOn(vault.app.vault, 'cachedRead').mockReturnValue(new Promise<string>(() => undefined));
+  const linked = cards.map((asset) => (asset.name === 'Mastiff' ? { ...asset, statblockPath: NOTE } : asset));
+  const view = manager(linked);
+  act(() => view.result.current.sel.handleFolderSelection(FOLDER.id));
+  act(() => view.result.current.sel.handleAssetSelect(card('Wolf').id, ctrl));
+
+  search(view, 'Mastiff', linked);
+  act(() => view.result.current.sel.handleAssetSelect(card('Mastiff').id, ctrl));
+
+  expect(selected(view)).toEqual([card('Mastiff').id]);
+});
+
+it('takes out of the selection a moved card the notice\'s button selects where a search hides it', () => {
+  const view = manager();
+  search(view, 'Bat');
+
+  act(() => view.result.current.reveal.inFolder(null, [card('Wolf').id]));
+
+  expect(selected(view)).toEqual([]);
 });
