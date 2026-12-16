@@ -78,7 +78,7 @@ export const am: Translation = {
   'am.tag.saveFailed': 'Die Tags konnten nicht gespeichert werden',
   'am.collection.renameFailed': 'Die Sammlung konnte nicht umbenannt werden',
   'am.collection.defaultUndeletable': 'Die Standardsammlung kann nicht gelöscht werden',
-  'am.collection.deleteFailed': 'Die Sammlung konnte nicht gelöscht werden',
+  'am.collection.deleteFailed': { one: 'Die Sammlung konnte nicht gelöscht werden', other: 'Die Sammlungen konnten nicht gelöscht werden' },
   'am.manage.tagExists': 'Das Tag gibt es bereits',
   'am.manage.collectionExists': 'Die Sammlung gibt es bereits',
   'am.manage.deleteCollection': 'Sammlung „{name}“ löschen?',

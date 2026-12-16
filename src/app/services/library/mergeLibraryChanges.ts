@@ -2,6 +2,7 @@ import type { Asset, AssetMetadata } from '../AssetService';
 import type { LibraryChanges, PayloadReading, RecordReading } from './libraryReader';
 import { recordFilePath } from './libraryPaths';
 import { isPayloadUnread } from './recordFile';
+import { withTokenRefsIn } from '../assetMetadataGuards';
 import { assetKey, copyKey, duplicateKey, idOfKey, type FileStamp, type LibraryState } from './libraryState';
 import { copyId, placedRecord, resolveHolders } from './recordHolders';
 import { mergeCollectionFiles, mergeLibraryFacts } from './mergeCollections';
@@ -128,10 +129,11 @@ function mergePayloads(context: MergeContext, readings: readonly PayloadReading[
     if (!asset) continue;
     stamp(state, reading, assetKey(asset.id));
     if (!migrated && !isPayloadUnread(asset)) continue;
-    if (sameJson('data' in asset ? asset.data : undefined, reading.payload)) continue;
-    const updated: Record<string, unknown> = { ...asset, data: reading.payload };
+    const payload = asset.type === 'encounter' || asset.type === 'player' ? withTokenRefsIn(reading.payload, reading.path) : reading.payload;
+    if (sameJson('data' in asset ? asset.data : undefined, payload)) continue;
+    const updated: Record<string, unknown> = { ...asset, data: payload };
     for (const key of MIRRORED_FIELDS[asset.type] ?? []) {
-      if (key in reading.payload) updated[key] = reading.payload[key];
+      if (key in payload) updated[key] = payload[key];
     }
     Object.assign(asset, updated);
     result.changed = true;

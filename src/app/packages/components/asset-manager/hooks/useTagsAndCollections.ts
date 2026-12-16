@@ -136,7 +136,7 @@ export function useTagsAndCollections(
       await carryOutCollectionDelete(app, assetService, ids, plan).finally(reloadCollections);
     } catch (error) {
       console.error('[AssetManager] Failed to delete collection:', error);
-      showAtlasToast(t('am.collection.deleteFailed'));
+      showAtlasToast(t('am.collection.deleteFailed', { count: deletable.length }));
     }
     return true;
   }, [app, assetService, reloadCollections]);

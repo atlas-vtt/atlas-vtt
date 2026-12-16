@@ -1,6 +1,6 @@
 import type { DataAdapter } from 'obsidian';
 import type { AssetMetadata } from './AssetService';
-import { isAssetMetadata, isLegacyAssetMetadata, type LegacyAssetMetadata } from './assetMetadataGuards';
+import { isAssetMetadata, isLegacyAssetMetadata, withGroupTokenRefs, type LegacyAssetMetadata } from './assetMetadataGuards';
 
 /** What the asset index file on disk holds. */
 export type StoredMetadata =
@@ -33,7 +33,7 @@ export async function readStoredMetadata(adapter: DataAdapter, paths: readonly s
     if (attempt > 0) await wait(options.retryDelayMs);
     try {
       const parsed: unknown = JSON.parse(await adapter.read(path));
-      if (isAssetMetadata(parsed)) return { kind: 'current', metadata: parsed };
+      if (isAssetMetadata(parsed)) return { kind: 'current', metadata: withGroupTokenRefs(parsed, path) };
       if (isLegacyAssetMetadata(parsed)) return { kind: 'legacy', metadata: parsed };
       error = new Error('The file does not hold an asset index');
     } catch (readError) {

@@ -10,13 +10,14 @@ import { useAssetManagerEffects } from '../../src/app/packages/components/asset-
 
 type EffectDeps = Parameters<typeof useAssetManagerEffects>[0];
 
-function setup({ subModalOpen = false, changeTab = vi.fn(), toolbar = null as string | null } = {}) {
+function setup({ subModalOpen = false, changeTab = vi.fn(), toolbar = null as string | null, selectedFolders = [] as string[] } = {}) {
   const app = Object.assign(new App(), { vault: { adapter: { exists: async () => true, write: async () => {} } } }) as any;
   const settings = new SettingsService(app);
   const mapAction = vi.fn();
   function Harness() {
     const [isOpen, setOpen] = useState(false);
     const [search, setSearch] = useState('');
+    const [folderIds, setFolderIds] = useState(selectedFolders);
     const modalRef = useRef<HTMLDivElement>(null);
     const containerRef = useRef<HTMLDivElement>(null);
     useMapHotkeys({ assets: () => setOpen(open => !open), move: mapAction }, 'map');
@@ -26,7 +27,7 @@ function setup({ subModalOpen = false, changeTab = vi.fn(), toolbar = null as st
       activeTab: 'maps', changeTab: (tab) => changeTab(tab),
       data: { app } as EffectDeps['data'],
       sel: {
-        selectedAssetIds: [], setSelectedAssetIds: vi.fn(), setSelectedFolderIds: vi.fn(),
+        selectedAssetIds: [], setSelectedAssetIds: vi.fn(), selectedFolderIds: folderIds, setSelectedFolderIds: setFolderIds,
         setSelectedFolderId: vi.fn(), setSelectedTagIds: vi.fn(), setSpawnCounts: vi.fn(),
         navigationHistory: { clear: vi.fn(), push: vi.fn() },
       } as unknown as EffectDeps['sel'],
@@ -139,6 +140,17 @@ it('leaves an Escape that a menu, picker or dialog over it took for itself', () 
 
   menu.remove();
   fireEvent.keyDown(manager, { key: 'Escape' });
+  expect(screen.queryByTestId('manager')).toBeNull();
+});
+
+it('clears selected folders with Escape before it closes the manager', () => {
+  setup({ selectedFolders: ['folder:atlas-vtt/collections/default/maps/Caves'] });
+  fireEvent.keyDown(document.body, { key: 'a' });
+
+  fireEvent.keyDown(screen.getByTestId('manager'), { key: 'Escape' });
+  expect(screen.queryByTestId('manager')).not.toBeNull();
+  fireEvent.keyDown(screen.getByTestId('manager'), { key: 'Escape' });
+
   expect(screen.queryByTestId('manager')).toBeNull();
 });
 

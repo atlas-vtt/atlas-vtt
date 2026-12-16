@@ -38,12 +38,6 @@ function nonEmpty<T extends object>(record: T): T | undefined {
   return Object.keys(record).length > 0 ? record : undefined;
 }
 
-/** A frontmatter scalar usable as text; YAML may hold a name or tier as a number. */
-function frontmatterLabel(value: unknown): string | undefined {
-  if (typeof value === 'number') return String(value);
-  return typeof value === 'string' && value !== '' ? value : undefined;
-}
-
 /** A note's name as a notice names it: its file name without the folder and extension. */
 function noteName(path: string): string {
   return (path.split('/').pop() ?? path).replace(/\.md$/, '');
@@ -376,7 +370,9 @@ export class TokenStatblockLinkService extends EventEmitter {
           token.statblockPath = statblockPath;
 
           if (statblockData) {
-            token.name = statblockData.name;
+            // As on an open map (`buildStatblockLinkUpdates`): a statblock that names nothing leaves the name
+            const name = statblockDisplayName(statblockData.record, statblockData.meanings);
+            if (name !== null) token.name = name;
             // As on an open map: what the statblock supplies starts anew, the rest stays
             setOrDelete(token, 'resources', nonEmpty({ ...token.resources, ...startingResources(statblockData.record, definitions, statblockData.meanings) }));
             setOrDelete(token, 'difficulty', statblockData.difficulty);
@@ -416,7 +412,6 @@ export class TokenStatblockLinkService extends EventEmitter {
    * another comes without it: with `wholeOnly` such a statblock gives no data.
    */
   private async extractStatblockData(statblockPath: string, wholeOnly = false): Promise<{
-    name: string;
     difficulty?: string;
     /** The statblock's fields as the resolver gives them, with the note's frontmatter laid over them. */
     record: Record<string, unknown>;
@@ -428,11 +423,8 @@ export class TokenStatblockLinkService extends EventEmitter {
     const read = await readStatblockRecord(this.app, statblockPath, wholeOnly);
     if (!read) return null;
     const { record, meanings, emptyFields } = read;
-    const displayKey = meanings['display-name'];
     const difficulty = difficultyLabel(record, meanings);
     return {
-      // The name the statblock goes by on its card (`statblockDisplayName`); `name` stays its identity
-      name: frontmatterLabel(displayKey === undefined ? undefined : record[displayKey]) ?? frontmatterLabel(record.name) ?? t('link.unknown'),
       ...(difficulty !== undefined && { difficulty }),
       record,
       meanings,

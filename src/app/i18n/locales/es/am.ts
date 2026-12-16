@@ -78,7 +78,7 @@ export const am: Translation = {
   'am.tag.saveFailed': 'No se pudieron guardar las etiquetas',
   'am.collection.renameFailed': 'No se pudo renombrar la colección',
   'am.collection.defaultUndeletable': 'La colección predeterminada no se puede eliminar',
-  'am.collection.deleteFailed': 'No se pudo eliminar la colección',
+  'am.collection.deleteFailed': { one: 'No se pudo eliminar la colección', other: 'No se pudieron eliminar las colecciones' },
   'am.manage.tagExists': 'La etiqueta ya existe',
   'am.manage.collectionExists': 'La colección ya existe',
   'am.manage.deleteCollection': '¿Eliminar la colección "{name}"?',

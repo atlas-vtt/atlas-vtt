@@ -7,7 +7,7 @@ const click = (mods: Partial<MouseEvent> = {}): MouseEvent => ({ shiftKey: false
 describe('applyClickSelection', () => {
   it('plain click selects only the item and moves the anchor', () => {
     expect(applyClickSelection({ selected: ['a', 'b'], orderedIds, id: 'd', anchorId: 'a', event: click() }))
-      .toEqual({ selected: ['d'], anchorId: 'd' });
+      .toEqual({ selected: ['d'], anchorId: 'd', alone: true });
   });
 
   it('ctrl and cmd click toggle the item', () => {
@@ -23,14 +23,14 @@ describe('applyClickSelection', () => {
 
   it('shift click spans from the anchor in either direction and keeps the anchor', () => {
     expect(applyClickSelection({ selected: ['b'], orderedIds, id: 'd', anchorId: 'b', event: click({ shiftKey: true }) }))
-      .toEqual({ selected: ['b', 'c', 'd'], anchorId: 'b' });
+      .toEqual({ selected: ['b', 'c', 'd'], anchorId: 'b', alone: false });
     expect(applyClickSelection({ selected: ['d', 'e'], orderedIds, id: 'b', anchorId: 'd', event: click({ shiftKey: true }) }).selected)
       .toEqual(['d', 'e', 'b', 'c']);
   });
 
   it('shift click without a visible anchor falls back to a plain select', () => {
     expect(applyClickSelection({ selected: ['a'], orderedIds, id: 'c', anchorId: 'gone', event: click({ shiftKey: true }) }))
-      .toEqual({ selected: ['c'], anchorId: 'c' });
+      .toEqual({ selected: ['c'], anchorId: 'c', alone: true });
   });
 });
 
