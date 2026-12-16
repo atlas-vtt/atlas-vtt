@@ -1,5 +1,7 @@
 import React, { useLayoutEffect, useRef } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
+import { cn } from '../../../../../utils/cn';
+import { Skeleton, SkeletonGroup, skeletonTextWidth } from '../../primitives/Skeleton';
 import { useGridMetrics } from '../components/useGridMetrics';
 import { TokenPreviewCard } from './TokenPreviewCard';
 import type { CreatorMode, TokenPreview, TokenPreviewPatch } from './types';
@@ -9,6 +11,8 @@ const CARD_MIN_WIDTH = 196;
 /** A token card's height until its row has been measured. */
 const ROW_ESTIMATE = 340;
 const OVERSCAN_ROWS = 2;
+/** Rows of placeholders at most, while the previews are not known yet. */
+const SKELETON_ROWS = 2;
 
 interface PreviewGridProps {
   previews: readonly TokenPreview[];
@@ -87,5 +91,25 @@ export function PreviewGrid({ previews, mode, scrollElement, onChange, onToggleS
         </div>
       ))}
     </div>
+  );
+}
+
+/** The grid while which previews it lists is not known yet: placeholders of up to `count` cards. */
+export function PreviewGridSkeleton({ mode, count }: { mode: CreatorMode; count: number }): React.JSX.Element {
+  const gridRef = useRef<HTMLDivElement>(null);
+  const { columns } = useGridMetrics(gridRef, CARD_MIN_WIDTH);
+  return (
+    <SkeletonGroup
+      ref={gridRef}
+      className="atlas-token-creator__grid atlas-token-creator__grid-skeleton"
+      style={{ '--atlas-grid-columns': columns } as React.CSSProperties}
+    >
+      {Array.from({ length: Math.min(count, columns * SKELETON_ROWS) }, (_, index) => (
+        <div key={index} className={cn('atlas-token-card', `atlas-token-card--${mode}`, 'atlas-token-card--settled')}>
+          <div className="atlas-token-card__art"><Skeleton className="atlas-token-card__pending" /></div>
+          <Skeleton shape="text" width={skeletonTextWidth(index, 60)} className="atlas-token-card__name-skeleton" />
+        </div>
+      ))}
+    </SkeletonGroup>
   );
 }

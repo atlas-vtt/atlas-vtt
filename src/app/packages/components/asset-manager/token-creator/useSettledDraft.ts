@@ -11,6 +11,8 @@ import type { CreatorMode } from './types';
 type DraftPhase = 'waiting' | 'checking' | 'unknown' | 'settled';
 
 export interface SettledDraft {
+  /** Which previews of the draft are still to be saved is not known yet. */
+  settling: boolean;
   /** Saving now could register previews of the draft twice. */
   blocked: boolean;
 }
@@ -48,5 +50,5 @@ export function useSettledDraft(mode: CreatorMode, creating: boolean, assetServi
     return () => { mounted = false; };
   }, [phase, assetService, mode]);
 
-  return { blocked: phase !== 'settled' };
+  return { settling: phase === 'waiting' || phase === 'checking', blocked: phase !== 'settled' };
 }

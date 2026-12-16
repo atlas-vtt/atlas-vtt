@@ -33,6 +33,8 @@ export interface CreatorSave {
   saveError: string;
   /** A registration that may have half happened, or a draft not settled against the saves before: saving again could register the tokens twice. */
   saveBlocked: boolean;
+  /** Which previews of the draft it opened with are still to be saved is not known yet: a save before may store some. */
+  settling: boolean;
   /** Saving's progress, at most once a frame; null while nothing is saving. */
   saving: ProgressCount | null;
   submit: () => Promise<void>;
@@ -98,5 +100,5 @@ export function useCreatorSave({ app, assetService, mode, collection, editToken,
   }, [clearProgress]);
 
   const saving = isSubmitting ? progress ?? { done: 0, total: previews.previews.length } : null;
-  return { isSubmitting, saveError, saveBlocked: saveBlocked || draft.blocked, saving, submit, clear };
+  return { isSubmitting, saveError, saveBlocked: saveBlocked || draft.blocked, settling: draft.settling, saving, submit, clear };
 }

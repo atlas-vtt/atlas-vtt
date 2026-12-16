@@ -139,10 +139,10 @@ describe('a save its creator was closed during', () => {
   it('keeps Create off in a creator opened before it ends, and on again once it ended', async () => {
     const { open, finish } = await closedWhileSaving();
     open(vi.fn());
-    await screen.findByDisplayValue('Wolf');
     const create = screen.getByRole('button', { name: /Create.*↵/ }) as HTMLButtonElement;
     expect(create.disabled).toBe(true);
     await finish(0);
+    await screen.findByDisplayValue('Wolf');
     await waitFor(() => expect(create.disabled).toBe(false));
   });
 

@@ -159,15 +159,19 @@ $creator-stack-below: 600px;
   column-gap: $spacing-l;
 }
 
-.atlas-token-creator__grid-row {
-  position: absolute;
-  top: 0;
-  left: 0;
+.atlas-token-creator__grid-row,
+.atlas-token-creator__grid-skeleton {
   display: grid;
   grid-template-columns: repeat(var(--atlas-grid-columns, 1), minmax(0, 1fr));
   gap: $spacing-l;
   align-items: start;
   width: 100%;
+}
+
+.atlas-token-creator__grid-row {
+  position: absolute;
+  top: 0;
+  left: 0;
 }
 
 // ── Empty state ─────────────────────────────────────────────────────────────

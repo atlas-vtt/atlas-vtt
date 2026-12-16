@@ -193,7 +193,7 @@ export function TokenCreator({ isOpen, onClose, mode = 'token', selectedCollecti
         <div className="atlas-token-creator__header">
           <h2>
             <span id={titleId}>{title}</span>
-            {!choosingImages && count > 0 && <span className="atlas-token-creator__subtitle">{t(`creator.${mode}.count`, { count })}</span>}
+            {!choosingImages && !save.settling && count > 0 && <span className="atlas-token-creator__subtitle">{t(`creator.${mode}.count`, { count })}</span>}
           </h2>
           <CloseButton onClick={() => { if (!isSubmitting) onClose(); }} />
         </div>
@@ -202,13 +202,14 @@ export function TokenCreator({ isOpen, onClose, mode = 'token', selectedCollecti
           <StatblockImportContent app={app} collection={collection} queuedPaths={queuedPaths} onAdd={addChosen} onClose={closeChooser} controller={importController} onRunningChange={setImportRunning} />
         ) : usingVault ? (
           <VaultImageContent app={app} mode={mode} queuedPaths={queuedVaultPaths} onAdd={addChosen} onClose={closeChooser} controller={importController} onRunningChange={setImportRunning} />
-        ) : <CreatorPreviewPane mode={mode} previews={previews} inert={isSubmitting} />}
+        ) : <CreatorPreviewPane mode={mode} previews={previews} inert={isSubmitting} settling={save.settling} />}
 
         {!choosingImages && (
           <TokenCreatorFooter
             mode={mode}
             isEditing={Boolean(editToken)}
             count={count}
+            settling={save.settling}
             saveError={save.saveError}
             optimization={previews.optimization}
             saving={save.saving}

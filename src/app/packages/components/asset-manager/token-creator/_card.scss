@@ -277,6 +277,11 @@
 
 // ── Name + zoom ─────────────────────────────────────────────────────────────
 
+// Stands in the name's line while the card is a placeholder
+.atlas-token-card__name-skeleton {
+  align-self: center;
+}
+
 .atlas-token-card__name {
   @include atlas-text-input;
   background: transparent;
