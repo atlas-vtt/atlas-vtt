@@ -65,6 +65,33 @@ export interface MoveRefused {
   readonly reason?: MoveRefusedReason;
 }
 
+/** The first GM level that takes a player's turn of a token (`PlayerTurn`). */
+export const TURN_GM_LEVEL = 19;
+
+/**
+ * A player turns one of their tokens to look another way: `rotation` as a token's own
+ * (`SharedToken.rotation`: degrees, 0 the art upright, clockwise). The token stays where it stands.
+ * A GM below `TURN_GM_LEVEL` leaves it unread.
+ */
+export interface PlayerTurn {
+  readonly t: 'turn';
+  readonly scene: string;
+  readonly id: string;
+  readonly rotation: number;
+}
+
+/**
+ * The GM did not take a player's turn of a token: it looks as the GM has it, which is the
+ * `rotation` of the token list. `reason` as a refused move's (`MoveRefused.reason`): a token that
+ * may not move may not turn.
+ */
+export interface TurnRefused {
+  readonly t: 'turn-refused';
+  readonly scene: string;
+  readonly id: string;
+  readonly reason?: MoveRefusedReason;
+}
+
 const GRID_TYPES: readonly string[] = ['square', 'hex-horizontal', 'hex-vertical'];
 const isCoordinate = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= MAX_COORDINATE;
 const isSceneId = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= MAX_SCENE_ID;
@@ -91,12 +118,28 @@ export function parseDragCancel(value: Record<string, unknown>): PlayerDragCance
   return isSceneId(scene) && isTokenId(id) ? { t: 'drag-cancel', scene, id } : null;
 }
 
+/** A player's turn of a token as the GM reads it, or null for anything malformed. */
+export function parsePlayerTurn(value: Record<string, unknown>): PlayerTurn | null {
+  const { scene, id, rotation } = value;
+  return isSceneId(scene) && isTokenId(id) && typeof rotation === 'number' && rotation >= 0 && rotation <= 360 ? { t: 'turn', scene, id, rotation } : null;
+}
+
+/** The reason is optional: anything a page does not know reads as none, so it never fails on it. */
+function refusedReason(value: unknown): { readonly reason?: MoveRefusedReason } {
+  return value === 'turn' || value === 'paused' ? { reason: value } : {};
+}
+
+/** A refused turn as the client reads it, or null for anything malformed. */
+export function parseTurnRefused(value: Record<string, unknown>): TurnRefused | null {
+  const { scene, id } = value;
+  return isSceneId(scene) && isTokenId(id) ? { t: 'turn-refused', scene, id, ...refusedReason(value.reason) } : null;
+}
+
 /** A refused move as the client reads it, or null for anything malformed. */
 export function parseMoveRefused(value: Record<string, unknown>): MoveRefused | null {
   const { scene, id, x, y } = value;
   if (!isSceneId(scene) || !isTokenId(id)) return null;
-  // The reason is optional: anything it does not know reads as none, so a page never fails on it
-  const reason = value.reason === 'turn' ? { reason: 'turn' as const } : value.reason === 'paused' ? { reason: 'paused' as const } : {};
+  const reason = refusedReason(value.reason);
   if (x === null && y === null) return { t: 'move-refused', scene, id, x: null, y: null, ...reason };
   return isCoordinate(x) && isCoordinate(y) ? { t: 'move-refused', scene, id, x, y, ...reason } : null;
 }
