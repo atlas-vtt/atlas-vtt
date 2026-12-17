@@ -68,7 +68,7 @@ function readProvider(value: unknown): BookProvider | null {
       return typeof unsubscribe === 'function' ? () => { guarded('unsubscribe', (): unknown => Reflect.apply(unsubscribe, undefined, []), undefined); } : nothing;
     },
     forget: (bookId: string) => settled('forget', call('forget', bookId)),
-    collectionChanged: (bookId: string, collectionId: string) => tell('collectionChanged', bookId, collectionId),
+    collectionChanged: (bookId: string, collectionId: string, by: 'user' | 'atlas') => tell('collectionChanged', bookId, collectionId, by),
     ...(typeof value.menu === 'function' && {
       menu: (bookId: string): readonly BookMenuItem[] => guarded('menu', () => {
         const items = call('menu', bookId);

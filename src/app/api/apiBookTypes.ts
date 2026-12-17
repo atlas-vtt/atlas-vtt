@@ -43,8 +43,12 @@ export interface BookProvider {
   menu?(bookId: string): readonly BookMenuItem[];
   /** The user forgot the book in the asset manager (after confirming); Atlas has removed it from the library. */
   forget(bookId: string): Promise<void>;
-  /** The book is in another collection now: the user moved it, or its collection was renamed or deleted. */
-  collectionChanged(bookId: string, collectionId: string): void;
+  /**
+   * The book is in another collection now. `by` says who put it there: `'user'` moved it in the asset manager;
+   * `'atlas'` placed it (its collection was renamed or deleted, a hand-in named a collection the library does not
+   * hold, or books were placed as the provider registered).
+   */
+  collectionChanged(bookId: string, collectionId: string, by: 'user' | 'atlas'): void;
 }
 
 /** A book as a provider hands it to `books.upsert`. */
@@ -55,7 +59,8 @@ export interface BookUpsert {
   readonly name: string;
   /**
    * Where the book goes. Null, or a collection the library does not hold, leaves the book where it is, or puts a new
-   * one in the default collection; for a collection named and not held, `collectionChanged` says where the book is.
+   * one in the default collection; where the book is then elsewhere than named, or than it was (its collection renamed
+   * or gone), `collectionChanged` says where.
    */
   readonly collectionId: string | null;
   /** A vault or adapter path of the cover picture; null while there is none. */

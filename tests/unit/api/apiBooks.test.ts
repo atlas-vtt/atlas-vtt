@@ -71,7 +71,7 @@ describe('a provider\'s failures', () => {
     ['open', (each) => each.open('a1')],
     ['add', (each) => each.add('Bestiary')],
     ['drop', (each) => each.drop(new File([], 'Guide.pdf'), 'Bestiary')],
-    ['collectionChanged', (each) => each.collectionChanged('a1', 'Bestiary')],
+    ['collectionChanged', (each) => each.collectionChanged('a1', 'Bestiary', 'user')],
     ['forget', (each) => each.forget('a1')],
   ];
 
@@ -132,7 +132,7 @@ describe('books.upsert', () => {
     await api.books.upsert({ id: 'a1', name: 'Guide', collectionId: 'Gone', coverPath: null, pdfPath: null });
     const defaultId = AssetService.getInstance(app).getDefaultCollectionId();
     expect((await api.books.list())[0]?.collectionId).toBe(defaultId);
-    expect(reader.collectionChanged).toHaveBeenCalledWith('a1', defaultId);
+    expect(reader.collectionChanged).toHaveBeenCalledWith('a1', defaultId, 'atlas');
   });
 
   it('keeps a book where it is when the provider names no collection, and puts a new one in the default collection', async () => {

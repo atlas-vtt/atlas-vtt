@@ -29,8 +29,8 @@ function providerOf(book: BookAsset): BookProvider | null {
   return provider && provider.id === book.provider ? provider : null;
 }
 
-function tellMoved(moved: readonly BookAsset[]): void {
-  for (const book of moved) providerOf(book)?.collectionChanged(book.id, book.collection);
+function tellMoved(moved: readonly BookAsset[], by: 'user' | 'atlas'): void {
+  for (const book of moved) providerOf(book)?.collectionChanged(book.id, book.collection, by);
 }
 
 /** Its forget is not waited for: nothing the provider does, or never does, may hold up Atlas. */
@@ -38,11 +38,17 @@ function tellForgotten(forgotten: readonly BookAsset[]): void {
   for (const book of forgotten) void providerOf(book)?.forget(book.id);
 }
 
-/** A provider's book taken in; a collection named that the library does not hold is answered with the one the book is in. */
+/**
+ * A provider's book taken in. Where it lands elsewhere than the collection named, or, naming none, than the one it was
+ * in (gone or renamed since), the provider is answered with the one it is in.
+ */
 export async function takeBook(app: App, provider: BookProvider, input: BookInput, running: Running): Promise<void> {
   const context = await stillRunning(running, placementOf(app));
-  const book = await stillRunning(running, BookStore.forApp(app).edit((books) => upsertBook(books, input, provider.id, context, Date.now())));
-  if (input.collectionId !== null && book.collection !== input.collectionId) provider.collectionChanged(book.id, book.collection);
+  const { book, asked } = await stillRunning(running, BookStore.forApp(app).edit((books) => ({
+    asked: input.collectionId ?? books.get(input.id)?.collection ?? null,
+    book: upsertBook(books, input, provider.id, context, Date.now()),
+  })));
+  if (asked !== null && book.collection !== asked) provider.collectionChanged(book.id, book.collection, 'atlas');
 }
 
 /** Moves books to another collection (the asset manager's Move to collection). */
@@ -51,7 +57,7 @@ export async function moveBooksTo(app: App, ids: readonly string[], collectionId
   const { collections } = await placementOf(app);
   const place = collections.find((each) => each.id === collectionId);
   if (!place) throw new Error(`Collection ${collectionId} not found`);
-  tellMoved(await store.edit((books) => moveBooks(books, ids, place, Date.now())));
+  tellMoved(await store.edit((books) => moveBooks(books, ids, place, Date.now())), 'user');
 }
 
 /** Takes books out of the library and has their provider forget them; their PDFs, notes and tokens stay. */
@@ -102,7 +108,7 @@ function booksIn(books: BookMap, collectionIds: readonly string[]): string[] {
 export async function followCollections(app: App, running: Running = () => true): Promise<void> {
   const store = BookStore.forApp(app);
   const context = await stillRunning(running, placementOf(app));
-  tellMoved(await stillRunning(running, store.edit((books) => placeBooks(books, context, Date.now()))));
+  tellMoved(await stillRunning(running, store.edit((books) => placeBooks(books, context, Date.now()))), 'atlas');
 }
 
 /** Gives a book the user's own name; an empty one shows the provider's name again (`renameBook`). */

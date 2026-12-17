@@ -119,7 +119,7 @@ describe('what the user does with a book', () => {
     const defaultId = AssetService.getInstance(app).getDefaultCollectionId();
     await moveBookCards({ app, assetService: null, setAssets: vi.fn(), setSelectedAssetIds: vi.fn() }, [card()], { id: defaultId, uid: 'u', name: defaultId });
     expect(BookStore.forApp(app).get('a1')?.collection).toBe(defaultId);
-    expect(provider.collectionChanged).toHaveBeenCalledWith('a1', defaultId);
+    expect(provider.collectionChanged).toHaveBeenCalledWith('a1', defaultId, 'user');
   });
 
   it('keeps its tags apart from token tags: renaming or deleting a book tag retags the books, a token tag of that name leaves them', async () => {
