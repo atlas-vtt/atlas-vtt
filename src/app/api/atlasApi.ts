@@ -1,14 +1,16 @@
 import type { App, Plugin } from 'obsidian';
 import { TemplateLibrary } from '../statblocks/library/TemplateLibrary';
+import { addAssetManagerTab, closeAssetManagers, openAssetManagerOn, type OpenAssetManager } from './apiAssetManager';
 import { collectionSummaries, createCollectionWithDialog, defaultCollectionId } from './apiCollections';
 import { gameSystemSummaries } from './apiGameSystems';
 import { tokenRing } from './apiTokenRing';
 import { createToken, listTokens, removeTokens, updateToken } from './apiTokens';
 import type { AtlasApi, CollectionSummary, GameSystemSummary, Remove, SettingMount, TemplateSummary, TokenOverlay } from './apiTypes';
 import { API_VERSION } from './apiVersion';
-import { appearanceSettings, tokenOverlays } from './extensionPoints';
+import { appearanceSettings, assetManagerTabs, tokenOverlays } from './extensionPoints';
 import { INERT_SHEET, releaseStatblockSheets, showStatblockSheet } from './statblockSheet';
 import { createTokenAccess, releaseMapWatches } from './tokenAccess';
+import { overlayHost, releaseOverlayHosts, type OpenStartPage } from './viewOverlay';
 
 export const API_READY_EVENT = 'atlas-vtt:api-ready';
 export const API_UNLOAD_EVENT = 'atlas-vtt:api-unload';
@@ -17,6 +19,14 @@ const nothing: Remove = () => undefined;
 
 /** The app while Atlas runs; null once it unloaded, when every call does nothing. */
 export type ApiApp = () => App | null;
+
+/** What Atlas's plugin object does for the API: open the asset manager over the window, and a start page. */
+export interface AtlasHosts {
+  readonly openAssetManager: OpenAssetManager;
+  readonly openStartPage: OpenStartPage;
+}
+
+const NO_HOSTS: AtlasHosts = { openAssetManager: () => undefined, openStartPage: () => Promise.resolve(null) };
 
 const unloaded = (): Promise<never> => Promise.reject(new Error('Atlas VTT has unloaded.'));
 
@@ -42,7 +52,7 @@ function whileRunning<A extends unknown[], R>(app: ApiApp, gone: () => R, call: 
 }
 
 /** The API object: frozen; what other plugins add goes when Atlas unloads (`registerAtlasApi`). */
-export function createAtlasApi(app: App, running: ApiApp, atlasVersion: string): AtlasApi {
+export function createAtlasApi(app: App, running: ApiApp, atlasVersion: string, hosts: AtlasHosts = NO_HOSTS): AtlasApi {
   const tokenAccess = createTokenAccess(app);
   return Object.freeze({
     apiVersion: API_VERSION,
@@ -79,6 +89,14 @@ export function createAtlasApi(app: App, running: ApiApp, atlasVersion: string):
       remove: whileRunning(running, () => Promise.resolve(), removeTokens),
       ring: tokenRing,
     }),
+    assetManager: Object.freeze({
+      addTab: addAssetManagerTab,
+      open: whileRunning(running, () => undefined, (_app, tabId?: string) => openAssetManagerOn(hosts.openAssetManager, tabId)),
+      close: whileRunning(running, () => undefined, closeAssetManagers),
+    }),
+    views: Object.freeze({
+      overlayHost: whileRunning(running, () => Promise.resolve(null), (running) => overlayHost(running, hosts.openStartPage)),
+    }),
   });
 }
 
@@ -86,17 +104,19 @@ export function createAtlasApi(app: App, running: ApiApp, atlasVersion: string):
  * Exposes the API as `plugin.api` and announces it with `atlas-vtt:api-ready` (and its going with
  * `atlas-vtt:api-unload`), so a plugin that loaded first or later finds it either way.
  */
-export function registerAtlasApi(plugin: Plugin & { api?: AtlasApi | undefined }): void {
+export function registerAtlasApi(plugin: Plugin & { api?: AtlasApi | undefined }, hosts: AtlasHosts): void {
   const { app } = plugin;
   let running: App | null = app;
-  const api = createAtlasApi(app, () => running, plugin.manifest.version);
+  const api = createAtlasApi(app, () => running, plugin.manifest.version, hosts);
   plugin.api = api;
   plugin.register(() => {
     running = null;
     releaseStatblockSheets();
+    releaseOverlayHosts();
     releaseMapWatches();
     appearanceSettings.clear();
     tokenOverlays.clear();
+    assetManagerTabs.clear();
     plugin.api = undefined;
     app.workspace.trigger(API_UNLOAD_EVENT, api);
   });

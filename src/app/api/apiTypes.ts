@@ -9,11 +9,44 @@ export interface ApiVersion {
   readonly minor: number;
 }
 
-/** Takes back what a call added: the setting, the overlay. Calling it again, or after Atlas unloaded, does nothing. */
+/** Takes back what a call added: the setting, the overlay, the tab. Calling it again, or after Atlas unloaded, does nothing. */
 export type Remove = () => void;
 
 /** Fills `el`, a row of Appearance settings, while the panel shows it; what it returns runs when the panel goes. */
 export type SettingMount = (el: HTMLElement) => (() => void) | void;
+
+/** What a plugin's tab may ask of the asset manager that shows it. */
+export interface AssetManagerTabWindow {
+  /** Closes the asset manager, which lies over the whole window: before the tab opens a view, a modal or a file explorer. */
+  readonly close: () => void;
+}
+
+/** A tab another plugin adds to the asset manager, after Atlas's own tabs; never in a window opened to choose a map. */
+export interface AssetManagerTab {
+  /** Stable and namespaced by the plugin (`'my-plugin:books'`): the asset manager remembers its last tab by it. */
+  readonly id: string;
+  /** The tab's name, already translated. */
+  readonly label: string;
+  /** A Lucide icon id, as Obsidian's `setIcon` takes it. */
+  readonly icon: string;
+  /**
+   * Draws the tab into `host`, which fills the asset manager's content area, when the tab shows. What it returns runs
+   * when the tab hides, is removed or the asset manager closes. A mount that throws leaves the tab saying so.
+   */
+  readonly mount: (host: HTMLElement, manager: AssetManagerTabWindow) => () => void;
+}
+
+/** The layer over one Atlas view where plugins put panels of their own. */
+export interface ViewOverlayHost {
+  /**
+   * Fills the view above the map and Atlas's own panels and below Atlas's dialogs; takes no pointer events itself, its
+   * children do. Map keys, map paste and map pointer tools never run for an event whose target is inside it. The same
+   * element for every call on the same view; it carries the Atlas theme's variables.
+   */
+  readonly el: HTMLElement;
+  /** Calls `listener` once, when the view closes and takes `el` with it. */
+  readonly onGone: (listener: () => void) => Remove;
+}
 
 /** A picture Atlas draws over every token's ring, sized by the ring and turned with the token's art. */
 export interface TokenOverlay {
@@ -116,5 +149,20 @@ export interface AtlasApi {
     readonly remove: (ids: readonly string[]) => Promise<void>;
     /** Where a token's ring lies over the picture it is made from, so a plugin can frame art to show whole inside it. */
     readonly ring: () => TokenRing;
+  };
+  readonly assetManager: {
+    /** Adds a tab to the asset manager, after Atlas's own; an id another tab already has adds nothing. */
+    readonly addTab: (tab: AssetManagerTab) => Remove;
+    /** Opens the asset manager on a tab, Atlas's own or a plugin's by its id; where it was left without one or for an id no tab has. */
+    readonly open: (tabId?: string) => void;
+    /** Closes the asset manager where it is open. */
+    readonly close: () => void;
+  };
+  readonly views: {
+    /**
+     * Brings an Atlas tab to the front (the active one where it is Atlas's, else Atlas's map, else a start page, opened
+     * where none is) and gives the element Atlas lays over that view for plugins' own panels. Null where no tab could open.
+     */
+    readonly overlayHost: () => Promise<ViewOverlayHost | null>;
   };
 }

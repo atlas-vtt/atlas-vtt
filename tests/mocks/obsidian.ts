@@ -71,6 +71,27 @@ export class App {
 
 export class Plugin {}
 
+export class Component {
+  private cleanups: Array<() => void> = [];
+  load(): void {}
+  onload(): void {}
+  unload(): void {
+    this.cleanups.forEach((fn) => fn());
+    this.cleanups = [];
+  }
+  onunload(): void {}
+  register(cb: () => void): void {
+    this.cleanups.push(cb);
+  }
+  registerDomEvent<K extends keyof HTMLElementEventMap>(el: HTMLElement, type: K, callback: (event: HTMLElementEventMap[K]) => unknown): void {
+    el.addEventListener(type, callback);
+    this.register(() => el.removeEventListener(type, callback));
+  }
+  addChild<T>(child: T): T {
+    return child;
+  }
+}
+
 export class WorkspaceLeaf {
   view: any;
   app: any;
@@ -80,7 +101,8 @@ export class WorkspaceLeaf {
   }
 }
 
-export class View {
+/** As Obsidian's: a view is a Component, so what it registers runs when it closes. */
+export class View extends Component {
   leaf: WorkspaceLeaf;
   app: any;
   containerEl: HTMLElement;
@@ -88,6 +110,7 @@ export class View {
   navigation = false;
 
   constructor(leaf: WorkspaceLeaf) {
+    super();
     this.leaf = leaf;
     this.app = (leaf as any)?.app ?? (leaf as any)?.view?.app ?? {};
     this.containerEl = document.createElement('div');
@@ -319,26 +342,6 @@ export function base64ToArrayBuffer(base64: string): ArrayBuffer {
   return Uint8Array.from(atob(base64), (char) => char.charCodeAt(0)).buffer;
 }
 
-export class Component {
-  private cleanups: Array<() => void> = [];
-  load(): void {}
-  onload(): void {}
-  unload(): void {
-    this.cleanups.forEach((fn) => fn());
-    this.cleanups = [];
-  }
-  onunload(): void {}
-  register(cb: () => void): void {
-    this.cleanups.push(cb);
-  }
-  registerDomEvent<K extends keyof HTMLElementEventMap>(el: HTMLElement, type: K, callback: (event: HTMLElementEventMap[K]) => unknown): void {
-    el.addEventListener(type, callback);
-    this.register(() => el.removeEventListener(type, callback));
-  }
-  addChild<T>(child: T): T {
-    return child;
-  }
-}
 
 /** Obsidian's Bases view; tests fill `data`, `config` and `allProperties` themselves. */
 export abstract class BasesView extends Component {

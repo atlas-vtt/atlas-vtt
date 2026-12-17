@@ -1,14 +1,15 @@
 import { useEffect, type RefObject } from 'react';
 import { Scope, type App } from 'obsidian';
-import { tabs, type Tab } from '../types';
+import type { StripPlace, TabStrip } from './usePluginTabs';
 import { useStableCallback } from '../../../../react/hooks/useStableCallback';
 
 const SEARCH_INPUT = '.atlas-asset-manager-search input';
 
 /**
- * The asset manager's Cmd/Ctrl shortcuts (Ctrl off macOS): F focuses the search, 1 to 5 switch
- * to the tabs in their order, N opens the Create menu. Obsidian binds all of them (Search current
- * file, Go to tab #n, New note) and handles them before any listener of ours, so they sit in a key
+ * The asset manager's Cmd/Ctrl shortcuts (Ctrl off macOS): F focuses the search, 1 to 9 switch
+ * to the strip's places in their order (Atlas's tabs, then other plugins'), N opens the Create
+ * menu. Obsidian binds all of them (Search current file, Go to tab #n, New note) and handles them
+ * before any listener of ours, so they sit in a key
  * scope, which Obsidian asks first; it is pushed only while the manager is open with no dialog of
  * its own over it. Their controls show them in their tooltips (`modShortcut`).
  */
@@ -16,10 +17,11 @@ export function useAssetManagerShortcuts(
   app: App,
   active: boolean,
   container: RefObject<HTMLElement | null>,
-  changeTab: (tab: Tab) => void,
+  strip: Pick<TabStrip, 'places' | 'goTo'>,
   openCreateMenu: () => void,
 ): void {
-  const onTab = useStableCallback(changeTab);
+  const goTo = useStableCallback((place: StripPlace) => strip.goTo(place));
+  const { places } = strip;
   const onCreate = useStableCallback(openCreateMenu);
 
   useEffect(() => {
@@ -31,9 +33,9 @@ export function useAssetManagerShortcuts(
       input?.select();
       return false;
     });
-    tabs.forEach((tab, index) => {
+    places.slice(0, 9).forEach((place, index) => {
       scope.register(['Mod'], String(index + 1), () => {
-        onTab(tab);
+        goTo(place);
         return false;
       });
     });
@@ -43,5 +45,5 @@ export function useAssetManagerShortcuts(
     });
     app.keymap.pushScope(scope);
     return () => app.keymap.popScope(scope);
-  }, [app, active, container, onTab, onCreate]);
+  }, [app, active, container, places, goTo, onCreate]);
 }

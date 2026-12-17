@@ -970,6 +970,19 @@ body.theme-light {
   }
 }
 
+// What a plugin lays over an Atlas view (`views.overlayHost`), in the tab's leaf beside the view. It carries the root
+// class itself, so the rule is compound. It takes no presses, so the map stays usable around the plugin's panels.
+.atlas-vtt-plugin.atlas-plugin-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: $z-atlas-view-overlay;
+  pointer-events: none;
+
+  > * {
+    pointer-events: auto;
+  }
+}
+
 // Hide Obsidian's native view header (forward/back nav) in Atlas views. On mobile it stays: it holds
 // the navigation and the sidebar toggles, which have no other place there.
 body:not(.is-mobile) .workspace-leaf-content[data-type="atlas-vtt"] {

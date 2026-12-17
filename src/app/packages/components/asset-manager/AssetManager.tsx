@@ -45,11 +45,13 @@ import { isMusicKind } from '../../../services/itemBundle/itemBundleFormat';
 import { pickItemToShare } from '../../../armarium/share/openItemShare';
 import { useStoreTagFilter, useStoreTags } from '../../../armarium/storeTagFilter';
 import { MapPickContext } from './mapPick';
+import { useClosesOnRequest, usePluginTabs, useTabStrip } from './hooks/usePluginTabs';
+import { PluginTabHost } from './components/PluginTabHost';
 
 /** What a window opened to choose a map does instead of editing: nothing. */
 const IGNORE = (): void => {};
 
-export default function AssetManager({ isOpen: isOpenProp, onClose, initialTab, onExitComplete, pendingImport, armariumRequest = 0, armariumPage, pick }: AssetManagerProps): React.JSX.Element {
+export default function AssetManager({ isOpen: isOpenProp, onClose, initialTab, initialPluginTab, onExitComplete, pendingImport, armariumRequest = 0, armariumPage, pick }: AssetManagerProps): React.JSX.Element {
   const isOpen = useOpenedAfterPress(isOpenProp);
   const [search, setSearch] = useState('');
   const [activeTab, setActiveTab] = useState<Tab>(pick ? 'maps' : 'tokens');
@@ -73,6 +75,8 @@ export default function AssetManager({ isOpen: isOpenProp, onClose, initialTab, 
   const visibleIds = useRef<VisibleIds>({ assets: [], folders: [] });
   const sel = useSelectionHandlers(visibleIds, data.folders, activeTab, isOpen, modalRef);
   useLeaveHiddenFolder(data, sel);
+  const plugins = usePluginTabs(!pick, armarium.shown);
+  useClosesOnRequest(data.app, isOpen, onClose);
 
   // Another tab or collection renders the whole window again: as a transition, in slices between frames. Either leads
   // back from the Armarium to the library, as a tag does, in the same render: the library never shows the place it held
@@ -82,20 +86,30 @@ export default function AssetManager({ isOpen: isOpenProp, onClose, initialTab, 
     if (pick) return;
     if (tab === activeTab) {
       armarium.leave();
+      plugins.choose(null);
       return;
     }
     startTransition(() => {
       armarium.leave();
+      plugins.choose(null);
       setActiveTab(tab);
       sel.resetForTab();
     });
-  }, [activeTab, sel.resetForTab, armarium.leave, pick]);
+  }, [activeTab, sel.resetForTab, armarium.leave, plugins.choose, pick]);
+  // A plugin's tab lies over the library and the store, and the library's selection is not its own.
+  const showPluginTab = useCallback((id: string): void => {
+    armarium.leave();
+    sel.handleClearSelection();
+    plugins.choose(id);
+  }, [armarium.leave, sel.handleClearSelection, plugins.choose]);
+  const strip = useTabStrip(activeTab, changeTab, plugins, showPluginTab);
 
   const memory = useRememberedPlace({
     isOpen, initialTab: pick ? 'maps' : initialTab, data, sel, remember: !pick,
-    place: { collection: selectedCollection, tab: activeTab, search, collapsedSections },
+    place: { collection: selectedCollection, tab: activeTab, pluginTab: plugins.chosen, search, collapsedSections },
     apply: (place) => {
       setActiveTab(place.tab);
+      plugins.choose(initialPluginTab ?? place.pluginTab);
       setSelectedCollection(place.collection);
       setSearch(place.search);
       setCollapsedSections(place.collapsedSections);
@@ -163,11 +177,11 @@ export default function AssetManager({ isOpen: isOpenProp, onClose, initialTab, 
   useAssetManagerEffects({
     isOpen, onClose,
     modalRef, containerRef,
-    activeTab, changeTab,
+    strip,
     data, sel, crud, tags, statblock, setSearch,
   });
   const createMenu = useRef<HeaderMenuHandle>(null);
-  useAssetManagerShortcuts(data.app, isOpen && !hasOpenDialog(crud, tags, statblock), containerRef, changeTab, () => createMenu.current?.open());
+  useAssetManagerShortcuts(data.app, isOpen && !hasOpenDialog(crud, tags, statblock), containerRef, strip, () => createMenu.current?.open());
 
   const onCreate: Record<CreatableTab, () => void> = {
     tokens: () => crud.setIsTokenCreatorOpen(true),
@@ -184,7 +198,7 @@ export default function AssetManager({ isOpen: isOpenProp, onClose, initialTab, 
     <MapPickContext.Provider value={pick ?? null}>
       <AssetManagerWindow isOpen={isOpen} onClose={onClose} onExitComplete={onExitComplete} overlayRef={overlayRef}>
         <div
-          className={`atlas-asset-manager-container ${sidebar.isFloating ? 'atlas-sidebar-floating' : ''}`}
+          className={`atlas-asset-manager-container ${sidebar.isFloating ? 'atlas-sidebar-floating' : ''} ${plugins.shown ? 'atlas-am-plugin-tab-shown' : ''}`}
           ref={containerRef}
         >
           <Sidebar
@@ -232,6 +246,7 @@ export default function AssetManager({ isOpen: isOpenProp, onClose, initialTab, 
             onToggleSidebar={sidebar.toggle}
             sel={sel}
             {...(pick ? { pick } : { onShowArmarium: () => armarium.show() })}
+            plugins={{ tabs: plugins.list, shown: plugins.shown?.id ?? null, onShow: showPluginTab }}
             armarium={armarium.shown ? { onBack: armarium.leave, onReload: armarium.reload, page: armarium.page, onShare: (what) => shareInArmarium({ what }) } : undefined}
           />
           <div
@@ -242,7 +257,7 @@ export default function AssetManager({ isOpen: isOpenProp, onClose, initialTab, 
             {/* The library and the store are layers of the body: the store's frame stays, hidden, once shown, and the
                 library stays under the store while the store fades in over it, and the store over the library until it
                 shows the place the store was left for. */}
-            {armarium.libraryShown && (
+            {armarium.libraryShown && !plugins.shown && (
               <div className="atlas-asset-manager-library" inert={storeOnTop}>
                 <ActiveFilterBar groups={filterSearch.chips} onReset={filterSearch.reset} />
                 {/* A filtered list holds the matches of every folder, so the location reads as the tab's root while it shows. */}
@@ -306,6 +321,7 @@ export default function AssetManager({ isOpen: isOpenProp, onClose, initialTab, 
             {armarium.framed && (
               <ArmariumPane key={armarium.frameKey} app={data.app} url={armarium.page} shown={storeOnTop} onShare={shareInArmarium} tagFilter={storeTagFilter} />
             )}
+            {plugins.shown && <PluginTabHost key={plugins.shown.id} tab={plugins.shown} onClose={onClose} />}
           </div>
         </div>
       </AssetManagerWindow>

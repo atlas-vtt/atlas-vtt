@@ -1,4 +1,4 @@
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import type { App } from 'obsidian';
 import { createAtlasApi } from '../../src/app/api/atlasApi';
 import { API_VERSION } from '../../src/app/api/apiVersion';
@@ -33,7 +33,7 @@ it('adds what another plugin hands in until it takes it back, and ignores what i
   expect(appearanceSettings.list()).toEqual([mount]);
   removeSetting();
   expect(appearanceSettings.list()).toEqual([]);
-  expect(Object.isFrozen(api) && Object.isFrozen(api.tokens) && Object.isFrozen(api.statblocks) && Object.isFrozen(api.collections) && Object.isFrozen(api.libraryTokens)).toBe(true);
+  expect(Object.isFrozen(api) && Object.isFrozen(api.tokens) && Object.isFrozen(api.statblocks) && Object.isFrozen(api.collections) && Object.isFrozen(api.libraryTokens) && Object.isFrozen(api.assetManager) && Object.isFrozen(api.views)).toBe(true);
   expect(api.apiVersion).toEqual({ major: 0, minor: 3 });
   expect(api.apiVersion).toBe(API_VERSION);
 });
@@ -57,7 +57,14 @@ it('lists the library\'s templates, built-ins first, then the vault\'s', async (
 });
 
 it('does nothing once Atlas unloaded', async () => {
-  const api = createAtlasApi({} as never, () => null, '1.0.0');
+  const opened = vi.fn();
+  const started = vi.fn(() => Promise.resolve(null));
+  const api = createAtlasApi({} as never, () => null, '1.0.0', { openAssetManager: opened, openStartPage: started });
+  api.assetManager.open('maps');
+  api.assetManager.close();
+  await expect(api.views.overlayHost()).resolves.toBeNull();
+  expect(opened).not.toHaveBeenCalled();
+  expect(started).not.toHaveBeenCalled();
   expect(api.statblocks.templates()).toEqual([]);
   expect(api.collections.list()).toEqual([]);
   expect(api.collections.defaultId()).toBeNull();

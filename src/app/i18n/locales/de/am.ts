@@ -218,6 +218,7 @@ export const am: Translation = {
   'am.loadFailed.title': '{collection} konnte nicht geladen werden',
   'am.loadFailed.hint': 'Atlas konnte die Dateien dieser Sammlung nicht lesen. Prüfe, ob ihr Ordner noch im Tresor ist, und versuche es dann erneut.',
   'am.loadFailed.retry': 'Erneut versuchen',
+  'am.pluginTab.failed': '{name} konnte nicht angezeigt werden',
   'am.empty.partyHint': 'Klicke mit der rechten Maustaste auf einen Charakter und wähle Zum Spielercharakter machen.',
   'am.empty.partyHint.touch': 'Halte einen Charakter gedrückt und wähle Zum Spielercharakter machen.',
   'am.empty.scenesHint': 'Szenen entstehen aus Karten: Klicke mit der rechten Maustaste auf eine Karte und wähle Szene erstellen.',

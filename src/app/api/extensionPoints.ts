@@ -1,4 +1,4 @@
-import type { SettingMount, TokenOverlay } from './apiTypes';
+import type { AssetManagerTab, SettingMount, TokenOverlay } from './apiTypes';
 
 /** What other plugins added to one part of Atlas, in the order they added it; a new array on every change. */
 export class Extensions<T> {
@@ -37,3 +37,5 @@ export class Extensions<T> {
 export const appearanceSettings = new Extensions<SettingMount>();
 /** Pictures other plugins draw over every token. */
 export const tokenOverlays = new Extensions<TokenOverlay>();
+/** Tabs other plugins added to the asset manager. */
+export const assetManagerTabs = new Extensions<AssetManagerTab>();

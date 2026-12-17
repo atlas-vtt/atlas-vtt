@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App, Scope } from 'obsidian';
 import { useAssetManagerShortcuts } from '../../src/app/packages/components/asset-manager/hooks/useAssetManagerShortcuts';
 import { modShortcut } from '../../src/app/packages/components/asset-manager/utils/modShortcut';
+import { tabs } from '../../src/app/packages/components/asset-manager/types';
 import { selectedCardAction } from '../../src/app/packages/components/asset-manager/utils/cardMainAction';
 import { SelectionInfo } from '../../src/app/packages/components/asset-manager/components/SelectionInfo';
 
@@ -29,7 +30,8 @@ describe('useAssetManagerShortcuts', () => {
     app.keymap = { pushScope: vi.fn(), popScope: vi.fn() } as unknown as App['keymap'];
     const changeTab = vi.fn();
     const openCreate = vi.fn();
-    renderHook(() => useAssetManagerShortcuts(app, active, useRef<HTMLElement>(null), changeTab, openCreate));
+    const strip = { places: tabs.map((tab) => ({ tab })), goTo: (place: { tab: string } | { plugin: string }) => changeTab('tab' in place ? place.tab : place.plugin) };
+    renderHook(() => useAssetManagerShortcuts(app, active, useRef<HTMLElement>(null), strip, openCreate));
     return { app, changeTab, openCreate };
   }
 

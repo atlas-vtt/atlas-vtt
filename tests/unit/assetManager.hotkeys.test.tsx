@@ -7,6 +7,7 @@ import { AtlasUIContext } from '../../src/app/react/root/AtlasUIContext';
 import { SettingsService } from '../../src/app/services/SettingsService';
 import { useMapHotkeys } from '../../src/app/keyboard/useMapHotkeys';
 import { useAssetManagerEffects } from '../../src/app/packages/components/asset-manager/hooks/useAssetManagerEffects';
+import { tabs } from '../../src/app/packages/components/asset-manager/types';
 
 type EffectDeps = Parameters<typeof useAssetManagerEffects>[0];
 
@@ -24,7 +25,7 @@ function setup({ subModalOpen = false, changeTab = vi.fn(), toolbar = null as st
     useAssetManagerEffects({
       isOpen, onClose: () => setOpen(false), modalRef, containerRef,
       // A new callback on every render, as the manager's own is
-      activeTab: 'maps', changeTab: (tab) => changeTab(tab),
+      strip: { places: tabs.map((tab) => ({ tab })), current: { tab: 'maps' }, goTo: (place) => changeTab('tab' in place ? place.tab : place.plugin) },
       data: { app } as EffectDeps['data'],
       sel: {
         selectedAssetIds: [], setSelectedAssetIds: vi.fn(), selectedFolderIds: folderIds, setSelectedFolderIds: setFolderIds,

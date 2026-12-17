@@ -117,6 +117,14 @@ $window-aspect: 1.4;
     }
   }
 
+  // A plugin's tab takes the whole content area: the library's sidebar steps aside, floating or not.
+  &.atlas-am-plugin-tab-shown {
+    .atlas-asset-manager-sidebar,
+    .atlas-sidebar-edge {
+      display: none;
+    }
+  }
+
   @media (max-width: $breakpoint-m) {
     --atlas-am-window-radius: 0px;
   }

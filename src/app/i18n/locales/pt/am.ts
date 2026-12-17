@@ -218,6 +218,7 @@ export const am: Translation = {
   'am.loadFailed.title': 'Não foi possível carregar {collection}',
   'am.loadFailed.hint': 'O Atlas não conseguiu ler os arquivos desta coleção. Verifique se a pasta dela ainda está no cofre e tente de novo.',
   'am.loadFailed.retry': 'Tentar de novo',
+  'am.pluginTab.failed': 'Não foi possível mostrar {name}',
   'am.empty.partyHint': 'Clique com o botão direito em um personagem e escolha Tornar personagem de jogador.',
   'am.empty.partyHint.touch': 'Toque e segure um personagem e escolha Tornar personagem de jogador.',
   'am.empty.scenesHint': 'Cenas são feitas a partir de mapas: clique com o botão direito em um mapa e escolha Criar cena.',

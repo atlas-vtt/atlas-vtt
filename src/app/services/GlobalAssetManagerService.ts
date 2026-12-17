@@ -14,6 +14,7 @@ export class GlobalAssetManagerService {
   private container: HTMLDivElement | null = null;
   private isOpen: boolean = false;
   private initialTab: Tab | undefined;
+  private initialPluginTab: string | undefined;
   private pendingImport: ExternalImport | undefined;
   /** Raised by every request for the Armarium while open; 0 opens the library. */
   private armariumRequest = 0;
@@ -24,7 +25,8 @@ export class GlobalAssetManagerService {
     this.app = app;
   }
 
-  open(tab?: 'scenes' | 'maps' | 'campaigns' | 'characters' | 'tokens' | 'party' | 'encounters'): void {
+  /** Opens on `tab`, or on `pluginTab`, a tab another plugin added, over the place it was left at. */
+  open(tab?: 'scenes' | 'maps' | 'campaigns' | 'characters' | 'tokens' | 'party' | 'encounters', pluginTab?: string): void {
     if (this.isOpen) {
       // If already open, just update the tab
       this.close();
@@ -35,6 +37,7 @@ export class GlobalAssetManagerService {
       tab === 'characters' ? 'tokens' :
       tab;
     this.initialTab = mappedTab;
+    this.initialPluginTab = pluginTab;
     this.isOpen = true;
 
     // Create container
@@ -81,6 +84,7 @@ export class GlobalAssetManagerService {
             onClose: () => this.close(),
             ...(onExitComplete ? { onExitComplete } : {}),
             ...(this.initialTab ? { initialTab: this.initialTab } : {}),
+            ...(this.initialPluginTab ? { initialPluginTab: this.initialPluginTab } : {}),
             ...(this.pendingImport ? { pendingImport: this.pendingImport } : {}),
             ...(this.armariumRequest > 0 ? { armariumRequest: this.armariumRequest } : {}),
             ...(this.armariumPage ? { armariumPage: this.armariumPage } : {})
@@ -98,6 +102,7 @@ export class GlobalAssetManagerService {
     this.container = null;
     this.isOpen = false;
     this.initialTab = undefined;
+    this.initialPluginTab = undefined;
     this.pendingImport = undefined;
     this.armariumRequest = 0;
     this.armariumPage = undefined;

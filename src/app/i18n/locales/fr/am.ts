@@ -218,6 +218,7 @@ export const am: Translation = {
   'am.loadFailed.title': 'Impossible de charger {collection}',
   'am.loadFailed.hint': 'Atlas n\'a pas pu lire les fichiers de cette collection. Vérifiez que son dossier est toujours dans le coffre, puis réessayez.',
   'am.loadFailed.retry': 'Réessayer',
+  'am.pluginTab.failed': 'Impossible d\'afficher {name}',
   'am.empty.partyHint': 'Faites un clic droit sur un personnage et choisissez Définir comme personnage joueur.',
   'am.empty.partyHint.touch': 'Maintenez le doigt sur un personnage et choisissez Définir comme personnage joueur.',
   'am.empty.scenesHint': 'Les scènes se créent à partir des cartes : faites un clic droit sur une carte et choisissez Créer une scène.',

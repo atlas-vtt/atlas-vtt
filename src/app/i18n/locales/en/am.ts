@@ -218,6 +218,7 @@ export const am = {
   'am.loadFailed.title': 'Couldn\'t load {collection}',
   'am.loadFailed.hint': 'Atlas could not read this collection\'s files. Check that its folder is still in the vault, then try again.',
   'am.loadFailed.retry': 'Try again',
+  'am.pluginTab.failed': 'Couldn\'t show {name}',
   'am.empty.partyHint': 'Right-click a character and choose Make player character.',
   'am.empty.partyHint.touch': 'Touch and hold a character and choose Make player character.',
   'am.empty.scenesHint': 'Scenes are made from maps: right-click a map and choose Create scene.',

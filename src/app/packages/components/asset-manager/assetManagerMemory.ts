@@ -15,6 +15,8 @@ export interface AssetManagerPlace {
   mapCollection: string | null;
   collection: string;
   tab: Tab;
+  /** The tab another plugin added (`AtlasApi.assetManager.addTab`) shown over `tab`, by its id; kept while that plugin is away. */
+  pluginTab: string | null;
   folderId: string | null;
   search: string;
   tagIds: string[];
@@ -45,6 +47,8 @@ function readPlace(value: unknown): AssetManagerPlace | null {
   if (!isRecord(collapsedSections)) return null;
   return {
     mapCollection, collection, tab, folderId, search, tagIds, sortBy, sortOrder,
+    // Written by Atlas versions after the others: a place without it shows Atlas's tab.
+    pluginTab: isString(value.pluginTab) ? value.pluginTab : null,
     collapsedSections: { folders: collapsedSections.folders === true, assets: collapsedSections.assets === true },
   };
 }
@@ -127,7 +131,7 @@ export interface RestoreContext {
 }
 
 const FRESH_PLACE: Omit<RestoredPlace, 'collection'> = {
-  tab: 'tokens', folderId: null, search: '', tagIds: [],
+  tab: 'tokens', pluginTab: null, folderId: null, search: '', tagIds: [],
   sortBy: 'name', sortOrder: 'asc', collapsedSections: { folders: false, assets: false },
 };
 
@@ -149,6 +153,7 @@ export function placeToRestore(saved: AssetManagerPlace | null, context: Restore
   return {
     collection,
     tab,
+    pluginTab: context.requestedTab ? null : saved.pluginTab,
     folderId,
     search: tab === saved.tab ? saved.search : '',
     tagIds: samePlace ? saved.tagIds : [],

@@ -142,6 +142,8 @@ export interface AssetManagerProps {
   isOpen: boolean;
   onClose: () => void;
   initialTab?: Tab;
+  /** A tab another plugin added, by its id, to show over the place the manager opens at. */
+  initialPluginTab?: string;
   /** Called once the closing animation has finished. */
   onExitComplete?: () => void;
   /** A bundle handed over from outside (an Armarium install), reviewed once the window is open. */

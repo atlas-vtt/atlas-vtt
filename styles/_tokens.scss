@@ -111,6 +111,9 @@ $z-atlas-map-panel: 200;
 // Inside a map's UI layer: note previews and the statblock previews of its tokens stack above its bars (100) and below
 // its overlays, such as the DM screen (1000) and the command palette (999)
 $z-atlas-note-preview: 500;
+// What a plugin lays over an Atlas view (`views.overlayHost`), in the tab's leaf, which isolates what it holds: above all
+// of the view (a map's UI layer at 1000, `uiLayers.ts`; Table mode's surface at 1001), below Obsidian's menus and modals.
+$z-atlas-view-overlay: 2000;
 // Rolls shown inside a surface (the statblock beside its note, the player window)
 // stand above that surface's own overlays.
 $z-atlas-dice-rolls: 1100;

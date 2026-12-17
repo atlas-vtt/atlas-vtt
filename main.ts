@@ -71,7 +71,7 @@ import { EXTENSION_ATLASMAP } from './src/app/utils/sceneFiles';
 import { registerColorSwatchIcons } from './src/app/plugin/colorSwatchIcons';
 import { HeaderAutocompleteSuggest } from './src/app/plugin/HeaderAutocompleteSuggest';
 import { registerAtlasLinks } from './src/app/links/registerAtlasLinks';
-import { registerCommands } from './src/app/plugin/registerCommands';
+import { openDashboard, registerCommands } from './src/app/plugin/registerCommands';
 import { startFirstRun } from './src/app/plugin/firstRun';
 import { registerArmarium } from './src/app/plugin/armarium';
 import { CampaignFiles } from './src/app/campaigns/CampaignFiles';
@@ -288,7 +288,7 @@ export default class AtlasVTTPlugin extends Plugin {
     this.looks = looks;
     looks.reconcileAtStart();
     registerLookSync(this, looks);
-    registerAtlasApi(this);
+    registerAtlasApi(this, { openAssetManager: (tab, pluginTab) => this.globalAssetManager?.open(tab, pluginTab), openStartPage: () => openDashboard(this) });
     this.registerStatblockPanels();
     const installed = await existingInstallation;
     if (this.unloaded) return;

@@ -11,7 +11,7 @@ import { HeaderMenu } from '../../src/app/packages/components/asset-manager/comp
 import { HeaderSearch } from '../../src/app/packages/components/asset-manager/components/HeaderSearch';
 import { MoveModal } from '../../src/app/packages/components/asset-manager/components/MoveModal';
 import { useAssetManagerShortcuts } from '../../src/app/packages/components/asset-manager/hooks/useAssetManagerShortcuts';
-import type { Folder } from '../../src/app/packages/components/asset-manager/types';
+import { tabs, type Folder } from '../../src/app/packages/components/asset-manager/types';
 
 beforeAll(() => { MotionGlobalConfig.skipAnimations = true; });
 afterAll(() => { MotionGlobalConfig.skipAnimations = false; });
@@ -261,7 +261,7 @@ describe('the manager\'s Cmd/Ctrl shortcuts', () => {
       const container = useRef<HTMLDivElement>(document.createElement('div'));
       container.current.innerHTML = '<div class="atlas-asset-manager-search"><input /></div>';
       document.body.append(container.current);
-      useAssetManagerShortcuts(app, active, container, changeTab);
+      useAssetManagerShortcuts(app, active, container, { places: tabs.map((tab) => ({ tab })), goTo: (place) => changeTab('tab' in place ? place.tab : place.plugin) }, () => {});
       return container;
     }, { initialProps: { active: true } });
 
