@@ -1,7 +1,7 @@
 import type { App, DataAdapter } from 'obsidian';
 import { SerialLock } from '../utils/serialLock';
 import { preserveUnreadableMetadata } from '../services/assetMetadataFile';
-import { BOOKS_FILE, BOOKS_TEMPORARY_FILE, parseBooksFile, serializeBooks } from './booksFile';
+import { BOOKS_FILE, BOOKS_TEMPORARY_FILE, readBooksText, serializeBooks } from './booksFile';
 import type { BookAsset } from './bookTypes';
 
 /** The books by id, as an edit changes them. */
@@ -105,21 +105,28 @@ export class BookStore {
     for (const listener of [...this.listeners]) listener();
   }
 
+  /**
+   * Reads the books file. What can go wrong falls in two classes (`tests/unit/books/bookStoreReading.test.ts` holds
+   * each case):
+   * - The file could not be reached (`exists`, `read` or the copy aside failed, as while a sync tool or a virus scanner
+   *   holds it): the error is thrown, so nothing is copied or written and the next `load` reads again.
+   * - It was reached and holds no books file (no JSON, cut off, empty, another shape), or entries that are no book: a
+   *   copy is kept aside, and the store goes on with the books it could read. A newer format is never written over.
+   */
   private async read(): Promise<readonly BookAsset[]> {
     const { files } = this;
     // A write stopped between removing the file and renaming its successor left only the successor.
     const path = (await files.exists(BOOKS_FILE)) ? BOOKS_FILE : (await files.exists(BOOKS_TEMPORARY_FILE)) ? BOOKS_TEMPORARY_FILE : null;
     if (!path) return NO_BOOKS;
-    try {
-      const read = parseBooksFile(await files.read(path));
-      this.readOnly = read.newer;
-      return read.books;
-    } catch (error) {
-      // Providers hand their books in again; only tags are lost, and the copy keeps them.
-      console.error('[Atlas] The books file could not be read; a copy is kept beside it', error);
-      await preserveUnreadableMetadata(files, path).catch(() => { this.readOnly = true; });
-      return NO_BOOKS;
+    const text = readBooksText(await files.read(path));
+    if (text.kind === 'unusable' || (text.partial && !text.newer)) {
+      // Providers hand their books in again; the user's names and tags are what the copy keeps.
+      const copy = await preserveUnreadableMetadata(files, path);
+      console.error(`[Atlas] The books file could not all be read; it is kept as ${copy}`, text.kind === 'unusable' ? text.error : 'entries that are no book');
     }
+    if (text.kind === 'unusable') return NO_BOOKS;
+    this.readOnly = text.newer;
+    return text.books;
   }
 
   private async write(books: ReadonlyMap<string, BookAsset>): Promise<void> {

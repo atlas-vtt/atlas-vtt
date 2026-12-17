@@ -52,32 +52,6 @@ describe('the books file', () => {
     expect(store.getSnapshot().map((each) => each.id)).toEqual(['a1']);
   });
 
-  it('never writes over a file a newer Atlas wrote', async () => {
-    const newer = JSON.stringify({ format: 2, books: [book(), { id: 'x', future: true }] });
-    const { app, files } = createInMemoryApp({ files: { [BOOKS_FILE]: newer } });
-    const store = new BookStore(app.vault.adapter);
-    await store.edit((books) => { books.delete('a1'); });
-    expect(store.getSnapshot()).toEqual([]);
-    expect(files.get(BOOKS_FILE)).toBe(newer);
-  });
-
-  it('keeps a copy of a file it cannot read and starts empty', async () => {
-    const { app, files } = createInMemoryApp({ files: { [BOOKS_FILE]: '{ not json' } });
-    const store = new BookStore(app.vault.adapter);
-    await store.load();
-    expect(store.getSnapshot()).toEqual([]);
-    expect([...files.keys()].some((path) => /^atlas-vtt\/\.atlas-data\/books\.unreadable-.+\.json$/.test(path))).toBe(true);
-  });
-
-  it('keeps a copy of an unreadable temporary file a write left alone, and writes the books beside it', async () => {
-    const { app, files } = createInMemoryApp({ files: { [BOOKS_TEMPORARY_FILE]: '{ not json' } });
-    const store = new BookStore(app.vault.adapter);
-    await store.edit((books) => { books.set('a1', book()); });
-    const copies = [...files.keys()].filter((path) => /^atlas-vtt\/\.atlas-data\/books\.unreadable-.+\.json$/.test(path));
-    expect(copies.map((path) => files.get(path))).toEqual(['{ not json']);
-    expect(JSON.parse(files.get(BOOKS_FILE)!).books).toEqual([book()]);
-  });
-
   it('never writes over a file of a newer format, whatever it holds', async () => {
     const newer = JSON.stringify({ format: 2, shelves: [{ id: 'a1' }] });
     const { app, files } = createInMemoryApp({ files: { [BOOKS_FILE]: newer } });
@@ -98,15 +72,6 @@ describe('the books file', () => {
     await expect(store.edit((books) => { books.delete('a1'); })).rejects.toThrow('disk full');
     expect(store.getSnapshot()).toEqual([book()]);
     expect(heard).not.toHaveBeenCalled();
-  });
-
-  it('reads the file again after a reading that failed', async () => {
-    const { app } = createInMemoryApp({ files: { [BOOKS_FILE]: serializeBooks([book()]) } });
-    vi.mocked(app.vault.adapter.exists).mockRejectedValueOnce(new Error('busy'));
-    const store = new BookStore(app.vault.adapter);
-    await expect(store.load()).rejects.toThrow('busy');
-    await store.load();
-    expect(store.getSnapshot()).toEqual([book()]);
   });
 
   it('applies edits made at once one after the other, none lost', async () => {

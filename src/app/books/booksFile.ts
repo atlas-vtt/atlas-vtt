@@ -17,11 +17,17 @@ export const BOOKS_TEMPORARY_FILE = `${BOOKS_FILE}.tmp`;
 /** The format this version writes. A file with a higher one is read and never written over. */
 export const BOOKS_FORMAT = 1;
 
-export interface ReadBooks {
-  readonly books: readonly BookAsset[];
-  /** Written by a newer Atlas: this version reads it and leaves it alone. */
-  readonly newer: boolean;
-}
+/** What a books file's text holds: its books, or why it is no books file. */
+export type BooksText =
+  | {
+    readonly kind: 'books';
+    readonly books: readonly BookAsset[];
+    /** Written by a newer Atlas: this version reads it and leaves it alone. */
+    readonly newer: boolean;
+    /** Entries of this format that are no book were left out: the file is kept aside before a write drops them. */
+    readonly partial: boolean;
+  }
+  | { readonly kind: 'unusable'; readonly error: Error };
 
 const stringOrNull = (value: unknown): string | null => (typeof value === 'string' && value !== '' ? value : null);
 
@@ -46,16 +52,21 @@ function bookOf(value: unknown): BookAsset | null {
   };
 }
 
-/** The books a file holds; entries that are no book are left out. Throws for text that is no books file. */
-export function parseBooksFile(text: string): ReadBooks {
-  const parsed: unknown = JSON.parse(text);
-  if (!isRecord(parsed)) throw new Error('The file holds no books.');
-  const newer = isFiniteNumber(parsed.format) && parsed.format > BOOKS_FORMAT;
-  if (!Array.isArray(parsed.books)) {
-    if (newer) return { books: [], newer };
-    throw new Error('The file holds no books.');
+const unusable = (reason: string): BooksText => ({ kind: 'unusable', error: new Error(`The books file ${reason}.`) });
+
+/** Reads a books file's text; never throws. */
+export function readBooksText(text: string): BooksText {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return unusable(text.trim() === '' ? 'is empty' : 'is no JSON, or cut off');
   }
-  return { books: parsed.books.flatMap((entry: unknown) => bookOf(entry) ?? []), newer };
+  if (!isRecord(parsed)) return unusable('holds no books');
+  const newer = isFiniteNumber(parsed.format) && parsed.format > BOOKS_FORMAT;
+  if (!Array.isArray(parsed.books)) return newer ? { kind: 'books', books: [], newer, partial: false } : unusable('holds no list of books');
+  const books = parsed.books.flatMap((entry: unknown) => bookOf(entry) ?? []);
+  return { kind: 'books', books, newer, partial: books.length < parsed.books.length };
 }
 
 export function serializeBooks(books: Iterable<BookAsset>): string {
