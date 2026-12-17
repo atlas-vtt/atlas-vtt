@@ -94,7 +94,14 @@ export default function AssetManager({ isOpen: isOpenProp, onClose, initialTab, 
       sel.resetForTab();
     });
   }, [activeTab, sel.resetForTab, armarium.leave, pick]);
-  const addBook = useBooksTab(activeTab, changeTab, selectedCollection);
+  // A tab that goes with its provider gives way under the Armarium, which stays where it shows.
+  const giveWay = useCallback((tab: Tab): void => {
+    startTransition(() => {
+      setActiveTab(tab);
+      sel.resetForTab();
+    });
+  }, [sel.resetForTab]);
+  const addBook = useBooksTab(activeTab, changeTab, giveWay, selectedCollection);
 
   const memory = useRememberedPlace({
     isOpen, initialTab: pick ? 'maps' : initialTab, data, sel, remember: !pick,

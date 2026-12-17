@@ -7,6 +7,8 @@ import AssetManager from '../../../src/app/packages/components/asset-manager/Ass
 import { ArmariumHosts } from '../../../src/app/armarium/armariumHosts';
 import { ArmariumInstaller, type StatusListener } from '../../../src/app/armarium/ArmariumInstaller';
 import type { ExternalImport } from '../../../src/app/services/collectionBundle/externalImport';
+import type { BookProvider } from '../../../src/app/api/apiTypes';
+import { bookProvider } from '../../../src/app/books/bookProvider';
 
 const app = vi.hoisted(() => ({ workspace: { on: () => ({}), offref: () => {} }, keymap: { pushScope: () => {}, popScope: () => {} } }));
 const reviews = vi.hoisted((): ExternalImport[] => []);
@@ -65,6 +67,7 @@ vi.mock('../../../src/app/packages/components/asset-manager/components/Header', 
   Header: ({ onTabChange, armarium, onShowArmarium }: { onTabChange: (tab: string) => void; armarium?: { onBack: () => void; onReload: () => void }; onShowArmarium: () => void }) => (
     <div>
       <button type="button" onClick={() => onTabChange('maps')}>Maps</button>
+      <button type="button" onClick={() => onTabChange('books')}>Books</button>
       <button type="button" aria-current={armarium ? 'page' : undefined} onClick={onShowArmarium}>Armarium</button>
       {armarium && <button type="button" onClick={armarium.onBack}>Back to the library</button>}
       {armarium && <button type="button" onClick={armarium.onReload}>Reload</button>}
@@ -193,6 +196,19 @@ describe('the Armarium in the asset manager', () => {
     expect(storeFrame()).not.toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Back to the library' }));
     expect(screen.getByRole('button', { name: 'forest' })).toBeTruthy();
+  });
+
+  it('stays shown when the book provider goes while it was opened from the Books tab, the library giving way to Tokens under it', () => {
+    const reader = { id: 'reader', open: vi.fn(), add: vi.fn(), drop: vi.fn(), status: () => null, subscribe: () => () => undefined, forget: vi.fn(), collectionChanged: vi.fn() } as unknown as BookProvider;
+    let remove = (): void => undefined;
+    act(() => { remove = bookProvider.set(reader); });
+    render(<AssetManager isOpen onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Books' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Armarium' }));
+    act(() => remove());
+    expect(storeShown()).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the library' }));
+    expect(screen.getByText('Library').dataset.tab).toBe('tokens');
   });
 
   it('shows the store again when asked while open', () => {

@@ -11,15 +11,16 @@ export function useShownTabs(): readonly Tab[] {
 }
 
 /**
- * The asset manager's Books tab, left for Tokens when the provider goes. What it returns shows the tab and has the
- * provider ask for a PDF for the selected collection; null without a provider.
+ * The asset manager's Books tab, left for Tokens when the provider goes (`giveWay`, which keeps the Armarium where it
+ * shows). What it returns shows the tab and has the provider ask for a PDF for the selected collection; null without
+ * a provider.
  */
-export function useBooksTab(activeTab: Tab, changeTab: (tab: Tab) => void, collection: string): (() => void) | null {
+export function useBooksTab(activeTab: Tab, changeTab: (tab: Tab) => void, giveWay: (tab: Tab) => void, collection: string): (() => void) | null {
   const provider = useBookProvider();
 
   useEffect(() => {
-    if (!provider && activeTab === 'books') changeTab('tokens');
-  }, [provider, activeTab, changeTab]);
+    if (!provider && activeTab === 'books') giveWay('tokens');
+  }, [provider, activeTab, giveWay]);
 
   const addBook = useStableCallback((): void => {
     if (!provider) return;

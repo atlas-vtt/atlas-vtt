@@ -67,16 +67,17 @@ describe('the Books tab', () => {
 
   it('gives way to Tokens when the provider goes, and starts an import there only with a provider', () => {
     const changeTab = vi.fn();
+    const giveWay = vi.fn();
     const provider = reader();
     const remove = bookProvider.set(provider);
-    const { result, rerender } = renderHook(({ tab }: { tab: Tab }) => useBooksTab(tab, changeTab, 'Monsters'), { initialProps: { tab: 'books' } });
+    const { result, rerender } = renderHook(({ tab }: { tab: Tab }) => useBooksTab(tab, changeTab, giveWay, 'Monsters'), { initialProps: { tab: 'books' } });
     act(() => result.current?.());
     expect(changeTab).toHaveBeenCalledWith('books');
     expect(provider.add).toHaveBeenCalledWith('Monsters');
     act(() => remove());
     rerender({ tab: 'books' });
     expect(result.current).toBeNull();
-    expect(changeTab).toHaveBeenLastCalledWith('tokens');
+    expect(giveWay).toHaveBeenLastCalledWith('tokens');
   });
 });
 
