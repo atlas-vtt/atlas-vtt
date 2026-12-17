@@ -79,7 +79,7 @@ export interface CellContext {
   trail: readonly string[];
   /** The row whose cell this is, in the table the trail ends with; a link to that table rolls it again without this row. */
   row?: TableRow;
-  /** Nested results still allowed in this roll; shared by every cell of it. */
+  /** Nested results still allowed in this result; shared by every cell of it, while each result of a roll has its own. */
   budget: { results: number };
   /** Named after plain-number prices of drawn items, e.g. "gp". */
   currency?: string | undefined;
