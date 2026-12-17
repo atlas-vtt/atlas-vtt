@@ -132,6 +132,12 @@ describe('the players\' list', () => {
     expect(panel.querySelector<HTMLElement>('.atlas-initiative-card__art img')?.style.getPropertyValue('--atlas-art-view-box')).toBe('inset(10.00% 20.00% 10.00% 20.00%)');
   });
 
+  it('crops a ring-less token\'s art closer only where its margins were not cropped already', () => {
+    const framed = (panel: HTMLElement): boolean => panel.querySelector('.atlas-initiative-card__art')!.classList.contains('atlas-initiative-card__art--framed');
+    expect(framed(draw({}, [entry({ tokenId: 'a', imagePath: 'a.webp' })]))).toBe(true);
+    expect(framed(draw({ artViewBox: (_, apply) => apply('inset(14.58%)') }, [entry({ tokenId: 'a', imagePath: 'a.webp' })]))).toBe(false);
+  });
+
   it('keeps the size between 1 and the largest', () => {
     expect(initiativeScaleOf(1.5)).toBe(1.5);
     expect(initiativeScaleOf(9)).toBe(MAX_INITIATIVE_SCALE);
