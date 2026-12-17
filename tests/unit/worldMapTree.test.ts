@@ -4,6 +4,7 @@ import { CampaignPlay } from '../../src/app/campaigns/campaignPlay';
 import { campaignWorldMapGate } from '../../src/app/plugin/campaignWorldMapGate';
 import { AssetService, type Asset } from '../../src/app/services/AssetService';
 import { worldMapTree } from '../../src/app/services/worldMapTree';
+import { worldMapOf } from '../../src/app/online/gm/book/worldMapLevels';
 import { createInMemoryApp, type InMemoryApp } from '../mocks/inMemoryVault';
 import { memoryCampaigns } from '../mocks/memoryCampaigns';
 
@@ -239,6 +240,7 @@ function editScene(memory: InMemoryApp, name: string, change: (scene: SceneJson)
   memory.files.set(path(name), JSON.stringify(scene));
 }
 
+const IMAGE = { image: { hash: 'a'.repeat(64), size: 10, mime: 'image/webp', id: 'e'.repeat(64) }, width: 1000, height: 1000 };
 const fogOn = (level?: string, isErasing = false): Record<string, unknown> => ({ id: 'fog-1', kind: 'fog', type: 'rectangle', timestamp: 1, isErasing, x: 0, y: 0, width: 500, height: 500, ...(level !== undefined && { level }) });
 
 describe('the scenes players are shown from the world map', () => {
@@ -274,5 +276,17 @@ describe('the scenes players are shown from the world map', () => {
     editScene(memory, 'World', (scene) => { scene.state.objects.fog['fog-1'] = fogOn(); });
     const read = await worldMapTree(memory.app, 'world', 32);
     expect(read?.tree.levels.find((level) => level.key === 'town')?.entrances).toContainEqual({ x: 7, y: 8, to: 'world', icon: 'pin' });
+  });
+});
+
+describe('the entrances players are shown on the world map', () => {
+  it('bear the name the GM gave the pin, shown on the map or not, else the name of the scene it opens', async () => {
+    const memory = vaultWithEvents();
+    editScene(memory, 'World', (scene) => { scene.state.objects.pins['pin-0']!.name = '  The Old Gate '; });
+    const tree = (await worldMapTree(memory.app, 'world', 32))!.tree;
+    const ids = new Map(tree.levels.map((level, index) => [level.key, String(index).repeat(24)]));
+    const file = worldMapOf(tree, ids, new Map(tree.levels.map((level) => [level.image, IMAGE])));
+    expect(file?.map.entrances?.map((entrance) => entrance.title)).toEqual(['The Old Gate', 'Town']);
+    expect(file?.map.maps?.map((map) => map.title)).toEqual(['Town', 'House']);
   });
 });

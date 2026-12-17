@@ -7,6 +7,7 @@ import { isReadablePin } from '../online/gm/pins/ReadablePins.ts';
 import { sentPinFace } from '../online/gm/pins/sentPinFace.ts';
 import { readQuest } from '../campaigns/quests/questProperties';
 import { linksReadableNote, noteFile, pinNoteLink } from '../tools/pinNoteLink';
+import { ownPinName } from '../tools/pinNames';
 import type { NotePin } from '../types';
 import type { GridState } from '../types/gridTypes';
 import type { SceneLevel } from '../types/sceneLevelTypes';
@@ -161,7 +162,8 @@ class TreeReader {
       const target = await this.target(mapPath, pin);
       const to = target === null ? key : keyOf(target);
       if (target === null || to === key) continue;
-      entrances.push({ x: point.x, y: point.y, to, ...sentPinFace(pin) });
+      const name = ownPinName(pin);
+      entrances.push({ x: point.x, y: point.y, to, ...sentPinFace(pin), ...(name !== null && { name }) });
       if (!leadsTo.some((known) => keyOf(known) === to)) leadsTo.push(target);
     }
     const signs: WorldMapSign[] = pins.filter((pin) => isReadablePin(pin) && !placing.has(pin.id)).map((pin) => {
