@@ -16,6 +16,7 @@ import { bookCard } from '../../../src/app/packages/components/asset-manager/uti
 import type { AnyAsset, Tab } from '../../../src/app/packages/components/asset-manager/types';
 import type { TagsByGroup } from '../../../src/app/packages/components/asset-manager/utils/assetTags';
 import { AssetService } from '../../../src/app/services/AssetService';
+import { runInBackground } from '../../../src/app/utils/backgroundTask';
 import { createInMemoryApp, interceptWrites } from '../../mocks/inMemoryVault';
 
 const PDF = 'Books/Field Guide.pdf';
@@ -147,16 +148,23 @@ describe('what the user does with a book', () => {
 
 /**
  * As Atlas runs it: the manager reloads its collections once the delete is through, and the books follow their
- * collections then (`useBookCards`); another manager open over a map may do the same while the index is saved.
+ * collections then, in the background (`useBookCards`), where a failure is logged; another manager open over a map
+ * may do the same while the index is saved.
  */
 describe('deleting a collection that holds books', () => {
   async function deleteMonsters(app: App, assets: AssetService): Promise<boolean> {
-    const following = (): Promise<void> => followCollections(app);
-    const { result } = renderHook(() => useTagsAndCollections(app, assets, 'Monsters', { tokens: [], maps: [], books: [] }, vi.fn(), following, async () => undefined));
+    let following: Promise<void> = Promise.resolve();
+    const reloadCollections = async (): Promise<void> => {
+      following = followCollections(app);
+      runInBackground(following, 'Placing books in their collections');
+    };
+    const { result } = renderHook(() => useTagsAndCollections(app, assets, 'Monsters', { tokens: [], maps: [], books: [] }, vi.fn(), reloadCollections, async () => undefined));
     let deleted: Promise<boolean> = Promise.resolve(false);
     act(() => { deleted = result.current.handleDeleteCollections([{ id: 'Monsters', name: 'Monsters' }]); });
     await confirm('Delete');
-    return act(() => settles(deleted));
+    const settled = await act(() => settles(deleted));
+    await Promise.allSettled([following]);
+    return settled;
   }
   const collectionIds = async (assets: AssetService): Promise<string[]> => (await assets.getCollections()).map((collection) => collection.id);
 
@@ -198,7 +206,7 @@ describe('deleting a collection that holds books', () => {
     }
     expect(await deleteMonsters(app, assets)).toBe(true);
     expect(await collectionIds(assets)).not.toContain('Monsters');
-    expect(screen.queryByText('Could not delete the collection')).toBeNull();
+    expect(document.querySelector('.atlas-toast')).toBeNull();
     expect(provider.forget).not.toHaveBeenCalled();
   });
 
