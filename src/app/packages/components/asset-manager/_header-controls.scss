@@ -35,17 +35,6 @@
       text-align: left;
       color: var(--text-muted);
     }
-
-    // A plugin's tab has no count: its icon stands in the count's place, as small.
-    .atlas-tab-icon {
-      display: inline-flex;
-      align-items: center;
-
-      svg {
-        width: $icon-xs;
-        height: $icon-xs;
-      }
-    }
   }
 
   // The Armarium is a place beside the library, not an asset type: a hairline sets it apart from the tabs before it.

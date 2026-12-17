@@ -218,7 +218,6 @@ export const am: Translation = {
   'am.loadFailed.title': 'No se pudo cargar {collection}',
   'am.loadFailed.hint': 'Atlas no pudo leer los archivos de esta colección. Comprueba que su carpeta sigue en la bóveda e inténtalo de nuevo.',
   'am.loadFailed.retry': 'Reintentar',
-  'am.pluginTab.failed': 'No se pudo mostrar {name}',
   'am.empty.partyHint': 'Haz clic derecho en un personaje y elige Hacer personaje jugador.',
   'am.empty.partyHint.touch': 'Mantén pulsado un personaje y elige Hacer personaje jugador.',
   'am.empty.scenesHint': 'Las escenas se crean a partir de mapas: haz clic derecho en un mapa y elige Crear escena.',

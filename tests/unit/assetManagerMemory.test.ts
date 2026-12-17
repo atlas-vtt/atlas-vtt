@@ -21,7 +21,6 @@ const place: AssetManagerPlace = {
   mapCollection: 'witherwild',
   collection: 'witherwild',
   tab: 'maps',
-  pluginTab: 'some-plugin:books',
   folderId: 'folder-atlas-vtt/collections/witherwild/maps/regions',
   search: 'forest',
   tagIds: ['tag-outdoor'],
@@ -54,11 +53,6 @@ describe('AssetManagerMemory', () => {
   it('ignores stored data it does not understand', () => {
     expect(AssetManagerMemory.forApp(vaultStorage('garbage')).getPlace()).toBeNull();
     expect(AssetManagerMemory.forApp(vaultStorage({ place: { ...place, tab: 'spells' } })).getPlace()).toBeNull();
-  });
-
-  it('reads a place an Atlas without plugin tabs left as one on Atlas\'s tab', () => {
-    const { pluginTab: _, ...older } = place;
-    expect(AssetManagerMemory.forApp(vaultStorage({ place: older })).getPlace()).toEqual({ ...place, pluginTab: null });
   });
 
   it('forgets a place left on All Collections, which older versions offered', () => {
@@ -99,7 +93,7 @@ describe('placeToRestore', () => {
 
   it('opens a requested tab at its root without the other tab\'s search', () => {
     expect(placeToRestore(place, context({ requestedTab: 'scenes' }))).toMatchObject({
-      tab: 'scenes', pluginTab: null, folderId: null, search: '', tagIds: [],
+      tab: 'scenes', folderId: null, search: '', tagIds: [],
     });
   });
 
@@ -108,7 +102,7 @@ describe('placeToRestore', () => {
   });
 
   it('opens the map\'s collection on tokens the first time', () => {
-    expect(placeToRestore(null, context())).toMatchObject({ collection: 'witherwild', tab: 'tokens', pluginTab: null, folderId: null, search: '' });
+    expect(placeToRestore(null, context())).toMatchObject({ collection: 'witherwild', tab: 'tokens', folderId: null, search: '' });
     expect(placeToRestore(null, context({ mapCollection: null, defaultCollection: 'Homebrew' }))).toMatchObject({ collection: 'Homebrew' });
   });
 });

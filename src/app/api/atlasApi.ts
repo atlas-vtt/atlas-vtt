@@ -1,13 +1,13 @@
 import type { App, Plugin } from 'obsidian';
 import { TemplateLibrary } from '../statblocks/library/TemplateLibrary';
-import { addAssetManagerTab, closeAssetManagers, openAssetManagerOn, type OpenAssetManager } from './apiAssetManager';
+import { closeAssetManagers, openAssetManagerOn, type OpenAssetManager } from './apiAssetManager';
 import { collectionSummaries, createCollectionWithDialog, defaultCollectionId } from './apiCollections';
 import { gameSystemSummaries } from './apiGameSystems';
 import { tokenRing } from './apiTokenRing';
 import { createToken, listTokens, removeTokens, updateToken } from './apiTokens';
-import type { AtlasApi, CollectionSummary, GameSystemSummary, Remove, SettingMount, TemplateSummary, TokenOverlay } from './apiTypes';
+import type { AssetManagerTabId, AtlasApi, CollectionSummary, GameSystemSummary, Remove, SettingMount, TemplateSummary, TokenOverlay } from './apiTypes';
 import { API_VERSION } from './apiVersion';
-import { appearanceSettings, assetManagerTabs, tokenOverlays } from './extensionPoints';
+import { appearanceSettings, tokenOverlays } from './extensionPoints';
 import { INERT_SHEET, releaseStatblockSheets, showStatblockSheet } from './statblockSheet';
 import { createTokenAccess, releaseMapWatches } from './tokenAccess';
 import { overlayHost, releaseOverlayHosts, type OpenStartPage } from './viewOverlay';
@@ -90,8 +90,7 @@ export function createAtlasApi(app: App, running: ApiApp, atlasVersion: string, 
       ring: tokenRing,
     }),
     assetManager: Object.freeze({
-      addTab: addAssetManagerTab,
-      open: whileRunning(running, () => undefined, (_app, tabId?: string) => openAssetManagerOn(hosts.openAssetManager, tabId)),
+      open: whileRunning(running, () => undefined, (_app, tab?: AssetManagerTabId) => openAssetManagerOn(hosts.openAssetManager, tab)),
       close: whileRunning(running, () => undefined, closeAssetManagers),
     }),
     views: Object.freeze({
@@ -116,7 +115,6 @@ export function registerAtlasApi(plugin: Plugin & { api?: AtlasApi | undefined }
     releaseMapWatches();
     appearanceSettings.clear();
     tokenOverlays.clear();
-    assetManagerTabs.clear();
     plugin.api = undefined;
     app.workspace.trigger(API_UNLOAD_EVENT, api);
   });

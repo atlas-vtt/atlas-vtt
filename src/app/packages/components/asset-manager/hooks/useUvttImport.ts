@@ -61,12 +61,9 @@ export function mayCarryImport(transfer: Pick<DataTransfer, 'items'>, images: bo
     && (item.type === '' || VIDEO_MAP_TYPES.has(item.type) || (images && isImageType(item.type))));
 }
 
-/** What another plugin draws into a tab of the asset manager takes the drops on it for itself. */
-const PLUGIN_TAB = '.atlas-asset-manager-plugin-tab__host';
-
 function overManager(event: DragEvent): DataTransfer | null {
   const { target, dataTransfer } = event;
-  return dataTransfer && target instanceof Element && target.closest(MANAGER_WINDOW) && !target.closest(PLUGIN_TAB) ? dataTransfer : null;
+  return dataTransfer && target instanceof Element && target.closest(MANAGER_WINDOW) ? dataTransfer : null;
 }
 
 function sayNotMaps(files: readonly File[]): void {

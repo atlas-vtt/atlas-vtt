@@ -9,32 +9,14 @@ export interface ApiVersion {
   readonly minor: number;
 }
 
-/** Takes back what a call added: the setting, the overlay, the tab. Calling it again, or after Atlas unloaded, does nothing. */
+/** Takes back what a call added: the setting, the overlay. Calling it again, or after Atlas unloaded, does nothing. */
 export type Remove = () => void;
 
 /** Fills `el`, a row of Appearance settings, while the panel shows it; what it returns runs when the panel goes. */
 export type SettingMount = (el: HTMLElement) => (() => void) | void;
 
-/** What a plugin's tab may ask of the asset manager that shows it. */
-export interface AssetManagerTabWindow {
-  /** Closes the asset manager, which lies over the whole window: before the tab opens a view, a modal or a file explorer. */
-  readonly close: () => void;
-}
-
-/** A tab another plugin adds to the asset manager, after Atlas's own tabs; never in a window opened to choose a map. */
-export interface AssetManagerTab {
-  /** Stable and namespaced by the plugin (`'my-plugin:books'`): the asset manager remembers its last tab by it. */
-  readonly id: string;
-  /** The tab's name, already translated. */
-  readonly label: string;
-  /** A Lucide icon id, as Obsidian's `setIcon` takes it. */
-  readonly icon: string;
-  /**
-   * Draws the tab into `host`, which fills the asset manager's content area, when the tab shows. What it returns runs
-   * when the tab hides, is removed or the asset manager closes. A mount that throws leaves the tab saying so.
-   */
-  readonly mount: (host: HTMLElement, manager: AssetManagerTabWindow) => () => void;
-}
+/** A tab of the asset manager that `assetManager.open` can open on. */
+export type AssetManagerTabId = 'scenes' | 'maps' | 'encounters' | 'tokens' | 'party';
 
 /** The layer over one Atlas view where plugins put panels of their own. */
 export interface ViewOverlayHost {
@@ -151,10 +133,8 @@ export interface AtlasApi {
     readonly ring: () => TokenRing;
   };
   readonly assetManager: {
-    /** Adds a tab to the asset manager, after Atlas's own; an id another tab already has adds nothing. */
-    readonly addTab: (tab: AssetManagerTab) => Remove;
-    /** Opens the asset manager on a tab, Atlas's own or a plugin's by its id; where it was left without one or for an id no tab has. */
-    readonly open: (tabId?: string) => void;
+    /** Opens the asset manager over the window on `tab`, or where it was left. */
+    readonly open: (tab?: AssetManagerTabId) => void;
     /** Closes the asset manager where it is open. */
     readonly close: () => void;
   };

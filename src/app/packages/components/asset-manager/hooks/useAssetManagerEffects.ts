@@ -1,6 +1,7 @@
 import type * as React from 'react';
 import { useEffect } from 'react';
-import { stepPlace, type TabStrip } from './usePluginTabs';
+import type { Tab } from '../types';
+import { tabs } from '../types';
 import type { AssetData } from './useAssetData';
 import type { SelectionState } from './useSelectionHandlers';
 import type { AssetCrudActions } from './useAssetCrud';
@@ -38,7 +39,8 @@ interface EffectDeps {
   onClose: () => void;
   modalRef: React.RefObject<HTMLDivElement | null>;
   containerRef: React.RefObject<HTMLDivElement | null>;
-  strip: TabStrip;
+  activeTab: Tab;
+  changeTab: (tab: Tab) => void;
   data: AssetData;
   sel: SelectionState;
   crud: AssetCrudActions;
@@ -50,7 +52,7 @@ interface EffectDeps {
 export function useAssetManagerEffects({
   isOpen, onClose,
   modalRef, containerRef,
-  strip,
+  activeTab, changeTab,
   data, sel, crud, tags, statblock, setSearch,
 }: EffectDeps): void {
   const isAnySubModalOpen = hasOpenDialog(crud, tags, statblock);
@@ -92,9 +94,7 @@ export function useAssetManagerEffects({
         onClose();
         return;
       }
-      // A plugin's tab owns its keys and has no grid or search of the library's.
-      const pluginShown = 'plugin' in strip.current;
-      if (!pluginShown && GRID_ENTRY_KEYS.has(e.key) && !e.defaultPrevented && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      if (GRID_ENTRY_KEYS.has(e.key) && !e.defaultPrevented && !e.metaKey && !e.ctrlKey && !e.altKey) {
         if (isTextEntryTarget(e.target) || (isElement(e.target) && e.target.closest(OWNS_ARROWS))) return;
         if (focusGrid(containerRef.current)) e.preventDefault();
         return;
@@ -104,14 +104,14 @@ export function useAssetManagerEffects({
         if (e.defaultPrevented || (isElement(e.target) && e.target.closest(OWNS_TAB)) || doc.querySelector(OPEN_LAYERS)) return;
         e.preventDefault();
         const direction = e.shiftKey ? -1 : 1;
-        strip.goTo(stepPlace(strip, direction));
+        changeTab(tabs[(tabs.indexOf(activeTab) + direction + tabs.length) % tabs.length]!);
         return;
       }
-      if (!pluginShown) typeToSearch(e, modalRef.current, setSearch);
+      typeToSearch(e, modalRef.current, setSearch);
     };
     doc.addEventListener('keydown', handler);
     return () => doc.removeEventListener('keydown', handler);
-  }, [isOpen, onClose, sel.selectedAssetIds, sel.selectedFolderIds, isAnySubModalOpen, data.app, strip, setSearch]);
+  }, [isOpen, onClose, sel.selectedAssetIds, sel.selectedFolderIds, isAnySubModalOpen, data.app, activeTab, changeTab, setSearch]);
 
   useEffect(() => {
     if (!isOpen) return;

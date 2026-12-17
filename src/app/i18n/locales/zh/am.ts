@@ -182,7 +182,6 @@ export const am: Translation = {
   'am.loadFailed.title': '无法加载“{collection}”',
   'am.loadFailed.hint': 'Atlas 无法读取此合集的文件。请确认其文件夹仍在仓库中，然后重试。',
   'am.loadFailed.retry': '重试',
-  'am.pluginTab.failed': '无法显示{name}',
   'am.folders': '文件夹',
   'am.folder.newIn': '在{tab}中创建文件夹',
   'am.folder.name': '文件夹名称',

@@ -288,7 +288,7 @@ export default class AtlasVTTPlugin extends Plugin {
     this.looks = looks;
     looks.reconcileAtStart();
     registerLookSync(this, looks);
-    registerAtlasApi(this, { openAssetManager: (tab, pluginTab) => this.globalAssetManager?.open(tab, pluginTab), openStartPage: () => openDashboard(this) });
+    registerAtlasApi(this, { openAssetManager: (tab) => this.globalAssetManager?.open(tab), openStartPage: () => openDashboard(this) });
     this.registerStatblockPanels();
     const installed = await existingInstallation;
     if (this.unloaded) return;

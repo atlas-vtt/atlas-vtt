@@ -310,7 +310,6 @@ export const am = {
   "am.loadFailed.title": "Impossibile caricare {collection}",
   "am.loadFailed.hint": "Atlas non è riuscito a leggere i file di questa collezione. Verifica che la sua cartella sia ancora nel vault, poi riprova.",
   "am.loadFailed.retry": "Riprova",
-  "am.pluginTab.failed": "Impossibile mostrare {name}",
   "am.empty.partyHint.touch": "Tocca e tieni premuto un personaggio e scegli Rendi personaggio giocante.",
   "am.empty.scenesHint": "Le scene si creano dalle mappe: fai clic destro su una mappa e scegli Crea scena.",
   "am.empty.scenesHint.touch": "Le scene si creano dalle mappe: tocca e tieni premuta una mappa e scegli Crea scena.",

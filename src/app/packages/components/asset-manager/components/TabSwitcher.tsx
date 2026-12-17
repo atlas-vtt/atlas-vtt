@@ -7,22 +7,9 @@ import { LabelTooltip } from '../../primitives/tooltip';
 import { modShortcut } from '../utils/modShortcut';
 import { Skeleton } from '../../primitives/Skeleton';
 import { t } from '../../../../i18n';
-import type { AssetManagerTab } from '../../../../api/apiTypes';
-import { ObsidianIcon } from './ObsidianIcon';
-
-/** The tabs other plugins added, after Atlas's own, and the one shown. */
-export interface StripPluginTabs {
-  readonly tabs: readonly AssetManagerTab[];
-  /** The shown tab's id; null while one of Atlas's places shows. */
-  readonly shown: string | null;
-  readonly onShow: (id: string) => void;
-}
-
-/** The Cmd/Ctrl digit of the strip's `index`th place, counted from 0; none past 9 (`useAssetManagerShortcuts`). */
-const digitShortcut = (index: number): ReturnType<typeof modShortcut> | null => (index < 9 ? modShortcut(String(index + 1)) : null);
 
 export interface TabSwitcherProps {
-  /** Null while the Armarium or a plugin's tab is shown: no library tab is current, and one leads back to the library. */
+  /** Null while the Armarium is shown: no tab is current, and a tab leads back to the library. */
   activeTab: Tab | null;
   onTabChange: (tab: Tab) => void;
   /** How many assets each tab holds; null while they are being counted. */
@@ -31,7 +18,6 @@ export interface TabSwitcherProps {
   countsFailed?: boolean;
   /** Shows the Armarium, the strip's last place, set apart from the library's tabs; without it the strip has none. */
   onShowArmarium?: (() => void) | undefined;
-  plugins?: StripPluginTabs | undefined;
 }
 
 /**
@@ -49,11 +35,10 @@ function TabCount({ count, failed }: { count: number | undefined; failed: boolea
  * narrow ones show the current place as a menu button instead (the toolbar's `data-compact` steps pick one), so the
  * toolbar stays a single row.
  */
-export function TabSwitcher({ activeTab, onTabChange, assetCounts, countsFailed = false, onShowArmarium, plugins }: TabSwitcherProps): React.JSX.Element {
+export function TabSwitcher({ activeTab, onTabChange, assetCounts, countsFailed = false, onShowArmarium }: TabSwitcherProps): React.JSX.Element {
   const labelId = useId();
-  const pluginShown = plugins?.tabs.find((tab) => tab.id === plugins.shown) ?? null;
-  const armariumShown = activeTab === null && pluginShown === null;
-  const activeName = activeTab ? getTabDisplayName(activeTab) : pluginShown?.label ?? t('armarium.title');
+  const armariumShown = activeTab === null;
+  const activeName = activeTab ? getTabDisplayName(activeTab) : t('armarium.title');
 
   return (
     <>
@@ -73,24 +58,6 @@ export function TabSwitcher({ activeTab, onTabChange, assetCounts, countsFailed 
             </button>
           </LabelTooltip>
         ))}
-        {plugins?.tabs.map((tab, index) => {
-          const shortcut = digitShortcut(tabs.length + index);
-          const current = tab === pluginShown;
-          return (
-            <LabelTooltip key={tab.id} label={tab.label} {...(shortcut ? { shortcut: shortcut.label } : {})} describe>
-              <button
-                type="button"
-                className={`atlas-tab-button ${current ? 'atlas-active' : ''}`}
-                onClick={() => plugins.onShow(tab.id)}
-                aria-current={current ? 'page' : undefined}
-                aria-keyshortcuts={shortcut?.aria}
-              >
-                <span className="atlas-tab-label">{tab.label}</span>
-                <ObsidianIcon icon={tab.icon} className="atlas-tab-count atlas-tab-icon" />
-              </button>
-            </LabelTooltip>
-          );
-        })}
         {onShowArmarium && (
           <>
             <span className="atlas-tab-divider" aria-hidden />
@@ -129,7 +96,6 @@ export function TabSwitcher({ activeTab, onTabChange, assetCounts, countsFailed 
             checked: tab === activeTab,
             onSelect: () => onTabChange(tab),
           })),
-          ...(plugins?.tabs.map((tab) => ({ key: `plugin:${tab.id}`, label: tab.label, icon: <ObsidianIcon icon={tab.icon} />, checked: tab === pluginShown, onSelect: () => plugins.onShow(tab.id) })) ?? []),
           ...(onShowArmarium ? [{ key: 'armarium', label: t('armarium.title'), separated: true, checked: armariumShown, onSelect: onShowArmarium }] : []),
         ]}
       />

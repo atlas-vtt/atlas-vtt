@@ -6,8 +6,6 @@ import type { SelectionState } from './useSelectionHandlers';
 import { AssetManagerMemory, placeToRestore, type AssetManagerPlace, type RestoredPlace } from '../assetManagerMemory';
 import { isFolderOfTab } from '../utils/assetFolders';
 
-type ManagerHeld = 'collection' | 'tab' | 'pluginTab' | 'search' | 'collapsedSections';
-
 interface RememberedPlaceDeps {
   isOpen: boolean;
   initialTab: Tab | undefined;
@@ -16,8 +14,8 @@ interface RememberedPlaceDeps {
   /** Whether the place is kept for the next opening; a window opened to choose a map leaves the library's place alone. */
   remember: boolean;
   /** The parts of the place the manager itself holds. */
-  place: Pick<RestoredPlace, ManagerHeld>;
-  apply: (place: Pick<RestoredPlace, ManagerHeld>) => void;
+  place: Pick<RestoredPlace, 'collection' | 'tab' | 'search' | 'collapsedSections'>;
+  apply: (place: Pick<RestoredPlace, 'collection' | 'tab' | 'search' | 'collapsedSections'>) => void;
 }
 
 /**

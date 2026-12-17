@@ -13,7 +13,7 @@ import { modShortcut } from '../utils/modShortcut';
 import { HeaderSearch } from './HeaderSearch';
 import type { FilterSearch } from '../hooks/useFilterSearch';
 import { useHeaderCompaction } from '../hooks/useHeaderCompaction';
-import { TabSwitcher, type StripPluginTabs } from './TabSwitcher';
+import { TabSwitcher } from './TabSwitcher';
 import { ArmariumActions } from './ArmariumActions';
 import { CollectionGlyph } from './collectionGlyph';
 import { TokenIcon } from '../../../../react/components/TokenIcon';
@@ -57,11 +57,6 @@ export interface HeaderProps {
   onShowArmarium?: (() => void) | undefined;
   /** The window chooses a map: its purpose stands where the tabs do, and nothing is created. */
   pick?: MapPick;
-  /**
-   * Tabs other plugins added, after Party. While one is shown the library's controls (sidebar, Back, Forward, search,
-   * Create) are not its own: the toggle and history are off and the search and Create stand aside.
-   */
-  plugins?: StripPluginTabs;
 }
 
 /**
@@ -92,9 +87,7 @@ export function Header({
   armarium,
   onShowArmarium,
   pick,
-  plugins,
 }: HeaderProps): React.JSX.Element {
-  const pluginShown = (plugins?.shown ?? null) !== null;
   const backLabel = armarium ? t('armarium.backToLibrary') : t('common.back');
   const toolbarRef = useRef<HTMLDivElement>(null);
   useHeaderCompaction(toolbarRef);
@@ -109,7 +102,6 @@ export function Header({
               size="icon"
               className="atlas-am-icon-btn atlas-sidebar-toggle-btn"
               onClick={onToggleSidebar}
-              disabled={pluginShown}
               aria-label={sidebarToggleLabel}
             >
               <PanelLeft />
@@ -121,7 +113,7 @@ export function Header({
               size="icon"
               className="atlas-am-icon-btn"
               onClick={armarium ? armarium.onBack : sel.handleNavigateBack}
-              disabled={pluginShown || (armarium === undefined && !sel.navigationHistory.canGoBack())}
+              disabled={armarium === undefined && !sel.navigationHistory.canGoBack()}
             >
               <ChevronLeft />
             </Button>
@@ -132,7 +124,7 @@ export function Header({
               size="icon"
               className="atlas-am-icon-btn"
               onClick={sel.handleNavigateForward}
-              disabled={pluginShown || armarium !== undefined || !sel.navigationHistory.canGoForward()}
+              disabled={armarium !== undefined || !sel.navigationHistory.canGoForward()}
             >
               <ChevronRight />
             </Button>
@@ -142,10 +134,10 @@ export function Header({
         <div className="atlas-am-toolbar-center">
           {pick
             ? <h2 className="atlas-am-pick-title">{pick.title}</h2>
-            : <TabSwitcher activeTab={armarium || pluginShown ? null : activeTab} onTabChange={onTabChange} assetCounts={assetCounts} countsFailed={countsFailed} onShowArmarium={onShowArmarium} plugins={plugins} />}
+            : <TabSwitcher activeTab={armarium ? null : activeTab} onTabChange={onTabChange} assetCounts={assetCounts} countsFailed={countsFailed} onShowArmarium={onShowArmarium} />}
         </div>
 
-        {pluginShown ? <div className="atlas-am-toolbar-right" /> : armarium ? (
+        {armarium ? (
           <div className="atlas-am-toolbar-right atlas-am-toolbar-right--armarium">
             <ArmariumActions onReload={armarium.onReload} page={armarium.page} onShare={armarium.onShare} />
           </div>
