@@ -186,6 +186,23 @@ it.each([
   expect(screen.queryByTestId('manager')).toBeNull();
 });
 
+/** Elements of the class of Obsidian's menu that are no open menu: Obsidian's own is a child of the page's body while it is open. */
+const NO_OPEN_MENU: readonly (readonly [string, () => HTMLElement])[] = [
+  ['hidden in a leaf not shown', () => document.body.createDiv({ cls: 'workspace-leaf', attr: { style: 'display: none' } }).createDiv({ cls: 'menu' })],
+  ['inside a rendered note', () => document.body.createDiv({ cls: 'markdown-preview-view markdown-rendered' }).createDiv({ cls: 'menu' })],
+];
+
+it.each(NO_OPEN_MENU)('takes Escape and Tab while an element of the class of Obsidian\'s menu stands %s', (_, stand) => {
+  const { changeTab } = setup();
+  fireEvent.keyDown(document.body, { key: 'a' });
+  stand();
+  const manager = screen.getByTestId('manager');
+  fireEvent.keyDown(manager, { key: 'Tab' });
+  expect(changeTab).toHaveBeenCalledWith('encounters');
+  fireEvent.keyDown(manager, { key: 'Escape' });
+  expect(screen.queryByTestId('manager')).toBeNull();
+});
+
 it('clears selected folders with Escape before it closes the manager', () => {
   setup({ selectedFolders: ['folder:atlas-vtt/collections/default/maps/Caves'] });
   fireEvent.keyDown(document.body, { key: 'a' });

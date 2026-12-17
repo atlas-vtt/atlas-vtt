@@ -32,3 +32,12 @@ it.each([
   menu.remove();
   expect(takesArrow(screen)).toBe(true);
 });
+
+it.each([
+  ['hidden in a leaf not shown', (): HTMLElement => document.body.createDiv({ cls: 'workspace-leaf', attr: { style: 'display: none' } })],
+  ['inside a rendered note', (): HTMLElement => document.body.createDiv({ cls: 'markdown-preview-view markdown-rendered' })],
+])('takes its keys while an element of the class of Obsidian\'s menu stands %s, which is no open menu', (_, parent) => {
+  const screen = dmScreen();
+  parent().createDiv({ cls: 'menu' });
+  expect(takesArrow(screen)).toBe(true);
+});
