@@ -54,14 +54,20 @@ export function useBookCards(app: App, collection: string, collections: readonly
   const changes = useProviderChanges(provider);
   const previous = useRef<AnyAsset[]>([]);
   const [reading, readAgain] = useReducer((count: number) => count + 1, 0);
-  const [failedReading, setFailedReading] = useState<number | null>(null);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     if (!store || !tabShown) return;
+    let current = true;
     store.load().catch((error: unknown) => {
       console.error('[Atlas] Reading the books failed:', error);
-      setFailedReading(reading);
+      if (current) setFailed(true);
     });
+    // Cleared as the tab is left or read again, so the next reading never shows the last one's failure.
+    return () => {
+      current = false;
+      setFailed(false);
+    };
   }, [store, tabShown, reading]);
 
   const collectionsKey = collections.map((each) => `${each.id}\n${each.uid}`).join('\n');
@@ -85,5 +91,5 @@ export function useBookCards(app: App, collection: string, collections: readonly
   }, [app, shown, urls, provider, changes, shapesRead]);
 
   const loaded = store?.isLoaded() ?? false;
-  return { cards, loaded, failed: store !== null && !loaded && failedReading === reading, retry: readAgain };
+  return { cards, loaded, failed: store !== null && !loaded && failed, retry: readAgain };
 }

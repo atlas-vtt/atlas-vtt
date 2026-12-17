@@ -157,6 +157,20 @@ describe('useAssetData when the books file cannot be read', () => {
     expect(result.current.assetsFailed).toBe(false);
   });
 
+  it('shows the Books tab loading, not failed, while it reads the books again on entering it after a failure', async () => {
+    const { hold } = await booksHeld();
+    const { result, rerender } = renderHook(({ tab }: { tab: 'tokens' | 'books' }) => useAssetData(tab, 'default', true), { initialProps: { tab: 'books' } });
+    await waitFor(() => expect(result.current.assetsFailed).toBe(true));
+    const before = await readingsSettled(hold);
+
+    rerender({ tab: 'tokens' });
+    rerender({ tab: 'books' });
+    expect(result.current.assetsFailed).toBe(false);
+    expect(result.current.assetsLoading).toBe(true);
+    await waitFor(() => expect(result.current.assetsFailed).toBe(true));
+    expect(hold.reads).toBe(before + 1);
+  });
+
   it('reads a file that always fails once more for each time the Books tab is entered, never in a loop', async () => {
     const { hold } = await booksHeld();
     const { result, rerender } = renderHook(({ tab }: { tab: 'tokens' | 'books' }) => useAssetData(tab, 'default', true), { initialProps: { tab: 'tokens' } });
