@@ -1,6 +1,6 @@
-import type { GmMessage, PlayerMove } from '../../../../src/app/online/protocol/index.ts';
+import type { GmMessage, PlayerMove, PlayerTurn } from '../../../../src/app/online/protocol/index.ts';
 import { describe, expect, it } from 'vitest';
-import { checkMove, MOVE_BURST, MOVES_PER_SECOND, MoveRate, refusalReason, type MoveContext } from '../../../../src/app/online/gm/moveCheck.ts';
+import { checkMove, checkTurn, MOVE_BURST, MOVES_PER_SECOND, MoveRate, refusalReason, type MoveContext } from '../../../../src/app/online/gm/moveCheck.ts';
 import { Ownership } from '../../../../src/app/online/gm/ownership.ts';
 import { boundOwnership } from './fakeSeats.ts';
 import { TOKEN_INTERVAL_MS } from '../../../../src/app/online/gm/TokenShare.ts';
@@ -60,6 +60,31 @@ describe('checking a player\'s move', () => {
     expect(rate.take(BEN, 0)).toBe(true);
     expect(rate.take(ANA, 1000 / MOVES_PER_SECOND)).toBe(true);
     expect(rate.take(ANA, 1000 / MOVES_PER_SECOND)).toBe(false);
+  });
+});
+
+describe('checking a player\'s turn of a token', () => {
+  const turn = (changes: Partial<PlayerTurn> = {}): PlayerTurn => ({ t: 'turn', scene: 's', id: ALIAS, rotation: 90, ...changes });
+
+  it('takes the owner\'s turn of a listed token wherever it stands, the way it looks put in [0, 360)', () => {
+    expect(checkTurn(ANA, turn(), context())).toEqual({ ok: true, tokenId: 'ogre', rotation: 90 });
+    expect(checkTurn(ANA, turn({ rotation: 360 }), context())).toEqual({ ok: true, tokenId: 'ogre', rotation: 0 });
+    expect(checkTurn(ANA, turn(), context({ map: { width: 1, height: 1 } })).ok).toBe(true);
+  });
+
+  it('refuses whatever a move is refused for but its place: the scene, the token, a hidden one, the owner, a pause and the turn', () => {
+    expect(checkTurn(ANA, turn({ scene: 'old' }), context())).toEqual({ ok: false, reason: 'scene' });
+    expect(checkTurn(ANA, turn(), context({ scene: null }))).toEqual({ ok: false, reason: 'scene' });
+    expect(checkTurn(ANA, turn({ id: '2'.repeat(24) }), context())).toEqual({ ok: false, reason: 'token' });
+    expect(checkTurn(ANA, turn(), context({ tokens: { ogre: token('ogre', { isHidden: true }) } }))).toEqual({ ok: false, reason: 'token' });
+    expect(checkTurn(BEN, turn(), context())).toEqual({ ok: false, reason: 'owner' });
+    const paused = checkTurn(ANA, turn(), context({ paused: () => true }));
+    expect(paused).toEqual({ ok: false, reason: 'paused' });
+    expect(refusalReason(paused)).toBe('paused');
+    const waits = checkTurn(ANA, turn(), context({ outOfTurn: (id) => id === 'ogre' }));
+    expect(waits).toEqual({ ok: false, reason: 'turn' });
+    expect(refusalReason(waits)).toBe('turn');
+    expect(refusalReason(checkTurn(BEN, turn(), context()))).toBeUndefined();
   });
 });
 
