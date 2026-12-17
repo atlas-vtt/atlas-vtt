@@ -28,7 +28,7 @@ vi.mock('../../src/app/packages/components/asset-manager/components/Content', ()
   },
 }));
 
-function reader(): BookProvider & { add: ReturnType<typeof vi.fn> } {
+function reader(): BookProvider & { [K in 'add' | 'drop']: ReturnType<typeof vi.fn> } {
   return {
     id: 'reader', open: vi.fn(), add: vi.fn(), drop: vi.fn(),
     status: (id: string) => ({ line: id === 'a1' ? '12 statblocks' : 'Reading 40 %', progress: id === 'a1' ? null : 0.4 }),
@@ -47,10 +47,10 @@ async function library(): Promise<{ app: App; collection: string }> {
   return { app, collection };
 }
 
-function open(app: App, initialTab?: Tab): void {
+function open(app: App, initialTab?: Tab, armariumRequest = 0): void {
   render(
     <AtlasUIContext.Provider value={{ app, view: null, pixiApp: null, renderer: null }}>
-      <AssetManager isOpen onClose={() => undefined} {...(initialTab && { initialTab })} />
+      <AssetManager isOpen onClose={() => undefined} armariumRequest={armariumRequest} {...(initialTab && { initialTab })} />
     </AtlasUIContext.Provider>,
   );
 }
@@ -168,5 +168,39 @@ describe('without a book provider', () => {
     open(app, 'books');
     await waitFor(() => expect(screen.getByRole('list', { name: 'Shown maps' })).toBeTruthy());
     expect(rendered.tabs).not.toContain('books');
+  });
+});
+
+describe('a PDF dropped on the Books tab', () => {
+  function dropPdf(target: Element): void {
+    const event = new Event('drop', { bubbles: true, cancelable: true, composed: true });
+    const pdf = new File(['%PDF'], 'Guide.pdf', { type: 'application/pdf' });
+    Object.defineProperty(event, 'dataTransfer', { value: { files: [pdf], items: [{ kind: 'file', type: pdf.type }] } });
+    target.dispatchEvent(event);
+  }
+
+  it('goes to the provider, and nowhere while a dialog of the manager stands over the tab', async () => {
+    const { app, collection } = await library();
+    const provider = reader();
+    bookProvider.set(provider);
+    open(app, 'books');
+    const tab = await screen.findByRole('list', { name: 'Shown books' });
+    dropPdf(tab);
+    expect(provider.drop).toHaveBeenCalledWith(expect.any(File), collection);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Manage' }));
+    await screen.findByText('Manage tags and collections');
+    dropPdf(tab);
+    expect(provider.drop).toHaveBeenCalledTimes(1);
+  });
+
+  it('goes nowhere while the Armarium shows over it', async () => {
+    const { app } = await library();
+    const provider = reader();
+    bookProvider.set(provider);
+    open(app, 'books', 1);
+    await waitFor(() => expect(document.querySelector('.atlas-asset-manager-container')).toBeTruthy());
+    dropPdf(document.querySelector('.atlas-asset-manager-container')!);
+    expect(provider.drop).not.toHaveBeenCalled();
   });
 });

@@ -77,7 +77,6 @@ export default function AssetManager({ isOpen: isOpenProp, onClose, initialTab, 
   const sel = useSelectionHandlers(visibleIds, data.folders, activeTab, isOpen, modalRef);
   useLeaveHiddenFolder(data, sel);
   useClosesOnRequest(data.app, isOpen, onClose);
-  useBookDrop(data.app, isOpen && !pick && activeTab === 'books', selectedCollection, containerRef);
 
   // Another tab or collection renders the whole window again: as a transition, in slices between frames. Either leads
   // back from the Armarium to the library, as a tag does, in the same render: the library never shows the place it held
@@ -173,7 +172,9 @@ export default function AssetManager({ isOpen: isOpenProp, onClose, initialTab, 
     data, sel, crud, tags, statblock, setSearch,
   });
   const createMenu = useRef<HeaderMenuHandle>(null);
-  useAssetManagerShortcuts(data.app, isOpen && !hasOpenDialog(crud, tags, statblock), containerRef, changeTab, () => createMenu.current?.open());
+  const dialogOpen = hasOpenDialog(crud, tags, statblock);
+  useAssetManagerShortcuts(data.app, isOpen && !dialogOpen, containerRef, changeTab, () => createMenu.current?.open());
+  useBookDrop(data.app, isOpen && !pick && activeTab === 'books' && !armarium.shown && !dialogOpen, selectedCollection, containerRef);
 
   const onCreate: Record<CreatableTab, () => void> = {
     tokens: () => crud.setIsTokenCreatorOpen(true),
