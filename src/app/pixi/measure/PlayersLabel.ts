@@ -12,6 +12,12 @@ import type { LabelTarget } from '../utils/measureLabelLayout';
 export class PlayersLabel {
   private label: MeasureLabel | null = null;
   private text: string | null = null;
+  /**
+   * The zoom it stands for while a players' frame is taken (`standFor`), else null: that frame asks
+   * for its reading after it stood (`PicturePart.layersFor` follows every `showFor`), so a reading
+   * written then stands for the frame's zoom too.
+   */
+  private stood: number | null = null;
 
   /** `labels` holds it, right above the GM's label `gm`. */
   constructor(private readonly labels: Container, private readonly gm: Container) {}
@@ -28,7 +34,12 @@ export class PlayersLabel {
 
   /** Stands as at `zoom` until the returned function puts it back (`MeasureLabel.standFor`). */
   standFor(zoom: number): () => void {
-    return this.label?.standFor(zoom) ?? ((): void => undefined);
+    this.stood = zoom;
+    const restore = this.label?.standFor(zoom);
+    return () => {
+      this.stood = null;
+      restore?.();
+    };
   }
 
   write(text: string, target: LabelTarget, zoom: number, gridSize: number): void {
@@ -40,5 +51,6 @@ export class PlayersLabel {
       this.labels.addChildAt(this.label.view, this.labels.getChildIndex(this.gm) + 1);
     }
     this.label.show(text, target, zoom, gridSize);
+    if (this.stood !== null) this.label.stand(this.stood);
   }
 }

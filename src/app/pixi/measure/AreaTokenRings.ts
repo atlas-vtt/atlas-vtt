@@ -36,8 +36,8 @@ export class AreaTokenRings {
   private parts: TokenRingPart[] = [];
   /** How far its measurement is on the map: a ring stays on its token and only fades. */
   private alpha = 1;
-  /** What the rings were last drawn of, and at which zoom. */
-  private drawn: { readonly tokens: readonly MarkedToken[]; readonly color: number; readonly zoom: number } = { tokens: [], color: 0, zoom: 1 };
+  /** What the rings were last drawn of. */
+  private drawn: { readonly tokens: readonly MarkedToken[]; readonly color: number } = { tokens: [], color: 0 };
 
   constructor(private readonly layer: MeasureInkLayer) {}
 
@@ -60,30 +60,31 @@ export class AreaTokenRings {
       if (this.alpha !== 1) ink.present(this.alpha, 1, ORIGIN);
       return { tokenId: token.id, layer: ink.shape };
     });
-    this.drawn = { tokens, color, zoom };
-    this.inkAt(zoom);
-  }
-
-  /**
-   * Stands as at `zoom` until the returned function puts it back: drawn again, since its strokes are
-   * in screen pixels, for a picture through a camera of its own (`DrawnMeasure.standFor`).
-   */
-  standFor(zoom: number): () => void {
-    const { zoom: drawnZoom, tokens } = this.drawn;
-    if (tokens.length === 0 || zoom === drawnZoom) return (): void => undefined;
-    this.inkAt(zoom);
-    return () => this.inkAt(drawnZoom);
-  }
-
-  private inkAt(zoom: number): void {
-    const { tokens, color } = this.drawn;
+    this.drawn = { tokens, color };
     for (const token of tokens) {
       const ink = this.inks.get(token.id)!;
       ink.begin(zoom);
-      const { x, y } = ink.screen(token);
-      const radius = ink.screen({ x: token.radius, y: 0 }).x + RING_GAP;
-      ink.stroke((g) => { g.circle(x, y, radius); }, color);
+      this.ring(ink, token);
     }
+  }
+
+  /**
+   * Stands as at `zoom` until the returned function puts it back, for a picture through a camera of
+   * its own (`DrawnMeasure.standFor`): its strokes are in screen pixels (`MeasureInk.standFor`).
+   */
+  standFor(zoom: number): () => void {
+    const restores = this.drawn.tokens.map((token) => {
+      const ink = this.inks.get(token.id)!;
+      return ink.standFor(zoom, () => this.ring(ink, token));
+    });
+    return () => restores.forEach((restore) => restore());
+  }
+
+  /** Inks the ring around `token` at the zoom `ink` was begun at. */
+  private ring(ink: MeasureInk, token: MarkedToken): void {
+    const { x, y } = ink.screen(token);
+    const radius = ink.screen({ x: token.radius, y: 0 }).x + RING_GAP;
+    ink.stroke((g) => { g.circle(x, y, radius); }, this.drawn.color);
   }
 
   /** Fades every ring to `alpha` with its measurement. */

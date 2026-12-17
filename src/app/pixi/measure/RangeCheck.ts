@@ -49,8 +49,8 @@ export class RangeCheck {
   private readonly label = new MeasureLabel();
   private readonly labelBox = new Container({ label: 'range-check-label', eventMode: 'none', interactiveChildren: false });
   private pair: CheckedPair | null = null;
-  /** Its line as last inked: between which world points, in which colour and at which zoom; null where the tokens touch. */
-  private line: { readonly from: Point; readonly to: Point; readonly color: number; readonly zoom: number } | null = null;
+  /** Its line as last inked: between which world points and in which colour; null where the tokens touch. */
+  private line: { readonly from: Point; readonly to: Point; readonly color: number } | null = null;
   /** What it reads where that was told (another's check), else null: worked out from the pair. */
   private told: string | null = null;
 
@@ -86,8 +86,9 @@ export class RangeCheck {
     if (!pair) return;
     const { from, to } = pair;
     const line = rangeCheckLine(from, to, grid);
-    this.line = line && { ...line, color: look.accent, zoom: look.zoom };
-    this.inkAt(look.zoom);
+    this.line = line && { ...line, color: look.accent };
+    this.ink.begin(look.zoom);
+    this.inkLine();
     const beside = line ? [line.from, line.to] : [{ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }];
     this.label.show(this.told ?? rangeCheckText(from, to, grid, look.settings), { beside }, look.zoom, grid.size);
     this.label.view.visible = true;
@@ -95,21 +96,16 @@ export class RangeCheck {
 
   /**
    * Stands as at `zoom` until the returned function puts it back, for a picture through a camera of
-   * its own: the line inked again (its dashes are in screen pixels), the label only standing.
+   * its own: the line as inked at that zoom (its dashes are in screen pixels), the label only standing.
    */
   standFor(zoom: number): () => void {
     if (!this.pair) return (): void => undefined;
-    const label = this.label.standFor(zoom);
-    const drawnAt = this.line && zoom !== this.line.zoom ? this.line.zoom : null;
-    if (drawnAt !== null) this.inkAt(zoom);
-    return () => {
-      label();
-      if (drawnAt !== null) this.inkAt(drawnAt);
-    };
+    const restores = [this.label.standFor(zoom), this.ink.standFor(zoom, () => this.inkLine())];
+    return () => restores.forEach((restore) => restore());
   }
 
-  private inkAt(zoom: number): void {
-    this.ink.begin(zoom);
+  /** Inks its line at the zoom the ink was begun at. */
+  private inkLine(): void {
     if (!this.line) return;
     const start = this.ink.screen(this.line.from);
     const end = this.ink.screen(this.line.to);

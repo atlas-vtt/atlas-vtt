@@ -196,16 +196,11 @@ export class DrawnMeasure {
     }
   }
 
-  /** Stands as at `zoom` until the returned function puts it back: its labels (`MeasureLabel.standFor`), and a ruler's line and the rings, in screen pixels, drawn again; an area's outline is the GM's alone. */
+  /** Stands as at `zoom` until the returned function puts it back: its labels (`MeasureLabel.standFor`), and a ruler's line and the rings, in screen pixels, as inked at that zoom (`MeasureInk.standFor`); an area's outline is the GM's alone. */
   standFor(zoom: number): () => void {
-    const { drawn, look } = this;
-    const drawnAt = drawn?.measurement.shape === 'ruler' && look && zoom !== look.zoom ? look.zoom : null;
-    if (drawnAt !== null) this.inkAt(zoom);
-    const restores = [this.rings.standFor(zoom), ...[this.distance, ...this.legs, this.playersLabel].map((label) => label.standFor(zoom))];
-    return () => {
-      restores.forEach((restore) => restore());
-      if (drawnAt !== null) this.inkAt(drawnAt);
-    };
+    const line = this.drawn?.measurement.shape === 'ruler' ? [this.ink.standFor(zoom, () => this.inkLines())] : [];
+    const restores = [...line, this.rings.standFor(zoom), ...[this.distance, ...this.legs, this.playersLabel].map((label) => label.standFor(zoom))];
+    return () => restores.forEach((restore) => restore());
   }
 
   /** The container of its labels, for what stands with them (the pin). */
@@ -250,7 +245,8 @@ export class DrawnMeasure {
     this.body.draw(onMap, tint, grid, drawn.look && origin ? { ...drawn.look, origin } : null);
     const { shapes, outlines } = this.surfaces;
     this.ink.onto(ruler || !outlines ? shapes : outlines);
-    this.inkAt(zoom);
+    this.ink.begin(zoom);
+    this.inkLines();
     this.rings.show(tokens.length > 0 ? markedTokens(tokens, look.tokens(), grid.size, look.ringScale) : [], tint, zoom);
     this.gmText = text;
     this.gmRise = rise;
@@ -368,14 +364,13 @@ export class DrawnMeasure {
     return this.playersRise.text;
   }
 
-  /** Inks it at `zoom`: a ruler's line, or an area's outline and the dot where it starts where it has a layer for them. */
-  private inkAt(zoom: number): void {
+  /** Inks it at the zoom its ink was begun at: a ruler's line, or an area's outline and the dot where it starts where it has a layer for them. */
+  private inkLines(): void {
     const { drawn, look, inked } = this;
     if (!drawn || !look) return;
     const { measurement, aura, color } = drawn;
     const tint = color ?? look.accent;
     const origin = measurement.points[0];
-    this.ink.begin(zoom);
     if (measurement.shape === 'ruler') drawMeasurement(this.ink, tint, measurement, look.settings.coneAngle);
     else if (this.surfaces.outlines) {
       if (inked) drawMeasureOutline(this.ink, tint, inked.onMap.area.rings);
