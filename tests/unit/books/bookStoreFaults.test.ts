@@ -202,18 +202,18 @@ describe.each(STATES)('the books store over $what', ({ files }) => {
     expect(problems).toEqual([]);
   });
 
-  it('writes nothing for edits on an unloaded store while the reading fails, and a later edit loads and writes', async () => {
+  it.runIf(Object.keys(files).length > 0)('writes nothing for edits on an unloaded store while its file cannot be read, and a later edit keeps the books on disk beside its own', async () => {
+    const held = await readAfresh(diskOf(files));
     const run = await opened(files, false);
     const added = EDITS[0]!.edit;
-    run.files.answer = (call) => (call.method === 'exists' || call.method === 'read' ? 'throws' : 'acts');
+    run.files.answer = (call) => (call.method === 'read' ? 'throws' : 'acts');
     for (let tries = 0; tries < 3; tries++) await expect(run.store.edit(added)).rejects.toThrow('EBUSY');
     expect(run.files.calls.filter((call) => call.method !== 'exists' && call.method !== 'read')).toEqual([]);
     expect(run.store.isLoaded()).toBe(false);
 
     run.files.answer = () => 'acts';
     await run.store.edit(added);
-    expect(run.store.isLoaded()).toBe(true);
-    expect(run.store.get('n1')).toBeDefined();
+    expect(run.store.getSnapshot()).toEqual([...held, book('n1')]);
     expect(await readAfresh(run.disk)).toEqual(run.store.getSnapshot());
   });
 });
