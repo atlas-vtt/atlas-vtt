@@ -144,7 +144,7 @@ export interface AtlasApi {
     readonly setProvider: (provider: BookProvider) => Remove;
     /** Adds the provider's book to the library or changes it, keeping its tags and a name the user gave it. Rejects while no provider is registered. */
     readonly upsert: (book: BookUpsert) => Promise<void>;
-    /** Removes a book from the library; an id that names none is skipped. */
+    /** Removes one of the registered provider's books from the library; an id that names none of its books is skipped. Rejects while no provider is registered. */
     readonly remove: (id: string) => Promise<void>;
     /** The library's books, of every provider, once Atlas has read them: an empty list means the library holds none. */
     readonly list: () => Promise<readonly BookSummary[]>;

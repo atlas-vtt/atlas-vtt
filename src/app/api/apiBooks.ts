@@ -103,9 +103,12 @@ export async function upsertBook(app: App, value: unknown): Promise<void> {
   await takeBook(app, provider, readBook(value));
 }
 
+/** `books.remove`, of the provider registered now: its own books only. */
 export async function removeBook(app: App, id: unknown): Promise<void> {
+  const provider = bookProvider.get();
+  if (!provider) throw new Error('Atlas books.remove: no book provider is registered.');
   if (typeof id !== 'string') return;
-  await BookStore.forApp(app).edit((books) => removeBooks(books, [id]));
+  await BookStore.forApp(app).edit((books) => removeBooks(books, books.get(id)?.provider === provider.id ? [id] : []));
 }
 
 /** `books.list`: the library's books, once their file has been read. */

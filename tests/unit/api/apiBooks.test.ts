@@ -7,6 +7,7 @@ import { BOOKS_FILE, serializeBooks } from '../../../src/app/books/booksFile';
 import type { BookAsset } from '../../../src/app/books/bookTypes';
 import { isLibraryFile } from '../../../src/app/services/library/libraryPaths';
 import { AssetService } from '../../../src/app/services/AssetService';
+import { renameBookTo, setTagsOfBooks } from '../../../src/app/books/libraryBooks';
 import { createInMemoryApp } from '../../mocks/inMemoryVault';
 
 const INDEX = 'atlas-vtt/.atlas-data/assets-metadata.json';
@@ -92,6 +93,28 @@ describe('books.upsert', () => {
       ['b2', collection, 'covers/b2.png'],
     ]);
     expect(reader.collectionChanged).not.toHaveBeenCalled();
+  });
+
+  it('keeps the user\'s name and tags for a book whichever provider hands it in', async () => {
+    const { api, app, collection } = await setup();
+    api.books.setProvider(provider());
+    await api.books.upsert({ id: 'a1', name: 'Guide', collectionId: collection, coverPath: null, pdfPath: null });
+    await renameBookTo(app, 'a1', 'Monster Manual');
+    await setTagsOfBooks(app, [{ id: 'a1', tags: ['Bestiary'] }]);
+    api.books.setProvider(provider({ id: 'other-reader' }));
+    await api.books.upsert({ id: 'a1', name: 'Field Guide', collectionId: collection, coverPath: null, pdfPath: null });
+    expect((await api.books.list()).map((book) => [book.name, book.tags, book.provider])).toEqual([['Monster Manual', ['Bestiary'], 'other-reader']]);
+  });
+
+  it('removes only the registered provider\'s own books, and nothing while none is registered', async () => {
+    const { api, collection } = await setup();
+    const remove = api.books.setProvider(provider());
+    await api.books.upsert({ id: 'a1', name: 'Guide', collectionId: collection, coverPath: null, pdfPath: null });
+    remove();
+    await expect(api.books.remove('a1')).rejects.toThrow('no book provider');
+    api.books.setProvider(provider({ id: 'other-reader' }));
+    await api.books.remove('a1');
+    expect((await api.books.list()).map((book) => book.id)).toEqual(['a1']);
   });
 
   it('removes a book, and skips an id that names none', async () => {
