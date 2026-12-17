@@ -37,6 +37,8 @@ const noteNameOf = (path: string): string => path.slice(path.lastIndexOf('/') + 
 export class TableNoteReader {
   private sources: readonly RandomTableSource[] = [];
   private readonly notes = new Map<string, NoteState>();
+  /** Notes only links reach, read on the first link to them and kept until they change: a roll links one many times. */
+  private readonly unlisted = new Map<string, Promise<NoteState>>();
   private readonly timers = new Map<string, number>();
   /** Item notes linked from rows, followed while their table is listed. */
   private linkedNotes = new Set<string>();
@@ -83,6 +85,7 @@ export class TableNoteReader {
     this.run++;
     for (const timer of this.timers.values()) window.clearTimeout(timer);
     this.timers.clear();
+    this.unlisted.clear();
     for (const ref of this.refs) {
       this.app.vault.offref(ref);
       this.app.metadataCache.offref(ref);
@@ -103,6 +106,7 @@ export class TableNoteReader {
   }
 
   private noteChanged(path: string): void {
+    this.unlisted.delete(path);
     if (this.baseViews.follows(path)) this.baseViews.reload(path);
     if (!this.notes.has(path)) return;
     window.clearTimeout(this.timers.get(path));
@@ -116,6 +120,17 @@ export class TableNoteReader {
     const file = this.app.vault.getFileByPath(path);
     if (!file) return { kind: 'missing' };
     return { kind: 'read', tables: tablesOfNote(await this.app.vault.cachedRead(file), file.basename) };
+  }
+
+  private readUnlisted(path: string): Promise<NoteState> {
+    const kept = this.unlisted.get(path);
+    if (kept) return kept;
+    const reading = this.readNote(path);
+    this.unlisted.set(path, reading);
+    reading.catch(() => {
+      if (this.unlisted.get(path) === reading) this.unlisted.delete(path);
+    });
+    return reading;
   }
 
   private async read(path: string): Promise<void> {
@@ -180,7 +195,7 @@ export class TableNoteReader {
     }
     if (file.extension !== 'md') return null;
     const known = this.notes.get(file.path);
-    const state = known?.kind === 'read' ? known : await this.readNote(file.path);
+    const state = known?.kind === 'read' ? known : await this.readUnlisted(file.path);
     const table = state.kind === 'read' ? linkedTable(state.tables, parts.heading) : null;
     if (!table) return null;
     // A table the collection rolls as Items gives the item of the row that comes up; a generator rolls whole.

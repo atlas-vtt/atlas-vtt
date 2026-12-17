@@ -396,6 +396,8 @@ export class PinRenderer {
     this.pinContainer.visible = !hidden;
     this.nameLayer.view.visible = !hidden;
     const shown = hidden && !this.isPlayerView;
+    // Their sight changed while they are shown: a glide tells of it many times a frame, the pins follow once
+    if (shown && this.players.view.visible) this.schedulePlayersRefresh();
     if (shown === this.players.view.visible) return;
     this.players.setShown(shown);
     if (shown) this.players.refresh();
