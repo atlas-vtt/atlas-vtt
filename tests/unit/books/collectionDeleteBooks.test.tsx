@@ -4,7 +4,8 @@ import { act, cleanup, renderHook, screen, waitFor } from '@testing-library/reac
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { BookProvider } from '../../../src/app/api/apiTypes';
 import { bookProvider } from '../../../src/app/books/bookProvider';
-import { takeBook } from '../../../src/app/books/libraryBooks';
+import { BookStore } from '../../../src/app/books/BookStore';
+import { followCollections, renameBookTo, setTagsOfBooks, takeBook } from '../../../src/app/books/libraryBooks';
 import { useTagsAndCollections } from '../../../src/app/packages/components/asset-manager/hooks/useTagsAndCollections';
 import { AssetService } from '../../../src/app/services/AssetService';
 import { createInMemoryApp } from '../../mocks/inMemoryVault';
@@ -95,4 +96,22 @@ it.each(CASES)('says of %s what the delete does to the vault', async (_, pdfs, c
   expect(trashed).toEqual(expect.arrayContaining(collections.map((id) => `atlas-vtt/collections/${id}`)));
   const removed = vi.mocked(app.vault.adapter.remove).mock.calls.map(([path]) => path);
   expect([...trashed, ...removed].filter((path) => path.endsWith('.pdf'))).toEqual([]);
+});
+
+it('counts, takes out and forgets only the books of the registered provider; another\'s stay, to be placed as any book whose collection went', async () => {
+  const { app, assets } = await library(['outside']);
+  const other = { ...reader(), id: 'scanner' } as BookProvider;
+  await takeBook(app, other, { id: 's1', name: 'Scanned', collectionId: 'Monsters', coverPath: null, pdfPath: null, workedAt: null }, () => true);
+  await renameBookTo(app, 's1', 'My Scan');
+  await setTagsOfBooks(app, [{ id: 's1', tags: ['Bestiary'] }]);
+  const registered = bookProvider.get()!;
+
+  expect(await deleteConfirmed(app, assets, ['Monsters'])).toEqual([ONE, '1 book is forgotten, with what was read from it. Its PDF stays in the vault.']);
+  expect(BookStore.forApp(app).get('b0')).toBeUndefined();
+  expect(vi.mocked(registered.forget).mock.calls).toEqual([['b0']]);
+  expect(other.forget).not.toHaveBeenCalled();
+  expect(BookStore.forApp(app).get('s1')).toMatchObject({ provider: 'scanner', customName: 'My Scan', tags: ['Bestiary'] });
+
+  await followCollections(app);
+  expect(BookStore.forApp(app).get('s1')?.collection).toBe(assets.getDefaultCollectionId());
 });

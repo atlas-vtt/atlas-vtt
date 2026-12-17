@@ -67,17 +67,18 @@ export async function forgetBooks(app: App, ids: readonly string[]): Promise<voi
 }
 
 /**
- * Deletes collections (`deleteCollections`) with the books in them, in this order: the books leave the library, so
- * nothing places them in the default collection once their collection is gone; the collections go; then the books
- * whose collection went stay out, also where their provider handed one in again meanwhile, and the provider forgets
- * each book the library no longer holds; those whose collection stayed (the delete failed) come back as they were. A
- * books file Atlas cannot reach never holds up the delete: its books stay, and are placed in the default collection
- * later, as when no provider is registered.
+ * Deletes collections (`deleteCollections`) with the registered provider's books in them (`booksIn`), in this order:
+ * the books leave the library, so nothing places them in the default collection once their collection is gone; the
+ * collections go; then the books whose collection went stay out, also where their provider handed one in again
+ * meanwhile, and the provider forgets each book the library no longer holds; those whose collection stayed (the delete
+ * failed) come back as they were. A books file Atlas cannot reach never holds up the delete: its books stay, and are
+ * placed in the default collection later, as when no provider is registered.
  */
 export async function deleteCollectionsWithBooks(app: App, collectionIds: readonly string[], deleteCollections: () => Promise<void>): Promise<void> {
-  if (!bookProvider.get()) return deleteCollections();
+  const provider = bookProvider.get();
+  if (!provider) return deleteCollections();
   const store = BookStore.forApp(app);
-  const taken = await store.edit((books) => removeBooks(books, booksIn(books.values(), collectionIds).map((book) => book.id))).catch((error: unknown) => {
+  const taken = await store.edit((books) => removeBooks(books, booksIn(books.values(), collectionIds, provider).map((book) => book.id))).catch((error: unknown) => {
     console.error('[Atlas] The books of the deleted collections could not leave the library', error);
     return [];
   });
@@ -97,8 +98,12 @@ export async function deleteCollectionsWithBooks(app: App, collectionIds: readon
   }
 }
 
-function booksIn(books: Iterable<BookAsset>, collectionIds: readonly string[]): BookAsset[] {
-  return [...books].filter((book) => collectionIds.includes(book.collection));
+/**
+ * The books of `provider` in the collections. Another provider's books stay in the library: the user cannot see them
+ * while it is away, and it could not be told they were forgotten.
+ */
+function booksIn(books: Iterable<BookAsset>, collectionIds: readonly string[], provider: BookProvider): BookAsset[] {
+  return [...books].filter((book) => book.provider === provider.id && collectionIds.includes(book.collection));
 }
 
 /**
@@ -119,10 +124,11 @@ const NO_BOOKS_GOING: BooksGoing = { count: 0, pdfsKept: 0, pdfsTrashed: 0 };
  * file cannot be read, as then the delete leaves them where they are.
  */
 export async function booksGoingWith(app: App, collectionIds: readonly string[]): Promise<BooksGoing> {
-  if (!bookProvider.get()) return NO_BOOKS_GOING;
+  const provider = bookProvider.get();
+  if (!provider) return NO_BOOKS_GOING;
   const store = BookStore.forApp(app);
   if (!(await store.load().then(() => true, () => false))) return NO_BOOKS_GOING;
-  const going = booksIn(store.getSnapshot(), collectionIds);
+  const going = booksIn(store.getSnapshot(), collectionIds, provider);
   const pdfs = going.flatMap(({ pdfPath }) => (pdfPath && app.vault.getFileByPath(pdfPath) ? [pdfPath] : []));
   const pdfsTrashed = pdfs.filter((path) => collectionIds.includes(collectionIdOfPath(path) ?? '')).length;
   return { count: going.length, pdfsKept: pdfs.length - pdfsTrashed, pdfsTrashed };
