@@ -36,7 +36,7 @@ const MAP_TOKEN_READERS = [
   'src/app/clipboard/**/*.{ts,tsx}',
   'src/app/PixiRendererOrchestrator.ts',
   'src/app/react/useMapNavigationHotkeys.ts',
-  'src/app/online/gm/{TokenShare,sceneInputs,gmMarks,dragRulers,MapLayerShare,LiveShare,playerMoves,playerDrags,playerTokenVision}.ts',
+  'src/app/online/gm/{TokenShare,sceneInputs,gmMarks,dragRulers,MapLayerShare,LiveShare,playerMoves,playerDrags,playerTurns,playerTokenVision}.ts',
   'src/app/api/tokenAccess.ts',
 ];
 const LEVEL_OBJECT_READERS = [
