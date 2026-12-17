@@ -1,11 +1,14 @@
 import type { App, Plugin } from 'obsidian';
 import { TemplateLibrary } from '../statblocks/library/TemplateLibrary';
+import { bookSummaries, removeBook, setBookProvider, upsertBook } from './apiBooks';
+import { bookProvider } from '../books/bookProvider';
+import { BookStore } from '../books/BookStore';
 import { closeAssetManagers, openAssetManagerOn, type OpenAssetManager } from './apiAssetManager';
 import { collectionSummaries, createCollectionWithDialog, defaultCollectionId } from './apiCollections';
 import { gameSystemSummaries } from './apiGameSystems';
 import { tokenRing } from './apiTokenRing';
 import { createToken, listTokens, removeTokens, updateToken } from './apiTokens';
-import type { AssetManagerTabId, AtlasApi, CollectionSummary, GameSystemSummary, Remove, SettingMount, TemplateSummary, TokenOverlay } from './apiTypes';
+import type { AssetManagerTabId, AtlasApi, BookSummary, CollectionSummary, GameSystemSummary, Remove, SettingMount, TemplateSummary, TokenOverlay } from './apiTypes';
 import { API_VERSION } from './apiVersion';
 import { appearanceSettings, tokenOverlays } from './extensionPoints';
 import { INERT_SHEET, releaseStatblockSheets, showStatblockSheet } from './statblockSheet';
@@ -89,6 +92,12 @@ export function createAtlasApi(app: App, running: ApiApp, atlasVersion: string, 
       remove: whileRunning(running, () => Promise.resolve(), removeTokens),
       ring: tokenRing,
     }),
+    books: Object.freeze({
+      setProvider: whileRunning(running, (): Remove => nothing, setBookProvider),
+      upsert: whileRunning(running, unloaded, upsertBook),
+      remove: whileRunning(running, () => Promise.resolve(), removeBook),
+      list: whileRunning(running, (): readonly BookSummary[] => [], bookSummaries),
+    }),
     assetManager: Object.freeze({
       open: whileRunning(running, () => undefined, (_app, tab?: AssetManagerTabId) => openAssetManagerOn(hosts.openAssetManager, tab)),
       close: whileRunning(running, () => undefined, closeAssetManagers),
@@ -115,6 +124,8 @@ export function registerAtlasApi(plugin: Plugin & { api?: AtlasApi | undefined }
     releaseMapWatches();
     appearanceSettings.clear();
     tokenOverlays.clear();
+    bookProvider.clear();
+    BookStore.release(app);
     plugin.api = undefined;
     app.workspace.trigger(API_UNLOAD_EVENT, api);
   });

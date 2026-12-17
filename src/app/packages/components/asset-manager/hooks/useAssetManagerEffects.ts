@@ -1,7 +1,7 @@
 import type * as React from 'react';
 import { useEffect } from 'react';
 import type { Tab } from '../types';
-import { tabs } from '../types';
+import { useShownTabs } from './useBooksTab';
 import type { AssetData } from './useAssetData';
 import type { SelectionState } from './useSelectionHandlers';
 import type { AssetCrudActions } from './useAssetCrud';
@@ -56,6 +56,7 @@ export function useAssetManagerEffects({
   data, sel, crud, tags, statblock, setSearch,
 }: EffectDeps): void {
   const isAnySubModalOpen = hasOpenDialog(crud, tags, statblock);
+  const tabs = useShownTabs();
 
   // Separate from the shortcuts below, whose handler is re-registered on most renders
   // and must not pull focus out of the search field while typing.
@@ -111,7 +112,7 @@ export function useAssetManagerEffects({
     };
     doc.addEventListener('keydown', handler);
     return () => doc.removeEventListener('keydown', handler);
-  }, [isOpen, onClose, sel.selectedAssetIds, sel.selectedFolderIds, isAnySubModalOpen, data.app, activeTab, changeTab, setSearch]);
+  }, [isOpen, onClose, sel.selectedAssetIds, sel.selectedFolderIds, isAnySubModalOpen, data.app, activeTab, changeTab, setSearch, tabs]);
 
   useEffect(() => {
     if (!isOpen) return;

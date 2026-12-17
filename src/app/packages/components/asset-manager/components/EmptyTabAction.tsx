@@ -28,6 +28,7 @@ const CREATE_LABEL: Record<CreatableTab, () => string> = {
   tokens: () => t('am.header.createToken'),
   maps: () => t('am.header.addMap'),
   encounters: () => t('am.header.createEncounter'),
+  books: () => t('am.header.importBook'),
 };
 
 /**

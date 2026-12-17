@@ -77,7 +77,7 @@ describe('useAssetData when a collection fails to load', () => {
 
     await waitFor(() => expect(result.current.assetsLoading).toBe(false));
     expect(result.current.assetsFailed).toBe(false);
-    expect(result.current.assetCounts).toEqual({ scenes: 0, maps: 0, encounters: 0, tokens: 0, party: 0 });
+    expect(result.current.assetCounts).toEqual({ scenes: 0, maps: 0, encounters: 0, tokens: 0, party: 0, books: 0 });
   });
 
   it('drops the failure once another collection loads', async () => {

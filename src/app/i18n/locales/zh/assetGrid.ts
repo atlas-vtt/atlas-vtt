@@ -14,9 +14,11 @@ export const assetGrid: Translation = {
   'assetGrid.results.encounters': { other: '{count} 个遭遇' },
   'assetGrid.results.tokens': { other: '{count} 个指示物' },
   'assetGrid.results.party': { other: '{count} 个玩家角色' },
+  'assetGrid.results.books': { other: '{count} 本书' },
   'assetGrid.noResults.scenes': '没有匹配的场景',
   'assetGrid.noResults.maps': '没有匹配的地图',
   'assetGrid.noResults.encounters': '没有匹配的遭遇',
   'assetGrid.noResults.tokens': '没有匹配的指示物',
   'assetGrid.noResults.party': '没有匹配的玩家角色',
+  'assetGrid.noResults.books': '没有匹配的书籍',
 };

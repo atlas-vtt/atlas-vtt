@@ -14,9 +14,11 @@ export const assetGrid: Translation = {
   'assetGrid.results.encounters': { one: '{count} столкновение', few: '{count} столкновения', many: '{count} столкновений', other: '{count} столкновения' },
   'assetGrid.results.tokens': { one: '{count} токен', few: '{count} токена', many: '{count} токенов', other: '{count} токена' },
   'assetGrid.results.party': { one: '{count} персонаж игроков', few: '{count} персонажа игроков', many: '{count} персонажей игроков', other: '{count} персонажа игроков' },
+  'assetGrid.results.books': { one: '{count} книга', few: '{count} книги', many: '{count} книг', other: '{count} книги' },
   'assetGrid.noResults.scenes': 'Нет подходящих сцен',
   'assetGrid.noResults.maps': 'Нет подходящих карт',
   'assetGrid.noResults.encounters': 'Нет подходящих столкновений',
   'assetGrid.noResults.tokens': 'Нет подходящих токенов',
   'assetGrid.noResults.party': 'Нет подходящих персонажей игроков',
+  'assetGrid.noResults.books': 'Нет подходящих книг',
 };

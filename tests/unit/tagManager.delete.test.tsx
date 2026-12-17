@@ -30,6 +30,7 @@ beforeEach(() => {
       tags={{
         tokens: [{ id: 'dragon', name: 'Dragon' }, { id: 'testtag', name: 'testTag' }, { id: 'beast', name: 'Beast' }],
         maps: [{ id: 'forest', name: 'Forest' }],
+        books: [{ id: 'bestiary', name: 'Bestiary' }],
       }}
       initialTab="tokens"
       collections={[{ id: 'default', name: 'Default' }, { id: 'default-2', name: 'Default 2' }]}
@@ -92,8 +93,8 @@ it('renames by id', () => {
   expect(handlers.onUpdateTag).toHaveBeenCalledWith('tokens', 'dragon', 'Wyrm');
 });
 
-it('keeps map tags and token tags on their own tabs, without shortcut hints', () => {
-  expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Map tags', 'Token tags', 'Collections']);
+it('keeps map, token and book tags on their own tabs, without shortcut hints', () => {
+  expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Map tags', 'Token tags', 'Book tags', 'Collections']);
   expect(screen.getByRole('tab', { name: 'Token tags' }).getAttribute('aria-selected')).toBe('true');
   expect(screen.queryByText('Forest')).toBeNull();
 
@@ -103,6 +104,26 @@ it('keeps map tags and token tags on their own tabs, without shortcut hints', ()
   fireEvent.change(search, { target: { value: 'Swamp' } });
   fireEvent.keyDown(search, { key: 'Enter' });
   expect(handlers.onCreateTag).toHaveBeenCalledWith('maps', 'Swamp');
+});
+
+it('creates, renames and deletes book tags on their tab', async () => {
+  fireEvent.click(screen.getByRole('tab', { name: 'Book tags' }));
+  expect(screen.queryByText('Dragon')).toBeNull();
+  const search = screen.getByPlaceholderText('Search or create tags…');
+  fireEvent.change(search, { target: { value: 'Adventure' } });
+  fireEvent.keyDown(search, { key: 'Enter' });
+  expect(handlers.onCreateTag).toHaveBeenCalledWith('books', 'Adventure');
+
+  fireEvent.contextMenu(screen.getByText('Bestiary'));
+  act(() => (menu.entries[0] as Extract<ContextMenuEntry, { type: 'item' }>).onClick());
+  const input = screen.getByDisplayValue('Bestiary');
+  fireEvent.change(input, { target: { value: 'Monsters' } });
+  fireEvent.keyDown(input, { key: 'Enter' });
+  expect(handlers.onUpdateTag).toHaveBeenCalledWith('books', 'bestiary', 'Monsters');
+
+  fireEvent.contextMenu(screen.getByText('Bestiary'));
+  act(() => deleteMenuEntry().onClick());
+  await waitFor(() => expect(handlers.onDeleteTag.mock.calls).toEqual([['books', 'bestiary']]));
 });
 
 it('ignores the old tab and select-all shortcuts', () => {

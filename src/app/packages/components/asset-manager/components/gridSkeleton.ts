@@ -7,10 +7,10 @@ const REACH_PX = 2400;
 const NAME_BAR_WIDTH = 0.5;
 const NAME_BAR_HEIGHT = 0.7;
 
-/** Where a card's art and name lie inside its cell, in px from the cell's top left corner. */
+/** Where a card's art and name lie inside its cell, in px from the cell's top left corner; a book's card has no name. */
 export interface CardLayout {
-  art: { x: number; y: number; size: number; radius: number };
-  name: { y: number; height: number; fontSize: number };
+  art: { x: number; y: number; width: number; height: number; radius: number };
+  name: { y: number; height: number; fontSize: number } | null;
 }
 
 /** A row of the grid that is not mounted, in px from the grid's top left corner. */
@@ -27,24 +27,26 @@ export interface RestRegion {
 export function measureCard(cell: HTMLElement): CardLayout | null {
   const art = cell.querySelector<HTMLElement>('.atlas-asset-card-thumb');
   const name = cell.querySelector<HTMLElement>('.atlas-asset-card-name');
-  if (!art || !name || art.offsetWidth === 0) return null;
-  const nameStyle = getComputedStyle(name);
+  if (!art || art.offsetWidth === 0) return null;
   return {
-    art: { x: art.offsetLeft, y: art.offsetTop, size: art.offsetWidth, radius: parseFloat(getComputedStyle(art).borderTopLeftRadius) || 0 },
-    name: { y: name.offsetTop, height: name.offsetHeight, fontSize: parseFloat(nameStyle.fontSize) || 0 },
+    art: { x: art.offsetLeft, y: art.offsetTop, width: art.offsetWidth, height: art.offsetHeight, radius: parseFloat(getComputedStyle(art).borderTopLeftRadius) || 0 },
+    name: name && { y: name.offsetTop, height: name.offsetHeight, fontSize: parseFloat(getComputedStyle(name).fontSize) || 0 },
   };
 }
 
 export function sameCardLayout(a: CardLayout | null, b: CardLayout | null): boolean {
   if (!a || !b) return a === b;
-  return a.art.x === b.art.x && a.art.y === b.art.y && a.art.size === b.art.size && a.art.radius === b.art.radius
-    && a.name.y === b.name.y && a.name.height === b.name.height && a.name.fontSize === b.name.fontSize;
+  const sameName = !a.name || !b.name ? a.name === b.name
+    : a.name.y === b.name.y && a.name.height === b.name.height && a.name.fontSize === b.name.fontSize;
+  return sameName && a.art.x === b.art.x && a.art.y === b.art.y && a.art.width === b.art.width && a.art.height === b.art.height
+    && a.art.radius === b.art.radius;
 }
 
-/** The art of one card as the tab draws it: a token's circle, an encounter's group of three, a map's picture. */
-function artShapes(type: AnyAsset['type'], { x, y, size, radius }: CardLayout['art']): string {
+/** The art of one card as the tab draws it: a token's circle, an encounter's group of three, a map's picture, a cover. */
+function artShapes(type: AnyAsset['type'], { x, y, width, height, radius }: CardLayout['art']): string {
+  const size = width;
   if (type === 'tokens') return `<circle cx='${x + size / 2}' cy='${y + size / 2}' r='${size / 2}'/>`;
-  if (type !== 'encounters') return `<rect x='${x}' y='${y}' width='${size}' height='${size}' rx='${radius}'/>`;
+  if (type !== 'encounters') return `<rect x='${x}' y='${y}' width='${width}' height='${height}' rx='${radius}'/>`;
   const share = (percent: string | number | undefined): number => (parseFloat(String(percent)) / 100) * size;
   return Array.from({ length: ENCOUNTER_PREVIEW_COUNT }, (_, index) => {
     const place = encounterPreviewStyle(index, ENCOUNTER_PREVIEW_COUNT);
@@ -54,15 +56,19 @@ function artShapes(type: AnyAsset['type'], { x, y, size, radius }: CardLayout['a
   }).join('');
 }
 
+function nameBar(name: CardLayout['name'], cardWidth: number): string {
+  if (!name) return '';
+  const width = cardWidth * NAME_BAR_WIDTH;
+  const height = name.fontSize * NAME_BAR_HEIGHT;
+  return `<rect x='${(cardWidth - width) / 2}' y='${name.y + (name.height - height) / 2}' width='${width}' height='${height}' rx='${height / 2}'/>`;
+}
+
 /**
  * One grid cell as a mask image: the placeholder of a card's art and name where
  * a mounted card has them, tiled over the rows that are not mounted.
  */
 export function cardMask(type: AnyAsset['type'], layout: CardLayout, cardWidth: number, pitchX: number, pitchY: number): string {
-  const barWidth = cardWidth * NAME_BAR_WIDTH;
-  const barHeight = layout.name.fontSize * NAME_BAR_HEIGHT;
-  const bar = `<rect x='${(cardWidth - barWidth) / 2}' y='${layout.name.y + (layout.name.height - barHeight) / 2}' width='${barWidth}' height='${barHeight}' rx='${barHeight / 2}'/>`;
-  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${pitchX}' height='${pitchY}'>${artShapes(type, layout.art)}${bar}</svg>`;
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${pitchX}' height='${pitchY}'>${artShapes(type, layout.art)}${nameBar(layout.name, cardWidth)}</svg>`;
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 }
 

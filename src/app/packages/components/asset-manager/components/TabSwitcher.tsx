@@ -1,7 +1,8 @@
 import React, { useId } from 'react';
 import { ChevronDown, Store } from 'lucide-react';
 import type { Tab } from '../types';
-import { tabs, getTabDisplayName } from '../types';
+import { getTabDisplayName } from '../types';
+import { useShownTabs } from '../hooks/useBooksTab';
 import { HeaderMenu } from './HeaderMenu';
 import { LabelTooltip } from '../../primitives/tooltip';
 import { modShortcut } from '../utils/modShortcut';
@@ -37,6 +38,7 @@ function TabCount({ count, failed }: { count: number | undefined; failed: boolea
  */
 export function TabSwitcher({ activeTab, onTabChange, assetCounts, countsFailed = false, onShowArmarium }: TabSwitcherProps): React.JSX.Element {
   const labelId = useId();
+  const tabs = useShownTabs();
   const armariumShown = activeTab === null;
   const activeName = activeTab ? getTabDisplayName(activeTab) : t('armarium.title');
 

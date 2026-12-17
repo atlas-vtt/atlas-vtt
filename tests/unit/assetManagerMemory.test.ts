@@ -26,6 +26,7 @@ const place: AssetManagerPlace = {
   tagIds: ['tag-outdoor'],
   sortBy: 'date',
   sortOrder: 'desc',
+  bookSort: { sortBy: 'name', sortOrder: 'asc' },
   collapsedSections: { folders: true, assets: false },
 };
 
@@ -53,6 +54,11 @@ describe('AssetManagerMemory', () => {
   it('ignores stored data it does not understand', () => {
     expect(AssetManagerMemory.forApp(vaultStorage('garbage')).getPlace()).toBeNull();
     expect(AssetManagerMemory.forApp(vaultStorage({ place: { ...place, tab: 'spells' } })).getPlace()).toBeNull();
+  });
+
+  it('starts the books latest first in a place kept before they had their own sort', () => {
+    const { bookSort: _, ...older } = place;
+    expect(AssetManagerMemory.forApp(vaultStorage({ place: older })).getPlace()?.bookSort).toEqual({ sortBy: 'date', sortOrder: 'desc' });
   });
 
   it('forgets a place left on All Collections, which older versions offered', () => {
@@ -102,7 +108,9 @@ describe('placeToRestore', () => {
   });
 
   it('opens the map\'s collection on tokens the first time', () => {
-    expect(placeToRestore(null, context())).toMatchObject({ collection: 'witherwild', tab: 'tokens', folderId: null, search: '' });
+    expect(placeToRestore(null, context())).toMatchObject({
+      collection: 'witherwild', tab: 'tokens', folderId: null, search: '', sortBy: 'name', sortOrder: 'asc', bookSort: { sortBy: 'date', sortOrder: 'desc' },
+    });
     expect(placeToRestore(null, context({ mapCollection: null, defaultCollection: 'Homebrew' }))).toMatchObject({ collection: 'Homebrew' });
   });
 });

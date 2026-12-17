@@ -1,0 +1,82 @@
+import type { TFile } from 'obsidian';
+import type { Remove } from './apiTypes';
+
+/** The books part of the plugin API: the provider that reads books, and the books it hands Atlas. */
+
+/**
+ * What a book provider says of a book: one line, shown with the book's name where the pointer rests on its cover, and
+ * how far a reading is (0 to 1) while it runs, a bar along the cover's foot.
+ */
+export interface BookStatus {
+  readonly line: string;
+  readonly progress: number | null;
+}
+
+/** A row a book provider adds to a book's menu in the asset manager. */
+export interface BookMenuItem {
+  readonly title: string;
+  /** A Lucide icon id, as Obsidian's `setIcon` takes it. */
+  readonly icon: string;
+  readonly run: () => void;
+}
+
+/**
+ * The plugin that reads books: Atlas shows its books on the asset manager's Books tab and asks it to open, add and
+ * forget them. Only one provider is registered at a time.
+ */
+export interface BookProvider {
+  /** The plugin's id; books it hands in are recorded as its own. */
+  readonly id: string;
+  /** Opens the book; the asset manager closes first. */
+  open(bookId: string): void;
+  /** Opens the book at a link's place: `subpath` is the link's part after `#`, such as `page=12&rect=72,500,300,540`. */
+  openAt?(bookId: string, subpath: string): void;
+  /** Lets the user choose a PDF to add to the collection (the Books tab's Create and empty state). */
+  add(collectionId: string): void;
+  /** A PDF dropped on the Books tab, to add to the collection. */
+  drop(file: File | TFile, collectionId: string): void;
+  /** The book's status line and reading progress; null for none. */
+  status(bookId: string): BookStatus | null;
+  /** Calls `listener` whenever a status or menu may have changed. */
+  subscribe(listener: () => void): Remove;
+  /** Rows of its own for the book's menu, after Atlas's Open. */
+  menu?(bookId: string): readonly BookMenuItem[];
+  /** The user forgot the book in the asset manager (after confirming); Atlas has removed it from the library. */
+  forget(bookId: string): Promise<void>;
+  /** The book is in another collection now: the user moved it, or its collection was renamed or deleted. */
+  collectionChanged(bookId: string, collectionId: string): void;
+}
+
+/** A book as a provider hands it to `books.upsert`. */
+export interface BookUpsert {
+  /** The PDF's SHA-256. */
+  readonly id: string;
+  /** The provider's name for the book. A name the user gave it in Atlas is shown instead, and an upsert never changes it. */
+  readonly name: string;
+  /**
+   * Where the book goes. Null, or a collection the library does not hold, leaves the book where it is, or puts a new
+   * one in the default collection; for a collection named and not held, `collectionChanged` says where the book is.
+   */
+  readonly collectionId: string | null;
+  /** A vault or adapter path of the cover picture; null while there is none. */
+  readonly coverPath: string | null;
+  readonly pdfPath: string | null;
+  /**
+   * When the user last worked on the book (read, opened, edited or imported from it), in ms since the epoch: the
+   * book's modified date, so a library sorted by date shows it first. Left out, a change the upsert makes stamps it.
+   */
+  readonly workedAt?: number | null;
+}
+
+/** A book of the library as `books.list` names it. */
+export interface BookSummary {
+  readonly id: string;
+  /** The name the library shows: the user's own where they renamed the book in Atlas, else the provider's. */
+  readonly name: string;
+  readonly collectionId: string;
+  readonly tags: readonly string[];
+  readonly coverPath: string | null;
+  readonly pdfPath: string | null;
+  /** The id of the plugin whose book it is. */
+  readonly provider: string;
+}

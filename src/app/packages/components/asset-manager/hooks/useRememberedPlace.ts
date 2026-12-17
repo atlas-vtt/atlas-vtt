@@ -41,8 +41,7 @@ export function useRememberedPlace({ isOpen, initialTab, data, sel, remember, pl
     apply(restored);
     sel.setSelectedFolderId(restored.folderId);
     sel.setSelectedTagIds(restored.tagIds);
-    sel.setSortBy(restored.sortBy);
-    sel.setSortOrder(restored.sortOrder);
+    sel.setSorts({ assets: { sortBy: restored.sortBy, sortOrder: restored.sortOrder }, books: restored.bookSort });
     sel.setSelectedAssetIds([]);
     sel.setSelectedFolderIds([]);
     sel.setSpawnCounts({});
@@ -59,8 +58,9 @@ export function useRememberedPlace({ isOpen, initialTab, data, sel, remember, pl
       mapCollection: openedOver.current,
       folderId: sel.selectedFolderId,
       tagIds: sel.selectedTagIds,
-      sortBy: sel.sortBy,
-      sortOrder: sel.sortOrder,
+      sortBy: sel.sorts.assets.sortBy,
+      sortOrder: sel.sorts.assets.sortOrder,
+      bookSort: sel.sorts.books,
     };
   });
 

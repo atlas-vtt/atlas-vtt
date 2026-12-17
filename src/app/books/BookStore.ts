@@ -1,0 +1,124 @@
+import type { App, DataAdapter } from 'obsidian';
+import { SerialLock } from '../utils/serialLock';
+import { preserveUnreadableMetadata } from '../services/assetMetadataFile';
+import { BOOKS_FILE, BOOKS_TEMPORARY_FILE, parseBooksFile, serializeBooks } from './booksFile';
+import type { BookAsset } from './bookTypes';
+
+/** The books by id, as an edit changes them. */
+export type BookMap = Map<string, BookAsset>;
+
+type BookFiles = Pick<DataAdapter, 'exists' | 'read' | 'write' | 'remove' | 'rename' | 'mkdir' | 'copy'>;
+
+const NO_BOOKS: readonly BookAsset[] = [];
+
+/**
+ * The library's books (`bookTypes.ts`): read from their file once, changed only through `edit`, and written after
+ * every edit that changed them, one write after the other, each with the books as they are when its turn comes.
+ * One per app; released when the plugin unloads.
+ */
+export class BookStore {
+  private static readonly instances = new WeakMap<App, BookStore>();
+
+  static forApp(app: App): BookStore {
+    let store = BookStore.instances.get(app);
+    if (!store) {
+      store = new BookStore(app.vault.adapter);
+      BookStore.instances.set(app, store);
+    }
+    return store;
+  }
+
+  static release(app: App): void {
+    BookStore.instances.get(app)?.listeners.clear();
+    BookStore.instances.delete(app);
+  }
+
+  private books: ReadonlyMap<string, BookAsset> = new Map();
+  private snapshot: readonly BookAsset[] = NO_BOOKS;
+  private loading: Promise<void> | null = null;
+  /** Read from a newer Atlas's file, which this version never writes over. */
+  private readOnly = false;
+  private readonly writes = new SerialLock();
+  private readonly listeners = new Set<() => void>();
+
+  constructor(private readonly files: BookFiles) {}
+
+  readonly subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => { this.listeners.delete(listener); };
+  };
+
+  /** The books as loaded; none until `load` has read the file. A new array after every change. */
+  readonly getSnapshot = (): readonly BookAsset[] => this.snapshot;
+
+  get(id: string): BookAsset | undefined {
+    return this.books.get(id);
+  }
+
+  /** Reads the file once; later calls wait for the same reading. */
+  load(): Promise<void> {
+    this.loading ??= this.read().then((books) => this.set(new Map(books.map((book) => [book.id, book]))));
+    return this.loading;
+  }
+
+  /**
+   * Applies `edit` to a copy of the books once they are loaded, and keeps and writes the copy when it differs.
+   * Resolves with what `edit` returned once the books are written.
+   */
+  async edit<T>(edit: (books: BookMap) => T): Promise<T> {
+    await this.load();
+    const draft: BookMap = new Map(this.books);
+    const result = edit(draft);
+    if (!sameBooks(draft, this.books)) {
+      this.set(draft);
+      await this.save();
+    }
+    return result;
+  }
+
+  /** Resolves once every write queued so far has settled. */
+  idle(): Promise<void> {
+    return this.writes.idle();
+  }
+
+  private set(books: ReadonlyMap<string, BookAsset>): void {
+    this.books = books;
+    this.snapshot = [...books.values()];
+    for (const listener of [...this.listeners]) listener();
+  }
+
+  private async read(): Promise<readonly BookAsset[]> {
+    const { files } = this;
+    // A write stopped between removing the file and renaming its successor left only the successor.
+    const path = (await files.exists(BOOKS_FILE)) ? BOOKS_FILE : (await files.exists(BOOKS_TEMPORARY_FILE)) ? BOOKS_TEMPORARY_FILE : null;
+    if (!path) return NO_BOOKS;
+    try {
+      const read = parseBooksFile(await files.read(path));
+      this.readOnly = read.newer;
+      return read.books;
+    } catch (error) {
+      // Providers hand their books in again; only tags are lost, and the copy keeps them.
+      console.error('[Atlas] The books file could not be read; a copy is kept beside it', error);
+      await preserveUnreadableMetadata(files, path).catch(() => { this.readOnly = true; });
+      return NO_BOOKS;
+    }
+  }
+
+  private save(): Promise<void> {
+    if (this.readOnly) return Promise.resolve();
+    return this.writes.run(async () => {
+      const { files } = this;
+      const folder = BOOKS_FILE.slice(0, BOOKS_FILE.lastIndexOf('/'));
+      if (!(await files.exists(folder))) await files.mkdir(folder);
+      await files.write(BOOKS_TEMPORARY_FILE, serializeBooks(this.books.values()));
+      if (await files.exists(BOOKS_FILE)) await files.remove(BOOKS_FILE);
+      await files.rename(BOOKS_TEMPORARY_FILE, BOOKS_FILE);
+    });
+  }
+}
+
+function sameBooks(a: ReadonlyMap<string, BookAsset>, b: ReadonlyMap<string, BookAsset>): boolean {
+  if (a.size !== b.size) return false;
+  for (const [id, book] of a) if (b.get(id) !== book) return false;
+  return true;
+}

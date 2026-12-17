@@ -18,6 +18,7 @@ import { anchorAtElement, anchorAtPointer, anchorUnder } from '../utils/menuAnch
 import { cardActionHint } from '../utils/cardMainAction';
 import { CardMoreButton } from './CardMoreButton';
 import { SceneMarkers, sceneCardName, useSceneMarks } from './SceneMarkers';
+import { BookPlaceholder, BookProgress, bookCardStyle } from './BookCover';
 import { isCut } from '../../../../react/components/dm-screen/sound/CutTooltip';
 import { t } from '../../../../i18n';
 import { useCoarsePointer } from '../../../../platform/useCoarsePointer';
@@ -41,6 +42,7 @@ export interface AssetCardProps extends AssetCardHandlers {
 const OWN_TOOLTIP = '.atlas-asset-card-checkbox, .atlas-asset-card-tags, .atlas-asset-statblock-indicator, .atlas-asset-animated-indicator, .atlas-asset-spawn-badge, .atlas-asset-scene-marks';
 
 function ArtFallback({ asset }: { asset: AnyAsset }): React.JSX.Element {
+  if (asset.type === 'books') return <BookPlaceholder name={asset.name} />;
   return (
     <div className="atlas-asset-placeholder-icon">
       {asset.type === 'scenes' ? <MapIcon size={28} /> : asset.name.charAt(0).toUpperCase()}
@@ -94,6 +96,7 @@ function cardStatus(asset: AnyAsset, spawnCount: number, statblockMissing: boole
   if (asset.type === 'encounters') parts.push(t('assetGrid.tokenCount', { count: asset.tokens.length }));
   if (statblockMissing) parts.push(t('assetGrid.statblockMissing'));
   if (asset.type === 'maps' && asset.animated) parts.push(t('am.card.animated'));
+  if (asset.type === 'books' && asset.status?.line) parts.push(asset.status.line);
   if (spawnCount > 1) parts.push(t('am.card.spawn', { count: spawnCount }));
   return parts.join(', ');
 }
@@ -121,6 +124,9 @@ export const AssetCard = memo(function AssetCard({
   // A finger types no count over a card: the selected token's counter stands ready at one, and its Go spawns.
   const stepperForFinger = useCoarsePointer() && isSelected && asset.type === 'tokens';
   const markedName = sceneCardName(asset.name, sceneMarks);
+  // A book's card is its cover alone: its name is the option's label and the tooltip's first line.
+  const coverOnly = asset.type === 'books';
+  const label = markedName ?? (coverOnly ? asset.name : null);
   // A window choosing a map: the card is the choice, and nothing else on it (selection, tags, menu, dragging) is offered.
   const pick = useMapPick();
   const choose = pick && asset.type === 'maps' ? (): void => pick.onPick(asset.mapFilePath) : null;
@@ -191,6 +197,7 @@ export const AssetCard = memo(function AssetCard({
             className={`atlas-asset-card ${isSelected ? 'atlas-selected' : ''} ${isDragging ? 'atlas-dragging' : ''}`}
             data-type={asset.type}
             data-asset-id={asset.id}
+            style={asset.type === 'books' ? bookCardStyle(asset) : undefined}
             onClick={(event) => (choose ? choose() : onSelect(asset.id, event))}
             onDoubleClick={handleDoubleClick}
             onContextMenu={(event) => {
@@ -201,7 +208,7 @@ export const AssetCard = memo(function AssetCard({
             role="option"
             tabIndex={tabbable ? 0 : -1}
             aria-selected={isSelected}
-            {...(markedName ? { 'aria-label': markedName } : { 'aria-labelledby': nameId })}
+            {...(label ? { 'aria-label': label } : { 'aria-labelledby': nameId })}
             {...(status && { 'aria-describedby': statusId })}
             {...(position !== undefined && { 'aria-posinset': position })}
             {...(setSize !== undefined && { 'aria-setsize': setSize })}
@@ -213,6 +220,7 @@ export const AssetCard = memo(function AssetCard({
           >
             <div className="atlas-asset-card-thumb" aria-hidden="true">
               <Artwork asset={asset} />
+              {asset.type === 'books' && <BookProgress book={asset} />}
 
               {!pick && (
                 <span className="atlas-asset-card-checkbox" onClick={(event) => { event.stopPropagation(); onSelect(asset.id, event, true); }}>
@@ -259,15 +267,18 @@ export const AssetCard = memo(function AssetCard({
               )}
             </div>
             {/* A scene's marks stand on their own line under its name, never on the art (decisions #44, #51). */}
-            <span className="atlas-asset-card-caption">
-              <span ref={nameRef} id={nameId} className="atlas-asset-card-name">{asset.name}</span>
-              {asset.type === 'scenes' && <SceneMarkers marks={sceneMarks} />}
-            </span>
+            {!coverOnly && (
+              <span className="atlas-asset-card-caption">
+                <span ref={nameRef} id={nameId} className="atlas-asset-card-name">{asset.name}</span>
+                {asset.type === 'scenes' && <SceneMarkers marks={sceneMarks} />}
+              </span>
+            )}
             {status && <span id={statusId} hidden>{status}</span>}
           </div>
         </TooltipTrigger>
         <TooltipContent className="atlas-asset-card-tooltip" side="top" sideOffset={10}>
-          {nameCut && <span className="atlas-asset-card-tooltip__name">{asset.name}</span>}
+          {(nameCut || coverOnly) && <span className="atlas-asset-card-tooltip__name">{asset.name}</span>}
+          {asset.type === 'books' && asset.status?.line && <span className="atlas-asset-card-tooltip__status">{asset.status.line}</span>}
           <span className="tooltip-inner">
             <span className="atlas-asset-card-tooltip__hint">{pick ? t('am.pick.choose') : cardActionHint(asset.type)}</span>
             <kbd className="tooltip-kbd">Enter</kbd>

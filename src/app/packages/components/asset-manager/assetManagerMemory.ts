@@ -1,5 +1,6 @@
 import type { App } from 'obsidian';
-import { sortOptions, tabs, type SortOption, type SortOrder, type Tab } from './types';
+import { sortOptions, tabs, type SortChoice, type SortOption, type SortOrder, type Tab } from './types';
+import { FRESH_SORTS } from './utils/assetSort';
 import { isRecord } from '../../../utils/guards';
 
 const STORAGE_KEY = 'atlas-vtt:asset-manager';
@@ -18,8 +19,10 @@ export interface AssetManagerPlace {
   folderId: string | null;
   search: string;
   tagIds: string[];
+  /** The sort the asset tabs share. */
   sortBy: SortOption;
   sortOrder: SortOrder;
+  bookSort: SortChoice;
   collapsedSections: { folders: boolean; assets: boolean };
 }
 
@@ -32,6 +35,12 @@ const isString = (value: unknown): value is string => typeof value === 'string';
 const isNullableString = (value: unknown): value is string | null => value === null || isString(value);
 const isTab = (value: unknown): value is Tab => tabs.some((tab) => tab === value);
 const isSortOption = (value: unknown): value is SortOption => sortOptions.some((option) => option === value);
+const isSortOrder = (value: unknown): value is SortOrder => value === 'asc' || value === 'desc';
+
+/** The Books tab's sort; a place kept before books had their own starts them latest first. */
+function readBookSort(value: unknown): SortChoice {
+  return isRecord(value) && isSortOption(value.sortBy) && isSortOrder(value.sortOrder) ? { sortBy: value.sortBy, sortOrder: value.sortOrder } : FRESH_SORTS.books;
+}
 
 /** Trust boundary: local storage may hold data from another Atlas version, or nothing. */
 function readPlace(value: unknown): AssetManagerPlace | null {
@@ -41,10 +50,10 @@ function readPlace(value: unknown): AssetManagerPlace | null {
   if (!isTab(tab) || !isString(search)) return null;
   if (!Array.isArray(tagIds) || !tagIds.every(isString)) return null;
   if (!isSortOption(sortBy)) return null;
-  if (sortOrder !== 'asc' && sortOrder !== 'desc') return null;
+  if (!isSortOrder(sortOrder)) return null;
   if (!isRecord(collapsedSections)) return null;
   return {
-    mapCollection, collection, tab, folderId, search, tagIds, sortBy, sortOrder,
+    mapCollection, collection, tab, folderId, search, tagIds, sortBy, sortOrder, bookSort: readBookSort(value.bookSort),
     collapsedSections: { folders: collapsedSections.folders === true, assets: collapsedSections.assets === true },
   };
 }
@@ -128,7 +137,7 @@ export interface RestoreContext {
 
 const FRESH_PLACE: Omit<RestoredPlace, 'collection'> = {
   tab: 'tokens', folderId: null, search: '', tagIds: [],
-  sortBy: 'name', sortOrder: 'asc', collapsedSections: { folders: false, assets: false },
+  ...FRESH_SORTS.assets, bookSort: FRESH_SORTS.books, collapsedSections: { folders: false, assets: false },
 };
 
 /**
@@ -154,6 +163,7 @@ export function placeToRestore(saved: AssetManagerPlace | null, context: Restore
     tagIds: samePlace ? saved.tagIds : [],
     sortBy: saved.sortBy,
     sortOrder: saved.sortOrder,
+    bookSort: saved.bookSort,
     collapsedSections: saved.collapsedSections,
   };
 }

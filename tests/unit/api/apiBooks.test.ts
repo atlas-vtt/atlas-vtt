@@ -1,0 +1,133 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createAtlasApi } from '../../../src/app/api/atlasApi';
+import type { AtlasApi, BookProvider } from '../../../src/app/api/apiTypes';
+import { bookProvider } from '../../../src/app/books/bookProvider';
+import { BOOKS_FILE } from '../../../src/app/books/booksFile';
+import { isLibraryFile } from '../../../src/app/services/library/libraryPaths';
+import { AssetService } from '../../../src/app/services/AssetService';
+import { createInMemoryApp } from '../../mocks/inMemoryVault';
+
+const INDEX = 'atlas-vtt/.atlas-data/assets-metadata.json';
+
+function provider(fields: Partial<BookProvider> = {}): BookProvider & { [K in 'collectionChanged' | 'forget']: ReturnType<typeof vi.fn> } {
+  return {
+    id: 'reader',
+    open: vi.fn(), add: vi.fn(), drop: vi.fn(),
+    status: vi.fn(() => null),
+    subscribe: vi.fn(() => () => undefined),
+    forget: vi.fn(async () => undefined),
+    collectionChanged: vi.fn(),
+    ...fields,
+  } as never;
+}
+
+async function setup(): Promise<{ api: AtlasApi; files: Map<string, string>; collection: string; open: ReturnType<typeof vi.fn>; app: ReturnType<typeof createInMemoryApp>['app'] }> {
+  const { app, files } = createInMemoryApp();
+  const assets = AssetService.getInstance(app);
+  await assets.initialize();
+  const collection = (await assets.createCollection('Bestiary')).id;
+  const open = vi.fn();
+  return { api: createAtlasApi(app, () => app, '1.0.0', { openAssetManager: open, openStartPage: () => Promise.resolve(null) }), files, collection, open, app };
+}
+
+beforeEach(() => Reflect.set(AssetService, 'instance', null));
+afterEach(() => bookProvider.clear());
+
+describe('books.setProvider', () => {
+  it('registers a provider until it takes itself back, and ignores what is no provider', async () => {
+    const { api } = await setup();
+    expect(api.books.setProvider({ id: 'reader' } as never)()).toBeUndefined();
+    expect(bookProvider.get()).toBeNull();
+    const remove = api.books.setProvider(provider());
+    expect(bookProvider.get()?.id).toBe('reader');
+    remove();
+    expect(bookProvider.get()).toBeNull();
+  });
+});
+
+describe('books.upsert', () => {
+  it('rejects while no provider is registered, and input that is no book', async () => {
+    const { api, collection } = await setup();
+    await expect(api.books.upsert({ id: 'a1', name: 'Guide', collectionId: collection, coverPath: null, pdfPath: null })).rejects.toThrow('no book provider');
+    api.books.setProvider(provider());
+    await expect(api.books.upsert({ id: '', name: 'Guide', collectionId: collection, coverPath: null, pdfPath: null })).rejects.toThrow('no id');
+  });
+
+  it('puts the provider\'s book into the collection it names, listed with what it said', async () => {
+    const { api, collection } = await setup();
+    const reader = provider();
+    api.books.setProvider(reader);
+    await api.books.upsert({ id: 'a1', name: ' Field Guide ', collectionId: collection, coverPath: 'covers/a1.png', pdfPath: 'Books/Field Guide.pdf' });
+    expect(api.books.list()).toEqual([{ id: 'a1', name: 'Field Guide', collectionId: collection, tags: [], coverPath: 'covers/a1.png', pdfPath: 'Books/Field Guide.pdf', provider: 'reader' }]);
+    expect(reader.collectionChanged).not.toHaveBeenCalled();
+    expect(Object.isFrozen(api.books.list()[0])).toBe(true);
+  });
+
+  it('answers a collection the library does not hold with the one the book went to', async () => {
+    const { api, app } = await setup();
+    const reader = provider();
+    api.books.setProvider(reader);
+    await api.books.upsert({ id: 'a1', name: 'Guide', collectionId: 'Gone', coverPath: null, pdfPath: null });
+    const defaultId = AssetService.getInstance(app).getDefaultCollectionId();
+    expect(api.books.list()[0]?.collectionId).toBe(defaultId);
+    expect(reader.collectionChanged).toHaveBeenCalledWith('a1', defaultId);
+  });
+
+  it('keeps a book where it is when the provider names no collection, and puts a new one in the default collection', async () => {
+    const { api, app, collection } = await setup();
+    const reader = provider();
+    api.books.setProvider(reader);
+    await api.books.upsert({ id: 'a1', name: 'Guide', collectionId: null, coverPath: null, pdfPath: null });
+    await api.books.upsert({ id: 'b2', name: 'Atlas', collectionId: collection, coverPath: null, pdfPath: null });
+    await api.books.upsert({ id: 'b2', name: 'Atlas', collectionId: null, coverPath: 'covers/b2.png', pdfPath: null });
+    expect(api.books.list().map((book) => [book.id, book.collectionId, book.coverPath])).toEqual([
+      ['a1', AssetService.getInstance(app).getDefaultCollectionId(), null],
+      ['b2', collection, 'covers/b2.png'],
+    ]);
+    expect(reader.collectionChanged).not.toHaveBeenCalled();
+  });
+
+  it('removes a book, and skips an id that names none', async () => {
+    const { api, collection } = await setup();
+    api.books.setProvider(provider());
+    await api.books.upsert({ id: 'a1', name: 'Guide', collectionId: collection, coverPath: null, pdfPath: null });
+    await api.books.remove('nothing');
+    await api.books.remove('a1');
+    expect(api.books.list()).toEqual([]);
+  });
+});
+
+describe('where books are kept, for older Atlas versions', () => {
+  it('keeps them out of the asset index and every library file, in a hidden file no older Atlas reads', async () => {
+    const { api, files, collection, app } = await setup();
+    api.books.setProvider(provider());
+    await api.books.upsert({ id: 'a1', name: 'Guide', collectionId: collection, coverPath: null, pdfPath: 'Books/Guide.pdf' });
+    await AssetService.getInstance(app).refreshMetadata();
+
+    const index = JSON.parse(files.get(INDEX)!) as { assets: Record<string, { type: string }> };
+    expect(Object.values(index.assets).map((asset) => asset.type)).not.toContain('book');
+    expect([...files.keys()].filter((path) => path.startsWith('atlas-vtt/collections/') && files.get(path)?.includes('a1'))).toEqual([]);
+    expect(isLibraryFile(BOOKS_FILE)).toBe(false);
+    expect(app.vault.getFiles().map((file) => file.path)).not.toContain(BOOKS_FILE);
+    expect(JSON.parse(files.get(BOOKS_FILE)!).books.map((book: { id: string }) => book.id)).toEqual(['a1']);
+  });
+});
+
+describe('assetManager.open', () => {
+  it('opens the asset manager on a tab it knows, else where it was left', async () => {
+    const { api, open } = await setup();
+    api.assetManager.open('books');
+    api.assetManager.open('nowhere' as never);
+    api.assetManager.open();
+    expect(open.mock.calls).toEqual([['books'], [undefined], [undefined]]);
+  });
+});
+
+it('does nothing with books once Atlas unloaded', async () => {
+  const api = createAtlasApi({} as never, () => null, '1.0.0');
+  expect(api.books.setProvider(provider())()).toBeUndefined();
+  expect(bookProvider.get()).toBeNull();
+  expect(api.books.list()).toEqual([]);
+  await expect(api.books.upsert({ id: 'a', name: 'n', collectionId: 'c', coverPath: null, pdfPath: null })).rejects.toThrow('unloaded');
+});

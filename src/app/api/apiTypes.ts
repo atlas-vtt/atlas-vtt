@@ -1,8 +1,10 @@
 import type { CollectionSummary, CreatedToken, GameSystemSummary, LibraryTokenSummary, NewToken, TokenChange, TokenRing } from './apiLibraryTypes';
 import type { SheetHandle, StatblockSheetProps, TemplateSummary } from './apiSheetTypes';
+import type { BookProvider, BookSummary, BookUpsert } from './apiBookTypes';
 
 export type * from './apiLibraryTypes';
 export type * from './apiSheetTypes';
+export type * from './apiBookTypes';
 
 export interface ApiVersion {
   readonly major: number;
@@ -16,7 +18,7 @@ export type Remove = () => void;
 export type SettingMount = (el: HTMLElement) => (() => void) | void;
 
 /** A tab of the asset manager that `assetManager.open` can open on. */
-export type AssetManagerTabId = 'scenes' | 'maps' | 'encounters' | 'tokens' | 'party';
+export type AssetManagerTabId = 'scenes' | 'maps' | 'encounters' | 'tokens' | 'party' | 'books';
 
 /** The layer over one Atlas view where plugins put panels of their own. */
 export interface ViewOverlayHost {
@@ -132,8 +134,18 @@ export interface AtlasApi {
     /** Where a token's ring lies over the picture it is made from, so a plugin can frame art to show whole inside it. */
     readonly ring: () => TokenRing;
   };
+  readonly books: {
+    /** Registers the plugin that reads books; the Books tab shows while one is registered. */
+    readonly setProvider: (provider: BookProvider) => Remove;
+    /** Adds the provider's book to the library or changes it, keeping its tags and a name the user gave it. Rejects while no provider is registered. */
+    readonly upsert: (book: BookUpsert) => Promise<void>;
+    /** Removes a book from the library; an id that names none is skipped. */
+    readonly remove: (id: string) => Promise<void>;
+    /** The library's books, of every provider; none until Atlas has read them (after its first `upsert`). */
+    readonly list: () => readonly BookSummary[];
+  };
   readonly assetManager: {
-    /** Opens the asset manager over the window on `tab`, or where it was left. */
+    /** Opens the asset manager over the window on `tab`, or where it was left; Books only while a provider is registered. */
     readonly open: (tab?: AssetManagerTabId) => void;
     /** Closes the asset manager where it is open. */
     readonly close: () => void;

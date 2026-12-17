@@ -1,5 +1,5 @@
 import React from 'react';
-import { Map as MapIcon } from 'lucide-react';
+import { Book, Map as MapIcon } from 'lucide-react';
 import { CollectionGlyph } from './collectionGlyph';
 import { TokenIcon } from '../../../../react/components/TokenIcon';
 import type { TagGroup } from '../../../../services/tagGroups';
@@ -10,6 +10,7 @@ export type TagManagerTab = TagGroup | 'collections';
 const TABS: readonly { id: TagManagerTab; label: string; icon: React.ReactElement }[] = [
   { id: 'maps', label: t('am.manage.mapTags'), icon: <MapIcon /> },
   { id: 'tokens', label: t('am.manage.characterTags'), icon: <TokenIcon /> },
+  { id: 'books', label: t('am.manage.bookTags'), icon: <Book /> },
   { id: 'collections', label: t('am.manage.collections'), icon: <CollectionGlyph /> },
 ];
 
@@ -18,7 +19,7 @@ interface TagManagerTabsProps {
   onSelect: (tab: TagManagerTab) => void;
 }
 
-/** Map tags, token tags and collections: the lists Manage Tags & Collections edits. */
+/** Map, token and book tags and collections: the lists Manage Tags & Collections edits. */
 export function TagManagerTabs({ activeTab, onSelect }: TagManagerTabsProps): React.JSX.Element {
   return (
     <div className="atlas-tag-manager-tabs">

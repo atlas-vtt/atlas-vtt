@@ -1,8 +1,16 @@
 import type * as React from 'react';
 import { useLayoutEffect, useState } from 'react';
+import type { AnyAsset } from '../types';
 
 /** The narrowest an asset card gets; the grid fits as many columns as this allows. */
 const CARD_MIN_WIDTH = 132;
+/** A book's card is its cover alone, so it gets about a fifth more room (the skeleton grid's `_skeletons.scss` too). */
+const BOOK_CARD_MIN_WIDTH = 160;
+
+/** The narrowest a card of `type` gets in the asset grid. */
+export function cardMinWidth(type: AnyAsset['type'] | undefined): number {
+  return type === 'books' ? BOOK_CARD_MIN_WIDTH : CARD_MIN_WIDTH;
+}
 
 export interface GridMetrics {
   columns: number;

@@ -17,6 +17,7 @@ import { useOptionalAtlasStore } from '../../../../react/ViewStoreContext';
 import { runInBackground } from '../../../../utils/backgroundTask';
 import { PANEL_ENTER_MS } from '../../../../utils/motion';
 import type { AtlasView } from '../../../../atlas-view';
+import { useBookCards } from './useBookCards';
 
 export interface AssetData {
   /** The tab's folders; on the Characters tab without those only player characters fill. */
@@ -73,7 +74,7 @@ function samePlace(a: LoadedPlace | null, b: LoadedPlace): boolean {
 }
 
 const NO_ASSETS: AnyAsset[] = [];
-const NO_TAGS: TagsByGroup = { tokens: [], maps: [] };
+const NO_TAGS: TagsByGroup = { tokens: [], maps: [], books: [] };
 
 export function useAssetData(
   activeTab: Tab,
@@ -94,7 +95,7 @@ export function useAssetData(
   const [initAttempt, setInitAttempt] = useState(0);
   const latestLoad = useRef(0);
   const latestTagsLoad = useRef(0);
-  const [tagsByGroup, setTagsByGroup] = useState<TagsByGroup>({ tokens: [], maps: [] });
+  const [tagsByGroup, setTagsByGroup] = useState<TagsByGroup>(NO_TAGS);
   const [tagsCollection, setTagsCollection] = useState<string | null>(null);
   const availableTags = tagsByGroup[tagGroupOfTab(activeTab)];
   const [collections, setCollections] = useState<CollectionOption[]>([]);
@@ -132,7 +133,8 @@ export function useAssetData(
       thumbnails?.ensureThumbnails([...allTokens, ...byTab.maps]);
       const previewSources = tokenPreviewSources(allTokens);
       const tabBase = tabFolderPath(selectedCollection, activeTab);
-      const tabAssets: TabServiceAsset[] = byTab[activeTab];
+      // Books are no assets of the index: their cards come from the library's books (`useBookCards`).
+      const tabAssets: TabServiceAsset[] = activeTab === 'books' ? [] : byTab[activeTab];
       const thumbnailOf = thumbnails ? (asset: ThumbnailAsset): ThumbnailState => thumbnails.stateOf(asset) : undefined;
       const folderBase = tabHasFolders(activeTab) ? tabBase : null;
       const formatted = tabAssets.map((a) => formatServiceAsset(a, folderBase, app, previewSources, thumbnailOf));
@@ -144,6 +146,7 @@ export function useAssetData(
         encounters: byTab.encounters.length,
         tokens: byTab.tokens.length,
         party: byTab.party.length,
+        books: 0,
       };
       // The cards a load brings are rendered as a transition, in slices between frames: rendered at once, a
       // collection's cards took one task of 50 to 60 ms and the window dropped the frames of its crossfade.
@@ -188,7 +191,7 @@ export function useAssetData(
     try {
       const load = async (group: TagGroup): Promise<Tag[]> =>
         (await assetService.getCollectionTags(selectedCollection, group)).map((t) => ({ id: t.id, name: t.name }));
-      const loaded = { tokens: await load('tokens'), maps: await load('maps') };
+      const loaded = { tokens: await load('tokens'), maps: await load('maps'), books: await load('books') };
       if (request !== latestTagsLoad.current) return;
       // Every refresh reloads them, and filters and menus follow the list: keep it while nothing changed.
       setTagsByGroup((previous) => (sameTags(previous, loaded) ? previous : loaded));
@@ -273,15 +276,18 @@ export function useAssetData(
     void loadAssetsForActiveTab();
   }, [assetService, activeTab, app, selectedCollection, loadAssetsForActiveTab, loadFoldersForActiveTab]);
 
+  const books = useBookCards(app, selectedCollection, collections);
   const place: LoadedPlace = { tab: activeTab, collection: selectedCollection };
-  const assetsLoading = !isUnavailable && !samePlace(loadedPlace, place);
+  const assetsLoading = !isUnavailable && (!samePlace(loadedPlace, place) || (activeTab === 'books' && !books.loaded));
   const assetsFailed = isUnavailable || (!assetsLoading && samePlace(failedPlace, place));
   // Counts are loaded with the assets and cover every tab, so a tab switch keeps them.
-  const assetCounts = loadedPlace?.collection === selectedCollection ? counts : null;
+  const loadedCounts = loadedPlace?.collection === selectedCollection ? counts : null;
+  const assetCounts = useMemo(() => (loadedCounts ? { ...loadedCounts, books: books.cards.length } : null), [loadedCounts, books.cards.length]);
+  const shownAssets = activeTab === 'books' ? books.cards : assets;
   const tagsLoading = !isUnavailable && tagsSelection !== selectedCollection;
   const shownFolders = useMemo(
-    () => withoutPartyOnlyFolders(folders, assets, new Set(partyFolderKey ? partyFolderKey.split('\n') : [])),
-    [folders, assets, partyFolderKey],
+    () => withoutPartyOnlyFolders(folders, shownAssets, new Set(partyFolderKey ? partyFolderKey.split('\n') : [])),
+    [folders, shownAssets, partyFolderKey],
   );
   const shownFolderOf = useCallback(
     (folderId: string | null): string | null => nearestShownFolder(folderId, folders, shownFolders),
@@ -303,7 +309,7 @@ export function useAssetData(
   }, [isUnavailable, loadFoldersForActiveTab, loadAssetsForActiveTab, reloadGlobalTags]);
 
   return {
-    folders: shownFolders, shownFolderOf, assets, assetsLoading, assetsFailed, availableTags, tagsByGroup, tagsCollection, tagsLoading, collections, assetCounts, assetService,
+    folders: shownFolders, shownFolderOf, assets: shownAssets, assetsLoading, assetsFailed, availableTags, tagsByGroup, tagsCollection, tagsLoading, collections, assetCounts, assetService,
     setFolders, setAssets,
     loadFoldersForActiveTab, loadAssetsForActiveTab, reloadGlobalTags, reloadCollections, retryLoad,
     app, view, mapPath,

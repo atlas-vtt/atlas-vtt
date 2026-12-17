@@ -6,10 +6,12 @@ import { ATLAS_NATIVE_MODAL_CLASSES } from '../../../ui/nativeModal';
 import { t } from '../../../i18n';
 import { createAtlasButton } from '../../../ui/atlasButton';
 import type { MapPick } from './mapPick';
+import type { BookStatus } from '../../../api/apiTypes';
+import type { CoverShape } from './utils/coverFormats';
 
 // ─── Tab / View Constants ───────────────────────────────────────────
 
-export const tabs = ['scenes', 'maps', 'encounters', 'tokens', 'party'] as const;
+export const tabs = ['scenes', 'maps', 'encounters', 'tokens', 'party', 'books'] as const;
 export type Tab = (typeof tabs)[number];
 
 const tabDisplayNames: Record<Tab, string> = {
@@ -18,6 +20,7 @@ const tabDisplayNames: Record<Tab, string> = {
   encounters: t('am.tab.encounters'),
   tokens: t('am.tab.tokens'),
   party: t('am.tab.party'),
+  books: t('am.tab.books'),
 };
 
 export const getTabDisplayName = (tab: Tab): string => tabDisplayNames[tab];
@@ -25,6 +28,18 @@ export const getTabDisplayName = (tab: Tab): string => tabDisplayNames[tab];
 export const sortOptions = ['name', 'date', 'type', 'rating'] as const;
 export type SortOption = (typeof sortOptions)[number];
 export type SortOrder = 'asc' | 'desc';
+
+/** A sort the user chose: what orders the assets, and which way. */
+export interface SortChoice {
+  readonly sortBy: SortOption;
+  readonly sortOrder: SortOrder;
+}
+
+/** The sorts the manager keeps: one the asset tabs share, and the Books tab's own. */
+export interface TabSorts {
+  readonly assets: SortChoice;
+  readonly books: SortChoice;
+}
 
 // ─── Asset Types ────────────────────────────────────────────────────
 //
@@ -91,7 +106,21 @@ export interface EncounterAsset extends Asset {
   difficulty?: StoredEncounterAsset['difficulty'];
 }
 
-export type AnyAsset = TokenAsset | MapAsset | SceneAsset | EncounterAsset;
+/** A PDF book another plugin reads (`books/bookTypes.ts`); `thumbnailUrl` is its cover. */
+export interface BookAsset extends Asset {
+  type: 'books';
+  /** What the book's provider says of it, with how far a reading is; null where it says nothing. */
+  status: BookStatus | null;
+  /** The shape its cover is shown in (`coverFormats.ts`). */
+  cover: CoverShape;
+  /**
+   * The height of the tallest cover among the collection's books, as a share of a cover's width: every book card
+   * stands in a cell this tall, its cover at the foot, so the grid's rows keep one height.
+   */
+  shelf: number;
+}
+
+export type AnyAsset = TokenAsset | MapAsset | SceneAsset | EncounterAsset | BookAsset;
 
 // ─── Folder ─────────────────────────────────────────────────────────
 
@@ -134,6 +163,8 @@ export interface InputModalState {
   defaultValue?: string;
   onConfirm: (value: string) => void;
   validation?: (value: string) => string | null;
+  /** Confirms an empty value too (`InputModal`). */
+  allowEmpty?: boolean;
 }
 
 // ─── Component Props ────────────────────────────────────────────────
