@@ -1,3 +1,7 @@
+## Atlas Online
+
+- Players can turn their own tokens, so a token with a vision cone looks where they want: hold Shift and drag the token with the mouse, or use the two turn keys in the token's sheet on a phone or tablet and on the remote. While you have paused play, or while a token waits for its turn, it cannot be turned.
+
 ## Fixed
 
 - A fogged world map, and every fogged place its pins lead into, shows in the players' Map section under its fog as at the table, and lit places as each player sees them there, instead of being left out or saying that no world map was chosen.
