@@ -1,6 +1,7 @@
 import type { PlayerDrag, PlayerMove, PlayerTurn } from '../../../../src/app/online/protocol/index.ts';
 import { describe, expect, it } from 'vitest';
 import { holdTokens } from '../../../../src/app/lighting/sightOnDrop';
+import { beginHistoryTransaction, endHistoryTransaction } from '../../../../src/app/stores/history';
 import { MOVE_BURST } from '../../../../src/app/online/gm/moveCheck.ts';
 import { ALIAS, ANA, BEN, SCENE, STORE_FACTORY, table as realTable, type StoreFactory } from './realStore.ts';
 
@@ -70,6 +71,31 @@ describe('a player\'s turn of their token on the real Atlas store', () => {
     moves.receive(ANA, drop);
     turns.receive(ANA, turn(90));
     expect(store.getState().objects.tokens.ogre?.rotation).toBe(90);
+  });
+
+  it('refuses while another player drags another token, so the turn neither joins that drag\'s undo step nor goes with a drag put back', () => {
+    const { store, history, moves, turns, sent } = table();
+    const drag: PlayerDrag = { t: 'drag', scene: SCENE, id: ALIAS.bear, x: 400, y: 300 };
+    moves.drag(BEN, drag);
+    turns.receive(ANA, turn(90));
+    expect(store.getState().objects.tokens.ogre?.rotation).toBeUndefined();
+    expect(sent).toEqual([{ body: refused(), to: ANA }]);
+    moves.dragCancel(BEN, { t: 'drag-cancel', scene: SCENE, id: ALIAS.bear });
+    expect(history.getState().pastStates).toHaveLength(0);
+    turns.receive(ANA, turn(90));
+    expect(store.getState().objects.tokens.ogre?.rotation).toBe(90);
+    expect(history.getState().pastStates).toHaveLength(1);
+  });
+
+  it('refuses while the GM has an undo step open, as while the GM turns tokens the selection holds', () => {
+    const { store, history, turns, sent } = table();
+    beginHistoryTransaction(store);
+    store.getState().updateTokens([{ id: 'bear', changes: { rotation: 45 } }]);
+    turns.receive(ANA, turn(90));
+    endHistoryTransaction(store);
+    expect(store.getState().objects.tokens.ogre?.rotation).toBeUndefined();
+    expect(history.getState().pastStates).toHaveLength(1);
+    expect(sent).toEqual([{ body: refused(), to: ANA }]);
   });
 
   it('keeps a rate of its own per player: a burst, then refused without a reason; the moves\' rate is apart', () => {

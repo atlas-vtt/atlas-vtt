@@ -123,7 +123,7 @@ export class FloorShare {
       turnMove: (tokenId, from, to) => (ports.tokenMoves?.()?.rules().countPerTurn === true ? playerMoveDistance(store.getState(), ports.measurement?.() ?? null, tokenId, from, to) : null),
     });
     this.moves = new PlayerMoves(store, { ...ports, context });
-    this.turns = new PlayerTurns(store, { ...ports, context, gmHolds: (state) => this.moves.gmHolds(state), draggerOf: (tokenId) => this.moves.draggerOf(tokenId) });
+    this.turns = new PlayerTurns(store, { ...ports, context, gmHolds: (state) => this.moves.gmHolds(state) });
     this.doors = new PlayerDoorAsks(store, {
       allowed: doorsAllowed,
       scene: () => this.tokens.listedScene,
