@@ -100,7 +100,7 @@ const GEAR: StatblockTemplate = {
 };
 
 async function gearPane(): Promise<PaneHarness> {
-  vi.spyOn(TemplateLibrary.prototype, 'get').mockReturnValue({ template: GEAR, name: 'Gear', status: 'ok', builtIn: false, path: 'Templates/Gear.atlastemplate' });
+  vi.spyOn(TemplateLibrary.prototype, 'get').mockReturnValue({ template: GEAR, name: 'Gear', builtIn: false, path: 'Templates/Gear.atlastemplate' });
   const harness = await renderPane({ frontmatter: { statblock: true, 'atlas-template': GEAR.id, name: 'Marsh Warden', gear: [['Sword', '2d6+3'], ['Bow', '(+5)']] } });
   apps.push(harness.app);
   return harness;

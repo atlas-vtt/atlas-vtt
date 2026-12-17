@@ -91,18 +91,12 @@ describe('a Metric\'s numbers, added and removed', () => {
     expect(session.template.fields.map((field) => field.key)).toContain('major');
   });
 
-  it('change nothing in a read-only template', () => {
-    const session = new FakeSession(withMetric(), { readOnly: true, readOnlyReason: 'newer' });
-    expect(addNumber(session, 'metric01').announce).toBe('Update Atlas to edit this template.');
-    expect(fieldsOf(session)).toEqual(['major', 'severe']);
-  });
-
   it('are in the tile\'s menu: Add number, disabled at six, and Numbers with a row per number that renames it or takes it out', () => {
     const add = vi.fn();
     const remove = vi.fn();
     const rename = vi.fn();
     const menu = (metric: MetricBlock): SurfaceAction[] => blockMenu({
-      template: withMetric(metric), selection: ['metric01'], blockId: 'metric01', editable: true, canPaste: false,
+      template: withMetric(metric), selection: ['metric01'], blockId: 'metric01', canPaste: false,
       run: vi.fn(), openInsert: vi.fn(), copyText: vi.fn(), parts: { add, remove, rename, move: vi.fn() },
     });
     const two = menu(THRESHOLDS);

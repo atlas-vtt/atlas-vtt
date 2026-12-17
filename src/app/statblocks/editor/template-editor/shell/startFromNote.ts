@@ -46,8 +46,7 @@ export async function startFromNote(app: App, session: TextSession, notePath: st
     });
     if (!replace) return false;
   }
-  const { path, readOnly } = session.getSnapshot();
-  if (readOnly) return false;
+  const { path } = session.getSnapshot();
   if (path === null) session.setDraftBody(text);
   else await replaceTemplateBody(app, path, text);
   return true;

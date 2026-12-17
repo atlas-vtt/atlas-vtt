@@ -10,7 +10,7 @@ const TEXTS = [
   ...BUILT_IN_TEMPLATES.map((builtIn) => serializeTemplate(builtIn.template)),
 ];
 const FILES = TEXTS.map(fileOf);
-const STATUSES = ['ok', 'invalid', 'newer', 'reserved'];
+const STATUSES = ['ok', 'invalid', 'reserved'];
 const RUNS = 2000;
 
 function check(result: TemplateParseResult, run: number): void {

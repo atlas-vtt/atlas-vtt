@@ -8,7 +8,6 @@ export const itemBundle: Translation = {
   'itemBundle.builtIn': 'Ce qui est intégré à Atlas se trouve déjà dans chaque coffre, il n\'est donc pas partagé.',
   'itemBundle.missing': 'Ceci n\'est plus dans votre coffre.',
   'itemBundle.unreadable': 'Impossible de lire ce modèle.',
-  'itemBundle.newerTemplate': 'Le modèle « {name} » est marqué comme créé avec un Atlas plus récent, il n\'est donc pas partagé. Mettez Atlas à jour, ou remettez "version" à {version} dans son fichier.',
   'itemBundle.exported': '{name} enregistré sous {file}.',
   'itemBundle.exportFailed': 'Échec de l\'export : {reason}',
 };

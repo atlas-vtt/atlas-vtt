@@ -36,12 +36,6 @@ describe('resolveStatblockText: native notes of a bundle', () => {
     expect((await resolveStatblockText(NATIVE_TEXT, PATH, context({ templates: library })))?.lookName).toBe('Library copy');
   });
 
-  it('reads a bundled template of a newer Atlas as it is, marked newer', async () => {
-    const newer = { ...MARSH_CREATURE, version: 2 };
-    const resolved = await resolveStatblockText(NATIVE_TEXT, PATH, context({ bundleTemplates: [libraryEntry(newer, 'Marsh creature', 'newer')] }));
-    expect(resolved).toMatchObject({ template: newer, templateStatus: 'newer', lookName: 'Marsh creature' });
-  });
-
   it('shows a note whose template is nowhere with the auto template, marked missing', async () => {
     const refusals = forbidWrites(current.app);
     const resolved = await resolveStatblockText(NATIVE_TEXT, PATH, context());

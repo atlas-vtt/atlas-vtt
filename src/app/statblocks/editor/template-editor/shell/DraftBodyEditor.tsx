@@ -3,7 +3,6 @@ import { BODY_LABEL, BODY_PLACEHOLDER } from './bodyTexts';
 
 export interface DraftBodyEditorProps {
   text: string;
-  readOnly: boolean;
   onChange: (text: string) => void;
   /** Takes focus once shown, where nothing in its document is being typed in already. */
   focusOnShow: boolean;
@@ -21,7 +20,7 @@ function typesText(element: Element | null): boolean {
  * note's font and readable line, since Obsidian lends its editor only to
  * files; the native undo takes back what was typed.
  */
-export function DraftBodyEditor({ text, readOnly, onChange, focusOnShow }: DraftBodyEditorProps): React.JSX.Element {
+export function DraftBodyEditor({ text, onChange, focusOnShow }: DraftBodyEditorProps): React.JSX.Element {
   const ref = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
@@ -47,7 +46,6 @@ export function DraftBodyEditor({ text, readOnly, onChange, focusOnShow }: Draft
         value={text}
         placeholder={BODY_PLACEHOLDER}
         aria-label={BODY_LABEL}
-        readOnly={readOnly}
         spellCheck
         onChange={(event) => onChange(event.target.value)}
       />

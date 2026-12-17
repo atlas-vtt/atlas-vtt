@@ -8,7 +8,6 @@ export const itemBundle: Translation = {
   'itemBundle.builtIn': 'Встроенное в Atlas уже есть в каждом хранилище, поэтому им не делятся.',
   'itemBundle.missing': 'Этого больше нет в хранилище.',
   'itemBundle.unreadable': 'Не удалось прочитать этот шаблон.',
-  'itemBundle.newerTemplate': 'Шаблон «{name}» помечен как созданный более новой версией Atlas, поэтому им не делятся. Обновите Atlas или верните "version" в его файле на {version}.',
   'itemBundle.exported': '{name} — сохранено в {file}.',
   'itemBundle.exportFailed': 'Не удалось экспортировать: {reason}',
 };

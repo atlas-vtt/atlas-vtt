@@ -47,7 +47,7 @@ export function TemplateBodyColumn({ app, previewRef, cover, focusText = false }
   const focusOnShow = useRef(false);
   useHostedNote(app, file, hostRef, focusOnShow);
   const templatePath = snapshot.path;
-  const fromNote = app && !snapshot.readOnly ? (): void => chooseNoteToStartFrom(app, session) : undefined;
+  const fromNote = app ? (): void => chooseNoteToStartFrom(app, session) : undefined;
 
   const start = (): void => {
     if (!app || templatePath === null) return;
@@ -62,7 +62,6 @@ export function TemplateBodyColumn({ app, previewRef, cover, focusText = false }
         <>
           <DraftBodyEditor
             text={snapshot.draftBody}
-            readOnly={snapshot.readOnly}
             onChange={(text) => session.setDraftBody(text)}
             focusOnShow={focusText}
           />

@@ -7,14 +7,12 @@ export type StatblockSource =
   | { kind: 'fs-fence'; params: Record<string, unknown> };   // statblock: inline, or a ```statblock fence
 
 /** How a template was found for a native note. */
-export type TemplateStatus = 'ok' | 'missing' | 'newer' | 'auto';
+export type TemplateStatus = 'ok' | 'missing' | 'auto';
 
 /** A template as the library holds it, with what reading it found. */
 export interface LibraryTemplate {
   template: StatblockTemplate;
   name: string;
-  /** 'newer' templates are read-only: made with a newer Atlas. */
-  status: 'ok' | 'newer';
   builtIn: boolean;
   /** Vault path of the file; null for built-ins. */
   path: string | null;

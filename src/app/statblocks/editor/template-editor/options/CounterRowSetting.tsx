@@ -25,7 +25,6 @@ export interface CounterRowSettingProps {
   index: number;
   count: number;
   session: EditorSession;
-  disabled: boolean;
   /** Changes the row as the template holds it now, one undo step. */
   onEdit: (change: (row: CounterPreset) => CounterPreset) => void;
   onMove: (to: number) => void;
@@ -33,7 +32,7 @@ export interface CounterRowSettingProps {
 }
 
 /** One row a Counters field starts with: its name and uses, how many come back when it is restored, and Move and Remove. */
-export function CounterRowSetting({ row, index, count, session, disabled, onEdit, onMove, onRemove }: CounterRowSettingProps): React.JSX.Element {
+export function CounterRowSetting({ row, index, count, session, onEdit, onMove, onRemove }: CounterRowSettingProps): React.JSX.Element {
   const nameId = useId();
   const usesId = useId();
   const regainId = useId();
@@ -54,15 +53,15 @@ export function CounterRowSetting({ row, index, count, session, disabled, onEdit
       <span id={usesId} hidden>{t('statblock.counterUses', { name: named })}</span>
       <span id={regainId} hidden>{t('statblock.counterRegain', { name: named })}</span>
       <div className="atlas-te-setting__inline">
-        <input {...name} type="text" className="atlas-te-input" aria-labelledby={nameId} disabled={disabled} spellCheck={false} />
-        <input {...uses} type="text" inputMode="numeric" className="atlas-te-input atlas-te-input--count" aria-labelledby={usesId} disabled={disabled} />
-        <ToolButton icon={X} label={t('statblock.counterRemove', { name: named })} isActive={false} disabled={disabled} onClick={onRemove} />
+        <input {...name} type="text" className="atlas-te-input" aria-labelledby={nameId} spellCheck={false} />
+        <input {...uses} type="text" inputMode="numeric" className="atlas-te-input atlas-te-input--count" aria-labelledby={usesId} />
+        <ToolButton icon={X} label={t('statblock.counterRemove', { name: named })} isActive={false} onClick={onRemove} />
       </div>
       <div className="atlas-te-setting__inline">
         <input {...regain} type="text" className="atlas-te-input atlas-te-input--regain" aria-labelledby={regainId}
-          placeholder={t('statblock.counterRegainAll')} disabled={disabled} spellCheck={false} />
-        <ToolButton icon={ArrowUp} label={t('statblock.counterMoveUp', { name: named })} isActive={false} disabled={disabled || index === 0} onClick={() => onMove(index - 1)} />
-        <ToolButton icon={ArrowDown} label={t('statblock.counterMoveDown', { name: named })} isActive={false} disabled={disabled || index === count - 1} onClick={() => onMove(index + 1)} />
+          placeholder={t('statblock.counterRegainAll')} spellCheck={false} />
+        <ToolButton icon={ArrowUp} label={t('statblock.counterMoveUp', { name: named })} isActive={false} disabled={index === 0} onClick={() => onMove(index - 1)} />
+        <ToolButton icon={ArrowDown} label={t('statblock.counterMoveDown', { name: named })} isActive={false} disabled={index === count - 1} onClick={() => onMove(index + 1)} />
       </div>
     </div>
   );

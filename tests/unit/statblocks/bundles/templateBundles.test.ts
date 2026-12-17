@@ -108,10 +108,11 @@ describe('exporting a collection with statblock templates', () => {
     expect(manifest.collection.settings).toMatchObject({ statblockRoles: [ROLE], statblockRoleFolders: { monster: 'atlas-vtt/collections/Fen/Monsters' } });
   });
 
-  it('refuses the whole export when a template is marked as made with a newer Atlas, and names it', async () => {
+  it('packs a template numbered above this Atlas\' format as this Atlas\' format', async () => {
     const creator = await creatorVault();
     creator.vault.files.set(MARSH_PATH, withCode().replace(`"version": ${TEMPLATE_VERSION}`, `"version": ${TEMPLATE_VERSION + 1}`));
-    await expect(release(creator)).rejects.toThrow(`"Marsh creature" is marked as made with a newer Atlas, so it is not shared. Update Atlas, or set "version" in its file back to ${TEMPLATE_VERSION}.`);
+    const { text } = await unzip(await release(creator));
+    expect(await text(MARSH_PATH)).toBe(packed());
   });
 
   it('says format 6 when it packs no template', async () => {

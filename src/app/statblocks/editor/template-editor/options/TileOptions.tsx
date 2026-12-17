@@ -13,7 +13,6 @@ import { useTemplateEditor } from '../editorContext';
 import type { Box } from '../gapGeometry';
 import { LineFields } from '../inspector/LineFields';
 import type { ChromeStyle } from '../LabelEditor';
-import { readOnlyMessage } from '../sessionEdit';
 import { AbilitiesOptions } from './AbilitiesOptions';
 import { AddsToRollsSetting } from './AddsToRollsSetting';
 import { CountersOptions } from './CountersOptions';
@@ -89,7 +88,7 @@ export function TileOptions({ layer, stage, blockId, revision, focusKey, onClose
   // Fading out (another tile's Options took its place): it takes no press and no keys.
   const present = useIsPresent();
   const variants = useAnchoredPopoverVariants();
-  const { template, readOnly } = snapshot;
+  const { template } = snapshot;
   const block = findBlock(template.layout.blocks, blockId)?.block;
   const kind = optionsKindOf(template, blockId);
 
@@ -156,13 +155,12 @@ export function TileOptions({ layer, stage, blockId, revision, focusKey, onClose
   }, [block, kind, onClose]);
   if (!block || !kind) return null;
 
-  const props = { block, session, readOnly };
+  const props = { block, session };
   const style: React.CSSProperties & ChromeStyle = {
     '--atlas-te-options-x': `${placement?.left ?? 0}px`,
     '--atlas-te-options-y': `${placement?.top ?? 0}px`,
     ...(placement?.maxHeight != null && { '--atlas-te-options-max-height': `${placement.maxHeight}px` }),
   };
-  const locked = readOnlyMessage(snapshot);
 
   return createPortal(
     <div
@@ -177,7 +175,6 @@ export function TileOptions({ layer, stage, blockId, revision, focusKey, onClose
       aria-label={`${blockName(block, template.fields)} options`}
     >
       <motion.div ref={panelRef} className="atlas-te-options__panel" variants={variants} initial="hidden" animate="visible" exit="exit">
-        {locked && <p className="atlas-te-insp__locked">{locked}</p>}
         <section ref={contentRef} className="atlas-te-group">
           {kind === 'value' && <ValueOptions {...props} />}
           {kind === 'abilities' && <AbilitiesOptions {...props} />}

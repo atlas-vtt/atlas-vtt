@@ -72,7 +72,6 @@ export const statblockEditor = {
   "statblockEditor.newStatblock": "Nuovo statblock",
   "statblockEditor.newStatblockMenu": "Nuovo statblock…",
   "statblockEditor.newTemplate": "Nuovo modello",
-  "statblockEditor.newerAtlas": "Creato con una versione più recente di Atlas",
   "statblockEditor.noAtlasStatblock": "Questa nota non contiene uno statblock di Atlas.",
   "statblockEditor.noFence": "Questa nota non contiene statblock da copiare.",
   "statblockEditor.noStatblock": "Questa nota non contiene uno statblock.",
@@ -168,7 +167,6 @@ export const statblockEditor = {
   "statblockEditor.traitName": "nome del tratto",
   "statblockEditor.traitText": "descrizione del tratto",
   "statblockEditor.unreadable": "Impossibile leggere questo statblock.",
-  "statblockEditor.updateToEdit": "Aggiorna Atlas per modificare questo modello",
   "statblockEditor.useNotes": "Usa la versione della nota",
   "statblockEditor.useTemplate": "Usa modello",
   "statblockEditor.usedByCollection": "Usato da questa collezione",
@@ -360,7 +358,6 @@ export const statblockEditor = {
   "statblockEditor.typeToFind": { one: "Digita per trovare l’altro", other: "Digita per trovare gli altri {count}" },
   "statblockEditor.undidIn": "Annullato in {name}.",
   "statblockEditor.unshown": "Non mostrati con questo modello: {list}",
-  "statblockEditor.updateToChange": "Aggiorna Atlas per modificare questo modello.",
   "statblockEditor.useTyped": "Usa {value}",
   "statblockEditor.whatItDoes": "Cosa fa",
 } satisfies Translation;

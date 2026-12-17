@@ -14,7 +14,7 @@ import type { LibraryTemplate } from '../model/resolvedTypes';
 import type { StatblockTemplate, TemplateId } from '../model/templateTypes';
 import { createTemplateDraftStore, type TemplateDraftStore, type TemplateEdit } from './sessionStore';
 import { SessionFile, type ConflictChoice } from './sessionFile';
-import type { ReadOnlyReason, SaveResult } from './sessionFileSync';
+import type { SaveResult } from './sessionFileSync';
 import type { SessionConflict } from './templateConflict';
 import { TemplateLibrary } from './TemplateLibrary';
 import { t } from '../../i18n';
@@ -48,8 +48,6 @@ export interface SessionSnapshot {
   dirty: boolean;
   /** The draft. */
   template: StatblockTemplate;
-  readOnly: boolean;
-  readOnlyReason: ReadOnlyReason | null;
   saveState: SaveState;
   /** "Couldn't save: <reason>.", or why a conflict could not be resolved as asked. */
   saveProblem: string | null;
@@ -74,7 +72,7 @@ export class SessionCore {
 
   /** The core of a template made in the editor that has no file yet, named `name` until its first save. */
   static unsaved(app: App, template: StatblockTemplate, name: string, role: RoleOnSave | null, body: string): SessionCore {
-    const entry: LibraryTemplate = { template, name, status: 'ok', builtIn: false, path: null };
+    const entry: LibraryTemplate = { template, name, builtIn: false, path: null };
     const core = new SessionCore(app, TemplateLibrary.forApp(app), entry, '', true, body);
     core.roleOnSave = role;
     return core;
@@ -143,13 +141,13 @@ export class SessionCore {
   }
 
   apply(edit: TemplateEdit): void {
-    if (this.disposed || this.file.readOnly) return;
+    if (this.disposed) return;
     this.store.getState().edit(edit);
   }
 
-  /** False when no gesture began: the session is read-only or gone. */
+  /** False when no gesture began: the session is gone. */
   beginGesture(): boolean {
-    if (this.disposed || this.file.readOnly) return false;
+    if (this.disposed) return false;
     this.gestureStarts.push(this.draft());
     beginHistoryTransaction(this.store);
     return true;
@@ -172,11 +170,11 @@ export class SessionCore {
   }
 
   undo(): void {
-    if (!this.disposed && !this.file.readOnly && !this.inGesture()) this.history().getState().undo();
+    if (!this.disposed && !this.inGesture()) this.history().getState().undo();
   }
 
   redo(): void {
-    if (!this.disposed && !this.file.readOnly && !this.inGesture()) this.history().getState().redo();
+    if (!this.disposed && !this.inGesture()) this.history().getState().redo();
   }
 
   /** Writes the draft over the template's file ("Update"). */
@@ -189,7 +187,7 @@ export class SessionCore {
    * undo step of the template: the text has its own undo where it is typed.
    */
   setDraftBody(text: string): void {
-    if (this.disposed || this.file.readOnly || this.file.path !== null || text === this.draftBody) return;
+    if (this.disposed || this.file.path !== null || text === this.draftBody) return;
     this.draftBody = text;
     this.changed();
   }
@@ -221,8 +219,7 @@ export class SessionCore {
 
   private build(): SessionSnapshot {
     const { pastStates, futureStates } = this.history().getState();
-    const { readOnly, conflict, problem } = this.file;
-    const editable = readOnly === null;
+    const { conflict, problem } = this.file;
     return {
       id: this.id,
       name: this.file.name,
@@ -230,15 +227,13 @@ export class SessionCore {
       builtIn: this.file.builtIn,
       unsaved: this.file.unsaved,
       draftBody: this.file.path === null ? this.draftBody : '',
-      dirty: editable && this.isDirty(),
+      dirty: this.isDirty(),
       template: this.draft(),
-      readOnly: !editable,
-      readOnlyReason: readOnly,
       saveState: this.saveState(),
       saveProblem: problem,
       conflict,
-      canUndo: editable && pastStates.length > 0,
-      canRedo: editable && futureStates.length > 0,
+      canUndo: pastStates.length > 0,
+      canRedo: futureStates.length > 0,
     };
   }
 
@@ -250,7 +245,7 @@ export class SessionCore {
   private saveState(): SaveState {
     if (this.file.conflict) return 'conflict';
     if (this.file.writing) return 'saving';
-    const dirty = !this.file.readOnly && this.isDirty();
+    const dirty = this.isDirty();
     if (dirty && this.file.problem) return 'error';
     return dirty ? 'dirty' : 'saved';
   }

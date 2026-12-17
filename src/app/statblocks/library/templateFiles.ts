@@ -55,8 +55,7 @@ export function readTemplateFile(path: string, text: string): TemplateFile {
   const result = parseTemplate(text);
   const name = templateName(path);
   const template = result.template ? withHeader(migrateTemplate(result.template)) : null;
-  const usable = result.status === 'ok' || result.status === 'newer' ? result.status : null;
-  const entry: LibraryTemplate | null = template && usable ? { template, name, status: usable, builtIn: false, path } : null;
+  const entry: LibraryTemplate | null = template && result.status === 'ok' ? { template, name, builtIn: false, path } : null;
   return { path, name, status: result.status, problems: result.problems, text, entry };
 }
 
@@ -67,7 +66,7 @@ export function movedTemplateFile(file: TemplateFile, path: string): TemplateFil
 }
 
 export function builtInEntry(builtIn: BuiltInTemplate): LibraryTemplate {
-  return { template: builtIn.template, name: builtIn.name, status: 'ok', builtIn: true, path: null };
+  return { template: builtIn.template, name: builtIn.name, builtIn: true, path: null };
 }
 
 /**
