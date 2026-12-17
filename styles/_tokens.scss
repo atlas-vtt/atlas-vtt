@@ -171,6 +171,9 @@ $input-height-s: var(--atlas-input-height-s, 28px);
 $input-height-m: var(--atlas-input-height-m, 36px);
 $input-height-l: 44px;
 
+// A medium switch's height (`toggle.scss`); a coarse pointer makes it a touch target.
+$toggle-height-m: var(--atlas-toggle-m-height, 40px);
+
 // The smallest target a coarse pointer (a finger) gets: WCAG 2.5.5, Apple HIG.
 $touch-target: 44px;
 // The smallest target of any pointer: WCAG 2.2, 2.5.8.
