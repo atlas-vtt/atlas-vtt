@@ -17,14 +17,16 @@ const TABS: readonly { id: TagManagerTab; label: string; icon: React.ReactElemen
 interface TagManagerTabsProps {
   activeTab: TagManagerTab;
   onSelect: (tab: TagManagerTab) => void;
+  /** Book tags show only while a book provider is registered, as the Books tab does. */
+  withBooks: boolean;
 }
 
 /** Map, token and book tags and collections: the lists Manage Tags & Collections edits. */
-export function TagManagerTabs({ activeTab, onSelect }: TagManagerTabsProps): React.JSX.Element {
+export function TagManagerTabs({ activeTab, onSelect, withBooks }: TagManagerTabsProps): React.JSX.Element {
   return (
     <div className="atlas-tag-manager-tabs">
       <div className="atlas-tab-switcher" role="tablist">
-        {TABS.map((tab) => (
+        {TABS.filter((tab) => withBooks || tab.id !== 'books').map((tab) => (
           <button
             key={tab.id}
             type="button"

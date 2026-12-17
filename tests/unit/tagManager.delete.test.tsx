@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { BookProvider } from '../../src/app/api/apiTypes';
+import { bookProvider } from '../../src/app/books/bookProvider';
 import type { ContextMenuEntry } from '../../src/app/react/root/ContextMenuContext';
 
 const menu = vi.hoisted(() => ({ entries: [] as ContextMenuEntry[] }));
@@ -21,8 +23,9 @@ const handlers = {
   onDeleteCollections: vi.fn(async () => true),
 };
 
-beforeEach(() => {
-  vi.clearAllMocks();
+const reader = { id: 'reader' } as BookProvider;
+
+function renderManager(initialTab: 'tokens' | 'books' = 'tokens'): void {
   render(
     <TagManager
       isOpen
@@ -32,12 +35,20 @@ beforeEach(() => {
         maps: [{ id: 'forest', name: 'Forest' }],
         books: [{ id: 'bestiary', name: 'Bestiary' }],
       }}
-      initialTab="tokens"
+      initialTab={initialTab}
       collections={[{ id: 'default', name: 'Default' }, { id: 'default-2', name: 'Default 2' }]}
       {...handlers}
     />,
   );
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  bookProvider.set(reader);
+  renderManager();
 });
+
+afterEach(() => bookProvider.clear());
 
 const checkbox = (name: string): HTMLElement => screen.getByText(name).closest('.atlas-item-row')!.querySelector('input')!;
 const deleteMenuEntry = (): Extract<ContextMenuEntry, { type: 'item' }> =>
@@ -104,6 +115,26 @@ it('keeps map, token and book tags on their own tabs, without shortcut hints', (
   fireEvent.change(search, { target: { value: 'Swamp' } });
   fireEvent.keyDown(search, { key: 'Enter' });
   expect(handlers.onCreateTag).toHaveBeenCalledWith('maps', 'Swamp');
+});
+
+it('shows book tags only while a book provider is registered, and leaves them for token tags when it goes', () => {
+  fireEvent.click(screen.getByRole('tab', { name: 'Book tags' }));
+  act(() => bookProvider.clear());
+  expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Map tags', 'Token tags', 'Collections']);
+  expect(screen.getByRole('tab', { name: 'Token tags' }).getAttribute('aria-selected')).toBe('true');
+  expect(screen.getByText('Dragon')).toBeTruthy();
+
+  act(() => { bookProvider.set(reader); });
+  expect(screen.getByRole('tab', { name: 'Book tags' })).toBeTruthy();
+});
+
+it('opens on token tags when asked for book tags with no book provider', () => {
+  cleanup();
+  bookProvider.clear();
+  renderManager('books');
+  expect(screen.queryByRole('tab', { name: 'Book tags' })).toBeNull();
+  expect(screen.getByRole('tab', { name: 'Token tags' }).getAttribute('aria-selected')).toBe('true');
+  expect(screen.queryByText('Bestiary')).toBeNull();
 });
 
 it('creates, renames and deletes book tags on their tab', async () => {
