@@ -108,8 +108,8 @@ export class BookStore {
   }
 
   /**
-   * Reads the books file. What can go wrong falls in two classes (`tests/unit/books/bookStoreReading.test.ts` holds
-   * each case):
+   * Reads the books file. What can go wrong falls in two classes (`tests/unit/books/bookStoreFaults.test.ts` fails each
+   * call):
    * - The file could not be reached (`exists`, `read` or the copy aside failed, as while a sync tool or a virus scanner
    *   holds it): the error is thrown, so nothing is copied or written and the next `load` reads again.
    * - It was reached and holds no books file (no JSON, cut off, empty, another shape), or entries that are no book: a
@@ -141,20 +141,27 @@ export class BookStore {
 
   /**
    * Writes the books through the temporary file, so that the disk holds, after every step, the books held before or
-   * those written (the table in `tests/unit/books/bookStoreReading.test.ts`). Rejects where the next start would read the
-   * books held before; resolves once it would read those written, which it does from the temporary file alone as soon
-   * as the old file is removed, so a rename that fails then is no failure of the write.
+   * those written (`tests/unit/books/bookStoreFaults.test.ts` fails every step). Rejects where the next start would read
+   * the books held before; resolves once it would read those written, which it does from the temporary file alone as
+   * soon as the old file is removed, so a rename that fails then is no failure of the write.
    */
   private async write(books: ReadonlyMap<string, BookAsset>): Promise<void> {
     if (this.readOnly) return;
     const { files } = this;
     const folder = BOOKS_FILE.slice(0, BOOKS_FILE.lastIndexOf('/'));
     if (!(await files.exists(folder))) await files.mkdir(folder);
+    let present = await files.exists(BOOKS_FILE);
     // A temporary file standing alone holds the books held: it becomes the file before the temporary one is written over.
-    if (!(await files.exists(BOOKS_FILE)) && (await files.exists(BOOKS_TEMPORARY_FILE))) await files.rename(BOOKS_TEMPORARY_FILE, BOOKS_FILE);
+    if (!present && (await files.exists(BOOKS_TEMPORARY_FILE))) {
+      await files.rename(BOOKS_TEMPORARY_FILE, BOOKS_FILE);
+      present = true;
+    }
+    stopIfUnloaded(this.running);
     await files.write(BOOKS_TEMPORARY_FILE, serializeBooks(books.values()));
-    if (await files.exists(BOOKS_FILE)) await files.remove(BOOKS_FILE);
-    await files.rename(BOOKS_TEMPORARY_FILE, BOOKS_FILE).catch((error: unknown) => {
+    if (present) await files.remove(BOOKS_FILE);
+    await files.rename(BOOKS_TEMPORARY_FILE, BOOKS_FILE).catch(async (error: unknown) => {
+      // Another writer placed the file or took the temporary one: the next start would not read these books.
+      if ((await files.exists(BOOKS_FILE)) || !(await files.exists(BOOKS_TEMPORARY_FILE))) throw error;
       console.error('[Atlas] The books are written to the temporary books file, which the next write renames', error);
     });
   }
