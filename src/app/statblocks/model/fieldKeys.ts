@@ -57,9 +57,13 @@ function isForbiddenKey(key: FieldKey): boolean {
  */
 export function labelToKey(label: string, existingKeys: Iterable<FieldKey>): FieldKey {
   const snake = snakeCase(label);
-  const base = CONVENTIONAL_KEYS.get(snake) ?? (snake || FALLBACK_KEY);
+  return freeKey(CONVENTIONAL_KEYS.get(snake) ?? (snake || FALLBACK_KEY), existingKeys);
+}
+
+/** `base` where no field has it (case-insensitively) and it is not forbidden, else `base_2`, `base_3`, …. */
+export function freeKey(base: FieldKey, existingKeys: Iterable<FieldKey>): FieldKey {
   const taken = lowerCaseSet(existingKeys);
-  const free = (key: FieldKey): boolean => !taken.has(key) && !isForbiddenKey(key);
+  const free = (key: FieldKey): boolean => !taken.has(key.toLowerCase()) && !isForbiddenKey(key);
   if (free(base)) return base;
   for (let suffix = 2; ; suffix++) {
     const key = `${base}_${suffix}`;
