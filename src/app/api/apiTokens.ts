@@ -4,6 +4,7 @@ import { convertTokenArt } from '../packages/components/asset-manager/token-crea
 import { AssetService, type TokenAsset } from '../services/AssetService';
 import { saveConvertedToken, updateConvertedToken, type TokenRecordChange } from '../services/convertedToken';
 import { isRecord } from '../utils/guards';
+import { safeRelative } from '../soundLibrary/soundPaths';
 import type { CreatedToken, LibraryTokenSummary } from './apiTypes';
 
 /** A token to make as Atlas uses it: checked, and the art's bytes copied. */
@@ -32,9 +33,11 @@ function readArt(call: string, image: unknown, name: string): File {
   return new File([bytes], `${name}.${format}`, { type: `image/${format}` });
 }
 
+/** A note's vault path: inside the vault, ending in `.md` after a name. */
 function readStatblockPath(call: string, value: unknown): string {
-  const statblockPath = typeof value === 'string' ? normalizePath(value) : '';
-  if (!statblockPath.toLowerCase().endsWith('.md')) throw new Error(`Atlas ${call}: statblockPath names no note.`);
+  const statblockPath = typeof value === 'string' ? safeRelative(normalizePath(value)) : null;
+  const fileName = statblockPath?.slice(statblockPath.lastIndexOf('/') + 1).toLowerCase() ?? '';
+  if (statblockPath === null || !fileName.endsWith('.md') || fileName === '.md') throw new Error(`Atlas ${call}: statblockPath names no note.`);
   return statblockPath;
 }
 

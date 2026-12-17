@@ -62,6 +62,10 @@ describe('libraryTokens.create', () => {
       { collectionId: collection, name: 'Hag', image: 'not bytes' },
       { collectionId: collection, name: 'Hag', image: new ArrayBuffer(16) },
       { collectionId: collection, name: 'Hag', image: png(), statblockPath: 'Bestiary/Hag.png' },
+      { collectionId: collection, name: 'Hag', image: png(), statblockPath: '.md' },
+      { collectionId: collection, name: 'Hag', image: png(), statblockPath: 'Bestiary/.md' },
+      { collectionId: collection, name: 'Hag', image: png(), statblockPath: '../outside.md' },
+      { collectionId: collection, name: 'Hag', image: png(), statblockPath: 'Bestiary/../../outside.md' },
       { collectionId: 'nowhere', name: 'Hag', image: png() },
     ];
     for (const input of refused) await expect(api.libraryTokens.create(input as never)).rejects.toThrow('libraryTokens.create');
@@ -180,7 +184,8 @@ describe('libraryTokens.update', () => {
 
     expect(await api.libraryTokens.update('token-unknown', { name: 'Hag' })).toBeNull();
     expect(await api.libraryTokens.update(collection, { name: 'Hag' })).toBeNull();
-    const refused = [null, {}, { name: ' ' }, { image: new ArrayBuffer(16) }, { image: 'not bytes' }, { statblockPath: 'Bestiary/Hag.png' }];
+    const refused = [null, {}, { name: ' ' }, { image: new ArrayBuffer(16) }, { image: 'not bytes' }, { statblockPath: 'Bestiary/Hag.png' },
+      { statblockPath: '.md' }, { statblockPath: '../outside.md' }];
     for (const input of refused) await expect(api.libraryTokens.update(made.id, input as never)).rejects.toThrow('libraryTokens.update');
     await expect(api.libraryTokens.update(7 as never, { name: 'Hag' })).rejects.toThrow('libraryTokens.update');
     expect(convert).not.toHaveBeenCalled();
