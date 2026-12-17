@@ -1,6 +1,7 @@
 import type { App } from 'obsidian';
 import type { BookProvider } from '../api/apiTypes';
 import { stillRunning, type Running } from '../api/apiRunning';
+import { collectionIdOfPath } from '../services/assetPaths';
 import { AssetService } from '../services/AssetService';
 import type { PlacementContext } from './bookPlacement';
 import { moveBooks, placeBooks, removeBooks, renameBook, retagBooks, returnBooks, setBookTags, upsertBook } from './bookEdits';
@@ -76,7 +77,7 @@ export async function forgetBooks(app: App, ids: readonly string[]): Promise<voi
 export async function deleteCollectionsWithBooks(app: App, collectionIds: readonly string[], deleteCollections: () => Promise<void>): Promise<void> {
   if (!bookProvider.get()) return deleteCollections();
   const store = BookStore.forApp(app);
-  const taken = await store.edit((books) => removeBooks(books, booksIn(books.values(), collectionIds))).catch((error: unknown) => {
+  const taken = await store.edit((books) => removeBooks(books, booksIn(books.values(), collectionIds).map((book) => book.id))).catch((error: unknown) => {
     console.error('[Atlas] The books of the deleted collections could not leave the library', error);
     return [];
   });
@@ -96,19 +97,35 @@ export async function deleteCollectionsWithBooks(app: App, collectionIds: readon
   }
 }
 
-function booksIn(books: Iterable<BookAsset>, collectionIds: readonly string[]): string[] {
-  return [...books].filter((book) => collectionIds.includes(book.collection)).map((book) => book.id);
+function booksIn(books: Iterable<BookAsset>, collectionIds: readonly string[]): BookAsset[] {
+  return [...books].filter((book) => collectionIds.includes(book.collection));
 }
 
 /**
- * How many books deleting `collectionIds` takes out of the library (`deleteCollectionsWithBooks`): none while no
- * provider is registered, nor where the books file cannot be read, as then the delete leaves them where they are.
+ * What deleting collections does to their books (`deleteCollectionsWithBooks`): how many leave the library, and where
+ * their PDFs in the vault go. A PDF in the folder of a collection deleted goes to the trash with that folder; every
+ * other stays. A book with no PDF in the vault (dropped from outside it, or its PDF gone since) counts for neither.
  */
-export async function booksGoingWith(app: App, collectionIds: readonly string[]): Promise<number> {
-  if (!bookProvider.get()) return 0;
+export interface BooksGoing {
+  readonly count: number;
+  readonly pdfsKept: number;
+  readonly pdfsTrashed: number;
+}
+
+const NO_BOOKS_GOING: BooksGoing = { count: 0, pdfsKept: 0, pdfsTrashed: 0 };
+
+/**
+ * What deleting `collectionIds` does to the books in them: nothing while no provider is registered, nor where the books
+ * file cannot be read, as then the delete leaves them where they are.
+ */
+export async function booksGoingWith(app: App, collectionIds: readonly string[]): Promise<BooksGoing> {
+  if (!bookProvider.get()) return NO_BOOKS_GOING;
   const store = BookStore.forApp(app);
-  if (!(await store.load().then(() => true, () => false))) return 0;
-  return booksIn(store.getSnapshot(), collectionIds).length;
+  if (!(await store.load().then(() => true, () => false))) return NO_BOOKS_GOING;
+  const going = booksIn(store.getSnapshot(), collectionIds);
+  const pdfs = going.flatMap(({ pdfPath }) => (pdfPath && app.vault.getFileByPath(pdfPath) ? [pdfPath] : []));
+  const pdfsTrashed = pdfs.filter((path) => collectionIds.includes(collectionIdOfPath(path) ?? '')).length;
+  return { count: going.length, pdfsKept: pdfs.length - pdfsTrashed, pdfsTrashed };
 }
 
 /**

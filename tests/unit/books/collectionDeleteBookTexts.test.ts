@@ -13,6 +13,13 @@ describe('the Russian of the books a collection delete forgets', () => {
     [21, '21 книга будет забыта вместе со всем прочитанным. PDF-файлы останутся в хранилище.'],
   ])('is right for %i books', (count, text) => {
     setLocale('ru', TRANSLATIONS);
-    expect(t('am.manage.forgetsBooks', { count })).toBe(text);
+    expect(t('am.manage.forgetsBooksPdfsStay', { count })).toBe(text);
+  });
+
+  it('is right for 21 books where only some PDFs go with the collection', () => {
+    setLocale('ru', TRANSLATIONS);
+    expect(t('am.manage.forgetsBooksSomePdfsTrashed', { count: 21 })).toBe(
+      '21 книга будет забыта вместе со всем прочитанным. PDF-файлы из папки коллекции отправятся в корзину вместе с ней, остальные останутся в хранилище.',
+    );
   });
 });

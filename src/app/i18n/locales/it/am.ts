@@ -115,7 +115,10 @@ export const am = {
     "other": "Eliminare {count} collezioni?"
   },
   "am.manage.toTrash": "Tutte le scene, le mappe, i token e gli incontri contenuti verranno spostati nel cestino.",
-  "am.manage.forgetsBooks": { one: "{count} libro viene dimenticato, insieme a ciò che ne è stato letto. Il suo PDF resta nel vault.", other: "{count} libri vengono dimenticati, insieme a ciò che ne è stato letto. I loro PDF restano nel vault." },
+  "am.manage.forgetsBooks": { one: "{count} libro viene dimenticato, insieme a ciò che ne è stato letto.", other: "{count} libri vengono dimenticati, insieme a ciò che ne è stato letto." },
+  "am.manage.forgetsBooksPdfsStay": { one: "{count} libro viene dimenticato, insieme a ciò che ne è stato letto. Il suo PDF resta nel vault.", other: "{count} libri vengono dimenticati, insieme a ciò che ne è stato letto. I loro PDF restano nel vault." },
+  "am.manage.forgetsBooksPdfsTrashed": { one: "{count} libro viene dimenticato, insieme a ciò che ne è stato letto. Il suo PDF è nella cartella della collezione e verrà spostato nel cestino con essa.", other: "{count} libri vengono dimenticati, insieme a ciò che ne è stato letto. I loro PDF sono nella cartella della collezione e verranno spostati nel cestino con essa." },
+  "am.manage.forgetsBooksSomePdfsTrashed": "{count} libri vengono dimenticati, insieme a ciò che ne è stato letto. I loro PDF nella cartella della collezione verranno spostati nel cestino con essa, gli altri restano nel vault.",
   "am.manage.title": "Gestisci etichette e collezioni",
   "am.manage.searchTags": "Cerca o crea etichette…",
   "am.manage.searchCollections": "Cerca o crea collezioni…",

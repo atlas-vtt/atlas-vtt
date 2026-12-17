@@ -1,6 +1,7 @@
 import type { ConfirmDialogOptions } from '../../../../ui/confirmDialog';
 import type { Asset } from '../../../../services/AssetService';
 import type { AssetDeletePlan } from '../../../../services/assetDelete';
+import type { BooksGoing } from '../../../../books/libraryBooks';
 import { t } from '../../../../i18n';
 
 /** How many names a deletion lists before it counts the rest. */
@@ -60,19 +61,26 @@ export function deleteConfirmation(plan: AssetDeletePlan): ConfirmDialogOptions 
   };
 }
 
+/** What the books in deleted collections come to: forgotten, and their PDFs in the vault staying or trashed with a folder. */
+function forgottenBooks({ count, pdfsKept, pdfsTrashed }: BooksGoing): string[] {
+  if (count === 0) return [];
+  if (pdfsTrashed === 0) return [t(pdfsKept === 0 ? 'am.manage.forgetsBooks' : 'am.manage.forgetsBooksPdfsStay', { count })];
+  return [t(pdfsKept === 0 ? 'am.manage.forgetsBooksPdfsTrashed' : 'am.manage.forgetsBooksSomePdfsTrashed', { count })];
+}
+
 /**
  * The confirmation of deleting collections from the Manage dialog. It says what happens outside
  * them: the encounters that stay and lose tokens, those left empty, and the maps that stay and lose
  * placements. What lies inside them goes whole, as its first line says, and `books` of a book
  * provider are forgotten with them.
  */
-export function collectionDeleteConfirmation(collections: readonly { id: string; name: string }[], plan: AssetDeletePlan, books: number): ConfirmDialogOptions {
+export function collectionDeleteConfirmation(collections: readonly { id: string; name: string }[], plan: AssetDeletePlan, books: BooksGoing): ConfirmDialogOptions {
   const [first] = collections;
   const deleted = new Set(collections.map((collection) => collection.id));
   const emptied = new Set(plan.emptied.map((group) => group.id));
   return {
     title: collections.length === 1 && first ? t('am.manage.deleteCollection', { name: first.name }) : t('am.manage.deleteCollections', { count: collections.length }),
-    message: [t('am.manage.toTrash', { count: collections.length }), ...(books > 0 ? [t('am.manage.forgetsBooks', { count: books })] : []), ...uses({
+    message: [t('am.manage.toTrash', { count: collections.length }), ...forgottenBooks(books), ...uses({
       encounters: plan.encounters.filter((group) => !deleted.has(group.collection) && !emptied.has(group.id)),
       emptied: plan.emptied.filter((group) => !deleted.has(group.collection)),
       scenes: plan.scenes,
