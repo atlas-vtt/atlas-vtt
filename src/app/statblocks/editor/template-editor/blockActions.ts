@@ -135,10 +135,9 @@ export function duplicateSelection(session: EditorSession, selection: BlockSelec
     const nextId = idSource(template);
     const own = fieldsOfTheirOwn(template, template);
     copies.length = 0;
-    const ordered = inSiblingOrder(template.layout, selection).reverse();
-    const tree = chainTree(template.layout, ordered.map((id) => (current: TemplateLayout) => {
+    const tree = chainTree(template.layout, inSiblingOrder(template.layout, selection).map((id) => (current: TemplateLayout) => {
       const done = duplicateBlock(current, id, nextId, own.adopt);
-      if (done.ok && done.focus) copies.unshift(done.focus);
+      if (done.ok && done.focus) copies.push(done.focus);
       return done;
     }));
     return { template: tree.ok ? { ...withFields(template, own.added()), layout: tree.layout } : template, result: tree };

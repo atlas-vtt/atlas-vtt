@@ -124,4 +124,14 @@ describe('a copy never takes a key notes may hold values under', () => {
     const copies = duplicateSelection(s, ['statar02', 'statsl01']).select ?? [];
     expect(copies.map((id) => blockOf(s, id))).toMatchObject([{ field: 'armor_3' }, { field: 'slot_2' }]);
   });
+
+  it('duplicates several tiles in the order they stand, their fields too', () => {
+    const s = new FakeSession(template(
+      [{ id: 'statac01', type: 'stat', field: 'ac', look: 'run-in' }, { id: 'statac02', type: 'stat', field: 'ac_2', look: 'run-in' }],
+      [{ key: 'ac', label: 'Armor class', type: 'number' }, { key: 'ac_2', label: 'Touch', type: 'number' }],
+    ));
+    const copies = duplicateSelection(s, ['statac01', 'statac02']).select ?? [];
+    expect(copies.map((id) => blockOf(s, id))).toMatchObject([{ field: 'ac_3' }, { field: 'ac_4' }]);
+    expect(s.template.fields.map((field) => field.key)).toEqual(['ac', 'ac_2', 'ac_3', 'ac_4']);
+  });
 });
