@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BookProvider } from '../../../src/app/api/apiTypes';
 import { bookProvider } from '../../../src/app/books/bookProvider';
 import { BookStore } from '../../../src/app/books/BookStore';
-import { followCollections, renameBookTo, setTagsOfBooks, takeBook } from '../../../src/app/books/libraryBooks';
+import { deleteCollectionsWithBooks, followCollections, renameBookTo, setTagsOfBooks, takeBook } from '../../../src/app/books/libraryBooks';
 import { BOOKS_FILE, BOOKS_TEMPORARY_FILE } from '../../../src/app/books/booksFile';
 import { TabSwitcher } from '../../../src/app/packages/components/asset-manager/components/TabSwitcher';
 import { useBooksTab } from '../../../src/app/packages/components/asset-manager/hooks/useBooksTab';
@@ -214,5 +214,43 @@ describe('deleting a collection that holds books', () => {
     expect(BookStore.forApp(app).get('a1')).toMatchObject({ collection: 'Monsters', customName: 'My Guide', tags: ['Bestiary'] });
     expect(provider.forget).not.toHaveBeenCalled();
     expect(provider.collectionChanged).not.toHaveBeenCalled();
+  });
+
+  /** The provider hands the book in again, as its sync does at any time. */
+  const handIn = (app: App, provider: BookProvider): Promise<void> =>
+    takeBook(app, provider, { id: 'a1', name: 'Field Guide', collectionId: 'Monsters', coverPath: null, pdfPath: PDF, workedAt: null }, () => true);
+
+  it('gives the user\'s name and tags back to the book its provider handed in again while the delete failed', async () => {
+    const { app, provider } = await library();
+    await renameBookTo(app, 'a1', 'My Guide');
+    await setTagsOfBooks(app, [{ id: 'a1', tags: ['Bestiary'] }]);
+    await expect(deleteCollectionsWithBooks(app, ['Monsters'], async () => {
+      await handIn(app, provider);
+      throw new Error('disk full');
+    })).rejects.toThrow('disk full');
+    expect(BookStore.forApp(app).get('a1')).toMatchObject({ collection: 'Monsters', customName: 'My Guide', tags: ['Bestiary'] });
+    expect(provider.forget).not.toHaveBeenCalled();
+  });
+
+  it.each(['before', 'after'])('takes out the book its provider handed in again %s the collection went, and has the provider forget it', async (when) => {
+    const { app, assets, provider } = await library();
+    await deleteCollectionsWithBooks(app, ['Monsters'], async () => {
+      if (when === 'before') await handIn(app, provider);
+      await assets.deleteCollection('Monsters');
+      if (when === 'after') await handIn(app, provider);
+    });
+    expect(BookStore.forApp(app).get('a1')).toBeUndefined();
+    expect(provider.forget.mock.calls).toEqual([['a1']]);
+  });
+
+  it('has the provider forget no book it handed in again that the library could not take out', async () => {
+    const { app, assets, provider } = await library();
+    await deleteCollectionsWithBooks(app, ['Monsters'], async () => {
+      await handIn(app, provider);
+      await assets.deleteCollection('Monsters');
+      interceptWrites(app.vault.adapter, 'write', (path) => { if (path === BOOKS_TEMPORARY_FILE) throw new Error('EBUSY'); });
+    });
+    expect(BookStore.forApp(app).get('a1')).toBeDefined();
+    expect(provider.forget).not.toHaveBeenCalled();
   });
 });

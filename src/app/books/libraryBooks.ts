@@ -61,10 +61,11 @@ export async function forgetBooks(app: App, ids: readonly string[]): Promise<voi
 
 /**
  * Deletes collections (`deleteCollections`) with the books in them, in this order: the books leave the library, so
- * nothing places them in the default collection once their collection is gone; the collections go; then the provider
- * forgets the books whose collection went, and those whose collection stayed (the delete failed) come back as they
- * were. A books file Atlas cannot reach never holds up the delete: its books stay, and are placed in the default
- * collection later, as when no provider is registered.
+ * nothing places them in the default collection once their collection is gone; the collections go; then the books
+ * whose collection went stay out, also where their provider handed one in again meanwhile, and the provider forgets
+ * each book the library no longer holds; those whose collection stayed (the delete failed) come back as they were. A
+ * books file Atlas cannot reach never holds up the delete: its books stay, and are placed in the default collection
+ * later, as when no provider is registered.
  */
 export async function deleteCollectionsWithBooks(app: App, collectionIds: readonly string[], deleteCollections: () => Promise<void>): Promise<void> {
   if (!bookProvider.get()) return deleteCollections();
@@ -77,11 +78,15 @@ export async function deleteCollectionsWithBooks(app: App, collectionIds: readon
     await deleteCollections();
   } finally {
     const held = new Set(AssetService.getInstance(app).loadedCollections().map((collection) => collection.id));
-    tellForgotten(taken.filter((book) => !held.has(book.collection)));
+    const went = taken.filter((book) => !held.has(book.collection));
     const stayed = taken.filter((book) => held.has(book.collection));
-    if (stayed.length > 0) {
-      await store.edit((books) => returnBooks(books, stayed)).catch((error: unknown) => console.error('[Atlas] The books of collections that stayed could not come back', error));
+    if (taken.length > 0) {
+      await store.edit((books) => {
+        removeBooks(books, went.map((book) => book.id));
+        returnBooks(books, stayed);
+      }).catch((error: unknown) => console.error('[Atlas] The books of the deleted collections could not be settled', error));
     }
+    tellForgotten(went.filter((book) => !store.get(book.id)));
   }
 }
 

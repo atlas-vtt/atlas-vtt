@@ -87,9 +87,21 @@ export function removeBooks(books: BookMap, ids: Iterable<string>): BookAsset[] 
   });
 }
 
-/** Puts books taken out back as they were, where none of their ids came in since. */
+/**
+ * Puts books taken out back as they were. Where a book came in again since (its provider handed it in), it keeps what
+ * came in, and the user's name and tags come back onto it where it has none.
+ */
 export function returnBooks(books: BookMap, returning: readonly BookAsset[]): void {
-  for (const book of returning) if (!books.has(book.id)) books.set(book.id, book);
+  for (const book of returning) {
+    const present = books.get(book.id);
+    if (!present) {
+      books.set(book.id, book);
+      continue;
+    }
+    const customName = present.customName ?? book.customName;
+    const tags = present.tags.length > 0 ? present.tags : book.tags;
+    if (customName !== present.customName || tags !== present.tags) books.set(book.id, { ...present, customName, tags });
+  }
 }
 
 /** Places every book in its collection as the library has it now (`placeOf`); returns the books whose collection changed. */
