@@ -8,6 +8,7 @@ export const itemBundle: Translation = {
   'itemBundle.builtIn': 'Atlas 内置的内容每个仓库都已具备，因此不会分享。',
   'itemBundle.missing': '它已不在你的仓库中。',
   'itemBundle.unreadable': '无法读取此模板。',
+  'itemBundle.newerTemplate': '此模板标记为由更新版本的 Atlas 制作，因此不会分享。请更新 Atlas，或将其文件中的 "version" 改回 {version}。',
   'itemBundle.exported': '已将 {name} 保存为 {file}。',
   'itemBundle.exportFailed': '导出失败：{reason}',
 };

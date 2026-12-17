@@ -8,6 +8,7 @@ export const itemBundle: Translation = {
   'itemBundle.builtIn': 'Lo que viene integrado en Atlas ya está en todas las bóvedas, así que no se comparte.',
   'itemBundle.missing': 'Esto ya no está en tu bóveda.',
   'itemBundle.unreadable': 'No se pudo leer esta plantilla.',
+  'itemBundle.newerTemplate': 'Esta plantilla está marcada como hecha con un Atlas más reciente, así que no se comparte. Actualiza Atlas o vuelve a poner "version" en su archivo a {version}.',
   'itemBundle.exported': '{name} se guardó como {file}.',
   'itemBundle.exportFailed': 'Falló la exportación: {reason}',
 };

@@ -10,7 +10,7 @@ import { isBuiltInDiceSetId } from '../../gameSystems/builtInDiceSets';
 import { cleanTemplate, templateBodyAt, vaultTemplates } from '../../statblocks/bundles/bundleTemplates';
 import { templateName } from '../../statblocks/library/templateFiles';
 import { TEMPLATE_FOLDER, templateBodyPath, templateFileName, templatePathIn } from '../../statblocks/library/templatePaths';
-import { isBuiltInTemplateId } from '../../statblocks/model/templateTypes';
+import { TEMPLATE_VERSION, isBuiltInTemplateId } from '../../statblocks/model/templateTypes';
 import { baseName } from '../../utils/pathUtils';
 import { DICE_SET_ROLE, TEMPLATE_BODY_ROLE, type BundleFileRole } from '../collectionBundle/bundleFormat';
 import { presetDiceSetId } from '../collectionBundle/bundlePresetFiles';
@@ -60,6 +60,8 @@ async function packTemplate(app: App, id: string): Promise<PackedItem> {
   const body = await templateBodyAt(app, path);
   const packed = await cleanTemplate(path, await app.vault.read(file), body);
   if (!packed) throw new Error(t('itemBundle.unreadable'));
+  // This Atlas cannot know a newer Atlas wrote it: a hand-raised version spreads read-only to everyone who installs it.
+  if (packed.entry.status === 'newer') throw new Error(t('itemBundle.newerTemplate', { version: TEMPLATE_VERSION }));
   const name = templateName(path);
   const vaultPath = templatePathIn(TEMPLATE_FOLDER, templateFileName(name));
   const files: PackedItemFile[] = [{ vaultPath, role: ITEM_ROLE['statblock-template'], text: packed.text }];
