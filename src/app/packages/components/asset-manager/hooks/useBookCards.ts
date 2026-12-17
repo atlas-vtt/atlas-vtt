@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useReducer, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react';
 import type { App } from 'obsidian';
 import type { BookProvider } from '../../../../api/apiTypes';
 import { bookProvider } from '../../../../books/bookProvider';
@@ -17,6 +17,10 @@ export interface BookCards {
   cards: AnyAsset[];
   /** The books file has been read. */
   loaded: boolean;
+  /** The books file could not be reached at the last reading. */
+  failed: boolean;
+  /** Reads the books file again after a reading that failed. */
+  retry: () => void;
 }
 
 /** The provider registered now, followed. */
@@ -47,10 +51,15 @@ export function useBookCards(app: App, collection: string, collections: readonly
   const books = useSyncExternalStore(store?.subscribe ?? followNothing, store?.getSnapshot ?? noBooks);
   const changes = useProviderChanges(provider);
   const previous = useRef<AnyAsset[]>([]);
+  const [reading, readAgain] = useReducer((count: number) => count + 1, 0);
+  const [failedReading, setFailedReading] = useState<number | null>(null);
 
   useEffect(() => {
-    if (store) runInBackground(store.load(), 'Reading the books');
-  }, [store]);
+    store?.load().catch((error: unknown) => {
+      console.error('[Atlas] Reading the books failed:', error);
+      setFailedReading(reading);
+    });
+  }, [store, reading]);
 
   const collectionsKey = collections.map((each) => `${each.id}\n${each.uid}`).join('\n');
   useEffect(() => {
@@ -72,5 +81,6 @@ export function useBookCards(app: App, collection: string, collections: readonly
     return previous.current;
   }, [app, shown, urls, provider, changes, shapesRead]);
 
-  return { cards, loaded: store?.isLoaded() ?? false };
+  const loaded = store?.isLoaded() ?? false;
+  return { cards, loaded, failed: store !== null && !loaded && failedReading === reading, retry: readAgain };
 }

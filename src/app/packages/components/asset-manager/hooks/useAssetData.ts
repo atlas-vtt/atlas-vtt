@@ -278,8 +278,9 @@ export function useAssetData(
 
   const books = useBookCards(app, selectedCollection, collections);
   const place: LoadedPlace = { tab: activeTab, collection: selectedCollection };
-  const assetsLoading = !isUnavailable && (!samePlace(loadedPlace, place) || (activeTab === 'books' && !books.loaded));
-  const assetsFailed = isUnavailable || (!assetsLoading && samePlace(failedPlace, place));
+  const booksFailed = activeTab === 'books' && books.failed;
+  const assetsLoading = !isUnavailable && (!samePlace(loadedPlace, place) || (activeTab === 'books' && !books.loaded && !books.failed));
+  const assetsFailed = isUnavailable || (!assetsLoading && (samePlace(failedPlace, place) || booksFailed));
   // Counts are loaded with the assets and cover every tab, so a tab switch keeps them.
   const loadedCounts = loadedPlace?.collection === selectedCollection ? counts : null;
   const assetCounts = useMemo(() => (loadedCounts ? { ...loadedCounts, books: books.cards.length } : null), [loadedCounts, books.cards.length]);
@@ -306,7 +307,8 @@ export function useAssetData(
     void loadFoldersForActiveTab();
     void loadAssetsForActiveTab();
     void reloadGlobalTags();
-  }, [isUnavailable, loadFoldersForActiveTab, loadAssetsForActiveTab, reloadGlobalTags]);
+    if (books.failed) books.retry();
+  }, [isUnavailable, loadFoldersForActiveTab, loadAssetsForActiveTab, reloadGlobalTags, books.failed, books.retry]);
 
   return {
     folders: shownFolders, shownFolderOf, assets: shownAssets, assetsLoading, assetsFailed, availableTags, tagsByGroup, tagsCollection, tagsLoading, collections, assetCounts, assetService,
