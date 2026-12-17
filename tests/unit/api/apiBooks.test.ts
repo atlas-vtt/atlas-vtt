@@ -3,12 +3,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAtlasApi } from '../../../src/app/api/atlasApi';
 import type { AtlasApi, BookProvider } from '../../../src/app/api/apiTypes';
 import { bookProvider } from '../../../src/app/books/bookProvider';
-import { BOOKS_FILE } from '../../../src/app/books/booksFile';
+import { BOOKS_FILE, serializeBooks } from '../../../src/app/books/booksFile';
+import type { BookAsset } from '../../../src/app/books/bookTypes';
 import { isLibraryFile } from '../../../src/app/services/library/libraryPaths';
 import { AssetService } from '../../../src/app/services/AssetService';
 import { createInMemoryApp } from '../../mocks/inMemoryVault';
 
 const INDEX = 'atlas-vtt/.atlas-data/assets-metadata.json';
+
+const stored: BookAsset = {
+  id: 'a1', type: 'book', name: 'Guide', customName: null, collection: 'Default', collectionUid: null, tags: [],
+  createdAt: 1, modifiedAt: 2, coverPath: null, pdfPath: 'Books/Guide.pdf', provider: 'reader',
+};
 
 function provider(fields: Partial<BookProvider> = {}): BookProvider & { [K in 'collectionChanged' | 'forget']: ReturnType<typeof vi.fn> } {
   return {
@@ -59,9 +65,9 @@ describe('books.upsert', () => {
     const reader = provider();
     api.books.setProvider(reader);
     await api.books.upsert({ id: 'a1', name: ' Field Guide ', collectionId: collection, coverPath: 'covers/a1.png', pdfPath: 'Books/Field Guide.pdf' });
-    expect(api.books.list()).toEqual([{ id: 'a1', name: 'Field Guide', collectionId: collection, tags: [], coverPath: 'covers/a1.png', pdfPath: 'Books/Field Guide.pdf', provider: 'reader' }]);
+    expect(await api.books.list()).toEqual([{ id: 'a1', name: 'Field Guide', collectionId: collection, tags: [], coverPath: 'covers/a1.png', pdfPath: 'Books/Field Guide.pdf', provider: 'reader' }]);
     expect(reader.collectionChanged).not.toHaveBeenCalled();
-    expect(Object.isFrozen(api.books.list()[0])).toBe(true);
+    expect(Object.isFrozen((await api.books.list())[0])).toBe(true);
   });
 
   it('answers a collection the library does not hold with the one the book went to', async () => {
@@ -70,7 +76,7 @@ describe('books.upsert', () => {
     api.books.setProvider(reader);
     await api.books.upsert({ id: 'a1', name: 'Guide', collectionId: 'Gone', coverPath: null, pdfPath: null });
     const defaultId = AssetService.getInstance(app).getDefaultCollectionId();
-    expect(api.books.list()[0]?.collectionId).toBe(defaultId);
+    expect((await api.books.list())[0]?.collectionId).toBe(defaultId);
     expect(reader.collectionChanged).toHaveBeenCalledWith('a1', defaultId);
   });
 
@@ -81,7 +87,7 @@ describe('books.upsert', () => {
     await api.books.upsert({ id: 'a1', name: 'Guide', collectionId: null, coverPath: null, pdfPath: null });
     await api.books.upsert({ id: 'b2', name: 'Atlas', collectionId: collection, coverPath: null, pdfPath: null });
     await api.books.upsert({ id: 'b2', name: 'Atlas', collectionId: null, coverPath: 'covers/b2.png', pdfPath: null });
-    expect(api.books.list().map((book) => [book.id, book.collectionId, book.coverPath])).toEqual([
+    expect((await api.books.list()).map((book) => [book.id, book.collectionId, book.coverPath])).toEqual([
       ['a1', AssetService.getInstance(app).getDefaultCollectionId(), null],
       ['b2', collection, 'covers/b2.png'],
     ]);
@@ -94,7 +100,16 @@ describe('books.upsert', () => {
     await api.books.upsert({ id: 'a1', name: 'Guide', collectionId: collection, coverPath: null, pdfPath: null });
     await api.books.remove('nothing');
     await api.books.remove('a1');
-    expect(api.books.list()).toEqual([]);
+    expect(await api.books.list()).toEqual([]);
+  });
+});
+
+describe('books.list', () => {
+  it('names the books Atlas holds once it has read them, before any upsert', async () => {
+    const { app, files } = createInMemoryApp({ files: { [BOOKS_FILE]: serializeBooks([stored]) } });
+    const api = createAtlasApi(app, () => app, '1.0.0');
+    expect((await api.books.list()).map((book) => [book.id, book.name, book.provider])).toEqual([['a1', 'Guide', 'reader']]);
+    expect(files.get(BOOKS_FILE)).toBe(serializeBooks([stored]));
   });
 });
 
@@ -128,6 +143,6 @@ it('does nothing with books once Atlas unloaded', async () => {
   const api = createAtlasApi({} as never, () => null, '1.0.0');
   expect(api.books.setProvider(provider())()).toBeUndefined();
   expect(bookProvider.get()).toBeNull();
-  expect(api.books.list()).toEqual([]);
+  expect(await api.books.list()).toEqual([]);
   await expect(api.books.upsert({ id: 'a', name: 'n', collectionId: 'c', coverPath: null, pdfPath: null })).rejects.toThrow('unloaded');
 });

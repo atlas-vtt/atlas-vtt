@@ -33,7 +33,7 @@ it('exports a collection without its books, their PDFs or covers', async () => {
   const api = createAtlasApi(vault.app, () => vault.app, '1.0.0');
   api.books.setProvider(reader);
   await api.books.upsert({ id: 'a1', name: 'Field Guide', collectionId: 'Bestiary', coverPath: COVER, pdfPath: PDF });
-  expect(api.books.list().map((book) => book.collectionId)).toEqual(['Bestiary']);
+  expect((await api.books.list()).map((book) => book.collectionId)).toEqual(['Bestiary']);
 
   const preview = await prepareCollectionExport(vault.app, assets, 'Bestiary');
   const bundle = await exportCollectionBundle(vault.app, assets, preview, { kind: 'release', version: preview.suggestedVersion });

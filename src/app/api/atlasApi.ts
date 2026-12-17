@@ -96,7 +96,7 @@ export function createAtlasApi(app: App, running: ApiApp, atlasVersion: string, 
       setProvider: whileRunning(running, (): Remove => nothing, setBookProvider),
       upsert: whileRunning(running, unloaded, upsertBook),
       remove: whileRunning(running, () => Promise.resolve(), removeBook),
-      list: whileRunning(running, (): readonly BookSummary[] => [], bookSummaries),
+      list: whileRunning(running, (): Promise<readonly BookSummary[]> => Promise.resolve([]), bookSummaries),
     }),
     assetManager: Object.freeze({
       open: whileRunning(running, () => undefined, (_app, tab?: AssetManagerTabId) => openAssetManagerOn(hosts.openAssetManager, tab)),

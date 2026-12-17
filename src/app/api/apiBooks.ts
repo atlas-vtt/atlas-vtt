@@ -108,9 +108,10 @@ export async function removeBook(app: App, id: unknown): Promise<void> {
   await BookStore.forApp(app).edit((books) => removeBooks(books, [id]));
 }
 
-export function bookSummaries(app: App): readonly BookSummary[] {
+/** `books.list`: the library's books, once their file has been read. */
+export async function bookSummaries(app: App): Promise<readonly BookSummary[]> {
   const store = BookStore.forApp(app);
-  runInBackground(store.load(), 'Reading the books');
+  await store.load();
   return Object.freeze(store.getSnapshot().map((book) => Object.freeze({
     id: book.id,
     name: bookName(book),

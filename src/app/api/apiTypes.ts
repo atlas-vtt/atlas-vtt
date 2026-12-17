@@ -146,8 +146,8 @@ export interface AtlasApi {
     readonly upsert: (book: BookUpsert) => Promise<void>;
     /** Removes a book from the library; an id that names none is skipped. */
     readonly remove: (id: string) => Promise<void>;
-    /** The library's books, of every provider; none until Atlas has read them (after its first `upsert`). */
-    readonly list: () => readonly BookSummary[];
+    /** The library's books, of every provider, once Atlas has read them: an empty list means the library holds none. */
+    readonly list: () => Promise<readonly BookSummary[]>;
   };
   readonly assetManager: {
     /** Opens the asset manager over the window on `tab`, or where it was left; Books only while a provider is registered. */

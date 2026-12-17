@@ -110,7 +110,7 @@ describe('renaming a book', () => {
     await vi.waitFor(() => expect(card().name).toBe('Monster Manual'));
     await upsert('Field Guide (2nd printing)');
     expect(card().name).toBe('Monster Manual');
-    expect(bookSummaries(app)[0]?.name).toBe('Monster Manual');
+    expect((await bookSummaries(app))[0]?.name).toBe('Monster Manual');
     await store.idle();
   });
 
