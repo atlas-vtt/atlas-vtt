@@ -38,6 +38,11 @@ async function library() {
   return { ...vault, assets, provider, card };
 }
 
+/** Whether `work` settled within a moment: a call that waits on a provider that never answers does not. */
+async function settles(work: Promise<unknown>): Promise<boolean> {
+  return Promise.race([work.then(() => true), new Promise<boolean>((resolve) => { window.setTimeout(() => resolve(false), 200); })]);
+}
+
 /** Presses the button of the confirmation dialog Atlas shows over everything. */
 async function confirm(label: string): Promise<void> {
   const button = await waitFor(() => screen.getByRole('button', { name: label }));
@@ -91,6 +96,20 @@ describe('what the user does with a book', () => {
     expect(files.get(PDF)).toBe('PDF');
   });
 
+  it('forgets every book chosen and lets go of them, while their provider never answers a forget', async () => {
+    const { app, provider, card } = await library();
+    provider.forget.mockImplementation(() => new Promise(() => undefined));
+    await takeBook(app, provider, { id: 'b2', name: 'Atlas of Lost Roads', collectionId: 'Monsters', coverPath: null, pdfPath: null, workedAt: null });
+    const second = bookCard(app, BookStore.forApp(app).get('b2')!, null);
+    const setSelected = vi.fn();
+    const forgetting = forgetBookCards(app, [card(), second], setSelected);
+    await confirm('Forget 2 books');
+    expect(await settles(forgetting)).toBe(true);
+    expect(provider.forget.mock.calls).toEqual([['a1'], ['b2']]);
+    expect(setSelected).toHaveBeenCalled();
+    expect(BookStore.forApp(app).getSnapshot()).toEqual([]);
+  });
+
   it('moves it to another collection and tells its provider', async () => {
     const { app, provider, card } = await library();
     const defaultId = AssetService.getInstance(app).getDefaultCollectionId();
@@ -132,5 +151,17 @@ describe('what the user does with a book', () => {
     expect(BookStore.forApp(app).get('a1')).toBeUndefined();
     expect(provider.forget).toHaveBeenCalledWith('a1');
     expect(files.get(PDF)).toBe('PDF');
+  });
+
+  it('deletes the collection without waiting on a provider that never answers a forget', async () => {
+    const { app, assets, provider } = await library();
+    provider.forget.mockImplementation(() => new Promise(() => undefined));
+    const { result } = renderHook(() => useTagsAndCollections(app, assets, 'Monsters', { tokens: [], maps: [], books: [] }, vi.fn(), async () => undefined, async () => undefined));
+    let deleted: Promise<boolean> = Promise.resolve(false);
+    act(() => { deleted = result.current.handleDeleteCollections([{ id: 'Monsters', name: 'Monsters' }]); });
+    await confirm('Delete');
+    expect(await settles(deleted)).toBe(true);
+    expect(provider.forget).toHaveBeenCalledWith('a1');
+    expect((await assets.getCollections()).map((collection) => collection.id)).not.toContain('Monsters');
   });
 });

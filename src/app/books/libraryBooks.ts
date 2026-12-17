@@ -32,6 +32,11 @@ function tellMoved(moved: readonly BookAsset[]): void {
   for (const book of moved) providerOf(book)?.collectionChanged(book.id, book.collection);
 }
 
+/** Its forget is not waited for: nothing the provider does, or never does, may hold up Atlas. */
+function tellForgotten(forgotten: readonly BookAsset[]): void {
+  for (const book of forgotten) void providerOf(book)?.forget(book.id);
+}
+
 /** A provider's book taken in; a collection named that the library does not hold is answered with the one the book is in. */
 export async function takeBook(app: App, provider: BookProvider, input: BookInput): Promise<void> {
   const context = await placementOf(app);
@@ -49,8 +54,7 @@ export async function moveBooksTo(app: App, ids: readonly string[], collectionId
 
 /** Takes books out of the library and has their provider forget them; their PDFs, notes and tokens stay. */
 export async function forgetBooks(app: App, ids: readonly string[]): Promise<void> {
-  const removed = await BookStore.forApp(app).edit((books) => removeBooks(books, ids));
-  await forgetWithProvider(removed);
+  tellForgotten(await BookStore.forApp(app).edit((books) => removeBooks(books, ids)));
 }
 
 /**
@@ -61,13 +65,6 @@ export async function bookIdsIn(app: App, collectionIds: readonly string[]): Pro
   const store = BookStore.forApp(app);
   await store.load();
   return store.getSnapshot().filter((book) => collectionIds.includes(book.collection)).map((book) => book.id);
-}
-
-async function forgetWithProvider(books: readonly BookAsset[]): Promise<void> {
-  for (const book of books) {
-    const provider = providerOf(book);
-    if (provider) await provider.forget(book.id);
-  }
 }
 
 /** Places every book in its collection as the library has it now, after collections were renamed or went. */
