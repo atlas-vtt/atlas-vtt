@@ -2,7 +2,7 @@ import type { App } from 'obsidian';
 import type { BookProvider } from '../api/apiTypes';
 import { AssetService } from '../services/AssetService';
 import type { PlacementContext } from './bookPlacement';
-import { moveBooks, placeBooks, removeBooks, removeCollectionBooks, renameBook, retagBooks, setBookTags, upsertBook } from './bookEdits';
+import { moveBooks, placeBooks, removeBooks, renameBook, retagBooks, setBookTags, upsertBook } from './bookEdits';
 import { bookProvider, providerCalls } from './bookProvider';
 import { BookStore } from './BookStore';
 import type { BookAsset, BookInput } from './bookTypes';
@@ -56,10 +56,14 @@ export async function forgetBooks(app: App, ids: readonly string[]): Promise<voi
   await forgetWithProvider(removed);
 }
 
-/** A collection was deleted: its books go with it, and their provider forgets them. */
-export async function removeBooksOfCollection(app: App, collectionId: string): Promise<void> {
-  const removed = await BookStore.forApp(app).edit((books) => removeCollectionBooks(books, collectionId));
-  await forgetWithProvider(removed);
+/**
+ * The books in the collections named, read before they are deleted: once a collection is gone, its books are placed in
+ * the default collection (`followCollections`), so its delete forgets them by these ids.
+ */
+export async function bookIdsIn(app: App, collectionIds: readonly string[]): Promise<string[]> {
+  const store = BookStore.forApp(app);
+  await store.load();
+  return store.getSnapshot().filter((book) => collectionIds.includes(book.collection)).map((book) => book.id);
 }
 
 async function forgetWithProvider(books: readonly BookAsset[]): Promise<void> {

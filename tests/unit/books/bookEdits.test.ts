@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BookMap } from '../../../src/app/books/BookStore';
 import type { BookAsset } from '../../../src/app/books/bookTypes';
-import { moveBooks, placeBooks, removeCollectionBooks, renameBook, retagBooks, setBookTags, upsertBook } from '../../../src/app/books/bookEdits';
+import { moveBooks, placeBooks, removeBooks, renameBook, retagBooks, setBookTags, upsertBook } from '../../../src/app/books/bookEdits';
 import { bookName } from '../../../src/app/books/bookTypes';
 import type { PlacementContext } from '../../../src/app/books/bookPlacement';
 
@@ -109,9 +109,9 @@ describe('the user\'s changes to books', () => {
     expect(shelf.get('b2')?.tags).toEqual(['Bestiary']);
   });
 
-  it('removes a collection\'s books and returns them', () => {
+  it('removes the books named and returns those that were there', () => {
     const shelf = books(book(), book({ id: 'b2', collection: 'Default' }));
-    expect(removeCollectionBooks(shelf, 'Monsters').map((each) => each.id)).toEqual(['a1']);
+    expect(removeBooks(shelf, ['a1', 'gone']).map((each) => each.id)).toEqual(['a1']);
     expect([...shelf.keys()]).toEqual(['b2']);
   });
 });

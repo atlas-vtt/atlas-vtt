@@ -87,11 +87,6 @@ export function removeBooks(books: BookMap, ids: Iterable<string>): BookAsset[] 
   });
 }
 
-/** Removes a collection's books; returns them. */
-export function removeCollectionBooks(books: BookMap, collection: string): BookAsset[] {
-  return removeBooks(books, [...books.values()].filter((book) => book.collection === collection).map((book) => book.id));
-}
-
 /** Places every book in its collection as the library has it now (`placeOf`); returns the books whose collection changed. */
 export function placeBooks(books: BookMap, context: PlacementContext, now: number): BookAsset[] {
   const moved: BookAsset[] = [];

@@ -1,7 +1,7 @@
 import type * as React from 'react';
 import { useState, useCallback } from 'react';
 import type { App } from 'obsidian';
-import { removeBooksOfCollection, retagCollectionBooks, setTagsOfBooks } from '../../../../books/libraryBooks';
+import { bookIdsIn, forgetBooks, retagCollectionBooks, setTagsOfBooks } from '../../../../books/libraryBooks';
 import { areBooks } from '../utils/bookActions';
 import type { AnyAsset, Tag } from '../types';
 import type { AssetService } from '../../../../services/AssetService';
@@ -146,8 +146,9 @@ export function useTagsAndCollections(
     try {
       const plan = await planCollectionDelete(app, assetService, ids);
       if (!(await confirmAction(collectionDeleteConfirmation(deletable, plan)))) return false;
+      const books = await bookIdsIn(app, ids);
       await carryOutCollectionDelete(app, assetService, ids, plan).finally(reloadCollections);
-      for (const id of ids) await removeBooksOfCollection(app, id);
+      await forgetBooks(app, books).catch((error: unknown) => console.error('[AssetManager] Failed to forget the books of deleted collections:', error));
     } catch (error) {
       console.error('[AssetManager] Failed to delete collection:', error);
       showAtlasToast(t('am.collection.deleteFailed', { count: deletable.length }));
