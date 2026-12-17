@@ -94,6 +94,26 @@ describe('libraryTokens while the library changes', () => {
     expect(storedArt(files)).toEqual([]);
   });
 
+  it('leaves no token in a collection deleted while the token was being written', async () => {
+    const { api, assets, files, collection } = await setup();
+    let deleting: Promise<unknown> = Promise.resolve();
+    convert.mockImplementationOnce(async (file: File) => {
+      const image = blob(`converted:${file.type}`);
+      const bytes = image.arrayBuffer.bind(image);
+      // The save's first read of the art: a delete of the collection starts as the token is written.
+      image.arrayBuffer = async () => {
+        deleting = assets.deleteAssets([], { collections: [collection] });
+        return bytes();
+      };
+      return { image, thumbnail: blob('thumbnail'), preview: null };
+    });
+    await api.libraryTokens.create({ collectionId: collection, name: 'Hag', image: png() }).catch(() => null);
+    await deleting;
+    expect((await assets.getCollections()).map((each) => each.id)).not.toContain(collection);
+    expect((await assets.getTokenAssets()).filter((each) => each.collection === collection)).toEqual([]);
+    expect(storedArt(files)).toEqual([]);
+  });
+
   it('resolves null and writes nothing for a token deleted while its new art converted', async () => {
     const { api, assets, files, collection } = await setup();
     const made = await api.libraryTokens.create({ collectionId: collection, name: 'Hag', image: png() });
