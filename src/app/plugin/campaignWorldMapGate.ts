@@ -13,7 +13,8 @@ import { worldMapTree } from '../services/worldMapTree';
  * campaign changes, the asset index or a scene's artwork changes, one of its scenes is saved (its
  * pins may lead elsewhere now), or a note its pins link is written (it may be a quest now, or have
  * its id). A world map the campaign names that is no map or scene of the library with an image
- * (deleted, or a scene that shows none) is `no-image`, which the GM is told.
+ * (deleted, or a scene that shows none) is `no-image`, which the GM is told. One whose own scene hides
+ * anything from players (`playersSeeWhole`) is none, as while none is chosen, until it is saved open.
  */
 export function campaignWorldMapGate(
   app: App,
