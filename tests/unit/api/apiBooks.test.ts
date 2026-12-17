@@ -102,15 +102,15 @@ describe('where books are kept, for older Atlas versions', () => {
   it('keeps them out of the asset index and every library file, in a hidden file no older Atlas reads', async () => {
     const { api, files, collection, app } = await setup();
     api.books.setProvider(provider());
-    await api.books.upsert({ id: 'a1', name: 'Guide', collectionId: collection, coverPath: null, pdfPath: 'Books/Guide.pdf' });
+    await api.books.upsert({ id: 'guide-pdf-sha', name: 'Guide', collectionId: collection, coverPath: null, pdfPath: 'Books/Guide.pdf' });
     await AssetService.getInstance(app).refreshMetadata();
 
     const index = JSON.parse(files.get(INDEX)!) as { assets: Record<string, { type: string }> };
     expect(Object.values(index.assets).map((asset) => asset.type)).not.toContain('book');
-    expect([...files.keys()].filter((path) => path.startsWith('atlas-vtt/collections/') && files.get(path)?.includes('a1'))).toEqual([]);
+    expect([...files.keys()].filter((path) => path.startsWith('atlas-vtt/collections/') && files.get(path)?.includes('guide-pdf-sha'))).toEqual([]);
     expect(isLibraryFile(BOOKS_FILE)).toBe(false);
     expect(app.vault.getFiles().map((file) => file.path)).not.toContain(BOOKS_FILE);
-    expect(JSON.parse(files.get(BOOKS_FILE)!).books.map((book: { id: string }) => book.id)).toEqual(['a1']);
+    expect(JSON.parse(files.get(BOOKS_FILE)!).books.map((book: { id: string }) => book.id)).toEqual(['guide-pdf-sha']);
   });
 });
 

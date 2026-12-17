@@ -93,7 +93,7 @@ describe('views.overlayHost', () => {
     expect(later).not.toHaveBeenCalled();
   });
 
-  it('keeps the map\'s keys, paste among them, from running for a key pressed inside it', async () => {
+  it('keeps the map\'s keys, paste among them, from running for a key pressed inside it, and for any while it is modal', async () => {
     const { leaf, view } = mapLeaf('map-one');
     const { app } = workspaceApp([leaf], leaf);
     const host = await apiFor(app).views.overlayHost();
@@ -111,6 +111,12 @@ describe('views.overlayHost', () => {
     expect(paste).not.toHaveBeenCalled();
     pressPaste(view.containerEl);
     expect(paste).toHaveBeenCalledTimes(1);
+    host!.setModal(true);
+    pressPaste(document.body);
+    expect(paste).toHaveBeenCalledTimes(1);
+    host!.setModal(false);
+    pressPaste(document.body);
+    expect(paste).toHaveBeenCalledTimes(2);
   });
 
   it('pastes nothing onto the map while the pointer is over it, and at the view\'s centre while the pointer is elsewhere', async () => {
