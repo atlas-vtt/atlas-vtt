@@ -1,3 +1,9 @@
+import type { CollectionSummary, CreatedToken, GameSystemSummary, LibraryTokenSummary, NewToken, TokenChange, TokenRing } from './apiLibraryTypes';
+import type { SheetHandle, StatblockSheetProps, TemplateSummary } from './apiSheetTypes';
+
+export type * from './apiLibraryTypes';
+export type * from './apiSheetTypes';
+
 export interface ApiVersion {
   readonly major: number;
   readonly minor: number;
@@ -66,5 +72,49 @@ export interface AtlasApi {
     readonly onChange: (listener: () => void) => Remove;
     /** Moves tokens together, so several that moved at once arrive at once; a token `tokens` does not list stays where it is. */
     readonly place: (moves: readonly TokenMove[], options?: PlaceOptions) => void;
+  };
+  readonly statblocks: {
+    /** The library's templates, built-ins first, then the vault's by name; only built-ins until the library has read the vault. */
+    readonly templates: () => readonly TemplateSummary[];
+    /**
+     * Draws a statblock into `host` as the panel beside a native statblock note draws it, with the same
+     * classes and widths, and its values edited in place. What needs a note is left out: the card's
+     * menu (editing, changing or copying the template, Properties), linking tokens and rests; the
+     * art is chosen in Atlas's token panel and handed to the plugin (`art`).
+     */
+    readonly sheet: (host: HTMLElement, props: StatblockSheetProps) => SheetHandle;
+  };
+  readonly gameSystems: {
+    /** The built-in game systems, then the user's by name; only built-ins until Atlas has opened the user's. */
+    readonly list: () => readonly GameSystemSummary[];
+  };
+  readonly collections: {
+    /** The library's collections, as the asset manager lists them; none until Atlas has read the library. */
+    readonly list: () => readonly CollectionSummary[];
+    /** The collection new content goes to when none is chosen; null until Atlas has read the library. */
+    readonly defaultId: () => string | null;
+    /** Opens Atlas's dialog for a new collection; resolves with the collection made, or null when it was closed. */
+    readonly createWithDialog: () => Promise<CollectionSummary | null>;
+  };
+  /** Tokens of the library, as the asset manager's Tokens tab shows them; `tokens` are those on the map. */
+  readonly libraryTokens: {
+    /** The library tokens of a collection, in no set order. Rejects a collection the library does not hold. */
+    readonly list: (collectionId: string) => Promise<readonly LibraryTokenSummary[]>;
+    /**
+     * Makes a library token as Atlas's token creator does: the art converted and cropped into the
+     * ring, written to Atlas's assets folder with a thumbnail, and the token recorded in the
+     * collection. Rejects input that is not a token, and a collection the library does not hold.
+     */
+    readonly create: (token: NewToken) => Promise<CreatedToken>;
+    /**
+     * Changes a library token in place: it keeps its id, so encounters keep it, and new art is written over its art file
+     * as the token editor writes it, so maps that placed it and notes that name its picture show the new art. Resolves
+     * with the token's id and art path, or null when no token has that id. Rejects input that is no change.
+     */
+    readonly update: (id: string, change: TokenChange) => Promise<CreatedToken | null>;
+    /** Deletes library tokens with their art, as the asset manager's Delete does; ids that name no token are skipped. */
+    readonly remove: (ids: readonly string[]) => Promise<void>;
+    /** Where a token's ring lies over the picture it is made from, so a plugin can frame art to show whole inside it. */
+    readonly ring: () => TokenRing;
   };
 }

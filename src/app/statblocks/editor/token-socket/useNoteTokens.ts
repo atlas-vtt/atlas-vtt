@@ -8,7 +8,7 @@ import { AssetThumbnailService, type ThumbnailUpdate } from '../../../services/A
 export type { CardToken };
 
 export interface NoteTokens {
-  /** The tokens linked to the note, from any collection. */
+  /** The tokens linked to the note, from any collection; none without a note. */
   linked: readonly CardToken[];
   /** The collection's tokens, by name: what the note can be linked to. */
   choices: readonly CardToken[];
@@ -42,7 +42,7 @@ function patched(cards: readonly CardToken[], updates: readonly ThumbnailUpdate[
  * Read while `active`, and again whenever the asset index changes; finished
  * thumbnails arrive as patches.
  */
-export function useNoteTokens(app: App, notePath: string, collectionId: string | null, active: boolean): NoteTokens {
+export function useNoteTokens(app: App, notePath: string | null, collectionId: string | null, active: boolean): NoteTokens {
   const [tokens, setTokens] = useState<NoteTokens>(NONE);
   const [revision, reload] = useReducer((count: number): number => count + 1, 0);
 
@@ -76,7 +76,7 @@ export function useNoteTokens(app: App, notePath: string, collectionId: string |
         thumbnails.ensureThumbnails(inCollection);
         if (cancelled) return;
         setTokens({
-          linked: cardsOf(app, all.filter((asset) => asset.statblockPath === notePath), thumbnails),
+          linked: notePath === null ? [] : cardsOf(app, all.filter((asset) => asset.statblockPath === notePath), thumbnails),
           choices: cardsOf(app, inCollection, thumbnails),
           loaded: true,
         });

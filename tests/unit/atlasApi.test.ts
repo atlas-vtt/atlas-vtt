@@ -1,14 +1,22 @@
 import { afterEach, expect, it } from 'vitest';
+import type { App } from 'obsidian';
 import { createAtlasApi } from '../../src/app/api/atlasApi';
+import { API_VERSION } from '../../src/app/api/apiVersion';
 import { appearanceSettings, tokenOverlays } from '../../src/app/api/extensionPoints';
+import { serializeTemplate } from '../../src/app/statblocks/format/templateFormat';
+import { TemplateLibrary } from '../../src/app/statblocks/library/TemplateLibrary';
+import { TEMPLATE_FORMAT } from '../../src/app/statblocks/model/templateTypes';
+import { createInMemoryApp } from '../mocks/inMemoryVault';
 
+const apps: App[] = [];
 afterEach(() => {
   appearanceSettings.clear();
   tokenOverlays.clear();
+  for (const app of apps.splice(0)) TemplateLibrary.release(app);
 });
 
 it('adds what another plugin hands in until it takes it back, and ignores what is not one', () => {
-  const api = createAtlasApi({ workspace: { on: () => ({}), offref: () => undefined } } as never, '1.0.0');
+  const api = createAtlasApi({} as never, () => null, '1.0.0');
   const remove = api.tokens.addOverlay({ image: 'data:image/png;base64,AA', span: 1.3 });
   expect(tokenOverlays.list()).toEqual([{ image: 'data:image/png;base64,AA', span: 1.3 }]);
   remove();
@@ -25,5 +33,40 @@ it('adds what another plugin hands in until it takes it back, and ignores what i
   expect(appearanceSettings.list()).toEqual([mount]);
   removeSetting();
   expect(appearanceSettings.list()).toEqual([]);
-  expect(Object.isFrozen(api) && Object.isFrozen(api.tokens)).toBe(true);
+  expect(Object.isFrozen(api) && Object.isFrozen(api.tokens) && Object.isFrozen(api.statblocks) && Object.isFrozen(api.collections) && Object.isFrozen(api.libraryTokens)).toBe(true);
+  expect(api.apiVersion).toEqual({ major: 0, minor: 3 });
+  expect(api.apiVersion).toBe(API_VERSION);
+});
+
+it('lists the library\'s templates, built-ins first, then the vault\'s', async () => {
+  const marsh = { format: TEMPLATE_FORMAT, version: 1, id: 'marsh-q3w8e1', fields: [], layout: { maxColumns: 1, blocks: [] } };
+  const { app } = createInMemoryApp({ files: { 'atlas-vtt/statblock-templates/Marsh creature.atlastemplate': serializeTemplate(marsh) } });
+  apps.push(app);
+  const api = createAtlasApi(app, () => app, '1.0.0');
+  const library = TemplateLibrary.forApp(app);
+  await new Promise<void>((resolve) => {
+    const stop = library.subscribe(() => { if (!library.isLoading()) { stop(); resolve(); } });
+    if (!library.isLoading()) resolve();
+  });
+
+  const templates = api.statblocks.templates();
+  expect(templates.at(-1)).toEqual({ id: 'marsh-q3w8e1', name: 'Marsh creature', builtIn: false });
+  expect(templates.find((template) => template.id === 'builtin:cairn-creature')).toEqual({ id: 'builtin:cairn-creature', name: 'Cairn', builtIn: true });
+  expect(templates.slice(0, -1).every((template) => template.builtIn)).toBe(true);
+  expect(Object.isFrozen(templates) && Object.isFrozen(templates[0])).toBe(true);
+});
+
+it('does nothing once Atlas unloaded', async () => {
+  const api = createAtlasApi({} as never, () => null, '1.0.0');
+  expect(api.statblocks.templates()).toEqual([]);
+  expect(api.collections.list()).toEqual([]);
+  expect(api.collections.defaultId()).toBeNull();
+  await expect(api.collections.createWithDialog()).resolves.toBeNull();
+  expect(api.gameSystems.list()).toEqual([]);
+  await expect(api.libraryTokens.remove(['token-1'])).resolves.toBeUndefined();
+  await expect(api.libraryTokens.create({ collectionId: 'c', name: 'n', image: new ArrayBuffer(8) })).rejects.toThrow('unloaded');
+  await expect(api.libraryTokens.update('t', { name: 'n' })).rejects.toThrow('unloaded');
+  await expect(api.libraryTokens.list('c')).rejects.toThrow('unloaded');
+  const sheet = api.statblocks.sheet({} as HTMLElement, { templateId: 'x', values: {}, onChange: () => undefined });
+  expect(() => { sheet.update({ templateId: 'x', values: {}, onChange: () => undefined }); sheet.destroy(); }).not.toThrow();
 });

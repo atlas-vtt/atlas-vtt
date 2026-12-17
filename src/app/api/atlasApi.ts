@@ -1,13 +1,24 @@
 import type { App, Plugin } from 'obsidian';
-import type { AtlasApi, Remove, SettingMount, TokenOverlay } from './apiTypes';
-import { createTokenAccess, releaseMapWatches } from './tokenAccess';
+import { TemplateLibrary } from '../statblocks/library/TemplateLibrary';
+import { collectionSummaries, createCollectionWithDialog, defaultCollectionId } from './apiCollections';
+import { gameSystemSummaries } from './apiGameSystems';
+import { tokenRing } from './apiTokenRing';
+import { createToken, listTokens, removeTokens, updateToken } from './apiTokens';
+import type { AtlasApi, CollectionSummary, GameSystemSummary, Remove, SettingMount, TemplateSummary, TokenOverlay } from './apiTypes';
 import { API_VERSION } from './apiVersion';
 import { appearanceSettings, tokenOverlays } from './extensionPoints';
+import { INERT_SHEET, releaseStatblockSheets, showStatblockSheet } from './statblockSheet';
+import { createTokenAccess, releaseMapWatches } from './tokenAccess';
 
 export const API_READY_EVENT = 'atlas-vtt:api-ready';
 export const API_UNLOAD_EVENT = 'atlas-vtt:api-unload';
 
 const nothing: Remove = () => undefined;
+
+/** The app while Atlas runs; null once it unloaded, when every call does nothing. */
+export type ApiApp = () => App | null;
+
+const unloaded = (): Promise<never> => Promise.reject(new Error('Atlas VTT has unloaded.'));
 
 /** An overlay as another plugin hands it in, copied so it cannot change under Atlas; `null` when it is not one. */
 function readOverlay(value: unknown): TokenOverlay | null {
@@ -18,8 +29,20 @@ function readOverlay(value: unknown): TokenOverlay | null {
   return Object.freeze({ image, span });
 }
 
-/** The API object: frozen; what other plugins add goes when Atlas unloads (`releaseExtensions`). */
-export function createAtlasApi(app: App, atlasVersion: string): AtlasApi {
+function templateSummaries(app: App): readonly TemplateSummary[] {
+  return Object.freeze(TemplateLibrary.forApp(app).list().map((entry) => Object.freeze({ id: entry.template.id, name: entry.name, builtIn: entry.builtIn })));
+}
+
+/** `call` with the app while Atlas runs; what `gone` answers once it unloaded. */
+function whileRunning<A extends unknown[], R>(app: ApiApp, gone: () => R, call: (running: App, ...args: A) => R): (...args: A) => R {
+  return (...args) => {
+    const running = app();
+    return running ? call(running, ...args) : gone();
+  };
+}
+
+/** The API object: frozen; what other plugins add goes when Atlas unloads (`registerAtlasApi`). */
+export function createAtlasApi(app: App, running: ApiApp, atlasVersion: string): AtlasApi {
   const tokenAccess = createTokenAccess(app);
   return Object.freeze({
     apiVersion: API_VERSION,
@@ -37,6 +60,25 @@ export function createAtlasApi(app: App, atlasVersion: string): AtlasApi {
       onChange: tokenAccess.onChange,
       place: tokenAccess.place,
     }),
+    statblocks: Object.freeze({
+      templates: whileRunning(running, (): readonly TemplateSummary[] => [], templateSummaries),
+      sheet: whileRunning(running, () => INERT_SHEET, showStatblockSheet),
+    }),
+    gameSystems: Object.freeze({
+      list: whileRunning(running, (): readonly GameSystemSummary[] => [], gameSystemSummaries),
+    }),
+    collections: Object.freeze({
+      list: whileRunning(running, (): readonly CollectionSummary[] => [], collectionSummaries),
+      defaultId: whileRunning(running, () => null, defaultCollectionId),
+      createWithDialog: whileRunning(running, () => Promise.resolve(null), createCollectionWithDialog),
+    }),
+    libraryTokens: Object.freeze({
+      list: whileRunning(running, unloaded, listTokens),
+      create: whileRunning(running, unloaded, createToken),
+      update: whileRunning(running, unloaded, updateToken),
+      remove: whileRunning(running, () => Promise.resolve(), removeTokens),
+      ring: tokenRing,
+    }),
   });
 }
 
@@ -46,9 +88,12 @@ export function createAtlasApi(app: App, atlasVersion: string): AtlasApi {
  */
 export function registerAtlasApi(plugin: Plugin & { api?: AtlasApi | undefined }): void {
   const { app } = plugin;
-  const api = createAtlasApi(app, plugin.manifest.version);
+  let running: App | null = app;
+  const api = createAtlasApi(app, () => running, plugin.manifest.version);
   plugin.api = api;
   plugin.register(() => {
+    running = null;
+    releaseStatblockSheets();
     releaseMapWatches();
     appearanceSettings.clear();
     tokenOverlays.clear();

@@ -5,6 +5,7 @@ import { isEmptyValue } from '../../values/emptyValue';
 import { readField, type FieldRecord } from '../../values/fieldValues';
 import { foldedBlocks, refoldable, type FoldedBlock } from '../../render/foldRule';
 import { FoldedChips } from '../panel-frame/FoldedChips';
+import { useHostBlockHover } from '../values-sheet/useHostBlockHover';
 import { PanelCard } from '../panel-frame/PanelFrame';
 import type { ValueWriter } from '../paneServices';
 import { PaneEditContext } from './paneEditContext';
@@ -76,6 +77,7 @@ export function PaneCanvas(props: PaneCanvasProps): React.JSX.Element {
   const recovery = usePaneRecovery(app, notePath, template);
   const character = usePaneCharacterValues(app, notePath, template, record);
   const { spots } = editor.controller;
+  useHostBlockHover(cardRef, template);
 
   // A chip unfolds its section with focus in its first value ("Add spell").
   useEffect(() => {

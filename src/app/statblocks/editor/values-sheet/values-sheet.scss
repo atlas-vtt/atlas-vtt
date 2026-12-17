@@ -1,6 +1,126 @@
+@use '../../../../../styles/tokens' as *;
+@use '../../../../../styles/mixins' as *;
+
 // The pane's card in an element another plugin gives (`mountValuesSheet`): the note panel's element,
 // which fills that element instead of sharing a note view's row with the note.
 .atlas-vtt-plugin.atlas-sb-note-panel.atlas-sb-values-sheet {
   width: 100%;
   height: 100%;
+}
+
+// The host plugin's element scrolls the sheet: a wheel over a card that has nothing of its own to
+// scroll goes on to it, as it would over any other content of that element.
+.atlas-vtt-plugin.atlas-sb-values-sheet .atlas-sb-note-panel__scroll {
+  overscroll-behavior: auto;
+}
+
+// A plugin's doubt beside the value it is about (`FieldMark`): the warning colour of the pane's own
+// marks, small enough to sit in a line of the card or a Table's cell without moving its text.
+.atlas-vtt-plugin.atlas-sb-values-sheet {
+  .atlas-sb-field-mark {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    margin-inline-start: $spacing-xs;
+    vertical-align: middle;
+    font-style: normal;
+    font-weight: $font-weight-normal;
+    line-height: 1;
+  }
+
+  .atlas-sb-field-mark__sign {
+    display: inline-flex;
+    color: var(--text-warning);
+    cursor: help;
+    @include atlas-focus-ring;
+
+    svg {
+      width: $icon-xs;
+      height: $icon-xs;
+    }
+  }
+
+  .atlas-sb-field-mark__accept {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border: none;
+    border-radius: $radius-s;
+    background: transparent;
+    box-shadow: none;
+    color: var(--text-muted);
+    cursor: pointer;
+
+    svg {
+      width: $icon-xs;
+      height: $icon-xs;
+    }
+
+    &:hover {
+      background: var(--background-modifier-hover);
+      color: var(--text-success);
+    }
+  }
+
+  // A change the plugin made to a value: a small dot in the muted text colour, no warning.
+  .atlas-sb-field-mark__changed {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: $radius-full;
+    background: var(--text-muted);
+    cursor: help;
+  }
+
+  // The crosshair that points at a value in the plugin's source: drawn only while its block is under
+  // the pointer, so a card of many values is not covered in buttons.
+  .atlas-sb-field-fix {
+    display: none;
+    margin-inline-start: $spacing-xs;
+    vertical-align: middle;
+    line-height: 1;
+  }
+
+  [data-block-id]:hover .atlas-sb-field-fix {
+    display: inline-flex;
+    opacity: 1;
+    transition: opacity $transition-fast ease;
+
+    @starting-style {
+      opacity: 0;
+    }
+  }
+
+  .atlas-sb-field-fix__button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border: none;
+    border-radius: $radius-s;
+    background: transparent;
+    box-shadow: none;
+    color: var(--text-muted);
+    cursor: pointer;
+
+    svg {
+      width: $icon-xs;
+      height: $icon-xs;
+    }
+
+    &:hover {
+      background: var(--background-modifier-hover);
+      color: var(--text-normal);
+    }
+  }
+
+  // Around a list's values, which have no slot element of their own: it takes no box.
+  .atlas-sb-field-hover {
+    display: contents;
+  }
 }
