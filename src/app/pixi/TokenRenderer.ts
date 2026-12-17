@@ -1456,8 +1456,11 @@ export class TokenRenderer {
       ...this.turnMarkers.playerLayers(seenByPlayers(mapTokens(levelObjects(state)), perception), turnShown), ...this.hiddenTurnLayers()];
   }
 
-  /** Sizes the players' token UIs for a frame at `zoom`, leaving the GM's own UIs untouched. */
-  public playerUIFor(zoom: number): () => void { return this.uiManager.playerUIFor(zoom); }
+  /** Sizes the players' token UIs and the drag ruler for a frame at `zoom`, leaving the GM's own untouched once the returned function runs. */
+  public playerUIFor(zoom: number): () => void {
+    const restores = [this.uiManager.playerUIFor(zoom), this.dragRuler.standFor(zoom)];
+    return () => restores.forEach((restore) => restore());
+  }
 
   /** The chevrons of a Shift-drag turn are the GM's alone: neither the players' frame nor a picture of the scene shows them. */
   private hiddenTurnLayers(): LayerVisibility[] {
