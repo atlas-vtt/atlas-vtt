@@ -14,6 +14,7 @@ import { isRecord } from '../utils/guards';
 import { AssetService, type Asset } from './AssetService';
 import { isPersistedMapEnvelope } from './MapPersistence';
 import { linkedMapPath, sceneLinkTarget } from './sceneLinks';
+import { playersSeeWhole } from './playersSeeWhole';
 import { worldMapArtwork } from './worldMap';
 import { readSceneLevels } from '../levels/levelFile';
 import { levelAlignmentsOf, levelImagePlacement } from '../levels/levelAlignment';
@@ -21,7 +22,7 @@ import { pinSceneLevel } from '../levels/pinSceneLevel';
 import { firstLevelId, levelById, onLevel } from '../levels/sceneLevels';
 import { levelLabel } from '../react/components/levels/levelEditing';
 
-/** The world map's maps as read, and the scene files and notes they were read from, whose changes may change them. */
+/** The world map's maps as read, and the scene files and notes they were read from (a scene left out included), whose changes may change them. */
 export interface WorldMapTreeRead {
   readonly tree: WorldMapTree;
   readonly scenePaths: readonly string[];
@@ -88,20 +89,25 @@ function floorImage(levels: SceneLevel[] | undefined, floor: string): string | n
 /**
  * The tree's maps, each scene file read once. A pin that opens its scene on a floor above the first
  * (`pinSceneLevel`) leads into that floor's map, whose own pins lead on; one whose floor has no map
- * players may be shown leads into the first floor.
+ * players may be shown leads into the first floor. A pin into a floor whose players' view hides
+ * anything (`playersSeeWhole`) leads nowhere, since its map would show all of it; one back to the
+ * world map itself always leads, as the world map is shown anyway.
  */
 class TreeReader {
   private readonly scenes = new Map<string, Promise<SceneRead | null>>();
+  /** The scene files read so far, a scene left out of the tree included: once saved it may be shown. */
+  readonly scenePaths = new Set<string>();
   /** The notes the pins read so far link, besides scenes. */
   readonly notePaths = new Set<string>();
 
-  constructor(private readonly app: App, private readonly sceneAssets: ReadonlyMap<string, Asset>) {}
+  constructor(private readonly app: App, private readonly sceneAssets: ReadonlyMap<string, Asset>, private readonly rootKey: string) {}
 
   scene(mapPath: string): Promise<SceneRead | null> {
     let read = this.scenes.get(mapPath);
     if (!read) {
       read = readScene(this.app, mapPath);
       this.scenes.set(mapPath, read);
+      this.scenePaths.add(mapPath);
     }
     return read;
   }
@@ -112,9 +118,13 @@ class TreeReader {
     const asset = linked === null ? undefined : this.sceneAssets.get(sceneLinkTarget(mapPath, linked) ?? '');
     const targetPath = asset?.type === 'scene' ? asset.data?.mapPath : undefined;
     if (asset === undefined || targetPath === undefined) return null;
-    const levels = (await this.scene(targetPath))?.levels;
-    const floor = pinSceneLevel(pin, levels);
-    return { asset, floor: floor === null || floor === firstLevelId(levels) || floorImage(levels, floor) === null ? null : floor };
+    const scene = await this.scene(targetPath);
+    const levels = scene?.levels;
+    const opened = pinSceneLevel(pin, levels);
+    const floor = opened === null || opened === firstLevelId(levels) || floorImage(levels, opened) === null ? null : opened;
+    const map = { asset, floor };
+    if (keyOf(map) !== this.rootKey && scene !== null && !playersSeeWhole(scene.state, levels, floor ?? firstLevelId(levels))) return null;
+    return map;
   }
 
   /** One map of the tree and the maps its pins open; null when it has no artwork. */
@@ -165,9 +175,10 @@ class TreeReader {
 /**
  * The world map of a campaign, by its asset id, with every scene its pins lead into and theirs in
  * turn, nearest first, each once, `maxLevels` of them at most besides the world map. A pin leads on
- * where players may see it (not the GM's alone) and it opens a scene of the same collection (an older
- * link into another collection opens the scene at the same place in its own, as on the map); a map
- * without scene has no pins. A pin that opens its scene on a floor above the first leads into that
+ * where players may see it (not the GM's alone), it opens a scene of the same collection (an older
+ * link into another collection opens the scene at the same place in its own, as on the map), and that
+ * scene shows players all of the floor it opens (`playersSeeWhole`; a pin back to the world map always
+ * leads); a map without scene has no pins. A pin that opens its scene on a floor above the first leads into that
  * floor's map, a map of its own in the tree, as it opens on the GM's map. Every image must be its
  * map's artwork (a floor's: the map its scene file names for it), wherever it lies in the vault: a
  * map without one is left out with the maps only it leads to, and a world map without one is none. A pin that links a quest note places
@@ -179,15 +190,12 @@ export async function worldMapTree(app: App, assetId: string, maxLevels: number)
   const root = await assets.getAssetById(assetId);
   if (root?.id !== assetId || (root.type !== 'map' && root.type !== 'scene')) return null;
   const scenes = new Map((await assets.getAssets(undefined, 'scene')).flatMap((scene) => (scene.type === 'scene' && scene.data?.mapPath ? [[scene.data.mapPath, scene] as const] : [])));
-  const reader = new TreeReader(app, scenes);
+  const reader = new TreeReader(app, scenes, root.id);
   const levels: WorldMapLevel[] = [];
-  const scenePaths: string[] = [];
   const queue: TreeMap[] = [{ asset: root, floor: null }];
   const seen = new Set([keyOf(queue[0]!)]);
   for (let index = 0; index < queue.length && levels.length <= maxLevels; index++) {
     const map = queue[index]!;
-    const mapPath = map.asset.type === 'scene' ? map.asset.data?.mapPath : undefined;
-    if (mapPath && !scenePaths.includes(mapPath)) scenePaths.push(mapPath);
     const read = await reader.read(map);
     if (read === null && index === 0) return null;
     if (read === null) continue;
@@ -198,5 +206,5 @@ export async function worldMapTree(app: App, assetId: string, maxLevels: number)
       queue.push(next);
     }
   }
-  return { tree: { root: root.id, levels }, scenePaths, notePaths: [...reader.notePaths] };
+  return { tree: { root: root.id, levels }, scenePaths: [...reader.scenePaths], notePaths: [...reader.notePaths] };
 }

@@ -229,3 +229,50 @@ describe('the maps a world map leads into', () => {
     expect(heard).toHaveBeenCalledTimes(2);
   });
 });
+
+type SceneJson = { version: number; state: Record<string, unknown> & { objects: { fog: Record<string, unknown>; pins: Record<string, Record<string, unknown>> } } };
+
+/** Changes the saved state of scene `name` as Atlas would have written it. */
+function editScene(memory: InMemoryApp, name: string, change: (scene: SceneJson) => void): void {
+  const scene = JSON.parse(memory.files.get(path(name))!) as SceneJson;
+  change(scene);
+  memory.files.set(path(name), JSON.stringify(scene));
+}
+
+const fogOn = (level?: string, isErasing = false): Record<string, unknown> => ({ id: 'fog-1', kind: 'fog', type: 'rectangle', timestamp: 1, isErasing, x: 0, y: 0, width: 500, height: 500, ...(level !== undefined && { level }) });
+
+describe('the scenes players are shown from the world map', () => {
+  it('leave out a scene whose players\' view hides anything, and keep watching it', async () => {
+    const memory = vaultWithEvents();
+    editScene(memory, 'Town', (scene) => { scene.state.objects.fog['fog-1'] = fogOn(); });
+    let read = await worldMapTree(memory.app, 'world', 32);
+    expect(read?.tree.levels.map((level) => level.key)).toEqual(['world']);
+    expect(read?.tree.levels[0]?.entrances).toEqual([]);
+    // Cleared or revealed again, the fog may be gone: the scene is still read whenever it is saved.
+    expect(read?.scenePaths).toContain(path('Town'));
+
+    editScene(memory, 'Town', (scene) => { scene.state.objects.fog = {}; scene.state.lighting = { enabled: true, ambient: 1, tokenVision: false }; });
+    read = await worldMapTree(memory.app, 'world', 32);
+    expect(read?.tree.levels.map((level) => level.key)).toEqual(['world']);
+
+    // Fog only erased, or fog on another floor than the one shown, hides nothing of it.
+    editScene(memory, 'Town', (scene) => {
+      scene.version = 5;
+      scene.state.lighting = { enabled: false, ambient: 1 };
+      scene.state.levels = [
+        { id: 'street', name: 'Street', elevation: { bottom: 0, top: 10 }, background: `${ART}/town.webp` },
+        { id: 'roofs', name: 'Roofs', elevation: { bottom: 10, top: 20 }, background: `${ART}/house.webp` },
+      ];
+      scene.state.objects.fog = { 'fog-1': fogOn('roofs'), 'fog-2': { ...fogOn('street', true), id: 'fog-2' } };
+    });
+    read = await worldMapTree(memory.app, 'world', 32);
+    expect(read?.tree.levels.map((level) => level.key)).toEqual(['world', 'town', 'house']);
+  });
+
+  it('lead back to the world map itself whatever its own scene hides', async () => {
+    const memory = vaultWithEvents();
+    editScene(memory, 'World', (scene) => { scene.state.objects.fog['fog-1'] = fogOn(); });
+    const read = await worldMapTree(memory.app, 'world', 32);
+    expect(read?.tree.levels.find((level) => level.key === 'town')?.entrances).toContainEqual({ x: 7, y: 8, to: 'world', icon: 'pin' });
+  });
+});
