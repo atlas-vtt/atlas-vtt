@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import type { App } from 'obsidian';
-import { createAtlasApi } from '../../src/app/api/atlasApi';
+import type { App, Plugin } from 'obsidian';
+import { API_READY_EVENT, API_UNLOAD_EVENT, createAtlasApi, registerAtlasApi } from '../../src/app/api/atlasApi';
+import type { AtlasApi } from '../../src/app/api/apiTypes';
 import { API_VERSION } from '../../src/app/api/apiVersion';
 import { appearanceSettings, tokenOverlays } from '../../src/app/api/extensionPoints';
 import { serializeTemplate } from '../../src/app/statblocks/format/templateFormat';
@@ -76,4 +77,37 @@ it('does nothing once Atlas unloaded', async () => {
   await expect(api.libraryTokens.list('c')).rejects.toThrow('unloaded');
   const sheet = api.statblocks.sheet({} as HTMLElement, { templateId: 'x', values: {}, onChange: () => undefined });
   expect(() => { sheet.update({ templateId: 'x', values: {}, onChange: () => undefined }); sheet.destroy(); }).not.toThrow();
+});
+
+/** Atlas's plugin object as `registerAtlasApi` uses it: its layout comes when the test says, and it unloads when the test says. */
+function atlasPlugin(): { plugin: Plugin & { api?: AtlasApi | undefined }; trigger: ReturnType<typeof vi.fn>; layoutReady: () => void; unload: () => void } {
+  const { app } = createInMemoryApp();
+  const ready: (() => void)[] = [];
+  const unloads: (() => void)[] = [];
+  vi.mocked(app.workspace.onLayoutReady).mockImplementation((callback: () => void) => { ready.push(callback); });
+  const plugin = { app, manifest: { version: '1.0.0' }, register: (callback: () => void) => { unloads.push(callback); } } as unknown as Plugin & { api?: AtlasApi | undefined };
+  return {
+    plugin,
+    trigger: vi.mocked(app.workspace.trigger),
+    layoutReady: () => { for (const callback of ready.splice(0)) callback(); },
+    unload: () => { for (const callback of unloads.splice(0)) callback(); },
+  };
+}
+
+it('announces the API once the layout is ready, while Atlas runs', () => {
+  const atlas = atlasPlugin();
+  registerAtlasApi(atlas.plugin, { openAssetManager: () => undefined, openStartPage: () => Promise.resolve(null) });
+  const { api } = atlas.plugin;
+  atlas.layoutReady();
+  expect(atlas.trigger.mock.calls).toEqual([[API_READY_EVENT, api]]);
+});
+
+it('never announces an API Atlas took away before the layout was ready', () => {
+  const atlas = atlasPlugin();
+  registerAtlasApi(atlas.plugin, { openAssetManager: () => undefined, openStartPage: () => Promise.resolve(null) });
+  const { api } = atlas.plugin;
+  atlas.unload();
+  atlas.layoutReady();
+  expect(atlas.trigger.mock.calls).toEqual([[API_UNLOAD_EVENT, api]]);
+  expect(atlas.plugin.api).toBeUndefined();
 });

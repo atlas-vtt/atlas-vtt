@@ -130,5 +130,7 @@ export function registerAtlasApi(plugin: Plugin & { api?: AtlasApi | undefined }
     plugin.api = undefined;
     app.workspace.trigger(API_UNLOAD_EVENT, api);
   });
-  app.workspace.onLayoutReady(() => app.workspace.trigger(API_READY_EVENT, api));
+  app.workspace.onLayoutReady(() => {
+    if (running) app.workspace.trigger(API_READY_EVENT, api);
+  });
 }
