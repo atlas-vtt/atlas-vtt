@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Container, Texture, type FederatedPointerEvent } from 'pixi.js';
 import { PinRenderer } from '../../src/app/pixi/PinRenderer';
+import { viewAudience } from '../helpers/viewAudience';
 import { ResourceBarHitArea } from '../../src/app/pixi/ResourceBarHitArea';
 import { wallEndNear } from '../../src/app/pixi/lighting/wallEnds';
 import { fitMapInView, zoomViewByNotch } from '../../src/app/pixi/mapZoomActions';
@@ -58,7 +59,7 @@ describe('a pin under a finger and under a mouse', () => {
 
   async function withPin(): Promise<{ m: TouchMap; pressed: string[]; pinId: string }> {
     const m = await map();
-    const pins = new PinRenderer(m.viewport, new EventEmitter(), m.store);
+    const pins = new PinRenderer(m.viewport, new EventEmitter(), m.store, viewAudience(m.store).audience);
     pins.setMapSize(() => ({ width: 300, height: 300 }));
     const pressed: string[] = [];
     m.pointer.attach('pins', {
@@ -96,7 +97,7 @@ describe('a pin under a finger and under a mouse', () => {
 
   it('beside a token leaves the token its presses: a finger on the token drags the token', async () => {
     const m = await map();
-    const pins = new PinRenderer(m.viewport, new EventEmitter(), m.store);
+    const pins = new PinRenderer(m.viewport, new EventEmitter(), m.store, viewAudience(m.store).audience);
     pins.setMapSize(() => ({ width: 300, height: 300 }));
     const pressed: string[] = [];
     m.pointer.attach('pins', { hitTest: (x, y) => pins.hitTestPins(x, y), press: (pinId: string) => { pressed.push(pinId); }, hover: () => undefined });

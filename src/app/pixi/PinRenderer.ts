@@ -30,6 +30,7 @@ import { everyLevelObjects, levelObjects } from '../levels/levelObjects';
 import { pinNameBoxes } from './pinNameLayout';
 import { dragThreshold, pointerReach, ReachPick } from './utils/pointerReach';
 import { watchDarkTheme } from './utils/canvasBadgeColors';
+import type { CanvasAudience } from './audience/CanvasAudience';
 
 /** True when anything other than the position changed, which means the pin's graphics must be rebuilt. */
 function differsBeyondPosition(pin: NotePin, prev: NotePin | undefined): boolean {
@@ -101,7 +102,7 @@ export class PinRenderer {
   private readonly reached = new ReachPick<string>();
   private _notePinToolViewportListener: ((e: FederatedPointerEvent) => void) | null = null;
   private _viewportPinClickListener: ((e: FederatedPointerEvent) => void) | null = null;
-  private isPlayerView: boolean;
+  private readonly isPlayerView: boolean;
   private pinnedSceneLevels: PinnedSceneLevels | null = null;
   private store: ViewAtlasStore;
   private iconTextureCache: Map<PinIconId, Texture | null> = new Map();
@@ -115,11 +116,11 @@ export class PinRenderer {
   private pinPreviewUpdateHandler: ((data: { x: number; y: number; icon: string }) => void) | null = null;
   private pinPreviewUpdateIconHandler: ((data: { icon: string }) => void) | null = null;
   
-  constructor(viewport: Viewport, eventBus: EventEmitter, store: ViewAtlasStore, isPlayerView: boolean = false) {
+  constructor(viewport: Viewport, eventBus: EventEmitter, store: ViewAtlasStore, private readonly audience: Pick<CanvasAudience, 'showsPlayers' | 'onChange'>) {
     this.viewport = viewport;
     this.eventBus = eventBus;
     this.store = store;
-    this.isPlayerView = isPlayerView;
+    this.isPlayerView = store.getState().isPlayerView;
     
     this.pinContainer = new Container();
     this.pinContainer.label = 'pins';
@@ -147,18 +148,8 @@ export class PinRenderer {
       (state: ViewAtlasState) => state.grid,
       () => this.repositionPins(),
     );
-    // The player window mirrors this canvas, so pins must vanish with the GM view
-    const unsubscribeGMView = this.store.subscribe(
-      (state: ViewAtlasState) => state.isGMView,
-      () => {
-        this.pinContainer.visible = !this.arePinsHidden();
-        this.nameLayer.view.visible = this.pinContainer.visible;
-        // Session view shows the players' pins on this canvas, as their frame does
-        this.players.setShown(!this.isPlayerView && !this.store.getState().isGMView);
-        if (this.players.view.visible) this.players.refresh();
-      },
-      { fireImmediately: true }
-    );
+    const unsubscribeAudience = audience.onChange(() => this.followAudience());
+    this.followAudience();
     // While the canvas shows the players' view, what they see follows every change of the scene
     const unsubscribeScene = this.store.subscribe(() => {
       if (this.players.view.visible) this.schedulePlayersRefresh();
@@ -166,7 +157,7 @@ export class PinRenderer {
     this._unsubscribeFromStore = () => {
       unsubscribePins();
       unsubscribeHexGrid();
-      unsubscribeGMView();
+      unsubscribeAudience();
       unsubscribeScene();
     };
     this._notePinToolViewportListener = (e: FederatedPointerEvent) => {
@@ -394,9 +385,20 @@ export class PinRenderer {
     });
   }
 
-  /** Pins are DM-only: hidden in player views and whenever the DM previews the player perspective. */
+  /** The GM's pins are hidden whenever the canvas shows the players' picture: a player view, session view, the peek key held. */
   private arePinsHidden(): boolean {
-    return this.isPlayerView || !this.store.getState().isGMView;
+    return this.audience.showsPlayers();
+  }
+
+  /** The canvas shows the players' pins in place of the GM's while it shows their picture, as their frame does; a player view shows none. */
+  private followAudience(): void {
+    const hidden = this.arePinsHidden();
+    this.pinContainer.visible = !hidden;
+    this.nameLayer.view.visible = !hidden;
+    const shown = hidden && !this.isPlayerView;
+    if (shown === this.players.view.visible) return;
+    this.players.setShown(shown);
+    if (shown) this.players.refresh();
   }
 
   /** Geometry-based hit test: returns the pinId at (worldX, worldY), or null. */

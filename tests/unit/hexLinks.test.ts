@@ -8,6 +8,7 @@ import { axialToPixel, createHexLayout } from '../../src/app/grid/hexGeometry';
 import { hexLayoutOfGrid, hexLinkAt, linkedHexOf } from '../../src/app/grid/hexLinks';
 import { HexLinkRenderer } from '../../src/app/pixi/hexLinks/HexLinkRenderer';
 import { PinRenderer } from '../../src/app/pixi/PinRenderer';
+import { viewAudience } from '../helpers/viewAudience';
 import { NotePinTool } from '../../src/app/tools/NotePinTool';
 import { createViewAtlasStore } from '../../src/app/storeFactory';
 import type { GridState } from '../../src/app/types/gridTypes';
@@ -80,7 +81,7 @@ describe('linked hexes on the canvas', () => {
 
   it('centres a linked note\'s pin in its hex and lets the hex take the pointer; on square grids it is a plain pin', () => {
     const { store, viewport, eventBus } = setup();
-    const pins = new PinRenderer(viewport, eventBus, store);
+    const pins = new PinRenderer(viewport, eventBus, store, viewAudience(store, eventBus).audience);
     const hexes = new HexLinkRenderer({ viewport, store, eventBus, getMapRect: () => ({ x: 0, y: 0, width: 1000, height: 1000 }) });
     cleanups.push(() => {
       pins.destroy();
