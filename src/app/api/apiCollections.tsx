@@ -53,10 +53,11 @@ function NewCollectionDialog({ app, existingNames, onCreated, onGone, onClose }:
   );
 }
 
-/** `collections.createWithDialog`: the asset manager's New collection dialog over the window in front. */
-export async function createCollectionWithDialog(app: App): Promise<CollectionSummary | null> {
+/** `collections.createWithDialog`: the asset manager's New collection dialog over the window in front; none once Atlas unloaded (`running`). */
+export async function createCollectionWithDialog(app: App, running: () => boolean): Promise<CollectionSummary | null> {
   const assets = AssetService.getInstance(app);
   const existingNames = (await assets.getCollections()).map((collection) => collection.name);
+  if (!running()) return null;
   return new Promise((resolve) => {
     let settled = false;
     const settle = (made: CollectionSummary | null): void => {

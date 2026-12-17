@@ -57,6 +57,7 @@ function whileRunning<A extends unknown[], R>(app: ApiApp, gone: () => R, call: 
 /** The API object: frozen; what other plugins add goes when Atlas unloads (`registerAtlasApi`). */
 export function createAtlasApi(app: App, running: ApiApp, atlasVersion: string, hosts: AtlasHosts = NO_HOSTS): AtlasApi {
   const tokenAccess = createTokenAccess(app);
+  const stillRunning = (): boolean => running() !== null;
   return Object.freeze({
     apiVersion: API_VERSION,
     atlasVersion,
@@ -83,7 +84,7 @@ export function createAtlasApi(app: App, running: ApiApp, atlasVersion: string, 
     collections: Object.freeze({
       list: whileRunning(running, (): readonly CollectionSummary[] => [], collectionSummaries),
       defaultId: whileRunning(running, () => null, defaultCollectionId),
-      createWithDialog: whileRunning(running, () => Promise.resolve(null), createCollectionWithDialog),
+      createWithDialog: whileRunning(running, () => Promise.resolve(null), (running) => createCollectionWithDialog(running, stillRunning)),
     }),
     libraryTokens: Object.freeze({
       list: whileRunning(running, unloaded, listTokens),
@@ -103,7 +104,7 @@ export function createAtlasApi(app: App, running: ApiApp, atlasVersion: string, 
       close: whileRunning(running, () => undefined, closeAssetManagers),
     }),
     views: Object.freeze({
-      overlayHost: whileRunning(running, () => Promise.resolve(null), (running) => overlayHost(running, hosts.openStartPage)),
+      overlayHost: whileRunning(running, () => Promise.resolve(null), (running) => overlayHost(running, hosts.openStartPage, stillRunning)),
     }),
   });
 }

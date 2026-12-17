@@ -109,4 +109,17 @@ describe('collections', () => {
     act(() => { removeHostedDialogs(); });
     await expect(removed).resolves.toBeNull();
   });
+
+  it('shows no dialog when Atlas unloaded while it read the collections', async () => {
+    const { app } = setup();
+    let running: App | null = app;
+    const api = createAtlasApi(app, () => running, '1.0.0');
+    let made!: ReturnType<AtlasApi['collections']['createWithDialog']>;
+    act(() => { made = api.collections.createWithDialog(); });
+    running = null;
+    removeHostedDialogs();
+    await expect(made).resolves.toBeNull();
+    expect(screen.queryByLabelText('Name')).toBeNull();
+  });
 });
+

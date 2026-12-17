@@ -62,6 +62,23 @@ describe('views.overlayHost', () => {
     expect(first?.el.classList.contains('atlas-vtt-plugin')).toBe(true);
   });
 
+  it('lays nothing over a view when Atlas unloaded while its tab came to the front', async () => {
+    const { leaf, leafEl } = mapLeaf('map-one');
+    let loaded!: () => void;
+    Object.assign(leaf, { loadIfDeferred: () => new Promise<void>((resolve) => { loaded = resolve; }) });
+    const { app } = workspaceApp([leaf], null);
+    let running: App | null = app;
+    const api = createAtlasApi(app, () => running, '1.0.0', { openAssetManager: () => undefined, openStartPage: () => Promise.resolve(null) });
+
+    const host = api.views.overlayHost();
+    running = null;
+    releaseOverlayHosts();
+    loaded();
+
+    expect(await host).toBeNull();
+    expect(leafEl.querySelector('.atlas-plugin-overlay')).toBeNull();
+  });
+
   it('opens a start page where Atlas has no tab, and answers null where none opens', async () => {
     const { app } = workspaceApp([], null);
     const opened = vi.fn(() => Promise.resolve(null));

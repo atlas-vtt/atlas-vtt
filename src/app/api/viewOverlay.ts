@@ -74,10 +74,13 @@ function setModal(view: View, modal: boolean): void {
   view.containerEl.toggleAttribute('inert', modal);
 }
 
-/** `views.overlayHost`: the host over the Atlas tab brought to the front; null where no Atlas tab could open. */
-export async function overlayHost(app: App, openStartPage: OpenStartPage): Promise<ViewOverlayHost | null> {
+/**
+ * `views.overlayHost`: the host over the Atlas tab brought to the front; null where no Atlas tab could open, or Atlas
+ * unloaded meanwhile (`running`), when no host may be made.
+ */
+export async function overlayHost(app: App, openStartPage: OpenStartPage, running: () => boolean): Promise<ViewOverlayHost | null> {
   const leaf = await revealAtlasLeaf(app, openStartPage);
-  if (!leaf) return null;
+  if (!leaf || !running()) return null;
   const { view } = leaf;
   const host = hostOf(view);
   return Object.freeze({
