@@ -63,15 +63,16 @@ export function deleteConfirmation(plan: AssetDeletePlan): ConfirmDialogOptions 
 /**
  * The confirmation of deleting collections from the Manage dialog. It says what happens outside
  * them: the encounters that stay and lose tokens, those left empty, and the maps that stay and lose
- * placements. What lies inside them goes whole, as its first line says.
+ * placements. What lies inside them goes whole, as its first line says, and `books` of a book
+ * provider are forgotten with them.
  */
-export function collectionDeleteConfirmation(collections: readonly { id: string; name: string }[], plan: AssetDeletePlan): ConfirmDialogOptions {
+export function collectionDeleteConfirmation(collections: readonly { id: string; name: string }[], plan: AssetDeletePlan, books: number): ConfirmDialogOptions {
   const [first] = collections;
   const deleted = new Set(collections.map((collection) => collection.id));
   const emptied = new Set(plan.emptied.map((group) => group.id));
   return {
     title: collections.length === 1 && first ? t('am.manage.deleteCollection', { name: first.name }) : t('am.manage.deleteCollections', { count: collections.length }),
-    message: [t('am.manage.toTrash', { count: collections.length }), ...uses({
+    message: [t('am.manage.toTrash', { count: collections.length }), ...(books > 0 ? [t('am.manage.forgetsBooks', { count: books })] : []), ...uses({
       encounters: plan.encounters.filter((group) => !deleted.has(group.collection) && !emptied.has(group.id)),
       emptied: plan.emptied.filter((group) => !deleted.has(group.collection)),
       scenes: plan.scenes,

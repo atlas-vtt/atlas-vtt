@@ -86,6 +86,7 @@ export const am: Translation = {
   'am.manage.deleteCollection': 'Supprimer la collection « {name} » ?',
   'am.manage.deleteCollections': { one: 'Supprimer {count} collection ?', other: 'Supprimer {count} collections ?' },
   'am.manage.toTrash': { one: 'Toutes ses scènes, cartes, jetons et rencontres partent à la corbeille.', other: 'Toutes leurs scènes, cartes, jetons et rencontres partent à la corbeille.' },
+  'am.manage.forgetsBooks': { one: '{count} livre est oublié, avec ce qui en a été lu. Son PDF reste dans le coffre.', other: '{count} livres sont oubliés, avec ce qui en a été lu. Leurs PDF restent dans le coffre.' },
   'am.manage.title': 'Gérer les étiquettes et les collections',
   'am.manage.searchTags': 'Rechercher ou créer des étiquettes…',
   'am.manage.searchCollections': 'Rechercher ou créer des collections…',

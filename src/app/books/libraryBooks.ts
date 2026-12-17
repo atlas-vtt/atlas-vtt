@@ -5,7 +5,7 @@ import { AssetService } from '../services/AssetService';
 import type { PlacementContext } from './bookPlacement';
 import { moveBooks, placeBooks, removeBooks, renameBook, retagBooks, returnBooks, setBookTags, upsertBook } from './bookEdits';
 import { bookProvider } from './bookProvider';
-import { BookStore, type BookMap } from './BookStore';
+import { BookStore } from './BookStore';
 import type { BookAsset, BookInput } from './bookTypes';
 
 /**
@@ -76,7 +76,7 @@ export async function forgetBooks(app: App, ids: readonly string[]): Promise<voi
 export async function deleteCollectionsWithBooks(app: App, collectionIds: readonly string[], deleteCollections: () => Promise<void>): Promise<void> {
   if (!bookProvider.get()) return deleteCollections();
   const store = BookStore.forApp(app);
-  const taken = await store.edit((books) => removeBooks(books, booksIn(books, collectionIds))).catch((error: unknown) => {
+  const taken = await store.edit((books) => removeBooks(books, booksIn(books.values(), collectionIds))).catch((error: unknown) => {
     console.error('[Atlas] The books of the deleted collections could not leave the library', error);
     return [];
   });
@@ -96,8 +96,19 @@ export async function deleteCollectionsWithBooks(app: App, collectionIds: readon
   }
 }
 
-function booksIn(books: BookMap, collectionIds: readonly string[]): string[] {
-  return [...books.values()].filter((book) => collectionIds.includes(book.collection)).map((book) => book.id);
+function booksIn(books: Iterable<BookAsset>, collectionIds: readonly string[]): string[] {
+  return [...books].filter((book) => collectionIds.includes(book.collection)).map((book) => book.id);
+}
+
+/**
+ * How many books deleting `collectionIds` takes out of the library (`deleteCollectionsWithBooks`): none while no
+ * provider is registered, nor where the books file cannot be read, as then the delete leaves them where they are.
+ */
+export async function booksGoingWith(app: App, collectionIds: readonly string[]): Promise<number> {
+  if (!bookProvider.get()) return 0;
+  const store = BookStore.forApp(app);
+  if (!(await store.load().then(() => true, () => false))) return 0;
+  return booksIn(store.getSnapshot(), collectionIds).length;
 }
 
 /**

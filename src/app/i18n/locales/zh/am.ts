@@ -79,6 +79,7 @@ export const am: Translation = {
   'am.manage.deleteCollection': '删除合集「{name}」？',
   'am.manage.deleteCollections': { other: '删除 {count} 个合集？' },
   'am.manage.toTrash': '其中的每个场景、地图、指示物和遭遇都会移到回收站。',
+  'am.manage.forgetsBooks': { other: '{count} 本书会被忘记，连同从中读取的内容。其 PDF 会保留在仓库中。' },
   'am.manage.title': '管理标签与合集',
   'am.manage.searchTags': '搜索或创建标签…',
   'am.manage.searchCollections': '搜索或创建合集…',

@@ -86,6 +86,7 @@ export const am = {
   'am.manage.deleteCollection': 'Delete collection "{name}"?',
   'am.manage.deleteCollections': { one: 'Delete {count} collection?', other: 'Delete {count} collections?' },
   'am.manage.toTrash': { one: 'Every scene, map, token and encounter in it moves to the trash.', other: 'Every scene, map, token and encounter in them moves to the trash.' },
+  'am.manage.forgetsBooks': { one: '{count} book is forgotten, with what was read from it. Its PDF stays in the vault.', other: '{count} books are forgotten, with what was read from them. Their PDFs stay in the vault.' },
   'am.manage.title': 'Manage tags and collections',
   'am.manage.searchTags': 'Search or create tags…',
   'am.manage.searchCollections': 'Search or create collections…',

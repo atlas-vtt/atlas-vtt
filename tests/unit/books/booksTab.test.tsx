@@ -4,6 +4,7 @@ import type { App } from 'obsidian';
 import { act, cleanup, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BookProvider } from '../../../src/app/api/apiTypes';
+import type { BookInput } from '../../../src/app/books/bookTypes';
 import { bookProvider } from '../../../src/app/books/bookProvider';
 import { BookStore } from '../../../src/app/books/BookStore';
 import { deleteCollectionsWithBooks, followCollections, renameBookTo, setTagsOfBooks, takeBook } from '../../../src/app/books/libraryBooks';
@@ -260,5 +261,53 @@ describe('deleting a collection that holds books', () => {
     });
     expect(BookStore.forApp(app).get('a1')).toBeDefined();
     expect(provider.forget).not.toHaveBeenCalled();
+  });
+});
+
+describe('the confirmation of deleting collections', () => {
+  /** The paragraphs of the confirmation that deleting `collections` shows; it is cancelled. */
+  async function paragraphs(app: App, assets: AssetService, collections: readonly string[]): Promise<string[]> {
+    const { result } = renderHook(() => useTagsAndCollections(app, assets, 'Monsters', { tokens: [], maps: [], books: [] }, vi.fn(), async () => undefined, async () => undefined));
+    let deleted: Promise<boolean> = Promise.resolve(true);
+    act(() => { deleted = result.current.handleDeleteCollections(collections.map((id) => ({ id, name: id }))); });
+    await waitFor(() => screen.getByRole('button', { name: 'Cancel' }));
+    const shown = [...document.querySelectorAll('.atlas-text-dialog__message')].map((paragraph) => paragraph.textContent);
+    await confirm('Cancel');
+    expect(await act(() => deleted)).toBe(false);
+    return shown as string[];
+  }
+
+  it('says that the book in the collection is forgotten with what was read from it, and that its PDF stays', async () => {
+    const { app, assets } = await library();
+    expect(await paragraphs(app, assets, ['Monsters'])).toEqual([
+      'Every scene, map, token and encounter in it moves to the trash.',
+      '1 book is forgotten, with what was read from it. Its PDF stays in the vault.',
+    ]);
+    expect(BookStore.forApp(app).get('a1')).toBeDefined();
+  });
+
+  it('counts the books of every collection deleted at once, and none of a collection that stays', async () => {
+    const { app, assets, provider } = await library();
+    await assets.createCollection('Beasts');
+    const book = (id: string, collectionId: string): BookInput => ({ id, name: id, collectionId, coverPath: null, pdfPath: PDF, workedAt: null });
+    for (const [id, collection] of [['a2', 'Monsters'], ['a3', 'Beasts'], ['a4', assets.getDefaultCollectionId()]] as const) {
+      await takeBook(app, provider, book(id, collection), () => true);
+    }
+    expect(await paragraphs(app, assets, ['Monsters', 'Beasts'])).toEqual([
+      'Every scene, map, token and encounter in them moves to the trash.',
+      '3 books are forgotten, with what was read from them. Their PDFs stay in the vault.',
+    ]);
+  });
+
+  it('says nothing of books where the collection holds none', async () => {
+    const { app, assets } = await library();
+    await assets.createCollection('Empty');
+    expect(await paragraphs(app, assets, ['Empty'])).toEqual(['Every scene, map, token and encounter in it moves to the trash.']);
+  });
+
+  it('says nothing of books while no provider is registered, which leaves them in the library', async () => {
+    const { app, assets } = await library();
+    bookProvider.clear();
+    expect(await paragraphs(app, assets, ['Monsters'])).toEqual(['Every scene, map, token and encounter in it moves to the trash.']);
   });
 });

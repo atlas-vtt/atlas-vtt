@@ -86,6 +86,7 @@ export const am: Translation = {
   'am.manage.deleteCollection': 'Sammlung „{name}“ löschen?',
   'am.manage.deleteCollections': { one: '{count} Sammlung löschen?', other: '{count} Sammlungen löschen?' },
   'am.manage.toTrash': 'Alle Szenen, Karten, Tokens und Encounter darin wandern in den Papierkorb.',
+  'am.manage.forgetsBooks': { one: '{count} Buch wird vergessen, mit dem, was daraus gelesen wurde. Sein PDF bleibt im Tresor.', other: '{count} Bücher werden vergessen, mit dem, was aus ihnen gelesen wurde. Ihre PDFs bleiben im Tresor.' },
   'am.manage.title': 'Tags und Sammlungen verwalten',
   'am.manage.searchTags': 'Tags suchen oder erstellen…',
   'am.manage.searchCollections': 'Sammlungen suchen oder erstellen…',

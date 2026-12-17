@@ -117,7 +117,7 @@ it('a collection delete takes its art out of a note outside the collection and l
   const plan = await planCollectionDelete(vault.app, assets, ['Fen']);
   await carryOutCollectionDelete(vault.app, assets, ['Fen'], plan);
 
-  expect([collectionDeleteConfirmation([{ id: 'Fen', name: 'Fen' }], plan).message].flat()).toContain(NOTE_LINE);
+  expect([collectionDeleteConfirmation([{ id: 'Fen', name: 'Fen' }], plan, 0).message].flat()).toContain(NOTE_LINE);
   expect(picture()).toBeUndefined();
   expect(trashedAs[0]).toContain(`image: ${GREEN}`);
   expect(vault.files.has(inside)).toBe(false);

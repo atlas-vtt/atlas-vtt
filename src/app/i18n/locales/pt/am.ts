@@ -86,6 +86,7 @@ export const am: Translation = {
   'am.manage.deleteCollection': 'Excluir a coleção "{name}"?',
   'am.manage.deleteCollections': { one: 'Excluir {count} coleção?', other: 'Excluir {count} coleções?' },
   'am.manage.toTrash': { one: 'Todas as cenas, mapas, tokens e encontros dela vão para a lixeira.', other: 'Todas as cenas, mapas, tokens e encontros delas vão para a lixeira.' },
+  'am.manage.forgetsBooks': { one: '{count} livro é esquecido, com o que foi lido dele. O PDF fica no cofre.', other: '{count} livros são esquecidos, com o que foi lido deles. Os PDFs ficam no cofre.' },
   'am.manage.title': 'Gerenciar tags e coleções',
   'am.manage.searchTags': 'Buscar ou criar tags…',
   'am.manage.searchCollections': 'Buscar ou criar coleções…',
