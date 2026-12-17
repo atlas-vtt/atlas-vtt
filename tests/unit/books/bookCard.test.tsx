@@ -130,3 +130,27 @@ describe('renaming a book', () => {
     expect(card().name).toBe('Field Guide (2nd printing)');
   });
 });
+
+describe('a book\'s cover from the provider\'s folder', () => {
+  it('keeps its address while the provider says the book is worked on, and takes a new one with a new picture', async () => {
+    AssetService.resetInstance();
+    const { app } = createInMemoryApp();
+    await AssetService.getInstance(app).initialize();
+    let loads = 0;
+    vi.mocked(app.vault.adapter.getResourcePath).mockImplementation((path: string) => `app://local/${path}?${++loads}`);
+    const provider = { id: 'reader', collectionChanged: vi.fn() } as unknown as BookProvider;
+    const upsert = (workedAt: number, coverPath: string) =>
+      takeBook(app, provider, { id: 'a1', name: 'Field Guide', collectionId: null, coverPath, pdfPath: null, workedAt });
+    const url = (): string => bookCard(app, BookStore.forApp(app).get('a1')!, null).thumbnailUrl ?? '';
+
+    await upsert(1_000, '.obsidian/plugins/reader/covers/a1.png');
+    const first = url();
+    await upsert(6_000, '.obsidian/plugins/reader/covers/a1.png');
+    await upsert(11_000, '.obsidian/plugins/reader/covers/a1.png');
+    expect(url()).toBe(first);
+
+    await upsert(16_000, '.obsidian/plugins/reader/covers/a1-2.png');
+    expect(url()).toBe('app://local/.obsidian/plugins/reader/covers/a1-2.png?2');
+  });
+});
+

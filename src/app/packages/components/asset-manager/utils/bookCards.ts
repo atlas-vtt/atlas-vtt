@@ -5,21 +5,20 @@ import type { BookAsset } from '../types';
 import { DEFAULT_COVER, heightShare, type CoverShape } from './coverFormats';
 
 /**
- * Addresses of covers outside the vault's file list (a provider's plugin folder), one per path and change of the
- * book: Obsidian gives such a path a new address on every call, and a new address loads the picture again.
+ * Addresses of covers outside the vault's file list (a provider's plugin folder), one per path for the session: Obsidian
+ * gives such a path a new address on every call, and a new address loads the picture again, which a book's modified
+ * date moving while it is read did every few seconds. A cover drawn anew at the same path shows after a restart.
  */
-const coverAddresses = new Map<string, { modifiedAt: number; url: string }>();
+const coverAddresses = new Map<string, string>();
 
 /** The address a cover loads from; '' for a book without one. */
-export function coverUrl(app: App, book: Pick<StoredBook, 'coverPath' | 'modifiedAt'>): string {
+export function coverUrl(app: App, book: Pick<StoredBook, 'coverPath'>): string {
   const path = book.coverPath;
   if (!path) return '';
   const file = app.vault.getAbstractFileByPath(path);
   if (file instanceof TFile) return app.vault.getResourcePath(file);
-  const kept = coverAddresses.get(path);
-  if (kept && kept.modifiedAt === book.modifiedAt) return kept.url;
-  const url = app.vault.adapter.getResourcePath(path);
-  coverAddresses.set(path, { modifiedAt: book.modifiedAt, url });
+  const url = coverAddresses.get(path) ?? app.vault.adapter.getResourcePath(path);
+  coverAddresses.set(path, url);
   return url;
 }
 
