@@ -49,9 +49,13 @@ function bookOf(value: unknown): BookAsset | null {
 /** The books a file holds; entries that are no book are left out. Throws for text that is no books file. */
 export function parseBooksFile(text: string): ReadBooks {
   const parsed: unknown = JSON.parse(text);
-  if (!isRecord(parsed) || !Array.isArray(parsed.books)) throw new Error('The file holds no books.');
-  const format = isFiniteNumber(parsed.format) ? parsed.format : BOOKS_FORMAT;
-  return { books: parsed.books.flatMap((entry: unknown) => bookOf(entry) ?? []), newer: format > BOOKS_FORMAT };
+  if (!isRecord(parsed)) throw new Error('The file holds no books.');
+  const newer = isFiniteNumber(parsed.format) && parsed.format > BOOKS_FORMAT;
+  if (!Array.isArray(parsed.books)) {
+    if (newer) return { books: [], newer };
+    throw new Error('The file holds no books.');
+  }
+  return { books: parsed.books.flatMap((entry: unknown) => bookOf(entry) ?? []), newer };
 }
 
 export function serializeBooks(books: Iterable<BookAsset>): string {

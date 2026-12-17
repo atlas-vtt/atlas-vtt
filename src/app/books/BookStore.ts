@@ -12,8 +12,8 @@ type BookFiles = Pick<DataAdapter, 'exists' | 'read' | 'write' | 'remove' | 'ren
 const NO_BOOKS: readonly BookAsset[] = [];
 
 /**
- * The library's books (`bookTypes.ts`): read from their file once, changed only through `edit`, and written after
- * every edit that changed them, one write after the other, each with the books as they are when its turn comes.
+ * The library's books (`bookTypes.ts`): read from their file once, changed only through `edit`, one edit after the
+ * other, each written before it is kept.
  * One per app; released when the plugin unloads.
  */
 export class BookStore {
@@ -55,25 +55,34 @@ export class BookStore {
     return this.books.get(id);
   }
 
-  /** Reads the file once; later calls wait for the same reading. */
+  /** Reads the file once; later calls wait for the same reading, or read again after one that failed. */
   load(): Promise<void> {
-    this.loading ??= this.read().then((books) => this.set(new Map(books.map((book) => [book.id, book]))));
+    this.loading ??= this.read().then(
+      (books) => this.set(new Map(books.map((book) => [book.id, book]))),
+      (error: unknown) => {
+        this.loading = null;
+        throw error;
+      },
+    );
     return this.loading;
   }
 
   /**
-   * Applies `edit` to a copy of the books once they are loaded, and keeps and writes the copy when it differs.
-   * Resolves with what `edit` returned once the books are written.
+   * Applies `edit` to a copy of the books once they are loaded and every earlier edit has settled, and writes the copy
+   * when it differs, then keeps it. Resolves with what `edit` returned; rejects, keeping the books as they were, when
+   * they could not be written.
    */
   async edit<T>(edit: (books: BookMap) => T): Promise<T> {
     await this.load();
-    const draft: BookMap = new Map(this.books);
-    const result = edit(draft);
-    if (!sameBooks(draft, this.books)) {
-      this.set(draft);
-      await this.save();
-    }
-    return result;
+    return this.writes.run(async () => {
+      const draft: BookMap = new Map(this.books);
+      const result = edit(draft);
+      if (!sameBooks(draft, this.books)) {
+        await this.write(draft);
+        this.set(draft);
+      }
+      return result;
+    });
   }
 
   /** Resolves once every write queued so far has settled. */
@@ -104,16 +113,14 @@ export class BookStore {
     }
   }
 
-  private save(): Promise<void> {
-    if (this.readOnly) return Promise.resolve();
-    return this.writes.run(async () => {
-      const { files } = this;
-      const folder = BOOKS_FILE.slice(0, BOOKS_FILE.lastIndexOf('/'));
-      if (!(await files.exists(folder))) await files.mkdir(folder);
-      await files.write(BOOKS_TEMPORARY_FILE, serializeBooks(this.books.values()));
-      if (await files.exists(BOOKS_FILE)) await files.remove(BOOKS_FILE);
-      await files.rename(BOOKS_TEMPORARY_FILE, BOOKS_FILE);
-    });
+  private async write(books: ReadonlyMap<string, BookAsset>): Promise<void> {
+    if (this.readOnly) return;
+    const { files } = this;
+    const folder = BOOKS_FILE.slice(0, BOOKS_FILE.lastIndexOf('/'));
+    if (!(await files.exists(folder))) await files.mkdir(folder);
+    await files.write(BOOKS_TEMPORARY_FILE, serializeBooks(books.values()));
+    if (await files.exists(BOOKS_FILE)) await files.remove(BOOKS_FILE);
+    await files.rename(BOOKS_TEMPORARY_FILE, BOOKS_FILE);
   }
 }
 

@@ -43,10 +43,13 @@ export async function readStoredMetadata(adapter: DataAdapter, paths: readonly s
   return { kind: 'unreadable', path, error };
 }
 
-/** Copies an unreadable index next to itself, so rebuilding the index never destroys it. Returns the copy's path. */
+/**
+ * Copies an unreadable index next to itself, so rebuilding the index never destroys it; a temporary file a write left
+ * (`.json.tmp`) is copied under its file's name. Returns the copy's path.
+ */
 export async function preserveUnreadableMetadata(adapter: Pick<DataAdapter, 'copy'>, path: string, now = new Date()): Promise<string> {
   const stamp = now.toISOString().replace(/[:.]/g, '-');
-  const copyPath = path.replace(/\.json$/, `.unreadable-${stamp}.json`);
+  const copyPath = `${path.replace(/\.json(?:\.tmp)?$/, '')}.unreadable-${stamp}.json`;
   await adapter.copy(path, copyPath);
   return copyPath;
 }
