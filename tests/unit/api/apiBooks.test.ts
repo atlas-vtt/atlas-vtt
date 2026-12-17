@@ -160,6 +160,22 @@ describe('books.upsert', () => {
     expect((await api.books.list()).map((book) => [book.name, book.tags, book.provider])).toEqual([['Monster Manual', ['Bestiary'], 'other-reader']]);
   });
 
+  it('leaves a held book where it is, with its name and tags, for an upsert naming no collection, and says nothing back', async () => {
+    const { api, app, collection } = await setup();
+    const reader = provider();
+    api.books.setProvider(reader);
+    await api.books.upsert({ id: 'a1', name: 'Guide', collectionId: collection, coverPath: null, pdfPath: null });
+    await renameBookTo(app, 'a1', 'Monster Manual');
+    await setTagsOfBooks(app, [{ id: 'a1', tags: ['Bestiary'] }]);
+    await new Promise((settle) => setTimeout(settle, 0));
+    reader.collectionChanged.mockClear();
+
+    await api.books.upsert({ id: 'a1', name: 'Field Guide', collectionId: null, coverPath: 'covers/a1.png', pdfPath: null });
+
+    expect((await api.books.list()).map((book) => [book.collectionId, book.name, book.tags, book.coverPath])).toEqual([[collection, 'Monster Manual', ['Bestiary'], 'covers/a1.png']]);
+    expect(reader.collectionChanged).not.toHaveBeenCalled();
+  });
+
   it('removes only the registered provider\'s own books, and nothing while none is registered', async () => {
     const { api, collection } = await setup();
     const remove = api.books.setProvider(provider());
