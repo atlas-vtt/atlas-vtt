@@ -46,7 +46,13 @@ export function renderPlayerCard(parent: HTMLElement, { entry, token }: Combatan
   const art = src ? renderArt(card, src, name === entry.name ? name : '', token.showRing, wound) : null;
   // Its art alone, where the image has transparent margins (a token cropped zoomed out), as the GM's card shows it
   const img = art?.querySelector('img');
-  if (img) look.artViewBox?.(entry.imagePath, (viewBox) => img.style.setProperty('--atlas-art-view-box', viewBox));
+  if (art && img) {
+    look.artViewBox?.(entry.imagePath, (viewBox) => {
+      img.style.setProperty('--atlas-art-view-box', viewBox);
+      // Cropped to its art already: the closer crop of a ring-less token on top would cut its face (`initiative-art-framed`)
+      art.removeClass('atlas-initiative-card__art--framed');
+    });
+  }
   // The art says who it is; a card without art (an enemy added by name, a player without a picture) has nothing but
   // its name to tell it apart, where the GM shows it, else the GM's stand-in. Resources show on the tokens
   const shownName = art ? null : name ?? (entry.tokenId === undefined ? entry.name : null);
