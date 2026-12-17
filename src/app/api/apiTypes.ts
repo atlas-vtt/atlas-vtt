@@ -25,11 +25,16 @@ export interface ViewOverlayHost {
   /**
    * Fills the view above the map and Atlas's own panels and below Atlas's dialogs; takes no pointer events itself, its
    * children do. Map keys, map paste and map pointer tools never run for an event whose target is inside it. The same
-   * element for every call on the same view; it carries the Atlas theme's variables.
+   * element for every call on the same view; it carries the Atlas theme's variables, and
+   * `--atlas-overlay-corner-room`: the height from the view's bottom edge that Atlas's controls at its bottom left take
+   * (online play's button), `0px` where there are none. It has the attribute `data-atlas-corner-busy` while a menu of
+   * those controls is open.
    */
   readonly el: HTMLElement;
   /** Calls `listener` once, when the view closes and takes `el` with it. */
   readonly onGone: (listener: () => void) => Remove;
+  /** While true, Atlas's view under the layer is inert (no focus, no presses), as under one of Atlas's own dialogs. False again, the view closing or Atlas unloading ends it. */
+  readonly setModal: (modal: boolean) => void;
 }
 
 /** A picture Atlas draws over every token's ring, sized by the ring and turned with the token's art. */

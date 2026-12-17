@@ -4,6 +4,7 @@ import { DASHBOARD_VIEW_TYPE } from '../dashboard-view';
 import { getActiveWorkspaceLeaf } from '../utils/embeddedLeafFocus';
 import { OVERLAY_HOST_CLASS } from '../keyboard/mapHotkeys';
 import type { Remove, ViewOverlayHost } from './apiTypes';
+import { followCorner } from './overlayCorner';
 
 /** The views a host lies over: a map and the start page. */
 const ATLAS_VIEWS: ReadonlySet<string> = new Set([ATLAS_VIEW_TYPE, DASHBOARD_VIEW_TYPE]);
@@ -31,6 +32,7 @@ async function revealAtlasLeaf(app: App, openStartPage: OpenStartPage): Promise<
 interface Host {
   readonly el: HTMLElement;
   readonly gone: Set<() => void>;
+  readonly stopCorner: () => void;
 }
 
 const hosts = new Map<View, Host>();
@@ -44,7 +46,8 @@ function hostOf(view: View): Host {
   const known = hosts.get(view);
   if (known) return known;
   const parent = view.containerEl.parentElement ?? view.containerEl;
-  const host: Host = { el: parent.createDiv({ cls: `atlas-vtt-plugin ${OVERLAY_HOST_CLASS}` }), gone: new Set() };
+  const el = parent.createDiv({ cls: `atlas-vtt-plugin ${OVERLAY_HOST_CLASS}` });
+  const host: Host = { el, gone: new Set(), stopCorner: followCorner(view.containerEl, el) };
   hosts.set(view, host);
   view.register(() => drop(view));
   return host;
@@ -54,6 +57,8 @@ function drop(view: View): void {
   const host = hosts.get(view);
   if (!host) return;
   hosts.delete(view);
+  host.stopCorner();
+  setModal(view, false);
   host.el.remove();
   for (const listener of [...host.gone]) {
     try {
@@ -62,6 +67,11 @@ function drop(view: View): void {
       console.error('[Atlas] A view overlay\'s onGone failed:', error);
     }
   }
+}
+
+/** Under a modal layer the view is inert, as under one of Atlas's own dialogs: nothing in it takes focus or presses. */
+function setModal(view: View, modal: boolean): void {
+  view.containerEl.toggleAttribute('inert', modal);
 }
 
 /** `views.overlayHost`: the host over the Atlas tab brought to the front; null where no Atlas tab could open. */
@@ -77,6 +87,9 @@ export async function overlayHost(app: App, openStartPage: OpenStartPage): Promi
       const once = (): void => { Reflect.apply(listener, undefined, []); };
       host.gone.add(once);
       return () => { host.gone.delete(once); };
+    },
+    setModal: (modal: boolean): void => {
+      if (hosts.get(view) === host) setModal(view, modal === true);
     },
   });
 }

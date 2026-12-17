@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { View, WorkspaceLeaf, type App } from 'obsidian';
 import { createAtlasApi } from '../../../src/app/api/atlasApi';
@@ -127,5 +127,41 @@ describe('views.overlayHost', () => {
     expect(pasteTarget(mapView, { x: 5, y: 5 })).toBeNull();
     under = document.body;
     expect(pasteTarget(mapView, { x: 5, y: 5 })).toEqual({ x: 100, y: 50 });
+  });
+
+  it('makes the view under it inert while modal, until it is not, the view closes or Atlas unloads', async () => {
+    const { leaf, view } = mapLeaf('map-one');
+    const { app } = workspaceApp([leaf], leaf);
+    const host = (await apiFor(app).views.overlayHost())!;
+
+    host.setModal(true);
+    expect(view.containerEl.hasAttribute('inert')).toBe(true);
+    expect(host.el.hasAttribute('inert')).toBe(false);
+    host.setModal(false);
+    expect(view.containerEl.hasAttribute('inert')).toBe(false);
+    host.setModal(true);
+    releaseOverlayHosts();
+    expect(view.containerEl.hasAttribute('inert')).toBe(false);
+    host.setModal(true);
+    expect(view.containerEl.hasAttribute('inert')).toBe(false);
+
+    const next = mapLeaf('map-two');
+    const nextHost = (await apiFor(workspaceApp([next.leaf], next.leaf).app).views.overlayHost())!;
+    nextHost.setModal(true);
+    next.view.unload();
+    expect(next.view.containerEl.hasAttribute('inert')).toBe(false);
+  });
+
+  it('carries no corner room without online play\'s button, and the busy mark while its menu is open', async () => {
+    const { leaf, view } = mapLeaf('map-one');
+    const host = (await apiFor(workspaceApp([leaf], leaf).app).views.overlayHost())!;
+    expect(host.el.style.getPropertyValue('--atlas-overlay-corner-room')).toBe('0px');
+    expect(host.el.hasAttribute('data-atlas-corner-busy')).toBe(false);
+
+    const button = view.containerEl.createDiv({ cls: 'atlas-online-place' }).createEl('button', { cls: 'atlas-online-dock__button', attr: { 'aria-expanded': 'false' } });
+    button.setAttribute('aria-expanded', 'true');
+    await waitFor(() => expect(host.el.hasAttribute('data-atlas-corner-busy')).toBe(true));
+    button.setAttribute('aria-expanded', 'false');
+    await waitFor(() => expect(host.el.hasAttribute('data-atlas-corner-busy')).toBe(false));
   });
 });
