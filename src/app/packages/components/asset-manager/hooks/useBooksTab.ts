@@ -1,5 +1,4 @@
 import { useEffect } from 'react';
-import { providerCalls } from '../../../../books/bookProvider';
 import { useStableCallback } from '../../../../react/hooks/useStableCallback';
 import { tabs, type Tab } from '../types';
 import { useBookProvider } from './useBookCards';
@@ -25,7 +24,7 @@ export function useBooksTab(activeTab: Tab, changeTab: (tab: Tab) => void, colle
   const addBook = useStableCallback((): void => {
     if (!provider) return;
     changeTab('books');
-    providerCalls.add(provider, collection);
+    provider.add(collection);
   });
   return provider ? addBook : null;
 }

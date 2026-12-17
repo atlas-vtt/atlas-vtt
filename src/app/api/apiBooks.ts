@@ -12,10 +12,23 @@ const nothing: Remove = () => undefined;
 
 const CALLS = ['open', 'add', 'drop', 'status', 'subscribe', 'forget', 'collectionChanged'] as const;
 
-/** `owner[name]` called on `owner`; undefined where it is no function. */
-function callOn(owner: object, name: string, args: unknown[]): unknown {
-  const method: unknown = Reflect.get(owner, name);
-  return typeof method === 'function' ? Reflect.apply(method, owner, args) : undefined;
+/** Runs another plugin's code so that its failure stays its own: a throw is logged and `fallback` answered. */
+function guarded<T>(what: string, run: () => T, fallback: T): T {
+  try {
+    return run();
+  } catch (error) {
+    console.error(`[Atlas] The book provider's ${what} failed`, error);
+    return fallback;
+  }
+}
+
+/** What another plugin's call answered, settled: a promise it rejected is logged, never left unhandled. */
+async function settled(what: string, answer: unknown): Promise<void> {
+  try {
+    await answer;
+  } catch (error) {
+    console.error(`[Atlas] The book provider's ${what} failed`, error);
+  }
 }
 
 /** A status as the provider answers it, checked; null when it is none. */
@@ -25,35 +38,41 @@ function statusOf(value: unknown): BookStatus | null {
   return { line: value.line, progress: typeof progress === 'number' && Number.isFinite(progress) ? Math.min(1, Math.max(0, progress)) : null };
 }
 
-/** A menu row as the provider answers it, its run bound to it; null when it is none. */
+/** A menu row as the provider answers it, its run bound to it and guarded; null when it is none. */
 function menuItemOf(value: unknown): BookMenuItem | null {
-  if (!isRecord(value) || typeof value.title !== 'string' || value.title === '' || typeof value.icon !== 'string' || typeof value.run !== 'function') return null;
-  return { title: value.title, icon: value.icon, run: () => { callOn(value, 'run', []); } };
+  if (!isRecord(value) || typeof value.title !== 'string' || value.title === '' || typeof value.icon !== 'string') return null;
+  const { run } = value;
+  if (typeof run !== 'function') return null;
+  return { title: value.title, icon: value.icon, run: () => { void settled('menu row', guarded('menu row', (): unknown => Reflect.apply(run, value, []), undefined)); } };
 }
 
-/** A provider as another plugin hands it in: its calls bound to it, its answers checked; null when it is not one. */
+/**
+ * A provider as another plugin hands it in: its calls bound to it, its answers checked, and every call guarded, so
+ * neither a throw nor a rejected promise of its code reaches Atlas; null when it is not one.
+ */
 function readProvider(value: unknown): BookProvider | null {
   if (!isRecord(value)) return null;
   const { id } = value;
   if (typeof id !== 'string' || id === '' || CALLS.some((name) => typeof value[name] !== 'function')) return null;
-  const call = (name: string, ...args: unknown[]): unknown => callOn(value, name, args);
+  const call = (name: string, ...args: unknown[]): unknown => guarded(name, (): unknown => Reflect.apply(value[name] as () => unknown, value, args), undefined);
+  const tell = (name: string, ...args: unknown[]): void => { void settled(name, call(name, ...args)); };
   return Object.freeze({
     id,
-    open: (bookId: string) => { call('open', bookId); },
-    add: (collectionId: string) => { call('add', collectionId); },
-    drop: (file: File | TFile, collectionId: string) => { call('drop', file, collectionId); },
-    status: (bookId: string) => statusOf(call('status', bookId)),
+    open: (bookId: string) => tell('open', bookId),
+    add: (collectionId: string) => tell('add', collectionId),
+    drop: (file: File | TFile, collectionId: string) => tell('drop', file, collectionId),
+    status: (bookId: string) => guarded('status', () => statusOf(call('status', bookId)), null),
     subscribe: (listener: () => void): Remove => {
       const unsubscribe = call('subscribe', listener);
-      return typeof unsubscribe === 'function' ? () => { Reflect.apply(unsubscribe, undefined, []); } : nothing;
+      return typeof unsubscribe === 'function' ? () => { guarded('unsubscribe', (): unknown => Reflect.apply(unsubscribe, undefined, []), undefined); } : nothing;
     },
-    forget: async (bookId: string) => { await call('forget', bookId); },
-    collectionChanged: (bookId: string, collectionId: string) => { call('collectionChanged', bookId, collectionId); },
+    forget: (bookId: string) => settled('forget', call('forget', bookId)),
+    collectionChanged: (bookId: string, collectionId: string) => tell('collectionChanged', bookId, collectionId),
     ...(typeof value.menu === 'function' && {
-      menu: (bookId: string): readonly BookMenuItem[] => {
+      menu: (bookId: string): readonly BookMenuItem[] => guarded('menu', () => {
         const items = call('menu', bookId);
         return Array.isArray(items) ? items.flatMap((item: unknown) => menuItemOf(item) ?? []) : [];
-      },
+      }, []),
     }),
   });
 }

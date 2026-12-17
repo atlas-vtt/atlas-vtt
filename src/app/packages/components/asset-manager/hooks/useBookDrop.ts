@@ -1,6 +1,6 @@
 import { useEffect, type RefObject } from 'react';
 import { TFile, type App } from 'obsidian';
-import { bookProvider, providerCalls } from '../../../../books/bookProvider';
+import { bookProvider } from '../../../../books/bookProvider';
 import { useStableCallback } from '../../../../react/hooks/useStableCallback';
 import { isRecord } from '../../../../utils/guards';
 
@@ -30,7 +30,7 @@ const carriesPdf = (transfer: DataTransfer): boolean =>
 export function useBookDrop(app: App, active: boolean, collection: string, container: RefObject<HTMLElement | null>): void {
   const drop = useStableCallback((files: readonly (File | TFile)[]): void => {
     const provider = bookProvider.get();
-    if (provider) for (const file of files) providerCalls.drop(provider, file, collection);
+    if (provider) for (const file of files) provider.drop(file, collection);
   });
 
   useEffect(() => {

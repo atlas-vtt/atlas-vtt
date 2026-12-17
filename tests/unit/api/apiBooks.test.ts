@@ -53,6 +53,60 @@ describe('books.setProvider', () => {
   });
 });
 
+describe('a provider\'s failures', () => {
+  const raise = (): never => { throw new Error('provider bug'); };
+  const reject = async (): Promise<never> => { throw new Error('provider bug'); };
+  const hostile = { get line(): string { return raise(); } };
+
+  /** The provider as Atlas holds it, made from `fields`, with what it logged. */
+  function held(fields: Record<string, unknown>): { provider: BookProvider; logged: ReturnType<typeof vi.spyOn> } {
+    const api = createAtlasApi({} as never, () => ({}) as never, '1.0.0');
+    api.books.setProvider({ ...provider(), ...fields } as never);
+    return { provider: bookProvider.get()!, logged: vi.spyOn(console, 'error').mockImplementation(() => undefined) };
+  }
+
+  afterEach(() => vi.restoreAllMocks());
+
+  const calls: [string, (provider: BookProvider) => unknown][] = [
+    ['open', (each) => each.open('a1')],
+    ['add', (each) => each.add('Bestiary')],
+    ['drop', (each) => each.drop(new File([], 'Guide.pdf'), 'Bestiary')],
+    ['collectionChanged', (each) => each.collectionChanged('a1', 'Bestiary')],
+    ['forget', (each) => each.forget('a1')],
+  ];
+
+  it.each(calls)('stay its own when %s throws or rejects', async (name, call) => {
+    for (const failing of [raise, reject]) {
+      const { provider: each, logged } = held({ [name]: failing });
+      await expect(Promise.resolve().then(() => call(each))).resolves.toBeUndefined();
+      await new Promise((settle) => setTimeout(settle, 0));
+      expect(logged).toHaveBeenCalledWith(expect.stringContaining(name), expect.objectContaining({ message: 'provider bug' }));
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('answer no status for one that throws, is no status or cannot be read', () => {
+    for (const status of [raise, () => 'Reading', () => hostile]) expect(held({ status }).provider.status('a1')).toBeNull();
+    expect(held({ status: () => ({ line: 'Reading', progress: 2 }) }).provider.status('a1')).toEqual({ line: 'Reading', progress: 1 });
+  });
+
+  it('answer no menu rows for a menu that throws or rows that are none, and keep a row\'s own failure', async () => {
+    for (const menu of [raise, () => 'rows', () => [{ title: 'Read again', icon: 'refresh' }], () => [{ get title(): string { return raise(); } }]]) expect(held({ menu }).provider.menu?.('a1')).toEqual([]);
+    for (const run of [raise, reject]) {
+      const { provider: each, logged } = held({ menu: () => [{ title: 'Read again', icon: 'refresh', run }] });
+      expect(() => each.menu?.('a1')[0]?.run()).not.toThrow();
+      await new Promise((settle) => setTimeout(settle, 0));
+      expect(logged).toHaveBeenCalledWith(expect.stringContaining('menu row'), expect.objectContaining({ message: 'provider bug' }));
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('follow nothing from a subscribe that throws, and stop following without its failure', () => {
+    expect(() => held({ subscribe: raise }).provider.subscribe(() => undefined)()).not.toThrow();
+    expect(() => held({ subscribe: () => raise }).provider.subscribe(() => undefined)()).not.toThrow();
+  });
+});
+
 describe('books.upsert', () => {
   it('rejects while no provider is registered, and input that is no book', async () => {
     const { api, collection } = await setup();

@@ -1,5 +1,5 @@
 import { MENU_SEPARATOR, type ContextMenuEntry } from '../../../../react/components/context-menu/AtlasContextMenu';
-import { bookProvider, providerCalls } from '../../../../books/bookProvider';
+import { bookProvider } from '../../../../books/bookProvider';
 import { BookStore } from '../../../../books/BookStore';
 import { renameBookTo } from '../../../../books/libraryBooks';
 import { formatHotkey } from '../../../../keyboard/mapHotkeys';
@@ -17,7 +17,7 @@ function playEntries(book: AnyAsset, selected: readonly AnyAsset[], deps: AssetC
   if (!provider || selected.length > 1) return [];
   return [
     { type: 'item', label: t('am.menu.openBook'), icon: 'book-open', detail: formatHotkey('Enter'), onClick: () => openBook(deps.onClose, book.id) },
-    ...providerCalls.menu(provider, book.id).map((item): ContextMenuEntry => ({
+    ...(provider.menu?.(book.id) ?? []).map((item): ContextMenuEntry => ({
       type: 'item',
       label: item.title,
       icon: item.icon,

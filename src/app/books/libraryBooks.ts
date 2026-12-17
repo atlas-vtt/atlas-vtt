@@ -3,7 +3,7 @@ import type { BookProvider } from '../api/apiTypes';
 import { AssetService } from '../services/AssetService';
 import type { PlacementContext } from './bookPlacement';
 import { moveBooks, placeBooks, removeBooks, renameBook, retagBooks, setBookTags, upsertBook } from './bookEdits';
-import { bookProvider, providerCalls } from './bookProvider';
+import { bookProvider } from './bookProvider';
 import { BookStore } from './BookStore';
 import type { BookAsset, BookInput } from './bookTypes';
 
@@ -29,17 +29,14 @@ function providerOf(book: BookAsset): BookProvider | null {
 }
 
 function tellMoved(moved: readonly BookAsset[]): void {
-  for (const book of moved) {
-    const provider = providerOf(book);
-    if (provider) providerCalls.collectionChanged(provider, book.id, book.collection);
-  }
+  for (const book of moved) providerOf(book)?.collectionChanged(book.id, book.collection);
 }
 
 /** A provider's book taken in; a collection named that the library does not hold is answered with the one the book is in. */
 export async function takeBook(app: App, provider: BookProvider, input: BookInput): Promise<void> {
   const context = await placementOf(app);
   const book = await BookStore.forApp(app).edit((books) => upsertBook(books, input, provider.id, context, Date.now()));
-  if (input.collectionId !== null && book.collection !== input.collectionId) providerCalls.collectionChanged(provider, book.id, book.collection);
+  if (input.collectionId !== null && book.collection !== input.collectionId) provider.collectionChanged(book.id, book.collection);
 }
 
 /** Moves books to another collection (the asset manager's Move to collection). */
@@ -69,7 +66,7 @@ export async function bookIdsIn(app: App, collectionIds: readonly string[]): Pro
 async function forgetWithProvider(books: readonly BookAsset[]): Promise<void> {
   for (const book of books) {
     const provider = providerOf(book);
-    if (provider) await providerCalls.forget(provider, book.id);
+    if (provider) await provider.forget(book.id);
   }
 }
 

@@ -1,6 +1,6 @@
 import type * as React from 'react';
 import type { App } from 'obsidian';
-import { bookProvider, providerCalls } from '../../../../books/bookProvider';
+import { bookProvider } from '../../../../books/bookProvider';
 import { forgetBooks, moveBooksTo } from '../../../../books/libraryBooks';
 import { showAtlasToast } from '../../../../react/components/AtlasToast';
 import { confirmAction, type ConfirmDialogOptions } from '../../../../ui/confirmDialog';
@@ -19,7 +19,7 @@ export function openBook(onClose: () => void, bookId: string): void {
   const provider = bookProvider.get();
   if (!provider) return;
   onClose();
-  providerCalls.open(provider, bookId);
+  provider.open(bookId);
 }
 
 /** The confirmation of forgetting books: their notes and tokens stay, and nothing goes to the trash. */

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useReducer, useRef, useSyncExternalStore } from 'react';
 import type { App } from 'obsidian';
 import type { BookProvider } from '../../../../api/apiTypes';
-import { bookProvider, providerCalls } from '../../../../books/bookProvider';
+import { bookProvider } from '../../../../books/bookProvider';
 import { BookStore } from '../../../../books/BookStore';
 import type { BookAsset } from '../../../../books/bookTypes';
 import { followCollections } from '../../../../books/libraryBooks';
@@ -27,7 +27,7 @@ export function useBookProvider(): BookProvider | null {
 /** A number that moves on whenever the provider says its books' statuses or menus changed. */
 function useProviderChanges(provider: BookProvider | null): number {
   const [changes, changed] = useReducer((count: number) => count + 1, 0);
-  useEffect(() => (provider ? providerCalls.subscribe(provider, changed) : undefined), [provider]);
+  useEffect(() => (provider ? provider.subscribe(changed) : undefined), [provider]);
   return changes;
 }
 
@@ -67,7 +67,7 @@ export function useBookCards(app: App, collection: string, collections: readonly
   const cards = useMemo((): AnyAsset[] => {
     const covers = urls.map((url) => coverShapes.get(url) ?? DEFAULT_COVER);
     const shelf = covers.reduce((tallest, cover) => Math.max(tallest, heightShare(cover)), 0);
-    const next = shown.map((book, index) => bookCard(app, book, provider ? providerCalls.status(provider, book.id) : null, { cover: covers[index] ?? DEFAULT_COVER, shelf }));
+    const next = shown.map((book, index) => bookCard(app, book, provider ? provider.status(book.id) : null, { cover: covers[index] ?? DEFAULT_COVER, shelf }));
     previous.current = reconcileAssets(previous.current, next);
     return previous.current;
   }, [app, shown, urls, provider, changes, shapesRead]);
