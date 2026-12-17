@@ -10,6 +10,8 @@ export interface WorldMapEntrance {
   /** The face of the GM's pin (`sentPinFace`): players see the pin the GM placed. */
   readonly icon?: string;
   readonly label?: string;
+  /** The name the GM gave the pin (`ownPinName`), shown on the map or not, which players read as the entrance's; none where it has none. */
+  readonly name?: string;
 }
 
 /** A quest the GM's pin places, where the pin stands: a point of the scene's world. */

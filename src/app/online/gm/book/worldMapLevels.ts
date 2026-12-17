@@ -75,7 +75,7 @@ function signsOf(level: WorldMapLevel, image: MapImage, on?: string): PlacedSign
   }).slice(0, MAX_MAP_SIGNS);
 }
 
-/** A level's entrances as shares of its image, to maps players reach, each once on its place and never to itself. */
+/** A level's entrances as shares of its image, to maps players reach, each once on its place and never to itself, titled by the GM's pin where it has a name, else by the map it opens. */
 function entrancesOf(level: WorldMapLevel, image: MapImage, shown: ReadonlyMap<string, { readonly id: string; readonly title: string }>): MapEntrance[] {
   const entrances: MapEntrance[] = [];
   for (const entrance of level.entrances) {
@@ -85,7 +85,7 @@ function entrancesOf(level: WorldMapLevel, image: MapImage, shown: ReadonlyMap<s
     if (place === null) continue;
     const { x, y } = place;
     if (entrances.some((known) => known.to === target.id && known.x === x && known.y === y)) continue;
-    entrances.push({ x, y, to: target.id, title: target.title, ...(entrance.icon !== undefined && { icon: entrance.icon }), ...(entrance.label !== undefined && { label: entrance.label }) });
+    entrances.push({ x, y, to: target.id, title: clippedLine(entrance.name, MAX_MAP_TITLE) ?? target.title, ...(entrance.icon !== undefined && { icon: entrance.icon }), ...(entrance.label !== undefined && { label: entrance.label }) });
     if (entrances.length === MAX_MAP_ENTRANCES) break;
   }
   return entrances;
