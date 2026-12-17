@@ -18,9 +18,10 @@ import { readTemplateBody, templateBodyFile } from '../library/templateBodyNotes
 import { TEMPLATE_EXTENSION, indexTemplateFiles, readTemplateFile, templateName } from '../library/templateFiles';
 import { findCode, stripCode } from '../model/fsCodeKeys';
 import type { LibraryTemplate } from '../model/resolvedTypes';
-import { isBuiltInTemplateId, type TemplateId } from '../model/templateTypes';
+import { TEMPLATE_VERSION, isBuiltInTemplateId, type TemplateId } from '../model/templateTypes';
 import { cachedTemplateId } from '../notes/statblockSource';
 import { withoutProvenance } from '../../services/itemBundle/itemProvenance';
+import { t } from '../../i18n';
 
 /** A template as a bundle carries it: without code, read and fingerprinted. */
 export interface PackedTemplate {
@@ -105,13 +106,24 @@ export async function cleanTemplate(path: string, text: string, body: string | n
 }
 
 /**
+ * A vault template as every export and share packs it (`cleanTemplate`). One marked as made with a newer Atlas
+ * refuses the whole export: this Atlas cannot know a newer one wrote it, and a hand-raised version spreads
+ * read-only to everyone who installs it.
+ */
+export async function outgoingTemplate(path: string, text: string, body: string | null): Promise<PackedTemplate | null> {
+  const packed = await cleanTemplate(path, text, body);
+  if (packed?.entry.status === 'newer') throw new Error(t('itemBundle.newerTemplate', { name: packed.name, version: TEMPLATE_VERSION }));
+  return packed;
+}
+
+/**
  * A vault template file as an export packs it, and what the publisher's install record keeps
  * of it: the vault's file as it is installed, the packed one as its source, each with the note
  * beside it (`body`). Null for a file that is no template.
  */
 export async function packTemplateFile(path: string, content: ArrayBuffer, body: string | null = null): Promise<{ text: string; installed: InstalledTemplate } | null> {
   const text = new TextDecoder().decode(content);
-  const packed = await cleanTemplate(path, text, body);
+  const packed = await outgoingTemplate(path, text, body);
   const own = parseJson(text);
   if (!packed || !isRecord(own)) return null;
   const installed = { localId: packed.id, target: path, source: packed.fingerprint, installed: await templateFingerprint(own, packed.body) };
