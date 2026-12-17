@@ -115,8 +115,15 @@ export class BookStore {
    */
   private async read(): Promise<readonly BookAsset[]> {
     const { files } = this;
-    // A write stopped between removing the file and renaming its successor left only the successor.
-    const path = (await files.exists(BOOKS_FILE)) ? BOOKS_FILE : (await files.exists(BOOKS_TEMPORARY_FILE)) ? BOOKS_TEMPORARY_FILE : null;
+    // A write stopped between removing the file and renaming its successor left only the successor. The file is looked
+    // for again after it: a write of another Atlas (one unloading) may have renamed the successor between the two looks.
+    let path: string | null = null;
+    for (const candidate of [BOOKS_FILE, BOOKS_TEMPORARY_FILE, BOOKS_FILE]) {
+      if (await files.exists(candidate)) {
+        path = candidate;
+        break;
+      }
+    }
     if (!path) return NO_BOOKS;
     const text = readBooksText(await files.read(path));
     if (text.kind === 'unusable' || (text.partial && !text.newer)) {
@@ -129,14 +136,24 @@ export class BookStore {
     return text.books;
   }
 
+  /**
+   * Writes the books through the temporary file, so that the disk holds, after every step, the books held before or
+   * those written (the table in `tests/unit/books/bookStoreReading.test.ts`). Rejects where the next start would read the
+   * books held before; resolves once it would read those written, which it does from the temporary file alone as soon
+   * as the old file is removed, so a rename that fails then is no failure of the write.
+   */
   private async write(books: ReadonlyMap<string, BookAsset>): Promise<void> {
     if (this.readOnly) return;
     const { files } = this;
     const folder = BOOKS_FILE.slice(0, BOOKS_FILE.lastIndexOf('/'));
     if (!(await files.exists(folder))) await files.mkdir(folder);
+    // A temporary file standing alone holds the books held: it becomes the file before the temporary one is written over.
+    if (!(await files.exists(BOOKS_FILE)) && (await files.exists(BOOKS_TEMPORARY_FILE))) await files.rename(BOOKS_TEMPORARY_FILE, BOOKS_FILE);
     await files.write(BOOKS_TEMPORARY_FILE, serializeBooks(books.values()));
     if (await files.exists(BOOKS_FILE)) await files.remove(BOOKS_FILE);
-    await files.rename(BOOKS_TEMPORARY_FILE, BOOKS_FILE);
+    await files.rename(BOOKS_TEMPORARY_FILE, BOOKS_FILE).catch((error: unknown) => {
+      console.error('[Atlas] The books are written to the temporary books file, which the next write renames', error);
+    });
   }
 }
 

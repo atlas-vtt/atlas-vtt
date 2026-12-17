@@ -73,37 +73,84 @@ describe('a books file Atlas could not reach while reading it', () => {
       expect(copiesIn(files)).toEqual(call === 'copy' ? ['{ not json'] : []);
     });
   }
+
+  it('reads the file another write renamed into place between its looks for the file and for the temporary one', async () => {
+    const { app } = createInMemoryApp({ files: { [BOOKS_TEMPORARY_FILE]: STORED } });
+    let landed = false;
+    interceptWrites(app.vault.adapter, 'exists', (path) => {
+      if (path !== BOOKS_TEMPORARY_FILE || landed) return;
+      landed = true;
+      void app.vault.adapter.rename(BOOKS_TEMPORARY_FILE, BOOKS_FILE);
+    });
+    const store = new BookStore(app.vault.adapter);
+    await store.load();
+    expect(landed).toBe(true);
+    expect(store.getSnapshot()).toEqual([book()]);
+  });
 });
 
 /**
- * A write that could not reach the file leaves the books as they were, in the store and for the next reading, and the
- * next edit writes them.
+ * What a write leaves on disk when one of its steps fails, and what the next start reads from it:
+ *
+ * | the step that fails                       | on disk after it                      | the edit | the next start reads        |
+ * | ----------------------------------------- | ------------------------------------- | -------- | --------------------------- |
+ * | the data folder made                      | nothing                               | rejects  | no books, as held           |
+ * | a lone temporary file looked for, renamed | the lone temporary file               | rejects  | the temporary file, as held |
+ * | the temporary file written, or in part    | the file, perhaps a cut-off temporary | rejects  | the file, as held           |
+ * | the file looked for, or removed           | the file and the new temporary file   | rejects  | the file, as held           |
+ * | the temporary file renamed                | the new temporary file alone          | resolves | it, as written              |
+ *
+ * So once an edit settled, the store holds what a fresh store reads from the disk as it stands, after a failure at any
+ * step, once or repeatedly; and the next edit writes every book.
  */
 describe('a books file Atlas could not reach while writing it', () => {
-  const cases: { what: string; call: Call; path: string; files: Record<string, string> }[] = [
-    { what: 'the data folder made', call: 'mkdir', path: 'atlas-vtt/.atlas-data', files: {} },
-    { what: 'the temporary file written', call: 'write', path: BOOKS_TEMPORARY_FILE, files: { [BOOKS_FILE]: STORED } },
-    { what: 'the file looked for before it is replaced', call: 'exists', path: BOOKS_FILE, files: { [BOOKS_FILE]: STORED } },
-    { what: 'the old file removed', call: 'remove', path: BOOKS_FILE, files: { [BOOKS_FILE]: STORED } },
-    { what: 'the temporary file renamed', call: 'rename', path: BOOKS_TEMPORARY_FILE, files: { [BOOKS_FILE]: STORED } },
+  type Vault = ReturnType<typeof createInMemoryApp>;
+  /** Writing the temporary file stops part way `times` times, as on a full disk, leaving its text cut off. */
+  const cutOff = ({ app, files }: Vault, times: number): void => {
+    let left = times;
+    interceptWrites(app.vault.adapter, 'write', (path, content) => {
+      if (path !== BOOKS_TEMPORARY_FILE || left === 0) return;
+      left--;
+      files.set(path, String(content).slice(0, 40));
+      throw new Error('ENOSPC: write cut off');
+    });
+  };
+  const failing = (call: Call, path: string) => ({ app }: Vault, times: number): void => busy(app.vault.adapter, call, path, times);
+  const LONE_TEMPORARY = { [BOOKS_TEMPORARY_FILE]: STORED };
+  const cases: { what: string; files: Record<string, string>; fail: (vault: Vault, times: number) => void; firstWritten: boolean }[] = [
+    { what: 'the data folder made', files: {}, fail: failing('mkdir', 'atlas-vtt/.atlas-data'), firstWritten: false },
+    { what: 'the temporary file written', files: { [BOOKS_FILE]: STORED }, fail: failing('write', BOOKS_TEMPORARY_FILE), firstWritten: false },
+    { what: 'the temporary file written in part', files: { [BOOKS_FILE]: STORED }, fail: cutOff, firstWritten: false },
+    { what: 'the file looked for', files: { [BOOKS_FILE]: STORED }, fail: failing('exists', BOOKS_FILE), firstWritten: false },
+    { what: 'the old file removed', files: { [BOOKS_FILE]: STORED }, fail: failing('remove', BOOKS_FILE), firstWritten: false },
+    { what: 'the temporary file renamed', files: { [BOOKS_FILE]: STORED }, fail: failing('rename', BOOKS_TEMPORARY_FILE), firstWritten: true },
+    { what: 'a lone temporary file looked for', files: LONE_TEMPORARY, fail: failing('exists', BOOKS_TEMPORARY_FILE), firstWritten: false },
+    { what: 'a lone temporary file renamed', files: LONE_TEMPORARY, fail: failing('rename', BOOKS_TEMPORARY_FILE), firstWritten: false },
+    { what: 'a write in part over a lone temporary', files: LONE_TEMPORARY, fail: cutOff, firstWritten: false },
   ];
+  const ids = (books: readonly BookAsset[]): string[] => books.map((each) => each.id);
 
   for (const times of ONCE_AND_REPEATEDLY) {
-    it.each(cases)(`keeps every book while $what fails (${times}×), and writes them on the next edit`, async ({ call, path, files: stored }) => {
-      const { app, files } = createInMemoryApp({ files: stored });
+    it.each(cases)(`holds what the next start reads while $what fails (${times}×), and writes every book on the next edit`, async ({ files: stored, fail, firstWritten }) => {
+      const vault = createInMemoryApp({ files: stored });
+      const { app, files } = vault;
       const store = new BookStore(app.vault.adapter);
       await store.load();
-      const held = store.getSnapshot().map((each) => each.id);
-      busy(app.vault.adapter, call, path, times);
+      fail(vault, times);
 
       for (let attempt = 0; attempt < times; attempt++) {
-        await expect(store.edit((books) => { books.set('b2', added); })).rejects.toThrow('EBUSY');
-        expect(store.getSnapshot().map((each) => each.id)).toEqual(held);
-        expect((await readAfresh(files)).map((each) => each.id)).toEqual(expect.arrayContaining(held));
+        const before = ids(store.getSnapshot());
+        const id = `n${attempt}`;
+        const written = await store.edit((books) => { books.set(id, book({ id })); }).then(() => true, () => false);
+        if (attempt === 0) expect(written).toBe(firstWritten);
+        expect(ids(store.getSnapshot())).toEqual(written ? [...before, id] : before);
+        expect(ids(await readAfresh(files))).toEqual(ids(store.getSnapshot()));
       }
 
       await store.edit((books) => { books.set('b2', added); });
-      expect(storedIds(files)).toEqual([...held, 'b2']);
+      expect(storedIds(files)).toEqual(ids(store.getSnapshot()));
+      expect(ids(store.getSnapshot()).at(-1)).toBe('b2');
+      expect(store.get('a1')?.customName ?? null).toBe(Object.keys(stored).length > 0 ? 'My Guide' : null);
       expect(files.has(BOOKS_TEMPORARY_FILE)).toBe(false);
       expect(copiesIn(files)).toEqual([]);
     });
