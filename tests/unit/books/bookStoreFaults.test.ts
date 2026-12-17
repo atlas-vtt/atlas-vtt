@@ -75,15 +75,20 @@ function answerOf(mishap: Mishap, at: number, target: FileCall, run: Run): (call
 
 type Outcome = 'resolved' | 'rejected' | 'ended';
 
-/** Runs `step` with `mishap` at the step's `k`th call; says how the step settled and checks it made the call found. */
+/**
+ * Runs `step` with `mishap` at the step's `k`th call; says how the step settled and checks it made the call found. A
+ * call that throws every time fails the step three times in a row before it acts again.
+ */
 async function mishapAt(run: Run, step: (store: BookStore) => Promise<unknown>, k: number, target: FileCall, mishap: Mishap): Promise<{ outcome: Outcome; diverged: boolean }> {
   const at = run.files.calls.length + k;
   run.files.answer = answerOf(mishap, at, target, run);
   if (mishap === 'Atlas unloads before it' && k === 0) run.running = false;
-  const outcome = await Promise.race([
+  const attempt = (): Promise<Outcome> => Promise.race([
     step(run.store).then((): Outcome => 'resolved', (): Outcome => 'rejected'),
     run.files.ended.then((): Outcome => 'ended'),
   ]);
+  let outcome = await attempt();
+  for (let tries = 1; tries < 3 && mishap === 'throws every time' && outcome === 'rejected'; tries++) outcome = await attempt();
   run.files.answer = () => 'acts';
   const made = run.files.calls[at];
   return { outcome, diverged: (made !== undefined || mishap !== 'Atlas unloads before it') && !isDeepStrictEqual(made, target) };
@@ -195,5 +200,20 @@ describe.each(STATES)('the books store over $what', ({ files }) => {
       return found;
     });
     expect(problems).toEqual([]);
+  });
+
+  it('writes nothing for edits on an unloaded store while the reading fails, and a later edit loads and writes', async () => {
+    const run = await opened(files, false);
+    const added = EDITS[0]!.edit;
+    run.files.answer = (call) => (call.method === 'exists' || call.method === 'read' ? 'throws' : 'acts');
+    for (let tries = 0; tries < 3; tries++) await expect(run.store.edit(added)).rejects.toThrow('EBUSY');
+    expect(run.files.calls.filter((call) => call.method !== 'exists' && call.method !== 'read')).toEqual([]);
+    expect(run.store.isLoaded()).toBe(false);
+
+    run.files.answer = () => 'acts';
+    await run.store.edit(added);
+    expect(run.store.isLoaded()).toBe(true);
+    expect(run.store.get('n1')).toBeDefined();
+    expect(await readAfresh(run.disk)).toEqual(run.store.getSnapshot());
   });
 });
