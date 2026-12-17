@@ -183,16 +183,18 @@ describe('useAssetData when the books file cannot be read', () => {
     expect(hold.reads).toBe(before + 1);
   });
 
-  it('reads the books again on retry while the library could not be opened', async () => {
+  it('reads the books again on retry while the library cannot be opened', async () => {
     const { app, hold } = await booksHeld();
-    vi.spyOn(AssetService.getInstance(app), 'initialize').mockRejectedValueOnce(new Error('unreadable'));
+    vi.spyOn(AssetService.getInstance(app), 'initialize').mockRejectedValue(new Error('unreadable'));
     const { result } = renderHook(() => useAssetData('books', 'default', true));
     await waitFor(() => expect(result.current.assetsFailed).toBe(true));
-    await readingsSettled(hold);
+    const before = await readingsSettled(hold);
 
     hold.held = false;
     act(() => { result.current.retryLoad(); });
-    await waitFor(() => expect(result.current.assets.map((asset) => asset.name)).toEqual(['Field Guide']));
-    expect(result.current.assetsFailed).toBe(false);
+    await waitFor(() => expect(BookStore.forApp(app).isLoaded()).toBe(true));
+    expect(hold.reads).toBe(before + 1);
+    expect(BookStore.forApp(app).getSnapshot().map((book) => book.name)).toEqual(['Field Guide']);
+    expect(result.current.assetsFailed).toBe(true);
   });
 });
