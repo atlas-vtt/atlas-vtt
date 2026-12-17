@@ -99,7 +99,7 @@ export function returnBooks(books: BookMap, returning: readonly BookAsset[]): vo
       continue;
     }
     const customName = present.customName ?? book.customName;
-    const tags = present.tags.length > 0 ? present.tags : book.tags;
+    const tags = present.tags.length > 0 || book.tags.length === 0 ? present.tags : book.tags;
     if (customName !== present.customName || tags !== present.tags) books.set(book.id, { ...present, customName, tags });
   }
 }

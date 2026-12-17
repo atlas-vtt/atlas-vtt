@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BookMap } from '../../../src/app/books/BookStore';
 import type { BookAsset } from '../../../src/app/books/bookTypes';
-import { moveBooks, placeBooks, removeBooks, renameBook, retagBooks, setBookTags, upsertBook } from '../../../src/app/books/bookEdits';
+import { moveBooks, placeBooks, removeBooks, renameBook, retagBooks, returnBooks, setBookTags, upsertBook } from '../../../src/app/books/bookEdits';
 import { bookName } from '../../../src/app/books/bookTypes';
 import type { PlacementContext } from '../../../src/app/books/bookPlacement';
 
@@ -113,5 +113,15 @@ describe('the user\'s changes to books', () => {
     const shelf = books(book(), book({ id: 'b2', collection: 'Default' }));
     expect(removeBooks(shelf, ['a1', 'gone']).map((each) => each.id)).toEqual(['a1']);
     expect([...shelf.keys()]).toEqual(['b2']);
+  });
+
+  it('puts books taken out back, and leaves a book handed in again as it came where the one returning adds nothing to it', () => {
+    const came = book({ name: 'Field Guide 2e' });
+    const named = book({ id: 'b2', name: 'Atlas', tags: ['Maps'] });
+    const shelf = books(came, named);
+    returnBooks(shelf, [book(), book({ id: 'b2', customName: 'My Atlas' }), book({ id: 'c3' })]);
+    expect(shelf.get('a1')).toBe(came);
+    expect(shelf.get('b2')).toEqual({ ...named, customName: 'My Atlas' });
+    expect(shelf.get('c3')).toEqual(book({ id: 'c3' }));
   });
 });
