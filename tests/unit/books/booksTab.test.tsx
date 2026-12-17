@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 import React from 'react';
+import type { App } from 'obsidian';
 import { act, cleanup, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BookProvider } from '../../../src/app/api/apiTypes';
 import { bookProvider } from '../../../src/app/books/bookProvider';
 import { BookStore } from '../../../src/app/books/BookStore';
-import { setTagsOfBooks, takeBook } from '../../../src/app/books/libraryBooks';
+import { followCollections, renameBookTo, setTagsOfBooks, takeBook } from '../../../src/app/books/libraryBooks';
+import { BOOKS_FILE, BOOKS_TEMPORARY_FILE } from '../../../src/app/books/booksFile';
 import { TabSwitcher } from '../../../src/app/packages/components/asset-manager/components/TabSwitcher';
 import { useBooksTab } from '../../../src/app/packages/components/asset-manager/hooks/useBooksTab';
 import { useTagsAndCollections } from '../../../src/app/packages/components/asset-manager/hooks/useTagsAndCollections';
@@ -14,7 +16,7 @@ import { bookCard } from '../../../src/app/packages/components/asset-manager/uti
 import type { AnyAsset, Tab } from '../../../src/app/packages/components/asset-manager/types';
 import type { TagsByGroup } from '../../../src/app/packages/components/asset-manager/utils/assetTags';
 import { AssetService } from '../../../src/app/services/AssetService';
-import { createInMemoryApp } from '../../mocks/inMemoryVault';
+import { createInMemoryApp, interceptWrites } from '../../mocks/inMemoryVault';
 
 const PDF = 'Books/Field Guide.pdf';
 
@@ -140,28 +142,76 @@ describe('what the user does with a book', () => {
     await act(() => result.current.handleDeleteTag('books', 'monster-manual'));
     expect(bookTags()).toEqual([]);
   });
+});
 
-  it('goes with its collection when the collection is deleted, which trashes nothing of the book', async () => {
-    const { app, assets, files, provider } = await library();
-    const { result } = renderHook(() => useTagsAndCollections(app, assets, 'Monsters', { tokens: [], maps: [], books: [] }, vi.fn(), async () => undefined, async () => undefined));
+/**
+ * As Atlas runs it: the manager reloads its collections once the delete is through, and the books follow their
+ * collections then (`useBookCards`); another manager open over a map may do the same while the index is saved.
+ */
+describe('deleting a collection that holds books', () => {
+  async function deleteMonsters(app: App, assets: AssetService): Promise<boolean> {
+    const following = (): Promise<void> => followCollections(app);
+    const { result } = renderHook(() => useTagsAndCollections(app, assets, 'Monsters', { tokens: [], maps: [], books: [] }, vi.fn(), following, async () => undefined));
     let deleted: Promise<boolean> = Promise.resolve(false);
     act(() => { deleted = result.current.handleDeleteCollections([{ id: 'Monsters', name: 'Monsters' }]); });
     await confirm('Delete');
-    await act(() => deleted);
+    return act(() => settles(deleted));
+  }
+  const collectionIds = async (assets: AssetService): Promise<string[]> => (await assets.getCollections()).map((collection) => collection.id);
+
+  it('takes its books out of the library and has their provider forget them, trashing nothing of the books', async () => {
+    const { app, assets, files, provider } = await library();
+    expect(await deleteMonsters(app, assets)).toBe(true);
     expect(BookStore.forApp(app).get('a1')).toBeUndefined();
     expect(provider.forget).toHaveBeenCalledWith('a1');
     expect(files.get(PDF)).toBe('PDF');
   });
 
-  it('deletes the collection without waiting on a provider that never answers a forget', async () => {
+  it('is not held up by a provider that never answers a forget', async () => {
     const { app, assets, provider } = await library();
     provider.forget.mockImplementation(() => new Promise(() => undefined));
-    const { result } = renderHook(() => useTagsAndCollections(app, assets, 'Monsters', { tokens: [], maps: [], books: [] }, vi.fn(), async () => undefined, async () => undefined));
-    let deleted: Promise<boolean> = Promise.resolve(false);
-    act(() => { deleted = result.current.handleDeleteCollections([{ id: 'Monsters', name: 'Monsters' }]); });
-    await confirm('Delete');
-    expect(await settles(deleted)).toBe(true);
+    expect(await deleteMonsters(app, assets)).toBe(true);
     expect(provider.forget).toHaveBeenCalledWith('a1');
-    expect((await assets.getCollections()).map((collection) => collection.id)).not.toContain('Monsters');
+    expect(await collectionIds(assets)).not.toContain('Monsters');
+  });
+
+  it('takes the books out before anything places them in the default collection, so their provider only hears they are forgotten', async () => {
+    const { app, assets, provider } = await library();
+    interceptWrites(app.vault.adapter, 'write', (path) => {
+      if (path.endsWith('assets-metadata.json')) void followCollections(app);
+    });
+    expect(await deleteMonsters(app, assets)).toBe(true);
+    await BookStore.forApp(app).idle();
+    expect(provider.collectionChanged).not.toHaveBeenCalled();
+    expect(provider.forget.mock.calls).toEqual([['a1']]);
+    expect(BookStore.forApp(app).getSnapshot()).toEqual([]);
+  });
+
+  it('deletes the collection while the books file cannot be reached', async () => {
+    const { app, assets, provider } = await library();
+    BookStore.release(app);
+    for (const call of ['read', 'write']) {
+      interceptWrites(app.vault.adapter, call, (path) => {
+        if (path === BOOKS_FILE || path === BOOKS_TEMPORARY_FILE) throw new Error('EBUSY');
+      });
+    }
+    expect(await deleteMonsters(app, assets)).toBe(true);
+    expect(await collectionIds(assets)).not.toContain('Monsters');
+    expect(screen.queryByText('Could not delete the collection')).toBeNull();
+    expect(provider.forget).not.toHaveBeenCalled();
+  });
+
+  it('keeps the books, with the user\'s names and tags, where the collection could not be deleted', async () => {
+    const { app, assets, provider } = await library();
+    await renameBookTo(app, 'a1', 'My Guide');
+    await setTagsOfBooks(app, [{ id: 'a1', tags: ['Bestiary'] }]);
+    interceptWrites(app.vault.adapter, 'write', (path) => {
+      if (path.endsWith('assets-metadata.json')) throw new Error('disk full');
+    });
+    expect(await deleteMonsters(app, assets)).toBe(true);
+    expect(await collectionIds(assets)).toContain('Monsters');
+    expect(BookStore.forApp(app).get('a1')).toMatchObject({ collection: 'Monsters', customName: 'My Guide', tags: ['Bestiary'] });
+    expect(provider.forget).not.toHaveBeenCalled();
+    expect(provider.collectionChanged).not.toHaveBeenCalled();
   });
 });

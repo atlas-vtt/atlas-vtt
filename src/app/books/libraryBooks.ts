@@ -2,9 +2,9 @@ import type { App } from 'obsidian';
 import type { BookProvider } from '../api/apiTypes';
 import { AssetService } from '../services/AssetService';
 import type { PlacementContext } from './bookPlacement';
-import { moveBooks, placeBooks, removeBooks, renameBook, retagBooks, setBookTags, upsertBook } from './bookEdits';
+import { moveBooks, placeBooks, removeBooks, renameBook, retagBooks, returnBooks, setBookTags, upsertBook } from './bookEdits';
 import { bookProvider } from './bookProvider';
-import { BookStore } from './BookStore';
+import { BookStore, type BookMap } from './BookStore';
 import type { BookAsset, BookInput } from './bookTypes';
 
 /**
@@ -58,13 +58,33 @@ export async function forgetBooks(app: App, ids: readonly string[]): Promise<voi
 }
 
 /**
- * The books in the collections named, read before they are deleted: once a collection is gone, its books are placed in
- * the default collection (`followCollections`), so its delete forgets them by these ids.
+ * Deletes collections (`deleteCollections`) with the books in them, in this order: the books leave the library, so
+ * nothing places them in the default collection once their collection is gone; the collections go; then the provider
+ * forgets the books whose collection went, and those whose collection stayed (the delete failed) come back as they
+ * were. A books file Atlas cannot reach never holds up the delete: its books stay, and are placed in the default
+ * collection later, as when no provider is registered.
  */
-export async function bookIdsIn(app: App, collectionIds: readonly string[]): Promise<string[]> {
+export async function deleteCollectionsWithBooks(app: App, collectionIds: readonly string[], deleteCollections: () => Promise<void>): Promise<void> {
+  if (!bookProvider.get()) return deleteCollections();
   const store = BookStore.forApp(app);
-  await store.load();
-  return store.getSnapshot().filter((book) => collectionIds.includes(book.collection)).map((book) => book.id);
+  const taken = await store.edit((books) => removeBooks(books, booksIn(books, collectionIds))).catch((error: unknown) => {
+    console.error('[Atlas] The books of the deleted collections could not leave the library', error);
+    return [];
+  });
+  try {
+    await deleteCollections();
+  } finally {
+    const held = new Set(AssetService.getInstance(app).loadedCollections().map((collection) => collection.id));
+    tellForgotten(taken.filter((book) => !held.has(book.collection)));
+    const stayed = taken.filter((book) => held.has(book.collection));
+    if (stayed.length > 0) {
+      await store.edit((books) => returnBooks(books, stayed)).catch((error: unknown) => console.error('[Atlas] The books of collections that stayed could not come back', error));
+    }
+  }
+}
+
+function booksIn(books: BookMap, collectionIds: readonly string[]): string[] {
+  return [...books.values()].filter((book) => collectionIds.includes(book.collection)).map((book) => book.id);
 }
 
 /** Places every book in its collection as the library has it now, after collections were renamed or went. */
