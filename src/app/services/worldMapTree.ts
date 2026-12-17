@@ -20,7 +20,7 @@ import { worldMapArtwork } from './worldMap';
 import { readSceneLevels } from '../levels/levelFile';
 import { levelAlignmentsOf, levelImagePlacement } from '../levels/levelAlignment';
 import { pinSceneLevel } from '../levels/pinSceneLevel';
-import { firstLevelId, levelById, onLevel } from '../levels/sceneLevels';
+import { firstLevelId, levelById, onLevel, resolveLevel } from '../levels/sceneLevels';
 import { levelLabel } from '../react/components/levels/levelEditing';
 
 /** The world map's maps as read, and the scene files and notes they were read from (a scene left out included), whose changes may change them. */
@@ -89,10 +89,10 @@ function floorImage(levels: SceneLevel[] | undefined, floor: string): string | n
 
 /**
  * The tree's maps, each scene file read once. A pin that opens its scene on a floor above the first
- * (`pinSceneLevel`) leads into that floor's map, whose own pins lead on; one whose floor has no map
- * players may be shown leads into the first floor. A pin into a floor whose players' view hides
- * anything (`playersSeeWhole`) leads nowhere, since its map would show all of it; one back to the
- * world map itself always leads, as the world map is shown anyway.
+ * (`pinSceneLevel`, else the floor the scene last showed) leads into that floor's map, whose own pins
+ * lead on; one whose floor has no map players may be shown leads into the first floor. A pin into a
+ * floor whose players' view hides anything (`playersSeeWhole`) leads nowhere, since its map would
+ * show all of it; one back to the world map itself always leads, as the world map is shown anyway.
  */
 class TreeReader {
   private readonly scenes = new Map<string, Promise<SceneRead | null>>();
@@ -121,7 +121,8 @@ class TreeReader {
     if (asset === undefined || targetPath === undefined) return null;
     const scene = await this.scene(targetPath);
     const levels = scene?.levels;
-    const opened = pinSceneLevel(pin, levels);
+    // As Atlas opens the pin: its scene on the level it last showed (`MapLoader`), then on the pin's own (`showPinnedLevel`).
+    const opened = resolveLevel(levels, pinSceneLevel(pin, levels) ?? scene?.state.viewedLevel);
     const floor = opened === null || opened === firstLevelId(levels) || floorImage(levels, opened) === null ? null : opened;
     const map = { asset, floor };
     if (keyOf(map) !== this.rootKey && scene !== null && !playersSeeWhole(scene.state, levels, floor ?? firstLevelId(levels))) return null;

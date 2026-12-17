@@ -290,3 +290,22 @@ describe('the entrances players are shown on the world map', () => {
     expect(file?.map.maps?.map((map) => map.title)).toEqual(['Town', 'House']);
   });
 });
+
+describe('the floor a world map pin leads into', () => {
+  it('is the one its scene last showed where the pin names none, as the pin opens it in Atlas', async () => {
+    const memory = vaultWithEvents();
+    editScene(memory, 'World', (scene) => { scene.state.objects.pins['pin-3']!.sceneLevel = 'street'; });
+    editScene(memory, 'Town', (scene) => {
+      scene.version = 5;
+      scene.state.viewedLevel = 'roofs';
+      scene.state.levels = [
+        { id: 'street', name: 'Street', elevation: { bottom: 0, top: 10 }, background: `${ART}/town.webp` },
+        { id: 'roofs', name: 'Roofs', elevation: { bottom: 10, top: 20 }, background: 'Elsewhere/roofs.webp' },
+      ];
+    });
+    const read = await worldMapTree(memory.app, 'world', 32);
+    // The pin that names the street still opens it.
+    expect(read?.tree.levels[0]?.entrances.map((entrance) => entrance.to)).toEqual(['town#roofs', 'town']);
+    expect(read?.tree.levels.map((level) => [level.key, level.title])).toEqual([['world', 'World'], ['town#roofs', 'Town: Roofs'], ['town', 'Town'], ['house', 'House']]);
+  });
+});
