@@ -13,11 +13,11 @@ export class PlayersLabel {
   private label: MeasureLabel | null = null;
   private text: string | null = null;
   /**
-   * The zoom it stands for while a players' frame is taken (`standFor`), else null: that frame asks
-   * for its reading after it stood (`PicturePart.layersFor` follows every `showFor`), so a reading
-   * written then stands for the frame's zoom too.
+   * The zoom it stands for while a players' frame is taken (`standFor`) and how to put it back, else
+   * null: that frame asks for its reading after it stood (`PicturePart.layersFor` follows every
+   * `showFor`), so a reading written then stands for the frame's zoom too, and is put back as written.
    */
-  private stood: number | null = null;
+  private stood: { zoom: number; restore: (() => void) | undefined } | null = null;
 
   /** `labels` holds it, right above the GM's label `gm`. */
   constructor(private readonly labels: Container, private readonly gm: Container) {}
@@ -34,11 +34,11 @@ export class PlayersLabel {
 
   /** Stands as at `zoom` until the returned function puts it back (`MeasureLabel.standFor`). */
   standFor(zoom: number): () => void {
-    this.stood = zoom;
-    const restore = this.label?.standFor(zoom);
+    const stood = { zoom, restore: this.label?.standFor(zoom) };
+    this.stood = stood;
     return () => {
       this.stood = null;
-      restore?.();
+      stood.restore?.();
     };
   }
 
@@ -51,6 +51,6 @@ export class PlayersLabel {
       this.labels.addChildAt(this.label.view, this.labels.getChildIndex(this.gm) + 1);
     }
     this.label.show(text, target, zoom, gridSize);
-    if (this.stood !== null) this.label.stand(this.stood);
+    if (this.stood) this.stood.restore = this.label.standFor(this.stood.zoom);
   }
 }

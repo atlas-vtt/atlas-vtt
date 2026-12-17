@@ -71,10 +71,10 @@ function rangeLabels(s: MeasureScene): number[][] {
   return labels.filter(shown).map((view) => [view.scale.x, Math.round(view.x), Math.round(view.y)]);
 }
 
-/** Every measurement label that shows, by what it says: how large it stands. */
-function labelsShown(s: MeasureScene): Record<string, number> {
+/** Every measurement label, or only those that show, by what it says: how large it stands. */
+function labelsShown(s: MeasureScene, all = false): Record<string, number> {
   const views = s.viewport.getChildrenByLabel('measure-label', true) as Container[];
-  return Object.fromEntries(views.filter(shown).map((view) => [view.children.find((child): child is Text => child instanceof Text)!.text, view.scale.x]));
+  return Object.fromEntries(views.filter((view) => all || shown(view)).map((view) => [view.children.find((child): child is Text => child instanceof Text)!.text, view.scale.x]));
 }
 
 /** A map with the hero and the goblin on it, measured by `settings`, the measure tool in hand. */
@@ -246,5 +246,7 @@ describe('measurement labels in the players\' frame', () => {
     expect(Object.keys(frames[0]!)).toHaveLength(1);
     expect(Object.keys(frames[0]!)).not.toEqual(Object.keys(gm));
     expect(frames).toEqual([frames[1], { [Object.keys(frames[0]!)[0]!]: labelScale(GRID, TV_SCALE) }]);
+    // After the frames the players' reading stands at the GM's zoom again, ready for the peek or session view
+    expect(labelsShown(s, true)[Object.keys(frames[0]!)[0]!]).toBe(labelScale(GRID, 0.25));
   });
 });
