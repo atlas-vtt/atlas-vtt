@@ -36,6 +36,8 @@ export class AreaTokenRings {
   private parts: TokenRingPart[] = [];
   /** How far its measurement is on the map: a ring stays on its token and only fades. */
   private alpha = 1;
+  /** What the rings were last drawn of, and at which zoom. */
+  private drawn: { readonly tokens: readonly MarkedToken[]; readonly color: number; readonly zoom: number } = { tokens: [], color: 0, zoom: 1 };
 
   constructor(private readonly layer: MeasureInkLayer) {}
 
@@ -56,12 +58,32 @@ export class AreaTokenRings {
       let ink = this.inks.get(token.id);
       if (!ink) this.inks.set(token.id, (ink = new MeasureInk(this.layer)));
       if (this.alpha !== 1) ink.present(this.alpha, 1, ORIGIN);
+      return { tokenId: token.id, layer: ink.shape };
+    });
+    this.drawn = { tokens, color, zoom };
+    this.inkAt(zoom);
+  }
+
+  /**
+   * Stands as at `zoom` until the returned function puts it back: drawn again, since its strokes are
+   * in screen pixels, for a picture through a camera of its own (`DrawnMeasure.standFor`).
+   */
+  standFor(zoom: number): () => void {
+    const { zoom: drawnZoom, tokens } = this.drawn;
+    if (tokens.length === 0 || zoom === drawnZoom) return (): void => undefined;
+    this.inkAt(zoom);
+    return () => this.inkAt(drawnZoom);
+  }
+
+  private inkAt(zoom: number): void {
+    const { tokens, color } = this.drawn;
+    for (const token of tokens) {
+      const ink = this.inks.get(token.id)!;
       ink.begin(zoom);
       const { x, y } = ink.screen(token);
       const radius = ink.screen({ x: token.radius, y: 0 }).x + RING_GAP;
       ink.stroke((g) => { g.circle(x, y, radius); }, color);
-      return { tokenId: token.id, layer: ink.shape };
-    });
+    }
   }
 
   /** Fades every ring to `alpha` with its measurement. */

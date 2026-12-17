@@ -76,6 +76,8 @@ export class RangeRings {
   private readonly labels: MeasureLabel[] = [];
   private rings: DrawnRing[] = [];
   private gridSize = 0;
+  /** The zoom and the accent they were last inked at. */
+  private inked = { zoom: 1, accent: 0 };
 
   /** Their lines go onto `shapes`, their labels into `labels`. */
   constructor(shapes: MeasureInkLayer, labels: Container) {
@@ -113,14 +115,34 @@ export class RangeRings {
   redraw(look: MeasureLook): void {
     if (this.rings.length === 0) return;
     const zoom = Number.isFinite(look.zoom) && look.zoom > 0 ? look.zoom : 1;
-    this.ink.begin(zoom);
-    const screen = (point: Point): Point => this.ink.screen(point);
+    this.inked = { zoom, accent: look.accent };
+    this.inkAt(zoom);
     this.fitLabels(this.rings.length);
     const placed: LabelBox[] = [];
     this.rings.forEach(({ ring, outline }, index) => {
-      this.ink.stroke(traceOf(outline, screen), ring.color === null ? look.accent : cssColorToHexNumber(ring.color));
       placed.push(this.placeLabel(this.labels[index]!, ring.label, outline, FIRST_LABEL + index * LABEL_STEP, placed, zoom));
     });
+  }
+
+  /**
+   * Stands as at `zoom` until the returned function puts it back, for a picture through a camera of
+   * its own: the lines inked again (their strokes are in screen pixels), the labels only standing.
+   */
+  standFor(zoom: number): () => void {
+    const drawnZoom = this.inked.zoom;
+    if (this.rings.length === 0 || zoom === drawnZoom) return (): void => undefined;
+    this.inkAt(zoom);
+    const labels = this.labels.map((label) => label.standFor(zoom));
+    return () => {
+      labels.forEach((restore) => restore());
+      this.inkAt(drawnZoom);
+    };
+  }
+
+  private inkAt(zoom: number): void {
+    this.ink.begin(zoom);
+    const screen = (point: Point): Point => this.ink.screen(point);
+    for (const { ring, outline } of this.rings) this.ink.stroke(traceOf(outline, screen), ring.color === null ? this.inked.accent : cssColorToHexNumber(ring.color));
   }
 
   clear(): void {

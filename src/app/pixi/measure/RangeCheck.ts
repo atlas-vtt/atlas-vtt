@@ -49,6 +49,8 @@ export class RangeCheck {
   private readonly label = new MeasureLabel();
   private readonly labelBox = new Container({ label: 'range-check-label', eventMode: 'none', interactiveChildren: false });
   private pair: CheckedPair | null = null;
+  /** Its line as last inked: between which world points, in which colour and at which zoom; null where the tokens touch. */
+  private line: { readonly from: Point; readonly to: Point; readonly color: number; readonly zoom: number } | null = null;
   /** What it reads where that was told (another's check), else null: worked out from the pair. */
   private told: string | null = null;
 
@@ -84,20 +86,40 @@ export class RangeCheck {
     if (!pair) return;
     const { from, to } = pair;
     const line = rangeCheckLine(from, to, grid);
-    this.ink.begin(look.zoom);
-    if (line) {
-      const start = this.ink.screen(line.from);
-      const end = this.ink.screen(line.to);
-      this.ink.stroke((g) => traceDashes(g, start, end), look.accent);
-    }
+    this.line = line && { ...line, color: look.accent, zoom: look.zoom };
+    this.inkAt(look.zoom);
     const beside = line ? [line.from, line.to] : [{ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }];
     this.label.show(this.told ?? rangeCheckText(from, to, grid, look.settings), { beside }, look.zoom, grid.size);
     this.label.view.visible = true;
   }
 
+  /**
+   * Stands as at `zoom` until the returned function puts it back, for a picture through a camera of
+   * its own: the line inked again (its dashes are in screen pixels), the label only standing.
+   */
+  standFor(zoom: number): () => void {
+    if (!this.pair) return (): void => undefined;
+    const label = this.label.standFor(zoom);
+    const drawnAt = this.line && zoom !== this.line.zoom ? this.line.zoom : null;
+    if (drawnAt !== null) this.inkAt(zoom);
+    return () => {
+      label();
+      if (drawnAt !== null) this.inkAt(drawnAt);
+    };
+  }
+
+  private inkAt(zoom: number): void {
+    this.ink.begin(zoom);
+    if (!this.line) return;
+    const start = this.ink.screen(this.line.from);
+    const end = this.ink.screen(this.line.to);
+    this.ink.stroke((g) => traceDashes(g, start, end), this.line.color);
+  }
+
   clear(): void {
     if (!this.pair) return;
     this.pair = null;
+    this.line = null;
     this.told = null;
     this.ink.clear();
     this.label.view.visible = false;
