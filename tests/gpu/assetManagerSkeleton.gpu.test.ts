@@ -274,7 +274,7 @@ describe('the asset manager while its content loads', () => {
     };
 
     const counting = await widthWith(null);
-    const counted = await widthWith({ scenes: 12, maps: 34, encounters: 5, tokens: 87, party: 4 });
+    const counted = await widthWith({ scenes: 12, maps: 34, encounters: 5, tokens: 87, party: 4, books: 0 });
 
     expect(counting).toHaveLength(5);
     counting.forEach((width, index) => expect(Math.abs(width - counted[index]!)).toBeLessThanOrEqual(SLACK));
