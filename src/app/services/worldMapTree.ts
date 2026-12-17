@@ -103,7 +103,7 @@ class TreeReader {
   /** The notes the pins read so far link, besides scenes. */
   readonly notePaths = new Set<string>();
 
-  constructor(private readonly app: App, private readonly sceneAssets: ReadonlyMap<string, Asset>, private readonly rootKey: string) {}
+  constructor(private readonly app: App, private readonly sceneAssets: ReadonlyMap<string, Asset>) {}
 
   scene(mapPath: string): Promise<SceneRead | null> {
     let read = this.scenes.get(mapPath);
@@ -121,7 +121,6 @@ class TreeReader {
     const asset = linked === null ? undefined : this.sceneAssets.get(sceneLinkTarget(mapPath, linked) ?? '');
     const targetPath = asset?.type === 'scene' ? asset.data?.mapPath : undefined;
     if (asset === undefined || targetPath === undefined) return null;
-    if (asset.id === this.rootKey) return { asset, floor: null };
     const levels = (await this.scene(targetPath))?.levels;
     const opened = pinSceneLevel(pin, levels);
     const floor = opened === null || opened === firstLevelId(levels) || floorImage(levels, opened) === null ? null : opened;
@@ -201,7 +200,7 @@ export async function worldMapTree(app: App, assetId: string, maxLevels: number)
   const root = await assets.getAssetById(assetId);
   if (root?.id !== assetId || (root.type !== 'map' && root.type !== 'scene')) return null;
   const scenes = new Map((await assets.getAssets(undefined, 'scene')).flatMap((scene) => (scene.type === 'scene' && scene.data?.mapPath ? [[scene.data.mapPath, scene] as const] : [])));
-  const reader = new TreeReader(app, scenes, root.id);
+  const reader = new TreeReader(app, scenes);
   const rootMap: TreeMap = { asset: root, floor: null };
   if (await reader.hides(rootMap)) return { tree: null, scenePaths: [...reader.scenePaths], notePaths: [] };
   const levels: WorldMapLevel[] = [];

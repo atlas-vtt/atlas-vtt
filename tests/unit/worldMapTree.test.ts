@@ -336,7 +336,7 @@ describe('the floor a world map pin leads into', () => {
     expect(read?.tree?.levels[0]?.entrances.map((entrance) => entrance.to)).toEqual(['town', 'town']);
   });
 
-  it('is the world map itself for a pin back to it, whatever floor of it the pin names or the GM last looked at', async () => {
+  it('is the world map itself for a pin back to it that names no floor, whatever floor the GM last looked at, and the floor a pin names', async () => {
     const memory = vaultWithEvents();
     editScene(memory, 'World', (scene) => {
       scene.version = 5;
@@ -349,11 +349,12 @@ describe('the floor a world map pin leads into', () => {
     editScene(memory, 'House', (scene) => { scene.state.objects.pins['pin-1'] = { id: 'pin-1', kind: 'pin', x: 3, y: 4, notePath: path('World'), sceneLevel: 'underdark' }; });
     let read = await worldMapTree(memory.app, 'world', 32);
     expect(read?.tree?.levels.find((level) => level.key === 'town')?.entrances).toContainEqual({ x: 7, y: 8, to: 'world', icon: 'pin' });
-    expect(read?.tree?.levels.find((level) => level.key === 'house')?.entrances).toContainEqual({ x: 3, y: 4, to: 'world', icon: 'pin' });
-    expect(read?.tree?.levels.map((level) => level.key)).toEqual(['world', 'town', 'house']);
+    expect(read?.tree?.levels.find((level) => level.key === 'house')?.entrances).toContainEqual({ x: 3, y: 4, to: 'world#underdark', icon: 'pin' });
+    expect(read?.tree?.levels.map((level) => level.key)).toEqual(['world', 'town', 'house', 'world#underdark']);
 
     editScene(memory, 'World', (scene) => { scene.state.objects.fog['fog-1'] = fogOn('underdark'); });
     read = await worldMapTree(memory.app, 'world', 32);
     expect(read?.tree?.levels.find((level) => level.key === 'town')?.entrances).toContainEqual({ x: 7, y: 8, to: 'world', icon: 'pin' });
+    expect(read?.tree?.levels.map((level) => level.key)).toEqual(['world', 'town', 'house']);
   });
 });
