@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
-import { GraphicsContext, type Container, type Graphics } from 'pixi.js';
+import { GraphicsContext, Text, type Container, type Graphics } from 'pixi.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MeasurementSettings } from '../../../src/app/grid/measurementFormat';
 import { NO_MOVEMENT_RULES } from '../../../src/app/measure/movementRules';
 import { MEASURE_MOTION } from '../../../src/app/pixi/measure/measurePresence';
 import { measuresPicture } from '../../../src/app/pixi/picture/viewPictureParts';
+import { labelScale } from '../../../src/app/pixi/utils/measureLabelLayout';
 import type { TokenEntity } from '../../../src/app/types';
 import { finishMeasureExits, GRID, measureScene, type MeasureScene } from '../../helpers/measureScene';
 import { picturesOf, playersFrame } from '../../helpers/pictures';
@@ -68,6 +69,12 @@ function lines(s: MeasureScene): { scale: number; box: number[] }[] {
 function rangeLabels(s: MeasureScene): number[][] {
   const labels = s.measure.ranges.view.getChildByLabel('range-labels')!.getChildrenByLabel('measure-label', true) as Container[];
   return labels.filter(shown).map((view) => [view.scale.x, Math.round(view.x), Math.round(view.y)]);
+}
+
+/** Every measurement label that shows, by what it says: how large it stands. */
+function labelsShown(s: MeasureScene): Record<string, number> {
+  const views = s.viewport.getChildrenByLabel('measure-label', true) as Container[];
+  return Object.fromEntries(views.filter(shown).map((view) => [view.children.find((child): child is Text => child instanceof Text)!.text, view.scale.x]));
 }
 
 /** A map with the hero and the goblin on it, measured by `settings`, the measure tool in hand. */
@@ -223,5 +230,21 @@ describe('measurement labels in the players\' frame', () => {
     });
     zoomTo(s, tvScale);
     expect(onTv).toEqual([rangeLabels(s), rangeLabels(s)]);
+  });
+
+  it('stand the players\' own reading at the TV\'s zoom in the first frame after the GM zooms', () => {
+    const s = mapWithHero();
+    s.store.getState().setMeasureTool({ mode: 'circle' });
+    s.pointer('pointerdown', cell(3, 1).x, cell(3, 1).y);
+    s.pointer('pointermove', cell(6, 1).x, cell(6, 1).y);
+    vi.advanceTimersByTime(MEASURE_MOTION.enter.ms + 50);
+    const heroOnly = { playersSeeInFrame: () => (id: string): boolean => id === 'hero' };
+    zoomTo(s, 0.25);
+    const frames = [0, 1].map(() => inFrame(s, () => labelsShown(s), TV_SCALE, heroOnly));
+    const gm = labelsShown(s);
+    // The GM's label counts both tokens; the players' counts the hero alone, and stands in its place.
+    expect(Object.keys(frames[0]!)).toHaveLength(1);
+    expect(Object.keys(frames[0]!)).not.toEqual(Object.keys(gm));
+    expect(frames).toEqual([frames[1], { [Object.keys(frames[0]!)[0]!]: labelScale(GRID, TV_SCALE) }]);
   });
 });
