@@ -8,7 +8,8 @@ import { collectionSummaries, createCollectionWithDialog, defaultCollectionId } 
 import { gameSystemSummaries } from './apiGameSystems';
 import { tokenRing } from './apiTokenRing';
 import { createToken, listTokens, removeTokens, updateToken } from './apiTokens';
-import type { AssetManagerTabId, AtlasApi, BookSummary, CollectionSummary, GameSystemSummary, Remove, SettingMount, TemplateSummary, TokenOverlay } from './apiTypes';
+import type { AssetManagerTabId, AtlasApi, BookProvider, BookSummary, CollectionSummary, GameSystemSummary, Remove, SettingMount, TemplateSummary, TokenOverlay } from './apiTypes';
+import { AtlasUnloaded, type Running } from './apiRunning';
 import { API_VERSION } from './apiVersion';
 import { appearanceSettings, tokenOverlays } from './extensionPoints';
 import { INERT_SHEET, releaseStatblockSheets, showStatblockSheet } from './statblockSheet';
@@ -23,6 +24,8 @@ const nothing: Remove = () => undefined;
 /** The app while Atlas runs; null once it unloaded, when every call does nothing. */
 export type ApiApp = () => App | null;
 
+const runningOf = (app: ApiApp): Running => () => app() !== null;
+
 /** What Atlas's plugin object does for the API: open the asset manager over the window, and a start page. */
 export interface AtlasHosts {
   readonly openAssetManager: OpenAssetManager;
@@ -31,7 +34,7 @@ export interface AtlasHosts {
 
 const NO_HOSTS: AtlasHosts = { openAssetManager: () => undefined, openStartPage: () => Promise.resolve(null) };
 
-const unloaded = (): Promise<never> => Promise.reject(new Error('Atlas VTT has unloaded.'));
+const unloaded = (): Promise<never> => Promise.reject(new AtlasUnloaded());
 
 /** An overlay as another plugin hands it in, copied so it cannot change under Atlas; `null` when it is not one. */
 function readOverlay(value: unknown): TokenOverlay | null {
@@ -54,10 +57,25 @@ function whileRunning<A extends unknown[], R>(app: ApiApp, gone: () => R, call: 
   };
 }
 
+/**
+ * As `whileRunning`, for a call that awaits: it gets the check that Atlas still runs, to put past each await
+ * (`stillRunning`), and is answered as `gone` answers where Atlas unloaded during one.
+ */
+function awaitingWhileRunning<A extends unknown[], R>(app: ApiApp, gone: () => Promise<R>, call: (running: App, isRunning: Running, ...args: A) => Promise<R>): (...args: A) => Promise<R> {
+  const isRunning = runningOf(app);
+  return whileRunning(app, gone, async (running, ...args: A) => {
+    try {
+      return await call(running, isRunning, ...args);
+    } catch (error) {
+      if (error instanceof AtlasUnloaded) return gone();
+      throw error;
+    }
+  });
+}
+
 /** The API object: frozen; what other plugins add goes when Atlas unloads (`registerAtlasApi`). */
 export function createAtlasApi(app: App, running: ApiApp, atlasVersion: string, hosts: AtlasHosts = NO_HOSTS): AtlasApi {
   const tokenAccess = createTokenAccess(app);
-  const stillRunning = (): boolean => running() !== null;
   return Object.freeze({
     apiVersion: API_VERSION,
     atlasVersion,
@@ -84,27 +102,27 @@ export function createAtlasApi(app: App, running: ApiApp, atlasVersion: string, 
     collections: Object.freeze({
       list: whileRunning(running, (): readonly CollectionSummary[] => [], collectionSummaries),
       defaultId: whileRunning(running, () => null, defaultCollectionId),
-      createWithDialog: whileRunning(running, () => Promise.resolve(null), (running) => createCollectionWithDialog(running, stillRunning)),
+      createWithDialog: awaitingWhileRunning(running, () => Promise.resolve(null), createCollectionWithDialog),
     }),
     libraryTokens: Object.freeze({
-      list: whileRunning(running, unloaded, listTokens),
-      create: whileRunning(running, unloaded, createToken),
-      update: whileRunning(running, unloaded, updateToken),
-      remove: whileRunning(running, () => Promise.resolve(), removeTokens),
+      list: awaitingWhileRunning(running, unloaded, listTokens),
+      create: awaitingWhileRunning(running, unloaded, createToken),
+      update: awaitingWhileRunning(running, unloaded, updateToken),
+      remove: awaitingWhileRunning(running, () => Promise.resolve(), removeTokens),
       ring: tokenRing,
     }),
     books: Object.freeze({
-      setProvider: whileRunning(running, (): Remove => nothing, setBookProvider),
-      upsert: whileRunning(running, unloaded, upsertBook),
-      remove: whileRunning(running, () => Promise.resolve(), removeBook),
-      list: whileRunning(running, (): Promise<readonly BookSummary[]> => Promise.resolve([]), bookSummaries),
+      setProvider: whileRunning(running, (): Remove => nothing, (app, provider: BookProvider) => setBookProvider(app, runningOf(running), provider)),
+      upsert: awaitingWhileRunning(running, unloaded, upsertBook),
+      remove: awaitingWhileRunning(running, () => Promise.resolve(), removeBook),
+      list: awaitingWhileRunning(running, (): Promise<readonly BookSummary[]> => Promise.resolve([]), bookSummaries),
     }),
     assetManager: Object.freeze({
       open: whileRunning(running, () => undefined, (_app, tab?: AssetManagerTabId) => openAssetManagerOn(hosts.openAssetManager, tab)),
       close: whileRunning(running, () => undefined, closeAssetManagers),
     }),
     views: Object.freeze({
-      overlayHost: whileRunning(running, () => Promise.resolve(null), (running) => overlayHost(running, hosts.openStartPage, stillRunning)),
+      overlayHost: awaitingWhileRunning(running, () => Promise.resolve(null), (app, isRunning) => overlayHost(app, hosts.openStartPage, isRunning)),
     }),
   });
 }

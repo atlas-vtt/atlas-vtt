@@ -181,8 +181,8 @@ describe('the books of deleted collections', () => {
   beforeEach(async () => {
     bookProvider.set(reader);
     await service.createCollection('Frozen Keep');
-    await takeBook(app, reader, { ...book, id: 'a1', collectionId: 'Winter Camp' });
-    await takeBook(app, reader, { ...book, id: 'b2', collectionId: 'Frozen Keep' });
+    await takeBook(app, reader, { ...book, id: 'a1', collectionId: 'Winter Camp' }, () => true);
+    await takeBook(app, reader, { ...book, id: 'b2', collectionId: 'Frozen Keep' }, () => true);
   });
 
   it('are forgotten, also when the collections reloaded first and placed them in the default collection', async () => {

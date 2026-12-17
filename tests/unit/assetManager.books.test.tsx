@@ -104,8 +104,8 @@ describe('books on their tab', () => {
     const { app, collection } = await library();
     const provider = reader();
     bookProvider.set(provider);
-    await takeBook(app, provider, { id: 'a1', name: 'Field Guide', collectionId: collection, coverPath: null, pdfPath: null, workedAt: null });
-    await takeBook(app, provider, { id: 'b2', name: 'Atlas of Ruins', collectionId: collection, coverPath: null, pdfPath: null, workedAt: null });
+    await takeBook(app, provider, { id: 'a1', name: 'Field Guide', collectionId: collection, coverPath: null, pdfPath: null, workedAt: null }, () => true);
+    await takeBook(app, provider, { id: 'b2', name: 'Atlas of Ruins', collectionId: collection, coverPath: null, pdfPath: null, workedAt: null }, () => true);
     open(app, 'books');
     const shown = (): string[] => within(screen.getByRole('list', { name: 'Shown books' })).queryAllByRole('listitem').map((item) => item.textContent ?? '');
     await waitFor(() => expect(shown().sort()).toEqual(['Atlas of Ruins', 'Field Guide']));
@@ -125,9 +125,9 @@ describe('books on their tab', () => {
     const { app, collection } = await library();
     const provider = reader();
     bookProvider.set(provider);
-    await takeBook(app, provider, { id: 'a1', name: 'Atlas of Ruins', collectionId: collection, coverPath: null, pdfPath: null, workedAt: 1_000 });
-    await takeBook(app, provider, { id: 'b2', name: 'Field Guide', collectionId: collection, coverPath: null, pdfPath: null, workedAt: 2_000 });
-    await takeBook(app, provider, { id: 'c3', name: 'Bestiary', collectionId: collection, coverPath: null, pdfPath: null, workedAt: 1_500 });
+    await takeBook(app, provider, { id: 'a1', name: 'Atlas of Ruins', collectionId: collection, coverPath: null, pdfPath: null, workedAt: 1_000 }, () => true);
+    await takeBook(app, provider, { id: 'b2', name: 'Field Guide', collectionId: collection, coverPath: null, pdfPath: null, workedAt: 2_000 }, () => true);
+    await takeBook(app, provider, { id: 'c3', name: 'Bestiary', collectionId: collection, coverPath: null, pdfPath: null, workedAt: 1_500 }, () => true);
     open(app, 'books');
     const shown = (): string[] => within(screen.getByRole('list', { name: 'Shown books' })).queryAllByRole('listitem').map((item) => item.textContent ?? '');
     await waitFor(() => expect(shown()).toEqual(['Field Guide', 'Bestiary', 'Atlas of Ruins']));

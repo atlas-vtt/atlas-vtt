@@ -5,6 +5,7 @@ import { bookName, type BookInput } from '../books/bookTypes';
 import { followCollections, takeBook } from '../books/libraryBooks';
 import { removeBooks } from '../books/bookEdits';
 import { runInBackground } from '../utils/backgroundTask';
+import { stillRunning, untilUnloaded, type Running } from './apiRunning';
 import { isRecord } from '../utils/guards';
 import type { BookMenuItem, BookProvider, BookStatus, BookSummary, Remove } from './apiTypes';
 
@@ -107,33 +108,33 @@ function readBook(value: unknown): BookInput {
 }
 
 /** `books.setProvider`: the provider is registered, and hears at once of books whose collection moved while it was away. */
-export function setBookProvider(app: App, value: BookProvider): Remove {
+export function setBookProvider(app: App, running: Running, value: BookProvider): Remove {
   const provider = readProvider(value);
   if (!provider) return nothing;
   const remove = bookProvider.set(provider);
-  runInBackground(followCollections(app), 'Placing books in their collections');
+  runInBackground(untilUnloaded(followCollections(app, running)), 'Placing books in their collections');
   return remove;
 }
 
 /** `books.upsert`, for the provider registered now. */
-export async function upsertBook(app: App, value: unknown): Promise<void> {
+export async function upsertBook(app: App, running: Running, value: unknown): Promise<void> {
   const provider = bookProvider.get();
   if (!provider) throw new Error('Atlas books.upsert: no book provider is registered.');
-  await takeBook(app, provider, readBook(value));
+  await takeBook(app, provider, readBook(value), running);
 }
 
 /** `books.remove`, of the provider registered now: its own books only. */
-export async function removeBook(app: App, id: unknown): Promise<void> {
+export async function removeBook(app: App, running: Running, id: unknown): Promise<void> {
   const provider = bookProvider.get();
   if (!provider) throw new Error('Atlas books.remove: no book provider is registered.');
   if (typeof id !== 'string') return;
-  await BookStore.forApp(app).edit((books) => removeBooks(books, books.get(id)?.provider === provider.id ? [id] : []));
+  await stillRunning(running, BookStore.forApp(app).edit((books) => removeBooks(books, books.get(id)?.provider === provider.id ? [id] : [])));
 }
 
 /** `books.list`: the library's books, once their file has been read. */
-export async function bookSummaries(app: App): Promise<readonly BookSummary[]> {
+export async function bookSummaries(app: App, running: Running): Promise<readonly BookSummary[]> {
   const store = BookStore.forApp(app);
-  await store.load();
+  await stillRunning(running, store.load());
   return Object.freeze(store.getSnapshot().map((book) => Object.freeze({
     id: book.id,
     name: bookName(book),

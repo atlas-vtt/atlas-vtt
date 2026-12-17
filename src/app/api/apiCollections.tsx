@@ -8,6 +8,7 @@ import { showHostedDialog } from '../statblocks/editor/hostedDialog';
 import { collectionStatblockRoles } from '../statblocks/roles/collectionStatblockRoles';
 import type { SystemPreset } from '../types/systemPresetTypes';
 import { roleSummaries } from './apiGameSystems';
+import { stillRunning, type Running } from './apiRunning';
 import type { CollectionSummary } from './apiTypes';
 
 /** The collection's system where it is one Atlas still knows; a deleted user preset leaves an id that names none. */
@@ -53,11 +54,10 @@ function NewCollectionDialog({ app, existingNames, onCreated, onGone, onClose }:
   );
 }
 
-/** `collections.createWithDialog`: the asset manager's New collection dialog over the window in front; none once Atlas unloaded (`running`). */
-export async function createCollectionWithDialog(app: App, running: () => boolean): Promise<CollectionSummary | null> {
+/** `collections.createWithDialog`: the asset manager's New collection dialog over the window in front. */
+export async function createCollectionWithDialog(app: App, running: Running): Promise<CollectionSummary | null> {
   const assets = AssetService.getInstance(app);
-  const existingNames = (await assets.getCollections()).map((collection) => collection.name);
-  if (!running()) return null;
+  const existingNames = (await stillRunning(running, assets.getCollections())).map((collection) => collection.name);
   return new Promise((resolve) => {
     let settled = false;
     const settle = (made: CollectionSummary | null): void => {

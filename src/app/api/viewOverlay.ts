@@ -5,6 +5,7 @@ import { getActiveWorkspaceLeaf } from '../utils/embeddedLeafFocus';
 import { OVERLAY_HOST_CLASS } from '../keyboard/mapHotkeys';
 import type { Remove, ViewOverlayHost } from './apiTypes';
 import { followCorner } from './overlayCorner';
+import { stillRunning, type Running } from './apiRunning';
 
 /** The views a host lies over: a map and the start page. */
 const ATLAS_VIEWS: ReadonlySet<string> = new Set([ATLAS_VIEW_TYPE, DASHBOARD_VIEW_TYPE]);
@@ -18,13 +19,13 @@ export type OpenStartPage = () => Promise<WorkspaceLeaf | null>;
  * The Atlas tab brought to the front and made active: the active tab where it is Atlas's (the one the asset manager
  * stood over), else Atlas's map, else a start page; a start page is opened where Atlas has no tab open.
  */
-async function revealAtlasLeaf(app: App, openStartPage: OpenStartPage): Promise<WorkspaceLeaf | null> {
+async function revealAtlasLeaf(app: App, openStartPage: OpenStartPage, running: Running): Promise<WorkspaceLeaf | null> {
   const { workspace } = app;
   const active = getActiveWorkspaceLeaf(workspace);
-  const leaf = isAtlasLeaf(active) ? active : workspace.getLeavesOfType(ATLAS_VIEW_TYPE)[0] ?? workspace.getLeavesOfType(DASHBOARD_VIEW_TYPE)[0] ?? await openStartPage();
+  const leaf = isAtlasLeaf(active) ? active : workspace.getLeavesOfType(ATLAS_VIEW_TYPE)[0] ?? workspace.getLeavesOfType(DASHBOARD_VIEW_TYPE)[0] ?? await stillRunning(running, openStartPage());
   if (!leaf) return null;
-  await leaf.loadIfDeferred();
-  await workspace.revealLeaf(leaf);
+  await stillRunning(running, leaf.loadIfDeferred());
+  await stillRunning(running, workspace.revealLeaf(leaf));
   workspace.setActiveLeaf(leaf, { focus: true });
   return isAtlasLeaf(leaf) ? leaf : null;
 }
@@ -74,13 +75,10 @@ function setModal(view: View, modal: boolean): void {
   view.containerEl.toggleAttribute('inert', modal);
 }
 
-/**
- * `views.overlayHost`: the host over the Atlas tab brought to the front; null where no Atlas tab could open, or Atlas
- * unloaded meanwhile (`running`), when no host may be made.
- */
-export async function overlayHost(app: App, openStartPage: OpenStartPage, running: () => boolean): Promise<ViewOverlayHost | null> {
-  const leaf = await revealAtlasLeaf(app, openStartPage);
-  if (!leaf || !running()) return null;
+/** `views.overlayHost`: the host over the Atlas tab brought to the front; null where no Atlas tab could open. */
+export async function overlayHost(app: App, openStartPage: OpenStartPage, running: Running): Promise<ViewOverlayHost | null> {
+  const leaf = await revealAtlasLeaf(app, openStartPage, running);
+  if (!leaf) return null;
   const { view } = leaf;
   const host = hostOf(view);
   return Object.freeze({

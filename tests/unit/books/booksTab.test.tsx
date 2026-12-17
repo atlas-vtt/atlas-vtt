@@ -35,7 +35,7 @@ async function library() {
   await assets.createCollection('Monsters');
   const provider = reader();
   bookProvider.set(provider);
-  await takeBook(vault.app, provider, { id: 'a1', name: 'Field Guide', collectionId: 'Monsters', coverPath: null, pdfPath: PDF, workedAt: null });
+  await takeBook(vault.app, provider, { id: 'a1', name: 'Field Guide', collectionId: 'Monsters', coverPath: null, pdfPath: PDF, workedAt: null }, () => true);
   const card = (): AnyAsset => bookCard(vault.app, BookStore.forApp(vault.app).get('a1')!, null);
   return { ...vault, assets, provider, card };
 }
@@ -101,7 +101,7 @@ describe('what the user does with a book', () => {
   it('forgets every book chosen and lets go of them, while their provider never answers a forget', async () => {
     const { app, provider, card } = await library();
     provider.forget.mockImplementation(() => new Promise(() => undefined));
-    await takeBook(app, provider, { id: 'b2', name: 'Atlas of Lost Roads', collectionId: 'Monsters', coverPath: null, pdfPath: null, workedAt: null });
+    await takeBook(app, provider, { id: 'b2', name: 'Atlas of Lost Roads', collectionId: 'Monsters', coverPath: null, pdfPath: null, workedAt: null }, () => true);
     const second = bookCard(app, BookStore.forApp(app).get('b2')!, null);
     const setSelected = vi.fn();
     const forgetting = forgetBookCards(app, [card(), second], setSelected);

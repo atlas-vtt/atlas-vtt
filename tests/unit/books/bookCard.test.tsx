@@ -87,7 +87,7 @@ describe('renaming a book', () => {
     await AssetService.getInstance(vault.app).initialize();
     const provider = reader();
     bookProvider.set(provider);
-    const upsert = (name: string): Promise<void> => takeBook(vault.app, provider, { id: 'a1', name, collectionId: null, coverPath: null, pdfPath: PDF, workedAt: null });
+    const upsert = (name: string): Promise<void> => takeBook(vault.app, provider, { id: 'a1', name, collectionId: null, coverPath: null, pdfPath: PDF, workedAt: null }, () => true);
     await upsert('Field Guide');
     const store = BookStore.forApp(vault.app);
     const card = (): BookAsset => bookCard(vault.app, store.get('a1')!, null);
@@ -110,7 +110,7 @@ describe('renaming a book', () => {
     await vi.waitFor(() => expect(card().name).toBe('Monster Manual'));
     await upsert('Field Guide (2nd printing)');
     expect(card().name).toBe('Monster Manual');
-    expect((await bookSummaries(app))[0]?.name).toBe('Monster Manual');
+    expect((await bookSummaries(app, () => true))[0]?.name).toBe('Monster Manual');
     await store.idle();
   });
 
@@ -140,7 +140,7 @@ describe('a book\'s cover from the provider\'s folder', () => {
     vi.mocked(app.vault.adapter.getResourcePath).mockImplementation((path: string) => `app://local/${path}?${++loads}`);
     const provider = { id: 'reader', collectionChanged: vi.fn() } as unknown as BookProvider;
     const upsert = (workedAt: number, coverPath: string) =>
-      takeBook(app, provider, { id: 'a1', name: 'Field Guide', collectionId: null, coverPath, pdfPath: null, workedAt });
+      takeBook(app, provider, { id: 'a1', name: 'Field Guide', collectionId: null, coverPath, pdfPath: null, workedAt }, () => true);
     const url = (): string => bookCard(app, BookStore.forApp(app).get('a1')!, null).thumbnailUrl ?? '';
 
     await upsert(1_000, '.obsidian/plugins/reader/covers/a1.png');

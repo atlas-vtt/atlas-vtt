@@ -5,6 +5,7 @@ import { AssetService, type TokenAsset } from '../services/AssetService';
 import { saveConvertedToken, updateConvertedToken, type TokenRecordChange } from '../services/convertedToken';
 import { isRecord } from '../utils/guards';
 import { safeRelative } from '../soundLibrary/soundPaths';
+import { stillRunning, type Running } from './apiRunning';
 import type { CreatedToken, LibraryTokenSummary } from './apiTypes';
 
 /** A token to make as Atlas uses it: checked, and the art's bytes copied. */
@@ -79,12 +80,12 @@ async function requireCollection(call: string, assets: AssetService, collectionI
 }
 
 /** `libraryTokens.list`: the library tokens of a collection, so a plugin can find the ones it made earlier. */
-export async function listTokens(app: App, collectionId: unknown): Promise<readonly LibraryTokenSummary[]> {
+export async function listTokens(app: App, running: Running, collectionId: unknown): Promise<readonly LibraryTokenSummary[]> {
   const id = nonEmpty(collectionId);
   if (!id) throw new Error('Atlas libraryTokens.list: collectionId names no collection.');
   const assets = AssetService.getInstance(app);
-  await requireCollection('libraryTokens.list', assets, id);
-  const tokens = (await assets.getTokenAssets()).filter((token) => token.collection === id);
+  await stillRunning(running, requireCollection('libraryTokens.list', assets, id));
+  const tokens = (await stillRunning(running, assets.getTokenAssets())).filter((token) => token.collection === id);
   return Object.freeze(tokens.map((token) => Object.freeze({
     id: token.id, name: token.name, imagePath: token.imagePath,
     ...(token.statblockPath !== undefined && { statblockPath: token.statblockPath }),
@@ -96,19 +97,19 @@ export async function listTokens(app: App, collectionId: unknown): Promise<reado
  * the ring. A token made from a statblock links it by `statblockPath`, as the statblock import links
  * one; the note is not read or written, so it may come after the token.
  */
-export async function createToken(app: App, value: unknown): Promise<CreatedToken> {
+export async function createToken(app: App, running: Running, value: unknown): Promise<CreatedToken> {
   const token = readTokenInput(value);
   const assets = AssetService.getInstance(app);
-  await requireCollection('libraryTokens.create', assets, token.collectionId);
-  const converted = await convertTokenArt(token.art, true);
+  await stillRunning(running, requireCollection('libraryTokens.create', assets, token.collectionId));
+  const converted = await stillRunning(running, convertTokenArt(token.art, true));
   // Written under the index lock, which a delete holds too: a collection deleted while the art converted is not made again.
-  const asset = await assets.runExclusive(async () => {
-    await requireCollection('libraryTokens.create', assets, token.collectionId);
+  const asset = await stillRunning(running, assets.runExclusive(async () => {
+    await stillRunning(running, requireCollection('libraryTokens.create', assets, token.collectionId));
     return saveConvertedToken(app, assets, {
       name: token.name, showRing: true, tags: [], collection: token.collectionId,
       ...(token.statblockPath !== undefined && { statblockPath: token.statblockPath }),
     }, converted);
-  });
+  }));
   app.workspace.trigger('atlas-vtt:refresh-assets');
   return Object.freeze({ id: asset.id, imagePath: asset.imagePath });
 }
@@ -119,13 +120,13 @@ export async function createToken(app: App, value: unknown): Promise<CreatedToke
  * placements are not looked for, unlike the asset manager's Delete: the tokens it is for were made
  * a moment ago, and that search reads every map file of the vault.
  */
-export async function removeTokens(app: App, ids: unknown): Promise<void> {
+export async function removeTokens(app: App, running: Running, ids: unknown): Promise<void> {
   if (!Array.isArray(ids) || !ids.every((id) => typeof id === 'string')) throw new Error('Atlas libraryTokens.remove: ids is no list of token ids.');
   const wanted = new Set<string>(ids);
   const assets = AssetService.getInstance(app);
-  const tokens = (await assets.getAssets()).filter((asset): asset is TokenAsset => asset.type === 'token' && wanted.has(asset.id));
+  const tokens = (await stillRunning(running, assets.getAssets())).filter((asset): asset is TokenAsset => asset.type === 'token' && wanted.has(asset.id));
   if (tokens.length === 0) return;
-  await assets.deleteAssets(tokens.map((token) => token.id));
+  await stillRunning(running, assets.deleteAssets(tokens.map((token) => token.id)));
   app.workspace.trigger('atlas-vtt:refresh-assets');
 }
 
@@ -134,17 +135,17 @@ export async function removeTokens(app: App, ids: unknown): Promise<void> {
  * (`updateConvertedToken`); new art is converted as `create` converts it. Null for an id that names
  * no token.
  */
-export async function updateToken(app: App, id: unknown, value: unknown): Promise<CreatedToken | null> {
+export async function updateToken(app: App, running: Running, id: unknown, value: unknown): Promise<CreatedToken | null> {
   if (typeof id !== 'string') throw new Error('Atlas libraryTokens.update: id is no token id.');
   const change = readTokenChange(value);
   const assets = AssetService.getInstance(app);
-  if ((await assets.getAssetById(id))?.type !== 'token') return null;
-  const converted = change.art && await convertTokenArt(change.art, true);
+  if ((await stillRunning(running, assets.getAssetById(id)))?.type !== 'token') return null;
+  const converted = change.art && await stillRunning(running, convertTokenArt(change.art, true));
   // Read again under the index lock, which a delete and every other change of the API hold too: the token as it is now.
-  const updated = await assets.runExclusive(async () => {
-    const token = await assets.getAssetById(id);
+  const updated = await stillRunning(running, assets.runExclusive(async () => {
+    const token = await stillRunning(running, assets.getAssetById(id));
     return token?.type === 'token' ? updateConvertedToken(app, assets, token, change.record, converted) : null;
-  });
+  }));
   if (!updated) return null;
   app.workspace.trigger('atlas-vtt:refresh-assets');
   return Object.freeze({ id: updated.id, imagePath: updated.imagePath });

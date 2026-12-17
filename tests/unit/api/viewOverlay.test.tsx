@@ -66,7 +66,8 @@ describe('views.overlayHost', () => {
     const { leaf, leafEl } = mapLeaf('map-one');
     let loaded!: () => void;
     Object.assign(leaf, { loadIfDeferred: () => new Promise<void>((resolve) => { loaded = resolve; }) });
-    const { app } = workspaceApp([leaf], null);
+    const { app, revealed } = workspaceApp([leaf], null);
+    const activated = vi.spyOn(app.workspace, 'setActiveLeaf');
     let running: App | null = app;
     const api = createAtlasApi(app, () => running, '1.0.0', { openAssetManager: () => undefined, openStartPage: () => Promise.resolve(null) });
 
@@ -77,6 +78,22 @@ describe('views.overlayHost', () => {
 
     expect(await host).toBeNull();
     expect(leafEl.querySelector('.atlas-plugin-overlay')).toBeNull();
+    expect(revealed).toEqual([]);
+    expect(activated).not.toHaveBeenCalled();
+  });
+
+  it('reveals no start page Atlas opened as it unloaded', async () => {
+    const { leaf } = mapLeaf('start');
+    const { app, revealed } = workspaceApp([], null);
+    const activated = vi.spyOn(app.workspace, 'setActiveLeaf');
+    let running: App | null = app;
+    const api = createAtlasApi(app, () => running, '1.0.0', {
+      openAssetManager: () => undefined,
+      openStartPage: () => { running = null; return Promise.resolve(leaf); },
+    });
+    expect(await api.views.overlayHost()).toBeNull();
+    expect(revealed).toEqual([]);
+    expect(activated).not.toHaveBeenCalled();
   });
 
   it('opens a start page where Atlas has no tab, and answers null where none opens', async () => {
