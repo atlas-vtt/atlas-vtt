@@ -47,10 +47,11 @@ export async function takeBook(app: App, provider: BookProvider, input: BookInpu
 
 /** Moves books to another collection (the asset manager's Move to collection). */
 export async function moveBooksTo(app: App, ids: readonly string[], collectionId: string): Promise<void> {
+  const store = BookStore.forApp(app);
   const { collections } = await placementOf(app);
   const place = collections.find((each) => each.id === collectionId);
   if (!place) throw new Error(`Collection ${collectionId} not found`);
-  tellMoved(await BookStore.forApp(app).edit((books) => moveBooks(books, ids, place, Date.now())));
+  tellMoved(await store.edit((books) => moveBooks(books, ids, place, Date.now())));
 }
 
 /** Takes books out of the library and has their provider forget them; their PDFs, notes and tokens stay. */
@@ -90,11 +91,13 @@ function booksIn(books: BookMap, collectionIds: readonly string[]): string[] {
 
 /**
  * Places every book in its collection as the library has it now, after collections were renamed or went. The API
- * passes its `running`; the asset manager's own call ends with its view, which Atlas's unload takes down first.
+ * passes its `running`; the asset manager's own call ends with its view, which Atlas's unload takes down first, and
+ * its store, released by that unload, writes nothing after it.
  */
 export async function followCollections(app: App, running: Running = () => true): Promise<void> {
+  const store = BookStore.forApp(app);
   const context = await stillRunning(running, placementOf(app));
-  tellMoved(await stillRunning(running, BookStore.forApp(app).edit((books) => placeBooks(books, context, Date.now()))));
+  tellMoved(await stillRunning(running, store.edit((books) => placeBooks(books, context, Date.now()))));
 }
 
 /** Gives a book the user's own name; an empty one shows the provider's name again (`renameBook`). */

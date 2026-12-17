@@ -31,7 +31,7 @@ const storedIds = (files: Map<string, string>): string[] => (JSON.parse(files.ge
 
 /** What Atlas started anew reads from the files as they are now, the file no longer held. */
 async function readAfresh(files: Map<string, string>): Promise<readonly BookAsset[]> {
-  const fresh = new BookStore(createInMemoryApp({ files: Object.fromEntries(files) }).app.vault.adapter);
+  const fresh = new BookStore(createInMemoryApp({ files: Object.fromEntries(files) }).app.vault.adapter, () => true);
   await fresh.load();
   return fresh.getSnapshot();
 }
@@ -55,7 +55,7 @@ describe('a books file Atlas could not reach while reading it', () => {
   for (const times of ONCE_AND_REPEATEDLY) {
     it.each(cases)(`fails, writing and copying nothing, while $what cannot be reached (${times}×), and reads it on the next call`, async ({ files: stored, call, path, read }) => {
       const { app, files } = createInMemoryApp({ files: stored });
-      const store = new BookStore(app.vault.adapter);
+      const store = new BookStore(app.vault.adapter, () => true);
       busy(app.vault.adapter, call, path, times);
       const before = new Map(files);
 
@@ -82,7 +82,7 @@ describe('a books file Atlas could not reach while reading it', () => {
       landed = true;
       void app.vault.adapter.rename(BOOKS_TEMPORARY_FILE, BOOKS_FILE);
     });
-    const store = new BookStore(app.vault.adapter);
+    const store = new BookStore(app.vault.adapter, () => true);
     await store.load();
     expect(landed).toBe(true);
     expect(store.getSnapshot()).toEqual([book()]);
@@ -134,7 +134,7 @@ describe('a books file Atlas could not reach while writing it', () => {
     it.each(cases)(`holds what the next start reads while $what fails (${times}×), and writes every book on the next edit`, async ({ files: stored, fail, firstWritten }) => {
       const vault = createInMemoryApp({ files: stored });
       const { app, files } = vault;
-      const store = new BookStore(app.vault.adapter);
+      const store = new BookStore(app.vault.adapter, () => true);
       await store.load();
       fail(vault, times);
 
@@ -176,7 +176,7 @@ describe('a books file Atlas reached with wrong content', () => {
 
   it.each(cases)('keeps a copy of $what in $path once and goes on with the books it read', async ({ text, path, read }) => {
     const { app, files } = createInMemoryApp({ files: { [path]: text } });
-    const store = new BookStore(app.vault.adapter);
+    const store = new BookStore(app.vault.adapter, () => true);
     await store.load();
     await store.load();
     expect(store.isLoaded()).toBe(true);
@@ -192,7 +192,7 @@ describe('a books file Atlas reached with wrong content', () => {
   it('reads a newer format without copying it aside and never writes over it', async () => {
     const newer = JSON.stringify({ format: 2, books: [book(), { id: 'x1', future: true }] });
     const { app, files } = createInMemoryApp({ files: { [BOOKS_FILE]: newer } });
-    const store = new BookStore(app.vault.adapter);
+    const store = new BookStore(app.vault.adapter, () => true);
     await store.edit((books) => { books.set('b2', added); });
     expect(store.getSnapshot().map((each) => each.id)).toEqual(['a1', 'b2']);
     expect(files.get(BOOKS_FILE)).toBe(newer);

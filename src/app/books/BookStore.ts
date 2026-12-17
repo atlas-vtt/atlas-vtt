@@ -1,4 +1,5 @@
 import type { App, DataAdapter } from 'obsidian';
+import { stopIfUnloaded, type Running } from '../api/apiRunning';
 import { SerialLock } from '../utils/serialLock';
 import { preserveUnreadableMetadata } from '../services/assetMetadataFile';
 import { BOOKS_FILE, BOOKS_TEMPORARY_FILE, readBooksText, serializeBooks } from './booksFile';
@@ -14,17 +15,16 @@ const NO_BOOKS: readonly BookAsset[] = [];
 /**
  * The library's books (`bookTypes.ts`): read from their file once, changed only through `edit`, one edit after the
  * other, each written before it is kept.
- * One per app; released when the plugin unloads.
+ * One per app; released when the plugin unloads, after which it writes and copies aside nothing.
  */
 export class BookStore {
   private static readonly instances = new WeakMap<App, BookStore>();
 
   static forApp(app: App): BookStore {
-    let store = BookStore.instances.get(app);
-    if (!store) {
-      store = new BookStore(app.vault.adapter);
-      BookStore.instances.set(app, store);
-    }
+    const held = BookStore.instances.get(app);
+    if (held) return held;
+    const store: BookStore = new BookStore(app.vault.adapter, () => BookStore.instances.get(app) === store);
+    BookStore.instances.set(app, store);
     return store;
   }
 
@@ -42,7 +42,8 @@ export class BookStore {
   private readonly writes = new SerialLock();
   private readonly listeners = new Set<() => void>();
 
-  constructor(private readonly files: BookFiles) {}
+  /** `running` says no from Atlas's unload on: a load or an edit under way then, or waiting its turn, acts no more. */
+  constructor(private readonly files: BookFiles, private readonly running: Running) {}
 
   readonly subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
@@ -84,6 +85,7 @@ export class BookStore {
   async edit<T>(edit: (books: BookMap) => T): Promise<T> {
     await this.load();
     return this.writes.run(async () => {
+      stopIfUnloaded(this.running);
       const draft: BookMap = new Map(this.books);
       const result = edit(draft);
       if (!sameBooks(draft, this.books)) {
@@ -127,6 +129,7 @@ export class BookStore {
     if (!path) return NO_BOOKS;
     const text = readBooksText(await files.read(path));
     if (text.kind === 'unusable' || (text.partial && !text.newer)) {
+      stopIfUnloaded(this.running);
       // Providers hand their books in again; the user's names and tags are what the copy keeps.
       const copy = await preserveUnreadableMetadata(files, path);
       console.error(`[Atlas] The books file could not all be read; it is kept as ${copy}`, text.kind === 'unusable' ? text.error : 'entries that are no book');

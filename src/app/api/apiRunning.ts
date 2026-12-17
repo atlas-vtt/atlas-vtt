@@ -11,10 +11,15 @@ export class AtlasUnloaded extends Error {
   }
 }
 
+/** Throws `AtlasUnloaded` where Atlas unloaded, so the step after it never acts. */
+export function stopIfUnloaded(running: Running): void {
+  if (!running()) throw new AtlasUnloaded();
+}
+
 /** What `step` settled with, where Atlas still runs then; throws `AtlasUnloaded` where it unloaded meanwhile. */
 export async function stillRunning<T>(running: Running, step: Promise<T>): Promise<T> {
   const value = await step;
-  if (!running()) throw new AtlasUnloaded();
+  stopIfUnloaded(running);
   return value;
 }
 

@@ -7,6 +7,7 @@ import { bookProvider } from '../../../src/app/books/bookProvider';
 import { BOOKS_FILE, BOOKS_TEMPORARY_FILE, serializeBooks } from '../../../src/app/books/booksFile';
 import type { BookAsset } from '../../../src/app/books/bookTypes';
 import { BookStore } from '../../../src/app/books/BookStore';
+import { followCollections, moveBooksTo } from '../../../src/app/books/libraryBooks';
 import { AssetService } from '../../../src/app/services/AssetService';
 import { createInMemoryApp, interceptWrites } from '../../mocks/inMemoryVault';
 
@@ -117,6 +118,57 @@ describe('a call Atlas unloaded under, while it awaited', () => {
     const { api, app, unload } = await atlas({ [BOOKS_FILE]: serializeBooks([stored]) });
     interceptWrites(app.vault.adapter, 'read', (path) => { if (path === BOOKS_FILE) unload(); });
     await expect(api.books.list()).resolves.toEqual([]);
+  });
+
+  it('books.list copies no books file aside that it read as Atlas unloaded', async () => {
+    const { api, app, vault, unload } = await atlas({ [BOOKS_FILE]: '{ not json' });
+    interceptWrites(app.vault.adapter, 'read', (path) => { if (path === BOOKS_FILE) unload(); });
+    await expect(api.books.list()).resolves.toEqual([]);
+    expect([...vault.keys()].filter((path) => path.includes('books'))).toEqual([BOOKS_FILE]);
+  });
+
+  /** Each call, made while Atlas runs, with the unload landing while the store reads the books file. */
+  const whileReading: { call: string; make: (api: AtlasApi) => Promise<unknown> }[] = [
+    { call: 'books.upsert', make: (api) => api.books.upsert({ id: 'b2', name: 'Atlas of Roads', collectionId: null, coverPath: null, pdfPath: null }).catch(() => undefined) },
+    { call: 'books.remove', make: (api) => api.books.remove('a1') },
+    { call: 'books.setProvider', make: async (api) => { api.books.setProvider(provider()); } },
+  ];
+
+  it.each(whileReading)('$call writes nothing once Atlas unloaded while the store read the books file', async ({ make }) => {
+    const text = serializeBooks([stored]);
+    const { api, app, vault, unload } = await atlas({ [BOOKS_FILE]: text });
+    bookProvider.set(provider());
+    interceptWrites(app.vault.adapter, 'read', (path) => { if (path === BOOKS_FILE) unload(); });
+    await make(api);
+    await vi.waitFor(() => expect(app.vault.adapter.read).toHaveBeenCalledWith(BOOKS_FILE));
+    await new Promise((resolve) => { window.setTimeout(resolve, 50); });
+    expect(vault.get(BOOKS_FILE)).toBe(text);
+    expect(vault.has(BOOKS_TEMPORARY_FILE)).toBe(false);
+  });
+
+  it('books.remove writes nothing once Atlas unloaded while an earlier edit was written', async () => {
+    const { api, app, vault, unload } = await atlas({ [BOOKS_FILE]: serializeBooks([stored, { ...stored, id: 'b2' }]) });
+    bookProvider.set(provider());
+    interceptWrites(app.vault.adapter, 'write', (path) => { if (path === BOOKS_TEMPORARY_FILE) unload(); });
+    const first = api.books.remove('a1');
+    const waiting = api.books.remove('b2');
+    await Promise.all([first, waiting]);
+    expect((JSON.parse(vault.get(BOOKS_FILE)!) as { books: BookAsset[] }).books.map((book) => book.id)).toEqual(['b2']);
+  });
+
+  /** The asset manager's own calls, whose view Atlas's unload takes down while they await the library. */
+  const ofTheAssetManager: { call: string; make: (app: App) => Promise<void> }[] = [
+    { call: 'followCollections', make: (app) => followCollections(app) },
+    { call: 'moveBooksTo', make: (app) => moveBooksTo(app, ['a1'], AssetService.getInstance(app).getDefaultCollectionId()) },
+  ];
+
+  it.each(ofTheAssetManager)('$call writes nothing once Atlas unloaded while it read the library', async ({ make }) => {
+    const text = serializeBooks([stored]);
+    const { app, assets, vault, unload } = await atlas({ [BOOKS_FILE]: text });
+    bookProvider.set(provider());
+    vi.spyOn(assets, 'initialize').mockImplementationOnce(async () => unload());
+    await make(app).catch(() => undefined);
+    expect(vault.get(BOOKS_FILE)).toBe(text);
   });
 
   it('libraryTokens.create writes no art and makes no token', async () => {
