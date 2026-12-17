@@ -276,7 +276,7 @@ export function useAssetData(
     void loadAssetsForActiveTab();
   }, [assetService, activeTab, app, selectedCollection, loadAssetsForActiveTab, loadFoldersForActiveTab]);
 
-  const books = useBookCards(app, selectedCollection, collections);
+  const books = useBookCards(app, selectedCollection, collections, isOpen && activeTab === 'books');
   const place: LoadedPlace = { tab: activeTab, collection: selectedCollection };
   const booksFailed = activeTab === 'books' && books.failed;
   const assetsLoading = !isUnavailable && (!samePlace(loadedPlace, place) || (activeTab === 'books' && !books.loaded && !books.failed));
@@ -296,6 +296,7 @@ export function useAssetData(
   );
 
   const retryLoad = useCallback((): void => {
+    books.retry();
     setFailedPlace(null);
     setLoadedPlace(null);
     setTagsSelection(null);
@@ -307,8 +308,7 @@ export function useAssetData(
     void loadFoldersForActiveTab();
     void loadAssetsForActiveTab();
     void reloadGlobalTags();
-    if (books.failed) books.retry();
-  }, [isUnavailable, loadFoldersForActiveTab, loadAssetsForActiveTab, reloadGlobalTags, books.failed, books.retry]);
+  }, [isUnavailable, loadFoldersForActiveTab, loadAssetsForActiveTab, reloadGlobalTags, books.retry]);
 
   return {
     folders: shownFolders, shownFolderOf, assets: shownAssets, assetsLoading, assetsFailed, availableTags, tagsByGroup, tagsCollection, tagsLoading, collections, assetCounts, assetService,

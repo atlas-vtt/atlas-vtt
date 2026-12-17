@@ -97,6 +97,35 @@ describe('useAssetData when a collection fails to load', () => {
   });
 });
 
+/**
+ * The library with a book stored and its provider registered, the books file held (`hold.held`) as a sync tool or a
+ * virus scanner holds it; `hold.reads` counts the readings of the file.
+ */
+async function booksHeld(): Promise<{ app: App; hold: { held: boolean; reads: number } }> {
+  await library();
+  const app = ui.app!;
+  await app.vault.adapter.write(BOOKS_FILE, serializeBooks([{
+    id: 'a1', type: 'book', name: 'Field Guide', customName: null, collection: 'default', collectionUid: null, tags: [],
+    createdAt: 1, modifiedAt: 2, coverPath: null, pdfPath: null, provider: 'reader',
+  }]));
+  BookStore.release(app);
+  const hold = { held: true, reads: 0 };
+  interceptWrites(app.vault.adapter, 'read', (path) => {
+    if (path !== BOOKS_FILE) return;
+    hold.reads++;
+    if (hold.held) throw new Error('EBUSY');
+  });
+  bookProvider.set({ id: 'reader', open: vi.fn(), add: vi.fn(), drop: vi.fn(), status: () => null, subscribe: () => () => undefined, forget: vi.fn(), collectionChanged: vi.fn() } as unknown as BookProvider);
+  return { app, hold };
+}
+
+/** Waits until the books file was read and no reading is under way any more; returns how often it was read. */
+async function readingsSettled(hold: { reads: number }): Promise<number> {
+  await waitFor(() => expect(hold.reads).toBeGreaterThan(0));
+  await act(() => new Promise((resolve) => { window.setTimeout(resolve, 100); }));
+  return hold.reads;
+}
+
 describe('useAssetData when the books file cannot be read', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
@@ -105,25 +134,51 @@ describe('useAssetData when the books file cannot be read', () => {
   });
 
   it('shows the Books tab failed, not loading for ever, and reads the books again on retry', async () => {
-    await library();
-    const app = ui.app!;
-    await app.vault.adapter.write(BOOKS_FILE, serializeBooks([{
-      id: 'a1', type: 'book', name: 'Field Guide', customName: null, collection: 'default', collectionUid: null, tags: [],
-      createdAt: 1, modifiedAt: 2, coverPath: null, pdfPath: null, provider: 'reader',
-    }]));
-    BookStore.release(app);
-    let held = true;
-    interceptWrites(app.vault.adapter, 'read', (path) => { if (held && path === BOOKS_FILE) throw new Error('EBUSY'); });
-    bookProvider.set({ id: 'reader', open: vi.fn(), add: vi.fn(), drop: vi.fn(), status: () => null, subscribe: () => () => undefined, forget: vi.fn(), collectionChanged: vi.fn() } as unknown as BookProvider);
-
+    const { hold } = await booksHeld();
     const { result } = renderHook(() => useAssetData('books', 'default', true));
     await waitFor(() => expect(result.current.assetsFailed).toBe(true));
     expect(result.current.assetsLoading).toBe(false);
 
-    held = false;
+    hold.held = false;
     act(() => { result.current.retryLoad(); });
     await waitFor(() => expect(result.current.assets.map((asset) => asset.name)).toEqual(['Field Guide']));
     expect(result.current.assetsFailed).toBe(false);
     expect(result.current.assetsLoading).toBe(false);
+  });
+
+  it('reads the books again when the open Books tab is entered after a reading that failed while it was closed', async () => {
+    const { hold } = await booksHeld();
+    const { result, rerender } = renderHook(({ tab, isOpen }: { tab: 'tokens' | 'books'; isOpen: boolean }) => useAssetData(tab, 'default', isOpen), { initialProps: { tab: 'tokens', isOpen: false } });
+    await readingsSettled(hold);
+
+    hold.held = false;
+    rerender({ tab: 'books', isOpen: true });
+    await waitFor(() => expect(result.current.assets.map((asset) => asset.name)).toEqual(['Field Guide']));
+    expect(result.current.assetsFailed).toBe(false);
+  });
+
+  it('reads a file that always fails once more for each time the Books tab is entered, never in a loop', async () => {
+    const { hold } = await booksHeld();
+    const { result, rerender } = renderHook(({ tab }: { tab: 'tokens' | 'books' }) => useAssetData(tab, 'default', true), { initialProps: { tab: 'tokens' } });
+    const before = await readingsSettled(hold);
+
+    rerender({ tab: 'books' });
+    await waitFor(() => expect(result.current.assetsFailed).toBe(true));
+    expect(await readingsSettled(hold)).toBe(before + 1);
+    await act(() => new Promise((resolve) => { window.setTimeout(resolve, 200); }));
+    expect(hold.reads).toBe(before + 1);
+  });
+
+  it('reads the books again on retry while the library could not be opened', async () => {
+    const { app, hold } = await booksHeld();
+    vi.spyOn(AssetService.getInstance(app), 'initialize').mockRejectedValueOnce(new Error('unreadable'));
+    const { result } = renderHook(() => useAssetData('books', 'default', true));
+    await waitFor(() => expect(result.current.assetsFailed).toBe(true));
+    await readingsSettled(hold);
+
+    hold.held = false;
+    act(() => { result.current.retryLoad(); });
+    await waitFor(() => expect(result.current.assets.map((asset) => asset.name)).toEqual(['Field Guide']));
+    expect(result.current.assetsFailed).toBe(false);
   });
 });
