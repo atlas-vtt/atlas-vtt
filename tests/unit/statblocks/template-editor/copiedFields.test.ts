@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { deleteSelection, duplicateSelection, pasteClip } from '../../../../src/app/statblocks/editor/template-editor/blockActions';
 import { copyBlocks } from '../../../../src/app/statblocks/editor/template-editor/blockClipboard';
 import { commitLabel } from '../../../../src/app/statblocks/editor/template-editor/labelCommit';
+import { parseTemplate } from '../../../../src/app/statblocks/format/parseTemplate';
+import { serializeTemplate } from '../../../../src/app/statblocks/format/templateFormat';
 import { fieldByKey } from '../../../../src/app/statblocks/model/fieldKeys';
+import { withHeader } from '../../../../src/app/statblocks/model/headerDuplicates';
 import { findBlock } from '../../../../src/app/statblocks/model/treeQueries';
 import type { StatblockTemplate, TemplateBlock } from '../../../../src/app/statblocks/model/templateTypes';
 import { FakeSession, sampleTemplate, template } from './editorKit';
@@ -68,5 +71,57 @@ describe('a copied tile has a field of its own', () => {
     if (!clip) throw new Error('nothing copied');
     expect(blockOf(other, pasteClip(other, clip, 'stat-sp9').inserted)).toMatchObject({ field: 'speed_2' });
     expect(other.template.fields).toEqual([{ key: 'speed', label: 'Pace', type: 'number' }, { key: 'speed_2', label: 'Speed', type: 'text' }]);
+  });
+});
+
+describe('a copy never takes a key notes may hold values under', () => {
+  const pasted = (target: FakeSession, source: StatblockTemplate, id: string, after: string): TemplateBlock | undefined => {
+    const clip = copyBlocks(source, [id]);
+    if (!clip) throw new Error('nothing copied');
+    return blockOf(target, pasteClip(target, clip, after).inserted);
+  };
+  const problemsOf = (t: StatblockTemplate): string[] => parseTemplate(JSON.parse(serializeTemplate(t))).problems;
+
+  it('pastes a key the template renamed into a field of its own, so the renamed field and its tile stay as they were', () => {
+    const target = new FakeSession(template(
+      [{ id: 'statmv01', type: 'stat', field: 'movement', look: 'run-in' }],
+      [{ key: 'movement', label: 'Movement', type: 'text', formerKeys: ['speed'] }],
+    ));
+    const copy = pasted(target, sampleTemplate(), 'stat-sp1', 'statmv01');
+    expect(copy).toMatchObject({ field: 'speed_2' });
+    expect(fieldByKey(target.template.fields, 'speed_2')).toEqual({ key: 'speed_2', label: 'Speed', type: 'text' });
+    target.apply((current) => commitLabel(current, copy?.id ?? '', 'Fly speed').template);
+    expect(labelOf(target.template, 'movement')).toBe('Movement');
+    expect(problemsOf(target.template)).toEqual([]);
+  });
+
+  it('pastes a key another field holds in other letters into a field of its own', () => {
+    const target = new FakeSession(template(
+      [{ id: 'statac09', type: 'stat', field: 'AC', look: 'run-in' }],
+      [{ key: 'AC', label: 'Defence', type: 'number' }],
+    ));
+    expect(pasted(target, sampleTemplate(), 'stat-ac1', 'statac09')).toMatchObject({ field: 'ac_2' });
+    expect(target.template.fields.map((field) => field.key)).toEqual(['AC', 'ac_2']);
+    expect(problemsOf(target.template)).toEqual([]);
+  });
+
+  it('pastes a key the header shows into a field of its own, which stays on the card when the template is read again', () => {
+    const target = new FakeSession(withHeader(template([{ id: 'divider9', type: 'divider' }])));
+    const source = template([{ id: 'statdt01', type: 'stat', field: 'type', look: 'run-in' }], [{ key: 'type', label: 'Damage type', type: 'text' }]);
+    const copy = pasted(target, source, 'statdt01', 'divider9');
+    expect(copy).toMatchObject({ field: 'type_2' });
+    target.apply((current) => commitLabel(current, copy?.id ?? '', 'Damage').template);
+    expect(labelOf(target.template, 'type')).toBe('Type');
+    const reread = parseTemplate(JSON.parse(serializeTemplate(target.template))).template;
+    expect(reread && findBlock(withHeader(reread).layout.blocks, copy?.id ?? '')).not.toBeNull();
+  });
+
+  it('duplicates a numbered key under the next number, never the key without it', () => {
+    const s = new FakeSession(template(
+      [{ id: 'statar02', type: 'stat', field: 'armor_2', look: 'run-in' }, { id: 'statsl01', type: 'stat', field: 'slot_1', look: 'run-in' }],
+      [{ key: 'armor_2', label: 'Armor', type: 'number' }, { key: 'slot_1', label: '1st-level slots', type: 'number' }],
+    ));
+    const copies = duplicateSelection(s, ['statar02', 'statsl01']).select ?? [];
+    expect(copies.map((id) => blockOf(s, id))).toMatchObject([{ field: 'armor_3' }, { field: 'slot_2' }]);
   });
 });

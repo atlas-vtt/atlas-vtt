@@ -2,8 +2,9 @@
 // the label, type and options, so a copy sharing the original's field would
 // change the original with every edit of it.
 
-import { fieldByKey, fieldKeysOf, freeKey } from './fieldKeys';
+import { fieldByKey, fieldKeysOf, freeKey, keyTakenBy } from './fieldKeys';
 import { blocksReadingField, keysShownBy, renamedBlock } from './fieldOps';
+import { headerParts } from './templateHeader';
 import { fieldsShownBy, flattenReadingOrder } from './treeQueries';
 import type { FieldKey, StatblockTemplate, TemplateBlock, TemplateField } from './templateTypes';
 
@@ -35,9 +36,22 @@ function ownKeys(block: TemplateBlock): FieldKey[] {
 }
 
 /**
+ * Whether a copy may bind `key` in `template` as it is: nothing on the card reads it (a block or a part of the header,
+ * which would then edit one field with the copy), and no field but one under exactly this key holds it, in any case or
+ * before a rename (`addField` would refuse it, or the notes' values under it belong to another field).
+ */
+function bindsAsIs(template: StatblockTemplate, key: FieldKey): boolean {
+  const header = headerParts(template).flatMap((part) => keysShownBy(part.block));
+  if (header.includes(key) || blocksReadingField(template, key).length > 0) return false;
+  return !keyTakenBy(template.fields.filter((field) => field.key !== key), key);
+}
+
+/**
  * Fresh fields for the copies one operation puts into `template`, defined as `source` defines the originals' fields
- * (`hp` → `hp_2`). Copies of one operation share a fresh field where their originals shared the field. A key no block
- * of `template` reads stays, so a paste after its original was removed binds the field, and the notes' values, again.
+ * (`hp` → `hp_2`, `armor_2` → `armor_3`). Copies of one operation share a fresh field where their originals shared the
+ * field. A fresh key is none notes may hold values under: no key or former key of either template, nor the stem of the
+ * copied key (`armor` after it was removed). A key the template takes as it is (`bindsAsIs`) stays, so a paste after
+ * its original was removed binds the field, and the notes' values, again.
  */
 export function fieldsOfTheirOwn(template: StatblockTemplate, source: FieldSource): OwnFields {
   const fresh = new Map<FieldKey, { key: FieldKey; field: TemplateField }>();
@@ -46,8 +60,10 @@ export function fieldsOfTheirOwn(template: StatblockTemplate, source: FieldSourc
     const known = fresh.get(key);
     if (known) return known.key;
     const field = fieldByKey(source.fields, key);
-    if (!field || blocksReadingField(template, key).length === 0) return null;
-    const next = freeKey(key.replace(/_\d+$/, ''), taken);
+    if (!field || bindsAsIs(template, key)) return null;
+    const stem = key.replace(/_\d+$/, '');
+    taken.add(stem);
+    const next = freeKey(stem, taken);
     taken.add(next);
     fresh.set(key, { key: next, field });
     return next;
