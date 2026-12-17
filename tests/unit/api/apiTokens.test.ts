@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAtlasApi } from '../../../src/app/api/atlasApi';
 import type { AtlasApi } from '../../../src/app/api/apiTypes';
 import { AssetService, type TokenAsset } from '../../../src/app/services/AssetService';
-import { createInMemoryApp } from '../../mocks/inMemoryVault';
+import { createInMemoryApp, interceptWrites } from '../../mocks/inMemoryVault';
 
 // Workers and canvases do not exist in jsdom; the conversion itself is covered by the image pipeline's tests.
 const convert = vi.hoisted(() => vi.fn());
@@ -24,12 +24,23 @@ beforeEach(() => {
   convert.mockImplementation(async (file: File) => ({ image: blob(`converted:${file.type}`), thumbnail: blob('thumbnail'), preview: null }));
 });
 
-async function setup(): Promise<{ api: AtlasApi; assets: AssetService; files: Map<string, string>; collection: string }> {
+async function setup(): Promise<{ api: AtlasApi; assets: AssetService; files: Map<string, string>; collection: string; app: ReturnType<typeof createInMemoryApp>['app'] }> {
   const { app, files } = createInMemoryApp();
   const assets = AssetService.getInstance(app);
   await assets.initialize();
   const collection = (await assets.createCollection('Bestiary')).id;
-  return { api: createAtlasApi(app, () => app, '1.0.0'), assets, files, collection };
+  return { api: createAtlasApi(app, () => app, '1.0.0'), assets, files, collection, app };
+}
+
+/** The art files in Atlas's assets folder. */
+const storedArt = (files: Map<string, string>): string[] => [...files.keys()].filter((path) => path.startsWith('atlas-vtt/assets/')).sort();
+
+/** Has the next conversion run `meanwhile` before it answers, as another call would while a worker converts. */
+function whileConverting(meanwhile: () => Promise<unknown>): void {
+  convert.mockImplementationOnce(async (file: File) => {
+    await meanwhile();
+    return { image: blob(`converted:${file.type}`), thumbnail: blob('thumbnail'), preview: null };
+  });
 }
 
 async function token(assets: AssetService, id: string): Promise<TokenAsset | null> {
@@ -71,6 +82,60 @@ describe('libraryTokens.create', () => {
     for (const input of refused) await expect(api.libraryTokens.create(input as never)).rejects.toThrow('libraryTokens.create');
     expect(convert).not.toHaveBeenCalled();
     expect((await assets.getTokenAssets()).length).toBe(before);
+  });
+});
+
+describe('libraryTokens while the library changes', () => {
+  it('makes no token, and no collection again, for a collection deleted while its art converted', async () => {
+    const { api, assets, files, collection } = await setup();
+    whileConverting(() => assets.deleteAssets([], { collections: [collection] }));
+    await expect(api.libraryTokens.create({ collectionId: collection, name: 'Hag', image: png() })).rejects.toThrow('no collection');
+    expect((await assets.getCollections()).map((each) => each.id)).not.toContain(collection);
+    expect(storedArt(files)).toEqual([]);
+  });
+
+  it('resolves null and writes nothing for a token deleted while its new art converted', async () => {
+    const { api, assets, files, collection } = await setup();
+    const made = await api.libraryTokens.create({ collectionId: collection, name: 'Hag', image: png() });
+    whileConverting(() => assets.deleteAssets([made.id]));
+    expect(await api.libraryTokens.update(made.id, { image: png() })).toBeNull();
+    expect(storedArt(files)).toEqual([]);
+  });
+
+  it('leaves one art file for a token changed twice at once to art of another format', async () => {
+    const { api, assets, files, collection } = await setup();
+    const made = await api.libraryTokens.create({ collectionId: collection, name: 'Hag', image: png() });
+    convert.mockImplementation(async () => ({ image: new Blob([png()]), thumbnail: blob('thumbnail'), preview: null }));
+    await Promise.all([api.libraryTokens.update(made.id, { image: png() }), api.libraryTokens.update(made.id, { image: png() })]);
+    const stored = await token(assets, made.id);
+    expect(storedArt(files).filter((path) => !path.includes('thumbnail'))).toEqual([stored?.imagePath]);
+  });
+
+  it('keeps new art whose record failed to save, since the record still names it and is written later', async () => {
+    const { api, assets, app, files, collection } = await setup();
+    const made = await api.libraryTokens.create({ collectionId: collection, name: 'Hag', image: png() });
+    files.set('Art/hag.png', 'the user\'s picture');
+    await assets.updateAsset(made.id, { imagePath: 'Art/hag.png' });
+    interceptWrites(app.vault.adapter, 'write', (path) => {
+      if (path.endsWith('assets-metadata.json')) throw new Error('disk full');
+    });
+    await expect(api.libraryTokens.update(made.id, { image: png() })).rejects.toThrow('disk full');
+    const named = (await token(assets, made.id))?.imagePath;
+    expect(named).toMatch(/^atlas-vtt\/assets\/Hag/);
+    expect(files.has(named!)).toBe(true);
+  });
+
+  it('deletes the tokens it is given as one delete, so a failed save deletes none and a good one all', async () => {
+    const { api, assets, app, collection } = await setup();
+    const tokens = [await api.libraryTokens.create({ collectionId: collection, name: 'Hag', image: png() }), await api.libraryTokens.create({ collectionId: collection, name: 'Imp', image: png() })];
+    let cacheWrites = 0;
+    interceptWrites(app.vault.adapter, 'write', (path) => {
+      if (path.endsWith('assets-metadata.json') && ++cacheWrites === 2) throw new Error('disk full');
+    });
+    vi.mocked(app.workspace.trigger).mockClear();
+    await api.libraryTokens.remove(tokens.map((each) => each.id));
+    expect(await Promise.all(tokens.map((each) => token(assets, each.id)))).toEqual([null, null]);
+    expect(app.workspace.trigger).toHaveBeenCalledWith('atlas-vtt:refresh-assets');
   });
 });
 

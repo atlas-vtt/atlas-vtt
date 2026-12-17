@@ -100,10 +100,15 @@ export async function createToken(app: App, value: unknown): Promise<CreatedToke
   const token = readTokenInput(value);
   const assets = AssetService.getInstance(app);
   await requireCollection('libraryTokens.create', assets, token.collectionId);
-  const asset = await saveConvertedToken(app, assets, {
-    name: token.name, showRing: true, tags: [], collection: token.collectionId,
-    ...(token.statblockPath !== undefined && { statblockPath: token.statblockPath }),
-  }, await convertTokenArt(token.art, true));
+  const converted = await convertTokenArt(token.art, true);
+  // Written under the index lock, which a delete holds too: a collection deleted while the art converted is not made again.
+  const asset = await assets.runExclusive(async () => {
+    await requireCollection('libraryTokens.create', assets, token.collectionId);
+    return saveConvertedToken(app, assets, {
+      name: token.name, showRing: true, tags: [], collection: token.collectionId,
+      ...(token.statblockPath !== undefined && { statblockPath: token.statblockPath }),
+    }, converted);
+  });
   app.workspace.trigger('atlas-vtt:refresh-assets');
   return Object.freeze({ id: asset.id, imagePath: asset.imagePath });
 }
@@ -119,8 +124,9 @@ export async function removeTokens(app: App, ids: unknown): Promise<void> {
   const wanted = new Set<string>(ids);
   const assets = AssetService.getInstance(app);
   const tokens = (await assets.getAssets()).filter((asset): asset is TokenAsset => asset.type === 'token' && wanted.has(asset.id));
-  for (const token of tokens) await assets.deleteAsset(token.id);
-  if (tokens.length > 0) app.workspace.trigger('atlas-vtt:refresh-assets');
+  if (tokens.length === 0) return;
+  await assets.deleteAssets(tokens.map((token) => token.id));
+  app.workspace.trigger('atlas-vtt:refresh-assets');
 }
 
 /**
@@ -132,10 +138,14 @@ export async function updateToken(app: App, id: unknown, value: unknown): Promis
   if (typeof id !== 'string') throw new Error('Atlas libraryTokens.update: id is no token id.');
   const change = readTokenChange(value);
   const assets = AssetService.getInstance(app);
-  const token = await assets.getAssetById(id);
-  if (token?.type !== 'token') return null;
+  if ((await assets.getAssetById(id))?.type !== 'token') return null;
   const converted = change.art && await convertTokenArt(change.art, true);
-  const updated = await updateConvertedToken(app, assets, token, change.record, converted);
+  // Read again under the index lock, which a delete and every other change of the API hold too: the token as it is now.
+  const updated = await assets.runExclusive(async () => {
+    const token = await assets.getAssetById(id);
+    return token?.type === 'token' ? updateConvertedToken(app, assets, token, change.record, converted) : null;
+  });
+  if (!updated) return null;
   app.workspace.trigger('atlas-vtt:refresh-assets');
   return Object.freeze({ id: updated.id, imagePath: updated.imagePath });
 }
