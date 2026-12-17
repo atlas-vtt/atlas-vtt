@@ -1,6 +1,7 @@
 import { isSide, parseAsset, type AssetRef } from './asset.ts';
 import { MAX_MAP_TITLE, type MapPlace } from './bookMap.ts';
 import { bookLine } from './bookText.ts';
+import { veilField, type BookMapVeil } from './bookVeil.ts';
 import { pinIconField, pinLabelField } from './mapLayers.ts';
 import { isRecord } from './shape.ts';
 
@@ -44,7 +45,11 @@ export interface PlayerSignFound {
   readonly sign: string;
 }
 
-/** A map the world map leads into through the GM's pins: an image by hash, its size in pixels, its name, its own entrances and its signs (none from an older GM). */
+/**
+ * A map the world map leads into through the GM's pins: an image by hash, its size in pixels, its
+ * name, its own entrances and its signs (none from an older GM), and what hides part of it from players
+ * (`BookMapVeil`), which only a page that draws it is sent.
+ */
 export interface BookNestedMap {
   readonly id: string;
   readonly title: string;
@@ -53,6 +58,7 @@ export interface BookNestedMap {
   readonly height: number;
   readonly entrances: readonly MapEntrance[];
   readonly signs?: readonly MapSign[];
+  readonly veil?: BookMapVeil;
 }
 
 const isShare = (value: unknown): value is number => typeof value === 'number' && value >= 0 && value <= 1;
@@ -99,8 +105,9 @@ export function parseNestedMap(value: unknown): BookNestedMap | null {
   const title = bookLine(value.title, MAX_MAP_TITLE);
   const entrances = parseEntrances(value.entrances);
   const signs = parseMapSigns(value.signs);
-  if (image === null || title === null || entrances === null || signs === null) return null;
-  return { id: value.id, title, image, width: value.width, height: value.height, entrances, ...(signs.length > 0 && { signs }) };
+  const veil = veilField(value.veil);
+  if (image === null || title === null || entrances === null || signs === null || veil === null) return null;
+  return { id: value.id, title, image, width: value.width, height: value.height, entrances, ...(signs.length > 0 && { signs }), ...(veil !== undefined && { veil }) };
 }
 
 /**

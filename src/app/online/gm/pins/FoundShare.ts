@@ -25,8 +25,8 @@ export interface FoundSharePorts {
   readonly stored?: AssetStoring | undefined;
   /** The shared scene's map layers, while one is shared; null otherwise. A pin is looked up in the picture of the player who opens it. */
   layers(): SceneShare['layers'] | null;
-  /** The readable pin of the world map players know as `alias` (`WorldMapSigns.sign`), or null. */
-  sign?(alias: string): WorldMapSign | null;
+  /** The readable pin of the world map `player` knows as `alias` among those they were handed (`BookShare.signOf`), or null. */
+  sign?(alias: string, player: string): WorldMapSign | null;
   /** A pin was found: who shows found pins shows it so. */
   found?(): void;
 }
@@ -108,7 +108,7 @@ export class FoundShare {
 
   /** The pin a player opens, while they may open it (a pin while they see it); null for any other. */
   private opened(from: string, message: PlayerPinFound | PlayerSignFound): OpenedPin | null {
-    if (message.t === 'sign-found') return this.ports.sign?.(message.sign) ?? null;
+    if (message.t === 'sign-found') return this.ports.sign?.(message.sign, from) ?? null;
     const listed = this.ports.layers()?.readablePin(from, message.scene, message.pin) ?? null;
     return listed === null ? null : { map: listed.map, pin: listed.pin.id, link: listed.pin.notePath };
   }

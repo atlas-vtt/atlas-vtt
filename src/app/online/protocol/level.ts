@@ -20,8 +20,9 @@
  * 15: a token's move as the GM reads it: the scene's movement steps (`SharedRules.moveSteps`) and each token's speed and what it moved in the running turn (`SharedToken.move`) (2026-11-14).
  * 16: the GM's dice row: the scene's rules name the dice and saved rolls the GM pinned to the tray (`SharedRules.diceRow`), and a player's roll may name a designed roll of it (`PlayerRoll.preset`), which the GM's Atlas rolls with that roll's own dice (2026-11-20).
  * 17: a measurement a player keeps is the scene's (`MEASURE_KEEP_GM_LEVEL`): the page asks (`measure-keep`), the GM keeps it as its own and tells it with its keeper (`FullMeasure.by`, `id`), who lets it go by that id (`measure-drop`); the GM moves, changes and deletes it like any other (2026-11-22).
+ * 18: a map of the book whose players' view hides anything goes with its veil (`BookMapVeil`: its fog, the party's memory of a lit scene) to a page that says it draws one (`book-parts` with `fog`), and to no other page (2026-12-17).
  */
-export const GM_LEVEL = 17;
+export const GM_LEVEL = 18;
 
 /** The level of a GM that names none: one from before levels, which serves level 1. */
 export const UNNAMED_GM_LEVEL = 1;

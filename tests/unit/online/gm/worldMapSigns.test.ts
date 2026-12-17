@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { parseGmMessage, type GmMessage, type MapSign } from '../../../../src/app/online/protocol/index.ts';
 import { NO_STRETCH } from '../../../../src/app/grid/mapStretch';
 import type { WorldMapSign, WorldMapTree } from '../../../../src/app/online/gm/book/worldMapGate.ts';
+import type { WorldMaps } from '../../../../src/app/online/gm/book/worldMap.ts';
+import { WorldMapForms } from '../../../../src/app/online/gm/book/worldMapForms.ts';
 import { worldMapOf } from '../../../../src/app/online/gm/book/worldMapLevels.ts';
 import { WorldMapSigns } from '../../../../src/app/online/gm/book/worldMapSigns.ts';
 import { TableLog } from '../../../../src/app/online/gm/log/TableLog.ts';
@@ -12,6 +14,7 @@ import { fakeStoring } from './fakeStoring.ts';
 import { settled } from './settled.ts';
 
 const ANA = 'a'.repeat(20);
+const BEN = 'b'.repeat(20);
 const WORLD_SCENE = 'atlas-vtt/collections/Cairn/scenes/World.atlasmap';
 const TOWN_SCENE = 'atlas-vtt/collections/Cairn/scenes/Lowmoor.atlasmap';
 const ART = { hash: 'a'.repeat(64), size: 10, mime: 'image/webp', id: 'e'.repeat(64) };
@@ -28,13 +31,14 @@ const TREE: WorldMapTree = {
 };
 const IDS = new Map([['world', '0'.repeat(24)], ['town', '1'.repeat(24)]]);
 const IMAGES = new Map([['world.png', image(1200, 600)], ['town.png', image(400, 100)]]);
+const LOOK = { image: (path: string): ReturnType<typeof image> | null => IMAGES.get(path) ?? null };
 
 let next = 0;
 const randomId = (): string => (next++).toString(16).padStart(24, '0');
 
 describe('the readable pins of the world map', () => {
   it('go to players as signs on their maps, by alias and with nothing of the pin or its note', () => {
-    const file = worldMapOf(TREE, IDS, IMAGES);
+    const file = worldMapOf(TREE, IDS, LOOK)!;
     const signed = new WorldMapSigns(randomId).of(file, new Map())!;
     const [keep] = signed.map.signs ?? [];
     const [well] = signed.map.maps?.[0]?.signs ?? [];
@@ -48,18 +52,34 @@ describe('the readable pins of the world map', () => {
     expect(read?.t === 'book-map' ? read.worldMap : null).toEqual(signed.map);
   });
 
-  it('keep their aliases while the table runs, show who found them, and are known only while handed out', () => {
+  it('keep their aliases while the table runs, show who found them, and are known only on the world map they were handed on', () => {
     const signs = new WorldMapSigns(randomId);
-    const file = worldMapOf(TREE, IDS, IMAGES);
-    const first = signs.of(file, new Map())!.map.signs![0]!;
+    const file = worldMapOf(TREE, IDS, LOOK)!;
+    const signed = signs.of(file, new Map())!;
+    const first = signed.map.signs![0]!;
+    // Signed again while nobody found anything since, it is the very same world map.
+    expect(signs.of(file, new Map())).toBe(signed);
     const entry = 'f'.repeat(24);
-    const again = signs.of(worldMapOf(TREE, IDS, IMAGES), new Map([[foundPinKey(WORLD_SCENE, 'keep'), entry]]))?.map.signs![0] as MapSign;
-    expect(again).toEqual({ ...first, found: entry });
-    expect(signs.sign(first.id)).toEqual(KEEP);
-    expect(signs.sign('9'.repeat(24))).toBeNull();
-    // Without a world map, none is known.
-    expect(signs.of(null, new Map())).toBeNull();
-    expect(signs.sign(first.id)).toBeNull();
+    const found = signs.of(worldMapOf(TREE, IDS, LOOK)!, new Map([[foundPinKey(WORLD_SCENE, 'keep'), entry]]))!;
+    expect(found.map.signs![0]).toEqual({ ...first, found: entry });
+    expect(signs.sign(found, first.id)).toEqual(KEEP);
+    expect(signs.sign(found, '9'.repeat(24))).toBeNull();
+    // A world map without the sign does not know it.
+    expect(signs.sign(file, first.id)).toBeNull();
+  });
+
+  it('are opened only by a player who was handed the map they stand on', () => {
+    const file = worldMapOf(TREE, IDS, LOOK)!;
+    const bare = worldMapOf({ ...TREE, levels: TREE.levels.map((level) => ({ ...level, signs: [] })) }, IDS, LOOK)!;
+    // Ana's page draws veils and is handed the world map with its sign, Ben's draws none and is handed it without.
+    const maps = { get: (_form: string, viewer?: string) => (viewer === ANA ? file : bare), settle: () => undefined, releaseWhole: () => undefined } as unknown as WorldMaps;
+    const forms = new WorldMapForms(maps, new WorldMapSigns(randomId));
+    forms.draws(ANA, { tiles: true, fog: true });
+    forms.draws(BEN, { tiles: true, fog: false });
+    expect(forms.read(new Set([ANA, BEN]), new Map())).toBe(true);
+    const alias = forms.of(ANA)!.map.signs![0]!.id;
+    expect(forms.signOf(alias, ANA)).toEqual(KEEP);
+    expect(forms.signOf(alias, BEN)).toBeNull();
   });
 
   it('are found by a player at the table as a pin of the table is: the log holds the note to read, and a second open finds the same entry', async () => {
@@ -71,11 +91,12 @@ describe('the readable pins of the world map', () => {
     });
     log.welcome([{ id: ANA, name: 'Ana' }]);
     const signs = new WorldMapSigns(randomId);
-    const alias = signs.of(worldMapOf(TREE, IDS, IMAGES), new Map())!.map.signs![0]!.id;
+    const signed = signs.of(worldMapOf(TREE, IDS, LOOK)!, new Map())!;
+    const alias = signed.map.signs![0]!.id;
     let told = 0;
     const found = new FoundShare(log, {
       app: vault.app, send: (body, to) => void sent.push({ body, to }), now: () => 0, nameOf: (player) => (player === ANA ? 'Ana' : null),
-      stored: fakeStoring(), layers: () => null, sign: (id) => signs.sign(id), found: () => void told++,
+      stored: fakeStoring(), layers: () => null, sign: (id, player) => (player === ANA ? signs.sign(signed, id) : null), found: () => void told++,
     });
     found.start();
     expect(found.receive(ANA, { t: 'sign-found', sign: alias })).toBe(true);
