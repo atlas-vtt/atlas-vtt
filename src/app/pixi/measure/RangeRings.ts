@@ -119,19 +119,18 @@ export class RangeRings {
     this.ink.begin(zoom);
     this.inkLines();
     this.fitLabels(this.rings.length);
-    const placed: LabelBox[] = [];
-    this.rings.forEach(({ ring, outline }, index) => {
-      placed.push(this.placeLabel(this.labels[index]!, ring.label, outline, FIRST_LABEL + index * LABEL_STEP, placed, zoom));
-    });
+    this.layLabels(zoom, (label, text, over) => label.show(text, { over }, zoom, this.gridSize));
   }
 
   /**
    * Stands as at `zoom` until the returned function puts it back, for a picture through a camera of
-   * its own: the lines as inked at that zoom (their strokes are in screen pixels), the labels only standing.
+   * its own: the lines as inked at that zoom (their strokes are in screen pixels), the labels
+   * standing where they keep apart at that zoom, drawn as they are.
    */
   standFor(zoom: number): () => void {
     if (this.rings.length === 0) return (): void => undefined;
     const restores = [this.ink.standFor(zoom, () => this.inkLines()), ...this.labels.map((label) => label.standFor(zoom))];
+    this.layLabels(zoom, (label, _text, over) => label.stand(zoom, { over }));
     return () => restores.forEach((restore) => restore());
   }
 
@@ -154,15 +153,24 @@ export class RangeRings {
   }
 
   /**
-   * Puts a ring's label on its line at `angle`. Labels keep their size on screen while rings
-   * shrink with the map, so where it would cover one placed before, it goes further round.
+   * Puts each ring's label on its line at zoom `zoom`, `put` setting it over a point of the line.
+   * Labels keep their size on screen while rings shrink with the map, so where one would cover one
+   * placed before, it goes further round.
    */
-  private placeLabel(label: MeasureLabel, text: string, outline: RangeOutline, angle: number, placed: readonly LabelBox[], zoom: number): LabelBox {
-    for (let step = 0; ; step++) {
-      label.show(text, { over: outlinePointAt(outline, angle + step * LABEL_STEP) }, zoom, this.gridSize);
-      const box = boxOf(label, zoom);
-      if (step >= MAX_LABEL_STEPS || !placed.some((other) => covers(box, other))) return box;
-    }
+  private layLabels(zoom: number, put: (label: MeasureLabel, text: string, over: Point) => void): void {
+    const placed: LabelBox[] = [];
+    this.rings.forEach(({ ring, outline }, index) => {
+      const label = this.labels[index]!;
+      const angle = FIRST_LABEL + index * LABEL_STEP;
+      for (let step = 0; ; step++) {
+        put(label, ring.label, outlinePointAt(outline, angle + step * LABEL_STEP));
+        const box = boxOf(label, zoom);
+        if (step >= MAX_LABEL_STEPS || !placed.some((other) => covers(box, other))) {
+          placed.push(box);
+          return;
+        }
+      }
+    });
   }
 
   /** As many labels as rings to name. */

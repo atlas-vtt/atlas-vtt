@@ -204,3 +204,24 @@ describe('measurement lines in the players\' frame', () => {
     expect([...contexts].filter((context) => !context.destroyed)).toEqual([]);
   });
 });
+
+describe('measurement labels in the players\' frame', () => {
+  it('keep the rings\' labels apart as they stand at the TV\'s zoom, wherever the GM\'s zoom put them', () => {
+    const s = mapWithHero({
+      ...BANDED,
+      rangeBands: [{ name: 'Melee', maxSquares: 1 }, { name: 'Close', maxSquares: 2 }, { name: 'Far', maxSquares: 3 }, { name: 'Beyond', maxSquares: 9 }],
+    });
+    s.store.getState().setMeasureTool({ mode: 'ranges' });
+    s.store.getState().setSelection(['hero']);
+    s.click(HERO.x, HERO.y);
+    s.pointer('pointermove', HERO.x, HERO.y + 6 * GRID);
+    expect(s.measure.ranges.texts).toEqual({ check: '', rings: ['Melee', 'Close', 'Far'] });
+    const tvScale = 0.5;
+    const onTv = [3, 0.25].map((zoom) => {
+      zoomTo(s, zoom);
+      return inFrame(s, () => rangeLabels(s), tvScale);
+    });
+    zoomTo(s, tvScale);
+    expect(onTv).toEqual([rangeLabels(s), rangeLabels(s)]);
+  });
+});
