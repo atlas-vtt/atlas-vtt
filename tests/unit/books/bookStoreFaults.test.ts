@@ -176,6 +176,8 @@ describe.each(STATES)('the books store over $what', ({ files }) => {
     await step(clean.store);
     const after = clean.store.getSnapshot();
     if (isDeepStrictEqual(before, after)) expect(clean.files.calls.slice(start)).toEqual([]);
+    else expect(clean.files.calls.slice(start).map(label)).toContain(`write ${BOOKS_TEMPORARY_FILE}`);
+    expect(await readAfresh(clean.disk)).toEqual(after);
 
     const { problems } = await everyMishap(() => opened(files, true), step, editMishaps, async (run, outcome, mishap, at) => {
       const disk = await readAfresh(run.disk);
