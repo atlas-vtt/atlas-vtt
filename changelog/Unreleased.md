@@ -1,5 +1,15 @@
 ## Fixed
 
+- The players' Map section no longer shows maps they haven't explored: a world map, or a scene its pins lead into, stays hidden from them while it has fog, dynamic lighting or a roof.
+- World map pins you renamed show their own name in the players' Map section.
+- Duplicating, or copying and pasting, a tile in the statblock template editor makes an independent copy with a field of its own, so editing the copy no longer changes the original.
+- A statblock template marked as made with a newer Atlas can no longer be shared or exported, on its own or inside a collection, and the message names it and says how to fix its file.
+- The drag distance on the player window and a TrueScale TV no longer grows and shrinks when the GM zooms.
+- Kept measurements and range rings on the player window and a TrueScale TV keep their size when the GM zooms, and their labels no longer overlap or flash oversized.
+- Holding H to see what the players see hides the pins they can't see, and shared pins come and go with the players' sight as tokens move.
+- Rolling several results of a random table or generator whose rows link other tables no longer shows only a note's name from the third result on, and no longer stalls on a large linked note.
+- A track's Loudness + and − keep stepping with every press and show the new value while the menu stays open.
+- Round tokens without their ring no longer show too zoomed in on their initiative card, which cut off faces.
 - Deleting a token whose art another token still uses no longer says its art file goes to the trash.
 - Deleting a collection now also takes its tokens off the maps that stay, where they were left behind without art, and its confirmation names those maps and the encounters the tokens leave.
 - A delete that fails no longer moves anything to the trash or takes tokens off your maps: everything stays as it was, and deleting several collections at once is all or nothing.
