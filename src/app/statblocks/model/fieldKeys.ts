@@ -110,6 +110,11 @@ export function fieldKeysOf(fields: readonly TemplateField[]): Set<FieldKey> {
   return keys;
 }
 
+/** Whether one of the fields holds `key`, in any case, now or before a rename: no other field may take it (`keyProblem`). */
+export function keyTakenBy(fields: readonly TemplateField[], key: FieldKey): boolean {
+  return lowerCaseSet(fieldKeysOf(fields)).has(key.toLowerCase());
+}
+
 /** The field with this key, else the first that had it as a former key. */
 export function fieldByKey(fields: readonly TemplateField[], key: FieldKey): TemplateField | undefined {
   return fields.find((field) => field.key === key)

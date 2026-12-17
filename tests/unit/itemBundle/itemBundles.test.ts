@@ -145,10 +145,10 @@ describe('exporting an item', () => {
     await expect(exportItemBundle(vault.app, { kind: 'dice-set', id: 'gone' }, { uid: UID, version: 1 })).rejects.toThrow(/no longer in your vault/);
   });
 
-  it('refuses a template marked as made with a newer Atlas, and says which version to set back', async () => {
+  it('refuses a template marked as made with a newer Atlas, names it and says which version to set back', async () => {
     const vault = await creatorVault({ version: TEMPLATE_VERSION + 1 });
     await expect(exportItemBundle(vault.app, TEMPLATE, { uid: UID, version: 1 }))
-      .rejects.toThrow(`marked as made with a newer Atlas, so it is not shared. Update Atlas, or set "version" in its file back to ${TEMPLATE_VERSION}.`);
+      .rejects.toThrow(`The template "Marsh creature" is marked as made with a newer Atlas, so it is not shared. Update Atlas, or set "version" in its file back to ${TEMPLATE_VERSION}.`);
   });
 
   it('lists the vault\'s own items, never a built-in', async () => {
