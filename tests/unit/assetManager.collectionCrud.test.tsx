@@ -163,6 +163,16 @@ it('shows the newly selected collection when a refresh was announced before the 
   expect(shownTokens(result)).toEqual(['Wolf']);
 });
 
+it('reads nothing of books when deleting a collection without a book provider', async () => {
+  const { result } = mountManager();
+  await waitFor(() => expect(shownTokens(result)).toEqual(['Goblin']));
+  await act(() => result.current.manage.handleDeleteCollections([{ id: 'Winter Camp', name: 'Winter Camp' }]));
+
+  expect((await service.getCollections()).map((c) => c.id)).toEqual(['Default']);
+  const adapter = vi.mocked(app.vault.adapter);
+  expect([...adapter.exists.mock.calls, ...adapter.read.mock.calls].map(([path]) => path).filter((path) => path.includes('books.json'))).toEqual([]);
+});
+
 describe('the books of deleted collections', () => {
   const reader = { id: 'reader', forget: vi.fn(async () => undefined), collectionChanged: vi.fn(), status: () => null, subscribe: () => () => undefined } as unknown as BookProvider;
   const book = { name: 'Guide', coverPath: null, pdfPath: null, workedAt: null };

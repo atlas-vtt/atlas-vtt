@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useReducer, useRef, useSyncExternalStore } from 'react';
 import type { App } from 'obsidian';
 import type { BookProvider } from '../../../../api/apiTypes';
 import { bookProvider, providerCalls } from '../../../../books/bookProvider';
 import { BookStore } from '../../../../books/BookStore';
+import type { BookAsset } from '../../../../books/bookTypes';
 import { followCollections } from '../../../../books/libraryBooks';
 import { runInBackground } from '../../../../utils/backgroundTask';
 import type { AnyAsset, CollectionOption } from '../types';
@@ -30,32 +31,34 @@ function useProviderChanges(provider: BookProvider | null): number {
   return changes;
 }
 
+const NO_BOOKS: readonly BookAsset[] = [];
+const followNothing = (): (() => void) => () => undefined;
+const noBooks = (): readonly BookAsset[] => NO_BOOKS;
+
 /**
  * The books of `collection` as asset cards: followed in the library's store and redrawn when their provider says
  * their statuses changed or a cover's shape was read, each card kept as the same object while it shows the same.
  * When the collections change (renamed, deleted), every book is placed in its collection again and its provider told.
+ * Without a provider nothing of this runs: the books are not read and no card is made.
  */
 export function useBookCards(app: App, collection: string, collections: readonly CollectionOption[]): BookCards {
-  const store = BookStore.forApp(app);
-  const books = useSyncExternalStore(store.subscribe, store.getSnapshot);
   const provider = useBookProvider();
+  const store = provider ? BookStore.forApp(app) : null;
+  const books = useSyncExternalStore(store?.subscribe ?? followNothing, store?.getSnapshot ?? noBooks);
   const changes = useProviderChanges(provider);
-  const [loaded, setLoaded] = useState(false);
   const previous = useRef<AnyAsset[]>([]);
 
   useEffect(() => {
-    let live = true;
-    runInBackground(store.load().then(() => { if (live) setLoaded(true); }), 'Reading the books');
-    return () => { live = false; };
+    if (store) runInBackground(store.load(), 'Reading the books');
   }, [store]);
 
   const collectionsKey = collections.map((each) => `${each.id}\n${each.uid}`).join('\n');
   useEffect(() => {
-    if (collectionsKey) runInBackground(followCollections(app), 'Placing books in their collections');
-  }, [app, collectionsKey]);
+    if (provider && collectionsKey) runInBackground(followCollections(app), 'Placing books in their collections');
+  }, [app, provider, collectionsKey]);
 
   const shown = useMemo(
-    () => (provider ? books.filter((book) => book.collection === collection && book.provider === provider.id) : []),
+    () => (provider ? books.filter((book) => book.collection === collection && book.provider === provider.id) : NO_BOOKS),
     [books, collection, provider],
   );
   const urls = useMemo(() => shown.map((book) => coverUrl(app, book)), [app, shown]);
@@ -69,5 +72,5 @@ export function useBookCards(app: App, collection: string, collections: readonly
     return previous.current;
   }, [app, shown, urls, provider, changes, shapesRead]);
 
-  return { cards, loaded };
+  return { cards, loaded: store?.isLoaded() ?? false };
 }

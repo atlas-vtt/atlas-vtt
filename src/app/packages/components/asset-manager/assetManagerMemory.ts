@@ -133,6 +133,8 @@ export interface RestoreContext {
   /** Where the manager opens without a map and without a remembered place. */
   defaultCollection: string;
   folderExists: (folderId: string, collection: string, tab: Tab) => boolean;
+  /** Whether the Books tab shows (a book provider is registered); without it Books is neither requested nor remembered. */
+  withBooks: boolean;
 }
 
 const FRESH_PLACE: Omit<RestoredPlace, 'collection'> = {
@@ -147,12 +149,14 @@ const FRESH_PLACE: Omit<RestoredPlace, 'collection'> = {
  */
 export function placeToRestore(saved: AssetManagerPlace | null, context: RestoreContext): RestoredPlace {
   const mapCollection = context.mapCollection ?? context.defaultCollection;
+  const shown = (tab: Tab | undefined): Tab | undefined => (tab === 'books' && !context.withBooks ? undefined : tab);
+  const requestedTab = shown(context.requestedTab);
   if (!saved) {
-    return { ...FRESH_PLACE, collection: mapCollection, tab: context.requestedTab ?? FRESH_PLACE.tab };
+    return { ...FRESH_PLACE, collection: mapCollection, tab: requestedTab ?? FRESH_PLACE.tab };
   }
   const sameMap = context.mapCollection === null || saved.mapCollection === context.mapCollection;
   const collection = sameMap ? saved.collection : mapCollection;
-  const tab = context.requestedTab ?? saved.tab;
+  const tab = requestedTab ?? shown(saved.tab) ?? FRESH_PLACE.tab;
   const samePlace = collection === saved.collection && tab === saved.tab;
   const folderId = samePlace && saved.folderId && context.folderExists(saved.folderId, collection, tab) ? saved.folderId : null;
   return {

@@ -5,6 +5,7 @@ import type { AssetData } from './useAssetData';
 import type { SelectionState } from './useSelectionHandlers';
 import { AssetManagerMemory, placeToRestore, type AssetManagerPlace, type RestoredPlace } from '../assetManagerMemory';
 import { isFolderOfTab } from '../utils/assetFolders';
+import { bookProvider } from '../../../../books/bookProvider';
 
 interface RememberedPlaceDeps {
   isOpen: boolean;
@@ -36,6 +37,7 @@ export function useRememberedPlace({ isOpen, initialTab, data, sel, remember, pl
       mapCollection,
       defaultCollection: AssetService.defaultCollectionId(),
       folderExists: (folderId, collection, tab) => isFolderOfTab(data.app, folderId, collection, tab),
+      withBooks: bookProvider.get() !== null,
     });
 
     apply(restored);

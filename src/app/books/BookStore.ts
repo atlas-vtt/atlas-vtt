@@ -36,6 +36,7 @@ export class BookStore {
   private books: ReadonlyMap<string, BookAsset> = new Map();
   private snapshot: readonly BookAsset[] = NO_BOOKS;
   private loading: Promise<void> | null = null;
+  private loaded = false;
   /** Read from a newer Atlas's file, which this version never writes over. */
   private readOnly = false;
   private readonly writes = new SerialLock();
@@ -51,6 +52,11 @@ export class BookStore {
   /** The books as loaded; none until `load` has read the file. A new array after every change. */
   readonly getSnapshot = (): readonly BookAsset[] => this.snapshot;
 
+  /** Whether `load` has read the file; the snapshot changes when it has. */
+  isLoaded(): boolean {
+    return this.loaded;
+  }
+
   get(id: string): BookAsset | undefined {
     return this.books.get(id);
   }
@@ -58,7 +64,10 @@ export class BookStore {
   /** Reads the file once; later calls wait for the same reading, or read again after one that failed. */
   load(): Promise<void> {
     this.loading ??= this.read().then(
-      (books) => this.set(new Map(books.map((book) => [book.id, book]))),
+      (books) => {
+        this.loaded = true;
+        this.set(new Map(books.map((book) => [book.id, book])));
+      },
       (error: unknown) => {
         this.loading = null;
         throw error;

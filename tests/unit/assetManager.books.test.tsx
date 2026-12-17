@@ -12,15 +12,20 @@ import { AssetService } from '../../src/app/services/AssetService';
 import { AtlasUIContext } from '../../src/app/react/root/AtlasUIContext';
 import { createAtlasApi } from '../../src/app/api/atlasApi';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
+import { BOOKS_FILE } from '../../src/app/books/booksFile';
+import { BookStore } from '../../src/app/books/BookStore';
+import { AssetManagerMemory } from '../../src/app/packages/components/asset-manager/assetManagerMemory';
 
 vi.mock('../../src/app/react/ViewStoreContext', () => ({
   useOptionalAtlasStore: (_selector: unknown, fallback: unknown) => fallback,
 }));
 // The grid is measured in a browser; here the pane lists what it would show.
+const rendered = vi.hoisted(() => ({ tabs: [] as string[] }));
 vi.mock('../../src/app/packages/components/asset-manager/components/Content', () => ({
-  Content: ({ activeTab, assets }: { activeTab: Tab; assets: AnyAsset[] }) => (
-    <ul aria-label={`Shown ${activeTab}`}>{assets.map((asset) => <li key={asset.id}>{asset.name}</li>)}</ul>
-  ),
+  Content: ({ activeTab, assets }: { activeTab: Tab; assets: AnyAsset[] }) => {
+    rendered.tabs.push(activeTab);
+    return <ul aria-label={`Shown ${activeTab}`}>{assets.map((asset) => <li key={asset.id}>{asset.name}</li>)}</ul>;
+  },
 }));
 
 function reader(): BookProvider & { add: ReturnType<typeof vi.fn> } {
@@ -55,8 +60,8 @@ const createMenuItems = (): string[] => {
   return within(screen.getByRole('menu', { name: 'Create' })).getAllByRole('menuitem').map((item) => item.textContent ?? '');
 };
 
-beforeEach(() => bookProvider.clear());
-afterEach(() => { cleanup(); bookProvider.clear(); });
+beforeEach(() => { bookProvider.clear(); rendered.tabs = []; });
+afterEach(() => { cleanup(); bookProvider.clear(); vi.restoreAllMocks(); });
 
 describe('the Create menu', () => {
   it('offers Import PDF book only while a provider is registered, which then asks for the selected collection\'s PDF on the Books tab', async () => {
@@ -126,5 +131,42 @@ describe('books on their tab', () => {
     open(app, 'books');
     const shown = (): string[] => within(screen.getByRole('list', { name: 'Shown books' })).queryAllByRole('listitem').map((item) => item.textContent ?? '');
     await waitFor(() => expect(shown()).toEqual(['Field Guide', 'Bestiary', 'Atlas of Ruins']));
+  });
+});
+
+describe('without a book provider', () => {
+  const remember = (app: App, collection: string, tab: Tab, search: string): void => AssetManagerMemory.forApp(app).setPlace({
+    mapCollection: null, collection, tab, folderId: null, search, tagIds: [], sortBy: 'name', sortOrder: 'asc',
+    bookSort: { sortBy: 'date', sortOrder: 'desc' }, collapsedSections: { folders: false, assets: false },
+  });
+
+  it('reads nothing of books and places none when the manager opens', async () => {
+    const { app } = await library();
+    const forApp = vi.spyOn(BookStore, 'forApp');
+    open(app);
+    await waitFor(() => expect(screen.getByRole('list', { name: 'Shown tokens' })).toBeTruthy());
+    await act(() => new Promise((settle) => setTimeout(settle, 20)));
+
+    const adapter = vi.mocked(app.vault.adapter);
+    const touched = [...adapter.exists.mock.calls, ...adapter.read.mock.calls].map(([path]) => path).filter((path) => path.startsWith(BOOKS_FILE));
+    expect(touched).toEqual([]);
+    expect(forApp).not.toHaveBeenCalled();
+  });
+
+  it('opens where it was left for a remembered Books tab, without its search and never showing Books', async () => {
+    const { app, collection } = await library();
+    remember(app, collection, 'books', 'ruins');
+    open(app);
+    await waitFor(() => expect(screen.getByRole('list', { name: 'Shown tokens' })).toBeTruthy());
+    expect(screen.getByRole('combobox')).toHaveProperty('value', '');
+    expect(rendered.tabs).not.toContain('books');
+  });
+
+  it('opens where it was left when asked for Books', async () => {
+    const { app, collection } = await library();
+    remember(app, collection, 'maps', '');
+    open(app, 'books');
+    await waitFor(() => expect(screen.getByRole('list', { name: 'Shown maps' })).toBeTruthy());
+    expect(rendered.tabs).not.toContain('books');
   });
 });

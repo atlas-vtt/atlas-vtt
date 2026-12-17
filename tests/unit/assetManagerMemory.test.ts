@@ -35,6 +35,7 @@ const context = (overrides: Partial<RestoreContext> = {}): RestoreContext => ({
   mapCollection: 'witherwild',
   defaultCollection: 'default',
   folderExists: () => true,
+  withBooks: true,
   ...overrides,
 });
 
@@ -112,5 +113,13 @@ describe('placeToRestore', () => {
       collection: 'witherwild', tab: 'tokens', folderId: null, search: '', sortBy: 'name', sortOrder: 'asc', bookSort: { sortBy: 'date', sortOrder: 'desc' },
     });
     expect(placeToRestore(null, context({ mapCollection: null, defaultCollection: 'Homebrew' }))).toMatchObject({ collection: 'Homebrew' });
+  });
+
+  it('neither opens nor reopens on Books without a book provider, and leaves its search and tags behind', () => {
+    const onBooks = { ...place, tab: 'books' as const, search: 'ruins' };
+    expect(placeToRestore(onBooks, context({ withBooks: false }))).toMatchObject({ tab: 'tokens', search: '', tagIds: [], folderId: null });
+    expect(placeToRestore(place, context({ withBooks: false, requestedTab: 'books' }))).toMatchObject({ tab: place.tab, search: place.search });
+    expect(placeToRestore(null, context({ withBooks: false, requestedTab: 'books' }))).toMatchObject({ tab: 'tokens' });
+    expect(placeToRestore(onBooks, context())).toMatchObject({ tab: 'books', search: 'ruins' });
   });
 });

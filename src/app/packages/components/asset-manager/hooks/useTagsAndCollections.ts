@@ -3,6 +3,7 @@ import { useState, useCallback } from 'react';
 import type { App } from 'obsidian';
 import { bookIdsIn, forgetBooks, retagCollectionBooks, setTagsOfBooks } from '../../../../books/libraryBooks';
 import { areBooks } from '../utils/bookActions';
+import { bookProvider } from '../../../../books/bookProvider';
 import type { AnyAsset, Tag } from '../types';
 import type { AssetService } from '../../../../services/AssetService';
 import { carryOutCollectionDelete, planCollectionDelete } from '../../../../services/assetDelete';
@@ -146,9 +147,10 @@ export function useTagsAndCollections(
     try {
       const plan = await planCollectionDelete(app, assetService, ids);
       if (!(await confirmAction(collectionDeleteConfirmation(deletable, plan)))) return false;
-      const books = await bookIdsIn(app, ids);
+      // Without a provider books are left unread: when one comes, these are placed in the default collection.
+      const books = bookProvider.get() ? await bookIdsIn(app, ids) : [];
       await carryOutCollectionDelete(app, assetService, ids, plan).finally(reloadCollections);
-      await forgetBooks(app, books).catch((error: unknown) => console.error('[AssetManager] Failed to forget the books of deleted collections:', error));
+      if (books.length > 0) await forgetBooks(app, books).catch((error: unknown) => console.error('[AssetManager] Failed to forget the books of deleted collections:', error));
     } catch (error) {
       console.error('[AssetManager] Failed to delete collection:', error);
       showAtlasToast(t('am.collection.deleteFailed', { count: deletable.length }));
