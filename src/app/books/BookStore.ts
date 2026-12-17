@@ -160,8 +160,9 @@ export class BookStore {
     await files.write(BOOKS_TEMPORARY_FILE, serializeBooks(books.values()));
     if (present) await files.remove(BOOKS_FILE);
     await files.rename(BOOKS_TEMPORARY_FILE, BOOKS_FILE).catch(async (error: unknown) => {
-      // Another writer placed the file or took the temporary one: the next start would not read these books.
-      if ((await files.exists(BOOKS_FILE)) || !(await files.exists(BOOKS_TEMPORARY_FILE))) throw error;
+      // Another writer placed the file or took the temporary one: the next start would not read these books. A look
+      // that fails finds neither; the written temporary file stood alone once the file was removed.
+      if ((await files.exists(BOOKS_FILE).catch(() => false)) || !(await files.exists(BOOKS_TEMPORARY_FILE).catch(() => true))) throw error;
       console.error('[Atlas] The books are written to the temporary books file, which the next write renames', error);
     });
   }

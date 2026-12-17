@@ -4,6 +4,7 @@ import { BookStore } from '../../../src/app/books/BookStore';
 import { BOOKS_FILE, BOOKS_TEMPORARY_FILE, serializeBooks } from '../../../src/app/books/booksFile';
 import type { BookAsset } from '../../../src/app/books/bookTypes';
 import { createInMemoryApp, interceptWrites } from '../../mocks/inMemoryVault';
+import { cloneDisk, diskOf, FakeBookFiles } from '../../helpers/bookFilesFake';
 
 const book = (fields: Partial<BookAsset> = {}): BookAsset => ({
   id: 'a1', type: 'book', name: 'Field Guide', customName: null, collection: 'Default', collectionUid: 'u-default', tags: ['Bestiary'],
@@ -72,6 +73,29 @@ describe('the books file', () => {
     await expect(store.edit((books) => { books.delete('a1'); })).rejects.toThrow('disk full');
     expect(store.getSnapshot()).toEqual([book()]);
     expect(heard).not.toHaveBeenCalled();
+  });
+
+  it.each([BOOKS_FILE, BOOKS_TEMPORARY_FILE])('keeps an edit that is on disk where the rename fails and so does the look at %s after it', async (looked) => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const files = new FakeBookFiles(diskOf({ [BOOKS_FILE]: serializeBooks([book()]) }));
+    const store = new BookStore(files, () => true);
+    await store.load();
+    let renameFailed = false;
+    files.answer = (call) => {
+      if (call.method === 'rename' && !renameFailed) {
+        renameFailed = true;
+        return 'throws';
+      }
+      return renameFailed && call.method === 'exists' && call.path === looked ? 'throws' : 'acts';
+    };
+
+    await store.edit((books) => { books.set('b2', book({ id: 'b2' })); });
+
+    expect(renameFailed).toBe(true);
+    expect(store.getSnapshot().map((each) => each.id)).toEqual(['a1', 'b2']);
+    const fresh = new BookStore(new FakeBookFiles(cloneDisk(files.disk)), () => true);
+    await fresh.load();
+    expect(fresh.getSnapshot()).toEqual(store.getSnapshot());
   });
 
   it('applies edits made at once one after the other, none lost', async () => {
