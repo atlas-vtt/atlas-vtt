@@ -4,6 +4,7 @@ import { Texture, type Container, type EventSystem } from 'pixi.js';
 import { Viewport } from 'pixi-viewport';
 import { EventEmitter } from '../../src/app/utils/typedEmitter';
 import { PinRenderer } from '../../src/app/pixi/PinRenderer';
+import { viewAudience } from '../helpers/viewAudience';
 import { readablePinEntry } from '../../src/app/pixi/pinReadableMenu';
 import { createViewAtlasStore } from '../../src/app/storeFactory';
 import { getHistoryStore } from '../../src/app/stores/history';
@@ -23,7 +24,7 @@ function setup(): { renderer: PinRenderer; store: ReturnType<typeof createViewAt
   const store = createViewAtlasStore(app, 'pin-readable-view');
   store.getState().setPersistenceEnabled(false);
   store.getState().setMapPath('maps/pins.atlasmap');
-  const renderer = new PinRenderer(viewport, new EventEmitter(), store);
+  const renderer = new PinRenderer(viewport, new EventEmitter(), store, viewAudience(store).audience);
   cleanup = () => {
     renderer.destroy();
     viewport.destroy();

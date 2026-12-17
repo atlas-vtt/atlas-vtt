@@ -3,6 +3,7 @@ import type { TFolder } from 'obsidian';
 import { lightZoneList } from '../../src/app/lighting/lightZones';
 import { LightingController } from '../../src/app/pixi/lighting/LightingController';
 import { PinRenderer } from '../../src/app/pixi/PinRenderer';
+import { viewAudience } from '../helpers/viewAudience';
 import { NotePinTool } from '../../src/app/tools/NotePinTool';
 import type { GridState } from '../../src/app/types/gridTypes';
 import { EventEmitter } from '../../src/app/utils/typedEmitter';
@@ -94,7 +95,7 @@ describe('the note pin tool\'s Link to hex switch under a finger', () => {
     Object.assign(m.obsidian.fileManager, { getNewFileParent: () => m.obsidian.vault.getRoot() as TFolder });
     Object.assign(m.obsidian.vault, { getAllLoadedFiles: () => [] });
     const bus = new EventEmitter();
-    const pins = new PinRenderer(m.viewport, bus, m.store);
+    const pins = new PinRenderer(m.viewport, bus, m.store, viewAudience(m.store, bus).audience);
     const tool = new NotePinTool(bus, m.obsidian, m.store);
     m.store.setState((state) => ({ grid: { ...state.grid, type: 'hex-vertical', size: HEX, offsetX: 0, offsetY: 0, enabled: true } as GridState }));
     m.store.getState().setActiveTool('note-pin');

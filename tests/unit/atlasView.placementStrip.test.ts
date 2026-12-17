@@ -15,6 +15,7 @@ vi.mock('../../src/app/pixi/utils/pinIconTexture', () => ({ createPinIconTexture
 import { AtlasView } from '../../src/app/atlas-view';
 import { MapLoader, type LoadedMap } from '../../src/app/MapLoader';
 import { PinRenderer } from '../../src/app/pixi/PinRenderer';
+import { viewAudience } from '../helpers/viewAudience';
 import { migrateMapFile, type PersistedMapEnvelope } from '../../src/app/services/MapPersistence';
 import { MapService } from '../../src/app/services/MapService';
 import { removeTokenPlacements } from '../../src/app/services/tokenAssetPlacements';
@@ -135,7 +136,7 @@ it('a token delete that reaches a scene while the GM drags a pin on it takes the
   await store.flushStorage();
   const events = { domElement: document.createElement('canvas') } as unknown as EventSystem;
   const viewport = new Viewport({ screenWidth: 800, screenHeight: 600, events });
-  const pins = new PinRenderer(viewport, new EventEmitter(), store);
+  const pins = new PinRenderer(viewport, new EventEmitter(), store, viewAudience(store).audience);
   cleanup = () => { pins.destroy(); viewport.destroy(); };
   const pointer = (x: number, y: number): FederatedPointerEvent =>
     ({ button: 0, pointerType: 'mouse', global: new Point(x, y), clientX: x, clientY: y } as unknown as FederatedPointerEvent);

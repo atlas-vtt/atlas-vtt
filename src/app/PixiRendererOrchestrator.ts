@@ -434,7 +434,7 @@ export class PixiRendererOrchestrator { // Renamed class
     // Initialize PinRenderer first
     // Check if this is a player view through the store
     const isPlayerView = this.store.getState().isPlayerView || false;
-    this.pinRenderer = new PinRenderer(viewport, this.eventBus, this.store, isPlayerView);
+    this.pinRenderer = new PinRenderer(viewport, this.eventBus, this.store, this.audience);
     const pinnedSceneLevels = (pin: NotePin): Promise<readonly SceneLevel[] | null> => linkedSceneLevels(this.obsApp, this.store.getState(), pin.notePath);
     this.pinRenderer.setPinnedSceneLevels(pinnedSceneLevels);
     pointer.attach('pins', this.pinRenderer.pointerLayer((type, pin, e) => this.emitNoteHover(type, pin, e)));

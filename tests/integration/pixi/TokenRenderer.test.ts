@@ -976,7 +976,7 @@ describe('TokenRenderer Integration Tests', () => {
     });
 
     it.each(MARKERS)('places no note pin on %s', (_marker, x) => {
-      const pins = new PinRenderer(viewport, eventBus, store);
+      const pins = new PinRenderer(viewport, eventBus, store, view.audience);
       const placed = vi.fn();
       eventBus.on('canvas-click', placed);
       try {
