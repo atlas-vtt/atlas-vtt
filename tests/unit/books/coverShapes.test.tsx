@@ -8,6 +8,7 @@ import { coverShapes, useCoverShapes } from '../../../src/app/packages/component
 class Picture {
   static made: Picture[] = [];
   onload: (() => void) | null = null;
+  onerror: (() => void) | null = null;
   naturalWidth = 0;
   naturalHeight = 0;
   src = '';
@@ -41,4 +42,12 @@ it('reads each cover\'s shape from its picture once, and redraws when one was re
 it('keeps no shape for a cover whose picture never loads', () => {
   renderHook(() => useCoverShapes(['app://covers/missing.png']));
   expect(coverShapes.get('app://covers/missing.png')).toBeUndefined();
+});
+
+it('asks again for a cover whose picture failed, when it is shown again', () => {
+  const first = renderHook(() => useCoverShapes(['app://covers/late.png']));
+  act(() => Picture.made[0]!.onerror?.());
+  first.unmount();
+  renderHook(() => useCoverShapes(['app://covers/late.png']));
+  expect(Picture.made.map((picture) => picture.src)).toEqual(['app://covers/late.png', 'app://covers/late.png']);
 });

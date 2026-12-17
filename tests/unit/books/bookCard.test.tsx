@@ -139,6 +139,7 @@ describe('a book\'s cover from the provider\'s folder', () => {
     let loads = 0;
     vi.mocked(app.vault.adapter.getResourcePath).mockImplementation((path: string) => `app://local/${path}?${++loads}`);
     const provider = { id: 'reader', collectionChanged: vi.fn() } as unknown as BookProvider;
+    bookProvider.set(provider);
     const upsert = (workedAt: number, coverPath: string) =>
       takeBook(app, provider, { id: 'a1', name: 'Field Guide', collectionId: null, coverPath, pdfPath: null, workedAt }, () => true);
     const url = (): string => bookCard(app, BookStore.forApp(app).get('a1')!, null).thumbnailUrl ?? '';
@@ -151,6 +152,24 @@ describe('a book\'s cover from the provider\'s folder', () => {
 
     await upsert(16_000, '.obsidian/plugins/reader/covers/a1-2.png');
     expect(url()).toBe('app://local/.obsidian/plugins/reader/covers/a1-2.png?2');
+  });
+
+  it('takes a new address when its provider registers again, so a cover the plugin drew anew shows', async () => {
+    AssetService.resetInstance();
+    const { app } = createInMemoryApp();
+    await AssetService.getInstance(app).initialize();
+    let loads = 0;
+    vi.mocked(app.vault.adapter.getResourcePath).mockImplementation((path: string) => `app://local/${path}?${++loads}`);
+    const reader = (): BookProvider => ({ id: 'reader', collectionChanged: vi.fn() }) as unknown as BookProvider;
+    const first = reader();
+    bookProvider.set(first);
+    await takeBook(app, first, { id: 'a1', name: 'Field Guide', collectionId: null, coverPath: '.obsidian/plugins/reader/covers/a1.png', pdfPath: null, workedAt: 1_000 }, () => true);
+    const url = (): string => bookCard(app, BookStore.forApp(app).get('a1')!, null).thumbnailUrl ?? '';
+    const before = url();
+
+    bookProvider.set(reader());
+    expect(url()).not.toBe(before);
+    expect(url()).toBe(url());
   });
 });
 

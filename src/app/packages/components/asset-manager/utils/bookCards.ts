@@ -1,15 +1,26 @@
 import { TFile, type App } from 'obsidian';
-import type { BookStatus } from '../../../../api/apiTypes';
+import type { BookProvider, BookStatus } from '../../../../api/apiTypes';
+import { bookProvider } from '../../../../books/bookProvider';
 import { bookName, type BookAsset as StoredBook } from '../../../../books/bookTypes';
 import type { BookAsset } from '../types';
 import { DEFAULT_COVER, heightShare, type CoverShape } from './coverFormats';
 
 /**
- * Addresses of covers outside the vault's file list (a provider's plugin folder), one per path for the session: Obsidian
- * gives such a path a new address on every call, and a new address loads the picture again, which a book's modified
- * date moving while it is read did every few seconds. A cover drawn anew at the same path shows after a restart.
+ * Addresses of covers outside the vault's file list (a provider's plugin folder), one per path while their provider is
+ * registered: Obsidian gives such a path a new address on every call, and a new address loads the picture again, which
+ * a book's modified date moving while it is read did every few seconds. A cover drawn anew at the same path shows once
+ * its provider registers again (its plugin reloaded), and the addresses go with the provider that leaves.
  */
-const coverAddresses = new Map<string, string>();
+const coverAddresses = new WeakMap<BookProvider, Map<string, string>>();
+
+function addressesOf(provider: BookProvider): Map<string, string> {
+  let addresses = coverAddresses.get(provider);
+  if (!addresses) {
+    addresses = new Map();
+    coverAddresses.set(provider, addresses);
+  }
+  return addresses;
+}
 
 /** The address a cover loads from; '' for a book without one. */
 export function coverUrl(app: App, book: Pick<StoredBook, 'coverPath'>): string {
@@ -17,8 +28,11 @@ export function coverUrl(app: App, book: Pick<StoredBook, 'coverPath'>): string 
   if (!path) return '';
   const file = app.vault.getAbstractFileByPath(path);
   if (file instanceof TFile) return app.vault.getResourcePath(file);
-  const url = coverAddresses.get(path) ?? app.vault.adapter.getResourcePath(path);
-  coverAddresses.set(path, url);
+  const provider = bookProvider.get();
+  if (!provider) return app.vault.adapter.getResourcePath(path);
+  const addresses = addressesOf(provider);
+  const url = addresses.get(path) ?? app.vault.adapter.getResourcePath(path);
+  addresses.set(path, url);
   return url;
 }
 

@@ -4,7 +4,7 @@ import { coverShape, type CoverShape } from '../utils/coverFormats';
 /**
  * The shapes of book covers, by the address their picture loads from: read from the picture's own size once it has
  * loaded, and kept while Atlas runs, so a grid shown again lays its books out at once. A cover whose picture failed
- * has no shape and keeps the default one.
+ * keeps the default shape until it is shown again, when it is asked for anew.
  */
 class CoverShapes {
   private readonly shapes = new Map<string, CoverShape>();
@@ -23,6 +23,7 @@ class CoverShapes {
       this.asked.add(url);
       const image = new Image();
       image.onload = (): void => this.set(url, coverShape(image.naturalWidth, image.naturalHeight));
+      image.onerror = (): void => { this.asked.delete(url); };
       image.src = url;
     }
   }
