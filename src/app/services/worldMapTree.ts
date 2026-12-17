@@ -20,7 +20,7 @@ import { worldMapArtwork } from './worldMap';
 import { readSceneLevels } from '../levels/levelFile';
 import { levelAlignmentsOf, levelImagePlacement } from '../levels/levelAlignment';
 import { pinSceneLevel } from '../levels/pinSceneLevel';
-import { firstLevelId, levelById, onLevel, resolveLevel } from '../levels/sceneLevels';
+import { firstLevelId, levelById, onLevel } from '../levels/sceneLevels';
 import { levelLabel } from '../react/components/levels/levelEditing';
 
 /** The world map's maps as read, and the scene files and notes they were read from (a scene left out included), whose changes may change them. */
@@ -90,10 +90,11 @@ function floorImage(levels: SceneLevel[] | undefined, floor: string): string | n
 
 /**
  * The tree's maps, each scene file read once. A pin that opens its scene on a floor above the first
- * (`pinSceneLevel`, else the floor the scene last showed) leads into that floor's map, whose own pins
- * lead on; one whose floor has no map players may be shown leads into the first floor. A pin into a
- * floor whose players' view hides anything (`playersSeeWhole`) leads nowhere, since its map would
- * show all of it; one back to the world map itself always leads, as the world map is shown anyway.
+ * (`pinSceneLevel`) leads into that floor's map, whose own pins lead on; one whose floor has no map
+ * players may be shown, or that names none, leads into the first floor. The scene's last viewed floor
+ * is the GM's own view, never one players were shown. A pin into a floor whose players' view hides
+ * anything (`playersSeeWhole`) leads nowhere, since its map would show all of it; one back to the
+ * world map leads to the world map as players are shown it, whatever floor it names.
  */
 class TreeReader {
   private readonly scenes = new Map<string, Promise<SceneRead | null>>();
@@ -120,13 +121,12 @@ class TreeReader {
     const asset = linked === null ? undefined : this.sceneAssets.get(sceneLinkTarget(mapPath, linked) ?? '');
     const targetPath = asset?.type === 'scene' ? asset.data?.mapPath : undefined;
     if (asset === undefined || targetPath === undefined) return null;
-    const scene = await this.scene(targetPath);
-    const levels = scene?.levels;
-    // As Atlas opens the pin: its scene on the level it last showed (`MapLoader`), then on the pin's own (`showPinnedLevel`).
-    const opened = resolveLevel(levels, pinSceneLevel(pin, levels) ?? scene?.state.viewedLevel);
+    if (asset.id === this.rootKey) return { asset, floor: null };
+    const levels = (await this.scene(targetPath))?.levels;
+    const opened = pinSceneLevel(pin, levels);
     const floor = opened === null || opened === firstLevelId(levels) || floorImage(levels, opened) === null ? null : opened;
     const map = { asset, floor };
-    return keyOf(map) !== this.rootKey && (await this.hides(map)) ? null : map;
+    return (await this.hides(map)) ? null : map;
   }
 
   /** Whether players' view of a map hides anything of it (`playersSeeWhole`); a plain map, or a scene file that cannot be read, hides nothing. */
@@ -187,8 +187,8 @@ class TreeReader {
  * turn, nearest first, each once, `maxLevels` of them at most besides the world map. A pin leads on
  * where players may see it (not the GM's alone), it opens a scene of the same collection (an older
  * link into another collection opens the scene at the same place in its own, as on the map), and that
- * scene shows players all of the floor it opens (`playersSeeWhole`; a pin back to the world map always
- * leads). A world map whose own scene hides anything is shown as none at all: its map would show all
+ * scene shows players all of the floor it opens (`playersSeeWhole`; a pin back to the world map leads
+ * to it). A world map whose own scene hides anything is shown as none at all: its map would show all
  * of it. A map without scene has no pins. A pin that opens its scene on a floor above the first leads into that
  * floor's map, a map of its own in the tree, as it opens on the GM's map. Every image must be its
  * map's artwork (a floor's: the map its scene file names for it), wherever it lies in the vault: a
