@@ -288,7 +288,8 @@ export default class AtlasVTTPlugin extends Plugin {
     this.looks = looks;
     looks.reconcileAtStart();
     registerLookSync(this, looks);
-    registerAtlasApi(this, { openAssetManager: (tab) => this.globalAssetManager?.open(tab), openStartPage: () => openDashboard(this) });
+    this.globalAssetManager = new GlobalAssetManagerService(this.app);
+    registerAtlasApi(this, { openAssetManager: (tab) => this.globalAssetManager.open(tab), openStartPage: () => openDashboard(this) });
     this.registerStatblockPanels();
     const installed = await existingInstallation;
     if (this.unloaded) return;
@@ -301,7 +302,6 @@ export default class AtlasVTTPlugin extends Plugin {
     this.addCommand({ id: 'view-changelog', name: t('command.viewChangelog'), callback: () => changelogService.open() });
     const updateWatch = registerUpdateWatch(this, this.settingsService);
 
-    this.globalAssetManager = new GlobalAssetManagerService(this.app);
     this.imageDisplayService = new ImageDisplayService(this.app);
 
     const account = registerAtlasAccount(this);
