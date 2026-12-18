@@ -7,7 +7,7 @@ import { removeBooks } from '../books/bookEdits';
 import { runInBackground } from '../utils/backgroundTask';
 import { stillRunning, untilUnloaded, type Running } from './apiRunning';
 import { isRecord } from '../utils/guards';
-import type { BookMenuItem, BookProvider, BookRect, BookStatus, BookSummary, Remove } from './apiTypes';
+import type { BookMenuItem, BookProvider, BookRect, BookStatus, BookSummary, PendingBook, Remove } from './apiTypes';
 
 const nothing: Remove = () => undefined;
 
@@ -35,8 +35,20 @@ async function settled(what: string, answer: unknown): Promise<void> {
 /** A status as the provider answers it, checked; null when it is none. */
 function statusOf(value: unknown): BookStatus | null {
   if (!isRecord(value) || typeof value.line !== 'string') return null;
-  const { progress } = value;
-  return { line: value.line, progress: typeof progress === 'number' && Number.isFinite(progress) ? Math.min(1, Math.max(0, progress)) : null };
+  return { line: value.line, progress: shareOf(value.progress), ...(value.unopened === true && { unopened: true }) };
+}
+
+/** A share from 0 to 1 as a provider answers it; null for none. */
+function shareOf(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : null;
+}
+
+const nonEmpty = (value: unknown): value is string => typeof value === 'string' && value !== '';
+
+/** A book being added as the provider answers it, checked; null when it is none. */
+function pendingOf(value: unknown): PendingBook | null {
+  if (!isRecord(value) || !nonEmpty(value.key) || typeof value.name !== 'string' || value.name.trim() === '' || !nonEmpty(value.collectionId)) return null;
+  return { key: value.key, name: value.name.trim(), collectionId: value.collectionId, progress: shareOf(value.progress), bookId: nonEmpty(value.bookId) ? value.bookId : null };
 }
 
 /** A menu row as the provider answers it, its run bound to it and guarded; null when it is none. */
@@ -74,6 +86,12 @@ function readProvider(value: unknown): BookProvider | null {
       menu: (bookId: string): readonly BookMenuItem[] => guarded('menu', () => {
         const items = call('menu', bookId);
         return Array.isArray(items) ? items.flatMap((item: unknown) => menuItemOf(item) ?? []) : [];
+      }, []),
+    }),
+    ...(typeof value.pending === 'function' && {
+      pending: (): readonly PendingBook[] => guarded('pending', () => {
+        const books = call('pending');
+        return Array.isArray(books) ? books.flatMap((book: unknown) => pendingOf(book) ?? []) : [];
       }, []),
     }),
   });

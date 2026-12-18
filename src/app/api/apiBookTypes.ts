@@ -10,6 +10,27 @@ import type { Remove } from './apiTypes';
 export interface BookStatus {
   readonly line: string;
   readonly progress: number | null;
+  /** The book was added and has not been opened since: its cover carries a quiet mark until it is. */
+  readonly unopened?: boolean;
+}
+
+/**
+ * A book the provider is adding: shown on the Books tab, in its collection, from the moment the add begins until the
+ * provider lists it no more, by then a book of the library.
+ */
+export interface PendingBook {
+  /** The provider's own key for the add, the same while it runs. */
+  readonly key: string;
+  /** Shown on its card, which has no cover yet. */
+  readonly name: string;
+  readonly collectionId: string;
+  /** How far the add has come, 0 to 1; null while the provider cannot say (the add waits its turn). */
+  readonly progress: number | null;
+  /**
+   * The book's id once the provider knows it. While the add is listed, the book's own card is not shown; once it is
+   * no longer listed, the book's card takes the place of the add's.
+   */
+  readonly bookId?: string | null;
 }
 
 /** A box on screen, in CSS pixels of the window from its top left corner. */
@@ -49,8 +70,10 @@ export interface BookProvider {
   drop(file: File | TFile, collectionId: string): void;
   /** The book's status line and reading progress; null for none. */
   status(bookId: string): BookStatus | null;
-  /** Calls `listener` whenever a status or menu may have changed. */
+  /** Calls `listener` whenever a status, a menu or the books being added may have changed. */
   subscribe(listener: () => void): Remove;
+  /** The books being added now, in the order they are added: the first is under way, the others wait their turn. */
+  pending?(): readonly PendingBook[];
   /** Rows of its own for the book's menu, after Atlas's Open. */
   menu?(bookId: string): readonly BookMenuItem[];
   /** The user forgot the book in the asset manager (after confirming); Atlas has removed it from the library. */
