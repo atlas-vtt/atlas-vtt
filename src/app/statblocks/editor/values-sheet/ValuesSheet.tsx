@@ -8,7 +8,7 @@ import { MorePropertiesTray } from '../statblock-pane/MorePropertiesTray';
 import { PaneCanvas } from '../statblock-pane/PaneCanvas';
 import { PaneDiceRolls } from '../statblock-pane/PaneDiceRolls';
 import { PaneHandles } from '../statblock-pane/PaneHandles';
-import { NewerTemplateBar, PaneBar, TemplateMissingBar } from '../statblock-pane/PaneStates';
+import { PaneBar, TemplateMissingBar } from '../statblock-pane/PaneStates';
 import type { PendingCommit } from '../statblock-pane/paneTypes';
 import { useReferenceSuggest } from '../statblock-pane/useReferenceSuggest';
 import { HostArtProvider, type HostArt } from './sheetArt';
@@ -68,7 +68,6 @@ export function ValuesSheet({ app, template, values, writeValues, pendingCommit,
   const body = shown.status === 'drawn' ? (
     <HostArtProvider value={art}>
       <HostMarksProvider value={marks}>
-        {shown.newer && <NewerTemplateBar />}
         <PaneCanvas
           app={app}
           writeValues={writeValues}

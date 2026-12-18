@@ -60,14 +60,12 @@ export function readTemplateFile(path: string, text: string): TemplateFile {
 }
 
 /** A template not in the library, read from what its file would hold; the parser's sentences where it cannot be used. */
-export type TemplateValueRead = { template: StatblockTemplate; status: 'ok' | 'newer' } | { problems: readonly string[] };
+export type TemplateValueRead = { template: StatblockTemplate } | { problems: readonly string[] };
 
 /** Reads and mends a template's value as `readTemplateFile` reads a file's text. */
 export function readTemplateValue(value: unknown): TemplateValueRead {
   const result = parseTemplate(value);
-  if (result.template && (result.status === 'ok' || result.status === 'newer')) {
-    return { template: withHeader(migrateTemplate(result.template)), status: result.status };
-  }
+  if (result.template && result.status === 'ok') return { template: withHeader(migrateTemplate(result.template)) };
   return { problems: result.problems };
 }
 

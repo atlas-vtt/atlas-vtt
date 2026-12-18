@@ -13,8 +13,7 @@ export type SheetTemplate =
 /** What the sheet can draw with now. */
 export type ShownTemplate =
   | { status: 'loading' }
-  /** `newer`: made with a newer Atlas, so the template opens read-only (its values stay editable, as beside a note). */
-  | { status: 'drawn'; template: StatblockTemplate; name: string; newer: boolean }
+  | { status: 'drawn'; template: StatblockTemplate; name: string }
   /** The library, read to the end, holds no template of this id. */
   | { status: 'missing'; id: TemplateId }
   | { status: 'unreadable'; problems: readonly string[] };
@@ -31,9 +30,9 @@ export function useSheetTemplate(app: App, source: SheetTemplate): ShownTemplate
   if (source.kind === 'read') {
     const { read } = source;
     // A template no file holds yet has no name of its own: the card is marked with its id.
-    return 'problems' in read ? { status: 'unreadable', problems: read.problems } : { status: 'drawn', template: read.template, name: read.template.id, newer: read.status === 'newer' };
+    return 'problems' in read ? { status: 'unreadable', problems: read.problems } : { status: 'drawn', template: read.template, name: read.template.id };
   }
-  if (entry) return { status: 'drawn', template: entry.template, name: entry.name, newer: entry.status === 'newer' };
+  if (entry) return { status: 'drawn', template: entry.template, name: entry.name };
   if (library === null || library.loading) return { status: 'loading' };
   return { status: 'missing', id: source.id };
 }
