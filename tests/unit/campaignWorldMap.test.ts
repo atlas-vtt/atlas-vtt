@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { App } from 'obsidian';
 import { CampaignPlay } from '../../src/app/campaigns/campaignPlay';
@@ -100,6 +101,15 @@ describe('the world map players may be shown', () => {
     expect(await worldMap()).toBeNull();
   });
 
+  it('is the artwork again once its missing image is back in the vault, as a sync brings it', async () => {
+    const { app, play, worldMap, tree } = setup([campaign('two', 'cave')]);
+    play.play('two');
+    await app.fileManager.trashFile(app.vault.getAbstractFileByPath(CAVE_ART)!);
+    expect(await tree()).toBe('no-image');
+    await app.vault.create(CAVE_ART, 'IMG');
+    expect(await worldMap()).toBe(CAVE_ART);
+  });
+
   it('is none before the campaigns can be read', async () => {
     const { app } = createInMemoryApp();
     const play = CampaignPlay.forApp(app);
@@ -109,10 +119,10 @@ describe('the world map players may be shown', () => {
 });
 
 describe('a change of the world map', () => {
-  it('is told when another campaign or none is played, a campaign changes, or the asset index or a scene\'s artwork changes, until it is stopped', () => {
+  it('is told when another campaign or none is played, a campaign changes, or the asset index changes, until it is stopped', () => {
     const { app, play, campaigns } = setup([campaign('one', 'realm')]);
-    const events = new Map<string, () => void>();
-    vi.mocked(app.workspace.on).mockImplementation(((name: string, callback: () => void) => {
+    const events = new Map<string, (path?: string) => void>();
+    vi.mocked(app.workspace.on).mockImplementation(((name: string, callback: (path?: string) => void) => {
       events.set(name, callback);
       return { name };
     }) as never);
@@ -123,13 +133,14 @@ describe('a change of the world map', () => {
     play.stop();
     campaigns.update('one', (stored) => ({ ...stored, worldMap: 'cave' }));
     events.get('atlas-vtt:refresh-assets')?.();
-    events.get('atlas-vtt:scene-thumbnail-updated')?.();
-    expect(heard).toHaveBeenCalledTimes(5);
+    // The picture of a scene the world map was not read from changes nothing of it.
+    events.get('atlas-vtt:scene-thumbnail-updated')?.('atlas-vtt/collections/c/scenes/Elsewhere.atlasmap');
+    expect(heard).toHaveBeenCalledTimes(4);
 
     stop();
     play.play('one');
     campaigns.update('one', (stored) => ({ ...stored, worldMap: 'realm' }));
-    expect(heard).toHaveBeenCalledTimes(5);
+    expect(heard).toHaveBeenCalledTimes(4);
     expect(app.workspace.offref).toHaveBeenCalledTimes(2);
   });
 });

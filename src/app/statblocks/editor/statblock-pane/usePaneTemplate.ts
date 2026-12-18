@@ -7,10 +7,10 @@ import type { LibraryTemplate } from '../../model/resolvedTypes';
 import type { StatblockTemplate, TemplateId } from '../../model/templateTypes';
 import type { FieldRecord } from '../../values/fieldValues';
 
-/** How the pane draws a native statblock: its template, a newer Atlas' (read-only), or the auto template while it is missing. */
+/** How the pane draws a native statblock: its template, or the auto template while it is missing. */
 export type PaneTemplate =
   | { status: 'loading' }
-  | { status: 'ok' | 'newer'; entry: LibraryTemplate; template: StatblockTemplate; name: string }
+  | { status: 'ok'; entry: LibraryTemplate; template: StatblockTemplate; name: string }
   | { status: 'missing'; template: StatblockTemplate; name: string };
 
 /**
@@ -26,7 +26,7 @@ export function usePaneTemplate(app: App, templateId: TemplateId | null, record:
     [app, library, templateId],
   );
   const missingTemplate = useMemo(() => (entry ? null : autoTemplate(record)), [entry, record]);
-  if (entry) return { status: entry.status, entry, template: entry.template, name: entry.name };
+  if (entry) return { status: 'ok', entry, template: entry.template, name: entry.name };
   if (library === null || library.loading) return { status: 'loading' };
   return { status: 'missing', template: missingTemplate ?? autoTemplate(record), name: AUTO_TEMPLATE_ID };
 }

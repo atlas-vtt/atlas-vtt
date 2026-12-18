@@ -21,7 +21,6 @@ import { t } from '../../../../i18n';
 interface AbilitiesOptionsProps {
   block: TemplateBlock;
   session: EditorSession;
-  readOnly: boolean;
 }
 
 /** Runs an ability-tabs edit as one step; returns what it left to look at (the Tabs block, a new tab, the list left behind). */
@@ -33,7 +32,7 @@ function applyTabs(session: EditorSession, edit: (template: StatblockTemplate) =
 }
 
 /** A tab's name, typed in place; typing it is one undo step. */
-function TabName({ tab, session, readOnly, onRemove }: { tab: SectionBlock; session: EditorSession; readOnly: boolean; onRemove: () => void }): React.JSX.Element {
+function TabName({ tab, session, onRemove }: { tab: SectionBlock; session: EditorSession; onRemove: () => void }): React.JSX.Element {
   const text = useGestureText({
     value: tab.heading ?? '',
     session,
@@ -41,8 +40,8 @@ function TabName({ tab, session, readOnly, onRemove }: { tab: SectionBlock; sess
   });
   return (
     <div className="atlas-te-setting__inline">
-      <input {...text} type="text" className="atlas-te-input" aria-label={t('templateEditor.tabName')} disabled={readOnly} spellCheck={false} />
-      <ToolButton icon={X} label={tab.heading?.trim() ? t('templateEditor.removeNamed', { name: tab.heading.trim() }) : t('templateEditor.removeTab')} isActive={false} disabled={readOnly} onClick={onRemove} />
+      <input {...text} type="text" className="atlas-te-input" aria-label={t('templateEditor.tabName')} spellCheck={false} />
+      <ToolButton icon={X} label={tab.heading?.trim() ? t('templateEditor.removeNamed', { name: tab.heading.trim() }) : t('templateEditor.removeTab')} isActive={false} onClick={onRemove} />
     </div>
   );
 }
@@ -54,7 +53,7 @@ function TabName({ tab, session, readOnly, onRemove }: { tab: SectionBlock; sess
  * leaves a plain list. Every tab's list has the same parts: they are shown
  * as the first tab's list has them, and an edit of them is made to all.
  */
-export function AbilitiesOptions({ block, session, readOnly }: AbilitiesOptionsProps): React.JSX.Element | null {
+export function AbilitiesOptions({ block, session }: AbilitiesOptionsProps): React.JSX.Element | null {
   const { snapshot, select } = useTemplateEditor();
   const { template } = snapshot;
   // A list split into tabs is another tile, and so is the list the last tab leaves: the selection follows, and these Options with it.
@@ -74,13 +73,13 @@ export function AbilitiesOptions({ block, session, readOnly }: AbilitiesOptionsP
   return (
     <>
       {field
-        ? <EntryParts fields={fields} session={session} readOnly={readOnly} />
+        ? <EntryParts fields={fields} session={session} />
         : <SettingNote>{t('templateEditor.nameListFirst')}</SettingNote>}
       {block.type === 'entries' && (
         <Setting label={t('templateEditor.primitive.tabs')} wide>
           {() => (
             <div className="atlas-te-setting__list">
-              <Button type="button" variant="outline" size="sm" disabled={readOnly || !mayTab || !field}
+              <Button type="button" variant="outline" size="sm" disabled={!mayTab || !field}
                 onClick={() => editTabs((current) => splitAbilities(current, block.id))}>
                 {t('templateEditor.splitTabs')}
               </Button>
@@ -94,10 +93,10 @@ export function AbilitiesOptions({ block, session, readOnly }: AbilitiesOptionsP
           {() => (
             <div className="atlas-te-setting__list">
               {tabs.map((tab) => (
-                <TabName key={tab.id} tab={tab} session={session} readOnly={readOnly}
+                <TabName key={tab.id} tab={tab} session={session}
                   onRemove={() => editTabs((current) => removeAbilityTab(current, block.id, tab.id))} />
               ))}
-              <Button type="button" variant="ghost" size="sm" disabled={readOnly}
+              <Button type="button" variant="ghost" size="sm"
                 onClick={() => editTabs((current) => addAbilityTab(current, block.id))}>
                 <Plus aria-hidden="true" />
                 {t('templateEditor.addTab')}

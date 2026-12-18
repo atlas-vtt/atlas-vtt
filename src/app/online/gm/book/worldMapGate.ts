@@ -1,5 +1,7 @@
+import type { FogEdge } from '../../../fog/fogEdge';
 import type { MapStretch } from '../../../grid/mapStretch';
 import { gateSlot } from './gateSlot.ts';
+import type { WorldMapVeil } from './worldMapVeil.ts';
 
 /** A way from one map of the world map into another, where the GM's pin stands: a point of the scene's world. */
 export interface WorldMapEntrance {
@@ -54,12 +56,19 @@ export interface WorldMapLevel {
   readonly quests?: readonly WorldMapQuest[];
   /** Its readable pins that place no quest; none where it has none. */
   readonly signs?: readonly WorldMapSign[];
+  /** What players' view of it hides; none where it hides nothing. Its entrances, quests and signs stand where they stand, hidden or not. */
+  readonly veil?: WorldMapVeil;
 }
 
-/** The world map and every map its pins lead into, however deep: `root` is the key of the world map, `levels` hold it first and each map once. */
+/**
+ * The world map and every map its pins lead into, however deep: `root` is the key of the world map,
+ * `levels` hold it first and each map once. `fogEdge`: how the GM's fog edge looks (Atlas's setting),
+ * which every veiled map's fog is drawn with; none where it cannot be read.
+ */
 export interface WorldMapTree {
   readonly root: string;
   readonly levels: readonly WorldMapLevel[];
+  readonly fogEdge?: FogEdge;
 }
 
 /**

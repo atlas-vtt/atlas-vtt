@@ -7,7 +7,7 @@ import type { HandlePlacement } from './handleGeometry';
 import type { HoverStore, HoverTarget } from './hoverStore';
 import { measureHandle } from './measureHandle';
 
-/** ⋮⋮ drags and opens the menu; ⋯ only opens it; the lock says the template is from a newer Atlas (§3.2). */
+/** ⋮⋮ drags and opens the menu; ⋯ only opens it; the lock opens it on a part that never moves (§3.2). */
 export type HandleGlyph = 'grip' | 'menu' | 'lock';
 
 export interface GutterHandleProps {

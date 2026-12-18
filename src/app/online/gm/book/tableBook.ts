@@ -3,6 +3,7 @@ import type { GmMessage } from '../../protocol/index.ts';
 import { setLootRecipientSource } from '../../../loot/lootRecipients';
 import type { ArmedCards } from '../armedCards.ts';
 import { companionTimers } from '../companionTimers.ts';
+import { readFogPicture } from '../fogPictureFile.ts';
 import type { Ownership } from '../ownership.ts';
 import type { VaultImage } from '../TokenShare.ts';
 import type { BookScene } from './bookScene.ts';
@@ -79,6 +80,7 @@ export function tableBook(ports: TableBookPorts): TableBook {
       return file === null ? null : { mtime: file.stat.mtime, size: file.stat.size };
     },
     worldMap: () => gatedWorldMap(),
+    readFogPicture: (path) => readFogPicture(app, path),
     foundPins: () => ports.foundPins(),
     notice: (text) => showNotice(text),
     quests: async () => storedQuests.of(await gatedQuests()),

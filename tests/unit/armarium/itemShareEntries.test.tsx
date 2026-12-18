@@ -73,8 +73,8 @@ describe('an item\'s Armarium rows', () => {
 
 describe('the entry points of item shares', () => {
   it('offers a vault template\'s row Share and Export, and a built-in\'s neither', async () => {
-    const own = { template: { id: 'goblin-k2f9a1' }, name: 'Goblin', status: 'ok', builtIn: false, path: 'atlas-vtt/statblock-templates/Goblin.atlastemplate' } as unknown as LibraryTemplate;
-    const builtIn = { template: { id: 'builtin:generic-creature' }, name: 'Creature', status: 'ok', builtIn: true, path: null } as unknown as LibraryTemplate;
+    const own = { template: { id: 'goblin-k2f9a1' }, name: 'Goblin', builtIn: false, path: 'atlas-vtt/statblock-templates/Goblin.atlastemplate' } as unknown as LibraryTemplate;
+    const builtIn = { template: { id: 'builtin:generic-creature' }, name: 'Creature', builtIn: true, path: null } as unknown as LibraryTemplate;
     render(
       <TemplateList
         app={app}

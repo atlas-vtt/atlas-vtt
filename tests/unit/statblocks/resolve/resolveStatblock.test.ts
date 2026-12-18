@@ -70,13 +70,6 @@ describe('resolveStatblock: native notes', () => {
     expect(resolved?.template?.fields.map((field) => field.key)).toEqual(['name', 'hp']);
   });
 
-  it('reads a template of a newer Atlas as it is, marked newer', async () => {
-    addNote(current, WARDEN, NATIVE);
-    const newer = { ...MARSH_CREATURE, version: 2 };
-    const resolved = await resolve(WARDEN, { templates: lookupOf(libraryEntry(newer, 'Marsh creature', 'newer')) });
-    expect(resolved).toMatchObject({ template: newer, templateStatus: 'newer', lookName: 'Marsh creature', meanings: MARSH_MEANINGS });
-  });
-
   it('resolves native notes the same with Fantasy Statblocks missing', async () => {
     withoutFantasyStatblocks();
     addNote(current, WARDEN, NATIVE);

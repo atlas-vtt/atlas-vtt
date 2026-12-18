@@ -83,10 +83,6 @@ $header-control-radius: atlas-panel-inset-radius-value($surface-inset, calc(var(
     min-width: 0;
   }
 
-  .atlas-sb-pane-template__lock {
-    color: var(--text-faint);
-  }
-
   // ── Card ────────────────────────────────────────────────────────────────
   // Centred; a one-column template keeps the DM screen's widest feed.
   .atlas-sb-pane-card {

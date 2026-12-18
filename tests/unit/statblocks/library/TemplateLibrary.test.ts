@@ -61,9 +61,9 @@ describe('TemplateLibrary: reading', () => {
     expect(target.isLoading()).toBe(true);
     await loaded(target);
 
-    expect(target.get(MARSH_ID)).toEqual({ template: withHeader(MARSH_CREATURE), name: 'Marsh creature', status: 'ok', builtIn: false, path: MARSH_PATH });
+    expect(target.get(MARSH_ID)).toEqual({ template: withHeader(MARSH_CREATURE), name: 'Marsh creature', builtIn: false, path: MARSH_PATH });
     expect(target.get(SWAMP_ID)).toMatchObject({ name: 'Swamp beast', path: SWAMP_PATH });
-    expect(target.get(BUILT_IN.id)).toEqual({ template: BUILT_IN.template, name: 'Test creature', status: 'ok', builtIn: true, path: null });
+    expect(target.get(BUILT_IN.id)).toEqual({ template: BUILT_IN.template, name: 'Test creature', builtIn: true, path: null });
     expect(target.get('unknown-abc123')).toBeNull();
     expect(target.list().map((entry) => entry.name)).toEqual(['Test creature', 'Marsh creature', 'Swamp beast']);
     expect(target.getSnapshot()).toMatchObject({ loading: false, duplicates: new Map() });
@@ -97,12 +97,14 @@ describe('TemplateLibrary: reading', () => {
     expect(turns).toBeGreaterThan(3);
   });
 
-  it('reads a template of a newer Atlas read-only', async () => {
-    current.files.set(MARSH_PATH, marshText({ version: 2 }));
+  it('reads a template numbered higher, with a key it does not read, at this Atlas\' format, leaving its file as it is', async () => {
+    const text = marshText({ version: 2, initiative: 'dex' });
+    current.files.set(MARSH_PATH, text);
     const target = open();
     await loaded(target);
-    expect(target.get(MARSH_ID)).toMatchObject({ status: 'newer', template: { version: 2 } });
-    expect(target.fileAt(MARSH_PATH)?.status).toBe('newer');
+    expect(target.get(MARSH_ID)).toMatchObject({ template: { version: 1, initiative: 'dex' } });
+    expect(target.fileAt(MARSH_PATH)?.status).toBe('ok');
+    expect(current.files.get(MARSH_PATH)).toBe(text);
   });
 
   it('refuses a file that claims a built-in id, so disk never shadows a built-in', async () => {

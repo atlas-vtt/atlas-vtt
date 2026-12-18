@@ -1,9 +1,13 @@
+## Atlas Online
+
+- Players can turn their own tokens, so a token with a vision cone looks where they want: hold Shift and drag the token with the mouse, press Q or E, or use the two turn keys in the token's sheet on a phone or tablet and on the remote. The keys that step and turn a token go by their place on the keyboard, so they work on any layout, and each player can change them under More → Keys. While you have paused play, or while a token waits for its turn, it cannot be turned.
+
 ## Fixed
 
-- The players' Map section no longer shows maps they haven't explored: a world map, or a scene its pins lead into, stays hidden from them while it has fog, dynamic lighting or a roof.
+- A fogged world map, and every fogged place its pins lead into, shows in the players' Map section under its fog as at the table, and lit places as each player sees them there, instead of being left out or saying that no world map was chosen.
 - World map pins you renamed show their own name in the players' Map section.
 - Duplicating, or copying and pasting, a tile in the statblock template editor makes an independent copy with a field of its own, so editing the copy no longer changes the original.
-- A statblock template marked as made with a newer Atlas can no longer be shared or exported, on its own or inside a collection, and the message names it and says how to fix its file.
+- Statblock templates from the Armarium or another GM no longer open as "Made with a newer Atlas": you can edit them, their statblocks and players' sheets again, and sharing them works.
 - The drag distance on the player window and a TrueScale TV no longer grows and shrinks when the GM zooms.
 - Kept measurements and range rings on the player window and a TrueScale TV keep their size when the GM zooms, and their labels no longer overlap or flash oversized.
 - Holding H to see what the players see hides the pins they can't see, and shared pins come and go with the players' sight as tokens move.

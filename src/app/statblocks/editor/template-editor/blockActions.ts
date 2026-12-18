@@ -19,7 +19,7 @@ import { gridInsertTarget } from '../../model/templateGrid';
 import { blockName } from './blockNames';
 import { labelTargetIn } from './labelTargets';
 import { focusAfterDelete, inSiblingOrder, type BlockSelection } from './selection';
-import { applyEdit, applyTree, chainTree, outcomeOf, readOnlyMessage, refusalMessage, type EditOutcome } from './sessionEdit';
+import { applyEdit, applyTree, chainTree, NOTHING, outcomeOf, refusalMessage, type EditOutcome } from './sessionEdit';
 import type { EditorSession } from './sessionTypes';
 import { t } from '../../../i18n';
 
@@ -79,7 +79,7 @@ export function insertParts(
     return { template: { ...withFields(template, parts), layout: edit.layout }, result: { inserted: first.id } };
   });
   const snapshot = session.getSnapshot();
-  if (result === null) return { announce: readOnlyMessage(snapshot) ?? undefined };
+  if (result === null) return NOTHING;
   if ('refused' in result) return { announce: result.refused ? refusalMessage(result.refused) ?? undefined : undefined };
   const inserted = findBlock(snapshot.template.layout.blocks, result.inserted);
   const said = name ?? (inserted ? blockName(inserted.block, snapshot.template.fields) : t('templateEditor.aBlock'));
@@ -142,8 +142,7 @@ export function duplicateSelection(session: EditorSession, selection: BlockSelec
     }));
     return { template: tree.ok ? { ...withFields(template, own.added()), layout: tree.layout } : template, result: tree };
   });
-  const snapshot = session.getSnapshot();
-  return outcomeOf(edit, snapshot, () => ({ select: [...copies], announce: copies.length > 1 ? t('templateEditor.duplicatedBlocks', { count: copies.length }) : t('templateEditor.duplicated') }));
+  return outcomeOf(edit, () => ({ select: [...copies], announce: copies.length > 1 ? t('templateEditor.duplicatedBlocks', { count: copies.length }) : t('templateEditor.duplicated') }));
 }
 
 /** Delete: the selected tiles go (never a part of the header), focus moves to the next one, else the one before. */
@@ -160,7 +159,7 @@ export function deleteSelection(session: EditorSession, selection: BlockSelectio
     after.focus = focusAfterDelete(template, doomed);
     return chainTree(layout, doomed.map((id) => (current: TemplateLayout) => removeBlock(current, id)));
   });
-  return outcomeOf(edit, session.getSnapshot(), () => {
+  return outcomeOf(edit, () => {
     const what = names.length === 1 ? names[0] ?? t('templateEditor.theBlock') : t('templateEditor.blocks', { count: names.length });
     return { select: after.focus ? [after.focus] : [], announce: removedMessage(what), deleted: what };
   });
@@ -176,7 +175,7 @@ export function toggleHeaderPartHidden(session: EditorSession, blockId: string):
     const next = setHeaderPartHidden(template, part.id, hide);
     return { template: next, result: next !== template };
   });
-  if (changed === null) return { announce: readOnlyMessage(session.getSnapshot()) ?? undefined };
+  if (changed === null) return NOTHING;
   return {
     select: hide ? [] : [blockId],
     announce: hide ? t('templateEditor.partHidden', { name: part.label }) : t('templateEditor.partShown', { name: part.label }),

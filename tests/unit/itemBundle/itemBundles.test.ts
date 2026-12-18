@@ -145,10 +145,16 @@ describe('exporting an item', () => {
     await expect(exportItemBundle(vault.app, { kind: 'dice-set', id: 'gone' }, { uid: UID, version: 1 })).rejects.toThrow(/no longer in your vault/);
   });
 
-  it('refuses a template marked as made with a newer Atlas, names it and says which version to set back', async () => {
-    const vault = await creatorVault({ version: TEMPLATE_VERSION + 1 });
-    await expect(exportItemBundle(vault.app, TEMPLATE, { uid: UID, version: 1 }))
-      .rejects.toThrow(`The template "Marsh creature" is marked as made with a newer Atlas, so it is not shared. Update Atlas, or set "version" in its file back to ${TEMPLATE_VERSION}.`);
+  async function sharedTemplate(vault: InMemoryApp): Promise<Record<string, unknown>> {
+    const { default: JSZip } = await import('jszip');
+    const zip = await JSZip.loadAsync(await bundleOf(vault));
+    return JSON.parse(await zip.file(`files/${MARSH_PATH}`)!.async('string')) as Record<string, unknown>;
+  }
+
+  it('shares a template numbered above this Atlas\' format as this Atlas\' format, with a key it does not read, its file left as it is', async () => {
+    const vault = await creatorVault({ version: TEMPLATE_VERSION + 1, initiative: 'dex' });
+    expect(await sharedTemplate(vault)).toMatchObject({ id: MARSH, version: TEMPLATE_VERSION, initiative: 'dex' });
+    expect(json(vault, MARSH_PATH).version).toBe(TEMPLATE_VERSION + 1);
   });
 
   it('lists the vault\'s own items, never a built-in', async () => {

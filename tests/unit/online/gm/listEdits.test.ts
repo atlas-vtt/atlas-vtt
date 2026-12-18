@@ -175,7 +175,7 @@ describe('a player adding to or taking from a list value of their own statblock'
     if (!resolved) throw new Error('no resolved note');
     expect(checkListEdit({ ...note.inputs, sent: null }, add('tags', 'Fine'))).toBeNull();
     expect(checkListEdit({ ...note.inputs, sent: { ...note.inputs.sent!, editable: false } }, add('tags', 'Fine'))).toBeNull();
-    expect(checkListEdit({ ...note.inputs, resolved: { ...resolved, templateStatus: 'newer' } }, add('tags', 'Fine'))).toBeNull();
+    expect(checkListEdit({ ...note.inputs, resolved: { ...resolved, templateStatus: 'missing' } }, add('tags', 'Fine'))).toBeNull();
     expect(checkListEdit({ ...note.inputs, resolved: { ...resolved, template: { ...TEMPLATE, players: { ...TEMPLATE.players, tags: 'read' } } } }, add('tags', 'Fine'))).toBeNull();
     // An item of the other kind, a pair the list holds already (in any case), one it does not hold.
     expect(checkListEdit(note.inputs, add('tags', { label: 'x', value: 1 }))).toBeNull();

@@ -3,7 +3,6 @@ import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { App } from 'obsidian';
 import { TemplateLibrary } from '../../../../src/app/statblocks/library/TemplateLibrary';
-import { GENERIC_CREATURE } from '../../../../src/app/statblocks/presets/generic';
 import { NOTE_PATH, renderPane, type PaneHarness, type PaneOptions } from './paneKit';
 
 vi.mock('../../../../src/app/services/AssetService', async (importOriginal) => {
@@ -53,18 +52,6 @@ describe('the statblock pane\'s edge states', () => {
     expect(writer.patches()).toEqual([
       { op: 'set', path: ['atlas-template'], base: 'marsh-creature-k7m2qa', next: 'builtin:generic-creature' },
     ]);
-  });
-
-  it('keeps values editable with a template of a newer Atlas, and offers no Edit template', async () => {
-    vi.spyOn(TemplateLibrary.prototype, 'get').mockReturnValue({
-      template: GENERIC_CREATURE.template, name: 'Marsh creature', status: 'newer', builtIn: false, path: 'Templates/Marsh creature.atlastemplate',
-    });
-    const { result } = await pane({ frontmatter: { ...NATIVE, 'atlas-template': 'marsh-creature-k7m2qa' }, actions: { showProperties: vi.fn(), changeCollection: vi.fn(), editTemplate: vi.fn() } });
-    expect(screen.getByText('Update Atlas to edit this template')).toBeTruthy();
-    expect(editableBlocks(result.container)).toBeGreaterThan(0);
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Statblock options' }), { key: 'Enter' });
-    expect(await screen.findByRole('menuitem', { name: 'Change template…' })).toBeTruthy();
-    expect(screen.queryByRole('menuitem', { name: 'Edit template' })).toBeNull();
   });
 
   it('says so when the note no longer names an Atlas template, and offers nothing to edit', async () => {

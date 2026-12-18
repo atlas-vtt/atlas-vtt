@@ -22,7 +22,7 @@ export class FakeSession implements EditorSession {
 
   constructor(
     template: StatblockTemplate,
-    options: Partial<Pick<SessionSnapshot, 'readOnly' | 'readOnlyReason' | 'name' | 'path' | 'builtIn' | 'unsaved' | 'draftBody' | 'saveState' | 'saveProblem' | 'conflict'>> = {},
+    options: Partial<Pick<SessionSnapshot, 'name' | 'path' | 'builtIn' | 'unsaved' | 'draftBody' | 'saveState' | 'saveProblem' | 'conflict'>> = {},
   ) {
     this.saved = template;
     this.snapshot = {
@@ -34,8 +34,6 @@ export class FakeSession implements EditorSession {
       draftBody: options.draftBody ?? '',
       dirty: options.unsaved ?? false,
       template,
-      readOnly: options.readOnly ?? false,
-      readOnlyReason: options.readOnlyReason ?? null,
       saveState: options.saveState ?? 'saved',
       saveProblem: options.saveProblem ?? null,
       conflict: options.conflict ?? null,
@@ -61,7 +59,6 @@ export class FakeSession implements EditorSession {
   };
 
   apply(edit: (template: StatblockTemplate) => StatblockTemplate): void {
-    if (this.snapshot.readOnly) return;
     const next = edit(this.snapshot.template);
     if (next === this.snapshot.template) return;
     if (this.gestureDepth === 0) {
@@ -115,7 +112,7 @@ export class FakeSession implements EditorSession {
 
   /** As the session: only a template without a file holds its text in the draft. */
   setDraftBody(text: string): void {
-    if (this.snapshot.readOnly || this.snapshot.path !== null) return;
+    if (this.snapshot.path !== null) return;
     this.patch({ draftBody: text, dirty: true });
   }
 

@@ -80,7 +80,7 @@ describe('importFsLayout', () => {
 describe('findImportedTemplate', () => {
   const entry = (id: string, importedFrom: StatblockTemplate['importedFrom'], builtIn = false): LibraryTemplate => ({
     template: { format: 'atlas-statblock-template', version: 1, id, fields: [], layout: { maxColumns: 2, blocks: [] }, ...(importedFrom && { importedFrom }) },
-    name: id, status: 'ok', builtIn, path: builtIn ? null : `${id}.atlastemplate`,
+    name: id, builtIn, path: builtIn ? null : `${id}.atlastemplate`,
   });
 
   it('prefers the layout id over the name, and never matches built-ins or empty names', () => {

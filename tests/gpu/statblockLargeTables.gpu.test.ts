@@ -58,7 +58,7 @@ async function pane(): Promise<HTMLElement> {
   const container = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'atlas-vtt-plugin atlas-test-pane' }));
   container.style.width = '900px';
   vi.spyOn(TemplateLibrary.prototype, 'get').mockReturnValue({
-    template: TEMPLATE, name: 'Large tables', status: 'ok', builtIn: false, path: 'Templates/Large tables.atlastemplate',
+    template: TEMPLATE, name: 'Large tables', builtIn: false, path: 'Templates/Large tables.atlastemplate',
   });
   const harness = await renderPane({ frontmatter: { statblock: true, 'atlas-template': TEMPLATE.id, name: 'Dragon hoard' }, container });
   apps.push(harness.app);

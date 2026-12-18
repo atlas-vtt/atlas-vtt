@@ -47,7 +47,7 @@ afterEach(() => {
 
 async function pane(values: Record<string, unknown>, template = templateWith()): Promise<PaneHarness> {
   vi.spyOn(TemplateLibrary.prototype, 'get').mockReturnValue({
-    template, name: 'Scores', status: 'ok', builtIn: false, path: 'Templates/Scores.atlastemplate',
+    template, name: 'Scores', builtIn: false, path: 'Templates/Scores.atlastemplate',
   });
   const harness = await renderPane({ frontmatter: { statblock: true, 'atlas-template': template.id, name: 'Marsh Warden', ...values } });
   apps.push(harness.app);

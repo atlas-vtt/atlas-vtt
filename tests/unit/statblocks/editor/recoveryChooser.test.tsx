@@ -89,7 +89,7 @@ afterEach(() => {
 });
 
 async function openChooser(): Promise<{ harness: PaneHarness; dialog: HTMLElement }> {
-  vi.spyOn(TemplateLibrary.prototype, 'get').mockReturnValue({ template: { ...TEMPLATE, recovery: [DOWNTIME, LONG] }, name: 'PC', status: 'ok', builtIn: false, path: 'Templates/PC.atlastemplate' });
+  vi.spyOn(TemplateLibrary.prototype, 'get').mockReturnValue({ template: { ...TEMPLATE, recovery: [DOWNTIME, LONG] }, name: 'PC', builtIn: false, path: 'Templates/PC.atlastemplate' });
   const harness = await renderPane({ frontmatter: { statblock: true, 'atlas-template': TEMPLATE.id, name: 'Mira' } });
   apps.push(harness.app);
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Downtime' })); });

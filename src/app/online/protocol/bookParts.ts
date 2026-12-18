@@ -1,6 +1,7 @@
 import { isSide, parseAsset, type AssetRef } from './asset.ts';
 import { isMapId, parseMapSigns, parseNestedMaps, rootEntrances, type BookNestedMap, type MapEntrance, type MapSign } from './bookLevels.ts';
 import { MAX_BOOK_QUESTS, parseBookQuest, type BookQuest } from './bookMap.ts';
+import { veilField, type BookMapVeil } from './bookVeil.ts';
 import { isRecord } from './shape.ts';
 
 /**
@@ -17,6 +18,8 @@ export interface BookWorldMap {
   readonly entrances?: readonly MapEntrance[];
   readonly maps?: readonly BookNestedMap[];
   readonly signs?: readonly MapSign[];
+  /** What hides part of it from players (`BookMapVeil`), which only a page that draws it is sent. */
+  readonly veil?: BookMapVeil;
 }
 
 /**
@@ -30,15 +33,18 @@ export type BookPartMessage =
 /**
  * A page tells the GM that it reads its book in parts, on every reach of the GM. `tiles`: it draws the
  * world map and the maps it leads into from their tile pyramids (`AssetRef.tiles`), as the table's
- * map; a GM that knows the word hands it those, any other page each map as one image.
+ * map; a GM that knows the word hands it those, any other page each map as one image. `fog`: it draws
+ * a map's veil over it (`BookMapVeil`); a GM that knows the word hands it the maps whose players' view
+ * hides anything with their veils, and no such map to any other page.
  */
 export interface PlayerBookParts {
   readonly t: 'book-parts';
   readonly tiles?: true;
+  readonly fog?: true;
 }
 
 /** A page's word that it reads its book in parts, as the GM reads it. */
-export const parseBookParts = (value: Record<string, unknown>): PlayerBookParts => ({ t: 'book-parts', ...(value.tiles === true && { tiles: true }) });
+export const parseBookParts = (value: Record<string, unknown>): PlayerBookParts => ({ t: 'book-parts', ...(value.tiles === true && { tiles: true }), ...(value.fog === true && { fog: true }) });
 
 /**
  * A page tells the GM whether its book covers the map now (sent when that changes, and on every
@@ -57,7 +63,10 @@ export const parseBookCover = (value: Record<string, unknown>): PlayerBookCover 
 
 export const isBookPartType = (t: unknown): t is BookPartMessage['t'] => t === 'book-map' || t === 'book-quests';
 
-/** A world map as sent: null for none, undefined when it is malformed. */
+/**
+ * A world map as sent: null for none, undefined when it is malformed. One whose veil is malformed is
+ * none: drawn without it, it would show what the veil hides.
+ */
 export function parseWorldMap(value: unknown): BookWorldMap | null | undefined {
   if (value === null) return null;
   if (!isRecord(value) || !isSide(value.width) || !isSide(value.height)) return undefined;
@@ -66,8 +75,13 @@ export function parseWorldMap(value: unknown): BookWorldMap | null | undefined {
   const maps = parseNestedMaps(value.maps, id);
   const entrances = maps === null ? null : rootEntrances(value.entrances, maps);
   const signs = parseMapSigns(value.signs);
+  const veil = veilField(value.veil);
   if (image === null || maps === null || entrances === null || signs === null) return undefined;
-  return { image, width: value.width, height: value.height, ...(id !== undefined && { id }), ...(entrances.length > 0 && { entrances }), ...(maps.length > 0 && { maps }), ...(signs.length > 0 && { signs }) };
+  if (veil === null) return null;
+  return {
+    image, width: value.width, height: value.height, ...(id !== undefined && { id }), ...(entrances.length > 0 && { entrances }), ...(maps.length > 0 && { maps }),
+    ...(signs.length > 0 && { signs }), ...(veil !== undefined && { veil }),
+  };
 }
 
 /**

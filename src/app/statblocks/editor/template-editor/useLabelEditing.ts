@@ -6,7 +6,7 @@ import type { LabelEditing } from './ChromeLayer';
 import { commitLabel } from './labelCommit';
 import { labelTargetIn, labelTargetOf, metricLabelParts, type LabelPart } from './labelTargets';
 import type { BlockSelection } from './selection';
-import { applyEdit, readOnlyMessage } from './sessionEdit';
+import { applyEdit } from './sessionEdit';
 import type { EditorSession, SessionSnapshot } from './sessionTypes';
 import type { CollectionFieldKeys } from './useCollectionFieldKeys';
 import { t } from '../../../i18n';
@@ -89,14 +89,7 @@ export function useLabelEditing(input: LabelEditingInput): LabelEditingState {
 
   const editLabel = useCallback((id: string, part?: LabelPart): void => {
     // The session's own snapshot: a block inserted a moment ago is in it before the editor renders again.
-    const { session, announce } = latest.current;
-    const snapshot = session.getSnapshot();
-    const locked = readOnlyMessage(snapshot);
-    if (locked) {
-      announce(locked);
-      return;
-    }
-    openAt(id, snapshot.template, part);
+    openAt(id, latest.current.session.getSnapshot().template, part);
   }, [openAt]);
 
   const commit = useCallback((id: string, text: string, part: LabelPart | undefined): void => {

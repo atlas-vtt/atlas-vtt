@@ -24,10 +24,6 @@ export function TemplateMissingBar({ templateId, onChoose }: { templateId: strin
   return <PaneBar text={<>{before}<code>{templateId}</code>{after}</>} action={t('statblockEditor.chooseTemplate')} onAction={onChoose} />;
 }
 
-export function NewerTemplateBar(): React.JSX.Element {
-  return <PaneBar text={t('statblockEditor.updateToEdit')} />;
-}
-
 export function NoteDeletedBar(): React.JSX.Element {
   return <PaneBar text={t('statblockEditor.noteDeleted')} />;
 }

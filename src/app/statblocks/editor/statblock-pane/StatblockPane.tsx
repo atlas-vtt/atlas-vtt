@@ -10,7 +10,7 @@ import { MorePropertiesTray } from './MorePropertiesTray';
 import { PaneCanvas } from './PaneCanvas';
 import { PaneDiceRolls } from './PaneDiceRolls';
 import { PaneHandles } from './PaneHandles';
-import { NewerTemplateBar, NoteDeletedBar, NotNativeState, TemplateMissingBar, UnreadableState, WriteProblemBar } from './PaneStates';
+import { NoteDeletedBar, NotNativeState, TemplateMissingBar, UnreadableState, WriteProblemBar } from './PaneStates';
 import type { StatblockPaneProps } from './paneTypes';
 import type { ValueWriter } from '../paneServices';
 import { StatblockCardMenu } from './StatblockCardMenu';
@@ -77,7 +77,7 @@ export function StatblockPane(props: StatblockPaneProps): React.JSX.Element {
     note,
     paneTemplate,
     // A built-in opens too: the editor saves its changes as a new template, which this note then uses.
-    editTemplate: editTemplate && templateId && paneTemplate.status !== 'newer' ? () => editTemplate(templateId, collectionId, notePath) : undefined,
+    editTemplate: editTemplate && templateId ? () => editTemplate(templateId, collectionId, notePath) : undefined,
     changeTemplate: () => setChoosing(true),
     duplicateTemplate: entry && editTemplate ? duplicate : undefined,
     showProperties: !props.propertiesShown ? actions.showProperties : undefined,
@@ -95,7 +95,6 @@ export function StatblockPane(props: StatblockPaneProps): React.JSX.Element {
       <>
         {note.kind === 'deleted' && <NoteDeletedBar />}
         {paneTemplate.status === 'missing' && note.templateId && <TemplateMissingBar templateId={note.templateId} onChoose={() => setChoosing(true)} />}
-        {paneTemplate.status === 'newer' && <NewerTemplateBar />}
         {writeProblem && <WriteProblemBar problem={writeProblem} />}
       </>
     );

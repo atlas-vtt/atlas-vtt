@@ -32,7 +32,6 @@ export interface CanvasProps {
   record: FieldRecord;
   sourcePath?: string | undefined;
   selection: BlockSelection;
-  editable: boolean;
   label: LabelEditing | null;
   washId: string | null;
   onWashed: () => void;
@@ -70,7 +69,7 @@ export function Canvas(props: CanvasProps): React.JSX.Element {
   const isEmpty = template.layout.blocks.length === 0 && props.empty !== undefined;
   const primary = primaryOf(selection);
   // Only a block's handle drags it (§7.1); Space on a focused block picks it up for the arrow keys.
-  const drag = useCanvasKeyDrag(stageRef, props.editable);
+  const drag = useCanvasKeyDrag(stageRef);
 
   const focusTarget = (): HTMLElement | null => {
     const stage = stageRef.current;
@@ -172,7 +171,6 @@ export function Canvas(props: CanvasProps): React.JSX.Element {
         stageRef={stageRef}
         template={template}
         selection={selection}
-        editable={props.editable}
         label={props.label}
         washId={washId}
         onWashed={props.onWashed}

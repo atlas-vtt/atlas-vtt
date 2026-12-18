@@ -69,7 +69,7 @@ export function useBlockNaming({ session, template, commit, select }: BlockNamin
 
   const askName = useCallback((id: string, placement?: Placement, before?: BeforePlacement): void => {
     const snapshot = session.getSnapshot();
-    const target = snapshot.readOnly ? null : labelTargetIn(snapshot.template, id);
+    const target = labelTargetIn(snapshot.template, id);
     if (target?.kind === 'new-field') setAsked({ id, part: target.part, placement, before });
     else placement?.keep();
   }, [session]);
