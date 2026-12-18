@@ -12,6 +12,14 @@ export interface BookStatus {
   readonly progress: number | null;
 }
 
+/** A box on screen, in CSS pixels of the window from its top left corner. */
+export interface BookRect {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
 /** A row a book provider adds to a book's menu in the asset manager. */
 export interface BookMenuItem {
   readonly title: string;
@@ -27,8 +35,12 @@ export interface BookMenuItem {
 export interface BookProvider {
   /** The plugin's id; books it hands in are recorded as its own. */
   readonly id: string;
-  /** Opens the book; the asset manager closes first. */
-  open(bookId: string): void;
+  /**
+   * Opens the book; the asset manager closes first. `from` is where the book's cover stood on the Books tab as the
+   * asset manager began to close, for a provider that shows the book coming from there. A book opened elsewhere than
+   * from its card is opened without it, and a provider may ignore it.
+   */
+  open(bookId: string, from?: BookRect): void;
   /** Opens the book at a link's place: `subpath` is the link's part after `#`, such as `page=12&rect=72,500,300,540`. */
   openAt?(bookId: string, subpath: string): void;
   /** Lets the user choose a PDF to add to the collection (the Books tab's Create and empty state). */
