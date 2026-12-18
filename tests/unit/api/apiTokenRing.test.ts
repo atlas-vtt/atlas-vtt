@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import tokenRingImageUrl from '../../../src/app/assets/token-ring.webp';
 import { createAtlasApi } from '../../../src/app/api/atlasApi';
 import { tokenCropPlacement } from '../../../src/app/packages/components/asset-manager/token-creator/cropMath';
 import { frameImageRect } from '../../../src/app/imageProcessing/imageLayout';
@@ -26,4 +27,9 @@ it('is the ring image\'s opening once the picture is a token\'s art on a 70 px g
   expect(picture.top + toWorld(ring.opening.y) - art / 2).toBeCloseTo(TOKEN_RING_OPENING.y * ringRadius, 9);
   expect(toWorld(ring.opening.radius)).toBeCloseTo(TOKEN_RING_OPENING.radius * ringRadius, 9);
   expect(toWorld(ring.outer.radius)).toBeCloseTo(ringRadius, 9);
+});
+
+it('hands on the picture the map draws the ring from', () => {
+  expect(ring.picture).toBe(tokenRingImageUrl);
+  expect(ring.picture.length).toBeGreaterThan(0);
 });
