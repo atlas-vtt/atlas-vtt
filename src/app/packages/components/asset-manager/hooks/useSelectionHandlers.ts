@@ -8,6 +8,7 @@ import { FRESH_SORTS, resolveSortOption, sortGroupOf, sortOptionsFor } from '../
 import { isTextEntryTarget } from '../../../../keyboard/textEntry';
 import { movedFolderPathOf, type PathMove } from '../../../../services/renamedPaths';
 import { useStableCallback } from '../../../../react/hooks/useStableCallback';
+import { isAddingCardId } from '../utils/bookCards';
 
 /** IDs currently rendered, in display order, so Shift-click can span them. */
 export interface VisibleIds {
@@ -88,6 +89,7 @@ export function useSelectionHandlers(
   const folderAnchor = useRef<string | null>(null);
 
   const handleAssetSelect = (assetId: string, event?: SelectionEvent, toggle = false): void => {
+    if (isAddingCardId(assetId)) return;
     const next = applyClickSelection({
       selected: selectedAssetIds,
       orderedIds: visibleIds.current.assets,

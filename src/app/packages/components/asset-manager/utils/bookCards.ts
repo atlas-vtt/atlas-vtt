@@ -1,8 +1,8 @@
 import { TFile, type App } from 'obsidian';
-import type { BookProvider, BookStatus } from '../../../../api/apiTypes';
+import type { BookProvider, BookStatus, PendingBook } from '../../../../api/apiTypes';
 import { bookProvider } from '../../../../books/bookProvider';
 import { bookName, type BookAsset as StoredBook } from '../../../../books/bookTypes';
-import type { BookAsset } from '../types';
+import type { AnyAsset, BookAsset } from '../types';
 import { DEFAULT_COVER, heightShare, type CoverShape } from './coverFormats';
 
 /**
@@ -57,5 +57,44 @@ export function bookCard(app: App, book: StoredBook, status: BookStatus | null, 
     status,
     cover: place.cover,
     shelf: place.shelf,
+  };
+}
+
+const ADDING = 'adding:';
+
+/** The id, and the cell key, of the card of a book its provider is adding. */
+export function addingCardId(key: string): string {
+  return `${ADDING}${key}`;
+}
+
+/** A card of a book being added: no book of the library, so it is never selected, opened or acted on. */
+export function isAddingCard(asset: AnyAsset): boolean {
+  return asset.type === 'books' && asset.adding !== undefined;
+}
+
+/** Whether `id` names the card of a book being added. */
+export function isAddingCardId(id: string): boolean {
+  return id.startsWith(ADDING);
+}
+
+/**
+ * A book its provider is adding (`PendingBook`), as a card with no cover. It counts as newer than every book, the
+ * later listed the newer, so the book that arrives as the newest of the library lands where its card stood in either
+ * order: after the adds still waiting, newest first, and before them, oldest first.
+ */
+export function addingCard(pending: PendingBook, index: number, count: number, place: BookPlace = UNREAD): BookAsset {
+  const id = addingCardId(pending.key);
+  return {
+    id,
+    name: pending.name,
+    type: 'books',
+    thumbnailUrl: '',
+    tags: [],
+    folderId: null,
+    modifiedAt: Number.MAX_SAFE_INTEGER - (count - index),
+    status: null,
+    cover: place.cover,
+    shelf: place.shelf,
+    adding: { progress: pending.progress },
   };
 }

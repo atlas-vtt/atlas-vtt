@@ -18,7 +18,7 @@ import { anchorAtElement, anchorAtPointer, anchorUnder } from '../utils/menuAnch
 import { cardActionHint } from '../utils/cardMainAction';
 import { CardMoreButton } from './CardMoreButton';
 import { SceneMarkers, sceneCardName, useSceneMarks } from './SceneMarkers';
-import { BookPlaceholder, BookProgress, bookCardStyle } from './BookCover';
+import { BookMarks, BookPlaceholder, bookCardStyle, bookStatusLine } from './BookCover';
 import { isCut } from '../../../../react/components/dm-screen/sound/CutTooltip';
 import { t } from '../../../../i18n';
 import { useCoarsePointer } from '../../../../platform/useCoarsePointer';
@@ -96,7 +96,7 @@ function cardStatus(asset: AnyAsset, spawnCount: number, statblockMissing: boole
   if (asset.type === 'encounters') parts.push(t('assetGrid.tokenCount', { count: asset.tokens.length }));
   if (statblockMissing) parts.push(t('assetGrid.statblockMissing'));
   if (asset.type === 'maps' && asset.animated) parts.push(t('am.card.animated'));
-  if (asset.type === 'books' && asset.status?.line) parts.push(asset.status.line);
+  if (asset.type === 'books' && bookStatusLine(asset)) parts.push(bookStatusLine(asset));
   if (spawnCount > 1) parts.push(t('am.card.spawn', { count: spawnCount }));
   return parts.join(', ');
 }
@@ -220,7 +220,7 @@ export const AssetCard = memo(function AssetCard({
           >
             <div className="atlas-asset-card-thumb" aria-hidden="true">
               <Artwork asset={asset} />
-              {asset.type === 'books' && <BookProgress book={asset} />}
+              {asset.type === 'books' && <BookMarks book={asset} />}
 
               {!pick && (
                 <span className="atlas-asset-card-checkbox" onClick={(event) => { event.stopPropagation(); onSelect(asset.id, event, true); }}>
@@ -278,7 +278,7 @@ export const AssetCard = memo(function AssetCard({
         </TooltipTrigger>
         <TooltipContent className="atlas-asset-card-tooltip" side="top" sideOffset={10}>
           {(nameCut || coverOnly) && <span className="atlas-asset-card-tooltip__name">{asset.name}</span>}
-          {asset.type === 'books' && asset.status?.line && <span className="atlas-asset-card-tooltip__status">{asset.status.line}</span>}
+          {asset.type === 'books' && bookStatusLine(asset) && <span className="atlas-asset-card-tooltip__status">{bookStatusLine(asset)}</span>}
           <span className="tooltip-inner">
             <span className="atlas-asset-card-tooltip__hint">{pick ? t('am.pick.choose') : cardActionHint(asset.type)}</span>
             <kbd className="tooltip-kbd">Enter</kbd>

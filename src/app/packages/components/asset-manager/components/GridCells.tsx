@@ -5,6 +5,11 @@ import { cellVariants, enterTransition, hiddenCell, moveTransition, shownCell } 
 
 export const CELL_CLASS = 'atlas-asset-grid-cell';
 
+/** The key a card's cell keeps: its own id, or that of the card whose place it took (`Asset.cellKey`). */
+export function cellKeyOf(asset: AnyAsset): string {
+  return asset.cellKey ?? asset.id;
+}
+
 /** What the grid tells a card about its place: the one tab stop, and where it stands in the whole list. */
 export interface CardSlot {
   tabbable: boolean;
@@ -32,7 +37,7 @@ interface GridCellsProps {
   pitchX: number;
   /** The list itself changed (filter, sort, new assets), not only the rows in view: new cards fade in, the rest glide. */
   listChanged: boolean;
-  /** The ids of the cards that were on screen before this list, which do not fade in again. */
+  /** The cell keys of the cards that were on screen before this list, which do not fade in again. */
   shownIds: React.RefObject<ReadonlySet<string>>;
   /** The first row in view, from which new cards are staggered. */
   firstVisibleRow: number;
@@ -52,10 +57,11 @@ export const GridCells = memo(function GridCells({
       {placed.map(({ asset, column, row, y }) => {
         const slot: CardSlot = { tabbable: asset.id === tabbableId, position: row * columns + column + 1, setSize };
         const x = column * pitchX;
-        const entering = listChanged && !shownIds.current.has(asset.id);
+        const cell = cellKeyOf(asset);
+        const entering = listChanged && !shownIds.current.has(cell);
         return (
           <motion.div
-            key={asset.id}
+            key={cell}
             className={CELL_CLASS}
             style={{ width: cardWidth }}
             initial={entering ? hiddenCell(x, y, still) : false}

@@ -2,19 +2,35 @@ import React from 'react';
 import type { BookAsset } from '../types';
 import { ProgressBar } from '../../primitives/ProgressBar';
 import { heightShare } from '../utils/coverFormats';
+import { t } from '../../../../i18n';
 
 /** Steps the bar counts a reading's share in. */
 const STEPS = 100;
 
+/** How far a book's reading or add has come as a thin bar along the cover's foot; nothing where there is no share. */
+export function BookProgress({ name, progress }: { name: string; progress: number | null }): React.JSX.Element | null {
+  if (progress === null) return null;
+  return <ProgressBar className="atlas-asset-book-progress" value={Math.round(progress * STEPS)} max={STEPS} label={name} />;
+}
+
 /**
  * A book card is its cover alone: what its provider says of it is in the card's tooltip and description
- * (`AssetCard`), and a reading that runs is a thin bar along the cover's foot. Inside the art well, hidden from
- * assistive tech.
+ * (`AssetCard`, `bookStatusLine`); on the cover, a reading that runs is a thin bar along its foot, and a book not
+ * opened since it was added a quiet word in its top corner. Inside the art well, hidden from assistive tech.
  */
-export function BookProgress({ book }: { book: BookAsset }): React.JSX.Element | null {
-  const progress = book.status?.progress ?? null;
-  if (progress === null) return null;
-  return <ProgressBar className="atlas-asset-book-progress" value={Math.round(progress * STEPS)} max={STEPS} label={book.name} />;
+export function BookMarks({ book }: { book: BookAsset }): React.JSX.Element {
+  return (
+    <>
+      <BookProgress name={book.name} progress={book.status?.progress ?? null} />
+      {/* Drawn from the attribute, so the option's visible text stays its name, as the map's kind is. */}
+      {book.status?.unopened && <span className="atlas-asset-book-new" data-label={t('am.card.newBook')} />}
+    </>
+  );
+}
+
+/** What a book card's tooltip and description say under its name: that it is new, and its provider's line. */
+export function bookStatusLine(book: BookAsset): string {
+  return [book.status?.unopened ? t('am.card.newBook') : '', book.status?.line ?? ''].filter(Boolean).join(' · ');
 }
 
 /**

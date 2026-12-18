@@ -55,3 +55,49 @@
 .atlas-asset-book-placeholder__name {
   @include atlas-line-clamp(6);
 }
+
+// A book not opened since it was added: a quiet word in the cover's top end, on the panel's own surface so it reads on
+// a light cover and a dark one alike, as the map's kind does. It stands $surface-inset inside the cover's corner with
+// $control-inset-radius: concentric with it.
+.atlas-asset-card-thumb .atlas-asset-book-new {
+  position: absolute;
+  top: $surface-inset;
+  right: $surface-inset;
+  z-index: 2;
+  height: 18px;
+  padding: 0 $spacing-s;
+  display: flex;
+  align-items: center;
+  border-radius: $control-inset-radius;
+  background: var(--background-primary);
+  box-shadow: 0 0 0 $border-width-s var(--background-modifier-border);
+  color: var(--text-muted);
+  font-size: $font-ui-smaller;
+  font-weight: $font-weight-medium;
+  line-height: 1;
+  pointer-events: none;
+
+  &::before {
+    content: attr(data-label);
+  }
+}
+
+// A book being added (`AddingBookCard`): the pending look of a card whose art is being made, its name over it, and
+// nothing that answers the pointer.
+.atlas-asset-card--adding {
+  cursor: default;
+
+  @media (hover: hover) {
+    &:hover {
+      background: none;
+    }
+  }
+
+  &:active {
+    background: none;
+  }
+
+  &:active .atlas-asset-card-thumb {
+    transform: none;
+  }
+}

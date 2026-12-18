@@ -3,7 +3,7 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { useReducedMotion } from 'framer-motion';
 import type { AnyAsset, SelectionEvent } from '../types';
 import { cardMinWidth, useGridMetrics } from './useGridMetrics';
-import { CELL_CLASS, GridCells, type CardSlot, type PlacedAsset } from './GridCells';
+import { CELL_CLASS, GridCells, cellKeyOf, type CardSlot, type PlacedAsset } from './GridCells';
 import { cardMask, measureCard, sameCardLayout, unmountedRegions, type CardLayout } from './gridSkeleton';
 import { useGridKeyboard } from '../hooks/useGridKeyboard';
 import type { GridReveal } from '../hooks/useRevealMoved';
@@ -134,7 +134,7 @@ export function VirtualAssetGrid({
   }, [cardsMounted, firstRow, lastRow, assets, columns, rowPitch]);
 
   useEffect(() => {
-    shownIds.current = new Set(visibleAssets.map(({ asset }) => asset.id));
+    shownIds.current = new Set(visibleAssets.map(({ asset }) => cellKeyOf(asset)));
     // A list is settled once it has been on screen; the first render has no scroll element yet.
     if (visibleAssets.length > 0 || assets.length === 0) settledListKey.current = listKey;
   });

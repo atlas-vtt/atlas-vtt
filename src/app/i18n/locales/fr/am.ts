@@ -190,6 +190,8 @@ export const am: Translation = {
   'am.card.statblockMissing': 'Note de la fiche introuvable – cliquez pour en lier une autre',
   'am.card.animated': 'Carte animée',
   'am.card.mapKind': 'Carte',
+  'am.card.newBook': 'Nouveau',
+  'am.card.addingBook': 'Ajout en cours',
   'am.pick.choose': 'Choisir',
   'am.card.processing': 'Traitement',
   'am.card.processingProgress': 'Traitement · {percent} %',

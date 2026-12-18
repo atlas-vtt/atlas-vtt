@@ -298,6 +298,8 @@ export const am = {
   "am.card.statblockMissing": "Nota dello statblock non trovata: fai clic per collegarne un’altra",
   "am.card.animated": "Mappa animata",
   "am.card.mapKind": "Mappa",
+  "am.card.newBook": "Nuovo",
+  "am.card.addingBook": "Aggiunta in corso",
   "am.card.processing": "Elaborazione",
   "am.card.processingProgress": "Elaborazione · {percent}%",
   "am.card.more": "Altre azioni",

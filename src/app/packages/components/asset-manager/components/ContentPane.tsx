@@ -7,6 +7,7 @@ import type {
 } from '../types';
 import { getTabDisplayName } from '../types';
 import { AssetCard } from './AssetCard';
+import { AddingBookCard } from './AddingBookCard';
 import { FolderGridItem } from './FolderGridItem';
 import { SectionHeader } from './SectionHeader';
 import { SelectionInfo } from './SelectionInfo';
@@ -121,7 +122,7 @@ export function ContentPane(props: ContentPaneProps): React.JSX.Element {
     [draggedItems],
   );
 
-  const renderCard = useCallback((asset: AnyAsset, slot: CardSlot): React.ReactNode => (
+  const renderCard = useCallback((asset: AnyAsset, slot: CardSlot): React.ReactNode => (asset.type === 'books' && asset.adding ? <AddingBookCard key={asset.id} asset={asset} {...slot} /> : (
     <AssetCard
       key={asset.id}
       asset={asset}
@@ -132,7 +133,7 @@ export function ContentPane(props: ContentPaneProps): React.JSX.Element {
       statblockMissing={asset.type === 'tokens' && missingStatblocks.has(asset.statblockPath ?? '')}
       {...cardHandlers}
     />
-  ), [selectedIds, draggingIds, spawnCounts, missingStatblocks, cardHandlers]);
+  )), [selectedIds, draggingIds, spawnCounts, missingStatblocks, cardHandlers]);
 
   const clearIfBackground = (e: React.MouseEvent): void => {
     if (e.target === e.currentTarget) onClearSelection();

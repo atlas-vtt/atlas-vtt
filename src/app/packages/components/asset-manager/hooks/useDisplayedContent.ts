@@ -10,6 +10,7 @@ import { useFilterSearch, useSearchKeywords, type FilterSearch, type SearchKeywo
 import { useLoadingReveal } from '../../primitives/useLoadingReveal';
 import { sortAssets } from '../utils/assetSort';
 import { filterFolders, isFiltering as narrows, type AssetFilter } from '../utils/assetFilter';
+import { isAddingCard } from '../utils/bookCards';
 
 const NO_ASSETS: AnyAsset[] = [];
 
@@ -104,7 +105,8 @@ export function useDisplayedContent({ isOpen, activeTab, selectedCollection, sea
   });
 
   visibleIds.current = {
-    assets: displayedAssets.map((asset) => asset.id),
+    // A book being added is no asset to select: Mod+A and a Shift range pass it over.
+    assets: displayedAssets.flatMap((asset) => (isAddingCard(asset) ? [] : [asset.id])),
     folders: displayedFolders.map((folder) => folder.id),
   };
   // Only a creature filter waits for the statblocks it reads; folders never do.
