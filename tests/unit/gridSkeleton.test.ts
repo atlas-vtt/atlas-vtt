@@ -3,7 +3,7 @@ import { cardMask, unmountedRegions, type CardLayout } from '../../src/app/packa
 
 // Eight columns of 150 px cards with an 8 px gap; rows of 190 px.
 const GRID = { columns: 8, pitchX: 158, pitchY: 198, gap: 8 };
-const LAYOUT: CardLayout = { art: { x: 8, y: 8, size: 134, radius: 8 }, name: { y: 150, height: 17, fontSize: 13 } };
+const LAYOUT: CardLayout = { art: { x: 8, y: 8, width: 134, height: 134, radius: 8 }, name: { y: 150, height: 17, fontSize: 13 } };
 
 const svgOf = (mask: string): string => decodeURIComponent(mask.slice('url("data:image/svg+xml,'.length, -2));
 
@@ -57,5 +57,12 @@ describe('cardMask', () => {
   it('draws a map as its picture and an encounter as its three portraits', () => {
     expect(svgOf(cardMask('maps', LAYOUT, 150, 158, 198))).toContain("<rect x='8' y='8' width='134' height='134' rx='8'/>");
     expect(svgOf(cardMask('encounters', LAYOUT, 150, 158, 198)).match(/<circle/g)).toHaveLength(3);
+  });
+
+  it('draws a book as its cover alone, in the cover\'s shape, with no bar for a name', () => {
+    const cover: CardLayout = { art: { x: 4, y: 4, width: 152, height: 196, radius: 10 }, name: null };
+    const svg = svgOf(cardMask('books', cover, 160, 168, 212));
+    expect(svg).toContain("<rect x='4' y='4' width='152' height='196' rx='10'/>");
+    expect(svg.match(/<rect/g)).toHaveLength(1);
   });
 });

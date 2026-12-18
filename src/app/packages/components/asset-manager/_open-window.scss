@@ -99,6 +99,7 @@ $open-window: 'body.atlas-asset-manager-open > .atlas-portal-host';
   font-weight: $font-weight-medium;
 }
 
+#{$open-window} .atlas-asset-card-tooltip__status,
 #{$open-window} .atlas-asset-card-tooltip__hint {
   color: var(--text-muted);
 }

@@ -1,7 +1,7 @@
 import React, { useRef } from 'react';
 import {
   Plus, ChevronLeft, ChevronRight, FolderPlus, PanelLeft,
-  Map as MapIcon, Swords, Castle,
+  Map as MapIcon, Swords, Castle, BookPlus,
 } from 'lucide-react';
 import { Button } from '../../primitives/button';
 import { LabelTooltip } from '../../primitives/tooltip';
@@ -38,6 +38,8 @@ export interface HeaderProps {
   /** Opens the dungeon generator in a tab of its own. */
   onGenerateDungeon?: () => void;
   onCreateEncounter?: () => void;
+  /** Has the book provider ask for a PDF and shows the Books tab; the menu offers it only while a provider is registered. */
+  onImportBook?: (() => void) | null;
   onCreateCollection?: () => void;
   onCreateFolder: () => void;
   /** Opens the Create menu from the manager's Cmd/Ctrl+N (`useAssetManagerShortcuts`). */
@@ -78,6 +80,7 @@ export function Header({
   onCreateMap,
   onGenerateDungeon,
   onCreateEncounter,
+  onImportBook,
   onCreateCollection,
   onCreateFolder,
   createMenu,
@@ -162,6 +165,7 @@ export function Header({
                 { key: 'map', label: t('am.header.addMap'), icon: <MapIcon />, onSelect: onCreateMap },
                 { key: 'dungeon', label: t('am.header.generateDungeon'), icon: <Castle />, onSelect: onGenerateDungeon },
                 { key: 'encounter', label: t('am.header.createEncounter'), icon: <Swords />, onSelect: onCreateEncounter },
+                ...(onImportBook ? [{ key: 'book', label: t('am.header.importBook'), icon: <BookPlus />, onSelect: onImportBook }] : []),
                 { key: 'folder', label: t('am.header.newFolder'), icon: <FolderPlus />, disabled: !tabHasFolders(activeTab), onSelect: onCreateFolder },
                 { key: 'collection', label: t('am.header.createCollection'), icon: <CollectionGlyph />, separated: true, onSelect: onCreateCollection },
               ]}

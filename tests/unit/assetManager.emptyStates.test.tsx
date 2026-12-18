@@ -58,7 +58,7 @@ describe('an empty list', () => {
 
 describe('EmptyTabAction', () => {
   const app = workspaceApp as unknown as App;
-  const actions = { tokens: vi.fn(), maps: vi.fn(), encounters: vi.fn() };
+  const actions = { tokens: vi.fn(), maps: vi.fn(), encounters: vi.fn(), books: vi.fn() };
   const onShowMaps = vi.fn();
 
   it.each<[Tab, string]>([

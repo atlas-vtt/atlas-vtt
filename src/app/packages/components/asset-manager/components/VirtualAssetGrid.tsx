@@ -2,7 +2,7 @@ import React, { startTransition, useDeferredValue, useEffect, useLayoutEffect, u
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useReducedMotion } from 'framer-motion';
 import type { AnyAsset, SelectionEvent } from '../types';
-import { useGridMetrics } from './useGridMetrics';
+import { cardMinWidth, useGridMetrics } from './useGridMetrics';
 import { CELL_CLASS, GridCells, type CardSlot, type PlacedAsset } from './GridCells';
 import { cardMask, measureCard, sameCardLayout, unmountedRegions, type CardLayout } from './gridSkeleton';
 import { useGridKeyboard } from '../hooks/useGridKeyboard';
@@ -82,8 +82,8 @@ export function VirtualAssetGrid({
 }: VirtualAssetGridProps): React.JSX.Element {
   const containerRef = useRef<HTMLDivElement>(null);
   const still = useReducedMotion() === true;
-  const { columns, gap, cardWidth } = useGridMetrics(containerRef);
   const assetType = assets[0]?.type;
+  const { columns, gap, cardWidth } = useGridMetrics(containerRef, cardMinWidth(assetType));
   const [extraHeight, setExtraHeight] = useState(() => (assetType && cardExtraHeights.get(assetType)) ?? CARD_EXTRA_HEIGHT);
   const [cardLayout, setCardLayout] = useState<CardLayout | null>(() => (assetType && cardLayouts.get(assetType)) ?? null);
   const stage = useMountStage();
@@ -139,8 +139,10 @@ export function VirtualAssetGrid({
     if (visibleAssets.length > 0 || assets.length === 0) settledListKey.current = listKey;
   });
 
-  // Cards of one type share a height; measure it once one is on screen.
+  // Cards of one type share a height; measure it once one is on screen. Book cells are as tall as the collection's
+  // tallest cover, which changes as covers are read.
   const hasCards = visibleAssets.length > 0;
+  const shelf = assets[0]?.type === 'books' ? assets[0].shelf : null;
   useLayoutEffect(() => {
     const card = containerRef.current?.querySelector<HTMLElement>(`.${CELL_CLASS}`);
     if (!card?.offsetHeight || !assetType) return;
@@ -150,7 +152,7 @@ export function VirtualAssetGrid({
     const layout = measureCard(card);
     if (layout) cardLayouts.set(assetType, layout);
     setCardLayout((previous) => (sameCardLayout(previous, layout) ? previous : layout));
-  }, [cardWidth, hasCards, assetType]);
+  }, [cardWidth, hasCards, assetType, shelf]);
 
   const pitchX = cardWidth + gap;
   const mask = cardLayout && assetType ? cardMask(assetType, cardLayout, cardWidth, pitchX, rowPitch) : undefined;

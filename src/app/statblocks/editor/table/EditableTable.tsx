@@ -17,6 +17,8 @@ import { sameCell, type TableHost } from './tableHost';
 import { cellMenu, columnHandleMenu, rowEntries } from './tableMenu';
 import { useTableDrag } from './useTableDrag';
 import { useTableKeys } from './useTableKeys';
+import { MarkedCell } from '../values-sheet/FieldMark';
+import { useHostMarks } from '../values-sheet/sheetMarks';
 import { t } from '../../../i18n';
 import './table-editing.scss';
 
@@ -114,6 +116,7 @@ function selectionClasses(selected: TableSelection | null, at: CellAt, grid: Tab
 function LiveTable({ block, shown, look, host }: EditableTableProps & { host: TableHost }): React.JSX.Element {
   const frameRef = useRef<HTMLDivElement>(null);
   const menu = useSurfaceMenu();
+  const marked = useHostMarks() !== null;
   const [selected, setSelected] = useState<TableSelection | null>(null);
   const draft = useRef<CellDraft | null>(null);
   const caret = useRef<CaretStart>('all');
@@ -168,7 +171,7 @@ function LiveTable({ block, shown, look, host }: EditableTableProps & { host: Ta
 
   const decor: TableDecor = {
     cell: (at, rest) => {
-      if (!sameCell(at, active)) return rest;
+      if (!sameCell(at, active)) return marked ? <MarkedCell field={block.field} at={at}>{rest}</MarkedCell> : rest;
       if (!draft.current || !sameCell(draft.current.at, at)) {
         const text = startText(host.grid(), at);
         draft.current = { at, text, written: text };

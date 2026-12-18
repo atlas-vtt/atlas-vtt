@@ -1,0 +1,57 @@
+@use '../../../../../styles/tokens' as *;
+@use '../../../../../styles/mixins' as *;
+
+// ── Book cards ──────────────────────────────────────────────────────────────
+// A book's card is its cover alone (`AssetCard`, `BookCover.tsx`): no name or line under it, its name and its
+// provider's line in the card's tooltip. The cover stands in the shape of its book's format (`coverFormats.ts`; Letter
+// until its picture is read, and in the skeleton), in a column wider than other cards' (`cardMinWidth`), with the
+// control's corner; the ⋯ button stands in its bottom end (`_asset-card-actions.scss`).
+
+.atlas-asset-card[data-type='books'] {
+  // Every book cell is as tall as the collection's tallest cover, since the grid's rows have one height: a shorter
+  // cover drops to the cell's foot, so the covers of a row stand on one line. A margin's percentage counts the cell's
+  // width, of which the cover has all but the card's padding.
+  margin-top: calc(var(--atlas-cover-drop, 0) * (100% - 2 * #{$spacing-xs}));
+  // The card's padding around a cover of $radius-m: concentric.
+  border-radius: $radius-m + $spacing-xs;
+}
+
+.atlas-asset-card[data-type='books'] .atlas-asset-card-thumb {
+  aspect-ratio: var(--atlas-cover-ratio, 8.5 / 11);
+  border-radius: $radius-m;
+}
+
+// A reading that runs: a thin bar flush along the cover's foot, its ends clipped by the cover's corners. A track of
+// the panel's colour, since the text tint of other bars is lost on a picture.
+.atlas-asset-card-thumb .atlas-asset-book-progress {
+  --atlas-progress-bar-height: 3px;
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  border-radius: 0;
+  background: color-mix(in oklch, var(--background-primary) 70%, transparent);
+}
+
+// A cover not drawn yet: the book's name in its place.
+.atlas-asset-card-thumb .atlas-asset-book-placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: $spacing-m;
+  color: var(--text-muted);
+  font-size: $font-ui-small;
+  font-weight: $font-weight-semibold;
+  line-height: var(--line-height-tight);
+  text-align: center;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  user-select: none;
+}
+
+.atlas-asset-book-placeholder__name {
+  @include atlas-line-clamp(6);
+}

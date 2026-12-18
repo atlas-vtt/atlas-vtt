@@ -11,6 +11,7 @@ import { useFocusTrap } from '../primitives/useFocusTrap';
 import { ManagedItemRow, type ManagedItem } from './components/ManagedItemRow';
 import { TagManagerTabs, type TagManagerTab } from './components/TagManagerTabs';
 import { useItemSelection } from './hooks/useItemSelection';
+import { useBookProvider } from './hooks/useBookCards';
 import { t } from '../../../i18n';
 
 interface TagManagerProps {
@@ -85,6 +86,8 @@ const TagManager: React.FC<TagManagerProps> = ({
       setSearchValue('');
     }
   }
+  const withBooks = useBookProvider() !== null;
+  if (!withBooks && activeTab === 'books') switchTab('tokens');
 
   useEffect(() => {
     if (isOpen && !editingId) {
@@ -207,7 +210,7 @@ const TagManager: React.FC<TagManagerProps> = ({
               <CloseButton onClick={onClose} />
             </div>
 
-            <TagManagerTabs activeTab={activeTab} onSelect={switchTab} />
+            <TagManagerTabs activeTab={activeTab} onSelect={switchTab} withBooks={withBooks} />
 
             <div className="atlas-tag-manager-body">
               <div className="atlas-search-section">

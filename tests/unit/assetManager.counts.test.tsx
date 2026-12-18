@@ -10,7 +10,7 @@ import type { AnyAsset, Folder, Tab } from '../../src/app/packages/components/as
 // tab grew to "305 of 400". One count now: a tag's count is what picking it shows, from every folder of the tab, and a
 // tab always shows the collection's total.
 const workspaceApp = { workspace: { on: () => ({}), offref: () => {} }, keymap: { pushScope: () => {}, popScope: () => {} } };
-const COUNTS: Record<Tab, number> = { scenes: 2, maps: 1, encounters: 0, tokens: 5, party: 0 };
+const COUNTS: Record<Tab, number> = { scenes: 2, maps: 1, encounters: 0, tokens: 5, party: 0, books: 0 };
 
 // root ─ Goblin, Untagged
 //  └ monsters ─ Wolf

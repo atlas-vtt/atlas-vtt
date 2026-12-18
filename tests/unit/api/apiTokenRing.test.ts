@@ -1,0 +1,29 @@
+import { expect, it } from 'vitest';
+import { createAtlasApi } from '../../../src/app/api/atlasApi';
+import { tokenCropPlacement } from '../../../src/app/packages/components/asset-manager/token-creator/cropMath';
+import { frameImageRect } from '../../../src/app/imageProcessing/imageLayout';
+import { getTokenRingOuterDiameter, TOKEN_RING_OPENING } from '../../../src/app/pixi/token-renderer/tokenRingMetrics';
+import { computeTokenPixelSize, computeTokenStrokeWidth } from '../../../src/app/pixi/token-renderer/tokenSizing';
+
+const ring = createAtlasApi({} as never, () => null, '1.0.0').libraryTokens.ring();
+
+it('names where a medium token\'s ring lies over the picture it is made from', () => {
+  expect(ring.opening.x).toBe(0.5);
+  expect(ring.opening.y).toBeCloseTo(0.4783, 3);
+  expect(ring.opening.radius).toBeCloseTo(0.3229, 3);
+  expect(ring.outer).toEqual({ x: 0.5, y: 0.5, radius: expect.closeTo(0.4516, 3) as number });
+  expect(Object.isFrozen(ring) && Object.isFrozen(ring.opening) && Object.isFrozen(ring.outer)).toBe(true);
+});
+
+it('is the ring image\'s opening once the picture is a token\'s art on a 70 px grid', () => {
+  // The art drawn from a square picture, as `convertTokenArt` crops it, laid onto a medium token's disc.
+  const art = computeTokenPixelSize(70, 1);
+  const picture = frameImageRect({ width: 1, height: 1 }, tokenCropPlacement(1, { x: 0, y: 0 }), art);
+  const toWorld = (fraction: number): number => fraction * picture.width;
+  const ringRadius = getTokenRingOuterDiameter(art, computeTokenStrokeWidth(70)) / 2;
+
+  expect(picture.left + toWorld(ring.opening.x) - art / 2).toBeCloseTo(0, 9);
+  expect(picture.top + toWorld(ring.opening.y) - art / 2).toBeCloseTo(TOKEN_RING_OPENING.y * ringRadius, 9);
+  expect(toWorld(ring.opening.radius)).toBeCloseTo(TOKEN_RING_OPENING.radius * ringRadius, 9);
+  expect(toWorld(ring.outer.radius)).toBeCloseTo(ringRadius, 9);
+});

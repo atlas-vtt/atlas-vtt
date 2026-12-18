@@ -33,6 +33,7 @@ const SLACK = 0.5;
 const CARDS_COMPARED = 12;
 
 const noop = (): void => undefined;
+const LETTER = { width: 8.5, height: 11 };
 
 function assetsOf(tab: Tab, count: number): AnyAsset[] {
   return Array.from({ length: count }, (_, index): AnyAsset => {
@@ -43,6 +44,7 @@ function assetsOf(tab: Tab, count: number): AnyAsset[] {
       case 'maps': return { ...base, type: 'maps', imageUrl: PIXEL, mapFilePath: 'map.webp' };
       case 'scenes': return { ...base, type: 'scenes' };
       case 'encounters': return { ...base, type: 'encounters', tokens: [], tokenPreviews: [{ url: PIXEL }, { url: PIXEL }, { url: PIXEL }] };
+      case 'books': return { ...base, type: 'books', status: null, cover: LETTER, shelf: LETTER.height / LETTER.width };
     }
   });
 }
@@ -140,7 +142,7 @@ describe('the asset manager while its content loads', () => {
     style.remove();
   });
 
-  it.each<Tab>(['tokens', 'party', 'maps', 'scenes', 'encounters'])('puts the %s where their placeholders stood', async (tab) => {
+  it.each<Tab>(['tokens', 'party', 'maps', 'scenes', 'encounters', 'books'])('puts the %s where their placeholders stood', async (tab) => {
     flushSync(() => root.render(React.createElement(Content, contentProps(tab, true))));
     await expect.poll(() => boxesOf(host, '.atlas-content-skeleton .atlas-asset-card').length).toBe(CARDS_COMPARED);
     const skeletonCards = boxesOf(host, '.atlas-content-skeleton .atlas-asset-card');
@@ -272,9 +274,44 @@ describe('the asset manager while its content loads', () => {
     };
 
     const counting = await widthWith(null);
-    const counted = await widthWith({ scenes: 12, maps: 34, encounters: 5, tokens: 87, party: 4 });
+    const counted = await widthWith({ scenes: 12, maps: 34, encounters: 5, tokens: 87, party: 4, books: 0 });
 
     expect(counting).toHaveLength(5);
     counting.forEach((width, index) => expect(Math.abs(width - counted[index]!)).toBeLessThanOrEqual(SLACK));
+  });
+
+  it('shows each book as its cover alone, in its format\'s shape on one line, with its ⋯ button in the cover\'s corner', async () => {
+    const trade = { width: 6, height: 9 };
+    const shelf = trade.height / trade.width;
+    const books = assetsOf('books', 4).map((book, index): AnyAsset => (book.type === 'books'
+      ? { ...book, cover: index === 2 ? trade : LETTER, shelf, status: index === 0 ? { line: 'Reading 45 %', progress: 0.45 } : null }
+      : book));
+    flushSync(() => root.render(React.createElement(Content, { ...contentProps('books', false), assets: books, selectedAssetIds: ['books-0'] })));
+    await expect.poll(() => host.querySelectorAll('.atlas-asset-grid-virtual .atlas-asset-card').length).toBe(4);
+    await settled();
+    const box = (element: Element): DOMRect => element.getBoundingClientRect();
+    const cards = Array.from(host.querySelectorAll<HTMLElement>('.atlas-asset-grid-virtual .atlas-asset-card'));
+    const covers = cards.map((card) => box(card.querySelector('.atlas-asset-card-thumb')!));
+
+    // A fifth wider than other cards' 132 px; the covers of one format alike, all standing on one line.
+    expect(box(cards[0]!).width).toBeGreaterThanOrEqual(160 - SLACK);
+    for (const index of [1, 3]) for (const side of ['width', 'height'] as const) expect(Math.abs(covers[index]![side] - covers[0]![side])).toBeLessThanOrEqual(SLACK);
+    expect(Math.abs(covers[0]!.height / covers[0]!.width - LETTER.height / LETTER.width)).toBeLessThan(0.01);
+    expect(Math.abs(covers[2]!.height / covers[2]!.width - shelf)).toBeLessThan(0.01);
+    for (const cover of covers) expect(Math.abs(cover.bottom - covers[2]!.bottom)).toBeLessThanOrEqual(SLACK);
+
+    // Nothing under the cover but the card's padding, and a rounder corner than other cards' art.
+    for (const [index, card] of cards.entries()) expect(Math.abs(box(card).bottom - covers[index]!.bottom - 4)).toBeLessThanOrEqual(SLACK);
+    expect(getComputedStyle(cards[0]!.querySelector('.atlas-asset-card-thumb')!).borderTopLeftRadius).toBe('10px');
+    expect(getComputedStyle(cards[0]!).borderTopLeftRadius).toBe('14px');
+
+    // The selected card's ⋯ button stands in its cover's bottom right corner, the reading's bar along its foot.
+    const more = box(cards[0]!.nextElementSibling!.querySelector('.atlas-asset-card-more')!);
+    expect(more.width).toBeGreaterThan(0);
+    expect(Math.abs(covers[0]!.right - more.right - 8)).toBeLessThanOrEqual(SLACK);
+    expect(Math.abs(covers[0]!.bottom - more.bottom - 8)).toBeLessThanOrEqual(SLACK);
+    const bar = box(cards[0]!.querySelector('.atlas-asset-book-progress')!);
+    expect(Math.abs(bar.bottom - covers[0]!.bottom)).toBeLessThanOrEqual(SLACK);
+    expect(Math.abs(bar.width - covers[0]!.width)).toBeLessThanOrEqual(SLACK);
   });
 });

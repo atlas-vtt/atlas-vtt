@@ -82,10 +82,10 @@ export async function setArt(pane: PaneEditController, field: TemplateField, pat
  * The panel shows the link, so the service announces only a token it moved
  * from another statblock.
  */
-export async function linkToken(pane: PaneEditController, field: TemplateField, token: CardToken): Promise<boolean> {
+export async function linkToken(pane: PaneEditController, notePath: string, field: TemplateField, token: CardToken): Promise<boolean> {
   if (!token.imagePath) return false;
   const hadArt = artSrc(pane, field) !== '';
-  const linked = await TokenStatblockLinkService.getInstance(pane.app).linkTokenToStatblock(token.imagePath, pane.notePath, {
+  const linked = await TokenStatblockLinkService.getInstance(pane.app).linkTokenToStatblock(token.imagePath, notePath, {
     updateStatblockAvatar: true,
     notice: false,
   });
@@ -100,7 +100,7 @@ export async function unlinkToken(app: App, token: CardToken): Promise<boolean> 
 }
 
 /** Makes a token of the note's art in the pane's collection and links it, as "Create token from statblock image" does. */
-export async function makeToken(pane: PaneEditController, collectionId: string): Promise<boolean> {
-  const made = await TokenStatblockLinkService.getInstance(pane.app).createTokenFromStatblockImage(pane.notePath, collectionId);
+export async function makeToken(app: App, notePath: string, collectionId: string): Promise<boolean> {
+  const made = await TokenStatblockLinkService.getInstance(app).createTokenFromStatblockImage(notePath, collectionId);
   return made !== null;
 }

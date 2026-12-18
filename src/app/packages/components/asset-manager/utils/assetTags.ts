@@ -8,11 +8,12 @@ export type TagsByGroup = Record<TagGroup, Tag[]>;
 /** Whether two loads of a collection's tags hold the same tags in the same order. */
 export function sameTags(a: TagsByGroup, b: TagsByGroup): boolean {
   const same = (x: readonly Tag[], y: readonly Tag[]): boolean => x.length === y.length && x.every((tag, index) => tag.id === y[index]?.id && tag.name === y[index]?.name);
-  return same(a.tokens, b.tokens) && same(a.maps, b.maps);
+  return same(a.tokens, b.tokens) && same(a.maps, b.maps) && same(a.books, b.books);
 }
 
-/** Characters share tags with encounters, maps with scenes. */
+/** Characters share tags with encounters, maps with scenes; books have their own. */
 export function tagGroupOfTab(tab: Tab): TagGroup {
+  if (tab === 'books') return 'books';
   return isCharacterTab(tab) || tab === 'encounters' ? 'tokens' : 'maps';
 }
 

@@ -7,7 +7,7 @@ import { migrateTemplate } from '../format/migrateTemplate';
 import { withHeader } from '../model/headerDuplicates';
 import { parseTemplate, type TemplateParseStatus } from '../format/parseTemplate';
 import type { LibraryTemplate } from '../model/resolvedTypes';
-import type { BuiltInTemplate, TemplateId } from '../model/templateTypes';
+import type { BuiltInTemplate, StatblockTemplate, TemplateId } from '../model/templateTypes';
 import { getLocale } from '../../i18n';
 
 export const TEMPLATE_EXTENSION = 'atlastemplate';
@@ -57,6 +57,16 @@ export function readTemplateFile(path: string, text: string): TemplateFile {
   const template = result.template ? withHeader(migrateTemplate(result.template)) : null;
   const entry: LibraryTemplate | null = template && result.status === 'ok' ? { template, name, builtIn: false, path } : null;
   return { path, name, status: result.status, problems: result.problems, text, entry };
+}
+
+/** A template not in the library, read from what its file would hold; the parser's sentences where it cannot be used. */
+export type TemplateValueRead = { template: StatblockTemplate } | { problems: readonly string[] };
+
+/** Reads and mends a template's value as `readTemplateFile` reads a file's text. */
+export function readTemplateValue(value: unknown): TemplateValueRead {
+  const result = parseTemplate(value);
+  if (result.template && result.status === 'ok') return { template: withHeader(migrateTemplate(result.template)) };
+  return { problems: result.problems };
 }
 
 /** The same file at another path: renamed, or moved with its folder. */

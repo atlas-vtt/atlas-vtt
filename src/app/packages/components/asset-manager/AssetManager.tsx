@@ -45,6 +45,9 @@ import { isMusicKind } from '../../../services/itemBundle/itemBundleFormat';
 import { pickItemToShare } from '../../../armarium/share/openItemShare';
 import { useStoreTagFilter, useStoreTags } from '../../../armarium/storeTagFilter';
 import { MapPickContext } from './mapPick';
+import { useClosesOnRequest } from './hooks/useClosesOnRequest';
+import { useBooksTab } from './hooks/useBooksTab';
+import { useBookDrop } from './hooks/useBookDrop';
 
 /** What a window opened to choose a map does instead of editing: nothing. */
 const IGNORE = (): void => {};
@@ -73,6 +76,7 @@ export default function AssetManager({ isOpen: isOpenProp, onClose, initialTab, 
   const visibleIds = useRef<VisibleIds>({ assets: [], folders: [] });
   const sel = useSelectionHandlers(visibleIds, data.folders, activeTab, isOpen, modalRef);
   useLeaveHiddenFolder(data, sel);
+  useClosesOnRequest(data.app, isOpen, onClose);
 
   // Another tab or collection renders the whole window again: as a transition, in slices between frames. Either leads
   // back from the Armarium to the library, as a tag does, in the same render: the library never shows the place it held
@@ -90,6 +94,14 @@ export default function AssetManager({ isOpen: isOpenProp, onClose, initialTab, 
       sel.resetForTab();
     });
   }, [activeTab, sel.resetForTab, armarium.leave, pick]);
+  // A tab that goes with its provider gives way under the Armarium, which stays where it shows.
+  const giveWay = useCallback((tab: Tab): void => {
+    startTransition(() => {
+      setActiveTab(tab);
+      sel.resetForTab();
+    });
+  }, [sel.resetForTab]);
+  const addBook = useBooksTab(activeTab, changeTab, giveWay, selectedCollection);
 
   const memory = useRememberedPlace({
     isOpen, initialTab: pick ? 'maps' : initialTab, data, sel, remember: !pick,
@@ -167,12 +179,15 @@ export default function AssetManager({ isOpen: isOpenProp, onClose, initialTab, 
     data, sel, crud, tags, statblock, setSearch,
   });
   const createMenu = useRef<HeaderMenuHandle>(null);
-  useAssetManagerShortcuts(data.app, isOpen && !hasOpenDialog(crud, tags, statblock), containerRef, changeTab, () => createMenu.current?.open());
+  const dialogOpen = hasOpenDialog(crud, tags, statblock);
+  useAssetManagerShortcuts(data.app, isOpen && !dialogOpen, containerRef, changeTab, () => createMenu.current?.open());
+  useBookDrop(data.app, isOpen && !pick && activeTab === 'books' && !armarium.shown && !dialogOpen, selectedCollection, containerRef);
 
   const onCreate: Record<CreatableTab, () => void> = {
     tokens: () => crud.setIsTokenCreatorOpen(true),
     maps: crud.handleCreateMap,
     encounters: () => crud.setIsEncounterBuilderOpen(true),
+    books: () => addBook?.(),
   };
   const starterOffer = useStarterOfferDismissal(data.app, data.collections.find((option) => option.id === selectedCollection)?.uid);
 
@@ -225,6 +240,7 @@ export default function AssetManager({ isOpen: isOpenProp, onClose, initialTab, 
               onClose();
             }}
             onCreateEncounter={() => crud.setIsEncounterBuilderOpen(true)}
+            onImportBook={addBook}
             onCreateCollection={crud.handleCreateCollection}
             onCreateFolder={crud.handleCreateFolder}
             createMenu={createMenu}

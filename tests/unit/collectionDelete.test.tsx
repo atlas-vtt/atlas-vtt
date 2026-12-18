@@ -19,7 +19,7 @@ const GOBLIN = 'atlas-vtt/assets/goblin.webp';
 const BAT = 'atlas-vtt/assets/bat.webp';
 const CAVE = 'Maps/Cave.atlasmap';
 const LAIR = 'atlas-vtt/collections/Fen/scenes/Lair.atlasmap';
-const NO_TAGS = { tokens: [], maps: [] };
+const NO_TAGS = { tokens: [], maps: [], books: [] };
 const COLLECTIONS = [{ id: 'Default', name: 'Default' }, { id: 'Fen', name: 'Fen' }, { id: 'Moor', name: 'Moor' }];
 
 const placed = (id: string, imagePath: string): Record<string, unknown> => ({ id, kind: 'character', x: 0, y: 0, imagePath, name: id });

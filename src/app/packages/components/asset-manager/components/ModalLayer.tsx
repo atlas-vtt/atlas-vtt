@@ -282,6 +282,7 @@ export function ModalLayer({
         defaultValue={crud.inputModalState.defaultValue}
         onConfirm={crud.inputModalState.onConfirm}
         validation={crud.inputModalState.validation}
+        allowEmpty={crud.inputModalState.allowEmpty}
       />
 
       {/* Create Scene Modal */}

@@ -5,8 +5,9 @@ import { isEmptyValue } from '../../values/emptyValue';
 import { readField, type FieldRecord } from '../../values/fieldValues';
 import { foldedBlocks, refoldable, type FoldedBlock } from '../../render/foldRule';
 import { FoldedChips } from '../panel-frame/FoldedChips';
+import { useHostBlockHover } from '../values-sheet/useHostBlockHover';
 import { PanelCard } from '../panel-frame/PanelFrame';
-import type { PaneServices } from '../paneServices';
+import type { ValueWriter } from '../paneServices';
 import { PaneEditContext } from './paneEditContext';
 import type { PendingCommit } from './paneTypes';
 import { usePaneEditor } from './usePaneEditor';
@@ -16,8 +17,10 @@ import { holdTypingFocus } from './typingFocus';
 
 export interface PaneCanvasProps {
   app: App;
-  services: PaneServices;
-  notePath: string;
+  /** Where the card's edits go: the note, or the values a sheet holds. */
+  writeValues: ValueWriter;
+  /** The note the values are; undefined for values no note holds, which no token links. */
+  notePath: string | undefined;
   /** The pane's collection, whose tokens the token socket links. */
   collectionId: string | null;
   template: StatblockTemplate;
@@ -74,6 +77,7 @@ export function PaneCanvas(props: PaneCanvasProps): React.JSX.Element {
   const recovery = usePaneRecovery(app, notePath, template);
   const character = usePaneCharacterValues(app, notePath, template, record);
   const { spots } = editor.controller;
+  useHostBlockHover(cardRef, template);
 
   // A chip unfolds its section with focus in its first value ("Add spell").
   useEffect(() => {

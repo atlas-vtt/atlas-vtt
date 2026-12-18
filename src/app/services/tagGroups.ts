@@ -2,10 +2,14 @@ import type { Asset, TagMetadata } from './AssetService';
 
 /**
  * Tags are kept apart by what they describe: `tokens` covers tokens and the
- * encounters built from them, `maps` covers maps and the scenes built on them.
+ * encounters built from them, `maps` covers maps and the scenes built on them,
+ * `books` the library's books, which live in their own file (`books/booksFile.ts`).
  */
-export const TAG_GROUPS = ['tokens', 'maps'] as const;
+export const TAG_GROUPS = ['tokens', 'maps', 'books'] as const;
 export type TagGroup = (typeof TAG_GROUPS)[number];
+
+/** The groups a tag saved before tag groups existed can belong to: books came after, so none of those tags is a book's. */
+const PRE_GROUP_TAG_GROUPS: readonly TagGroup[] = ['tokens', 'maps'];
 
 /** The tag group of a stored asset type; types the asset manager does not tag have none. */
 export function tagGroupOf(type: Asset['type']): TagGroup | null {
@@ -34,8 +38,8 @@ export function hasAssetTag(assignedTags: readonly string[] | undefined, tag: Pi
 
 /**
  * Moves tags saved before tag groups existed into the groups whose assets carry
- * them. A tag no asset carries goes to both groups, so no tag is lost. Returns
- * null when every tag already sits under its group key.
+ * them. A tag no asset carries goes to the token and the map group, so no tag is
+ * lost. Returns null when every tag already sits under its group key.
  */
 export function groupLegacyTags(
   tags: Readonly<Record<string, TagMetadata>>,
@@ -57,7 +61,7 @@ export function groupLegacyTags(
 }
 
 function groupsCarrying(tag: TagMetadata, assets: readonly Asset[]): TagGroup[] {
-  const groups = TAG_GROUPS.filter((group) =>
+  const groups = PRE_GROUP_TAG_GROUPS.filter((group) =>
     assets.some((asset) => tagGroupOf(asset.type) === group && hasAssetTag(asset.tags, tag)));
-  return groups.length > 0 ? groups : [...TAG_GROUPS];
+  return groups.length > 0 ? groups : [...PRE_GROUP_TAG_GROUPS];
 }

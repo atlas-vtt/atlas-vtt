@@ -32,7 +32,7 @@ $toggle-gap: $surface-inset;
   cursor: pointer;
   border-radius: $radius-m;
 
-  @include atlas-toggle-size(var(--atlas-toggle-m-width, 60px), var(--atlas-toggle-m-height, 40px));
+  @include atlas-toggle-size(var(--atlas-toggle-m-width, 60px), $toggle-height-m);
 
   // Under a finger a switch smaller than a target takes one around it; its look stays its own.
   @include atlas-coarse-hit($positioned: true);

@@ -1,6 +1,8 @@
 import type * as React from 'react';
 import { useState, useCallback } from 'react';
 import type { App } from 'obsidian';
+import { booksGoingWith, deleteCollectionsWithBooks, retagCollectionBooks, setTagsOfBooks } from '../../../../books/libraryBooks';
+import { areBooks } from '../utils/bookActions';
 import type { AnyAsset, Tag } from '../types';
 import type { AssetService } from '../../../../services/AssetService';
 import { carryOutCollectionDelete, planCollectionDelete } from '../../../../services/assetDelete';
@@ -65,30 +67,41 @@ export function useTagsAndCollections(
     const previous = tagsByGroup[group].find(t => t.id === tagId);
     try {
       const renamed = await assetService.renameTag(collection, group, tagId, name);
-      retagAssets(group, tags => tags.map(value =>
-        value === tagId ? renamed.id : value === previous?.name ? renamed.name : value));
+      const rename = (tags: readonly string[]): string[] => tags.map(value =>
+        value === tagId ? renamed.id : value === previous?.name ? renamed.name : value);
+      retagAssets(group, rename);
+      if (group === 'books') await retagCollectionBooks(app, collection, rename);
       await reloadGlobalTags();
     } catch (error) {
       console.error('[AssetManager] Failed to rename tag:', error);
       showAtlasToast(t('am.tag.renameFailed'));
     }
-  }, [assetService, collection, tagsByGroup, retagAssets, reloadGlobalTags]);
+  }, [app, assetService, collection, tagsByGroup, retagAssets, reloadGlobalTags]);
 
   const handleDeleteTag = useCallback(async (group: TagGroup, tagId: string): Promise<void> => {
     if (!assetService) return;
     const tag = tagsByGroup[group].find(t => t.id === tagId) ?? { id: tagId, name: tagId };
     try {
       await assetService.deleteTag(collection, group, tagId);
-      retagAssets(group, tags => tags.filter(value => !hasAssetTag([value], tag)));
+      const untag = (tags: readonly string[]): string[] => tags.filter(value => !hasAssetTag([value], tag));
+      retagAssets(group, untag);
+      if (group === 'books') await retagCollectionBooks(app, collection, untag);
       await reloadGlobalTags();
     } catch (error) {
       console.error('[AssetManager] Failed to delete tag:', error);
       showAtlasToast(t('am.tag.deleteFailed'));
     }
-  }, [assetService, collection, tagsByGroup, retagAssets, reloadGlobalTags]);
+  }, [app, assetService, collection, tagsByGroup, retagAssets, reloadGlobalTags]);
 
   const setTagsOfAssets = useCallback(async (changes: AssetTagChange[]): Promise<void> => {
     if (!assetService || changes.length === 0) return;
+    if (areBooks(changes.map((change) => change.asset))) {
+      await setTagsOfBooks(app, changes.map(({ asset, tags }) => ({ id: asset.id, tags }))).catch((error: unknown) => {
+        console.error('[AssetManager] Failed to update book tags:', error);
+        showAtlasToast(t('am.tag.saveFailed'));
+      });
+      return;
+    }
     const changeOf = new Map(changes.map((change) => [change.asset.id, change]));
     setAssets(prev => prev.map(a => {
       const change = changeOf.get(a.id);
@@ -105,7 +118,7 @@ export function useTagsAndCollections(
       }));
       showAtlasToast(t('am.tag.saveFailed'));
     }
-  }, [assetService, setAssets]);
+  }, [app, assetService, setAssets]);
 
   const setAssetTags = useCallback(
     (asset: AnyAsset, tags: string[]): Promise<void> => setTagsOfAssets([{ asset, tags }]),
@@ -131,9 +144,9 @@ export function useTagsAndCollections(
     if (deletable.length === 0) return false;
     const ids = deletable.map((collection) => collection.id);
     try {
-      const plan = await planCollectionDelete(app, assetService, ids);
-      if (!(await confirmAction(collectionDeleteConfirmation(deletable, plan)))) return false;
-      await carryOutCollectionDelete(app, assetService, ids, plan).finally(reloadCollections);
+      const [plan, books] = await Promise.all([planCollectionDelete(app, assetService, ids), booksGoingWith(app, ids)]);
+      if (!(await confirmAction(collectionDeleteConfirmation(deletable, plan, books)))) return false;
+      await deleteCollectionsWithBooks(app, ids, () => carryOutCollectionDelete(app, assetService, ids, plan).finally(reloadCollections));
     } catch (error) {
       console.error('[AssetManager] Failed to delete collection:', error);
       showAtlasToast(t('am.collection.deleteFailed', { count: deletable.length }));

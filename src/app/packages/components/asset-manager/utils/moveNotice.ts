@@ -10,6 +10,7 @@ const KIND_COUNT = {
   scenes: 'count.scenes',
   maps: 'count.maps',
   encounters: 'count.encounters',
+  books: 'count.books',
 } as const satisfies Record<AnyAsset['type'], string>;
 
 /** What a notice calls the moved assets: the one asset by name, else how many of their kind ("3 tokens"). */

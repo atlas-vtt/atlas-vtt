@@ -8,8 +8,15 @@ import { useAssetData } from '../../src/app/packages/components/asset-manager/ho
 import { useFollowSelectedCollection } from '../../src/app/packages/components/asset-manager/hooks/useFollowSelectedCollection';
 import { useTagsAndCollections } from '../../src/app/packages/components/asset-manager/hooks/useTagsAndCollections';
 import type { AssetTagChange } from '../../src/app/packages/components/asset-manager/utils/assetTags';
-import { createInMemoryApp } from '../mocks/inMemoryVault';
+import { createInMemoryApp, interceptWrites } from '../mocks/inMemoryVault';
+import type { BookProvider } from '../../src/app/api/apiTypes';
+import { bookProvider } from '../../src/app/books/bookProvider';
+import { BOOKS_TEMPORARY_FILE } from '../../src/app/books/booksFile';
+import { BookStore } from '../../src/app/books/BookStore';
+import { takeBook } from '../../src/app/books/libraryBooks';
 
+const toast = vi.hoisted(() => vi.fn());
+vi.mock('../../src/app/react/components/AtlasToast', () => ({ showAtlasToast: toast }));
 vi.mock('../../src/app/ui/confirmDialog', () => ({ confirmAction: vi.fn(async () => true) }));
 
 let app: ReturnType<typeof createInMemoryApp>['app'];
@@ -24,7 +31,12 @@ beforeEach(async () => {
   await service.addTokenAsset({ name: 'Goblin', imagePath: 'goblin.webp', collection: 'Default', tags: [] });
   await service.addTokenAsset({ name: 'Wolf', imagePath: 'wolf.webp', collection: 'Winter Camp', tags: [] });
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  bookProvider.clear();
+  BookStore.release(app);
+  toast.mockReset();
+});
 
 /** The asset manager's collection wiring: the selection, its data and the Manage dialog's handlers. */
 function useManager(initialCollection: string) {
@@ -149,4 +161,50 @@ it('shows the newly selected collection when a refresh was announced before the 
   await act(() => new Promise((resolve) => window.setTimeout(resolve, 50)));
 
   expect(shownTokens(result)).toEqual(['Wolf']);
+});
+
+it('reads nothing of books when deleting a collection without a book provider', async () => {
+  const { result } = mountManager();
+  await waitFor(() => expect(shownTokens(result)).toEqual(['Goblin']));
+  await act(() => result.current.manage.handleDeleteCollections([{ id: 'Winter Camp', name: 'Winter Camp' }]));
+
+  expect((await service.getCollections()).map((c) => c.id)).toEqual(['Default']);
+  const adapter = vi.mocked(app.vault.adapter);
+  expect([...adapter.exists.mock.calls, ...adapter.read.mock.calls].map(([path]) => path).filter((path) => path.includes('books.json'))).toEqual([]);
+});
+
+describe('the books of deleted collections', () => {
+  const reader = { id: 'reader', forget: vi.fn(async () => undefined), collectionChanged: vi.fn(), status: () => null, subscribe: () => () => undefined } as unknown as BookProvider;
+  const book = { name: 'Guide', coverPath: null, pdfPath: null, workedAt: null };
+  const both = [{ id: 'Winter Camp', name: 'Winter Camp' }, { id: 'Frozen Keep', name: 'Frozen Keep' }];
+
+  beforeEach(async () => {
+    bookProvider.set(reader);
+    await service.createCollection('Frozen Keep');
+    await takeBook(app, reader, { ...book, id: 'a1', collectionId: 'Winter Camp' }, () => true);
+    await takeBook(app, reader, { ...book, id: 'b2', collectionId: 'Frozen Keep' }, () => true);
+  });
+
+  it('are forgotten, also when the collections reloaded first and placed them in the default collection', async () => {
+    const { result } = mountManager();
+    await waitFor(() => expect(shownTokens(result)).toEqual(['Goblin']));
+
+    await act(() => result.current.manage.handleDeleteCollections(both));
+
+    expect(BookStore.forApp(app).getSnapshot()).toEqual([]);
+    expect(vi.mocked(reader.forget).mock.calls).toEqual([['a1'], ['b2']]);
+  });
+
+  it('failing to go, leave the collections deleted without saying the delete failed', async () => {
+    interceptWrites(app.vault.adapter, 'write', (path) => {
+      if (path === BOOKS_TEMPORARY_FILE) throw new Error('disk full');
+    });
+    const { result } = mountManager();
+    await waitFor(() => expect(shownTokens(result)).toEqual(['Goblin']));
+
+    await act(() => result.current.manage.handleDeleteCollections(both));
+
+    expect(toast).not.toHaveBeenCalled();
+    expect((await service.getCollections()).map((c) => c.id)).toEqual(['Default']);
+  });
 });

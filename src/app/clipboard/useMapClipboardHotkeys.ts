@@ -5,6 +5,7 @@ import { useMapHotkeys } from '../keyboard/useMapHotkeys';
 import { runInBackground } from '../utils/backgroundTask';
 import { copySelection, cutSelection, duplicateSelection, pasteClipboard, viewCentre } from './mapClipboardActions';
 import type { Point } from './mapObjectContent';
+import { OVERLAY_HOST_CLASS } from '../keyboard/mapHotkeys';
 
 function mapCanvas(view: AtlasView | null): HTMLCanvasElement | null {
   return view?.serviceManager?.getRendererService()?.getApp()?.canvas ?? null;
@@ -12,14 +13,17 @@ function mapCanvas(view: AtlasView | null): HTMLCanvasElement | null {
 
 /**
  * World position to paste at: the cursor while it is over this map's canvas,
- * otherwise the centre of the visible map.
+ * otherwise the centre of the visible map. Null while the cursor is over what a plugin laid over the view: the paste is
+ * the plugin's, and the map's centre would put what it makes out of sight behind the plugin's panel.
  */
-function pasteTarget(view: AtlasView | null, pointer: Point | null): Point | null {
+export function pasteTarget(view: AtlasView | null, pointer: Point | null): Point | null {
   const rendererService = view?.serviceManager?.getRendererService();
   const viewport = rendererService?.getViewport();
   if (!viewport) return null;
   const canvas = mapCanvas(view);
-  if (pointer && canvas && canvas.ownerDocument.elementFromPoint(pointer.x, pointer.y) === canvas) {
+  const under = pointer && canvas ? canvas.ownerDocument.elementFromPoint(pointer.x, pointer.y) : null;
+  if (under?.closest(`.${OVERLAY_HOST_CLASS}`)) return null;
+  if (pointer && canvas && under === canvas) {
     const rect = canvas.getBoundingClientRect();
     return viewport.toWorld(pointer.x - rect.left, pointer.y - rect.top);
   }

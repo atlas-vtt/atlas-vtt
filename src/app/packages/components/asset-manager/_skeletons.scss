@@ -44,6 +44,10 @@
   }
 }
 
+.atlas-asset-skeleton-grid[data-type='books'] {
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+}
+
 .atlas-folder-skeleton {
   height: 40px;
   border-radius: $radius-m;

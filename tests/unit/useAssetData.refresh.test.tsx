@@ -10,6 +10,7 @@ import type { PackedFile } from '../../src/app/services/stockPacks/verifiedFetch
 import { useAssetData } from '../../src/app/packages/components/asset-manager/hooks/useAssetData';
 import { sha256 } from '../../src/app/utils/hashing';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
+import { TAG_GROUPS } from '../../src/app/services/tagGroups';
 
 const ui: { app: App | null } = { app: null };
 
@@ -111,7 +112,7 @@ it('shows the collection selected while a refresh waited, with its tags and asse
   const tagLoads = vi.spyOn(assets, 'getCollectionTags');
   await act(async () => { listed(); });
   // The refresh ends with its tags, read for whichever collection it reads them for
-  await waitFor(() => expect(tagLoads).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(tagLoads).toHaveBeenCalledTimes(TAG_GROUPS.length));
   await act(async () => { await Promise.all(tagLoads.mock.results.map((load) => load.value)); });
 
   expect(result.current.assets.map((asset) => asset.name)).toEqual(['Ghoul']);

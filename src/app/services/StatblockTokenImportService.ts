@@ -1,11 +1,10 @@
 import { withStatblockImportLock } from './statblockImportLock';
 import { TFile, normalizePath, type App } from 'obsidian';
 import { AssetService, type TokenAsset } from './AssetService';
-import { AssetThumbnailService } from './AssetThumbnailService';
 import { AssetRegistrationUncertainError } from './assetRegistrationRecovery';
 import { t } from '../i18n';
 import { requireResolvedBestiary, statblockImportCandidate, statblockLookup, type StatblockImportCandidate, type StatblockLookup } from './statblockImportCandidates';
-import { ArtBatch } from './storedArt';
+import { saveConvertedToken } from './convertedToken';
 import { vaultImageFile } from '../packages/components/asset-manager/token-creator/vaultImageFile';
 import type { ProcessedImage } from '../imageProcessing/imageProcessing';
 import { convertTokenArt } from '../packages/components/asset-manager/token-creator/tokenImages';
@@ -133,14 +132,10 @@ export class StatblockTokenImportService {
 
   private async register(entry: ConvertingImport, collection: string): Promise<StatblockImportItem> {
     const { path, name, showRing, size } = entry;
-    const batch = new ArtBatch<never>(this.app, AssetThumbnailService.getInstance(this.app, this.assets));
     try {
-      const { image, thumbnail } = await entry.converted;
-      const art = await batch.write({ name, bytes: await image.arrayBuffer(), thumbnail });
-      const asset = await batch.register(() => this.assets.addTokenAsset({
-        name, imagePath: art.imagePath, statblockPath: path, showRing, tags: [], collection, ...(art.thumbnailPath && { thumbnailPath: art.thumbnailPath }),
-        ...(size !== undefined && { size }),
-      }));
+      const asset = await saveConvertedToken(this.app, this.assets, {
+        name, statblockPath: path, showRing, tags: [], collection, ...(size !== undefined && { size }),
+      }, await entry.converted);
       return { path, name, status: 'created', message: t('sbToken.created'), asset };
     } catch (error) {
       if (error instanceof AssetRegistrationUncertainError) return { path, name, status: 'failed', message: error.message, uncertain: true };

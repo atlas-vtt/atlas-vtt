@@ -21,7 +21,7 @@ type CharacterValueSetter = ((current: number) => void) | null;
 function useCharacterValue(key: string | undefined, value: ResourceValue): { set: CharacterValueSetter } | null {
   const pane = usePaneEdit();
   // Read again with every value shown: a token placed or a campaign played gives the value a home
-  const rest = useMemo(() => (key ? characterRest(pane.app, pane.notePath) : null), [pane.app, pane.notePath, key, value]);
+  const rest = useMemo(() => (key && pane.notePath !== undefined ? characterRest(pane.app, pane.notePath) : null), [pane.app, pane.notePath, key, value]);
   if (!key || !rest) return null;
   if (rest.resourcePlace(key) === null) return { set: null };
   return {
