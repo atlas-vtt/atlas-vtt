@@ -1,11 +1,14 @@
 import type * as React from 'react';
 import type { App } from 'obsidian';
+import type { BookRect } from '../../../../api/apiTypes';
 import { bookProvider } from '../../../../books/bookProvider';
+import { getDomHost } from '../../../../host/dom';
 import { forgetBooks, moveBooksTo } from '../../../../books/libraryBooks';
 import { showAtlasToast } from '../../../../react/components/AtlasToast';
 import { confirmAction, type ConfirmDialogOptions } from '../../../../ui/confirmDialog';
 import { t } from '../../../../i18n';
 import type { AnyAsset, CollectionOption } from '../types';
+import { cardIn } from './cardFocus';
 import { planLeavingFocus } from './leavingFocus';
 import { MOVED_TOAST_MS, movedWhat } from './moveNotice';
 import { MOVE_PROBLEM_TOAST_MS } from './optimisticMove';
@@ -14,12 +17,23 @@ import type { CollectionTransferContext } from './collectionTransferActions';
 /** Whether every asset named is a book: a selection holds the cards of one tab. */
 export const areBooks = (assets: readonly AnyAsset[]): boolean => assets.length > 0 && assets.every((asset) => asset.type === 'books');
 
-/** Opens a book in its provider; the asset manager, which lies over the whole window, closes first. */
+/** Where the cover of the book's mounted card stands on screen; none where no card of it is mounted or laid out. */
+export function coverRectOf(bookId: string): BookRect | undefined {
+  const cover = cardIn(getDomHost().activeDocument(), bookId)?.querySelector('.atlas-asset-card-thumb');
+  const box = cover?.getBoundingClientRect();
+  return box && box.width > 0 && box.height > 0 ? { x: box.left, y: box.top, width: box.width, height: box.height } : undefined;
+}
+
+/**
+ * Opens a book in its provider; the asset manager, which lies over the whole window, closes first. The provider hears
+ * where the book's cover stood, read before the asset manager starts to fade.
+ */
 export function openBook(onClose: () => void, bookId: string): void {
   const provider = bookProvider.get();
   if (!provider) return;
+  const from = coverRectOf(bookId);
   onClose();
-  provider.open(bookId);
+  provider.open(bookId, from);
 }
 
 /** The confirmation of forgetting books: their notes and tokens stay, and nothing goes to the trash. */

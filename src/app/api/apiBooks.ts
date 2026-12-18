@@ -7,7 +7,7 @@ import { removeBooks } from '../books/bookEdits';
 import { runInBackground } from '../utils/backgroundTask';
 import { stillRunning, untilUnloaded, type Running } from './apiRunning';
 import { isRecord } from '../utils/guards';
-import type { BookMenuItem, BookProvider, BookStatus, BookSummary, Remove } from './apiTypes';
+import type { BookMenuItem, BookProvider, BookRect, BookStatus, BookSummary, Remove } from './apiTypes';
 
 const nothing: Remove = () => undefined;
 
@@ -59,7 +59,8 @@ function readProvider(value: unknown): BookProvider | null {
   const tell = (name: string, ...args: unknown[]): void => { void settled(name, call(name, ...args)); };
   return Object.freeze({
     id,
-    open: (bookId: string) => tell('open', bookId),
+    // A provider that takes no box is called as it always was.
+    open: (bookId: string, from?: BookRect) => (from ? tell('open', bookId, from) : tell('open', bookId)),
     add: (collectionId: string) => tell('add', collectionId),
     drop: (file: File | TFile, collectionId: string) => tell('drop', file, collectionId),
     status: (bookId: string) => guarded('status', () => statusOf(call('status', bookId)), null),
