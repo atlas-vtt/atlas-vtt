@@ -41,6 +41,8 @@ export interface BookSaveInput {
   readonly tokens: TokenLibrary | null;
   /** The library's tokens as they are now, where the save looked: a token the user deleted in Atlas is made again. */
   readonly libraryNow?: LibraryNow | null;
+  /** The book's name as Atlas's library shows it, which the tokens the save makes are tagged with; `null` for none. */
+  readonly tag?: string | null;
   /** Hears what is made as it is, so a save cut off goes on from there. */
   readonly record?: (record: SavedRecord) => void;
   /** Resolves once a token about to be asked of Atlas is written down as pending (`pendingTokens`). */
@@ -177,7 +179,7 @@ export async function saveBook(input: BookSaveInput): Promise<BookSaveResult> {
       await step(token.name, async () => {
         const before = library.get(fileKey(token.of));
         // A token the user chose is theirs: new art makes a token of its own instead of drawing over it.
-        const made = await ensureToken(tokens, token, before?.chosen ? undefined : before, artPicture, tokenRecord, input.libraryNow ?? null);
+        const made = await ensureToken(tokens, token, before?.chosen ? undefined : before, artPicture, tokenRecord, input.libraryNow ?? null, input.tag ?? null);
         images.set(fileKey(token.of), made.imagePath);
       });
     }

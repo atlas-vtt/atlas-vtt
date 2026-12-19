@@ -3,6 +3,7 @@ import { vi } from 'vitest';
 import type { TokenLibrary } from '../../src/atlas/atlasLibrary';
 import type { AtlasPlayerView } from '../../src/atlas/atlasPlayerView';
 import type { AtlasAssetManager } from '../../src/atlas/atlasViews';
+import type { AtlasBooks } from '../../src/atlas/atlasBooks';
 import type { Crop } from '../../src/scanJob/book/bookDraft';
 import type { BookSession } from '../../src/book/BookSession';
 import { BookSessions } from '../../src/book/BookSessions';
@@ -72,6 +73,8 @@ export interface BookPlace {
   readonly playerView?: AtlasPlayerView | null;
   /** Atlas's asset manager, where the test holds one. */
   readonly assetManager?: AtlasAssetManager | null;
+  /** Atlas's library's books, which name the book as the GM renamed it there. */
+  readonly books?: AtlasBooks | null;
   /** The book is new, added to this collection as Atlas's Books tab adds it, and not opened since. */
   readonly addedTo?: string;
 }
@@ -91,11 +94,11 @@ export function squarePicture({ page, rect }: Crop): string {
 }
 
 /** A book opened as the importer of a build that extracts no statblocks opens it (`BookSessions.probe`), over `place`. */
-export async function openBook({ library, app, disk = memoryAdapter(), sha = SHA, path = BOOK_PATH, picture = () => 'square', playerView = null, assetManager = null, addedTo }: BookPlace): Promise<OpenedBook> {
+export async function openBook({ library, app, disk = memoryAdapter(), sha = SHA, path = BOOK_PATH, picture = () => 'square', playerView = null, assetManager = null, books: atlasBooks = null, addedTo }: BookPlace): Promise<OpenedBook> {
   const asked: WorkerMethod[] = [];
   const books = storeOn(disk);
   const sessions = new BookSessions({
-    app, workers: recordingWorkers(asked), ...TEXTS, books, atlas: atlasSource(atlasWith({ tokens: library, playerView, assetManager }), { app }),
+    app, workers: recordingWorkers(asked), ...TEXTS, books, atlas: atlasSource(atlasWith({ tokens: library, playerView, assetManager, books: atlasBooks }), { app }),
     stampOf: () => null, unopened: () => undefined, lastSystem: memoryLastSystem(), extracts: false,
   });
   // A mark or a draft's change waits for its save on Node's clock, which outlives the test's page.

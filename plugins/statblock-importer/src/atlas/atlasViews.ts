@@ -12,10 +12,10 @@ export interface AtlasAssetManager {
   /** Opens the asset manager on its Books tab. */
   readonly openBooks: () => void;
   /**
-   * Opens the asset manager on its Tokens tab. Atlas's API opens a tab and no more: it can neither search it nor pick
-   * tokens in it, so the tokens an import made are not singled out.
+   * Opens the asset manager on its Tokens tab with the tokens `ids` selected and in view, their collection shown; an
+   * Atlas older than that takes the tab alone, as its `open` reads no more.
    */
-  readonly openTokens: () => void;
+  readonly openTokens: (ids?: readonly string[]) => void;
   /** Closes the asset manager where it is open. */
   readonly close: () => void;
 }
@@ -55,7 +55,7 @@ export function assetManagerOf(api: Record<string, unknown>): AtlasAssetManager 
   if (!open || !close) return null;
   return {
     openBooks: () => void open('books'),
-    openTokens: () => void open('tokens'),
+    openTokens: (ids) => void open('tokens', ...(ids && ids.length > 0 ? [{ ids: [...ids] }] : [])),
     close: () => void close(),
   };
 }

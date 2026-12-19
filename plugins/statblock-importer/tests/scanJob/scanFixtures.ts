@@ -256,7 +256,7 @@ export function tokenLibrary(named: readonly (Pick<CollectionSummary, 'id' | 'na
   const removed: (readonly string[])[] = [];
   const refuse = new Set<string>();
   const gone = new Set<string>();
-  const held = new Map<string, { collectionId: string; name: string; imagePath: string; statblockPath: string | null }>();
+  const held = new Map<string, { collectionId: string; name: string; imagePath: string; statblockPath: string | null; tags: readonly string[] }>();
   const text = (image: ArrayBuffer): string => new TextDecoder().decode(image);
   let earlier = 0;
   return {
@@ -270,19 +270,19 @@ export function tokenLibrary(named: readonly (Pick<CollectionSummary, 'id' | 'na
     newCollection: () => Promise.resolve(null),
     hold: (token) => {
       const id = `old${++earlier}`;
-      held.set(id, { collectionId: token.collectionId, name: token.name, imagePath: `Atlas/tokens/${token.name} ${id}.png`, statblockPath: token.statblockPath ?? null });
+      held.set(id, { collectionId: token.collectionId, name: token.name, imagePath: `Atlas/tokens/${token.name} ${id}.png`, statblockPath: token.statblockPath ?? null, tags: [] });
       return id;
     },
     list: async (collectionId) => {
       if (!collections.some((collection) => collection.id === collectionId)) throw new Error('Atlas has no such collection.');
-      return [...held].flatMap(([id, token]) => (token.collectionId === collectionId && !gone.has(id) ? [{ id, name: token.name, imagePath: token.imagePath, statblockPath: token.statblockPath }] : []));
+      return [...held].flatMap(([id, token]) => (token.collectionId === collectionId && !gone.has(id) ? [{ id, name: token.name, imagePath: token.imagePath, statblockPath: token.statblockPath, tags: token.tags }] : []));
     },
     create: async (token) => {
       if (refuse.delete(token.name)) throw new Error('Atlas could not make the token.');
       made.push({ ...token, image: text(token.image) });
       const id = `t${made.length}`;
       const imagePath = `Atlas/tokens/${token.name} ${made.length}.png`;
-      held.set(id, { collectionId: token.collectionId, name: token.name, imagePath, statblockPath: token.statblockPath ?? null });
+      held.set(id, { collectionId: token.collectionId, name: token.name, imagePath, statblockPath: token.statblockPath ?? null, tags: token.tags ?? [] });
       return { id, imagePath };
     },
     update: async (id, change) => {
@@ -293,6 +293,7 @@ export function tokenLibrary(named: readonly (Pick<CollectionSummary, 'id' | 'na
       updated.push({ id, change: image ? { ...rest, image: text(image) } : rest });
       if (change.name !== undefined) token.name = change.name;
       if (change.statblockPath !== undefined) token.statblockPath = change.statblockPath;
+      if (change.tags !== undefined) token.tags = change.tags;
       return { id, imagePath: token.imagePath };
     },
     remove: async (ids) => {

@@ -10,6 +10,7 @@ export interface HeldToken {
   picture: string;
   readonly imagePath: string;
   statblockPath: string | null;
+  tags: string[];
 }
 
 /** Atlas's library as the API answers, with the user's own hand in it: renaming, deleting, moving, a token of their own. */
@@ -29,6 +30,15 @@ export interface AtlasTokens extends TokenLibrary {
   failRemove(times: number): void;
   /** `create` refuses the next token of `name`, once. */
   refuseCreate(name: string): void;
+  /** The user sets a token's tags in Atlas. */
+  retag(id: string, tags: readonly string[]): void;
+}
+
+/** Tags as Atlas keeps them: trimmed, an empty one left out, each once whatever its case. */
+function cleanTags(tags: readonly string[]): string[] {
+  const kept: string[] = [];
+  for (const tag of tags.map((each) => each.trim())) if (tag && !kept.some((each) => each.toLowerCase() === tag.toLowerCase())) kept.push(tag);
+  return kept;
 }
 
 const text = (bytes: ArrayBuffer): string => new TextDecoder().decode(bytes);
@@ -57,8 +67,12 @@ export function appWithPictures(base: MemoryApp): { readonly app: App; readonly 
   return { app, pictures };
 }
 
-/** Atlas's library of tokens in the collections `named`, keeping each token's picture in `pictures` at its path, and framing it in `ring`. */
-export function atlasTokens(pictures: Map<string, string>, named: readonly Pick<CollectionSummary, 'id' | 'name'>[] = [{ id: 'c1', name: 'Monsters' }, { id: 'c2', name: 'Deep dwellers' }], ring: TokenRing | null = null): AtlasTokens {
+/**
+ * Atlas's library of tokens in the collections `named`, keeping each token's picture in `pictures` at its path, and framing
+ * it in `ring`. One older than tags (`tags` false) lists none, makes a token without those it is handed, and refuses a
+ * change that names nothing but tags, as Atlas before them read only the fields it knew.
+ */
+export function atlasTokens(pictures: Map<string, string>, named: readonly Pick<CollectionSummary, 'id' | 'name'>[] = [{ id: 'c1', name: 'Monsters' }, { id: 'c2', name: 'Deep dwellers' }], ring: TokenRing | null = null, tags = true): AtlasTokens {
   let collections: CollectionSummary[] = named.map((collection) => ({ ...collection, systemId: null, roles: null }));
   const held = new Map<string, HeldToken>();
   const calls: string[] = [];
@@ -69,10 +83,10 @@ export function atlasTokens(pictures: Map<string, string>, named: readonly Pick<
     held.set(id, token);
     pictures.set(token.imagePath, token.picture);
   };
-  const add = (collectionId: string, name: string, picture: string, statblockPath: string | null): CreatedToken => {
+  const add = (collectionId: string, name: string, picture: string, statblockPath: string | null, given: readonly string[] = []): CreatedToken => {
     const id = `t${++made}`;
     const imagePath = `atlas-vtt/assets/${id}.png`;
-    keep(id, { collectionId, name, picture, imagePath, statblockPath });
+    keep(id, { collectionId, name, picture, imagePath, statblockPath, tags: tags ? cleanTags(given) : [] });
     return { id, imagePath };
   };
   const hasCollection = (id: string): boolean => collections.some((collection) => collection.id === id);
@@ -86,20 +100,22 @@ export function atlasTokens(pictures: Map<string, string>, named: readonly Pick<
     list: async (collectionId) => {
       calls.push(`list ${collectionId}`);
       if (!hasCollection(collectionId)) throw new Error('Atlas has no such collection.');
-      return [...held].flatMap(([id, token]): LibraryTokenSummary[] => (token.collectionId === collectionId ? [{ id, name: token.name, imagePath: token.imagePath, statblockPath: token.statblockPath }] : []));
+      return [...held].flatMap(([id, token]): LibraryTokenSummary[] => (token.collectionId === collectionId ? [{ id, name: token.name, imagePath: token.imagePath, statblockPath: token.statblockPath, tags: tags ? [...token.tags] : null }] : []));
     },
     create: async (token: NewToken) => {
       calls.push(`create ${token.collectionId} ${token.name} ${text(token.image)}`);
       if (!hasCollection(token.collectionId)) throw new Error('Atlas has no such collection.');
       if (refused.delete(token.name)) throw new Error('Atlas could not make the token.');
-      return add(token.collectionId, token.name, framed(text(token.image)), token.statblockPath ?? null);
+      return add(token.collectionId, token.name, framed(text(token.image)), token.statblockPath ?? null, token.tags);
     },
     update: async (id: string, change: TokenChange) => {
       calls.push(`update ${id} ${JSON.stringify({ ...change, ...(change.image ? { image: text(change.image) } : {}) })}`);
       const token = held.get(id);
       if (!token) return null;
+      if (!tags && change.name === undefined && change.statblockPath === undefined && !change.image) throw new Error('the change names no name, image or statblockPath.');
       keep(id, {
         ...token,
+        ...(tags && change.tags !== undefined ? { tags: cleanTags(change.tags) } : {}),
         ...(change.name !== undefined ? { name: change.name } : {}),
         ...(change.statblockPath !== undefined ? { statblockPath: change.statblockPath } : {}),
         ...(change.image ? { picture: framed(text(change.image)) } : {}),
@@ -145,6 +161,10 @@ export function atlasTokens(pictures: Map<string, string>, named: readonly Pick<
     },
     refuseCreate: (name) => {
       refused.add(name);
+    },
+    retag: (id, given) => {
+      const token = held.get(id);
+      if (token) token.tags = cleanTags(given);
     },
   };
 }

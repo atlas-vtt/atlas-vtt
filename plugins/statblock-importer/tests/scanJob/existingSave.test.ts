@@ -54,7 +54,7 @@ describe('a book imported again after its draft lost what an earlier import made
     expect(propertiesOf(vault.files.get(ABOLETH))).toMatchObject({ hp: 7, lair: 'The flooded vault', image: 'Atlas/tokens/Aboleth 1.png' });
     expect(vault.files.get(ABOLETH)).toContain('My own lines.');
     expect(propertiesOf(vault.files.get('Bestiary/Goblin.md')).ac).toBe(19);
-    expect([library.made.map((token) => token.name), library.updated, library.removed]).toEqual([[], [{ id: 't1', change: { image: 'png 1 300 80 400 180' } }], []]);
+    expect([library.made.map((token) => token.name), library.updated, library.removed]).toEqual([[], [{ id: 't1', change: { image: 'png 1 300 80 400 180', tags: ['Deep Dwellers'] } }], []]);
     const { draft, step } = store.getState();
     expect(step).toBe('saved');
     expect(draft?.statblocks[0]?.fields.hp).toBe(7);

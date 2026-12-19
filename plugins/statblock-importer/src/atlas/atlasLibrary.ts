@@ -86,6 +86,8 @@ export interface NewToken {
   readonly image: ArrayBuffer;
   /** The statblock note the token is linked to; Atlas does not write the note. */
   readonly statblockPath?: string;
+  /** Its tags, which Atlas registers in the collection; an Atlas older than tags makes the token without them. */
+  readonly tags?: readonly string[];
 }
 
 export interface CreatedToken {
@@ -102,6 +104,8 @@ export interface LibraryTokenSummary {
   readonly imagePath: string;
   /** The statblock note it is linked to; `null` for none. */
   readonly statblockPath: string | null;
+  /** Its tags by the names the asset manager shows; `null` from an Atlas older than tags, which takes none. */
+  readonly tags: readonly string[] | null;
 }
 
 /** What changes of a library token; a part left out stays as it is. */
@@ -110,6 +114,8 @@ export interface TokenChange {
   /** The token's new picture as PNG bytes. */
   readonly image?: ArrayBuffer;
   readonly statblockPath?: string;
+  /** Tags that replace the token's own; only for an Atlas that lists tags, as an older one refuses a change of them alone. */
+  readonly tags?: readonly string[];
 }
 
 /** Atlas's collections and the tokens of its library: a book puts tokens into a collection only with both. */
@@ -195,7 +201,9 @@ function tokenSummaryOf(value: unknown): LibraryTokenSummary | null {
   if (!isRecord(value) || !isString(value.id) || !isString(value.name) || !isString(value.imagePath)) return null;
   const { statblockPath } = value;
   if (statblockPath !== undefined && !isString(statblockPath)) return null;
-  return { id: value.id, name: value.name, imagePath: value.imagePath, statblockPath: statblockPath ?? null };
+  const { tags } = value;
+  const listed = Array.isArray(tags) && tags.every(isString) ? (tags as readonly string[]) : null;
+  return { id: value.id, name: value.name, imagePath: value.imagePath, statblockPath: statblockPath ?? null, tags: listed };
 }
 
 export function tokenLibraryOf(api: Record<string, unknown>): TokenLibrary | null {
