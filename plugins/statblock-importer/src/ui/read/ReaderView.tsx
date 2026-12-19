@@ -58,12 +58,12 @@ function scrollToPlace(root: HTMLElement | null, page: number, top: number, page
  */
 export function ReaderView({ inbox, compact, floating, statblocks, tool = null, roomKey = 'read' }: { inbox: PlaceInbox; compact: boolean; floating: boolean; statblocks: readonly StatblockName[] | null; tool?: PagesTool | null; roomKey?: string }): React.JSX.Element {
   const job = useBookSession();
-  const { app, keys } = usePanel();
+  const { app, keys, kept } = usePanel();
   const { viewer, dispatch } = usePages();
   const pageCount = usePageCount();
   const [focus, dispatchFocus] = useReducer(focusReducer, IDLE);
   const [mark, setMark] = useState<FindMark | null>(null);
-  const [side, setSideOpen] = useState(!compact);
+  const [side, setSideOpen] = useState(kept?.side ?? !compact);
   // Each side list's search, kept while the view lives: the side panel closing and opening again finds it as left.
   const [queries, setQueries] = useState<SideQueries>(NO_QUERIES);
   const onQuery = useCallback((list: SideList, query: string): void => setQueries((before) => ({ ...before, [list]: query })), []);
@@ -71,8 +71,9 @@ export function ReaderView({ inbox, compact, floating, statblocks, tool = null, 
   const [endOpen, setEndOpenState] = useState(false);
   const setSide = useCallback((open: boolean): void => {
     setSideOpen(open);
+    if (kept) kept.side = open;
     if (open && compact) setEndOpenState(false);
-  }, [compact]);
+  }, [compact, kept]);
   const setEndOpen = useCallback((open: boolean): void => {
     setEndOpenState(open);
     if (open && compact) setSideOpen(false);

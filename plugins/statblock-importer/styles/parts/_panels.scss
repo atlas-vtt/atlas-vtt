@@ -7,8 +7,9 @@
 $panel-chrome-in: 120ms $transition-ease-out;
 $panel-chrome-out: $transition-normal $transition-ease;
 
-// Three buttons of the close button's size, $surface-inset apart.
+// Three buttons of the close button's size, $surface-inset apart; four with the one into a window of its own.
 $panel-buttons-width: calc(3 * #{$close-button-size} + 2 * #{$surface-inset});
+$panel-window-buttons-width: calc(4 * #{$close-button-size} + 3 * #{$surface-inset});
 
 // A floating panel's corner: a floating surface's, as Atlas's own panels have.
 $panel-radius: $surface-radius;
@@ -129,6 +130,10 @@ $edge-hit: 6px;
       [data-atlas-panel-drag] {
         touch-action: none;
       }
+    }
+
+    .asi-panel[data-window] > .asi-panel__host {
+      --atlas-overlay-close-room: calc(#{$panel-window-buttons-width} + #{$panel-inset} + var(--atlas-panel-controls-shift, 0px));
     }
 
     // In the panel's corner at its one inset, level with the top row's tools.

@@ -35,6 +35,7 @@
 @use 'parts/book-float' as book-float;
 @use 'parts/side-dock' as side-dock;
 @use 'parts/panels' as panels;
+@use 'parts/book-window' as book-window;
 @use 'parts/stash' as stash;
 @use 'parts/flight' as flight;
 @use 'kit/notices' as notices;
@@ -72,6 +73,7 @@
 @include book-float.book-float;
 @include side-dock.side-dock;
 @include panels.panels;
+@include book-window.book-window;
 @include stash.stash;
 @include flight.flight;
 @include notices.atlas-notices;

@@ -6,6 +6,7 @@ import type { BookSession } from '../../book/BookSession';
 import type { PanelShape } from '../../panels/panelShape';
 import type { ImporterSettings } from '../../plugin/importerSettings';
 import type { ScanKeys } from '../read/scanKeys';
+import type { KeptView } from './keptView';
 
 /** The book's name as its panel shows it: the one Atlas's library gives it, else its PDF's. */
 export interface BookName {
@@ -36,6 +37,8 @@ export interface Panel {
   /** Widens a floating panel where the view has the room (`PanelHandle.widen`); none other widens. */
   readonly widen: (by: number, from?: WidenFrom) => boolean;
   readonly canWiden: (by: number, from?: WidenFrom) => boolean;
+  /** What the book's last view left for this one (`keptView.ts`), written as this one changes; none outside a panel or window. */
+  readonly kept?: KeptView;
 }
 
 const PanelContext = createContext<Panel | null>(null);

@@ -31,14 +31,14 @@ const NOT_SAVING: SavingState = { kind: 'idle' };
  * in a panel of their shape, which a page or two chosen gives.
  */
 export function BookShell({ inbox }: { inbox: PlaceInbox }): React.JSX.Element {
-  const { session: job, settings, keys } = usePanel();
+  const { session: job, settings, keys, kept } = usePanel();
   const atlas = useAtlas();
   const extracts = extractsIn(job);
   const statblocks = useStatblockNames(job);
   const saving = useExtractionStateOr((state) => state.saving, NOT_SAVING);
   const drafted = useExtractionStateOr((state) => state.draft !== null, false);
   const importing = saving.kind === 'saving';
-  const [chosenTool, setActive] = useState<ToolId | null>(null);
+  const [chosenTool, setActive] = useState<ToolId | null>(kept?.tool ?? null);
   const offered = useMemo(() => offeredTools(extracts, atlas), [extracts, atlas]);
   // A tool whose part of Atlas went is off.
   const active = offered.some((each) => each.id === chosenTool) ? chosenTool : null;
@@ -52,7 +52,13 @@ export function BookShell({ inbox }: { inbox: PlaceInbox }): React.JSX.Element {
   const floating = panel.mode === 'floating';
   const onlyBook = active === null && bookOnly;
   const layout = shownLayout(chosen, panel.narrow, bookOnly);
-  const { viewer, dispatch, pages } = useBookPages(job, layout);
+  const { viewer, dispatch, pages } = useBookPages(job, layout, kept?.zoom ?? null);
+  // What the next view of the book finds (`keptView.ts`).
+  useEffect(() => {
+    if (!kept) return;
+    kept.tool = active;
+    kept.zoom = viewer.zoom;
+  }, [kept, active, viewer.zoom]);
   useBookOnlyShape(onlyBook, layout);
 
   useEffect(() => (active === null ? undefined : keys.useEscape(() => {

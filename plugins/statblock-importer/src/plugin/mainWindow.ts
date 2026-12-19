@@ -1,10 +1,10 @@
 /** What Atlas marks its player window's body with, the players' screen, by which Atlas aims its own notices the same way. */
 const PLAYER_WINDOW_CLASS = 'atlas-player-window';
 
-/** The window the GM works in: the workspace's root's, never the one Obsidian counts active. */
+/** The window the GM works in: the workspace's root's, or a book's own window they work in, never the player window. */
 let mainWindow: () => Window = () => window;
 
-/** Where the workspace's root lies, from `find`; the returned function lets it go. */
+/** Where the GM works, from `find`; the returned function lets it go. */
 export function followMainWindow(find: () => Window): () => void {
   mainWindow = find;
   return () => {

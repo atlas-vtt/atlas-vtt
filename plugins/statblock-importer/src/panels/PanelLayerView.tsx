@@ -19,6 +19,8 @@ export interface PanelActions {
   finished(id: number): void;
   /** The stash's column of cards opened. */
   stashOpened(): void;
+  /** What moves panel `id`'s page into a window of its own; `null` where it can have none. */
+  popOut(id: number): (() => void) | null;
 }
 
 interface PanelLayerViewProps {
