@@ -374,7 +374,8 @@ describe('GridAlignmentOverlay', () => {
     // No grid: said in a notice beside the panel, and measuring opens. The panel gets no words of its own.
     await act(async () => { answer(null); });
     await screen.findByText('Click a corner of a hex.');
-    expect(screen.queryByText(/No grid found/)).toBeNull();
+    expect(screen.queryByText(/No grid found/, { ignore: '.notice-message' })).toBeNull();
+    expect(document.querySelector('.notice-message')?.textContent).toMatch(/^No grid found/);
   });
 
   it('keeps a grid placed freehand exactly as it was placed: the map\'s lines are never asked', async () => {
