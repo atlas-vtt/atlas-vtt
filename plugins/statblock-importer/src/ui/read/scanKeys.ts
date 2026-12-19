@@ -4,7 +4,8 @@ import { isTextField } from '../common/viewKeys';
 import { handledByAnotherControl } from '../kit/tooltipEscape';
 
 /**
- * A book's keys: the arrow keys, Space and Shift+Space turn its spreads while it shows, Escape lets
+ * A book's keys: the arrow keys, PageUp and PageDown, Space and Shift+Space turn its spreads while it shows, Home and
+ * End go to its first and last, Escape lets
  * go of a square being drawn, then leaves the tool that is on, Ctrl/Cmd+F opens its search. A key pressed in a text
  * field, or in a control that uses it itself, stays that control's; while a dialog over the book holds them (`hold`),
  * the arrow keys and Space are the dialog's wherever the focus is.
@@ -12,7 +13,9 @@ import { handledByAnotherControl } from '../kit/tooltipEscape';
 
 export type StepHandler = (step: number) => void;
 
-const STEPS: readonly (readonly [string, number])[] = [['ArrowUp', -1], ['ArrowLeft', -1], ['ArrowDown', 1], ['ArrowRight', 1]];
+const STEPS: readonly (readonly [string, number])[] = [
+  ['ArrowUp', -1], ['ArrowLeft', -1], ['ArrowDown', 1], ['ArrowRight', 1], ['PageUp', -1], ['PageDown', 1], ['Home', -Infinity], ['End', Infinity],
+];
 
 /**
  * A control that uses the arrow keys itself: a list of options, or a select that steps through its options. A button that
