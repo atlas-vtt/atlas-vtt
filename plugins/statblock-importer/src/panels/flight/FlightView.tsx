@@ -105,9 +105,12 @@ export class FlightView {
     return moving;
   }
 
-  /** Moves the face from where it is drawn now onto `to` over `duration` ms. */
+  /**
+   * Moves the face from where it is drawn now onto `to` over `duration` ms, over the motion it has: a face still on its
+   * way lands as that motion ends (`aimAt`).
+   */
   slide(to: Rect, duration: number): Animation {
-    const moving = this.element.animate([this.settled(), this.onto(to)], { duration, easing: SETTLE, fill: 'forwards' });
+    const moving = this.element.animate([this.drawn(), this.onto(to)], { duration, easing: SETTLE, fill: 'forwards' });
     this.playing.push(moving);
     return moving;
   }
@@ -127,13 +130,18 @@ export class FlightView {
     return fading;
   }
 
+  /** Where the face is drawn now, whatever moves it. */
+  private drawn(): Keyframe {
+    const style = this.element.ownerDocument.defaultView?.getComputedStyle(this.element);
+    return { translate: style?.translate ?? 'none', rotate: style?.rotate ?? 'none', scale: style?.scale ?? 'none' };
+  }
+
   /**
-   * Where the face is drawn now, whatever moves it, and what moved it there gone: a second motion of the face beside it
-   * would leave neither to the compositor, and the face would move only as often as the page draws a frame.
+   * Where the face is drawn now, and what moved it there gone: a second motion of the face over the first would leave
+   * neither to the compositor, and the face would move only as often as the page draws a frame.
    */
   private settled(): Keyframe {
-    const style = this.element.ownerDocument.defaultView?.getComputedStyle(this.element);
-    const drawn = { translate: style?.translate ?? 'none', rotate: style?.rotate ?? 'none', scale: style?.scale ?? 'none' };
+    const drawn = this.drawn();
     for (const animation of this.playing) if (animation.effect && 'target' in animation.effect && animation.effect.target === this.element) animation.cancel();
     return drawn;
   }
