@@ -4,7 +4,7 @@ import { t } from '../../i18n';
 import type { Highlight, ReaderLink, ReaderPage } from '../../read/readerTypes';
 import { LabelTooltip } from '../common/primitives';
 import { placed, type PageSize } from './placed';
-import { findMarks } from './pageText';
+import { findMarks, rectsOverlap } from './pageText';
 import { useReader } from './ReaderContext';
 
 /** What the Read tab draws over a page: highlights, search matches and a place lit, under the text; links over it. */
@@ -30,8 +30,16 @@ export function FindMarks({ data, pageIndex, page }: { data: ReaderPage; pageInd
   const { mark } = useReader();
   const query = mark?.query ?? '';
   const marks = useMemo(() => (query ? findMarks(data, query) : []), [data, query]);
-  const current = mark?.hit?.page === pageIndex ? mark.hit.index : -1;
-  return <>{marks.map((rects, index) => <Boxes key={index} rects={rects} page={page} className="asi-reader-found" data-current={index === current || undefined} />)}</>;
+  const target = mark?.hit?.page === pageIndex ? mark.hit : null;
+  const targetRects = target?.rects && target.rects.length > 0 ? target.rects : null;
+  return (
+    <>
+      {marks.map((rects, index) => {
+        const current = target !== null && (targetRects ? rects.some((box) => targetRects.some((each) => rectsOverlap(box, each))) : index === target.index);
+        return <Boxes key={index} rects={rects} page={page} className="asi-reader-found" data-current={current || undefined} />;
+      })}
+    </>
+  );
 }
 
 /** The place a link named, lit for a moment. */

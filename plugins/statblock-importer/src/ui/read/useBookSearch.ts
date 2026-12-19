@@ -1,67 +1,147 @@
-import { useEffect, useMemo, useState } from 'react';
-import { foldQuery, pageHit, statblockHits, type SearchHit, type StatblockName, type TextHit } from '../../read/bookSearch';
-import { MIN_TEXT_QUERY, searchPageTexts, type TextSearchEnd } from '../../read/pageTexts';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { pageHit, statblockHits, type StatblockName } from '../../read/bookSearch';
+import { BookSearchIndex } from '../../read/bookSearchIndex';
+import type { PageTexts } from '../../read/pageTexts';
+import {
+  flattenSearchHits,
+  type BookSearchResult,
+  type HeadingHit,
+  type IndexProgress,
+  type PageTextGroup,
+  type SearchPhase,
+} from '../../read/searchModel';
+import { flattenContents, MIN_SEARCH_CHARS, parseSearchQuery, searchContents } from '../../read/searchQuery';
+import { runSlicedSearch } from '../../read/slicedSearch';
+import type { OutlineEntry } from '../../source/pdfTypes';
 import { useBookSession, usePageCount } from '../panel/PanelContext';
 
-/** How the search of the pages' text stands: not asked for (a short query), under way, or ended. */
-export type TextStatus = 'none' | 'searching' | TextSearchEnd;
-
-export interface BookSearchResults {
-  /** Statblocks by name, then the page the query names, then matches in the pages' text. */
-  readonly hits: readonly SearchHit[];
-  readonly text: TextStatus;
-}
-
-/** The query is typed on for this long before the pages' text is searched. */
+/** The query pauses this long after typing before heading and running-text search runs. */
 const TYPING_MS = 150;
+const NO_OUTLINE: readonly OutlineEntry[] = [];
+const IDLE_SUBSCRIBE = (): (() => void) => () => undefined;
 
-interface TextResults {
+interface IndexedSearchState {
   readonly query: string;
-  readonly hits: readonly TextHit[];
-  readonly status: TextStatus;
+  readonly revision: number;
+  readonly headings: readonly HeadingHit[];
+  readonly textPages: readonly PageTextGroup[];
+  readonly textCount: number;
 }
 
-const NONE: TextResults = { query: '', hits: [], status: 'none' };
+const EMPTY_STATE: IndexedSearchState = { query: '', revision: -1, headings: [], textPages: [], textCount: 0 };
+
+/** Bridges minimal test stand-ins that provide only `PageTexts` into a `BookSearchIndex`. */
+function fallbackIndexFor(texts: PageTexts | undefined, pageCount: number): BookSearchIndex | null {
+  if (!texts) return null;
+  return new BookSearchIndex({
+    sha256: 'stand-in',
+    pageCount,
+    mayExtract: true,
+    indexPages: async (pages) => ({
+      pages: await Promise.all(pages.map(async (page) => {
+        const text = (await texts.text(page)).text;
+        return {
+          page,
+          data: { height: 792, lines: text ? [{ text, size: 10, bold: false, rect: [0, 0, 100, 10] as const, block: 0 }] : [] },
+        };
+      })),
+    }),
+  });
+}
+
+function searchStatus(searched: boolean, index: IndexProgress, settled: boolean): SearchPhase {
+  if (!searched) return 'idle';
+  if (index.phase === 'scanned') return 'scanned';
+  if (index.phase === 'restricted') return 'restricted';
+  if (index.phase === 'indexing' || index.phase === 'loading') return 'indexing';
+  if (index.phase === 'idle') return 'searching';
+  return settled ? 'done' : 'searching';
+}
 
 /**
- * What the book's search finds for `query`: its statblocks and the page it names at once, and the
- * pages' text as the background search reaches it. A changed query stops the search before.
+ * Searches the open book: starts and retains its background index as soon as the book opens for
+ * reading, returns page/statblock/contents matches immediately, and runs time-sliced heading and
+ * page-text search after a short typing pause (re-running as batches arrive while indexing).
  */
-export function useBookSearch(query: string, statblocks: readonly StatblockName[]): BookSearchResults {
+export function useBookSearch(query: string, statblocks: readonly StatblockName[]): BookSearchResult {
   const job = useBookSession();
   const pageCount = usePageCount();
-  const [text, setText] = useState<TextResults>(NONE);
-  const searched = foldQuery(query).length >= MIN_TEXT_QUERY;
+  const fallback = useMemo(() => (job.searchIndex ? null : fallbackIndexFor(job.texts, pageCount)), [job.searchIndex, job.texts, pageCount]);
+  const index = job.searchIndex ?? fallback;
+
+  // Retain the real session index as soon as the book opens for reading; fallback test indexes activate only when searched.
+  useEffect(() => (job.searchIndex ? job.searchIndex.retain() : undefined), [job.searchIndex]);
+  useEffect(() => () => fallback?.dispose(), [fallback]);
+
+  const revision = useSyncExternalStore(
+    index ? index.subscribe : IDLE_SUBSCRIBE,
+    () => index?.revision ?? 0,
+    () => 0,
+  );
+  const progress: IndexProgress = index ? index.getProgress() : { phase: 'idle', indexed: 0, total: pageCount, share: pageCount === 0 ? 1 : 0 };
+
+  const parsed = useMemo(() => parseSearchQuery(query), [query]);
+  const searched = parsed.charCount >= MIN_SEARCH_CHARS;
+
+  const [debounced, setDebounced] = useState(query);
+  useEffect(() => {
+    if (!searched) {
+      setDebounced('');
+      return undefined;
+    }
+    const timer = window.setTimeout(() => setDebounced(query), TYPING_MS);
+    return () => window.clearTimeout(timer);
+  }, [query, searched]);
+
+  const outline = useMemo(() => flattenContents(job.document?.info?.outline ?? NO_OUTLINE), [job.document]);
+  const page = useMemo(() => pageHit(query, pageCount), [query, pageCount]);
+  const statblockMatches = useMemo(() => statblockHits(statblocks, query), [statblocks, query]);
+  const contents = useMemo(() => searchContents(outline, parsed), [outline, parsed]);
+
+  const debouncedParsed = useMemo(() => parseSearchQuery(debounced), [debounced]);
+  const debouncedContents = useMemo(() => searchContents(outline, debouncedParsed), [outline, debouncedParsed]);
+
+  const [found, setFound] = useState<IndexedSearchState>(EMPTY_STATE);
 
   useEffect(() => {
-    if (!searched) return undefined;
+    if (!index || debouncedParsed.charCount < MIN_SEARCH_CHARS) return undefined;
+    if (index.getProgress().phase === 'idle') index.ensure();
+    const phase = index.getProgress().phase;
+    if (phase === 'scanned' || phase === 'restricted') {
+      setFound({ query: debounced, revision, headings: [], textPages: [], textCount: 0 });
+      return undefined;
+    }
     const controller = new AbortController();
-    const { signal } = controller;
-    const timer = window.setTimeout(() => {
-      setText({ query, hits: [], status: 'searching' });
-      void searchPageTexts(job.texts, {
-        query,
-        pageCount,
-        signal,
-        onHits: (hits) => setText((current) => (current.query === query ? { ...current, hits: [...current.hits, ...hits] } : current)),
-      }).then((end) => {
-        if (!signal.aborted) setText((current) => (current.query === query ? { ...current, status: end } : current));
-      });
-    }, TYPING_MS);
-    return () => {
-      window.clearTimeout(timer);
-      controller.abort();
-    };
-  }, [job, query, pageCount, searched]);
+    void runSlicedSearch(index.indexedPages, debouncedParsed, debouncedContents, controller.signal).then((result) => {
+      if (result && !controller.signal.aborted) {
+        setFound({ query: debounced, revision, headings: result.headings, textPages: result.textPages, textCount: result.textCount });
+      }
+    });
+    return () => controller.abort();
+  }, [index, debounced, debouncedParsed, debouncedContents, revision]);
 
-  const named = useMemo((): SearchHit[] => {
-    const page = pageHit(query, pageCount);
-    return [...statblockHits(statblocks, query), ...(page ? [page] : [])];
-  }, [statblocks, query, pageCount]);
+  const current = searched && found.query === query ? found : null;
+  const headings = current ? current.headings : [];
+  const textPages = current ? current.textPages : [];
+  const textCount = current ? current.textCount : 0;
+  const settled = current !== null && debounced === query && current.revision === revision;
+  const status = searchStatus(searched, progress, settled);
 
-  const current = searched && text.query === query ? text : null;
+  const flat = useMemo(
+    () => flattenSearchHits(page, statblockMatches, contents, headings, textPages),
+    [page, statblockMatches, contents, headings, textPages],
+  );
+
   return {
-    hits: current ? [...named, ...current.hits] : named,
-    text: searched ? (current?.status ?? 'searching') : 'none',
+    query,
+    page,
+    statblocks: statblockMatches,
+    contents,
+    headings,
+    textPages,
+    textCount,
+    index: progress,
+    status,
+    flat,
   };
 }

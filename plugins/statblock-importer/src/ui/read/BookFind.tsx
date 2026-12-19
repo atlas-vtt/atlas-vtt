@@ -1,21 +1,34 @@
-import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
 import { Platform } from 'obsidian';
+import type { Rect } from '../../geometry/rect';
 import { t } from '../../i18n';
-import { foldQuery, type SearchHit, type StatblockName, type TextHit } from '../../read/bookSearch';
-import { MIN_TEXT_QUERY } from '../../read/pageTexts';
+import type { StatblockName } from '../../read/bookSearch';
+import { placeOfHit, type BookSearchHit } from '../../read/searchModel';
+import { MIN_SEARCH_CHARS, parseSearchQuery } from '../../read/searchQuery';
 import { Button, LabelTooltip } from '../common/primitives';
 import { usePageCount, usePanel } from '../panel/PanelContext';
 import { FindList } from './FindList';
 import { usePages } from './PagesContext';
+import { useOptionalReader } from './ReaderContext';
 import { useBookSearch } from './useBookSearch';
 
 const NO_NAMES: readonly StatblockName[] = [];
+/** Today's unvirtualized dropdown caps DOM rows while the search engine and result model stay uncapped. */
+const MAX_DISPLAY_HITS = 200;
+
+/** The active hit marked on its page (`rects` pins the exact line/heading in page points). */
+export interface FindMarkHit {
+  readonly page: number;
+  readonly index: number;
+  readonly line?: number;
+  readonly rects?: readonly Rect[];
+}
 
 /** What Read marks on its pages: every match of the query, the one gone to set apart. */
 export interface FindMark {
   readonly query: string;
-  readonly hit: TextHit | null;
+  readonly hit: FindMarkHit | null;
 }
 
 interface BookFindProps {
@@ -23,6 +36,13 @@ interface BookFindProps {
   readonly statblocks: readonly StatblockName[] | null;
   /** Read: told what to mark; Enter goes on to the next hit (Shift+Enter back) and the field stays open. */
   readonly onMark?: (mark: FindMark | null) => void;
+}
+
+function markHitOf(hit: BookSearchHit | undefined): FindMarkHit | null {
+  if (!hit) return null;
+  if (hit.kind === 'text') return { page: hit.page, index: hit.index, line: hit.line, rects: hit.place.rects };
+  if (hit.kind === 'heading') return { page: hit.page, index: 0, ...(hit.place.line !== null ? { line: hit.place.line } : {}), rects: hit.place.rects };
+  return null;
 }
 
 /**
@@ -36,6 +56,7 @@ interface BookFindProps {
 export function BookFind({ statblocks, onMark }: BookFindProps): React.JSX.Element {
   const { keys } = usePanel();
   const { dispatch } = usePages();
+  const reader = useOptionalReader();
   const pageCount = usePageCount();
   const [open, setOpen] = useState(false);
   const [listed, setListed] = useState(true);
@@ -48,10 +69,11 @@ export function BookFind({ statblocks, onMark }: BookFindProps): React.JSX.Eleme
   const root = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const listId = useId();
-  const { hits, text } = useBookSearch(open ? query : '', statblocks ?? NO_NAMES);
+  const result = useBookSearch(open ? query : '', statblocks ?? NO_NAMES);
+  const hits = useMemo(() => (result.flat.length > MAX_DISPLAY_HITS ? result.flat.slice(0, MAX_DISPLAY_HITS) : result.flat), [result.flat]);
   const placeholder = t(statblocks === null ? 'tokens.findPlaceholder' : 'book.find.placeholder');
-  const pickedHit = picked === null ? null : hits[picked];
-  const goneTo = pickedHit?.kind === 'text' ? pickedHit : null;
+  const goneTo = useMemo(() => (picked === null ? null : markHitOf(hits[picked])), [picked, hits]);
+  const busy = result.status === 'searching' || result.status === 'indexing';
 
   const focusField = useCallback((): void => {
     field.current?.focus();
@@ -74,7 +96,8 @@ export function BookFind({ statblocks, onMark }: BookFindProps): React.JSX.Eleme
     return true;
   }) : undefined), [keys, open]);
   useEffect(() => {
-    onMark?.(open && foldQuery(query).length >= MIN_TEXT_QUERY ? { query, hit: goneTo } : null);
+    const valid = open && parseSearchQuery(query).charCount >= MIN_SEARCH_CHARS;
+    onMark?.(valid ? { query, hit: goneTo } : null);
   }, [onMark, open, query, goneTo]);
 
   useEffect(() => {
@@ -87,8 +110,17 @@ export function BookFind({ statblocks, onMark }: BookFindProps): React.JSX.Eleme
     return () => doc.removeEventListener('pointerdown', away);
   }, [open]);
 
-  const pick = (hit: SearchHit, index: number): void => {
-    dispatch({ type: 'goto', page: hit.page, pageCount, ...(hit.kind === 'statblock' && { show: hit.id }) });
+  const pick = (hit: BookSearchHit, index: number): void => {
+    const place = placeOfHit(hit);
+    if (reader && !place.statblockId) {
+      reader.go({
+        page: place.page,
+        top: place.top,
+        ...(place.rects.length > 0 ? { focus: { type: 'flash', page: place.page, rects: place.rects } } : {}),
+      });
+    } else {
+      dispatch({ type: 'goto', page: place.page, pageCount, ...(place.statblockId ? { show: place.statblockId } : {}) });
+    }
     setListed(false);
     setPicked(index);
     setActive(index);
@@ -97,7 +129,7 @@ export function BookFind({ statblocks, onMark }: BookFindProps): React.JSX.Eleme
   useEffect(() => {
     if (awaiting === null) return;
     const first = hits[0];
-    if (awaiting !== query || (!first && text !== 'searching')) setAwaiting(null);
+    if (awaiting !== query || (!first && !busy)) setAwaiting(null);
     else if (first) {
       setAwaiting(null);
       pick(first, 0);
@@ -110,7 +142,7 @@ export function BookFind({ statblocks, onMark }: BookFindProps): React.JSX.Eleme
     if (step !== 0 && hits.length > 0) {
       if (listed) setActive(around(step));
       setListed(true);
-    } else if (event.key === 'Enter' && hits.length === 0 && text === 'searching') {
+    } else if (event.key === 'Enter' && hits.length === 0 && busy) {
       setAwaiting(query);
     } else if (event.key === 'Enter' && hits.length > 0) {
       // In Read the first Enter goes to the hit chosen, each one after it to the next.
@@ -159,7 +191,18 @@ export function BookFind({ statblocks, onMark }: BookFindProps): React.JSX.Eleme
           onKeyDown={onKeyDown}
         />
       </div>
-      {shown && <FindList id={listId} hits={hits} text={text} active={active} onActive={setActive} onPick={(hit) => pick(hit, hits.indexOf(hit))} />}
+      {shown && (
+        <FindList
+          id={listId}
+          hits={hits}
+          totalCount={result.flat.length}
+          status={result.status}
+          index={result.index}
+          active={active}
+          onActive={setActive}
+          onPick={(hit) => pick(hit, hits.indexOf(hit))}
+        />
+      )}
     </div>
   );
 }

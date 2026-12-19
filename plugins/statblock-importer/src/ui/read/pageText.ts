@@ -1,6 +1,7 @@
 import { mergeLineRects, charRect } from '../../read/readerGeometry';
 import type { ReaderLine, ReaderPage } from '../../read/readerTypes';
-import { foldChar, foldQuery } from '../../read/bookSearch';
+import { foldChar } from '../../read/bookSearch';
+import { parseSearchQuery } from '../../read/searchQuery';
 import { containsPoint, type Rect } from '../../geometry/rect';
 import type { Highlight } from '../../read/readerTypes';
 import type { PageSelection } from './readerFocus';
@@ -67,19 +68,44 @@ function foldedPage(lines: readonly ReaderLine[]): { readonly folded: string; re
   return { folded, origin };
 }
 
-/** Every match of `query` on the page, in order and as the search counts them, each as its line boxes. */
+/** Whether two page-point rectangles overlap within `tolerance` points on both axes. */
+export function rectsOverlap(a: Rect, b: Rect, tolerance = 2): boolean {
+  return a[0] <= b[2] + tolerance && a[2] >= b[0] - tolerance && a[1] <= b[3] + tolerance && a[3] >= b[1] - tolerance;
+}
+
+/** Every match of `query` (single term, quoted phrase, or multi-word terms) on the page, in order, each as its line boxes. */
 export function findMarks(page: Pick<ReaderPage, 'lines'>, query: string): Rect[][] {
-  const wanted = foldQuery(query);
-  if (!wanted) return [];
+  const parsed = parseSearchQuery(query);
+  if (parsed.terms.length === 0) return [];
   const { folded, origin } = foldedPage(page.lines);
+  const ranges: { readonly start: number; readonly end: number }[] = [];
+
+  const collect = (needle: string, skipCovered: boolean): void => {
+    if (!needle) return;
+    let at = folded.indexOf(needle);
+    while (at >= 0) {
+      const end = at + needle.length;
+      if (!skipCovered || !ranges.some((existing) => at < existing.end && end > existing.start)) {
+        ranges.push({ start: at, end });
+      }
+      at = folded.indexOf(needle, end);
+    }
+  };
+
+  if (parsed.terms.length === 1) {
+    collect(parsed.terms[0]?.text ?? '', false);
+  } else {
+    collect(parsed.folded, false);
+    for (const term of parsed.terms) collect(term.text, true);
+    ranges.sort((a, b) => a.start - b.start || a.end - b.end);
+  }
+
   const marks: Rect[][] = [];
-  let at = folded.indexOf(wanted);
-  while (at >= 0) {
-    const chars = origin.slice(at, at + wanted.length).filter((index) => index >= 0);
+  for (const range of ranges) {
+    const chars = origin.slice(range.start, range.end).filter((index) => index >= 0);
     const first = chars[0];
     const last = chars.at(-1);
     if (first !== undefined && last !== undefined) marks.push(rangeRects(page, first, last + 1));
-    at = folded.indexOf(wanted, at + wanted.length);
   }
   return marks;
 }
