@@ -18,6 +18,7 @@ import { AnimatedImage, decodesAnimatedImages } from './art/animatedImage';
 import { isAnimatedImage } from '../../imageProcessing/animatedImages';
 import { imageMimeType } from '../decodedImage';
 import { requestRender } from '../RenderScheduler';
+import { belowLooks } from './TokenOverlays';
 import { ArtFrameClock } from '../utils/artFrameClock';
 import { DEFAULT_LIGHTING_QUALITY } from '../../lighting/lightingQuality';
 import { SettingsService } from '../../services/SettingsService';
@@ -53,6 +54,8 @@ export class TextureCache {
   private readonly versions = new Map<string, number>();
   /** Raised by `destroyAll`: a load started before it frees what it brings. */
   private generation = 0;
+  /** What other plugins draw on tokens, for those this art is held for outside the token renderer (`BelowTokens`). */
+  readonly looks = belowLooks;
   private readonly videos: TokenVideos;
   private readonly maxVideoBytes: number;
   private placeholder: Texture | null = null;
