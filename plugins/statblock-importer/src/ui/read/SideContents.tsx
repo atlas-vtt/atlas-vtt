@@ -10,6 +10,8 @@ import type { PagePlace } from './ReaderContext';
 /** Estimated height of one table-of-contents row and fallback viewport size for jsdom tests. */
 const OUTLINE_ROW_HEIGHT = 36;
 const OUTLINE_INDENT_PX = 12;
+/** An entry's indent, taken by its row inside its padding: the row and its highlight span the list at every depth. */
+const INDENT = '--asi-outline-indent';
 const INITIAL_OUTLINE_RECT = { width: 248, height: 600 };
 const observeOutlineScroller = observeScrollerRect(INITIAL_OUTLINE_RECT);
 const NO_WORDS: readonly string[] = [];
@@ -51,7 +53,7 @@ const ContentsRow = React.memo(function ContentsRow({ entry, depth, match, words
       data-index={index}
       className="asi-reader-side__tree-item"
       data-above={match ? undefined : ''}
-      style={{ transform: `translateY(${top}px)`, ...(depth > 0 ? { paddingInlineStart: `${depth * OUTLINE_INDENT_PX}px` } : undefined) }}
+      style={{ transform: `translateY(${top}px)`, ...(depth > 0 ? { [INDENT]: `${depth * OUTLINE_INDENT_PX}px` } : undefined) }}
     >
       <button type="button" className="asi-reader-side__row" data-match={match && words.length > 0 ? '' : undefined} disabled={entry.page === null} onClick={() => entry.page !== null && go({ page: entry.page, top: entry.top })}>
         <span className="asi-reader-side__text"><MatchedText text={entry.title || t('reader.contents.untitled')} words={marked} /></span>

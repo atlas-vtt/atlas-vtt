@@ -14,6 +14,7 @@ import { CropToken, TokenRingPicture } from './CropToken';
 import { LooseText } from './LooseText';
 import { plainText } from './fieldValues';
 import type { TokenList as Listed } from './viewerState';
+import { SCROLL_AREA } from '../../kit/scrollArea';
 
 /** A token row's height (80 px token + 8 px padding top and bottom) and the gap between rows (`_scan-art.scss`). */
 const ROW_HEIGHT = 96;
@@ -131,7 +132,7 @@ export function TokenList(): React.JSX.Element {
             options={[{ value: 'all', label: t('book.tokens.all') }, { value: 'pages', label: t(inView.length > 1 ? 'book.tokens.onPages' : 'book.tokens.onPage') }]}
           />
         </div>
-        <div ref={scroller} className="asi-book-strip__scroller asi-token-list">
+        <div ref={scroller} className={`asi-book-strip__scroller asi-token-list ${SCROLL_AREA}`}>
           {tokens.length === 0 ? (
             <p className="asi-muted asi-book-strip__empty">{t(empty)}</p>
           ) : (

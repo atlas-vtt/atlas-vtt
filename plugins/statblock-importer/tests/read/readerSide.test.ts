@@ -133,4 +133,17 @@ describe('the Read tab\'s side panel in a compact panel', () => {
     act(() => rows[2]?.click());
     expect(host.querySelector('output')?.dataset.page).toBe('1');
   });
+
+  it('indents a nested entry inside its row, so every row spans the list, and scrolls in an area Atlas gives its own scrollbar', () => {
+    const { host } = mounted(false, LARGE_OUTLINE);
+    const items = [...host.querySelectorAll<HTMLElement>('.asi-reader-side__tree-item')];
+    const nested = items.filter((item) => item.style.getPropertyValue('--asi-outline-indent') !== '');
+    expect(nested.length).toBeGreaterThan(0);
+    // The item itself keeps the list's whole width: no padding or margin of its own narrows its row.
+    expect(items.map((item) => [item.style.paddingInlineStart, item.style.paddingLeft, item.style.marginLeft].join('')).join('')).toBe('');
+    // Atlas takes an element for one of its scroll areas by a class that begins with `atlas-`.
+    const area = host.querySelector('.asi-reader-side__body');
+    expect(area?.tagName).toBe('DIV');
+    expect(/(^| )atlas-/.test(area?.getAttribute('class') ?? '')).toBe(true);
+  });
 });

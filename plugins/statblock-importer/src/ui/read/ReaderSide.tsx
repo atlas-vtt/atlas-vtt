@@ -9,6 +9,7 @@ import { useReader, type PagePlace } from './ReaderContext';
 import { SideContents } from './SideContents';
 import { SideHighlights } from './SideHighlights';
 import { SideSearch, type SideList } from './SideSearch';
+import { SCROLL_AREA } from '../kit/scrollArea';
 
 /** What the search of each of the side panel's lists holds. */
 export type SideQueries = Readonly<Record<SideList, string>>;
@@ -66,7 +67,7 @@ export function ReaderSide({ statblocks, queries, onQuery, onWent, naming = null
       />
       <div
         ref={scroller}
-        className="asi-reader-side__body"
+        className={`asi-reader-side__body ${SCROLL_AREA}`}
         onKeyDown={(event) => {
           if (event.key !== 'ArrowUp' || event.target !== firstRow()) return;
           // The key leads back to the search, and turns no page.

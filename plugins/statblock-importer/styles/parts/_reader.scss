@@ -145,6 +145,12 @@ $highlights: (
       box-sizing: border-box;
     }
 
+    // An outline entry is indented inside its row, so every row, and the highlight under the pointer, is as wide as
+    // the list whatever its depth.
+    .asi-reader-side__tree-item > .asi-reader-side__row {
+      padding-inline-start: calc(#{$spacing-s} + var(--asi-outline-indent, 0px));
+    }
+
     .asi-reader-side__row {
       @include atlas-flex-row($spacing-s);
       box-sizing: border-box;
