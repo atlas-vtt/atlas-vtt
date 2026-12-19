@@ -51,6 +51,17 @@ function framePaint(win: Window | null, paint: () => void): { schedule: () => vo
   };
 }
 
+/**
+ * `distance` in CSS pixels, from `screen` (a CSS pixel's place on the screen) on, made to end on a device pixel of `win`.
+ * The compositor draws the pages' canvases and the rest of the panel each on whole device pixels, rounding a place that
+ * falls inside one its own way: a panel moved to such a place has its pages a fraction of a pixel off its bars, a
+ * fraction that changes from frame to frame as it moves on.
+ */
+function toDevicePixel(screen: number, distance: number, win: Window | null): number {
+  const ratio = win?.devicePixelRatio || 1;
+  return Math.round((screen + distance) * ratio) / ratio - screen;
+}
+
 /** How long a released resize keeps the pages' scaled picture for a page that never lays them out anew. */
 const LAYOUT_WAIT_MS = 1000;
 
@@ -95,6 +106,12 @@ export function followMove(panel: HTMLElement, down: PointerEvent, start: Rect, 
   const paint = framePaint(win, () => {
     panel.style.translate = `${last.x - start.x}px ${last.y - start.y}px`;
   });
+  // Where the panel stands on the screen as it starts to move, read once.
+  let origin = { left: 0, top: 0 };
+  const moved = (dx: number, dy: number): Rect => {
+    const box = moveRect(start, dx, dy, frame);
+    return { ...box, x: start.x + toDevicePixel(origin.left, box.x - start.x, win), y: start.y + toDevicePixel(origin.top, box.y - start.y, win) };
+  };
   const follow = followPointer(panel, down, {
     move: (event) => {
       const dx = event.clientX - down.clientX;
@@ -102,13 +119,14 @@ export function followMove(panel: HTMLElement, down: PointerEvent, start: Rect, 
       if (!moving) {
         if (Math.hypot(dx, dy) < MOVE_THRESHOLD) return;
         moving = true;
+        origin = panel.getBoundingClientRect();
         panel.classList.add('is-moving');
         doc.addEventListener('selectstart', blockSelection);
         follow.capture();
         // A press on the handle's text began a selection, which the move must not extend.
         doc.getSelection()?.removeAllRanges();
       }
-      last = moveRect(start, dx, dy, frame);
+      last = moved(dx, dy);
       paint.schedule();
     },
     end: (_event, lost) => {
@@ -134,6 +152,7 @@ export function followResize(panel: HTMLElement, handle: HTMLElement, down: Poin
   const host = panel.querySelector<HTMLElement>(':scope > .asi-panel__host');
   let resizing = false;
   let last = start;
+  let origin = { left: 0, top: 0 };
   const blockSelection = (event: Event): void => { event.preventDefault(); };
   // Resize the frame once per animation frame while holding the host box steady so the page inside refits once on release.
   const paint = framePaint(win, () => {
@@ -150,6 +169,7 @@ export function followResize(panel: HTMLElement, handle: HTMLElement, down: Poin
     move: (event) => {
       if (!resizing) {
         resizing = true;
+        origin = panel.getBoundingClientRect();
         if (host) held.get(host)?.();
         if (host && host.offsetWidth > 0 && host.offsetHeight > 0) {
           host.style.width = `${host.offsetWidth}px`;
@@ -159,7 +179,9 @@ export function followResize(panel: HTMLElement, handle: HTMLElement, down: Poin
         doc.addEventListener('selectstart', blockSelection);
       }
       const [dx, dy] = [event.clientX - down.clientX, event.clientY - down.clientY];
-      last = shape ? resizeShaped(start, edge, dx, dy, frame, shape) : resizeRect(start, edge, dx, dy, frame);
+      const box = shape ? resizeShaped(start, edge, dx, dy, frame, shape) : resizeRect(start, edge, dx, dy, frame);
+      // An edge that stays where it is stays put; one that moves comes to a device pixel.
+      last = { ...box, x: box.x === start.x ? box.x : start.x + toDevicePixel(origin.left, box.x - start.x, win), y: box.y === start.y ? box.y : start.y + toDevicePixel(origin.top, box.y - start.y, win) };
       paint.schedule();
     },
     end: () => {

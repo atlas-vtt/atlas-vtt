@@ -9,6 +9,10 @@
 /// The bars come back quickly as the pointer arrives and go more slowly, as Atlas's own buttons do.
 $show: 120ms;
 $hide: $transition-normal;
+/// How far the bars of a book in its pages' shape reach past the box's edges, where the box cuts them: more than a device pixel.
+$bleed: 3px;
+/// A book in its pages' shape whose bars show, as long as no leaf turns.
+$zen-bars-shown: ".asi-book-shell[data-panel='floating'][data-reading][data-book-only]:not(:has(.asi-page-turn[data-turning]))";
 
 @mixin book-float {
   .asi-importer {
@@ -213,6 +217,58 @@ $hide: $transition-normal;
       background-color: var(--background-secondary);
       pointer-events: auto;
       transition-duration: $show;
+    }
+
+    // Book only, while the bars show: the box is one panel, cut by one rounded edge, the pages' shadow on a layer of its
+    // own under it, as the pages' own are (`_spine.scss`). Its parts lie square inside that edge: a part's own rounded
+    // edge over the page's, as each had, lets the paper show through the part's antialiased pixels, a hairline round
+    // the bars' corners and edges. The compositor cuts each layer by a rounded edge alone (the pages are canvases,
+    // layers of their own), and two cut edges over each other leave the same hairline: the mask draws all the box's
+    // layers into one picture first, which the clip path then cuts once. A leaf turning lifts the cut, as it rises
+    // past the box.
+    &[data-atlas-panel]:not([data-atlas-panel-idle]):has(> #{$zen-bars-shown})::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      border-radius: var(--atlas-panel-inner-radius);
+      box-shadow: $shadow-elevated;
+      pointer-events: none;
+    }
+
+    &[data-atlas-panel]:not([data-atlas-panel-idle]) > #{$zen-bars-shown} {
+      --asi-page-radius: 0px;
+      --asi-page-shadow: none;
+      mask-image: linear-gradient(#000 0 0);
+      clip-path: inset(0 round var(--atlas-panel-inner-radius));
+
+      > .asi-book-header,
+      .asi-reader-bar,
+      .asi-reader-side,
+      .asi-reader__spread,
+      .asi-reader[data-side]:not([data-compact]) .asi-reader__spread,
+      .asi-book-spread {
+        border-radius: 0;
+      }
+
+      .asi-book-spread {
+        box-shadow: none;
+      }
+
+      // Each part reaches past the box's edges it lies at, its ground drawn on beyond them, so the cut is through the
+      // part alone where the box's edge falls inside a device pixel: the page, drawn on whole device pixels, would show
+      // in the part of the pixel the part's own edge leaves.
+      > .asi-book-header {
+        box-shadow: 0 (-$bleed) var(--background-primary), (-$bleed) 0 var(--background-primary), $bleed 0 var(--background-primary);
+      }
+
+      .asi-reader-bar {
+        box-shadow: (-$bleed) 0 var(--background-primary), $bleed 0 var(--background-primary);
+      }
+
+      .asi-reader[data-side]:not([data-compact]) .asi-reader-side {
+        box-shadow: (-$bleed) 0 var(--background-secondary), 0 $bleed var(--background-secondary);
+      }
     }
 
     // That ground is the whole box, under the top row and the side panel too, and the shaped panel cuts nothing: it has
