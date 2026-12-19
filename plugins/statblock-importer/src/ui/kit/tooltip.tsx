@@ -46,6 +46,8 @@ interface LabelTooltipProps {
   describe?: boolean;
   /** For a sentence or two of explanation: the label wraps instead of running on one line. */
   multiline?: boolean;
+  /** Shows nothing while false, as for a text shown whole: `children` keep their place and name. */
+  shown?: boolean;
   children: React.ReactElement;
 }
 
@@ -54,11 +56,11 @@ interface LabelTooltipProps {
  * The name is set through `aria-labelledby`, which takes precedence over an
  * `aria-label` on `children`. Never give `children` a `title`: it adds the browser's tooltip.
  */
-export function LabelTooltip({ label, describe = false, multiline = false, children }: LabelTooltipProps): React.ReactElement {
+export function LabelTooltip({ label, describe = false, multiline = false, shown = true, children }: LabelTooltipProps): React.ReactElement {
   const labelId = React.useId();
   const hasProvider = React.useContext(ProviderMounted);
   const tooltip = (
-    <TooltipPrimitive.Root>
+    <TooltipPrimitive.Root {...(shown ? {} : { open: false })}>
       <TooltipPrimitive.Trigger asChild {...(describe ? { 'aria-describedby': labelId } : { 'aria-labelledby': labelId })}>{children}</TooltipPrimitive.Trigger>
       <span id={labelId} hidden>{label}</span>
       <TooltipContent side="top" sideOffset={10}>

@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useRef } from 'react';
+import { useTextCut } from '../common/useTextCut';
 import { Pencil, X } from 'lucide-react';
 import { t } from '../../i18n';
 import type { BookmarkEntry } from '../../read/bookmarks';
@@ -25,6 +26,9 @@ export function BookmarkRow({ entry, naming, onGo, onName, onNamed, onRemove }: 
   const rename = t('book.bookmarks.rename');
   const remove = t('book.bookmarks.remove');
   const focus = useFocusAfterNaming(naming);
+  const name = useRef<HTMLSpanElement>(null);
+  // A name too long for the row is cut: then the tooltip shows it whole.
+  const cut = useTextCut(name, naming ? null : entry.name);
   return (
     <li className="asi-book-marks__row" data-naming={naming || undefined}>
       {naming ? (
@@ -44,10 +48,12 @@ export function BookmarkRow({ entry, naming, onGo, onName, onNamed, onRemove }: 
           </span>
         </div>
       ) : (
-        <button ref={focus.row} type="button" className="asi-book-marks__go" onClick={onGo}>
-          <span className="asi-book-marks__page">{page}</span>
-          {entry.name !== null && <span className="asi-book-marks__name">· {entry.name}</span>}
-        </button>
+        <LabelTooltip label={entry.name ?? page} describe shown={cut}>
+          <button ref={focus.row} type="button" className="asi-book-marks__go" onClick={onGo}>
+            <span className="asi-book-marks__page">{page}</span>
+            {entry.name !== null && <span ref={name} className="asi-book-marks__name">· {entry.name}</span>}
+          </button>
+        </LabelTooltip>
       )}
       {!naming && (
         <>
