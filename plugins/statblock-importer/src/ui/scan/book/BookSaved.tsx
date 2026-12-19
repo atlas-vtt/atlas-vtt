@@ -35,6 +35,25 @@ function writtenPictures(summary: SaveSummary, tokensOnly: boolean): string | nu
   return summary.pictures > 0 || summary.tokens > 0 ? [t('book.saved.pictures', { count: summary.pictures }), t('book.saved.tokens', { count: summary.tokens })].join(' · ') : null;
 }
 
+/** A line of what an import did; `muted` for a count said beside the others. */
+export interface SavedLine {
+  readonly text: string;
+  readonly muted?: boolean;
+}
+
+/** What an import wrote and where, under its title, line by line. */
+export function savedLines(summary: SaveSummary, tokensOnly: boolean): SavedLine[] {
+  const pictures = writtenPictures(summary, tokensOnly);
+  return [
+    ...(summary.statblocks + summary.pictures + summary.tokens > 0 ? [{ text: summary.folder ? t('book.saved.folder', { folder: summary.folder }) : t('book.saved.root') }] : []),
+    ...(summary.library ? libraryLines(summary.library).map((text) => ({ text })) : []),
+    ...(pictures ? [{ text: pictures, muted: true }] : []),
+    ...(summary.patched > 0 ? [{ text: t('book.saved.patched', { count: summary.patched }) }] : []),
+    ...(summary.conflicts > 0 ? [{ text: t('book.saved.conflicts', { count: summary.conflicts }) }] : []),
+    ...(summary.keptPictures > 0 ? [{ text: t('book.saved.keptPictures', { count: summary.keptPictures }) }] : []),
+  ];
+}
+
 /**
  * After the save: what this import wrote and where, the tokens that went into Atlas's collection, notes
  * the user changed in the vault and what was done to them, the way back to the book to pick more,
@@ -48,18 +67,12 @@ export function BookSaved({ onUndo, tokensOnly = false }: { onUndo: () => void; 
   const showTokens = useShowTokens();
   const titleId = useId();
   if (!summary) return <section className="asi-step" />;
-  const pictures = writtenPictures(summary, tokensOnly);
   return (
     <section className="asi-step asi-scan-fit" aria-labelledby={titleId}>
       <section className="asi-scan-card">
         <div className="asi-scan-card__says">
           <h2 className="asi-step__title" id={titleId}>{savedTitle(summary)}</h2>
-          {summary.statblocks + summary.pictures + summary.tokens > 0 && <p>{summary.folder ? t('book.saved.folder', { folder: summary.folder }) : t('book.saved.root')}</p>}
-          {summary.library && libraryLines(summary.library).map((line) => <p key={line}>{line}</p>)}
-          {pictures && <p className="asi-muted">{pictures}</p>}
-          {summary.patched > 0 && <p>{t('book.saved.patched', { count: summary.patched })}</p>}
-          {summary.conflicts > 0 && <p>{t('book.saved.conflicts', { count: summary.conflicts })}</p>}
-          {summary.keptPictures > 0 && <p>{t('book.saved.keptPictures', { count: summary.keptPictures })}</p>}
+          {savedLines(summary, tokensOnly).map((line) => <p key={line.text} className={line.muted ? 'asi-muted' : undefined}>{line.text}</p>)}
         </div>
         <div className="asi-scan-card__actions">
           {showTokens && <Button type="button" variant="secondary" onClick={showTokens}>{t('book.saved.showTokens')}</Button>}

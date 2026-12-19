@@ -25,6 +25,7 @@
 @use 'parts/book-find' as book-find;
 @use 'parts/reader' as reader;
 @use 'parts/reader-tools' as reader-tools;
+@use 'parts/tokens-saved' as tokens-saved;
 @use 'parts/side-search' as side-search;
 @use 'parts/highlight-note' as highlight-note;
 @use 'parts/screen-book' as screen-book;
@@ -60,6 +61,7 @@
 @include book-find.book-find;
 @include reader.reader;
 @include reader-tools.reader-tools;
+@include tokens-saved.tokens-saved;
 @include side-search.side-search;
 @include highlight-note.highlight-note;
 @include screen-book.screen-book;
