@@ -17,6 +17,7 @@ import { offeredTools, toolOf, toolReady, type ToolId } from '../tools/readerToo
 import { ToolsProvider, type PagesTool, type Tools } from '../tools/ToolsContext';
 import { ToolHosts, ToolHostsProvider } from '../tools/toolHosts';
 import { NO_END, TOOL_VIEWS } from '../tools/toolViews';
+import { shownLayout } from './shownLayout';
 
 const NOT_SAVING: SavingState = { kind: 'idle' };
 
@@ -50,7 +51,7 @@ export function BookShell({ inbox }: { inbox: PlaceInbox }): React.JSX.Element {
   const panel = usePanelLayout(root);
   const floating = panel.mode === 'floating';
   const onlyBook = active === null && bookOnly;
-  const layout = panel.narrow && !onlyBook ? 'single' : chosen;
+  const layout = shownLayout(chosen, panel.narrow, bookOnly);
   const { viewer, dispatch, pages } = useBookPages(job, layout);
   useBookOnlyShape(onlyBook, layout);
 
