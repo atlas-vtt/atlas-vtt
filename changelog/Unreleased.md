@@ -16,6 +16,7 @@
 
 ## Fixed
 
+- Creatures under Fog of War no longer show a ring above the fog to your players, in the player window, session view or online, when their vision is switched on. Only the party keeps its ring there: player characters, tokens you gave a player, and tokens you moved to the players' side.
 - Closing the player window takes back the picture it showed.
 - With the player window open, Atlas's messages, dialogs and shortcuts such as Tab, and other plugins' pickers, stay in your window instead of going to the players' screen. Messages show in your other Obsidian windows too.
 - A fogged world map, and every fogged place its pins lead into, shows in the players' Map section under its fog as at the table, and lit places as each player sees them there, instead of being left out or saying that no world map was chosen.
