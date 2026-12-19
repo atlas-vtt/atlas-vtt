@@ -24,11 +24,11 @@
   // Mirror Atlas's host-ink adjustments for standalone importer views, dialogs and notices outside `.atlas-vtt-plugin`:
   // Obsidian's default faint ink (2.3:1 light, 3.0:1 dark) and light red (4.2:1 on white, 3.6:1 on Atlas parchment) fall
   // under WCAG 1.4.3 (4.5:1).
-  body.theme-dark:not(.atlas-look) .asi-importer {
+  .asi-importer:where(.theme-dark:not(.atlas-look) *) {
     --text-faint: color-mix(in srgb, var(--color-base-50), var(--color-base-70) 61%);
   }
 
-  body.theme-light:not(.atlas-look) .asi-importer {
+  .asi-importer:where(.theme-light:not(.atlas-look) *) {
     --text-faint: color-mix(in srgb, var(--color-base-50), var(--color-base-70) 80%);
     --text-error: color-mix(in srgb, var(--color-red), black 15%);
     --text-accent: color-mix(in oklch, var(--color-accent) 96%, black);

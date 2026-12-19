@@ -3,12 +3,13 @@ import { useSyncExternalStore } from 'react';
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
 
 function follow(onChange: () => void): () => void {
+  if (typeof window.matchMedia !== 'function') return () => undefined;
   const query = window.matchMedia(REDUCED_MOTION);
   query.addEventListener('change', onChange);
   return () => query.removeEventListener('change', onChange);
 }
 
-const reducedNow = (): boolean => window.matchMedia(REDUCED_MOTION).matches;
+const reducedNow = (): boolean => typeof window.matchMedia === 'function' && window.matchMedia(REDUCED_MOTION).matches;
 
 /** Whether reduced motion is asked for in the window `element` is in, now. */
 export function reducedMotionIn(element: Element): boolean {

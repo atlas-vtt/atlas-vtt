@@ -259,7 +259,8 @@ describe.each<'dark' | 'light'>(['dark', 'light'])('book window controls accessi
         children: React.createElement(React.Fragment, null,
           React.createElement('p', { className: 'asi-error' }, 'Folder is missing'),
           React.createElement('input', { type: 'text', className: 'asi-input', placeholder: 'Folder name' }),
-          React.createElement(Select, { value: '', placeholder: 'Pick one', options: [{ value: 'a', label: 'Alpha' }], onChange: () => undefined }),
+          React.createElement('span', { id: 'sel-lbl', className: 'asi-field-label' }, 'Collection'),
+          React.createElement(Select, { value: '', placeholder: 'Pick one', labelledBy: 'sel-lbl', options: [{ value: 'a', label: 'Alpha' }], onChange: () => undefined }),
         ),
       }));
     });
