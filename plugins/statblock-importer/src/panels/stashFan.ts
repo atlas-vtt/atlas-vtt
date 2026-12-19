@@ -27,12 +27,13 @@ const LIFT = { y: -4, scale: 1.04 } as const;
 const PEEK_SCALE = HEAP_SCALE * 0.96;
 /**
  * Where the peeking books stand by how many peek, the newest under the front one first and highest. They fan up and to
- * the right, away from the view's edge, each a little off the line, so the peek looks placed by hand.
+ * the right, away from the view's edge, each a little off the line, so the peek looks placed by hand. A third comes
+ * out lower beside the front one and reaches no further right than the second: the heap stays one heap.
  */
 const PEEK = [
   [{ x: 16, y: -46, rotate: 7 }],
   [{ x: -3, y: -54, rotate: -5 }, { x: 46, y: -36, rotate: 9 }],
-  [{ x: -4, y: -56, rotate: -6 }, { x: 45, y: -47, rotate: 5 }, { x: 88, y: -20, rotate: 14 }],
+  [{ x: -4, y: -58, rotate: -6 }, { x: 36, y: -56, rotate: 5 }, { x: 38, y: -4, rotate: 11 }],
 ] as const;
 export const PEEK_COUNT = PEEK.length;
 
