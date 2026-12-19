@@ -1,6 +1,6 @@
 import type { App } from 'obsidian';
 import { parseTemplate } from '../atlasModel/statblocks/format/parseTemplate';
-import { allBuiltInTemplates } from '../atlasModel/statblocks/library/builtInTemplates';
+import { shippedTemplates } from '../scanJob/shippedTemplates';
 import { isPlainRecord } from '../atlasModel/statblocks/values/fieldValueOf';
 import { freeName, pathIn, safeNoteName } from '../scanJob/noteNames';
 import { ensureFolder, type NoteVault } from '../scanJob/noteWriter';
@@ -24,7 +24,7 @@ export interface TemplateFile {
 }
 
 function builtIns(): FitTemplate[] {
-  return allBuiltInTemplates().map((builtIn): FitTemplate => ({
+  return shippedTemplates().map((builtIn): FitTemplate => ({
     id: builtIn.id, name: builtIn.name, builtIn: true, template: builtIn.template, raw: { ...builtIn.template }, revision: builtIn.revision,
   }));
 }

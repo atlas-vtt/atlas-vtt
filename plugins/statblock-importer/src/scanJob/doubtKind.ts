@@ -1,4 +1,4 @@
-import { builtInTemplate } from '../atlasModel/statblocks/library/builtInTemplates';
+import { shippedTemplate } from './shippedTemplates';
 import type { AbilityTag, ScanDetailFlag, ScanPlainFlag } from '../scan/scanTypes';
 import { scoreName } from './builtInScores';
 import { FIVE_E_TEMPLATE_ID } from './fiveEValues';
@@ -29,7 +29,7 @@ export interface Doubt {
   readonly paths: readonly string[];
 }
 
-const SCORES = builtInTemplate(FIVE_E_TEMPLATE_ID)?.template.fields.find((field) => field.key === 'stats');
+const SCORES = shippedTemplate(FIVE_E_TEMPLATE_ID)?.template.fields.find((field) => field.key === 'stats');
 
 const ARMOR = ['ac'];
 const HIT_POINTS = ['hp', 'hit_dice'];

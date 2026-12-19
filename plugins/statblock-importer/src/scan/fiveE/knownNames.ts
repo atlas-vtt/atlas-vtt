@@ -2,7 +2,7 @@
 
 /**
  * The names of the statblocks of the System Reference Document 5.2.1, as printed (CC BY 4.0; the
- * attribution is in README.md and THIRD_PARTY_NOTICES.md). A closed list a second look at a name
+ * attribution is in THIRD_PARTY_NOTICES.md). A closed list a second look at a name
  * may be held to, as a heading is held to the five headings: a picture that reads one of these
  * names near ours has read the name.
  */

@@ -18,6 +18,7 @@ import { BookLives, type Hold, type Ticket } from './BookLives';
 import { keepBook, openPdf, readKept, type KeptBook, type OpenedPdf, type Unopened } from './bookOpening';
 import { stoppedTask, type PdfFileInput } from '../worker/protocol';
 import { TokenWork } from '../tokens/TokenWork';
+import { BUILD_EXTRACTS } from '../plugin/extracts';
 
 /**
  * The book jobs of this session: a PDF is probed once (opened in a worker to see what its pages
@@ -238,7 +239,7 @@ export class BookSessions {
       readerRecord: reader.record,
       readerFiles: books.readers,
     };
-    if (!this.extracts) {
+    if (!BUILD_EXTRACTS || !this.extracts) {
       // What a build that extracts kept of the book's reading stays on disk as it is; its draft keeps its statblocks.
       const { app, atlas, unnamed, unnamedToken } = this.deps;
       const tokens = (): TokenWork => new TokenWork({ app, document, pdf, draft: keptDraft, collectionId: books.entry(pdf.sha256)?.collectionId ?? null, drafts: books.drafts, atlas, unnamed, unnamedToken });

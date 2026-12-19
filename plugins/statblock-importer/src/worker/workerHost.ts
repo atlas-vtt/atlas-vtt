@@ -8,6 +8,7 @@ import { layOutTextBook, type TextBookRequest, type TextPages } from '../textRea
 import { teachBook } from '../textReader/teach/teachBook';
 import { TeachingBook } from '../textReader/teach/teachingBook';
 import { ScanTasks } from './scanTasks';
+import { BUILD_EXTRACTS } from '../plugin/extracts';
 import { BOOK_HANG_MS, HANG_MS, type ErrorKind, type OpenResult, type PageBitmap, type WorkerMethod, type WorkerProgress, type WorkerRequest, type WorkerResults } from './protocol';
 
 /**
@@ -47,6 +48,8 @@ export interface HostReply {
 }
 
 const KEPT_PAGES = 12;
+/** A build that extracts no statblocks asks its worker for no reading of them, and its worker holds no reader. */
+const NO_STATBLOCKS = 'This build reads no statblocks.';
 
 export class WorkerHost {
   private source: PdfSource | null = null;
@@ -90,11 +93,13 @@ export class WorkerHost {
         return { result: bitmaps, transfer };
       }
       case 'read-text': {
+        if (!BUILD_EXTRACTS) throw new Error(NO_STATBLOCKS);
         const book = await this.layOut(request, progress);
         const { lines, detection, skipped } = book.laidOut;
         return { result: { read: readLayout(lines, request.profiles, request.templates, { detection, facts: book.facts, reading: book.reading(request.templates) }), skipped }, transfer: [] };
       }
       case 'teach-text': {
+        if (!BUILD_EXTRACTS) throw new Error(NO_STATBLOCKS);
         const book = this.laidOut ?? (await this.layOut(request, progress));
         await progress({ pass: 'book' }, BOOK_HANG_MS);
         return { result: { ...teachBook(book, request.teaching, request.profiles, request.templates), skipped: book.laidOut.skipped }, transfer: [] };
@@ -152,6 +157,7 @@ export class WorkerHost {
 
   /** The open book laid out by its text, kept for teaching in place of the one laid out before. */
   private async layOut(request: TextBookRequest, progress: HostProgress): Promise<TeachingBook> {
+    if (!BUILD_EXTRACTS) throw new Error(NO_STATBLOCKS);
     const book = new TeachingBook(await layOutTextBook(this.textPages(), request, (step) => progress(step, step.pass === 'book' ? BOOK_HANG_MS : HANG_MS)));
     this.laidOut = book;
     return book;

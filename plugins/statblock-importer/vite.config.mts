@@ -10,6 +10,10 @@ import { tesseractBundle } from './vite/tesseractBundle.mts';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const isProduction = process.env.NODE_ENV === 'production';
+// These modules only compute their exports, through calls Rollup cannot see into (Atlas's statblock model, the readers'
+// tables); free of side effects, one that no part of a build uses is left out of it, as is an inline worker none uses.
+const PURE_SOURCES = ['src/atlasModel', 'src/detect', 'src/scan', 'src/textReader'].map((dir) => path.join(root, dir) + path.sep);
+const treeshake = { moduleSideEffects: (id: string): boolean => !(PURE_SOURCES.some((dir) => id.startsWith(dir)) || /[?&]worker&inline$/.test(id)) };
 // Whether the build extracts statblocks (`src/plugin/extracts.ts`): `ASI_EXTRACTS=off` builds the plugin that reads books
 // and makes tokens, the release, whose manifest ships as it is; any other value, or none, the whole plugin, whose manifest
 // says it reads statblocks. The directory reads the repository's manifest.json, so that file describes the release.
@@ -28,15 +32,13 @@ const BANNER = extracts
  * SPDX-License-Identifier: AGPL-3.0-only
  * Contains MuPDF (AGPL-3.0-or-later, Artifex Software, Inc.): the unmodified wasm of the npm
  * package mupdf, gzipped and base64-encoded.
- * Contains the JavaScript loader of the npm package tesseract.js-core (Apache-2.0), without its
- * wasm or a language model; this build never runs it.
  */`;
 
 export default defineConfig({
   root,
-  plugins: [mupdfBundle(), tesseractBundle(), reactDomScripts(), react(), bundleChecks(path.join(root, 'manifest.json'), extracts ? EXTRACTS_DESCRIPTION : null)],
+  plugins: [mupdfBundle(), tesseractBundle(), reactDomScripts(), react(), bundleChecks(path.join(root, 'manifest.json'), extracts ? EXTRACTS_DESCRIPTION : null, !extracts)],
   // The workers are ES module workers: MuPDF's module awaits its wasm at the top level.
-  worker: { format: 'es', plugins: () => [mupdfBundle(), tesseractBundle()], rollupOptions: { output: { inlineDynamicImports: true } } },
+  worker: { format: 'es', plugins: () => [mupdfBundle(), tesseractBundle()], rollupOptions: { treeshake, output: { inlineDynamicImports: true } } },
   define: {
     'process.env.NODE_ENV': JSON.stringify(isProduction ? 'production' : 'development'),
     __ASI_EXTRACTS__: JSON.stringify(extracts),
@@ -57,6 +59,7 @@ export default defineConfig({
     minify: isProduction,
     lib: { entry: path.join(root, 'main.ts'), formats: ['cjs'], fileName: () => 'main.js' },
     rollupOptions: {
+      treeshake,
       external: ['obsidian', 'electron', ...builtinModules],
       output: {
         banner: BANNER,

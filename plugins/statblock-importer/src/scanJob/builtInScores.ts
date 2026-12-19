@@ -1,7 +1,7 @@
 import { labelFromKey } from '../atlasModel/statblocks/model/fieldKeys';
 import type { ScoresBlock, TemplateField } from '../atlasModel/statblocks/model/templateTypes';
 import { flattenReadingOrder } from '../atlasModel/statblocks/model/treeQueries';
-import { allBuiltInTemplates } from '../atlasModel/statblocks/library/builtInTemplates';
+import { shippedTemplates } from './shippedTemplates';
 
 /**
  * What Atlas's built-in templates say about scores: the slots a field of scores has by convention,
@@ -10,7 +10,7 @@ import { allBuiltInTemplates } from '../atlasModel/statblocks/library/builtInTem
  */
 
 function scoreFields(): TemplateField[] {
-  return allBuiltInTemplates().flatMap((builtIn) => builtIn.template.fields.filter((field) => field.type === 'scores' && field.slots !== undefined));
+  return shippedTemplates().flatMap((builtIn) => builtIn.template.fields.filter((field) => field.type === 'scores' && field.slots !== undefined));
 }
 
 /** The slots a built-in template gives a field of scores with this key and this many values, if one does. */
@@ -27,7 +27,7 @@ export function conventionalSlots(key: string, count: number): Pick<TemplateFiel
  */
 export function conventionalScoresBlock(key: string, count: number): Omit<ScoresBlock, 'id'> | null {
   let best: ScoresBlock | null = null;
-  for (const { template } of allBuiltInTemplates()) {
+  for (const { template } of shippedTemplates()) {
     if (!template.fields.some((field) => field.key === key && field.type === 'scores' && field.slots?.length === count)) continue;
     for (const block of flattenReadingOrder(template.layout.blocks)) {
       if (block.type === 'scores' && block.field === key && (!best || (block.columns?.length ?? 0) > (best.columns?.length ?? 0))) best = block;

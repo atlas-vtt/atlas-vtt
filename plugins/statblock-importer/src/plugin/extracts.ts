@@ -14,5 +14,5 @@ export const BUILD_EXTRACTS: boolean = typeof __ASI_EXTRACTS__ === 'boolean' ? _
  * extract unless made not to (`BookSessions`), and so do parts that do not say, as a test's stand-ins.
  */
 export function extractsIn(sessions: { readonly extracts?: boolean } | undefined): boolean {
-  return sessions?.extracts !== false;
+  return BUILD_EXTRACTS && sessions?.extracts !== false;
 }

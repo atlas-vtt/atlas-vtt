@@ -13,7 +13,6 @@ export const library = {
   'library.read': { one: '{count} statblock found', other: '{count} statblocks found' },
   'library.nothingFound': 'No statblocks found',
   'library.unread': 'Not searched for statblocks',
-  'library.nothingFoundNotice': 'No statblocks found in {title}. It stays in your books, where you can read it again or forget it.',
   'library.findPdf': 'Find PDF',
   'library.movedTo': '{title} was already in your books. It is in {collection} now.',
   'library.unadded.password': '{file} could not be added: it asks for a password.',

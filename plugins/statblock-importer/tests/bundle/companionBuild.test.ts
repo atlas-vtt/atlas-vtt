@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { codeFromStrings, networkCalls, unscopedSelectors } from '../../vite/bundleChecks.mts';
+import { releaseLeftovers } from '../../vite/releaseLeftovers.mts';
 
 /** Builds the companion as it ships (production) and checks what the bundle holds. */
 
@@ -34,6 +35,16 @@ describe('the built companion', () => {
     expect(networkCalls(bundle)).toEqual([]);
     expect(codeFromStrings(bundle)).toEqual([]);
     expect(bundle).not.toMatch(/\/Users\/|sourceMappingURL=|child_process/);
+  });
+
+  it('holds every part of extraction that the release check looks for', () => {
+    const found = releaseLeftovers(readFileSync(path.join(out, 'main.js'), 'utf8'));
+    expect(found.map((problem) => problem.replace(/ \(.*$/s, '').replace(/^\d+ /, ''))).toEqual([
+      "the recogniser's loader",
+      'statblock templates or their licence texts',
+      "names of the SRD's statblocks",
+      'texts only extraction shows',
+    ]);
   });
 
   it('scopes every style under .asi-importer', () => {

@@ -22,15 +22,9 @@ import { registerEntryPoints } from './src/plugin/registerEntryPoints';
 import { SetAsideNotices } from './src/plugin/setAsideNotices';
 import { setAsideText, unopenedText, unwrittenText } from './src/plugin/unopenedText';
 import { WorkerClients } from './src/plugin/WorkerClients';
-import { currentProfiles, ProfileStore } from './src/profiles/ProfileStore';
-import { obsidianProfileVault } from './src/profiles/profileVault';
-import { tesseractBoxScanner } from './src/scanJob/boxScanner';
-import { createScanReader } from './src/scanJob/scanEngine';
-import { poolRecogniser } from './src/scanJob/recognition/poolRecogniser';
-import type { StatblockReaders } from './src/scanJob/reading/statblockReader';
 import { BookSessions, type SessionsParts } from './src/book/BookSessions';
-import { createTextReader } from './src/scanJob/text/textReader';
 import { BUILD_EXTRACTS } from './src/plugin/extracts';
+import { extractingParts } from './src/plugin/extractingParts';
 import { pageTurnSounds } from './src/ui/read/pageTurnSound';
 
 /**
@@ -56,11 +50,6 @@ export default class AtlasStatblockImporter extends Plugin {
       setAside: setAside.setAside,
       unwritten: (sha256) => new Notice(unwrittenText(bookFiles.entry(sha256))),
     });
-    const profiles = new ProfileStore(obsidianProfileVault(this.app));
-    const readers = (): StatblockReaders => ({
-      scan: createScanReader(tesseractBoxScanner()),
-      text: createTextReader({ templates: () => atlas.templates(), profiles: () => currentProfiles(profiles) }),
-    });
     const settings = new ImporterSettings(this);
     const settingsRead = settings.load();
     const parts: Omit<SessionsParts, 'unnamed'> = {
@@ -77,7 +66,7 @@ export default class AtlasStatblockImporter extends Plugin {
     // A build that extracts no statblocks has no readers nor recogniser to make, and leaves them and their OCR out of its bundle.
     const extracts = BUILD_EXTRACTS;
     const sessions = new BookSessions(extracts
-      ? { ...parts, readers, recogniser: poolRecogniser, unnamed: t('scan.unnamed') }
+      ? { ...parts, ...extractingParts(this.app, atlas), unnamed: t('scan.unnamed') }
       : { ...parts, extracts: false, unnamed: t('tokens.untitled') });
     // The books read or with a draft, their covers in the plugin's folder beside the drafts.
     const covers = new Covers(bookFiles.covers);

@@ -1,4 +1,4 @@
-import type { Message } from '../../types';
+import type { Message } from '../../../types';
 
 export const review = {
   'review.page': 'p. {page}',

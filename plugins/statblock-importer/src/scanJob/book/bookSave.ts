@@ -11,6 +11,7 @@ import { foundPending, knownIds } from './pendingTokens';
 import { ART_FOLDER, cropKey, PICTURE_EXTENSION, planBook, TOKEN_FOLDER, type PlanNames, type PlannedChosenToken, type PlannedPicture, type PlannedToken, type PlannedVaultImage } from './bookPlan';
 import { artDrawer, ensureToken, linkChosenToken, type LibraryNow, type TokenRecord } from './libraryTokens';
 import { ensureNote, UNMADE, type WantedImage } from './noteSave';
+import { BUILD_EXTRACTS } from '../../plugin/extracts';
 
 /**
  * Saving a book: the book's template and those of its other kinds where one is made and a note names it, every token (into Atlas's
@@ -126,11 +127,14 @@ export async function saveBook(input: BookSaveInput): Promise<BookSaveResult> {
   }, input.names, tokens ? draft.collectionId : null);
   const { book } = input;
   const named = new Map<string | null, string>();
-  for (const [kind, template] of [...(book ? [[null, book] as const] : []), ...Object.entries(input.kinds)]) {
-    const of: FileOf = kind === null ? { kind: 'template' } : { kind: 'template', for: kind };
-    const file = await templateFile(vault, template, of, saved.get(fileKey(of)), plan.notes.some((note) => note.templateId === kind));
-    if (file) keep(file);
-    named.set(kind, file?.templateId ?? template.template.id);
+  // A build that extracts no statblocks writes tokens alone: no template and no note.
+  if (BUILD_EXTRACTS) {
+    for (const [kind, template] of [...(book ? [[null, book] as const] : []), ...Object.entries(input.kinds)]) {
+      const of: FileOf = kind === null ? { kind: 'template' } : { kind: 'template', for: kind };
+      const file = await templateFile(vault, template, of, saved.get(fileKey(of)), plan.notes.some((note) => note.templateId === kind));
+      if (file) keep(file);
+      named.set(kind, file?.templateId ?? template.template.id);
+    }
   }
 
   const arts = [...plan.notes.flatMap((note) => (note.art ? [note.art] : [])), ...plan.tokens];
@@ -189,16 +193,18 @@ export async function saveBook(input: BookSaveInput): Promise<BookSaveResult> {
     if (id === undefined) throw new Error('A note is written only with a template.');
     return id;
   };
-  for (const note of plan.notes) {
-    // A note names its art once the picture or token is there; until then it keeps the picture it names.
-    const wanted: WantedImage = note.art ? images.get(fileKey(note.art.of)) ?? UNMADE : null;
-    await step(note.path, async () => {
-      const outcome = await ensureNote(vault, note, noteTemplate(note.templateId), wanted, saved.get(fileKey({ kind: 'note', id: note.id })));
-      if (outcome.file) keep(outcome.file);
-      if (outcome.patched) patched.push(note.path);
-      if (outcome.conflicts) conflicts.push(note.path);
-      if (outcome.keptPicture) keptPictures.push(note.path);
-    });
+  if (BUILD_EXTRACTS) {
+    for (const note of plan.notes) {
+      // A note names its art once the picture or token is there; until then it keeps the picture it names.
+      const wanted: WantedImage = note.art ? images.get(fileKey(note.art.of)) ?? UNMADE : null;
+      await step(note.path, async () => {
+        const outcome = await ensureNote(vault, note, noteTemplate(note.templateId), wanted, saved.get(fileKey({ kind: 'note', id: note.id })));
+        if (outcome.file) keep(outcome.file);
+        if (outcome.patched) patched.push(note.path);
+        if (outcome.conflicts) conflicts.push(note.path);
+        if (outcome.keptPicture) keptPictures.push(note.path);
+      });
+    }
   }
   const result = (): BookSaveResult => ({ saved: [...saved.values()], library: [...library.values()], failed, patched, conflicts, keptPictures });
   // What is no longer asked for goes only once everything asked for is there: a note that failed may still name a picture the plan lets go.

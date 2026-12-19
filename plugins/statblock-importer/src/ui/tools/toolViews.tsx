@@ -5,6 +5,7 @@ import { ExtractView } from '../scan/ExtractView';
 import type { ViewerAction, ViewerState } from '../scan/book/viewerState';
 import { ShowTool } from '../show/ShowTool';
 import { TokenTool } from '../tokens/TokenTool';
+import { BUILD_EXTRACTS } from '../../plugin/extracts';
 import type { ToolId } from './readerTools';
 
 /** What a tool's view is handed: the pages the reader shares with it, and whether the side panel is open. */
@@ -24,6 +25,6 @@ function StatblockTool({ viewer, dispatch }: ToolProps): React.JSX.Element {
 /** Each tool's view (`readerTools`). */
 export const TOOL_VIEWS: Readonly<Record<ToolId, (props: ToolProps) => React.JSX.Element | null>> = {
   tokens: TokenTool,
-  statblocks: StatblockTool,
+  statblocks: BUILD_EXTRACTS ? StatblockTool : () => null,
   show: ShowTool,
 };

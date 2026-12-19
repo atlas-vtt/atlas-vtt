@@ -1,4 +1,4 @@
-import { builtInTemplate } from '../atlasModel/statblocks/library/builtInTemplates';
+import { shippedTemplate } from './shippedTemplates';
 import { isPlainRecord } from '../atlasModel/statblocks/values/fieldValueOf';
 import { modOf } from '../scan/fiveE/abilityScores';
 import { fieldsOf } from './book/fieldChanges';
@@ -16,7 +16,7 @@ import type { StatblockFields } from './scanJobTypes';
 export const FIVE_E_TEMPLATE_ID = 'builtin:5e-2024-monster';
 
 /** Strength to Charisma as the template keys them. */
-const ABILITY_KEYS: readonly string[] = builtInTemplate(FIVE_E_TEMPLATE_ID)?.template.fields.find((field) => field.key === 'stats')?.slotKeys ?? [];
+const ABILITY_KEYS: readonly string[] = shippedTemplate(FIVE_E_TEMPLATE_ID)?.template.fields.find((field) => field.key === 'stats')?.slotKeys ?? [];
 
 /** The bonuses of a value read as one-key records, or as one record. */
 function bonuses(value: unknown): [string, number][] {

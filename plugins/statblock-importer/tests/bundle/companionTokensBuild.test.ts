@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { networkCalls } from '../../vite/bundleChecks.mts';
+import { releaseLeftovers } from '../../vite/releaseLeftovers.mts';
 
 /** Builds the companion that extracts no statblocks (`ASI_EXTRACTS=off`), as the first release ships, and checks what it holds. */
 
@@ -35,13 +36,15 @@ describe('the built companion that extracts no statblocks', () => {
   it('names in its licence banner only what it contains', () => {
     const banner = readFileSync(path.join(out, 'main.js'), 'utf8').slice(0, 2_000);
     expect(banner).toContain('MuPDF');
-    expect(banner).not.toMatch(/language data|traineddata/);
+    expect(banner).not.toMatch(/Tesseract|tesseract|language data/);
   });
 
-  it('leaves out the statblock readers and their OCR, which the build that extracts carries', () => {
+  it('leaves out the statblock readers, their OCR, templates and texts, which the build that extracts carries', () => {
     const size = statSync(path.join(out, 'main.js')).size;
-    // The OCR's wasm and language model alone are some 5 MB of the build that extracts (13.2 MB), which this one lacks (7.8 MB).
-    expect([size > 5_000_000, size < 10_000_000]).toEqual([true, true]);
-    expect(networkCalls(readFileSync(path.join(out, 'main.js'), 'utf8'))).toEqual([]);
+    // The OCR's wasm and language model alone are some 5 MB of the build that extracts (13.5 MB), which this one lacks (7.4 MB).
+    expect([size > 5_000_000, size < 8_000_000]).toEqual([true, true]);
+    const code = readFileSync(path.join(out, 'main.js'), 'utf8');
+    expect(networkCalls(code)).toEqual([]);
+    expect(releaseLeftovers(code)).toEqual([]);
   });
 });

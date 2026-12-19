@@ -2,12 +2,14 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import postcss from 'postcss';
 import type { Plugin } from 'vite';
+import { releaseLeftovers } from './releaseLeftovers.mts';
 
 /**
  * Checks the built companion and fails the build on what it must never contain: network code
  * (it makes no requests at all), code from strings (`eval`, `new Function`), CSS rules outside
  * `.asi-importer` (Atlas's stylesheet and the companion's share one window), and any file read from
- * outside its own folder (it builds in a repository of its own). It also copies the manifest next
+ * outside its own folder (it builds in a repository of its own), and in the release, which extracts no statblocks,
+ * anything of extraction (`releaseLeftovers`). It also copies the manifest next
  * to the bundle, with the description of what this build does where it is not the manifest's own.
  */
 
@@ -59,7 +61,7 @@ export function shippedManifest(text: string, description: string | null): strin
   return `${JSON.stringify({ ...(manifest as Record<string, unknown>), description }, null, 2)}\n`;
 }
 
-export function bundleChecks(manifestPath: string, description: string | null = null): Plugin {
+export function bundleChecks(manifestPath: string, description: string | null = null, release = false): Plugin {
   const root = path.dirname(path.resolve(manifestPath));
   return {
     name: 'asi-bundle-checks',
@@ -69,7 +71,7 @@ export function bundleChecks(manifestPath: string, description: string | null = 
       if (outside.length) this.error(`The build read files outside ${root}: ${outside.slice(0, 5).join(' | ')}`);
       for (const file of Object.values(bundle)) {
         if (file.type === 'chunk') {
-          const problems = [...networkCalls(file.code), ...codeFromStrings(file.code)];
+          const problems = [...networkCalls(file.code), ...codeFromStrings(file.code), ...(release ? releaseLeftovers(file.code) : [])];
           if (problems.length) this.error(`${file.fileName} contains ${problems.join(', ')}`);
         } else if (file.fileName.endsWith('.css')) {
           const css = typeof file.source === 'string' ? file.source : new TextDecoder().decode(file.source);

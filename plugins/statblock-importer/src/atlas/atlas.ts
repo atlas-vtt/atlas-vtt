@@ -7,6 +7,7 @@ import { assetManagerOf, viewsOf, type AtlasAssetManager, type AtlasViews } from
 import { gameSystemsOf, type ListGameSystems } from './gameSystems';
 import { playerViewOf, type AtlasPlayerView } from './atlasPlayerView';
 import { readVaultTemplates } from './vaultTemplates';
+import { BUILD_EXTRACTS } from '../plugin/extracts';
 
 /**
  * Atlas VTT as the importer meets it at run time, the one place that reads the API Atlas hands out
@@ -132,7 +133,9 @@ export class AtlasWatch implements AtlasSource {
     return () => this.listeners.delete(listener);
   };
 
+  /** None in a build that extracts no statblocks, which reads no template. */
   templates = async (): Promise<readonly FitTemplate[]> => {
+    if (!BUILD_EXTRACTS) return [];
     const read = await readVaultTemplates(this.app);
     return usableTemplates(this.listedTemplates(), read);
   };

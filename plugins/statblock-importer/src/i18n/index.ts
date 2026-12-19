@@ -39,7 +39,7 @@ setLocale(getLanguage());
 /** The text for `key` in the active language, falling back to English. */
 export function t(key: MessageKey, values?: MessageValues): string {
   const own = translation[key];
-  if (own === undefined) return formatMessage(en[key], DEFAULT_PLURAL_RULES, values);
+  if (own === undefined) return formatMessage(en[key] ?? key, DEFAULT_PLURAL_RULES, values);
   return formatMessage(own, pluralRules, values);
 }
 
