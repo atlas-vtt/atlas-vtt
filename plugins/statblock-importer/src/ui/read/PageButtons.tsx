@@ -7,6 +7,7 @@ import { usePageCount, usePanel } from '../panel/PanelContext';
 import { usePages } from './PagesContext';
 import { MAX_ZOOM, MIN_ZOOM, ZOOM_STEP } from './spreadZoom';
 import { shownPages } from './pageView';
+import { PageField } from './PageField';
 
 /** The page buttons both of a book's bars have: the way through the pages, one page or two, and the zoom. */
 
@@ -29,7 +30,7 @@ export function PageSteps({ children }: { children?: React.ReactNode }): React.J
       <LabelTooltip label={step.previous}>
         <Button type="button" variant="ghost" size="icon" aria-label={step.previous} disabled={view <= 0} onClick={() => dispatch({ type: 'step', step: -1, pageCount })}><ChevronLeft aria-hidden /></Button>
       </LabelTooltip>
-      <span className="asi-book-bar__where" aria-live="polite">{pagesText(shownPages(viewer, pageCount), pageCount)}</span>
+      <PageField text={pagesText(shownPages(viewer, pageCount), pageCount)} />
       <LabelTooltip label={step.next}>
         <Button type="button" variant="ghost" size="icon" aria-label={step.next} disabled={view >= count - 1} onClick={() => dispatch({ type: 'step', step: 1, pageCount })}><ChevronRight aria-hidden /></Button>
       </LabelTooltip>

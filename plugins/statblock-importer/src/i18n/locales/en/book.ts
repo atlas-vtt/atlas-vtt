@@ -14,6 +14,7 @@ export const book = {
   'book.find.label': 'Search the book ({key})',
   'book.find.placeholder': 'Statblock, page or text',
   'book.find.goToPage': 'Go to page {page}',
+  'book.goToPage': 'Go to page',
   'book.find.page': 'p. {page}',
   'book.find.searching': 'Searching the pages…',
   'book.find.scanned': 'The book\'s text can\'t be searched because it\'s scanned.',
