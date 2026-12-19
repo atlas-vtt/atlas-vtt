@@ -4,6 +4,7 @@ import type { Scope } from 'obsidian';
 import { BookSessions } from '../../src/book/BookSessions';
 import type { BookSession } from '../../src/book/BookSession';
 import type { PdfWorkers } from '../../src/book/pdfDocument';
+import type { OutlineEntry } from '../../src/source/pdfTypes';
 import { PanelButtons } from '../../src/panels/PanelButtons';
 import { ImporterSettings } from '../../src/plugin/importerSettings';
 import { PlaceInbox } from '../../src/read/placeInbox';
@@ -33,8 +34,8 @@ export const PAGES = 12;
 const LINE = { text: 'Open the gate', first: 0, boxes: Array.from({ length: 13 }, (_, at) => [72 + at * 9, 100, 81 + at * 9, 112]).flat(), box: [72, 100, 189, 112] as const, dir: [1, 0] as const };
 
 export const THEMES = {
-  dark: '--background-primary: #1e1e1e; --background-secondary: #161616; --background-modifier-hover: rgb(255 255 255 / 7%); --background-modifier-active-hover: rgb(255 255 255 / 12%); --background-modifier-border: #363636; --background-modifier-form-field: #262626; --divider-color: #333; --text-normal: #dadada; --text-muted: #9a9a9a; --text-faint: #666; --text-on-accent: #fff; --interactive-accent: #7a6ae6; --interactive-normal: #2a2a2a; --interactive-hover: #303030; --mono-100: #fff; --mono-0: #000; color-scheme: dark;',
-  light: '--background-primary: #ffffff; --background-secondary: #f4f4f4; --background-modifier-hover: rgb(0 0 0 / 6%); --background-modifier-active-hover: rgb(0 0 0 / 10%); --background-modifier-border: #e0e0e0; --background-modifier-form-field: #fff; --divider-color: #e3e3e3; --text-normal: #222; --text-muted: #5c5c5c; --text-faint: #999; --text-on-accent: #fff; --interactive-accent: #7a6ae6; --interactive-normal: #f2f2f2; --interactive-hover: #e9e9e9; --mono-100: #000; --mono-0: #fff; color-scheme: light;',
+  dark: '--background-primary: #1e1e1e; --background-secondary: #161616; --background-modifier-hover: rgb(255 255 255 / 7%); --background-modifier-active-hover: rgb(255 255 255 / 12%); --background-modifier-border: #363636; --background-modifier-form-field: #262626; --divider-color: #333; --text-normal: #dadada; --text-muted: #9a9a9a; --text-faint: #666; --text-on-accent: #fff; --interactive-accent: #7a6ae6; --interactive-normal: #2a2a2a; --interactive-hover: #303030; --mono-100: #fff; --mono-0: #000; --font-normal: 400; --font-medium: 500; --font-semibold: 600; color-scheme: dark;',
+  light: '--background-primary: #ffffff; --background-secondary: #f4f4f4; --background-modifier-hover: rgb(0 0 0 / 6%); --background-modifier-active-hover: rgb(0 0 0 / 10%); --background-modifier-border: #e0e0e0; --background-modifier-form-field: #fff; --divider-color: #e3e3e3; --text-normal: #222; --text-muted: #5c5c5c; --text-faint: #999; --text-on-accent: #fff; --interactive-accent: #7a6ae6; --interactive-normal: #f2f2f2; --interactive-hover: #e9e9e9; --mono-100: #000; --mono-0: #fff; --font-normal: 400; --font-medium: 500; --font-semibold: 600; color-scheme: light;',
 } as const;
 
 export type Theme = keyof typeof THEMES;
@@ -57,6 +58,8 @@ export interface ToolBookPlace {
   readonly holdShow?: boolean;
   /** Milliseconds each region of a page takes to draw, as the PDF's worker takes them; none by default. */
   readonly regionMs?: number;
+  /** The PDF's outline, which the side panel lists as its contents; none by default. */
+  readonly outline?: readonly OutlineEntry[];
 }
 
 /** A picture Atlas was handed to show the players. */
@@ -94,11 +97,11 @@ export interface ToolBook {
 }
 
 /** PDF workers that draw each page as a page of a book and read one line of text on it, counting what they render. */
-export async function pageWorkers(renders: number[], regions: Region[], regionMs = 0): Promise<PdfWorkers> {
+export async function pageWorkers(renders: number[], regions: Region[], regionMs = 0, outline: readonly OutlineEntry[] = []): Promise<PdfWorkers> {
   const pictures = await bookPages(PAGES);
   const answer = async (request: WorkerRequest): Promise<unknown> => {
     switch (request.method) {
-      case 'open': return { kind: 'opened', info: { ...info(PAGES), pages: Array.from({ length: PAGES }, () => ({ ...PAGE, mediaBox: [0, 0, PAGE.width, PAGE.height] as const })), sha256: new TextDecoder().decode(request.file as ArrayBuffer) } };
+      case 'open': return { kind: 'opened', info: { ...info(PAGES), outline, pages: Array.from({ length: PAGES }, () => ({ ...PAGE, mediaBox: [0, 0, PAGE.width, PAGE.height] as const })), sha256: new TextDecoder().decode(request.file as ArrayBuffer) } };
       case 'render': {
         const picture = pictures[request.page];
         if (!picture?.bitmap) throw new Error(`no page ${request.page}`);
@@ -124,7 +127,7 @@ export async function pageWorkers(renders: number[], regions: Region[], regionMs
 }
 
 /** The book open in its panel, laid out by the importer's stylesheet in `place`. */
-export async function openToolBook({ mode, width = 1100, height = 700, theme = 'dark', bookOnly = false, layout = 'spread', page = 0, extracts = false, playerView = true, holdShow = false, regionMs = 0 }: ToolBookPlace): Promise<ToolBook> {
+export async function openToolBook({ mode, width = 1100, height = 700, theme = 'dark', bookOnly = false, layout = 'spread', page = 0, extracts = false, playerView = true, holdShow = false, regionMs = 0, outline = [] }: ToolBookPlace): Promise<ToolBook> {
   const renders: number[] = [];
   const regions: Region[] = [];
   const shown: Shown[] = [];
@@ -152,7 +155,7 @@ export async function openToolBook({ mode, width = 1100, height = 700, theme = '
     modifyBinary: async (file: { path: string }, data: ArrayBuffer) => void binaries.set(file.path, data),
   });
   const sessions = new BookSessions({
-    app: vault.app, workers: await pageWorkers(renders, regions, regionMs), ...TEXTS, books: storeOn(memoryAdapter()), atlas: atlasSource(atlasWith({ tokens: tokenLibrary(), playerView: playerView ? { showImage, handout: { shown: handouts.shown, subscribe: handouts.subscribe, takeBack: () => handouts.set(false) } } : null }), { app: vault.app }),
+    app: vault.app, workers: await pageWorkers(renders, regions, regionMs, outline), ...TEXTS, books: storeOn(memoryAdapter()), atlas: atlasSource(atlasWith({ tokens: tokenLibrary(), playerView: playerView ? { showImage, handout: { shown: handouts.shown, subscribe: handouts.subscribe, takeBack: () => handouts.set(false) } } : null }), { app: vault.app }),
     stampOf: () => null, unopened: () => undefined, lastSystem: memoryLastSystem(), ...(extracts ? {} : { extracts: false as const }),
   });
   const job = await sessions.probe('Book.pdf', { kind: 'vault', path: 'Books/Book.pdf' }, () => Promise.resolve(new TextEncoder().encode('b'.repeat(64)).buffer as ArrayBuffer), 'b'.repeat(64));
