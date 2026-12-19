@@ -72,6 +72,14 @@ $beyond: -160px;
       @include gutter-on('left');
     }
 
+    // The shadow of a leaf standing over the spine on the pages either side of it (`leafFrames.ts`, `spineFrames`).
+    .asi-page-turn__spine {
+      position: absolute;
+      opacity: 0;
+      background: linear-gradient(to right, transparent, rgb(0 0 0 / 5%) 25%, rgb(0 0 0 / 20%) 50%, rgb(0 0 0 / 5%) 75%, transparent);
+      pointer-events: none;
+    }
+
     // A face's own box is the strip it lies on: the page's width it carries sets the gutter's.
     .asi-page-turn__gutter {
       position: absolute;
