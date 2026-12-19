@@ -1,5 +1,6 @@
 import type { App } from 'obsidian';
 import type { StoreApi } from 'zustand';
+import { companionMenuRows } from '../api/tokenAccess';
 import { copyMapObjects, holdsMapClipboard } from '../clipboard/mapClipboardActions';
 import { saveMapTokensAsEncounter } from '../encounters/saveMapTokensAsEncounter';
 import type { GridSystem } from '../grid/GridSystem';
@@ -269,6 +270,9 @@ export function tokenActions(host: TokenActionHost, token: TokenEntity, at: { x:
   if (characters.some((one) => visibleResources(one, resources, 'dm').length > 0)) {
     add({ kind: 'run', id: 'reset', enabled: true, label: t('token.reset'), icon: 'rotate-ccw', run: () => store.getState().resetTokens(targets, resources) });
   }
+
+  // What other plugins added (`AtlasApi.tokens.addMenuItem`), the GM's
+  if (!isPlayerView) for (const row of companionMenuRows(() => mapTokens(levelObjects(store.getState())), token, targets)) add({ kind: 'run', enabled: true, ...row });
 
   // What ends a token, side by side: Kill where one of them has a resource that defeats it when spent
   if (characters.some((one) => isKillable(one, resources))) {

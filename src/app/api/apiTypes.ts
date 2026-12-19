@@ -27,6 +27,19 @@ export interface TokenHandle {
   readonly y: number;
 }
 
+/** A row a companion adds to the menu of a token on the map. */
+export interface TokenMenuItem {
+  /** The row's words, in the user's language. */
+  readonly title: string;
+  /** An icon's id, as Obsidian's `setIcon` takes one. */
+  readonly icon?: string;
+  /**
+   * Called when the GM chooses the row. `token` is the one the menu was opened on; `tokens` are those the row
+   * acts on, as Atlas' own rows do: the selected tokens when `token` is one of them, otherwise `token` alone.
+   */
+  readonly onClick: (token: TokenHandle, tokens: readonly TokenHandle[]) => void;
+}
+
 /** Where a companion puts a token. */
 export interface TokenMove {
   readonly id: string;
@@ -58,6 +71,8 @@ export interface AtlasApi {
   readonly tokens: {
     /** Draws `overlay` over every token on the map, in the player window too. */
     readonly addOverlay: (overlay: TokenOverlay) => Remove;
+    /** Adds a row to the menu of every token on the map, in the GM's window, after Atlas' own and before Delete. */
+    readonly addMenuItem: (item: TokenMenuItem) => Remove;
     /** The tokens the GM sees on the map in front: on the level shown, none kept beside the map; empty where no map is open. */
     readonly list: () => readonly TokenHandle[];
     /** World pixels one grid cell spans, so a companion can work in cells; null without a map. */
