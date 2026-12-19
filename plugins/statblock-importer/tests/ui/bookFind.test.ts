@@ -99,6 +99,7 @@ describe('the book\'s search', () => {
     stage.press('Enter');
     expect(stage.places).toEqual([]);
     await stage.wait(400);
+    await stage.until(() => stage?.places.length === 1);
     expect([stage.places.map((place) => place.page), stage.marks.at(-1)?.hit?.page]).toEqual([[1], 1]);
     book.index.dispose();
   });
@@ -110,10 +111,10 @@ describe('the book\'s search', () => {
     stage.pressFind();
     stage.type('gate');
     await stage.wait();
+    await stage.until(() => stage?.count() === '1 of 2');
     stage.press('Enter');
     stage.press('ArrowDown');
     expect(stage.host.querySelector('[role="listbox"]')).not.toBeNull();
-    stage.wait(0);
     elsewhere();
     await stage.wait(0);
     expect([stage.host.querySelector('[role="listbox"]'), stage.field()?.value, stage.marks.at(-1)?.query, stage.count()]).toEqual([null, 'gate', 'gate', '1 of 2']);

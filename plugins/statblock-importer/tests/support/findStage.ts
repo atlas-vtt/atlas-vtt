@@ -88,6 +88,8 @@ export interface FindStage {
   readonly note: () => string | null;
   readonly viewer: () => { readonly page: string | undefined; readonly shown: string | undefined };
   readonly wait: (ms?: number) => Promise<void>;
+  /** Waits until `check` holds, a few seconds at most: a machine under load reads and searches a book later. */
+  readonly until: (check: () => boolean) => Promise<void>;
   readonly unmount: () => void;
 }
 
@@ -138,6 +140,7 @@ export function mountFind(session: BookSession, { read = false, statblocks = nul
     });
     return result;
   };
+  const wait = (ms = 300): Promise<void> => act(() => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   return {
     host, places, marks, field,
     pressFind: () => run(bound('f', 'Mod'), new KeyboardEvent('keydown', { key: 'f', ctrlKey: true })),
@@ -167,7 +170,10 @@ export function mountFind(session: BookSession, { read = false, statblocks = nul
       const view = host.querySelector('output');
       return { page: view?.dataset.page, shown: view?.dataset.shown };
     },
-    wait: (ms = 300) => act(() => new Promise<void>((resolve) => setTimeout(resolve, ms))),
+    wait,
+    until: async (check) => {
+      for (let tries = 0; tries < 100 && !check(); tries++) await wait(50);
+    },
     unmount: () => {
       act(() => root.unmount());
       host.remove();

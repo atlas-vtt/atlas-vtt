@@ -27,6 +27,11 @@ async function searched(pages: readonly (readonly string[])[], query: string, op
   opened.pressFind();
   opened.type(query);
   await opened.wait();
+  // The book read as far as it is let, and something said of the query: its results, or the line that there are none.
+  const { index } = book;
+  await opened.until(() => index.getProgress().phase !== 'loading' && (options.hold !== undefined || index.getProgress().phase !== 'indexing'));
+  if (query.length > 1) await opened.until(() => opened.count() !== null || opened.note() !== null);
+  await opened.wait(100);
   return opened;
 }
 
@@ -129,6 +134,7 @@ describe('what the search lists', () => {
 
   it('mounts only the rows in view of a word found on hundreds of lines, and counts them all', async () => {
     const found = await searched(Array.from({ length: 40 }, (_, page) => Array.from({ length: 12 }, (_, line) => `The lantern of stair ${page * 12 + line} is lit.`)), 'lantern');
+    await found.until(() => found.count() === '1 of 480');
     expect(found.count()).toBe('1 of 480');
     expect(found.host.querySelectorAll('.asi-book-find__row').length).toBeLessThan(60);
     expect(found.rows()[0]).toEqual(['section', 'Text', '480']);
@@ -171,6 +177,7 @@ describe('what the search says where it has nothing to list', () => {
     expect(found.count()).toBe(`${before} of ${before}`);
     book?.release();
     await found.wait(600);
+    await found.until(() => found.note() === null);
     expect([found.note(), found.count()]).toEqual([null, '20 of 20']);
   });
 });
