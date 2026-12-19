@@ -5,13 +5,9 @@
 @mixin shelf-find {
   .asi-importer {
     .asi-book-find__hit {
-      // Another book that holds the search: its name as a page's head is set, with the room over it, and a result itself.
-      &[data-kind='book'] {
-        margin-block-start: 2px;
-
-        .asi-book-find__label {
-          font-weight: $font-weight-semibold;
-        }
+      // Another book that holds the search: its name set as a page's head is, and a result itself.
+      &[data-kind='book'] .asi-book-find__label {
+        font-weight: $font-weight-semibold;
       }
     }
 
@@ -28,6 +24,7 @@
 
     .asi-shelf-find {
       @include atlas-flex-col($spacing-s);
+      max-width: none;
 
       .asi-book-find__field {
         width: 100%;

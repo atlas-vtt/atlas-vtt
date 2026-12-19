@@ -31,12 +31,12 @@ const VERBS = ['keeps', 'guards', 'crosses', 'watches', 'opens', 'follows', 'lea
 const LINES_PER_PAGE = 34;
 const PAGES_PER_CHAPTER = 16;
 
-/** One line of running text: most name a warden, every so often the title word, three in the book the rare one. */
-function lineOf(page: number, line: number): string {
-  const noun = (step: number): string => NOUNS[(page * 7 + line * 3 + step) % NOUNS.length] ?? 'gate';
-  const verb = VERBS[(page + line * 5) % VERBS.length] ?? 'keeps';
-  if ((page === 41 || page === 157 || page === 288) && line === 12) return `Under the ${noun(0)} lies a brass ${WORDS.rare}, turned to the ${noun(2)} star.`;
-  if (page % 23 === 5 && line % 9 === 4) return `Travellers from Thornwake pay the ${noun(1)} toll before the ${noun(3)} at dusk.`;
+/** One line of running text: most name a warden, every so often the title word, three in the book the rare one. `shift` makes another book of it. */
+function lineOf(page: number, line: number, shift: number): string {
+  const noun = (step: number): string => NOUNS[(page * 7 + line * 3 + step + shift * 5) % NOUNS.length] ?? 'gate';
+  const verb = VERBS[(page + line * 5 + shift * 3) % VERBS.length] ?? 'keeps';
+  if (shift === 0 && (page === 41 || page === 157 || page === 288) && line === 12) return `Under the ${noun(0)} lies a brass ${WORDS.rare}, turned to the ${noun(2)} star.`;
+  if (page % 23 === (5 + shift * 4) % 23 && line % 9 === (4 + shift) % 9) return `Travellers from Thornwake pay the ${noun(1)} toll before the ${noun(3)} at dusk.`;
   if ((page + line) % 5 === 0) return `No road ${verb} the ${noun(0)} past the ${noun(1)}, and none returns by the ${noun(4)}.`;
   return `The ${noun(0)} warden ${verb} the ${noun(1)} by the old ${noun(2)}, as every warden of the ${noun(3)} has done.`;
 }
@@ -65,8 +65,11 @@ function writeOutline(doc: PDFDocument, entries: readonly { readonly title: stri
   doc.catalog.set(PDFName.of('Outlines'), outlines);
 }
 
-/** The book: `pages` pages on tinted paper, or `white`; `scanned` draws a picture on each and no text. */
-export async function searchPdf({ pages = CHAPTERS.length * PAGES_PER_CHAPTER, scanned = false, white = false }: { pages?: number; scanned?: boolean; white?: boolean } = {}): Promise<ArrayBuffer> {
+/**
+ * The book: `pages` pages on tinted paper, or `white`; `scanned` draws a picture on each and no text. `shift` makes
+ * another book of the same kind: its chapters in another order, its lines of other words, the title word on other pages.
+ */
+export async function searchPdf({ pages = CHAPTERS.length * PAGES_PER_CHAPTER, scanned = false, white = false, shift = 0 }: { pages?: number; scanned?: boolean; white?: boolean; shift?: number } = {}): Promise<ArrayBuffer> {
   const doc = await PDFDocument.create();
   const body = await doc.embedFont(StandardFonts.TimesRoman);
   const bold = await doc.embedFont(StandardFonts.TimesRomanBold);
@@ -78,7 +81,7 @@ export async function searchPdf({ pages = CHAPTERS.length * PAGES_PER_CHAPTER, s
       page.drawRectangle({ x: 60, y: 120, width: 492, height: 560, color: rgb(0.82, 0.78, 0.7) });
       continue;
     }
-    const chapter = CHAPTERS[Math.floor(at / PAGES_PER_CHAPTER)];
+    const chapter = CHAPTERS[(Math.floor(at / PAGES_PER_CHAPTER) + shift * 3) % CHAPTERS.length];
     let top = 716;
     if (chapter && at % PAGES_PER_CHAPTER === 0) {
       page.drawText(chapter, { x: 60, y: 716, size: 26, font: bold, color: rgb(0.45, 0.12, 0.1) });
@@ -90,7 +93,7 @@ export async function searchPdf({ pages = CHAPTERS.length * PAGES_PER_CHAPTER, s
         page.drawText(SECTIONS[(at >> 2) % SECTIONS.length] ?? 'Ruins', { x: 60, y: top - line * 18, size: 14, font: bold });
         continue;
       }
-      page.drawText(lineOf(at, line), { x: 60, y: top - line * 18, size: 11, font: body, color: rgb(0.1, 0.1, 0.1) });
+      page.drawText(lineOf(at, line, shift), { x: 60, y: top - line * 18, size: 11, font: body, color: rgb(0.1, 0.1, 0.1) });
     }
     page.drawText(String(at + 1), { x: 300, y: 36, size: 10, font: body });
   }

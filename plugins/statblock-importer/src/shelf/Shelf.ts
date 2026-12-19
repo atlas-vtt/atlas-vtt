@@ -1,9 +1,12 @@
 import { BookSearchIndex } from '../read/bookSearchIndex';
 import { WorkerTaskError } from '../worker/protocol';
+import { Turns } from './turns';
 import type { Handover, ShelfBook, ShelfDeps, ShelfHeld, ShelfPdf, ShelfSnapshot } from './shelfTypes';
 
 /** Books never read for search before, read at one time: the search of all books never opens the whole library at once. */
 const READ_AT_ONCE = 2;
+/** Kept indexes brought into memory at one time: one after the other, each in tasks of its own, so twenty of them never share one long task. */
+const LOAD_AT_ONCE = 1;
 /** How long the books' indexes stay in memory once no search of all books is open, so one opened again soon has them. */
 const LINGER_MS = 30_000;
 /** A change in several books within this time is told once. */
@@ -32,8 +35,8 @@ export class Shelf {
   private linger: number | null = null;
   private telling: number | null = null;
   private offBooks: (() => void) | null = null;
-  private reading = 0;
-  private readonly waiting: (() => void)[] = [];
+  private readonly reads = new Turns(READ_AT_ONCE);
+  private readonly loads = new Turns(LOAD_AT_ONCE);
   /** Books whose PDF was not found or may not be copied from, this session: they are not tried again. */
   private readonly unread = new Set<string>();
   private readonly foundScanned = new Set<string>();
@@ -81,7 +84,7 @@ export class Shelf {
       if (--this.holds > 0) return;
       // Reading of books never read stops at once; what is in memory stays a while. The books that waited for a
       // turn are stopped before a turn comes free, so none opens its PDF only to close it.
-      const waited = this.waiting.splice(0);
+      const waited = this.reads.clear();
       for (const each of [...this.held.values()]) if (!this.terminal(each)) this.drop(each.book.sha256);
       for (const stopped of waited) stopped();
       this.linger = window.setTimeout(() => this.release(), LINGER_MS);
@@ -163,12 +166,16 @@ export class Shelf {
     }
     let pdf: Promise<ShelfPdf | null> | null = null;
     let free: (() => void) | null = null;
+    let loaded: (() => void) | null = null;
     let onDisk = false;
+    let dropped = false;
     const close = (): void => {
       void pdf?.then((opened) => opened?.close());
       pdf = null;
       free?.();
       free = null;
+      loaded?.();
+      loaded = null;
     };
     const { files } = this.deps;
     const index = new BookSearchIndex({
@@ -177,15 +184,20 @@ export class Shelf {
       mayExtract: true,
       files: {
         read: async (sha256, pageCount) => {
-          const kept = await files.read(sha256, pageCount);
+          // One book's index after the other, each from a task of its own; the turn is given back once it is in memory.
+          const turn = await this.loads.take();
+          await new Promise<void>((next) => { window.setTimeout(next, 0); });
+          const kept = dropped ? null : await files.read(sha256, pageCount).catch(() => null);
           onDisk = kept !== null;
+          if (kept === null || dropped) turn();
+          else loaded = turn;
           return kept;
         },
         write: (sha256, data, wanted) => files.write(sha256, data, wanted),
         remove: (sha256) => files.remove(sha256),
       },
       indexPages: async (pages, signal, budgetMs) => {
-        pdf ??= this.turn(signal).then((release) => {
+        pdf ??= this.reads.take(signal).then((release) => {
           free = release;
           return this.deps.openPdf(book.sha256);
         });
@@ -211,39 +223,13 @@ export class Shelf {
       book,
       index,
       drop: () => {
+        dropped = true;
         off();
         release();
         index.dispose();
         close();
       },
     };
-  }
-
-  /** Waits for one of the `READ_AT_ONCE` turns at reading a PDF; the function returned gives it back. A wait stopped by `signal` never takes one. */
-  private turn(signal: AbortSignal): Promise<() => void> {
-    return new Promise((resolve, reject) => {
-      const take = (): void => {
-        if (signal.aborted) {
-          reject(new WorkerTaskError('aborted', 'The reading was stopped.'));
-          this.next();
-          return;
-        }
-        this.reading++;
-        let given = false;
-        resolve(() => {
-          if (given) return;
-          given = true;
-          this.reading--;
-          this.next();
-        });
-      };
-      if (this.reading < READ_AT_ONCE) take();
-      else this.waiting.push(take);
-    });
-  }
-
-  private next(): void {
-    if (this.reading < READ_AT_ONCE) this.waiting.shift()?.();
   }
 
   private tellSoon(): void {

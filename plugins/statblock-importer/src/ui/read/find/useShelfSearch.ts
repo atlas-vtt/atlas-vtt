@@ -73,7 +73,8 @@ export function useShelfSearch(shelf: Shelf | null, query: string, on: boolean, 
     };
     void (async () => {
       const slices = new Slices(controller.signal);
-      let shown = performance.now();
+      // The first book that answers is shown at once, the others as they come.
+      let shown = -Infinity;
       for (const each of books) {
         const before = kept.get(each.book.sha256);
         const revision = each.index.revision;
