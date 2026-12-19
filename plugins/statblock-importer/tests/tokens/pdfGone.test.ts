@@ -34,7 +34,7 @@ describe('a book open while its PDF is deleted from the vault', () => {
     await library.load();
     const importer = {
       app, settings: {} as ImporterSettings, library, sessions: book.sessions, openBook: (sha256: string) => Promise.resolve(book.sessions.forBook(sha256)),
-      pickPdf: () => undefined, findPdf: () => undefined, showLibrary: () => undefined, showFull: () => undefined, setShape: () => undefined, onClosing: () => () => undefined, hold: () => () => undefined,
+      pickPdf: () => undefined, findPdf: () => undefined, showLibrary: () => undefined, showFull: () => undefined, setShape: () => undefined, onClosing: () => () => undefined, hold: () => () => undefined, widen: () => false, canWiden: () => false,
     } satisfies PanelImporter;
     const host = document.createElement('div');
     const root = createRoot(host);

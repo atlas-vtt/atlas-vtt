@@ -98,6 +98,18 @@ $bar-full-width: 1440px;
       text-align: center;
     }
 
+    // Pressable no further, and still pointed at: its tooltip says why.
+    .btn[aria-disabled='true'] {
+      opacity: 0.5;
+      cursor: default;
+
+      @media (hover: hover) {
+        &:hover {
+          background: transparent;
+        }
+      }
+    }
+
     // The label is the way to type a page: a press on it gives a field in its place, as wide, so nothing moves.
     button.asi-book-bar__where {
       height: auto;

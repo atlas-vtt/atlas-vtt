@@ -17,6 +17,8 @@ export function panelOf(session: BookSession, parts: Partial<Omit<Panel, 'sessio
     showFull: () => undefined,
     hold: () => () => undefined,
     setShape: () => undefined,
+    widen: () => false,
+    canWiden: () => false,
     ...parts,
   };
 }

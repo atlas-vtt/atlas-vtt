@@ -77,7 +77,7 @@ export function BookPage({ sha256, keys, inbox, name, importer }: { sha256: stri
     };
   }, [importer, job, sha256, place]);
 
-  const panel = useMemo((): Panel | null => (job ? { session: job, app: importer.app, settings: importer.settings, keys, name, showLibrary: importer.showLibrary, pickPdf: importer.pickPdf, showFull: importer.showFull, setShape: importer.setShape, hold: importer.hold } : null), [job, importer, keys, name]);
+  const panel = useMemo((): Panel | null => (job ? { session: job, app: importer.app, settings: importer.settings, keys, name, showLibrary: importer.showLibrary, pickPdf: importer.pickPdf, showFull: importer.showFull, setShape: importer.setShape, hold: importer.hold, widen: importer.widen, canWiden: importer.canWiden } : null), [job, importer, keys, name]);
   // A book open while its PDF leaves the vault shows that it is missing, as it does once opened anew.
   if (place === 'missing' || (!panel && missingAt === place)) return <MissingBook sha256={sha256} title={title} was={was} importer={importer} />;
   if (!panel) return <BookOpening />;

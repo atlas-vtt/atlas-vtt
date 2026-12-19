@@ -95,3 +95,10 @@ export function resizeRect(start: Rect, edge: ResizeEdge, dx: number, dy: number
   const [y, height] = resizeAxis(start.y, start.height, dy, vertical, MIN_PANEL.height, frame.height);
   return { x, y, width, height };
 }
+
+/** `rect` `by` pixels wider around its middle and inside `frame`; `null` where `frame` is too narrow for it. */
+export function widened(rect: Rect, by: number, frame: Frame): Rect | null {
+  const width = rect.width + Math.max(0, by);
+  if (laidOut(frame) && width > frame.width) return null;
+  return clampRect({ ...rect, x: rect.x - (width - rect.width) / 2, width }, frame);
+}

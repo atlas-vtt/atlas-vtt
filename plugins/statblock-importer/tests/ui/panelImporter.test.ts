@@ -10,21 +10,21 @@ describe('a book\'s ways out of Atlas\'s overlay', () => {
     const parts = importer();
     const order: string[] = [];
     parts.openBooks.mockImplementation(() => order.push('books'));
-    panelImporter(parts, { close: () => order.push('close'), setMode: () => undefined, setShape: () => undefined, onClosing: () => () => undefined, hold: () => () => undefined }).showLibrary();
+    panelImporter(parts, { close: () => order.push('close'), setMode: () => undefined, setShape: () => undefined, onClosing: () => () => undefined, hold: () => () => undefined, widen: () => false, canWiden: () => false }).showLibrary();
     expect(order).toEqual(['close', 'books']);
   });
 
   it('shows the book over the whole view through Atlas\'s panel, which stays open', () => {
     const modes: string[] = [];
     const close = vi.fn();
-    panelImporter(importer(), { close, setMode: (mode) => modes.push(mode), setShape: () => undefined, onClosing: () => () => undefined, hold: () => () => undefined }).showFull();
+    panelImporter(importer(), { close, setMode: (mode) => modes.push(mode), setShape: () => undefined, onClosing: () => () => undefined, hold: () => () => undefined, widen: () => false, canWiden: () => false }).showFull();
     expect([modes, close.mock.calls.length]).toEqual([['full'], 0]);
   });
 
   it('opens the PDF picker, and asks for a missing book\'s PDF, with the overlay left open', () => {
     const parts = importer();
     const close = vi.fn();
-    const ways = panelImporter(parts, { close, setMode: () => undefined, setShape: () => undefined, onClosing: () => () => undefined, hold: () => () => undefined });
+    const ways = panelImporter(parts, { close, setMode: () => undefined, setShape: () => undefined, onClosing: () => () => undefined, hold: () => () => undefined, widen: () => false, canWiden: () => false });
     ways.pickPdf();
     ways.findPdf({ sha256: 'b'.repeat(64), title: 'Deep Dwellers' });
     expect([parts.pickPdf.mock.calls.length, parts.findPdf.mock.calls[0]?.[0], close.mock.calls.length]).toEqual([1, { sha256: 'b'.repeat(64), title: 'Deep Dwellers' }, 0]);

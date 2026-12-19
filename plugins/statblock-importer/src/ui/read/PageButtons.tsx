@@ -1,4 +1,4 @@
-import React, { useSyncExternalStore } from 'react';
+import React, { useRef, useSyncExternalStore } from 'react';
 import { BookOpen, ChevronLeft, ChevronRight, File, Fullscreen, Maximize2, Minimize2, ZoomIn, ZoomOut } from 'lucide-react';
 import { t } from '../../i18n';
 import { viewCount, viewOf, type PageLayout } from '../../read/spreads';
@@ -8,6 +8,7 @@ import { usePages } from './PagesContext';
 import { MAX_ZOOM, MIN_ZOOM, ZOOM_STEP } from './spreadZoom';
 import { shownPages } from './pageView';
 import { PageField } from './PageField';
+import { useTwoPagesShortfall } from './useTwoPagesShortfall';
 
 /** The page buttons both of a book's bars have: the way through the pages, one page or two, and the zoom. */
 
@@ -62,13 +63,27 @@ export function zoomChoices(zoom: number): ZoomChoice[] {
 
 const ZOOM_ICON: Readonly<Record<ZoomChoice['kind'], React.JSX.Element>> = { out: <ZoomOut aria-hidden />, in: <ZoomIn aria-hidden />, fit: <Fullscreen aria-hidden /> };
 
+/**
+ * One page or two. Two pages in a floating panel too narrow for them widen the panel to hold them where the view has
+ * the room; where it has not, the button is not pressable and says why.
+ */
 function LayoutButton(): React.JSX.Element {
-  const { settings } = usePanel();
+  const { settings, widen, canWiden } = usePanel();
   const { viewer } = usePages();
+  const anchor = useRef<HTMLButtonElement>(null);
+  const shortfall = useTwoPagesShortfall(anchor);
   const other = otherLayout(viewer.layout);
+  const widens = other.layout === 'spread' && shortfall > 0;
+  const blocked = widens && !canWiden(shortfall);
+  const label = blocked ? t('book.layout.noRoom') : other.label;
+  const choose = (): void => {
+    if (blocked) return;
+    settings.setPageLayout(other.layout);
+    if (widens) widen(shortfall);
+  };
   return (
-    <LabelTooltip label={other.label}>
-      <Button type="button" variant="ghost" size="icon" aria-label={other.label} onClick={() => settings.setPageLayout(other.layout)}>
+    <LabelTooltip label={label}>
+      <Button ref={anchor} type="button" variant="ghost" size="icon" aria-label={label} aria-disabled={blocked || undefined} onClick={choose}>
         {other.layout === 'spread' ? <BookOpen aria-hidden /> : <File aria-hidden />}
       </Button>
     </LabelTooltip>

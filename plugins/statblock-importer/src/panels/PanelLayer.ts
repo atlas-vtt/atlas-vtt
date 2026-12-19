@@ -12,7 +12,7 @@ import { closeOnEscape, inActiveTab } from './overlayEscape';
 import { BookFlights } from './flight/BookFlights';
 import type { CoverPictures } from './flight/coverPictures';
 import { atlasCardLook } from './flight/flightPlaces';
-import { cascadeRect, clampRect, firstRect, type Frame, type Rect } from './panelGeometry';
+import { cascadeRect, clampRect, firstRect, widened, type Frame, type Rect } from './panelGeometry';
 import { isModal, isShowing, type PanelPlace, type PanelRecord, type PlaceEvent } from './panelPlace';
 import { keptBoxes, readPanelPrefs, writePanelPrefs } from './panelPrefs';
 import type { PanelShape } from './panelShape';
@@ -164,6 +164,13 @@ export class PanelLayer implements PanelLayerLink {
 
   busy(id: number, busy: boolean): void {
     this.store.dispatch({ type: 'busy', id, busy });
+  }
+
+  widen(id: number, by: number, asking = false): boolean {
+    const record = this.store.get(id);
+    const rect = record?.mode === 'floating' && this.panels.has(id) ? widened(record.rect, by, this.frame()) : null;
+    if (rect && !asking) this.moved(id, rect);
+    return rect !== null;
   }
 
   shape(id: number, shape: PanelShape | null): void {
