@@ -24,22 +24,30 @@
     // The bar of a narrow panel, or of a narrow box of Atlas's, keeps its controls in one row: they stand closer, and the
     // page field, of one page there, is as wide as a page of three digits needs.
     :is(.asi-book-shell, .asi-screen-book)[data-narrow] .asi-reader-bar {
+      flex-wrap: nowrap;
       gap: $spacing-xs;
 
+      // The one part that gives way down to the narrowest panel, cut at its end, so the bar stays one row.
       .asi-book-bar__where {
-        min-width: 16ch;
+        flex: 0 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .asi-book-bar__page-field {
+        flex: 0 1 12ch;
+        min-width: 6ch;
       }
     }
 
-    // The tools' buttons and what the tool that is on keeps in the bar (its count and Import) stay together. In a compact
-    // reader they take a row of their own whether a tool is on or not, so a tool coming or going moves no page.
+    // The tools' buttons and what the tool that is on keeps beside them (its count and Import) stay together, in the
+    // book's top row before the window buttons: the title gives them its room.
     .asi-reader-bar__tools {
       @include atlas-flex-row($spacing-m);
       flex: none;
-    }
-
-    .asi-reader[data-compact] .asi-reader-bar__tools {
-      flex: 1 0 100%;
+      min-width: 0;
     }
 
     .asi-reader-tools__work {

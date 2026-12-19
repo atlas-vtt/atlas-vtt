@@ -1,0 +1,90 @@
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { page } from 'vitest/browser';
+import { act } from 'react';
+import '../../styles/importer.scss';
+import { t } from '../../src/i18n';
+import { box } from '../support/bookOnlyPanel';
+import { openToolBook, type ToolBook, type ToolBookPlace } from '../support/toolBook';
+
+/**
+ * A book's panel has two rows above its pages, never three, at every width and in every mode, the token tool on or
+ * off: the top row holds the title, the tools and what the tool that is on keeps beside them; the reader's bar the
+ * reading controls. Every button of both rows takes its press where it is drawn, and the tools stand as far from the
+ * panel's right edge floating as full.
+ */
+
+let book: ToolBook | null = null;
+
+beforeAll(async () => {
+  await page.viewport(1280, 800);
+  document.body.style.cssText = 'margin: 0; background: rgb(47 93 58)';
+});
+
+afterEach(async () => {
+  await book?.unmount();
+  book = null;
+});
+
+const settle = (ms = 400): Promise<void> => act(async () => new Promise((done) => setTimeout(done, ms)));
+
+/** The rows above the pages, by their boxes: how many lines of controls each holds, and where the pages begin below them. */
+function rows(opened: ToolBook): { header: number; bar: number; gap: number; tall: boolean; unreached: string[] } {
+  const header = opened.host.querySelector('.asi-book-header');
+  const bar = opened.host.querySelector('.asi-reader-bar');
+  const spread = opened.host.querySelector('.asi-reader__spread');
+  if (!header || !bar || !spread) throw new Error('no rows');
+  const lines = (row: Element): number => {
+    const middles = new Set([...row.querySelectorAll('button')].filter((each) => each.getBoundingClientRect().width > 0).map((each) => {
+      const rect = each.getBoundingClientRect();
+      return Math.round((rect.top + rect.height / 2) / 12);
+    }));
+    return middles.size;
+  };
+  const buttons = [...header.querySelectorAll('button'), ...bar.querySelectorAll('button')].filter((each) => each.getBoundingClientRect().width > 0 && !each.disabled && !each.closest('[data-hidden]'));
+  const unreached = buttons.filter((each) => {
+    const [left, top, right, bottom] = box(each);
+    const hit = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
+    return !hit || !(hit === each || each.contains(hit));
+  }).map((each) => each.getAttribute('aria-label') ?? each.textContent ?? '');
+  // A row of controls is a control's height and its padding: no row stands taller than one line of them.
+  const oneLine = (row: Element): boolean => box(row)[3] - box(row)[1] <= 60;
+  return { header: lines(header), bar: lines(bar), gap: Math.round(box(spread)[1] - box(bar)[3]), tall: !oneLine(header) || !oneLine(bar), unreached };
+}
+
+const PLACES: readonly (readonly [string, ToolBookPlace])[] = [
+  ['480', { mode: 'floating', width: 480, height: 640, layout: 'single' }],
+  ['534', { mode: 'floating', width: 534, height: 640, layout: 'single' }],
+  ['704', { mode: 'floating', width: 704, height: 700 }],
+  ['1100', { mode: 'floating', width: 1100, height: 700 }],
+  ['full', { mode: 'full' }],
+];
+
+describe('the rows above a book\'s pages', () => {
+  for (const [name, place] of PLACES) {
+    it(`are two, each one line, reading and with the token tool on, every button taking its press, ${name}`, async () => {
+      book = await openToolBook({ ...place, page: 3 });
+      await settle();
+      const reading = rows(book);
+      act(() => book?.host.querySelector<HTMLButtonElement>(`.asi-book-header [aria-label="${t('reader.tool.tokens')}"]`)?.click());
+      await settle();
+      const tokens = rows(book);
+      expect([reading, tokens]).toEqual([{ header: 1, bar: 1, gap: 0, tall: false, unreached: [] }, { header: 1, bar: 1, gap: 0, tall: false, unreached: [] }]);
+    });
+  }
+
+  it('hold the tools as far from the panel\'s right edge floating as full', async () => {
+    const fromRight = async (place: ToolBookPlace): Promise<number> => {
+      book = await openToolBook({ ...place, page: 3 });
+      await settle();
+      const tools = book.host.querySelector('.asi-reader-tools');
+      const frame = book.host.closest('.asi-panel') ?? book.host;
+      const distance = Math.round(box(frame)[2] - box(tools ?? frame)[2]);
+      await book.unmount();
+      book = null;
+      return distance;
+    };
+    const [floating, full] = [await fromRight({ mode: 'floating', width: 1100, height: 700 }), await fromRight({ mode: 'full' })];
+    // Within the floating frame's border, which a full panel has none of.
+    expect(Math.abs(floating - full)).toBeLessThanOrEqual(1.5);
+  });
+});

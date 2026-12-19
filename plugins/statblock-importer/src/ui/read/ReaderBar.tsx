@@ -10,7 +10,6 @@ import { BookOnlyButton, PageSteps, ViewButtons } from './PageButtons';
 import { usePages } from './PagesContext';
 import { copyLink, dragLink } from './bookLinks';
 import { useReader } from './ReaderContext';
-import { ToolButtons } from '../tools/ToolButtons';
 import type { ToolSide } from '../tools/readerTools';
 
 /** Copies a link to the page in view, or drags it out: into a note, or onto Atlas's map as a pin. */
@@ -44,7 +43,6 @@ export function ReaderBar({ statblocks, floating, toolOn = false, side, sideLabe
       <BookmarkToggle onMarked={onBookmarked} />
       <PageLinkButton />
       <ViewButtons>{floating && <BookOnlyButton hidden={toolOn} />}</ViewButtons>
-      <ToolButtons />
     </div>
   );
 }

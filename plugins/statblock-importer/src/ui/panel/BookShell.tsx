@@ -15,6 +15,7 @@ import { usePanelLayout } from './usePanelLayout';
 import { extractsIn } from '../../plugin/extracts';
 import { offeredTools, toolOf, toolReady, type ToolId } from '../tools/readerTools';
 import { ToolsProvider, type PagesTool, type Tools } from '../tools/ToolsContext';
+import { ToolHosts, ToolHostsProvider } from '../tools/toolHosts';
 import { TOOL_VIEWS } from '../tools/toolViews';
 
 const NOT_SAVING: SavingState = { kind: 'idle' };
@@ -75,17 +76,21 @@ export function BookShell({ inbox }: { inbox: PlaceInbox }): React.JSX.Element {
   const View = active ? TOOL_VIEWS[active] : null;
   const onPages: PagesTool | null = tool && !whole && View ? { tool, render: (side) => <View viewer={viewer} dispatch={dispatch} side={side} /> } : null;
   const turns = useSettingsPageTurns(settings, pageTurnSounds, root);
+  // One set for the top row, where the tools stand, and the reader, whose pages and bar they draw in.
+  const hosts = useMemo(() => new ToolHosts(), []);
   return (
     <PagesProvider value={pages}>
       <PageTurnProvider value={turns}>
         <ToolsProvider value={tools}>
-          <div ref={root} className="asi-scan asi-book-shell" data-reading={!whole || undefined} data-tool={active ?? undefined} data-panel={panel.mode ?? undefined} data-narrow={panel.narrow || undefined} data-book-only={(floating && onlyBook) || undefined}>
-            <BookHeader whole={whole} extracts={extracts} inert={importing} />
-            <div className="asi-scan__body" inert={importing}>
-              {whole && View ? <View viewer={viewer} dispatch={dispatch} side={false} /> : <ReaderView inbox={inbox} compact={panel.compact} floating={floating} statblocks={statblocks} tool={onPages} />}
+          <ToolHostsProvider value={hosts}>
+            <div ref={root} className="asi-scan asi-book-shell" data-reading={!whole || undefined} data-tool={active ?? undefined} data-panel={panel.mode ?? undefined} data-narrow={panel.narrow || undefined} data-book-only={(floating && onlyBook) || undefined}>
+              <BookHeader whole={whole} extracts={extracts} inert={importing} />
+              <div className="asi-scan__body" inert={importing}>
+                {whole && View ? <View viewer={viewer} dispatch={dispatch} side={false} /> : <ReaderView inbox={inbox} compact={panel.compact} floating={floating} statblocks={statblocks} tool={onPages} />}
+              </div>
+              {saving.kind === 'saving' && <ImportProgress done={saving.done} total={saving.total} tokensOnly={!extracts} />}
             </div>
-            {saving.kind === 'saving' && <ImportProgress done={saving.done} total={saving.total} tokensOnly={!extracts} />}
-          </div>
+          </ToolHostsProvider>
         </ToolsProvider>
       </PageTurnProvider>
     </PagesProvider>
