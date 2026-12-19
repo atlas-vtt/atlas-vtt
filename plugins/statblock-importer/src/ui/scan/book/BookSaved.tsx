@@ -1,0 +1,69 @@
+import React, { useId } from 'react';
+import { t } from '../../../i18n';
+import type { SaveSummary } from '../../../extract/extractionState';
+import { Button } from '../../common/primitives';
+import { useBookWork, useExtractionState } from '../useExtraction';
+
+/** The done screen's title: the statblocks this import wrote, else the tokens it made, else those it only changed, else that it changed nothing. */
+export function savedTitle(summary: SaveSummary): string {
+  if (summary.statblocks > 0) return t('book.saved.title', { count: summary.statblocks });
+  const updated = summary.library?.updated ?? 0;
+  const made = (summary.library?.tokens ?? 0) - updated + summary.tokens;
+  if (made > 0) return t('book.saved.tokensTitle', { count: made });
+  return updated > 0 ? t('book.saved.updatedTitle', { count: updated }) : t('book.saved.nothing');
+}
+
+/** Tokens made in a collection, named where Atlas says it. */
+function madeLine(count: number, collection: string | null): string {
+  return collection ? t('book.saved.collection', { count, collection }) : t('book.saved.library', { count });
+}
+
+/** Where the import's tokens went in Atlas's library: those it made, by collection, and those it changed where they lie. */
+function libraryLines({ tokens, collection, updated = 0, elsewhere = [] }: NonNullable<SaveSummary['library']>): string[] {
+  const madeHere = tokens - updated - elsewhere.reduce((sum, each) => sum + each.tokens, 0);
+  return [
+    ...(madeHere > 0 ? [madeLine(madeHere, collection)] : []),
+    ...elsewhere.map((each) => madeLine(each.tokens, each.collection)),
+    ...(updated > 0 ? [t('book.saved.updated', { count: updated })] : []),
+  ];
+}
+
+/** What this import wrote beside the notes: pictures of statblocks and tokens, or only tokens where it writes no other. */
+function writtenPictures(summary: SaveSummary, tokensOnly: boolean): string | null {
+  if (tokensOnly) return summary.tokens > 0 ? t('book.saved.tokens', { count: summary.tokens }) : null;
+  return summary.pictures > 0 || summary.tokens > 0 ? [t('book.saved.pictures', { count: summary.pictures }), t('book.saved.tokens', { count: summary.tokens })].join(' · ') : null;
+}
+
+/**
+ * After the save: what this import wrote and where, the tokens that went into Atlas's collection, notes
+ * the user changed in the vault and what was done to them, the way back to the book to pick more,
+ * and the way to take the last import back where there is one. A book that makes tokens alone (`tokensOnly`) wrote
+ * tokens only.
+ */
+export function BookSaved({ onUndo, tokensOnly = false }: { onUndo: () => void; tokensOnly?: boolean }): React.JSX.Element {
+  const work = useBookWork();
+  const summary = useExtractionState((state) => state.summary);
+  const undoable = useExtractionState((state) => state.lastImport !== null);
+  const titleId = useId();
+  if (!summary) return <section className="asi-step" />;
+  const pictures = writtenPictures(summary, tokensOnly);
+  return (
+    <section className="asi-step asi-scan-fit" aria-labelledby={titleId}>
+      <section className="asi-scan-card">
+        <div className="asi-scan-card__says">
+          <h2 className="asi-step__title" id={titleId}>{savedTitle(summary)}</h2>
+          {summary.statblocks + summary.pictures + summary.tokens > 0 && <p>{summary.folder ? t('book.saved.folder', { folder: summary.folder }) : t('book.saved.root')}</p>}
+          {summary.library && libraryLines(summary.library).map((line) => <p key={line}>{line}</p>)}
+          {pictures && <p className="asi-muted">{pictures}</p>}
+          {summary.patched > 0 && <p>{t('book.saved.patched', { count: summary.patched })}</p>}
+          {summary.conflicts > 0 && <p>{t('book.saved.conflicts', { count: summary.conflicts })}</p>}
+          {summary.keptPictures > 0 && <p>{t('book.saved.keptPictures', { count: summary.keptPictures })}</p>}
+        </div>
+        <div className="asi-scan-card__actions">
+          {undoable && <Button type="button" variant="secondary" onClick={onUndo}>{t('undo.confirm')}</Button>}
+          <Button type="button" variant="default" onClick={() => work.book.reopen()}>{t('book.saved.back')}</Button>
+        </div>
+      </section>
+    </section>
+  );
+}

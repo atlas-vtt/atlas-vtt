@@ -1,0 +1,46 @@
+@use '../../../styles/kit/tokens' as *;
+
+// Atlas's segmented control. Its options are buttons, sized by `.btn`: in Atlas the button's rules come later in the
+// stylesheet and win, here they come first, so an option sets nothing `.btn` or `.btn--ghost` sets but its colour. That
+// is the muted text of Atlas's tab switcher until chosen or pointed at: Atlas's segmented control asks for it too, and
+// loses it to `.btn--ghost`'s `inherit`, which comes later at the same weight. The options stand $surface-inset inside
+// the track and run concentric with its corner; a place that gives the track another corner sets
+// `--atlas-segmented-radius`, never the options' radius.
+.asi-importer {
+  .asi-segmented {
+    --atlas-segmented-radius: #{$radius-m};
+    display: flex;
+    gap: $surface-inset;
+    padding: $surface-inset;
+    // A faint tint of the surface it lies on, so the chosen option stands out by itself.
+    background: color-mix(in oklch, var(--mono-100) 6%, transparent);
+    border-radius: var(--atlas-segmented-radius);
+  }
+
+  .asi-segmented__option {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: break-word;
+    hyphens: auto;
+    text-align: center;
+    color: var(--text-muted);
+
+    &.asi-active {
+      background: var(--background-primary) !important;
+      color: var(--text-normal);
+      box-shadow: $segmented-chosen-shadow;
+    }
+  }
+
+  .asi-segmented .asi-segmented__option {
+    border-radius: calc(var(--atlas-segmented-radius) - #{$surface-inset});
+    white-space: normal;
+  }
+
+  // As tall as a control, for a bar: its options as Atlas's tabs in a tab switcher. Weighed as `.btn`, which it follows
+  // in the stylesheet, so a bar's own rule for its options still holds over it.
+  .asi-segmented--compact :where(.asi-segmented__option) {
+    height: max(#{$target-min}, calc(var(--input-height) - 2 * #{$surface-inset}));
+    padding: 0 $spacing-s;
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "id": "atlas-statblock-importer",
+  "name": "Atlas Statblock Importer",
+  "version": "0.0.1",
+  "minAppVersion": "1.8.7",
+  "description": "Reads the PDF books you own inside Atlas VTT, makes tokens from their pictures and shows a piece of a page to your players.",
+  "author": "Fabian Urbanek",
+  "authorUrl": "https://github.com/ByteMirror",
+  "isDesktopOnly": true
+}

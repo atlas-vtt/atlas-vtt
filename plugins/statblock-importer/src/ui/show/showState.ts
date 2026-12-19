@@ -1,0 +1,68 @@
+import type { Rect } from '../../geometry/rect';
+import type { BoxGrip } from '../../read/boxEdit';
+import { rectFrom, type PagePoint } from '../../read/spreads';
+import type { HeldBox } from '../read/BoxFrame';
+import type { PageSize } from '../read/placed';
+
+/**
+ * The area of a page the GM is about to show the players, as one state changed by one reducer: nothing, a box being
+ * drawn by a drag, a box drawn (moved or resized while held), or a box being shown. One box at a time, on one page.
+ * Pure.
+ */
+
+export type ShowState =
+  | { readonly kind: 'none' }
+  | { readonly kind: 'drawing'; readonly page: number; readonly origin: PagePoint; readonly to: PagePoint }
+  | { readonly kind: 'boxed'; readonly page: number; readonly rect: Rect; readonly held: HeldBox | null }
+  | { readonly kind: 'showing'; readonly page: number; readonly rect: Rect };
+
+export type ShowAction =
+  | { readonly type: 'start'; readonly page: number; readonly at: PagePoint }
+  | { readonly type: 'drag'; readonly at: PagePoint }
+  /** The drag let go; a box with a side under `least` points is none. */
+  | { readonly type: 'release'; readonly at: PagePoint; readonly size: PageSize; readonly least: number }
+  | { readonly type: 'hold'; readonly grip: BoxGrip; readonly at: PagePoint }
+  | { readonly type: 'move'; readonly at: PagePoint }
+  /** The box held was let go as `rect`; `null` where it did not change. */
+  | { readonly type: 'letGo'; readonly rect: Rect | null }
+  /** Escape: the box held goes back where it was, else the box goes. */
+  | { readonly type: 'drop' }
+  /** The pages in view changed: a box on them goes. */
+  | { readonly type: 'turned' }
+  | { readonly type: 'show' }
+  | { readonly type: 'shown' }
+  /** Atlas could not show it, or showed it to nobody: the box is there again. */
+  | { readonly type: 'failed' };
+
+export const NO_AREA: ShowState = { kind: 'none' };
+
+export function showReducer(state: ShowState, action: ShowAction): ShowState {
+  switch (action.type) {
+    case 'start':
+      return state.kind === 'showing' ? state : { kind: 'drawing', page: action.page, origin: action.at, to: action.at };
+    case 'drag':
+      return state.kind === 'drawing' ? { ...state, to: action.at } : state;
+    case 'release': {
+      if (state.kind !== 'drawing') return state;
+      const rect = rectFrom(state.origin, action.at, action.size);
+      return rect[2] - rect[0] < action.least || rect[3] - rect[1] < action.least ? NO_AREA : { kind: 'boxed', page: state.page, rect, held: null };
+    }
+    case 'hold':
+      return state.kind === 'boxed' ? { ...state, held: { grip: action.grip, from: action.at, to: action.at } } : state;
+    case 'move':
+      return state.kind === 'boxed' && state.held ? { ...state, held: { ...state.held, to: action.at } } : state;
+    case 'letGo':
+      return state.kind === 'boxed' && state.held ? { ...state, rect: action.rect ?? state.rect, held: null } : state;
+    case 'drop':
+      if (state.kind === 'boxed' && state.held) return { ...state, held: null };
+      return state.kind === 'drawing' || state.kind === 'boxed' ? NO_AREA : state;
+    case 'turned':
+      return state.kind === 'drawing' || state.kind === 'boxed' ? NO_AREA : state;
+    case 'show':
+      return state.kind === 'boxed' && !state.held ? { kind: 'showing', page: state.page, rect: state.rect } : state;
+    case 'shown':
+      return state.kind === 'showing' ? NO_AREA : state;
+    case 'failed':
+      return state.kind === 'showing' ? { kind: 'boxed', page: state.page, rect: state.rect, held: null } : state;
+  }
+}

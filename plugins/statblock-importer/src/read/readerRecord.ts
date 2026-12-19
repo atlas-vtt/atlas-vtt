@@ -1,0 +1,164 @@
+import { isPlainRecord } from '../atlasModel/statblocks/values/fieldValueOf';
+import type { Rect } from '../geometry/rect';
+import { seenPdf, type DraftPdf } from '../book/pdfRecord';
+import { bookmarkNamesOf, bookmarksOf, keptName, namedBookmark, toggledBookmark } from './bookmarks';
+import { pdfOf } from '../book/pdfRecord';
+import { listOf, rectOf } from '../store/fileParse';
+import { HIGHLIGHT_COLORS, type Highlight, type HighlightColor, type ReaderRecord } from './readerTypes';
+
+/** A book's reader record: made, read back from its file as untrusted data, taken over from a draft, and changed. Pure. */
+
+export type ReaderAction =
+  /** The page now looked at, zero-based. */
+  | { readonly type: 'view'; readonly page: number }
+  | { readonly type: 'toggleBookmark'; readonly page: number }
+  /** An empty name takes the bookmark's name away. */
+  | { readonly type: 'nameBookmark'; readonly page: number; readonly name: string }
+  /**
+   * A new highlight. A text is highlighted once: each highlight it shares text with (`over`) keeps only the stretches
+   * left of it (`pieces`, none where the new one covers it whole).
+   */
+  | { readonly type: 'highlight'; readonly highlight: Highlight; readonly over?: readonly HighlightRest[] }
+  | { readonly type: 'recolor'; readonly id: string; readonly color: HighlightColor }
+  /** An empty name takes the highlight's name away: it is listed by its text again. */
+  | { readonly type: 'nameHighlight'; readonly id: string; readonly name: string }
+  | { readonly type: 'unhighlight'; readonly id: string }
+  /** The PDF as it was just opened: its name and place in the vault may have changed. */
+  | { readonly type: 'seen'; readonly pdf: DraftPdf };
+
+/** What a new highlight leaves of the highlight `id`: the stretches of its text it does not cover. */
+export interface HighlightRest {
+  readonly id: string;
+  readonly pieces: readonly Pick<Highlight, 'rects' | 'text'>[];
+}
+
+/**
+ * The highlights as `made` leaves them: each itself, or the stretches of it `made` does not cover. The first stretch
+ * keeps the highlight's id and name. A further one is a highlight of its own, named after `made`, whose id is new: a
+ * stretch split again would else take the id its sibling was given the first time.
+ */
+function besideNew(highlights: readonly Highlight[], over: readonly HighlightRest[], made: Highlight): Highlight[] {
+  const taken = new Set([...highlights.map((each) => each.id), made.id]);
+  let count = 0;
+  const fresh = (): string => {
+    let id: string;
+    do id = `${made.id}-${++count}`; while (taken.has(id));
+    taken.add(id);
+    return id;
+  };
+  return highlights.flatMap((highlight) => {
+    const rest = over.find((each) => each.id === highlight.id);
+    if (!rest) return [highlight];
+    const { name: _name, ...unnamed } = highlight;
+    return rest.pieces.filter((piece) => piece.rects.length > 0).map((piece, index) => (
+      index === 0 ? { ...highlight, rects: piece.rects, text: piece.text } : { ...unnamed, id: fresh(), rects: piece.rects, text: piece.text }
+    ));
+  });
+}
+
+/** What a book's draft kept of its reading before the reader had its own record. */
+export interface DraftReading {
+  readonly page: number;
+  readonly bookmarks: readonly number[];
+}
+
+function pageOf(value: unknown, pageCount: number): number | null {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < pageCount ? value : null;
+}
+
+/** A new record, also for a book read for statblocks before, with the page and bookmarks its draft kept. */
+export function newReaderRecord(pdf: DraftPdf, fromDraft: DraftReading | null = null): ReaderRecord {
+  return { version: 1, pdf, page: fromDraft?.page ?? 0, bookmarks: fromDraft?.bookmarks ?? [], bookmarkNames: {}, highlights: [] };
+}
+
+/** The page and bookmarks a draft file kept, read from its text; `null` where it is no draft. */
+export function draftReadingOf(text: string, pageCount: number): DraftReading | null {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (!isPlainRecord(raw)) return null;
+  return { page: pageOf(raw.lastPage, pageCount) ?? 0, bookmarks: bookmarksOf(raw.bookmarks, pageCount) };
+}
+
+function highlightOf(value: unknown, pageCount: number): Highlight | null {
+  if (!isPlainRecord(value) || typeof value.id !== 'string' || typeof value.text !== 'string' || typeof value.createdAt !== 'number') return null;
+  const page = pageOf(value.page, pageCount);
+  const color = HIGHLIGHT_COLORS.find((each) => each === value.color);
+  const rects = listOf(value.rects, rectOf);
+  if (page === null || !color || !rects || rects.length === 0) return null;
+  const name = typeof value.name === 'string' ? keptName(value.name) : '';
+  return { id: value.id, page, rects, text: value.text, ...(name ? { name } : {}), color, createdAt: value.createdAt };
+}
+
+const RECORD_KEYS: ReadonlySet<string> = new Set(['version', 'pdf', 'page', 'bookmarks', 'bookmarkNames', 'highlights']);
+
+export function parseReaderRecord(text: string, sha256: string): ReaderRecord | null {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (!isPlainRecord(raw) || raw.version !== 1 || !isPlainRecord(raw.pdf)) return null;
+  const pdf = pdfOf(raw.pdf, sha256);
+  if (!pdf) return null;
+  // A highlight that is no longer one of the book's is left out; the rest stay.
+  const highlights = Array.isArray(raw.highlights) ? raw.highlights.flatMap((each: unknown) => highlightOf(each, pdf.pageCount) ?? []) : [];
+  const bookmarks = bookmarksOf(raw.bookmarks, pdf.pageCount);
+  const unknown = Object.fromEntries(Object.entries(raw).filter(([key]) => !RECORD_KEYS.has(key)));
+  return { version: 1, pdf, page: pageOf(raw.page, pdf.pageCount) ?? 0, bookmarks, bookmarkNames: bookmarkNamesOf(raw.bookmarkNames, bookmarks), highlights, ...(Object.keys(unknown).length > 0 ? { unknown } : {}) };
+}
+
+/** The record as its file holds it: the fields this version does not know beside its own. */
+export function readerFile({ unknown, ...record }: ReaderRecord): object {
+  return { ...unknown, ...record };
+}
+
+function onBook(record: ReaderRecord, page: number): boolean {
+  return Number.isInteger(page) && page >= 0 && page < record.pdf.pageCount;
+}
+
+function withRects(highlight: Highlight): boolean {
+  return highlight.rects.length > 0 && highlight.rects.every((rect: Rect) => rect.every(Number.isFinite));
+}
+
+export function readerReducer(record: ReaderRecord, action: ReaderAction): ReaderRecord {
+  switch (action.type) {
+    case 'view':
+      return action.page === record.page || !onBook(record, action.page) ? record : { ...record, page: action.page };
+    // A bookmark taken off takes its name with it.
+    case 'toggleBookmark':
+      return onBook(record, action.page) ? { ...record, bookmarks: toggledBookmark(record.bookmarks, action.page), bookmarkNames: namedBookmark(record.bookmarkNames, action.page, '') } : record;
+    case 'nameBookmark': {
+      const names = record.bookmarks.includes(action.page) ? namedBookmark(record.bookmarkNames, action.page, action.name) : record.bookmarkNames;
+      return names[action.page] === record.bookmarkNames[action.page] ? record : { ...record, bookmarkNames: names };
+    }
+    case 'highlight':
+      return onBook(record, action.highlight.page) && withRects(action.highlight) && !record.highlights.some((each) => each.id === action.highlight.id)
+        ? { ...record, highlights: [...besideNew(record.highlights, action.over ?? [], action.highlight), action.highlight] }
+        : record;
+    case 'recolor':
+      return record.highlights.some((each) => each.id === action.id && each.color !== action.color)
+        ? { ...record, highlights: record.highlights.map((each) => (each.id === action.id ? { ...each, color: action.color } : each)) }
+        : record;
+    case 'nameHighlight': {
+      const name = keptName(action.name);
+      const named = (each: Highlight): Highlight => {
+        const { name: _before, ...rest } = each;
+        return name === '' ? rest : { ...rest, name };
+      };
+      return record.highlights.some((each) => each.id === action.id && (each.name ?? '') !== name)
+        ? { ...record, highlights: record.highlights.map((each) => (each.id === action.id ? named(each) : each)) }
+        : record;
+    }
+    case 'unhighlight':
+      return record.highlights.some((each) => each.id === action.id) ? { ...record, highlights: record.highlights.filter((each) => each.id !== action.id) } : record;
+    case 'seen': {
+      const pdf = seenPdf(record.pdf, action.pdf);
+      return pdf === record.pdf ? record : { ...record, pdf };
+    }
+  }
+}

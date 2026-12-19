@@ -1,0 +1,187 @@
+// The leaf turning over the open spread (`leafTurn.ts`): a layer over the page slots, in the spread's layer so a zoom
+// gliding scales it with the pages. Only its parts' `transform` and `opacity` are animated. Its pages have the corners
+// the pages have at rest (`--asi-page-radius`, `_book-float.scss`): a face of the bent leaf those of the edges of its
+// page it carries, and none at the spine of two pages.
+@use '../kit/tokens' as *;
+
+@mixin page-turn {
+  .asi-importer {
+    .asi-book-spread__layer {
+      position: relative;
+
+      // The slot the leaf lands on shows its new page only once the leaf lies there.
+      &:has(> .asi-page-turn[data-hides='left']) > .asi-book-slot[data-side='left'],
+      &:has(> .asi-page-turn[data-hides='right']) > .asi-book-slot[data-side='right'],
+      &:has(> .asi-page-turn[data-hides='single']) > .asi-book-slot[data-side='single'],
+      // A leaf settling onto its page (a book's cover its flight handed over, `coverTurn.ts`) shows that page only once
+      // it lies on it, never beside it.
+      &:has(> .asi-page-turn[data-settling='left']) > .asi-book-slot[data-side='left'],
+      &:has(> .asi-page-turn[data-settling='right']) > .asi-book-slot[data-side='right'] {
+        visibility: hidden;
+      }
+    }
+
+    .asi-page-turn {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    // While a leaf turns (`data-turning`) it rises toward the reader past the pages' box, as far as the Atlas view leaves
+    // it room (`leafDepth.ts`), and nothing it lies in cuts it: the view, the book's body, the panel's host and a floating
+    // panel on any tab. A leaf turns only at the size that fits (`drawsLeaf`), where no page reaches past its view, so
+    // only the leaf shows past them; a zoom gliding cuts the pages again at once. What lies in a floating panel's corners
+    // is rounded by itself (`_book-float.scss`); a panel in its pages' shape cuts nothing (`_panels.scss`).
+    .asi-book-spread:not([data-gliding]):has(.asi-page-turn[data-turning]),
+    .asi-scan__body:has(.asi-page-turn[data-turning]),
+    &.asi-view:has(.asi-page-turn[data-turning]),
+    .asi-panel[data-mode='floating']:has(.asi-page-turn[data-turning]) {
+      overflow: visible;
+    }
+
+    .asi-page-turn__page,
+    .asi-page-turn__clip,
+    .asi-page-turn__face {
+      position: absolute;
+    }
+
+    // Over two pages the leaf's parts are square at the spine as the pages are at rest (`_book-float.scss`): the still
+    // page on the side the leaf lands on, a shadow's box on the side it falls to, and the leaf's faces at their hinge.
+    .asi-book-spread__layer:has(> .asi-book-slot[data-side='right']) > .asi-page-turn {
+      &[data-hides='left'] > .asi-page-turn__page,
+      > .asi-page-turn__clip:has(> .asi-page-turn__cast[data-outward='left']) {
+        border-top-right-radius: 0;
+        border-bottom-right-radius: 0;
+      }
+
+      &[data-hides='right'] > .asi-page-turn__page,
+      > .asi-page-turn__clip:has(> .asi-page-turn__cast[data-outward='right']) {
+        border-top-left-radius: 0;
+        border-bottom-left-radius: 0;
+      }
+
+      .asi-page-turn__face[data-hinge='left'][data-round='left'],
+      .asi-page-turn__face[data-hinge='right'][data-round='right'] {
+        clip-path: none;
+      }
+    }
+
+    .asi-page-turn__page {
+      overflow: hidden;
+      border-radius: var(--asi-page-radius, 0);
+      box-shadow: $shadow-md;
+    }
+
+    .asi-page-turn__clip {
+      overflow: hidden;
+      border-radius: var(--asi-page-radius, 0);
+    }
+
+    .asi-page-turn__cast {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      transform-origin: 0 50%;
+      background: linear-gradient(to right, rgb(0 0 0 / 55%), rgb(0 0 0 / 22%) 22%, rgb(0 0 0 / 6%) 60%, transparent);
+
+      &[data-outward='left'] {
+        transform-origin: 100% 50%;
+        background: linear-gradient(to left, rgb(0 0 0 / 55%), rgb(0 0 0 / 22%) 22%, rgb(0 0 0 / 6%) 60%, transparent);
+      }
+    }
+
+    .asi-page-turn__space {
+      position: absolute;
+      inset: 0;
+    }
+
+    .asi-page-turn__leaf {
+      position: absolute;
+      top: 0;
+      width: 0;
+      transform-style: preserve-3d;
+    }
+
+    .asi-page-turn__strip {
+      position: absolute;
+      top: 0;
+      transform-origin: 0 50%;
+      transform-style: preserve-3d;
+
+      &[data-side='left'] {
+        transform-origin: 100% 50%;
+      }
+    }
+
+    .asi-page-turn__face {
+      overflow: hidden;
+      backface-visibility: hidden;
+
+      // Cut by a path rather than rounded: a face turns in 3D, where a rounded box does not cut its picture.
+      &[data-round='left'] {
+        clip-path: inset(0 round var(--asi-page-radius, 0) 0 0 var(--asi-page-radius, 0));
+      }
+
+      &[data-round='right'] {
+        clip-path: inset(0 round 0 var(--asi-page-radius, 0) var(--asi-page-radius, 0) 0);
+      }
+
+      &[data-round='left right'] {
+        clip-path: inset(0 round var(--asi-page-radius, 0));
+      }
+
+      &[data-back] {
+        transform: rotateY(180deg);
+      }
+    }
+
+    .asi-page-turn__picture,
+    .asi-page-turn__paper,
+    .asi-page-turn__fold,
+    .asi-page-turn__shade {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    // Paper over a page of a book just opened that is not drawn yet (`paperSheets.ts`), under a leaf turning there:
+    // shown only once a leaf settling there lies on its page, and where the leaf lands only once it lies there.
+    .asi-page-turn__sheet {
+      position: absolute;
+      border-radius: var(--asi-page-radius, 0);
+
+      &[data-side='left'] {
+        border-top-right-radius: 0;
+        border-bottom-right-radius: 0;
+      }
+
+      &[data-side='right'] {
+        border-top-left-radius: 0;
+        border-bottom-left-radius: 0;
+      }
+    }
+
+    .asi-page-turn[data-settling] > .asi-page-turn__sheet,
+    .asi-page-turn[data-hides='left'] > .asi-page-turn__sheet[data-side='left'],
+    .asi-page-turn[data-hides='right'] > .asi-page-turn__sheet[data-side='right'] {
+      visibility: hidden;
+    }
+
+    .asi-page-turn__shade {
+      opacity: 0;
+      background: rgb(0 0 0);
+    }
+
+    // The paper bends into the spine: dark close by it, fading over the strip by the hinge.
+    .asi-page-turn__fold {
+      opacity: 0;
+      background: linear-gradient(to right, rgb(0 0 0 / 42%), rgb(0 0 0 / 14%) 30%, rgb(0 0 0 / 4%) 65%, transparent);
+    }
+
+    .asi-page-turn__face[data-hinge='right'] .asi-page-turn__fold {
+      transform: scaleX(-1);
+    }
+  }
+}

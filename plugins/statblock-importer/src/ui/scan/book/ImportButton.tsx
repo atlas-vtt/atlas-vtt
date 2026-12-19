@@ -1,0 +1,63 @@
+import React from 'react';
+import { ChevronDown } from 'lucide-react';
+import { Menu } from 'obsidian';
+import { t, type MessageKey } from '../../../i18n';
+import type { SaveScope } from '../../../scanJob/book/bookDraft';
+import { Button, LabelTooltip } from '../../common/primitives';
+import { collectionGone } from '../../../atlas/atlasLibrary';
+import { useAtlas } from '../../panel/PanelContext';
+import { useBookWork, useExtractionState } from '../useExtraction';
+import { useDraft } from './BookContext';
+import { asksOptionsFirst, importChoices } from './importChoices';
+import { templateQuestion } from './templateQuestion';
+
+const CHOICE_LABEL: Readonly<Record<SaveScope, MessageKey>> = { ticked: 'book.import.all', art: 'book.import.withArt', tokens: 'book.import.tokens' };
+
+/**
+ * The book's one way to import: Import with the scope chosen last, and beside it the scopes with how
+ * many statblocks each writes, the dialog of the import's options, and the way to take back the last import for as
+ * long as the book keeps it. A book never imported asks for its options first where they hold a choice not yet made.
+ * A book that makes tokens alone (`tokensOnly`) imports its tokens, and offers no scopes.
+ */
+export function ImportButton({ onOptions, onUndo, tokensOnly = false }: { onOptions: () => void; onUndo: () => void; tokensOnly?: boolean }): React.JSX.Element {
+  const work = useBookWork();
+  const draft = useDraft();
+  const library = useAtlas()?.tokens ?? null;
+  const hasLibrary = library !== null;
+  const busy = useExtractionState((state) => state.saving.kind === 'saving');
+  const ready = useExtractionState((state) => tokensOnly || state.template !== null);
+  const undoable = useExtractionState((state) => state.lastImport !== null);
+  const lacks = useExtractionState((state) => !tokensOnly && state.templates !== null && templateQuestion(draft, state.templates, state.fits, state.kindTemplates)?.kind === 'lacks');
+  const choices = tokensOnly ? [] : importChoices(draft);
+  const empty = tokensOnly ? draft.tokens.length === 0 : (choices.find((choice) => choice.scope === draft.saveScope)?.count ?? 0) === 0;
+  const start = (scope: SaveScope): void => {
+    if (!tokensOnly) work.book.edit({ type: 'chooseScope', scope });
+    const gone = library !== null && draft.collectionId !== null && collectionGone(library, draft.collectionId);
+    if (asksOptionsFirst(draft, hasLibrary, lacks, gone)) onOptions();
+    else void work.book.save();
+  };
+  const openMenu = (anchor: HTMLElement): void => {
+    const menu = new Menu();
+    for (const choice of choices) {
+      menu.addItem((item) => item.setTitle(t(CHOICE_LABEL[choice.scope], { count: choice.count })).setDisabled(choice.count === 0).onClick(() => start(choice.scope)));
+    }
+    if (choices.length > 0) menu.addSeparator();
+    menu.addItem((item) => item.setTitle(t('book.import.options')).onClick(onOptions));
+    if (undoable) menu.addItem((item) => item.setTitle(t('book.import.undo')).onClick(onUndo));
+    const bounds = anchor.getBoundingClientRect();
+    menu.showAtPosition({ x: bounds.left, y: bounds.bottom }, anchor.doc);
+  };
+  const more = t('book.import.more');
+  return (
+    <div className="asi-book-bar__import">
+      <Button type="button" variant="default" size="sm" disabled={busy || !ready || empty} onClick={() => start(draft.saveScope)}>
+        {t('book.import')}
+      </Button>
+      <LabelTooltip label={more}>
+        <Button type="button" variant="default" size="sm" className="asi-book-bar__import-more" aria-label={more} aria-haspopup="menu" disabled={busy || !ready} onClick={(event) => openMenu(event.currentTarget.parentElement ?? event.currentTarget)}>
+          <ChevronDown aria-hidden />
+        </Button>
+      </LabelTooltip>
+    </div>
+  );
+}

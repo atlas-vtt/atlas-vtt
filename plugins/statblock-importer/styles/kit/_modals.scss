@@ -1,0 +1,122 @@
+// Modal windows, their header, body and footer, and the panel close button.
+
+@use 'tokens' as *;
+@use 'layout' as *;
+@use 'surfaces' as *;
+
+/// The close button itself, for CloseButton and Obsidian's native modal control.
+@mixin atlas-close-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  // Stays in the header's corner when a taller title grows the header.
+  align-self: flex-start;
+  flex-shrink: 0;
+  width: $close-button-size;
+  height: $close-button-size;
+  padding: 0;
+  border: none;
+  // Only the corner facing the panel's follows its curve. The others keep the
+  // control radius, so the button's top and right edges run parallel to the
+  // panel's at $close-button-gap all the way along.
+  border-radius: $radius-m;
+  @include atlas-panel-inset-radius($close-button-gap, top-right);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: transform $transition-press $transition-ease-out;
+
+  svg {
+    width: $icon-s;
+    height: $icon-s;
+    stroke-width: 2;
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      background: var(--background-modifier-hover);
+      color: var(--text-normal);
+    }
+  }
+
+  &:active {
+    background: var(--background-modifier-active-hover);
+    transform: scale(0.95);
+  }
+
+  // No focus ring, where Atlas draws one: a book's controls light up at no key, as every other button of the importer.
+  &:focus-visible {
+    outline: none;
+    box-shadow: none;
+  }
+}
+
+/// Header along the top edge of a panel, ending in the close button: the
+/// button sits $close-button-gap from the panel's border, and the rest of the
+/// header centres on it.
+/// @param {Length} $inline-start - space before the title
+@mixin atlas-close-header($inline-start: $spacing-l) {
+  min-height: calc(#{$close-button-size} + 2 * #{$close-button-gap});
+  padding: $close-button-gap $close-button-gap $close-button-gap $inline-start;
+  align-items: center;
+}
+
+/// Modal window: elevated surface at the surface radius, column layout,
+/// never taller than the viewport. Put header / body / footer inside.
+@mixin atlas-modal-window {
+  @include atlas-elevated-surface;
+  @include atlas-panel-radius($surface-radius);
+  display: flex;
+  flex-direction: column;
+  max-height: 100%;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--text-normal);
+  font-size: $font-ui-small;
+}
+
+/// Standard modal header — title left, close button right. No divider line: its padding sets it apart from the
+/// body, and a body that scrolls casts the scroll shadow (`atlas-scroll-shadow`).
+@mixin atlas-modal-header {
+  @include atlas-flex-row($gap: $spacing-m);
+  @include atlas-close-header;
+  justify-content: space-between;
+  flex-shrink: 0;
+
+  h2,
+  h3 {
+    @include atlas-flex-row($gap: $spacing-s);
+    margin: 0;
+    font-size: $font-ui-large;
+    font-weight: $font-weight-semibold;
+    color: var(--text-normal);
+    line-height: var(--line-height-tight);
+    min-width: 0;
+
+    svg {
+      width: $icon-m;
+      height: $icon-m;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+  }
+}
+
+/// Modal body — uniform padding, stacked sections; content scrolled past its edges lies under the scroll shadow.
+@mixin atlas-modal-body {
+  @include atlas-flex-col($gap: $spacing-l);
+  padding: $spacing-l;
+  overflow-y: auto;
+  min-height: 0;
+  @include atlas-scroll-shadow;
+}
+
+/// Standard modal footer — right-aligned actions. No divider line: its padding sets it apart from the body. Its
+/// buttons stand $spacing-l inside the window, too deep to follow its corner, and keep the control radius.
+@mixin atlas-modal-footer {
+  @include atlas-flex-row($gap: $spacing-s);
+  justify-content: flex-end;
+  padding: $spacing-l;
+  flex-shrink: 0;
+}

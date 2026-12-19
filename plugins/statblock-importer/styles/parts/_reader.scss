@@ -1,0 +1,373 @@
+// A book's panel: its top row, and the reader: the side panel, the pages' text to select, their links, highlights,
+// search matches, the place a link names, and the popovers over a selection or highlight.
+@use '../kit/tokens' as *;
+@use '../kit/mixins' as *;
+
+/// The side panel beside the spread.
+$side-width: 264px;
+/// A colour dot in a popover.
+$dot: 20px;
+
+/// Highlight colours as they lie on a printed page, the same in every theme: the page stays paper.
+$highlights: (
+  'yellow': #ffd54a,
+  'green': #8fe28f,
+  'blue': #84c8ff,
+  'pink': #ff9fd0,
+  'purple': #c9a6ff,
+);
+
+@mixin reader {
+  .asi-importer {
+    // The top row moves a floating panel (`data-atlas-panel-drag`); its controls take their own presses.
+    .asi-book-header {
+      cursor: default;
+    }
+
+    .asi-find-start {
+      margin: $spacing-l;
+    }
+
+    // The system's label and help line read from the start edge, as fields do, in the centred card.
+    .asi-find-start__system {
+      width: min(100%, 320px);
+      text-align: start;
+    }
+
+    .asi-reader {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr);
+      height: 100%;
+    }
+
+    .asi-reader__main {
+      position: relative;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      min-height: 0;
+    }
+
+    .asi-reader[data-side] .asi-reader__main {
+      grid-template-columns: $side-width minmax(0, 1fr);
+    }
+
+    .asi-reader__spread {
+      position: relative;
+      min-width: 0;
+      min-height: 0;
+      background: var(--background-secondary);
+    }
+
+    .asi-reader-side {
+      @include atlas-flex-col($spacing-s);
+      box-sizing: border-box;
+      min-height: 0;
+      padding: $spacing-s;
+      border-inline-end: $border-width-s solid var(--divider-color);
+      background: var(--background-primary);
+    }
+
+    // Each list's name takes the room it needs, with a narrow inset, so the longest keeps clear of the switch's edge.
+    .asi-reader-side__tabs .asi-segmented__option {
+      flex: 1 1 auto;
+      padding-inline: $spacing-xs;
+    }
+
+    .asi-reader-side__body {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      @include atlas-scrollbar;
+    }
+
+    .asi-reader-side__tree,
+    .asi-reader-side__list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .asi-reader-side__tree .asi-reader-side__tree {
+      padding-inline-start: $spacing-m;
+    }
+
+    .asi-reader-side__tree--virtual {
+      position: relative;
+      width: 100%;
+    }
+
+    .asi-reader-side__tree-item {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      box-sizing: border-box;
+    }
+
+    .asi-reader-side__row {
+      @include atlas-flex-row($spacing-s);
+      box-sizing: border-box;
+      width: 100%;
+      min-height: var(--input-height);
+      height: auto;
+      padding: $spacing-xs $spacing-s;
+      border: none;
+      border-radius: $radius-m;
+      background: transparent;
+      box-shadow: none;
+      color: var(--text-normal);
+      font-size: $font-ui-small;
+      text-align: start;
+      white-space: normal;
+
+      @media (hover: hover) {
+        &:hover:not(:disabled) {
+          background: var(--background-modifier-hover);
+        }
+      }
+
+      &:disabled {
+        color: var(--text-faint);
+      }
+    }
+
+    .asi-reader-side__text {
+      flex: 1 1 auto;
+      min-width: 0;
+      overflow: hidden;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+    }
+
+    .asi-reader-side__page {
+      flex: none;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .asi-reader-side__heading {
+      margin: $spacing-s $spacing-s $spacing-xs;
+      color: var(--text-muted);
+      font-size: $font-ui-smaller;
+    }
+
+    .asi-reader-side__swatch {
+      flex: none;
+      width: 10px;
+      height: 10px;
+      border-radius: $radius-full;
+    }
+
+    // A highlight's row is highlighted as a whole (the bookmarks' row), so the press inside it adds no tint of its own.
+    .asi-reader-side__highlight > .asi-reader-side__row {
+      flex: 1 1 auto;
+      width: auto;
+      min-width: 0;
+
+      &,
+      &:hover:not(:disabled) {
+        background: transparent;
+      }
+    }
+
+    @each $name, $colour in $highlights {
+      .asi-reader-side__highlight[data-color='#{$name}'] .asi-reader-side__swatch {
+        background: $colour;
+      }
+    }
+
+    .asi-reader-side__marks {
+      display: flex;
+      flex-direction: column;
+    }
+
+    // The page's text: transparent words set over their print, to select and copy. Every inherited text metric is
+    // reset here to match the canvas measurement in `TextLayer.tsx`, and `tab-size: 1` matches canvas tab normalization.
+    .asi-reader-text {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      contain: strict;
+      container-type: size;
+      line-height: 1;
+      font-family: sans-serif;
+      font-style: normal;
+      font-weight: 400;
+      font-stretch: normal;
+      font-variant: normal;
+      font-kerning: none;
+      font-feature-settings: normal;
+      text-rendering: geometricPrecision;
+      word-spacing: 0;
+      tab-size: 1;
+    }
+
+    // `overflow: clip` keeps Blink's synthetic line-break selection rect inside each span's box so adjacent spans never double-tint.
+    .asi-reader-text__span {
+      position: absolute;
+      overflow: clip;
+      color: transparent;
+      white-space: pre;
+      transform-origin: 0 0;
+      cursor: text;
+      user-select: text;
+
+      &::selection {
+        background: color-mix(in oklch, var(--interactive-accent) 35%, transparent);
+      }
+    }
+
+    .asi-reader-text br::selection {
+      background: transparent;
+    }
+
+    // While a selection is made on the other page, this page's text takes none of it.
+    .asi-reader-page[data-locked] .asi-reader-text__span {
+      user-select: none;
+    }
+
+    .asi-reader-mark,
+    .asi-reader-found,
+    .asi-reader-flash {
+      position: absolute;
+      pointer-events: none;
+    }
+
+    .asi-reader-mark {
+      border-radius: 2px;
+      mix-blend-mode: multiply;
+      opacity: 0.6;
+
+      @each $name, $colour in $highlights {
+        &[data-color='#{$name}'] {
+          background: $colour;
+        }
+      }
+
+      &[data-open] {
+        opacity: 0.85;
+        box-shadow: 0 0 0 1px color-mix(in oklch, var(--mono-100) 45%, transparent);
+      }
+    }
+
+    .asi-reader-found {
+      border-radius: 2px;
+      background: color-mix(in oklch, #ff9f1a 35%, transparent);
+
+      &[data-current] {
+        background: color-mix(in oklch, #ff9f1a 60%, transparent);
+        box-shadow: 0 0 0 2px #ff9f1a;
+      }
+    }
+
+    .asi-reader-flash {
+      border-radius: 2px;
+      background: color-mix(in oklch, var(--interactive-accent) 30%, transparent);
+      box-shadow: 0 0 0 2px var(--interactive-accent);
+      animation: asi-reader-flash 1.6s ease-out forwards;
+
+      @media (prefers-reduced-motion: reduce) {
+        animation: none;
+      }
+    }
+
+    // A link of the PDF: unseen until the pointer finds it.
+    .asi-reader-link {
+      position: absolute;
+      height: auto;
+      min-height: 0;
+      padding: 0;
+      border: none;
+      border-radius: 2px;
+      background: transparent;
+      box-shadow: none;
+      cursor: pointer;
+
+      @media (hover: hover) {
+        &:hover {
+          background: color-mix(in oklch, var(--interactive-accent) 14%, transparent);
+        }
+      }
+    }
+
+    .asi-reader-popover {
+      @include atlas-elevated-surface;
+      @include atlas-flex-row($spacing-s);
+      position: absolute;
+      z-index: 2;
+      box-sizing: border-box;
+      // Moved sideways to stay inside the spread's view (`useInsideView`).
+      translate: var(--asi-popover-shift, 0px) 0;
+      margin-block: $spacing-xs;
+      padding: $spacing-s;
+      white-space: nowrap;
+      user-select: none;
+      cursor: default;
+    }
+
+    .asi-reader-popover__colors {
+      @include atlas-flex-row($spacing-xs);
+    }
+
+    .asi-reader-popover__color {
+      flex: none;
+      width: $dot;
+      height: $dot;
+      min-height: 0;
+      padding: 0;
+      border: none;
+      border-radius: $radius-full;
+      box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--mono-100) 20%, transparent);
+      cursor: pointer;
+
+      @each $name, $colour in $highlights {
+        &[data-color='#{$name}'] {
+          background: $colour;
+        }
+      }
+
+      &[aria-pressed='true'] {
+        box-shadow: 0 0 0 2px var(--background-primary), 0 0 0 4px var(--text-normal);
+      }
+    }
+
+    .asi-reader-popover__link svg {
+      width: $icon-s;
+      height: $icon-s;
+    }
+
+    // In a compact panel (`usePanelLayout`) the side panel lies over the spread's edge rather than beside it.
+    .asi-reader[data-compact] {
+      &[data-side] .asi-reader__main {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .asi-reader-side {
+        @include atlas-elevated-surface;
+        position: absolute;
+        inset: $spacing-s auto $spacing-s $spacing-s;
+        z-index: 3;
+        width: min(#{$side-width}, 80%);
+        grid-row: 1;
+      }
+
+      .asi-reader__spread {
+        grid-column: 1;
+        grid-row: 1;
+      }
+    }
+  }
+
+  @keyframes asi-reader-flash {
+    0%,
+    40% {
+      opacity: 1;
+    }
+
+    100% {
+      opacity: 0;
+    }
+  }
+}

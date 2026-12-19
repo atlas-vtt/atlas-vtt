@@ -1,0 +1,118 @@
+@use '../../../styles/kit/tokens' as *;
+
+// Atlas's switch: whatever its size, its corner is the control radius and its thumb stands $surface-inset inside it
+// (padding and border), its corner concentric with the switch's. Places only change the size, never the corners; a
+// size too small for those radii rounds into a capsule by itself. It shows no focus ring.
+$toggle-gap: $surface-inset;
+
+/// A switch `$width` × `$height` (either may be a `calc()`), its thumb a square $toggle-gap inside it.
+@mixin toggle-size($width, $height) {
+  .asi-toggle__switch {
+    width: $width;
+    height: $height;
+  }
+
+  .asi-toggle__thumb {
+    width: calc(#{$height} - #{2 * $toggle-gap});
+    height: calc(#{$height} - #{2 * $toggle-gap});
+  }
+
+  .asi-toggle__thumb--on {
+    transform: translateX(calc(#{$width} - #{$height}));
+  }
+}
+
+.asi-importer {
+  .asi-toggle {
+    position: relative;
+    cursor: pointer;
+    border-radius: $radius-m;
+
+    @include toggle-size(var(--atlas-toggle-m-width, 60px), $toggle-height-m);
+
+    &:focus-visible {
+      outline: none;
+      box-shadow: none;
+    }
+
+    // Under a finger (Atlas marks it on <body>) a switch smaller than a target takes one around it; its look stays.
+    &:where(body[data-atlas-pointer='coarse'] *)::before {
+      position: absolute;
+      inset: min(0px, calc((100% - 44px) / 2));
+      content: '';
+    }
+  }
+
+  // Kept in place and focusable, dimmed and inert.
+  .asi-toggle--disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  .asi-toggle__switch {
+    display: flex;
+    align-items: center;
+    padding: $toggle-gap - $border-width-s;
+    transition: background-color 200ms ease;
+    border: $border-width-s solid var(--background-modifier-border);
+    border-radius: inherit;
+  }
+
+  .asi-toggle__switch--on {
+    background-color: var(--interactive-accent);
+  }
+
+  .asi-toggle__switch--off {
+    background-color: var(--background-secondary-alt);
+    border-color: color-mix(in oklch, var(--mono-100) $border-opacity-default, transparent);
+  }
+
+  // Under the pointer the track deepens a step, on and off alike.
+  @media (hover: hover) {
+    .asi-toggle:not(.asi-toggle--disabled):hover {
+      .asi-toggle__switch--off {
+        background-color: color-mix(in oklch, var(--background-secondary-alt), var(--text-normal) 12%);
+      }
+
+      .asi-toggle__switch--on {
+        background-color: color-mix(in oklch, var(--interactive-accent) 86%, black);
+      }
+    }
+  }
+
+  .asi-toggle__thumb {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 200ms ease;
+    background-color: var(--background-primary);
+    border: $border-width-s solid var(--background-modifier-border);
+    border-radius: $control-inset-radius;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
+
+    // The glyph and the track's colour say where it stands; the slide is decoration.
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+
+  .asi-toggle__thumb--off {
+    transform: translateX(0);
+  }
+
+  .asi-toggle__icon {
+    height: 18px;
+    width: 18px;
+    color: var(--text-normal);
+  }
+
+  // As tall as a small control, with no icon to read as a button.
+  .asi-toggle--s {
+    @include toggle-size(var(--atlas-toggle-s-width, 36px), var(--atlas-toggle-s-height, 20px));
+  }
+
+  // No taller than a line of text.
+  .asi-toggle--xs {
+    @include toggle-size(var(--atlas-toggle-xs-width, 28px), var(--atlas-toggle-xs-height, 16px));
+  }
+}

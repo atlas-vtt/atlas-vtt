@@ -1,0 +1,60 @@
+// Atlas Statblock Importer. Every rule sits under `.asi-importer` (the build fails on any other),
+// since Atlas's stylesheet and this one share the window. Tokens and mixins are in `kit/`; the UI
+// kit's components bring their own stylesheets (`src/ui/kit/`).
+@use 'kit/tokens' as *;
+@use 'kit/mixins' as *;
+@use 'parts/base' as base;
+@use 'parts/shell' as shell;
+@use 'parts/found' as found;
+@use 'parts/review' as review;
+@use 'parts/dialog' as dialog;
+@use 'parts/start' as start;
+@use 'parts/library' as library;
+@use 'parts/workspace' as workspace;
+@use 'parts/scan' as scan;
+@use 'parts/scan-book' as scan-book;
+@use 'parts/book-bar' as book-bar;
+@use 'parts/scan-page' as scan-page;
+@use 'parts/teach' as teach;
+@use 'parts/scan-strip' as scan-strip;
+@use 'parts/scan-card' as scan-card;
+@use 'parts/scan-art' as scan-art;
+@use 'parts/scan-squares' as scan-squares;
+@use 'parts/scan-find' as scan-find;
+@use 'parts/reader' as reader;
+@use 'parts/reader-tools' as reader-tools;
+@use 'parts/screen-book' as screen-book;
+@use 'parts/page-turn' as page-turn;
+@use 'parts/book-float' as book-float;
+@use 'parts/panels' as panels;
+@use 'parts/stash' as stash;
+@use 'parts/flight' as flight;
+
+@include base.base;
+@include shell.shell;
+@include found.found;
+@include review.review;
+@include dialog.dialog;
+@include start.start;
+@include library.library;
+
+@include workspace.workspace;
+@include scan.scan;
+@include scan-book.scan-book;
+@include book-bar.book-bar;
+@include scan-page.scan-page;
+@include teach.teach;
+@include scan-strip.scan-strip;
+@include scan-card.scan-card;
+@include scan-art.scan-art;
+@include scan-squares.scan-squares;
+@include scan-find.scan-find;
+@include reader.reader;
+@include reader-tools.reader-tools;
+@include screen-book.screen-book;
+@include page-turn.page-turn;
+@include book-float.book-float;
+@include panels.panels;
+@include stash.stash;
+@include flight.flight;
+

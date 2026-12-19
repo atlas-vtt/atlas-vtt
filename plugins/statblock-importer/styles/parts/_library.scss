@@ -1,0 +1,84 @@
+// A book's tab: what shows while its PDF opens or when its PDF is missing, and a tab without a book (the books are on
+// Atlas's Books tab).
+@use '../kit/tokens' as *;
+@use '../kit/mixins' as *;
+
+@mixin library {
+  .asi-importer {
+    // A page with one message and its way on, in the tab's middle.
+    .asi-library-empty {
+      @include atlas-flex-col($spacing-m);
+      @include atlas-panel-radius($surface-radius, $border-width-l);
+      flex: 1 1 auto;
+      align-items: center;
+      justify-content: center;
+      min-height: 320px;
+      padding: $spacing-2xl;
+      border: $border-width-l dashed var(--background-modifier-border-hover);
+      text-align: center;
+    }
+
+    .asi-library-empty__icon {
+      width: $icon-xl;
+      height: $icon-xl;
+      color: var(--text-faint);
+    }
+
+    .asi-library-empty__title {
+      margin: 0;
+      font-size: $font-ui-medium;
+      font-weight: $font-weight-semibold;
+    }
+
+    .asi-library-empty__lede {
+      max-width: 54ch;
+      margin: 0;
+      color: var(--text-muted);
+      font-size: $font-ui-small;
+      line-height: 1.5;
+    }
+
+    .asi-library-missing {
+      height: 100%;
+      box-sizing: border-box;
+      border: none;
+    }
+
+    .asi-library-missing__actions {
+      @include atlas-flex-row($spacing-s);
+    }
+
+    // While a book's PDF opens: the shape of its bar and two pages.
+    .asi-book-opening {
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+      height: 100%;
+    }
+
+    .asi-book-opening__bar {
+      display: flex;
+      padding: $spacing-m;
+      border-bottom: $border-width-s solid var(--divider-color);
+
+      .asi-skeleton {
+        height: var(--input-height);
+      }
+    }
+
+    .asi-book-opening__pages {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      padding: $spacing-l;
+      background: var(--background-secondary);
+    }
+
+    .asi-book-opening__page {
+      height: 100%;
+      max-width: 45%;
+      aspect-ratio: 0.75;
+    }
+
+  }
+}

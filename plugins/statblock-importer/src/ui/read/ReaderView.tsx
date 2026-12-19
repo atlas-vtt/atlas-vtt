@@ -1,0 +1,183 @@
+import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { unionAll } from '../../geometry/rect';
+import type { PlaceInbox } from '../../read/placeInbox';
+import { pageHeightOf, pageRectOf, sameRect } from '../../read/readerGeometry';
+import type { StatblockName } from '../../read/bookSearch';
+import type { BookPlace } from '../../read/readerTypes';
+import type { FindMark } from './BookFind';
+import { usePages } from './PagesContext';
+import { SpreadView } from './SpreadView';
+import { shownPages } from './pageView';
+import { useBookSession, usePageCount, usePanel } from '../panel/PanelContext';
+import { TooltipProvider } from '../common/primitives';
+import { bookLink } from './bookLinks';
+import { ReaderBar } from './ReaderBar';
+import { ReaderProvider, type PagePlace, type Reader } from './ReaderContext';
+import { focusReducer, IDLE } from './readerFocus';
+import { ReaderPage } from './ReaderPage';
+import type { NamingBookmark } from './BookmarkButtons';
+import { ReaderSide } from './ReaderSide';
+import { ToolHosts, ToolHostsProvider } from '../tools/toolHosts';
+import { useFocusKept } from './useFocusKept';
+import type { PagesTool } from '../tools/ToolsContext';
+
+const NO_NAMES: readonly StatblockName[] = [];
+
+/** How long the place a link names stays lit. */
+const FLASH_MS = 1600;
+/** Points of the page left above a place scrolled to. */
+const ABOVE = 24;
+/** A highlight is the one a link names when its box lies this close to the link's. */
+const SAME_PLACE = 2;
+
+/** Consecutive page turns closer than this count as rapid paging. */
+const FAST_PAGE_MS = 350;
+
+/** Scrolls the zoomed spread so `top` (page points) of `page` stands near its top; whether the page was there to scroll to. */
+function scrollToPlace(root: HTMLElement | null, page: number, top: number, pageHeight: number): boolean {
+  const element = root?.querySelector(`[data-reader-page="${page}"]`);
+  const area = element?.closest('.asi-book-spread');
+  if (!element || !area || pageHeight <= 0) return false;
+  const box = element.getBoundingClientRect();
+  const offset = box.top - area.getBoundingClientRect().top + area.scrollTop;
+  area.scrollTop = Math.max(0, offset + ((top - ABOVE) / pageHeight) * box.height);
+  return true;
+}
+
+/**
+ * The reader: its bar, the side panel with the contents, bookmarks and highlights, and the spread with the pages'
+ * text to select, their links, highlights and search marks. A link followed into the book (`inbox`) turns to its
+ * page and height and lights its place, or shows the highlight it names. In a compact panel the side panel lies over
+ * the pages as a sheet, so it starts closed, closes as the panel becomes compact, and closes again once it took the
+ * reader to a place or a press lands beside it, which reaches nothing of the pages under it. A floating panel's bar
+ * offers book only while no tool is on. A tool on the pages (`tool`) draws over them and lays its list over the side panel, which keeps what it showed; the
+ * pages stay as they are, and what was selected or open on them closes. A view of its own size elsewhere (`roomKey`)
+ * remembers its own room.
+ */
+export function ReaderView({ inbox, compact, floating, statblocks, tool = null, roomKey = 'read' }: { inbox: PlaceInbox; compact: boolean; floating: boolean; statblocks: readonly StatblockName[] | null; tool?: PagesTool | null; roomKey?: string }): React.JSX.Element {
+  const job = useBookSession();
+  const { app, keys } = usePanel();
+  const { viewer, dispatch } = usePages();
+  const pageCount = usePageCount();
+  const [focus, dispatchFocus] = useReducer(focusReducer, IDLE);
+  const [mark, setMark] = useState<FindMark | null>(null);
+  const [side, setSide] = useState(!compact);
+  const [naming, setNaming] = useState<NamingBookmark | null>(null);
+  const [scroll, setScroll] = useState<{ readonly page: number; readonly top: number } | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const hosts = useMemo(() => new ToolHosts(), []);
+  const spreadHost = useCallback((element: HTMLDivElement | null) => hosts.spread(element), [hosts]);
+  const toolOn = tool !== null;
+  const toolSide = tool?.tool.side ?? null;
+  const shown = shownPages(viewer, pageCount);
+  const shownKey = shown.join(',');
+  const turnClock = useRef<{ key: string; at: number; fast: boolean }>({ key: shownKey, at: Number.NEGATIVE_INFINITY, fast: false });
+  if (turnClock.current.key !== shownKey) {
+    const now = performance.now();
+    turnClock.current = { key: shownKey, at: now, fast: now - turnClock.current.at < FAST_PAGE_MS };
+  }
+  const pagingFast = turnClock.current.fast;
+  useFocusKept(root);
+
+  useEffect(() => keys.use((step) => dispatch({ type: 'step', step, pageCount })), [keys, dispatch, pageCount]);
+  useEffect(() => {
+    if (compact) setSide(false);
+  }, [compact]);
+  // `shownKey` stands for the pages in view.
+  useEffect(() => dispatchFocus({ type: 'shown', pages: shownKey.split(',').map(Number) }), [shownKey]);
+  useEffect(() => (focus.kind === 'idle' ? undefined : keys.useEscape(() => {
+    root.current?.ownerDocument.getSelection()?.removeAllRanges();
+    dispatchFocus({ type: 'close' });
+    return true;
+  })), [keys, focus.kind]);
+  useEffect(() => {
+    if (!toolOn) return;
+    root.current?.ownerDocument.getSelection()?.removeAllRanges();
+    dispatchFocus({ type: 'close' });
+  }, [toolOn]);
+  useEffect(() => {
+    if (focus.kind !== 'flash') return undefined;
+    const timer = window.setTimeout(() => dispatchFocus({ type: 'settle' }), FLASH_MS);
+    return () => window.clearTimeout(timer);
+  }, [focus]);
+  useEffect(() => {
+    if (!scroll || !shownKey.split(',').includes(String(scroll.page))) return undefined;
+    const frame = window.requestAnimationFrame(() => {
+      if (scrollToPlace(root.current, scroll.page, scroll.top, job.document.pageSize(scroll.page).height)) setScroll(null);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [job, scroll, shownKey]);
+
+  const go = useCallback((place: PagePlace): void => {
+    dispatch({ type: 'goto', page: place.page, pageCount });
+    if (place.top !== null) setScroll({ page: place.page, top: place.top });
+    if (place.focus) dispatchFocus(place.focus);
+  }, [dispatch, pageCount]);
+
+  const open = useCallback(async (place: BookPlace): Promise<void> => {
+    const page = Math.min(Math.max(0, place.page), pageCount - 1);
+    dispatch({ type: 'goto', page, pageCount });
+    const toPage = await job.reader.page(page).then((data) => data.toPage, () => null);
+    const rect = place.rect && toPage ? pageRectOf(place.rect, toPage) : null;
+    const top = rect ? rect[1] : place.top !== null && toPage ? pageHeightOf(0, place.top, toPage) : null;
+    const match = rect ? job.reader.store.getState().highlights.find((each) => {
+      const box = unionAll(each.rects);
+      return each.page === page && box !== null && sameRect(box, rect, SAME_PLACE);
+    }) : undefined;
+    go({ page, top, ...(match ? { focus: { type: 'open', id: match.id, page } } : rect ? { focus: { type: 'flash', page, rects: [rect] } } : {}) });
+  }, [job, dispatch, go, pageCount]);
+
+  useEffect(() => {
+    const take = (): void => {
+      const place = inbox.take();
+      if (place) void open(place);
+    };
+    take();
+    return inbox.subscribe(take);
+  }, [inbox, open]);
+
+  const link = useCallback((subpath: string, page: number) => bookLink(app, job, subpath, page), [app, job]);
+  const value = useMemo((): Reader => ({ focus, dispatchFocus, mark, go, link, pagingFast }), [focus, mark, go, link, pagingFast]);
+  return (
+    <TooltipProvider delayDuration={300}>
+      <ReaderProvider value={value}>
+        <ToolHostsProvider value={hosts}>
+          <div ref={root} className="asi-reader" data-side={side || undefined} data-compact={compact || undefined}>
+            <ReaderBar
+              statblocks={statblocks}
+              floating={floating}
+              toolOn={toolOn}
+              side={side}
+              sideLabels={toolSide}
+              onSide={() => setSide(!side)}
+              onMark={setMark}
+              onBookmarked={(page) => {
+                // Under a tool's list the bookmarks are out of sight: one made then is named later, there.
+                if (toolSide) return;
+                setNaming({ page, taken: () => setNaming(null) });
+                setSide(true);
+              }}
+            />
+            <div className="asi-reader__main">
+              {side && <ReaderSide statblocks={statblocks ?? NO_NAMES} naming={naming} covered={toolSide !== null} {...(compact && { onWent: () => setSide(false) })} />}
+              {tool?.render(side)}
+              <div ref={spreadHost} className="asi-reader__spread">
+                <SpreadView roomKey={roomKey} renderPage={(slot) => <ReaderPage {...slot} />} />
+                {compact && side && (
+                  <div
+                    className="asi-reader__scrim"
+                    aria-hidden="true"
+                    onPointerDown={(event) => {
+                      event.preventDefault();
+                      setSide(false);
+                    }}
+                  />
+                )}
+              </div>
+            </div>
+          </div>
+        </ToolHostsProvider>
+      </ReaderProvider>
+    </TooltipProvider>
+  );
+}

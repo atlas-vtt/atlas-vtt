@@ -1,0 +1,196 @@
+// The stash of book panels (`PanelStash.tsx`): a heap of the stashed books' covers at the view's left edge, above
+// Atlas's own controls there. Sizes, places and motion are in `stashFan.ts`.
+@use '../kit/tokens' as *;
+@use '../kit/mixins' as *;
+
+// A book's corner grows with the book: circular on a 5 by 7 face.
+$stash-card-radius: #{9%} / #{6.429%};
+// A fine frame on both sides of a cover's edge and a soft shadow under it, so a light cover stands on a light map and a
+// dark one on a dark map.
+$stash-cover-edge: 0 0 0 1px rgba(0, 0, 0, 0.42), 0 1px 2px rgba(0, 0, 0, 0.32), 0 6px 18px rgba(0, 0, 0, 0.34);
+$stash-cover-light: inset 0 0 0 1px rgba(255, 255, 255, 0.24);
+// What Atlas's own controls take at the view's bottom left, their inset from its edge included (online play's button);
+// Atlas sets it on its host. The stash stands $spacing-s above it, as it stands $spacing-s from the left edge.
+$corner-room: var(--atlas-overlay-corner-room, 0px);
+
+@mixin stash {
+  .asi-importer.asi-panel-layer {
+    .asi-stash {
+      --asi-stash-edge: #{$spacing-s};
+      position: absolute;
+      bottom: calc(#{$spacing-s} + #{$corner-room});
+      left: $spacing-s;
+      pointer-events: auto;
+    }
+
+    // A menu of Atlas's controls at the corner opens over where the stash stands (online play's); Atlas marks its host,
+    // the layer's parent, and the selector still starts with the companion's scope class.
+    &:where([data-atlas-corner-busy] > *) .asi-stash {
+      visibility: hidden;
+    }
+
+    // Under the heap's press while closed, over it while open (the column).
+    .asi-stash__cards {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+
+      &[data-open] {
+        z-index: 2;
+      }
+    }
+
+    .asi-stash__card {
+      position: absolute;
+      transform-origin: center;
+      pointer-events: none;
+
+      &[data-open] {
+        pointer-events: auto;
+      }
+
+      // Its book's flight is on the way to it (`src/panels/flight/`): the flight lands, then it shows, in one frame.
+      &[data-landing] {
+        visibility: hidden;
+      }
+    }
+
+    // The closed heap's press, over the front book: the books are its picture.
+    .asi-stash__heap {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      width: 100%;
+      height: 100%;
+      padding: 0;
+      border: none;
+      border-radius: $stash-card-radius;
+      background: none;
+      cursor: pointer;
+
+      &,
+      &:hover,
+      &:focus-visible {
+        outline: none;
+        background: none;
+        box-shadow: none;
+      }
+    }
+
+    // A book's cover and its press: the whole book.
+    .asi-stash__face {
+      position: relative;
+      display: block;
+      width: 100%;
+      height: 100%;
+      padding: 0;
+      overflow: hidden;
+      border: none;
+      border-radius: $stash-card-radius;
+      background: var(--background-secondary);
+      cursor: pointer;
+
+      &,
+      &:focus-visible {
+        outline: none;
+        box-shadow: $stash-cover-edge;
+      }
+
+      // The frame's light side lies over the cover.
+      &::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        box-shadow: $stash-cover-light;
+        pointer-events: none;
+      }
+    }
+
+    .asi-stash__picture {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    // A book without a cover: a book in the middle.
+    .asi-stash__icon {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100%;
+      color: var(--text-muted);
+
+      svg {
+        width: $icon-l;
+        height: $icon-l;
+      }
+    }
+
+    // Shown on an open card's hover: its panel's name over the foot of its own cover, where it covers no other book of
+    // the columns, on a shade that keeps it readable on a light cover and a dark one; and a close button on its corner.
+    // Hidden, neither is drawn.
+    .asi-stash__label {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      display: none;
+      padding: $spacing-xl $spacing-s $spacing-s;
+      background: linear-gradient(to top, rgba(0, 0, 0, 0.82), rgba(0, 0, 0, 0.6) 55%, rgba(0, 0, 0, 0));
+      color: #fff;
+      font-size: $font-ui-small;
+      line-height: 1.3;
+      text-align: left;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+      overflow-wrap: anywhere;
+      pointer-events: none;
+      transition: opacity $transition-fast $transition-ease;
+    }
+
+    .asi-stash__close.btn {
+      @include atlas-elevated-surface;
+      position: absolute;
+      top: -$spacing-xs;
+      right: -$spacing-xs;
+      z-index: 1;
+      display: none;
+      width: $button-height-s;
+      height: $button-height-s;
+      border-radius: $radius-full;
+      transition: opacity $transition-fast $transition-ease;
+    }
+
+    // A hover counts once the pointer has moved since the column opened (`data-armed`), not while cards slide under it.
+    :is(.asi-stash__cards[data-armed] .asi-stash__card[data-open]:hover, .asi-stash__card[data-open]:focus-within) {
+      .asi-stash__label {
+        @include atlas-line-clamp(2);
+      }
+
+      .asi-stash__close.btn {
+        display: flex;
+      }
+
+      :is(.asi-stash__label, .asi-stash__close.btn) {
+        @starting-style {
+          opacity: 0;
+        }
+      }
+    }
+
+    // Where nothing hovers, an open card always shows its close button: a touch screen, or a finger on one that says it
+    // hovers, which Atlas marks on the body as a coarse pointer.
+    @media (hover: none) {
+      .asi-stash__card[data-open] .asi-stash__close.btn {
+        display: flex;
+      }
+    }
+
+    &:where(body[data-atlas-pointer='coarse'] *) .asi-stash__card[data-open] .asi-stash__close.btn {
+      display: flex;
+    }
+  }
+}

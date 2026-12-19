@@ -1,0 +1,143 @@
+import { Notice, Plugin } from 'obsidian';
+import './styles/importer.scss';
+import { AtlasWatch } from './src/atlas/atlas';
+import { BookLibrary } from './src/library/BookLibrary';
+import { titleOf } from './src/library/libraryModel';
+import { bookProvider } from './src/atlas/bookProvider';
+import { BookSync } from './src/atlas/bookSync';
+import { coverOfPdf, Covers } from './src/library/covers';
+import { fileStampOf, obsidianLibraryVault } from './src/library/libraryVault';
+import { BookStore } from './src/store/bookStore';
+import { t } from './src/i18n';
+import { followEmptyReadings } from './src/plugin/emptyReadings';
+import { Importer } from './src/plugin/Importer';
+import { BookScreens } from './src/plugin/BookScreens';
+import { followBookLinks } from './src/plugin/bookLinkClicks';
+import { ImporterSettingTab } from './src/plugin/ImporterSettingTab';
+import { ImporterSettings } from './src/plugin/importerSettings';
+import { pickWatchedFolder } from './src/plugin/folderPicker';
+import { FolderWatch } from './src/library/folderWatch';
+import { obsidianWatchVault } from './src/library/watchVault';
+import { registerEntryPoints } from './src/plugin/registerEntryPoints';
+import { SetAsideNotices } from './src/plugin/setAsideNotices';
+import { setAsideText, unopenedText, unwrittenText } from './src/plugin/unopenedText';
+import { WorkerClients } from './src/plugin/WorkerClients';
+import { currentProfiles, ProfileStore } from './src/profiles/ProfileStore';
+import { obsidianProfileVault } from './src/profiles/profileVault';
+import { tesseractBoxScanner } from './src/scanJob/boxScanner';
+import { createScanReader } from './src/scanJob/scanEngine';
+import { poolRecogniser } from './src/scanJob/recognition/poolRecogniser';
+import type { StatblockReaders } from './src/scanJob/reading/statblockReader';
+import { BookSessions, type SessionsParts } from './src/book/BookSessions';
+import { createTextReader } from './src/scanJob/text/textReader';
+import { BUILD_EXTRACTS } from './src/plugin/extracts';
+import { pageTurnSounds } from './src/ui/read/pageTurnSound';
+
+/**
+ * Atlas Statblock Importer: shows the PDF books the GM owns inside Atlas VTT, makes tokens of their pictures, and
+ * reads their statblocks into Atlas VTT statblock notes where the build extracts them (`BUILD_EXTRACTS`). MuPDF runs in
+ * a worker per book; nothing leaves the machine. Jobs live here, beside their panels, so a reading goes on while its
+ * panel is closed.
+ */
+export default class AtlasStatblockImporter extends Plugin {
+  readonly workers = new WorkerClients();
+  private sessions: BookSessions | null = null;
+  private atlas: AtlasWatch | null = null;
+  private books: BookLibrary | null = null;
+  private importer: Importer | null = null;
+
+  onload(): void {
+    // Books are read without Atlas, and use what it offers while it is there (`atlas`). A book's
+    // reading and draft live in the plugin's own folder, outside the notes.
+    const atlas = new AtlasWatch(this.app);
+    const pluginDir = this.manifest.dir ?? `${this.app.vault.configDir}/plugins/${this.manifest.id}`;
+    const setAside = new SetAsideNotices((pdf, part) => new Notice(setAsideText(part, pdf)));
+    const bookFiles: BookStore = new BookStore(this.app.vault.adapter, pluginDir, {
+      setAside: setAside.setAside,
+      unwritten: (sha256) => new Notice(unwrittenText(bookFiles.entry(sha256))),
+    });
+    const profiles = new ProfileStore(obsidianProfileVault(this.app));
+    const readers = (): StatblockReaders => ({
+      scan: createScanReader(tesseractBoxScanner()),
+      text: createTextReader({ templates: () => atlas.templates(), profiles: () => currentProfiles(profiles) }),
+    });
+    const settings = new ImporterSettings(this);
+    const settingsRead = settings.load();
+    const parts: Omit<SessionsParts, 'unnamed'> = {
+      app: this.app,
+      workers: this.workers,
+      unnamedToken: t('book.token.unnamed'),
+      missingFile: t('found.refused.missing-file'),
+      books: bookFiles,
+      atlas,
+      stampOf: (path) => fileStampOf(this.app, path),
+      unopened: (fileName, why) => new Notice(unopenedText(fileName, why)),
+      lastSystem: { get: () => settings.getSnapshot().lastSystem, set: (choice) => settings.setLastSystem(choice) },
+    };
+    // A build that extracts no statblocks has no readers nor recogniser to make, and leaves them and their OCR out of its bundle.
+    const extracts = BUILD_EXTRACTS;
+    const sessions = new BookSessions(extracts
+      ? { ...parts, readers, recogniser: poolRecogniser, unnamed: t('scan.unnamed') }
+      : { ...parts, extracts: false, unnamed: t('tokens.untitled') });
+    // The books read or with a draft, their covers in the plugin's folder beside the drafts.
+    const covers = new Covers(bookFiles.covers);
+    const books = new BookLibrary({ books: bookFiles, covers, sessions, vault: () => obsidianLibraryVault(this.app), coverOf: (sha256, data) => coverOfPdf(this.workers, sha256, data) });
+    this.atlas = atlas;
+    this.sessions = sessions;
+    this.books = books;
+    const importer: Importer = new Importer(this, {
+      sessions, settings, library: books, covers, atlas, warmWorkers: () => this.workers.warm(),
+      handedIn: (): Promise<void> => sync.idle(),
+      watchFolder: (collectionId) => pickWatchedFolder(this.app, settings.getSnapshot().watch.folders.map((folder) => folder.path), (path) => settings.watchFolder(path, collectionId), true),
+    });
+    this.importer = importer;
+    registerEntryPoints(this, importer);
+    const settingTab = new ImporterSettingTab(this.app, this, settings, () => ({ list: atlas.getSnapshot()?.tokens?.collections() ?? [], defaultId: atlas.getSnapshot()?.tokens?.defaultCollection() ?? null }));
+    this.addSettingTab(settingTab);
+    this.register(settingTab.follow(atlas.subscribe));
+    followBookLinks(this, {
+      enabled: () => settings.getSnapshot().openLinksInAtlas && atlas.getSnapshot()?.views != null,
+      bookOf: (file) => books.getSnapshot().books.find((book) => book.pdf.kind === 'vault' && book.pdf.path === file.path)?.sha256 ?? null,
+      lostAt: (linkpath) => books.lostAt(linkpath),
+      openAt: (sha256, subpath) => void importer.openAt(sha256, subpath),
+    });
+    // The books are kept in Atlas's library and shown on its asset manager's Books tab, while Atlas offers one.
+    // A book is read in Atlas's DM screen too, where Atlas shows books in its boxes; the importer's going takes it away.
+    const screens = new BookScreens(importer, importer.bookOverlay.rests);
+    this.register(setAside.follow(importer.bookOverlay.rests));
+    this.register(() => screens.closeAll());
+    const sync: BookSync = new BookSync({ library: books, coverPath: (sha256) => covers.path(sha256), atlas, provider: bookProvider(importer, screens), names: importer.atlasNames });
+    this.register(sync.start());
+    if (extracts) this.register(followEmptyReadings(sessions, (fileName) => new Notice(t('library.nothingFoundNotice', { title: titleOf(fileName, null) }))));
+    this.registerEvent(this.app.vault.on('rename', (file, from) => void books.moved(from, file.path)));
+    // A book's PDF its job found gone, or another PDF in its place, is looked for: the book shows it missing until found.
+    this.register(sessions.onLost((sha256) => void books.lookAgain(sha256)));
+    // The PDFs of the folders the user watches become books as they come, one after the other.
+    const folders = new FolderWatch({
+      vault: obsidianWatchVault(this.app),
+      watch: { getSnapshot: () => settings.getSnapshot().watch, subscribe: settings.subscribe, followMove: (from, to) => settings.followMove(from, to), passOver: (stamp) => settings.passOver(stamp), gone: (path) => settings.gone(path) },
+      knownPaths: () => books.pdfPaths(),
+      add: (path, collectionId) => {
+        const file = this.app.vault.getFileByPath(path);
+        return file ? importer.addWatched(file, collectionId) : Promise.resolve('none');
+      },
+      onForget: books.onForget,
+    });
+    this.app.workspace.onLayoutReady(() => {
+      atlas.start();
+      void books.load().then(async () => {
+        if (books.getSnapshot().books.length > 0) this.workers.warm();
+        await settingsRead;
+        if (books.getSnapshot().loaded) this.register(folders.start());
+      });
+    });
+  }
+
+  onunload(): void {
+    this.importer?.bookOverlay.closeAll();
+    pageTurnSounds.closeAll();
+    if (this.books && this.sessions) void this.books.dispose(this.sessions.dispose());
+    this.atlas?.stop();
+    this.workers.disposeAll();
+  }
+}

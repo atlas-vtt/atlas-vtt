@@ -1,0 +1,255 @@
+// The book view of a scanned book: the open spread and its pages, the line over them, and the dialog
+// before it is saved. Its bar is in `_book-bar.scss`.
+@use '../kit/tokens' as *;
+@use '../kit/mixins' as *;
+
+/// The strip beside the spread, as wide as it was dragged (`stripWidth.ts`, whose limits these are);
+/// its rules are in `_scan-strip.scss`.
+$strip-width: 400px;
+$strip-min: 320px;
+$strip-max-share: 40%;
+/// A page's paper before its picture is drawn, and how its first picture comes in over it (`paperSheets.ts` alike).
+$page-paper: #fff;
+$page-fade-in: 180ms;
+
+@mixin scan-book {
+  .asi-importer {
+    .asi-book {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr);
+      height: 100%;
+    }
+
+    .asi-book__main {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) clamp(#{$strip-min}, var(--asi-strip-width, #{$strip-width}), #{$strip-max-share});
+      min-height: 0;
+    }
+
+    // The strip's edge, as Obsidian draws a sidebar's: it shows only under the pointer and while dragged.
+    .asi-book-resize {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      inset-inline-end: 0;
+      z-index: 3;
+      width: var(--divider-width-hover);
+      background-color: transparent;
+      cursor: col-resize;
+      touch-action: none;
+      transition: background-color $transition-fast $transition-ease;
+
+      &[data-dragging] {
+        background-color: var(--divider-color-hover);
+      }
+
+      @media (hover: hover) {
+        &:hover {
+          background-color: var(--divider-color-hover);
+        }
+      }
+    }
+
+    .asi-book__spread {
+      position: relative;
+      min-width: 0;
+      min-height: 0;
+      background: var(--background-secondary);
+    }
+
+    // The view the spread zooms in: it scrolls only as the spread pans it (`useSpreadZoom`), so it
+    // shows no scrollbar that would take room from it. Its inset is slight, so the pages show as large as the panel
+    // allows.
+    .asi-book-spread {
+      position: absolute;
+      inset: $spacing-xs;
+      display: flex;
+      overflow: hidden;
+
+      // It takes the focus while a square is drawn (`SpreadView`), with no ring.
+      &:focus,
+      &:focus-visible {
+        outline: none;
+      }
+
+      &[data-pannable] {
+        cursor: grab;
+
+        .asi-book-page:not([data-drawing]) {
+          cursor: grab;
+        }
+      }
+
+      &[data-panning],
+      &[data-panning] .asi-book-page {
+        cursor: grabbing;
+      }
+    }
+
+    // Centred while it fits, and from its start once zoomed larger than the view, so all of it can be reached.
+    // The pages' room at the zoom laid out; the layer in it is scaled while a zoom glides
+    // (`spreadGlide.ts`), and the room keeps the view's scroll range from shrinking under it.
+    .asi-book-spread__pages {
+      flex: none;
+      margin: auto;
+      pointer-events: none;
+    }
+
+    .asi-book-spread__layer {
+      display: flex;
+      transform-origin: 0 0;
+      pointer-events: none;
+    }
+
+    // Each page leans on the spine, as in an open book; a page alone stands in the middle of its slot.
+    .asi-book-slot {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+
+      &[data-side='left'] {
+        justify-content: flex-end;
+      }
+
+      &[data-side='right'] {
+        order: 1;
+        justify-content: flex-start;
+      }
+    }
+
+    // A page not drawn yet is plain paper, in a dark theme too, so its picture never comes in over the theme's ground.
+    .asi-book-page {
+      position: relative;
+      flex: none;
+      background: $page-paper;
+      box-shadow: $shadow-md;
+      user-select: none;
+      touch-action: none;
+      pointer-events: auto;
+
+      &[data-drawing] {
+        cursor: crosshair;
+
+        // The page's own overlays (`_scan-page.scss`) let the drag through.
+        .asi-book-box,
+        .asi-book-art,
+        .asi-book-drawn-box,
+        .asi-book-token__name {
+          pointer-events: none;
+        }
+      }
+
+      // A question's card over the words of the value armed for pointing lets the drag start on them. Its rows of answers
+      // take a press whole, the gaps between their buttons too: a press that misses a button by a point is no press on the page.
+      &[data-drawing='point'] .asi-teach-card {
+        pointer-events: none;
+
+        .asi-teach-card__answers,
+        .asi-value-card__type {
+          pointer-events: auto;
+        }
+      }
+    }
+
+    // A press on them is a press on the page itself.
+    .asi-book-page__canvas,
+    .asi-book-page__placeholder {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    // A page's first picture comes in over its paper; a picture drawn over another, as pages turn or sharpen, and a
+    // page drawn before it shows (the slot's last picture standing in, `usePageRender`) swap at once.
+    .asi-book-page__canvas {
+      transition: opacity $page-fade-in ease-out;
+    }
+
+    // Drawn while its book flies in, a page is there at once: the cover or the paper over it gives way to it
+    // (`BookFlights`, `paperSheets.ts`) and is its fade.
+    .asi-panel[data-flying] .asi-book-page__canvas {
+      transition: none;
+    }
+
+    // One line over the spread: it takes no room, so nothing moves when it shows. It stands over a question's card
+    // on the page (`_teach.scss`), which would cover the start of what it says.
+    .asi-book-status {
+      @include atlas-elevated-surface;
+      position: absolute;
+      top: $spacing-m;
+      left: 50%;
+      z-index: 4;
+      box-sizing: border-box;
+      max-width: calc(100% - #{$spacing-l * 2});
+      margin: 0;
+      padding: $spacing-s;
+      transform: translateX(-50%);
+      border-radius: $radius-m;
+      font-size: $font-ui-small;
+      pointer-events: none;
+
+      &[data-alert] {
+        color: var(--text-error);
+      }
+    }
+
+    // The line of a fix's spread, with its ways on: Show, Undo, Change those too.
+    .asi-book-status--fix {
+      @include atlas-flex-row($spacing-s);
+      flex-wrap: wrap;
+      pointer-events: auto;
+    }
+
+    // The fixes taught the book, one row each; no lines between them.
+    .asi-book-fixes {
+      @include atlas-flex-col($spacing-xs);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .asi-book-fixes__row {
+      @include atlas-flex-row($spacing-s);
+      justify-content: space-between;
+
+      &[data-lost] .asi-book-fixes__label {
+        color: var(--text-muted);
+      }
+    }
+
+    // The dialog before a book is saved: the collection with the way to a new one, then the folder.
+    .asi-book-save {
+      @include atlas-flex-col($spacing-l);
+    }
+
+    .asi-book-save__collection {
+      @include atlas-flex-row($spacing-s);
+      min-height: var(--input-height);
+
+      .asi-select {
+        flex: 1 1 auto;
+        min-width: 0;
+      }
+
+      .btn {
+        flex: none;
+      }
+    }
+
+    // The strip under the spread in a narrow tab.
+    @container asi-view (max-width: 900px) {
+      .asi-book__main {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: minmax(0, 3fr) minmax(0, 2fr);
+      }
+
+      .asi-book-resize {
+        display: none;
+      }
+    }
+  }
+}

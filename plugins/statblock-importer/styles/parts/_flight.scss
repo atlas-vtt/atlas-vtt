@@ -1,0 +1,69 @@
+// A book's flight (`src/panels/flight/`): its cover travelling between Atlas's Books tab, the stash and its panel. It
+// stands in the window's body, over Atlas's asset manager as that fades, is laid out once and moved only by the
+// compositor (`translate`, `rotate`, `scale`, `opacity`), and takes no presses.
+@use '../kit/tokens' as *;
+
+@mixin flight {
+  // A book opening on two pages comes in closed (`coverOpen.ts`): none of its pages shows while its cover flies, however
+  // the panel under it stands meanwhile; the cover, handed to them, lies down on the right one and turns open onto the
+  // left one (`_page-turn.scss`). The map or the panel's surface lies there until then.
+  .asi-importer .asi-panel[data-cover-shut] .asi-book-spread__layer:has(> .asi-book-slot[data-side='left'] .asi-book-page):has(> .asi-book-slot[data-side='right'] .asi-book-page) > .asi-book-slot {
+    visibility: hidden;
+  }
+
+  // A book going out into the stash closes (`coverHandover.ts`): none of its pages shows beside its cover, however its
+  // panel fades.
+  .asi-importer .asi-panel[data-cover-closed] .asi-book-slot {
+    visibility: hidden;
+  }
+
+  .asi-importer.asi-flight {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: $z-modal;
+    pointer-events: none;
+    will-change: translate, rotate, scale, opacity;
+
+    .asi-flight__body,
+    .asi-flight__shadow,
+    .asi-flight__paper,
+    .asi-flight__look,
+    .asi-flight__mark {
+      position: absolute;
+      inset: 0;
+    }
+
+    // The face lifted off what it lay on: a deeper, softer shadow under it while it travels.
+    .asi-flight__shadow {
+      border-radius: 4%;
+      box-shadow: 0 22px 48px rgba(0, 0, 0, 0.38), 0 8px 16px rgba(0, 0, 0, 0.24);
+      opacity: 0;
+    }
+
+    .asi-flight__look {
+      overflow: hidden;
+      background: var(--background-secondary);
+    }
+
+    .asi-flight__picture {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    // A book without a cover: the stash's book in the middle.
+    .asi-flight__mark {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+
+      svg {
+        width: $icon-l;
+        height: $icon-l;
+      }
+    }
+  }
+}

@@ -1,0 +1,59 @@
+import React, { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
+import { createPortal } from 'react-dom';
+import { Notice } from 'obsidian';
+import { t } from '../../i18n';
+import { useAtlas, useBookName, useBookSession, usePageCount, usePanel } from '../panel/PanelContext';
+import { shownPages } from '../read/pageView';
+import { useToolHosts } from '../tools/toolHosts';
+import type { ToolProps } from '../tools/toolViews';
+import { handoutName, showArea } from './handout';
+import { NO_AREA, showReducer } from './showState';
+import { ShowLayer } from './ShowLayer';
+import { ShowWorkProvider, type ShowWork } from './showWork';
+
+/**
+ * Showing a piece of a page to the players, a tool of the reader: a box drawn on a page, moved and resized, and shown
+ * once its button is pressed, drawn from the PDF and handed to Atlas's player view as any picture shown there is. The
+ * box goes as the pages turn; Escape lets go of it before it leaves the tool. Atlas tells how the showing went; the
+ * tool says only that Atlas could not take the picture.
+ */
+export function ShowTool({ viewer }: ToolProps): React.JSX.Element {
+  const session = useBookSession();
+  const book = useBookName();
+  const playerView = useAtlas()?.playerView ?? null;
+  const { keys } = usePanel();
+  const pageCount = usePageCount();
+  const hosts = useToolHosts();
+  const [state, dispatch] = useReducer(showReducer, NO_AREA);
+  const showing = useRef(false);
+  const inView = shownPages(viewer, pageCount).join(',');
+
+  useEffect(() => dispatch({ type: 'turned' }), [inView]);
+  const open = state.kind === 'drawing' || state.kind === 'boxed';
+  useEffect(() => (open ? keys.useEscape(() => {
+    dispatch({ type: 'drop' });
+    return true;
+  }) : undefined), [keys, open]);
+
+  const show = useCallback((): void => {
+    if (state.kind !== 'boxed' || state.held || showing.current || !playerView) return;
+    showing.current = true;
+    dispatch({ type: 'show' });
+    const area = { page: state.page, rect: state.rect };
+    // Shown to nobody (Atlas says why), the box stays to be shown once the players are there.
+    showArea(session.document, playerView, area, handoutName(book, area.page)).then((shown) => dispatch({ type: shown ? 'shown' : 'failed' }), (error: unknown) => {
+      console.error('[Atlas Statblock Importer] A piece of a page could not be shown to the players', error);
+      new Notice(t('reader.show.failed'));
+      dispatch({ type: 'failed' });
+    }).finally(() => {
+      showing.current = false;
+    });
+  }, [state, playerView, session, book]);
+
+  const work = useMemo((): ShowWork => ({ state, dispatch, show }), [state, show]);
+  return (
+    <ShowWorkProvider value={work}>
+      {[...hosts.pages].map(([page, host]) => createPortal(<ShowLayer page={page} />, host, `page-${page}`))}
+    </ShowWorkProvider>
+  );
+}

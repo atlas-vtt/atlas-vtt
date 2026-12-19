@@ -1,0 +1,208 @@
+import type { MupdfRuntime } from '../source/mupdfLoader';
+import { MAX_FILE_BYTES, openMupdf } from '../source/mupdfSource';
+import { openByteSource, PdfSourceGoneError } from '../source/pdfByteSource';
+import type { PdfSource } from '../source/PdfSource';
+import type { PageContent, RenderedImage } from '../source/pdfTypes';
+import { readLayout } from '../textReader/readLayout';
+import { layOutTextBook, type TextBookRequest, type TextPages } from '../textReader/readTextBook';
+import { teachBook } from '../textReader/teach/teachBook';
+import { TeachingBook } from '../textReader/teach/teachingBook';
+import { ScanTasks } from './scanTasks';
+import { BOOK_HANG_MS, HANG_MS, type ErrorKind, type OpenResult, type PageBitmap, type WorkerMethod, type WorkerProgress, type WorkerRequest, type WorkerResults } from './protocol';
+
+/**
+ * What the worker does with each request, apart from the message plumbing (`pdfWorker.ts`), so
+ * tests can drive it in Node. One document is open at a time, with the lines its last reading by
+ * text laid out, which teaching reads again and again. The file's "no extraction" permission is
+ * respected: such a file's pages are drawn and its links followed, and none of its text is read.
+ */
+
+export interface HostDeps {
+  readonly loadRuntime: () => Promise<MupdfRuntime>;
+  readonly sha256: (bytes: Uint8Array) => Promise<string>;
+  /** Turns pixels into an `ImageBitmap` where the platform has one. */
+  readonly toBitmap?: (image: RenderedImage) => Promise<ImageBitmap>;
+  /** Current size of MuPDF's linear wasm memory in bytes, for worker pool reuse decisions. */
+  readonly wasmBytes?: () => number;
+}
+
+export class HostError extends Error {
+  constructor(readonly kind: ErrorKind, message: string) {
+    super(message);
+    this.name = 'HostError';
+  }
+}
+
+/** Hears of each step a request comes to, which may take up to `hangMs`; the request goes on once it resolves. */
+export type HostProgress = (progress: WorkerProgress, hangMs: number) => Promise<void>;
+
+/** Hears how many of a PDF's bytes an open has hashed, of `total`. */
+export type HostRead = (read: number, total: number) => void;
+
+const NO_PROGRESS: HostProgress = () => Promise.resolve();
+
+export interface HostReply {
+  readonly result: WorkerResults[WorkerMethod];
+  readonly transfer: Transferable[];
+}
+
+const KEPT_PAGES = 12;
+
+export class WorkerHost {
+  private source: PdfSource | null = null;
+  private mayExtract = false;
+  private readonly pages = new Map<number, PageContent>();
+  private laidOut: TeachingBook | null = null;
+  private readonly scan = new ScanTasks(() => this.readable());
+
+  constructor(private readonly deps: HostDeps) {}
+
+  async handle(request: WorkerRequest, progress: HostProgress = NO_PROGRESS, read: HostRead = () => undefined): Promise<HostReply> {
+    try {
+      return await this.dispatch(request, progress, read);
+    } catch (error: unknown) {
+      if (error instanceof PdfSourceGoneError) throw new HostError('file-gone', error.message);
+      throw error;
+    }
+  }
+
+  private async dispatch(request: WorkerRequest, progress: HostProgress, read: HostRead): Promise<HostReply> {
+    switch (request.method) {
+      case 'open': return { result: await this.open(request, read), transfer: [] };
+      case 'close':
+        this.close();
+        return { result: { wasmBytes: this.deps.wasmBytes?.() ?? 0 }, transfer: [] };
+      case 'render': {
+        const source = this.opened();
+        const image = request.rect ? source.renderRegion(request.page, request.rect, request.scale) : source.renderPage(request.page, request.scale);
+        const bitmap = await this.bitmap(image);
+        return { result: bitmap, transfer: bitmap.bitmap ? [bitmap.bitmap] : bitmap.rgba ? [bitmap.rgba.buffer] : [] };
+      }
+      case 'render-regions': {
+        const source = this.opened();
+        const images = source.renderRegions ? source.renderRegions(request.page, request.regions) : request.regions.map(({ rect, scale }) => source.renderRegion(request.page, rect, scale));
+        const bitmaps = await Promise.all(images.map((image) => this.bitmap(image)));
+        const transfer: Transferable[] = [];
+        for (const bitmap of bitmaps) {
+          if (bitmap.bitmap) transfer.push(bitmap.bitmap);
+          else if (bitmap.rgba) transfer.push(bitmap.rgba.buffer);
+        }
+        return { result: bitmaps, transfer };
+      }
+      case 'read-text': {
+        const book = await this.layOut(request, progress);
+        const { lines, detection, skipped } = book.laidOut;
+        return { result: { read: readLayout(lines, request.profiles, request.templates, { detection, facts: book.facts, reading: book.reading(request.templates) }), skipped }, transfer: [] };
+      }
+      case 'teach-text': {
+        const book = this.laidOut ?? (await this.layOut(request, progress));
+        await progress({ pass: 'book' }, BOOK_HANG_MS);
+        return { result: { ...teachBook(book, request.teaching, request.profiles, request.templates), skipped: book.laidOut.skipped }, transfer: [] };
+      }
+      case 'scan-layer': return { result: this.scan.layer(request.page), transfer: [] };
+      case 'reader-page': {
+        const page = this.opened().readerPage(request.page);
+        return { result: this.mayExtract ? page : { ...page, lines: [] }, transfer: [] };
+      }
+      case 'scan-gray': {
+        const raster = this.scan.gray(request.page, request.width);
+        return { result: raster, transfer: [raster.data.buffer] };
+      }
+    }
+  }
+
+  private async open({ file, password, known = null, sampleText: sample }: Extract<WorkerRequest, { method: 'open' }>, read: HostRead): Promise<OpenResult> {
+    const sampleText = sample !== false;
+    this.close();
+    if (file instanceof Blob && file.size > MAX_FILE_BYTES) return { kind: 'too-large', limit: MAX_FILE_BYTES };
+    if (file instanceof ArrayBuffer && file.byteLength > MAX_FILE_BYTES) return { kind: 'too-large', limit: MAX_FILE_BYTES };
+    const byteSource = await openByteSource(file);
+    if (byteSource.byteLength > MAX_FILE_BYTES) {
+      byteSource.close();
+      return { kind: 'too-large', limit: MAX_FILE_BYTES };
+    }
+    const usableKnown = known && known.byteLength === byteSource.byteLength && (!sampleText || known.pageCount === 0 || known.textCoverage.sampled.length > 0) ? known : null;
+    try {
+      const runtimeLoading = this.deps.loadRuntime();
+      const sha256 = usableKnown ? usableKnown.sha256 : await byteSource.sha256(this.deps.sha256, (bytes) => read(bytes, byteSource.byteLength));
+      const runtime = await runtimeLoading;
+      const outcome = openMupdf(runtime.mupdf, { bytes: byteSource, sha256, known: usableKnown, sampleText, ...(password === undefined ? {} : { password }) });
+      if (outcome.kind !== 'opened') {
+        byteSource.close();
+        return outcome;
+      }
+      this.source = outcome.source;
+      const info = outcome.source.info();
+      this.mayExtract = info.mayExtract;
+      return { kind: 'opened', info };
+    } catch (error: unknown) {
+      if (!this.source) byteSource.close();
+      else this.close();
+      throw error;
+    }
+  }
+
+  private close(): void {
+    this.source?.close();
+    this.source = null;
+    this.mayExtract = false;
+    this.pages.clear();
+    this.laidOut = null;
+  }
+
+  /** The open book laid out by its text, kept for teaching in place of the one laid out before. */
+  private async layOut(request: TextBookRequest, progress: HostProgress): Promise<TeachingBook> {
+    const book = new TeachingBook(await layOutTextBook(this.textPages(), request, (step) => progress(step, step.pass === 'book' ? BOOK_HANG_MS : HANG_MS)));
+    this.laidOut = book;
+    return book;
+  }
+
+  private opened(): PdfSource {
+    if (!this.source) throw new HostError('no-document', 'No PDF is open.');
+    return this.source;
+  }
+
+  private readable(): PdfSource {
+    const source = this.opened();
+    if (!this.mayExtract) throw new HostError('no-extraction', 'The PDF does not allow copying its text.');
+    return source;
+  }
+
+  /** The open book's pages for its reading by text: a page that fails is passed over, a book closed or not to be copied ends it. */
+  private textPages(): TextPages {
+    return {
+      count: this.readable().info().pageCount,
+      read: (page, use) => {
+        try {
+          return use(this.content(page));
+        } catch (error: unknown) {
+          if (error instanceof HostError && error.kind !== 'page-failed') throw error;
+          return null;
+        }
+      },
+    };
+  }
+
+  private content(page: number): PageContent {
+    const kept = this.pages.get(page);
+    if (kept) return kept;
+    let content: PageContent;
+    try {
+      content = this.readable().page(page);
+    } catch (error: unknown) {
+      if (error instanceof HostError || error instanceof PdfSourceGoneError) throw error;
+      throw new HostError('page-failed', `Page ${page + 1} could not be read: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    this.pages.set(page, content);
+    if (this.pages.size > KEPT_PAGES) {
+      const oldest = this.pages.keys().next().value;
+      if (oldest !== undefined) this.pages.delete(oldest);
+    }
+    return content;
+  }
+
+  private async bitmap(image: RenderedImage): Promise<PageBitmap> {
+    if (!this.deps.toBitmap) return { width: image.width, height: image.height, bitmap: null, rgba: image.rgba };
+    return { width: image.width, height: image.height, bitmap: await this.deps.toBitmap(image), rgba: null };
+  }
+}

@@ -1,0 +1,44 @@
+import React, { useLayoutEffect, useRef } from 'react';
+import type { PageBitmap } from '../../worker/protocol';
+
+/** Whether the render still holds its pixels: a bitmap the cache closed reads as 0 wide. */
+export function isBitmapDrawable(bitmap: PageBitmap): boolean {
+  return bitmap.bitmap ? bitmap.bitmap.width > 0 : bitmap.rgba !== null;
+}
+
+/** Draws `bitmap` into `canvas` at its own size; whether it holds the pixels now. */
+export function drawBitmap(canvas: HTMLCanvasElement, bitmap: PageBitmap): boolean {
+  const context = canvas.getContext('2d', { alpha: false });
+  if (!context || !isBitmapDrawable(bitmap)) return false;
+  if (canvas.width !== bitmap.width) canvas.width = bitmap.width;
+  if (canvas.height !== bitmap.height) canvas.height = bitmap.height;
+  try {
+    if (bitmap.bitmap) context.drawImage(bitmap.bitmap, 0, 0);
+    else if (bitmap.rgba) context.putImageData(new ImageData(new Uint8ClampedArray(bitmap.rgba), bitmap.width, bitmap.height), 0, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Draws a render into a canvas that fills its box before first paint so cached bitmaps show without a
+ * fade. A bitmap the cache closed meanwhile is not drawn, and the canvas keeps what it shows:
+ * resizing a canvas clears it.
+ */
+export function BitmapCanvas({ bitmap, className, label }: { bitmap: PageBitmap | null; className?: string; label?: string }): React.JSX.Element {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useLayoutEffect(() => {
+    const element = canvas.current;
+    if (!element || !bitmap || !isBitmapDrawable(bitmap)) return;
+    if (drawBitmap(element, bitmap)) element.dataset.drawn = 'true';
+    else delete element.dataset.drawn;
+  }, [bitmap]);
+  return (
+    <canvas
+      ref={canvas}
+      className={className}
+      {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })}
+    />
+  );
+}

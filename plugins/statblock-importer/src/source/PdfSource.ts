@@ -1,0 +1,52 @@
+import type { Rect } from '../geometry/rect';
+import type { GrayImage, LayerLine } from '../scan/scanTypes';
+import type { ReaderPage } from '../read/readerTypes';
+import type { PdfByteSource } from './pdfByteSource';
+import type { PageContent, PdfDocInfo, RenderedImage } from './pdfTypes';
+
+/**
+ * The seam between the pipeline and a PDF engine. MuPDF implements it (`mupdfSource.ts`); PDFium
+ * could, should MuPDF ever have to go. Every method is synchronous because the engines are, and
+ * every call frees what the engine allocated before it returns.
+ */
+export interface PdfSource {
+  info(): PdfDocInfo;
+  /** Text, images and vector shapes of one page. Throws when the page cannot be read. */
+  page(index: number): PageContent;
+  /** The whole page on white, `scale` pixels per point. */
+  renderPage(index: number, scale: number): RenderedImage;
+  /** A region of the page on white, `scale` pixels per point. */
+  renderRegion(index: number, rect: Rect, scale: number): RenderedImage;
+  /** Several regions of one page on white, sharing one page parse when the engine supports it. */
+  renderRegions?(index: number, regions: readonly { readonly rect: Rect; readonly scale: number }[]): RenderedImage[];
+  /** The whole page on white as luminance, `width` pixels wide. */
+  renderPageGray(index: number, width: number): GrayImage;
+  /** The page's whole text layer, hidden text included, as lines of words in page points. */
+  layerLines(index: number): LayerLine[];
+  /** What the book's reader draws over the page: its text with a box per character, its links, its matrix from user space. */
+  readerPage(index: number): ReaderPage;
+  close(): void;
+}
+
+export type OpenOutcome =
+  | { readonly kind: 'opened'; readonly source: PdfSource }
+  | { readonly kind: 'password-required' }
+  | { readonly kind: 'password-wrong' }
+  | { readonly kind: 'not-pdf' }
+  | { readonly kind: 'damaged'; readonly message: string };
+
+export interface OpenRequest {
+  readonly bytes: Uint8Array | PdfByteSource;
+  readonly sha256: string;
+  readonly password?: string;
+  /** What the same file was found to be before, taken for its summary. */
+  readonly known?: PdfDocInfo | null;
+  /** Whether to sample pages for text coverage (needed only when extracting statblocks; defaults to `true`). */
+  readonly sampleText?: boolean;
+}
+
+/** A page counts as having text when its visible spans hold at least this many letters. */
+export const MIN_PAGE_LETTERS = 20;
+
+/** Pages looked at to tell whether a file has a text layer at all. */
+export const COVERAGE_SAMPLES = 20;

@@ -1,0 +1,119 @@
+import type { Rect } from '../geometry/rect';
+import type { GrayImage, LayerLine } from '../scan/scanTypes';
+import type { PdfFileInput } from '../source/pdfByteSource';
+import type { PdfDocInfo } from '../source/pdfTypes';
+import type { ReaderPage } from '../read/readerTypes';
+import type { BookTeaching } from '../teach/bookTeaching';
+import type { TextBookReading, TextBookRequest, TextStep } from '../textReader/readTextBook';
+import type { TextTeaching } from '../textReader/teach/teachBook';
+
+export type { PdfFileInput } from '../source/pdfByteSource';
+
+/** Messages between `PdfWorkerClient` (main thread) and `pdfWorker` (the worker). */
+
+export interface RegionSpec {
+  readonly rect: Rect;
+  readonly scale: number;
+}
+
+export type WorkerRequest =
+  /** `file`: a local file path, a Blob/File, or bytes handed over to the worker. `known`: what the same file was found to be before, so it is neither hashed nor sampled again. */
+  | { readonly method: 'open'; readonly file: PdfFileInput; readonly password?: string; readonly known?: PdfDocInfo | null; readonly sampleText?: boolean }
+  | { readonly method: 'close' }
+  | { readonly method: 'render'; readonly page: number; readonly rect: Rect | null; readonly scale: number }
+  /** Several regions of one page rendered together through one MuPDF display list. */
+  | { readonly method: 'render-regions'; readonly page: number; readonly regions: readonly RegionSpec[] }
+  /** The book read by its text in one go; it reports each step (`TextStep`) as it comes to it. */
+  | ({ readonly method: 'read-text' } & TextBookRequest)
+  /**
+   * What `teaching` taught of the book, on the lines its last reading by text laid out (laid out again first, step by
+   * step, where the worker holds none).
+   */
+  | ({ readonly method: 'teach-text'; readonly teaching: BookTeaching } & TextBookRequest)
+  /** A scanned page's text layer, hidden text included, as lines of words in page points. */
+  | { readonly method: 'scan-layer'; readonly page: number }
+  /** What the book's reader draws over a page. */
+  | { readonly method: 'reader-page'; readonly page: number }
+  /** A whole page as luminance, `width` pixels wide; its pixels are transferred. */
+  | { readonly method: 'scan-gray'; readonly page: number; readonly width: number };
+
+export type OpenResult =
+  | { readonly kind: 'opened'; readonly info: PdfDocInfo }
+  | { readonly kind: 'password-required' | 'password-wrong' | 'not-pdf' }
+  | { readonly kind: 'damaged'; readonly message: string }
+  | { readonly kind: 'too-large'; readonly limit: number };
+
+/** A render: an `ImageBitmap` in a browser, raw pixels where there is none (Node tests). */
+export interface PageBitmap {
+  readonly width: number;
+  readonly height: number;
+  readonly bitmap: ImageBitmap | null;
+  readonly rgba: Uint8ClampedArray | null;
+}
+
+/** A step of teaching, and the pages passed over where the book was laid out again for it. */
+export interface TeachReply extends TextTeaching {
+  readonly skipped: readonly number[];
+}
+
+export interface CloseResult {
+  readonly wasmBytes: number;
+}
+
+export interface WorkerResults {
+  open: OpenResult;
+  close: CloseResult;
+  render: PageBitmap;
+  'render-regions': PageBitmap[];
+  'read-text': TextBookReading;
+  'teach-text': TeachReply;
+  'scan-layer': LayerLine[];
+  'scan-gray': GrayImage;
+  'reader-page': ReaderPage;
+}
+
+export type WorkerMethod = WorkerRequest['method'];
+
+export interface RequestMessage {
+  readonly id: number;
+  readonly request: WorkerRequest;
+}
+
+/** Where a request that reports its steps has come to: the reading by text and the teaching do. */
+export type WorkerProgress = TextStep;
+
+/** The requests that report their steps, which run beside the others. */
+export const STEPPING_METHODS: ReadonlySet<WorkerMethod> = new Set(['read-text', 'teach-text']);
+
+/** How long a request may give no sign before it counts as hung: by default, and from a step over the whole book. */
+export const HANG_MS = 10_000;
+export const BOOK_HANG_MS = 120_000;
+
+export type ErrorKind = 'no-document' | 'no-extraction' | 'page-failed' | 'file-gone' | 'internal';
+
+/**
+ * That the worker began the request (`started`); a step it comes to (`progress`), which may take up to `hangMs`; how
+ * many of the PDF's bytes an open has hashed (`read`); then its answer.
+ */
+export type ResponseMessage =
+  | { readonly id: number; readonly started: true }
+  | { readonly id: number; readonly progress: WorkerProgress; readonly hangMs: number }
+  | { readonly id: number; readonly read: number; readonly total: number }
+  | { readonly id: number; readonly ok: true; readonly result: WorkerResults[WorkerMethod] }
+  | { readonly id: number; readonly ok: false; readonly kind: ErrorKind; readonly message: string };
+
+/** `interrupted`: the worker was started again for another task's sake, so this one can be asked for again as it was. */
+export class WorkerTaskError extends Error {
+  constructor(readonly kind: ErrorKind | 'hung' | 'aborted' | 'disposed' | 'crashed' | 'interrupted', message: string) {
+    super(message);
+    this.name = 'WorkerTaskError';
+  }
+}
+
+/**
+ * The task ended because it was told to stop (its signal), its PDF reader was closed, or its PDF is no longer where it
+ * was (its book then shows that it is missing): no failure to tell of.
+ */
+export function stoppedTask(error: unknown): boolean {
+  return error instanceof WorkerTaskError && (error.kind === 'aborted' || error.kind === 'disposed' || error.kind === 'file-gone');
+}

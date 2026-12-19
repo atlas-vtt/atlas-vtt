@@ -1,0 +1,107 @@
+// The Found step: the count growing, the pages with statblocks, the states with their ways on.
+@use '../kit/tokens' as *;
+@use '../kit/mixins' as *;
+
+@mixin found {
+  .asi-importer {
+    .asi-found__hero {
+      @include atlas-flex-col($spacing-xs);
+    }
+
+    .asi-found__count {
+      margin: 0;
+      font-size: $font-ui-large;
+      font-weight: $font-weight-semibold;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .asi-found__known {
+      align-self: flex-start;
+    }
+
+    .asi-found__reading {
+      @include atlas-flex-row($spacing-s);
+      min-height: var(--input-height);
+      font-size: $font-ui-small;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .asi-found__pages {
+      @include atlas-flex-col($spacing-s);
+
+      p {
+        margin: 0;
+        font-size: $font-ui-small;
+      }
+    }
+
+    .asi-thumbs {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+      gap: $spacing-m;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .asi-thumb {
+      @include atlas-flex-col($spacing-xs);
+      margin: 0;
+    }
+
+    .asi-thumb__page {
+      position: relative;
+      overflow: hidden;
+      border-radius: $radius-s;
+      background: var(--background-secondary);
+      box-shadow: 0 0 0 $border-width-s var(--background-modifier-border), $shadow-sm;
+    }
+
+    .asi-thumb__placeholder,
+    .asi-thumb__canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    .asi-thumb__label {
+      color: var(--text-muted);
+      font-size: $font-ui-smaller;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .asi-state {
+      @include atlas-elevated-surface;
+      @include atlas-panel-radius($surface-radius);
+      @include atlas-flex-col($spacing-l);
+      padding: $spacing-l;
+
+      p {
+        margin: 0;
+      }
+    }
+
+    .asi-state__title {
+      margin: 0;
+      font-size: $font-ui-medium;
+      font-weight: $font-weight-semibold;
+    }
+
+    .asi-state__actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: $spacing-s;
+    }
+
+    .asi-password {
+      @include atlas-flex-row($spacing-s);
+      flex-wrap: wrap;
+
+      .asi-input {
+        width: 240px;
+      }
+    }
+  }
+}
