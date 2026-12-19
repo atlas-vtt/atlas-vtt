@@ -4,7 +4,7 @@
     {
       "version": "0.23.1-beta.0",
       "title": "Coming in 0.23.1",
-      "markdown": "## Fixed\n\n- In Italian, the initiative tracker and turn banner now say Giro for the round."
+      "markdown": "## Fixed\n\n- In Italian, the initiative tracker, its rules, the turn banner and the players' view say Giro instead of Round."
     },
     {
       "version": "0.23.0",

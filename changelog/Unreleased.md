@@ -1,3 +1,3 @@
 ## Fixed
 
-- In Italian, the initiative tracker and turn banner now say Giro for the round.
+- In Italian, the initiative tracker, its rules, the turn banner and the players' view say Giro instead of Round.
