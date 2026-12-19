@@ -15,8 +15,8 @@ const numbers = (...texts: string[]): number[] => pageReferences(lines(...texts)
 const pressed = (text: string): string[] => pageReferences(lines(text)).map((reference) => text.slice(reference.from, reference.to));
 
 describe('page references in the text', () => {
-  it('finds a page word before a number, a range, a list, and one broken across lines', () => {
-    expect([numbers('see page 127.'), numbers('(p. 43)'), numbers('pp. 12–14'), numbers('pages 88 and 91'), numbers('p. 43, 47 or 50'), numbers('described on page', '62 below'), numbers('PG. 9')]).toEqual([[127], [43], [12, 14], [88, 91], [43, 47, 50], [62], [9]]);
+  it('finds a page word before a number, a range, a list, and one broken across lines after a word that leads to it, not a table\'s number', () => {
+    expect([numbers('see page 127.'), numbers('(p. 43)'), numbers('pp. 12–14'), numbers('pages 88 and 91'), numbers('p. 43, 47 or 50'), numbers('described on page', '62 below'), numbers('slayers (see page', '59)'), numbers('A diary with seven missing pages', '86 A rusty key'), numbers('PG. 9')]).toEqual([[127], [43], [12, 14], [88, 91], [43, 47, 50], [62], [59], [], [9]]);
   });
 
   it('makes the page word with the first number pressable, and each further number alone', () => {

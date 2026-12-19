@@ -30,6 +30,11 @@ const JOIN = /\s*(?:[-–—]|to\b|,|and\b|&|or\b)\s*/uy;
  * "Compendium", "Companion", "Supplement", "Edition", "Volume") in the words just before the page word.
  */
 const OTHER_BOOK = /\b(?:guide|handbook|manual|book|rules|rulebook|bestiary|compendium|companion|supplement|edition|vol\.|volume)\W{0,3}(?:\(|,)?\s*$/iu;
+/**
+ * A page word at a line's end before a number at the next one's start is a reference only after a word that leads to
+ * one ("see page / 62", "on page / 62"): a table's numbers start lines ("seven missing pages / 86 A rusty key").
+ */
+const LEADS_ACROSS = /(?:^|[\s(\[])(?:see|on|at|to|from|in|also|cf\.)\s*$/iu;
 /** How far back the words before a page word are read for another book's title. */
 const TITLE_REACH = 24;
 /** Numbers of one reference at most. */
@@ -55,8 +60,11 @@ export function pageReferences(lines: readonly TextLine[]): PageReference[] {
   const found: PageReference[] = [];
   const char = (at: number): number => origin[at] ?? -1;
   for (const word of text.matchAll(WORD)) {
-    if (OTHER_BOOK.test(text.slice(Math.max(0, word.index - TITLE_REACH), word.index))) continue;
+    const before = text.slice(Math.max(0, word.index - TITLE_REACH), word.index);
+    if (OTHER_BOOK.test(before)) continue;
     let at = word.index + word[0].length;
+    const across = origin.slice(word.index, at).includes(-1);
+    if (across && !LEADS_ACROSS.test(before)) continue;
     let start = word.index;
     for (let count = 0; count < MOST; count++) {
       NUMBER.lastIndex = at;
