@@ -103,7 +103,7 @@ describe('where a move notice\'s button takes the GM', () => {
     act(() => result.current.inFolder('folder:loot', ['rogue']));
     expect(navigate).toHaveBeenCalledWith('folder:loot');
     expect(select).toHaveBeenLastCalledWith(['rogue']);
-    expect(result.current.gridReveal).toEqual({ id: 'rogue' });
+    expect(result.current.gridReveal).toEqual({ ids: ['rogue'] });
   });
 
   it('opens another collection and selects the cards once its list is loaded', () => {
@@ -117,7 +117,7 @@ describe('where a move notice\'s button takes the GM', () => {
     rerender({ selectedCollection: 'keep', assetsLoading: false, assets: [rogue, bard] });
     expect(navigate).toHaveBeenLastCalledWith('folder:loot');
     expect(select).toHaveBeenLastCalledWith(['rogue']);
-    expect(result.current.gridReveal).toEqual({ id: 'rogue' });
+    expect(result.current.gridReveal).toEqual({ ids: ['rogue'] });
   });
 
   it('selects nothing when the cards are not in the list', () => {

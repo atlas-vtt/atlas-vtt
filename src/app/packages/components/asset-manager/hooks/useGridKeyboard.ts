@@ -20,11 +20,11 @@ export interface GridKeyboardDeps {
   /** Rows a page holds, for Page Up and Page Down. */
   pageRows: number;
   container: React.RefObject<HTMLElement | null>;
-  /** Brings an unmounted row into view, so its card mounts and can take focus. */
-  scrollToRow: (row: number) => void;
+  /** Brings an unmounted row into view, so its card mounts and can take focus; `start` puts it at the view's top. */
+  scrollToRow: (row: number, align?: 'start') => void;
   /** Selects as a click with these keys would: Shift+arrows extend the selection from its anchor. */
   onSelect: (assetId: string, event?: SelectionEvent) => void;
-  /** A card to bring into view and focus once it is in the list (where a move notice's button took the GM). */
+  /** Cards to bring into view and focus once in the list (where a move notice's button took the GM), from a grid that can scroll. */
   reveal?: GridReveal | null | undefined;
 }
 
@@ -59,13 +59,14 @@ export function useGridKeyboard({ assets, columns, pageRows, container, scrollTo
   // Before the focus below, which then takes a card already mounted in the same commit.
   useLayoutEffect(() => {
     if (!reveal || doneReveals.has(reveal) || columns < 1) return;
-    const index = assets.findIndex((asset) => asset.id === reveal.id);
+    const index = assets.findIndex((asset) => reveal.ids.includes(asset.id));
     if (index === -1) return;
+    const { id } = assets[index]!;
     doneReveals.add(reveal);
-    setFocusedId(reveal.id);
-    pendingFocus.current = reveal.id;
+    setFocusedId(id);
+    pendingFocus.current = id;
     pendingQuiet.current = true;
-    scrollToRow(Math.floor(index / columns));
+    scrollToRow(Math.floor(index / columns), 'start');
   }, [reveal, assets, columns]);
 
   useLayoutEffect(() => {
