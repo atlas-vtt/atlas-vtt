@@ -18,10 +18,11 @@ const STEPS: readonly (readonly [string, number])[] = [
 ];
 
 /**
- * A control that uses the arrow keys itself: a list of options, or a select that steps through its options. A button that
- * opens a menu is none: the open menu takes the keys itself, and a closed one leaves them to the book.
+ * A control that uses the arrow keys itself: a list of options, a select, or a radio group that steps through its
+ * options. A button that opens a menu is none: the open menu takes the keys itself, and a closed one leaves them to
+ * the book.
  */
-const OWN_ARROWS = '[role="listbox"], [role="combobox"]';
+const OWN_ARROWS = '[role="listbox"], [role="combobox"], [role="radiogroup"]';
 /**
  * A control Space presses or types into: a button, a link, a choice, Atlas's statblock sheet in the strip, the panel's own
  * buttons. A key pressed on one is the control's, as Enter is.

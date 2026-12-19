@@ -35,6 +35,10 @@
     transform: scale(0.95);
   }
 
+  @media (prefers-reduced-motion: reduce) {
+    &, &:active:not(:disabled) { transition: none; transform: none; }
+  }
+
   &.asi-active {
     background: var(--background-modifier-hover);
     color: var(--text-normal);
@@ -65,16 +69,13 @@
   }
 }
 
-/// An active bar tool or toggle: a softened inverted neutral fill (no accent) clearing 3:1 against the bar and 4.5:1
-/// for its ink across Obsidian and Atlas themes; hover steps firmer toward `--text-normal`, and `@layer asi-press`
-/// tints presses on top.
+/// An active bar tool or toggle: softened inverted neutral fill (no accent) clearing 3:1 against the bar and 4.5:1
+/// for its ink; hover steps firmer toward `--text-normal` and `@layer asi-press` tints presses on top.
 @mixin atlas-control-on {
-  &,
-  &:active:not(:disabled) {
+  &, &:active:not(:disabled) {
     background-color: color-mix(in oklch, var(--text-normal) 78%, var(--background-primary));
     color: var(--background-primary);
   }
-
   @media (hover: hover) {
     &:hover:not(:disabled) {
       background-color: color-mix(in oklch, var(--text-normal) 88%, var(--background-primary));
@@ -244,6 +245,10 @@
 
   &:active {
     transform: scale(0.97);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &, &:active { transition: none; transform: none; }
   }
 
   &.asi-active {

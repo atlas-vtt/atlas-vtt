@@ -1,7 +1,8 @@
 import React, { useEffect, useId, useRef } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import type { LucideIcon } from 'lucide-react';
 import { usePanelModal } from './panelModal';
+import { usePrefersReducedMotion } from './usePrefersReducedMotion';
 import { CloseButton, EASE_OUT_CONTROL_POINTS, handledByAnotherControl, PANEL_ENTER_MS, PANEL_EXIT_MS } from './primitives';
 import { SCROLL_AREA } from '../kit/scrollArea';
 
@@ -26,7 +27,7 @@ interface DialogProps {
 export function Dialog({ open, title, icon: Icon, onClose, className, children, footer }: DialogProps): React.JSX.Element {
   const titleId = useId();
   const panel = useRef<HTMLDivElement>(null);
-  const reduced = useReducedMotion() ?? false;
+  const reduced = usePrefersReducedMotion();
   const modal = usePanelModal();
   const closeRef = useRef(onClose);
   closeRef.current = onClose;

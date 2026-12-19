@@ -58,6 +58,17 @@
   .tooltip-content[data-side="right"] {
     animation: asi-tooltip-fade-in 120ms ease-out, asi-tooltip-zoom-in 120ms ease-out, asi-tooltip-slide-in-from-left 120ms ease-out;
   }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tooltip-content,
+    .tooltip-content[data-state="closed"],
+    .tooltip-content[data-side="bottom"],
+    .tooltip-content[data-side="top"],
+    .tooltip-content[data-side="left"],
+    .tooltip-content[data-side="right"] {
+      animation: none;
+    }
+  }
 }
 
 @keyframes asi-tooltip-fade-in {
