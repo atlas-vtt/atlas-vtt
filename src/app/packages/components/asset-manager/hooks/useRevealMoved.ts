@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import type { AnyAsset } from '../types';
 import type { SelectionState } from './useSelectionHandlers';
 
-/** A card for the grid to bring into view and focus, once: a new request is a new object. */
+/** Cards for the grid to bring into view, the first of them in its own order at the top, and focus, once: a new request is a new object. */
 export interface GridReveal {
-  id: string;
+  ids: readonly string[];
 }
 
 /** Cards of the tab shown to find once the collection `collection` is loaded. */
@@ -46,9 +46,10 @@ export function useRevealMoved({ selectedCollection, changeCollection, assets, a
     const found = assets.filter((asset) => wanted.has(asset.id));
     const [first] = found;
     if (!first) return;
+    const ids = found.map((asset) => asset.id);
     sel.handleNavigateToFolder(first.folderId ?? null);
-    sel.setSelectedAssetIds(found.map((asset) => asset.id));
-    setGridReveal({ id: first.id });
+    sel.setSelectedAssetIds(ids);
+    setGridReveal({ ids });
   }, [pending, selectedCollection, assets, assetsLoading]);
 
   return {

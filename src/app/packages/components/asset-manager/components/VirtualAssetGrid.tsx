@@ -112,8 +112,9 @@ export function VirtualAssetGrid({
 
   const pageRows = Math.max(1, Math.floor((scrollElement?.clientHeight ?? 0) / Math.max(1, rowHeight + gap)));
   const keyboard = useGridKeyboard({
-    assets, columns, container: containerRef, onSelect, reveal, pageRows,
-    scrollToRow: (row) => virtualizer.scrollToIndex(row, { align: 'auto' }),
+    // Not before the first stage has measured the grid and its scroller: a reveal then went to a wrong row, or to none.
+    assets, columns, container: containerRef, onSelect, reveal: cardsMounted ? reveal : null, pageRows,
+    scrollToRow: (row, align) => virtualizer.scrollToIndex(row, { align: align ?? 'auto' }),
   });
 
   const rows = virtualizer.getVirtualItems();
