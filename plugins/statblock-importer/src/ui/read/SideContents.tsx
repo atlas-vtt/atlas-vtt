@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, type RefObject } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { t } from '../../i18n';
+import { indexEntries } from '../../read/outlineIndexes';
 import { currentEntry } from '../../read/outlinePlace';
 import { fold, searchOutline, type Searchable } from '../../read/sideSearch';
 import type { OutlineEntry } from '../../source/pdfTypes';
@@ -85,7 +86,10 @@ export function SideContents({ entries, words, scroller, go }: { entries: readon
   const reader = useReader();
   const pagesKey = shownPages(viewer, pageCount).join(',');
   const pressed = reader.contents?.pressed ?? null;
-  const places = useMemo(() => searchable.map(({ item }) => ({ key: item.key, page: item.entry.page })), [searchable]);
+  const places = useMemo(() => {
+    const asides = indexEntries(entries);
+    return searchable.map(({ item }) => ({ key: item.key, page: item.entry.page, aside: asides.has(item.entry) }));
+  }, [entries, searchable]);
   const current = useMemo(() => currentEntry(places, pagesKey === '' ? [] : pagesKey.split(',').map(Number), pressed), [places, pagesKey, pressed]);
   const currentRow = useMemo(() => (current === null ? -1 : shown.findIndex((found) => found.item.key === current)), [shown, current]);
   const press = reader.contents?.press;

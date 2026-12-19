@@ -26,3 +26,16 @@ describe('the entry of the contents a reader is at', () => {
     expect(currentEntry([{ key: 'wilds', page: 3 }, { key: 'marsh', page: 3 }], [4], null)).toBe('marsh');
   });
 });
+
+/** The outline above, ended by a list that names earlier pages again: the caves, the fen and the wilds "by danger". */
+const WITH_INDEX: readonly OutlinePlace[] = [...OUTLINE, { key: 'by-danger', page: null, aside: true }, { key: 'index-caves', page: 8, aside: true }, { key: 'index-fen', page: 4, aside: true }, { key: 'index-wilds', page: 3, aside: true }];
+
+describe('an entry of a list that names earlier pages again', () => {
+  it('is never where the reader is by turning pages, on the page it names or after it', () => {
+    expect([currentEntry(WITH_INDEX, [8], null), currentEntry(WITH_INDEX, [9, 10], null), currentEntry(WITH_INDEX, [5, 6], null), currentEntry(WITH_INDEX, [3, 4], null)]).toEqual(['caves', 'caves', 'fen', 'wilds']);
+  });
+
+  it('is where the reader is once pressed, while its page is shown', () => {
+    expect([currentEntry(WITH_INDEX, [8], 'index-caves'), currentEntry(WITH_INDEX, [9], 'index-caves')]).toEqual(['index-caves', 'caves']);
+  });
+});

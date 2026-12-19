@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import React, { act, useMemo, useReducer } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { Menu } from 'obsidian';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { t } from '../../src/i18n';
 import { PlaceInbox } from '../../src/read/placeInbox';
@@ -146,5 +147,43 @@ describe('the Read tab\'s side panel in a compact panel', () => {
     const area = host.querySelector('.asi-reader-side__body');
     expect(area?.tagName).toBe('DIV');
     expect(/(^| )atlas-/.test(area?.getAttribute('class') ?? '')).toBe(true);
+  });
+});
+
+/** Two chapters with a section each, then the same places again as a list "by danger", which leads nowhere itself. */
+const WITH_LIST: readonly OutlineEntry[] = [
+  { title: 'The Wilds', page: 3, top: null, children: [{ title: 'Fen', page: 4, top: null, children: [] }] },
+  { title: 'The Caves', page: 20, top: null, children: [{ title: 'Deeps', page: 24, top: null, children: [] }] },
+  { title: 'Lairs by danger', page: null, top: null, children: [{ title: 'Deeps', page: 24, top: null, children: [] }, { title: 'Fen', page: 4, top: null, children: [] }] },
+];
+
+describe('what the contents list shows', () => {
+  const rows = (host: HTMLElement): string[] => [...host.querySelectorAll('.asi-reader-side__text')].map((each) => each.textContent ?? '');
+  const filter = (host: HTMLElement): HTMLButtonElement | null => host.querySelector<HTMLButtonElement>('.asi-reader-side__filter');
+  interface Shown { readonly title: string; readonly checked: boolean | null; readonly handler: ((event: MouseEvent) => unknown) | null }
+  /** The menu the switch opens: its items, and a press on the one named. */
+  function menu(host: HTMLElement): { readonly items: [string, boolean | null][]; readonly choose: (title: string) => void } {
+    Reflect.set(Menu, 'shown', null);
+    act(() => filter(host)?.click());
+    const items = (Reflect.get(Menu, 'shown') as { items: Shown[] } | null)?.items ?? [];
+    return { items: items.map((item) => [item.title, item.checked]), choose: (title) => act(() => void items.find((item) => item.title === title)?.handler?.(new MouseEvent('click'))) };
+  }
+
+  it('is the book\'s own entries, without a list that names its pages again; the list is one of the choices at the search\'s end, by its own name', () => {
+    const { host } = mounted(false, WITH_LIST);
+    expect(rows(host)).toEqual(['The Wilds', 'Fen', 'The Caves', 'Deeps']);
+    const shown = menu(host);
+    expect(shown.items).toEqual([[t('reader.contents.all'), true], [t('reader.contents.chapters'), false], ['Lairs by danger', false]]);
+    shown.choose('Lairs by danger');
+    expect([rows(host), filter(host)?.hasAttribute('data-on')]).toEqual([['Deeps', 'Fen'], true]);
+    menu(host).choose(t('reader.contents.chapters'));
+    expect(rows(host)).toEqual(['The Wilds', 'The Caves']);
+    menu(host).choose(t('reader.contents.all'));
+    expect([rows(host), filter(host)?.hasAttribute('data-on')]).toEqual([['The Wilds', 'Fen', 'The Caves', 'Deeps'], false]);
+  });
+
+  it('offers no switch where the outline has neither sections under its chapters nor such a list', () => {
+    const { host } = mounted(false, OUTLINE);
+    expect([rows(host), filter(host)]).toEqual([['Caves'], null]);
   });
 });

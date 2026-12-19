@@ -1,9 +1,11 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { t } from '../../i18n';
 import type { StatblockName } from '../../read/bookSearch';
+import { ALL_CONTENTS, contentsChoices, contentsOf, type ContentsView } from '../../read/contentsViews';
 import { searchWords } from '../../read/sideSearch';
 import { SegmentedControl } from '../common/primitives';
 import { BookmarkList, type NamingBookmark } from './BookmarkButtons';
+import { ContentsFilter } from './ContentsFilter';
 import { useBookSession } from '../panel/PanelContext';
 import { useReader, type PagePlace } from './ReaderContext';
 import { SideContents } from './SideContents';
@@ -45,6 +47,10 @@ export function ReaderSide({ statblocks, queries, onQuery, onWent, naming = null
   const list = lists.includes(chosen) ? chosen : 'bookmarks';
   const query = queries[list];
   const words = useMemo(() => searchWords(query), [query]);
+  // What of the outline the contents show, for as long as the panel is open.
+  const [view, setView] = useState<ContentsView>(ALL_CONTENTS);
+  const choices = useMemo(() => contentsChoices(outline), [outline]);
+  const contents = useMemo(() => contentsOf(outline, view), [outline, view]);
   const firstRow = (): HTMLElement | null => scroller.current?.querySelector<HTMLElement>(ROW) ?? null;
   return (
     // Docked beside the pages it runs up past the top row, and moves a floating panel as that row does.
@@ -65,6 +71,7 @@ export function ReaderSide({ statblocks, queries, onQuery, onWent, naming = null
         onChange={(text) => onQuery(list, text)}
         onEnter={() => scroller.current?.querySelector<HTMLElement>('[data-match]:not(:disabled)')?.click()}
         onDown={() => firstRow()?.focus()}
+        end={list === 'contents' ? <ContentsFilter choices={choices} view={view} onView={setView} /> : null}
       />
       <div
         ref={scroller}
@@ -77,7 +84,7 @@ export function ReaderSide({ statblocks, queries, onQuery, onWent, naming = null
           field.current?.focus();
         }}
       >
-        {list === 'contents' && <SideContents entries={outline} words={words} scroller={scroller} go={go} />}
+        {list === 'contents' && <SideContents key={view.kind === 'index' ? `index-${view.at}` : view.kind} entries={contents} words={words} scroller={scroller} go={go} />}
         {list === 'bookmarks' && <BookmarkList statblocks={statblocks} className="asi-reader-side__marks" naming={naming} words={words} {...(onWent && { onGo: onWent })} />}
         {list === 'highlights' && <SideHighlights words={words} go={go} />}
       </div>

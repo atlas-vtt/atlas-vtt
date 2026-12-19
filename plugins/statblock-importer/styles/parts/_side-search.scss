@@ -20,6 +20,17 @@
       }
     }
 
+    // The list's own switch at the row's end: its icon ends where the rows' text ends.
+    .asi-reader-side__filter {
+      @include atlas-control-icon-button;
+      margin-inline-end: -$spacing-xs;
+
+      &[data-on] {
+        background: var(--background-modifier-active-hover);
+        color: var(--text-normal);
+      }
+    }
+
     .asi-reader-side__search-field {
       @include atlas-flush-input;
 
