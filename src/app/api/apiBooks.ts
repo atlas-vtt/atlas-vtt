@@ -94,6 +94,12 @@ function readProvider(value: unknown): BookProvider | null {
         return Array.isArray(items) ? items.flatMap((item: unknown) => menuItemOf(item) ?? []) : [];
       }, []),
     }),
+    ...(typeof value.show === 'function' && {
+      show: (bookId: string, host: HTMLElement): Remove => {
+        const remove = call('show', bookId, host);
+        return typeof remove === 'function' ? () => { guarded('show\'s remover', (): unknown => Reflect.apply(remove, undefined, []), undefined); } : nothing;
+      },
+    }),
     ...(typeof value.pending === 'function' && {
       pending: (): readonly PendingBook[] => guarded('pending', () => {
         const books = call('pending');

@@ -28,4 +28,9 @@ export const dashboard: Translation = {
   'dashboard.failed': 'No se pudo cargar el panel. Revisa la consola para ver los errores.',
   'dashboard.openFailed': 'Error al abrir la escena',
   'dashboard.addMapFirst': 'Primero añade una imagen de mapa y luego crea una escena a partir de ella.',
+  'dashboard.linkKind': 'Vincular una nota o un libro',
+  'dashboard.notes': 'Notas',
+  'dashboard.books': 'Libros',
+  'dashboard.bookNeedsReader': 'Activa tu lector de libros para leer este libro aquí.',
+  'dashboard.bookNotInLibrary': 'Este PDF no está entre tus libros.',
 };

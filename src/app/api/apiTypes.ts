@@ -155,6 +155,15 @@ export interface AtlasApi {
     /** Closes the asset manager where it is open. */
     readonly close: () => void;
   };
+  readonly playerView: {
+    /**
+     * Shows a picture to the players as Atlas's "Display on player view" shows an image of the vault: in the player
+     * window and at an online table, as a handout the player window's bar takes back. The picture is PNG or WebP bytes,
+     * kept in one file of Atlas's that `name` names, which the next picture replaces. Rejects bytes that are no PNG or
+     * WebP, writing nothing.
+     */
+    readonly showImage: (image: ArrayBuffer, name: string) => Promise<void>;
+  };
   readonly views: {
     /**
      * Brings an Atlas tab to the front (the active one where it is Atlas's, else Atlas's map, else a start page, opened

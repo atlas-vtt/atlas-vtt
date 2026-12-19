@@ -4,6 +4,7 @@ import { bookSummaries, removeBook, setBookProvider, upsertBook } from './apiBoo
 import { bookProvider } from '../books/bookProvider';
 import { BookStore } from '../books/BookStore';
 import { closeAssetManagers, openAssetManagerOn, type OpenAssetManager } from './apiAssetManager';
+import { showPlayerImage } from './apiPlayerView';
 import { collectionSummaries, createCollectionWithDialog, defaultCollectionId } from './apiCollections';
 import { gameSystemSummaries } from './apiGameSystems';
 import { tokenRing } from './apiTokenRing';
@@ -120,6 +121,9 @@ export function createAtlasApi(app: App, running: ApiApp, atlasVersion: string, 
     assetManager: Object.freeze({
       open: whileRunning(running, () => undefined, (_app, tab?: AssetManagerTabId) => openAssetManagerOn(hosts.openAssetManager, tab)),
       close: whileRunning(running, () => undefined, closeAssetManagers),
+    }),
+    playerView: Object.freeze({
+      showImage: awaitingWhileRunning(running, unloaded, (app, isRunning, image: ArrayBuffer, name: string) => showPlayerImage(app, isRunning, image, name)),
     }),
     views: Object.freeze({
       overlayHost: awaitingWhileRunning(running, () => Promise.resolve(null), (app, isRunning) => overlayHost(app, hosts.openStartPage, isRunning)),

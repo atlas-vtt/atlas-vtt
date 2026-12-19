@@ -1,0 +1,59 @@
+import { normalizePath, TFile, type App } from 'obsidian';
+import { headerOf } from '../imageProcessing/imageDimensions';
+import { GLOBAL_ASSETS_DIR } from '../services/assetPaths';
+import { ImageDisplayService } from '../services/ImageDisplayService';
+import { takesExtension } from '../utils/assetFormats';
+import { sha256 } from '../utils/hashing';
+import { stillRunning, type Running } from './apiRunning';
+
+/**
+ * Where a picture a plugin shows to players is kept while it is shown: one file in Atlas's assets folder. It is named
+ * by its content, so the online table's upload, its log and the players' cache, which go by the bytes, never mistake
+ * one handout for the one before; the one before is taken away, so handouts never pile up in the vault.
+ */
+export const HANDOUT_FOLDER = `${GLOBAL_ASSETS_DIR}/handouts`;
+
+/** By its tag, not `instanceof`: a buffer made in another window (a popout's) is one all the same. */
+const isArrayBuffer = (value: unknown): value is ArrayBuffer => Object.prototype.toString.call(value) === '[object ArrayBuffer]';
+
+/** The formats a handout is taken in: those the player view shows as they are. */
+const HANDOUT_FORMATS = new Set(['png', 'webp']);
+
+/** The picture's format, read from its bytes; throws, with what is wrong, for bytes that are no PNG or WebP. */
+function handoutFormat(bytes: ArrayBuffer): string {
+  const format = headerOf(new DataView(bytes))?.format;
+  if (format === undefined || !HANDOUT_FORMATS.has(format) || !takesExtension('shown-image', format)) {
+    throw new Error('Atlas playerView.showImage: the image is no PNG or WebP.');
+  }
+  return format;
+}
+
+/** The file's name: the handout's own name as far as a file name takes it, and its content's hash. */
+function handoutName(name: string, hash: string, format: string): string {
+  const readable = name.replace(/[^a-zA-Z0-9]/g, '_').slice(0, 60) || 'handout';
+  return `${readable}_${hash.slice(0, 16)}.${format}`;
+}
+
+async function folderOf(app: App, path: string): Promise<void> {
+  for (const folder of [GLOBAL_ASSETS_DIR, path]) {
+    if (!app.vault.getFolderByPath(folder)) await app.vault.createFolder(folder);
+  }
+}
+
+/**
+ * `playerView.showImage`: the picture written to the handout file and shown to players as any image of the vault is
+ * (`ImageDisplayService.displayImageOnPlayerView`, which an online table stands in front of), so it counts as a
+ * handout and the player window's bar takes it back. The handouts shown before are taken away.
+ */
+export async function showPlayerImage(app: App, running: Running, image: unknown, name: unknown): Promise<void> {
+  if (!isArrayBuffer(image)) throw new Error('Atlas playerView.showImage: the image is no ArrayBuffer.');
+  const format = handoutFormat(image);
+  const display = ImageDisplayService.getInstance();
+  if (!display) throw new Error('Atlas playerView.showImage: Atlas shows no images now.');
+  const path = normalizePath(`${HANDOUT_FOLDER}/${handoutName(typeof name === 'string' ? name : '', await sha256(image), format)}`);
+  await stillRunning(running, folderOf(app, HANDOUT_FOLDER));
+  const file = app.vault.getFileByPath(path) ?? await stillRunning(running, app.vault.createBinary(path, image));
+  await display.displayImageOnPlayerView(file);
+  const before = app.vault.getFolderByPath(HANDOUT_FOLDER)?.children.filter((child): child is TFile => child instanceof TFile && child.path !== path) ?? [];
+  for (const old of before) await app.fileManager.trashFile(old);
+}
