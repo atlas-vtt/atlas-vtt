@@ -1,6 +1,7 @@
 import React, { act, useReducer } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../support/obsidianDom';
+import type { Highlight } from '../../src/read/readerTypes';
 import type { PageLayout } from '../../src/read/spreads';
 import { BitmapCanvas } from '../../src/ui/common/BitmapCanvas';
 import { PanelProvider } from '../../src/ui/panel/PanelContext';
@@ -11,7 +12,7 @@ import { usePageRender } from '../../src/ui/read/useScanRender';
 import { initialViewer, viewerReducer, type ViewerAction } from '../../src/ui/scan/book/viewerState';
 import type { PageBitmap } from '../../src/worker/protocol';
 import { panelOf } from '../support/panelStandIn';
-import { sessionStandIn } from '../support/sessionStandIn';
+import { memoryReader, sessionStandIn } from '../support/sessionStandIn';
 
 Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true);
 
@@ -102,6 +103,8 @@ export interface SpreadOptions {
   readonly bitmaps?: readonly PageBitmap[];
   /** The pages render only this long after the spread mounts, as a large book's first pages do. */
   readonly readyAfter?: number;
+  /** The book's highlights, as its reader keeps them. */
+  readonly highlights?: readonly Highlight[];
 }
 
 /** The real spread of a book of `pageCount` pages open at `page`, its renders at hand, turning with a leaf, drawn into `into`. */
@@ -118,6 +121,7 @@ export async function mountSpread(into: HTMLElement, options: SpreadOptions): Pr
       cachedPageImage: (page: number) => (late() > 0 ? null : (bitmaps[page] ?? null)),
       pageImage: (page: number) => new Promise((done) => setTimeout(() => done(bitmaps[page]), late())),
     },
+    reader: memoryReader(pageCount, options.highlights),
   });
   let send: (action: ViewerAction) => void = () => undefined;
   function Book(): React.JSX.Element {

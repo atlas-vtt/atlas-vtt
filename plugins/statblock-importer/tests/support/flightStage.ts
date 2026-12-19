@@ -6,6 +6,7 @@ import { CoverPictures } from '../../src/panels/flight/coverPictures';
 import { PanelLayer } from '../../src/panels/PanelLayer';
 import { PANEL_PREFS_KEY } from '../../src/panels/panelPrefs';
 import type { Rect } from '../../src/panels/panelGeometry';
+import type { Highlight } from '../../src/read/readerTypes';
 import { spreadShape } from '../../src/ui/read/spreadShape';
 import type { PageBitmap } from '../../src/worker/protocol';
 import { mountSpread, PAGE as READER_PAGE } from '../ui/pageTurnScene';
@@ -121,6 +122,8 @@ export interface ReaderBook {
   readonly readyAfter?: number;
   /** Its page asks for the whole view as it mounts, as a book kept over the whole view does. */
   readonly full?: boolean;
+  /** The book's highlights, as its reader keeps them. */
+  readonly highlights?: readonly Highlight[];
 }
 
 /** The stage at 1500 by 1000, its device having left its last panel floating at `rect`. */
@@ -140,7 +143,7 @@ export function stage(rect: Rect, withManager = true): Stage {
   const layer = new PanelLayer(app, { el: host, onGone: () => () => undefined, setModal: () => undefined }, { beforeShow: () => manager?.fade(), seen: () => undefined, onGone: () => undefined, pictures });
   return {
     layer, host, pictures, covers, cards: manager?.cards ?? [],
-    readerBook: (key, cover, { layout, page, bitmaps, bookOnly = false, readyAfter = 0, full = false }) => {
+    readerBook: (key, cover, { layout, page, bitmaps, bookOnly = false, readyAfter = 0, full = false, highlights = [] }) => {
       let handle: PanelHandle | null = null;
       return {
         key, label: () => key, cover: () => cover, onClose: () => undefined, handle: () => handle,
@@ -153,7 +156,7 @@ export function stage(rect: Rect, withManager = true): Stage {
           const shape = spreadShape(READER_PAGE, layout);
           if (bookOnly && shape) queueMicrotask(() => panel.setShape(shape));
           if (full) queueMicrotask(() => panel.setMode('full'));
-          const mounted = mountSpread(area, { layout, page, pageCount: bitmaps.length, bitmaps, readyAfter });
+          const mounted = mountSpread(area, { layout, page, pageCount: bitmaps.length, bitmaps, readyAfter, highlights });
           return () => void mounted.then((spread) => spread.unmount());
         },
       };

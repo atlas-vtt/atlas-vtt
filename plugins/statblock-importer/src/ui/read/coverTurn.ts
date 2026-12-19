@@ -2,6 +2,7 @@ import { cutCover, type CoverOpen } from '../../panels/flight/coverOpen';
 import type { PageTurn } from '../../read/pageTurn';
 import { viewSlots } from '../../read/spreads';
 import type { PageBitmap } from '../../worker/protocol';
+import type { MarksOf } from './leafMarks';
 import { leafPlan, type Box, type LeafPlan, type SlotGeometry } from './leafPlan';
 import { turnLeaf, type Leaf, type LeafOptions } from './leafTurn';
 import { paperOver, type PaperSheet } from './paperSheets';
@@ -67,7 +68,7 @@ function coverLeaf(layer: HTMLElement, plan: LeafPlan, { picture, from, settleMs
  * Turns `cover` open in `layer` onto the spread `scene` shows: the leaf, and plain paper over a page not drawn yet that
  * stays until it is (`paperOver`); null where the spread is not two pages at the size that fits.
  */
-export function openCover(layer: HTMLElement, scene: CoverScene & { readonly bitmapOf: (page: number) => PageBitmap | null }, cover: CoverOpen, onEnd: () => void): { readonly leaf: Leaf; readonly paper: () => void } | null {
+export function openCover(layer: HTMLElement, scene: CoverScene & { readonly bitmapOf: (page: number) => PageBitmap | null; readonly marksOf?: MarksOf }, cover: CoverOpen, onEnd: () => void): { readonly leaf: Leaf; readonly paper: () => void } | null {
   const opening = coverOpening(scene);
   if (!opening) return null;
   const { plan, left, right } = opening;
@@ -78,7 +79,7 @@ export function openCover(layer: HTMLElement, scene: CoverScene & { readonly bit
   const options = coverLeaf(layer, plan, cover, tone);
   if (!options) return null;
   const paper = paperOver(layer, sheetsOf(plan, layer), tone);
-  const leaf = turnLeaf(layer, plan, drawn, onEnd, options);
+  const leaf = turnLeaf(layer, plan, drawn, onEnd, { ...options, ...(scene.marksOf && { marksOf: scene.marksOf }) });
   // The leaf has drawn what it shows of the cover.
   options.cover?.bitmap?.close();
   return { leaf, paper };

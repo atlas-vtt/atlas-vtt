@@ -1,6 +1,8 @@
 import type { PageBitmap } from '../../worker/protocol';
 import { drawBitmap } from '../common/BitmapCanvas';
 import { leafView } from './leafDepth';
+import { marksColours, paintMarks, type MarksOf, type PageMarks } from './leafMarks';
+import type { HighlightColours } from './paintHighlights';
 import { castFrames, fadeFrames, foldFrames, shadeFrames, spineFrames, stripFrames, type Frames } from './leafFrames';
 import { leafRoom } from './leafRoom';
 import { STRIPS } from './leafShape';
@@ -35,6 +37,8 @@ export interface LeafOptions {
    * it plays from where it would be by the frame it first shows in, not from its first keyframe late.
    */
   readonly startTime?: number;
+  /** The highlights of a page the leaf shows, painted into its pictures of the page: read as the turn begins. */
+  readonly marksOf?: MarksOf;
 }
 
 /** How far either side of the spine the leaf standing over it shades the pages, as a share of a page's width. */
@@ -69,11 +73,20 @@ function place(element: HTMLElement, box: Box): void {
 
 const part = (parent: HTMLElement, cls: string): HTMLDivElement => parent.createDiv({ cls });
 
-/** A page's picture, or plain paper of `tone`. */
-function picture(parent: HTMLElement, bitmap: PageBitmap | null, tone: string): void {
+/** A page's marks as its pictures paint them; their colours are read once, where the first is painted. */
+interface Marks {
+  readonly of: PageMarks;
+  readonly colours: () => HighlightColours;
+}
+
+/** A page's picture with its `marks`, or plain paper of `tone`. */
+function picture(parent: HTMLElement, bitmap: PageBitmap | null, tone: string, marks: Marks | null): void {
   if (bitmap) {
     const canvas = parent.createEl('canvas', { cls: 'asi-page-turn__picture' });
-    if (drawBitmap(canvas, bitmap)) return;
+    if (drawBitmap(canvas, bitmap)) {
+      if (marks) paintMarks(canvas, marks.of, marks.colours(), 0, bitmap.width / marks.of.width);
+      return;
+    }
     canvas.remove();
   }
   part(parent, 'asi-page-turn__paper').style.backgroundColor = tone;
@@ -86,7 +99,7 @@ const SEAM = 1.5;
  * The part of `face` a strip carries, from `x0` to `x1` from the hinge: the face seen at 180 is turned over in place,
  * so it carries its page's columns the other way round.
  */
-function stripFace(parent: HTMLElement, face: LeafFace, at: 0 | 180, x0: number, x1: number, bitmap: PageBitmap | null, tone: string): HTMLDivElement | null {
+function stripFace(parent: HTMLElement, face: LeafFace, at: 0 | 180, x0: number, x1: number, bitmap: PageBitmap | null, tone: string, marks: Marks | null): HTMLDivElement | null {
   const { box } = face;
   const far = box.left + box.width;
   const [from, to] = at === 0 ? [x0 - box.left, x1 - box.left] : [far - x1, far - x0];
@@ -105,6 +118,7 @@ function stripFace(parent: HTMLElement, face: LeafFace, at: 0 | 180, x0: number,
     canvas.width = Math.max(1, Math.round((high - low) * scale));
     canvas.height = bitmap.height;
     canvas.getContext('2d', { alpha: false })?.drawImage(bitmap.bitmap, low * scale, 0, (high - low) * scale, bitmap.height, 0, 0, canvas.width, canvas.height);
+    if (marks) paintMarks(canvas, marks.of, marks.colours(), low * scale, bitmap.width / marks.of.width);
   } else {
     part(element, 'asi-page-turn__paper').style.backgroundColor = tone;
   }
@@ -129,6 +143,11 @@ export function turnLeaf(host: HTMLElement, plan: LeafPlan, bitmaps: ReadonlyMap
   // Reading the paper's colour waits for the GPU: only a leaf with a blank face needs it.
   const toned = faces.some(([at, face]) => !pictureOf(face, at)) ? faces.map(([, face]) => bitmapOf(face.page)).find(Boolean) : null;
   const tone = options.paper ?? (toned ? paperTone(toned) : '');
+  let colours: HighlightColours | null = null;
+  const marksOn = (page: number | null): Marks | null => {
+    const of = page === null ? null : (options.marksOf?.(page) ?? null);
+    return of && { of, colours: () => (colours ??= marksColours(host)) };
+  };
   // The one read of layout a turn makes: how much room its leaf has to rise in.
   const view = leafView(leafRoom(host, leafPages(plan)), plan);
   // Built detached so drawing every strip's canvas never forces a synchronous style or layout pass on the live tree.
@@ -142,7 +161,7 @@ export function turnLeaf(host: HTMLElement, plan: LeafPlan, bitmaps: ReadonlyMap
     // Its side of the spine, where it takes its gutter and casts no shadow (`_spine.scss`).
     if (plan.hides) under.dataset.side = plan.hides;
     place(under, plan.under.box);
-    picture(under, bitmapOf(plan.under.page), tone);
+    picture(under, bitmapOf(plan.under.page), tone, marksOn(plan.under.page));
   }
   for (const [face, box] of [[0, plan.shadowAt0], [180, plan.shadowAt180]] as const) {
     if (!box) continue;
@@ -170,6 +189,7 @@ export function turnLeaf(host: HTMLElement, plan: LeafPlan, bitmaps: ReadonlyMap
   leaf.style.left = `${plan.hinge}px`;
   // Each strip hangs on the one before it, so turning one turns every strip past it.
   const width = leafReach(plan) / STRIPS;
+  const faceMarks = { 0: marksOn(plan.faceAt0.page), 180: marksOn(plan.faceAt180?.page ?? null) };
   let parent: HTMLElement = leaf;
   let firstIndex = -1;
   for (let strip = 0; strip < STRIPS; strip++) {
@@ -180,7 +200,7 @@ export function turnLeaf(host: HTMLElement, plan: LeafPlan, bitmaps: ReadonlyMap
     element.style.height = `${plan.height}px`;
     const x0 = plan.side === 1 ? strip * width : -(strip + 1) * width;
     for (const [at, face] of faces) {
-      const carried = stripFace(element, face, at, x0, x0 + width, pictureOf(face, at), tone);
+      const carried = stripFace(element, face, at, x0, x0 + width, pictureOf(face, at), tone, faceMarks[at]);
       if (!carried) continue;
       if (strip === 0) {
         carried.dataset.hinge = (at === 0) === (plan.side === 1) ? 'left' : 'right';
