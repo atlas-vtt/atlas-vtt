@@ -79,6 +79,7 @@ export function ReaderView({ inbox, compact, floating, statblocks, tool = null, 
   const hosts = useReaderHosts();
   const spreadHost = useCallback((element: HTMLDivElement | null) => hosts.spread(element), [hosts]);
   const toolOn = tool !== null;
+  const endPanel = tool?.tool.endPanel === true;
   const shown = shownPages(viewer, pageCount);
   const shownKey = shown.join(',');
   const turnClock = useRef<{ key: string; at: number; fast: boolean }>({ key: shownKey, at: Number.NEGATIVE_INFINITY, fast: false });
@@ -94,10 +95,10 @@ export function ReaderView({ inbox, compact, floating, statblocks, tool = null, 
     if (compact) setSide(false);
   }, [compact, setSide]);
   // A tool coming or going finds the sheet at the right closed.
-  useEffect(() => setEndOpen(false), [toolOn, setEndOpen]);
+  useEffect(() => setEndOpen(false), [endPanel, setEndOpen]);
   // A sheet over the pages, a side panel is what Escape closes first; beside the pages it is no layer, and Escape
   // goes on to whatever holds the book.
-  const sheet = compact && (side || (toolOn && endOpen));
+  const sheet = compact && (side || (endPanel && endOpen));
   useEffect(() => (sheet ? keys.useEscape(() => {
     setSide(false);
     setEndOpen(false);
@@ -163,7 +164,7 @@ export function ReaderView({ inbox, compact, floating, statblocks, tool = null, 
     <TooltipProvider delayDuration={300}>
       <ReaderProvider value={value}>
         <ToolHostsProvider value={hosts}>
-          <div ref={root} className="asi-reader" data-side={side || undefined} data-end={(toolOn && !compact) || undefined} data-compact={compact || undefined}>
+          <div ref={root} className="asi-reader" data-side={side || undefined} data-end={(endPanel && !compact) || undefined} data-compact={compact || undefined}>
             <ReaderBar
               statblocks={statblocks}
               floating={floating}

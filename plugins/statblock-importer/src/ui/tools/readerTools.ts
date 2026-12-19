@@ -4,9 +4,9 @@ import type { MessageKey } from '../../i18n';
 
 /**
  * The tools of a book's reader, one table: reading is what a book opens in, and a tool is turned on and off over it, one
- * at a time. A tool works on the reader's pages (`pages`), the pointer on a page its own and its list, where it has
- * one, in the reader's panel at the right, or in a view of its own over the whole of the book (`whole`). A new tool is a row here and its view
- * (`toolViews`).
+ * at a time. A tool works on the reader's pages (`pages`), the pointer on a page its own and its list, where it has one
+ * (`endPanel`), in the reader's panel at the right, or in a view of its own over the whole of the book (`whole`). A new
+ * tool is a row here and its view (`toolViews`).
  */
 
 export type ToolId = 'tokens' | 'statblocks' | 'show';
@@ -19,6 +19,8 @@ export interface ReaderTool {
   /** As Atlas draws the kind of asset the tool makes. */
   readonly icon: LucideIcon;
   readonly place: ToolPlace;
+  /** It shows a panel of its own at the right of the pages, which take their room from it as from the side panel. */
+  readonly endPanel: boolean;
   /** Offered only where the book's statblocks are extracted. */
   readonly extracting: boolean;
   /**
@@ -31,9 +33,9 @@ export interface ReaderTool {
 }
 
 export const READER_TOOLS: readonly ReaderTool[] = [
-  { id: 'tokens', label: 'reader.tool.tokens', icon: CircleUser, place: 'pages', extracting: false, untilDrafted: 'reader.tool.tokensUnread', needs: null },
-  { id: 'statblocks', label: 'reader.tool.statblocks', icon: ScrollText, place: 'whole', extracting: true, untilDrafted: null, needs: null },
-  { id: 'show', label: 'reader.tool.show', icon: Monitor, place: 'pages', extracting: false, untilDrafted: null, needs: 'playerView' },
+  { id: 'tokens', label: 'reader.tool.tokens', icon: CircleUser, place: 'pages', endPanel: true, extracting: false, untilDrafted: 'reader.tool.tokensUnread', needs: null },
+  { id: 'statblocks', label: 'reader.tool.statblocks', icon: ScrollText, place: 'whole', endPanel: false, extracting: true, untilDrafted: null, needs: null },
+  { id: 'show', label: 'reader.tool.show', icon: Monitor, place: 'pages', endPanel: false, extracting: false, untilDrafted: null, needs: 'playerView' },
 ];
 
 /**
