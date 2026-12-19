@@ -6,9 +6,8 @@ export interface ScrollerRect {
 }
 
 /**
- * Watches a virtualizer's scroller size with `ResizeObserver.disconnect`, keeping jsdom stubs without `unobserve`
- * working. Its first size comes from the observer's first report, after the window lays the scroller out: read as it
- * mounts, it would force that layout, in a panel mounted behind a book's flight; read at once only without an observer.
+ * Reads a virtualizer's scroller size synchronously and watches it with `ResizeObserver.disconnect`,
+ * keeping jsdom stubs without `unobserve` working while avoiding redundant full-list mounts.
  */
 export function observeScrollerRect(
   fallback: ScrollerRect,
@@ -19,11 +18,9 @@ export function observeScrollerRect(
     const read = (): void => {
       cb({ width: element.clientWidth || fallback.width, height: element.clientHeight || fallback.height });
     };
+    read();
     const win = element.ownerDocument.defaultView;
-    if (!win || !('ResizeObserver' in win)) {
-      read();
-      return undefined;
-    }
+    if (!win || !('ResizeObserver' in win)) return undefined;
     const observer = new win.ResizeObserver(read);
     observer.observe(element);
     return () => observer.disconnect();
