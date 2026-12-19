@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { draftOf } from '../../src/scanJob/book/bookDraft';
 import { foldText, pageHit, statblockHits, textHits, type StatblockName } from '../../src/read/bookSearch';
+import { fileNumbers } from '../../src/read/pageNumbers';
 import { statblockNames } from '../../src/scanJob/scanJobTypes';
 import { bookPdf, statblock } from '../scanJob/scanFixtures';
 
@@ -38,20 +39,20 @@ describe('statblocks found by name', () => {
 
 describe('a page found by its number', () => {
   it('reads a number with or without "p." or "page", counted from 1, as a page of the book', () => {
-    expect(pageHit('12', 20)).toEqual({ kind: 'page', page: 11 });
-    expect(pageHit(' p. 3 ', 20)).toEqual({ kind: 'page', page: 2 });
-    expect(pageHit('P7', 20)).toEqual({ kind: 'page', page: 6 });
-    expect(pageHit('page 20', 20)).toEqual({ kind: 'page', page: 19 });
-    expect(pageHit('1', 1)).toEqual({ kind: 'page', page: 0 });
+    expect(pageHit('12', fileNumbers(20))).toEqual({ kind: 'page', page: 11 });
+    expect(pageHit(' p. 3 ', fileNumbers(20))).toEqual({ kind: 'page', page: 2 });
+    expect(pageHit('P7', fileNumbers(20))).toEqual({ kind: 'page', page: 6 });
+    expect(pageHit('page 20', fileNumbers(20))).toEqual({ kind: 'page', page: 19 });
+    expect(pageHit('1', fileNumbers(1))).toEqual({ kind: 'page', page: 0 });
   });
 
   it('offers no page beyond the book, nor for anything that is not a page number', () => {
-    expect(pageHit('21', 20)).toBeNull();
-    expect(pageHit('0', 20)).toBeNull();
-    expect(pageHit('-3', 20)).toBeNull();
-    expect(pageHit('12a', 20)).toBeNull();
-    expect(pageHit('bat 12', 20)).toBeNull();
-    expect(pageHit('', 20)).toBeNull();
+    expect(pageHit('21', fileNumbers(20))).toBeNull();
+    expect(pageHit('0', fileNumbers(20))).toBeNull();
+    expect(pageHit('-3', fileNumbers(20))).toBeNull();
+    expect(pageHit('12a', fileNumbers(20))).toBeNull();
+    expect(pageHit('bat 12', fileNumbers(20))).toBeNull();
+    expect(pageHit('', fileNumbers(20))).toBeNull();
   });
 });
 

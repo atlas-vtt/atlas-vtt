@@ -1,3 +1,4 @@
+import { usePageNumbers } from '../PageNumbersContext';
 import React from 'react';
 import { t } from '../../../i18n';
 import type { BookSearchHit, TextLineHit } from '../../../read/searchModel';
@@ -25,12 +26,13 @@ function TextLine({ hit, lead }: { hit: TextLineHit; lead: number }): React.JSX.
 }
 
 function HitContent({ hit, lead }: { hit: BookSearchHit; lead: number }): React.JSX.Element {
+  const numbers = usePageNumbers();
   if (hit.kind === 'text') return <TextLine hit={hit} lead={lead} />;
-  if (hit.kind === 'page') return <span className="asi-book-find__label">{t('book.find.goToPage', { page: hit.page + 1 })}</span>;
+  if (hit.kind === 'page') return <span className="asi-book-find__label">{t('book.find.goToPage', { page: numbers.label(hit.page) })}</span>;
   return (
     <>
       <span className="asi-book-find__label">{hit.kind === 'statblock' ? hit.name : hit.title}</span>
-      <span className="asi-book-find__page">{t('book.find.page', { page: hit.page + 1 })}</span>
+      <span className="asi-book-find__page">{t('book.find.page', { page: numbers.label(hit.page) })}</span>
     </>
   );
 }
@@ -53,6 +55,7 @@ export interface FindRowProps {
 
 export const FindRowView = React.memo(function FindRowView({ row, listId, top, at, current, total, lead, measure, index, onPick }: FindRowProps): React.JSX.Element {
   const style = { transform: `translateY(${top}px)` };
+  const numbers = usePageNumbers();
   if (row.kind === 'section') {
     return (
       <div ref={measure} data-index={index} className="asi-book-find__row asi-book-find__section" data-key={row.key} style={style} role="presentation">
@@ -64,7 +67,7 @@ export const FindRowView = React.memo(function FindRowView({ row, listId, top, a
   if (row.kind === 'page') {
     return (
       <div ref={measure} data-index={index} className="asi-book-find__row asi-book-find__group" data-key={row.key} style={style} role="presentation">
-        <span>{t('book.pageLabel', { page: row.page + 1 })}</span>
+        <span>{t('book.pageLabel', { page: numbers.label(row.page) })}</span>
         <span className="asi-book-find__tally">{t('book.find.tally', { count: row.count })}</span>
       </div>
     );

@@ -12,6 +12,7 @@ import { useBookSession } from '../panel/PanelContext';
 import { copyLink } from './bookLinks';
 import { selectedChars } from './domSelection';
 import { FindMarks, FlashMarks, HighlightMarks, PageLinks } from './PageMarks';
+import { PageReferenceLinks } from './PageReferenceLinks';
 import { highlightAt, selectionOf } from './pageText';
 import { useHighlightPointer } from './useHighlightPointer';
 import { LEAF_MS } from './leafTurn';
@@ -185,6 +186,7 @@ export function ReaderPage({ page, width, height, scale, base, deferRenderMs = 0
       <FlashMarks pageIndex={page} page={size} />
       {showText && <TextLayer data={data} size={size} />}
       {data && <PageLinks data={data} page={size} />}
+      {data && <PageReferenceLinks data={data} pageIndex={page} page={size} />}
       {data && focus.kind === 'selection' && focus.selection.page === page && <SelectionPopover selection={focus.selection} data={data} page={size} />}
       {data && open && <HighlightPopover highlight={open} data={data} page={size} />}
       {toolHost && <div ref={toolHost} className="asi-reader-tool" />}

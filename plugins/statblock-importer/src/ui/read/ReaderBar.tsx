@@ -11,6 +11,7 @@ import { usePages } from './PagesContext';
 import { copyLink, dragLink } from './bookLinks';
 import { useReader } from './ReaderContext';
 import { useBarHost } from '../tools/toolHosts';
+import { WayBackButton } from './WayBackButton';
 
 /** Copies a link to the page in view, or drags it out: into a note, or onto Atlas's map as a pin. */
 function PageLinkButton(): React.JSX.Element {
@@ -27,7 +28,7 @@ function PageLinkButton(): React.JSX.Element {
 }
 
 /**
- * The reader's bar: the side panel, the way through the pages, the search, the bookmark, the page's link and the view,
+ * The reader's bar: the side panel, the way through the pages and back after a jump, the search, the bookmark, the page's link and the view,
  * with Zen mode's switch in a floating panel, then at its end what the tool that is on keeps there
  * (`toolHosts`' bar: in a compact reader, the button of its panel at the right and its Import).
  */
@@ -39,7 +40,9 @@ export function ReaderBar({ statblocks, floating, toolOn = false, side, onSide, 
       <LabelTooltip label={label}>
         <Button type="button" variant="ghost" size="icon" aria-label={label} aria-expanded={side} onClick={onSide}><PanelLeft aria-hidden /></Button>
       </LabelTooltip>
-      <PageSteps />
+      <PageSteps>
+        <WayBackButton />
+      </PageSteps>
       <BookFind statblocks={statblocks} onMark={onMark} />
       <BookmarkToggle onMarked={onBookmarked} />
       <PageLinkButton />

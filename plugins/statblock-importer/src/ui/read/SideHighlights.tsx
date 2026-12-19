@@ -1,3 +1,4 @@
+import { usePageNumbers } from './PageNumbersContext';
 import React, { useMemo, useState } from 'react';
 import { Pencil, StickyNote } from 'lucide-react';
 import { useStore } from 'zustand';
@@ -81,6 +82,7 @@ function HighlightRow({ highlight, words, naming, link, onPrepare, onGo, onName,
 export function SideHighlights({ words, go }: { words: readonly string[]; go: (place: PagePlace) => void }): React.JSX.Element {
   const job = useBookSession();
   const { link } = useReader();
+  const numbers = usePageNumbers();
   const highlights = useStore(job.reader.store, (record) => record.highlights);
   const [links, setLinks] = useState<ReadonlyMap<string, string | null>>(new Map());
   const [naming, setNaming] = useState<string | null>(null);
@@ -99,7 +101,7 @@ export function SideHighlights({ words, go }: { words: readonly string[]; go: (p
     <ul className="asi-reader-side__list">
       {sorted.map((highlight, index) => (
         <li key={highlight.id}>
-          {(index === 0 || sorted[index - 1]?.page !== highlight.page) && <p className="asi-reader-side__heading">{t('book.find.page', { page: highlight.page + 1 })}</p>}
+          {(index === 0 || sorted[index - 1]?.page !== highlight.page) && <p className="asi-reader-side__heading">{t('book.find.page', { page: numbers.label(highlight.page) })}</p>}
           <HighlightRow
             highlight={highlight}
             words={words}

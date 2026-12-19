@@ -3,6 +3,8 @@
  * all matched without regard to case or accents. Pure.
  */
 
+import type { PageNumbers } from './pageNumbers';
+
 /** A statblock as Read finds and lists it: in the book's order, and only where it has a name. */
 export interface StatblockName {
   readonly id: string;
@@ -147,12 +149,10 @@ export function statblockHits(statblocks: readonly StatblockName[], query: strin
   return ranked.sort((a, b) => a.rank - b.rank || a.order - b.order).slice(0, MAX_STATBLOCK_HITS).map((each) => each.hit);
 }
 
-/** The page a query names by its number ("12", "p. 12", "page 12"), zero-based, where the book has it. */
-export function pageHit(query: string, pageCount: number): PageHit | null {
-  const number = /^(?:p\.?|page)?\s*(\d{1,6})$/i.exec(query.trim())?.[1];
-  if (number === undefined) return null;
-  const page = Number(number);
-  return page >= 1 && page <= pageCount ? { kind: 'page', page: page - 1 } : null;
+/** The page a query names by its number ("12", "p. 12", "page 12", or "#12" for the file's count), zero-based, as `numbers` reads it. */
+export function pageHit(query: string, numbers: Pick<PageNumbers, 'pageOf'>): PageHit | null {
+  const page = numbers.pageOf(query);
+  return page === null ? null : { kind: 'page', page };
 }
 
 function originOf(text: FoldedText, index: number): number {

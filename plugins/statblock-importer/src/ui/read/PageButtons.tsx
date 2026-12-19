@@ -9,15 +9,20 @@ import { usePages } from './PagesContext';
 import { MAX_ZOOM, MIN_ZOOM, ZOOM_STEP } from './spreadZoom';
 import { shownPages } from './pageView';
 import { PageField } from './PageField';
+import { usePageNumbers } from './PageNumbersContext';
+import type { PageNumbers } from '../../read/pageNumbers';
 import { useTwoPagesShortfall } from './useTwoPagesShortfall';
 
 /** The page buttons both of a book's bars have: the way through the pages, one page or two, and the zoom. */
 
-function pagesText(pages: readonly number[], total: number): string {
+/** Where the viewer is by the file's count ("Pages 4–5 of 12"), and by the numbers the pages print where they print them ("Pages 112–113"). */
+function pagesText(pages: readonly number[], total: number, numbers: PageNumbers): { readonly text: string; readonly file: string | null } {
   const first = pages[0];
   const last = pages.at(-1);
-  if (first === undefined || last === undefined) return '';
-  return first === last ? t('book.page', { page: first + 1, total }) : t('book.pages', { first: first + 1, last: last + 1, total });
+  if (first === undefined || last === undefined) return { text: '', file: null };
+  if (!pages.every((page) => numbers.printed(page))) return { text: first === last ? t('book.page', { page: first + 1, total }) : t('book.pages', { first: first + 1, last: last + 1, total }), file: null };
+  const file = first === last ? t('book.filePage', { page: first + 1, total }) : t('book.filePages', { first: first + 1, last: last + 1, total });
+  return { text: first === last ? t('book.pageLabel', { page: numbers.label(first) }) : t('book.printedPages', { first: numbers.label(first), last: numbers.label(last) }), file };
 }
 
 /** The previous and next pages or spreads, and where the viewer is; `children` stand after them. */
@@ -26,13 +31,15 @@ export function PageSteps({ children }: { children?: React.ReactNode }): React.J
   const pageCount = usePageCount();
   const count = viewCount(pageCount, viewer.layout);
   const view = viewOf(viewer.page, viewer.layout);
+  const numbers = usePageNumbers();
+  const where = pagesText(shownPages(viewer, pageCount), pageCount, numbers);
   const step = viewer.layout === 'single' ? { previous: t('book.previousPage'), next: t('book.nextPage') } : { previous: t('book.previous'), next: t('book.next') };
   return (
     <div className="asi-book-bar__pages">
       <LabelTooltip label={step.previous}>
         <Button type="button" variant="ghost" size="icon" aria-label={step.previous} disabled={view <= 0} onClick={() => dispatch({ type: 'step', step: -1, pageCount })}><ChevronLeft aria-hidden /></Button>
       </LabelTooltip>
-      <PageField text={pagesText(shownPages(viewer, pageCount), pageCount)} />
+      <PageField text={where.text} file={where.file} />
       <LabelTooltip label={step.next}>
         <Button type="button" variant="ghost" size="icon" aria-label={step.next} disabled={view >= count - 1} onClick={() => dispatch({ type: 'step', step: 1, pageCount })}><ChevronRight aria-hidden /></Button>
       </LabelTooltip>

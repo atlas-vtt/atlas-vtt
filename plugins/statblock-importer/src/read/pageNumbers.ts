@@ -10,13 +10,13 @@ export type NumberingSource = 'labels' | 'printed' | 'file';
 export interface PageNumbers {
   readonly source: NumberingSource;
   /** The page's number as the reader shows it: the printed one where the page has one, else its count in the file. */
-  label(page: number): string;
+  readonly label: (page: number) => string;
   /** Whether the page has a printed number of its own. */
-  printed(page: number): boolean;
+  readonly printed: (page: number) => boolean;
   /** The page a typed number names: a printed number or label first, `#12` the file's twelfth page; `null` for none. */
-  pageOf(text: string): number | null;
+  readonly pageOf: (text: string) => number | null;
   /** The page printed `number` stands on; `null` where no page carries it or the numbering is not known. */
-  printedPage(number: number): number | null;
+  readonly printedPage: (number: number) => number | null;
 }
 
 /** `#12`: the file's own count, whatever the pages print. */

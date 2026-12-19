@@ -21,6 +21,8 @@ export interface Reader {
   readonly pagingFast?: boolean;
   /** The entry of the contents pressed last, while its page is shown, and the way to say one was pressed. */
   readonly contents?: ContentsPick;
+  /** The way back through the book's jumps: Back, and the page it leads to (`null` for nowhere). */
+  readonly way?: { readonly back: () => boolean; readonly backTo: number | null };
 }
 
 /** An entry of the contents pressed: the one the reader is at while its page is shown, whichever else begins there. */

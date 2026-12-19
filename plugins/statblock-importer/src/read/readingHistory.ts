@@ -28,7 +28,8 @@ export function jumped(history: ReadingHistory, from: ReadingPlace, to: number):
   if (to === from.page) return history;
   const last = history.back.at(-1);
   // A jump from the very place the last one led back to keeps it once.
-  const back = last && last.page === from.page && last.middle === null && from.middle === null ? history.back : kept([...history.back, from]);
+  const same = last !== undefined && last.page === from.page && last.middle?.x === from.middle?.x && last.middle?.y === from.middle?.y;
+  const back = same ? history.back : kept([...history.back, from]);
   return { back, forward: [] };
 }
 
