@@ -104,6 +104,19 @@ interface HeldToken {
   readonly collectionId: string;
   readonly imagePath: string;
   readonly statblockPath?: string;
+  readonly tags: readonly string[];
+}
+
+/**
+ * The tags a plugin hands, as Atlas registers them: each trimmed, an empty one left out, each once whatever its case;
+ * `undefined` where it hands none. Throws for what is no list of texts.
+ */
+function tagsOf(call: string, value: unknown): string[] | undefined {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value) || !value.every((each) => typeof each === 'string')) throw new Error(`Atlas ${call}: tags is no list of texts.`);
+  const kept: string[] = [];
+  for (const tag of value.map((each: string) => each.trim())) if (tag && !kept.some((each) => each.toLowerCase() === tag.toLowerCase())) kept.push(tag);
+  return kept;
 }
 
 /** The format of an image Atlas reads by its header (`headerOf`): PNG, JPEG, WebP, GIF or BMP; `null` for any other bytes. */
@@ -151,11 +164,15 @@ function formatOf(call: string, image: unknown): string {
  * picture elsewhere gets a new file. Writes wait for each other, as under Atlas's index lock. `made` gets what `create`
  * and `update` of a token that is there were handed.
  */
-export function standInTokens(library: StandInLibrary, made: unknown[], running: () => boolean = () => true): Omit<AtlasApi['libraryTokens'], 'ring'> {
+/**
+ * Atlas's library tokens: `t1` and `t2` in `c1` to begin with. One older than tags (`tags` false) lists none, reads none
+ * from `create`, and takes a change of nothing but tags for a change of nothing, as Atlas read only the fields it knew.
+ */
+export function standInTokens(library: StandInLibrary, made: unknown[], running: () => boolean = () => true, tags = true): Omit<AtlasApi['libraryTokens'], 'ring'> {
   const tokens = new Map<string, HeldToken>([
-    ['t1', { id: 't1', name: 'Aboleth', collectionId: 'c1', imagePath: `${ASSETS}/Aboleth_1765900000000_k3j7d1.png`, statblockPath: 'Bestiary/Aboleth.md' }],
+    ['t1', { id: 't1', name: 'Aboleth', collectionId: 'c1', imagePath: `${ASSETS}/Aboleth_1765900000000_k3j7d1.png`, statblockPath: 'Bestiary/Aboleth.md', tags: [] }],
     // Art outside Atlas's assets folder: the user's own picture, which Atlas never writes over.
-    ['t2', { id: 't2', name: 'Bat', collectionId: 'c1', imagePath: 'Pictures/Bat.png' }],
+    ['t2', { id: 't2', name: 'Bat', collectionId: 'c1', imagePath: 'Pictures/Bat.png', tags: [] }],
   ]);
   // A call under way when Atlas unloads stops at its next await, rejecting as an unloaded Atlas does.
   const read = async (): Promise<void> => {
@@ -179,7 +196,7 @@ export function standInTokens(library: StandInLibrary, made: unknown[], running:
       const id = nonEmpty(collectionId);
       if (!id) throw new Error('Atlas libraryTokens.list: collectionId names no collection.');
       await requireCollection('libraryTokens.list', id);
-      return Object.freeze([...tokens.values()].filter((token) => token.collectionId === id).map(({ collectionId: _in, ...token }) => Object.freeze(token)));
+      return Object.freeze([...tokens.values()].filter((token) => token.collectionId === id).map(({ collectionId: _in, tags: listed, ...token }) => Object.freeze(tags ? { ...token, tags: Object.freeze([...listed]) } : token)));
     },
     create: async (value) => {
       if (typeof value !== 'object' || value === null) throw new Error('Atlas libraryTokens.create: the token is no object.');
@@ -190,11 +207,12 @@ export function standInTokens(library: StandInLibrary, made: unknown[], running:
       if (!name) throw new Error('Atlas libraryTokens.create: the token has no name.');
       const format = formatOf('libraryTokens.create', input.image);
       const statblockPath = input.statblockPath === undefined ? undefined : statblockPathOf('libraryTokens.create', input.statblockPath);
+      const given = tags ? tagsOf('libraryTokens.create', input.tags) : undefined;
       return exclusive(async () => {
         await requireCollection('libraryTokens.create', collectionId);
         made.push(value);
         const id = `made${made.length}`;
-        const token: HeldToken = { id, name, collectionId, imagePath: storedName(name, format), ...(statblockPath !== undefined && { statblockPath }) };
+        const token: HeldToken = { id, name, collectionId, imagePath: storedName(name, format), ...(statblockPath !== undefined && { statblockPath }), tags: given ?? [] };
         tokens.set(id, token);
         return summary(token);
       });
@@ -207,7 +225,8 @@ export function standInTokens(library: StandInLibrary, made: unknown[], running:
       if (name === null) throw new Error('Atlas libraryTokens.update: name is empty.');
       const statblockPath = change.statblockPath === undefined ? undefined : statblockPathOf('libraryTokens.update', change.statblockPath);
       const format = change.image === undefined ? undefined : formatOf('libraryTokens.update', change.image);
-      if (name === undefined && statblockPath === undefined && format === undefined) throw new Error('Atlas libraryTokens.update: the change names no name, image or statblockPath.');
+      const given = tags ? tagsOf('libraryTokens.update', change.tags) : undefined;
+      if (name === undefined && statblockPath === undefined && format === undefined && given === undefined) throw new Error(`Atlas libraryTokens.update: the change names no name, image${tags ? ', statblockPath or tags' : ' or statblockPath'}.`);
       return exclusive(async () => {
         await read();
         const before = tokens.get(id);
@@ -216,7 +235,7 @@ export function standInTokens(library: StandInLibrary, made: unknown[], running:
         made.push({ id, change: value });
         const stored = before.imagePath.startsWith(`${ASSETS}/`);
         const imagePath = !format ? before.imagePath : stored ? before.imagePath.replace(/\.[^./]+$/, `.${format}`) : storedName(name ?? before.name, format);
-        const after: HeldToken = { ...before, imagePath, ...(name !== undefined && { name }), ...(statblockPath !== undefined && { statblockPath }) };
+        const after: HeldToken = { ...before, imagePath, ...(name !== undefined && { name }), ...(statblockPath !== undefined && { statblockPath }), ...(given !== undefined && { tags: given }) };
         tokens.set(id, after);
         return summary(after);
       });

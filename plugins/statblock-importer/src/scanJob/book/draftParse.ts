@@ -93,7 +93,7 @@ function libraryTokenOf(value: unknown): LibraryToken | null {
   const { kind, id } = value.of;
   const made = tokenMadeOf(value.made);
   if ((kind !== 'art' && kind !== 'token') || !isString(id) || !made) return null;
-  return { of: { kind, id }, tokenId: value.tokenId, imagePath: value.imagePath, made, ...(value.linked === true ? { linked: true } : {}), ...(value.chosen === true ? { chosen: true } : {}) };
+  return { of: { kind, id }, tokenId: value.tokenId, imagePath: value.imagePath, made, ...(value.linked === true ? { linked: true } : {}), ...(value.chosen === true ? { chosen: true } : {}), ...(value.tagged === true ? { tagged: true } : {}) };
 }
 
 function pendingTokenOf(value: unknown): PendingToken | null {

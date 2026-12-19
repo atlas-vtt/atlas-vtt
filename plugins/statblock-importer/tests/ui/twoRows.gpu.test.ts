@@ -42,10 +42,18 @@ function rows(opened: ToolBook): { header: number; bar: number; gap: number; tal
     return middles.size;
   };
   const buttons = [...header.querySelectorAll('button'), ...bar.querySelectorAll('button')].filter((each) => each.getBoundingClientRect().width > 0 && !each.disabled && !each.closest('[data-hidden]'));
-  // A button cut by its row's end, or not taking a press where it is drawn.
+  // A button cut by its row's end or the panel's, one whose end is square where no button joins it there, or one not
+  // taking a press where it is drawn.
+  const frame = opened.host.closest('.asi-panel') ?? opened.host;
   const inside = (each: HTMLElement): boolean => {
     const row = each.closest('.asi-book-header, .asi-reader-bar');
-    return !row || box(each)[2] <= box(row)[2] - parseFloat(getComputedStyle(row).paddingRight) + 0.5;
+    const end = box(each)[2];
+    const joined = buttons.some((other) => other !== each && Math.abs(box(other)[0] - end) <= 1.5 && Math.abs(box(other)[1] - box(each)[1]) <= 1.5);
+    const style = getComputedStyle(each);
+    // Only a button with a face drawn shows its end: a plain label's has no edge to cut.
+    const face = !/rgba\(0, 0, 0, 0\)|transparent/.test(style.backgroundColor) || parseFloat(style.borderRightWidth) > 0;
+    const rounded = joined || !face || [style.borderTopRightRadius, style.borderBottomRightRadius].every((corner) => parseFloat(corner) > 0);
+    return rounded && end <= box(frame)[2] && (!row || end <= box(row)[2] - parseFloat(getComputedStyle(row).paddingRight) + 0.5);
   };
   const unreached = buttons.filter((each) => {
     const [left, top, right, bottom] = box(each);

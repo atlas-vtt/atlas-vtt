@@ -53,21 +53,36 @@ export function artDrawer(picture: (crop: Crop) => Promise<ArrayBuffer>, vaultPi
 
 
 /**
- * The token `planned` asks for: the one `before` ties it to, changed where it lies, while Atlas still has it (`now`, where
- * the save looked); else a new one in the planned collection.
+ * The tags a token made before the book's tag was given keeps, with the book's tag: where Atlas lists the token's tags
+ * and it lacks it. `undefined`: none to hand over.
  */
-export async function ensureToken(tokens: TokenLibrary, planned: PlannedToken, tied: LibraryToken | undefined, framed: (art: TokenArt) => Promise<ArrayBuffer>, record: TokenRecord, now: LibraryNow | null): Promise<LibraryToken> {
+function withBookTag(listed: LibraryTokenSummary | undefined, tag: string | null): readonly string[] | undefined {
+  if (tag === null || !listed?.tags || listed.tags.some((each) => each.trim().toLowerCase() === tag.trim().toLowerCase())) return undefined;
+  return [...listed.tags, tag];
+}
+
+/**
+ * The token `planned` asks for: the one `before` ties it to, changed where it lies, while Atlas still has it (`now`, where
+ * the save looked); else a new one in the planned collection. A token made is tagged with the book's name (`tag`); one
+ * made before that, the first time it is saved again where Atlas lists its tags, keeps its tags and gets the book's.
+ */
+export async function ensureToken(tokens: TokenLibrary, planned: PlannedToken, tied: LibraryToken | undefined, framed: (art: TokenArt) => Promise<ArrayBuffer>, record: TokenRecord, now: LibraryNow | null, tag: string | null = null): Promise<LibraryToken> {
   const picture = (art: TokenArt): Promise<ArrayBuffer> => framed(ringed(tokens, art));
   const before = tied && (now === null || now.has(tied.tokenId)) ? tied : undefined;
   if (before) {
+    const listed = now?.get(before.tokenId);
+    const tagging = tag !== null && !before.tagged && Boolean(listed?.tags);
+    const tags = tagging ? withBookTag(listed, tag) : undefined;
     const change = await changeOf(before.made, planned, picture);
-    if (!change) return before;
-    const updated = await tokens.update(before.tokenId, change);
-    if (updated) {
-      const token: LibraryToken = { of: planned.of, tokenId: updated.id, imagePath: updated.imagePath, made: planned.made, ...(before.linked ? { linked: true } : {}) };
+    const asked = tags ? { ...change, tags } : change;
+    const kept = (made: { readonly id: string; readonly imagePath: string }): LibraryToken => {
+      const token: LibraryToken = { of: planned.of, tokenId: made.id, imagePath: made.imagePath, made: planned.made, ...(before.linked ? { linked: true } : {}), ...(before.tagged || tagging ? { tagged: true } : {}) };
       record.keep(token);
       return token;
-    }
+    };
+    if (!asked) return tagging ? kept({ id: before.tokenId, imagePath: before.imagePath }) : before;
+    const updated = await tokens.update(before.tokenId, asked);
+    if (updated) return kept(updated);
     // The user deleted the token in Atlas: a new one takes its place.
   }
   await record.pending({ of: planned.of, made: planned.made }, planned.collectionId);
@@ -76,8 +91,9 @@ export async function ensureToken(tokens: TokenLibrary, planned: PlannedToken, t
     name: planned.name,
     image: await picture(planned.art),
     ...(planned.statblockPath !== null ? { statblockPath: planned.statblockPath } : {}),
+    ...(tag !== null ? { tags: [tag] } : {}),
   });
-  const token: LibraryToken = { of: planned.of, tokenId: created.id, imagePath: created.imagePath, made: planned.made };
+  const token: LibraryToken = { of: planned.of, tokenId: created.id, imagePath: created.imagePath, made: planned.made, ...(tag !== null ? { tagged: true } : {}) };
   record.keep(token);
   return token;
 }

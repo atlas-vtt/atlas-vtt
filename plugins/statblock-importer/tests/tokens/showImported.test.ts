@@ -7,8 +7,8 @@ import { openBook } from './tokenBookRig';
 import { mountPanel } from './tokensPanel';
 
 /**
- * What an import made, shown in Atlas: the saved card offers the way to the asset manager's Tokens tab where Atlas has
- * an asset manager, and none where it has not.
+ * What an import made, shown in Atlas: the saved card offers the way to the asset manager's Tokens tab, with the tokens
+ * the import made or changed selected, where Atlas has an asset manager, and none where it has not.
  */
 
 afterEach(() => {
@@ -16,11 +16,11 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-/** A token drawn and imported with the token tool, over an Atlas with an asset manager (`withManager`); the tabs it was opened on. */
-async function imported(withManager: boolean): Promise<{ readonly opened: string[]; readonly show: () => HTMLButtonElement | null }> {
+/** A token drawn and imported with the token tool, over an Atlas with an asset manager (`withManager`); the tabs it was opened on, with the tokens asked for. */
+async function imported(withManager: boolean): Promise<{ readonly opened: string[]; readonly show: () => HTMLButtonElement | null; readonly again: () => Promise<void> }> {
   const opened: string[] = [];
   const vault = memoryApp();
-  const assetManager = withManager ? { openBooks: () => opened.push('books'), openTokens: () => opened.push('tokens'), close: () => undefined } : null;
+  const assetManager = withManager ? { openBooks: () => opened.push('books'), openTokens: (ids?: readonly string[]) => opened.push(`tokens ${ids?.join(',') ?? ''}`), close: () => undefined } : null;
   const library = tokenLibrary();
   const rig = { ...await openBook({ library, app: vault.app, assetManager }), library };
   const panel = mountPanel({ job: rig.job, vault });
@@ -37,14 +37,23 @@ async function imported(withManager: boolean): Promise<{ readonly opened: string
   await vi.waitFor(() => expect(rig.library.made).toHaveLength(1));
   await panel.settle();
   const show = (): HTMLButtonElement | null => [...panel.host.querySelectorAll<HTMLButtonElement>('.asi-token-side button')].find((button) => button.textContent === t('book.saved.showTokens')) ?? null;
-  return { opened, show };
+  // The token renamed and imported again, which changes it in place.
+  const again = async (): Promise<void> => {
+    const id = work.store.getState().draft?.tokens[0]?.id ?? '';
+    act(() => work.book.edit({ type: 'renameToken', id, name: 'Wight of the Barrow' }));
+    await act(async () => work.book.save());
+    await panel.settle();
+  };
+  return { opened, show, again };
 }
 
 describe('the tokens an import made', () => {
-  it('are shown on the Tokens tab of Atlas\'s asset manager from the saved card', async () => {
+  it('are shown selected on the Tokens tab of Atlas\'s asset manager from the saved card, after an import and after one that changed them', async () => {
     const book = await imported(true);
     act(() => book.show()?.click());
-    expect(book.opened).toEqual(['tokens']);
+    await book.again();
+    act(() => book.show()?.click());
+    expect(book.opened).toEqual(['tokens t1', 'tokens t1']);
   });
 
   it('have no way there where Atlas has no asset manager', async () => {

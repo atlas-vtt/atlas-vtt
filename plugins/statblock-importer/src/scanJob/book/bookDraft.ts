@@ -131,6 +131,8 @@ export interface LibraryToken {
    * name or removes it, other art lets it go, and Undo import leaves it in the library.
    */
   readonly chosen?: true;
+  /** The importer gave it the book's tag: it gives it once, so a tag the user took off in Atlas stays off. */
+  readonly tagged?: true;
 }
 
 /**

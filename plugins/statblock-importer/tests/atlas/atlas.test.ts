@@ -125,6 +125,16 @@ describe('Atlas as the importer meets it', () => {
     expect(atlasOf({ ...stand.api, assetManager: { ...stand.api.assetManager, close: undefined } })?.assetManager).toBeNull();
   });
 
+  it('opens the Tokens tab with the tokens it names selected, and an Atlas whose tab opens alone on its Tokens tab all the same', () => {
+    const stand = atlasStandIn();
+    const manager = atlasOf(stand.api)?.assetManager;
+    manager?.openTokens(['t1', 'made2']);
+    manager?.openTokens([]);
+    const older = atlasStandIn({ show: false });
+    atlasOf(older.api)?.assetManager?.openTokens(['t1']);
+    expect([stand.opened, stand.shows, older.opened]).toEqual([['tokens', 'tokens'], [{ ids: ['t1', 'made2'] }, undefined], ['tokens']]);
+  });
+
   it('gives the layer over an Atlas view with its going and its modal switch, and none where Atlas answers no element or has no views', async () => {
     const el = { nodeType: 1, appendChild: () => undefined };
     const gone: (() => void)[] = [];
@@ -168,11 +178,23 @@ describe('Atlas as the importer meets it', () => {
     await expect(library?.tokens?.newCollection()).resolves.toEqual({ id: 'c2', name: 'Deep dwellers', systemId: null, roles: GENERIC_ROLES });
   });
 
+  it('hands Atlas a token\'s tags and lists them, and reads an Atlas older than tags as one that lists none and makes the token without them', async () => {
+    const image = PNG_HEADER.buffer;
+    const tagging = atlasOf(atlasStandIn().api)?.tokens;
+    const made = await tagging?.create({ collectionId: 'c1', name: 'Wight', image, tags: [' Deep Dwellers ', 'deep dwellers', ''] });
+    await tagging?.update(made?.id ?? '', { tags: ['Deep Dwellers', 'Undead'] });
+    const older = atlasOf(atlasStandIn({ tags: false }).api)?.tokens;
+    const olderMade = await older?.create({ collectionId: 'c1', name: 'Wight', image, tags: ['Deep Dwellers'] });
+    const listed = async (tokens: typeof older, id: string | undefined): Promise<unknown> => (await tokens?.list('c1'))?.find((token) => token.id === id)?.tags;
+    expect([await listed(tagging, made?.id), await listed(older, olderMade?.id)]).toEqual([['Deep Dwellers', 'Undead'], null]);
+    await expect(older?.update(olderMade?.id ?? '', { tags: ['Undead'] })).rejects.toThrow('names no name');
+  });
+
   it('lists a collection\'s tokens through Atlas, the whole ones, and passes on a collection Atlas lacks', async () => {
     const library = atlasOf(atlasApi());
     await expect(library?.tokens?.list('c1')).resolves.toEqual([
-      { id: 't1', name: 'Aboleth', imagePath: 'atlas-vtt/assets/Aboleth_1765900000000_k3j7d1.png', statblockPath: 'Bestiary/Aboleth.md' },
-      { id: 't2', name: 'Bat', imagePath: 'Pictures/Bat.png', statblockPath: null },
+      { id: 't1', name: 'Aboleth', imagePath: 'atlas-vtt/assets/Aboleth_1765900000000_k3j7d1.png', statblockPath: 'Bestiary/Aboleth.md', tags: [] },
+      { id: 't2', name: 'Bat', imagePath: 'Pictures/Bat.png', statblockPath: null, tags: [] },
     ]);
     await expect(library?.tokens?.list('c9')).rejects.toThrow('no collection');
     const api = atlasApi();

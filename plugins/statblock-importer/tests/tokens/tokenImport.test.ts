@@ -50,7 +50,7 @@ describe('a token imported in a build that extracts no statblocks', () => {
     const off = await importAndUndo(rig.job.open());
 
     expect(callsOf(rig.library, listedOff)).toEqual(callsOf(extracting, listedOn));
-    expect(rig.library.made).toEqual([{ collectionId: 'c1', name: 'Gnoll', image: 'square' }]);
+    expect(rig.library.made).toEqual([{ collectionId: 'c1', name: 'Gnoll', image: 'square', tags: ['Deep Dwellers'] }]);
     expect(rig.library.removed).toEqual([['t1']]);
     expect(off).toEqual(on);
     await rig.sessions.dispose();

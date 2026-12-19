@@ -54,6 +54,9 @@ export interface BookSummary {
 
 export type AssetManagerTabId = 'scenes' | 'maps' | 'encounters' | 'tokens' | 'party' | 'books';
 
+/** What `assetManager.open` shows as the manager opens: library assets selected by id, or a search. */
+export interface AssetManagerShow { readonly ids?: readonly string[]; readonly search?: string }
+
 export interface ViewOverlayHost {
   readonly el: HTMLElement;
   readonly onGone: (listener: () => void) => Remove;
@@ -96,7 +99,7 @@ export interface AtlasApi {
     readonly list: () => Promise<readonly BookSummary[]>;
   };
   readonly assetManager: {
-    readonly open: (tab?: AssetManagerTabId) => void;
+    readonly open: (tab?: AssetManagerTabId, show?: AssetManagerShow) => void;
     readonly close: () => void;
   };
   readonly views: { readonly overlayHost: () => Promise<ViewOverlayHost | null> };
@@ -133,6 +136,8 @@ export interface AtlasStandIn {
   readonly shown: ShownImage[];
   /** Every `assetManager.open`, with the tab asked for. */
   readonly opened: (AssetManagerTabId | undefined)[];
+  /** What each `assetManager.open` was asked to show, in the same order; `undefined` for nothing, or an Atlas that reads none. */
+  readonly shows: (AssetManagerShow | undefined)[];
   /** How often `assetManager.close` was called. */
   readonly closes: { count: number };
   /** What `libraryTokens.create` and `update` were handed. */
@@ -194,20 +199,25 @@ export interface StandInOptions {
   readonly audience?: boolean;
   /** An Atlas whose player view tells and takes back the handout shown (`true`, the default), or one before that. */
   readonly handout?: boolean;
+  /** An Atlas whose library tokens take tags (`true`, the default), or one before them. */
+  readonly tags?: boolean;
+  /** An Atlas whose `assetManager.open` shows assets it is handed (`true`, the default), or one that opens a tab alone. */
+  readonly show?: boolean;
 }
 
 /** Atlas's API 0.3 with the library a test of the importer's seam reads; `overlayHost` needs a DOM. */
-export function atlasStandIn({ disk = atlasDisk(), turn = later, viewTurn, playerView = true, audience = true, handout = true }: StandInOptions = {}): AtlasStandIn {
+export function atlasStandIn({ disk = atlasDisk(), turn = later, viewTurn, playerView = true, audience = true, handout = true, tags = true, show = true }: StandInOptions = {}): AtlasStandIn {
   const handouts = standInHandout();
   const shown: ShownImage[] = [];
   const opened: (AssetManagerTabId | undefined)[] = [];
+  const shows: (AssetManagerShow | undefined)[] = [];
   const closes = { count: 0 };
   const made: unknown[] = [];
   const library = standInLibrary(disk.collections);
   let running = true;
   const books = standInBooks(library, () => running, disk.books, turn);
   const views = standInViews(() => running, viewTurn);
-  const tokens = standInTokens(library, made, () => running);
+  const tokens = standInTokens(library, made, () => running, tags);
   /** `call` while Atlas runs, what `gone` answers once it unloaded (Atlas's `whileRunning`). */
   const whileRunning = <A extends unknown[], R>(gone: () => R, call: (...args: A) => R) => (...args: A): R => (running ? call(...args) : gone());
   // Each dialog makes a collection of its own, named apart from those there, as Atlas's folder names are.
@@ -246,7 +256,7 @@ export function atlasStandIn({ disk = atlasDisk(), turn = later, viewTurn, playe
     books: Object.freeze(books.api),
     assetManager: Object.freeze({
       // Without a book provider the asset manager has no Books tab, and opens where it was left, as for an id it has no tab of.
-      open: whileRunning(() => undefined, (tab?: AssetManagerTabId) => void opened.push(!TABS.includes(tab as AssetManagerTabId) || (tab === 'books' && !books.books.provider()) ? undefined : tab)),
+      open: whileRunning(() => undefined, (tab?: AssetManagerTabId, asked?: AssetManagerShow) => void (opened.push(!TABS.includes(tab as AssetManagerTabId) || (tab === 'books' && !books.books.provider()) ? undefined : tab), shows.push(show ? asked : undefined))),
       close: whileRunning(() => undefined, () => void closes.count++),
     }),
     views: Object.freeze(views.api),
@@ -269,6 +279,7 @@ export function atlasStandIn({ disk = atlasDisk(), turn = later, viewTurn, playe
     shown,
     handout: handouts,
     opened,
+    shows,
     closes,
     made,
     library,

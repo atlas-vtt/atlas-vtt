@@ -1,4 +1,5 @@
 import type { StoreApi } from 'zustand/vanilla';
+import { bookTag } from './bookTag';
 import type { Atlas } from '../../atlas/atlas';
 import type { NoteVault } from '../noteWriter';
 import { kindTemplatesOf } from '../kindTemplates';
@@ -204,6 +205,7 @@ export class ScanBook {
         options: { pause: this.deps.pause, signal, onProgress: (done, total) => this.deps.store.setState({ saving: { kind: 'saving', done, total } }) },
         tokens: journal.tokens(tokens),
         libraryNow: now,
+        tag: tokens ? await bookTag(this.deps.atlas(), this.deps.pdf) : null,
         record: (record) => void this.kept({ type: 'recordSaved', ...record }),
         pending: (pending) => this.kept({ type: 'tokenPending', ...pending }),
       });
