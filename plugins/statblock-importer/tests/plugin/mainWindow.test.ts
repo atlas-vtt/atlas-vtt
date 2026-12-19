@@ -16,6 +16,7 @@ function playerWindowActive(): Window {
   const frame = document.body.appendChild(document.createElement('iframe'));
   const player = frame.contentWindow;
   if (!player) throw new Error('no second window');
+  player.document.body.classList.add('atlas-player-window');
   Object.assign(window, { activeWindow: player, activeDocument: player.document });
   return player;
 }
@@ -34,6 +35,13 @@ describe('with the player window active', () => {
     const player = playerWindowActive();
     showNotice('The PDF could not be added.');
     expect([Notice.shownIn, window.activeWindow === player]).toEqual([[document], true]);
+  });
+
+  it('leaves another window the GM made active, a note\'s, to Obsidian', () => {
+    const note = playerWindowActive();
+    note.document.body.classList.remove('atlas-player-window');
+    showNotice('The PDF could not be added.');
+    expect(Notice.shownIn).toEqual([note.document]);
   });
 
   it('opens every picker of the importer in the GM\'s window', () => {
