@@ -3,11 +3,16 @@ import { useTextCut } from '../common/useTextCut';
 import { Pencil, X } from 'lucide-react';
 import { t } from '../../i18n';
 import type { BookmarkEntry } from '../../read/bookmarks';
+import { MatchedText } from './MatchedText';
 import { Button, LabelTooltip } from '../common/primitives';
 import { NameField, useFocusAfterNaming, type NamingEnd } from './NameField';
 
+const NO_WORDS: readonly string[] = [];
+
 interface BookmarkRowProps {
   readonly entry: BookmarkEntry;
+  /** A search's words, set apart where its page and name show them. */
+  readonly words?: readonly string[];
   /** Its name is being typed. */
   readonly naming: boolean;
   readonly onGo: () => void;
@@ -21,7 +26,7 @@ interface BookmarkRowProps {
  * One bookmark: its page and its name, which lead to the page, or its name being typed; the ways to rename it and to
  * take it off show while the row is pointed at, and not while its name is typed.
  */
-export function BookmarkRow({ entry, naming, onGo, onName, onNamed, onRemove }: BookmarkRowProps): React.JSX.Element {
+export function BookmarkRow({ entry, words = NO_WORDS, naming, onGo, onName, onNamed, onRemove }: BookmarkRowProps): React.JSX.Element {
   const page = t('book.find.page', { page: entry.page + 1 });
   const rename = t('book.bookmarks.rename');
   const remove = t('book.bookmarks.remove');
@@ -49,9 +54,9 @@ export function BookmarkRow({ entry, naming, onGo, onName, onNamed, onRemove }: 
         </div>
       ) : (
         <LabelTooltip label={entry.name ?? page} describe shown={cut}>
-          <button ref={focus.row} type="button" className="asi-book-marks__go" onClick={onGo}>
-            <span className="asi-book-marks__page">{page}</span>
-            {entry.name !== null && <span ref={name} className="asi-book-marks__name">· {entry.name}</span>}
+          <button ref={focus.row} type="button" className="asi-book-marks__go" data-match={words.length > 0 ? '' : undefined} onClick={onGo}>
+            <span className="asi-book-marks__page"><MatchedText text={page} words={words} /></span>
+            {entry.name !== null && <span ref={name} className="asi-book-marks__name">· <MatchedText text={entry.name} words={words} /></span>}
           </button>
         </LabelTooltip>
       )}

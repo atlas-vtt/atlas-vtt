@@ -16,7 +16,8 @@ import { ReaderProvider, type PagePlace, type Reader } from './ReaderContext';
 import { focusReducer, IDLE } from './readerFocus';
 import { ReaderPage } from './ReaderPage';
 import type { NamingBookmark } from './BookmarkButtons';
-import { ReaderSide } from './ReaderSide';
+import { NO_QUERIES, ReaderSide, type SideQueries } from './ReaderSide';
+import type { SideList } from './SideSearch';
 import { ToolHostsProvider, useReaderHosts } from '../tools/toolHosts';
 import { useFocusKept } from './useFocusKept';
 import type { EndPanel, PagesTool } from '../tools/ToolsContext';
@@ -63,6 +64,9 @@ export function ReaderView({ inbox, compact, floating, statblocks, tool = null, 
   const [focus, dispatchFocus] = useReducer(focusReducer, IDLE);
   const [mark, setMark] = useState<FindMark | null>(null);
   const [side, setSideOpen] = useState(!compact);
+  // Each side list's search, kept while the view lives: the side panel closing and opening again finds it as left.
+  const [queries, setQueries] = useState<SideQueries>(NO_QUERIES);
+  const onQuery = useCallback((list: SideList, query: string): void => setQueries((before) => ({ ...before, [list]: query })), []);
   // The panel at the right, as a sheet: closed as a tool comes, so the pages are free to draw on.
   const [endOpen, setEndOpenState] = useState(false);
   const setSide = useCallback((open: boolean): void => {
@@ -178,7 +182,7 @@ export function ReaderView({ inbox, compact, floating, statblocks, tool = null, 
               }}
             />
             <div className="asi-reader__main">
-              {side && <ReaderSide statblocks={statblocks ?? NO_NAMES} naming={naming} {...(compact && { onWent: () => setSide(false) })} />}
+              {side && <ReaderSide statblocks={statblocks ?? NO_NAMES} queries={queries} onQuery={onQuery} naming={naming} {...(compact && { onWent: () => setSide(false) })} />}
               {tool?.render(end)}
               <div ref={spreadHost} className="asi-reader__spread">
                 <SpreadView roomKey={roomKey} renderPage={(slot) => <ReaderPage {...slot} />} />

@@ -1,0 +1,74 @@
+// The search of each of the reader's side lists: an icon and a field drawn on nothing, the same at rest, under the
+// pointer, pressed and focused; a press only puts the caret in it.
+@use '../kit/tokens' as *;
+@use '../kit/mixins' as *;
+
+@mixin side-search {
+  .asi-importer {
+    .asi-reader-side__search {
+      @include atlas-flex-row($spacing-xs);
+      flex: none;
+      box-sizing: border-box;
+      min-height: var(--input-height);
+      padding: 0 $spacing-s;
+      color: var(--text-muted);
+
+      > svg {
+        flex: none;
+        width: $icon-s;
+        height: $icon-s;
+      }
+    }
+
+    .asi-reader-side__search-field {
+      @include atlas-flush-input;
+
+      &::placeholder {
+        color: var(--text-muted);
+      }
+    }
+
+    // Clears the text: the icon alone, which only darkens under the pointer.
+    .asi-reader-side__search-clear {
+      &,
+      &:hover,
+      &:focus,
+      &:focus-visible,
+      &:active {
+        display: grid;
+        flex: none;
+        place-items: center;
+        width: $icon-m;
+        height: $icon-m;
+        padding: 0;
+        border: none;
+        background: none;
+        box-shadow: none;
+        outline: none;
+        color: var(--text-muted);
+        cursor: pointer;
+      }
+
+      @media (hover: hover) {
+        &:hover {
+          color: var(--text-normal);
+        }
+      }
+
+      svg {
+        width: $icon-xs;
+        height: $icon-xs;
+      }
+    }
+
+    // What a search found, set apart by weight alone.
+    .asi-side-match {
+      font-weight: $font-weight-semibold;
+    }
+
+    // An entry above a match in the outline, which only shows where the match is.
+    .asi-reader-side__tree-item[data-above] .asi-reader-side__row {
+      color: var(--text-muted);
+    }
+  }
+}

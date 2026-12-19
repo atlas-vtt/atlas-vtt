@@ -1,14 +1,17 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Bookmark, ChevronDown } from 'lucide-react';
 import { useStore } from 'zustand';
 import { t } from '../../i18n';
 import { bookmarkEntries, bookmarkInView } from '../../read/bookmarks';
 import type { StatblockName } from '../../read/bookSearch';
+import { fold, matchesAll } from '../../read/sideSearch';
 import { Button, LabelTooltip } from '../common/primitives';
 import { useBookSession, usePageCount } from '../panel/PanelContext';
 import { BookmarkRow } from './BookmarkRow';
 import { usePages } from './PagesContext';
 import { shownPages } from './pageView';
+
+const NO_WORDS: readonly string[] = [];
 
 /**
  * A bookmark whose name is to be typed now, as its maker asks the list for it. The list that takes the request says so
@@ -22,9 +25,10 @@ export interface NamingBookmark {
 /**
  * The bookmarks in page order, each with its page and its name (the user's, else its first statblock's), turning to its
  * page (`onGo` after) and with its own ways to be renamed and taken off: a list, whether it stands in Read's side panel
- * or shows under a bar's button, never a menu. `naming` opens a bookmark's name to be typed.
+ * or shows under a bar's button, never a menu. `naming` opens a bookmark's name to be typed. A search's `words` keep
+ * those they are found in by name or page.
  */
-export function BookmarkList({ statblocks, onGo, className, id, naming = null }: { statblocks: readonly StatblockName[]; onGo?: () => void; className?: string; id?: string; naming?: NamingBookmark | null }): React.JSX.Element {
+export function BookmarkList({ statblocks, onGo, className, id, naming = null, words = NO_WORDS }: { statblocks: readonly StatblockName[]; onGo?: () => void; className?: string; id?: string; naming?: NamingBookmark | null; words?: readonly string[] }): React.JSX.Element {
   const job = useBookSession();
   const { dispatch } = usePages();
   const bookmarks = useStore(job.reader.store, (record) => record.bookmarks);
@@ -39,7 +43,9 @@ export function BookmarkList({ statblocks, onGo, className, id, naming = null }:
   useEffect(() => {
     naming?.taken();
   }, [naming]);
-  const entries = bookmarkEntries(bookmarks, names, statblocks);
+  const searchable = useMemo(() => bookmarkEntries(bookmarks, names, statblocks).map((entry) => ({ entry, folded: [fold(entry.name ?? ''), fold(t('book.find.page', { page: entry.page + 1 }))] })), [bookmarks, names, statblocks]);
+  const entries = searchable.filter((each) => matchesAll(each.folded, words)).map((each) => each.entry);
+  if (searchable.length > 0 && entries.length === 0) return <p id={id} className="asi-book-marks__empty">{t('reader.side.search.none')}</p>;
   return (
     <div id={id} className={className ?? 'asi-book-marks__list'}>
       {entries.length === 0 && <p className="asi-book-marks__empty">{t('book.bookmarks.empty')}</p>}
@@ -49,6 +55,7 @@ export function BookmarkList({ statblocks, onGo, className, id, naming = null }:
             <BookmarkRow
               key={entry.page}
               entry={entry}
+              words={words}
               naming={typing === entry.page}
               onGo={() => {
                 dispatch({ type: 'goto', page: entry.page, pageCount });
