@@ -16,6 +16,8 @@ export function PageField({ text }: { text: string }): React.JSX.Element {
   const [typing, setTyping] = useState(false);
   const [value, setValue] = useState('');
   const field = useRef<HTMLInputElement>(null);
+  // The field is as wide as the label it takes the place of, however long the label's text.
+  const [width, setWidth] = useState<number | null>(null);
   const label = t('book.goToPage');
   // While a page is typed, Escape gives it up wherever the focus went in the book, and the book keeps its keys.
   useEffect(() => (typing ? keys.useEscape(() => {
@@ -31,7 +33,9 @@ export function PageField({ text }: { text: string }): React.JSX.Element {
   if (!typing) {
     return (
       <LabelTooltip label={label} describe>
-        <button type="button" className="asi-book-bar__where" aria-live="polite" onClick={() => {
+        <button type="button" className="asi-book-bar__where" aria-live="polite" onClick={(event) => {
+          const { offsetWidth } = event.currentTarget;
+          setWidth(offsetWidth > 0 ? offsetWidth : null);
           setValue(String(viewer.page + 1));
           setTyping(true);
         }}>{text}</button>
@@ -51,6 +55,7 @@ export function PageField({ text }: { text: string }): React.JSX.Element {
       className="asi-book-bar__where asi-book-bar__page-field"
       aria-label={label}
       spellCheck={false}
+      style={width === null ? undefined : { width }}
       value={value}
       onChange={(event) => setValue(event.target.value)}
       onBlur={() => setTyping(false)}

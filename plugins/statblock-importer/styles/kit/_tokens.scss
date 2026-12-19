@@ -21,6 +21,10 @@ $field-focus-ring: 0 0 0 2px color-mix(in oklch, var(--interactive-accent) 12%, 
 
 // Subtle shadow for cards and containers
 $shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.1);
+// A chosen row of a list (the active result of a search, the entry a reader is at): a neutral tint deeper than the
+// pointer's, the same under every theme, whose own chosen rows may take its accent.
+$row-chosen: color-mix(in oklch, var(--mono-100) 12%, transparent);
+
 // A segmented control's chosen option: lifted from the track by its fill, a soft shadow and a hairline in the quiet tint.
 $segmented-chosen-shadow: inset 0 0 0 $border-width-s color-mix(in oklch, var(--mono-100) $border-opacity-subtle, transparent), $shadow-sm;
 
@@ -80,6 +84,11 @@ $target-min: 24px;
 // border above and beside it, whatever the panel's size or radius.
 $close-button-size: var(--atlas-close-button-size, var(--input-height));
 $close-button-gap: $surface-inset;
+
+// A sidebar rail, as Atlas's asset manager lays out its own (`.atlas-asset-manager-sidebar-content`): its content inset
+// from the rail's edges, and the space between its sections.
+$sidebar-padding: $spacing-m;
+$sidebar-section-gap: $spacing-l;
 
 /// The layout Obsidian and its themes vary, fixed on every root of the importer as Atlas fixes it on its own:
 /// Obsidian changes corners, radii and control sizes for macOS (`body.mod-macos`) and a theme may change any of

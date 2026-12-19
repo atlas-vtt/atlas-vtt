@@ -9,8 +9,9 @@
       @include atlas-flex-row($spacing-xs);
       flex: none;
 
-      // The tool that is on, in the neutral look of a chosen option.
-      .btn[aria-pressed='true'] {
+      // The tool that is on, and the handout that is shown, in the neutral look of a chosen option.
+      .btn[aria-pressed='true'],
+      .btn[data-on] {
         background: var(--background-modifier-active-hover);
         color: var(--text-normal);
       }
@@ -21,9 +22,11 @@
       }
     }
 
-    // The bar of a narrow panel, or of a narrow box of Atlas's, keeps its controls in one row: they stand closer, and the
-    // page field, of one page there, is as wide as a page of three digits needs.
-    :is(.asi-book-shell, .asi-screen-book)[data-narrow] .asi-reader-bar {
+    // The bar of a narrow panel, of a narrow box of Atlas's, or between the side panel and a tool's panel docked at either
+    // side of the pages (`_side-dock.scss`), keeps its controls in one row: they stand closer, and the page field, of one
+    // page there, is as wide as a page of three digits needs.
+    :is(.asi-book-shell, .asi-screen-book)[data-narrow] .asi-reader-bar,
+    .asi-book-shell:has(.asi-reader[data-side][data-end]:not([data-compact])) .asi-reader-bar {
       flex-wrap: nowrap;
       gap: $spacing-xs;
 
@@ -32,10 +35,13 @@
         min-width: 0;
       }
 
-      // The one part that gives way down to the narrowest panel, cut at its end, so the bar stays one row.
+      // The one part that gives way down to the narrowest panel, cut at its end, so the bar stays one row. Its box
+      // keeps the field's height and takes no room at its sides there, which the row has none of to give.
       .asi-book-bar__where {
         flex: 0 1 auto;
         min-width: 0;
+        padding-inline: 0;
+        border-inline-width: 0;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
@@ -78,13 +84,9 @@
       z-index: 6;
     }
 
-    // Zen mode is not offered while a tool is on; its button keeps its room, but in a compact reader, whose bar's end
-    // the tool takes then.
-    .asi-reader-bar .btn[data-hidden] {
-      visibility: hidden;
-    }
-
-    .asi-reader[data-compact] .asi-reader-bar .btn[data-hidden] {
+    // Zen mode's switch stays in the bar while a tool is on, but in a compact reader, whose bar's end the tool takes
+    // then.
+    .asi-reader[data-compact] .asi-reader-bar .btn[data-tool-on] {
       display: none;
     }
 
@@ -111,15 +113,14 @@
       }
     }
 
-    // A tool's panel at the right of the pages, the side panel's like: its switch at its top, its rows nearer its edges
-    // as in a strip, its own actions at its foot.
+    // A tool's panel at the right of the pages, a rail as the side panel is: its switch at its top and its own actions
+    // at its foot inset as the rail's sections are, its rows nearer its edges as in a strip.
     .asi-reader-end {
+      @include atlas-sidebar-rail;
       @include atlas-flex-col(0);
-      box-sizing: border-box;
       min-width: 0;
       min-height: 0;
-      border-inline-start: $border-width-s solid var(--divider-color);
-      background: var(--background-primary);
+      padding: 0;
     }
 
     // Compact, it is a sheet from the right over the pages, as the side panel is from the left, and as high above them.
@@ -136,7 +137,7 @@
       @include atlas-flex-row($spacing-s);
       flex: none;
       justify-content: space-between;
-      padding: $spacing-s;
+      padding: $sidebar-padding;
     }
 
     // The narrowest panel has no room for the zoom's steps beside the token panel's button and Import: zoom stays on the
@@ -174,7 +175,7 @@
     .asi-reader-end.asi-token-side {
 
       .asi-token-tabs {
-        padding: $spacing-s $spacing-s 0;
+        padding: $sidebar-padding $sidebar-padding 0;
 
         .asi-segmented {
           width: auto;
@@ -217,19 +218,25 @@
       }
     }
 
-    // Its button stands at its foot, or inside it where the page ends below it.
+    // Its button stands centred under it; over it where the page ends too soon below, and inside its foot where the
+    // box takes the page's height (`placeOf` in `ShowLayer.tsx`, which also moves it aside to keep it on the page).
     .asi-show-area__show {
       position: absolute;
       top: calc(100% + #{$spacing-s});
-      right: 0;
+      left: 50%;
+      translate: calc(-50% + var(--asi-show-shift, 0px)) 0;
       box-shadow: $shadow-md;
       white-space: nowrap;
       cursor: pointer;
 
-      &[data-inside] {
+      &[data-place='above'] {
+        top: auto;
+        bottom: calc(100% + #{$spacing-s});
+      }
+
+      &[data-place='inside'] {
         top: auto;
         bottom: $spacing-s;
-        right: $spacing-s;
       }
 
       // Busy while Atlas takes it: as legible as before, a ring turning before its name.

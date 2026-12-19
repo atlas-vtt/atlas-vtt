@@ -140,7 +140,7 @@ describe('a plugin\'s panel over an Atlas map', () => {
     handoutShown();
     const { host } = await setUp();
     const buttons = [...document.querySelectorAll<HTMLElement>('.atlas-player-window-bar button')];
-    expect(buttons.map((button) => button.querySelector('.sr-only')?.textContent)).toContain('Take back the handout');
+    expect(buttons.map((button) => button.querySelector('.sr-only')?.textContent)).toContain('Dismiss handout');
     const panel = panelOver(host.el, document.querySelector('.atlas-player-window-bar')!.getBoundingClientRect());
     for (const button of buttons) {
       const [x, y] = centre(button);

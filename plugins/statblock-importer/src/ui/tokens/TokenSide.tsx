@@ -23,7 +23,8 @@ export function TokenSide({ tokensOnly, onOptions, onUndo }: TokenSideProps): Re
   const saved = useExtractionState((state) => state.step === 'saved');
   const label = t(viewer.tokenList === 'all' ? 'book.strip.allTokensLabel' : 'book.strip.tokensLabel');
   return (
-    <aside className="asi-reader-end asi-token-side" aria-label={label} data-saved={saved || undefined}>
+    // Docked beside the pages it runs up past the top row, and moves a floating panel as that row does.
+    <aside className="asi-reader-end asi-token-side" aria-label={label} data-saved={saved || undefined} data-atlas-panel-drag="">
       {saved ? <BookSaved tokensOnly={tokensOnly} onUndo={onUndo} /> : <TokenList />}
       <TokenFoot tokensOnly={tokensOnly} onOptions={onOptions} onUndo={onUndo} />
     </aside>

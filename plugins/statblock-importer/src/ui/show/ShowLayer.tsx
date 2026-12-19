@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { t } from '../../i18n';
 import { editBox } from '../../read/boxEdit';
 import { pointIn, rectFrom, type PagePoint } from '../../read/spreads';
@@ -10,23 +10,49 @@ import { useShowWork } from './showWork';
 
 /** A drag shorter than this many CSS pixels either way draws no box. */
 const LEAST_DRAG_PX = 8;
-/** Below a box reaching this far down its page there is no room for its button, which stands inside it. */
-const FOOT = 0.94;
+/** CSS pixels between the box and its button, and between the button and the page's edge. */
+const GAP_PX = 8;
+
+type Place = 'below' | 'above' | 'inside';
+
+/**
+ * Where the button stands by its box: centred under it, over it where the page ends too soon below, and inside its
+ * foot where the box takes the page's height; moved aside as far as keeps it on the page.
+ */
+function placeOf(button: DOMRect, box: DOMRect, page: DOMRect): { place: Place; shift: number } {
+  const room = button.height + GAP_PX * 2;
+  const place = page.bottom - box.bottom >= room ? 'below' : box.top - page.top >= room ? 'above' : 'inside';
+  const centre = box.left + box.width / 2;
+  const least = page.left + GAP_PX + button.width / 2;
+  const most = page.right - GAP_PX - button.width / 2;
+  return { place, shift: least > most ? 0 : Math.min(most, Math.max(least, centre)) - centre };
+}
 
 /** The box's button, which takes the focus as the box is drawn or let go, so Enter shows it. */
-function ShowButton({ busy, inside, onShow }: { busy: boolean; inside: boolean; onShow: () => void }): React.JSX.Element {
+function ShowButton({ busy, onShow }: { busy: boolean; onShow: () => void }): React.JSX.Element {
   const button = useRef<HTMLButtonElement>(null);
+  const [at, setAt] = useState<{ place: Place; shift: number }>({ place: 'below', shift: 0 });
   useEffect(() => {
     if (!busy) button.current?.focus({ preventScroll: true });
   }, [busy]);
+  // Measured before it is painted, each time it is drawn: the box is let go in a new place, or the page is resized.
+  useLayoutEffect(() => {
+    const own = button.current;
+    const box = own?.parentElement;
+    const page = own?.closest('.asi-show-layer');
+    if (!own || !box || !page) return;
+    const next = placeOf(own.getBoundingClientRect(), box.getBoundingClientRect(), page.getBoundingClientRect());
+    setAt((now) => (now.place === next.place && Math.abs(now.shift - next.shift) < 0.5 ? now : next));
+  });
   return (
     <Button
       ref={button}
       type="button"
-      variant="default"
+      variant="secondary"
       size="sm"
       className="asi-show-area__show"
-      data-inside={inside || undefined}
+      data-place={at.place}
+      style={{ '--asi-show-shift': `${at.shift}px` } as React.CSSProperties}
       aria-busy={busy || undefined}
       disabled={busy}
       // A press here shows the box: it starts no box and moves none.
@@ -87,7 +113,7 @@ export function ShowLayer({ page }: { page: number }): React.JSX.Element {
           onLetGo={(rect) => dispatch({ type: 'letGo', rect })}
           onCancel={() => dispatch({ type: 'drop' })}
         >
-          {!held && <ShowButton busy={state.kind === 'showing'} inside={boxed.rect[3] > size.height * FOOT} onShow={show} />}
+          {!held && <ShowButton busy={state.kind === 'showing'} onShow={show} />}
         </BoxFrame>
       )}
     </div>

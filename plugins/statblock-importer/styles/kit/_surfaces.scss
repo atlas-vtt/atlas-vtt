@@ -11,6 +11,17 @@
   box-shadow: $shadow-elevated;
 }
 
+/// A sidebar rail as Atlas's asset manager draws its own (`.atlas-asset-manager-sidebar`): tinted like an Obsidian side
+/// dock and flat, its tint alone setting it apart from what lies beside it, so no line divides them; its content stands
+/// `$sidebar-padding` inside it, its sections `$sidebar-section-gap` apart.
+@mixin atlas-sidebar-rail {
+  box-sizing: border-box;
+  padding: $sidebar-padding;
+  border: 0;
+  background-color: var(--background-secondary);
+  color: var(--text-normal);
+}
+
 /// Subtle container surface — for nested sections within elevated surfaces.
 /// Use for grouped content areas, toolbars within modals, etc.
 @mixin atlas-inset-surface {

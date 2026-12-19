@@ -34,6 +34,13 @@ $edge: 2px;
 $thin: 5px;
 $wide: 8px;
 
+// A thumb is its padding box: the band's transparent border lies around it, wider at the side away from the area's
+// edge. The corner drawn is the band's corner less the border, so a pill takes a corner of half the thumb's width
+// plus the border of each side: one radius for all four would leave the corners at the wide border nearly square.
+@function pill-radius($thumb, $border) {
+  @return $thumb * 0.5 + $border;
+}
+
 // The area. Its anchor and scroll timelines are what its overlay, a shadow part, is placed and moved by; it isolates
 // its stacking, so the overlay lies over everything in the area and under whatever lies over the area. The anchor's
 // name is the area's own (`OverlayScrollbar` sets it); a timeline's name is found from the nearest area up.
@@ -77,12 +84,11 @@ $wide: 8px;
   position: absolute;
   box-sizing: border-box;
   border: $edge solid transparent;
-  border-radius: $radius-full;
   background-color: var(--scrollbar-thumb-bg);
   background-clip: padding-box;
   pointer-events: auto;
   touch-action: none;
-  transition: border-width $transition-fast $transition-ease, background-color $transition-fast $transition-ease;
+  transition: border-width $transition-fast $transition-ease, border-radius $transition-fast $transition-ease, background-color $transition-fast $transition-ease;
 }
 
 [data-atlas-scrollbar]::part(thumb-y) {
@@ -91,6 +97,7 @@ $wide: 8px;
   width: $band;
   height: var(--atlas-scrollbar-thumb-y);
   border-left-width: $band - $edge - $thin;
+  border-radius: #{pill-radius($thin, $band - $edge - $thin)} #{pill-radius($thin, $edge)} #{pill-radius($thin, $edge)} #{pill-radius($thin, $band - $edge - $thin)} / #{pill-radius($thin, $edge)};
 }
 
 [data-atlas-scrollbar]::part(thumb-x) {
@@ -99,17 +106,20 @@ $wide: 8px;
   width: var(--atlas-scrollbar-thumb-x);
   height: $band;
   border-top-width: $band - $edge - $thin;
+  border-radius: #{pill-radius($thin, $edge)} / #{pill-radius($thin, $band - $edge - $thin)} #{pill-radius($thin, $band - $edge - $thin)} #{pill-radius($thin, $edge)} #{pill-radius($thin, $edge)};
 }
 
 [data-atlas-scrollbar]::part(thumb-y):hover,
 [data-atlas-scrollbar]::part(thumb-y dragging) {
   border-left-width: $band - $edge - $wide;
+  border-radius: #{pill-radius($wide, $band - $edge - $wide)} #{pill-radius($wide, $edge)} #{pill-radius($wide, $edge)} #{pill-radius($wide, $band - $edge - $wide)} / #{pill-radius($wide, $edge)};
   background-color: var(--scrollbar-active-thumb-bg);
 }
 
 [data-atlas-scrollbar]::part(thumb-x):hover,
 [data-atlas-scrollbar]::part(thumb-x dragging) {
   border-top-width: $band - $edge - $wide;
+  border-radius: #{pill-radius($wide, $edge)} / #{pill-radius($wide, $band - $edge - $wide)} #{pill-radius($wide, $band - $edge - $wide)} #{pill-radius($wide, $edge)} #{pill-radius($wide, $edge)};
   background-color: var(--scrollbar-active-thumb-bg);
 }
 

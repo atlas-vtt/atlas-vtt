@@ -81,6 +81,7 @@ export const FindRowView = React.memo(function FindRowView({ row, listId, top, a
       className="asi-book-find__row asi-book-find__hit"
       data-kind={row.hit.kind}
       data-key={row.key}
+      data-at={at}
       style={style}
       // The field keeps the focus, so the keys go on working in it.
       onMouseDown={(event) => event.preventDefault()}

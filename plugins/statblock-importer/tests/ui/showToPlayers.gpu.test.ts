@@ -127,6 +127,8 @@ describe('showing a piece of a page to the players', () => {
 
     // Shown, the tool is over: its button takes the handout back.
     expect([book.host.querySelector('.asi-show-area'), book.host.querySelector(`.asi-reader-tools [aria-label="${t('reader.show.takeBack')}"]`) !== null]).toEqual([null, true]);
+    // A handout is shown, so that button wears the look of a tool that is on.
+    expect(book.host.querySelector(`.asi-reader-tools [aria-label="${t('reader.show.takeBack')}"]`)?.hasAttribute('data-on')).toBe(true);
   });
 
   for (const [width, layout] of [[1100, 'spread'], [534, 'single']] as const) {
@@ -159,4 +161,43 @@ describe('showing a piece of a page to the players', () => {
       }
     });
   }
+});
+
+describe('the button of the piece to show', () => {
+  /** The button's and its box's places after a box is drawn on the fourth page. */
+  async function drawn(area: Rect): Promise<{ button: HTMLButtonElement; at: readonly number[]; frame: readonly number[]; sheet: readonly number[] }> {
+    book = await openToolBook({ mode: 'floating', width: 1100, height: 700, page: 3 });
+    await settle();
+    act(() => tool(book!).click());
+    await settle(100);
+    drag(book, 3, [area[0], area[1]], [area[2], area[3]]);
+    await settle(200);
+    const button = element<HTMLButtonElement>(book.host, '.asi-show-area__show');
+    return { button, at: box(button), frame: box(element(book.host, '.asi-show-area')), sheet: box(element(book.host, '.asi-reader-page[data-reader-page="3"] .asi-show-layer')) };
+  }
+  const centre = (of: readonly number[]): number => ((of[0] ?? 0) + (of[2] ?? 0)) / 2;
+
+  it('stands centred under its box, in the look of a plain button and not the accent', async () => {
+    const { button, at, frame } = await drawn([120, 200, 320, 360]);
+    expect(button.getAttribute('data-place')).toBe('below');
+    expect(Math.abs(centre(at) - centre(frame))).toBeLessThan(1);
+    expect(at[1]).toBeGreaterThan(frame[3] ?? Infinity);
+    expect([button.classList.contains('btn--secondary'), button.classList.contains('btn--default')]).toEqual([true, false]);
+  });
+
+  it('stands centred over its box where the page ends too soon below it', async () => {
+    const { button, at, frame } = await drawn([120, PAGE.height - 220, 320, PAGE.height - 4]);
+    expect(button.getAttribute('data-place')).toBe('above');
+    expect(Math.abs(centre(at) - centre(frame))).toBeLessThan(1);
+    expect(at[3]).toBeLessThan(frame[1] ?? -Infinity);
+  });
+
+  it('stays on the page beside a narrow box at the page\'s edge, and inside a box as tall as the page', async () => {
+    const narrow = await drawn([2, 200, 30, 360]);
+    expect(narrow.at[0]).toBeGreaterThanOrEqual((narrow.sheet[0] ?? 0) + 7);
+    await book?.unmount();
+    const tall = await drawn([120, 4, 320, PAGE.height - 4]);
+    expect(tall.button.getAttribute('data-place')).toBe('inside');
+    expect([(tall.at[1] ?? 0) > (tall.frame[1] ?? 0), (tall.at[3] ?? Infinity) < (tall.frame[3] ?? 0)]).toEqual([true, true]);
+  });
 });

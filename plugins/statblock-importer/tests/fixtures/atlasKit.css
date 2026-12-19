@@ -592,3 +592,88 @@
   transition: none!important;
   transform-origin: top right;
 }
+/* The asset manager's window, its header, body and sidebar rail, cut by selector from the stylesheet Atlas's build of
+ * 2026-12-19 holds (styles sha256 654edae2…): the side panels of a book's panel are held to its sidebar. */
+.atlas-vtt-plugin .atlas-asset-manager-container{
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr);
+  grid-template-rows: auto minmax(0,1fr);
+  width: 100%;
+  height: 100%;
+  --atlas-am-window-radius: 15.5px;
+  background: var(--background-primary);
+  border: 1.5px solid color-mix(in oklch,var(--mono-100) 18%,transparent);
+  border-radius: 15.5px;
+  box-shadow: var(--shadow-l);
+  border-radius: var(--atlas-am-window-radius);
+  overflow: hidden;
+  pointer-events: auto!important;
+  font-size: var(--font-ui-small);
+  color: var(--text-normal);
+}
+.atlas-vtt-plugin .atlas-asset-manager-container .atlas-asset-manager-sidebar{
+  grid-column: 1;
+  grid-row: 1/-1;
+}
+.atlas-vtt-plugin .atlas-asset-manager-container .atlas-asset-manager-header{
+  grid-column: 2;
+  grid-row: 1;
+}
+.atlas-vtt-plugin .atlas-asset-manager-container .atlas-asset-manager-body{
+  grid-column: 2;
+  grid-row: 2;
+  min-height: 0;
+}
+@media (max-width:768px){
+  .atlas-vtt-plugin .atlas-asset-manager-container{
+    --atlas-am-window-radius: 0px;
+  }
+}
+.atlas-vtt-plugin .atlas-asset-manager-header{
+  position: relative;
+  z-index: 2;
+  padding: 12px;
+  min-height: 0;
+}
+.atlas-vtt-plugin .atlas-asset-manager-body{
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  overflow: hidden;
+  position: relative;
+  z-index: 1;
+  min-height: 0;
+  transition: background-color .1s cubic-bezier(.4,0,.2,1);
+}
+.atlas-vtt-plugin .atlas-asset-manager-sidebar{
+  width: 240px;
+  background-color: var(--background-secondary);
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  flex-shrink: 0;
+  overflow: hidden;
+  z-index: 10;
+}
+.atlas-vtt-plugin .atlas-asset-manager-sidebar-content{
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: visible;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  position: relative;
+  z-index: 1;
+}
+.atlas-vtt-plugin .atlas-asset-manager-sidebar .atlas-section-title{
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-semibold);
+  color: var(--text-muted);
+  line-height: 1;
+}
+.atlas-vtt-plugin .atlas-asset-manager-sidebar{
+  --atlas-skeleton-surface: var(--background-secondary);
+}

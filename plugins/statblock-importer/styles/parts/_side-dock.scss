@@ -1,0 +1,60 @@
+// The side panel and a tool's panel docked beside the pages of a wide panel, as the asset manager's sidebar rail stands
+// in its window: each runs the panel's whole height, flush to its edges and rounded with its inner corners, and the two
+// bars stand in the column between them, so the tools are the first thing of the top row beside the side panel. The
+// window buttons keep their corner and stand on a tool's panel there, its list beginning under them. Not in a narrow
+// panel, where each is a sheet over the pages, nor in book only, where they lie over the pages.
+@use '../kit/tokens' as *;
+@use '../kit/mixins' as *;
+@use 'reader' as *;
+
+/// The shell whose bars and panels share one grid (`_book-float.scss`) and whose panels are docked.
+$docked: '.asi-book-shell[data-panel="floating"][data-reading]:not([data-book-only]), .asi-book-shell[data-panel="full"][data-reading]:not([data-book-only])';
+$side: '.asi-reader[data-side]:not([data-compact])';
+$end: '.asi-reader[data-end]:not([data-compact])';
+
+@mixin side-dock {
+  .asi-importer {
+    #{$docked} {
+      #{$side} .asi-reader-side {
+        grid-row: 1 / -1;
+        // Its first row and the top row's controls share their top edge, as the asset manager's do: Atlas's rail and
+        // header share their inset at the top, and so do these.
+        padding-top: $spacing-s;
+        border-top-left-radius: var(--atlas-panel-inner-radius);
+        border-bottom-left-radius: var(--atlas-panel-inner-radius);
+      }
+
+      #{$end} .asi-reader-end {
+        grid-row: 1 / -1;
+        // Under the window buttons in the panel's corner.
+        padding-top: calc(#{$close-button-size} + 2 * #{$close-button-gap});
+        border-top-right-radius: var(--atlas-panel-inner-radius);
+        border-bottom-right-radius: var(--atlas-panel-inner-radius);
+      }
+
+      &:has(#{$side}) {
+        > .asi-book-header,
+        .asi-reader-bar {
+          margin-inline-start: $side-width;
+        }
+
+        > .asi-book-header {
+          border-top-left-radius: 0;
+        }
+      }
+
+      &:has(#{$end}) {
+        > .asi-book-header,
+        .asi-reader-bar {
+          margin-inline-end: $side-width;
+        }
+
+        // The window buttons stand on the tool's panel now: the top row keeps no room for them.
+        > .asi-book-header {
+          --atlas-overlay-close-room: #{$spacing-m};
+          border-top-right-radius: 0;
+        }
+      }
+    }
+  }
+}

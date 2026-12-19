@@ -110,11 +110,15 @@ $bar-full-width: 1440px;
       }
     }
 
-    // The label is the way to type a page: a press on it gives a field in its place, as wide, so nothing moves.
+    // The label is the way to type a page: a press on it gives a field in its place. It has the field's box (its
+    // height, its edge's room, its corners), so its ground under the pointer and while pressed is as large as the
+    // field that follows, and nothing moves or changes size as one becomes the other.
     button.asi-book-bar__where {
-      height: auto;
-      padding: 0;
-      border: none;
+      box-sizing: border-box;
+      height: var(--input-height);
+      padding: 0 $spacing-s;
+      border: $border-width-s solid transparent;
+      border-radius: $radius-m;
       background: none;
       box-shadow: none;
       font-family: inherit;
@@ -122,10 +126,15 @@ $bar-full-width: 1440px;
 
       @media (hover: hover) {
         &:hover {
-          background: none;
+          background: var(--background-modifier-hover);
           box-shadow: none;
           color: var(--text-normal);
         }
+      }
+
+      &:active {
+        background: var(--background-modifier-active-hover, color-mix(in oklch, var(--background-modifier-hover), var(--text-normal) 10%));
+        color: var(--text-normal);
       }
     }
 
