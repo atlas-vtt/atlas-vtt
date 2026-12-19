@@ -27,8 +27,21 @@ function unit(from: Point, to: Point): Point {
   return [(to[0] - from[0]) / length, (to[1] - from[1]) / length];
 }
 
-/** The path, its corners and its outline in straight steps, of `points` with every corner rounded by up to `radius`. */
-export function roundedOutline(points: readonly Point[], radius: number): { readonly path: string; readonly outline: Point[]; readonly corners: Corner[] } {
+/** The square a corner's arc of `reach` lies in, between its two edges. */
+function squareAt(point: Point, before: Point, after: Point, reach: number): readonly [number, number, number, number] {
+  const back = unit(point, before);
+  const on = unit(point, after);
+  const xs = [point[0], point[0] + (back[0] + on[0]) * reach];
+  const ys = [point[1], point[1] + (back[1] + on[1]) * reach];
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+}
+
+/**
+ * The path, its corners and its outline in straight steps, of `points` with every corner rounded by up to `radius`. A
+ * corner turned in rounds into the space beyond it; where `taken` says something else stands in that square, it stays
+ * square.
+ */
+export function roundedOutline(points: readonly Point[], radius: number, taken: (square: readonly [number, number, number, number]) => boolean = () => false): { readonly path: string; readonly outline: Point[]; readonly corners: Corner[] } {
   const count = points.length;
   const corners: Corner[] = [];
   const outline: Point[] = [];
@@ -38,9 +51,9 @@ export function roundedOutline(points: readonly Point[], radius: number): { read
     const before = points[(at - 1 + count) % count] ?? point;
     const after = points[(at + 1) % count] ?? point;
     const reach = Math.min(radius, Math.hypot(point[0] - before[0], point[1] - before[1]) / 2, Math.hypot(after[0] - point[0], after[1] - point[1]) / 2);
-    const corner = reach >= LEAST_RADIUS ? reach : 0;
     // Clockwise with y downward: a turn to the right is a corner that turns out.
     const convex = (point[0] - before[0]) * (after[1] - point[1]) - (point[1] - before[1]) * (after[0] - point[0]) > 0;
+    const corner = reach >= LEAST_RADIUS && (convex || !taken(squareAt(point, before, after, reach))) ? reach : 0;
     corners.push({ at: point, radius: corner, convex });
     if (corner === 0) {
       parts.push(`${parts.length === 0 ? 'M' : 'L'}${round(point[0])} ${round(point[1])}`);

@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { Rect } from '../../src/geometry/rect';
 import { CORNER_SHARE, highlightShapes, shapesHold, type HighlightShape } from '../../src/read/highlightShape';
 import type { Point } from '../../src/read/roundedOutline';
+import { NO_ROOM } from '../../src/read/shapeRoom';
+import { pageHighlightShapes } from '../../src/read/pageHighlightShapes';
+import type { Highlight } from '../../src/read/readerTypes';
 
 /** The area a corner's arc takes from a square corner of side `radius`, or adds to a corner turned in. */
 const cut = (radius: number): number => radius * radius * (1 - Math.PI / 4);
@@ -32,7 +35,7 @@ const holds = (shapes: readonly HighlightShape[], x: number, y: number): boolean
 
 describe('a highlight\'s shape', () => {
   it('is one rounded box over one line, its radius a quarter of the line\'s height', () => {
-    const [shape, ...more] = highlightShapes([[10, 100, 200, 112]]);
+    const [shape, ...more] = highlightShapes([[10, 100, 200, 112]], NO_ROOM);
     expect([more.length, corners(shape), shape?.corners.map((corner) => corner.radius), areaHolds(shape, [[10, 100, 200, 112]])]).toEqual([
       0, ['10 100 +', '200 100 +', '200 112 +', '10 112 +'], [3, 3, 3, 3], true,
     ]);
@@ -42,20 +45,20 @@ describe('a highlight\'s shape', () => {
 
   it('is one box over full lines, each line meeting the next halfway: no seam, no overlap', () => {
     const lines: Rect[] = [[10, 100, 200, 112], [10, 114, 200, 126], [10, 128, 200, 140]];
-    const [shape, ...more] = highlightShapes(lines);
+    const [shape, ...more] = highlightShapes(lines, NO_ROOM);
     expect([more.length, corners(shape), shape?.corners[0]?.radius, areaHolds(shape, [[10, 100, 200, 140]])]).toEqual([0, ['10 100 +', '200 100 +', '200 140 +', '10 140 +'], CORNER_SHARE * 13, true]);
     // Between two lines' boxes, where the gap was: the shape.
     expect(holds([shape!], 100, 113)).toBe(true);
   });
 
   it('turns in at the left of a first line that starts mid-line', () => {
-    const [shape] = highlightShapes([[80, 100, 200, 112], [10, 114, 200, 126]]);
+    const [shape] = highlightShapes([[80, 100, 200, 112], [10, 114, 200, 126]], NO_ROOM);
     expect([corners(shape), areaHolds(shape, [[80, 100, 200, 113], [10, 113, 200, 126]])]).toEqual([['80 100 +', '200 100 +', '200 126 +', '10 126 +', '10 113 +', '80 113 -'], true]);
   });
 
   it('turns in at the right of a last line that ends mid-line, the notch filled round and the space past its arc left out', () => {
     const lines: Rect[] = [[10, 100, 200, 112], [10, 114, 200, 126], [10, 128, 90, 140]];
-    const [shape] = highlightShapes(lines);
+    const [shape] = highlightShapes(lines, NO_ROOM);
     const radius = CORNER_SHARE * 13;
     expect([corners(shape), areaHolds(shape, [[10, 100, 200, 113], [10, 113, 200, 127], [10, 127, 90, 140]])]).toEqual([
       ['10 100 +', '200 100 +', '200 127 +', '90 127 -', '90 140 +', '10 140 +'], true,
@@ -65,13 +68,13 @@ describe('a highlight\'s shape', () => {
   });
 
   it('turns in on either side of a middle line shorter than its neighbours', () => {
-    const [shape] = highlightShapes([[10, 100, 200, 112], [30, 114, 150, 126], [10, 128, 200, 140]]);
+    const [shape] = highlightShapes([[10, 100, 200, 112], [30, 114, 150, 126], [10, 128, 200, 140]], NO_ROOM);
     expect([corners(shape).filter((corner) => corner.endsWith('-')), areaHolds(shape, [[10, 100, 200, 113], [30, 113, 150, 127], [10, 127, 200, 140]])]).toEqual([['150 113 -', '150 127 -', '30 127 -', '30 113 -'], true]);
   });
 
   it('rounds a step narrower than two radii by half of it, and one too small to see not at all, with no kink', () => {
-    const [narrow] = highlightShapes([[10, 100, 200, 112], [10, 114, 201, 126]]);
-    const [tiny] = highlightShapes([[10, 100, 200, 112], [10, 114, 200.3, 126]]);
+    const [narrow] = highlightShapes([[10, 100, 200, 112], [10, 114, 201, 126]], NO_ROOM);
+    const [tiny] = highlightShapes([[10, 100, 200, 112], [10, 114, 200.3, 126]], NO_ROOM);
     expect([
       narrow?.corners.filter((corner) => corner.at[1] === 113).map((corner) => corner.radius), areaHolds(narrow, [[10, 100, 200, 113], [10, 113, 201, 126]]),
       tiny?.corners.filter((corner) => corner.at[1] === 113).map((corner) => corner.radius),
@@ -79,44 +82,50 @@ describe('a highlight\'s shape', () => {
   });
 
   it('is two shapes over two columns, the gap between them pressing neither', () => {
-    const shapes = highlightShapes([[10, 100, 90, 112], [110, 100, 190, 112], [10, 114, 90, 126], [110, 114, 190, 126]]);
+    const shapes = highlightShapes([[10, 100, 90, 112], [110, 100, 190, 112], [10, 114, 90, 126], [110, 114, 190, 126]], NO_ROOM);
     // A line below another but in the other column follows it in no column.
-    const apart = highlightShapes([[10, 100, 90, 112], [110, 114, 190, 126]]);
+    const apart = highlightShapes([[10, 100, 90, 112], [110, 114, 190, 126]], NO_ROOM);
     expect([shapes.map((shape) => shape.bounds), holds(shapes, 100, 110), apart.map((shape) => shape.bounds)]).toEqual([[[10, 100, 90, 126], [110, 100, 190, 126]], false, [[10, 100, 90, 112], [110, 114, 190, 126]]]);
   });
 
   it('is a shape for each piece an older highlight keeps where a newer one took its middle lines', () => {
-    const kept = highlightShapes([[10, 100, 200, 112], [10, 114, 200, 126], [10, 156, 200, 168], [10, 170, 200, 182]]);
+    const kept = highlightShapes([[10, 100, 200, 112], [10, 114, 200, 126], [10, 156, 200, 168], [10, 170, 200, 182]], NO_ROOM);
     expect(kept.map((shape) => shape.bounds)).toEqual([[10, 100, 200, 126], [10, 156, 200, 182]]);
   });
 
   it('takes its radius from its lowest line where lines differ in height', () => {
-    const [shape] = highlightShapes([[10, 100, 200, 110], [10, 112, 200, 130]]);
+    const [shape] = highlightShapes([[10, 100, 200, 110], [10, 112, 200, 130]], NO_ROOM);
     expect([shape?.corners.map((corner) => corner.radius), areaHolds(shape, [[10, 100, 200, 130]])]).toEqual([[2.75, 2.75, 2.75, 2.75], true]);
   });
 
   it('merges boxes of one line that touch or overlap, and splits lines that overlap halfway', () => {
-    const [shape, ...more] = highlightShapes([[10, 100, 120, 112], [100, 100, 200, 112], [10, 111, 200, 124]]);
+    const [shape, ...more] = highlightShapes([[10, 100, 120, 112], [100, 100, 200, 112], [10, 111, 200, 124]], NO_ROOM);
     expect([more.length, corners(shape), areaHolds(shape, [[10, 100, 200, 124]])]).toEqual([0, ['10 100 +', '200 100 +', '200 124 +', '10 124 +'], true]);
   });
 
   it('turns in at the right where right-to-left text starts mid-line, as its boxes lie', () => {
-    const [shape] = highlightShapes([[10, 100, 120, 112], [10, 114, 200, 126]]);
+    const [shape] = highlightShapes([[10, 100, 120, 112], [10, 114, 200, 126]], NO_ROOM);
     expect(corners(shape)).toEqual(['10 100 +', '120 100 +', '120 113 -', '200 113 +', '200 126 +', '10 126 +']);
   });
 
   it('keeps a rounded box of its own for a line of turned text', () => {
-    const shapes = highlightShapes([[10, 100, 22, 200], [40, 100, 200, 112]]);
+    const shapes = highlightShapes([[10, 100, 22, 200], [40, 100, 200, 112]], NO_ROOM);
     expect(shapes.map((shape) => [shape.bounds, shape.corners.map((corner) => corner.radius)])).toEqual([[[10, 100, 22, 200], [3, 3, 3, 3]], [[40, 100, 200, 112], [3, 3, 3, 3]]]);
   });
 
-  it('builds the shapes of a page of 60 highlights of 10 lines each in under 2 ms', () => {
-    const pages = Array.from({ length: 60 }, (_, at) => Array.from({ length: 10 }, (__, line): Rect => [at % 2 === 0 ? 40 : 300, line * 14 + at, line === 9 ? 180 : 280 + (at % 2) * 260, line * 14 + at + 12]));
+  it('builds the shapes of a page of 60 highlights of 10 lines each, with room beside one another, in under 2 ms', () => {
+    // Six columns of small print, ten highlights in each, one under another, each of ten lines, its last short.
+    const page = (): Highlight[] => Array.from({ length: 60 }, (_, at) => {
+      const [left, top] = [20 + (at % 6) * 98, 20 + Math.floor(at / 6) * 76];
+      return { id: `h${at}`, page: 0, text: '', color: 'yellow', createdAt: at, rects: Array.from({ length: 10 }, (__, line): Rect => [left, top + line * 7.5, line === 9 ? left + 40 : left + 90, top + line * 7.5 + 7]) };
+    });
     const runs: number[] = [];
-    // The fastest of fifteen pages built: what the building costs, without the runs other work on the machine held up.
+    // The fastest of fifteen pages built, each from boxes of its own: what the building costs, without the runs other
+    // work on the machine held up.
     for (let run = 0; run < 15; run++) {
+      const highlights = page();
       const start = performance.now();
-      for (const rects of pages) highlightShapes(rects);
+      pageHighlightShapes(highlights);
       runs.push(performance.now() - start);
     }
     expect(Math.min(...runs)).toBeLessThan(2);
