@@ -86,3 +86,55 @@ describe('a player window that closes with a handout shown', () => {
     takeover.dispose();
   });
 });
+
+describe('playerView\'s handout members', () => {
+  it('say whether a handout is shown and hear it come and go, by the API and by the bar, and with the window', async () => {
+    const { rig, api } = openTable();
+    const heard = vi.fn();
+    const stop = api.playerView.onHandoutChange(heard);
+    expect(api.playerView.handoutShown()).toBe(false);
+
+    await api.playerView.showImage(png(40, 30), 'Map');
+    expect(api.playerView.handoutShown()).toBe(true);
+    expect(heard).toHaveBeenCalled();
+
+    heard.mockClear();
+    takeBackHandout();
+    expect(heard).toHaveBeenCalled();
+    expect(api.playerView.handoutShown()).toBe(false);
+
+    await api.playerView.showImage(png(50, 20), 'Map again');
+    heard.mockClear();
+    api.playerView.takeBackHandout();
+    expect(heard).toHaveBeenCalled();
+    expect(api.playerView.handoutShown()).toBe(false);
+    expect(handoutShown()).toBe(false);
+
+    await api.playerView.showImage(png(60, 20), 'Last');
+    heard.mockClear();
+    closeWindow(rig);
+    expect(heard).toHaveBeenCalled();
+    expect(api.playerView.handoutShown()).toBe(false);
+
+    stop();
+    heard.mockClear();
+    takeBackHandout();
+    expect(heard).not.toHaveBeenCalled();
+  });
+
+  it('read nothing, hear nothing and take nothing back once Atlas unloaded', async () => {
+    const { app, api } = openTable();
+    await api.playerView.showImage(png(40, 30), 'Map');
+    const gone = createAtlasApi(app, () => null, '1.0.0');
+    const heard = vi.fn();
+
+    expect(gone.playerView.handoutShown()).toBe(false);
+    const stop = gone.playerView.onHandoutChange(heard);
+    gone.playerView.takeBackHandout();
+    expect(handoutShown()).toBe(true);
+    takeBackHandout();
+    expect(heard).not.toHaveBeenCalled();
+    expect(stop()).toBeUndefined();
+  });
+});
+
