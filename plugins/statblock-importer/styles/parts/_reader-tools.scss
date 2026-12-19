@@ -35,10 +35,13 @@
         min-width: 0;
       }
 
-      // The one part that gives way down to the narrowest panel, cut at its end, so the bar stays one row.
+      // The one part that gives way down to the narrowest panel, cut at its end, so the bar stays one row. Its box
+      // keeps the field's height and takes no room at its sides there, which the row has none of to give.
       .asi-book-bar__where {
         flex: 0 1 auto;
         min-width: 0;
+        padding-inline: 0;
+        border-inline-width: 0;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
