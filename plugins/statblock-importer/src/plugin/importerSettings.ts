@@ -1,18 +1,16 @@
-import { Notice } from 'obsidian';
 import { isPlainRecord } from '../atlasModel/statblocks/values/fieldValueOf';
 import { t } from '../i18n';
 import { sameChoice, systemChoiceOf, type SystemChoice } from '../extract/bookSystem';
-import type { PageLayout } from '../read/spreads';
 import { STRIP_WIDTH } from '../ui/scan/book/stripWidth';
 import { followMove, isWithin, NO_WATCH, parseWatch, type FolderWatchData, type PassedOver } from '../library/watchedFolders';
 import { setAsideData, settingsFileData, type SettingsFile } from './settingsFile';
+import { showNotice } from '../ui/notice/notices';
 
-/** The importer's own settings, in its data file: they hold for every book. */
+/**
+ * The importer's own settings, in its data file: they hold for every book. How a book is shown, one page or two and Zen
+ * mode, is each book's own (`ReaderRecord`); a data file that still holds them carries them on unread.
+ */
 export interface ImporterSettingsData {
-  /** A book's pages two side by side, or one at a time. */
-  readonly pageLayout: PageLayout;
-  /** A book in a floating panel on the Read tab shows only its pages, its bars over them while the pointer is over the panel. */
-  readonly bookOnly: boolean;
   /** The width of the strip beside the spread, in CSS pixels, as last dragged. */
   readonly stripWidth: number;
   /** A note's link to a library book opens the book in its Atlas panel, at the link's place. */
@@ -27,19 +25,17 @@ export interface ImporterSettingsData {
   readonly watch: FolderWatchData;
 }
 
-const DEFAULTS: ImporterSettingsData = { pageLayout: 'spread', bookOnly: false, stripWidth: STRIP_WIDTH.default, openLinksInAtlas: true, pageTurnAnimation: true, pageTurnSound: true, watch: NO_WATCH };
+const DEFAULTS: ImporterSettingsData = { stripWidth: STRIP_WIDTH.default, openLinksInAtlas: true, pageTurnAnimation: true, pageTurnSound: true, watch: NO_WATCH };
 
 /** The data file read as untrusted data: what is no setting falls back to its default. Pure. */
 export function parseSettings(raw: unknown): ImporterSettingsData {
-  const pageLayout = isPlainRecord(raw) && (raw.pageLayout === 'spread' || raw.pageLayout === 'single') ? raw.pageLayout : DEFAULTS.pageLayout;
-  const bookOnly = isPlainRecord(raw) && typeof raw.bookOnly === 'boolean' ? raw.bookOnly : DEFAULTS.bookOnly;
   const stripWidth = isPlainRecord(raw) && typeof raw.stripWidth === 'number' && Number.isFinite(raw.stripWidth) && raw.stripWidth >= STRIP_WIDTH.min ? raw.stripWidth : DEFAULTS.stripWidth;
   const openLinksInAtlas = isPlainRecord(raw) && typeof raw.openLinksInAtlas === 'boolean' ? raw.openLinksInAtlas : DEFAULTS.openLinksInAtlas;
   const pageTurnAnimation = isPlainRecord(raw) && typeof raw.pageTurnAnimation === 'boolean' ? raw.pageTurnAnimation : DEFAULTS.pageTurnAnimation;
   const pageTurnSound = isPlainRecord(raw) && typeof raw.pageTurnSound === 'boolean' ? raw.pageTurnSound : DEFAULTS.pageTurnSound;
   const lastSystem = isPlainRecord(raw) ? systemChoiceOf(raw.lastSystem) : null;
   const watch = isPlainRecord(raw) ? parseWatch(raw.watch) : NO_WATCH;
-  return { pageLayout, bookOnly, stripWidth, openLinksInAtlas, pageTurnAnimation, pageTurnSound, ...(lastSystem ? { lastSystem } : {}), watch };
+  return { stripWidth, openLinksInAtlas, pageTurnAnimation, pageTurnSound, ...(lastSystem ? { lastSystem } : {}), watch };
 }
 
 /**
@@ -75,21 +71,11 @@ export class ImporterSettings {
       return;
     }
     try {
-      if (await setAsideData(this.file)) new Notice(t('reader.settings.setAside'));
+      if (await setAsideData(this.file)) showNotice(t('reader.settings.setAside'));
     } catch (error: unknown) {
       this.held = true;
       console.error('[Atlas Statblock Importer] The settings could not be read nor set aside, and are not written', error);
     }
-  }
-
-  setPageLayout(pageLayout: PageLayout): void {
-    if (pageLayout === this.data.pageLayout) return;
-    this.write({ ...this.data, pageLayout });
-  }
-
-  setBookOnly(bookOnly: boolean): void {
-    if (bookOnly === this.data.bookOnly) return;
-    this.write({ ...this.data, bookOnly });
   }
 
   setStripWidth(stripWidth: number): void {

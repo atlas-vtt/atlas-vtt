@@ -143,9 +143,10 @@ $edge-hit: 6px;
       transition: opacity $panel-chrome-in;
     }
 
-    // While its book flies in, the panel's buttons are not there: what lies over the view as the book sets out, Atlas's
-    // window of books fading out, still takes a press where they stand.
+    // While its book flies in, the panel's buttons and the book's tools beside them are not there: what lies over the
+    // view as the book sets out, Atlas's window of books fading out, still takes a press where they stand.
     .asi-panel[data-flying] > .asi-panel__buttons,
+    .asi-panel[data-flying] .asi-reader-bar__tools,
     .asi-panel[data-idle] > .asi-panel__buttons {
       opacity: 0;
       pointer-events: none;

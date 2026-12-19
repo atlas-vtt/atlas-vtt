@@ -1,4 +1,4 @@
-import { Notice, TFile, type App, type Plugin } from 'obsidian';
+import { TFile, type App, type Notice, type Plugin } from 'obsidian';
 import type { AtlasSource, AtlasWatch } from '../atlas/atlas';
 import { AtlasBookNames } from '../atlas/atlasBookNames';
 import { collectionName } from '../atlas/atlasLibrary';
@@ -13,7 +13,7 @@ import type { BookSource } from '../book/bookSource';
 import { parseBookSubpath } from '../read/readerLinks';
 import { PanelLayers } from '../panels/PanelLayers';
 import { BookOverlay } from './BookOverlay';
-import { overAtlas } from './overAtlas';
+import { openModal } from './overAtlas';
 import { pickBookPdf, revealInVault } from './bookPdf';
 import type { ImporterSettings } from './importerSettings';
 import { isPdfFile, PdfPicker } from './pdfPicker';
@@ -26,6 +26,7 @@ import { addPdf, type AddedAs, type AddedPdf } from './bookAdding';
 import { copyIntoVault } from '../library/vaultCopy';
 import { collectionBooksFolder } from '../atlas/atlasFolders';
 import { unaddedText } from './unopenedText';
+import { showNotice } from '../ui/notice/notices';
 
 /** A PDF is looked at this long before a message says so. */
 const PROBE_NOTICE_MS = 400;
@@ -91,7 +92,7 @@ export class Importer {
   pickPdf(): void {
     if (!this.canShowBooks()) return;
     this.warmWorkers?.();
-    new PdfPicker(this.app, (file) => void this.openVaultPdf(file), (file) => void this.openFiles([file])).open();
+    openModal(new PdfPicker(this.app, (file) => void this.openVaultPdf(file), (file) => void this.openFiles([file])));
   }
 
   /** A vault PDF, as its book. */
@@ -107,7 +108,7 @@ export class Importer {
     if (!this.canShowBooks()) return;
     for (const file of files) {
       if (!isPdfFile(file)) {
-        new Notice(t('entry.notPdf', { file: file.name }));
+        showNotice(t('entry.notPdf', { file: file.name }));
         continue;
       }
       await this.openScan(file.name, { kind: 'file', name: file.name }, () => Promise.resolve(file), file);
@@ -182,9 +183,7 @@ export class Importer {
   addToAtlas(collectionId: string): void {
     this.warmWorkers?.();
     const { watchFolder } = this.ways;
-    const picker = new PdfPicker(this.app, (file) => void this.addBook(file, collectionId), (file) => void this.addBook(file, collectionId), watchFolder && (() => watchFolder(collectionId)));
-    overAtlas(picker);
-    picker.open();
+    openModal(new PdfPicker(this.app, (file) => void this.addBook(file, collectionId), (file) => void this.addBook(file, collectionId), watchFolder && (() => watchFolder(collectionId))), true);
   }
 
   /**
@@ -192,7 +191,7 @@ export class Importer {
    * after the adds asked for before it, and not opened; nothing is read for statblocks until the user asks.
    */
   async addBook(source: TFile | File, collectionId: string): Promise<void> {
-    if (!(source instanceof TFile) && !isPdfFile(source)) new Notice(unaddedText(source.name, { kind: 'not-pdf' }));
+    if (!(source instanceof TFile) && !isPdfFile(source)) showNotice(unaddedText(source.name, { kind: 'not-pdf' }));
     else await this.added(source instanceof TFile ? { source, collectionId } : { source, collectionId }, false);
   }
 
@@ -238,7 +237,7 @@ export class Importer {
   private async openScan(fileName: string, source: BookSource, file: () => Promise<PdfFileInput | null>, handed: File | null = null): Promise<void> {
     const shown: { notice: Notice | null } = { notice: null };
     const timer = window.setTimeout(() => {
-      shown.notice = new Notice(t('scan.opening', { file: fileName }), 0);
+      shown.notice = showNotice(t('scan.opening', { file: fileName }), 0);
     }, PROBE_NOTICE_MS);
     try {
       const ticket = this.sessions.lives.ticket();
@@ -246,7 +245,7 @@ export class Importer {
       // A book forgotten since the user opened it is not shown.
       if (!job || this.sessions.get(job.sessionId) !== job || this.sessions.lives.forgottenSince(job.sha256, ticket)) return;
       if (handed) this.pdfs.handed(job.sha256, handed);
-      if (extractsIn(job) && !job.extractable) new Notice(t('reader.noExtraction.notice', { file: fileName }));
+      if (extractsIn(job) && !job.extractable) showNotice(t('reader.noExtraction.notice', { file: fileName }));
       await this.showBook(job.sha256);
     } finally {
       window.clearTimeout(timer);
@@ -267,7 +266,7 @@ export class Importer {
   /** Says what to do for an Atlas the importer can work in: install or enable it, update it, or update the importer. */
   private atlasNeeded(): void {
     const absence = this.atlas.absence() ?? 'older';
-    new Notice(t(extractsIn(this.sessions) ? `atlas.${absence}` : `tokens.atlas.${absence}`));
+    showNotice(t(extractsIn(this.sessions) ? `atlas.${absence}` : `tokens.atlas.${absence}`));
   }
 
   /** Looks at a PDF read by `file` first, whose job reads its book's PDF where the library has it from then on (`PdfSources`). */

@@ -1,4 +1,4 @@
-import React, { useSyncExternalStore } from 'react';
+import React, { useRef, useSyncExternalStore } from 'react';
 import { BookOpen, ChevronLeft, ChevronRight, File, Fullscreen, Maximize2, Minimize2, ZoomIn, ZoomOut } from 'lucide-react';
 import { t } from '../../i18n';
 import { viewCount, viewOf, type PageLayout } from '../../read/spreads';
@@ -7,6 +7,8 @@ import { usePageCount, usePanel } from '../panel/PanelContext';
 import { usePages } from './PagesContext';
 import { MAX_ZOOM, MIN_ZOOM, ZOOM_STEP } from './spreadZoom';
 import { shownPages } from './pageView';
+import { PageField } from './PageField';
+import { useTwoPagesShortfall } from './useTwoPagesShortfall';
 
 /** The page buttons both of a book's bars have: the way through the pages, one page or two, and the zoom. */
 
@@ -29,7 +31,7 @@ export function PageSteps({ children }: { children?: React.ReactNode }): React.J
       <LabelTooltip label={step.previous}>
         <Button type="button" variant="ghost" size="icon" aria-label={step.previous} disabled={view <= 0} onClick={() => dispatch({ type: 'step', step: -1, pageCount })}><ChevronLeft aria-hidden /></Button>
       </LabelTooltip>
-      <span className="asi-book-bar__where" aria-live="polite">{pagesText(shownPages(viewer, pageCount), pageCount)}</span>
+      <PageField text={pagesText(shownPages(viewer, pageCount), pageCount)} />
       <LabelTooltip label={step.next}>
         <Button type="button" variant="ghost" size="icon" aria-label={step.next} disabled={view >= count - 1} onClick={() => dispatch({ type: 'step', step: 1, pageCount })}><ChevronRight aria-hidden /></Button>
       </LabelTooltip>
@@ -61,13 +63,27 @@ export function zoomChoices(zoom: number): ZoomChoice[] {
 
 const ZOOM_ICON: Readonly<Record<ZoomChoice['kind'], React.JSX.Element>> = { out: <ZoomOut aria-hidden />, in: <ZoomIn aria-hidden />, fit: <Fullscreen aria-hidden /> };
 
+/**
+ * One page or two. Two pages in a floating panel too narrow for them widen the panel to hold them where the view has
+ * the room; where it has not, the button is not pressable and says why.
+ */
 function LayoutButton(): React.JSX.Element {
-  const { settings } = usePanel();
+  const { session, widen, canWiden } = usePanel();
   const { viewer } = usePages();
+  const anchor = useRef<HTMLButtonElement>(null);
+  const shortfall = useTwoPagesShortfall(anchor);
   const other = otherLayout(viewer.layout);
+  const widens = other.layout === 'spread' && shortfall > 0;
+  const blocked = widens && !canWiden(shortfall);
+  const label = blocked ? t('book.layout.noRoom') : other.label;
+  const choose = (): void => {
+    if (blocked) return;
+    session.reader.edit({ type: 'layout', layout: other.layout });
+    if (widens) widen(shortfall);
+  };
   return (
-    <LabelTooltip label={other.label}>
-      <Button type="button" variant="ghost" size="icon" aria-label={other.label} onClick={() => settings.setPageLayout(other.layout)}>
+    <LabelTooltip label={label}>
+      <Button ref={anchor} type="button" variant="ghost" size="icon" aria-label={label} aria-disabled={blocked || undefined} onClick={choose}>
         {other.layout === 'spread' ? <BookOpen aria-hidden /> : <File aria-hidden />}
       </Button>
     </LabelTooltip>
@@ -79,12 +95,12 @@ function LayoutButton(): React.JSX.Element {
  * every book. Not offered (`hidden`), it keeps its room, so nothing beside it moves.
  */
 export function BookOnlyButton({ hidden = false }: { hidden?: boolean }): React.JSX.Element {
-  const { settings } = usePanel();
-  const bookOnly = useSyncExternalStore(settings.subscribe, () => settings.getSnapshot().bookOnly);
+  const { reader } = usePanel().session;
+  const bookOnly = useSyncExternalStore(reader.store.subscribe, () => reader.store.getState().zen ?? false);
   const label = t(bookOnly ? 'reader.bookOnly.off' : 'reader.bookOnly.on');
   return (
     <LabelTooltip label={label}>
-      <Button type="button" variant="ghost" size="icon" aria-label={label} data-hidden={hidden || undefined} aria-hidden={hidden || undefined} tabIndex={hidden ? -1 : undefined} onClick={() => settings.setBookOnly(!bookOnly)}>
+      <Button type="button" variant="ghost" size="icon" aria-label={label} data-hidden={hidden || undefined} aria-hidden={hidden || undefined} tabIndex={hidden ? -1 : undefined} onClick={() => reader.edit({ type: 'zen', zen: !bookOnly })}>
         {bookOnly ? <Minimize2 aria-hidden /> : <Maximize2 aria-hidden />}
       </Button>
     </LabelTooltip>

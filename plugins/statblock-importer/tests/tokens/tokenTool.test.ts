@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { t } from '../../src/i18n';
 import { BookTeacher } from '../../src/teach/BookTeacher';
-import { EXTRACTION_WORDS, mountPanel, shownTexts, type MountedPanel } from './tokensPanel';
+import { EXTRACTION_WORDS, drawnName, mountPanel, shownTexts, type MountedPanel } from './tokensPanel';
 import { openTokenBook, type TokenBookRig } from './tokenBookRig';
 
 /** The worker's methods that only reading, teaching or recognising a book for statblocks asks for; its text layer serves Read's search too. */
@@ -43,8 +43,8 @@ describe('a book in a build that extracts no statblocks', () => {
     await panel.settle();
     look();
 
-    // The tool draws on the reader's pages; its list stands where the side panel stands, and its count and Import in the bar.
-    const bar = host.querySelector('.asi-reader-bar');
+    // The tool draws on the reader's pages; its list stands where the side panel stands, and its count and Import beside it in the top row.
+    const bar = host.querySelector('.asi-book-header');
     expect([tools[0]?.getAttribute('aria-pressed'), host.querySelector('.asi-reader-page .asi-token-layer')?.getAttribute('data-drawing'), host.querySelector('.asi-token-side') !== null, bar?.querySelector('.asi-token-count')?.textContent, bar?.querySelector('.asi-book-bar__import') !== null]).toEqual(['true', 'crop', true, t('tokens.count', { count: 0 }), true]);
     expect(buttonNamed(host, t('book.next')) !== undefined).toBe(true);
     expect(host.querySelectorAll('.asi-book-bar__mode, .asi-book-bar__add, .asi-book-bar__tick-all, .asi-book-bar__more, .asi-book-bar__teach, .asi-header__recognition, .asi-find-start, .asi-book-box, .asi-book-card').length).toBe(0);
@@ -57,7 +57,7 @@ describe('a book in a build that extracts no statblocks', () => {
     panel.drag(host.querySelector('.asi-token-layer'), [20, 20], [200, 300]);
     await panel.settle();
     const name = host.querySelector<HTMLInputElement>('.asi-token-row input');
-    expect(name?.value).toBe(t('book.token.default', { count: 1 }));
+    expect(name?.value).toBe(drawnName(rig.job, 1));
     panel.type(name, 'Gnoll');
     await panel.settle();
     look();

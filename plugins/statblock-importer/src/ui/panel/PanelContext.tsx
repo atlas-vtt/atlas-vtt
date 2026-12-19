@@ -32,6 +32,9 @@ export interface Panel {
   readonly hold: () => () => void;
   /** Keeps the panel's floating box in `shape`, or in none (`PanelHandle.setShape`). */
   readonly setShape: (shape: PanelShape | null) => void;
+  /** Widens a floating panel where the view has the room (`PanelHandle.widen`); none other widens. */
+  readonly widen: (by: number) => boolean;
+  readonly canWiden: (by: number) => boolean;
 }
 
 const PanelContext = createContext<Panel | null>(null);

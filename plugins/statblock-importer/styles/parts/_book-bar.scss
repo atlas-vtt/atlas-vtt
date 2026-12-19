@@ -98,6 +98,44 @@ $bar-full-width: 1440px;
       text-align: center;
     }
 
+    // Pressable no further, and still pointed at: its tooltip says why.
+    .btn[aria-disabled='true'] {
+      opacity: 0.5;
+      cursor: default;
+
+      @media (hover: hover) {
+        &:hover {
+          background: transparent;
+        }
+      }
+    }
+
+    // The label is the way to type a page: a press on it gives a field in its place, as wide, so nothing moves.
+    button.asi-book-bar__where {
+      height: auto;
+      padding: 0;
+      border: none;
+      background: none;
+      box-shadow: none;
+      font-family: inherit;
+      cursor: text;
+
+      @media (hover: hover) {
+        &:hover {
+          background: none;
+          box-shadow: none;
+          color: var(--text-normal);
+        }
+      }
+    }
+
+    // As wide as the label's least width wherever a bar sets it, so the field takes the label's place.
+    .asi-book-bar__page-field {
+      @include atlas-text-input;
+      width: 0;
+      text-align: center;
+    }
+
     .asi-book-bar__count {
       min-width: 22ch;
       text-align: end;

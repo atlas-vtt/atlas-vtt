@@ -47,6 +47,28 @@ function element(html: string, select: string): HTMLElement {
   return found;
 }
 
+describe('the page keys in a book', () => {
+  it('turn as the arrows do on PageUp and PageDown, and go to the first and last pages on Home and End', () => {
+    const { scope, steps } = bound();
+    for (const key of ['PageDown', 'PageUp', 'End', 'Home']) {
+      const binding = scope.find((each) => each.key === key && each.modifiers.length === 0);
+      expect(binding?.func(new KeyboardEvent('keydown', { key }))).toBe(false);
+    }
+    expect(steps).toEqual([1, -1, Infinity, -Infinity]);
+  });
+
+  it('are heard in Atlas\'s box too', () => {
+    const keys = new ScanKeys();
+    const steps: number[] = [];
+    keys.use((step) => steps.push(step));
+    const host = element('<div><div class="asi-book-spread" tabindex="-1"></div></div>', 'div');
+    const stop = listenScanKeys(host, keys);
+    for (const key of ['PageDown', 'End']) host.querySelector('.asi-book-spread')?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    stop();
+    expect(steps).toEqual([1, Infinity]);
+  });
+});
+
 describe('Space in a book', () => {
   it('turns to the next spread, Shift+Space to the one before, and keeps the page from scrolling', () => {
     const { scope, steps } = bound();

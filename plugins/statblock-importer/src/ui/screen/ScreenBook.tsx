@@ -47,7 +47,7 @@ export function ScreenBook({ sha256, importer, keys, width, zoom, onZoom }: Scre
   const panel = useMemo((): Panel | null => {
     if (!job) return null;
     const name: BookName = { subscribe: unsubscribed, getSnapshot: () => title ?? job.fileName };
-    return { session: job, app: importer.app, settings: importer.settings, keys, name, showLibrary: none, pickPdf: none, showFull: none, setShape: none, hold: () => none };
+    return { session: job, app: importer.app, settings: importer.settings, keys, name, showLibrary: none, pickPdf: none, showFull: none, setShape: none, hold: () => none, widen: () => false, canWiden: () => false };
   }, [job, importer, keys, title]);
 
   if (!panel && (title === null || unopened)) return <p className="asi-screen-book__missing">{t('reader.screen.missing')}</p>;

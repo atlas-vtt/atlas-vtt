@@ -108,3 +108,42 @@ describe('the focus a control of the reader lets go of', () => {
     panel.unmount();
   });
 });
+
+describe('the side panel and the keys in Atlas\'s DM screen', () => {
+  it('closes on Escape where it lies over the pages in a narrow box, and the book keeps the keys', async () => {
+    const book = await screen();
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(600);
+    act(() => void book.screens.show(book.rig.job.sha256, book.host));
+    await settle();
+    act(() => named(book.host, t('reader.side.show'))?.click());
+    await settle();
+    const opened = book.host.querySelector('.asi-reader-side') !== null;
+    press(book.host.querySelector('.asi-book-spread'), 'Escape');
+    await settle();
+    expect([opened, book.host.querySelector('.asi-reader-side'), book.reached]).toEqual([true, null, []]);
+  });
+
+  it('lets Escape go on to Atlas where it stands beside the pages in a wide box', async () => {
+    const book = await screen();
+    act(() => void book.screens.show(book.rig.job.sha256, book.host));
+    await settle();
+    press(book.host.querySelector('.asi-book-spread'), 'Escape');
+    expect([book.host.querySelector('.asi-reader-side') !== null, book.reached]).toEqual([true, ['Escape']]);
+  });
+
+  it('hands the focus back to the pages after a press of the pointer on a bar button, and leaves it on one a key pressed', async () => {
+    const book = await screen();
+    act(() => void book.screens.show(book.rig.job.sha256, book.host));
+    await settle();
+    const click = (button: HTMLElement | null, detail: number): void => act(() => {
+      button?.focus();
+      button?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail }));
+    });
+    click(named(book.host, t('reader.side.hide')), 1);
+    await settle();
+    const afterPointer = focusIn(book.host);
+    click(named(book.host, t('reader.side.show')), 0);
+    await settle();
+    expect([afterPointer, document.activeElement?.getAttribute('aria-label')]).toEqual(['pages', t('reader.side.hide')]);
+  });
+});

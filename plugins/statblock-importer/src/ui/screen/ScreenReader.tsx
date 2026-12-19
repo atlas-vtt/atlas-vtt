@@ -33,8 +33,8 @@ export function ScreenReader({ width, zoom, onZoom }: { width: number; zoom: num
   const { session: job, settings } = usePanel();
   const root = useRef<HTMLDivElement>(null);
   const narrow = useNarrow(root, width);
-  const chosen = useSyncExternalStore(settings.subscribe, () => settings.getSnapshot().pageLayout);
-  const { viewer, pages } = useBookPages(job, narrow ? 'single' : chosen, zoom);
+  // Its own rule, by the box's width: the book's panel's choice of one page or two is the panel's.
+  const { viewer, pages } = useBookPages(job, narrow ? 'single' : 'spread', zoom);
   useEffect(() => {
     onZoom(viewer.zoom);
   }, [onZoom, viewer.zoom]);

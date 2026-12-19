@@ -6,6 +6,8 @@ import { PlaceInbox } from '../../src/read/placeInbox';
 import { draftOf } from '../../src/scanJob/book/bookDraft';
 import { PageTexts } from '../../src/read/pageTexts';
 import { newReaderRecord } from '../../src/read/readerRecord';
+import type { BookReader } from '../../src/read/BookReader';
+import type { ReaderRecord } from '../../src/read/readerTypes';
 import { t } from '../../src/i18n';
 import { ImporterSettings } from '../../src/plugin/importerSettings';
 import { BookShell } from '../../src/ui/panel/BookShell';
@@ -40,12 +42,13 @@ async function settingsWith(data: unknown = {}): Promise<{ settings: ImporterSet
   return { settings, saved };
 }
 
-/** A book opened in a panel of `mode`, in a build that extracts statblocks or one that makes tokens only. */
-function opened(settings: ImporterSettings, { mode = 'floating', extracts = true }: { mode?: 'floating' | 'full'; extracts?: boolean } = {}): HTMLElement {
+/** A book opened in a panel of `mode`, in a build that extracts statblocks or one that makes tokens only, its reader record `record` (a new one by default). */
+function opened(settings: ImporterSettings, { mode = 'floating', extracts = true, record }: { mode?: 'floating' | 'full'; extracts?: boolean; record?: Partial<ReaderRecord> } = {}): { host: HTMLElement; reader: BookReader } {
   const draft = draftOf(bookPdf('f00d', 'Book.pdf', 12), [], { templateId: null, createMode: 'new', folder: 'Book' });
+  const reader = memoryReader(draft.pdf, { ...newReaderRecord(draft.pdf), ...record });
   const session = sessionStandIn({
     extracts,
-    reader: memoryReader(draft.pdf, newReaderRecord(draft.pdf)),
+    reader,
     document: { info: { outline: [], pageCount: 12 }, pageSize: () => ({ width: 600, height: 800 }) },
     texts: new PageTexts(() => Promise.resolve([])),
   }, { state: { draft } }).session;
@@ -56,7 +59,7 @@ function opened(settings: ImporterSettings, { mode = 'floating', extracts = true
   act(() => root?.unmount());
   root = createRoot(host);
   act(() => root?.render(React.createElement(PanelProvider, { value: panelOf(session, { settings }), children: React.createElement(BookShell, { inbox: new PlaceInbox() }) })));
-  return host;
+  return { host, reader };
 }
 
 const shell = (host: HTMLElement): HTMLElement | null => host.querySelector('.asi-book-shell');
@@ -65,44 +68,43 @@ const button = (host: HTMLElement, label: string): HTMLButtonElement | null => h
 const tool = (host: HTMLElement, label: string): HTMLButtonElement | null => host.querySelector<HTMLButtonElement>(`.asi-reader-tools [aria-label="${label}"]`);
 
 describe('book only, a floating book\'s way to show only its pages', () => {
-  it('is offered by the Read tab\'s bar beside the view buttons, and a press shows only the book and keeps the choice', async () => {
-    const { settings, saved } = await settingsWith();
-    const host = opened(settings);
+  it('is offered by the Read tab\'s bar beside the view buttons, and a press shows only the book and keeps the choice in the book', async () => {
+    const { settings } = await settingsWith();
+    const { host, reader } = opened(settings);
     expect(shell(host)?.hasAttribute('data-book-only')).toBe(false);
     const on = button(host, ON);
     expect(on?.closest('.asi-book-bar__zoom')).not.toBeNull();
     act(() => on?.click());
-    expect([shell(host)?.hasAttribute('data-book-only'), button(host, OFF) !== null, saved.at(-1)]).toEqual([true, true, expect.objectContaining({ bookOnly: true })]);
+    expect([shell(host)?.hasAttribute('data-book-only'), button(host, OFF) !== null, reader.store.getState().zen]).toEqual([true, true, true]);
     act(() => button(host, OFF)?.click());
-    // Pressed while the first choice was written, it is written once that write has ended.
-    await vi.waitFor(() => expect([shell(host)?.hasAttribute('data-book-only'), button(host, ON) !== null, saved.at(-1)]).toEqual([false, true, expect.objectContaining({ bookOnly: false })]));
+    expect([shell(host)?.hasAttribute('data-book-only'), button(host, ON) !== null, reader.store.getState().zen]).toEqual([false, true, undefined]);
   });
 
-  it('opens a book shown afterwards, and one opened with the settings read again, as it was left', async () => {
-    const { settings, saved } = await settingsWith();
+  it('is the book\'s own: another book opens plain, and the book opened again from its record opens as it was left', async () => {
+    const { settings } = await settingsWith();
     const first = opened(settings);
-    act(() => button(first, ON)?.click());
-    expect(shell(opened(settings))?.hasAttribute('data-book-only')).toBe(true);
-    const again = await settingsWith(saved.at(-1));
-    expect(shell(opened(again.settings))?.hasAttribute('data-book-only')).toBe(true);
+    act(() => button(first.host, ON)?.click());
+    const kept = first.reader.store.getState();
+    expect(shell(opened(settings).host)?.hasAttribute('data-book-only')).toBe(false);
+    expect(shell(opened(settings, { record: kept }).host)?.hasAttribute('data-book-only')).toBe(true);
   });
 
   it('leaves a full panel as it is: its bars keep their rows, and its bar offers no book only', async () => {
-    const { settings } = await settingsWith({ bookOnly: true });
-    const host = opened(settings, { mode: 'full' });
+    const { settings } = await settingsWith();
+    const { host } = opened(settings, { mode: 'full', record: { zen: true } });
     expect([shell(host)?.hasAttribute('data-book-only'), host.querySelector('.asi-reader-bar') !== null, button(host, ON), button(host, OFF)]).toEqual([false, true, null, null]);
   });
 
   it('gives way to a tool: the panel has its frame and bars while one is on and offers no Zen switch, and is in Zen mode again as the tool goes', async () => {
-    const { settings } = await settingsWith({ bookOnly: true });
+    const { settings } = await settingsWith();
     for (const [extracts, label, view] of [[false, t('reader.tool.tokens'), '.tokens'], [true, t('reader.tool.statblocks'), '.extract']] as const) {
-      const host = opened(settings, { extracts });
+      const { host, reader } = opened(settings, { extracts, record: { zen: true } });
       expect(shell(host)?.hasAttribute('data-book-only')).toBe(true);
       act(() => tool(host, label)?.click());
       expect([shell(host)?.hasAttribute('data-book-only'), host.querySelector(view) !== null, button(host, OFF), button(host, ON)]).toEqual([false, true, null, null]);
       act(() => tool(host, label)?.click());
       expect([shell(host)?.hasAttribute('data-book-only'), host.querySelector(view), button(host, OFF) !== null]).toEqual([true, null, true]);
-      expect(settings.getSnapshot().bookOnly).toBe(true);
+      expect(reader.store.getState().zen).toBe(true);
     }
   });
 });

@@ -1,3 +1,4 @@
+import type { ReaderRecord } from '../../src/read/readerTypes';
 import React, { act, useReducer } from 'react';
 import { createRoot } from 'react-dom/client';
 import { vi } from 'vitest';
@@ -26,6 +27,8 @@ export interface BookHarness {
   readonly draft: () => BookDraft;
   /** The viewer's state as the view holds it now. */
   readonly viewer: () => ViewerState;
+  /** The book's reader record as it stands now. */
+  readonly record: () => ReaderRecord;
   readonly save: ReturnType<typeof vi.fn>;
   readonly edits: DraftAction[];
   readonly click: (element: Element | null | undefined) => void;
@@ -67,6 +70,7 @@ export function renderInBook(element: React.ReactElement, draft: BookDraft, atla
     host,
     draft: () => store.getState().draft ?? draft,
     viewer: () => viewer,
+    record: () => fields.reader.store.getState(),
     save,
     edits,
     click: (target) => act(() => (target as HTMLElement | null)?.click()),

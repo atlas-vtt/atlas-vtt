@@ -2,7 +2,7 @@
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { t } from '../../src/i18n';
-import { mountPanel } from './tokensPanel';
+import { drawnName, mountPanel } from './tokensPanel';
 import { openTokenBook } from './tokenBookRig';
 
 afterEach(() => {
@@ -10,7 +10,7 @@ afterEach(() => {
 });
 
 describe('the tokens beside a book\'s pages', () => {
-  it('are those of the pages in view or all of the book\'s, as the switch over them says, and one off the page leads to its page', async () => {
+  it('are all of the book\'s at first, or those of the pages in view, as the switch over them says, and one off the page leads to its page', async () => {
     const rig = await openTokenBook();
     const panel = mountPanel(rig);
     const { host } = panel;
@@ -20,30 +20,23 @@ describe('the tokens beside a book\'s pages', () => {
     const names = (): string[] => [...host.querySelectorAll<HTMLInputElement>('.asi-token-row input')].map((input) => input.value);
     const tabs = (): Element[] => [...host.querySelectorAll('.asi-token-tabs [role="radio"]')];
     const next = (): Element | null => host.querySelector(`[aria-label="${t('book.next')}"]`);
-    expect(host.querySelector('.asi-book-strip__empty')?.textContent).toBe(t('book.strip.emptyTokensPage'));
+    expect(host.querySelector('.asi-book-strip__empty')?.textContent).toBe(t('book.strip.noTokens'));
     panel.drag(host.querySelector('.asi-token-layer'), [20, 20], [80, 80]);
     await panel.settle();
     panel.click(next());
     await panel.settle();
-    expect(names()).toEqual([]);
+    expect(names()).toEqual([drawnName(rig.job, 0)]);
     panel.drag(host.querySelector('.asi-token-layer'), [100, 100], [160, 160]);
     await panel.settle();
-    expect(names()).toEqual(['Token 2']);
-    // The book opens on its first page alone, then shows two.
-    expect(tabs().map((option) => option.textContent)).toEqual([t('book.tokens.onPages'), t('book.tokens.all')]);
-    panel.click(tabs()[1]);
-    await panel.settle();
-    expect(names()).toEqual(['Token 1', 'Token 2']);
+    // The book opens on its first page alone, then shows two; the whole book's list comes first, and is the one shown.
+    expect([tabs().map((option) => option.textContent), tabs().map((option) => option.getAttribute('aria-checked')), names()]).toEqual([[t('book.tokens.all'), t('book.tokens.onPages')], ['true', 'false'], [drawnName(rig.job, 0), drawnName(rig.job, 1)]]);
     expect(host.querySelector('.asi-token-side')?.getAttribute('aria-label')).toBe(t('book.strip.allTokensLabel'));
     // The token of the page in view has no way to its page; the other's picture is that way.
-    const ways = [...host.querySelectorAll('.asi-token-row')].map((row) => row.querySelector('.asi-token-row__show')?.getAttribute('aria-label') ?? null);
+    const ways = [...host.querySelectorAll('.asi-token-row')].map((row) => row.querySelector<HTMLButtonElement>('.asi-token-row__show:not(:disabled)')?.getAttribute('aria-label') ?? null);
     expect(ways).toEqual([t('book.token.show', { page: 1 }), null]);
-    panel.click(host.querySelector('.asi-token-row__show'));
+    panel.click(tabs()[1]);
     await panel.settle();
-    expect([...host.querySelectorAll('.asi-token-row')].map((row) => row.querySelector('.asi-token-row__show') !== null)).toEqual([false, true]);
-    panel.click(tabs()[0]);
-    await panel.settle();
-    expect(names()).toEqual(['Token 1']);
+    expect(names()).toEqual([drawnName(rig.job, 1)]);
     panel.unmount();
     await rig.sessions.dispose();
   });

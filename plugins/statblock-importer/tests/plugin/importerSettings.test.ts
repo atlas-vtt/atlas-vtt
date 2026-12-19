@@ -7,21 +7,12 @@ import { NO_WATCH } from '../../src/library/watchedFolders';
 const saves = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe('the importer\'s settings', () => {
-  it('read a page layout from the data file, and the spread for anything else', () => {
-    expect(parseSettings({ pageLayout: 'single' }).pageLayout).toBe('single');
-    for (const raw of [null, undefined, 'single', { pageLayout: 'three' }, []]) expect(parseSettings(raw).pageLayout).toBe('spread');
-  });
-
-  it('keep a new page layout in the data file and tell who follows them, once', async () => {
+  it('carry a page layout and Zen mode a data file still holds unread, each now the book\'s own', async () => {
     const saved: unknown[] = [];
-    const settings = new ImporterSettings({ loadData: () => Promise.resolve({ pageLayout: 'single' }), saveData: async (data) => void saved.push(data) });
-    const told = vi.fn();
-    settings.subscribe(told);
+    const settings = new ImporterSettings({ loadData: () => Promise.resolve({ pageLayout: 'single', bookOnly: true }), saveData: async (data) => void saved.push(data) });
     await settings.load();
-    expect(settings.getSnapshot().pageLayout).toBe('single');
-    settings.setPageLayout('single');
-    settings.setPageLayout('spread');
-    expect([saved, told.mock.calls.length]).toEqual([[{ pageLayout: 'spread', bookOnly: false, stripWidth: STRIP_WIDTH.default, openLinksInAtlas: true, pageTurnAnimation: true, pageTurnSound: true, watch: NO_WATCH }], 2]);
+    settings.setStripWidth(520);
+    expect([Object.keys(settings.getSnapshot()).includes('pageLayout'), Object.keys(settings.getSnapshot()).includes('bookOnly'), saved]).toEqual([false, false, [{ pageLayout: 'single', bookOnly: true, stripWidth: 520, openLinksInAtlas: true, pageTurnAnimation: true, pageTurnSound: true, watch: NO_WATCH }]]);
   });
 
   it('read the strip\'s width from the data file, and the default for one too narrow or no number', () => {
@@ -29,23 +20,13 @@ describe('the importer\'s settings', () => {
     for (const raw of [null, { stripWidth: STRIP_WIDTH.min - 1 }, { stripWidth: '520' }, { stripWidth: Number.NaN }, { stripWidth: Number.POSITIVE_INFINITY }]) expect(parseSettings(raw).stripWidth).toBe(STRIP_WIDTH.default);
   });
 
-  it('keep a new strip width in the data file beside the page layout, once', async () => {
-    const saved: unknown[] = [];
-    const settings = new ImporterSettings({ loadData: () => Promise.resolve({ pageLayout: 'single' }), saveData: async (data) => void saved.push(data) });
-    await settings.load();
-    settings.setStripWidth(520);
-    settings.setStripWidth(520);
-    expect(saved).toEqual([{ pageLayout: 'single', bookOnly: false, stripWidth: 520, openLinksInAtlas: true, pageTurnAnimation: true, pageTurnSound: true, watch: NO_WATCH }]);
-  });
-
-  it('show a floating book with its bars above the pages unless the data file says book only, and keep the choice', async () => {
-    expect([parseSettings(null).bookOnly, parseSettings({ bookOnly: 'yes' }).bookOnly, parseSettings({ bookOnly: true }).bookOnly]).toEqual([false, false, true]);
+  it('keep a new strip width in the data file, once', async () => {
     const saved: unknown[] = [];
     const settings = new ImporterSettings({ loadData: () => Promise.resolve({}), saveData: async (data) => void saved.push(data) });
     await settings.load();
-    settings.setBookOnly(true);
-    settings.setBookOnly(true);
-    expect(saved).toEqual([{ pageLayout: 'spread', bookOnly: true, stripWidth: STRIP_WIDTH.default, openLinksInAtlas: true, pageTurnAnimation: true, pageTurnSound: true, watch: NO_WATCH }]);
+    settings.setStripWidth(520);
+    settings.setStripWidth(520);
+    expect(saved).toEqual([{ stripWidth: 520, openLinksInAtlas: true, pageTurnAnimation: true, pageTurnSound: true, watch: NO_WATCH }]);
   });
 
   it('open book links in Atlas unless the data file says not to, and keep the choice', async () => {
@@ -55,7 +36,7 @@ describe('the importer\'s settings', () => {
     await settings.load();
     settings.setOpenLinksInAtlas(false);
     settings.setOpenLinksInAtlas(false);
-    expect(saved).toEqual([{ pageLayout: 'spread', bookOnly: false, stripWidth: STRIP_WIDTH.default, openLinksInAtlas: false, pageTurnAnimation: true, pageTurnSound: true, watch: NO_WATCH }]);
+    expect(saved).toEqual([{ stripWidth: STRIP_WIDTH.default, openLinksInAtlas: false, pageTurnAnimation: true, pageTurnSound: true, watch: NO_WATCH }]);
   });
 
   it('keep the game system the last book was read for, another system too, and none where the data file holds none', async () => {
@@ -70,8 +51,8 @@ describe('the importer\'s settings', () => {
     settings.setLastSystem({ kind: 'template', templateId: 'builtin:cairn-creature' });
     await saves();
     expect(saved).toEqual([
-      { pageLayout: 'spread', bookOnly: false, stripWidth: STRIP_WIDTH.default, openLinksInAtlas: true, pageTurnAnimation: true, pageTurnSound: true, watch: NO_WATCH, lastSystem: system },
-      { pageLayout: 'spread', bookOnly: false, stripWidth: STRIP_WIDTH.default, openLinksInAtlas: true, pageTurnAnimation: true, pageTurnSound: true, watch: NO_WATCH, lastSystem: { kind: 'template', templateId: 'builtin:cairn-creature' } },
+      { stripWidth: STRIP_WIDTH.default, openLinksInAtlas: true, pageTurnAnimation: true, pageTurnSound: true, watch: NO_WATCH, lastSystem: system },
+      { stripWidth: STRIP_WIDTH.default, openLinksInAtlas: true, pageTurnAnimation: true, pageTurnSound: true, watch: NO_WATCH, lastSystem: { kind: 'template', templateId: 'builtin:cairn-creature' } },
     ]);
   });
 
@@ -86,8 +67,8 @@ describe('the importer\'s settings', () => {
     settings.setPageTurnSound(false);
     await saves();
     expect(saved).toEqual([
-      { pageLayout: 'spread', bookOnly: false, stripWidth: STRIP_WIDTH.default, openLinksInAtlas: true, pageTurnAnimation: false, pageTurnSound: true, watch: NO_WATCH },
-      { pageLayout: 'spread', bookOnly: false, stripWidth: STRIP_WIDTH.default, openLinksInAtlas: true, pageTurnAnimation: false, pageTurnSound: false, watch: NO_WATCH },
+      { stripWidth: STRIP_WIDTH.default, openLinksInAtlas: true, pageTurnAnimation: false, pageTurnSound: true, watch: NO_WATCH },
+      { stripWidth: STRIP_WIDTH.default, openLinksInAtlas: true, pageTurnAnimation: false, pageTurnSound: false, watch: NO_WATCH },
     ]);
   });
 });

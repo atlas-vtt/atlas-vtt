@@ -32,7 +32,7 @@ describe('a book\'s own file that cannot be read', () => {
     const { world, sha } = await openWith((each) => ({ [`reader/${each}.json`]: text(each) }));
     expect(world.kept.get(`${PLUGIN_DIR}/reader/${sha}.unreadable.json`)).toBe(text(sha));
     expect(JSON.parse(world.kept.get(`${PLUGIN_DIR}/reader/${sha}.json`) ?? 'null')).toMatchObject({ version: 1, bookmarks: [] });
-    expect(Notice.shown).toEqual(['The bookmarks and highlights of Wardens Guide could not be read, perhaps written by a newer version of the importer. They were kept aside, and the book opens without them.']);
+    expect(Notice.shown).toEqual(['The bookmarks and highlights of Wardens Guide could not be read. They were kept aside, and the book opens without them.']);
   });
 
   it('is kept aside under a number where one is aside already, and goes with the rest as the book is forgotten', async () => {
@@ -48,7 +48,7 @@ describe('a book\'s own file that cannot be read', () => {
     const { world, sha } = await openWith((each) => ({ [`drafts/${each}.json`]: newer(each) }));
     expect(world.kept.get(`${PLUGIN_DIR}/drafts/${sha}.unreadable.json`)).toBe(newer(sha));
     expect(world.kept.has(`${PLUGIN_DIR}/drafts/${sha}.json`)).toBe(false);
-    expect(Notice.shown).toEqual(['The draft of Wardens Guide could not be read, perhaps written by a newer version of the importer. It was kept aside, and the book opens without it.']);
+    expect(Notice.shown).toEqual(['The draft of Wardens Guide could not be read. It was kept aside, and the book opens without it.']);
   });
 });
 

@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useSyncExternalStore } from 'react';
+import React, { createContext, useCallback, useContext, useMemo, useSyncExternalStore } from 'react';
 
 /**
  * Where a tool on the reader's pages draws: an element on each page in view, over its text, one over the spread, and
@@ -53,6 +53,13 @@ const ToolHostsContext = createContext<ToolHosts | null>(null);
 
 export function ToolHostsProvider({ value, children }: { value: ToolHosts; children: React.ReactNode }): React.JSX.Element {
   return <ToolHostsContext.Provider value={value}>{children}</ToolHostsContext.Provider>;
+}
+
+/** The hosts the book's shell gives its top row and its reader alike, else the reader's own (Atlas's DM screen has no tools). */
+export function useReaderHosts(): ToolHosts {
+  const outer = useContext(ToolHostsContext);
+  const own = useMemo(() => new ToolHosts(), []);
+  return outer ?? own;
 }
 
 /** The ref of a page's element for a tool: none where the reader has no tools. */

@@ -72,8 +72,7 @@ describe('the menu of a narrow book bar', () => {
   });
 
   it('bookmarks the spread in view on its first page and turns to a bookmark, zooms, switches the layout and unticks every statblock', () => {
-    const setPageLayout = vi.fn();
-    harness = mounted(setPageLayout);
+    harness = mounted();
     choose(harness, 'Bookmark this page');
     expect(openMenu(harness).slice(1, 3).map((item) => item.title)).toEqual(['Remove the bookmark of this page', 'p. 4']);
     harness.click(harness.host.querySelector('[aria-label="Next pages"]'));
@@ -83,7 +82,7 @@ describe('the menu of a narrow book bar', () => {
     choose(harness, 'Zoom in');
     expect(harness.viewer().zoom).toBeCloseTo(MIN_ZOOM * ZOOM_STEP);
     choose(harness, 'Show one page');
-    expect(setPageLayout).toHaveBeenCalledWith('single');
+    expect(harness.record().layout).toBe('single');
     choose(harness, 'Deselect all');
     expect(harness.edits.at(-1)).toEqual({ type: 'tickAll', included: false });
     expect(openMenu(harness).at(-1)?.title).toBe('Select all');

@@ -13,14 +13,14 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function Panel({ floating }: { floating: boolean }): React.JSX.Element {
+function Panel({ zen }: { zen: boolean }): React.JSX.Element {
   const frame = useRef<HTMLDivElement>(null);
-  const idle = usePanelIdle(frame, floating);
+  const idle = usePanelIdle(frame, zen);
   return React.createElement('div', { ref: frame, 'data-idle': idle ? '' : undefined }, React.createElement('input', { 'aria-label': 'Search' }));
 }
 
-function panel(floating = true) {
-  const view = render(React.createElement(Panel, { floating }));
+function panel(zen = true) {
+  const view = render(React.createElement(Panel, { zen }));
   shown = view;
   const frame = view.container.firstElementChild as HTMLElement;
   const field = frame.querySelector('input')!;
@@ -61,7 +61,7 @@ it('never goes idle after a touch', () => {
   expect(idle()).toBe(false);
 });
 
-it('never goes idle while full, and a panel going full shows its chrome again', () => {
+it('never goes idle out of Zen mode, and a panel leaving it shows its chrome again', () => {
   const full = panel(false);
   wait(IDLE_DELAY_MS * 4);
   expect(full.idle()).toBe(false);
@@ -71,7 +71,7 @@ it('never goes idle while full, and a panel going full shows its chrome again', 
   const { idle, rerender } = panel();
   wait(IDLE_DELAY_MS);
   expect(idle()).toBe(true);
-  rerender(React.createElement(Panel, { floating: false }));
+  rerender(React.createElement(Panel, { zen: false }));
   expect(idle()).toBe(false);
 });
 

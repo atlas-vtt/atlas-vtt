@@ -2,6 +2,7 @@ import type { App } from 'obsidian';
 import { vi } from 'vitest';
 import type { TokenLibrary } from '../../src/atlas/atlasLibrary';
 import type { AtlasPlayerView } from '../../src/atlas/atlasPlayerView';
+import type { AtlasAssetManager } from '../../src/atlas/atlasViews';
 import type { Crop } from '../../src/scanJob/book/bookDraft';
 import type { BookSession } from '../../src/book/BookSession';
 import { BookSessions } from '../../src/book/BookSessions';
@@ -68,6 +69,8 @@ export interface BookPlace {
   readonly picture?: (crop: Crop) => string;
   /** Atlas's player view, where it has one. */
   readonly playerView?: AtlasPlayerView | null;
+  /** Atlas's asset manager, where the test holds one. */
+  readonly assetManager?: AtlasAssetManager | null;
   /** The book is new, added to this collection as Atlas's Books tab adds it, and not opened since. */
   readonly addedTo?: string;
 }
@@ -87,11 +90,11 @@ export function squarePicture({ page, rect }: Crop): string {
 }
 
 /** A book opened as the importer of a build that extracts no statblocks opens it (`BookSessions.probe`), over `place`. */
-export async function openBook({ library, app, disk = memoryAdapter(), sha = SHA, path = BOOK_PATH, picture = () => 'square', playerView = null, addedTo }: BookPlace): Promise<OpenedBook> {
+export async function openBook({ library, app, disk = memoryAdapter(), sha = SHA, path = BOOK_PATH, picture = () => 'square', playerView = null, assetManager = null, addedTo }: BookPlace): Promise<OpenedBook> {
   const asked: WorkerMethod[] = [];
   const books = storeOn(disk);
   const sessions = new BookSessions({
-    app, workers: recordingWorkers(asked), ...TEXTS, books, atlas: atlasSource(atlasWith({ tokens: library, playerView }), { app }),
+    app, workers: recordingWorkers(asked), ...TEXTS, books, atlas: atlasSource(atlasWith({ tokens: library, playerView, assetManager }), { app }),
     stampOf: () => null, unopened: () => undefined, lastSystem: memoryLastSystem(), extracts: false,
   });
   const job = await sessions.probe(path.slice(path.lastIndexOf('/') + 1), { kind: 'vault', path }, () => Promise.resolve(bytesOf(sha)), sha, sessions.lives.ticket(), addedTo === undefined ? null : { collectionId: addedTo });

@@ -183,6 +183,19 @@ describe('the book\'s search', () => {
     expect(marks.at(-1)).toBeNull();
   });
 
+  it('goes to the first hit on an Enter pressed before the pages\' text has given any, as the hit comes', async () => {
+    const marks: (FindMark | null)[] = [];
+    const { host, bindings } = mounted(job((page) => (page === 5 ? 'Open the old gate at night' : 'Nothing here')), (mark) => marks.push(mark));
+    pressFind(bindings);
+    const input = field(host);
+    if (!input) throw new Error('no field');
+    type(input, 'gate');
+    press(input, 'Enter');
+    expect(host.querySelector('output')?.dataset.page).not.toBe('5');
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 400)));
+    expect([host.querySelector('output')?.dataset.page, marks.at(-1)?.hit?.page]).toEqual(['5', 5]);
+  });
+
   it('puts its list away after a pick, so the page shows, and brings it back with the query kept', async () => {
     const marks: (FindMark | null)[] = [];
     const read = mounted(job((page) => (page === 2 ? 'Open the old gate at night' : 'Nothing here')), (mark) => marks.push(mark));

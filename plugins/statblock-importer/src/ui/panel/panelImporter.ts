@@ -30,13 +30,16 @@ export interface PanelImporter {
   readonly onClosing: (listener: () => void) => () => void;
   /** Holds the panel where it is (`PanelHandle.hold`). */
   readonly hold: () => () => void;
+  /** Widens the floating panel where the view has the room (`PanelHandle.widen`), or says whether it could. */
+  readonly widen: (by: number) => boolean;
+  readonly canWiden: (by: number) => boolean;
 }
 
 /** The parts of the importer a panel is made from. */
 export type PanelParts = Pick<Importer, 'app' | 'settings' | 'library' | 'sessions' | 'openBook' | 'pickPdf' | 'findPdf' | 'openBooks'>;
 
 /** A panel's view of the importer over the Atlas view: the books are on the Books tab of Atlas's asset manager, and a PDF found again opens the book. */
-export function panelImporter(importer: PanelParts, overlay: Pick<PanelHandle, 'close' | 'setMode' | 'setShape' | 'onClosing' | 'hold'>): PanelImporter {
+export function panelImporter(importer: PanelParts, overlay: Pick<PanelHandle, 'close' | 'setMode' | 'setShape' | 'onClosing' | 'hold' | 'widen' | 'canWiden'>): PanelImporter {
   return {
     app: importer.app,
     settings: importer.settings,
@@ -53,5 +56,7 @@ export function panelImporter(importer: PanelParts, overlay: Pick<PanelHandle, '
     setShape: (shape) => overlay.setShape(shape),
     onClosing: (listener) => overlay.onClosing(listener),
     hold: () => overlay.hold(),
+    widen: (by) => overlay.widen(by),
+    canWiden: (by) => overlay.canWiden(by),
   };
 }

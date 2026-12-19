@@ -7,7 +7,7 @@ import { NO_TEACHING } from '../../src/teach/bookTeaching';
 import { fiveE, memoryAdapter } from '../scanJob/scanFixtures';
 import { storeOn } from '../scanJob/scanJobFixtures';
 import { info, SHA } from '../support/jobFixtures';
-import { mountPanel, shownTexts } from './tokensPanel';
+import { drawnName, mountPanel, shownTexts } from './tokensPanel';
 import { BOOK_PATH, openTokenBook, PAGES } from './tokenBookRig';
 
 afterEach(() => {
@@ -62,7 +62,8 @@ describe('a book an earlier build extracted, opened in a build that extracts no 
     // A square drawn above a statblock's box takes no name of it.
     panel.drag(host.querySelector('.asi-token-layer'), [10, 10], [140, 140]);
     await panel.settle();
-    expect(host.querySelector<HTMLInputElement>('.asi-token-row input')?.value).toBe(t('book.token.default', { count: 1 }));
+    const drawnOn = rig.job.tokens?.store.getState().draft?.tokens[0]?.crop.page ?? -1;
+    expect(host.querySelector<HTMLInputElement>('.asi-token-row input')?.value).toBe(drawnName(rig.job, drawnOn));
     panel.click(host.querySelector('.asi-book-bar__import button'));
     await vi.waitFor(() => expect(rig.library.made).toHaveLength(1));
     await panel.settle();
@@ -73,7 +74,7 @@ describe('a book an earlier build extracted, opened in a build that extracts no 
     // The bookmark is listed in both tabs, by its page alone.
     expect([read, tokens].map((texts) => texts.some((text) => text.includes(t('book.find.page', { page: 2 }))))).toEqual([true, true]);
     expect([...read, ...tokens, ...imported].filter((text) => /Aboleth|Goblin/.test(text))).toEqual([]);
-    expect(rig.library.made.map((token) => token.name)).toEqual([t('book.token.default', { count: 1 })]);
+    expect(rig.library.made.map((token) => token.name)).toEqual([drawnName(rig.job, drawnOn)]);
     expect([...rig.vault.files.keys()]).toEqual([]);
     expect(keptFiles(disk)).toEqual(kept);
     const draftAfter = [...disk.files].find(([path]) => path.includes('/drafts/'))?.[1] ?? '';

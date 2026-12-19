@@ -224,8 +224,8 @@ describe('the scan jobs of a session', () => {
     }
   });
 
-  it('say why a PDF that cannot be opened, or has no pages, is not shown, and let its worker go', async () => {
-    for (const [opened, why] of [[null, { kind: 'password' }], [{ ...scanInfo(0), pages: [] }, { kind: 'no-pages' }]] as const) {
+  it('say why a PDF that cannot be opened, or holds no page, is not shown, and let its worker go', async () => {
+    for (const [opened, why] of [[null, { kind: 'password' }], [{ ...scanInfo(0), pages: [] }, { kind: 'not-pdf' }]] as const) {
       const { jobs, made, released, told } = jobsFor(opened);
       expect(await jobs.probe('Book.pdf', { kind: 'file', name: 'Book.pdf' }, file)).toBeNull();
       expect([released, told]).toEqual([made.map((fake) => fake.client), [why]]);

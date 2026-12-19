@@ -144,7 +144,7 @@ function restingTool(mode: ViewerMode): Tool {
 }
 
 export function initialViewer(page = 0, layout: PageLayout = 'spread'): ViewerState {
-  return { mode: 'statblocks', tokenList: 'pages', tool: BROWSE, page: Math.max(0, page), layout, zoom: MIN_ZOOM, moved: 'jump', edit: null, hovered: null, shown: null, field: null, card: null, fixedHere: null, turn: null };
+  return { mode: 'statblocks', tokenList: 'all', tool: BROWSE, page: Math.max(0, page), layout, zoom: MIN_ZOOM, moved: 'jump', edit: null, hovered: null, shown: null, field: null, card: null, fixedHere: null, turn: null };
 }
 
 export function sameOwner(a: SquareOwner, b: SquareOwner): boolean {

@@ -29,6 +29,7 @@
 @use 'parts/panels' as panels;
 @use 'parts/stash' as stash;
 @use 'parts/flight' as flight;
+@use 'kit/notices' as notices;
 
 @include base.base;
 @include shell.shell;
@@ -57,4 +58,5 @@
 @include panels.panels;
 @include stash.stash;
 @include flight.flight;
+@include notices.atlas-notices;
 

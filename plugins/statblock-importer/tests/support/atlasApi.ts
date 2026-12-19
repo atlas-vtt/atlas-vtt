@@ -7,6 +7,7 @@
 import { booksFile, standInBooks, type BooksFile, type StandInBooks, type Turn } from './atlasStandInBooks';
 import { GENERIC_ROLES, later, standInCollections, standInLibrary, standInTokens, type HeldCollection, type StandInLibrary } from './atlasStandInLibrary';
 import { standInViews, type StandInViews } from './atlasStandInViews';
+import { standInHandout } from './standInHandout';
 
 type Remove = () => void;
 
@@ -100,7 +101,12 @@ export interface AtlasApi {
   };
   readonly views: { readonly overlayHost: () => Promise<ViewOverlayHost | null> };
   /** Newer Atlases only, under the same API version. */
-  readonly playerView?: { readonly showImage: (image: ArrayBuffer, name: string) => Promise<boolean> };
+  readonly playerView?: {
+    readonly showImage: (image: ArrayBuffer, name: string) => Promise<boolean>;
+    readonly handoutShown?: () => boolean;
+    readonly onHandoutChange?: (listener: () => void) => Remove;
+    readonly takeBackHandout?: () => void;
+  };
 }
 
 /** A picture shown to the players, as Atlas was handed it. */
@@ -121,6 +127,8 @@ function playerFormat(bytes: ArrayBuffer): boolean {
 export interface AtlasStandIn {
   readonly api: AtlasApi;
   readonly books: StandInBooks;
+  /** The handout players are shown, as Atlas keeps it: a test shows one from elsewhere in Atlas, or takes it back in Atlas's bar (`set`). */
+  readonly handout: { readonly shown: () => boolean; readonly set: (shown: boolean) => void };
   /** Every picture `playerView.showImage` showed. */
   readonly shown: ShownImage[];
   /** Every `assetManager.open`, with the tab asked for. */
@@ -184,10 +192,13 @@ export interface StandInOptions {
   readonly playerView?: boolean;
   /** Whether a player window is open or a table online to show a picture to (`showImage`'s answer). */
   readonly audience?: boolean;
+  /** An Atlas whose player view tells and takes back the handout shown (`true`, the default), or one before that. */
+  readonly handout?: boolean;
 }
 
 /** Atlas's API 0.3 with the library a test of the importer's seam reads; `overlayHost` needs a DOM. */
-export function atlasStandIn({ disk = atlasDisk(), turn = later, viewTurn, playerView = true, audience = true }: StandInOptions = {}): AtlasStandIn {
+export function atlasStandIn({ disk = atlasDisk(), turn = later, viewTurn, playerView = true, audience = true, handout = true }: StandInOptions = {}): AtlasStandIn {
+  const handouts = standInHandout();
   const shown: ShownImage[] = [];
   const opened: (AssetManagerTabId | undefined)[] = [];
   const closes = { count: 0 };
@@ -245,8 +256,10 @@ export function atlasStandIn({ disk = atlasDisk(), turn = later, viewTurn, playe
           if (!playerFormat(image)) throw new Error('Atlas playerView.showImage: the image is no PNG or WebP.');
           await turn();
           shown.push({ image, name });
+          if (audience) handouts.set(true);
           return audience;
         }),
+        ...(handout && { handoutShown: () => handouts.shown(), onHandoutChange: (listener: () => void) => handouts.subscribe(listener), takeBackHandout: () => handouts.set(false) }),
       }),
     }),
   });
@@ -254,6 +267,7 @@ export function atlasStandIn({ disk = atlasDisk(), turn = later, viewTurn, playe
     api,
     books: books.books,
     shown,
+    handout: handouts,
     opened,
     closes,
     made,
@@ -270,3 +284,4 @@ export function atlasStandIn({ disk = atlasDisk(), turn = later, viewTurn, playe
     },
   };
 }
+

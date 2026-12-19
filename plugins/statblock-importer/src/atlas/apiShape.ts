@@ -31,3 +31,10 @@ export function listOf<T>(value: unknown, read: (item: unknown) => T | null): T[
     return taken === null ? [] : [taken];
   }) : [];
 }
+
+/** What Atlas answered to a listener's subscribing, as the way to stop: a call to it where it is one. */
+export function removeOf(value: unknown): () => void {
+  return () => {
+    if (typeof value === 'function') Reflect.apply(value, undefined, []);
+  };
+}

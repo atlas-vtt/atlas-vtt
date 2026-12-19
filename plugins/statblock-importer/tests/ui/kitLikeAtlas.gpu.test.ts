@@ -5,7 +5,8 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
 import { Dialog } from '../../src/ui/common/Dialog';
 import { Button, CloseButton, SegmentedControl, ToggleSwitch } from '../../src/ui/common/primitives';
-import { atlasButton, atlasClose, atlasConfirm, atlasSegmented, atlasTabs, atlasToggle, type AtlasVariant, type DialogText } from '../support/atlasParts';
+import { atlasButton, atlasClose, atlasConfirm, atlasNotice, atlasSegmented, atlasTabs, atlasToggle, type AtlasVariant, type DialogText } from '../support/atlasParts';
+import { HOST_CLASSES, NOTICE_CLASSES } from '../../src/ui/notice/notices';
 
 /**
  * The kit's parts beside Atlas's, drawn by the rules Atlas builds: in both themes, at rest and in every state they take,
@@ -108,6 +109,17 @@ describe.each<Theme>(['dark', 'light'])('the kit beside Atlas, %s', (theme) => {
     expectNone(await differences(sides, pairs, [null, 'hover', 'focus']));
     const parts = pairs.flatMap(([at]) => ['__switch', '__thumb'].map((part) => [`${at} .atlas-toggle${part}`, `${at} .asi-toggle${part}`] as const));
     expectNone(await differences(sides, parts, [null]));
+  });
+
+  it('draws a notice as Atlas draws its notice card, placed in Obsidian\'s stack as Atlas places it', async () => {
+    const message = 'The PDF could not be added: it is not a PDF.';
+    const importer = h('div', { className: ['notice-container', ...HOST_CLASSES].join(' ') }, h('div', { className: ['notice', ...NOTICE_CLASSES].join(' '), role: 'status' }, message));
+    const sides = await sideBySide(theme, 420, 120, atlasNotice(message), importer);
+    // In a box of its own each, not fixed to the page's corner, so the two stand apart to be compared.
+    for (const side of [sides.atlas, sides.importer]) (side.querySelector('.notice-container') as HTMLElement).style.position = 'absolute';
+    await page.screenshot({ path: `__screenshots__/notice-beside-atlas-${theme}.png` });
+    expectNone(await differences(sides, [['.notice', '.notice']], [null]));
+    expectNone(await differences(sides, [['.notice-container', '.notice-container']], [null], { look: ['top', 'padding-top', 'padding-right', 'overflow-x', 'z-index'], pixels: false }));
   });
 
   it('draws a dialog as Atlas draws a confirmation: the dimming, the window, its title with an icon, message and buttons', async () => {

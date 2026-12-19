@@ -1,7 +1,9 @@
-import { Notice, type App, type TFile } from 'obsidian';
+import type { App, TFile } from 'obsidian';
 import { t } from '../i18n';
 import { sha256Hex } from '../library/pdfLocator';
 import { PdfPicker } from './pdfPicker';
+import { openModal } from './overAtlas';
+import { showNotice } from '../ui/notice/notices';
 
 /**
  * A book's PDF looked for by hand, and shown in the vault: the picked file must have the book's
@@ -19,13 +21,13 @@ export interface PickedPdf {
 export function pickBookPdf(app: App, book: { readonly sha256: string; readonly title: string }, picked: PickedPdf): void {
   const check = async (name: string, data: () => Promise<ArrayBuffer>, take: () => void): Promise<void> => {
     if ((await sha256Hex(await data())) === book.sha256) take();
-    else new Notice(t('library.otherPdf', { file: name, title: book.title }));
+    else showNotice(t('library.otherPdf', { file: name, title: book.title }));
   };
-  new PdfPicker(
+  openModal(new PdfPicker(
     app,
     (file) => void check(file.name, () => app.vault.readBinary(file), () => picked.vault(file)),
     (file) => void check(file.name, () => file.arrayBuffer(), () => picked.computer(file)),
-  ).open();
+  ));
 }
 
 const FILE_EXPLORER = 'file-explorer';

@@ -1,4 +1,4 @@
-import { Notice, TFile } from 'obsidian';
+import { TFile } from 'obsidian';
 import type { BookSession } from '../book/BookSession';
 import type { BookSessions, ProbeAdd } from '../book/BookSessions';
 import type { Ticket } from '../book/BookLives';
@@ -11,6 +11,7 @@ import { aspectOf, type LibraryBook } from '../library/libraryModel';
 import type { KeptPdf } from '../library/vaultCopy';
 import { extractsIn } from './extracts';
 import { unaddedText } from './unopenedText';
+import { showNotice } from '../ui/notice/notices';
 
 /**
  * Where each step of an add ends, 0 to 1, as its card on Atlas's Books tab shows it: a PDF from outside the vault is
@@ -87,7 +88,7 @@ async function inVault(parts: AddingParts, pdf: AddedPdf, copied: (done: number,
     return await parts.keep(source, pdf.collectionId, (bytes) => copied(bytes, source.size));
   } catch (error: unknown) {
     console.error('[Atlas Statblock Importer] The PDF could not be copied into the vault', error);
-    new Notice(t('library.unadded.copy', { file: source.name }));
+    showNotice(t('library.unadded.copy', { file: source.name }));
     return null;
   }
 }
@@ -118,7 +119,7 @@ export async function addPdf(parts: AddingParts, request: AddRequest, steps: Add
   const pdf = await inVault(parts, request, along(0, COPIED));
   if (!pdf) return 'none';
   const read = along(source instanceof TFile ? 0 : COPIED, HASHED);
-  const job = await parts.probe(pdf.file, ticket, { collectionId, read, unopened: (file, why) => new Notice(unaddedText(file, why)) });
+  const job = await parts.probe(pdf.file, ticket, { collectionId, read, unopened: (file, why) => showNotice(unaddedText(file, why)) });
   if (!job) {
     await pdf.drop();
     return 'none';
@@ -142,9 +143,9 @@ async function placed(parts: AddingParts, { source, ticket, collectionId, watche
   if (collectionId !== null) {
     const added = await placeAdded(parts.library, parts.sessions, { job, before, collectionId, ticket });
     if (!added) return 'none';
-    if (added.moved) new Notice(t('library.movedTo', { title: added.moved.title, collection: parts.collectionName(collectionId) }));
+    if (added.moved) showNotice(t('library.movedTo', { title: added.moved.title, collection: parts.collectionName(collectionId) }));
   } else if (parts.sessions.get(job.sessionId) !== job || parts.sessions.lives.forgottenSince(job.sha256, ticket)) return 'none';
-  if (!watched && extractsIn(job) && !job.extractable) new Notice(t('reader.noExtraction.notice', { file: source.name }));
+  if (!watched && extractsIn(job) && !job.extractable) showNotice(t('reader.noExtraction.notice', { file: source.name }));
   await within(parts.covers.settled(job.sha256), SETTLE_LIMIT_MS);
   steps.step(COVERED, book);
   await within(parts.handedIn(), SETTLE_LIMIT_MS);

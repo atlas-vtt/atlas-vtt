@@ -50,13 +50,13 @@ const tokensTool = (opened: ToolBook): HTMLButtonElement => element<HTMLButtonEl
 
 describe('the token tool in a narrow floating panel', () => {
   for (const width of [534, 700]) {
-    it(`says in the bar how many tokens there are and offers Import from the start, moving no page as it comes, ${width} px`, async () => {
+    it(`says in the top row how many tokens there are and offers Import from the start, moving no page as it comes, ${width} px`, async () => {
       book = await openToolBook({ mode: 'floating', width, height: 640, layout: 'single', page: 3 });
       await settle();
       const pages = [...book.host.querySelectorAll('.asi-reader-page')].map((each) => box(each));
       act(() => tokensTool(book!).click());
       await settle();
-      const bar = element(book.host, '.asi-reader-bar');
+      const bar = element(book.host, '.asi-book-header');
       expect([element(bar, '.asi-token-count').textContent, book.host.querySelector('.asi-token-side')]).toEqual([t('tokens.count', { count: 0 }), null]);
       expect([...book.host.querySelectorAll('.asi-reader-page')].map((each) => box(each))).toEqual(pages);
       act(() => book?.job.tokens?.book.edit({ type: 'addToken', crop: { page: 3, rect: [60, 60, 200, 200] }, name: 'Barrow Wight' }));
@@ -100,7 +100,7 @@ describe('the token tool in a narrow floating panel', () => {
     expect([book.host.querySelector('.asi-token-side'), work.store.getState().draft?.tokens.length]).toEqual([null, 2]);
   });
 
-  it('says in the bar what an import made while the sheet is closed, with the way to take it back, and the count again once the sheet says it', async () => {
+  it('says in the top row what an import made while the sheet is closed, with the way to take it back, and the count again once the sheet says it', async () => {
     book = await openToolBook({ mode: 'floating', width: 534, height: 640, layout: 'single', page: 3 });
     await settle();
     act(() => tokensTool(book!).click());
@@ -110,7 +110,7 @@ describe('the token tool in a narrow floating panel', () => {
     act(() => work.book.edit({ type: 'addToken', crop: { page: 3, rect: [60, 60, 200, 200] }, name: 'Barrow Wight' }));
     await act(async () => work.book.save());
     await settle();
-    const bar = element(book.host, '.asi-reader-bar');
+    const bar = element(book.host, '.asi-book-header');
     const undo = element<HTMLButtonElement>(bar, '.asi-token-undo');
     expect([book.host.querySelector('.asi-token-side'), element(bar, '.asi-token-count').textContent, undo.textContent]).toEqual([null, t('book.saved.tokensTitle', { count: 1 }), t('undo.confirm')]);
     expect(unreached([undo])).toEqual([]);

@@ -19,7 +19,7 @@ import { openPdfDocument, type DocumentOpening, type PdfDocument, type PdfWorker
 
 /** Why a PDF cannot be opened at all, so it can be neither read nor shown. */
 export type Unopened =
-  | { readonly kind: 'password' | 'not-pdf' | 'too-large' | 'no-pages' }
+  | { readonly kind: 'password' | 'not-pdf' | 'too-large' }
   | { readonly kind: 'damaged'; readonly message: string };
 
 function unopenedOf(opened: Exclude<DocumentOpening, { readonly kind: 'opened' }>): Unopened {
@@ -60,7 +60,8 @@ export async function openPdf(opening: PdfOpening, fileName: string, source: Boo
   if (opened?.kind !== 'opened') return null;
   const { document } = opened;
   const matched = sha256 === null || document.info.sha256 === sha256 ? document.info : null;
-  if (matched?.pageCount === 0) opening.unopened(fileName, { kind: 'no-pages' });
+  // A file MuPDF finds no page in is no PDF to the GM, though it may begin as one: what follows its first line is not.
+  if (matched?.pageCount === 0) opening.unopened(fileName, { kind: 'not-pdf' });
   if (!matched || matched.pageCount === 0) {
     document.close();
     return null;

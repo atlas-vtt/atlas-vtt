@@ -160,12 +160,21 @@ export class TFolder extends TAbstractFile {
   }
 }
 
+/** The window Obsidian would show a notice or open a modal in now: the one it counts active, where a test sets one. */
+function activeDocumentNow(): Document | null {
+  const active: unknown = Reflect.get(globalThis, 'activeWindow');
+  return active ? (active as Window).document : null;
+}
+
 export class Notice {
   /** Every message shown, oldest first, for a test to read and clear. */
   static shown: string[] = [];
+  /** The document each was shown in, as Obsidian picks it, where a test made a window active. */
+  static shownIn: (Document | null)[] = [];
   // Keep a signature close to Obsidian's constructor.
   constructor(message: string, _timeout?: number) {
     Notice.shown.push(message);
+    Notice.shownIn.push(activeDocumentNow());
   }
   hide(): void {}
 }
@@ -200,8 +209,12 @@ export class Modal {
     this.titleEl = document.createElement('div');
   }
 
+  /** The document each modal opened in, as Obsidian picks it, where a test made a window active. */
+  static openedIn: (Document | null)[] = [];
+  readonly containerEl: HTMLElement = document.createElement('div');
+
   setTitle(title: string): this { this.titleEl.textContent = title; return this; }
-  open(): void {}
+  open(): void { Modal.openedIn.push(activeDocumentNow()); }
   close(): void {}
   onOpen(): void {}
   onClose(): void {}

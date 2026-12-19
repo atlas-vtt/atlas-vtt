@@ -46,6 +46,10 @@ export interface PanelHandle {
   hold(): () => void;
   /** Keeps the panel's floating box in `shape`, or in none: the box takes it and gives back the one it had before as it goes. */
   setShape(shape: PanelShape | null): void;
+  /** Widens the floating panel `by` pixels around its middle, as the user's resize does, where the view has the room; whether it had. */
+  widen(by: number): boolean;
+  /** Whether the floating panel could be widened `by` pixels, the view having the room. */
+  canWiden(by: number): boolean;
 }
 
 /** Calls what the page handed in; its throw goes no further than the console. */
@@ -64,6 +68,8 @@ export interface PanelLayerLink {
   meta(id: number, change: { label?: string; cover?: string | null }): void;
   busy(id: number, busy: boolean): void;
   shape(id: number, shape: PanelShape | null): void;
+  /** Widens floating panel `id` `by` pixels where the view has the room, or only says whether it could (`asking`). */
+  widen(id: number, by: number, asking?: boolean): boolean;
 }
 
 /**
@@ -130,6 +136,8 @@ export class LayerPanel {
         };
       },
       setShape: (shape: PanelShape | null): void => layer.shape(id, shape),
+      widen: (by: number): boolean => layer.widen(id, by),
+      canWiden: (by: number): boolean => layer.widen(id, by, true),
     });
   }
 

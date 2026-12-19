@@ -1,7 +1,7 @@
 import React, { startTransition } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
-import { Notice, type App, type EventRef, type WorkspaceLeaf } from 'obsidian';
+import type { App, EventRef, WorkspaceLeaf } from 'obsidian';
 import type { OverlayHost } from '../atlas/atlasViews';
 import { t } from '../i18n';
 import { PortalRoot } from '../ui/common/PortalRoot';
@@ -12,12 +12,13 @@ import { closeOnEscape, inActiveTab } from './overlayEscape';
 import { BookFlights } from './flight/BookFlights';
 import type { CoverPictures } from './flight/coverPictures';
 import { atlasCardLook } from './flight/flightPlaces';
-import { cascadeRect, clampRect, firstRect, type Frame, type Rect } from './panelGeometry';
+import { cascadeRect, clampRect, firstRect, widened, type Frame, type Rect } from './panelGeometry';
 import { isModal, isShowing, type PanelPlace, type PanelRecord, type PlaceEvent } from './panelPlace';
 import { keptBoxes, readPanelPrefs, writePanelPrefs } from './panelPrefs';
 import type { PanelShape } from './panelShape';
 import { PanelStore } from './panelStore';
 import { PanelLayerView, type PanelActions } from './PanelLayerView';
+import { showNotice } from '../ui/notice/notices';
 
 let nextPanelId = 0;
 
@@ -142,7 +143,7 @@ export class PanelLayer implements PanelLayerLink {
       else panel.mount();
     } catch (error) {
       console.error('[Atlas Statblock Importer] A book could not be shown:', error);
-      new Notice(t('panel.failed'));
+      showNotice(t('panel.failed'));
       this.place(id, 'close');
       return panel.handle;
     }
@@ -163,6 +164,13 @@ export class PanelLayer implements PanelLayerLink {
 
   busy(id: number, busy: boolean): void {
     this.store.dispatch({ type: 'busy', id, busy });
+  }
+
+  widen(id: number, by: number, asking = false): boolean {
+    const record = this.store.get(id);
+    const rect = record?.mode === 'floating' && this.panels.has(id) ? widened(record.rect, by, this.frame()) : null;
+    if (rect && !asking) this.moved(id, rect);
+    return rect !== null;
   }
 
   shape(id: number, shape: PanelShape | null): void {

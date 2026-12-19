@@ -5,6 +5,7 @@ import { useDraft } from '../scan/book/BookContext';
 import { savedTitle } from '../scan/book/BookSaved';
 import { ImportButton } from '../scan/book/ImportButton';
 import { useExtractionState } from '../scan/useExtraction';
+import { useShowTokens } from './useShowTokens';
 
 interface TokenImportProps {
   /** The book makes tokens alone: its Import takes its tokens, and offers no scopes. */
@@ -23,10 +24,12 @@ export function TokenImport({ tokensOnly, listShown, onOptions, onUndo }: TokenI
   const draft = useDraft();
   const summary = useExtractionState((state) => (state.step === 'saved' ? state.summary : null));
   const undoable = useExtractionState((state) => state.lastImport !== null);
+  const showTokens = useShowTokens();
   const told = summary !== null && !listShown;
   return (
     <>
       <span className="asi-token-count" data-told={told || undefined}>{told ? savedTitle(summary) : t('tokens.count', { count: draft.tokens.length })}</span>
+      {told && showTokens && <Button type="button" variant="ghost" size="sm" className="asi-token-show" onClick={showTokens}>{t('book.saved.showTokens')}</Button>}
       {told && undoable && <Button type="button" variant="ghost" size="sm" className="asi-token-undo" onClick={onUndo}>{t('undo.confirm')}</Button>}
       <ImportButton tokensOnly={tokensOnly} onOptions={onOptions} onUndo={onUndo} />
     </>

@@ -19,6 +19,7 @@ import { atlasSource, memoryLastSystem, storeOn, TEXTS } from '../scanJob/scanJo
 import { atlasWith, memoryAdapter, memoryApp, tokenLibrary } from '../scanJob/scanFixtures';
 import { info } from './jobFixtures';
 import { panelOf } from './panelStandIn';
+import { standInHandout } from './standInHandout';
 
 /**
  * A real book in a real shell, in the browser: the importer's sessions of a build that makes tokens alone (or of one
@@ -81,6 +82,8 @@ export interface ToolBook {
   readonly regions: Region[];
   /** What Atlas showed the players, in order. */
   readonly shown: Shown[];
+  /** The handout players are shown, as Atlas keeps it: one shown from elsewhere in Atlas, or taken back in its bar (`set`). */
+  readonly handout: { readonly shown: () => boolean; readonly set: (shown: boolean) => void };
   /** Atlas shows what it held (`holdShow`). */
   readonly letShow: () => void;
   /** Escape pressed in the panel, as Obsidian hands it to the book's scope: whether the book took it. */
@@ -121,10 +124,12 @@ export async function openToolBook({ mode, width = 1100, height = 700, theme = '
   const renders: number[] = [];
   const regions: Region[] = [];
   const shown: Shown[] = [];
+  const handouts = standInHandout();
   const held: (() => void)[] = [];
   const showImage = async (image: ArrayBuffer, name: string): Promise<boolean> => {
     if (holdShow) await new Promise<void>((done) => held.push(done));
     shown.push({ image, name });
+    handouts.set(true);
     return true;
   };
   // Obsidian gives every element its window and document, and the window its `createEl`.
@@ -143,13 +148,16 @@ export async function openToolBook({ mode, width = 1100, height = 700, theme = '
     modifyBinary: async (file: { path: string }, data: ArrayBuffer) => void binaries.set(file.path, data),
   });
   const sessions = new BookSessions({
-    app: vault.app, workers: await pageWorkers(renders, regions), ...TEXTS, books: storeOn(memoryAdapter()), atlas: atlasSource(atlasWith({ tokens: tokenLibrary(), playerView: playerView ? { showImage } : null }), { app: vault.app }),
+    app: vault.app, workers: await pageWorkers(renders, regions), ...TEXTS, books: storeOn(memoryAdapter()), atlas: atlasSource(atlasWith({ tokens: tokenLibrary(), playerView: playerView ? { showImage, handout: { shown: handouts.shown, subscribe: handouts.subscribe, takeBack: () => handouts.set(false) } } : null }), { app: vault.app }),
     stampOf: () => null, unopened: () => undefined, lastSystem: memoryLastSystem(), ...(extracts ? {} : { extracts: false as const }),
   });
   const job = await sessions.probe('Book.pdf', { kind: 'vault', path: 'Books/Book.pdf' }, () => Promise.resolve(new TextEncoder().encode('b'.repeat(64)).buffer as ArrayBuffer), 'b'.repeat(64));
   if (!job) throw new Error('The book did not open.');
   job.reader.edit({ type: 'view', page });
-  const settings = new ImporterSettings({ loadData: () => Promise.resolve({ bookOnly, pageLayout: layout }), saveData: () => Promise.resolve() });
+  // How the book's panel was left showing it, the book's own choices.
+  job.reader.edit({ type: 'zen', zen: bookOnly });
+  job.reader.edit({ type: 'layout', layout });
+  const settings = new ImporterSettings({ loadData: () => Promise.resolve({}), saveData: () => Promise.resolve() });
   await settings.load();
   const layer = document.body.appendChild(document.createElement('div'));
   layer.className = 'asi-importer asi-panel-layer';
@@ -178,6 +186,7 @@ export async function openToolBook({ mode, width = 1100, height = 700, theme = '
   const drawn = (): number => host.querySelectorAll('.asi-reader-page canvas[data-drawn]').length;
   for (let tries = 0; tries < 200 && drawn() < 2; tries++) await act(async () => new Promise((done) => setTimeout(done, 20)));
   return {
+    handout: handouts,
     job, frame, host, keys, settings, renders, regions, shown,
     letShow: () => {
       for (const done of held.splice(0)) done();

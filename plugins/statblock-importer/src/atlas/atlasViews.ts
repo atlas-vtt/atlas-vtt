@@ -3,7 +3,7 @@
  * Atlas lays over one of its views for plugins' panels (API 0.3). Read by shape; every answer is checked before it is used.
  */
 
-import { callOf, isRecord } from './apiShape';
+import { callOf, removeOf, isRecord } from './apiShape';
 
 /** Takes back what a call added; calling it again does nothing. */
 export type Remove = () => void;
@@ -11,6 +11,11 @@ export type Remove = () => void;
 export interface AtlasAssetManager {
   /** Opens the asset manager on its Books tab. */
   readonly openBooks: () => void;
+  /**
+   * Opens the asset manager on its Tokens tab. Atlas's API opens a tab and no more: it can neither search it nor pick
+   * tokens in it, so the tokens an import made are not singled out.
+   */
+  readonly openTokens: () => void;
   /** Closes the asset manager where it is open. */
   readonly close: () => void;
 }
@@ -28,12 +33,6 @@ export interface OverlayHost {
 export interface AtlasViews {
   /** Brings an Atlas view to the front and gives its overlay host; `null` where no view could open. */
   readonly overlayHost: () => Promise<OverlayHost | null>;
-}
-
-function removeOf(value: unknown): Remove {
-  return () => {
-    if (typeof value === 'function') Reflect.apply(value, undefined, []);
-  };
 }
 
 /** An element of any window: one of a popout is no `HTMLElement` of the main window's. */
@@ -56,6 +55,7 @@ export function assetManagerOf(api: Record<string, unknown>): AtlasAssetManager 
   if (!open || !close) return null;
   return {
     openBooks: () => void open('books'),
+    openTokens: () => void open('tokens'),
     close: () => void close(),
   };
 }

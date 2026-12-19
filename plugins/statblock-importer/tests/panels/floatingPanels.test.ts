@@ -181,10 +181,13 @@ describe('a floating panel', () => {
 });
 
 describe('a resting panel', () => {
-  it('marks itself and the host idle while floating with the pointer away, and never while full', async () => {
+  it('keeps its bars while floating with the pointer away, rests in Zen mode alone, and never while full', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     try {
       const { shown, frame } = await floatingPage();
+      act(() => { vi.advanceTimersByTime(IDLE_DELAY_MS * 4); });
+      expect([frame().hasAttribute('data-idle'), shown.host()!.hasAttribute('data-atlas-panel-idle')]).toEqual([false, false]);
+      act(() => shown.handle()!.setShape({ ratio: 0.75, gap: 0 }));
       act(() => { vi.advanceTimersByTime(IDLE_DELAY_MS); });
       expect(frame().hasAttribute('data-idle')).toBe(true);
       expect(shown.host()!.hasAttribute('data-atlas-panel-idle')).toBe(true);

@@ -39,7 +39,7 @@ export function PanelFrame({ panel, depth, modal, actions }: PanelFrameProps): R
   // Its buttons, hidden while its book flies, mount after the frame the flight sets out in.
   const buttons = useAfterFirstFrame(flown, frame);
   const clearWindowControls = useWindowControlsRoom(frame, `${place}:${mode}:${rect.x},${rect.y},${rect.width}`);
-  const idle = usePanelIdle(frame, place === 'floating');
+  const idle = usePanelIdle(frame, place === 'floating' && shaped);
   const idleMark = idle ? '' : undefined;
   // Stashed, it is hidden and kept only for its page's state: to Atlas and to a screen reader no dialog stands there.
   const dialog = place === 'stashed' ? {} : { role: 'dialog', 'aria-modal': modal, 'aria-label': panel.label };

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { t } from '../../src/i18n';
-import { mountPanel } from './tokensPanel';
+import { drawnName, mountPanel } from './tokensPanel';
 import { openTokenBook } from './tokenBookRig';
 
 afterEach(() => {
@@ -9,7 +9,7 @@ afterEach(() => {
 });
 
 describe('a token drawn on a book', () => {
-  it('is named by a number no other token of the book has, also after one was removed', async () => {
+  it('is named after the book and its page, counted where a token of the book has that name, also after one was removed', async () => {
     const rig = await openTokenBook();
     const panel = mountPanel(rig);
     const { host } = panel;
@@ -25,7 +25,7 @@ describe('a token drawn on a book', () => {
     await panel.settle();
     panel.drag(page(), [20, 200], [80, 260]);
     await panel.settle();
-    expect(rig.job.tokens?.store.getState().draft?.tokens.map((token) => token.name)).toEqual(['Token 1', 'Token 3', 'Token 4']);
+    expect(rig.job.tokens?.store.getState().draft?.tokens.map((token) => token.name)).toEqual([drawnName(rig.job, 0), drawnName(rig.job, 0, 3), drawnName(rig.job, 0, 2)]);
     panel.unmount();
     await rig.sessions.dispose();
   });

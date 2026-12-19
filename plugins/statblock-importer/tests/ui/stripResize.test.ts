@@ -71,7 +71,7 @@ describe('the strip\'s resize handle', () => {
     pointer(handle(), 'pointermove', 1380);
     expect([shown(), saved]).toEqual(['620px', []]);
     pointer(handle(), 'pointerup', 1380);
-    expect([shown(), saved]).toEqual(['620px', [{ pageLayout: 'spread', bookOnly: false, stripWidth: 620, openLinksInAtlas: true, pageTurnAnimation: true, pageTurnSound: true, watch: NO_WATCH }]]);
+    expect([shown(), saved]).toEqual(['620px', [{ stripWidth: 620, openLinksInAtlas: true, pageTurnAnimation: true, pageTurnSound: true, watch: NO_WATCH }]]);
   });
 
   it('holds the strip within its limits however far it is dragged', () => {
@@ -97,6 +97,6 @@ describe('the strip\'s resize handle', () => {
     act(() => {
       handle().dispatchEvent(new MouseEvent('dblclick', { bubbles: true, button: 0 }));
     });
-    expect([shown(), saved]).toEqual([`${STRIP_WIDTH.default}px`, [{ pageLayout: 'spread', bookOnly: false, stripWidth: STRIP_WIDTH.default, openLinksInAtlas: true, pageTurnAnimation: true, pageTurnSound: true, watch: NO_WATCH }]]);
+    expect([shown(), saved]).toEqual([`${STRIP_WIDTH.default}px`, [{ stripWidth: STRIP_WIDTH.default, openLinksInAtlas: true, pageTurnAnimation: true, pageTurnSound: true, watch: NO_WATCH }]]);
   });
 });

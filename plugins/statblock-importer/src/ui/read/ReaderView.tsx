@@ -17,7 +17,7 @@ import { focusReducer, IDLE } from './readerFocus';
 import { ReaderPage } from './ReaderPage';
 import type { NamingBookmark } from './BookmarkButtons';
 import { ReaderSide } from './ReaderSide';
-import { ToolHosts, ToolHostsProvider } from '../tools/toolHosts';
+import { ToolHostsProvider, useReaderHosts } from '../tools/toolHosts';
 import { useFocusKept } from './useFocusKept';
 import type { PagesTool } from '../tools/ToolsContext';
 
@@ -65,7 +65,7 @@ export function ReaderView({ inbox, compact, floating, statblocks, tool = null, 
   const [naming, setNaming] = useState<NamingBookmark | null>(null);
   const [scroll, setScroll] = useState<{ readonly page: number; readonly top: number } | null>(null);
   const root = useRef<HTMLDivElement>(null);
-  const hosts = useMemo(() => new ToolHosts(), []);
+  const hosts = useReaderHosts();
   const spreadHost = useCallback((element: HTMLDivElement | null) => hosts.spread(element), [hosts]);
   const toolOn = tool !== null;
   const toolSide = tool?.tool.side ?? null;
@@ -83,6 +83,12 @@ export function ReaderView({ inbox, compact, floating, statblocks, tool = null, 
   useEffect(() => {
     if (compact) setSide(false);
   }, [compact]);
+  // A sheet over the pages, the side panel is what Escape closes first; beside the pages it is no layer, and Escape
+  // goes on to whatever holds the book.
+  useEffect(() => (compact && side ? keys.useEscape(() => {
+    setSide(false);
+    return true;
+  }) : undefined), [keys, compact, side]);
   // `shownKey` stands for the pages in view.
   useEffect(() => dispatchFocus({ type: 'shown', pages: shownKey.split(',').map(Number) }), [shownKey]);
   useEffect(() => (focus.kind === 'idle' ? undefined : keys.useEscape(() => {
