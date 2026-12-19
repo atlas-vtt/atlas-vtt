@@ -15,6 +15,7 @@ import { HandleHitArea } from './utils/handleHitArea';
 import { levelObjects } from '../levels/levelObjects';
 import { mapTokens } from '../tokens/offMap';
 import { toolSwitch } from '../types/toolSwitches';
+import { TOKEN_TURN_ENDED } from './tokenTurnEvents';
 
 export class TokenRotationUI {
   private viewport: Viewport;
@@ -61,7 +62,7 @@ export class TokenRotationUI {
 
     // A turn without the handle (Shift and a drag on the token) hides it
     window.addEventListener('atlas-token-rotation-started', this.onTurnStarted);
-    window.addEventListener('atlas-token-rotation-ended', this.onTurnEnded);
+    window.addEventListener(TOKEN_TURN_ENDED, this.onTurnEnded);
   }
   
   /**
@@ -423,7 +424,7 @@ export class TokenRotationUI {
     this.updateHandlePositions();
 
     // Show other UI elements again after rotation completes
-    window.dispatchEvent(new CustomEvent('atlas-token-rotation-ended', {
+    window.dispatchEvent(new CustomEvent(TOKEN_TURN_ENDED, {
       detail: { tokenIds: rotatedTokenIds }
     }));
     
@@ -558,7 +559,7 @@ export class TokenRotationUI {
     window.removeEventListener('atlas-token-resize-started', this.onResizeStarted);
     window.removeEventListener('atlas-token-resize-ended', this.onResizeEnded);
     window.removeEventListener('atlas-token-rotation-started', this.onTurnStarted);
-    window.removeEventListener('atlas-token-rotation-ended', this.onTurnEnded);
+    window.removeEventListener(TOKEN_TURN_ENDED, this.onTurnEnded);
     
     // Destroy textures
     for (const texture of this.iconTextures.values()) {
