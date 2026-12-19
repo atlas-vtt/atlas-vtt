@@ -27,9 +27,13 @@ describe('a book read in a floating panel', () => {
     expect(declarations(`${bookOnly} .asi-reader-popover`)).toContain('z-index: 5');
   });
 
-  it('gives a page in a floating panel the panel\'s corners, its bitmap included', () => {
-    expect(declarations('.asi-importer .asi-book-shell[data-panel=floating]')).toContain('--asi-page-radius: 15.5px');
-    for (const part of ['.asi-book-page', '.asi-book-page__canvas']) expect(declarations(`.asi-importer .asi-book-shell[data-panel=floating] ${part}`)).toContain('border-radius: var(--asi-page-radius)');
+  it('gives a page the floating panel\'s corners, its bitmap included, in a floating panel and over the whole view alike', () => {
+    for (const panel of ['floating', 'full']) {
+      expect(declarations(`.asi-importer .asi-book-shell[data-panel=${panel}]`), panel).toContain('--asi-page-radius: 15.5px');
+      for (const part of ['.asi-book-page', '.asi-book-page__canvas']) expect(declarations(`.asi-importer .asi-book-shell[data-panel=${panel}] ${part}`), panel).toContain('border-radius: var(--asi-page-radius)');
+      // At the spine neither page has a corner of its own.
+      expect(declarations(`.asi-importer .asi-book-shell[data-panel=${panel}] .asi-book-slot[data-side=left] .asi-book-page`), panel).toEqual(['border-top-right-radius: 0', 'border-bottom-right-radius: 0']);
+    }
   });
 
   it('cuts a page zoomed past its view with rounded corners', () => {
