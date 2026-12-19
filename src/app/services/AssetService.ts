@@ -36,6 +36,7 @@ import { CacheWriteError } from './library/saveFailures';
 import { showNotice } from '../ui/notice';
 import { workSlices } from '../utils/workSlices';
 import type { DeleteOptions, DoneDelete } from './assetDelete';
+import { COLLECTION_SETTINGS_CHANGED } from './assetEvents';
 
 export interface BaseAsset {
   id: string;
@@ -1445,7 +1446,7 @@ export class AssetService {
   private async readLibraryFiles(): Promise<LibraryMergeResult> {
     // Inside the write queue, so no save writes a file while it is read.
     const merged = await this.writes.run(() => this.library.read(this.metadata!));
-    for (const id of merged.changedCollections) this.app.workspace.trigger('atlas-vtt:collection-settings-changed', id);
+    for (const id of merged.changedCollections) this.app.workspace.trigger(COLLECTION_SETTINGS_CHANGED, id);
     if (merged.retryAt !== null) this.checkAgainAt(merged.retryAt);
     return merged;
   }
@@ -1585,7 +1586,7 @@ export class AssetService {
     collection.settings = { ...collection.settings, ...settings };
     collection.modifiedAt = Date.now();
     // Open maps apply the change at once; the write to disk follows
-    this.app.workspace.trigger('atlas-vtt:collection-settings-changed', collectionId);
+    this.app.workspace.trigger(COLLECTION_SETTINGS_CHANGED, collectionId);
     await this.saveMetadata();
   }
 

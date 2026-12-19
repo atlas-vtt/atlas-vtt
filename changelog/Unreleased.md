@@ -8,9 +8,15 @@
 ## Atlas Online
 
 - Players can turn their own tokens, so a token with a vision cone looks where they want: hold Shift and drag the token with the mouse, press Q or E, or use the two turn keys in the token's sheet on a phone or tablet and on the remote. The keys that step and turn a token go by their place on the keyboard, so they work on any layout, and each player can change them under More → Keys. While you have paused play, or while a token waits for its turn, it cannot be turned.
+- Sidekick no longer shows what a roll came to under the statblock, so it never gives away a result before the dice land in Atlas. A roll you pressed still shows whether Atlas rolled it.
+
+## Improved
+
+- Tags are listed alphabetically in the asset manager's sidebar and under Manage tags and collections.
 
 ## Fixed
 
+- Creatures under Fog of War no longer show a ring above the fog to your players, in the player window, session view or online, when their vision is switched on. Only the party keeps its ring there: player characters, tokens you gave a player, and tokens you moved to the players' side.
 - Closing the player window takes back the picture it showed.
 - With the player window open, Atlas's messages, dialogs and shortcuts such as Tab, and other plugins' pickers, stay in your window instead of going to the players' screen. Messages show in your other Obsidian windows too.
 - A fogged world map, and every fogged place its pins lead into, shows in the players' Map section under its fog as at the table, and lit places as each player sees them there, instead of being left out or saying that no world map was chosen.
@@ -56,3 +62,4 @@
 - Deleting a collection also takes off your maps the tokens that were moved into it while the confirmation was open.
 - When Atlas cannot save a library file to your vault, it tells you once and keeps trying.
 - A map import that fails no longer leaves its collection looking changed to sync tools.
+- In Italian, the initiative tracker, its rules, the turn banner and the players' view say Giro instead of Round.

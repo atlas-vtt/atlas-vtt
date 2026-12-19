@@ -55,7 +55,7 @@ describe('the stash\'s books', () => {
     expect(shown.some((book) => book.rotate < 0) && shown.some((book) => book.rotate > 0)).toBe(true);
   });
 
-  it('pop up behind the front one on hover, each cover clear of the others, while the front one lifts a little', () => {
+  it('pop up behind the front one on hover as one heap: two above it, a third lower beside it and no further right, while the front one lifts a little', () => {
     const { heapBottom } = view(600);
     const [front, ...peeking] = targets(5, 'peeking', 400);
     expect(front!.y).toBeLessThan(0);
@@ -63,13 +63,16 @@ describe('the stash\'s books', () => {
     expect(front!.scale).toBeGreaterThan(HEAP_SCALE);
     const up = peeking.slice(0, PEEK_COUNT);
     expect(up).toHaveLength(3);
-    const frontTop = box(front!, heapBottom).top;
-    const tops = up.map((book) => box(book, heapBottom).top);
-    for (const top of tops) expect(top).toBeLessThan(frontTop - 10);
-    // The newest under the front one rises highest.
-    expect(Math.min(...tops)).toBe(tops[0]);
-    const centres = up.map((book) => book.x);
-    for (let at = 1; at < centres.length; at++) expect(centres[at]! - centres[at - 1]!).toBeGreaterThan(30);
+    const [frontBox, first, second, third] = [front!, ...up].map((book) => box(book, heapBottom));
+    // The two under the front one rise above it, the newest highest, their covers apart.
+    for (const above of [first!, second!]) expect(above.top).toBeLessThan(frontBox!.top - 10);
+    expect(first!.top).toBeLessThan(second!.top);
+    expect(up[1]!.x - up[0]!.x).toBeGreaterThan(30);
+    // The third comes out lower, beside the front one where its cover shows, and does not lead the heap off to the right.
+    expect(third!.top).toBeGreaterThan(second!.top + 30);
+    expect(third!.right).toBeGreaterThan(frontBox!.right + 30);
+    expect(third!.right).toBeLessThan(second!.right + 10);
+    expect(third!.bottom).toBeLessThan(frontBox!.bottom + 6);
     expect(peeking.slice(PEEK_COUNT).every((book) => book.opacity === 0)).toBe(true);
   });
 

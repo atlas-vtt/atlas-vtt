@@ -18,6 +18,7 @@ import { runInBackground } from '../../../../utils/backgroundTask';
 import { PANEL_ENTER_MS } from '../../../../utils/motion';
 import type { AtlasView } from '../../../../atlas-view';
 import { useBookCards } from './useBookCards';
+import { REFRESH_ASSETS, SCENE_THUMBNAIL_UPDATED } from '../../../../services/assetEvents';
 
 export interface AssetData {
   /** The tab's folders; on the Characters tab without those only player characters fill. */
@@ -180,7 +181,7 @@ export function useAssetData(
   // Scene thumbnails are rendered by open map views, e.g. right after a new scene opens
   useEffect(() => {
     if (!app || activeTab !== 'scenes') return;
-    const ref = app.workspace.on('atlas-vtt:scene-thumbnail-updated', () => { void loadAssetsForActiveTab(); });
+    const ref = app.workspace.on(SCENE_THUMBNAIL_UPDATED, () => { void loadAssetsForActiveTab(); });
     return () => { app.workspace.offref(ref); };
   }, [app, activeTab, loadAssetsForActiveTab]);
 
@@ -265,7 +266,7 @@ export function useAssetData(
 
   useEffect(() => {
     if (!app) return;
-    const refreshRef = app.workspace.on('atlas-vtt:refresh-assets', () => runInBackground(refreshFromDisk(), 'Refreshing asset metadata'));
+    const refreshRef = app.workspace.on(REFRESH_ASSETS, () => runInBackground(refreshFromDisk(), 'Refreshing asset metadata'));
     return () => { app.workspace.offref(refreshRef); };
   }, [app, refreshFromDisk]);
 

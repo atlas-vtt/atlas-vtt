@@ -62,7 +62,8 @@ const TagManager: React.FC<TagManagerProps> = ({
     tagGroup ? onUpdateTag(tagGroup, id, name) : onUpdateCollection(id, name);
   const existsMessage = tagGroup ? t('am.manage.tagExists') : t('am.manage.collectionExists');
 
-  const filteredItems = items.filter((item) => item.name.toLowerCase().includes(searchValue.toLowerCase()));
+  const matchingItems = items.filter((item) => item.name.toLowerCase().includes(searchValue.toLowerCase()));
+  const filteredItems = tagGroup ? matchingItems.toSorted((a, b) => a.name.localeCompare(b.name)) : matchingItems;
   const selection = useItemSelection(filteredItems.map((item) => item.id));
   const { selectedIds } = selection;
 

@@ -9,6 +9,7 @@ import { vaultImageFile } from '../packages/components/asset-manager/token-creat
 import type { ProcessedImage } from '../imageProcessing/imageProcessing';
 import { convertTokenArt } from '../packages/components/asset-manager/token-creator/tokenImages';
 import { workSlices } from '../utils/workSlices';
+import { REFRESH_ASSETS } from './assetEvents';
 
 export interface StatblockImportItem {
   path: string;
@@ -106,7 +107,7 @@ export class StatblockTokenImportService {
     } finally {
       options.signal?.removeEventListener('abort', stopConversion);
       conversion.abort();
-      if (result.items.some(item => item.status === 'created')) this.app.workspace.trigger('atlas-vtt:refresh-assets');
+      if (result.items.some(item => item.status === 'created')) this.app.workspace.trigger(REFRESH_ASSETS);
     }
   }
 

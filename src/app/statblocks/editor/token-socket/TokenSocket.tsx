@@ -20,6 +20,7 @@ import { useSocketPlacement } from './useSocketPlacement';
 import { t } from '../../../i18n';
 import './token-socket.scss';
 import { portalHost } from '../../../host/portalHost';
+import { REFRESH_ASSETS } from '../../../services/assetEvents';
 
 export interface TokenSocketProps {
   block: ImageBlock;
@@ -117,7 +118,7 @@ export function TokenSocket({ block, art }: TokenSocketProps): React.JSX.Element
   // A token's ring changes outside the note: the socket draws the art again when the asset index says so.
   const [, assetsChanged] = useReducer((count: number): number => count + 1, 0);
   useEffect(() => {
-    const ref = pane.app.workspace.on('atlas-vtt:refresh-assets', assetsChanged);
+    const ref = pane.app.workspace.on(REFRESH_ASSETS, assetsChanged);
     return () => pane.app.workspace.offref(ref);
   }, [pane.app]);
 

@@ -53,14 +53,14 @@ function sheetsOf(plan: LeafPlan, layer: HTMLElement): PaperSheet[] {
  * How the leaf of `open` turns in `layer`: from where the flight draws the cover now, the cover cut to its page as its
  * face, a page not drawn yet paper of `tone`. Null where the cover cannot be drawn.
  */
-function coverLeaf(layer: HTMLElement, plan: LeafPlan, { picture, from, settleMs }: CoverOpen, tone: string): LeafOptions | null {
+function coverLeaf(layer: HTMLElement, plan: LeafPlan, { picture, from, settleMs, startTime }: CoverOpen, tone: string): LeafOptions | null {
   const at = layer.getBoundingClientRect();
   const scale = layer.offsetWidth > 0 ? at.width / layer.offsetWidth : 1;
   const face = plan.faceAt0.box;
   const cover = cutCover(picture, face.width, face.height, layer.ownerDocument.defaultView?.devicePixelRatio ?? 1);
   if (!cover) return null;
   const start: Box = { left: (from.x - at.left) / scale, top: (from.y - at.top) / scale, width: from.width / scale, height: from.height / scale };
-  return { cover: { width: cover.width, height: cover.height, bitmap: cover, rgba: null }, settle: { from: start, ms: settleMs }, ms: COVER_MS, easing: COVER_EASING, paper: tone };
+  return { cover: { width: cover.width, height: cover.height, bitmap: cover, rgba: null }, settle: { from: start, ms: settleMs }, ms: COVER_MS, easing: COVER_EASING, paper: tone, ...(startTime !== null && { startTime }) };
 }
 
 /**

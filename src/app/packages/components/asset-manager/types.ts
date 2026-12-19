@@ -6,7 +6,7 @@ import { ATLAS_NATIVE_MODAL_CLASSES } from '../../../ui/nativeModal';
 import { t } from '../../../i18n';
 import { createAtlasButton } from '../../../ui/atlasButton';
 import type { MapPick } from './mapPick';
-import type { BookStatus } from '../../../api/apiTypes';
+import type { AssetManagerShow, BookStatus } from '../../../api/apiTypes';
 import type { CoverShape } from './utils/coverFormats';
 
 // ─── Tab / View Constants ───────────────────────────────────────────
@@ -190,6 +190,8 @@ export interface AssetManagerProps {
   armariumPage?: string;
   /** Opens the window to choose one map instead of the library (`MapPick`). */
   pick?: MapPick;
+  /** What a plugin asked to be shown as the window opens (`useShowOnOpen`). */
+  show?: AssetManagerShow;
 }
 
 // ─── Helpers ────────────────────────────────────────────────────────

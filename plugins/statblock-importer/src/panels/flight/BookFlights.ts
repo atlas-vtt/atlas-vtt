@@ -190,7 +190,7 @@ export class BookFlights {
     for (const stop of before?.stops.splice(0) ?? []) stop();
     before?.frameMoving?.cancel();
     const end = flight.panel === 'to' ? flight.to.rect : flight.from.rect;
-    const view = before?.view ?? new FlightView(this.doc, flight.face, { width: end.width, height: end.height });
+    const view = before?.view ?? new FlightView(this.doc, flight.face, { width: end.width, height: end.height }, flight.face.kind === 'cover' ? this.pictures.picture(flight.face.src) : null);
     view.dress(flight.from, flight.from.rect, flight.to, flight.to.rect);
     const frames = flightFrames(flight, view.size, frameAt);
     const duration = flightDuration(flight);

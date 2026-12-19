@@ -320,7 +320,7 @@ describe('assetManager.open', () => {
     api.assetManager.open('books');
     api.assetManager.open('nowhere' as never);
     api.assetManager.open();
-    expect(open.mock.calls).toEqual([['books'], [undefined], [undefined]]);
+    expect(open.mock.calls).toEqual([['books', undefined], [undefined, undefined], [undefined, undefined]]);
   });
 });
 

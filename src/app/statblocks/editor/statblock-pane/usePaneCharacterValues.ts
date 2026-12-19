@@ -10,6 +10,7 @@ import { openMapViews } from '../../../services/collectionScenes';
 import type { StatblockTemplate } from '../../model/templateTypes';
 import type { StatblockTokenContext } from '../../render/sheetTypes';
 import type { FieldRecord } from '../../values/fieldValues';
+import { COLLECTION_SETTINGS_CHANGED, REFRESH_ASSETS } from '../../../services/assetEvents';
 
 /** How long the panel lets changes settle before it reads the values again: a dragged token changes them every frame. */
 const SETTLE_MS = 100;
@@ -29,7 +30,7 @@ function watchValues(app: App, refresh: () => void): () => void {
   watchStores();
   const refs = [
     app.workspace.on('layout-change', () => { watchStores(); settled(); }),
-    app.workspace.on('atlas-vtt:collection-settings-changed', settled),
+    app.workspace.on(COLLECTION_SETTINGS_CHANGED, settled),
   ];
   const stopParty = PartySync.forApp(app)?.onChange(settled);
   return () => {
@@ -62,7 +63,7 @@ export function usePaneCharacterValues(app: App, notePath: string | undefined, t
 
   // The vault check and every change of a token's record end in `refresh-assets`.
   useEffect(() => {
-    const ref = app.workspace.on('atlas-vtt:refresh-assets', refreshAssets);
+    const ref = app.workspace.on(REFRESH_ASSETS, refreshAssets);
     return () => app.workspace.offref(ref);
   }, [app]);
   // `assets` reads the index again after it changed.

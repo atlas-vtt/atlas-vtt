@@ -11,6 +11,7 @@ import { collectionItemRarities, sameItemRarities } from '../../../gameSystems/i
 import { useSystemPresets } from '../../hooks/useSystemPresets';
 import type { SystemPreset } from '../../../types/systemPresetTypes';
 import { useCollectionLoot, useLootBases } from '../loot/useLootBases';
+import { COLLECTION_SETTINGS_CHANGED } from '../../../services/assetEvents';
 
 /** The tables a collection rolls on, grouped by what their results are. */
 export interface RandomTablesLibrary {
@@ -44,7 +45,7 @@ function useTableSources(app: App, collectionId: string | null): readonly Random
       setSources((current) => (JSON.stringify(current) === JSON.stringify(next) ? current : next));
     };
     update();
-    const ref = app.workspace.on('atlas-vtt:collection-settings-changed', (changedId) => {
+    const ref = app.workspace.on(COLLECTION_SETTINGS_CHANGED, (changedId) => {
       if (changedId === collectionId) update();
     });
     return () => app.workspace.offref(ref);
@@ -66,7 +67,7 @@ function useCollectionRarities(app: App, collectionId: string | null): readonly 
       setRarities((current) => (sameItemRarities(current, next) ? current : next));
     };
     update();
-    const ref = app.workspace.on('atlas-vtt:collection-settings-changed', (changedId) => {
+    const ref = app.workspace.on(COLLECTION_SETTINGS_CHANGED, (changedId) => {
       if (changedId === collectionId) update();
     });
     return () => app.workspace.offref(ref);

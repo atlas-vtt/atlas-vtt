@@ -23,7 +23,15 @@ describe('assetManager', () => {
     api.assetManager.open('maps');
     api.assetManager.open('nowhere' as never);
     api.assetManager.open();
-    expect(openAssetManager.mock.calls).toEqual([['maps'], [undefined], [undefined]]);
+    expect(openAssetManager.mock.calls).toEqual([['maps', undefined], [undefined, undefined], [undefined, undefined]]);
+  });
+
+  it('hands on the assets and the search to show, as far as they read, and nothing for what is no such object', () => {
+    const { api, openAssetManager } = apiWith();
+    api.assetManager.open('tokens', { ids: ['warden', 'hag'], search: 'Hag' });
+    api.assetManager.open('tokens', { ids: ['warden', 3], search: 7 } as never);
+    api.assetManager.open('tokens', 'warden' as never);
+    expect(openAssetManager.mock.calls).toEqual([['tokens', { ids: ['warden', 'hag'], search: 'Hag' }], ['tokens', {}], ['tokens', undefined]]);
   });
 
   it('closes every asset manager while it is open, and none once it closed', () => {

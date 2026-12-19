@@ -131,10 +131,10 @@ describe('a flight\'s keyframes', () => {
     expect(frames.frame).toBeNull();
   });
 
-  it('show a face coming out of a panel over its pages, and keep a face going into one shown all the way', () => {
-    const minimize = flightFrames({ ...open, from: open.to, to: open.from, panel: 'from' }, size, null);
-    expect(minimize.body[0]!.opacity).toBe(0);
-    expect(minimize.body.at(-1)!.opacity).toBe(1);
+  it('show a face whole all the way, coming out of a panel, where it replaces its page at once, or going into one', () => {
+    const minimize = flightFrames({ ...open, from: open.to, to: open.from, panel: 'from' }, size, { box: pages, pages });
+    expect(minimize.body.every((frame) => frame.opacity === 1)).toBe(true);
+    expect(minimize.frame?.some((frame) => 'opacity' in frame), 'the panel fading under the face').toBe(false);
     expect(flightFrames(open, size, null).body.every((frame) => frame.opacity === 1)).toBe(true);
   });
 });

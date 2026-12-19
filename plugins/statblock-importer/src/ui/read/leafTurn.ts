@@ -30,6 +30,11 @@ export interface LeafOptions {
   readonly paper?: string;
   readonly ms?: number;
   readonly easing?: string;
+  /**
+   * The time on the document's timeline the turn began, where that was before the leaf is built: built in a long frame,
+   * it plays from where it would be by the frame it first shows in, not from its first keyframe late.
+   */
+  readonly startTime?: number;
 }
 
 /** A face settling onto its place, quickly and softly. */
@@ -103,12 +108,15 @@ function stripFace(parent: HTMLElement, face: LeafFace, at: 0 | 180, x0: number,
   return element;
 }
 
-/** The leaf's space moved and scaled so its face at angle 0 stands at `from`, then onto its page. */
+/**
+ * The leaf's space moved and scaled so its face at angle 0 stands at `from`, then onto its page, about the space's
+ * corner (`_page-turn.scss`): only `transform` is animated, so the compositor runs it alone.
+ */
 function settleFrames(plan: LeafPlan, from: Box): Keyframe[] {
   const page = plan.faceAt0.box;
   const scale = from.width / page.width;
   const [x, y] = [from.left - (plan.hinge + page.left) * scale, from.top - page.top * scale];
-  return [{ transformOrigin: '0 0', transform: `translate(${x}px, ${y}px) scale(${scale})` }, { transformOrigin: '0 0', transform: 'none' }];
+  return [{ transform: `translate(${x}px, ${y}px) scale(${scale})` }, { transform: 'none' }];
 }
 
 export function turnLeaf(host: HTMLElement, plan: LeafPlan, bitmaps: ReadonlyMap<number, PageBitmap>, onEnd: () => void, options: LeafOptions = {}): Leaf {
@@ -181,6 +189,7 @@ export function turnLeaf(host: HTMLElement, plan: LeafPlan, bitmaps: ReadonlyMap
     host.dataset.settling = plan.side === 1 ? 'right' : 'left';
     settling.finished.then(() => delete host.dataset.settling, () => undefined);
   }
+  if (options.startTime !== undefined) for (const animation of animations) animation.startTime = options.startTime;
   const first = firstIndex >= 0 ? (animations[firstIndex] ?? null) : null;
 
   let ended = false;

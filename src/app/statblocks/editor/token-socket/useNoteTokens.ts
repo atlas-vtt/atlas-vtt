@@ -4,6 +4,7 @@ import type { AnyAsset, TokenAsset as CardToken } from '../../../packages/compon
 import { formatServiceAsset, withThumbnails } from '../../../packages/components/asset-manager/utils/assetFormatters';
 import { AssetService, type TokenAsset } from '../../../services/AssetService';
 import { AssetThumbnailService, type ThumbnailUpdate } from '../../../services/AssetThumbnailService';
+import { REFRESH_ASSETS } from '../../../services/assetEvents';
 
 export type { CardToken };
 
@@ -48,7 +49,7 @@ export function useNoteTokens(app: App, notePath: string | null, collectionId: s
 
   useEffect(() => {
     if (!active) return undefined;
-    const ref = app.workspace.on('atlas-vtt:refresh-assets', reload);
+    const ref = app.workspace.on(REFRESH_ASSETS, reload);
     const assets = AssetService.getInstance(app);
     const stopReconciled = assets.onReconciled(reload);
     const stopThumbnails = AssetThumbnailService.getInstance(app, assets).onUpdated((updates) => setTokens((previous) => ({
