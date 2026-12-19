@@ -254,3 +254,9 @@ export function flightMs(): number {
 }
 
 export const nextFrame = (): Promise<number> => new Promise((resolve) => requestAnimationFrame(resolve));
+
+/** Until the page of the panel a flight brings in is mounted: once the flight's first frame is drawn (`mountBehindFlight`). */
+export async function pageMounted(): Promise<void> {
+  for (let tries = 0; tries < 200 && !document.querySelector('.asi-panel .asi-panel__host > *'); tries++) await nextFrame();
+  await nextFrame();
+}

@@ -1,4 +1,4 @@
-import React, { startTransition } from 'react';
+import React from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import type { App, EventRef, WorkspaceLeaf } from 'obsidian';
@@ -15,6 +15,7 @@ import { atlasCardLook } from './flight/flightPlaces';
 import { cascadeRect, clampRect, firstRect, widened, type Frame, type Rect, type WidenFrom } from './panelGeometry';
 import { isModal, isShowing, type PanelPlace, type PanelRecord, type PlaceEvent } from './panelPlace';
 import { LayerGeometry } from './layerGeometry';
+import { mountBehindFlight } from './mountBehindFlight';
 import { keptBoxes, readPanelPrefs, writePanelPrefs } from './panelPrefs';
 import type { PanelShape } from './panelShape';
 import { PanelStore } from './panelStore';
@@ -22,23 +23,6 @@ import { PanelLayerView, type PanelActions } from './PanelLayerView';
 import { showNotice } from '../ui/notice/notices';
 
 let nextPanelId = 0;
-
-/**
- * Mounts `panel`'s page so that what it renders waits for the frames it takes: called in a press's own task, its first
- * render would run there, and the flight that sets out after the mount would lift off its card only after it. What the
- * mount throws, it throws.
- */
-function mountBehindFlight(panel: LayerPanel): void {
-  const failed: { error?: unknown } = {};
-  startTransition(() => {
-    try {
-      panel.mount();
-    } catch (error) {
-      failed.error = error;
-    }
-  });
-  if ('error' in failed) throw failed.error;
-}
 
 /** What a layer needs besides Obsidian and the host Atlas gave. */
 export interface LayerDeps {
@@ -144,14 +128,20 @@ export class PanelLayer implements PanelLayerLink {
       panel: { id, key: options.key, label: options.label(), cover, mode, place: mode, rect, ...(flies && { flight: 'flying' as const }) },
     }));
     panel.placed(mode);
-    try {
-      if (flies) mountBehindFlight(panel);
-      else panel.mount();
-    } catch (error) {
+    const failed = (error: unknown): void => {
       console.error('[Atlas Statblock Importer] A book could not be shown:', error);
       showNotice(t('panel.failed'));
       this.place(id, 'close');
-      return panel.handle;
+    };
+    const win = this.element.ownerDocument.defaultView;
+    if (flies && win) mountBehindFlight(panel, win, () => this.panels.get(id) === panel && this.placeOf(id) !== null, failed);
+    else {
+      try {
+        panel.mount();
+      } catch (error) {
+        failed(error);
+        return panel.handle;
+      }
     }
     if (from && look) this.flights.arrive(id, from, look);
     if (this.placeOf(id)) this.giveKeys(panel);

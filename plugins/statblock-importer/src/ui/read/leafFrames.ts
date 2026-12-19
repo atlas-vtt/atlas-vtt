@@ -101,6 +101,14 @@ export function shadeFrames(plan: LeafPlan, strip: number, face: 0 | 180): Frame
   }));
 }
 
+/**
+ * The pages beside the spine lie in the shadow of the leaf standing over it, both alike and darkest upright, so the
+ * page the leaf has just left does not lie lit at once as the leaf passes edge on.
+ */
+export function spineFrames(plan: LeafPlan): Frames {
+  return cachedFrames(`spine|${plan.from}|${plan.to}`, () => cachedAngles(plan).map((angle) => ({ opacity: Math.sin(rad(angle)) ** 2 })));
+}
+
 /** The paper bends at the spine as the leaf stands up: darkest upright, none lying flat. */
 export function foldFrames(plan: LeafPlan): Frames {
   return cachedFrames(`fold|${plan.from}|${plan.to}`, () => cachedAngles(plan).map((angle) => ({ opacity: FOLD * Math.sin(rad(angle)) })));

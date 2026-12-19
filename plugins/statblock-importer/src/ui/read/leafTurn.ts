@@ -1,7 +1,7 @@
 import type { PageBitmap } from '../../worker/protocol';
 import { drawBitmap } from '../common/BitmapCanvas';
 import { leafView } from './leafDepth';
-import { castFrames, fadeFrames, foldFrames, shadeFrames, stripFrames, type Frames } from './leafFrames';
+import { castFrames, fadeFrames, foldFrames, shadeFrames, spineFrames, stripFrames, type Frames } from './leafFrames';
 import { leafRoom } from './leafRoom';
 import { STRIPS } from './leafShape';
 import { leafPages, leafReach, type Box, type LeafFace, type LeafPlan } from './leafPlan';
@@ -36,6 +36,9 @@ export interface LeafOptions {
    */
   readonly startTime?: number;
 }
+
+/** How far either side of the spine the leaf standing over it shades the pages, as a share of a page's width. */
+const SPINE_SHARE = 0.1;
 
 /** A face settling onto its place, quickly and softly. */
 const SETTLE = 'cubic-bezier(0.23, 1, 0.32, 1)';
@@ -148,6 +151,15 @@ export function turnLeaf(host: HTMLElement, plan: LeafPlan, bitmaps: ReadonlyMap
     const cast = part(clip, 'asi-page-turn__cast');
     cast.dataset.outward = (face === 0 ? plan.side : -plan.side) === 1 ? 'right' : 'left';
     queue(cast, castFrames(plan, face, box, view));
+  }
+
+  if (plan.faceAt180) {
+    // Under the leaf, over the pages either side of the spine: a share of a page's width on each side.
+    const pages = leafPages(plan);
+    const reach = plan.faceAt0.box.width * SPINE_SHARE;
+    const spine = part(stage, 'asi-page-turn__spine');
+    place(spine, { left: plan.hinge - reach, top: pages.top, width: 2 * reach, height: pages.height });
+    queue(spine, spineFrames(plan));
   }
 
   const space = part(stage, 'asi-page-turn__space');

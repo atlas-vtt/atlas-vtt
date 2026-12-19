@@ -12,7 +12,8 @@ import { frame, holdAt, openBook, VIEW, type TurnPlace } from './turnViews';
  * The spine of two pages lying open, read off the screen: each page darkens toward it alike, as a bound book's paper
  * curves into its binding, no page's shadow falls across it onto the other, and a page turned over it changes that
  * darkening by small steps only, either way, ending as the spread at rest; only in the frames its leaf passes edge on
- * over the spine does the leaf's edge stand there instead. One page has no spine.
+ * over the spine does the leaf's edge stand there instead, and either side of them the leaf shades both pages by it.
+ * One page has no spine.
  */
 
 /** Obsidian's own shadows in its dark theme, which the pages' drop shadows are drawn from. */
@@ -128,6 +129,10 @@ describe('a page turned over the spine', () => {
       expect(edgeOn.size, `frames edge on: ${[...edgeOn].join(' ')}`).toBeLessThanOrEqual(4);
       expect(Math.max(...jumps), `steps of the darkening by the spine, frame to frame: ${said}`).toBeLessThan(0.05);
       expect([Math.min(...seen.flat()) > -0.06, Math.max(...seen.flat()) < 0.3], `the darkening by the spine: ${said}`).toEqual([true, true]);
+      // Either side of its edge-on frames the leaf stands over the spine and shades both pages by it: the page it left
+      // keeps that shade as it passes, rather than lying lit at once.
+      const beside = [Math.min(...edgeOn) - 1, Math.max(...edgeOn) + 1].map((index) => seen[index] ?? rest);
+      expect(beside.flat().map((value) => value - Math.max(...rest) > 0.05), `the frames beside the edge-on ones: ${said}`).toEqual([true, true, true, true]);
       expect(after.map((value) => value.toFixed(3)), 'the frame after the turn, and the spread at rest').toEqual(rest.map((value) => value.toFixed(3)));
       expect(Math.abs(rest[0] - rest[1]), `at rest after the turn: ${said}`).toBeLessThan(0.03);
     });

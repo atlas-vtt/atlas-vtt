@@ -2,7 +2,7 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '../../styles/importer.scss';
 import type { PageBitmap } from '../../src/worker/protocol';
-import { stage } from '../support/flightStage';
+import { pageMounted, stage } from '../support/flightStage';
 import { atSpeed, opened, RATE, RECT, rectOf, slowDown, VIEW, wait } from '../support/openWatch';
 import { bookPages } from './pageTurnScene';
 
@@ -137,6 +137,7 @@ describe('a page whose book flies in', () => {
     await at.pictures.decode(at.covers.light, document);
     slowDown();
     at.layer.open(at.readerBook('light', at.covers.light, { layout: 'spread', page: 5, bitmaps: pages }), { x: 80, y: 700, width: 120, height: 155 });
+    await pageMounted();
     // A button of the page, standing over the rest of it as the reader's Next page does in its bar.
     const host = document.querySelector<HTMLElement>('.asi-panel .asi-panel__host');
     const next = host?.createEl('button', { text: 'Next' });

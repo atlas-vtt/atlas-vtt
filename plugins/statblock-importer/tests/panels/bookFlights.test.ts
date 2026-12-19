@@ -73,7 +73,8 @@ function expectOn(actual: Rect, expected: Rect): void {
 function flown(): { from: Rect; to: Rect } {
   const element = face()!;
   const size = { width: parseFloat(element.style.width), height: parseFloat(element.style.height) };
-  const [moving] = played.running('.asi-flight');
+  // The face's motion, not a clock timed on it (the hand-over's, `coverHandover.ts`), which plays no keyframes.
+  const moving = played.running('.asi-flight').find((animation) => animation.keyframes);
   return { from: placeOf(moving!.keyframes[0]!, size), to: placeOf(moving!.keyframes.at(-1)!, size) };
 }
 
@@ -81,6 +82,8 @@ describe('a book opened from a card on Atlas\'s Books tab', () => {
   it('flies from the card given onto the pages under the panel\'s bars, then gives way to the page, and leaves nothing', async () => {
     const { layers, frame } = await view();
     await act(() => layers.open(page({ cover: () => COVER }).panel, CARD));
+    // The page mounts once the flight's first frame is drawn.
+    await settle();
     const { from, to } = flown();
     expectOn(from, CARD);
     expectOn(to, fitInside({ ...FIRST, y: FIRST.y + STANDARD_CHROME, height: FIRST.height - STANDARD_CHROME }, RATIO));
@@ -97,6 +100,7 @@ describe('a book opened from a card on Atlas\'s Books tab', () => {
     const shape = { ratio: RATIO, gap: 0 };
     const { layers, shown, frame } = await view({ mount: (_host, panel) => { panel.setShape(shape); return () => undefined; } });
     await act(() => layers.open(shown.panel, CARD));
+    await settle();
     const box = frame().style;
     expectOn(flown().to, { x: parseFloat(box.left), y: parseFloat(box.top), width: parseFloat(box.width), height: parseFloat(box.height) });
   });
@@ -144,6 +148,7 @@ describe('a flight interrupted', () => {
   it('goes on from where its face is, and leaves nothing once it ends, its panel closes or the importer goes', async () => {
     const { layers, shown } = await view();
     await act(() => layers.open(shown.panel, CARD));
+    await settle();
     const [opening] = played.running('.asi-flight');
     opening!.currentTime = opening!.duration * 0.4;
     act(() => shown.handle()!.stash());
