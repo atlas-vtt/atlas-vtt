@@ -14,7 +14,7 @@ import { HandleHitArea } from './utils/handleHitArea';
 import { resizedTokenCenter } from '../grid/gridPlacement';
 import { levelObjects } from '../levels/levelObjects';
 import { mapTokens } from '../tokens/offMap';
-import { TOKEN_TURN_ENDED } from './tokenTurnEvents';
+import { TOKEN_TURN_ENDED, TOKEN_TURN_STARTED } from './tokenTurnEvents';
 
 export class TokenResizeUI {
   private viewport: Viewport;
@@ -63,7 +63,7 @@ export class TokenResizeUI {
     window.addEventListener('atlas-tokens-drag-update', this.onTokenDragUpdate);
     
     // Listen for rotation events to hide/show resize handles
-    window.addEventListener('atlas-token-rotation-started', this.onRotationStarted);
+    window.addEventListener(TOKEN_TURN_STARTED, this.onRotationStarted);
     window.addEventListener(TOKEN_TURN_ENDED, this.onRotationEnded);
   }
   
@@ -551,7 +551,7 @@ export class TokenResizeUI {
     // Remove event listeners
     window.removeEventListener('atlas-tokens-resize-update', this.onResizeUpdate);
     window.removeEventListener('atlas-tokens-drag-update', this.onTokenDragUpdate);
-    window.removeEventListener('atlas-token-rotation-started', this.onRotationStarted);
+    window.removeEventListener(TOKEN_TURN_STARTED, this.onRotationStarted);
     window.removeEventListener(TOKEN_TURN_ENDED, this.onRotationEnded);
     
     // Destroy textures

@@ -31,7 +31,7 @@ import { MOTION_SLOW_MS, prefersReducedMotion } from '../utils/motion';
 import { t } from '../i18n';
 import { actsOnPress } from './input/pressTargets';
 import { squareCorners, uiCorner } from './utils/squareCorners';
-import { TOKEN_TURN_ENDED } from './tokenTurnEvents';
+import { TOKEN_TURN_ENDED, TOKEN_TURN_STARTED } from './tokenTurnEvents';
 
 /** Above the bars, whose views stand at 10. */
 const RESOURCE_MARK_Z_INDEX = 11;
@@ -213,7 +213,7 @@ export class TokenUIRenderer {
     window.addEventListener('atlas-token-resize-ended', this.onResizeEnded);
     
     // Listen for token rotation events to hide/show UI elements
-    window.addEventListener('atlas-token-rotation-started', this.onRotationStarted);
+    window.addEventListener(TOKEN_TURN_STARTED, this.onRotationStarted);
     window.addEventListener(TOKEN_TURN_ENDED, this.onRotationEnded);
   }
   
@@ -827,7 +827,7 @@ export class TokenUIRenderer {
     // Clean up window listeners
     window.removeEventListener('atlas-token-resize-started', this.onResizeStarted);
     window.removeEventListener('atlas-token-resize-ended', this.onResizeEnded);
-    window.removeEventListener('atlas-token-rotation-started', this.onRotationStarted);
+    window.removeEventListener(TOKEN_TURN_STARTED, this.onRotationStarted);
     window.removeEventListener(TOKEN_TURN_ENDED, this.onRotationEnded);
     
     this.conditionUI.destroy();

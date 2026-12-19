@@ -9,7 +9,7 @@ import { destroyTree } from '../utils/destroyTree';
 import { MAP_LAYER_Z } from '../mapLayerOrder';
 import { facingMark } from '../tokenPlacement/facingMark';
 import { facingTowards, handCentre, type Point } from '../tokenPlacement/placementLayout';
-import { TOKEN_TURN_ENDED } from '../tokenTurnEvents';
+import { TOKEN_TURN_ENDED, TOKEN_TURN_STARTED } from '../tokenTurnEvents';
 
 /** A token a turn holds: where it stands and how big it is drawn (its diameter, world pixels). */
 export interface TurnedToken {
@@ -67,7 +67,7 @@ export class TokenTurnDrag {
       facing: null,
     };
     // The token's UI steps aside as for a turn by its handle
-    window.dispatchEvent(new CustomEvent('atlas-token-rotation-started', { detail: { tokenIds: tokens.map(({ id }) => id) } }));
+    window.dispatchEvent(new CustomEvent(TOKEN_TURN_STARTED, { detail: { tokenIds: tokens.map(({ id }) => id) } }));
   }
 
   /** The pointer is at `world`; `alt` turns freely (or in steps, where the Snap switch is off). */
