@@ -4,6 +4,7 @@ import type { LinkTarget, Matrix, ReaderLine, ReaderLink, ReaderPage } from '../
 import type { RawOutlineItem } from './docInfo';
 import { LAYER_STEXT_OPTIONS } from './mupdfLayer';
 import { toRect } from './mupdfText';
+import { shrinkOversizedRuns, type SizedLine } from './oversizedRuns';
 
 /**
  * What the book's reader draws over a page, read with MuPDF: the page's text line by line with a box per character
@@ -20,13 +21,37 @@ const MAX_QUAD_TO_SIZE = 1.6;
 const CLAMP_ASCENT = 0.95;
 const CLAMP_DESCENT = 0.3;
 
+/** The box around a line's characters. */
+function boxAround(boxes: readonly number[]): [number, number, number, number] {
+  let x0 = Number.POSITIVE_INFINITY;
+  let y0 = Number.POSITIVE_INFINITY;
+  let x1 = Number.NEGATIVE_INFINITY;
+  let y1 = Number.NEGATIVE_INFINITY;
+  for (let at = 0; at < boxes.length; at += 4) {
+    x0 = Math.min(x0, boxes[at] ?? x0);
+    y0 = Math.min(y0, boxes[at + 1] ?? y0);
+    x1 = Math.max(x1, boxes[at + 2] ?? x1);
+    y1 = Math.max(y1, boxes[at + 3] ?? y1);
+  }
+  return [x0, y0, x1, y1];
+}
+
+interface WalkedLine extends SizedLine {
+  readonly box: MupdfRect;
+  readonly dir: readonly [number, number];
+  text: string;
+  sizes: number[];
+  baselines: number[];
+  clamped: boolean;
+}
+
 export function walkReaderLines(stext: StructuredText): ReaderLine[] {
-  const lines: ReaderLine[] = [];
-  let first = 0;
-  let open: { box: MupdfRect; dir: readonly [number, number]; text: string; boxes: number[]; clamped: boolean } | null = null;
+  const walked: WalkedLine[] = [];
+  let open: WalkedLine | null = null;
   stext.walk({
     beginLine(bbox: MupdfRect, _wmode: number, direction: Point): void {
-      open = { box: bbox, dir: [direction[0], direction[1]], text: '', boxes: [], clamped: false };
+      const dir = [direction[0], direction[1]] as const;
+      open = { box: bbox, dir, horizontal: Math.abs(dir[1]) < 0.01 && Math.abs(dir[0]) > 0.99, text: '', boxes: [], sizes: [], baselines: [], clamped: false };
     },
     onChar(char: string, origin: Point, font: Font, size: number, quad: Quad): void {
       // MuPDF keeps a wrapper of the font for every character; it is given back at once.
@@ -39,35 +64,27 @@ export function walkReaderLines(stext: StructuredText): ReaderLine[] {
       let y0 = Math.min(...ys);
       const x1 = Math.max(...xs);
       let y1 = Math.max(...ys);
-      const horizontal = Math.abs(open.dir[1]) < 0.01 && Math.abs(open.dir[0]) > 0.99;
-      if (horizontal && size > 0 && y1 - y0 > size * MAX_QUAD_TO_SIZE) {
+      if (open.horizontal && size > 0 && y1 - y0 > size * MAX_QUAD_TO_SIZE) {
         y0 = origin[1] - size * CLAMP_ASCENT;
         y1 = origin[1] + size * CLAMP_DESCENT;
         open.clamped = true;
       }
       open.boxes.push(x0, y0, x1, y1);
+      open.sizes.push(size);
+      open.baselines.push(origin[1]);
     },
     endLine(): void {
       const line = open;
       open = null;
-      if (!line || line.text.length === 0) return;
-      let box = toRect(line.box);
-      if (line.clamped) {
-        let bx0 = Number.POSITIVE_INFINITY;
-        let by0 = Number.POSITIVE_INFINITY;
-        let bx1 = Number.NEGATIVE_INFINITY;
-        let by1 = Number.NEGATIVE_INFINITY;
-        for (let at = 0; at < line.boxes.length; at += 4) {
-          bx0 = Math.min(bx0, line.boxes[at] ?? bx0);
-          by0 = Math.min(by0, line.boxes[at + 1] ?? by0);
-          bx1 = Math.max(bx1, line.boxes[at + 2] ?? bx1);
-          by1 = Math.max(by1, line.boxes[at + 3] ?? by1);
-        }
-        box = [bx0, by0, bx1, by1];
-      }
-      lines.push({ text: line.text, first, boxes: line.boxes, box, dir: line.dir });
-      first += line.text.length;
+      if (line && line.text.length > 0) walked.push(line);
     },
+  });
+  const shrunk = shrinkOversizedRuns(walked);
+  const lines: ReaderLine[] = [];
+  let first = 0;
+  walked.forEach((line, at) => {
+    lines.push({ text: line.text, first, boxes: line.boxes, box: line.clamped || shrunk[at] ? boxAround(line.boxes) : toRect(line.box), dir: line.dir });
+    first += line.text.length;
   });
   return lines;
 }
