@@ -33,9 +33,13 @@ function setup() {
   return { ...vault, api, shown, handouts };
 }
 
+/** Whether the player window is open, as the display asks it. */
+let windowOpen = true;
+
 beforeEach(() => {
   const window = playerWindow();
-  vi.spyOn(PlayerWindowService, 'getInstance').mockReturnValue({ isWindowOpen: () => true, getWindow: () => window } as unknown as PlayerWindowService);
+  windowOpen = true;
+  vi.spyOn(PlayerWindowService, 'getInstance').mockReturnValue({ isWindowOpen: () => windowOpen, getWindow: () => (windowOpen ? window : null) } as unknown as PlayerWindowService);
   Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: () => 'blob:handout' });
   Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: () => undefined });
 });
@@ -47,10 +51,10 @@ afterEach(() => {
 describe('playerView.showImage', () => {
   it('writes the picture to a file of Atlas\'s and shows that file as a handout, which the bar takes back', async () => {
     const { api, app, shown, handouts } = setup();
-    await api.playerView.showImage(png(40, 30), 'Map of the Hollow');
+    await expect(api.playerView.showImage(png(40, 30), 'Map of the Hollow')).resolves.toBe(true);
     expect(handouts()).toHaveLength(1);
     const [path] = handouts();
-    expect(path).toMatch(/\/Map_of_the_Hollow_[0-9a-f]{16}\.png$/);
+    expect(path).toMatch(/\/Map of the Hollow [0-9a-f]{16}\.png$/);
     expect(new Uint8Array(await app.vault.adapter.readBinary(path!))).toEqual(new Uint8Array(png(40, 30)));
     expect(shown).toHaveBeenCalledTimes(1);
     expect(shown.mock.calls[0]![0].path).toBe(path);
@@ -64,8 +68,33 @@ describe('playerView.showImage', () => {
     await api.playerView.showImage(png(40, 30), 'First');
     await api.playerView.showImage(png(50, 20), 'Second');
     expect(handouts()).toHaveLength(1);
-    expect(handouts()[0]).toMatch(/\/Second_[0-9a-f]{16}\.png$/);
+    expect(handouts()[0]).toMatch(/\/Second [0-9a-f]{16}\.png$/);
     expect(new Uint8Array(await app.vault.adapter.readBinary(handouts()[0]!))).toEqual(new Uint8Array(png(50, 20)));
+  });
+
+  it('names its file as the GM named the handout, but for what a disk refuses', async () => {
+    const { api, handouts } = setup();
+    await api.playerView.showImage(png(40, 30), 'D&D - SRD 5.2.1, page 200');
+    expect(handouts()[0]).toMatch(/\/D&D - SRD 5\.2\.1, page 200 [0-9a-f]{16}\.png$/);
+    await api.playerView.showImage(png(41, 30), 'Map: "North" <old>/new?\u0007 ');
+    expect(handouts()[0]).toMatch(/\/Map- -North- -old--new-- [0-9a-f]{16}\.png$/);
+  });
+
+  it('resolves false where nobody is shown it, keeping no file of its own and the handout before as it was', async () => {
+    const { api, app, shown, handouts } = setup();
+    windowOpen = false;
+    await expect(api.playerView.showImage(png(50, 20), 'Alone')).resolves.toBe(false);
+    expect(handouts()).toEqual([]);
+    windowOpen = true;
+    await api.playerView.showImage(png(40, 30), 'First');
+    const [first] = handouts();
+    // The GM takes it back with the bar, then closes the player window.
+    takeBackHandout();
+    windowOpen = false;
+    await expect(api.playerView.showImage(png(50, 20), 'Second')).resolves.toBe(false);
+    expect(shown).toHaveBeenCalledTimes(3);
+    expect(handouts()).toEqual([first]);
+    expect(new Uint8Array(await app.vault.adapter.readBinary(first!))).toEqual(new Uint8Array(png(40, 30)));
   });
 
   it('refuses bytes that are no PNG or WebP, and writes and shows nothing', async () => {

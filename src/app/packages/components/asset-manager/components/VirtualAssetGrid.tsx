@@ -125,14 +125,17 @@ export function VirtualAssetGrid({
   const shownShelf = useRef(extra.shelf);
   const listChanged = settledListKey.current !== listKey || shownShelf.current !== extra.shelf;
   // The rows mounted: those in reach as of the last render React finished; the placeholders stand in the others. A
-  // changed list mounts the rows it reaches at once: cards move into them in this very render, and a row left to the
-  // deferred render would have them leave and come back, with placeholders where they go meanwhile.
+  // changed list mounts the rows it reaches at once, and in every render until the deferred one has caught up with
+  // it (a measure in between renders again): cards move into those rows at once, and a row left to the deferred
+  // render would have them leave and come back, with placeholders where they go meanwhile.
   const reachFirst = rows[0]?.index ?? null;
   const reachLast = rows[rows.length - 1]?.index ?? null;
+  // Deferred one by one: each a value of its own, so a render that changes none of them defers nothing.
   const deferredFirst = useDeferredValue(reachFirst);
   const deferredLast = useDeferredValue(reachLast);
-  const firstRow = listChanged ? reachFirst : deferredFirst;
-  const lastRow = listChanged ? reachLast : deferredLast;
+  const caughtUp = useDeferredValue(listKey) === listKey;
+  const firstRow = caughtUp ? deferredFirst : reachFirst;
+  const lastRow = caughtUp ? deferredLast : reachLast;
   const firstVisibleRow = rowPitch > 0 ? Math.floor(((virtualizer.scrollOffset ?? 0) - scrollMargin) / rowPitch) : 0;
 
   const visibleAssets = useMemo((): PlacedAsset[] => {

@@ -90,18 +90,33 @@ describe('the asset grid as books are added', () => {
   /** Where each card stood at rest before the change, and where after. */
   const restingBoxes = (): Map<string, Box> => new Map(frameOf(host).cards.map((card) => [card.id, card.box]));
 
-  it('drops five onto four: no placeholder stands among the cards, and every card is a card from its first frame', async () => {
+  it('drops five onto four: in no commit does a placeholder stand among the cards or a book\'s card leave and come back', async () => {
     const books = await library(4);
-    const recording = everyFrame(() => frameOf(host));
-    show([...['k1', 'k2', 'k3', 'k4', 'k5'].map((key) => addingBook(key, null)), ...books]);
+    const grid = host.querySelector<HTMLElement>('.atlas-asset-grid-virtual')!;
+    const area = boxOf(grid);
+    // Every commit, not every frame: a placeholder or a card mounted anew for one render is painted in the real app.
+    const seen: string[] = [];
+    const cellOfBook = (node: Node): string | null => {
+      const card = node instanceof HTMLElement ? node.querySelector<HTMLElement>('.atlas-asset-card') : null;
+      return card && !card.classList.contains('atlas-asset-card--adding') ? card.dataset.assetId ?? null : null;
+    };
+    const watch = new MutationObserver((records) => {
+      for (const record of records) {
+        for (const node of record.removedNodes) if (cellOfBook(node)) seen.push(`${cellOfBook(node)} left`);
+        for (const node of record.addedNodes) if (cellOfBook(node)) seen.push(`${cellOfBook(node)} mounted anew`);
+      }
+      const among = [...grid.querySelectorAll('.atlas-asset-grid-rest')].filter((rest) => overlap(boxOf(rest), area) > 1);
+      if (among.length > 0) seen.push(`${among.length} placeholder(s) among the cards`);
+    });
+    watch.observe(grid, { childList: true, subtree: true, attributes: true, attributeFilter: ['style'] });
+    const adds = ['k1', 'k2', 'k3', 'k4', 'k5'];
+    show([...adds.map((key) => addingBook(key, null)), ...books]);
+    // The provider says at once that the first add is under way: the same list again, before the deferred render.
+    show([addingBook('k1', 0), ...adds.slice(1).map((key) => addingBook(key, null)), ...books]);
     await sleep(900);
-    recording.stop();
-    const grid = boxOf(host.querySelector('.atlas-asset-grid-virtual')!);
-    for (const [index, frame] of recording.frames.entries()) {
-      expect(frame.placeholders.filter((rest) => overlap(rest, grid) > 1), `frame ${index}: a placeholder among the cards`).toEqual([]);
-    }
-    // All nine are mounted from the first frame after the drop on.
-    expect(recording.frames.slice(1).every((frame) => frame.cards.length === 9)).toBe(true);
+    watch.disconnect();
+    expect(seen).toEqual([]);
+    expect(grid.querySelectorAll('.atlas-asset-grid-cell')).toHaveLength(9);
   });
 
   it('fades a book that changes row out at its old cell and in at its new one, below the cards it meets, never across them', async () => {

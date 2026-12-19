@@ -4,6 +4,7 @@ import { GLOBAL_ASSETS_DIR } from '../services/assetPaths';
 import { ImageDisplayService } from '../services/ImageDisplayService';
 import { takesExtension } from '../utils/assetFormats';
 import { sha256 } from '../utils/hashing';
+import { safeFileName } from '../services/musicBundle/musicBundleFormat';
 import { stillRunning, type Running } from './apiRunning';
 
 /**
@@ -28,10 +29,9 @@ function handoutFormat(bytes: ArrayBuffer): string {
   return format;
 }
 
-/** The file's name: the handout's own name as far as a file name takes it, and its content's hash. */
+/** The file's name, which the table's log shows the GM: the handout's own name as every disk takes it, and its content's hash. */
 function handoutName(name: string, hash: string, format: string): string {
-  const readable = name.replace(/[^a-zA-Z0-9]/g, '_').slice(0, 60) || 'handout';
-  return `${readable}_${hash.slice(0, 16)}.${format}`;
+  return `${safeFileName(name, 'Handout')} ${hash.slice(0, 16)}.${format}`;
 }
 
 async function folderOf(app: App, path: string): Promise<void> {
@@ -43,17 +43,25 @@ async function folderOf(app: App, path: string): Promise<void> {
 /**
  * `playerView.showImage`: the picture written to the handout file and shown to players as any image of the vault is
  * (`ImageDisplayService.displayImageOnPlayerView`, which an online table stands in front of), so it counts as a
- * handout and the player window's bar takes it back. The handouts shown before are taken away.
+ * handout and the player window's bar takes it back. Resolves with whether players are shown a picture then: where
+ * they are, the handouts shown before are taken away; where they are not (no player window, no table), the display
+ * has said so, the file just written goes again and the one before stays as it was.
  */
-export async function showPlayerImage(app: App, running: Running, image: unknown, name: unknown): Promise<void> {
+export async function showPlayerImage(app: App, running: Running, image: unknown, name: unknown): Promise<boolean> {
   if (!isArrayBuffer(image)) throw new Error('Atlas playerView.showImage: the image is no ArrayBuffer.');
   const format = handoutFormat(image);
   const display = ImageDisplayService.getInstance();
   if (!display) throw new Error('Atlas playerView.showImage: Atlas shows no images now.');
   const path = normalizePath(`${HANDOUT_FOLDER}/${handoutName(typeof name === 'string' ? name : '', await sha256(image), format)}`);
   await stillRunning(running, folderOf(app, HANDOUT_FOLDER));
-  const file = app.vault.getFileByPath(path) ?? await stillRunning(running, app.vault.createBinary(path, image));
+  const held = app.vault.getFileByPath(path);
+  const file = held ?? await stillRunning(running, app.vault.createBinary(path, image));
   await display.displayImageOnPlayerView(file);
-  const before = app.vault.getFolderByPath(HANDOUT_FOLDER)?.children.filter((child): child is TFile => child instanceof TFile && child.path !== path) ?? [];
-  for (const old of before) await app.fileManager.trashFile(old);
+  const others = (): TFile[] => app.vault.getFolderByPath(HANDOUT_FOLDER)?.children.filter((child): child is TFile => child instanceof TFile && child.path !== path) ?? [];
+  if (!display.isImageDisplayed()) {
+    if (!held) await app.fileManager.trashFile(file);
+    return false;
+  }
+  for (const old of others()) await app.fileManager.trashFile(old);
+  return true;
 }

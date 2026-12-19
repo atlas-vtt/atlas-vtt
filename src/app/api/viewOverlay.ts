@@ -41,7 +41,8 @@ const hosts = new Map<View, Host>();
 /**
  * The view's host, made once: in the leaf's element beside the view's, never in the view's root. A leaf isolates and
  * contains what it holds, so Atlas's dialogs and Obsidian's menus stand above it, React (which owns the start page's
- * root) owns none of it, and the map's pointer handlers on the view's element never see an event inside it.
+ * root) owns none of it, and the map's pointer handlers on the view's element never see an event inside it. The view's
+ * element makes no stacking context of its own, so the host's layer is weighed against the map's UI layer.
  */
 function hostOf(view: View): Host {
   const known = hosts.get(view);
@@ -70,9 +71,13 @@ function drop(view: View): void {
   }
 }
 
-/** Under a modal layer the view is inert, as under one of Atlas's own dialogs: nothing in it takes focus or presses. */
+/**
+ * Under a modal layer the view is inert, as under one of Atlas's own dialogs: nothing in it takes focus or presses, and
+ * the host stands above all of it, also while Atlas covers the view (`main.scss`).
+ */
 function setModal(view: View, modal: boolean): void {
   view.containerEl.toggleAttribute('inert', modal);
+  hosts.get(view)?.el.toggleAttribute('data-atlas-modal', modal);
 }
 
 /** `views.overlayHost`: the host over the Atlas tab brought to the front; null where no Atlas tab could open. */
