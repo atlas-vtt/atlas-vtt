@@ -189,6 +189,23 @@ $found-fade: 900ms;
       }
     }
 
+    // The entry the reader is at: the neutral ground of a chosen row over the row's whole width, under the pointer
+    // too, and its name a weight up.
+    .asi-reader-side__row[aria-current='true'] {
+      &,
+      &:hover:not(:disabled) {
+        background: $row-chosen;
+      }
+
+      .asi-reader-side__text {
+        font-weight: $font-weight-medium;
+      }
+
+      .asi-reader-side__page {
+        color: var(--text-normal);
+      }
+    }
+
     .asi-reader-side__text {
       flex: 1 1 auto;
       min-width: 0;
