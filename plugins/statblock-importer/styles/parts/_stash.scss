@@ -21,6 +21,8 @@ $corner-room: var(--atlas-overlay-corner-room, 0px);
       bottom: calc(#{$spacing-s} + #{$corner-room});
       left: $spacing-s;
       pointer-events: auto;
+      // As a panel does (`_panels.scss`): a band that drags the window must not take the stash's presses.
+      -webkit-app-region: no-drag;
     }
 
     // A menu of Atlas's controls at the corner opens over where the stash stands (online play's); Atlas marks its host,
