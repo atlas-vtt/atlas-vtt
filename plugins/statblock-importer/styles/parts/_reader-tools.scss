@@ -47,8 +47,7 @@
       }
     }
 
-    // The tools' buttons and what the tool that is on keeps beside them (its count and Import) stay together, in the
-    // book's top row before the window buttons: the title gives them its room.
+    // The tools' buttons at the start of the book's top row: the book's name gives them its room.
     .asi-reader-bar__tools {
       @include atlas-flex-row($spacing-m);
       flex: none;
@@ -142,7 +141,7 @@
 
     // The narrowest panel has no room for the zoom's steps beside the token panel's button and Import: zoom stays on the
     // wheel and the keys there.
-    @container asi-view (max-width: 520px) {
+    @container asi-view (max-width: 590px) {
       .asi-reader-bar:has(.asi-token-sheet-button) .asi-book-bar__zoom-step {
         display: none;
       }
