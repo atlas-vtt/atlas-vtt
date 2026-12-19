@@ -12,6 +12,7 @@ import wizard from '../assets/starter-tokens/wizard.webp?inline';
 import type { AssetService } from './AssetService';
 import { ArtBatch } from './storedArt';
 import type { SettingsService } from './SettingsService';
+import { REFRESH_ASSETS } from './assetEvents';
 
 interface StarterToken {
   name: string;
@@ -75,5 +76,5 @@ export async function addStarterTokens(app: App, assets: AssetService, settings:
       ));
     }
   });
-  app.workspace.trigger('atlas-vtt:refresh-assets');
+  app.workspace.trigger(REFRESH_ASSETS);
 }

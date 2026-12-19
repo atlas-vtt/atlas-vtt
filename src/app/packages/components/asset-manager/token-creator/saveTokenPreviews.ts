@@ -16,6 +16,7 @@ import type { SavedToken } from './tokenStatblocks';
 import { prebuildMosaicCanvasAt } from '../../../../pixi/mosaicCanvas/prebuildMosaicCanvas';
 import { showNotice } from '../../../../ui/notice';
 import { primaryPath } from '../../../../services/vault-sync/assetFiles';
+import { REFRESH_ASSETS } from '../../../../services/assetEvents';
 
 export interface SaveTokenPreviewsOptions extends SaveImageContext {
   app: App;
@@ -158,7 +159,7 @@ async function savePreviews(options: SaveTokenPreviewsOptions): Promise<number> 
   } finally {
     options.signal?.removeEventListener('abort', stopConversion);
     conversion.abort();
-    if (saved) app.workspace.trigger('atlas-vtt:refresh-assets');
+    if (saved) app.workspace.trigger(REFRESH_ASSETS);
   }
   return saved;
 }

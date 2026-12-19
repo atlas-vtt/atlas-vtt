@@ -8,6 +8,7 @@ import type { StatblockSet } from '../../../../services/stockPacks/starterStatbl
 import { builtInPresetId } from '../../../../gameSystems/presets/presetHelpers';
 import { showNotice } from '../../../../ui/notice';
 import type { StarterChoice } from '../components/StarterTokensChoice';
+import { REFRESH_ASSETS } from '../../../../services/assetEvents';
 
 const FAILED_NOTICE_MS = 12_000;
 
@@ -78,7 +79,7 @@ function usePackPresent(app: App, assets: AssetService | undefined, collection: 
       });
     };
     read();
-    const ref = app.workspace.on('atlas-vtt:refresh-assets', read);
+    const ref = app.workspace.on(REFRESH_ASSETS, read);
     return () => {
       current = false;
       app.workspace.offref(ref);

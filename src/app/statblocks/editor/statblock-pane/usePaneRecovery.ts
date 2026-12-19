@@ -4,6 +4,7 @@ import { characterOfNote } from '../../../characters/playerCharacters';
 import type { RecoveryButton } from '../../../recovery/recoveryTypes';
 import { AssetService, type TokenAsset } from '../../../services/AssetService';
 import type { StatblockTemplate, TemplateId } from '../../model/templateTypes';
+import { REFRESH_ASSETS } from '../../../services/assetEvents';
 
 /** The recovery buttons the pane offers its note's player character. */
 export interface PaneRecovery {
@@ -34,7 +35,7 @@ export function usePaneRecovery(app: App, notePath: string | undefined, template
 
   // The vault check and every change of a token's record end in `refresh-assets`.
   useEffect(() => {
-    const ref = app.workspace.on('atlas-vtt:refresh-assets', refresh);
+    const ref = app.workspace.on(REFRESH_ASSETS, refresh);
     return () => app.workspace.offref(ref);
   }, [app]);
 

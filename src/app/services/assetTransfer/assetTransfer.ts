@@ -14,6 +14,7 @@ import { sceneAdoption, unlessUnreadable, type SceneAdoption, type TextRewrite }
 import { TransferFiles } from './transferFiles';
 import { planTransfer, type TransferMode, type TransferStep } from './transferPlan';
 import { tagsToRegister, transferredRecord } from './transferRecords';
+import { REFRESH_ASSETS } from '../assetEvents';
 
 export interface AssetTransferRequest {
   assetIds: readonly string[];
@@ -48,7 +49,7 @@ export async function transferAssets(app: App, assetService: AssetService, reque
     await assetService.runExclusive(() => runTransfer(app, assetService, request, result));
     return result;
   } finally {
-    if (result.assets.length > 0) app.workspace.trigger('atlas-vtt:refresh-assets');
+    if (result.assets.length > 0) app.workspace.trigger(REFRESH_ASSETS);
   }
 }
 

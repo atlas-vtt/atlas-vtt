@@ -20,6 +20,18 @@ export type SettingMount = (el: HTMLElement) => (() => void) | void;
 /** A tab of the asset manager that `assetManager.open` can open on. */
 export type AssetManagerTabId = 'scenes' | 'maps' | 'encounters' | 'tokens' | 'party' | 'books';
 
+/** What `assetManager.open` shows as the manager opens, over the place it was left at. */
+export interface AssetManagerShow {
+  /**
+   * Library assets (tokens, maps, encounters, scenes) by id: the manager shows the collection that holds the first one it
+   * knows, with those of them in that collection selected and scrolled to, and no search or tag filter hiding them.
+   * Ids it does not know are left out; with none it knows, it opens as without them.
+   */
+  readonly ids?: readonly string[];
+  /** Text for the search field, as the GM would type it. */
+  readonly search?: string;
+}
+
 /** The layer over one Atlas view where plugins put panels of their own. */
 export interface ViewOverlayHost {
   /**
@@ -150,8 +162,11 @@ export interface AtlasApi {
     readonly list: () => Promise<readonly BookSummary[]>;
   };
   readonly assetManager: {
-    /** Opens the asset manager over the window on `tab`, or where it was left; Books only while a provider is registered. */
-    readonly open: (tab?: AssetManagerTabId) => void;
+    /**
+     * Opens the asset manager over the window on `tab`, or where it was left; Books only while a provider is registered.
+     * `show` names assets to show selected, or text for its search field.
+     */
+    readonly open: (tab?: AssetManagerTabId, show?: AssetManagerShow) => void;
     /** Closes the asset manager where it is open. */
     readonly close: () => void;
   };

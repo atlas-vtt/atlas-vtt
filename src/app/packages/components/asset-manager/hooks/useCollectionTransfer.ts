@@ -20,6 +20,7 @@ import { t } from '../../../../i18n';
 import { showNotice } from '../../../../ui/notice';
 import { fileInputAttrs } from '../../../../platform/fileInputAccept';
 import { saveForUser } from '../../../../platform/saveForUser';
+import { REFRESH_ASSETS } from '../../../../services/assetEvents';
 
 /** Where an export or import stands; the asset manager blocks while one is set. */
 export type CollectionTransfer =
@@ -230,7 +231,7 @@ export function useCollectionTransfer({ app, assetService, selectedCollection, o
     } catch (error) {
       console.error('[useCollectionTransfer] Refreshing after import failed:', error);
     }
-    app.workspace.trigger('atlas-vtt:refresh-assets');
+    app.workspace.trigger(REFRESH_ASSETS);
   };
 
   const confirmItemImport = async (): Promise<void> => {

@@ -34,6 +34,11 @@ export interface NewToken {
   readonly image: ArrayBuffer;
   /** The statblock note the token links; the note need not exist yet, and nothing is written into it. */
   readonly statblockPath?: string;
+  /**
+   * The token's tags, as the asset manager's tag sidebar lists them: each trimmed and registered in the collection, an
+   * empty one left out, one the collection has already in its spelling (case and spaces aside), and each once.
+   */
+  readonly tags?: readonly string[];
 }
 
 /** What to change on a library token; a field left out stays. */
@@ -43,6 +48,8 @@ export interface TokenChange {
   readonly image?: ArrayBuffer;
   /** The statblock note the token links. */
   readonly statblockPath?: string;
+  /** Tags that replace the token's own, taken as `create` takes them; left out, the token keeps its tags. */
+  readonly tags?: readonly string[];
 }
 
 /** A library token made by `libraryTokens.create` or changed by `libraryTokens.update`. */
@@ -60,6 +67,8 @@ export interface LibraryTokenSummary {
   readonly imagePath: string;
   /** The statblock note it links, where it links one. */
   readonly statblockPath?: string;
+  /** Its tags, by the names the asset manager shows. */
+  readonly tags: readonly string[];
 }
 
 /** A circle over a picture, in fractions of the picture's side from its top-left corner. */

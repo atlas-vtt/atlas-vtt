@@ -16,7 +16,7 @@ export async function saveConvertedToken(app: App, assets: AssetService, token: 
 }
 
 /** What `updateConvertedToken` changes on a token besides its art. */
-export type TokenRecordChange = Partial<Pick<TokenAsset, 'name' | 'statblockPath'>>;
+export type TokenRecordChange = Partial<Pick<TokenAsset, 'name' | 'statblockPath' | 'tags'>>;
 
 /**
  * Changes a library token in place, keeping its id, with `converted` as its new art written over

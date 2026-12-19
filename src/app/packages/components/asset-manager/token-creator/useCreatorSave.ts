@@ -12,6 +12,7 @@ import type { useTokenPreviews } from './useTokenPreviews';
 import type { useStatblockRow } from './useStatblockRow';
 import type { CreatorMode, EditTokenInput } from './types';
 import { t } from '../../../../i18n';
+import { REFRESH_ASSETS } from '../../../../services/assetEvents';
 
 interface CreatorSaveOptions {
   app: App | null;
@@ -90,7 +91,7 @@ export function useCreatorSave({ app, assetService, libraryFailed, mode, collect
         if (!(error instanceof AssetRegistrationUncertainError)) throw error;
         return registered + await settle();
       });
-      if (saved > 0) app.workspace.trigger('atlas-vtt:refresh-assets');
+      if (saved > 0) app.workspace.trigger(REFRESH_ASSETS);
       // A save its creator's close stopped closes nothing: the creator open by now is another one.
       if (signal.aborted) return;
       if (saved === total) {

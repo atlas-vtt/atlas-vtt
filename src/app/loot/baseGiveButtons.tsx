@@ -5,6 +5,7 @@ import { LootGiveButton } from '../react/components/loot/LootGiveButton';
 import { AssetService } from '../services/AssetService';
 import { baseItemDraw, lootBaseCollection, type BaseColumns } from './baseItemDraw';
 import './base-give.scss';
+import { COLLECTION_SETTINGS_CHANGED } from '../services/assetEvents';
 
 /*
  * Obsidian gives plugins no way into its own Bases table, so the button is put into the table's
@@ -129,7 +130,7 @@ export function registerBaseGiveButtons(plugin: Plugin): void {
 
   plugin.registerEvent(app.workspace.on('layout-change', sync));
   plugin.registerEvent(app.workspace.on('file-open', sync));
-  plugin.registerEvent(app.workspace.on('atlas-vtt:collection-settings-changed', sync));
+  plugin.registerEvent(app.workspace.on(COLLECTION_SETTINGS_CHANGED, sync));
   plugin.registerEvent(app.metadataCache.on('changed', (file) => {
     for (const decoration of decorations.values()) decoration.refresh(file.path);
   }));

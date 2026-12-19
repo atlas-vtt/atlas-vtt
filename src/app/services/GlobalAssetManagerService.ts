@@ -7,6 +7,7 @@ import { ContextMenuProvider } from '../react/root/ContextMenuContext';
 import type { Tab } from '../packages/components/asset-manager/types';
 import { portalHost } from '../host/portalHost';
 import type { ExternalImport } from './collectionBundle/externalImport';
+import type { AssetManagerShow } from '../api/apiTypes';
 
 export class GlobalAssetManagerService {
   private app: App;
@@ -14,6 +15,7 @@ export class GlobalAssetManagerService {
   private container: HTMLDivElement | null = null;
   private isOpen: boolean = false;
   private initialTab: Tab | undefined;
+  private show: AssetManagerShow | undefined;
   private pendingImport: ExternalImport | undefined;
   /** Raised by every request for the Armarium while open; 0 opens the library. */
   private armariumRequest = 0;
@@ -24,7 +26,7 @@ export class GlobalAssetManagerService {
     this.app = app;
   }
 
-  open(tab?: 'scenes' | 'maps' | 'campaigns' | 'characters' | 'tokens' | 'party' | 'encounters' | 'books'): void {
+  open(tab?: 'scenes' | 'maps' | 'campaigns' | 'characters' | 'tokens' | 'party' | 'encounters' | 'books', show?: AssetManagerShow): void {
     if (this.isOpen) {
       // If already open, just update the tab
       this.close();
@@ -35,6 +37,7 @@ export class GlobalAssetManagerService {
       tab === 'characters' ? 'tokens' :
       tab;
     this.initialTab = mappedTab;
+    this.show = show;
     this.isOpen = true;
 
     // Create container
@@ -81,6 +84,7 @@ export class GlobalAssetManagerService {
             onClose: () => this.close(),
             ...(onExitComplete ? { onExitComplete } : {}),
             ...(this.initialTab ? { initialTab: this.initialTab } : {}),
+            ...(this.show ? { show: this.show } : {}),
             ...(this.pendingImport ? { pendingImport: this.pendingImport } : {}),
             ...(this.armariumRequest > 0 ? { armariumRequest: this.armariumRequest } : {}),
             ...(this.armariumPage ? { armariumPage: this.armariumPage } : {})
@@ -98,6 +102,7 @@ export class GlobalAssetManagerService {
     this.container = null;
     this.isOpen = false;
     this.initialTab = undefined;
+    this.show = undefined;
     this.pendingImport = undefined;
     this.armariumRequest = 0;
     this.armariumPage = undefined;

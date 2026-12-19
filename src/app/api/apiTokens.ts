@@ -3,18 +3,19 @@ import { headerOf } from '../imageProcessing/imageDimensions';
 import { convertTokenArt } from '../packages/components/asset-manager/token-creator/tokenImages';
 import { AssetService, type TokenAsset } from '../services/AssetService';
 import { saveConvertedToken, updateConvertedToken, type TokenRecordChange } from '../services/convertedToken';
-import { isArrayBuffer, isRecord } from '../utils/guards';
+import { isArrayBuffer, isRecord, isStringArray } from '../utils/guards';
 import { safeRelative } from '../soundLibrary/soundPaths';
 import { stillRunning, type Running } from './apiRunning';
 import type { CreatedToken, LibraryTokenSummary } from './apiTypes';
 import { apiError } from './apiError';
+import { REFRESH_ASSETS } from '../services/assetEvents';
 
 const CREATE = 'libraryTokens.create';
 const UPDATE = 'libraryTokens.update';
 const NO_COLLECTION = 'collectionId names no collection.';
 
 /** Tells the asset manager and every other follower of the library that its tokens changed. */
-const assetsChanged = (app: App): void => { app.workspace.trigger('atlas-vtt:refresh-assets'); };
+const assetsChanged = (app: App): void => { app.workspace.trigger(REFRESH_ASSETS); };
 
 /** A token to make as Atlas uses it: checked, and the art's bytes copied. */
 interface TokenInput {
@@ -22,6 +23,7 @@ interface TokenInput {
   name: string;
   art: File;
   statblockPath?: string;
+  tags?: readonly string[];
 }
 
 function nonEmpty(value: unknown): string | null {
@@ -35,6 +37,19 @@ function readArt(call: string, image: unknown, name: string): File {
   const format = headerOf(new DataView(bytes))?.format;
   if (!format) throw apiError(call, 'image is no PNG, JPEG, WebP, GIF or BMP.');
   return new File([bytes], `${name}.${format}`, { type: `image/${format}` });
+}
+
+/** The tags a plugin gives, left out where it gives none; throws for what is no list of texts. */
+function readTags(call: string, value: unknown): readonly string[] | undefined {
+  if (value !== undefined && !isStringArray(value)) throw apiError(call, 'tags is no list of texts.');
+  return value;
+}
+
+/** Tags as the token creator gives them (`useAssetTags`): trimmed, none empty, registered in the collection, in its spelling, once each. */
+async function registeredTags(assets: AssetService, collectionId: string, tags: readonly string[]): Promise<string[]> {
+  const names = new Set<string>();
+  for (const tag of tags) if (tag.trim()) names.add((await assets.createTag(collectionId, 'tokens', tag.trim())).name);
+  return [...names];
 }
 
 /** A note's vault path: inside the vault, ending in `.md` after a name. */
@@ -54,12 +69,12 @@ function readTokenInput(value: unknown): TokenInput {
   if (!collectionId) throw apiError(CREATE, NO_COLLECTION);
   if (!name) throw apiError(CREATE, 'the token has no name.');
   const art = readArt(CREATE, Reflect.get(value, 'image'), name);
-  if (statblock === undefined) return { collectionId, name, art };
-  return { collectionId, name, art, statblockPath: readStatblockPath(CREATE, statblock) };
+  const tags = readTags(CREATE, Reflect.get(value, 'tags'));
+  return { collectionId, name, art, ...(tags && { tags }), ...(statblock !== undefined && { statblockPath: readStatblockPath(CREATE, statblock) }) };
 }
 
 /** A change of `libraryTokens.update` as Atlas uses it: what it changes, at least one thing; throws for input that is no change. */
-function readTokenChange(value: unknown): { record: TokenRecordChange; art: File | null } {
+function readTokenChange(value: unknown): { record: TokenRecordChange; art: File | null; tags: readonly string[] | undefined } {
   if (!isRecord(value)) throw apiError(UPDATE, 'the change is no object.');
   const name: unknown = Reflect.get(value, 'name');
   const image: unknown = Reflect.get(value, 'image');
@@ -72,8 +87,9 @@ function readTokenChange(value: unknown): { record: TokenRecordChange; art: File
   }
   if (statblock !== undefined) record.statblockPath = readStatblockPath(UPDATE, statblock);
   const art = image === undefined ? null : readArt(UPDATE, image, record.name ?? 'token');
-  if (!art && Object.keys(record).length === 0) throw apiError(UPDATE, 'the change names no name, image or statblockPath.');
-  return { record, art };
+  const tags = readTags(UPDATE, Reflect.get(value, 'tags'));
+  if (!art && !tags && Object.keys(record).length === 0) throw apiError(UPDATE, 'the change names no name, image, statblockPath or tags.');
+  return { record, art, tags };
 }
 
 async function requireCollection(call: string, assets: AssetService, collectionId: string): Promise<void> {
@@ -89,8 +105,10 @@ export async function listTokens(app: App, running: Running, collectionId: unkno
   const assets = AssetService.getInstance(app);
   await stillRunning(running, requireCollection('libraryTokens.list', assets, id));
   const tokens = (await stillRunning(running, assets.getTokenAssets())).filter((token) => token.collection === id);
+  // A token's tag is its name or, as the asset manager gives it, its id: listed by name.
+  const names = new Map((await stillRunning(running, assets.getCollectionTags(id, 'tokens'))).map((tag) => [tag.id, tag.name]));
   return Object.freeze(tokens.map((token) => Object.freeze({
-    id: token.id, name: token.name, imagePath: token.imagePath,
+    id: token.id, name: token.name, imagePath: token.imagePath, tags: Object.freeze(token.tags.map((tag) => names.get(tag) ?? tag)),
     ...(token.statblockPath !== undefined && { statblockPath: token.statblockPath }),
   })));
 }
@@ -109,7 +127,7 @@ export async function createToken(app: App, running: Running, value: unknown): P
   const asset = await stillRunning(running, assets.runExclusive(async () => {
     await stillRunning(running, requireCollection('libraryTokens.create', assets, token.collectionId));
     return saveConvertedToken(app, assets, {
-      name: token.name, showRing: true, tags: [], collection: token.collectionId,
+      name: token.name, showRing: true, tags: token.tags ? await registeredTags(assets, token.collectionId, token.tags) : [], collection: token.collectionId,
       ...(token.statblockPath !== undefined && { statblockPath: token.statblockPath }),
     }, converted);
   }));
@@ -147,7 +165,9 @@ export async function updateToken(app: App, running: Running, id: unknown, value
   // Read again under the index lock, which a delete and every other change of the API hold too: the token as it is now.
   const updated = await stillRunning(running, assets.runExclusive(async () => {
     const token = await stillRunning(running, assets.getAssetById(id));
-    return token?.type === 'token' ? updateConvertedToken(app, assets, token, change.record, converted) : null;
+    if (token?.type !== 'token') return null;
+    const tags = change.tags && await registeredTags(assets, token.collection, change.tags);
+    return updateConvertedToken(app, assets, token, { ...change.record, ...(tags && { tags }) }, converted);
   }));
   if (!updated) return null;
   assetsChanged(app);
