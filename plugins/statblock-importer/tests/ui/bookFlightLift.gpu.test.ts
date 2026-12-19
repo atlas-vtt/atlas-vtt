@@ -14,6 +14,20 @@ beforeAll(async () => {
 });
 afterEach(() => document.body.replaceChildren());
 
+/**
+ * When the face's flight set out. The page mounted behind it lays its pages out a frame later, and the flight turns
+ * toward them, played anew on the same time (`aimAt`): the motion read may be replaced while it is read.
+ */
+async function setOut(): Promise<number> {
+  for (let tries = 0; tries < 5; tries++) {
+    const moving = face()?.getAnimations()[0];
+    if (!moving) throw new Error('no flight');
+    const ready = await moving.ready.then(() => true, () => false);
+    if (ready) return Number(moving.startTime);
+  }
+  throw new Error('no flight set out');
+}
+
 it('lifts the cover off its card within two frames of the press, whatever the page takes to render', async () => {
   const at = stage({ x: 620, y: 90, width: 800, height: 820 });
   await at.pictures.decode(at.covers.light, document);
@@ -26,10 +40,7 @@ it('lifts the cover off its card within two frames of the press, whatever the pa
   });
   card.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
   await nextFrame();
-  const moving = face()?.getAnimations()[0];
-  if (!moving) throw new Error('no flight');
-  await moving.ready;
-  expect(Number(moving.startTime) - pressed, 'ms from the press to the cover setting out').toBeLessThan(40);
+  expect(await setOut() - pressed, 'ms from the press to the cover setting out').toBeLessThan(40);
 });
 
 it('lifts the cover off the heap within two frames of the press that restores it, as a link from a note to a minimised book does', async () => {
@@ -47,8 +58,5 @@ it('lifts the cover off the heap within two frames of the press that restores it
   }, { capture: true });
   heap.click();
   await nextFrame();
-  const moving = face()?.getAnimations()[0];
-  if (!moving) throw new Error('no flight');
-  await moving.ready;
-  expect(Number(moving.startTime) - pressed, 'ms from the press to the cover setting out').toBeLessThan(40);
+  expect(await setOut() - pressed, 'ms from the press to the cover setting out').toBeLessThan(40);
 });

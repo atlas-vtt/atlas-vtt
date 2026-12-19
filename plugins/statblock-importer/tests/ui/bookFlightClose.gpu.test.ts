@@ -26,10 +26,12 @@ it('stops the cover where a close finds it mid-flight, fades it out there, and t
   await at.pictures.decode(at.covers.light, document);
   const { left, top, width, height } = at.cards[1]!.getBoundingClientRect();
   const handle = at.layer.open(at.book('light', at.covers.light), { x: left, y: top, width, height });
-  const moving = face()?.getAnimations()[0];
-  if (!moving) throw new Error('no flight');
-  const duration = Number(moving.effect?.getTiming().duration);
-  for (let frames = 0; frames < 60 && Number(moving.currentTime) < duration * 0.4; frames++) await nextFrame();
+  // Read anew each frame: the page, mounted once the flight's first frame is drawn, is laid out on the cover's way,
+  // and the flight turns toward it, played anew on the same time.
+  const moving = (): Animation | undefined => face()?.getAnimations()[0];
+  if (!moving()) throw new Error('no flight');
+  const duration = Number(moving()?.effect?.getTiming().duration);
+  for (let frames = 0; frames < 60 && Number(moving()?.currentTime) < duration * 0.4; frames++) await nextFrame();
   handle.close();
   const seen: Seen[] = [];
   for (let frames = 0; frames < 30; frames++) {

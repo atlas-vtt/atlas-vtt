@@ -5,7 +5,7 @@ import { poseAt, type FacePose } from '../../src/panels/flight/flightPath';
 import { STANDARD_CHROME } from '../../src/panels/flight/flightPlaces';
 import { panel } from '../support/bookOnlyPanel';
 import type { Rect } from '../../src/panels/panelGeometry';
-import { face, flightMs, holdAt, nextFrame, stage } from '../support/flightStage';
+import { face, flightMs, holdAt, nextFrame, pageMounted, stage } from '../support/flightStage';
 
 /**
  * A book's three flights in a browser, the real panel layer and the importer's stylesheet: held at moments of the way,
@@ -69,9 +69,14 @@ describe('a book opened from Atlas\'s Books tab', () => {
     expectNear(held.start, from, 0.5, 'start');
     expectNear(held.middle, turnedBox(poseAt({ from: { rect: from, corner: 0, framed: false }, to: { rect: held.end, corner: 0, framed: false } }, 0.5)), 1, 'middle');
     resume();
+    // Its page, mounted once the flight's first frame is drawn, is laid out on its way, and the flight turns toward it.
+    await pageMounted();
+    holdAt(flightMs() * (1 - 1e-9));
+    const landing = boxOf(face()!);
+    resume();
     await wait(1200);
     expect(face()).toBeNull();
-    expectNear(boxOf(document.querySelector('.asi-book-page')!), held.end, 1, 'the page under where it landed');
+    expectNear(boxOf(document.querySelector('.asi-book-page')!), landing, 1, 'the page under where it landed');
     expect(document.querySelector('.asi-panel')!.getAnimations().filter((each) => each.playState !== 'finished')).toEqual([]);
   });
 
