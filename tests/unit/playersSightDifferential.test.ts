@@ -112,7 +112,7 @@ function generate(random: () => number): Pick<SceneState, 'levels' | 'lighting' 
       tokens[id] = {
         id, kind: party ? 'character' : 'token', imagePath: `art/${id}.webp`, size: 1, ...at(), ...(level === 'upper' && { level }),
         isHidden: !party && random() < 0.2,
-        ...(party && { vision: { enabled: true, ...(random() < 0.7 && { range: 20 + Math.round(random() * 40) }), senses: [...SENSES[Math.floor(random() * SENSES.length)]!] } }),
+        ...(party && { side: 'players', vision: { enabled: true, ...(random() < 0.7 && { range: 20 + Math.round(random() * 40) }), senses: [...SENSES[Math.floor(random() * SENSES.length)]!] } }),
       } as TokenEntity;
     }
   }
