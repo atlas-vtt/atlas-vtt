@@ -1,5 +1,5 @@
-import React, { useRef } from 'react';
-import { Link, Trash2 } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { Link, StickyNote, Trash2 } from 'lucide-react';
 import { unionAll, type Rect } from '../../geometry/rect';
 import { t } from '../../i18n';
 import { userRectOf } from '../../read/readerGeometry';
@@ -13,6 +13,8 @@ import { highlightBeside } from './pageText';
 import { useReader } from './ReaderContext';
 import type { PageSelection } from './readerFocus';
 import { useInsideView } from './useInsideView';
+import { NoteText, NoteWriter } from './HighlightNote';
+import { showUndoNotice } from '../notice/notices';
 
 /** Below this share of the page's height a popover stands above its text rather than under it. */
 const LOW = 0.8;
@@ -76,9 +78,11 @@ export function SelectionPopover({ selection, data, page }: { selection: PageSel
   };
   return (
     <div ref={box} className="asi-reader-popover" style={placeOf(selection.rects, page)} role="dialog" aria-label={t('reader.selection.label')}>
-      <Colors chosen={null} onPick={highlight} />
-      <div className="asi-reader-popover__actions">
-        <LinkButton made={() => boxLink(link, data, selection.page, selection.rects, null)} />
+      <div className="asi-reader-popover__row">
+        <Colors chosen={null} onPick={highlight} />
+        <div className="asi-reader-popover__actions">
+          <LinkButton made={() => boxLink(link, data, selection.page, selection.rects, null)} />
+        </div>
       </div>
     </div>
   );
@@ -86,33 +90,45 @@ export function SelectionPopover({ selection, data, page }: { selection: PageSel
 
 /**
  * A highlight clicked: its colour, then its actions, icons each named by its tooltip, in the order a selection's popover
- * has them: its link first, its removal last.
+ * has them: its link first, its note, its removal last. Its note shows under them, and is written there once its button
+ * or the note itself is pressed; nothing opens it by itself.
  */
 export function HighlightPopover({ highlight, data, page }: { highlight: Highlight; data: ReaderPage; page: PageSize }): React.JSX.Element {
   const job = useBookSession();
   const { dispatchFocus, link } = useReader();
   const box = useRef<HTMLDivElement>(null);
+  const [writing, setWriting] = useState(false);
   useInsideView(box);
+  const noteLabel = t(highlight.note ? 'reader.note.edit' : 'reader.note.add');
+  const remove = (): void => {
+    job.reader.edit({ type: 'unhighlight', id: highlight.id });
+    dispatchFocus({ type: 'removed', id: highlight.id });
+    // A note is never lost unasked: its highlight comes back, note and all, from the notice.
+    if (highlight.note) showUndoNotice(t('reader.note.removed'), t('reader.note.undo'), () => job.reader.edit({ type: 'highlight', highlight }));
+  };
   return (
     <div ref={box} className="asi-reader-popover" style={placeOf(highlight.rects, page)} role="dialog" aria-label={t('reader.highlight.label')}>
-      <Colors chosen={highlight.color} onPick={(color) => job.reader.edit({ type: 'recolor', id: highlight.id, color })} />
-      <div className="asi-reader-popover__actions">
-        <LinkButton made={() => boxLink(link, data, highlight.page, highlight.rects, highlight.color)} />
-        <LabelTooltip label={t('reader.highlight.remove')}>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label={t('reader.highlight.remove')}
-            onClick={() => {
-              job.reader.edit({ type: 'unhighlight', id: highlight.id });
-              dispatchFocus({ type: 'removed', id: highlight.id });
-            }}
-          >
-            <Trash2 aria-hidden />
-          </Button>
-        </LabelTooltip>
+      <div className="asi-reader-popover__row">
+        <Colors chosen={highlight.color} onPick={(color) => job.reader.edit({ type: 'recolor', id: highlight.id, color })} />
+        <div className="asi-reader-popover__actions">
+          <LinkButton made={() => boxLink(link, data, highlight.page, highlight.rects, highlight.color)} />
+          <LabelTooltip label={noteLabel}>
+            <Button type="button" variant="ghost" size="icon" className="asi-reader-popover__note" aria-label={noteLabel} aria-pressed={writing} onClick={() => setWriting(!writing)}>
+              <StickyNote aria-hidden />
+            </Button>
+          </LabelTooltip>
+          <LabelTooltip label={t('reader.highlight.remove')}>
+            <Button type="button" variant="ghost" size="icon" aria-label={t('reader.highlight.remove')} onClick={remove}>
+              <Trash2 aria-hidden />
+            </Button>
+          </LabelTooltip>
+        </div>
       </div>
+      {writing ? (
+        <NoteWriter note={highlight.note ?? ''} onChange={(note) => job.reader.edit({ type: 'noteHighlight', id: highlight.id, note })} onClose={() => setWriting(false)} onSave={() => void job.reader.save()} />
+      ) : (
+        highlight.note && <NoteText note={highlight.note} onWrite={() => setWriting(true)} />
+      )}
     </div>
   );
 }

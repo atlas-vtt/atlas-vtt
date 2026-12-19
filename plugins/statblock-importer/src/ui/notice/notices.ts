@@ -13,7 +13,7 @@ export const HOST_CLASSES = ['asi-importer', 'asi-notice-host'];
  * 0 stays until hidden). Every message of the importer goes through here: a test keeps `new Notice` out of every other
  * file.
  */
-export function showNotice(message: string, duration?: number): Notice {
+export function showNotice(message: string | DocumentFragment, duration?: number): Notice {
   const notice = inMainWindow(() => (duration === undefined ? new Notice(message) : new Notice(message, duration)));
   // Absent only where Obsidian itself is stood in for.
   const el = notice.containerEl as HTMLElement | undefined;
@@ -41,4 +41,29 @@ function remove(el: HTMLElement): void {
   if (!container) return;
   if (container.childElementCount === 0) container.remove();
   else if (!container.querySelector(':scope > .asi-notice')) container.classList.remove(...HOST_CLASSES);
+}
+
+/** How long a notice that can be taken back stays: long enough to read it and reach its button. */
+const UNDO_MS = 10_000;
+
+/**
+ * A notice of something done that can be taken back: its message and a button that takes it back (`undo`) and closes
+ * the notice; it stays a while longer than a plain one.
+ */
+export function showUndoNotice(message: string, undoLabel: string, undo: () => void): Notice {
+  const doc = activeDocument;
+  const text = doc.createDocumentFragment();
+  text.append(doc.createTextNode(`${message} `));
+  const button = doc.createElement('button');
+  button.type = 'button';
+  button.className = 'asi-notice__undo';
+  button.textContent = undoLabel;
+  text.append(button);
+  const notice = showNotice(text, UNDO_MS);
+  button.addEventListener('click', (event) => {
+    event.stopPropagation();
+    undo();
+    notice.hide();
+  }, { once: true });
+  return notice;
 }

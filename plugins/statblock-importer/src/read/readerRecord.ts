@@ -27,6 +27,8 @@ export type ReaderAction =
   | { readonly type: 'recolor'; readonly id: string; readonly color: HighlightColor }
   /** An empty name takes the highlight's name away: it is listed by its text again. */
   | { readonly type: 'nameHighlight'; readonly id: string; readonly name: string }
+  /** A note with nothing but blanks in it takes the highlight's note away. */
+  | { readonly type: 'noteHighlight'; readonly id: string; readonly note: string }
   | { readonly type: 'unhighlight'; readonly id: string }
   /** The PDF as it was just opened: its name and place in the vault may have changed. */
   | { readonly type: 'seen'; readonly pdf: DraftPdf };
@@ -37,10 +39,25 @@ export interface HighlightRest {
   readonly pieces: readonly Pick<Highlight, 'rects' | 'text'>[];
 }
 
+/** The longest note kept: a note of a highlight, not a book. */
+const NOTE_MAX = 20_000;
+
+/** A note as it is kept: as typed, but none where it holds nothing but blanks. */
+function keptNote(note: string): string {
+  return note.trim() === '' ? '' : note.slice(0, NOTE_MAX);
+}
+
+/** `highlight` with `note`, or without any where it is empty. */
+function noted(highlight: Highlight, note: string): Highlight {
+  const { note: _before, ...rest } = highlight;
+  const kept = keptNote(note);
+  return kept ? { ...rest, note: kept } : rest;
+}
+
 /**
  * The highlights as `made` leaves them: each itself, or the stretches of it `made` does not cover. The first stretch
- * keeps the highlight's id and name. A further one is a highlight of its own, named after `made`, whose id is new: a
- * stretch split again would else take the id its sibling was given the first time.
+ * keeps the highlight's id, name and note. A further one is a highlight of its own, named after `made`, with no note,
+ * whose id is new: a stretch split again would else take the id its sibling was given the first time.
  */
 function besideNew(highlights: readonly Highlight[], over: readonly HighlightRest[], made: Highlight): Highlight[] {
   const taken = new Set([...highlights.map((each) => each.id), made.id]);
@@ -54,7 +71,7 @@ function besideNew(highlights: readonly Highlight[], over: readonly HighlightRes
   return highlights.flatMap((highlight) => {
     const rest = over.find((each) => each.id === highlight.id);
     if (!rest) return [highlight];
-    const { name: _name, ...unnamed } = highlight;
+    const { name: _name, note: _note, ...unnamed } = highlight;
     return rest.pieces.filter((piece) => piece.rects.length > 0).map((piece, index) => (
       index === 0 ? { ...highlight, rects: piece.rects, text: piece.text } : { ...unnamed, id: fresh(), rects: piece.rects, text: piece.text }
     ));
@@ -95,7 +112,8 @@ function highlightOf(value: unknown, pageCount: number): Highlight | null {
   const rects = listOf(value.rects, rectOf);
   if (page === null || !color || !rects || rects.length === 0) return null;
   const name = typeof value.name === 'string' ? keptName(value.name) : '';
-  return { id: value.id, page, rects, text: value.text, ...(name ? { name } : {}), color, createdAt: value.createdAt };
+  const note = typeof value.note === 'string' ? keptNote(value.note) : '';
+  return { id: value.id, page, rects, text: value.text, ...(name ? { name } : {}), ...(note ? { note } : {}), color, createdAt: value.createdAt };
 }
 
 const RECORD_KEYS: ReadonlySet<string> = new Set(['version', 'pdf', 'page', 'bookmarks', 'bookmarkNames', 'highlights', 'layout', 'zen']);
@@ -126,6 +144,16 @@ export function readerFile({ unknown, ...record }: ReaderRecord): object {
   return { ...unknown, ...record };
 }
 
+/**
+ * `made` with the notes of the highlights it covers whole, after its own: they were written on its text, and a note is
+ * never lost unasked. A highlight it leaves a stretch of keeps its note there.
+ */
+function withNotesTaken(highlights: readonly Highlight[], over: readonly HighlightRest[], made: Highlight): Highlight {
+  const covered = highlights.filter((each) => each.note && over.some((rest) => rest.id === each.id && !rest.pieces.some((piece) => piece.rects.length > 0)));
+  if (covered.length === 0) return made;
+  return noted(made, [made.note ?? '', ...covered.map((each) => each.note ?? '')].filter((note) => note.trim() !== '').join('\n\n'));
+}
+
 function onBook(record: ReaderRecord, page: number): boolean {
   return Number.isInteger(page) && page >= 0 && page < record.pdf.pageCount;
 }
@@ -154,7 +182,11 @@ export function readerReducer(record: ReaderRecord, action: ReaderAction): Reade
     }
     case 'highlight':
       return onBook(record, action.highlight.page) && withRects(action.highlight) && !record.highlights.some((each) => each.id === action.highlight.id)
-        ? { ...record, highlights: [...besideNew(record.highlights, action.over ?? [], action.highlight), action.highlight] }
+        ? { ...record, highlights: [...besideNew(record.highlights, action.over ?? [], action.highlight), withNotesTaken(record.highlights, action.over ?? [], action.highlight)] }
+        : record;
+    case 'noteHighlight':
+      return record.highlights.some((each) => each.id === action.id && (each.note ?? '') !== keptNote(action.note))
+        ? { ...record, highlights: record.highlights.map((each) => (each.id === action.id ? noted(each, action.note) : each)) }
         : record;
     case 'recolor':
       return record.highlights.some((each) => each.id === action.id && each.color !== action.color)
