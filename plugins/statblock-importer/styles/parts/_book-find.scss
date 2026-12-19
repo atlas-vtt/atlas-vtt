@@ -175,7 +175,7 @@ $line-indent: $spacing-m;
         padding-inline-start: $spacing-s + $line-indent;
       }
 
-      &[aria-selected='true'] .asi-book-find__page {
+      &[aria-selected='true'] :is(.asi-book-find__page, .asi-book-find__tally) {
         color: inherit;
       }
 

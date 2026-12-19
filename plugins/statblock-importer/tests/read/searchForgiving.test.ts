@@ -86,6 +86,12 @@ describe('a typed word and the letters it is found by', () => {
     expect(withAlike(parseSearchQuery('giants'), new Set(['giant', 'grant'])).alike).toEqual([['giant']]);
   });
 
+  it('never sets a word one letter off before the letters as typed, on a line that holds both', () => {
+    // No word begins with "horns": "horny" is one letter off it, and "crookhorns" holds it as typed.
+    const both = [page(0, ['The crookhorns blow horny tunes.', 'A horny toad sits there.'])];
+    expect(found('horns', both)).toEqual([[0, 'horns', false], [0, 'horny', true]]);
+  });
+
   it('tells one letter off from more and from the same word', () => {
     expect([oneOff('giant', 'grant'), oneOff('giant', 'giants'), oneOff('giant', 'gaint'), oneOff('giant', 'giant'), oneOff('giant', 'grunt'), oneOff('giant', 'giantess')]).toEqual([true, true, true, false, false, false]);
     expect(nearWords(new Set(['grant', 'giants', 'giant', 'slant', 'grunt']), 'giant')).toEqual(['giants', 'grant']);
@@ -110,5 +116,7 @@ describe('several typed words', () => {
   it('are taken as the exact phrase in quotes, which no near word stands in for', () => {
     expect(order('"amber lantern"')).toEqual([[2, 'same-line', false]]);
     expect(order('"amber lanterns"')).toEqual([]);
+    // One word in quotes is that word and no other: unquoted, "lantern" stands in for it.
+    expect([order('amber "lanterns"'), order('lanterns').length]).toEqual([[], 3]);
   });
 });

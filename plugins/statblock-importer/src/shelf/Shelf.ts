@@ -5,7 +5,7 @@ import type { Handover, ShelfBook, ShelfDeps, ShelfHeld, ShelfPdf, ShelfSnapshot
 
 /** Books never read for search before, read at one time: the search of all books never opens the whole library at once. */
 const READ_AT_ONCE = 2;
-/** Kept indexes brought into memory at one time: one after the other, each in tasks of its own, so twenty of them never share one long task. */
+/** Kept indexes brought into memory at one time: one after the other, so twenty of them never begin in one long task. */
 const LOAD_AT_ONCE = 1;
 /** How long the books' indexes stay in memory once no search of all books is open, so one opened again soon has them. */
 const LINGER_MS = 30_000;
@@ -184,9 +184,8 @@ export class Shelf {
       mayExtract: true,
       files: {
         read: async (sha256, pageCount) => {
-          // One book's index after the other, each from a task of its own; the turn is given back once it is in memory.
+          // One book's index after the other; the turn is given back once it is in memory.
           const turn = await this.loads.take();
-          await new Promise<void>((next) => { window.setTimeout(next, 0); });
           const kept = dropped ? null : await files.read(sha256, pageCount).catch(() => null);
           onDisk = kept !== null;
           if (kept === null || dropped) turn();
