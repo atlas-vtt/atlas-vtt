@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Pencil } from 'lucide-react';
+import { Pencil, StickyNote } from 'lucide-react';
 import { useStore } from 'zustand';
 import { unionAll } from '../../geometry/rect';
 import { t } from '../../i18n';
@@ -62,6 +62,7 @@ function HighlightRow({ highlight, words, naming, link, onPrepare, onGo, onName,
         <button ref={focus.row} type="button" className="asi-reader-side__row" data-match={words.length > 0 ? '' : undefined} draggable onPointerEnter={onPrepare} onFocus={onPrepare} onDragStart={(event) => dragLink(event, link)} onClick={onGo}>
           {swatch}
           <span className="asi-reader-side__text"><MatchedText text={highlight.name ?? highlight.text} words={words} /></span>
+          {highlight.note && <span className="asi-reader-side__noted" role="img" aria-label={t('reader.note.has')}><StickyNote aria-hidden /></span>}
         </button>
       )}
       {!naming && (
@@ -74,7 +75,7 @@ function HighlightRow({ highlight, words, naming, link, onPrepare, onGo, onName,
 }
 
 /**
- * The highlights by page, those a search's `words` find in their name or their text. One turns to its place and shows
+ * The highlights by page, those a search's `words` find in their name, their text or their note. One turns to its place and shows
  * where it is, without opening what a press on the highlight itself opens (its colours, its link, removing it).
  */
 export function SideHighlights({ words, go }: { words: readonly string[]; go: (place: PagePlace) => void }): React.JSX.Element {
@@ -85,7 +86,7 @@ export function SideHighlights({ words, go }: { words: readonly string[]; go: (p
   const [naming, setNaming] = useState<string | null>(null);
   const searchable = useMemo(() => [...highlights]
     .sort((a, b) => a.page - b.page || (a.rects[0]?.[1] ?? 0) - (b.rects[0]?.[1] ?? 0))
-    .map((highlight) => ({ highlight, folded: [fold(highlight.name ?? ''), fold(highlight.text)] })), [highlights]);
+    .map((highlight) => ({ highlight, folded: [fold(highlight.name ?? ''), fold(highlight.text), fold(highlight.note ?? '')] })), [highlights]);
   if (highlights.length === 0) return <p className="asi-book-marks__empty">{t('reader.highlights.empty')}</p>;
   const sorted = searchable.filter((each) => matchesAll(each.folded, words)).map((each) => each.highlight);
   if (sorted.length === 0) return <p className="asi-book-marks__empty">{t('reader.side.search.none')}</p>;

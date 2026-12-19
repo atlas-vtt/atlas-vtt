@@ -148,8 +148,9 @@ describe('the contents list\'s current entry as the pages turn', () => {
     await userEvent.hover(rowsOf(host).at(-3) ?? list);
     await settle(300);
     await wheel(host, 1);
-    // The current entry, the book's first, lies over the list's upper edge, out of what the list mounts.
-    expect([current(host), list.scrollTop]).toEqual([[], down]);
+    // The current entry, the book's first, lies over the list's upper edge, and the list has not gone to it.
+    const start = rowNamed(host, 'The Salt Marches');
+    expect([start === undefined || !inView(start, list), list.scrollTop]).toEqual([true, down]);
 
     // The pointer away and the list's search field in use: it stays too.
     await userEvent.hover(one(host, '.asi-reader-page'));

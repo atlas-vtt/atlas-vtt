@@ -57,6 +57,11 @@ export class BookReader {
     return read;
   }
 
+  /** Writes what waits now, rather than a moment after the last change, and goes on taking changes. */
+  save(): Promise<void> {
+    return this.autosave.flush();
+  }
+
   /** Writes what waits and takes no change after. */
   close(): Promise<void> {
     this.closed = true;

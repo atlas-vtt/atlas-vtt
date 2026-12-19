@@ -18,6 +18,7 @@ import { widthOf } from '../../src/panels/panelShape';
 import { bookPages, PAGE } from '../ui/pageTurnScene';
 import { atlasSource, memoryLastSystem, storeOn, TEXTS } from '../scanJob/scanJobFixtures';
 import { atlasWith, memoryAdapter, memoryApp, tokenLibrary } from '../scanJob/scanFixtures';
+import { App as ObsidianApp } from '../mocks/obsidian';
 import { info } from './jobFixtures';
 import { panelOf } from './panelStandIn';
 import { standInHandout } from './standInHandout';
@@ -148,6 +149,9 @@ export async function openToolBook({ mode, width = 1100, height = 700, theme = '
   Object.defineProperty(Node.prototype, 'doc', { configurable: true, get: () => document });
   if (!('createEl' in globalThis)) Reflect.set(globalThis, 'createEl', (tag: string) => document.createElement(tag));
   const vault = memoryApp();
+  // Obsidian's root scope and keymap, which a field of the book pushes its own scope onto while it has the focus.
+  const obsidian = new ObsidianApp();
+  Object.assign(vault.app, { scope: obsidian.scope, keymap: obsidian.keymap });
   // Pictures an import writes are kept as their bytes, beside the vault's notes.
   const binaries = new Map<string, ArrayBuffer>();
   Object.assign(vault.app.vault, {
@@ -202,7 +206,7 @@ export async function openToolBook({ mode, width = 1100, height = 700, theme = '
   const root = createRoot(host);
   const buttons = createRoot(controls);
   await act(async () => {
-    root.render(React.createElement(PanelProvider, { value: panelOf(job, { settings, keys, setShape, widen, canWiden }), children: React.createElement(BookShell, { inbox: new PlaceInbox() }) }));
+    root.render(React.createElement(PanelProvider, { value: panelOf(job, { app: vault.app, settings, keys, setShape, widen, canWiden }), children: React.createElement(BookShell, { inbox: new PlaceInbox() }) }));
     buttons.render(React.createElement(PanelButtons, { mode, disabled: false, onPlace: () => undefined }));
   });
   const drawn = (): number => host.querySelectorAll('.asi-reader-page canvas[data-drawn]').length;

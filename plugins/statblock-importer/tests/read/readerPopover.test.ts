@@ -43,10 +43,10 @@ function controls(host: HTMLElement): string[] {
 }
 
 describe('the Read tab\'s popovers', () => {
-  it('stand in one order: the colours, Copy link, then a highlight\'s way to remove it', () => {
+  it('stand in one order: the colours, Copy link, then a highlight\'s note and its way to remove it', () => {
     expect(controls(rendered(React.createElement(SelectionPopover, { selection: { page: 2, rects: RECTS, text: 'old gate' }, data: DATA, page: PAGE })))).toEqual(['Highlight colour', 'Copy link']);
     act(() => root?.unmount());
-    expect(controls(rendered(React.createElement(HighlightPopover, { highlight: HIGHLIGHT, data: DATA, page: PAGE })))).toEqual(['Highlight colour', 'Copy link', 'Remove highlight']);
+    expect(controls(rendered(React.createElement(HighlightPopover, { highlight: HIGHLIGHT, data: DATA, page: PAGE })))).toEqual(['Highlight colour', 'Copy link', 'Add a note', 'Remove highlight']);
   });
 
   it('have actions that are icons alone, each named for assistive technology, in either popover alike', () => {
@@ -54,7 +54,7 @@ describe('the Read tab\'s popovers', () => {
     const selection = actions(rendered(React.createElement(SelectionPopover, { selection: { page: 2, rects: RECTS, text: 'old gate' }, data: DATA, page: PAGE })));
     act(() => root?.unmount());
     const highlight = actions(rendered(React.createElement(HighlightPopover, { highlight: HIGHLIGHT, data: DATA, page: PAGE })));
-    expect([selection, highlight]).toEqual([[['Copy link', '', 'icon']], [['Copy link', '', 'icon'], ['Remove highlight', '', 'icon']]]);
+    expect([selection, highlight]).toEqual([[['Copy link', '', 'icon']], [['Copy link', '', 'icon'], ['Add a note', '', 'icon'], ['Remove highlight', '', 'icon']]]);
   });
 });
 describe('highlighting text that is highlighted already', () => {

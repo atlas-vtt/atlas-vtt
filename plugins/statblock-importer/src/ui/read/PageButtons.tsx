@@ -4,6 +4,7 @@ import { t } from '../../i18n';
 import { viewCount, viewOf, type PageLayout } from '../../read/spreads';
 import { Button, LabelTooltip } from '../common/primitives';
 import { usePageCount, usePanel } from '../panel/PanelContext';
+import { useTools } from '../tools/ToolsContext';
 import { usePages } from './PagesContext';
 import { MAX_ZOOM, MIN_ZOOM, ZOOM_STEP } from './spreadZoom';
 import { shownPages } from './pageView';
@@ -91,16 +92,24 @@ function LayoutButton(): React.JSX.Element {
 }
 
 /**
- * Only the book, its bars over the pages while the pointer is over the panel, or the bars above the pages; it holds for
- * every book. Not offered (`hidden`), it keeps its room, so nothing beside it moves.
+ * Only the book, its bars over the pages while the pointer is over the panel, or the bars above the pages; each book
+ * keeps its own. A tool works in the panel with its bars, so while one is on (`toolOn`) the book is out of Zen mode
+ * and the button offers it: a press then leaves the tool and enters Zen mode. A compact reader's bar has no room for
+ * it beside what the tool keeps there (`_reader-tools.scss`).
  */
-export function BookOnlyButton({ hidden = false }: { hidden?: boolean }): React.JSX.Element {
+export function BookOnlyButton({ toolOn = false }: { toolOn?: boolean }): React.JSX.Element {
   const { reader } = usePanel().session;
-  const bookOnly = useSyncExternalStore(reader.store.subscribe, () => reader.store.getState().zen ?? false);
+  const tools = useTools();
+  const chosen = useSyncExternalStore(reader.store.subscribe, () => reader.store.getState().zen ?? false);
+  const bookOnly = chosen && !toolOn;
   const label = t(bookOnly ? 'reader.bookOnly.off' : 'reader.bookOnly.on');
+  const press = (): void => {
+    if (toolOn && tools?.active) tools.toggle(tools.active);
+    reader.edit({ type: 'zen', zen: !bookOnly });
+  };
   return (
     <LabelTooltip label={label}>
-      <Button type="button" variant="ghost" size="icon" aria-label={label} data-hidden={hidden || undefined} aria-hidden={hidden || undefined} tabIndex={hidden ? -1 : undefined} onClick={() => reader.edit({ type: 'zen', zen: !bookOnly })}>
+      <Button type="button" variant="ghost" size="icon" aria-label={label} data-tool-on={toolOn || undefined} onClick={press}>
         {bookOnly ? <Minimize2 aria-hidden /> : <Maximize2 aria-hidden />}
       </Button>
     </LabelTooltip>

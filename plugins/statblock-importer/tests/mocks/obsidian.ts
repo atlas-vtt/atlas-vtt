@@ -171,9 +171,12 @@ export class Notice {
   static shown: string[] = [];
   /** The document each was shown in, as Obsidian picks it, where a test made a window active. */
   static shownIn: (Document | null)[] = [];
+  /** The messages shown as elements, with what they hold (a button), oldest first. */
+  static fragments: DocumentFragment[] = [];
   // Keep a signature close to Obsidian's constructor.
-  constructor(message: string, _timeout?: number) {
-    Notice.shown.push(message);
+  constructor(message: string | DocumentFragment, _timeout?: number) {
+    Notice.shown.push(typeof message === 'string' ? message : message.textContent ?? '');
+    if (typeof message !== 'string') Notice.fragments.push(message);
     Notice.shownIn.push(activeDocumentNow());
   }
   hide(): void {}
@@ -339,3 +342,26 @@ export class PluginSettingTab {
   update(): void { this.settingItems = this.getSettingDefinitions(); }
   display(): void {}
 }
+
+/** Obsidian's component: what it registers runs as it unloads. */
+export class Component {
+  loaded = false;
+  private readonly cleanups: (() => void)[] = [];
+  load(): void {
+    this.loaded = true;
+  }
+  unload(): void {
+    this.loaded = false;
+    for (const cleanup of this.cleanups.splice(0)) cleanup();
+  }
+  register(cleanup: () => void): void {
+    this.cleanups.push(cleanup);
+  }
+}
+
+/** Obsidian's Markdown renderer, rendering here only the text: a paragraph of each block, as written. */
+export const MarkdownRenderer = {
+  async render(_app: unknown, markdown: string, el: HTMLElement, _sourcePath: string, _component: Component): Promise<void> {
+    for (const block of markdown.split(/\n{2,}/)) el.appendChild(Object.assign(el.ownerDocument.createElement('p'), { textContent: block }));
+  },
+};

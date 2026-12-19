@@ -1,0 +1,140 @@
+import type { App } from 'obsidian';
+import type { EmbedRegistry, MarkdownEditorClass, MarkdownEditorInstance, MarkdownEditorOwner } from './editorInternals';
+
+/**
+ * Obsidian's own Markdown editor, the one notes are written in (live preview, lists that go on, headings, the user's
+ * editor settings and hotkeys), on a string, with no file and no tab. Obsidian publishes no call for it: its class is
+ * read off the view Obsidian embeds a Markdown file in, each member detected before use. Where anything is missing,
+ * there is none (`null`), and the note is written in a plain field instead.
+ */
+
+/** An editor on a string, mounted in the element it was given. */
+export interface NoteEditor {
+  /** Gives it the focus with the caret at the end of the text, where one goes on writing. */
+  focus(): void;
+  /** Takes it out: the editor, what it put in its element, the key scope and the active editor it held. */
+  destroy(): void;
+}
+
+export interface NoteEditorOptions {
+  readonly value: string;
+  readonly onChange: (value: string) => void;
+}
+
+const isFunction = (value: unknown): value is (...args: never[]) => unknown => typeof value === 'function';
+
+/** The class of Obsidian's Markdown editor, read once per app; `null` where Obsidian has none to give. */
+const classes = new WeakMap<App, MarkdownEditorClass | null>();
+
+function editorClassOf(app: App, doc: Document): MarkdownEditorClass | null {
+  if (classes.has(app)) return classes.get(app) ?? null;
+  let found: MarkdownEditorClass | null = null;
+  try {
+    const registry = Reflect.get(app, 'embedRegistry') as EmbedRegistry | undefined;
+    const embed = registry?.embedByExtension?.md;
+    if (isFunction(embed)) {
+      const view = embed({ app, containerEl: doc.createElement('div') }, null, '');
+      if (typeof view.showEditor === 'function' && typeof view.unload === 'function') {
+        view.editable = true;
+        view.showEditor();
+        // The edit mode is a subclass of the editor: its prototype's prototype is the editor's own.
+        const own = view.editMode ? Object.getPrototypeOf(Object.getPrototypeOf(view.editMode)) as { constructor?: unknown } | null : null;
+        view.unload();
+        if (own && isFunction(own.constructor)) found = own.constructor as unknown as MarkdownEditorClass;
+      }
+    }
+  } catch (error: unknown) {
+    console.warn('[Atlas Statblock Importer] Obsidian\'s Markdown editor could not be found; notes use a plain field', error);
+  }
+  classes.set(app, found);
+  return found;
+}
+
+/** Whether an editor made of the class has every member the note uses. */
+function whole(editor: MarkdownEditorInstance): boolean {
+  return typeof editor.set === 'function' && typeof editor.destroy === 'function' && typeof editor.onUpdate === 'function'
+    && typeof editor.editor?.cm?.contentDOM?.addEventListener === 'function' && typeof editor.editor.getValue === 'function';
+}
+
+/**
+ * Obsidian's Markdown editor in `host` on `options.value`, telling every change; `null` where Obsidian has none to give.
+ * While it has the focus it is the workspace's active editor, so Obsidian's editor commands (bold, lists) act on it,
+ * and the one before is handed back as it loses it.
+ */
+export function embeddedMarkdownEditor(app: App, host: HTMLElement, options: NoteEditorOptions): NoteEditor | null {
+  const Editor = editorClassOf(app, host.ownerDocument);
+  if (!Editor) return null;
+  let editor: MarkdownEditorInstance;
+  try {
+    const Note = class extends Editor {
+      onUpdate(update: unknown, changed: boolean): void {
+        super.onUpdate(update, changed);
+        if (changed) options.onChange(this.editor.getValue());
+      }
+    };
+    const owner: MarkdownEditorOwner = { app, onMarkdownScroll: () => undefined, getMode: () => 'source' };
+    editor = new Note(app, host, owner);
+    if (!whole(editor)) {
+      editor.destroy?.();
+      host.replaceChildren();
+      return null;
+    }
+    // What the editor asks of its owner while it is shown: itself.
+    editor.owner.editMode = editor;
+    editor.owner.editor = editor.editor;
+    editor.set(options.value, false);
+  } catch (error: unknown) {
+    console.warn('[Atlas Statblock Importer] Obsidian\'s Markdown editor could not be made; the note uses a plain field', error);
+    host.replaceChildren();
+    return null;
+  }
+  // A file pasted or dropped would be written into the vault as an attachment of no note: the note takes text alone.
+  const noFiles = (event: ClipboardEvent | DragEvent): void => {
+    const files = 'clipboardData' in event ? event.clipboardData?.files : event.dataTransfer?.files;
+    if (!files || files.length === 0) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  };
+  host.addEventListener('paste', noFiles, true);
+  host.addEventListener('drop', noFiles, true);
+  const content = editor.editor.cm.contentDOM;
+  const workspace = app.workspace as { activeEditor: unknown };
+  // Obsidian's editor makes its owner the active editor itself as it takes the focus, and never hands it back: the one
+  // before is kept from before the note had the focus, and given back as the note loses it or goes.
+  let before: unknown = workspace.activeEditor;
+  const take = (): void => {
+    if (workspace.activeEditor !== editor.owner) before = workspace.activeEditor;
+    workspace.activeEditor = editor.owner;
+  };
+  const give = (): void => {
+    if (workspace.activeEditor === editor.owner) workspace.activeEditor = before;
+  };
+  content.addEventListener('focusin', take);
+  content.addEventListener('focusout', give);
+  let gone = false;
+  return {
+    focus: () => {
+      const { cm } = editor.editor;
+      const end = cm.state?.doc?.length;
+      if (typeof end === 'number' && typeof cm.dispatch === 'function') cm.dispatch({ selection: { anchor: end }, scrollIntoView: true });
+      cm.focus();
+    },
+    destroy: () => {
+      if (gone) return;
+      gone = true;
+      content.removeEventListener('focusin', take);
+      content.removeEventListener('focusout', give);
+      host.removeEventListener('paste', noFiles, true);
+      host.removeEventListener('drop', noFiles, true);
+      give();
+      before = null;
+      try {
+        // An editor Obsidian loaded as a component is unloaded first, which takes off what it registered.
+        if (Reflect.get(editor, '_loaded') === true) editor.unload?.();
+        editor.destroy();
+      } finally {
+        host.replaceChildren();
+      }
+    },
+  };
+}

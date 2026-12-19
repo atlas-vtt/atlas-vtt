@@ -12,9 +12,11 @@ $hide: $transition-normal;
 
 @mixin book-float {
   .asi-importer {
-    // In a floating panel a page has the panel's corners, and so has a page turning over (`_page-turn.scss`). The
-    // bitmap is rounded, not clipped by the page, so what stands over the page's edge stays whole.
-    .asi-book-shell[data-panel='floating'] {
+    // A page has the floating panel's corners, and so has a page turning over (`_page-turn.scss`): in a floating
+    // panel and over the whole view alike, so a book looks the same in both. The bitmap is rounded, not clipped by
+    // the page, so what stands over the page's edge stays whole.
+    .asi-book-shell[data-panel='floating'],
+    .asi-book-shell[data-panel='full'] {
       --asi-page-radius: #{$surface-radius};
 
       .asi-book-page,
@@ -42,15 +44,17 @@ $hide: $transition-normal;
         }
       }
 
-      // A page zoomed past its view is cut by the view: rounded, concentric with the panel's corner it stands in.
-      .asi-book-spread {
-        border-radius: calc(#{$surface-radius} - #{$spacing-xs});
-      }
     }
 
-    // The body and the reader's frame hand their parts to the shell's grid: the bars take its first rows, the
-    // side panel (or the list of a tool laid over it) and the pages the row under them.
-    .asi-book-shell[data-panel='floating'][data-reading] {
+    // A page zoomed past its view is cut by the view: rounded, concentric with the panel's corner it stands in.
+    .asi-book-shell[data-panel='floating'] .asi-book-spread {
+      border-radius: calc(#{$surface-radius} - #{$spacing-xs});
+    }
+
+    // The body and the reader's frame hand their parts to the shell's grid, floating and over the whole view: the bars
+    // take its first rows, the side panel (or the list of a tool laid over it) and the pages the row under them.
+    .asi-book-shell[data-panel='floating'][data-reading],
+    .asi-book-shell[data-panel='full'][data-reading] {
       grid-template-rows: auto auto minmax(0, 1fr);
 
       > .asi-scan__body,
@@ -70,8 +74,10 @@ $hide: $transition-normal;
         grid-row: 1;
       }
 
+      // Its tint and the panel's ground below it are one: no line divides them, as none lies under Atlas's header.
       .asi-reader-bar {
         grid-row: 2;
+        border-bottom: 0;
       }
 
       .asi-reader__main {

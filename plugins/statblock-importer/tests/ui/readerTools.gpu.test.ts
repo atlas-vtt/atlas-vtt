@@ -179,9 +179,14 @@ describe('the token tool over the reader\'s pages', () => {
     const zen = shaped();
     expect(zen.slice(0, 2)).toEqual([true, true]);
     await press(tool(book));
-    const leave = element<HTMLButtonElement>(book.host, `.asi-reader-bar [aria-label="${t('reader.bookOnly.off')}"]`);
-    expect([...shaped(), getComputedStyle(leave).visibility]).toEqual([false, false, '1100px', 'hidden']);
+    // The switch stays in the bar and offers Zen mode, which the tool put aside.
+    const enter = element<HTMLButtonElement>(book.host, `.asi-reader-bar [aria-label="${t('reader.bookOnly.on')}"]`);
+    expect([...shaped(), getComputedStyle(enter).visibility, enter.getBoundingClientRect().width > 0]).toEqual([false, false, '1100px', 'visible', true]);
     await press(tool(book));
-    expect([...shaped(), getComputedStyle(leave).visibility]).toEqual([...zen, 'visible']);
+    expect(shaped()).toEqual(zen);
+    // By the switch itself the tool is left and the book is in Zen mode again.
+    await press(tool(book));
+    await press(element<HTMLButtonElement>(book.host, `.asi-reader-bar [aria-label="${t('reader.bookOnly.on')}"]`));
+    expect([...shaped(), tool(book).getAttribute('aria-pressed')]).toEqual([...zen, 'false']);
   });
 });

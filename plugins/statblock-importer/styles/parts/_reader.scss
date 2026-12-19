@@ -27,6 +27,8 @@ $found-ring: #a8480a;
 $found-in: 120ms;
 $found-hold: 2600ms;
 $found-fade: 900ms;
+/// The room between two rows of a side list: a third of the side panel's own padding (`$sidebar-padding`).
+$side-row-gap: $spacing-xs;
 
 @mixin reader {
   .asi-importer {
@@ -103,20 +105,23 @@ $found-fade: 900ms;
       grid-row: 1;
     }
 
+    // The panel's own ground, as the asset manager's content beside its sidebar rail.
     .asi-reader__spread {
       position: relative;
       min-width: 0;
       min-height: 0;
-      background: var(--background-secondary);
+      background: var(--background-primary);
     }
 
     .asi-reader-side {
+      @include atlas-sidebar-rail;
       @include atlas-flex-col($spacing-s);
-      box-sizing: border-box;
       min-height: 0;
-      padding: $spacing-s;
-      border-inline-end: $border-width-s solid var(--divider-color);
-      background: var(--background-primary);
+    }
+
+    // The switch between the lists is a section of its own; a list's search and its rows are another.
+    .asi-reader-side__tabs {
+      margin-block-end: $sidebar-section-gap - $spacing-s;
     }
 
     // Each list's name takes the room it needs, with a narrow inset, so the longest keeps clear of the switch's edge.
@@ -137,6 +142,15 @@ $found-fade: 900ms;
       margin: 0;
       padding: 0;
       list-style: none;
+    }
+
+    // Rows stand a third of the panel's side room apart, as the rows of Atlas's sidebar lists do, so the ground of
+    // one under the pointer never touches the next one's (the contents' rows are placed by `OUTLINE_ROW_GAP`).
+    .asi-reader-side__list,
+    .asi-reader-side__marks .asi-book-marks__rows {
+      display: flex;
+      flex-direction: column;
+      gap: $side-row-gap;
     }
 
     .asi-reader-side__tree .asi-reader-side__tree {
@@ -434,19 +448,24 @@ $found-fade: 900ms;
       }
     }
 
+    // Its colours and actions in a row, a highlight's note under them.
     .asi-reader-popover {
       @include atlas-elevated-surface;
-      @include atlas-flex-row($spacing-s);
+      @include atlas-flex-col($spacing-s);
       position: absolute;
       z-index: 2;
       box-sizing: border-box;
-      // Moved sideways to stay inside the spread's view (`useInsideView`).
-      translate: var(--asi-popover-shift, 0px) 0;
+      // Moved to stay inside the spread's view (`useInsideView`).
+      translate: var(--asi-popover-shift, 0px) var(--asi-popover-lift, 0px);
       margin-block: $spacing-xs;
       padding: $spacing-s;
       white-space: nowrap;
       user-select: none;
       cursor: default;
+    }
+
+    .asi-reader-popover__row {
+      @include atlas-flex-row($spacing-s);
     }
 
     .asi-reader-popover__colors {
