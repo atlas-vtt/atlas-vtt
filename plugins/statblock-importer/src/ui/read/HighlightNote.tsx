@@ -1,13 +1,15 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Component, MarkdownRenderer, Scope, type App } from 'obsidian';
+import { Component, Keymap, MarkdownRenderer, Scope, type App } from 'obsidian';
 import { t } from '../../i18n';
 import { embeddedMarkdownEditor } from '../../obsidian/embeddedMarkdownEditor';
+import { scopeWhileFocused } from '../common/scopeWhileFocused';
 import { SCROLL_AREA } from '../kit/scrollArea';
 import { usePanel } from '../panel/PanelContext';
 
 /**
- * Every key pressed in `card` stays there: a key scope of its own while the focus is in it, so neither the reader's keys
- * nor a book's tool hears them, and no key goes on past it, so neither does a box of Atlas's DM screen. Escape closes it.
+ * Every key pressed in `card` stays there: a key scope of its own over Obsidian's while the focus is in it, so neither
+ * the reader's keys nor a book's tool hears them while Obsidian's hotkeys (bold, lists) still reach the editor, and no
+ * key goes on past it, so neither does a box of Atlas's DM screen. Escape closes it.
  */
 function useKeysKept(card: React.RefObject<HTMLElement | null>, app: App, onClose: () => void): void {
   const close = useRef(onClose);
@@ -15,32 +17,17 @@ function useKeysKept(card: React.RefObject<HTMLElement | null>, app: App, onClos
   useEffect(() => {
     const element = card.current;
     if (!element) return undefined;
-    const scope = new Scope(app.scope);
-    let pushed = false;
-    const enter = (): void => {
-      if (pushed) return;
-      pushed = true;
-      app.keymap.pushScope(scope);
-    };
-    const leave = (event: FocusEvent): void => {
-      if (!pushed || element.contains(event.relatedTarget as Node | null)) return;
-      pushed = false;
-      app.keymap.popScope(scope);
-    };
+    const focused = scopeWhileFocused(app, element, new Scope(app.scope));
     const keep = (event: KeyboardEvent): void => {
       event.stopPropagation();
       if (event.key !== 'Escape') return;
       event.preventDefault();
       close.current();
     };
-    element.addEventListener('focusin', enter);
-    element.addEventListener('focusout', leave);
     element.addEventListener('keydown', keep);
     return () => {
-      element.removeEventListener('focusin', enter);
-      element.removeEventListener('focusout', leave);
       element.removeEventListener('keydown', keep);
-      if (pushed) app.keymap.popScope(scope);
+      focused.stop();
     };
   }, [card, app]);
 }
@@ -88,7 +75,22 @@ export function NoteWriter({ note, onChange, onClose }: { note: string; onChange
   );
 }
 
-/** A highlight's note as Obsidian shows Markdown; a press on it takes it up to be written. */
+/**
+ * A press on a link the note shows: a link to a note opens it as Obsidian opens links (Ctrl or Cmd to a new tab), one to
+ * the web is the browser's; `false` where the press lands on no link.
+ */
+function followed(app: App, event: React.MouseEvent): boolean {
+  const closest = (selector: string): Element | null => (event.target as Partial<Element> | null)?.closest?.(selector) ?? null;
+  const internal = closest('a.internal-link');
+  if (internal) {
+    event.preventDefault();
+    void app.workspace.openLinkText(internal.getAttribute('data-href') ?? internal.getAttribute('href') ?? '', '', Keymap.isModEvent(event.nativeEvent));
+    return true;
+  }
+  return closest('a[href]') !== null;
+}
+
+/** A highlight's note as Obsidian shows Markdown; a press on it takes it up to be written, one on a link follows the link. */
 export function NoteText({ note, onWrite }: { note: string; onWrite: () => void }): React.JSX.Element {
   const { app } = usePanel();
   const shown = useRef<HTMLDivElement>(null);
@@ -105,7 +107,9 @@ export function NoteText({ note, onWrite }: { note: string; onWrite: () => void 
     };
   }, [app, note]);
   return (
-    <div className={`asi-reader-note ${SCROLL_AREA}`} role="button" tabIndex={0} aria-label={t('reader.note.edit')} onClick={onWrite} onKeyDown={(event) => {
+    <div className={`asi-reader-note ${SCROLL_AREA}`} role="button" tabIndex={0} aria-label={t('reader.note.edit')} onClick={(event) => {
+      if (!followed(app, event)) onWrite();
+    }} onKeyDown={(event) => {
       if (event.key !== 'Enter') return;
       event.preventDefault();
       onWrite();

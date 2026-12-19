@@ -111,6 +111,20 @@ describe('a highlight\'s note', () => {
     expect([shown, field(host)?.value]).toEqual(['Bones in the **moss**', 'Bones in the **moss**']);
   });
 
+  it('follows a link it shows to a note, as Obsidian opens links, rather than being taken up to be written', () => {
+    const { host, app } = opened('See [[Hag lair]]');
+    const followed: unknown[] = [];
+    app.workspace = { openLinkText: (...args: unknown[]) => void followed.push(args) };
+    // As Obsidian's renderer draws a wikilink.
+    const link = Object.assign(document.createElement('a'), { className: 'internal-link', textContent: 'Hag lair' });
+    link.setAttribute('data-href', 'Hag lair');
+    act(() => void host.querySelector('.asi-reader-note__text p')?.append(link));
+    act(() => link.click());
+    const writing = field(host);
+    act(() => host.querySelector<HTMLElement>('.asi-reader-note__text p')?.click());
+    expect([followed, writing, field(host) !== null]).toEqual([[['Hag lair', '', false]], null, true]);
+  });
+
   it('comes back with its highlight from the notice once the highlight is removed, and a highlight with none leaves no notice', () => {
     const plain = opened();
     act(() => button(plain.host, t('reader.highlight.remove'))?.click());
