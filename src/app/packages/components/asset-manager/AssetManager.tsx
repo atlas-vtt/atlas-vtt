@@ -34,6 +34,7 @@ import { useRememberedPlace } from './hooks/useRememberedPlace';
 import { useLeaveHiddenFolder } from './hooks/useLeaveHiddenFolder';
 import { useDisplayedContent } from './hooks/useDisplayedContent';
 import { useRevealMoved } from './hooks/useRevealMoved';
+import { useShowOnOpen } from './hooks/useShowOnOpen';
 import { ActiveFilterBar } from './components/search/ActiveFilterBar';
 import { showDungeonGenerator } from '../dungeon-generator/openDungeonGenerator';
 import { runInBackground } from '../../../utils/backgroundTask';
@@ -52,7 +53,7 @@ import { useBookDrop } from './hooks/useBookDrop';
 /** What a window opened to choose a map does instead of editing: nothing. */
 const IGNORE = (): void => {};
 
-export default function AssetManager({ isOpen: isOpenProp, onClose, initialTab, onExitComplete, pendingImport, armariumRequest = 0, armariumPage, pick }: AssetManagerProps): React.JSX.Element {
+export default function AssetManager({ isOpen: isOpenProp, onClose, initialTab, onExitComplete, pendingImport, armariumRequest = 0, armariumPage, pick, show }: AssetManagerProps): React.JSX.Element {
   const isOpen = useOpenedAfterPress(isOpenProp);
   const [search, setSearch] = useState('');
   const [activeTab, setActiveTab] = useState<Tab>(pick ? 'maps' : 'tokens');
@@ -134,6 +135,7 @@ export default function AssetManager({ isOpen: isOpenProp, onClose, initialTab, 
 
   // Where a move's notice takes the GM: the cards' new place, with them selected (decision #37).
   const reveal = useRevealMoved({ selectedCollection, changeCollection, assets: data.assets, assetsLoading: data.assetsLoading, sel });
+  useShowOnOpen(isOpen, show, data.assetService, reveal, setSearch, sel.setSelectedTagIds);
 
   const crud = useAssetCrud(
     data.app, data.assetService, activeTab, selectedCollection,

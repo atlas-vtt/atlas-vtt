@@ -10,7 +10,7 @@ import { collectionSummaries, createCollectionWithDialog, defaultCollectionId } 
 import { gameSystemSummaries } from './apiGameSystems';
 import { tokenRing } from './apiTokenRing';
 import { createToken, listTokens, removeTokens, updateToken } from './apiTokens';
-import type { AssetManagerTabId, AtlasApi, BookProvider, BookSummary, CollectionSummary, GameSystemSummary, Remove, SettingMount, TemplateSummary, TokenOverlay } from './apiTypes';
+import type { AssetManagerShow, AssetManagerTabId, AtlasApi, BookProvider, BookSummary, CollectionSummary, GameSystemSummary, Remove, SettingMount, TemplateSummary, TokenOverlay } from './apiTypes';
 import { AtlasUnloaded, type Running } from './apiRunning';
 import { API_VERSION } from './apiVersion';
 import { appearanceSettings, tokenOverlays } from './extensionPoints';
@@ -124,7 +124,7 @@ export function createAtlasApi(app: App, running: ApiApp, atlasVersion: string, 
       list: awaitingWhileRunning(running, (): Promise<readonly BookSummary[]> => Promise.resolve([]), bookSummaries),
     }),
     assetManager: freeze({
-      open: whileRunning(running, () => undefined, (_app, tab?: AssetManagerTabId) => openAssetManagerOn(hosts.openAssetManager, tab)),
+      open: whileRunning(running, () => undefined, (_app, tab?: AssetManagerTabId, show?: AssetManagerShow) => openAssetManagerOn(hosts.openAssetManager, tab, show)),
       close: whileRunning(running, () => undefined, closeAssetManagers),
     }),
     playerView: freeze({
