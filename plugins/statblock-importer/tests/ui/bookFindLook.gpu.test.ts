@@ -133,6 +133,10 @@ describe.each(['dark', 'light'] as const satisfies readonly Theme[])('the search
     const [current] = titles;
     const [rest, pointed] = lines;
     if (!current || !rest || !pointed) throw new Error('rows are missing');
+    // As tall as Atlas's rows of a menu or a select: its control height.
+    const control = parseFloat(getComputedStyle(current).getPropertyValue('--input-height'));
+    expect(control).toBeGreaterThanOrEqual(30);
+    for (const row of [current, rest]) expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(control);
     await userEvent.hover(pointed);
     await settle(250);
     const screen = await screenNow();

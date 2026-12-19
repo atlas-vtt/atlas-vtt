@@ -82,6 +82,7 @@ $current-fill: color-mix(in oklch, var(--mono-100) 12%, transparent);
 
     .asi-book-find__results {
       @include atlas-select-popover;
+      box-sizing: border-box;
       left: var(--asi-find-shift, 0);
       right: auto;
       width: var(--asi-find-width, 480px);

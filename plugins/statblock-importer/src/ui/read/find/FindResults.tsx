@@ -27,6 +27,17 @@ function headOver(rows: readonly FindRow[], row: number): number {
   return at;
 }
 
+/** The first of `places`, which lie one under the other, that ends below `top`; `-1` for none. */
+function firstBelow(places: readonly { readonly end: number }[], top: number): number {
+  let [low, high] = [0, places.length];
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if ((places[middle]?.end ?? Infinity) > top) high = middle;
+    else low = middle + 1;
+  }
+  return low < places.length ? low : -1;
+}
+
 export interface FindResultsProps {
   readonly id: string;
   readonly list: FindList;
@@ -72,16 +83,16 @@ export function FindResults({ id, list, current, query, onPick }: FindResultsPro
   // What is held in place as rows arrive: its key and how far below the list's top edge it stands.
   const held = useRef<{ readonly key: string; readonly below: number } | null>(null);
   const pointed = useRef<string | null>(null);
+  // Read from every row's place, not from the rows mounted: right after the list was moved to hold a row, those
+  // are still the rows of where it stood before.
   const remember = useCallback((): void => {
     const element = scroller.current;
     if (!element) return;
     const top = element.scrollTop;
-    const items = virtual.getVirtualItems();
-    const item = pointed.current !== null
-      ? items.find((each) => rows[each.index]?.key === pointed.current)
-      : top > 0 ? items.find((each) => each.end > top) : undefined;
-    const key = item ? rows[item.index]?.key : undefined;
-    held.current = item && key !== undefined ? { key, below: item.start - top } : null;
+    const places = virtual.measurementsCache;
+    const index = pointed.current !== null ? rows.findIndex((row) => row.key === pointed.current) : top > 0 ? firstBelow(places, top) : -1;
+    const [place, key] = [places[index], rows[index]?.key];
+    held.current = place && key !== undefined ? { key, below: place.start - top } : null;
   }, [rows, virtual]);
 
   const shownQuery = useRef(query);
