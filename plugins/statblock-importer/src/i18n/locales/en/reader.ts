@@ -10,6 +10,7 @@ export const reader = {
   'reader.show.confirm': 'Show to players',
   'reader.show.name': '{book}, page {page}',
   'reader.show.failed': 'Atlas could not show this to the players.',
+  'reader.show.takeBack': 'Take back the handout',
   'reader.unopened.password': '{file} asks for a password, and Atlas cannot open it.',
   'reader.unopened.not-pdf': '{file} is not a PDF.',
   'reader.unopened.too-large': '{file} is too large for Atlas to open.',

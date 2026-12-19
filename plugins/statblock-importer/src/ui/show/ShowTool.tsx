@@ -10,6 +10,8 @@ import { NO_AREA, showReducer } from './showState';
 import { ShowLayer } from './ShowLayer';
 import { ShowWorkProvider, type ShowWork } from './showWork';
 import { showNotice } from '../notice/notices';
+import { useTools } from '../tools/ToolsContext';
+import { useHandoutShown } from './useHandout';
 
 /**
  * Showing a piece of a page to the players, a tool of the reader: a box drawn on a page, moved and resized, and shown
@@ -26,6 +28,12 @@ export function ShowTool({ viewer }: ToolProps): React.JSX.Element {
   const hosts = useToolHosts();
   const [state, dispatch] = useReducer(showReducer, NO_AREA);
   const showing = useRef(false);
+  const tools = useTools();
+  // Players shown a handout, from here or from anywhere in Atlas: the tool is over, and its button takes the handout back.
+  const handout = useHandoutShown();
+  useEffect(() => {
+    if (handout) tools?.toggle('show');
+  }, [handout, tools]);
   const inView = shownPages(viewer, pageCount).join(',');
 
   useEffect(() => dispatch({ type: 'turned' }), [inView]);
@@ -41,14 +49,18 @@ export function ShowTool({ viewer }: ToolProps): React.JSX.Element {
     dispatch({ type: 'show' });
     const area = { page: state.page, rect: state.rect };
     // Shown to nobody (Atlas says why), the box stays to be shown once the players are there.
-    showArea(session.document, playerView, area, handoutName(book, area.page)).then((shown) => dispatch({ type: shown ? 'shown' : 'failed' }), (error: unknown) => {
+    showArea(session.document, playerView, area, handoutName(book, area.page)).then((shown) => {
+      dispatch({ type: shown ? 'shown' : 'failed' });
+      // Shown, the tool is over; Atlas that tells of its handout turns it off itself (above).
+      if (shown && !playerView.handout) tools?.toggle('show');
+    }, (error: unknown) => {
       console.error('[Atlas Statblock Importer] A piece of a page could not be shown to the players', error);
       showNotice(t('reader.show.failed'));
       dispatch({ type: 'failed' });
     }).finally(() => {
       showing.current = false;
     });
-  }, [state, playerView, session, book]);
+  }, [state, playerView, session, book, tools]);
 
   const work = useMemo((): ShowWork => ({ state, dispatch, show }), [state, show]);
   return (

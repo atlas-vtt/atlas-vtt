@@ -7,6 +7,7 @@ import { t } from '../../src/i18n';
 import { memoryApp, tokenLibrary } from '../scanJob/scanFixtures';
 import { openBook } from '../tokens/tokenBookRig';
 import { mountPanel, type MountedPanel } from '../tokens/tokensPanel';
+import { standInHandout } from '../support/standInHandout';
 
 /**
  * The show tool in a book's real panel: the box drawn, shown once through Atlas's player view, busy while Atlas works,
@@ -43,14 +44,19 @@ interface Shown {
 }
 
 /** An Atlas player view that keeps what it was handed, and answers each call as `answer` says. */
-function playerView(answer: () => Promise<boolean> = () => Promise.resolve(true)): AtlasPlayerView & { readonly shown: Shown[] } {
+function playerView(answer: () => Promise<boolean> = () => Promise.resolve(true), tells = true): AtlasPlayerView & { readonly shown: Shown[]; readonly handouts: ReturnType<typeof standInHandout> } {
   const shown: Shown[] = [];
+  const handouts = standInHandout();
   return {
     shown,
-    showImage: (image, name) => {
+    handouts,
+    showImage: async (image, name) => {
       shown.push({ image, name });
-      return answer();
+      const showing = await answer();
+      if (showing) handouts.set(true);
+      return showing;
     },
+    handout: tells ? { shown: handouts.shown, subscribe: handouts.subscribe, takeBack: () => handouts.set(false) } : null,
   };
 }
 
@@ -94,7 +100,7 @@ describe('the show tool', () => {
     expect([confirm(panel)?.textContent, view.shown]).toEqual([t('reader.show.confirm'), []]);
   });
 
-  it('shows the box once, its picture and the book\'s page as its name, busy while Atlas works, and stays on for the next', async () => {
+  it('shows the box once, its picture and the book\'s page as its name, busy while Atlas works, and is over once shown: its button takes the handout back', async () => {
     let done: () => void = () => undefined;
     const view = playerView(() => new Promise<boolean>((resolve) => { done = () => resolve(true); }));
     const panel = await opened(view);
@@ -112,7 +118,28 @@ describe('the show tool', () => {
     expect([[...new Uint8Array(view.shown[0]?.image ?? new ArrayBuffer(0))], view.shown[0]?.name]).toEqual([PNG, t('reader.show.name', { book: 'Deep Dwellers', page: 1 })]);
     done();
     await panel.settle();
-    expect([confirm(panel), panel.host.querySelector('.asi-show-area'), showTool(panel)?.getAttribute('aria-pressed'), Notice.shown]).toEqual([null, null, 'true', []]);
+    expect([layer(panel), showTool(panel), named(panel, t('reader.show.takeBack')) !== null, Notice.shown]).toEqual([null, null, true, []]);
+  });
+
+  it('takes the handout back by its button, which shows to players again, and follows a handout shown or taken back elsewhere in Atlas', async () => {
+    const view = playerView();
+    const panel = await opened(view);
+    act(() => view.handouts.set(true));
+    const whileShown = [showTool(panel), named(panel, t('reader.show.takeBack')) !== null];
+    panel.click(named(panel, t('reader.show.takeBack')));
+    const afterButton = [view.handouts.shown(), showTool(panel) !== null];
+    act(() => view.handouts.set(true));
+    act(() => view.handouts.set(false));
+    expect([whileShown, afterButton, showTool(panel) !== null, named(panel, t('reader.show.takeBack'))]).toEqual([[null, true], [false, true], true, null]);
+  });
+
+  it('leaves once shown on an Atlas that does not tell its handout, its button showing to players again', async () => {
+    const view = playerView(() => Promise.resolve(true), false);
+    const panel = await opened(view);
+    await boxed(panel);
+    panel.click(confirm(panel));
+    await panel.settle();
+    expect([layer(panel), showTool(panel)?.getAttribute('aria-pressed'), named(panel, t('reader.show.takeBack'))]).toEqual([null, 'false', null]);
   });
 
   it('says once that Atlas could not show it, and keeps the box to try again', async () => {

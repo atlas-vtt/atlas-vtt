@@ -19,6 +19,7 @@ import { atlasSource, memoryLastSystem, storeOn, TEXTS } from '../scanJob/scanJo
 import { atlasWith, memoryAdapter, memoryApp, tokenLibrary } from '../scanJob/scanFixtures';
 import { info } from './jobFixtures';
 import { panelOf } from './panelStandIn';
+import { standInHandout } from './standInHandout';
 
 /**
  * A real book in a real shell, in the browser: the importer's sessions of a build that makes tokens alone (or of one
@@ -121,10 +122,12 @@ export async function openToolBook({ mode, width = 1100, height = 700, theme = '
   const renders: number[] = [];
   const regions: Region[] = [];
   const shown: Shown[] = [];
+  const handouts = standInHandout();
   const held: (() => void)[] = [];
   const showImage = async (image: ArrayBuffer, name: string): Promise<boolean> => {
     if (holdShow) await new Promise<void>((done) => held.push(done));
     shown.push({ image, name });
+    handouts.set(true);
     return true;
   };
   // Obsidian gives every element its window and document, and the window its `createEl`.
@@ -143,7 +146,7 @@ export async function openToolBook({ mode, width = 1100, height = 700, theme = '
     modifyBinary: async (file: { path: string }, data: ArrayBuffer) => void binaries.set(file.path, data),
   });
   const sessions = new BookSessions({
-    app: vault.app, workers: await pageWorkers(renders, regions), ...TEXTS, books: storeOn(memoryAdapter()), atlas: atlasSource(atlasWith({ tokens: tokenLibrary(), playerView: playerView ? { showImage } : null }), { app: vault.app }),
+    app: vault.app, workers: await pageWorkers(renders, regions), ...TEXTS, books: storeOn(memoryAdapter()), atlas: atlasSource(atlasWith({ tokens: tokenLibrary(), playerView: playerView ? { showImage, handout: { shown: handouts.shown, subscribe: handouts.subscribe, takeBack: () => handouts.set(false) } } : null }), { app: vault.app }),
     stampOf: () => null, unopened: () => undefined, lastSystem: memoryLastSystem(), ...(extracts ? {} : { extracts: false as const }),
   });
   const job = await sessions.probe('Book.pdf', { kind: 'vault', path: 'Books/Book.pdf' }, () => Promise.resolve(new TextEncoder().encode('b'.repeat(64)).buffer as ArrayBuffer), 'b'.repeat(64));
