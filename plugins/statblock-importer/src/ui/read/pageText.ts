@@ -4,6 +4,7 @@ import { foldChar } from '../../read/bookSearch';
 import { parseSearchQuery } from '../../read/searchQuery';
 import { containsPoint, type Rect } from '../../geometry/rect';
 import type { Highlight } from '../../read/readerTypes';
+import { highlightHolds } from '../../read/pageHighlightShapes';
 import type { PageSelection } from './readerFocus';
 
 /** A page's text as the reader works with it: a selection as text and line boxes, and the matches of a search. Pure. */
@@ -142,7 +143,7 @@ export function highlightBeside(page: Pick<ReaderPage, 'lines'>, highlight: Pick
   return runs.flatMap(([from, to]) => selectionOf(page, highlight.page, from, to + 1) ?? []);
 }
 
-/** The highlight at `point` (page points): the last made of those whose line boxes hold it; `null` for none. */
+/** The highlight at `point` (page points): the last made of those whose shapes hold it; `null` for none. */
 export function highlightAt(highlights: readonly Highlight[], point: { readonly x: number; readonly y: number }): Highlight | null {
-  return highlights.findLast((highlight) => highlight.rects.some((rect) => containsPoint(rect, point.x, point.y, 1))) ?? null;
+  return highlights.findLast((highlight) => highlightHolds(highlight, point)) ?? null;
 }

@@ -6,22 +6,27 @@ import { LabelTooltip } from '../common/primitives';
 import { placed, type PageSize } from './placed';
 import { findMarks, rectsOverlap } from './pageText';
 import { useReader } from './ReaderContext';
+import { MarkLayer, MarkShapes } from './MarkShapes';
+import { pageHighlightShapes, shapesOf } from '../../read/pageHighlightShapes';
 
 /** What the Read tab draws over a page: highlights, search matches and a place lit, under the text; links over it. */
+
 
 function Boxes({ rects, page, className, ...data }: { rects: readonly Rect[]; page: PageSize; className: string } & Record<`data-${string}`, string | boolean | undefined>): React.JSX.Element {
   return <>{rects.map((rect) => <span key={rect.join(',')} className={className} style={placed(rect, page)} aria-hidden="true" {...data} />)}</>;
 }
 
-/** The page's highlights in their colours; the one whose popover is open stands out. */
-export function HighlightMarks({ highlights, page }: { highlights: readonly Highlight[]; page: PageSize }): React.JSX.Element {
+/** The page's highlights in their colours, each a shape of its own; the one whose popover is open stands out. */
+export function HighlightMarks({ highlights, page }: { highlights: readonly Highlight[]; page: PageSize }): React.JSX.Element | null {
   const { focus } = useReader();
+  const drawn = useMemo(() => pageHighlightShapes(highlights), [highlights]);
+  if (drawn.length === 0) return null;
   return (
-    <>
-      {highlights.map((highlight) => (
-        <Boxes key={highlight.id} rects={highlight.rects} page={page} className="asi-reader-mark" data-color={highlight.color} data-open={(focus.kind === 'highlight' && focus.id === highlight.id) || undefined} />
+    <MarkLayer page={page} className="asi-reader-marks--highlights">
+      {drawn.map((highlight) => (
+        <MarkShapes key={highlight.id} shapes={highlight.shapes} className="asi-reader-mark" data-color={highlight.color} data-open={(focus.kind === 'highlight' && focus.id === highlight.id) || undefined} />
       ))}
-    </>
+    </MarkLayer>
   );
 }
 
@@ -46,7 +51,11 @@ export function FindMarks({ data, pageIndex, page }: { data: ReaderPage; pageInd
 export function FlashMarks({ pageIndex, page }: { pageIndex: number; page: PageSize }): React.JSX.Element | null {
   const { focus } = useReader();
   if (focus.kind !== 'flash' || focus.page !== pageIndex) return null;
-  return <Boxes rects={focus.rects} page={page} className="asi-reader-flash" />;
+  return (
+    <MarkLayer page={page} className="asi-reader-marks--flash">
+      <MarkShapes shapes={shapesOf(focus.rects)} className="asi-reader-flash" />
+    </MarkLayer>
+  );
 }
 
 /** One of the PDF's links: to a page of the book, or out to a website, whose address shows on hover. */

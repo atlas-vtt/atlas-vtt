@@ -268,32 +268,49 @@ $highlights: (
       user-select: none;
     }
 
-    .asi-reader-mark,
-    .asi-reader-found,
-    .asi-reader-flash {
+    // An overlay the page's size whose shapes are in page points (`MarkShapes.tsx`).
+    .asi-reader-marks {
       position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
       pointer-events: none;
     }
 
-    .asi-reader-mark {
-      border-radius: 2px;
+    // Highlights darken the paper as ink does, so they read alike on tinted paper.
+    .asi-reader-marks--highlights {
       mix-blend-mode: multiply;
-      opacity: 0.6;
+    }
+
+    // Each highlight's colour, for a picture of the page that paints highlights itself (`paintHighlights.ts`).
+    & {
+      @each $name, $colour in $highlights {
+        --asi-highlight-#{$name}: #{$colour};
+      }
+    }
+
+    .asi-reader-mark {
+      fill-opacity: 0.6;
 
       @each $name, $colour in $highlights {
         &[data-color='#{$name}'] {
-          background: $colour;
+          fill: $colour;
         }
       }
 
       &[data-open] {
-        opacity: 0.85;
-        box-shadow: 0 0 0 1px color-mix(in oklch, var(--mono-100) 45%, transparent);
+        fill-opacity: 0.85;
+        stroke: color-mix(in oklch, var(--mono-100) 45%, transparent);
+        stroke-width: 1px;
+        vector-effect: non-scaling-stroke;
       }
     }
 
     .asi-reader-found {
+      position: absolute;
       border-radius: 2px;
+      pointer-events: none;
       background: color-mix(in oklch, #ff9f1a 35%, transparent);
 
       &[data-current] {
@@ -302,15 +319,19 @@ $highlights: (
       }
     }
 
-    .asi-reader-flash {
-      border-radius: 2px;
-      background: color-mix(in oklch, var(--interactive-accent) 30%, transparent);
-      box-shadow: 0 0 0 2px var(--interactive-accent);
+    .asi-reader-marks--flash {
       animation: asi-reader-flash 1.6s ease-out forwards;
 
       @media (prefers-reduced-motion: reduce) {
         animation: none;
       }
+    }
+
+    .asi-reader-flash {
+      fill: color-mix(in oklch, var(--interactive-accent) 30%, transparent);
+      stroke: var(--interactive-accent);
+      stroke-width: 2px;
+      vector-effect: non-scaling-stroke;
     }
 
     // A link of the PDF: unseen until the pointer finds it.

@@ -13,7 +13,7 @@ describe('the reader\'s stylesheet', () => {
 
   it('gives every highlight colour its own ground, on the page and in a popover\'s dots', () => {
     for (const color of ['yellow', 'green', 'blue', 'pink', 'purple']) {
-      expect(declarations(`.asi-importer .asi-reader-mark[data-color=${color}]`).some((each) => each.startsWith('background:'))).toBe(true);
+      expect(declarations(`.asi-importer .asi-reader-mark[data-color=${color}]`).some((each) => each.startsWith('fill:'))).toBe(true);
       expect(declarations(`.asi-importer .asi-reader-popover__color[data-color=${color}]`).some((each) => each.startsWith('background:'))).toBe(true);
     }
   });

@@ -60,6 +60,8 @@ export interface ToolBookPlace {
   readonly regionMs?: number;
   /** The PDF's outline, which the side panel lists as its contents; none by default. */
   readonly outline?: readonly OutlineEntry[];
+  /** The pages' paper; a book's warm paper by default. */
+  readonly paper?: string;
 }
 
 /** A picture Atlas was handed to show the players. */
@@ -97,8 +99,8 @@ export interface ToolBook {
 }
 
 /** PDF workers that draw each page as a page of a book and read one line of text on it, counting what they render. */
-export async function pageWorkers(renders: number[], regions: Region[], regionMs = 0, outline: readonly OutlineEntry[] = []): Promise<PdfWorkers> {
-  const pictures = await bookPages(PAGES);
+export async function pageWorkers(renders: number[], regions: Region[], regionMs = 0, outline: readonly OutlineEntry[] = [], paper?: string): Promise<PdfWorkers> {
+  const pictures = await bookPages(PAGES, paper);
   const answer = async (request: WorkerRequest): Promise<unknown> => {
     switch (request.method) {
       case 'open': return { kind: 'opened', info: { ...info(PAGES), outline, pages: Array.from({ length: PAGES }, () => ({ ...PAGE, mediaBox: [0, 0, PAGE.width, PAGE.height] as const })), sha256: new TextDecoder().decode(request.file as ArrayBuffer) } };
@@ -127,7 +129,7 @@ export async function pageWorkers(renders: number[], regions: Region[], regionMs
 }
 
 /** The book open in its panel, laid out by the importer's stylesheet in `place`. */
-export async function openToolBook({ mode, width = 1100, height = 700, theme = 'dark', bookOnly = false, layout = 'spread', page = 0, extracts = false, playerView = true, holdShow = false, regionMs = 0, outline = [] }: ToolBookPlace): Promise<ToolBook> {
+export async function openToolBook({ mode, width = 1100, height = 700, theme = 'dark', bookOnly = false, layout = 'spread', page = 0, extracts = false, playerView = true, holdShow = false, regionMs = 0, outline = [], paper }: ToolBookPlace): Promise<ToolBook> {
   const renders: number[] = [];
   const regions: Region[] = [];
   const shown: Shown[] = [];
@@ -155,7 +157,7 @@ export async function openToolBook({ mode, width = 1100, height = 700, theme = '
     modifyBinary: async (file: { path: string }, data: ArrayBuffer) => void binaries.set(file.path, data),
   });
   const sessions = new BookSessions({
-    app: vault.app, workers: await pageWorkers(renders, regions, regionMs, outline), ...TEXTS, books: storeOn(memoryAdapter()), atlas: atlasSource(atlasWith({ tokens: tokenLibrary(), playerView: playerView ? { showImage, handout: { shown: handouts.shown, subscribe: handouts.subscribe, takeBack: () => handouts.set(false) } } : null }), { app: vault.app }),
+    app: vault.app, workers: await pageWorkers(renders, regions, regionMs, outline, paper), ...TEXTS, books: storeOn(memoryAdapter()), atlas: atlasSource(atlasWith({ tokens: tokenLibrary(), playerView: playerView ? { showImage, handout: { shown: handouts.shown, subscribe: handouts.subscribe, takeBack: () => handouts.set(false) } } : null }), { app: vault.app }),
     stampOf: () => null, unopened: () => undefined, lastSystem: memoryLastSystem(), ...(extracts ? {} : { extracts: false as const }),
   });
   const job = await sessions.probe('Book.pdf', { kind: 'vault', path: 'Books/Book.pdf' }, () => Promise.resolve(new TextEncoder().encode('b'.repeat(64)).buffer as ArrayBuffer), 'b'.repeat(64));
