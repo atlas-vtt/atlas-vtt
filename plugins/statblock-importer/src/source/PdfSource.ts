@@ -1,6 +1,7 @@
 import type { Rect } from '../geometry/rect';
 import type { GrayImage, LayerLine } from '../scan/scanTypes';
 import type { ReaderPage } from '../read/readerTypes';
+import type { RawIndexPage } from '../read/headingDetect';
 import type { PdfByteSource } from './pdfByteSource';
 import type { PageContent, PdfDocInfo, RenderedImage } from './pdfTypes';
 
@@ -25,6 +26,8 @@ export interface PdfSource {
   layerLines(index: number): LayerLine[];
   /** What the book's reader draws over the page: its text with a box per character, its links, its matrix from user space. */
   readerPage(index: number): ReaderPage;
+  /** Compact page lines with font sizes, weights and bounding boxes for building the book search index. */
+  indexPage?(index: number): RawIndexPage;
   close(): void;
 }
 

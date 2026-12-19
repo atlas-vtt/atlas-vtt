@@ -3,13 +3,14 @@ import { MAX_FILE_BYTES, openMupdf } from '../source/mupdfSource';
 import { openByteSource, PdfSourceGoneError } from '../source/pdfByteSource';
 import type { PdfSource } from '../source/PdfSource';
 import type { PageContent, RenderedImage } from '../source/pdfTypes';
+import type { RawIndexPage } from '../read/headingDetect';
 import { readLayout } from '../textReader/readLayout';
 import { layOutTextBook, type TextBookRequest, type TextPages } from '../textReader/readTextBook';
 import { teachBook } from '../textReader/teach/teachBook';
 import { TeachingBook } from '../textReader/teach/teachingBook';
 import { ScanTasks } from './scanTasks';
 import { BUILD_EXTRACTS } from '../plugin/extracts';
-import { BOOK_HANG_MS, HANG_MS, type ErrorKind, type OpenResult, type PageBitmap, type WorkerMethod, type WorkerProgress, type WorkerRequest, type WorkerResults } from './protocol';
+import { BOOK_HANG_MS, HANG_MS, type ErrorKind, type IndexedPageEntry, type OpenResult, type PageBitmap, type WorkerMethod, type WorkerProgress, type WorkerRequest, type WorkerResults } from './protocol';
 
 /**
  * What the worker does with each request, apart from the message plumbing (`pdfWorker.ts`), so
@@ -113,6 +114,7 @@ export class WorkerHost {
         const raster = this.scan.gray(request.page, request.width);
         return { result: raster, transfer: [raster.data.buffer] };
       }
+      case 'index-pages': return { result: { pages: this.indexPages(request.pages, request.budgetMs) }, transfer: [] };
     }
   }
 
@@ -205,6 +207,35 @@ export class WorkerHost {
       if (oldest !== undefined) this.pages.delete(oldest);
     }
     return content;
+  }
+
+  private indexPages(pages: readonly number[], budgetMs = 16): IndexedPageEntry[] {
+    const source = this.readable();
+    const started = performance.now();
+    const read: IndexedPageEntry[] = [];
+    for (const page of pages) {
+      read.push({ page, data: this.readIndexPage(source, page) });
+      if (budgetMs > 0 && performance.now() - started >= budgetMs) break;
+    }
+    return read;
+  }
+
+  private readIndexPage(source: PdfSource, page: number): RawIndexPage {
+    try {
+      if (source.indexPage) return source.indexPage(page);
+      const layer = source.layerLines(page);
+      const height = source.info().pages[page]?.height ?? 0;
+      const lines = layer.flatMap((line) => {
+        const text = line.text.replace(/\s+/g, ' ').trim();
+        if (!text) return [];
+        const size = Math.round(Math.max(0, line.y1 - line.y0) * 10) / 10;
+        return [{ text, size, bold: false, rect: [Math.round(line.x0), Math.round(line.y0), Math.round(line.x1), Math.round(line.y1)] as const, block: 0 }];
+      });
+      return { height, lines };
+    } catch (error: unknown) {
+      if (error instanceof HostError || error instanceof PdfSourceGoneError) throw error;
+      return { height: 0, lines: [] };
+    }
   }
 
   private async bitmap(image: RenderedImage): Promise<PageBitmap> {
