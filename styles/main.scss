@@ -978,13 +978,16 @@ body.theme-light {
   z-index: $z-atlas-view-overlay;
   pointer-events: none;
 
-  &[data-atlas-modal] {
-    z-index: $z-atlas-view-overlay-modal;
-  }
 
   > * {
     pointer-events: auto;
   }
+}
+
+// While Atlas shows something over the whole view, the view's element says so (`useViewCover`) and the host beside it
+// lies under it, unless its plugin holds the view modal: a modal panel under an inert view would trap the GM.
+[data-atlas-covered] ~ .atlas-vtt-plugin.atlas-plugin-overlay:not([data-atlas-modal]) {
+  z-index: $z-atlas-view-overlay-covered;
 }
 
 // Hide Obsidian's native view header (forward/back nav) in Atlas views. On mobile it stays: it holds

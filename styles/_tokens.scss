@@ -112,12 +112,12 @@ $z-atlas-map-panel: 200;
 // its overlays, such as the DM screen (1000) and the command palette (999)
 $z-atlas-note-preview: 500;
 // What a plugin lays over an Atlas view (`views.overlayHost`), in the tab's leaf, which isolates what it holds: above
-// what the view shows (the map, the start page), below Atlas's own interface over it (a map's UI layer at 1000,
-// `uiLayers.ts`, with its bars, toolbar, tracker, panels, previews and the DM screen; Table mode's surface at 1001),
-// as Atlas's dialogs, menus and notices, outside the leaf, always are. While the plugin holds the view modal
-// (`setModal`) it stands above all of the view, as a dialog of Atlas's would.
-$z-atlas-view-overlay: 999;
-$z-atlas-view-overlay-modal: 2000;
+// all of the view's interface (a map's UI layer at 1000, `uiLayers.ts`; Table mode's surface at 1001), as Atlas's own
+// floating panels stand above its bars, and below Obsidian's menus and modals. While Atlas shows something over the
+// whole view (the DM screen, the asset manager, `coversView`) it lies under the UI layer, unless the plugin holds the
+// view modal (`setModal`).
+$z-atlas-view-overlay: 2000;
+$z-atlas-view-overlay-covered: 999;
 // Rolls shown inside a surface (the statblock beside its note, the player window)
 // stand above that surface's own overlays.
 $z-atlas-dice-rolls: 1100;
