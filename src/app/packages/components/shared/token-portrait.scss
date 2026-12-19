@@ -23,6 +23,37 @@
   mask: var(--atlas-token-ring-image) center / 100% 100% no-repeat;
 }
 
+// What other plugins draw on the token (`AtlasApi.tokens.addLook`): under its art, and over its ring.
+.atlas-token-look {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.atlas-token-look__layer {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  max-width: none;
+  height: auto;
+  transform: translate(-50%, -50%);
+}
+
+// The ring's tint, for a picture of any shape: the picture multiplied with the colour, cut out by itself.
+.atlas-token-look__layer--tinted {
+  background: var(--atlas-token-ring-color, #fff);
+  isolation: isolate;
+  -webkit-mask: center / 100% 100% no-repeat;
+  mask: center / 100% 100% no-repeat;
+
+  img {
+    display: block;
+    width: 100%;
+    height: auto;
+    mix-blend-mode: multiply;
+  }
+}
+
 .atlas-token-image-wrapper {
   position: absolute;
   inset: 5%;

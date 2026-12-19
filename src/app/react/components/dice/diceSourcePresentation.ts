@@ -1,3 +1,4 @@
+import type { PortraitLook } from '../../../packages/components/shared/TokenPortrait';
 import type { DiceRollResult } from '../../../types/diceTypes';
 
 /** A roller's portrait: the token's artwork, framed as it is on the map. */
@@ -5,6 +6,8 @@ export interface DiceAvatar {
   src: string;
   showRing: boolean;
   ringColor: string | undefined;
+  /** What other plugins draw on the token (`AtlasApi.tokens.addLook`). */
+  look?: PortraitLook | undefined;
 }
 
 /** Who a shown roll names, fixed when it arrived: the name and portrait players may see. */

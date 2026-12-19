@@ -1,5 +1,5 @@
 import { buildCircle, Circle, Mesh, MeshGeometry, Sprite } from 'pixi.js';
-import { tokenArtBox } from './tokenRingMetrics';
+import { getTokenRingOuterDiameter, tokenArtBox } from './tokenRingMetrics';
 import type { TokenGroupContainer } from './types';
 
 /** The framed art as drawn: the art sprite's texture on the token's circle. */
@@ -7,6 +7,17 @@ export const TOKEN_ART_DISC_LABEL = 'tokenArtDisc';
 
 /** Each token's art disc and the token size its geometry was built for. */
 const discs = new WeakMap<TokenGroupContainer, { mesh: Mesh<MeshGeometry>; size: number }>();
+
+/** How much of its ring's diameter each token's framed art fills, where a plugin said so (`TokenLook.artShare`). */
+const artShares = new WeakMap<TokenGroupContainer, number>();
+
+/** Framed art fills `share` of the ring's diameter from now on, or with `null` the disc inside Atlas' ring again. */
+export function setTokenArtShare(container: TokenGroupContainer, share: number | null): void {
+  if ((artShares.get(container) ?? null) === share) return;
+  if (share === null) artShares.delete(container);
+  else artShares.set(container, share);
+  fitTokenArtwork(container);
+}
 
 /**
  * The token's circle, as `Graphics.circle` builds it (`buildCircle`), so its edge is the one a mask
@@ -58,10 +69,13 @@ export function syncTokenArtwork(container: TokenGroupContainer, size: number): 
   const framed = container.tokenData?.showRing !== false;
   const glass = container.getChildByLabel('glassOverlay');
   if (glass) glass.visible = framed;
-  const box = tokenArtBox(size, container.strokeWidth, framed, sprite.texture.width, sprite.texture.height);
+  const share = framed ? artShares.get(container) : undefined;
+  const ring = container.getChildByLabel('tokenRing')?.width || getTokenRingOuterDiameter(size, container.strokeWidth);
+  const disc = share === undefined ? size : ring * share;
+  const box = tokenArtBox(disc, container.strokeWidth, framed, sprite.texture.width, sprite.texture.height);
   sprite.width = box.width;
   sprite.height = box.height;
-  syncArtDisc(container, sprite, framed, size);
+  syncArtDisc(container, sprite, framed, disc);
 }
 
 /** Fits the artwork to the token again after its texture changed. */

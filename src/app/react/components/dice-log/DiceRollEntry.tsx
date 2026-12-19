@@ -72,6 +72,7 @@ export function DiceRollEntry({ result, isNew, onRepeat }: DiceRollEntryProps): 
             alt={sourceTokenName}
             showRing={avatar.showRing}
             ringColor={avatar.ringColor}
+            look={avatar.look}
           />
         ) : (
           <div className="dice-log-entry__avatar dice-log-entry__avatar--fallback">

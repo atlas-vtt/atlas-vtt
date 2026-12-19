@@ -6,6 +6,7 @@ import { MotionGlobalConfig } from 'framer-motion';
 import { TFile, type App } from 'obsidian';
 import { GENERIC_CREATURE } from '../../../../src/app/statblocks/presets/generic';
 import { StatblockSheet } from '../../../../src/app/statblocks/render/StatblockSheet';
+import { tokenLooks } from '../../../../src/app/api/extensionPoints';
 import { TemplateLibrary } from '../../../../src/app/statblocks/library/TemplateLibrary';
 import { createInMemoryApp } from '../../../mocks/inMemoryVault';
 import { NOTE_PATH, renderPane, type PaneHarness } from './paneKit';
@@ -64,6 +65,7 @@ afterAll(() => { MotionGlobalConfig.skipAnimations = false; });
 const apps: App[] = [];
 afterEach(() => {
   cleanup();
+  tokenLooks.clear();
   for (const app of apps.splice(0)) TemplateLibrary.release(app);
 });
 beforeEach(() => {
@@ -204,6 +206,24 @@ describe('the token socket', () => {
     await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: /Create token from art/ })); });
     await settle();
     expect(links.createTokenFromStatblockImage).toHaveBeenCalledWith(NOTE_PATH, 'campaign');
+  });
+
+  it('wears the look other plugins draw on the token whose art it shows, as the runtime card does', async () => {
+    const asked: unknown[] = [];
+    tokenLooks.add((asset) => {
+      asked.push(asset);
+      return { layers: [{ image: 'frame.png', span: 1 }], hideRing: true };
+    });
+    await pane({ ...WARDEN, image: HAG_ART });
+    expect(socket().querySelector('.atlas-token-look--over .atlas-token-look__layer')).not.toBeNull();
+    expect(socket().querySelector<HTMLElement>('.atlas-token-ring')!.style.display).toBe('none');
+    // A library token is asked about by its art and its ring: it has no id on a map, and no ring colour.
+    expect(asked).toContainEqual({ imagePath: HAG_ART, showRing: true });
+    cleanup();
+
+    const { app } = createInMemoryApp({ files: { [HAG_ART]: '' } });
+    render(<StatblockSheet template={GENERIC_CREATURE.template} name="Generic" fields={{ ...WARDEN, image: HAG_ART }} variant="full" app={app} sourcePath={NOTE_PATH} />);
+    expect(document.querySelector('.atlas-sb-token-image .atlas-token-look--over .atlas-token-look__layer')).not.toBeNull();
   });
 
   it('is never drawn on the runtime card', () => {
