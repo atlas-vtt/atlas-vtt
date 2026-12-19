@@ -37,8 +37,9 @@ export function Select<T extends string>({ value, options, onChange, labelledBy,
     const handlePointerDown = (event: MouseEvent): void => {
       if (!rootRef.current?.contains(event.target as Node)) setIsOpen(false);
     };
-    document.addEventListener('mousedown', handlePointerDown);
-    return () => document.removeEventListener('mousedown', handlePointerDown);
+    const doc = rootRef.current?.ownerDocument;
+    doc?.addEventListener('mousedown', handlePointerDown);
+    return () => doc?.removeEventListener('mousedown', handlePointerDown);
   }, [isOpen]);
 
   const close = (): void => {
@@ -63,7 +64,7 @@ export function Select<T extends string>({ value, options, onChange, labelledBy,
 
   const onListKeyDown = (event: React.KeyboardEvent): void => {
     const buttons = [...(rootRef.current?.querySelectorAll<HTMLButtonElement>('[role="option"]') ?? [])];
-    const current = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    const current = buttons.indexOf(rootRef.current?.ownerDocument.activeElement as HTMLButtonElement);
     const step = STEP[event.key];
     if (step !== undefined) {
       event.preventDefault();
