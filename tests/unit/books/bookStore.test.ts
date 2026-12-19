@@ -8,7 +8,7 @@ import { cloneDisk, diskOf, FakeBookFiles } from '../../helpers/bookFilesFake';
 
 const book = (fields: Partial<BookAsset> = {}): BookAsset => ({
   id: 'a1', type: 'book', name: 'Field Guide', customName: null, collection: 'Default', collectionUid: 'u-default', tags: ['Bestiary'],
-  createdAt: 1, modifiedAt: 2, coverPath: '.obsidian/plugins/reader/covers/a1.png', pdfPath: 'Books/Field Guide.pdf', provider: 'reader', ...fields,
+  createdAt: 1, modifiedAt: 2, coverPath: '.obsidian/plugins/reader/covers/a1.png', pdfPath: 'Books/Field Guide.pdf', aspect: null, provider: 'reader', ...fields,
 });
 
 describe('the books file', () => {

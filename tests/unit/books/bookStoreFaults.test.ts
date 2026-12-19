@@ -7,7 +7,7 @@ import { cloneDisk, diskOf, FakeBookFiles, type Answer, type Disk, type FileCall
 
 const book = (id: string, fields: Partial<BookAsset> = {}): BookAsset => ({
   id, type: 'book', name: `Book ${id}`, customName: null, collection: 'Default', collectionUid: 'u-default', tags: [],
-  createdAt: 1, modifiedAt: 2, coverPath: null, pdfPath: null, provider: 'reader', ...fields,
+  createdAt: 1, modifiedAt: 2, coverPath: null, pdfPath: null, aspect: null, provider: 'reader', ...fields,
 });
 const HELD = [book('a1'), book('a2', { customName: 'My Guide', tags: ['Bestiary'] })];
 const OTHER = serializeBooks([book('o1')]);

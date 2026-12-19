@@ -106,7 +106,7 @@ async function booksHeld(): Promise<{ app: App; hold: { held: boolean; reads: nu
   const app = ui.app!;
   await app.vault.adapter.write(BOOKS_FILE, serializeBooks([{
     id: 'a1', type: 'book', name: 'Field Guide', customName: null, collection: 'default', collectionUid: null, tags: [],
-    createdAt: 1, modifiedAt: 2, coverPath: null, pdfPath: null, provider: 'reader',
+    createdAt: 1, modifiedAt: 2, coverPath: null, pdfPath: null, aspect: null, provider: 'reader',
   }]));
   BookStore.release(app);
   const hold = { held: true, reads: 0 };

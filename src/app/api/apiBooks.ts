@@ -45,10 +45,16 @@ function shareOf(value: unknown): number | null {
 
 const nonEmpty = (value: unknown): value is string => typeof value === 'string' && value !== '';
 
+/** A cover's width over its height as a provider answers it; null for none. */
+function aspectOf(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null;
+}
+
 /** A book being added as the provider answers it, checked; null when it is none. */
 function pendingOf(value: unknown): PendingBook | null {
   if (!isRecord(value) || !nonEmpty(value.key) || typeof value.name !== 'string' || value.name.trim() === '' || !nonEmpty(value.collectionId)) return null;
-  return { key: value.key, name: value.name.trim(), collectionId: value.collectionId, progress: shareOf(value.progress), bookId: nonEmpty(value.bookId) ? value.bookId : null };
+  const aspect = aspectOf(value.aspect);
+  return { key: value.key, name: value.name.trim(), collectionId: value.collectionId, progress: shareOf(value.progress), bookId: nonEmpty(value.bookId) ? value.bookId : null, ...(aspect !== null && { aspect }) };
 }
 
 /** A menu row as the provider answers it, its run bound to it and guarded; null when it is none. */
@@ -109,6 +115,13 @@ const timeOrNull = (value: unknown): number | null => {
   return value;
 };
 
+const aspectOrNull = (value: unknown): number | null => {
+  if (value === null) return null;
+  const aspect = aspectOf(value);
+  if (aspect === null) throw new Error('Atlas books.upsert: aspect is no width over height.');
+  return aspect;
+};
+
 /** A book as Atlas takes it in; throws, with what is wrong, for input that is no book. */
 function readBook(value: unknown): BookInput {
   if (!isRecord(value)) throw new Error('Atlas books.upsert: the book is no object.');
@@ -123,6 +136,7 @@ function readBook(value: unknown): BookInput {
     coverPath: pathOrNull('upsert', 'coverPath', value.coverPath),
     pdfPath: pathOrNull('upsert', 'pdfPath', value.pdfPath),
     workedAt: timeOrNull(value.workedAt),
+    aspect: value.aspect === undefined ? undefined : aspectOrNull(value.aspect),
   };
 }
 
@@ -161,6 +175,7 @@ export async function bookSummaries(app: App, running: Running): Promise<readonl
     tags: Object.freeze([...book.tags]),
     coverPath: book.coverPath,
     pdfPath: book.pdfPath,
+    aspect: book.aspect,
     provider: book.provider,
   })));
 }

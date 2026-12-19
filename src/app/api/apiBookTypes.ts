@@ -31,6 +31,11 @@ export interface PendingBook {
    * no longer listed, the book's card takes the place of the add's.
    */
   readonly bookId?: string | null;
+  /**
+   * The cover's width divided by its height, once the provider knows it; null or left out before. The card takes the
+   * cover's shape from it, so the cover that follows stands in the same place.
+   */
+  readonly aspect?: number | null;
 }
 
 /** A box on screen, in CSS pixels of the window from its top left corner. */
@@ -106,6 +111,11 @@ export interface BookUpsert {
    * book's modified date, so a library sorted by date shows it first. Left out, a change the upsert makes stamps it.
    */
   readonly workedAt?: number | null;
+  /**
+   * The cover's width divided by its height, kept with the book so its card has the cover's shape before the picture
+   * has loaded. Null takes it away; left out keeps what the book has.
+   */
+  readonly aspect?: number | null;
 }
 
 /** A book of the library as `books.list` names it. */
@@ -117,6 +127,8 @@ export interface BookSummary {
   readonly tags: readonly string[];
   readonly coverPath: string | null;
   readonly pdfPath: string | null;
+  /** The cover's width divided by its height, as the provider last gave it; null for none. */
+  readonly aspect: number | null;
   /** The id of the plugin whose book it is. */
   readonly provider: string;
 }

@@ -14,7 +14,7 @@ const INDEX = 'atlas-vtt/.atlas-data/assets-metadata.json';
 
 const stored: BookAsset = {
   id: 'a1', type: 'book', name: 'Guide', customName: null, collection: 'Default', collectionUid: null, tags: [],
-  createdAt: 1, modifiedAt: 2, coverPath: null, pdfPath: 'Books/Guide.pdf', provider: 'reader',
+  createdAt: 1, modifiedAt: 2, coverPath: null, pdfPath: 'Books/Guide.pdf', aspect: null, provider: 'reader',
 };
 
 function provider(fields: Partial<BookProvider> = {}): BookProvider & { [K in 'collectionChanged' | 'forget']: ReturnType<typeof vi.fn> } {
@@ -70,6 +70,19 @@ describe('what a provider says of its books', () => {
     const adds = [{ key: 'k1', name: 'Field Guide', collectionId: 'Bestiary', progress: 0.4, bookId: null }];
     api.books.setProvider(provider({ pending: () => adds }));
     expect(bookProvider.get()?.pending?.()).toEqual(adds);
+  });
+
+  it('passes on the shape of a cover being added once the provider gives it, and none for what is no shape', async () => {
+    const { api } = await setup();
+    const add = (aspect: unknown): unknown => ({ key: 'k1', name: 'Field Guide', collectionId: 'Bestiary', progress: 0.6, bookId: 'b1', aspect });
+    let answer: unknown[] = [];
+    api.books.setProvider(provider({ pending: () => answer as never }));
+    answer = [add(0.7)];
+    expect(bookProvider.get()?.pending?.()[0]?.aspect).toBe(0.7);
+    for (const none of [null, undefined, 0, -1, Number.NaN, '0.7']) {
+      answer = [add(none)];
+      expect(bookProvider.get()?.pending?.()[0]).not.toHaveProperty('aspect');
+    }
   });
 });
 
@@ -155,7 +168,7 @@ describe('books.upsert', () => {
     const reader = provider();
     api.books.setProvider(reader);
     await api.books.upsert({ id: 'a1', name: ' Field Guide ', collectionId: collection, coverPath: 'covers/a1.png', pdfPath: 'Books/Field Guide.pdf' });
-    expect(await api.books.list()).toEqual([{ id: 'a1', name: 'Field Guide', collectionId: collection, tags: [], coverPath: 'covers/a1.png', pdfPath: 'Books/Field Guide.pdf', provider: 'reader' }]);
+    expect(await api.books.list()).toEqual([{ id: 'a1', name: 'Field Guide', collectionId: collection, tags: [], coverPath: 'covers/a1.png', pdfPath: 'Books/Field Guide.pdf', aspect: null, provider: 'reader' }]);
     expect(reader.collectionChanged).not.toHaveBeenCalled();
     expect(Object.isFrozen((await api.books.list())[0])).toBe(true);
   });
@@ -229,6 +242,31 @@ describe('books.upsert', () => {
     await api.books.remove('nothing');
     await api.books.remove('a1');
     expect(await api.books.list()).toEqual([]);
+  });
+});
+
+describe('a book\'s cover shape', () => {
+  it('is kept with the book as an upsert gives it, kept where an upsert leaves it out, and taken away by null', async () => {
+    const { api, collection, files } = await setup();
+    api.books.setProvider(provider());
+    const hand = (fields: object): Promise<void> => api.books.upsert({ id: 'a1', name: 'Guide', collectionId: collection, coverPath: 'covers/a1.png', pdfPath: null, ...fields });
+    await hand({});
+    expect((await api.books.list())[0]?.aspect).toBeNull();
+    await hand({ aspect: 0.7 });
+    expect((await api.books.list())[0]?.aspect).toBe(0.7);
+    expect(JSON.parse(files.get(BOOKS_FILE) ?? '{}').books[0].aspect).toBe(0.7);
+    await hand({ workedAt: 5 });
+    expect((await api.books.list())[0]?.aspect).toBe(0.7);
+    await hand({ aspect: null });
+    expect((await api.books.list())[0]?.aspect).toBeNull();
+    await expect(hand({ aspect: 0 })).rejects.toThrow('aspect');
+  });
+
+  it('is read back from the books file, and none where the file holds none or no shape', async () => {
+    const shaped = { ...stored, id: 'a2', aspect: 0.75 };
+    const { app } = createInMemoryApp({ files: { [BOOKS_FILE]: serializeBooks([stored, shaped, { ...stored, id: 'a3', aspect: -1 }]) } });
+    const api = createAtlasApi(app, () => app, '1.0.0');
+    expect((await api.books.list()).map((book) => [book.id, book.aspect])).toEqual([['a1', null], ['a2', 0.75], ['a3', null]]);
   });
 });
 
