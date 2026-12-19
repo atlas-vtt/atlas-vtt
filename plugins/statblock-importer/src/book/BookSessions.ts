@@ -238,6 +238,7 @@ export class BookSessions {
       atlas: this.deps.atlas,
       readerRecord: reader.record,
       readerFiles: books.readers,
+      searchIndexFiles: books.searchIndexes,
     };
     if (!BUILD_EXTRACTS || !this.extracts) {
       // What a build that extracts kept of the book's reading stays on disk as it is; its draft keeps its statblocks.

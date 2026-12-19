@@ -41,6 +41,14 @@ describe('the matches of a search on a page', () => {
     expect(findMarks(PAGE, 'the')).toHaveLength(2);
     expect(findMarks(PAGE, '')).toEqual([]);
   });
+
+  it('highlight separated multi-word terms and exact quoted phrases', () => {
+    // Separated words highlight each word individually.
+    expect(findMarks(PAGE, 'gate mill')).toEqual([[[126, 100, 150, 110]], [[138, 112, 162, 122]]]);
+    // Quoted phrase highlights only the exact phrase.
+    expect(findMarks(PAGE, '"old mill"')).toEqual([[[114, 112, 162, 122]]]);
+    expect(findMarks(PAGE, '"gate mill"')).toEqual([]);
+  });
 });
 
 describe('a highlight beside a new one', () => {

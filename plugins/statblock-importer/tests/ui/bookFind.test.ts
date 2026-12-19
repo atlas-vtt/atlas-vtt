@@ -4,10 +4,13 @@ import React, { act, useMemo, useReducer } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { draftOf } from '../../src/scanJob/book/bookDraft';
+import { BookSearchIndex } from '../../src/read/bookSearchIndex';
 import { PageTexts } from '../../src/read/pageTexts';
 import type { BookSession } from '../../src/book/BookSession';
 import { BookFind, type FindMark } from '../../src/ui/read/BookFind';
 import { PagesProvider } from '../../src/ui/read/PagesContext';
+import { ReaderProvider, type PagePlace, type Reader } from '../../src/ui/read/ReaderContext';
+import { IDLE } from '../../src/ui/read/readerFocus';
 import { initialViewer, viewerReducer } from '../../src/ui/scan/book/viewerState';
 import { PanelProvider } from '../../src/ui/panel/PanelContext';
 import { panelOf } from '../support/panelStandIn';
@@ -222,5 +225,82 @@ describe('the book\'s search', () => {
     press(first, 'Escape');
     pressFind(extract.bindings);
     expect([field(extract.host)?.value, [...extract.host.querySelectorAll('[role="option"]')].map((option) => option.textContent)]).toEqual(['owl', ['Giant Owlp. 4']]);
+  });
+
+  it('lists contents and headings ahead of running-text hits and scrolls and flashes a picked heading in Read', async () => {
+    const places: PagePlace[] = [];
+    const index = new BookSearchIndex({
+      sha256: 'abc',
+      pageCount: 5,
+      mayExtract: true,
+      indexPages: async (pages) => ({
+        pages: pages.map((page) => ({
+          page,
+          data: {
+            height: 792,
+            lines: page === 3
+              ? [
+                  { text: 'Amber Lantern', size: 18, bold: true, rect: [54, 120, 220, 138] as const, block: 0 },
+                  { text: 'Ordinary running body text describing the cave in detail.', size: 10, bold: false, rect: [54, 150, 320, 160] as const, block: 1 },
+                ]
+              : [
+                  { text: 'Someone carried a lantern down the narrow passage.', size: 10, bold: false, rect: [54, 100, 320, 110] as const, block: 0 },
+                ],
+          },
+        })),
+      }),
+    });
+    const scanJob = sessionStandIn({
+      document: { info: { pageCount: 5, outline: [{ title: 'Lantern Lore', page: 4, top: 80, children: [] }] } },
+      searchIndex: index,
+    }, { extracted: false }).session;
+    const readerValue: Reader = {
+      focus: IDLE,
+      dispatchFocus: () => undefined,
+      mark: null,
+      go: (place) => places.push(place),
+      link: () => null,
+    };
+    const host = document.createElement('div');
+    document.body.append(host);
+    const keys = new ScanKeys();
+    const bindings: Binding[] = [];
+    const scope = {
+      register: (modifiers: string[], key: string, func: Binding['func']): Binding => {
+        const binding = { modifiers, key, func };
+        bindings.push(binding);
+        return binding;
+      },
+      unregister: (binding: Binding): void => void bindings.splice(bindings.indexOf(binding), 1),
+    };
+    registerScanKeys(scope as unknown as Scope, keys);
+    root = createRoot(host);
+    await act(async () => {
+      root?.render(
+        React.createElement(ReaderProvider, {
+          value: readerValue,
+          children: React.createElement(Book, { scanJob, keys }),
+        }),
+      );
+      await new Promise<void>((resolve) => setTimeout(resolve, 40));
+    });
+    pressFind(bindings);
+    const input = field(host);
+    if (!input) throw new Error('no field');
+    type(input, 'lantern');
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 300)));
+    const options = [...host.querySelectorAll<HTMLElement>('[role="option"]')];
+    expect(options.slice(0, 3).map((option) => [option.dataset.kind, option.textContent])).toEqual([
+      ['contents', 'Lantern Lorep. 5'],
+      ['heading', 'Amber Lanternp. 4'],
+      ['text', 'Someone carried a lantern down the narrow passage.p. 1'],
+    ]);
+    act(() => options[1]?.click());
+    expect(places).toEqual([{ page: 3, top: 120, focus: { type: 'flash', page: 3, rects: [[54, 120, 220, 138]] } }]);
+    act(() => {
+      root?.unmount();
+      root = null;
+      index.dispose();
+    });
   });
 });

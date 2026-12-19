@@ -12,6 +12,7 @@ import { catalogueText, draftProgress, entryOfParts, parseCatalogue, parseOldCol
 import { BookFiles, CoverFiles, readWhole, setAsideUnreadable, writeWhole, type BookAdapter, type Disk } from './bookFiles';
 import { KeyedQueue } from './keyedQueue';
 import { RecognitionFiles } from './recognitionFiles';
+import { SearchIndexFiles } from './searchIndexFiles';
 
 /**
  * Every file the importer keeps of its books, in the plugin's folder: a book's draft, reading, reader record, PDF
@@ -50,6 +51,8 @@ export class BookStore {
   readonly covers: CoverFiles;
   /** What our recogniser read of a scanned book's pages. */
   readonly recognitions: RecognitionFiles;
+  /** Per-book cached text search indexes (derived cache, rebuilt if unreadable or outdated). */
+  readonly searchIndexes: SearchIndexFiles;
   private readonly disk: Disk;
   private entries: ReadonlyMap<string, BookEntry> = new Map();
   private loading: Promise<boolean> | null = null;
@@ -100,6 +103,7 @@ export class BookStore {
     });
     this.covers = new CoverFiles(disk, `${dir}/covers`);
     this.recognitions = new RecognitionFiles(disk, `${dir}/recognition`);
+    this.searchIndexes = new SearchIndexFiles(disk, `${dir}/search`);
   }
 
   readonly subscribe = (listener: () => void): (() => void) => {
@@ -195,7 +199,16 @@ export class BookStore {
 
   /** Removes every file of the book, then its entry: a crash between leaves a book the user forgets again, never one forgotten whose files come back. */
   async forget(sha256: string): Promise<void> {
-    await Promise.all([this.drafts.remove(sha256), this.readings.remove(sha256), this.readers.remove(sha256), this.pdfs.remove(sha256), this.teachings.remove(sha256), this.covers.remove(sha256), this.recognitions.remove(sha256)]);
+    await Promise.all([
+      this.drafts.remove(sha256),
+      this.readings.remove(sha256),
+      this.readers.remove(sha256),
+      this.pdfs.remove(sha256),
+      this.teachings.remove(sha256),
+      this.covers.remove(sha256),
+      this.recognitions.remove(sha256),
+      this.searchIndexes.remove(sha256),
+    ]);
     await this.change(sha256, () => null);
   }
 

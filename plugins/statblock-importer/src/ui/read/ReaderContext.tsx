@@ -32,3 +32,8 @@ export function useReader(): Reader {
   if (!reader) throw new Error('This part of the reader needs the Read tab.');
   return reader;
 }
+
+/** Reader context when mounted inside `ReaderView`, or `null` in Extract mode and standalone views. */
+export function useOptionalReader(): Reader | null {
+  return useContext(ReaderContext);
+}

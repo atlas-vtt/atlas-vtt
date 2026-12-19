@@ -63,8 +63,10 @@ export interface FoldedText {
   readonly origin: readonly number[] | null;
 }
 
-/** One character as it is compared: lower case, without accents, a ligature taken apart. */
+/** One character as it is compared: lower case, without accents, smart apostrophes/hyphens normalised, ligatures taken apart. */
 export function foldChar(char: string): string {
+  if (char === '\u2018' || char === '\u2019') return "'";
+  if (char === '\u2010' || char === '\u2011') return '-';
   return char.toLowerCase().normalize('NFKD').replace(MARKS, '');
 }
 
@@ -74,13 +76,44 @@ export function foldText(raw: string): FoldedText {
   // Nearly every page is plain ASCII (its white space is single spaces by now), whose lower case keeps every index.
   if (!NOT_ASCII.test(text)) return { text, folded: text.toLowerCase(), origin: null };
   let folded = '';
-  const origin: number[] = [];
+  let origin: number[] | null = null;
+  let asciiStart = 0;
   let index = 0;
-  for (const char of text) {
-    const part = foldChar(char);
+  const len = text.length;
+  while (index < len) {
+    const code = text.charCodeAt(index);
+    if (code >= 0x20 && code <= 0x7e) {
+      index++;
+      continue;
+    }
+    if (index > asciiStart) {
+      const slice = text.slice(asciiStart, index).toLowerCase();
+      if (origin !== null) {
+        for (let at = asciiStart; at < index; at++) origin.push(at);
+      }
+      folded += slice;
+    }
+    const cp = text.codePointAt(index) ?? 0;
+    const charLen = cp > 0xffff ? 2 : 1;
+    const part = foldChar(text.slice(index, index + charLen));
+    // Allocate `origin` lazily only when a code point shifts UTF-16 length (ligatures, combining marks, surrogates).
+    if (origin === null && (charLen !== 1 || part.length !== 1)) {
+      origin = [];
+      for (let at = 0; at < folded.length; at++) origin.push(at);
+    }
     folded += part;
-    for (let i = 0; i < part.length; i++) origin.push(index);
-    index += char.length;
+    if (origin !== null) {
+      for (let at = 0; at < part.length; at++) origin.push(index);
+    }
+    index += charLen;
+    asciiStart = index;
+  }
+  if (asciiStart < len) {
+    const slice = text.slice(asciiStart, len).toLowerCase();
+    if (origin !== null) {
+      for (let at = asciiStart; at < len; at++) origin.push(at);
+    }
+    folded += slice;
   }
   return { text, folded, origin };
 }
