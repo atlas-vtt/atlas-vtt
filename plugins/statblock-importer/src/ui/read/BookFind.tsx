@@ -43,6 +43,8 @@ export function BookFind({ statblocks, onMark }: BookFindProps): React.JSX.Eleme
   const [active, setActive] = useState(0);
   // The hit gone to last in Read, by its place in the list: Enter goes on from it.
   const [picked, setPicked] = useState<number | null>(null);
+  // An Enter before anything is found, while the pages' text is searched: it goes to the first hit as it comes.
+  const [awaiting, setAwaiting] = useState<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const listId = useId();
@@ -92,12 +94,24 @@ export function BookFind({ statblocks, onMark }: BookFindProps): React.JSX.Eleme
     setActive(index);
   };
 
+  useEffect(() => {
+    if (awaiting === null) return;
+    const first = hits[0];
+    if (awaiting !== query || (!first && text !== 'searching')) setAwaiting(null);
+    else if (first) {
+      setAwaiting(null);
+      pick(first, 0);
+    }
+  });
+
   const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>): void => {
     const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
     const around = (by: number): number => (active + by + hits.length) % hits.length;
     if (step !== 0 && hits.length > 0) {
       if (listed) setActive(around(step));
       setListed(true);
+    } else if (event.key === 'Enter' && hits.length === 0 && text === 'searching') {
+      setAwaiting(query);
     } else if (event.key === 'Enter' && hits.length > 0) {
       // In Read the first Enter goes to the hit chosen, each one after it to the next.
       const index = onMark && picked !== null ? around(event.shiftKey ? -1 : 1) : active;
