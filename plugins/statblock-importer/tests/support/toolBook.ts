@@ -93,7 +93,8 @@ export interface ToolBook {
   readonly unmount: () => Promise<void>;
 }
 
-async function pageWorkers(renders: number[], regions: Region[], regionMs: number): Promise<PdfWorkers> {
+/** PDF workers that draw each page as a page of a book and read one line of text on it, counting what they render. */
+export async function pageWorkers(renders: number[], regions: Region[], regionMs = 0): Promise<PdfWorkers> {
   const pictures = await bookPages(PAGES);
   const answer = async (request: WorkerRequest): Promise<unknown> => {
     switch (request.method) {
