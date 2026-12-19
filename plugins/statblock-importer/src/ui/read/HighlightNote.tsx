@@ -76,15 +76,15 @@ export function NoteWriter({ note, onChange, onClose }: { note: string; onChange
 }
 
 /**
- * A press on a link the note shows: a link to a note opens it as Obsidian opens links (Ctrl or Cmd to a new tab), one to
- * the web is the browser's; `false` where the press lands on no link.
+ * A press on a link the note shows: a link to a note opens it in a new tab, never in the tab the book lies over (with
+ * Ctrl or Cmd and Alt where Obsidian puts those), one to the web is the browser's; `false` where it lands on no link.
  */
 function followed(app: App, event: React.MouseEvent): boolean {
   const closest = (selector: string): Element | null => (event.target as Partial<Element> | null)?.closest?.(selector) ?? null;
   const internal = closest('a.internal-link');
   if (internal) {
     event.preventDefault();
-    void app.workspace.openLinkText(internal.getAttribute('data-href') ?? internal.getAttribute('href') ?? '', '', Keymap.isModEvent(event.nativeEvent));
+    void app.workspace.openLinkText(internal.getAttribute('data-href') ?? internal.getAttribute('href') ?? '', '', Keymap.isModEvent(event.nativeEvent) || 'tab');
     return true;
   }
   return closest('a[href]') !== null;
