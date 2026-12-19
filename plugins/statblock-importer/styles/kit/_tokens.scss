@@ -81,6 +81,11 @@ $target-min: 24px;
 $close-button-size: var(--atlas-close-button-size, var(--input-height));
 $close-button-gap: $surface-inset;
 
+// A sidebar rail, as Atlas's asset manager lays out its own (`.atlas-asset-manager-sidebar-content`): its content inset
+// from the rail's edges, and the space between its sections.
+$sidebar-padding: $spacing-m;
+$sidebar-section-gap: $spacing-l;
+
 /// The layout Obsidian and its themes vary, fixed on every root of the importer as Atlas fixes it on its own:
 /// Obsidian changes corners, radii and control sizes for macOS (`body.mod-macos`) and a theme may change any of
 /// them, so without it the importer's controls and Obsidian's inside it would not match Atlas's. Colours stay the theme's.

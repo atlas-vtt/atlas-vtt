@@ -3,8 +3,8 @@ import type { Message } from '../../types';
 /** Reading a book: the reader's bar and its tools, side panel, highlights and links. */
 export const reader = {
   'reader.tools': 'Tools',
-  'reader.tool.tokens': 'Make tokens',
-  'reader.tool.tokensUnread': 'Make tokens once the book is read for statblocks',
+  'reader.tool.tokens': 'Token creator',
+  'reader.tool.tokensUnread': 'Token creator, once the book is read for statblocks',
   'reader.tool.statblocks': 'Extract statblocks',
   'reader.tool.show': 'Show to players',
   'reader.show.confirm': 'Show to players',
@@ -17,8 +17,8 @@ export const reader = {
   'reader.unopened.damaged': 'Atlas could not open {file}: {message}',
   'reader.screen.missing': 'This book is no longer in the library.',
   'reader.side.label': 'Contents, bookmarks and highlights',
-  'reader.side.show': 'Show contents, bookmarks and highlights',
-  'reader.side.hide': 'Hide contents, bookmarks and highlights',
+  'reader.side.show': 'Show sidebar',
+  'reader.side.hide': 'Hide sidebar',
   'reader.side.tokensShow': 'Show tokens',
   'reader.side.tokensHide': 'Hide tokens',
   'reader.bookOnly.on': 'Zen mode',

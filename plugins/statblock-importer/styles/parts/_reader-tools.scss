@@ -21,9 +21,11 @@
       }
     }
 
-    // The bar of a narrow panel, or of a narrow box of Atlas's, keeps its controls in one row: they stand closer, and the
-    // page field, of one page there, is as wide as a page of three digits needs.
-    :is(.asi-book-shell, .asi-screen-book)[data-narrow] .asi-reader-bar {
+    // The bar of a narrow panel, of a narrow box of Atlas's, or between the side panel and a tool's panel docked at either
+    // side of the pages (`_side-dock.scss`), keeps its controls in one row: they stand closer, and the page field, of one
+    // page there, is as wide as a page of three digits needs.
+    :is(.asi-book-shell, .asi-screen-book)[data-narrow] .asi-reader-bar,
+    .asi-book-shell:has(.asi-reader[data-side][data-end]:not([data-compact])) .asi-reader-bar {
       flex-wrap: nowrap;
       gap: $spacing-xs;
 
@@ -111,15 +113,14 @@
       }
     }
 
-    // A tool's panel at the right of the pages, the side panel's like: its switch at its top, its rows nearer its edges
-    // as in a strip, its own actions at its foot.
+    // A tool's panel at the right of the pages, a rail as the side panel is: its switch at its top and its own actions
+    // at its foot inset as the rail's sections are, its rows nearer its edges as in a strip.
     .asi-reader-end {
+      @include atlas-sidebar-rail;
       @include atlas-flex-col(0);
-      box-sizing: border-box;
       min-width: 0;
       min-height: 0;
-      border-inline-start: $border-width-s solid var(--divider-color);
-      background: var(--background-primary);
+      padding: 0;
     }
 
     // Compact, it is a sheet from the right over the pages, as the side panel is from the left, and as high above them.
@@ -136,7 +137,7 @@
       @include atlas-flex-row($spacing-s);
       flex: none;
       justify-content: space-between;
-      padding: $spacing-s;
+      padding: $sidebar-padding;
     }
 
     // The narrowest panel has no room for the zoom's steps beside the token panel's button and Import: zoom stays on the
@@ -174,7 +175,7 @@
     .asi-reader-end.asi-token-side {
 
       .asi-token-tabs {
-        padding: $spacing-s $spacing-s 0;
+        padding: $sidebar-padding $sidebar-padding 0;
 
         .asi-segmented {
           width: auto;
