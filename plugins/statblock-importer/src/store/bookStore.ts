@@ -8,7 +8,7 @@ import { parseReaderRecord, readerFile } from '../read/readerRecord';
 import type { KeptTeaching } from '../teach/bookTeaching';
 import { parseTeaching, teachingFile } from '../teach/teachingParse';
 import type { ReaderRecord } from '../read/readerTypes';
-import { catalogueText, draftProgress, entryOfParts, parseCatalogue, parseOldCollections, readingProgress, type BookEntry } from './bookEntry';
+import { catalogueText, draftProgress, entryOfParts, parseCatalogue, parseOldCollections, readingProgress, sameProgress, type BookEntry } from './bookEntry';
 import { BookFiles, CoverFiles, readWhole, setAsideUnreadable, writeWhole, type BookAdapter, type Disk } from './bookFiles';
 import { KeyedQueue } from './keyedQueue';
 import { RecognitionFiles } from './recognitionFiles';
@@ -76,11 +76,14 @@ export class BookStore {
       notices.unwritten?.(sha256);
     };
     const setAside = (pdf: DraftPdf, part: SetAsidePart): void => notices.setAside?.(pdf, part);
-    this.drafts = new BookFiles(disk, `${dir}/drafts`, { kind: 'draft', parse: parseDraft, hashOf: (draft) => draft.pdf.sha256, file: draftFile, setAside: (pdf) => setAside(pdf, 'draft'), unwritten }, (draft, worked) => this.change(draft.pdf.sha256, (entry) => ({
-      ...(entry ?? this.newEntry(draft.pdf, draft.collectionId)),
-      progress: draftProgress(draft),
-      workedAt: worked || !entry ? Date.now() : entry.workedAt,
-    })));
+    this.drafts = new BookFiles(disk, `${dir}/drafts`, { kind: 'draft', parse: parseDraft, hashOf: (draft) => draft.pdf.sha256, file: draftFile, setAside: (pdf) => setAside(pdf, 'draft'), unwritten }, (draft, worked) => {
+      const progress = draftProgress(draft);
+      return this.change(draft.pdf.sha256, (entry) => ({
+        ...(entry ?? this.newEntry(draft.pdf, draft.collectionId)),
+        progress,
+        workedAt: worked || !entry ? Date.now() : entry.workedAt,
+      }), (before) => (before && sameProgress(before.progress, progress) ? 'soon' : 'now'));
+    });
     this.readings = new BookFiles(disk, `${dir}/readings`, { kind: 'reading', parse: parseKeptReading, hashOf: (reading) => reading.pdf.sha256, file: keptReadingFile }, (reading) => this.change(reading.pdf.sha256, (entry) => ({
       ...(entry ?? this.newEntry(reading.pdf, null)),
       progress: readingProgress(reading, entry?.progress ?? null),
@@ -217,7 +220,7 @@ export class BookStore {
     return { pdf, collectionId, addedAt: now, workedAt: now, openedAt: null, progress: { kind: 'unread' } };
   }
 
-  private change(sha256: string, next: (entry: BookEntry | null) => BookEntry | null, when: 'now' | 'soon' = 'now'): Promise<void> {
+  private change(sha256: string, next: (entry: BookEntry | null) => BookEntry | null, when: 'now' | 'soon' | ((before: BookEntry | null) => 'now' | 'soon') = 'now'): Promise<void> {
     if (this.closed) return Promise.resolve();
     if (!this.loaded) return this.load().then((read) => (read ? this.change(sha256, next, when) : undefined));
     const before = this.entries.get(sha256) ?? null;
@@ -228,7 +231,8 @@ export class BookStore {
     else entries.delete(sha256);
     this.entries = entries;
     this.tell();
-    return when === 'now' ? this.save() : this.saveSoon();
+    const cadence = typeof when === 'function' ? when(before) : when;
+    return cadence === 'now' ? this.save() : this.saveSoon();
   }
 
   private saveSoon(): Promise<void> {

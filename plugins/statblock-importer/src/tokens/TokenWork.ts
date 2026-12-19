@@ -6,7 +6,7 @@ import type { ReadonlyStore } from '../extract/Extraction';
 import { initialExtractionState, type ExtractionState } from '../extract/extractionState';
 import { draftOf, type BookDraft, type DraftPdf } from '../scanJob/book/bookDraft';
 import { ScanBook } from '../scanJob/book/ScanBook';
-import { obsidianNoteVault } from '../scanJob/noteWriter';
+import { nextTurn, obsidianNoteVault } from '../scanJob/noteWriter';
 import { Autosave, type AutosaveTarget } from '../store/autosave';
 
 /**
@@ -32,8 +32,6 @@ export interface TokenWorkDeps {
   /** What a token without a name is called. */
   readonly unnamedToken: string;
 }
-
-const pause = (): Promise<void> => new Promise((resolve) => window.setTimeout(resolve, 0));
 
 /**
  * Where the Draft is written: a Draft kept before always, as it may hold what a build that extracts left in it; a new
@@ -82,7 +80,7 @@ export class TokenWork {
       autosave: new Autosave<BookDraft>(writtenOnceDrawn(deps.drafts, deps.draft !== null), 'draft'),
       pdf,
       names: { unnamed: deps.unnamed, token: deps.unnamedToken },
-      pause,
+      pause: nextTurn,
       tokensOnly: true,
     });
     if (deps.draft) this.book.edit({ type: 'seen', pdf });

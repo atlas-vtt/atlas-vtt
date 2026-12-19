@@ -7,7 +7,7 @@ import { watchNotes } from '../scanJob/book/noteWatch';
 import { libraryPicture } from '../scanJob/book/pictures';
 import { ScanBook } from '../scanJob/book/ScanBook';
 import { DrawnBoxes } from './drawnBoxes';
-import { obsidianNoteVault } from '../scanJob/noteWriter';
+import { nextTurn, obsidianNoteVault } from '../scanJob/noteWriter';
 import type { BookReading } from '../scanJob/reading/bookReading';
 import type { RoutedReader } from '../scanJob/reading/readingRoute';
 import { initialExtractionState, type ExtractionState, type ScanPhase } from './extractionState';
@@ -61,8 +61,6 @@ export interface ExtractionDeps {
 /** The extraction's store as others get it: to read and follow, never to set. */
 export type ReadonlyStore<T> = Pick<StoreApi<T>, 'getState' | 'getInitialState' | 'subscribe'>;
 
-const pause = (): Promise<void> => new Promise((resolve) => window.setTimeout(resolve, 0));
-
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -100,7 +98,7 @@ export class Extraction {
       autosave: new Autosave<BookDraft>(deps.drafts, 'draft'),
       pdf,
       names: { unnamed: deps.unnamed, token: deps.unnamedToken },
-      pause,
+      pause: nextTurn,
     });
     this.system = new ExtractionSystem({
       ...deps, store: this.state, book: this.book, readsAgain: () => this.readsAgain, disposed: () => this.disposed,
