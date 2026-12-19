@@ -135,7 +135,7 @@ describe('a book\'s cover brought down on its pages', () => {
     Object.defineProperties(image, { naturalWidth: { value: 600 }, naturalHeight: { value: 800 } });
     return image;
   };
-  const cover = (): Parameters<typeof handCover>[1] => ({ picture: picture(), from: { x: 0, y: 0, width: 600, height: 800 }, settleMs: 80 });
+  const cover = (): Parameters<typeof handCover>[1] => ({ picture: picture(), from: { x: 0, y: 0, width: 600, height: 800 }, settleMs: 80, startTime: null });
   // jsdom has no offscreen canvas: this stands in for the one the cover is cut on.
   beforeEach(() => {
     vi.stubGlobal('OffscreenCanvas', class {

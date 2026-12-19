@@ -16,6 +16,8 @@ export interface CoverOpen {
   readonly from: Rect;
   /** How long it takes from there to lie on its page. */
   readonly settleMs: number;
+  /** The time on the document's timeline the cover was there; null where its flight has none yet. */
+  readonly startTime: number | null;
 }
 
 /** A spread whose left and right page are both there, and the layer a leaf turns in over it. */
@@ -24,11 +26,9 @@ const LEAF_LAYER = '.asi-page-turn';
 
 /** Marks a panel whose book comes in closed: its spread's left page is not shown (`_flight.scss`). */
 export const SHUT = 'coverShut';
-/** Marks a panel whose book goes out closed: none of its pages is shown (`_flight.scss`). */
+/** Marks a panel whose book goes out replaced by its cover: the panel is hidden (`_flight.scss`). */
 export const CLOSED = 'coverClosed';
 
-/** Whether `frame` shows a spread of two pages. */
-export const onTwoPages = (frame: HTMLElement): boolean => frame.querySelector(TWO_PAGES) !== null;
 
 /** Hands `cover` to the two pages in `frame`; whether the reader took it and draws the cover from now on. */
 export function handCover(frame: HTMLElement, cover: CoverOpen): boolean {

@@ -11,8 +11,9 @@ import { frameMotion, poseAt, turnedFlight, turnLeft, type FacePose, type Flight
 /** Samples per flight: about one per frame at 60 Hz. */
 export const SAMPLES = 28;
 /**
- * A face that comes out of a panel (minimizing) shows over its page in this share of the flight, where it lies, while
- * the panel fades out around it; only then it sets out, so no frame shows the page beside it.
+ * A face that comes out of a panel (minimizing) lies on its page for this share of the flight before it sets out: whole
+ * from its first frame, as the panel under it is hidden in that frame (`closeOnPages`), so the page is replaced by its
+ * cover at once and nothing fades across it.
  */
 export const SHOW_SHARE = 0.16;
 
@@ -90,10 +91,9 @@ function markScale(pose: FacePose, size: FaceSize): Keyframe {
 export function flightFrames(flight: Flight, size: FaceSize, frame: FrameAt | null): FlightFrames {
   const times = Array.from({ length: SAMPLES + 1 }, (_, index) => index / SAMPLES);
   const poses = times.map((t) => poseAt(flight, wayShare(flight, t)));
-  const showing = flight.panel === 'from';
   return {
     face: poses.map((pose) => faceTransform(pose, size)),
-    body: times.map((t) => ({ opacity: showing ? Math.min(1, t / SHOW_SHARE) : 1 })),
+    body: times.map(() => ({ opacity: 1 })),
     picture: poses.map((pose) => pictureScale(pose, size)),
     mark: poses.map((pose) => markScale(pose, size)),
     toLook: poses.map((pose) => ({ opacity: pose.blend })),
@@ -101,8 +101,7 @@ export function flightFrames(flight: Flight, size: FaceSize, frame: FrameAt | nu
     shadow: poses.map((pose) => ({ opacity: pose.lift })),
     frame: frame && times.map((t) => {
       const motion = frameMotionAt(frame, flight, wayShare(flight, t));
-      const moved = { translate: `${px(motion.x)} ${px(motion.y)}`, rotate: `${motion.rotate.toFixed(3)}deg`, scale: `${motion.scale.toFixed(5)}` };
-      return showing ? { ...moved, opacity: Math.max(0, 1 - t / SHOW_SHARE) } : moved;
+      return { translate: `${px(motion.x)} ${px(motion.y)}`, rotate: `${motion.rotate.toFixed(3)}deg`, scale: `${motion.scale.toFixed(5)}` };
     }),
   };
 }

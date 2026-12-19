@@ -186,6 +186,49 @@ describe('a book minimised', () => {
   }
 });
 
+/** Whether the flying face's picture has pixels to show: a canvas drawn, or an image loaded. */
+function pictureReady(face: HTMLElement): boolean {
+  const picture = face.querySelector('.asi-flight__picture');
+  if (picture instanceof HTMLCanvasElement) return picture.width > 0 && picture.getContext('2d')?.getImageData(picture.width >> 1, picture.height >> 1, 1, 1).data[3] === 255;
+  return picture instanceof HTMLImageElement && picture.complete && picture.naturalWidth > 0;
+}
+
+describe('a book minimised, frame by frame', () => {
+  for (const layout of ['single', 'spread'] as const) {
+    it(`is replaced by its whole cover at once, and nothing of its panel shows again, ${layout === 'single' ? 'one page' : 'two pages'}`, async () => {
+      const at = stage(RECT, false);
+      await at.pictures.decode(at.covers.light, document);
+      const handle = at.layer.open(at.readerBook('light', at.covers.light, { layout, page: 5, bitmaps: pages }));
+      await wait(800);
+      handle.stash();
+      // In the app an image the face made loaded the cover anew (`app://`, never at once as here) and had no picture for
+      // its first frames: the face draws the cover decoded ahead, as it is made.
+      const made = flying();
+      expect(made?.querySelector('img'), 'an image the face loads anew').toBeNull();
+      expect(made && pictureReady(made), 'the cover drawn as its flight is made').toBe(true);
+      const empty: number[] = [];
+      const dips: string[] = [];
+      const shown: number[] = [];
+      for (let at = 0; at < 120; at++) {
+        await new Promise((done) => requestAnimationFrame(done));
+        const face = flying();
+        if (!face) break;
+        const frame = document.querySelector('.asi-panel');
+        const panel = !frame || getComputedStyle(frame).visibility !== 'visible' ? 0 : Number(getComputedStyle(frame).opacity);
+        const cover = Number(getComputedStyle(face.querySelector('.asi-flight__body') ?? face).opacity);
+        if (!pictureReady(face)) empty.push(at);
+        // The page behind a cover not yet whole, its panel no longer whole: the map shows through both.
+        if (panel < 0.99 && panel > 0.01 && cover < 0.99) dips.push(`${at}: panel ${panel}, cover ${cover}`);
+        shown.push(panel);
+      }
+      expect(shown.length, 'frames read').toBeGreaterThan(3);
+      expect(empty, 'frames of the cover with no picture').toEqual([]);
+      expect(dips, 'the panel fading out across a cover not yet whole').toEqual([]);
+      expect(shown.filter((panel, index) => index > 0 && panel > shown[index - 1]! + 0.01), 'the panel showing again').toEqual([]);
+    });
+  }
+});
+
 describe('a cover giving way to a page alone in a spread', () => {
   it('shows its picture and the page never at once: it goes to plain paper first', async () => {
     await opened(pages, { layout: 'spread', page: 11 });

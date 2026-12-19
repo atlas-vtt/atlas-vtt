@@ -67,3 +67,24 @@ it('skips measuring while a panel is moving or resizing', () => {
   shown = view;
   expect(view.container.querySelector<HTMLElement>('.asi-panel')!.style.getPropertyValue(CONTROLS_SHIFT)).toBe('');
 });
+
+it('measures a panel just mounted when the window reports its size, not as it mounts, where it can observe it', () => {
+  windowControls({ left: 860, top: 0, width: 140, height: 40 });
+  const reports: ResizeObserverCallback[] = [];
+  const Watch = class {
+    constructor(callback: ResizeObserverCallback) { reports.push(callback); }
+    observe(): void { /* the window reports later */ }
+    disconnect(): void { /* nothing to stop */ }
+  };
+  Reflect.set(window, 'ResizeObserver', Watch);
+  try {
+    const view = render(React.createElement(Panel));
+    shown = view;
+    const frame = view.container.querySelector<HTMLElement>('.asi-panel')!;
+    expect(frame.style.getPropertyValue(CONTROLS_SHIFT), 'as it mounts').toBe('');
+    for (const report of [...reports]) report([], {} as ResizeObserver);
+    expect(frame.style.getPropertyValue(CONTROLS_SHIFT), 'once the window reports').toBe('140px');
+  } finally {
+    Reflect.deleteProperty(window, 'ResizeObserver');
+  }
+});

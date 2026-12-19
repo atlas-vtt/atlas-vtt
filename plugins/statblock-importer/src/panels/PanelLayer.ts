@@ -14,6 +14,7 @@ import type { CoverPictures } from './flight/coverPictures';
 import { atlasCardLook } from './flight/flightPlaces';
 import { cascadeRect, clampRect, firstRect, widened, type Frame, type Rect } from './panelGeometry';
 import { isModal, isShowing, type PanelPlace, type PanelRecord, type PlaceEvent } from './panelPlace';
+import { LayerGeometry } from './layerGeometry';
 import { keptBoxes, readPanelPrefs, writePanelPrefs } from './panelPrefs';
 import type { PanelShape } from './panelShape';
 import { PanelStore } from './panelStore';
@@ -65,6 +66,7 @@ export class PanelLayer implements PanelLayerLink {
   private readonly stops: (() => void)[];
   private readonly flights: BookFlights;
   private gone = false;
+  private readonly geometry: LayerGeometry;
 
   constructor(private readonly app: App, readonly host: OverlayHost, private readonly deps: LayerDeps) {
     this.element = host.el.createDiv({ cls: 'asi-importer asi-panel-layer' });
@@ -73,7 +75,7 @@ export class PanelLayer implements PanelLayerLink {
       element: this.element,
       record: (id) => this.store.get(id),
       frameOf: (id) => this.panels.get(id)?.host?.parentElement ?? null,
-      frameBox: (record) => this.frameBox(record),
+      frameBox: (record) => this.geometry.frameBox(record),
       landed: (id) => this.landed(id),
       subscribe: this.store.subscribe,
     }, deps.pictures);
@@ -83,7 +85,11 @@ export class PanelLayer implements PanelLayerLink {
       this.store.dispatch({ type: 'tab', active: tab === null || (leaf !== null && tab.contains(leaf.view.containerEl)) });
     })];
     const ResizeWatch = host.el.ownerDocument.defaultView?.ResizeObserver;
-    const resized = ResizeWatch ? new ResizeWatch(() => { this.store.dispatch({ type: 'fit', frame: this.frame() }); }) : null;
+    this.geometry = new LayerGeometry(host.el, ResizeWatch !== undefined);
+    const resized = ResizeWatch ? new ResizeWatch(() => {
+      this.geometry.forget();
+      this.store.dispatch({ type: 'fit', frame: this.frame() });
+    }) : null;
     resized?.observe(host.el);
     this.stops = [host.onGone(() => this.dismiss()), closeOnEscape(app, this.element, (target) => this.escape(target)), () => resized?.disconnect(), followHostModal(this.store, host), this.store.subscribe(() => this.followModal())];
     this.store.dispatch({ type: 'tab', active: inActiveTab(this.element) || this.element.closest('.workspace-leaf') === null });
@@ -218,16 +224,28 @@ export class PanelLayer implements PanelLayerLink {
     this.place(id, event);
   }
 
-  /** The panel the user brought forward takes the focus, and its page's keys with it, unless they type in a field. */
-  /** A panel's book has landed: its page takes presses again, and the keys it could not take while its book flew. */
+  /**
+   * A panel's book has landed: its page takes presses again, and in the next frame the keys it could not take while
+   * its book flew. Focused now, as it stops being inert, the page's whole style would be worked out at once mid-motion.
+   */
   private landed(id: number): void {
     flushSync(() => this.store.dispatch({ type: 'landed', id }));
-    const panel = this.panels.get(id);
-    const record = this.store.get(id);
-    if (panel && record && isShowing(record)) this.giveKeys(panel);
+    const give = (): void => {
+      const panel = this.panels.get(id);
+      const record = this.store.get(id);
+      if (panel && record && isShowing(record)) this.giveKeys(panel);
+    };
+    const win = this.element.ownerDocument.defaultView;
+    if (win) win.requestAnimationFrame(give);
+    else give();
   }
 
+  /**
+   * The panel the user brought forward takes the focus, and its page's keys with it, unless they type in a field. Not
+   * while its book flies: its page is inert, and asking would force a style pass as the flight starts (`landed`).
+   */
   private giveKeys(panel: LayerPanel): void {
+    if (this.store.get(panel.id)?.flight === 'flying') return;
     const active = this.element.ownerDocument.activeElement;
     if (!panel.host || panel.host.parentElement?.contains(active) || isTextField(active)) return;
     panel.host.focus({ preventScroll: true });
@@ -285,14 +303,6 @@ export class PanelLayer implements PanelLayerLink {
   }
 
   private frame(): Frame {
-    return { width: this.host.el.clientWidth, height: this.host.el.clientHeight };
-  }
-
-  /** Where the frame of `record` stands in the window as laid out: its box in the layer, or the whole layer. */
-  private frameBox(record: PanelRecord): Rect {
-    const origin = this.host.el.getBoundingClientRect();
-    const { width, height } = this.frame();
-    if (record.mode === 'full') return { x: origin.left, y: origin.top, width, height };
-    return { x: origin.left + record.rect.x, y: origin.top + record.rect.y, width: record.rect.width, height: record.rect.height };
+    return this.geometry.frame();
   }
 }

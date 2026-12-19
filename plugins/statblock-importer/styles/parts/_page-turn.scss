@@ -36,7 +36,12 @@
     .asi-book-spread:not([data-gliding]):has(.asi-page-turn[data-turning]),
     .asi-scan__body:has(.asi-page-turn[data-turning]),
     &.asi-view:has(.asi-page-turn[data-turning]),
-    .asi-panel[data-mode='floating']:has(.asi-page-turn[data-turning]) {
+    .asi-panel[data-mode='floating']:has(.asi-page-turn[data-turning]),
+    // A book coming in closed (`coverOpen.ts`) is lifted so from its flight's start, its pages hidden: the cover turning
+    // open as it lands then changes no clip, which would lay the whole panel out again in that frame.
+    .asi-panel[data-cover-shut] .asi-book-spread:not([data-gliding]),
+    .asi-panel[data-cover-shut] .asi-view,
+    .asi-panels > .asi-panel[data-mode='floating'][data-cover-shut] {
       overflow: visible;
     }
 
@@ -91,9 +96,11 @@
       }
     }
 
+    // A cover settling onto its page is scaled about the space's corner (`leafTurn.ts`).
     .asi-page-turn__space {
       position: absolute;
       inset: 0;
+      transform-origin: 0 0;
     }
 
     .asi-page-turn__leaf {

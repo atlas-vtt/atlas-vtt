@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, type RefObject } from 'react';
+import { useCallback, useLayoutEffect, useRef, type RefObject } from 'react';
 
 /** Obsidian's minimise, maximise and close buttons of a frameless window on Windows and Linux. */
 const WINDOW_CONTROLS = '.titlebar-button-container.mod-right';
@@ -53,9 +53,14 @@ export function useWindowControlsRoom(frame: RefObject<HTMLElement | null>, key:
     };
   }, [frame, measure]);
 
+  // As the panel mounts the observer's first report measures, after the window lays it out; measured now, it would
+  // force that layout in the frame its book sets out in.
+  const mounted = useRef(false);
   useLayoutEffect(() => {
-    measure();
-  }, [key, measure]);
+    const win = frame.current?.ownerDocument.defaultView;
+    if (mounted.current || !win || !('ResizeObserver' in win)) measure();
+    mounted.current = true;
+  }, [frame, key, measure]);
 
   return measure;
 }

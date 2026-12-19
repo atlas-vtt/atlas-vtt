@@ -11,9 +11,9 @@
     visibility: hidden;
   }
 
-  // A book going out into the stash closes (`coverHandover.ts`): none of its pages shows beside its cover, however its
-  // panel fades.
-  .asi-importer .asi-panel[data-cover-closed] .asi-book-slot {
+  // A book going out into the stash is replaced by its cover at once (`coverHandover.ts`): its panel is hidden in the
+  // frame the cover shows, whatever fades it meanwhile.
+  .asi-importer .asi-panel[data-cover-closed] {
     visibility: hidden;
   }
 
