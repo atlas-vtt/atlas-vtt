@@ -73,7 +73,8 @@ export class TokenWork {
     this.book = new ScanBook({
       store: this.state,
       vault: () => obsidianNoteVault(app),
-      picture: (crop) => document.picture(crop.page, crop.rect),
+      picture: (crop, side) => document.picture(crop.page, crop.rect, side),
+      withPictureHelpers: (pages, use) => (document.withPictureHelpers ? document.withPictureHelpers(pages, use) : use()),
       vaultPicture: (path) => Promise.reject(new Error(`A token is drawn from the book's pages, not from ${path}.`)),
       readBox: () => Promise.resolve(null),
       atlas: () => deps.atlas.getSnapshot(),
@@ -88,7 +89,7 @@ export class TokenWork {
 
   /** An Import runs, which draws with the PDF. */
   get busy(): boolean {
-    return this.state.getState().saving.kind === 'saving';
+    return this.book.busy;
   }
 
   /** The book is forgotten: the Draft's file goes once an Import under way has stopped. */

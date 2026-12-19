@@ -91,7 +91,8 @@ export class Extraction {
     this.book = new ScanBook({
       store: this.state,
       vault: () => obsidianNoteVault(app),
-      picture: (crop) => document.picture(crop.page, crop.rect),
+      picture: (crop, side) => document.picture(crop.page, crop.rect, side),
+      withPictureHelpers: (pages, use) => (document.withPictureHelpers ? document.withPictureHelpers(pages, use) : use()),
       vaultPicture: (path) => this.vaultPicture(path),
       readBox: (box) => this.drawnBoxes.read(box, this.state.getState().draft?.templateId ?? null),
       atlas: () => deps.atlas.getSnapshot(),
@@ -204,7 +205,7 @@ export class Extraction {
 
   /** Something reads or writes with the PDF: the Reading, a drawn box, an Import. */
   get busy(): boolean {
-    return this.running !== null || this.drawnBoxes.busy || (this.teacher?.busy ?? false) || this.state.getState().saving.kind === 'saving';
+    return this.running !== null || this.drawnBoxes.busy || (this.teacher?.busy ?? false) || this.book.busy;
   }
 
   /** The book is forgotten: its Reading keeps nothing more, and the Draft's file goes once a save under way has stopped. */

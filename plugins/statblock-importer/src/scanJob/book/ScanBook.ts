@@ -19,7 +19,7 @@ import { endedImport, undoImport } from './importUndo';
 import type { ExistingAnswer, Matches } from './existingMatches';
 import { leaveOut } from './linkExisting';
 import { saveSummary } from './saveSummary';
-import { libraryNow } from './libraryTokens';
+import { listLibraryNow } from './libraryTokens';
 import { readNotes } from './vaultNotes';
 
 /**
@@ -34,8 +34,10 @@ import { readNotes } from './vaultNotes';
 export interface ScanBookDeps {
   readonly store: StoreApi<ExtractionState>;
   readonly vault: () => NoteVault;
-  /** The square of a page as a PNG. */
-  readonly picture: (crop: Crop) => Promise<ArrayBuffer>;
+  /** The square of a page as a PNG; `side` caps the rendered square in pixels for Atlas tokens. */
+  readonly picture: (crop: Crop, side?: number) => Promise<ArrayBuffer>;
+  /** Opens helper PDF workers while a batch of token pictures renders across `pagesNeeded` distinct pages. */
+  readonly withPictureHelpers?: <T>(pagesNeeded: number, use: () => Promise<T>) => Promise<T>;
   /** A picture of the vault, by its path, as Atlas's library takes it. */
   readonly vaultPicture: (path: string) => Promise<ArrayBuffer>;
   /** A box of a page read as one statblock; `null` once the job is closed. */
@@ -130,9 +132,12 @@ export class ScanBook {
     if (reading) this.edit({ type: 'addStatblock', page: box.page, rect: box.rect, reading });
   }
 
+  /** Whether an Import is running, including before its progress card opens. */
+  get busy(): boolean { return this.run !== null || this.state.saving.kind === 'saving'; }
+
   /** Takes into the draft what the user changed in the notes saves wrote; while a save runs, once it has ended. */
   readVault(): Promise<void> {
-    if (this.state.saving.kind !== 'saving') return this.adopt().catch((error: unknown) => console.error('[Atlas Statblock Importer] The saved notes could not be read', error));
+    if (!this.busy) return this.adopt().catch((error: unknown) => console.error('[Atlas Statblock Importer] The saved notes could not be read', error));
     this.readAfterSave = true;
     return Promise.resolve();
   }
@@ -154,9 +159,9 @@ export class ScanBook {
    * does not record, and asks about them (`answer`); `answered` is a save after that answer.
    */
   async save(answered: { readonly leaveOut: Matches } | null = null): Promise<void> {
-    const { draft, template, kindTemplates, saving } = this.state;
+    const { draft, template, kindTemplates } = this.state;
     const templates = this.deps.tokensOnly ? { book: null, kinds: {} } : template && { book: template, kinds: kindTemplates };
-    if (this.closed || !draft || !templates || saving.kind === 'saving') return;
+    if (this.closed || !draft || !templates || this.busy) return;
     const controller = new AbortController();
     const done = this.write(draft, templates, controller.signal, answered);
     const run: SaveRun = { controller, done };
@@ -180,34 +185,32 @@ export class ScanBook {
   }
 
   private async write(started: BookDraft, templates: Pick<BookSaveInput, 'book' | 'kinds'>, signal: AbortSignal, answered: { readonly leaveOut: Matches } | null): Promise<void> {
-    this.deps.store.setState({ saving: { kind: 'saving', done: 0, total: 0 }, undone: null });
     const tokens = this.deps.atlas()?.tokens ?? null;
     try {
       if (!this.deps.tokensOnly) await this.adopt();
       const adopted = this.scoped(this.state.draft ?? started);
       const matches = answered ? [] : await lookExisting(this.deps.vault(), tokens, adopted, this.deps.names);
       if (signal.aborted || matches.length > 0) {
-        this.deps.store.setState({ saving: signal.aborted ? { kind: 'idle' } : { kind: 'asking', matches } });
+        this.deps.store.setState({ saving: signal.aborted ? { kind: 'idle' } : { kind: 'asking', matches }, undone: null });
         return;
       }
       const draft = leaveOut(adopted, answered?.leaveOut ?? []);
       const journal = this.journal ?? new ImportJournal({ saved: draft.saved, library: draft.library, savedContent: draft.savedContent });
       this.journal = journal;
       const vault = this.deps.vault();
-      const now = tokens && draft.library.length > 0 && draft.collectionId !== null ? await libraryNow(tokens) : null;
+      const listed = tokens && draft.library.length > 0 && draft.collectionId !== null
+        ? await listLibraryNow(tokens, draft.collectionId, new Set(draft.library.map((token) => token.tokenId)))
+        : null;
       const result = await saveBook({
-        vault: journal.vault(vault),
-        draft,
-        ...templates,
-        picture: this.deps.picture,
-        vaultPicture: this.deps.vaultPicture,
+        vault: journal.vault(vault), draft, ...templates,
+        picture: this.deps.picture, vaultPicture: this.deps.vaultPicture, withPictureHelpers: this.deps.withPictureHelpers,
         names: this.deps.names,
-        options: { pause: this.deps.pause, signal, onProgress: (done, total) => this.deps.store.setState({ saving: { kind: 'saving', done, total } }) },
-        tokens: journal.tokens(tokens),
-        libraryNow: now,
+        options: { pause: this.deps.pause, signal, onProgress: (done, total) => this.deps.store.setState({ saving: { kind: 'saving', done, total }, undone: null }) },
+        tokens: journal.tokens(tokens), libraryNow: listed?.byId ?? null, knownByCollection: listed?.collectionIds,
         tag: tokens ? await bookTag(this.deps.atlas(), this.deps.pdf) : null,
         record: (record) => void this.kept({ type: 'recordSaved', ...record }),
         pending: (pending) => this.kept({ type: 'tokenPending', ...pending }),
+        pendingBatch: (pending) => this.kept({ type: 'tokenPending', ...pending }),
       });
       if (signal.aborted) {
         this.deps.store.setState({ saving: { kind: 'idle' }, ...this.unfinished() });
@@ -222,7 +225,7 @@ export class ScanBook {
       const lastImport = wroteAnything(journal) ? await endedImport(vault, journal) : this.state.lastImport;
       this.edit({ type: 'savedAll', from: draft });
       await this.deps.autosave.flush();
-      this.deps.store.setState((state) => ({ saving: { kind: 'idle' }, step: 'saved', lastImport, summary: state.draft ? saveSummary(journal.before, state.draft, tokens, result, journal.madeIn) : null }));
+      this.deps.store.setState((state) => ({ saving: { kind: 'idle' }, undone: null, step: 'saved', lastImport, summary: state.draft ? saveSummary(journal.before, state.draft, tokens, result, journal.madeIn) : null }));
     } catch (error: unknown) {
       this.deps.store.setState({ saving: { kind: 'failed', message: messageOf(error) }, ...this.unfinished() });
       await this.deps.autosave.flush();
@@ -230,17 +233,10 @@ export class ScanBook {
   }
 
   /** The Draft as an Import writes it: of tokens alone for a book that makes nothing else, its scope kept in its file. */
-  private scoped(draft: BookDraft): BookDraft {
-    return this.deps.tokensOnly ? { ...draft, saveScope: 'tokens' } : draft;
-  }
+  private scoped(draft: BookDraft): BookDraft { return this.deps.tokensOnly ? { ...draft, saveScope: 'tokens' } : draft; }
 
-  /**
-   * An Import that stopped keeps the record of the one before only while it has written nothing:
-   * undoing that one would put back files and tokens this one has written over since.
-   */
-  private unfinished(): Partial<Pick<ExtractionState, 'lastImport'>> {
-    return wroteAnything(this.journal) ? { lastImport: null } : {};
-  }
+  /** An Import that stopped keeps the previous one's undo record only while it has written nothing. */
+  private unfinished(): Partial<Pick<ExtractionState, 'lastImport'>> { return wroteAnything(this.journal) ? { lastImport: null } : {}; }
 
   /**
    * Takes back exactly what the last Import did (`importUndo`) and opens the book again, whose draft is kept once more.

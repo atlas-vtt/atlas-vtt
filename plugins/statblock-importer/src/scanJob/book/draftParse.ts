@@ -85,7 +85,7 @@ const MADE_BEFORE: TokenMade = { art: '', name: '', statblockPath: null };
 function tokenMadeOf(value: unknown): TokenMade | null {
   if (isString(value)) return MADE_BEFORE;
   if (!isPlainRecord(value) || !isString(value.art) || !isString(value.name) || !(value.statblockPath === null || isString(value.statblockPath))) return null;
-  return { art: value.art, name: value.name, statblockPath: value.statblockPath };
+  return { art: value.art, name: value.name, statblockPath: value.statblockPath, ...(isString(value.ring) ? { ring: value.ring } : {}) };
 }
 
 function libraryTokenOf(value: unknown): LibraryToken | null {

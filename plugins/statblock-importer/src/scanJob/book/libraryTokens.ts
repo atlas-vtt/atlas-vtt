@@ -1,7 +1,8 @@
 import type { LibraryTokenSummary, TokenChange, TokenLibrary } from '../../atlas/atlasLibrary';
+import type { TokenRing } from '../../atlas/tokenRing';
 import type { Crop, LibraryToken, PendingToken, TokenMade } from './bookDraft';
 import type { PlannedChosenToken, PlannedToken, TokenArt } from './bookPlan';
-import { ringCrop } from './ringCrop';
+import { ringCrop, ringKey } from './ringCrop';
 
 /**
  * A save's tokens in Atlas's library: a token still made from what the draft asks for is kept, one
@@ -14,10 +15,51 @@ import { ringCrop } from './ringCrop';
 /** Atlas's library tokens by their ids, as they are now. */
 export type LibraryNow = ReadonlyMap<string, LibraryTokenSummary>;
 
+/** Atlas's library tokens plus the token ids already listed per collection (reusable by `knownIds`). */
+export interface ListedLibrary {
+  readonly byId: LibraryNow;
+  readonly collectionIds: ReadonlyMap<string, readonly string[]>;
+}
+
+/**
+ * Atlas's library tokens by their id. When `preferredCollectionId` holds every id in `wantedIds`, only
+ * that collection is listed; otherwise the remaining collections are listed so moved tokens are still found.
+ */
+export async function listLibraryNow(
+  tokens: TokenLibrary,
+  preferredCollectionId: string | null = null,
+  wantedIds: ReadonlySet<string> | null = null,
+): Promise<ListedLibrary> {
+  const collections = tokens.collections();
+  const byId = new Map<string, LibraryTokenSummary>();
+  const collectionIds = new Map<string, readonly string[]>();
+  const add = (id: string, listed: readonly LibraryTokenSummary[]): void => {
+    collectionIds.set(id, listed.map((token) => token.id));
+    for (const token of listed) byId.set(token.id, token);
+  };
+  if (preferredCollectionId !== null && wantedIds && wantedIds.size > 0 && collections.some((each) => each.id === preferredCollectionId)) {
+    add(preferredCollectionId, await tokens.list(preferredCollectionId));
+    let allFound = true;
+    for (const id of wantedIds) {
+      if (!byId.has(id)) {
+        allFound = false;
+        break;
+      }
+    }
+    if (allFound) return { byId, collectionIds };
+    const rest = collections.filter((each) => each.id !== preferredCollectionId);
+    const listed = await Promise.all(rest.map(async (each) => [each.id, await tokens.list(each.id)] as const));
+    for (const [id, entries] of listed) add(id, entries);
+    return { byId, collectionIds };
+  }
+  const listed = await Promise.all(collections.map(async (each) => [each.id, await tokens.list(each.id)] as const));
+  for (const [id, entries] of listed) add(id, entries);
+  return { byId, collectionIds };
+}
+
 /** Every token of Atlas's library by its id, listed collection by collection: a token keeps its id wherever the user moves it. */
 export async function libraryNow(tokens: TokenLibrary): Promise<LibraryNow> {
-  const listed = await Promise.all(tokens.collections().map((collection) => tokens.list(collection.id)));
-  return new Map(listed.flat().map((token) => [token.id, token]));
+  return (await listLibraryNow(tokens)).byId;
 }
 
 /** What a token's making changes in the save's record, as it happens. */
@@ -28,21 +70,13 @@ export interface TokenRecord {
   pending(token: PendingToken, collectionId: string): Promise<void>;
 }
 
-/** The parts of `planned` that differ from what the token was made from; the picture is drawn only where the art differs. */
-async function changeOf(made: TokenMade, planned: PlannedToken, picture: (art: TokenArt) => Promise<ArrayBuffer>): Promise<TokenChange | null> {
-  const name = planned.name !== made.name;
-  const statblockPath = planned.statblockPath !== null && planned.statblockPath !== made.statblockPath ? planned.statblockPath : null;
-  const art = planned.made.art !== made.art;
-  if (!name && statblockPath === null && !art) return null;
-  return {
-    ...(name ? { name: planned.name } : {}),
-    ...(statblockPath !== null ? { statblockPath } : {}),
-    ...(art ? { image: await picture(planned.art) } : {}),
-  };
+/** `planned.made` stamped with Atlas's active ring geometry when drawing a crop. */
+export function madeWithRing(planned: PlannedToken, ring: TokenRing | null): TokenMade {
+  return planned.art.kind === 'crop' ? { ...planned.made, ring: ringKey(ring) } : planned.made;
 }
 
 /** A square of a page drawn grown so that its circle is the ring's opening, where Atlas names its ring; other art as it is. */
-function ringed(tokens: TokenLibrary, art: TokenArt): TokenArt {
+export function ringedArt(tokens: TokenLibrary, art: TokenArt): TokenArt {
   return tokens.ring && art.kind === 'crop' ? { kind: 'crop', crop: { page: art.crop.page, rect: ringCrop(art.crop.rect, tokens.ring) } } : art;
 }
 
@@ -50,7 +84,6 @@ function ringed(tokens: TokenLibrary, art: TokenArt): TokenArt {
 export function artDrawer(picture: (crop: Crop) => Promise<ArrayBuffer>, vaultPicture: (path: string) => Promise<ArrayBuffer>): (art: TokenArt) => Promise<ArrayBuffer> {
   return (art) => (art.kind === 'crop' ? picture(art.crop) : vaultPicture(art.path));
 }
-
 
 /**
  * The tags a token made before the book's tag was given keeps, with the book's tag: where Atlas lists the token's tags
@@ -61,41 +94,125 @@ function withBookTag(listed: LibraryTokenSummary | undefined, tag: string | null
   return [...listed.tags, tag];
 }
 
+export type PlannedTokenWork =
+  | { readonly kind: 'unchanged'; readonly planned: PlannedToken; readonly token: LibraryToken }
+  | { readonly kind: 'mark-tagged'; readonly planned: PlannedToken; readonly token: LibraryToken }
+  | {
+    readonly kind: 'update';
+    readonly planned: PlannedToken;
+    readonly before: LibraryToken;
+    readonly targetMade: TokenMade;
+    readonly artChanged: boolean;
+    readonly name: string | undefined;
+    readonly statblockPath: string | null;
+    readonly tags: readonly string[] | undefined;
+    readonly tagging: boolean;
+  }
+  | { readonly kind: 'create'; readonly planned: PlannedToken; readonly targetMade: TokenMade };
+
+/** Pure classification of what a save must do for `planned` given the draft's record and Atlas's current tokens. */
+export function classifyPlannedToken(
+  tokens: TokenLibrary,
+  planned: PlannedToken,
+  tied: LibraryToken | undefined,
+  now: LibraryNow | null,
+  tag: string | null = null,
+): PlannedTokenWork {
+  const targetMade = madeWithRing(planned, tokens.ring);
+  const owned = tied && !tied.chosen ? tied : undefined;
+  const before = owned && (now === null || now.has(owned.tokenId)) ? owned : undefined;
+  if (!before) return { kind: 'create', planned, targetMade };
+  const listed = now?.get(before.tokenId);
+  const tagging = tag !== null && !before.tagged && Boolean(listed?.tags);
+  const tags = tagging ? withBookTag(listed, tag) : undefined;
+  const nameChanged = targetMade.name !== before.made.name;
+  const statblockPath = planned.statblockPath !== null && planned.statblockPath !== before.made.statblockPath ? planned.statblockPath : null;
+  // Legacy records written before `ring` was kept leave `before.made.ring` undefined and stay unchanged until edited.
+  const ringChanged = before.made.ring !== undefined && before.made.ring !== targetMade.ring;
+  const artChanged = targetMade.art !== before.made.art || ringChanged;
+  if (!nameChanged && statblockPath === null && !artChanged && !tags) {
+    if (!tagging) return { kind: 'unchanged', planned, token: before };
+    return {
+      kind: 'mark-tagged',
+      planned,
+      token: { of: planned.of, tokenId: before.tokenId, imagePath: before.imagePath, made: before.made, ...(before.linked ? { linked: true } : {}), tagged: true },
+    };
+  }
+  return { kind: 'update', planned, before, targetMade, artChanged, name: nameChanged ? planned.name : undefined, statblockPath, tags, tagging };
+}
+
+/** Whether a chosen library token already has its link recorded and needs no Atlas call. */
+export function isChosenUnchanged(planned: PlannedChosenToken, before: LibraryToken | undefined): boolean {
+  if (before?.tokenId !== planned.tokenId) return false;
+  return planned.statblockPath === null || planned.statblockPath === before.made.statblockPath;
+}
+
+/** Applies a classified `'create'` or `'update'` token step, drawing art only when needed; `pendingRecorded` skips per-token pending flush. */
+export async function applyPlannedToken(
+  tokens: TokenLibrary,
+  work: Extract<PlannedTokenWork, { readonly kind: 'create' | 'update' }>,
+  framed: (art: TokenArt) => Promise<ArrayBuffer>,
+  record: TokenRecord,
+  tag: string | null = null,
+  pendingRecorded = false,
+): Promise<LibraryToken> {
+  const picture = (): Promise<ArrayBuffer> => framed(ringedArt(tokens, work.planned.art));
+  if (work.kind === 'update') {
+    const change: TokenChange = {
+      ...(work.name !== undefined ? { name: work.name } : {}),
+      ...(work.statblockPath !== null ? { statblockPath: work.statblockPath } : {}),
+      ...(work.artChanged ? { image: await picture() } : {}),
+      ...(work.tags ? { tags: work.tags } : {}),
+    };
+    const updated = await tokens.update(work.before.tokenId, change);
+    if (updated) {
+      const token: LibraryToken = {
+        of: work.planned.of,
+        tokenId: updated.id,
+        imagePath: updated.imagePath,
+        made: work.targetMade,
+        ...(work.before.linked ? { linked: true } : {}),
+        ...(work.before.tagged || work.tagging ? { tagged: true } : {}),
+      };
+      record.keep(token);
+      return token;
+    }
+    // The user deleted the token in Atlas between listing and updating: a new one takes its place.
+  }
+  if (!pendingRecorded) await record.pending({ of: work.planned.of, made: work.targetMade }, work.planned.collectionId);
+  const created = await tokens.create({
+    collectionId: work.planned.collectionId,
+    name: work.planned.name,
+    image: await picture(),
+    ...(work.planned.statblockPath !== null ? { statblockPath: work.planned.statblockPath } : {}),
+    ...(tag !== null ? { tags: [tag] } : {}),
+  });
+  const token: LibraryToken = { of: work.planned.of, tokenId: created.id, imagePath: created.imagePath, made: work.targetMade, ...(tag !== null ? { tagged: true } : {}) };
+  record.keep(token);
+  return token;
+}
+
 /**
  * The token `planned` asks for: the one `before` ties it to, changed where it lies, while Atlas still has it (`now`, where
  * the save looked); else a new one in the planned collection. A token made is tagged with the book's name (`tag`); one
  * made before that, the first time it is saved again where Atlas lists its tags, keeps its tags and gets the book's.
  */
-export async function ensureToken(tokens: TokenLibrary, planned: PlannedToken, tied: LibraryToken | undefined, framed: (art: TokenArt) => Promise<ArrayBuffer>, record: TokenRecord, now: LibraryNow | null, tag: string | null = null): Promise<LibraryToken> {
-  const picture = (art: TokenArt): Promise<ArrayBuffer> => framed(ringed(tokens, art));
-  const before = tied && (now === null || now.has(tied.tokenId)) ? tied : undefined;
-  if (before) {
-    const listed = now?.get(before.tokenId);
-    const tagging = tag !== null && !before.tagged && Boolean(listed?.tags);
-    const tags = tagging ? withBookTag(listed, tag) : undefined;
-    const change = await changeOf(before.made, planned, picture);
-    const asked = tags ? { ...change, tags } : change;
-    const kept = (made: { readonly id: string; readonly imagePath: string }): LibraryToken => {
-      const token: LibraryToken = { of: planned.of, tokenId: made.id, imagePath: made.imagePath, made: planned.made, ...(before.linked ? { linked: true } : {}), ...(before.tagged || tagging ? { tagged: true } : {}) };
-      record.keep(token);
-      return token;
-    };
-    if (!asked) return tagging ? kept({ id: before.tokenId, imagePath: before.imagePath }) : before;
-    const updated = await tokens.update(before.tokenId, asked);
-    if (updated) return kept(updated);
-    // The user deleted the token in Atlas: a new one takes its place.
+export async function ensureToken(
+  tokens: TokenLibrary,
+  planned: PlannedToken,
+  tied: LibraryToken | undefined,
+  framed: (art: TokenArt) => Promise<ArrayBuffer>,
+  record: TokenRecord,
+  now: LibraryNow | null,
+  tag: string | null = null,
+): Promise<LibraryToken> {
+  const work = classifyPlannedToken(tokens, planned, tied, now, tag);
+  if (work.kind === 'unchanged') return work.token;
+  if (work.kind === 'mark-tagged') {
+    record.keep(work.token);
+    return work.token;
   }
-  await record.pending({ of: planned.of, made: planned.made }, planned.collectionId);
-  const created = await tokens.create({
-    collectionId: planned.collectionId,
-    name: planned.name,
-    image: await picture(planned.art),
-    ...(planned.statblockPath !== null ? { statblockPath: planned.statblockPath } : {}),
-    ...(tag !== null ? { tags: [tag] } : {}),
-  });
-  const token: LibraryToken = { of: planned.of, tokenId: created.id, imagePath: created.imagePath, made: planned.made, ...(tag !== null ? { tagged: true } : {}) };
-  record.keep(token);
-  return token;
+  return applyPlannedToken(tokens, work, framed, record, tag);
 }
 
 /**

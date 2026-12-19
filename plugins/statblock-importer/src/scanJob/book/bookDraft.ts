@@ -114,6 +114,8 @@ export interface TokenMade {
   readonly name: string;
   /** The note it is linked to. */
   readonly statblockPath: string | null;
+  /** Ring opening geometry applied when drawing a crop (`ringKey`); absent when drawn without a ring or from non-crop art. */
+  readonly ring?: string;
 }
 
 /** A token a save put into Atlas's library: a statblock's art (`art`, by the statblock's id) or a plain token. */
