@@ -1,7 +1,7 @@
 import React, { memo, useEffect, useRef } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import type { AnyAsset } from '../types';
-import { cellVariants, enterTransition, hiddenCell, moveTransition, shownCell } from './gridMotion';
+import { HOP_TRANSITION, cellVariants, enterTransition, hiddenCell, hoppingCell, moveTransition, shownCell, type CellPlace } from './gridMotion';
 import { bookCellStyle } from './BookCover';
 
 export const CELL_CLASS = 'atlas-asset-grid-cell';
@@ -52,15 +52,29 @@ interface GridCellsProps {
 export const GridCells = memo(function GridCells({
   placed, renderCard, tabbableId, setSize, columns, cardWidth, pitchX, listChanged, shownIds, firstVisibleRow, still,
 }: GridCellsProps): React.JSX.Element {
-  // Where each cell stood as last drawn: a card that stays and moves makes room for those that enter.
-  const drawnAt = useRef(new Map<string, string>());
-  const placeOf = ({ column, y }: PlacedAsset): string => `${column * pitchX},${y}`;
+  // Where each cell stood as last drawn: a card that glides along its row makes room for those that enter, who wait for
+  // it; a card that changes row fades where it stands, below them, so they need not wait.
+  const drawnAt = useRef(new Map<string, CellPlace>());
+  // Cards changing row, from where to where, until they are there: kept across renders, so one made meanwhile (a
+  // provider's progress) neither restarts nor cuts short the fade.
+  const hops = useRef(new Map<string, { from: CellPlace; to: CellPlace }>());
+  const placeOf = ({ column, y, row }: PlacedAsset): CellPlace => ({ x: column * pitchX, y, row });
+  const samePlace = (a: CellPlace, b: CellPlace): boolean => a.x === b.x && a.y === b.y;
   const makingRoom = listChanged && placed.some((cell) => {
     const was = drawnAt.current.get(cellKeyOf(cell.asset));
-    return was !== undefined && was !== placeOf(cell);
+    return was !== undefined && was.row === cell.row && !samePlace(was, placeOf(cell));
   });
+  for (const cell of placed) {
+    const key = cellKeyOf(cell.asset);
+    const was = drawnAt.current.get(key);
+    const place = placeOf(cell);
+    if (listChanged && !still && was !== undefined && was.row !== place.row) hops.current.set(key, { from: was, to: place });
+    const hop = hops.current.get(key);
+    if (hop && !samePlace(hop.to, place)) hops.current.delete(key);
+  }
   useEffect(() => {
     drawnAt.current = new Map(placed.map((cell) => [cellKeyOf(cell.asset), placeOf(cell)]));
+    for (const key of hops.current.keys()) if (!drawnAt.current.has(key)) hops.current.delete(key);
   });
   return (
     // Without `presenceAffectsLayout` a render tells only the cards that leave, not the subtree of every card.
@@ -70,16 +84,18 @@ export const GridCells = memo(function GridCells({
         const x = column * pitchX;
         const cell = cellKeyOf(asset);
         const entering = listChanged && !shownIds.current.has(cell);
+        const hop = entering ? undefined : hops.current.get(cell);
         return (
           <motion.div
             key={cell}
             className={CELL_CLASS}
             style={asset.type === 'books' ? { width: cardWidth, ...bookCellStyle(asset) } : { width: cardWidth }}
             initial={entering ? hiddenCell(x, y, still) : false}
-            animate={shownCell(x, y)}
+            animate={hop ? hoppingCell(hop.from, hop.to) : shownCell(x, y)}
             variants={cellVariants(x, y, still)}
             exit="exit"
-            transition={entering ? enterTransition(row - firstVisibleRow + column, still, makingRoom) : moveTransition(listChanged, still)}
+            transition={entering ? enterTransition(row - firstVisibleRow + column, still, makingRoom) : hop ? HOP_TRANSITION : moveTransition(listChanged, still)}
+            onAnimationComplete={() => hops.current.delete(cell)}
           >
             {renderCard(asset, slot)}
           </motion.div>

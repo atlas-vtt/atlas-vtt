@@ -1,12 +1,12 @@
 import React, { startTransition, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { useReducedMotion } from 'framer-motion';
 import type { AnyAsset, SelectionEvent } from '../types';
 import { cardMinWidth, useGridMetrics } from './useGridMetrics';
 import { CELL_CLASS, GridCells, cellKeyOf, type CardSlot, type PlacedAsset } from './GridCells';
 import { cardMask, measureCard, restingCellHeight, sameCardLayout, unmountedRegions, type CardLayout } from './gridSkeleton';
 import { useGridKeyboard } from '../hooks/useGridKeyboard';
 import type { GridReveal } from '../hooks/useRevealMoved';
+import { usePrefersReducedMotion } from '../../primitives/dialogMotion';
 
 /** Name row, paddings and inner gap below the square artwork, until a card has been measured. */
 const CARD_EXTRA_HEIGHT = 44;
@@ -81,7 +81,8 @@ export function VirtualAssetGrid({
   assets, scrollElement, renderCard, onBackgroundClick, label, onSelect, appear = false, reveal,
 }: VirtualAssetGridProps): React.JSX.Element {
   const containerRef = useRef<HTMLDivElement>(null);
-  const still = useReducedMotion() === true;
+  // Followed while the grid stays mounted: framer-motion's `useReducedMotion` reads the setting once.
+  const still = usePrefersReducedMotion();
   const assetType = assets[0]?.type;
   const { columns, gap, cardWidth } = useGridMetrics(containerRef, cardMinWidth(assetType));
   const shelf = assets[0]?.type === 'books' ? assets[0].shelf : null;
@@ -117,16 +118,21 @@ export function VirtualAssetGrid({
 
   const rows = virtualizer.getVirtualItems();
   const scrollMargin = virtualizer.options.scrollMargin;
-  // The rows mounted: those in reach as of the last render React finished; the placeholders stand in the others.
-  const firstRow = useDeferredValue(rows[0]?.index ?? null);
-  const lastRow = useDeferredValue(rows[rows.length - 1]?.index ?? null);
-
   const listKey = useMemo(() => assets.map((asset) => asset.id).join('\n'), [assets]);
   const settledListKey = useRef<string | null>(appear ? null : listKey);
   const shownIds = useRef<ReadonlySet<string>>(new Set());
   // A book grid's rows take a new height as its tallest cover changes; they glide there while the covers grow.
   const shownShelf = useRef(extra.shelf);
   const listChanged = settledListKey.current !== listKey || shownShelf.current !== extra.shelf;
+  // The rows mounted: those in reach as of the last render React finished; the placeholders stand in the others. A
+  // changed list mounts the rows it reaches at once: cards move into them in this very render, and a row left to the
+  // deferred render would have them leave and come back, with placeholders where they go meanwhile.
+  const reachFirst = rows[0]?.index ?? null;
+  const reachLast = rows[rows.length - 1]?.index ?? null;
+  const deferredFirst = useDeferredValue(reachFirst);
+  const deferredLast = useDeferredValue(reachLast);
+  const firstRow = listChanged ? reachFirst : deferredFirst;
+  const lastRow = listChanged ? reachLast : deferredLast;
   const firstVisibleRow = rowPitch > 0 ? Math.floor(((virtualizer.scrollOffset ?? 0) - scrollMargin) / rowPitch) : 0;
 
   const visibleAssets = useMemo((): PlacedAsset[] => {
