@@ -17,8 +17,7 @@ import { TickerRelay } from '../pixi/tickerRelay';
 import { showNotice } from '../ui/notice';
 import { hasLevels, levelById, resolveLevel, viewedLevelId } from '../levels/sceneLevels';
 import { levelLabel } from '../react/components/levels/levelEditing';
-import { showsPresentedLevel } from './presentedLevel';
-import { MapController } from '../MapController';
+import { presentedLevelSource, showsPresentedLevel } from './presentedLevel';
 import { presentedTabIn, standingOf, trackPresentedScene, type TrackedSources } from './presentedSceneTracker';
 import { runInBackground } from '../utils/backgroundTask';
 import { isDesktopApp } from '../platform/desktopOnly';
@@ -77,7 +76,7 @@ export async function presentTab(app: App, view: AtlasView, tabId: string, { ope
   const service = PlayerWindowService.getInstance();
   if (service?.isWindowOpen()) {
     service.presentCanvas(source, tabId, tab.filePath, camera);
-    watchPresentedTab(view, service);
+    watchPresentedTab(app, view, service);
   } else {
     // A window still waiting for its scene (restored, but its scene was not open) takes this one
     const waiting = PlayerWindowService.openPlayerView(app);
@@ -192,7 +191,7 @@ async function attachPlayerWindow(app: App, player: LocalPlayerView): Promise<vo
   // Saved for another scene, the camera and the freeze say nothing about this one
   if (!sameScene) player.updateSession({ camera: null, frozen: false });
   service.attachToView(player, source, { tabId: sourceTab.id, filePath: sourceTab.filePath, ...(level ? { levelId: level } : {}) });
-  watchPresentedTab(sourceView, service);
+  watchPresentedTab(app, sourceView, service);
   if (previousTabId && previousTabId !== sourceTab.id) await sourceView.switchToTab(previousTabId);
 }
 
@@ -236,7 +235,7 @@ async function reconnectPresentedScene(app: App, view: AtlasView): Promise<void>
   const service = PlayerWindowService.getInstance();
   if (!tab || !service?.awaitsSource()) return;
   if (playerWindowStore.getState().shownTabId === tab.id) {
-    watchPresentedTab(view, service, true);
+    watchPresentedTab(app, view, service, true);
     return;
   }
   // The scene's tab id was made anew: that tab is the presented one from now on
@@ -245,7 +244,7 @@ async function reconnectPresentedScene(app: App, view: AtlasView): Promise<void>
   if (!source || !scene || presentedTabShown(app, view) !== tab || !service.awaitsSource()) return;
   presentedSceneOf(app).set({ ...scene, tabId: tab.id, filePath: tab.filePath });
   service.presentCanvas(source, tab.id, tab.filePath);
-  watchPresentedTab(view, service);
+  watchPresentedTab(app, view, service);
 }
 
 /** The view's active tab when it is the presented scene's (`presentedTabIn`) and its map is loaded. */
@@ -261,7 +260,7 @@ const sceneOf = (view: AtlasView): TrackedSources => ({ tabs: view.tabMetaStore,
 const viewsReleasingOnClose = new WeakSet<AtlasView>();
 
 /** Follows the tab players are shown in `view`; with `resumeLive`, shows it to them live again once it is drawn. */
-function watchPresentedTab(view: AtlasView, service: PlayerWindowService, resumeLive = false): void {
+function watchPresentedTab(app: App, view: AtlasView, service: PlayerWindowService, resumeLive = false): void {
   stopWatchingPresentedTab?.();
   if (!viewsReleasingOnClose.has(view)) {
     viewsReleasingOnClose.add(view);
@@ -280,12 +279,16 @@ function watchPresentedTab(view: AtlasView, service: PlayerWindowService, resume
     const { shownTabId } = playerWindowStore.getState();
     return shownTabId ? findTab(view, shownTabId) ?? null : null;
   };
+  // A closed presented tab lets go of the view as a closed view does, so a tab of its scene opened anew shows it again
+  const stopWatchingTabs = view.tabMetaStore.subscribe(() => {
+    if (playerWindowStore.getState().shownTabId && !shownTab()) service.releaseSource(view.atlasStore);
+  });
   // Players see the tab shown on its level only: every change of the active tab away from it, and every change of
   // level off theirs, holds their frame at once, before the canvas changes, also where the tab or level shown before
   // was not theirs either; so does a tab that finishes loading on another level. A level whose map is replaced under
   // players keeps them live while the new image loads. A tab that loads keeps what it has. They see it live again as
   // it finishes loading, comes to their level, or its map image loads their level: nothing else shows a held frame.
-  const tracker = trackPresentedScene({ ...sceneOf(view), level: levelOf(view) }, shownTab, ({ now, before, tabChanged, levelChanged, levelLoaded }) => {
+  const tracker = trackPresentedScene({ ...sceneOf(view), level: presentedLevelSource(app, view) }, shownTab, ({ now, before, tabChanged, levelChanged, levelLoaded }) => {
     const moved = now !== before;
     if ((now === 'away' && (moved || tabChanged)) || (now === 'other-level' && (levelChanged || (moved && before !== 'shown')))) service.holdCurrentFrame();
     // A held window whose tab stands `shown` exists only while a resume is pending, so the image's load needs no flag
@@ -301,20 +304,12 @@ function watchPresentedTab(view: AtlasView, service: PlayerWindowService, resume
   stopWatchingPresentedTab = (): void => {
     tracker.stop();
     stopWatchingWindow();
+    stopWatchingTabs();
     stopWatchingPresentedTab = null;
     watchedView = null;
   };
   if (resumeLive) resume();
 }
-
-/** Whether `view` shows players' level of the presented scene, which a level switch changes, and its map image loading that level's background. */
-const levelOf = (view: AtlasView): NonNullable<TrackedSources['level']> => ({
-  shows: () => showsPresentedLevel(view),
-  viewed: () => viewedLevelId(view.atlasStore.getState()),
-  follow: (listener) => MapController.onBackgroundLoaded((mapImage) => {
-    if (mapImage === view.serviceManager.getRendererService().getRenderer()?.getMapImage()) listener();
-  }),
-});
 
 /** Whether the store holds a scene completely: loaded, and its tokens drawn. */
 function showsScene(state: ViewAtlasState): boolean {

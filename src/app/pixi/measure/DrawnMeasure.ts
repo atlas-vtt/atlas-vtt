@@ -196,6 +196,12 @@ export class DrawnMeasure {
     }
   }
 
+  /** Its labels stand as at `zoom` until the returned function puts them back (`MeasureLabel.standFor`). */
+  labelsFor(zoom: number): () => void {
+    const restores = [this.distance, ...this.legs, this.playersLabel].map((label) => label.standFor(zoom));
+    return () => restores.forEach((restore) => restore());
+  }
+
   /** The container of its labels, for what stands with them (the pin). */
   get labelLayer(): Container {
     return this.labels;

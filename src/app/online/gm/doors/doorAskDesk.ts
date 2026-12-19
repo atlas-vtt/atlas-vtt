@@ -3,6 +3,7 @@ import { t } from '../../../i18n';
 import { hasLevels, viewedLevelId } from '../../../levels/sceneLevels';
 import { panToToken } from '../../../pixi/tokenFocus';
 import { showNoticeWithAction } from '../../../ui/notice';
+import { isElement } from '../../../utils/guards';
 import type { ObservedStore } from '../atlasView.ts';
 import type { MapCanvas, MapView } from '../mapView.ts';
 import type { PresentedStore } from '../presentedStore.ts';
@@ -48,8 +49,7 @@ export function showDoorAsk(tab: DoorAskTab, shown: DoorAskShown): () => void {
   const notice = showNoticeWithAction(t('online.doorAsk', { player: shown.who }), t('online.doorAskShow'), reveal, 0);
   // The whole notice brings the GM to the door; Obsidian closes it on any click.
   notice.containerEl.addEventListener('click', (event) => {
-    const target = event.target as Partial<Element> | null;
-    if (target?.closest?.('a') == null) reveal();
+    if (!isElement(event.target) || event.target.closest('a') == null) reveal();
   });
   return () => {
     remove();

@@ -37,6 +37,8 @@ export interface PaneEditorOptions {
   cardRef: RefObject<HTMLElement | null>;
   /** Sections folded into chips under the card: not drawn, so none of their values is a stop. */
   folded: readonly FoldedBlock[];
+  /** Sections unfolded on this card that are still empty, so they may fold back into their chips. */
+  refold: readonly FoldedBlock[];
   /** Unfolds a section in place (a chip), or folds it again once its values were cleared. */
   setUnfolded: (blockId: string, unfolded: boolean) => void;
   /** Tab past the last value, or Shift+Tab before the first. */
@@ -76,7 +78,7 @@ const VALUE_EDITING: ValueEditing = {
  * whose base is the value the edit started from.
  */
 export function usePaneEditor(options: PaneEditorOptions): PaneEditor {
-  const { app, services, notePath, collectionId, template, record, writable, pendingCommit, cardRef, folded, setUnfolded } = options;
+  const { app, services, notePath, collectionId, template, record, writable, pendingCommit, cardRef, folded, refold, setUnfolded } = options;
   const [editing, setEditing] = useState<EditTarget | null>(null);
   const [conflicts, setConflicts] = useState<ReadonlyMap<FieldKey, FieldConflict>>(new Map());
   // The same set while the same sections are folded, so the card renders again only when that changes.
@@ -204,6 +206,6 @@ export function usePaneEditor(options: PaneEditorOptions): PaneEditor {
     setUnfolded,
   }), [app, notePath, collectionId, spots, sheet, editing, writable, record, conflicts, read, readFresh, stop, write, setConflict, pendingCommit, folded, foldedSet, setUnfolded]);
 
-  const chrome = useMemo(() => paneChrome(spots, editing, writable, controller.start), [spots, editing, writable, controller.start]);
+  const chrome = useMemo(() => paneChrome(spots, editing, writable, controller.start, refold), [spots, editing, writable, controller.start, refold]);
   return { controller, chrome, valueEditing: VALUE_EDITING };
 }

@@ -77,6 +77,8 @@ function RandomTablesPanel(): React.ReactElement {
   const [importCollection, setImportCollection] = useState<string | null>(null);
   const viewedCollection = useRef(collectionId);
   viewedCollection.current = collectionId;
+  const selectedRef = useRef(state.selected);
+  selectedRef.current = state.selected;
   /** A table just written from a paste, rolled once it has been read. */
   const [pendingRoll, setPendingRoll] = useState<string | null>(null);
 
@@ -88,7 +90,10 @@ function RandomTablesPanel(): React.ReactElement {
   useHeaderCompaction(rollbarRef);
   const startResize = usePanelResize(panelRef, { min: MIN_SIZE, margin: MARGIN, onResizeEnd: (size) => update({ size }) });
 
-  const library = useRandomTables(app, collectionId);
+  const library = useRandomTables(app, collectionId, (movedIds) => {
+    const next = selectedRef.current ? movedIds.get(selectedRef.current) : undefined;
+    if (next) update({ selected: next });
+  });
   const ready = useFirstLoad(library.loaded);
   const history = useLootHistory(app, collectionId);
   const disabledViews = useMemo(() => new Set(state.disabledViews), [state.disabledViews]);

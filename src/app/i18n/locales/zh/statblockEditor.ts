@@ -106,6 +106,7 @@ export const statblockEditor: Translation = {
   'statblockEditor.fm.unsafe': 'Atlas 无法安全地修改这些属性。',
   'statblockEditor.fm.yaml': '笔记的属性有 YAML 错误。',
   'statblockEditor.fm.yamlLine': '笔记的属性在第 {line} 行有 YAML 错误。',
+  'statblockEditor.foldNamed': '收起 {name}',
   'statblockEditor.folderDefault': '新笔记的默认位置',
   'statblockEditor.folders': '文件夹',
   'statblockEditor.fromField': '来自 {name}',

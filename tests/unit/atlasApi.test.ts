@@ -8,7 +8,7 @@ afterEach(() => {
 });
 
 it('adds what another plugin hands in until it takes it back, and ignores what is not one', () => {
-  const api = createAtlasApi('1.0.0');
+  const api = createAtlasApi({ workspace: { on: () => ({}), offref: () => undefined } } as never, '1.0.0');
   const remove = api.tokens.addOverlay({ image: 'data:image/png;base64,AA', span: 1.3 });
   expect(tokenOverlays.list()).toEqual([{ image: 'data:image/png;base64,AA', span: 1.3 }]);
   remove();

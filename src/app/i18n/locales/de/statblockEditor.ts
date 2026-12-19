@@ -106,6 +106,7 @@ export const statblockEditor: Translation = {
   'statblockEditor.fm.unsafe': 'Atlas kann diese Eigenschaften nicht sicher ändern.',
   'statblockEditor.fm.yaml': 'Die Eigenschaften der Notiz enthalten einen YAML-Fehler.',
   'statblockEditor.fm.yamlLine': 'Die Eigenschaften der Notiz enthalten in Zeile {line} einen YAML-Fehler.',
+  'statblockEditor.foldNamed': '{name} einklappen',
   'statblockEditor.folderDefault': 'Standardort für neue Notizen',
   'statblockEditor.folders': 'Ordner',
   'statblockEditor.fromField': 'Aus {name}',

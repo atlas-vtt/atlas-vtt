@@ -4,9 +4,6 @@ import { copiedPixel } from '../lighting/engine/__tests__/gpuTestUtils';
 import { resetContext } from '../lighting/__tests__/rendererHarness';
 import { PixiAppManager } from '../PixiAppManager';
 
-const told = vi.hoisted(() => vi.fn());
-vi.mock('../noGraphicsNotice', () => ({ showNoGraphicsNotice: told }));
-
 type GetContext = (this: HTMLCanvasElement, type: string, ...rest: unknown[]) => RenderingContext | null;
 
 /** Real PIXI inits in a session where WebGL worked at first, which PIXI remembers, and then stops. */
@@ -79,12 +76,13 @@ describe('PixiAppManager.init with real renderers', () => {
     expect(copiedPixel(manager.getCanvasElement(), 160, 120)).toEqual([0x33, 0x66, 0xcc]);
   });
 
-  it('refuses to start without WebGL, tells the user and leaves no renderer behind', async () => {
+  it('refuses to start without WebGL, shows the view why with a link to help and leaves no renderer behind', async () => {
     refuseWebGL(() => true);
 
     await expect(manager.init(container)).rejects.toThrow();
 
-    expect(told).toHaveBeenCalledOnce();
+    expect(container.querySelector('.atlas-no-graphics a')?.getAttribute('href')).toBe('https://atlas-vtt.dev/docs/reference/graphics');
+    expect(container.querySelector('canvas')).toBeNull();
     // No renderer was left behind half started: PIXI's system ticker has the listeners it had, or the one of the renderer whose start threw.
     expect(Ticker.system.count - systemListeners).toBeLessThanOrEqual(1);
   });

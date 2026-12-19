@@ -60,6 +60,7 @@ export const am: Translation = {
   'am.menu.newSubfolder': 'Создать подпапку…',
   'am.menu.unlinkStatblock': 'Отвязать статблок',
   'am.deleteFailed': 'Не удалось удалить «{name}»: {error}',
+  'am.deleteManyFailed': { one: 'Не удалось удалить {count} элемент: {error}', few: 'Не удалось удалить {count} элемента: {error}', many: 'Не удалось удалить {count} элементов: {error}', other: 'Не удалось удалить {count} элемента: {error}' },
   'am.spawnedPartial': 'Размещено {count} из {expected} токенов из «{name}» (у некоторых нет изображений)',
   'am.spawned': { one: 'Размещён {count} токен из «{name}»', few: 'Размещено {count} токена из «{name}»', many: 'Размещено {count} токенов из «{name}»', other: 'Размещено {count} токена из «{name}»' },
   'am.hideSidebar': 'Скрыть боковую панель',

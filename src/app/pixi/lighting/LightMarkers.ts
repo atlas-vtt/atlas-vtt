@@ -159,7 +159,7 @@ export class LightMarkers {
     this.sync();
   }
 
-  /** The lights selected with the lighting tool. The light whose popover is open counts as selected too. */
+  /** The selected lights, with any tool. The light whose popover is open counts as selected too. */
   setSelected(lightIds: readonly string[]): void {
     this.selected = new Set(lightIds);
     this.sync();

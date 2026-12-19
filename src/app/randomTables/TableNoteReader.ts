@@ -6,7 +6,7 @@ import { nameLink, tableRowItem, type LinkedItemNote } from './linkedItems';
 import { tablesOfNote } from './noteTables';
 import type { LinkedTable, TableResolver } from './resultCells';
 import { findNoteTables, linkedTable, splitLink, tableSourceId, type NoteState, type TableStatus } from './tableLookup';
-import type { RandomTable } from './tableModel';
+import type { NoteTables, RandomTable } from './tableModel';
 
 /** A table the collection names, as its note holds it now. */
 export interface CollectionTable {
@@ -96,6 +96,12 @@ export class TableNoteReader {
     resolve: async (link, fromPath) => this.resolveLink(link, fromPath),
   };
 
+  /** The tables last read from `path`, or null while unread, missing or too large. */
+  noteTables(path: string): NoteTables | null {
+    const state = this.notes.get(path);
+    return state?.kind === 'read' ? state.tables : null;
+  }
+
   private noteChanged(path: string): void {
     if (this.baseViews.follows(path)) this.baseViews.reload(path);
     if (!this.notes.has(path)) return;
@@ -178,8 +184,9 @@ export class TableNoteReader {
     const table = state.kind === 'read' ? linkedTable(state.tables, parts.heading) : null;
     if (!table) return null;
     // A table the collection rolls as Items gives the item of the row that comes up; a generator rolls whole.
-    const listed = this.sources.find((source) => source.path === file.path && source.kind !== 'text'
-      && findNoteTables([source], state)[0]?.table === table);
+    const noteSources = this.sources.filter((source) => source.path === file.path);
+    const matched = findNoteTables(noteSources, state);
+    const listed = noteSources.find((source, i) => source.kind !== 'text' && matched[i]?.table === table);
     return {
       kind: 'table',
       key: tableSourceId({ path: file.path, index: table.index }),

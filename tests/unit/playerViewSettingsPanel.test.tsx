@@ -37,16 +37,9 @@ it('updates every supported setting and follows settings changed elsewhere', () 
   expect(screen.getByText('Note previews are not shared with the player window.')).toBeTruthy();
 });
 
-it('offers the cursor switch only while online play is switched on, in a section of its own', () => {
+it('offers the cursor switch in a section of its own for online play', () => {
   context.settings = new SettingsService({} as never);
   const settings = context.settings as SettingsService;
-  const { unmount } = render(<PlayerViewSettingsPanel />);
-  expect(screen.queryByRole('switch', { name: 'Show everyone\'s cursors' })).toBeNull();
-  expect(screen.getByRole('heading', { name: 'Player window and online' })).toBeTruthy();
-  expect(screen.getByRole('heading', { name: 'Player window' })).toBeTruthy();
-  expect(screen.queryByRole('heading', { name: 'Online play' })).toBeNull();
-  unmount();
-  settings.set('experimental', { onlinePlay: true });
   render(<PlayerViewSettingsPanel />);
   expect(screen.getByRole('heading', { name: 'Online play' })).toBeTruthy();
   const toggle = screen.getByRole('switch', { name: 'Show everyone\'s cursors' });
@@ -55,13 +48,9 @@ it('offers the cursor switch only while online play is switched on, in a section
   expect(settings.get('localPlayerView').showCursors).toBe(true);
 });
 
-it('offers Players may draw only while online play is switched on, off until the GM switches it on, and says what it does', () => {
+it('offers Players may draw off until the GM switches it on, and says what it does', () => {
   context.settings = new SettingsService({} as never);
   const settings = context.settings as SettingsService;
-  const { unmount } = render(<PlayerViewSettingsPanel />);
-  expect(screen.queryByRole('switch', { name: 'Players may draw' })).toBeNull();
-  unmount();
-  settings.set('experimental', { onlinePlay: true });
   render(<PlayerViewSettingsPanel />);
   const toggle = screen.getByRole('switch', { name: 'Players may draw' });
   expect(toggle.getAttribute('aria-checked')).toBe('false');
@@ -139,10 +128,6 @@ it('mirrors the players\' initiative list for the far side of the table, as a co
 it('offers Players move only on their turn among online play\'s settings, off until the GM switches it on', () => {
   context.settings = new SettingsService({} as never);
   const settings = context.settings as SettingsService;
-  const { unmount } = render(<PlayerViewSettingsPanel />);
-  expect(screen.queryByRole('switch', { name: 'Players move only on their turn' })).toBeNull();
-  unmount();
-  settings.set('experimental', { onlinePlay: true });
   render(<PlayerViewSettingsPanel />);
   const toggle = screen.getByRole('switch', { name: 'Players move only on their turn' });
   expect(toggle.getAttribute('aria-checked')).toBe('false');

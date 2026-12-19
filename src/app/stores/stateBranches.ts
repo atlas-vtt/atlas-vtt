@@ -20,7 +20,8 @@ import { readExploredMask } from '../lighting/exploredMaskCodec';
 import { levelsForFile, readExploredMasks, readSceneLevels } from '../levels/levelFile';
 import { levelAlignmentsOf, withoutAlignments } from '../levels/levelAlignment';
 import { firstLevelId, viewedLevelId } from '../levels/sceneLevels';
-import { withoutCollectionWidgets } from '../utils/collectionWidgets';
+import { withoutCollectionWidgets, type SceneWidgets, type WidgetRecord, type WidgetValues } from '../utils/collectionWidgets';
+import type { WidgetSettings } from '../types/widgetTypes';
 import { isRecord } from '../utils/guards';
 import type { UndoDepths } from './history';
 
@@ -63,10 +64,31 @@ const levelsOfFile = (saved: SavedState, current: ViewAtlasState): ViewAtlasStat
   readSceneLevels(saved.levels, saved.background ?? current.background)
 );
 
-// Collection-wide widgets are saved in the collection settings, not in the scene
-const sceneWidgets = (state: ViewAtlasState): ReturnType<typeof withoutCollectionWidgets> => (
-  withoutCollectionWidgets({ widgets: state.widgetSettings.widgets, widgetValues: state.widgetValues })
-);
+const sceneWidgetsOf = new WeakMap<WidgetRecord, { widgetValues: WidgetValues; scene: SceneWidgets }>();
+const settingsForFile = new WeakMap<WidgetSettings, { widgets: WidgetRecord; saved: WidgetSettings }>();
+
+// Collection-wide widgets are saved in the collection settings, not in the scene. Both forms below
+// stay the same objects for as long as the state's do: a save whose branches are all the ones it
+// saved last is skipped (`persistedSliceChanged`), and a new copy on every call rewrote the file
+// on every change of the store, a selection too.
+const sceneWidgets = (state: ViewAtlasState): SceneWidgets => {
+  const { widgets } = state.widgetSettings;
+  const known = sceneWidgetsOf.get(widgets);
+  if (known?.widgetValues === state.widgetValues) return known.scene;
+  const scene = withoutCollectionWidgets({ widgets, widgetValues: state.widgetValues });
+  sceneWidgetsOf.set(widgets, { widgetValues: state.widgetValues, scene });
+  return scene;
+};
+
+const widgetSettingsForFile = (state: ViewAtlasState): WidgetSettings => {
+  const { widgets } = sceneWidgets(state);
+  if (widgets === state.widgetSettings.widgets) return state.widgetSettings;
+  const known = settingsForFile.get(state.widgetSettings);
+  if (known?.widgets === widgets) return known.saved;
+  const saved = { ...state.widgetSettings, widgets };
+  settingsForFile.set(state.widgetSettings, { widgets, saved });
+  return saved;
+};
 
 /**
  * Every branch of the state. A scene file holds its saved branches in the order they are declared
@@ -110,7 +132,7 @@ const STATE_BRANCHES = {
   camera: { file: AS_IS, initial: () => ({ x: 0, y: 0, scale: 1 }), perScene: true },
   widgetValues: { file: { write: (state) => sceneWidgets(state).widgetValues }, undo: 1, initial: () => ({}), perScene: true },
   widgetSettings: {
-    file: { write: (state) => ({ ...state.widgetSettings, widgets: sceneWidgets(state).widgets }) },
+    file: { write: widgetSettingsForFile },
     initial: () => ({ widgets: {}, globalVisible: true, position: 'top', scale: 1 }),
     perScene: true,
   },

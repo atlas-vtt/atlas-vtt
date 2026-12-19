@@ -1,15 +1,28 @@
 import type { Translations } from '.';
-import { de } from './locales/de';
+import type { Translation } from './types';
 import { en } from './locales/en';
-import { es } from './locales/es';
-import { fr } from './locales/fr';
-import { it } from './locales/it';
-import { pt } from './locales/pt';
-import { ru } from './locales/ru';
-import { zh } from './locales/zh';
+
+// Non-English locales are loaded via Vite's eager glob so root `tsconfig.json` excludes their
+// 924 files while Vite bundles and packs every language identically (`tsconfig.i18n.json` checks them).
+const OTHER_LOCALES = import.meta.glob<Record<string, Translation>>(
+  ['./locales/*/index.ts', '!./locales/en/index.ts'],
+  { eager: true },
+);
+
+function collectTranslations(): Translations {
+  const entries: [string, Translation][] = [['en', en]];
+  for (const [modulePath, exported] of Object.entries(OTHER_LOCALES)) {
+    const code = /^\.\/locales\/([^/]+)\/index\.ts$/.exec(modulePath)?.[1];
+    const table = code ? exported[code] : undefined;
+    if (!code || !table) throw new Error(`Locale module ${modulePath} must export a table named "${code ?? ''}"`);
+    entries.push([code, table]);
+  }
+  entries.sort(([left], [right]) => left.localeCompare(right));
+  return Object.fromEntries(entries);
+}
 
 /**
  * Languages Atlas speaks, keyed by Obsidian's language codes; a new language is registered here. A regional
  * code without its own entry takes its base language (`pt-BR` and `pt` both read `pt`, written in Brazilian Portuguese).
  */
-export const TRANSLATIONS: Translations = { de, en, es, fr, it, pt, ru, zh };
+export const TRANSLATIONS: Translations = collectTranslations();

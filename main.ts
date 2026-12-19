@@ -49,6 +49,7 @@ import { changelogSettingsSection } from './src/app/settings/changelogSettingsSe
 import { hotkeySettingsSection, onboardingSettingsSection } from './src/app/settings/hotkeySettingsSection';
 import { navigationSettingsSection } from './src/app/settings/navigationSettingsSection';
 import { diceSettingsSection } from './src/app/settings/diceSettingsSection';
+import { EXPERIMENTAL_SWITCHES } from './src/app/experimental/experimentalFeatures';
 import { experimentalSettingsSection } from './src/app/settings/experimentalSettingsSection';
 import { mapsSettingsSection } from './src/app/settings/mapsSettingsSection';
 import { mapImageCacheSettingsSection } from './src/app/settings/mapImageCacheSettingsSection';
@@ -158,7 +159,7 @@ export default class AtlasVTTPlugin extends Plugin {
     return presentedSceneOf(this.app);
   }
 
-  /** The online table's log for other plugins (post, roll, prompt for rolls, hear entries); null while online play is switched off. */
+  /** The online table's log for other plugins (post, roll, prompt for rolls, hear entries); null where online play does not run. */
   get tableChat(): TableChat | null {
     return this.onlinePlay?.chat() ?? null;
   }
@@ -192,7 +193,7 @@ export default class AtlasVTTPlugin extends Plugin {
     // A tablet's keyboard rises over the window: what is placed and typed into stays in the part still seen.
     registerKeyboardViewport(this);
     // Before notes render at startup: the dice in their text roll with Atlas.
-    registerNoteDiceRolling(this);
+    const noteRolls = registerNoteDiceRolling(this);
     // Record errors from the very start so startup problems can be reported too.
     const errorLog = new AtlasErrorLog();
     this.register(errorLog.attach());
@@ -267,9 +268,9 @@ export default class AtlasVTTPlugin extends Plugin {
       throw error;
     }
     // Before the first await, so notes restored at startup draw their statblock fence.
-    registerStatblockFence(this, (path) => { editInStatblockPane(this.app, path, { collectionId: null, from: 'note' }); });
+    registerStatblockFence(this, { onEdit: (path) => { editInStatblockPane(this.app, path, { collectionId: null, from: 'note' }); }, rolls: noteRolls });
     // A native statblock note is frontmatter alone: its link preview shows its card.
-    registerStatblockLinkPreview(this);
+    registerStatblockLinkPreview(this, noteRolls);
     // Statblock edits reach their notes before a window closes or Obsidian quits.
     registerNoteWriterFlush(this);
     // A template's note moves and goes with its template file.
@@ -302,7 +303,7 @@ export default class AtlasVTTPlugin extends Plugin {
     this.imageDisplayService = new ImageDisplayService(this.app);
 
     const account = registerAtlasAccount(this);
-    const onlinePlay = registerOnlinePlay(this, this.settingsService, account);
+    const onlinePlay = registerOnlinePlay(this, account);
     this.onlinePlay = onlinePlay;
     this.addSettingTab(new AtlasSettingTab(this.app, this, () => [
       navigationSettingsSection(this.settingsService, FingerSettings.forApp(this.app), zoomButtonsRow(this.app)),
@@ -316,7 +317,7 @@ export default class AtlasVTTPlugin extends Plugin {
       changelogSettingsSection(this.settingsService, changelogService, this.manifest.version, updateWatch),
       accountSettingsSection(account),
       ...onlinePlay.settingsSections(),
-      experimentalSettingsSection(this.settingsService),
+      ...(EXPERIMENTAL_SWITCHES.length > 0 ? [experimentalSettingsSection(this.settingsService)] : []),
       supportSettingsSection(issueReporter),
     ]));
     this.registerEditorSuggest(new HeaderAutocompleteSuggest(this.app));

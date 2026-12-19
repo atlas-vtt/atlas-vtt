@@ -4,6 +4,7 @@ import { produce } from 'immer';
 import { Texture } from 'pixi.js';
 import { createViewAtlasStore, type ViewAtlasStore } from '../../src/app/storeFactory';
 import { InteractionController } from '../../src/app/pixi/token-renderer/InteractionController';
+import { TokenPile } from '../../src/app/pixi/token-renderer/TokenPile';
 import { SpriteFactory } from '../../src/app/pixi/token-renderer/SpriteFactory';
 import { collectMapObjects } from '../../src/app/clipboard/mapObjectContent';
 import { getHistoryStore } from '../../src/app/stores/history';
@@ -167,22 +168,36 @@ describe('dragging a token onto another', () => {
     document.body.replaceChildren();
   });
 
-  function drag(store: ViewAtlasStore, tokenId: string, to: { x: number; y: number }): void {
+  interface DragRig {
+    controller: InteractionController;
+    handlers: Map<string, (event: unknown) => void>;
+    canvas: HTMLCanvasElement;
+    lifted: string[][];
+  }
+
+  function rigFor(store: ViewAtlasStore): DragRig {
     const handlers = new Map<string, (event: unknown) => void>();
+    const canvas = document.body.createEl('canvas');
     const viewport = {
       on: (name: string, handler: (event: unknown) => void) => handlers.set(name, handler),
       off: (name: string) => handlers.delete(name),
       toWorld: (point: { x: number; y: number }) => point,
       plugins: { pause: vi.fn(), resume: vi.fn() },
-      options: { events: { domElement: document.body.createEl('canvas') } },
+      options: { events: { domElement: canvas } },
     };
     const gridSystem = { snapTokenCenter: (x: number, y: number) => ({ x, y }) };
     const controller = new InteractionController(viewport as never, store, gridSystem as never, {} as never, createInMemoryApp().app, false);
+    const lifted: string[][] = [];
+    controller.setTokensLiftedCallback((ids) => lifted.push([...ids]));
     controller.setTokenSpriteProvider((id) => {
       const entry = store.getState().objects.tokens[id];
       return entry ? { position: { x: entry.x, y: entry.y, set: vi.fn() }, getChildByLabel: () => null } as never : null;
     });
+    return { controller, handlers, canvas, lifted };
+  }
 
+  function drag(store: ViewAtlasStore, tokenId: string, to: { x: number; y: number }): void {
+    const { controller, handlers } = rigFor(store);
     const from = store.getState().objects.tokens[tokenId]!;
     controller.handleViewportTokenPointerDown(tokenId, { button: 0, shiftKey: false, altKey: false, global: { x: from.x, y: from.y }, stopPropagation: vi.fn() } as never);
     handlers.get('pointermove')?.({ global: to });
@@ -194,6 +209,46 @@ describe('dragging a token onto another', () => {
     drag(store, 'mover', SQUARE);
     expect(store.getState().objects.tokens.mover).toMatchObject(SQUARE);
     expect(stack(store.getState().objects.tokens)).toEqual(['resident', 'mover']);
+  });
+
+  it('lifts on pointerdown and keeps the dragged token lifted until drop commits its layer', () => {
+    const store = createStore(token('mover', ELSEWHERE, 1), token('resident', SQUARE, 5));
+    const { controller, handlers, lifted } = rigFor(store);
+    controller.handleViewportTokenPointerDown('mover', { button: 0, shiftKey: false, altKey: false, global: ELSEWHERE, stopPropagation: vi.fn() } as never);
+    expect(lifted).toEqual([['mover']]);
+
+    handlers.get('pointermove')?.({ global: SQUARE });
+    expect(lifted.at(-1)).toEqual(['mover']);
+
+    handlers.get('pointerup')?.({ global: SQUARE });
+    expect(lifted.at(-1)).toEqual([]);
+    expect(stack(store.getState().objects.tokens)).toEqual(['resident', 'mover']);
+  });
+
+  it('raises a clicked token to the top without adding an undo step', () => {
+    const store = createStore(token('lower', SQUARE, 1), token('upper', SQUARE, 5));
+    const { controller, handlers, lifted } = rigFor(store);
+    controller.handleViewportTokenPointerDown('lower', { button: 0, shiftKey: false, altKey: false, global: SQUARE, stopPropagation: vi.fn() } as never);
+    expect(lifted).toEqual([['lower']]);
+
+    handlers.get('pointerup')?.({ global: SQUARE });
+    expect(stack(store.getState().objects.tokens)).toEqual(['upper', 'lower']);
+    expect(getHistoryStore(store)!.getState().pastStates).toHaveLength(0);
+    expect(lifted.at(-1)).toEqual([]);
+  });
+
+  it('drops the lift and leaves layer unchanged when a touch drag is cancelled', () => {
+    const store = createStore(token('mover', ELSEWHERE, 1), token('resident', SQUARE, 5));
+    const { controller, handlers, canvas, lifted } = rigFor(store);
+    controller.handleViewportTokenPointerDown('mover', { button: 0, shiftKey: false, altKey: false, global: ELSEWHERE, stopPropagation: vi.fn() } as never);
+    handlers.get('pointermove')?.({ global: SQUARE });
+    expect(lifted.at(-1)).toEqual(['mover']);
+
+    const cancel = Object.assign(new Event('pointercancel'), { pointerType: 'touch' });
+    canvas.dispatchEvent(cancel);
+
+    expect(store.getState().objects.tokens.mover?.layer).toBe(1);
+    expect(lifted.at(-1)).toEqual([]);
   });
 
   it('puts the token dropped last on top, whichever was added last', () => {
@@ -209,6 +264,19 @@ describe('dragging a token onto another', () => {
     expect(getHistoryStore(store)!.getState().pastStates).toHaveLength(1);
     getHistoryStore(store)!.getState().undo();
     expect(store.getState().objects.tokens).toEqual(record(token('mover', ELSEWHERE), token('resident', SQUARE)));
+  });
+});
+
+describe('TokenPile', () => {
+  it('lifts pressed tokens above all others while preserving their relative order', () => {
+    const pile = new TokenPile();
+    pile.update(record(token('low', SQUARE, 1), token('mid', SQUARE, 2), token('high', SQUARE, 5)));
+    expect(pile.lift(['low', 'mid'])).toBe(true);
+    expect(pile.lift(['low', 'mid'])).toBe(false);
+    expect(pile.placeOf('low')).toBeGreaterThan(pile.placeOf('high'));
+    expect(pile.placeOf('mid')).toBeGreaterThan(pile.placeOf('low'));
+    expect(pile.lift([])).toBe(true);
+    expect(pile.placeOf('high')).toBeGreaterThan(pile.placeOf('mid'));
   });
 });
 

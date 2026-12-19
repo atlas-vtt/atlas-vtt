@@ -44,10 +44,14 @@ export interface StatblockImportOptions {
 export class StatblockTokenImportService {
   constructor(private readonly app: App, private readonly assets = AssetService.getInstance(app)) {}
 
-  /** Every note that defines a statblock, with its import status; `onProgress` counts the notes checked. */
-  async scan(signal?: AbortSignal, onProgress?: (done: number, total: number) => void): Promise<StatblockImportCandidate[]> {
+  /** Every note that defines a statblock, with its import status for `collection`; `onProgress` counts the notes checked. */
+  async scan(signal?: AbortSignal, onProgress?: (done: number, total: number) => void, collection?: string): Promise<StatblockImportCandidate[]> {
     const bestiary = requireResolvedBestiary();
-    const lookup = statblockLookup(await this.assets.getTokenAssets(), bestiary);
+    const [tokens, collections] = await Promise.all([this.assets.getTokenAssets(), this.assets.getCollections()]);
+    const destination = collection !== undefined
+      ? (collections.find((entry) => entry.id.toLowerCase() === collection.toLowerCase()) ?? collections.find((entry) => entry.name === collection))?.id ?? collection
+      : undefined;
+    const lookup = statblockLookup(tokens, bestiary, { ...(destination !== undefined && { collection: destination }), collections });
     const candidates: StatblockImportCandidate[] = [];
     const files = this.app.vault.getMarkdownFiles();
     const pause = workSlices();
@@ -84,8 +88,9 @@ export class StatblockTokenImportService {
     options.signal?.addEventListener('abort', stopConversion, { once: true });
     try {
       const bestiary = requireResolvedBestiary();
-      if (!(await this.assets.getCollections()).some(c => c.id === collection)) throw new Error('The destination collection no longer exists. Choose another collection.');
-      const lookup = statblockLookup(await this.assets.getTokenAssets(), bestiary);
+      const collections = await this.assets.getCollections();
+      if (!collections.some(c => c.id === collection)) throw new Error('The destination collection no longer exists. Choose another collection.');
+      const lookup = statblockLookup(await this.assets.getTokenAssets(), bestiary, { collection, collections });
       const planned: PlannedImport[] = [];
       for (const path of new Set(paths.map(path => normalizePath(path)))) {
         planned.push(await this.plan(path, lookup, options.ringByPath?.[path] ?? false, conversion.signal));

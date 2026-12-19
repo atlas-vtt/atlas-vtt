@@ -20,7 +20,8 @@ updates:
       minor-and-patch:
         update-types: [minor, patch]
         # Its new rules fail the lint until the code follows them: a pull request of its own, not the whole group.
-        exclude-patterns: [eslint-plugin-obsidianmd]
+        # obsidian's new deprecations need a minAppVersion decision, so it gets a pull request of its own.
+        exclude-patterns: [eslint-plugin-obsidianmd, obsidian]
     ignore:
       # TypeScript 7 is the native compiler: typescript-eslint (the lint and
       # Obsidian's directory review) supports TypeScript below 6.1 only.

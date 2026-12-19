@@ -48,7 +48,7 @@ function harness(options: { tokens?: boolean } = {}) {
   const playersSeeInFrame = vi.fn(() => seenInFrame);
   const getPlayerViewLayers = vi.fn((seen: (id: string) => boolean): LayerVisibility[] => [{ layer: part, visible: seen('goblin') }]);
   const measures = measuresPicture(
-    { getPlayerViewLayers, getGmViewLayers: (): LayerVisibility[] => [{ layer: part, visible: true }], effects: { stillFor: () => () => undefined } },
+    { getPlayerViewLayers, getGmViewLayers: (): LayerVisibility[] => [{ layer: part, visible: true }], labelsFor: () => () => undefined, effects: { stillFor: () => () => undefined } },
     () => (options.tokens === false ? undefined : { playersSeeInFrame }),
   );
   return { measures, part, sight, seenInFrame, playersSeeInFrame, getPlayerViewLayers };

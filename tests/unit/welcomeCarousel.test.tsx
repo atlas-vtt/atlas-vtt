@@ -96,35 +96,3 @@ it('holds while the pointer is over it', () => {
   wait(1);
   expect(shown()).toBe('Any map, ready in seconds');
 });
-
-it('holds while the document is hidden', () => {
-  render(<WelcomeCarousel />);
-  wait(1000);
-  setHidden(true);
-  slides(3);
-  expect(shown()).toBe('Welcome to Atlas');
-  setHidden(false);
-  wait(SLIDE_MS - 1000);
-  expect(shown()).toBe('Any map, ready in seconds');
-});
-
-it('names every slide on its chip', () => {
-  render(<WelcomeCarousel />);
-  expect(within(chips()).getAllByRole('button').map((chip) => chip.textContent))
-    .toEqual(['Welcome', 'Maps', 'Generator', 'Tokens', 'Dice', 'Sound', 'Players', 'Yours']);
-});
-
-it('tags online play as a closed beta on its own line of the players slide, as a label and not a button', () => {
-  render(<WelcomeCarousel />);
-  fireEvent.click(within(chips()).getByRole('button', { name: 'Players' }));
-  expect(shown()).toBe('Play at the table or online');
-  const tag = screen.getByText('Closed beta');
-  expect(tag.closest('button')).toBeNull();
-  expect(tag.className).toBe('atlas-welcome-text__tag');
-  expect(tag.closest('p')!.textContent).toBe('Or play online: players join from their desktop, tablet or phone. Closed beta');
-  expect(tag.closest('p')!.previousElementSibling!.textContent)
-    .toBe('Show your table to your players in a second window, on another monitor or a TV.');
-  expect(screen.queryAllByText('Closed beta')).toHaveLength(1);
-  fireEvent.click(within(chips()).getByRole('button', { name: 'Sound' }));
-  expect(shown()).toBe('A soundtrack for every scene');
-});

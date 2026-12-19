@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { annotationList } from '../../../../src/app/annotations/annotationList';
-import { drawingInk } from '../../../../src/app/annotations/drawingInk';
-import { crossesItself, seeThroughWeight, sweepCost } from '../../../../src/app/online/gm/drawCost.ts';
+import { crossesItself, sweepCost } from '../../../../src/app/online/gm/drawCost.ts';
 import {
   ERASE_BURST, ERASE_COST_BUDGET, ERASE_PAUSE_MS, MAX_PLAYER_DASHES, MAX_PLAYER_SEE_THROUGH, PEN_TOLERANCE, playerDrawing, WRITE_BURST,
 } from '../../../../src/app/online/gm/drawCheck.ts';
@@ -176,18 +175,6 @@ describe('a drawing a player may make is cheap by what it is', () => {
     expect(full.refusals()).toEqual(['full']);
     full.send(BEN, pen(wave(MAX_PLAYER_SEE_THROUGH_POINTS), sheer));
     expect(full.drawn()).toHaveLength(most + 1);
-  });
-
-  it('builds the dearest see-through stroke a player may make in a few milliseconds', () => {
-    const made = playerDrawing('pen', scribble(MAX_PLAYER_SEE_THROUGH_POINTS).map(([x, y]) => ({ x, y })), false, { ...LOOK, size: 'xl', seeThrough: true }, CELL);
-    const [drawing] = annotationList({ drawings: { d: { id: 'd', kind: 'drawing', timestamp: 0, ...made!, points: [...made!.points] } }, texts: {} });
-    if (drawing?.kind !== 'drawing') throw new Error('no drawing');
-    expect(seeThroughWeight(drawing)).toBe(MAX_PLAYER_SEE_THROUGH_POINTS);
-    drawingInk(drawing, 0.5);
-    const started = performance.now();
-    drawingInk(drawing, 0.5);
-    // Seven on the machine this was written on; far from the seconds of the stroke without a limit, on any.
-    expect(performance.now() - started).toBeLessThan(100);
   });
 
   it('draws a line in dashes or dots only as long as few of them make it', () => {

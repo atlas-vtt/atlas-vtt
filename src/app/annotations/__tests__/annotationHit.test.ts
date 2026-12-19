@@ -147,31 +147,6 @@ describe('annotationsAt', () => {
     expect(expected.length).toBeGreaterThan(20);
     expect(expected.length).toBeLessThan(list.length);
   });
-
-  it('reads a handful of 2,000 drawings of 100 points each', () => {
-    const random = seeded(9);
-    const list = scattered(random, 2000, 6000, 100);
-    const points = Array.from({ length: 20_000 }, () => ({ x: random() * 6000, y: random() * 6000 }));
-    let start = performance.now();
-    const index = new AnnotationIndex(list, MEASURE);
-    const built = performance.now() - start;
-    start = performance.now();
-    let found = 0;
-    for (const point of points) found += index.at(point, 4).length;
-    const indexed = (performance.now() - start) / points.length;
-    start = performance.now();
-    let expected = 0;
-    for (const point of points.slice(0, 200)) expected += list.filter((annotation) => hitAnnotation(point, 4, annotation, MEASURE)).length;
-    const plain = (performance.now() - start) / 200;
-    let again = 0;
-    for (const point of points.slice(0, 200)) again += index.at(point, 4).length;
-    expect(again).toBe(expected);
-    // A list with one drawing changed: the others' bounds are known, the tree is built anew.
-    start = performance.now();
-    for (let i = 0; i < 20; i++) new AnnotationIndex([...list.slice(1), drawing({ points: wandering(random, 100, 14) })], MEASURE);
-    const rebuilt = (performance.now() - start) / 20;
-    console.log(`annotationsAt over 2,000 annotations: ${(indexed * 1000).toFixed(2)} µs a point with the index (built in ${built.toFixed(2)} ms, again after a change in ${rebuilt.toFixed(2)} ms), ${(plain * 1000).toFixed(1)} µs without; ${found} hits at ${points.length} points`);
-  });
 });
 
 describe('annotationsIn', () => {

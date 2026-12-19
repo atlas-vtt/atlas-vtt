@@ -68,6 +68,7 @@ vi.mock('../../src/app/services/PlayerWindowService', async () => {
 import { followPresentedScene, openPlayerWindow, restorePlayerWindow, presentTab } from '../../src/app/services/PlayerWindowPresenter';
 import { setPlatformSource } from '../../src/app/i18n';
 import { presentedSceneOf, PRESENTED_SCENE_KEY } from '../../src/app/services/presentedScene';
+import { presentLevelInsteadOf } from '../../src/app/services/presentedLevel';
 
 import { AtlasView } from '../../src/app/atlas-view';
 import { MapController } from '../../src/app/MapController';
@@ -611,6 +612,27 @@ describe('the presented level', () => {
     expect(shownSource().canRender?.()).toBe(true);
   });
 
+  test('shows players the level the DM views live again once the presented level is deleted into it', async () => {
+    const app = deviceApp();
+    const { view, atlasStore } = createFakeView();
+    view.app = app;
+    view.serviceManager.getRendererService().getRenderer().getMapImage = () => null;
+    const store = atlasStore as unknown as ReturnType<typeof createStore<Record<string, unknown>>>;
+    store.setState({ mapPath: 'maps/tower.md', levels, viewedLevel: 'upper', setViewedLevel: (id: string) => store.setState({ viewedLevel: id }) });
+    const tower = view.tabMetaStore.getState().addTab('maps/tower.md', 'Tower');
+    await presentTab(app, view, tower, { levelId: 'upper' });
+    store.setState({ viewedLevel: 'ground' });
+    expect(serviceMock.holdCurrentFrame).toHaveBeenCalled();
+    serviceMock.releaseHeldFrame.mockClear();
+
+    // The upper floor is deleted while the DM views the ground floor, which takes its objects
+    store.setState({ levels: [levels[0]] });
+    presentLevelInsteadOf(view, 'upper', 'ground');
+
+    expect(presentedSceneOf(app).get()?.levelId).toBe('ground');
+    await waitForRelease(atlasStore);
+  });
+
   test('shows players the presented level live again once its map has loaded, after the DM came back to it before it had', async () => {
     const app = deviceApp();
     const { view } = createFakeView();
@@ -779,6 +801,42 @@ describe('a map view reopening the presented scene', () => {
     await vi.waitFor(() => expect(serviceMock.presentCanvas).toHaveBeenCalledWith(frameSourceFor(reopened.atlasStore), 'fresh-tab'));
 
     expect(presentedSceneOf(app).get()).toEqual({ tabId: 'fresh-tab', filePath: TAVERN });
+  });
+
+  test('shows players the presented scene again once its closed tab is opened anew in the same view', async () => {
+    const fake = createFakeView();
+    const tavern = fake.view.tabMetaStore.getState().addTab(TAVERN, 'Tavern');
+    fake.view.tabMetaStore.getState().addTab('maps/dungeon.md', 'Dungeon', false);
+    load(fake, TAVERN);
+    const stop = followPresentedScene(app, fake.view);
+    await presentTab(app, fake.view, tavern);
+    serviceMock.presentCanvas.mockClear();
+
+    // The tab closes and the view moves on to Dungeon: the window lets go of the view
+    fake.view.tabMetaStore.getState().removeTab(tavern);
+    fake.atlasStore.setState({ mapLoaded: false, isMapLoading: true });
+    load(fake, 'maps/dungeon.md');
+    expect(serviceMock.releaseSource).toHaveBeenCalledWith(fake.atlasStore);
+    serviceMock.awaitsSource.mockReturnValue(true);
+
+    const reopened = fake.view.tabMetaStore.getState().addTab(TAVERN, 'Tavern');
+    fake.atlasStore.setState({ mapLoaded: false, isMapLoading: true });
+    load(fake, TAVERN);
+    await vi.waitFor(() => expect(serviceMock.presentCanvas).toHaveBeenCalledWith(frameSourceFor(fake.atlasStore), reopened));
+    expect(presentedSceneOf(app).get()).toEqual({ tabId: reopened, filePath: TAVERN });
+    stop();
+  });
+
+  test('lets go of the view when the presented tab closes behind another', async () => {
+    const fake = createFakeView();
+    const tavern = fake.view.tabMetaStore.getState().addTab(TAVERN, 'Tavern');
+    const dungeon = fake.view.tabMetaStore.getState().addTab('maps/dungeon.md', 'Dungeon', false);
+    await presentTab(app, fake.view, tavern);
+    fake.view.tabMetaStore.getState().setActiveTab(dungeon);
+    expect(serviceMock.releaseSource).not.toHaveBeenCalled();
+
+    fake.view.tabMetaStore.getState().removeTab(tavern);
+    expect(serviceMock.releaseSource).toHaveBeenCalledWith(fake.atlasStore);
   });
 
   test('never shows players another scene the view loads', async () => {

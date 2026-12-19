@@ -13,6 +13,7 @@ vi.mock('../../../../src/app/react/root/AtlasUIContext', async () => ({
 }));
 vi.mock('../../../../src/app/react/ViewStoreContext', () => ({
   useAtlasStore: (selector: (value: typeof state) => unknown) => selector(state),
+  useViewStoreHook: () => state,
 }));
 // Which notes get a card is the predicate's answer; how a card draws its statblock is another test's.
 vi.mock('../../../../src/app/statblocks/render/LinkedStatblock', () => ({

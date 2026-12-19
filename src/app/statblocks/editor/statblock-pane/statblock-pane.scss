@@ -201,3 +201,38 @@ $header-control-radius: atlas-panel-inset-radius-value($surface-inset, calc(var(
     }
   }
 }
+
+// The minus that folds a section opened from its chip back into it: at the top end of the section, on a heading's
+// line, as quiet as the plus at the end of a list's heading. Laid over the frame, so the section keeps its box.
+.atlas-vtt-plugin .atlas-sb-pane-fold-back {
+  $size: 20px;
+
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: $size;
+  height: $size;
+  padding: 0;
+  border: none;
+  border-radius: $radius-s;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-faint);
+  cursor: pointer;
+  transition: color $transition-fast $transition-ease, background-color $transition-fast $transition-ease;
+
+  svg {
+    width: $icon-xs;
+    height: $icon-xs;
+  }
+
+  @include atlas-focus-ring;
+
+  &:hover {
+    color: var(--text-normal);
+    background: var(--background-modifier-hover);
+  }
+}

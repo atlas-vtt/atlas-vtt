@@ -29,14 +29,14 @@ const text = (el: Element | null | undefined): string => (el?.textContent ?? '')
 
 describe('a roll with a labelled modifier', () => {
   it('names it in the result card\'s title and writes only numbers below', () => {
-    const { container } = render(<DiceToast result={stealthy} phase="visible" onDismiss={() => undefined} useAvatar={() => null} />);
+    const { container } = render(<DiceToast result={stealthy} phase="visible" lingerMs={10000} onDismiss={() => undefined} useAvatar={() => null} />);
     expect(text(container.querySelector('.atlas-dice-toast__ability'))).toBe('Dexterity + Stealth');
     expect(text(container.querySelector('.atlas-dice-toast__formula'))).toBe('1d20+3+2');
   });
 
   it('adds the whole sum after the dice a roll with advantage lists', () => {
     const advantaged = { ...stealthy, advantage: 'advantage' as const, rolls: [d20(4, { dropped: true }), d20(14)] };
-    const { container } = render(<DiceToast result={advantaged} phase="visible" onDismiss={() => undefined} useAvatar={() => null} />);
+    const { container } = render(<DiceToast result={advantaged} phase="visible" lingerMs={10000} onDismiss={() => undefined} useAvatar={() => null} />);
     expect(text(container.querySelector('.atlas-rolled-dice'))).toBe('(4) (dropped) · 14 + 5');
   });
 

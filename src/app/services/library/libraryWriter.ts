@@ -1,6 +1,6 @@
 import { TFile, type App } from 'obsidian';
 import { ensureFolder } from '../../plugin/vaultFolders';
-import { trashVaultItem } from '../../utils/trashVaultItem';
+import { trashVaultItem, trashVaultItems } from '../../utils/trashVaultItem';
 import { parentPath } from '../../utils/pathUtils';
 import type { DesiredFile } from './libraryFiles';
 import { assetKey, idOfKey, type FileStamp, type LibraryState } from './libraryState';
@@ -41,6 +41,7 @@ export class LibraryWriter {
         failures.push(file.path);
       }
     }
+    const removals: string[] = [];
     for (const [path, stamp] of Object.entries(this.state.files)) {
       if (desiredPaths.has(path) || stamp.readOnly) continue;
       const copied = idOfKey(stamp.key, 'copy');
@@ -65,8 +66,9 @@ export class LibraryWriter {
           continue;
         }
       }
-      if (!(await this.remove(path))) failures.push(path);
+      removals.push(path);
     }
+    failures.push(...(await this.removeAll(removals)));
     if (failures.length > 0) throw new Error(`Atlas could not save ${failures.length} library file${failures.length === 1 ? '' : 's'} (${failures[0]})`);
   }
 
@@ -124,5 +126,25 @@ export class LibraryWriter {
       console.error(`[Atlas library] Could not remove ${path}:`, error);
       return false;
     }
+  }
+
+  /** Trashes the files of records that left the index in bounded parallel; returns the paths that could not be removed. */
+  private async removeAll(paths: readonly string[]): Promise<string[]> {
+    const files: TFile[] = [];
+    for (const path of paths) {
+      const file = this.app.vault.getFileByPath(path);
+      if (file) files.push(file);
+      else delete this.state.files[path];
+    }
+    const failed: string[] = [];
+    await trashVaultItems(this.app, files, (file, error) => {
+      if (error) {
+        console.error(`[Atlas library] Could not remove ${file.path}:`, error);
+        failed.push(file.path);
+      } else {
+        delete this.state.files[file.path];
+      }
+    });
+    return failed;
   }
 }

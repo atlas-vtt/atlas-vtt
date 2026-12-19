@@ -6,6 +6,8 @@ export const preview = {
   'preview.pin': 'Pin window',
   'preview.unpin': 'Unpin window',
   'preview.openFile': 'Open file',
+  'preview.showWholeNote': 'Show whole note',
+  'preview.showSection': 'Show section only',
   'preview.close': 'Close window',
   'preview.notFound': 'Error: File not found',
   'preview.openLinkFailed': 'Could not open the linked note',

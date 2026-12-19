@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TFile, type EditorSuggestContext, type EmbedContext, type EmbedCreator, type Plugin } from 'obsidian';
-import { findByLinkName, isEncounterPath, linkSafeName, snapshotNameOfSubpath } from '../../src/app/links/atlasLinkTargets';
-import { atlasLink } from '../../src/app/links/atlasLinkText';
+import { findByLinkName, isEncounterPath, linkSafeName, pinIdOfSubpath, snapshotNameOfSubpath } from '../../src/app/links/atlasLinkTargets';
+import { atlasLink, copyAtlasLink } from '../../src/app/links/atlasLinkText';
 import { SnapshotLinkSuggest, registerSnapshotLinkSuggest } from '../../src/app/links/SnapshotLinkSuggest';
 import { registerAtlasLinks } from '../../src/app/links/registerAtlasLinks';
 import { SceneEmbed } from '../../src/app/links/SceneEmbed';
@@ -29,6 +29,11 @@ describe('link names', () => {
     expect(snapshotNameOfSubpath('#^block')).toBeNull();
     expect(snapshotNameOfSubpath('')).toBeNull();
     expect(snapshotNameOfSubpath('#  ')).toBeNull();
+    expect(pinIdOfSubpath('#pin=pin_123')).toBe('pin_123');
+    expect(pinIdOfSubpath('#pin=pin%20with%20spaces')).toBe('pin with spaces');
+    expect(pinIdOfSubpath('#pin=')).toBeNull();
+    expect(pinIdOfSubpath('#pin=%E0%A4%A')).toBeNull();
+    expect(snapshotNameOfSubpath('#pin=pin_123')).toBeNull();
   });
 
   it('finds a name as written first, else ignoring case', () => {
@@ -54,6 +59,19 @@ describe('atlasLink', () => {
     expect(atlasLink(app, new TFile(ENCOUNTER_PATH), 'Notes/a.md', { name: 'Goblin [ambush]' }))
       .toBe(`[[${ENCOUNTER_PATH}|Goblin ambush]]`);
     expect(atlasLink(app, new TFile(MAP_PATH), '', { name: 'Cave', snapshot: 'Before #2' })).toBe(`[[${MAP_PATH}#Before 2]]`);
+  });
+
+  it("copies a pin's link as a plain link named after the pin, to paste into a note", async () => {
+    const { app } = createInMemoryApp({ files: { [MAP_PATH]: '{}' } });
+    Object.assign(app.fileManager, { generateMarkdownLink: (file: TFile, _source: string, subpath?: string, alias?: string) => `[[${file.path}${subpath ?? ''}${alias ? `|${alias}` : ''}]]` });
+    const writeText = vi.fn(async (): Promise<void> => undefined);
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    try {
+      await copyAtlasLink(app, MAP_PATH, { pinId: 'pin 1', name: 'Cellar #door' });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(writeText).toHaveBeenCalledWith(`[[${MAP_PATH}#pin=pin%201|Cellar door]]`);
   });
 });
 

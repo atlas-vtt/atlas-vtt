@@ -60,6 +60,7 @@ export const am: Translation = {
   'am.menu.newSubfolder': '创建子文件夹…',
   'am.menu.unlinkStatblock': '取消关联数据卡',
   'am.deleteFailed': '删除素材「{name}」失败：{error}',
+  'am.deleteManyFailed': { other: '删除 {count} 个项目失败：{error}' },
   'am.spawnedPartial': '从「{name}」放置了 {expected} 个中的 {count} 个指示物（部分图片缺失）',
   'am.spawned': { other: '从「{name}」放置了 {count} 个指示物' },
   'am.hideSidebar': '隐藏侧栏',

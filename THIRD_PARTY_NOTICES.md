@@ -54,6 +54,14 @@ This work is based on Fate Core System and Fate Accelerated Edition (found at ht
 
 The template is in `src/app/statblocks/presets/fate.ts` (`AGPL-3.0-only AND CC-BY-3.0`).
 
+### Pathfinder 2e
+
+ORC Notice: This product is licensed under the ORC License located at the Library of Congress at TX 9-307-067 and available online at various locations. All warranties are disclaimed as set forth therein. Attribution: This product is based on the following Licensed Material: Pathfinder Monster Core © 2024 Paizo Inc., by Logan Bonner, Jason Bulmahn, Stephen Radney-MacFarland, and Mark Seifter. Pathfinder GM Core © 2023 Paizo Inc., by Logan Bonner and Mark Seifter. If you use our Licensed Material in your own published works, please credit us as follows: Atlas VTT © 2025-2026 Fabian Urbanek. Reserved Material: the name and logo of Atlas VTT. Expressly Designated Licensed Material: none.
+
+Pathfinder is a trademark of Paizo Inc. Atlas VTT is not published, endorsed, or specifically approved by Paizo Inc.
+
+The licence is at https://paizo.com/orclicense. The creature and hazard templates are in `src/app/statblocks/presets/pathfinder2e.ts` (`AGPL-3.0-only AND LicenseRef-ORC-License`).
+
 ## Bundled packages
 
 Atlas VTT bundles the following open-source packages in `main.js`.

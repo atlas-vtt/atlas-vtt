@@ -236,25 +236,6 @@ describe('erased', () => {
     expect(erased(stamp, { points: [{ x: 60, y: 135 }, { x: 60, y: 200 }], radius: 5 }, false)).toBe('untouched');
   });
 
-  it('costs little per drawing and move', () => {
-    const random = seeded(8);
-    const strokes = Array.from({ length: 200 }, () => drawing({ points: wandering(random, 100, 14), width: 6 }));
-    const room = drawing({ type: 'rectangle', points: rectanglePoints({ x: 0, y: 0 }, { x: 400, y: 300 }), width: 4, fill: 'soft' });
-    const move = (at: Point): EraseSweep => ({ points: [{ x: at.x - 6, y: at.y - 4 }, { x: at.x + 6, y: at.y + 4 }], radius: 17 });
-    for (const stroke of strokes) erased(stroke, move(stroke.points[20]!), false);
-    let start = performance.now();
-    let cut = 0;
-    for (const stroke of strokes) {
-      if (erased(stroke, move(stroke.points[50]!), false) !== 'untouched') cut++;
-    }
-    const perStroke = (performance.now() - start) / strokes.length;
-    start = performance.now();
-    for (let i = 0; i < 200; i++) erased(room, { points: [{ x: 50 + i, y: 100 }, { x: 56 + i, y: 104 }], radius: 17 }, false);
-    const perFill = (performance.now() - start) / 200;
-    expect(cut).toBe(strokes.length);
-    console.log(`erased: ${(perStroke * 1000).toFixed(1)} µs for a move over a stroke of 100 points, ${(perFill * 1000).toFixed(1)} µs for a move over a filled room`);
-  });
-
   it('keeps a fill beyond the clipping grid whole while its line is cut', () => {
     const far = drawing({ id: 'far', type: 'rectangle', points: rectanglePoints({ x: 3e6, y: 0 }, { x: 3e6 + 100, y: 100 }), width: 4, fill: 'soft' });
     const result = pieces(erased(far, dab(3e6 + 100, 50, 8), false));

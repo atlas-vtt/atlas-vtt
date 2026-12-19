@@ -2,7 +2,7 @@ import type { App, MarkdownPostProcessor, MarkdownPostProcessorContext, Plugin }
 import { findStatblockFences } from '../fs/statblockFences';
 import { STATBLOCK_FENCE_LANGUAGE, frontmatterSource } from '../notes/statblockSource';
 import { isPlainRecord } from '../values/fieldValueOf';
-import { StatblockFenceChild } from './statblockFence';
+import { StatblockFenceChild, type FenceRolls } from './statblockFence';
 
 /** The info string of the note's own `atlas-statblock` fence, which draws the card itself. */
 const OWN_FENCE_INFO = new RegExp(`^[ \\t]*${STATBLOCK_FENCE_LANGUAGE}[ \\t]*$`);
@@ -23,18 +23,18 @@ function inLinkPreview(ctx: MarkdownPostProcessorContext): boolean {
  * else. Only the frontmatter section of a native note is looked at, so every
  * other note and section stays as Obsidian renders it.
  */
-export function statblockLinkPreviewProcessor(app: App): MarkdownPostProcessor {
+export function statblockLinkPreviewProcessor(app: App, rolls?: FenceRolls): MarkdownPostProcessor {
   return (el, ctx) => {
     const frontmatter: unknown = ctx.frontmatter;
     if (frontmatterSource(isPlainRecord(frontmatter) ? frontmatter : null)?.kind !== 'atlas') return;
     // Obsidian renders the frontmatter as a section of its own whose first child is the hidden `pre.frontmatter`.
     if (!el.firstElementChild?.matches('pre.frontmatter') || !inLinkPreview(ctx)) return;
     if (findStatblockFences(ctx.getSectionInfo(el)?.text ?? '', OWN_FENCE_INFO).length > 0) return;
-    ctx.addChild(new StatblockFenceChild(el.createDiv(), app, ctx.sourcePath));
+    ctx.addChild(new StatblockFenceChild(el.createDiv(), app, ctx.sourcePath, { rolls }));
   };
 }
 
 /** Registers the link preview's card; Obsidian removes the processor when the plugin unloads. */
-export function registerStatblockLinkPreview(plugin: Pick<Plugin, 'app' | 'registerMarkdownPostProcessor'>): void {
-  plugin.registerMarkdownPostProcessor(statblockLinkPreviewProcessor(plugin.app));
+export function registerStatblockLinkPreview(plugin: Pick<Plugin, 'app' | 'registerMarkdownPostProcessor'>, rolls?: FenceRolls): void {
+  plugin.registerMarkdownPostProcessor(statblockLinkPreviewProcessor(plugin.app, rolls));
 }

@@ -288,4 +288,32 @@ describe('bulk importing recognized statblock notes', () => {
     expect((await assets.getTokenAssets()).map(t => t.showRing)).toEqual([false, true]);
   });
 
+  it('scopes already-imported status to the destination collection and names other collections', async () => {
+    const { app, assets } = setup();
+    await assets.createCollection('Bestiary');
+    await assets.createCollection('Campaign');
+    const importer = new StatblockTokenImportService(app, assets);
+
+    expect((await importer.import([note], 'Default')).items[0]?.status).toBe('created');
+
+    const inDefault = await importer.scan(undefined, undefined, 'Default');
+    expect(inDefault.find(r => r.path === note)).toMatchObject({ status: 'imported' });
+
+    const inCampaign = await importer.scan(undefined, undefined, 'Campaign');
+    const candidate = inCampaign.find(r => r.path === note);
+    expect(candidate).toMatchObject({ status: 'ready', otherCollections: ['Default'] });
+    expect(candidate?.detail).toContain('Default');
+
+    expect((await importer.import([note], 'Bestiary')).items[0]?.status).toBe('created');
+    const inCampaignAfterTwo = await importer.scan(undefined, undefined, 'Campaign');
+    const afterTwo = inCampaignAfterTwo.find(r => r.path === note);
+    expect(afterTwo).toMatchObject({ status: 'ready', otherCollections: ['Bestiary', 'Default'] });
+    expect(afterTwo?.detail).toContain('Bestiary');
+    expect(afterTwo?.detail).toContain('Default');
+
+    expect((await importer.import([note], 'Campaign')).items[0]?.status).toBe('created');
+    expect((await importer.import([note], 'Campaign')).items[0]?.status).toBe('skipped');
+    expect(await assets.getTokenAssets()).toHaveLength(3);
+  });
+
 });

@@ -1,8 +1,8 @@
 /** Obsidian's key scope: handlers by modifiers and key; the most recently pushed scope is asked first. */
 export class Scope {
-  keys: Array<{ modifiers: string[]; key: string; func: (event: KeyboardEvent) => unknown }> = [];
+  keys: Array<{ modifiers: string[] | null; key: string | null; func: (event: KeyboardEvent) => unknown }> = [];
   constructor(public parent?: Scope) {}
-  register(modifiers: string[], key: string, func: (event: KeyboardEvent) => unknown) {
+  register(modifiers: string[] | null, key: string | null, func: (event: KeyboardEvent) => unknown) {
     const handler = { modifiers, key, func };
     this.keys.push(handler);
     return handler;
@@ -10,7 +10,28 @@ export class Scope {
   unregister(handler: unknown): void {
     this.keys = this.keys.filter((candidate) => candidate !== handler);
   }
+  /**
+   * As Obsidian's keymap asks a scope: the first matching handler that returns a value, or that names
+   * a key or modifiers, ends the search (`false` then prevents the key's default); else the parent is asked.
+   * `vkey` stands for Obsidian's key of the physical key (`KeyD` → `D`), whatever the layout types.
+   */
+  handleKey(event: KeyboardEvent): unknown {
+    const info = { modifiers: keyModifiers(event), key: event.key, vkey: event.code.replace(/^(Key|Digit)/, '') };
+    for (const handler of this.keys) {
+      const modifiers = handler.modifiers && compileModifiers(handler.modifiers);
+      const keyMatches = !handler.key || handler.key === info.vkey || handler.key.toLowerCase() === info.key.toLowerCase();
+      if ((modifiers !== null && modifiers !== info.modifiers) || !keyMatches) continue;
+      const result = handler.func(event);
+      if (result !== undefined || handler.key !== null || handler.modifiers !== null) return result;
+    }
+    return this.parent?.handleKey(event);
+  }
 }
+const compileModifiers = (modifiers: string[]): string =>
+  modifiers.map((modifier) => modifier === 'Mod' ? (Platform.isMacOS ? 'Meta' : 'Ctrl') : modifier).sort().join(',');
+const keyModifiers = (event: KeyboardEvent): string => compileModifiers([
+  ...(event.ctrlKey ? ['Ctrl'] : []), ...(event.metaKey ? ['Meta'] : []), ...(event.altKey ? ['Alt'] : []), ...(event.shiftKey ? ['Shift'] : []),
+]);
 
 export class Keymap {
   /** The pane an event asks for: Ctrl (Cmd on macOS) or a middle click a tab, with Alt a split, with Alt and Shift a window. */

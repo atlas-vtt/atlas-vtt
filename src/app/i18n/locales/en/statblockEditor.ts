@@ -107,6 +107,7 @@ export const statblockEditor = {
   'statblockEditor.fm.unsafe': 'Atlas can\'t change these properties safely.',
   'statblockEditor.fm.yaml': 'The note\'s properties have a YAML error.',
   'statblockEditor.fm.yamlLine': 'The note\'s properties have a YAML error on line {line}.',
+  'statblockEditor.foldNamed': 'Fold {name}',
   'statblockEditor.folderDefault': 'Default location for new notes',
   'statblockEditor.folders': 'Folders',
   'statblockEditor.fromField': 'From {name}',

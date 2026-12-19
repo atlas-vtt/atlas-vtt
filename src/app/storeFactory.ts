@@ -173,6 +173,8 @@ export interface ViewAtlasState extends ViewState, UIActions {
   clearSelection: () => void;
   moveTokensBulk: (ids: string[], dx: number, dy: number) => void;
   setTokenPositions: (positions: Array<{id: string, x: number, y: number}>) => void;
+  /** Puts `ids` above every other token in the map, preserving their relative order (`raiseTokens`). */
+  raiseTokens: (ids: readonly string[]) => void;
   /**
    * The pointer lets go of the tokens it dragged: `placeTokens` puts them at `positions`, on top
    * of every other token, and they are no longer held. One write, so sight works the drop out once.
@@ -330,20 +332,21 @@ export function createViewAtlasStore(app: App, viewId: string, plugin?: AtlasVTT
   let delayedStorageRef: ReturnType<typeof createDelayedStorage> | null = null;
 
   const createDelayedStorage = (): AtlasPersistStorage<PersistedViewState> => {
+    // The persisted slice last handed to storage. Immer preserves references for
+    // untouched branches, so a shallow key comparison tells us whether anything
+    // that is actually persisted changed since the last write.
+    let lastPersistedState: PersistedViewState | null = null;
     // Create storage lazily but only ONCE to preserve debounce state
     let currentStorage: AtlasPersistStorage<PersistedViewState> | null = null;
 
     const getOrCreateStorage = (): AtlasPersistStorage<PersistedViewState> | null => {
       if (!currentStorage && storeRef) {
-        currentStorage = createAtlasStorage<ViewAtlasState, PersistedViewState>(app, storeRef, plugin);
+        // A save that did not reach the file leaves nothing counted as saved, so the next store change writes again
+        currentStorage = createAtlasStorage<ViewAtlasState, PersistedViewState>(app, storeRef, plugin, () => { lastPersistedState = null; });
       }
       return currentStorage;
     };
 
-    // The persisted slice last handed to storage. Immer preserves references for
-    // untouched branches, so a shallow key comparison tells us whether anything
-    // that is actually persisted changed since the last write.
-    let lastPersistedState: PersistedViewState | null = null;
     const persistedSliceChanged = (next: PersistedViewState): boolean => {
       if (!lastPersistedState) return true;
       const keys = Object.keys(next) as Array<keyof PersistedViewState>;
@@ -701,12 +704,16 @@ export function createViewAtlasStore(app: App, viewId: string, plugin?: AtlasVTT
               return;
             }
             positions.forEach(({id, x, y}) => {
-              const token = draft.objects.tokens[id];
+              const token = Object.hasOwn(draft.objects.tokens, id) ? draft.objects.tokens[id] : undefined;
               if (token) {
                 token.x = x;
                 token.y = y;
               }
             });
+          }),
+
+          raiseTokens: (ids) => set((draft) => {
+            raiseTokens(draft.objects.tokens, ids);
           }),
 
           dropTokens: (positions, art) => set((draft) => {

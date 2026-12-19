@@ -26,6 +26,11 @@ export class PlayersLabel {
     this.text = null;
   }
 
+  /** Stands as at `zoom` until the returned function puts it back (`MeasureLabel.standFor`). */
+  standFor(zoom: number): () => void {
+    return this.label?.standFor(zoom) ?? ((): void => undefined);
+  }
+
   write(text: string, target: LabelTarget, zoom: number, gridSize: number): void {
     if (text === this.text) return;
     this.text = text;

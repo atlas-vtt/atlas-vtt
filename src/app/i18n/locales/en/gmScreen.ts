@@ -5,6 +5,7 @@ export const gmScreen = {
   'gmScreen.name': 'Sidekick',
   'gmScreen.intro': 'Your phone or tablet as a second screen: command keys, sound and statblocks. {name} runs through Atlas Online and needs a free Atlas account.',
   'gmScreen.start': 'Start {name}',
+  'gmScreen.open': 'Open {name}',
   'gmScreen.starting': 'Starting {name}…',
   'gmScreen.stop': 'Stop {name}',
   'gmScreen.controlRunning': '{name} runs',

@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { App } from 'obsidian';
+import { onlinePlayAvailable } from '../../../account/tokenStore';
 import { useTemplateLibrary } from '../../library/useTemplateLibrary';
 import { deleteTemplate } from '../../library/templateActions';
 import { templateUsage, type TemplateUsage } from '../../library/templateUsage';
@@ -20,7 +21,6 @@ import type { LabelPart } from './labelTargets';
 import { EditorOverlays } from './EditorOverlays';
 import { insertItems } from './insertItems';
 import { optionsKindOf } from './options/optionsKind';
-import { usePlayersRow } from './options/usePlayersRow';
 import { TemplateJsonEditor } from './json/TemplateJsonEditor';
 import { TemplateRests } from '../rests/TemplateRests';
 import { nameTakenIn, type SaveRequest } from './save/saveChoice';
@@ -97,7 +97,7 @@ export function TemplateEditor(props: TemplateEditorProps): React.JSX.Element {
   const [options, setOptions] = useState<{ focusKey?: string | undefined } | null>(null);
   const collectionId = useEditorCollection(app, props.collectionId);
   const collectionKeys = useCollectionFieldKeys(app, collectionId);
-  const playersRow = usePlayersRow(app);
+  const playersRow = onlinePlayAvailable();
   const library = useTemplateLibrary(app ?? null);
   const room = usePanelRoom(app, rowRef, previewRef);
   // A template just made, with no tile to select, opens with the cursor in its text.

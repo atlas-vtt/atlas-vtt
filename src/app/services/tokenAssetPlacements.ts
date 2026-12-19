@@ -4,6 +4,9 @@ import { dropAurasOf } from '../measure/auraUpkeep';
 import { isPersistedMapEnvelope } from './MapPersistence';
 import { runHistoryTransaction } from '../stores/history';
 import { normalizeImagePath } from '../utils/pathUtils';
+import { inPool } from '../utils/inPool';
+
+const MAP_READ_CONCURRENCY = 8;
 
 /**
  * Map tokens reference a token asset by its image path. Deleting the asset
@@ -16,18 +19,20 @@ function placesImage(imagePaths: Set<string>, tokenImagePath: string | undefined
 
 /** Map files that place at least one token using any of the given images. */
 export async function findTokenPlacements(app: App, imagePaths: readonly string[]): Promise<TFile[]> {
+  if (imagePaths.length === 0) return [];
   const images = new Set(imagePaths.map(normalizeImagePath));
-  const placements: TFile[] = [];
-  for (const file of app.vault.getFiles().filter((f) => f.extension === 'atlasmap')) {
+  const mapFiles = app.vault.getFiles().filter((f) => f.extension === 'atlasmap');
+  const matches = await inPool(mapFiles, MAP_READ_CONCURRENCY, async (file) => {
     try {
-      const raw: unknown = JSON.parse(await app.vault.read(file));
+      const raw: unknown = JSON.parse(await app.vault.cachedRead(file));
       const tokens = isPersistedMapEnvelope(raw) ? raw.state?.objects?.tokens : undefined;
-      if (tokens && Object.values(tokens).some((token) => placesImage(images, token.imagePath))) placements.push(file);
+      return tokens && Object.values(tokens).some((token) => placesImage(images, token.imagePath)) ? file : null;
     } catch (error) {
       console.error(`[tokenAssetPlacements] Error reading map ${file.path}:`, error);
+      return null;
     }
-  }
-  return placements;
+  });
+  return matches.filter((file): file is TFile => file !== null);
 }
 
 function stripTokensFromMapJson(content: string, images: Set<string>): string {

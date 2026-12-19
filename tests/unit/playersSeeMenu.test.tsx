@@ -7,16 +7,17 @@ import { PlayersSeeMenu } from '../../src/app/packages/components/player-window-
 import { TooltipProvider } from '../../src/app/packages/components/primitives/tooltip';
 import { HP, STRESS } from '../mocks/resourceFixtures';
 
-const context = vi.hoisted(() => ({ resources: [] as unknown[], updateCollectionSettings: vi.fn(async () => undefined) }));
+const context = vi.hoisted(() => ({ resources: [] as unknown[], updateCollectionSettings: vi.fn(async () => undefined), online: true }));
+vi.mock('../../src/app/account/tokenStore', async (original) => ({ ...(await original<object>()), onlinePlayAvailable: () => context.online }));
 vi.mock('../../src/app/resources/useMapResources', () => ({ useMapResources: () => context.resources }));
 vi.mock('../../src/app/react/ViewStoreContext', () => ({ useAtlasStore: (selector: (state: { mapPath: string }) => unknown) => selector({ mapPath: 'atlas-vtt/collections/Own/scenes/Cave.atlasmap' }) }));
 vi.mock('../../src/app/services/AssetService', () => ({ AssetService: { getInstance: () => ({ getCollectionForMap: () => 'Own', getCollectionSettings: () => ({ conditions: [] }), updateCollectionSettings: context.updateCollectionSettings }) } }));
 vi.mock('../../src/app/react/root/AtlasUIContext', async (original) => ({ ...(await original<object>()), useAtlasUI: () => ({ app: {} }) }));
-afterEach(() => { cleanup(); context.resources = []; context.updateCollectionSettings.mockClear(); });
+afterEach(() => { cleanup(); context.resources = []; context.online = true; context.updateCollectionSettings.mockClear(); });
 
 const menu = (props: { windowOpen: boolean; online: boolean }): void => {
   const settings = new SettingsService({} as never);
-  settings.set('experimental', { onlinePlay: props.online });
+  context.online = props.online;
   render(<TooltipProvider><PlayersSeeMenu open onToggle={() => {}} settings={settings} windowOpen={props.windowOpen} /></TooltipProvider>);
 };
 const group = (name: string): HTMLElement => screen.getByRole('region', { name });
@@ -31,7 +32,7 @@ it('groups what players see by where they see it: alike, the player window, onli
   expect(within(modes).getByRole('radio', { name: 'Remote control' }).getAttribute('aria-checked')).toBe('false');
 });
 
-it('shows the player window\'s group only while it is open, and online play\'s only while it is switched on', () => {
+it('shows the player window\'s group only while it is open, and online play\'s only in an Obsidian it runs in', () => {
   menu({ windowOpen: false, online: false });
   expect(screen.queryByRole('region', { name: 'Player window' })).toBeNull();
   expect(screen.queryByRole('region', { name: 'Online play' })).toBeNull();

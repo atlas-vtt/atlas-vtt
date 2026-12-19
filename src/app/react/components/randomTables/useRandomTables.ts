@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { App } from 'obsidian';
 import type { LootBase } from '../../../loot/LootBaseReader';
 import type { CollectionTable } from '../../../randomTables/TableNoteReader';
 import { useNoteTables } from './useNoteTables';
 import type { TableResolver } from '../../../randomTables/resultCells';
-import { readRandomTables } from '../../../randomTables/tableSettings';
+import { readRandomTables, reindexedNoteTables } from '../../../randomTables/tableSettings';
 import { AssetService } from '../../../services/AssetService';
 import type { RandomTableSource, RarityOption } from '../../../types/randomTableTypes';
 import { collectionItemRarities, sameItemRarities } from '../../../gameSystems/itemRarities';
@@ -77,13 +77,49 @@ function useCollectionRarities(app: App, collectionId: string | null): readonly 
 /**
  * Every table of a collection, live: the views of its loot bases (as the loot roller reads
  * them) and the tables of the notes it names, each with its die or count and its problems.
+ * Stored indices of tables that shifted in their note are brought up to date in settings.
  */
-export function useRandomTables(app: App, collectionId: string | null): RandomTablesLibrary {
+export function useRandomTables(
+  app: App,
+  collectionId: string | null,
+  onReindex?: (movedIds: ReadonlyMap<string, string>) => void,
+): RandomTablesLibrary {
   const loot = useCollectionLoot(app, collectionId);
   const library = useLootBases(app, loot.bases);
   const sources = useTableSources(app, collectionId);
   const rarities = useCollectionRarities(app, collectionId);
   const { tables, reader, loaded } = useNoteTables(app, sources);
+  const onReindexRef = useRef(onReindex);
+  onReindexRef.current = onReindex;
+
+  useEffect(() => {
+    if (!collectionId || !reader) return;
+    const driftedPaths = [...new Set(
+      tables.filter((found) => found.table !== null && found.table.index !== found.source.index).map((found) => found.source.path),
+    )];
+    if (driftedPaths.length === 0) return;
+
+    const assets = AssetService.getInstance(app);
+    let current = assets.getCollectionSettings(collectionId);
+    const movedIds = new Map<string, string>();
+    let changed = false;
+
+    for (const path of driftedPaths) {
+      const note = reader.noteTables(path);
+      if (!note) continue;
+      const reindexed = reindexedNoteTables(current, path, note);
+      if (!reindexed) continue;
+      current = { ...current, randomTables: reindexed.randomTables };
+      for (const [from, to] of reindexed.movedIds) movedIds.set(from, to);
+      changed = true;
+    }
+    if (!changed) return;
+
+    if (movedIds.size > 0) onReindexRef.current?.(movedIds);
+    void assets.updateCollectionSettings(collectionId, { randomTables: current.randomTables }).catch((error) => {
+      console.error('[Atlas] Could not update shifted random table indices:', error);
+    });
+  }, [app, collectionId, reader, tables]);
 
   return useMemo(() => ({
     items: { bases: library.bases, tables: tables.filter((table) => table.source.kind === 'items') },

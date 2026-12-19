@@ -7,6 +7,7 @@ import { lightPresetName } from '../../lighting/lightPresetNames';
 import { LabelTooltip } from '../../packages/components/primitives/tooltip';
 import { useExclusiveDropdown } from '../../packages/components/primitives/useExclusiveDropdown';
 import { renderEntries, type ContextMenuEntry } from '../../react/components/context-menu/AtlasContextMenu';
+import type { EmissionFields } from '../../lighting/lightEmissionChange';
 import type { LightPresetDefinition } from '../../types/lightPresetTypes';
 import type { LightEmission, LightKind } from '../../types/lightingTypes';
 import { lightMarkerLook, lightMarkerTheme } from './lightMarker';
@@ -30,12 +31,12 @@ interface LightPresetChipsProps {
   emission: LightEmission;
   /** The lights of the map's collection. */
   presets: readonly LightPresetDefinition[];
-  onChange: (next: LightEmission) => void;
+  onChange: (next: LightEmission, fields: EmissionFields) => void;
 }
 
 /**
  * The collection's lights as one row of chips with their marker glyphs. A preset brings its
- * light; "Custom" keeps the light as it is and gives it the plain marker. A collection with
+ * whole light; "Custom" keeps the light as it is and gives it the plain marker. A collection with
  * more lights than fit shows its common ones as chips and the others, with Custom, in a menu
  * behind the last chip.
  */
@@ -43,7 +44,7 @@ export function LightPresetChips({ emission, presets, onChange }: LightPresetChi
   const labelId = useId();
   const current = lightPresetOf(emission, presets);
   const { chips, more } = lightPresetChips(presets);
-  const makeCustom = (): void => onChange(asCustomLight(emission));
+  const makeCustom = (): void => onChange(asCustomLight(emission), ['kind', 'preset']);
   // The chosen chip is the light's marker in small: the theme's badge, with the glyph in the light's colour.
   const theme = lightMarkerTheme();
   const look = lightMarkerLook({ id: '', kind: 'light', x: 0, y: 0, emission }, AT_REST, theme);
@@ -53,13 +54,13 @@ export function LightPresetChips({ emission, presets, onChange }: LightPresetChi
       <span id={labelId} hidden>{t('light.kind')}</span>
       {chips.map((preset) => (
         <LabelTooltip key={preset.id} label={lightPresetName(preset)}>
-          <button type="button" className="atlas-light-kind" aria-pressed={preset === current} onClick={() => onChange(emissionOf(preset))}>
+          <button type="button" className="atlas-light-kind" aria-pressed={preset === current} onClick={() => onChange(emissionOf(preset), 'whole')}>
             <LightGlyph kind={preset.kind} />
           </button>
         </LabelTooltip>
       ))}
       {more.length > 0 ? (
-        <MoreLights more={more} current={current} onPick={(preset) => onChange(emissionOf(preset))} onCustom={makeCustom} />
+        <MoreLights more={more} current={current} onPick={(preset) => onChange(emissionOf(preset), 'whole')} onCustom={makeCustom} />
       ) : (
         <LabelTooltip label={t('light.custom')}>
           <button type="button" className="atlas-light-kind" aria-pressed={current === null} onClick={makeCustom}>

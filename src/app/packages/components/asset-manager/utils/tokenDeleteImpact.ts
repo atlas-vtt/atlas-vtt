@@ -28,6 +28,7 @@ export async function findTokenDeleteImpact(
   assets: AnyAsset[],
 ): Promise<TokenDeleteImpact> {
   const tokens = assets.filter((a) => a.type === 'tokens');
+  if (tokens.length === 0) return { groups: [], maps: [], tokenIds: [], imagePaths: [] };
   const tokenIds = tokens.map((t) => t.id);
   const deleted = new Set(tokenIds);
   const keptArt = tokenArtwork((await assetService.getAssets()).filter((asset) => !deleted.has(asset.id)));

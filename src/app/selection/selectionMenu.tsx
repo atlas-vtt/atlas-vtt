@@ -1,4 +1,3 @@
-import React from 'react';
 import type { ContextMenuEntry } from '../react/components/context-menu/AtlasContextMenu';
 import { SideBySideRow } from './SideBySideRow';
 import type { RunAction, SelectionAction } from './selectionActions';

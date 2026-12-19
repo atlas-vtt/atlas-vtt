@@ -85,6 +85,10 @@ export const am = {
   "am.menu.tags": "Etichette…",
   "am.menu.unlinkStatblock": "Scollega statblock",
   "am.deleteFailed": "Impossibile eliminare la risorsa \"{name}\": {error}",
+  "am.deleteManyFailed": {
+    "one": "Impossibile eliminare {count} elemento: {error}",
+    "other": "Impossibile eliminare {count} elementi: {error}"
+  },
   "am.spawnedPartial": "Posizionati {count} token su {expected} da \"{name}\" (alcuni avevano immagini mancanti)",
   "am.spawned": {
     "one": "Posizionato {count} token da \"{name}\"",

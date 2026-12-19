@@ -7,6 +7,7 @@ export const light: Translation = {
   'light.turnOn': '打开',
   'light.turnOff': '关闭',
   'light.popover': '光源',
+  'light.count': { other: '{count} 个光源' },
   'light.shines': '亮起',
   'light.schedule.always': '始终',
   'light.schedule.dusk': '黄昏起',

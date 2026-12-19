@@ -9,7 +9,7 @@ import { SettingsService } from '../../services/SettingsService';
 import type { DMScreenPage } from '../../types/viewUIState';
 import { isShortcutScopeActive } from '../../utils/activeLeafGuard';
 import { useAtlasUI } from '../root/AtlasUIContext';
-import { useAtlasStore } from '../ViewStoreContext';
+import { useAtlasStore, useViewStoreHook } from '../ViewStoreContext';
 import { DMNotePane } from './dm-screen/DMNotePane';
 import { DMStatblocksPane } from './dm-screen/DMStatblocksPane';
 import { arrowDirection, isControlTarget, screenTakesKey } from './dm-screen/screenKeys';
@@ -65,6 +65,7 @@ export default function DMScreen({ isOpen, onClose }: DMScreenProps): React.JSX.
   const isMapLoading = useAtlasStore((state) => state.isMapLoading);
   const page = useAtlasStore((state) => state.dmScreenPage);
   const setPage = useAtlasStore((state) => state.setDMScreenPage);
+  const viewStore = useViewStoreHook();
   const { app, view } = useAtlasUI();
   const coarse = useCoarsePointer();
   const { statblocks, loading } = useDMScreenStatblocks(isOpen, app, { viewId: view?.viewId, mapPath, mapLoaded, isMapLoading, tokens });
@@ -186,7 +187,7 @@ export default function DMScreen({ isOpen, onClose }: DMScreenProps): React.JSX.
 
       <div className={`atlas-dm-screen atlas-dm-screen--pages ${closing ? 'is-closing' : contentReady ? 'is-visible' : ''}`}>
         <div className="atlas-dm-screen-header">
-          <GmScreenControl />
+          <GmScreenControl viewStore={viewStore} />
           <kbd className="atlas-dm-screen-key" aria-hidden="true"><ArrowLeft /></kbd>
           <SegmentedControl className="atlas-dm-screen-pages" value={page} options={PAGES} onChange={setPage} ariaLabel={t('audio.screen.pages')} roving />
           <kbd className="atlas-dm-screen-key" aria-hidden="true"><ArrowRight /></kbd>

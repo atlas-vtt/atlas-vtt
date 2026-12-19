@@ -14,8 +14,6 @@ export const rooms: Translation = {
   'rooms.bucketRadius': 'Raggio del secchio',
   'rooms.bucketSensitivity': 'Sensibilità dei bordi',
   'rooms.stabilize': 'Stabilizzazione',
-  'rooms.experimental.label': 'Secchio delle stanze',
-  'rooms.experimental.hint': 'Il Secchio della modalità stanze dello strumento luci: fai clic o trascina su una mappa dipinta e il pavimento viene trovato fino ai muri che disegna, e scavato. Se disattivato, il secchio è nascosto.',
   'rooms.bucketFoundNothing': 'Il secchio non ha trovato pavimento qui. Prova un altro punto o un\'altra sensibilità',
   'rooms.carveTip': 'Scava una stanza nella roccia. Tieni premuto Alt per riempire',
   'rooms.fillTip': 'Riempi di nuovo con la roccia. Tieni premuto Alt per scavare',

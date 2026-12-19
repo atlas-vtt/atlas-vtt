@@ -9,8 +9,8 @@ import { actionOf, PRIMARY_ORDER, WHOLE_SELECTION, type SelectionAction } from '
 
 /**
  * What can be done with a note pin, in its menu's order. A pin is never part of a selection, so
- * its actions are its own: open what it links, edit it, who may read it, its name, a copy, and
- * its removal.
+ * its actions are its own: open what it links, edit it, a link to it, who may read it, its name,
+ * a copy, and its removal.
  */
 export function pinActions(store: ViewAtlasStore, pin: NotePin, at?: { x: number; y: number }): SelectionAction[] {
   const readable = readablePinEntry(store, pin);
@@ -23,6 +23,7 @@ export function pinActions(store: ViewAtlasStore, pin: NotePin, at?: { x: number
     },
     // The note a held Mod shows over the pin, for a hand that holds no key
     { kind: 'run', id: 'preview', enabled: true, label: t('preview.show'), icon: 'eye', run: () => dispatchPinAction('preview', pin, store, at) },
+    { kind: 'run', id: 'copy-link', enabled: true, label: t('atlasLinks.copyLink'), icon: 'link', run: () => dispatchPinAction('copy-link', pin, store) },
     ...(readable ? [actionOf('readable', readable)] : []),
     ...pinNameEntries(store, pin).map((entry, index) => actionOf(index === 0 ? 'show-name' : 'rename', entry)),
     {

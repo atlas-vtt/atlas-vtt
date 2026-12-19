@@ -198,7 +198,7 @@ export function TokenCreator({ isOpen, onClose, mode = 'token', selectedCollecti
         </div>
 
         {usingStatblocks ? (
-          <StatblockImportContent app={app} queuedPaths={queuedPaths} onAdd={addChosen} onClose={closeChooser} controller={importController} onRunningChange={setImportRunning} />
+          <StatblockImportContent app={app} collection={collection} queuedPaths={queuedPaths} onAdd={addChosen} onClose={closeChooser} controller={importController} onRunningChange={setImportRunning} />
         ) : usingVault ? (
           <VaultImageContent app={app} mode={mode} queuedPaths={queuedVaultPaths} onAdd={addChosen} onClose={closeChooser} controller={importController} onRunningChange={setImportRunning} />
         ) : <CreatorPreviewPane mode={mode} previews={previews} inert={isSubmitting} />}

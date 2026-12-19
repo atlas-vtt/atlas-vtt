@@ -65,6 +65,7 @@ export const am = {
   'am.menu.newSubfolder': 'Create subfolder…',
   'am.menu.unlinkStatblock': 'Unlink statblock',
   'am.deleteFailed': 'Failed to delete asset "{name}": {error}',
+  'am.deleteManyFailed': { one: 'Failed to delete {count} item: {error}', other: 'Failed to delete {count} items: {error}' },
   'am.spawnedPartial': 'Spawned {count} of {expected} tokens from "{name}" (some had missing images)',
   'am.spawned': { one: 'Spawned {count} token from "{name}"', other: 'Spawned {count} tokens from "{name}"' },
   'am.besidePartial': 'Added {count} of {expected} combatants from "{name}" to initiative (some had missing images)',

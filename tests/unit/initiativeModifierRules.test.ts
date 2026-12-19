@@ -6,7 +6,10 @@ import {
 import { isSameAsTyped } from '../../src/app/gameSystems/rulesView';
 import { parseUserPreset } from '../../src/app/gameSystems/presetValidation';
 import { sameSystemRules } from '../../src/app/gameSystems/systemRules';
+import { statblockInitiativeModifier } from '../../src/app/initiative/initiativeModifier';
+import { labelsOf } from '../../src/app/initiative/modifierFields';
 import { BUILT_IN_TEMPLATES } from '../../src/app/statblocks/presets';
+import { meaningsOf } from '../../src/app/statblocks/resolve/fieldMeanings';
 import type { InitiativeRules } from '../../src/app/types/initiativeRulesTypes';
 
 const D20: InitiativeRules = { mode: 'turn-order', roll: '1d20', firstSide: 'players' };
@@ -62,12 +65,22 @@ describe('where the initiative modifier is read from', () => {
     }
   });
 
-  it('is Initiative in Pathfinder 2e, whose template has that field', () => {
+  it('is Initiative in Pathfinder 2e, else what its templates mean as initiative: Perception, a complex hazard\'s Stealth', () => {
     const system = preset('Pathfinder 2e');
-    expect(collectionInitiativeRules({ systemPresetId: system.id }, BUILT_IN_SYSTEM_PRESETS).modifier).toEqual({ field: 'initiative' });
-    for (const role of system.rules.statblockRoles ?? []) {
-      expect(templateOf(role.templateId).fields.find((f) => f.key === 'initiative')?.meaning).toBe('initiative');
-    }
+    const rules = collectionInitiativeRules({ systemPresetId: system.id }, BUILT_IN_SYSTEM_PRESETS);
+    expect(rules.modifier).toEqual({ field: 'initiative' });
+    const modifierOf = (templateId: string, fields: Record<string, unknown>): number | null => {
+      const template = templateOf(templateId);
+      return statblockInitiativeModifier({ fields, meanings: meaningsOf(template.fields), labels: labelsOf(template.fields) }, rules);
+    };
+    expect(system.rules.statblockRoles?.map((role) => role.templateId)).toEqual(['builtin:pf2e-creature', 'builtin:pf2e-hazard']);
+    expect(modifierOf('builtin:pf2e-creature', { perception: 12, senses: 'darkvision' })).toBe(12);
+    expect(modifierOf('builtin:pf2e-creature', { perception: '+5' })).toBe(5);
+    // A statblock that kept an Initiative of its own (one made from the d20 creature) still rolls with it
+    expect(modifierOf('builtin:pf2e-creature', { perception: 12, initiative: 3 })).toBe(3);
+    expect(modifierOf('builtin:pf2e-hazard', { stealth: '+16 (expert)' })).toBe(16);
+    // A simple hazard's Stealth is a DC to find it, no modifier
+    expect(modifierOf('builtin:pf2e-hazard', { stealth: 'DC 26 (trained)' })).toBeNull();
   });
 
   it('counts a collection that follows its preset as unedited, and one with another source as edited', () => {

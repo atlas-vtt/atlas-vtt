@@ -107,6 +107,7 @@ export const statblockEditor: Translation = {
   'statblockEditor.fm.unsafe': 'Atlas не может безопасно изменить эти свойства.',
   'statblockEditor.fm.yaml': 'В свойствах заметки ошибка YAML.',
   'statblockEditor.fm.yamlLine': 'В свойствах заметки ошибка YAML в строке {line}.',
+  'statblockEditor.foldNamed': 'Свернуть: {name}',
   'statblockEditor.folderDefault': 'Место для новых заметок по умолчанию',
   'statblockEditor.folders': 'Папки',
   'statblockEditor.fromField': 'Из {name}',

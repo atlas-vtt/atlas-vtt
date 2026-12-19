@@ -106,6 +106,7 @@ export const statblockEditor: Translation = {
   'statblockEditor.fm.unsafe': 'O Atlas não consegue alterar estas propriedades com segurança.',
   'statblockEditor.fm.yaml': 'As propriedades da nota têm um erro de YAML.',
   'statblockEditor.fm.yamlLine': 'As propriedades da nota têm um erro de YAML na linha {line}.',
+  'statblockEditor.foldNamed': 'Recolher {name}',
   'statblockEditor.folderDefault': 'Local padrão para novas notas',
   'statblockEditor.folders': 'Pastas',
   'statblockEditor.fromField': 'De {name}',

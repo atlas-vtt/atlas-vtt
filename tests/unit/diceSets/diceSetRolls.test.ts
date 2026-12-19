@@ -1,14 +1,16 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const templateSet = vi.hoisted(() => ({ set: undefined as unknown }));
 vi.mock('../../../src/app/statblocks/resolve/templateDiceSet', () => ({ templateDiceSet: () => templateSet.set }));
 
 import { BUILT_IN_DICE_SETS } from '../../../src/app/gameSystems/builtInDiceSets';
 import { sceneFromRolls } from '../../../src/app/dice3d/diceScene';
-import { rollStatblockDice } from '../../../src/app/services/statblockRolls';
+import { collectionRolls } from '../../../src/app/services/collectionRolls';
+import { rollStatblockDice, type OffMapRolls } from '../../../src/app/services/statblockRolls';
 import { DiceTool, rollDiceFormula, rollingWith, type DiceRollInputs } from '../../../src/app/tools/DiceTool';
 import { dieLabel, namedDiceLine, rollLine } from '../../../src/app/tools/diceLabels';
 import type { DiceSet } from '../../../src/app/types/diceSetTypes';
+import type { DiceRollResult } from '../../../src/app/types/diceTypes';
 import { EventEmitter } from '../../../src/app/utils/typedEmitter';
 
 /** A line as read: the spaces it never breaks at are spaces. */
@@ -143,5 +145,28 @@ describe('a statblock\'s roll', () => {
     const result = rollStatblockDice(mapWith(powerRoll), '+4', { statblockPath: 'Goblin.md' })!;
     expect(result.formula).toBe('2d10+4');
     expect(result.diceSet).toBeUndefined();
+  });
+
+  describe('with no map open', () => {
+    const noMap = { workspace: { getLeavesOfType: () => [] }, vault: { getFileByPath: () => null } } as never;
+    /** The rolls of a note's window, by the default collection's dice as `NoteDiceDisplays` gives them. */
+    const noteRolls = (shown: DiceRollResult[]): OffMapRolls => ({ ...collectionRolls(noMap, () => null), show: (result) => shown.push(result) });
+    afterEach(() => vi.restoreAllMocks());
+
+    it('rolls a bare bonus with its template\'s set, critical by its rule, and shows it in the note', () => {
+      templateSet.set = powerRoll;
+      vi.spyOn(Math, 'random').mockReturnValue(0.99);
+      const shown: DiceRollResult[] = [];
+      const result = rollStatblockDice(noMap, '+4', { statblockPath: 'Goblin.md' }, noteRolls(shown))!;
+      expect(result).toMatchObject({ formula: '2d10+4', crit: 'high', diceSet: { id: powerRoll.id, name: 'Power roll' } });
+      expect(shown).toEqual([result]);
+    });
+
+    it('rolls with the default collection\'s dice where the template names none', () => {
+      templateSet.set = undefined;
+      const result = rollStatblockDice(noMap, '+4', { statblockPath: 'Goblin.md' }, noteRolls([]))!;
+      expect(result.formula).toBe('1d20+4');
+      expect(result.diceSet).toBeUndefined();
+    });
   });
 });

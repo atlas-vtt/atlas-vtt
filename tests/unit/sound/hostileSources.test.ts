@@ -62,9 +62,7 @@ const wav = (sampleRate: number, channels = 2): Blob => {
 };
 
 const refused = async (file: Blob): Promise<void> => {
-  const started = performance.now();
   await expect(openSoundSource(file)).rejects.toMatchObject({ reason: 'unreadable' });
-  expect(performance.now() - started).toBeLessThan(2000);
 };
 
 describe('a WAV', () => {

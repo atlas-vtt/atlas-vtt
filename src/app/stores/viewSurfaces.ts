@@ -100,6 +100,9 @@ function popover(surface: MapPopover, staysWhile: StaysWhile, leavesWithLevel: b
 
 const flag = (surface: Surface, closes?: readonly Surface[]): SurfaceRow => ({ closed: { [surface]: false }, ...(closes && { closes }) });
 
+/** The tool shown while Position floor is on; starting it picks this one. */
+export const FLOOR_POSITIONING_TOOL = 'move';
+
 const ENDS_TOOLBAR_EDITING: readonly Surface[] = ['isToolbarEditing'];
 
 export const SURFACES: Readonly<Record<Surface, SurfaceRow>> = {
@@ -107,10 +110,11 @@ export const SURFACES: Readonly<Record<Surface, SurfaceRow>> = {
   isDMScreenOpen: flag('isDMScreenOpen'),
   isGridAlignmentOpen: flag('isGridAlignmentOpen'),
   // Placing a floor needs another floor to place it against, and grid alignment takes the map's presses.
+  // It is a tool of its own: picking another one ends it, as its drag would take that tool's presses.
   isFloorPositioning: {
     closed: { isFloorPositioning: false },
-    staysWhile: staysWhile(['isMapLoading', 'levels', 'isGridAlignmentOpen'], (state) => (
-      !state.isMapLoading && (state.levels?.length ?? 0) > 1 && !state.isGridAlignmentOpen
+    staysWhile: staysWhile(['isMapLoading', 'levels', 'isGridAlignmentOpen', 'activeTool', 'heldRulerFrom'], (state) => (
+      !state.isMapLoading && (state.levels?.length ?? 0) > 1 && !state.isGridAlignmentOpen && shownTool(state) === FLOOR_POSITIONING_TOOL
     )),
   },
   isDiceLogOpen: flag('isDiceLogOpen'),

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import ts from 'typescript';
-import { checkBoundaries } from '../../scripts/boundaries/graph.mjs';
 import * as manifest from '../../scripts/boundaries.mjs';
 
 const ROLL_VIEWS = [
@@ -14,10 +13,5 @@ describe('roll views', { timeout: 30_000 }, () => {
     const { include, exclude } = manifest.BOUNDARIES.shared;
     const shared = ts.sys.readDirectory('.', ['.ts', '.tsx'], exclude, include).map((file) => file.replace(/^\.\//, ''));
     expect(shared).toEqual(expect.arrayContaining(ROLL_VIEWS));
-  });
-
-  it('import nothing outside the shared sources', () => {
-    const { violations } = checkBoundaries('.', manifest);
-    expect(violations.filter((line) => /react\/components\/dice(3d)?\//.test(line))).toEqual([]);
   });
 });

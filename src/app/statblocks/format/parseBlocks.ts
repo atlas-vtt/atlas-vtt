@@ -11,7 +11,7 @@ import {
   ALIGNS, COLLAPSIBLE, DISPLAYS, HEADING_LEVELS, IMAGE_SHAPES, MAX_COLUMNS, NAME_STYLES, ORIENTATIONS, SIZES,
   SPELL_LOOKS, STAT_LOOKS, TAG_LOOKS, TITLE_LEVELS, TRACK_COUNTS, TRACK_LOOKS, WHEN_EMPTY, readCondition, readScoreColumn,
 } from './blockParts';
-import { LAYOUT_KEYS, blockKeys, isFileBlockType, type BlockKey, type FileBlockType } from './formatKeys';
+import { LAYOUT_KEYS, blockKeys, isFileBlockType, type BlockKey, type FileBlockType, type KeyOrder } from './formatKeys';
 import { describeValue, jsonRecordCopy, own } from './jsonValues';
 import { isRecord } from '../../utils/guards';
 import { ObjectReader } from './objectReader';
@@ -157,6 +157,22 @@ function readBase(r: BlockReader): Omit<BlockBase, 'id'> {
   };
 }
 
+/**
+ * Other names a file may give a block key, read as that key and written back
+ * under it. Hand-written templates use "addToRolls" for "addsToRolls"; a block
+ * that names both keeps the other name as an unknown key.
+ */
+const BLOCK_KEY_ALIASES: ReadonlyMap<string, BlockKey> = new Map([['addToRolls', 'addsToRolls']]);
+
+function withAliasesRead(raw: Record<string, unknown>, known: KeyOrder<BlockKey>): Record<string, unknown> {
+  const keyOf = (key: string): string => {
+    const alias = BLOCK_KEY_ALIASES.get(key);
+    return alias !== undefined && known.has(alias) && !Object.hasOwn(raw, alias) ? alias : key;
+  };
+  if (!Object.keys(raw).some((key) => keyOf(key) !== key)) return raw;
+  return Object.fromEntries(Object.entries(raw).map(([key, value]) => [keyOf(key), value]));
+}
+
 function withId(body: WithoutId<TemplateBlock>, id: string | null, path: readonly number[], ctx: BlockContext): TemplateBlock {
   const block: TemplateBlock = { id: id ?? '', ...body };
   if (id === null) ctx.ids.defer(block, path);
@@ -197,7 +213,8 @@ export function parseBlock(raw: unknown, path: readonly number[], ctx: BlockCont
   }
   // Claimed before the children are read, so a block keeps its id ahead of every block inside it.
   const id = claim();
-  const r = new ObjectReader(raw, `${where} (${type})`, ctx.problems, blockKeys(type));
+  const known = blockKeys(type);
+  const r = new ObjectReader(withAliasesRead(raw, known), `${where} (${type})`, ctx.problems, known);
   const body = BODY_READERS[type](r, () => readChildren(r, path, ctx));
   if ('missing' in body) return opaque(raw, path, ctx, `${where} (${type}) has no valid "${body.missing}"`, () => id);
   return withId(r.finish({ ...readBase(r), ...body }), id, path, ctx);

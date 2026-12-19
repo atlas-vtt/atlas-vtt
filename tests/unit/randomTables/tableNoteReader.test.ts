@@ -158,4 +158,16 @@ describe('a master table over Base views and a note table', () => {
     expect(await h.reader.resolver.resolve('Coins', 'Master.md')).not.toHaveProperty('generator');
     h.reader.stop();
   });
+
+  it('never mistakes a shifted table for a deleted Items table that used to hold its index', async () => {
+    const note = '## Rumours\n\n| d4 | Rumour |\n| --- | --- |\n| 1-4 | Fire |\n';
+    const h = harness({ 'Brew.md': note, 'Master.md': '' });
+    h.reader.setSources([
+      { path: 'Brew.md', table: 'Removed', index: 0, kind: 'items' },
+      { path: 'Brew.md', table: 'Rumours', index: 1, kind: 'text' },
+    ]);
+    await settled(h);
+    expect(await h.reader.resolver.resolve('Brew#Rumours', 'Master.md')).not.toHaveProperty('items');
+    h.reader.stop();
+  });
 });

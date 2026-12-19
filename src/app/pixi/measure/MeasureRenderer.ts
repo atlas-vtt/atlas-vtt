@@ -231,6 +231,15 @@ export class MeasureRenderer {
     return this.parts.playerViewLayers(seen);
   }
 
+  /**
+   * Every measurement's labels stand as they would at `zoom` until the returned function puts them
+   * back: the player window shows the stage through its own camera, and its labels keep their size
+   * there whatever the GM's zoom.
+   */
+  public labelsFor(zoom: number): () => void {
+    return this.layer.labelsFor(zoom);
+  }
+
   /** The measurements as the GM view shows them, whatever the canvas shows: for a picture of the scene. */
   public getGmViewLayers(): LayerVisibility[] {
     return this.parts.gmViewLayers();

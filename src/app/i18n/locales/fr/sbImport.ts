@@ -17,6 +17,7 @@ export const sbImport: Translation = {
   'sbImport.selectShown': 'Tout sélectionner (affichés)',
   'sbImport.list': 'Fiches',
   'sbImport.added': 'Ajouté à l\'import',
+  'sbImport.inCollection': 'Dans {collections}',
   'sbImport.noMatch': 'Aucune fiche ne correspond à votre recherche.',
   'sbImport.noneFound': 'Aucune note de fiche trouvée. Activez la lecture du frontmatter dans Fantasy Statblocks, ou ajoutez un bloc de code statblock à une note.',
   'sbImport.noneFoundInVault': 'Aucune note de fiche trouvée dans votre coffre.',

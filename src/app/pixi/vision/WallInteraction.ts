@@ -7,6 +7,7 @@ import type { WallSegment, WallType } from '../../types/wallTypes';
 import { connectedChain, endsAt, snapToWallEnd, type WallEnd } from '../lighting/wallEnds';
 import type { WallEdit } from '../lighting/wallJoints';
 import { levelObjects } from '../../levels/levelObjects';
+import { selectedLights, selectionAfterLightPress } from '../../lighting/lightSelection';
 import { dragThreshold } from '../utils/pointerReach';
 
 /** Screen pixels a pressed wall end must travel before it follows the pointer: less is a click. */
@@ -28,7 +29,8 @@ interface JointDrag {
 /**
  * Handles wall interaction: multi-selection, joint dragging, door toggling, bulk type changes
  * and deletion. Lights join the selection through `selectLight` (their markers take the pointer
- * themselves, see `LightInteraction`).
+ * themselves, see `LightInteraction`). The store's `selectedIds` is the one record of selected
+ * lights, which the clipboard, Delete and the light popover read with every tool.
  *
  * Multi-select: Ctrl/Cmd+click toggles a wall chain in/out of the selection.
  * Plain click replaces the selection with the clicked chain.
@@ -38,12 +40,17 @@ export class WallInteraction {
   private wallRenderer: WallRenderer;
   private drag: JointDrag | null = null;
   private selectedWallIds: Set<string> = new Set();
-  private selectedLightIds: Set<string> = new Set();
+  /** The selected lights the markers show, so a change of the selection that leaves them as they are redraws nothing. */
+  private shownLightIds: string[] = [];
+  private readonly unsubscribe: () => void;
 
   /** `onLightSelection` shows which lights are selected, on their markers. */
   constructor(store: StoreApi<ViewAtlasState>, wallRenderer: WallRenderer, private readonly onLightSelection: (lightIds: string[]) => void = () => undefined) {
     this.store = store;
     this.wallRenderer = wallRenderer;
+    this.unsubscribe = store.subscribe((state, previous) => {
+      if (state.selectedIds !== previous.selectedIds) this.showLights();
+    });
   }
 
   /** Handle pointer down. Returns true if something was hit. */
@@ -127,14 +134,11 @@ export class WallInteraction {
 
   private deleteSelection(): void {
     this.keepShownSelection();
-    this.store.getState().removeObjects([...this.selectedWallIds, ...this.selectedLightIds]);
+    // The removal takes the lights out of the store's selection too.
+    this.store.getState().removeObjects([...this.selectedWallIds, ...this.selectedLightIds()]);
     if (this.selectedWallIds.size > 0) {
       this.selectedWallIds.clear();
       this.wallRenderer.setSelectedWalls([]);
-    }
-    if (this.selectedLightIds.size > 0) {
-      this.selectedLightIds.clear();
-      this.onLightSelection([]);
     }
   }
 
@@ -176,14 +180,9 @@ export class WallInteraction {
     return Array.from(this.selectedWallIds);
   }
 
-  getSelectedLightIds(): string[] {
-    this.keepShownSelection();
-    return Array.from(this.selectedLightIds);
-  }
-
   hasSelection(): boolean {
     this.keepShownSelection();
-    return this.selectedWallIds.size > 0 || this.selectedLightIds.size > 0;
+    return this.selectedWallIds.size > 0 || this.selectedLightIds().length > 0;
   }
 
   /** A joint is held by the pointer, moved or not yet. */
@@ -212,8 +211,8 @@ export class WallInteraction {
       }
     } else {
       // Replace selection with this chain
+      this.dropLights();
       this.selectedWallIds = new Set(chainIds);
-      this.selectedLightIds.clear();
     }
 
     this.syncRendererSelection();
@@ -221,56 +220,64 @@ export class WallInteraction {
 
   /** Selects one wall alone, not its chain: the wall a door is placed in. */
   selectSegment(wallId: string): void {
+    this.dropLights();
     this.selectedWallIds = new Set([wallId]);
-    this.selectedLightIds.clear();
     this.syncRendererSelection();
   }
 
-  /** Selects a light; with `addToSelection` toggles it in or out. */
+  /** Selects a light, or with `addToSelection` toggles it, as `selectionAfterLightPress` says; a light selected alone drops the walls. */
   selectLight(lightId: string, addToSelection: boolean): void {
-    if (addToSelection) {
-      if (this.selectedLightIds.has(lightId)) {
-        this.selectedLightIds.delete(lightId);
-      } else {
-        this.selectedLightIds.add(lightId);
-      }
-    } else {
-      this.selectedLightIds = new Set([lightId]);
-      this.selectedWallIds.clear();
-    }
-
+    const state = this.store.getState();
+    const next = selectionAfterLightPress(state, lightId, addToSelection);
+    if (next) state.setSelection(next);
+    if (next && !addToSelection) this.selectedWallIds.clear();
     this.syncRendererSelection();
+  }
+
+  private selectedLightIds(): string[] {
+    return selectedLights(this.store.getState());
+  }
+
+  /** Takes the lights out of the store's selection, and leaves the rest of it. */
+  private dropLights(): void {
+    const state = this.store.getState();
+    const lights = new Set(this.selectedLightIds());
+    if (lights.size > 0) state.setSelection(state.selectedIds.filter((id) => !lights.has(id)));
+  }
+
+  /** Shows the selected lights on their markers when they changed. */
+  private showLights(): void {
+    const ids = this.selectedLightIds();
+    if (ids.length === this.shownLightIds.length && ids.every((id, index) => id === this.shownLightIds[index])) return;
+    this.shownLightIds = ids;
+    this.onLightSelection(ids);
   }
 
   /**
-   * Lets go of the selected walls and lights the floor shown does not hold: those of a floor the GM
-   * left, or deleted. No edit of the selection reaches what the GM cannot see.
+   * Lets go of the selected walls the floor shown does not hold: those of a floor the GM left, or
+   * deleted. No edit of the selection reaches what the GM cannot see; lights are read of the floor
+   * shown (`selectedLightIds`).
    */
   private keepShownSelection(): void {
-    const { walls, lights } = levelObjects(this.store.getState());
+    const { walls } = levelObjects(this.store.getState());
     let changed = false;
     for (const id of this.selectedWallIds) {
       if (walls[id]) continue;
       this.selectedWallIds.delete(id);
       changed = true;
     }
-    for (const id of this.selectedLightIds) {
-      if (lights[id]) continue;
-      this.selectedLightIds.delete(id);
-      changed = true;
-    }
     if (changed) this.syncRendererSelection();
   }
 
   clearSelection(): void {
+    this.dropLights();
     this.selectedWallIds.clear();
-    this.selectedLightIds.clear();
     this.syncRendererSelection();
   }
 
   private syncRendererSelection(): void {
     this.wallRenderer.setSelectedWalls(Array.from(this.selectedWallIds));
-    this.onLightSelection(Array.from(this.selectedLightIds));
+    this.showLights();
   }
 
   private holdJoint(wallId: string, vertex: 'p1' | 'p2', pressedAt: Point, plain: boolean): void {
@@ -286,5 +293,6 @@ export class WallInteraction {
 
   destroy(): void {
     this.endDrag();
+    this.unsubscribe();
   }
 }
