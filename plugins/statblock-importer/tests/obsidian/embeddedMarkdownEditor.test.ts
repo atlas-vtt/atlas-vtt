@@ -18,10 +18,14 @@ class StandInEditor {
   unloaded = false;
   _loaded = true;
   readonly editor: { cm: { contentDOM: HTMLElement; focus: () => void }; getValue: () => string };
-  constructor(_app: unknown, readonly containerEl: HTMLElement, readonly owner: Record<string, unknown>) {
+  constructor(app: App, readonly containerEl: HTMLElement, readonly owner: Record<string, unknown>) {
     const content = containerEl.ownerDocument.createElement('div');
     content.setAttribute('contenteditable', 'true');
     containerEl.append(content);
+    // As Obsidian's editor does, it makes its owner the active editor itself as it takes the focus, before the seam hears it.
+    content.addEventListener('focusin', () => {
+      if (!this.destroyed) app.workspace.activeEditor = owner as never;
+    });
     this.editor = { cm: { contentDOM: content, focus: () => content.focus() }, getValue: () => this.value };
     StandInEditor.last = this;
   }

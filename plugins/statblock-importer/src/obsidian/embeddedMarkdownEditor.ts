@@ -98,19 +98,15 @@ export function embeddedMarkdownEditor(app: App, host: HTMLElement, options: Not
   host.addEventListener('drop', noFiles, true);
   const content = editor.editor.cm.contentDOM;
   const workspace = app.workspace as { activeEditor: unknown };
-  let before: unknown = null;
-  let holding = false;
+  // Obsidian's editor makes its owner the active editor itself as it takes the focus, and never hands it back: the one
+  // before is kept from before the note had the focus, and given back as the note loses it or goes.
+  let before: unknown = workspace.activeEditor;
   const take = (): void => {
-    if (holding) return;
-    holding = true;
-    before = workspace.activeEditor;
+    if (workspace.activeEditor !== editor.owner) before = workspace.activeEditor;
     workspace.activeEditor = editor.owner;
   };
   const give = (): void => {
-    if (!holding) return;
-    holding = false;
     if (workspace.activeEditor === editor.owner) workspace.activeEditor = before;
-    before = null;
   };
   content.addEventListener('focusin', take);
   content.addEventListener('focusout', give);
@@ -125,6 +121,7 @@ export function embeddedMarkdownEditor(app: App, host: HTMLElement, options: Not
       host.removeEventListener('paste', noFiles, true);
       host.removeEventListener('drop', noFiles, true);
       give();
+      before = null;
       try {
         // An editor Obsidian loaded as a component is unloaded first, which takes off what it registered.
         if (Reflect.get(editor, '_loaded') === true) editor.unload?.();
