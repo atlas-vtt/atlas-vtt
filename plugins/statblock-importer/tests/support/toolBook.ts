@@ -82,6 +82,8 @@ export interface ToolBook {
   readonly regions: Region[];
   /** What Atlas showed the players, in order. */
   readonly shown: Shown[];
+  /** The handout players are shown, as Atlas keeps it: one shown from elsewhere in Atlas, or taken back in its bar (`set`). */
+  readonly handout: { readonly shown: () => boolean; readonly set: (shown: boolean) => void };
   /** Atlas shows what it held (`holdShow`). */
   readonly letShow: () => void;
   /** Escape pressed in the panel, as Obsidian hands it to the book's scope: whether the book took it. */
@@ -184,6 +186,7 @@ export async function openToolBook({ mode, width = 1100, height = 700, theme = '
   const drawn = (): number => host.querySelectorAll('.asi-reader-page canvas[data-drawn]').length;
   for (let tries = 0; tries < 200 && drawn() < 2; tries++) await act(async () => new Promise((done) => setTimeout(done, 20)));
   return {
+    handout: handouts,
     job, frame, host, keys, settings, renders, regions, shown,
     letShow: () => {
       for (const done of held.splice(0)) done();
