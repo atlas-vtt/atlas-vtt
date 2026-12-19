@@ -165,7 +165,7 @@ describe('showing a piece of a page to the players', () => {
 
 describe('the button of the piece to show', () => {
   /** The button's and its box's places after a box is drawn on the fourth page. */
-  async function drawn(area: Rect): Promise<{ button: HTMLButtonElement; at: number[]; frame: number[]; sheet: number[] }> {
+  async function drawn(area: Rect): Promise<{ button: HTMLButtonElement; at: readonly number[]; frame: readonly number[]; sheet: readonly number[] }> {
     book = await openToolBook({ mode: 'floating', width: 1100, height: 700, page: 3 });
     await settle();
     act(() => tool(book!).click());
@@ -175,7 +175,7 @@ describe('the button of the piece to show', () => {
     const button = element<HTMLButtonElement>(book.host, '.asi-show-area__show');
     return { button, at: box(button), frame: box(element(book.host, '.asi-show-area')), sheet: box(element(book.host, '.asi-reader-page[data-reader-page="3"] .asi-show-layer')) };
   }
-  const centre = (of: number[]): number => ((of[0] ?? 0) + (of[2] ?? 0)) / 2;
+  const centre = (of: readonly number[]): number => ((of[0] ?? 0) + (of[2] ?? 0)) / 2;
 
   it('stands centred under its box, in the look of a plain button and not the accent', async () => {
     const { button, at, frame } = await drawn([120, 200, 320, 360]);
@@ -198,6 +198,6 @@ describe('the button of the piece to show', () => {
     await book?.unmount();
     const tall = await drawn([120, 4, 320, PAGE.height - 4]);
     expect(tall.button.getAttribute('data-place')).toBe('inside');
-    expect([tall.at[1] > (tall.frame[1] ?? 0), tall.at[3] < (tall.frame[3] ?? 0)]).toEqual([true, true]);
+    expect([(tall.at[1] ?? 0) > (tall.frame[1] ?? 0), (tall.at[3] ?? Infinity) < (tall.frame[3] ?? 0)]).toEqual([true, true]);
   });
 });
