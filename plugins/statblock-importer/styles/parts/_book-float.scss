@@ -1,8 +1,8 @@
 // A book read in a floating panel (`data-reading`, a tool on its pages included): the pages fit below the top row and
-// the reader's bar, so no part of a page lies under a bar, and nothing moves as the bars come and go. While the panel
-// rests without the pointer over it (Atlas sets `data-atlas-panel-idle` on the host), the bars fade out and only the
-// pages are left in the panel's frame. In book only the pages fill the frame under the bars. Over the whole view, and
-// under a tool's own view of the book, the bars keep their rows.
+// the reader's bar, so no part of a page lies under a bar. In book only (Zen mode) the pages fill the frame under the
+// bars, and while the panel rests without the pointer over it (`data-atlas-panel-idle` on the host, set in Zen mode
+// alone) the bars fade out and only the pages are left. Over the whole view, and under a tool's own view of the book,
+// the bars keep their rows.
 @use '../kit/tokens' as *;
 @use '../kit/mixins' as *;
 

@@ -7,17 +7,18 @@ export const IDLE_DELAY_MS = 500;
 const EDITABLE = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])';
 
 /**
- * Whether a floating panel rests: the pointer (mouse or pen) is not over it, no press that began in it is held (a
- * move, a resize, a selection), and focus is not in a field inside it. It wakes at once on the pointer's return and
+ * Whether a floating panel in Zen mode (`zen`), which shows its pages alone at rest, rests: the pointer (mouse or
+ * pen) is not over it, no press that began in it is held (a move, a resize, a selection), and focus is not in a field
+ * inside it. Outside Zen mode a panel keeps its bars whether the pointer is over it or not. It wakes at once on the pointer's return and
  * rests only `IDLE_DELAY_MS` after it left. A touch shows it and leaves no hover to lose, so touch alone never idles it; a
  * window with no hover at all starts shown.
  */
-export function usePanelIdle(frame: RefObject<HTMLElement | null>, floating: boolean): boolean {
+export function usePanelIdle(frame: RefObject<HTMLElement | null>, zen: boolean): boolean {
   const [idle, setIdle] = useState(false);
 
   useEffect(() => {
     const element = frame.current;
-    if (!element || !floating) return undefined;
+    if (!element || !zen) return undefined;
     const win = element.ownerDocument.defaultView;
     if (!win) return undefined;
     let hovered = element.matches(':hover') || win.matchMedia('(hover: none)').matches;
@@ -86,7 +87,7 @@ export function usePanelIdle(frame: RefObject<HTMLElement | null>, floating: boo
       win.removeEventListener('pointerup', release);
       win.removeEventListener('pointercancel', release);
     };
-  }, [frame, floating]);
+  }, [frame, zen]);
 
   return idle;
 }
