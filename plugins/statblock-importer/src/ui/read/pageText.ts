@@ -1,3 +1,4 @@
+import { copiedText } from '../../read/copiedText';
 import { mergeLineRects, charRect } from '../../read/readerGeometry';
 import type { ReaderLine, ReaderPage } from '../../read/readerTypes';
 import { foldChar } from '../../read/bookSearch';
@@ -28,15 +29,10 @@ export function rangeRects(page: Pick<ReaderPage, 'lines'>, from: number, to: nu
   return mergeLineRects(boxes);
 }
 
-/** The page's characters `from` to `to` (the end left out) as a selection: its text on one line, and its line boxes. */
+/** The page's characters `from` to `to` (the end left out) as a selection: its text as text is copied (`copiedText`), and its line boxes. */
 export function selectionOf(page: Pick<ReaderPage, 'lines'>, pageIndex: number, from: number, to: number): PageSelection | null {
   if (to <= from || !lineAt(page.lines, from)) return null;
-  const parts = page.lines.flatMap((line) => {
-    const start = Math.max(from, line.first) - line.first;
-    const end = Math.min(to, line.first + line.text.length) - line.first;
-    return end > start ? [line.text.slice(start, end)] : [];
-  });
-  const text = parts.join(' ').replace(/\s+/g, ' ').trim();
+  const text = copiedText(page, from, to);
   const rects = rangeRects(page, from, to);
   return text && rects.length > 0 ? { page: pageIndex, rects, text } : null;
 }

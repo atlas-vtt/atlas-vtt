@@ -11,6 +11,7 @@ import { usePageRender } from './useScanRender';
 import { useBookSession } from '../panel/PanelContext';
 import { copyLink } from './bookLinks';
 import { selectedChars } from './domSelection';
+import { copiedText } from '../../read/copiedText';
 import { FindMarks, FlashMarks, HighlightMarks, PageLinks } from './PageMarks';
 import { PageReferenceLinks } from './PageReferenceLinks';
 import { highlightAt, selectionOf } from './pageText';
@@ -131,9 +132,15 @@ export function ReaderPage({ page, width, height, scale, base, deferRenderMs = 0
     return () => doc.removeEventListener('pointerup', up);
   }, [selecting, release]);
 
+  // The selection as text to paste: paragraphs, not the text layer's lines (`copiedText`).
+  const selectedText = (): string => {
+    const layer = box.current?.querySelector('.asi-reader-text');
+    const chars = layer ? selectedChars(layer, box.current?.ownerDocument.getSelection() ?? null) : null;
+    return chars && data ? copiedText(data, chars.from, chars.to) : '';
+  };
   const menu = (event: React.MouseEvent): void => {
     event.preventDefault();
-    const selected = event.currentTarget.ownerDocument.getSelection()?.toString() ?? '';
+    const selected = selectedText();
     const shown = new Menu();
     if (selected.trim()) shown.addItem((item) => item.setTitle(t('reader.copyText')).setIcon('copy').onClick(() => void navigator.clipboard.writeText(selected)));
     shown.addItem((item) => item.setTitle(t('reader.copyPageLink')).setIcon('link').onClick(() => copyLink(link(pageSubpath(page), page))));
@@ -179,6 +186,12 @@ export function ReaderPage({ page, width, height, scale, base, deferRenderMs = 0
         release(event.clientX, event.clientY);
       }}
       onContextMenu={menu}
+      onCopy={(event) => {
+        const selected = selectedText();
+        if (!selected) return;
+        event.preventDefault();
+        event.clipboardData.setData('text/plain', selected);
+      }}
     >
       <BitmapCanvas bitmap={bitmap} className="asi-book-page__canvas asi-region__canvas" label={t('book.pageLabel', { page: page + 1 })} />
       <HighlightMarks highlights={highlights} page={size} over={pointing.over} pressed={pointing.pressed} />
