@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ItemView } from 'obsidian';
 import { LOCAL_PLAYER_VIEW_TYPE, LocalPlayerView } from '../../src/app/local-player-view';
 import { PlayerWindowService } from '../../src/app/services/PlayerWindowService';
+import { showNotice } from '../../src/app/ui/notice';
 import { obsidianWindows, type Windows } from '../helpers/obsidianWindows';
 
 const SCENE = { tabId: 'tavern', filePath: 'maps/tavern.atlasmap' };
@@ -40,6 +41,9 @@ describe('the player window and Obsidian\'s active window', () => {
     windows.focus(view!.containerEl.win);
     // At once: what runs before Obsidian moves the active leaf 100 ms later already finds the GM's window.
     expect(activeWindow === window, 'the main window is the active one at once').toBe(true);
+    showNotice('Player view shows The Stable');
+    expect(view!.containerEl.doc.querySelector('.notice')).toBeNull();
+    expect(document.querySelector('.notice')?.textContent).toBe('Player view shows The Stable');
     await vi.advanceTimersByTimeAsync(200);
     expectGmActive(map);
   });
