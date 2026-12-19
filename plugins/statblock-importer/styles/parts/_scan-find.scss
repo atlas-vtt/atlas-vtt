@@ -1,9 +1,7 @@
-// The book's search and bookmarks in its bar: a field that opens from a button with its hits listed
-// under it, and the bookmarks listed under theirs. The active hit and a marked page take the neutral look.
+// The book's bookmarks in its bar, listed under their button. A marked page takes the neutral look.
 @use '../kit/tokens' as *;
 @use '../kit/mixins' as *;
 
-$find-width: 280px;
 $list-width: 420px;
 $list-max-height: 60vh;
 
@@ -37,7 +35,6 @@ $list-max-height: 60vh;
 
 @mixin scan-find {
   .asi-importer {
-    .asi-book-find,
     .asi-book-marks {
       position: relative;
       flex: none;
@@ -163,71 +160,12 @@ $list-max-height: 60vh;
       }
     }
 
-    .asi-book-find__field {
-      @include atlas-flex-row($spacing-xs);
-      box-sizing: border-box;
-      width: $find-width;
-      height: var(--input-height);
-      padding: 0 $spacing-s;
-      background: var(--background-modifier-form-field);
-      border: $border-width-s solid var(--background-modifier-border);
-      border-radius: $radius-m;
-
-      > svg {
-        flex: none;
-        width: $icon-s;
-        height: $icon-s;
-        color: var(--text-muted);
-      }
-
-      input {
-        @include atlas-flush-input;
-      }
-    }
-
-    .asi-book-find__results {
-      @include bar-popover;
-    }
-
-    .asi-book-find__list {
-      @include atlas-flex-col(0);
-      overflow-y: auto;
-      min-height: 0;
-    }
-
-    .asi-book-find__hit {
-      @include bar-row;
-
-      &[aria-selected='true'] {
-        background: var(--background-modifier-hover);
-      }
-    }
-
-    .asi-book-find__label {
-      flex: 1 1 auto;
-      min-width: 0;
-      @include atlas-truncate;
-    }
-
-    .asi-book-find__snippet {
-      @include atlas-line-clamp(2);
-      white-space: normal;
-      color: var(--text-muted);
-
-      mark {
-        background: var(--text-highlight-bg);
-        color: var(--text-normal);
-      }
-    }
-
-    .asi-book-find__page,
     .asi-book-marks__page {
       flex: none;
       color: var(--text-muted);
       font-variant-numeric: tabular-nums;
     }
 
-    .asi-book-find__note,
     .asi-book-marks__empty {
       margin: 0;
       padding: $spacing-xs $spacing-s;

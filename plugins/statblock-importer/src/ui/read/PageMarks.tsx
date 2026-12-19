@@ -5,6 +5,7 @@ import type { Highlight, ReaderLink, ReaderPage } from '../../read/readerTypes';
 import { LabelTooltip } from '../common/primitives';
 import { placed, type PageSize } from './placed';
 import { findMarks, rectsOverlap } from './pageText';
+import type { FindMarkHit } from './BookFind';
 import { useReader } from './ReaderContext';
 
 /** What the Read tab draws over a page: highlights, search matches and a place lit, under the text; links over it. */
@@ -25,21 +26,28 @@ export function HighlightMarks({ highlights, page }: { highlights: readonly High
   );
 }
 
+/** Points over a place a contents entry names within which its title may still stand. */
+const TITLE_SLACK = 30;
+
+/** Which of the page's matches is the result gone to; `-1` for none. */
+function currentMark(marks: readonly (readonly Rect[])[], target: FindMarkHit | null): number {
+  if (!target) return -1;
+  const { rects, top } = target;
+  if (rects && rects.length > 0) return marks.findIndex((boxes) => boxes.some((box) => rects.some((each) => rectsOverlap(box, each))));
+  if (top !== undefined) {
+    const under = marks.findIndex((boxes) => (boxes[0]?.[3] ?? -Infinity) >= top - TITLE_SLACK);
+    if (under >= 0) return under;
+  }
+  return target.index;
+}
+
 /** Every match of the search on the page; the one gone to stands out. */
 export function FindMarks({ data, pageIndex, page }: { data: ReaderPage; pageIndex: number; page: PageSize }): React.JSX.Element | null {
   const { mark } = useReader();
   const query = mark?.query ?? '';
   const marks = useMemo(() => (query ? findMarks(data, query) : []), [data, query]);
-  const target = mark?.hit?.page === pageIndex ? mark.hit : null;
-  const targetRects = target?.rects && target.rects.length > 0 ? target.rects : null;
-  return (
-    <>
-      {marks.map((rects, index) => {
-        const current = target !== null && (targetRects ? rects.some((box) => targetRects.some((each) => rectsOverlap(box, each))) : index === target.index);
-        return <Boxes key={index} rects={rects} page={page} className="asi-reader-found" data-current={current || undefined} />;
-      })}
-    </>
-  );
+  const current = currentMark(marks, mark?.hit?.page === pageIndex ? mark.hit : null);
+  return <>{marks.map((rects, index) => <Boxes key={index} rects={rects} page={page} className="asi-reader-found" data-current={index === current || undefined} />)}</>;
 }
 
 /** The place a link named, lit for a moment. */

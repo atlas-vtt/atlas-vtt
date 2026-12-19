@@ -21,6 +21,7 @@
 @use 'parts/scan-art' as scan-art;
 @use 'parts/scan-squares' as scan-squares;
 @use 'parts/scan-find' as scan-find;
+@use 'parts/book-find' as book-find;
 @use 'parts/reader' as reader;
 @use 'parts/reader-tools' as reader-tools;
 @use 'parts/screen-book' as screen-book;
@@ -51,6 +52,7 @@
 @include scan-art.scan-art;
 @include scan-squares.scan-squares;
 @include scan-find.scan-find;
+@include book-find.book-find;
 @include reader.reader;
 @include reader-tools.reader-tools;
 @include screen-book.screen-book;
