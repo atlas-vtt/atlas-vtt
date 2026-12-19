@@ -25,6 +25,7 @@
 @use 'parts/reader' as reader;
 @use 'parts/reader-tools' as reader-tools;
 @use 'parts/side-search' as side-search;
+@use 'parts/highlight-note' as highlight-note;
 @use 'parts/screen-book' as screen-book;
 @use 'parts/page-turn' as page-turn;
 @use 'parts/spine' as spine;
@@ -57,6 +58,7 @@
 @include reader.reader;
 @include reader-tools.reader-tools;
 @include side-search.side-search;
+@include highlight-note.highlight-note;
 @include screen-book.screen-book;
 @include page-turn.page-turn;
 @include spine.spine;

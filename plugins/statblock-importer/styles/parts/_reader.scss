@@ -393,19 +393,24 @@ $found-ring: #a8480a;
       }
     }
 
+    // Its colours and actions in a row, a highlight's note under them.
     .asi-reader-popover {
       @include atlas-elevated-surface;
-      @include atlas-flex-row($spacing-s);
+      @include atlas-flex-col($spacing-s);
       position: absolute;
       z-index: 2;
       box-sizing: border-box;
-      // Moved sideways to stay inside the spread's view (`useInsideView`).
-      translate: var(--asi-popover-shift, 0px) 0;
+      // Moved to stay inside the spread's view (`useInsideView`).
+      translate: var(--asi-popover-shift, 0px) var(--asi-popover-lift, 0px);
       margin-block: $spacing-xs;
       padding: $spacing-s;
       white-space: nowrap;
       user-select: none;
       cursor: default;
+    }
+
+    .asi-reader-popover__row {
+      @include atlas-flex-row($spacing-s);
     }
 
     .asi-reader-popover__colors {

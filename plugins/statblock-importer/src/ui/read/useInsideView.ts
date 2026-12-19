@@ -21,18 +21,22 @@ export function shiftInside(popover: Span, view: Span, margin = MARGIN): number 
 
 /**
  * Keeps a popover laid on a page inside the spread's view: it stands at its text's left edge, so text near the view's
- * right edge put its buttons past the panel, where presses reached the map. The page is scaled by the zoom, so the
- * screen shift is turned back into the page's own pixels.
+ * right edge put its buttons past the panel, where presses reached the map; and a popover grown by a note near the
+ * view's foot rises to stay in it. The page is scaled by the zoom, so the screen shifts are turned back into the page's
+ * own pixels; the page itself never moves.
  */
 export function useInsideView(popover: RefObject<HTMLElement | null>): void {
   useLayoutEffect(() => {
     const element = popover.current;
     const view = element?.closest('.asi-book-spread');
     if (!element || !view) return;
-    element.setCssProps({ '--asi-popover-shift': '0px' });
+    element.setCssProps({ '--asi-popover-shift': '0px', '--asi-popover-lift': '0px' });
     const box = element.getBoundingClientRect();
+    const bounds = view.getBoundingClientRect();
     const scale = element.offsetWidth > 0 ? box.width / element.offsetWidth : 1;
-    const shift = shiftInside(box, view.getBoundingClientRect());
+    const shift = shiftInside(box, bounds);
+    const lift = shiftInside({ left: box.top, right: box.bottom }, { left: bounds.top, right: bounds.bottom });
     if (shift !== 0) element.setCssProps({ '--asi-popover-shift': `${shift / scale}px` });
+    if (lift !== 0) element.setCssProps({ '--asi-popover-lift': `${lift / scale}px` });
   });
 }

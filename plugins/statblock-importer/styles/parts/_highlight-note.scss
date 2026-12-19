@@ -1,0 +1,121 @@
+// A highlight's note in its popover, and the signs that a highlight carries one.
+@use '../kit/tokens' as *;
+@use '../kit/mixins' as *;
+@use 'reader' as reader;
+
+/// The note's width: room for a line of prose, inside the narrowest panel.
+$note-width: 320px;
+/// Past this height the note scrolls under Atlas's scrollbar.
+$note-height: 260px;
+
+@mixin highlight-note {
+  .asi-importer {
+    // Part of the popover's own surface: no box of its own inside it.
+    .asi-reader-note {
+      box-sizing: border-box;
+      width: min(#{$note-width}, 70vw);
+      max-height: $note-height;
+      overflow-y: auto;
+      color: var(--text-normal);
+      font-size: $font-ui-small;
+      white-space: normal;
+      user-select: text;
+      cursor: text;
+
+      &:focus,
+      &:focus-visible {
+        outline: none;
+        box-shadow: none;
+      }
+    }
+
+    // Obsidian's editor brings its own room around the text, sized for a note's page: here it lies flush.
+    .asi-reader-note__editor {
+      .cm-editor,
+      .cm-scroller,
+      .markdown-source-view {
+        height: auto;
+        padding: 0;
+        background: none;
+      }
+
+      .cm-content,
+      .cm-line {
+        padding-inline: 0;
+      }
+
+      .cm-editor.cm-focused {
+        outline: none;
+      }
+    }
+
+    // The field written in where Obsidian's editor is not to be had.
+    .asi-reader-note__field {
+      &,
+      &:hover,
+      &:focus,
+      &:focus-visible {
+        box-sizing: border-box;
+        width: 100%;
+        min-height: calc(4lh + 2px);
+        padding: 0;
+        border: none;
+        background: none;
+        box-shadow: none;
+        outline: none;
+        resize: none;
+        color: var(--text-normal);
+        font: inherit;
+        field-sizing: content;
+      }
+    }
+
+    .asi-reader-note__text {
+      > :first-child {
+        margin-top: 0;
+      }
+
+      > :last-child {
+        margin-bottom: 0;
+      }
+    }
+
+    // On the page, beside the end of a noted highlight's first line: a dot of its colour, deeper.
+    .asi-reader-mark__note {
+      @each $name, $colour in reader.$highlights {
+        &[data-color='#{$name}'] {
+          fill: color-mix(in oklch, #{$colour} 55%, black);
+        }
+      }
+    }
+
+    // In the side panel's list, after a noted highlight's text.
+    .asi-reader-side__noted {
+      display: inline-flex;
+      flex: none;
+      color: var(--text-muted);
+
+      svg {
+        width: $icon-xs;
+        height: $icon-xs;
+      }
+    }
+
+    // The notice's way to take back what it tells of.
+    .asi-notice__undo {
+      &,
+      &:hover {
+        margin-inline-start: $spacing-xs;
+        padding: 0;
+        border: none;
+        background: none;
+        box-shadow: none;
+        color: var(--text-normal);
+        font: inherit;
+        font-weight: $font-weight-semibold;
+        text-decoration: underline;
+        cursor: pointer;
+      }
+    }
+  }
+}
