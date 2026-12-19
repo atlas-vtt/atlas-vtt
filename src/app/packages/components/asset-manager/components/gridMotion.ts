@@ -39,6 +39,26 @@ export function shownCell(x: number, y: number): TargetAndTransition {
   return { opacity: 1, transform: cellTransform(x, y), pointerEvents: 'auto', transitionEnd: { zIndex: RESTING_LAYER } };
 }
 
+/** A cell where it stands, in grid pixels, and the row it stands in. */
+export interface CellPlace {
+  readonly x: number;
+  readonly y: number;
+  readonly row: number;
+}
+
+/**
+ * A card that changes row: gliding there would carry it across the faces of the cards it passes, so it fades out
+ * where it stood and in at its new cell, drawn below the cards around it the while, as a leaving card is.
+ */
+export function hoppingCell(from: CellPlace, to: CellPlace): TargetAndTransition {
+  const away = cellTransform(from.x, from.y);
+  const there = cellTransform(to.x, to.y);
+  return { opacity: [1, 0, 0, 1], transform: [away, away, there, there], pointerEvents: 'auto', zIndex: 0, transitionEnd: { zIndex: RESTING_LAYER } };
+}
+
+/** Out over the first half of a glide, in over the second: it is at its new cell as the cards that glide are at theirs. */
+export const HOP_TRANSITION: Transition = { default: { duration: 0.3, times: [0, 0.45, 0.55, 1], ease: 'easeInOut' }, zIndex: INSTANT };
+
 /** Fades a card out where it stands, below the cards moving over it, and lets clicks pass through. */
 function exitingCell(x: number, y: number, still: boolean): TargetAndTransition {
   return {
