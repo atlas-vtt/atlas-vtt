@@ -83,6 +83,7 @@ export const book = {
   'book.saved.collection': { one: '{count} token in {collection}', other: '{count} tokens in {collection}' },
   'book.saved.library': { one: '{count} token in Atlas\'s library', other: '{count} tokens in Atlas\'s library' },
   'book.saved.updated': { one: '{count} token changed where it is in Atlas\'s library', other: '{count} tokens changed where they are in Atlas\'s library' },
+  'book.saved.unchanged': { one: '{count} token unchanged', other: '{count} tokens unchanged' },
   'book.saved.patched': { one: '{count} note you changed in the vault kept your changes: only what changed in the book was written to it.', other: '{count} notes you changed in the vault kept your changes: only what changed in the book was written to them.' },
   'book.saved.conflicts': { one: '{count} note kept values you changed in the vault where the book holds others.', other: '{count} notes kept values you changed in the vault where the book holds others.' },
   'book.saved.keptPictures': { one: '{count} note kept the picture you gave it in the vault.', other: '{count} notes kept the pictures you gave them in the vault.' },

@@ -40,7 +40,7 @@ function madeNow<T extends { readonly of: Parameters<typeof fileKey>[0] }>(befor
  * where they lie; those it made are counted by the collection they were made in, the chosen one's (`collection`)
  * apart from others an import tried before in another left (`elsewhere`).
  */
-export function saveSummary(before: SavedRecord, after: SavedRecord & { readonly folder: string; readonly collectionId: string | null }, tokens: TokenLibrary | null, result: Pick<BookSaveResult, 'patched' | 'conflicts' | 'keptPictures'>, made?: ReadonlyMap<string, string>): SaveSummary {
+export function saveSummary(before: SavedRecord, after: SavedRecord & { readonly folder: string; readonly collectionId: string | null }, tokens: TokenLibrary | null, result: Pick<BookSaveResult, 'patched' | 'conflicts' | 'keptPictures'> & { readonly unchangedTokens?: number }, made?: ReadonlyMap<string, string>): SaveSummary {
   const files = madeNow(before.saved, after.saved, fileState);
   const count = (kind: string): number => files.filter((file) => file.of.kind === kind).length;
   const inLibrary = new Set(madeNow(before.library, after.library, tokenState).map((token) => token.tokenId));
@@ -50,6 +50,7 @@ export function saveSummary(before: SavedRecord, after: SavedRecord & { readonly
     tokens: count('token'),
     folder: after.folder,
     library: inLibrary.size > 0 ? libraryOf([...inLibrary], made, after.collectionId, tokens) : null,
+    ...(result.unchangedTokens ? { unchanged: result.unchangedTokens } : {}),
     patched: result.patched.length,
     conflicts: result.conflicts.length,
     keptPictures: result.keptPictures.length,

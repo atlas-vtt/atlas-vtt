@@ -65,6 +65,8 @@ export interface BookSaveResult extends SavedRecord {
   readonly conflicts: readonly string[];
   /** Notes whose picture the user changed since, which the draft asks another of: they kept theirs. */
   readonly keptPictures: readonly string[];
+  /** Tokens already imported and unchanged in this save, skipped without redrawing or calling Atlas. */
+  readonly unchangedTokens: number;
 }
 
 export function messageOf(error: unknown): string {
@@ -107,6 +109,7 @@ export async function saveBook(input: BookSaveInput): Promise<BookSaveResult> {
   const patched: string[] = [];
   const conflicts: string[] = [];
   const keptPictures: string[] = [];
+  let unchangedTokens = 0;
   const tell = (): void => input.record?.({ saved: [...saved.values()], library: [...library.values()] });
   const keep = (file: WrittenFile): void => {
     saved.set(fileKey(file.of), file);
@@ -181,18 +184,18 @@ export async function saveBook(input: BookSaveInput): Promise<BookSaveResult> {
       const classified = classifyPlannedToken(tokens, token, before, now, input.tag ?? null);
       if (classified.kind === 'unchanged') {
         images.set(fileKey(token.of), classified.token.imagePath);
+        unchangedTokens++;
       } else if (classified.kind === 'mark-tagged') {
         library.set(fileKey(token.of), classified.token);
         images.set(fileKey(token.of), classified.token.imagePath);
         marked = true;
-      } else {
-        workTokens.push(classified);
-      }
+        unchangedTokens++;
+      } else workTokens.push(classified);
     }
     if (marked) tell();
     for (const token of chosen) {
       const before = library.get(fileKey(token.of));
-      if (isChosenUnchanged(token, before)) images.set(fileKey(token.of), before!.imagePath);
+      if (isChosenUnchanged(token, before)) { images.set(fileKey(token.of), before!.imagePath); unchangedTokens++; }
       else workChosen.push(token);
     }
   }
@@ -218,7 +221,9 @@ export async function saveBook(input: BookSaveInput): Promise<BookSaveResult> {
 
   for (const picture of pictures) {
     await step(picture.path, async () => {
-      const file = await ensurePicture(input, picture, saved.get(fileKey(picture.of)));
+      const before = saved.get(fileKey(picture.of));
+      const file = await ensurePicture(input, picture, before);
+      if (file === before && picture.of.kind === 'token') unchangedTokens++;
       if (file !== EDITED) keep(file);
       images.set(fileKey(picture.of), picture.path);
     });
@@ -226,16 +231,10 @@ export async function saveBook(input: BookSaveInput): Promise<BookSaveResult> {
   if (tokens) {
     const artPicture = artDrawer((crop) => input.picture(crop, TOKEN_PICTURE_SIDE), input.vaultPicture);
     await runTokenWork({
-      tokens,
-      work: workTokens,
-      artPicture,
-      library,
-      tell,
+      tokens, work: workTokens, artPicture, library, tell,
       pending: (token, collectionId) => tokenRecord.pending(token, collectionId),
       pendingBatch: input.pendingBatch ? async (batch, collectionId) => input.pendingBatch!({ collectionId, known: await knownFor(collectionId), tokens: batch }) : undefined,
-      withPictureHelpers: input.withPictureHelpers,
-      tag: input.tag ?? null,
-      stopped,
+      withPictureHelpers: input.withPictureHelpers, tag: input.tag ?? null, stopped,
       onDone: (made) => images.set(fileKey(made.of), made.imagePath),
       onFailed: (name, error) => failed.push({ path: name, reason: messageOf(error) }),
       onStep: advance,
@@ -265,7 +264,7 @@ export async function saveBook(input: BookSaveInput): Promise<BookSaveResult> {
       });
     }
   }
-  const result = (): BookSaveResult => ({ saved: [...saved.values()], library: [...library.values()], failed, patched, conflicts, keptPictures });
+  const result = (): BookSaveResult => ({ saved: [...saved.values()], library: [...library.values()], failed, patched, conflicts, keptPictures, unchangedTokens });
   // What is no longer asked for goes only once everything asked for is there: a note that failed may still name a picture the plan lets go.
   if (stopped() || failed.length > 0) return result();
   for (const file of plan.stale) {

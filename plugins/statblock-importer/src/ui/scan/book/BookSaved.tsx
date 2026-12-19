@@ -44,10 +44,12 @@ export interface SavedLine {
 /** What an import wrote and where, under its title, line by line. */
 export function savedLines(summary: SaveSummary, tokensOnly: boolean): SavedLine[] {
   const pictures = writtenPictures(summary, tokensOnly);
+  const changed = summary.statblocks + summary.pictures + summary.tokens > 0 || summary.library !== null;
   return [
     ...(summary.statblocks + summary.pictures + summary.tokens > 0 ? [{ text: summary.folder ? t('book.saved.folder', { folder: summary.folder }) : t('book.saved.root') }] : []),
     ...(summary.library ? libraryLines(summary.library).map((text) => ({ text })) : []),
     ...(pictures ? [{ text: pictures, muted: true }] : []),
+    ...(changed && summary.unchanged && summary.unchanged > 0 ? [{ text: t('book.saved.unchanged', { count: summary.unchanged }), muted: true }] : []),
     ...(summary.patched > 0 ? [{ text: t('book.saved.patched', { count: summary.patched }) }] : []),
     ...(summary.conflicts > 0 ? [{ text: t('book.saved.conflicts', { count: summary.conflicts }) }] : []),
     ...(summary.keptPictures > 0 ? [{ text: t('book.saved.keptPictures', { count: summary.keptPictures }) }] : []),
