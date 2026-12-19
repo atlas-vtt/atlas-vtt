@@ -9,6 +9,9 @@ $stash-card-radius: #{9%} / #{6.429%};
 // dark one on a dark map.
 $stash-cover-edge: 0 0 0 1px rgba(0, 0, 0, 0.42), 0 1px 2px rgba(0, 0, 0, 0.32), 0 6px 18px rgba(0, 0, 0, 0.34);
 $stash-cover-light: inset 0 0 0 1px rgba(255, 255, 255, 0.24);
+// A cover of the open column stands clear of the map: the same fine frame, a close shadow where it touches, and two
+// wider ones that fall below it and reach out beside it, where the column's edge meets the map.
+$stash-cover-lifted: 0 0 0 1px rgba(0, 0, 0, 0.42), 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 14px rgba(0, 0, 0, 0.38), 0 16px 36px rgba(0, 0, 0, 0.36);
 // What Atlas's own controls take at the view's bottom left, their inset from its edge included (online play's button);
 // Atlas sets it on its host. The stash stands $spacing-s above it, as it stands $spacing-s from the left edge.
 $corner-room: var(--atlas-overlay-corner-room, 0px);
@@ -99,6 +102,12 @@ $corner-room: var(--atlas-overlay-corner-room, 0px);
         box-shadow: $stash-cover-edge;
       }
 
+      transition: box-shadow $transition-normal $transition-ease;
+
+      @media (prefers-reduced-motion: reduce) {
+        transition: none;
+      }
+
       // The frame's light side lies over the cover.
       &::after {
         content: '';
@@ -164,6 +173,13 @@ $corner-room: var(--atlas-overlay-corner-room, 0px);
       height: $button-height-s;
       border-radius: $radius-full;
       transition: opacity $transition-fast $transition-ease;
+    }
+
+    .asi-stash__card[data-open] .asi-stash__face {
+      &,
+      &:focus-visible {
+        box-shadow: $stash-cover-lifted;
+      }
     }
 
     // A hover counts once the pointer has moved since the column opened (`data-armed`), not while cards slide under it.

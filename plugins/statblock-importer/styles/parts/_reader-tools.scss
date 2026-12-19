@@ -185,24 +185,11 @@
         }
       }
 
+      // Its rows end where its tabs and its foot end, the rail's inset from the panel's edge, a section's room under
+      // the tabs.
       .asi-token-list {
         flex: 1 1 auto;
-      }
-
-      // After an import its card takes the list's room, read from the top.
-      .asi-step {
-        flex: 1 1 auto;
-        min-height: 0;
-        padding: $spacing-m;
-      }
-
-      // The panel is its surface: no card of its own inside it.
-      .asi-scan-card {
-        padding: 0;
-        border: 0;
-        border-radius: 0;
-        background: none;
-        box-shadow: none;
+        padding: $sidebar-section-gap $sidebar-padding $spacing-s;
       }
     }
 

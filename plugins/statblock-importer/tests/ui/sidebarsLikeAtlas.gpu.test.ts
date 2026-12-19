@@ -85,8 +85,10 @@ describe('the docked side panels', () => {
         ground: [style.backgroundColor, getComputedStyle(end).backgroundColor],
         text: [style.color, getComputedStyle(end).color],
         inset: [style.paddingLeft, style.paddingRight, style.paddingBottom, endTabs.paddingLeft, endTabs.paddingRight, foot.paddingLeft, foot.paddingBottom],
-        // At the top as the rail and the header beside it, in Atlas and here: the first rows share their top edge.
+        // The rail's inset at its top as at its sides: its first row stands that far under the panel's edge, level with
+        // the top row's buttons, which stand the panel's one inset under it too.
         top: rect(side.querySelector('.asi-reader-side__tabs')).top - rect(at.host.querySelector('.asi-book-header__start .btn')).top,
+        above: style.paddingTop,
         gap: search.top - tabs.bottom,
         lines: [side, end].flatMap((each) => ['Top', 'Right', 'Bottom', 'Left'].map((edge) => getComputedStyle(each).getPropertyValue(`border-${edge.toLowerCase()}-width`))),
         beside: getComputedStyle(at.host.querySelector('.asi-reader__spread')!).backgroundColor,
@@ -97,6 +99,7 @@ describe('the docked side panels', () => {
         text: [rail.color, rail.color],
         inset: Array.from({ length: 7 }, () => content.paddingTop),
         top: 0,
+        above: content.paddingTop,
         gap: atlasGap,
         lines: Array.from({ length: 8 }, () => '0px'),
         beside: getComputedStyle(atlas.querySelector('.atlas-asset-manager-container')!).backgroundColor,

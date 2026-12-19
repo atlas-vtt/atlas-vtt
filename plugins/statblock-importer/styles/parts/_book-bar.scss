@@ -16,7 +16,7 @@ $bar-full-width: 1440px;
       @include atlas-flex-row($spacing-m);
       flex-wrap: wrap;
       box-sizing: border-box;
-      padding: $spacing-m;
+      padding: $panel-inset;
       border-bottom: $border-width-s solid var(--divider-color);
       white-space: nowrap;
 

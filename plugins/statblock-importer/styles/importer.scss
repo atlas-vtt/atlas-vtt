@@ -13,6 +13,7 @@
 @use 'parts/workspace' as workspace;
 @use 'parts/scan' as scan;
 @use 'parts/scan-book' as scan-book;
+@use 'parts/book-header' as book-header;
 @use 'parts/book-bar' as book-bar;
 @use 'parts/scan-page' as scan-page;
 @use 'parts/teach' as teach;
@@ -24,8 +25,10 @@
 @use 'parts/book-find' as book-find;
 @use 'parts/reader' as reader;
 @use 'parts/reader-tools' as reader-tools;
+@use 'parts/tokens-saved' as tokens-saved;
 @use 'parts/side-search' as side-search;
 @use 'parts/highlight-note' as highlight-note;
+@use 'parts/show-pictures' as show-pictures;
 @use 'parts/screen-book' as screen-book;
 @use 'parts/page-turn' as page-turn;
 @use 'parts/spine' as spine;
@@ -47,6 +50,7 @@
 @include workspace.workspace;
 @include scan.scan;
 @include scan-book.scan-book;
+@include book-header.book-header;
 @include book-bar.book-bar;
 @include scan-page.scan-page;
 @include teach.teach;
@@ -58,8 +62,10 @@
 @include book-find.book-find;
 @include reader.reader;
 @include reader-tools.reader-tools;
+@include tokens-saved.tokens-saved;
 @include side-search.side-search;
 @include highlight-note.highlight-note;
+@include show-pictures.show-pictures;
 @include screen-book.screen-book;
 @include page-turn.page-turn;
 @include spine.spine;

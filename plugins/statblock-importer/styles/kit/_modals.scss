@@ -5,7 +5,8 @@
 @use 'surfaces' as *;
 
 /// The close button itself, for CloseButton and Obsidian's native modal control.
-@mixin atlas-close-button {
+/// @param {Length} $inset - how far it stands inside the panel's border, which its corner follows
+@mixin atlas-close-button($inset: $close-button-gap) {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -18,9 +19,9 @@
   border: none;
   // Only the corner facing the panel's follows its curve. The others keep the
   // control radius, so the button's top and right edges run parallel to the
-  // panel's at $close-button-gap all the way along.
+  // panel's at its inset all the way along.
   border-radius: $radius-m;
-  @include atlas-panel-inset-radius($close-button-gap, top-right);
+  @include atlas-panel-inset-radius($inset, top-right);
   background: transparent;
   box-shadow: none;
   color: var(--text-muted);

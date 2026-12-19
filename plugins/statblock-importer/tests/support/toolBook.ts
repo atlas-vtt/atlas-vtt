@@ -20,6 +20,7 @@ import { atlasSource, memoryLastSystem, storeOn, TEXTS } from '../scanJob/scanJo
 import { atlasWith, memoryAdapter, memoryApp, tokenLibrary } from '../scanJob/scanFixtures';
 import { App as ObsidianApp } from '../mocks/obsidian';
 import { info } from './jobFixtures';
+import { withPictures, type PageDraws } from './pagePictures';
 import { panelOf } from './panelStandIn';
 import { standInHandout } from './standInHandout';
 
@@ -65,6 +66,8 @@ export interface ToolBookPlace {
   readonly pdf?: { readonly bytes: ArrayBuffer; readonly sha256: string; readonly workers: PdfWorkers };
   /** The pages' paper; a book's warm paper by default. */
   readonly paper?: string;
+  /** The images each page draws, painted on it as pictures; none by default. */
+  readonly imageDraws?: PageDraws;
 }
 
 /** A picture Atlas was handed to show the players. */
@@ -102,8 +105,8 @@ export interface ToolBook {
 }
 
 /** PDF workers that draw each page as a page of a book and read one line of text on it, counting what they render. */
-export async function pageWorkers(renders: number[], regions: Region[], regionMs = 0, outline: readonly OutlineEntry[] = [], paper?: string): Promise<PdfWorkers> {
-  const pictures = await bookPages(PAGES, paper);
+export async function pageWorkers(renders: number[], regions: Region[], regionMs = 0, outline: readonly OutlineEntry[] = [], paper?: string, draws: PageDraws = {}): Promise<PdfWorkers> {
+  const pictures = await withPictures(await bookPages(PAGES, paper), draws);
   const answer = async (request: WorkerRequest): Promise<unknown> => {
     switch (request.method) {
       case 'open': return { kind: 'opened', info: { ...info(PAGES), outline, pages: Array.from({ length: PAGES }, () => ({ ...PAGE, mediaBox: [0, 0, PAGE.width, PAGE.height] as const })), sha256: new TextDecoder().decode(request.file as ArrayBuffer) } };
@@ -122,6 +125,7 @@ export async function pageWorkers(renders: number[], regions: Region[], regionMs
       }
       case 'reader-page': return { lines: [LINE], links: [], toPage: [1, 0, 0, -1, 0, PAGE.height] };
       case 'scan-layer': return [];
+      case 'image-draws': return draws[request.page] ?? [];
       default: throw new Error(`The workers here do not answer ${request.method}.`);
     }
   };
@@ -132,7 +136,7 @@ export async function pageWorkers(renders: number[], regions: Region[], regionMs
 }
 
 /** The book open in its panel, laid out by the importer's stylesheet in `place`. */
-export async function openToolBook({ mode, width = 1100, height = 700, theme = 'dark', bookOnly = false, layout = 'spread', page = 0, extracts = false, playerView = true, holdShow = false, regionMs = 0, outline = [], pdf, paper }: ToolBookPlace): Promise<ToolBook> {
+export async function openToolBook({ mode, width = 1100, height = 700, theme = 'dark', bookOnly = false, layout = 'spread', page = 0, extracts = false, playerView = true, holdShow = false, regionMs = 0, outline = [], pdf, paper, imageDraws = {} }: ToolBookPlace): Promise<ToolBook> {
   const renders: number[] = [];
   const regions: Region[] = [];
   const shown: Shown[] = [];
@@ -163,7 +167,7 @@ export async function openToolBook({ mode, width = 1100, height = 700, theme = '
     modifyBinary: async (file: { path: string }, data: ArrayBuffer) => void binaries.set(file.path, data),
   });
   const sessions = new BookSessions({
-    app: vault.app, workers: pdf?.workers ?? await pageWorkers(renders, regions, regionMs, outline, paper), ...TEXTS, books: storeOn(memoryAdapter()), atlas: atlasSource(atlasWith({ tokens: tokenLibrary(), playerView: playerView ? { showImage, handout: { shown: handouts.shown, subscribe: handouts.subscribe, takeBack: () => handouts.set(false) } } : null }), { app: vault.app }),
+    app: vault.app, workers: pdf?.workers ?? await pageWorkers(renders, regions, regionMs, outline, paper, imageDraws), ...TEXTS, books: storeOn(memoryAdapter()), atlas: atlasSource(atlasWith({ tokens: tokenLibrary(), playerView: playerView ? { showImage, handout: { shown: handouts.shown, subscribe: handouts.subscribe, takeBack: () => handouts.set(false) } } : null }), { app: vault.app }),
     stampOf: () => null, unopened: () => undefined, lastSystem: memoryLastSystem(), ...(extracts ? {} : { extracts: false as const }),
   });
   const read = (): Promise<ArrayBuffer> => Promise.resolve(pdf ? pdf.bytes.slice(0) : new TextEncoder().encode('b'.repeat(64)).buffer as ArrayBuffer);

@@ -110,6 +110,16 @@ export interface ImagePlacement {
   readonly isStencil: boolean;
 }
 
+/** An image as a page draws it, in drawing order (`mupdfPictures.ts`), for the pictures the GM may show the players. */
+export interface ImageDraw {
+  /** Where the whole image lands, in page points. */
+  readonly bbox: Rect;
+  /** What of it shows within the page and the clips it is drawn under; `null` where nothing does. */
+  readonly visible: Rect | null;
+  /** An image; a one-bit stencil drawn in a colour (rules, ornaments); one drawn into a mask or a pattern's tile, never seen as itself. */
+  readonly kind: 'image' | 'stencil' | 'mask' | 'pattern';
+}
+
 export interface VectorShape {
   readonly bbox: Rect;
   readonly stroked: boolean;

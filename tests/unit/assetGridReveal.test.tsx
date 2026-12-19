@@ -48,7 +48,7 @@ function type(text: string): void {
 
 describe('a move notice\'s reveal never takes focus from the search', () => {
   it('focuses the moved card once, not again when the grid mounts anew under typing', () => {
-    const reveal = { id: 'Rogue' };
+    const reveal = { ids: ['Rogue'] };
     render(<Manager reveal={reveal} library={LIBRARY} />);
     expect(document.activeElement).toBe(screen.getByRole('option', { name: 'Rogue' }));
 
@@ -63,7 +63,7 @@ describe('a move notice\'s reveal never takes focus from the search', () => {
   });
 
   it('leaves focus in the search where the moved card first comes into the results while typing', () => {
-    const reveal = { id: 'Ulfric' };
+    const reveal = { ids: ['Ulfric'] };
     const { rerender } = render(<Manager reveal={null} library={LIBRARY.slice(0, 2)} />);
     const search = screen.getByRole<HTMLInputElement>('textbox', { name: 'Search' });
     search.focus();

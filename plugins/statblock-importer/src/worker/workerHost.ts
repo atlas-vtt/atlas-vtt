@@ -121,6 +121,7 @@ export class WorkerHost {
         const page = this.opened().readerPage(request.page);
         return { result: this.mayExtract ? page : { ...page, lines: [] }, transfer: [] };
       }
+      case 'image-draws': return { result: this.opened().imageDraws?.(request.page) ?? [], transfer: [] };
       case 'scan-gray': {
         const raster = this.scan.gray(request.page, request.width);
         return { result: raster, transfer: [raster.data.buffer] };

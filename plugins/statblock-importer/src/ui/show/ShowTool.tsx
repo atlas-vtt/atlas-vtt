@@ -5,19 +5,21 @@ import { useAtlas, useBookName, useBookSession, usePageCount, usePanel } from '.
 import { shownPages } from '../read/pageView';
 import { useToolHosts } from '../tools/toolHosts';
 import type { ToolProps } from '../tools/toolViews';
-import { handoutName, showArea } from './handout';
-import { NO_AREA, showReducer } from './showState';
+import type { PagePicture } from '../../read/pagePictures';
+import { handoutName, showArea, type PageArea } from './handout';
+import { NO_AREA, showReducer, type ShowAction } from './showState';
 import { ShowLayer } from './ShowLayer';
 import { ShowWorkProvider, type ShowWork } from './showWork';
 import { showNotice } from '../notice/notices';
 import { useTools } from '../tools/ToolsContext';
 import { useHandoutShown } from './useHandout';
+import { usePagePictures } from './usePagePictures';
 
 /**
- * Showing a piece of a page to the players, a tool of the reader: a box drawn on a page, moved and resized, and shown
- * once its button is pressed, drawn from the PDF and handed to Atlas's player view as any picture shown there is. The
- * box goes as the pages turn; Escape lets go of it before it leaves the tool. Atlas tells how the showing went; the
- * tool says only that Atlas could not take the picture.
+ * Showing a piece of a page to the players, a tool of the reader: a picture of the page shown by one press on it, or a
+ * box drawn on a page, moved and resized, and shown once its button is pressed; either is drawn from the PDF and handed
+ * to Atlas's player view as any picture shown there is. The box goes as the pages turn; Escape lets go of it before it
+ * leaves the tool. Atlas tells how the showing went; the tool says only that Atlas could not take the picture.
  */
 export function ShowTool({ viewer }: ToolProps): React.JSX.Element {
   const session = useBookSession();
@@ -43,12 +45,12 @@ export function ShowTool({ viewer }: ToolProps): React.JSX.Element {
     return true;
   }) : undefined), [keys, open]);
 
-  const show = useCallback((): void => {
-    if (state.kind !== 'boxed' || state.held || showing.current || !playerView) return;
+  // A box confirmed or a picture pressed: drawn from the PDF and shown. Shown to nobody (Atlas says why), the area stays
+  // as a box, to be shown once the players are there.
+  const send = useCallback((area: PageArea, start: ShowAction): void => {
+    if (showing.current || !playerView) return;
     showing.current = true;
-    dispatch({ type: 'show' });
-    const area = { page: state.page, rect: state.rect };
-    // Shown to nobody (Atlas says why), the box stays to be shown once the players are there.
+    dispatch(start);
     showArea(session.document, playerView, area, handoutName(book, area.page)).then((shown) => {
       dispatch({ type: shown ? 'shown' : 'failed' });
       // Shown, the tool is over; Atlas that tells of its handout turns it off itself (above).
@@ -60,9 +62,16 @@ export function ShowTool({ viewer }: ToolProps): React.JSX.Element {
     }).finally(() => {
       showing.current = false;
     });
-  }, [state, playerView, session, book, tools]);
+  }, [playerView, session, book, tools]);
+  const show = useCallback((): void => {
+    if (state.kind === 'boxed' && !state.held) send({ page: state.page, rect: state.rect }, { type: 'show' });
+  }, [state, send]);
+  const showPicture = useCallback((page: number, picture: PagePicture): void => {
+    if (state.kind === 'none') send({ page, rect: picture.rect }, { type: 'showPicture', page, rect: picture.rect });
+  }, [state, send]);
+  const pictures = usePagePictures(session.document, [...hosts.pages.keys()]);
 
-  const work = useMemo((): ShowWork => ({ state, dispatch, show }), [state, show]);
+  const work = useMemo((): ShowWork => ({ state, dispatch, show, pictures, showPicture }), [state, show, pictures, showPicture]);
   return (
     <ShowWorkProvider value={work}>
       {[...hosts.pages].map(([page, host]) => createPortal(<ShowLayer page={page} />, host, `page-${page}`))}

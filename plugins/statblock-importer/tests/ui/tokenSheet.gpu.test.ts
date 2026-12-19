@@ -132,7 +132,7 @@ describe('the token tool in a narrow floating panel', () => {
     expect([bar.querySelector('.asi-token-count'), bar.querySelector('.asi-token-undo')]).toEqual([null, null]);
   });
 
-  it('keeps the ways on after an import within reach in the sheet: back to the list and the import taken back', async () => {
+  it('keeps the ways on after an import within reach in the sheet: Done, back to the list, and the import taken back', async () => {
     book = await openToolBook({ mode: 'floating', width: 534, height: 640, layout: 'single', page: 3 });
     await settle();
     act(() => tokensTool(book!).click());
@@ -145,7 +145,7 @@ describe('the token tool in a narrow floating panel', () => {
     act(() => element<HTMLButtonElement>(book!.host, '.asi-token-sheet-button').click());
     await settle();
     const sheet = element(book.host, '.asi-token-side');
-    const buttons = [...sheet.querySelectorAll('button')].filter((each) => [t('book.saved.back'), t('undo.confirm')].includes(each.textContent ?? ''));
+    const buttons = [...sheet.querySelectorAll('button')].filter((each) => [t('tokens.saved.done'), t('undo.confirm')].includes(each.textContent ?? ''));
     expect([work.store.getState().step, buttons.length]).toEqual(['saved', 2]);
     expect(unreached(buttons)).toEqual([]);
   });

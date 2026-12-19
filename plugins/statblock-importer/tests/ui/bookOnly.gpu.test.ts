@@ -91,7 +91,9 @@ describe('a floating book on the Read tab in book only', () => {
       const compact = shape.width < COMPACT_PX;
       const said = JSON.stringify({ host, header, bar, area: box(parts.area), side: parts.side && box(parts.side), spread: box(parts.spread) });
       expect([box(parts.spread), box(parts.area)], said).toEqual([host, host]);
-      expect([getComputedStyle(parts.spread).borderRadius, getComputedStyle(parts.page).borderRadius], said).toEqual(['15.5px', '15.5px']);
+      // At rest the pages have the panel's corners; with the bars shown the box is cut by one rounded edge instead.
+      const shell = getComputedStyle(parts.host.querySelector('.asi-book-shell')!);
+      expect([getComputedStyle(parts.spread).borderRadius, getComputedStyle(parts.page).borderRadius, shell.clipPath], said).toEqual(shape.idle ? ['15.5px', '15.5px', 'none'] : ['0px', '0px', 'inset(0px round 15.5px)']);
       expect([header[0], header[1], header[2]], said).toEqual([host[0], host[1], host[2]]);
       expect([bar[0], bar[1], bar[2]], said).toEqual([host[0], header[3], host[2]]);
       expect(header[3] - header[1], said).toBeGreaterThan(20);

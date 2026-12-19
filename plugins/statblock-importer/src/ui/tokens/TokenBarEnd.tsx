@@ -5,7 +5,7 @@ import { Button, LabelTooltip } from '../common/primitives';
 import { useDraft } from '../scan/book/BookContext';
 import { savedTitle } from '../scan/book/BookSaved';
 import { ImportButton } from '../scan/book/ImportButton';
-import { useExtractionState } from '../scan/useExtraction';
+import { useBookWork, useExtractionState } from '../scan/useExtraction';
 import { useShowTokens } from './useShowTokens';
 
 interface TokenBarEndProps {
@@ -21,10 +21,11 @@ interface TokenBarEndProps {
 /**
  * The token tool at the end of a compact reader's bar, where its panel is a sheet: the sheet's button with the count,
  * Import, and after an import, while the sheet that says what it made is closed, what it made with the ways to take it
- * back and to see it in Atlas.
+ * back, to see it in Atlas and on.
  */
 export function TokenBarEnd({ tokensOnly, open, onOpen, onOptions, onUndo }: TokenBarEndProps): React.JSX.Element {
   const draft = useDraft();
+  const work = useBookWork();
   const summary = useExtractionState((state) => (state.step === 'saved' ? state.summary : null));
   const undoable = useExtractionState((state) => state.lastImport !== null);
   const showTokens = useShowTokens();
@@ -50,8 +51,10 @@ export function TokenBarEnd({ tokensOnly, open, onOpen, onOptions, onUndo }: Tok
           <Button type="button" variant="ghost" size="icon" className="asi-token-show" aria-label={show} onClick={showTokens}><LayoutGrid aria-hidden /></Button>
         </LabelTooltip>
       )}
-      {/* Its menu, the options and Undo import, is at the sheet's foot: the bar has room for the press alone. */}
-      <ImportButton tokensOnly={tokensOnly} bare onOptions={onOptions} onUndo={onUndo} />
+      {/* Its menu, the options and Undo import, is at the sheet's foot: the bar has room for the press alone. After an
+          import the way on stands in its place, at the sheet's foot while the sheet is open. */}
+      {summary === null && <ImportButton tokensOnly={tokensOnly} bare onOptions={onOptions} onUndo={onUndo} />}
+      {told && <Button type="button" variant="default" size="sm" onClick={() => work.book.reopen()}>{t('tokens.saved.done')}</Button>}
     </>
   );
 }

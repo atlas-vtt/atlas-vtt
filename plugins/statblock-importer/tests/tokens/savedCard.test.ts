@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { SaveSummary } from '../../src/extract/extractionState';
 import { t } from '../../src/i18n';
 import { draftOf } from '../../src/scanJob/book/bookDraft';
-import { BookSaved } from '../../src/ui/scan/book/BookSaved';
+import { TokensSaved } from '../../src/ui/tokens/TokensSaved';
 import { bookPdf } from '../scanJob/scanFixtures';
 import { renderInBook, type BookHarness } from '../ui/bookViewHarness';
 
@@ -16,11 +16,11 @@ afterEach(() => view?.unmount());
 
 function lines(library: SaveSummary['library']): string[] {
   view?.unmount();
-  view = renderInBook(React.createElement(BookSaved, { tokensOnly: true, onUndo: () => undefined }), DRAFT, null, { summary: { ...NOTHING, library } });
+  view = renderInBook(React.createElement(TokensSaved, { tokensOnly: true, onUndo: () => undefined }), DRAFT, null, { summary: { ...NOTHING, library } });
   return [...view.host.querySelectorAll('h2, p')].map((line) => line.textContent ?? '');
 }
 
-describe('the card of an import of tokens', () => {
+describe('what the token panel says an import of tokens made', () => {
   it('counts as imported only the tokens it made, says by collection where they went, and how many it changed where they lie', () => {
     expect(lines({ tokens: 3, collection: 'Deep dwellers', updated: 1, elsewhere: [{ collection: 'Monsters', tokens: 1 }] })).toEqual([
       t('book.saved.tokensTitle', { count: 2 }), t('book.saved.collection', { count: 1, collection: 'Deep dwellers' }), t('book.saved.collection', { count: 1, collection: 'Monsters' }), t('book.saved.updated', { count: 1 }),
