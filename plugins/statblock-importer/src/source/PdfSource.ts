@@ -3,7 +3,7 @@ import type { GrayImage, LayerLine } from '../scan/scanTypes';
 import type { ReaderPage } from '../read/readerTypes';
 import type { RawIndexPage } from '../read/headingDetect';
 import type { PdfByteSource } from './pdfByteSource';
-import type { PageContent, PdfDocInfo, RenderedImage } from './pdfTypes';
+import type { ImageDraw, PageContent, PdfDocInfo, RenderedImage } from './pdfTypes';
 
 /**
  * The seam between the pipeline and a PDF engine. MuPDF implements it (`mupdfSource.ts`); PDFium
@@ -26,6 +26,8 @@ export interface PdfSource {
   layerLines(index: number): LayerLine[];
   /** What the book's reader draws over the page: its text with a box per character, its links, its matrix from user space. */
   readerPage(index: number): ReaderPage;
+  /** The images the page draws, in drawing order, where each lands and what of it shows. */
+  imageDraws?(index: number): ImageDraw[];
   /** Compact page lines with font sizes, weights and bounding boxes for building the book search index. */
   indexPage?(index: number): RawIndexPage;
   close(): void;

@@ -5,7 +5,7 @@ import { renderPicture, renderPng } from '../scanJob/book/pictures';
 import type { ReaderPages } from '../scanJob/reading/statblockReader';
 import { HeldPdf } from './heldPdf';
 import { openRenderers, workerScanPages } from './workerScanPages';
-import type { PdfDocInfo } from '../source/pdfTypes';
+import type { ImageDraw, PdfDocInfo } from '../source/pdfTypes';
 import { BitmapCache } from '../worker/bitmapCache';
 import { openBytes } from '../worker/openBytes';
 import type { PdfWorkerClient } from '../worker/PdfWorkerClient';
@@ -45,6 +45,8 @@ export interface PdfDocument {
   pageText(page: number): Promise<readonly LayerLine[]>;
   /** What the book's reader draws over a page: its characters and links. */
   readerPage(page: number): Promise<ReaderPage>;
+  /** The images a page draws, in drawing order, for the pictures the GM may show by one press; none decoded. */
+  imageDraws?(page: number): Promise<readonly ImageDraw[]>;
   /** Reads a time-bounded slice of `pages` in the lowest-priority worker lane so renders and reader text go first. */
   indexPages?(pages: readonly number[], signal: AbortSignal, budgetMs?: number): Promise<IndexedPageBatch>;
   /** The pages as a Statblock reader reads them while `use` runs, drawn by `helpers` more workers beside the document's own. */
@@ -179,6 +181,10 @@ class WorkerPdfDocument implements PdfDocument {
     // Yield one microtask so visible page renders started in the same React commit enter the worker first.
     await Promise.resolve();
     return this.held.answer(client, client.call({ method: 'reader-page', page }, { lane: 'text' }));
+  }
+
+  imageDraws(page: number): Promise<readonly ImageDraw[]> {
+    return this.ask((client) => client.call({ method: 'image-draws', page }, { lane: 'text' }));
   }
 
   indexPages(pages: readonly number[], signal: AbortSignal, budgetMs = 16): Promise<IndexedPageBatch> {
