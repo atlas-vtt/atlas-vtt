@@ -3,7 +3,7 @@ import { Check, X, type LucideIcon } from 'lucide-react';
 
 /**
  * Atlas's parts as Atlas's components render them (`Button`, `CloseButton`, `SegmentedControl`, `TagManagerTabs`,
- * `ToggleSwitch` and the frame `createDialogShell` builds for `confirmAction`), for the rules in `fixtures/atlasKit.css`
+ * `showNotice`'s card, `ToggleSwitch` and the frame `createDialogShell` builds for `confirmAction`), for the rules in `fixtures/atlasKit.css`
  * to draw.
  */
 
@@ -30,6 +30,11 @@ export function atlasTabs(labels: readonly string[], chosen: number): React.Reac
   return h('div', { className: 'atlas-tag-manager-tabs' }, h('div', { className: 'atlas-tab-switcher', role: 'tablist' },
     ...labels.map((label, at) => h('button', { key: label, type: 'button', role: 'tab', 'aria-selected': at === chosen, className: `atlas-tab-button${at === chosen ? ' atlas-active' : ''}` },
       h('span', { className: 'atlas-tab-button__label' }, label)))));
+}
+
+/** A notice as Atlas's `showNotice` leaves it, in Obsidian's container as Atlas marks it. */
+export function atlasNotice(message: string): React.ReactElement {
+  return h('div', { className: 'notice-container atlas-notice-host' }, h('div', { className: 'notice atlas-notice', role: 'status' }, message));
 }
 
 export function atlasToggle(on: boolean, size: 'm' | 's' | 'xs'): React.ReactElement {

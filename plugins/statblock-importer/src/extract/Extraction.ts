@@ -1,4 +1,4 @@
-import { Notice, type App } from 'obsidian';
+import type { App } from 'obsidian';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { AtlasSource } from '../atlas/atlas';
 import type { PdfDocument } from '../book/pdfDocument';
@@ -20,6 +20,7 @@ import type { BookRecognition } from '../scanJob/recognition/bookRecognition';
 import { ExtractionRecognition } from './extractionRecognition';
 import { NO_TEACHING } from '../teach/bookTeaching';
 import { stoppedTask } from '../worker/protocol';
+import { showNotice } from '../ui/notice/notices';
 
 /**
  * Extract mode of a Book: the Reading by its Statblock reader for the game system the user chose, the Draft made
@@ -123,7 +124,7 @@ export class Extraction {
       },
       sha256: pdf.sha256,
       files: deps.teachings,
-      notify: (message) => new Notice(message),
+      notify: (message) => showNotice(message),
       teach: async (teaching, signal) => {
         const reply = await document.readPages(signal, 0, (pages) => teach(pages, teaching, signal, this.system.into()));
         return this.recognition ? this.recognition.laid(reply, teaching) : reply;

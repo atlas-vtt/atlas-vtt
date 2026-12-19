@@ -1,5 +1,5 @@
 /* Atlas's own rules for the parts the importer's kit copies (its button, close button, segmented control, the tag
- * manager's tab switcher, switch, dialog frame, the tint of a pressed button and the layout it fixes on its root), cut by selector from the
+ * manager's tab switcher, switch, notice card, dialog frame, the tint of a pressed button and the layout it fixes on its root), cut by selector from the
  * stylesheet Atlas beta 697edde3f builds. The kit's test draws Atlas's parts with them beside the kit's own. */
 @layer atlas-press{
   :is(button:where([class^=atlas-],[class*=" atlas-"]),:not(html,body):where([class^=atlas-],[class*=" atlas-"]) button:not(:where(.atlas-embedded-leaf-view,.markdown-rendered,.markdown-source-view) *)):is(:active,[aria-haspopup]:not([aria-haspopup=false])[aria-expanded=true]):not(:disabled,[aria-disabled=true],.btn--link,.atlas-command-palette-swatch,.atlas-csm-color-swatch,.atlas-ring-swatch,.atlas-swatch,.atlas-accent-swatch,.atlas-dice-colour-strip__option,.atlas-dice-presets__roll,.atlas-sound-lib__root-name,.atlas-sound-packs__toggle){
@@ -571,4 +571,24 @@
   width: var(--atlas-button-height-l, 40px);
   height: var(--atlas-button-height-l, 40px);
   padding: 0;
+}
+.notice-container.atlas-notice-host{
+  z-index: 10100;
+  top: 0;
+  padding: 8px;
+  overflow: visible;
+}
+.notice.atlas-notice{
+  --radius-l: 15.5px;
+  background: var(--background-primary);
+  border: 1.5px solid color-mix(in oklch,var(--mono-100) 18%,transparent);
+  box-shadow: var(--shadow-l);
+  border-radius: 15.5px;
+  padding: 12px;
+  position: relative;
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  line-height: var(--line-height-tight);
+  transition: none!important;
+  transform-origin: top right;
 }

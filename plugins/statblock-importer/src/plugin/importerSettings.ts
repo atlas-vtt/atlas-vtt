@@ -1,4 +1,3 @@
-import { Notice } from 'obsidian';
 import { isPlainRecord } from '../atlasModel/statblocks/values/fieldValueOf';
 import { t } from '../i18n';
 import { sameChoice, systemChoiceOf, type SystemChoice } from '../extract/bookSystem';
@@ -6,6 +5,7 @@ import type { PageLayout } from '../read/spreads';
 import { STRIP_WIDTH } from '../ui/scan/book/stripWidth';
 import { followMove, isWithin, NO_WATCH, parseWatch, type FolderWatchData, type PassedOver } from '../library/watchedFolders';
 import { setAsideData, settingsFileData, type SettingsFile } from './settingsFile';
+import { showNotice } from '../ui/notice/notices';
 
 /** The importer's own settings, in its data file: they hold for every book. */
 export interface ImporterSettingsData {
@@ -75,7 +75,7 @@ export class ImporterSettings {
       return;
     }
     try {
-      if (await setAsideData(this.file)) new Notice(t('reader.settings.setAside'));
+      if (await setAsideData(this.file)) showNotice(t('reader.settings.setAside'));
     } catch (error: unknown) {
       this.held = true;
       console.error('[Atlas Statblock Importer] The settings could not be read nor set aside, and are not written', error);

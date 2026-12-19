@@ -1,8 +1,9 @@
-import { Notice, type App } from 'obsidian';
+import type { App } from 'obsidian';
 import type React from 'react';
 import { t } from '../../i18n';
 import { titleOf } from '../../library/libraryModel';
 import type { BookSession } from '../../book/BookSession';
+import { showNotice } from '../notice/notices';
 
 /**
  * Links to a place in a book, written as the user's link settings write links (`generateMarkdownLink`), named
@@ -21,11 +22,11 @@ export function bookLink(app: App, job: Pick<BookSession, 'source' | 'fileName'>
 /** Copies the link, and says so; a book whose PDF is not in the vault says it has no link. */
 export function copyLink(link: string | null): void {
   if (link === null) {
-    new Notice(t('reader.link.notInVault'));
+    showNotice(t('reader.link.notInVault'));
     return;
   }
   navigator.clipboard.writeText(link).then(
-    () => new Notice(t('reader.link.copied')),
+    () => showNotice(t('reader.link.copied')),
     (error: unknown) => console.error('[Atlas Statblock Importer] The link could not be copied', error),
   );
 }

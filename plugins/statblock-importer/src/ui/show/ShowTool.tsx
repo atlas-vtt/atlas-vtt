@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { Notice } from 'obsidian';
 import { t } from '../../i18n';
 import { useAtlas, useBookName, useBookSession, usePageCount, usePanel } from '../panel/PanelContext';
 import { shownPages } from '../read/pageView';
@@ -10,6 +9,7 @@ import { handoutName, showArea } from './handout';
 import { NO_AREA, showReducer } from './showState';
 import { ShowLayer } from './ShowLayer';
 import { ShowWorkProvider, type ShowWork } from './showWork';
+import { showNotice } from '../notice/notices';
 
 /**
  * Showing a piece of a page to the players, a tool of the reader: a box drawn on a page, moved and resized, and shown
@@ -43,7 +43,7 @@ export function ShowTool({ viewer }: ToolProps): React.JSX.Element {
     // Shown to nobody (Atlas says why), the box stays to be shown once the players are there.
     showArea(session.document, playerView, area, handoutName(book, area.page)).then((shown) => dispatch({ type: shown ? 'shown' : 'failed' }), (error: unknown) => {
       console.error('[Atlas Statblock Importer] A piece of a page could not be shown to the players', error);
-      new Notice(t('reader.show.failed'));
+      showNotice(t('reader.show.failed'));
       dispatch({ type: 'failed' });
     }).finally(() => {
       showing.current = false;

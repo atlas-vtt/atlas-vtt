@@ -3,7 +3,7 @@ import { ATLAS_FOLDER } from '../atlas/atlasFolders';
 import type { CollectionSummary } from '../atlas/atlasLibrary';
 import { t } from '../i18n';
 import { isWithin } from '../library/watchedFolders';
-import { overAtlas } from './overAtlas';
+import { openModal } from './overAtlas';
 
 /** Whether a folder can be watched: Atlas's own folder and what lies in it cannot, nor need a folder watched already, or one inside it. */
 export function isWatchable(path: string, watched: readonly string[]): boolean {
@@ -54,8 +54,7 @@ class CollectionPicker extends FuzzySuggestModal<CollectionSummary> {
 /** Asks for a folder to watch besides the `watched` ones; over Atlas's asset manager where it is asked for from there. */
 export function pickWatchedFolder(app: App, watched: readonly string[], onChoose: (path: string) => void, aboveAtlas = false): void {
   const picker = new FolderPicker(app, watched, onChoose);
-  if (aboveAtlas) overAtlas(picker);
-  picker.open();
+  openModal(picker, aboveAtlas);
 }
 
 /** Asks which collection a watched folder's books go to, Atlas's default first; with no collection known, none is asked for. */
@@ -65,5 +64,5 @@ export function pickWatchedCollection(app: App, collections: readonly Collection
     return;
   }
   const ordered = [...collections].sort((a, b) => Number(b.id === defaultId) - Number(a.id === defaultId));
-  new CollectionPicker(app, ordered, onChoose).open();
+  openModal(new CollectionPicker(app, ordered, onChoose));
 }

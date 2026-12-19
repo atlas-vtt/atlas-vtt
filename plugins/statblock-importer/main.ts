@@ -1,4 +1,4 @@
-import { Notice, Plugin } from 'obsidian';
+import { Plugin } from 'obsidian';
 import './styles/importer.scss';
 import { AtlasWatch } from './src/atlas/atlas';
 import { BookLibrary } from './src/library/BookLibrary';
@@ -19,6 +19,7 @@ import { pickWatchedFolder } from './src/plugin/folderPicker';
 import { FolderWatch } from './src/library/folderWatch';
 import { obsidianWatchVault } from './src/library/watchVault';
 import { registerEntryPoints } from './src/plugin/registerEntryPoints';
+import { followMainWindow } from './src/plugin/mainWindow';
 import { SetAsideNotices } from './src/plugin/setAsideNotices';
 import { setAsideText, unopenedText, unwrittenText } from './src/plugin/unopenedText';
 import { WorkerClients } from './src/plugin/WorkerClients';
@@ -26,6 +27,7 @@ import { BookSessions, type SessionsParts } from './src/book/BookSessions';
 import { BUILD_EXTRACTS } from './src/plugin/extracts';
 import { extractingParts } from './src/plugin/extractingParts';
 import { pageTurnSounds } from './src/ui/read/pageTurnSound';
+import { showNotice } from './src/ui/notice/notices';
 
 /**
  * Atlas Statblock Importer: shows the PDF books the GM owns inside Atlas VTT, makes tokens of their pictures, and
@@ -41,14 +43,15 @@ export default class AtlasStatblockImporter extends Plugin {
   private importer: Importer | null = null;
 
   onload(): void {
+    this.register(followMainWindow(() => this.app.workspace.rootSplit.win));
     // Books are read without Atlas, and use what it offers while it is there (`atlas`). A book's
     // reading and draft live in the plugin's own folder, outside the notes.
     const atlas = new AtlasWatch(this.app);
     const pluginDir = this.manifest.dir ?? `${this.app.vault.configDir}/plugins/${this.manifest.id}`;
-    const setAside = new SetAsideNotices((pdf, part) => new Notice(setAsideText(part, pdf)));
+    const setAside = new SetAsideNotices((pdf, part) => showNotice(setAsideText(part, pdf)));
     const bookFiles: BookStore = new BookStore(this.app.vault.adapter, pluginDir, {
       setAside: setAside.setAside,
-      unwritten: (sha256) => new Notice(unwrittenText(bookFiles.entry(sha256))),
+      unwritten: (sha256) => showNotice(unwrittenText(bookFiles.entry(sha256))),
     });
     const settings = new ImporterSettings(this);
     const settingsRead = settings.load();
@@ -60,7 +63,7 @@ export default class AtlasStatblockImporter extends Plugin {
       books: bookFiles,
       atlas,
       stampOf: (path) => fileStampOf(this.app, path),
-      unopened: (fileName, why) => new Notice(unopenedText(fileName, why)),
+      unopened: (fileName, why) => showNotice(unopenedText(fileName, why)),
       lastSystem: { get: () => settings.getSnapshot().lastSystem, set: (choice) => settings.setLastSystem(choice) },
     };
     // A build that extracts no statblocks has no readers nor recogniser to make, and leaves them and their OCR out of its bundle.
@@ -97,7 +100,7 @@ export default class AtlasStatblockImporter extends Plugin {
     this.register(() => screens.closeAll());
     const sync: BookSync = new BookSync({ library: books, coverPath: (sha256) => covers.path(sha256), atlas, provider: bookProvider(importer, screens), names: importer.atlasNames });
     this.register(sync.start());
-    if (extracts) this.register(followEmptyReadings(sessions, (fileName) => new Notice(t('library.nothingFoundNotice', { title: titleOf(fileName, null) }))));
+    if (extracts) this.register(followEmptyReadings(sessions, (fileName) => showNotice(t('library.nothingFoundNotice', { title: titleOf(fileName, null) }))));
     this.registerEvent(this.app.vault.on('rename', (file, from) => void books.moved(from, file.path)));
     // A book's PDF its job found gone, or another PDF in its place, is looked for: the book shows it missing until found.
     this.register(sessions.onLost((sha256) => void books.lookAgain(sha256)));

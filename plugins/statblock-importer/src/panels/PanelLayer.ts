@@ -1,7 +1,7 @@
 import React, { startTransition } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
-import { Notice, type App, type EventRef, type WorkspaceLeaf } from 'obsidian';
+import type { App, EventRef, WorkspaceLeaf } from 'obsidian';
 import type { OverlayHost } from '../atlas/atlasViews';
 import { t } from '../i18n';
 import { PortalRoot } from '../ui/common/PortalRoot';
@@ -18,6 +18,7 @@ import { keptBoxes, readPanelPrefs, writePanelPrefs } from './panelPrefs';
 import type { PanelShape } from './panelShape';
 import { PanelStore } from './panelStore';
 import { PanelLayerView, type PanelActions } from './PanelLayerView';
+import { showNotice } from '../ui/notice/notices';
 
 let nextPanelId = 0;
 
@@ -142,7 +143,7 @@ export class PanelLayer implements PanelLayerLink {
       else panel.mount();
     } catch (error) {
       console.error('[Atlas Statblock Importer] A book could not be shown:', error);
-      new Notice(t('panel.failed'));
+      showNotice(t('panel.failed'));
       this.place(id, 'close');
       return panel.handle;
     }

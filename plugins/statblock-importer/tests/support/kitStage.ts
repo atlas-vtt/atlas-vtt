@@ -30,6 +30,12 @@ button:focus-visible { box-shadow: 0 0 0 3px var(--background-modifier-border-fo
 button[disabled] { cursor: not-allowed; opacity: .7; }
 `;
 
+/** What Obsidian's own stylesheet gives every notice and the container they stack in, Atlas's and the kit's alike. */
+const OBSIDIAN_NOTICE = `
+.notice-container { z-index: 60; position: fixed; top: 22px; inset-inline-end: 0; padding: 10px; overflow: hidden; pointer-events: none; }
+.notice { display: flex; flex-direction: column; gap: 8px; background-color: var(--background-secondary); border-radius: var(--radius-m); color: #fafafa; font-size: var(--font-ui-small); font-weight: var(--font-normal); font-variant: tabular-nums; line-height: var(--line-height-tight); padding: 8px 12px; border: none; max-width: 300px; margin-bottom: 14px; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; pointer-events: auto; }
+`;
+
 export type ForcedState = 'hover' | 'active' | 'focus';
 const PSEUDO: Readonly<Record<ForcedState, RegExp>> = { hover: /:hover/g, active: /:active/g, focus: /:focus-visible/g };
 
@@ -54,7 +60,7 @@ let staged = false;
 function stageStyles(): void {
   if (staged) return;
   staged = true;
-  for (const css of [OBSIDIAN_BUTTON, atlasKit]) document.head.append(Object.assign(document.createElement('style'), { textContent: css }));
+  for (const css of [OBSIDIAN_BUTTON, OBSIDIAN_NOTICE, atlasKit]) document.head.append(Object.assign(document.createElement('style'), { textContent: css }));
   for (const sheet of [...document.styleSheets]) forceableStates(sheet.cssRules, sheet);
 }
 
