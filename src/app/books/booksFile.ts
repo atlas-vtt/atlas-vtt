@@ -1,4 +1,5 @@
 import { ATLAS_VTT_DIR } from '../services/assetPaths';
+import { temporaryOf } from '../plugin/wholeFiles';
 import { isFiniteNumber, isRecord, isStringArray } from '../utils/guards';
 import type { BookAsset } from './bookTypes';
 
@@ -11,8 +12,9 @@ import type { BookAsset } from './bookTypes';
  */
 export const BOOKS_FILE = `${ATLAS_VTT_DIR}/.atlas-data/books.json`;
 
-/** Written first, then renamed over the file, so a crash never leaves half a list. */
-export const BOOKS_TEMPORARY_FILE = `${BOOKS_FILE}.tmp`;
+/** What a whole write writes first (`writeWhole`). */
+export const BOOKS_TEMPORARY_FILE = temporaryOf(BOOKS_FILE);
+
 
 /** The format this version writes. A file with a higher one is read and never written over. */
 export const BOOKS_FORMAT = 1;
