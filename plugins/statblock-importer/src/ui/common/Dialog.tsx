@@ -3,6 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import type { LucideIcon } from 'lucide-react';
 import { usePanelModal } from './panelModal';
 import { CloseButton, EASE_OUT_CONTROL_POINTS, handledByAnotherControl, PANEL_ENTER_MS, PANEL_EXIT_MS } from './primitives';
+import { SCROLL_AREA } from '../kit/scrollArea';
 
 interface DialogProps {
   readonly open: boolean;
@@ -87,7 +88,7 @@ export function Dialog({ open, title, icon: Icon, onClose, className, children, 
               </h2>
               {onClose && <CloseButton onClick={onClose} />}
             </header>
-            <div className="asi-dialog__body">{children}</div>
+            <div className={`asi-dialog__body ${SCROLL_AREA}`}>{children}</div>
             {footer && <footer className="asi-dialog__foot">{footer}</footer>}
           </motion.div>
         </motion.div>
