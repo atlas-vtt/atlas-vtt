@@ -3,7 +3,7 @@
  * Atlas lays over one of its views for plugins' panels (API 0.3). Read by shape; every answer is checked before it is used.
  */
 
-import { callOf, isRecord } from './apiShape';
+import { callOf, removeOf, isRecord } from './apiShape';
 
 /** Takes back what a call added; calling it again does nothing. */
 export type Remove = () => void;
@@ -33,12 +33,6 @@ export interface OverlayHost {
 export interface AtlasViews {
   /** Brings an Atlas view to the front and gives its overlay host; `null` where no view could open. */
   readonly overlayHost: () => Promise<OverlayHost | null>;
-}
-
-function removeOf(value: unknown): Remove {
-  return () => {
-    if (typeof value === 'function') Reflect.apply(value, undefined, []);
-  };
 }
 
 /** An element of any window: one of a popout is no `HTMLElement` of the main window's. */

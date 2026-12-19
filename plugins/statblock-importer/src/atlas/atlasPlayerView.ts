@@ -1,4 +1,4 @@
-import { callOf } from './apiShape';
+import { callOf, removeOf } from './apiShape';
 
 /**
  * Atlas's player view, as far as the importer shows on it (API 0.3, newer Atlases only): a picture shown to the players
@@ -32,12 +32,7 @@ function handoutOf(view: unknown): AtlasHandout | null {
   if (!shown || !onChange || !takeBack) return null;
   return {
     shown: () => shown() === true,
-    subscribe: (listener) => {
-      const remove = onChange(listener);
-      return () => {
-        if (typeof remove === 'function') remove();
-      };
-    },
+    subscribe: (listener) => removeOf(onChange(listener)),
     takeBack: () => void takeBack(),
   };
 }
