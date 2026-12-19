@@ -83,7 +83,7 @@ describe('a highlight\'s note', () => {
     expect([before, document.activeElement === input, job.reader.store.getState().highlights[0]?.note, button(host, t('reader.note.edit')) !== null]).toEqual([null, true, '## Lair\n- cold', true]);
   });
 
-  it('keeps every key: none reaches the page or the book, a scope of its own stands while it has the focus, and Escape closes it with its text kept', () => {
+  it('keeps every key: none reaches the page or the book, a scope of its own over Obsidian\'s, past the book\'s, stands while it has the focus, and Escape closes it with its text kept', () => {
     const { host, job, app } = opened();
     let heard = 0;
     const count = (): void => {
@@ -95,13 +95,13 @@ describe('a highlight\'s note', () => {
     if (!input) throw new Error('no note');
     act(() => input.focus());
     type(input, 'Dark');
-    const scopes = app.keymap.scopes.length;
+    const scopes = app.keymap.scopes.map((scope) => scope.parent === app.scope);
     for (const key of ['ArrowRight', ' ', 'Home', 'PageDown']) press(input, key);
     press(input, 'f', true);
     press(input, 'Escape');
     document.removeEventListener('keydown', count);
     const shown = host.querySelector('.asi-reader-note__text')?.textContent;
-    expect([heard, scopes, field(host), shown, job.reader.store.getState().highlights[0]?.note, app.keymap.scopes.length]).toEqual([0, 1, null, 'Dark', 'Dark', 0]);
+    expect([heard, scopes, field(host), shown, job.reader.store.getState().highlights[0]?.note, app.keymap.scopes.length]).toEqual([0, [true], null, 'Dark', 'Dark', 0]);
   });
 
   it('shows itself on a highlight that has one, and is taken up by a press on it with its text', () => {
