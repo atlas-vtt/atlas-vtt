@@ -220,6 +220,7 @@ $found-ring: #a8480a;
       &,
       &:hover:not(:disabled) {
         background: transparent;
+        @include atlas-row-body;
       }
     }
 

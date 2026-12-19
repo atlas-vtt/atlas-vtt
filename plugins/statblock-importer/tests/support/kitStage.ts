@@ -57,7 +57,8 @@ function forceableStates(rules: CSSRuleList, into: CSSGroupingRule | CSSStyleShe
 }
 
 let staged = false;
-function stageStyles(): void {
+/** Atlas's rules beside the importer's on the page, each state of every rule there settable at will (`force`). */
+export function stageStyles(): void {
   if (staged) return;
   staged = true;
   for (const css of [OBSIDIAN_BUTTON, OBSIDIAN_NOTICE, atlasKit]) document.head.append(Object.assign(document.createElement('style'), { textContent: css }));

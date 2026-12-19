@@ -18,7 +18,7 @@ import { panelOf } from '../support/panelStandIn';
 import { sessionStandIn } from '../support/sessionStandIn';
 
 /**
- * "Show two pages" in a floating panel too narrow for them: the panel widens to hold them where the view has the room,
+ * "Two-page layout" in a floating panel too narrow for them: the panel widens to hold them where the view has the room,
  * and where it has not, the button is not pressable and says why. jsdom lays nothing out: the book's shell is given a
  * width; the layer over Atlas's view is 1600 px wide and a first panel 960 px.
  */

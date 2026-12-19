@@ -42,6 +42,20 @@
       background: var(--scrollbar-active-thumb-bg);
     }
   }
+
+  // An area marked as one of Atlas's (`SCROLL_AREA`, `src/ui/kit/scrollArea.ts`) is drawn Atlas's scrollbar over its
+  // content, so it shows none of its own: Atlas's rule that hides the native one is outranked by the lines above, and
+  // this one outranks them wherever they are written. Where Atlas cannot draw its scrollbar (its own condition, kept
+  // alike here) the thin one above stays.
+  @supports (anchor-name: --a) and (animation-timeline: --a) {
+    &.atlas-importer-scroll {
+      scrollbar-width: none;
+
+      &::-webkit-scrollbar {
+        display: none;
+      }
+    }
+  }
 }
 
 /// Truncate text with ellipsis.
