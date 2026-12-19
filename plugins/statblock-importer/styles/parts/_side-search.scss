@@ -66,8 +66,8 @@
       font-weight: $font-weight-semibold;
     }
 
-    // An entry above a match in the outline, which only shows where the match is.
-    .asi-reader-side__tree-item[data-above] .asi-reader-side__row {
+    // An entry above a match in the outline, which only shows where the match is; the current entry keeps full ink on `$row-chosen`.
+    .asi-reader-side__tree-item[data-above] .asi-reader-side__row:not([aria-current='true']) {
       color: var(--text-muted);
     }
   }
