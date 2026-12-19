@@ -13,6 +13,7 @@ import { copyLink } from './bookLinks';
 import { selectedChars } from './domSelection';
 import { FindMarks, FlashMarks, HighlightMarks, PageLinks } from './PageMarks';
 import { highlightAt, selectionOf } from './pageText';
+import { useHighlightPointer } from './useHighlightPointer';
 import { LEAF_MS } from './leafTurn';
 import { useReader } from './ReaderContext';
 import { HighlightPopover, SelectionPopover } from './ReaderPopover';
@@ -102,6 +103,9 @@ export function ReaderPage({ page, width, height, scale, base, deferRenderMs = 0
     return () => window.clearTimeout(timer);
   }, [page, pagingFast]);
 
+  // A highlight shows it can be pressed: the pointer over it, and pressed.
+  const pointing = useHighlightPointer(highlights, size, box);
+
   const release = useCallback((clientX: number, clientY: number): void => {
     const element = box.current;
     const layer = element?.querySelector('.asi-reader-text');
@@ -144,11 +148,14 @@ export function ReaderPage({ page, width, height, scale, base, deferRenderMs = 0
       style={{ width, height }}
       data-reader-page={page}
       data-locked={(focus.kind === 'selecting' && focus.page !== page) || undefined}
+      data-over-highlight={pointing.over !== null || undefined}
       onPointerEnter={() => setHovered(true)}
-      onPointerMove={() => {
+      onPointerMove={(event) => {
         if (!hovered) setHovered(true);
+        pointing.move(event);
       }}
       onPointerLeave={(event) => {
+        pointing.leave();
         // A tool's layer lies in the page in the document but elsewhere in React's tree: onto it, the pointer stays. The
         // target is read by shape, as the window or an element of a popout window is no `Node` of this window.
         const onto = event.relatedTarget;
@@ -159,19 +166,21 @@ export function ReaderPage({ page, width, height, scale, base, deferRenderMs = 0
         if (event.button !== 0) return;
         const target = event.target as Element;
         if (target.closest(CONTROLS)) return;
+        pointing.down(event);
         if (!hovered) setHovered(true);
         if (!settled) setSettled(true);
         if (target.closest('.asi-reader-text__span')) dispatchFocus({ type: 'press', page });
         else onEmptyPress(event);
       }}
       onPointerUp={(event) => {
+        pointing.up();
         if (event.button !== 0 || selecting || (event.target as Element).closest(CONTROLS)) return;
         release(event.clientX, event.clientY);
       }}
       onContextMenu={menu}
     >
       <BitmapCanvas bitmap={bitmap} className="asi-book-page__canvas asi-region__canvas" label={t('book.pageLabel', { page: page + 1 })} />
-      <HighlightMarks highlights={highlights} page={size} />
+      <HighlightMarks highlights={highlights} page={size} over={pointing.over} pressed={pointing.pressed} />
       {data && <FindMarks data={data} pageIndex={page} page={size} />}
       <FlashMarks pageIndex={page} page={size} />
       {showText && <TextLayer data={data} size={size} />}

@@ -62,8 +62,8 @@ describe('the menu of a narrow book bar', () => {
     harness = mounted();
     expect(openMenu(harness).map((item) => [item.title, item.disabled])).toEqual([
       ['Game system…', false],
-      ['Bookmark this page', false],
-      ['Show one page', false],
+      ['Bookmark current page', false],
+      ['One-page layout', false],
       ['Zoom out', true],
       ['Zoom in', false],
       ['Fit the pages', true],
@@ -73,15 +73,15 @@ describe('the menu of a narrow book bar', () => {
 
   it('bookmarks the spread in view on its first page and turns to a bookmark, zooms, switches the layout and unticks every statblock', () => {
     harness = mounted();
-    choose(harness, 'Bookmark this page');
-    expect(openMenu(harness).slice(1, 3).map((item) => item.title)).toEqual(['Remove the bookmark of this page', 'p. 4']);
+    choose(harness, 'Bookmark current page');
+    expect(openMenu(harness).slice(1, 3).map((item) => item.title)).toEqual(['Remove bookmark', 'p. 4']);
     harness.click(harness.host.querySelector('[aria-label="Next pages"]'));
     expect(harness.viewer().page).not.toBe(3);
     choose(harness, 'p. 4');
     expect(harness.viewer().page).toBe(3);
     choose(harness, 'Zoom in');
     expect(harness.viewer().zoom).toBeCloseTo(MIN_ZOOM * ZOOM_STEP);
-    choose(harness, 'Show one page');
+    choose(harness, 'One-page layout');
     expect(harness.record().layout).toBe('single');
     choose(harness, 'Deselect all');
     expect(harness.edits.at(-1)).toEqual({ type: 'tickAll', included: false });

@@ -1,5 +1,6 @@
 import type { Rect } from '../geometry/rect';
 import { roundedOutline, type Corner, type Point } from './roundedOutline';
+import { ROOM, roomed, type Box, type Room } from './shapeRoom';
 
 /**
  * A highlight's line boxes as the shapes a modern reader draws: each run of lines that follow one another in a column is
@@ -22,12 +23,7 @@ export interface HighlightShape {
 }
 
 /** A line's box: the boxes of one line merged. */
-interface Line {
-  x0: number;
-  y0: number;
-  x1: number;
-  y1: number;
-}
+type Line = Box;
 
 const height = (line: Line): number => line.y1 - line.y0;
 const overlapX = (a: Line, b: Line): number => Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0);
@@ -104,20 +100,29 @@ function cornersOf(rows: readonly Line[]): Point[] {
   });
 }
 
-function shapeOf(rows: readonly Line[], radius: number): HighlightShape {
+function shapeOf(rows: readonly Line[], radius: number, others: readonly Line[] = []): HighlightShape {
   const corners = cornersOf(rows);
-  const drawn = roundedOutline(corners, radius);
+  // A corner turned in rounds into the space past it: not where another highlight's box stands there.
+  const drawn = roundedOutline(corners, radius, ([x0, y0, x1, y1]) => others.some((other) => Math.min(x1, other.x1) - Math.max(x0, other.x0) > 1e-9 && Math.min(y1, other.y1) - Math.max(y0, other.y0) > 1e-9));
   return { ...drawn, bounds: [Math.min(...rows.map((row) => row.x0)), rows[0]?.y0 ?? 0, Math.max(...rows.map((row) => row.x1)), rows.at(-1)?.y1 ?? 0] };
 }
 
-/** The shapes a highlight's line boxes (page points) are drawn as: one per run of lines, and one per line of turned text. */
-export function highlightShapes(rects: readonly Rect[]): HighlightShape[] {
+/**
+ * The shapes a highlight's line boxes (page points) are drawn as: one per run of lines, with `room` around its text short
+ * of halfway to `others` (the boxes of the page's other highlights), and one rounded box per line of turned text.
+ */
+export function highlightShapes(rects: readonly Rect[], room: Room = ROOM, others: readonly Rect[] = []): HighlightShape[] {
   const boxes = boxesOf(rects);
   const turned = boxes.filter((box) => height(box) > TURNED * (box.x1 - box.x0));
   const shapes = turned.map((box) => shapeOf([box], CORNER_SHARE * (box.x1 - box.x0)));
-  for (const run of runsOf(linesOf(boxes.filter((box) => !turned.includes(box))))) {
+  const runs = runsOf(linesOf(boxes.filter((box) => !turned.includes(box))));
+  // In no order: they only stop the room.
+  const beside = others.map(([a, b, c, d]): Line => ({ x0: Math.min(a, c), y0: Math.min(b, d), x1: Math.max(a, c), y1: Math.max(b, d) }));
+  for (const run of runs) {
     const rows = widened(run);
-    shapes.push(shapeOf(rows, CORNER_SHARE * Math.min(...rows.map(height))));
+    // This highlight's other runs and turned lines stand beside this one as another highlight's would.
+    const elsewhere = [...beside, ...turned, ...runs.filter((each) => each !== run).flat()];
+    shapes.push(shapeOf(roomed(rows, Math.min(...run.map(height)), room, elsewhere), CORNER_SHARE * Math.min(...rows.map(height)), elsewhere));
   }
   return shapes;
 }

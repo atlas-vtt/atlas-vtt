@@ -1,5 +1,5 @@
 import { act } from 'react';
-import { userEvent } from 'vitest/browser';
+import { cdp, userEvent } from 'vitest/browser';
 import type { PdfWorkers } from '../../src/book/pdfDocument';
 import { t } from '../../src/i18n';
 import { loadMupdf, provideWasmModule } from '../../src/source/mupdfLoader';
@@ -74,6 +74,13 @@ export async function openScreenBook(pdf: SearchPdf, width: number, height: numb
   for (let tries = 0; tries < 600 && stage.job()?.searchIndex.getProgress().phase !== 'ready'; tries++) await settle(50);
   await settle(300);
   return { stage, host };
+}
+
+/** Asks the browser for reduced motion, or no longer (`false`), as the system's setting would. */
+export async function reduceMotion(reduce: boolean): Promise<void> {
+  // The session's type names no commands where the provider's own types are not loaded.
+  const session = cdp() as unknown as { readonly send: (method: string, params: unknown) => Promise<unknown> };
+  await session.send('Emulation.setEmulatedMedia', { features: reduce ? [{ name: 'prefers-reduced-motion', value: 'reduce' }] : [] });
 }
 
 /** Opens the search with its button and types `query` with real keys; the list has come once this returns. */

@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import type { Rect } from '../../geometry/rect';
 import { t } from '../../i18n';
 import type { Highlight, ReaderLink, ReaderPage } from '../../read/readerTypes';
@@ -12,20 +12,15 @@ import { pageHighlightShapes, shapesOf } from '../../read/pageHighlightShapes';
 
 /** What the Read tab draws over a page: highlights, search matches and a place lit, under the text; links over it. */
 
-
-function Boxes({ rects, page, className, ...data }: { rects: readonly Rect[]; page: PageSize; className: string } & Record<`data-${string}`, string | boolean | undefined>): React.JSX.Element {
-  return <>{rects.map((rect) => <span key={rect.join(',')} className={className} style={placed(rect, page)} aria-hidden="true" {...data} />)}</>;
-}
-
-/** The page's highlights in their colours, each a shape of its own; the one whose popover is open stands out. */
-export function HighlightMarks({ highlights, page }: { highlights: readonly Highlight[]; page: PageSize }): React.JSX.Element | null {
+/** The page's highlights in their colours, each a shape of its own; the one pointed at, pressed or open stands out. */
+export function HighlightMarks({ highlights, page, over = null, pressed = null }: { highlights: readonly Highlight[]; page: PageSize; over?: string | null; pressed?: string | null }): React.JSX.Element | null {
   const { focus } = useReader();
   const drawn = useMemo(() => pageHighlightShapes(highlights), [highlights]);
   if (drawn.length === 0) return null;
   return (
     <MarkLayer page={page} className="asi-reader-marks--highlights">
       {drawn.map((highlight) => (
-        <MarkShapes key={highlight.id} shapes={highlight.shapes} className="asi-reader-mark" data-color={highlight.color} data-open={(focus.kind === 'highlight' && focus.id === highlight.id) || undefined} />
+        <MarkShapes key={highlight.id} shapes={highlight.shapes} className="asi-reader-mark" data-color={highlight.color} data-over={over === highlight.id || undefined} data-pressed={pressed === highlight.id || undefined} data-open={(focus.kind === 'highlight' && focus.id === highlight.id) || undefined} />
       ))}
     </MarkLayer>
   );
@@ -46,13 +41,32 @@ function currentMark(marks: readonly (readonly Rect[])[], target: FindMarkHit | 
   return target.index;
 }
 
-/** Every match of the search on the page; the one gone to stands out. */
+/**
+ * What fades the matches out after their time. The time runs from when the result was gone to (`since`), not from
+ * when this page came to show them: a page turned to later starts as far into it as the others are.
+ */
+function FoundFade({ since, children }: { since: number; children: React.ReactNode }): React.JSX.Element {
+  const [delay] = useState(() => Math.min(0, since - performance.now()));
+  return <div className="asi-reader-found-fade" style={{ animationDelay: `${Math.round(delay)}ms` }}>{children}</div>;
+}
+
+/**
+ * Every match of the search on the page, the one gone to set apart, for a while after a result was gone to: then they
+ * fade and are gone. Another result gone to meanwhile shows them anew, from the start.
+ */
 export function FindMarks({ data, pageIndex, page }: { data: ReaderPage; pageIndex: number; page: PageSize }): React.JSX.Element | null {
   const { mark } = useReader();
   const query = mark?.query ?? '';
   const marks = useMemo(() => (query ? findMarks(data, query) : []), [data, query]);
-  const current = currentMark(marks, mark?.hit?.page === pageIndex ? mark.hit : null);
-  return <>{marks.map((rects, index) => <Boxes key={index} rects={rects} page={page} className="asi-reader-found" data-current={index === current || undefined} />)}</>;
+  if (!mark || marks.length === 0) return null;
+  const current = currentMark(marks, mark.hit?.page === pageIndex ? mark.hit : null);
+  return (
+    <FoundFade key={mark.since} since={mark.since}>
+      <MarkLayer page={page} className="asi-reader-marks--found">
+        {marks.map((rects, index) => <MarkShapes key={index} shapes={shapesOf(rects)} className="asi-reader-found" data-current={index === current || undefined} />)}
+      </MarkLayer>
+    </FoundFade>
+  );
 }
 
 /** The place a link named, lit for a moment. */

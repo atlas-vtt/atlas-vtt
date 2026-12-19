@@ -45,10 +45,13 @@ function Colors({ chosen, onPick }: { chosen: HighlightColor | null; onPick: (co
 }
 
 function LinkButton({ made }: { made: () => string | null }): React.JSX.Element {
+  const label = t('reader.copyLink');
   return (
-    <Button type="button" variant="ghost" size="sm" className="asi-reader-popover__link" draggable onDragStart={(event) => dragLink(event, made())} onClick={() => copyLink(made())}>
-      <Link aria-hidden />{t('reader.copyLink')}
-    </Button>
+    <LabelTooltip label={label}>
+      <Button type="button" variant="ghost" size="icon" className="asi-reader-popover__link" aria-label={label} draggable onDragStart={(event) => dragLink(event, made())} onClick={() => copyLink(made())}>
+        <Link aria-hidden />
+      </Button>
+    </LabelTooltip>
   );
 }
 
@@ -56,7 +59,7 @@ function newId(): string {
   return `highlight-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-/** Text just selected: a colour makes it a highlight, and its link can be copied or dragged out. */
+/** Text just selected: a colour makes it a highlight, and its link, an icon named by its tooltip, can be copied or dragged out. */
 export function SelectionPopover({ selection, data, page }: { selection: PageSelection; data: ReaderPage; page: PageSize }): React.JSX.Element {
   const job = useBookSession();
   const { dispatchFocus, link } = useReader();
@@ -74,12 +77,17 @@ export function SelectionPopover({ selection, data, page }: { selection: PageSel
   return (
     <div ref={box} className="asi-reader-popover" style={placeOf(selection.rects, page)} role="dialog" aria-label={t('reader.selection.label')}>
       <Colors chosen={null} onPick={highlight} />
-      <LinkButton made={() => boxLink(link, data, selection.page, selection.rects, null)} />
+      <div className="asi-reader-popover__actions">
+        <LinkButton made={() => boxLink(link, data, selection.page, selection.rects, null)} />
+      </div>
     </div>
   );
 }
 
-/** A highlight clicked: its colour, its link, and the way to remove it, in the order a selection's popover has them. */
+/**
+ * A highlight clicked: its colour, then its actions, icons each named by its tooltip, in the order a selection's popover
+ * has them: its link first, its removal last.
+ */
 export function HighlightPopover({ highlight, data, page }: { highlight: Highlight; data: ReaderPage; page: PageSize }): React.JSX.Element {
   const job = useBookSession();
   const { dispatchFocus, link } = useReader();
@@ -88,21 +96,23 @@ export function HighlightPopover({ highlight, data, page }: { highlight: Highlig
   return (
     <div ref={box} className="asi-reader-popover" style={placeOf(highlight.rects, page)} role="dialog" aria-label={t('reader.highlight.label')}>
       <Colors chosen={highlight.color} onPick={(color) => job.reader.edit({ type: 'recolor', id: highlight.id, color })} />
-      <LinkButton made={() => boxLink(link, data, highlight.page, highlight.rects, highlight.color)} />
-      <LabelTooltip label={t('reader.highlight.remove')}>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label={t('reader.highlight.remove')}
-          onClick={() => {
-            job.reader.edit({ type: 'unhighlight', id: highlight.id });
-            dispatchFocus({ type: 'removed', id: highlight.id });
-          }}
-        >
-          <Trash2 aria-hidden />
-        </Button>
-      </LabelTooltip>
+      <div className="asi-reader-popover__actions">
+        <LinkButton made={() => boxLink(link, data, highlight.page, highlight.rects, highlight.color)} />
+        <LabelTooltip label={t('reader.highlight.remove')}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label={t('reader.highlight.remove')}
+            onClick={() => {
+              job.reader.edit({ type: 'unhighlight', id: highlight.id });
+              dispatchFocus({ type: 'removed', id: highlight.id });
+            }}
+          >
+            <Trash2 aria-hidden />
+          </Button>
+        </LabelTooltip>
+      </div>
     </div>
   );
 }

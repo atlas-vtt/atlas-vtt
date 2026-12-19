@@ -9,8 +9,9 @@
       @include atlas-flex-row($spacing-xs);
       flex: none;
 
-      // The tool that is on, in the neutral look of a chosen option.
-      .btn[aria-pressed='true'] {
+      // The tool that is on, and the handout that is shown, in the neutral look of a chosen option.
+      .btn[aria-pressed='true'],
+      .btn[data-on] {
         background: var(--background-modifier-active-hover);
         color: var(--text-normal);
       }
@@ -218,19 +219,25 @@
       }
     }
 
-    // Its button stands at its foot, or inside it where the page ends below it.
+    // Its button stands centred under it; over it where the page ends too soon below, and inside its foot where the
+    // box takes the page's height (`placeOf` in `ShowLayer.tsx`, which also moves it aside to keep it on the page).
     .asi-show-area__show {
       position: absolute;
       top: calc(100% + #{$spacing-s});
-      right: 0;
+      left: 50%;
+      translate: calc(-50% + var(--asi-show-shift, 0px)) 0;
       box-shadow: $shadow-md;
       white-space: nowrap;
       cursor: pointer;
 
-      &[data-inside] {
+      &[data-place='above'] {
+        top: auto;
+        bottom: calc(100% + #{$spacing-s});
+      }
+
+      &[data-place='inside'] {
         top: auto;
         bottom: $spacing-s;
-        right: $spacing-s;
       }
 
       // Busy while Atlas takes it: as legible as before, a ring turning before its name.
