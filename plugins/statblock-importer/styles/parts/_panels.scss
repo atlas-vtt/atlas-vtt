@@ -35,6 +35,10 @@ $edge-hit: 6px;
       background: var(--background-primary);
       color: var(--text-normal);
       pointer-events: auto;
+      // In a frameless window a theme or plugin may let a band of the view drag the window. A drag region takes the
+      // pointer from all that lies in it, whatever is drawn on top, and an opt-out covers only its own box: a panel
+      // moved into such a band opts out, or its own drag and its buttons there would move the window.
+      -webkit-app-region: no-drag;
 
       // The box follows the mode, not the place: a stashed panel keeps the box it fades out of.
       // The whole view, flush with it: the buttons' corner follows a square one.

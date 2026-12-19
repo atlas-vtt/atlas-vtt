@@ -245,7 +245,7 @@ export interface AssetTransferCommit {
  * `collection.json`, `library.json`; see `library/`). Hidden on purpose: every
  * device builds its own from the files, so sync tools must not carry it.
  */
-const ASSETS_METADATA_PATH = getDataFilePath(`${ATLAS_VTT_DIR}/assets-metadata.json`);
+const ASSETS_METADATA_PATH = getDataFilePath(LEGACY_INDEX_FILE);
 const LEGACY_ASSETS_METADATA_PATH = LEGACY_INDEX_FILE;
 /** A sync tool may be rewriting the index; a few more reads ride that out. */
 const METADATA_READ_OPTIONS = { retries: 3, retryDelayMs: 200 };

@@ -2,23 +2,28 @@ import type { App, TFile } from 'obsidian';
 import { BookStore } from '../books/BookStore';
 import { bookProvider } from '../books/bookProvider';
 import { bookName, type BookInput } from '../books/bookTypes';
-import { followCollections, takeBook } from '../books/libraryBooks';
+import { followCollectionsLater, takeBook } from '../books/libraryBooks';
 import { removeBooks } from '../books/bookEdits';
-import { runInBackground } from '../utils/backgroundTask';
-import { stillRunning, untilUnloaded, type Running } from './apiRunning';
-import { isRecord } from '../utils/guards';
+import { stillRunning, type Running } from './apiRunning';
+import { isFiniteNumber, isRecord } from '../utils/guards';
+import { apiError } from './apiError';
 import type { BookMenuItem, BookProvider, BookRect, BookStatus, BookSummary, PendingBook, Remove } from './apiTypes';
 
 const nothing: Remove = () => undefined;
+const NO_PROVIDER = 'no book provider is registered.';
+
+const UPSERT = 'books.upsert';
 
 const CALLS = ['open', 'add', 'drop', 'status', 'subscribe', 'forget', 'collectionChanged'] as const;
+
+const failed = (what: string, error: unknown): void => console.error(`[Atlas] The book provider's ${what} failed`, error);
 
 /** Runs another plugin's code so that its failure stays its own: a throw is logged and `fallback` answered. */
 function guarded<T>(what: string, run: () => T, fallback: T): T {
   try {
     return run();
   } catch (error) {
-    console.error(`[Atlas] The book provider's ${what} failed`, error);
+    failed(what, error);
     return fallback;
   }
 }
@@ -28,7 +33,7 @@ async function settled(what: string, answer: unknown): Promise<void> {
   try {
     await answer;
   } catch (error) {
-    console.error(`[Atlas] The book provider's ${what} failed`, error);
+    failed(what, error);
   }
 }
 
@@ -40,14 +45,14 @@ function statusOf(value: unknown): BookStatus | null {
 
 /** A share from 0 to 1 as a provider answers it; null for none. */
 function shareOf(value: unknown): number | null {
-  return typeof value === 'number' && Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : null;
+  return isFiniteNumber(value) ? Math.min(1, Math.max(0, value)) : null;
 }
 
 const nonEmpty = (value: unknown): value is string => typeof value === 'string' && value !== '';
 
 /** A cover's width over its height as a provider answers it; null for none. */
 function aspectOf(value: unknown): number | null {
-  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null;
+  return isFiniteNumber(value) && value > 0 ? value : null;
 }
 
 /** A book being added as the provider answers it, checked; null when it is none. */
@@ -109,38 +114,38 @@ function readProvider(value: unknown): BookProvider | null {
   });
 }
 
-const pathOrNull = (call: string, name: string, value: unknown): string | null => {
+const pathOrNull = (name: string, value: unknown): string | null => {
   if (value === null || value === undefined || value === '') return null;
-  if (typeof value !== 'string') throw new Error(`Atlas books.${call}: ${name} is no path.`);
+  if (typeof value !== 'string') throw apiError(UPSERT, `${name} is no path.`);
   return value;
 };
 
 const timeOrNull = (value: unknown): number | null => {
   if (value === null || value === undefined) return null;
-  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) throw new Error('Atlas books.upsert: workedAt is no time.');
+  if (!isFiniteNumber(value) || value < 0) throw apiError(UPSERT, 'workedAt is no time.');
   return value;
 };
 
 const aspectOrNull = (value: unknown): number | null => {
   if (value === null) return null;
   const aspect = aspectOf(value);
-  if (aspect === null) throw new Error('Atlas books.upsert: aspect is no width over height.');
+  if (aspect === null) throw apiError(UPSERT, 'aspect is no width over height.');
   return aspect;
 };
 
 /** A book as Atlas takes it in; throws, with what is wrong, for input that is no book. */
 function readBook(value: unknown): BookInput {
-  if (!isRecord(value)) throw new Error('Atlas books.upsert: the book is no object.');
+  if (!isRecord(value)) throw apiError(UPSERT, 'the book is no object.');
   const { id, name, collectionId } = value;
-  if (typeof id !== 'string' || id === '') throw new Error('Atlas books.upsert: the book has no id.');
-  if (typeof name !== 'string' || name.trim() === '') throw new Error('Atlas books.upsert: the book has no name.');
-  if (collectionId !== null && (typeof collectionId !== 'string' || collectionId === '')) throw new Error('Atlas books.upsert: collectionId names no collection.');
+  if (typeof id !== 'string' || id === '') throw apiError(UPSERT, 'the book has no id.');
+  if (typeof name !== 'string' || name.trim() === '') throw apiError(UPSERT, 'the book has no name.');
+  if (collectionId !== null && (typeof collectionId !== 'string' || collectionId === '')) throw apiError(UPSERT, 'collectionId names no collection.');
   return {
     id,
     name: name.trim(),
     collectionId,
-    coverPath: pathOrNull('upsert', 'coverPath', value.coverPath),
-    pdfPath: pathOrNull('upsert', 'pdfPath', value.pdfPath),
+    coverPath: pathOrNull('coverPath', value.coverPath),
+    pdfPath: pathOrNull('pdfPath', value.pdfPath),
     workedAt: timeOrNull(value.workedAt),
     aspect: value.aspect === undefined ? undefined : aspectOrNull(value.aspect),
   };
@@ -151,21 +156,21 @@ export function setBookProvider(app: App, running: Running, value: BookProvider)
   const provider = readProvider(value);
   if (!provider) return nothing;
   const remove = bookProvider.set(provider);
-  runInBackground(untilUnloaded(followCollections(app, running)), 'Placing books in their collections');
+  followCollectionsLater(app, running);
   return remove;
 }
 
 /** `books.upsert`, for the provider registered now. */
 export async function upsertBook(app: App, running: Running, value: unknown): Promise<void> {
   const provider = bookProvider.get();
-  if (!provider) throw new Error('Atlas books.upsert: no book provider is registered.');
+  if (!provider) throw apiError(UPSERT, NO_PROVIDER);
   await takeBook(app, provider, readBook(value), running);
 }
 
 /** `books.remove`, of the provider registered now: its own books only. */
 export async function removeBook(app: App, running: Running, id: unknown): Promise<void> {
   const provider = bookProvider.get();
-  if (!provider) throw new Error('Atlas books.remove: no book provider is registered.');
+  if (!provider) throw apiError('books.remove', NO_PROVIDER);
   if (typeof id !== 'string') return;
   await stillRunning(running, BookStore.forApp(app).edit((books) => removeBooks(books, books.get(id)?.provider === provider.id ? [id] : [])));
 }
