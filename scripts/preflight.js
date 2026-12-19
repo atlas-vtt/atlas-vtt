@@ -3,6 +3,9 @@
 // Errors mirror findings that block a listing, plus the build's own font licence checks;
 // warnings mirror the scorecard.
 // Run after a production build: `npm run build:ci && npm run preflight`.
+// `--plugin <dir>` checks a companion plugin of this repository (its manifest, package.json and
+// dist/) instead; the repository-level checks (README, LICENSE, lock file, tracked files) apply to
+// the source tree it is released from, not to its folder here.
 
 const fs = require('fs');
 const path = require('path');
@@ -12,7 +15,10 @@ const { fontNoticeProblems, fontFaceCountProblems, scriptFontProblems } = requir
 const { rootHasProblems } = require('./root-has');
 const { hostModuleProblems, loadProblems } = require('./bundle-host');
 
-const root = path.resolve(__dirname, '..');
+const repository = path.resolve(__dirname, '..');
+const pluginFlag = process.argv.indexOf('--plugin');
+const pluginDir = pluginFlag >= 0 ? process.argv[pluginFlag + 1] : null;
+const root = pluginDir ? path.resolve(repository, pluginDir) : repository;
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 const exists = (file) => fs.existsSync(path.join(root, file));
 const errors = [];
@@ -53,18 +59,22 @@ if (exists('versions.json')) {
 if (!pkg.scripts || !pkg.scripts.build) errors.push('package.json needs a "build" script for build verification');
 
 // --- Required files --------------------------------------------------------
-for (const file of ['README.md', 'LICENSE', 'package-lock.json']) {
-  if (!exists(file)) errors.push(`${file} is missing`);
+if (!pluginDir) {
+  for (const file of ['README.md', 'LICENSE', 'package-lock.json']) {
+    if (!exists(file)) errors.push(`${file} is missing`);
+  }
+  if (exists('README.md') && /\[Add .* information\]/i.test(read('README.md'))) errors.push('README.md still contains placeholder text');
 }
-if (exists('README.md') && /\[Add .* information\]/i.test(read('README.md'))) errors.push('README.md still contains placeholder text');
 
 // --- Files the scanner would treat as plugin source -------------------------
 // The scanner ignores these patterns and nothing else; project ESLint ignores are not honoured.
+// Companion plugins under plugins/ keep the same layout (main.ts, src/) in their own folder.
 const ignored = /(^|\/)(node_modules|dist|build|pkg|test-vault|\.obsidian|automation|tests?|__tests__|testUtils|e2e-tests|mocks|__mocks__|vite|scripts|docs|i18n|i18next|locales?|translations|l10n)\/|\.(test|tests|spec|specs)\.|\.(cjs|mjs|cts|mts)$/;
-const tracked = execSync('git ls-files', { cwd: root, encoding: 'utf8' }).split('\n').filter(Boolean);
+const tracked = pluginDir ? [] : execSync('git ls-files', { cwd: root, encoding: 'utf8' }).split('\n').filter(Boolean);
 for (const file of tracked) {
   if (!/\.(ts|tsx|js|jsx)$/.test(file) || ignored.test(file)) continue;
-  if (file !== 'main.ts' && !file.startsWith('src/')) warnings.push(`${file} will be scanned as plugin source; move it under scripts/ or use .mjs/.cjs/.mts`);
+  const local = file.replace(/^plugins\/[^/]+\//, '');
+  if (local !== 'main.ts' && !local.startsWith('src/')) warnings.push(`${file} will be scanned as plugin source; move it under scripts/ or use .mjs/.cjs/.mts`);
 }
 
 // --- Built bundle ------------------------------------------------------------

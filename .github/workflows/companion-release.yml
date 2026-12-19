@@ -1,0 +1,186 @@
+name: Prepare Statblock Importer Release
+
+# Publishes the Atlas Statblock Importer (plugins/statblock-importer) to its own repository,
+# atlas-vtt/atlas-statblock-importer, which Obsidian's community directory reviews. A release
+# there is a self-contained source tree (the plugin, the Atlas files it compiles in, its own
+# lockfile) built and checked here, plus a draft GitHub release with main.js, manifest.json and
+# styles.css. Without "publish" the run is a dry run: it assembles and verifies the tree and
+# uploads it as an artifact, and pushes nothing.
+#
+# Publishing needs the environment "companion-release" with the secret
+# ATLAS_IMPORTER_REPO_TOKEN: a fine-grained token limited to atlas-vtt/atlas-statblock-importer
+# with "Contents: Read and write". Commits there are authored by github-actions[bot] unless the
+# repository variables ATLAS_IMPORTER_COMMIT_NAME and ATLAS_IMPORTER_COMMIT_EMAIL say otherwise.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to release (must match plugins/statblock-importer/manifest.json, e.g. 0.1.0)'
+        required: true
+        type: string
+      publish:
+        description: 'Push the tree and a draft release to atlas-vtt/atlas-statblock-importer (off: dry run)'
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: companion-release-${{ inputs.version }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  RELEASE_VERSION: ${{ inputs.version }}
+  TARGET_REPO: atlas-vtt/atlas-statblock-importer
+  # The release is the plugin that reads books and makes tokens, without statblock extraction
+  # (plugins/statblock-importer/vite.config.mts). Every build below, the gate's, the reference
+  # build and the clean clone's, reads it, and the tree's own `npm run build` carries it.
+  ASI_EXTRACTS: 'off'
+
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - name: Checkout selected commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Verify version and source commit
+        env:
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          test "$RELEASE_VERSION" = "$(node -p "require('./plugins/statblock-importer/manifest.json').version")" || { echo "::error::Input version $RELEASE_VERSION does not match plugins/statblock-importer/manifest.json"; exit 1; }
+          if [ "$PUBLISH" = "true" ]; then
+            git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::Releases are published only from commits on main."; exit 1; }
+          fi
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Lint like the community directory scan
+        run: npm run lint:scan
+
+      - name: Statblock importer gate
+        run: |
+          npm run typecheck -w atlas-statblock-importer
+          npx vitest run --project importer
+          npx vitest run --project unit tests/unit/companionSource.test.ts
+          npm run build:importer
+          npm run preflight:importer
+
+      # Assembles the tree, then builds it in a clean clone from its own lockfile, typechecks it,
+      # lints it the way the directory review does, checks the inlined MuPDF wasm against the npm
+      # package and compares the built files byte for byte with the build above.
+      - name: Assemble and verify the source tree
+        env:
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          args=(--version "$RELEASE_VERSION" --out "$RUNNER_TEMP/tree" --verify --assets "$RUNNER_TEMP/assets" --notes "$RUNNER_TEMP/release-notes.md")
+          if [ "$PUBLISH" = "true" ]; then args+=(--require-notes); fi
+          node scripts/companion-source.js "${args[@]}"
+          tar -czf "$RUNNER_TEMP/assets/source-tree.tar.gz" -C "$RUNNER_TEMP/tree" .
+          cp "$RUNNER_TEMP/release-notes.md" "$RUNNER_TEMP/assets/"
+
+      - name: Attest build provenance
+        if: inputs.publish
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            ${{ runner.temp }}/assets/main.js
+            ${{ runner.temp }}/assets/styles.css
+
+      - name: Upload tree and assets
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: atlas-statblock-importer-${{ inputs.version }}
+          path: ${{ runner.temp }}/assets/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Summary
+        run: |
+          {
+            echo "### Atlas Statblock Importer $RELEASE_VERSION"
+            echo ""
+            echo "Source tree assembled from $GITHUB_SHA and verified in a clean clone."
+            echo ""
+            echo '```'
+            (cd "$RUNNER_TEMP/assets" && sha256sum main.js manifest.json styles.css)
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  publish:
+    needs: assemble
+    if: inputs.publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: companion-release
+    permissions:
+      contents: read
+    env:
+      GH_TOKEN: ${{ secrets.ATLAS_IMPORTER_REPO_TOKEN }}
+      COMMIT_NAME: ${{ vars.ATLAS_IMPORTER_COMMIT_NAME || 'github-actions[bot]' }}
+      COMMIT_EMAIL: ${{ vars.ATLAS_IMPORTER_COMMIT_EMAIL || '41898282+github-actions[bot]@users.noreply.github.com' }}
+    steps:
+      - name: Download tree and assets
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: atlas-statblock-importer-${{ inputs.version }}
+          path: ${{ runner.temp }}/assets
+
+      - name: Refuse an existing tag or release
+        run: |
+          test -n "$GH_TOKEN" || { echo "::error::The secret ATLAS_IMPORTER_REPO_TOKEN is not set in the companion-release environment."; exit 1; }
+          if gh release view "$RELEASE_VERSION" --repo "$TARGET_REPO" > /dev/null 2>&1; then
+            echo "::error::$TARGET_REPO already has a release $RELEASE_VERSION."; exit 1
+          fi
+          if gh api "repos/$TARGET_REPO/git/ref/tags/$RELEASE_VERSION" > /dev/null 2>&1; then
+            echo "::error::$TARGET_REPO already has a tag $RELEASE_VERSION."; exit 1
+          fi
+
+      # The tree replaces the repository's whole content, so a file the plugin no longer has
+      # disappears there too. The token is passed as a header for this step only and never
+      # written to the clone's config.
+      - name: Push the source tree and tag
+        run: |
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          git -c "http.extraheader=$auth" clone --quiet "https://github.com/$TARGET_REPO.git" target
+          cd target
+          git rm -rq --ignore-unmatch .
+          tar -xzf "$RUNNER_TEMP/assets/source-tree.tar.gz" -C .
+          git add -A
+          git -c user.name="$COMMIT_NAME" -c user.email="$COMMIT_EMAIL" commit -q -m "Atlas Statblock Importer $RELEASE_VERSION" -m "Built from atlas-vtt/atlas-vtt@$GITHUB_SHA."
+          git tag "$RELEASE_VERSION"
+          branch="$(git symbolic-ref --short HEAD)"
+          git -c "http.extraheader=$auth" push --quiet origin "HEAD:refs/heads/$branch" "refs/tags/$RELEASE_VERSION"
+
+      - name: Create the draft release
+        run: |
+          cd "$RUNNER_TEMP/assets"
+          gh release create "$RELEASE_VERSION" --repo "$TARGET_REPO" --draft --verify-tag \
+            --title "$RELEASE_VERSION" --notes-file release-notes.md \
+            main.js manifest.json styles.css
+          gh release view "$RELEASE_VERSION" --repo "$TARGET_REPO" --json assets --jq '[.assets[].name] | sort' > attached-assets.json
+          jq -e '. == ["main.js", "manifest.json", "styles.css"]' attached-assets.json
+          echo "Draft $RELEASE_VERSION is ready in $TARGET_REPO for review and manual publication." >> "$GITHUB_STEP_SUMMARY"
