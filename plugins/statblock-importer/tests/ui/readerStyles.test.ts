@@ -23,7 +23,11 @@ describe('the reader\'s stylesheet', () => {
   });
 
   it('lays the side panel over the pages in a compact panel, as `usePanelLayout` tells it, rather than beside them', () => {
-    expect(declarations('.asi-importer .asi-reader[data-compact][data-side] .asi-reader__main')).toContain('grid-template-columns: minmax(0, 1fr)');
+    expect(declarations('.asi-importer .asi-reader[data-compact][data-side] .asi-reader__main')).toContain('grid-template-columns: [pages-start] minmax(0, 1fr) [pages-end]');
     expect(declarations('.asi-importer .asi-reader[data-compact] .asi-reader-side')).toContain('position: absolute');
+  });
+
+  it('lays what an import made flat on the token panel, a panel being no card\'s ground', () => {
+    expect(declarations('.asi-importer .asi-reader-end.asi-token-side .asi-scan-card')).toEqual(expect.arrayContaining(['border: 0', 'background: none', 'box-shadow: none']));
   });
 });

@@ -3,7 +3,6 @@ import { t } from '../../i18n';
 import { Button, LabelTooltip } from '../common/primitives';
 import { ImageOff } from 'lucide-react';
 import { useHandoutShown } from '../show/useHandout';
-import { useBarHost } from './toolHosts';
 import { useTools } from './ToolsContext';
 
 /**
@@ -13,7 +12,6 @@ import { useTools } from './ToolsContext';
  */
 export function ToolButtons(): React.JSX.Element | null {
   const tools = useTools();
-  const work = useBarHost();
   const handout = useHandoutShown();
   if (!tools || tools.offered.length === 0) return null;
   return (
@@ -50,7 +48,6 @@ export function ToolButtons(): React.JSX.Element | null {
           );
         })}
       </div>
-      <div ref={work} className="asi-reader-tools__work" />
     </div>
   );
 }

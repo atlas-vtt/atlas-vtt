@@ -11,23 +11,25 @@ import { useBookViewValue } from '../scan/book/useBookViewValue';
 import { useToolHosts } from '../tools/toolHosts';
 import type { ToolProps } from '../tools/toolViews';
 import { TokenLayer } from './TokenLayer';
-import { TokenImport } from './TokenImport';
+import { TokenBarEnd } from './TokenBarEnd';
+import { useEndRoom } from './useEndRoom';
 import { TokenSide } from './TokenSide';
 
 /**
- * The tool at work on the book's draft: its layer on each page in view, its line over the spread, its count and Import
- * in the bar, its list, its dialogs.
+ * The tool at work on the book's draft: its layer on each page in view, its line over the spread, its panel at the
+ * right (in a compact reader a sheet, its button, count and Import at the bar's end), its dialogs.
  */
-function TokensOn({ viewer, dispatch, side }: ToolProps): React.JSX.Element {
+function TokensOn({ viewer, dispatch, end }: ToolProps): React.JSX.Element {
   const tokensOnly = !extractsIn(useBookSession());
   const value = useBookViewValue(viewer, dispatch, tokensOnly);
   const hosts = useToolHosts();
   const [asking, setAsking] = useState(false);
   const [undoing, setUndoing] = useState(false);
+  useEndRoom(!end.compact);
   return (
     <BookViewProvider value={value}>
-      {side && <TokenSide tokensOnly={tokensOnly} onUndo={() => setUndoing(true)} />}
-      {hosts.bar && createPortal(<TokenImport tokensOnly={tokensOnly} listShown={side} onOptions={() => setAsking(true)} onUndo={() => setUndoing(true)} />, hosts.bar)}
+      {end.open && <TokenSide tokensOnly={tokensOnly} onOptions={() => setAsking(true)} onUndo={() => setUndoing(true)} />}
+      {end.compact && hosts.bar && createPortal(<TokenBarEnd tokensOnly={tokensOnly} open={end.open} onOpen={end.setOpen} onOptions={() => setAsking(true)} onUndo={() => setUndoing(true)} />, hosts.bar)}
       {[...hosts.pages].map(([page, host]) => createPortal(<TokenLayer page={page} />, host, `page-${page}`))}
       {hosts.spread && createPortal(<StatusLine viewer={viewer} />, hosts.spread)}
       <SaveDialog tokensOnly={tokensOnly} open={asking} onClose={() => setAsking(false)} />

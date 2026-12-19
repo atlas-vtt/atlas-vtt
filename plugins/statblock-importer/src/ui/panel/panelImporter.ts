@@ -1,3 +1,4 @@
+import type { WidenFrom } from '../../panels/panelGeometry';
 import type { App } from 'obsidian';
 import type { BookSession } from '../../book/BookSession';
 import type { BookSessions } from '../../book/BookSessions';
@@ -31,8 +32,8 @@ export interface PanelImporter {
   /** Holds the panel where it is (`PanelHandle.hold`). */
   readonly hold: () => () => void;
   /** Widens the floating panel where the view has the room (`PanelHandle.widen`), or says whether it could. */
-  readonly widen: (by: number) => boolean;
-  readonly canWiden: (by: number) => boolean;
+  readonly widen: (by: number, from?: WidenFrom) => boolean;
+  readonly canWiden: (by: number, from?: WidenFrom) => boolean;
 }
 
 /** The parts of the importer a panel is made from. */
@@ -56,7 +57,7 @@ export function panelImporter(importer: PanelParts, overlay: Pick<PanelHandle, '
     setShape: (shape) => overlay.setShape(shape),
     onClosing: (listener) => overlay.onClosing(listener),
     hold: () => overlay.hold(),
-    widen: (by) => overlay.widen(by),
-    canWiden: (by) => overlay.canWiden(by),
+    widen: (by, from) => overlay.widen(by, from),
+    canWiden: (by, from) => overlay.canWiden(by, from),
   };
 }

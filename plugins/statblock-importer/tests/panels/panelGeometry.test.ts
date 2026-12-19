@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CASCADE_STEP, cascadeRect, clampRect, firstRect, MIN_PANEL, moveRect, resizeRect } from '../../src/panels/panelGeometry';
+import { CASCADE_STEP, cascadeRect, clampRect, firstRect, MIN_PANEL, moveRect, resizeRect, widened } from '../../src/panels/panelGeometry';
 
 const layer = { width: 1600, height: 1000 };
 
@@ -57,5 +57,14 @@ describe('a floating panel\'s box', () => {
     expect(resizeRect(rect, 'n', 0, 300, layer)).toEqual({ ...rect, y: 600 - MIN_PANEL.height, height: MIN_PANEL.height });
     expect(resizeRect(rect, 'se', 5000, 5000, layer)).toEqual({ ...rect, width: 1400, height: 800 });
     expect(resizeRect(rect, 'nw', -5000, -5000, layer)).toEqual({ x: 0, y: 0, width: 800, height: 600 });
+  });
+
+  it('grows from its middle, or from its left edge staying put only where the layer has room at its right, and shrinks back the same way', () => {
+    const rect = { x: 400, y: 100, width: 800, height: 600 };
+    expect(widened(rect, 200, layer)).toEqual({ ...rect, x: 300, width: 1000 });
+    expect(widened(rect, 264, layer, 'start')).toEqual({ ...rect, width: 1064 });
+    expect(widened({ ...rect, width: 1064 }, -264, layer, 'start')).toEqual(rect);
+    expect(widened({ ...rect, x: 600 }, 264, layer, 'start')).toBeNull();
+    expect(widened(rect, 900, layer)).toBeNull();
   });
 });

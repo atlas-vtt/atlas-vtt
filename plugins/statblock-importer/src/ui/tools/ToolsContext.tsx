@@ -26,8 +26,18 @@ export function useTools(): Tools | null {
   return useContext(ToolsContext);
 }
 
-/** A tool on the reader's pages, as the reader shows it: drawn beside the side panel, which is open or not (`side`). */
+/**
+ * The reader's panel at the right, which a tool on the pages may stand its list in: beside the pages in a wide reader,
+ * a sheet over them in a compact one (`compact`), open there only on asking (`open`), never with the left one.
+ */
+export interface EndPanel {
+  readonly compact: boolean;
+  readonly open: boolean;
+  readonly setOpen: (open: boolean) => void;
+}
+
+/** A tool on the reader's pages, as the reader shows it, with the reader's panel at the right. */
 export interface PagesTool {
   readonly tool: ReaderTool;
-  readonly render: (side: boolean) => React.ReactNode;
+  readonly render: (end: EndPanel) => React.ReactNode;
 }

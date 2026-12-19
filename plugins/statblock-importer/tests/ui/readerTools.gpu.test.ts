@@ -83,17 +83,19 @@ function startDrag(layer: Element, [x0, y0]: readonly [number, number], [x1, y1]
 }
 
 describe('the token tool over the reader\'s pages', () => {
-  it('comes and goes without a page rendered again or moved, every pixel of the pages drawn as it was', async () => {
-    book = await openToolBook({ mode: 'floating', width: 1100, height: 700, page: 3 });
+  it('comes and goes without a page rendered again or moved, every pixel of the pages drawn as it was, the panel growing by the token panel', async () => {
+    book = await openToolBook({ mode: 'floating', width: 960, height: 700, page: 3 });
     await settle();
     const drawn = canvases(book);
     const boxes = pages(book).map((each) => box(each));
     const rendered = book.renders.length;
     const before = await pageSpots(book);
+    const frame = box(book.frame);
     expect([drawn.length, rendered > 0]).toEqual([2, true]);
 
     await press(tool(book));
     expect([tool(book).getAttribute('aria-pressed'), book.host.querySelectorAll('.asi-reader-page .asi-token-layer').length]).toEqual(['true', 2]);
+    expect(box(book.frame)).toEqual([frame[0], frame[1], frame[2] + 264, frame[3]]);
     expect([same(canvases(book), drawn), pages(book).map((each) => box(each)), book.renders.length]).toEqual([true, boxes, rendered]);
     // Only the line that says what the tool does lies over the pages, with its shadow.
     const [left, top, right, bottom] = box(element(book.host, '.asi-book-status'));
@@ -101,6 +103,7 @@ describe('the token tool over the reader\'s pages', () => {
 
     await press(tool(book));
     expect([tool(book).getAttribute('aria-pressed'), book.host.querySelector('.asi-token-layer'), book.host.querySelector('.asi-book-status')]).toEqual(['false', null, null]);
+    expect(box(book.frame)).toEqual(frame);
     expect([same(canvases(book), drawn), pages(book).map((each) => box(each)), book.renders.length]).toEqual([true, boxes, rendered]);
     expect(changed(await pageSpots(book), before)).toBe(0);
   });
@@ -123,19 +126,30 @@ describe('the token tool over the reader\'s pages', () => {
     expect([first.querySelector('.asi-reader-text') === text, document.elementFromPoint(box(first)[0] + 120, box(first)[1] + 200)?.closest('.asi-token-layer')]).toEqual([true, null]);
   });
 
-  it('lays its list over the side panel, which comes back with the list it showed', async () => {
-    book = await openToolBook({ mode: 'floating', width: 1100, height: 700, page: 3 });
+  it('leaves the side panel as it was, the same element with the list it showed, and stands its own panel at the right', async () => {
+    book = await openToolBook({ mode: 'floating', width: 960, height: 700, page: 3 });
     await settle(200);
     const side = element(book.host, '.asi-reader-side');
     const highlights = [...side.querySelectorAll<HTMLElement>('[role="radio"]')].find((each) => each.textContent === t('reader.side.highlights'));
     act(() => highlights?.click());
     const place = box(side);
     await press(tool(book));
-    const list = element(book.host, '.asi-token-side');
-    expect([side.isConnected, getComputedStyle(side).visibility, side.inert, box(list), getComputedStyle(list).visibility]).toEqual([true, 'hidden', true, place, 'visible']);
+    const list = element(book.host, '.asi-reader-end.asi-token-side');
+    const kept = [element(book.host, '.asi-reader-side') === side, box(side), getComputedStyle(side).visibility, side.inert, box(list)[0] >= box(element(book.host, '.asi-reader__spread'))[2] - 1];
     await press(tool(book));
-    expect([element(book.host, '.asi-reader-side') === side, side.hasAttribute('data-covered'), getComputedStyle(side).visibility, book.host.querySelector('.asi-token-side')]).toEqual([true, false, 'visible', null]);
-    expect(side.querySelector('[role="radio"][aria-checked="true"]')?.textContent).toBe(t('reader.side.highlights'));
+    expect(kept).toEqual([true, place, 'visible', false, true]);
+    expect([element(book.host, '.asi-reader-side') === side, book.host.querySelector('.asi-token-side'), side.querySelector('[role="radio"][aria-checked="true"]')?.textContent]).toEqual([true, null, t('reader.side.highlights')]);
+  });
+
+  it('turns to the page an entry of the side panel names, pressed while the tool is on, and stays on', async () => {
+    book = await openToolBook({ mode: 'floating', width: 1100, height: 700, page: 3 });
+    const opened = book;
+    act(() => opened.job.reader.edit({ type: 'toggleBookmark', page: 8 }));
+    await settle(200);
+    await press(tool(opened));
+    await userEvent.click(element(opened.host, '.asi-reader-side .asi-book-marks__go'));
+    await settle();
+    expect([opened.job.reader.store.getState().page, tool(opened).getAttribute('aria-pressed'), opened.host.querySelectorAll('.asi-reader-page .asi-token-layer').length > 0]).toEqual([8, 'true', true]);
   });
 
   it('is left by Escape once the square drawn or moved in it is let go, and not before', async () => {

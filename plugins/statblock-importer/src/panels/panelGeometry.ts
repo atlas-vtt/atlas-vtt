@@ -96,9 +96,16 @@ export function resizeRect(start: Rect, edge: ResizeEdge, dx: number, dy: number
   return { x, y, width, height };
 }
 
-/** `rect` `by` pixels wider around its middle and inside `frame`; `null` where `frame` is too narrow for it. */
-export function widened(rect: Rect, by: number, frame: Frame): Rect | null {
-  const width = rect.width + Math.max(0, by);
-  if (laidOut(frame) && width > frame.width) return null;
-  return clampRect({ ...rect, x: rect.x - (width - rect.width) / 2, width }, frame);
+/** Where a panel widens from: around its middle, or from its left edge, its pages staying where they are. */
+export type WidenFrom = 'middle' | 'start';
+
+/**
+ * `rect` `by` pixels wider (narrower where `by` is less than none), around its middle or from its left edge, inside
+ * `frame`; `null` where `frame` is too narrow for it.
+ */
+export function widened(rect: Rect, by: number, frame: Frame, from: WidenFrom = 'middle'): Rect | null {
+  const width = rect.width + by;
+  // From its left edge it grows only where it can stay put, or what it holds would move.
+  if (laidOut(frame) && (width > frame.width || (from === 'start' && rect.x + width > frame.width))) return null;
+  return clampRect({ ...rect, x: from === 'middle' ? rect.x - by / 2 : rect.x, width }, frame);
 }

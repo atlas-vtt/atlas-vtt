@@ -129,27 +129,34 @@ describe('showing a piece of a page to the players', () => {
     expect([book.host.querySelector('.asi-show-area'), book.host.querySelector(`.asi-reader-tools [aria-label="${t('reader.show.takeBack')}"]`) !== null]).toEqual([null, true]);
   });
 
-  it('comes and goes without a page rendered again, and leaves every page pixel as it was', async () => {
-    book = await openToolBook({ mode: 'floating', width: 1100, height: 700, page: 3 });
-    await settle();
-    const canvases = (): HTMLCanvasElement[] => [...book!.host.querySelectorAll<HTMLCanvasElement>('.asi-reader-page canvas.asi-book-page__canvas')];
-    const before = canvases();
-    const rendered = book.renders.length;
-    const sheets = [...book.host.querySelectorAll('.asi-reader-page')].map((each) => box(each));
-    const spots = async (): Promise<Rgb[]> => {
-      const pixel = await screenPixels();
-      return sheets.flatMap(([left, top, right, bottom]) => {
-        const row: Rgb[] = [];
-        for (let y = Math.ceil(top); y < bottom; y += 4) for (let x = Math.ceil(left); x < right; x += 4) row.push(pixel(x, y));
-        return row;
-      });
-    };
-    const shown = await spots();
-    for (const pressed of ['true', 'false']) {
-      act(() => tool(book!).click());
+  for (const [width, layout] of [[1100, 'spread'], [534, 'single']] as const) {
+    it(`comes and goes without a page rendered again, and leaves every pixel of the pages and the reader's bar but Zen mode's button, and every button of the top row, where it was, ${width} px`, async () => {
+      book = await openToolBook({ mode: 'floating', width, height: 700, page: 3, layout });
       await settle();
-      const now = await spots();
-      expect([tool(book).getAttribute('aria-pressed'), canvases().every((each, at) => each === before[at]), book.renders.length, now.filter((colour, at) => !near(colour, shown[at] ?? [-9, -9, -9], 2)).length]).toEqual([pressed, true, rendered, 0]);
-    }
-  });
+      const canvases = (): HTMLCanvasElement[] => [...book!.host.querySelectorAll<HTMLCanvasElement>('.asi-reader-page canvas.asi-book-page__canvas')];
+      const before = canvases();
+      const rendered = book.renders.length;
+      const regions = [...book.host.querySelectorAll('.asi-reader-page, .asi-reader-bar')].map((each) => box(each));
+      const buttons = (): number[][] => [...book!.host.querySelectorAll('.asi-book-header button')].map((each) => box(each).map(Math.round));
+      const placed = buttons();
+      // Zen mode's button gives way while a tool is on, where it stands: nothing else of the bar may change.
+      const zen = book.host.querySelector(`.asi-reader-bar [aria-label="${t('reader.bookOnly.on')}"]`);
+      const [zx0, zy0, zx1, zy1] = zen ? box(zen) : [0, 0, 0, 0];
+      const spots = async (): Promise<Rgb[]> => {
+        const pixel = await screenPixels();
+        return regions.flatMap(([left, top, right, bottom]) => {
+          const row: Rgb[] = [];
+          for (let y = Math.ceil(top); y < bottom; y += 4) for (let x = Math.ceil(left); x < right; x += 4) if (x < zx0 || x > zx1 || y < zy0 || y > zy1) row.push(pixel(x, y));
+          return row;
+        });
+      };
+      const shown = await spots();
+      for (const pressed of ['true', 'false']) {
+        act(() => tool(book!).click());
+        await settle();
+        const now = await spots();
+        expect([tool(book).getAttribute('aria-pressed'), canvases().every((each, at) => each === before[at]), book.renders.length, now.filter((colour, at) => !near(colour, shown[at] ?? [-9, -9, -9], 2)).length, buttons()]).toEqual([pressed, true, rendered, 0, placed]);
+      }
+    });
+  }
 });

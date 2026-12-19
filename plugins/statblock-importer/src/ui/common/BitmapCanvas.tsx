@@ -28,6 +28,9 @@ export function drawBitmap(canvas: HTMLCanvasElement, bitmap: PageBitmap): boole
  */
 export function BitmapCanvas({ bitmap, className, label }: { bitmap: PageBitmap | null; className?: string; label?: string }): React.JSX.Element {
   const canvas = useRef<HTMLCanvasElement>(null);
+  // Drawn before the first paint, so marked drawn from the start: a mark set only once drawn would come after whatever
+  // measures the new element first, and the canvas would fade in.
+  const drawnAtOnce = useRef(bitmap !== null && isBitmapDrawable(bitmap));
   useLayoutEffect(() => {
     const element = canvas.current;
     if (!element || !bitmap || !isBitmapDrawable(bitmap)) return;
@@ -38,6 +41,7 @@ export function BitmapCanvas({ bitmap, className, label }: { bitmap: PageBitmap 
     <canvas
       ref={canvas}
       className={className}
+      data-drawn={drawnAtOnce.current ? 'true' : undefined}
       {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })}
     />
   );

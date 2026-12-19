@@ -1,0 +1,57 @@
+import React from 'react';
+import { LayoutGrid, Undo2 } from 'lucide-react';
+import { t } from '../../i18n';
+import { Button, LabelTooltip } from '../common/primitives';
+import { useDraft } from '../scan/book/BookContext';
+import { savedTitle } from '../scan/book/BookSaved';
+import { ImportButton } from '../scan/book/ImportButton';
+import { useExtractionState } from '../scan/useExtraction';
+import { useShowTokens } from './useShowTokens';
+
+interface TokenBarEndProps {
+  /** The book makes tokens alone: its Import takes its tokens, and offers no scopes. */
+  readonly tokensOnly: boolean;
+  /** The token panel, a sheet over the pages here, is open. */
+  readonly open: boolean;
+  readonly onOpen: (open: boolean) => void;
+  readonly onOptions: () => void;
+  readonly onUndo: () => void;
+}
+
+/**
+ * The token tool at the end of a compact reader's bar, where its panel is a sheet: the sheet's button with the count,
+ * Import, and after an import, while the sheet that says what it made is closed, what it made with the ways to take it
+ * back and to see it in Atlas.
+ */
+export function TokenBarEnd({ tokensOnly, open, onOpen, onOptions, onUndo }: TokenBarEndProps): React.JSX.Element {
+  const draft = useDraft();
+  const summary = useExtractionState((state) => (state.step === 'saved' ? state.summary : null));
+  const undoable = useExtractionState((state) => state.lastImport !== null);
+  const showTokens = useShowTokens();
+  const told = summary !== null && !open;
+  const sheet = t(open ? 'reader.side.tokensHide' : 'reader.side.tokensShow');
+  const undo = t('undo.confirm');
+  const show = t('book.saved.showTokens');
+  return (
+    <>
+      <LabelTooltip label={sheet} describe>
+        <Button type="button" variant="ghost" size="sm" className="asi-token-sheet-button" aria-pressed={open} onClick={() => onOpen(!open)}>
+          {t('tokens.sheet', { count: draft.tokens.length })}
+        </Button>
+      </LabelTooltip>
+      {told && <span className="asi-token-count" data-told="">{savedTitle(summary)}</span>}
+      {told && undoable && (
+        <LabelTooltip label={undo}>
+          <Button type="button" variant="ghost" size="icon" className="asi-token-undo" aria-label={undo} onClick={onUndo}><Undo2 aria-hidden /></Button>
+        </LabelTooltip>
+      )}
+      {told && showTokens && (
+        <LabelTooltip label={show}>
+          <Button type="button" variant="ghost" size="icon" className="asi-token-show" aria-label={show} onClick={showTokens}><LayoutGrid aria-hidden /></Button>
+        </LabelTooltip>
+      )}
+      {/* Its menu, the options and Undo import, is at the sheet's foot: the bar has room for the press alone. */}
+      <ImportButton tokensOnly={tokensOnly} bare onOptions={onOptions} onUndo={onUndo} />
+    </>
+  );
+}

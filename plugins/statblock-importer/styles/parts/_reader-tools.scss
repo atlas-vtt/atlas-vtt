@@ -27,6 +27,11 @@
       flex-wrap: nowrap;
       gap: $spacing-xs;
 
+      .asi-book-bar__pages {
+        flex: 0 1 auto;
+        min-width: 0;
+      }
+
       // The one part that gives way down to the narrowest panel, cut at its end, so the bar stays one row.
       .asi-book-bar__where {
         flex: 0 1 auto;
@@ -42,20 +47,11 @@
       }
     }
 
-    // The tools' buttons and what the tool that is on keeps beside them (its count and Import) stay together, in the
-    // book's top row before the window buttons: the title gives them its room.
+    // The tools' buttons at the start of the book's top row: the book's name gives them its room.
     .asi-reader-bar__tools {
       @include atlas-flex-row($spacing-m);
       flex: none;
       min-width: 0;
-    }
-
-    .asi-reader-tools__work {
-      @include atlas-flex-row($spacing-s);
-
-      &:empty {
-        display: none;
-      }
     }
 
     .asi-token-count {
@@ -82,9 +78,14 @@
       z-index: 6;
     }
 
-    // Zen mode is not offered while a tool is on; its button keeps its room.
+    // Zen mode is not offered while a tool is on; its button keeps its room, but in a compact reader, whose bar's end
+    // the tool takes then.
     .asi-reader-bar .btn[data-hidden] {
       visibility: hidden;
+    }
+
+    .asi-reader[data-compact] .asi-reader-bar .btn[data-hidden] {
+      display: none;
     }
 
     // Over the page's text, links and popovers: where a tool draws, the pointer is the tool's.
@@ -110,27 +111,67 @@
       }
     }
 
-    // A tool's list lies over the side panel in its place, and the side panel keeps its list and scroll unseen under it.
-    .asi-reader__main {
-      > .asi-reader-side {
-        grid-column: 1;
-        grid-row: 1;
-      }
+    // A tool's panel at the right of the pages, the side panel's like: its switch at its top, its rows nearer its edges
+    // as in a strip, its own actions at its foot.
+    .asi-reader-end {
+      @include atlas-flex-col(0);
+      box-sizing: border-box;
+      min-width: 0;
+      min-height: 0;
+      border-inline-start: $border-width-s solid var(--divider-color);
+      background: var(--background-primary);
+    }
 
-      > .asi-reader__spread {
-        grid-column: -2;
-        grid-row: 1;
+    // Compact, it is a sheet from the right over the pages, as the side panel is from the left, and as high above them.
+    .asi-reader[data-compact] .asi-reader-end {
+      @include atlas-elevated-surface;
+      position: absolute;
+      inset: $spacing-s $spacing-s $spacing-s auto;
+      z-index: 7;
+      width: min(264px, 80%);
+      overflow: hidden;
+    }
+
+    .asi-token-foot {
+      @include atlas-flex-row($spacing-s);
+      flex: none;
+      justify-content: space-between;
+      padding: $spacing-s;
+    }
+
+    // The narrowest panel has no room for the zoom's steps beside the token panel's button and Import: zoom stays on the
+    // wheel and the keys there.
+    @container asi-view (max-width: 590px) {
+      .asi-reader-bar:has(.asi-token-sheet-button) .asi-book-bar__zoom-step {
+        display: none;
       }
     }
 
-    .asi-reader-side[data-covered] {
-      visibility: hidden;
+    // Its buttons are kept whole: what an import made is the one text in it that gives way, cut at its end.
+    .asi-reader-bar__end {
+      @include atlas-flex-row($spacing-xs);
+      flex: 0 1 auto;
+      min-width: 0;
+      margin-inline-start: auto;
+
+      &:empty {
+        display: none;
+      }
+
+      > * {
+        flex: none;
+      }
+
+      > .asi-token-count {
+        flex: 0 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
     }
 
-    // Its switch stands where the side panel's stands; the rows reach nearer its edges, as they do in a strip.
-    .asi-reader-side.asi-token-side {
-      gap: 0;
-      padding: 0;
+    .asi-reader-end.asi-token-side {
 
       .asi-token-tabs {
         padding: $spacing-s $spacing-s 0;
@@ -149,6 +190,15 @@
         flex: 1 1 auto;
         min-height: 0;
         padding: $spacing-m;
+      }
+
+      // The panel is its surface: no card of its own inside it.
+      .asi-scan-card {
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        box-shadow: none;
       }
     }
 

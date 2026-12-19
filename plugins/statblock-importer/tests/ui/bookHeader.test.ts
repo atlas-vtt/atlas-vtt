@@ -10,10 +10,10 @@ let harness: BookHarness | null = null;
 afterEach(() => harness?.unmount());
 
 describe('the book\'s top row', () => {
-  it('names the book and holds nothing that removes it: only Atlas\'s window buttons stand at the row\'s end', () => {
+  it('holds the tools at its start and the book\'s name after them, and nothing that removes it: Atlas\'s window buttons alone stand at the row\'s end', () => {
     const draft = draftOf(bookPdf('abc', 'Deep Dwellers.pdf', 9), [], { templateId: null, createMode: 'new', folder: 'Deep Dwellers' });
     harness = renderInBook(React.createElement(BookHeader), draft);
-    const row = [...harness.host.querySelectorAll('.asi-book-header > :is(button, span[class], [role="radiogroup"])')].map((each) => each.getAttribute('aria-label') ?? each.className);
-    expect(row).toEqual(['asi-scan__file', 'asi-header__spacer']);
+    const row = [...harness.host.querySelectorAll('.asi-book-header > :not([hidden])')].map((each) => each.className);
+    expect([row, harness.host.querySelector('.asi-book-header button:not(.asi-book-header__start button)')]).toEqual([['asi-book-header__start', 'asi-scan__file'], null]);
   });
 });

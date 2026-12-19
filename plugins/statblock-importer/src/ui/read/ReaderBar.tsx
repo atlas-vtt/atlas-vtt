@@ -10,7 +10,7 @@ import { BookOnlyButton, PageSteps, ViewButtons } from './PageButtons';
 import { usePages } from './PagesContext';
 import { copyLink, dragLink } from './bookLinks';
 import { useReader } from './ReaderContext';
-import type { ToolSide } from '../tools/readerTools';
+import { useBarHost } from '../tools/toolHosts';
 
 /** Copies a link to the page in view, or drags it out: into a note, or onto Atlas's map as a pin. */
 function PageLinkButton(): React.JSX.Element {
@@ -27,12 +27,13 @@ function PageLinkButton(): React.JSX.Element {
 }
 
 /**
- * The reader's bar: the side panel (a tool's list where one stands in it, `sideLabels`), the way through the pages,
- * the search, the bookmark, the page's link and the view, with book only in a floating panel while no tool is on, then
- * the book's tools.
+ * The reader's bar: the side panel, the way through the pages, the search, the bookmark, the page's link and the view,
+ * with book only in a floating panel while no tool is on, then at its end what the tool that is on keeps there
+ * (`toolHosts`' bar: in a compact reader, the button of its panel at the right and its Import).
  */
-export function ReaderBar({ statblocks, floating, toolOn = false, side, sideLabels = null, onSide, onMark, onBookmarked }: { statblocks: readonly StatblockName[] | null; floating: boolean; toolOn?: boolean; side: boolean; sideLabels?: ToolSide | null; onSide: () => void; onMark: (mark: FindMark | null) => void; onBookmarked: (page: number) => void }): React.JSX.Element {
-  const label = t(side ? sideLabels?.hide ?? 'reader.side.hide' : sideLabels?.show ?? 'reader.side.show');
+export function ReaderBar({ statblocks, floating, toolOn = false, side, onSide, onMark, onBookmarked }: { statblocks: readonly StatblockName[] | null; floating: boolean; toolOn?: boolean; side: boolean; onSide: () => void; onMark: (mark: FindMark | null) => void; onBookmarked: (page: number) => void }): React.JSX.Element {
+  const label = t(side ? 'reader.side.hide' : 'reader.side.show');
+  const work = useBarHost();
   return (
     <div className="asi-book-bar asi-reader-bar">
       <LabelTooltip label={label}>
@@ -43,6 +44,7 @@ export function ReaderBar({ statblocks, floating, toolOn = false, side, sideLabe
       <BookmarkToggle onMarked={onBookmarked} />
       <PageLinkButton />
       <ViewButtons>{floating && <BookOnlyButton hidden={toolOn} />}</ViewButtons>
+      <div ref={work} className="asi-reader-bar__end" />
     </div>
   );
 }

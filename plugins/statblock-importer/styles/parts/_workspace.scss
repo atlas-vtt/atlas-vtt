@@ -12,7 +12,6 @@ $rail-item: 40px;
   .asi-importer {
     .asi-header { box-sizing: border-box; padding: $spacing-s $gutter; gap: $spacing-s; min-height: $bar-height; flex-wrap: nowrap; border: 0; }
     :is(.asi-header, .asi-card__head, .asi-workspace__tools) .btn--icon { width: var(--input-height); height: var(--input-height); }
-    .asi-header__spacer { flex: 1; }
     .asi-header__review { display: flex; flex: 0 1 auto; min-width: 0; margin-inline-end: $spacing-s; }
     .asi-header .asi-feed__head { flex: 0 1 auto; min-width: 0; min-height: 0; padding: 0; }
     .asi-header__meta { @include atlas-truncate; }

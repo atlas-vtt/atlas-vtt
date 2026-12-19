@@ -18,7 +18,7 @@ function library(ring: TokenRing | null): Atlas {
 
 /** Two tokens under the element that carries the ring's picture. */
 function tokens(): React.ReactElement {
-  const token = (page: number): React.ReactElement => React.createElement(CropToken, { key: page, crop: { page, rect: [100, 100, 200, 200] }, label: `Token ${page}` });
+  const token = (page: number): React.ReactElement => React.createElement(CropToken, { key: page, token: { id: `token-${page}`, name: `Token ${page}`, crop: { page, rect: [100, 100, 200, 200] } }, label: `Token ${page}` });
   return React.createElement(TokenRingPicture, { className: 'scope' }, [token(1), token(2)]);
 }
 

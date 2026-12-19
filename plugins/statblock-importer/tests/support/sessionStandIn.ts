@@ -3,6 +3,9 @@ import { bookStatus } from '../../src/book/bookStatus';
 import type { Extraction } from '../../src/extract/Extraction';
 import type { BookSession } from '../../src/book/BookSession';
 import { initialExtractionState, type ExtractionState } from '../../src/extract/extractionState';
+import type { PdfDocument } from '../../src/book/pdfDocument';
+import { drawTokenPicture } from '../../src/tokens/drawTokenPicture';
+import { TokenPictures } from '../../src/tokens/TokenPictures';
 
 export interface SessionStandIn {
   readonly session: BookSession;
@@ -27,6 +30,7 @@ export function sessionStandIn(fields: Record<string, unknown>, options: { reado
     fileName,
     // Where the test names no Atlas, there is none.
     atlas: { getSnapshot: () => null, subscribe: () => () => undefined, templates: () => Promise.resolve([]) },
+    tokenPictures: new TokenPictures(drawTokenPicture(fields['document'] as Pick<PdfDocument, 'pageImage'>)),
     ...fields,
     extraction,
     subscribe: (listener: () => void) => {

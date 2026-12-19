@@ -19,25 +19,22 @@ import type { TokenList as Listed } from './viewerState';
 const ROW_HEIGHT = 96;
 const ROW_GAP = 4;
 const INITIAL_RECT = { width: 260, height: 600 };
-/** Delay for off-screen overscan rows so visible crops always reach the worker first. */
-const OVERSCAN_RENDER_DELAY_MS = 120;
 const observeTokenScroller = observeScrollerRect(INITIAL_RECT);
 
 interface TokenRowProps {
   readonly token: DraftToken;
   readonly inView: boolean;
   readonly top: number;
-  readonly deferMs: number;
   readonly onShow: (page: number) => void;
   readonly onRename: (id: string, name: string) => void;
   readonly onRemove: (id: string) => void;
 }
 
 /** A token's picture and its name, which is typed where it stands; its removal shows while the row is pointed at. Off the pages in view, its picture leads to its page. */
-const TokenRow = React.memo(function TokenRow({ token, inView, top, deferMs, onShow, onRename, onRemove }: TokenRowProps): React.JSX.Element {
+const TokenRow = React.memo(function TokenRow({ token, inView, top, onShow, onRename, onRemove }: TokenRowProps): React.JSX.Element {
   const remove = t('book.token.remove');
   const show = t('book.token.show', { page: token.crop.page + 1 });
-  const art = <CropToken crop={token.crop} label={token.name} deferMs={deferMs} />;
+  const art = <CropToken token={token} label={token.name} />;
   // The name is kept with every key, so Escape puts back the one the field had when the typing began.
   const before = useRef(token.name);
   const rename = (name: string): void => onRename(token.id, name);
@@ -118,9 +115,6 @@ export function TokenList(): React.JSX.Element {
     if (added && all && at >= 0) rows.scrollToIndex(at);
   });
 
-  const scrollOffset = rows.scrollOffset ?? 0;
-  const viewportEnd = scrollOffset + (rows.scrollRect?.height ?? INITIAL_RECT.height);
-
   const onShow = useCallback((page: number): void => dispatch({ type: 'goto', page, pageCount }), [dispatch, pageCount]);
   const onRename = useCallback((id: string, name: string): void => work.book.edit({ type: 'renameToken', id, name }), [work]);
   const onRemove = useCallback((id: string): void => work.book.edit({ type: 'removeToken', id }), [work]);
@@ -145,14 +139,12 @@ export function TokenList(): React.JSX.Element {
               {rows.getVirtualItems().map((row) => {
                 const token = tokens[row.index];
                 if (!token) return null;
-                const visible = row.end > scrollOffset && row.start < viewportEnd;
                 return (
                   <TokenRow
                     key={row.key}
                     token={token}
                     inView={pages.has(token.crop.page)}
                     top={row.start}
-                    deferMs={visible ? 0 : OVERSCAN_RENDER_DELAY_MS}
                     onShow={onShow}
                     onRename={onRename}
                     onRemove={onRemove}

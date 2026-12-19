@@ -205,10 +205,10 @@ function Highlights({ go }: { go: (place: PagePlace) => void }): React.JSX.Eleme
 
 /**
  * The reader's side panel: the contents (where the PDF has an outline), the bookmarks and the highlights. `onWent`
- * follows a pick that turned the pages; `naming` shows the bookmarks with one's name to be typed. Under a tool's list
- * (`covered`) it keeps its list and its scroll, unseen and out of reach, for when the tool goes.
+ * follows a pick that turned the pages; `naming` shows the bookmarks with one's name to be typed. A tool on the pages
+ * takes nothing of it.
  */
-export function ReaderSide({ statblocks, onWent, naming = null, covered = false }: { statblocks: readonly StatblockName[]; onWent?: () => void; naming?: NamingBookmark | null; covered?: boolean }): React.JSX.Element {
+export function ReaderSide({ statblocks, onWent, naming = null }: { statblocks: readonly StatblockName[]; onWent?: () => void; naming?: NamingBookmark | null }): React.JSX.Element {
   const job = useBookSession();
   const reader = useReader();
   const scroller = useRef<HTMLDivElement>(null);
@@ -227,7 +227,7 @@ export function ReaderSide({ statblocks, onWent, naming = null, covered = false 
   }
   const list = lists.includes(chosen) ? chosen : 'bookmarks';
   return (
-    <aside className="asi-reader-side" aria-label={t('reader.side.label')} data-covered={covered || undefined} inert={covered}>
+    <aside className="asi-reader-side" aria-label={t('reader.side.label')}>
       <SegmentedControl<SideList>
         compact
         className="asi-reader-side__tabs"

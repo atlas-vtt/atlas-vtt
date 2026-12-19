@@ -81,14 +81,24 @@ $hide: $transition-normal;
       }
 
       .asi-reader-side {
-        grid-column: 1;
+        grid-column: side;
         grid-row: 3;
         transition: opacity $show $transition-ease-out;
       }
 
       .asi-reader__spread {
-        grid-column: -2;
+        grid-column: pages;
         grid-row: 3;
+      }
+
+      .asi-reader-end {
+        grid-column: end;
+        grid-row: 3;
+        border-bottom-right-radius: var(--atlas-panel-inner-radius);
+      }
+
+      .asi-reader[data-end]:not([data-compact]) .asi-reader__spread {
+        border-bottom-right-radius: 0;
       }
 
       // What lies in the panel's corners has the panel's inner corners itself, so the panel need not cut it while a

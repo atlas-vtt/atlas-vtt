@@ -7,13 +7,17 @@ import { ShowTool } from '../show/ShowTool';
 import { TokenTool } from '../tokens/TokenTool';
 import { BUILD_EXTRACTS } from '../../plugin/extracts';
 import type { ToolId } from './readerTools';
+import type { EndPanel } from './ToolsContext';
 
-/** What a tool's view is handed: the pages the reader shares with it, and whether the side panel is open. */
+/** What a tool's view is handed: the pages the reader shares with it, and the reader's panel at the right. */
 export interface ToolProps {
   readonly viewer: ViewerState;
   readonly dispatch: React.Dispatch<ViewerAction>;
-  readonly side: boolean;
+  readonly end: EndPanel;
 }
+
+/** A tool's view over the whole book has no panel of the reader's beside it. */
+export const NO_END: EndPanel = { compact: false, open: false, setOpen: () => undefined };
 
 /** Extracting statblocks: its view over the whole of the book, shown over the whole of Atlas's view each time it comes on. */
 function StatblockTool({ viewer, dispatch }: ToolProps): React.JSX.Element {
