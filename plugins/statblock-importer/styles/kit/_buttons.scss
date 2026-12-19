@@ -65,6 +65,24 @@
   }
 }
 
+/// An active bar tool or toggle: a softened inverted neutral fill (no accent) clearing 3:1 against the bar and 4.5:1
+/// for its ink across Obsidian and Atlas themes; hover steps firmer toward `--text-normal`, and `@layer asi-press`
+/// tints presses on top.
+@mixin atlas-control-on {
+  &,
+  &:active:not(:disabled) {
+    background-color: color-mix(in oklch, var(--text-normal) 78%, var(--background-primary));
+    color: var(--background-primary);
+  }
+
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      background-color: color-mix(in oklch, var(--text-normal) 88%, var(--background-primary));
+      color: var(--background-primary);
+    }
+  }
+}
+
 /// The `Button` primitive (`.btn`, its variants and sizes).
 @mixin atlas-button-styles($only: '') {
   .btn#{$only} {

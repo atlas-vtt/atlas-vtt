@@ -37,7 +37,7 @@ export function ReaderBar({ statblocks, floating, toolOn = false, side, onSide, 
   return (
     <div className="asi-book-bar asi-reader-bar">
       <LabelTooltip label={label}>
-        <Button type="button" variant="ghost" size="icon" aria-label={label} aria-pressed={side} onClick={onSide}><PanelLeft aria-hidden /></Button>
+        <Button type="button" variant="ghost" size="icon" aria-label={label} aria-expanded={side} onClick={onSide}><PanelLeft aria-hidden /></Button>
       </LabelTooltip>
       <PageSteps />
       <BookFind statblocks={statblocks} onMark={onMark} />

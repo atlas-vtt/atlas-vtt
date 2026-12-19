@@ -35,7 +35,7 @@ export function TokenBarEnd({ tokensOnly, open, onOpen, onOptions, onUndo }: Tok
   return (
     <>
       <LabelTooltip label={sheet} describe>
-        <Button type="button" variant="ghost" size="sm" className="asi-token-sheet-button" aria-pressed={open} onClick={() => onOpen(!open)}>
+        <Button type="button" variant="ghost" size="sm" className="asi-token-sheet-button" aria-expanded={open} onClick={() => onOpen(!open)}>
           {t('tokens.sheet', { count: draft.tokens.length })}
         </Button>
       </LabelTooltip>

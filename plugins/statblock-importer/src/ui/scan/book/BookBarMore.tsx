@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Ellipsis } from 'lucide-react';
 import { Menu } from 'obsidian';
 import { useStore } from 'zustand';
@@ -44,13 +44,19 @@ export function BookBarMore({ tickAll, onSystem, onFixes }: { tickAll: TickAll; 
   const bookmarks = useStore(job.reader.store, (record) => record.bookmarks);
   const bookmarkNames = useStore(job.reader.store, (record) => record.bookmarkNames);
   const fixCount = listedFixes(useExtractionState((state) => state.teach.fixes)).length;
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const openMenu = (anchor: HTMLElement): void => {
     const menu = new Menu();
     menu.addItem((item) => item.setTitle(t('book.system.menu')).onClick(onSystem));
     if (onFixes && fixCount > 0) menu.addItem((item) => item.setTitle(t('fix.list', { count: fixCount })).onClick(onFixes));
-    if (!barIsNarrow(anchor)) {
+    const show = (): void => {
+      setMenuOpen(true);
+      menu.onHide(() => setMenuOpen(false));
       menu.showAtPosition(below(anchor), anchor.doc);
+    };
+    if (!barIsNarrow(anchor)) {
+      show();
       return;
     }
     menu.addSeparator();
@@ -68,13 +74,13 @@ export function BookBarMore({ tickAll, onSystem, onFixes }: { tickAll: TickAll; 
     }
     menu.addSeparator();
     menu.addItem((item) => item.setTitle(tickAll.label).setDisabled(tickAll.disabled).onClick(tickAll.run));
-    menu.showAtPosition(below(anchor), anchor.doc);
+    show();
   };
 
   const label = t('book.more');
   return (
     <LabelTooltip label={label}>
-      <Button type="button" variant="ghost" size="icon" className="asi-book-bar__more" aria-label={label} aria-haspopup="menu" onClick={(event) => openMenu(event.currentTarget)}>
+      <Button type="button" variant="ghost" size="icon" className="asi-book-bar__more" aria-label={label} aria-haspopup="menu" aria-expanded={menuOpen} onClick={(event) => openMenu(event.currentTarget)}>
         <Ellipsis aria-hidden />
       </Button>
     </LabelTooltip>

@@ -274,6 +274,7 @@ export class Menu {
   static shown: Menu | null = null;
   items: MenuItem[] = [];
   position: { x: number; y: number } | null = null;
+  private readonly hideCallbacks: (() => unknown)[] = [];
   addItem(build: (item: MenuItem) => unknown): this {
     const item = new MenuItem();
     build(item);
@@ -281,6 +282,11 @@ export class Menu {
     return this;
   }
   addSeparator(): this { return this; }
+  onHide(callback: () => unknown): void { this.hideCallbacks.push(callback); }
+  hide(): this {
+    for (const callback of this.hideCallbacks.splice(0)) callback();
+    return this;
+  }
   showAtPosition(position: { x: number; y: number }): this {
     this.position = position;
     Menu.shown = this;

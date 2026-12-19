@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { Menu } from 'obsidian';
 import { t, type MessageKey } from '../../../i18n';
@@ -30,6 +30,7 @@ export function ImportButton({ onOptions, onUndo, tokensOnly = false, bare = fal
   const lacks = useExtractionState((state) => !tokensOnly && state.templates !== null && templateQuestion(draft, state.templates, state.fits, state.kindTemplates)?.kind === 'lacks');
   const choices = tokensOnly ? [] : importChoices(draft);
   const empty = tokensOnly ? draft.tokens.length === 0 : (choices.find((choice) => choice.scope === draft.saveScope)?.count ?? 0) === 0;
+  const [menuOpen, setMenuOpen] = useState(false);
   const start = (scope: SaveScope): void => {
     if (!tokensOnly) work.book.edit({ type: 'chooseScope', scope });
     const gone = library !== null && draft.collectionId !== null && collectionGone(library, draft.collectionId);
@@ -45,6 +46,8 @@ export function ImportButton({ onOptions, onUndo, tokensOnly = false, bare = fal
     menu.addItem((item) => item.setTitle(t('book.import.options')).onClick(onOptions));
     if (undoable) menu.addItem((item) => item.setTitle(t('book.import.undo')).onClick(onUndo));
     const bounds = anchor.getBoundingClientRect();
+    setMenuOpen(true);
+    menu.onHide(() => setMenuOpen(false));
     menu.showAtPosition({ x: bounds.left, y: bounds.bottom }, anchor.doc);
   };
   const more = t('book.import.more');
@@ -54,7 +57,7 @@ export function ImportButton({ onOptions, onUndo, tokensOnly = false, bare = fal
         {t('book.import')}
       </Button>
       {!bare && <LabelTooltip label={more}>
-        <Button type="button" variant="default" size="sm" className="asi-book-bar__import-more" aria-label={more} aria-haspopup="menu" disabled={busy || !ready} onClick={(event) => openMenu(event.currentTarget.parentElement ?? event.currentTarget)}>
+        <Button type="button" variant="default" size="sm" className="asi-book-bar__import-more" aria-label={more} aria-haspopup="menu" aria-expanded={menuOpen} disabled={busy || !ready} onClick={(event) => openMenu(event.currentTarget.parentElement ?? event.currentTarget)}>
           <ChevronDown aria-hidden />
         </Button>
       </LabelTooltip>}

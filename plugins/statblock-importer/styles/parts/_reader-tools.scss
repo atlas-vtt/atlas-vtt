@@ -9,11 +9,10 @@
       @include atlas-flex-row($spacing-xs);
       flex: none;
 
-      // The tool that is on, and the handout that is shown, in the neutral look of a chosen option.
+      // The tool that is on, and the handout that is shown, in the neutral look of an active bar control.
       .btn[aria-pressed='true'],
       .btn[data-on] {
-        background: var(--background-modifier-active-hover);
-        color: var(--text-normal);
+        @include atlas-control-on;
       }
 
       .btn[aria-disabled='true'] {
@@ -146,6 +145,10 @@
       .asi-reader-bar:has(.asi-token-sheet-button) .asi-book-bar__zoom-step {
         display: none;
       }
+    }
+
+    .btn.asi-token-sheet-button[aria-expanded='true'] {
+      @include atlas-control-on;
     }
 
     // Its buttons are kept whole: what an import made is the one text in it that gives way, cut at its end.
