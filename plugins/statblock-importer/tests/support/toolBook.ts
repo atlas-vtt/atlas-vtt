@@ -60,6 +60,8 @@ export interface ToolBookPlace {
   readonly regionMs?: number;
   /** The PDF's outline, which the side panel lists as its contents; none by default. */
   readonly outline?: readonly OutlineEntry[];
+  /** A PDF read by `workers` (the plugin's own, as `inPageWorkers`), in place of the drawn pages. */
+  readonly pdf?: { readonly bytes: ArrayBuffer; readonly sha256: string; readonly workers: PdfWorkers };
 }
 
 /** A picture Atlas was handed to show the players. */
@@ -127,7 +129,7 @@ export async function pageWorkers(renders: number[], regions: Region[], regionMs
 }
 
 /** The book open in its panel, laid out by the importer's stylesheet in `place`. */
-export async function openToolBook({ mode, width = 1100, height = 700, theme = 'dark', bookOnly = false, layout = 'spread', page = 0, extracts = false, playerView = true, holdShow = false, regionMs = 0, outline = [] }: ToolBookPlace): Promise<ToolBook> {
+export async function openToolBook({ mode, width = 1100, height = 700, theme = 'dark', bookOnly = false, layout = 'spread', page = 0, extracts = false, playerView = true, holdShow = false, regionMs = 0, outline = [], pdf }: ToolBookPlace): Promise<ToolBook> {
   const renders: number[] = [];
   const regions: Region[] = [];
   const shown: Shown[] = [];
@@ -155,10 +157,11 @@ export async function openToolBook({ mode, width = 1100, height = 700, theme = '
     modifyBinary: async (file: { path: string }, data: ArrayBuffer) => void binaries.set(file.path, data),
   });
   const sessions = new BookSessions({
-    app: vault.app, workers: await pageWorkers(renders, regions, regionMs, outline), ...TEXTS, books: storeOn(memoryAdapter()), atlas: atlasSource(atlasWith({ tokens: tokenLibrary(), playerView: playerView ? { showImage, handout: { shown: handouts.shown, subscribe: handouts.subscribe, takeBack: () => handouts.set(false) } } : null }), { app: vault.app }),
+    app: vault.app, workers: pdf?.workers ?? await pageWorkers(renders, regions, regionMs, outline), ...TEXTS, books: storeOn(memoryAdapter()), atlas: atlasSource(atlasWith({ tokens: tokenLibrary(), playerView: playerView ? { showImage, handout: { shown: handouts.shown, subscribe: handouts.subscribe, takeBack: () => handouts.set(false) } } : null }), { app: vault.app }),
     stampOf: () => null, unopened: () => undefined, lastSystem: memoryLastSystem(), ...(extracts ? {} : { extracts: false as const }),
   });
-  const job = await sessions.probe('Book.pdf', { kind: 'vault', path: 'Books/Book.pdf' }, () => Promise.resolve(new TextEncoder().encode('b'.repeat(64)).buffer as ArrayBuffer), 'b'.repeat(64));
+  const read = (): Promise<ArrayBuffer> => Promise.resolve(pdf ? pdf.bytes.slice(0) : new TextEncoder().encode('b'.repeat(64)).buffer as ArrayBuffer);
+  const job = await sessions.probe('Book.pdf', { kind: 'vault', path: 'Books/Book.pdf' }, read, pdf?.sha256 ?? 'b'.repeat(64));
   if (!job) throw new Error('The book did not open.');
   job.reader.edit({ type: 'view', page });
   // How the book's panel was left showing it, the book's own choices.

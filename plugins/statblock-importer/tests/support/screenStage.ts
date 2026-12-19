@@ -52,7 +52,8 @@ export interface ScreenStage {
   readonly dispose: () => Promise<void>;
 }
 
-export async function screenStage(): Promise<ScreenStage> {
+/** `pdf` is the book shown, in place of the one made here. */
+export async function screenStage(pdf?: ArrayBuffer): Promise<ScreenStage> {
   Object.defineProperty(HTMLElement.prototype, 'win', { configurable: true, get: () => window });
   Object.defineProperty(Node.prototype, 'doc', { configurable: true, get: () => document });
   if (!('createEl' in globalThis)) Reflect.set(globalThis, 'createEl', (tag: string) => document.createElement(tag));
@@ -62,7 +63,7 @@ export async function screenStage(): Promise<ScreenStage> {
       for (const [name, value] of Object.entries(props)) this.style.setProperty(name, value);
     },
   });
-  const bytes = await screenPdf();
+  const bytes = pdf ?? await screenPdf();
   const digest = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((byte) => byte.toString(16).padStart(2, '0')).join('');
   const workers = inPageWorkers();
   const vault = memoryApp();
