@@ -1,6 +1,5 @@
 import { shareOf, type Active } from './activeFlight';
-import { CLOSED, handCover, onTwoPages, SHUT } from './coverOpen';
-import { SHOW_SHARE } from './flightFrames';
+import { CLOSED, handCover, SHUT } from './coverOpen';
 import { boxOf, poseAt } from './flightPath';
 
 /**
@@ -25,7 +24,9 @@ export function openOnPages(active: Active, frame: HTMLElement, picture: HTMLIma
   });
   active.handOver = (): boolean => {
     const at = shareOf(active);
-    if (!handCover(frame, { picture, from: boxOf(poseAt(active.flight, at)), settleMs: active.duration * (1 - at) })) return false;
+    const now = active.moving.timeline?.currentTime;
+    const startTime = typeof now === 'number' ? now : null;
+    if (!handCover(frame, { picture, from: boxOf(poseAt(active.flight, at)), settleMs: active.duration * (1 - at), startTime })) return false;
     handed();
     return true;
   };
@@ -33,22 +34,13 @@ export function openOnPages(active: Active, frame: HTMLElement, picture: HTMLIma
 }
 
 /**
- * While `active` takes a book's cover off the pages in `frame` into the stash, no page shows beside it, however its
- * panel fades meanwhile: the cover of two pages is there at once on the right one and the book is closed, none of
- * its pages showing; one page lies under the cover as it shows and is gone as the cover sets out.
+ * While `active` takes a book's cover off the pages in `frame` into the stash, nothing of the panel shows beside it: the
+ * panel is hidden in the frame the cover, drawn whole over its page (one page, or the right one of two), shows, and the
+ * cover replaces the book at once. Its own fade and the flight's would cross, and the map would show through both.
  */
 export function closeOnPages(active: Active, frame: HTMLElement): void {
   active.stops.push(() => {
     delete frame.dataset[CLOSED];
   });
-  if (onTwoPages(frame)) {
-    frame.dataset[CLOSED] = '';
-    active.view.showAtOnce();
-    return;
-  }
-  const timer = active.view.element.animate(null, { duration: active.duration * SHOW_SHARE });
-  active.stops.push(() => timer.cancel());
-  timer.finished.then(() => {
-    frame.dataset[CLOSED] = '';
-  }, () => undefined);
+  frame.dataset[CLOSED] = '';
 }

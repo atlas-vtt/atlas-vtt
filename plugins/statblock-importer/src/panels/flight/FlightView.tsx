@@ -27,11 +27,13 @@ interface LooksProps {
   readonly face: FlightFace;
   readonly from: React.CSSProperties;
   readonly to: React.CSSProperties;
+  /** Draws the cover's decoded picture into a look's canvas. */
+  readonly draw: (canvas: HTMLCanvasElement | null) => void;
 }
 
-function Looks({ face, from, to }: LooksProps): React.JSX.Element {
+function Looks({ face, from, to, draw }: LooksProps): React.JSX.Element {
   const inside = face.kind === 'cover'
-    ? <img className="asi-flight__picture" src={face.src} alt="" draggable={false} />
+    ? <canvas className="asi-flight__picture" ref={draw} />
     : <span className="asi-flight__mark"><BookOpen aria-hidden="true" /></span>;
   return (
     <div className="asi-flight__body">
@@ -56,7 +58,11 @@ export class FlightView {
   private readonly root: Root;
   private readonly playing: Animation[] = [];
 
-  constructor(doc: Document, private readonly face: FlightFace, readonly size: FaceSize) {
+  /**
+   * `picture` is the cover decoded (`CoverPictures`), drawn into the face as it is made: an image element made for the
+   * face would load it again, and its first frames would show the face's empty ground where the page just was.
+   */
+  constructor(doc: Document, private readonly face: FlightFace, readonly size: FaceSize, private readonly picture: HTMLImageElement | null) {
     this.element = doc.body.createDiv({ cls: 'asi-importer asi-flight' });
     this.element.setAttribute('aria-hidden', 'true');
     Object.assign(this.element.style, { width: `${size.width}px`, height: `${size.height}px` });
@@ -65,8 +71,22 @@ export class FlightView {
 
   /** Draws the looks of the two ends: `from` where the face lies at `fromRect`, `to` at `toRect`. */
   dress(from: EndLook, fromRect: Rect, to: EndLook, toRect: Rect): void {
-    flushSync(() => this.root.render(<Looks face={this.face} from={lookStyle(from, fromRect, this.size)} to={lookStyle(to, toRect, this.size)} />));
+    flushSync(() => this.root.render(<Looks face={this.face} from={lookStyle(from, fromRect, this.size)} to={lookStyle(to, toRect, this.size)} draw={this.draw} />));
   }
+
+  /** The cover at the resolution the face is ever drawn at, its shape kept: the canvas covers the face as an image does. */
+  private readonly draw = (canvas: HTMLCanvasElement | null): void => {
+    const picture = this.picture;
+    if (!canvas || !picture || picture.naturalWidth <= 0 || picture.naturalHeight <= 0) return;
+    const dpr = canvas.ownerDocument.defaultView?.devicePixelRatio ?? 1;
+    const scale = Math.min(1, Math.max((this.size.width * dpr) / picture.naturalWidth, (this.size.height * dpr) / picture.naturalHeight));
+    canvas.width = Math.max(1, Math.round(picture.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(picture.naturalHeight * scale));
+    const pen = canvas.getContext('2d');
+    if (!pen) return;
+    pen.imageSmoothingQuality = 'high';
+    pen.drawImage(picture, 0, 0, canvas.width, canvas.height);
+  };
 
   /** Plays `frames` over `duration` ms in place of what it played, from now or on the time of `along`. */
   play(frames: FlightFrames, duration: number, along: Animation | null = null): Animation {
@@ -78,21 +98,16 @@ export class FlightView {
     const moving = this.element.animate(frames.face, options);
     this.playing.push(moving);
     for (const body of part('.asi-flight__body')) this.playing.push(body.animate(frames.body, options));
-    for (const picture of part('.asi-flight__picture, .asi-flight__mark')) this.playing.push(picture.animate(picture.matches('img') ? frames.picture : frames.mark, options));
+    for (const picture of part('.asi-flight__picture, .asi-flight__mark')) this.playing.push(picture.animate(picture.matches('.asi-flight__picture') ? frames.picture : frames.mark, options));
     for (const look of part('.asi-flight__look')) this.playing.push(look.animate(look.dataset.end === 'to' ? frames.toLook : frames.fromLook, options));
     for (const shadow of part('.asi-flight__shadow')) this.playing.push(shadow.animate(frames.shadow, options));
     if (time) for (const animation of this.playing) keepTime(animation, time);
     return moving;
   }
 
-  /** Shows the face whole from now on, where it would show only as it went. */
-  showAtOnce(): void {
-    for (const body of this.element.querySelectorAll<HTMLElement>('.asi-flight__body')) this.playing.push(body.animate([{ opacity: 1 }, { opacity: 1 }], { duration: 1, fill: 'forwards' }));
-  }
-
   /** Moves the face from where it is drawn now onto `to` over `duration` ms. */
   slide(to: Rect, duration: number): Animation {
-    const moving = this.element.animate([this.drawn(), this.onto(to)], { duration, easing: SETTLE, fill: 'forwards' });
+    const moving = this.element.animate([this.settled(), this.onto(to)], { duration, easing: SETTLE, fill: 'forwards' });
     this.playing.push(moving);
     return moving;
   }
@@ -103,7 +118,7 @@ export class FlightView {
    */
   giveWay(to: Rect, duration: number, paper: string | null = null): Animation {
     const options: KeyframeAnimationOptions = { duration, easing: SETTLE, fill: 'forwards' };
-    const moving = this.element.animate([this.drawn(), this.onto(to)], options);
+    const moving = this.element.animate([this.settled(), this.onto(to)], options);
     const fading = this.element.animate(paper ? [{ opacity: 1 }, { opacity: 1, offset: 0.5 }, { opacity: 0 }] : [{ opacity: 1 }, { opacity: 0 }], options);
     this.playing.push(moving, fading);
     if (!paper) return fading;
@@ -112,10 +127,15 @@ export class FlightView {
     return fading;
   }
 
-  /** Where the face is drawn now, whatever moves it. */
-  private drawn(): Keyframe {
+  /**
+   * Where the face is drawn now, whatever moves it, and what moved it there gone: a second motion of the face beside it
+   * would leave neither to the compositor, and the face would move only as often as the page draws a frame.
+   */
+  private settled(): Keyframe {
     const style = this.element.ownerDocument.defaultView?.getComputedStyle(this.element);
-    return { translate: style?.translate ?? 'none', rotate: style?.rotate ?? 'none', scale: style?.scale ?? 'none' };
+    const drawn = { translate: style?.translate ?? 'none', rotate: style?.rotate ?? 'none', scale: style?.scale ?? 'none' };
+    for (const animation of this.playing) if (animation.effect && 'target' in animation.effect && animation.effect.target === this.element) animation.cancel();
+    return drawn;
   }
 
   /** The face lying flat on `to`. */
