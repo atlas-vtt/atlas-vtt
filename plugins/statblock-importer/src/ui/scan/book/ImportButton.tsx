@@ -19,7 +19,7 @@ const CHOICE_LABEL: Readonly<Record<SaveScope, MessageKey>> = { ticked: 'book.im
  * long as the book keeps it. A book never imported asks for its options first where they hold a choice not yet made.
  * A book that makes tokens alone (`tokensOnly`) imports its tokens, and offers no scopes.
  */
-export function ImportButton({ onOptions, onUndo, tokensOnly = false }: { onOptions: () => void; onUndo: () => void; tokensOnly?: boolean }): React.JSX.Element {
+export function ImportButton({ onOptions, onUndo, tokensOnly = false, bare = false }: { onOptions: () => void; onUndo: () => void; tokensOnly?: boolean; bare?: boolean }): React.JSX.Element {
   const work = useBookWork();
   const draft = useDraft();
   const library = useAtlas()?.tokens ?? null;
@@ -53,11 +53,11 @@ export function ImportButton({ onOptions, onUndo, tokensOnly = false }: { onOpti
       <Button type="button" variant="default" size="sm" disabled={busy || !ready || empty} onClick={() => start(draft.saveScope)}>
         {t('book.import')}
       </Button>
-      <LabelTooltip label={more}>
+      {!bare && <LabelTooltip label={more}>
         <Button type="button" variant="default" size="sm" className="asi-book-bar__import-more" aria-label={more} aria-haspopup="menu" disabled={busy || !ready} onClick={(event) => openMenu(event.currentTarget.parentElement ?? event.currentTarget)}>
           <ChevronDown aria-hidden />
         </Button>
-      </LabelTooltip>
+      </LabelTooltip>}
     </div>
   );
 }

@@ -11,6 +11,7 @@ export const tokens = {
   'tokens.untitled': 'Untitled book',
   'tokens.findPlaceholder': 'Page or text',
   'tokens.count': { one: '{count} token', other: '{count} tokens' },
+  'tokens.sheet': 'Tokens {count}',
   'tokens.collectionHint': 'Every token goes into this collection of Atlas\'s library.',
   'tokens.folder': 'Folder for the token pictures',
   'tokens.undo.hint': 'Removed pictures go to the trash; any you changed since stay.',

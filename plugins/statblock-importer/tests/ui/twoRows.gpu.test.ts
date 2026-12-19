@@ -8,7 +8,7 @@ import { openToolBook, type ToolBook, type ToolBookPlace } from '../support/tool
 
 /**
  * A book's panel has two rows above its pages, never three, at every width and in every mode, the token tool on or
- * off: the top row holds the title, the tools and what the tool that is on keeps beside them; the reader's bar the
+ * off, after an import, with the side panel or the token panel open: the top row holds the title, the tools and what the tool that is on keeps beside them; the reader's bar the
  * reading controls. Every button of both rows takes its press where it is drawn, and the tools stand as far from the
  * panel's right edge floating as full.
  */
@@ -61,14 +61,27 @@ const PLACES: readonly (readonly [string, ToolBookPlace])[] = [
 
 describe('the rows above a book\'s pages', () => {
   for (const [name, place] of PLACES) {
-    it(`are two, each one line, reading and with the token tool on, every button taking its press, ${name}`, async () => {
+    it(`are two, each one line, reading, with the token tool on, after an import and with its panel and the side panel open, every button taking its press, ${name}`, async () => {
       book = await openToolBook({ ...place, page: 3 });
       await settle();
-      const reading = rows(book);
-      act(() => book?.host.querySelector<HTMLButtonElement>(`.asi-book-header [aria-label="${t('reader.tool.tokens')}"]`)?.click());
+      const opened = book;
+      const press = (selector: string): void => act(() => opened.host.querySelector<HTMLButtonElement>(selector)?.click());
+      const seen: ReturnType<typeof rows>[] = [rows(opened)];
+      press(`.asi-book-header [aria-label="${t('reader.tool.tokens')}"]`);
       await settle();
-      const tokens = rows(book);
-      expect([reading, tokens]).toEqual([{ header: 1, bar: 1, gap: 0, tall: false, unreached: [] }, { header: 1, bar: 1, gap: 0, tall: false, unreached: [] }]);
+      seen.push(rows(opened));
+      const work = opened.job.tokens;
+      if (!work) throw new Error('no token work');
+      act(() => work.book.edit({ type: 'addToken', crop: { page: 3, rect: [60, 60, 200, 200] }, name: 'Barrow Wight' }));
+      await act(async () => work.book.save());
+      await settle();
+      seen.push(rows(opened));
+      press('.asi-token-sheet-button');
+      press(`[aria-label="${t('reader.side.show')}"]`);
+      await settle();
+      seen.push(rows(opened));
+      const two = { header: 1, bar: 1, gap: 0, tall: false, unreached: [] };
+      expect(seen).toEqual([two, two, two, two]);
     });
   }
 

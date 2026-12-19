@@ -41,15 +41,40 @@ $highlights: (
       height: 100%;
     }
 
+    // The pages between the side panel at the left and a tool's panel at the right (`data-end`), each where it is open,
+    // by the grid's named lines, so each keeps its column whichever of the others stand.
     .asi-reader__main {
       position: relative;
       display: grid;
-      grid-template-columns: minmax(0, 1fr);
+      grid-template-columns: [pages-start] minmax(0, 1fr) [pages-end];
       min-height: 0;
     }
 
     .asi-reader[data-side] .asi-reader__main {
-      grid-template-columns: $side-width minmax(0, 1fr);
+      grid-template-columns: [side-start] $side-width [side-end pages-start] minmax(0, 1fr) [pages-end];
+    }
+
+    .asi-reader[data-end] .asi-reader__main {
+      grid-template-columns: [pages-start] minmax(0, 1fr) [pages-end end-start] $side-width [end-end];
+    }
+
+    .asi-reader[data-side][data-end] .asi-reader__main {
+      grid-template-columns: [side-start] $side-width [side-end pages-start] minmax(0, 1fr) [pages-end end-start] $side-width [end-end];
+    }
+
+    .asi-reader__main > .asi-reader-side {
+      grid-column: side;
+      grid-row: 1;
+    }
+
+    .asi-reader__main > .asi-reader__spread {
+      grid-column: pages;
+      grid-row: 1;
+    }
+
+    .asi-reader__main > .asi-reader-end {
+      grid-column: end;
+      grid-row: 1;
     }
 
     .asi-reader__spread {
@@ -341,7 +366,7 @@ $highlights: (
     // In a compact panel (`usePanelLayout`) the side panel lies over the spread's edge rather than beside it.
     .asi-reader[data-compact] {
       &[data-side] .asi-reader__main {
-        grid-template-columns: minmax(0, 1fr);
+        grid-template-columns: [pages-start] minmax(0, 1fr) [pages-end];
       }
 
       .asi-reader-side {
@@ -353,8 +378,8 @@ $highlights: (
         grid-row: 1;
       }
 
-      .asi-reader__spread {
-        grid-column: 1;
+      .asi-reader__main > .asi-reader__spread {
+        grid-column: pages;
         grid-row: 1;
       }
     }

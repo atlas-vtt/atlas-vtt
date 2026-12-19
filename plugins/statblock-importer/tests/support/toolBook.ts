@@ -169,10 +169,20 @@ export async function openToolBook({ mode, width = 1100, height = 700, theme = '
   const controls = layer.querySelector<HTMLElement>('.asi-panel__controls');
   if (!frame || !host || !controls) throw new Error('no panel');
   // As Atlas's layer shapes a floating panel: its pages' shape at its height, its box again once that goes.
+  let boxWidth = width;
   const setShape = (shape: Parameters<typeof widthOf>[0] | null): void => {
     if (mode !== 'floating') return;
     frame.toggleAttribute('data-shaped', shape !== null);
-    frame.style.width = `${shape ? widthOf(shape, height) : width}px`;
+    frame.style.width = `${shape ? widthOf(shape, height) : boxWidth}px`;
+  };
+  // As Atlas's layer widens a floating panel (`PanelHandle.widen`): where the window has the room, from its left edge or around its middle.
+  const canWiden = (by: number, from: 'middle' | 'start' = 'middle'): boolean => mode === 'floating' && (from === 'middle' ? boxWidth + by <= window.innerWidth : 40 + boxWidth + by <= window.innerWidth);
+  const widen = (by: number, from: 'middle' | 'start' = 'middle'): boolean => {
+    if (!canWiden(by, from)) return false;
+    boxWidth += by;
+    frame.style.width = `${boxWidth}px`;
+    if (from === 'middle') frame.style.left = `${40 - by / 2}px`;
+    return true;
   };
   const keys = new ScanKeys();
   const bound = new Map<string, (event: KeyboardEvent) => unknown>();
@@ -180,7 +190,7 @@ export async function openToolBook({ mode, width = 1100, height = 700, theme = '
   const root = createRoot(host);
   const buttons = createRoot(controls);
   await act(async () => {
-    root.render(React.createElement(PanelProvider, { value: panelOf(job, { settings, keys, setShape }), children: React.createElement(BookShell, { inbox: new PlaceInbox() }) }));
+    root.render(React.createElement(PanelProvider, { value: panelOf(job, { settings, keys, setShape, widen, canWiden }), children: React.createElement(BookShell, { inbox: new PlaceInbox() }) }));
     buttons.render(React.createElement(PanelButtons, { mode, disabled: false, onPlace: () => undefined }));
   });
   const drawn = (): number => host.querySelectorAll('.asi-reader-page canvas[data-drawn]').length;

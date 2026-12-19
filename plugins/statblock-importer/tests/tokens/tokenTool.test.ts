@@ -43,9 +43,10 @@ describe('a book in a build that extracts no statblocks', () => {
     await panel.settle();
     look();
 
-    // The tool draws on the reader's pages; its list stands where the side panel stands, and its count and Import beside it in the top row.
-    const bar = host.querySelector('.asi-book-header');
-    expect([tools[0]?.getAttribute('aria-pressed'), host.querySelector('.asi-reader-page .asi-token-layer')?.getAttribute('data-drawing'), host.querySelector('.asi-token-side') !== null, bar?.querySelector('.asi-token-count')?.textContent, bar?.querySelector('.asi-book-bar__import') !== null]).toEqual(['true', 'crop', true, t('tokens.count', { count: 0 }), true]);
+    // The tool draws on the reader's pages; its list stands in its own panel at the right, with its count and Import at
+    // its foot, and the side panel stays.
+    const panelOf = host.querySelector('.asi-reader-end.asi-token-side');
+    expect([tools[0]?.getAttribute('aria-pressed'), host.querySelector('.asi-reader-page .asi-token-layer')?.getAttribute('data-drawing'), panelOf !== null, panelOf?.querySelector('.asi-token-foot .asi-token-count')?.textContent, panelOf?.querySelector('.asi-token-foot .asi-book-bar__import') !== null, host.querySelector('.asi-reader-side') !== null]).toEqual(['true', 'crop', true, t('tokens.count', { count: 0 }), true, true]);
     expect(buttonNamed(host, t('book.next')) !== undefined).toBe(true);
     expect(host.querySelectorAll('.asi-book-bar__mode, .asi-book-bar__add, .asi-book-bar__tick-all, .asi-book-bar__more, .asi-book-bar__teach, .asi-header__recognition, .asi-find-start, .asi-book-box, .asi-book-card').length).toBe(0);
 

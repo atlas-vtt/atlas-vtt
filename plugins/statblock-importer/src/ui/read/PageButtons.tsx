@@ -115,7 +115,7 @@ export function ViewButtons({ children }: { children?: React.ReactNode }): React
       <LayoutButton />
       {zoomChoices(viewer.zoom).map((choice) => (
         <LabelTooltip key={choice.kind} label={choice.label}>
-          <Button type="button" variant="ghost" size="icon" aria-label={choice.label} disabled={choice.disabled} onClick={() => dispatch({ type: 'zoom', zoom: choice.zoom })}>{ZOOM_ICON[choice.kind]}</Button>
+          <Button type="button" variant="ghost" size="icon" className="asi-book-bar__zoom-step" aria-label={choice.label} disabled={choice.disabled} onClick={() => dispatch({ type: 'zoom', zoom: choice.zoom })}>{ZOOM_ICON[choice.kind]}</Button>
         </LabelTooltip>
       ))}
       {children}

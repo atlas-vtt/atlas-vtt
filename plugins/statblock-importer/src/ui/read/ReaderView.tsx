@@ -19,7 +19,7 @@ import type { NamingBookmark } from './BookmarkButtons';
 import { ReaderSide } from './ReaderSide';
 import { ToolHostsProvider, useReaderHosts } from '../tools/toolHosts';
 import { useFocusKept } from './useFocusKept';
-import type { PagesTool } from '../tools/ToolsContext';
+import type { EndPanel, PagesTool } from '../tools/ToolsContext';
 
 const NO_NAMES: readonly StatblockName[] = [];
 
@@ -50,8 +50,9 @@ function scrollToPlace(root: HTMLElement | null, page: number, top: number, page
  * page and height and lights its place, or shows the highlight it names. In a compact panel the side panel lies over
  * the pages as a sheet, so it starts closed, closes as the panel becomes compact, and closes again once it took the
  * reader to a place or a press lands beside it, which reaches nothing of the pages under it. A floating panel's bar
- * offers book only while no tool is on. A tool on the pages (`tool`) draws over them and lays its list over the side panel, which keeps what it showed; the
- * pages stay as they are, and what was selected or open on them closes. A view of its own size elsewhere (`roomKey`)
+ * offers book only while no tool is on. A tool on the pages (`tool`) draws over them and stands its list in the
+ * reader's panel at the right, beside the pages or, compact, as a sheet over them from the right that never stands
+ * with the left one; the side panel stays as it was, and what was selected or open on the pages closes. A view of its own size elsewhere (`roomKey`)
  * remembers its own room.
  */
 export function ReaderView({ inbox, compact, floating, statblocks, tool = null, roomKey = 'read' }: { inbox: PlaceInbox; compact: boolean; floating: boolean; statblocks: readonly StatblockName[] | null; tool?: PagesTool | null; roomKey?: string }): React.JSX.Element {
@@ -61,14 +62,23 @@ export function ReaderView({ inbox, compact, floating, statblocks, tool = null, 
   const pageCount = usePageCount();
   const [focus, dispatchFocus] = useReducer(focusReducer, IDLE);
   const [mark, setMark] = useState<FindMark | null>(null);
-  const [side, setSide] = useState(!compact);
+  const [side, setSideOpen] = useState(!compact);
+  // The panel at the right, as a sheet: closed as a tool comes, so the pages are free to draw on.
+  const [endOpen, setEndOpenState] = useState(false);
+  const setSide = useCallback((open: boolean): void => {
+    setSideOpen(open);
+    if (open && compact) setEndOpenState(false);
+  }, [compact]);
+  const setEndOpen = useCallback((open: boolean): void => {
+    setEndOpenState(open);
+    if (open && compact) setSideOpen(false);
+  }, [compact]);
   const [naming, setNaming] = useState<NamingBookmark | null>(null);
   const [scroll, setScroll] = useState<{ readonly page: number; readonly top: number } | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const hosts = useReaderHosts();
   const spreadHost = useCallback((element: HTMLDivElement | null) => hosts.spread(element), [hosts]);
   const toolOn = tool !== null;
-  const toolSide = tool?.tool.side ?? null;
   const shown = shownPages(viewer, pageCount);
   const shownKey = shown.join(',');
   const turnClock = useRef<{ key: string; at: number; fast: boolean }>({ key: shownKey, at: Number.NEGATIVE_INFINITY, fast: false });
@@ -82,13 +92,18 @@ export function ReaderView({ inbox, compact, floating, statblocks, tool = null, 
   useEffect(() => keys.use((step) => dispatch({ type: 'step', step, pageCount })), [keys, dispatch, pageCount]);
   useEffect(() => {
     if (compact) setSide(false);
-  }, [compact]);
-  // A sheet over the pages, the side panel is what Escape closes first; beside the pages it is no layer, and Escape
+  }, [compact, setSide]);
+  // A tool coming or going finds the sheet at the right closed.
+  useEffect(() => setEndOpen(false), [toolOn, setEndOpen]);
+  // A sheet over the pages, a side panel is what Escape closes first; beside the pages it is no layer, and Escape
   // goes on to whatever holds the book.
-  useEffect(() => (compact && side ? keys.useEscape(() => {
+  const sheet = compact && (side || (toolOn && endOpen));
+  useEffect(() => (sheet ? keys.useEscape(() => {
     setSide(false);
+    setEndOpen(false);
     return true;
-  }) : undefined), [keys, compact, side]);
+  }) : undefined), [keys, sheet, setSide, setEndOpen]);
+  const end = useMemo((): EndPanel => ({ compact, open: !compact || endOpen, setOpen: setEndOpen }), [compact, endOpen, setEndOpen]);
   // `shownKey` stands for the pages in view.
   useEffect(() => dispatchFocus({ type: 'shown', pages: shownKey.split(',').map(Number) }), [shownKey]);
   useEffect(() => (focus.kind === 'idle' ? undefined : keys.useEscape(() => {
@@ -148,34 +163,32 @@ export function ReaderView({ inbox, compact, floating, statblocks, tool = null, 
     <TooltipProvider delayDuration={300}>
       <ReaderProvider value={value}>
         <ToolHostsProvider value={hosts}>
-          <div ref={root} className="asi-reader" data-side={side || undefined} data-compact={compact || undefined}>
+          <div ref={root} className="asi-reader" data-side={side || undefined} data-end={(toolOn && !compact) || undefined} data-compact={compact || undefined}>
             <ReaderBar
               statblocks={statblocks}
               floating={floating}
               toolOn={toolOn}
               side={side}
-              sideLabels={toolSide}
               onSide={() => setSide(!side)}
               onMark={setMark}
               onBookmarked={(page) => {
-                // Under a tool's list the bookmarks are out of sight: one made then is named later, there.
-                if (toolSide) return;
                 setNaming({ page, taken: () => setNaming(null) });
                 setSide(true);
               }}
             />
             <div className="asi-reader__main">
-              {side && <ReaderSide statblocks={statblocks ?? NO_NAMES} naming={naming} covered={toolSide !== null} {...(compact && { onWent: () => setSide(false) })} />}
-              {tool?.render(side)}
+              {side && <ReaderSide statblocks={statblocks ?? NO_NAMES} naming={naming} {...(compact && { onWent: () => setSide(false) })} />}
+              {tool?.render(end)}
               <div ref={spreadHost} className="asi-reader__spread">
                 <SpreadView roomKey={roomKey} renderPage={(slot) => <ReaderPage {...slot} />} />
-                {compact && side && (
+                {sheet && (
                   <div
                     className="asi-reader__scrim"
                     aria-hidden="true"
                     onPointerDown={(event) => {
                       event.preventDefault();
                       setSide(false);
+                      setEndOpen(false);
                     }}
                   />
                 )}

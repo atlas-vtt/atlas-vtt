@@ -1,3 +1,4 @@
+import type { WidenFrom } from '../../panels/panelGeometry';
 import React, { createContext, useContext, useSyncExternalStore } from 'react';
 import type { App } from 'obsidian';
 import type { Atlas } from '../../atlas/atlas';
@@ -33,8 +34,8 @@ export interface Panel {
   /** Keeps the panel's floating box in `shape`, or in none (`PanelHandle.setShape`). */
   readonly setShape: (shape: PanelShape | null) => void;
   /** Widens a floating panel where the view has the room (`PanelHandle.widen`); none other widens. */
-  readonly widen: (by: number) => boolean;
-  readonly canWiden: (by: number) => boolean;
+  readonly widen: (by: number, from?: WidenFrom) => boolean;
+  readonly canWiden: (by: number, from?: WidenFrom) => boolean;
 }
 
 const PanelContext = createContext<Panel | null>(null);
