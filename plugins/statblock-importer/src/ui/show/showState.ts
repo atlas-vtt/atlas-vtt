@@ -6,7 +6,7 @@ import type { PageSize } from '../read/placed';
 
 /**
  * The area of a page the GM is about to show the players, as one state changed by one reducer: nothing, a box being
- * drawn by a drag, a box drawn (moved or resized while held), or a box being shown. One box at a time, on one page.
+ * drawn by a drag, a box drawn (moved or resized while held), or a box or a picture of the page being shown. One box at a time, on one page.
  * Pure.
  */
 
@@ -30,6 +30,8 @@ export type ShowAction =
   /** The pages in view changed: a box on them goes. */
   | { readonly type: 'turned' }
   | { readonly type: 'show' }
+  /** A picture of the page pressed: it is shown as it is, with no box to confirm. */
+  | { readonly type: 'showPicture'; readonly page: number; readonly rect: Rect }
   | { readonly type: 'shown' }
   /** Atlas could not show it, or showed it to nobody: the box is there again. */
   | { readonly type: 'failed' };
@@ -60,6 +62,8 @@ export function showReducer(state: ShowState, action: ShowAction): ShowState {
       return state.kind === 'drawing' || state.kind === 'boxed' ? NO_AREA : state;
     case 'show':
       return state.kind === 'boxed' && !state.held ? { kind: 'showing', page: state.page, rect: state.rect } : state;
+    case 'showPicture':
+      return state.kind === 'none' ? { kind: 'showing', page: action.page, rect: action.rect } : state;
     case 'shown':
       return state.kind === 'showing' ? NO_AREA : state;
     case 'failed':

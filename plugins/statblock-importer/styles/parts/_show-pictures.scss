@@ -1,0 +1,30 @@
+// The pictures of a page the show tool marks under the pointer: a veil in the picture's place and a frame round it,
+// deeper while pressed, in the accent the box's edge is drawn in.
+@use '../kit/tokens' as *;
+
+@mixin show-pictures {
+  .asi-importer {
+    .asi-show-layer[data-over-picture] {
+      cursor: pointer;
+    }
+
+    .asi-show-picture {
+      position: absolute;
+      z-index: 3;
+      box-sizing: border-box;
+      outline: 2px solid color-mix(in srgb, var(--interactive-accent) 70%, transparent);
+      background: color-mix(in srgb, var(--interactive-accent) 12%, transparent);
+      pointer-events: none;
+      transition: background-color $transition-fast $transition-ease-out, outline-color $transition-fast $transition-ease-out;
+
+      &[data-pressed] {
+        outline-color: var(--interactive-accent);
+        background: color-mix(in srgb, var(--interactive-accent) 26%, transparent);
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        transition: none;
+      }
+    }
+  }
+}
