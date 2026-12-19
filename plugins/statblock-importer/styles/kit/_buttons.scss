@@ -241,3 +241,33 @@
     font-variant-numeric: tabular-nums;
   }
 }
+
+/// A row whose body is one button beside controls of its own is pressed whole. Atlas tints every button under an
+/// `atlas-` class while it is pressed (its `atlas-press` layer, which no rule here outranks), and the lists stand
+/// under one for Atlas's scrollbar: so the body's tint is given no size, and the row takes the same tint over its
+/// whole width while the body is pressed. Each control beside the body keeps its own press.
+$row-press-tint: linear-gradient(rgba(var(--mono-rgb-100), 0.12), rgba(var(--mono-rgb-100), 0.12));
+
+@mixin atlas-row-body {
+  background-size: 0 0;
+}
+
+@mixin atlas-row-pressed-by($body) {
+  &:has(> #{$body}:active:not(:disabled)) {
+    background-image: $row-press-tint;
+  }
+}
+
+/// A row's own controls lie `$surface-inset` inside its edge on every side they face, their corners concentric with
+/// the row's; in a row of two lines they take its height.
+@mixin atlas-row-control {
+  &.btn,
+  &.btn--icon {
+    align-self: stretch;
+    width: calc(var(--input-height) - #{$surface-inset * 2});
+    height: auto;
+    min-height: calc(var(--input-height) - #{$surface-inset * 2});
+    margin-block: $surface-inset;
+    border-radius: $control-inset-radius;
+  }
+}

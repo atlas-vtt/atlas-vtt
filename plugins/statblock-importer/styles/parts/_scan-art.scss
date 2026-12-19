@@ -81,6 +81,7 @@ $token-art: 80px;
       border-radius: $radius-m;
       contain: layout style;
       transition: background-color $transition-fast $transition-ease;
+      @include atlas-row-pressed-by('.asi-token-row__show');
 
       &:hover {
         background: var(--background-modifier-hover);
@@ -95,6 +96,7 @@ $token-art: 80px;
       border: 0;
       border-radius: $radius-full;
       background: none;
+      @include atlas-row-body;
       box-shadow: none;
       cursor: pointer;
 

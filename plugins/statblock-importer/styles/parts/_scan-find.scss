@@ -73,9 +73,16 @@ $list-max-height: 60vh;
 
     .asi-book-marks__row {
       @include atlas-flex-row($spacing-xs);
+      @include atlas-row-pressed-by('.asi-book-marks__go');
+      @include atlas-row-pressed-by('.asi-reader-side__row');
       // As tall with its buttons as without them.
       min-height: var(--input-height);
       border-radius: $radius-m;
+
+      // The last of its controls stands as far from the row's end as from its top and foot.
+      &:has(> .asi-book-marks__action) {
+        padding-inline-end: $surface-inset;
+      }
 
       @media (hover: hover) {
         &:hover {
@@ -100,6 +107,7 @@ $list-max-height: 60vh;
       &:focus,
       &:focus-visible {
         background: transparent;
+        @include atlas-row-body;
         box-shadow: none;
         outline: none;
       }
@@ -150,6 +158,7 @@ $list-max-height: 60vh;
 
     .asi-book-marks__action {
       @include atlas-control-icon-button;
+      @include atlas-row-control;
     }
 
     // A row's buttons take their room while it is pointed at or holds the focus, so a name at rest has the whole row;
