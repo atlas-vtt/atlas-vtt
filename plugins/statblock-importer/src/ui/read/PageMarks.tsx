@@ -17,15 +17,15 @@ function Boxes({ rects, page, className, ...data }: { rects: readonly Rect[]; pa
   return <>{rects.map((rect) => <span key={rect.join(',')} className={className} style={placed(rect, page)} aria-hidden="true" {...data} />)}</>;
 }
 
-/** The page's highlights in their colours, each a shape of its own; the one whose popover is open stands out. */
-export function HighlightMarks({ highlights, page }: { highlights: readonly Highlight[]; page: PageSize }): React.JSX.Element | null {
+/** The page's highlights in their colours, each a shape of its own; the one pointed at, pressed or open stands out. */
+export function HighlightMarks({ highlights, page, over = null, pressed = null }: { highlights: readonly Highlight[]; page: PageSize; over?: string | null; pressed?: string | null }): React.JSX.Element | null {
   const { focus } = useReader();
   const drawn = useMemo(() => pageHighlightShapes(highlights), [highlights]);
   if (drawn.length === 0) return null;
   return (
     <MarkLayer page={page} className="asi-reader-marks--highlights">
       {drawn.map((highlight) => (
-        <MarkShapes key={highlight.id} shapes={highlight.shapes} className="asi-reader-mark" data-color={highlight.color} data-open={(focus.kind === 'highlight' && focus.id === highlight.id) || undefined} />
+        <MarkShapes key={highlight.id} shapes={highlight.shapes} className="asi-reader-mark" data-color={highlight.color} data-over={over === highlight.id || undefined} data-pressed={pressed === highlight.id || undefined} data-open={(focus.kind === 'highlight' && focus.id === highlight.id) || undefined} />
       ))}
     </MarkLayer>
   );

@@ -302,8 +302,22 @@ $found-ring: #a8480a;
       }
     }
 
+    // A highlight shows it can be pressed: deeper under the pointer, deeper still pressed and while its popover is open.
     .asi-reader-mark {
       fill-opacity: 0.6;
+      transition: fill-opacity $transition-fast $transition-ease-out;
+
+      @media (prefers-reduced-motion: reduce) {
+        transition: none;
+      }
+
+      &[data-over] {
+        fill-opacity: 0.72;
+      }
+
+      &[data-pressed] {
+        fill-opacity: 0.85;
+      }
 
       @each $name, $colour in $highlights {
         &[data-color='#{$name}'] {
@@ -322,6 +336,10 @@ $found-ring: #a8480a;
     // Every match of the search, laid on the page as a marker is: the print under it stays as dark as it is, on white
     // paper and on tinted. The one gone to is deeper and ringed in a colour that stands off either paper, and comes
     // in with a short pulse that draws the eye to it after the page turned.
+    .asi-reader-page[data-over-highlight] :is(.asi-reader-text, .asi-reader-text__span) {
+      cursor: pointer;
+    }
+
     .asi-reader-found {
       position: absolute;
       border-radius: 2px;
@@ -416,7 +434,12 @@ $found-ring: #a8480a;
       }
     }
 
-    .asi-reader-popover__link svg {
+    // The actions, icons alone, after the colours.
+    .asi-reader-popover__actions {
+      @include atlas-flex-row($spacing-xs);
+    }
+
+    .asi-reader-popover__actions svg {
       width: $icon-s;
       height: $icon-s;
     }
