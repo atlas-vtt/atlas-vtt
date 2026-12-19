@@ -23,6 +23,7 @@
 @use 'parts/scan-find' as scan-find;
 @use 'parts/reader' as reader;
 @use 'parts/reader-tools' as reader-tools;
+@use 'parts/side-search' as side-search;
 @use 'parts/screen-book' as screen-book;
 @use 'parts/page-turn' as page-turn;
 @use 'parts/book-float' as book-float;
@@ -52,6 +53,7 @@
 @include scan-find.scan-find;
 @include reader.reader;
 @include reader-tools.reader-tools;
+@include side-search.side-search;
 @include screen-book.screen-book;
 @include page-turn.page-turn;
 @include book-float.book-float;
