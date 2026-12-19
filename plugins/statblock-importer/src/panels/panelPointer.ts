@@ -2,9 +2,13 @@ import { followPointer, swallowNextClick } from './pointerFollow';
 import { moveRect, resizeRect, type Frame, type Rect, type ResizeEdge } from './panelGeometry';
 import { resizeShaped, type PanelShape } from './panelShape';
 import { PAGES_SHOWN } from './flight/flightPlaces';
+import { SCROLL_AREA } from '../ui/kit/scrollArea';
 
-/** What a press on a drag handle leaves to the element pressed: it is the page's control, not the handle. */
-const INTERACTIVE = 'button, a, input, select, textarea, [contenteditable]:not([contenteditable="false"]), [role="button"], [role="tab"], [data-atlas-no-drag]';
+/**
+ * What a press on a drag handle leaves to the element pressed: it is the page's control, not the handle. A list that
+ * scrolls is one too, its scrollbar drawn over it (`SCROLL_AREA`).
+ */
+const INTERACTIVE = `button, a, input, select, textarea, [contenteditable]:not([contenteditable="false"]), [role="button"], [role="tab"], [data-atlas-no-drag], .${SCROLL_AREA}`;
 
 /** How far a press travels before it moves the panel, so a click on the handle stays a click. */
 const MOVE_THRESHOLD = 3;

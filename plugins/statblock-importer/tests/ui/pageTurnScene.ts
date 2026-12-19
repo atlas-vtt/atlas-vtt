@@ -12,7 +12,10 @@ import { usePageRender } from '../../src/ui/read/useScanRender';
 import { initialViewer, viewerReducer, type ViewerAction } from '../../src/ui/scan/book/viewerState';
 import type { PageBitmap } from '../../src/worker/protocol';
 import { panelOf } from '../support/panelStandIn';
-import { memoryReader, sessionStandIn } from '../support/sessionStandIn';
+import { sessionStandIn } from '../support/sessionStandIn';
+import { memoryReader } from '../read/readerFixtures';
+import { newReaderRecord } from '../../src/read/readerRecord';
+import { bookPdf } from '../scanJob/scanFixtures';
 
 Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true);
 
@@ -114,6 +117,7 @@ export async function mountSpread(into: HTMLElement, options: SpreadOptions): Pr
   const ready = performance.now() + (options.readyAfter ?? 0);
   const late = (): number => Math.max(0, ready - performance.now());
   Object.defineProperty(HTMLElement.prototype, 'win', { configurable: true, get: () => window });
+  const pdf = bookPdf('a'.repeat(64), 'Book.pdf', pageCount);
   const { session } = sessionStandIn({
     document: {
       info: { pageCount },
@@ -121,7 +125,7 @@ export async function mountSpread(into: HTMLElement, options: SpreadOptions): Pr
       cachedPageImage: (page: number) => (late() > 0 ? null : (bitmaps[page] ?? null)),
       pageImage: (page: number) => new Promise((done) => setTimeout(() => done(bitmaps[page]), late())),
     },
-    reader: memoryReader(pageCount, options.highlights),
+    reader: memoryReader(pdf, { ...newReaderRecord(pdf), highlights: [...(options.highlights ?? [])] }),
   });
   let send: (action: ViewerAction) => void = () => undefined;
   function Book(): React.JSX.Element {

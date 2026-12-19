@@ -2,6 +2,7 @@
 import React, { act, useMemo, useReducer } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { t } from '../../src/i18n';
 import { PlaceInbox } from '../../src/read/placeInbox';
 import { draftOf } from '../../src/scanJob/book/bookDraft';
 import { PageTexts } from '../../src/read/pageTexts';
@@ -75,7 +76,7 @@ function side(host: HTMLElement): Element | null {
 }
 
 function toggle(host: HTMLElement): void {
-  act(() => host.querySelector<HTMLElement>('[aria-label="Show contents, bookmarks and highlights"]')?.click());
+  act(() => host.querySelector<HTMLElement>(`[aria-label="${t('reader.side.show')}"]`)?.click());
 }
 
 describe('the Read tab\'s side panel in a compact panel', () => {
@@ -103,7 +104,7 @@ describe('the Read tab\'s side panel in a compact panel', () => {
     act(() => host.querySelector<HTMLElement>('.asi-book-marks__toggle')?.click());
     const input = host.querySelector<HTMLInputElement>('.asi-reader-side .asi-book-marks__input');
     expect([host.querySelector('.asi-reader-side__tree'), input !== null, host.ownerDocument.activeElement === input]).toEqual([null, true, true]);
-    act(() => host.querySelector<HTMLElement>('[aria-label="Hide contents, bookmarks and highlights"]')?.click());
+    act(() => host.querySelector<HTMLElement>(`[aria-label="${t('reader.side.hide')}"]`)?.click());
     expect(side(host)).toBeNull();
     toggle(host);
     expect([host.querySelector('.asi-reader-side__tree') !== null, host.querySelector('.asi-book-marks__input')]).toEqual([true, null]);

@@ -29,6 +29,7 @@
 @use 'parts/page-turn' as page-turn;
 @use 'parts/spine' as spine;
 @use 'parts/book-float' as book-float;
+@use 'parts/side-dock' as side-dock;
 @use 'parts/panels' as panels;
 @use 'parts/stash' as stash;
 @use 'parts/flight' as flight;
@@ -61,6 +62,7 @@
 @include page-turn.page-turn;
 @include spine.spine;
 @include book-float.book-float;
+@include side-dock.side-dock;
 @include panels.panels;
 @include stash.stash;
 @include flight.flight;

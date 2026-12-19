@@ -48,9 +48,10 @@ $hide: $transition-normal;
       }
     }
 
-    // The body and the reader's frame hand their parts to the shell's grid: the bars take its first rows, the
-    // side panel (or the list of a tool laid over it) and the pages the row under them.
-    .asi-book-shell[data-panel='floating'][data-reading] {
+    // The body and the reader's frame hand their parts to the shell's grid, floating and over the whole view: the bars
+    // take its first rows, the side panel (or the list of a tool laid over it) and the pages the row under them.
+    .asi-book-shell[data-panel='floating'][data-reading],
+    .asi-book-shell[data-panel='full'][data-reading] {
       grid-template-rows: auto auto minmax(0, 1fr);
 
       > .asi-scan__body,
@@ -70,8 +71,10 @@ $hide: $transition-normal;
         grid-row: 1;
       }
 
+      // Its tint and the panel's ground below it are one: no line divides them, as none lies under Atlas's header.
       .asi-reader-bar {
         grid-row: 2;
+        border-bottom: 0;
       }
 
       .asi-reader__main {

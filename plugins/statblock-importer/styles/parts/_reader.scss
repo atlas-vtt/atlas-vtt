@@ -103,20 +103,23 @@ $found-fade: 900ms;
       grid-row: 1;
     }
 
+    // The panel's own ground, as the asset manager's content beside its sidebar rail.
     .asi-reader__spread {
       position: relative;
       min-width: 0;
       min-height: 0;
-      background: var(--background-secondary);
+      background: var(--background-primary);
     }
 
     .asi-reader-side {
+      @include atlas-sidebar-rail;
       @include atlas-flex-col($spacing-s);
-      box-sizing: border-box;
       min-height: 0;
-      padding: $spacing-s;
-      border-inline-end: $border-width-s solid var(--divider-color);
-      background: var(--background-primary);
+    }
+
+    // The switch between the lists is a section of its own; a list's search and its rows are another.
+    .asi-reader-side__tabs {
+      margin-block-end: $sidebar-section-gap - $spacing-s;
     }
 
     // Each list's name takes the room it needs, with a narrow inset, so the longest keeps clear of the switch's edge.

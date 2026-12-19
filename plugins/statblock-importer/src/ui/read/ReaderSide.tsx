@@ -47,7 +47,8 @@ export function ReaderSide({ statblocks, queries, onQuery, onWent, naming = null
   const words = useMemo(() => searchWords(query), [query]);
   const firstRow = (): HTMLElement | null => scroller.current?.querySelector<HTMLElement>(ROW) ?? null;
   return (
-    <aside className="asi-reader-side" aria-label={t('reader.side.label')}>
+    // Docked beside the pages it runs up past the top row, and moves a floating panel as that row does.
+    <aside className="asi-reader-side" aria-label={t('reader.side.label')} data-atlas-panel-drag="">
       <SegmentedControl<SideList>
         compact
         className="asi-reader-side__tabs"

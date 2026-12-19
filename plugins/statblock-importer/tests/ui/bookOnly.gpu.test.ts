@@ -52,22 +52,23 @@ const named = ({ width, height, side, idle }: Shape): string => `${width} by ${h
 
 describe('a floating book on the Read tab in the standard view', () => {
   for (const shape of shapes(false)) {
-    it(`keeps the bars' rows above the pages and the side panel's column beside them, ${named(shape)}`, () => {
+    it(`keeps the bars' rows above the pages, and the side panel beside both its whole height, ${named(shape)}`, () => {
       const parts = panel(shape);
       sizePages(parts, false);
       const [host, header, bar, area] = [box(parts.host), box(parts.header), box(parts.bar), box(parts.area)];
       const compact = shape.width < COMPACT_PX;
       const said = JSON.stringify({ host, header, bar, area, side: parts.side && box(parts.side), spread: box(parts.spread) });
-      expect([header[0], header[1], header[2]], said).toEqual([host[0], host[1], host[2]]);
-      expect([bar[0], bar[1], bar[2]], said).toEqual([host[0], header[3], host[2]]);
+      // The side panel docked beside the pages runs the panel's whole height, and the bars stand beside it.
+      const besideSide = parts.side && !compact ? host[0] + 264 : host[0];
+      expect([header[0], header[1], header[2]], said).toEqual([besideSide, host[1], host[2]]);
+      expect([bar[0], bar[1], bar[2]], said).toEqual([besideSide, header[3], host[2]]);
       expect(header[3] - header[1], said).toBeGreaterThan(20);
       expect(bar[3] - bar[1], said).toBeGreaterThan(20);
-      const besideSide = parts.side && !compact ? box(parts.side)[2] : host[0];
       expect(area, said).toEqual([besideSide, bar[3], host[2], host[3]]);
       expect(box(parts.spread), said).toEqual(inset(area, 4));
       if (parts.side) {
         const side = box(parts.side);
-        expect(side, said).toEqual(compact ? [host[0] + 8, bar[3] + 8, side[2], host[3] - 8] : [host[0], bar[3], host[0] + 264, host[3]]);
+        expect(side, said).toEqual(compact ? [host[0] + 8, bar[3] + 8, side[2], host[3] - 8] : [host[0], host[1], host[0] + 264, host[3]]);
       }
       const chrome = [parts.header, parts.bar, ...(parts.side ? [parts.side] : [])];
       expect(chrome.map(opacity), said).toEqual(chrome.map(() => (shape.idle ? '0' : '1')));

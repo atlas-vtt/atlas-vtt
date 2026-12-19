@@ -1,8 +1,4 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
-import { BookReader } from '../../src/read/BookReader';
-import { newReaderRecord } from '../../src/read/readerRecord';
-import type { Highlight } from '../../src/read/readerTypes';
-import { bookPdf } from '../scanJob/scanFixtures';
 import { bookStatus } from '../../src/book/bookStatus';
 import type { Extraction } from '../../src/extract/Extraction';
 import type { BookSession } from '../../src/book/BookSession';
@@ -46,8 +42,3 @@ export function sessionStandIn(fields: Record<string, unknown>, options: { reado
   return { session, state };
 }
 
-/** A book's reader as a session holds it, its record kept in memory only: no page has text, `highlights` are its own. */
-export function memoryReader(pageCount: number, highlights: readonly Highlight[] = []): BookReader {
-  const record = { ...newReaderRecord(bookPdf('a'.repeat(64), 'Book.pdf', pageCount)), highlights: [...highlights] };
-  return new BookReader(record, { files: { write: () => Promise.resolve(), remove: () => Promise.resolve() }, page: () => new Promise(() => undefined) });
-}
