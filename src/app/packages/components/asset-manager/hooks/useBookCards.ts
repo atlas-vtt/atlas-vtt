@@ -4,8 +4,7 @@ import type { BookProvider, PendingBook } from '../../../../api/apiTypes';
 import { bookProvider } from '../../../../books/bookProvider';
 import { BookStore } from '../../../../books/BookStore';
 import type { BookAsset } from '../../../../books/bookTypes';
-import { followCollections } from '../../../../books/libraryBooks';
-import { runInBackground } from '../../../../utils/backgroundTask';
+import { followCollectionsLater } from '../../../../books/libraryBooks';
 import type { AnyAsset, CollectionOption } from '../types';
 import { addingCard, addingCardId, aspectShape, awaitsItsAdd, bookCard, coverUrl } from '../utils/bookCards';
 import { DEFAULT_COVER, heightShare } from '../utils/coverFormats';
@@ -40,6 +39,14 @@ const NO_PENDING: readonly PendingBook[] = [];
 const followNothing = (): (() => void) => () => undefined;
 const noBooks = (): readonly BookAsset[] => NO_BOOKS;
 
+/** The books in `store`, followed; none without a store. */
+export function useStoredBooks(store: BookStore | null): readonly BookAsset[] {
+  return useSyncExternalStore(store?.subscribe ?? followNothing, store?.getSnapshot ?? noBooks);
+}
+
+/** Logs a reading of the books file that failed. */
+export const booksUnread = (error: unknown): void => console.error('[Atlas] Reading the books failed:', error);
+
 /**
  * The books of `collection` as asset cards: followed in the library's store and redrawn when their provider says
  * their statuses changed or a cover's shape was read, each card kept as the same object while it shows the same.
@@ -54,7 +61,7 @@ const noBooks = (): readonly BookAsset[] => NO_BOOKS;
 export function useBookCards(app: App, collection: string, collections: readonly CollectionOption[], tabShown: boolean): BookCards {
   const provider = useBookProvider();
   const store = provider ? BookStore.forApp(app) : null;
-  const books = useSyncExternalStore(store?.subscribe ?? followNothing, store?.getSnapshot ?? noBooks);
+  const books = useStoredBooks(store);
   const changes = useProviderChanges(provider);
   const previous = useRef<AnyAsset[]>([]);
   const [reading, readAgain] = useReducer((count: number) => count + 1, 0);
@@ -64,7 +71,7 @@ export function useBookCards(app: App, collection: string, collections: readonly
     if (!store || !tabShown) return;
     let current = true;
     store.load().catch((error: unknown) => {
-      console.error('[Atlas] Reading the books failed:', error);
+      booksUnread(error);
       if (current) setFailed(true);
     });
     // Cleared as the tab is left or read again, so the next reading never shows the last one's failure.
@@ -76,7 +83,7 @@ export function useBookCards(app: App, collection: string, collections: readonly
 
   const collectionsKey = collections.map((each) => `${each.id}\n${each.uid}`).join('\n');
   useEffect(() => {
-    if (provider && collectionsKey) runInBackground(followCollections(app), 'Placing books in their collections');
+    if (provider && collectionsKey) followCollectionsLater(app);
   }, [app, provider, collectionsKey]);
 
   const pending = useMemo(() => provider?.pending?.() ?? NO_PENDING, [provider, changes]);

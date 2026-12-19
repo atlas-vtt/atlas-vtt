@@ -23,14 +23,19 @@ export interface RestRegion {
   width?: number;
 }
 
+const ART = '.atlas-asset-card-thumb';
+
+/** A used size of `element` in px, unrounded and untouched by its cell's transform. */
+const usedPx = (element: Element, side: 'height' | 'width' | 'marginTop' | 'borderTopLeftRadius' | 'fontSize'): number => parseFloat(getComputedStyle(element)[side]) || 0;
+
 /** Reads a mounted card's layout. Offsets, not client rects: a cell that is animating is scaled. */
 export function measureCard(cell: HTMLElement): CardLayout | null {
-  const art = cell.querySelector<HTMLElement>('.atlas-asset-card-thumb');
+  const art = cell.querySelector<HTMLElement>(ART);
   const name = cell.querySelector<HTMLElement>('.atlas-asset-card-name');
   if (!art || art.offsetWidth === 0) return null;
   return {
-    art: { x: art.offsetLeft, y: art.offsetTop, width: art.offsetWidth, height: art.offsetHeight, radius: parseFloat(getComputedStyle(art).borderTopLeftRadius) || 0 },
-    name: name && { y: name.offsetTop, height: name.offsetHeight, fontSize: parseFloat(getComputedStyle(name).fontSize) || 0 },
+    art: { x: art.offsetLeft, y: art.offsetTop, width: art.offsetWidth, height: art.offsetHeight, radius: usedPx(art, 'borderTopLeftRadius') },
+    name: name && { y: name.offsetTop, height: name.offsetHeight, fontSize: usedPx(name, 'fontSize') },
   };
 }
 
@@ -39,33 +44,31 @@ export function measureCard(cell: HTMLElement): CardLayout | null {
  * with it: its height at rest is its frame around the cover, read now, and a cover as tall as the shelf.
  */
 export function restingCellHeight(cell: HTMLElement, shelf: number | null): number {
-  const art = cell.querySelector<HTMLElement>('.atlas-asset-card-thumb');
+  const art = cell.querySelector<HTMLElement>(ART);
   const card = art?.parentElement;
   if (shelf === null || !art || !card) return cell.offsetHeight;
-  // Used sizes, unrounded and untouched by the cell's transform.
-  const size = (element: Element, side: 'height' | 'width' | 'marginTop'): number => parseFloat(getComputedStyle(element)[side]) || 0;
-  return size(cell, 'height') - size(art, 'height') - size(card, 'marginTop') + shelf * size(art, 'width');
+  return usedPx(cell, 'height') - usedPx(art, 'height') - usedPx(card, 'marginTop') + shelf * usedPx(art, 'width');
 }
 
+/** Whether two layouts read alike: `measureCard` writes every one with the same keys in the same order. */
 export function sameCardLayout(a: CardLayout | null, b: CardLayout | null): boolean {
-  if (!a || !b) return a === b;
-  const sameName = !a.name || !b.name ? a.name === b.name
-    : a.name.y === b.name.y && a.name.height === b.name.height && a.name.fontSize === b.name.fontSize;
-  return sameName && a.art.x === b.art.x && a.art.y === b.art.y && a.art.width === b.art.width && a.art.height === b.art.height
-    && a.art.radius === b.art.radius;
+  return JSON.stringify(a) === JSON.stringify(b);
 }
+
+const circle = (cx: number, cy: number, diameter: number): string => `<circle cx='${cx}' cy='${cy}' r='${diameter / 2}'/>`;
+const rect = (x: number, y: number, width: number, height: number, radius: number): string => `<rect x='${x}' y='${y}' width='${width}' height='${height}' rx='${radius}'/>`;
 
 /** The art of one card as the tab draws it: a token's circle, an encounter's group of three, a map's picture, a cover. */
 function artShapes(type: AnyAsset['type'], { x, y, width, height, radius }: CardLayout['art']): string {
   const size = width;
-  if (type === 'tokens') return `<circle cx='${x + size / 2}' cy='${y + size / 2}' r='${size / 2}'/>`;
-  if (type !== 'encounters') return `<rect x='${x}' y='${y}' width='${width}' height='${height}' rx='${radius}'/>`;
+  if (type === 'tokens') return circle(x + size / 2, y + size / 2, size);
+  if (type !== 'encounters') return rect(x, y, width, height, radius);
   const share = (percent: string | number | undefined): number => (parseFloat(String(percent)) / 100) * size;
   return Array.from({ length: ENCOUNTER_PREVIEW_COUNT }, (_, index) => {
     const place = encounterPreviewStyle(index, ENCOUNTER_PREVIEW_COUNT);
     const diameter = share(place.width);
     const left = place.right === undefined ? share(place.left) : size - share(place.right) - diameter;
-    return `<circle cx='${x + left + diameter / 2}' cy='${y + share(place.top) + diameter / 2}' r='${diameter / 2}'/>`;
+    return circle(x + left + diameter / 2, y + share(place.top) + diameter / 2, diameter);
   }).join('');
 }
 
@@ -73,7 +76,7 @@ function nameBar(name: CardLayout['name'], cardWidth: number): string {
   if (!name) return '';
   const width = cardWidth * NAME_BAR_WIDTH;
   const height = name.fontSize * NAME_BAR_HEIGHT;
-  return `<rect x='${(cardWidth - width) / 2}' y='${name.y + (name.height - height) / 2}' width='${width}' height='${height}' rx='${height / 2}'/>`;
+  return rect((cardWidth - width) / 2, name.y + (name.height - height) / 2, width, height, height / 2);
 }
 
 /**

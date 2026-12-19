@@ -31,20 +31,20 @@ export function RevealImage({ src, alt, lazy, className, fallback, placeholder }
   const reveal = useImageReveal(src);
   if (reveal.status === 'failed' && fallback !== undefined) return <>{fallback}</>;
   const held = reveal.fresh && reveal.status !== 'failed';
+  const veil = { 'data-settled': reveal.status === 'shown' || undefined, 'aria-hidden': true };
 
   return (
     <>
       {held && placeholder !== undefined && (
-        <span className="atlas-image-placeholder-held" data-settled={reveal.status === 'shown' || undefined} aria-hidden="true">
+        <span className="atlas-image-placeholder-held" {...veil}>
           {placeholder}
         </span>
       )}
       {held && placeholder === undefined && (
         <span
           className="atlas-image-placeholder"
-          data-settled={reveal.status === 'shown' || undefined}
           style={reveal.placeholderStyle}
-          aria-hidden="true"
+          {...veil}
         />
       )}
       <img

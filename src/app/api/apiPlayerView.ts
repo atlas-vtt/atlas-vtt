@@ -6,6 +6,10 @@ import { takesExtension } from '../utils/assetFormats';
 import { sha256 } from '../utils/hashing';
 import { safeFileName } from '../services/musicBundle/musicBundleFormat';
 import { stillRunning, type Running } from './apiRunning';
+import { apiError } from './apiError';
+import { isArrayBuffer } from '../utils/guards';
+
+const SHOW_IMAGE = 'playerView.showImage';
 
 /**
  * Where a picture a plugin shows to players is kept while it is shown: one file in Atlas's assets folder. It is named
@@ -14,9 +18,6 @@ import { stillRunning, type Running } from './apiRunning';
  */
 export const HANDOUT_FOLDER = `${GLOBAL_ASSETS_DIR}/handouts`;
 
-/** By its tag, not `instanceof`: a buffer made in another window (a popout's) is one all the same. */
-const isArrayBuffer = (value: unknown): value is ArrayBuffer => Object.prototype.toString.call(value) === '[object ArrayBuffer]';
-
 /** The formats a handout is taken in: those the player view shows as they are. */
 const HANDOUT_FORMATS = new Set(['png', 'webp']);
 
@@ -24,7 +25,7 @@ const HANDOUT_FORMATS = new Set(['png', 'webp']);
 function handoutFormat(bytes: ArrayBuffer): string {
   const format = headerOf(new DataView(bytes))?.format;
   if (format === undefined || !HANDOUT_FORMATS.has(format) || !takesExtension('shown-image', format)) {
-    throw new Error('Atlas playerView.showImage: the image is no PNG or WebP.');
+    throw apiError(SHOW_IMAGE, 'the image is no PNG or WebP.');
   }
   return format;
 }
@@ -48,10 +49,10 @@ async function folderOf(app: App, path: string): Promise<void> {
  * has said so, the file just written goes again and the one before stays as it was.
  */
 export async function showPlayerImage(app: App, running: Running, image: unknown, name: unknown): Promise<boolean> {
-  if (!isArrayBuffer(image)) throw new Error('Atlas playerView.showImage: the image is no ArrayBuffer.');
+  if (!isArrayBuffer(image)) throw apiError(SHOW_IMAGE, 'the image is no ArrayBuffer.');
   const format = handoutFormat(image);
   const display = ImageDisplayService.getInstance();
-  if (!display) throw new Error('Atlas playerView.showImage: Atlas shows no images now.');
+  if (!display) throw apiError(SHOW_IMAGE, 'Atlas shows no images now.');
   const path = normalizePath(`${HANDOUT_FOLDER}/${handoutName(typeof name === 'string' ? name : '', await sha256(image), format)}`);
   await stillRunning(running, folderOf(app, HANDOUT_FOLDER));
   const held = app.vault.getFileByPath(path);

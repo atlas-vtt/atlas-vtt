@@ -71,8 +71,9 @@ export function useImageReveal(src: string): ImageReveal {
   // Loaded is not yet paintable: shown once decoded, so the image fades in from its first frame, never over a placeholder
   // that has already gone. A decode that fails shows what loaded all the same.
   const decoded = useCallback((image: HTMLImageElement): void => {
-    if (typeof image.decode !== 'function') return settle('shown');
-    image.decode().then(() => settle('shown'), () => settle('shown'));
+    const shown = (): void => settle('shown');
+    if (typeof image.decode !== 'function') return shown();
+    image.decode().then(shown, shown);
   }, [settle]);
   // An image the browser already holds is complete before its load event could be heard.
   const ref = useCallback((image: HTMLImageElement | null): void => {

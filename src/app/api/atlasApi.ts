@@ -33,7 +33,11 @@ export interface AtlasHosts {
   readonly openStartPage: OpenStartPage;
 }
 
-const NO_HOSTS: AtlasHosts = { openAssetManager: () => undefined, openStartPage: () => Promise.resolve(null) };
+const resolvedNull = (): Promise<null> => Promise.resolve(null);
+const resolved = (): Promise<void> => Promise.resolve();
+const { freeze } = Object;
+
+const NO_HOSTS: AtlasHosts = { openAssetManager: () => undefined, openStartPage: resolvedNull };
 
 const unloaded = (): Promise<never> => Promise.reject(new AtlasUnloaded());
 
@@ -43,11 +47,11 @@ function readOverlay(value: unknown): TokenOverlay | null {
   const image: unknown = Reflect.get(value, 'image');
   const span: unknown = Reflect.get(value, 'span');
   if (typeof image !== 'string' || image === '' || typeof span !== 'number' || !Number.isFinite(span) || span <= 0) return null;
-  return Object.freeze({ image, span });
+  return freeze({ image, span });
 }
 
 function templateSummaries(app: App): readonly TemplateSummary[] {
-  return Object.freeze(TemplateLibrary.forApp(app).list().map((entry) => Object.freeze({ id: entry.template.id, name: entry.name, builtIn: entry.builtIn })));
+  return freeze(TemplateLibrary.forApp(app).list().map((entry) => freeze({ id: entry.template.id, name: entry.name, builtIn: entry.builtIn })));
 }
 
 /** `call` with the app while Atlas runs; what `gone` answers once it unloaded. */
@@ -77,13 +81,13 @@ function awaitingWhileRunning<A extends unknown[], R>(app: ApiApp, gone: () => P
 /** The API object: frozen; what other plugins add goes when Atlas unloads (`registerAtlasApi`). */
 export function createAtlasApi(app: App, running: ApiApp, atlasVersion: string, hosts: AtlasHosts = NO_HOSTS): AtlasApi {
   const tokenAccess = createTokenAccess(app);
-  return Object.freeze({
+  return freeze({
     apiVersion: API_VERSION,
     atlasVersion,
-    appearance: Object.freeze({
+    appearance: freeze({
       addSetting: (mount: SettingMount): Remove => (typeof mount === 'function' ? appearanceSettings.add(mount) : nothing),
     }),
-    tokens: Object.freeze({
+    tokens: freeze({
       addOverlay: (overlay: TokenOverlay): Remove => {
         const read = readOverlay(overlay);
         return read ? tokenOverlays.add(read) : nothing;
@@ -93,40 +97,40 @@ export function createAtlasApi(app: App, running: ApiApp, atlasVersion: string, 
       onChange: tokenAccess.onChange,
       place: tokenAccess.place,
     }),
-    statblocks: Object.freeze({
+    statblocks: freeze({
       templates: whileRunning(running, (): readonly TemplateSummary[] => [], templateSummaries),
       sheet: whileRunning(running, () => INERT_SHEET, showStatblockSheet),
     }),
-    gameSystems: Object.freeze({
+    gameSystems: freeze({
       list: whileRunning(running, (): readonly GameSystemSummary[] => [], gameSystemSummaries),
     }),
-    collections: Object.freeze({
+    collections: freeze({
       list: whileRunning(running, (): readonly CollectionSummary[] => [], collectionSummaries),
       defaultId: whileRunning(running, () => null, defaultCollectionId),
-      createWithDialog: awaitingWhileRunning(running, () => Promise.resolve(null), createCollectionWithDialog),
+      createWithDialog: awaitingWhileRunning(running, resolvedNull, createCollectionWithDialog),
     }),
-    libraryTokens: Object.freeze({
+    libraryTokens: freeze({
       list: awaitingWhileRunning(running, unloaded, listTokens),
       create: awaitingWhileRunning(running, unloaded, createToken),
       update: awaitingWhileRunning(running, unloaded, updateToken),
-      remove: awaitingWhileRunning(running, () => Promise.resolve(), removeTokens),
+      remove: awaitingWhileRunning(running, resolved, removeTokens),
       ring: tokenRing,
     }),
-    books: Object.freeze({
+    books: freeze({
       setProvider: whileRunning(running, (): Remove => nothing, (app, provider: BookProvider) => setBookProvider(app, runningOf(running), provider)),
       upsert: awaitingWhileRunning(running, unloaded, upsertBook),
-      remove: awaitingWhileRunning(running, () => Promise.resolve(), removeBook),
+      remove: awaitingWhileRunning(running, resolved, removeBook),
       list: awaitingWhileRunning(running, (): Promise<readonly BookSummary[]> => Promise.resolve([]), bookSummaries),
     }),
-    assetManager: Object.freeze({
+    assetManager: freeze({
       open: whileRunning(running, () => undefined, (_app, tab?: AssetManagerTabId) => openAssetManagerOn(hosts.openAssetManager, tab)),
       close: whileRunning(running, () => undefined, closeAssetManagers),
     }),
-    playerView: Object.freeze({
+    playerView: freeze({
       showImage: awaitingWhileRunning(running, unloaded, (app, isRunning, image: ArrayBuffer, name: string) => showPlayerImage(app, isRunning, image, name)),
     }),
-    views: Object.freeze({
-      overlayHost: awaitingWhileRunning(running, () => Promise.resolve(null), (app, isRunning) => overlayHost(app, hosts.openStartPage, isRunning)),
+    views: freeze({
+      overlayHost: awaitingWhileRunning(running, resolvedNull, (app, isRunning) => overlayHost(app, hosts.openStartPage, isRunning)),
     }),
   });
 }
