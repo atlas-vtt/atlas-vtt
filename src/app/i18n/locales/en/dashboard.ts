@@ -28,4 +28,9 @@ export const dashboard = {
   'dashboard.failed': 'Dashboard loading failed. Please check console for errors.',
   'dashboard.openFailed': 'Error opening scene',
   'dashboard.addMapFirst': 'Add a map image first, then create a scene from it.',
+  'dashboard.linkKind': 'Link a note or a book',
+  'dashboard.notes': 'Notes',
+  'dashboard.books': 'Books',
+  'dashboard.bookNeedsReader': 'Turn on your book reader to read this book here.',
+  'dashboard.bookNotInLibrary': 'This PDF is not among your books.',
 } as const satisfies Record<string, Message>;

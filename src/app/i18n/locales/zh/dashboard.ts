@@ -28,4 +28,9 @@ export const dashboard: Translation = {
   'dashboard.closeScreen': '关闭 DM 屏',
   'dashboard.begin': '开始',
   'dashboard.resume': '继续',
+  'dashboard.linkKind': '关联笔记或书籍',
+  'dashboard.notes': '笔记',
+  'dashboard.books': '书籍',
+  'dashboard.bookNeedsReader': '打开你的书籍阅读器，即可在此阅读这本书。',
+  'dashboard.bookNotInLibrary': '这个 PDF 不在你的书籍中。',
 };

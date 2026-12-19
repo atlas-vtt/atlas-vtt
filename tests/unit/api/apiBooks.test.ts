@@ -72,6 +72,25 @@ describe('what a provider says of its books', () => {
     expect(bookProvider.get()?.pending?.()).toEqual(adds);
   });
 
+  it('offers showing a book in Atlas\'s host only for a provider that shows books, with its remover, and keeps their failures its own', async () => {
+    const { api } = await setup();
+    api.books.setProvider(provider());
+    expect(bookProvider.get()?.show).toBeUndefined();
+    const removed = vi.fn();
+    const show = vi.fn(() => removed);
+    api.books.setProvider(provider({ show }));
+    const host = document.createElement('div');
+    const remove = bookProvider.get()?.show?.('a1', host);
+    expect(show).toHaveBeenCalledWith('a1', host);
+    remove?.();
+    expect(removed).toHaveBeenCalledTimes(1);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    api.books.setProvider(provider({ show: () => () => { throw new Error('provider bug'); } }));
+    expect(() => bookProvider.get()?.show?.('a1', host)()).not.toThrow();
+    api.books.setProvider(provider({ show: () => { throw new Error('provider bug'); } }));
+    expect(() => bookProvider.get()?.show?.('a1', host)()).not.toThrow();
+  });
+
   it('passes on the shape of a cover being added once the provider gives it, and none for what is no shape', async () => {
     const { api } = await setup();
     const add = (aspect: unknown): unknown => ({ key: 'k1', name: 'Field Guide', collectionId: 'Bestiary', progress: 0.6, bookId: 'b1', aspect });

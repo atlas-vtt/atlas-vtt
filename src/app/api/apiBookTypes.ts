@@ -79,6 +79,12 @@ export interface BookProvider {
   subscribe(listener: () => void): Remove;
   /** The books being added now, in the order they are added: the first is under way, the others wait their turn. */
   pending?(): readonly PendingBook[];
+  /**
+   * Shows the book for reading inside `host`, a box of Atlas's that the provider fills, and returns what takes it
+   * away again. Atlas calls it each time the place comes on screen and calls the remover as it leaves. While the book
+   * holds the keys, those pressed in `host` reach its elements and go no further.
+   */
+  show?(bookId: string, host: HTMLElement): Remove;
   /** Rows of its own for the book's menu, after Atlas's Open. */
   menu?(bookId: string): readonly BookMenuItem[];
   /** The user forgot the book in the asset manager (after confirming); Atlas has removed it from the library. */

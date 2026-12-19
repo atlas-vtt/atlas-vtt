@@ -28,4 +28,9 @@ export const dashboard: Translation = {
   'dashboard.failed': 'Le chargement du tableau de bord a échoué. Consultez la console pour voir les erreurs.',
   'dashboard.openFailed': 'Erreur à l\'ouverture de la scène',
   'dashboard.addMapFirst': 'Ajoutez d\'abord une image de carte, puis créez une scène à partir d\'elle.',
+  'dashboard.linkKind': 'Lier une note ou un livre',
+  'dashboard.notes': 'Notes',
+  'dashboard.books': 'Livres',
+  'dashboard.bookNeedsReader': 'Activez votre lecteur de livres pour lire ce livre ici.',
+  'dashboard.bookNotInLibrary': 'Ce PDF ne fait pas partie de vos livres.',
 };
