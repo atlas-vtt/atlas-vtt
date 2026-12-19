@@ -47,7 +47,7 @@ export interface PanelHandle {
   hold(): () => void;
   /** Keeps the panel's floating box in `shape`, or in none: the box takes it and gives back the one it had before as it goes. */
   setShape(shape: PanelShape | null): void;
-  /** Widens the floating panel `by` pixels around its middle, as the user's resize does, where the view has the room; whether it had. */
+  /** Widens the floating panel `by` pixels around its middle, or to the right from its left edge staying put (`start`), where the view has the room; a negative `by` narrows it. Whether it had the room. */
   widen(by: number, from?: WidenFrom): boolean;
   /** Whether the floating panel could be widened `by` pixels, the view having the room. */
   canWiden(by: number, from?: WidenFrom): boolean;
