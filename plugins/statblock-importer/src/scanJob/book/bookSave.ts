@@ -9,8 +9,10 @@ import type { BookTemplate } from '../../extract/extractionState';
 import { fileKey, type BookDraft, type Crop, type FileOf, type LibraryToken, type PendingToken, type SavedRecord, type WrittenFile } from './bookDraft';
 import { foundPending, knownIds } from './pendingTokens';
 import { ART_FOLDER, cropKey, PICTURE_EXTENSION, planBook, TOKEN_FOLDER, type PlanNames, type PlannedChosenToken, type PlannedPicture, type PlannedToken, type PlannedVaultImage } from './bookPlan';
-import { artDrawer, ensureToken, linkChosenToken, type LibraryNow, type TokenRecord } from './libraryTokens';
+import { artDrawer, classifyPlannedToken, isChosenUnchanged, linkChosenToken, type LibraryNow, type TokenRecord } from './libraryTokens';
 import { ensureNote, UNMADE, type WantedImage } from './noteSave';
+import { TOKEN_PICTURE_SIDE } from './pictures';
+import { runTokenWork, type ActiveTokenWork } from './saveTokens';
 import { BUILD_EXTRACTS } from '../../plugin/extracts';
 
 /**
@@ -31,8 +33,8 @@ export interface BookSaveInput {
   readonly book: BookTemplate | null;
   /** The templates the notes of the book's other kinds name, by the template each was read into. */
   readonly kinds: KindTemplates;
-  /** The square of a page as a PNG. */
-  readonly picture: (crop: Crop) => Promise<ArrayBuffer>;
+  /** The square of a page as a PNG; `side` caps the rendered square in pixels for Atlas tokens. */
+  readonly picture: (crop: Crop, side?: number) => Promise<ArrayBuffer>;
   /** A picture of the vault, by its path, as Atlas's library takes it. */
   readonly vaultPicture: (path: string) => Promise<ArrayBuffer>;
   readonly names: PlanNames;
@@ -41,12 +43,18 @@ export interface BookSaveInput {
   readonly tokens: TokenLibrary | null;
   /** The library's tokens as they are now, where the save looked: a token the user deleted in Atlas is made again. */
   readonly libraryNow?: LibraryNow | null;
+  /** Token ids already listed per collection while looking up `libraryNow`, reused by `knownIds` without a second `list`. */
+  readonly knownByCollection?: ReadonlyMap<string, readonly string[]> | undefined;
   /** The book's name as Atlas's library shows it, which the tokens the save makes are tagged with; `null` for none. */
   readonly tag?: string | null;
   /** Hears what is made as it is, so a save cut off goes on from there. */
   readonly record?: (record: SavedRecord) => void;
   /** Resolves once a token about to be asked of Atlas is written down as pending (`pendingTokens`). */
   readonly pending?: (pending: { readonly collectionId: string; readonly known: readonly string[]; readonly token: PendingToken }) => Promise<void>;
+  /** Resolves once a batch of tokens about to be asked of Atlas is written down as pending in one Draft write. */
+  readonly pendingBatch?: ((pending: { readonly collectionId: string; readonly known: readonly string[]; readonly tokens: readonly PendingToken[] }) => Promise<void>) | undefined;
+  /** Opens helper PDF workers while a batch of token pictures renders across `pagesNeeded` distinct pages. */
+  readonly withPictureHelpers?: (<T>(pagesNeeded: number, use: () => Promise<T>) => Promise<T>) | undefined;
 }
 
 export interface BookSaveResult extends SavedRecord {
@@ -57,6 +65,8 @@ export interface BookSaveResult extends SavedRecord {
   readonly conflicts: readonly string[];
   /** Notes whose picture the user changed since, which the draft asks another of: they kept theirs. */
   readonly keptPictures: readonly string[];
+  /** Tokens already imported and unchanged in this save, skipped without redrawing or calling Atlas. */
+  readonly unchangedTokens: number;
 }
 
 export function messageOf(error: unknown): string {
@@ -99,12 +109,21 @@ export async function saveBook(input: BookSaveInput): Promise<BookSaveResult> {
   const patched: string[] = [];
   const conflicts: string[] = [];
   const keptPictures: string[] = [];
+  let unchangedTokens = 0;
   const tell = (): void => input.record?.({ saved: [...saved.values()], library: [...library.values()] });
   const keep = (file: WrittenFile): void => {
     saved.set(fileKey(file.of), file);
     tell();
   };
   const known = new Map<string, Promise<readonly string[]>>();
+  const knownFor = (collectionId: string): Promise<readonly string[]> => {
+    const cached = known.get(collectionId);
+    if (cached) return cached;
+    const prelisted = draft.pending?.collectionId === collectionId ? undefined : input.knownByCollection?.get(collectionId);
+    const ids = prelisted ? Promise.resolve(prelisted) : knownIds(tokens!, draft, collectionId);
+    known.set(collectionId, ids);
+    return ids;
+  };
   const tokenRecord: TokenRecord = {
     keep: (token) => {
       library.set(fileKey(token.of), token);
@@ -116,12 +135,16 @@ export async function saveBook(input: BookSaveInput): Promise<BookSaveResult> {
     },
     pending: async (token, collectionId) => {
       if (!tokens || !input.pending) return;
-      const ids = known.get(collectionId) ?? knownIds(tokens, draft, collectionId);
-      known.set(collectionId, ids);
-      await input.pending({ collectionId, known: await ids, token });
+      await input.pending({ collectionId, known: await knownFor(collectionId), token });
     },
   };
-  if (tokens) for (const token of await foundPending(tokens, draft)) tokenRecord.keep(token);
+  const recovered = new Set<string>();
+  if (tokens) {
+    for (const token of await foundPending(tokens, draft)) {
+      recovered.add(token.tokenId);
+      tokenRecord.keep(token);
+    }
+  }
   const plan = planBook(draft, {
     notes: vault.fileNames(draft.folder, 'md'),
     art: vault.fileNames(pathIn(draft.folder, ART_FOLDER), PICTURE_EXTENSION),
@@ -149,10 +172,43 @@ export async function saveBook(input: BookSaveInput): Promise<BookSaveResult> {
   if (plan.notes.some((note) => note.art?.place === 'file')) await ensureFolder(vault, pathIn(draft.folder, ART_FOLDER));
   if (plan.tokens.some((token) => token.place === 'file')) await ensureFolder(vault, pathIn(draft.folder, TOKEN_FOLDER));
 
-  const total = pictures.length + planned.length + chosen.length + plan.notes.length;
+  // What a note names as its art: the picture's path, the file Atlas keeps the token's picture in, or the vault's picture.
+  const images = new Map<string, string>(inVault.map((image) => [fileKey(image.of), image.path]));
+  const workTokens: ActiveTokenWork[] = [];
+  const workChosen: PlannedChosenToken[] = [];
+  if (tokens) {
+    let marked = false;
+    for (const token of planned) {
+      const before = library.get(fileKey(token.of));
+      const now = before && recovered.has(before.tokenId) ? null : input.libraryNow ?? null;
+      const classified = classifyPlannedToken(tokens, token, before, now, input.tag ?? null);
+      if (classified.kind === 'unchanged') {
+        images.set(fileKey(token.of), classified.token.imagePath);
+        unchangedTokens++;
+      } else if (classified.kind === 'mark-tagged') {
+        library.set(fileKey(token.of), classified.token);
+        images.set(fileKey(token.of), classified.token.imagePath);
+        marked = true;
+        unchangedTokens++;
+      } else workTokens.push(classified);
+    }
+    if (marked) tell();
+    for (const token of chosen) {
+      const before = library.get(fileKey(token.of));
+      if (isChosenUnchanged(token, before)) { images.set(fileKey(token.of), before!.imagePath); unchangedTokens++; }
+      else workChosen.push(token);
+    }
+  }
+
+  const total = pictures.length + workTokens.length + workChosen.length + plan.notes.length;
   let done = 0;
   const turn = pacer(input.options);
   const stopped = (): boolean => input.options.signal?.aborted ?? false;
+  if (total > 0 && !stopped()) input.options.onProgress?.(0, total);
+  const advance = async (): Promise<void> => {
+    input.options.onProgress?.(++done, total);
+    await turn();
+  };
   const step = async (label: string, work: () => Promise<void>): Promise<void> => {
     if (stopped()) return;
     try {
@@ -160,30 +216,30 @@ export async function saveBook(input: BookSaveInput): Promise<BookSaveResult> {
     } catch (error: unknown) {
       failed.push({ path: label, reason: messageOf(error) });
     }
-    input.options.onProgress?.(++done, total);
-    await turn();
+    await advance();
   };
 
-  // What a note names as its art: the picture's path, the file Atlas keeps the token's picture in, or the vault's picture.
-  const images = new Map<string, string>(inVault.map((image) => [fileKey(image.of), image.path]));
-  const artPicture = artDrawer(input.picture, input.vaultPicture);
   for (const picture of pictures) {
     await step(picture.path, async () => {
-      const file = await ensurePicture(input, picture, saved.get(fileKey(picture.of)));
+      const before = saved.get(fileKey(picture.of));
+      const file = await ensurePicture(input, picture, before);
+      if (file === before && picture.of.kind === 'token') unchangedTokens++;
       if (file !== EDITED) keep(file);
       images.set(fileKey(picture.of), picture.path);
     });
   }
   if (tokens) {
-    for (const token of planned) {
-      await step(token.name, async () => {
-        const before = library.get(fileKey(token.of));
-        // A token the user chose is theirs: new art makes a token of its own instead of drawing over it.
-        const made = await ensureToken(tokens, token, before?.chosen ? undefined : before, artPicture, tokenRecord, input.libraryNow ?? null, input.tag ?? null);
-        images.set(fileKey(token.of), made.imagePath);
-      });
-    }
-    for (const token of chosen) {
+    const artPicture = artDrawer((crop) => input.picture(crop, TOKEN_PICTURE_SIDE), input.vaultPicture);
+    await runTokenWork({
+      tokens, work: workTokens, artPicture, library, tell,
+      pending: (token, collectionId) => tokenRecord.pending(token, collectionId),
+      pendingBatch: input.pendingBatch ? async (batch, collectionId) => input.pendingBatch!({ collectionId, known: await knownFor(collectionId), tokens: batch }) : undefined,
+      withPictureHelpers: input.withPictureHelpers, tag: input.tag ?? null, stopped,
+      onDone: (made) => images.set(fileKey(made.of), made.imagePath),
+      onFailed: (name, error) => failed.push({ path: name, reason: messageOf(error) }),
+      onStep: advance,
+    });
+    for (const token of workChosen) {
       await step(token.name, async () => {
         const made = await linkChosenToken(tokens, token, library.get(fileKey(token.of)), tokenRecord);
         images.set(fileKey(token.of), made.imagePath);
@@ -208,7 +264,7 @@ export async function saveBook(input: BookSaveInput): Promise<BookSaveResult> {
       });
     }
   }
-  const result = (): BookSaveResult => ({ saved: [...saved.values()], library: [...library.values()], failed, patched, conflicts, keptPictures });
+  const result = (): BookSaveResult => ({ saved: [...saved.values()], library: [...library.values()], failed, patched, conflicts, keptPictures, unchangedTokens });
   // What is no longer asked for goes only once everything asked for is there: a note that failed may still name a picture the plan lets go.
   if (stopped() || failed.length > 0) return result();
   for (const file of plan.stale) {

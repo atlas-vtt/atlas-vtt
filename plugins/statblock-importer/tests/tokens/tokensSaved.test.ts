@@ -57,6 +57,35 @@ describe('the token panel after an import', () => {
     panel.click([...side?.querySelectorAll('button') ?? []].find((each) => each.textContent === t('tokens.saved.done')));
     await panel.settle();
     expect([rig.job.tokens?.store.getState().step, panel.host.querySelector('.asi-token-side .asi-token-list') !== null, panel.host.querySelector('.asi-token-side .asi-book-bar__import') !== null]).toEqual(['book', true, true]);
+
+    // Importing again with nothing changed skips the progress card and tells the end notice directly.
+    const sawProgress: boolean[] = [];
+    const unsub = work.store.subscribe((state) => { if (state.saving.kind === 'saving') sawProgress.push(true); });
+    panel.click(panel.host.querySelector('.asi-book-bar__import button'));
+    await vi.waitFor(() => expect(work.store.getState().step).toBe('saved'));
+    unsub();
+    await panel.settle();
+    expect([sawProgress, texts(panel.host.querySelector('.asi-tokens-saved'), 'h2, p'), texts(panel.host, '[role="status"].asi-visually-hidden')]).toEqual([
+      [], [t('book.saved.nothing')], [t('book.saved.nothing')],
+    ]);
+
+    // Adding two new tokens reports both the newly imported tokens and the 14 unchanged tokens under the title.
+    panel.click([...panel.host.querySelectorAll('.asi-token-side button')].find((each) => each.textContent === t('tokens.saved.done')));
+    await panel.settle();
+    act(() => {
+      work.book.edit({ type: 'addToken', crop: { page: 0, rect: [110, 10, 190, 90] }, name: 'New 1' });
+      work.book.edit({ type: 'addToken', crop: { page: 1, rect: [110, 10, 190, 90] }, name: 'New 2' });
+    });
+    await panel.settle();
+    panel.click(panel.host.querySelector('.asi-book-bar__import button'));
+    await vi.waitFor(() => expect(rig.library.made).toHaveLength(16));
+    await panel.settle();
+    expect(texts(panel.host.querySelector('.asi-tokens-saved'), 'h2, p')).toEqual([
+      t('book.saved.tokensTitle', { count: 2 }),
+      t('book.saved.collection', { count: 2, collection: 'Monsters' }),
+      t('book.saved.unchanged', { count: 14 }),
+    ]);
+
     panel.unmount();
     await rig.sessions.dispose();
   });

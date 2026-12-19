@@ -42,6 +42,8 @@ interface SessionParts {
   readonly searchIndexFiles?: SearchIndexStore | null;
   /** The book was read or drafted before: its work is made at once. */
   readonly extracted: boolean;
+  /** Flushes any deferred catalogue write once the session's files finish writing on close. */
+  readonly onClosed?: () => Promise<void>;
 }
 
 /** A session that extracts statblocks. */
@@ -212,7 +214,7 @@ export class BookSession {
     this.listeners.clear();
     this.tokenPictures.dispose();
     this.searchIndex.dispose();
-    const written = Promise.all([this.attached?.work.dispose(), this.reader.close()]).then(() => undefined);
+    const written = Promise.all([this.attached?.work.dispose(), this.reader.close()]).then(() => this.deps.onClosed?.());
     this.document.close();
     return written;
   }

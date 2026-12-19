@@ -7,7 +7,7 @@ import { folderPath } from '../noteNames';
 import { plainDoubt } from '../doubtKind';
 import { seenPdf, type DraftPdf } from '../../book/pdfRecord';
 import { withArt, type BookDraft, type Crop, type DraftArt, type DraftStatblock, type PendingToken, type SavedRecord, type SaveScope } from './bookDraft';
-import { withoutPending, withPending } from './pendingTokens';
+import { withoutPending, withPending, withPendingBatch } from './pendingTokens';
 import type { Matches } from './existingMatches';
 import { sameValue } from './fieldChanges';
 import { linkExisting } from './linkExisting';
@@ -54,8 +54,8 @@ export type DraftAction =
   | { readonly type: 'chooseScope'; readonly scope: SaveScope }
   /** What a save has written and put into Atlas's library so far. */
   | ({ readonly type: 'recordSaved' } & SavedRecord)
-  /** A save is about to ask Atlas for `token` in `collectionId`, whose token ids were `known` before (`pendingTokens`). */
-  | { readonly type: 'tokenPending'; readonly collectionId: string; readonly known: readonly string[]; readonly token: PendingToken }
+  /** A save is about to ask Atlas for `token` (or `tokens`) in `collectionId`, whose token ids were `known` before (`pendingTokens`). */
+  | { readonly type: 'tokenPending'; readonly collectionId: string; readonly known: readonly string[]; readonly token?: PendingToken; readonly tokens?: readonly PendingToken[] }
   /** A save wrote everything it was asked for: the book is saved as `from`, the draft the save was made from. */
   | { readonly type: 'savedAll'; readonly from: BookDraft }
   /** An Import was taken back: the draft records again what it recorded before it, and counts as saved as it did then. */
@@ -181,7 +181,9 @@ export function draftReducer(draft: BookDraft, action: DraftAction): BookDraft {
     case 'recordSaved':
       return withoutPending({ ...draft, saved: action.saved, library: action.library });
     case 'tokenPending':
-      return withPending(draft, action.collectionId, action.known, action.token);
+      return action.tokens
+        ? withPendingBatch(draft, action.collectionId, action.known, action.tokens)
+        : action.token ? withPending(draft, action.collectionId, action.known, action.token) : draft;
     case 'recordUndone':
       return { ...draft, saved: action.saved, library: action.library, savedContent: action.savedContent };
     case 'savedAll': {

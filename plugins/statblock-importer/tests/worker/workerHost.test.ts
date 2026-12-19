@@ -94,4 +94,32 @@ describe('the worker host', () => {
     await open(target, bytes);
     expect((await target.handle({ method: 'reader-page', page: 1 })).result).toMatchObject({ lines: expect.arrayContaining([expect.anything()]) });
   });
+
+  it('renders and encodes a batch of token pictures on one page as transferable buffers', async () => {
+    const { bytes } = await makeBook();
+    const seen: { width: number; height: number; imageWidth: number; imageHeight: number; x: number; y: number }[] = [];
+    const target = new WorkerHost({
+      loadRuntime: loadMupdf,
+      sha256: (data) => Promise.resolve(createHash('sha256').update(data).digest('hex')),
+      encodePicture: (image, spec) => {
+        seen.push({ width: spec.width, height: spec.height, imageWidth: image.width, imageHeight: image.height, x: spec.x, y: spec.y });
+        return Promise.resolve(new Uint8Array([spec.width & 0xff, spec.x]).buffer);
+      },
+    });
+    expect((await open(target, bytes)).kind).toBe('opened');
+    const reply = await target.handle({
+      method: 'render-pictures',
+      page: 1,
+      pictures: [
+        { width: 500, height: 500, rect: [0, 0, 100, 100], scale: 5, x: 0, y: 0 },
+        { width: 500, height: 500, rect: [0, 0, 80, 90], scale: 5, x: 20, y: 10 },
+      ],
+    });
+    expect(seen).toEqual([
+      { width: 500, height: 500, imageWidth: 500, imageHeight: 500, x: 0, y: 0 },
+      { width: 500, height: 500, imageWidth: 400, imageHeight: 450, x: 20, y: 10 },
+    ]);
+    expect(reply.result).toHaveLength(2);
+    expect(reply.transfer).toEqual(reply.result);
+  });
 });

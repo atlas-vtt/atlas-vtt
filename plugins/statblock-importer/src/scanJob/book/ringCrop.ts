@@ -17,6 +17,13 @@ export function ringCrop(rect: Rect, ring: TokenRing): Rect {
   return [left, top, left + side, top + side];
 }
 
+/** Fingerprint of the ring opening applied when drawing a token crop; `'none'` without a ring. */
+export function ringKey(ring: TokenRing | null): string {
+  if (!ring) return 'none';
+  const { x, y, radius } = ring.opening;
+  return `${x.toFixed(4)},${y.toFixed(4)},${radius.toFixed(4)}`;
+}
+
 /** `ring`'s outer edge around a framed square, in fractions of the square's side from its top-left corner. */
 export function ringAroundSquare(ring: TokenRing): PictureCircle {
   const perPicture = 1 / (2 * ring.opening.radius);

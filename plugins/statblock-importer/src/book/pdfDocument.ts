@@ -1,10 +1,10 @@
 import type { Rect } from '../geometry/rect';
 import type { ReaderPage } from '../read/readerTypes';
 import type { LayerLine } from '../scan/scanTypes';
-import { renderPicture, renderPng } from '../scanJob/book/pictures';
+import { pictureSpec, renderPicture, renderPng } from '../scanJob/book/pictures';
 import type { ReaderPages } from '../scanJob/reading/statblockReader';
 import { HeldPdf } from './heldPdf';
-import { openRenderers, workerScanPages } from './workerScanPages';
+import { openRenderers, renderHelpers, workerScanPages } from './workerScanPages';
 import type { ImageDraw, PdfDocInfo } from '../source/pdfTypes';
 import { BitmapCache } from '../worker/bitmapCache';
 import { openBytes } from '../worker/openBytes';
@@ -37,8 +37,10 @@ export interface PdfDocument {
   cachedPageImage(page: number, rect: Rect | null, scale: number): PageBitmap | null;
   /** A region of a page at `scale` pixels per point, drawn as the pages are but not kept: the caller closes its bitmap. */
   regionImage(page: number, rect: Rect, scale: number): Promise<PageBitmap>;
-  /** The square `rect` of a page as a PNG at the scan's resolution, transparent beyond the page; not kept. */
-  picture(page: number, rect: Rect): Promise<ArrayBuffer>;
+  /** The square `rect` of a page as a PNG at the scan's resolution (or `side` pixels for Atlas tokens), transparent beyond the page; not kept. */
+  picture(page: number, rect: Rect, side?: number): Promise<ArrayBuffer>;
+  /** Opens helper PDF workers while `use` renders a batch of token pictures across `pagesNeeded` distinct pages. */
+  withPictureHelpers?<T>(pagesNeeded: number, use: () => Promise<T>): Promise<T>;
   /** A whole page as a PNG `width` pixels wide; not kept. */
   pagePicture(page: number, width: number): Promise<ArrayBuffer>;
   /** The page's text layer, hidden text included, as lines of words in page points. */
@@ -119,6 +121,8 @@ class WorkerPdfDocument implements PdfDocument {
   /** Pages whose text layer was requested in the current commit, distinguishing visible renders from preloads. */
   private readonly visiblePages = new Set<number>();
   private clearingVisible = false;
+  /** Extra workers opened for a multi-page token import; `picture(..., side)` stripes pages across them. */
+  private pictureWorkers: readonly PdfWorkerClient[] | null = null;
 
   constructor(client: PdfWorkerClient, readonly info: PdfDocInfo, private readonly source: PdfSource) {
     const { workers, file, missingFile, sampleText, lost } = source;
@@ -157,8 +161,32 @@ class WorkerPdfDocument implements PdfDocument {
     return this.draw(page, rect, scale);
   }
 
-  picture(page: number, rect: Rect): Promise<ArrayBuffer> {
-    return renderPicture(this.draw, { page, rect }, this.pageSize(page));
+  async picture(page: number, rect: Rect, side?: number): Promise<ArrayBuffer> {
+    if (side === undefined || typeof OffscreenCanvas === 'undefined') {
+      return renderPicture(this.draw, { page, rect }, this.pageSize(page), side);
+    }
+    const spec = pictureSpec({ page, rect }, this.pageSize(page), side);
+    const pool = this.pictureWorkers;
+    const worker = pool && pool.length > 0 ? pool[page % pool.length]! : null;
+    const call = (client: PdfWorkerClient): Promise<ArrayBuffer[]> => client.call({ method: 'render-pictures', page, pictures: [spec] }, { lane: 'render' });
+    const [bytes] = await (worker ? (worker === pool![0] ? this.held.answer(worker, call(worker)) : call(worker)) : this.ask(call));
+    if (!bytes) throw new Error('The PDF worker returned no picture.');
+    return bytes;
+  }
+
+  async withPictureHelpers<T>(pagesNeeded: number, use: () => Promise<T>): Promise<T> {
+    const helpers = pagesNeeded >= 4 ? Math.min(renderHelpers(), pagesNeeded - 1) : 0;
+    if (helpers === 0 || this.pictureWorkers !== null) return use();
+    const first = await this.held.opened();
+    const extra = await openRenderers(helpers, { file: this.source.file, known: () => this.known(), workers: this.source.workers });
+    if (extra.length === 0) return use();
+    this.pictureWorkers = [first, ...extra];
+    try {
+      return await use();
+    } finally {
+      this.pictureWorkers = null;
+      for (const client of extra) this.source.workers.release(client);
+    }
   }
 
   async pagePicture(page: number, width: number): Promise<ArrayBuffer> {

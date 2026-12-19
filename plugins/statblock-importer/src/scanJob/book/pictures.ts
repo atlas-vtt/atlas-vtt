@@ -1,5 +1,5 @@
 import type { Rect } from '../../geometry/rect';
-import type { PageBitmap } from '../../worker/protocol';
+import type { PageBitmap, PictureSpec } from '../../worker/protocol';
 import type { Crop } from './bookDraft';
 
 /**
@@ -11,6 +11,11 @@ import type { Crop } from './bookDraft';
 const SCAN_SCALE = 300 / 72;
 export const PICTURE_MIN_SIDE = 512;
 export const PICTURE_MAX_SIDE = 2048;
+/**
+ * Pixel side for Atlas library tokens: Atlas frames a token onto a 400 px canvas at `TOKEN_CROP_FRACTION = 0.8`,
+ * so `400 / 0.8 = 500` gives 1:1 pixel alignment at Atlas's maximum token resolution without oversampling.
+ */
+export const TOKEN_PICTURE_SIDE = 500;
 
 /** The picture formats Atlas's library takes as they are, by file extension. */
 const LIBRARY_FORMATS: ReadonlySet<string> = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif']);
@@ -62,17 +67,29 @@ export function pagePart(rect: Rect, page: { readonly width: number; readonly he
   return { region, x: Math.round((region[0] - rect[0]) * scale), y: Math.round((region[1] - rect[1]) * scale) };
 }
 
-/** The square `crop` of its page as a PNG at the scan's resolution; what of it lies beyond the page is transparent. */
-export async function renderPicture(draw: DrawRegion, crop: Crop, page: { readonly width: number; readonly height: number }): Promise<ArrayBuffer> {
+/** Worker render and PNG frame specification for `crop`, at `fixedSide` pixels when given else at `pictureScale`. */
+export function pictureSpec(crop: Crop, page: { readonly width: number; readonly height: number }, fixedSide?: number): PictureSpec {
   const side = crop.rect[2] - crop.rect[0];
-  const scale = pictureScale(side);
+  const scale = fixedSide !== undefined ? fixedSide / Math.max(1, side) : pictureScale(side);
   const part = pagePart(crop.rect, page, scale);
   if (!part) throw new Error('The square lies beyond its page.');
-  if (part.region.every((value, index) => value === crop.rect[index])) return renderPng(draw, crop.page, crop.rect, scale);
-  const pixels = Math.max(1, Math.ceil(side * scale));
-  const frame = { width: pixels, height: pixels, x: part.x, y: part.y };
-  const bitmap = await draw(crop.page, part.region, scale);
+  const pixels = fixedSide !== undefined ? Math.max(1, Math.round(fixedSide)) : Math.max(1, Math.ceil(side * scale));
+  if (part.region.every((value, index) => value === crop.rect[index])) {
+    const width = fixedSide !== undefined ? pixels : Math.max(1, Math.ceil((part.region[2] - part.region[0]) * scale));
+    const height = fixedSide !== undefined ? pixels : Math.max(1, Math.ceil((part.region[3] - part.region[1]) * scale));
+    return { rect: part.region, scale, width, height, x: 0, y: 0 };
+  }
+  return { rect: part.region, scale, width: pixels, height: pixels, x: part.x, y: part.y };
+}
+
+/** The square `crop` of its page as a PNG at the scan's resolution (or `fixedSide` pixels); what of it lies beyond the page is transparent. */
+export async function renderPicture(draw: DrawRegion, crop: Crop, page: { readonly width: number; readonly height: number }, fixedSide?: number): Promise<ArrayBuffer> {
+  const spec = pictureSpec(crop, page, fixedSide);
+  const bitmap = await draw(crop.page, spec.rect, spec.scale);
   try {
+    const frame = spec.x === 0 && spec.y === 0 && bitmap.width === spec.width && bitmap.height === spec.height
+      ? { width: bitmap.width, height: bitmap.height, x: 0, y: 0 }
+      : { width: spec.width, height: spec.height, x: spec.x, y: spec.y };
     return await (await pictureBlob(bitmap, frame)).arrayBuffer();
   } finally {
     bitmap.bitmap?.close();

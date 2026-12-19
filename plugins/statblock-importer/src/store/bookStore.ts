@@ -8,7 +8,7 @@ import { parseReaderRecord, readerFile } from '../read/readerRecord';
 import type { KeptTeaching } from '../teach/bookTeaching';
 import { parseTeaching, teachingFile } from '../teach/teachingParse';
 import type { ReaderRecord } from '../read/readerTypes';
-import { catalogueText, draftProgress, entryOfParts, parseCatalogue, parseOldCollections, readingProgress, type BookEntry } from './bookEntry';
+import { catalogueText, draftProgress, entryOfParts, parseCatalogue, parseOldCollections, readingProgress, sameProgress, type BookEntry } from './bookEntry';
 import { BookFiles, CoverFiles, readWhole, setAsideUnreadable, writeWhole, type BookAdapter, type Disk } from './bookFiles';
 import { KeyedQueue } from './keyedQueue';
 import { RecognitionFiles } from './recognitionFiles';
@@ -56,13 +56,12 @@ export class BookStore {
   private readonly disk: Disk;
   private entries: ReadonlyMap<string, BookEntry> = new Map();
   private loading: Promise<boolean> | null = null;
-  /** The entries are read: a change applies at once, so what is asked after it sees it. */
   private loaded = false;
-  private saving: Promise<void> | null = null;
+  private queued: Promise<void> | null = null;
+  private inFlight: Promise<void> | null = null;
+  private dirty = false;
   private savedAt = 0;
-  /** A write of a book's time waiting for its turn (`WORKED_WRITE_EVERY_MS`). */
   private later: number | null = null;
-  /** The importer unloaded: nothing is changed or written from then on. */
   private closed = false;
   private readonly listeners = new Set<() => void>();
 
@@ -76,11 +75,15 @@ export class BookStore {
       notices.unwritten?.(sha256);
     };
     const setAside = (pdf: DraftPdf, part: SetAsidePart): void => notices.setAside?.(pdf, part);
-    this.drafts = new BookFiles(disk, `${dir}/drafts`, { kind: 'draft', parse: parseDraft, hashOf: (draft) => draft.pdf.sha256, file: draftFile, setAside: (pdf) => setAside(pdf, 'draft'), unwritten }, (draft, worked) => this.change(draft.pdf.sha256, (entry) => ({
-      ...(entry ?? this.newEntry(draft.pdf, draft.collectionId)),
-      progress: draftProgress(draft),
-      workedAt: worked || !entry ? Date.now() : entry.workedAt,
-    })));
+    this.drafts = new BookFiles(disk, `${dir}/drafts`, { kind: 'draft', parse: parseDraft, hashOf: (draft) => draft.pdf.sha256, file: draftFile, setAside: (pdf) => setAside(pdf, 'draft'), unwritten }, (draft, worked) => {
+      const progress = draftProgress(draft);
+      const alreadyLoaded = this.loaded;
+      return this.change(draft.pdf.sha256, (entry) => (
+        entry && !worked && sameProgress(entry.progress, progress)
+          ? entry
+          : { ...(entry ?? this.newEntry(draft.pdf, draft.collectionId)), progress, workedAt: worked || !entry ? Date.now() : entry.workedAt }
+      ), (before) => (alreadyLoaded && before && sameProgress(before.progress, progress) ? 'soon' : 'now'));
+    });
     this.readings = new BookFiles(disk, `${dir}/readings`, { kind: 'reading', parse: parseKeptReading, hashOf: (reading) => reading.pdf.sha256, file: keptReadingFile }, (reading) => this.change(reading.pdf.sha256, (entry) => ({
       ...(entry ?? this.newEntry(reading.pdf, null)),
       progress: readingProgress(reading, entry?.progress ?? null),
@@ -92,14 +95,8 @@ export class BookStore {
     }));
     this.pdfs = new BookFiles(disk, `${dir}/pdfs`, { kind: 'PDF summary', parse: parseKnownPdf, hashOf: (known) => known.info.sha256 });
     this.teachings = new BookFiles<KeptTeaching>(disk, `${dir}/teaching`, {
-      kind: 'teaching',
-      parse: (text, sha256) => {
-        const read = parseTeaching(text);
-        return read && { sha256, ...read };
-      },
-      hashOf: (kept) => kept.sha256,
-      file: teachingFile,
-      beside: 'new',
+      kind: 'teaching', parse: (text, sha256) => { const read = parseTeaching(text); return read && { sha256, ...read }; },
+      hashOf: (kept) => kept.sha256, file: teachingFile, beside: 'new',
     });
     this.covers = new CoverFiles(disk, `${dir}/covers`);
     this.recognitions = new RecognitionFiles(disk, `${dir}/recognition`);
@@ -114,9 +111,7 @@ export class BookStore {
   /** Every book's entry, by its PDF's hash; empty until `load`. */
   readonly getSnapshot = (): ReadonlyMap<string, BookEntry> => this.entries;
 
-  entry(sha256: string): BookEntry | null {
-    return this.entries.get(sha256) ?? null;
-  }
+  entry(sha256: string): BookEntry | null { return this.entries.get(sha256) ?? null; }
 
   /**
    * Reads the entries once, checked against the folders, and says whether they could be read; later calls wait for the
@@ -144,14 +139,10 @@ export class BookStore {
   }
 
   /** The book is added to `collectionId`: a book with no entry yet gets one there, so it is in that collection from the first. */
-  enter(pdf: DraftPdf, collectionId: string): Promise<void> {
-    return this.change(pdf.sha256, (entry) => entry ?? this.newEntry(pdf, collectionId));
-  }
+  enter(pdf: DraftPdf, collectionId: string): Promise<void> { return this.change(pdf.sha256, (entry) => entry ?? this.newEntry(pdf, collectionId)); }
 
   /** The book was opened: one added and not opened since is new no more. */
-  opened(sha256: string): Promise<void> {
-    return this.change(sha256, (entry) => (entry?.openedAt === null ? { ...entry, openedAt: Date.now() } : entry));
-  }
+  opened(sha256: string): Promise<void> { return this.change(sha256, (entry) => (entry?.openedAt === null ? { ...entry, openedAt: Date.now() } : entry)); }
 
   /** The book was worked on now: opened, read or edited. Known at once; written within `WORKED_WRITE_EVERY_MS`. */
   worked(sha256: string): Promise<void> {
@@ -159,23 +150,33 @@ export class BookStore {
     return this.change(sha256, (entry) => entry && { ...entry, workedAt: at }, 'soon');
   }
 
+  /** Whether a deferred catalogue change or in-flight catalogue write still waits to reach disk. */
+  get hasPending(): boolean { return this.dirty || this.later !== null || this.inFlight !== null; }
+
+  /** Writes any deferred catalogue change now and resolves once every in-flight catalogue write finishes. */
+  async flush(): Promise<void> {
+    if (this.loading) await this.loading;
+    await Promise.resolve();
+    if (this.dirty || this.later !== null) await this.save();
+    else if (this.inFlight) await this.inFlight;
+  }
+
   /**
    * The importer unloads. What is written before `written` settles (a draft's last edit, a move under way) and a change
-   * asked for while the entries were being read still change them; then a book's time that waits is written, and
-   * nothing changes or is written after.
+   * asked for while the entries were being read still change them; then any deferred or in-flight catalogue write finishes,
+   * and nothing changes or is written after.
    */
   async close(written: Promise<unknown>): Promise<void> {
     await written;
     await this.loading;
-    const last = this.later === null ? this.saving ?? Promise.resolve() : this.save();
+    await Promise.resolve();
+    const last = this.dirty || this.later !== null ? this.save() : this.inFlight ?? Promise.resolve();
     this.closed = true;
     await last;
   }
 
   /** The book is in `collectionId` now. */
-  place(sha256: string, collectionId: string): Promise<void> {
-    return this.change(sha256, (entry) => (entry && entry.collectionId !== collectionId ? { ...entry, collectionId } : entry));
-  }
+  place(sha256: string, collectionId: string): Promise<void> { return this.change(sha256, (entry) => (entry && entry.collectionId !== collectionId ? { ...entry, collectionId } : entry)); }
 
   /** The user chose the game system the book is read for. */
   choose(pdf: DraftPdf, system: SystemChoice): Promise<void> {
@@ -199,16 +200,7 @@ export class BookStore {
 
   /** Removes every file of the book, then its entry: a crash between leaves a book the user forgets again, never one forgotten whose files come back. */
   async forget(sha256: string): Promise<void> {
-    await Promise.all([
-      this.drafts.remove(sha256),
-      this.readings.remove(sha256),
-      this.readers.remove(sha256),
-      this.pdfs.remove(sha256),
-      this.teachings.remove(sha256),
-      this.covers.remove(sha256),
-      this.recognitions.remove(sha256),
-      this.searchIndexes.remove(sha256),
-    ]);
+    await Promise.all([this.drafts, this.readings, this.readers, this.pdfs, this.teachings, this.covers, this.recognitions, this.searchIndexes].map((files) => files.remove(sha256)));
     await this.change(sha256, () => null);
   }
 
@@ -217,7 +209,7 @@ export class BookStore {
     return { pdf, collectionId, addedAt: now, workedAt: now, openedAt: null, progress: { kind: 'unread' } };
   }
 
-  private change(sha256: string, next: (entry: BookEntry | null) => BookEntry | null, when: 'now' | 'soon' = 'now'): Promise<void> {
+  private change(sha256: string, next: (entry: BookEntry | null) => BookEntry | null, when: 'now' | 'soon' | ((before: BookEntry | null) => 'now' | 'soon') = 'now'): Promise<void> {
     if (this.closed) return Promise.resolve();
     if (!this.loaded) return this.load().then((read) => (read ? this.change(sha256, next, when) : undefined));
     const before = this.entries.get(sha256) ?? null;
@@ -227,8 +219,10 @@ export class BookStore {
     if (after) entries.set(sha256, after);
     else entries.delete(sha256);
     this.entries = entries;
+    this.dirty = true;
     this.tell();
-    return when === 'now' ? this.save() : this.saveSoon();
+    const cadence = typeof when === 'function' ? when(before) : when;
+    return cadence === 'now' ? this.save() : this.saveSoon();
   }
 
   private saveSoon(): Promise<void> {
@@ -240,15 +234,21 @@ export class BookStore {
 
   /** Writes the entries as they are once its turn comes, so changes made while a write waits ride on it. */
   private save(): Promise<void> {
-    if (this.closed) return this.saving ?? Promise.resolve();
+    if (this.closed) return this.inFlight ?? Promise.resolve();
     if (this.later !== null) window.clearTimeout(this.later);
     this.later = null;
-    this.saving ??= this.disk.queue.run(CATALOGUE, async () => {
-      this.saving = null;
+    this.queued ??= this.disk.queue.run(CATALOGUE, async () => {
+      this.queued = null;
+      this.dirty = false;
       this.savedAt = Date.now();
       await writeWhole(this.disk.adapter, this.dir, `${this.dir}/${CATALOGUE}`, catalogueText(this.entries));
     }).catch((error: unknown) => console.error('[Atlas Statblock Importer] The books could not be written', error));
-    return this.saving;
+    const current = this.queued;
+    this.inFlight = current;
+    void current.finally(() => {
+      if (this.inFlight === current) this.inFlight = null;
+    });
+    return current;
   }
 
   private async reconcile(): Promise<void> {

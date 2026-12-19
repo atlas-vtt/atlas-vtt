@@ -67,6 +67,8 @@ export interface SaveSummary {
     readonly updated?: number;
     readonly elsewhere?: readonly { readonly collection: string | null; readonly tokens: number }[];
   } | null;
+  /** Tokens already imported and unchanged in this save, skipped; none where absent. */
+  readonly unchanged?: number;
   /** Notes the user changed in the vault since they were written, into which only what the book changed was written. */
   readonly patched: number;
   /** Notes the user changed in the vault that hold values of theirs where the book asks others: theirs stayed. */

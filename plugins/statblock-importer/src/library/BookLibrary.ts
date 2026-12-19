@@ -189,6 +189,11 @@ export class BookLibrary {
     return this.moves.moved(from, to);
   }
 
+  /** Writes any deferred catalogue update now, such as when a book panel closes. */
+  flush(): Promise<void> {
+    return this.deps.books.flush();
+  }
+
   /**
    * The importer unloads: no move is taken from now on. The store closes once the books' jobs have written what they
    * hold (`jobsEnded`) and the move under way is written, so the entries agree with the books' files; resolves then.

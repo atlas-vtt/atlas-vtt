@@ -50,6 +50,26 @@ export interface WriteOptions {
 /** Writing goes on this long before the window gets a turn. */
 const BUDGET_MS = 12;
 
+let turnChannel: MessageChannel | null = null;
+const turnWaiting: (() => void)[] = [];
+
+/** Yields to the event loop through a MessageChannel so backgrounded windows do not clamp it to 1 Hz like `setTimeout`. */
+export function nextTurn(): Promise<void> {
+  if (typeof MessageChannel !== 'function') return Promise.resolve();
+  if (!turnChannel) {
+    turnChannel = new MessageChannel();
+    turnChannel.port1.onmessage = () => {
+      turnWaiting.shift()?.();
+    };
+    (turnChannel.port1 as { unref?: () => void }).unref?.();
+    (turnChannel.port2 as { unref?: () => void }).unref?.();
+  }
+  return new Promise((resolve) => {
+    turnWaiting.push(resolve);
+    turnChannel!.port2.postMessage(null);
+  });
+}
+
 /** Calls `pause` whenever the budget is used up, so a long run of writes never holds the window. */
 export function pacer(options: Pick<WriteOptions, 'pause' | 'now'>): () => Promise<void> {
   const now = options.now ?? ((): number => performance.now());

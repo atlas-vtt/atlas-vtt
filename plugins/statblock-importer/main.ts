@@ -102,6 +102,14 @@ export default class AtlasStatblockImporter extends Plugin {
     this.register(sync.start());
     if (extracts) this.register(followEmptyReadings(sessions, (fileName) => showNotice(t('library.nothingFoundNotice', { title: titleOf(fileName, null) }))));
     this.registerEvent(this.app.vault.on('rename', (file, from) => void books.moved(from, file.path)));
+    // Wait for any deferred catalogue write before Obsidian quits, bounded so a slow write never blocks exit.
+    this.registerEvent(this.app.workspace.on('quit', (tasks) => {
+      if (!bookFiles.hasPending) return;
+      const flushed = bookFiles.flush().catch((error: unknown) => console.error('[Atlas Statblock Importer] The books could not be written before quitting', error));
+      const limit = new Promise<void>((resolve) => { window.setTimeout(resolve, 2_000); });
+      const next = new Promise<void>((resolve) => { window.setTimeout(resolve, 0); });
+      tasks.addPromise(Promise.all([Promise.race([flushed, limit]), next]));
+    }));
     // A book's PDF its job found gone, or another PDF in its place, is looked for: the book shows it missing until found.
     this.register(sessions.onLost((sha256) => void books.lookAgain(sha256)));
     // The PDFs of the folders the user watches become books as they come, one after the other.

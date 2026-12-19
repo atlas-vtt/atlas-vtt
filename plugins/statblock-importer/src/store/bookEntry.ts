@@ -40,6 +40,17 @@ export function draftProgress(draft: BookDraft): BookProgress {
   return { kind: 'draft', statblocks: draft.statblocks.length, withArt: draft.statblocks.filter((statblock) => statblock.art !== null).length, save: saveStateOf(draft) };
 }
 
+/** Whether two book progress summaries carry the same values. */
+export function sameProgress(a: BookProgress, b: BookProgress): boolean {
+  if (a.kind !== b.kind) return false;
+  switch (a.kind) {
+    case 'unread': return true;
+    case 'read': return b.kind === 'read' && a.found === b.found;
+    case 'stopped': return b.kind === 'stopped' && a.share === b.share && a.found === b.found;
+    case 'draft': return b.kind === 'draft' && a.statblocks === b.statblocks && a.withArt === b.withArt && a.save === b.save;
+  }
+}
+
 /** A reading says how far the book came only while it has no draft, whose statblocks are the book's then. */
 export function readingProgress(reading: KeptReading, before: BookProgress | null): BookProgress {
   if (before?.kind === 'draft') return before;

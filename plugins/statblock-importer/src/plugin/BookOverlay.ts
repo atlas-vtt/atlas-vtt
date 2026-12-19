@@ -163,6 +163,8 @@ export class BookOverlay {
     const job = this.importer.sessions.forBook(sha256);
     const work = job && workOf(job);
     if (work?.store.getState().step === 'saved') work.book.reopen();
+    const { library } = this.importer;
+    void Promise.all([work?.book.flush(), job?.reader.save()]).then(() => (typeof library.flush === 'function' ? library.flush() : undefined));
   }
 
   /** The panel's stash card shows the book's cover as it is drawn and forgotten; it opened with the cover of its mount. */

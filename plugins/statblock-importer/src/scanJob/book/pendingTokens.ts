@@ -11,8 +11,15 @@ import { fileKey, type BookDraft, type LibraryToken, type PendingToken } from '.
 
 /** The Draft with `token` waiting in `collectionId`; a collection waited on already keeps what it knew before. */
 export function withPending(draft: BookDraft, collectionId: string, known: readonly string[], token: PendingToken): BookDraft {
+  return withPendingBatch(draft, collectionId, known, [token]);
+}
+
+/** The Draft with `added` waiting in `collectionId` recorded in one write; keeps what was known before for that collection. */
+export function withPendingBatch(draft: BookDraft, collectionId: string, known: readonly string[], added: readonly PendingToken[]): BookDraft {
+  if (added.length === 0) return draft;
   const before = draft.pending?.collectionId === collectionId ? draft.pending : { collectionId, known, tokens: [] };
-  const tokens = [...before.tokens.filter((each) => fileKey(each.of) !== fileKey(token.of)), token];
+  const replaced = new Set(added.map((each) => fileKey(each.of)));
+  const tokens = [...before.tokens.filter((each) => !replaced.has(fileKey(each.of))), ...added];
   return { ...draft, pending: { ...before, tokens } };
 }
 

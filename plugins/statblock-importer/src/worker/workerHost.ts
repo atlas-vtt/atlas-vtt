@@ -10,7 +10,7 @@ import { teachBook } from '../textReader/teach/teachBook';
 import { TeachingBook } from '../textReader/teach/teachingBook';
 import { ScanTasks } from './scanTasks';
 import { BUILD_EXTRACTS } from '../plugin/extracts';
-import { BOOK_HANG_MS, HANG_MS, type ErrorKind, type IndexedPageEntry, type OpenResult, type PageBitmap, type WorkerMethod, type WorkerProgress, type WorkerRequest, type WorkerResults } from './protocol';
+import { BOOK_HANG_MS, HANG_MS, type ErrorKind, type IndexedPageEntry, type OpenResult, type PageBitmap, type PictureSpec, type WorkerMethod, type WorkerProgress, type WorkerRequest, type WorkerResults } from './protocol';
 
 /**
  * What the worker does with each request, apart from the message plumbing (`pdfWorker.ts`), so
@@ -24,6 +24,8 @@ export interface HostDeps {
   readonly sha256: (bytes: Uint8Array) => Promise<string>;
   /** Turns pixels into an `ImageBitmap` where the platform has one. */
   readonly toBitmap?: (image: RenderedImage) => Promise<ImageBitmap>;
+  /** Encodes a rendered crop into PNG bytes off the main thread. */
+  readonly encodePicture?: (image: RenderedImage, spec: PictureSpec) => Promise<ArrayBuffer>;
   /** Current size of MuPDF's linear wasm memory in bytes, for worker pool reuse decisions. */
   readonly wasmBytes?: () => number;
 }
@@ -92,6 +94,15 @@ export class WorkerHost {
           else if (bitmap.rgba) transfer.push(bitmap.rgba.buffer);
         }
         return { result: bitmaps, transfer };
+      }
+      case 'render-pictures': {
+        const encode = this.deps.encodePicture;
+        if (!encode) throw new Error('Worker picture encoding is unavailable.');
+        const source = this.opened();
+        const specs = request.pictures.map(({ rect, scale }) => ({ rect, scale }));
+        const images = source.renderRegions ? source.renderRegions(request.page, specs) : specs.map(({ rect, scale }) => source.renderRegion(request.page, rect, scale));
+        const encoded = await Promise.all(images.map((image, index) => encode(image, request.pictures[index]!)));
+        return { result: encoded, transfer: encoded };
       }
       case 'read-text': {
         if (!BUILD_EXTRACTS) throw new Error(NO_STATBLOCKS);

@@ -72,7 +72,7 @@ export function overlayFor(jobs: readonly (BookSession | null)[], mode: 'floatin
   const sessions = { subscribe: () => () => undefined, forBook: (sha256: string) => jobs.find((job) => job?.sha256 === sha256) ?? null } as unknown as BookSessions;
   const covers = { subscribe: () => () => undefined, getSnapshot: () => new Set<string>(), src: (sha256: string) => `app://covers/${sha256}.png` } as unknown as Covers;
   const books = libraryBooks({ entries: new Map(), live: jobs.flatMap((job) => (job ? [liveOf(job)] : [])), places: new Map(), covers: new Set() });
-  const library = { subscribe: () => () => undefined, getSnapshot: () => ({ loaded: true, books }) } as unknown as BookLibrary;
+  const library = { subscribe: () => () => undefined, getSnapshot: () => ({ loaded: true, books }), flush: () => Promise.resolve() } as unknown as BookLibrary;
   const importer: OverlayImporter = {
     app, settings: {} as ImporterSettings, pickPdf: vi.fn(),
     library, sessions, covers,

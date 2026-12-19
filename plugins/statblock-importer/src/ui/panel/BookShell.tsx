@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import type { SavingState } from '../../extract/extractionState';
 import type { PlaceInbox } from '../../read/placeInbox';
 import { useAtlas, usePanel } from './PanelContext';
 import { useExtractionStateOr } from '../scan/useExtraction';
@@ -19,8 +18,6 @@ import { ToolHosts, ToolHostsProvider } from '../tools/toolHosts';
 import { NO_END, TOOL_VIEWS } from '../tools/toolViews';
 import { shownLayout } from './shownLayout';
 
-const NOT_SAVING: SavingState = { kind: 'idle' };
-
 /**
  * A book in its panel: its top row and the reader, on one spread of pages that opens on the page last looked at and
  * stays where it is as tools come and go. A floating panel too narrow for two pages shows one. A book opens reading, with
@@ -35,9 +32,8 @@ export function BookShell({ inbox }: { inbox: PlaceInbox }): React.JSX.Element {
   const atlas = useAtlas();
   const extracts = extractsIn(job);
   const statblocks = useStatblockNames(job);
-  const saving = useExtractionStateOr((state) => state.saving, NOT_SAVING);
+  const importing = useExtractionStateOr((state) => state.saving.kind === 'saving', false);
   const drafted = useExtractionStateOr((state) => state.draft !== null, false);
-  const importing = saving.kind === 'saving';
   const [chosenTool, setActive] = useState<ToolId | null>(null);
   const offered = useMemo(() => offeredTools(extracts, atlas), [extracts, atlas]);
   // A tool whose part of Atlas went is off.
@@ -89,7 +85,7 @@ export function BookShell({ inbox }: { inbox: PlaceInbox }): React.JSX.Element {
               <div className="asi-scan__body" inert={importing}>
                 {whole && View ? <View viewer={viewer} dispatch={dispatch} end={NO_END} /> : <ReaderView inbox={inbox} compact={panel.compact} floating={floating} statblocks={statblocks} tool={onPages} />}
               </div>
-              {saving.kind === 'saving' && <ImportProgress done={saving.done} total={saving.total} tokensOnly={!extracts} />}
+              {importing && <ImportProgress tokensOnly={!extracts} />}
             </div>
           </ToolHostsProvider>
         </ToolsProvider>

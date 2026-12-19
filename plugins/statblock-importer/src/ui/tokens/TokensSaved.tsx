@@ -44,7 +44,7 @@ export function TokensSaved({ tokensOnly, onUndo }: { tokensOnly: boolean; onUnd
       <section className="asi-tokens-saved" aria-labelledby={titleId}>
         <div className="asi-tokens-saved__says">
           <h2 className="asi-tokens-saved__title" id={titleId}>{savedTitle(summary)}</h2>
-          {savedLines(summary, tokensOnly).map((line) => <p key={line.text}>{line.text}</p>)}
+          {savedLines(summary, tokensOnly).map((line) => <p key={line.text} className={line.muted ? 'asi-muted' : undefined}>{line.text}</p>)}
         </div>
         <TokenPictures />
         {showTokens && <Button type="button" variant="secondary" className="asi-tokens-saved__show" onClick={showTokens}>{t('book.saved.showTokens')}</Button>}
