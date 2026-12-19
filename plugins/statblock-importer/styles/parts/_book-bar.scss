@@ -151,7 +151,8 @@ $bar-full-width: 1440px;
       display: flex;
       flex: none;
 
-      > .btn:first-child {
+      // Square at its end only where the menu's half joins it: a bar too narrow for that half keeps Import whole.
+      > .btn:first-child:not(:last-child) {
         border-start-end-radius: 0;
         border-end-end-radius: 0;
       }
