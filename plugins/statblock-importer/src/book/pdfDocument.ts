@@ -45,6 +45,8 @@ export interface PdfDocument {
   pageText(page: number): Promise<readonly LayerLine[]>;
   /** What the book's reader draws over a page: its characters and links. */
   readerPage(page: number): Promise<ReaderPage>;
+  /** The labels the PDF gives its pages, one per page; `null` where it gives none. Asked after the pages' renders. */
+  pageLabels?(): Promise<readonly string[] | null>;
   /** The images a page draws, in drawing order, for the pictures the GM may show by one press; none decoded. */
   imageDraws?(page: number): Promise<readonly ImageDraw[]>;
   /** Reads a time-bounded slice of `pages` in the lowest-priority worker lane so renders and reader text go first. */
@@ -181,6 +183,10 @@ class WorkerPdfDocument implements PdfDocument {
     // Yield one microtask so visible page renders started in the same React commit enter the worker first.
     await Promise.resolve();
     return this.held.answer(client, client.call({ method: 'reader-page', page }, { lane: 'text' }));
+  }
+
+  pageLabels(): Promise<readonly string[] | null> {
+    return this.ask((client) => client.call({ method: 'page-labels' }, { lane: 'index' }));
   }
 
   imageDraws(page: number): Promise<readonly ImageDraw[]> {

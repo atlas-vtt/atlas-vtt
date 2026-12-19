@@ -9,6 +9,7 @@ import { renderPageGray, renderRegion, renderRegions, type RegionRender } from '
 import { STEXT_OPTIONS, toRect, walkText, type TextWalkResult } from './mupdfText';
 import type { GrayImage, LayerLine } from '../scan/scanTypes';
 import { LAYER_STEXT_OPTIONS, walkLayerLines } from './mupdfLayer';
+import { readPageLabels } from './mupdfPageLabels';
 import { pageImageDraws } from './mupdfPictures';
 import { isScannedPage } from './mupdfScanCheck';
 import { outlineWithTops, readerPage } from './mupdfReader';
@@ -189,6 +190,10 @@ class MupdfSource implements PdfSource {
 
   readerPage(index: number): ReaderPage {
     return this.withPage(index, (page) => readerPage(this.doc, page, page instanceof this.mupdf.PDFPage ? page.getTransform() : null));
+  }
+
+  pageLabels(): string[] | null {
+    return this.withSource(() => readPageLabels(this.mupdf, this.doc));
   }
 
   imageDraws(index: number): ImageDraw[] {
