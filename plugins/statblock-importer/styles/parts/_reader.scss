@@ -184,6 +184,11 @@ $found-fade: 900ms;
         }
       }
 
+      &:focus-visible {
+        outline: none;
+        box-shadow: none;
+      }
+
       &:disabled {
         color: var(--text-faint);
       }
@@ -232,6 +237,7 @@ $found-fade: 900ms;
       width: 10px;
       height: 10px;
       border-radius: $radius-full;
+      box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.48);
     }
 
     // A highlight's row is highlighted as a whole (the bookmarks' row), so the press inside it adds no tint of its own.
@@ -421,6 +427,11 @@ $found-fade: 900ms;
           background: color-mix(in oklch, var(--interactive-accent) 14%, transparent);
         }
       }
+
+      &:focus-visible {
+        outline: none;
+        box-shadow: none;
+      }
     }
 
     .asi-reader-popover {
@@ -439,7 +450,7 @@ $found-fade: 900ms;
     }
 
     .asi-reader-popover__colors {
-      @include atlas-flex-row($spacing-xs);
+      @include atlas-flex-row($spacing-s);
     }
 
     .asi-reader-popover__color {
@@ -450,8 +461,33 @@ $found-fade: 900ms;
       padding: 0;
       border: none;
       border-radius: $radius-full;
-      box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--mono-100) 20%, transparent);
+      box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.48);
       cursor: pointer;
+      transition: transform $transition-press $transition-ease-out;
+
+      @media (hover: hover) {
+        &:hover {
+          transform: scale(1.1);
+        }
+      }
+
+      &:active {
+        transform: scale(0.94);
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        transition: none;
+
+        &:hover,
+        &:active {
+          transform: none;
+        }
+      }
+
+      &:focus-visible {
+        outline: none;
+        box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.48);
+      }
 
       @each $name, $colour in $highlights {
         &[data-color='#{$name}'] {
@@ -459,14 +495,25 @@ $found-fade: 900ms;
         }
       }
 
-      &[aria-pressed='true'] {
-        box-shadow: 0 0 0 2px var(--background-primary), 0 0 0 4px var(--text-normal);
+      // Colour swatches keep their fill on press (`ui-design.md`), defeating Atlas's `@layer atlas-press` tint too.
+      &[data-color] {
+        background-size: 0 0;
+      }
+
+      &[aria-pressed='true'],
+      &[aria-pressed='true']:focus-visible {
+        box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.48), 0 0 0 1.5px var(--background-primary), 0 0 0 3px var(--text-normal);
       }
     }
 
     // The actions, icons alone, after the colours.
     .asi-reader-popover__actions {
       @include atlas-flex-row($spacing-xs);
+
+      .btn--icon {
+        width: var(--input-height);
+        height: var(--input-height);
+      }
     }
 
     .asi-reader-popover__actions svg {
