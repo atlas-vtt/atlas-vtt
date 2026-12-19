@@ -44,6 +44,8 @@ describe('the offset read off the pages', () => {
     const few = Array.from({ length: 6 }, (_, at) => page(at, String(at + 1)));
     const mixed = Array.from({ length: 16 }, (_, at) => page(at, String(at % 2 ? at + 1 : at + 9)));
     const body = Array.from({ length: 16 }, (_, at) => page(at, null, String(at + 1)));
-    expect([printedOffset(few), printedOffset(mixed), printedOffset(body)]).toEqual([null, null, null]);
+    // Ten pages agree, three each print another: under four in five of the pages that print one agree.
+    const unsteady = [...Array.from({ length: 10 }, (_, at) => page(at, String(at + 1))), ...[20, 30, 40].map((at, n) => page(at, String(at + 5 + n)))];
+    expect([printedOffset(few), printedOffset(mixed), printedOffset(body), printedOffset(unsteady)]).toEqual([null, null, null, null]);
   });
 });
