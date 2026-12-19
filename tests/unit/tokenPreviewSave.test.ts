@@ -139,7 +139,7 @@ describe('a save of the asset index that fails', () => {
     const { write, read } = app.vault.adapter;
     let refused = false;
     app.vault.adapter.write = vi.fn(async (path: string, data: string) => {
-      if (!path.endsWith('assets-metadata.json')) return write(path, data);
+      if (!path.includes('assets-metadata.json')) return write(path, data);
       refused = true;
       throw new Error('Disk full');
     });
@@ -206,14 +206,20 @@ describe('a save of the asset index that fails', () => {
     expect(options.onSaved).not.toHaveBeenCalled();
   });
 
+  /** The cache's write throws after it landed: the whole write's last step, which puts the text in the file's place, does so. */
+  function landsThenThrows(app: ReturnType<typeof setup>['app']): () => void {
+    const { rename } = app.vault.adapter;
+    app.vault.adapter.rename = vi.fn(async (from: string, to: string) => {
+      await rename(from, to);
+      if (to.endsWith('assets-metadata.json')) throw new Error('Disk full');
+    });
+    return () => { app.vault.adapter.rename = rename; };
+  }
+
   it('counts a token as saved when the cache\'s write threw after it landed, before the library files were read', async () => {
     const { app, files, assetService, options, preview } = setup();
     await assetService.getTokenAssets();
-    interceptWrites(app.vault.adapter, 'write', (path, data) => {
-      if (!path.endsWith('assets-metadata.json')) return;
-      files.set(path, data as string);
-      throw new Error('Disk full');
-    });
+    landsThenThrows(app);
     expect(await saveTokenPreviews({ ...options, previews: [wolf(preview)] })).toBe(1);
     const [token] = await assetService.getTokenAssets();
     expect(cachedIds(files)).toEqual([token!.id]);
@@ -237,11 +243,7 @@ describe('a save of the asset index that fails', () => {
     await assetService.vaultChecked();
     app.fileManager.trashFile = vi.fn(async (trashed: TFile) => { files.delete(trashed.path); });
     const check = await pauseVaultCheck(assetService);
-    const restore = interceptWrites(app.vault.adapter, 'write', (path, data) => {
-      if (!path.endsWith('assets-metadata.json')) return;
-      files.set(path, data as string);
-      throw new Error('Disk full');
-    });
+    const restore = landsThenThrows(app);
     expect(await saveTokenPreviews({ ...options, previews: [wolf(preview)], waitForOptimized: withThumbnail })).toBe(1);
     restore();
     check.resume();

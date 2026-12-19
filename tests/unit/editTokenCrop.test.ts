@@ -141,7 +141,7 @@ it('keeps the new art and the previous thumbnail when the edited record cannot b
   const png = 'atlas-vtt/collections/Default/tokens/Acolyte.png';
   const { app, files, save } = await setup(png, false, 'atlas-vtt/assets/thumbnails/Acolyte-png.webp');
   interceptWrites(app.vault.adapter, 'write', (path) => {
-    if (path.endsWith('assets-metadata.json')) throw new Error('Disk full');
+    if (path.includes('assets-metadata.json')) throw new Error('Disk full');
   });
   await expect(save()).rejects.toThrow('Disk full');
   expect(files.get('atlas-vtt/collections/Default/tokens/Acolyte.webp')).toBe('cropped');

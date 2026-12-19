@@ -188,7 +188,7 @@ describe('deleting a collection that holds books', () => {
   it('takes the books out before anything places them in the default collection, so their provider only hears they are forgotten', async () => {
     const { app, assets, provider } = await library();
     interceptWrites(app.vault.adapter, 'write', (path) => {
-      if (path.endsWith('assets-metadata.json')) void followCollections(app);
+      if (path.includes('assets-metadata.json')) void followCollections(app);
     });
     expect(await deleteMonsters(app, assets)).toBe(true);
     await BookStore.forApp(app).idle();
@@ -216,7 +216,7 @@ describe('deleting a collection that holds books', () => {
     await renameBookTo(app, 'a1', 'My Guide');
     await setTagsOfBooks(app, [{ id: 'a1', tags: ['Bestiary'] }]);
     interceptWrites(app.vault.adapter, 'write', (path) => {
-      if (path.endsWith('assets-metadata.json')) throw new Error('disk full');
+      if (path.includes('assets-metadata.json')) throw new Error('disk full');
     });
     expect(await deleteMonsters(app, assets)).toBe(true);
     expect(await collectionIds(assets)).toContain('Monsters');

@@ -113,7 +113,7 @@ it('deletes no collection the index does not know: nothing is saved, and a folde
 
   expect(await service.deleteAssets([], { collections: ['Stray'] })).toBeNull();
 
-  expect(write.mock.calls.map(([path]) => path)).not.toContain(METADATA_PATH);
+  expect(write.mock.calls.map(([path]) => path).filter((path) => path.startsWith(METADATA_PATH))).toEqual([]);
   expect(service.vault.files.get('atlas-vtt/collections/Stray/notes.md')).toBe('Kept');
 });
 

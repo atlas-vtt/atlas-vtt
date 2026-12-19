@@ -284,7 +284,7 @@ it('tells the GM when a folder could not be trashed, and carries out the rest of
 it('shows the collections as they are after a delete that failed', async () => {
   await token('Wolf', WOLF, 'Fen');
   interceptWrites(vault.app.vault.adapter, 'write', (path) => {
-    if (path.endsWith('assets-metadata.json')) throw new Error('EACCES: permission denied');
+    if (path.includes('assets-metadata.json')) throw new Error('EACCES: permission denied');
   });
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
 

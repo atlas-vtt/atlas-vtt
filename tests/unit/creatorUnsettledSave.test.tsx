@@ -49,12 +49,12 @@ function vault({ listed = true } = {}) {
     return exists(path);
   });
   app.vault.adapter.write = vi.fn(async (path: string, data: string) => {
-    if (!state.refusing || !path.endsWith('assets-metadata.json')) return write(path, data);
+    if (!state.refusing || !path.includes('assets-metadata.json')) return write(path, data);
     state.refused = true;
     throw new Error('Disk full');
   });
   app.vault.adapter.read = vi.fn(async (path: string) => {
-    if (state.refusing && state.refused && path.endsWith('assets-metadata.json')) throw new Error('Storage unavailable');
+    if (state.refusing && state.refused && path.includes('assets-metadata.json')) throw new Error('Storage unavailable');
     return read(path);
   });
   const createBinary = app.vault.createBinary.bind(app.vault);

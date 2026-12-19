@@ -137,7 +137,7 @@ describe('libraryTokens while the library changes', () => {
     files.set('Art/hag.png', 'the user\'s picture');
     await assets.updateAsset(made.id, { imagePath: 'Art/hag.png' });
     interceptWrites(app.vault.adapter, 'write', (path) => {
-      if (path.endsWith('assets-metadata.json')) throw new Error('disk full');
+      if (path.includes('assets-metadata.json')) throw new Error('disk full');
     });
     await expect(api.libraryTokens.update(made.id, { image: png() })).rejects.toThrow('disk full');
     const named = (await token(assets, made.id))?.imagePath;
@@ -150,7 +150,7 @@ describe('libraryTokens while the library changes', () => {
     const tokens = [await api.libraryTokens.create({ collectionId: collection, name: 'Hag', image: png() }), await api.libraryTokens.create({ collectionId: collection, name: 'Imp', image: png() })];
     let cacheWrites = 0;
     interceptWrites(app.vault.adapter, 'write', (path) => {
-      if (path.endsWith('assets-metadata.json') && ++cacheWrites === 2) throw new Error('disk full');
+      if (path.includes('assets-metadata.json') && ++cacheWrites === 2) throw new Error('disk full');
     });
     vi.mocked(app.workspace.trigger).mockClear();
     await api.libraryTokens.remove(tokens.map((each) => each.id));

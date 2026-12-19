@@ -45,7 +45,7 @@ describe('AssetService.deleteAssets', () => {
 
     await service.deleteAssets([goblin.id, orc.id, sharedDeleted.id, bothA.id, bothB.id]);
 
-    const metadataWrites = writeSpy.mock.calls.filter(([path]) => path.endsWith(METADATA_SUFFIX));
+    const metadataWrites = writeSpy.mock.calls.filter(([path]) => path.includes(METADATA_SUFFIX));
     expect(metadataWrites).toHaveLength(1);
 
     expect(await service.getAssetById(goblin.id)).toBeNull();

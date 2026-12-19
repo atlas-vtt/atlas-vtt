@@ -29,7 +29,7 @@ beforeEach(async () => {
 /** The index file cannot be written from now on, as when its folder is read-only. */
 const failIndexSaves = (): void => {
   interceptWrites(vault.app.vault.adapter, 'write', (path) => {
-    if (path.endsWith('assets-metadata.json')) throw new Error('EACCES: permission denied');
+    if (path.includes('assets-metadata.json')) throw new Error('EACCES: permission denied');
   });
 };
 
