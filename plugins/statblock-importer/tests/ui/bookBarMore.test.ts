@@ -63,7 +63,7 @@ describe('the menu of a narrow book bar', () => {
     expect(openMenu(harness).map((item) => [item.title, item.disabled])).toEqual([
       ['Game system…', false],
       ['Bookmark this page', false],
-      ['Show one page', false],
+      ['One-page layout', false],
       ['Zoom out', true],
       ['Zoom in', false],
       ['Fit the pages', true],
@@ -81,7 +81,7 @@ describe('the menu of a narrow book bar', () => {
     expect(harness.viewer().page).toBe(3);
     choose(harness, 'Zoom in');
     expect(harness.viewer().zoom).toBeCloseTo(MIN_ZOOM * ZOOM_STEP);
-    choose(harness, 'Show one page');
+    choose(harness, 'One-page layout');
     expect(harness.record().layout).toBe('single');
     choose(harness, 'Deselect all');
     expect(harness.edits.at(-1)).toEqual({ type: 'tickAll', included: false });

@@ -9,7 +9,7 @@ import { layerBooks, type LayerBooks } from '../support/layerBooks';
 import { screenPixels, type Rgb } from '../support/screenPixels';
 
 /**
- * "Show two pages" in a floating panel of the real layer too narrow for them: the panel widens around its middle to
+ * "Two-page layout" in a floating panel of the real layer too narrow for them: the panel widens around its middle to
  * hold them, and both pages are drawn whole in it, the page shown before one of them (pictures before and after).
  */
 
