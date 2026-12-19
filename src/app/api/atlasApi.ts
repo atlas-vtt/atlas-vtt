@@ -4,7 +4,8 @@ import { bookSummaries, removeBook, setBookProvider, upsertBook } from './apiBoo
 import { bookProvider } from '../books/bookProvider';
 import { BookStore } from '../books/BookStore';
 import { closeAssetManagers, openAssetManagerOn, type OpenAssetManager } from './apiAssetManager';
-import { showPlayerImage } from './apiPlayerView';
+import { releaseHandoutWatches, showPlayerImage, watchHandouts } from './apiPlayerView';
+import { handoutShown, takeBackHandout } from '../packages/components/player-window-bar/playerHandout';
 import { collectionSummaries, createCollectionWithDialog, defaultCollectionId } from './apiCollections';
 import { gameSystemSummaries } from './apiGameSystems';
 import { tokenRing } from './apiTokenRing';
@@ -128,6 +129,9 @@ export function createAtlasApi(app: App, running: ApiApp, atlasVersion: string, 
     }),
     playerView: freeze({
       showImage: awaitingWhileRunning(running, unloaded, (app, isRunning, image: ArrayBuffer, name: string) => showPlayerImage(app, isRunning, image, name)),
+      handoutShown: whileRunning(running, () => false, handoutShown),
+      onHandoutChange: whileRunning(running, (): Remove => nothing, (_app, listener: () => void) => watchHandouts(listener)),
+      takeBackHandout: whileRunning(running, () => undefined, takeBackHandout),
     }),
     views: freeze({
       overlayHost: awaitingWhileRunning(running, resolvedNull, (app, isRunning) => overlayHost(app, hosts.openStartPage, isRunning)),
@@ -149,6 +153,7 @@ export function registerAtlasApi(plugin: Plugin & { api?: AtlasApi | undefined }
     releaseStatblockSheets();
     releaseOverlayHosts();
     releaseMapWatches();
+    releaseHandoutWatches();
     appearanceSettings.clear();
     tokenOverlays.clear();
     bookProvider.clear();

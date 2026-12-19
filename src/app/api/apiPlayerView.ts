@@ -8,6 +8,8 @@ import { safeFileName } from '../services/musicBundle/musicBundleFormat';
 import { stillRunning, type Running } from './apiRunning';
 import { apiError } from './apiError';
 import { isArrayBuffer } from '../utils/guards';
+import { subscribeToHandouts } from '../packages/components/player-window-bar/playerHandout';
+import type { Remove } from './apiTypes';
 
 const SHOW_IMAGE = 'playerView.showImage';
 
@@ -65,4 +67,31 @@ export async function showPlayerImage(app: App, running: Running, image: unknown
   }
   for (const old of others()) await app.fileManager.trashFile(old);
   return true;
+}
+
+const handoutWatches = new Set<Remove>();
+
+/**
+ * `playerView.onHandoutChange`: `listener` hears what the player window bar's take-back follows, until it is removed or
+ * Atlas unloads (`releaseHandoutWatches`). A throw of the plugin's listener stays its own.
+ */
+export function watchHandouts(listener: unknown): Remove {
+  if (typeof listener !== 'function') return () => undefined;
+  const stopHearing = subscribeToHandouts(() => {
+    try {
+      Reflect.apply(listener, undefined, []);
+    } catch (error) {
+      console.error('[Atlas] A plugin\'s handout listener failed:', error);
+    }
+  });
+  const stop = (): void => {
+    if (handoutWatches.delete(stop)) stopHearing();
+  };
+  handoutWatches.add(stop);
+  return stop;
+}
+
+/** Ends every `playerView.onHandoutChange`, when Atlas unloads. */
+export function releaseHandoutWatches(): void {
+  for (const stop of [...handoutWatches]) stop();
 }
