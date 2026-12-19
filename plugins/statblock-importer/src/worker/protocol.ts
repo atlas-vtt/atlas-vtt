@@ -1,7 +1,7 @@
 import type { Rect } from '../geometry/rect';
 import type { GrayImage, LayerLine } from '../scan/scanTypes';
 import type { PdfFileInput } from '../source/pdfByteSource';
-import type { PdfDocInfo } from '../source/pdfTypes';
+import type { ImageDraw, PdfDocInfo } from '../source/pdfTypes';
 import type { ReaderPage } from '../read/readerTypes';
 import type { RawIndexPage } from '../read/headingDetect';
 import type { BookTeaching } from '../teach/bookTeaching';
@@ -35,6 +35,8 @@ export type WorkerRequest =
   | { readonly method: 'scan-layer'; readonly page: number }
   /** What the book's reader draws over a page. */
   | { readonly method: 'reader-page'; readonly page: number }
+  /** The images the page draws, for the pictures the GM may show the players by one press. */
+  | { readonly method: 'image-draws'; readonly page: number }
   /** A whole page as luminance, `width` pixels wide; its pixels are transferred. */
   | { readonly method: 'scan-gray'; readonly page: number; readonly width: number }
   /** Reads a time-bounded slice of `pages` for the book search index; stops early once `budgetMs` elapses. */
@@ -82,6 +84,7 @@ export interface WorkerResults {
   'scan-layer': LayerLine[];
   'scan-gray': GrayImage;
   'reader-page': ReaderPage;
+  'image-draws': ImageDraw[];
   'index-pages': IndexedPageBatch;
 }
 

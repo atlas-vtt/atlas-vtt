@@ -7,6 +7,9 @@ import { useBookSession } from '../panel/PanelContext';
 import { BoxFrame } from '../read/BoxFrame';
 import { BoxPreview, SquareDim } from '../scan/book/PageOverlays';
 import { useShowWork } from './showWork';
+import { NO_PICTURES } from './usePagePictures';
+import { usePicturePress } from './usePicturePress';
+import { placed } from '../read/placed';
 
 /** A drag shorter than this many CSS pixels either way draws no box. */
 const LEAST_DRAG_PX = 8;
@@ -65,12 +68,13 @@ function ShowButton({ busy, onShow }: { busy: boolean; onShow: () => void }): Re
 }
 
 /**
- * The show tool over one page of the reader: a drag draws the box to show, kept on the page; the box is moved and
- * resized by its middle and corners, with its button at its foot; the rest of the spread is dimmed around it.
+ * The show tool over one page of the reader: the picture under the pointer is marked, and a press on it shows it; a
+ * drag, also one begun on a picture, draws the box to show, kept on the page; the box is moved and resized by its middle
+ * and corners, with its button at its foot; the rest of the spread is dimmed around it.
  */
 export function ShowLayer({ page }: { page: number }): React.JSX.Element {
   const size = useBookSession().document.pageSize(page);
-  const { state, dispatch, show } = useShowWork();
+  const { state, dispatch, show, pictures, showPicture } = useShowWork();
   const layer = useRef<HTMLDivElement>(null);
   const pointAt = (event: React.PointerEvent): PagePoint => {
     const bounds = layer.current?.getBoundingClientRect();
@@ -79,27 +83,42 @@ export function ShowLayer({ page }: { page: number }): React.JSX.Element {
   const drawing = state.kind === 'drawing' && state.page === page ? rectFrom(state.origin, state.to, size) : null;
   const boxed = (state.kind === 'boxed' || state.kind === 'showing') && state.page === page ? state : null;
   const held = state.kind === 'boxed' ? state.held : null;
+  const press = usePicturePress(pictures.get(page) ?? NO_PICTURES, state.kind === 'none', (picture) => showPicture(page, picture), (from, to) => {
+    dispatch({ type: 'start', page, at: from });
+    dispatch({ type: 'drag', at: to });
+  });
   const hole = drawing ?? (boxed ? (held ? editBox(boxed.rect, held.grip, held.from, held.to, size, 'free') : boxed.rect) : null);
   return (
     <div
       ref={layer}
       className="asi-reader-tool__layer asi-show-layer"
       data-drawing="box"
+      data-over-picture={press.over ? '' : undefined}
       // The reducer takes what the state is ready for, so a move or a release follows the press however fast it comes.
       onPointerDown={(event) => {
         if (event.button !== 0) return;
         event.preventDefault();
         event.currentTarget.setPointerCapture(event.pointerId);
-        dispatch({ type: 'start', page, at: pointAt(event) });
+        const at = pointAt(event);
+        if (!press.down(event, at)) dispatch({ type: 'start', page, at });
       }}
-      onPointerMove={(event) => dispatch({ type: 'drag', at: pointAt(event) })}
+      onPointerMove={(event) => {
+        const at = pointAt(event);
+        if (!press.move(event, at)) dispatch({ type: 'drag', at });
+      }}
+      onPointerLeave={press.leave}
       onPointerUp={(event) => {
+        if (press.up()) return;
         const width = layer.current?.getBoundingClientRect().width ?? 0;
         dispatch({ type: 'release', at: pointAt(event), size, least: width > 0 ? (LEAST_DRAG_PX * size.width) / width : Infinity });
       }}
-      onPointerCancel={() => dispatch({ type: 'drop' })}
+      onPointerCancel={() => {
+        press.cancel();
+        dispatch({ type: 'drop' });
+      }}
     >
       <SquareDim rect={hole} active={state.kind !== 'none'} page={size} />
+      {press.over && <div className="asi-show-picture" data-pressed={press.pressed || undefined} style={placed(press.over.rect, size)} aria-hidden="true" />}
       {drawing && <BoxPreview rect={drawing} page={size} />}
       {boxed && (
         <BoxFrame

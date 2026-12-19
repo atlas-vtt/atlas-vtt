@@ -9,6 +9,7 @@ import { renderPageGray, renderRegion, renderRegions, type RegionRender } from '
 import { STEXT_OPTIONS, toRect, walkText, type TextWalkResult } from './mupdfText';
 import type { GrayImage, LayerLine } from '../scan/scanTypes';
 import { LAYER_STEXT_OPTIONS, walkLayerLines } from './mupdfLayer';
+import { pageImageDraws } from './mupdfPictures';
 import { isScannedPage } from './mupdfScanCheck';
 import { outlineWithTops, readerPage } from './mupdfReader';
 import { readIndexPage } from './mupdfSearchIndex';
@@ -16,7 +17,7 @@ import type { RawIndexPage } from '../read/headingDetect';
 import { fastPdfPageSizes, pageSizeFromPage } from './mupdfPageSizes';
 import { memoryByteSource, PdfSourceGoneError, type PdfByteSource } from './pdfByteSource';
 import type { ReaderPage } from '../read/readerTypes';
-import type { PageContent, PdfDocInfo, RawSpan, RenderedImage, UnmappedGlyph } from './pdfTypes';
+import type { ImageDraw, PageContent, PdfDocInfo, RawSpan, RenderedImage, UnmappedGlyph } from './pdfTypes';
 
 /**
  * `PdfSource` on MuPDF. Every page, text page, device and wrapper is destroyed in `finally`.
@@ -188,6 +189,10 @@ class MupdfSource implements PdfSource {
 
   readerPage(index: number): ReaderPage {
     return this.withPage(index, (page) => readerPage(this.doc, page, page instanceof this.mupdf.PDFPage ? page.getTransform() : null));
+  }
+
+  imageDraws(index: number): ImageDraw[] {
+    return this.withPage(index, (page) => pageImageDraws(this.mupdf, page));
   }
 
   indexPage(index: number): RawIndexPage {
