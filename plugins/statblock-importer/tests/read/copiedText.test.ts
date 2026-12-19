@@ -52,6 +52,15 @@ describe('text copied from a page', () => {
     )).toBe('The first paragraph runs across the whole column of the page and ends here.\n\nThe second stands lower, as a paragraph set apart. It goes on here, then ends short.\n\nThe third is indented, as a paragraph that is not.');
   });
 
+  it('breaks the line after one that ends short of its column, where the next line\'s first word would have fitted', () => {
+    expect(copied(
+      { text: 'The keeper of the toll bridge asks a silver coin or a song', y: 100 },
+      { text: 'from every traveller.', y: 112 },
+      { text: 'Toll: 1 silver piece.', y: 124 },
+      { text: 'Tally kept on the bridge post, never wiped clean of old debts.', y: 136 },
+    )).toBe('The keeper of the toll bridge asks a silver coin or a song from every traveller.\nToll: 1 silver piece.\nTally kept on the bridge post, never wiped clean of old debts.');
+  });
+
   it('keeps a list\'s items, a heading and a table\'s rows on lines of their own, a column\'s gap as a tab', () => {
     expect(copied(
       { text: 'Treasure', y: 100 },
