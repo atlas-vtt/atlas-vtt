@@ -41,7 +41,8 @@ async function watchLeft(): Promise<{ paper: number[]; turned: boolean }> {
     const left = slot('left');
     turned ||= document.querySelector('.asi-page-turn__leaf') !== null;
     const over = covered();
-    if (!left || (over && over.x < left.x + left.width - 4)) {
+    // The cover settling a few pixels off the right page, where the two pages meet, is not over the left one.
+    if (!left || (over && over.x < left.x + left.width - 8)) {
       if (turned) break;
       await wait(10);
       continue;

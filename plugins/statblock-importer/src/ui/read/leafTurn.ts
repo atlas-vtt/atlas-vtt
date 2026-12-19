@@ -136,6 +136,8 @@ export function turnLeaf(host: HTMLElement, plan: LeafPlan, bitmaps: ReadonlyMap
 
   if (plan.under) {
     const under = part(stage, 'asi-page-turn__page');
+    // Its side of the spine, where it takes its gutter and casts no shadow (`_spine.scss`).
+    if (plan.hides) under.dataset.side = plan.hides;
     place(under, plan.under.box);
     picture(under, bitmapOf(plan.under.page), tone);
   }
@@ -170,6 +172,12 @@ export function turnLeaf(host: HTMLElement, plan: LeafPlan, bitmaps: ReadonlyMap
       if (!carried) continue;
       if (strip === 0) {
         carried.dataset.hinge = (at === 0) === (plan.side === 1) ? 'left' : 'right';
+        // Over two pages a face is bound at the spine as its page is: the same gutter, so the spread at rest and the
+        // turn's first and last frames show the spine alike.
+        if (plan.faceAt180) {
+          carried.style.setProperty('--asi-page-width', `${face.box.width}px`);
+          part(carried, 'asi-page-turn__gutter');
+        }
         queue(part(carried, 'asi-page-turn__fold'), foldFrames(plan));
       }
       queue(part(carried, 'asi-page-turn__shade'), shadeFrames(plan, strip, at));

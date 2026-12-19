@@ -15,6 +15,7 @@ import { PlaceInbox } from '../../src/read/placeInbox';
 import { newReaderRecord } from '../../src/read/readerRecord';
 import { draftOf } from '../../src/scanJob/book/bookDraft';
 import { BookShell } from '../../src/ui/panel/BookShell';
+import { SPINE } from '../../src/ui/read/spreadShape';
 import { PanelProvider } from '../../src/ui/panel/PanelContext';
 import { atlasView, layersOver, page, workspaceOf } from '../panels/panelHarness';
 import { pointer } from '../panels/render';
@@ -113,7 +114,7 @@ describe('book only, in the panel layer', () => {
     const book = await openBook(layers, settings, { choices });
     expect([book.box(), shaped(book)]).toEqual([FIRST, false]);
     zen(book, true);
-    expect([book.box(), shaped(book)]).toEqual([{ x: 198, y: 100, width: 2 * 600 + 4, height: 800 }, true]);
+    expect([book.box(), shaped(book)]).toEqual([{ x: 200 - SPINE / 2, y: 100, width: 2 * 600 + SPINE, height: 800 }, true]);
     zen(book, false);
     expect([book.box(), shaped(book)]).toEqual([FIRST, false]);
   });
@@ -124,7 +125,7 @@ describe('book only, in the panel layer', () => {
     layoutIn(book, 'single');
     expect(book.box()).toEqual({ x: 500, y: 100, width: 600, height: 800 });
     layoutIn(book, 'spread');
-    expect(book.box()).toEqual({ x: 198, y: 100, width: 1204, height: 800 });
+    expect(book.box()).toEqual({ x: 200 - SPINE / 2, y: 100, width: 2 * 600 + SPINE, height: 800 });
     zen(book, false);
     expect(book.box()).toEqual(FIRST);
   });

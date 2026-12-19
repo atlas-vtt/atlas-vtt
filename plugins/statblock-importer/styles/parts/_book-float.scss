@@ -133,10 +133,7 @@ $hide: $transition-normal;
           z-index: 4;
         }
 
-        .asi-book-page,
-        .asi-page-turn__page {
-          box-shadow: $shadow-elevated;
-        }
+        --asi-page-shadow: #{$shadow-elevated};
 
         // Zoomed in, or gliding, the pages are cut by the panel's box with the pages' corners; at the size that fits
         // they fill it, and their shadow falls past it on the map.
