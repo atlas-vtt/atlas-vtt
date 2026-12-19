@@ -55,12 +55,22 @@ const WORD_CHAR = /[\p{L}\p{N}]/u;
  */
 const UNPRINTABLE = / *[\p{Co}\p{Cc}\p{Cn}\uFFFD]+ */gu;
 
+/**
+ * Where each character of a folded text came from in its text, kept as runs: from `from[k]` on, folded characters stand
+ * for the text's characters from `to[k]` on, one for one, until the next run begins. A page of plain letters is one
+ * run, however long, so the map of a whole book stays small.
+ */
+export interface FoldOrigin {
+  readonly from: Int32Array;
+  readonly to: Int32Array;
+}
+
 /** Text as it is compared: lower case, without accents, ligatures taken apart, white space single. */
 export interface FoldedText {
   readonly text: string;
   readonly folded: string;
-  /** For each character of `folded`, the index in `text` it came from; `null` where they are the same. */
-  readonly origin: readonly number[] | null;
+  /** Where the folded characters came from; `null` where each stands at its own place in `text`. */
+  readonly origin: FoldOrigin | null;
 }
 
 /** One character as it is compared: lower case, without accents, smart apostrophes/hyphens normalised, ligatures taken apart. */
@@ -70,52 +80,76 @@ export function foldChar(char: string): string {
   return char.toLowerCase().normalize('NFKD').replace(MARKS, '');
 }
 
-/** `text` with its white space made single and trimmed, and folded for comparing. */
-export function foldText(raw: string): FoldedText {
+/** The index in `text.text` of the folded character at `index`; the text's length past its end. */
+export function originOf(text: FoldedText, index: number): number {
+  if (index >= text.folded.length) return text.text.length;
+  const { origin } = text;
+  if (!origin || index <= 0) return Math.max(0, index);
+  let low = 0;
+  let high = origin.from.length - 1;
+  while (low < high) {
+    const middle = (low + high + 1) >> 1;
+    if ((origin.from[middle] ?? 0) <= index) low = middle;
+    else high = middle - 1;
+  }
+  return (origin.to[low] ?? 0) + index - (origin.from[low] ?? 0);
+}
+
+/** A word broken at a line's end: a letter, a hyphen, the line break, and a small letter that goes on. */
+const LINE_END_HYPHEN = /(?<=\p{L})[-\u00AD\u2010\u2011]\n(?=\p{Ll})/gu;
+
+/**
+ * `text` with its white space made single and trimmed, and folded for comparing. With `joinLineEnds`, a word a line's
+ * end broke with a hyphen ("light-" and "ning" on the next line) is folded as the one word it is; `text` keeps the
+ * hyphen and the break as they are printed.
+ */
+export function foldText(raw: string, joinLineEnds = false): FoldedText {
+  const joins: number[] = [];
+  if (joinLineEnds) for (const match of raw.matchAll(LINE_END_HYPHEN)) joins.push(match.index);
   const text = raw.replace(SPACES, ' ').trim();
   // Nearly every page is plain ASCII (its white space is single spaces by now), whose lower case keeps every index.
-  if (!NOT_ASCII.test(text)) return { text, folded: text.toLowerCase(), origin: null };
+  if (joins.length === 0 && !NOT_ASCII.test(text)) return { text, folded: text.toLowerCase(), origin: null };
+  // A page's lines are trimmed and single-spaced already, so `raw` and `text` share every index; other text has no joins.
   let folded = '';
-  let origin: number[] | null = null;
+  const from: number[] = [0];
+  const to: number[] = [0];
+  /** Appends folded characters that stand for `text` from `at` on, one for one, opening a run where they do not go on from the last. */
+  const put = (part: string, at: number): void => {
+    const last = from.length - 1;
+    if (at !== (to[last] ?? 0) + folded.length - (from[last] ?? 0)) {
+      from.push(folded.length);
+      to.push(at);
+    }
+    folded += part;
+  };
+  let join = 0;
   let asciiStart = 0;
   let index = 0;
   const len = text.length;
   while (index < len) {
+    const joined = joins[join] === index;
     const code = text.charCodeAt(index);
-    if (code >= 0x20 && code <= 0x7e) {
+    if (!joined && code >= 0x20 && code <= 0x7e) {
       index++;
       continue;
     }
-    if (index > asciiStart) {
-      const slice = text.slice(asciiStart, index).toLowerCase();
-      if (origin !== null) {
-        for (let at = asciiStart; at < index; at++) origin.push(at);
-      }
-      folded += slice;
+    if (index > asciiStart) put(text.slice(asciiStart, index).toLowerCase(), asciiStart);
+    if (joined) {
+      // The hyphen and the break after it are no part of the word.
+      join++;
+      index += 2;
+      asciiStart = index;
+      continue;
     }
-    const cp = text.codePointAt(index) ?? 0;
-    const charLen = cp > 0xffff ? 2 : 1;
+    const charLen = (text.codePointAt(index) ?? 0) > 0xffff ? 2 : 1;
     const part = foldChar(text.slice(index, index + charLen));
-    // Allocate `origin` lazily only when a code point shifts UTF-16 length (ligatures, combining marks, surrogates).
-    if (origin === null && (charLen !== 1 || part.length !== 1)) {
-      origin = [];
-      for (let at = 0; at < folded.length; at++) origin.push(at);
-    }
-    folded += part;
-    if (origin !== null) {
-      for (let at = 0; at < part.length; at++) origin.push(index);
-    }
+    // Every character a ligature or an accent unfolds into stands for the one it came from.
+    for (const each of part) put(each, index);
     index += charLen;
     asciiStart = index;
   }
-  if (asciiStart < len) {
-    const slice = text.slice(asciiStart, len).toLowerCase();
-    if (origin !== null) {
-      for (let at = asciiStart; at < len; at++) origin.push(at);
-    }
-    folded += slice;
-  }
-  return { text, folded, origin };
+  if (asciiStart < len) put(text.slice(asciiStart, len).toLowerCase(), asciiStart);
+  return { text, folded, origin: from.length > 1 ? { from: Int32Array.from(from), to: Int32Array.from(to) } : null };
 }
 
 /** The query as it is compared. */
@@ -153,10 +187,6 @@ export function pageHit(query: string, pageCount: number): PageHit | null {
   if (number === undefined) return null;
   const page = Number(number);
   return page >= 1 && page <= pageCount ? { kind: 'page', page: page - 1 } : null;
-}
-
-function originOf(text: FoldedText, index: number): number {
-  return text.origin ? (text.origin[index] ?? text.text.length) : index;
 }
 
 /** Text as a snippet prints it: what no font prints is a space. */

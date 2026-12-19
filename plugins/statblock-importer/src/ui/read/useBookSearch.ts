@@ -10,6 +10,7 @@ import {
   type PageTextGroup,
   type SearchPhase,
 } from '../../read/searchModel';
+import { withAlike } from '../../read/searchNear';
 import { flattenContents, MIN_SEARCH_CHARS, parseSearchQuery, searchContents } from '../../read/searchQuery';
 import { runSlicedSearch } from '../../read/slicedSearch';
 import type { OutlineEntry } from '../../source/pdfTypes';
@@ -26,9 +27,11 @@ interface IndexedSearchState {
   readonly headings: readonly HeadingHit[];
   readonly textPages: readonly PageTextGroup[];
   readonly textCount: number;
+  readonly alike: readonly string[];
 }
 
-const EMPTY_STATE: IndexedSearchState = { query: '', revision: -1, headings: [], textPages: [], textCount: 0 };
+const NO_WORDS: readonly string[] = [];
+const EMPTY_STATE: IndexedSearchState = { query: '', revision: -1, headings: [], textPages: [], textCount: 0, alike: NO_WORDS };
 
 /** Bridges minimal test stand-ins that provide only `PageTexts` into a `BookSearchIndex`. */
 function fallbackIndexFor(texts: PageTexts | undefined, pageCount: number): BookSearchIndex | null {
@@ -108,13 +111,16 @@ export function useBookSearch(query: string, statblocks: readonly StatblockName[
     if (index.getProgress().phase === 'idle') index.ensure();
     const phase = index.getProgress().phase;
     if (phase === 'scanned' || phase === 'restricted') {
-      setFound({ query: debounced, revision, headings: [], textPages: [], textCount: 0 });
+      setFound({ query: debounced, revision, headings: [], textPages: [], textCount: 0, alike: NO_WORDS });
       return undefined;
     }
     const controller = new AbortController();
-    void runSlicedSearch(index.indexedPages, debouncedParsed, debouncedContents, controller.signal).then((result) => {
+    // A typed word the book does not hold is looked for as the book's words one letter off it too.
+    const wanted = withAlike(debouncedParsed, index.vocabulary);
+    const alike = wanted.alike ? [...new Set(wanted.alike.flat())] : NO_WORDS;
+    void runSlicedSearch(index.indexedPages, wanted, debouncedContents, controller.signal).then((result) => {
       if (result && !controller.signal.aborted) {
-        setFound({ query: debounced, revision, headings: result.headings, textPages: result.textPages, textCount: result.textCount });
+        setFound({ query: debounced, revision, headings: result.headings, textPages: result.textPages, textCount: result.textCount, alike });
       }
     });
     return () => controller.abort();
@@ -140,6 +146,7 @@ export function useBookSearch(query: string, statblocks: readonly StatblockName[
     headings,
     textPages,
     textCount,
+    alike: current ? current.alike : NO_WORDS,
     index: progress,
     status,
     flat,

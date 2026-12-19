@@ -76,6 +76,12 @@ $line-indent: $spacing-m;
           color: var(--text-normal);
         }
       }
+
+      // All books are searched: the switch is on, in the neutral look of a chosen option.
+      &[aria-pressed='true'] {
+        background: $row-chosen;
+        color: var(--text-normal);
+      }
     }
 
     .asi-book-find__results {
@@ -160,7 +166,8 @@ $line-indent: $spacing-m;
         color: var(--text-normal);
       }
 
-      &[data-kind='text'] {
+      &[data-kind='text'],
+      &[data-in-book] {
         padding-inline-start: $spacing-s + $line-indent;
       }
 

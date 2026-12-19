@@ -19,6 +19,8 @@ import { pickWatchedFolder } from './src/plugin/folderPicker';
 import { FolderWatch } from './src/library/folderWatch';
 import { obsidianWatchVault } from './src/library/watchVault';
 import { registerEntryPoints } from './src/plugin/registerEntryPoints';
+import { shelfOf } from './src/plugin/shelfOf';
+import type { Shelf } from './src/shelf/Shelf';
 import { followMainWindow } from './src/plugin/mainWindow';
 import { SetAsideNotices } from './src/plugin/setAsideNotices';
 import { setAsideText, unopenedText, unwrittenText } from './src/plugin/unopenedText';
@@ -41,6 +43,7 @@ export default class AtlasStatblockImporter extends Plugin {
   private atlas: AtlasWatch | null = null;
   private books: BookLibrary | null = null;
   private importer: Importer | null = null;
+  private shelf: Shelf | null = null;
 
   onload(): void {
     this.register(followMainWindow(() => this.app.workspace.rootSplit.win));
@@ -65,6 +68,7 @@ export default class AtlasStatblockImporter extends Plugin {
       stampOf: (path) => fileStampOf(this.app, path),
       unopened: (fileName, why) => showNotice(unopenedText(fileName, why)),
       lastSystem: { get: () => settings.getSnapshot().lastSystem, set: (choice) => settings.setLastSystem(choice) },
+      shelf: () => this.shelf,
     };
     // A build that extracts no statblocks has no readers nor recogniser to make, and leaves them and their OCR out of its bundle.
     const extracts = BUILD_EXTRACTS;
@@ -83,7 +87,11 @@ export default class AtlasStatblockImporter extends Plugin {
       watchFolder: (collectionId) => pickWatchedFolder(this.app, settings.getSnapshot().watch.folders.map((folder) => folder.path), (path) => settings.watchFolder(path, collectionId), true),
     });
     this.importer = importer;
-    registerEntryPoints(this, importer);
+    // The library's books for the search of all of them, from an open book or from the command.
+    const shelf = shelfOf({ app: this.app, library: books, names: importer.atlasNames, files: bookFiles, sessions, workers: this.workers, missingFile: parts.missingFile, show: (sha256) => void importer.showBook(sha256) });
+    this.shelf = shelf;
+    this.register(() => shelf.release());
+    registerEntryPoints(this, importer, shelf);
     const settingTab = new ImporterSettingTab(this.app, this, settings, () => ({ list: atlas.getSnapshot()?.tokens?.collections() ?? [], defaultId: atlas.getSnapshot()?.tokens?.defaultCollection() ?? null }));
     this.addSettingTab(settingTab);
     this.register(settingTab.follow(atlas.subscribe));

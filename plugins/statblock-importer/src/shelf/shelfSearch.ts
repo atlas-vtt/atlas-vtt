@@ -1,0 +1,91 @@
+import { searchHeadings, searchPageText } from '../read/searchEngine';
+import type { HeadingHit, TextLineHit } from '../read/searchModel';
+import { withAlike } from '../read/searchNear';
+import { proximityRank, scanPageText, type PageScan } from '../read/searchPageText';
+import type { ParsedQuery } from '../read/searchQuery';
+import { SEARCH_SLICE_MS, yieldMainThread } from '../read/slicedSearch';
+import type { ShelfHeld } from './shelfTypes';
+
+/**
+ * One book's answer to a search of all books: how much it holds, and its best few results, the only ones made ready
+ * to show. A word found on thousands of lines of twenty books is counted in each and shown as a handful per book; the
+ * whole list of a book is that book's own search.
+ */
+
+/** Results shown under a book's name, at most, and how many of them may be titles. */
+export const TOP_RESULTS = 5;
+const TOP_TITLES = 2;
+
+export interface ShelfBookResult {
+  readonly sha256: string;
+  readonly title: string;
+  /** Titles and lines of the book that hold the search, all of them. */
+  readonly count: number;
+  /** What leads the books: a title that begins with the search, then anything found as typed, then words one letter off alone. */
+  readonly tier: 0 | 1 | 2;
+  /** The best results, titles first. */
+  readonly top: readonly (HeadingHit | TextLineHit)[];
+  /** The book's words one letter off a typed one that were looked for in its place. */
+  readonly alike: readonly string[];
+}
+
+/** The time one stretch of searching takes before the thread is given back, kept over the books of one search. */
+export class Slices {
+  private began = performance.now();
+
+  constructor(private readonly signal: AbortSignal, private readonly sliceMs = SEARCH_SLICE_MS) {}
+
+  /** Gives the thread back where the stretch is used up; whether the search was stopped meanwhile. */
+  async stopped(): Promise<boolean> {
+    if (performance.now() - this.began < this.sliceMs) return this.signal.aborted;
+    await yieldMainThread();
+    this.began = performance.now();
+    return this.signal.aborted;
+  }
+}
+
+const scanOrder = (a: PageScan, b: PageScan): number => Number(a.near) - Number(b.near) || proximityRank(a.proximity) - proximityRank(b.proximity) || a.page - b.page;
+
+/**
+ * Searches one book as far as it is read: `null` where it holds nothing, `'stopped'` where the search was. Every page is
+ * counted; lines are made ready only on the pages that lead, until the book's few are full.
+ */
+export async function searchShelfBook({ book, index }: ShelfHeld, parsed: ParsedQuery, slices: Slices): Promise<ShelfBookResult | null | 'stopped'> {
+  const pages = index.indexedPages;
+  if (pages.length === 0) return null;
+  const query = withAlike(parsed, index.vocabulary);
+  const titles = searchHeadings(pages, query, []);
+  const scans: PageScan[] = [];
+  let lines = 0;
+  for (const page of pages) {
+    if (await slices.stopped()) return 'stopped';
+    const scan = page && scanPageText(page, query);
+    if (scan) {
+      scans.push(scan);
+      lines += scan.count;
+    }
+  }
+  if (titles.length === 0 && lines === 0) return null;
+  const top: (HeadingHit | TextLineHit)[] = titles.slice(0, TOP_TITLES);
+  for (const scan of scans.sort(scanOrder)) {
+    if (top.length >= TOP_RESULTS) break;
+    const page = pages[scan.page];
+    const group = page && searchPageText(page, query);
+    if (group) top.push(...group.hits.slice(0, TOP_RESULTS - top.length));
+  }
+  const exact = titles.some((title) => !title.near) || scans.some((scan) => !scan.near);
+  const leading = titles[0];
+  return {
+    sha256: book.sha256,
+    title: book.title,
+    count: titles.length + lines,
+    tier: leading && !leading.near && leading.rank <= 1 ? 0 : exact ? 1 : 2,
+    top,
+    alike: query.alike ? [...new Set(query.alike.flat())] : [],
+  };
+}
+
+/** The books in the order they are listed: what leads first (`tier`), then by name, so a book keeps its place as others come. */
+export function shelfOrder(a: ShelfBookResult, b: ShelfBookResult): number {
+  return a.tier - b.tier || a.title.localeCompare(b.title);
+}

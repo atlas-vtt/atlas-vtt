@@ -1,7 +1,7 @@
 import { mergeLineRects, charRect } from '../../read/readerGeometry';
 import type { ReaderLine, ReaderPage } from '../../read/readerTypes';
 import { foldChar } from '../../read/bookSearch';
-import { parseSearchQuery } from '../../read/searchQuery';
+import { isWholeWordMatch, parseSearchQuery } from '../../read/searchQuery';
 import { containsPoint, type Rect } from '../../geometry/rect';
 import type { Highlight } from '../../read/readerTypes';
 import type { PageSelection } from './readerFocus';
@@ -41,7 +41,14 @@ export function selectionOf(page: Pick<ReaderPage, 'lines'>, pageIndex: number, 
   return text && rects.length > 0 ? { page: pageIndex, rects, text } : null;
 }
 
-/** The page's text folded as the search folds it (lines joined by a space, white space single), each character with the page's character it came from. */
+const HYPHENS = '-\u00AD\u2010\u2011';
+const LETTER = /\p{L}/u;
+const SMALL_LETTER = /\p{Ll}/u;
+
+/**
+ * The page's text folded as the search folds it (lines joined by a space, white space single, a word a line's end
+ * broke with a hyphen joined), each character with the page's character it came from.
+ */
 function foldedPage(lines: readonly ReaderLine[]): { readonly folded: string; readonly origin: readonly number[] } {
   let folded = '';
   const origin: number[] = [];
@@ -51,8 +58,16 @@ function foldedPage(lines: readonly ReaderLine[]): { readonly folded: string; re
       origin.push(from);
     }
   };
+  let before: ReaderLine | null = null;
   for (const line of lines) {
-    space(-1);
+    const end = before?.text.trimEnd() ?? '';
+    // "light-" and, on the next line, "ning": the hyphen goes and the word is one, as the search's own text has it.
+    if (end.length > 1 && HYPHENS.includes(end.at(-1) ?? ' ') && LETTER.test(end.at(-2) ?? '') && SMALL_LETTER.test(line.text.trimStart()[0] ?? '')) {
+      const cut = folded.trimEnd().length - 1;
+      folded = folded.slice(0, cut);
+      origin.length = cut;
+    } else space(-1);
+    before = line;
     for (let index = 0; index < line.text.length; index++) {
       const char = line.text[index] ?? ' ';
       if (SPACE.test(char)) {
@@ -73,8 +88,11 @@ export function rectsOverlap(a: Rect, b: Rect, tolerance = 2): boolean {
   return a[0] <= b[2] + tolerance && a[2] >= b[0] - tolerance && a[1] <= b[3] + tolerance && a[3] >= b[1] - tolerance;
 }
 
-/** Every match of `query` (single term, quoted phrase, or multi-word terms) on the page, in order, each as its line boxes. */
-export function findMarks(page: Pick<ReaderPage, 'lines'>, query: string): Rect[][] {
+/**
+ * Every match of `query` (single term, quoted phrase, or multi-word terms) on the page, in order, each as its line
+ * boxes; and every word of `also`, the words found in place of a typed one, where it stands as a word of its own.
+ */
+export function findMarks(page: Pick<ReaderPage, 'lines'>, query: string, also: readonly string[] = []): Rect[][] {
   const parsed = parseSearchQuery(query);
   if (parsed.terms.length === 0) return [];
   const { folded, origin } = foldedPage(page.lines);
@@ -97,8 +115,13 @@ export function findMarks(page: Pick<ReaderPage, 'lines'>, query: string): Rect[
   } else {
     collect(parsed.folded, false);
     for (const term of parsed.terms) collect(term.text, true);
-    ranges.sort((a, b) => a.start - b.start || a.end - b.end);
   }
+  for (const word of also) {
+    for (let at = folded.indexOf(word); at >= 0; at = folded.indexOf(word, at + word.length)) {
+      if (isWholeWordMatch(folded, at, word.length)) ranges.push({ start: at, end: at + word.length });
+    }
+  }
+  if (parsed.terms.length > 1 || also.length > 0) ranges.sort((a, b) => a.start - b.start || a.end - b.end);
 
   const marks: Rect[][] = [];
   for (const range of ranges) {

@@ -1,14 +1,17 @@
 import React from 'react';
 import { t } from '../../../i18n';
-import type { BookSearchHit, TextLineHit } from '../../../read/searchModel';
-import { cutLine, type FindRow, type FindSection } from './findList';
+import type { TextLineHit } from '../../../read/searchModel';
+import { cutLine, type FindHit, type FindRow, type FindSection } from './findList';
+import { pageLong, pageShort } from './pageNames';
 
 /** The rows of the search's list: a section's name, a page's head over its lines, and the results themselves. */
 
-const SECTION_LABELS: Record<FindSection, 'book.find.statblocks' | 'book.find.titles' | 'book.find.text'> = {
+const SECTION_LABELS: Record<FindSection, 'book.find.statblocks' | 'book.find.titles' | 'book.find.text' | 'book.find.similar' | 'book.find.books'> = {
   statblocks: 'book.find.statblocks',
   titles: 'book.find.titles',
   text: 'book.find.text',
+  similar: 'book.find.similar',
+  books: 'book.find.books',
 };
 
 /** A line of the text: what leads up to the match kept short and cut at its start, the match and what follows cut at the row's end. */
@@ -24,15 +27,20 @@ function TextLine({ hit, lead }: { hit: TextLineHit; lead: number }): React.JSX.
   );
 }
 
-function HitContent({ hit, lead }: { hit: BookSearchHit; lead: number }): React.JSX.Element {
-  if (hit.kind === 'text') return <TextLine hit={hit} lead={lead} />;
+/** A result's own content; `paged` says its page beside a line of text, which stands under no page's head. */
+function HitContent({ hit, lead, paged }: { hit: FindHit; lead: number; paged: boolean }): React.JSX.Element {
+  if (hit.kind === 'book') {
+    return (
+      <>
+        <span className="asi-book-find__label">{hit.title}</span>
+        <span className="asi-book-find__tally">{t('book.find.tally', { count: hit.count })}</span>
+      </>
+    );
+  }
+  const page = <span className="asi-book-find__page">{pageShort(hit.page)}</span>;
+  if (hit.kind === 'text') return <><TextLine hit={hit} lead={lead} />{paged && page}</>;
   if (hit.kind === 'page') return <span className="asi-book-find__label">{t('book.find.goToPage', { page: hit.page + 1 })}</span>;
-  return (
-    <>
-      <span className="asi-book-find__label">{hit.kind === 'statblock' ? hit.name : hit.title}</span>
-      <span className="asi-book-find__page">{t('book.find.page', { page: hit.page + 1 })}</span>
-    </>
-  );
+  return <><span className="asi-book-find__label">{hit.kind === 'statblock' ? hit.name : hit.title}</span>{page}</>;
 }
 
 export interface FindRowProps {
@@ -64,7 +72,7 @@ export const FindRowView = React.memo(function FindRowView({ row, listId, top, a
   if (row.kind === 'page') {
     return (
       <div ref={measure} data-index={index} className="asi-book-find__row asi-book-find__group" data-key={row.key} style={style} role="presentation">
-        <span>{t('book.pageLabel', { page: row.page + 1 })}</span>
+        <span>{pageLong(row.page)}</span>
         <span className="asi-book-find__tally">{t('book.find.tally', { count: row.count })}</span>
       </div>
     );
@@ -80,6 +88,7 @@ export const FindRowView = React.memo(function FindRowView({ row, listId, top, a
       aria-setsize={total}
       className="asi-book-find__row asi-book-find__hit"
       data-kind={row.hit.kind}
+      data-in-book={row.book === undefined ? undefined : ''}
       data-key={row.key}
       data-at={at}
       style={style}
@@ -87,7 +96,7 @@ export const FindRowView = React.memo(function FindRowView({ row, listId, top, a
       onMouseDown={(event) => event.preventDefault()}
       onClick={() => onPick(at)}
     >
-      <HitContent hit={row.hit} lead={lead} />
+      <HitContent hit={row.hit} lead={lead} paged={row.book !== undefined} />
     </div>
   );
 });

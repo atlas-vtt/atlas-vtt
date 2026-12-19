@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { FindMark, FindMarkHit } from '../BookFind';
+import type { FindMark, FindMarkHit } from './foundMark';
 
 /**
  * How long the matches stay marked on the pages once a result was gone to, and how long they then take to fade. The
@@ -9,8 +9,8 @@ export const FOUND_HOLD_MS = 2600;
 export const FOUND_FADE_MS = 900;
 
 export interface FoundMarks {
-  /** A result was gone to: its query's matches are marked from now, `hit` set apart. */
-  readonly light: (query: string, hit: FindMarkHit | null) => void;
+  /** A result was gone to: its query's matches are marked from now, `hit` set apart; `also` are the words found in place of a typed one. */
+  readonly light: (query: string, hit: FindMarkHit | null, also: readonly string[]) => void;
   /** Nothing is marked any more, at once: the query changed, or the search closed. */
   readonly clear: () => void;
 }
@@ -28,7 +28,7 @@ export function useFoundMarks(onMark: ((mark: FindMark | null) => void) | undefi
     const timer = window.setTimeout(() => setLit(null), lit.since + FOUND_HOLD_MS + FOUND_FADE_MS - performance.now());
     return () => window.clearTimeout(timer);
   }, [lit]);
-  const light = useCallback((query: string, hit: FindMarkHit | null): void => setLit({ query, hit, since: performance.now() }), []);
+  const light = useCallback((query: string, hit: FindMarkHit | null, also: readonly string[]): void => setLit({ query, hit, also, since: performance.now() }), []);
   const clear = useCallback((): void => setLit(null), []);
   return { light, clear };
 }

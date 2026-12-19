@@ -1,5 +1,5 @@
 import React from 'react';
-import { ChevronDown, ChevronUp, Search, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, Library, Search, X } from 'lucide-react';
 import { t } from '../../../i18n';
 import { Button, LabelTooltip } from '../../common/primitives';
 
@@ -18,22 +18,24 @@ export interface FindFieldProps {
   readonly onShow: () => void;
   readonly onStep: (by: 1 | -1) => void;
   readonly onClose: () => void;
+  /** Whether all books are searched, and the way to change it; absent where there is only the one book. */
+  readonly scope?: { readonly all: boolean; readonly onToggle: () => void };
 }
 
 /** A button inside the field. A press of the pointer leaves the focus in the field, so Enter goes on walking the results. */
-function FieldButton({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }): React.JSX.Element {
+function FieldButton({ label, pressed, onClick, children }: { label: string; pressed?: boolean; onClick: () => void; children: React.ReactNode }): React.JSX.Element {
   return (
     <LabelTooltip label={label}>
-      <Button type="button" variant="ghost" size="icon" className="asi-book-find__step" aria-label={label} onMouseDown={(event) => event.preventDefault()} onClick={onClick}>{children}</Button>
+      <Button type="button" variant="ghost" size="icon" className="asi-book-find__step" aria-label={label} aria-pressed={pressed} onMouseDown={(event) => event.preventDefault()} onClick={onClick}>{children}</Button>
     </LabelTooltip>
   );
 }
 
 /**
  * The search's field: what is typed, then where the current result stands among all ("3 of 41") with the way to the
- * one before and the next, and the way to close the search.
+ * one before and the next, the switch between this book and all books, and the way to close the search.
  */
-export function FindField({ input, query, placeholder, listId, expanded, activeId, count, onQuery, onKeyDown, onShow, onStep, onClose }: FindFieldProps): React.JSX.Element {
+export function FindField({ input, query, placeholder, listId, expanded, activeId, count, onQuery, onKeyDown, onShow, onStep, onClose, scope }: FindFieldProps): React.JSX.Element {
   return (
     <div className="asi-book-find__field">
       <Search aria-hidden />
@@ -59,6 +61,7 @@ export function FindField({ input, query, placeholder, listId, expanded, activeI
           <FieldButton label={t('book.find.next')} onClick={() => onStep(1)}><ChevronDown aria-hidden /></FieldButton>
         </>
       )}
+      {scope && <FieldButton label={t(scope.all ? 'book.find.thisBook' : 'book.find.allBooks')} pressed={scope.all} onClick={scope.onToggle}><Library aria-hidden /></FieldButton>}
       <FieldButton label={t('book.find.close')} onClick={onClose}><X aria-hidden /></FieldButton>
     </div>
   );

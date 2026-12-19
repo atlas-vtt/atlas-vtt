@@ -69,7 +69,8 @@ function FoundFade({ since, children }: { since: number; children: React.ReactNo
 export function FindMarks({ data, pageIndex, page }: { data: ReaderPage; pageIndex: number; page: PageSize }): React.JSX.Element | null {
   const { mark } = useReader();
   const query = mark?.query ?? '';
-  const marks = useMemo(() => (query ? findMarks(data, query) : []), [data, query]);
+  const also = mark?.also;
+  const marks = useMemo(() => (query ? findMarks(data, query, also) : []), [data, query, also]);
   if (!mark || marks.length === 0) return null;
   const current = currentMark(marks, mark.hit?.page === pageIndex ? mark.hit : null);
   return (

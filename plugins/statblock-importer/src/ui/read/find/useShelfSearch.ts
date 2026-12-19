@@ -1,0 +1,106 @@
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { MIN_SEARCH_CHARS, parseSearchQuery } from '../../../read/searchQuery';
+import type { Shelf } from '../../../shelf/Shelf';
+import { searchShelfBook, shelfOrder, Slices, type ShelfBookResult } from '../../../shelf/shelfSearch';
+import type { ShelfSnapshot } from '../../../shelf/shelfTypes';
+
+/** The pause after a key before all books are searched: short, as most of the search of a book is counting. */
+const TYPING_MS = 90;
+/** Books answered within this time of each other are shown at once. */
+const SHOW_EVERY_MS = 32;
+
+const NO_BOOKS: readonly ShelfBookResult[] = [];
+const NO_SHELF: ShelfSnapshot = { revision: 0, books: [], reading: 0, scanned: 0 };
+const noShelf = (): (() => void) => () => undefined;
+
+export interface ShelfSearch {
+  /** The books that hold the search, the leading first, each with its best few results. */
+  readonly books: readonly ShelfBookResult[];
+  /** Books whose text is still being read. */
+  readonly reading: number;
+  /** Books found scanned, with no text, as they were read for this search. */
+  readonly scanned: number;
+  /** Every book that is read has been searched for the query as it stands. */
+  readonly settled: boolean;
+  /** `books` still answer the query before. */
+  readonly stale: boolean;
+}
+
+const IDLE: ShelfSearch = { books: NO_BOOKS, reading: 0, scanned: 0, settled: true, stale: false };
+
+/** What one book answered to one query at one state of its index: asked again only once either changes. */
+interface Answer {
+  readonly query: string;
+  readonly revision: number;
+  readonly result: ShelfBookResult | null;
+}
+
+/**
+ * Searches all the library's books but `except` for `query`, while `on`: the shelf's indexes are held for as long,
+ * each book is searched once per query and per state of its index, a stretch at a time, and the books are told as
+ * they answer. A book that is still being read is searched again as more of it is read.
+ */
+export function useShelfSearch(shelf: Shelf | null, query: string, on: boolean, except: string | null): ShelfSearch {
+  const active = on && shelf !== null;
+  useEffect(() => (active ? shelf.hold() : undefined), [active, shelf]);
+  const snapshot = useSyncExternalStore(shelf ? shelf.subscribe : noShelf, shelf ? shelf.getSnapshot : () => NO_SHELF);
+  const searched = active && parseSearchQuery(query).charCount >= MIN_SEARCH_CHARS;
+  const [typed, setTyped] = useState('');
+  useEffect(() => {
+    if (!searched) {
+      setTyped('');
+      return undefined;
+    }
+    const timer = window.setTimeout(() => setTyped(query), TYPING_MS);
+    return () => window.clearTimeout(timer);
+  }, [query, searched]);
+  const answers = useRef(new Map<string, Answer>());
+  const [found, setFound] = useState<{ readonly query: string; readonly revision: number; readonly books: readonly ShelfBookResult[] }>({ query: '', revision: -1, books: NO_BOOKS });
+
+  useEffect(() => {
+    if (!active) answers.current.clear();
+    if (!active || typed === '') return undefined;
+    const controller = new AbortController();
+    const parsed = parseSearchQuery(typed);
+    const kept = answers.current;
+    const books = snapshot.books.filter((each) => each.book.sha256 !== except);
+    const show = (revision: number): void => {
+      const listed = books.flatMap((each) => {
+        const answer = kept.get(each.book.sha256);
+        return answer?.query === typed && answer.result ? [answer.result] : [];
+      });
+      setFound({ query: typed, revision, books: listed.sort(shelfOrder) });
+    };
+    void (async () => {
+      const slices = new Slices(controller.signal);
+      let shown = performance.now();
+      for (const each of books) {
+        const before = kept.get(each.book.sha256);
+        const revision = each.index.revision;
+        if (before?.query === typed && before.revision === revision) continue;
+        const result = await searchShelfBook(each, parsed, slices);
+        if (result === 'stopped') return;
+        kept.set(each.book.sha256, { query: typed, revision, result });
+        if (performance.now() - shown >= SHOW_EVERY_MS) {
+          show(-1);
+          shown = performance.now();
+        }
+      }
+      if (!controller.signal.aborted) show(snapshot.revision);
+    })();
+    return () => controller.abort();
+  }, [active, typed, snapshot, except]);
+
+  return useMemo(() => {
+    if (!searched) return active ? { ...IDLE, reading: snapshot.reading, scanned: snapshot.scanned } : IDLE;
+    const current = found.query === query;
+    return {
+      // What the books answered to the query before stands until they answer this one: the list keeps its shape as keys are typed.
+      books: found.books,
+      reading: snapshot.reading,
+      scanned: snapshot.scanned,
+      settled: current && typed === query && found.revision === snapshot.revision,
+      stale: !current && found.books.length > 0,
+    };
+  }, [active, searched, found, query, typed, snapshot]);
+}

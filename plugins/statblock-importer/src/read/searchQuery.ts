@@ -25,12 +25,16 @@ export interface ParsedQuery {
   readonly terms: readonly QueryTerm[];
   /** Count of non-space folded characters across all terms. */
   readonly charCount: number;
+  /** For each term, the book's words one letter off it that are looked for too (`searchNear.ts`); absent where none is. */
+  readonly alike?: readonly (readonly string[])[];
 }
 
 export interface TitleRankScore {
   readonly rank: TitleMatchRank;
   /** Secondary tiebreaker within `rank`: exact match before word-boundary match before prefix. */
   readonly subRank: number;
+  /** The title holds a word one letter off a typed one, in place of that one. */
+  readonly near?: boolean;
 }
 
 const WORD_CHAR = /[\p{L}\p{N}]/u;
@@ -125,6 +129,34 @@ export function rankTitleMatch(foldedTitle: string, query: ParsedQuery): TitleRa
   return allWordStart ? { rank: 3, subRank: allWholeWord ? 0 : 1 } : { rank: 4, subRank: 0 };
 }
 
+/** Whether `haystack` holds `needle` as a word of its own. */
+export function holdsWord(haystack: string, needle: string): boolean {
+  for (let at = haystack.indexOf(needle); at >= 0; at = haystack.indexOf(needle, at + 1)) {
+    if (isWholeWordMatch(haystack, at, needle.length)) return true;
+  }
+  return false;
+}
+
+/**
+ * Ranks `foldedTitle` as `rankTitleMatch` does and, where a typed word is missing from it, as the title that holds a
+ * word one letter off it in its place (`query.alike`), marked `near`; `null` if a term is missing either way.
+ */
+export function rankTitle(foldedTitle: string, query: ParsedQuery): TitleRankScore | null {
+  const exact = rankTitleMatch(foldedTitle, query);
+  if (exact || !query.alike) return exact;
+  const terms: QueryTerm[] = [];
+  for (const [index, term] of query.terms.entries()) {
+    if (foldedTitle.includes(term.text)) terms.push(term);
+    else {
+      const found = query.alike[index]?.find((word) => holdsWord(foldedTitle, word));
+      if (found === undefined) return null;
+      terms.push({ text: found, phrase: false });
+    }
+  }
+  const score = rankTitleMatch(foldedTitle, { ...query, terms, folded: terms.map((term) => term.text).join(' ') });
+  return score && { ...score, near: true };
+}
+
 /** Flattened PDF outline entry pre-folded for fast matching. */
 export interface FlatContentsEntry {
   readonly title: string;
@@ -154,14 +186,15 @@ export function flattenContents(entries: readonly OutlineEntry[]): FlatContentsE
   return flat;
 }
 
-/** Matches `query` against flattened contents entries, ranked starts-with > word-start > contains, then outline order. */
+/** Matches `query` against flattened contents entries, ranked starts-with > word-start > contains, then outline order; titles that hold only a word one letter off come last. */
 export function searchContents(entries: readonly FlatContentsEntry[], query: ParsedQuery): ContentsHit[] {
   if (query.charCount < MIN_SEARCH_CHARS || entries.length === 0) return [];
-  const ranked: { readonly hit: ContentsHit; readonly rank: TitleMatchRank; readonly subRank: number; readonly order: number }[] = [];
+  const ranked: { readonly hit: ContentsHit; readonly near: boolean; readonly rank: TitleMatchRank; readonly subRank: number; readonly order: number }[] = [];
   for (const entry of entries) {
-    const score = rankTitleMatch(entry.folded, query);
+    const score = rankTitle(entry.folded, query);
     if (!score) continue;
     ranked.push({
+      near: score.near === true,
       rank: score.rank,
       subRank: score.subRank,
       order: entry.order,
@@ -172,10 +205,11 @@ export function searchContents(entries: readonly FlatContentsEntry[], query: Par
         depth: entry.depth,
         top: entry.top,
         rank: score.rank,
+        ...(score.near ? { near: true } : {}),
         place: { page: entry.page, top: entry.top, rects: [], line: null, statblockId: null },
       },
     });
   }
-  ranked.sort((a, b) => a.rank - b.rank || a.subRank - b.subRank || a.order - b.order);
+  ranked.sort((a, b) => Number(a.near) - Number(b.near) || a.rank - b.rank || a.subRank - b.subRank || a.order - b.order);
   return ranked.map((each) => each.hit);
 }

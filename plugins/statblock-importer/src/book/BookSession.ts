@@ -1,3 +1,4 @@
+import type { Shelf } from '../shelf/Shelf';
 import type { AtlasSource } from '../atlas/atlas';
 import { bookStatus, sameStatus, UNREAD, type BookStatus } from './bookStatus';
 import type { PdfDocument } from './pdfDocument';
@@ -44,6 +45,8 @@ interface SessionParts {
   readonly extracted: boolean;
   /** Flushes any deferred catalogue write once the session's files finish writing on close. */
   readonly onClosed?: () => Promise<void>;
+  /** The library's books as a search reaches them all, once the importer has it; none where books are opened alone. */
+  readonly shelf?: () => Shelf | null;
 }
 
 /** A session that extracts statblocks. */
@@ -88,6 +91,11 @@ export class BookSession {
   readonly tokenPictures: TokenPictures;
   /** Background whole-book search index, built in the PDF worker and cached on disk. */
   readonly searchIndex: BookSearchIndex;
+  /** The library's books as this book's search reaches them all; `null` where there is no library to search. */
+  get shelf(): Shelf | null {
+    return this.deps.shelf?.() ?? null;
+  }
+
   readonly createdAt = Date.now();
   private attached: Attached | null = null;
   private offWork: () => void = () => undefined;
