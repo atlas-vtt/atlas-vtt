@@ -4,6 +4,7 @@ import { restorePlayerWindow } from './services/PlayerWindowPresenter';
 import { t } from './i18n';
 import type { PlayerCameraState } from './types/playerCamera';
 import { isRecord } from './utils/guards';
+import { PLAYER_WINDOW_CLASS } from './ui/playerWindowMark';
 
 export type { PlayerCameraState } from './types/playerCamera';
 
@@ -99,7 +100,7 @@ export class LocalPlayerView extends ItemView {
     this.isClosed = false;
     this.contentEl.addClass('atlas-local-player-content');
     this.contentEl.setText(t('view.connecting'));
-    if (this.contentEl.win !== window) this.contentEl.doc.body.addClass('atlas-player-window');
+    if (this.contentEl.win !== window) this.contentEl.doc.body.addClass(PLAYER_WINDOW_CLASS);
   }
 
   async onClose(): Promise<void> {
@@ -107,7 +108,7 @@ export class LocalPlayerView extends ItemView {
     if (this.restoreTimer !== null) window.clearTimeout(this.restoreTimer);
     const service = PlayerWindowService.getInstance();
     if (service?.ownsView(this)) service.destroy(false);
-    this.contentEl.doc.body.removeClass('atlas-player-window', 'atlas-player-window--live');
+    this.contentEl.doc.body.removeClass(PLAYER_WINDOW_CLASS, 'atlas-player-window--live');
     this.contentEl.empty();
   }
 }

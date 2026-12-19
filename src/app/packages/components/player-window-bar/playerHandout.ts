@@ -8,7 +8,7 @@ const lootInWindow = (): boolean => PlayerLootDisplay.get().showsInWindow()
 const imageShown = (): boolean => ImageDisplayService.getInstance()?.isImageDisplayed() ?? false
 
 /** Hears what `handoutShown` reads: the loot window, and the image display with whatever stands in front of it. */
-function subscribeToHandouts(listener: () => void): () => void {
+export function subscribeToHandouts(listener: () => void): () => void {
   const stopLoot = PlayerLootDisplay.get().subscribe(listener)
   const stopImage = onImageDisplayChange(listener)
   return () => {

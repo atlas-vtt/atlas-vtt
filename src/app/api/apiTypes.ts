@@ -165,6 +165,15 @@ export interface AtlasApi {
      * WebP, writing nothing.
      */
     readonly showImage: (image: ArrayBuffer, name: string) => Promise<boolean>;
+    /**
+     * Whether players are shown a handout now: a displayed image, in the player window or at an online table, or the
+     * loot window. It is what the player window's bar reads to offer its take-back.
+     */
+    readonly handoutShown: () => boolean;
+    /** Calls `listener` whenever `handoutShown` may answer differently. */
+    readonly onHandoutChange: (listener: () => void) => Remove;
+    /** Takes the handout back from the players, as the bar's button does. */
+    readonly takeBackHandout: () => void;
   };
   readonly views: {
     /**

@@ -1,11 +1,11 @@
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { BookOpen, FileText } from 'lucide-react';
 import type { App } from 'obsidian';
 import type { BookProvider } from '../../../api/apiTypes';
 import { BookStore } from '../../../books/BookStore';
 import { bookName, type BookAsset } from '../../../books/bookTypes';
 import { t } from '../../../i18n';
-import { useBookProvider } from '../../../packages/components/asset-manager/hooks/useBookCards';
+import { booksUnread, useBookProvider, useStoredBooks } from '../../../packages/components/asset-manager/hooks/useBookCards';
 import { coverUrl } from '../../../packages/components/asset-manager/utils/bookCards';
 import { SegmentedControl, type SegmentedOption } from '../../../packages/components/primitives/SegmentedControl';
 import LinkedNotePicker from '../LinkedNotePicker';
@@ -15,17 +15,15 @@ import { ItemPicker, type PickerItem } from '../ItemPicker';
 export const isBookPath = (path: string | null): boolean => path !== null && path.toLowerCase().endsWith('.pdf');
 
 const NO_BOOKS: readonly BookAsset[] = [];
-const followNothing = (): (() => void) => () => undefined;
-const noBooks = (): readonly BookAsset[] => NO_BOOKS;
 
 /** The registered provider's books, while it shows books in a host of Atlas's (`BookProvider.show`); read once `active`. */
 export function useShownBooks(app: App, active: boolean): { provider: BookProvider | null; books: readonly BookAsset[] } {
   const registered = useBookProvider();
   const provider = registered?.show ? registered : null;
   const store = provider ? BookStore.forApp(app) : null;
-  const all = useSyncExternalStore(store?.subscribe ?? followNothing, store?.getSnapshot ?? noBooks);
+  const all = useStoredBooks(store);
   useEffect(() => {
-    if (store && active) store.load().catch((error: unknown) => console.error('[Atlas] Reading the books failed:', error));
+    if (store && active) store.load().catch(booksUnread);
   }, [store, active]);
   const books = provider ? all.filter((book) => book.provider === provider.id) : NO_BOOKS;
   return { provider, books };

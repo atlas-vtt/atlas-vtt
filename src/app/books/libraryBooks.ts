@@ -1,6 +1,7 @@
 import type { App } from 'obsidian';
 import type { BookProvider } from '../api/apiTypes';
-import { stillRunning, type Running } from '../api/apiRunning';
+import { stillRunning, untilUnloaded, type Running } from '../api/apiRunning';
+import { runInBackground } from '../utils/backgroundTask';
 import { collectionIdOfPath } from '../services/assetPaths';
 import { AssetService } from '../services/AssetService';
 import type { PlacementContext } from './bookPlacement';
@@ -147,6 +148,11 @@ export async function followCollections(app: App, running: Running = () => true)
   const store = BookStore.forApp(app);
   const context = await stillRunning(running, placementOf(app));
   tellMoved(await stillRunning(running, store.edit((books) => placeBooks(books, context, Date.now()))), 'atlas');
+}
+
+/** `followCollections` in the background, settled quietly where Atlas unloads meanwhile. */
+export function followCollectionsLater(app: App, running?: Running): void {
+  runInBackground(untilUnloaded(followCollections(app, running)), 'Placing books in their collections');
 }
 
 /** Gives a book the user's own name; an empty one shows the provider's name again (`renameBook`). */

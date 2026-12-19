@@ -255,10 +255,33 @@ export class TFolder extends TAbstractFile {
   }
 }
 
+const noticeContainers = new WeakMap<Window, HTMLElement>();
+
+/**
+ * Obsidian's notice as its `app.js` (1.15) makes one: in the window Obsidian counts active (`activeWindow`), in that
+ * window's notice container, which the main window makes and moves into the other window's body. Without a DOM
+ * (the tests that run in Node) it has no element, as `showNotice` allows for.
+ */
 export class Notice {
-  // Keep a signature close to Obsidian's constructor.
-  constructor(_message: string | DocumentFragment, _timeout?: number) {}
-  hide(): void {}
+  declare containerEl: HTMLElement;
+  constructor(message: string | DocumentFragment, _timeout?: number) {
+    if (typeof document === 'undefined') return;
+    const win = activeWindow;
+    let container = noticeContainers.get(win);
+    // Obsidian keeps one container per window for good; a test that emptied the page starts with none.
+    if (!container?.isConnected) {
+      container = createDiv('notice-container');
+      noticeContainers.set(win, container);
+      win.document.body.appendChild(container);
+    }
+    this.containerEl = container.createDiv('notice');
+    this.containerEl.createDiv('notice-message').append(message);
+  }
+  hide(): void {
+    const container = this.containerEl?.parentElement;
+    this.containerEl?.remove();
+    if (container?.childElementCount === 0) container.remove();
+  }
 }
 
 export interface RequestUrlParam {

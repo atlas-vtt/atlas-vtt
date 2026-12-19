@@ -1,6 +1,7 @@
 import { useEffect, useState, type RefObject } from 'react';
 import { isWithin } from './screenKeys';
 
+const KEY_EVENTS = ['keydown', 'keyup', 'keypress'] as const;
 const NONE_LEAVES = (): boolean => false;
 
 /**
@@ -39,14 +40,10 @@ export function useNoteFocus(isOpen: boolean, screenRef: RefObject<HTMLDivElemen
       }
     };
 
-    notesSection.addEventListener('keydown', stopKeyPropagation as EventListener);
-    notesSection.addEventListener('keyup', stopKeyPropagation as EventListener);
-    notesSection.addEventListener('keypress', stopKeyPropagation as EventListener);
+    for (const type of KEY_EVENTS) notesSection.addEventListener(type, stopKeyPropagation as EventListener);
 
     return () => {
-      notesSection.removeEventListener('keydown', stopKeyPropagation as EventListener);
-      notesSection.removeEventListener('keyup', stopKeyPropagation as EventListener);
-      notesSection.removeEventListener('keypress', stopKeyPropagation as EventListener);
+      for (const type of KEY_EVENTS) notesSection.removeEventListener(type, stopKeyPropagation as EventListener);
     };
   }, [isOpen, isNoteFocused, screenRef, leaves]);
 
