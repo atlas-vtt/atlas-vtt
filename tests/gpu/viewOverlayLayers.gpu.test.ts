@@ -19,13 +19,7 @@ import { DASHBOARD_THEME } from './dashboardTheme';
 const context = vi.hoisted(() => ({
   settings: null as unknown,
   app: null as unknown,
-  service: { getWindow: () => window, setCurtain: (): void => undefined, freezeCamera: (): void => undefined, unfreezeCamera: (): void => undefined, isFrozen: () => false, isWindowOpen: () => true, isTrueScale: () => false, destroy: (): void => undefined },
 }));
-vi.mock('../../src/app/services/PlayerWindowService', () => ({ PlayerWindowService: { getInstance: () => context.service } }));
-vi.mock('../../src/app/services/PlayerWindowPresenter', () => ({ presentTab: () => undefined, openPlayerWindow: async () => undefined }));
-vi.mock('../../src/app/platform/desktopOnly', () => ({ isDesktopApp: () => true, desktopOnly: <T,>(...items: T[]): T[] => items }));
-vi.mock('../../src/app/services/playerWindowDisplay', () => ({ fullScreenAvailable: () => false, setPlayerWindowFullScreen: async () => undefined, refreshPlayerWindowDisplay: () => undefined }));
-vi.mock('../../src/app/resources/useMapResources', () => ({ useMapResources: () => [] }));
 vi.mock('../../src/app/keyboard/useMapHotkeys', async (original) => ({ ...(await original<object>()), useAtlasSettings: () => context.settings }));
 vi.mock('../../src/app/react/components/dm-screen/sound/SoundPane', () => ({ SoundPane: () => null }));
 vi.mock('../../src/app/react/root/AtlasUIContext', async (original) => ({ ...(await original<object>()), useAtlasUI: () => ({ app: context.app, view: {} }) }));
