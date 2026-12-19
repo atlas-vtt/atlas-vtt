@@ -107,7 +107,7 @@ export function Sidebar({
     id: tag.id,
     name: tag.name,
     count: countedAssets.filter((asset) => hasAssetTag(asset.tags, tag)).length,
-  })), [tags, countedAssets]);
+  })).toSorted((a, b) => a.name.localeCompare(b.name)), [tags, countedAssets]);
   const storeState = storeTags?.state;
   const items = useMemo(() => (storeState ? storeTagItems(storeState) : libraryItems), [storeState, libraryItems]);
   const query = tagsSearchQuery.toLowerCase();

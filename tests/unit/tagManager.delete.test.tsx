@@ -49,6 +49,10 @@ it('names its search field for what it searches', () => {
   expect(screen.getByRole('textbox', { name: 'Search or create collections' })).toBeTruthy();
 });
 
+it('lists tags alphabetically, whatever order they were made in', () => {
+  expect([...document.querySelectorAll('.atlas-item-name')].map((name) => name.textContent)).toEqual(['Beast', 'Dragon', 'testTag']);
+});
+
 it('deletes the selected tags by id', async () => {
   fireEvent.click(checkbox('Dragon'));
   fireEvent.click(checkbox('testTag'));
