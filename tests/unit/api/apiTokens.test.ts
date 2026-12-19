@@ -170,8 +170,8 @@ describe('libraryTokens.list', () => {
     const listed = await api.libraryTokens.list(collection);
 
     expect([...listed].sort((a, b) => a.name.localeCompare(b.name))).toEqual([
-      { id: hag.id, name: 'Bog hag', imagePath: hag.imagePath },
-      { id: warden.id, name: 'Marsh Warden', imagePath: warden.imagePath, statblockPath: 'Bestiary/Marsh Warden.md' },
+      { id: hag.id, name: 'Bog hag', imagePath: hag.imagePath, tags: [] },
+      { id: warden.id, name: 'Marsh Warden', imagePath: warden.imagePath, tags: [], statblockPath: 'Bestiary/Marsh Warden.md' },
     ]);
     expect(Object.isFrozen(listed) && listed.every((entry) => Object.isFrozen(entry))).toBe(true);
     expect(await api.libraryTokens.list(other)).toHaveLength(1);
