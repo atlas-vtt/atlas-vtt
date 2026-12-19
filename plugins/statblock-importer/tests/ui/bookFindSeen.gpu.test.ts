@@ -2,6 +2,7 @@ import { afterEach, beforeAll, describe, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '../../styles/importer.scss';
 import { t } from '../../src/i18n';
+import { FOUND_FADE_MS, FOUND_HOLD_MS } from '../../src/ui/read/find/useFoundMarks';
 import { inPageWorkers } from '../support/inPageWorkers';
 import type { ScreenStage } from '../support/screenStage';
 import { heldIndex, WORDS } from '../support/searchBook';
@@ -55,6 +56,8 @@ describe.each(THEMES)('the search in every place the reader lives (screenshots),
       await typeSearch(opened.host, WORDS.title);
       await shot(`${name}-${theme}-1-typed`);
       await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');
+      // The pointer comes to a row from the field: that row is the active one now.
+      await userEvent.hover(opened.host.querySelector('.asi-book-find__field') ?? opened.host);
       await userEvent.hover(opened.host.querySelectorAll('.asi-book-find__hit')[6] ?? opened.host);
       await settle(200);
       await shot(`${name}-${theme}-2-walked`);
@@ -66,6 +69,21 @@ describe.each(THEMES)('the search in every place the reader lives (screenshots),
       await shot(`${name}-${theme}-4-next`);
     }));
   }
+
+  it('the matches of a result gone to, standing and half faded', () => unacted(async () => {
+    const opened = await open({ mode: 'full', theme, layout: 'single' });
+    for (let times = 0; times < 3; times++) opened.host.querySelector<HTMLElement>(`[aria-label="${t('book.zoomIn')}"]`)?.click();
+    await typeSearch(opened.host, WORDS.title);
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}{Enter}');
+    await settle(1300);
+    await shot(`marks-${theme}-1-standing`);
+    for (const fading of document.getAnimations().filter((each) => each instanceof CSSAnimation && each.animationName === 'asi-reader-found')) {
+      fading.pause();
+      fading.currentTime = FOUND_HOLD_MS + FOUND_FADE_MS * 0.55;
+    }
+    await settle(100);
+    await shot(`marks-${theme}-2-fading`);
+  }));
 
   it('the words of each kind in a wide panel', () => unacted(async () => {
     const opened = await open({ mode: 'floating', width: 1100, height: 700, theme });

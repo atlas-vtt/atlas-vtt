@@ -81,6 +81,8 @@ export interface FindStage {
   readonly type: (text: string) => void;
   /** A key pressed in the field: whether the field took it. */
   readonly press: (key: string, shift?: boolean) => boolean;
+  /** The pointer over the result whose text holds `text`, at the place `x`, `y` of the window. */
+  readonly point: (text: string, x: number, y: number) => void;
   /** The list's rows in view, each as its kind and its parts' text; a line of the text as the words set apart in it. */
   readonly rows: () => string[][];
   readonly current: () => string | null;
@@ -155,6 +157,11 @@ export function mountFind(session: BookSession, { read = false, statblocks = nul
       const event = new KeyboardEvent('keydown', { key, shiftKey: shift, bubbles: true, cancelable: true });
       act(() => void (field() ?? document.body).dispatchEvent(event));
       return event.defaultPrevented;
+    },
+    point: (text, x, y) => {
+      const row = [...host.querySelectorAll<HTMLElement>('[role="option"]')].find((each) => each.textContent?.includes(text));
+      if (!row) throw new Error(`no result with ${text}`);
+      act(() => void row.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: x, clientY: y })));
     },
     rows: () => [...host.querySelectorAll<HTMLElement>('.asi-book-find__row')]
       .sort((a, b) => Number(a.dataset.index) - Number(b.dataset.index))
