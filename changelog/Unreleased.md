@@ -11,6 +11,7 @@
 
 ## Fixed
 
+- While the player window is open, Atlas's messages show in your own window instead of on the players' screen, where they could not even be read, and they show in the other Obsidian windows you open too.
 - A fogged world map, and every fogged place its pins lead into, shows in the players' Map section under its fog as at the table, and lit places as each player sees them there, instead of being left out or saying that no world map was chosen.
 - World map pins you renamed show their own name in the players' Map section.
 - Duplicating, or copying and pasting, a tile in the statblock template editor makes an independent copy with a field of its own, so editing the copy no longer changes the original.
