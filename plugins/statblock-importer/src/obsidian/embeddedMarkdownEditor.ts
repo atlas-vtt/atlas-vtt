@@ -10,6 +10,7 @@ import type { EmbedRegistry, MarkdownEditorClass, MarkdownEditorInstance, Markdo
 
 /** An editor on a string, mounted in the element it was given. */
 export interface NoteEditor {
+  /** Gives it the focus with the caret at the end of the text, where one goes on writing. */
   focus(): void;
   /** Takes it out: the editor, what it put in its element, the key scope and the active editor it held. */
   destroy(): void;
@@ -112,7 +113,12 @@ export function embeddedMarkdownEditor(app: App, host: HTMLElement, options: Not
   content.addEventListener('focusout', give);
   let gone = false;
   return {
-    focus: () => editor.editor.cm.focus(),
+    focus: () => {
+      const { cm } = editor.editor;
+      const end = cm.state?.doc?.length;
+      if (typeof end === 'number' && typeof cm.dispatch === 'function') cm.dispatch({ selection: { anchor: end }, scrollIntoView: true });
+      cm.focus();
+    },
     destroy: () => {
       if (gone) return;
       gone = true;

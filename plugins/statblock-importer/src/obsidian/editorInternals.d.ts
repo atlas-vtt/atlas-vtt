@@ -20,6 +20,9 @@ export interface EmbedRegistry {
 /** CodeMirror's view as far as it is used: its element that takes the typing. */
 export interface CodeMirrorView {
   readonly contentDOM: HTMLElement;
+  /** Read for the text's length, to put the caret at its end. */
+  readonly state?: { readonly doc?: { readonly length?: number } };
+  dispatch?(spec: { readonly selection: { readonly anchor: number }; readonly scrollIntoView: boolean }): void;
   focus(): void;
 }
 

@@ -17,7 +17,9 @@ class StandInEditor {
   destroyed = false;
   unloaded = false;
   _loaded = true;
-  readonly editor: { cm: { contentDOM: HTMLElement; focus: () => void }; getValue: () => string };
+  /** Where the caret was put, as CodeMirror is told. */
+  anchors: number[] = [];
+  readonly editor: { cm: { contentDOM: HTMLElement; state: { doc: { length: number } }; dispatch: (spec: { selection: { anchor: number } }) => void; focus: () => void }; getValue: () => string };
   constructor(app: App, readonly containerEl: HTMLElement, readonly owner: Record<string, unknown>) {
     const content = containerEl.ownerDocument.createElement('div');
     content.setAttribute('contenteditable', 'true');
@@ -26,7 +28,8 @@ class StandInEditor {
     content.addEventListener('focusin', () => {
       if (!this.destroyed) app.workspace.activeEditor = owner as never;
     });
-    this.editor = { cm: { contentDOM: content, focus: () => content.focus() }, getValue: () => this.value };
+    const state = { doc: { get length(): number { return StandInEditor.last?.value.length ?? 0; } } };
+    this.editor = { cm: { contentDOM: content, state, dispatch: (spec) => void this.anchors.push(spec.selection.anchor), focus: () => content.focus() }, getValue: () => this.value };
     StandInEditor.last = this;
   }
   set(value: string): void {
@@ -76,6 +79,13 @@ describe('the note\'s editor, Obsidian\'s own', () => {
     made?.onUpdate({}, false);
     made?.onUpdate({}, true);
     expect([editor !== null, made instanceof StandInEditor, made?.owner['editMode'] === made, changes]).toEqual([true, true, true, ['## Lair\n- cold']]);
+    editor?.destroy();
+  });
+
+  it('takes the focus with the caret at the end of the note, where one goes on writing', () => {
+    const editor = embeddedMarkdownEditor(appWith().app, host(), { value: '## Lair\n- cold', onChange: () => undefined });
+    editor?.focus();
+    expect(StandInEditor.last?.anchors).toEqual([14]);
     editor?.destroy();
   });
 
