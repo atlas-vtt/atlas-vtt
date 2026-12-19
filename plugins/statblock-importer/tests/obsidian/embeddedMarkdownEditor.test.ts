@@ -1,0 +1,123 @@
+// @vitest-environment jsdom
+import { App } from 'obsidian';
+import { afterEach, describe, expect, it } from 'vitest';
+import { embeddedMarkdownEditor } from '../../src/obsidian/embeddedMarkdownEditor';
+
+/**
+ * The seam to Obsidian's own Markdown editor, over a stand-in of what Obsidian has: an editor class reached as Obsidian
+ * hands it, through the view it embeds a Markdown file in, whose edit mode is a subclass of the editor. What it finds,
+ * what it holds while the note has the focus, what it lets go of, and what it does where any of it is missing.
+ */
+
+/** Obsidian's editor as far as the seam uses it: the element typed in, its text, and what a test reads back. */
+class StandInEditor {
+  /** The editor made last, as the seam made it. */
+  static last: StandInEditor | null = null;
+  value = '';
+  destroyed = false;
+  unloaded = false;
+  _loaded = true;
+  readonly editor: { cm: { contentDOM: HTMLElement; focus: () => void }; getValue: () => string };
+  constructor(_app: unknown, readonly containerEl: HTMLElement, readonly owner: Record<string, unknown>) {
+    const content = containerEl.ownerDocument.createElement('div');
+    content.setAttribute('contenteditable', 'true');
+    containerEl.append(content);
+    this.editor = { cm: { contentDOM: content, focus: () => content.focus() }, getValue: () => this.value };
+    StandInEditor.last = this;
+  }
+  set(value: string): void {
+    this.value = value;
+  }
+  onUpdate(_update: unknown, _changed: boolean): void {}
+  unload(): void {
+    this.unloaded = true;
+  }
+  destroy(): void {
+    this.destroyed = true;
+  }
+}
+
+class StandInEditMode extends StandInEditor {}
+
+/** An app whose embed registry hands a Markdown view, and its workspace; `missing` takes a part of it away. */
+function appWith(missing: 'registry' | 'showEditor' | 'set' | null = null): { app: App; workspace: { activeEditor: unknown } } {
+  const app = new App();
+  const workspace = { activeEditor: 'the note open before' as unknown };
+  app.workspace = workspace as never;
+  const Broken = class extends StandInEditMode {};
+  Reflect.defineProperty(Broken.prototype, 'set', { value: undefined });
+  const view = {
+    editable: false,
+    editMode: undefined as object | undefined,
+    showEditor(): void {
+      // The edit mode is a subclass of the editor, as Obsidian's is.
+      this.editMode = Object.create(missing === 'set' ? Object.create(Broken.prototype) as object : StandInEditMode.prototype) as object;
+    },
+    unload: () => undefined,
+  };
+  if (missing === 'showEditor') Reflect.set(view, 'showEditor', undefined);
+  if (missing !== 'registry') Reflect.set(app, 'embedRegistry', { embedByExtension: { md: () => view } });
+  return { app, workspace };
+}
+
+const host = (): HTMLElement => document.body.appendChild(document.createElement('div'));
+afterEach(() => document.body.replaceChildren());
+
+describe('the note\'s editor, Obsidian\'s own', () => {
+  it('is made of the editor class Obsidian embeds Markdown with, on the note\'s text, and tells each change', () => {
+    const changes: string[] = [];
+    const editor = embeddedMarkdownEditor(appWith().app, host(), { value: '## Lair', onChange: (value) => changes.push(value) });
+    const made = StandInEditor.last;
+    if (made) made.value = '## Lair\n- cold';
+    made?.onUpdate({}, false);
+    made?.onUpdate({}, true);
+    expect([editor !== null, made instanceof StandInEditor, made?.owner['editMode'] === made, changes]).toEqual([true, true, true, ['## Lair\n- cold']]);
+    editor?.destroy();
+  });
+
+  it('is the workspace\'s active editor while it has the focus, and hands back the one before as it loses it', () => {
+    const { app, workspace } = appWith();
+    const place = host();
+    const editor = embeddedMarkdownEditor(app, place, { value: '', onChange: () => undefined });
+    const content = place.querySelector<HTMLElement>('[contenteditable]');
+    content?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    const held = workspace.activeEditor;
+    content?.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    expect([held === StandInEditor.last?.owner, workspace.activeEditor]).toEqual([true, 'the note open before']);
+    editor?.destroy();
+  });
+
+  it('lets go of everything as it goes: the editor unloaded and destroyed, its element emptied, the focus no longer heard', () => {
+    const { app, workspace } = appWith();
+    const place = host();
+    const editor = embeddedMarkdownEditor(app, place, { value: '', onChange: () => undefined });
+    const content = place.querySelector<HTMLElement>('[contenteditable]');
+    content?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    const instance = StandInEditor.last;
+    editor?.destroy();
+    content?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    expect([instance?.unloaded, instance?.destroyed, place.childElementCount, workspace.activeEditor]).toEqual([true, true, 0, 'the note open before']);
+  });
+
+  it('takes no file pasted or dropped, which Obsidian would write into the vault, and text as it comes', () => {
+    const place = host();
+    const editor = embeddedMarkdownEditor(appWith().app, place, { value: '', onChange: () => undefined });
+    const content = place.querySelector<HTMLElement>('[contenteditable]');
+    const paste = (files: File[]): boolean => {
+      const event = new Event('paste', { bubbles: true, cancelable: true });
+      Reflect.set(event, 'clipboardData', { files });
+      content?.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect([paste([new File(['x'], 'map.png')]), paste([])]).toEqual([true, false]);
+    editor?.destroy();
+  });
+
+  it('is none where Obsidian has no registry, no way to show its editor, or an editor without a way to set its text', () => {
+    const made = (['registry', 'showEditor', 'set'] as const).map((missing) => {
+      const place = host();
+      return [embeddedMarkdownEditor(appWith(missing).app, place, { value: '', onChange: () => undefined }), place.childElementCount];
+    });
+    expect(made).toEqual([[null, 0], [null, 0], [null, 0]]);
+  });
+});
