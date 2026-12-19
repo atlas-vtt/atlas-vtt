@@ -81,8 +81,9 @@ describe('showing a piece of a page to the players', () => {
     book = await openToolBook({ mode: 'floating', width: 1100, height: 700, page: 3 });
     act(() => book?.job.reader.edit({ type: 'highlight', highlight: { id: 'h1', page: 3, rects: [HIGHLIGHT], text: 'gate', color: 'yellow', createdAt: 1 } }));
     await settle();
-    const [hx, hy] = onScreen(book, 3, 130, 100);
-    expect(YELLOW((await screenPixels())(hx, hy))).toBe(true);
+    // Along the highlight's foot, below the heading's letters, which the print darkens wherever they fall.
+    const seen = await screenPixels();
+    expect([80, 105, 130, 155, 180].some((x) => YELLOW(seen(...onScreen(book!, 3, x, 108))))).toBe(true);
 
     act(() => tool(book!).click());
     await settle(100);
