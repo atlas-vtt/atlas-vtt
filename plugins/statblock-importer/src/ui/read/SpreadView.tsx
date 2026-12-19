@@ -52,14 +52,19 @@ interface Room {
   readonly height: number;
 }
 
-/** Last non-zero spread viewport per document and tab, so switching tabs mounts at full size without a synchronous forced layout. */
-const rememberedRooms = new WeakMap<object, Map<string, Room>>();
+/** A room as measured last, and the window it was measured in: a book moved into a window of its own has another room. */
+interface KnownRoom extends Room {
+  readonly in: Document;
+}
 
-function readRememberedRoom(document: object, key: string): Room | null {
+/** Last non-zero spread viewport per document and tab, so switching tabs mounts at full size without a synchronous forced layout. */
+const rememberedRooms = new WeakMap<object, Map<string, KnownRoom>>();
+
+function readRememberedRoom(document: object, key: string): KnownRoom | null {
   return rememberedRooms.get(document)?.get(key) ?? null;
 }
 
-function writeRememberedRoom(document: object, key: string, room: Room): void {
+function writeRememberedRoom(document: object, key: string, room: KnownRoom): void {
   if (room.width <= 0 || room.height <= 0) return;
   let byKey = rememberedRooms.get(document);
   if (!byKey) {
@@ -85,8 +90,8 @@ function useRoom(element: React.RefObject<HTMLDivElement | null>, document: obje
     if (!target || !win) return undefined;
     const hasObserver = typeof win.ResizeObserver === 'function';
     const known = readRememberedRoom(document, roomKey);
-    if (!known || !hasObserver) {
-      const measured = { width: target.clientWidth, height: target.clientHeight };
+    if (!known || known.in !== target.ownerDocument || !hasObserver) {
+      const measured = { width: target.clientWidth, height: target.clientHeight, in: target.ownerDocument };
       writeRememberedRoom(document, roomKey, measured);
       setRoom((previous) => (previous.width === measured.width && previous.height === measured.height ? previous : measured));
     }
@@ -95,7 +100,7 @@ function useRoom(element: React.RefObject<HTMLDivElement | null>, document: obje
     const observer = new win.ResizeObserver((entries) => {
       const next = entries[0]?.contentRect;
       if (!next) return;
-      const exact = { width: next.width, height: next.height };
+      const exact = { width: next.width, height: next.height, in: target.ownerDocument };
       writeRememberedRoom(document, roomKey, exact);
       setRoom((previous) => (Math.abs(previous.width - exact.width) > ROOM_STEP || Math.abs(previous.height - exact.height) > ROOM_STEP ? exact : previous));
       win.clearTimeout(settled);
