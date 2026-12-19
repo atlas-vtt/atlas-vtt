@@ -191,6 +191,15 @@
         min-height: 0;
         padding: $spacing-m;
       }
+
+      // The panel is its surface: no card of its own inside it.
+      .asi-scan-card {
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        box-shadow: none;
+      }
     }
 
 
