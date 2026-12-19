@@ -43,10 +43,10 @@ interface Opened {
 }
 
 /** A book open at page 4 with one highlight over `rects`, that highlight pressed open. */
-async function opened(rects: readonly Rect[], mode: 'floating' | 'full' = 'floating'): Promise<Opened> {
+async function opened(rects: readonly Rect[], mode: 'floating' | 'full' = 'floating', note?: string): Promise<Opened> {
   const one = await openToolBook({ mode, width: 1100, height: 760, page: 4, layout: 'single' });
   book = one;
-  act(() => one.job.reader.edit({ type: 'highlight', highlight: { id: 'h', page: 4, rects, text: 'Open the gate', color: 'yellow', createdAt: 1 } }));
+  act(() => one.job.reader.edit({ type: 'highlight', highlight: { id: 'h', page: 4, rects, text: 'Open the gate', color: 'yellow', createdAt: 1, ...(note ? { note } : {}) } }));
   await settle(600);
   const sheet = one.host.querySelector<HTMLElement>('.asi-reader-page[data-reader-page="4"]');
   if (!sheet) throw new Error('no page');
@@ -113,4 +113,15 @@ describe('a highlight\'s note in the plain field', () => {
       expect([inside(popover, view), note.scrollHeight > note.clientHeight + 20, note.getBoundingClientRect().height <= 262, where() === before]).toEqual([true, true, true, true]);
     });
   }
+
+  it('shows a long note low on the page inside the view, though its text is drawn after the popover is placed', async () => {
+    const { one, where } = await opened(LOW, 'floating', 'The ferryman knows the way. '.repeat(60));
+    const before = where();
+    await settle();
+    const popover = one.host.querySelector('.asi-reader-popover');
+    const view = one.host.querySelector('.asi-book-spread');
+    if (!popover || !view) throw new Error('no popover');
+    const note = one.host.querySelector<HTMLElement>('.asi-reader-note');
+    expect([(note?.scrollHeight ?? 0) > (note?.clientHeight ?? 0), inside(popover, view), where() === before]).toEqual([true, true, true]);
+  });
 });
