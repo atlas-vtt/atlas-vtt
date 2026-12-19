@@ -52,7 +52,8 @@ interface GridCellsProps {
 export const GridCells = memo(function GridCells({
   placed, renderCard, tabbableId, setSize, columns, cardWidth, pitchX, listChanged, shownIds, firstVisibleRow, still,
 }: GridCellsProps): React.JSX.Element {
-  // Where each cell stood as last drawn: a card that stays and moves makes room for those that enter.
+  // Where each cell stood as last drawn: a card that glides along its row makes room for those that enter, who wait for
+  // it; a card that changes row fades where it stands, below them, so they need not wait.
   const drawnAt = useRef(new Map<string, CellPlace>());
   // Cards changing row, from where to where, until they are there: kept across renders, so one made meanwhile (a
   // provider's progress) neither restarts nor cuts short the fade.
@@ -61,7 +62,7 @@ export const GridCells = memo(function GridCells({
   const samePlace = (a: CellPlace, b: CellPlace): boolean => a.x === b.x && a.y === b.y;
   const makingRoom = listChanged && placed.some((cell) => {
     const was = drawnAt.current.get(cellKeyOf(cell.asset));
-    return was !== undefined && !samePlace(was, placeOf(cell));
+    return was !== undefined && was.row === cell.row && !samePlace(was, placeOf(cell));
   });
   for (const cell of placed) {
     const key = cellKeyOf(cell.asset);
