@@ -4,6 +4,7 @@ import { drawsLeaf, pageTurnOf, soundDue, type TurnView } from '../../read/pageT
 import type { PageBitmap } from '../../worker/protocol';
 import { reducedMotionIn } from '../common/usePrefersReducedMotion';
 import { openCover } from './coverTurn';
+import type { MarksOf } from './leafMarks';
 import { leafPlan, type SlotGeometry } from './leafPlan';
 import { LEAF_MS, leafBitmaps, turnLeaf, type Leaf } from './leafTurn';
 import { usePageTurns } from './PageTurnContext';
@@ -15,6 +16,8 @@ export interface TurnScene {
   readonly geometry: SlotGeometry | null;
   /** A page's render at hand now, at the scale the spreads are rendered ahead at. */
   readonly bitmapOf: (page: number) => PageBitmap | null;
+  /** A page's highlights as they are now. */
+  readonly marksOf: MarksOf;
 }
 
 const keyOf = ({ view, geometry }: TurnScene): string => [view.pageCount, view.layout, view.view, view.zoom, view.moved, geometry?.slotWidth, geometry?.slotHeight, geometry?.spine].join('|');
@@ -63,7 +66,7 @@ export function usePageTurn(host: RefObject<HTMLDivElement | null>, scene: TurnS
     if (!plan || !bitmaps) return;
     const started = turnLeaf(element, plan, bitmaps, () => {
       if (leaf.current === started) leaf.current = null;
-    });
+    }, { marksOf: now.scene.marksOf });
     leaf.current = started;
     // `key` stands for the view and the slots' geometry; the scene's book is told apart by the view.
   }, [host, key, scene.view.book]);

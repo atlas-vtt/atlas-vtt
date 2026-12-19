@@ -5,6 +5,7 @@ import { useBookSession, usePageCount } from '../panel/PanelContext';
 import { usePages } from './PagesContext';
 import { largestPage, SPINE } from './spreadShape';
 import { pageRenderScale } from './spreadZoom';
+import { pageMarks } from './leafMarks';
 import { usePageTurn } from './usePageTurn';
 import { usePreload, useSettled } from './useScanRender';
 import { useSpreadZoom } from './useSpreadZoom';
@@ -249,6 +250,7 @@ export function SpreadView({
     view: { book: job.document, pageCount, layout: viewer.layout, view, zoom: viewer.zoom, moved: viewer.moved },
     geometry: cssScale > 0 ? { slotWidth: largest.width * cssScale, slotHeight: largest.height * cssScale, spine: spine * viewer.zoom, pageSize: (page) => scaledSize(job.document.pageSize(page), cssScale) } : null,
     bitmapOf: (page) => job.document.cachedPageImage(page, null, ahead),
+    marksOf: (page) => pageMarks(job.reader.store.getState().highlights, page, job.document.pageSize(page).width),
   });
   const nextPages = viewPages(view + direction, pageCount, viewer.layout);
   const prevPages = viewPages(view - direction, pageCount, viewer.layout);

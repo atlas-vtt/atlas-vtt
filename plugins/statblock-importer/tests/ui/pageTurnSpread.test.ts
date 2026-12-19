@@ -12,7 +12,7 @@ import { SpreadView } from '../../src/ui/read/SpreadView';
 import { initialViewer, viewerReducer, type ViewerAction } from '../../src/ui/scan/book/viewerState';
 import type { PageBitmap } from '../../src/worker/protocol';
 import { panelOf } from '../support/panelStandIn';
-import { sessionStandIn } from '../support/sessionStandIn';
+import { memoryReader, sessionStandIn } from '../support/sessionStandIn';
 
 Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true);
 
@@ -80,6 +80,7 @@ function mount(page: number, turns: Partial<PageTurns> = {}, cached: (page: numb
       cachedPageImage: (at: number) => (cached(at) ? paper() : null),
       pageImage: () => new Promise<PageBitmap>(() => undefined),
     },
+    reader: memoryReader(PAGES),
   });
   function Book(): React.JSX.Element {
     const [viewer, dispatch] = useReducer(viewerReducer, undefined, () => initialViewer(page, layout));
