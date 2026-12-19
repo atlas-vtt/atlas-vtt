@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { pageHit, statblockHits, type StatblockName } from '../../read/bookSearch';
+import { usePageNumbers } from './PageNumbersContext';
 import { BookSearchIndex } from '../../read/bookSearchIndex';
 import type { PageTexts } from '../../read/pageTexts';
 import {
@@ -94,7 +95,11 @@ export function useBookSearch(query: string, statblocks: readonly StatblockName[
   }, [query, searched]);
 
   const outline = useMemo(() => flattenContents(job.document?.info?.outline ?? NO_OUTLINE), [job.document]);
-  const page = useMemo(() => pageHit(query, pageCount), [query, pageCount]);
+  const numbers = usePageNumbers();
+  const page = useMemo(() => {
+    const hit = pageHit(query, numbers);
+    return hit && hit.page < pageCount ? hit : null;
+  }, [query, numbers, pageCount]);
   const statblockMatches = useMemo(() => statblockHits(statblocks, query), [statblocks, query]);
   const contents = useMemo(() => searchContents(outline, parsed), [outline, parsed]);
 

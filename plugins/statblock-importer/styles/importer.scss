@@ -29,6 +29,7 @@
 @use 'parts/side-search' as side-search;
 @use 'parts/highlight-note' as highlight-note;
 @use 'parts/show-pictures' as show-pictures;
+@use 'parts/way-back' as way-back;
 @use 'parts/screen-book' as screen-book;
 @use 'parts/page-turn' as page-turn;
 @use 'parts/spine' as spine;
@@ -67,6 +68,7 @@
 @include side-search.side-search;
 @include highlight-note.highlight-note;
 @include show-pictures.show-pictures;
+@include way-back.way-back;
 @include screen-book.screen-book;
 @include page-turn.page-turn;
 @include spine.spine;

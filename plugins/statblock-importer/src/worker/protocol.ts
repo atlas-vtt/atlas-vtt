@@ -47,6 +47,8 @@ export type WorkerRequest =
   | { readonly method: 'scan-layer'; readonly page: number }
   /** What the book's reader draws over a page. */
   | { readonly method: 'reader-page'; readonly page: number }
+  /** The labels the PDF gives its pages; `null` where it gives none. */
+  | { readonly method: 'page-labels' }
   /** The images the page draws, for the pictures the GM may show the players by one press. */
   | { readonly method: 'image-draws'; readonly page: number }
   /** A whole page as luminance, `width` pixels wide; its pixels are transferred. */
@@ -98,6 +100,7 @@ export interface WorkerResults {
   'scan-gray': GrayImage;
   'reader-page': ReaderPage;
   'image-draws': ImageDraw[];
+  'page-labels': string[] | null;
   'index-pages': IndexedPageBatch;
 }
 

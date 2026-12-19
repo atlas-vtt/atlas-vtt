@@ -5,13 +5,19 @@ import { handledByAnotherControl } from '../kit/tooltipEscape';
 
 /**
  * A book's keys: the arrow keys, PageUp and PageDown, Space and Shift+Space turn its spreads while it shows, Home and
- * End go to its first and last, Escape lets
- * go of a square being drawn, then leaves the tool that is on, Ctrl/Cmd+F opens its search. A key pressed in a text
+ * End go to its first and last, Alt+Left and Alt+Right go back and forward through its jumps (`HISTORY_KEYS`), Escape
+ * lets go of a square being drawn, then leaves the tool that is on, Ctrl/Cmd+F opens its search. A key pressed in a text
  * field, or in a control that uses it itself, stays that control's; while a dialog over the book holds them (`hold`),
  * the arrow keys and Space are the dialog's wherever the focus is.
  */
 
 export type StepHandler = (step: number) => void;
+
+/** Back (−1) or forward (1) through the book's jumps; whether it led anywhere. */
+export type HistoryHandler = (direction: -1 | 1) => boolean;
+
+/** The keys back and forward through the book's jumps, with the modifier each needs. */
+export const HISTORY_KEYS: readonly (readonly [modifier: 'Alt', key: string, direction: -1 | 1])[] = [['Alt', 'ArrowLeft', -1], ['Alt', 'ArrowRight', 1]];
 
 const STEPS: readonly (readonly [string, number])[] = [
   ['ArrowUp', -1], ['ArrowLeft', -1], ['ArrowDown', 1], ['ArrowRight', 1], ['PageUp', -1], ['PageDown', 1], ['Home', -Infinity], ['End', Infinity],
@@ -49,6 +55,7 @@ export class ScanKeys {
   /** The handlers Escape asks, the latest first: those of `inside`, then those of `tool`. */
   private readonly escapes: { readonly handler: EscapeHandler; readonly layer: EscapeLayer }[] = [];
   private findHandler: (() => void) | null = null;
+  private historyHandler: HistoryHandler | null = null;
   private escapeWatch: ((wanted: boolean) => void) | null = null;
   private holds = 0;
 
@@ -100,6 +107,20 @@ export class ScanKeys {
     };
   }
 
+  /** Sets what Alt+Left and Alt+Right do; the returned function takes it off again. */
+  useHistory(handler: HistoryHandler): () => void {
+    this.historyHandler = handler;
+    return () => {
+      if (this.historyHandler === handler) this.historyHandler = null;
+    };
+  }
+
+  /** Whether Alt+Left or Alt+Right went back or forward; one a text field takes stays the field's. */
+  history(direction: -1 | 1, event: KeyboardEvent): boolean {
+    if (!this.historyHandler || this.holds > 0 || isTextField(event.target)) return false;
+    return this.historyHandler(direction);
+  }
+
   /** Whether the key was used. */
   step(step: number, event: KeyboardEvent): boolean {
     if (!this.handler || this.holds > 0 || isTextField(event.target) || within(event.target, OWN_ARROWS)) return false;
@@ -131,6 +152,7 @@ export class ScanKeys {
     this.handler = null;
     this.escapes.length = 0;
     this.findHandler = null;
+    this.historyHandler = null;
     this.escapeWatch?.(false);
   }
 }
@@ -146,6 +168,7 @@ export function registerScanKeys(scope: Scope, keys: ScanKeys): () => void {
   scope.register([], ' ', (event) => !keys.turn(1, event));
   scope.register(['Shift'], ' ', (event) => !keys.turn(-1, event));
   scope.register(['Mod'], 'f', () => !keys.find());
+  for (const [modifier, key, direction] of HISTORY_KEYS) scope.register([modifier], key, (event) => !keys.history(direction, event));
   let escape: KeymapEventHandler | null = null;
   return keys.watchEscape((wanted) => {
     if (wanted && !escape) escape = scope.register([], 'Escape', (event) => !keys.escape(event));
@@ -158,6 +181,8 @@ export function registerScanKeys(scope: Scope, keys: ScanKeys): () => void {
 
 /** Whether the book used the key pressed, as `registerScanKeys` binds the keys: steps, Space, Escape, Ctrl/Cmd+F. */
 function usedKey(keys: ScanKeys, event: KeyboardEvent): boolean {
+  const history = event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey ? HISTORY_KEYS.find(([, key]) => key === event.key) : undefined;
+  if (history) return keys.history(history[2], event);
   if (event.altKey) return false;
   if (event.ctrlKey || event.metaKey) return event.key.toLowerCase() === 'f' && !event.shiftKey && keys.find();
   if (event.key === 'Escape') return keys.escape(event);

@@ -26,6 +26,8 @@ export interface PdfSource {
   layerLines(index: number): LayerLine[];
   /** What the book's reader draws over the page: its text with a box per character, its links, its matrix from user space. */
   readerPage(index: number): ReaderPage;
+  /** The labels the PDF gives its pages, one per page; `null` where it gives none. */
+  pageLabels?(): string[] | null;
   /** The images the page draws, in drawing order, where each lands and what of it shows. */
   imageDraws?(index: number): ImageDraw[];
   /** Compact page lines with font sizes, weights and bounding boxes for building the book search index. */

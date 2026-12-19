@@ -1,11 +1,14 @@
-import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react';
 import { unionAll } from '../../geometry/rect';
 import type { PlaceInbox } from '../../read/placeInbox';
 import { pageHeightOf, pageRectOf, sameRect } from '../../read/readerGeometry';
 import type { StatblockName } from '../../read/bookSearch';
 import type { BookPlace } from '../../read/readerTypes';
 import type { FindMark } from './BookFind';
-import { usePages } from './PagesContext';
+import { PagesProvider, usePages } from './PagesContext';
+import { PageNumbersProvider } from './PageNumbersContext';
+import { bookNumbers } from './bookNumbers';
+import { useWayBack } from './useWayBack';
 import { SpreadView } from './SpreadView';
 import { shownPages } from './pageView';
 import { useBookSession, usePageCount, usePanel } from '../panel/PanelContext';
@@ -59,8 +62,15 @@ function scrollToPlace(root: HTMLElement | null, page: number, top: number, page
 export function ReaderView({ inbox, compact, floating, statblocks, tool = null, roomKey = 'read' }: { inbox: PlaceInbox; compact: boolean; floating: boolean; statblocks: readonly StatblockName[] | null; tool?: PagesTool | null; roomKey?: string }): React.JSX.Element {
   const job = useBookSession();
   const { app, keys, kept } = usePanel();
-  const { viewer, dispatch } = usePages();
+  const { viewer, dispatch: turn } = usePages();
   const pageCount = usePageCount();
+  const root = useRef<HTMLDivElement>(null);
+  // Every jump made in the reader goes through the way back's dispatch, which keeps the place it was made from.
+  const way = useWayBack(job, root, viewer, turn, pageCount);
+  const { dispatch } = way;
+  const pages = useMemo(() => ({ viewer, dispatch }), [viewer, dispatch]);
+  const numbering = bookNumbers(job, pageCount);
+  const numbers = useSyncExternalStore(numbering.subscribe, numbering.getSnapshot);
   const [focus, dispatchFocus] = useReducer(focusReducer, IDLE);
   const [mark, setMark] = useState<FindMark | null>(null);
   const [side, setSideOpen] = useState(kept?.side ?? !compact);
@@ -80,7 +90,6 @@ export function ReaderView({ inbox, compact, floating, statblocks, tool = null, 
   }, [compact]);
   const [naming, setNaming] = useState<NamingBookmark | null>(null);
   const [scroll, setScroll] = useState<{ readonly page: number; readonly top: number } | null>(null);
-  const root = useRef<HTMLDivElement>(null);
   const hosts = useReaderHosts();
   const spreadHost = useCallback((element: HTMLDivElement | null) => hosts.spread(element), [hosts]);
   const toolOn = tool !== null;
@@ -100,6 +109,7 @@ export function ReaderView({ inbox, compact, floating, statblocks, tool = null, 
   useFocusKept(root);
 
   useEffect(() => keys.use((step) => dispatch({ type: 'step', step, pageCount })), [keys, dispatch, pageCount]);
+  useEffect(() => keys.useHistory((direction) => (direction < 0 ? way.back() : way.forward())), [keys, way]);
   useEffect(() => {
     if (compact) setSide(false);
   }, [compact, setSide]);
@@ -168,44 +178,56 @@ export function ReaderView({ inbox, compact, floating, statblocks, tool = null, 
   }, [inbox, open]);
 
   const link = useCallback((subpath: string, page: number) => bookLink(app, job, subpath, page), [app, job]);
-  const value = useMemo((): Reader => ({ focus, dispatchFocus, mark, go, link, pagingFast, contents }), [focus, mark, go, link, pagingFast, contents]);
+  const wayBack = useMemo(() => ({ back: way.back, backTo: way.backTo }), [way.back, way.backTo]);
+  const value = useMemo((): Reader => ({ focus, dispatchFocus, mark, go, link, pagingFast, contents, way: wayBack }), [focus, mark, go, link, pagingFast, contents, wayBack]);
+  // The mouse's back and forward buttons, as a browser's: the book's, not Obsidian's tab history, while over the book.
+  const mouseWay = (event: React.MouseEvent): void => {
+    if (event.button !== 3 && event.button !== 4) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.type === 'mouseup') void (event.button === 3 ? way.back() : way.forward());
+  };
   return (
     <TooltipProvider delayDuration={300}>
       <ReaderProvider value={value}>
-        <ToolHostsProvider value={hosts}>
-          <div ref={root} className="asi-reader" data-side={side || undefined} data-end={(endPanel && !compact) || undefined} data-compact={compact || undefined}>
-            <ReaderBar
-              statblocks={statblocks}
-              floating={floating}
-              toolOn={toolOn}
-              side={side}
-              onSide={() => setSide(!side)}
-              onMark={setMark}
-              onBookmarked={(page) => {
-                setNaming({ page, taken: () => setNaming(null) });
-                setSide(true);
-              }}
-            />
-            <div className="asi-reader__main">
-              {side && <ReaderSide statblocks={statblocks ?? NO_NAMES} queries={queries} onQuery={onQuery} naming={naming} {...(compact && { onWent: () => setSide(false) })} />}
-              {tool?.render(end)}
-              <div ref={spreadHost} className="asi-reader__spread">
-                <SpreadView roomKey={roomKey} renderPage={(slot) => <ReaderPage {...slot} />} />
-                {sheet && (
-                  <div
-                    className="asi-reader__scrim"
-                    aria-hidden="true"
-                    onPointerDown={(event) => {
-                      event.preventDefault();
-                      setSide(false);
-                      setEndOpen(false);
-                    }}
-                  />
-                )}
+        <PagesProvider value={pages}>
+          <PageNumbersProvider value={numbers}>
+            <ToolHostsProvider value={hosts}>
+              <div ref={root} className="asi-reader" data-side={side || undefined} data-end={(endPanel && !compact) || undefined} data-compact={compact || undefined} onMouseDown={mouseWay} onMouseUp={mouseWay}>
+                <ReaderBar
+                  statblocks={statblocks}
+                  floating={floating}
+                  toolOn={toolOn}
+                  side={side}
+                  onSide={() => setSide(!side)}
+                  onMark={setMark}
+                  onBookmarked={(page) => {
+                    setNaming({ page, taken: () => setNaming(null) });
+                    setSide(true);
+                  }}
+                />
+                <div className="asi-reader__main">
+                  {side && <ReaderSide statblocks={statblocks ?? NO_NAMES} queries={queries} onQuery={onQuery} naming={naming} {...(compact && { onWent: () => setSide(false) })} />}
+                  {tool?.render(end)}
+                  <div ref={spreadHost} className="asi-reader__spread">
+                    <SpreadView roomKey={roomKey} renderPage={(slot) => <ReaderPage {...slot} />} />
+                    {sheet && (
+                      <div
+                        className="asi-reader__scrim"
+                        aria-hidden="true"
+                        onPointerDown={(event) => {
+                          event.preventDefault();
+                          setSide(false);
+                          setEndOpen(false);
+                        }}
+                      />
+                    )}
+                  </div>
+                </div>
               </div>
-            </div>
-          </div>
-        </ToolHostsProvider>
+            </ToolHostsProvider>
+          </PageNumbersProvider>
+        </PagesProvider>
       </ReaderProvider>
     </TooltipProvider>
   );

@@ -1,3 +1,4 @@
+import { usePageNumbers } from './PageNumbersContext';
 import React, { useMemo, useState } from 'react';
 import type { Rect } from '../../geometry/rect';
 import { t } from '../../i18n';
@@ -96,7 +97,8 @@ export function FlashMarks({ pageIndex, page }: { pageIndex: number; page: PageS
 function PageLink({ link, page }: { link: ReaderLink; page: PageSize }): React.JSX.Element {
   const { go } = useReader();
   const { target } = link;
-  const label = target.kind === 'url' ? target.url : t('reader.link.toPage', { page: target.page + 1 });
+  const numbers = usePageNumbers();
+  const label = target.kind === 'url' ? target.url : t('reader.link.toPage', { page: numbers.label(target.page) });
   return (
     <LabelTooltip label={label}>
       <button

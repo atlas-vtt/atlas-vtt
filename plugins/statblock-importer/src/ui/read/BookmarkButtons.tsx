@@ -1,3 +1,4 @@
+import { usePageNumbers } from './PageNumbersContext';
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Bookmark, ChevronDown } from 'lucide-react';
 import { useStore } from 'zustand';
@@ -43,7 +44,8 @@ export function BookmarkList({ statblocks, onGo, className, id, naming = null, w
   useEffect(() => {
     naming?.taken();
   }, [naming]);
-  const searchable = useMemo(() => bookmarkEntries(bookmarks, names, statblocks).map((entry) => ({ entry, folded: [fold(entry.name ?? ''), fold(t('book.find.page', { page: entry.page + 1 }))] })), [bookmarks, names, statblocks]);
+  const numbers = usePageNumbers();
+  const searchable = useMemo(() => bookmarkEntries(bookmarks, names, statblocks).map((entry) => ({ entry, folded: [fold(entry.name ?? ''), fold(t('book.find.page', { page: numbers.label(entry.page) }))] })), [bookmarks, names, statblocks, numbers]);
   const entries = searchable.filter((each) => matchesAll(each.folded, words)).map((each) => each.entry);
   if (searchable.length > 0 && entries.length === 0) return <p id={id} className="asi-book-marks__empty">{t('reader.side.search.none')}</p>;
   return (

@@ -1,3 +1,4 @@
+import { usePageNumbers } from './PageNumbersContext';
 import React, { useRef } from 'react';
 import { useTextCut } from '../common/useTextCut';
 import { Pencil, X } from 'lucide-react';
@@ -27,7 +28,7 @@ interface BookmarkRowProps {
  * take it off show while the row is pointed at, and not while its name is typed.
  */
 export function BookmarkRow({ entry, words = NO_WORDS, naming, onGo, onName, onNamed, onRemove }: BookmarkRowProps): React.JSX.Element {
-  const page = t('book.find.page', { page: entry.page + 1 });
+  const page = t('book.find.page', { page: usePageNumbers().label(entry.page) });
   const rename = t('book.bookmarks.rename');
   const remove = t('book.bookmarks.remove');
   const focus = useFocusAfterNaming(naming);

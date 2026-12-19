@@ -59,6 +59,7 @@ export const reader = {
   'reader.copyText': 'Copy',
   'reader.link.alias': '{book}, p. {page}',
   'reader.link.toPage': 'Go to page {page}',
+  'reader.back': 'Back to page {page}',
   'reader.link.copied': 'Link copied',
   'reader.link.notInVault': 'This book\'s PDF is not in your vault, so it has no link.',
   'reader.settings.openLinks': 'Open book links in Atlas',

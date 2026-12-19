@@ -1,3 +1,4 @@
+import { usePageNumbers } from './PageNumbersContext';
 import React, { useCallback, useEffect, useMemo, type RefObject } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { t } from '../../i18n';
@@ -30,13 +31,13 @@ interface OutlineItem {
 }
 
 /** The outline in reading order, each entry with its depth and its texts folded for the search, once per outline. */
-export function searchableOutline(entries: readonly OutlineEntry[], depth = 0, prefix = '', out: Searchable<OutlineItem>[] = []): Searchable<OutlineItem>[] {
+export function searchableOutline(entries: readonly OutlineEntry[], depth = 0, prefix = '', out: Searchable<OutlineItem>[] = [], label: (page: number) => string = (page) => String(page + 1)): Searchable<OutlineItem>[] {
   for (let index = 0; index < entries.length; index++) {
     const entry = entries[index];
     if (!entry) continue;
     const key = `${prefix}${index}:${entry.title}`;
-    out.push({ item: { entry, key }, depth, folded: [fold(entry.title || t('reader.contents.untitled')), entry.page === null ? '' : String(entry.page + 1)] });
-    if (entry.children.length > 0) searchableOutline(entry.children, depth + 1, `${key}/`, out);
+    out.push({ item: { entry, key }, depth, folded: [fold(entry.title || t('reader.contents.untitled')), entry.page === null ? '' : label(entry.page)] });
+    if (entry.children.length > 0) searchableOutline(entry.children, depth + 1, `${key}/`, out, label);
   }
   return out;
 }
@@ -56,6 +57,7 @@ interface ContentsRowProps {
 }
 
 const ContentsRow = React.memo(function ContentsRow({ item, depth, current, match, words, index, top, measureRef, onPress }: ContentsRowProps): React.JSX.Element {
+  const numbers = usePageNumbers();
   const { entry } = item;
   const marked = match ? words : NO_WORDS;
   return (
@@ -68,7 +70,7 @@ const ContentsRow = React.memo(function ContentsRow({ item, depth, current, matc
     >
       <button type="button" className="asi-reader-side__row" aria-current={current ? 'true' : undefined} data-match={match && words.length > 0 ? '' : undefined} disabled={entry.page === null} onClick={() => onPress(item)}>
         <span className="asi-reader-side__text"><MatchedText text={entry.title || t('reader.contents.untitled')} words={marked} /></span>
-        {entry.page !== null && <span className="asi-reader-side__page"><MatchedText text={String(entry.page + 1)} words={marked} /></span>}
+        {entry.page !== null && <span className="asi-reader-side__page"><MatchedText text={numbers.label(entry.page)} words={marked} /></span>}
       </button>
     </li>
   );
@@ -81,7 +83,8 @@ const ContentsRow = React.memo(function ContentsRow({ item, depth, current, matc
  * the pages turn.
  */
 export function SideContents({ entries, words, scroller, go }: { entries: readonly OutlineEntry[]; words: readonly string[]; scroller: RefObject<HTMLDivElement | null>; go: (place: PagePlace) => void }): React.JSX.Element {
-  const searchable = useMemo(() => searchableOutline(entries), [entries]);
+  const numbers = usePageNumbers();
+  const searchable = useMemo(() => searchableOutline(entries, 0, '', [], numbers.label), [entries, numbers]);
   const shown = useMemo(() => searchOutline(searchable, words), [searchable, words]);
   const { viewer } = usePages();
   const pageCount = usePageCount();
