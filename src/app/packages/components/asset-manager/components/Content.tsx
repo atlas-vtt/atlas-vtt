@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'framer-motion';
+import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { TriangleAlert } from 'lucide-react';
 import { tabs, type Tab } from '../types';
 import { TooltipProvider } from '../../primitives/tooltip';
@@ -9,6 +9,7 @@ import { GridAnnouncer } from './GridAnnouncer';
 import { PaneMessage } from './PaneMessage';
 import { Button } from '../../primitives/button';
 import { paneVariants, stillPaneVariants } from './gridMotion';
+import { usePrefersReducedMotion } from '../../primitives/dialogMotion';
 import { t } from '../../../../i18n';
 
 export interface ContentProps extends ContentPaneProps {
@@ -69,7 +70,7 @@ export function Content({
   collectionName, failed, onRetry, selectedFolderId, folderDepth, refinement, loading, showSkeleton, ...paneProps
 }: ContentProps): React.JSX.Element {
   const place = usePanePlace(paneProps.collection, paneProps.activeTab, selectedFolderId, folderDepth, refinement);
-  const still = useReducedMotion() === true;
+  const still = usePrefersReducedMotion();
 
   return (
     <MotionConfig reducedMotion="user">
