@@ -1,0 +1,27 @@
+// The way back after a jump: a button beside the page steps in a place of no width, so its coming and going moves
+// nothing of the bar; a bar too narrow for the room it would cover gives it its own room in the row.
+@mixin way-back {
+  .asi-importer {
+    .asi-reader-bar__way {
+      position: relative;
+      display: flex;
+      flex: none;
+      align-self: stretch;
+      align-items: center;
+      width: 0;
+
+      .asi-reader-bar__back {
+        position: absolute;
+        inset-inline-start: 0;
+      }
+    }
+
+    :is(.asi-book-shell, .asi-screen-book)[data-narrow] .asi-reader-bar__way {
+      width: auto;
+
+      .asi-reader-bar__back {
+        position: static;
+      }
+    }
+  }
+}

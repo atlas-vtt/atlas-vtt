@@ -14,7 +14,7 @@ import { openToolBook, type Theme, type ToolBook } from '../support/toolBook';
 /**
  * A real PDF through the plugin's worker, whose pages print their numbers in their feet two behind the file's count
  * and whose fifth page refers to "page 12": once the index's pass has read the feet, the bar reads the printed numbers;
- * the reference is a link, a press on it goes to the page printing 12 and offers the way back, which returns to the
+ * the reference is a link, a press on it goes to the page printing 12 and offers the way back (moving nothing of the bar), which returns to the
  * very place, zoomed in as it was; a jump to a height while zoomed in shows that height and keeps the zoom.
  */
 
@@ -84,8 +84,15 @@ describe('the way back after a page reference followed', () => {
       reference = one.host.querySelector<HTMLButtonElement>('.asi-reader-reference');
     }
     const label = reference?.getAttribute('aria-label');
+    const centre = (): number => {
+      const [left, , right] = box(one.host.querySelector('.asi-book-bar__where') ?? spread);
+      return Math.round((left + right) / 2);
+    };
+    const steady = centre();
     act(() => reference?.click());
     await settle(600);
+    // The way back coming moves nothing of the bar: the page label stays centred where it was.
+    const moved = Math.abs(centre() - steady);
     const after = [where(one), Math.round(box(one.host.querySelector('.asi-reader-page') ?? spread)[2] - box(one.host.querySelector('.asi-reader-page') ?? spread)[0])];
     // Read further down the page gone to: Back returns to the place left, not to where this one was read.
     act(() => {
@@ -96,8 +103,8 @@ describe('the way back after a page reference followed', () => {
     const backLabel = back?.getAttribute('aria-label');
     act(() => back?.click());
     await settle(700);
-    expect([printed, label, after, backLabel, where(one), Math.abs(spread.scrollTop - 40) < 4, one.host.querySelector('.asi-reader-bar__back')]).toEqual([
-      t('book.pageLabel', { page: 3 }), t('reader.link.toPage', { page: 12 }), [t('book.pageLabel', { page: 12 }), Math.round(width)], t('reader.back', { page: 3 }), t('book.pageLabel', { page: 3 }), true, null,
+    expect([printed, label, moved <= 1, after, backLabel, where(one), Math.abs(spread.scrollTop - 40) < 4, one.host.querySelector('.asi-reader-bar__back')]).toEqual([
+      t('book.pageLabel', { page: 3 }), t('reader.link.toPage', { page: 12 }), true, [t('book.pageLabel', { page: 12 }), Math.round(width)], t('reader.back', { page: 3 }), t('book.pageLabel', { page: 3 }), true, null,
     ]);
   });
 
