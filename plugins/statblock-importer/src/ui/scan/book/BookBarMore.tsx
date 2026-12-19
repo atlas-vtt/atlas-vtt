@@ -6,7 +6,7 @@ import { t } from '../../../i18n';
 import { bookmarkEntries, bookmarkInView } from '../../../read/bookmarks';
 import { statblockNames } from '../../../scanJob/scanJobTypes';
 import { Button, LabelTooltip } from '../../common/primitives';
-import { useBookSession, usePageCount, usePanel } from '../../panel/PanelContext';
+import { useBookSession, usePageCount } from '../../panel/PanelContext';
 import { shownPages } from '../../read/pageView';
 import { useDraft } from './BookContext';
 import { otherLayout, zoomChoices } from '../../read/PageButtons';
@@ -39,7 +39,6 @@ function barIsNarrow(anchor: HTMLElement): boolean {
 export function BookBarMore({ tickAll, onSystem, onFixes }: { tickAll: TickAll; onSystem: () => void; onFixes?: (() => void) | null }): React.JSX.Element {
   const job = useBookSession();
   const draft = useDraft();
-  const { settings } = usePanel();
   const { viewer, dispatch } = usePages();
   const pageCount = usePageCount();
   const bookmarks = useStore(job.reader.store, (record) => record.bookmarks);

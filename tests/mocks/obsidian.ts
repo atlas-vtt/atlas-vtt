@@ -87,6 +87,10 @@ export class Component {
     el.addEventListener(type, callback);
     this.register(() => el.removeEventListener(type, callback));
   }
+  /** As Obsidian's: the reference's own events take it off when the component unloads. */
+  registerEvent(ref: { e?: { offref?: (ref: unknown) => void } }): void {
+    this.register(() => ref.e?.offref?.(ref));
+  }
   addChild<T>(child: T): T {
     return child;
   }
@@ -138,7 +142,8 @@ export class ItemView extends View {
   constructor(leaf: WorkspaceLeaf) {
     super(leaf);
     this.actionsEl = this.containerEl.createDiv({ cls: 'view-actions' });
-    this.contentEl = document.createElement('div');
+    // As Obsidian's: the view's content lies in its container, and so in the window its leaf is in.
+    this.contentEl = this.containerEl.createDiv({ cls: 'view-content' });
   }
 
   addAction(icon: string, title: string, callback: (evt: MouseEvent) => unknown): HTMLElement {

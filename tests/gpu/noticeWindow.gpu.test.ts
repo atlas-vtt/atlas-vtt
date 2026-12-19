@@ -31,23 +31,6 @@ describe('where an Atlas notice shows', () => {
   afterEach(() => {
     focusOn(window);
     document.body.replaceChildren();
-    document.head.querySelector('style[data-notice-window]')?.remove();
-  });
-
-  it('shows in the main window, and visibly, while Obsidian counts the player window active', async () => {
-    document.head.createEl('style', { text: STYLE, attr: { 'data-notice-window': '' } });
-    const player = popout();
-    player.doc.body.addClass('atlas-player-window');
-    focusOn(player.win);
-
-    showNotice('Player view shows The Stable');
-
-    expect(noticesIn(player.doc)).toHaveLength(0);
-    const [notice] = noticesIn(document);
-    expect(notice?.textContent).toBe('Player view shows The Stable');
-    // The player window stays the one Obsidian counts active: the notice only went elsewhere.
-    expect(activeWindow).toBe(player.win);
-    await vi.waitFor(() => expect(getComputedStyle(notice!).opacity).toBe('1'));
   });
 
   it('shows with its entrance in a popout of the GM\'s that is active', async () => {

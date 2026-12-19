@@ -16,12 +16,12 @@ const READY: StoreTagsState = {
   },
 };
 
-function renderSidebar(storeTags?: StoreTagsSidebar): SidebarProps {
+function renderSidebar(storeTags?: StoreTagsSidebar, tags: SidebarProps['tags'] = [{ id: 'library-tag', name: 'Library tag' }]): SidebarProps {
   const props: SidebarProps = {
     selectedTagIds: ['library-tag'],
     onSelectTag: vi.fn(),
     onClearTags: vi.fn(),
-    tags: [{ id: 'library-tag', name: 'Library tag' }],
+    tags,
     countedAssets: [],
     collections: [],
     selectedCollection: 'default',
@@ -72,5 +72,10 @@ describe('the sidebar while the Armarium is shown', () => {
     renderSidebar();
     expect(screen.getByRole('button', { name: /Library tag/ }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByRole('button', { name: 'Manage' })).toBeTruthy();
+  });
+
+  it('lists the collection\'s tags alphabetically, whatever order they were made in', () => {
+    renderSidebar(undefined, [{ id: 'wolf', name: 'wolf' }, { id: 'dragon', name: 'Dragon' }, { id: 'beast', name: 'beast' }]);
+    expect([...document.querySelectorAll('.atlas-tag-text')].map((node) => node.textContent)).toEqual(['beast', 'Dragon', 'wolf']);
   });
 });

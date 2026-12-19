@@ -5,6 +5,7 @@ import { t } from './i18n';
 import type { PlayerCameraState } from './types/playerCamera';
 import { isRecord } from './utils/guards';
 import { PLAYER_WINDOW_CLASS } from './ui/playerWindowMark';
+import { keepGmWindowActive } from './services/playerWindowFocus';
 
 export type { PlayerCameraState } from './types/playerCamera';
 
@@ -100,7 +101,9 @@ export class LocalPlayerView extends ItemView {
     this.isClosed = false;
     this.contentEl.addClass('atlas-local-player-content');
     this.contentEl.setText(t('view.connecting'));
-    if (this.contentEl.win !== window) this.contentEl.doc.body.addClass(PLAYER_WINDOW_CLASS);
+    if (this.contentEl.win === window) return;
+    this.contentEl.doc.body.addClass(PLAYER_WINDOW_CLASS);
+    keepGmWindowActive(this);
   }
 
   async onClose(): Promise<void> {

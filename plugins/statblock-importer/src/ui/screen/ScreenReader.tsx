@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { PlaceInbox } from '../../read/placeInbox';
 import { usePanel } from '../panel/PanelContext';
 import { NARROW_PX } from '../panel/usePanelLayout';

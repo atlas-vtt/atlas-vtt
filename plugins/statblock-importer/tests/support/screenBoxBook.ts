@@ -9,6 +9,7 @@ import { pdfVault } from '../library/librarySupport';
 import { App as ObsidianApp } from '../mocks/obsidian';
 import { memoryApp, tokenLibrary } from '../scanJob/scanFixtures';
 import { BOOK_PATH, openBook, type OpenedBook } from '../tokens/tokenBookRig';
+import { unloadAfterTest } from './unloadAfterTest';
 
 /**
  * A book read in a box of Atlas's DM screen, as `BookProvider.show` puts it there, for jsdom tests: its keys heard in the
@@ -66,6 +67,8 @@ export async function screen(addedTo?: string): Promise<Screen> {
   settings.setPageTurnAnimation(false);
   const importer = { app: vault.app, settings, library, sessions: rig.sessions, openBook: (sha256: string) => Promise.resolve(rig.sessions.forBook(sha256)) };
   const screens = new BookScreens(importer, new BookRests(() => undefined));
+  // A mark made in the box waits for its save on Node's clock, which outlives the test's page.
+  unloadAfterTest(() => screens.closeAll(), rig.sessions, library);
   const pane = document.body.appendChild(document.createElement('div'));
   const reached: string[] = [];
   pane.addEventListener('keydown', (event) => {
