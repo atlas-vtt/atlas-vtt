@@ -46,6 +46,14 @@
     transform: scale(0.95);
   }
 
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+
+    &:active {
+      transform: none;
+    }
+  }
+
   // No focus ring, where Atlas draws one: a book's controls light up at no key, as every other button of the importer.
   &:focus-visible {
     outline: none;

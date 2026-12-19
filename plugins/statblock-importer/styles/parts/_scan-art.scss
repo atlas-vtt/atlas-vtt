@@ -108,6 +108,11 @@ $token-art: 80px;
         opacity: 1;
         cursor: default;
       }
+
+      &:focus-visible {
+        outline: none;
+        box-shadow: none;
+      }
     }
 
     // The name is typed where it stands: text, with no box in any state. Obsidian styles every text input and its
@@ -135,7 +140,7 @@ $token-art: 80px;
       }
 
       &::placeholder {
-        color: var(--text-faint);
+        color: var(--text-muted);
       }
     }
 

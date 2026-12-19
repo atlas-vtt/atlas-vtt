@@ -5,7 +5,7 @@
 @use '../kit/mixins' as *;
 
 /// The way to remove a token, on its square's corner.
-$token-remove: 22px;
+$token-remove: $target-min;
 /// A corner of a square that resizes it.
 $square-grip: 14px;
 /// The circle a token takes of a square, and the square's edge while it is held: thick enough to

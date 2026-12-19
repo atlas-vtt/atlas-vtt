@@ -37,7 +37,7 @@
     flex-shrink: 0;
     width: $icon-s;
     height: $icon-s;
-    color: var(--text-faint);
+    color: var(--text-muted);
     transition: transform $transition-fast $transition-ease;
 
     &.asi-rotated { transform: rotate(180deg); }

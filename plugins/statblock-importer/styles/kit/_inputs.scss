@@ -5,6 +5,7 @@
 
 /// Text input at Obsidian's control height. Use for every single-line input.
 @mixin atlas-text-input {
+  box-sizing: border-box;
   width: 100%;
   height: var(--input-height);
   padding: 0 $spacing-s;
@@ -19,7 +20,7 @@
   transition: border-color $transition-fast $transition-ease, box-shadow $transition-fast $transition-ease;
 
   &::placeholder {
-    color: var(--text-faint);
+    color: var(--text-muted);
   }
 
   @media (hover: hover) {
@@ -53,7 +54,7 @@
   }
 
   &::placeholder {
-    color: var(--text-faint);
+    color: var(--text-muted);
   }
 }
 

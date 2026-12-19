@@ -24,8 +24,8 @@ export function declarations(selector: string, file?: string): string[] {
 }
 
 /** The declarations of the rules whose selector is `selector` inside every at-rule written `atRule` (`@container asi-view (max-width: 900px)`). */
-export function declarationsWithin(atRule: string, selector: string): string[] {
-  const css = stylesheet();
+export function declarationsWithin(atRule: string, selector: string, file?: string): string[] {
+  const css = stylesheet(file);
   const found: string[] = [];
   for (let at = css.indexOf(`${atRule} {`); at >= 0; at = css.indexOf(`${atRule} {`, at + 1)) {
     const open = css.indexOf('{', at);

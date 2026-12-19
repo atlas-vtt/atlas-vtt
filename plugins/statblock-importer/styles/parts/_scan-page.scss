@@ -67,6 +67,11 @@ $box-art-ring: 2px;
       &:hover {
         background: transparent;
       }
+
+      &:focus-visible {
+        outline: none;
+        box-shadow: none;
+      }
     }
 
     .asi-book-box__tick,

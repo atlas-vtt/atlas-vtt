@@ -35,6 +35,10 @@
     transform: scale(0.95);
   }
 
+  @media (prefers-reduced-motion: reduce) {
+    &, &:active:not(:disabled) { transition: none; transform: none; }
+  }
+
   &.asi-active {
     background: var(--background-modifier-hover);
     color: var(--text-normal);
@@ -61,6 +65,21 @@
   @media (hover: hover) {
     &:hover:not(:disabled) {
       background: color-mix(in srgb, var(--background-modifier-error) 86%, black);
+    }
+  }
+}
+
+/// An active bar tool or toggle: softened inverted neutral fill (no accent) clearing 3:1 against the bar and 4.5:1
+/// for its ink; hover steps firmer toward `--text-normal` and `@layer asi-press` tints presses on top.
+@mixin atlas-control-on {
+  &, &:active:not(:disabled) {
+    background-color: color-mix(in oklch, var(--text-normal) 78%, var(--background-primary));
+    color: var(--background-primary);
+  }
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      background-color: color-mix(in oklch, var(--text-normal) 88%, var(--background-primary));
+      color: var(--background-primary);
     }
   }
 }
@@ -176,7 +195,7 @@
 /// any fill and holds over every unlayered `!important` without naming a component.
 @mixin atlas-button-press {
   @layer asi-press {
-    .asi-importer button:not(:where(.markdown-rendered, .markdown-source-view) *):is(:active, [aria-haspopup]:not([aria-haspopup='false'])[aria-expanded='true']):not(:disabled, [aria-disabled='true']) {
+    .asi-importer button:not(:where(.markdown-rendered, .markdown-source-view) *):is(:active, [aria-haspopup]:not([aria-haspopup='false'])[aria-expanded='true']):not(:disabled, [aria-disabled='true'], .asi-reader-popover__color) {
       background-image: linear-gradient(rgba(var(--mono-rgb-100), 0.12), rgba(var(--mono-rgb-100), 0.12)) !important;
     }
   }
@@ -226,6 +245,10 @@
 
   &:active {
     transform: scale(0.97);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &, &:active { transition: none; transform: none; }
   }
 
   &.asi-active {

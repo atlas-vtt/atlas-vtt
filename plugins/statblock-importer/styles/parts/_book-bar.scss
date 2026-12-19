@@ -73,11 +73,10 @@ $bar-full-width: 1440px;
       flex: none;
     }
 
-    // Pressed while a box is drawn, in the neutral look of a chosen option; its room stays in the tokens mode.
+    // Pressed while a box is drawn, in the neutral look of an active bar control; its room stays in the tokens mode.
     .asi-book-bar__add {
       &[aria-pressed='true'] {
-        background: var(--background-modifier-active-hover);
-        color: var(--text-normal);
+        @include atlas-control-on;
       }
 
       &[data-hidden] {
@@ -130,6 +129,11 @@ $bar-full-width: 1440px;
           box-shadow: none;
           color: var(--text-normal);
         }
+      }
+
+      &:focus-visible {
+        outline: none;
+        box-shadow: none;
       }
 
       &:active {
