@@ -83,6 +83,12 @@ export function ReaderView({ inbox, compact, floating, statblocks, tool = null, 
   useEffect(() => {
     if (compact) setSide(false);
   }, [compact]);
+  // A sheet over the pages, the side panel is what Escape closes first; beside the pages it is no layer, and Escape
+  // goes on to whatever holds the book.
+  useEffect(() => (compact && side ? keys.useEscape(() => {
+    setSide(false);
+    return true;
+  }) : undefined), [keys, compact, side]);
   // `shownKey` stands for the pages in view.
   useEffect(() => dispatchFocus({ type: 'shown', pages: shownKey.split(',').map(Number) }), [shownKey]);
   useEffect(() => (focus.kind === 'idle' ? undefined : keys.useEscape(() => {
