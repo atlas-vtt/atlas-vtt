@@ -2,7 +2,7 @@
  * The page references in a page's text, in English: a page word ("page", "pages", "p.", "pp.", "pg.", "pgs.") right
  * before a number, or a list or range of them ("pp. 12–14", "pages 88 and 91", "p. 43, 47"). A number without such a
  * word before it is never one: feet, gold, dice and years stay text; nor is a page of another book named just before
- * ("the Player's Guide (pg. 74)"). Pure.
+ * ("the Wanderer's Guide (pg. 74)"). Pure.
  */
 
 export interface PageReference {
@@ -34,7 +34,7 @@ const OTHER_BOOK = /\b(?:guide|handbook|manual|book|rules|rulebook|bestiary|comp
  * A page word at a line's end before a number at the next one's start is a reference only after a word that leads to
  * one ("see page / 62", "on page / 62"): a table's numbers start lines ("seven missing pages / 86 A rusty key").
  */
-const LEADS_ACROSS = /(?:^|[\s(\[])(?:see|on|at|to|from|in|also|cf\.)\s*$/iu;
+const LEADS_ACROSS = /(?:^|[\s([])(?:see|on|at|to|from|in|also|cf\.)\s*$/iu;
 /** How far back the words before a page word are read for another book's title. */
 const TITLE_REACH = 24;
 /** Numbers of one reference at most. */

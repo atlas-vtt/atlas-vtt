@@ -24,7 +24,7 @@ describe('page references in the text', () => {
   });
 
   it('leaves a page of another book named just before it', () => {
-    expect([numbers('see the Player’s Guide (pg. 74).'), numbers('in the Monster Manual, page 12'), numbers('the Dungeon Seeds chapter (pg. 32)')]).toEqual([[], [], [32]]);
+    expect([numbers('see the Wanderer’s Guide (pg. 74).'), numbers('in the Beast Manual, page 12'), numbers('the Mire Seeds chapter (pg. 32)')]).toEqual([[], [], [32]]);
   });
 
   it('never takes feet, gold, dice, years, hit points or ordinals for pages', () => {
