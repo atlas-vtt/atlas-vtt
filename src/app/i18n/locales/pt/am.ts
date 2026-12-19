@@ -191,6 +191,8 @@ export const am: Translation = {
   'am.card.statblockMissing': 'Nota da ficha não encontrada – clique para vincular outra',
   'am.card.animated': 'Mapa animado',
   'am.card.mapKind': 'Mapa',
+  'am.card.newBook': 'Novo',
+  'am.card.addingBook': 'Adicionando',
   'am.card.processing': 'Processando',
   'am.card.processingProgress': 'Processando · {percent}%',
   'am.card.decrease': 'Diminuir quantidade',

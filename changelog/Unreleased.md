@@ -1,6 +1,7 @@
 ## New
 
 - Companion plugins can bring books into Atlas: once one is installed, the asset manager has a Books tab, with collections and tags like the other tabs, and a book opens in a panel over the map.
+- A book a companion plugin is adding shows on the Books tab at once, with its name and how far it has come, and takes its place there as its cover arrives. A book you have not opened since it was added carries a small "New" on its cover.
 
 ## Atlas Online
 

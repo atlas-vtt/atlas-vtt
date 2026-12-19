@@ -60,6 +60,8 @@ export interface Asset {
   tags?: string[];
   /** Epoch milliseconds of the last change to the stored record. */
   modifiedAt: number;
+  /** The key of its cell in the grid where it is not the id: a card that took another's place keeps that card's cell. */
+  cellKey?: string;
 }
 
 export interface TokenAsset extends Asset {
@@ -118,6 +120,11 @@ export interface BookAsset extends Asset {
    * stands in a cell this tall, its cover at the foot, so the grid's rows keep one height.
    */
   shelf: number;
+  /**
+   * A book its provider is still adding (`PendingBook`), with how far the add has come: its card takes no press, has
+   * no menu and cannot be selected. Absent for a book of the library.
+   */
+  adding?: { readonly progress: number | null };
 }
 
 export type AnyAsset = TokenAsset | MapAsset | SceneAsset | EncounterAsset | BookAsset;

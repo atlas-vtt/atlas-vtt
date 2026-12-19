@@ -190,6 +190,8 @@ export const am: Translation = {
   'am.card.statblockMissing': 'Statblock-Notiz nicht gefunden – klicke, um eine andere zu verknüpfen',
   'am.card.animated': 'Animierte Karte',
   'am.card.mapKind': 'Karte',
+  'am.card.newBook': 'Neu',
+  'am.card.addingBook': 'Wird hinzugefügt',
   'am.pick.choose': 'Wählen',
   'am.card.processing': 'Wird verarbeitet',
   'am.card.processingProgress': 'Wird verarbeitet · {percent} %',

@@ -255,6 +255,8 @@ export const am: Translation = {
   'am.header.generateDungeon': 'Создать подземелье…',
   'am.card.animated': 'Анимированная карта',
   'am.card.mapKind': 'Карта',
+  'am.card.newBook': 'Новая',
+  'am.card.addingBook': 'Добавляется',
   'am.pick.choose': 'Выбрать',
   'am.sidebar.noStoreTags': 'Armarium не показывает здесь меток',
   'am.bestiary.get': 'Получить стартовые токены',

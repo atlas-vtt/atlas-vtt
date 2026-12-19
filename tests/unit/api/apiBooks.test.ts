@@ -53,6 +53,26 @@ describe('books.setProvider', () => {
   });
 });
 
+describe('what a provider says of its books', () => {
+  it('passes on that a book is new, and nothing of it for any other answer', async () => {
+    const { api } = await setup();
+    const answers = new Map<string, unknown>([['a1', { line: '', progress: null, unopened: true }], ['a2', { line: '', progress: null, unopened: 'yes' }], ['a3', { line: '', progress: null }]]);
+    api.books.setProvider(provider({ status: (id: string) => answers.get(id) as never }));
+    expect(bookProvider.get()?.status('a1')).toEqual({ line: '', progress: null, unopened: true });
+    expect(bookProvider.get()?.status('a2')).toEqual({ line: '', progress: null });
+    expect(bookProvider.get()?.status('a3')).toEqual({ line: '', progress: null });
+  });
+
+  it('passes on the books a provider is adding, and offers none for a provider that adds none', async () => {
+    const { api } = await setup();
+    api.books.setProvider(provider());
+    expect(bookProvider.get()?.pending).toBeUndefined();
+    const adds = [{ key: 'k1', name: 'Field Guide', collectionId: 'Bestiary', progress: 0.4, bookId: null }];
+    api.books.setProvider(provider({ pending: () => adds }));
+    expect(bookProvider.get()?.pending?.()).toEqual(adds);
+  });
+});
+
 describe('a provider\'s failures', () => {
   const raise = (): never => { throw new Error('provider bug'); };
   const reject = async (): Promise<never> => { throw new Error('provider bug'); };
@@ -99,6 +119,21 @@ describe('a provider\'s failures', () => {
       expect(logged).toHaveBeenCalledWith(expect.stringContaining('menu row'), expect.objectContaining({ message: 'provider bug' }));
       vi.restoreAllMocks();
     }
+  });
+
+  it('answer no books being added for a list that throws or is none, and only the adds that are whole', () => {
+    for (const pending of [raise, () => 'adds', () => hostile]) expect(held({ pending }).provider.pending?.()).toEqual([]);
+    const adds = [
+      { key: 'k1', name: ' Field Guide ', collectionId: 'Bestiary', progress: 1.4, bookId: 'a1' },
+      { key: 'k2', name: 'Bestiary', collectionId: 'Bestiary', progress: Number.NaN },
+      { key: '', name: 'No key', collectionId: 'Bestiary', progress: null },
+      { key: 'k3', name: '  ', collectionId: 'Bestiary', progress: null },
+      { key: 'k4', name: 'No collection', collectionId: null, progress: null },
+    ];
+    expect(held({ pending: () => adds }).provider.pending?.()).toEqual([
+      { key: 'k1', name: 'Field Guide', collectionId: 'Bestiary', progress: 1, bookId: 'a1' },
+      { key: 'k2', name: 'Bestiary', collectionId: 'Bestiary', progress: null, bookId: null },
+    ]);
   });
 
   it('follow nothing from a subscribe that throws, and stop following without its failure', () => {

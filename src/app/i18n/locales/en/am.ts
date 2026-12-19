@@ -190,6 +190,8 @@ export const am = {
   'am.card.statblockMissing': 'Statblock note not found – click to link another',
   'am.card.animated': 'Animated map',
   'am.card.mapKind': 'Map',
+  'am.card.newBook': 'New',
+  'am.card.addingBook': 'Adding',
   'am.pick.choose': 'Choose',
   'am.card.processing': 'Processing',
   'am.card.processingProgress': 'Processing · {percent}%',

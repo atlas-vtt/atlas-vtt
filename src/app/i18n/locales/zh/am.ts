@@ -155,6 +155,8 @@ export const am: Translation = {
   'am.card.select': '选择 {name}',
   'am.pick.choose': '选择',
   'am.card.mapKind': '地图',
+  'am.card.newBook': '新',
+  'am.card.addingBook': '正在添加',
   'am.card.statblockMissing': '找不到数据卡笔记——点击关联其他笔记',
   'am.card.decrease': '减少放置数量',
   'am.card.increase': '增加放置数量',
