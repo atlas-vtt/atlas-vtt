@@ -20,6 +20,8 @@ import { FolderWatch } from './src/library/folderWatch';
 import { obsidianWatchVault } from './src/library/watchVault';
 import { registerEntryPoints } from './src/plugin/registerEntryPoints';
 import { followMainWindow } from './src/plugin/mainWindow';
+import { registerBookWindows } from './src/plugin/bookWindows';
+import { BookWindowView } from './src/plugin/BookWindowView';
 import { SetAsideNotices } from './src/plugin/setAsideNotices';
 import { setAsideText, unopenedText, unwrittenText } from './src/plugin/unopenedText';
 import { WorkerClients } from './src/plugin/WorkerClients';
@@ -43,7 +45,8 @@ export default class AtlasStatblockImporter extends Plugin {
   private importer: Importer | null = null;
 
   onload(): void {
-    this.register(followMainWindow(() => this.app.workspace.rootSplit.win));
+    // The GM's window: a book's own window while it is the one they work in, else the workspace's.
+    this.register(followMainWindow(() => this.app.workspace.getActiveViewOfType(BookWindowView)?.containerEl.win ?? this.app.workspace.rootSplit.win));
     // Books are read without Atlas, and use what it offers while it is there (`atlas`). A book's
     // reading and draft live in the plugin's own folder, outside the notes.
     const atlas = new AtlasWatch(this.app);
@@ -95,6 +98,8 @@ export default class AtlasStatblockImporter extends Plugin {
     });
     // The books are kept in Atlas's library and shown on its asset manager's Books tab, while Atlas offers one.
     // A book is read in Atlas's DM screen too, where Atlas shows books in its boxes; the importer's going takes it away.
+    // A book can be moved into a window of its own, for a second screen; Obsidian brings those windows back at start.
+    registerBookWindows(this, { overlay: importer.bookOverlay, library: books });
     const screens = new BookScreens(importer, importer.bookOverlay.rests);
     this.register(setAside.follow(importer.bookOverlay.rests));
     this.register(() => screens.closeAll());

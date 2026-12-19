@@ -17,10 +17,21 @@ import { panelImporter, type PanelParts } from '../ui/panel/panelImporter';
 import { registerScanKeys, ScanKeys } from '../ui/read/scanKeys';
 import type { Importer } from './Importer';
 import { BookRests } from './bookRests';
+import { KeptViews } from './keptViews';
 import { extractsIn } from './extracts';
 
 /** What a book's panel reaches of the importer. */
 export type OverlayImporter = PanelParts & Pick<Importer, 'covers' | 'atlasNames'>;
+
+/** Where a book can have a window of its own instead of a panel (`BookWindows`). */
+export interface BookWindowsLink {
+  available(): boolean;
+  has(sha256: string): boolean;
+  open(sha256: string): void;
+  focus(sha256: string): void;
+  close(sha256: string): void;
+  release(): void;
+}
 
 /** A book as its panels show it: the inbox of the page mounted for it, the place the last link asked for that no page took yet, and its latest show. */
 interface ShownBook {
@@ -44,12 +55,19 @@ export class BookOverlay {
   private readonly listeners = new Set<() => void>();
   /** When a book's PDF worker is let go, as the panels and the DM screen show it. */
   readonly rests: BookRests;
+  private windows: BookWindowsLink | null = null;
+  private readonly kept = new KeptViews();
 
   constructor(private readonly app: App, private readonly importer: OverlayImporter, private readonly layers: PanelLayers) {
     this.rests = new BookRests((sha256) => importer.sessions.forBook(sha256)?.rest());
   }
 
-  /** The books whose page is mounted in a panel, by their PDFs' hashes, stashed ones included. */
+  /** Where books may have windows of their own from now on: a book with one is shown there, and a panel moves into one. */
+  useWindows(windows: BookWindowsLink): void {
+    this.windows = windows;
+  }
+
+  /** The books whose page is mounted in a panel or a window of its own, by their PDFs' hashes, stashed ones included. */
   get booksOpen(): readonly string[] {
     return [...this.books].flatMap(([sha256, book]) => (book.page ? [sha256] : []));
   }
@@ -66,6 +84,10 @@ export class BookOverlay {
    * Without an Atlas to show it in, nothing shows (`Importer` says why).
    */
   async show(sha256: string, place: BookPlace | null = null, from: Rect | null = null): Promise<void> {
+    if (this.windows?.has(sha256)) {
+      this.showInWindow(sha256, place);
+      return;
+    }
     if (!this.layers.available()) return;
     const asking = this.bookOf(sha256);
     if (place) asking.asked = place;
@@ -82,6 +104,7 @@ export class BookOverlay {
         return this.mount(host, panel, sha256, page);
       },
       onClose: (end) => this.closed(sha256, page, end),
+      ...(this.windows?.available() && { popOut: () => this.moveToWindow(sha256) }),
     }, from);
     const book = this.books.get(sha256);
     if (!book || book.showing !== showing) return;
@@ -93,15 +116,40 @@ export class BookOverlay {
     }
   }
 
-  /** Closes the book's panel, a show of it still waiting for its view included, and drops a place a link asked for that no page took. */
+  /** Closes the book's panel or window, a show of it still waiting for its view included, and drops a place a link asked for that no page took. */
   close(sha256: string): void {
     this.layers.close(sha256);
+    this.windows?.close(sha256);
     this.books.delete(sha256);
+  }
+
+  /**
+   * Mounts the book's page into `host`, in a window of its own (`BookWindows`), as a panel's page: the place a link asked
+   * for comes to it. What it returns takes the page out, with why its window went.
+   */
+  mountWindow(host: HTMLElement, handle: PanelHandle, sha256: string): (end: PanelEnd) => void {
+    const inbox = new PlaceInbox();
+    const unmount = this.mount(host, handle, sha256, inbox);
+    return (end) => {
+      this.closed(sha256, inbox, end);
+      unmount();
+    };
+  }
+
+  /** The book is coming back from its window: its panel keeps the tool that was on there. */
+  moved(sha256: string): void {
+    this.kept.moved(sha256);
+  }
+
+  /** The book's name, as its panel, its window and its stash card show it. */
+  titleOf(sha256: string): string {
+    return this.title(sha256);
   }
 
   /** Closes every book's panel at once: the importer is going, and its pages with it. */
   closeAll(): void {
     this.layers.release();
+    this.windows?.release();
     this.books.clear();
     this.rests.stop();
   }
@@ -112,6 +160,19 @@ export class BookOverlay {
     const book: ShownBook = { page: null, asked: null, showing: null };
     this.books.set(sha256, book);
     return book;
+  }
+
+  private moveToWindow(sha256: string): void {
+    this.kept.moved(sha256);
+    this.windows?.open(sha256);
+  }
+
+  /** The book in its window: a place asked for goes to its page there, and the window comes to the front. */
+  private showInWindow(sha256: string, place: BookPlace | null): void {
+    const book = this.bookOf(sha256);
+    if (place) book.asked = place;
+    if (book.page) this.hand(book, book.page);
+    this.windows?.focus(sha256);
   }
 
   private hand(book: ShownBook, page: PlaceInbox): void {
@@ -139,7 +200,7 @@ export class BookOverlay {
     const stopCover = this.followCover(sha256, panel);
     const name = this.followName(sha256, panel);
     const root = createRoot(host);
-    const page = React.createElement(BookPage, { key: sha256, sha256, keys, inbox, name, importer: panelImporter(this.importer, panel) });
+    const page = React.createElement(BookPage, { key: sha256, sha256, keys, inbox, name, importer: panelImporter(this.importer, panel), kept: this.kept.next(sha256) });
     root.render(React.createElement(PortalRoot, { host, children: React.createElement(PanelModalProvider, { panel, children: page }) }));
     return () => {
       root.unmount();

@@ -27,7 +27,8 @@ function parts(frame: HTMLElement): Record<string, [number, boolean]> {
     let opacity = 1;
     for (let at: HTMLElement | null = element; at && at !== document.body; at = at.parentElement) opacity *= Number(getComputedStyle(at).opacity);
     const box = element.getBoundingClientRect();
-    const hit = document.elementFromPoint(box.left + Math.min(12, box.width / 2), box.top + box.height / 2);
+    // At its middle: a panel's edges take the pointer for resizing, a band deep, whatever lies under them.
+    const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
     seen[name] = [Math.round(opacity * 100) / 100, hit !== null && (hit === element || element.contains(hit))];
   }
   return seen;

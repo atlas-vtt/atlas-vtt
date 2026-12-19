@@ -10,4 +10,6 @@ export const panel = {
   'panel.closeNamed': 'Close {name}',
   'panel.showStashed': 'Brings the book back',
   'panel.failed': 'The book could not be shown.',
+  'panel.window': 'Open in new window',
+  'panel.back': 'Back to Atlas',
 } satisfies Record<string, Message>;

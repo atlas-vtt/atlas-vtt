@@ -17,6 +17,8 @@ export interface PanelOptions {
   readonly mount: (host: HTMLElement, panel: PanelHandle) => () => void;
   /** Called once as the panel starts to go, with why. */
   readonly onClose: (end: PanelEnd) => void;
+  /** Moves the page into a window of its own, where it can have one (`PanelButtons`). */
+  readonly popOut?: () => void;
 }
 
 /** What a page holds of its panel; once the panel has gone, every call does nothing. */

@@ -8,6 +8,7 @@ import type { ScanKeys } from '../read/scanKeys';
 import { BookShell } from './BookShell';
 import { PanelProvider, type BookName, type Panel } from './PanelContext';
 import type { PanelImporter } from './panelImporter';
+import type { KeptView } from './keptView';
 
 /** While the book's PDF is opened: the shape of the book's bar and pages, after a moment. */
 export function BookOpening(): React.JSX.Element | null {
@@ -53,7 +54,7 @@ function lastVaultPath(pdf: BookPdf | undefined): string | null {
  * first, then shows the books. Its parts reach the book's session, the settings, the keys and the ways out through one
  * value (`PanelContext`).
  */
-export function BookPage({ sha256, keys, inbox, name, importer }: { sha256: string; keys: ScanKeys; inbox: PlaceInbox; name: BookName; importer: PanelImporter }): React.JSX.Element {
+export function BookPage({ sha256, keys, inbox, name, importer, kept }: { sha256: string; keys: ScanKeys; inbox: PlaceInbox; name: BookName; importer: PanelImporter; kept?: KeptView }): React.JSX.Element {
   const job = useSyncExternalStore(importer.sessions.subscribe, () => importer.sessions.forBook(sha256));
   const title = useSyncExternalStore(name.subscribe, name.getSnapshot);
   const pdfOf = (): BookPdf | undefined => importer.library.getSnapshot().books.find((book) => book.sha256 === sha256)?.pdf;
@@ -77,7 +78,7 @@ export function BookPage({ sha256, keys, inbox, name, importer }: { sha256: stri
     };
   }, [importer, job, sha256, place]);
 
-  const panel = useMemo((): Panel | null => (job ? { session: job, app: importer.app, settings: importer.settings, keys, name, showLibrary: importer.showLibrary, pickPdf: importer.pickPdf, showFull: importer.showFull, setShape: importer.setShape, hold: importer.hold, widen: importer.widen, canWiden: importer.canWiden } : null), [job, importer, keys, name]);
+  const panel = useMemo((): Panel | null => (job ? { session: job, app: importer.app, settings: importer.settings, keys, name, showLibrary: importer.showLibrary, pickPdf: importer.pickPdf, showFull: importer.showFull, setShape: importer.setShape, hold: importer.hold, widen: importer.widen, canWiden: importer.canWiden, ...(kept && { kept }) } : null), [job, importer, keys, name, kept]);
   // A book open while its PDF leaves the vault shows that it is missing, as it does once opened anew.
   if (place === 'missing' || (!panel && missingAt === place)) return <MissingBook sha256={sha256} title={title} was={was} importer={importer} />;
   if (!panel) return <BookOpening />;

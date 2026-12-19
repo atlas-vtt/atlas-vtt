@@ -85,6 +85,7 @@ export class PanelLayer implements PanelLayerLink {
       rect: (id, rect) => this.moved(id, rect),
       finished: (id) => this.finished(id),
       stashOpened: () => this.deps.seen(),
+      popOut: (id) => this.panels.get(id)?.options.popOut ?? null,
     };
     const view = React.createElement(PanelLayerView, { store: this.store, actions });
     flushSync(() => this.root.render(React.createElement(PortalRoot, { host: this.element, children: view })));
