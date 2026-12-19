@@ -32,7 +32,7 @@ describe('the tokens beside a book\'s pages', () => {
     expect([tabs().map((option) => option.textContent), tabs().map((option) => option.getAttribute('aria-checked')), names()]).toEqual([[t('book.tokens.all'), t('book.tokens.onPages')], ['true', 'false'], [drawnName(rig.job, 0), drawnName(rig.job, 1)]]);
     expect(host.querySelector('.asi-token-side')?.getAttribute('aria-label')).toBe(t('book.strip.allTokensLabel'));
     // The token of the page in view has no way to its page; the other's picture is that way.
-    const ways = [...host.querySelectorAll('.asi-token-row')].map((row) => row.querySelector('.asi-token-row__show')?.getAttribute('aria-label') ?? null);
+    const ways = [...host.querySelectorAll('.asi-token-row')].map((row) => row.querySelector<HTMLButtonElement>('.asi-token-row__show:not(:disabled)')?.getAttribute('aria-label') ?? null);
     expect(ways).toEqual([t('book.token.show', { page: 1 }), null]);
     panel.click(tabs()[1]);
     await panel.settle();

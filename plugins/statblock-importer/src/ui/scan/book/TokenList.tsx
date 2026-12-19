@@ -43,11 +43,10 @@ const TokenRow = React.memo(function TokenRow({ token, inView, top, deferMs, onS
   const rename = (name: string): void => onRename(token.id, name);
   return (
     <div className="asi-token-row" style={{ transform: `translateY(${top}px)` }}>
-      {inView ? art : (
-        <LabelTooltip label={show}>
-          <button type="button" className="asi-token-row__show" aria-label={show} onClick={() => onShow(token.crop.page)}>{art}</button>
-        </LabelTooltip>
-      )}
+      {/* One element whether its page is in view or not: a picture put in a new place is drawn anew and fades in. */}
+      <LabelTooltip label={show} shown={!inView}>
+        <button type="button" className="asi-token-row__show" aria-label={show} disabled={inView} onClick={() => onShow(token.crop.page)}>{art}</button>
+      </LabelTooltip>
       <LooseText
         bare
         value={token.name}

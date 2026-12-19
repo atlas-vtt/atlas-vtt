@@ -97,6 +97,12 @@ $token-art: 80px;
       background: none;
       box-shadow: none;
       cursor: pointer;
+
+      // On the pages in view it leads nowhere, and its picture stays as it is: no dimming of a disabled button.
+      &:disabled {
+        opacity: 1;
+        cursor: default;
+      }
     }
 
     // The name is typed where it stands: text, with no box in any state. Obsidian styles every text input and its
