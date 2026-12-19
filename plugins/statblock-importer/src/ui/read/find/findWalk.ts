@@ -1,4 +1,4 @@
-import type { FindList } from './findList';
+import { hitOfRow, rowOfHit, type FindList } from './findList';
 
 /**
  * Where the search stands in its results: the current one, by its row's name, so it stays the same result while a book
@@ -16,13 +16,13 @@ export const NO_CURSOR: FindCursor = { key: null, went: false, walked: false };
 
 /** The name of the result at `index`, to keep the cursor on it. */
 export function findKey(list: FindList, index: number): string | null {
-  const row = list.rowOf[index];
+  const row = rowOfHit(list, index);
   return row === undefined ? null : list.rows[row]?.key ?? null;
 }
 
 /** The cursor's place among the results: the first where it names none, or one no longer there. */
 export function placeOfCursor(list: FindList, cursor: FindCursor): number {
   if (cursor.key === null) return 0;
-  for (const row of list.rows) if (row.kind === 'hit' && row.key === cursor.key) return row.at;
-  return 0;
+  const row = list.rows.findIndex((each) => each.kind === 'hit' && each.key === cursor.key);
+  return row < 0 ? 0 : hitOfRow(list, row);
 }

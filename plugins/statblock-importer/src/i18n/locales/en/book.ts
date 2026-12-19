@@ -17,6 +17,7 @@ export const book = {
   'book.goToPage': 'Go to page',
   'book.layout.noRoom': 'No room for two pages here',
   'book.find.page': 'p. {page}',
+  'book.find.results': 'Search results',
   'book.find.statblocks': 'Statblocks',
   'book.find.titles': 'Headings',
   'book.find.text': 'Text',

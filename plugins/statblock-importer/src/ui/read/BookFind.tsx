@@ -9,7 +9,7 @@ import { MIN_SEARCH_CHARS, parseSearchQuery } from '../../read/searchQuery';
 import { Button, LabelTooltip } from '../common/primitives';
 import { usePageCount, usePanel } from '../panel/PanelContext';
 import { FindField } from './find/FindField';
-import { findList } from './find/findList';
+import { headPart, joinParts, textPart } from './find/findList';
 import { FindNote, noteOf } from './find/FindNote';
 import { FindResults } from './find/FindResults';
 import { findKey, NO_CURSOR, placeOfCursor, type FindCursor } from './find/findWalk';
@@ -79,7 +79,9 @@ export function BookFind({ statblocks, onMark }: BookFindProps): React.JSX.Eleme
   const listId = useId();
   const { result, stale } = useHeldText(useBookSearch(open ? query : '', statblocks ?? NO_NAMES));
   const { page, statblocks: named, contents, headings, textPages, textCount } = result;
-  const list = useMemo(() => findList({ page, statblocks: named, contents, headings, textPages, textCount }), [page, named, contents, headings, textPages, textCount]);
+  const head = useMemo(() => headPart({ page, statblocks: named, contents, headings }), [page, named, contents, headings]);
+  const text = useMemo(() => textPart(textPages, textCount), [textPages, textCount]);
+  const list = useMemo(() => joinParts(head, text), [head, text]);
   const at = useMemo(() => placeOfCursor(list, cursor), [list, cursor]);
   // The pages' text is searched from two characters on; a page's number may be one.
   const searched = open && parseSearchQuery(query).charCount >= MIN_SEARCH_CHARS;
@@ -161,6 +163,13 @@ export function BookFind({ statblocks, onMark }: BookFindProps): React.JSX.Eleme
     }
   });
 
+  // The rows keep one way to a result while the list they stand in changes under them.
+  const latestGo = useRef(go);
+  useEffect(() => {
+    latestGo.current = go;
+  });
+  const pick = useCallback((index: number): void => latestGo.current(index), []);
+
   const walk = (index: number): void => {
     if (listed) setCursor({ key: findKey(list, index), went: false, walked: true });
     setListed(true);
@@ -212,7 +221,7 @@ export function BookFind({ statblocks, onMark }: BookFindProps): React.JSX.Eleme
       />
       {shown && (
         <div className="asi-book-find__results" data-stale={stale || undefined}>
-          {list.rows.length > 0 && <FindResults id={listId} list={list} current={at} query={query} onPick={go} />}
+          {list.rows.length > 0 && <FindResults id={listId} list={list} current={at} query={query} onPick={pick} />}
           {note && <FindNote note={note} />}
         </div>
       )}

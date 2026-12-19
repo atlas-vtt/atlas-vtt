@@ -97,6 +97,14 @@ describe.each(THEMES)('the search in every place the reader lives (screenshots),
     await shot(`tokens-${theme}-2-went`);
   }));
 
+  it('a build that extracts statblocks, where the field names them too', () => unacted(async () => {
+    const opened = await open({ mode: 'floating', width: 1100, height: 700, theme, extracts: true });
+    await typeSearch(opened.host, '');
+    await shot(`extracts-${theme}-1-at-rest`);
+    await typeSearch(opened.host, WORDS.title);
+    await shot(`extracts-${theme}-2-typed`);
+  }));
+
   it('a box of the DM screen', () => unacted(async () => {
     if (!pdf) throw new Error('no book');
     const shown = await openScreenBook(pdf, 560, 700, theme);

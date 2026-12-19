@@ -40,6 +40,8 @@ export interface FindRowProps {
   /** The list's id, which names each result's element for the field. */
   readonly listId: string;
   readonly top: number;
+  /** A result's place among all results; `-1` for a head. */
+  readonly at: number;
   readonly current: boolean;
   readonly total: number;
   /** Characters of a text line that may stand before its match. */
@@ -49,7 +51,7 @@ export interface FindRowProps {
   readonly onPick: (at: number) => void;
 }
 
-export const FindRowView = React.memo(function FindRowView({ row, listId, top, current, total, lead, measure, index, onPick }: FindRowProps): React.JSX.Element {
+export const FindRowView = React.memo(function FindRowView({ row, listId, top, at, current, total, lead, measure, index, onPick }: FindRowProps): React.JSX.Element {
   const style = { transform: `translateY(${top}px)` };
   if (row.kind === 'section') {
     return (
@@ -71,10 +73,10 @@ export const FindRowView = React.memo(function FindRowView({ row, listId, top, c
     <div
       ref={measure}
       data-index={index}
-      id={`${listId}-${row.at}`}
+      id={`${listId}-${at}`}
       role="option"
       aria-selected={current}
-      aria-posinset={row.at + 1}
+      aria-posinset={at + 1}
       aria-setsize={total}
       className="asi-book-find__row asi-book-find__hit"
       data-kind={row.hit.kind}
@@ -82,7 +84,7 @@ export const FindRowView = React.memo(function FindRowView({ row, listId, top, c
       style={style}
       // The field keeps the focus, so the keys go on working in it.
       onMouseDown={(event) => event.preventDefault()}
-      onClick={() => onPick(row.at)}
+      onClick={() => onPick(at)}
     >
       <HitContent hit={row.hit} lead={lead} />
     </div>

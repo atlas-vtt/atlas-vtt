@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ContentsHit, HeadingHit, PageTextGroup, SearchPlace, SnippetPart, TextLineHit, TitleMatchRank } from '../../src/read/searchModel';
-import { cutLine, findList } from '../../src/ui/read/find/findList';
+import { cutLine, findList, hitOfRow, rowOfHit } from '../../src/ui/read/find/findList';
 import { findKey, NO_CURSOR, placeOfCursor } from '../../src/ui/read/find/findWalk';
 
 const place = (page: number): SearchPlace => ({ page, top: null, rects: [], line: null, statblockId: null });
@@ -21,11 +21,12 @@ describe('the search\'s list', () => {
       textPages: [group(3, 2), group(7, 1)],
       textCount: 3,
     });
-    expect(list.rows.map((row) => (row.kind === 'hit' ? `${row.hit.kind} ${row.at}` : row.kind === 'section' ? `${row.section} ${row.count}` : `page ${row.page + 1} (${row.count})`))).toEqual([
+    expect(list.rows.map((row, index) => (row.kind === 'hit' ? `${row.hit.kind} ${hitOfRow(list, index)}` : row.kind === 'section' ? `${row.section} ${row.count}` : `page ${row.page + 1} (${row.count})`))).toEqual([
       'page 0', 'titles 3', 'heading 1', 'contents 2', 'contents 3', 'text 3', 'page 4 (2)', 'text 4', 'text 5', 'page 8 (1)', 'text 6',
     ]);
     expect(list.hits.slice(1, 4).map((hit) => ('title' in hit ? hit.title : ''))).toEqual(['Salt', 'The Salt Marches', 'Basalt Coast']);
-    expect(list.rowOf).toEqual([0, 2, 3, 4, 7, 8, 10]);
+    expect(list.hits.map((_, at) => rowOfHit(list, at))).toEqual([0, 2, 3, 4, 7, 8, 10]);
+    expect(rowOfHit(list, 7)).toBeUndefined();
   });
 
   it('keeps the cursor on its result while pages arrive before it, and falls back to the first once it is gone', () => {

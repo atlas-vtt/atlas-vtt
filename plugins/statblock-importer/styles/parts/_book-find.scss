@@ -102,8 +102,8 @@ $current-fill: color-mix(in oklch, var(--mono-100) 12%, transparent);
       @include atlas-scrollbar;
     }
 
-    // What was found for the query before, while the one just typed is looked up.
-    .asi-book-find__results[data-stale] .asi-book-find__rows {
+    // The headings and lines found for the query before, while the one just typed is looked up.
+    .asi-book-find__results[data-stale] :is(.asi-book-find__group, .asi-book-find__hit:is([data-kind='text'], [data-kind='heading'])) {
       opacity: 0.6;
     }
 

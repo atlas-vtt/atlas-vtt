@@ -1,7 +1,8 @@
 import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
+import { t } from '../../../i18n';
 import { layoutHeight, observeScrollerRect } from '../../common/observeScrollerRect';
-import type { FindList, FindRow } from './findList';
+import { hitOfRow, rowOfHit, type FindList, type FindRow } from './findList';
 import { FindRowView } from './FindRows';
 
 /** A row's height before it is measured: Atlas's control height, and a head's with the room over it. */
@@ -49,12 +50,12 @@ export function FindResults({ id, list, current, query, onPick }: FindResultsPro
   const virtual = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scroller.current,
-    estimateSize: (index) => estimate(rows[index]),
+    estimateSize: useCallback((index: number) => estimate(rows[index]), [rows]),
     overscan: 8,
     initialRect: INITIAL_RECT,
     observeElementRect: observeScroller,
     measureElement: (element) => layoutHeight(element, ROW_HEIGHT),
-    getItemKey: (index) => rows[index]?.key ?? index,
+    getItemKey: useCallback((index: number) => rows[index]?.key ?? index, [rows]),
   });
 
   useLayoutEffect(() => {
@@ -105,7 +106,7 @@ export function FindResults({ id, list, current, query, onPick }: FindResultsPro
   // The list comes back on the current result; a step up brings the heads over a result into view with it.
   const before = useRef<number | null>(null);
   useLayoutEffect(() => {
-    const row = list.rowOf[current];
+    const row = rowOfHit(list, current);
     const last = before.current;
     before.current = current;
     if (row === undefined || last === current) return;
@@ -123,6 +124,7 @@ export function FindResults({ id, list, current, query, onPick }: FindResultsPro
       ref={scroller}
       id={id}
       role="listbox"
+      aria-label={t('book.find.results')}
       className="asi-book-find__list"
       onScroll={remember}
       onPointerMove={point}
@@ -135,6 +137,7 @@ export function FindResults({ id, list, current, query, onPick }: FindResultsPro
         {virtual.getVirtualItems().map((item) => {
           const row = rows[item.index];
           if (!row) return null;
+          const at = hitOfRow(list, item.index);
           return (
             <FindRowView
               key={item.key}
@@ -142,7 +145,8 @@ export function FindResults({ id, list, current, query, onPick }: FindResultsPro
               listId={id}
               index={item.index}
               top={item.start}
-              current={row.kind === 'hit' && row.at === current}
+              at={at}
+              current={at === current}
               total={list.hits.length}
               lead={lead}
               measure={virtual.measureElement}
