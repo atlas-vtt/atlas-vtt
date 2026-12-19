@@ -18,6 +18,8 @@ export interface Highlight {
   readonly text: string;
   /** The name the user gave it; without one it is listed by its text. */
   readonly name?: string;
+  /** The user's note on it, in Markdown, as typed; an empty note is none. */
+  readonly note?: string;
   readonly color: HighlightColor;
   readonly createdAt: number;
 }
