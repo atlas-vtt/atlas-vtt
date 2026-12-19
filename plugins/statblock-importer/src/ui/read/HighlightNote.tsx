@@ -33,10 +33,30 @@ function useKeysKept(card: React.RefObject<HTMLElement | null>, app: App, onClos
 }
 
 /**
+ * Saves the note at once as its writing ends (closed, its popover or book gone) and as its window closes, rather than a
+ * moment after the last key, which Obsidian quitting would not wait for.
+ */
+function useSavedOnLeave(card: React.RefObject<HTMLElement | null>, onSave: () => void): void {
+  const save = useRef(onSave);
+  save.current = onSave;
+  useEffect(() => {
+    const win = card.current?.ownerDocument.defaultView;
+    const now = (): void => save.current();
+    win?.addEventListener('beforeunload', now);
+    win?.addEventListener('pagehide', now);
+    return () => {
+      win?.removeEventListener('beforeunload', now);
+      win?.removeEventListener('pagehide', now);
+      now();
+    };
+  }, [card]);
+}
+
+/**
  * The note being written: in Obsidian's own Markdown editor where Obsidian gives it, else in a plain field. Each change
  * is kept as it is typed; Escape, or the button that opened it, closes it with its text kept.
  */
-export function NoteWriter({ note, onChange, onClose }: { note: string; onChange: (note: string) => void; onClose: () => void }): React.JSX.Element {
+export function NoteWriter({ note, onChange, onClose, onSave }: { note: string; onChange: (note: string) => void; onClose: () => void; onSave: () => void }): React.JSX.Element {
   const { app } = usePanel();
   const card = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null);
@@ -47,6 +67,7 @@ export function NoteWriter({ note, onChange, onClose }: { note: string; onChange
   const change = useRef(onChange);
   change.current = onChange;
   useKeysKept(card, app, onClose);
+  useSavedOnLeave(card, onSave);
   useLayoutEffect(() => {
     const element = host.current;
     if (!element) return undefined;

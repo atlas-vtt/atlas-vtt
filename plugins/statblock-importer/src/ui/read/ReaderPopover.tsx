@@ -125,7 +125,7 @@ export function HighlightPopover({ highlight, data, page }: { highlight: Highlig
         </div>
       </div>
       {writing ? (
-        <NoteWriter note={highlight.note ?? ''} onChange={(note) => job.reader.edit({ type: 'noteHighlight', id: highlight.id, note })} onClose={() => setWriting(false)} />
+        <NoteWriter note={highlight.note ?? ''} onChange={(note) => job.reader.edit({ type: 'noteHighlight', id: highlight.id, note })} onClose={() => setWriting(false)} onSave={() => void job.reader.save()} />
       ) : (
         highlight.note && <NoteText note={highlight.note} onWrite={() => setWriting(true)} />
       )}

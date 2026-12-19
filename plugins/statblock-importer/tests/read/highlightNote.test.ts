@@ -12,6 +12,8 @@ import { IDLE } from '../../src/ui/read/readerFocus';
 import { PanelProvider } from '../../src/ui/panel/PanelContext';
 import { panelOf } from '../support/panelStandIn';
 import { bookPdf } from '../scanJob/scanFixtures';
+import { BookReader } from '../../src/read/BookReader';
+import { newReaderRecord } from '../../src/read/readerRecord';
 import { memoryReader } from './readerFixtures';
 import { sessionStandIn } from '../support/sessionStandIn';
 
@@ -46,8 +48,8 @@ function Open({ job }: { job: BookSession }): React.JSX.Element | null {
   return highlight ? React.createElement(HighlightPopover, { highlight, data: DATA, page: PAGE }) : null;
 }
 
-function opened(note?: string): { host: HTMLElement; job: BookSession; app: App } {
-  const job = sessionStandIn({ reader: memoryReader(bookPdf('f00d', 'Book.pdf', 9)) }, { extracted: false }).session;
+function opened(note?: string, reader0: BookReader = memoryReader(bookPdf('f00d', 'Book.pdf', 9))): { host: HTMLElement; job: BookSession; app: App } {
+  const job = sessionStandIn({ reader: reader0 }, { extracted: false }).session;
   job.reader.edit({ type: 'highlight', highlight: { ...HIGHLIGHT, ...(note ? { note } : {}) } });
   const app = new App();
   const reader: Reader = { focus: IDLE, dispatchFocus: () => undefined, mark: null, go: () => undefined, link: () => null };
@@ -102,6 +104,23 @@ describe('a highlight\'s note', () => {
     document.removeEventListener('keydown', count);
     const shown = host.querySelector('.asi-reader-note__text')?.textContent;
     expect([heard, scopes, field(host), shown, job.reader.store.getState().highlights[0]?.note, app.keymap.scopes.length]).toEqual([0, [true], null, 'Dark', 'Dark', 0]);
+  });
+
+  it('is written to the book\'s file at once as its writing closes and as its window closes, not a moment after the last key', async () => {
+    const notes: (string | undefined)[] = [];
+    const pdf = bookPdf('f00d', 'Book.pdf', 9);
+    const files = { write: async (record: { highlights: readonly Highlight[] }) => void notes.push(record.highlights[0]?.note), remove: async () => undefined };
+    const { host } = opened(undefined, new BookReader(newReaderRecord(pdf), { files, page: () => new Promise(() => undefined) }));
+    act(() => button(host, t('reader.note.add'))?.click());
+    const input = field(host);
+    if (!input) throw new Error('no note');
+    type(input, 'Gone at');
+    await act(async () => void window.dispatchEvent(new Event('beforeunload')));
+    const atUnload = [...notes];
+    type(input, 'Gone at dusk');
+    press(input, 'Escape');
+    await act(async () => undefined);
+    expect([atUnload.at(-1), notes.at(-1)]).toEqual(['Gone at', 'Gone at dusk']);
   });
 
   it('shows itself on a highlight that has one, and is taken up by a press on it with its text', () => {
