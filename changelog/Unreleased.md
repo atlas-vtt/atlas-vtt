@@ -9,6 +9,10 @@
 
 - Players can turn their own tokens, so a token with a vision cone looks where they want: hold Shift and drag the token with the mouse, press Q or E, or use the two turn keys in the token's sheet on a phone or tablet and on the remote. The keys that step and turn a token go by their place on the keyboard, so they work on any layout, and each player can change them under More → Keys. While you have paused play, or while a token waits for its turn, it cannot be turned.
 
+## Improved
+
+- Tags are listed alphabetically in the asset manager's sidebar and under Manage tags and collections.
+
 ## Fixed
 
 - Closing the player window takes back the picture it showed.
@@ -56,3 +60,4 @@
 - Deleting a collection also takes off your maps the tokens that were moved into it while the confirmation was open.
 - When Atlas cannot save a library file to your vault, it tells you once and keeps trying.
 - A map import that fails no longer leaves its collection looking changed to sync tools.
+- In Italian, the initiative tracker, its rules, the turn banner and the players' view say Giro instead of Round.
