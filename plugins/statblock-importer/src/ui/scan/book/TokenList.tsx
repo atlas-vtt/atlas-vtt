@@ -109,6 +109,16 @@ export function TokenList(): React.JSX.Element {
     observeElementRect: observeTokenScroller,
     getItemKey: (index) => tokens[index]?.id ?? index,
   });
+  // A token drawn is scrolled into view in the whole book's list, where it takes its page's place.
+  const drawn = useRef(draft.tokens.length);
+  const newest = draft.tokens.at(-1)?.id;
+  useEffect(() => {
+    const added = draft.tokens.length > drawn.current;
+    drawn.current = draft.tokens.length;
+    const at = tokens.findIndex((token) => token.id === newest);
+    if (added && all && at >= 0) rows.scrollToIndex(at);
+  });
+
   const scrollOffset = rows.scrollOffset ?? 0;
   const viewportEnd = scrollOffset + (rows.scrollRect?.height ?? INITIAL_RECT.height);
 
@@ -125,7 +135,7 @@ export function TokenList(): React.JSX.Element {
             ariaLabel={t('book.tokens.list')}
             value={viewer.tokenList}
             onChange={(list) => dispatch({ type: 'tokenList', list })}
-            options={[{ value: 'pages', label: t(inView.length > 1 ? 'book.tokens.onPages' : 'book.tokens.onPage') }, { value: 'all', label: t('book.tokens.all') }]}
+            options={[{ value: 'all', label: t('book.tokens.all') }, { value: 'pages', label: t(inView.length > 1 ? 'book.tokens.onPages' : 'book.tokens.onPage') }]}
           />
         </div>
         <div ref={scroller} className="asi-book-strip__scroller asi-token-list">
