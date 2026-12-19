@@ -26,7 +26,7 @@ export interface ImageReveal {
   /** For the `<img>`. */
   imageProps: {
     ref: (image: HTMLImageElement | null) => void;
-    onLoad: () => void;
+    onLoad: (event: React.SyntheticEvent<HTMLImageElement>) => void;
     onError: () => void;
     'data-shown': true | undefined;
   };
@@ -68,11 +68,17 @@ export function useImageReveal(src: string): ImageReveal {
     setStored((current) => (current.src === src && current.status !== status ? { ...current, status } : current));
   }, [src]);
 
+  // Loaded is not yet paintable: shown once decoded, so the image fades in from its first frame, never over a placeholder
+  // that has already gone. A decode that fails shows what loaded all the same.
+  const decoded = useCallback((image: HTMLImageElement): void => {
+    if (typeof image.decode !== 'function') return settle('shown');
+    image.decode().then(() => settle('shown'), () => settle('shown'));
+  }, [settle]);
   // An image the browser already holds is complete before its load event could be heard.
   const ref = useCallback((image: HTMLImageElement | null): void => {
-    if (image?.complete && image.naturalWidth > 0) settle('shown');
-  }, [settle]);
-  const onLoad = useCallback((): void => settle('shown'), [settle]);
+    if (image?.complete && image.naturalWidth > 0) decoded(image);
+  }, [decoded]);
+  const onLoad = useCallback((event: React.SyntheticEvent<HTMLImageElement>): void => decoded(event.currentTarget), [decoded]);
   const onError = useCallback((): void => settle('failed'), [settle]);
 
   return {
