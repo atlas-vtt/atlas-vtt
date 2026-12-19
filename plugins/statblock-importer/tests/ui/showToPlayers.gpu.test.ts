@@ -124,7 +124,8 @@ describe('showing a piece of a page to the players', () => {
     expect(YELLOW(got(at(130, x0), at(100, y0)))).toBe(false);
     expect(near(got(at(130, x0), at(100, y0)), expected(at(130, x0), at(100, y0)), 24)).toBe(true);
 
-    expect([book.host.querySelector('.asi-show-area'), tool(book).getAttribute('aria-pressed')]).toEqual([null, 'true']);
+    // Shown, the tool is over: its button takes the handout back.
+    expect([book.host.querySelector('.asi-show-area'), book.host.querySelector(`.asi-reader-tools [aria-label="${t('reader.show.takeBack')}"]`) !== null]).toEqual([null, true]);
   });
 
   it('comes and goes without a page rendered again, and leaves every page pixel as it was', async () => {
