@@ -1,0 +1,228 @@
+import type { Rect } from '../geometry/rect';
+import type { ReaderPage } from '../read/readerTypes';
+import type { LayerLine } from '../scan/scanTypes';
+import { renderPicture, renderPng } from '../scanJob/book/pictures';
+import type { ReaderPages } from '../scanJob/reading/statblockReader';
+import { HeldPdf } from './heldPdf';
+import { openRenderers, workerScanPages } from './workerScanPages';
+import type { PdfDocInfo } from '../source/pdfTypes';
+import { BitmapCache } from '../worker/bitmapCache';
+import { openBytes } from '../worker/openBytes';
+import type { PdfWorkerClient } from '../worker/PdfWorkerClient';
+import type { OpenResult, PageBitmap, PdfFileInput } from '../worker/protocol';
+import type { Lane } from '../worker/taskQueue';
+
+/** The PDF workers a document opens its PDF in, and lets go of. */
+export interface PdfWorkers {
+  create(): PdfWorkerClient;
+  release(client: PdfWorkerClient): void;
+}
+
+export interface PageSize {
+  readonly width: number;
+  readonly height: number;
+}
+
+/**
+ * A Book's PDF: its pages drawn, pictured and read. Which worker holds it, opening it again once that worker was let go
+ * or restarted, the order its requests run in and the renders kept are its own business. Once closed it opens nothing.
+ */
+export interface PdfDocument {
+  readonly info: PdfDocInfo;
+  /** A page's size in page points. */
+  pageSize(page: number): PageSize;
+  /** A page (`rect` null) or a region of it at `scale` pixels per point, kept for the next ask; it stops once every asker let go. */
+  pageImage(page: number, rect: Rect | null, scale: number, signal: AbortSignal): Promise<PageBitmap>;
+  /** The image `pageImage` keeps, without drawing one, so a page shown again draws at once. */
+  cachedPageImage(page: number, rect: Rect | null, scale: number): PageBitmap | null;
+  /** A region of a page at `scale` pixels per point, drawn as the pages are but not kept: the caller closes its bitmap. */
+  regionImage(page: number, rect: Rect, scale: number): Promise<PageBitmap>;
+  /** The square `rect` of a page as a PNG at the scan's resolution, transparent beyond the page; not kept. */
+  picture(page: number, rect: Rect): Promise<ArrayBuffer>;
+  /** A whole page as a PNG `width` pixels wide; not kept. */
+  pagePicture(page: number, width: number): Promise<ArrayBuffer>;
+  /** The page's text layer, hidden text included, as lines of words in page points. */
+  pageText(page: number): Promise<readonly LayerLine[]>;
+  /** What the book's reader draws over a page: its characters and links. */
+  readerPage(page: number): Promise<ReaderPage>;
+  /** The pages as a Statblock reader reads them while `use` runs, drawn by `helpers` more workers beside the document's own. */
+  readPages<T>(signal: AbortSignal, helpers: number, use: (pages: ReaderPages) => Promise<T>): Promise<T>;
+  /** Lets the worker go, with the images kept; the next ask opens the PDF again. */
+  rest(): void;
+  close(): void;
+}
+
+export interface PdfSource {
+  readonly workers: PdfWorkers;
+  /** The PDF's file path, Blob/File, or bytes, read anew for each open. */
+  readonly file: () => Promise<PdfFileInput | null>;
+  /** What the file was found to be when it was last opened, so the first open neither hashes nor samples it. */
+  readonly known?: Promise<PdfDocInfo | null>;
+  /** The file is still the one the document was opened from, so it opens again on what was found then. */
+  readonly unchanged: () => boolean;
+  /** Says why the PDF could not be opened again. */
+  readonly missingFile: string;
+  /** Whether to sample pages for text coverage (defaults to `true`; false when statblocks are not extracted). */
+  readonly sampleText?: boolean;
+  /** The file is no longer the PDF of the book with this hash: told once each time it goes (`HeldPdf`). */
+  readonly lost?: (sha256: string) => void;
+  /** Hears how many of the PDF's bytes the first open hashed, of `total`. */
+  readonly read?: (bytes: number, total: number) => void;
+}
+
+export type DocumentOpening =
+  | { readonly kind: 'opened'; readonly document: PdfDocument }
+  | Exclude<OpenResult, { readonly kind: 'opened' }>;
+
+/** Opens the PDF in a worker of its own; `null` where its bytes are gone. A PDF that does not open lets its worker go. */
+export async function openPdfDocument(source: PdfSource): Promise<DocumentOpening | null> {
+  const client = source.workers.create();
+  client.start();
+  let opened: OpenResult | null;
+  try {
+    opened = await openBytes(client, source.file, () => source.known ?? null, source.sampleText !== false, source.read);
+  } catch (error: unknown) {
+    source.workers.release(client);
+    throw error;
+  }
+  if (opened?.kind === 'opened') return { kind: 'opened', document: new WorkerPdfDocument(client, opened.info, source) };
+  source.workers.release(client);
+  return opened;
+}
+
+/** Yields two animation frames in a browser so a newly added book's panel can start its page-0 render first. */
+function afterPanelFrame(): Promise<void> {
+  if (typeof window === 'undefined' || typeof window.requestAnimationFrame !== 'function' || typeof OffscreenCanvas === 'undefined') return Promise.resolve();
+  return new Promise((resolve) => window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve())));
+}
+
+/** Converts an existing `ImageBitmap` (without closing it) into a PNG scaled to `width` pixels wide. */
+async function scaledCoverPng(bitmap: PageBitmap, width: number): Promise<ArrayBuffer | null> {
+  if (!bitmap.bitmap || bitmap.bitmap.width <= 0 || bitmap.bitmap.height <= 0) return null;
+  if (bitmap.bitmap.width < width * 0.9 || typeof OffscreenCanvas === 'undefined') return null;
+  const height = Math.max(1, Math.round((width * bitmap.bitmap.height) / bitmap.bitmap.width));
+  const canvas = new OffscreenCanvas(width, height);
+  const context = canvas.getContext('2d');
+  if (!context) return null;
+  context.drawImage(bitmap.bitmap, 0, 0, width, height);
+  return (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer();
+}
+
+class WorkerPdfDocument implements PdfDocument {
+  private readonly held: HeldPdf;
+  private bitmaps: BitmapCache | null = null;
+  private page0: { scale: number; pending: Promise<PageBitmap> | null } | null = null;
+  /** Pages whose text layer was requested in the current commit, distinguishing visible renders from preloads. */
+  private readonly visiblePages = new Set<number>();
+  private clearingVisible = false;
+
+  constructor(client: PdfWorkerClient, readonly info: PdfDocInfo, private readonly source: PdfSource) {
+    const { workers, file, missingFile, sampleText, lost } = source;
+    this.held = new HeldPdf(client, { workers, file, missingFile, sampleText: sampleText !== false, sha256: info.sha256, known: () => this.known(), lost: () => lost?.(info.sha256) });
+  }
+
+  pageSize(page: number): PageSize {
+    const size = this.info.pages[page];
+    return { width: size?.width ?? 0, height: size?.height ?? 0 };
+  }
+
+  pageImage(page: number, rect: Rect | null, scale: number, signal: AbortSignal): Promise<PageBitmap> {
+    const lane: Lane = rect !== null || this.visiblePages.size === 0 || this.visiblePages.has(page) ? 'render' : 'preload';
+    this.bitmaps ??= new BitmapCache(async (at, region, step, stop) => {
+      const targetLane: Lane = region !== null || this.visiblePages.size === 0 || this.visiblePages.has(at) ? 'render' : 'preload';
+      return this.ask((client) => client.call({ method: 'render', page: at, rect: region, scale: step }, { lane: targetLane, signal: stop }));
+    });
+    const promise = this.bitmaps.get(page, rect, scale, signal);
+    if (page === 0 && rect === null && lane === 'render') {
+      const tracked = { scale, pending: promise as Promise<PageBitmap> | null };
+      this.page0 = tracked;
+      const settled = (): void => {
+        if (this.page0 === tracked) tracked.pending = null;
+      };
+      // Not `finally`: it hands a render stopped by its view on to a promise nobody awaits, an unhandled rejection.
+      promise.then(settled, settled);
+    }
+    return promise;
+  }
+
+  cachedPageImage(page: number, rect: Rect | null, scale: number): PageBitmap | null {
+    return this.bitmaps?.peek(page, rect, scale) ?? null;
+  }
+
+  regionImage(page: number, rect: Rect, scale: number): Promise<PageBitmap> {
+    return this.draw(page, rect, scale);
+  }
+
+  picture(page: number, rect: Rect): Promise<ArrayBuffer> {
+    return renderPicture(this.draw, { page, rect }, this.pageSize(page));
+  }
+
+  async pagePicture(page: number, width: number): Promise<ArrayBuffer> {
+    if (page === 0 && !this.page0) await afterPanelFrame();
+    if (page === 0 && this.page0) {
+      const existing = this.bitmaps?.peek(0, null, this.page0.scale) ?? (await this.page0.pending?.catch(() => null)) ?? null;
+      const reused = existing ? await scaledCoverPng(existing, width) : null;
+      if (reused) return reused;
+    }
+    return renderPng(this.drawBackground, page, null, width / Math.max(1, this.pageSize(page).width));
+  }
+
+  pageText(page: number): Promise<readonly LayerLine[]> {
+    return this.ask((client) => client.call({ method: 'scan-layer', page }, { lane: 'analysis' }));
+  }
+
+  async readerPage(page: number): Promise<ReaderPage> {
+    this.markVisible(page);
+    const client = await this.held.opened();
+    // Yield one microtask so visible page renders started in the same React commit enter the worker first.
+    await Promise.resolve();
+    return this.held.answer(client, client.call({ method: 'reader-page', page }, { lane: 'text' }));
+  }
+
+  /** A request of the worker that holds the PDF, opened again where it was let go. */
+  private async ask<T>(request: (client: PdfWorkerClient) => Promise<T>): Promise<T> {
+    const client = await this.held.opened();
+    return this.held.answer(client, request(client));
+  }
+
+  private markVisible(page: number): void {
+    this.visiblePages.add(page);
+    if (this.clearingVisible) return;
+    this.clearingVisible = true;
+    queueMicrotask(() => {
+      this.visiblePages.clear();
+      this.clearingVisible = false;
+    });
+  }
+
+  async readPages<T>(signal: AbortSignal, helpers: number, use: (pages: ReaderPages) => Promise<T>): Promise<T> {
+    const first = await this.held.opened();
+    const renderers = await openRenderers(helpers, { file: this.source.file, known: () => this.known(), workers: this.source.workers });
+    try {
+      return await use(workerScanPages([first, ...renderers], this.info, signal));
+    } finally {
+      for (const renderer of renderers) this.source.workers.release(renderer);
+    }
+  }
+
+  rest(): void {
+    this.page0 = null;
+    this.bitmaps?.clear();
+    this.held.release();
+  }
+
+  close(): void {
+    this.page0 = null;
+    this.bitmaps?.clear();
+    this.held.close();
+  }
+
+  private readonly draw = (page: number, rect: Rect | null, scale: number, lane: Lane = 'render'): Promise<PageBitmap> => this.ask((client) => client.call({ method: 'render', page, rect, scale }, { lane }));
+
+  private readonly drawBackground = (page: number, rect: Rect | null, scale: number): Promise<PageBitmap> => this.draw(page, rect, scale, 'analysis');
+
+  /** What the PDF was found to be, while its file has not changed since. */
+  private known(): PdfDocInfo | null {
+    return this.source.unchanged() ? this.info : null;
+  }
+}

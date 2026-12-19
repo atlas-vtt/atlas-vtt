@@ -1,0 +1,260 @@
+// Dialogs inside the import tab: the import sheet, the page viewer, the keys.
+@use '../kit/tokens' as *;
+@use '../kit/mixins' as *;
+
+@mixin dialog {
+  // A modal opened from Atlas's asset manager (`overAtlas`): Obsidian's modal layer lies under Atlas's window.
+  .asi-importer.asi-over-atlas {
+    z-index: $z-modal;
+  }
+
+  .asi-importer {
+    .asi-dialog-layer {
+      position: absolute;
+      inset: 0;
+      z-index: $z-modal;
+      display: grid;
+      place-items: center;
+      padding: $spacing-xl;
+      background: var(--background-modifier-cover);
+    }
+
+    // An import under way, over the whole book: the dialogs' dimming, and a window with nothing to press.
+    .asi-import-progress {
+      position: absolute;
+      inset: 0;
+      z-index: $z-modal;
+      display: grid;
+      place-items: center;
+      padding: $spacing-xl;
+      background: var(--background-modifier-cover);
+      cursor: progress;
+    }
+
+    .asi-import-progress__window {
+      @include atlas-modal-window;
+      @include atlas-flex-col($spacing-m);
+      box-sizing: border-box;
+      width: min(360px, 100%);
+      padding: $spacing-xl;
+    }
+
+    .asi-import-progress__title {
+      margin: 0;
+      font-size: $font-ui-large;
+      font-weight: $font-weight-semibold;
+      line-height: 1.2;
+    }
+
+    // Named with its window, so it outranks the bar's own height wherever the bar's stylesheet lands in the bundle.
+    .asi-import-progress__window .asi-import-progress__bar {
+      --atlas-progress-bar-height: 8px;
+      margin-top: $spacing-s;
+    }
+
+    .asi-import-progress__count {
+      margin: 0;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    // Atlas's dialog frame (`createDialogShell`): a dialog of fields is as wide as they need, a confirmation as wide as
+    // Atlas's.
+    .asi-dialog {
+      @include atlas-modal-window;
+      width: min(520px, 100%);
+      max-height: 100%;
+      outline: none;
+    }
+
+    .asi-dialog--confirm {
+      width: min(440px, 100%);
+    }
+
+    .asi-dialog__head {
+      @include atlas-modal-header;
+    }
+
+    .asi-dialog__icon {
+      display: flex;
+    }
+
+    .asi-dialog__body {
+      @include atlas-modal-body;
+      gap: $spacing-m;
+    }
+
+    .asi-dialog__message {
+      margin: 0;
+      color: var(--text-normal);
+      line-height: var(--line-height-normal);
+      text-wrap: pretty;
+
+      &.asi-muted {
+        color: var(--text-muted);
+      }
+    }
+
+    // The save dialog is short and holds a select: its list must reach past the dialog's edge, not be cut off by it.
+    // Both hold a Select whose list reaches past the dialog's body.
+    .asi-book-save-dialog,
+    .asi-book-save-dialog .asi-dialog__body,
+    .asi-book-system-dialog,
+    .asi-book-system-dialog .asi-dialog__body {
+      overflow: visible;
+    }
+
+    .asi-dialog__foot {
+      @include atlas-modal-footer;
+    }
+
+    // Names a confirmation lists under its first paragraph, such as the items it takes.
+    .asi-dialog__list {
+      margin: 0;
+      padding-inline-start: $spacing-l;
+      color: var(--text-normal);
+      font-weight: $font-weight-medium;
+
+      li {
+        overflow-wrap: anywhere;
+      }
+    }
+
+    // Asked before a save writes over statblocks an earlier import made: the names in a short list that scrolls.
+    .asi-existing__names {
+      @include atlas-scrollbar;
+      max-height: 10rem;
+      overflow-y: auto;
+    }
+
+    .asi-summary {
+      @include atlas-flex-col($spacing-l);
+    }
+
+    .asi-summary__lines,
+    .asi-summary__notes {
+      @include atlas-flex-col($spacing-s);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+
+      li {
+        display: flex;
+        gap: $spacing-s;
+        align-items: flex-start;
+      }
+
+      svg {
+        flex: none;
+        width: $icon-s;
+        height: $icon-s;
+        margin-top: 1px;
+        color: var(--text-muted);
+      }
+    }
+
+    .asi-summary__notes {
+      color: var(--text-muted);
+    }
+
+    .asi-summary__note {
+      margin: 0;
+      padding: $spacing-s;
+      border-radius: $radius-m;
+      background: color-mix(in oklch, var(--color-yellow) 14%, transparent);
+    }
+
+    .asi-sheet__progress,
+    .asi-sheet__done,
+    .asi-sheet__failed {
+      @include atlas-flex-col($spacing-s);
+
+      p {
+        margin: 0;
+      }
+    }
+
+    .asi-sheet__headline {
+      font-size: $font-ui-medium;
+    }
+
+    .asi-sheet__skipped ul {
+      margin: $spacing-xs 0 0;
+      padding-inline-start: $spacing-l;
+      color: var(--text-muted);
+    }
+
+    .asi-page-viewer {
+      width: min(1000px, 100%);
+      height: 100%;
+    }
+
+    .asi-page-viewer .asi-dialog__body {
+      flex: 1 1 auto;
+      padding: 0;
+    }
+
+    .asi-page-viewer__scroll {
+      height: 100%;
+      overflow: auto;
+      padding: $spacing-l;
+      @include atlas-scrollbar;
+    }
+
+    .asi-page-viewer__page {
+      margin-inline: auto;
+    }
+
+    .asi-zoom {
+      @include atlas-flex-row($spacing-s);
+    }
+
+    .asi-zoom__value {
+      min-width: 4ch;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .asi-keys__list {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: $spacing-s $spacing-l;
+      margin: 0;
+
+      dt {
+        @include atlas-flex-row($spacing-xs);
+      }
+
+      dd {
+        margin: 0;
+        color: var(--text-muted);
+      }
+
+      kbd {
+        padding: 0 $spacing-xs;
+        border: $border-width-s solid var(--background-modifier-border);
+        border-radius: $radius-s;
+        font-family: inherit;
+        font-size: $font-ui-smaller;
+      }
+    }
+
+    &.asi-undo-modal {
+      .asi-undo__lines,
+      .asi-undo__kept {
+        margin: 0 0 $spacing-m;
+        padding-inline-start: $spacing-l;
+      }
+
+      .asi-undo__kept {
+        color: var(--text-muted);
+        font-size: $font-ui-small;
+      }
+
+      .asi-undo__choice {
+        @include atlas-flex-row($spacing-s);
+        font-size: $font-ui-small;
+      }
+    }
+  }
+}

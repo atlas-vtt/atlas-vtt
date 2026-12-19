@@ -1,0 +1,175 @@
+// Text inputs, focus rings, the select trigger, its listbox and options, field labels.
+
+@use 'tokens' as *;
+@use 'layout' as *;
+
+/// Text input at Obsidian's control height. Use for every single-line input.
+@mixin atlas-text-input {
+  width: 100%;
+  height: var(--input-height);
+  padding: 0 $spacing-s;
+  background: var(--background-modifier-form-field);
+  border: $border-width-s solid $field-edge;
+  border-radius: $radius-m;
+  color: var(--text-normal);
+  font-size: $font-ui-small;
+  font-family: var(--font-interface);
+  outline: none;
+  box-shadow: none;
+  transition: border-color $transition-fast $transition-ease, box-shadow $transition-fast $transition-ease;
+
+  &::placeholder {
+    color: var(--text-faint);
+  }
+
+  @media (hover: hover) {
+    &:hover:not(:focus) {
+      border-color: $field-edge-hover;
+    }
+  }
+
+  @include atlas-input-focus;
+}
+
+/// Search field without a frame, for a search row that sits flush in a menu or
+/// pane. Obsidian frames text inputs in every state, so each state is reset.
+@mixin atlas-flush-input {
+  &,
+  &:hover,
+  &:focus,
+  &:focus-visible,
+  &:active {
+    flex: 1;
+    min-width: 0;
+    height: auto;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    outline: none;
+    color: var(--text-normal);
+    font-size: $font-ui-small;
+  }
+
+  &::placeholder {
+    color: var(--text-faint);
+  }
+}
+
+/// Input accent focus state — accent border with soft glow.
+/// Use on text inputs and selects when focused.
+@mixin atlas-input-focus {
+  &:focus {
+    outline: none;
+    border-color: $field-edge-focus;
+    box-shadow: $field-focus-ring;
+  }
+}
+
+/// Closed select control. `!important` outranks Obsidian's button styling.
+/// @param {Length} $height - control height
+@mixin atlas-select-trigger($height: var(--input-height)) {
+  appearance: none;
+  outline: none;
+  box-shadow: none !important;
+  width: 100%;
+  height: $height;
+  padding: 0 $spacing-s;
+  @include atlas-flex-row($gap: $spacing-s);
+  justify-content: space-between;
+  font-size: $font-ui-small;
+  font-weight: $font-weight-medium;
+  border-radius: $radius-m;
+  background-color: var(--background-modifier-form-field) !important;
+  color: var(--text-normal);
+  border: $border-width-s solid var(--background-modifier-border) !important;
+  cursor: pointer;
+  text-align: left;
+
+  @media (hover: hover) {
+    &:hover {
+      border-color: var(--background-modifier-border-hover) !important;
+    }
+  }
+
+  &.asi-open {
+    border-color: var(--background-modifier-border-focus) !important;
+  }
+}
+
+/// Floating listbox below a select trigger, entering with a short scale-in.
+@mixin atlas-select-popover {
+  position: absolute;
+  top: calc(100% + #{$spacing-xs});
+  left: 0;
+  right: 0;
+  z-index: $z-popover;
+  max-height: 300px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--menu-background);
+  border: var(--menu-border-width, #{$border-width-s}) solid var(--menu-border-color);
+  border-radius: $surface-radius;
+  box-shadow: var(--menu-shadow, #{$shadow-md});
+
+  transform-origin: top left;
+  opacity: 1;
+  transform: scale(1);
+  transition: opacity 150ms $transition-ease-out, transform 150ms $transition-ease-out;
+
+  @starting-style {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+/// One row inside a select listbox.
+/// @param {Length} $height - row height
+@mixin atlas-select-option($height: var(--input-height)) {
+  appearance: none;
+  width: 100%;
+  height: $height;
+  padding: 0 $spacing-s;
+  margin: 0;
+  @include atlas-flex-row($gap: $spacing-s);
+  justify-content: space-between;
+  font-size: $font-ui-small;
+  background-color: transparent !important;
+  color: var(--text-normal);
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+  border-radius: $radius-m;
+  cursor: pointer;
+  text-align: left;
+
+  &:focus-visible {
+    background-color: var(--background-modifier-hover) !important;
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      background-color: var(--background-modifier-hover) !important;
+    }
+  }
+
+  &:active {
+    background-color: var(--background-modifier-active-hover) !important;
+  }
+}
+
+/// Field label above an input.
+@mixin atlas-field-label {
+  font-size: $font-ui-small;
+  font-weight: $font-weight-medium;
+  color: var(--text-normal);
+}
+
+/// Secondary explanatory text.
+@mixin atlas-help-text {
+  font-size: $font-ui-small;
+  color: var(--text-muted);
+  line-height: var(--line-height-normal);
+}

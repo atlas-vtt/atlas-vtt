@@ -1,0 +1,133 @@
+// The import tab: header with the PDF and the steps, the step that shows, the panels while Atlas is away.
+@use '../kit/tokens' as *;
+@use '../kit/mixins' as *;
+
+@mixin shell {
+  .asi-importer {
+    .asi-shell {
+      position: relative;
+      display: grid;
+      // One column of the tab's width: an `auto` column grows with a header that does not fit.
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto auto minmax(0, 1fr);
+      height: 100%;
+    }
+
+    // The last row, whether or not the "Atlas is away" bar stands above it: placed by the bar's
+    // absence, the body took the bar's `auto` row and only the height of its content.
+    .asi-shell__body {
+      grid-row: 3;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .asi-header {
+      @include atlas-flex-row($spacing-m);
+      position: relative;
+      padding: $spacing-m;
+      border-bottom: $border-width-s solid var(--divider-color);
+    }
+
+    .asi-header__progress {
+      position: absolute;
+      inset: auto 0 -2px;
+    }
+
+    .asi-header__meta {
+      @include atlas-flex-row($spacing-s);
+      margin: 0;
+      color: var(--text-muted);
+      font-size: $font-ui-smaller;
+      font-variant-numeric: tabular-nums;
+
+      span + span::before {
+        content: '·';
+        margin-inline-end: $spacing-s;
+        color: var(--text-faint);
+      }
+    }
+
+    .asi-thumb__canvas,
+    .asi-region__canvas {
+      opacity: 0;
+      transition: opacity $transition-normal $transition-ease-out;
+
+      &[data-drawn] {
+        opacity: 1;
+      }
+    }
+
+    .asi-stepbar {
+      @include atlas-tab-switcher;
+      flex: none;
+    }
+
+    .asi-stepbar__step {
+      @include atlas-tab-button;
+
+      &[aria-current='step'] {
+        background: var(--background-primary) !important;
+        color: var(--text-normal);
+        box-shadow: $shadow-sm !important;
+      }
+
+      &:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+    }
+
+    // The steps: one scroll area, the content in a readable column.
+    .asi-step {
+      @include atlas-flex-col($spacing-xl);
+      height: 100%;
+      overflow-y: auto;
+      padding: $spacing-xl;
+      @include atlas-scrollbar;
+
+      > * {
+        width: 100%;
+        max-width: 1040px;
+        margin-inline: auto;
+      }
+    }
+
+    .asi-step__intro {
+      @include atlas-flex-col($spacing-xs);
+
+      p {
+        margin: 0;
+      }
+    }
+
+    .asi-step__title {
+      margin: 0;
+      font-size: $font-ui-large;
+      font-weight: $font-weight-semibold;
+    }
+
+    .asi-step__footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: $spacing-s;
+      margin-top: auto;
+      padding-top: $spacing-s;
+    }
+
+    .asi-step--empty {
+      align-items: center;
+      justify-content: center;
+    }
+
+    @container asi-view (max-width: 720px) {
+      .asi-header {
+        flex-wrap: wrap;
+      }
+
+      .asi-step {
+        gap: $spacing-l;
+        padding: $spacing-l;
+      }
+    }
+  }
+}

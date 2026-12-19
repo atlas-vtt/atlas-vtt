@@ -1,0 +1,37 @@
+import type React from 'react';
+import { useEffect, useMemo } from 'react';
+import { useBookSession, usePanel } from '../../panel/PanelContext';
+import { useBookWork, useTeaches } from '../useExtraction';
+import { ArtSources } from './artSources';
+import type { BookView } from './BookContext';
+import { bookArtMaker } from './useBookArt';
+import { useDrawn } from './useDrawn';
+import type { ViewerAction, ViewerState } from './viewerState';
+import { WordCache } from './wordCache';
+
+/**
+ * What the parts of a book view share, as Extract and the token tool make it: the art's addresses, the words a pointing
+ * snaps to, where a drawn square goes (`useDrawn`, which `tokensOnly` is handed on to), and the book's keys. Escape puts
+ * back a square being moved, lets go of the square or box being drawn, then of picking art, adding a statblock or
+ * pointing at a value, then puts away a value's card; else it is the tool's to leave.
+ */
+export function useBookViewValue(viewer: ViewerState, dispatch: React.Dispatch<ViewerAction>, tokensOnly = false): BookView {
+  const work = useBookWork();
+  const session = useBookSession();
+  const { app, keys } = usePanel();
+  const tool = viewer.tool;
+  const art = useMemo(() => new ArtSources(bookArtMaker(app, session.document)), [app, session]);
+  useEffect(() => () => art.dispose(), [art]);
+  // A scanned Book is taught from its recognised lines, so a value is pointed at in those once every page is recognised.
+  const recognised = useTeaches() && work.recognition !== null;
+  const words = useMemo(() => new WordCache((page) => (recognised ? Promise.resolve(work.recognition?.lines(page) ?? []) : session.document.pageText(page))), [session, work, recognised]);
+
+  const escapes = viewer.edit !== null || tool.kind === 'box' || tool.kind === 'point' || viewer.card !== null || (tool.kind === 'crop' && (tool.drag !== null || tool.for.kind === 'art'));
+  useEffect(() => (escapes ? keys.useEscape(() => {
+    dispatch({ type: 'cancel' });
+    return true;
+  }) : undefined), [keys, dispatch, escapes]);
+
+  const drawn = useDrawn(tool, dispatch, tokensOnly);
+  return useMemo((): BookView => ({ viewer, dispatch, drawn, art, keys, words }), [viewer, dispatch, drawn, art, keys, words]);
+}

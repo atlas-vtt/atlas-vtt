@@ -1,0 +1,196 @@
+// The book panels over an Atlas view (`src/panels/`). Atlas's overlay host fills the view and takes no presses; the
+// panels' box inside it does the same, so the map stays usable around a floating panel, and only the panels take presses.
+@use '../kit/tokens' as *;
+@use '../kit/mixins' as *;
+
+// The chrome comes back quickly under the pointer and fades more slowly as the panel comes to rest.
+$panel-chrome-in: 120ms $transition-ease-out;
+$panel-chrome-out: $transition-normal $transition-ease;
+
+// Three buttons of the close button's size, $surface-inset apart, at that gap from the corner.
+$panel-buttons-width: calc(3 * #{$close-button-size} + 2 * #{$surface-inset});
+
+// A floating panel's corner: a floating surface's, as Atlas's own panels have.
+$panel-radius: $surface-radius;
+
+// An edge or corner to resize a floating panel by: a band along the border, the corners over the sides.
+$edge-hit: 6px;
+
+@mixin panels {
+  .asi-importer.asi-panel-layer {
+    // Atlas gives every direct child of its host presses; a layer without a box of its own takes none, and the panels
+    // stand in the host's box.
+    display: contents;
+
+    .asi-panels {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .asi-panel {
+      position: absolute;
+      display: flex;
+      flex-direction: column;
+      background: var(--background-primary);
+      color: var(--text-normal);
+      pointer-events: auto;
+
+      // The box follows the mode, not the place: a stashed panel keeps the box it fades out of.
+      // The whole view, flush with it: the buttons' corner follows a square one.
+      &[data-mode='full'] {
+        inset: 0;
+        --atlas-panel-inner-radius: 0px;
+        border-radius: 0;
+      }
+
+      // A box over the map, which the layer places (`left`, `top`, `width`, `height`).
+      &[data-mode='floating'] {
+        @include atlas-elevated-surface;
+        @include atlas-panel-radius($panel-radius);
+        overflow: clip;
+      }
+
+      // A panel that keeps its page's shape (`data-shaped`) is its page: no surface, edge or shadow of its own, and it
+      // clips nothing, so what the page draws past its edge shows on the map; what lies in its corners rounds itself
+      // with the page's corners. Its frame and host take no presses: the page's parts take theirs, the panel's buttons
+      // and edges theirs, and the map the rest.
+      &[data-shaped] {
+        --atlas-panel-inner-radius: #{$panel-radius};
+        border-width: 0;
+        background: none;
+        box-shadow: none;
+        overflow: visible;
+        pointer-events: none;
+
+        // At the least weight, so a part's own rule, such as the buttons' fading at rest, still decides.
+        > :where(:not(.asi-panel__host)) {
+          pointer-events: auto;
+        }
+
+        > .asi-panel__host {
+          overflow: visible;
+        }
+      }
+
+      // Keep floating panels promoted so starting or ending a drag does not allocate or repaint a backing store.
+      &[data-place='floating'] {
+        will-change: transform, translate;
+      }
+
+      // A shield over the panel during drag keeps the grabbing cursor without inheriting style changes onto every page node.
+      &.is-moving::after,
+      &[data-resizing]::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: 10;
+        pointer-events: auto;
+      }
+
+      &.is-moving::after {
+        cursor: grabbing;
+      }
+
+      &[data-resizing='n']::after,
+      &[data-resizing='s']::after { cursor: ns-resize; }
+      &[data-resizing='e']::after,
+      &[data-resizing='w']::after { cursor: ew-resize; }
+      &[data-resizing='ne']::after,
+      &[data-resizing='sw']::after { cursor: nesw-resize; }
+      &[data-resizing='nw']::after,
+      &[data-resizing='se']::after { cursor: nwse-resize; }
+
+      // Hold the page's host isolated and fixed while the frame resizes so the reader refits once on release.
+      // A shaped panel's host is scaled from its corner to the box (`followResize`).
+      &[data-resizing] > .asi-panel__host {
+        flex: none;
+        contain: strict;
+        transform-origin: 0 0;
+        will-change: transform;
+      }
+    }
+
+    .asi-panel__host {
+      // The room the panel's buttons take at the top right, for a bar the page lays along its top.
+      // A frameless window's own buttons over the corner push them left (`useWindowControlsRoom`).
+      --atlas-overlay-close-room: calc(#{$panel-buttons-width} + 2 * #{$close-button-gap} + var(--atlas-panel-controls-shift, 0px));
+      position: relative;
+      // One layer, so the buttons after it stand above whatever the page stacks.
+      isolation: isolate;
+      flex: 1 1 auto;
+      min-height: 0;
+      outline: none;
+
+      [data-atlas-panel-drag] {
+        touch-action: none;
+      }
+    }
+
+    .asi-panel__buttons {
+      position: absolute;
+      top: $close-button-gap;
+      right: $close-button-gap;
+      translate: calc(-1 * var(--atlas-panel-controls-shift, 0px)) 0;
+      // Over the resize corner beneath it.
+      z-index: 3;
+      display: flex;
+      gap: $spacing-xs;
+      transition: opacity $panel-chrome-in;
+    }
+
+    // While its book flies in, the panel's buttons are not there: what lies over the view as the book sets out, Atlas's
+    // window of books fading out, still takes a press where they stand.
+    .asi-panel[data-flying] > .asi-panel__buttons,
+    .asi-panel[data-idle] > .asi-panel__buttons {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity $panel-chrome-out;
+    }
+
+    // The same control as the close button beside it.
+    .asi-panel__button.btn {
+      @include atlas-close-button;
+    }
+
+    .asi-panel__edge {
+      position: absolute;
+      z-index: 2;
+      touch-action: none;
+
+      &[data-edge='n'],
+      &[data-edge='s'] {
+        right: $panel-radius;
+        left: $panel-radius;
+        height: $edge-hit;
+        cursor: ns-resize;
+      }
+
+      &[data-edge='e'],
+      &[data-edge='w'] {
+        top: $panel-radius;
+        bottom: $panel-radius;
+        width: $edge-hit;
+        cursor: ew-resize;
+      }
+
+      &[data-edge='n'] { top: 0; }
+      &[data-edge='s'] { bottom: 0; }
+      &[data-edge='e'] { right: 0; }
+      &[data-edge='w'] { left: 0; }
+
+      &[data-edge='ne'],
+      &[data-edge='nw'],
+      &[data-edge='se'],
+      &[data-edge='sw'] {
+        width: $panel-radius;
+        height: $panel-radius;
+      }
+
+      &[data-edge='ne'] { top: 0; right: 0; cursor: nesw-resize; }
+      &[data-edge='nw'] { top: 0; left: 0; cursor: nwse-resize; }
+      &[data-edge='se'] { right: 0; bottom: 0; cursor: nwse-resize; }
+      &[data-edge='sw'] { bottom: 0; left: 0; cursor: nesw-resize; }
+    }
+  }
+}

@@ -1,0 +1,72 @@
+// @vitest-environment jsdom
+import React, { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Highlight } from '../../src/read/readerTypes';
+import { ReaderProvider, type Reader } from '../../src/ui/read/ReaderContext';
+import { HighlightPopover, SelectionPopover } from '../../src/ui/read/ReaderPopover';
+import { IDLE } from '../../src/ui/read/readerFocus';
+import { PanelProvider } from '../../src/ui/panel/PanelContext';
+import { panelOf } from '../support/panelStandIn';
+import { bookPdf } from '../scanJob/scanFixtures';
+import { memoryReader } from './readerFixtures';
+import { sessionStandIn } from '../support/sessionStandIn';
+
+Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true);
+
+const PAGE = { width: 600, height: 800 };
+const DATA = { lines: [], links: [], toPage: null };
+const RECTS = [[100, 100, 200, 120]] as const;
+const HIGHLIGHT: Highlight = { id: 'h1', page: 2, rects: [[100, 100, 200, 120]], text: 'old gate', color: 'green', createdAt: 1 };
+
+let root: Root | null = null;
+afterEach(() => {
+  vi.unstubAllGlobals();
+  act(() => root?.unmount());
+  root = null;
+  document.body.replaceChildren();
+});
+
+function rendered(popover: React.ReactElement): HTMLElement {
+  const job = sessionStandIn({ reader: memoryReader(bookPdf('f00d', 'Book.pdf', 9)) }, { extracted: false }).session;
+  const reader: Reader = { focus: IDLE, dispatchFocus: () => undefined, mark: null, go: () => undefined, link: () => null };
+  const host = document.createElement('div');
+  document.body.append(host);
+  root = createRoot(host);
+  act(() => root?.render(React.createElement(PanelProvider, { value: panelOf(job), children: React.createElement(ReaderProvider, { value: reader, children: popover }) })));
+  return host;
+}
+
+/** The popover's controls in the order they stand. */
+function controls(host: HTMLElement): string[] {
+  return [...host.querySelectorAll('.asi-reader-popover > :is(button, [role="group"])')].map((each) => each.getAttribute('aria-label') ?? each.textContent ?? '');
+}
+
+describe('the Read tab\'s popovers', () => {
+  it('stand in one order: the colours, Copy link, then a highlight\'s way to remove it', () => {
+    expect(controls(rendered(React.createElement(SelectionPopover, { selection: { page: 2, rects: RECTS, text: 'old gate' }, data: DATA, page: PAGE })))).toEqual(['Highlight colour', 'Copy link']);
+    act(() => root?.unmount());
+    expect(controls(rendered(React.createElement(HighlightPopover, { highlight: HIGHLIGHT, data: DATA, page: PAGE })))).toEqual(['Highlight colour', 'Copy link', 'Remove highlight']);
+  });
+});
+describe('highlighting text that is highlighted already', () => {
+  /** A line set in a font whose every character is 6 points wide and 10 high. */
+  const text = 'Open the gate';
+  const boxes = Array.from(text).flatMap((_, index) => [72 + index * 6, 100, 72 + (index + 1) * 6, 110]);
+  const lines = [{ text, first: 0, boxes, box: [72, 100, 150, 110] as const, dir: [1, 0] as const }];
+
+  it('leaves one highlight on a text: the new one takes the word highlighted before', () => {
+    vi.stubGlobal('activeDocument', document);
+    const reader = memoryReader(bookPdf('f00d', 'Book.pdf', 9));
+    reader.edit({ type: 'highlight', highlight: { id: 'word', page: 2, rects: [[102, 100, 120, 110]], text: 'the', color: 'yellow', createdAt: 1 } });
+    const job = sessionStandIn({ reader }, { extracted: false }).session;
+    const host = document.createElement('div');
+    document.body.append(host);
+    root = createRoot(host);
+    const popover = React.createElement(SelectionPopover, { selection: { page: 2, rects: [[72, 100, 150, 110]], text }, data: { lines, links: [], toPage: null }, page: PAGE });
+    const context: Reader = { focus: IDLE, dispatchFocus: () => undefined, mark: null, go: () => undefined, link: () => null };
+    act(() => root?.render(React.createElement(PanelProvider, { value: panelOf(job), children: React.createElement(ReaderProvider, { value: context, children: popover }) })));
+    act(() => host.querySelector<HTMLElement>('.asi-reader-popover [role="group"] button')?.click());
+    expect(reader.store.getState().highlights.map((each) => [each.text, each.rects])).toEqual([[text, [[72, 100, 150, 110]]]]);
+  });
+});

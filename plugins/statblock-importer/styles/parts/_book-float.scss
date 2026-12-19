@@ -1,0 +1,222 @@
+// A book read in a floating panel (`data-reading`, a tool on its pages included): the pages fit below the top row and
+// the reader's bar, so no part of a page lies under a bar, and nothing moves as the bars come and go. While the panel
+// rests without the pointer over it (Atlas sets `data-atlas-panel-idle` on the host), the bars fade out and only the
+// pages are left in the panel's frame. In book only the pages fill the frame under the bars. Over the whole view, and
+// under a tool's own view of the book, the bars keep their rows.
+@use '../kit/tokens' as *;
+@use '../kit/mixins' as *;
+
+/// The bars come back quickly as the pointer arrives and go more slowly, as Atlas's own buttons do.
+$show: 120ms;
+$hide: $transition-normal;
+
+@mixin book-float {
+  .asi-importer {
+    // In a floating panel a page has the panel's corners, and so has a page turning over (`_page-turn.scss`). The
+    // bitmap is rounded, not clipped by the page, so what stands over the page's edge stays whole.
+    .asi-book-shell[data-panel='floating'] {
+      --asi-page-radius: #{$surface-radius};
+
+      .asi-book-page,
+      .asi-book-page__canvas,
+      .asi-book-page__placeholder {
+        border-radius: var(--asi-page-radius);
+      }
+
+      // Two pages meet at the spine, as in a bound book: there neither has a corner of its own.
+      .asi-book-slot[data-side='left'] {
+        .asi-book-page,
+        .asi-book-page__canvas,
+        .asi-book-page__placeholder {
+          border-top-right-radius: 0;
+          border-bottom-right-radius: 0;
+        }
+      }
+
+      .asi-book-slot[data-side='right'] {
+        .asi-book-page,
+        .asi-book-page__canvas,
+        .asi-book-page__placeholder {
+          border-top-left-radius: 0;
+          border-bottom-left-radius: 0;
+        }
+      }
+
+      // A page zoomed past its view is cut by the view: rounded, concentric with the panel's corner it stands in.
+      .asi-book-spread {
+        border-radius: calc(#{$surface-radius} - #{$spacing-xs});
+      }
+    }
+
+    // The body and the reader's frame hand their parts to the shell's grid: the bars take its first rows, the
+    // side panel (or the list of a tool laid over it) and the pages the row under them.
+    .asi-book-shell[data-panel='floating'][data-reading] {
+      grid-template-rows: auto auto minmax(0, 1fr);
+
+      > .asi-scan__body,
+      .asi-reader {
+        display: contents;
+      }
+
+      > .asi-book-header,
+      .asi-reader-bar {
+        z-index: 4;
+        grid-column: 1;
+        background: var(--background-primary);
+        transition: opacity $show $transition-ease-out;
+      }
+
+      > .asi-book-header {
+        grid-row: 1;
+      }
+
+      .asi-reader-bar {
+        grid-row: 2;
+      }
+
+      .asi-reader__main {
+        grid-column: 1;
+        grid-row: 1 / -1;
+        grid-template-rows: subgrid;
+      }
+
+      .asi-reader-side {
+        grid-column: 1;
+        grid-row: 3;
+        transition: opacity $show $transition-ease-out;
+      }
+
+      .asi-reader__spread {
+        grid-column: -2;
+        grid-row: 3;
+      }
+
+      // What lies in the panel's corners has the panel's inner corners itself, so the panel need not cut it while a
+      // leaf turns past the panel's box (`_page-turn.scss`), nor in its pages' shape (`_panels.scss`).
+      > .asi-book-header {
+        border-top-left-radius: var(--atlas-panel-inner-radius);
+        border-top-right-radius: var(--atlas-panel-inner-radius);
+      }
+
+      .asi-reader__spread {
+        border-bottom-left-radius: var(--atlas-panel-inner-radius);
+        border-bottom-right-radius: var(--atlas-panel-inner-radius);
+      }
+
+      .asi-reader[data-side]:not([data-compact]) {
+        .asi-reader-side {
+          border-bottom-left-radius: var(--atlas-panel-inner-radius);
+        }
+
+        .asi-reader__spread {
+          border-bottom-left-radius: 0;
+        }
+      }
+
+      // A leaf rising off the pages into the bars' rows passes over them.
+      &:not([data-book-only]) .asi-page-turn {
+        z-index: 5;
+      }
+
+      // Book only: the panel takes the pages' shape (`useBookOnlyShape`) and draws nothing of its own, so at the size
+      // that fits the pages are the panel, standing on the map with their own shadow, and a slot without a page shows
+      // the map. The bars and the side panel lie over the pages in their places, so nothing of the pages moves as they
+      // come and go. A popover over a page stands above the bars: it is what was just asked for.
+      &[data-book-only] {
+        .asi-reader__spread {
+          grid-column: 1 / -1;
+          grid-row: 1 / -1;
+          background: none;
+        }
+
+        .asi-reader-side {
+          z-index: 4;
+        }
+
+        .asi-book-page,
+        .asi-page-turn__page {
+          box-shadow: $shadow-elevated;
+        }
+
+        // Zoomed in, or gliding, the pages are cut by the panel's box with the pages' corners; at the size that fits
+        // they fill it, and their shadow falls past it on the map.
+        .asi-book-spread {
+          inset: 0;
+          border-radius: $surface-radius;
+
+          &:not([data-pannable], [data-gliding]) {
+            overflow: visible;
+          }
+
+          // Cut by the box, the pages cast their shadow from it.
+          &[data-pannable],
+          &[data-gliding] {
+            box-shadow: $shadow-elevated;
+          }
+        }
+
+        .asi-reader-popover {
+          z-index: 5;
+        }
+      }
+    }
+
+    // A tool's own view of the book (Extract) rounds what lies in the panel's bottom corners, the spread and the strip,
+    // so the panel need not cut them while a leaf turns past its box (`_page-turn.scss`).
+    .asi-book-shell[data-panel='floating']:not([data-reading]) {
+      .asi-book__spread {
+        border-bottom-left-radius: var(--atlas-panel-inner-radius);
+      }
+
+      .asi-book-strip {
+        overflow: clip;
+        border-bottom-right-radius: var(--atlas-panel-inner-radius);
+      }
+    }
+
+    // The shaped panel takes no presses of its own (`_panels.scss`), so a press where no page lies reaches the map.
+    // Every part of the book beside the path down to the pages takes them again, and so does the view once it pans:
+    // at the least weight, so a part's own rule, and the fading at rest below, still decide.
+    :where(
+      .asi-book-shell[data-book-only] > :not(.asi-scan__body),
+      .asi-book-shell[data-book-only] > .asi-scan__body > :not(.asi-reader),
+      .asi-book-shell[data-book-only] .asi-reader > :not(.asi-reader__main),
+      .asi-book-shell[data-book-only] .asi-reader__main > :not(.asi-reader__spread),
+      .asi-book-shell[data-book-only] .asi-reader__spread > :not(.asi-book-spread),
+      .asi-book-shell[data-book-only] .asi-book-spread[data-pannable]
+    ) {
+      pointer-events: auto;
+    }
+
+    // Book only, while the bars show: the whole box is a panel again. Where no page lies (the first spread's left
+    // half, a last page alone) the panel's ground shows and takes presses, so the bars and the side panel lie over a
+    // panel and not over the map. At rest it goes with them, and a press there reaches the map again.
+    .asi-book-shell[data-panel='floating'][data-reading][data-book-only] .asi-reader__spread {
+      transition: background-color $hide $transition-ease;
+    }
+
+    // The host alone carries the mark: the layer around it is an `.asi-importer` too, and is never idle.
+    &[data-atlas-panel]:not([data-atlas-panel-idle]) .asi-book-shell[data-panel='floating'][data-reading][data-book-only] .asi-reader__spread {
+      background-color: var(--background-secondary);
+      pointer-events: auto;
+      transition-duration: $show;
+    }
+
+    // That ground is the whole box, under the top row and the side panel too, and the shaped panel cuts nothing: it has
+    // the panel's corner on all four sides itself, also where the standard view leaves a corner to the side panel.
+    .asi-book-shell[data-panel='floating'][data-reading][data-book-only] .asi-reader__spread,
+    .asi-book-shell[data-panel='floating'][data-reading][data-book-only] .asi-reader[data-side]:not([data-compact]) .asi-reader__spread {
+      border-radius: var(--atlas-panel-inner-radius);
+    }
+
+    &[data-atlas-panel-idle] .asi-book-shell[data-panel='floating'][data-reading] {
+      > .asi-book-header,
+      .asi-reader-bar,
+      .asi-reader-side {
+        opacity: 0;
+        pointer-events: none;
+        transition-duration: $hide;
+      }
+    }
+  }
+}

@@ -1,0 +1,238 @@
+// The book's search and bookmarks in its bar: a field that opens from a button with its hits listed
+// under it, and the bookmarks listed under theirs. The active hit and a marked page take the neutral look.
+@use '../kit/tokens' as *;
+@use '../kit/mixins' as *;
+
+$find-width: 280px;
+$list-width: 420px;
+$list-max-height: 60vh;
+
+@mixin bar-popover {
+  @include atlas-select-popover;
+  right: auto;
+  width: $list-width;
+  max-width: 80vw;
+  max-height: $list-max-height;
+  padding: $spacing-xs;
+  white-space: normal;
+}
+
+@mixin bar-row {
+  @include atlas-flex-row($spacing-s);
+  box-sizing: border-box;
+  min-height: var(--input-height);
+  padding: $spacing-xs $spacing-s;
+  border-radius: $radius-m;
+  font-size: $font-ui-small;
+  color: var(--text-normal);
+  cursor: pointer;
+
+  > svg {
+    flex: none;
+    width: $icon-s;
+    height: $icon-s;
+    color: var(--text-muted);
+  }
+}
+
+@mixin scan-find {
+  .asi-importer {
+    .asi-book-find,
+    .asi-book-marks {
+      position: relative;
+      flex: none;
+    }
+
+    .asi-book-marks {
+      @include atlas-flex-row(0);
+    }
+
+    // A marked page fills the bookmark.
+    .asi-book-marks__toggle[aria-pressed='true'] svg {
+      fill: currentColor;
+    }
+
+    .asi-book-marks__open svg {
+      width: $icon-s;
+      height: $icon-s;
+    }
+
+    .asi-book-marks__list {
+      @include bar-popover;
+      width: auto;
+      min-width: 220px;
+      // A long name ends in "…" here; it never widens the list past its panel.
+      max-width: min($list-width, 80vw);
+      overflow-y: auto;
+    }
+
+    .asi-book-marks__rows {
+      display: flex;
+      flex-direction: column;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .asi-book-marks__row {
+      @include atlas-flex-row($spacing-xs);
+      // As tall with its buttons as without them.
+      min-height: var(--input-height);
+      border-radius: $radius-m;
+
+      @media (hover: hover) {
+        &:hover {
+          background: var(--background-modifier-hover);
+        }
+      }
+    }
+
+    .asi-book-marks__go {
+      @include bar-row;
+      flex: 1 1 auto;
+      min-width: 0;
+      justify-content: flex-start;
+      height: auto;
+      background: transparent;
+      box-shadow: none;
+      border: none;
+      text-align: start;
+
+      &,
+      &:hover,
+      &:focus,
+      &:focus-visible {
+        background: transparent;
+        box-shadow: none;
+        outline: none;
+      }
+    }
+
+    .asi-book-marks__name {
+      min-width: 0;
+      @include atlas-truncate;
+    }
+
+    .asi-book-marks__naming {
+      cursor: text;
+    }
+
+    // "· " and the field: the name typed stands where the name read stands.
+    .asi-book-marks__typing {
+      display: flex;
+      flex: 1 1 auto;
+      gap: 0.28em;
+      overflow: visible;
+    }
+
+    // The name is typed where it stands: the field takes nothing from the control it is, in none of its states.
+    input.asi-book-marks__input {
+      &,
+      &:hover,
+      &:focus,
+      &:focus-visible,
+      &:active {
+        flex: 1 1 auto;
+        width: 100%;
+        min-width: 0;
+        height: auto;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+        outline: 0;
+        background: transparent;
+        box-shadow: none;
+        color: var(--text-normal);
+        font: inherit;
+      }
+
+      &::placeholder {
+        color: var(--text-faint);
+      }
+    }
+
+    .asi-book-marks__action {
+      @include atlas-control-icon-button;
+    }
+
+    // A row's buttons take their room while it is pointed at or holds the focus, so a name at rest has the whole row;
+    // always where nothing can point.
+    @media (hover: hover) {
+      .asi-book-marks__row:not(:hover, :focus-within) .asi-book-marks__action {
+        display: none;
+      }
+    }
+
+    .asi-book-find__field {
+      @include atlas-flex-row($spacing-xs);
+      box-sizing: border-box;
+      width: $find-width;
+      height: var(--input-height);
+      padding: 0 $spacing-s;
+      background: var(--background-modifier-form-field);
+      border: $border-width-s solid var(--background-modifier-border);
+      border-radius: $radius-m;
+
+      > svg {
+        flex: none;
+        width: $icon-s;
+        height: $icon-s;
+        color: var(--text-muted);
+      }
+
+      input {
+        @include atlas-flush-input;
+      }
+    }
+
+    .asi-book-find__results {
+      @include bar-popover;
+    }
+
+    .asi-book-find__list {
+      @include atlas-flex-col(0);
+      overflow-y: auto;
+      min-height: 0;
+    }
+
+    .asi-book-find__hit {
+      @include bar-row;
+
+      &[aria-selected='true'] {
+        background: var(--background-modifier-hover);
+      }
+    }
+
+    .asi-book-find__label {
+      flex: 1 1 auto;
+      min-width: 0;
+      @include atlas-truncate;
+    }
+
+    .asi-book-find__snippet {
+      @include atlas-line-clamp(2);
+      white-space: normal;
+      color: var(--text-muted);
+
+      mark {
+        background: var(--text-highlight-bg);
+        color: var(--text-normal);
+      }
+    }
+
+    .asi-book-find__page,
+    .asi-book-marks__page {
+      flex: none;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .asi-book-find__note,
+    .asi-book-marks__empty {
+      margin: 0;
+      padding: $spacing-xs $spacing-s;
+      color: var(--text-muted);
+      font-size: $font-ui-small;
+    }
+  }
+}

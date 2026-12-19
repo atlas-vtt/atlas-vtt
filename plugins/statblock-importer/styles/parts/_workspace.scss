@@ -1,0 +1,107 @@
+@use '../kit/tokens' as *;
+@use '../kit/mixins' as *;
+
+/// The workspace's one gutter: the header, every column's bar and every column's content start and
+/// end on it, so the columns read by their edges and need no rules between them.
+$gutter: $spacing-m;
+/// A bar: a row of controls of the input height with `$spacing-s` above and below.
+$bar-height: calc(var(--input-height) + #{$spacing-s * 2});
+$rail-item: 40px;
+
+@mixin workspace {
+  .asi-importer {
+    .asi-header { box-sizing: border-box; padding: $spacing-s $gutter; gap: $spacing-s; min-height: $bar-height; flex-wrap: nowrap; border: 0; }
+    :is(.asi-header, .asi-card__head, .asi-workspace__tools) .btn--icon { width: var(--input-height); height: var(--input-height); }
+    .asi-header__spacer { flex: 1; }
+    .asi-header__review { display: flex; flex: 0 1 auto; min-width: 0; margin-inline-end: $spacing-s; }
+    .asi-header .asi-feed__head { flex: 0 1 auto; min-width: 0; min-height: 0; padding: 0; }
+    .asi-header__meta { @include atlas-truncate; }
+    .asi-art__head { border: 0; padding: 0; gap: $spacing-s; flex-wrap: nowrap; }
+    .asi-art__look { flex: none; flex-direction: row; gap: $spacing-m; }
+    .asi-art__look-row { gap: $spacing-xs; white-space: nowrap; }
+    .asi-workspace .atlas-sb-text :is(ul, ol) { white-space: normal; padding-inline-start: 1.25em; margin-block: $spacing-s; }
+    .asi-workspace .atlas-sb-text li p { margin-block: $spacing-xs; }
+    .asi-workspace :is(.asi-mark--check, .asi-mark--user, .asi-mark--confirmed):not([data-linked]):not(:focus-within) { --asi-mark-colour: transparent; }
+    .asi-workspace :is(.asi-mark--check, .asi-mark--user, .asi-mark--confirmed):not([data-linked]):not(:focus-within) .asi-mark__chip { opacity: 0; pointer-events: none; }
+    .asi-workspace .asi-mark__chip { top: -24px; }
+    .asi-workspace .asi-box:hover { stroke: var(--interactive-accent); }
+    .asi-review { display: block; padding: 0; }
+    .asi-workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr) minmax(0, .85fr) 64px; height: 100%; width: 100%; max-width: none; overflow: hidden; }
+    .asi-workspace__left, .asi-workspace__right, .asi-workspace__art { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+    .asi-workspace__tools, .asi-feed__head { box-sizing: border-box; display: flex; align-items: center; padding: $spacing-s $gutter; gap: $spacing-s; min-height: $bar-height; border: 0; flex-wrap: nowrap; }
+    .asi-workspace__label { font-size: $font-ui-small; font-weight: var(--font-medium); white-space: nowrap; }
+    .asi-workspace__tools > :not(.asi-workspace__label) { margin-inline-start: auto; }
+    .asi-workspace__source { min-height: 0; flex: 1; padding: $spacing-xs $gutter $gutter; overflow-y: auto; @include atlas-scrollbar; }
+    .asi-workspace__source .asi-source { position: static; }
+    .asi-workspace .asi-region { box-shadow: none; }
+    .asi-workspace__right .asi-feed { flex: 1; min-height: 0; }
+    .asi-workspace__right .asi-feed__scroller { padding: 0 $gutter $gutter; }
+    .asi-workspace__right .asi-card { padding: 0; gap: $spacing-m; border: 0; border-radius: 0; background: transparent; }
+    // The card is the whole column and takes focus by itself when a statblock opens (never from Tab), so a ring around it says nothing.
+    .asi-workspace__right .asi-card:focus-visible { box-shadow: none; }
+    .asi-workspace__right .asi-card__body { grid-template-columns: minmax(0, 1fr); }
+    // The card's bar is its column's bar: it stays while the sheet scrolls under it.
+    .asi-workspace__right .asi-card__head { box-sizing: border-box; position: sticky; top: 0; z-index: 6; flex-wrap: wrap; min-height: $bar-height; padding-block: $spacing-s; margin-bottom: $spacing-xs - $spacing-m; background: var(--background-primary); }
+    .asi-workspace__right .asi-card--collapsed { min-height: $bar-height; }
+    .asi-card__page { font-size: $font-ui-small; font-variant-numeric: tabular-nums; }
+    // The first portrait stands in the row of the columns' bars; the rail scrolls without a bar of
+    // its own, which would push the portraits off the column's middle.
+    .asi-workspace__nav { display: flex; min-height: 0; }
+    .asi-review-rail { flex: 1; min-height: 0; width: 100%; }
+    .asi-review-rail__scroller { box-sizing: border-box; height: 100%; padding-block: calc((#{$bar-height} - #{$rail-item}) / 2) $gutter; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
+    .asi-review-rail__track { position: relative; }
+    .asi-review-rail__item { box-sizing: border-box; position: absolute; inset-inline: 0; margin-inline: auto; width: $rail-item; height: $rail-item; padding: 0; display: grid; grid-template: 100% / 100%; place-items: center; border-radius: $radius-full; border: $border-width-m solid transparent; background: var(--background-secondary); color: var(--text-muted); box-shadow: none; }
+    .asi-review-rail__item[aria-current='true'] { border-color: var(--interactive-accent); }
+    .asi-review-rail__item[data-left-out] { opacity: .45; }
+    .asi-review-rail__item:is([data-bucket='needs-you'], [data-bucket='check'])::after { content: ''; position: absolute; right: 0; bottom: 0; width: 8px; height: 8px; border-radius: $radius-full; background: var(--color-orange); }
+    .asi-review-rail__item canvas, .asi-review-rail__item .asi-portrait { width: 100%; height: 100%; border-radius: inherit; }
+    .asi-review-rail__initial { display: grid; place-items: center; width: 100%; height: 100%; border-radius: inherit; font-family: Palatino, 'Palatino Linotype', 'Book Antiqua', 'Times New Roman', serif; font-size: $font-ui-small; font-weight: $font-weight-semibold; }
+    .asi-review-art { display: flex; flex: 1; flex-direction: column; min-height: 0; padding: $spacing-xs $gutter $gutter; gap: $spacing-m; }
+    .asi-review-art__tools { display: flex; align-items: center; flex-wrap: wrap; gap: $spacing-s $spacing-m; flex: none; }
+    .asi-review-art__kind { margin-inline-start: auto; }
+    // In a bar the tabs are as high as its other controls.
+    .asi-review-art__tabs { box-sizing: border-box; height: var(--input-height); padding: 2px; gap: 2px; }
+    .asi-review-art__tabs [role='radio'] { height: 100%; padding-block: 0; white-space: nowrap; }
+    .asi-art__reason { display: flex; align-items: flex-start; gap: $spacing-m; }
+    .asi-art__reason > p { flex: 1; min-width: 0; text-wrap: pretty; }
+    .asi-art__reason > button { flex: none; }
+    .asi-workspace .asi-tile:not([data-chosen]):not(:hover) { background: transparent; }
+    .asi-review-art .asi-art__choices { flex: 1; min-height: 0; }
+    .asi-review-art .asi-art__filters { box-sizing: border-box; width: 100%; flex-wrap: wrap; justify-content: stretch; }
+    .asi-review-art .asi-art__filters [role='radio'] { flex: 1 1 auto; padding-inline: $spacing-xs; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .asi-vault-art { display: flex; flex-direction: column; gap: $spacing-s; min-height: 0; flex: 1; }
+    .asi-vault-art input { width: 100%; }
+    .asi-vault-art__scroller { overflow-y: auto; flex: 1; min-height: 0; @include atlas-scrollbar; }
+    .asi-vault-art__track { position: relative; }
+    .asi-vault-art__item { position: absolute; left: 0; width: 100%; justify-content: start; padding: $spacing-s; gap: $spacing-s; }
+    .asi-vault-art__item img { width: 52px; height: 52px; object-fit: contain; flex: none; border-radius: $radius-m; background: var(--background-secondary); }
+    .asi-vault-art__item span { display: flex; flex-direction: column; min-width: 0; align-items: start; }
+    .asi-vault-art__item strong, .asi-vault-art__item small { @include atlas-truncate; width: 100%; text-align: start; }
+    .asi-vault-art__item small { color: var(--text-muted); }
+    .asi-workspace-menu { @include atlas-elevated-surface; border-radius: $radius-m; padding: $spacing-s; min-width: 200px; z-index: $z-modal; }
+    .asi-workspace-menu [role='menuitem'] { padding: $spacing-s; border-radius: $radius-m; outline: none; cursor: pointer; font-size: $font-ui-small; }
+    .asi-workspace-menu [data-highlighted] { background: var(--background-modifier-hover); }
+    .asi-workspace-menu [data-disabled] { opacity: .5; }
+    .asi-workspace-menu [role='menuitem'] ~ p { margin: 0; }
+    .asi-feed__filters { display: flex; flex: 0 1 auto; min-width: 0; gap: $spacing-s; }
+    .asi-feed__filters > :not(.asi-visually-hidden) { flex: 0 1 auto; width: 160px; min-width: 0; }
+    .asi-feed__nav { display: flex; align-items: center; flex: none; gap: 2px; margin-inline-start: auto; }
+    .asi-feed__place { min-width: 6ch; color: var(--text-muted); font-size: $font-ui-small; font-variant-numeric: tabular-nums; text-align: center; white-space: nowrap; }
+    @container asi-view (max-width: 1000px) {
+      .asi-art__look-label { display: none; }
+      .asi-art__look-short { display: inline; }
+      .asi-art__look-row { font-size: $font-ui-smaller; }
+      .asi-art__look { gap: $spacing-s; }
+
+    }
+    @container asi-view (max-width: 900px) {
+      .asi-header { flex-wrap: nowrap; }
+      .asi-workspace { grid-template-columns: minmax(0, 1fr) 64px; grid-template-rows: minmax(150px, 1fr) minmax(180px, 1.2fr) minmax(180px, 1fr); }
+      .asi-workspace__left { grid-column: 1; border-right: 0; }
+      .asi-workspace__right { grid-column: 1; }
+      .asi-workspace__art { grid-column: 1; border-left: 0; }
+      .asi-workspace__nav { grid-column: 2; grid-row: 1 / 4; }
+      .asi-review-art { gap: $spacing-s; }
+    }
+  }
+}

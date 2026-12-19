@@ -1,0 +1,208 @@
+// The reader's tools: their group of buttons, what a tool on the pages draws over each page, and the token tool's list
+// where the side panel stands.
+@use '../kit/tokens' as *;
+@use '../kit/mixins' as *;
+
+@mixin reader-tools {
+  .asi-importer {
+    .asi-reader-tools {
+      @include atlas-flex-row($spacing-xs);
+      flex: none;
+
+      // The tool that is on, in the neutral look of a chosen option.
+      .btn[aria-pressed='true'] {
+        background: var(--background-modifier-active-hover);
+        color: var(--text-normal);
+      }
+
+      .btn[aria-disabled='true'] {
+        opacity: 0.5;
+        cursor: default;
+      }
+    }
+
+    // The bar of a narrow panel, or of a narrow box of Atlas's, keeps its controls in one row: they stand closer, and the
+    // page field, of one page there, is as wide as a page of three digits needs.
+    :is(.asi-book-shell, .asi-screen-book)[data-narrow] .asi-reader-bar {
+      gap: $spacing-xs;
+
+      .asi-book-bar__where {
+        min-width: 16ch;
+      }
+    }
+
+    // The tools' buttons and what the tool that is on keeps in the bar (its count and Import) stay together. In a compact
+    // reader they take a row of their own whether a tool is on or not, so a tool coming or going moves no page.
+    .asi-reader-bar__tools {
+      @include atlas-flex-row($spacing-m);
+      flex: none;
+    }
+
+    .asi-reader[data-compact] .asi-reader-bar__tools {
+      flex: 1 0 100%;
+    }
+
+    .asi-reader-tools__work {
+      @include atlas-flex-row($spacing-s);
+
+      &:empty {
+        display: none;
+      }
+    }
+
+    .asi-token-count {
+      color: var(--text-muted);
+      font-size: $font-ui-small;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+
+      // What an import made, said where the list that says it is closed.
+      &[data-told] {
+        color: var(--text-normal);
+      }
+    }
+
+    // A compact reader's side panel is a sheet over the pages, above all a tool draws there; a press beside it lands on
+    // the scrim, which closes it, and reaches nothing of the pages.
+    .asi-reader[data-compact] .asi-reader-side {
+      z-index: 7;
+    }
+
+    .asi-reader__scrim {
+      position: absolute;
+      inset: 0;
+      z-index: 6;
+    }
+
+    // Zen mode is not offered while a tool is on; its button keeps its room.
+    .asi-reader-bar .btn[data-hidden] {
+      visibility: hidden;
+    }
+
+    // Over the page's text, links and popovers: where a tool draws, the pointer is the tool's.
+    .asi-reader-tool {
+      position: absolute;
+      inset: 0;
+      z-index: 4;
+      pointer-events: none;
+    }
+
+    .asi-reader-tool__layer {
+      position: absolute;
+      inset: 0;
+      touch-action: none;
+      pointer-events: auto;
+
+      &[data-drawing] {
+        cursor: crosshair;
+
+        .asi-book-token__name {
+          pointer-events: none;
+        }
+      }
+    }
+
+    // A tool's list lies over the side panel in its place, and the side panel keeps its list and scroll unseen under it.
+    .asi-reader__main {
+      > .asi-reader-side {
+        grid-column: 1;
+        grid-row: 1;
+      }
+
+      > .asi-reader__spread {
+        grid-column: -2;
+        grid-row: 1;
+      }
+    }
+
+    .asi-reader-side[data-covered] {
+      visibility: hidden;
+    }
+
+    // Its switch stands where the side panel's stands; the rows reach nearer its edges, as they do in a strip.
+    .asi-reader-side.asi-token-side {
+      gap: 0;
+      padding: 0;
+
+      .asi-token-tabs {
+        padding: $spacing-s $spacing-s 0;
+
+        .asi-segmented {
+          width: auto;
+        }
+      }
+
+      .asi-token-list {
+        flex: 1 1 auto;
+      }
+
+      // After an import its card takes the list's room, read from the top.
+      .asi-step {
+        flex: 1 1 auto;
+        min-height: 0;
+        padding: $spacing-m;
+      }
+    }
+
+
+    // The area to show: its edge and corners always drawn, as nothing else of it is, the dim around it says the rest.
+    .asi-show-area {
+      z-index: 4;
+      outline: 2px solid var(--interactive-accent);
+
+      &::before {
+        display: none;
+      }
+
+      .asi-book-square__grip {
+        display: block;
+      }
+    }
+
+    // Its button stands at its foot, or inside it where the page ends below it.
+    .asi-show-area__show {
+      position: absolute;
+      top: calc(100% + #{$spacing-s});
+      right: 0;
+      box-shadow: $shadow-md;
+      white-space: nowrap;
+      cursor: pointer;
+
+      &[data-inside] {
+        top: auto;
+        bottom: $spacing-s;
+        right: $spacing-s;
+      }
+
+      // Busy while Atlas takes it: as legible as before, a ring turning before its name.
+      &[aria-busy]:disabled {
+        display: inline-flex;
+        gap: $spacing-xs;
+        align-items: center;
+        opacity: 1;
+        cursor: progress;
+
+        &::before {
+          content: '';
+          width: 10px;
+          height: 10px;
+          box-sizing: border-box;
+          border: 2px solid currentColor;
+          border-right-color: transparent;
+          border-radius: $radius-full;
+          animation: asi-show-turn 700ms linear infinite;
+
+          @media (prefers-reduced-motion: reduce) {
+            animation: none;
+          }
+        }
+      }
+    }
+  }
+
+  @keyframes asi-show-turn {
+    to {
+      rotate: 1turn;
+    }
+  }
+}

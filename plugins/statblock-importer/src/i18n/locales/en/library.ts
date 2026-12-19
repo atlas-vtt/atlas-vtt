@@ -1,0 +1,32 @@
+import type { Message } from '../../types';
+
+/** The books the importer has read or has drafts of, shown on Atlas's Books tab, and the ways to them. */
+export const library = {
+  'library.back': 'Books',
+  'library.statblocks': { one: '{count} statblock', other: '{count} statblocks' },
+  'library.withArt': '{count} with art',
+  'library.save.unsaved': 'Not imported yet',
+  'library.save.saved': 'Imported',
+  'library.save.changed': 'Changes since importing',
+  'library.reading': 'Reading · {percent} %',
+  'library.stopped': 'Stopped at {percent} %',
+  'library.read': { one: '{count} statblock found', other: '{count} statblocks found' },
+  'library.nothingFound': 'No statblocks found',
+  'library.unread': 'Not searched for statblocks',
+  'library.findPdf': 'Find PDF',
+  'library.movedTo': '{title} was already in your books. It is in {collection} now.',
+  'library.unadded.password': '{file} could not be added: it asks for a password.',
+  'library.unadded.not-pdf': '{file} could not be added: it is not a PDF.',
+  'library.unadded.too-large': '{file} could not be added: it is too large.',
+  'library.unadded.no-pages': '{file} could not be added: it has no pages.',
+  'library.unadded.damaged': '{file} could not be added: it is damaged.',
+  'library.unadded.copy': '{file} could not be added: it could not be copied into the vault.',
+  'library.otherPdf': '{file} is not the PDF {title} was read from.',
+  'library.menu.reveal': 'Show PDF in vault',
+  'library.menu.readAgain': 'Read again',
+  'library.opening': 'Opening the book',
+  'library.pdfMissing': 'PDF missing',
+  'library.missing.title': 'This book\'s PDF is not in the vault',
+  'library.missing.lede': 'Find the PDF of {title} to go on where you left off. A PDF opened from outside the vault is not kept in it.',
+  'library.missing.gone': 'The PDF of {title} is no longer at {path} in the vault. Find it to go on where you left off.',
+} satisfies Record<string, Message>;

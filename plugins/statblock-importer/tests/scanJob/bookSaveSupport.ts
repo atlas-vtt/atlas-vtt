@@ -1,0 +1,84 @@
+import { parseYaml } from 'obsidian';
+import type { TokenLibrary } from '../../src/atlas/atlasLibrary';
+import { draftOf, readStatblocks, type BookDraft, type Crop } from '../../src/scanJob/book/bookDraft';
+import { saveBook, type BookSaveInput, type BookSaveResult } from '../../src/scanJob/book/bookSave';
+import { draftReducer, type DraftAction } from '../../src/scanJob/book/draftReducer';
+import { kindTemplatesOf } from '../../src/scanJob/kindTemplates';
+import { templateFor } from '../../src/scanJob/scanCreate';
+import type { BookTemplate, CreateMode } from '../../src/extract/extractionState';
+import { keyCounts, rankTemplates } from '../../src/scanJob/templateFit';
+import { templatesFrom } from '../../src/atlas/vaultTemplates';
+import { bookPdf, fiveE, type MemoryVault } from './scanFixtures';
+
+/** A book of three statblocks saved into a vault in memory, its pictures drawn as bytes naming their crop. */
+
+export const FIVE_E = 'builtin:5e-2024-monster';
+export const NAMES = { unnamed: 'Unnamed statblock', token: 'Token' };
+export const ART: Crop = { page: 1, rect: [300, 80, 400, 180] };
+export const BAT: Crop = { page: 4, rect: [10, 10, 74, 74] };
+
+export function frontmatterOf(text: string | undefined): Record<string, unknown> {
+  const match = /^---\n([\s\S]*?)\n---\n$/.exec(text ?? '');
+  if (!match) throw new Error('The note has no frontmatter, or has a body.');
+  return parseYaml(match[1] ?? '') as Record<string, unknown>;
+}
+
+/** A note's properties, whatever body the user wrote below them. */
+export function propertiesOf(text: string | undefined): Record<string, unknown> {
+  const match = /^---\n([\s\S]*?)\n---\n/.exec(text ?? '');
+  if (!match) throw new Error('The note has no frontmatter.');
+  return parseYaml(match[1] ?? '') as Record<string, unknown>;
+}
+
+export function book(...actions: DraftAction[]): BookDraft {
+  const read = draftOf(bookPdf('f00d', 'Deep Dwellers.pdf', 8), [fiveE(1, 'Aboleth', {}, ['CHA:doubtful']), fiveE(3, 'Goblin'), fiveE(5, 'Ogre')], { templateId: FIVE_E, createMode: 'with', folder: 'Bestiary' });
+  return actions.reduce(draftReducer, read);
+}
+
+export function bytesOf(text: string): ArrayBuffer {
+  const bytes = new TextEncoder().encode(text);
+  const data = new ArrayBuffer(bytes.length);
+  new Uint8Array(data).set(bytes);
+  return data;
+}
+
+/** A picture for every crop, its bytes saying which crop it is, counted as drawn. */
+export function pictures(failing: readonly Crop[] = []): { draw: (crop: Crop) => Promise<ArrayBuffer>; drawn: Crop[] } {
+  const drawn: Crop[] = [];
+  return {
+    drawn,
+    draw: async (crop) => {
+      drawn.push(crop);
+      if (failing.includes(crop)) throw new Error('The page could not be drawn.');
+      return bytesOf(`png ${crop.page} ${crop.rect.join(' ')}`);
+    },
+  };
+}
+
+/** The template the book's notes name, from the built-ins. */
+export function bookTemplate(draft: BookDraft, mode: CreateMode = 'with'): BookTemplate {
+  const statblocks = readStatblocks(draft).filter((statblock) => statblock.templateId === undefined);
+  const templates = templatesFrom([]);
+  return templateFor({ statblocks, templates, fits: rankTemplates(keyCounts(statblocks), templates, FIVE_E), templateId: FIVE_E, mode, fileName: draft.pdf.fileName, unnamed: 'x' });
+}
+
+export async function save(vault: MemoryVault, draft: BookDraft, draw: (crop: Crop) => Promise<ArrayBuffer>, mode: CreateMode = 'with', tokens: TokenLibrary | null = null): Promise<{ draft: BookDraft; failed: number } & Pick<BookSaveResult, 'patched' | 'conflicts' | 'keptPictures'>> {
+  const book = bookTemplate(draft, mode);
+  const kinds = kindTemplatesOf(readStatblocks(draft), templatesFrom([]), mode, 'x', book.made ? [book.template] : []);
+  let current = draft;
+  const input: BookSaveInput = {
+    vault, draft, book, kinds, picture: draw, names: NAMES, options: { pause: () => Promise.resolve() }, tokens,
+    vaultPicture: async (path) => {
+      const bytes = await vault.readBinary(path);
+      if (!bytes) throw new Error('No such picture.');
+      return bytes;
+    },
+    record: (record) => {
+      current = draftReducer(current, { type: 'recordSaved', ...record });
+    },
+  };
+  const result = await saveBook(input);
+  // What the save told as it went is what it hands back: a save cut off goes on from the same record.
+  if (JSON.stringify([current.saved, current.library]) !== JSON.stringify([result.saved, result.library])) throw new Error('The save recorded otherwise than it returned.');
+  return { draft: current, failed: result.failed.length, patched: result.patched, conflicts: result.conflicts, keptPictures: result.keptPictures };
+}

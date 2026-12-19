@@ -1,0 +1,154 @@
+// @vitest-environment jsdom
+import { Notice } from '../mocks/obsidian';
+import { act } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AtlasPlayerView } from '../../src/atlas/atlasPlayerView';
+import { t } from '../../src/i18n';
+import { memoryApp, tokenLibrary } from '../scanJob/scanFixtures';
+import { openBook } from '../tokens/tokenBookRig';
+import { mountPanel, type MountedPanel } from '../tokens/tokensPanel';
+
+/**
+ * The show tool in a book's real panel: the box drawn, shown once through Atlas's player view, busy while Atlas works,
+ * a refusal said once, Escape's order, the box gone as the pages turn, and no tool where Atlas has no player view.
+ * jsdom draws no pictures: its canvas stands in, writing a PNG's signature (the browser test reads the real picture).
+ */
+
+const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+
+beforeEach(() => {
+  Notice.shown = [];
+  vi.stubGlobal('OffscreenCanvas', class {
+    constructor(readonly width: number, readonly height: number) {}
+    getContext(): unknown {
+      return { drawImage: () => undefined, putImageData: () => undefined };
+    }
+    // jsdom's Blob reads no bytes back: the blob is its bytes alone.
+    convertToBlob(): Promise<Pick<Blob, 'arrayBuffer'>> {
+      return Promise.resolve({ arrayBuffer: () => Promise.resolve(new Uint8Array(PNG).buffer) });
+    }
+  });
+  vi.stubGlobal('ImageData', class {
+    constructor(readonly data: Uint8ClampedArray, readonly width: number, readonly height: number) {}
+  });
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+interface Shown {
+  readonly image: ArrayBuffer;
+  readonly name: string;
+}
+
+/** An Atlas player view that keeps what it was handed, and answers each call as `answer` says. */
+function playerView(answer: () => Promise<boolean> = () => Promise.resolve(true)): AtlasPlayerView & { readonly shown: Shown[] } {
+  const shown: Shown[] = [];
+  return {
+    shown,
+    showImage: (image, name) => {
+      shown.push({ image, name });
+      return answer();
+    },
+  };
+}
+
+async function opened(view: AtlasPlayerView | null): Promise<MountedPanel> {
+  const vault = memoryApp();
+  const rig = await openBook({ library: tokenLibrary(), app: vault.app, playerView: view });
+  const panel = mountPanel({ job: rig.job, vault });
+  await panel.settle();
+  return panel;
+}
+
+const named = (panel: MountedPanel, label: string): HTMLButtonElement | null => panel.host.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`);
+const showTool = (panel: MountedPanel): HTMLButtonElement | null => panel.host.querySelector<HTMLButtonElement>(`.asi-reader-tools [aria-label="${t('reader.tool.show')}"]`);
+const layer = (panel: MountedPanel): Element | null => panel.host.querySelector('.asi-show-layer');
+const confirm = (panel: MountedPanel): HTMLButtonElement | null => panel.host.querySelector<HTMLButtonElement>('.asi-show-area__show');
+
+/** The tool on and a box drawn over most of the first page in view (300 by 400 pixels on screen, 600 by 800 points). */
+async function boxed(panel: MountedPanel): Promise<void> {
+  panel.click(showTool(panel));
+  panel.drag(layer(panel), [20, 20], [200, 300]);
+  await panel.settle();
+}
+
+describe('the show tool', () => {
+  it('is offered only where Atlas has a player view', async () => {
+    const without = await opened(null);
+    expect([showTool(without), without.host.querySelectorAll('.asi-reader-tools button').length]).toEqual([null, 1]);
+    without.unmount();
+    const withView = await opened(playerView());
+    expect(showTool(withView)?.getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('draws no box for a drag shorter than eight pixels, and a box for a longer one, which nothing shows until its button is pressed', async () => {
+    const view = playerView();
+    const panel = await opened(view);
+    panel.click(showTool(panel));
+    panel.drag(layer(panel), [20, 20], [27, 200]);
+    expect(confirm(panel)).toBeNull();
+    panel.drag(layer(panel), [20, 20], [200, 300]);
+    await panel.settle();
+    expect([confirm(panel)?.textContent, view.shown]).toEqual([t('reader.show.confirm'), []]);
+  });
+
+  it('shows the box once, its picture and the book\'s page as its name, busy while Atlas works, and stays on for the next', async () => {
+    let done: () => void = () => undefined;
+    const view = playerView(() => new Promise<boolean>((resolve) => { done = () => resolve(true); }));
+    const panel = await opened(view);
+    await boxed(panel);
+    // Pressed twice in one frame, before the button can say it is busy, and once more after.
+    const button = confirm(panel);
+    act(() => {
+      button?.click();
+      button?.click();
+    });
+    await panel.settle();
+    panel.click(confirm(panel));
+    await panel.settle();
+    expect([view.shown.length, confirm(panel)?.disabled, confirm(panel)?.getAttribute('aria-busy')]).toEqual([1, true, 'true']);
+    expect([[...new Uint8Array(view.shown[0]?.image ?? new ArrayBuffer(0))], view.shown[0]?.name]).toEqual([PNG, t('reader.show.name', { book: 'Deep Dwellers', page: 1 })]);
+    done();
+    await panel.settle();
+    expect([confirm(panel), panel.host.querySelector('.asi-show-area'), showTool(panel)?.getAttribute('aria-pressed'), Notice.shown]).toEqual([null, null, 'true', []]);
+  });
+
+  it('says once that Atlas could not show it, and keeps the box to try again', async () => {
+    const view = playerView(() => Promise.reject(new Error('Atlas VTT has unloaded.')));
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const panel = await opened(view);
+    await boxed(panel);
+    panel.click(confirm(panel));
+    await panel.settle();
+    expect([Notice.shown, confirm(panel)?.disabled]).toEqual([[t('reader.show.failed')], false]);
+  });
+
+  it('keeps the box, ready to be shown again, where Atlas showed the players nothing, and says nothing itself', async () => {
+    const view = playerView(() => Promise.resolve(false));
+    const panel = await opened(view);
+    await boxed(panel);
+    panel.click(confirm(panel));
+    await panel.settle();
+    expect([view.shown.length, confirm(panel)?.disabled, confirm(panel)?.getAttribute('aria-busy'), Notice.shown]).toEqual([1, false, null, []]);
+  });
+
+  it('lets Escape drop the box first, and leave the tool after', async () => {
+    const panel = await opened(playerView());
+    await boxed(panel);
+    const target = layer(panel);
+    expect([panel.key(target, 'Escape'), confirm(panel), showTool(panel)?.getAttribute('aria-pressed')]).toEqual([true, null, 'true']);
+    expect([panel.key(target, 'Escape'), showTool(panel)?.getAttribute('aria-pressed'), layer(panel)]).toEqual([true, 'false', null]);
+  });
+
+  it('drops the box as the pages turn, also once they turn back, and keeps the tool on', async () => {
+    const panel = await opened(playerView());
+    await boxed(panel);
+    panel.click(named(panel, t('book.next')));
+    await panel.settle();
+    panel.click(named(panel, t('book.previous')));
+    await panel.settle();
+    expect([confirm(panel), showTool(panel)?.getAttribute('aria-pressed'), layer(panel) !== null]).toEqual([null, 'true', true]);
+  });
+});

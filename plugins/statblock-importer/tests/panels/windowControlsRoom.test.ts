@@ -1,0 +1,69 @@
+// @vitest-environment jsdom
+import React, { useRef } from 'react';
+import { afterEach, expect, it } from 'vitest';
+import { CONTROLS_SHIFT, useWindowControlsRoom } from '../../src/panels/useWindowControlsRoom';
+import '../support/panelDom';
+import { render } from './render';
+
+let shown: { unmount: () => void } | null = null;
+afterEach(() => {
+  shown?.unmount();
+  shown = null;
+  document.body.replaceChildren();
+});
+
+/** Makes `element` report `box` as where it stands, whatever its styles. */
+function standsAt(element: Element, box: { left: number; top: number; width: number; height: number }): void {
+  const rect = { ...box, right: box.left + box.width, bottom: box.top + box.height, x: box.left, y: box.top };
+  element.getBoundingClientRect = (): DOMRect => ({ ...rect, toJSON: () => rect }) as DOMRect;
+}
+
+/** A panel whose buttons stand at the top right of a 1000 px wide view, 104 px wide. */
+function Panel(): React.JSX.Element {
+  const frame = useRef<HTMLDivElement>(null);
+  useWindowControlsRoom(frame, 'full');
+  const buttons = (element: HTMLDivElement | null): void => {
+    if (element) standsAt(element, { left: 888, top: 8, width: 104, height: 32 });
+  };
+  return React.createElement('div', { ref: frame, className: 'asi-panel' }, React.createElement('div', { className: 'asi-panel__buttons', ref: buttons }));
+}
+
+function windowControls(box: { left: number; top: number; width: number; height: number }): void {
+  standsAt(document.body.createDiv({ cls: 'titlebar-button-container mod-right' }), box);
+}
+
+function shiftOf(): string {
+  const view = render(React.createElement(Panel));
+  shown = view;
+  return view.container.querySelector<HTMLElement>('.asi-panel')!.style.getPropertyValue(CONTROLS_SHIFT);
+}
+
+it('moves the buttons left of a frameless window\'s own buttons lying over them', () => {
+  windowControls({ left: 860, top: 0, width: 140, height: 40 });
+  // Their right edge (992) clears the controls' left (860) by the bar's gap of 8.
+  expect(shiftOf()).toBe('140px');
+});
+
+it('leaves the buttons in their corner without window buttons (macOS, a framed window)', () => {
+  expect(shiftOf()).toBe('');
+});
+
+it('leaves them where the window buttons lie elsewhere (a panel lower down the view)', () => {
+  windowControls({ left: 860, top: 0, width: 140, height: 4 });
+  expect(shiftOf()).toBe('');
+});
+
+it('skips measuring while a panel is moving or resizing', () => {
+  windowControls({ left: 860, top: 0, width: 140, height: 40 });
+  function MovingPanel(): React.JSX.Element {
+    const frame = useRef<HTMLDivElement>(null);
+    useWindowControlsRoom(frame, 'floating');
+    const buttons = (element: HTMLDivElement | null): void => {
+      if (element) standsAt(element, { left: 888, top: 8, width: 104, height: 32 });
+    };
+    return React.createElement('div', { ref: frame, className: 'asi-panel', 'data-resizing': 'se' }, React.createElement('div', { className: 'asi-panel__buttons', ref: buttons }));
+  }
+  const view = render(React.createElement(MovingPanel));
+  shown = view;
+  expect(view.container.querySelector<HTMLElement>('.asi-panel')!.style.getPropertyValue(CONTROLS_SHIFT)).toBe('');
+});

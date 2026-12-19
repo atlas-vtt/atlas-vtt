@@ -1,0 +1,121 @@
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { draftReducer, type DraftAction } from '../../src/scanJob/book/draftReducer';
+import { saveStateOf } from '../../src/scanJob/book/saveState';
+import { ART, BAT, book, bytesOf, pictures, propertiesOf, save } from './bookSaveSupport';
+import { bookOver, type BookOver } from './scanBookSupport';
+import { atlasWith, memoryVault, tokenLibrary, type LibraryStandIn, type MemoryVault } from './scanFixtures';
+
+beforeAll(() => {
+  vi.stubGlobal('window', globalThis);
+});
+
+const ABOLETH = 'Bestiary/Aboleth.md';
+const IN_MONSTERS: DraftAction = { type: 'chooseCollection', collectionId: 'c1' };
+const ABOLETH_ART: DraftAction = { type: 'setArt', id: 'statblock-1', art: { kind: 'crop', crop: ART } };
+const UNTICK_ABOLETH: DraftAction = { type: 'toggle', id: 'statblock-1' };
+
+/** The vault's notes and pictures as they are now. */
+function snapshot(vault: MemoryVault): { files: Map<string, string>; pictures: Map<string, ArrayBuffer> } {
+  return { files: new Map(vault.files), pictures: new Map(vault.pictures) };
+}
+
+/** A book imported once with Aboleth's art as a token of the library, then opened again to pick more. */
+async function importedOnce(): Promise<BookOver & { library: LibraryStandIn }> {
+  const library = tokenLibrary();
+  const over = bookOver(book(IN_MONSTERS, ABOLETH_ART), { atlas: () => atlasWith({ tokens: library }) });
+  await over.book.save();
+  expect(over.store.getState().step).toBe('saved');
+  over.book.reopen();
+  return { ...over, library };
+}
+
+describe('an Import of fewer statblocks than an earlier one', () => {
+  it('leaves the notes and tokens the earlier Import made for an unticked statblock as they are', async () => {
+    const over = await importedOnce();
+    const aboleth = over.vault.files.get(ABOLETH);
+    const token = over.store.getState().draft?.library[0];
+    over.book.edit(UNTICK_ABOLETH);
+    over.book.edit({ type: 'setField', id: 'statblock-3', key: 'hp', value: 9 });
+    await over.book.save();
+    expect(over.store.getState().step).toBe('saved');
+    expect([over.vault.trashed, over.library.removed]).toEqual([[], []]);
+    expect(over.vault.files.get(ABOLETH)).toBe(aboleth);
+    expect(propertiesOf(aboleth).image).toBe(token?.imagePath);
+    expect((await over.library.list('c1')).map((each) => each.id)).toEqual([token?.tokenId]);
+    expect(over.store.getState().draft?.library).toEqual([token]);
+  });
+
+  it('without Atlas\'s library, leaves the picture an earlier Import drew for an unticked statblock', async () => {
+    const vault = memoryVault();
+    const first = await save(vault, book(ABOLETH_ART), pictures().draw);
+    const before = snapshot(vault);
+    const second = await save(vault, draftReducer(first.draft, UNTICK_ABOLETH), pictures().draw);
+    expect(second.failed).toBe(0);
+    expect(vault.trashed).toEqual([]);
+    expect(snapshot(vault)).toEqual(before);
+    expect(second.draft.saved).toEqual(first.draft.saved);
+  });
+});
+
+describe('Undo import', () => {
+  it('takes back exactly what the last Import did, and puts back the files it wrote over', async () => {
+    const over = await importedOnce();
+    const draft = over.store.getState().draft;
+    const before = snapshot(over.vault);
+    over.book.edit(UNTICK_ABOLETH);
+    over.book.edit({ type: 'setField', id: 'statblock-3', key: 'hp', value: 9 });
+    over.book.edit({ type: 'setArt', id: 'statblock-5', art: { kind: 'crop', crop: BAT } });
+    await over.book.save();
+    expect(snapshot(over.vault)).not.toEqual(before);
+    await over.book.undo();
+    const state = over.store.getState();
+    expect(snapshot(over.vault)).toEqual(before);
+    expect(over.library.removed).toEqual([['t2']]);
+    expect([state.undone?.removed, state.undone?.restored, state.undone?.kept, state.undone?.tokens]).toEqual([[], ['Bestiary/Ogre.md', 'Bestiary/Goblin.md'], [], 1]);
+    expect([state.draft?.saved, state.draft?.library]).toEqual([draft?.saved, draft?.library]);
+    expect(state.draft && saveStateOf(state.draft)).toBe('changed');
+  });
+
+  it('puts back a picture the Import moved to the trash, and keeps a file changed since', async () => {
+    const vault = memoryVault();
+    vault.pictures.set('Pictures/Aboleth.png', bytesOf('the user\'s picture'));
+    const first = await save(vault, book(ABOLETH_ART), pictures().draw);
+    const over = bookOver(first.draft, {}, vault);
+    const before = snapshot(vault);
+    over.book.edit({ type: 'setArt', id: 'statblock-1', art: { kind: 'vault', path: 'Pictures/Aboleth.png' } });
+    over.book.edit({ type: 'setField', id: 'statblock-3', key: 'hp', value: 9 });
+    await over.book.save();
+    expect(vault.trashed).toEqual(['Bestiary/art/Aboleth.png']);
+    vault.files.set('Bestiary/Goblin.md', `${vault.files.get('Bestiary/Goblin.md') ?? ''}The GM's own lines.\n`);
+    const goblin = vault.files.get('Bestiary/Goblin.md');
+    await over.book.undo();
+    expect(over.store.getState().undone?.kept).toEqual(['Bestiary/Goblin.md']);
+    expect(snapshot(vault)).toEqual({ ...before, files: new Map([...before.files, ['Bestiary/Goblin.md', goblin ?? '']]) });
+  });
+
+  it('of the first Import removes what it made and keeps the template it wrote', async () => {
+    const over = bookOver(book(ABOLETH_ART));
+    await over.book.save();
+    await over.book.undo();
+    expect([...over.vault.files.keys(), ...over.vault.pictures.keys()]).toEqual([]);
+    expect(over.store.getState().draft?.saved).toEqual([]);
+  });
+});
+
+describe('a picture an Import lets go', () => {
+  it('stays while a note that names it could not be written, and goes once the note is', async () => {
+    const vault = memoryVault();
+    vault.pictures.set('Pictures/Aboleth.png', bytesOf('the user\'s picture'));
+    const first = await save(vault, book(ABOLETH_ART), pictures().draw);
+    const vaultArt = book(ABOLETH_ART, { type: 'setArt', id: 'statblock-1', art: { kind: 'vault', path: 'Pictures/Aboleth.png' } });
+    const again = { ...vaultArt, saved: first.draft.saved };
+    const failing: MemoryVault = { ...vault, replace: () => Promise.reject(new Error('The note is locked.')) };
+    const stopped = await save(failing, again, pictures().draw);
+    expect(stopped.failed).toBe(1);
+    expect(propertiesOf(vault.files.get(ABOLETH)).image).toBe('Bestiary/art/Aboleth.png');
+    expect([vault.trashed, vault.pictures.has('Bestiary/art/Aboleth.png')]).toEqual([[], true]);
+    const done = await save(vault, { ...again, saved: stopped.draft.saved }, pictures().draw);
+    expect(done.failed).toBe(0);
+    expect([propertiesOf(vault.files.get(ABOLETH)).image, vault.trashed]).toEqual(['Pictures/Aboleth.png', ['Bestiary/art/Aboleth.png']]);
+  });
+});

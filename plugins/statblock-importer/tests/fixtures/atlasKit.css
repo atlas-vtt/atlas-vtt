@@ -1,0 +1,574 @@
+/* Atlas's own rules for the parts the importer's kit copies (its button, close button, segmented control, the tag
+ * manager's tab switcher, switch, dialog frame, the tint of a pressed button and the layout it fixes on its root), cut by selector from the
+ * stylesheet Atlas beta 697edde3f builds. The kit's test draws Atlas's parts with them beside the kit's own. */
+@layer atlas-press{
+  :is(button:where([class^=atlas-],[class*=" atlas-"]),:not(html,body):where([class^=atlas-],[class*=" atlas-"]) button:not(:where(.atlas-embedded-leaf-view,.markdown-rendered,.markdown-source-view) *)):is(:active,[aria-haspopup]:not([aria-haspopup=false])[aria-expanded=true]):not(:disabled,[aria-disabled=true],.btn--link,.atlas-command-palette-swatch,.atlas-csm-color-swatch,.atlas-ring-swatch,.atlas-swatch,.atlas-accent-swatch,.atlas-dice-colour-strip__option,.atlas-dice-presets__roll,.atlas-sound-lib__root-name,.atlas-sound-packs__toggle){
+    background-image: linear-gradient(rgba(var(--mono-rgb-100),.12),rgba(var(--mono-rgb-100),.12))!important;
+  }
+}
+.atlas-vtt-plugin{
+  --atlas-spacing-xs: 4px;
+  --atlas-spacing-s: 8px;
+  --atlas-spacing-m: 12px;
+  --atlas-spacing-l: 16px;
+  --atlas-spacing-xl: 24px;
+  --atlas-spacing-2xl: 32px;
+  --atlas-radius-s: 4px;
+  --atlas-radius-m: 10px;
+  --atlas-transition-fast: .1s;
+  --atlas-transition-normal: .2s;
+  --radius-s: 4px;
+  --radius-m: 10px;
+  --radius-l: 15.5px;
+  --radius-xl: 15.5px;
+  --size-2-1: 2px;
+  --size-2-2: 4px;
+  --size-2-3: 6px;
+  --size-4-1: 4px;
+  --size-4-2: 8px;
+  --size-4-3: 12px;
+  --size-4-4: 16px;
+  --size-4-5: 20px;
+  --size-4-6: 24px;
+  --size-4-8: 32px;
+  --size-4-9: 36px;
+  --size-4-10: 40px;
+  --size-4-12: 48px;
+  --size-4-16: 64px;
+  --size-4-18: 72px;
+  --icon-xs: 14px;
+  --icon-s: 16px;
+  --icon-m: 16px;
+  --icon-l: 18px;
+  --icon-xl: 32px;
+  --input-height: var(--atlas-control-height, 30px);
+  --corner-shape: round;
+  --input-shadow: none;
+  --input-shadow-hover: none;
+  --clickable-icon-radius: var(--radius-m);
+  --input-radius: var(--radius-m);
+  --input-icon-inset: var(--size-4-1);
+  --modal-radius: var(--radius-l);
+  --search-input-radius: var(--input-radius);
+  --search-input-corner-shape: var(--input-corner-shape);
+  --slider-thumb-border-width: .5px;
+  --slider-thumb-width: 18px;
+  --slider-thumb-opacity-active: 1;
+  --slider-thumb-height-active: var(--slider-thumb-height);
+  --slider-thumb-width-active: var(--slider-thumb-width);
+  --slider-thumb-y-active: var(--slider-thumb-y);
+  --tab-radius: var(--radius-s);
+  --toggle-width: 40px;
+  --toggle-radius: 18px;
+  --toggle-thumb-radius: 18px;
+  --toggle-thumb-height: 18px;
+  --toggle-thumb-width: 18px;
+  --toggle-thumb-opacity-active: 1;
+  --toggle-s-width: 34px;
+  --toggle-s-thumb-height: 15px;
+  --toggle-s-thumb-width: 15px;
+  --bases-cards-corner-shape: var(--corner-shape);
+  --bases-cards-radius: var(--radius-m);
+  --bases-embed-border-radius: var(--radius-s);
+  --bases-kanban-card-corner-shape: var(--corner-shape);
+  --bases-kanban-card-radius: var(--radius-m);
+  --bases-kanban-column-radius: var(--radius-m);
+  --bases-table-container-border-radius: var(--radius-s);
+  --button-corner-shape: var(--corner-shape);
+  --button-radius: var(--input-radius);
+  --callout-radius: var(--radius-s);
+  --checkbox-radius: var(--radius-s);
+  --code-radius: var(--radius-s);
+  --embed-action-radius: var(--clickable-icon-radius);
+  --embed-actions-corner-shape: var(--corner-shape);
+  --embed-actions-radius: calc(var(--embed-action-radius) + var(--embed-actions-padding));
+  --footnote-radius: var(--radius-s);
+  --input-corner-shape: var(--corner-shape);
+  --menu-corner-shape: var(--corner-shape);
+  --menu-radius: var(--radius-m);
+  --mermaid-radius: var(--radius-s);
+  --metadata-property-corner-shape: var(--corner-shape);
+  --metadata-property-corner-shape-focus: var(--corner-shape);
+  --metadata-property-corner-shape-hover: var(--corner-shape);
+  --notice-corner-shape: var(--corner-shape);
+  --notice-radius: var(--radius-m);
+  --scrollbar-radius: var(--radius-l);
+  --setting-items-radius: var(--radius-l);
+  --tooltip-corner-shape: var(--corner-shape);
+  --tooltip-radius: var(--radius-l);
+  color: var(--text-normal);
+  font-family: var(--font-interface);
+}
+.atlas-vtt-plugin .atlas-segmented{
+  --atlas-segmented-radius: 10px;
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  background: color-mix(in oklch,var(--mono-100) 6%,transparent);
+  border-radius: var(--atlas-segmented-radius);
+}
+.atlas-vtt-plugin .atlas-segmented__option{
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: break-word;
+  -webkit-hyphens: auto;
+  hyphens: auto;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-medium);
+}
+.atlas-vtt-plugin .atlas-segmented__option.atlas-active{
+  background: var(--background-primary)!important;
+  color: var(--text-normal);
+  box-shadow: inset 0 0 0 1px color-mix(in oklch,var(--mono-100) 10%,transparent),0 1px 2px #0000001a;
+}
+.atlas-vtt-plugin .atlas-segmented .atlas-segmented__option{
+  border-radius: calc(var(--atlas-segmented-radius) - 4px);
+  white-space: normal;
+}
+.atlas-vtt-plugin .atlas-tag-manager-tabs .atlas-tab-switcher{
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  background-color: var(--background-secondary);
+  border-radius: 10px;
+  max-width: 100%;
+}
+.atlas-vtt-plugin .atlas-tag-manager-tabs .atlas-tab-switcher .atlas-tab-button{
+  -webkit-appearance: none;
+  appearance: none;
+  border: none!important;
+  box-shadow: none!important;
+  outline: none;
+  background: transparent!important;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: max(24px,var(--input-height) - 2 * 4px);
+  padding: 0 12px;
+  border-radius: 6px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-medium);
+  cursor: pointer;
+  transition: color .1s cubic-bezier(.4,0,.2,1),background-color .1s cubic-bezier(.4,0,.2,1),transform .16s cubic-bezier(.23,1,.32,1);
+}
+@media(hover:hover){
+  .atlas-vtt-plugin .atlas-tag-manager-tabs .atlas-tab-switcher .atlas-tab-button:hover{
+    color: var(--text-normal);
+  }
+}
+.atlas-vtt-plugin .atlas-tag-manager-tabs .atlas-tab-switcher .atlas-tab-button.atlas-active{
+  background: var(--background-primary)!important;
+  color: var(--text-normal);
+  box-shadow: 0 1px 2px #0000001a!important;
+}
+.atlas-vtt-plugin .atlas-tag-manager-tabs .atlas-tab-switcher .atlas-tab-button{
+  min-width: 0;
+}
+.atlas-vtt-plugin .atlas-tab-button__label{
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.atlas-vtt-plugin .atlas-segmented__icon{
+  display: inline-flex;
+  flex-shrink: 0;
+}
+.atlas-vtt-plugin .atlas-segmented__icon svg{
+  width: 12px;
+  height: 12px;
+}
+.atlas-vtt-plugin .atlas-segmented__option[aria-disabled=true]{
+  opacity: .45;
+  cursor: default;
+}
+.atlas-vtt-plugin .atlas-close-btn.btn{
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: flex-start;
+  flex-shrink: 0;
+  width: var(--atlas-close-button-size, var(--input-height));
+  height: var(--atlas-close-button-size, var(--input-height));
+  padding: 0;
+  border: none;
+  border-radius: 10px;
+  border-top-right-radius: max(10px,calc(var(--atlas-panel-inner-radius, 15.5px) - 4px));
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: transform .16s cubic-bezier(.23,1,.32,1);
+}
+.atlas-vtt-plugin .atlas-close-btn.btn svg{
+  width: 16px;
+  height: 16px;
+  stroke-width: 2;
+}
+@media(hover:hover){
+  .atlas-vtt-plugin .atlas-close-btn.btn:hover{
+    background: var(--background-modifier-hover);
+    color: var(--text-normal);
+  }
+}
+.atlas-vtt-plugin .atlas-close-btn.btn:active{
+  background: var(--background-modifier-active-hover);
+  transform: scale(.95);
+}
+.atlas-vtt-plugin .atlas-close-btn.btn:focus-visible{
+  outline: none;
+  box-shadow: 0 0 0 2px var(--background-modifier-border-focus);
+}
+.atlas-vtt-plugin .atlas-toggle{
+  position: relative;
+  cursor: pointer;
+  border-radius: 10px;
+}
+.atlas-vtt-plugin .atlas-toggle .atlas-toggle__switch{
+  width: var(--atlas-toggle-m-width, 60px);
+  height: var(--atlas-toggle-m-height, 40px);
+}
+.atlas-vtt-plugin .atlas-toggle .atlas-toggle__thumb{
+  width: calc(var(--atlas-toggle-m-height, 40px) - 8px);
+  height: calc(var(--atlas-toggle-m-height, 40px) - 8px);
+}
+.atlas-vtt-plugin .atlas-toggle .atlas-toggle__thumb--on{
+  transform: translate(calc(var(--atlas-toggle-m-width, 60px) - var(--atlas-toggle-m-height, 40px)));
+}
+.atlas-vtt-plugin .atlas-toggle:focus-visible{
+  outline: none;
+  box-shadow: none;
+}
+.atlas-vtt-plugin .atlas-toggle--disabled{
+  cursor: not-allowed;
+  opacity: .5;
+}
+.atlas-vtt-plugin .atlas-toggle__switch{
+  display: flex;
+  align-items: center;
+  padding: 3px;
+  transition: background-color .2s ease;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: inherit;
+}
+.atlas-vtt-plugin .atlas-toggle__switch--on{
+  background-color: var(--interactive-accent);
+}
+.atlas-vtt-plugin .atlas-toggle__switch--off{
+  background-color: var(--background-secondary-alt);
+  border-color: color-mix(in oklch,var(--mono-100) 18%,transparent);
+}
+@media(hover:hover){
+  .atlas-vtt-plugin .atlas-toggle:not(.atlas-toggle--disabled):hover .atlas-toggle__switch--off{
+    background-color: color-mix(in oklch,var(--background-secondary-alt),var(--text-normal) 12%);
+  }
+  .atlas-vtt-plugin .atlas-toggle:not(.atlas-toggle--disabled):hover .atlas-toggle__switch--on{
+    background-color: color-mix(in oklch,var(--interactive-accent) 86%,black);
+  }
+}
+.atlas-vtt-plugin .atlas-toggle__thumb{
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform .2s ease;
+  background-color: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  box-shadow: 0 1px 2px #00000029;
+}
+@media(prefers-reduced-motion:reduce){
+  .atlas-vtt-plugin .atlas-toggle__thumb{
+    transition: none;
+  }
+}
+.atlas-vtt-plugin .atlas-toggle__thumb--off{
+  transform: translate(0);
+}
+.atlas-vtt-plugin .atlas-toggle__icon{
+  height: 18px;
+  width: 18px;
+  color: var(--text-normal);
+}
+.atlas-vtt-plugin .atlas-toggle--s .atlas-toggle__switch{
+  width: var(--atlas-toggle-s-width, 36px);
+  height: var(--atlas-toggle-s-height, 20px);
+}
+.atlas-vtt-plugin .atlas-toggle--s .atlas-toggle__thumb{
+  width: calc(var(--atlas-toggle-s-height, 20px) - 8px);
+  height: calc(var(--atlas-toggle-s-height, 20px) - 8px);
+}
+.atlas-vtt-plugin .atlas-toggle--s .atlas-toggle__thumb--on{
+  transform: translate(calc(var(--atlas-toggle-s-width, 36px) - var(--atlas-toggle-s-height, 20px)));
+}
+.atlas-vtt-plugin .atlas-toggle--xs .atlas-toggle__switch{
+  width: var(--atlas-toggle-xs-width, 28px);
+  height: var(--atlas-toggle-xs-height, 16px);
+}
+.atlas-vtt-plugin .atlas-toggle--xs .atlas-toggle__thumb{
+  width: calc(var(--atlas-toggle-xs-height, 16px) - 8px);
+  height: calc(var(--atlas-toggle-xs-height, 16px) - 8px);
+}
+.atlas-vtt-plugin .atlas-toggle--xs .atlas-toggle__thumb--on{
+  transform: translate(calc(var(--atlas-toggle-xs-width, 28px) - var(--atlas-toggle-xs-height, 16px)));
+}
+.atlas-vtt-plugin.atlas-text-dialog-backdrop{
+  position: fixed;
+  inset: 0;
+  bottom: var(--atlas-keyboard-inset, 0px);
+  z-index: 10001;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px;
+  background: var(--background-modifier-cover);
+}
+.atlas-vtt-plugin .atlas-text-dialog{
+  border: 1.5px solid color-mix(in oklch,var(--mono-100) 18%,transparent);
+  box-shadow: var(--shadow-l);
+  --atlas-panel-inner-radius: 14px ;
+  border-radius: 15.5px;
+  display: flex;
+  flex-direction: column;
+  max-height: 100%;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  width: min(420px,100%);
+  background: var(--background-primary);
+  outline: none;
+}
+.atlas-vtt-plugin .atlas-text-dialog--confirm{
+  width: min(440px,100%);
+}
+.atlas-vtt-plugin .atlas-text-dialog__header{
+  display: flex;
+  gap: 12px;
+  min-height: calc(var(--atlas-close-button-size, var(--input-height)) + 2 * 4px);
+  padding: 4px 4px 4px 16px;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+.atlas-vtt-plugin .atlas-text-dialog__header h2,.atlas-vtt-plugin .atlas-text-dialog__header h3{
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: var(--font-ui-large);
+  font-weight: var(--font-semibold);
+  color: var(--text-normal);
+  line-height: var(--line-height-tight);
+  min-width: 0;
+}
+.atlas-vtt-plugin .atlas-text-dialog__header h2 svg,.atlas-vtt-plugin .atlas-text-dialog__header h3 svg{
+  width: 20px;
+  height: 20px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+.atlas-vtt-plugin .atlas-text-dialog__icon{
+  display: flex;
+}
+.atlas-vtt-plugin .atlas-text-dialog__body{
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+  overflow-y: auto;
+  min-height: 0;
+  container: atlas-scroll-shadow/scroll-state;
+  isolation: isolate;
+}
+.atlas-vtt-plugin .atlas-text-dialog__body:before,.atlas-vtt-plugin .atlas-text-dialog__body:after{
+  content: "";
+  position: absolute;
+  position-anchor: auto;
+  left: anchor(left);
+  right: anchor(right);
+  z-index: 200;
+  height: 8px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .1s;
+}
+.atlas-vtt-plugin .atlas-text-dialog__body:before{
+  top: anchor(top);
+  background: linear-gradient(to bottom,var(--atlas-scroll-shadow),transparent);
+}
+.atlas-vtt-plugin .atlas-text-dialog__body:after{
+  bottom: anchor(bottom);
+  background: linear-gradient(to top,var(--atlas-scroll-shadow),transparent);
+}
+@container atlas-scroll-shadow scroll-state(scrollable: top){
+  .atlas-vtt-plugin .atlas-text-dialog__body:before{
+    opacity: 1;
+  }
+}
+@container atlas-scroll-shadow scroll-state(scrollable: bottom){
+  .atlas-vtt-plugin .atlas-text-dialog__body:after{
+    opacity: 1;
+  }
+}
+.atlas-vtt-plugin .atlas-text-dialog__body{
+  gap: 12px;
+}
+.atlas-vtt-plugin .atlas-text-dialog__footer{
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: flex-end;
+  padding: 16px;
+  flex-shrink: 0;
+}
+.atlas-vtt-plugin .atlas-text-dialog__footer:empty{
+  display: none;
+}
+.atlas-vtt-plugin .atlas-text-dialog__message{
+  margin: 0;
+  color: var(--text-normal);
+  line-height: var(--line-height-normal);
+  text-wrap: pretty;
+}
+.atlas-vtt-plugin .atlas-text-dialog__list{
+  margin: 0;
+  padding-inline-start: 16px;
+  color: var(--text-normal);
+  font-weight: var(--font-medium);
+}
+.atlas-vtt-plugin .atlas-text-dialog__input{
+  width: 100%;
+  height: var(--input-height);
+  padding: 0 8px;
+  background: var(--background-modifier-form-field);
+  border: 1px solid color-mix(in oklch,var(--mono-100) 18%,transparent);
+  border-radius: 10px;
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  font-family: var(--font-interface);
+  outline: none;
+  box-shadow: none;
+  transition: border-color .1s cubic-bezier(.4,0,.2,1),box-shadow .1s cubic-bezier(.4,0,.2,1);
+}
+@media(hover:hover){
+  .atlas-vtt-plugin .atlas-text-dialog__input:hover:not(:focus){
+    border-color: color-mix(in oklch,var(--mono-100) 30%,transparent);
+  }
+}
+.atlas-vtt-plugin .atlas-text-dialog__input:focus{
+  outline: none;
+  border-color: color-mix(in oklch,var(--interactive-accent) 60%,transparent);
+  box-shadow: 0 0 0 2px color-mix(in oklch,var(--interactive-accent) 12%,transparent);
+}
+.atlas-vtt-plugin .atlas-text-dialog__input{
+  height: auto;
+  min-height: var(--input-height);
+  padding: 8px;
+  line-height: var(--line-height-normal);
+  resize: vertical;
+  min-height: 60px;
+}
+.atlas-vtt-plugin .atlas-text-dialog__actions{
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+.atlas-vtt-plugin .btn{
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  white-space: nowrap;
+  height: var(--atlas-button-height-l, 40px);
+  padding: 8px 16px;
+  border-radius: 10px;
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-medium);
+  transition: color .2s cubic-bezier(.4,0,.2,1),background-color .2s cubic-bezier(.4,0,.2,1);
+}
+.atlas-vtt-plugin .btn:focus-visible{
+  outline: none;
+  box-shadow: none;
+}
+.atlas-vtt-plugin .btn:disabled{
+  pointer-events: none;
+  opacity: .5;
+}
+.atlas-vtt-plugin .btn svg{
+  pointer-events: none;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+.atlas-vtt-plugin .btn--default{
+  background: color-mix(in oklch,var(--interactive-accent) 82%,black);
+  color: var(--text-on-accent);
+}
+@media(hover:hover){
+  .atlas-vtt-plugin .btn--default:hover:not(:disabled){
+    background: color-mix(in oklch,var(--interactive-accent) 88%,black);
+  }
+}
+.atlas-vtt-plugin .btn--destructive{
+  background: color-mix(in srgb,var(--background-modifier-error) 80%,black);
+  color: #fff;
+}
+@media(hover:hover){
+  .atlas-vtt-plugin .btn--destructive:hover:not(:disabled){
+    background: color-mix(in srgb,var(--background-modifier-error) 86%,black);
+  }
+}
+.atlas-vtt-plugin .btn--outline{
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-primary);
+  color: var(--text-normal);
+}
+@media(hover:hover){
+  .atlas-vtt-plugin .btn--outline:hover{
+    background: var(--interactive-hover);
+    color: var(--text-normal);
+  }
+}
+.atlas-vtt-plugin .btn--secondary{
+  background: var(--interactive-normal);
+  color: var(--text-normal);
+}
+@media(hover:hover){
+  .atlas-vtt-plugin .btn--secondary:hover{
+    background: var(--interactive-hover);
+  }
+}
+.atlas-vtt-plugin .btn--ghost{
+  background: transparent;
+  color: inherit;
+  border: none;
+  box-shadow: none;
+}
+@media(hover:hover){
+  .atlas-vtt-plugin .btn--ghost:hover{
+    background: var(--background-modifier-hover);
+    color: var(--text-normal);
+  }
+}
+.atlas-vtt-plugin .btn--ghost:active:not(:disabled){
+  background: var(--background-modifier-active-hover, color-mix(in oklch, var(--background-modifier-hover), var(--text-normal) 10%));
+}
+.atlas-vtt-plugin .btn--ghost:disabled{
+  background: transparent;
+}
+.atlas-vtt-plugin .btn--sm{
+  height: var(--input-height);
+  padding: 0 12px;
+  border-radius: 10px;
+  font-size: var(--font-ui-small);
+}
+.atlas-vtt-plugin .btn--icon{
+  width: var(--atlas-button-height-l, 40px);
+  height: var(--atlas-button-height-l, 40px);
+  padding: 0;
+}

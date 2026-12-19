@@ -1,0 +1,216 @@
+// The squares over a page of a book that a statblock's art or a token is taken from: the circle a
+// token takes of each in Atlas's ring, the corners that resize it, a token's name and the way to remove it, the
+// square being drawn, and the page dimmed beyond a square being drawn, moved or resized.
+@use '../kit/tokens' as *;
+@use '../kit/mixins' as *;
+
+/// The way to remove a token, on its square's corner.
+$token-remove: 22px;
+/// A corner of a square that resizes it.
+$square-grip: 14px;
+/// The circle a token takes of a square, and the square's edge while it is held: thick enough to
+/// see on a busy page. Squares sit in the page's layout, so these hold at every zoom.
+$square-ring: 3px;
+$square-edge: 2px;
+/// A thin dark line on both sides of a ring or an edge, so it reads on light and dark pages alike.
+$square-halo-color: color-mix(in oklch, black 55%, transparent);
+$square-halo: 0 0 0 1px $square-halo-color, inset 0 0 0 1px $square-halo-color;
+/// Atlas's token ring around a square's circle: the grey of its stone, so the circle shows what a token keeps.
+$square-ring-band: color-mix(in oklch, dimgray 88%, transparent);
+/// The page beyond a square being drawn, moved or resized.
+$square-dim: color-mix(in oklch, black 45%, transparent);
+$square-dim-fade: 120ms;
+
+@mixin scan-squares {
+  .asi-importer {
+    // A square of art or a token: the circle a token takes of it is drawn, the whole square moves it
+    // and its corners resize it.
+    .asi-book-square {
+      position: absolute;
+      box-sizing: border-box;
+      cursor: move;
+
+      &::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        box-sizing: border-box;
+        border-radius: $radius-full;
+        box-shadow: $square-halo;
+        pointer-events: none;
+      }
+
+      &:hover,
+      &[data-editing] {
+        outline: $square-edge solid color-mix(in oklch, var(--interactive-accent) 70%, transparent);
+        box-shadow: 0 0 0 ($square-edge + 1px) $square-halo-color, inset 0 0 0 1px $square-halo-color;
+      }
+
+      // Over the page it dims.
+      &[data-editing] {
+        z-index: 4;
+        outline-color: var(--interactive-accent);
+      }
+    }
+
+    // Atlas's ring around the circle (`RingPreview`): it reaches beyond the square and lets every press through.
+    .asi-book-ring {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      pointer-events: none;
+
+      path {
+        fill: $square-ring-band;
+        stroke: $square-halo-color;
+        stroke-width: 1px;
+        vector-effect: non-scaling-stroke;
+      }
+    }
+
+    .asi-book-square__grip {
+      position: absolute;
+      display: none;
+      box-sizing: border-box;
+      width: $square-grip;
+      height: $square-grip;
+      border: $square-edge solid var(--interactive-accent);
+      border-radius: $radius-s;
+      background: var(--background-primary);
+      box-shadow: 0 0 0 1px $square-halo-color, $shadow-sm;
+
+      &[data-corner='nw'],
+      &[data-corner='ne'] {
+        top: calc(#{$square-grip} / -2);
+      }
+
+      &[data-corner='sw'],
+      &[data-corner='se'] {
+        bottom: calc(#{$square-grip} / -2);
+      }
+
+      &[data-corner='nw'],
+      &[data-corner='sw'] {
+        left: calc(#{$square-grip} / -2);
+      }
+
+      &[data-corner='ne'],
+      &[data-corner='se'] {
+        right: calc(#{$square-grip} / -2);
+      }
+
+      &[data-corner='nw'],
+      &[data-corner='se'] {
+        cursor: nwse-resize;
+      }
+
+      &[data-corner='ne'],
+      &[data-corner='sw'] {
+        cursor: nesw-resize;
+      }
+    }
+
+    .asi-book-square:hover .asi-book-square__grip,
+    .asi-book-square[data-editing] .asi-book-square__grip {
+      display: block;
+    }
+
+    .asi-book-art::before {
+      border: $square-ring dashed color-mix(in oklch, var(--interactive-accent) 80%, transparent);
+    }
+
+    .asi-book-art[data-hovered]::before,
+    .asi-book-art[data-editing]::before {
+      border-style: solid;
+    }
+
+    .asi-book-token::before {
+      border: $square-ring solid var(--interactive-accent);
+    }
+
+    // The square being drawn, over the page it dims, with the circle a token takes of it.
+    .asi-book-crop {
+      position: absolute;
+      z-index: 4;
+      box-sizing: border-box;
+      border: $square-edge solid var(--interactive-accent);
+      box-shadow: $square-halo;
+      pointer-events: none;
+
+      &::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border: $square-ring solid var(--interactive-accent);
+        border-radius: $radius-full;
+        box-shadow: $square-halo;
+      }
+    }
+
+    // One per page: the hole's shadow is the dim of the page that holds the square, kept inside it,
+    // and the facing page is dimmed whole. Only its opacity changes as it fades: nothing of the page is
+    // drawn again.
+    .asi-book-dim {
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      overflow: hidden;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity $square-dim-fade $transition-ease;
+
+      &[data-active] {
+        opacity: 1;
+      }
+
+      &[data-whole] {
+        background: $square-dim;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        transition: none;
+      }
+    }
+
+    .asi-book-dim[data-whole] .asi-book-dim__hole {
+      display: none;
+    }
+
+    .asi-book-dim__hole {
+      position: absolute;
+      box-shadow: 0 0 0 100vmax $square-dim;
+    }
+
+    .asi-book-token__name {
+      @include atlas-truncate;
+      position: absolute;
+      z-index: 1;
+      bottom: 0;
+      left: 50%;
+      max-width: 100%;
+      padding: 0 $spacing-xs;
+      transform: translate(-50%, 50%);
+      border-radius: $radius-s;
+      background: var(--background-primary);
+      box-shadow: $shadow-sm;
+      font-size: $font-ui-smaller;
+    }
+
+    .asi-book-token__remove.btn--icon {
+      position: absolute;
+      top: 0;
+      right: 0;
+      z-index: 1;
+      width: $token-remove;
+      height: $token-remove;
+      border-radius: $radius-full;
+
+      svg {
+        width: $icon-xs;
+        height: $icon-xs;
+      }
+    }
+  }
+}

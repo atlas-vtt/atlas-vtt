@@ -1,0 +1,92 @@
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import type { SavingState } from '../../extract/extractionState';
+import type { PlaceInbox } from '../../read/placeInbox';
+import { useAtlas, usePanel } from './PanelContext';
+import { useExtractionStateOr } from '../scan/useExtraction';
+import { PagesProvider } from '../read/PagesContext';
+import { PageTurnProvider, useSettingsPageTurns } from '../read/PageTurnContext';
+import { pageTurnSounds } from '../read/pageTurnSound';
+import { useBookPages, useStatblockNames } from './useBookPages';
+import { BookHeader } from './BookHeader';
+import { ImportProgress } from './ImportProgress';
+import { ReaderView } from '../read/ReaderView';
+import { useBookOnlyShape } from './useBookOnlyShape';
+import { usePanelLayout } from './usePanelLayout';
+import { extractsIn } from '../../plugin/extracts';
+import { offeredTools, toolOf, toolReady, type ToolId } from '../tools/readerTools';
+import { ToolsProvider, type PagesTool, type Tools } from '../tools/ToolsContext';
+import { TOOL_VIEWS } from '../tools/toolViews';
+
+const NOT_SAVING: SavingState = { kind: 'idle' };
+
+/**
+ * A book in its panel: its top row and the reader, on one spread of pages that opens on the page last looked at and
+ * stays where it is as tools come and go. A floating panel too narrow for two pages shows one. A book opens reading, with
+ * no tool on; one tool at a time is turned on and off from the reader's bar, and Escape leaves it once nothing inside
+ * it is open. A reading for statblocks that starts turns their extraction on; a link followed into the book leaves any
+ * tool and shows the place. A session that extracts no statblocks offers no extraction, and its reader knows no
+ * statblock names. Floating with no tool on, the book may show only its pages (`data-book-only`), its bars over them,
+ * in a panel of their shape, which a page or two chosen gives.
+ */
+export function BookShell({ inbox }: { inbox: PlaceInbox }): React.JSX.Element {
+  const { session: job, settings, keys } = usePanel();
+  const atlas = useAtlas();
+  const extracts = extractsIn(job);
+  const statblocks = useStatblockNames(job);
+  const saving = useExtractionStateOr((state) => state.saving, NOT_SAVING);
+  const drafted = useExtractionStateOr((state) => state.draft !== null, false);
+  const importing = saving.kind === 'saving';
+  const [chosenTool, setActive] = useState<ToolId | null>(null);
+  const offered = useMemo(() => offeredTools(extracts, atlas), [extracts, atlas]);
+  // A tool whose part of Atlas went is off.
+  const active = offered.some((each) => each.id === chosenTool) ? chosenTool : null;
+  const tool = active ? toolOf(active) : null;
+  const whole = tool?.place === 'whole';
+  const chosen = useSyncExternalStore(settings.subscribe, () => settings.getSnapshot().pageLayout);
+  const bookOnly = useSyncExternalStore(settings.subscribe, () => settings.getSnapshot().bookOnly);
+  const root = useRef<HTMLDivElement>(null);
+  const panel = usePanelLayout(root);
+  const floating = panel.mode === 'floating';
+  const onlyBook = active === null && bookOnly;
+  const layout = panel.narrow && !onlyBook ? 'single' : chosen;
+  const { viewer, dispatch, pages } = useBookPages(job, layout);
+  useBookOnlyShape(onlyBook, layout);
+
+  useEffect(() => (active === null ? undefined : keys.useEscape(() => {
+    setActive(null);
+    return true;
+  }, 'tool')), [keys, active]);
+  useEffect(() => {
+    let before = job.getStatus().stage?.kind;
+    return job.subscribe(() => {
+      const stage = job.getStatus().stage?.kind;
+      if (extracts && stage === 'reading' && before !== 'reading') setActive('statblocks');
+      before = stage;
+    });
+  }, [job, extracts]);
+  useEffect(() => inbox.subscribe(() => setActive(null)), [inbox]);
+
+  const tools = useMemo((): Tools => ({
+    active,
+    offered: offered.map((each) => ({ tool: each, ready: toolReady(each, extracts, drafted) })),
+    toggle: (id) => setActive(active === id ? null : id),
+  }), [active, offered, extracts, drafted]);
+  const View = active ? TOOL_VIEWS[active] : null;
+  const onPages: PagesTool | null = tool && !whole && View ? { tool, render: (side) => <View viewer={viewer} dispatch={dispatch} side={side} /> } : null;
+  const turns = useSettingsPageTurns(settings, pageTurnSounds, root);
+  return (
+    <PagesProvider value={pages}>
+      <PageTurnProvider value={turns}>
+        <ToolsProvider value={tools}>
+          <div ref={root} className="asi-scan asi-book-shell" data-reading={!whole || undefined} data-tool={active ?? undefined} data-panel={panel.mode ?? undefined} data-narrow={panel.narrow || undefined} data-book-only={(floating && onlyBook) || undefined}>
+            <BookHeader whole={whole} extracts={extracts} inert={importing} />
+            <div className="asi-scan__body" inert={importing}>
+              {whole && View ? <View viewer={viewer} dispatch={dispatch} side={false} /> : <ReaderView inbox={inbox} compact={panel.compact} floating={floating} statblocks={statblocks} tool={onPages} />}
+            </div>
+            {saving.kind === 'saving' && <ImportProgress done={saving.done} total={saving.total} tokensOnly={!extracts} />}
+          </div>
+        </ToolsProvider>
+      </PageTurnProvider>
+    </PagesProvider>
+  );
+}

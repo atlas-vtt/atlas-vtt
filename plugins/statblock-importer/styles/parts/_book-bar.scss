@@ -1,0 +1,144 @@
+// The bars over a book's pages: Extract's, and the Read tab's that shares its parts, with the way through the pages,
+// the zoom and, in Extract, the way to import.
+@use '../kit/tokens' as *;
+@use '../kit/mixins' as *;
+
+/// The mode switch: wide enough for both modes in every language it is written in.
+$mode-width: 220px;
+/// Below this width Extract's bar no longer holds all its controls in one row, and puts some into its menu.
+$bar-full-width: 1440px;
+
+@mixin book-bar {
+  .asi-importer {
+    // Texts that change have a width of their own, so nothing beside them moves. Where the controls do not fit in
+    // one row, the bar goes on in another rather than laying them over each other.
+    .asi-book-bar {
+      @include atlas-flex-row($spacing-m);
+      flex-wrap: wrap;
+      box-sizing: border-box;
+      padding: $spacing-m;
+      border-bottom: $border-width-s solid var(--divider-color);
+      white-space: nowrap;
+
+      .btn {
+        flex: none;
+      }
+
+      .btn--icon {
+        width: var(--input-height);
+        height: var(--input-height);
+      }
+
+      // The bar's buttons keep their own width; the switch's segments share its track equally instead.
+      .asi-book-bar__mode .asi-segmented__option {
+        flex: 1 1 0;
+      }
+    }
+
+    .asi-book-bar__mode {
+      flex: none;
+      width: $mode-width;
+    }
+
+    // The way back to the library stands first, its chevron on the bar's text edge.
+    .asi-library-back {
+      flex: none;
+      gap: $spacing-xs;
+      padding-inline-start: $spacing-xs;
+
+      svg {
+        width: $icon-s;
+        height: $icon-s;
+      }
+    }
+
+    // It takes the room left in its row, but never less than its own: a group shrunk below its buttons lays them
+    // over the controls beside it.
+    .asi-book-bar__pages {
+      @include atlas-flex-row($spacing-xs);
+      flex: 1 1 auto;
+      justify-content: center;
+    }
+
+    // Import and what leads to it stay together at the row's end, also when they go on in a row of their own.
+    .asi-book-bar__actions {
+      @include atlas-flex-row($spacing-m);
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      margin-inline-start: auto;
+    }
+
+    .asi-book-bar__zoom {
+      @include atlas-flex-row($spacing-xs);
+      flex: none;
+    }
+
+    // Pressed while a box is drawn, in the neutral look of a chosen option; its room stays in the tokens mode.
+    .asi-book-bar__add {
+      &[aria-pressed='true'] {
+        background: var(--background-modifier-active-hover);
+        color: var(--text-normal);
+      }
+
+      &[data-hidden] {
+        visibility: hidden;
+      }
+    }
+
+    .asi-book-bar__where,
+    .asi-book-bar__count {
+      flex: none;
+      color: var(--text-muted);
+      font-size: $font-ui-small;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .asi-book-bar__where {
+      min-width: 22ch;
+      text-align: center;
+    }
+
+    .asi-book-bar__count {
+      min-width: 22ch;
+      text-align: end;
+    }
+
+    // As wide for either of its labels, so nothing beside it moves.
+    .asi-book-bar__tick-all.btn {
+      min-width: 13ch;
+    }
+
+    // Import and the caret to its choices, as one button split in two.
+    .asi-book-bar__import {
+      display: flex;
+      flex: none;
+
+      > .btn:first-child {
+        border-start-end-radius: 0;
+        border-end-end-radius: 0;
+      }
+    }
+
+    .asi-book-bar__import-more.btn {
+      padding-inline: $spacing-xs;
+      border-inline-start: $border-width-s solid color-mix(in oklch, var(--text-on-accent) 30%, transparent);
+      border-start-start-radius: 0;
+      border-end-start-radius: 0;
+
+      svg {
+        width: $icon-s;
+        height: $icon-s;
+      }
+    }
+
+    @container asi-view (max-width: #{$bar-full-width}) {
+      .asi-book-bar--extract {
+        > .asi-book-marks,
+        > .asi-book-bar__zoom,
+        .asi-book-bar__tick-all {
+          display: none;
+        }
+      }
+    }
+  }
+}

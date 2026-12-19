@@ -1,0 +1,57 @@
+import type { App } from 'obsidian';
+import type { BookSession } from '../../book/BookSession';
+import type { BookSessions } from '../../book/BookSessions';
+import type { BookLibrary } from '../../library/BookLibrary';
+import type { LibraryBook } from '../../library/libraryModel';
+import type { PanelHandle } from '../../panels/LayerPanel';
+import type { PanelShape } from '../../panels/panelShape';
+import type { Importer } from '../../plugin/Importer';
+import type { ImporterSettings } from '../../plugin/importerSettings';
+
+/** What a book's panel reaches of the importer before and around its book: the books, their sessions, the settings and the ways out. */
+export interface PanelImporter {
+  readonly app: App;
+  readonly settings: ImporterSettings;
+  readonly library: BookLibrary;
+  readonly sessions: BookSessions;
+  /** The book's session: this one's, else one made by opening its PDF; `null` where its PDF cannot be found. */
+  readonly openBook: (sha256: string) => Promise<BookSession | null>;
+  /** Opens the PDF picker. */
+  readonly pickPdf: () => void;
+  /** Asks for the book's PDF, which must have its hash, and opens the book with it. */
+  readonly findPdf: (book: Pick<LibraryBook, 'sha256' | 'title'>) => void;
+  /** Closes the book and shows the books, on the Books tab of Atlas's asset manager. */
+  readonly showLibrary: () => void;
+  /** Shows the panel over the whole view. */
+  readonly showFull: () => void;
+  /** Keeps the panel's floating box in `shape`, or in none. */
+  readonly setShape: (shape: PanelShape | null) => void;
+  /** Calls `listener` once as the panel starts to go. */
+  readonly onClosing: (listener: () => void) => () => void;
+  /** Holds the panel where it is (`PanelHandle.hold`). */
+  readonly hold: () => () => void;
+}
+
+/** The parts of the importer a panel is made from. */
+export type PanelParts = Pick<Importer, 'app' | 'settings' | 'library' | 'sessions' | 'openBook' | 'pickPdf' | 'findPdf' | 'openBooks'>;
+
+/** A panel's view of the importer over the Atlas view: the books are on the Books tab of Atlas's asset manager, and a PDF found again opens the book. */
+export function panelImporter(importer: PanelParts, overlay: Pick<PanelHandle, 'close' | 'setMode' | 'setShape' | 'onClosing' | 'hold'>): PanelImporter {
+  return {
+    app: importer.app,
+    settings: importer.settings,
+    library: importer.library,
+    sessions: importer.sessions,
+    openBook: (sha256) => importer.openBook(sha256),
+    pickPdf: () => importer.pickPdf(),
+    findPdf: (book) => importer.findPdf(book),
+    showLibrary: () => {
+      overlay.close();
+      importer.openBooks();
+    },
+    showFull: () => overlay.setMode('full'),
+    setShape: (shape) => overlay.setShape(shape),
+    onClosing: (listener) => overlay.onClosing(listener),
+    hold: () => overlay.hold(),
+  };
+}

@@ -1,0 +1,184 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Menu } from 'obsidian';
+import { useStore } from 'zustand';
+import { t } from '../../i18n';
+import { pageSubpath } from '../../read/readerLinks';
+import type { ReaderPage as ReaderPageData } from '../../read/readerTypes';
+import { pointIn } from '../../read/spreads';
+import { BitmapCanvas } from '../common/BitmapCanvas';
+import type { PageSlot } from './SpreadView';
+import { usePageRender } from './useScanRender';
+import { useBookSession } from '../panel/PanelContext';
+import { copyLink } from './bookLinks';
+import { selectedChars } from './domSelection';
+import { FindMarks, FlashMarks, HighlightMarks, PageLinks } from './PageMarks';
+import { highlightAt, selectionOf } from './pageText';
+import { LEAF_MS } from './leafTurn';
+import { useReader } from './ReaderContext';
+import { HighlightPopover, SelectionPopover } from './ReaderPopover';
+import { TextLayer } from './TextLayer';
+import { stoppedTask } from '../../worker/protocol';
+import { usePageHost } from '../tools/toolHosts';
+
+/** What a press on the page lands on: the reader's own controls take it themselves. */
+const CONTROLS = '.asi-reader-popover, .asi-reader-link';
+const NO_HIGHLIGHTS: readonly never[] = [];
+/** Wait this long after a rapid page step before asking the worker for the page's text layer. */
+const FAST_READ_DELAY_MS = 220;
+/** Wait until a turning leaf has landed before mounting or fetching the page's text layer. */
+const LEAF_SETTLE_MS = LEAF_MS + 40;
+
+function hasLeafTurning(element: HTMLElement | null): boolean {
+  return element?.closest('.asi-book-spread__layer')?.querySelector('.asi-page-turn[data-turning]') != null;
+}
+
+function hasSelectionIn(element: HTMLElement | null): boolean {
+  const selection = element?.ownerDocument.getSelection();
+  if (!element || !selection || selection.isCollapsed || selection.rangeCount === 0) return false;
+  return element.contains(selection.anchorNode) || element.contains(selection.focusNode);
+}
+
+/** The page's text and links, read from the worker once the page settles; `null` until then, or where it could not be read. */
+function useReaderPage(page: number, box: React.RefObject<HTMLDivElement | null>, immediate: boolean, pagingFast: boolean): ReaderPageData | null {
+  const job = useBookSession();
+  const [data, setData] = useState<{ readonly page: number; readonly data: ReaderPageData } | null>(null);
+  useEffect(() => {
+    let live = true;
+    let timer: number | null = null;
+    const load = (): void => {
+      job.reader.page(page).then((read) => {
+        if (live) setData({ page, data: read });
+      }, (error: unknown) => {
+        if (!stoppedTask(error)) console.error(`[Atlas Statblock Importer] Page ${page + 1} could not be read for the reader`, error);
+      });
+    };
+    const delay = immediate ? 0 : hasLeafTurning(box.current) ? LEAF_SETTLE_MS : pagingFast ? FAST_READ_DELAY_MS : 0;
+    if (delay > 0) timer = window.setTimeout(load, delay);
+    else load();
+    return () => {
+      live = false;
+      if (timer !== null) window.clearTimeout(timer);
+    };
+  }, [job, page, box, immediate, pagingFast]);
+  return data?.page === page ? data.data : null;
+}
+
+/**
+ * A page of the reader: its picture, its highlights and search matches, the place a link names lit, its text to
+ * select (on this page alone while a selection is made) and its links. Releasing a selection opens its popover, a click
+ * on a highlight opens the highlight's; a press beside the text pans a zoomed spread. Its menu copies the page's link.
+ * Over all of it lies the element a tool that is on draws into (`toolHosts`), where the pointer is the tool's.
+ */
+export function ReaderPage({ page, width, height, scale, base, deferRenderMs = 0, slotFallback, onEmptyPress }: PageSlot): React.JSX.Element {
+  const job = useBookSession();
+  const { focus, dispatchFocus, mark, link, pagingFast = false } = useReader();
+  const box = useRef<HTMLDivElement>(null);
+  const toolHost = usePageHost(page);
+  const [hovered, setHovered] = useState(false);
+  const [settled, setSettled] = useState(false);
+  const needsText = focus.kind === 'selecting' || (focus.kind === 'selection' && focus.selection.page === page);
+  const immediateData = mark !== null || focus.kind !== 'idle' || (hovered && settled);
+  const data = useReaderPage(page, box, immediateData, pagingFast);
+  const bitmap = usePageRender(page, scale, base, deferRenderMs, slotFallback);
+  const size = job.document.pageSize(page);
+  const all = useStore(job.reader.store, (record) => record.highlights);
+  const highlights = useMemo(() => (all.some((each) => each.page === page) ? all.filter((each) => each.page === page) : NO_HIGHLIGHTS), [all, page]);
+
+  // Wait until any turning leaf over this page finishes before letting hover mount the text layer; check `:hover` once
+  // settled so a pointer already parked on the page can select immediately without moving first.
+  useEffect(() => {
+    const element = box.current;
+    const delay = hasLeafTurning(element) ? LEAF_SETTLE_MS : pagingFast ? FAST_READ_DELAY_MS : 0;
+    if (delay === 0) {
+      setSettled(true);
+      if (element?.matches(':hover')) setHovered(true);
+      return undefined;
+    }
+    setSettled(false);
+    const timer = window.setTimeout(() => {
+      setSettled(true);
+      if (box.current?.matches(':hover')) setHovered(true);
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [page, pagingFast]);
+
+  const release = useCallback((clientX: number, clientY: number): void => {
+    const element = box.current;
+    const layer = element?.querySelector('.asi-reader-text');
+    const chars = layer ? selectedChars(layer, element?.ownerDocument.getSelection() ?? null) : null;
+    const selection = chars && data ? selectionOf(data, page, chars.from, chars.to) : null;
+    if (selection) {
+      dispatchFocus({ type: 'select', selection });
+      return;
+    }
+    const bounds = element?.getBoundingClientRect();
+    const hit = bounds ? highlightAt(highlights, pointIn({ x: clientX, y: clientY }, bounds, size)) : null;
+    dispatchFocus(hit ? { type: 'open', id: hit.id, page } : focus.kind === 'selecting' ? { type: 'select', selection: null } : { type: 'close' });
+  }, [data, page, highlights, size, focus.kind, dispatchFocus]);
+
+  // A selection may end anywhere in the window, so its release is heard there.
+  const selecting = focus.kind === 'selecting' && focus.page === page;
+  useEffect(() => {
+    const doc = box.current?.ownerDocument;
+    if (!selecting || !doc) return undefined;
+    const up = (event: PointerEvent): void => release(event.clientX, event.clientY);
+    doc.addEventListener('pointerup', up);
+    return () => doc.removeEventListener('pointerup', up);
+  }, [selecting, release]);
+
+  const menu = (event: React.MouseEvent): void => {
+    event.preventDefault();
+    const selected = event.currentTarget.ownerDocument.getSelection()?.toString() ?? '';
+    const shown = new Menu();
+    if (selected.trim()) shown.addItem((item) => item.setTitle(t('reader.copyText')).setIcon('copy').onClick(() => void navigator.clipboard.writeText(selected)));
+    shown.addItem((item) => item.setTitle(t('reader.copyPageLink')).setIcon('link').onClick(() => copyLink(link(pageSubpath(page), page))));
+    shown.showAtMouseEvent(event.nativeEvent);
+  };
+
+  const open = focus.kind === 'highlight' && focus.page === page ? highlights.find((each) => each.id === focus.id) ?? null : null;
+  const showText = data !== null && (needsText || (settled && hovered));
+  return (
+    <div
+      ref={box}
+      className="asi-book-page asi-reader-page"
+      style={{ width, height }}
+      data-reader-page={page}
+      data-locked={(focus.kind === 'selecting' && focus.page !== page) || undefined}
+      onPointerEnter={() => setHovered(true)}
+      onPointerMove={() => {
+        if (!hovered) setHovered(true);
+      }}
+      onPointerLeave={(event) => {
+        // A tool's layer lies in the page in the document but elsewhere in React's tree: onto it, the pointer stays. The
+        // target is read by shape, as the window or an element of a popout window is no `Node` of this window.
+        const onto = event.relatedTarget;
+        if (onto && 'nodeType' in onto && box.current?.contains(onto as Node)) return;
+        if (!needsText && !hasSelectionIn(box.current)) setHovered(false);
+      }}
+      onPointerDown={(event) => {
+        if (event.button !== 0) return;
+        const target = event.target as Element;
+        if (target.closest(CONTROLS)) return;
+        if (!hovered) setHovered(true);
+        if (!settled) setSettled(true);
+        if (target.closest('.asi-reader-text__span')) dispatchFocus({ type: 'press', page });
+        else onEmptyPress(event);
+      }}
+      onPointerUp={(event) => {
+        if (event.button !== 0 || selecting || (event.target as Element).closest(CONTROLS)) return;
+        release(event.clientX, event.clientY);
+      }}
+      onContextMenu={menu}
+    >
+      <BitmapCanvas bitmap={bitmap} className="asi-book-page__canvas asi-region__canvas" label={t('book.pageLabel', { page: page + 1 })} />
+      <HighlightMarks highlights={highlights} page={size} />
+      {data && <FindMarks data={data} pageIndex={page} page={size} />}
+      <FlashMarks pageIndex={page} page={size} />
+      {showText && <TextLayer data={data} size={size} />}
+      {data && <PageLinks data={data} page={size} />}
+      {data && focus.kind === 'selection' && focus.selection.page === page && <SelectionPopover selection={focus.selection} data={data} page={size} />}
+      {data && open && <HighlightPopover highlight={open} data={data} page={size} />}
+      {toolHost && <div ref={toolHost} className="asi-reader-tool" />}
+    </div>
+  );
+}
