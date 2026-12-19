@@ -15,6 +15,8 @@ import { useCurrentInView } from './useCurrentInView';
 
 /** Estimated height of one table-of-contents row and fallback viewport size for jsdom tests. */
 const OUTLINE_ROW_HEIGHT = 36;
+/** Between two rows, as between the rows of the other side lists (`$side-row-gap` in `_reader.scss`). */
+const OUTLINE_ROW_GAP = 4;
 const OUTLINE_INDENT_PX = 12;
 /** An entry's indent, taken by its row inside its padding: the row and its highlight span the list at every depth. */
 const INDENT = '--asi-outline-indent';
@@ -102,6 +104,7 @@ export function SideContents({ entries, words, scroller, go }: { entries: readon
     count: shown.length,
     getScrollElement: () => scroller.current,
     estimateSize: () => OUTLINE_ROW_HEIGHT,
+    gap: OUTLINE_ROW_GAP,
     overscan: 6,
     initialRect: INITIAL_OUTLINE_RECT,
     observeElementRect: observeOutlineScroller,

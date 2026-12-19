@@ -27,6 +27,8 @@ $found-ring: #a8480a;
 $found-in: 120ms;
 $found-hold: 2600ms;
 $found-fade: 900ms;
+/// The room between two rows of a side list: a third of the side panel's own padding (`$sidebar-padding`).
+$side-row-gap: $spacing-xs;
 
 @mixin reader {
   .asi-importer {
@@ -140,6 +142,15 @@ $found-fade: 900ms;
       margin: 0;
       padding: 0;
       list-style: none;
+    }
+
+    // Rows stand a third of the panel's side room apart, as the rows of Atlas's sidebar lists do, so the ground of
+    // one under the pointer never touches the next one's (the contents' rows are placed by `OUTLINE_ROW_GAP`).
+    .asi-reader-side__list,
+    .asi-reader-side__marks .asi-book-marks__rows {
+      display: flex;
+      flex-direction: column;
+      gap: $side-row-gap;
     }
 
     .asi-reader-side__tree .asi-reader-side__tree {
