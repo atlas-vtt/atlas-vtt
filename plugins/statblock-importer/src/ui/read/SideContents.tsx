@@ -1,11 +1,16 @@
-import React, { useEffect, useMemo, type RefObject } from 'react';
+import React, { useCallback, useEffect, useMemo, type RefObject } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { t } from '../../i18n';
+import { currentEntry } from '../../read/outlinePlace';
 import { fold, searchOutline, type Searchable } from '../../read/sideSearch';
 import type { OutlineEntry } from '../../source/pdfTypes';
 import { layoutHeight, observeScrollerRect } from '../common/observeScrollerRect';
+import { usePageCount } from '../panel/PanelContext';
 import { MatchedText } from './MatchedText';
-import type { PagePlace } from './ReaderContext';
+import { usePages } from './PagesContext';
+import { shownPages } from './pageView';
+import { useReader, type PagePlace } from './ReaderContext';
+import { useCurrentInView } from './useCurrentInView';
 
 /** Estimated height of one table-of-contents row and fallback viewport size for jsdom tests. */
 const OUTLINE_ROW_HEIGHT = 36;
@@ -34,18 +39,21 @@ export function searchableOutline(entries: readonly OutlineEntry[], depth = 0, p
 }
 
 interface ContentsRowProps {
-  readonly entry: OutlineEntry;
+  readonly item: OutlineItem;
   readonly depth: number;
+  /** The entry the reader is at. */
+  readonly current: boolean;
   /** It matches the search; else it is above a match in the outline, and shown quieter. */
   readonly match: boolean;
   readonly words: readonly string[];
   readonly index: number;
   readonly top: number;
   readonly measureRef: (element: HTMLLIElement | null) => void;
-  readonly go: (place: PagePlace) => void;
+  readonly onPress: (item: OutlineItem) => void;
 }
 
-const ContentsRow = React.memo(function ContentsRow({ entry, depth, match, words, index, top, measureRef, go }: ContentsRowProps): React.JSX.Element {
+const ContentsRow = React.memo(function ContentsRow({ item, depth, current, match, words, index, top, measureRef, onPress }: ContentsRowProps): React.JSX.Element {
+  const { entry } = item;
   const marked = match ? words : NO_WORDS;
   return (
     <li
@@ -55,7 +63,7 @@ const ContentsRow = React.memo(function ContentsRow({ entry, depth, match, words
       data-above={match ? undefined : ''}
       style={{ transform: `translateY(${top}px)`, ...(depth > 0 ? { [INDENT]: `${depth * OUTLINE_INDENT_PX}px` } : undefined) }}
     >
-      <button type="button" className="asi-reader-side__row" data-match={match && words.length > 0 ? '' : undefined} disabled={entry.page === null} onClick={() => entry.page !== null && go({ page: entry.page, top: entry.top })}>
+      <button type="button" className="asi-reader-side__row" aria-current={current ? 'true' : undefined} data-match={match && words.length > 0 ? '' : undefined} disabled={entry.page === null} onClick={() => onPress(item)}>
         <span className="asi-reader-side__text"><MatchedText text={entry.title || t('reader.contents.untitled')} words={marked} /></span>
         {entry.page !== null && <span className="asi-reader-side__page"><MatchedText text={String(entry.page + 1)} words={marked} /></span>}
       </button>
@@ -66,10 +74,26 @@ const ContentsRow = React.memo(function ContentsRow({ entry, depth, match, words
 /**
  * The outline, virtualized so books with thousands of entries mount only the rows in view; an entry turns to its page
  * and height. Searched (`words`), it shows the entries that match, each under the entries above it in the outline.
+ * The entry the reader is at (`currentEntry`) is marked, also among what a search shows, and brought into view as
+ * the pages turn.
  */
 export function SideContents({ entries, words, scroller, go }: { entries: readonly OutlineEntry[]; words: readonly string[]; scroller: RefObject<HTMLDivElement | null>; go: (place: PagePlace) => void }): React.JSX.Element {
   const searchable = useMemo(() => searchableOutline(entries), [entries]);
   const shown = useMemo(() => searchOutline(searchable, words), [searchable, words]);
+  const { viewer } = usePages();
+  const pageCount = usePageCount();
+  const reader = useReader();
+  const pagesKey = shownPages(viewer, pageCount).join(',');
+  const pressed = reader.contents?.pressed ?? null;
+  const places = useMemo(() => searchable.map(({ item }) => ({ key: item.key, page: item.entry.page })), [searchable]);
+  const current = useMemo(() => currentEntry(places, pagesKey === '' ? [] : pagesKey.split(',').map(Number), pressed), [places, pagesKey, pressed]);
+  const currentRow = useMemo(() => (current === null ? -1 : shown.findIndex((found) => found.item.key === current)), [shown, current]);
+  const press = reader.contents?.press;
+  const onPress = useCallback(({ key, entry }: OutlineItem): void => {
+    if (entry.page === null) return;
+    press?.(key, entry.page);
+    go({ page: entry.page, top: entry.top });
+  }, [press, go]);
   const rows = useVirtualizer({
     count: shown.length,
     getScrollElement: () => scroller.current,
@@ -84,6 +108,7 @@ export function SideContents({ entries, words, scroller, go }: { entries: readon
   useEffect(() => {
     if (scroller.current) scroller.current.scrollTop = 0;
   }, [scroller, words]);
+  useCurrentInView(scroller, rows, currentRow, pagesKey, words.length > 0);
   if (shown.length === 0) return <p className="asi-book-marks__empty">{t('reader.side.search.none')}</p>;
   return (
     <ul className="asi-reader-side__tree asi-reader-side__tree--virtual" style={{ height: rows.getTotalSize() }}>
@@ -93,14 +118,15 @@ export function SideContents({ entries, words, scroller, go }: { entries: readon
         return (
           <ContentsRow
             key={row.key}
-            entry={found.item.entry}
+            item={found.item}
             depth={found.depth}
+            current={found.item.key === current}
             match={found.match}
             words={words}
             index={row.index}
             top={row.start}
             measureRef={rows.measureElement}
-            go={go}
+            onPress={onPress}
           />
         );
       })}

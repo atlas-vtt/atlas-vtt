@@ -9,8 +9,6 @@ $step: $target-min;
 $step-inset: 3px;
 /// How far a page's lines stand in from its head.
 $line-indent: $spacing-m;
-/// The current result's fill.
-$current-fill: color-mix(in oklch, var(--mono-100) 12%, transparent);
 
 @mixin book-find {
   .asi-importer {
@@ -155,27 +153,11 @@ $current-fill: color-mix(in oklch, var(--mono-100) 12%, transparent);
       color: var(--text-normal);
       cursor: pointer;
 
-      @media (hover: hover) {
-        &:hover {
-          background: var(--background-modifier-hover);
-        }
-      }
-
-      // The current result: a neutral fill deeper than the pointer's, whatever accent the theme gives its own chosen
-      // rows, its text in the full colour, and a mark at its start that no tint alone gives.
+      // The one active result, the pointer's and the keys' alike: a neutral ground and its text in the full colour.
+      // A row has no look of its own under the pointer: the pointer makes it the active one.
       &[aria-selected='true'] {
-        background: $current-fill;
+        background: $row-chosen;
         color: var(--text-normal);
-
-        &::before {
-          content: '';
-          position: absolute;
-          inset-block: 7px;
-          inset-inline-start: 0;
-          width: 3px;
-          border-radius: $radius-full;
-          background: var(--text-normal);
-        }
       }
 
       &[data-kind='text'] {

@@ -14,6 +14,7 @@ import { FindNote, noteOf } from './find/FindNote';
 import { FindResults } from './find/FindResults';
 import { findKey, NO_CURSOR, placeOfCursor, type FindCursor } from './find/findWalk';
 import { useFindRoom } from './find/useFindRoom';
+import { useFoundMarks } from './find/useFoundMarks';
 import { useHeldText } from './find/useHeldText';
 import { usePages } from './PagesContext';
 import { useOptionalReader } from './ReaderContext';
@@ -33,16 +34,20 @@ export interface FindMarkHit {
   readonly top?: number;
 }
 
-/** What Read marks on its pages: every match of the query, the one gone to set apart. */
+/**
+ * What Read marks on its pages for a while after a result was gone to: every match of the query, the one gone to set
+ * apart. `since` is when it was gone to (`performance.now()`): the marks fade by it, on every page alike.
+ */
 export interface FindMark {
   readonly query: string;
   readonly hit: FindMarkHit | null;
+  readonly since: number;
 }
 
 interface BookFindProps {
   /** The book's statblocks, found by name; none before it was read for them, `null` where none are ever read: then pages and text are searched. */
   readonly statblocks: readonly StatblockName[] | null;
-  /** Read: told what to mark on the pages while the search stands. */
+  /** Read: told what to mark on the pages, from a result gone to until its marks have faded. */
   readonly onMark?: (mark: FindMark | null) => void;
 }
 
@@ -58,8 +63,9 @@ function markHitOf(hit: BookSearchHit | undefined): FindMarkHit | null {
  * The book's search in its bar: a button that opens a field, as Ctrl/Cmd+F does, with what it finds listed under it:
  * the page a number names, titles, then the text's lines by page. The arrow keys walk the list and Enter goes to the
  * current result, which turns to its page and puts the list away, so the page can be seen; Enter again goes to the
- * next, Shift+Enter to the one before, as the field's own steps do, and the field says where one is. The search
- * stands, with its marks on the pages, while the pages are turned by hand: a press elsewhere only puts the list away.
+ * next, Shift+Enter to the one before, as the field's own steps do, and the field says where one is. The page gone to
+ * shows the query's matches for a moment, then they fade. The search stands while the pages are turned by hand: a
+ * press elsewhere only puts the list away.
  * It comes back as the query changes, an arrow key is pressed or the field is clicked. Escape or the field's close
  * button closes the search, which keeps its query for the next time; so does a press elsewhere while nothing is searched.
  */
@@ -88,7 +94,7 @@ export function BookFind({ statblocks, onMark }: BookFindProps): React.JSX.Eleme
   const standing = searched || (open && list.hits.length > 0);
   const placeholder = t(statblocks === null ? 'tokens.findPlaceholder' : 'book.find.placeholder');
   const busy = result.status === 'searching' || result.status === 'indexing';
-  const goneTo = cursor.went ? list.hits[at] : undefined;
+  const found = useFoundMarks(onMark);
   useFindRoom(root, open);
 
   const focusField = useCallback((): void => {
@@ -100,10 +106,12 @@ export function BookFind({ statblocks, onMark }: BookFindProps): React.JSX.Eleme
     setListed(true);
   }, []);
   // Closed, the search keeps its query and forgets where it stood: opened again, it starts at the first result.
+  const { light, clear } = found;
   const close = useCallback((): void => {
     setOpen(false);
     setCursor(NO_CURSOR);
-  }, []);
+    clear();
+  }, [clear]);
   useEffect(() => keys.useFind(() => {
     show();
     focusField();
@@ -116,8 +124,6 @@ export function BookFind({ statblocks, onMark }: BookFindProps): React.JSX.Eleme
     close();
     return true;
   }) : undefined), [keys, open, close]);
-  const mark = useMemo(() => (searched ? { query, hit: markHitOf(goneTo) } : null), [searched, query, goneTo]);
-  useEffect(() => onMark?.(mark), [onMark, mark]);
 
   useEffect(() => {
     const doc = root.current?.ownerDocument;
@@ -140,6 +146,7 @@ export function BookFind({ statblocks, onMark }: BookFindProps): React.JSX.Eleme
     } else {
       dispatch({ type: 'goto', page: place.page, pageCount, ...(place.statblockId ? { show: place.statblockId } : {}) });
     }
+    if (searched) light(query, markHitOf(hit));
     setListed(false);
     setCursor({ key: findKey(list, index), went: true, walked: false });
   };
@@ -213,6 +220,7 @@ export function BookFind({ statblocks, onMark }: BookFindProps): React.JSX.Eleme
           setQuery(typed);
           setCursor(NO_CURSOR);
           setListed(true);
+          clear();
         }}
         onKeyDown={onKeyDown}
         onShow={() => setListed(true)}
@@ -221,7 +229,7 @@ export function BookFind({ statblocks, onMark }: BookFindProps): React.JSX.Eleme
       />
       {shown && (
         <div className="asi-book-find__results" data-stale={stale || undefined}>
-          {list.rows.length > 0 && <FindResults id={listId} list={list} current={at} query={query} onPick={pick} />}
+          {list.rows.length > 0 && <FindResults id={listId} list={list} current={at} query={query} onActive={(index) => setCursor({ key: findKey(list, index), went: false, walked: cursor.walked })} onPick={pick} />}
           {note && <FindNote note={note} />}
         </div>
       )}

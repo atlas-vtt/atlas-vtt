@@ -12,7 +12,7 @@ import { useBookSession, usePageCount, usePanel } from '../panel/PanelContext';
 import { TooltipProvider } from '../common/primitives';
 import { bookLink } from './bookLinks';
 import { ReaderBar } from './ReaderBar';
-import { ReaderProvider, type PagePlace, type Reader } from './ReaderContext';
+import { ReaderProvider, type ContentsPick, type PagePlace, type Reader } from './ReaderContext';
 import { focusReducer, IDLE } from './readerFocus';
 import { ReaderPage } from './ReaderPage';
 import type { NamingBookmark } from './BookmarkButtons';
@@ -92,6 +92,10 @@ export function ReaderView({ inbox, compact, floating, statblocks, tool = null, 
     turnClock.current = { key: shownKey, at: now, fast: now - turnClock.current.at < FAST_PAGE_MS };
   }
   const pagingFast = turnClock.current.fast;
+  // The entry of the contents pressed last, kept while the side panel closes and opens, forgotten once its page is left.
+  const [pressed, setPressed] = useState<{ readonly key: string; readonly page: number } | null>(null);
+  if (pressed && !shown.includes(pressed.page)) setPressed(null);
+  const contents = useMemo((): ContentsPick => ({ pressed: pressed?.key ?? null, press: (key, page) => setPressed({ key, page }) }), [pressed]);
   useFocusKept(root);
 
   useEffect(() => keys.use((step) => dispatch({ type: 'step', step, pageCount })), [keys, dispatch, pageCount]);
@@ -163,7 +167,7 @@ export function ReaderView({ inbox, compact, floating, statblocks, tool = null, 
   }, [inbox, open]);
 
   const link = useCallback((subpath: string, page: number) => bookLink(app, job, subpath, page), [app, job]);
-  const value = useMemo((): Reader => ({ focus, dispatchFocus, mark, go, link, pagingFast }), [focus, mark, go, link, pagingFast]);
+  const value = useMemo((): Reader => ({ focus, dispatchFocus, mark, go, link, pagingFast, contents }), [focus, mark, go, link, pagingFast, contents]);
   return (
     <TooltipProvider delayDuration={300}>
       <ReaderProvider value={value}>

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
 import { t } from '../../src/i18n';
+import { FOUND_FADE_MS, FOUND_HOLD_MS } from '../../src/ui/read/find/useFoundMarks';
 import { findBook, mountFind, type FindBook, type FindStage } from '../support/findStage';
 
 /**
@@ -69,7 +70,7 @@ describe('what the search lists', () => {
     const found = await searched(LANTERN, 'lantern', { outline: OUTLINE });
     found.press('Enter');
     expect(found.places).toEqual([{ page: 3, top: 100 }]);
-    expect(found.marks.at(-1)).toEqual({ query: 'lantern', hit: { page: 3, index: 0, line: 0, rects: [[54, 100, 320, 112]] } });
+    expect(found.marks.at(-1)).toEqual({ query: 'lantern', hit: { page: 3, index: 0, line: 0, rects: [[54, 100, 320, 112]] }, since: expect.any(Number) });
     expect([found.field()?.value, document.activeElement === found.field(), found.host.querySelector('[role="listbox"]'), found.count()]).toEqual(['lantern', true, null, '1 of 8']);
   });
 
@@ -110,6 +111,50 @@ describe('what the search lists', () => {
     expect([found.current()?.includes('went out at the second stair'), found.count(), found.places, document.activeElement === found.field()]).toEqual([true, '3 of 7', [], true]);
     found.press('Enter');
     expect([found.places.map((place) => place.page), found.marks.at(-1)?.hit]).toEqual([[0], expect.objectContaining({ page: 0, line: 1 })]);
+  });
+
+  it('has one current result for the pointer and the keys: a pointer that moves onto a result makes it the current one, one that rests takes nothing back', async () => {
+    const found = await searched(LANTERN, 'lantern');
+    const selected = (): number => found.host.querySelectorAll('[role="option"][aria-selected="true"]').length;
+    // Where the pointer is first seen says nothing of a move; from there to another place is one.
+    found.point('trims the', 10, 100);
+    expect([found.count(), selected()]).toEqual(['1 of 7', 1]);
+    found.point('trims the', 12, 104);
+    expect([found.count(), found.current()?.includes('trims the'), selected()]).toEqual(['4 of 7', true, 1]);
+    found.press('ArrowDown');
+    // The list sends the same place again as it scrolls under the pointer at rest: the keys keep their result.
+    found.point('trims the', 12, 104);
+    expect([found.count(), selected(), found.places]).toEqual(['5 of 7', 1, []]);
+    found.point('went out', 12, 70);
+    found.press('Enter');
+    expect([found.count(), found.places.map((place) => place.page)]).toEqual(['3 of 7', [0]]);
+  });
+
+  it('marks the query\'s matches from a result gone to, anew at the next, and no longer once they have faded, the query changes or the search closes', async () => {
+    const found = await searched(LANTERN, 'lantern');
+    expect(found.marks.at(-1) ?? null).toBeNull();
+    found.press('Enter');
+    const first = found.marks.at(-1);
+    expect(first).toMatchObject({ query: 'lantern', hit: { page: 3 } });
+    await found.wait(400);
+    found.press('Enter');
+    const second = found.marks.at(-1);
+    expect(second).toMatchObject({ query: 'lantern', hit: { page: 0, line: 0 } });
+    expect((second?.since ?? 0) - (first?.since ?? 0)).toBeGreaterThanOrEqual(350);
+    // Its time runs from the second: after the first's time it still stands, after its own it is gone.
+    await found.wait(FOUND_HOLD_MS + FOUND_FADE_MS - 300);
+    expect(found.marks.at(-1)).toBe(second);
+    await found.wait(600);
+    expect([found.marks.at(-1), found.field()?.value, found.count()]).toEqual([null, 'lantern', '2 of 7']);
+    found.press('Enter');
+    expect(found.marks.at(-1)).toMatchObject({ hit: { page: 0, line: 1 } });
+    found.type('lanter');
+    expect(found.marks.at(-1)).toBeNull();
+    await found.wait();
+    found.press('Enter');
+    expect(found.marks.at(-1)).not.toBeNull();
+    found.press('Escape');
+    expect(found.marks.at(-1)).toBeNull();
   });
 
   it('gives Home and End to the list once it is walked, and leaves them to the caret before', async () => {

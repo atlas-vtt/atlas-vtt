@@ -1,4 +1,4 @@
-import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { t } from '../../../i18n';
 import { layoutHeight, observeScrollerRect } from '../../common/observeScrollerRect';
@@ -46,16 +46,20 @@ export interface FindResultsProps {
   readonly current: number;
   /** Changes with the query: a new one shows its list from the top. */
   readonly query: string;
+  /** The pointer moved onto a result: it is the current one now. */
+  readonly onActive: (at: number) => void;
   readonly onPick: (at: number) => void;
 }
 
 /**
  * The search's results as one list, of which only the rows in view are mounted, so a word with thousands of lines
- * scrolls as a short one does. The current result is kept in view as the keys walk the list. Rows that arrive over the
+ * scrolls as a short one does. There is one current result: the keys move it and keep it in view, and the pointer
+ * makes the result it moves onto the current one. A pointer that rests moves nothing, also while the list scrolls
+ * under it. Rows that arrive over the
  * ones looked at, as a book still being read gives more pages, push nothing away: the row under the pointer, or the
  * first in view once the list was scrolled, stays where it is.
  */
-export function FindResults({ id, list, current, query, onPick }: FindResultsProps): React.JSX.Element {
+export function FindResults({ id, list, current, query, onActive, onPick }: FindResultsProps): React.JSX.Element {
   const scroller = useRef<HTMLDivElement>(null);
   const { rows } = list;
   const [lead, setLead] = useState(18);
@@ -115,21 +119,46 @@ export function FindResults({ id, list, current, query, onPick }: FindResultsPro
     remember();
   });
 
+  // The result the pointer made current last, until the list has seen it.
+  const byPointer = useRef(-1);
   // The list comes back on the current result; a step up brings the heads over a result into view with it.
   const before = useRef<number | null>(null);
   useLayoutEffect(() => {
     const row = rowOfHit(list, current);
     const last = before.current;
     before.current = current;
-    if (row === undefined || last === current) return;
+    // What the pointer made current is under the pointer: the list stays as it is.
+    const pointedAt = byPointer.current === current;
+    byPointer.current = -1;
+    if (row === undefined || last === current || pointedAt) return;
     if (last === null) {
       if (current > 0) virtual.scrollToIndex(row, { align: 'center' });
     } else virtual.scrollToIndex(current < last ? headOver(rows, row) : row, { align: 'auto' });
   }, [current, list, rows, virtual]);
 
+  // Where the pointer was last seen, anywhere in the window, and whether its last move came from another place. A
+  // list that opens or scrolls under a pointer at rest is sent a move too, from the same place: only a move from one
+  // place to another is the pointer's own.
+  const seen = useRef<{ readonly x: number; readonly y: number; readonly moved: boolean } | null>(null);
+  useEffect(() => {
+    const doc = scroller.current?.ownerDocument;
+    if (!doc) return undefined;
+    const follow = (event: PointerEvent): void => {
+      const last = seen.current;
+      seen.current = { x: event.clientX, y: event.clientY, moved: last !== null && (last.x !== event.clientX || last.y !== event.clientY) };
+    };
+    doc.addEventListener('pointermove', follow, true);
+    return () => doc.removeEventListener('pointermove', follow, true);
+  }, []);
   const point = (event: React.PointerEvent): void => {
-    pointed.current = (event.target as HTMLElement).closest<HTMLElement>('[data-key]')?.dataset.key ?? null;
+    const row = (event.target as HTMLElement).closest<HTMLElement>('[data-key]');
+    pointed.current = row?.dataset.key ?? null;
     remember();
+    if (seen.current?.moved !== true) return;
+    const at = Number(row?.dataset.at ?? -1);
+    if (at < 0 || at === current) return;
+    byPointer.current = at;
+    onActive(at);
   };
   return (
     <div

@@ -19,6 +19,14 @@ export interface Reader {
   readonly link: (subpath: string, page: number) => string | null;
   /** True while the user is paging rapidly so pages defer reading text until they settle. */
   readonly pagingFast?: boolean;
+  /** The entry of the contents pressed last, while its page is shown, and the way to say one was pressed. */
+  readonly contents?: ContentsPick;
+}
+
+/** An entry of the contents pressed: the one the reader is at while its page is shown, whichever else begins there. */
+export interface ContentsPick {
+  readonly pressed: string | null;
+  readonly press: (key: string, page: number) => void;
 }
 
 const ReaderContext = createContext<Reader | null>(null);
