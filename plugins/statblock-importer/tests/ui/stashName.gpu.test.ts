@@ -43,3 +43,19 @@ it('names a hovered book on its own cover, over no other book, in every column o
     expect(over, 'books the name lies over').toEqual([]);
   }
 });
+
+it('lifts the books of the open stash off a map with a shadow under each, and none on the heap beyond its own', async () => {
+  const at = stage({ x: 560, y: 90, width: 800, height: 820 }, false);
+  await at.pictures.decode(at.covers.light, document);
+  await at.pictures.decode(at.covers.dark, document);
+  for (let book = 0; book < 4; book++) {
+    at.layer.open(at.book(`Book ${book}`, book % 2 ? at.covers.dark : at.covers.light)).stash();
+    await wait(650);
+  }
+  const shadow = (): number => getComputedStyle(document.querySelector('.asi-stash__face')!).boxShadow.split(/,(?![^(]*\))/).length;
+  const closed = shadow();
+  document.querySelector<HTMLButtonElement>('.asi-stash__heap')!.click();
+  await wait(900);
+  expect([closed, shadow()]).toEqual([3, 4]);
+  await page.screenshot({ path: '__screenshots__/stash-open.png' });
+});
