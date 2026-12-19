@@ -10,6 +10,7 @@ import type { ReaderRecord } from '../read/readerTypes';
 import type { AutosaveTarget } from '../store/autosave';
 import { draftPdfOf, type DraftPdf } from './pdfRecord';
 import { PageTexts } from '../read/pageTexts';
+import { BookSearchIndex, type SearchIndexStore } from '../read/bookSearchIndex';
 import type { BookSource } from './bookSource';
 
 /**
@@ -35,6 +36,8 @@ interface SessionParts {
   /** The book's reader record as its file holds it, and where it is written. */
   readonly readerRecord: ReaderRecord;
   readonly readerFiles: AutosaveTarget<ReaderRecord>;
+  /** Optional persisted search index files (`BookStore.searchIndexes`). */
+  readonly searchIndexFiles?: SearchIndexStore | null;
   /** The book was read or drafted before: its work is made at once. */
   readonly extracted: boolean;
 }
@@ -77,6 +80,8 @@ export class BookSession {
   readonly atlas: AtlasSource;
   /** The pages' text layers for search, read once this session. */
   readonly texts: PageTexts;
+  /** Background whole-book search index, built in the PDF worker and cached on disk. */
+  readonly searchIndex: BookSearchIndex;
   readonly createdAt = Date.now();
   private attached: Attached | null = null;
   private offWork: () => void = () => undefined;
@@ -95,6 +100,31 @@ export class BookSession {
     this.system = deps.system;
     this.scannedFor = deps.scannedFor;
     this.texts = new PageTexts((page) => document.pageText(page));
+    this.searchIndex = new BookSearchIndex({
+      sha256: document.info.sha256,
+      pageCount: document.info.pageCount,
+      mayExtract: document.info.mayExtract,
+      files: deps.searchIndexFiles ?? null,
+      indexPages: (pages, signal, budgetMs) => (
+        document.indexPages
+          ? document.indexPages(pages, signal, budgetMs)
+          : Promise.all(pages.map(async (page) => {
+            const lines = await document.pageText(page);
+            const height = document.pageSize(page).height;
+            return {
+              page,
+              data: {
+                height,
+                lines: lines.flatMap((line) => {
+                  const text = line.text.replace(/\s+/g, ' ').trim();
+                  if (!text) return [];
+                  return [{ text, size: Math.round(Math.max(0, line.y1 - line.y0) * 10) / 10, bold: false, rect: [Math.round(line.x0), Math.round(line.y0), Math.round(line.x1), Math.round(line.y1)] as const, block: 0 }];
+                }),
+              },
+            };
+          })).then((entries) => ({ pages: entries }))
+      ),
+    });
     this.reader = new BookReader(deps.readerRecord, { files: deps.readerFiles, page: (page) => document.readerPage(page) });
     this.reader.edit({ type: 'seen', pdf: this.pdf });
     if (deps.extracted) this.open();
@@ -160,18 +190,20 @@ export class BookSession {
 
   /** Lets the PDF's worker go while nothing reads or imports with it; the next page asked for opens it again. */
   rest(): void {
+    this.searchIndex.release();
     if (!this.attached?.work.busy) this.document.rest();
   }
 
   /** The book is forgotten: its work and reader record take no change, and their files go. Resolves once they are gone. */
   forget(): Promise<void> {
-    return Promise.all([this.attached?.work.forget(), this.reader.forget(this.sha256)]).then(() => undefined);
+    return Promise.all([this.attached?.work.forget(), this.reader.forget(this.sha256), this.searchIndex.forget()]).then(() => undefined);
   }
 
   /** Resolves once the work and the reader record have written what they hold. */
   dispose(): Promise<void> {
     this.offWork();
     this.listeners.clear();
+    this.searchIndex.dispose();
     const written = Promise.all([this.attached?.work.dispose(), this.reader.close()]).then(() => undefined);
     this.document.close();
     return written;
