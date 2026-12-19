@@ -3,6 +3,7 @@ import { isAssetMetadata } from './assetMetadataGuards';
 import type { Asset, AssetMetadata, MapAsset, TokenAsset } from './AssetService';
 import { getDataFilePath } from '../utils/dataFileMigration';
 import { t } from '../i18n';
+import { wholeFileAt } from '../plugin/wholeFiles';
 
 export class AssetRegistrationUncertainError extends Error {
   /** The records whose registration is in doubt. */
@@ -24,7 +25,7 @@ export function isCheckableBatch(assets: readonly Asset[]): assets is readonly (
 /** The records of the cache on disk, or null where Atlas has written none; throws while it cannot be read. */
 export async function cachedRecords(app: App): Promise<AssetMetadata['assets'] | null> {
   const primary = getDataFilePath('atlas-vtt/assets-metadata.json');
-  const path = await app.vault.adapter.exists(primary) ? primary : 'atlas-vtt/assets-metadata.json';
+  const path = (await wholeFileAt(app.vault.adapter, primary)) ?? 'atlas-vtt/assets-metadata.json';
   if (!await app.vault.adapter.exists(path)) return null;
   const data: unknown = JSON.parse(await app.vault.adapter.read(path));
   if (!isAssetMetadata(data)) throw new Error('Invalid asset metadata');

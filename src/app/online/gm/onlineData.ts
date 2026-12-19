@@ -1,5 +1,6 @@
 import type { App } from 'obsidian';
 import { ensureAdapterFolder } from '../../plugin/vaultFolders';
+import { wholeFileAt, writeWhole } from '../../plugin/wholeFiles';
 
 const DATA_FOLDER = 'atlas-vtt/.atlas-data';
 /**
@@ -21,19 +22,21 @@ export function onlineDataFile(app: App): OnlineDataFile {
   const { adapter } = app.vault;
   return {
     read: async () => {
-      if (!(await adapter.exists(DATA_PATH))) return null;
+      const path = await wholeFileAt(adapter, DATA_PATH);
+      if (!path) return null;
       try {
-        return JSON.parse(await adapter.read(DATA_PATH)) as unknown;
+        return JSON.parse(await adapter.read(path)) as unknown;
       } catch (error) {
         console.error('[Atlas] Online play\'s data could not be read:', error);
         if (await adapter.exists(UNREADABLE_PATH)) await adapter.remove(UNREADABLE_PATH);
-        await adapter.copy(DATA_PATH, UNREADABLE_PATH);
+        await adapter.copy(path, UNREADABLE_PATH);
         return null;
       }
     },
     write: async (data) => {
       await ensureAdapterFolder(app, DATA_FOLDER);
-      await adapter.write(DATA_PATH, JSON.stringify(data));
+      // Whole: a hard stop while it wrote in place left the file empty, and the GM's settings went with it.
+      await writeWhole(adapter, DATA_PATH, JSON.stringify(data));
     },
   };
 }

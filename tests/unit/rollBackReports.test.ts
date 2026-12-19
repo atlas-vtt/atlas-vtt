@@ -32,7 +32,7 @@ beforeEach(async () => {
 /** Writes of the cache fail as `fails` says, call by call; any further write goes through. */
 const cacheWrites = (...fails: boolean[]): void => {
   interceptWrites(vault.app.vault.adapter, 'write', (path) => {
-    if (path === CACHE && fails.shift()) throw new Error('EACCES: permission denied');
+    if (path.startsWith(CACHE) && fails.shift()) throw new Error('EACCES: permission denied');
   });
 };
 
@@ -68,7 +68,7 @@ describe('a roll-back', () => {
     const original = read.getMockImplementation()!;
     read.mockImplementation(async (path) => {
       const content = await original(path);
-      if (path === CACHE) await assets.updateAsset(goblin.id, { tags: ['cave'] });
+      if (path.startsWith(CACHE)) await assets.updateAsset(goblin.id, { tags: ['cave'] });
       return content;
     });
 

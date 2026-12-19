@@ -54,6 +54,16 @@ export class LibrarySync {
     this.memo = new LibraryFileMemo();
   }
 
+  /**
+   * The index was salvaged from a cut one, whose bookkeeping went with the cut: until the files are next read, nothing
+   * tells a file this device wrote from a newer one, so there the later edit wins, as before a device migrated.
+   */
+  private stampsLost = false;
+
+  forgetStamps(): void {
+    this.stampsLost = true;
+  }
+
   /** Whether this device has written its library to vault files. */
   get migrated(): boolean {
     return this.app.loadLocalStorage(MIGRATED_KEY) === true;
@@ -91,11 +101,12 @@ export class LibrarySync {
       retryAt = Math.min(retryAt ?? Infinity, since + COPY_SETTLE_MS);
       return false;
     };
-    const result = mergeLibraryChanges(metadata, this.state, changes, this.migrated, {
+    const result = mergeLibraryChanges(metadata, this.state, changes, this.migrated && !this.stampsLost, {
       hasCollectionFile: (id) => this.app.vault.getFileByPath(collectionFilePath(id)) !== null,
       settledCopy,
     });
     result.retryAt = retryAt;
+    this.stampsLost = false;
     for (const path of this.copySince.keys()) if (this.state.files[path] || !this.app.vault.getFileByPath(path)) this.copySince.delete(path);
     this.filesRead = true;
     if (result.duplicates.length > 0) {

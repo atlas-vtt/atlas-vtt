@@ -1194,7 +1194,7 @@ describe('refreshing the index during an import', () => {
     const filesBefore = new Map(fan.vault.files);
     const write = fan.vault.app.vault.adapter.write.bind(fan.vault.app.vault.adapter);
     fan.vault.app.vault.adapter.write = vi.fn(async (path: string, content: string) => {
-      if (path.endsWith('assets-metadata.json')) throw new Error('Disk full');
+      if (path.includes('assets-metadata.json')) throw new Error('Disk full');
       return write(path, content);
     });
     await expect(apply()).rejects.toThrow('Disk full');

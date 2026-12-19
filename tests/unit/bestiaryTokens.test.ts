@@ -204,7 +204,7 @@ describe('the bestiary tokens', () => {
     const statblockManifest = await statblocksFor(served, { wolf: { name: 'Wolf', size: 'Medium' } });
     const before = [...vault.files.keys()].sort();
     const restore = interceptWrites(vault.app.vault.adapter, 'write', (path, content) => {
-      if (path.endsWith('assets-metadata.json') && String(content).includes('token-bestiary-')) throw new Error('Disk full');
+      if (path.includes('assets-metadata.json') && String(content).includes('token-bestiary-')) throw new Error('Disk full');
     });
 
     await expect(installBestiaryTokens(vault.app, assets, collection, { fetch: serving(served), manifest, statblocks: '5e', statblockManifest })).rejects.toThrow('Disk full');
@@ -222,7 +222,7 @@ describe('the bestiary tokens', () => {
     const statblockManifest = await statblocksFor(served, { wolf: { name: 'Wolf', size: 'Medium' } });
     let refused = false;
     const restore = interceptWrites(vault.app.vault.adapter, 'write', (path, content) => {
-      if (!path.endsWith('assets-metadata.json') || !String(content).includes('token-bestiary-')) return;
+      if (!path.includes('assets-metadata.json') || !String(content).includes('token-bestiary-')) return;
       refused = true;
       throw new Error('Disk full');
     });

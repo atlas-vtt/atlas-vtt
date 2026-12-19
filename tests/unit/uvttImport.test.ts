@@ -471,11 +471,11 @@ describe('an import that fails half way', () => {
     ['the scene file cannot be written', /\.atlasmap$/, 'create'],
     ['the map\'s record file cannot be written', /\/maps\/map-.+\.json$/, 'create'],
     ['the scene\'s record file cannot be written', /\/scenes\/scene-.+\.json$/, 'create'],
-    ['the asset index cannot be saved', /assets-metadata\.json$/, 'adapter'],
+    ['the asset index cannot be saved', /assets-metadata\.json(\.tmp)?$/, 'adapter'],
   ])('leaves no file and no record when %s', async (_label, failing, through) => {
     const b = await bench();
     const before = filesOf(b);
-    const index = b.vault.files.get([...b.vault.files.keys()].find((path) => path.endsWith('assets-metadata.json'))!);
+    const index = b.vault.files.get([...b.vault.files.keys()].find((path) => path.includes('assets-metadata.json'))!);
 
     const result = await failingAt(b, failing, through);
 
@@ -484,7 +484,7 @@ describe('an import that fails half way', () => {
     expect(await recordsOf(b)).toEqual([]);
     await b.assets.refreshMetadata();
     expect(await recordsOf(b)).toEqual([]);
-    expect(b.vault.files.get([...b.vault.files.keys()].find((path) => path.endsWith('assets-metadata.json'))!)).toBe(index);
+    expect(b.vault.files.get([...b.vault.files.keys()].find((path) => path.includes('assets-metadata.json'))!)).toBe(index);
   });
 
   it('writes no file of the vault again when the asset index cannot be saved, so a sync tool sees no change', async () => {
@@ -498,7 +498,7 @@ describe('an import that fails half way', () => {
     // The import runs a while after the collection was made, as it does for a GM.
     vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 60_000);
 
-    await failingAt(b, /assets-metadata\.json$/, 'adapter');
+    await failingAt(b, /assets-metadata\.json(\.tmp)?$/, 'adapter');
 
     expect(writes()).toEqual(before);
   });
@@ -506,7 +506,7 @@ describe('an import that fails half way', () => {
   it('leaves the vault ready for the same import to succeed afterwards', async () => {
     const b = await bench();
 
-    await failingAt(b, /assets-metadata\.json$/, 'adapter');
+    await failingAt(b, /assets-metadata\.json(\.tmp)?$/, 'adapter');
     const result = arrived(await importUvttFile(b.deps, uvttFile(cryptFile()), COLLECTION));
 
     expect(result.name).toBe('Crypt');
@@ -517,7 +517,7 @@ describe('an import that fails half way', () => {
     const b = await bench();
     vi.spyOn(b.vault.app.fileManager, 'trashFile').mockRejectedValue(new Error('EPERM'));
 
-    const problem = problemOf(await failingAt(b, /assets-metadata\.json$/, 'adapter'));
+    const problem = problemOf(await failingAt(b, /assets-metadata\.json(\.tmp)?$/, 'adapter'));
 
     expect(problem).toMatch(/^The map could not be saved\. These files could not be removed again: /);
     expect(problem).toContain(`${SCENES}/Crypt.atlasmap`);

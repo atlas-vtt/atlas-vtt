@@ -90,7 +90,7 @@ it('adds none in a vault whose earlier version added them, by the flag it kept i
 function refuseStarterSaves(vault: InMemoryApp, readable: boolean): void {
   let refused = false;
   interceptWrites(vault.app.vault.adapter, 'write', (path, content) => {
-    if (!path.endsWith('assets-metadata.json') || !String(content).includes('token-starter-')) return;
+    if (!path.includes('assets-metadata.json') || !String(content).includes('token-starter-')) return;
     refused = true;
     throw new Error('Disk full');
   });

@@ -192,7 +192,7 @@ describe('bulk importing recognized statblock notes', () => {
     await assets.initialize();
     const write = app.vault.adapter.write;
     app.vault.adapter.write = vi.fn(async (path: string, data: string) => {
-      if (path.endsWith('assets-metadata.json')) throw new Error('Disk full');
+      if (path.includes('assets-metadata.json')) throw new Error('Disk full');
       return write(path, data);
     });
     const importer = new StatblockTokenImportService(app, assets);

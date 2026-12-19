@@ -3,6 +3,7 @@ import { isCheckableBatch, wasRegistrationSaved } from './assetRegistrationRecov
 import { SettingsService } from './SettingsService';
 import { App, TFile, TFolder } from 'obsidian';
 import { ensureAdapterFolder, renameFolderInVault } from '../plugin/vaultFolders';
+import { wholeFileAt, writeWhole } from '../plugin/wholeFiles';
 import type { TokenStateSnapshot } from '../types';
 import type { CellCoord, EncounterFormation } from '../encounters/encounterFormation';
 import { getDataFilePath } from '../utils/dataFileMigration';
@@ -18,7 +19,9 @@ import { assetFilePath } from './vault-sync/assetFiles';
 import { nothingReconciled, reconcileIndex, type VaultReconciliation } from './vault-sync/reconcileIndex';
 import { listVault, readVault } from './vault-sync/vaultListing';
 import type { CollectionSettings } from '../types/collectionSettingsTypes';
-import { isLegacyTokenRecord, type LegacyAssetMetadata } from './assetMetadataGuards';
+import { isAssetMetadata, isLegacyTokenRecord, type LegacyAssetMetadata } from './assetMetadataGuards';
+import { wholeMembers } from './indexSalvage';
+import { isRecord } from '../utils/guards';
 import { groupLegacyTags, hasAssetTag, tagGroupOf, tagKey, type TagGroup } from './tagGroups';
 import { t } from '../i18n';
 import { trashVaultItem } from '../utils/trashVaultItem';
@@ -395,7 +398,8 @@ export class AssetService {
    */
   private async readStoredMetadata(): Promise<StoredMetadata> {
     const legacyApplies = !(await this.app.vault.adapter.exists(LIBRARY_FILE));
-    const paths = legacyApplies ? [ASSETS_METADATA_PATH, LEGACY_ASSETS_METADATA_PATH] : [ASSETS_METADATA_PATH];
+    const current = (await wholeFileAt(this.app.vault.adapter, ASSETS_METADATA_PATH)) ?? ASSETS_METADATA_PATH;
+    const paths = legacyApplies ? [current, LEGACY_ASSETS_METADATA_PATH] : [current];
     return readStoredMetadata(this.app.vault.adapter, paths, METADATA_READ_OPTIONS);
   }
 
@@ -465,7 +469,24 @@ export class AssetService {
       throw error;
     }
     showNotice(t('index.rebuilding', { path: copyPath }), 0);
-    this.metadata = await this.createDefaultMetadata();
+    this.metadata = (await this.salvagedMetadata(stored.path)) ?? await this.createDefaultMetadata();
+  }
+
+  /**
+   * What still parses of an unreadable index (`wholeMembers`: a cut one is whole up to the cut), to start from. What
+   * the index alone held (adopted records, edits its files lack) stays; its bookkeeping, at the end, went with the cut.
+   */
+  private async salvagedMetadata(path: string): Promise<AssetMetadata | null> {
+    try {
+      const { collections, assets, defaultCollectionId } = wholeMembers(await this.app.vault.adapter.read(path));
+      const salvaged: unknown = { ...(await this.createDefaultMetadata()), ...(isRecord(collections) && { collections }), assets: assets ?? {}, ...(typeof defaultCollectionId === 'string' && { defaultCollectionId }) };
+      if (!isAssetMetadata(salvaged)) return null;
+      const metadata = this.withoutBookkeeping(salvaged);
+      this.library.forgetStamps();
+      return metadata;
+    } catch {
+      return null;
+    }
   }
 
   private async createDefaultMetadata(): Promise<AssetMetadata> {
@@ -602,7 +623,7 @@ export class AssetService {
 
   private async writeMetadataFile(content: string): Promise<void> {
     await this.ensureDirectoryViaAdapter(ASSETS_METADATA_PATH.substring(0, ASSETS_METADATA_PATH.lastIndexOf('/')));
-    await this.app.vault.adapter.write(ASSETS_METADATA_PATH, content);
+    await writeWhole(this.app.vault.adapter, ASSETS_METADATA_PATH, content);
   }
 
   /**
