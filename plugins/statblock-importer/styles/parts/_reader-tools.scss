@@ -81,13 +81,9 @@
       z-index: 6;
     }
 
-    // Zen mode is not offered while a tool is on; its button keeps its room, but in a compact reader, whose bar's end
-    // the tool takes then.
-    .asi-reader-bar .btn[data-hidden] {
-      visibility: hidden;
-    }
-
-    .asi-reader[data-compact] .asi-reader-bar .btn[data-hidden] {
+    // Zen mode's switch stays in the bar while a tool is on, but in a compact reader, whose bar's end the tool takes
+    // then.
+    .asi-reader[data-compact] .asi-reader-bar .btn[data-tool-on] {
       display: none;
     }
 

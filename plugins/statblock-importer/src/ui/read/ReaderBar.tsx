@@ -28,7 +28,7 @@ function PageLinkButton(): React.JSX.Element {
 
 /**
  * The reader's bar: the side panel, the way through the pages, the search, the bookmark, the page's link and the view,
- * with book only in a floating panel while no tool is on, then at its end what the tool that is on keeps there
+ * with Zen mode's switch in a floating panel, then at its end what the tool that is on keeps there
  * (`toolHosts`' bar: in a compact reader, the button of its panel at the right and its Import).
  */
 export function ReaderBar({ statblocks, floating, toolOn = false, side, onSide, onMark, onBookmarked }: { statblocks: readonly StatblockName[] | null; floating: boolean; toolOn?: boolean; side: boolean; onSide: () => void; onMark: (mark: FindMark | null) => void; onBookmarked: (page: number) => void }): React.JSX.Element {
@@ -43,7 +43,7 @@ export function ReaderBar({ statblocks, floating, toolOn = false, side, onSide, 
       <BookFind statblocks={statblocks} onMark={onMark} />
       <BookmarkToggle onMarked={onBookmarked} />
       <PageLinkButton />
-      <ViewButtons>{floating && <BookOnlyButton hidden={toolOn} />}</ViewButtons>
+      <ViewButtons>{floating && <BookOnlyButton toolOn={toolOn} />}</ViewButtons>
       <div ref={work} className="asi-reader-bar__end" />
     </div>
   );

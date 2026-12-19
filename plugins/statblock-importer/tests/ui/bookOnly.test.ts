@@ -95,16 +95,26 @@ describe('book only, a floating book\'s way to show only its pages', () => {
     expect([shell(host)?.hasAttribute('data-book-only'), host.querySelector('.asi-reader-bar') !== null, button(host, ON), button(host, OFF)]).toEqual([false, true, null, null]);
   });
 
-  it('gives way to a tool: the panel has its frame and bars while one is on and offers no Zen switch, and is in Zen mode again as the tool goes', async () => {
+  it('gives way to a tool: the panel has its frame and bars while one is on and still offers Zen mode, and is in Zen mode again as the tool goes', async () => {
     const { settings } = await settingsWith();
-    for (const [extracts, label, view] of [[false, t('reader.tool.tokens'), '.tokens'], [true, t('reader.tool.statblocks'), '.extract']] as const) {
+    // A tool on the reader's pages keeps the reader's bar and its Zen switch; one with a view of its own has neither.
+    for (const [extracts, label, view, offered] of [[false, t('reader.tool.tokens'), '.tokens', true], [true, t('reader.tool.statblocks'), '.extract', false]] as const) {
       const { host, reader } = opened(settings, { extracts, record: { zen: true } });
       expect(shell(host)?.hasAttribute('data-book-only')).toBe(true);
       act(() => tool(host, label)?.click());
-      expect([shell(host)?.hasAttribute('data-book-only'), host.querySelector(view) !== null, button(host, OFF), button(host, ON)]).toEqual([false, true, null, null]);
+      expect([shell(host)?.hasAttribute('data-book-only'), host.querySelector(view) !== null, button(host, OFF), button(host, ON) !== null]).toEqual([false, true, null, offered]);
       act(() => tool(host, label)?.click());
       expect([shell(host)?.hasAttribute('data-book-only'), host.querySelector(view), button(host, OFF) !== null]).toEqual([true, null, true]);
       expect(reader.store.getState().zen).toBe(true);
     }
+  });
+
+  it('leaves the tool that is on and enters Zen mode by its switch, from a book that was not in Zen mode', async () => {
+    const { settings } = await settingsWith();
+    const { host, reader } = opened(settings, { extracts: false });
+    act(() => tool(host, t('reader.tool.tokens'))?.click());
+    expect([host.querySelector('.tokens') !== null, button(host, ON) !== null]).toEqual([true, true]);
+    act(() => button(host, ON)?.click());
+    expect([shell(host)?.hasAttribute('data-book-only'), host.querySelector('.tokens'), reader.store.getState().zen, button(host, OFF) !== null]).toEqual([true, null, true, true]);
   });
 });
