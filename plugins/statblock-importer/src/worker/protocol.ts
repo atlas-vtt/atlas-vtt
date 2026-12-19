@@ -17,6 +17,16 @@ export interface RegionSpec {
   readonly scale: number;
 }
 
+/** One square crop rendered and encoded to PNG inside the PDF worker, transparent outside `rect`. */
+export interface PictureSpec {
+  readonly rect: Rect;
+  readonly scale: number;
+  readonly width: number;
+  readonly height: number;
+  readonly x: number;
+  readonly y: number;
+}
+
 export type WorkerRequest =
   /** `file`: a local file path, a Blob/File, or bytes handed over to the worker. `known`: what the same file was found to be before, so it is neither hashed nor sampled again. */
   | { readonly method: 'open'; readonly file: PdfFileInput; readonly password?: string; readonly known?: PdfDocInfo | null; readonly sampleText?: boolean }
@@ -24,6 +34,8 @@ export type WorkerRequest =
   | { readonly method: 'render'; readonly page: number; readonly rect: Rect | null; readonly scale: number }
   /** Several regions of one page rendered together through one MuPDF display list. */
   | { readonly method: 'render-regions'; readonly page: number; readonly regions: readonly RegionSpec[] }
+  /** One or more token crops of a page rendered through one display list and encoded to PNG in the worker. */
+  | { readonly method: 'render-pictures'; readonly page: number; readonly pictures: readonly PictureSpec[] }
   /** The book read by its text in one go; it reports each step (`TextStep`) as it comes to it. */
   | ({ readonly method: 'read-text' } & TextBookRequest)
   /**
@@ -77,6 +89,7 @@ export interface WorkerResults {
   close: CloseResult;
   render: PageBitmap;
   'render-regions': PageBitmap[];
+  'render-pictures': ArrayBuffer[];
   'read-text': TextBookReading;
   'teach-text': TeachReply;
   'scan-layer': LayerLine[];

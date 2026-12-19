@@ -1,7 +1,7 @@
 import { TaskQueue, type Lane } from './taskQueue';
 import { HANG_MS, WorkerTaskError, type RequestMessage, type ResponseMessage, type WorkerMethod, type WorkerProgress, type WorkerRequest, type WorkerResults } from './protocol';
 import { transferOf } from './openBytes';
-import { buildRegionBatch, isRegionRender, MAX_REGION_BATCH } from './regionBatch';
+import { buildPictureBatch, buildRegionBatch, isBatchableRender, isPictureRender, isRegionRender, MAX_REGION_BATCH } from './regionBatch';
 
 /**
  * The main thread's handle on the PDF worker. One task runs at a time, beside at most one that
@@ -103,8 +103,8 @@ export class PdfWorkerClient {
         task.cleanup = () => signal.removeEventListener('abort', onAbort);
       }
       this.queue.push(lane, task);
-      // Coalesce region renders queued in the same React commit so same-page crops share one display list in the worker.
-      if (isRegionRender(request) && !this.running) this.schedulePump();
+      // Coalesce region and picture renders queued in the same microtask so same-page crops share one display list in the worker.
+      if (isBatchableRender(request) && !this.running) this.schedulePump();
       else this.pump();
     });
   }
@@ -275,14 +275,17 @@ export class PdfWorkerClient {
     this.pump();
   }
 
-  /** Merges waiting region renders for the same page into one `render-regions` worker call. */
+  /** Merges waiting region or picture renders for the same page into one worker call. */
   private batchRegions(first: Task): Task {
-    if (!isRegionRender(first.request)) return first;
-    const page = first.request.page;
-    const siblings = this.queue.shiftMatching('render', (waiting) => !waiting.settled && isRegionRender(waiting.request) && waiting.request.page === page, MAX_REGION_BATCH - 1);
+    const picture = isPictureRender(first.request);
+    if (!picture && !isRegionRender(first.request)) return first;
+    const { page } = first.request as { page: number };
+    const lane = picture ? first.lane : 'render';
+    const match = (waiting: Task): boolean => !waiting.settled && (picture ? isPictureRender(waiting.request) : isRegionRender(waiting.request)) && (waiting.request as { page: number }).page === page;
+    const siblings = this.queue.shiftMatching(lane, match, MAX_REGION_BATCH - 1);
     if (siblings.length === 0) return first;
-    const batch = buildRegionBatch(page, [first, ...siblings], (entry, outcome) => this.settle(entry, outcome));
-    return { id: this.nextId++, ...batch, lane: 'render', transfer: [], reopen: null, onProgress: null, onRead: null, settled: false, started: false, retried: false, timer: null, cleanup: () => {} };
+    const batch = (picture ? buildPictureBatch : buildRegionBatch)(page, [first, ...siblings], (entry, outcome) => this.settle(entry, outcome));
+    return { id: this.nextId++, ...batch, lane, transfer: [], reopen: null, onProgress: null, onRead: null, settled: false, started: false, retried: false, timer: null, cleanup: () => {} };
   }
 
   private settle(task: Task, outcome: WorkerResults[WorkerMethod] | WorkerTaskError): void {

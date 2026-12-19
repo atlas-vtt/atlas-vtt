@@ -1,5 +1,6 @@
 import { onWorkerRequest } from './installWasm';
 import { loadMupdf, wasmMemoryBytes } from '../source/mupdfLoader';
+import { encodeRenderedPicture } from './encodePicture';
 import { toImageBitmap } from './imageBitmap';
 import { STEPPING_METHODS, type RequestMessage, type ResponseMessage } from './protocol';
 import { HostError, WorkerHost, type HostProgress } from './workerHost';
@@ -11,7 +12,7 @@ async function sha256(bytes: Uint8Array): Promise<string> {
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-const host = new WorkerHost({ loadRuntime: loadMupdf, sha256, toBitmap: toImageBitmap, wasmBytes: wasmMemoryBytes });
+const host = new WorkerHost({ loadRuntime: loadMupdf, sha256, toBitmap: toImageBitmap, encodePicture: encodeRenderedPicture, wasmBytes: wasmMemoryBytes });
 
 function reply(message: ResponseMessage, transfer: Transferable[] = []): void {
   self.postMessage(message, { transfer });
