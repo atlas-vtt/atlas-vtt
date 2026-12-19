@@ -93,7 +93,7 @@ describe('a PDF added on Atlas\'s Books tab', () => {
     await rig.open();
     await added;
     await rig.importer.addBook(new File(['notes'], 'Notes.txt', { type: 'text/plain' }), 'c1');
-    expect(Notice.shown).toEqual(['Book A.pdf could not be added: it has no pages.', 'Notes.txt could not be added: it is not a PDF.']);
+    expect(Notice.shown).toEqual(['Book A.pdf could not be added: it is not a PDF.', 'Notes.txt could not be added: it is not a PDF.']);
   });
 
   it('is listed beside every other add asked for at once, and added after the one before it ended', async () => {

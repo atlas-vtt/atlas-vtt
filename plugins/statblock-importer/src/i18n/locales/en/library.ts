@@ -18,7 +18,6 @@ export const library = {
   'library.unadded.password': '{file} could not be added: it asks for a password.',
   'library.unadded.not-pdf': '{file} could not be added: it is not a PDF.',
   'library.unadded.too-large': '{file} could not be added: it is too large.',
-  'library.unadded.no-pages': '{file} could not be added: it has no pages.',
   'library.unadded.damaged': '{file} could not be added: it is damaged.',
   'library.unadded.copy': '{file} could not be added: it could not be copied into the vault.',
   'library.otherPdf': '{file} is not the PDF {title} was read from.',

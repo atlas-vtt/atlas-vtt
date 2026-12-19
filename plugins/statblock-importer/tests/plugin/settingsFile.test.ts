@@ -37,7 +37,7 @@ describe('the importer\'s data file that cannot be read', () => {
     settings.setStripWidth(520);
     await saved();
     expect([disk.files.get(`${DIR}/data.unreadable.json`), onDisk(disk)]).toEqual([text, expect.objectContaining({ bookOnly: true, stripWidth: 520 })]);
-    expect(notices()).toEqual(['The importer\'s settings could not be read, perhaps written by a newer version. They were kept aside in its folder, and it starts on its defaults.']);
+    expect(notices()).toEqual(['The importer\'s settings could not be read. They were kept aside in its folder, and it starts on its defaults.']);
   });
 
   it('that cannot even be read, held by another program, is not written while the importer runs', async () => {

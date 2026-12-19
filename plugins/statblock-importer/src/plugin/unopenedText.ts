@@ -11,7 +11,6 @@ export function unopenedText(file: string, why: Unopened): string {
     case 'password': return t('reader.unopened.password', { file });
     case 'not-pdf': return t('reader.unopened.not-pdf', { file });
     case 'too-large': return t('reader.unopened.too-large', { file });
-    case 'no-pages': return t('reader.unopened.no-pages', { file });
     case 'damaged': return t('reader.unopened.damaged', { file, message: why.message });
   }
 }

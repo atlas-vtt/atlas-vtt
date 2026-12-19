@@ -97,7 +97,7 @@ async function started(): Promise<{ readonly open: (sha256: string) => Promise<v
   };
 }
 
-const told = (title: string): string => `The bookmarks and highlights of ${title} could not be read, perhaps written by a newer version of the importer. They were kept aside, and the book opens without them.`;
+const told = (title: string): string => `The bookmarks and highlights of ${title} could not be read. They were kept aside, and the book opens without them.`;
 
 describe('bookmarks and highlights that cannot be read', () => {
   it('are told once, as the book opened from its card shows, and never at start', async () => {
