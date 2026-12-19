@@ -149,7 +149,10 @@ export async function openToolBook({ mode, width = 1100, height = 700, theme = '
   const job = await sessions.probe('Book.pdf', { kind: 'vault', path: 'Books/Book.pdf' }, () => Promise.resolve(new TextEncoder().encode('b'.repeat(64)).buffer as ArrayBuffer), 'b'.repeat(64));
   if (!job) throw new Error('The book did not open.');
   job.reader.edit({ type: 'view', page });
-  const settings = new ImporterSettings({ loadData: () => Promise.resolve({ bookOnly, pageLayout: layout }), saveData: () => Promise.resolve() });
+  // How the book's panel was left showing it, the book's own choices.
+  job.reader.edit({ type: 'zen', zen: bookOnly });
+  job.reader.edit({ type: 'layout', layout });
+  const settings = new ImporterSettings({ loadData: () => Promise.resolve({}), saveData: () => Promise.resolve() });
   await settings.load();
   const layer = document.body.appendChild(document.createElement('div'));
   layer.className = 'asi-importer asi-panel-layer';

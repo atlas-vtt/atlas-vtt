@@ -4,6 +4,7 @@ import { seenPdf, type DraftPdf } from '../book/pdfRecord';
 import { bookmarkNamesOf, bookmarksOf, keptName, namedBookmark, toggledBookmark } from './bookmarks';
 import { pdfOf } from '../book/pdfRecord';
 import { listOf, rectOf } from '../store/fileParse';
+import type { PageLayout } from './spreads';
 import { HIGHLIGHT_COLORS, type Highlight, type HighlightColor, type ReaderRecord } from './readerTypes';
 
 /** A book's reader record: made, read back from its file as untrusted data, taken over from a draft, and changed. Pure. */
@@ -11,6 +12,10 @@ import { HIGHLIGHT_COLORS, type Highlight, type HighlightColor, type ReaderRecor
 export type ReaderAction =
   /** The page now looked at, zero-based. */
   | { readonly type: 'view'; readonly page: number }
+  /** The book's panel shows its pages one at a time or two side by side. */
+  | { readonly type: 'layout'; readonly layout: PageLayout }
+  /** The book's panel shows its pages alone (Zen mode), or with its bars. */
+  | { readonly type: 'zen'; readonly zen: boolean }
   | { readonly type: 'toggleBookmark'; readonly page: number }
   /** An empty name takes the bookmark's name away. */
   | { readonly type: 'nameBookmark'; readonly page: number; readonly name: string }
@@ -93,7 +98,7 @@ function highlightOf(value: unknown, pageCount: number): Highlight | null {
   return { id: value.id, page, rects, text: value.text, ...(name ? { name } : {}), color, createdAt: value.createdAt };
 }
 
-const RECORD_KEYS: ReadonlySet<string> = new Set(['version', 'pdf', 'page', 'bookmarks', 'bookmarkNames', 'highlights']);
+const RECORD_KEYS: ReadonlySet<string> = new Set(['version', 'pdf', 'page', 'bookmarks', 'bookmarkNames', 'highlights', 'layout', 'zen']);
 
 export function parseReaderRecord(text: string, sha256: string): ReaderRecord | null {
   let raw: unknown;
@@ -109,7 +114,11 @@ export function parseReaderRecord(text: string, sha256: string): ReaderRecord | 
   const highlights = Array.isArray(raw.highlights) ? raw.highlights.flatMap((each: unknown) => highlightOf(each, pdf.pageCount) ?? []) : [];
   const bookmarks = bookmarksOf(raw.bookmarks, pdf.pageCount);
   const unknown = Object.fromEntries(Object.entries(raw).filter(([key]) => !RECORD_KEYS.has(key)));
-  return { version: 1, pdf, page: pageOf(raw.page, pdf.pageCount) ?? 0, bookmarks, bookmarkNames: bookmarkNamesOf(raw.bookmarkNames, bookmarks), highlights, ...(Object.keys(unknown).length > 0 ? { unknown } : {}) };
+  const layout = raw.layout === 'single' || raw.layout === 'spread' ? raw.layout : null;
+  return {
+    version: 1, pdf, page: pageOf(raw.page, pdf.pageCount) ?? 0, bookmarks, bookmarkNames: bookmarkNamesOf(raw.bookmarkNames, bookmarks), highlights,
+    ...(layout ? { layout } : {}), ...(raw.zen === true ? { zen: true } : {}), ...(Object.keys(unknown).length > 0 ? { unknown } : {}),
+  };
 }
 
 /** The record as its file holds it: the fields this version does not know beside its own. */
@@ -129,6 +138,13 @@ export function readerReducer(record: ReaderRecord, action: ReaderAction): Reade
   switch (action.type) {
     case 'view':
       return action.page === record.page || !onBook(record, action.page) ? record : { ...record, page: action.page };
+    case 'layout':
+      return (record.layout ?? 'spread') === action.layout ? record : { ...record, layout: action.layout };
+    case 'zen': {
+      if ((record.zen ?? false) === action.zen) return record;
+      const { zen: _was, ...rest } = record;
+      return action.zen ? { ...rest, zen: true } : rest;
+    }
     // A bookmark taken off takes its name with it.
     case 'toggleBookmark':
       return onBook(record, action.page) ? { ...record, bookmarks: toggledBookmark(record.bookmarks, action.page), bookmarkNames: namedBookmark(record.bookmarkNames, action.page, '') } : record;

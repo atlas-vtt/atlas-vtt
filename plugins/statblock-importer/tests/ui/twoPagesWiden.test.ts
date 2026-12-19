@@ -33,13 +33,13 @@ afterEach(() => {
 });
 
 /** A book in a floating panel of the real layer whose shell is `shell` px wide; its box and its layout button. */
-async function narrowBook(shell: number): Promise<{ box: () => number; button: () => HTMLButtonElement | null; settings: ImporterSettings }> {
+async function narrowBook(shell: number): Promise<{ box: () => number; button: () => HTMLButtonElement | null; layout: () => string | undefined }> {
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(shell);
-  const settings = new ImporterSettings({ loadData: () => Promise.resolve({ pageLayout: 'single' }), saveData: () => Promise.resolve() });
+  const settings = new ImporterSettings({ loadData: () => Promise.resolve({}), saveData: () => Promise.resolve() });
   await settings.load();
   const draft = draftOf(bookPdf('f00d', 'Book.pdf', 12), [], { templateId: null, createMode: 'new', folder: 'Book' });
   const session = sessionStandIn({
-    reader: memoryReader(draft.pdf, newReaderRecord(draft.pdf)),
+    reader: memoryReader(draft.pdf, { ...newReaderRecord(draft.pdf), layout: 'single' }),
     document: { info: { outline: [], pageCount: 12 }, pageSize: () => ({ width: 600, height: 800 }) },
     texts: new PageTexts(() => Promise.resolve([])),
   }, { state: { draft } }).session;
@@ -58,7 +58,7 @@ async function narrowBook(shell: number): Promise<{ box: () => number; button: (
   await act(() => layers.open(shown.panel));
   const frame = (): HTMLElement => shown.host()!.closest<HTMLElement>('.asi-panel')!;
   const button = (): HTMLButtonElement | null => frame().querySelector<HTMLButtonElement>(`[aria-label="${t('book.layout.spread')}"], [aria-label="${t('book.layout.noRoom')}"]`);
-  return { box: () => parseFloat(frame().style.width), button, settings };
+  return { box: () => parseFloat(frame().style.width), button, layout: () => session.reader.store.getState().layout };
 }
 
 describe('two pages in a floating panel too narrow for them', () => {
@@ -66,13 +66,13 @@ describe('two pages in a floating panel too narrow for them', () => {
     const book = await narrowBook(700);
     const before = book.box();
     act(() => book.button()?.click());
-    expect([before, book.box(), book.settings.getSnapshot().pageLayout]).toEqual([960, 1160, 'spread']);
+    expect([before, book.box(), book.layout()]).toEqual([960, 1160, 'spread']);
   });
 
   it('are not pressable where the view has no room, and the button says why', async () => {
     const book = await narrowBook(100);
     const button = book.button();
     act(() => button?.click());
-    expect([button?.getAttribute('aria-label'), button?.getAttribute('aria-disabled'), book.box(), book.settings.getSnapshot().pageLayout]).toEqual([t('book.layout.noRoom'), 'true', 960, 'single']);
+    expect([button?.getAttribute('aria-label'), button?.getAttribute('aria-disabled'), book.box(), book.layout()]).toEqual([t('book.layout.noRoom'), 'true', 960, 'single']);
   });
 });

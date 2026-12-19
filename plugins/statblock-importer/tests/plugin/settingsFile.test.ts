@@ -33,10 +33,10 @@ const WATCHED = { folders: [{ path: 'Books/Monsters', collectionId: 'c1' }], pas
 describe('the importer\'s data file that cannot be read', () => {
   it.each([['cut off', '{"pageLayout":"single","watch":{"folders":[{"path":"Bo'], ['no settings', '[1, 2]']])('is kept aside, %s, and not written over by the next setting changed; the user is told once', async (_why, text) => {
     const { settings, disk } = await settingsOver(text);
-    settings.setBookOnly(true);
+    settings.setPageTurnSound(false);
     settings.setStripWidth(520);
     await saved();
-    expect([disk.files.get(`${DIR}/data.unreadable.json`), onDisk(disk)]).toEqual([text, expect.objectContaining({ bookOnly: true, stripWidth: 520 })]);
+    expect([disk.files.get(`${DIR}/data.unreadable.json`), onDisk(disk)]).toEqual([text, expect.objectContaining({ pageTurnSound: false, stripWidth: 520 })]);
     expect(notices()).toEqual(['The importer\'s settings could not be read. They were kept aside in its folder, and it starts on its defaults.']);
   });
 
@@ -56,7 +56,7 @@ describe('the importer\'s data file that cannot be read', () => {
 
   it('that is not there, as on the first start, is no such file: nothing is set aside and nothing said', async () => {
     const { settings, disk } = await settingsOver(null);
-    settings.setBookOnly(true);
+    settings.setPageTurnSound(false);
     await saved();
     expect([[...disk.files.keys()], notices()]).toEqual([[DATA], []]);
   });
@@ -76,7 +76,7 @@ describe('a watched folder whose folder or collection is gone', () => {
   it('stays watched for that collection through a load, a change and the folder\'s going', async () => {
     const { settings, disk } = await settingsOver(JSON.stringify({ watch: { folders: [{ path: 'Gone/Folder', collectionId: 'deleted-collection' }], passedOver: [] } }));
     settings.gone('Gone/Folder');
-    settings.setBookOnly(true);
+    settings.setPageTurnSound(false);
     await saved();
     expect([settings.getSnapshot().watch.folders, (onDisk(disk) as { watch: unknown }).watch]).toEqual([[{ path: 'Gone/Folder', collectionId: 'deleted-collection' }], { folders: [{ path: 'Gone/Folder', collectionId: 'deleted-collection' }], passedOver: [] }]);
   });
@@ -94,13 +94,13 @@ describe('settings changed while the data file is written', () => {
       if (++writes === 1) await slow;
       return write(path, data);
     };
-    settings.setPageLayout('single');
+    settings.setPageTurnAnimation(false);
     await saved();
-    settings.setBookOnly(true);
+    settings.setPageTurnSound(false);
     settings.setStripWidth(520);
     await saved();
     release();
-    await vi.waitFor(() => expect(onDisk(disk)).toMatchObject({ pageLayout: 'single', bookOnly: true, stripWidth: 520 }));
+    await vi.waitFor(() => expect(onDisk(disk)).toMatchObject({ pageTurnAnimation: false, pageTurnSound: false, stripWidth: 520 }));
     await saved();
     expect(onDisk(disk)).toEqual(JSON.parse(JSON.stringify(settings.getSnapshot())));
   });

@@ -42,8 +42,9 @@ export function BookShell({ inbox }: { inbox: PlaceInbox }): React.JSX.Element {
   const active = offered.some((each) => each.id === chosenTool) ? chosenTool : null;
   const tool = active ? toolOf(active) : null;
   const whole = tool?.place === 'whole';
-  const chosen = useSyncExternalStore(settings.subscribe, () => settings.getSnapshot().pageLayout);
-  const bookOnly = useSyncExternalStore(settings.subscribe, () => settings.getSnapshot().bookOnly);
+  // The book's own choices, in its reader record: another book open beside it keeps its own.
+  const chosen = useSyncExternalStore(job.reader.store.subscribe, () => job.reader.store.getState().layout ?? 'spread');
+  const bookOnly = useSyncExternalStore(job.reader.store.subscribe, () => job.reader.store.getState().zen ?? false);
   const root = useRef<HTMLDivElement>(null);
   const panel = usePanelLayout(root);
   const floating = panel.mode === 'floating';

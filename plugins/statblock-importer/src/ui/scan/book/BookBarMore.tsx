@@ -63,7 +63,7 @@ export function BookBarMore({ tickAll, onSystem, onFixes }: { tickAll: TickAll; 
     }
     menu.addSeparator();
     const layout = otherLayout(viewer.layout);
-    menu.addItem((item) => item.setTitle(layout.label).onClick(() => settings.setPageLayout(layout.layout)));
+    menu.addItem((item) => item.setTitle(layout.label).onClick(() => job.reader.edit({ type: 'layout', layout: layout.layout })));
     for (const choice of zoomChoices(viewer.zoom)) {
       menu.addItem((item) => item.setTitle(choice.label).setDisabled(choice.disabled).onClick(() => dispatch({ type: 'zoom', zoom: choice.zoom })));
     }

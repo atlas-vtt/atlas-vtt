@@ -1,3 +1,4 @@
+import type { PageLayout } from './spreads';
 import type { Rect } from '../geometry/rect';
 import type { DraftPdf } from '../book/pdfRecord';
 import type { BookmarkNames } from './bookmarks';
@@ -34,6 +35,12 @@ export interface ReaderRecord {
   readonly bookmarkNames: BookmarkNames;
   /** In the order they were made. */
   readonly highlights: readonly Highlight[];
+  /**
+   * How the book's panel shows it, the book's own choice: its pages one at a time or two side by side (two where never
+   * chosen), and Zen mode, its pages alone (off where never chosen). Atlas's DM screen shows the book by its own rule.
+   */
+  readonly layout?: PageLayout;
+  readonly zen?: boolean;
   /** The fields of its file this version does not know (a later one wrote them), written back as they were. */
   readonly unknown?: Readonly<Record<string, unknown>>;
 }
