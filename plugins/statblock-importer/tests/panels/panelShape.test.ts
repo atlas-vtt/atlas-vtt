@@ -87,11 +87,11 @@ describe('a panel whose shape changes', () => {
     expect(left && reshape(left, PAGE, FRAME, 900)?.rect).toEqual(shaped?.rect);
   });
 
-  it('takes a box of the size it had before around where it was moved to, and a new shaped box from a moved plain one', () => {
+  it('takes a box of the size it had before from the top left it was moved to, and a new shaped box from a moved plain one', () => {
     const shaped = reshape(opened, PAGE, FRAME, null)!;
     const moved = { ...shaped, rect: { ...shaped.rect, x: 100, y: 50 } };
     const left = reshape(moved, null, FRAME, null)!;
-    expect(left.rect).toEqual({ x: 0, y: 50, width: 1000, height: 700 });
+    expect(left.rect).toEqual({ x: 100, y: 50, width: 1000, height: 700 });
     const again = reshape({ ...left, rect: { ...left.rect, x: 200 } }, PAGE, FRAME, 900)!;
     expect(again.rect).toEqual({ x: 437.5, y: 50, width: 525, height: 700 });
   });

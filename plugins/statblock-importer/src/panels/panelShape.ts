@@ -103,7 +103,8 @@ export function fitShaped(rect: Rect, shape: PanelShape | null, frame: Frame): R
  * A panel's box as its shape changes to `next`. Going back to the shape it had before, where the last change put it,
  * gives back the box it had then. Otherwise a shape kept around the middle and the height (`opened`, the height a
  * shaped panel was last left at, for a panel that has had no shape since it opened), a plain box of the size it had
- * before around the middle, or a new shape at the same height. Null where the shape stays.
+ * before from the shaped box's top left, as a window opens out from where it stands (Zen mode left after the GM moved
+ * or resized the pages), or a new shape at the same height. Null where the shape stays.
  */
 export function reshape(box: ShapedBox, next: PanelShape | null, frame: Frame, opened: number | null): ShapedBox | null {
   const { rect, shape, memory } = box;
@@ -114,7 +115,7 @@ export function reshape(box: ShapedBox, next: PanelShape | null, frame: Frame, o
   if (shape && next) to = shapeRect(rect, next, frame);
   else if (next) to = back ? shapeRect(back, next, frame) : shapeRect(rect, next, frame, stayed && memory.other === null ? opened ?? rect.height : rect.height);
   else if (back) to = clampRect(back, frame);
-  else to = plainAround(rect, memory.other ?? rect, frame);
+  else to = clampRect({ ...(memory.other ?? rect), x: rect.x, y: rect.y }, frame);
   // Between two shapes the plain box stays the one to go back to.
   const other = shape && next ? memory.other ?? rect : rect;
   return { rect: to, shape: next, memory: { at: to, other } };
@@ -124,5 +125,3 @@ export function reshape(box: ShapedBox, next: PanelShape | null, frame: Frame, o
 export function around(rect: Rect, size: Pick<Rect, 'width' | 'height'>): Rect {
   return { x: rect.x + (rect.width - size.width) / 2, y: rect.y + (rect.height - size.height) / 2, width: size.width, height: size.height };
 }
-
-const plainAround = (rect: Rect, plain: Rect, frame: Frame): Rect => clampRect(around(rect, plain), frame);
