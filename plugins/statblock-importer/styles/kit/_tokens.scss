@@ -85,9 +85,16 @@ $target-min: 24px;
 $close-button-size: var(--atlas-close-button-size, var(--input-height));
 $close-button-gap: $surface-inset;
 
+// A book panel's one inset, as Atlas's asset manager has one for its header, its sidebar rail and the controls in its
+// corners: the top row, the reader's bar, what stands in either side panel and the window buttons stand this far inside
+// the panel's border, and the two rows of controls this far apart. A control in the panel's corner is then no longer
+// concentric with its 14 px inner corner, which would leave it 2 px: it keeps a control's radius, as Atlas's own do
+// further in than `$surface-inset`.
+$panel-inset: $spacing-m;
+
 // A sidebar rail, as Atlas's asset manager lays out its own (`.atlas-asset-manager-sidebar-content`): its content inset
 // from the rail's edges, and the space between its sections.
-$sidebar-padding: $spacing-m;
+$sidebar-padding: $panel-inset;
 $sidebar-section-gap: $spacing-l;
 
 /// The layout Obsidian and its themes vary, fixed on every root of the importer as Atlas fixes it on its own:

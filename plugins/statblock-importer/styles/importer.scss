@@ -13,6 +13,7 @@
 @use 'parts/workspace' as workspace;
 @use 'parts/scan' as scan;
 @use 'parts/scan-book' as scan-book;
+@use 'parts/book-header' as book-header;
 @use 'parts/book-bar' as book-bar;
 @use 'parts/scan-page' as scan-page;
 @use 'parts/teach' as teach;
@@ -47,6 +48,7 @@
 @include workspace.workspace;
 @include scan.scan;
 @include scan-book.scan-book;
+@include book-header.book-header;
 @include book-bar.book-bar;
 @include scan-page.scan-page;
 @include teach.teach;

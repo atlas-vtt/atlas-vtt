@@ -7,7 +7,7 @@
 $panel-chrome-in: 120ms $transition-ease-out;
 $panel-chrome-out: $transition-normal $transition-ease;
 
-// Three buttons of the close button's size, $surface-inset apart, at that gap from the corner.
+// Three buttons of the close button's size, $surface-inset apart.
 $panel-buttons-width: calc(3 * #{$close-button-size} + 2 * #{$surface-inset});
 
 // A floating panel's corner: a floating surface's, as Atlas's own panels have.
@@ -116,9 +116,9 @@ $edge-hit: 6px;
     }
 
     .asi-panel__host {
-      // The room the panel's buttons take at the top right, for a bar the page lays along its top.
-      // A frameless window's own buttons over the corner push them left (`useWindowControlsRoom`).
-      --atlas-overlay-close-room: calc(#{$panel-buttons-width} + 2 * #{$close-button-gap} + var(--atlas-panel-controls-shift, 0px));
+      // The room the panel's buttons take at the top right, from the panel's edge to their start, for a bar the page
+      // lays along its top. A frameless window's own buttons over the corner push them left (`useWindowControlsRoom`).
+      --atlas-overlay-close-room: calc(#{$panel-buttons-width} + #{$panel-inset} + var(--atlas-panel-controls-shift, 0px));
       position: relative;
       // One layer, so the buttons after it stand above whatever the page stacks.
       isolation: isolate;
@@ -131,10 +131,11 @@ $edge-hit: 6px;
       }
     }
 
+    // In the panel's corner at its one inset, level with the top row's tools.
     .asi-panel__buttons {
       position: absolute;
-      top: $close-button-gap;
-      right: $close-button-gap;
+      top: $panel-inset;
+      right: $panel-inset;
       translate: calc(-1 * var(--atlas-panel-controls-shift, 0px)) 0;
       // Over the resize corner beneath it.
       z-index: 3;
@@ -153,9 +154,9 @@ $edge-hit: 6px;
       transition: opacity $panel-chrome-out;
     }
 
-    // The same control as the close button beside it.
+    // The same control as the close button beside it, whose corner follows the panel's at the panel's inset.
     .asi-panel__button.btn {
-      @include atlas-close-button;
+      @include atlas-close-button($panel-inset);
     }
 
     .asi-panel__edge {

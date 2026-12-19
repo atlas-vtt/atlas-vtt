@@ -17,7 +17,7 @@ const PAGE = '.asi-book-page';
 /** Shown while the page or a page of it is not drawn yet; a reader's page is its paper until its canvas is drawn. */
 const NOT_DRAWN = '.asi-book-opening, .asi-book-page__placeholder, .asi-reader-page > .asi-book-page__canvas:not([data-drawn])';
 /** Over the pages of a book in its panel's standard view: the book's top row and the reader's bar (`bookOnly.gpu.test.ts`). */
-export const STANDARD_CHROME = 100;
+export const STANDARD_CHROME = 96;
 /** Corners of a page whose page is not there yet to ask. */
 const PAGE_CORNER = 4;
 /** A stash card's corner, a share of its width (`$stash-card-radius`). */
