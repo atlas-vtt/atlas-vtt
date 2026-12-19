@@ -2,7 +2,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAtlasApi } from '../../../src/app/api/atlasApi';
 import { HANDOUT_FOLDER } from '../../../src/app/api/apiPlayerView';
-import { handoutShown } from '../../../src/app/packages/components/player-window-bar/playerHandout';
+import { readShownFile } from '../../../src/app/online/gm/image/atlasImageHost';
+import { ImageTakeover } from '../../../src/app/online/gm/image/imageTakeover';
+import { handoutShown, takeBackHandout } from '../../../src/app/packages/components/player-window-bar/playerHandout';
 import { ImageDisplayService } from '../../../src/app/services/ImageDisplayService';
 import { PlayerWindowService } from '../../../src/app/services/PlayerWindowService';
 import { playerWindowStore } from '../../../src/app/stores/playerWindowStore';
@@ -20,14 +22,14 @@ function png(width: number, height: number): ArrayBuffer {
 }
 
 /** The real player window service on its rig, set up as its window opening sets it, and the real image display. */
-function openTable(): { rig: PlayerWindowRig; display: ImageDisplayService; api: ReturnType<typeof createAtlasApi>; handouts: () => string[] } {
+function openTable(): { rig: PlayerWindowRig; app: ReturnType<typeof createInMemoryApp>['app']; display: ImageDisplayService; api: ReturnType<typeof createAtlasApi>; handouts: () => string[] } {
   const rig = openPlayerWindowRig();
   playerWindowStore.setState({ isOpen: true });
   const vault = createInMemoryApp();
   const display = new ImageDisplayService(vault.app);
   const api = createAtlasApi(vault.app, () => vault.app, '1.0.0');
   const handouts = (): string[] => [...vault.files.keys()].filter((path) => path.startsWith(`${HANDOUT_FOLDER}/`));
-  return { rig, display, api, handouts };
+  return { rig, app: vault.app, display, api, handouts };
 }
 
 /** The player window closes, by its own close button or Obsidian's: its view's `onClose` lets the service go. */
@@ -59,5 +61,28 @@ describe('a player window that closes with a handout shown', () => {
     expect(handoutShown()).toBe(false);
     await expect(api.playerView.showImage(png(60, 20), 'Third')).resolves.toBe(false);
     expect(handouts()).toEqual([second]);
+  });
+
+  it('leaves it shown at an online table, whose players see it on their own', async () => {
+    const { rig, app, api } = openTable();
+    let shownOnline = false;
+    const share = {
+      show: async () => { shownOnline = true; return 'shown' as const; },
+      dismiss: () => { const was = shownOnline; shownOnline = false; return was; },
+      get isShown() { return shownOnline; },
+    };
+    const takeover = new ImageTakeover(() => ImageDisplayService.getInstance(), {
+      share: () => share, readFile: (file) => readShownFile(app, file), pathOf: (file) => file.path, localWindowOpen: () => true, notice: () => undefined,
+    });
+    takeover.sync();
+    await expect(api.playerView.showImage(png(40, 30), 'Map')).resolves.toBe(true);
+
+    closeWindow(rig);
+
+    expect(shownOnline).toBe(true);
+    expect(handoutShown()).toBe(true);
+    takeBackHandout();
+    expect(shownOnline).toBe(false);
+    takeover.dispose();
   });
 });

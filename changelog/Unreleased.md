@@ -11,6 +11,7 @@
 
 ## Fixed
 
+- Closing the player window takes back the picture it showed, so a companion plugin's next "Show to players" no longer counts as shown while no one sees it.
 - While the player window is open, Atlas's messages show in your own window instead of on the players' screen, where they could not even be read, and they show in the other Obsidian windows you open too.
 - A fogged world map, and every fogged place its pins lead into, shows in the players' Map section under its fog as at the table, and lit places as each player sees them there, instead of being left out or saying that no world map was chosen.
 - World map pins you renamed show their own name in the players' Map section.
