@@ -114,13 +114,14 @@ describe('Atlas as the importer meets it', () => {
     expect(atlasOf({ ...atlasApi(), books: { ...books, list: undefined } })?.books).toBeNull();
   });
 
-  it('opens the asset manager on Atlas\'s Books tab and closes it, only where Atlas has both', () => {
+  it('opens the asset manager on Atlas\'s Books tab or its Tokens tab and closes it, only where Atlas has both', () => {
     const stand = atlasStandIn();
     const manager = atlasOf(stand.api)?.assetManager;
     stand.api.books.setProvider(PROVIDER); // Without a book provider, Atlas has no Books tab.
     manager?.openBooks();
+    manager?.openTokens();
     manager?.close();
-    expect([stand.opened, stand.closes.count]).toEqual([['books'], 1]);
+    expect([stand.opened, stand.closes.count]).toEqual([['books', 'tokens'], 1]);
     expect(atlasOf({ ...stand.api, assetManager: { ...stand.api.assetManager, close: undefined } })?.assetManager).toBeNull();
   });
 

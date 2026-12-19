@@ -3,6 +3,7 @@ import { t } from '../../../i18n';
 import type { SaveSummary } from '../../../extract/extractionState';
 import { Button } from '../../common/primitives';
 import { useBookWork, useExtractionState } from '../useExtraction';
+import { useShowTokens } from '../../tokens/useShowTokens';
 
 /** The done screen's title: the statblocks this import wrote, else the tokens it made, else those it only changed, else that it changed nothing. */
 export function savedTitle(summary: SaveSummary): string {
@@ -44,6 +45,7 @@ export function BookSaved({ onUndo, tokensOnly = false }: { onUndo: () => void; 
   const work = useBookWork();
   const summary = useExtractionState((state) => state.summary);
   const undoable = useExtractionState((state) => state.lastImport !== null);
+  const showTokens = useShowTokens();
   const titleId = useId();
   if (!summary) return <section className="asi-step" />;
   const pictures = writtenPictures(summary, tokensOnly);
@@ -60,6 +62,7 @@ export function BookSaved({ onUndo, tokensOnly = false }: { onUndo: () => void; 
           {summary.keptPictures > 0 && <p>{t('book.saved.keptPictures', { count: summary.keptPictures })}</p>}
         </div>
         <div className="asi-scan-card__actions">
+          {showTokens && <Button type="button" variant="secondary" onClick={showTokens}>{t('book.saved.showTokens')}</Button>}
           {undoable && <Button type="button" variant="secondary" onClick={onUndo}>{t('undo.confirm')}</Button>}
           <Button type="button" variant="default" onClick={() => work.book.reopen()}>{t('book.saved.back')}</Button>
         </div>

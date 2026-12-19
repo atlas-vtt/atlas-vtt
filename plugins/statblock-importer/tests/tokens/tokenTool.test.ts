@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { t } from '../../src/i18n';
 import { BookTeacher } from '../../src/teach/BookTeacher';
-import { EXTRACTION_WORDS, mountPanel, shownTexts, type MountedPanel } from './tokensPanel';
+import { EXTRACTION_WORDS, drawnName, mountPanel, shownTexts, type MountedPanel } from './tokensPanel';
 import { openTokenBook, type TokenBookRig } from './tokenBookRig';
 
 /** The worker's methods that only reading, teaching or recognising a book for statblocks asks for; its text layer serves Read's search too. */
@@ -57,7 +57,7 @@ describe('a book in a build that extracts no statblocks', () => {
     panel.drag(host.querySelector('.asi-token-layer'), [20, 20], [200, 300]);
     await panel.settle();
     const name = host.querySelector<HTMLInputElement>('.asi-token-row input');
-    expect(name?.value).toBe(t('book.token.default', { count: 1 }));
+    expect(name?.value).toBe(drawnName(rig.job, 1));
     panel.type(name, 'Gnoll');
     await panel.settle();
     look();

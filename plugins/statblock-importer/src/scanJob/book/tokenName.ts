@@ -1,15 +1,13 @@
 import { statblockName } from '../scanJobTypes';
 import type { BookDraft, Crop, DraftStatblock, DraftToken } from './bookDraft';
 
-/**
- * The first `numbered` name, counting on from the book's tokens, that none of them has: a removed token's number is
- * not taken twice. Pure.
- */
-export function freeTokenName(tokens: readonly Pick<DraftToken, 'name'>[], numbered: (count: number) => string): string {
+/** `name` where none of the book's tokens has it, else it `counted` from 2 on, the first none has. Pure. */
+export function freeTokenName(tokens: readonly Pick<DraftToken, 'name'>[], name: string, counted: (count: number) => string): string {
   const taken = new Set(tokens.map((token) => token.name));
-  for (let count = tokens.length + 1; ; count++) {
-    const name = numbered(count);
-    if (!taken.has(name)) return name;
+  if (!taken.has(name)) return name;
+  for (let count = 2; ; count++) {
+    const each = counted(count);
+    if (!taken.has(each)) return each;
   }
 }
 

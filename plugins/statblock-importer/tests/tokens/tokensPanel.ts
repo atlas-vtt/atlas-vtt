@@ -3,6 +3,7 @@ import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Scope } from 'obsidian';
 import { vi } from 'vitest';
+import { t } from '../../src/i18n';
 import { ImporterSettings } from '../../src/plugin/importerSettings';
 import { PlaceInbox } from '../../src/read/placeInbox';
 import { BookShell } from '../../src/ui/panel/BookShell';
@@ -25,6 +26,12 @@ export function shownTexts(root: ParentNode): string[] {
   const named = [...root.querySelectorAll('[aria-label], [placeholder], [title]')].flatMap((element) => ['aria-label', 'placeholder', 'title'].flatMap((name) => element.getAttribute(name) ?? []));
   const inputs = [...root.querySelectorAll('input')].map((input) => input.value);
   return [root.textContent ?? '', ...named, ...inputs].filter((text) => text.trim() !== '');
+}
+
+/** The name a token drawn on `page` (zero-based) of the book `session` takes, as `mountPanel` names the book, counted where taken. */
+export function drawnName(session: { readonly fileName: string }, page: number, count?: number): string {
+  const name = t('book.token.fromPage', { book: session.fileName.replace(/\.pdf$/i, ''), page: page + 1 });
+  return count === undefined ? name : t('book.token.counted', { name, count });
 }
 
 export interface MountedPanel {
