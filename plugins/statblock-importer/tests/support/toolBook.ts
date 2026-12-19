@@ -55,6 +55,8 @@ export interface ToolBookPlace {
   readonly playerView?: boolean;
   /** Atlas holds each picture it is to show until `letShow` (`true`), as a slow one does. */
   readonly holdShow?: boolean;
+  /** Milliseconds each region of a page takes to draw, as the PDF's worker takes them; none by default. */
+  readonly regionMs?: number;
 }
 
 /** A picture Atlas was handed to show the players. */
@@ -91,7 +93,7 @@ export interface ToolBook {
   readonly unmount: () => Promise<void>;
 }
 
-async function pageWorkers(renders: number[], regions: Region[]): Promise<PdfWorkers> {
+async function pageWorkers(renders: number[], regions: Region[], regionMs: number): Promise<PdfWorkers> {
   const pictures = await bookPages(PAGES);
   const answer = async (request: WorkerRequest): Promise<unknown> => {
     switch (request.method) {
@@ -101,6 +103,7 @@ async function pageWorkers(renders: number[], regions: Region[]): Promise<PdfWor
         if (!picture?.bitmap) throw new Error(`no page ${request.page}`);
         const [x0, y0, x1, y1] = request.rect ?? [0, 0, PAGE.width, PAGE.height];
         const across = picture.width / PAGE.width;
+        if (request.rect && regionMs > 0) await new Promise((done) => setTimeout(done, regionMs));
         if (!request.rect) renders.push(request.page);
         else regions.push({ page: request.page, rect: request.rect, scale: request.scale });
         // A region is drawn at its scale, as the PDF's worker draws it; a page at the picture's size, which its canvas fits.
@@ -120,7 +123,7 @@ async function pageWorkers(renders: number[], regions: Region[]): Promise<PdfWor
 }
 
 /** The book open in its panel, laid out by the importer's stylesheet in `place`. */
-export async function openToolBook({ mode, width = 1100, height = 700, theme = 'dark', bookOnly = false, layout = 'spread', page = 0, extracts = false, playerView = true, holdShow = false }: ToolBookPlace): Promise<ToolBook> {
+export async function openToolBook({ mode, width = 1100, height = 700, theme = 'dark', bookOnly = false, layout = 'spread', page = 0, extracts = false, playerView = true, holdShow = false, regionMs = 0 }: ToolBookPlace): Promise<ToolBook> {
   const renders: number[] = [];
   const regions: Region[] = [];
   const shown: Shown[] = [];
@@ -148,7 +151,7 @@ export async function openToolBook({ mode, width = 1100, height = 700, theme = '
     modifyBinary: async (file: { path: string }, data: ArrayBuffer) => void binaries.set(file.path, data),
   });
   const sessions = new BookSessions({
-    app: vault.app, workers: await pageWorkers(renders, regions), ...TEXTS, books: storeOn(memoryAdapter()), atlas: atlasSource(atlasWith({ tokens: tokenLibrary(), playerView: playerView ? { showImage, handout: { shown: handouts.shown, subscribe: handouts.subscribe, takeBack: () => handouts.set(false) } } : null }), { app: vault.app }),
+    app: vault.app, workers: await pageWorkers(renders, regions, regionMs), ...TEXTS, books: storeOn(memoryAdapter()), atlas: atlasSource(atlasWith({ tokens: tokenLibrary(), playerView: playerView ? { showImage, handout: { shown: handouts.shown, subscribe: handouts.subscribe, takeBack: () => handouts.set(false) } } : null }), { app: vault.app }),
     stampOf: () => null, unopened: () => undefined, lastSystem: memoryLastSystem(), ...(extracts ? {} : { extracts: false as const }),
   });
   const job = await sessions.probe('Book.pdf', { kind: 'vault', path: 'Books/Book.pdf' }, () => Promise.resolve(new TextEncoder().encode('b'.repeat(64)).buffer as ArrayBuffer), 'b'.repeat(64));

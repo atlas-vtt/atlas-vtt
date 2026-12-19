@@ -4,6 +4,8 @@ import type { PdfDocument } from './pdfDocument';
 import type { SystemMemory } from '../extract/bookSystem';
 import type { Extraction } from '../extract/Extraction';
 import type { TokenWork } from '../tokens/TokenWork';
+import { TokenPictures } from '../tokens/TokenPictures';
+import { drawTokenPicture } from '../tokens/drawTokenPicture';
 import type { BookWork } from './bookWork';
 import { BookReader } from '../read/BookReader';
 import type { ReaderRecord } from '../read/readerTypes';
@@ -77,6 +79,8 @@ export class BookSession {
   readonly atlas: AtlasSource;
   /** The pages' text layers for search, read once this session. */
   readonly texts: PageTexts;
+  /** The token list's pictures, one held per token while the book is open. */
+  readonly tokenPictures: TokenPictures;
   readonly createdAt = Date.now();
   private attached: Attached | null = null;
   private offWork: () => void = () => undefined;
@@ -95,6 +99,7 @@ export class BookSession {
     this.system = deps.system;
     this.scannedFor = deps.scannedFor;
     this.texts = new PageTexts((page) => document.pageText(page));
+    this.tokenPictures = new TokenPictures(drawTokenPicture(document));
     this.reader = new BookReader(deps.readerRecord, { files: deps.readerFiles, page: (page) => document.readerPage(page) });
     this.reader.edit({ type: 'seen', pdf: this.pdf });
     if (deps.extracted) this.open();
@@ -139,7 +144,9 @@ export class BookSession {
     const { store } = attached.work;
     this.attached = attached;
     this.status = bookStatus(store.getState());
+    this.tokenPictures.follow(store.getState().draft?.tokens ?? []);
     this.offWork = store.subscribe((state) => {
+      this.tokenPictures.follow(state.draft?.tokens ?? []);
       const next = bookStatus(state);
       if (sameStatus(next, this.status)) return;
       this.status = next;
@@ -172,6 +179,7 @@ export class BookSession {
   dispose(): Promise<void> {
     this.offWork();
     this.listeners.clear();
+    this.tokenPictures.dispose();
     const written = Promise.all([this.attached?.work.dispose(), this.reader.close()]).then(() => undefined);
     this.document.close();
     return written;

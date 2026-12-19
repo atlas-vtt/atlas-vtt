@@ -1,0 +1,110 @@
+import { describe, expect, it } from 'vitest';
+import type { Crop, DraftToken } from '../../src/scanJob/book/bookDraft';
+import { FIRST_SIDE, TokenPictures } from '../../src/tokens/TokenPictures';
+
+interface Drawn {
+  readonly crop: Crop;
+  readonly side: number;
+  readonly signal: AbortSignal;
+  readonly finish: () => void;
+  readonly picture: { readonly width: number; readonly height: number; closed: boolean; close: () => void };
+}
+
+/** Pictures whose drawing the test finishes, each one known by what it was drawn for. */
+function rig(): { pictures: TokenPictures<Drawn['picture']>; drawn: Drawn[]; told: () => number } {
+  const drawn: Drawn[] = [];
+  let tells = 0;
+  const pictures = new TokenPictures<Drawn['picture']>((crop, side, signal) => new Promise((resolve) => {
+    const picture = { width: side, height: side, closed: false, close: () => { picture.closed = true; } };
+    drawn.push({ crop, side, signal, picture, finish: () => resolve(picture) });
+  }));
+  pictures.subscribe(() => {
+    tells++;
+  });
+  return { pictures, drawn, told: () => tells };
+}
+
+const token = (id: string, page: number, x = 10): DraftToken => ({ id, name: id, crop: { page, rect: [x, 10, x + 100, 110] } });
+const settled = (): Promise<void> => new Promise((done) => setTimeout(done, 0));
+
+describe('a token\'s picture in the list', () => {
+  it('is drawn once for its square and side, however often a list asks', async () => {
+    const { pictures, drawn } = rig();
+    const wight = token('wight', 2);
+    pictures.follow([wight]);
+    expect(drawn).toHaveLength(0);
+    pictures.want(wight, 90);
+    pictures.want(wight, 90);
+    drawn[0]?.finish();
+    await settled();
+    pictures.want(wight, 90);
+    expect([drawn.length, drawn[0]?.side, pictures.picture('wight') === drawn[0]?.picture]).toEqual([1, 90, true]);
+  });
+
+  it('is drawn as a token is drawn, before any list asks, at the side last asked for', async () => {
+    const { pictures, drawn } = rig();
+    const wight = token('wight', 2);
+    pictures.follow([]);
+    pictures.follow([wight]);
+    expect([drawn.length, drawn[0]?.side]).toEqual([1, FIRST_SIDE]);
+    pictures.want(wight, 90);
+    drawn[1]?.finish();
+    await settled();
+    pictures.follow([wight, token('hag', 4)]);
+    expect([drawn.length, drawn[2]?.side, drawn[0]?.signal.aborted]).toEqual([3, 90, true]);
+  });
+
+  it('keeps the old picture while a moved square is drawn, and swaps it for the new one at once, closing the old', async () => {
+    const { pictures, drawn, told } = rig();
+    const wight = token('wight', 2);
+    pictures.follow([wight]);
+    pictures.want(wight, 90);
+    drawn[0]?.finish();
+    await settled();
+    const first = drawn[0]?.picture;
+    const moved = token('wight', 2, 14);
+    pictures.follow([moved]);
+    expect([drawn.length, pictures.picture('wight') === first, first?.closed]).toEqual([2, true, false]);
+    const before = told();
+    drawn[1]?.finish();
+    await settled();
+    expect([pictures.picture('wight') === drawn[1]?.picture, first?.closed, told() - before]).toEqual([true, true, 1]);
+  });
+
+  it('is not drawn again for a token whose square did not change, though the book\'s tokens are new objects', async () => {
+    const { pictures, drawn } = rig();
+    pictures.follow([token('wight', 2)]);
+    pictures.want(token('wight', 2), 90);
+    drawn[0]?.finish();
+    await settled();
+    pictures.follow([token('wight', 2)]);
+    pictures.want(token('wight', 2), 90);
+    expect(drawn).toHaveLength(1);
+  });
+
+  it('is let go with its token, and a picture under way for it is stopped', async () => {
+    const { pictures, drawn } = rig();
+    const wight = token('wight', 2);
+    pictures.follow([wight, token('hag', 3)]);
+    pictures.want(wight, 90);
+    pictures.want(token('hag', 3), 90);
+    drawn[0]?.finish();
+    await settled();
+    pictures.follow([]);
+    drawn[1]?.finish();
+    await settled();
+    expect([pictures.picture('wight'), pictures.picture('hag'), drawn[0]?.picture.closed, drawn[1]?.signal.aborted, drawn[1]?.picture.closed]).toEqual([null, null, true, true, true]);
+  });
+
+  it('goes with the book, every picture closed and none drawn after', async () => {
+    const { pictures, drawn } = rig();
+    const wight = token('wight', 2);
+    pictures.follow([wight]);
+    pictures.want(wight, 90);
+    drawn[0]?.finish();
+    await settled();
+    pictures.dispose();
+    pictures.want(token('hag', 3), 90);
+    expect([pictures.picture('wight'), drawn[0]?.picture.closed, drawn.length]).toEqual([null, true, 1]);
+  });
+});
