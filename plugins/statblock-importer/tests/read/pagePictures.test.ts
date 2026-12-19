@@ -15,15 +15,16 @@ describe('the pictures of a page', () => {
     expect([pictures.map((picture) => picture.rect), count.background]).toEqual([[[100, 100, 300, 300]], 2]);
   });
 
-  it('leaves out ornaments and icons, rules and bands along the page, and logos lower than its least side', () => {
+  it('leaves out ornaments and icons under its least share of the page, rules and bands along the page, and logos lower than its least side', () => {
     const { pictures, count } = pagePictures([
       image([280, 20, 320, 60]),
       image([20, 740, 580, 795]),
       image([0, 0, 70, 420]),
-      image([100, 400, 400, 455]),
+      image([100, 400, 300, 455]),
+      image([450, 100, 520, 170]),
       image([100, 100, 160, 200]),
     ], PAGE);
-    expect([pictures.map((picture) => picture.rect), count.small]).toEqual([[[100, 100, 160, 200]], 4]);
+    expect([pictures.map((picture) => picture.rect), count.small]).toEqual([[[100, 100, 160, 200]], 5]);
   });
 
   it('leaves out stencils, what is drawn into a mask or a pattern, and an image of which nothing shows', () => {
