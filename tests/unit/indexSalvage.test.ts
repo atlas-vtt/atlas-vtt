@@ -50,3 +50,26 @@ it('starts again from what still parses of a cut index: an adopted token keeps i
   expect(tokens.find((token) => token.id === goblinId)?.statblockPath).toBe('Bestiary/Goblin.md');
   expect(tokens.map((token) => token.name).sort()).toEqual(['Bat', 'Crow', 'Goblin', 'Marilith', 'Wolf']);
 });
+
+it('takes from an index cut at any point only entries that are whole there', async () => {
+  const { wholeMembers } = await import('../../src/app/services/indexSalvage');
+  const index = {
+    collections: { Monsters: { id: 'Monsters', name: 'Monsters', uid: 'u1', tags: { 'tokens:x': { id: 'x' } } } },
+    assets: {
+      a: { id: 'a', type: 'token', name: 'Quote " and \\ slash, {brace} [bracket]', tags: ['a,b'], collection: 'Monsters' },
+      b: { id: 'b', type: 'map', name: 'Cave', data: { levels: [{ id: 'l1' }] }, collection: 'Monsters' },
+      'c,1': { id: 'c,1', type: 'token', name: 'half { open: "quoted"', tags: [], collection: 'Monsters' },
+      d: { id: 'd', type: 'token', name: 'Wolf', tags: [], collection: 'Monsters' },
+    },
+    version: 2,
+  };
+  const text = JSON.stringify(index);
+  for (let cut = text.indexOf('"assets"'); cut <= text.length; cut++) {
+    const salvaged = wholeMembers(text.slice(0, cut));
+    expect(salvaged.collections, `cut at ${cut}`).toEqual(index.collections);
+    for (const [id, entry] of Object.entries((salvaged.assets ?? {}) as Record<string, unknown>)) {
+      expect(entry, `cut at ${cut}`).toEqual(index.assets[id as keyof typeof index.assets]);
+    }
+  }
+  expect(wholeMembers(text)).toEqual(index);
+});

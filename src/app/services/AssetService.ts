@@ -19,7 +19,9 @@ import { assetFilePath } from './vault-sync/assetFiles';
 import { nothingReconciled, reconcileIndex, type VaultReconciliation } from './vault-sync/reconcileIndex';
 import { listVault, readVault } from './vault-sync/vaultListing';
 import type { CollectionSettings } from '../types/collectionSettingsTypes';
-import { isLegacyTokenRecord, type LegacyAssetMetadata } from './assetMetadataGuards';
+import { isAssetMetadata, isLegacyTokenRecord, type LegacyAssetMetadata } from './assetMetadataGuards';
+import { wholeMembers } from './indexSalvage';
+import { isRecord } from '../utils/guards';
 import { groupLegacyTags, hasAssetTag, tagGroupOf, tagKey, type TagGroup } from './tagGroups';
 import { t } from '../i18n';
 import { trashVaultItem } from '../utils/trashVaultItem';
@@ -467,7 +469,24 @@ export class AssetService {
       throw error;
     }
     showNotice(t('index.rebuilding', { path: copyPath }), 0);
-    this.metadata = await this.createDefaultMetadata();
+    this.metadata = (await this.salvagedMetadata(stored.path)) ?? await this.createDefaultMetadata();
+  }
+
+  /**
+   * What still parses of an unreadable index (`wholeMembers`: a cut one is whole up to the cut), to start from. What
+   * the index alone held (adopted records, edits its files lack) stays; its bookkeeping, at the end, went with the cut.
+   */
+  private async salvagedMetadata(path: string): Promise<AssetMetadata | null> {
+    try {
+      const { collections, assets, defaultCollectionId } = wholeMembers(await this.app.vault.adapter.read(path));
+      const salvaged: unknown = { ...(await this.createDefaultMetadata()), ...(isRecord(collections) && { collections }), assets: assets ?? {}, ...(typeof defaultCollectionId === 'string' && { defaultCollectionId }) };
+      if (!isAssetMetadata(salvaged)) return null;
+      const metadata = this.withoutBookkeeping(salvaged);
+      this.library.forgetStamps();
+      return metadata;
+    } catch {
+      return null;
+    }
   }
 
   private async createDefaultMetadata(): Promise<AssetMetadata> {
