@@ -83,8 +83,11 @@ $token-art: 80px;
       transition: background-color $transition-fast $transition-ease;
       @include atlas-row-pressed-by('.asi-token-row__show');
 
+      // Under the pointer at once: a fade in lags behind a pointer that moves down the list; it fades only as the
+      // pointer leaves.
       &:hover {
         background: var(--background-modifier-hover);
+        transition-duration: 0s;
       }
     }
 
@@ -145,6 +148,7 @@ $token-art: 80px;
     .asi-token-row:hover .asi-token-row__remove,
     .asi-token-row:focus-within .asi-token-row__remove {
       opacity: 1;
+      transition-duration: 0s;
     }
 
     @media (hover: none) {
