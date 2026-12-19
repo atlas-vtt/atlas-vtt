@@ -56,12 +56,25 @@ function cleanClone(treeDir, workDir) {
   return clone;
 }
 
+/** ESLint over `targets` in the clone with Atlas's copy of the directory review's setup (`eslint.scanner.mjs`): its report. */
+function scan(clone, atlasRoot, targets) {
+  const eslint = path.join(atlasRoot, 'node_modules', '.bin', process.platform === 'win32' ? 'eslint.cmd' : 'eslint');
+  const result = run(eslint, ['--no-config-lookup', '--config', path.join(atlasRoot, 'eslint.scanner.mjs'), '--format', 'json', ...targets], clone, { capture: true });
+  if (!result.stdout.trim().startsWith('[')) throw new Error(`The scan produced no report: ${result.stderr}`);
+  return JSON.parse(result.stdout);
+}
+
+/** Of `files`, those the directory review's ignore list leaves out: ESLint names each one so when it is asked for it. */
+function ignoredByScan(clone, atlasRoot, files) {
+  if (files.length === 0) return new Set();
+  return new Set(scan(clone, atlasRoot, files)
+    .filter((file) => file.messages.some((m) => m.message.startsWith('File ignored')))
+    .map((file) => path.relative(clone, file.filePath)));
+}
+
 /** Lints the clone with Atlas's copy of the directory review's setup; returns counts and fatal messages. */
 function scanLint(clone, atlasRoot) {
-  const eslint = path.join(atlasRoot, 'node_modules', '.bin', process.platform === 'win32' ? 'eslint.cmd' : 'eslint');
-  const result = run(eslint, ['--no-config-lookup', '--config', path.join(atlasRoot, 'eslint.scanner.mjs'), '--format', 'json', '.'], clone, { capture: true });
-  if (!result.stdout.trim().startsWith('[')) throw new Error(`The scan produced no report: ${result.stderr}`);
-  const report = JSON.parse(result.stdout);
+  const report = scan(clone, atlasRoot, ['.']);
   const fatal = report.flatMap((file) => file.messages.filter((m) => m.fatal).map((m) => `${path.relative(clone, file.filePath)}: ${m.message}`));
   const findings = report.flatMap((file) => file.messages.filter((m) => !m.fatal).map((m) => `${path.relative(clone, file.filePath)}:${m.line} ${m.ruleId}: ${m.message}`));
   const linted = new Set(report.map((file) => path.relative(clone, file.filePath)));
@@ -91,8 +104,11 @@ function verifyTree({ treeDir, workDir, referenceDir, atlasRoot }) {
   run('npm', ['run', 'build'], clone);
   run('npm', ['run', 'verify:mupdf'], clone);
 
-  const scan = scanLint(clone, atlasRoot);
-  const unlinted = sourceFiles(clone).filter((file) => !scan.linted.has(file));
+  const lint = scanLint(clone, atlasRoot);
+  const skipped = sourceFiles(clone).filter((file) => !lint.linted.has(file));
+  // What the review's ignore list leaves out (tests, scripts, locales, build configs) it never reads, so it cannot fail on it.
+  const ignored = ignoredByScan(clone, atlasRoot, skipped);
+  const unlinted = skipped.filter((file) => !ignored.has(file));
   const assets = {};
   const differences = {};
   for (const name of ASSETS) {
@@ -102,7 +118,7 @@ function verifyTree({ treeDir, workDir, referenceDir, atlasRoot }) {
     const difference = firstDifference(reference, tree);
     if (difference) differences[name] = difference;
   }
-  return { clone, scan, unlinted, assets, differences };
+  return { clone, scan: lint, unlinted, assets, differences };
 }
 
 module.exports = { verifyTree, firstDifference, ASSETS };
