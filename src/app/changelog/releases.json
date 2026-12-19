@@ -4,7 +4,7 @@
     {
       "version": "0.23.1-beta.0",
       "title": "Coming in 0.23.1",
-      "markdown": "## Improved\n\n- Tags are listed alphabetically in the asset manager's sidebar and under Manage tags and collections."
+      "markdown": "## Improved\n\n- Tags are listed alphabetically in the asset manager's sidebar and under Manage tags and collections.\n\n## Fixed\n\n- In Italian, the initiative tracker, its rules, the turn banner and the players' view say Giro instead of Round."
     },
     {
       "version": "0.23.0",
