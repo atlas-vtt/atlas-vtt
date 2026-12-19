@@ -159,10 +159,12 @@ export interface AtlasApi {
     /**
      * Shows a picture to the players as Atlas's "Display on player view" shows an image of the vault: in the player
      * window and at an online table, as a handout the player window's bar takes back. The picture is PNG or WebP bytes,
-     * kept in one file of Atlas's that `name` names, which the next picture replaces. Rejects bytes that are no PNG or
+     * kept in one file of Atlas's that `name` names, which the next picture shown replaces. Resolves with whether
+     * players are shown a picture once Atlas's display has had it: false where neither the player window nor an online
+     * table is open (Atlas has said so to the GM), and then nothing of the call stays. Rejects bytes that are no PNG or
      * WebP, writing nothing.
      */
-    readonly showImage: (image: ArrayBuffer, name: string) => Promise<void>;
+    readonly showImage: (image: ArrayBuffer, name: string) => Promise<boolean>;
   };
   readonly views: {
     /**
