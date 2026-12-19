@@ -2,8 +2,11 @@ import type { PageSize, PdfDocument } from '../../book/pdfDocument';
 import type { PanelShape } from '../../panels/panelShape';
 import type { PageLayout } from '../../read/spreads';
 
-/** CSS pixels between the two pages at the size that fits, as the spine of an open book; it zooms with them, so the spread only scales. */
-export const SPINE = 4;
+/**
+ * CSS pixels between the two pages at the size that fits; it zooms with them, so the spread only scales. None: two
+ * pages of a bound book meet, and their gutters (`_spine.scss`) draw the spine.
+ */
+export const SPINE = 0;
 
 /** The size of the book's largest page in each direction: every slot of its spreads has it. */
 export function largestPage(book: Pick<PdfDocument, 'pageSize'>, pageCount: number): PageSize {
