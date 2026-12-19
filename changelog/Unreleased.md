@@ -1,3 +1,7 @@
+## New
+
+- A book a companion plugin is adding shows on the Books tab at once, with its name and how far it has come, and takes its place there as its cover arrives. A book you have not opened since it was added carries a small "New" on its cover.
+
 ## Atlas Online
 
 - Players can turn their own tokens, so a token with a vision cone looks where they want: hold Shift and drag the token with the mouse, press Q or E, or use the two turn keys in the token's sheet on a phone or tablet and on the remote. The keys that step and turn a token go by their place on the keyboard, so they work on any layout, and each player can change them under More → Keys. While you have paused play, or while a token waits for its turn, it cannot be turned.
