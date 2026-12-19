@@ -21,6 +21,7 @@ import type { BaseToken, Character } from '../types';
 import { t } from '../i18n';
 import { showNotice } from '../ui/notice';
 import { sameTokenImage, tokenImageKey } from './tokenImagePaths';
+import { REFRESH_ASSETS } from './assetEvents';
 
 export interface TokenStatblockLink {
   tokenImagePath: string;
@@ -161,7 +162,7 @@ export class TokenStatblockLinkService extends EventEmitter {
     // Update all spawned tokens on all maps
     await this.updateAllSpawnedTokens(finalTokenPath, statblockPath);
     
-    this.app.workspace.trigger('atlas-vtt:refresh-assets');
+    this.app.workspace.trigger(REFRESH_ASSETS);
     
     const moved = currentStatblockPath !== null && currentStatblockPath !== statblockPath;
     if (moved) {
@@ -215,7 +216,7 @@ export class TokenStatblockLinkService extends EventEmitter {
     // Force the AssetService to reload its metadata to avoid cache issues
     await this.assetService.refreshMetadata();
     
-    if (notify) this.app.workspace.trigger('atlas-vtt:refresh-assets');
+    if (notify) this.app.workspace.trigger(REFRESH_ASSETS);
     
     if (notice) showNotice(t('link.unlinked'));
     

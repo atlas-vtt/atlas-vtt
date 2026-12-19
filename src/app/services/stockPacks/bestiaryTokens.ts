@@ -6,6 +6,7 @@ import type { AssetService, TokenAsset } from '../AssetService';
 import { ArtBatch } from '../storedArt';
 import { fetchStatblock, fetchStatblockManifest, writeStatblock, type StatblockSet } from './starterStatblocks';
 import { fetchBytes, fetchVerified, inPool, StockPackError, type FetchBytes, type PackedFile } from './verifiedFetch';
+import { REFRESH_ASSETS } from '../assetEvents';
 
 /**
  * Creature tokens cut from Oozejar's Illustrated Bestiary (CC BY-SA 4.0) and class tokens drawn from
@@ -141,7 +142,7 @@ export async function installBestiaryTokens(app: App, assets: AssetService, coll
     await writeCredits(app, assets, collection, credits);
     return fresh.length;
   });
-  app.workspace.trigger('atlas-vtt:refresh-assets');
+  app.workspace.trigger(REFRESH_ASSETS);
   return added;
 }
 

@@ -15,6 +15,7 @@ import { worldMapTree } from '../services/worldMapTree';
 import { WorldMapReads, type PlayerMemories, type WorldMapRead } from '../services/worldMapReads';
 import { tableControlsStore } from '../stores/tableControlsStore';
 import { toBase64 } from '../utils/base64';
+import { REFRESH_ASSETS } from '../services/assetEvents';
 
 const PNG_DATA_URL = 'data:image/png;base64,';
 
@@ -105,7 +106,7 @@ export function campaignWorldMapGate(
       };
       // A map's or scene's artwork may be another once the asset index changed or one of its scenes was saved.
       const refs = [
-        app.workspace.on('atlas-vtt:refresh-assets', () => listener()),
+        app.workspace.on(REFRESH_ASSETS, () => listener()),
         app.workspace.on('atlas-vtt:scene-thumbnail-updated', (mapPath: string) => {
           if (watched.scenes.has(mapPath)) listener();
         }),

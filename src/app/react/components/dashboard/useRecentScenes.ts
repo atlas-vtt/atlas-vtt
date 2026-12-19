@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { AssetService } from '../../../services/AssetService';
 import { byLastOpened, SceneOpenHistory, type SceneRecency } from '../../../services/sceneOpenHistory';
 import { sceneThumbnailUrl } from './libraryPictures';
+import { REFRESH_ASSETS } from '../../../services/assetEvents';
 
 export interface RecentScene extends SceneRecency {
   id: string;
@@ -59,7 +60,7 @@ export function useRecentScenes(app: App): { scenes: RecentScene[]; isLoading: b
     };
     load();
     const refs = [
-      app.workspace.on('atlas-vtt:refresh-assets', load),
+      app.workspace.on(REFRESH_ASSETS, load),
       app.workspace.on('atlas-vtt:scene-thumbnail-updated', load),
       app.workspace.on('atlas-vtt:scene-opened', load),
     ];

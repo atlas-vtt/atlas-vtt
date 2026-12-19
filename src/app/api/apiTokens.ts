@@ -8,13 +8,14 @@ import { safeRelative } from '../soundLibrary/soundPaths';
 import { stillRunning, type Running } from './apiRunning';
 import type { CreatedToken, LibraryTokenSummary } from './apiTypes';
 import { apiError } from './apiError';
+import { REFRESH_ASSETS } from '../services/assetEvents';
 
 const CREATE = 'libraryTokens.create';
 const UPDATE = 'libraryTokens.update';
 const NO_COLLECTION = 'collectionId names no collection.';
 
 /** Tells the asset manager and every other follower of the library that its tokens changed. */
-const assetsChanged = (app: App): void => { app.workspace.trigger('atlas-vtt:refresh-assets'); };
+const assetsChanged = (app: App): void => { app.workspace.trigger(REFRESH_ASSETS); };
 
 /** A token to make as Atlas uses it: checked, and the art's bytes copied. */
 interface TokenInput {
