@@ -51,8 +51,10 @@ export interface ShelfSnapshot {
   readonly revision: number;
   /** The books that can be searched, by title. */
   readonly books: readonly ShelfHeld[];
-  /** Books whose text is still being read: from the index kept of them, or from the PDF of a book never read before. */
+  /** Books never read for search before, whose PDFs are being read now or wait their turn. */
   readonly reading: number;
+  /** Books whose kept index is still coming into memory: a moment's work, which is waited for and not told. */
+  readonly loading: number;
   /** Books found to be scanned, with no text to search, as they were read just now. */
   readonly scanned: number;
 }

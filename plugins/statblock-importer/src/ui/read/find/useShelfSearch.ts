@@ -10,7 +10,7 @@ const TYPING_MS = 90;
 const SHOW_EVERY_MS = 32;
 
 const NO_BOOKS: readonly ShelfBookResult[] = [];
-const NO_SHELF: ShelfSnapshot = { revision: 0, books: [], reading: 0, scanned: 0 };
+const NO_SHELF: ShelfSnapshot = { revision: 0, books: [], reading: 0, loading: 0, scanned: 0 };
 const noShelf = (): (() => void) => () => undefined;
 
 export interface ShelfSearch {
@@ -20,7 +20,7 @@ export interface ShelfSearch {
   readonly reading: number;
   /** Books found scanned, with no text, as they were read for this search. */
   readonly scanned: number;
-  /** Every book that is read has been searched for the query as it stands. */
+  /** Every book has been searched for the query as it stands, as far as it is read; none is still coming into memory. */
   readonly settled: boolean;
   /** `books` still answer the query before. */
   readonly stale: boolean;
@@ -99,7 +99,7 @@ export function useShelfSearch(shelf: Shelf | null, query: string, on: boolean, 
       books: found.books,
       reading: snapshot.reading,
       scanned: snapshot.scanned,
-      settled: current && typed === query && found.revision === snapshot.revision,
+      settled: current && typed === query && found.revision === snapshot.revision && snapshot.loading === 0,
       stale: !current && found.books.length > 0,
     };
   }, [active, searched, found, query, typed, snapshot]);

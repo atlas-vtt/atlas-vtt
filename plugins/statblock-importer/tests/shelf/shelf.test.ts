@@ -6,7 +6,7 @@ import { shaOf, shelfStage, until, type StageBook } from '../support/shelfStage'
 
 const page = (word: string, lines = 3): string[] => Array.from({ length: lines }, (_, at) => `The ${word} keeper walks line ${at + 1}.`);
 const book = (title: string, word: string, more: Partial<StageBook> = {}): StageBook => ({ title, pages: [page(word), page(word), page('ridge')], ...more });
-const settled = (shelf: Shelf): boolean => shelf.getSnapshot().reading === 0 && shelf.getSnapshot().books.length > 0;
+const settled = (shelf: Shelf): boolean => shelf.getSnapshot().reading === 0 && shelf.getSnapshot().loading === 0 && shelf.getSnapshot().books.length > 0;
 
 /** What every book of the shelf answers to `text`, the leading book first. */
 async function answers(shelf: Shelf, text: string): Promise<ShelfBookResult[]> {
@@ -40,7 +40,7 @@ describe('the library\'s books held for one search', () => {
   it('reads the books never read before two at a time, says how many are still being read, and keeps what it read', async () => {
     const stage = await shelfStage(Array.from({ length: 5 }, (_, at) => book(`Book ${at}`, 'lantern')), { hold: true });
     const release = stage.shelf.hold();
-    await until(() => stage.open.size === 2);
+    await until(() => stage.open.size === 2 && stage.shelf.getSnapshot().reading === 5);
     await new Promise((done) => setTimeout(done, 60));
     expect([stage.open.size, stage.opened.length, stage.shelf.getSnapshot().reading]).toEqual([2, 2, 5]);
     stage.release();
@@ -72,7 +72,7 @@ describe('the library\'s books held for one search', () => {
     const scanned: StageBook = { title: 'Scan', pages: [[], [], []] };
     const stage = await shelfStage([book('Amber Roads', 'lantern'), scanned, book('Gone', 'lantern', { gone: true }), book('Locked', 'lantern', { restricted: true })]);
     const release = stage.shelf.hold();
-    await until(() => stage.shelf.getSnapshot().reading === 0 && stage.disk.size === 2);
+    await until(() => settled(stage.shelf) && stage.disk.size === 2 && stage.shelf.getSnapshot().scanned === 1);
     const first = stage.shelf.getSnapshot();
     expect([first.scanned, first.reading, first.books.map((held) => held.book.title), stage.disk.get(shaOf(1))?.scanned]).toEqual([1, 0, ['Amber Roads', 'Scan'], true]);
     expect((await answers(stage.shelf, 'lantern')).map((found) => found.title)).toEqual(['Amber Roads']);

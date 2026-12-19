@@ -13,7 +13,7 @@ interface Held extends ShelfHeld {
   readonly drop: () => void;
 }
 
-const EMPTY: ShelfSnapshot = { revision: 0, books: [], reading: 0, scanned: 0 };
+const EMPTY: ShelfSnapshot = { revision: 0, books: [], reading: 0, loading: 0, scanned: 0 };
 
 /**
  * The library's books as one search reaches them all. While a search of all books is open (`hold`), each book's index
@@ -255,12 +255,9 @@ export class Shelf {
 
   private tell(): void {
     const books = [...this.held.values()].filter((each) => !this.unread.has(each.book.sha256)).sort((a, b) => a.book.title.localeCompare(b.book.title));
-    this.snapshot = {
-      revision: this.snapshot.revision + 1,
-      books,
-      reading: this.holds === 0 ? 0 : books.filter((each) => !this.terminal(each)).length,
-      scanned: this.foundScanned.size,
-    };
+    const pending = this.holds === 0 ? [] : books.filter((each) => !this.terminal(each));
+    const reading = pending.filter((each) => each.index.getProgress().phase === 'indexing').length;
+    this.snapshot = { revision: this.snapshot.revision + 1, books, reading, loading: pending.length - reading, scanned: this.foundScanned.size };
     for (const listener of this.listeners) listener();
   }
 }

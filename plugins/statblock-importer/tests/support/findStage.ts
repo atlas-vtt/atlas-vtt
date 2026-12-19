@@ -43,9 +43,10 @@ export interface FindBook {
 
 /**
  * A book whose pages' lines are `pages`. `hold` stops the index once that many pages were read, until `release`;
- * `restricted` is a book whose text may not be copied; pages with no line make a scanned book.
+ * `restricted` is a book whose text may not be copied; pages with no line make a scanned book; `fields` are more of
+ * the session the search reads (the shelf of all books, the book's hash).
  */
-export function findBook(pages: readonly PageText[], { outline = [], hold = Infinity, restricted = false }: { outline?: readonly OutlineEntry[]; hold?: number; restricted?: boolean } = {}): FindBook {
+export function findBook(pages: readonly PageText[], { outline = [], hold = Infinity, restricted = false, fields = {} }: { outline?: readonly OutlineEntry[]; hold?: number; restricted?: boolean; fields?: Record<string, unknown> } = {}): FindBook {
   let read = 0;
   let release: () => void = () => undefined;
   const gate = new Promise<void>((done) => {
@@ -61,7 +62,7 @@ export function findBook(pages: readonly PageText[], { outline = [], hold = Infi
       return { pages: asked.map((page) => ({ page, data: rawPage(pages[page] ?? []) })) };
     },
   });
-  const { session } = sessionStandIn({ document: { info: { pageCount: pages.length, outline } }, searchIndex: index }, { extracted: false });
+  const { session } = sessionStandIn({ document: { info: { pageCount: pages.length, outline } }, searchIndex: index, ...fields }, { extracted: false });
   return { session, index, release };
 }
 
