@@ -39,7 +39,7 @@ function rendered(popover: React.ReactElement): HTMLElement {
 
 /** The popover's controls in the order they stand. */
 function controls(host: HTMLElement): string[] {
-  return [...host.querySelectorAll('.asi-reader-popover > :is(button, [role="group"])')].map((each) => each.getAttribute('aria-label') ?? each.textContent ?? '');
+  return [...host.querySelectorAll('.asi-reader-popover :is(.asi-reader-popover__colors, .asi-reader-popover__actions button)')].map((each) => each.getAttribute('aria-label') ?? each.textContent ?? '');
 }
 
 describe('the Read tab\'s popovers', () => {
@@ -47,6 +47,14 @@ describe('the Read tab\'s popovers', () => {
     expect(controls(rendered(React.createElement(SelectionPopover, { selection: { page: 2, rects: RECTS, text: 'old gate' }, data: DATA, page: PAGE })))).toEqual(['Highlight colour', 'Copy link']);
     act(() => root?.unmount());
     expect(controls(rendered(React.createElement(HighlightPopover, { highlight: HIGHLIGHT, data: DATA, page: PAGE })))).toEqual(['Highlight colour', 'Copy link', 'Remove highlight']);
+  });
+
+  it('have actions that are icons alone, each named for assistive technology, in either popover alike', () => {
+    const actions = (host: HTMLElement): (string | null)[][] => [...host.querySelectorAll('.asi-reader-popover__actions button')].map((each) => [each.getAttribute('aria-label'), each.textContent, each.querySelector('svg') ? 'icon' : null]);
+    const selection = actions(rendered(React.createElement(SelectionPopover, { selection: { page: 2, rects: RECTS, text: 'old gate' }, data: DATA, page: PAGE })));
+    act(() => root?.unmount());
+    const highlight = actions(rendered(React.createElement(HighlightPopover, { highlight: HIGHLIGHT, data: DATA, page: PAGE })));
+    expect([selection, highlight]).toEqual([[['Copy link', '', 'icon']], [['Copy link', '', 'icon'], ['Remove highlight', '', 'icon']]]);
   });
 });
 describe('highlighting text that is highlighted already', () => {
