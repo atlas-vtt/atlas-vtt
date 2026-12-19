@@ -14,10 +14,14 @@ import type { BookAsset, BookInput } from './bookTypes';
  * provider hears of what the user did (a book moved, forgotten) and of a collection that moved under its books.
  */
 
-/** The collections books are placed against, once the asset index is loaded. */
+/**
+ * The collections books are placed against, once the asset index was first checked against the vault. Loaded alone it
+ * may not hold them yet: an index rebuilt after it could not be read holds only a default collection until that check
+ * has read the collections' files, and a book placed against it went there and lost its collection.
+ */
 async function placementOf(app: App): Promise<PlacementContext> {
   const assets = AssetService.getInstance(app);
-  await assets.initialize();
+  await assets.vaultChecked();
   return {
     collections: assets.loadedCollections().map(({ id, uid }) => ({ id, uid: uid || null })),
     defaultId: assets.getDefaultCollectionId(),
