@@ -5,7 +5,8 @@
 // Run after a production build: `npm run build:ci && npm run preflight`.
 // `--plugin <dir>` checks a companion plugin of this repository (its manifest, package.json and
 // dist/) instead; the repository-level checks (README, LICENSE, lock file, tracked files) apply to
-// the source tree it is released from, not to its folder here.
+// the source tree it is released from, not to its folder here. Neither do the checks of Atlas's
+// own bundle (`atlasOwn`): its fonts, its budget, its stylesheet's `atlas-` scope, its tablet load.
 
 const fs = require('fs');
 const path = require('path');
@@ -23,6 +24,7 @@ const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 const exists = (file) => fs.existsSync(path.join(root, file));
 const errors = [];
 const warnings = [];
+const atlasOwn = !pluginDir;
 
 // --- Manifest and versions -------------------------------------------------
 const manifest = JSON.parse(read('manifest.json'));
@@ -100,9 +102,11 @@ if (!exists('dist/main.js')) {
   };
   for (const [label, pattern] of Object.entries(blocking)) if (pattern.test(bundle)) errors.push(`dist/main.js contains ${label}`);
   for (const [label, pattern] of Object.entries(scorecard)) if (pattern.test(bundle)) warnings.push(`dist/main.js contains ${label}`);
-  for (const problem of scriptFontProblems(bundle)) errors.push(`dist/main.js ${problem}`);
-  // Obsidian's mobile apps have no Node: the bundle names only Obsidian's modules and loads without Node's globals.
-  for (const problem of [...hostModuleProblems(bundle), ...loadProblems(bundle)]) errors.push(`dist/main.js ${problem}`);
+  if (atlasOwn) {
+    for (const problem of scriptFontProblems(bundle)) errors.push(`dist/main.js ${problem}`);
+    // Obsidian's mobile apps have no Node: the bundle names only Obsidian's modules and loads without Node's globals.
+    for (const problem of [...hostModuleProblems(bundle), ...loadProblems(bundle)]) errors.push(`dist/main.js ${problem}`);
+  }
   const hosts = [...new Set((bundle.match(/https?:\/\/[a-z0-9.-]+\.[a-z]{2,}/gi) || []))]
     .filter((host) => !/w3\.org|reactjs\.org|react\.dev|github\.com|mozilla\.org|pixijs\.(com|download|io)|radix-ui\.com|lucide\.dev|fb\.me|feross\.org|howlerjs\.com|goldfirestudios\.com|motion\.dev|example\.com|bit\.ly|stuartk\.com|stuk\.github\.io/.test(host));
   if (hosts.length) warnings.push(`dist/main.js references hosts that must be disclosed in README: ${hosts.join(', ')}`);
@@ -114,19 +118,19 @@ if (exists('dist/styles.css')) {
   if (important) warnings.push(`styles.css uses !important ${important} times`);
   if (has) warnings.push(`styles.css uses :has() ${has} times`);
   // styles.css is the only copy of the fonts users get, so it must carry their notice and hold only the fonts the list names.
-  for (const problem of [...fontNoticeProblems(css), ...fontFaceCountProblems(css)]) errors.push(`styles.css: ${problem}`);
+  if (atlasOwn) for (const problem of [...fontNoticeProblems(css), ...fontFaceCountProblems(css)]) errors.push(`styles.css: ${problem}`);
   // main.scss wraps every file in .atlas-vtt-plugin, so a nested `[x] > &` compiles to `[x]>.atlas-vtt-plugin .y`, which never matches.
   const wrapped = [...new Set((css.match(/[^{},]*>\.atlas-vtt-plugin [^{,]*/g) ?? []).map((selector) => selector.split("\n").pop()?.trim() ?? selector))];
   if (wrapped.length) errors.push(`styles.css has selectors that put .atlas-vtt-plugin behind a child combinator, which never match (write the parent out instead of \`> &\`): ${wrapped.join(' | ')}`);
   // One such rule makes Chromium restyle the whole of Obsidian for every element that comes or goes.
-  for (const problem of rootHasProblems(css)) errors.push(`styles.css ${problem}`);
+  if (atlasOwn) for (const problem of rootHasProblems(css)) errors.push(`styles.css ${problem}`);
 } else {
   errors.push('dist/styles.css is missing');
 }
 
 // --- Bundle size ---------------------------------------------------------------
 const budgetFile = 'scripts/bundle-budget.json';
-for (const [file, budget] of Object.entries(JSON.parse(read(budgetFile)))) {
+for (const [file, budget] of Object.entries(atlasOwn ? JSON.parse(read(budgetFile)) : {})) {
   const size = exists(file) ? fs.statSync(path.join(root, file)).size : 0;
   if (size > budget) errors.push(`${file} is ${size} bytes, budget ${budget} (${budgetFile}). Find what grew before raising the budget.`);
 }
