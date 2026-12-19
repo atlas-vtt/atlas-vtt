@@ -32,7 +32,8 @@ const leafLeft = (): number => Math.min(...[...document.querySelectorAll('.asi-p
 
 /**
  * Reads the screen until the open is over: the pixels of paper drawn in the left page's place where neither the cover
- * nor the leaf is, while the leaf has not come over the spine; and whether a leaf turned.
+ * nor the leaf is, in every frame from the one its page is laid out in until the leaf comes over the spine; and
+ * whether a leaf turned.
  */
 async function watchLeft(): Promise<{ paper: number[]; turned: boolean }> {
   const paper: number[] = [];
@@ -41,9 +42,9 @@ async function watchLeft(): Promise<{ paper: number[]; turned: boolean }> {
     const left = slot('left');
     turned ||= document.querySelector('.asi-page-turn__leaf') !== null;
     const over = covered();
-    // The cover settling a few pixels off the right page, where the two pages meet, is not over the left one.
-    if (!left || (over && over.x < left.x + left.width - 8)) {
-      if (turned) break;
+    // Once the leaf turning open comes over the spine, the left page is its to show.
+    if (turned && left && over && over.x < left.x + left.width - 8) break;
+    if (!left) {
       await wait(10);
       continue;
     }
