@@ -14,7 +14,15 @@ const FADE_OUT: Transition = { duration: 0.15, ease: EASE_OUT_CONTROL_POINTS };
 const INSTANT: Transition = { duration: 0 };
 
 const ENTER_SCALE = 0.96;
+/**
+ * Cells stand on one layer (`.atlas-asset-grid-cell`), a leaving one below it. An entering card stands above it until
+ * it has settled, as the cards that glide out of its cell have by then, so none is drawn over the card coming in.
+ */
+const RESTING_LAYER = 1;
+const ENTERING_LAYER = 2;
 const STAGGER_SECONDS = 0.03;
+/** Where cards glide aside for the ones entering, these wait until the cells they enter are nearly clear. */
+const ROOM_SECONDS = 0.22;
 const MAX_STAGGER_STEPS = 5;
 
 /** Full transform strings, so Motion can run the animation on the compositor. */
@@ -23,12 +31,12 @@ export function cellTransform(x: number, y: number, scale = 1): string {
 }
 
 export function hiddenCell(x: number, y: number, still = false): TargetAndTransition {
-  return { opacity: 0, transform: cellTransform(x, y, still ? 1 : ENTER_SCALE) };
+  return { opacity: 0, transform: cellTransform(x, y, still ? 1 : ENTER_SCALE), zIndex: ENTERING_LAYER };
 }
 
 /** A card at rest in its cell. A card that came back while it was leaving takes the pointer again. */
 export function shownCell(x: number, y: number): TargetAndTransition {
-  return { opacity: 1, transform: cellTransform(x, y), pointerEvents: 'auto' };
+  return { opacity: 1, transform: cellTransform(x, y), pointerEvents: 'auto', transitionEnd: { zIndex: RESTING_LAYER } };
 }
 
 /** Fades a card out where it stands, below the cards moving over it, and lets clicks pass through. */
@@ -56,11 +64,13 @@ export function cellVariants(x: number, y: number, still = false): Variants {
 
 /**
  * Entering cards cascade from the top-left of the viewport along the diagonals,
- * so a whole screen of results settles within about a quarter second.
+ * so a whole screen of results settles within about a quarter second. Where
+ * cards that stay glide aside for them (`makingRoom`), they come in once the
+ * room is made, rather than fading in over a card still leaving their cell.
  */
-export function enterTransition(diagonal: number, still = false): Transition {
+export function enterTransition(diagonal: number, still = false, makingRoom = false): Transition {
   if (still) return { default: INSTANT, opacity: FADE_IN };
-  const delay = Math.min(Math.max(diagonal, 0), MAX_STAGGER_STEPS) * STAGGER_SECONDS;
+  const delay = Math.min(Math.max(diagonal, 0), MAX_STAGGER_STEPS) * STAGGER_SECONDS + (makingRoom ? ROOM_SECONDS : 0);
   return { default: { ...MOVE, delay }, opacity: { ...FADE_IN, delay } };
 }
 

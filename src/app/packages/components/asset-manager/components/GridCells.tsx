@@ -1,4 +1,4 @@
-import React, { memo } from 'react';
+import React, { memo, useEffect, useRef } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import type { AnyAsset } from '../types';
 import { cellVariants, enterTransition, hiddenCell, moveTransition, shownCell } from './gridMotion';
@@ -51,6 +51,16 @@ interface GridCellsProps {
 export const GridCells = memo(function GridCells({
   placed, renderCard, tabbableId, setSize, columns, cardWidth, pitchX, listChanged, shownIds, firstVisibleRow, still,
 }: GridCellsProps): React.JSX.Element {
+  // Where each cell stood as last drawn: a card that stays and moves makes room for those that enter.
+  const drawnAt = useRef(new Map<string, string>());
+  const placeOf = ({ column, y }: PlacedAsset): string => `${column * pitchX},${y}`;
+  const makingRoom = listChanged && placed.some((cell) => {
+    const was = drawnAt.current.get(cellKeyOf(cell.asset));
+    return was !== undefined && was !== placeOf(cell);
+  });
+  useEffect(() => {
+    drawnAt.current = new Map(placed.map((cell) => [cellKeyOf(cell.asset), placeOf(cell)]));
+  });
   return (
     // Without `presenceAffectsLayout` a render tells only the cards that leave, not the subtree of every card.
     <AnimatePresence custom={listChanged} presenceAffectsLayout={false}>
@@ -68,7 +78,7 @@ export const GridCells = memo(function GridCells({
             animate={shownCell(x, y)}
             variants={cellVariants(x, y, still)}
             exit="exit"
-            transition={entering ? enterTransition(row - firstVisibleRow + column, still) : moveTransition(listChanged, still)}
+            transition={entering ? enterTransition(row - firstVisibleRow + column, still, makingRoom) : moveTransition(listChanged, still)}
           >
             {renderCard(asset, slot)}
           </motion.div>
