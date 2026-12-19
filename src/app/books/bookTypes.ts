@@ -21,6 +21,8 @@ export interface BookAsset {
   /** A vault or adapter path of the cover picture; null until the provider has drawn one. */
   readonly coverPath: string | null;
   readonly pdfPath: string | null;
+  /** The cover's width over its height, as the provider gave it; null until it does. */
+  readonly aspect: number | null;
   /** The id of the plugin that provides the book. */
   readonly provider: string;
 }
@@ -40,6 +42,8 @@ export interface BookInput {
   readonly pdfPath: string | null;
   /** When the provider says the book was last worked on; null where it says nothing, and Atlas's own change stamps it. */
   readonly workedAt: number | null;
+  /** The cover's width over its height; left out, the book keeps the one it has. */
+  readonly aspect?: number | null | undefined;
 }
 
 /** A collection as books are placed in it: by id, and by uid across a rename. */

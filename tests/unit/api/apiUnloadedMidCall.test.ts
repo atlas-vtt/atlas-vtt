@@ -24,7 +24,7 @@ function png(): ArrayBuffer {
 
 const stored: BookAsset = {
   id: 'a1', type: 'book', name: 'Guide', customName: null, collection: 'Gone', collectionUid: null, tags: [],
-  createdAt: 1, modifiedAt: 2, coverPath: null, pdfPath: 'Books/Guide.pdf', provider: 'reader',
+  createdAt: 1, modifiedAt: 2, coverPath: null, pdfPath: 'Books/Guide.pdf', aspect: null, provider: 'reader',
 };
 
 function provider(): BookProvider & Record<'collectionChanged', ReturnType<typeof vi.fn>> {

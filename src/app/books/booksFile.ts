@@ -48,6 +48,7 @@ function bookOf(value: unknown): BookAsset | null {
     modifiedAt: isFiniteNumber(modifiedAt) ? modifiedAt : createdAt,
     coverPath: stringOrNull(value.coverPath),
     pdfPath: stringOrNull(value.pdfPath),
+    aspect: isFiniteNumber(value.aspect) && value.aspect > 0 ? value.aspect : null,
     provider,
   };
 }

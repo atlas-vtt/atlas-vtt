@@ -34,6 +34,19 @@ export function measureCard(cell: HTMLElement): CardLayout | null {
   };
 }
 
+/**
+ * A cell's height once at rest. A book's cover may still be growing into its shape (`_book-cards.scss`), its cell
+ * with it: its height at rest is its frame around the cover, read now, and a cover as tall as the shelf.
+ */
+export function restingCellHeight(cell: HTMLElement, shelf: number | null): number {
+  const art = cell.querySelector<HTMLElement>('.atlas-asset-card-thumb');
+  const card = art?.parentElement;
+  if (shelf === null || !art || !card) return cell.offsetHeight;
+  // Used sizes, unrounded and untouched by the cell's transform.
+  const size = (element: Element, side: 'height' | 'width' | 'marginTop'): number => parseFloat(getComputedStyle(element)[side]) || 0;
+  return size(cell, 'height') - size(art, 'height') - size(card, 'marginTop') + shelf * size(art, 'width');
+}
+
 export function sameCardLayout(a: CardLayout | null, b: CardLayout | null): boolean {
   if (!a || !b) return a === b;
   const sameName = !a.name || !b.name ? a.name === b.name

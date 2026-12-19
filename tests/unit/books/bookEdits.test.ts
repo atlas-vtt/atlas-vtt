@@ -12,7 +12,7 @@ const context: PlacementContext = {
 
 const book = (fields: Partial<BookAsset> = {}): BookAsset => ({
   id: 'a1', type: 'book', name: 'Field Guide', customName: null, collection: 'Monsters', collectionUid: 'u-monsters', tags: [],
-  createdAt: 1, modifiedAt: 1, coverPath: null, pdfPath: 'Books/Field Guide.pdf', provider: 'reader', ...fields,
+  createdAt: 1, modifiedAt: 1, coverPath: null, pdfPath: 'Books/Field Guide.pdf', aspect: null, provider: 'reader', ...fields,
 });
 
 const books = (...list: BookAsset[]): BookMap => new Map(list.map((each) => [each.id, each]));

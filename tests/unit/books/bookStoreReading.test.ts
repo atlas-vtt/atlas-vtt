@@ -7,7 +7,7 @@ import { createInMemoryApp, interceptWrites } from '../../mocks/inMemoryVault';
 
 const book = (fields: Partial<BookAsset> = {}): BookAsset => ({
   id: 'a1', type: 'book', name: 'Field Guide', customName: 'My Guide', collection: 'Default', collectionUid: 'u-default', tags: ['Bestiary'],
-  createdAt: 1, modifiedAt: 2, coverPath: null, pdfPath: 'Books/Field Guide.pdf', provider: 'reader', ...fields,
+  createdAt: 1, modifiedAt: 2, coverPath: null, pdfPath: 'Books/Field Guide.pdf', aspect: null, provider: 'reader', ...fields,
 });
 const added = book({ id: 'b2', customName: null, tags: [] });
 const STORED = serializeBooks([book()]);

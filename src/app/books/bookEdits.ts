@@ -18,6 +18,7 @@ export function upsertBook(books: BookMap, input: BookInput, provider: string, c
     collectionUid: place.uid,
     coverPath: input.coverPath,
     pdfPath: input.pdfPath,
+    aspect: input.aspect === undefined ? existing?.aspect ?? null : input.aspect,
     provider,
   };
   const workedAt = input.workedAt === null ? null : Math.max(existing?.modifiedAt ?? 0, input.workedAt);
