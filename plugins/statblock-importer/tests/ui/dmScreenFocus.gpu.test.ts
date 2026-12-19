@@ -1,10 +1,11 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { commands, page, userEvent } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { act } from 'react';
 import '../../styles/importer.scss';
 import { t } from '../../src/i18n';
 import { loadMupdf, provideWasmModule } from '../../src/source/mupdfLoader';
 import { screenStage, type ScreenStage } from '../support/screenStage';
+import { compiledMupdf } from '../support/mupdfWasm';
 
 /**
  * The book in Atlas's DM screen keeps the keys after its search closes, with real keys in Chromium: a press on a page,
@@ -16,8 +17,7 @@ let stage: ScreenStage | null = null;
 
 beforeAll(async () => {
   await page.viewport(1280, 800);
-  const wasm = Uint8Array.from(atob(await commands.readFile('node_modules/mupdf/dist/mupdf-wasm.wasm', 'base64')), (char) => char.charCodeAt(0));
-  const compiled = await WebAssembly.compile(wasm);
+  const compiled = await compiledMupdf();
   provideWasmModule(() => Promise.resolve(compiled));
   await Promise.all([import('mupdf'), loadMupdf()]);
 }, 120_000);

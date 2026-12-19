@@ -10,6 +10,7 @@ import { PanelProvider } from '../../src/ui/panel/PanelContext';
 import { ScanKeys } from '../../src/ui/read/scanKeys';
 import { panelOf } from '../support/panelStandIn';
 import { screenStage, type ScreenStage } from '../support/screenStage';
+import { compiledMupdf } from '../support/mupdfWasm';
 
 /**
  * A book in Atlas's DM screen with the plugin's PDF worker and MuPDF: one page in a narrow box and two in a wide one,
@@ -24,8 +25,7 @@ beforeAll(async () => {
   document.body.style.cssText = 'margin: 0; background: rgb(47 93 58)';
   // MuPDF is ready before the first book opens, as the plugin's spare worker has it ready; its wasm is handed to it as the
   // plugin hands it to its workers.
-  const wasm = Uint8Array.from(atob(await commands.readFile('node_modules/mupdf/dist/mupdf-wasm.wasm', 'base64')), (char) => char.charCodeAt(0));
-  const compiled = await WebAssembly.compile(wasm);
+  const compiled = await compiledMupdf();
   provideWasmModule(() => Promise.resolve(compiled));
   // The worker's bundle evaluates MuPDF as it starts; here it is evaluated now.
   await Promise.all([import('mupdf'), loadMupdf()]);

@@ -1,11 +1,12 @@
 import { afterEach, beforeAll, describe, it } from 'vitest';
-import { commands, page } from 'vitest/browser';
+import { page } from 'vitest/browser';
 import { act } from 'react';
 import '../../styles/importer.scss';
 import { t } from '../../src/i18n';
 import { loadMupdf, provideWasmModule } from '../../src/source/mupdfLoader';
 import { screenStage, type ScreenStage } from '../support/screenStage';
 import type { Theme } from '../support/toolBook';
+import { compiledMupdf } from '../support/mupdfWasm';
 
 /**
  * A book in a stand-in of Atlas's DM screen pane, narrow and wide, its side panel shut and open, and a highlight's
@@ -17,8 +18,7 @@ let stage: ScreenStage | null = null;
 beforeAll(async () => {
   await page.viewport(1000, 760);
   document.body.style.cssText = 'margin: 0; background: rgb(47 93 58)';
-  const wasm = Uint8Array.from(atob(await commands.readFile('node_modules/mupdf/dist/mupdf-wasm.wasm', 'base64')), (char) => char.charCodeAt(0));
-  const compiled = await WebAssembly.compile(wasm);
+  const compiled = await compiledMupdf();
   provideWasmModule(() => Promise.resolve(compiled));
   await Promise.all([import('mupdf'), loadMupdf()]);
 }, 120_000);
