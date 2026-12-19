@@ -1,3 +1,3 @@
 ## Improved
 
-- Sort tags in the Asset Manager and Armarium alphabetically.
+- Tags are listed alphabetically in the asset manager's sidebar and under Manage tags and collections.

@@ -1,10 +1,10 @@
 {
-  "version": "0.24.0-beta.0",
+  "version": "0.23.1-beta.0",
   "releases": [
     {
-      "version": "0.24.0-beta.0",
-      "title": "Coming in 0.24.0",
-      "markdown": "## Improved\n\n- Sort tags in the Asset Manager and Armarium alphabetically."
+      "version": "0.23.1-beta.0",
+      "title": "Coming in 0.23.1",
+      "markdown": "## Improved\n\n- Tags are listed alphabetically in the asset manager's sidebar and under Manage tags and collections."
     },
     {
       "version": "0.23.0",

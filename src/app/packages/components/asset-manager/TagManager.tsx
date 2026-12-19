@@ -62,7 +62,8 @@ const TagManager: React.FC<TagManagerProps> = ({
   const deleteItem = (id: string): Promise<void> => tagGroup ? onDeleteTag(tagGroup, id) : onDeleteCollection(id);
   const existsMessage = tagGroup ? t('am.manage.tagExists') : t('am.manage.collectionExists');
 
-  const filteredItems = items.filter((item) => item.name.toLowerCase().includes(searchValue.toLowerCase()));
+  const matchingItems = items.filter((item) => item.name.toLowerCase().includes(searchValue.toLowerCase()));
+  const filteredItems = tagGroup ? matchingItems.toSorted((a, b) => a.name.localeCompare(b.name)) : matchingItems;
   const selection = useItemSelection(filteredItems.map((item) => item.id));
   const { selectedIds } = selection;
 
@@ -250,7 +251,7 @@ const TagManager: React.FC<TagManagerProps> = ({
                   </div>
                 )}
 
-                {filteredItems.toSorted((a, b) => a.name.localeCompare(b.name)).map((item) => (
+                {filteredItems.map((item) => (
                   <ManagedItemRow
                     key={item.id}
                     item={item}
