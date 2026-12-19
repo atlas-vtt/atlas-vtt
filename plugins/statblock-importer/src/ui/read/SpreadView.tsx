@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { viewOf, viewPages, viewSlots } from '../../read/spreads';
 import type { PageBitmap } from '../../worker/protocol';
 import { useBookSession, usePageCount } from '../panel/PanelContext';
@@ -8,6 +8,7 @@ import { pageRenderScale } from './spreadZoom';
 import { usePageTurn } from './usePageTurn';
 import { usePreload, useSettled } from './useScanRender';
 import { useSpreadZoom } from './useSpreadZoom';
+import { useWheelTurns } from './useWheelTurns';
 
 /** A change of the room by fewer pixels keeps the pages as they are until the room has settled. */
 const ROOM_STEP = 8;
@@ -207,6 +208,7 @@ export function SpreadView({
   }, []);
 
   const pan = useSpreadZoom(area, layer, base, room, viewer.zoom, dispatch, warmZoom);
+  useWheelTurns(area, useCallback((step: number) => dispatch({ type: 'step', step, pageCount }), [dispatch, pageCount]));
   const travel = useRef<{ view: number; at: number; direction: 1 | -1; fast: boolean }>({ view, at: Number.NEGATIVE_INFINITY, direction: 1, fast: false });
   if (travel.current.view !== view) {
     const now = performance.now();
