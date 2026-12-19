@@ -28,11 +28,11 @@ function noise(seed: number): number {
 }
 
 /** A book's page as a picture: a running head, a heading, two columns of text lines, a box and the page's number, unlike every other page. */
-async function bookPage(page: number): Promise<PageBitmap> {
+async function bookPage(page: number, paper: string): Promise<PageBitmap> {
   const canvas = new OffscreenCanvas(PICTURE.width, PICTURE.height);
   const context = canvas.getContext('2d');
   if (!context) throw new Error('no canvas');
-  context.fillStyle = PAPER;
+  context.fillStyle = paper;
   context.fillRect(0, 0, PICTURE.width, PICTURE.height);
   context.fillStyle = INK;
   context.font = 'italic 26px Georgia, serif';
@@ -89,8 +89,9 @@ export interface MountedSpread {
 }
 
 /** The pictures of a book's first `count` pages. */
-export function bookPages(count: number): Promise<PageBitmap[]> {
-  return Promise.all(Array.from({ length: count }, (_, page) => bookPage(page)));
+/** `count` pages of a book on `paper`, warm by default, as most books' are. */
+export function bookPages(count: number, paper = PAPER): Promise<PageBitmap[]> {
+  return Promise.all(Array.from({ length: count }, (_, page) => bookPage(page, paper)));
 }
 
 export interface SpreadOptions {
