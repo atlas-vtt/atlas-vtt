@@ -2,6 +2,11 @@
   "version": "0.23.1-beta.0",
   "releases": [
     {
+      "version": "0.23.1-beta.0",
+      "title": "Coming in 0.23.1",
+      "markdown": "## Improved\n\n- Tags are listed alphabetically in the asset manager's sidebar and under Manage tags and collections."
+    },
+    {
       "version": "0.23.0",
       "date": "2026-12-10",
       "title": "Founder Edition",
