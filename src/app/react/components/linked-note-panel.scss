@@ -189,14 +189,7 @@
   &.atlas-focused {
     background: var(--background-modifier-hover);
 
-    .atlas-linked-note-item-cover {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  border-radius: inherit;
-}
-
-.atlas-linked-note-item-icon {
+    .atlas-linked-note-item-icon {
       color: var(--text-normal);
     }
   }
@@ -211,6 +204,14 @@
     background: var(--background-modifier-active-hover);
     transform: scale(0.98);
   }
+}
+
+// A book's cover in the row's square.
+.atlas-linked-note-item-cover {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
 }
 
 .atlas-linked-note-item-icon {
