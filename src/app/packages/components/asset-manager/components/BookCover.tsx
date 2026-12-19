@@ -1,6 +1,7 @@
 import React from 'react';
 import type { BookAsset } from '../types';
 import { ProgressBar } from '../../primitives/ProgressBar';
+import { Skeleton } from '../../primitives/Skeleton';
 import { heightShare } from '../utils/coverFormats';
 import { t } from '../../../../i18n';
 
@@ -34,14 +35,26 @@ export function bookStatusLine(book: BookAsset): string {
 }
 
 /**
- * A book card's place in its cell (`_book-cards.scss`): its cover's shape, and how far it stands below the cell's top
- * so it stands at the foot of a cell as tall as the collection's tallest cover, as a share of the cover's width.
+ * A book's place in its grid cell (`_book-cards.scss`): its cover's height as a share of its width, and how far it
+ * stands below the cell's top so it stands at the foot of a cell as tall as the collection's tallest cover. Set on the
+ * cell, not the card: a book's card takes the cell of the add that brought it, and a shape still growing there goes on
+ * growing under the new card.
  */
-export function bookCardStyle(book: BookAsset): React.CSSProperties {
+export function bookCellStyle(book: BookAsset): Record<'--atlas-cover-share' | '--atlas-cover-drop', number> {
   return {
-    '--atlas-cover-ratio': `${book.cover.width} / ${book.cover.height}`,
+    '--atlas-cover-share': heightShare(book.cover),
     '--atlas-cover-drop': Math.max(0, book.shelf - heightShare(book.cover)),
-  } as React.CSSProperties;
+  };
+}
+
+/** A cover not there yet: the pending look of art being made, with the book's name over it. */
+export function CoverSkeleton({ name }: { name: string }): React.JSX.Element {
+  return (
+    <>
+      <Skeleton className="atlas-asset-card-art-skeleton" live />
+      <BookPlaceholder name={name} />
+    </>
+  );
 }
 
 /** A cover not drawn yet: the book's name stands in its place, so the book is still told apart from the others. */

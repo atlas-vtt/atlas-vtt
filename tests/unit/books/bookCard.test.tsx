@@ -61,12 +61,6 @@ describe('a book\'s card', () => {
     cleanup();
     expect(renderCard(book()).querySelector('[role="progressbar"]')).toBeNull();
   });
-
-  it('takes its cover\'s shape, and stands as far down as its cover is shorter than the tallest', () => {
-    const card = renderCard(book({ cover: { width: 6, height: 9 }, shelf: 1.75 }));
-    expect(card.style.getPropertyValue('--atlas-cover-ratio')).toBe('6 / 9');
-    expect(Number(card.style.getPropertyValue('--atlas-cover-drop'))).toBeCloseTo(0.25);
-  });
 });
 
 describe('renaming a book', () => {

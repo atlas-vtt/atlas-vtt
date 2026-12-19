@@ -4,7 +4,7 @@ import { useReducedMotion } from 'framer-motion';
 import type { AnyAsset, SelectionEvent } from '../types';
 import { cardMinWidth, useGridMetrics } from './useGridMetrics';
 import { CELL_CLASS, GridCells, cellKeyOf, type CardSlot, type PlacedAsset } from './GridCells';
-import { cardMask, measureCard, sameCardLayout, unmountedRegions, type CardLayout } from './gridSkeleton';
+import { cardMask, measureCard, restingCellHeight, sameCardLayout, unmountedRegions, type CardLayout } from './gridSkeleton';
 import { useGridKeyboard } from '../hooks/useGridKeyboard';
 import type { GridReveal } from '../hooks/useRevealMoved';
 
@@ -84,7 +84,10 @@ export function VirtualAssetGrid({
   const still = useReducedMotion() === true;
   const assetType = assets[0]?.type;
   const { columns, gap, cardWidth } = useGridMetrics(containerRef, cardMinWidth(assetType));
-  const [extraHeight, setExtraHeight] = useState(() => (assetType && cardExtraHeights.get(assetType)) ?? CARD_EXTRA_HEIGHT);
+  const shelf = assets[0]?.type === 'books' ? assets[0].shelf : null;
+  // The height below the artwork, and the book shelf it was measured for.
+  const [extra, setExtra] = useState(() => ({ height: (assetType && cardExtraHeights.get(assetType)) ?? CARD_EXTRA_HEIGHT, shelf }));
+  const extraHeight = extra.height;
   const [cardLayout, setCardLayout] = useState<CardLayout | null>(() => (assetType && cardLayouts.get(assetType)) ?? null);
   const stage = useMountStage();
   const cardsMounted = stage !== 'frame';
@@ -121,7 +124,9 @@ export function VirtualAssetGrid({
   const listKey = useMemo(() => assets.map((asset) => asset.id).join('\n'), [assets]);
   const settledListKey = useRef<string | null>(appear ? null : listKey);
   const shownIds = useRef<ReadonlySet<string>>(new Set());
-  const listChanged = settledListKey.current !== listKey;
+  // A book grid's rows take a new height as its tallest cover changes; they glide there while the covers grow.
+  const shownShelf = useRef(extra.shelf);
+  const listChanged = settledListKey.current !== listKey || shownShelf.current !== extra.shelf;
   const firstVisibleRow = rowPitch > 0 ? Math.floor(((virtualizer.scrollOffset ?? 0) - scrollMargin) / rowPitch) : 0;
 
   const visibleAssets = useMemo((): PlacedAsset[] => {
@@ -134,6 +139,7 @@ export function VirtualAssetGrid({
   }, [cardsMounted, firstRow, lastRow, assets, columns, rowPitch]);
 
   useEffect(() => {
+    shownShelf.current = extra.shelf;
     shownIds.current = new Set(visibleAssets.map(({ asset }) => cellKeyOf(asset)));
     // A list is settled once it has been on screen; the first render has no scroll element yet.
     if (visibleAssets.length > 0 || assets.length === 0) settledListKey.current = listKey;
@@ -142,13 +148,12 @@ export function VirtualAssetGrid({
   // Cards of one type share a height; measure it once one is on screen. Book cells are as tall as the collection's
   // tallest cover, which changes as covers are read.
   const hasCards = visibleAssets.length > 0;
-  const shelf = assets[0]?.type === 'books' ? assets[0].shelf : null;
   useLayoutEffect(() => {
     const card = containerRef.current?.querySelector<HTMLElement>(`.${CELL_CLASS}`);
     if (!card?.offsetHeight || !assetType) return;
-    const measured = card.offsetHeight - cardWidth;
+    const measured = restingCellHeight(card, shelf) - cardWidth;
     cardExtraHeights.set(assetType, measured);
-    setExtraHeight(measured);
+    setExtra((previous) => (previous.height === measured && previous.shelf === shelf ? previous : { height: measured, shelf }));
     const layout = measureCard(card);
     if (layout) cardLayouts.set(assetType, layout);
     setCardLayout((previous) => (sameCardLayout(previous, layout) ? previous : layout));

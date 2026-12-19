@@ -3,7 +3,7 @@ import type { BookProvider, BookStatus, PendingBook } from '../../../../api/apiT
 import { bookProvider } from '../../../../books/bookProvider';
 import { bookName, type BookAsset as StoredBook } from '../../../../books/bookTypes';
 import type { AnyAsset, BookAsset } from '../types';
-import { DEFAULT_COVER, heightShare, type CoverShape } from './coverFormats';
+import { DEFAULT_COVER, coverShape, heightShare, type CoverShape } from './coverFormats';
 
 /**
  * Addresses of covers outside the vault's file list (a provider's plugin folder), one per path while their provider is
@@ -58,6 +58,21 @@ export function bookCard(app: App, book: StoredBook, status: BookStatus | null, 
     cover: place.cover,
     shelf: place.shelf,
   };
+}
+
+/** The shape a cover of `aspect` (its width over its height) is shown in; null where it is not given. */
+export function aspectShape(aspect: number | null | undefined): CoverShape | null {
+  return aspect ? coverShape(aspect, 1) : null;
+}
+
+/**
+ * Whether `book` is taken for the book of an add that has not named it yet. A provider may hand a book in a moment
+ * before its add names it, and the book would stand beside its own add meanwhile: a book of an add's collection handed
+ * in since Atlas first saw that add under way waits until the add names its book or ends. `unnamedSince` holds, per add
+ * key, when Atlas first saw it under way without a book.
+ */
+export function awaitsItsAdd(book: Pick<StoredBook, 'collection' | 'createdAt'>, adds: readonly PendingBook[], unnamedSince: ReadonlyMap<string, number>): boolean {
+  return adds.some((add) => !add.bookId && add.collectionId === book.collection && book.createdAt > (unnamedSince.get(add.key) ?? Infinity));
 }
 
 const ADDING = 'adding:';

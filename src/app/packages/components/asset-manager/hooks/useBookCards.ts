@@ -7,7 +7,7 @@ import type { BookAsset } from '../../../../books/bookTypes';
 import { followCollections } from '../../../../books/libraryBooks';
 import { runInBackground } from '../../../../utils/backgroundTask';
 import type { AnyAsset, CollectionOption } from '../types';
-import { addingCard, addingCardId, bookCard, coverUrl } from '../utils/bookCards';
+import { addingCard, addingCardId, aspectShape, awaitsItsAdd, bookCard, coverUrl } from '../utils/bookCards';
 import { DEFAULT_COVER, heightShare } from '../utils/coverFormats';
 import { coverShapes, useCoverShapes } from './useCoverShapes';
 import { reconcileAssets } from '../utils/assetReconcile';
@@ -44,7 +44,8 @@ const noBooks = (): readonly BookAsset[] => NO_BOOKS;
  * The books of `collection` as asset cards: followed in the library's store and redrawn when their provider says
  * their statuses changed or a cover's shape was read, each card kept as the same object while it shows the same.
  * The books the provider is adding to the collection come first, each until the provider lists it no more; the book
- * an add names is not shown meanwhile, and then keeps the add's cell, so its cover fades in where the add stood.
+ * an add names is not shown meanwhile (nor one handed in before its add names it, `awaitsItsAdd`), and then keeps the
+ * add's cell, so its cover fades in where the add stood.
  * The books file is read whenever the Books tab is shown (`tabShown`) and on `retry`, so a reading that failed in passing
  * is made again there; one that keeps failing is made once more each time.
  * When the collections change (renamed, deleted), every book is placed in its collection again and its provider told.
@@ -81,33 +82,42 @@ export function useBookCards(app: App, collection: string, collections: readonly
   const pending = useMemo(() => provider?.pending?.() ?? NO_PENDING, [provider, changes]);
   // Kept while the manager is mounted: a book keeps the cell of the add that brought it after the add is no longer listed.
   const addCells = useRef(new Map<string, string>());
+  const unnamedSince = useRef(new Map<string, number>());
   const shown = useMemo(() => {
     if (!provider) return NO_BOOKS;
     const adding = new Set<string>();
+    const unnamed = unnamedSince.current;
+    for (const key of unnamed.keys()) if (!pending.some((add) => add.key === key && !add.bookId)) unnamed.delete(key);
     for (const add of pending) {
-      if (!add.bookId) continue;
+      if (!add.bookId) {
+        if (add.progress !== null && !unnamed.has(add.key)) unnamed.set(add.key, Date.now());
+        continue;
+      }
       adding.add(add.bookId);
       addCells.current.set(add.bookId, addingCardId(add.key));
     }
-    return books.filter((book) => book.collection === collection && book.provider === provider.id && !adding.has(book.id));
+    return books.filter((book) => book.collection === collection && book.provider === provider.id && !adding.has(book.id) && !awaitsItsAdd(book, pending, unnamed));
   }, [books, collection, provider, pending]);
   const urls = useMemo(() => shown.map((book) => coverUrl(app, book)), [app, shown]);
-  const shapesRead = useCoverShapes(urls);
+  // A cover whose shape its provider gave stands in it from the first frame; the others take theirs from their picture.
+  const unshaped = useMemo(() => urls.filter((_, index) => shown[index]?.aspect === null), [urls, shown]);
+  const shapesRead = useCoverShapes(unshaped);
 
   const cards = useMemo((): AnyAsset[] => {
-    const covers = urls.map((url) => coverShapes.get(url) ?? DEFAULT_COVER);
+    const covers = shown.map((book, index) => aspectShape(book.aspect) ?? coverShapes.get(urls[index] ?? '') ?? DEFAULT_COVER);
     const adds = pending.filter((add) => add.collectionId === collection);
-    // An add has no cover yet, and stands in the shape every cover has until its picture is read.
-    const shelf = [...covers, ...(adds.length > 0 ? [DEFAULT_COVER] : [])].reduce((tallest, cover) => Math.max(tallest, heightShare(cover)), 0);
+    // An add stands in the shape its provider gives, or its book has, else in the shape every cover has until its picture is read.
+    const addCovers = adds.map((add) => aspectShape(add.aspect) ?? aspectShape(books.find((book) => book.id === add.bookId)?.aspect) ?? DEFAULT_COVER);
+    const shelf = [...covers, ...addCovers].reduce((tallest, cover) => Math.max(tallest, heightShare(cover)), 0);
     const next = shown.map((book, index): AnyAsset => {
       const card = bookCard(app, book, provider ? provider.status(book.id) : null, { cover: covers[index] ?? DEFAULT_COVER, shelf });
       const cellKey = addCells.current.get(book.id);
       return cellKey ? { ...card, cellKey } : card;
     });
-    next.unshift(...adds.map((add, index) => addingCard(add, index, adds.length, { cover: DEFAULT_COVER, shelf })));
+    next.unshift(...adds.map((add, index) => addingCard(add, index, adds.length, { cover: addCovers[index] ?? DEFAULT_COVER, shelf })));
     previous.current = reconcileAssets(previous.current, next);
     return previous.current;
-  }, [app, shown, urls, provider, changes, shapesRead, pending, collection]);
+  }, [app, books, shown, urls, provider, changes, shapesRead, pending, collection]);
 
   const loaded = store?.isLoaded() ?? false;
   return { cards, loaded, failed: store !== null && !loaded && failed, retry: readAgain };

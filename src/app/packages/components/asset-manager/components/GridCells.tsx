@@ -2,6 +2,7 @@ import React, { memo, useEffect, useRef } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import type { AnyAsset } from '../types';
 import { cellVariants, enterTransition, hiddenCell, moveTransition, shownCell } from './gridMotion';
+import { bookCellStyle } from './BookCover';
 
 export const CELL_CLASS = 'atlas-asset-grid-cell';
 
@@ -73,7 +74,7 @@ export const GridCells = memo(function GridCells({
           <motion.div
             key={cell}
             className={CELL_CLASS}
-            style={{ width: cardWidth }}
+            style={asset.type === 'books' ? { width: cardWidth, ...bookCellStyle(asset) } : { width: cardWidth }}
             initial={entering ? hiddenCell(x, y, still) : false}
             animate={shownCell(x, y)}
             variants={cellVariants(x, y, still)}

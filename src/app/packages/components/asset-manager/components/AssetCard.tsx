@@ -18,7 +18,7 @@ import { anchorAtElement, anchorAtPointer, anchorUnder } from '../utils/menuAnch
 import { cardActionHint } from '../utils/cardMainAction';
 import { CardMoreButton } from './CardMoreButton';
 import { SceneMarkers, sceneCardName, useSceneMarks } from './SceneMarkers';
-import { BookMarks, BookPlaceholder, bookCardStyle, bookStatusLine } from './BookCover';
+import { BookMarks, BookPlaceholder, CoverSkeleton, bookStatusLine } from './BookCover';
 import { isCut } from '../../../../react/components/dm-screen/sound/CutTooltip';
 import { t } from '../../../../i18n';
 import { useCoarsePointer } from '../../../../platform/useCoarsePointer';
@@ -85,7 +85,7 @@ function Artwork({ asset }: { asset: AnyAsset }): React.JSX.Element {
   if (asset.thumbnailUrl) {
     return asset.type === 'tokens'
       ? <TokenPortrait src={asset.thumbnailUrl} alt={asset.name} showRing={asset.showRing} reveal fallback={<ArtFallback asset={asset} />} />
-      : <RevealImage src={asset.thumbnailUrl} alt={asset.name} fallback={<ArtFallback asset={asset} />} />;
+      : <RevealImage src={asset.thumbnailUrl} alt={asset.name} fallback={<ArtFallback asset={asset} />} placeholder={asset.type === 'books' ? <CoverSkeleton name={asset.name} /> : undefined} />;
   }
   return <ArtFallback asset={asset} />;
 }
@@ -197,7 +197,6 @@ export const AssetCard = memo(function AssetCard({
             className={`atlas-asset-card ${isSelected ? 'atlas-selected' : ''} ${isDragging ? 'atlas-dragging' : ''}`}
             data-type={asset.type}
             data-asset-id={asset.id}
-            style={asset.type === 'books' ? bookCardStyle(asset) : undefined}
             onClick={(event) => (choose ? choose() : onSelect(asset.id, event))}
             onDoubleClick={handleDoubleClick}
             onContextMenu={(event) => {
