@@ -4,9 +4,9 @@
  * tested without a worker.
  */
 
-export type Lane = 'control' | 'render' | 'text' | 'preload' | 'analysis';
+export type Lane = 'control' | 'render' | 'text' | 'preload' | 'analysis' | 'index';
 
-const LANES: readonly Lane[] = ['control', 'render', 'text', 'preload', 'analysis'];
+const LANES: readonly Lane[] = ['control', 'render', 'text', 'preload', 'analysis', 'index'];
 
 export class TaskQueue<T> {
   private readonly lanes = new Map<Lane, T[]>(LANES.map((lane) => [lane, []]));

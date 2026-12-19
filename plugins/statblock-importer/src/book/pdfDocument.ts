@@ -9,7 +9,7 @@ import type { PdfDocInfo } from '../source/pdfTypes';
 import { BitmapCache } from '../worker/bitmapCache';
 import { openBytes } from '../worker/openBytes';
 import type { PdfWorkerClient } from '../worker/PdfWorkerClient';
-import type { OpenResult, PageBitmap, PdfFileInput } from '../worker/protocol';
+import type { IndexedPageBatch, OpenResult, PageBitmap, PdfFileInput } from '../worker/protocol';
 import type { Lane } from '../worker/taskQueue';
 
 /** The PDF workers a document opens its PDF in, and lets go of. */
@@ -45,6 +45,8 @@ export interface PdfDocument {
   pageText(page: number): Promise<readonly LayerLine[]>;
   /** What the book's reader draws over a page: its characters and links. */
   readerPage(page: number): Promise<ReaderPage>;
+  /** Reads a time-bounded slice of `pages` in the lowest-priority worker lane so renders and reader text go first. */
+  indexPages?(pages: readonly number[], signal: AbortSignal, budgetMs?: number): Promise<IndexedPageBatch>;
   /** The pages as a Statblock reader reads them while `use` runs, drawn by `helpers` more workers beside the document's own. */
   readPages<T>(signal: AbortSignal, helpers: number, use: (pages: ReaderPages) => Promise<T>): Promise<T>;
   /** Lets the worker go, with the images kept; the next ask opens the PDF again. */
@@ -177,6 +179,10 @@ class WorkerPdfDocument implements PdfDocument {
     // Yield one microtask so visible page renders started in the same React commit enter the worker first.
     await Promise.resolve();
     return this.held.answer(client, client.call({ method: 'reader-page', page }, { lane: 'text' }));
+  }
+
+  indexPages(pages: readonly number[], signal: AbortSignal, budgetMs = 16): Promise<IndexedPageBatch> {
+    return this.ask((client) => client.call({ method: 'index-pages', pages, budgetMs }, { lane: 'index', signal }));
   }
 
   /** A request of the worker that holds the PDF, opened again where it was let go. */

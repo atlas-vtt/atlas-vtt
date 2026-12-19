@@ -11,6 +11,8 @@ import type { GrayImage, LayerLine } from '../scan/scanTypes';
 import { LAYER_STEXT_OPTIONS, walkLayerLines } from './mupdfLayer';
 import { isScannedPage } from './mupdfScanCheck';
 import { outlineWithTops, readerPage } from './mupdfReader';
+import { readIndexPage } from './mupdfSearchIndex';
+import type { RawIndexPage } from '../read/headingDetect';
 import { fastPdfPageSizes, pageSizeFromPage } from './mupdfPageSizes';
 import { memoryByteSource, PdfSourceGoneError, type PdfByteSource } from './pdfByteSource';
 import type { ReaderPage } from '../read/readerTypes';
@@ -186,6 +188,10 @@ class MupdfSource implements PdfSource {
 
   readerPage(index: number): ReaderPage {
     return this.withPage(index, (page) => readerPage(this.doc, page, page instanceof this.mupdf.PDFPage ? page.getTransform() : null));
+  }
+
+  indexPage(index: number): RawIndexPage {
+    return this.withPage(index, (page) => readIndexPage(page));
   }
 
   close(): void {

@@ -3,6 +3,7 @@ import type { GrayImage, LayerLine } from '../scan/scanTypes';
 import type { PdfFileInput } from '../source/pdfByteSource';
 import type { PdfDocInfo } from '../source/pdfTypes';
 import type { ReaderPage } from '../read/readerTypes';
+import type { RawIndexPage } from '../read/headingDetect';
 import type { BookTeaching } from '../teach/bookTeaching';
 import type { TextBookReading, TextBookRequest, TextStep } from '../textReader/readTextBook';
 import type { TextTeaching } from '../textReader/teach/teachBook';
@@ -35,7 +36,9 @@ export type WorkerRequest =
   /** What the book's reader draws over a page. */
   | { readonly method: 'reader-page'; readonly page: number }
   /** A whole page as luminance, `width` pixels wide; its pixels are transferred. */
-  | { readonly method: 'scan-gray'; readonly page: number; readonly width: number };
+  | { readonly method: 'scan-gray'; readonly page: number; readonly width: number }
+  /** Reads a time-bounded slice of `pages` for the book search index; stops early once `budgetMs` elapses. */
+  | { readonly method: 'index-pages'; readonly pages: readonly number[]; readonly budgetMs?: number };
 
 export type OpenResult =
   | { readonly kind: 'opened'; readonly info: PdfDocInfo }
@@ -60,6 +63,15 @@ export interface CloseResult {
   readonly wasmBytes: number;
 }
 
+export interface IndexedPageEntry {
+  readonly page: number;
+  readonly data: RawIndexPage;
+}
+
+export interface IndexedPageBatch {
+  readonly pages: readonly IndexedPageEntry[];
+}
+
 export interface WorkerResults {
   open: OpenResult;
   close: CloseResult;
@@ -70,6 +82,7 @@ export interface WorkerResults {
   'scan-layer': LayerLine[];
   'scan-gray': GrayImage;
   'reader-page': ReaderPage;
+  'index-pages': IndexedPageBatch;
 }
 
 export type WorkerMethod = WorkerRequest['method'];

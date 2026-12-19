@@ -13,6 +13,7 @@ import type { WorkerMethod, WorkerRequest } from '../../src/worker/protocol';
 import { atlasWith, memoryAdapter, memoryApp, tokenLibrary, type LibraryStandIn, type MemoryApp } from '../scanJob/scanFixtures';
 import { atlasSource, memoryLastSystem, storeOn, TEXTS } from '../scanJob/scanJobFixtures';
 import { info, SHA } from '../support/jobFixtures';
+import { unloadAfterTest } from '../support/unloadAfterTest';
 
 /** `text` as the bytes of a file. */
 export function bytesOf(text: string): ArrayBuffer {
@@ -97,6 +98,8 @@ export async function openBook({ library, app, disk = memoryAdapter(), sha = SHA
     app, workers: recordingWorkers(asked), ...TEXTS, books, atlas: atlasSource(atlasWith({ tokens: library, playerView, assetManager }), { app }),
     stampOf: () => null, unopened: () => undefined, lastSystem: memoryLastSystem(), extracts: false,
   });
+  // A mark or a draft's change waits for its save on Node's clock, which outlives the test's page.
+  unloadAfterTest(sessions);
   const job = await sessions.probe(path.slice(path.lastIndexOf('/') + 1), { kind: 'vault', path }, () => Promise.resolve(bytesOf(sha)), sha, sessions.lives.ticket(), addedTo === undefined ? null : { collectionId: addedTo });
   if (!job) throw new Error('The book did not open.');
   vi.spyOn(job.document, 'picture').mockImplementation((page, rect) => Promise.resolve(bytesOf(picture({ page, rect }))));
