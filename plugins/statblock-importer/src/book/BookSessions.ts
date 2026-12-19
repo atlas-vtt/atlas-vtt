@@ -239,6 +239,7 @@ export class BookSessions {
       readerRecord: reader.record,
       readerFiles: books.readers,
       searchIndexFiles: books.searchIndexes,
+      onClosed: () => books.flush(),
     };
     if (!BUILD_EXTRACTS || !this.extracts) {
       // What a build that extracts kept of the book's reading stays on disk as it is; its draft keeps its statblocks.
