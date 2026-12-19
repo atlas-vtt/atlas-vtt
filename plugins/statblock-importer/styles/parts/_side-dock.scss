@@ -17,17 +17,16 @@ $end: '.asi-reader[data-end]:not([data-compact])';
     #{$docked} {
       #{$side} .asi-reader-side {
         grid-row: 1 / -1;
-        // Its first row and the top row's controls share their top edge, as the asset manager's do: Atlas's rail and
-        // header share their inset at the top, and so do these.
-        padding-top: $spacing-s;
+        // The rail's own inset on every side (`atlas-sidebar-rail`), the top as the sides: what stands in its corner
+        // is as far from the panel's top edge as from its side.
         border-top-left-radius: var(--atlas-panel-inner-radius);
         border-bottom-left-radius: var(--atlas-panel-inner-radius);
       }
 
       #{$end} .asi-reader-end {
         grid-row: 1 / -1;
-        // Under the window buttons in the panel's corner.
-        padding-top: calc(#{$close-button-size} + 2 * #{$close-button-gap});
+        // Under the window buttons in the panel's corner: its first row's own inset then stands between them and it.
+        padding-top: calc(#{$close-button-size} + #{$close-button-gap});
         border-top-right-radius: var(--atlas-panel-inner-radius);
         border-bottom-right-radius: var(--atlas-panel-inner-radius);
       }

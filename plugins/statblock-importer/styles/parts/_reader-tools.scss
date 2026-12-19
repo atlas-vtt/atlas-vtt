@@ -182,8 +182,11 @@
         }
       }
 
+      // Its rows end where its tabs and its foot end, the rail's inset from the panel's edge, a section's room under
+      // the tabs.
       .asi-token-list {
         flex: 1 1 auto;
+        padding: $sidebar-section-gap $sidebar-padding $spacing-s;
       }
 
       // After an import its card takes the list's room, read from the top.
