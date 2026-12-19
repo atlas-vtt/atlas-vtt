@@ -3,8 +3,9 @@ import { createPortal } from 'react-dom';
 import { extractsIn } from '../../plugin/extracts';
 import { useBookSession } from '../panel/PanelContext';
 import { UndoDialog } from '../scan/UndoDialog';
-import { useExtractionStateOr, useOptionalBookWork } from '../scan/useExtraction';
+import { useExtractionState, useExtractionStateOr, useOptionalBookWork } from '../scan/useExtraction';
 import { BookViewProvider } from '../scan/book/BookContext';
+import { savedTitle } from '../scan/book/BookSaved';
 import { SaveDialog } from '../scan/book/SaveDialog';
 import { StatusLine } from '../scan/book/StatusLine';
 import { useBookViewValue } from '../scan/book/useBookViewValue';
@@ -26,8 +27,11 @@ function TokensOn({ viewer, dispatch, end }: ToolProps): React.JSX.Element {
   const [asking, setAsking] = useState(false);
   const [undoing, setUndoing] = useState(false);
   useEndRoom(!end.compact);
+  // Said as an import ends, by a region that stands while the tool is on: one shown with its text is not read.
+  const told = useExtractionState((state) => (state.step === 'saved' && state.summary ? savedTitle(state.summary) : ''));
   return (
     <BookViewProvider value={value}>
+      <p className="asi-visually-hidden" role="status">{told}</p>
       {end.open && <TokenSide tokensOnly={tokensOnly} onOptions={() => setAsking(true)} onUndo={() => setUndoing(true)} />}
       {end.compact && hosts.bar && createPortal(<TokenBarEnd tokensOnly={tokensOnly} open={end.open} onOpen={end.setOpen} onOptions={() => setAsking(true)} onUndo={() => setUndoing(true)} />, hosts.bar)}
       {[...hosts.pages].map(([page, host]) => createPortal(<TokenLayer page={page} />, host, `page-${page}`))}

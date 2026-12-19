@@ -85,8 +85,8 @@ describe('the docked side panels', () => {
         ground: [style.backgroundColor, getComputedStyle(end).backgroundColor],
         text: [style.color, getComputedStyle(end).color],
         inset: [style.paddingLeft, style.paddingRight, style.paddingBottom, endTabs.paddingLeft, endTabs.paddingRight, foot.paddingLeft, foot.paddingBottom],
-        // The rail's inset at its top as at its sides: its first row stands that far under the panel's edge, which is
-        // the rail's inset less the top row's (12 − 8) under the top row's buttons.
+        // The rail's inset at its top as at its sides: its first row stands that far under the panel's edge, level with
+        // the top row's buttons, which stand the panel's one inset under it too.
         top: rect(side.querySelector('.asi-reader-side__tabs')).top - rect(at.host.querySelector('.asi-book-header__start .btn')).top,
         above: style.paddingTop,
         gap: search.top - tabs.bottom,
@@ -98,7 +98,7 @@ describe('the docked side panels', () => {
         ground: [rail.backgroundColor, rail.backgroundColor],
         text: [rail.color, rail.color],
         inset: Array.from({ length: 7 }, () => content.paddingTop),
-        top: 4,
+        top: 0,
         above: content.paddingTop,
         gap: atlasGap,
         lines: Array.from({ length: 8 }, () => '0px'),

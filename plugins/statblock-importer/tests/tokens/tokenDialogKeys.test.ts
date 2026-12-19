@@ -32,7 +32,7 @@ describe('the token tool\'s keys while a dialog of its import asks', () => {
 
     await importInto(book.work, 'c1');
     await panel.settle();
-    panel.click([...panel.host.querySelectorAll('button')].find((button) => button.textContent === t('book.saved.back')));
+    panel.click([...panel.host.querySelectorAll('button')].find((button) => button.textContent === t('tokens.saved.done')));
     await panel.settle();
     expect(panel.key(page(), 'ArrowRight')).toBe(true);
     panel.click(panel.host.querySelector(`[aria-label="${t('book.import.more')}"]`));

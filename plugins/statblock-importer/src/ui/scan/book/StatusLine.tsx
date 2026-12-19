@@ -107,6 +107,8 @@ export function StatusLine({ viewer }: { viewer: ViewerState }): React.JSX.Eleme
   const saving = useExtractionState((state) => state.saving);
   const undone = useExtractionState((state) => state.undone);
   const teach = useExtractionState((state) => state.teach);
+  // After an import nothing is drawn on the pages until the book is taken up again: no hint asks for it.
+  const resting = useExtractionState((state) => state.step === 'saved');
   const armed = armedValue(useSubject(viewer));
   const pointing = useLabel(armed?.statblockId ?? null, armed?.key ?? '');
   const { items } = useChecks();
@@ -120,7 +122,7 @@ export function StatusLine({ viewer }: { viewer: ViewerState }): React.JSX.Eleme
   } else if (viewer.tool.kind === 'box' && viewer.tool.for === 'add') text = t('book.boxHint');
   else if (saving.kind === 'failed') [text, alert] = [t('book.saveFailed', { message: saving.message }), true];
   else if (saving.kind === 'partial') [text, alert] = [t('book.savePartial', { count: saving.failed.length, files: named(saving.failed.map((file) => file.path)) }), true];
-  else if (viewer.mode === 'tokens') text = undone ? tokensUndone(undone) : t('book.tokenHint');
+  else if (viewer.mode === 'tokens') text = undone ? tokensUndone(undone) : resting ? null : t('book.tokenHint');
   else if (viewer.tool.kind === 'box' && teaching) [text, alert] = [teaching.text, teaching.alert];
   else if (teaches && teach.state.phase.kind === 'reading' && teach.state.step > 0 && teach.result === null) text = t('teach.reading');
   else if (teach.result) return <FixLine result={teach.result} />;

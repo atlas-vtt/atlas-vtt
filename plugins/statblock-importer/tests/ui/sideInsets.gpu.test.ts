@@ -6,12 +6,13 @@ import { t } from '../../src/i18n';
 import { loadMupdf, provideWasmModule } from '../../src/source/mupdfLoader';
 import { box } from '../support/bookOnlyPanel';
 import { compiledMupdf } from '../support/mupdfWasm';
-import { openToolBook, type ToolBook } from '../support/toolBook';
+import { openToolBook, type ToolBook, type ToolBookPlace } from '../support/toolBook';
 
 /**
  * What stands in a docked sidebar is as far from the panel's edge above it as from the edge beside it: the left
  * sidebar's tabs from its top and its sides, the right sidebar's tabs, rows and foot from its sides, and its tabs from
- * the window buttons over them.
+ * the window buttons over them. The panel has one inset: the top row's tools and the window buttons stand as far from
+ * its edges, the reader's bar as far under the top row, floating, over the whole view and narrow.
  */
 
 const INSET = 12;
@@ -67,4 +68,27 @@ describe('what stands in a docked sidebar', () => {
     const lowest = Math.max(...buttons.map((each) => each[3]));
     expect(round(box(one(host, '.asi-token-tabs .asi-segmented'))[1] - lowest)).toBe(INSET);
   });
+
+  for (const [name, place] of [['floating', { mode: 'floating', width: 1100, height: 700 }], ['full', { mode: 'full' }], ['narrow', { mode: 'floating', width: 480, height: 640, layout: 'single' }]] as const satisfies readonly (readonly [string, ToolBookPlace])[]) {
+    it(`is the panel's one inset for the top row, the window buttons and the reader's bar, ${name}`, async () => {
+      book = await openToolBook({ ...place, page: 3, theme: 'dark' });
+      await settle();
+      const frame = box(book.frame);
+      const border = parseFloat(getComputedStyle(book.frame).borderTopWidth) || 0;
+      const [left, top, right] = [frame[0] + border, frame[1] + border, frame[2] - border];
+      const tools = box(one(book.host, '.asi-book-header .asi-reader-tools .btn'));
+      const buttons = [...document.querySelectorAll('.asi-panel__buttons button')].map((each) => box(each));
+      const bar = box(one(book.host, '.asi-reader-bar .btn'));
+      const side = book.host.querySelector('.asi-reader-side__tabs');
+      expect({
+        tools: round(tools[1] - top),
+        // The tools stand at the inset from the panel's side, or from the side panel's edge where it is docked.
+        toolsSide: round(tools[0] - (side ? box(one(book.host, '.asi-reader-side'))[2] : left)),
+        buttonsTop: buttons.map((each) => round(each[1] - top)),
+        buttonsEnd: round(right - Math.max(...buttons.map((each) => each[2]))),
+        barUnderTools: round(bar[1] - tools[3]),
+        sideTabs: side ? round(box(side)[1] - top) : INSET,
+      }).toEqual({ tools: INSET, toolsSide: INSET, buttonsTop: buttons.map(() => INSET), buttonsEnd: INSET, barUnderTools: INSET, sideTabs: INSET });
+    });
+  }
 });

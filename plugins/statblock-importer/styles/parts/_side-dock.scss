@@ -25,8 +25,9 @@ $end: '.asi-reader[data-end]:not([data-compact])';
 
       #{$end} .asi-reader-end {
         grid-row: 1 / -1;
-        // Under the window buttons in the panel's corner: its first row's own inset then stands between them and it.
-        padding-top: calc(#{$close-button-size} + #{$close-button-gap});
+        // Under the window buttons in the panel's corner: its first row's own inset then stands between them and it,
+        // which puts that row on the reader's bar's line.
+        padding-top: calc(#{$close-button-size} + #{$panel-inset});
         border-top-right-radius: var(--atlas-panel-inner-radius);
         border-bottom-right-radius: var(--atlas-panel-inner-radius);
       }
@@ -50,7 +51,7 @@ $end: '.asi-reader[data-end]:not([data-compact])';
 
         // The window buttons stand on the tool's panel now: the top row keeps no room for them.
         > .asi-book-header {
-          --atlas-overlay-close-room: #{$spacing-m};
+          --atlas-overlay-close-room: 0px;
           border-top-right-radius: 0;
         }
       }
