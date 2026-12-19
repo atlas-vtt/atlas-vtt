@@ -94,7 +94,6 @@ async function view(settingsData: unknown = {}) {
 
 const shaped = (book: OpenBook): boolean => book.frame().hasAttribute('data-shaped');
 const toolButton = (book: OpenBook, label: string): HTMLButtonElement | null => book.frame().querySelector<HTMLButtonElement>(`.asi-reader-tools [aria-label="${label}"]`);
-const middle = ({ x, y, width, height }: Rect): [number, number] => [x + width / 2, y + height / 2];
 
 describe('book only, in the panel layer', () => {
   it('fits the panel to two pages and the spine at its height around its middle, and gives its box back as it ends', async () => {
@@ -153,7 +152,7 @@ describe('book only, in the panel layer', () => {
     expect([book.box(), shaped(book)]).toEqual([before, true]);
   });
 
-  it('gives a box of the size it had before around where the panel was moved to, as it ends', async () => {
+  it('gives a box of the size it had before from where the panel\'s top left was moved to, as it ends', async () => {
     const { layers, settings } = await view({ bookOnly: true, pageLayout: 'single' });
     const book = await openBook(layers, settings);
     const header = book.frame().querySelector<HTMLElement>('[data-atlas-panel-drag]')!;
@@ -163,7 +162,7 @@ describe('book only, in the panel layer', () => {
     const moved = book.box();
     expect(moved).toEqual({ x: 200, y: 150, width: 600, height: 800 });
     act(() => settings.setBookOnly(false));
-    expect([book.box().width, book.box().height, middle(book.box())]).toEqual([FIRST.width, FIRST.height, [500, 550]]);
+    expect(book.box()).toEqual({ x: 200, y: 150, width: FIRST.width, height: FIRST.height });
   });
 
   it('opens a second book in its own pages\' shape', async () => {
