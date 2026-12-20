@@ -428,6 +428,60 @@ $side-row-gap: $spacing-xs;
       }
     }
 
+    // Per-book page tones: match unloaded paper surface and adapt overlay blending on dark charcoal pages so
+    // highlights, search marks and text selection stay clearly legible.
+    .asi-reader-page[data-tone='sepia'] {
+      background: #f5ecd8;
+    }
+
+    .asi-reader-page[data-tone='dark'] {
+      background: #1d1d1d;
+
+      .asi-reader-marks--highlights {
+        mix-blend-mode: screen;
+      }
+
+      .asi-reader-mark {
+        fill-opacity: 0.34;
+
+        &[data-over] {
+          fill-opacity: 0.44;
+        }
+
+        &[data-pressed] {
+          fill-opacity: 0.52;
+        }
+
+        &[data-open] {
+          fill-opacity: 0.52;
+          stroke: color-mix(in oklch, #ffffff 55%, transparent);
+        }
+      }
+
+      .asi-reader-found-fade {
+        mix-blend-mode: screen;
+      }
+
+      .asi-reader-found {
+        fill-opacity: 0.3;
+
+        &[data-current] {
+          fill-opacity: 0.45;
+          stroke: $found-current;
+        }
+      }
+
+      .asi-reader-text__span::selection {
+        background: color-mix(in oklch, var(--interactive-accent) 45%, transparent);
+      }
+
+      @media (hover: hover) {
+        .asi-reader-link:hover {
+          background: color-mix(in oklch, var(--interactive-accent) 26%, transparent);
+        }
+      }
+    }
+
     // Its colours and actions in a row, a highlight's note under them.
     .asi-reader-popover {
       @include atlas-elevated-surface;

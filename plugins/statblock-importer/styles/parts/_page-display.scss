@@ -1,0 +1,120 @@
+// Page appearance popover in the reader bar: reading tone (Original / Sepia / Dark) and PDF layers.
+@use '../kit/tokens' as *;
+@use '../kit/mixins' as *;
+
+@mixin page-display {
+  .asi-importer {
+    .asi-page-display {
+      position: relative;
+      flex: none;
+    }
+
+    .asi-page-display__button[aria-expanded='true'] {
+      @include atlas-control-on;
+    }
+
+    .asi-page-display__popover {
+      @include atlas-elevated-surface;
+      @include atlas-flex-col($spacing-m);
+      position: absolute;
+      top: calc(100% + #{$spacing-xs});
+      left: var(--asi-display-shift, 0px);
+      z-index: $z-popover;
+      box-sizing: border-box;
+      width: var(--asi-display-width, 256px);
+      max-height: var(--asi-display-room, 70vh);
+      padding: $spacing-m;
+      overflow: hidden;
+      color: var(--text-normal);
+      white-space: normal;
+      user-select: none;
+
+      // Override `.asi-book-bar .btn { flex: none }` so tone segments fill the track evenly.
+      .asi-segmented__option {
+        flex: 1 1 0;
+      }
+    }
+
+    // Popover stands above side sheets, tools, and pages while open, matching BookFind.
+    .asi-reader-bar:has(.asi-page-display__popover) {
+      z-index: 8;
+    }
+
+    .asi-page-display__section {
+      @include atlas-flex-col($spacing-s);
+      flex: none;
+      min-height: 0;
+    }
+
+    .asi-page-display__section--layers {
+      flex: 0 1 auto;
+      padding-top: $spacing-m;
+      border-top: $border-width-s solid var(--divider-color);
+    }
+
+    .asi-page-display__head {
+      @include atlas-flex-row($spacing-s);
+      flex: none;
+      justify-content: space-between;
+      min-height: 24px;
+    }
+
+    .asi-page-display__heading {
+      color: var(--text-muted);
+      font-size: $font-ui-smaller;
+      font-weight: $font-weight-medium;
+    }
+
+    .asi-page-display__reset.btn {
+      flex: none;
+      height: 24px;
+      min-height: 24px;
+      padding: 0 $spacing-xs;
+      color: var(--text-muted);
+      font-size: $font-ui-smaller;
+
+      @media (hover: hover) {
+        &:hover {
+          color: var(--text-normal);
+        }
+      }
+    }
+
+    .asi-page-display__layers {
+      @include atlas-flex-col($spacing-xs);
+      flex: 0 1 auto;
+      min-height: 0;
+      max-height: 220px;
+      margin: 0;
+      padding: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      list-style: none;
+      @include atlas-scrollbar;
+    }
+
+    .asi-page-display__layer {
+      @include atlas-flex-row($spacing-s);
+      flex: none;
+      justify-content: space-between;
+      min-height: var(--input-height);
+      padding: $spacing-xs $spacing-xs;
+      border-radius: $radius-m;
+
+      @media (hover: hover) {
+        &:hover {
+          background: var(--background-modifier-hover);
+        }
+      }
+    }
+
+    .asi-page-display__layer-name {
+      flex: 1 1 auto;
+      min-width: 0;
+      color: var(--text-normal);
+      font-size: $font-ui-small;
+      cursor: pointer;
+      @include atlas-truncate;
+    }
+  }
+}
