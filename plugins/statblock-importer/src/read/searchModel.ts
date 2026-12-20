@@ -52,6 +52,8 @@ export interface ContentsHit {
   /** Vertical destination on the page in page points; `null` for the top of the page. */
   readonly top: number | null;
   readonly rank: TitleMatchRank;
+  /** The title holds a word one letter off a typed one, not the typed one. */
+  readonly near?: boolean;
   readonly place: SearchPlace;
 }
 
@@ -64,11 +66,16 @@ export interface HeadingHit {
   /** Font size of the heading in points. */
   readonly size: number;
   readonly rank: TitleMatchRank;
+  /** The title holds a word one letter off a typed one, not the typed one. */
+  readonly near?: boolean;
   readonly place: SearchPlace;
 }
 
-/** How closely multiple query words sat on the page for a text hit. */
-export type TextProximity = 'same-line' | 'near' | 'scattered';
+/**
+ * How closely several typed words stand on the page for a text hit: as the phrase typed, on one line, within a
+ * passage, or only on the same page. One word, or a quoted phrase, is `'same-line'`.
+ */
+export type TextProximity = 'phrase' | 'same-line' | 'near' | 'scattered';
 
 /** One matched line in a page's running text (at most one hit per line of the page). */
 export interface TextLineHit {
@@ -83,6 +90,8 @@ export interface TextLineHit {
   readonly wholeWord: boolean;
   /** Proximity tier for multi-word queries (`'same-line'` for single-term or phrase queries). */
   readonly proximity: TextProximity;
+  /** What stands here is a word one letter off a typed one, not the typed one; the snippet marks what was found. */
+  readonly near?: boolean;
   /** Snippet around the match (`before`, `match`, `after`). */
   readonly snippet: Snippet;
   /** Ordered snippet segments with every matched term flagged for highlighting. */
@@ -144,6 +153,8 @@ export interface BookSearchResult {
   readonly textPages: readonly PageTextGroup[];
   /** Total number of matched lines across all `textPages`. */
   readonly textCount: number;
+  /** The book's words one letter off a typed one that were looked for in its place; none where every typed word is in the book. */
+  readonly alike: readonly string[];
   /** Current state and completion share of the book's text index. */
   readonly index: IndexProgress;
   /** Current state of this query's search. */

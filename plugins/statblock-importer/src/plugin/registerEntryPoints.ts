@@ -5,6 +5,9 @@ import { extractsIn } from './extracts';
 import { titleOf } from '../library/libraryModel';
 import type { SessionSummary } from '../book/BookSessions';
 import { StatusPill } from './StatusPill';
+import type { Shelf } from '../shelf/Shelf';
+import { openModal } from './overAtlas';
+import { ShelfSearchModal } from './shelfModal';
 
 /**
  * Tabs of older builds: a book opens in its panel over the Atlas view now, and the import tab is gone; these would say the plugin is
@@ -19,11 +22,11 @@ const NAMES = {
 } as const satisfies Record<string, Record<string, MessageKey>>;
 
 /**
- * Every way into the importer (plan §8.1): the commands, the ribbon's books (on Atlas's Books tab), the file menu of a
+ * Every way into the importer (plan §8.1): the commands (the search of all books among them), the ribbon's books (on Atlas's Books tab), the file menu of a
  * vault PDF and, where statblocks are extracted, the resume pill of their readings. A book opens in its panel over the
  * Atlas view.
  */
-export function registerEntryPoints(plugin: Plugin, importer: Importer): void {
+export function registerEntryPoints(plugin: Plugin, importer: Importer, shelf: Shelf | null = null): void {
   const { app } = plugin;
   const extracts = extractsIn(importer.sessions);
   const names = extracts ? NAMES.extracts : NAMES.tokens;
@@ -34,6 +37,7 @@ export function registerEntryPoints(plugin: Plugin, importer: Importer): void {
 
   plugin.addCommand({ id: 'import-pdf', name: t(names.command), callback: () => importer.pickPdf() });
   plugin.addCommand({ id: 'open-start', name: t(names.startCommand), callback: () => importer.openBooks() });
+  if (shelf) plugin.addCommand({ id: 'search-all-books', name: t('book.find.command'), callback: () => openModal(new ShelfSearchModal(app, shelf)) });
 
   plugin.registerEvent(app.workspace.on('file-menu', (menu, file) => {
     if (!(file instanceof TFile) || file.extension.toLowerCase() !== 'pdf') return;

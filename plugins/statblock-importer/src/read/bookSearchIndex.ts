@@ -3,6 +3,7 @@ import { stoppedTask, type IndexedPageBatch } from '../worker/protocol';
 import type { RawIndexPage } from './headingDetect';
 import { probeBookSamples, streamRemainingPages, type IndexWorkerDriver } from './indexBuilder';
 import type { IndexPhase, IndexProgress } from './searchModel';
+import { addWords } from './searchNear';
 import { buildIndexedPage, hydrateStoredPage, type IndexedPage } from './searchSnippets';
 import { SEARCH_SLICE_MS, yieldMainThread } from './slicedSearch';
 
@@ -32,6 +33,7 @@ export interface BookSearchIndexDeps {
 
 export class BookSearchIndex {
   private pages: (IndexedPage | null)[] = [];
+  private words = new Set<string>();
   private storedPages: (StoredIndexPage | null)[] = [];
   private bodyHist = new Map<number, number>();
   private phase: IndexPhase = 'idle';
@@ -75,6 +77,11 @@ export class BookSearchIndex {
     return this.pages;
   }
 
+  /** The words of the pages indexed so far, as they are compared: what a typed word is held against before it is looked for one letter off. */
+  get vocabulary(): ReadonlySet<string> {
+    return this.words;
+  }
+
   /** Called by a mounted book view: starts loading/building, and pauses unfinished work when the last view unmounts. */
   retain(): () => void {
     this.viewCount++;
@@ -105,6 +112,7 @@ export class BookSearchIndex {
   release(): void {
     this.pause();
     this.pages = [];
+    this.words = new Set();
     this.storedPages = [];
     this.bodyHist.clear();
     this.indexedCount = 0;
@@ -191,7 +199,9 @@ export class BookSearchIndex {
       }
       const stored = cached.pages[page];
       if (stored) {
-        this.pages[page] = hydrateStoredPage(page, stored);
+        const indexed = hydrateStoredPage(page, stored);
+        this.pages[page] = indexed;
+        addWords(indexed.folded.folded, this.words);
         this.indexedCount = page + 1;
       }
     }
@@ -242,6 +252,7 @@ export class BookSearchIndex {
     const { indexed, stored } = buildIndexedPage(page, raw, bookBody);
     if (this.pages[page] === null) this.indexedCount++;
     this.pages[page] = indexed;
+    addWords(indexed.folded.folded, this.words);
     this.storedPages[page] = stored;
   }
 

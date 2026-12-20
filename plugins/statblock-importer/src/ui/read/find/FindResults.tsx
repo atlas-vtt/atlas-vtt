@@ -145,7 +145,8 @@ export function FindResults({ id, list, current, query, onActive, onPick }: Find
     if (!doc) return undefined;
     const follow = (event: PointerEvent): void => {
       const last = seen.current;
-      seen.current = { x: event.clientX, y: event.clientY, moved: last !== null && (last.x !== event.clientX || last.y !== event.clientY) };
+      const moved = last !== null && (Math.abs(last.x - event.clientX) >= 1 || Math.abs(last.y - event.clientY) >= 1);
+      seen.current = moved || last === null ? { x: event.clientX, y: event.clientY, moved } : { x: last.x, y: last.y, moved: false };
     };
     doc.addEventListener('pointermove', follow, true);
     return () => doc.removeEventListener('pointermove', follow, true);

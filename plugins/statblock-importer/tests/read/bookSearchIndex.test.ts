@@ -123,7 +123,7 @@ describe('book search index with the real PDF worker', () => {
     expect(headingRes.headings[0]?.title).toBe('Chapter 1 Emberwatch');
 
     const rareRes = searchIndexedPages(index.indexedPages, parseSearchQuery('obsidian sundial'), []);
-    expect(rareRes.textPages.map((group) => [group.page, group.proximity])).toEqual([[9, 'same-line']]);
+    expect(rareRes.textPages.map((group) => [group.page, group.proximity])).toEqual([[9, 'phrase']]);
     expect(rareRes.textPages[0]?.hits[0]?.place.rects.length).toBeGreaterThan(0);
 
     // Wait for background disk write to land.

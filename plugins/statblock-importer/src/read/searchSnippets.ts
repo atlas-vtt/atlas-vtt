@@ -1,6 +1,6 @@
 import type { Rect } from '../geometry/rect';
 import type { StoredIndexPage } from '../store/searchIndexFiles';
-import { foldQuery, foldText, type FoldedText, type Snippet } from './bookSearch';
+import { foldQuery, foldText, originOf, type FoldedText, type Snippet } from './bookSearch';
 import { detectPageHeadings, type DetectedHeading, type RawIndexPage, type StoredHeadingTuple } from './headingDetect';
 import type { SnippetPart } from './searchModel';
 
@@ -45,10 +45,9 @@ function readable(text: string): string {
   return text.replace(UNPRINTABLE, ' ');
 }
 
-function originOf(folded: FoldedText, index: number): number {
-  if (index <= 0) return 0;
-  if (index >= folded.folded.length) return folded.text.length;
-  return folded.origin ? (folded.origin[index] ?? folded.text.length) : index;
+/** Where a folded stretch that ends before `end` ends in the text: right after its last character, before a hyphen and line break the fold left out. */
+function endOf(folded: FoldedText, end: number): number {
+  return end <= 0 ? 0 : originOf(folded, end - 1) + 1;
 }
 
 /** Line box `[x0, y0, x1, y1]` for line `index`, or `null` if out of bounds or zero-sized. */
@@ -101,7 +100,8 @@ export function hydrateStoredPage(page: number, stored: StoredIndexPage): Indexe
   const lineStarts = computeLineStarts(stored.t);
   const rects = Int16Array.from(stored.r);
   // Each cleaned line already has single spaces and no edge whitespace, so replacing '\n' with ' ' preserves every index in `lineStarts`.
-  const folded = foldText(stored.t);
+  // A word a line's end broke with a hyphen is compared as one word.
+  const folded = foldText(stored.t, true);
   const headings = hydrateHeadings(stored.h, rects);
   return { page, folded, lineStarts, rects, lineCount: lineStarts.length, headings };
 }
@@ -156,8 +156,8 @@ export function buildSnippet(folded: FoldedText, spans: readonly FoldedSpan[]): 
   const last = merged.at(-1) ?? primary;
 
   const firstStart = originOf(folded, primary.start);
-  const firstEnd = originOf(folded, primary.end);
-  const lastEnd = originOf(folded, last.end);
+  const firstEnd = endOf(folded, primary.end);
+  const lastEnd = endOf(folded, last.end);
 
   let from = Math.max(0, firstStart - SNIPPET_REACH);
   let to = Math.min(folded.text.length, Math.max(firstEnd, Math.min(lastEnd, firstStart + SNIPPET_REACH * 2)) + SNIPPET_REACH);
@@ -178,7 +178,7 @@ export function buildSnippet(folded: FoldedText, spans: readonly FoldedSpan[]): 
   let cursor = from;
   for (const span of merged) {
     const start = originOf(folded, span.start);
-    const end = originOf(folded, span.end);
+    const end = endOf(folded, span.end);
     if (start >= to) break;
     const clampedEnd = Math.min(end, to);
     if (start > cursor) {

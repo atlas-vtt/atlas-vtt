@@ -117,7 +117,7 @@ describe('running text grouping, line deduplication, whole-word priority and mul
     expect(full.textPages.map((entry) => entry.page)).toEqual(many.map((_, index) => index));
   });
 
-  it('ranks multi-word matches same-line before near before scattered, and enforces exact quoted phrases', () => {
+  it('ranks several words as the phrase typed first, then on one line, within a passage, on the same page, and enforces exact quoted phrases', () => {
     const scattered = makePage(0, [
       { text: 'Amber light shone at the top of the steep watchtower.' },
       { text: 'Filler text one two three four five six seven eight nine ten.' },
@@ -138,13 +138,13 @@ describe('running text grouping, line deduplication, whole-word priority and mul
 
     const multi = searchIndexedPages([scattered, near, sameLine, exactPhrase], parseSearchQuery('amber lantern'), []);
     expect(multi.textPages.map((group) => [group.page, group.proximity])).toEqual([
+      [3, 'phrase'],
       [2, 'same-line'],
-      [3, 'same-line'],
       [1, 'near'],
       [0, 'scattered'],
     ]);
     // Multi-word snippet parts mark both matched words.
-    const matchedTexts = multi.textPages[0]?.hits[0]?.parts.filter((part) => part.match).map((part) => part.text);
+    const matchedTexts = multi.textPages[1]?.hits[0]?.parts.filter((part) => part.match).map((part) => part.text);
     expect(matchedTexts).toEqual(['amber', 'lantern']);
 
     const quoted = searchIndexedPages([scattered, near, sameLine, exactPhrase], parseSearchQuery('"amber lantern"'), []);

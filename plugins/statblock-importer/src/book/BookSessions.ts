@@ -1,3 +1,4 @@
+import type { Shelf } from '../shelf/Shelf';
 import type { App } from 'obsidian';
 import type { AtlasSource } from '../atlas/atlas';
 import { readingShare, type BookStatus } from './bookStatus';
@@ -65,6 +66,8 @@ export interface SessionsParts {
   readonly unopened: (fileName: string, why: Unopened) => void;
   /** The game system the last book was read for, which the next book is offered first. */
   readonly lastSystem: LastSystem;
+  /** The library's books as a search reaches them all, once the importer has made it. */
+  readonly shelf?: () => Shelf | null;
 }
 
 /** Sessions that extract the books' statblocks, as sessions do that do not say otherwise. */
@@ -240,6 +243,7 @@ export class BookSessions {
       readerFiles: books.readers,
       searchIndexFiles: books.searchIndexes,
       onClosed: () => books.flush(),
+      ...(this.deps.shelf ? { shelf: this.deps.shelf } : {}),
     };
     if (!BUILD_EXTRACTS || !this.extracts) {
       // What a build that extracts kept of the book's reading stays on disk as it is; its draft keeps its statblocks.

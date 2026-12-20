@@ -70,7 +70,7 @@ describe('what the search lists', () => {
     const found = await searched(LANTERN, 'lantern', { outline: OUTLINE });
     found.press('Enter');
     expect(found.places).toEqual([{ page: 3, top: 100 }]);
-    expect(found.marks.at(-1)).toEqual({ query: 'lantern', hit: { page: 3, index: 0, line: 0, rects: [[54, 100, 320, 112]] }, since: expect.any(Number) });
+    expect(found.marks.at(-1)).toEqual({ query: 'lantern', hit: { page: 3, index: 0, line: 0, rects: [[54, 100, 320, 112]] }, also: [], since: expect.any(Number) });
     expect([found.field()?.value, document.activeElement === found.field(), found.host.querySelector('[role="listbox"]'), found.count()]).toEqual(['lantern', true, null, '1 of 8']);
   });
 

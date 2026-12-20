@@ -19,7 +19,6 @@ describe('the search\'s list', () => {
       contents: [contents('Basalt Coast', 40, 2), contents('The Salt Marches', 2, 1)],
       headings: [heading('Salt', 90, 0)],
       textPages: [group(3, 2), group(7, 1)],
-      textCount: 3,
     });
     expect(list.rows.map((row, index) => (row.kind === 'hit' ? `${row.hit.kind} ${hitOfRow(list, index)}` : row.kind === 'section' ? `${row.section} ${row.count}` : `page ${row.page + 1} (${row.count})`))).toEqual([
       'page 0', 'titles 3', 'heading 1', 'contents 2', 'contents 3', 'text 3', 'page 4 (2)', 'text 4', 'text 5', 'page 8 (1)', 'text 6',
@@ -30,11 +29,11 @@ describe('the search\'s list', () => {
   });
 
   it('keeps the cursor on its result while pages arrive before it, and falls back to the first once it is gone', () => {
-    const before = findList({ page: null, statblocks: [], contents: [], headings: [], textPages: [group(7, 2)], textCount: 2 });
+    const before = findList({ page: null, statblocks: [], contents: [], headings: [], textPages: [group(7, 2)] });
     const cursor = { ...NO_CURSOR, key: findKey(before, 1) };
-    const after = findList({ page: null, statblocks: [], contents: [], headings: [], textPages: [group(3, 2), group(7, 2)], textCount: 4 });
+    const after = findList({ page: null, statblocks: [], contents: [], headings: [], textPages: [group(3, 2), group(7, 2)] });
     expect([placeOfCursor(before, cursor), placeOfCursor(after, cursor)]).toEqual([1, 3]);
-    expect(placeOfCursor(findList({ page: null, statblocks: [], contents: [], headings: [], textPages: [group(3, 2)], textCount: 2 }), cursor)).toBe(0);
+    expect(placeOfCursor(findList({ page: null, statblocks: [], contents: [], headings: [], textPages: [group(3, 2)] }), cursor)).toBe(0);
   });
 });
 

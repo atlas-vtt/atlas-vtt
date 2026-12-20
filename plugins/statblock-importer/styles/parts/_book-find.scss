@@ -4,6 +4,7 @@
 @use '../kit/mixins' as *;
 
 $find-width: 320px;
+$find-least: 240px;
 /// A button inside the field: the smallest target, its corner concentric with the field's.
 $step: $target-min;
 $step-inset: 3px;
@@ -17,8 +18,11 @@ $line-indent: $spacing-m;
       flex: none;
     }
 
+    // Open, it asks for less than it likes to have, so a bar with little room left keeps its controls in one row
+    // rather than going on in another; where there is room it grows to its width.
     .asi-book-find[data-open] {
-      flex: 0 1 $find-width;
+      flex: 1 1 $find-least;
+      max-width: $find-width;
       min-width: 0;
     }
 
@@ -75,6 +79,12 @@ $line-indent: $spacing-m;
         &:hover {
           color: var(--text-normal);
         }
+      }
+
+      // All books are searched: the switch is on, in the neutral look of a chosen option.
+      &[aria-pressed='true'] {
+        background: $row-chosen;
+        color: var(--text-normal);
       }
     }
 
@@ -160,11 +170,12 @@ $line-indent: $spacing-m;
         color: var(--text-normal);
       }
 
-      &[data-kind='text'] {
+      &[data-kind='text'],
+      &[data-in-book] {
         padding-inline-start: $spacing-s + $line-indent;
       }
 
-      &[aria-selected='true'] .asi-book-find__page {
+      &[aria-selected='true'] :is(.asi-book-find__page, .asi-book-find__tally) {
         color: inherit;
       }
 
@@ -268,6 +279,7 @@ $line-indent: $spacing-m;
 
       > .asi-book-find {
         flex: 1 1 auto;
+        max-width: none;
       }
 
       > .asi-book-bar__pages {
