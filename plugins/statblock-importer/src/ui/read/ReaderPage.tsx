@@ -8,7 +8,7 @@ import { pointIn } from '../../read/spreads';
 import { BitmapCanvas } from '../common/BitmapCanvas';
 import type { PageSlot } from './SpreadView';
 import { usePageRender } from './useScanRender';
-import { useBookSession } from '../panel/PanelContext';
+import { useBookSession, usePanel } from '../panel/PanelContext';
 import { copyLink } from './bookLinks';
 import { selectedChars } from './domSelection';
 import { copiedText } from '../../read/copiedText';
@@ -138,12 +138,19 @@ export function ReaderPage({ page, width, height, scale, base, deferRenderMs = 0
     const chars = layer ? selectedChars(layer, box.current?.ownerDocument.getSelection() ?? null) : null;
     return chars && data ? copiedText(data, chars.from, chars.to) : '';
   };
+  const { view } = usePanel();
   const menu = (event: React.MouseEvent): void => {
     event.preventDefault();
     const selected = selectedText();
     const shown = new Menu();
     if (selected.trim()) shown.addItem((item) => item.setTitle(t('reader.copyText')).setIcon('copy').onClick(() => void navigator.clipboard.writeText(selected)));
     shown.addItem((item) => item.setTitle(t('reader.copyPageLink')).setIcon('link').onClick(() => copyLink(link(pageSubpath(page), page))));
+    // This page, at the height pressed, in another view of the book; none past the views a book may have.
+    if (view) {
+      const bounds = event.currentTarget.getBoundingClientRect();
+      const top = Math.max(0, pointIn({ x: event.clientX, y: event.clientY }, bounds, size).y);
+      shown.addItem((item) => item.setTitle(t('reader.openView')).setIcon('copy-plus').setDisabled(!view.canOpenView()).onClick(() => void view.openView({ page, top })));
+    }
     shown.showAtMouseEvent(event.nativeEvent);
   };
 

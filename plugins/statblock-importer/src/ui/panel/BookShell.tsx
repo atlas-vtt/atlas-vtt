@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { PlaceInbox } from '../../read/placeInbox';
-import { useAtlas, usePanel } from './PanelContext';
+import { useAtlas, usePanel, useViewChoices } from './PanelContext';
 import { useExtractionStateOr } from '../scan/useExtraction';
 import { PagesProvider } from '../read/PagesContext';
 import { PageTurnProvider, useSettingsPageTurns } from '../read/PageTurnContext';
@@ -17,6 +17,7 @@ import { ToolsProvider, type PagesTool, type Tools } from '../tools/ToolsContext
 import { ToolHosts, ToolHostsProvider } from '../tools/toolHosts';
 import { NO_END, TOOL_VIEWS } from '../tools/toolViews';
 import { shownLayout } from './shownLayout';
+import { useToolElsewhere } from './viewTools';
 
 /**
  * A book in its panel: its top row and the reader, on one spread of pages that opens on the page last looked at and
@@ -28,7 +29,7 @@ import { shownLayout } from './shownLayout';
  * in a panel of their shape, which a page or two chosen gives.
  */
 export function BookShell({ inbox }: { inbox: PlaceInbox }): React.JSX.Element {
-  const { session: job, settings, keys, kept } = usePanel();
+  const { session: job, settings, keys, kept, view } = usePanel();
   const atlas = useAtlas();
   const extracts = extractsIn(job);
   const statblocks = useStatblockNames(job);
@@ -40,21 +41,22 @@ export function BookShell({ inbox }: { inbox: PlaceInbox }): React.JSX.Element {
   const active = offered.some((each) => each.id === chosenTool) ? chosenTool : null;
   const tool = active ? toolOf(active) : null;
   const whole = tool?.place === 'whole';
-  // The book's own choices, in its reader record: another book open beside it keeps its own.
-  const chosen = useSyncExternalStore(job.reader.store.subscribe, () => job.reader.store.getState().layout ?? 'spread');
-  const bookOnly = useSyncExternalStore(job.reader.store.subscribe, () => job.reader.store.getState().zen ?? false);
+  // The view's own choices: the book's, kept in its reader record, for the book's view (`viewChoices.ts`).
+  const choices = useViewChoices();
+  const { layout: chosen, zen: bookOnly } = useSyncExternalStore(choices.subscribe, choices.getSnapshot);
   const root = useRef<HTMLDivElement>(null);
   const panel = usePanelLayout(root);
   const floating = panel.mode === 'floating';
   const onlyBook = active === null && bookOnly;
   const layout = shownLayout(chosen, panel.narrow, bookOnly);
-  const { viewer, dispatch, pages } = useBookPages(job, layout, kept?.zoom ?? null);
+  const { viewer, dispatch, pages } = useBookPages(job, layout, kept?.zoom ?? null, choices, kept?.page ?? null);
   // What the next view of the book finds (`keptView.ts`).
   useEffect(() => {
     if (!kept) return;
     kept.tool = active;
     kept.zoom = viewer.zoom;
-  }, [kept, active, viewer.zoom]);
+    kept.page = viewer.page;
+  }, [kept, active, viewer.zoom, viewer.page]);
   useBookOnlyShape(onlyBook, layout);
 
   useEffect(() => (active === null ? undefined : keys.useEscape(() => {
@@ -65,17 +67,19 @@ export function BookShell({ inbox }: { inbox: PlaceInbox }): React.JSX.Element {
     let before = job.getStatus().stage?.kind;
     return job.subscribe(() => {
       const stage = job.getStatus().stage?.kind;
-      if (extracts && stage === 'reading' && before !== 'reading') setActive('statblocks');
+      if (extracts && stage === 'reading' && before !== 'reading' && choices.keepsBook) setActive('statblocks');
       before = stage;
     });
-  }, [job, extracts]);
+  }, [job, extracts, choices]);
   useEffect(() => inbox.subscribe(() => setActive(null)), [inbox]);
 
+  // One view of the book has a tool on at a time: in another, the tools say so and stay off.
+  const elsewhere = useToolElsewhere(job, view?.number ?? 1, active !== null);
   const tools = useMemo((): Tools => ({
     active,
-    offered: offered.map((each) => ({ tool: each, ready: toolReady(each, extracts, drafted) })),
-    toggle: (id) => setActive(active === id ? null : id),
-  }), [active, offered, extracts, drafted]);
+    offered: offered.map((each) => (elsewhere ? { tool: each, ready: false, why: 'reader.tool.otherView' as const } : { tool: each, ready: toolReady(each, extracts, drafted) })),
+    toggle: (id) => setActive((current) => (current === id ? null : elsewhere ? current : id)),
+  }), [active, offered, extracts, drafted, elsewhere]);
   const View = active ? TOOL_VIEWS[active] : null;
   const onPages: PagesTool | null = tool && !whole && View ? { tool, render: (end) => <View viewer={viewer} dispatch={dispatch} end={end} /> } : null;
   const turns = useSettingsPageTurns(settings, pageTurnSounds, root);

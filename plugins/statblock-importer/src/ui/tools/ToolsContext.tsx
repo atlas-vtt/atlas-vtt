@@ -1,10 +1,13 @@
 import React, { createContext, useContext } from 'react';
+import type { MessageKey } from '../../i18n';
 import type { ReaderTool, ToolId } from './readerTools';
 
 /** A tool the book offers, and whether the book can take it yet. */
 export interface OfferedTool {
   readonly tool: ReaderTool;
   readonly ready: boolean;
+  /** Why the tool cannot be turned on here, where it is not for want of the book's statblocks (`untilDrafted`). */
+  readonly why?: MessageKey;
 }
 
 /** The book's tools as its panel holds them: the one on, those offered, and the switch of each. */

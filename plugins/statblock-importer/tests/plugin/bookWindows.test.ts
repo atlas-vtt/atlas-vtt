@@ -148,4 +148,15 @@ describe('a book in a window of its own', () => {
     expect(() => button(panels()[0]!.frame, 'Open in new window')).toThrow();
     job.dispose();
   });
+
+  it('detaches a further view restored on restart, while one opened in this session mounts', async () => {
+    const { job } = makeJob([fiveE(1, 'Aboleth')], 8);
+    const { windows, leaves } = windowed([job]);
+    const restored = Object.assign(new WorkspaceLeaf(), { detach: vi.fn() });
+    await new BookWindowView(restored, windows).setState({ sha256: job.sha256, view: 2 }, { history: false });
+    windows.open(`${job.sha256}~2`);
+    await mounted();
+    expect([restored.detach.mock.calls.length, leaves.length, (leaves[0]?.view as BookWindowView).getState().view, pageIn(leaves[0])?.textContent]).toEqual([1, 1, 2, 'read']);
+    job.dispose();
+  });
 });
