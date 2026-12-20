@@ -14,7 +14,7 @@ import { HandleHitArea } from './utils/handleHitArea';
 import { resizedTokenCenter } from '../grid/gridPlacement';
 import { levelObjects } from '../levels/levelObjects';
 import { mapTokens } from '../tokens/offMap';
-import { TOKEN_TURN_ENDED, TOKEN_TURN_STARTED } from './tokenTurnEvents';
+import { TOKEN_RESIZE_ENDED, TOKEN_RESIZE_STARTED, TOKEN_SIZE_CHANGING, TOKEN_TURN_ENDED, TOKEN_TURN_STARTED, TOKENS_DRAG_UPDATE, TOKENS_RESIZE_UPDATE } from './tokenTurnEvents';
 
 export class TokenResizeUI {
   private viewport: Viewport;
@@ -59,8 +59,8 @@ export class TokenResizeUI {
     });
     
     // Listen for resize events to update handle positions
-    window.addEventListener('atlas-tokens-resize-update', this.onResizeUpdate);
-    window.addEventListener('atlas-tokens-drag-update', this.onTokenDragUpdate);
+    window.addEventListener(TOKENS_RESIZE_UPDATE, this.onResizeUpdate);
+    window.addEventListener(TOKENS_DRAG_UPDATE, this.onTokenDragUpdate);
     
     // Listen for rotation events to hide/show resize handles
     window.addEventListener(TOKEN_TURN_STARTED, this.onRotationStarted);
@@ -312,7 +312,7 @@ export class TokenResizeUI {
     this.resizingTokenIds = selectedIds;
     
     // Hide other UI elements during resize
-    window.dispatchEvent(new CustomEvent('atlas-token-resize-started', {
+    window.dispatchEvent(new CustomEvent(TOKEN_RESIZE_STARTED, {
       detail: { tokenIds: this.resizingTokenIds }
     }));
     
@@ -351,7 +351,7 @@ export class TokenResizeUI {
     this.hasResized = false;
     this.onResizeEnd(e);
     // Drawn again without the size the drag showed
-    window.dispatchEvent(new CustomEvent('atlas-tokens-resize-update', { detail: { tokenIds } }));
+    window.dispatchEvent(new CustomEvent(TOKENS_RESIZE_UPDATE, { detail: { tokenIds } }));
   };
   
   /**
@@ -401,7 +401,7 @@ export class TokenResizeUI {
       }
       
       // Trigger a re-render of tokens to show the resize
-      window.dispatchEvent(new CustomEvent('atlas-tokens-resize-update', { 
+      window.dispatchEvent(new CustomEvent(TOKENS_RESIZE_UPDATE, { 
         detail: { tokenIds: updates.map(u => u.id) } 
       }));
     }
@@ -410,7 +410,7 @@ export class TokenResizeUI {
     this.updateHandlePositions();
     
     // Also trigger rotation handle update since token size changed
-    window.dispatchEvent(new CustomEvent('atlas-token-size-changing', { 
+    window.dispatchEvent(new CustomEvent(TOKEN_SIZE_CHANGING, { 
       detail: { tokenIds: updates.map(u => u.id) } 
     }));
   };
@@ -456,7 +456,7 @@ export class TokenResizeUI {
     }
 
     // Show other UI elements again after resize completes
-    window.dispatchEvent(new CustomEvent('atlas-token-resize-ended', {
+    window.dispatchEvent(new CustomEvent(TOKEN_RESIZE_ENDED, {
       detail: { tokenIds: resizedTokenIds }
     }));
     
@@ -549,8 +549,8 @@ export class TokenResizeUI {
     this.hideAllHandles();
     
     // Remove event listeners
-    window.removeEventListener('atlas-tokens-resize-update', this.onResizeUpdate);
-    window.removeEventListener('atlas-tokens-drag-update', this.onTokenDragUpdate);
+    window.removeEventListener(TOKENS_RESIZE_UPDATE, this.onResizeUpdate);
+    window.removeEventListener(TOKENS_DRAG_UPDATE, this.onTokenDragUpdate);
     window.removeEventListener(TOKEN_TURN_STARTED, this.onRotationStarted);
     window.removeEventListener(TOKEN_TURN_ENDED, this.onRotationEnded);
     

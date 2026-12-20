@@ -87,6 +87,18 @@ export interface PlaceOptions {
   readonly moving?: boolean;
 }
 
+/** Options for `dice.roll`. */
+export interface DiceRollOptions {
+  /** Label shown on the roll card (for example, the book or creature name). */
+  readonly label?: string;
+  /** Subtitle or ability name shown on the roll card. */
+  readonly abilityName?: string;
+  /** Advantage or disadvantage override. */
+  readonly advantage?: 'advantage' | 'disadvantage';
+  /** The window document the roll came from, so a pop-out window shows the roll card when no map is visible there. */
+  readonly document?: Document;
+}
+
 /** What Atlas VTT offers other plugins: `app.plugins.plugins['atlas-vtt'].api`. */
 export interface AtlasApi {
   readonly apiVersion: ApiVersion;
@@ -196,5 +208,13 @@ export interface AtlasApi {
      * where none is) and gives the element Atlas lays over that view for plugins' own panels. Null where no tab could open.
      */
     readonly overlayHost: () => Promise<ViewOverlayHost | null>;
+  };
+  readonly dice: {
+    /**
+     * Rolls `formula` (for example `"2d6+3"` or `"1d20+5 adv"`) with Atlas's dice: into the dice log and 3D dice tray
+     * of an open map on screen (else an open map), and shown at the top right of `options.document` (or the active
+     * window) where no map on screen there shows it. Returns `false` if the formula is refused or nothing can roll it.
+     */
+    readonly roll: (formula: string, options?: DiceRollOptions) => boolean;
   };
 }

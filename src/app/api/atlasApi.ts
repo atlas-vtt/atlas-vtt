@@ -4,13 +4,14 @@ import { bookSummaries, removeBook, setBookProvider, upsertBook } from './apiBoo
 import { bookProvider } from '../books/bookProvider';
 import { BookStore } from '../books/BookStore';
 import { closeAssetManagers, openAssetManagerOn, type OpenAssetManager } from './apiAssetManager';
+import { rollApiDice, type RollOffMap } from './apiDice';
 import { releaseHandoutWatches, showPlayerImage, watchHandouts } from './apiPlayerView';
 import { handoutShown, takeBackHandout } from '../packages/components/player-window-bar/playerHandout';
 import { collectionSummaries, createCollectionWithDialog, defaultCollectionId } from './apiCollections';
 import { gameSystemSummaries } from './apiGameSystems';
 import { tokenRing } from './apiTokenRing';
 import { createToken, listTokens, removeTokens, updateToken } from './apiTokens';
-import type { AssetManagerShow, AssetManagerTabId, AtlasApi, BookProvider, BookSummary, CollectionSummary, GameSystemSummary, Remove, SettingMount, TemplateSummary, TokenOverlay } from './apiTypes';
+import type { AssetManagerShow, AssetManagerTabId, AtlasApi, BookProvider, BookSummary, CollectionSummary, DiceRollOptions, GameSystemSummary, Remove, SettingMount, TemplateSummary, TokenOverlay } from './apiTypes';
 import { AtlasUnloaded, type Running } from './apiRunning';
 import { API_VERSION } from './apiVersion';
 import { appearanceSettings, tokenOverlays } from './extensionPoints';
@@ -28,10 +29,11 @@ export type ApiApp = () => App | null;
 
 const runningOf = (app: ApiApp): Running => () => app() !== null;
 
-/** What Atlas's plugin object does for the API: open the asset manager over the window, and a start page. */
+/** What Atlas's plugin object does for the API: open the asset manager over the window, a start page, and off-map dice. */
 export interface AtlasHosts {
   readonly openAssetManager: OpenAssetManager;
   readonly openStartPage: OpenStartPage;
+  readonly rollOffMap?: RollOffMap;
 }
 
 const resolvedNull = (): Promise<null> => Promise.resolve(null);
@@ -135,6 +137,9 @@ export function createAtlasApi(app: App, running: ApiApp, atlasVersion: string, 
     }),
     views: freeze({
       overlayHost: awaitingWhileRunning(running, resolvedNull, (app, isRunning) => overlayHost(app, hosts.openStartPage, isRunning)),
+    }),
+    dice: freeze({
+      roll: whileRunning(running, () => false, (app, formula: string, options?: DiceRollOptions) => rollApiDice(app, hosts.rollOffMap, formula, options)),
     }),
   });
 }

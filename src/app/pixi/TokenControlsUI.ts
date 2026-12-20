@@ -23,7 +23,7 @@ import { visibleResources } from '../resources/visibleResources';
 import { levelObjects } from '../levels/levelObjects';
 import { mapTokens } from '../tokens/offMap';
 import { actsOnPress } from './input/pressTargets';
-import { TOKEN_TURN_ENDED, TOKEN_TURN_STARTED } from './tokenTurnEvents';
+import { TOKEN_RESIZE_ENDED, TOKEN_RESIZE_STARTED, TOKEN_TURN_ENDED, TOKEN_TURN_STARTED } from './tokenTurnEvents';
 
 type ControlIconType = 'plus' | 'minus';
 
@@ -124,8 +124,8 @@ export class TokenControlsUI {
     this.stopPointerWatch = deviceProfile().onPointerChange(() => this.layOutButtons());
 
     // Listen for resize events to hide/show controls
-    window.addEventListener('atlas-token-resize-started', this.onResizeStarted);
-    window.addEventListener('atlas-token-resize-ended', this.onResizeEnded);
+    window.addEventListener(TOKEN_RESIZE_STARTED, this.onResizeStarted);
+    window.addEventListener(TOKEN_RESIZE_ENDED, this.onResizeEnded);
     
     // Listen for rotation events to hide/show controls
     window.addEventListener(TOKEN_TURN_STARTED, this.onRotationStarted);
@@ -525,8 +525,8 @@ export class TokenControlsUI {
     this.stopPointerWatch();
     
     // Remove resize event listeners
-    window.removeEventListener('atlas-token-resize-started', this.onResizeStarted);
-    window.removeEventListener('atlas-token-resize-ended', this.onResizeEnded);
+    window.removeEventListener(TOKEN_RESIZE_STARTED, this.onResizeStarted);
+    window.removeEventListener(TOKEN_RESIZE_ENDED, this.onResizeEnded);
     
     // Remove rotation event listeners
     window.removeEventListener(TOKEN_TURN_STARTED, this.onRotationStarted);
