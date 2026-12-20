@@ -17,6 +17,10 @@
       padding: $panel-inset $panel-inset 0;
       cursor: default;
 
+      &:has(> .asi-book-header__end) {
+        grid-template-columns: minmax(max-content, 1fr) minmax(0, max-content) minmax(max-content, 1fr);
+      }
+
       > .asi-scan__file {
         text-align: center;
       }
@@ -25,6 +29,19 @@
     .asi-book-header__start {
       @include atlas-flex-row($spacing-m);
       justify-self: start;
+    }
+
+    // Stands beside the panel's window buttons at the same gap they keep between themselves; collapses cleanly when a
+    // docked tool panel claims the window buttons' corner (`--atlas-overlay-close-room: 0px`).
+    .asi-book-header__end {
+      @include atlas-flex-row($spacing-xs);
+      box-sizing: border-box;
+      justify-self: end;
+      padding-inline-end: max(0px, calc(var(--atlas-overlay-close-room, 0px) - #{$panel-inset} + #{$spacing-xs}));
+    }
+
+    .asi-book-header__help.btn {
+      @include atlas-close-button($panel-inset);
     }
   }
 }

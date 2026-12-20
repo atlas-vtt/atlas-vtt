@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { t } from '../../i18n';
 import type { Importer } from '../../plugin/Importer';
+import { PanelModalProvider } from '../common/panelModal';
 import { BookOpening } from '../panel/BookPage';
 import { PanelProvider, type BookName, type Panel } from '../panel/PanelContext';
 import type { ScanKeys } from '../read/scanKeys';
@@ -21,6 +22,8 @@ export interface ScreenBookProps {
 
 const none = (): void => undefined;
 const unsubscribed = (): (() => void) => none;
+/** A DM screen box never takes modal ownership of the whole Obsidian window. */
+const SCREEN_MODAL = { modal: false, onModal: unsubscribed };
 
 /**
  * A book of the library in a box of Atlas's DM screen, for reading: the book's session, the one its panel has where it
@@ -53,8 +56,10 @@ export function ScreenBook({ sha256, importer, keys, width, zoom, onZoom }: Scre
   if (!panel && (title === null || unopened)) return <p className="asi-screen-book__missing">{t('reader.screen.missing')}</p>;
   if (!panel) return <BookOpening />;
   return (
-    <PanelProvider value={panel}>
-      <ScreenReader width={width} zoom={zoom} onZoom={onZoom} />
-    </PanelProvider>
+    <PanelModalProvider panel={SCREEN_MODAL}>
+      <PanelProvider value={panel}>
+        <ScreenReader width={width} zoom={zoom} onZoom={onZoom} />
+      </PanelProvider>
+    </PanelModalProvider>
   );
 }

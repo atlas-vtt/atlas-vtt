@@ -159,6 +159,7 @@ $edge-hit: 6px;
     // view as the book sets out, Atlas's window of books fading out, still takes a press where they stand.
     .asi-panel[data-flying] > .asi-panel__buttons,
     .asi-panel[data-flying] .asi-reader-bar__tools,
+    .asi-panel[data-flying] .asi-book-header__end,
     .asi-panel[data-idle] > .asi-panel__buttons {
       opacity: 0;
       pointer-events: none;

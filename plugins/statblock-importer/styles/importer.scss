@@ -8,6 +8,7 @@
 @use 'parts/found' as found;
 @use 'parts/review' as review;
 @use 'parts/dialog' as dialog;
+@use 'parts/cheat-sheet' as cheat-sheet;
 @use 'parts/start' as start;
 @use 'parts/library' as library;
 @use 'parts/workspace' as workspace;
@@ -50,6 +51,7 @@
 @include found.found;
 @include review.review;
 @include dialog.dialog;
+@include cheat-sheet.cheat-sheet;
 @include start.start;
 @include library.library;
 

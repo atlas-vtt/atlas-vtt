@@ -6,6 +6,7 @@
 @mixin screen-book {
   .asi-importer {
     .asi-screen-book {
+      position: relative;
       box-sizing: border-box;
       height: 100%;
       overflow: hidden;

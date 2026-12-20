@@ -1,5 +1,5 @@
 import React from 'react';
-import { Check, X, type LucideIcon } from 'lucide-react';
+import { Check, Keyboard, X, type LucideIcon } from 'lucide-react';
 
 /**
  * Atlas's parts as Atlas's components render them (`Button`, `CloseButton`, `SegmentedControl`, `TagManagerTabs`,
@@ -61,4 +61,34 @@ export function atlasConfirm({ title, icon, message, cancel, confirm }: DialogTe
         atlasClose()),
       h('div', { className: 'atlas-text-dialog__body' }, h('p', { className: 'atlas-text-dialog__message' }, message)),
       h('div', { className: 'atlas-text-dialog__footer' }, atlasButton('outline', 'sm', cancel), atlasButton('destructive', 'sm', confirm))));
+}
+
+export interface CheatSheetPartSection {
+  readonly title: string;
+  readonly rows: readonly { readonly id: string; readonly label: string; readonly combos: readonly (readonly string[])[]; readonly gesture?: string }[];
+}
+
+/** Atlas's cheat sheet (`HotkeyHelp.tsx`), centred in its box with the sections and footer given. */
+export function atlasCheatSheet(title: string, sections: readonly CheatSheetPartSection[], footer: string, orText = 'or'): React.ReactElement {
+  return h('div', { style: { position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', padding: '24px' } },
+    h('div', { className: 'atlas-cheat-sheet', role: 'dialog', tabIndex: -1 },
+      h('header', { className: 'atlas-cheat-sheet__header' },
+        h('h2', null, h(Keyboard, { 'aria-hidden': true }), title),
+        atlasClose()),
+      h('div', { className: 'atlas-cheat-sheet__body' },
+        h('div', { className: 'atlas-cheat-sheet__sections' },
+          ...sections.map((section) => h('section', { key: section.title, className: 'atlas-cheat-sheet__section' },
+            h('h3', null, section.title),
+            h('dl', null,
+              ...section.rows.map((row) => h('div', { key: row.id, className: 'atlas-cheat-sheet__row' },
+                h('dt', null, row.label),
+                h('dd', null,
+                  h('span', { className: 'atlas-cheat-sheet__keys' },
+                    ...row.combos.flatMap((caps, index) => [
+                      ...(index > 0 ? [h('span', { key: `or-${index}`, className: 'atlas-cheat-sheet__or' }, orText)] : []),
+                      h('kbd', { key: `combo-${index}`, className: 'atlas-cheat-sheet__combo' },
+                        ...caps.map((cap, capIndex) => h('kbd', { key: capIndex, className: 'atlas-cheat-sheet__cap' }, cap))),
+                    ]),
+                    ...(row.gesture ? [h('span', { key: 'gesture', className: 'atlas-cheat-sheet__gesture' }, row.gesture)] : [])))))))))),
+      h('footer', { className: 'atlas-cheat-sheet__footer' }, footer)));
 }

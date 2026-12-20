@@ -1,11 +1,18 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { PlaceInbox } from '../../read/placeInbox';
-import { usePanel } from '../panel/PanelContext';
+import { useAtlas, usePanel } from '../panel/PanelContext';
 import { NARROW_PX } from '../panel/usePanelLayout';
+import { BookCheatSheet } from '../read/BookCheatSheet';
+import { useWindowCheatSheet } from '../read/cheatSheetState';
 import { PagesProvider } from '../read/PagesContext';
 import { PageTurnProvider, useSettingsPageTurns } from '../read/PageTurnContext';
 import { pageTurnSounds } from '../read/pageTurnSound';
 import { ReaderView } from '../read/ReaderView';
+import { useHandoutKey } from '../show/useHandoutKey';
+import { ShowTool } from '../show/ShowTool';
+import { toolOf } from '../tools/readerTools';
+import { ToolHosts, ToolHostsProvider } from '../tools/toolHosts';
+import { ToolsProvider, type PagesTool, type Tools } from '../tools/ToolsContext';
 import { useBookPages, useStatblockNames } from '../panel/useBookPages';
 
 /** Whether the box is too narrow for two pages, by the rule a floating panel follows; known at once from `width`, then followed. */
@@ -30,14 +37,43 @@ function useNarrow(root: RefObject<HTMLElement | null>, width: number): boolean 
  * the book's, as every view of it shows them.
  */
 export function ScreenReader({ width, zoom, onZoom }: { width: number; zoom: number | null; onZoom: (zoom: number) => void }): React.JSX.Element {
-  const { session: job, settings } = usePanel();
+  const { session: job, settings, keys } = usePanel();
+  const atlas = useAtlas();
   const root = useRef<HTMLDivElement>(null);
   const narrow = useNarrow(root, width);
   // Its own rule, by the box's width: the book's panel's choice of one page or two is the panel's.
-  const { viewer, pages } = useBookPages(job, narrow ? 'single' : 'spread', zoom);
+  const { viewer, dispatch, pages } = useBookPages(job, narrow ? 'single' : 'spread', zoom);
   useEffect(() => {
     onZoom(viewer.zoom);
   }, [onZoom, viewer.zoom]);
+  const canShowHandout = (atlas?.playerView ?? null) !== null;
+  const [showing, setShowing] = useState(false);
+  const showActive = canShowHandout && showing;
+  useEffect(() => (showActive ? keys.useEscape(() => {
+    setShowing(false);
+    return true;
+  }, 'tool') : undefined), [keys, showActive]);
+  useHandoutKey(keys, { canToggle: canShowHandout, onToggle: () => setShowing((was) => !was) });
+  const { open: helpOpen, openSheet, closeSheet } = useWindowCheatSheet(root);
+  useEffect(() => keys.useHelp((held) => {
+    if (helpOpen) {
+      closeSheet();
+      return true;
+    }
+    if (held) return false;
+    openSheet();
+    return true;
+  }), [keys, helpOpen, openSheet, closeSheet]);
+  const showTool = useMemo(() => toolOf('show'), []);
+  const tools = useMemo((): Tools => ({
+    active: showActive ? 'show' : null,
+    offered: canShowHandout ? [{ tool: showTool, ready: true }] : [],
+    toggle: (id) => {
+      if (id === 'show' && canShowHandout) setShowing((was) => !was);
+    },
+  }), [showActive, canShowHandout, showTool]);
+  const onPages: PagesTool | null = showActive ? { tool: showTool, render: (end) => <ShowTool viewer={viewer} dispatch={dispatch} end={end} /> } : null;
+  const hosts = useMemo(() => new ToolHosts(), []);
   const turns = useSettingsPageTurns(settings, pageTurnSounds, root);
   const statblocks = useStatblockNames(job);
   // No link is followed into this view: links open the book's panel.
@@ -45,19 +81,24 @@ export function ScreenReader({ width, zoom, onZoom }: { width: number; zoom: num
   return (
     <PagesProvider value={pages}>
       <PageTurnProvider value={turns}>
-        <div
-          ref={root}
-          className="asi-screen-book"
-          data-narrow={narrow || undefined}
-          tabIndex={-1}
-          // A press anywhere in the book gives it the keys, which Atlas hears only from inside its box.
-          onPointerDownCapture={(event) => {
-            const element = event.currentTarget;
-            if (!element.contains(element.ownerDocument.activeElement)) element.focus({ preventScroll: true });
-          }}
-        >
-          <ReaderView inbox={inbox} compact={narrow} floating={false} statblocks={statblocks} roomKey="screen" />
-        </div>
+        <ToolsProvider value={tools}>
+          <ToolHostsProvider value={hosts}>
+            <div
+              ref={root}
+              className="asi-screen-book"
+              data-narrow={narrow || undefined}
+              tabIndex={-1}
+              // A press anywhere in the book gives it the keys, which Atlas hears only from inside its box.
+              onPointerDownCapture={(event) => {
+                const element = event.currentTarget;
+                if (!element.contains(element.ownerDocument.activeElement)) element.focus({ preventScroll: true });
+              }}
+            >
+              <ReaderView inbox={inbox} compact={narrow} floating={false} statblocks={statblocks} tool={onPages} roomKey="screen" />
+              <BookCheatSheet open={helpOpen} onClose={closeSheet} root={root} />
+            </div>
+          </ToolHostsProvider>
+        </ToolsProvider>
       </PageTurnProvider>
     </PagesProvider>
   );
