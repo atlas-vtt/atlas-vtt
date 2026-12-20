@@ -1,6 +1,9 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react';
+import type { Rect } from '../../geometry/rect';
 import { COVER_OPEN, coverOf } from '../../panels/flight/coverOpen';
+import type { CropInsets } from '../../read/pageCrop';
 import { drawsLeaf, pageTurnOf, soundDue, type TurnView } from '../../read/pageTurn';
+import type { PageTone } from '../../read/readerTypes';
 import type { PageBitmap } from '../../worker/protocol';
 import { reducedMotionIn } from '../common/usePrefersReducedMotion';
 import { openCover } from './coverTurn';
@@ -18,9 +21,22 @@ export interface TurnScene {
   readonly bitmapOf: (page: number) => PageBitmap | null;
   /** A page's highlights as they are now. */
   readonly marksOf: MarksOf;
+  /** Per-book reading tone applied to turning-leaf faces and paper sheets. */
+  readonly tone?: PageTone;
+  /** Active normalized margin crop applied to turning-leaf faces. */
+  readonly crop?: CropInsets;
+  /** Raw uncropped page size in page points, for dark-mode art preservation. */
+  readonly pageSizeOf?: (page: number) => { readonly width: number; readonly height: number };
+  /** Cached art regions for dark-mode art preservation. */
+  readonly artRectsOf?: (page: number) => readonly Rect[];
 }
 
-const keyOf = ({ view, geometry }: TurnScene): string => [view.pageCount, view.layout, view.view, view.zoom, view.moved, geometry?.slotWidth, geometry?.slotHeight, geometry?.spine].join('|');
+const keyOf = ({ view, geometry, tone, crop }: TurnScene): string => [
+  view.pageCount, view.layout, view.view, view.zoom, view.moved,
+  geometry?.slotWidth, geometry?.slotHeight, geometry?.spine,
+  tone ?? 'paper',
+  crop ? `${crop.top},${crop.right},${crop.bottom},${crop.left}` : '0',
+].join('|');
 
 /**
  * Turns the spread's pages as a book's: a turn page by page plays the sound of paper and draws a leaf turning over in
@@ -66,7 +82,13 @@ export function usePageTurn(host: RefObject<HTMLDivElement | null>, scene: TurnS
     if (!plan || !bitmaps) return;
     const started = turnLeaf(element, plan, bitmaps, () => {
       if (leaf.current === started) leaf.current = null;
-    }, { marksOf: now.scene.marksOf });
+    }, {
+      marksOf: now.scene.marksOf,
+      ...(now.scene.tone && { tone: now.scene.tone }),
+      ...(now.scene.crop && { crop: now.scene.crop }),
+      ...(now.scene.pageSizeOf && { pageSizeOf: now.scene.pageSizeOf }),
+      ...(now.scene.artRectsOf && { artRectsOf: now.scene.artRectsOf }),
+    });
     leaf.current = started;
     // `key` stands for the view and the slots' geometry; the scene's book is told apart by the view.
   }, [host, key, scene.view.book]);

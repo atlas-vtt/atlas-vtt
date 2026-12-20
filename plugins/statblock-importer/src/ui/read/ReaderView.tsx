@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react';
+import { useStore } from 'zustand';
 import { unionAll } from '../../geometry/rect';
 import type { PlaceInbox } from '../../read/placeInbox';
 import { pageHeightOf, pageRectOf, sameRect } from '../../read/readerGeometry';
@@ -23,6 +24,7 @@ import type { NamingBookmark } from './BookmarkButtons';
 import { NO_QUERIES, ReaderSide, type SideQueries } from './ReaderSide';
 import type { SideList } from './SideSearch';
 import { ToolHostsProvider, useReaderHosts } from '../tools/toolHosts';
+import { useBookCrop } from './useBookCrop';
 import { useFocusKept } from './useFocusKept';
 import type { EndPanel, PagesTool } from '../tools/ToolsContext';
 
@@ -43,9 +45,10 @@ const JUMP_TARGET = '.asi-reader-link, button.asi-reader-side__row, button.asi-b
 /** Scrolls the zoomed spread so `top` (page points) of `page` stands near its top; whether the page was there to scroll to. */
 function scrollToPlace(root: HTMLElement | null, page: number, top: number, pageHeight: number): boolean {
   const element = root?.querySelector(`[data-reader-page="${page}"]`);
+  const surface = element?.querySelector('.asi-reader-page__surface') ?? element;
   const area = element?.closest('.asi-book-spread');
-  if (!element || !area || pageHeight <= 0) return false;
-  const box = element.getBoundingClientRect();
+  if (!surface || !area || pageHeight <= 0) return false;
+  const box = surface.getBoundingClientRect();
   const offset = box.top - area.getBoundingClientRect().top + area.scrollTop;
   area.scrollTop = Math.max(0, offset + ((top - ABOVE) / pageHeight) * box.height);
   return true;
@@ -64,6 +67,8 @@ function scrollToPlace(root: HTMLElement | null, page: number, top: number, page
  */
 export function ReaderView({ inbox, compact, floating, statblocks, tool = null, roomKey = 'read' }: { inbox: PlaceInbox; compact: boolean; floating: boolean; statblocks: readonly StatblockName[] | null; tool?: PagesTool | null; roomKey?: string }): React.JSX.Element {
   const job = useBookSession();
+  const crop = useBookCrop(job);
+  const tone = useStore(job.reader.store, (record) => record.tone ?? 'paper');
   const { app, keys, kept, view } = usePanel();
   const { viewer, dispatch: turn } = usePages();
   const pageCount = usePageCount();
@@ -251,7 +256,7 @@ export function ReaderView({ inbox, compact, floating, statblocks, tool = null, 
                   {side && <ReaderSide statblocks={statblocks ?? NO_NAMES} queries={queries} onQuery={onQuery} naming={naming} {...(compact && { onWent: () => setSide(false) })} />}
                   {tool?.render(end)}
                   <div ref={spreadHost} className="asi-reader__spread">
-                    <SpreadView roomKey={view && view.number > 1 ? `${roomKey}~${view.number}` : roomKey} renderPage={(slot) => <ReaderPage {...slot} />} />
+                    <SpreadView roomKey={view && view.number > 1 ? `${roomKey}~${view.number}` : roomKey} crop={crop} tone={tone} renderPage={(slot) => <ReaderPage {...slot} />} />
                     {sheet && (
                       <div
                         className="asi-reader__scrim"

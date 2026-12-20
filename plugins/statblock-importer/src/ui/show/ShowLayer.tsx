@@ -42,7 +42,7 @@ function ShowButton({ busy, onShow }: { busy: boolean; onShow: () => void }): Re
   useLayoutEffect(() => {
     const own = button.current;
     const box = own?.parentElement;
-    const page = own?.closest('.asi-show-layer');
+    const page = own?.closest('.asi-reader-page') ?? own?.closest('.asi-show-layer');
     if (!own || !box || !page) return;
     const next = placeOf(own.getBoundingClientRect(), box.getBoundingClientRect(), page.getBoundingClientRect());
     setAt((now) => (now.place === next.place && Math.abs(now.shift - next.shift) < 0.5 ? now : next));

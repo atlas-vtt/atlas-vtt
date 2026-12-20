@@ -3,16 +3,19 @@ import { SunMoon } from 'lucide-react';
 import { useStore } from 'zustand';
 import { layerOverridesOf } from '../../book/pdfCoverReuse';
 import { t } from '../../i18n';
+import { DEFAULT_CUSTOM_CROP, isCropActive, MAX_CUSTOM_INSET, type PageCropMode } from '../../read/pageCrop';
 import type { PageTone } from '../../read/readerTypes';
 import type { PdfLayer } from '../../source/pdfTypes';
 import { Button, LabelTooltip, SegmentedControl, ToggleSwitch } from '../common/primitives';
 import type { SegmentedOption } from '../kit/SegmentedControl';
 import { useBookSession, usePanel } from '../panel/PanelContext';
+import { cachedAutoCrop } from './useBookCrop';
 
 const POPOVER_WIDTH = 256;
 const EDGE = 8;
 const BOUNDS = '.asi-screen-book, .asi-scan';
 const NO_LAYERS: readonly PdfLayer[] = [];
+const MAX_PERCENT = Math.round(MAX_CUSTOM_INSET * 100);
 
 /** Keeps the display popover inside the book's panel, DM screen box, or popout window. */
 function usePopoverRoom(root: RefObject<HTMLElement | null>, open: boolean): void {
@@ -49,14 +52,32 @@ function toneOptions(): readonly SegmentedOption<PageTone>[] {
   ];
 }
 
+function marginOptions(): readonly SegmentedOption<PageCropMode>[] {
+  return [
+    { value: 'off', label: t('reader.display.margins.off') },
+    { value: 'auto', label: t('reader.display.margins.auto') },
+    { value: 'custom', label: t('reader.display.margins.custom') },
+  ];
+}
+
+function clampPercent(value: number): number {
+  return Math.min(MAX_CUSTOM_INSET, Math.max(0, Math.round(value * 100) / 100));
+}
+
 /**
  * Quiet icon-only button in the reader's bar opening a compact popover for per-book reading tone
- * (Original / Sepia / Dark) and, when the PDF defines optional content groups, per-layer visibility toggles.
+ * (Original / Sepia / Dark), margin cropping (Full / Auto / Custom), and per-layer visibility toggles.
  */
 export function PageDisplayMenu(): React.JSX.Element {
   const job = useBookSession();
   const { keys } = usePanel();
   const tone = useStore(job.reader.store, (record) => record.tone ?? 'paper');
+  const crop = useStore(job.reader.store, (record) => record.crop);
+  const cropMode: PageCropMode = crop?.mode ?? 'off';
+  const customX = crop?.mode === 'custom' ? crop.x : DEFAULT_CUSTOM_CROP.x;
+  const customY = crop?.mode === 'custom' ? crop.y : DEFAULT_CUSTOM_CROP.y;
+  const lastCustom = useRef<{ x: number; y: number }>({ x: customX, y: customY });
+  if (crop?.mode === 'custom') lastCustom.current = { x: crop.x, y: crop.y };
   const [open, setOpen] = useState(false);
   const [layers, setLayers] = useState<readonly PdfLayer[]>(NO_LAYERS);
   const root = useRef<HTMLDivElement>(null);
@@ -97,6 +118,22 @@ export function PageDisplayMenu(): React.JSX.Element {
       live = false;
     };
   }, [open, job]);
+
+  const setMarginMode = useCallback((mode: PageCropMode): void => {
+    if (mode === 'off') {
+      job.reader.edit({ type: 'crop', crop: { mode: 'off' } });
+      return;
+    }
+    if (mode === 'auto') {
+      job.reader.edit({ type: 'crop', crop: { mode: 'auto' } });
+      return;
+    }
+    const auto = cropMode === 'auto' ? cachedAutoCrop(job.document) : null;
+    const seed = auto && isCropActive(auto)
+      ? { x: clampPercent((auto.left + auto.right) / 2), y: clampPercent((auto.top + auto.bottom) / 2) }
+      : lastCustom.current;
+    job.reader.edit({ type: 'crop', crop: { mode: 'custom', x: seed.x, y: seed.y } });
+  }, [job, cropMode]);
 
   const toggleLayer = useCallback((layer: PdfLayer): void => {
     if (!job.document.setLayerVisible) return;
@@ -155,6 +192,52 @@ export function PageDisplayMenu(): React.JSX.Element {
               onChange={(next) => job.reader.edit({ type: 'tone', tone: next })}
               ariaLabel={t('reader.display.tone')}
             />
+          </div>
+          <div className="asi-page-display__section">
+            <span className="asi-page-display__heading">{t('reader.display.margins')}</span>
+            <SegmentedControl
+              compact
+              value={cropMode}
+              options={marginOptions()}
+              onChange={setMarginMode}
+              ariaLabel={t('reader.display.margins')}
+            />
+            {cropMode === 'custom' && (
+              <div className="asi-page-display__sliders">
+                <label className="asi-page-display__slider" htmlFor={`${baseId}-crop-x`}>
+                  <span className="asi-page-display__slider-head">
+                    <span className="asi-page-display__slider-label">{t('reader.display.margins.sides')}</span>
+                    <span className="asi-page-display__slider-value">{`${Math.round(customX * 100)}%`}</span>
+                  </span>
+                  <input
+                    id={`${baseId}-crop-x`}
+                    type="range"
+                    className="asi-page-display__range"
+                    min={0}
+                    max={MAX_PERCENT}
+                    step={1}
+                    value={Math.round(customX * 100)}
+                    onChange={(event) => job.reader.edit({ type: 'crop', crop: { mode: 'custom', x: Number(event.target.value) / 100, y: customY } })}
+                  />
+                </label>
+                <label className="asi-page-display__slider" htmlFor={`${baseId}-crop-y`}>
+                  <span className="asi-page-display__slider-head">
+                    <span className="asi-page-display__slider-label">{t('reader.display.margins.vertical')}</span>
+                    <span className="asi-page-display__slider-value">{`${Math.round(customY * 100)}%`}</span>
+                  </span>
+                  <input
+                    id={`${baseId}-crop-y`}
+                    type="range"
+                    className="asi-page-display__range"
+                    min={0}
+                    max={MAX_PERCENT}
+                    step={1}
+                    value={Math.round(customY * 100)}
+                    onChange={(event) => job.reader.edit({ type: 'crop', crop: { mode: 'custom', x: customX, y: Number(event.target.value) / 100 } })}
+                  />
+                </label>
+              </div>
+            )}
           </div>
           {layers.length > 0 && (
             <div className="asi-page-display__section asi-page-display__section--layers">

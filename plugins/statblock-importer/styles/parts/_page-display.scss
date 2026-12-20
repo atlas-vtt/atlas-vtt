@@ -65,6 +65,84 @@
       font-weight: $font-weight-medium;
     }
 
+    .asi-page-display__sliders {
+      @include atlas-flex-col($spacing-s);
+      padding-top: $spacing-xs;
+    }
+
+    .asi-page-display__slider {
+      @include atlas-flex-col($spacing-xs);
+      margin: 0;
+    }
+
+    .asi-page-display__slider-head {
+      @include atlas-flex-row($spacing-s);
+      justify-content: space-between;
+      font-size: $font-ui-smaller;
+    }
+
+    .asi-page-display__slider-label {
+      color: var(--text-normal);
+    }
+
+    .asi-page-display__slider-value {
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .asi-page-display__range {
+      appearance: none;
+      width: 100%;
+      height: 18px;
+      margin: 0;
+      padding: 0;
+      border: none;
+      background: transparent;
+      box-shadow: none;
+      outline: none;
+      cursor: pointer;
+
+      &:focus,
+      &:focus-visible,
+      &:active {
+        outline: none;
+        box-shadow: none;
+      }
+
+      &::-webkit-slider-runnable-track {
+        height: 4px;
+        border-radius: $radius-full;
+        background: var(--background-modifier-border-hover);
+      }
+
+      &::-webkit-slider-thumb {
+        appearance: none;
+        width: 14px;
+        height: 14px;
+        margin-top: -5px;
+        border: 0;
+        border-radius: $radius-full;
+        background: var(--text-normal);
+        box-shadow: none;
+      }
+
+      &::-moz-range-track {
+        height: 4px;
+        border: 0;
+        border-radius: $radius-full;
+        background: var(--background-modifier-border-hover);
+      }
+
+      &::-moz-range-thumb {
+        width: 14px;
+        height: 14px;
+        border: 0;
+        border-radius: $radius-full;
+        background: var(--text-normal);
+        box-shadow: none;
+      }
+    }
+
     .asi-page-display__reset.btn {
       flex: none;
       height: 24px;

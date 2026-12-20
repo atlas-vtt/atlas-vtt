@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import { Link, StickyNote, Trash2 } from 'lucide-react';
 import { unionAll, type Rect } from '../../geometry/rect';
 import { t } from '../../i18n';
+import { cropVisible, NO_CROP, type CropInsets } from '../../read/pageCrop';
 import { userRectOf } from '../../read/readerGeometry';
 import { highlightSubpath } from '../../read/readerLinks';
 import { HIGHLIGHT_COLORS, type Highlight, type HighlightColor, type ReaderPage } from '../../read/readerTypes';
@@ -19,12 +20,18 @@ import { showUndoNotice } from '../notice/notices';
 /** Below this share of the page's height a popover stands above its text rather than under it. */
 const LOW = 0.8;
 
-/** Where a popover stands: under the text it is about, or above it near the page's foot. */
-function placeOf(rects: readonly Rect[], page: PageSize): React.CSSProperties {
+/** Where a popover stands: under the text it is about, or above it near the visible page's foot. */
+function placeOf(rects: readonly Rect[], page: PageSize, crop: CropInsets = NO_CROP): React.CSSProperties {
   const box = unionAll(rects) ?? [0, 0, 0, 0];
-  const share = (value: number, of: number): string => `${(value / Math.max(1, of)) * 100}%`;
-  const below = box[3] / Math.max(1, page.height) < LOW;
-  return below ? { left: share(box[0], page.width), top: share(box[3], page.height) } : { left: share(box[0], page.width), bottom: share(page.height - box[1], page.height) };
+  const visible = cropVisible(crop);
+  const vWidth = Math.max(1, page.width * visible.width);
+  const vHeight = Math.max(1, page.height * visible.height);
+  const x0 = box[0] - crop.left * page.width;
+  const y0 = box[1] - crop.top * page.height;
+  const y1 = box[3] - crop.top * page.height;
+  const share = (value: number, of: number): string => `${(value / of) * 100}%`;
+  const below = y1 / vHeight < LOW;
+  return below ? { left: share(x0, vWidth), top: share(y1, vHeight) } : { left: share(x0, vWidth), bottom: share(vHeight - y0, vHeight) };
 }
 
 /** The link to `rects` on `pageIndex`, as a highlight of `color` or as selected text. */
@@ -62,7 +69,7 @@ function newId(): string {
 }
 
 /** Text just selected: a colour makes it a highlight, and its link, an icon named by its tooltip, can be copied or dragged out. */
-export function SelectionPopover({ selection, data, page }: { selection: PageSelection; data: ReaderPage; page: PageSize }): React.JSX.Element {
+export function SelectionPopover({ selection, data, page, crop = NO_CROP }: { selection: PageSelection; data: ReaderPage; page: PageSize; crop?: CropInsets }): React.JSX.Element {
   const job = useBookSession();
   const { dispatchFocus, link } = useReader();
   const box = useRef<HTMLDivElement>(null);
@@ -77,7 +84,7 @@ export function SelectionPopover({ selection, data, page }: { selection: PageSel
     dispatchFocus({ type: 'close' });
   };
   return (
-    <div ref={box} className="asi-reader-popover" style={placeOf(selection.rects, page)} role="dialog" aria-label={t('reader.selection.label')}>
+    <div ref={box} className="asi-reader-popover" style={placeOf(selection.rects, page, crop)} role="dialog" aria-label={t('reader.selection.label')}>
       <div className="asi-reader-popover__row">
         <Colors chosen={null} onPick={highlight} />
         <div className="asi-reader-popover__actions">
@@ -93,7 +100,7 @@ export function SelectionPopover({ selection, data, page }: { selection: PageSel
  * has them: its link first, its note, its removal last. Its note shows under them, and is written there once its button
  * or the note itself is pressed; nothing opens it by itself.
  */
-export function HighlightPopover({ highlight, data, page }: { highlight: Highlight; data: ReaderPage; page: PageSize }): React.JSX.Element {
+export function HighlightPopover({ highlight, data, page, crop = NO_CROP }: { highlight: Highlight; data: ReaderPage; page: PageSize; crop?: CropInsets }): React.JSX.Element {
   const job = useBookSession();
   const { dispatchFocus, link } = useReader();
   const box = useRef<HTMLDivElement>(null);
@@ -107,7 +114,7 @@ export function HighlightPopover({ highlight, data, page }: { highlight: Highlig
     if (highlight.note) showUndoNotice(t('reader.note.removed'), t('reader.note.undo'), () => job.reader.edit({ type: 'highlight', highlight }));
   };
   return (
-    <div ref={box} className="asi-reader-popover" style={placeOf(highlight.rects, page)} role="dialog" aria-label={t('reader.highlight.label')}>
+    <div ref={box} className="asi-reader-popover" style={placeOf(highlight.rects, page, crop)} role="dialog" aria-label={t('reader.highlight.label')}>
       <div className="asi-reader-popover__row">
         <Colors chosen={highlight.color} onPick={(color) => job.reader.edit({ type: 'recolor', id: highlight.id, color })} />
         <div className="asi-reader-popover__actions">

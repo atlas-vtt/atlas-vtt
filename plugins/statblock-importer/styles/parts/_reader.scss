@@ -428,6 +428,30 @@ $side-row-gap: $spacing-xs;
       }
     }
 
+    // Inner clip and full-page coordinate surface (`ReaderPage.tsx`): uncropped pages keep overflow visible so tool
+    // grips stay intact; cropped pages clip cleanly to the outer page's rounded corners.
+    .asi-reader-page__clip,
+    .asi-reader-page__surface {
+      position: absolute;
+      inset: 0;
+    }
+
+    .asi-reader-page[data-cropped] {
+      .asi-reader-page__clip {
+        overflow: hidden;
+        border-radius: inherit;
+      }
+
+      .asi-reader-page__surface {
+        right: auto;
+        bottom: auto;
+      }
+
+      .asi-book-page__canvas {
+        border-radius: 0;
+      }
+    }
+
     // Per-book page tones: match unloaded paper surface and adapt overlay blending on dark charcoal pages so
     // highlights, search marks and text selection stay clearly legible.
     .asi-reader-page[data-tone='sepia'] {
