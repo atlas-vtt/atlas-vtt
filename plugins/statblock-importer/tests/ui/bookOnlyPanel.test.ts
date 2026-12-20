@@ -216,6 +216,17 @@ describe('Zen mode and the page layout, each book\'s own', () => {
     expect([zenOf(first), zenOf(second), first.session.reader.store.getState().layout, second.session.reader.store.getState().layout]).toEqual([true, false, undefined, 'single']);
   });
 
+  it('shows Zen mode by a leaf of its own, never the full size button\'s arrows, filled while on', async () => {
+    const { layers, settings } = await view();
+    const book = await openBook(layers, settings);
+    const icon = (label: string): string | null => book.frame().querySelector(`[aria-label="${label}"] svg`)?.getAttribute('class') ?? null;
+    const full = icon(t('panel.full'));
+    expect([icon(t('reader.bookOnly.on')), full === null]).toEqual(['lucide lucide-leaf', false]);
+    act(() => book.frame().querySelector<HTMLButtonElement>(`[aria-label="${t('reader.bookOnly.on')}"]`)?.click());
+    const zenButton = book.frame().querySelector(`[aria-label="${t('reader.bookOnly.off')}"]`);
+    expect([zenButton?.getAttribute('aria-pressed'), zenButton?.querySelector('svg')?.getAttribute('class')]).toEqual(['true', 'lucide lucide-leaf']);
+  });
+
   it('come back with the book that kept them, and a book never shown otherwise opens plain on two pages', async () => {
     const { layers, settings } = await view();
     const book = await openBook(layers, settings, { choices: { bookOnly: true, pageLayout: 'single' } });

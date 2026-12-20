@@ -44,8 +44,9 @@ $list-max-height: 60vh;
       @include atlas-flex-row(0);
     }
 
-    // A marked page fills the bookmark.
-    .asi-book-marks__toggle[aria-pressed='true'] svg {
+    // A marked page fills the bookmark, Zen mode its leaf.
+    .asi-book-marks__toggle[aria-pressed='true'] svg,
+    .asi-zen-toggle[aria-pressed='true'] svg {
       fill: currentColor;
     }
 

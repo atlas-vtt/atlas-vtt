@@ -1,5 +1,5 @@
 import React, { useRef, useSyncExternalStore } from 'react';
-import { BookOpen, ChevronLeft, ChevronRight, File, Fullscreen, Maximize2, Minimize2, ZoomIn, ZoomOut } from 'lucide-react';
+import { BookOpen, ChevronLeft, ChevronRight, File, Fullscreen, Leaf, ZoomIn, ZoomOut } from 'lucide-react';
 import { t } from '../../i18n';
 import { viewCount, viewOf, type PageLayout } from '../../read/spreads';
 import { Button, LabelTooltip } from '../common/primitives';
@@ -103,7 +103,7 @@ function LayoutButton(): React.JSX.Element {
  * Only the book, its bars over the pages while the pointer is over the panel, or the bars above the pages; each book
  * keeps its own, and each view of a book its own while it is shown (`viewChoices.ts`). A tool works in the panel with its bars, so while one is on (`toolOn`) the book is out of Zen mode
  * and the button offers it: a press then leaves the tool and enters Zen mode. A compact reader's bar has no room for
- * it beside what the tool keeps there (`_reader-tools.scss`).
+ * it beside what the tool keeps there (`_reader-tools.scss`). A leaf, not the panel's full size arrows; filled while on.
  */
 export function BookOnlyButton({ toolOn = false }: { toolOn?: boolean }): React.JSX.Element {
   const choices = useViewChoices();
@@ -117,8 +117,8 @@ export function BookOnlyButton({ toolOn = false }: { toolOn?: boolean }): React.
   };
   return (
     <LabelTooltip label={label}>
-      <Button type="button" variant="ghost" size="icon" aria-label={label} data-tool-on={toolOn || undefined} onClick={press}>
-        {bookOnly ? <Minimize2 aria-hidden /> : <Maximize2 aria-hidden />}
+      <Button type="button" variant="ghost" size="icon" className="asi-zen-toggle" aria-label={label} aria-pressed={bookOnly} data-tool-on={toolOn || undefined} onClick={press}>
+        <Leaf aria-hidden />
       </Button>
     </LabelTooltip>
   );
