@@ -1,3 +1,4 @@
+import type { DiceRollOptions } from '../../src/atlas/atlasDice';
 import type { Shelf } from '../../src/shelf/Shelf';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -58,6 +59,8 @@ export interface ToolBookPlace {
   readonly extracts?: boolean;
   /** An Atlas with no player view (`false`), as one older than it. */
   readonly playerView?: boolean;
+  /** An Atlas with no dice roller (`false`), as one older than it. */
+  readonly dice?: boolean;
   /** Atlas holds each picture it is to show until `letShow` (`true`), as a slow one does. */
   readonly holdShow?: boolean;
   /** Milliseconds each region of a page takes to draw, as the PDF's worker takes them; none by default. */
@@ -89,6 +92,12 @@ export interface Region {
   readonly scale: number;
 }
 
+/** A dice roll Atlas was asked to make. */
+export interface RolledDice {
+  readonly formula: string;
+  readonly options?: DiceRollOptions;
+}
+
 export interface ToolBook {
   readonly job: BookSession;
   readonly frame: HTMLElement;
@@ -101,6 +110,8 @@ export interface ToolBook {
   readonly regions: Region[];
   /** What Atlas showed the players, in order. */
   readonly shown: Shown[];
+  /** What Atlas was asked to roll, in order. */
+  readonly rolls: RolledDice[];
   /** The handout players are shown, as Atlas keeps it: one shown from elsewhere in Atlas, or taken back in its bar (`set`). */
   readonly handout: { readonly shown: () => boolean; readonly set: (shown: boolean) => void };
   /** Atlas shows what it held (`holdShow`). */
@@ -142,10 +153,11 @@ export async function pageWorkers(renders: number[], regions: Region[], regionMs
 }
 
 /** The book open in its panel, laid out by the importer's stylesheet in `place`. */
-export async function openToolBook({ mode, width = 1100, height = 700, theme = 'dark', bookOnly = false, layout = 'spread', page = 0, extracts = false, playerView = true, holdShow = false, regionMs = 0, outline = [], pdf, paper, imageDraws = {}, shelf, kept }: ToolBookPlace): Promise<ToolBook> {
+export async function openToolBook({ mode, width = 1100, height = 700, theme = 'dark', bookOnly = false, layout = 'spread', page = 0, extracts = false, playerView = true, dice = true, holdShow = false, regionMs = 0, outline = [], pdf, paper, imageDraws = {}, shelf, kept }: ToolBookPlace): Promise<ToolBook> {
   const renders: number[] = [];
   const regions: Region[] = [];
   const shown: Shown[] = [];
+  const rolls: RolledDice[] = [];
   const handouts = standInHandout();
   const held: (() => void)[] = [];
   const showImage = async (image: ArrayBuffer, name: string): Promise<boolean> => {
@@ -173,7 +185,16 @@ export async function openToolBook({ mode, width = 1100, height = 700, theme = '
     modifyBinary: async (file: { path: string }, data: ArrayBuffer) => void binaries.set(file.path, data),
   });
   const sessions = new BookSessions({
-    app: vault.app, workers: pdf?.workers ?? await pageWorkers(renders, regions, regionMs, outline, paper, imageDraws), ...TEXTS, books: storeOn(memoryAdapter()), atlas: atlasSource(atlasWith({ tokens: tokenLibrary(), playerView: playerView ? { showImage, handout: { shown: handouts.shown, subscribe: handouts.subscribe, takeBack: () => handouts.set(false) } } : null }), { app: vault.app }),
+    app: vault.app, workers: pdf?.workers ?? await pageWorkers(renders, regions, regionMs, outline, paper, imageDraws), ...TEXTS, books: storeOn(memoryAdapter()), atlas: atlasSource(atlasWith({
+      tokens: tokenLibrary(),
+      playerView: playerView ? { showImage, handout: { shown: handouts.shown, subscribe: handouts.subscribe, takeBack: () => handouts.set(false) } } : null,
+      dice: dice ? {
+        roll: (formula, options) => {
+          rolls.push(options !== undefined ? { formula, options } : { formula });
+          return true;
+        },
+      } : null,
+    }), { app: vault.app }),
     stampOf: () => null, unopened: () => undefined, lastSystem: memoryLastSystem(), ...(extracts ? {} : { extracts: false as const }), ...(shelf ? { shelf } : {}),
   });
   const read = (): Promise<ArrayBuffer> => Promise.resolve(pdf ? pdf.bytes.slice(0) : new TextEncoder().encode('b'.repeat(64)).buffer as ArrayBuffer);
@@ -223,7 +244,7 @@ export async function openToolBook({ mode, width = 1100, height = 700, theme = '
   for (let tries = 0; tries < 200 && drawn() < 2; tries++) await act(async () => new Promise((done) => setTimeout(done, 20)));
   return {
     handout: handouts,
-    job, frame, host, keys, settings, renders, regions, shown,
+    job, frame, host, keys, settings, renders, regions, shown, rolls,
     letShow: () => {
       for (const done of held.splice(0)) done();
     },

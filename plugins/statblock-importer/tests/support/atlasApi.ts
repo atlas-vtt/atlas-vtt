@@ -4,6 +4,7 @@
  * way to Atlas's own (`src/app/api/apiTypes.ts`, `apiBookTypes.ts`), and the stand-in must still satisfy them.
  */
 
+import type { DiceRollOptions } from '../../src/atlas/atlasDice';
 import { booksFile, standInBooks, type BooksFile, type StandInBooks, type Turn } from './atlasStandInBooks';
 import { GENERIC_ROLES, later, standInCollections, standInLibrary, standInTokens, type HeldCollection, type StandInLibrary } from './atlasStandInLibrary';
 import { standInViews, type StandInViews } from './atlasStandInViews';
@@ -110,6 +111,8 @@ export interface AtlasApi {
     readonly onHandoutChange?: (listener: () => void) => Remove;
     readonly takeBackHandout?: () => void;
   };
+  /** Newer Atlases only, under the same API version. */
+  readonly dice?: { readonly roll: (formula: string, options?: DiceRollOptions) => boolean };
 }
 
 /** A picture shown to the players, as Atlas was handed it. */
@@ -134,6 +137,8 @@ export interface AtlasStandIn {
   readonly handout: { readonly shown: () => boolean; readonly set: (shown: boolean) => void };
   /** Every picture `playerView.showImage` showed. */
   readonly shown: ShownImage[];
+  /** Every formula `dice.roll` rolled, with its options. */
+  readonly rolled: { readonly formula: string; readonly options?: DiceRollOptions }[];
   /** Every `assetManager.open`, with the tab asked for. */
   readonly opened: (AssetManagerTabId | undefined)[];
   /** What each `assetManager.open` was asked to show, in the same order; `undefined` for nothing, or an Atlas that reads none. */
@@ -195,6 +200,8 @@ export interface StandInOptions {
   readonly viewTurn?: (call: number) => Promise<void>;
   /** An Atlas older than `playerView` (`false`), which has none. */
   readonly playerView?: boolean;
+  /** An Atlas older than `dice` (`false`), which has none. */
+  readonly dice?: boolean;
   /** Whether a player window is open or a table online to show a picture to (`showImage`'s answer). */
   readonly audience?: boolean;
   /** An Atlas whose player view tells and takes back the handout shown (`true`, the default), or one before that. */
@@ -206,9 +213,10 @@ export interface StandInOptions {
 }
 
 /** Atlas's API 0.3 with the library a test of the importer's seam reads; `overlayHost` needs a DOM. */
-export function atlasStandIn({ disk = atlasDisk(), turn = later, viewTurn, playerView = true, audience = true, handout = true, tags = true, show = true }: StandInOptions = {}): AtlasStandIn {
+export function atlasStandIn({ disk = atlasDisk(), turn = later, viewTurn, playerView = true, dice = true, audience = true, handout = true, tags = true, show = true }: StandInOptions = {}): AtlasStandIn {
   const handouts = standInHandout();
   const shown: ShownImage[] = [];
+  const rolled: { readonly formula: string; readonly options?: DiceRollOptions }[] = [];
   const opened: (AssetManagerTabId | undefined)[] = [];
   const shows: (AssetManagerShow | undefined)[] = [];
   const closes = { count: 0 };
@@ -272,11 +280,21 @@ export function atlasStandIn({ disk = atlasDisk(), turn = later, viewTurn, playe
         ...(handout && { handoutShown: () => handouts.shown(), onHandoutChange: (listener: () => void) => handouts.subscribe(listener), takeBackHandout: () => handouts.set(false) }),
       }),
     }),
+    ...(dice && {
+      dice: Object.freeze({
+        roll: whileRunning(() => false, (formula: string, options?: DiceRollOptions) => {
+          if (!formula.trim()) return false;
+          rolled.push(options !== undefined ? { formula, options } : { formula });
+          return true;
+        }),
+      }),
+    }),
   });
   return {
     api,
     books: books.books,
     shown,
+    rolled,
     handout: handouts,
     opened,
     shows,

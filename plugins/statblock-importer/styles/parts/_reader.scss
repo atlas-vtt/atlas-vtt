@@ -428,6 +428,11 @@ $side-row-gap: $spacing-xs;
       }
     }
 
+    // While dragging a text selection across the page, dice overlays let the pointer pass through to the text layer.
+    .asi-reader-page[data-selecting] .asi-reader-dice {
+      pointer-events: none;
+    }
+
     // Inner clip and full-page coordinate surface (`ReaderPage.tsx`): uncropped pages keep overflow visible so tool
     // grips stay intact; cropped pages clip cleanly to the outer page's rounded corners.
     .asi-reader-page__clip,
