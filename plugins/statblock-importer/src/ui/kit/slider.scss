@@ -1,0 +1,129 @@
+@use '../../../styles/kit/tokens' as *;
+
+// Atlas's slider (`primitives/slider.css`) and its menu row (`DropdownSliderRow`, `dropdown-menu.scss`). The thumb is its
+// hit area and the disc drawn in it is the look: 16 px under a fine pointer, a 44 px target around the same disc under
+// a finger, which Radix keeps inside the root by half its width, so the root reaches past the track at each end.
+.asi-importer {
+  .asi-slider {
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 100%;
+    touch-action: none;
+    user-select: none;
+  }
+
+  .asi-slider__track {
+    position: relative;
+    flex-grow: 1;
+    width: 100%;
+    height: 6px;
+    overflow: hidden;
+    border-radius: $radius-full;
+    // The border colour reads on every surface; --interactive-normal is the surface's own white in the light theme.
+    background-color: var(--background-modifier-border);
+  }
+
+  .asi-slider__range {
+    position: absolute;
+    height: 100%;
+    background-color: var(--interactive-accent);
+  }
+
+  .asi-slider__thumb {
+    position: relative;
+    display: block;
+    width: 16px;
+    height: 16px;
+    border-radius: $radius-full;
+
+    &::before {
+      position: absolute;
+      inset: 0;
+      box-sizing: border-box;
+      border: 1px solid var(--background-modifier-border);
+      border-radius: $radius-full;
+      background-color: var(--background-secondary);
+      content: '';
+      transition: background-color 150ms ease, border-color 150ms ease;
+    }
+
+    &:focus-visible {
+      outline: none;
+
+      &::before {
+        outline: 2px solid var(--interactive-accent);
+        outline-offset: 2px;
+      }
+    }
+
+    &[data-disabled] {
+      pointer-events: none;
+      opacity: 0.5;
+    }
+  }
+
+  @media (pointer: coarse) {
+    .asi-slider {
+      width: calc(100% + 28px);
+      margin-inline: -14px;
+    }
+
+    .asi-slider__track {
+      margin-inline: 14px;
+    }
+
+    .asi-slider__thumb {
+      width: 44px;
+      height: 44px;
+
+      &::before {
+        inset: 14px;
+      }
+    }
+  }
+
+  // Where Atlas marks the pointer as coarse, the disc itself grows to 28 px inside the same 44 px thumb.
+  .asi-slider:where(body[data-atlas-pointer='coarse'] *) {
+    width: calc(100% + 16px);
+    margin-inline: -8px;
+
+    .asi-slider__track {
+      margin-inline: 8px;
+    }
+
+    .asi-slider__thumb {
+      width: 44px;
+      height: 44px;
+
+      &::before {
+        inset: 8px;
+      }
+    }
+  }
+
+  .asi-slider-row {
+    display: flex;
+    flex-direction: column;
+    gap: $spacing-s;
+  }
+
+  .asi-slider-row__head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: $spacing-s;
+  }
+
+  .asi-slider-row__label {
+    color: var(--text-normal);
+    font-size: $font-ui-small;
+  }
+
+  .asi-slider-row__value {
+    flex: none;
+    color: var(--text-muted);
+    font-size: $font-ui-smaller;
+    font-variant-numeric: tabular-nums;
+  }
+}

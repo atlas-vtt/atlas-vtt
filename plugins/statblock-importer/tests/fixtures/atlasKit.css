@@ -1,5 +1,5 @@
 /* Atlas's own rules for the parts the importer's kit copies (its button, close button, segmented control, the tag
- * manager's tab switcher, switch, notice card, dialog frame, the tint of a pressed button and the layout it fixes on its root), cut by selector from the
+ * manager's tab switcher, switch, notice card, dialog frame, the tint of a pressed button, the slider and its menu row, and the layout it fixes on its root), cut by selector from the
  * stylesheet Atlas beta 697edde3f builds. The kit's test draws Atlas's parts with them beside the kit's own. */
 @layer atlas-press{
   :is(button:where([class^=atlas-],[class*=" atlas-"]),:not(html,body):where([class^=atlas-],[class*=" atlas-"]) button:not(:where(.atlas-embedded-leaf-view,.markdown-rendered,.markdown-source-view) *)):is(:active,[aria-haspopup]:not([aria-haspopup=false])[aria-expanded=true]):not(:disabled,[aria-disabled=true],.btn--link,.atlas-command-palette-swatch,.atlas-csm-color-swatch,.atlas-ring-swatch,.atlas-swatch,.atlas-accent-swatch,.atlas-dice-colour-strip__option,.atlas-dice-presets__roll,.atlas-sound-lib__root-name,.atlas-sound-packs__toggle){
@@ -826,4 +826,81 @@
   flex-shrink: 0;
   font-size: var(--font-ui-smaller);
   color: var(--text-muted);
+}
+/* Atlas's slider (`primitives/slider.css`) and the menu row it stands in (`DropdownSliderRow`), cut from the stylesheet
+ * Atlas beta 05640f542 builds. */
+.slider-root{
+  position: relative;
+  display: flex;
+  width: 100%;
+  touch-action: none;
+  user-select: none;
+  align-items: center;
+}
+.slider-track{
+  position: relative;
+  height: .375rem;
+  width: 100%;
+  flex-grow: 1;
+  overflow: hidden;
+  border-radius: 9999px;
+  background-color: var(--background-modifier-border);
+}
+.slider-range{
+  position: absolute;
+  height: 100%;
+  background-color: var(--interactive-accent);
+}
+.slider-thumb{
+  position: relative;
+  display: block;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 9999px;
+}
+.slider-thumb:before{
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  border: var(--atlas-slider-thumb-border, 1px solid var(--background-modifier-border));
+  border-radius: 9999px;
+  background-color: var(--atlas-slider-thumb-bg, var(--background-secondary));
+  content: "";
+  transition: background-color .15s ease, border-color .15s ease;
+}
+.slider-thumb:focus-visible{
+  outline: none;
+}
+.slider-thumb:focus-visible:before{
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 2px;
+}
+.slider-thumb[data-disabled]{
+  pointer-events: none;
+  opacity: .5;
+}
+.atlas-vtt-plugin .atlas-dropdown-label{
+  padding-inline: var(--atlas-menu-text-inset, 0px);
+  font-size: var(--font-ui-small);
+  color: var(--text-normal);
+}
+.atlas-vtt-plugin .atlas-dropdown-slider-row{
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-inline: var(--atlas-menu-text-inset, 0px);
+  padding-bottom: 12px;
+}
+.atlas-vtt-plugin .atlas-dropdown-slider-row__head{
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.atlas-vtt-plugin .atlas-dropdown-slider-row__head .atlas-dropdown-label{
+  padding-inline: 0;
+}
+.atlas-vtt-plugin .atlas-dropdown-slider-row__value{
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
 }

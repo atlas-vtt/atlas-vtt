@@ -103,11 +103,11 @@ function radioInPopover(host: HTMLElement, label: string): HTMLButtonElement {
   return btn;
 }
 
-function setRangeValue(input: HTMLInputElement, value: number): void {
-  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
-  setter?.call(input, String(value));
-  input.dispatchEvent(new Event('input', { bubbles: true }));
-  input.dispatchEvent(new Event('change', { bubbles: true }));
+/** Moves a slider's thumb to `value` from its minimum, one step per arrow key, as the keyboard does. */
+function slideTo(thumb: HTMLElement, value: number): void {
+  const press = (key: string): void => act(() => { thumb.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })); });
+  press('Home');
+  for (let step = 0; step < value; step++) press('ArrowRight');
 }
 
 beforeAll(async () => {
@@ -230,11 +230,19 @@ describe('persistent margin cropping and dark/sepia turning-leaf continuity', ()
     await settle(200);
     act(() => radioInPopover(book!.host, t('reader.display.margins.custom')).click());
     await settle(250);
-    const ranges = [...book.host.querySelectorAll<HTMLInputElement>('.asi-page-display__range')];
-    expect(ranges).toHaveLength(2);
-    act(() => setRangeValue(ranges[0]!, 20));
-    act(() => setRangeValue(ranges[1]!, 18));
+    const sliders = [...book.host.querySelectorAll<HTMLElement>('.asi-page-display__sliders .asi-slider')];
+    expect(sliders).toHaveLength(2);
+    for (const slider of sliders) {
+      // The thumb rides on the track: its centre on the track's centre line.
+      const track = slider.querySelector('.asi-slider__track')!.getBoundingClientRect();
+      const thumb = slider.querySelector('.asi-slider__thumb')!.getBoundingClientRect();
+      expect(Math.abs((thumb.top + thumb.bottom) / 2 - (track.top + track.bottom) / 2)).toBeLessThan(0.5);
+    }
+    const thumbs = sliders.map((slider) => slider.querySelector<HTMLElement>('[role=slider]')!);
+    slideTo(thumbs[0]!, 20);
+    slideTo(thumbs[1]!, 18);
     await settle(500);
+    expect(thumbs.map((thumb) => thumb.getAttribute('aria-valuetext'))).toEqual(['20%', '18%']);
 
     expect(book.job.reader.store.getState().crop).toEqual({ mode: 'custom', x: 0.2, y: 0.18 });
     const customSpanBox = findSpan('Ancient ruins').getBoundingClientRect();

@@ -8,6 +8,7 @@ import '../kit/toggle.scss';
 import '../kit/select.scss';
 import '../kit/progress-bar.scss';
 import '../kit/segmented-control.scss';
+import '../kit/slider.scss';
 
 export { Button } from '../kit/button';
 export { CloseButton } from '../kit/CloseButton';
@@ -17,6 +18,8 @@ export { useLoadingReveal } from '../kit/useLoadingReveal';
 export { ProgressBar } from '../kit/ProgressBar';
 export { Select, type SelectOption } from '../kit/Select';
 export { SegmentedControl } from '../kit/SegmentedControl';
+export { Slider } from '../kit/Slider';
+export { SliderRow } from '../kit/SliderRow';
 export { ToggleSwitch } from '../kit/Toggle';
 export { handledByAnotherControl } from '../kit/tooltipEscape';
 export {

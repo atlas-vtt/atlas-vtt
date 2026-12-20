@@ -6,7 +6,7 @@ import { t } from '../../i18n';
 import { DEFAULT_CUSTOM_CROP, isCropActive, MAX_CUSTOM_INSET, type PageCropMode } from '../../read/pageCrop';
 import type { PageTone } from '../../read/readerTypes';
 import type { PdfLayer } from '../../source/pdfTypes';
-import { Button, LabelTooltip, SegmentedControl, ToggleSwitch } from '../common/primitives';
+import { Button, LabelTooltip, SegmentedControl, SliderRow, ToggleSwitch } from '../common/primitives';
 import type { SegmentedOption } from '../kit/SegmentedControl';
 import { useBookSession, usePanel } from '../panel/PanelContext';
 import { cachedAutoCrop } from './useBookCrop';
@@ -16,6 +16,7 @@ const EDGE = 8;
 const BOUNDS = '.asi-screen-book, .asi-scan';
 const NO_LAYERS: readonly PdfLayer[] = [];
 const MAX_PERCENT = Math.round(MAX_CUSTOM_INSET * 100);
+const percent = (value: number): string => `${value}%`;
 
 /** Keeps the display popover inside the book's panel, DM screen box, or popout window. */
 function usePopoverRoom(root: RefObject<HTMLElement | null>, open: boolean): void {
@@ -204,38 +205,22 @@ export function PageDisplayMenu(): React.JSX.Element {
             />
             {cropMode === 'custom' && (
               <div className="asi-page-display__sliders">
-                <label className="asi-page-display__slider" htmlFor={`${baseId}-crop-x`}>
-                  <span className="asi-page-display__slider-head">
-                    <span className="asi-page-display__slider-label">{t('reader.display.margins.sides')}</span>
-                    <span className="asi-page-display__slider-value">{`${Math.round(customX * 100)}%`}</span>
-                  </span>
-                  <input
-                    id={`${baseId}-crop-x`}
-                    type="range"
-                    className="asi-page-display__range"
-                    min={0}
-                    max={MAX_PERCENT}
-                    step={1}
-                    value={Math.round(customX * 100)}
-                    onChange={(event) => job.reader.edit({ type: 'crop', crop: { mode: 'custom', x: Number(event.target.value) / 100, y: customY } })}
-                  />
-                </label>
-                <label className="asi-page-display__slider" htmlFor={`${baseId}-crop-y`}>
-                  <span className="asi-page-display__slider-head">
-                    <span className="asi-page-display__slider-label">{t('reader.display.margins.vertical')}</span>
-                    <span className="asi-page-display__slider-value">{`${Math.round(customY * 100)}%`}</span>
-                  </span>
-                  <input
-                    id={`${baseId}-crop-y`}
-                    type="range"
-                    className="asi-page-display__range"
-                    min={0}
-                    max={MAX_PERCENT}
-                    step={1}
-                    value={Math.round(customY * 100)}
-                    onChange={(event) => job.reader.edit({ type: 'crop', crop: { mode: 'custom', x: customX, y: Number(event.target.value) / 100 } })}
-                  />
-                </label>
+                <SliderRow
+                  label={t('reader.display.margins.sides')}
+                  value={Math.round(customX * 100)}
+                  min={0}
+                  max={MAX_PERCENT}
+                  format={percent}
+                  onChange={(value) => job.reader.edit({ type: 'crop', crop: { mode: 'custom', x: value / 100, y: customY } })}
+                />
+                <SliderRow
+                  label={t('reader.display.margins.vertical')}
+                  value={Math.round(customY * 100)}
+                  min={0}
+                  max={MAX_PERCENT}
+                  format={percent}
+                  onChange={(value) => job.reader.edit({ type: 'crop', crop: { mode: 'custom', x: customX, y: value / 100 } })}
+                />
               </div>
             )}
           </div>

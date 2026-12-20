@@ -1,9 +1,10 @@
 import React from 'react';
+import * as SliderPrimitive from '@radix-ui/react-slider';
 import { Check, Keyboard, X, type LucideIcon } from 'lucide-react';
 
 /**
  * Atlas's parts as Atlas's components render them (`Button`, `CloseButton`, `SegmentedControl`, `TagManagerTabs`,
- * `showNotice`'s card, `ToggleSwitch` and the frame `createDialogShell` builds for `confirmAction`), for the rules in `fixtures/atlasKit.css`
+ * `showNotice`'s card, `ToggleSwitch`, `DropdownSliderRow` and the frame `createDialogShell` builds for `confirmAction`), for the rules in `fixtures/atlasKit.css`
  * to draw.
  */
 
@@ -42,6 +43,17 @@ export function atlasToggle(on: boolean, size: 'm' | 's' | 'xs'): React.ReactEle
   return h('div', { className: size === 'm' ? 'atlas-toggle' : `atlas-toggle atlas-toggle--${size}`, role: 'switch', 'aria-checked': on, tabIndex: 0 },
     h('div', { className: `atlas-toggle__switch atlas-toggle__switch--${state}` },
       h('div', { className: `atlas-toggle__thumb atlas-toggle__thumb--${state}` }, size === 'm' ? h(on ? Check : X, { className: 'atlas-toggle__icon' }) : null)));
+}
+
+/** A menu's slider row as `DropdownSliderRow` renders it, its slider as `primitives/slider.tsx` does. */
+export function atlasSliderRow(label: string, value: number, max: number, shown: string): React.ReactElement {
+  return h('div', { className: 'atlas-dropdown-slider-row' },
+    h('div', { className: 'atlas-dropdown-slider-row__head' },
+      h('span', { className: 'atlas-dropdown-label' }, label),
+      h('span', { className: 'atlas-dropdown-slider-row__value' }, shown)),
+    h(SliderPrimitive.Root, { className: 'slider-root', value: [value], min: 0, max, step: 1 },
+      h(SliderPrimitive.Track, { className: 'slider-track' }, h(SliderPrimitive.Range, { className: 'slider-range' })),
+      h(SliderPrimitive.Thumb, { className: 'slider-thumb', 'aria-valuetext': shown })));
 }
 
 export interface DialogText {

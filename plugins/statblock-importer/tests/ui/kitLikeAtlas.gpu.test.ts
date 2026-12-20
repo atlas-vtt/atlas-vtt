@@ -4,13 +4,13 @@ import { RotateCcw } from 'lucide-react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
 import { Dialog } from '../../src/ui/common/Dialog';
-import { Button, CloseButton, SegmentedControl, ToggleSwitch } from '../../src/ui/common/primitives';
+import { Button, CloseButton, SegmentedControl, SliderRow, ToggleSwitch } from '../../src/ui/common/primitives';
 import { PanelProvider, type Panel } from '../../src/ui/panel/PanelContext';
 import { BookCheatSheet } from '../../src/ui/read/BookCheatSheet';
 import { bookCheatSheetSections } from '../../src/ui/read/bookKeys';
 import { ScanKeys } from '../../src/ui/read/scanKeys';
 import { t } from '../../src/i18n';
-import { atlasButton, atlasCheatSheet, atlasClose, atlasConfirm, atlasNotice, atlasSegmented, atlasTabs, atlasToggle, type AtlasVariant, type DialogText } from '../support/atlasParts';
+import { atlasButton, atlasCheatSheet, atlasClose, atlasConfirm, atlasNotice, atlasSegmented, atlasSliderRow, atlasTabs, atlasToggle, type AtlasVariant, type DialogText } from '../support/atlasParts';
 import { HOST_CLASSES, NOTICE_CLASSES } from '../../src/ui/notice/notices';
 
 /**
@@ -114,6 +114,32 @@ describe.each<Theme>(['dark', 'light'])('the kit beside Atlas, %s', (theme) => {
     expectNone(await differences(sides, pairs, [null, 'hover', 'focus']));
     const parts = pairs.flatMap(([at]) => ['__switch', '__thumb'].map((part) => [`${at} .atlas-toggle${part}`, `${at} .asi-toggle${part}`] as const));
     expectNone(await differences(sides, parts, [null]));
+  });
+
+  it('draws a slider row as Atlas\'s menus do, its thumb on the track\'s centre line at the value', async () => {
+    const values = [0, 10, 25] as const;
+    const cell = (node: React.ReactNode, at: number): React.ReactElement => h('div', { key: at, className: 'cell', style: { position: 'absolute', left: 8, top: 8 + at * 64, width: 220 } }, node);
+    const sides = await sideBySide(theme, 240, 200,
+      values.map((value, at) => cell(atlasSliderRow('Sides', value, 25, `${value}%`), at)),
+      values.map((value, at) => cell(h(SliderRow, { label: 'Sides', value, min: 0, max: 25, format: (shown: number) => `${shown}%`, onChange: noop }), at)));
+    const parts = values.flatMap((_, at) => {
+      const cell = `.cell:nth-child(${at + 1})`;
+      return [
+        [`${cell} .atlas-dropdown-label`, `${cell} .asi-slider-row__label`],
+        [`${cell} .atlas-dropdown-slider-row__value`, `${cell} .asi-slider-row__value`],
+        [`${cell} .slider-root`, `${cell} .asi-slider`],
+        [`${cell} .slider-track`, `${cell} .asi-slider__track`],
+        [`${cell} .slider-range`, `${cell} .asi-slider__range`],
+      ] as const;
+    });
+    expectNone(await differences(sides, parts, [null]));
+    const thumbs = values.map((_, at) => [`.cell:nth-child(${at + 1}) .slider-thumb`, `.cell:nth-child(${at + 1}) .asi-slider__thumb`] as const);
+    expectNone(await differences(sides, thumbs, [null, 'hover', 'focus']));
+    for (const [, thumb] of thumbs) {
+      const track = sides.importer.querySelector(thumb)!.closest('.asi-slider')!.querySelector('.asi-slider__track')!.getBoundingClientRect();
+      const disc = sides.importer.querySelector(thumb)!.getBoundingClientRect();
+      expect(Math.abs((disc.top + disc.bottom) / 2 - (track.top + track.bottom) / 2)).toBeLessThan(0.5);
+    }
   });
 
   it('draws a notice as Atlas draws its notice card, placed in Obsidian\'s stack as Atlas places it', async () => {
