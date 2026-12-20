@@ -168,6 +168,17 @@ describe('Atlas as the importer meets it', () => {
     expect([atlasOf(atlasStandIn({ playerView: false }).api)?.playerView, atlasOf({ ...atlasApi(), playerView: { showImage: 'no call' } })?.playerView]).toEqual([null, null]);
   });
 
+  it('rolls dice through Atlas when present, forwards options, and is null when absent or malformed', () => {
+    const standIn = atlasStandIn();
+    const dice = atlasOf(standIn.api)?.dice;
+    const opts = { label: 'Bestiary', advantage: 'advantage' as const };
+    expect([dice?.roll('2d6+3', opts), dice?.roll('   ')]).toEqual([true, false]);
+    expect(standIn.rolled).toEqual([{ formula: '2d6+3', options: opts }]);
+    const answering = (answer: unknown): boolean | undefined => atlasOf({ ...atlasApi(), dice: { roll: () => answer } })?.dice?.roll('1d20');
+    expect([answering(true), answering(false), answering('yes'), answering(undefined)]).toEqual([true, false, false, false]);
+    expect([atlasOf(atlasStandIn({ dice: false }).api)?.dice, atlasOf({ ...atlasApi(), dice: { roll: 'no call' } })?.dice]).toEqual([null, null]);
+  });
+
   it('makes tokens of its library through Atlas and hands back what Atlas made', async () => {
     const stand = atlasStandIn();
     const library = atlasOf(stand.api);

@@ -40,7 +40,7 @@ const SAME_PLACE = 2;
 /** Consecutive page turns closer than this count as rapid paging. */
 const FAST_PAGE_MS = 350;
 /** Elements inside the reader that jump to a place: middle-clicking one opens its target in another view. */
-const JUMP_TARGET = '.asi-reader-link, button.asi-reader-side__row, button.asi-book-marks__go, .asi-book-find__hit';
+const JUMP_TARGET = '.asi-reader-link:not(.asi-reader-dice), button.asi-reader-side__row, button.asi-book-marks__go, .asi-book-find__hit';
 
 /** Scrolls the zoomed spread so `top` (page points) of `page` stands near its top; whether the page was there to scroll to. */
 function scrollToPlace(root: HTMLElement | null, page: number, top: number, pageHeight: number): boolean {
@@ -203,6 +203,10 @@ export function ReaderView({ inbox, compact, floating, statblocks, tool = null, 
   // The mouse's back and forward buttons, as a browser's: the book's, not Obsidian's tab history, while over the book.
   const pressInOther = (event: React.MouseEvent): void => {
     if (middleClick.current) return;
+    if ((event.target as Partial<Element>).closest?.('.asi-reader-dice')) {
+      inOther.current = false;
+      return;
+    }
     inOther.current = Boolean(view?.canOpenView()) && (event.ctrlKey || event.metaKey);
   };
   // The middle button presses no jump by itself: on one, it presses it, in another view.

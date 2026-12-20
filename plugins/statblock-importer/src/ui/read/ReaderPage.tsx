@@ -16,6 +16,7 @@ import { BookmarkRibbon } from './BookmarkRibbon';
 import { selectedChars } from './domSelection';
 import { copiedText } from '../../read/copiedText';
 import { FindMarks, FlashMarks, HighlightMarks, PageLinks } from './PageMarks';
+import { PageDiceLinks } from './PageDiceLinks';
 import { PageReferenceLinks } from './PageReferenceLinks';
 import { highlightAt, selectionOf } from './pageText';
 import { useHighlightPointer } from './useHighlightPointer';
@@ -185,6 +186,7 @@ export function ReaderPage({ page, side, width, height, scale, base, crop = NO_C
       {showText && <TextLayer data={data} size={size} />}
       {data && <PageLinks data={data} page={size} />}
       {data && <PageReferenceLinks data={data} pageIndex={page} page={size} />}
+      {data && <PageDiceLinks data={data} pageIndex={page} page={size} />}
       {toolHost && <div ref={toolHost} className="asi-reader-tool" />}
     </>
   );
@@ -196,6 +198,7 @@ export function ReaderPage({ page, side, width, height, scale, base, crop = NO_C
       data-reader-page={page}
       data-tone={tone !== 'paper' ? tone : undefined}
       data-cropped={cropped || undefined}
+      data-selecting={selecting || undefined}
       data-locked={(focus.kind === 'selecting' && focus.page !== page) || undefined}
       data-over-highlight={pointing.over !== null || undefined}
       onPointerEnter={() => setHovered(true)}

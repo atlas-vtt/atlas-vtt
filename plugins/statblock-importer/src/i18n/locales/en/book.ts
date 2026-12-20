@@ -169,6 +169,7 @@ export const book = {
   'book.keys.editNote': 'Edit highlight note',
   'book.keys.handout': 'Create or dismiss handout',
   'book.keys.showHandout': 'Show picture or box',
+  'book.keys.rollDice': 'Roll dice in text',
   'book.keys.help': 'Cheat sheet',
   'book.keys.fullScreen': 'Toggle full screen',
   'book.keys.escape': 'Close search, popover, tool or full screen',
@@ -184,5 +185,6 @@ export const book = {
   'book.keys.gesture.dragLink': 'drag link button',
   'book.keys.gesture.onNote': 'on note',
   'book.keys.gesture.clickOrDrag': 'click picture or drag',
+  'book.keys.gesture.clickDice': 'click dice',
   'book.keys.gesture.doubleClickBar': 'double-click top bar',
 } satisfies Record<string, Message>;
