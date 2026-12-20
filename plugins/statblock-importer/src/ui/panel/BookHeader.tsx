@@ -1,9 +1,9 @@
 import React, { useRef } from 'react';
-import { LabelTooltip } from '../common/primitives';
+import { CircleHelp } from 'lucide-react';
+import { Button, LabelTooltip, ProgressBar } from '../common/primitives';
 import { useTextCut } from '../common/useTextCut';
 import { t } from '../../i18n';
 import type { ScanPhase, ScanStep } from '../../extract/extractionState';
-import { ProgressBar } from '../common/primitives';
 import { LibraryButton } from '../scan/LibraryButton';
 import { ToolButtons } from '../tools/ToolButtons';
 import { RecognitionStatus } from './RecognitionStatus';
@@ -20,7 +20,7 @@ const NOT_READ: ScanPhase = { kind: 'idle' };
  * the library where that view shows no bar of its own, and leaves how far the reading got to the reading's own screen.
  * A book is forgotten on the Books tab of Atlas's asset manager. It takes no press or key while an import runs (`inert`).
  */
-export function BookHeader({ whole = false, extracts = true, inert = false }: { whole?: boolean; extracts?: boolean; inert?: boolean }): React.JSX.Element {
+export function BookHeader({ whole = false, extracts = true, inert = false, showHelp = false, onHelp }: { whole?: boolean; extracts?: boolean; inert?: boolean; showHelp?: boolean; onHelp?: () => void }): React.JSX.Element {
   const name = useBookName();
   const title = useRef<HTMLSpanElement>(null);
   // The name gives the tools and the window buttons their room, cut at its end: then its tooltip shows it whole.
@@ -46,6 +46,15 @@ export function BookHeader({ whole = false, extracts = true, inert = false }: { 
       <LabelTooltip label={name} shown={cut}>
         <span ref={title} className="asi-scan__file">{name}</span>
       </LabelTooltip>
+      {showHelp && onHelp && (
+        <div className="asi-book-header__end">
+          <LabelTooltip label={t('book.cheatSheet.title')}>
+            <Button type="button" variant="ghost" size="icon" className="asi-book-header__help" aria-label={t('book.cheatSheet.title')} onClick={onHelp}>
+              <CircleHelp aria-hidden />
+            </Button>
+          </LabelTooltip>
+        </div>
+      )}
       {phase.kind === 'reading' && <ProgressBar className="asi-header__progress" value={phase.page - 1} max={phase.total} label={progress ?? ''} valueText={progress ?? ''} />}
     </header>
   );

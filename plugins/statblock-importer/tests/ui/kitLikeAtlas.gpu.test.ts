@@ -5,7 +5,12 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
 import { Dialog } from '../../src/ui/common/Dialog';
 import { Button, CloseButton, SegmentedControl, ToggleSwitch } from '../../src/ui/common/primitives';
-import { atlasButton, atlasClose, atlasConfirm, atlasNotice, atlasSegmented, atlasTabs, atlasToggle, type AtlasVariant, type DialogText } from '../support/atlasParts';
+import { PanelProvider, type Panel } from '../../src/ui/panel/PanelContext';
+import { BookCheatSheet } from '../../src/ui/read/BookCheatSheet';
+import { bookCheatSheetSections } from '../../src/ui/read/bookKeys';
+import { ScanKeys } from '../../src/ui/read/scanKeys';
+import { t } from '../../src/i18n';
+import { atlasButton, atlasCheatSheet, atlasClose, atlasConfirm, atlasNotice, atlasSegmented, atlasTabs, atlasToggle, type AtlasVariant, type DialogText } from '../support/atlasParts';
 import { HOST_CLASSES, NOTICE_CLASSES } from '../../src/ui/notice/notices';
 
 /**
@@ -147,5 +152,48 @@ describe.each<Theme>(['dark', 'light'])('the kit beside Atlas, %s', (theme) => {
       ['.atlas-text-dialog__footer > button:first-child', '.asi-dialog__foot > button:first-child'], ['.atlas-text-dialog__footer > button:last-child', '.asi-dialog__foot > button:last-child'],
     ] as const;
     expectNone([...(dimmed === dimming ? [] : [`dimming: ${dimming} | ${dimmed}`]), ...await differences(sides, pairs, [null])]);
+  });
+
+  it('draws the cheat sheet as Atlas draws its cheat sheet: window, header, rows, keycaps and footer, with sentence-case headings and muted contrast', async () => {
+    const sections = bookCheatSheetSections(false);
+    const rootRef = { current: null };
+    const panel = { keys: new ScanKeys() } as unknown as Panel;
+    const sides = await sideBySide(
+      theme,
+      500,
+      640,
+      atlasCheatSheet(t('book.cheatSheet.title'), sections, t('book.cheatSheet.intro'), t('book.cheatSheet.or')),
+      h(PanelProvider, { value: panel, children: h(BookCheatSheet, { open: true, onClose: noop, root: rootRef, mac: false }) }),
+    );
+    await wait(500);
+    const layer = sides.importer.querySelector<HTMLElement>('.asi-dialog-layer');
+    if (layer) (sides.atlas.firstElementChild as HTMLElement).style.background = getComputedStyle(layer).backgroundColor;
+    await page.screenshot({ path: `__screenshots__/cheat-sheet-beside-atlas-${theme}.png` });
+    const exactPairs = [
+      ['.atlas-cheat-sheet', '.asi-cheat-sheet'],
+      ['.atlas-cheat-sheet__header', '.asi-cheat-sheet .asi-dialog__head'],
+      ['.atlas-cheat-sheet__header h2', '.asi-cheat-sheet .asi-dialog__title'],
+      ['.atlas-cheat-sheet__header h2 svg', '.asi-cheat-sheet .asi-dialog__title svg'],
+      ['.atlas-cheat-sheet__header > button', '.asi-cheat-sheet .asi-dialog__head > button'],
+      ['.atlas-cheat-sheet__body', '.asi-cheat-sheet .asi-dialog__body'],
+      ['.atlas-cheat-sheet__sections', '.asi-cheat-sheet__sections'],
+      ['.atlas-cheat-sheet__row dt', '.asi-cheat-sheet__row dt'],
+      ['.atlas-cheat-sheet__cap', '.asi-cheat-sheet__cap'],
+      ['.atlas-cheat-sheet__footer', '.asi-cheat-sheet .asi-dialog__foot'],
+    ] as const;
+    // Compare layout & surface properties without whole-panel pixelDiff because headings use sentence case (house rule) and muted contrast.
+    expectNone(await differences(sides, exactPairs, [null], { pixels: false }));
+    expectNone(await differences(sides, [['.atlas-cheat-sheet__cap', '.asi-cheat-sheet__cap']], [null], { pixels: true }));
+    expectNone(await differences(sides, [['.atlas-cheat-sheet__row', '.asi-cheat-sheet__row']], [null, 'hover'], { pixels: false }));
+    // Intentional house-rule differences from Atlas's cheat sheet: sentence-case headings and muted contrast (>= 4.5:1).
+    const heading = sides.importer.querySelector('.asi-cheat-sheet__section h3');
+    const gesture = sides.importer.querySelector('.asi-cheat-sheet__gesture');
+    if (!heading || !gesture) throw new Error('missing cheat sheet heading or gesture');
+    const muted = getComputedStyle(sides.importer).getPropertyValue('--text-muted').trim();
+    const probe = Object.assign(document.createElement('span'), { style: `color: ${muted}` });
+    sides.importer.append(probe);
+    const mutedRgb = getComputedStyle(probe).color;
+    probe.remove();
+    expect([getComputedStyle(heading).textTransform, getComputedStyle(heading).color, getComputedStyle(gesture).color]).toEqual(['none', mutedRgb, mutedRgb]);
   });
 });

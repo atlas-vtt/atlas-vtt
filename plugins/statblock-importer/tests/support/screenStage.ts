@@ -5,6 +5,7 @@ import type { BookSession } from '../../src/book/BookSession';
 import { BookRests } from '../../src/plugin/bookRests';
 import { BookScreens } from '../../src/plugin/BookScreens';
 import { ImporterSettings } from '../../src/plugin/importerSettings';
+import type { AtlasPlayerView } from '../../src/atlas/atlasPlayerView';
 import type { ScreenImporter } from '../../src/ui/screen/ScreenBook';
 import { atlasWith, memoryAdapter, memoryApp } from '../scanJob/scanFixtures';
 import { atlasSource, memoryLastSystem, storeOn, TEXTS } from '../scanJob/scanJobFixtures';
@@ -53,7 +54,7 @@ export interface ScreenStage {
 }
 
 /** `pdf` is the book shown, in place of the one made here. */
-export async function screenStage(pdf?: ArrayBuffer): Promise<ScreenStage> {
+export async function screenStage(pdf?: ArrayBuffer, playerView?: AtlasPlayerView | null): Promise<ScreenStage> {
   Object.defineProperty(HTMLElement.prototype, 'win', { configurable: true, get: () => window });
   Object.defineProperty(Node.prototype, 'doc', { configurable: true, get: () => document });
   if (!('createEl' in globalThis)) Reflect.set(globalThis, 'createEl', (tag: string) => document.createElement(tag));
@@ -71,7 +72,7 @@ export async function screenStage(pdf?: ArrayBuffer): Promise<ScreenStage> {
   const obsidian = new ObsidianApp();
   Object.assign(vault.app, { scope: obsidian.scope, keymap: obsidian.keymap });
   const sessions = new BookSessions({
-    app: vault.app, workers, ...TEXTS, books: storeOn(memoryAdapter()), atlas: atlasSource(atlasWith({}), { app: vault.app }),
+    app: vault.app, workers, ...TEXTS, books: storeOn(memoryAdapter()), atlas: atlasSource(atlasWith(playerView !== undefined ? { playerView } : {}), { app: vault.app }),
     stampOf: () => null, unopened: () => undefined, lastSystem: memoryLastSystem(), extracts: false,
   });
   const settings = new ImporterSettings({ loadData: () => Promise.resolve({ pageTurnAnimation: false, pageTurnSound: false }), saveData: () => Promise.resolve() });

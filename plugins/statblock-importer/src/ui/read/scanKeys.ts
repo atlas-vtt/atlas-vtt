@@ -2,13 +2,13 @@ import type { KeymapEventHandler, Scope } from 'obsidian';
 import { PANEL_CONTROLS } from '../../panels/PanelButtons';
 import { isTextField } from '../common/viewKeys';
 import { handledByAnotherControl } from '../kit/tooltipEscape';
+import { SCOPE_KEYS, type KeyChord, type ScopeKeyEntry } from './bookKeys';
 
 /**
- * A book's keys: the arrow keys, PageUp and PageDown, Space and Shift+Space turn its spreads while it shows, Home and
- * End go to its first and last, Alt+Left and Alt+Right go back and forward through its jumps (`HISTORY_KEYS`), Escape
- * lets go of a square being drawn, then leaves the tool that is on, Ctrl/Cmd+F opens its search. A key pressed in a text
- * field, or in a control that uses it itself, stays that control's; while a dialog over the book holds them (`hold`),
- * the arrow keys and Space are the dialog's wherever the focus is.
+ * A book's keys, bound from the single table in `bookKeys.ts`: page steps, Space and Shift+Space, Alt+Left and
+ * Alt+Right through jumps, Ctrl/Cmd+F for search, H for the handout tool, `?` for the cheat sheet, and Escape's ladder.
+ * A key pressed in a text field, or in a control that uses it itself, stays that control's; while a dialog over the
+ * book holds them (`hold`), page turns, jumps, search and tools wait until every hold is let go.
  */
 
 export type StepHandler = (step: number) => void;
@@ -16,12 +16,20 @@ export type StepHandler = (step: number) => void;
 /** Back (−1) or forward (1) through the book's jumps; whether it led anywhere. */
 export type HistoryHandler = (direction: -1 | 1) => boolean;
 
-/** The keys back and forward through the book's jumps, with the modifier each needs. */
-export const HISTORY_KEYS: readonly (readonly [modifier: 'Alt', key: string, direction: -1 | 1])[] = [['Alt', 'ArrowLeft', -1], ['Alt', 'ArrowRight', 1]];
+/** Whether Escape was used. */
+export type EscapeHandler = () => boolean;
 
-const STEPS: readonly (readonly [string, number])[] = [
-  ['ArrowUp', -1], ['ArrowLeft', -1], ['ArrowDown', 1], ['ArrowRight', 1], ['PageUp', -1], ['PageDown', 1], ['Home', -Infinity], ['End', Infinity],
-];
+/** Whether the handout shortcut ran. */
+export type HandoutHandler = () => boolean;
+
+/** Whether the cheat-sheet shortcut ran; `held` is true while a dialog over the book holds its keys. */
+export type HelpHandler = (held: boolean) => boolean;
+
+/**
+ * What Escape lets go of: something open in the book (`inside`), or the tool that is on (`tool`), which Escape leaves
+ * only once nothing inside is open, however the two were set.
+ */
+export type EscapeLayer = 'inside' | 'tool';
 
 /**
  * A control that uses the arrow keys itself: a list of options, a select, or a radio group that steps through its
@@ -34,6 +42,8 @@ const OWN_ARROWS = '[role="listbox"], [role="combobox"], [role="radiogroup"]';
  * buttons. A key pressed on one is the control's, as Enter is.
  */
 const OWN_SPACE = `button, a[href], summary, [role="button"], [role="radio"], [role="tab"], [role="switch"], [role="checkbox"], [role="option"], [role="menuitem"], .asi-book-sheet, ${PANEL_CONTROLS}`;
+/** Areas where single-character book shortcuts (`H`, `?`) yield to the embedded sheet. */
+const OWN_SINGLE_KEY = '.asi-book-sheet';
 
 function within(target: EventTarget | null, selector: string): boolean {
   // Read by shape: an element of a popout window is no `Element` of this window.
@@ -41,21 +51,14 @@ function within(target: EventTarget | null, selector: string): boolean {
   return typeof closest === 'function' && Reflect.apply(closest, target, [selector]) !== null;
 }
 
-/** Whether Escape was used. */
-export type EscapeHandler = () => boolean;
-
-/**
- * What Escape lets go of: something open in the book (`inside`), or the tool that is on (`tool`), which Escape leaves
- * only once nothing inside is open, however the two were set.
- */
-export type EscapeLayer = 'inside' | 'tool';
-
 export class ScanKeys {
   private handler: StepHandler | null = null;
   /** The handlers Escape asks, the latest first: those of `inside`, then those of `tool`. */
   private readonly escapes: { readonly handler: EscapeHandler; readonly layer: EscapeLayer }[] = [];
   private findHandler: (() => void) | null = null;
   private historyHandler: HistoryHandler | null = null;
+  private handoutHandler: HandoutHandler | null = null;
+  private helpHandler: HelpHandler | null = null;
   private escapeWatch: ((wanted: boolean) => void) | null = null;
   private holds = 0;
 
@@ -67,7 +70,7 @@ export class ScanKeys {
     };
   }
 
-  /** A dialog over the book asks: the arrow keys and Space turn no page until every hold is let go (the function returned). */
+  /** A dialog over the book asks: page turns, jumps, search and tools pause until every hold is let go. */
   hold(): () => void {
     this.holds++;
     let held = true;
@@ -115,6 +118,22 @@ export class ScanKeys {
     };
   }
 
+  /** Sets what H does for the handout tool; the returned function takes it off again. */
+  useHandout(handler: HandoutHandler): () => void {
+    this.handoutHandler = handler;
+    return () => {
+      if (this.handoutHandler === handler) this.handoutHandler = null;
+    };
+  }
+
+  /** Sets what `?` does for the cheat sheet; the returned function takes it off again. */
+  useHelp(handler: HelpHandler): () => void {
+    this.helpHandler = handler;
+    return () => {
+      if (this.helpHandler === handler) this.helpHandler = null;
+    };
+  }
+
   /** Whether Alt+Left or Alt+Right went back or forward; one a text field takes stays the field's. */
   history(direction: -1 | 1, event: KeyboardEvent): boolean {
     if (!this.historyHandler || this.holds > 0 || isTextField(event.target)) return false;
@@ -135,6 +154,18 @@ export class ScanKeys {
     return true;
   }
 
+  /** Whether H toggled the handout tool or dismissed a shown handout; never in text fields or with modifiers. */
+  handout(event: KeyboardEvent): boolean {
+    if (!this.handoutHandler || this.holds > 0 || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey || isTextField(event.target) || within(event.target, OWN_SINGLE_KEY)) return false;
+    return this.handoutHandler();
+  }
+
+  /** Whether `?` opened or closed the cheat sheet; never in text fields or with Ctrl/Alt/Meta. */
+  help(event: KeyboardEvent): boolean {
+    if (!this.helpHandler || event.ctrlKey || event.altKey || event.metaKey || isTextField(event.target) || within(event.target, OWN_SINGLE_KEY)) return false;
+    return this.helpHandler(this.holds > 0);
+  }
+
   /** Whether Escape was used; one a text field takes stays the field's. */
   escape(event: KeyboardEvent): boolean {
     if (isTextField(event.target)) return false;
@@ -142,10 +173,11 @@ export class ScanKeys {
     return asked.some((each) => each.handler());
   }
 
-  /** Whether Ctrl/Cmd+F opened a search: from any control of the tab, a text field included. */
+  /** Whether Ctrl/Cmd+F opened a search: from any control of the tab, a text field included, unless a dialog holds keys. */
   find(): boolean {
-    this.findHandler?.();
-    return this.findHandler !== null;
+    if (!this.findHandler || this.holds > 0) return false;
+    this.findHandler();
+    return true;
   }
 
   clear(): void {
@@ -153,25 +185,59 @@ export class ScanKeys {
     this.escapes.length = 0;
     this.findHandler = null;
     this.historyHandler = null;
+    this.handoutHandler = null;
+    this.helpHandler = null;
     this.escapeWatch?.(false);
   }
 }
 
+/** Runs `entry` against `keys`, returning whether the key was used. */
+function runEntry(keys: ScanKeys, entry: ScopeKeyEntry, event: KeyboardEvent): boolean {
+  switch (entry.kind) {
+    case 'step': return keys.step(entry.step, event);
+    case 'turn': return keys.turn(entry.step, event);
+    case 'history': return keys.history(entry.direction, event);
+    case 'find': return keys.find();
+    case 'handout': return keys.handout(event);
+    case 'help': return keys.help(event);
+    case 'escape': return keys.escape(event);
+  }
+}
+
+/** Whether `event` matches `chord` of `entry`; `?` allows Shift on layouts where typing it needs Shift. */
+function matchesChord(entry: ScopeKeyEntry, chord: KeyChord, event: KeyboardEvent): boolean {
+  const wantsMod = chord.modifiers.includes('Mod');
+  const wantsAlt = chord.modifiers.includes('Alt');
+  const wantsShift = chord.modifiers.includes('Shift');
+  if ((event.ctrlKey || event.metaKey) !== wantsMod || event.altKey !== wantsAlt) return false;
+  if (entry.kind !== 'help' && event.shiftKey !== wantsShift) return false;
+  if (chord.key.length === 1 && /^[a-z]$/i.test(chord.key)) return event.key.toLowerCase() === chord.key.toLowerCase();
+  return event.key === chord.key;
+}
+
 /**
- * Binds the keys to the scope; a used key's default is prevented (`false`), any other goes on. Escape
- * is bound only while the book lets go of something with it: a key the scope binds goes to no scope
- * under it, and an unbound Escape reaches the book's panel, which closes the book. The returned
- * function stops following Escape.
+ * Binds the keys in `SCOPE_KEYS` to `scope`; a used key's default is prevented (`false`), any other goes on. Escape
+ * is bound only while the book lets go of something with it: a key the scope binds goes to no scope under it, and an
+ * unbound Escape reaches the book's panel, which closes the book. The returned function stops following Escape.
  */
 export function registerScanKeys(scope: Scope, keys: ScanKeys): () => void {
-  for (const [key, step] of STEPS) scope.register([], key, (event) => !keys.step(step, event));
-  scope.register([], ' ', (event) => !keys.turn(1, event));
-  scope.register(['Shift'], ' ', (event) => !keys.turn(-1, event));
-  scope.register(['Mod'], 'f', () => !keys.find());
-  for (const [modifier, key, direction] of HISTORY_KEYS) scope.register([modifier], key, (event) => !keys.history(direction, event));
+  let escapeKey = 'Escape';
+  for (const entry of SCOPE_KEYS) {
+    if (entry.kind === 'escape') {
+      escapeKey = entry.chords[0]?.key ?? escapeKey;
+      continue;
+    }
+    for (const chord of entry.chords) {
+      scope.register([...chord.modifiers], chord.key, (event) => !runEntry(keys, entry, event));
+      // Typing `?` holds Shift on most keyboard layouts (US, DE, UK) and none on others: register both on the scope.
+      if (entry.kind === 'help' && !chord.modifiers.includes('Shift')) {
+        scope.register([...chord.modifiers, 'Shift'], chord.key, (event) => !runEntry(keys, entry, event));
+      }
+    }
+  }
   let escape: KeymapEventHandler | null = null;
   return keys.watchEscape((wanted) => {
-    if (wanted && !escape) escape = scope.register([], 'Escape', (event) => !keys.escape(event));
+    if (wanted && !escape) escape = scope.register([], escapeKey, (event) => !keys.escape(event));
     else if (!wanted && escape) {
       scope.unregister(escape);
       escape = null;
@@ -179,16 +245,12 @@ export function registerScanKeys(scope: Scope, keys: ScanKeys): () => void {
   });
 }
 
-/** Whether the book used the key pressed, as `registerScanKeys` binds the keys: steps, Space, Escape, Ctrl/Cmd+F. */
+/** Whether the book used the key pressed, matching `SCOPE_KEYS` as `registerScanKeys` binds them. */
 function usedKey(keys: ScanKeys, event: KeyboardEvent): boolean {
-  const history = event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey ? HISTORY_KEYS.find(([, key]) => key === event.key) : undefined;
-  if (history) return keys.history(history[2], event);
-  if (event.altKey) return false;
-  if (event.ctrlKey || event.metaKey) return event.key.toLowerCase() === 'f' && !event.shiftKey && keys.find();
-  if (event.key === 'Escape') return keys.escape(event);
-  if (event.key === ' ') return keys.turn(event.shiftKey ? -1 : 1, event);
-  const step = STEPS.find(([key]) => key === event.key)?.[1];
-  return step !== undefined && !event.shiftKey && keys.step(step, event);
+  for (const entry of SCOPE_KEYS) {
+    if (entry.chords.some((chord) => matchesChord(entry, chord, event))) return runEntry(keys, entry, event);
+  }
+  return false;
 }
 
 /**

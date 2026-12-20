@@ -13,6 +13,12 @@ interface DialogProps {
   readonly icon: LucideIcon;
   /** Escape and the close button call it; leave it out while the dialog must stay (an import being written). */
   readonly onClose: (() => void) | null;
+  /** Accessible label for the close button; defaults to the kit's "Close". */
+  readonly closeLabel?: string;
+  /** Pressing the dimmed backdrop outside the dialog closes it. */
+  readonly closeOnBackdrop?: boolean;
+  /** Custom focus target when the dialog closes; defaults to the element focused before it opened. */
+  readonly returnFocus?: () => void;
   readonly className?: string;
   readonly children: React.ReactNode;
   readonly footer?: React.ReactNode;
@@ -24,13 +30,15 @@ interface DialogProps {
  * dialogs do (fade, rise and grow; reduced motion: a fade), takes focus while open and gives it back, and closes on an
  * Escape no control inside used, also one pressed in its panel or on the page before the focus is in it.
  */
-export function Dialog({ open, title, icon: Icon, onClose, className, children, footer }: DialogProps): React.JSX.Element {
+export function Dialog({ open, title, icon: Icon, onClose, closeLabel, closeOnBackdrop = false, returnFocus, className, children, footer }: DialogProps): React.JSX.Element {
   const titleId = useId();
   const panel = useRef<HTMLDivElement>(null);
   const reduced = usePrefersReducedMotion();
   const modal = usePanelModal();
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
+  const returnFocusRef = useRef(returnFocus);
+  returnFocusRef.current = returnFocus;
 
   useEffect(() => {
     if (!open) return undefined;
@@ -42,12 +50,13 @@ export function Dialog({ open, title, icon: Icon, onClose, className, children, 
     const onKey = (event: KeyboardEvent): void => {
       if (event.key !== 'Escape' || handledByAnotherControl(event) || !closeRef.current) return;
       event.preventDefault();
+      event.stopPropagation();
       closeRef.current();
     };
     // An Escape pressed while the focus is not in the dialog (before it took the focus, after a press on the dimmed
     // page) is still the dialog's: heard before the panel's own listener, it closes the dialog and nothing behind it.
     const doc = element?.ownerDocument;
-    const around = element?.closest('.asi-panel');
+    const around = element?.closest('.asi-panel, .asi-book-window, .asi-screen-book');
     const onKeyAround = (event: KeyboardEvent): void => {
       const target = event.target as Node | null;
       if (event.key !== 'Escape' || !closeRef.current || !element || element.contains(target)) return;
@@ -61,7 +70,8 @@ export function Dialog({ open, title, icon: Icon, onClose, className, children, 
     return () => {
       element?.removeEventListener('keydown', onKey);
       doc?.removeEventListener('keydown', onKeyAround, true);
-      before?.focus?.({ preventScroll: true });
+      if (returnFocusRef.current) returnFocusRef.current();
+      else before?.focus?.({ preventScroll: true });
     };
   }, [open]);
 
@@ -69,7 +79,14 @@ export function Dialog({ open, title, icon: Icon, onClose, className, children, 
   return (
     <AnimatePresence>
       {open && (
-        <motion.div className="asi-dialog-layer" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: PANEL_EXIT_MS / 1000, ease }}>
+        <motion.div
+          className="asi-dialog-layer"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: PANEL_EXIT_MS / 1000, ease }}
+          onClick={closeOnBackdrop && onClose ? onClose : undefined}
+        >
           <motion.div
             ref={panel}
             role="dialog"
@@ -81,13 +98,14 @@ export function Dialog({ open, title, icon: Icon, onClose, className, children, 
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={reduced ? { opacity: 0 } : { opacity: 0, y: 4, scale: 0.98, transition: { duration: PANEL_EXIT_MS / 1000, ease } }}
             transition={{ duration: PANEL_ENTER_MS / 1000, ease }}
+            onClick={closeOnBackdrop ? (event) => event.stopPropagation() : undefined}
           >
             <header className="asi-dialog__head">
               <h2 className="asi-dialog__title" id={titleId}>
                 <span className="asi-dialog__icon" aria-hidden="true"><Icon /></span>
                 <span>{title}</span>
               </h2>
-              {onClose && <CloseButton onClick={onClose} />}
+              {onClose && <CloseButton onClick={onClose} {...(closeLabel ? { 'aria-label': closeLabel } : {})} />}
             </header>
             <div className={`asi-dialog__body ${SCROLL_AREA}`}>{children}</div>
             {footer && <footer className="asi-dialog__foot">{footer}</footer>}

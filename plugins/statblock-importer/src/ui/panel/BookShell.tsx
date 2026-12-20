@@ -8,7 +8,10 @@ import { pageTurnSounds } from '../read/pageTurnSound';
 import { useBookPages, useStatblockNames } from './useBookPages';
 import { BookHeader } from './BookHeader';
 import { ImportProgress } from './ImportProgress';
+import { BookCheatSheet } from '../read/BookCheatSheet';
+import { useWindowCheatSheet } from '../read/cheatSheetState';
 import { ReaderView } from '../read/ReaderView';
+import { useHandoutKey } from '../show/useHandoutKey';
 import { useBookOnlyShape } from './useBookOnlyShape';
 import { usePanelLayout } from './usePanelLayout';
 import { extractsIn } from '../../plugin/extracts';
@@ -80,6 +83,18 @@ export function BookShell({ inbox }: { inbox: PlaceInbox }): React.JSX.Element {
     offered: offered.map((each) => (elsewhere ? { tool: each, ready: false, why: 'reader.tool.otherView' as const } : { tool: each, ready: toolReady(each, extracts, drafted) })),
     toggle: (id) => setActive((current) => (current === id ? null : elsewhere ? current : id)),
   }), [active, offered, extracts, drafted, elsewhere]);
+  const { open: helpOpen, openSheet, closeSheet, toggleSheet } = useWindowCheatSheet(root);
+  useHandoutKey(keys, { canToggle: offered.some((each) => each.id === 'show') && !elsewhere, onToggle: () => tools.toggle('show'), disabled: importing });
+  useEffect(() => keys.useHelp((held) => {
+    if (importing) return false;
+    if (helpOpen) {
+      closeSheet();
+      return true;
+    }
+    if (held) return false;
+    openSheet();
+    return true;
+  }), [keys, importing, helpOpen, openSheet, closeSheet]);
   const View = active ? TOOL_VIEWS[active] : null;
   const onPages: PagesTool | null = tool && !whole && View ? { tool, render: (end) => <View viewer={viewer} dispatch={dispatch} end={end} /> } : null;
   const turns = useSettingsPageTurns(settings, pageTurnSounds, root);
@@ -91,11 +106,12 @@ export function BookShell({ inbox }: { inbox: PlaceInbox }): React.JSX.Element {
         <ToolsProvider value={tools}>
           <ToolHostsProvider value={hosts}>
             <div ref={root} className="asi-scan asi-book-shell" data-reading={!whole || undefined} data-tool={active ?? undefined} data-panel={panel.mode ?? undefined} data-narrow={panel.narrow || undefined} data-book-only={(floating && onlyBook) || undefined}>
-              <BookHeader whole={whole} extracts={extracts} inert={importing} />
+              <BookHeader whole={whole} extracts={extracts} inert={importing} showHelp={!(floating && onlyBook)} onHelp={toggleSheet} />
               <div className="asi-scan__body" inert={importing}>
                 {whole && View ? <View viewer={viewer} dispatch={dispatch} end={NO_END} /> : <ReaderView inbox={inbox} compact={panel.compact} floating={floating} statblocks={statblocks} tool={onPages} />}
               </div>
               {importing && <ImportProgress tokensOnly={!extracts} />}
+              <BookCheatSheet open={helpOpen} onClose={closeSheet} root={root} />
             </div>
           </ToolHostsProvider>
         </ToolsProvider>
