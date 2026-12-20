@@ -141,8 +141,15 @@
 
     // The narrowest panel has no room for the zoom's steps beside the token panel's button and Import: zoom stays on the
     // wheel and the keys there.
-    @container asi-view (max-width: 590px) {
+    @container asi-view (max-width: 630px) {
       .asi-reader-bar:has(.asi-token-sheet-button) .asi-book-bar__zoom-step {
+        display: none;
+      }
+    }
+
+    // At the narrowest floating width, yield the page appearance button while the token tool occupies the bar's end.
+    @container asi-view (max-width: 520px) {
+      .asi-reader-bar:has(.asi-token-sheet-button) .asi-page-display {
         display: none;
       }
     }

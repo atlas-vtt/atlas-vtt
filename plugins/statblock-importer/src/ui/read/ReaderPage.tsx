@@ -8,6 +8,7 @@ import { pointIn } from '../../read/spreads';
 import { BitmapCanvas } from '../common/BitmapCanvas';
 import type { PageSlot } from './SpreadView';
 import { usePageRender } from './useScanRender';
+import { usePageArtRects } from './usePageArtRects';
 import { useBookSession, usePanel } from '../panel/PanelContext';
 import { copyLink } from './bookLinks';
 import { BookmarkRibbon } from './BookmarkRibbon';
@@ -85,6 +86,8 @@ export function ReaderPage({ page, side, width, height, scale, base, deferRender
   const data = useReaderPage(page, box, immediateData, pagingFast);
   const bitmap = usePageRender(page, scale, base, deferRenderMs, slotFallback);
   const size = job.document.pageSize(page);
+  const tone = useStore(job.reader.store, (record) => record.tone ?? 'paper');
+  const artRects = usePageArtRects(job.document, page, tone === 'dark');
   const all = useStore(job.reader.store, (record) => record.highlights);
   const highlights = useMemo(() => (all.some((each) => each.page === page) ? all.filter((each) => each.page === page) : NO_HIGHLIGHTS), [all, page]);
 
@@ -163,6 +166,7 @@ export function ReaderPage({ page, side, width, height, scale, base, deferRender
       className="asi-book-page asi-reader-page"
       style={{ width, height }}
       data-reader-page={page}
+      data-tone={tone !== 'paper' ? tone : undefined}
       data-locked={(focus.kind === 'selecting' && focus.page !== page) || undefined}
       data-over-highlight={pointing.over !== null || undefined}
       onPointerEnter={() => setHovered(true)}
@@ -201,7 +205,7 @@ export function ReaderPage({ page, side, width, height, scale, base, deferRender
         event.clipboardData.setData('text/plain', selected);
       }}
     >
-      <BitmapCanvas bitmap={bitmap} className="asi-book-page__canvas asi-region__canvas" label={t('book.pageLabel', { page: page + 1 })} />
+      <BitmapCanvas bitmap={bitmap} className="asi-book-page__canvas asi-region__canvas" label={t('book.pageLabel', { page: page + 1 })} tone={tone} pageSize={size} artRects={artRects} />
       <HighlightMarks highlights={highlights} page={size} over={pointing.over} pressed={pointing.pressed} />
       {data && <FindMarks data={data} pageIndex={page} page={size} />}
       <FlashMarks pageIndex={page} page={size} />

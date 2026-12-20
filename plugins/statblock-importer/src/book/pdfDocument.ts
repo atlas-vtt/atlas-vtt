@@ -4,8 +4,9 @@ import type { LayerLine } from '../scan/scanTypes';
 import { pictureSpec, renderPicture, renderPng } from '../scanJob/book/pictures';
 import type { ReaderPages } from '../scanJob/reading/statblockReader';
 import { HeldPdf } from './heldPdf';
+import { afterPanelFrame, layerOverridesOf, scaledCoverPng } from './pdfCoverReuse';
 import { openRenderers, renderHelpers, workerScanPages } from './workerScanPages';
-import type { ImageDraw, PdfDocInfo } from '../source/pdfTypes';
+import type { ImageDraw, PdfDocInfo, PdfLayer } from '../source/pdfTypes';
 import { BitmapCache } from '../worker/bitmapCache';
 import { openBytes } from '../worker/openBytes';
 import type { PdfWorkerClient } from '../worker/PdfWorkerClient';
@@ -53,6 +54,12 @@ export interface PdfDocument {
   imageDraws?(page: number): Promise<readonly ImageDraw[]>;
   /** Reads a time-bounded slice of `pages` in the lowest-priority worker lane so renders and reader text go first. */
   indexPages?(pages: readonly number[], signal: AbortSignal, budgetMs?: number): Promise<IndexedPageBatch>;
+  /** Optional content groups (PDF layers) of the document, and ways to toggle or re-apply overrides. */
+  layers?(): Promise<readonly PdfLayer[]>;
+  setLayerVisible?(index: number, visible: boolean): Promise<readonly PdfLayer[]>;
+  applyLayerOverrides?(overrides: Readonly<Record<string, boolean>>): Promise<readonly PdfLayer[]>;
+  renderRevision?(): number;
+  subscribeRenders?(listener: () => void): () => void;
   /** The pages as a Statblock reader reads them while `use` runs, drawn by `helpers` more workers beside the document's own. */
   readPages<T>(signal: AbortSignal, helpers: number, use: (pages: ReaderPages) => Promise<T>): Promise<T>;
   /** Lets the worker go, with the images kept; the next ask opens the PDF again. */
@@ -98,24 +105,6 @@ export async function openPdfDocument(source: PdfSource): Promise<DocumentOpenin
   return opened;
 }
 
-/** Yields two animation frames in a browser so a newly added book's panel can start its page-0 render first. */
-function afterPanelFrame(): Promise<void> {
-  if (typeof window === 'undefined' || typeof window.requestAnimationFrame !== 'function' || typeof OffscreenCanvas === 'undefined') return Promise.resolve();
-  return new Promise((resolve) => window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve())));
-}
-
-/** Converts an existing `ImageBitmap` (without closing it) into a PNG scaled to `width` pixels wide. */
-async function scaledCoverPng(bitmap: PageBitmap, width: number): Promise<ArrayBuffer | null> {
-  if (!bitmap.bitmap || bitmap.bitmap.width <= 0 || bitmap.bitmap.height <= 0) return null;
-  if (bitmap.bitmap.width < width * 0.9 || typeof OffscreenCanvas === 'undefined') return null;
-  const height = Math.max(1, Math.round((width * bitmap.bitmap.height) / bitmap.bitmap.width));
-  const canvas = new OffscreenCanvas(width, height);
-  const context = canvas.getContext('2d');
-  if (!context) return null;
-  context.drawImage(bitmap.bitmap, 0, 0, width, height);
-  return (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer();
-}
-
 class WorkerPdfDocument implements PdfDocument {
   private readonly held: HeldPdf;
   private bitmaps: BitmapCache | null = null;
@@ -125,10 +114,14 @@ class WorkerPdfDocument implements PdfDocument {
   private clearingVisible = false;
   /** Extra workers opened for a multi-page token import; `picture(..., side)` stripes pages across them. */
   private pictureWorkers: readonly PdfWorkerClient[] | null = null;
+  /** Active per-name layer overrides kept across worker rest/restart cycles. */
+  private layerOverrides: Readonly<Record<string, boolean>> = {};
+  private revision = 0;
+  private readonly renderListeners = new Set<() => void>();
 
   constructor(client: PdfWorkerClient, readonly info: PdfDocInfo, private readonly source: PdfSource) {
     const { workers, file, missingFile, sampleText, lost } = source;
-    this.held = new HeldPdf(client, { workers, file, missingFile, sampleText: sampleText !== false, sha256: info.sha256, known: () => this.known(), lost: () => lost?.(info.sha256) });
+    this.held = new HeldPdf(client, { workers, file, missingFile, sampleText: sampleText !== false, sha256: info.sha256, known: () => this.known(), lost: () => lost?.(info.sha256), layers: () => this.layerOverrides });
   }
 
   pageSize(page: number): PageSize {
@@ -180,7 +173,7 @@ class WorkerPdfDocument implements PdfDocument {
     const helpers = pagesNeeded >= 4 ? Math.min(renderHelpers(), pagesNeeded - 1) : 0;
     if (helpers === 0 || this.pictureWorkers !== null) return use();
     const first = await this.held.opened();
-    const extra = await openRenderers(helpers, { file: this.source.file, known: () => this.known(), workers: this.source.workers });
+    const extra = await openRenderers(helpers, { file: this.source.file, known: () => this.known(), workers: this.source.workers, layers: () => this.layerOverrides });
     if (extra.length === 0) return use();
     this.pictureWorkers = [first, ...extra];
     try {
@@ -223,6 +216,37 @@ class WorkerPdfDocument implements PdfDocument {
 
   indexPages(pages: readonly number[], signal: AbortSignal, budgetMs = 16): Promise<IndexedPageBatch> {
     return this.ask((client) => client.call({ method: 'index-pages', pages, budgetMs }, { lane: 'index', signal }));
+  }
+
+  layers(): Promise<readonly PdfLayer[]> {
+    return this.ask((client) => client.call({ method: 'layers' }, { lane: 'text' }));
+  }
+
+  async setLayerVisible(index: number, visible: boolean): Promise<readonly PdfLayer[]> {
+    const next = await this.ask((client) => client.call({ method: 'set-layer', index, visible }, { lane: 'control' }));
+    this.layerOverrides = layerOverridesOf(next);
+    this.invalidateRenders();
+    return next;
+  }
+
+  async applyLayerOverrides(overrides: Readonly<Record<string, boolean>>): Promise<readonly PdfLayer[]> {
+    this.layerOverrides = overrides;
+    const next = await this.ask((client) => client.call({ method: 'apply-layers', layers: overrides }, { lane: 'control' }));
+    this.layerOverrides = layerOverridesOf(next);
+    this.invalidateRenders();
+    return next;
+  }
+
+  readonly renderRevision = (): number => this.revision;
+  readonly subscribeRenders = (listener: () => void): (() => void) => {
+    this.renderListeners.add(listener);
+    return () => this.renderListeners.delete(listener);
+  };
+  private invalidateRenders(): void {
+    this.page0 = null;
+    this.bitmaps?.clear();
+    this.revision++;
+    for (const listener of this.renderListeners) listener();
   }
 
   /** A request of the worker that holds the PDF, opened again where it was let go. */

@@ -26,6 +26,7 @@
 @use 'parts/shelf-find' as shelf-find;
 @use 'parts/reader' as reader;
 @use 'parts/bookmark-ribbon' as bookmark-ribbon;
+@use 'parts/page-display' as page-display;
 @use 'parts/reader-tools' as reader-tools;
 @use 'parts/tokens-saved' as tokens-saved;
 @use 'parts/side-search' as side-search;
@@ -68,6 +69,7 @@
 @include shelf-find.shelf-find;
 @include reader.reader;
 @include bookmark-ribbon.bookmark-ribbon;
+@include page-display.page-display;
 @include reader-tools.reader-tools;
 @include tokens-saved.tokens-saved;
 @include side-search.side-search;

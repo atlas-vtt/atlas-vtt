@@ -3,7 +3,7 @@ import type { GrayImage, LayerLine } from '../scan/scanTypes';
 import type { ReaderPage } from '../read/readerTypes';
 import type { RawIndexPage } from '../read/headingDetect';
 import type { PdfByteSource } from './pdfByteSource';
-import type { ImageDraw, PageContent, PdfDocInfo, RenderedImage } from './pdfTypes';
+import type { ImageDraw, PageContent, PdfDocInfo, PdfLayer, RenderedImage } from './pdfTypes';
 
 /**
  * The seam between the pipeline and a PDF engine. MuPDF implements it (`mupdfSource.ts`); PDFium
@@ -32,6 +32,12 @@ export interface PdfSource {
   imageDraws?(index: number): ImageDraw[];
   /** Compact page lines with font sizes, weights and bounding boxes for building the book search index. */
   indexPage?(index: number): RawIndexPage;
+  /** Optional content groups (PDF layers) of the document, skipping unnamed internal layers. */
+  layers?(): PdfLayer[];
+  /** Changes one layer's visibility (`index` from `layers()`) and returns the updated layer list. */
+  setLayerVisible?(index: number, visible: boolean): PdfLayer[];
+  /** Applies per-name layer visibility overrides (absent names return to PDF defaults) and returns the updated list. */
+  applyLayerOverrides?(overrides: Readonly<Record<string, boolean>>): PdfLayer[];
   close(): void;
 }
 

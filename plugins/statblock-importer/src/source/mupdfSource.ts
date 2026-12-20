@@ -9,6 +9,7 @@ import { renderPageGray, renderRegion, renderRegions, type RegionRender } from '
 import { STEXT_OPTIONS, toRect, walkText, type TextWalkResult } from './mupdfText';
 import type { GrayImage, LayerLine } from '../scan/scanTypes';
 import { LAYER_STEXT_OPTIONS, walkLayerLines } from './mupdfLayer';
+import { MupdfLayers } from './mupdfLayers';
 import { readPageLabels } from './mupdfPageLabels';
 import { pageImageDraws } from './mupdfPictures';
 import { isScannedPage } from './mupdfScanCheck';
@@ -18,7 +19,7 @@ import type { RawIndexPage } from '../read/headingDetect';
 import { fastPdfPageSizes, pageSizeFromPage } from './mupdfPageSizes';
 import { memoryByteSource, PdfSourceGoneError, type PdfByteSource } from './pdfByteSource';
 import type { ReaderPage } from '../read/readerTypes';
-import type { ImageDraw, PageContent, PdfDocInfo, RawSpan, RenderedImage, UnmappedGlyph } from './pdfTypes';
+import type { ImageDraw, PageContent, PdfDocInfo, PdfLayer, RawSpan, RenderedImage, UnmappedGlyph } from './pdfTypes';
 
 /**
  * `PdfSource` on MuPDF. Every page, text page, device and wrapper is destroyed in `finally`.
@@ -92,6 +93,8 @@ export function openMupdf(mupdf: Mupdf, request: OpenRequest): OpenOutcome {
 }
 
 class MupdfSource implements PdfSource {
+  private readonly ocgs: MupdfLayers;
+
   constructor(
     private readonly mupdf: Mupdf,
     private readonly doc: Document,
@@ -99,7 +102,9 @@ class MupdfSource implements PdfSource {
     private readonly sha256: string,
     private summary: PdfDocInfo | null,
     private readonly sampleText: boolean,
-  ) {}
+  ) {
+    this.ocgs = new MupdfLayers(mupdf, doc);
+  }
 
   info(): PdfDocInfo {
     if (this.summary) return this.summary;
@@ -202,6 +207,18 @@ class MupdfSource implements PdfSource {
 
   indexPage(index: number): RawIndexPage {
     return this.withPage(index, (page) => readIndexPage(page));
+  }
+
+  layers(): PdfLayer[] {
+    return this.withSource(() => this.ocgs.list());
+  }
+
+  setLayerVisible(index: number, visible: boolean): PdfLayer[] {
+    return this.withSource(() => this.ocgs.setVisible(index, visible));
+  }
+
+  applyLayerOverrides(overrides: Readonly<Record<string, boolean>>): PdfLayer[] {
+    return this.withSource(() => this.ocgs.applyOverrides(overrides));
   }
 
   close(): void {

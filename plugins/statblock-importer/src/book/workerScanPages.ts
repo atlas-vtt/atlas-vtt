@@ -85,6 +85,7 @@ export interface RendererSource {
   /** What the PDF was found to be, while its file has not changed since. */
   readonly known: () => PdfDocInfo | null;
   readonly workers: PdfWorkers;
+  readonly layers?: () => Readonly<Record<string, boolean>> | undefined;
 }
 
 /** Further workers holding the same PDF, which only draw pages while the book is read. One that cannot open is done without. */
@@ -94,10 +95,12 @@ export async function openRenderers(count: number, source: RendererSource): Prom
   // A path or Blob is shared across helpers without copying; raw bytes are wrapped once in a Blob.
   const file: PdfFileInput = input instanceof ArrayBuffer ? new Blob([input], { type: 'application/pdf' }) : input;
   const known = source.known();
+  const overrides = source.layers?.();
+  const hasLayers = overrides && Object.keys(overrides).length > 0;
   const opened = await Promise.all(Array.from({ length: count }, async (): Promise<PdfWorkerClient | null> => {
     const client = source.workers.create();
     try {
-      if ((await client.call({ method: 'open', file, known })).kind === 'opened') return client;
+      if ((await client.call({ method: 'open', file, known, ...(hasLayers ? { layers: overrides } : {}) })).kind === 'opened') return client;
     } catch {
       // falls through: the reading goes on with the workers that did open
     }

@@ -7,6 +7,7 @@ import { Button, LabelTooltip } from '../common/primitives';
 import { BookFind, type FindMark } from './BookFind';
 import { BookmarkToggle } from './BookmarkButtons';
 import { BookOnlyButton, PageSteps, ViewButtons } from './PageButtons';
+import { PageDisplayMenu } from './PageDisplayMenu';
 import { usePages } from './PagesContext';
 import { copyLink, dragLink } from './bookLinks';
 import { useReader } from './ReaderContext';
@@ -46,6 +47,7 @@ export function ReaderBar({ statblocks, floating, toolOn = false, side, onSide, 
       <BookFind statblocks={statblocks} onMark={onMark} />
       <BookmarkToggle onMarked={onBookmarked} />
       <PageLinkButton />
+      <PageDisplayMenu />
       <ViewButtons>{floating && <BookOnlyButton toolOn={toolOn} />}</ViewButtons>
       <div ref={work} className="asi-reader-bar__end" />
     </div>

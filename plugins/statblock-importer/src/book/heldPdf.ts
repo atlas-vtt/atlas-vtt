@@ -17,6 +17,8 @@ export interface HeldPdfDeps {
   readonly sampleText?: boolean;
   /** The file is no longer the book's PDF (gone, or another PDF put in its place): told once each time it goes. */
   readonly lost?: () => void;
+  /** Active PDF layer overrides to re-apply whenever the PDF is opened again in a worker. */
+  readonly layers?: () => Readonly<Record<string, boolean>> | undefined;
 }
 
 /**
@@ -71,7 +73,7 @@ export class HeldPdf {
     const client = this.deps.workers.create();
     client.start();
     try {
-      const opened = await openBytes(client, this.deps.file, this.deps.known, this.deps.sampleText !== false);
+      const opened = await openBytes(client, this.deps.file, this.deps.known, this.deps.sampleText !== false, undefined, this.deps.layers);
       if (opened?.kind !== 'opened' || opened.info.sha256 !== this.deps.sha256) {
         this.lose();
         throw new WorkerTaskError('file-gone', this.deps.missingFile);

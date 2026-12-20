@@ -17,10 +17,13 @@ export async function openBytes(
   known: () => Promise<PdfDocInfo | null> | PdfDocInfo | null,
   sampleText = true,
   read?: (bytes: number, total: number) => void,
+  layers?: () => Readonly<Record<string, boolean>> | undefined,
 ): Promise<OpenResult | null> {
   const request = async (): Promise<RequestOf<'open'> | null> => {
     const [input, info] = await Promise.all([file(), known()]);
-    return input && { method: 'open', file: input, known: info, ...(sampleText ? {} : { sampleText: false }) };
+    const overrides = layers?.();
+    const hasLayers = overrides && Object.keys(overrides).length > 0;
+    return input && { method: 'open', file: input, known: info, ...(sampleText ? {} : { sampleText: false }), ...(hasLayers ? { layers: overrides } : {}) };
   };
   const first = await request();
   if (!first) return null;

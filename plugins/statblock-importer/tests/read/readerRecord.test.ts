@@ -123,6 +123,30 @@ describe('a book\'s reader record', () => {
     expect(draftReadingOf(JSON.stringify({ version: 1 }), 8)).toEqual({ page: 0, bookmarks: [] });
     expect(draftReadingOf('not json', 8)).toBeNull();
   });
+
+  it('persists page tone and PDF layer overrides while keeping unknown fields intact', () => {
+    const base = newReaderRecord(pdf);
+    const dark = readerReducer(base, { type: 'tone', tone: 'dark' });
+    expect(dark.tone).toBe('dark');
+    expect(readerReducer(dark, { type: 'tone', tone: 'dark' })).toBe(dark);
+    const sepia = readerReducer(dark, { type: 'tone', tone: 'sepia' });
+    expect(sepia.tone).toBe('sepia');
+    const paper = readerReducer(sepia, { type: 'tone', tone: 'paper' });
+    expect('tone' in paper).toBe(false);
+
+    const layered = readerReducer(dark, { type: 'layers', layers: { Background: false, 'GM Notes': true, '': false } });
+    expect(layered.layers).toEqual({ Background: false, 'GM Notes': true });
+    expect(readerReducer(layered, { type: 'layers', layers: { Background: false, 'GM Notes': true } })).toBe(layered);
+    const cleared = readerReducer(layered, { type: 'layers', layers: {} });
+    expect('layers' in cleared).toBe(false);
+
+    const raw = { ...layered, futureFlag: 42 };
+    const parsed = parseReaderRecord(JSON.stringify(raw), SHA);
+    expect(parsed).toMatchObject({ tone: 'dark', layers: { Background: false, 'GM Notes': true }, unknown: { futureFlag: 42 } });
+    const bad = parseReaderRecord(JSON.stringify({ ...base, tone: 'neon', layers: { Good: false, Bad: 'yes', ' ': true } }), SHA);
+    expect(bad?.tone).toBeUndefined();
+    expect(bad?.layers).toEqual({ Good: false });
+  });
 });
 
 describe('a book\'s reader record opened', () => {

@@ -9,6 +9,10 @@ export const HIGHLIGHT_COLORS = ['yellow', 'green', 'blue', 'pink', 'purple'] as
 
 export type HighlightColor = (typeof HIGHLIGHT_COLORS)[number];
 
+export const PAGE_TONES = ['paper', 'sepia', 'dark'] as const;
+
+export type PageTone = (typeof PAGE_TONES)[number];
+
 export interface Highlight {
   readonly id: string;
   /** Zero-based. */
@@ -43,6 +47,10 @@ export interface ReaderRecord {
    */
   readonly layout?: PageLayout;
   readonly zen?: boolean;
+  /** Per-book reading tone independent of Obsidian's theme ('paper' when absent). */
+  readonly tone?: PageTone;
+  /** Per-book PDF layer visibility overrides keyed by layer name (only overrides differing from PDF defaults). */
+  readonly layers?: Readonly<Record<string, boolean>>;
   /** The fields of its file this version does not know (a later one wrote them), written back as they were. */
   readonly unknown?: Readonly<Record<string, unknown>>;
 }
