@@ -1,15 +1,16 @@
 import { ItemView, type ViewStateResult, type WorkspaceLeaf } from 'obsidian';
+import { viewKey } from './bookViews';
 
 /** The view of a book in a window of its own, as Obsidian keeps it in its layout and restores it at start. */
 export const BOOK_WINDOW_VIEW = 'atlas-statblock-importer-book';
 
 /** What a book's window asks of the books' windows (`BookWindows`). */
 export interface BookWindowHost {
-  /** Shows the book `sha256` in `view`, once the library knows whether it is there. */
-  show(view: BookWindowView, sha256: string): void;
+  /** Shows the view `key` of a book (`bookViews.ts`) in `view`, once the library knows whether the book is there. */
+  show(view: BookWindowView, key: string): void;
   /** `view` goes, with its window. */
   gone(view: BookWindowView): void;
-  titleOf(sha256: string): string;
+  titleOf(key: string): string;
 }
 
 /** The book's hash a view's kept state names; `null` for any other state. */
@@ -24,6 +25,13 @@ export function bookOfState(state: unknown): string | null {
  */
 export class BookWindowView extends ItemView {
   sha256: string | null = null;
+  /** Which view of the book the window shows: 1 for the book's own. */
+  number = 1;
+
+  /** The key of the book's view the window shows; `null` until it names a book. */
+  get key(): string | null {
+    return this.sha256 ? viewKey(this.sha256, this.number) : null;
+  }
 
   constructor(leaf: WorkspaceLeaf, private readonly windows: BookWindowHost) {
     super(leaf);
@@ -34,7 +42,7 @@ export class BookWindowView extends ItemView {
   }
 
   getDisplayText(): string {
-    return this.sha256 ? this.windows.titleOf(this.sha256) : '';
+    return this.key ? this.windows.titleOf(this.key) : '';
   }
 
   getIcon(): string {
@@ -42,14 +50,17 @@ export class BookWindowView extends ItemView {
   }
 
   override getState(): Record<string, unknown> {
-    return { ...super.getState(), sha256: this.sha256 };
+    return { ...super.getState(), sha256: this.sha256, ...(this.number > 1 && { view: this.number }) };
   }
 
   override async setState(state: unknown, result: ViewStateResult): Promise<void> {
     const sha256 = bookOfState(state);
-    if (sha256 && sha256 !== this.sha256) {
+    const view: unknown = state && typeof state === 'object' ? Reflect.get(state, 'view') : null;
+    const number = typeof view === 'number' && Number.isInteger(view) && view > 1 ? view : 1;
+    if (sha256 && (sha256 !== this.sha256 || number !== this.number)) {
       this.sha256 = sha256;
-      this.windows.show(this, sha256);
+      this.number = number;
+      this.windows.show(this, viewKey(sha256, number));
     }
     await super.setState(state, result);
   }

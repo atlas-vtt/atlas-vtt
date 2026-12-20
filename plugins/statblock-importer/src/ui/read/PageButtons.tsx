@@ -3,7 +3,7 @@ import { BookOpen, ChevronLeft, ChevronRight, File, Fullscreen, Maximize2, Minim
 import { t } from '../../i18n';
 import { viewCount, viewOf, type PageLayout } from '../../read/spreads';
 import { Button, LabelTooltip } from '../common/primitives';
-import { usePageCount, usePanel } from '../panel/PanelContext';
+import { usePageCount, usePanel, useViewChoices } from '../panel/PanelContext';
 import { useTools } from '../tools/ToolsContext';
 import { usePages } from './PagesContext';
 import { MAX_ZOOM, MIN_ZOOM, ZOOM_STEP } from './spreadZoom';
@@ -76,7 +76,8 @@ const ZOOM_ICON: Readonly<Record<ZoomChoice['kind'], React.JSX.Element>> = { out
  * the room; where it has not, the button is not pressable and says why.
  */
 function LayoutButton(): React.JSX.Element {
-  const { session, widen, canWiden } = usePanel();
+  const { widen, canWiden } = usePanel();
+  const choices = useViewChoices();
   const { viewer } = usePages();
   const anchor = useRef<HTMLButtonElement>(null);
   const shortfall = useTwoPagesShortfall(anchor);
@@ -86,7 +87,7 @@ function LayoutButton(): React.JSX.Element {
   const label = blocked ? t('book.layout.noRoom') : other.label;
   const choose = (): void => {
     if (blocked) return;
-    session.reader.edit({ type: 'layout', layout: other.layout });
+    choices.setLayout(other.layout);
     if (widens) widen(shortfall);
   };
   return (
@@ -100,19 +101,19 @@ function LayoutButton(): React.JSX.Element {
 
 /**
  * Only the book, its bars over the pages while the pointer is over the panel, or the bars above the pages; each book
- * keeps its own. A tool works in the panel with its bars, so while one is on (`toolOn`) the book is out of Zen mode
+ * keeps its own, and each view of a book its own while it is shown (`viewChoices.ts`). A tool works in the panel with its bars, so while one is on (`toolOn`) the book is out of Zen mode
  * and the button offers it: a press then leaves the tool and enters Zen mode. A compact reader's bar has no room for
  * it beside what the tool keeps there (`_reader-tools.scss`).
  */
 export function BookOnlyButton({ toolOn = false }: { toolOn?: boolean }): React.JSX.Element {
-  const { reader } = usePanel().session;
+  const choices = useViewChoices();
   const tools = useTools();
-  const chosen = useSyncExternalStore(reader.store.subscribe, () => reader.store.getState().zen ?? false);
+  const chosen = useSyncExternalStore(choices.subscribe, choices.getSnapshot).zen;
   const bookOnly = chosen && !toolOn;
   const label = t(bookOnly ? 'reader.bookOnly.off' : 'reader.bookOnly.on');
   const press = (): void => {
     if (toolOn && tools?.active) tools.toggle(tools.active);
-    reader.edit({ type: 'zen', zen: !bookOnly });
+    choices.setZen(!bookOnly);
   };
   return (
     <LabelTooltip label={label}>

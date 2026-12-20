@@ -1,5 +1,5 @@
 import type { WidenFrom } from '../../panels/panelGeometry';
-import React, { createContext, useContext, useSyncExternalStore } from 'react';
+import React, { createContext, useContext, useMemo, useSyncExternalStore } from 'react';
 import type { App } from 'obsidian';
 import type { Atlas } from '../../atlas/atlas';
 import type { BookSession } from '../../book/BookSession';
@@ -7,6 +7,7 @@ import type { PanelShape } from '../../panels/panelShape';
 import type { ImporterSettings } from '../../plugin/importerSettings';
 import type { ScanKeys } from '../read/scanKeys';
 import type { KeptView } from './keptView';
+import { ViewChoices } from './viewChoices';
 
 /** The book's name as its panel shows it: the one Atlas's library gives it, else its PDF's. */
 export interface BookName {
@@ -39,6 +40,25 @@ export interface Panel {
   readonly canWiden: (by: number, from?: WidenFrom) => boolean;
   /** What the book's last view left for this one (`keptView.ts`), written as this one changes; none outside a panel or window. */
   readonly kept?: KeptView;
+  /** Which view of the book this is (`bookViews.ts`); none outside a panel or window, where the book has one view. */
+  readonly view?: PanelView;
+}
+
+/** A place to open in another view of the book: a page, and the height on it to show (page points). */
+export interface ViewPlace {
+  readonly page: number;
+  readonly top: number | null;
+}
+
+/** One view of a book among the views it may have open at once. */
+export interface PanelView {
+  /** 1 for the book's own view, 2 and on for further ones. */
+  readonly number: number;
+  readonly choices: ViewChoices;
+  /** Opens `place` in a new view of the book; `false` where the book has as many views as it may. */
+  readonly openView: (place: ViewPlace) => boolean;
+  /** Whether the book may have one more view now. */
+  readonly canOpenView: () => boolean;
 }
 
 const PanelContext = createContext<Panel | null>(null);
@@ -72,4 +92,11 @@ export function usePageCount(): number {
 export function useAtlas(): Atlas | null {
   const { atlas } = useBookSession();
   return useSyncExternalStore(atlas.subscribe, atlas.getSnapshot);
+}
+
+/** The choices of the view the panel shows: its own, or the book's where the book has one view. */
+export function useViewChoices(): ViewChoices {
+  const { session, view } = usePanel();
+  const book = useMemo(() => new ViewChoices(session, true), [session]);
+  return view?.choices ?? book;
 }

@@ -22,15 +22,25 @@ class HistoryStore {
   }
 }
 
-const stores = new WeakMap<BookSession, HistoryStore>();
+const stores = new WeakMap<BookSession, Map<number, HistoryStore>>();
 
-function storeOf(job: BookSession): HistoryStore {
-  let store = stores.get(job);
+function storeOf(job: BookSession, view: number): HistoryStore {
+  let byView = stores.get(job);
+  if (!byView) {
+    byView = new Map();
+    stores.set(job, byView);
+  }
+  let store = byView.get(view);
   if (!store) {
     store = new HistoryStore();
-    stores.set(job, store);
+    byView.set(view, store);
   }
   return store;
+}
+
+/** Drops the way back kept for `view` of `job`, once a further view of the book closes. */
+export function clearWayBack(job: BookSession, view: number): void {
+  stores.get(job)?.delete(view);
 }
 
 /** The way back and forward, and the pages' dispatch that keeps the place of every jump made through it. */
@@ -59,8 +69,8 @@ function middleOf(spread: HTMLElement | null): ReadingPlace['middle'] {
  * was in view; Back returns there, Forward goes on again. A page turned is no jump. The zoom and layout are the view's
  * own and no jump changes them.
  */
-export function useWayBack(job: BookSession, root: RefObject<HTMLElement | null>, viewer: PageView, dispatch: React.Dispatch<PageViewAction>, pageCount: number): WayBack {
-  const store = storeOf(job);
+export function useWayBack(job: BookSession, root: RefObject<HTMLElement | null>, viewer: PageView, dispatch: React.Dispatch<PageViewAction>, pageCount: number, view = 1): WayBack {
+  const store = storeOf(job, view);
   const history = useSyncExternalStore(store.subscribe, store.getSnapshot);
   const page = useRef(viewer.page);
   page.current = viewer.page;

@@ -90,4 +90,6 @@ export interface BookPlace {
   /** `[left, bottom, right, top]` in PDF user space. */
   readonly rect: readonly [number, number, number, number] | null;
   readonly color: HighlightColor | null;
+  /** The height to show in page points, where the place comes from another view of the book rather than a link. */
+  readonly pageTop?: number | null;
 }

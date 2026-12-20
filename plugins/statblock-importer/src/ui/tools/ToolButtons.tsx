@@ -17,7 +17,7 @@ export function ToolButtons(): React.JSX.Element | null {
   return (
     <div className="asi-reader-bar__tools">
       <div className="asi-reader-tools" role="group" aria-label={t('reader.tools')}>
-        {tools.offered.map(({ tool, ready }) => {
+        {tools.offered.map(({ tool, ready, why }) => {
           // While players are shown a handout, showing is over: the button takes it back, as Atlas's player window bar's does,
           // and wears the look of a tool that is on, since a handout is.
           if (tool.id === 'show' && handout) {
@@ -28,7 +28,7 @@ export function ToolButtons(): React.JSX.Element | null {
               </LabelTooltip>
             );
           }
-          const label = t(ready ? tool.label : tool.untilDrafted ?? tool.label);
+          const label = t(why ?? (ready ? tool.label : tool.untilDrafted ?? tool.label));
           const Icon = tool.icon;
           return (
             <LabelTooltip key={tool.id} label={label}>

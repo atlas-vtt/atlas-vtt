@@ -6,7 +6,7 @@ import { t } from '../../../i18n';
 import { bookmarkEntries, bookmarkInView } from '../../../read/bookmarks';
 import { statblockNames } from '../../../scanJob/scanJobTypes';
 import { Button, LabelTooltip } from '../../common/primitives';
-import { useBookSession, usePageCount } from '../../panel/PanelContext';
+import { useBookSession, usePageCount, useViewChoices } from '../../panel/PanelContext';
 import { shownPages } from '../../read/pageView';
 import { useDraft } from './BookContext';
 import { otherLayout, zoomChoices } from '../../read/PageButtons';
@@ -38,6 +38,7 @@ function barIsNarrow(anchor: HTMLElement): boolean {
  */
 export function BookBarMore({ tickAll, onSystem, onFixes }: { tickAll: TickAll; onSystem: () => void; onFixes?: (() => void) | null }): React.JSX.Element {
   const job = useBookSession();
+  const choices = useViewChoices();
   const draft = useDraft();
   const { viewer, dispatch } = usePages();
   const pageCount = usePageCount();
@@ -68,7 +69,7 @@ export function BookBarMore({ tickAll, onSystem, onFixes }: { tickAll: TickAll; 
     }
     menu.addSeparator();
     const layout = otherLayout(viewer.layout);
-    menu.addItem((item) => item.setTitle(layout.label).onClick(() => job.reader.edit({ type: 'layout', layout: layout.layout })));
+    menu.addItem((item) => item.setTitle(layout.label).onClick(() => choices.setLayout(layout.layout)));
     for (const choice of zoomChoices(viewer.zoom)) {
       menu.addItem((item) => item.setTitle(choice.label).setDisabled(choice.disabled).onClick(() => dispatch({ type: 'zoom', zoom: choice.zoom })));
     }

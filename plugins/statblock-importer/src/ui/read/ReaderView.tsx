@@ -4,6 +4,7 @@ import type { PlaceInbox } from '../../read/placeInbox';
 import { pageHeightOf, pageRectOf, sameRect } from '../../read/readerGeometry';
 import type { StatblockName } from '../../read/bookSearch';
 import type { BookPlace } from '../../read/readerTypes';
+import type { PageViewAction } from './pageView';
 import type { FindMark } from './BookFind';
 import { PagesProvider, usePages } from './PagesContext';
 import { PageNumbersProvider } from './PageNumbersContext';
@@ -36,6 +37,8 @@ const SAME_PLACE = 2;
 
 /** Consecutive page turns closer than this count as rapid paging. */
 const FAST_PAGE_MS = 350;
+/** Elements inside the reader that jump to a place: middle-clicking one opens its target in another view. */
+const JUMP_TARGET = '.asi-reader-link, button.asi-reader-side__row, button.asi-book-marks__go, .asi-book-find__hit';
 
 /** Scrolls the zoomed spread so `top` (page points) of `page` stands near its top; whether the page was there to scroll to. */
 function scrollToPlace(root: HTMLElement | null, page: number, top: number, pageHeight: number): boolean {
@@ -61,13 +64,24 @@ function scrollToPlace(root: HTMLElement | null, page: number, top: number, page
  */
 export function ReaderView({ inbox, compact, floating, statblocks, tool = null, roomKey = 'read' }: { inbox: PlaceInbox; compact: boolean; floating: boolean; statblocks: readonly StatblockName[] | null; tool?: PagesTool | null; roomKey?: string }): React.JSX.Element {
   const job = useBookSession();
-  const { app, keys, kept } = usePanel();
+  const { app, keys, kept, view } = usePanel();
   const { viewer, dispatch: turn } = usePages();
   const pageCount = usePageCount();
   const root = useRef<HTMLDivElement>(null);
   // Every jump made in the reader goes through the way back's dispatch, which keeps the place it was made from.
-  const way = useWayBack(job, root, viewer, turn, pageCount);
-  const { dispatch } = way;
+  const way = useWayBack(job, root, viewer, turn, pageCount, view?.number ?? 1);
+  // A jump pressed with Ctrl or Cmd, or the middle button, opens in another view of the book; this view stays.
+  const inOther = useRef(false);
+  const middleClick = useRef(false);
+  const elsewhere = useCallback((page: number, top: number | null): boolean => {
+    if (!inOther.current || !view) return false;
+    inOther.current = false;
+    return view.openView({ page: Math.min(Math.max(0, page), pageCount - 1), top });
+  }, [view, pageCount]);
+  const dispatch = useCallback((action: PageViewAction): void => {
+    if (action.type === 'goto' && elsewhere(action.page, null)) return;
+    way.dispatch(action);
+  }, [elsewhere, way]);
   const pages = useMemo(() => ({ viewer, dispatch }), [viewer, dispatch]);
   const numbering = bookNumbers(job, pageCount);
   const numbers = useSyncExternalStore(numbering.subscribe, numbering.getSnapshot);
@@ -105,7 +119,7 @@ export function ReaderView({ inbox, compact, floating, statblocks, tool = null, 
   // The entry of the contents pressed last, kept while the side panel closes and opens, forgotten once its page is left.
   const [pressed, setPressed] = useState<{ readonly key: string; readonly page: number } | null>(null);
   if (pressed && !shown.includes(pressed.page)) setPressed(null);
-  const contents = useMemo((): ContentsPick => ({ pressed: pressed?.key ?? null, press: (key, page) => setPressed({ key, page }) }), [pressed]);
+  const contents = useMemo((): ContentsPick => ({ pressed: pressed?.key ?? null, press: (key, page) => { if (!inOther.current) setPressed({ key, page }); } }), [pressed]);
   useFocusKept(root);
 
   useEffect(() => keys.use((step) => dispatch({ type: 'step', step, pageCount })), [keys, dispatch, pageCount]);
@@ -150,17 +164,18 @@ export function ReaderView({ inbox, compact, floating, statblocks, tool = null, 
   }, [job, scroll, shownKey]);
 
   const go = useCallback((place: PagePlace): void => {
+    if (elsewhere(place.page, place.top)) return;
     dispatch({ type: 'goto', page: place.page, pageCount });
     if (place.top !== null) setScroll({ page: place.page, top: place.top });
     if (place.focus) dispatchFocus(place.focus);
-  }, [dispatch, pageCount]);
+  }, [dispatch, pageCount, elsewhere]);
 
   const open = useCallback(async (place: BookPlace): Promise<void> => {
     const page = Math.min(Math.max(0, place.page), pageCount - 1);
     dispatch({ type: 'goto', page, pageCount });
     const toPage = await job.reader.page(page).then((data) => data.toPage, () => null);
     const rect = place.rect && toPage ? pageRectOf(place.rect, toPage) : null;
-    const top = rect ? rect[1] : place.top !== null && toPage ? pageHeightOf(0, place.top, toPage) : null;
+    const top = place.pageTop ?? (rect ? rect[1] : place.top !== null && toPage ? pageHeightOf(0, place.top, toPage) : null);
     const match = rect ? job.reader.store.getState().highlights.find((each) => {
       const box = unionAll(each.rects);
       return each.page === page && box !== null && sameRect(box, rect, SAME_PLACE);
@@ -181,11 +196,37 @@ export function ReaderView({ inbox, compact, floating, statblocks, tool = null, 
   const wayBack = useMemo(() => ({ back: way.back, backTo: way.backTo }), [way.back, way.backTo]);
   const value = useMemo((): Reader => ({ focus, dispatchFocus, mark, go, link, pagingFast, contents, way: wayBack }), [focus, mark, go, link, pagingFast, contents, wayBack]);
   // The mouse's back and forward buttons, as a browser's: the book's, not Obsidian's tab history, while over the book.
+  const pressInOther = (event: React.MouseEvent): void => {
+    if (middleClick.current) return;
+    inOther.current = Boolean(view?.canOpenView()) && (event.ctrlKey || event.metaKey);
+  };
+  // The middle button presses no jump by itself: on one, it presses it, in another view.
+  const middle = (event: React.MouseEvent): void => {
+    if (event.button !== 1) return;
+    const target = (event.target as Partial<Element>).closest?.(JUMP_TARGET);
+    if (!target || !('click' in target) || !view?.canOpenView()) return;
+    event.preventDefault();
+    inOther.current = true;
+    middleClick.current = true;
+    try {
+      (target as HTMLElement).click();
+    } finally {
+      middleClick.current = false;
+      inOther.current = false;
+    }
+  };
   const mouseWay = (event: React.MouseEvent): void => {
     if (event.button !== 3 && event.button !== 4) return;
     event.preventDefault();
     event.stopPropagation();
     if (event.type === 'mouseup') void (event.button === 3 ? way.back() : way.forward());
+  };
+  const mouseDown = (event: React.MouseEvent): void => {
+    if (event.button === 1 && (event.target as Partial<Element>).closest?.(JUMP_TARGET)) {
+      event.preventDefault();
+      return;
+    }
+    mouseWay(event);
   };
   return (
     <TooltipProvider delayDuration={300}>
@@ -193,7 +234,7 @@ export function ReaderView({ inbox, compact, floating, statblocks, tool = null, 
         <PagesProvider value={pages}>
           <PageNumbersProvider value={numbers}>
             <ToolHostsProvider value={hosts}>
-              <div ref={root} className="asi-reader" data-side={side || undefined} data-end={(endPanel && !compact) || undefined} data-compact={compact || undefined} onMouseDown={mouseWay} onMouseUp={mouseWay}>
+              <div ref={root} className="asi-reader" data-side={side || undefined} data-end={(endPanel && !compact) || undefined} data-compact={compact || undefined} onMouseDown={mouseDown} onMouseUp={mouseWay} onClickCapture={pressInOther} onClick={() => { inOther.current = false; }} onAuxClick={middle}>
                 <ReaderBar
                   statblocks={statblocks}
                   floating={floating}
@@ -210,7 +251,7 @@ export function ReaderView({ inbox, compact, floating, statblocks, tool = null, 
                   {side && <ReaderSide statblocks={statblocks ?? NO_NAMES} queries={queries} onQuery={onQuery} naming={naming} {...(compact && { onWent: () => setSide(false) })} />}
                   {tool?.render(end)}
                   <div ref={spreadHost} className="asi-reader__spread">
-                    <SpreadView roomKey={roomKey} renderPage={(slot) => <ReaderPage {...slot} />} />
+                    <SpreadView roomKey={view && view.number > 1 ? `${roomKey}~${view.number}` : roomKey} renderPage={(slot) => <ReaderPage {...slot} />} />
                     {sheet && (
                       <div
                         className="asi-reader__scrim"
