@@ -2,6 +2,9 @@ import type { PageLayout } from './spreads';
 import type { Rect } from '../geometry/rect';
 import type { DraftPdf } from '../book/pdfRecord';
 import type { BookmarkNames } from './bookmarks';
+import type { PageCrop } from './pageCrop';
+
+export type { CropInsets, PageCrop, PageCropMode } from './pageCrop';
 
 /** What a book's reader keeps and reads: the record on disk, a page's text and links, and a place a link names. */
 
@@ -51,6 +54,8 @@ export interface ReaderRecord {
   readonly tone?: PageTone;
   /** Per-book PDF layer visibility overrides keyed by layer name (only overrides differing from PDF defaults). */
   readonly layers?: Readonly<Record<string, boolean>>;
+  /** Per-book margin cropping preference (omitted when off). */
+  readonly crop?: PageCrop;
   /** The fields of its file this version does not know (a later one wrote them), written back as they were. */
   readonly unknown?: Readonly<Record<string, unknown>>;
 }

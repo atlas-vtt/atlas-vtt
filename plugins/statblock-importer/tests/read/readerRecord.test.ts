@@ -147,6 +147,28 @@ describe('a book\'s reader record', () => {
     expect(bad?.tone).toBeUndefined();
     expect(bad?.layers).toEqual({ Good: false });
   });
+
+  it('persists margin crop preferences (auto and clamped custom), omits off, and preserves unknown fields', () => {
+    const base = newReaderRecord(pdf);
+    const auto = readerReducer(base, { type: 'crop', crop: { mode: 'auto' } });
+    expect(auto.crop).toEqual({ mode: 'auto' });
+    expect(readerReducer(auto, { type: 'crop', crop: { mode: 'auto' } })).toBe(auto);
+
+    const custom = readerReducer(auto, { type: 'crop', crop: { mode: 'custom', x: 0.4, y: 0.08 } });
+    expect(custom.crop).toEqual({ mode: 'custom', x: 0.25, y: 0.08 });
+    expect(readerReducer(custom, { type: 'crop', crop: { mode: 'custom', x: 0.25, y: 0.08 } })).toBe(custom);
+
+    const off = readerReducer(custom, { type: 'crop', crop: { mode: 'off' } });
+    expect('crop' in off).toBe(false);
+    expect(readerReducer(off, { type: 'crop', crop: { mode: 'off' } })).toBe(off);
+
+    const parsedAuto = parseReaderRecord(JSON.stringify({ ...auto, futureCropMeta: 'keep' }), SHA);
+    expect(parsedAuto).toMatchObject({ crop: { mode: 'auto' }, unknown: { futureCropMeta: 'keep' } });
+    const parsedCustom = parseReaderRecord(JSON.stringify(custom), SHA);
+    expect(parsedCustom?.crop).toEqual({ mode: 'custom', x: 0.25, y: 0.08 });
+    const parsedBad = parseReaderRecord(JSON.stringify({ ...base, crop: { mode: 'custom', x: 'wide', y: 0.1 } }), SHA);
+    expect(parsedBad?.crop).toBeUndefined();
+  });
 });
 
 describe('a book\'s reader record opened', () => {

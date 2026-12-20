@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Menu } from 'obsidian';
 import { useStore } from 'zustand';
 import { t } from '../../i18n';
+import { croppedPageSize, cropVisible, isCropActive, NO_CROP } from '../../read/pageCrop';
 import { pageSubpath } from '../../read/readerLinks';
 import type { ReaderPage as ReaderPageData } from '../../read/readerTypes';
 import { pointIn } from '../../read/spreads';
@@ -74,10 +75,11 @@ function useReaderPage(page: number, box: React.RefObject<HTMLDivElement | null>
  * on a highlight opens the highlight's; a press beside the text pans a zoomed spread. Its menu copies the page's link.
  * Over all of it lies the element a tool that is on draws into (`toolHosts`), where the pointer is the tool's.
  */
-export function ReaderPage({ page, side, width, height, scale, base, deferRenderMs = 0, slotFallback, onEmptyPress }: PageSlot): React.JSX.Element {
+export function ReaderPage({ page, side, width, height, scale, base, crop = NO_CROP, deferRenderMs = 0, slotFallback, onEmptyPress }: PageSlot): React.JSX.Element {
   const job = useBookSession();
   const { focus, dispatchFocus, mark, link, pagingFast = false } = useReader();
   const box = useRef<HTMLDivElement>(null);
+  const surface = useRef<HTMLDivElement>(null);
   const toolHost = usePageHost(page);
   const [hovered, setHovered] = useState(false);
   const [settled, setSettled] = useState(false);
@@ -86,6 +88,15 @@ export function ReaderPage({ page, side, width, height, scale, base, deferRender
   const data = useReaderPage(page, box, immediateData, pagingFast);
   const bitmap = usePageRender(page, scale, base, deferRenderMs, slotFallback);
   const size = job.document.pageSize(page);
+  const cropped = isCropActive(crop);
+  const visible = cropVisible(crop);
+  const visibleSize = useMemo(() => croppedPageSize(size, crop), [size, crop]);
+  const surfaceStyle = useMemo((): React.CSSProperties | undefined => {
+    if (!cropped) return undefined;
+    const innerW = width / visible.width;
+    const innerH = height / visible.height;
+    return { width: innerW, height: innerH, left: -crop.left * innerW, top: -crop.top * innerH };
+  }, [cropped, width, height, visible.width, visible.height, crop.left, crop.top]);
   const tone = useStore(job.reader.store, (record) => record.tone ?? 'paper');
   const artRects = usePageArtRects(job.document, page, tone === 'dark');
   const all = useStore(job.reader.store, (record) => record.highlights);
@@ -110,7 +121,7 @@ export function ReaderPage({ page, side, width, height, scale, base, deferRender
   }, [page, pagingFast]);
 
   // A highlight shows it can be pressed: the pointer over it, and pressed.
-  const pointing = useHighlightPointer(highlights, size, box);
+  const pointing = useHighlightPointer(highlights, size, surface);
 
   const release = useCallback((clientX: number, clientY: number): void => {
     const element = box.current;
@@ -121,7 +132,7 @@ export function ReaderPage({ page, side, width, height, scale, base, deferRender
       dispatchFocus({ type: 'select', selection });
       return;
     }
-    const bounds = element?.getBoundingClientRect();
+    const bounds = (surface.current ?? element)?.getBoundingClientRect();
     const hit = bounds ? highlightAt(highlights, pointIn({ x: clientX, y: clientY }, bounds, size)) : null;
     dispatchFocus(hit ? { type: 'open', id: hit.id, page } : focus.kind === 'selecting' ? { type: 'select', selection: null } : { type: 'close' });
   }, [data, page, highlights, size, focus.kind, dispatchFocus]);
@@ -151,22 +162,40 @@ export function ReaderPage({ page, side, width, height, scale, base, deferRender
     shown.addItem((item) => item.setTitle(t('reader.copyPageLink')).setIcon('link').onClick(() => copyLink(link(pageSubpath(page), page))));
     // This page, at the height pressed, in another view of the book; none past the views a book may have.
     if (view) {
-      const bounds = event.currentTarget.getBoundingClientRect();
+      const bounds = surface.current?.getBoundingClientRect() ?? event.currentTarget.getBoundingClientRect();
       const top = Math.max(0, pointIn({ x: event.clientX, y: event.clientY }, bounds, size).y);
       shown.addItem((item) => item.setTitle(t('reader.openView')).setIcon('copy-plus').setDisabled(!view.canOpenView()).onClick(() => void view.openView({ page, top })));
     }
     shown.showAtMouseEvent(event.nativeEvent);
   };
 
+  const setOuterRef = useCallback((element: HTMLDivElement | null): void => {
+    box.current = element;
+    if (!cropped) surface.current = element;
+  }, [cropped]);
+
   const open = focus.kind === 'highlight' && focus.page === page ? highlights.find((each) => each.id === focus.id) ?? null : null;
   const showText = data !== null && (needsText || (settled && hovered));
+  const content = (
+    <>
+      <BitmapCanvas bitmap={bitmap} className="asi-book-page__canvas asi-region__canvas" label={t('book.pageLabel', { page: page + 1 })} tone={tone} pageSize={size} artRects={artRects} />
+      <HighlightMarks highlights={highlights} page={size} over={pointing.over} pressed={pointing.pressed} />
+      {data && <FindMarks data={data} pageIndex={page} page={size} />}
+      <FlashMarks pageIndex={page} page={size} />
+      {showText && <TextLayer data={data} size={size} />}
+      {data && <PageLinks data={data} page={size} />}
+      {data && <PageReferenceLinks data={data} pageIndex={page} page={size} />}
+      {toolHost && <div ref={toolHost} className="asi-reader-tool" />}
+    </>
+  );
   return (
     <div
-      ref={box}
+      ref={setOuterRef}
       className="asi-book-page asi-reader-page"
       style={{ width, height }}
       data-reader-page={page}
       data-tone={tone !== 'paper' ? tone : undefined}
+      data-cropped={cropped || undefined}
       data-locked={(focus.kind === 'selecting' && focus.page !== page) || undefined}
       data-over-highlight={pointing.over !== null || undefined}
       onPointerEnter={() => setHovered(true)}
@@ -205,17 +234,16 @@ export function ReaderPage({ page, side, width, height, scale, base, deferRender
         event.clipboardData.setData('text/plain', selected);
       }}
     >
-      <BitmapCanvas bitmap={bitmap} className="asi-book-page__canvas asi-region__canvas" label={t('book.pageLabel', { page: page + 1 })} tone={tone} pageSize={size} artRects={artRects} />
-      <HighlightMarks highlights={highlights} page={size} over={pointing.over} pressed={pointing.pressed} />
-      {data && <FindMarks data={data} pageIndex={page} page={size} />}
-      <FlashMarks pageIndex={page} page={size} />
-      {showText && <TextLayer data={data} size={size} />}
-      {data && <PageLinks data={data} page={size} />}
-      {data && <PageReferenceLinks data={data} pageIndex={page} page={size} />}
-      <BookmarkRibbon page={page} size={size} side={side} />
-      {data && focus.kind === 'selection' && focus.selection.page === page && <SelectionPopover selection={focus.selection} data={data} page={size} />}
-      {data && open && <HighlightPopover highlight={open} data={data} page={size} />}
-      {toolHost && <div ref={toolHost} className="asi-reader-tool" />}
+      {cropped ? (
+        <div className="asi-reader-page__clip">
+          <div ref={surface} className="asi-reader-page__surface" style={surfaceStyle}>
+            {content}
+          </div>
+        </div>
+      ) : content}
+      <BookmarkRibbon page={page} size={visibleSize} side={side} />
+      {data && focus.kind === 'selection' && focus.selection.page === page && <SelectionPopover selection={focus.selection} data={data} page={size} crop={crop} />}
+      {data && open && <HighlightPopover highlight={open} data={data} page={size} crop={crop} />}
     </div>
   );
 }

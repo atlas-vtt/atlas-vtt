@@ -8,6 +8,7 @@ const NO_RECTS: readonly Rect[] = [];
 
 /** Cached non-background illustration boxes per `(document, revision:page)`. */
 const cache = new WeakMap<object, Map<string, readonly Rect[]>>();
+const inFlight = new WeakMap<object, Set<string>>();
 
 function cachedFor(document: object, key: string): readonly Rect[] | undefined {
   return cache.get(document)?.get(key);
@@ -20,6 +21,43 @@ function storeFor(document: object, key: string, rects: readonly Rect[]): void {
     cache.set(document, entries);
   }
   entries.set(key, rects);
+}
+
+/** Synchronously reads cached art boxes for `page` at the document's current render revision (empty if not yet loaded). */
+export function cachedPageArtRects(
+  document: Pick<PdfDocument, 'renderRevision'>,
+  page: number,
+): readonly Rect[] {
+  const revision = document.renderRevision?.() ?? 0;
+  return cachedFor(document, `${revision}:${page}`) ?? NO_RECTS;
+}
+
+/** Pre-warms cached art boxes for adjacent pages when dark mode is active so turning leaf backs preserve artwork too. */
+export function warmPageArtRects(
+  document: Pick<PdfDocument, 'imageDraws' | 'pageSize' | 'renderRevision'>,
+  pages: readonly number[],
+): void {
+  if (!document.imageDraws || pages.length === 0) return;
+  const revision = document.renderRevision?.() ?? 0;
+  let pending = inFlight.get(document);
+  if (!pending) {
+    pending = new Set();
+    inFlight.set(document, pending);
+  }
+  for (const page of pages) {
+    const key = `${revision}:${page}`;
+    if (cachedFor(document, key) !== undefined || pending.has(key)) continue;
+    pending.add(key);
+    void document.imageDraws(page).then(
+      (draws) => artRegions(draws, document.pageSize(page)),
+      () => NO_RECTS,
+    ).then((rects) => {
+      storeFor(document, key, rects);
+      pending?.delete(key);
+    }, () => {
+      pending?.delete(key);
+    });
+  }
 }
 
 /**

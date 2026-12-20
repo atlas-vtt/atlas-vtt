@@ -5,7 +5,8 @@ import { bookmarkNamesOf, bookmarksOf, keptName, namedBookmark, toggledBookmark 
 import { pdfOf } from '../book/pdfRecord';
 import { listOf, rectOf } from '../store/fileParse';
 import type { PageLayout } from './spreads';
-import { HIGHLIGHT_COLORS, type Highlight, type HighlightColor, type PageTone, type ReaderRecord } from './readerTypes';
+import { cropOf, sameCrop } from './pageCrop';
+import { HIGHLIGHT_COLORS, type Highlight, type HighlightColor, type PageCrop, type PageTone, type ReaderRecord } from './readerTypes';
 
 /** A book's reader record: made, read back from its file as untrusted data, taken over from a draft, and changed. Pure. */
 
@@ -20,6 +21,8 @@ export type ReaderAction =
   | { readonly type: 'tone'; readonly tone: PageTone }
   /** Per-book PDF layer overrides (keyed by layer name; empty clears all overrides). */
   | { readonly type: 'layers'; readonly layers: Readonly<Record<string, boolean>> }
+  /** Per-book margin cropping preference ('off' clears persisted crop). */
+  | { readonly type: 'crop'; readonly crop: PageCrop }
   | { readonly type: 'toggleBookmark'; readonly page: number }
   /** An empty name takes the bookmark's name away. */
   | { readonly type: 'nameBookmark'; readonly page: number; readonly name: string }
@@ -120,7 +123,7 @@ function highlightOf(value: unknown, pageCount: number): Highlight | null {
   return { id: value.id, page, rects, text: value.text, ...(name ? { name } : {}), ...(note ? { note } : {}), color, createdAt: value.createdAt };
 }
 
-const RECORD_KEYS: ReadonlySet<string> = new Set(['version', 'pdf', 'page', 'bookmarks', 'bookmarkNames', 'highlights', 'layout', 'zen', 'tone', 'layers']);
+const RECORD_KEYS: ReadonlySet<string> = new Set(['version', 'pdf', 'page', 'bookmarks', 'bookmarkNames', 'highlights', 'layout', 'zen', 'tone', 'layers', 'crop']);
 
 function layersOf(value: unknown): Readonly<Record<string, boolean>> | null {
   if (!isPlainRecord(value)) return null;
@@ -151,9 +154,10 @@ export function parseReaderRecord(text: string, sha256: string): ReaderRecord | 
   const layout = raw.layout === 'single' || raw.layout === 'spread' ? raw.layout : null;
   const tone = raw.tone === 'sepia' || raw.tone === 'dark' ? raw.tone : null;
   const layers = layersOf(raw.layers);
+  const crop = cropOf(raw.crop);
   return {
     version: 1, pdf, page: pageOf(raw.page, pdf.pageCount) ?? 0, bookmarks, bookmarkNames: bookmarkNamesOf(raw.bookmarkNames, bookmarks), highlights,
-    ...(layout ? { layout } : {}), ...(raw.zen === true ? { zen: true } : {}), ...(tone ? { tone } : {}), ...(layers ? { layers } : {}), ...(Object.keys(unknown).length > 0 ? { unknown } : {}),
+    ...(layout ? { layout } : {}), ...(raw.zen === true ? { zen: true } : {}), ...(tone ? { tone } : {}), ...(layers ? { layers } : {}), ...(crop ? { crop } : {}), ...(Object.keys(unknown).length > 0 ? { unknown } : {}),
   };
 }
 
@@ -201,6 +205,12 @@ export function readerReducer(record: ReaderRecord, action: ReaderAction): Reade
       if (sameLayers(record.layers, next)) return record;
       const { layers: _was, ...rest } = record;
       return next ? { ...rest, layers: next } : rest;
+    }
+    case 'crop': {
+      const next = cropOf(action.crop);
+      if (sameCrop(record.crop, next)) return record;
+      const { crop: _was, ...rest } = record;
+      return next ? { ...rest, crop: next } : rest;
     }
     // A bookmark taken off takes its name with it.
     case 'toggleBookmark':

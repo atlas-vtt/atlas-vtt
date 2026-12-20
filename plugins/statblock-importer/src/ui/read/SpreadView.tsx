@@ -1,5 +1,7 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { croppedPageSize, NO_CROP, type CropInsets } from '../../read/pageCrop';
 import type { TurnSlot } from '../../read/pageTurn';
+import type { PageTone } from '../../read/readerTypes';
 import { viewOf, viewPages, viewSlots } from '../../read/spreads';
 import type { PageBitmap } from '../../worker/protocol';
 import { useBookSession, usePageCount } from '../panel/PanelContext';
@@ -7,15 +9,13 @@ import { usePages } from './PagesContext';
 import { largestPage, SPINE } from './spreadShape';
 import { pageRenderScale } from './spreadZoom';
 import { pageMarks } from './leafMarks';
+import { cachedPageArtRects, warmPageArtRects } from './usePageArtRects';
 import { usePageTurn } from './usePageTurn';
 import { usePreload, useSettled } from './useScanRender';
+import { useSpreadRoom, type Room } from './useSpreadRoom';
 import { useSpreadZoom } from './useSpreadZoom';
 import { useWheelTurns } from './useWheelTurns';
 
-/** A change of the room by fewer pixels keeps the pages as they are until the room has settled. */
-const ROOM_STEP = 8;
-/** How long the spread's size stays before its pages are rendered again at it. */
-const SETTLE_MS = 200;
 /** How long a committed zoom waits before asking for sharp renders when not already pre-warmed. */
 const SHARP_SETTLE_MS = 60;
 /** Wait this long after the last wheel zoom tick before pre-warming sharp renders in parallel with the glide. */
@@ -41,6 +41,8 @@ export interface PageSlot {
   readonly scale: number;
   /** The render scale the spreads are rendered ahead at, shown until then. */
   readonly base: number;
+  /** Active normalized margin crop for this page slot. */
+  readonly crop?: CropInsets;
   /** Delay before requesting an uncached render while scrubbing rapidly through pages. */
   readonly deferRenderMs?: number;
   /** Last live page image drawn in this slot, kept visible until the new page renders so rapid turns never flash dark. */
@@ -49,72 +51,8 @@ export interface PageSlot {
   readonly onEmptyPress: (event: React.PointerEvent<HTMLElement>) => void;
 }
 
-interface Room {
-  readonly width: number;
-  readonly height: number;
-}
-
-/** A room as measured last, and the window it was measured in: a book moved into a window of its own has another room. */
-interface KnownRoom extends Room {
-  readonly in: Document;
-}
-
-/** Last non-zero spread viewport per document and tab, so switching tabs mounts at full size without a synchronous forced layout. */
-const rememberedRooms = new WeakMap<object, Map<string, KnownRoom>>();
-
-function readRememberedRoom(document: object, key: string): KnownRoom | null {
-  return rememberedRooms.get(document)?.get(key) ?? null;
-}
-
-function writeRememberedRoom(document: object, key: string, room: KnownRoom): void {
-  if (room.width <= 0 || room.height <= 0) return;
-  let byKey = rememberedRooms.get(document);
-  if (!byKey) {
-    byKey = new Map();
-    rememberedRooms.set(document, byKey);
-  }
-  byKey.set(key, room);
-}
-
 function scaledSize(size: Room, scale: number): Room {
   return { width: size.width * scale, height: size.height * scale };
-}
-
-/**
- * The room the spread has, followed as the tab is resized: in steps while it changes, and to the pixel once it has
- * settled, so pages that fill a panel of their shape (book only) fill it to the edge.
- */
-function useRoom(element: React.RefObject<HTMLDivElement | null>, document: object, roomKey: string): Room {
-  const [room, setRoom] = useState<Room>(() => readRememberedRoom(document, roomKey) ?? { width: 0, height: 0 });
-  useLayoutEffect(() => {
-    const target = element.current;
-    const win = target?.ownerDocument.defaultView;
-    if (!target || !win) return undefined;
-    const hasObserver = typeof win.ResizeObserver === 'function';
-    const known = readRememberedRoom(document, roomKey);
-    if (!known || known.in !== target.ownerDocument || !hasObserver) {
-      const measured = { width: target.clientWidth, height: target.clientHeight, in: target.ownerDocument };
-      writeRememberedRoom(document, roomKey, measured);
-      setRoom((previous) => (previous.width === measured.width && previous.height === measured.height ? previous : measured));
-    }
-    if (!hasObserver) return undefined;
-    let settled = 0;
-    const observer = new win.ResizeObserver((entries) => {
-      const next = entries[0]?.contentRect;
-      if (!next) return;
-      const exact = { width: next.width, height: next.height, in: target.ownerDocument };
-      writeRememberedRoom(document, roomKey, exact);
-      setRoom((previous) => (Math.abs(previous.width - exact.width) > ROOM_STEP || Math.abs(previous.height - exact.height) > ROOM_STEP ? exact : previous));
-      win.clearTimeout(settled);
-      settled = win.setTimeout(() => setRoom((previous) => (previous.width === exact.width && previous.height === exact.height ? previous : exact)), SETTLE_MS);
-    });
-    observer.observe(target);
-    return () => {
-      win.clearTimeout(settled);
-      observer.disconnect();
-    };
-  }, [element, document, roomKey]);
-  return room;
 }
 
 /**
@@ -130,10 +68,14 @@ export function SpreadView({
   renderPage,
   focusKey = null,
   roomKey = 'default',
+  crop = NO_CROP,
+  tone = 'paper',
 }: {
   renderPage: (slot: PageSlot) => React.ReactNode;
   focusKey?: string | null;
   roomKey?: string;
+  crop?: CropInsets;
+  tone?: PageTone;
 }): React.JSX.Element {
   const job = useBookSession();
   const { viewer, dispatch } = usePages();
@@ -161,15 +103,16 @@ export function SpreadView({
     scrubRef.current.controller?.abort();
     scrubRef.current = { busy: false, lastAt: 0, controller: null };
   }, []);
-  const room = useRoom(area, job.document, roomKey);
-  const largest = useMemo((): Room => largestPage(job.document, pageCount), [job, pageCount]);
+  const room = useSpreadRoom(area, job.document, roomKey);
+  const rawLargest = useMemo((): Room => largestPage(job.document, pageCount), [job, pageCount]);
+  const largest = useMemo((): Room => croppedPageSize(rawLargest, crop), [rawLargest, crop]);
   const spread = viewer.layout === 'spread';
   const across = spread ? 2 : 1;
   const spine = spread ? SPINE : 0;
   const fit = room.width > 0 && largest.width > 0 ? Math.min((room.width - spine) / (across * largest.width), room.height / largest.height) : 0;
   const cssScale = fit * viewer.zoom;
   const ratio = area.current?.win.devicePixelRatio ?? 1;
-  const ahead = pageRenderScale(fit, ratio, largest);
+  const ahead = pageRenderScale(fit, ratio, rawLargest);
   const view = viewOf(viewer.page, viewer.layout);
   const slots = viewSlots(view, pageCount, viewer.layout);
   const placed: { readonly page: number | null; readonly side: 'single' | 'left' | 'right' }[] = slots.map((page, index) => ({
@@ -181,7 +124,7 @@ export function SpreadView({
   }
   // The page turned to comes first, so it is rendered before the other page of the spread; the stylesheet keeps each slot on its side.
   const ordered = placed[1]?.page === viewer.page ? [...placed].reverse() : placed;
-  const wantedSharp = pageRenderScale(cssScale, ratio, largest);
+  const wantedSharp = pageRenderScale(cssScale, ratio, rawLargest);
   // Pre-warm sharp renders of the visible pages while a wheel zoom glides to its target, without triggering React state updates.
   const warmRef = useRef<{ timer: number | null; controller: AbortController | null; scale: number }>({ timer: null, controller: null, scale: 0 });
   const sharpWarm = wantedSharp > 0 && (warmRef.current.scale === wantedSharp || ordered.some(({ page }) => page !== null && job.document.cachedPageImage(page, null, wantedSharp) !== null));
@@ -198,7 +141,7 @@ export function SpreadView({
       return;
     }
     if (goalZoom === viewer.zoom) return;
-    const targetScale = pageRenderScale(fit * goalZoom, ratio, largest);
+    const targetScale = pageRenderScale(fit * goalZoom, ratio, rawLargest);
     if (targetScale <= 0) return;
     const pages = ordered.map(({ page }) => page).filter((page): page is number => page !== null);
     warmRef.current.timer = window.setTimeout(() => {
@@ -255,14 +198,27 @@ export function SpreadView({
   }, [fast, ahead, view, job.document]);
   usePageTurn(turning, {
     view: { book: job.document, pageCount, layout: viewer.layout, view, zoom: viewer.zoom, moved: viewer.moved },
-    geometry: cssScale > 0 ? { slotWidth: largest.width * cssScale, slotHeight: largest.height * cssScale, spine: spine * viewer.zoom, pageSize: (page) => scaledSize(job.document.pageSize(page), cssScale) } : null,
+    geometry: cssScale > 0 ? {
+      slotWidth: largest.width * cssScale,
+      slotHeight: largest.height * cssScale,
+      spine: spine * viewer.zoom,
+      pageSize: (page) => scaledSize(croppedPageSize(job.document.pageSize(page), crop), cssScale),
+    } : null,
     bitmapOf: (page) => job.document.cachedPageImage(page, null, ahead),
-    marksOf: (page) => pageMarks(job.reader.store.getState(), page, job.document.pageSize(page), viewer.layout),
+    marksOf: (page) => pageMarks(job.reader.store.getState(), page, job.document.pageSize(page), viewer.layout, crop),
+    tone,
+    crop,
+    pageSizeOf: (page) => job.document.pageSize(page),
+    artRectsOf: (page) => cachedPageArtRects(job.document, page),
   });
   const nextPages = viewPages(view + direction, pageCount, viewer.layout);
   const prevPages = viewPages(view - direction, pageCount, viewer.layout);
+  const adjacentKey = [...nextPages, ...prevPages].join(',');
   usePreload([...nextPages, ...prevPages], ahead, fast ? PRELOAD_DELAY_MS : 0);
   usePreload(sharp > ahead ? nextPages : [], sharp > ahead ? sharp : 0, ZOOM_PRELOAD_DELAY_MS);
+  useEffect(() => {
+    if (tone === 'dark' && adjacentKey) warmPageArtRects(job.document, adjacentKey.split(',').map(Number));
+  }, [tone, job.document, adjacentKey]);
   useEffect(() => {
     if (focusKey !== null) area.current?.focus({ preventScroll: true });
   }, [focusKey]);
@@ -285,7 +241,7 @@ export function SpreadView({
               <div key={side} className="asi-book-slot" data-side={side} style={{ width: largest.width * cssScale, height: largest.height * cssScale }}>
                 {page !== null && (
                   <React.Fragment key={page}>
-                    {renderPage({ page, side, ...scaledSize(job.document.pageSize(page), cssScale), scale: sharp, base: ahead, deferRenderMs, slotFallback: slotFallbacks.current[side], onEmptyPress: pan.start })}
+                    {renderPage({ page, side, ...scaledSize(croppedPageSize(job.document.pageSize(page), crop), cssScale), scale: sharp, base: ahead, crop, deferRenderMs, slotFallback: slotFallbacks.current[side], onEmptyPress: pan.start })}
                   </React.Fragment>
                 )}
               </div>
