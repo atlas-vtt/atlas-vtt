@@ -1,7 +1,7 @@
 import type { Rect } from '../geometry/rect';
 import type { GrayImage, LayerLine } from '../scan/scanTypes';
 import type { PdfFileInput } from '../source/pdfByteSource';
-import type { ImageDraw, PdfDocInfo } from '../source/pdfTypes';
+import type { ImageDraw, PdfDocInfo, PdfLayer } from '../source/pdfTypes';
 import type { ReaderPage } from '../read/readerTypes';
 import type { RawIndexPage } from '../read/headingDetect';
 import type { BookTeaching } from '../teach/bookTeaching';
@@ -29,7 +29,7 @@ export interface PictureSpec {
 
 export type WorkerRequest =
   /** `file`: a local file path, a Blob/File, or bytes handed over to the worker. `known`: what the same file was found to be before, so it is neither hashed nor sampled again. */
-  | { readonly method: 'open'; readonly file: PdfFileInput; readonly password?: string; readonly known?: PdfDocInfo | null; readonly sampleText?: boolean }
+  | { readonly method: 'open'; readonly file: PdfFileInput; readonly password?: string; readonly known?: PdfDocInfo | null; readonly sampleText?: boolean; readonly layers?: Readonly<Record<string, boolean>> }
   | { readonly method: 'close' }
   | { readonly method: 'render'; readonly page: number; readonly rect: Rect | null; readonly scale: number }
   /** Several regions of one page rendered together through one MuPDF display list. */
@@ -54,7 +54,13 @@ export type WorkerRequest =
   /** A whole page as luminance, `width` pixels wide; its pixels are transferred. */
   | { readonly method: 'scan-gray'; readonly page: number; readonly width: number }
   /** Reads a time-bounded slice of `pages` for the book search index; stops early once `budgetMs` elapses. */
-  | { readonly method: 'index-pages'; readonly pages: readonly number[]; readonly budgetMs?: number };
+  | { readonly method: 'index-pages'; readonly pages: readonly number[]; readonly budgetMs?: number }
+  /** Optional content groups (PDF layers) of the open document. */
+  | { readonly method: 'layers' }
+  /** Toggles one PDF layer by index and returns the updated layer list. */
+  | { readonly method: 'set-layer'; readonly index: number; readonly visible: boolean }
+  /** Applies name-keyed layer overrides (omitted names return to PDF defaults) and returns the updated list. */
+  | { readonly method: 'apply-layers'; readonly layers: Readonly<Record<string, boolean>> };
 
 export type OpenResult =
   | { readonly kind: 'opened'; readonly info: PdfDocInfo }
@@ -102,6 +108,9 @@ export interface WorkerResults {
   'image-draws': ImageDraw[];
   'page-labels': string[] | null;
   'index-pages': IndexedPageBatch;
+  layers: PdfLayer[];
+  'set-layer': PdfLayer[];
+  'apply-layers': PdfLayer[];
 }
 
 export type WorkerMethod = WorkerRequest['method'];

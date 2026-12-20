@@ -5,7 +5,7 @@ import { bookmarkNamesOf, bookmarksOf, keptName, namedBookmark, toggledBookmark 
 import { pdfOf } from '../book/pdfRecord';
 import { listOf, rectOf } from '../store/fileParse';
 import type { PageLayout } from './spreads';
-import { HIGHLIGHT_COLORS, type Highlight, type HighlightColor, type ReaderRecord } from './readerTypes';
+import { HIGHLIGHT_COLORS, type Highlight, type HighlightColor, type PageTone, type ReaderRecord } from './readerTypes';
 
 /** A book's reader record: made, read back from its file as untrusted data, taken over from a draft, and changed. Pure. */
 
@@ -16,6 +16,10 @@ export type ReaderAction =
   | { readonly type: 'layout'; readonly layout: PageLayout }
   /** The book's panel shows its pages alone (Zen mode), or with its bars. */
   | { readonly type: 'zen'; readonly zen: boolean }
+  /** Per-book page reading tone independent of Obsidian's theme. */
+  | { readonly type: 'tone'; readonly tone: PageTone }
+  /** Per-book PDF layer overrides (keyed by layer name; empty clears all overrides). */
+  | { readonly type: 'layers'; readonly layers: Readonly<Record<string, boolean>> }
   | { readonly type: 'toggleBookmark'; readonly page: number }
   /** An empty name takes the bookmark's name away. */
   | { readonly type: 'nameBookmark'; readonly page: number; readonly name: string }
@@ -116,7 +120,19 @@ function highlightOf(value: unknown, pageCount: number): Highlight | null {
   return { id: value.id, page, rects, text: value.text, ...(name ? { name } : {}), ...(note ? { note } : {}), color, createdAt: value.createdAt };
 }
 
-const RECORD_KEYS: ReadonlySet<string> = new Set(['version', 'pdf', 'page', 'bookmarks', 'bookmarkNames', 'highlights', 'layout', 'zen']);
+const RECORD_KEYS: ReadonlySet<string> = new Set(['version', 'pdf', 'page', 'bookmarks', 'bookmarkNames', 'highlights', 'layout', 'zen', 'tone', 'layers']);
+
+function layersOf(value: unknown): Readonly<Record<string, boolean>> | null {
+  if (!isPlainRecord(value)) return null;
+  const entries = Object.entries(value).filter(([key, visible]) => key.trim() !== '' && typeof visible === 'boolean') as [string, boolean][];
+  return entries.length > 0 ? Object.fromEntries(entries) : null;
+}
+
+function sameLayers(a: Readonly<Record<string, boolean>> | undefined, b: Readonly<Record<string, boolean>> | null): boolean {
+  const left = a ? Object.entries(a) : [];
+  const right = b ? Object.entries(b) : [];
+  return left.length === right.length && left.every(([key, value]) => b?.[key] === value);
+}
 
 export function parseReaderRecord(text: string, sha256: string): ReaderRecord | null {
   let raw: unknown;
@@ -133,9 +149,11 @@ export function parseReaderRecord(text: string, sha256: string): ReaderRecord | 
   const bookmarks = bookmarksOf(raw.bookmarks, pdf.pageCount);
   const unknown = Object.fromEntries(Object.entries(raw).filter(([key]) => !RECORD_KEYS.has(key)));
   const layout = raw.layout === 'single' || raw.layout === 'spread' ? raw.layout : null;
+  const tone = raw.tone === 'sepia' || raw.tone === 'dark' ? raw.tone : null;
+  const layers = layersOf(raw.layers);
   return {
     version: 1, pdf, page: pageOf(raw.page, pdf.pageCount) ?? 0, bookmarks, bookmarkNames: bookmarkNamesOf(raw.bookmarkNames, bookmarks), highlights,
-    ...(layout ? { layout } : {}), ...(raw.zen === true ? { zen: true } : {}), ...(Object.keys(unknown).length > 0 ? { unknown } : {}),
+    ...(layout ? { layout } : {}), ...(raw.zen === true ? { zen: true } : {}), ...(tone ? { tone } : {}), ...(layers ? { layers } : {}), ...(Object.keys(unknown).length > 0 ? { unknown } : {}),
   };
 }
 
@@ -172,6 +190,17 @@ export function readerReducer(record: ReaderRecord, action: ReaderAction): Reade
       if ((record.zen ?? false) === action.zen) return record;
       const { zen: _was, ...rest } = record;
       return action.zen ? { ...rest, zen: true } : rest;
+    }
+    case 'tone': {
+      if ((record.tone ?? 'paper') === action.tone) return record;
+      const { tone: _was, ...rest } = record;
+      return action.tone === 'paper' ? rest : { ...rest, tone: action.tone };
+    }
+    case 'layers': {
+      const next = layersOf(action.layers);
+      if (sameLayers(record.layers, next)) return record;
+      const { layers: _was, ...rest } = record;
+      return next ? { ...rest, layers: next } : rest;
     }
     // A bookmark taken off takes its name with it.
     case 'toggleBookmark':

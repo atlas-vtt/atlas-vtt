@@ -142,6 +142,9 @@ export class BookSession {
     });
     this.reader = new BookReader(deps.readerRecord, { files: deps.readerFiles, page: (page) => document.readerPage(page) });
     this.reader.edit({ type: 'seen', pdf: this.pdf });
+    if (deps.readerRecord.layers && Object.keys(deps.readerRecord.layers).length > 0) {
+      void document.applyLayerOverrides?.(deps.readerRecord.layers).catch(() => undefined);
+    }
     if (deps.extracted) this.open();
   }
 

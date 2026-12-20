@@ -141,6 +141,14 @@ export interface PageContent {
   readonly vectors: readonly VectorShape[];
 }
 
+/** An optional content group (layer) of a PDF document. */
+export interface PdfLayer {
+  readonly index: number;
+  readonly name: string;
+  readonly visible: boolean;
+  readonly defaultVisible: boolean;
+}
+
 /** RGBA pixels, not premultiplied, row by row. */
 export interface RenderedImage {
   readonly width: number;

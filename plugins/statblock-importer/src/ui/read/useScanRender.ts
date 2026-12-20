@@ -1,25 +1,36 @@
-import { useEffect, useState, type RefObject } from 'react';
+import { useEffect, useState, useSyncExternalStore, type RefObject } from 'react';
+import type { PdfDocument } from '../../book/pdfDocument';
 import type { Rect } from '../../geometry/rect';
 import { scaleStep } from '../../worker/bitmapCache';
 import type { PageBitmap } from '../../worker/protocol';
 import { isBitmapDrawable } from '../common/BitmapCanvas';
 import { useBookSession } from '../panel/PanelContext';
 
-/** Latest live full-page render seen at any scale per document, so pages reuse any cached scale before falling back. */
-const anyScalePages = new WeakMap<object, Map<number, PageBitmap>>();
+/** Latest live full-page render seen at any scale per document, scoped to the document's render revision. */
+const anyScalePages = new WeakMap<object, { revision: number; pages: Map<number, PageBitmap> }>();
 
-function rememberPageBitmap(document: object, page: number, bitmap: PageBitmap): void {
-  if (!isBitmapDrawable(bitmap)) return;
-  let pages = anyScalePages.get(document);
-  if (!pages) {
-    pages = new Map();
-    anyScalePages.set(document, pages);
-  }
-  pages.set(page, bitmap);
+const NO_SUBSCRIBE = (): (() => void) => () => undefined;
+const ZERO_REVISION = (): number => 0;
+
+/** Subscribes to `document`'s render revision so visible pages re-render when PDF layers change. */
+export function useRenderRevision(document: Pick<PdfDocument, 'renderRevision' | 'subscribeRenders'>): number {
+  return useSyncExternalStore(document.subscribeRenders ?? NO_SUBSCRIBE, document.renderRevision ?? ZERO_REVISION);
 }
 
-function cachedAnyScale(document: object, page: number): PageBitmap | null {
-  const bitmap = anyScalePages.get(document)?.get(page) ?? null;
+function rememberPageBitmap(document: object, revision: number, page: number, bitmap: PageBitmap): void {
+  if (!isBitmapDrawable(bitmap)) return;
+  let entry = anyScalePages.get(document);
+  if (!entry || entry.revision !== revision) {
+    entry = { revision, pages: new Map() };
+    anyScalePages.set(document, entry);
+  }
+  entry.pages.set(page, bitmap);
+}
+
+function cachedAnyScale(document: object, revision: number, page: number): PageBitmap | null {
+  const entry = anyScalePages.get(document);
+  if (!entry || entry.revision !== revision) return null;
+  const bitmap = entry.pages.get(page) ?? null;
   return bitmap && isBitmapDrawable(bitmap) ? bitmap : null;
 }
 
@@ -36,7 +47,8 @@ export function renderScale(cssWidth: number, pointsWide: number, pixelRatio: nu
  */
 export function useScanRender(page: number, rect: Rect | null, scale: number, delayMs = 0): PageBitmap | null {
   const job = useBookSession();
-  const key = `${page}|${rect ? rect.join(',') : 'page'}|${scale}`;
+  const revision = useRenderRevision(job.document);
+  const key = `${revision}|${page}|${rect ? rect.join(',') : 'page'}|${scale}`;
   const [shown, setShown] = useState<{ readonly key: string; readonly bitmap: PageBitmap } | null>(null);
   const cached = scale > 0 ? job.document.cachedPageImage(page, rect, scale) : null;
   const ready = cached !== null;
@@ -55,7 +67,7 @@ export function useScanRender(page: number, rect: Rect | null, scale: number, de
       if (timer !== null) window.clearTimeout(timer);
       controller.abort();
     };
-    // `key` stands for the page, the region and the scale.
+    // `key` stands for the revision, the page, the region and the scale.
   }, [job, key, ready, delayMs]);
   return cached ?? (shown?.key === key ? shown.bitmap : null);
 }
@@ -74,18 +86,19 @@ export function usePageRender(
   slotFallback?: RefObject<PageBitmap | null>,
 ): PageBitmap | null {
   const job = useBookSession();
+  const revision = useRenderRevision(job.document);
   const sharp = useScanRender(page, null, scale, delayMs);
-  const [held, setHeld] = useState<PageBitmap | null>(null);
+  const [held, setHeld] = useState<{ readonly revision: number; readonly bitmap: PageBitmap } | null>(null);
   useEffect(() => {
-    if (sharp && isBitmapDrawable(sharp)) setHeld(sharp);
-  }, [sharp]);
+    if (sharp && isBitmapDrawable(sharp)) setHeld({ revision, bitmap: sharp });
+  }, [sharp, revision]);
   const liveSharp = sharp && isBitmapDrawable(sharp) ? sharp : null;
-  const liveHeld = held && isBitmapDrawable(held) ? held : null;
+  const liveHeld = held && held.revision === revision && isBitmapDrawable(held.bitmap) ? held.bitmap : null;
   const baseCached = base > 0 ? job.document.cachedPageImage(page, null, base) : null;
   const liveBase = baseCached && isBitmapDrawable(baseCached) ? baseCached : null;
-  const own = liveSharp ?? liveHeld ?? liveBase ?? cachedAnyScale(job.document, page);
+  const own = liveSharp ?? liveHeld ?? liveBase ?? cachedAnyScale(job.document, revision, page);
   if (own) {
-    rememberPageBitmap(job.document, page, own);
+    rememberPageBitmap(job.document, revision, page, own);
     if (slotFallback) slotFallback.current = own;
     return own;
   }
@@ -115,6 +128,7 @@ export function useSettled(value: number, ms: number): number {
  */
 export function usePreload(pages: readonly number[], scale: number, delayMs = 0): void {
   const job = useBookSession();
+  const revision = useRenderRevision(job.document);
   const key = pages.join(',');
   useEffect(() => {
     if (scale <= 0 || pages.length === 0) return undefined;
@@ -132,5 +146,5 @@ export function usePreload(pages: readonly number[], scale: number, delayMs = 0)
       if (started) window.setTimeout(() => controller.abort(), 0);
     };
     // `key` stands for the pages.
-  }, [job, key, scale, delayMs]);
+  }, [job, revision, key, scale, delayMs]);
 }

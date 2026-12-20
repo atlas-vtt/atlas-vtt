@@ -128,10 +128,13 @@ export class WorkerHost {
         return { result: raster, transfer: [raster.data.buffer] };
       }
       case 'index-pages': return { result: { pages: this.indexPages(request.pages, request.budgetMs) }, transfer: [] };
+      case 'layers': return { result: this.opened().layers?.() ?? [], transfer: [] };
+      case 'set-layer': return { result: this.opened().setLayerVisible?.(request.index, request.visible) ?? [], transfer: [] };
+      case 'apply-layers': return { result: this.opened().applyLayerOverrides?.(request.layers) ?? [], transfer: [] };
     }
   }
 
-  private async open({ file, password, known = null, sampleText: sample }: Extract<WorkerRequest, { method: 'open' }>, read: HostRead): Promise<OpenResult> {
+  private async open({ file, password, known = null, sampleText: sample, layers }: Extract<WorkerRequest, { method: 'open' }>, read: HostRead): Promise<OpenResult> {
     const sampleText = sample !== false;
     this.close();
     if (file instanceof Blob && file.size > MAX_FILE_BYTES) return { kind: 'too-large', limit: MAX_FILE_BYTES };
@@ -152,6 +155,7 @@ export class WorkerHost {
         return outcome;
       }
       this.source = outcome.source;
+      if (layers && Object.keys(layers).length > 0) outcome.source.applyLayerOverrides?.(layers);
       const info = outcome.source.info();
       this.mayExtract = info.mayExtract;
       return { kind: 'opened', info };
