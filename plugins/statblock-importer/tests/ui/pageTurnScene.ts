@@ -108,6 +108,8 @@ export interface SpreadOptions {
   readonly readyAfter?: number;
   /** The book's highlights, as its reader keeps them. */
   readonly highlights?: readonly Highlight[];
+  /** The book's bookmarked pages, as its reader keeps them. */
+  readonly bookmarks?: readonly number[];
 }
 
 /** The real spread of a book of `pageCount` pages open at `page`, its renders at hand, turning with a leaf, drawn into `into`. */
@@ -125,7 +127,7 @@ export async function mountSpread(into: HTMLElement, options: SpreadOptions): Pr
       cachedPageImage: (page: number) => (late() > 0 ? null : (bitmaps[page] ?? null)),
       pageImage: (page: number) => new Promise((done) => setTimeout(() => done(bitmaps[page]), late())),
     },
-    reader: memoryReader(pdf, { ...newReaderRecord(pdf), highlights: [...(options.highlights ?? [])] }),
+    reader: memoryReader(pdf, { ...newReaderRecord(pdf), highlights: [...(options.highlights ?? [])], bookmarks: [...(options.bookmarks ?? [])] }),
   });
   let send: (action: ViewerAction) => void = () => undefined;
   function Book(): React.JSX.Element {

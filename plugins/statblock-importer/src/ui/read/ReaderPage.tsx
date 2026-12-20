@@ -10,6 +10,7 @@ import type { PageSlot } from './SpreadView';
 import { usePageRender } from './useScanRender';
 import { useBookSession, usePanel } from '../panel/PanelContext';
 import { copyLink } from './bookLinks';
+import { BookmarkRibbon } from './BookmarkRibbon';
 import { selectedChars } from './domSelection';
 import { copiedText } from '../../read/copiedText';
 import { FindMarks, FlashMarks, HighlightMarks, PageLinks } from './PageMarks';
@@ -72,7 +73,7 @@ function useReaderPage(page: number, box: React.RefObject<HTMLDivElement | null>
  * on a highlight opens the highlight's; a press beside the text pans a zoomed spread. Its menu copies the page's link.
  * Over all of it lies the element a tool that is on draws into (`toolHosts`), where the pointer is the tool's.
  */
-export function ReaderPage({ page, width, height, scale, base, deferRenderMs = 0, slotFallback, onEmptyPress }: PageSlot): React.JSX.Element {
+export function ReaderPage({ page, side, width, height, scale, base, deferRenderMs = 0, slotFallback, onEmptyPress }: PageSlot): React.JSX.Element {
   const job = useBookSession();
   const { focus, dispatchFocus, mark, link, pagingFast = false } = useReader();
   const box = useRef<HTMLDivElement>(null);
@@ -207,6 +208,7 @@ export function ReaderPage({ page, width, height, scale, base, deferRenderMs = 0
       {showText && <TextLayer data={data} size={size} />}
       {data && <PageLinks data={data} page={size} />}
       {data && <PageReferenceLinks data={data} pageIndex={page} page={size} />}
+      <BookmarkRibbon page={page} size={size} side={side} />
       {data && focus.kind === 'selection' && focus.selection.page === page && <SelectionPopover selection={focus.selection} data={data} page={size} />}
       {data && open && <HighlightPopover highlight={open} data={data} page={size} />}
       {toolHost && <div ref={toolHost} className="asi-reader-tool" />}

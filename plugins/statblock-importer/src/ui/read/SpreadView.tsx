@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import type { TurnSlot } from '../../read/pageTurn';
 import { viewOf, viewPages, viewSlots } from '../../read/spreads';
 import type { PageBitmap } from '../../worker/protocol';
 import { useBookSession, usePageCount } from '../panel/PanelContext';
@@ -33,6 +34,7 @@ const ZOOM_PRELOAD_DELAY_MS = 380;
 /** A page of the spread as its slot lays it out, for the tab to draw it with what it shows over it. */
 export interface PageSlot {
   readonly page: number;
+  readonly side?: TurnSlot;
   readonly width: number;
   readonly height: number;
   /** The render scale it is drawn at once it is rendered. */
@@ -255,7 +257,7 @@ export function SpreadView({
     view: { book: job.document, pageCount, layout: viewer.layout, view, zoom: viewer.zoom, moved: viewer.moved },
     geometry: cssScale > 0 ? { slotWidth: largest.width * cssScale, slotHeight: largest.height * cssScale, spine: spine * viewer.zoom, pageSize: (page) => scaledSize(job.document.pageSize(page), cssScale) } : null,
     bitmapOf: (page) => job.document.cachedPageImage(page, null, ahead),
-    marksOf: (page) => pageMarks(job.reader.store.getState().highlights, page, job.document.pageSize(page).width),
+    marksOf: (page) => pageMarks(job.reader.store.getState(), page, job.document.pageSize(page), viewer.layout),
   });
   const nextPages = viewPages(view + direction, pageCount, viewer.layout);
   const prevPages = viewPages(view - direction, pageCount, viewer.layout);
@@ -283,7 +285,7 @@ export function SpreadView({
               <div key={side} className="asi-book-slot" data-side={side} style={{ width: largest.width * cssScale, height: largest.height * cssScale }}>
                 {page !== null && (
                   <React.Fragment key={page}>
-                    {renderPage({ page, ...scaledSize(job.document.pageSize(page), cssScale), scale: sharp, base: ahead, deferRenderMs, slotFallback: slotFallbacks.current[side], onEmptyPress: pan.start })}
+                    {renderPage({ page, side, ...scaledSize(job.document.pageSize(page), cssScale), scale: sharp, base: ahead, deferRenderMs, slotFallback: slotFallbacks.current[side], onEmptyPress: pan.start })}
                   </React.Fragment>
                 )}
               </div>
