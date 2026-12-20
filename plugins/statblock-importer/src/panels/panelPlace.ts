@@ -74,8 +74,12 @@ export function placeAfter(record: Pick<PanelRecord, 'mode' | 'place'>, event: P
 /** Whether a panel is a modal layer: shown over the whole view, in front of every other panel shown, while its tab is the active one. */
 export function isModal(record: Pick<PanelRecord, 'id' | 'place'>, panels: readonly PanelRecord[], tabActive: boolean): boolean {
   if (record.place !== 'full' || !tabActive) return false;
-  const front = panels.filter(isShowing).reduce<PanelRecord | null>((top, panel) => (!top || panel.z > top.z ? panel : top), null);
-  return front?.id === record.id;
+  return frontOf(panels.filter(isShowing))?.id === record.id;
+}
+
+/** The one of `panels` furthest in front, if any. */
+export function frontOf(panels: readonly PanelRecord[]): PanelRecord | null {
+  return panels.reduce<PanelRecord | null>((top, panel) => (!top || panel.z > top.z ? panel : top), null);
 }
 
 /** Whether a panel stands over the view now: neither stashed nor leaving. */

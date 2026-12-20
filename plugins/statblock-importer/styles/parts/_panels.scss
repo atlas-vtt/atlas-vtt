@@ -83,6 +83,12 @@ $edge-hit: 6px;
         will-change: transform, translate;
       }
 
+      // Leaving, the panel and everything inside it let presses pass straight to the map and panels beneath, including in Zen mode.
+      &[data-place='closing'],
+      &[data-place='closing'] * {
+        pointer-events: none !important;
+      }
+
       // A shield over the panel during drag keeps the grabbing cursor without inheriting style changes onto every page node.
       &.is-moving::after,
       &[data-resizing]::after {

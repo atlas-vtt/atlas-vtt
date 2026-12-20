@@ -152,9 +152,9 @@ describe('a book opened over Atlas\'s view', () => {
     expect(overlay.booksOpen).toEqual([]);
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     try {
-      // The panel goes as its exit motion ends, which the motion library finishes in the act after this wait.
+      // The panel goes as its exit motion ends at the start of the wait; count the worker's wait from there.
       await act(async () => { await vi.advanceTimersByTimeAsync(50); });
-      vi.advanceTimersByTime(KEEP_OPEN_MS - 1);
+      vi.advanceTimersByTime(KEEP_OPEN_MS - 51);
       expect(rest).not.toHaveBeenCalled();
       vi.advanceTimersByTime(1);
       expect(rest).toHaveBeenCalledOnce();

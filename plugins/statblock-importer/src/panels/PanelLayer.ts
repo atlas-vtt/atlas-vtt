@@ -13,13 +13,14 @@ import { BookFlights } from './flight/BookFlights';
 import type { CoverPictures } from './flight/coverPictures';
 import { atlasCardLook } from './flight/flightPlaces';
 import { cascadeRect, clampRect, firstRect, widened, type Frame, type Rect, type WidenFrom } from './panelGeometry';
-import { isModal, isShowing, type PanelPlace, type PanelRecord, type PlaceEvent } from './panelPlace';
+import { frontOf, isModal, isShowing, type PanelPlace, type PlaceEvent } from './panelPlace';
 import { LayerGeometry } from './layerGeometry';
 import { mountBehindFlight } from './mountBehindFlight';
 import { keptBoxes, readPanelPrefs, writePanelPrefs } from './panelPrefs';
 import type { PanelShape } from './panelShape';
 import { PanelStore } from './panelStore';
 import { PanelLayerView, type PanelActions } from './PanelLayerView';
+import { PanelTravels } from './travel/PanelTravels';
 import { showNotice } from '../ui/notice/notices';
 
 let nextPanelId = 0;
@@ -49,12 +50,14 @@ export class PanelLayer implements PanelLayerLink {
   private readonly watches: EventRef[];
   private readonly stops: (() => void)[];
   private readonly flights: BookFlights;
+  private readonly travels: PanelTravels;
   private gone = false;
   private readonly geometry: LayerGeometry;
 
   constructor(private readonly app: App, readonly host: OverlayHost, private readonly deps: LayerDeps) {
     this.element = host.el.createDiv({ cls: 'asi-importer asi-panel-layer' });
     this.root = createRoot(this.element);
+    this.travels = new PanelTravels(this.element);
     this.flights = new BookFlights({
       element: this.element,
       record: (id) => this.store.get(id),
@@ -68,14 +71,8 @@ export class PanelLayer implements PanelLayerLink {
       const tab = this.element.closest('.workspace-leaf');
       this.store.dispatch({ type: 'tab', active: tab === null || (leaf !== null && tab.contains(leaf.view.containerEl)) });
     })];
-    const ResizeWatch = host.el.ownerDocument.defaultView?.ResizeObserver;
-    this.geometry = new LayerGeometry(host.el, ResizeWatch !== undefined);
-    const resized = ResizeWatch ? new ResizeWatch(() => {
-      this.geometry.forget();
-      this.store.dispatch({ type: 'fit', frame: this.frame() });
-    }) : null;
-    resized?.observe(host.el);
-    this.stops = [host.onGone(() => this.dismiss()), closeOnEscape(app, this.element, (target) => this.escape(target)), () => resized?.disconnect(), followHostModal(this.store, host), this.store.subscribe(() => this.followModal())];
+    this.geometry = new LayerGeometry(host.el, () => this.store.dispatch({ type: 'fit', frame: this.frame() }));
+    this.stops = [host.onGone(() => this.dismiss()), closeOnEscape(app, this.element, (target) => this.escape(target)), () => this.geometry.dispose(), followHostModal(this.store, host), this.store.subscribe(() => this.followModal())];
     this.store.dispatch({ type: 'tab', active: inActiveTab(this.element) || this.element.closest('.workspace-leaf') === null });
     const actions: PanelActions = {
       frame: () => this.frame(),
@@ -188,17 +185,20 @@ export class PanelLayer implements PanelLayerLink {
     }
     const doc = this.element.ownerDocument;
     const hadFocus = panel.host?.parentElement?.contains(doc.activeElement) ?? false;
+    const travel = this.travels.before(before, panel.host?.parentElement ?? null, event);
     const fly = this.flights.prepare(id, event, from && { rect: from, ...atlasCardLook(doc) });
     const action = { type: 'place', id, event, flown: fly !== null } as const;
-    // Shown at once: a panel out of the stash takes the focus right after. A flight reads where its panel went at once.
-    const changed = event === 'show' || fly ? flushSync(() => this.store.dispatch(action)) : this.store.dispatch(action);
+    // Shown at once: a panel out of the stash takes the focus right after. A flight or a travel reads where its panel went at once.
+    const changed = event === 'show' || fly || travel ? flushSync(() => this.store.dispatch(action)) : this.store.dispatch(action);
     fly?.();
     if (!changed) {
+      this.travels.drop(id);
       if (event !== 'show') return;
       this.store.dispatch({ type: 'front', id });
       this.giveKeys(panel);
       return;
     }
+    travel?.();
     const after = this.store.get(id);
     if (!after) return;
     // The mode the user picked opens the next panel; the page's switch (`setMode`) is the page's, not the user's.
@@ -259,6 +259,7 @@ export class PanelLayer implements PanelLayerLink {
     if (!panel) return;
     this.panels.delete(id);
     this.flights.drop(id);
+    this.travels.drop(id);
     panel.finish();
     this.store.dispatch({ type: 'remove', id });
     if (this.panels.size === 0) this.destroy();
@@ -268,6 +269,7 @@ export class PanelLayer implements PanelLayerLink {
     if (this.gone) return;
     this.gone = true;
     this.flights.dispose();
+    this.travels.dispose();
     for (const watch of this.watches) this.app.workspace.offref(watch);
     for (const stop of this.stops) stop();
     this.root.unmount();
@@ -279,9 +281,7 @@ export class PanelLayer implements PanelLayerLink {
   private escape(target: Node): boolean {
     // The target's parent finds the panel for a target in it, the host included, and for a text node.
     if (target.parentElement?.closest('.asi-panel[data-place="floating"]')) return false;
-    const front = this.store.getSnapshot().panels
-      .filter((panel) => panel.place === 'full')
-      .reduce<PanelRecord | null>((top, panel) => (!top || panel.z > top.z ? panel : top), null);
+    const front = frontOf(this.store.getSnapshot().panels.filter((panel) => panel.place === 'full'));
     if (!front) return false;
     this.asked(front.id, 'close');
     return true;

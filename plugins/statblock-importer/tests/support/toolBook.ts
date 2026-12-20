@@ -11,6 +11,7 @@ import { ImporterSettings } from '../../src/plugin/importerSettings';
 import { PlaceInbox } from '../../src/read/placeInbox';
 import type { PageLayout } from '../../src/read/spreads';
 import { BookShell } from '../../src/ui/panel/BookShell';
+import type { KeptView } from '../../src/ui/panel/keptView';
 import { PanelProvider } from '../../src/ui/panel/PanelContext';
 import { registerScanKeys, ScanKeys } from '../../src/ui/read/scanKeys';
 import type { PdfWorkerClient } from '../../src/worker/PdfWorkerClient';
@@ -71,6 +72,8 @@ export interface ToolBookPlace {
   readonly paper?: string;
   /** The images each page draws, painted on it as pictures; none by default. */
   readonly imageDraws?: PageDraws;
+  /** What the book's view leaves for its next view (`keptView.ts`), as a panel over Atlas's view has it. */
+  readonly kept?: KeptView;
 }
 
 /** A picture Atlas was handed to show the players. */
@@ -139,7 +142,7 @@ export async function pageWorkers(renders: number[], regions: Region[], regionMs
 }
 
 /** The book open in its panel, laid out by the importer's stylesheet in `place`. */
-export async function openToolBook({ mode, width = 1100, height = 700, theme = 'dark', bookOnly = false, layout = 'spread', page = 0, extracts = false, playerView = true, holdShow = false, regionMs = 0, outline = [], pdf, paper, imageDraws = {}, shelf }: ToolBookPlace): Promise<ToolBook> {
+export async function openToolBook({ mode, width = 1100, height = 700, theme = 'dark', bookOnly = false, layout = 'spread', page = 0, extracts = false, playerView = true, holdShow = false, regionMs = 0, outline = [], pdf, paper, imageDraws = {}, shelf, kept }: ToolBookPlace): Promise<ToolBook> {
   const renders: number[] = [];
   const regions: Region[] = [];
   const shown: Shown[] = [];
@@ -213,7 +216,7 @@ export async function openToolBook({ mode, width = 1100, height = 700, theme = '
   const root = createRoot(host);
   const buttons = createRoot(controls);
   await act(async () => {
-    root.render(React.createElement(PanelProvider, { value: panelOf(job, { app: vault.app, settings, keys, setShape, widen, canWiden }), children: React.createElement(BookShell, { inbox: new PlaceInbox() }) }));
+    root.render(React.createElement(PanelProvider, { value: panelOf(job, { app: vault.app, settings, keys, setShape, widen, canWiden, ...(kept && { kept }) }), children: React.createElement(BookShell, { inbox: new PlaceInbox() }) }));
     buttons.render(React.createElement(PanelButtons, { mode, disabled: false, onPlace: () => undefined }));
   });
   const drawn = (): number => host.querySelectorAll('.asi-reader-page canvas[data-drawn]').length;

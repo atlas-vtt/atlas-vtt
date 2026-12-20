@@ -1,5 +1,5 @@
 import type { Variants } from 'framer-motion';
-import { EASE_OUT_CONTROL_POINTS, PANEL_ENTER_MS, PANEL_EXIT_MS } from '../ui/common/primitives';
+import { EASE_OUT_CONTROL_POINTS, PANEL_ENTER_FROM, PANEL_ENTER_MS, PANEL_EXIT_MS, PANEL_EXIT_TO } from '../ui/common/primitives';
 
 const EASE_OUT = [...EASE_OUT_CONTROL_POINTS] as [number, number, number, number];
 const ENTER = { duration: PANEL_ENTER_MS / 1000, ease: EASE_OUT };
@@ -24,10 +24,10 @@ export function frameVariants(reduced: boolean, flown = false, shaped = false): 
   if (flown && !reduced) return flownVariants(exit, shown);
   if (reduced) return { hidden: { opacity: 0 }, visible: { ...shown, opacity: 1, transition: ENTER }, stashed: STASHED, exit };
   return {
-    hidden: { opacity: 0, transform: 'translateY(8px) scale(0.97)' },
+    hidden: { opacity: 0, transform: PANEL_ENTER_FROM },
     visible: { ...shown, opacity: 1, transform: 'translateY(0px) scale(1)', transition: ENTER },
     stashed: { ...STASHED, transform: 'translateY(8px) scale(0.96)' },
-    exit: { ...exit, transform: 'translateY(4px) scale(0.98)' },
+    exit: { ...exit, transform: PANEL_EXIT_TO },
   };
 }
 
