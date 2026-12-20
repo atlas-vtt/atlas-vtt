@@ -13,6 +13,7 @@
 ## Improved
 
 - Tags are listed alphabetically in the asset manager's sidebar and under Manage tags and collections.
+- Versatile damage such as "1d8/1d10" in statblocks and notes rolls as two separate rolls.
 
 ## Fixed
 

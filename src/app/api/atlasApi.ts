@@ -14,6 +14,7 @@ import { createToken, listTokens, removeTokens, updateToken } from './apiTokens'
 import type { AssetManagerShow, AssetManagerTabId, AtlasApi, BookProvider, BookSummary, CollectionSummary, DiceRollOptions, GameSystemSummary, Remove, SettingMount, TemplateSummary, TokenOverlay } from './apiTypes';
 import { AtlasUnloaded, type Running } from './apiRunning';
 import { API_VERSION } from './apiVersion';
+import { rollPieces } from '../tools/textRolls';
 import { appearanceSettings, tokenOverlays } from './extensionPoints';
 import { INERT_SHEET, releaseStatblockSheets, showStatblockSheet } from './statblockSheet';
 import { createTokenAccess, releaseMapWatches } from './tokenAccess';
@@ -140,6 +141,7 @@ export function createAtlasApi(app: App, running: ApiApp, atlasVersion: string, 
     }),
     dice: freeze({
       roll: whileRunning(running, () => false, (app, formula: string, options?: DiceRollOptions) => rollApiDice(app, hosts.rollOffMap, formula, options)),
+      rolls: (text: string) => rollPieces(String(text)),
     }),
   });
 }

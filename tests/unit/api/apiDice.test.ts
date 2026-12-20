@@ -132,3 +132,15 @@ describe('AtlasApi dice.roll', () => {
     expect(rollDice).not.toHaveBeenCalled();
   });
 });
+
+describe('AtlasApi dice.rolls', () => {
+  it('gives a text\'s words and rolls by the statblock text rule, which put together are the text', () => {
+    const api = createAtlasApi(makeApp(), () => null, '0.23.1');
+    const text = 'Hit: 7 (2d6 + 3) slashing, versatile 1d8/1d10, ATK: +4';
+    const pieces = api.dice.rolls(text);
+    expect(pieces.filter((piece) => piece.formula !== null).map((piece) => [piece.text, piece.formula])).toEqual([
+      ['2d6 + 3', '2d6+3'], ['1d8', '1d8'], ['1d10', '1d10'], ['ATK: +4', '+4'],
+    ]);
+    expect(pieces.map((piece) => piece.text).join('')).toBe(text);
+  });
+});

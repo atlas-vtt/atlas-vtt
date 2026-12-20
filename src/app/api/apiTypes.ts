@@ -216,5 +216,11 @@ export interface AtlasApi {
      * window) where no map on screen there shows it. Returns `false` if the formula is refused or nothing can roll it.
      */
     readonly roll: (formula: string, options?: DiceRollOptions) => boolean;
+    /**
+     * `text` in pieces, as Atlas reads rolls in statblock texts and notes: its words (`formula` null) and every roll
+     * written in it with the formula `roll` takes for it (`"Hit: 2d6 + 3"` gives `"Hit: "` and `"2d6 + 3"` → `"2d6+3"`).
+     * The pieces put together are `text`.
+     */
+    readonly rolls: (text: string) => readonly { readonly text: string; readonly formula: string | null }[];
   };
 }
