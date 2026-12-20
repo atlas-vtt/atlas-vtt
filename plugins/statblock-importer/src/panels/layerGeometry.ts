@@ -5,17 +5,25 @@ type Box = { readonly left: number; readonly top: number; readonly width: number
 
 /**
  * Where the panels' host stands in the window and how large it is: read from the layout once and kept until the host
- * resizes (`forget`), where the window can tell it (a `ResizeObserver`). A flight asks for its panel's box in several
- * frames of its way, and a read after the page changed forces the window's style and layout mid-motion.
+ * resizes, where the window can tell it (a `ResizeObserver`), which it then tells (`resized`). A flight asks for its
+ * panel's box in several frames of its way, and a read after the page changed forces the window's style and layout
+ * mid-motion.
  */
 export class LayerGeometry {
   private box: Box | null = null;
+  private readonly watch: ResizeObserver | null;
 
-  constructor(private readonly host: HTMLElement, private readonly keeps: boolean) {}
+  constructor(private readonly host: HTMLElement, resized: () => void) {
+    const Watch = host.ownerDocument.defaultView?.ResizeObserver;
+    this.watch = Watch ? new Watch(() => {
+      this.box = null;
+      resized();
+    }) : null;
+    this.watch?.observe(host);
+  }
 
-  /** The host or the window resized: the next read is from the layout. */
-  forget(): void {
-    this.box = null;
+  dispose(): void {
+    this.watch?.disconnect();
   }
 
   frame(): Frame {
@@ -34,7 +42,7 @@ export class LayerGeometry {
     if (this.box) return this.box;
     const at = this.host.getBoundingClientRect();
     const box = { left: at.left, top: at.top, width: this.host.clientWidth, height: this.host.clientHeight };
-    if (this.keeps) this.box = box;
+    if (this.watch) this.box = box;
     return box;
   }
 }

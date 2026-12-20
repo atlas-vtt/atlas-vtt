@@ -19,4 +19,15 @@ export { Select, type SelectOption } from '../kit/Select';
 export { SegmentedControl } from '../kit/SegmentedControl';
 export { ToggleSwitch } from '../kit/Toggle';
 export { handledByAnotherControl } from '../kit/tooltipEscape';
-export { EASE_OUT_CONTROL_POINTS, PANEL_ENTER_MS, PANEL_EXIT_MS } from '../kit/motion';
+export {
+  EASE_CONTROL_POINTS,
+  EASE_OUT_CONTROL_POINTS,
+  MOTION_EASE_OUT,
+  MOTION_FAST_MS,
+  MOTION_NORMAL_MS,
+  MOTION_SLOW_MS,
+  PANEL_ENTER_FROM,
+  PANEL_ENTER_MS,
+  PANEL_EXIT_MS,
+  PANEL_EXIT_TO,
+} from '../kit/motion';

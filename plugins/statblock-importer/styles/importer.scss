@@ -38,6 +38,7 @@
 @use 'parts/book-window' as book-window;
 @use 'parts/stash' as stash;
 @use 'parts/flight' as flight;
+@use 'parts/panel-travel' as panel-travel;
 @use 'kit/notices' as notices;
 
 @include base.base;
@@ -76,5 +77,6 @@
 @include book-window.book-window;
 @include stash.stash;
 @include flight.flight;
+@include panel-travel.panel-travel;
 @include notices.atlas-notices;
 

@@ -100,6 +100,7 @@ const PAGE = { width: 320, height: 414 } as const;
 const SPINE = 4;
 
 export interface Stage {
+  readonly app: App;
   readonly layer: PanelLayer;
   readonly host: HTMLElement;
   readonly pictures: CoverPictures;
@@ -142,7 +143,7 @@ export function stage(rect: Rect, withManager = true): Stage {
   const pictures = new CoverPictures();
   const layer = new PanelLayer(app, { el: host, onGone: () => () => undefined, setModal: () => undefined }, { beforeShow: () => manager?.fade(), seen: () => undefined, onGone: () => undefined, pictures });
   return {
-    layer, host, pictures, covers, cards: manager?.cards ?? [],
+    app, layer, host, pictures, covers, cards: manager?.cards ?? [],
     readerBook: (key, cover, { layout, page, bitmaps, bookOnly = false, readyAfter = 0, full = false, highlights = [] }) => {
       let handle: PanelHandle | null = null;
       return {
