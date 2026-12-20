@@ -26,6 +26,7 @@ import { info } from './jobFixtures';
 import { withPictures, type PageDraws } from './pagePictures';
 import { panelOf } from './panelStandIn';
 import { standInHandout } from './standInHandout';
+import { bookRolls } from './standInRolls';
 
 /**
  * A real book in a real shell, in the browser: the importer's sessions of a build that makes tokens alone (or of one
@@ -193,6 +194,7 @@ export async function openToolBook({ mode, width = 1100, height = 700, theme = '
           rolls.push(options !== undefined ? { formula, options } : { formula });
           return true;
         },
+        rolls: bookRolls,
       } : null,
     }), { app: vault.app }),
     stampOf: () => null, unopened: () => undefined, lastSystem: memoryLastSystem(), ...(extracts ? {} : { extracts: false as const }), ...(shelf ? { shelf } : {}),

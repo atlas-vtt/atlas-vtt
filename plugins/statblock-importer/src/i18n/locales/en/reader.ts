@@ -75,6 +75,7 @@ export const reader = {
   'reader.dice.roll': 'Roll {formula}',
   'reader.dice.advantage': 'Roll with advantage',
   'reader.dice.disadvantage': 'Roll with disadvantage',
+  'reader.dice.failed': 'Atlas could not roll {formula}.',
   'reader.back': 'Back to page {page}',
   'reader.openView': 'Open in another view',
   'reader.tool.otherView': 'On in another view of the book',

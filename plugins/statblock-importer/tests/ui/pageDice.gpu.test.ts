@@ -14,7 +14,7 @@ import { openToolBook, type ToolBook } from '../support/toolBook';
 
 /**
  * Click-to-roll dice expressions in a real PDF through the plugin's MuPDF worker:
- * verifies hover tooltip and understated hover veil, left-click rolling with normalized formulas & document,
+ * verifies the faint underline at rest, the frame and fill under the pointer, the hover tooltip, left-click rolling with normalized formulas & document,
  * right-click advantage/disadvantage menu, text selection across dice without firing rolls, margin cropping
  * keeping hit boxes aligned, and rendering nothing when Atlas lacks `api.dice`.
  */
@@ -102,12 +102,17 @@ describe('click-to-roll dice in PDF text', () => {
 
     const first = buttons[0]!;
     expect(first.getAttribute('aria-label')).toBe(t('reader.dice.roll', { formula: '2d6+3' }));
-    // Invisible at rest.
-    expect(getComputedStyle(first).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+    // At rest: no fill, a faint underline along the roll's foot, so a reader sees it can be clicked.
+    const rest = getComputedStyle(first);
+    expect(rest.backgroundColor).toBe('rgba(0, 0, 0, 0)');
+    expect(rest.boxShadow).toMatch(/ 0px -1px 0px 0px inset$/);
 
-    // Hover shows the tooltip ("Roll 2d6+3").
+    // Hover frames it and fills it lightly, and shows the tooltip ("Roll 2d6+3").
     await userEvent.hover(first);
     await settle(450);
+    const hovered = getComputedStyle(first);
+    expect(hovered.backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
+    expect(hovered.boxShadow).toMatch(/ 0px 0px 0px 1px inset$/);
     const tooltip = document.querySelector('[role="tooltip"]');
     expect(tooltip?.textContent).toBe(t('reader.dice.roll', { formula: '2d6+3' }));
 

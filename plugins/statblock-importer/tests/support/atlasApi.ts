@@ -4,11 +4,12 @@
  * way to Atlas's own (`src/app/api/apiTypes.ts`, `apiBookTypes.ts`), and the stand-in must still satisfy them.
  */
 
-import type { DiceRollOptions } from '../../src/atlas/atlasDice';
+import type { DiceRollOptions, RollPiece } from '../../src/atlas/atlasDice';
 import { booksFile, standInBooks, type BooksFile, type StandInBooks, type Turn } from './atlasStandInBooks';
 import { GENERIC_ROLES, later, standInCollections, standInLibrary, standInTokens, type HeldCollection, type StandInLibrary } from './atlasStandInLibrary';
 import { standInViews, type StandInViews } from './atlasStandInViews';
 import { standInHandout } from './standInHandout';
+import { bookRolls } from './standInRolls';
 
 type Remove = () => void;
 
@@ -112,7 +113,7 @@ export interface AtlasApi {
     readonly takeBackHandout?: () => void;
   };
   /** Newer Atlases only, under the same API version. */
-  readonly dice?: { readonly roll: (formula: string, options?: DiceRollOptions) => boolean };
+  readonly dice?: { readonly roll: (formula: string, options?: DiceRollOptions) => boolean; readonly rolls: (text: string) => readonly RollPiece[] };
 }
 
 /** A picture shown to the players, as Atlas was handed it. */
@@ -287,6 +288,7 @@ export function atlasStandIn({ disk = atlasDisk(), turn = later, viewTurn, playe
           rolled.push(options !== undefined ? { formula, options } : { formula });
           return true;
         }),
+        rolls: bookRolls,
       }),
     }),
   });

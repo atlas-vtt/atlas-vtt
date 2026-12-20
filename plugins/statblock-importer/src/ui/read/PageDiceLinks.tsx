@@ -6,6 +6,7 @@ import { pageDice } from '../../read/pageDice';
 import { pageReferences } from '../../read/pageReferences';
 import type { ReaderPage } from '../../read/readerTypes';
 import { LabelTooltip } from '../common/primitives';
+import { showNotice } from '../notice/notices';
 import { useAtlas, useBookName } from '../panel/PanelContext';
 import { usePageNumbers } from './PageNumbersContext';
 import { rangeRects, rectsOverlap } from './pageText';
@@ -21,9 +22,9 @@ interface DiceBox {
 const DRAG_THRESHOLD = 4;
 
 /**
- * Click-to-roll overlays for dice expressions in a page's text ("2d6 + 3", "1d8 − 1", "d20"): rendered only while
- * Atlas exposes its dice roller, skipped where a PDF link or active page reference already claims the text, invisible
- * at rest, with a subtle hover veil, click to roll, and right-click menu for advantage or disadvantage.
+ * Click-to-roll overlays for the rolls in a page's text (`pageDice`): rendered only while Atlas exposes its dice roller,
+ * skipped where a PDF link or active page reference already claims the text, marked by a faint underline, click to roll,
+ * and right-click menu for advantage or disadvantage. A roll Atlas refuses says so.
  */
 export function PageDiceLinks({ data, pageIndex, page }: { data: ReaderPage; pageIndex: number; page: PageSize }): React.JSX.Element | null {
   const dice = useAtlas()?.dice ?? null;
@@ -39,7 +40,7 @@ export function PageDiceLinks({ data, pageIndex, page }: { data: ReaderPage; pag
         const target = numbers.printedPage(ref.number);
         return target !== null && target !== pageIndex;
       });
-    return pageDice(data.lines).flatMap((hit) => {
+    return pageDice(data.lines, dice.rolls).flatMap((hit) => {
       if (activeRefs.some((ref) => hit.from < ref.to && hit.to > ref.from)) return [];
       const rects = rangeRects(data, hit.from, hit.to);
       if (rects.length === 0) return [];
@@ -51,11 +52,12 @@ export function PageDiceLinks({ data, pageIndex, page }: { data: ReaderPage; pag
   if (!dice || boxes.length === 0) return null;
 
   const rollWith = (formula: string, doc: Document, advantage?: 'advantage' | 'disadvantage'): void => {
-    dice.roll(formula, {
+    const rolled = dice.roll(formula, {
       ...(bookTitle && { label: bookTitle }),
       ...(advantage && { advantage }),
       document: doc,
     });
+    if (!rolled) showNotice(t('reader.dice.failed', { formula }));
   };
 
   return (

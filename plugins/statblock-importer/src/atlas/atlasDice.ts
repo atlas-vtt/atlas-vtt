@@ -12,17 +12,36 @@ export interface DiceRollOptions {
   readonly document?: Document;
 }
 
+/** A piece of a text as Atlas reads rolls in it: words (`formula` null), or a roll and the formula it throws. */
+export interface RollPiece {
+  readonly text: string;
+  readonly formula: string | null;
+}
+
 /**
- * Atlas's dice roller, as far as the reader calls it (API 0.3, newer Atlases only): rolls a formula and shows its
- * card. Read by shape; `null` from an Atlas without it.
+ * Atlas's dice, as far as the reader calls them (API 0.3, newer Atlases only): the rolls written in a text, by the rule
+ * Atlas's statblocks read, and rolling a formula with its card. Read by shape; `null` from an Atlas without both.
  */
 export interface AtlasDice {
   readonly roll: (formula: string, options?: DiceRollOptions) => boolean;
+  readonly rolls: (text: string) => readonly RollPiece[];
 }
 
-/** Atlas's dice roller; `null` where Atlas has none. */
+function isPiece(value: unknown): value is RollPiece {
+  return isRecord(value) && typeof value.text === 'string' && (value.formula === null || typeof value.formula === 'string');
+}
+
+/** Atlas's dice; `null` where Atlas has none. */
 export function diceOf(api: unknown): AtlasDice | null {
   if (!isRecord(api)) return null;
   const roll = callOf(api.dice, 'roll');
-  return roll ? { roll: (formula, options) => (options !== undefined ? roll(formula, options) : roll(formula)) === true } : null;
+  const rolls = callOf(api.dice, 'rolls');
+  if (!roll || !rolls) return null;
+  return {
+    roll: (formula, options) => (options !== undefined ? roll(formula, options) : roll(formula)) === true,
+    rolls: (text) => {
+      const pieces: unknown = rolls(text);
+      return Array.isArray(pieces) && pieces.every(isPiece) ? pieces : [];
+    },
+  };
 }

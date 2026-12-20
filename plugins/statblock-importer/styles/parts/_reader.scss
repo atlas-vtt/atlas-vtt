@@ -428,6 +428,25 @@ $side-row-gap: $spacing-xs;
       }
     }
 
+    // A roll on the page, marked at rest by a faint underline in the accent, as Atlas marks the rolls in statblocks and
+    // notes (`.atlas-dice-link`): the pointer frames it and fills it lightly, a press fills it more.
+    .asi-reader-dice {
+      box-shadow: inset 0 -1px 0 color-mix(in oklch, var(--interactive-accent) 55%, transparent);
+      transition: background-color 100ms ease, box-shadow 100ms ease;
+
+      @media (hover: hover) {
+        &:hover {
+          background: color-mix(in oklch, var(--interactive-accent) 12%, transparent);
+          box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--interactive-accent) 55%, transparent);
+        }
+      }
+
+      &:active {
+        background: color-mix(in oklch, var(--interactive-accent) 26%, transparent);
+        box-shadow: inset 0 0 0 1px var(--interactive-accent);
+      }
+    }
+
     // While dragging a text selection across the page, dice overlays let the pointer pass through to the text layer.
     .asi-reader-page[data-selecting] .asi-reader-dice {
       pointer-events: none;
@@ -508,6 +527,14 @@ $side-row-gap: $spacing-xs;
         .asi-reader-link:hover {
           background: color-mix(in oklch, var(--interactive-accent) 26%, transparent);
         }
+
+        .asi-reader-dice:hover {
+          background: color-mix(in oklch, var(--interactive-accent) 20%, transparent);
+        }
+      }
+
+      .asi-reader-dice:active {
+        background: color-mix(in oklch, var(--interactive-accent) 34%, transparent);
       }
     }
 

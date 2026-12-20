@@ -174,9 +174,15 @@ describe('Atlas as the importer meets it', () => {
     const opts = { label: 'Bestiary', advantage: 'advantage' as const };
     expect([dice?.roll('2d6+3', opts), dice?.roll('   ')]).toEqual([true, false]);
     expect(standIn.rolled).toEqual([{ formula: '2d6+3', options: opts }]);
-    const answering = (answer: unknown): boolean | undefined => atlasOf({ ...atlasApi(), dice: { roll: () => answer } })?.dice?.roll('1d20');
+    const answering = (answer: unknown): boolean | undefined => atlasOf({ ...atlasApi(), dice: { roll: () => answer, rolls: () => [] } })?.dice?.roll('1d20');
     expect([answering(true), answering(false), answering('yes'), answering(undefined)]).toEqual([true, false, false, false]);
-    expect([atlasOf(atlasStandIn({ dice: false }).api)?.dice, atlasOf({ ...atlasApi(), dice: { roll: 'no call' } })?.dice]).toEqual([null, null]);
+    expect([atlasOf(atlasStandIn({ dice: false }).api)?.dice, atlasOf({ ...atlasApi(), dice: { roll: 'no call', rolls: () => [] } })?.dice, atlasOf({ ...atlasApi(), dice: { roll: () => true } })?.dice]).toEqual([null, null, null]);
+  });
+
+  it('reads the rolls of a text as Atlas gives them, and none from an answer that is not pieces', () => {
+    const pieces = [{ text: 'Hit: ', formula: null }, { text: '2d6 + 3', formula: '2d6+3' }];
+    const reading = (answer: unknown): unknown => atlasOf({ ...atlasApi(), dice: { roll: () => true, rolls: () => answer } })?.dice?.rolls('Hit: 2d6 + 3');
+    expect([reading(pieces), reading('2d6+3'), reading([{ text: 1, formula: null }])]).toEqual([pieces, [], []]);
   });
 
   it('makes tokens of its library through Atlas and hands back what Atlas made', async () => {

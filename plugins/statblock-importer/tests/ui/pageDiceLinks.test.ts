@@ -4,6 +4,9 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DiceRollOptions } from '../../src/atlas/atlasDice';
 import type { BookSession } from '../../src/book/BookSession';
+import { t } from '../../src/i18n';
+import { Notice } from '../mocks/obsidian';
+import { bookRolls } from '../support/standInRolls';
 import { PageTexts } from '../../src/read/pageTexts';
 import { PlaceInbox } from '../../src/read/placeInbox';
 import type { ReaderPage as ReaderPageData } from '../../src/read/readerTypes';
@@ -66,7 +69,7 @@ afterEach(async () => {
   document.body.replaceChildren();
 });
 
-async function mountReader(pageData: ReaderPageData = PAGE_DATA): Promise<{
+async function mountReader(pageData: ReaderPageData = PAGE_DATA, accepts = true): Promise<{
   readonly host: HTMLElement;
   readonly rolls: { readonly formula: string; readonly options?: DiceRollOptions }[];
   readonly opened: ViewPlace[];
@@ -76,8 +79,9 @@ async function mountReader(pageData: ReaderPageData = PAGE_DATA): Promise<{
   const diceApi = {
     roll: (formula: string, options?: DiceRollOptions): boolean => {
       rolls.push(options !== undefined ? { formula, options } : { formula });
-      return true;
+      return accepts;
     },
+    rolls: bookRolls,
   };
   const vault = memoryApp();
   const atlas = atlasSource(atlasWith({ dice: diceApi }), { app: vault.app });
@@ -163,6 +167,13 @@ describe('page dice links in ReaderView', () => {
     expect(host.querySelectorAll('.asi-reader-dice')).toHaveLength(0);
     setDice(true);
     expect(host.querySelectorAll('.asi-reader-dice')).toHaveLength(1);
+  });
+
+  it('says so when Atlas refuses a roll', async () => {
+    Notice.shown = [];
+    const { host } = await mountReader(PAGE_DATA, false);
+    act(() => host.querySelector<HTMLButtonElement>('.asi-reader-dice')!.click());
+    expect(Notice.shown).toEqual([t('reader.dice.failed', { formula: '2d6+3' })]);
   });
 
   it('skips a dice hit that overlaps an active page reference', async () => {
