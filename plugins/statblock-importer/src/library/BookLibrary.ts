@@ -6,10 +6,10 @@ import { COVER_WIDTH, type Covers } from './covers';
 import { alignCollection, followDraft } from './draftCollection';
 import { workOf } from '../book/bookWork';
 import { DraftMoves } from './draftMoves';
+import { dropUnkeptBooks, pruneOrphanCovers } from './libraryCleanup';
 import { libraryBooks, liveOf, type BookPdf, type LibraryBook } from './libraryModel';
 import type { LibraryVault } from './libraryVault';
 import { PdfPlaces } from './pdfPlaces';
-import { isMarked } from '../read/readerFiles';
 
 /**
  * The library as one store: the books' entries, the jobs of this session followed as they read and change their
@@ -44,15 +44,23 @@ export class BookLibrary {
   private following = false;
   private readonly moves: DraftMoves;
   private loading: Promise<void> | null = null;
+  private loadingFolders = false;
   private loaded = false;
   private snapshot: LibrarySnapshot = { loaded: false, books: [] };
+  private cachedPdfPaths: ReadonlySet<string> | null = null;
+  private forgettingCount = 0;
+  private changeVersion = 0;
   private dirty = true;
 
   constructor(private readonly deps: BookLibraryDeps) {
     const { books, covers, sessions, coverOf } = deps;
     this.places = new PdfPlaces({ books, covers, sessions, coverOf, held: (sha256) => this.held(sha256), changed: () => this.changed() });
     this.moves = new DraftMoves(books, sessions, (sha256) => this.lives.isForgetting(sha256));
-    this.offs.push(sessions.subscribe(() => this.followJobs()), covers.subscribe(() => this.changed()), books.subscribe(() => this.changed()));
+    const storeChanged = (): void => {
+      if (this.loadingFolders) this.dirty = true;
+      else this.changed();
+    };
+    this.offs.push(sessions.subscribe(() => this.followJobs()), covers.subscribe(storeChanged), books.subscribe(storeChanged));
     this.followJobs();
   }
 
@@ -68,7 +76,10 @@ export class BookLibrary {
 
   readonly getSnapshot = (): LibrarySnapshot => {
     if (this.dirty) {
-      const entries = new Map([...this.deps.books.getSnapshot()].filter(([sha256]) => !this.lives.isForgetting(sha256)));
+      const rawEntries = this.deps.books.getSnapshot();
+      const entries = this.forgettingCount > 0
+        ? new Map([...rawEntries].filter(([sha256]) => !this.lives.isForgetting(sha256)))
+        : rawEntries;
       const live = this.deps.sessions.all().filter((job) => !this.lives.isForgetting(job.sha256)).map(liveOf);
       this.snapshot = { loaded: this.loaded, books: libraryBooks({ entries, live, places: this.places.all(), covers: this.deps.covers.getSnapshot() }) };
       this.dirty = false;
@@ -114,11 +125,12 @@ export class BookLibrary {
   forget(sha256: string): Promise<void> {
     const pdf = this.getSnapshot().books.find((book) => book.sha256 === sha256)?.pdf;
     if (pdf?.kind === 'vault') for (const listener of [...this.forgetting]) listener(pdf.path, sha256);
+    this.forgettingCount += 1;
+    const before = this.changeVersion;
     const forgotten = this.lives.forget(sha256, async (hold) => {
       this.places.forgotten(sha256);
       this.deps.covers.forgotten(sha256);
       this.moves.forgotten(sha256);
-      this.changed();
       try {
         await hold(this.deps.sessions.forget(sha256));
         await hold(this.deps.books.forget(sha256));
@@ -126,14 +138,16 @@ export class BookLibrary {
         console.error('[Atlas Books] The book could not be forgotten whole', error);
       }
     });
-    this.changed();
-    return forgotten.finally(() => this.changed());
+    if (this.changeVersion === before) this.changed();
+    return forgotten.finally(() => {
+      this.forgettingCount -= 1;
+      this.changed();
+    });
   }
 
   /** The book was opened: it counts as worked on now, as a book whose job is already held starts no new one, and is new no more. */
   worked(sha256: string): void {
-    void this.deps.books.worked(sha256);
-    void this.deps.books.opened(sha256);
+    void this.deps.books.touch(sha256);
   }
 
   /** The book is in `collectionId` now (added there, or moved there in Atlas); a job's draft takes it, so its next import goes there. */
@@ -158,10 +172,13 @@ export class BookLibrary {
 
   /** The vault paths where a book's PDF lies, or last lay as far as its entry says. */
   pdfPaths(): ReadonlySet<string> {
-    const paths = new Set<string>();
-    for (const book of this.getSnapshot().books) if (book.pdf.kind === 'vault') paths.add(book.pdf.path);
-    for (const entry of this.deps.books.getSnapshot().values()) if (entry.pdf.vaultPath) paths.add(entry.pdf.vaultPath);
-    return paths;
+    if (!this.cachedPdfPaths) {
+      const paths = new Set<string>();
+      for (const book of this.getSnapshot().books) if (book.pdf.kind === 'vault') paths.add(book.pdf.path);
+      for (const entry of this.deps.books.getSnapshot().values()) if (entry.pdf.vaultPath) paths.add(entry.pdf.vaultPath);
+      this.cachedPdfPaths = paths;
+    }
+    return this.cachedPdfPaths;
   }
 
   /** Calls `listener` with the vault path of each book's PDF as the book is forgotten, where its PDF lies in the vault, and the book's hash. */
@@ -220,37 +237,19 @@ export class BookLibrary {
       this.following = true;
       this.offs.push(this.places.follow(this.deps.vault()));
     }
-    const [read] = await Promise.all([books.load(), covers.load().catch((error: unknown) => console.error('[Atlas Books] The covers could not be read', error))]);
-    if (!read) throw new Error('The books could not be read.');
-    await this.dropUnkept();
-    this.loaded = true;
+    this.loadingFolders = true;
+    try {
+      const [read] = await Promise.all([books.load(), covers.load().catch((error: unknown) => console.error('[Atlas Books] The covers could not be read', error))]);
+      if (!read) throw new Error('The books could not be read.');
+      await dropUnkeptBooks(this.deps);
+      this.loaded = true;
+    } finally {
+      this.loadingFolders = false;
+    }
     this.changed();
-    await this.pruneCovers();
+    await pruneOrphanCovers(this.deps);
     const away = [...books.getSnapshot().values()].map((entry) => entry.pdf).filter((pdf) => !sessions.forBook(pdf.sha256));
     void this.places.placeAll(away);
-  }
-
-  /**
-   * Books opened from outside the vault in an earlier session, never read for anything and never marked: the vault never
-   * held their PDF and none was added on purpose, so no book of them is kept. One read, worked on in a draft, or with a
-   * bookmark or highlight stays, shown missing until its PDF is found.
-   */
-  private async dropUnkept(): Promise<void> {
-    const { books, sessions } = this.deps;
-    const glanced = [...books.getSnapshot().values()].filter((entry) => entry.pdf.vaultPath === null && entry.progress.kind === 'unread' && !sessions.forBook(entry.pdf.sha256));
-    await Promise.all(glanced.map(async ({ pdf: { sha256 } }) => {
-      if (!(await isMarked(books, sha256))) await books.forget(sha256);
-    }));
-  }
-
-  /** Covers no book holds any more (a book forgotten elsewhere), each removed in its book's life. */
-  private async pruneCovers(): Promise<void> {
-    for (const sha256 of this.deps.covers.getSnapshot()) {
-      await this.lives.run(sha256, this.lives.ticket(), async (hold) => {
-        if (this.deps.books.entry(sha256) || this.deps.sessions.forBook(sha256)) return;
-        await hold(this.deps.covers.remove(sha256).catch(() => undefined));
-      }, () => undefined);
-    }
   }
 
   /** Follows the jobs of this session: each one's status and Draft as they change, and its cover drawn from its open PDF. */
@@ -270,8 +269,9 @@ export class BookLibrary {
       const status = job.subscribe(() => {
         const work = workOf(job);
         if (!drafts && work) drafts = followDraft(this.deps.books, job.sha256, work);
+        const before = this.changeVersion;
         void this.deps.books.worked(job.sha256);
-        this.changed();
+        if (this.changeVersion === before) this.changed();
       });
       this.followed.set(job, () => {
         status();
@@ -283,6 +283,8 @@ export class BookLibrary {
 
   private changed(): void {
     this.dirty = true;
+    this.cachedPdfPaths = null;
+    this.changeVersion += 1;
     for (const listener of this.listeners) listener();
   }
 }

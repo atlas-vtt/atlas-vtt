@@ -38,13 +38,23 @@ export class Covers {
   async load(): Promise<void> {
     const forgotten = new Set<string>();
     this.forgottenInLoad = forgotten;
+    let added = false;
     try {
       const held = await this.files.hashes();
-      this.known = new Set([...this.known, ...[...held].filter((sha256) => !forgotten.has(sha256))]);
+      let next: Set<string> | null = null;
+      for (const sha256 of held) {
+        if (forgotten.has(sha256) || this.known.has(sha256)) continue;
+        next ??= new Set(this.known);
+        next.add(sha256);
+      }
+      if (next) {
+        this.known = next;
+        added = true;
+      }
     } finally {
       if (this.forgottenInLoad === forgotten) this.forgottenInLoad = null;
     }
-    this.tell();
+    if (added) this.tell();
   }
 
   /** The address the cover is shown by. */

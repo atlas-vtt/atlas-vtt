@@ -104,11 +104,15 @@ export class SearchIndexFiles {
   /** Writes the completed index atomically unless `wanted` says the book was closed or forgotten. */
   write(sha256: string, index: StoredSearchIndex, wanted: () => boolean = () => true): Promise<void> {
     return this.disk.queue.run(sha256, async () => {
-      if (wanted()) await writeWhole(this.disk.adapter, this.dir, this.path(sha256), serializeSearchIndex(index));
+      if (wanted()) await writeWhole(this.disk.adapter, this.dir, this.path(sha256), serializeSearchIndex(index), this.disk.ensuredDirs);
     });
   }
 
   remove(sha256: string): Promise<void> {
-    return this.disk.queue.run(sha256, () => removeWhole(this.disk.adapter, this.path(sha256)));
+    return this.disk.queue.run(sha256, () => this.removeNow(sha256));
+  }
+
+  removeNow(sha256: string): Promise<void> {
+    return removeWhole(this.disk.adapter, this.path(sha256));
   }
 }

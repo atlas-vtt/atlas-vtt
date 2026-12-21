@@ -5,7 +5,7 @@ import type { BookStore } from '../store/bookStore';
 import type { Covers } from './covers';
 import type { BookPdf } from './libraryModel';
 import type { LibraryVault, PdfChange } from './libraryVault';
-import { locatePdf, pdfAtHand, type VaultPdf } from './pdfLocator';
+import { locatePdf, pdfAtHand, pdfCandidates, sha256Hex, type VaultPdf } from './pdfLocator';
 import { workOf } from '../book/bookWork';
 
 /**
@@ -23,6 +23,33 @@ export interface PdfPlacesDeps {
   /** The library holds the book: it has an entry and is not being forgotten. */
   readonly held: (sha256: string) => boolean;
   readonly changed: () => void;
+}
+
+function indexBySize(files: readonly VaultPdf[]): Map<number, VaultPdf[]> {
+  const bySize = new Map<number, VaultPdf[]>();
+  for (const file of files) {
+    const bucket = bySize.get(file.size);
+    if (bucket) bucket.push(file);
+    else bySize.set(file.size, [file]);
+  }
+  return bySize;
+}
+
+async function locateCached(
+  pdf: Pick<DraftPdf, 'sha256' | 'fileName' | 'byteLength'>,
+  files: readonly VaultPdf[],
+  read: (path: string) => Promise<ArrayBuffer | null>,
+  hashes: Map<string, Promise<string | null>>,
+): Promise<string | null> {
+  for (const file of pdfCandidates(pdf, files)) {
+    let hash = hashes.get(file.path);
+    if (!hash) {
+      hash = read(file.path).then((data) => (data ? sha256Hex(data) : null), () => null);
+      hashes.set(file.path, hash);
+    }
+    if ((await hash) === pdf.sha256) return file.path;
+  }
+  return null;
 }
 
 export class PdfPlaces {
@@ -59,17 +86,34 @@ export class PdfPlaces {
   async placeAll(away: readonly DraftPdf[]): Promise<void> {
     const { vault } = this;
     if (!vault) return;
+    let changed = false;
+    const unplaced: DraftPdf[] = [];
     for (const pdf of away) {
-      if (this.deps.held(pdf.sha256) && pdf.vaultPath && vault.has(pdf.vaultPath)) this.at(pdf.sha256, { kind: 'vault', path: pdf.vaultPath });
+      if (!this.deps.held(pdf.sha256)) continue;
+      if (pdf.vaultPath && vault.has(pdf.vaultPath)) {
+        const before = this.places.get(pdf.sha256);
+        this.at(pdf.sha256, { kind: 'vault', path: pdf.vaultPath });
+        if (before !== undefined && (before.kind !== 'vault' || before.path !== pdf.vaultPath)) changed = true;
+      } else {
+        unplaced.push(pdf);
+      }
     }
-    this.deps.changed();
+    if (changed) this.deps.changed();
+    if (unplaced.length === 0) return;
     await vault.ready();
     const files = vault.pdfs();
-    const left = away.map((pdf) => pdf.sha256).filter((sha256) => this.deps.held(sha256) && !this.places.has(sha256) && !this.placeAtHand(sha256, files));
+    const bySize = indexBySize(files);
+    const left: string[] = [];
+    for (const pdf of unplaced) {
+      if (!this.deps.held(pdf.sha256) || this.places.has(pdf.sha256)) continue;
+      if (!this.placeAtHand(pdf.sha256, files, bySize)) left.push(pdf.sha256);
+    }
+    if (left.length === 0) return;
     for (const sha256 of left) this.places.set(sha256, { kind: 'looking' });
     this.deps.changed();
+    const hashes = new Map<string, Promise<string | null>>();
     for (const sha256 of left) {
-      if (this.places.get(sha256)?.kind === 'looking') await this.locate(sha256);
+      if (this.places.get(sha256)?.kind === 'looking') await this.locate(sha256, { files, hashes });
     }
   }
 
@@ -109,16 +153,17 @@ export class PdfPlaces {
    * Looks for the book's PDF again once the vault changed under it: by its hash alone, since what lies at its last place
    * or bears its name and size now may be another PDF put there.
    */
-  private locate(sha256: string): Promise<BookPdf> {
+  private locate(sha256: string, batch?: { readonly files: readonly VaultPdf[]; readonly hashes: Map<string, Promise<string | null>> }): Promise<BookPdf> {
     const missing: BookPdf = { kind: 'missing' };
-    return this.lives.run(sha256, this.lives.ticket(), (hold) => (this.deps.held(sha256) ? this.locateHeld(sha256, false, hold) : Promise.resolve(missing)), () => missing);
+    return this.lives.run(sha256, this.lives.ticket(), (hold) => (this.deps.held(sha256) ? this.locateHeld(sha256, false, hold, batch) : Promise.resolve(missing)), () => missing);
   }
 
   /** Places the book's PDF where it is found without reading a file; false where it is not. */
-  private placeAtHand(sha256: string, files: readonly VaultPdf[]): boolean {
+  private placeAtHand(sha256: string, files: readonly VaultPdf[], bySize?: ReadonlyMap<number, readonly VaultPdf[]>): boolean {
     const pdf = this.deps.books.entry(sha256)?.pdf;
     const { vault } = this;
-    const path = pdf && vault ? pdfAtHand(pdf, files, (each) => vault.has(each)) : null;
+    const pool = pdf && pdf.byteLength !== null && bySize ? bySize.get(pdf.byteLength) ?? [] : files;
+    const path = pdf && vault ? pdfAtHand(pdf, pool, (each) => vault.has(each)) : null;
     if (!path) return false;
     void this.found(sha256, path, this.lives.ticket());
     return true;
@@ -128,18 +173,18 @@ export class PdfPlaces {
    * Finds the book's PDF once the file index is whole: at hand where `atHand` (not where another PDF was found at its
    * place), else by its hash, while the book shows it looked for. Within the book's life.
    */
-  private async locateHeld(sha256: string, atHand: boolean, hold: Hold): Promise<BookPdf> {
+  private async locateHeld(sha256: string, atHand: boolean, hold: Hold, batch?: { readonly files: readonly VaultPdf[]; readonly hashes: Map<string, Promise<string | null>> }): Promise<BookPdf> {
     const pdf = this.deps.books.entry(sha256)?.pdf;
     const { vault } = this;
     if (!pdf || !vault) return { kind: 'missing' };
-    await hold(vault.ready());
-    const files = vault.pdfs();
+    if (!batch) await hold(vault.ready());
+    const files = batch?.files ?? vault.pdfs();
     const near = atHand ? pdfAtHand(pdf, files, (each) => vault.has(each)) : null;
-    if (!near) {
+    if (!near && this.places.get(sha256)?.kind !== 'looking') {
       this.places.set(sha256, { kind: 'looking' });
       this.deps.changed();
     }
-    const path = near ?? await hold(locatePdf(pdf, files, (each) => vault.read(each)));
+    const path = near ?? await hold(batch ? locateCached(pdf, files, (each) => vault.read(each), batch.hashes) : locatePdf(pdf, files, (each) => vault.read(each)));
     const place: BookPdf = path ? { kind: 'vault', path } : { kind: 'missing', ...(pdf.vaultPath ? { was: pdf.vaultPath } : {}) };
     this.at(sha256, place);
     if (path) await this.foundHeld(sha256, path, hold);
@@ -149,8 +194,10 @@ export class PdfPlaces {
 
   /** The book's PDF lies at `path`: its entry remembers it, and so does the job holding the book, which writes the book's files and would write the old place over them. */
   private async foundHeld(sha256: string, path: string, hold: Hold): Promise<void> {
+    const before = this.places.get(sha256);
+    const sameShown = before ? before.kind === 'vault' && before.path === path : this.deps.books.entry(sha256)?.pdf.vaultPath === path;
     this.at(sha256, { kind: 'vault', path });
-    this.deps.changed();
+    if (!sameShown) this.deps.changed();
     if (this.deps.books.entry(sha256)?.pdf.vaultPath === path) return;
     const job = this.deps.sessions.forBook(sha256);
     if (!job) {

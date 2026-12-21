@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { draftPdfOf } from '../../src/book/pdfRecord';
 import { BookSessions } from '../../src/book/BookSessions';
+import { newReaderRecord } from '../../src/read/readerRecord';
 import { draftOf, type BookDraft } from '../../src/scanJob/book/bookDraft';
+import { Autosave } from '../../src/store/autosave';
 import { BookStore, WORKED_WRITE_EVERY_MS } from '../../src/store/bookStore';
 import type { WorkerClients } from '../../src/plugin/WorkerClients';
 import type { PdfWorkerClient } from '../../src/worker/PdfWorkerClient';
@@ -137,5 +139,90 @@ describe('deferred catalogue writes and flushes', () => {
     await job.dispose();
     expect([books.hasPending, vi.getTimerCount()]).toEqual([false, 0]);
     expect(readCatalogue(disk).books[0]?.workedAt).toBe(editedAt);
+  });
+
+  it('defers books.json writes during rapid reader record saves and flushes the latest timestamp on quit', async () => {
+    const disk = memoryAdapter();
+    const store = new BookStore(disk, PLUGIN_DIR);
+    await store.load();
+    const baseRecord = newReaderRecord(PDF);
+    await store.readers.write(baseRecord);
+
+    let catalogueWrites = 0;
+    let readerWrites = 0;
+    const origWrite = disk.write.bind(disk);
+    disk.write = async (path, data) => {
+      if (path.startsWith(`${PLUGIN_DIR}/books.json`)) catalogueWrites++;
+      if (path.includes('/reader/')) readerWrites++;
+      await origWrite(path, data);
+    };
+
+    const base = Date.now();
+    for (let step = 1; step <= 10; step++) {
+      vi.setSystemTime(base + step * 300);
+      await store.readers.write({ ...baseRecord, page: step % 8 });
+    }
+    expect([readerWrites, catalogueWrites, store.hasPending]).toEqual([10, 0, true]);
+
+    await store.flush();
+    expect([catalogueWrites, store.hasPending, vi.getTimerCount()]).toEqual([1, false, 0]);
+    expect(readCatalogue(disk).books[0]?.workedAt).toBe(base + 3_000);
+    expect((await store.readers.read(SHA))?.page).toBe(2);
+  });
+
+  it('coalesces queued Autosave flushes while an earlier write is in flight, keeping the latest value', async () => {
+    const written: number[] = [];
+    let releaseFirst = (): void => undefined;
+    const firstGate = new Promise<void>((resolve) => { releaseFirst = resolve; });
+    const autosave = new Autosave<{ page: number }>({
+      write: async (value) => {
+        written.push(value.page);
+        if (written.length === 1) await firstGate;
+      },
+      remove: async () => undefined,
+    }, 'reader record', 500);
+
+    autosave.schedule({ page: 1 });
+    const first = autosave.flush();
+    await Promise.resolve();
+    autosave.schedule({ page: 2 });
+    const second = autosave.flush();
+    autosave.schedule({ page: 3 });
+    const third = autosave.flush();
+    releaseFirst();
+    await Promise.all([first, second, third]);
+    expect(written).toEqual([1, 3]);
+  });
+
+  it('re-checks and recreates a directory when a write fails after caching it as ensured', async () => {
+    const disk = memoryAdapter();
+    const store = new BookStore(disk, PLUGIN_DIR);
+    await store.load();
+    await store.readers.write(newReaderRecord(PDF));
+
+    const origWrite = disk.write.bind(disk);
+    const origMkdir = disk.mkdir.bind(disk);
+    const origExists = disk.exists.bind(disk);
+    let failOnce = true;
+    let recreated = false;
+    disk.exists = async (path) => (failOnce && path === `${PLUGIN_DIR}/reader` ? false : origExists(path));
+    disk.write = async (path, data) => {
+      if (failOnce && path.includes('/reader/')) {
+        failOnce = false;
+        throw new Error('ENOENT: directory vanished');
+      }
+      return origWrite(path, data);
+    };
+    disk.mkdir = async (path) => {
+      if (path === `${PLUGIN_DIR}/reader`) recreated = true;
+      return origMkdir(path);
+    };
+    const origExists2 = disk.exists;
+    disk.exists = async (path) => (!recreated && path === `${PLUGIN_DIR}/reader` ? false : origExists2(path));
+
+    const writing = store.readers.write({ ...newReaderRecord(PDF), page: 4 });
+    await vi.runAllTimersAsync();
+    await writing;
+    expect([recreated, (await store.readers.read(SHA))?.page]).toEqual([true, 4]);
   });
 });

@@ -34,7 +34,9 @@ export interface FolderWatchDeps {
  * of a folder watched no more.
  */
 export class FolderWatch {
-  private readonly settling = new Map<string, { readonly stamp: FileStamp; readonly timer: number }>();
+  private readonly settling = new Map<string, { readonly stamp: FileStamp; readonly dueAt: number }>();
+  private settleTimer: number | null = null;
+  private settleAt = Infinity;
   /** Paths handed to `add` and not answered yet. */
   private readonly adding = new Set<string>();
   private folders: readonly string[] = [];
@@ -56,26 +58,32 @@ export class FolderWatch {
   private stop(): void {
     for (const off of this.offs) off();
     this.offs = [];
-    for (const { timer } of this.settling.values()) window.clearTimeout(timer);
+    this.clearSettleTimer();
     this.settling.clear();
   }
 
   /** A folder linked since the last look is looked into; what settles in a folder no longer watched is dropped. */
   private linked(settle: boolean): void {
-    const folders = this.deps.watch.getSnapshot().folders.map((folder) => folder.path);
+    const watchData = this.deps.watch.getSnapshot();
+    const folders = watchData.folders.map((folder) => folder.path);
     const added = folders.filter((path) => !this.folders.includes(path));
     this.folders = folders;
-    for (const [path, { timer }] of this.settling) {
+    let dropped = false;
+    for (const path of [...this.settling.keys()]) {
       if (folders.some((folder) => isWithin(path, folder))) continue;
-      window.clearTimeout(timer);
       this.settling.delete(path);
+      dropped = true;
     }
+    if (dropped) this.scheduleSettle();
     if (added.length === 0) return;
+    // Skip added subfolders already covered by an added parent folder so nested watched folders are walked once.
+    const roots = added.filter((folder) => !added.some((other) => other !== folder && isWithin(folder, other)));
     const known = this.deps.knownPaths();
-    for (const folder of added) {
+    const passed = new Map(watchData.passedOver.map((each) => [each.path, each]));
+    for (const folder of roots) {
       for (const stamp of this.deps.vault.pdfsIn(folder)) {
-        if (!this.wanted(stamp, known)) continue;
-        if (settle) this.settle(stamp.path);
+        if (known.has(stamp.path) || this.adding.has(stamp.path) || sameStamp(passed.get(stamp.path) ?? null, stamp)) continue;
+        if (settle) this.enqueueSettle(stamp);
         else void this.addNow(stamp.path);
       }
     }
@@ -83,11 +91,12 @@ export class FolderWatch {
 
   private changed(change: WatchChange): void {
     if (change.kind === 'removed') {
+      this.settling.delete(change.path);
       this.deps.watch.gone(change.path);
       return;
     }
     if (change.kind === 'written') {
-      this.settle(change.path);
+      if (!this.deps.knownPaths().has(change.path)) this.settle(change.path);
       return;
     }
     // A watched folder moved is the same folder: followed before the settings tell of it, so it is not looked into anew.
@@ -96,7 +105,7 @@ export class FolderWatch {
     this.deps.watch.followMove(change.from, change.to);
     if (!change.folder) this.settle(change.to);
     // A folder moved into a watched one from outside brings its PDFs; those of a watched folder moved are its books' still.
-    else if (!watched && this.inWatched(change.to)) for (const stamp of this.deps.vault.pdfsIn(change.to)) this.settle(stamp.path);
+    else if (!watched && this.inWatched(change.to)) for (const stamp of this.deps.vault.pdfsIn(change.to)) this.enqueueSettle(stamp);
   }
 
   /**
@@ -120,24 +129,59 @@ export class FolderWatch {
   private settle(path: string): void {
     if (!this.inWatched(path)) return;
     const stamp = this.deps.vault.stamp(path);
-    const waiting = this.settling.get(path);
-    if (waiting) window.clearTimeout(waiting.timer);
     if (!stamp) {
-      this.settling.delete(path);
+      if (this.settling.delete(path)) this.scheduleSettle();
       return;
     }
-    const timer = window.setTimeout(() => {
-      this.settling.delete(path);
-      const now = this.deps.vault.stamp(path);
-      if (!now) return;
-      if (!sameStamp(now, stamp)) this.settle(path);
-      else if (this.wanted(now, this.deps.knownPaths())) void this.addNow(path);
-    }, SETTLE_MS);
-    this.settling.set(path, { stamp, timer });
+    if (isPassedOver(this.deps.watch.getSnapshot(), stamp)) return;
+    this.enqueueSettle(stamp);
   }
 
-  private wanted(stamp: FileStamp, known: ReadonlySet<string>): boolean {
-    return !known.has(stamp.path) && !this.adding.has(stamp.path) && !isPassedOver(this.deps.watch.getSnapshot(), stamp);
+  private enqueueSettle(stamp: FileStamp): void {
+    this.settling.set(stamp.path, { stamp, dueAt: Date.now() + SETTLE_MS });
+    this.scheduleSettle();
+  }
+
+  private scheduleSettle(): void {
+    if (this.settling.size === 0) {
+      this.clearSettleTimer();
+      return;
+    }
+    let earliest = Infinity;
+    for (const { dueAt } of this.settling.values()) if (dueAt < earliest) earliest = dueAt;
+    if (this.settleTimer !== null && earliest === this.settleAt) return;
+    this.clearSettleTimer();
+    this.settleAt = earliest;
+    this.settleTimer = window.setTimeout(() => this.flushSettled(), Math.max(0, earliest - Date.now()));
+  }
+
+  private flushSettled(): void {
+    this.settleTimer = null;
+    this.settleAt = Infinity;
+    const nowTime = Date.now();
+    const ready: { readonly path: string; readonly stamp: FileStamp }[] = [];
+    for (const [path, entry] of this.settling) {
+      if (entry.dueAt > nowTime) continue;
+      this.settling.delete(path);
+      ready.push({ path, stamp: entry.stamp });
+    }
+    if (ready.length > 0) {
+      const known = this.deps.knownPaths();
+      const watchData = this.deps.watch.getSnapshot();
+      for (const { path, stamp } of ready) {
+        const now = this.deps.vault.stamp(path);
+        if (!now) continue;
+        if (!sameStamp(now, stamp)) this.settling.set(path, { stamp: now, dueAt: nowTime + SETTLE_MS });
+        else if (!known.has(now.path) && !this.adding.has(now.path) && !isPassedOver(watchData, now)) void this.addNow(path);
+      }
+    }
+    this.scheduleSettle();
+  }
+
+  private clearSettleTimer(): void {
+    if (this.settleTimer !== null) window.clearTimeout(this.settleTimer);
+    this.settleTimer = null;
+    this.settleAt = Infinity;
   }
 
   private async addNow(path: string): Promise<void> {

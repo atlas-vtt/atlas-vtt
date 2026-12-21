@@ -1,110 +1,12 @@
 import type { DraftPdf } from '../book/pdfRecord';
-import type { KeyedQueue } from './keyedQueue';
+import { hashesIn, readWhole, removeWhole, setAsideUnreadable, writeWhole, type Disk } from './diskFiles';
+
+export { FIRST_RETRY_MS, readWhole, removeWhole, setAsideUnreadable, WRITE_TRIES, writeWhole, type BookAdapter, type Disk } from './diskFiles';
 
 /**
- * The plugin's own files, by book: one file per book in each folder, named by the PDF's SHA-256. A file is written to a
- * second file first and then moved over the first, so a crash leaves the old one or the new one, never half of one, and
- * a file left half moved is read in place of one that is gone. A book's reads, writes and removals share one queue
- * across every folder, so they are done in the order they were asked for.
+ * The plugin's own files, by book: one file per book in each folder, named by the PDF's SHA-256. A book's reads,
+ * writes and removals share one queue across every folder, so they are done in the order they were asked for.
  */
-
-/** What of Obsidian's `DataAdapter` the plugin's files use. */
-export interface BookAdapter {
-  exists(path: string): Promise<boolean>;
-  read(path: string): Promise<string>;
-  write(path: string, data: string): Promise<void>;
-  writeBinary(path: string, data: ArrayBuffer): Promise<void>;
-  rename(from: string, to: string): Promise<void>;
-  remove(path: string): Promise<void>;
-  mkdir(path: string): Promise<void>;
-  list(path: string): Promise<{ readonly files: readonly string[] }>;
-  stat(path: string): Promise<{ readonly mtime: number } | null>;
-  getResourcePath(path: string): string;
-}
-
-/** The adapter and the one queue every file of a book is written in. */
-export interface Disk {
-  readonly adapter: BookAdapter;
-  readonly queue: KeyedQueue;
-}
-
-const temporary = (path: string): string => `${path}.tmp`;
-
-/**
- * A write is tried this often in all, each try after twice the wait before the one before it: a file a sync tool or a
- * virus scanner holds open cannot be removed on Windows, and is let go within moments.
- */
-export const WRITE_TRIES = 4;
-export const FIRST_RETRY_MS = 250;
-
-async function writeOnce(adapter: BookAdapter, dir: string, path: string, data: string | ArrayBuffer): Promise<void> {
-  if (!(await adapter.exists(dir))) await adapter.mkdir(dir);
-  if (typeof data === 'string') await adapter.write(temporary(path), data);
-  else await adapter.writeBinary(temporary(path), data);
-  if (await adapter.exists(path)) await adapter.remove(path);
-  await adapter.rename(temporary(path), path);
-}
-
-/** Writes `data` to `path` through a second file, tried again a few times where it fails; called inside the queue of what it writes. */
-export async function writeWhole(adapter: BookAdapter, dir: string, path: string, data: string | ArrayBuffer): Promise<void> {
-  for (let tried = 1; ; tried++) {
-    try {
-      return await writeOnce(adapter, dir, path, data);
-    } catch (error: unknown) {
-      if (tried >= WRITE_TRIES) throw error;
-      await new Promise((resolve) => window.setTimeout(resolve, FIRST_RETRY_MS * 2 ** (tried - 1)));
-    }
-  }
-}
-
-/** The file at `path` as `parse` takes it, else the one a crash left half moved; `null` where neither is one. */
-export async function readWhole<T>(adapter: BookAdapter, path: string, parse: (text: string) => T | null, kind: string): Promise<T | null> {
-  for (const each of [path, temporary(path)]) {
-    try {
-      if (!(await adapter.exists(each))) continue;
-      const value = parse(await adapter.read(each));
-      if (value !== null) return value;
-    } catch (error: unknown) {
-      console.error(`[Atlas Books] The ${kind} ${each} could not be read`, error);
-    }
-  }
-  return null;
-}
-
-/** Where a file set aside from `path` goes: `<name>.unreadable.json`, numbered where that is taken. */
-async function asidePath(adapter: Pick<BookAdapter, 'exists'>, path: string): Promise<string> {
-  const base = path.replace(/\.json$/, '');
-  for (let count = 0; ; count++) {
-    const aside = `${base}.unreadable${count === 0 ? '' : `-${count}`}.json`;
-    if (!(await adapter.exists(aside))) return aside;
-  }
-}
-
-/**
- * Moves the file at `path` aside where it stands and `parse` refuses it, so nothing is written over what a newer version
- * or a sync cut off left there; says whether it did. A file that cannot be read at all throws, and is not written over either.
- */
-export async function setAsideUnreadable(adapter: Pick<BookAdapter, 'exists' | 'read' | 'rename'>, path: string, parse: (text: string) => unknown): Promise<boolean> {
-  if (!(await adapter.exists(path)) || parse(await adapter.read(path)) !== null) return false;
-  const aside = await asidePath(adapter, path);
-  await adapter.rename(path, aside);
-  console.error(`[Atlas Books] ${path} could not be read and was set aside as ${aside}`);
-  return true;
-}
-
-export async function removeWhole(adapter: BookAdapter, path: string): Promise<void> {
-  for (const each of [path, temporary(path)]) {
-    if (await adapter.exists(each)) await adapter.remove(each);
-  }
-}
-
-/** The books a folder holds a file of; `halfMoved`: one a crash left half moved counts. */
-async function hashesIn(adapter: BookAdapter, dir: string, extension: string, halfMoved: boolean): Promise<ReadonlySet<string>> {
-  if (!(await adapter.exists(dir))) return new Set();
-  const name = new RegExp(`([0-9a-f]{64})\\.${extension}${halfMoved ? '(?:\\.tmp)?' : ''}$`);
-  const { files } = await adapter.list(dir);
-  return new Set(files.flatMap((file) => name.exec(file)?.[1] ?? []));
-}
 
 /** What a folder of JSON files is: how each is read back, which book a value is of, and what it is called in a log. */
 export interface PartSpec<T> {
@@ -124,6 +26,7 @@ export interface PartSpec<T> {
 /** One folder of a book's JSON files: drafts, readings, reader records or PDF summaries. */
 export class BookFiles<T> {
   private readonly listeners = new Set<(value: T) => void>();
+  private readonly removedListeners = new Set<(sha256: string) => void>();
 
   constructor(
     private readonly disk: Disk,
@@ -165,7 +68,7 @@ export class BookFiles<T> {
   async write(value: T): Promise<void> {
     const sha256 = this.spec.hashOf(value);
     try {
-      await this.disk.queue.run(sha256, () => writeWhole(this.disk.adapter, this.dir, this.path(sha256), this.text(value)));
+      await this.disk.queue.run(sha256, () => writeWhole(this.disk.adapter, this.dir, this.path(sha256), this.text(value), this.disk.ensuredDirs));
     } catch (error: unknown) {
       this.spec.unwritten?.(sha256);
       throw error;
@@ -178,6 +81,12 @@ export class BookFiles<T> {
   onWritten(listener: (value: T) => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
+  }
+
+  /** Hears of every book removed from this folder. */
+  onRemoved(listener: (sha256: string) => void): () => void {
+    this.removedListeners.add(listener);
+    return () => this.removedListeners.delete(listener);
   }
 
   private tell(value: T): void {
@@ -194,7 +103,7 @@ export class BookFiles<T> {
       const value = await readWhole(this.disk.adapter, this.path(sha256), (text) => this.spec.parse(text, sha256), this.spec.kind);
       if (value === null) return null;
       const next = change(value);
-      if (next !== value) await writeWhole(this.disk.adapter, this.dir, this.path(sha256), this.text(next));
+      if (next !== value) await writeWhole(this.disk.adapter, this.dir, this.path(sha256), this.text(next), this.disk.ensuredDirs);
       return { next, written: next !== value };
     });
     if (changed?.written) {
@@ -219,22 +128,33 @@ export class BookFiles<T> {
 
   writeBeside(value: T): Promise<void> {
     const sha256 = this.spec.hashOf(value);
-    return this.disk.queue.run(sha256, () => writeWhole(this.disk.adapter, this.dir, this.besidePath(sha256), this.text(value)));
+    return this.disk.queue.run(sha256, () => writeWhole(this.disk.adapter, this.dir, this.besidePath(sha256), this.text(value), this.disk.ensuredDirs));
   }
 
   /** Removes the book's file, the one beside it where the folder keeps one, and those set aside. */
   remove(sha256: string): Promise<void> {
-    return this.disk.queue.run(sha256, async () => {
-      await removeWhole(this.disk.adapter, this.path(sha256));
-      if (this.spec.beside) await removeWhole(this.disk.adapter, this.besidePath(sha256));
-      if (!this.spec.setAside || !(await this.disk.adapter.exists(this.dir))) return;
-      const aside = new RegExp(`/${sha256}\\.unreadable(?:-\\d+)?\\.json$`);
-      for (const file of (await this.disk.adapter.list(this.dir)).files) if (aside.test(file)) await this.disk.adapter.remove(file);
-    });
+    return this.disk.queue.run(sha256, () => this.removeNow(sha256));
+  }
+
+  /** Unqueued removal for callers already inside `sha256`'s queue turn (such as `BookStore.forget`). */
+  async removeNow(sha256: string): Promise<void> {
+    await Promise.all([
+      removeWhole(this.disk.adapter, this.path(sha256)),
+      this.spec.beside ? removeWhole(this.disk.adapter, this.besidePath(sha256)) : Promise.resolve(),
+      this.removeAside(sha256),
+    ]);
+    for (const listener of this.removedListeners) listener(sha256);
+  }
+
+  private async removeAside(sha256: string): Promise<void> {
+    if (!this.spec.setAside || !(await this.disk.adapter.exists(this.dir))) return;
+    const aside = new RegExp(`/${sha256}\\.unreadable(?:-\\d+)?\\.json$`);
+    const matches = (await this.disk.adapter.list(this.dir)).files.filter((file) => aside.test(file));
+    if (matches.length > 0) await Promise.all(matches.map((file) => this.disk.adapter.remove(file)));
   }
 
   hashes(): Promise<ReadonlySet<string>> {
-    return hashesIn(this.disk.adapter, this.dir, 'json', true);
+    return hashesIn(this.disk.adapter, this.dir, 'json', true, this.disk.ensuredDirs);
   }
 
   /** When the book's file was last written; 0 where it has none. */
@@ -264,17 +184,21 @@ export class CoverFiles {
   write(sha256: string, data: ArrayBuffer, wanted: () => boolean = () => true): Promise<boolean> {
     return this.disk.queue.run(sha256, async () => {
       if (!wanted()) return false;
-      await writeWhole(this.disk.adapter, this.dir, this.path(sha256), data);
+      await writeWhole(this.disk.adapter, this.dir, this.path(sha256), data, this.disk.ensuredDirs);
       return true;
     });
   }
 
   remove(sha256: string): Promise<void> {
-    return this.disk.queue.run(sha256, () => removeWhole(this.disk.adapter, this.path(sha256)));
+    return this.disk.queue.run(sha256, () => this.removeNow(sha256));
+  }
+
+  removeNow(sha256: string): Promise<void> {
+    return removeWhole(this.disk.adapter, this.path(sha256));
   }
 
   /** The books with a cover; one left half moved is drawn again, as its address names the file it was moved to. */
   hashes(): Promise<ReadonlySet<string>> {
-    return hashesIn(this.disk.adapter, this.dir, 'png', false);
+    return hashesIn(this.disk.adapter, this.dir, 'png', false, this.disk.ensuredDirs);
   }
 }

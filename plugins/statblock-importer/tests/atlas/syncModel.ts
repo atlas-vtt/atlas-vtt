@@ -65,10 +65,19 @@ export class SyncModel {
     return this.books.get(sha256)?.life ?? 0;
   }
 
-  /** The user's add to a collection, asked for at `mark`, is done; one forgotten since was not added. */
+  /**
+   * The user's add to a collection, asked for at `mark`, is done; one forgotten since was not added. A move in Atlas
+   * that landed while the add awaited its disk write or sync may have landed after the add placed the book.
+   */
   addedSince(sha256: string, collectionId: string, atlasPlace: string | null, mark: { readonly life: number; readonly places: number }): void {
     if (this.lifeOf(sha256) !== mark.life) return;
-    this.added(sha256, collectionId, atlasPlace);
+    const known = this.books.get(sha256);
+    if (known?.held) {
+      const between = known.places.slice(mark.places);
+      known.places.push([...new Set([collectionId, ...between.flat()])]);
+    } else {
+      this.added(sha256, collectionId, atlasPlace);
+    }
   }
 
   /** Where the book's places stand now, for a move in Atlas that lands later (`movedSince`). */

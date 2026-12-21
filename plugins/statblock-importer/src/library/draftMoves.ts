@@ -46,12 +46,17 @@ export class DraftMoves {
 
   private async moveStored(action: DraftAction): Promise<void> {
     const drafts = await (this.drafts ??= this.readDrafts());
+    const affected: string[] = [];
     for (const [sha256, draft] of drafts) {
       if (this.sessions.forBook(sha256) || this.forgetting(sha256) || draftReducer(draft, action) === draft) continue;
+      affected.push(sha256);
+    }
+    if (affected.length === 0) return;
+    await Promise.all(affected.map(async (sha256) => {
       const next = await this.books.drafts.update(sha256, (current) => draftReducer(current, action));
       if (next) drafts.set(sha256, next);
       else drafts.delete(sha256);
-    }
+    }));
   }
 
   private async readDrafts(): Promise<Map<string, BookDraft>> {

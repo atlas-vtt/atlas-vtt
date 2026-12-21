@@ -19,9 +19,9 @@ export const WORKED_EVERY_MS = 5_000;
 export const REST_FIRST_MS = 1_000;
 export const REST_MOST_MS = 30_000;
 
-/** The books as Atlas's library holds them: a book without a collection stays where Atlas has it (the default collection for a new one). */
-export function booksForAtlas(books: readonly LibraryBook[], coverPath: (sha256: string) => string): AtlasBookUpsert[] {
-  return books.map((book) => ({
+/** One book as Atlas's library holds it. */
+export function bookForAtlas(book: LibraryBook, coverPath: (sha256: string) => string): AtlasBookUpsert {
+  return {
     id: book.sha256,
     name: book.title,
     collectionId: book.collectionId,
@@ -29,7 +29,12 @@ export function booksForAtlas(books: readonly LibraryBook[], coverPath: (sha256:
     pdfPath: book.pdf.kind === 'vault' ? book.pdf.path : null,
     workedAt: book.changedAt,
     aspect: book.aspect,
-  }));
+  };
+}
+
+/** The books as Atlas's library holds them: a book without a collection stays where Atlas has it (the default collection for a new one). */
+export function booksForAtlas(books: readonly LibraryBook[], coverPath: (sha256: string) => string): AtlasBookUpsert[] {
+  return books.map((book) => bookForAtlas(book, coverPath));
 }
 
 /** Who sets a book's collection now. */
@@ -101,11 +106,19 @@ export function agreements(library: LibrarySnapshot, listed: ReadonlyMap<string,
 
 /** What Atlas took of a book at its last hand-in: what it shows of it, when it was worked on, when it went in, the collection it named, and where Atlas listed it then. */
 export interface TakenBook {
-  readonly shown: string;
+  readonly name: string;
+  readonly coverPath: string | null;
+  readonly pdfPath: string | null;
+  readonly aspect: number | null;
   readonly workedAt: number;
   readonly at: number;
   readonly named: string | null;
   readonly listed: string | null;
+}
+
+/** Records what Atlas took of `book` on hand-in without serializing it. */
+export function takenOf(book: AtlasBookUpsert, at: number, listed: string | null): TakenBook {
+  return { name: book.name, coverPath: book.coverPath, pdfPath: book.pdfPath, aspect: book.aspect ?? null, workedAt: book.workedAt, at, named: book.collectionId, listed };
 }
 
 /** What the sync knows of the Atlas it hands books to. */
@@ -114,6 +127,10 @@ export interface AtlasKnown {
   readonly listed: ReadonlyMap<string, AtlasBookSummary> | null;
   /** Either side changed since the last list. */
   readonly stale: boolean;
+  /** A trailing list is needed once the ready mutations finish (e.g., to discover default collections or updated names). */
+  readonly needList: boolean;
+  /** Books handed in without a collection while absent from `listed`; skipped until the trailing list places them. */
+  readonly unlisted: ReadonlySet<string>;
   readonly taken: ReadonlyMap<string, TakenBook>;
   /** Calls Atlas refused, by `callKey`, each with when it may be asked again. */
   readonly resting: ReadonlyMap<string, number>;
@@ -143,9 +160,12 @@ export function shownOf(book: AtlasBookUpsert): string {
 }
 
 /** When the book's time goes in: `now` where what Atlas shows of it changed, the end of its wait, or `null` for never. */
-function fieldsDue(taken: TakenBook | undefined, book: AtlasBookUpsert, now: number): number | null {
-  if (!taken || taken.shown !== shownOf(book)) return now;
-  if (taken.workedAt === book.workedAt) return null;
+function fieldsDue(taken: TakenBook | undefined, book: LibraryBook, coverPath: (sha256: string) => string, now: number): number | null {
+  if (!taken) return now;
+  const cover = book.cover ? coverPath(book.sha256) : null;
+  const pdf = book.pdf.kind === 'vault' ? book.pdf.path : null;
+  if (taken.name !== book.title || taken.coverPath !== cover || taken.pdfPath !== pdf || taken.aspect !== book.aspect) return now;
+  if (taken.workedAt === book.changedAt) return null;
   return Math.max(now, taken.at + WORKED_EVERY_MS);
 }
 
@@ -175,26 +195,74 @@ export function nextStep(library: LibrarySnapshot, atlas: AtlasKnown, { known, c
   if (!listed || atlas.stale) return ready('list') ? { kind: 'list' } : wait();
   // Before its entries are read the library holds no book, and Atlas would lose every one.
   if (!library.loaded) return { kind: 'idle' };
-  for (const book of booksForAtlas(library.books, coverPath)) {
-    const place = listed.get(book.id)?.collectionId ?? null;
-    const verdict = collectionVerdict(book.collectionId, place, known.get(book.id), collections);
-    if (verdict.kind === 'take') return { kind: 'take', id: book.id, collectionId: verdict.collectionId };
-    const taken = atlas.taken.get(book.id);
+  for (const book of library.books) {
+    if (atlas.unlisted.has(book.sha256)) continue;
+    const place = listed.get(book.sha256)?.collectionId ?? null;
+    const verdict = collectionVerdict(book.collectionId, place, known.get(book.sha256), collections);
+    if (verdict.kind === 'take') return { kind: 'take', id: book.sha256, collectionId: verdict.collectionId };
+    const taken = atlas.taken.get(book.sha256);
     // While Atlas's collections are unread, a book Atlas holds is handed in naming none once for where Atlas has it: Atlas
     // reads its collections then and places it, or it stays there. Once they are read, Atlas places one it holds in a
     // collection it does not list at each hand-in.
     const placed = verdict.kind === 'handIn' && verdict.collectionId === null && place !== null && collections === null && taken?.named === null && taken.listed === place;
-    const due = verdict.kind === 'handIn' && !placed ? now : fieldsDue(taken, book, now);
-    if (due !== null && ready(`in:${book.id}`, due)) return { kind: 'handIn', book: { ...book, collectionId: verdict.kind === 'handIn' ? verdict.collectionId : null } };
+    const due = verdict.kind === 'handIn' && !placed ? now : fieldsDue(taken, book, coverPath, now);
+    if (due !== null && ready(`in:${book.sha256}`, due)) {
+      return { kind: 'handIn', book: { ...bookForAtlas(book, coverPath), collectionId: verdict.kind === 'handIn' ? verdict.collectionId : null } };
+    }
   }
   const held = new Set(library.books.map((book) => book.sha256));
   for (const book of listed.values()) {
     if (book.provider === PROVIDER_ID && !held.has(book.id) && ready(`out:${book.id}`)) return { kind: 'remove', id: book.id };
   }
+  if (atlas.needList) return ready('list') ? { kind: 'list' } : wait();
   return wait();
 }
 
 /** The wait before a call Atlas refused `refusals` times in a row is asked again. */
 export function restAfter(refusals: number): number {
   return Math.min(REST_MOST_MS, REST_FIRST_MS * 2 ** Math.max(0, refusals - 1));
+}
+
+/** Mutable sync link fields updated incrementally after an Atlas mutation (`handIn` or `remove`). */
+export interface MutableLinkState {
+  listed: Map<string, AtlasBookSummary> | null;
+  stale: boolean;
+  needList: boolean;
+  namesDirty: boolean;
+  readonly unlisted: Set<string>;
+  readonly taken: Map<string, TakenBook>;
+  readonly told: ReadonlySet<string>;
+  readonly relist: boolean;
+}
+
+/** Applies a successful `handIn` or `remove` to `link` without forcing an immediate `books.list()` between every book. */
+export function applyMutation(link: MutableLinkState, call: Exclude<AtlasCall, { readonly kind: 'list' }>, now: number): void {
+  const external = link.told.size > 0 || link.relist;
+  if (call.kind === 'remove') {
+    link.taken.delete(call.id);
+    link.unlisted.delete(call.id);
+    if (link.listed?.delete(call.id)) link.namesDirty = true;
+    if (external) link.stale = true;
+    else link.needList = true;
+    return;
+  }
+  const { book } = call;
+  const before = link.listed?.get(book.id);
+  link.taken.set(book.id, takenOf(book, now, before?.collectionId ?? null));
+  if (external) {
+    link.stale = true;
+    return;
+  }
+  link.needList = true;
+  if (before) {
+    const collectionId = book.collectionId ?? before.collectionId;
+    if (before.collectionId !== collectionId || before.provider !== PROVIDER_ID) {
+      link.listed?.set(book.id, { ...before, provider: PROVIDER_ID, collectionId });
+    }
+  } else if (book.collectionId !== null) {
+    link.listed?.set(book.id, { id: book.id, provider: PROVIDER_ID, name: book.name, collectionId: book.collectionId });
+    link.namesDirty = true;
+  } else {
+    link.unlisted.add(book.id);
+  }
 }
