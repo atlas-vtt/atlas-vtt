@@ -6,7 +6,7 @@ import type { BookStore } from '../store/bookStore';
 
 /** What `readBookBookmarks` needs to list every library book's bookmarks without opening any PDF. */
 export interface BookBookmarksSource {
-  readonly library: Pick<BookLibrary, 'getSnapshot'>;
+  readonly library: Pick<BookLibrary, 'getSnapshot' | 'load'>;
   readonly sessions: Pick<BookSessions, 'forBook'>;
   readonly files: Pick<BookStore, 'readers'>;
 }
@@ -25,6 +25,7 @@ function bookmarksOfRecord(bookId: string, record: Pick<ReaderRecord, 'bookmarks
  * otherwise from the persisted reader record without opening any PDF. Sorted by book then page.
  */
 export async function readBookBookmarks({ library, sessions, files }: BookBookmarksSource): Promise<readonly AtlasBookBookmark[]> {
+  if (!library.getSnapshot().loaded) await library.load();
   const books = [...library.getSnapshot().books].sort((a, b) => (a.sha256 < b.sha256 ? -1 : a.sha256 > b.sha256 ? 1 : 0));
   const perBook = await Promise.all(books.map(async ({ sha256 }) => {
     const live = sessions.forBook(sha256)?.reader.store.getState();

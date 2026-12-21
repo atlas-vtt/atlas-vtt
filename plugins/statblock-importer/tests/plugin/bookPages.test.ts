@@ -7,6 +7,7 @@ import type { BookSession } from '../../src/book/BookSession';
 import { BookPages } from '../../src/plugin/BookPages';
 import { BookRests } from '../../src/plugin/bookRests';
 import type { ReaderRecord } from '../../src/read/readerTypes';
+import type { ImageDraw } from '../../src/source/pdfTypes';
 import type { PageBitmap } from '../../src/worker/protocol';
 
 const SHA = 'a'.repeat(64);
@@ -151,23 +152,69 @@ describe('BookPages (BookProvider.showPage)', () => {
     expect(lastSignal!.aborted).toBe(true);
   });
 
-  it('calls failed for invalid subpath, out-of-range page, or missing book', async () => {
+  it('calls failed and releases BookRests hold for invalid subpath, out-of-range page, zero dimensions, or failed/missing book', async () => {
     const session = makeSession();
+    const zeroDoc = makeSession({ pageSize: () => ({ width: 0, height: 0 }) });
     const rests = new BookRests(vi.fn(), 1000);
-    const pages = new BookPages({ sessions: { forBook: () => null }, openBook: vi.fn(async (id) => (id === SHA ? session : null)) }, rests);
-    const { host } = makeHost(300);
+    const MISSING = 'b'.repeat(64);
+    const REJECT = 'c'.repeat(64);
+    const ZERO = 'd'.repeat(64);
+    const pages = new BookPages({
+      sessions: { forBook: (id) => (id === ZERO ? zeroDoc : null) },
+      openBook: vi.fn(async (id) => {
+        if (id === SHA) return session;
+        if (id === REJECT) throw new Error('open failed');
+        return null;
+      }),
+    }, rests);
 
     const badSubpath = { sized: vi.fn(), drawn: vi.fn(), failed: vi.fn() };
-    pages.show(SHA, 'not-a-page', host, badSubpath);
+    pages.show(SHA, 'not-a-page', makeHost(300).host, badSubpath);
     expect(badSubpath.failed).toHaveBeenCalledTimes(1);
+    expect(rests.shows(SHA)).toBe(false);
 
     const outOfRange = { sized: vi.fn(), drawn: vi.fn(), failed: vi.fn() };
-    pages.show(SHA, 'page=99', host, outOfRange);
+    pages.show(SHA, 'page=99', makeHost(300).host, outOfRange);
     await vi.waitFor(() => expect(outOfRange.failed).toHaveBeenCalledTimes(1));
+    expect(rests.shows(SHA)).toBe(false);
+
+    const zeroSized = { sized: vi.fn(), drawn: vi.fn(), failed: vi.fn() };
+    pages.show(ZERO, 'page=1', makeHost(300).host, zeroSized);
+    expect(zeroSized.failed).toHaveBeenCalledTimes(1);
+    expect(rests.shows(ZERO)).toBe(false);
 
     const missingBook = { sized: vi.fn(), drawn: vi.fn(), failed: vi.fn() };
-    pages.show('b'.repeat(64), 'page=1', host, missingBook);
+    pages.show(MISSING, 'page=1', makeHost(300).host, missingBook);
     await vi.waitFor(() => expect(missingBook.failed).toHaveBeenCalledTimes(1));
+    expect(rests.shows(MISSING)).toBe(false);
+
+    const rejectedBook = { sized: vi.fn(), drawn: vi.fn(), failed: vi.fn() };
+    pages.show(REJECT, 'page=1', makeHost(300).host, rejectedBook);
+    await vi.waitFor(() => expect(rejectedBook.failed).toHaveBeenCalledTimes(1));
+    expect(rests.shows(REJECT)).toBe(false);
+  });
+
+  it('repaints dark-mode preview once warmPageArtRects resolves for an uncached page', async () => {
+    let resolveDraws: (draws: readonly ImageDraw[]) => void = () => undefined;
+    const imageDraws = vi.fn(() => new Promise<readonly ImageDraw[]>((resolve) => {
+      resolveDraws = resolve;
+    }));
+    const cached = makeBitmap(300, 400);
+    const session = makeSession({ cachedPageImage: vi.fn(() => cached), imageDraws }, 'dark');
+    const rests = new BookRests(vi.fn(), 1000);
+    const pages = new BookPages({ sessions: { forBook: () => session }, openBook: vi.fn(async () => session) }, rests);
+
+    const { host } = makeHost(300);
+    const shown = { sized: vi.fn(), drawn: vi.fn(), failed: vi.fn() };
+    const remove = pages.show(SHA, 'page=2', host, shown);
+
+    expect(shown.drawn).toHaveBeenCalledTimes(1);
+    expect(imageDraws).toHaveBeenCalledWith(1);
+    const paintsBefore = putImageData.mock.calls.length;
+
+    resolveDraws([{ bbox: [50, 50, 250, 250], visible: [50, 50, 250, 250], kind: 'image' }]);
+    await vi.waitFor(() => expect(putImageData.mock.calls.length).toBeGreaterThan(paintsBefore));
+    remove();
   });
 
   it('forwards showPage through bookProvider only when pages is passed', () => {

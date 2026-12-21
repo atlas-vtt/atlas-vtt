@@ -238,6 +238,29 @@ describe('a book\'s entry', () => {
     await store.seen({ ...pdf, fileName: 'Dwellers.pdf', vaultPath: 'Shelf/Dwellers.pdf' });
     expect(store.entry(A)?.pdf).toMatchObject({ fileName: 'Dwellers.pdf', vaultPath: 'Shelf/Dwellers.pdf' });
   });
+
+  it('keeps dirty and retries on flush when writing books.json fails', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const disk = memoryAdapter();
+      const store = new BookStore(disk, DIR);
+      await store.readers.write(newReaderRecord(bookPdf(A, 'Deep Dwellers.pdf', 8)));
+      const realWrite = disk.write.bind(disk);
+      disk.write = (path, data) => (path.startsWith(`${DIR}/books.json`) ? Promise.reject(new Error('disk busy')) : realWrite(path, data));
+
+      await store.place(A, 'Bestiaries');
+      expect(store.hasPending).toBe(true);
+
+      disk.write = realWrite;
+      await store.flush();
+      expect(store.hasPending).toBe(false);
+      const reloaded = new BookStore(disk, DIR);
+      await reloaded.load();
+      expect(reloaded.entry(A)?.collectionId).toBe('Bestiaries');
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
 });
 
 const RECOGNITION: OcrText = {

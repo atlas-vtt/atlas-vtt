@@ -172,4 +172,69 @@ describe('TokenLayer drag smoothness and TokenSide render isolation', () => {
     expect(page2Renders).toBeGreaterThanOrEqual(page2Before + 10);
     expect(host.textContent).toContain('Ogre 9');
   });
+
+  it('cancels drag on early pointerup before dragStart commits and refreshes dragBounds after scroll', () => {
+    let currentBox = { ...PAGE_BOX };
+    const getRect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => currentBox);
+    Object.defineProperty(HTMLElement.prototype, 'setPointerCapture', { configurable: true, value: () => undefined });
+    const draft = draftOf(bookPdf('scroll-sha', 'Bestiary.pdf', 4), [], { templateId: null, createMode: 'new', folder: 'Bestiary' });
+    const { session } = sessionStandIn({
+      document: { info: { pageCount: 4 }, pageSize: () => ({ width: 600, height: 800 }), cachedPageImage: () => null, pageImage: () => new Promise(() => undefined) },
+      atlas: { subscribe: () => () => undefined, getSnapshot: () => null },
+    }, { state: { draft } });
+
+    const actions: ViewerAction[] = [];
+    const committed: { page: number; rect: readonly number[] }[] = [];
+    const art = new ArtSources({ vaultSrc: () => null, cropPicture: () => new Promise(() => undefined) });
+    const words = new WordCache(async () => []);
+    const keys = new ScanKeys();
+
+    function Harness(): React.JSX.Element {
+      const [viewer, rawDispatch] = React.useReducer(viewerReducer, undefined, () => viewerReducer(initialViewer(0), { type: 'mode', mode: 'tokens' }));
+      const dispatch = React.useCallback((action: ViewerAction) => {
+        actions.push(action);
+        rawDispatch(action);
+      }, []);
+      const drawn = React.useCallback((crop: { page: number; rect: readonly number[] }) => {
+        committed.push(crop);
+        rawDispatch({ type: 'dragEnd' });
+      }, []);
+      const value = React.useMemo(() => ({ viewer, dispatch, drawn, art, keys, words }), [viewer, dispatch, drawn]);
+      return React.createElement(PanelProvider, {
+        value: panelOf(session),
+        children: React.createElement(BookViewProvider, { value, children: React.createElement(TokenLayer, { page: 0 }) }),
+      });
+    }
+
+    const host = document.createElement('div');
+    document.body.append(host);
+    root = createRoot(host);
+    act(() => root?.render(React.createElement(Harness)));
+
+    const layer = host.querySelector('.asi-token-layer')!;
+    // Early pointerup in the same synchronous turn as pointerdown (before dragStart commits) still cancels cleanly.
+    act(() => {
+      layer.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0, clientX: 20, clientY: 20 }));
+      layer.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0, clientX: 22, clientY: 22 }));
+    });
+    expect(actions.map((action) => action.type)).toEqual(['dragStart', 'cancel']);
+    expect(host.querySelector('.asi-book-crop')).toBeNull();
+
+    // Mid-drag scroll invalidates cached dragBounds so coordinates stay accurate.
+    getRect.mockClear();
+    act(() => {
+      layer.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0, clientX: 20, clientY: 20 }));
+    });
+    expect(getRect).toHaveBeenCalledTimes(1);
+
+    currentBox = { ...PAGE_BOX, top: -100, bottom: 300, y: -100 };
+    act(() => {
+      window.dispatchEvent(new Event('scroll'));
+      layer.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, button: 0, clientX: 120, clientY: 20 }));
+      layer.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0, clientX: 120, clientY: 20 }));
+    });
+    expect(getRect).toHaveBeenCalledTimes(2);
+    expect(committed).toEqual([{ page: 0, rect: [40, 40, 240, 240] }]);
+    Reflect.deleteProperty(HTMLElement.prototype, 'setPointerCapture');
+  });
 });

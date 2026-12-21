@@ -115,13 +115,14 @@ export class TokenPictures<P extends HeldPicture = ImageBitmap> {
     if (!entry) {
       entry = { picture: null, key: null, crop: null, side: 0, failedKey: null, making: null };
       this.entries.set(id, entry);
-    } else if (entry.crop === crop && entry.side === targetSide && (entry.key !== null || entry.making !== null || (!fromWant && entry.failedKey !== null))) {
+    } else if (entry.crop === crop && entry.side === targetSide && (entry.making !== null || (entry.failedKey === null ? entry.key !== null : !fromWant))) {
       return;
     }
     const key = keyOf(crop, targetSide);
     if (entry.key === key || entry.making?.key === key || (!fromWant && entry.failedKey === key)) {
       entry.crop = crop;
       entry.side = targetSide;
+      if (entry.key === key) entry.failedKey = null;
       return;
     }
     entry.making?.controller.abort();

@@ -65,4 +65,16 @@ describe('readBookBookmarks', () => {
     expect(readPdf).not.toHaveBeenCalled();
     expect(coverOf).not.toHaveBeenCalled();
   });
+
+  it('awaits library.load() when called before BookLibrary has finished loading', async () => {
+    const files = storeOn();
+    await files.readers.write(recordOf(SHA_B, 'Bestiary.pdf', [4], { 4: 'Bridge' }));
+    const vault = pdfVault({});
+    const library = new BookLibrary({ books: files, covers: new Covers(files.covers), sessions: noJobs(), vault: () => vault, coverOf: vi.fn(async (_sha, data) => data) });
+    expect(library.getSnapshot().loaded).toBe(false);
+
+    const result = await readBookBookmarks({ library, sessions: noJobs(), files });
+    expect(library.getSnapshot().loaded).toBe(true);
+    expect(result).toEqual([{ bookId: SHA_B, page: 5, name: 'Bridge' }]);
+  });
 });

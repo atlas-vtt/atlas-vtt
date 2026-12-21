@@ -158,6 +158,65 @@ describe('a book\'s PDF document', () => {
     await Promise.all([text0, vis0, pre1, text1, vis1]);
     doc.close();
   });
+
+  it('promotes a preload to render lane even when promoted before the worker finishes reopening', async () => {
+    const received: RequestMessage[] = [];
+    const listeners: ((event: MessageEvent<ResponseMessage>) => void)[] = [];
+    const worker: WorkerLike = {
+      postMessage: (msg) => void received.push(msg),
+      addEventListener: (type, fn) => { if (type === 'message') listeners.push(fn as (event: MessageEvent<ResponseMessage>) => void); },
+      terminate: () => undefined,
+    };
+    const reply = (id: number, result: Extract<ResponseMessage, { ok: true }>['result']): void => {
+      for (const fn of listeners) fn(new MessageEvent('message', { data: { id, ok: true, result } }));
+    };
+    const workers: PdfWorkers = {
+      create: () => new PdfWorkerClient(() => worker),
+      release: (client) => client.dispose(),
+    };
+    let reopenGate: ((buf: ArrayBuffer) => void) | null = null;
+    let opens = 0;
+    const opening = openPdfDocument({
+      workers,
+      file: () => (++opens === 1 ? Promise.resolve(new ArrayBuffer(4)) : new Promise<ArrayBuffer>((resolve) => { reopenGate = resolve; })),
+      unchanged: () => true,
+      missingFile: TEXTS.missingFile,
+    });
+    await vi.waitFor(() => expect(received).toHaveLength(1));
+    reply(received[0]!.id, { kind: 'opened', info: scanInfo(6) });
+    const res = await opening;
+    if (res?.kind !== 'opened') throw new Error('The PDF did not open.');
+    const doc = res.document;
+
+    // Rest the document so the next request must reopen the worker asynchronously.
+    doc.rest();
+    received.length = 0;
+
+    // Start page 0 visible (marking visiblePages = {0}) and page 1 as a preload while reopen is still pending.
+    const text0 = doc.readerPage(0);
+    const pre1 = doc.pageImage(1, null, 1, signal());
+    await vi.waitFor(() => expect(reopenGate).not.toBeNull());
+
+    // User jumps to page 1 before the worker finishes reopening -> promotes page 1 while still awaiting held.opened().
+    const text1 = doc.readerPage(1);
+    const vis1 = doc.pageImage(1, null, 1, signal());
+
+    reopenGate!(new ArrayBuffer(4));
+    await vi.waitFor(() => expect(received).toHaveLength(1));
+    expect(received[0]?.request.method).toBe('open');
+    reply(received[0]!.id, { kind: 'opened', info: scanInfo(6) });
+
+    // Promoted page 1 render must run in the render lane ahead of reader-page text tasks.
+    await vi.waitFor(() => expect(received).toHaveLength(2));
+    expect(received[1]?.request).toMatchObject({ method: 'render', page: 1 });
+    reply(received[1]!.id, { width: 10, height: 10, bitmap: null, rgba: new Uint8ClampedArray(400) });
+    await vi.waitFor(() => expect(received).toHaveLength(3));
+    reply(received[2]!.id, { lines: [], links: [], toPage: null });
+    await vi.waitFor(() => expect(received).toHaveLength(4));
+    reply(received[3]!.id, { lines: [], links: [], toPage: null });
+    await Promise.all([text0, pre1, text1, vis1]);
+    doc.close();
+  });
 });
 
 describe('a cover of a PDF no book holds open', () => {

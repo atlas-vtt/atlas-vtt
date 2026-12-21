@@ -109,6 +109,7 @@ export class StashedBooks implements BookStashLink {
     const shownNumber = number > 1 ? number : null;
     const labelOf = (): string => viewTitle(importer, key, shownNumber);
     let stopFollow = (): void => undefined;
+    let dismissed = false;
     const spec: StashCardSpec = {
       label: labelOf(),
       cover: coverOf(importer.covers, sha256),
@@ -122,6 +123,7 @@ export class StashedBooks implements BookStashLink {
         this.persist(removeStashedBook(this.keys, key));
       },
       onDismiss: () => {
+        dismissed = true;
         this.dropCard(key, false);
       },
       onReady: (setMeta) => {
@@ -131,7 +133,7 @@ export class StashedBooks implements BookStashLink {
       },
     };
     const remove = overlay.stashCard(spec);
-    this.cards.set(key, { remove, stopFollow: () => stopFollow() });
+    if (!dismissed) this.cards.set(key, { remove, stopFollow: () => stopFollow() });
   }
 
   private dropCard(key: string, removeFromLayer: boolean): void {

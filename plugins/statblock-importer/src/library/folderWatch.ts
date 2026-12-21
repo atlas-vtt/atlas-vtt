@@ -100,12 +100,12 @@ export class FolderWatch {
       return;
     }
     // A watched folder moved is the same folder: followed before the settings tell of it, so it is not looked into anew.
-    const watched = this.inWatched(change.from) || this.folders.some((folder) => isWithin(folder, change.from));
+    const wasWatched = this.inWatched(change.from);
     this.folders = this.folders.map((folder) => movedPath(folder, change.from, change.to));
     this.deps.watch.followMove(change.from, change.to);
     if (!change.folder) this.settle(change.to);
     // A folder moved into a watched one from outside brings its PDFs; those of a watched folder moved are its books' still.
-    else if (!watched && this.inWatched(change.to)) for (const stamp of this.deps.vault.pdfsIn(change.to)) this.enqueueSettle(stamp);
+    else if (!wasWatched && this.inWatched(change.to)) for (const stamp of this.deps.vault.pdfsIn(change.to)) this.enqueueSettle(stamp);
   }
 
   /**

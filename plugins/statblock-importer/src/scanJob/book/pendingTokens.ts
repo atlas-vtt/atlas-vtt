@@ -27,8 +27,9 @@ export function withPendingBatch(draft: BookDraft, collectionId: string, known: 
 export function withoutPending(draft: BookDraft, all = false): BookDraft {
   const { pending, ...rest } = draft;
   if (!pending) return draft;
+  if (all) return rest;
   const recorded = new Set(draft.library.map((token) => fileKey(token.of)));
-  const tokens = all ? [] : pending.tokens.filter((token) => !recorded.has(fileKey(token.of)));
+  const tokens = pending.tokens.filter((token) => !recorded.has(fileKey(token.of)));
   if (tokens.length === pending.tokens.length) return draft;
   return tokens.length > 0 ? { ...rest, pending: { ...pending, tokens } } : rest;
 }

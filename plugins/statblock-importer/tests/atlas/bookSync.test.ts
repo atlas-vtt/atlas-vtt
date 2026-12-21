@@ -183,6 +183,32 @@ describe('a book Atlas\'s library and the importer place in different collection
     await running.idle();
     expect(stand.books.held.get(A)?.collectionId).toBe('c3');
   });
+
+  it('keeps user choice until trailing books.list() confirms placement rather than clearing it on optimistic mutation', async () => {
+    const atlas = atlasBooks();
+    atlas.held.set(A, { id: A, name: 'Deep Dwellers', collectionId: 'c1', coverPath: null, pdfPath: 'Books/a.pdf', workedAt: 1, provider: PROVIDER_ID });
+    const library = libraryOf([book(A, { collectionId: 'c1' }), book(B, { collectionId: 'c1' })]);
+    const origUpsert = atlas.upsert;
+    let firstOverride = true;
+    atlas.upsert = async (entry) => {
+      // Simulate Atlas refusing/ignoring the first collection change for A and leaving it in c1 until confirmed.
+      if (entry.id === A && entry.collectionId === 'c3' && firstOverride) {
+        firstOverride = false;
+        atlas.upserts.push(entry);
+        return;
+      }
+      await origUpsert(entry);
+    };
+    const { running } = syncWithProvider(library, atlasSource(withBooks(atlas)));
+    await running.idle();
+
+    // User moves A to c3 in the importer while B also changes so another step runs before the trailing books.list().
+    library.set([book(A, { collectionId: 'c3' }), book(B, { collectionId: 'c1', cover: true })]);
+    await running.idle();
+
+    expect(library.collectionOf(A)).toBe('c3');
+    expect(atlas.held.get(A)?.collectionId).toBe('c3');
+  });
 });
 
 describe('the names Atlas gives the importer\'s books', () => {

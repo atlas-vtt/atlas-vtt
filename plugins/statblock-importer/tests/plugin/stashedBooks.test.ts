@@ -208,4 +208,40 @@ describe('StashedBooks persistence and lazy restore', () => {
     expect(readStashedBooks(h.storage)).toEqual([]);
     stop();
   });
+
+  it('retries mounting on the next restore when stashCard fails synchronously or asynchronously via onDismiss', async () => {
+    const h = makeHarness(['book-a']);
+    let attempt = 0;
+    const origStashCard = h.overlay.stashCard;
+    h.overlay = {
+      ...h.overlay,
+      stashCard: (spec) => {
+        attempt++;
+        if (attempt === 1) {
+          spec.onDismiss?.();
+          return () => undefined;
+        }
+        if (attempt === 2) {
+          void Promise.resolve().then(() => spec.onDismiss?.());
+          return () => undefined;
+        }
+        return origStashCard(spec);
+      },
+    };
+    const stashed = new StashedBooks({ app: h.app, atlas: h.atlas, importer: h.importer, overlay: h.overlay });
+    const stop = stashed.start();
+    expect(attempt).toBe(1);
+    expect(h.mounted).toHaveLength(0);
+
+    h.setActiveType('atlas-vtt');
+    expect(attempt).toBe(2);
+    await Promise.resolve();
+    expect(h.mounted).toHaveLength(0);
+
+    h.setActiveType('atlas-vtt');
+    expect(attempt).toBe(3);
+    expect(h.mounted).toHaveLength(1);
+    expect(readStashedBooks(h.storage)).toEqual(['book-a']);
+    stop();
+  });
 });

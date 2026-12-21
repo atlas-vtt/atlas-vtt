@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Crop, DraftToken } from '../../src/scanJob/book/bookDraft';
 import { FIRST_SIDE, TokenPictures } from '../../src/tokens/TokenPictures';
 
@@ -7,6 +7,7 @@ interface Drawn {
   readonly side: number;
   readonly signal: AbortSignal;
   readonly finish: () => void;
+  readonly fail: (error: Error) => void;
   readonly picture: { readonly width: number; readonly height: number; closed: boolean; close: () => void };
 }
 
@@ -14,9 +15,9 @@ interface Drawn {
 function rig(): { pictures: TokenPictures<Drawn['picture']>; drawn: Drawn[]; told: () => number } {
   const drawn: Drawn[] = [];
   let tells = 0;
-  const pictures = new TokenPictures<Drawn['picture']>((crop, side, signal) => new Promise((resolve) => {
+  const pictures = new TokenPictures<Drawn['picture']>((crop, side, signal) => new Promise((resolve, reject) => {
     const picture = { width: side, height: side, closed: false, close: () => { picture.closed = true; } };
-    drawn.push({ crop, side, signal, picture, finish: () => resolve(picture) });
+    drawn.push({ crop, side, signal, picture, finish: () => resolve(picture), fail: (error) => reject(error) });
   }));
   pictures.subscribe(() => {
     tells++;
@@ -106,5 +107,38 @@ describe('a token\'s picture in the list', () => {
     pictures.dispose();
     pictures.want(token('hag', 3), 90);
     expect([pictures.picture('wight'), drawn[0]?.picture.closed, drawn.length]).toEqual([null, true, 1]);
+  });
+
+  it('retries via want() after a crop update fails while an earlier picture is still held', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const { pictures, drawn } = rig();
+      const wight = token('wight', 2, 10);
+      pictures.follow([wight]);
+      pictures.want(wight, 90);
+      drawn[0]?.finish();
+      await settled();
+      const first = drawn[0]?.picture;
+
+      const moved = token('wight', 2, 24);
+      pictures.follow([moved]);
+      expect(drawn).toHaveLength(2);
+      drawn[1]?.fail(new Error('transient render failure'));
+      await settled();
+      expect(pictures.picture('wight')).toBe(first);
+
+      // Unrelated follow() updates do not loop-retry the failed crop, while explicit want() retries it.
+      pictures.follow([moved, token('hag', 3)]);
+      expect(drawn.filter((item) => item.crop === moved.crop)).toHaveLength(1);
+
+      pictures.want(moved, 90);
+      expect(drawn.filter((item) => item.crop === moved.crop)).toHaveLength(2);
+      drawn.at(-1)?.finish();
+      await settled();
+      expect(pictures.picture('wight')).toBe(drawn.at(-1)?.picture);
+      expect(first?.closed).toBe(true);
+    } finally {
+      errorSpy.mockRestore();
+    }
   });
 });

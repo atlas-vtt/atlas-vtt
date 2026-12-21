@@ -233,4 +233,81 @@ describe('ThumbWorkerPool', () => {
     expect((await Promise.all([r1, r2, r3])).map((b) => b.width)).toEqual([101, 102, 103]);
     release();
   });
+
+  it('does not fall back to primary when a helper is disposed by intentional release() or invalidate()', async () => {
+    const { workers, helpers } = createWorkers();
+    const primaryRendered: number[] = [];
+    const pool = new ThumbWorkerPool({
+      file: () => Promise.resolve(new Blob(['pdf'])),
+      known: () => INFO,
+      workers,
+      layers: () => ({}),
+      helperCount: 1,
+      renderPrimary: (page) => {
+        primaryRendered.push(page);
+        return Promise.resolve(bitmap(page));
+      },
+    });
+    const release = pool.retain();
+    await flushMicrotasks();
+    const pending = pool.render(5, 0.5, new AbortController().signal);
+    pool.release();
+    helpers[0]?.pending[0]?.fail(new WorkerTaskError('disposed', 'Disposed.'));
+    await expect(pending).rejects.toMatchObject({ kind: 'disposed' });
+    expect(primaryRendered).toEqual([]);
+    release();
+  });
+
+  it('drops a helper on no-document and falls back to primary worker', async () => {
+    const { workers, helpers } = createWorkers();
+    const primaryRendered: number[] = [];
+    const pool = new ThumbWorkerPool({
+      file: () => Promise.resolve(new Blob(['pdf'])),
+      known: () => INFO,
+      workers,
+      layers: () => ({}),
+      helperCount: 1,
+      renderPrimary: (page) => {
+        primaryRendered.push(page);
+        return Promise.resolve(bitmap(page));
+      },
+    });
+    const release = pool.retain();
+    await flushMicrotasks();
+    const pending = pool.render(7, 0.5, new AbortController().signal);
+    helpers[0]?.pending[0]?.fail(new WorkerTaskError('no-document', 'No PDF is open.'));
+    const result = await pending;
+    expect(result.width).toBe(107);
+    expect(helpers[0]?.released).toBe(true);
+    expect(primaryRendered).toEqual([7]);
+    release();
+  });
+
+  it('reopens fresh helpers when invalidate() happens during cold-start helper opening while still retained', async () => {
+    const finishers: (() => void)[] = [];
+    const { workers, helpers } = createWorkers(() => new Promise<void>((resolve) => { finishers.push(resolve); }));
+    const pool = new ThumbWorkerPool({
+      file: () => Promise.resolve(new Blob(['pdf'])),
+      known: () => INFO,
+      workers,
+      layers: () => ({}),
+      helperCount: 1,
+      renderPrimary: (page) => Promise.resolve(bitmap(page)),
+    });
+    const release = pool.retain();
+    await flushMicrotasks();
+    expect(helpers).toHaveLength(1);
+
+    pool.invalidate();
+    finishers.shift()?.();
+    await flushMicrotasks();
+    expect(helpers[0]?.released).toBe(true);
+    expect(helpers).toHaveLength(2);
+
+    finishers.shift()?.();
+    await flushMicrotasks();
+    expect(helpers[1]?.released).toBe(false);
+    release();
+    expect(helpers[1]?.released).toBe(true);
+  });
 });

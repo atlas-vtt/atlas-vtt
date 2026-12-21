@@ -113,6 +113,31 @@ describe('a watched folder', () => {
     expect(added(add)).toEqual(['Books/A.pdf', 'Books/Set/B.pdf', 'Books/Set/C.pdf']);
   });
 
+  it('discovers unwatched sibling PDFs when moving an unwatched folder that contains a watched subfolder into another watched folder', async () => {
+    const vault = watchVaultStandIn(['Staging/Sibling.pdf', 'Staging/Watched/Known.pdf']);
+    const settings = await settingsWith({
+      watch: {
+        folders: [
+          { path: 'Books', collectionId: 'c1' },
+          { path: 'Staging/Watched', collectionId: 'c2' },
+        ],
+        passedOver: [],
+      },
+    });
+    const { add, follow } = watching(vault, settings, ['Staging/Watched/Known.pdf']);
+    await settled();
+    expect(added(add)).toEqual([]);
+
+    vault.move('Staging', 'Books/Staging', true);
+    follow('Staging/Watched/Known.pdf', 'Books/Staging/Watched/Known.pdf');
+    await settled();
+    expect(added(add)).toEqual(['Books/Staging/Sibling.pdf']);
+    expect(settings.getSnapshot().watch.folders).toEqual([
+      { path: 'Books', collectionId: 'c1' },
+      { path: 'Books/Staging/Watched', collectionId: 'c2' },
+    ]);
+  });
+
   it('adds a PDF once, however often it is told of', async () => {
     const vault = watchVaultStandIn();
     const { add } = watching(vault, await settingsWith({ watch: WATCHED }));

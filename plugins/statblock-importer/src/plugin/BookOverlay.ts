@@ -105,12 +105,13 @@ export class BookOverlay {
 
   /** Shows the view `key` of a book, as `show` shows the book. */
   async showView(key: string, place: BookPlace | null = null, from: Rect | null = null): Promise<void> {
-    this.stash?.shown(key);
     if (this.windows?.has(key)) {
+      this.stash?.shown(key);
       this.showInWindow(key, place);
       return;
     }
     if (!this.layers.available()) return;
+    this.stash?.shown(key);
     const asking = this.bookOf(key);
     if (place) asking.asked = place;
     const showing = {};

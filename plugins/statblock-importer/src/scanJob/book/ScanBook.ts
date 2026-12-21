@@ -186,6 +186,7 @@ export class ScanBook {
 
   private async write(started: BookDraft, templates: Pick<BookSaveInput, 'book' | 'kinds'>, signal: AbortSignal, answered: { readonly leaveOut: Matches } | null): Promise<void> {
     const tokens = this.deps.atlas()?.tokens ?? null;
+    let enteredSave = false;
     try {
       if (!this.deps.tokensOnly) await this.adopt();
       const adopted = this.scoped(this.state.draft ?? started);
@@ -201,6 +202,7 @@ export class ScanBook {
       const listed = tokens && draft.library.length > 0 && draft.collectionId !== null
         ? await listLibraryNow(tokens, draft.collectionId, new Set(draft.library.map((token) => token.tokenId)))
         : null;
+      enteredSave = true;
       const result = await saveBook({
         vault: journal.vault(vault), draft, ...templates,
         picture: this.deps.picture, vaultPicture: this.deps.vaultPicture, withPictureHelpers: this.deps.withPictureHelpers,
@@ -214,11 +216,12 @@ export class ScanBook {
       });
       if (signal.aborted) {
         this.deps.store.setState({ saving: { kind: 'idle' }, ...this.unfinished() });
+        await this.kept({ type: 'clearPending' });
         return;
       }
       if (result.failed.length > 0) {
         this.deps.store.setState({ saving: { kind: 'partial', failed: result.failed }, ...this.unfinished() });
-        await this.deps.autosave.flush();
+        await this.kept({ type: 'clearPending' });
         return;
       }
       this.journal = null;
@@ -228,7 +231,7 @@ export class ScanBook {
       this.deps.store.setState((state) => ({ saving: { kind: 'idle' }, undone: null, step: 'saved', lastImport, summary: state.draft ? saveSummary(journal.before, state.draft, tokens, result, journal.madeIn) : null }));
     } catch (error: unknown) {
       this.deps.store.setState({ saving: { kind: 'failed', message: messageOf(error) }, ...this.unfinished() });
-      await this.deps.autosave.flush();
+      await (enteredSave ? this.kept({ type: 'clearPending' }) : this.deps.autosave.flush());
     }
   }
 

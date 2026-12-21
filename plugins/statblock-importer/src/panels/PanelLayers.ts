@@ -3,7 +3,7 @@ import type { Atlas } from '../atlas/atlas';
 import type { OverlayHost } from '../atlas/atlasViews';
 import type { StashCardSpec } from './externalStash';
 import { CoverPictures } from './flight/coverPictures';
-import type { PanelHandle, PanelOptions } from './LayerPanel';
+import { quietly, type PanelHandle, type PanelOptions } from './LayerPanel';
 import { inActiveTab } from './overlayEscape';
 import type { Rect } from './panelGeometry';
 import { PanelLayer } from './PanelLayer';
@@ -81,16 +81,24 @@ export class PanelLayers {
    */
   stashCard(card: StashCardSpec): () => void {
     const atlas = this.atlas();
-    if (this.released || !atlas?.views) return () => undefined;
+    if (this.released || !atlas?.views) {
+      if (card.onDismiss) quietly(card.onDismiss, 'stashCard.onDismiss');
+      return () => undefined;
+    }
     const active = [...this.layers].find((each) => each.host.el.isConnected && inActiveTab(each.host.el));
     if (active) return active.stashCard(card);
     let cancelled = false;
     let removeEntry: (() => void) | null = null;
     void atlas.views.overlayHost().then((host) => {
-      if (cancelled || this.released || !host?.el.isConnected || !this.atlas()?.views) return;
+      if (cancelled) return;
+      if (this.released || !host?.el.isConnected || !this.atlas()?.views) {
+        if (card.onDismiss) quietly(card.onDismiss, 'stashCard.onDismiss');
+        return;
+      }
       removeEntry = this.layerFor(host).stashCard(card);
     }, (error: unknown) => {
       console.error('[Atlas Books] Atlas could not show its view:', error);
+      if (!cancelled && card.onDismiss) quietly(card.onDismiss, 'stashCard.onDismiss');
     });
     return () => {
       if (cancelled) return;

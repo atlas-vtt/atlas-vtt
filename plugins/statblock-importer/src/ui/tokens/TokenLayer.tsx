@@ -39,6 +39,7 @@ export const TokenLayer = React.memo(function TokenLayer({ page }: { page: numbe
   }, [page]);
   const pageTokens = useExtractionState(selectPageTokens);
   const layer = useRef<HTMLDivElement>(null);
+  const dragging = useRef(false);
   const dragBounds = useRef<DOMRect | null>(null);
   const [localTo, setLocalTo] = useState<PagePoint | null>(null);
   const size = useMemo(() => job.document.pageSize(page), [job.document, page]);
@@ -46,17 +47,43 @@ export const TokenLayer = React.memo(function TokenLayer({ page }: { page: numbe
   const drag = tool.kind === 'crop' && tool.drag?.page === page ? tool.drag : null;
   useEffect(() => {
     if (!drag) {
+      dragging.current = false;
       dragBounds.current = null;
       setLocalTo(null);
+      return undefined;
     }
+    const win = layer.current?.ownerDocument.defaultView;
+    if (!win) return undefined;
+    const invalidate = (): void => { dragBounds.current = null; };
+    win.addEventListener('scroll', invalidate, true);
+    win.addEventListener('wheel', invalidate, { passive: true, capture: true });
+    win.addEventListener('resize', invalidate);
+    return () => {
+      win.removeEventListener('scroll', invalidate, true);
+      win.removeEventListener('wheel', invalidate, true);
+      win.removeEventListener('resize', invalidate);
+    };
   }, [drag]);
-  const pointAt = (event: React.PointerEvent, cachedBounds: DOMRect | null = null): PagePoint => {
-    const bounds = cachedBounds ?? layer.current?.getBoundingClientRect();
+  const pointAt = (event: React.PointerEvent, cacheBounds = false): PagePoint => {
+    let bounds = dragBounds.current;
+    if (!bounds) {
+      bounds = layer.current?.getBoundingClientRect() ?? null;
+      if (cacheBounds) dragBounds.current = bounds;
+    }
     return bounds ? pointIn({ x: event.clientX, y: event.clientY }, bounds, size) : { x: 0, y: 0 };
   };
   const finish = (event: React.PointerEvent): void => {
-    if (!drag) return;
-    const end = pointAt(event, dragBounds.current);
+    if (!drag) {
+      if (dragging.current || dragBounds.current) {
+        dragging.current = false;
+        dragBounds.current = null;
+        setLocalTo(null);
+        dispatch({ type: 'cancel' });
+      }
+      return;
+    }
+    const end = pointAt(event);
+    dragging.current = false;
     dragBounds.current = null;
     setLocalTo(null);
     const rect = squareFrom(drag.origin, end, size);
@@ -76,18 +103,19 @@ export const TokenLayer = React.memo(function TokenLayer({ page }: { page: numbe
         if (resting || event.button !== 0) return;
         event.preventDefault();
         event.currentTarget.setPointerCapture(event.pointerId);
-        const bounds = layer.current?.getBoundingClientRect() ?? null;
-        dragBounds.current = bounds;
+        dragging.current = true;
+        dragBounds.current = null;
         setLocalTo(null);
-        dispatch({ type: 'dragStart', page, at: pointAt(event, bounds) });
+        dispatch({ type: 'dragStart', page, at: pointAt(event, true) });
       }}
       onPointerMove={(event) => {
         if (!drag) return;
-        const next = pointAt(event, dragBounds.current);
+        const next = pointAt(event, true);
         setLocalTo((prev) => (prev && prev.x === next.x && prev.y === next.y ? prev : next));
       }}
       onPointerUp={finish}
       onPointerCancel={() => {
+        dragging.current = false;
         dragBounds.current = null;
         setLocalTo(null);
         dispatch({ type: 'cancel' });

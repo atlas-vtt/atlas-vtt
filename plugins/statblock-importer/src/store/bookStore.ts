@@ -258,7 +258,10 @@ export class BookStore {
       this.dirty = false;
       this.savedAt = Date.now();
       await writeWhole(this.disk.adapter, this.dir, `${this.dir}/${CATALOGUE}`, catalogueText(this.entries), this.disk.ensuredDirs);
-    }).catch((error: unknown) => console.error('[Atlas Books] The books could not be written', error));
+    }).catch((error: unknown) => {
+      this.dirty = true;
+      console.error('[Atlas Books] The books could not be written', error);
+    });
     const current = this.queued;
     this.inFlight = current;
     void current.finally(() => {

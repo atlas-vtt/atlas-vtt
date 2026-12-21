@@ -305,6 +305,36 @@ describe('PdfWorkerClient', () => {
     expect(workers[0]?.received[6]?.request).toEqual({ method: 'close' });
   });
 
+  it('interrupts a concurrent stepping task and restarts the worker before reopening on file-gone', async () => {
+    const { client, workers } = setup();
+    let currentPath = '/vault/a.pdf';
+    const opening = openBytes(client, () => Promise.resolve({ kind: 'path', path: currentPath }), () => null);
+    await vi.advanceTimersByTimeAsync(0);
+    workers[0]?.answer(1, { kind: 'opened', info: { sha256: 'a'.repeat(64) } as never });
+    await opening;
+
+    const stepping = rejection(client.call({ method: 'read-text', profiles: [], templates: [], skip: [] }, { onProgress: () => undefined }));
+    const running = client.call({ method: 'scan-layer', page: 1 });
+    expect(methods(workers[0])).toEqual(['open', 'read-text', 'scan-layer1']);
+
+    currentPath = '/vault/b.pdf';
+    const scanId = workers[0]?.received[2]?.id ?? 0;
+    workers[0]?.failMessage(scanId, 'file-gone', 'ENOENT');
+
+    expect((await stepping).kind).toBe('interrupted');
+    expect(workers[0]?.terminated).toBe(true);
+    expect(workers[0]?.received).toHaveLength(3);
+
+    await vi.advanceTimersByTimeAsync(0);
+    expect(workers).toHaveLength(2);
+    expect(workers[1]?.received[0]?.request).toMatchObject({ method: 'open', file: { kind: 'path', path: '/vault/b.pdf' } });
+    workers[1]?.answer(workers[1].received[0]?.id ?? 0, { kind: 'opened', info: { sha256: 'a'.repeat(64) } as never });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(workers[1]?.received[1]?.request).toEqual({ method: 'scan-layer', page: 1 });
+    workers[1]?.answer(workers[1].received[1]?.id ?? 0, []);
+    expect(await running).toEqual([]);
+  });
+
   it('batches same-page region renders queued in the same tick into one render-regions request', async () => {
     const { client, workers } = setup();
     const a = client.call({ method: 'render', page: 4, rect: [0, 0, 50, 50], scale: 1 }, { lane: 'render' });

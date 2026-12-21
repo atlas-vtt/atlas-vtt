@@ -133,4 +133,21 @@ describe('the worker host', () => {
     expect(batch.pages.some((entry) => entry.data.lines.length > 0)).toBe(true);
     await target.handle({ method: 'close' });
   });
+
+  it('produces no unhandled rejection if both sha256 and loadRuntime reject during open', async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => { unhandled.push(reason); };
+    process.on('unhandledRejection', onUnhandled);
+    try {
+      const target = new WorkerHost({
+        loadRuntime: () => Promise.reject(new Error('wasm failed')),
+        sha256: () => new Promise((_, reject) => setTimeout(() => reject(new Error('hash failed')), 10)),
+      });
+      await expect(target.handle({ method: 'open', file: new ArrayBuffer(16) })).rejects.toThrow('hash failed');
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off('unhandledRejection', onUnhandled);
+    }
+  });
 });

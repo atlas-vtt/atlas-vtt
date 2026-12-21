@@ -210,7 +210,7 @@ export class PdfWorkerClient {
       if (task.settled) closeUnusedBitmaps(message.result);
       else this.settle(task, message.result);
     } else if (message.kind === 'file-gone' && task.request.method !== 'open' && !task.retried && this.reopen) {
-      this.recoverMovedFile(task, message.message);
+      this.recoverMovedFile(task, message.message, this.reopen);
       return;
     } else {
       this.settle(task, new WorkerTaskError(message.kind, message.message));
@@ -219,11 +219,10 @@ export class PdfWorkerClient {
   }
 
   /** Reopens from the book's current path when a vault PDF moved while open; refuses if gone or replaced by another PDF. */
-  private recoverMovedFile(task: Task, reason: string): void {
-    const reopen = this.reopen;
+  private recoverMovedFile(task: Task, reason: string, reopen: Reopen): void {
     const expectedSha = this.openedSha256;
     const gone = (): void => this.settle(task, new WorkerTaskError('file-gone', reason));
-    if (!reopen) { gone(); this.pump(); return; }
+    if (this.stepping) this.interrupt([this.stepping]);
     task.retried = true;
     task.started = false;
     this.reopening = reopen().catch(() => null).then((request) => {
@@ -257,15 +256,18 @@ export class PdfWorkerClient {
     if (request.method === 'close') { this.reopen = null; this.openedSha256 = null; }
   }
 
+  private interrupt(beside: readonly Task[]): void {
+    for (const entry of beside) this.finish(entry);
+    this.worker?.terminate(); this.worker = null;
+    for (const entry of beside) this.settle(entry, new WorkerTaskError('interrupted', 'The PDF reader was started again for another task.'));
+  }
+
   private fail(task: Task, kind: 'hung' | 'crashed'): void {
     this.restarts++;
     const beside = this.underWay().filter((entry) => entry !== task);
-    for (const entry of [task, ...beside]) this.finish(entry);
-    this.worker?.terminate();
-    this.worker = null;
+    this.finish(task); this.interrupt(beside);
     const what = 'page' in task.request ? `Page ${task.request.page + 1}` : 'The PDF reader';
     this.settle(task, new WorkerTaskError(kind, kind === 'hung' ? `${what} took too long and was skipped.` : `${what} stopped unexpectedly.`));
-    for (const entry of beside) this.settle(entry, new WorkerTaskError('interrupted', 'The PDF reader was started again for another task.'));
     const reopen = task.request.method === 'open' ? null : this.reopen;
     if (reopen) {
       this.reopening = reopen().catch(() => null).then((request) => {

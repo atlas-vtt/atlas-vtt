@@ -30,17 +30,38 @@ describe('page renders kept for cards', () => {
     expect([cache.peek(1, null, 1)?.width, cache.peek(2, null, 1)]).toEqual([1, null]);
   });
 
-  it('stops a render nobody waits for any more', () => {
+  it('stops a render nobody waits for any more', async () => {
     let stopped = false;
     const cache = new BitmapCache((_page, _rect, _scale, signal) => new Promise(() => signal.addEventListener('abort', () => { stopped = true; })));
     const first = new AbortController();
     const second = new AbortController();
-    void cache.get(1, null, 1, first.signal);
-    void cache.get(1, null, 1, second.signal);
+    const p1 = cache.get(1, null, 1, first.signal);
+    const p2 = cache.get(1, null, 1, second.signal);
     first.abort();
     expect(stopped).toBe(false);
+    await expect(p1).rejects.toMatchObject({ kind: 'aborted' });
     second.abort();
     expect(stopped).toBe(true);
+    await expect(p2).rejects.toMatchObject({ kind: 'aborted' });
+  });
+
+  it('rejects an aborted caller immediately even while another caller still awaits the shared render', async () => {
+    let resolveRender: (value: PageBitmap) => void = () => undefined;
+    let aborted = false;
+    const cache = new BitmapCache((_page, _rect, _scale, signal) => new Promise<PageBitmap>((resolve) => {
+      signal.addEventListener('abort', () => { aborted = true; });
+      resolveRender = resolve;
+    }));
+    const first = new AbortController();
+    const second = new AbortController();
+    const p1 = cache.get(5, null, 1, first.signal);
+    const p2 = cache.get(5, null, 1, second.signal);
+    first.abort();
+    await expect(p1).rejects.toMatchObject({ kind: 'aborted' });
+    expect(aborted).toBe(false);
+    const result = bitmap(20);
+    resolveRender(result);
+    await expect(p2).resolves.toBe(result);
   });
 
   it('renders a region again when it is asked for in the turn its last asker let it go', async () => {
