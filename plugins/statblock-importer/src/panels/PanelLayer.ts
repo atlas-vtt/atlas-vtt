@@ -20,7 +20,7 @@ import { keptBoxes, readPanelPrefs, writePanelPrefs } from './panelPrefs';
 import type { PanelShape } from './panelShape';
 import { PanelStore } from './panelStore';
 import { PanelLayerView, type PanelActions } from './PanelLayerView';
-import { ExternalStash, type StashCardSpec } from './externalStash';
+import { cardFlightsOf, ExternalStash, type StashCardSpec } from './externalStash';
 import { PanelTravels } from './travel/PanelTravels';
 import { showNotice } from '../ui/notice/notices';
 
@@ -59,9 +59,6 @@ export class PanelLayer implements PanelLayerLink {
   constructor(private readonly app: App, readonly host: OverlayHost, private readonly deps: LayerDeps) {
     this.element = host.el.createDiv({ cls: 'asi-importer asi-panel-layer' });
     this.root = createRoot(this.element);
-    this.stashed = new ExternalStash(this.store, () => deps.beforeShow(), () => {
-      if (this.panels.size === 0 && this.stashed.size === 0) this.destroy();
-    });
     this.travels = new PanelTravels(this.element);
     this.flights = new BookFlights({
       element: this.element,
@@ -71,6 +68,12 @@ export class PanelLayer implements PanelLayerLink {
       landed: (id) => this.landed(id),
       subscribe: this.store.subscribe,
     }, deps.pictures);
+    this.stashed = new ExternalStash(
+      this.store,
+      () => deps.beforeShow(),
+      () => { if (this.panels.size === 0 && this.stashed.size === 0) this.destroy(); },
+      cardFlightsOf(this.flights, (id) => this.landed(id), flushSync),
+    );
     // A full panel left open in a tab behind another stands over nothing the user sees: no modal layer then.
     this.watches = [app.workspace.on('active-leaf-change', (leaf: WorkspaceLeaf | null) => {
       const tab = this.element.closest('.workspace-leaf');

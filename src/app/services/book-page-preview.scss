@@ -34,6 +34,10 @@
   &.is-stashed {
     display: none;
   }
+
+  &.is-restored {
+    animation: none;
+  }
 }
 
 .atlas-page-preview__host {

@@ -1,6 +1,7 @@
 import type { Rect } from '../panelGeometry';
 import { flightFrames, turnAt, type FrameAt } from './flightFrames';
-import type { Flight, FlightEnd } from './flightPath';
+import { flightFrom, type EndLook, type FacePose, type Flight, type FlightEnd, type FlightFace } from './flightPath';
+import { pagesDrawn } from './flightPlaces';
 import { keepTime, type FlightView } from './FlightView';
 
 /** The cover giving way to the page under it, and a face sliding onto pages that moved as it landed. */
@@ -71,4 +72,61 @@ export function watchPages(active: Active, frame: HTMLElement, moved: () => void
   const watch = new Watch(moved);
   watch.observe(frame, { subtree: true, childList: true, attributes: true, attributeFilter: ['style', 'class', 'data-side'] });
   active.stops.push(() => watch.disconnect());
+}
+
+/** Calls `ready` once `host`'s pages have drawn or after `holdMs` at most, stopping both watches with `active`. */
+export function waitPagesDrawn(active: Active, host: HTMLElement, doc: Document, holdMs: number, ready: () => void): void {
+  const win = doc.defaultView;
+  if (!win || pagesDrawn(host)) { ready(); return; }
+  const Watch = win.MutationObserver;
+  const watch = new Watch(() => { if (pagesDrawn(host)) ready(); });
+  watch.observe(host, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-drawn'] });
+  const late = win.setTimeout(ready, holdMs);
+  active.stops.push(() => watch.disconnect(), () => win.clearTimeout(late));
+}
+
+/** A face fading out where it is, its panel closed under it. */
+const CLOSE_FADE_MS = 160;
+/** Default corner radius for an external preview card when none is reported. */
+const CARD_PREVIEW_CORNER = 8;
+
+/** Whether `doc`'s window asks for reduced motion: then panels come and go with their plain fade. */
+export function reducedMotion(doc: Document): boolean {
+  return doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+}
+
+/** Freezes `active` where it stands and fades its face out over `CLOSE_FADE_MS`. */
+export function fadeOutActive(active: Active): void {
+  for (const stop of active.stops.splice(0)) stop();
+  active.frameMoving?.pause();
+  active.view.freeze();
+  const gone = (): void => active.view.remove();
+  void active.view.fadeOut(CLOSE_FADE_MS).finished.then(gone, gone);
+}
+
+/** Drops `active` immediately: cancels its watches, frame animation, and view. */
+export function dropActive(active: Active): void {
+  for (const stop of active.stops.splice(0)) stop();
+  active.frameMoving?.cancel();
+  active.view.remove();
+}
+
+/** Flight path for an external stash card entering (`'from'`) or leaving (`'to'`) the stash. */
+export function cardFlight(
+  panel: Flight['panel'],
+  face: FlightFace,
+  preview: Rect,
+  corner: number | null,
+  card: { readonly rect: Rect; readonly look: EndLook } | null,
+  now: { readonly pose: FacePose; readonly look: EndLook } | null,
+): Flight | null {
+  const previewEnd: FlightEnd = { rect: preview, corner: corner ?? CARD_PREVIEW_CORNER, framed: false };
+  if (panel === 'from') {
+    if (!card) return null;
+    const to: FlightEnd = { rect: card.rect, ...card.look };
+    return now ? flightFrom(now.pose, now.look, to, face, 'from') : { from: previewEnd, to, face, panel: 'from' };
+  }
+  if (now) return flightFrom(now.pose, now.look, previewEnd, face, 'to');
+  if (!card) return null;
+  return { from: { rect: card.rect, ...card.look }, to: previewEnd, face, panel: 'to' };
 }

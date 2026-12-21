@@ -6,6 +6,7 @@ import type { CreatedMap } from '../../atlas/atlasMaps';
 import type { Rect } from '../../geometry/rect';
 import { t } from '../../i18n';
 import { viewOf, viewSlots } from '../../read/spreads';
+import { bookTag } from '../../scanJob/book/bookTag';
 import { showNotice, showUndoNotice } from '../notice/notices';
 import { useAtlas, useBookName, useBookSession, usePageCount, usePanel } from '../panel/PanelContext';
 import { shownPages } from '../read/pageView';
@@ -145,8 +146,17 @@ export function MapTool({ viewer }: ToolProps): React.JSX.Element | null {
     saving.current = true;
     setBusy(createScene ? 'scene' : 'map');
     dispatch({ type: 'show' });
-    captureMap(session.document, resolved)
-      .then((image) => atlas.libraryMaps!.create({ collectionId, name: trimmed, image, ...(createScene && { createScene: true }) }))
+    Promise.all([captureMap(session.document, resolved), bookTag(atlas, session.pdf)])
+      .then(([image, sourceTag]) => {
+        const tag = sourceTag.trim();
+        return atlas.libraryMaps!.create({
+          collectionId,
+          name: trimmed,
+          image,
+          ...(tag && { tags: [tag] }),
+          ...(createScene && { createScene: true }),
+        });
+      })
       .then((created) => {
         dispatch({ type: 'shown' });
         const message = createScene && created.sceneId

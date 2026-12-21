@@ -85,11 +85,14 @@ export class PanelLayers {
       if (card.onDismiss) quietly(card.onDismiss, 'stashCard.onDismiss');
       return () => undefined;
     }
+    const needsDecode = Boolean(card.from && card.cover && this.pictures.ratio(card.cover) === null);
     const active = [...this.layers].find((each) => each.host.el.isConnected && inActiveTab(each.host.el));
-    if (active) return active.stashCard(card);
+    if (active && !needsDecode) return active.stashCard(card);
     let cancelled = false;
     let removeEntry: (() => void) | null = null;
-    void atlas.views.overlayHost().then((host) => {
+    const decoded = needsDecode && card.cover ? this.pictures.decodeWithin(card.cover, activeDocument) : null;
+    const hostPromise = active ? Promise.resolve(active.host) : atlas.views.overlayHost();
+    void Promise.all([hostPromise, decoded]).then(([host]) => {
       if (cancelled) return;
       if (this.released || !host?.el.isConnected || !this.atlas()?.views) {
         if (card.onDismiss) quietly(card.onDismiss, 'stashCard.onDismiss');

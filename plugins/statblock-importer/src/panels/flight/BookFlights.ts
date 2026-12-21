@@ -3,16 +3,14 @@ import type { PanelRecord, PlaceEvent } from '../panelPlace';
 import { CARD } from '../stashFan';
 import { closeOnPages, openOnPages } from './coverHandover';
 import type { CoverPictures } from './coverPictures';
-import { aimAt, GIVE_WAY_MS, shareOf, watchPages, type Active } from './activeFlight';
+import { aimAt, cardFlight, dropActive, fadeOutActive, GIVE_WAY_MS, reducedMotion, shareOf, waitPagesDrawn, watchPages, type Active } from './activeFlight';
 import { flightFrames, wayShare, type FrameAt } from './flightFrames';
 import { flightDuration, flightFrom, lookAt, poseAt, type EndLook, type FacePose, type Flight, type FlightEnd, type FlightFace } from './flightPath';
-import { landingBox, landingPaper, pagesDrawn, pagesLook, stashEnd } from './flightPlaces';
+import { landingBox, landingPaper, pagesLook, stashEnd } from './flightPlaces';
 import { FlightView } from './FlightView';
 
 /** After a landing on the panel, how long the cover waits on the page to draw before it gives way all the same. */
 export const HOLD_MS = 900;
-/** A face fading out where it is, its panel closed under it. */
-const CLOSE_FADE_MS = 160;
 
 /** What a layer's flights read of it and ask of it. */
 export interface FlightHost {
@@ -27,11 +25,6 @@ export interface FlightHost {
   landed(id: number): void;
   /** Calls `listener` whenever a panel changes. */
   subscribe(listener: () => void): () => void;
-}
-
-/** Whether `doc`'s window asks for reduced motion: then panels come and go with their plain fade. */
-function reduced(doc: Document): boolean {
-  return doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 }
 
 /**
@@ -61,15 +54,16 @@ export class BookFlights {
 
   /** Whether a book with `cover` can fly now: motion is not reduced, and its cover, where it has one, is decoded. */
   flies(cover: string | null): boolean {
-    return !reduced(this.doc) && (cover === null || this.pictures.ratio(cover) !== null);
+    return !reducedMotion(this.doc) && (cover === null || this.pictures.ratio(cover) !== null);
   }
 
-  /** The face of `record`'s flight and its width over height; null where its cover is not decoded, or motion is reduced. */
-  private faceOf(record: PanelRecord, plain: number): { face: FlightFace; ratio: number } | null {
-    if (!this.flies(record.cover)) return null;
-    if (!record.cover) return { face: { kind: 'plain' }, ratio: plain };
-    return { face: { kind: 'cover', src: record.cover }, ratio: this.pictures.ratio(record.cover) ?? plain };
+  /** The face for `cover` and its width over height; null where `cover` is not decoded, or motion is reduced. */
+  private faceOfCover(cover: string | null, plain: number): { face: FlightFace; ratio: number } | null {
+    if (!this.flies(cover)) return null;
+    return cover ? { face: { kind: 'cover', src: cover }, ratio: this.pictures.ratio(cover) ?? plain } : { face: { kind: 'plain' }, ratio: plain };
   }
+
+  private faceOf(record: PanelRecord, plain: number): { face: FlightFace; ratio: number } | null { return this.faceOfCover(record.cover, plain); }
 
   /** Where the face of panel `id` is now, and how it looks there; null where it does not fly. */
   private now(id: number): { pose: FacePose; look: EndLook } | null {
@@ -181,11 +175,40 @@ export class BookFlights {
     };
   }
 
+  /** Flies an external stash card (e.g. a pinned book-page preview) from `from` into its stash card `id`. */
+  flyCardIn(id: number, cover: string | null, from: Rect, corner: number | null, onLanded: () => void): boolean {
+    const shown = this.faceOfCover(cover, from.width / from.height);
+    const card = shown && !this.stashHidden() ? stashEnd(this.host.element, id) : null;
+    const flight = shown ? cardFlight('from', shown.face, from, corner, card, this.now(id)) : null;
+    if (!shown || !flight) { this.drop(id); return false; }
+    this.fly(id, flight, null, shown.ratio, false, () => { onLanded(); this.drop(id); });
+    return true;
+  }
+
+  /** Readies the restore flight of an external stash card `id` out of the stash onto `to`; calls `onReveal` on landing and `onDone` after crossfade. */
+  prepareCardOut(id: number, cover: string | null, to: Rect, corner: number | null, onReveal: () => void, onDone: () => void): (() => void) | null {
+    const shown = this.faceOfCover(cover, to.width / to.height);
+    const now = this.now(id);
+    const card = now || this.stashHidden() ? null : stashEnd(this.host.element, id);
+    const flight = shown ? cardFlight('to', shown.face, to, corner, card, now) : null;
+    if (!shown || !flight) return this.dropped(id);
+    return () => {
+      this.fly(id, flight, null, shown.ratio, false, () => {
+        onReveal();
+        const active = this.flights.get(id);
+        if (!active) { onDone(); return; }
+        void active.view.giveWay(to, GIVE_WAY_MS).finished.then(() => {
+          if (this.flights.get(id) === active) { this.drop(id); onDone(); }
+        }, () => undefined);
+      });
+    };
+  }
+
   /**
    * Plays `flight` for panel `id`, going on from the face it has, and moves its frame from `frameAt` with it; `landed`
    * once it lands, else the face waits on the page. Onto the panel's pages, it follows them as they move.
    */
-  private fly(id: number, flight: Flight, frameAt: FrameAt, ratio: number, onto: boolean, landed?: () => void): void {
+  private fly(id: number, flight: Flight, frameAt: FrameAt | null, ratio: number, onto: boolean, landed?: () => void): void {
     const before = this.flights.get(id);
     for (const stop of before?.stops.splice(0) ?? []) stop();
     before?.frameMoving?.cancel();
@@ -229,19 +252,10 @@ export class BookFlights {
   private settle(id: number, active: Active): void {
     // Two pages laid out only as it lands take its cover now: they turn it open whether or not they are drawn yet.
     if (active.handOver?.()) return;
-    const frame = this.host.frameOf(id);
-    const host = frame?.querySelector<HTMLElement>(':scope > .asi-panel__host');
-    const win = this.doc.defaultView;
-    if (!frame || !host || !win) return this.giveWay(id, active);
+    const host = this.host.frameOf(id)?.querySelector<HTMLElement>(':scope > .asi-panel__host');
     const go = (): void => this.giveWay(id, active);
-    if (pagesDrawn(host)) return go();
-    const Watch = win.MutationObserver;
-    const watch = new Watch(() => {
-      if (pagesDrawn(host)) go();
-    });
-    watch.observe(host, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-drawn'] });
-    const late = win.setTimeout(go, HOLD_MS);
-    active.stops.push(() => watch.disconnect(), () => win.clearTimeout(late));
+    if (!host) { go(); return; }
+    waitPagesDrawn(active, host, this.doc, HOLD_MS, go);
   }
 
   /** The face fades where the page it lies on is, showing it; then it is gone, and the panel moves as it did. */
@@ -258,43 +272,16 @@ export class BookFlights {
     }, () => undefined);
   }
 
-  /**
-   * A panel closed while its book flies: the face stops where it is and fades out there, and the frame stays where the
-   * flight has it while it fades out with its panel, which takes it away. Its flight is over.
-   */
+  /** A panel closed while its book flies: the face stops and fades out where it is. */
   private fadeOut(id: number): void {
     const active = this.flights.get(id);
     if (!active) return;
     this.flights.delete(id);
-    for (const stop of active.stops.splice(0)) stop();
-    active.frameMoving?.pause();
-    active.view.freeze();
-    const gone = (): void => active.view.remove();
-    void active.view.fadeOut(CLOSE_FADE_MS).finished.then(gone, gone);
+    fadeOutActive(active);
   }
 
-  private dropped(id: number): null {
-    this.drop(id);
-    return null;
-  }
-
-  /** Whether Atlas hides the stash: a menu of its corner controls is open over it. */
-  private stashHidden(): boolean {
-    return this.host.element.parentElement?.hasAttribute('data-atlas-corner-busy') ?? false;
-  }
-
-  /** Ends panel `id`'s flight at once: nothing of it is left. */
-  drop(id: number): void {
-    const active = this.flights.get(id);
-    if (!active) return;
-    this.flights.delete(id);
-    for (const stop of active.stops.splice(0)) stop();
-    active.frameMoving?.cancel();
-    active.view.remove();
-  }
-
-  dispose(): void {
-    this.unwatch();
-    for (const id of [...this.flights.keys()]) this.drop(id);
-  }
+  private dropped(id: number): null { this.drop(id); return null; }
+  private stashHidden(): boolean { return this.host.element.parentElement?.hasAttribute('data-atlas-corner-busy') ?? false; }
+  drop(id: number): void { const active = this.flights.get(id); if (!active) return; this.flights.delete(id); dropActive(active); }
+  dispose(): void { this.unwatch(); for (const id of [...this.flights.keys()]) this.drop(id); }
 }

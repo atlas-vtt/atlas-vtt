@@ -1,4 +1,5 @@
 import type { App } from 'obsidian';
+import type { BookRect } from '../api/apiBookTypes';
 import { bookProvider } from '../books/bookProvider';
 import { BookStore } from '../books/BookStore';
 import { bookName } from '../books/bookTypes';
@@ -10,6 +11,7 @@ import type { ViewAtlasStore } from '../storeFactory';
 import { ownPinName, pinName } from '../tools/pinNames';
 import { pinBookPage, samePinLink, type BookPageLink } from '../types/pinLinkTypes';
 import { isElement } from '../utils/guards';
+import { fitPreviewWindowLayout, type PreviewWindowPlacement } from './previewWindowLayout';
 
 export type FollowPinLink = (onChange: (next: BookPageLink | null) => void) => () => void;
 
@@ -25,9 +27,9 @@ export function followPinLink(store: ViewAtlasStore, pinId: string): FollowPinLi
   );
 }
 
-/** Maximum width in pixels of the miniature snapshot sent to the companion's book stash. */
-const MAX_THUMBNAIL_WIDTH = 180;
-const THUMBNAIL_QUALITY = 0.82;
+/** Maximum width in pixels of the snapshot sent to the companion's book stash (crisp at full preview size during flight). */
+const MAX_THUMBNAIL_WIDTH = 420;
+const THUMBNAIL_QUALITY = 0.86;
 
 /**
  * Snapshots the rendered `<canvas>` inside a book page preview host into a small JPEG data URL for the stash card;
@@ -116,6 +118,40 @@ export function bindPagePreviewHotkeys(element: HTMLElement, onKey: (event: Keyb
   return () => win.removeEventListener('keydown', onKey, { capture: true });
 }
 
+/** Screen-space viewport rect of a visible preview element, or `null` when hidden/unlaid-out. */
+export function previewScreenRect(element: HTMLElement | null): BookRect | null {
+  const box = element?.getBoundingClientRect();
+  return box && box.width > 0 && box.height > 0 ? { x: box.left, y: box.top, width: box.width, height: box.height } : null;
+}
+
+/** Outer corner radius of `element` in CSS pixels, or `null` when unavailable. */
+export function previewCornerRadius(element: HTMLElement | null): number | null {
+  if (!element) return null;
+  const radius = Number.parseFloat(element.ownerDocument.defaultView?.getComputedStyle(element).borderTopLeftRadius ?? '');
+  return Number.isFinite(radius) && radius >= 0 ? radius : null;
+}
+
+/** Screen-space viewport rect where a pinned preview will stand when restored, even while `display: none`. */
+export function previewTargetRect(root: HTMLElement | null, placement: PreviewWindowPlacement | null): BookRect | null {
+  const layout = placement?.getLayout();
+  if (!layout || !root) return null;
+  const area = root.getBoundingClientRect();
+  const shown = fitPreviewWindowLayout(layout, { width: root.clientWidth, height: root.clientHeight });
+  return shown.width > 0 && shown.height > 0 ? { x: area.left + shown.left, y: area.top + shown.top, width: shown.width, height: shown.height } : null;
+}
+
+/** Builds stash-flight geometry for `element` (`includeFrom = false` skips the fly-in on reload restore). */
+export function pageStashFlight(element: HTMLElement | null, root: HTMLElement | null, placement: PreviewWindowPlacement | null, includeFrom: boolean): PageStashFlight {
+  return { from: includeFrom ? previewScreenRect(element) : null, corner: previewCornerRadius(element), target: () => previewTargetRect(root, placement) };
+}
+
+/** Optional geometry for flying a pinned book-page preview into and out of the book stash. */
+export interface PageStashFlight {
+  readonly from: BookRect | null;
+  readonly corner: number | null;
+  readonly target: () => BookRect | null;
+}
+
 /**
  * Registers a stashed book-page preview card with the active book provider and returns its remover, or `null` when no
  * provider supports stashing, the provider threw/returned a non-function, or a callback fired synchronously.
@@ -125,6 +161,7 @@ export function registerPageStash(
   label: string,
   host: HTMLElement | null,
   callbacks: { readonly onShow: () => void; readonly onClose: () => void },
+  flight?: PageStashFlight,
 ): (() => void) | null {
   const provider = bookProvider.get();
   if (!provider?.stashPage) return null;
@@ -135,6 +172,9 @@ export function registerPageStash(
       bookId,
       label,
       thumbnail: snapshotPageCanvas(host),
+      ...(flight?.from && { from: flight.from }),
+      ...(flight?.corner !== null && flight?.corner !== undefined && { corner: flight.corner }),
+      ...(flight && { target: flight.target }),
       onShow: () => { active = false; callbacks.onShow(); },
       onClose: () => { active = false; callbacks.onClose(); },
     });

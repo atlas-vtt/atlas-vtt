@@ -84,7 +84,7 @@ export function frontOf(panels: readonly PanelRecord[]): PanelRecord | null {
   return panels.reduce<PanelRecord | null>((top, panel) => (!top || panel.z > top.z ? panel : top), null);
 }
 
-/** Whether a panel stands over the view now: neither stashed nor leaving. */
-export function isShowing(record: Pick<PanelRecord, 'place'>): boolean {
-  return record.place === 'floating' || record.place === 'full';
+/** Whether a panel stands over the view now: neither stashed, stash-only nor leaving. */
+export function isShowing(record: Pick<PanelRecord, 'place' | 'stashOnly'>): boolean {
+  return !record.stashOnly && (record.place === 'floating' || record.place === 'full');
 }

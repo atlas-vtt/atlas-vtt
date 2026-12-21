@@ -79,6 +79,12 @@ export interface StashPageRequest {
   readonly label: string;
   /** Optional thumbnail data URL of the rendered page; provider falls back to the book's cover when omitted. */
   readonly thumbnail?: string | null;
+  /** Where the preview stands on screen (window CSS pixels) as it enters the stash, so it can fly into its stash card. */
+  readonly from?: BookRect | null;
+  /** Corner radius of the preview in CSS pixels, matching its frame during flight. */
+  readonly corner?: number | null;
+  /** Where the preview will stand on screen (window CSS pixels) when brought back out of the stash. */
+  readonly target?: () => BookRect | null;
   readonly onShow: () => void;
   readonly onClose: () => void;
 }

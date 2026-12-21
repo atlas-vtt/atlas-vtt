@@ -173,3 +173,43 @@ describe('a book restored from the open column', () => {
     expect(document.querySelectorAll('.asi-stash__card')).toHaveLength(1);
   });
 });
+
+describe('an external stash card (pinned book-page preview) stashed and restored', () => {
+  it('flies from the preview box into the stash card and flies back out to the preview box on restore', async () => {
+    const at = stage({ x: 560, y: 90, width: 800, height: 820 }, false);
+    await at.pictures.decode(at.covers.light, document);
+    const previewBox: Rect = { x: 420, y: 140, width: 340, height: 440 };
+    let revealed = 0;
+    at.layer.stashCard({
+      label: 'Bookmark Page 14',
+      cover: at.covers.light,
+      from: previewBox,
+      corner: 10,
+      target: () => previewBox,
+      onShow: () => { revealed++; },
+      onClose: () => undefined,
+    });
+    const card = (): HTMLElement | null => document.querySelector<HTMLElement>('.asi-stash__face[aria-label="Bookmark Page 14"]')?.parentElement ?? null;
+    const inHeld = heldPoses();
+    expectNear(inHeld.start, previewBox, 1, 'stash start');
+    expect(getComputedStyle(card()!).visibility).toBe('hidden');
+    resume();
+    await wait(inHeld.ms + 120);
+    expect(face()).toBeNull();
+    expect(getComputedStyle(card()!).visibility).toBe('visible');
+    expectNear(boxOf(card()!), inHeld.end, 1, 'stash landing');
+
+    // Clicking the stash heap flies the card back out to previewBox and reveals the preview on landing.
+    const lay = boxOf(card()!);
+    document.querySelector<HTMLButtonElement>('.asi-stash__heap')!.click();
+    const outHeld = heldPoses();
+    expectNear(outHeld.start, lay, 1, 'restore start');
+    expectNear(outHeld.end, previewBox, 1, 'restore end');
+    expect(revealed).toBe(0);
+    resume();
+    await wait(outHeld.ms + 300);
+    expect(revealed).toBe(1);
+    expect(face()).toBeNull();
+    expect(card()).toBeNull();
+  });
+});

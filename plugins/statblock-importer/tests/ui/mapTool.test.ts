@@ -102,7 +102,7 @@ describe('the create map tool', () => {
     await panel.settle();
 
     expect(api.created).toHaveLength(1);
-    expect(api.created[0]).toMatchObject({ collectionId: 'c2', name: 'Sunken Temple' });
+    expect(api.created[0]).toMatchObject({ collectionId: 'c2', name: 'Sunken Temple', tags: ['Deep Dwellers'] });
     expect(api.created[0]?.createScene).toBeUndefined();
     expect([...new Uint8Array(api.created[0]!.image)]).toEqual(WEBP);
     expect(confirmForm(panel)).toBeNull();

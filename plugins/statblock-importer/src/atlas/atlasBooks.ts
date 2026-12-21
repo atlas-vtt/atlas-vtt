@@ -53,6 +53,9 @@ export interface AtlasStashPageRequest {
   readonly bookId: string;
   readonly label: string;
   readonly thumbnail?: string | null;
+  readonly from?: unknown;
+  readonly corner?: number | null;
+  readonly target?: () => unknown;
   readonly onShow: () => void;
   readonly onClose: () => void;
 }

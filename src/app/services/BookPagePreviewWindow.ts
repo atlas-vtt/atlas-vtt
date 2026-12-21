@@ -9,7 +9,7 @@ import { bookPageSubpath, samePinLink, type BookPageLink } from '../types/pinLin
 import { isElement } from '../utils/guards';
 import { BookPagePreviewControls } from './BookPagePreviewControls';
 import { createPagePreviewShell, DEFAULT_PAGE_ASPECT, fitPageSizeToAspect, initialPagePreviewSize, readPagePreviewLayout, startBookPageDrag, wheelZoomFactor, writePagePreviewLayout, zoomPagePreviewLayout } from './bookPagePreviewLayout';
-import { bindPagePreviewHotkeys, followPinLink, ownsPagePreviewHotkey, pagePreviewHotkey, registerPageStash, type FollowPinLink } from './bookPagePreviewStash';
+import { bindPagePreviewHotkeys, followPinLink, ownsPagePreviewHotkey, pagePreviewHotkey, pageStashFlight, registerPageStash, type FollowPinLink } from './bookPagePreviewStash';
 import type { IPreviewWindow, NotePreviewUIManager, PreviewAnchorRef } from './NotePreviewUIManager';
 import { PreviewWindowPlacement } from './previewWindowLayout';
 
@@ -96,14 +96,13 @@ export class BookPagePreviewWindow implements IPreviewWindow {
     const wasDragging = this.element?.classList.contains('is-dragging') ?? false;
     this.stopDrag?.(); this.stopDrag = null;
     if (wasDragging) this.placement?.recordMove();
-    // Snapshot canvas before hiding via `is-stashed` (`display: none`).
     const host = this.hostEl;
     this.isStashed = true;
     this.cancelStateSave();
     const remove = registerPageStash(this.link.book, this.stashLabel(), host, {
       onShow: () => { this.removeStash = null; this.unstash(); },
       onClose: () => { this.removeStash = null; this.closeAndUnpin(); },
-    });
+    }, pageStashFlight(this.element, this.mountRootEl, this.placement, save));
     if (!this.closed && this.isStashed && remove) {
       this.element?.classList.add('is-stashed');
       this.removeStash = remove;
@@ -119,7 +118,7 @@ export class BookPagePreviewWindow implements IPreviewWindow {
     if (this.closed || (!this.isStashed && !this.pendingStash)) return;
     this.dropStash();
     this.isStashed = this.pendingStash = false;
-    this.element?.classList.remove('is-stashed');
+    if (this.element) { this.element.classList.add('is-restored'); this.element.classList.remove('is-stashed'); }
     this.manager.handlePreviewStateChanged(this);
     this.manager.raiseZIndex(this);
     this.focusWindow();

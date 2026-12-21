@@ -130,38 +130,24 @@ function pageShower(provider: Record<string, unknown>): NonNullable<BookProvider
 function pageStasher(provider: Record<string, unknown>): NonNullable<BookProvider['stashPage']> {
   return (request) => {
     let done = false;
-    const once = (fn: () => void): (() => void) => () => {
-      if (done) return;
-      done = true;
-      fn();
-    };
+    const once = (fn: () => void): (() => void) => () => { if (!done) { done = true; fn(); } };
     const safeRequest: StashPageRequest = {
-      bookId: request.bookId,
-      label: request.label,
-      thumbnail: request.thumbnail ?? null,
-      onShow: once(request.onShow),
-      onClose: once(request.onClose),
+      bookId: request.bookId, label: request.label, thumbnail: request.thumbnail ?? null,
+      ...(request.from && { from: request.from }),
+      ...(request.corner !== undefined && { corner: request.corner }),
+      ...(request.target && { target: request.target }),
+      onShow: once(request.onShow), onClose: once(request.onClose),
     };
     let raw: unknown;
-    try {
-      raw = Reflect.apply(provider.stashPage as () => unknown, provider, [safeRequest]);
-    } catch (error) {
+    try { raw = Reflect.apply(provider.stashPage as () => unknown, provider, [safeRequest]); } catch (error) {
       failed('stashPage', error);
       safeRequest.onShow();
       return nothing;
     }
-    if (typeof raw !== 'function') {
-      safeRequest.onShow();
-      return nothing;
-    }
+    if (typeof raw !== 'function') { safeRequest.onShow(); return nothing; }
     const remove = removerOf('stashPage\'s remover', raw);
     let removed = false;
-    return () => {
-      if (removed) return;
-      removed = true;
-      done = true;
-      remove();
-    };
+    return () => { if (!removed) { removed = true; done = true; remove(); } };
   };
 }
 

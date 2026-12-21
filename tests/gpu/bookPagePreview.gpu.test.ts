@@ -249,6 +249,10 @@ describe('Book page preview window in a real browser', () => {
     expect(mapKeys).not.toHaveBeenCalled();
     expect(stashPage).toHaveBeenCalledTimes(1);
     expect(stashedReq?.thumbnail).toMatch(/^data:image\/jpeg;base64,/);
+    expect(stashedReq?.from?.x).toBeCloseTo(beforeStash.left, 0);
+    expect(stashedReq?.from?.width).toBeCloseTo(beforeStash.width, 0);
+    expect(stashedReq?.target?.()?.x).toBeCloseTo(beforeStash.left, 0);
+    expect(stashedReq?.target?.()?.height).toBeCloseTo(beforeStash.height, 0);
     expect(getComputedStyle(win).display).toBe('none');
 
     // Restoring from stash brings it right back at its exact saved position & size.

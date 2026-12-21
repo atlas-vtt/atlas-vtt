@@ -1,7 +1,7 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { Scope, type App } from 'obsidian';
-import type { AtlasStashPageRequest } from '../atlas/atlasBooks';
+import { screenBoxOf, type AtlasStashPageRequest } from '../atlas/atlasBooks';
 import type { StashCardSpec } from '../panels/externalStash';
 import type { PanelEnd, PanelHandle } from '../panels/LayerPanel';
 import type { Rect } from '../panels/panelGeometry';
@@ -171,7 +171,10 @@ export class BookOverlay {
   /** Places a pinned book-page preview into the active view's book stash, falling back to the book's cover. */
   stashPage(request: AtlasStashPageRequest): () => void {
     const cover = request.thumbnail || coverOf(this.importer.covers, request.bookId);
-    return this.layers.stashCard({ label: request.label, cover, onShow: request.onShow, onClose: request.onClose });
+    const from = screenBoxOf(request.from);
+    const corner = typeof request.corner === 'number' && Number.isFinite(request.corner) && request.corner >= 0 ? request.corner : null;
+    const target = request.target ? () => screenBoxOf(request.target?.()) : undefined;
+    return this.layers.stashCard({ label: request.label, cover, ...(from && { from }), ...(corner !== null && { corner }), ...(target && { target }), onShow: request.onShow, onClose: request.onClose });
   }
   /** A view's name, as its panel, its window and its stash card show it. */
   titleOf(key: string): string { return this.title(key); }
