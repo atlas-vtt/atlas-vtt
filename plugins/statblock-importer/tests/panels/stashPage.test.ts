@@ -38,7 +38,7 @@ describe('stashing pinned book-page previews in PanelStash', () => {
     const { app } = workspaceOf('floating');
     const { stand, host } = await atlasView();
     const layers = layersOver(app, stand);
-    const book = page({ key: 'book:1', label: () => 'Monster Manual', cover: () => 'app://cover.png' });
+    const book = page({ key: 'book:1', label: () => 'Bestiary', cover: () => 'app://cover.png' });
     await act(() => layers.open(book.panel));
     act(() => book.handle()!.stash());
 
@@ -50,7 +50,7 @@ describe('stashing pinned book-page previews in PanelStash', () => {
     const removeB = act(() => layers.stashCard({ label: 'Page 12', cover: 'data:image/jpeg;base64,p12', onShow: showB, onClose: closeB }));
     void removeB;
 
-    // Three cards in one stash: Page 12 (newest), Page 7, Monster Manual.
+    // Three cards in one stash: Page 12 (newest), Page 7, Bestiary.
     const heap = host.querySelector<HTMLButtonElement>('.asi-stash__heap')!;
     expect(heap.getAttribute('aria-label')).toBe('3 stashed books');
     expect(host.querySelectorAll('.asi-panel')).toHaveLength(1);
@@ -65,7 +65,7 @@ describe('stashing pinned book-page previews in PanelStash', () => {
     expect(showA).not.toHaveBeenCalled();
     expect(host.querySelectorAll('.asi-stash__card')).toHaveLength(2);
 
-    // Silent removal of Page 12 invokes neither callback and keeps Monster Manual in the stash.
+    // Silent removal of Page 12 invokes neither callback and keeps Bestiary in the stash.
     act(() => {
       const rem = layers.stashCard({ label: 'Page 20', cover: null, onShow: showB, onClose: closeB });
       rem();

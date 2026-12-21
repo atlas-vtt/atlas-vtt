@@ -53,8 +53,8 @@ function makeHarness(initialStored: readonly string[] = []) {
 
   let loaded = true;
   let books = [
-    { sha256: 'book-a', title: 'Monster Manual', pdf: { kind: 'vault' as const, path: 'mm.pdf' } },
-    { sha256: 'book-b', title: 'Player Handbook', pdf: { kind: 'vault' as const, path: 'phb.pdf' } },
+    { sha256: 'book-a', title: 'Bestiary', pdf: { kind: 'vault' as const, path: 'mm.pdf' } },
+    { sha256: 'book-b', title: 'Core Rules', pdf: { kind: 'vault' as const, path: 'phb.pdf' } },
   ];
   const libraryListeners = new Set<() => void>();
   const coverListeners = new Set<() => void>();
@@ -140,8 +140,8 @@ describe('StashedBooks persistence and lazy restore', () => {
     const s2 = new StashedBooks({ app: second.app, atlas: second.atlas, importer: second.importer, overlay: second.overlay });
     const stop2 = s2.start();
     expect(second.mounted.map((card) => ({ label: card.spec.label, cover: card.spec.cover }))).toEqual([
-      { label: 'Monster Manual', cover: 'cover-a' },
-      { label: 'Player Handbook', cover: 'cover-b' },
+      { label: 'Bestiary', cover: 'cover-a' },
+      { label: 'Core Rules', cover: 'cover-b' },
     ]);
     expect(second.showView).not.toHaveBeenCalled();
     stop2();
@@ -156,7 +156,7 @@ describe('StashedBooks persistence and lazy restore', () => {
 
     h.setActiveType('atlas-vtt-dashboard');
     expect(h.mounted).toHaveLength(1);
-    expect(h.mounted[0]?.spec.label).toBe('Monster Manual');
+    expect(h.mounted[0]?.spec.label).toBe('Bestiary');
     stop();
   });
 
@@ -194,7 +194,7 @@ describe('StashedBooks persistence and lazy restore', () => {
     const stashed = new StashedBooks({ app: h.app, atlas: h.atlas, importer: h.importer, overlay: h.overlay });
     const stop = stashed.start();
     expect(readStashedBooks(h.storage)).toEqual(['book-a', 'book-a~2']);
-    expect(h.mounted.map((card) => card.spec.label)).toEqual(['Monster Manual', 'Monster Manual · 2']);
+    expect(h.mounted.map((card) => card.spec.label)).toEqual(['Bestiary', 'Bestiary · 2']);
 
     h.setAtlasName('book-a', 'MM 2024');
     expect(h.mounted[0]?.metas.at(-1)?.label).toBe('MM 2024');

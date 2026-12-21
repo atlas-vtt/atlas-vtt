@@ -318,7 +318,7 @@ describe('a highlight\'s note in the live editor', () => {
     book = one;
     act(() => {
       one.job.reader.edit({ type: 'highlight', highlight: { id: 'heading', page: 4, rects: [[90, 140, 320, 182]], text: 'Languages', color: 'yellow', createdAt: 1, note: 'Sentient folk tongues' } });
-      one.job.reader.edit({ type: 'highlight', highlight: { id: 'small', page: 4, rects: [[90, 220, 260, 229]], text: 'Woldish', color: 'green', createdAt: 2, note: 'Common tongue of Dolmenwood' } });
+      one.job.reader.edit({ type: 'highlight', highlight: { id: 'small', page: 4, rects: [[90, 220, 260, 229]], text: 'Woldish', color: 'green', createdAt: 2, note: 'Common tongue of the realm' } });
       one.job.reader.edit({ type: 'highlight', highlight: { id: 'plain', page: 4, rects: [[90, 260, 220, 274]], text: 'Unnoted', color: 'blue', createdAt: 3 } });
     });
     await settle(600);
@@ -338,7 +338,7 @@ describe('a highlight\'s note in the live editor', () => {
     if (!second) throw new Error('missing badge');
     await userEvent.click(second);
     await settle(250);
-    expect(field(one)?.value).toBe('Common tongue of Dolmenwood');
+    expect(field(one)?.value).toBe('Common tongue of the realm');
   });
 
   it('shows a long note low on the page inside the view, though its text is drawn after the popover is placed', async () => {

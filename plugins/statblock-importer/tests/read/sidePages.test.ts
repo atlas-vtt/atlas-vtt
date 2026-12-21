@@ -33,6 +33,7 @@ interface Asked {
   readonly scale: number;
   readonly signal: AbortSignal;
   readonly draw: () => void;
+  done: boolean;
 }
 
 let root: Root | null = null;
@@ -70,7 +71,17 @@ function mounted(page = 0, kept: KeptView = freshView()): { readonly host: HTMLE
       info: { outline: [], pageCount: PAGES },
       pageSize: (at: number) => (at % 10 === 9 ? { width: 792, height: 612 } : { width: 612, height: 792 }),
       pageThumbnail: (at: number, scale: number, signal: AbortSignal) => new Promise<PageBitmap>((done) => {
-        asked.push({ page: at, scale, signal, draw: () => done({ width: 4, height: 4, bitmap: null, rgba: new Uint8ClampedArray(64).fill(255) }) });
+        const entry: Asked = {
+          page: at,
+          scale,
+          signal,
+          done: false,
+          draw: () => {
+            entry.done = true;
+            done({ width: 4, height: 4, bitmap: null, rgba: new Uint8ClampedArray(64).fill(255) });
+          },
+        };
+        asked.push(entry);
       }),
     },
     texts: new PageTexts(() => Promise.resolve([])),
@@ -89,7 +100,7 @@ const wait = (ms: number): void => act(() => {
 const thumbs = (host: HTMLElement): HTMLElement[] => [...host.querySelectorAll<HTMLElement>('.asi-reader-side__thumb')];
 const pagesOf = (host: HTMLElement): number[] => [...host.querySelectorAll<HTMLElement>('.asi-reader-side__thumb-item')].map((row) => Number(row.dataset.page));
 const tab = (host: HTMLElement, name: 'contents' | 'bookmarks' | 'highlights'): HTMLElement | undefined => [...host.querySelectorAll<HTMLElement>('.asi-reader-side__tabs button')].find((button) => button.textContent === t(`reader.side.${name}`));
-const live = (asked: readonly Asked[]): number[] => asked.filter((each) => !each.signal.aborted).map((each) => each.page).sort((a, b) => a - b);
+const live = (asked: readonly Asked[]): number[] => asked.filter((each) => !each.done && !each.signal.aborted).map((each) => each.page).sort((a, b) => a - b);
 
 describe('the side panel\'s pages', () => {
   it('is the first list of a book without an outline, each page\'s number on its thumbnail, its shape kept', () => {
