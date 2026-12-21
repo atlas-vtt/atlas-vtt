@@ -1,4 +1,4 @@
-import { useState, type RefObject } from 'react';
+import { useCallback, useEffect, useState, type RefObject } from 'react';
 import { highlightAt } from '../../read/pageHighlightShapes';
 import type { Highlight } from '../../read/readerTypes';
 import { pointIn } from '../../read/spreads';
@@ -19,9 +19,22 @@ export interface HighlightPointer {
  * selects text across a highlight shows neither. A tool on the pages shows none either: its layer takes the pointer, so
  * the page hears none of it.
  */
-export function useHighlightPointer(highlights: readonly Highlight[], size: PageSize, page: RefObject<HTMLElement | null>): HighlightPointer {
+export function useHighlightPointer(
+  highlights: readonly Highlight[],
+  size: PageSize,
+  page: RefObject<HTMLElement | null>,
+  pageIndex?: number,
+): HighlightPointer {
   const [over, setOver] = useState<string | null>(null);
   const [pressed, setPressed] = useState<string | null>(null);
+  const leave = useCallback(() => {
+    setOver(null);
+    setPressed(null);
+  }, []);
+  useEffect(() => {
+    setOver(null);
+    setPressed(null);
+  }, [pageIndex]);
   const at = (event: React.PointerEvent): string | null => {
     const bounds = page.current?.getBoundingClientRect();
     return bounds && highlights.length > 0 ? highlightAt(highlights, pointIn({ x: event.clientX, y: event.clientY }, bounds, size))?.id ?? null : null;
@@ -39,9 +52,6 @@ export function useHighlightPointer(highlights: readonly Highlight[], size: Page
       if (event.button === 0) setPressed(at(event));
     },
     up: () => setPressed(null),
-    leave: () => {
-      setOver(null);
-      setPressed(null);
-    },
+    leave,
   };
 }

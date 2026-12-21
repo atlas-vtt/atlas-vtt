@@ -218,6 +218,30 @@ describe('the note\'s editor, Obsidian\'s own', () => {
     editor?.destroy();
   });
 
+  it('falls back cleanly to link text when cm.posAtDOM throws on a Live Preview link', () => {
+    const { app, workspace } = appWith();
+    const place = host();
+    const editor = embeddedMarkdownEditor(app, place, { value: 'See [[Crypt]]', onChange: () => undefined });
+    const content = place.querySelector<HTMLElement>('[contenteditable]');
+    if (!content || !StandInEditor.last) throw new Error('missing editor');
+    StandInEditor.last.editor.cm.posAtDOM = () => {
+      throw new RangeError('node outside view');
+    };
+
+    const rendered = document.createElement('span');
+    rendered.className = 'cm-hmd-internal-link';
+    const underline = document.createElement('a');
+    underline.className = 'cm-underline';
+    underline.textContent = 'Crypt';
+    rendered.append(underline);
+    content.append(rendered);
+
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+    expect(() => underline.dispatchEvent(click)).not.toThrow();
+    expect([click.defaultPrevented, workspace.opened]).toEqual([true, [['Crypt', '', 'tab']]]);
+    editor?.destroy();
+  });
+
   it('is none where Obsidian has no registry, no way to show its editor, or an editor without a way to set its text', () => {
     const made = (['registry', 'showEditor', 'set'] as const).map((missing) => {
       const place = host();

@@ -108,7 +108,7 @@ function fakeBitmap(width: number, height: number): PageBitmap {
 }
 
 function StubPage({ page, scale, base, deferRenderMs, slotFallback }: PageSlot): React.JSX.Element {
-  const bitmap = usePageRender(page, scale, base, deferRenderMs, slotFallback);
+  const bitmap = usePageRender(page, scale, base, deferRenderMs, slotFallback)?.bitmap ?? null;
   return React.createElement(BitmapCanvas, { bitmap, className: 'asi-book-page__canvas' });
 }
 

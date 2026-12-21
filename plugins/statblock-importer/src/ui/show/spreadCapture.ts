@@ -43,6 +43,42 @@ export function singlePageSpace(page: number, pageSize: PageSize): SpreadSpace {
 }
 
 /**
+ * Coordinate space for `.asi-book-spread__layer` matching `SpreadView`'s active slots (`[page]` in single-page layout,
+ * or `[left | null, right | null]` in two-page spread layout): single page centred in its slot, left page right-aligned
+ * against the spine, right page left-aligned against the spine, all vertically centred within `slotSize`.
+ */
+export function spreadSlotSpace(
+  slots: readonly (number | null)[],
+  pageSizeOf: (page: number) => PageSize,
+  slotSize: PageSize,
+  crop: CropInsets = NO_CROP,
+): SpreadSpace {
+  const two = slots.length === 2;
+  const pages: SpreadPagePlacement[] = [];
+  slots.forEach((page, index) => {
+    if (page === null) return;
+    const pageSize = pageSizeOf(page);
+    const vis = croppedPageSize(pageSize, crop);
+    const top = (slotSize.height - vis.height) / 2;
+    const left = !two
+      ? (slotSize.width - vis.width) / 2
+      : index === 0
+        ? slotSize.width - vis.width
+        : slotSize.width;
+    pages.push({
+      page,
+      pageSize,
+      box: [left, top, left + vis.width, top + vis.height],
+      pdfOffset: { x: crop.left * pageSize.width, y: crop.top * pageSize.height },
+    });
+  });
+  return {
+    size: { width: slotSize.width * (two ? 2 : 1), height: slotSize.height },
+    pages,
+  };
+}
+
+/**
  * Coordinate space for a two-page spread mounted in `.asi-book-spread__layer` (`SPINE = 0`).
  * Matches `SpreadView` slot layout: left page right-aligned in the left slot, right page left-aligned in the right
  * slot, both vertically centred within `slotSize`.
@@ -54,29 +90,7 @@ export function twoPageSpace(
   slotSize: PageSize,
   crop: CropInsets = NO_CROP,
 ): SpreadSpace {
-  const leftSize = pageSizeOf(leftPage);
-  const rightSize = pageSizeOf(rightPage);
-  const leftVis = croppedPageSize(leftSize, crop);
-  const rightVis = croppedPageSize(rightSize, crop);
-  const leftTop = (slotSize.height - leftVis.height) / 2;
-  const rightTop = (slotSize.height - rightVis.height) / 2;
-  return {
-    size: { width: slotSize.width * 2, height: slotSize.height },
-    pages: [
-      {
-        page: leftPage,
-        pageSize: leftSize,
-        box: [slotSize.width - leftVis.width, leftTop, slotSize.width, leftTop + leftVis.height],
-        pdfOffset: { x: crop.left * leftSize.width, y: crop.top * leftSize.height },
-      },
-      {
-        page: rightPage,
-        pageSize: rightSize,
-        box: [slotSize.width, rightTop, slotSize.width + rightVis.width, rightTop + rightVis.height],
-        pdfOffset: { x: crop.left * rightSize.width, y: crop.top * rightSize.height },
-      },
-    ],
-  };
+  return spreadSlotSpace([leftPage, rightPage], pageSizeOf, slotSize, crop);
 }
 
 /** Splits a spread-space selection rectangle into 1 or 2 PDF page slices, left to right. */

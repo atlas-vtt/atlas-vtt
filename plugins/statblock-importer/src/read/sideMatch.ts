@@ -213,9 +213,10 @@ function densest(hits: readonly Hit[]): TextRange | null {
 function inText(text: string, { from }: Folded, { start, end }: TextRange): TextRange {
   if (!from) return { start, end };
   const at = from[start] ?? text.length;
-  // A match ending mid-ligature (e.g. "f" in "ﬁ") spans the whole ligature character.
+  // A match ending mid-ligature (e.g. "f" in "ﬁ", or "def" in "deﬁne") spans the whole ligature character.
+  const last = end > start ? (from[end - 1] ?? at) : at;
   let stop = end;
-  while (stop < from.length && (from[stop] ?? text.length) <= at) stop++;
+  while (stop < from.length && (from[stop] ?? text.length) <= last) stop++;
   return { start: at, end: stop < from.length ? (from[stop] ?? text.length) : text.length };
 }
 

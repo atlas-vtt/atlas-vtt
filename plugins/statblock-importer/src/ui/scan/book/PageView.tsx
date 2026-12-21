@@ -50,7 +50,7 @@ export function PageView({ page, width, height, scale, base, deferRenderMs = 0, 
   const draft = useDraft();
   const { viewer, dispatch, drawn, words: wordCache } = useBookView();
   const fixes = useFixActions();
-  const bitmap = usePageRender(page, scale, base, deferRenderMs, slotFallback);
+  const bitmap = usePageRender(page, scale, base, deferRenderMs, slotFallback)?.bitmap ?? null;
   const box = useRef<HTMLDivElement>(null);
   /** Whether the press under way began on a question's card. */
   const onCard = useRef(false);

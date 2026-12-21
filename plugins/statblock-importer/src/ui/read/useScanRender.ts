@@ -72,6 +72,12 @@ export function useScanRender(page: number, rect: Rect | null, scale: number, de
   return cached ?? (shown?.key === key ? shown.bitmap : null);
 }
 
+/** A live page bitmap paired with the page index it was rendered from, so tone metadata stays aligned during fallback. */
+export interface RenderedPage {
+  readonly bitmap: PageBitmap;
+  readonly page: number;
+}
+
 /**
  * A page rendered at `scale`. Until that render is there, the page keeps the bitmap it showed last
  * (drawn larger or smaller), else the one rendered ahead at `base`, else any previously cached scale
@@ -83,8 +89,8 @@ export function usePageRender(
   scale: number,
   base: number,
   delayMs = 0,
-  slotFallback?: RefObject<PageBitmap | null>,
-): PageBitmap | null {
+  slotFallback?: RefObject<RenderedPage | null>,
+): RenderedPage | null {
   const job = useBookSession();
   const revision = useRenderRevision(job.document);
   const sharp = useScanRender(page, null, scale, delayMs);
@@ -99,11 +105,12 @@ export function usePageRender(
   const own = liveSharp ?? liveHeld ?? liveBase ?? cachedAnyScale(job.document, revision, page) ?? liveDocAny;
   if (own) {
     rememberPageBitmap(job.document, revision, page, own);
-    if (slotFallback) slotFallback.current = own;
-    return own;
+    const rendered: RenderedPage = { bitmap: own, page };
+    if (slotFallback) slotFallback.current = rendered;
+    return rendered;
   }
   const previous = slotFallback?.current ?? null;
-  return previous && isBitmapDrawable(previous) ? previous : null;
+  return previous && isBitmapDrawable(previous.bitmap) ? previous : null;
 }
 
 /** `value` once it has stayed `ms` without changing, so a zoom under way asks for no render at each step; the first at once. */

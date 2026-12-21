@@ -37,6 +37,8 @@ export function ShowTool({ viewer }: ToolProps): React.JSX.Element {
     if (!handout) setLast(null);
   }, [handout]);
   const inView = shownPages(viewer, pageCount).join(',');
+  const inViewRef = useRef(inView);
+  inViewRef.current = inView;
 
   useEffect(() => dispatch({ type: 'turned' }), [inView]);
   const open = state.kind === 'drawing' || state.kind === 'boxed';
@@ -49,24 +51,32 @@ export function ShowTool({ viewer }: ToolProps): React.JSX.Element {
   // for the next. Shown to nobody (Atlas says why), the area stays as a box, to be shown once the players are there.
   const send = useCallback((area: PageArea, start: ShowAction): void => {
     if (showing.current || !playerView) return;
+    const startedView = inViewRef.current;
     showing.current = true;
     dispatch(start);
     showArea(session.document, playerView, area, handoutName(book, area.page)).then((shown) => {
-      dispatch({ type: shown ? 'shown' : 'failed' });
+      dispatch({ type: shown || inViewRef.current !== startedView ? 'shown' : 'failed' });
       if (shown) setLast(area);
     }, (error: unknown) => {
       console.error('[Atlas Books] A piece of a page could not be shown to the players', error);
       showNotice(t('reader.show.failed'));
-      dispatch({ type: 'failed' });
+      dispatch({ type: inViewRef.current === startedView ? 'failed' : 'shown' });
     }).finally(() => {
       showing.current = false;
     });
   }, [playerView, session, book]);
   const show = useCallback((): void => {
-    if (state.kind === 'boxed' && !state.held) send({ page: state.page, rect: state.rect }, { type: 'show' });
+    if (state.kind === 'boxed' && !state.held) {
+      send({ page: state.page, rect: state.rect, ...(state.source?.draws && { draws: state.source.draws }) }, { type: 'show' });
+    }
   }, [state, send]);
   const showPicture = useCallback((page: number, picture: PagePicture): void => {
-    if (state.kind === 'none') send({ page, rect: picture.rect, draws: picture.draws }, { type: 'showPicture', page, rect: picture.rect });
+    if (state.kind === 'none') {
+      send(
+        { page, rect: picture.rect, draws: picture.draws },
+        { type: 'showPicture', page, rect: picture.rect, source: { page, rect: picture.rect, draws: picture.draws } },
+      );
+    }
   }, [state, send]);
   const pictures = usePagePictures(session.document, [...hosts.pages.keys()]);
 

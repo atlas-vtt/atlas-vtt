@@ -75,7 +75,7 @@ async function bookPage(page: number, paper: string): Promise<PageBitmap> {
 }
 
 function Page({ page, width, height, scale, base }: PageSlot): React.JSX.Element {
-  const bitmap = usePageRender(page, scale, base);
+  const bitmap = usePageRender(page, scale, base)?.bitmap ?? null;
   // Drawn as the reader draws a page (`ReaderPage`): its canvas hidden until its picture is drawn, and the page not
   // drawn until then for a flight that waits on it.
   return React.createElement('div', { className: 'asi-book-page asi-reader-page', style: { width, height } }, React.createElement(BitmapCanvas, { bitmap, className: 'asi-book-page__canvas asi-region__canvas' }));

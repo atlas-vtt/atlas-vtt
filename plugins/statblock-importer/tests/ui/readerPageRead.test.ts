@@ -99,3 +99,59 @@ describe('a Read page whose picture is not drawn yet', () => {
     act(() => root.unmount());
   });
 });
+
+describe('highlight hover state across reused page slots', () => {
+  it('clears hovered highlight when turning to a highlight-free page and back', async () => {
+    const highlight = {
+      id: 'h1',
+      page: 0,
+      color: 'yellow' as const,
+      rects: [[100, 100, 300, 200] as const],
+      text: 'Crypt',
+      createdAt: 1,
+    };
+    const reader = { page: () => new Promise<never>(() => undefined), store: createStore(() => ({ highlights: [highlight] })) };
+    const document_ = { pageSize: () => ({ width: 600, height: 800 }), cachedPageImage: () => null, pageImage: () => new Promise(() => undefined) };
+    const { session } = sessionStandIn({ reader, document: document_ }, { extracted: false });
+    const value = { focus: IDLE, dispatchFocus: () => undefined, mark: null, go: () => undefined, link: () => null };
+    const host = document.body.appendChild(document.createElement('div'));
+    const root = createRoot(host);
+    const renderAt = async (page: number): Promise<void> => {
+      await act(async () => {
+        root.render(React.createElement(
+          PanelProvider,
+          {
+            value: panelOf(session),
+            children: React.createElement(
+              ReaderProvider,
+              {
+                value,
+                children: React.createElement(ReaderPage, { page, width: 300, height: 400, scale: 1, base: 1, onEmptyPress: () => undefined }),
+              },
+            ),
+          },
+        ));
+        await Promise.resolve();
+      });
+    };
+
+    await renderAt(0);
+    const pageEl = host.querySelector<HTMLElement>('.asi-reader-page')!;
+    pageEl.getBoundingClientRect = () => ({ left: 0, top: 0, right: 300, bottom: 400, x: 0, y: 0, width: 300, height: 400, toJSON: () => ({}) });
+
+    // Hover over highlight on page 0 (page (200, 150) -> screen (100, 75)).
+    act(() => {
+      pageEl.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 100, clientY: 75 }));
+    });
+    expect(pageEl.hasAttribute('data-over-highlight')).toBe(true);
+
+    // Reuse slot on highlight-free page 1, move pointer, then return to page 0 without hovering highlight.
+    await renderAt(1);
+    act(() => {
+      pageEl.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 10, clientY: 10 }));
+    });
+    await renderAt(0);
+    expect(pageEl.hasAttribute('data-over-highlight')).toBe(false);
+    act(() => root.unmount());
+  });
+});
