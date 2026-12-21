@@ -73,7 +73,8 @@ describe('the notes on this book\'s highlights', () => {
     stage.press('ArrowDown');
     stage.press('Enter');
     expect(stage.places.at(-1)).toEqual({ page: 2, top: 100, focus: { type: 'open', id: 'toll', page: 2 } });
-    expect(stage.marks.filter((mark) => mark !== null)).toEqual([]);
+    // A note gone to sets no text match apart: the query's matches stand on the pages as typed, none current.
+    expect(stage.marks.filter((mark) => mark !== null && (mark.hit !== null || mark.since !== null))).toEqual([]);
   });
 
   it('finds a note as it is typed, while the search stands', async () => {
