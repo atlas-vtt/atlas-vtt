@@ -6,7 +6,6 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from 'obsidian';
 import { Header, type HeaderProps } from '../../src/app/packages/components/asset-manager/components/Header';
-import { NavigationHistory } from '../../src/app/packages/components/asset-manager/NavigationHistory';
 
 /** The Obsidian variables the header's sizes come from, at their default values. */
 const OBSIDIAN = `
@@ -33,11 +32,6 @@ function headerProps(tokens: number): HeaderProps {
     onCreateFolder: noop,
     sidebarToggleLabel: 'Hide sidebar',
     onToggleSidebar: noop,
-    sel: {
-      navigationHistory: new NavigationHistory(),
-      handleNavigateBack: noop,
-      handleNavigateForward: noop,
-    },
     onShowArmarium: noop,
   };
 }
@@ -60,7 +54,7 @@ function layoutProblems(header: HTMLElement): string[] {
   const bounds = header.getBoundingClientRect();
   const controls = shownControls(header).map((control) => ({ name: control.className, rect: control.getBoundingClientRect() }));
   const problems: string[] = [];
-  if (controls.length < 5) problems.push(`only ${controls.length} controls found`);
+  if (controls.length < 4) problems.push(`only ${controls.length} controls found`);
   controls.forEach((a, index) => {
     if (a.rect.left < bounds.left - SLACK || a.rect.right > bounds.right + SLACK) problems.push(`${a.name} leaves the header`);
     for (const b of controls.slice(index + 1)) {
@@ -131,6 +125,16 @@ describe('the asset manager header', () => {
     expect(narrow.querySelector('.atlas-asset-manager-tabs')?.getClientRects()).toHaveLength(0);
     const tops = new Set(shownControls(narrow).map((control) => Math.round(control.getBoundingClientRect().top + control.offsetHeight / 2)));
     expect(tops.size).toBe(1);
+  });
+
+  it('keeps the tabs side by side down to a 770px header', async () => {
+    let folded = 0;
+    for (let width = 1100; width >= 600 && folded === 0; width -= 2) {
+      const header = await show(width);
+      if (header.querySelector('.atlas-asset-manager-tabs')?.getClientRects().length === 0) folded = width;
+    }
+    expect(folded).toBeGreaterThan(0);
+    expect(folded).toBeLessThan(770);
   });
 
   it.each([1500, 1200, 1000, 900])('puts the tabs right after the navigation and the search at its end at %ipx', async (width) => {

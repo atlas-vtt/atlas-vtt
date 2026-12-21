@@ -1,13 +1,12 @@
 import React, { useRef } from 'react';
 import {
-  Plus, ChevronLeft, ChevronRight, FolderPlus, PanelLeft,
+  Plus, ChevronLeft, FolderPlus, PanelLeft,
   Map as MapIcon, Swords, Castle, BookPlus,
 } from 'lucide-react';
 import { Button } from '../../primitives/button';
 import { LabelTooltip } from '../../primitives/tooltip';
 import type { App } from 'obsidian';
 import type { Tab } from '../types';
-import type { SelectionState } from '../hooks/useSelectionHandlers';
 import { HeaderMenu, type HeaderMenuHandle } from './HeaderMenu';
 import { modShortcut } from '../utils/modShortcut';
 import { HeaderSearch } from './HeaderSearch';
@@ -15,6 +14,7 @@ import type { FilterSearch } from '../hooks/useFilterSearch';
 import { useHeaderCompaction } from '../hooks/useHeaderCompaction';
 import { TabSwitcher } from './TabSwitcher';
 import { ArmariumActions } from './ArmariumActions';
+import { StepButton } from './LocationBar';
 import { CollectionGlyph } from './collectionGlyph';
 import { TokenIcon } from '../../../../react/components/TokenIcon';
 import { tabHasFolders } from '../utils/tabKinds';
@@ -46,13 +46,11 @@ export interface HeaderProps {
   createMenu?: React.Ref<HeaderMenuHandle>;
   sidebarToggleLabel: string;
   onToggleSidebar: () => void;
-  sel: Pick<
-    SelectionState,
-    'navigationHistory' | 'handleNavigateBack' | 'handleNavigateForward'
-  >;
   /**
-   * Set while the Armarium is shown: no tab is current, Back leads to the library, and the store's actions stand
-   * where the search and Create do, which belong to the library.
+   * Set while the Armarium is shown: no tab is current, and the store's actions stand where the search and Create do,
+   * which belong to the library. Its Back to the library leads them: the folders' Back and Forward stand in the
+   * library's location row, which the store has none of, and a Back on the left would move the tabs under the
+   * pointer that just chose the store.
    */
   armarium?: { onBack: () => void; onReload: () => void; page: string; onShare: (what: ShareWhat) => void } | undefined;
   /** Shows the Armarium: the last place of the tab strip, current while `armarium` is set. */
@@ -62,7 +60,7 @@ export interface HeaderProps {
 }
 
 /**
- * One-row toolbar: navigation on the left, asset type (and the Armarium) in the
+ * One-row toolbar: the sidebar toggle on the left, asset type (and the Armarium) in the
  * centre, search and create on the right. When its controls do not fit, the
  * tabs and the search fold into a menu and a button (`useHeaderCompaction`),
  * so they never overlap.
@@ -86,12 +84,10 @@ export function Header({
   createMenu,
   sidebarToggleLabel,
   onToggleSidebar,
-  sel,
   armarium,
   onShowArmarium,
   pick,
 }: HeaderProps): React.JSX.Element {
-  const backLabel = armarium ? t('armarium.backToLibrary') : t('common.back');
   const toolbarRef = useRef<HTMLDivElement>(null);
   useHeaderCompaction(toolbarRef);
 
@@ -105,31 +101,8 @@ export function Header({
               size="icon"
               className="atlas-am-icon-btn atlas-sidebar-toggle-btn"
               onClick={onToggleSidebar}
-              aria-label={sidebarToggleLabel}
             >
               <PanelLeft />
-            </Button>
-          </LabelTooltip>
-          <LabelTooltip label={backLabel}>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="atlas-am-icon-btn"
-              onClick={armarium ? armarium.onBack : sel.handleNavigateBack}
-              disabled={armarium === undefined && !sel.navigationHistory.canGoBack()}
-            >
-              <ChevronLeft />
-            </Button>
-          </LabelTooltip>
-          <LabelTooltip label={t('am.header.forward')}>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="atlas-am-icon-btn"
-              onClick={sel.handleNavigateForward}
-              disabled={armarium !== undefined || !sel.navigationHistory.canGoForward()}
-            >
-              <ChevronRight />
             </Button>
           </LabelTooltip>
         </div>
@@ -142,6 +115,7 @@ export function Header({
 
         {armarium ? (
           <div className="atlas-am-toolbar-right atlas-am-toolbar-right--armarium">
+            <StepButton label={t('armarium.backToLibrary')} icon={ChevronLeft} onClick={armarium.onBack} />
             <ArmariumActions onReload={armarium.onReload} page={armarium.page} onShare={armarium.onShare} />
           </div>
         ) : (

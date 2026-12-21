@@ -52,7 +52,6 @@ describe('the asset manager', () => {
         onCreateFolder={vi.fn()}
         sidebarToggleLabel="Sidebar"
         onToggleSidebar={vi.fn()}
-        sel={{ navigationHistory: { canGoBack: () => false, canGoForward: () => false }, handleNavigateBack: vi.fn(), handleNavigateForward: vi.fn() } as never}
       />,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Create' }));
