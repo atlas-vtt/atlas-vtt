@@ -266,6 +266,12 @@
 
 .atlas-am-toolbar-right--armarium {
   grid-template-columns: none;
+
+  // Back to the library, at the size of the store's actions beside it.
+  > .atlas-am-icon-btn.btn {
+    width: $header-control-height;
+    height: $header-control-height;
+  }
 }
 
 .atlas-am-armarium-actions {

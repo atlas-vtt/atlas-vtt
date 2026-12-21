@@ -248,7 +248,6 @@ export default function AssetManager({ isOpen: isOpenProp, onClose, initialTab, 
             createMenu={createMenu}
             sidebarToggleLabel={sidebar.toggleLabel}
             onToggleSidebar={sidebar.toggle}
-            sel={sel}
             {...(pick ? { pick } : { onShowArmarium: () => armarium.show() })}
             armarium={armarium.shown ? { onBack: armarium.leave, onReload: armarium.reload, page: armarium.page, onShare: (what) => shareInArmarium({ what }) } : undefined}
           />
@@ -268,7 +267,7 @@ export default function AssetManager({ isOpen: isOpenProp, onClose, initialTab, 
                   activeTab={shown.tab}
                   path={isFiltering ? [] : shown.folderPath}
                   onNavigateToFolder={sel.handleNavigateToFolder}
-                  sort={sel}
+                  sel={sel}
                 />
                 <div className="atlas-asset-manager-main">
                   <AssetTagMenuContext.Provider value={tagMenuActions}>
