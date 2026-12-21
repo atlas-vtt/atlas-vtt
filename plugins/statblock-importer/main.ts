@@ -26,6 +26,7 @@ import { shelfNumbers, shelfOf } from './src/plugin/shelfOf';
 import type { Shelf } from './src/shelf/Shelf';
 import { followMainWindow } from './src/plugin/mainWindow';
 import { registerBookWindows } from './src/plugin/bookWindows';
+import { StashedBooks } from './src/plugin/StashedBooks';
 import { BookWindowView } from './src/plugin/BookWindowView';
 import { SetAsideNotices } from './src/plugin/setAsideNotices';
 import { setAsideText, unopenedText, unwrittenText } from './src/plugin/unopenedText';
@@ -111,6 +112,7 @@ export default class AtlasStatblockImporter extends Plugin {
     // A book is read in Atlas's DM screen too, where Atlas shows books in its boxes; the importer's going takes it away.
     // A book can be moved into a window of its own, for a second screen; Obsidian brings those windows back at start.
     registerBookWindows(this, { overlay: importer.bookOverlay, library: books });
+    this.register(new StashedBooks({ app: this.app, atlas, importer, overlay: importer.bookOverlay }).start());
     const screens = new BookScreens(importer, importer.bookOverlay.rests);
     this.register(setAside.follow(importer.bookOverlay.rests));
     this.register(() => screens.closeAll());

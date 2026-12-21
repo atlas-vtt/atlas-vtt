@@ -2,12 +2,19 @@ import { quietly } from './LayerPanel';
 import type { PlaceEvent } from './panelPlace';
 import type { PanelStore } from './panelStore';
 
+/** Live metadata update for a mounted stash-only card. */
+export type StashCardMeta = (change: { label?: string; cover?: string | null }) => void;
+
 /** A stash-only card placed into `PanelStash` beside stashed book panels (e.g. a pinned book-page preview). */
 export interface StashCardSpec {
   readonly label: string;
   readonly cover: string | null;
   readonly onShow: () => void;
   readonly onClose: () => void;
+  /** Called when the card is mounted into the store, providing a live metadata updater. */
+  readonly onReady?: (setMeta: StashCardMeta) => void;
+  /** Called when the layer itself is dismissed (tab closed / plugin unloading), distinct from user `onClose`. */
+  readonly onDismiss?: () => void;
 }
 
 const ZERO_RECT = { x: 0, y: 0, width: 0, height: 0 } as const;
@@ -17,7 +24,7 @@ const ZERO_RECT = { x: 0, y: 0, width: 0, height: 0 } as const;
  * without mounting a `PanelFrame`, and notifies `onEmpty` whenever removing one may leave the layer empty.
  */
 export class ExternalStash {
-  private readonly entries = new Map<number, Pick<StashCardSpec, 'onShow' | 'onClose'>>();
+  private readonly entries = new Map<number, Pick<StashCardSpec, 'onShow' | 'onClose' | 'onDismiss'>>();
 
   constructor(
     private readonly store: PanelStore,
@@ -30,10 +37,14 @@ export class ExternalStash {
   }
 
   add(id: number, card: StashCardSpec): () => void {
-    this.entries.set(id, { onShow: card.onShow, onClose: card.onClose });
+    this.entries.set(id, { onShow: card.onShow, onClose: card.onClose, ...(card.onDismiss && { onDismiss: card.onDismiss }) });
     this.store.dispatch({
       type: 'add',
       panel: { id, key: `stash:${id}`, label: card.label, cover: card.cover, mode: 'floating', place: 'stashed', rect: ZERO_RECT, stashOnly: true },
+    });
+    card.onReady?.((change) => {
+      if (!this.entries.has(id)) return;
+      this.store.dispatch({ type: 'meta', id, ...change });
     });
     return () => {
       if (!this.entries.delete(id)) return;
@@ -60,7 +71,11 @@ export class ExternalStash {
   }
 
   clear(): void {
-    for (const id of [...this.entries.keys()]) this.store.dispatch({ type: 'remove', id });
+    const previous = [...this.entries.entries()];
     this.entries.clear();
+    for (const [id, entry] of previous) {
+      this.store.dispatch({ type: 'remove', id });
+      if (entry.onDismiss) quietly(entry.onDismiss, 'stashCard.onDismiss');
+    }
   }
 }
