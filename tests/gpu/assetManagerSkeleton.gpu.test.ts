@@ -6,7 +6,6 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from 'obsidian';
 import { Content, type ContentProps } from '../../src/app/packages/components/asset-manager/components/Content';
-import { TabSwitcher } from '../../src/app/packages/components/asset-manager/components/TabSwitcher';
 import { RevealImage } from '../../src/app/packages/components/primitives/RevealImage';
 import type { AnyAsset, Tab } from '../../src/app/packages/components/asset-manager/types';
 
@@ -261,23 +260,6 @@ describe('the asset manager while its content loads', () => {
     show(first);
     expect(host.querySelector('img')?.hasAttribute('data-shown')).toBe(true);
     expect(host.querySelector('.atlas-image-placeholder')).toBeNull();
-  });
-
-  it('keeps the tabs where they are when their counts arrive', async () => {
-    host.style.width = '1400px';
-    const widthWith = async (assetCounts: Record<Tab, number> | null): Promise<number[]> => {
-      flushSync(() => root.render(React.createElement('div', { className: 'atlas-asset-manager-header' },
-        React.createElement(TabSwitcher, { activeTab: 'tokens', onTabChange: noop, assetCounts }))));
-      await expect.poll(() => host.querySelectorAll('.atlas-tab-button').length).toBe(5);
-      await settled();
-      return Array.from(host.querySelectorAll<HTMLElement>('.atlas-tab-button')).map((tab) => tab.getBoundingClientRect().width);
-    };
-
-    const counting = await widthWith(null);
-    const counted = await widthWith({ scenes: 12, maps: 34, encounters: 5, tokens: 87, party: 4, books: 0 });
-
-    expect(counting).toHaveLength(5);
-    counting.forEach((width, index) => expect(Math.abs(width - counted[index]!)).toBeLessThanOrEqual(SLACK));
   });
 
   it('shows each book as its cover alone, in its format\'s shape on one line, with its ⋯ button in the cover\'s corner', async () => {

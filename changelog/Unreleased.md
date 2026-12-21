@@ -16,6 +16,7 @@
 
 - In the asset manager, Back and Forward now stand in the row with the folder path, right before it, so the tabs have more room and fold into their menu only in a narrower window. In the Armarium, Back to the library stands beside the store's actions.
 - Tags are listed alphabetically in the asset manager's sidebar and under Manage tags and collections.
+- The asset manager's tabs no longer show how many items each holds, so the header has more room.
 - Versatile damage such as "1d8/1d10" in statblocks and notes rolls as two separate rolls.
 
 ## Fixed

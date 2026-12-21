@@ -77,11 +77,6 @@
 
 // ── Header and sidebar ──────────────────────────────────────────────────────
 
-// As wide as the two digits a count has room for, so the tabs do not move when it arrives.
-.atlas-tab-count .atlas-skeleton {
-  width: 2ch;
-}
-
 .atlas-tag-skeleton {
   height: $control-height;
   padding: 0 $spacing-s;

@@ -32,7 +32,6 @@ function headerProps(armariumShown: boolean): HeaderProps {
     query: { suggestionsFor: () => null, commit: (text) => text, chips: [], activeCount: 0, panel: null, reset: noop },
     activeTab: 'tokens',
     onTabChange: noop,
-    assetCounts: { scenes: 12, maps: 34, encounters: 5, tokens: 412, party: 4, books: 0 },
     onCreateFolder: noop,
     sidebarToggleLabel: 'Hide sidebar',
     onToggleSidebar: noop,

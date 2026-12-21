@@ -126,7 +126,6 @@ export async function openLibrary(tab: Tab, opening: LibraryOpening): Promise<El
             />
             <Header
               app={app} search="" onSearch={noop} query={search} activeTab={tab} onTabChange={noop}
-              assetCounts={{ scenes: 12, maps: 34, encounters: 5, tokens: 412, party: 4, books: 0 }}
               onCreateTokens={noop} onCreateMap={noop} onGenerateDungeon={noop} onCreateEncounter={noop} onCreateCollection={noop} onCreateFolder={noop}
               sidebarToggleLabel={t('am.hideSidebar')} onToggleSidebar={noop}
               onShowArmarium={noop}
