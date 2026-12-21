@@ -10,7 +10,7 @@ import { useFilterSearch, useSearchKeywords, type FilterSearch, type SearchKeywo
 import { useLoadingReveal } from '../../primitives/useLoadingReveal';
 import { sortAssets } from '../utils/assetSort';
 import { filterFolders, isFiltering as narrows, type AssetFilter } from '../utils/assetFilter';
-import { isAddingCard } from '../utils/bookCards';
+import { isAddingCard, onListedShelf } from '../utils/bookCards';
 import { useBookProvider } from './useBookCards';
 
 const NO_ASSETS: AnyAsset[] = [];
@@ -80,7 +80,7 @@ export function useDisplayedContent({ isOpen, activeTab, selectedCollection, sea
   });
 
   const displayedAssets = useMemo(
-    () => sortAssets(creature.assets, sel.sortBy, sel.sortOrder, creature.ratingOf),
+    () => onListedShelf(sortAssets(creature.assets, sel.sortBy, sel.sortOrder, creature.ratingOf)),
     [creature.assets, sel.sortBy, sel.sortOrder, creature.ratingOf],
   );
 

@@ -1,8 +1,9 @@
 import { searchHeadings, searchPageText } from '../read/searchEngine';
-import type { HeadingHit, TextLineHit } from '../read/searchModel';
+import type { HeadingHit, PageTextGroup, TextLineHit } from '../read/searchModel';
 import { withAlike } from '../read/searchNear';
 import { proximityRank, scanPageText, type PageScan } from '../read/searchPageText';
 import type { ParsedQuery } from '../read/searchQuery';
+import { isContentsLine } from '../read/snippetClean';
 import { runSlicedSearch, SEARCH_SLICE_MS, yieldMainThread } from '../read/slicedSearch';
 import type { ShelfHeld } from './shelfTypes';
 
@@ -25,6 +26,12 @@ export interface ShelfBookResult {
   readonly tier: 0 | 1 | 2;
   /** The best results, titles first. */
   readonly top: readonly (HeadingHit | TextLineHit)[];
+  /** The best results as an index lists them (the library's search on Atlas's Books tab): titles first, then a line a page. */
+  readonly byPage: readonly (HeadingHit | TextLineHit)[];
+  /** How many lines hold the search on each page a line of `byPage` is on, besides its titles. */
+  readonly pageLines: ReadonlyMap<number, number>;
+  /** How many of `count` the titles of `byPage` and the pages of its lines hold: the rest is what showing all adds. */
+  readonly shown: number;
   /** The book's words one letter off a typed one that were looked for in its place. */
   readonly alike: readonly string[];
 }
@@ -44,11 +51,35 @@ export class Slices {
   }
 }
 
+/** Where a result stands: its page and line. A title's line holds the search as its text, and is listed once, as the title. */
+export const lineOf = (hit: HeadingHit | TextLineHit): string => `${hit.page}:${hit.kind === 'text' ? hit.line : hit.place.line ?? ''}`;
+
 const scanOrder = (a: PageScan, b: PageScan): number => Number(a.near) - Number(b.near) || proximityRank(a.proximity) - proximityRank(b.proximity) || a.page - b.page;
+
+interface Paged {
+  readonly hits: (HeadingHit | TextLineHit)[];
+  readonly pageLines: Map<number, number>;
+  shown: number;
+}
+
+/**
+ * Adds a page that leads to the best results as an index lists them: its best line but its titles' own, and how many
+ * it holds. A page of titles' lines alone, or of a table of contents' beside titles, is listed as no line of its own:
+ * its titles are, and a contents' entry only points to one.
+ */
+function addPage(paged: Paged, group: PageTextGroup, titled: ReadonlySet<string>, hasTitles: boolean): void {
+  const lines = group.hits.filter((hit) => !titled.has(lineOf(hit)));
+  const line = lines.find((hit) => !isContentsLine(hit.parts)) ?? (hasTitles ? undefined : lines[0]);
+  paged.shown += group.count;
+  if (!line) return;
+  paged.hits.push(line);
+  paged.pageLines.set(group.page, lines.length);
+}
 
 /**
  * Searches one book as far as it is read: `null` where it holds nothing, `'stopped'` where the search was. Every page is
- * counted; lines are made ready only on the pages that lead, until the book's few are full.
+ * counted; lines are made ready only on the pages that lead, until the book's few are full, both as a list of lines
+ * and as an index lists them, a line a page.
  */
 export async function searchShelfBook({ book, index }: ShelfHeld, parsed: ParsedQuery, slices: Slices): Promise<ShelfBookResult | null | 'stopped'> {
   const pages = index.indexedPages;
@@ -67,11 +98,15 @@ export async function searchShelfBook({ book, index }: ShelfHeld, parsed: Parsed
   }
   if (titles.length === 0 && lines === 0) return null;
   const top: (HeadingHit | TextLineHit)[] = titles.slice(0, TOP_TITLES);
+  const paged: Paged = { hits: titles.slice(0, TOP_TITLES), pageLines: new Map(), shown: Math.min(titles.length, TOP_TITLES) };
+  const titled = new Set(titles.map(lineOf));
   for (const scan of scans.sort(scanOrder)) {
-    if (top.length >= TOP_RESULTS) break;
+    if (top.length >= TOP_RESULTS && paged.hits.length >= TOP_RESULTS) break;
     const page = pages[scan.page];
     const group = page && searchPageText(page, query);
-    if (group) top.push(...group.hits.slice(0, TOP_RESULTS - top.length));
+    if (!group) continue;
+    if (top.length < TOP_RESULTS) top.push(...group.hits.slice(0, TOP_RESULTS - top.length));
+    if (paged.hits.length < TOP_RESULTS) addPage(paged, group, titled, titles.length > 0);
   }
   const exact = titles.some((title) => !title.near) || scans.some((scan) => !scan.near);
   const leading = titles[0];
@@ -81,6 +116,9 @@ export async function searchShelfBook({ book, index }: ShelfHeld, parsed: Parsed
     count: titles.length + lines,
     tier: leading && !leading.near && leading.rank <= 1 ? 0 : exact ? 1 : 2,
     top,
+    byPage: paged.hits,
+    pageLines: paged.pageLines,
+    shown: paged.shown,
     alike: query.alike ? [...new Set(query.alike.flat())] : [],
   };
 }

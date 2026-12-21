@@ -5,6 +5,7 @@ import { openPdfDocument, type PdfWorkers } from '../book/pdfDocument';
 import type { BookLibrary } from '../library/BookLibrary';
 import type { PageNumbers } from '../read/pageNumbers';
 import { Shelf } from '../shelf/Shelf';
+import { bookTitle, isFileName } from '../shelf/bookTitle';
 import { printedNumbersOf } from '../shelf/shelfNumbers';
 import type { ShelfBook, ShelfHeld, ShelfPdf } from '../shelf/shelfTypes';
 import { bookNumbers } from '../ui/read/bookNumbers';
@@ -15,7 +16,7 @@ export interface ShelfParts {
   readonly app: App;
   readonly library: Pick<BookLibrary, 'getSnapshot' | 'subscribe'>;
   readonly names: Pick<AtlasBookNames, 'name' | 'subscribe'>;
-  readonly files: Pick<BookStore, 'entry' | 'searchIndexes'>;
+  readonly files: Pick<BookStore, 'entry' | 'searchIndexes' | 'pdfs'>;
   readonly sessions: Pick<BookSessions, 'forBook'>;
   readonly workers: PdfWorkers;
   readonly missingFile: string;
@@ -24,13 +25,31 @@ export interface ShelfParts {
 
 /**
  * The library's books for the search of all of them: every book the library lists whose page count it knows, under
- * the name Atlas's library shows it by. A book never read for search is read from its PDF where that lies in the
- * vault, in a document opened for that alone; a PDF with another hash there is not the book's.
+ * the name Atlas's library shows it by, or the PDF's own title where that name is only its file's (`bookTitle`). A
+ * book never read for search is read from its PDF where that lies in the vault, in a document opened for that alone; a
+ * PDF with another hash there is not the book's.
  */
 export function shelfOf({ app, library, names, files, sessions, workers, missingFile, show }: ShelfParts): Shelf {
+  // The PDFs' own titles, read from what was kept of each when it was last opened; `null` for none, or none yet.
+  const pdfTitles = new Map<string, string | null>();
+  const titlesRead = new Set<() => void>();
+  const pdfTitle = (sha256: string): string | null => {
+    const open = sessions.forBook(sha256)?.document.info.title;
+    if (open !== undefined) return open;
+    if (!pdfTitles.has(sha256)) {
+      pdfTitles.set(sha256, null);
+      void files.pdfs.read(sha256).then((known) => {
+        if (!known?.info.title) return;
+        pdfTitles.set(sha256, known.info.title);
+        for (const listener of [...titlesRead]) listener();
+      }, () => undefined);
+    }
+    return pdfTitles.get(sha256) ?? null;
+  };
   const books = (): ShelfBook[] => library.getSnapshot().books.flatMap((book) => {
     const pageCount = files.entry(book.sha256)?.pdf.pageCount ?? sessions.forBook(book.sha256)?.document.info.pageCount ?? 0;
-    return pageCount > 0 ? [{ sha256: book.sha256, title: names.name(book.sha256) ?? book.title, pageCount }] : [];
+    const name = names.name(book.sha256) ?? book.title;
+    return pageCount > 0 ? [{ sha256: book.sha256, title: isFileName(name) ? bookTitle(name, pdfTitle(book.sha256)) : name, pageCount }] : [];
   });
   const openPdf = async (sha256: string): Promise<ShelfPdf | null> => {
     const place = library.getSnapshot().books.find((book) => book.sha256 === sha256)?.pdf;
@@ -49,7 +68,8 @@ export function shelfOf({ app, library, names, files, sessions, workers, missing
   return new Shelf({
     books,
     onBooks: (listener) => {
-      const offs = [library.subscribe(listener), names.subscribe(listener)];
+      titlesRead.add(listener);
+      const offs = [library.subscribe(listener), names.subscribe(listener), () => titlesRead.delete(listener)];
       return () => offs.forEach((off) => off());
     },
     files: files.searchIndexes,

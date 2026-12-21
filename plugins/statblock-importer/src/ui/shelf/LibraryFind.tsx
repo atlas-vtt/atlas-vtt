@@ -13,9 +13,10 @@ import { LibraryRowView } from './LibraryRowView';
 import { useScrolledRows } from './useScrolledRows';
 import { useWholeBooks } from './useWholeBooks';
 
-/** How far a result's line stands in from the list's edge: where a book's name begins, past its cover. */
-const LINE_INSET = 56;
+/** How far a result's line stands in from the list's edge: past the cover, to where the book's name begins, and the page. */
+const LINE_INSET = 124;
 const NO_BOOKS: ReadonlySet<string> = new Set();
+const NO_WORDS: ReadonlySet<string> = new Set();
 
 export interface LibraryFindProps {
   readonly shelf: Shelf;
@@ -40,12 +41,12 @@ function notesOf(found: ShelfSearch, searched: boolean, books: number): Note[] {
 }
 
 /**
- * The search of the text of the library's books, under Atlas's books on its Books tab: one section, which folds away,
- * with each book that holds the search (its cover, its name, how much it holds), its best few results under it with
- * their page, and a row that lists all of them. Books join it as they answer; what answered the query before fades
- * while the one just typed is looked up. Only the rows in view of Atlas's scroller are mounted. The arrow keys walk
- * the list once it has the focus, Enter opens the current row, as a press does: a book on its own list of results, a
- * result at its place with the search's marks.
+ * The search of the text of the library's books, under Atlas's books on its Books tab: one section, headed as Atlas
+ * heads its own, which folds away, with each book that holds the search (its cover, its name, how much it holds) and
+ * an index of it under it (`libraryRows`), and a button that lists all of its results. Books join it as they answer;
+ * what answered the query before fades while the one just typed is looked up. Only the rows in view of Atlas's
+ * scroller are mounted. The arrow keys walk the list once it has the focus, Enter opens the current row, as a press
+ * does: a book on its own list of results, a result at its place with the search's marks.
  */
 export function LibraryFind({ shelf, query, within, cover, numbers, onOpen }: LibraryFindProps): React.JSX.Element {
   const found = useShelfSearch(shelf, query, true, null, within);
@@ -70,6 +71,7 @@ export function LibraryFind({ shelf, query, within, cover, numbers, onOpen }: Li
     const each = heldBy.get(sha256);
     return (each && numbers(each)) ?? undefined;
   }, [heldBy, numbers]);
+  const wordsOf = (sha256: string): ReadonlySet<string> => heldBy.get(sha256)?.index.vocabulary ?? NO_WORDS;
 
   useLayoutEffect(() => {
     const view = list?.ownerDocument.defaultView;
@@ -101,7 +103,7 @@ export function LibraryFind({ shelf, query, within, cover, numbers, onOpen }: Li
     }
     const sha256 = row.kind === 'book' ? row.book.sha256 : row.sha256;
     const alike = answer.books.find((book) => book.sha256 === sha256)?.alike ?? [];
-    open(sha256, { query: typed, hit: row.kind === 'hit' ? row.hit : null, alike });
+    open(sha256, { query: typed, hit: row.kind === 'book' ? null : row.hit, alike });
   }, []);
   const point = useCallback((index: number): void => {
     const key = latest.current.rows[index]?.key ?? null;
@@ -137,21 +139,23 @@ export function LibraryFind({ shelf, query, within, cover, numbers, onOpen }: Li
   const visible = rows.slice(shown.from, shown.to);
   return (
     <section className="asi-library-find" data-stale={found.stale || undefined} onContextMenu={(event) => event.stopPropagation()}>
-      <div
-        className="asi-library-find__head"
-        role="button"
-        tabIndex={0}
-        aria-expanded={!collapsed}
-        onClick={() => setCollapsed((before) => !before)}
-        onKeyDown={(event) => {
-          if (event.key !== 'Enter' && event.key !== ' ') return;
-          event.preventDefault();
-          setCollapsed((before) => !before);
-        }}
-      >
-        <ChevronDown className="asi-library-find__chevron" data-collapsed={collapsed || undefined} aria-hidden="true" />
-        <h3>{t('library.find.inText')}</h3>
-        {total > 0 && <span className="asi-library-find__count">{t('book.find.tally', { count: total })}</span>}
+      <div className="asi-library-find__head-row">
+        <div
+          className="asi-library-find__head"
+          role="button"
+          tabIndex={0}
+          aria-expanded={!collapsed}
+          onClick={() => setCollapsed((before) => !before)}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter' && event.key !== ' ') return;
+            event.preventDefault();
+            setCollapsed((before) => !before);
+          }}
+        >
+          <ChevronDown className="asi-library-find__chevron" data-collapsed={collapsed || undefined} aria-hidden="true" />
+          <h3>{t('library.find.inText')}</h3>
+          {total > 0 && <span className="asi-library-find__count">{total}</span>}
+        </div>
       </div>
       {!collapsed && rows.length > 0 && (
         <div
@@ -176,7 +180,8 @@ export function LibraryFind({ shelf, query, within, cover, numbers, onOpen }: Li
                 top={rowTop(row, starts[index] ?? 0)}
                 current={index === current}
                 cover={row.kind === 'book' ? cover(sha256) : null}
-                numbers={row.kind === 'hit' ? numbersOf(sha256) : undefined}
+                numbers={row.kind === 'section' || row.kind === 'page' ? numbersOf(sha256) : undefined}
+                words={row.kind === 'page' ? wordsOf(sha256) : NO_WORDS}
                 total={totalOf(row)}
                 lead={lead}
                 onPick={pick}
