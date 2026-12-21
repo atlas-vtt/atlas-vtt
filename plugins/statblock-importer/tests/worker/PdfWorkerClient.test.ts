@@ -323,6 +323,48 @@ describe('PdfWorkerClient', () => {
     workers[0]?.answer(workers[0].received[1]?.id ?? 0, bmC);
     expect(await c).toEqual(bmC);
   });
+
+  it('closes transferred ImageBitmaps that arrive after an in-flight render was aborted', async () => {
+    const { client, workers } = setup();
+    const controller = new AbortController();
+    const pending = rejection(client.call({ method: 'render', page: 0, rect: null, scale: 1 }, { lane: 'render', signal: controller.signal }));
+    expect(methods(workers[0])).toEqual(['render0']);
+    controller.abort();
+    expect((await pending).kind).toBe('aborted');
+    const close = vi.fn();
+    workers[0]?.answer(1, { width: 100, height: 100, bitmap: { width: 100, height: 100, close } as unknown as ImageBitmap, rgba: null });
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps picture-alone renders with draws out of plain render-regions batches', async () => {
+    const { client, workers } = setup();
+    const alone = client.call({ method: 'render', page: 2, rect: [0, 0, 50, 50], scale: 1, draws: [0] }, { lane: 'render' });
+    const plain = client.call({ method: 'render', page: 2, rect: [60, 0, 110, 50], scale: 1 }, { lane: 'render' });
+    await Promise.resolve();
+    expect(methods(workers[0])).toEqual(['render2']);
+    expect(workers[0]?.received[0]?.request).toMatchObject({ method: 'render', page: 2, draws: [0] });
+    const bm = { width: 50, height: 50, bitmap: null, rgba: null };
+    workers[0]?.answer(workers[0].received[0]?.id ?? 0, bm);
+    expect(await alone).toEqual(bm);
+    workers[0]?.answer(workers[0].received[1]?.id ?? 0, bm);
+    expect(await plain).toEqual(bm);
+  });
+
+  it('promotes a queued preload render ahead of waiting text and index tasks', async () => {
+    const { client, workers } = setup();
+    const first = client.call({ method: 'index-pages', pages: [0] }, { lane: 'index' });
+    const text = client.call({ method: 'reader-page', page: 1 }, { lane: 'text' });
+    const pre = client.call({ method: 'render', page: 2, rect: null, scale: 1 }, { lane: 'preload' });
+    expect(client.promote((req) => req.method === 'render' && req.page === 2, 'render')).toBe(true);
+    workers[0]?.answer(1, { pages: [] });
+    await first;
+    expect(methods(workers[0])).toEqual(['index-pages', 'render2']);
+    workers[0]?.answer(workers[0].received[1]?.id ?? 0, { width: 10, height: 10, bitmap: null, rgba: null });
+    await pre;
+    expect(methods(workers[0])).toEqual(['index-pages', 'render2', 'reader-page1']);
+    workers[0]?.answer(workers[0].received[2]?.id ?? 0, { lines: [], links: [], toPage: null });
+    await text;
+  });
 });
 
 describe('TaskQueue', () => {
@@ -339,5 +381,16 @@ describe('TaskQueue', () => {
     queue.push('render', 'r2');
     expect(queue.drain()).toEqual(['r2']);
     expect(queue.size).toBe(0);
+  });
+
+  it('promotes tasks from lower lanes into a higher lane without demoting higher lanes', () => {
+    const queue = new TaskQueue<string>();
+    queue.push('control', 'c1');
+    queue.push('text', 't1');
+    queue.push('preload', 'p1');
+    queue.push('index', 'i1');
+    expect(queue.promote((item) => item === 'c1', 'render')).toBe(false);
+    expect(queue.promote((item) => item === 'p1', 'render')).toBe(true);
+    expect([queue.shift(), queue.shift(), queue.shift(), queue.shift()]).toEqual(['c1', 'p1', 't1', 'i1']);
   });
 });

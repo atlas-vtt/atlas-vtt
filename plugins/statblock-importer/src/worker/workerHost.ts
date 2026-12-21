@@ -118,7 +118,7 @@ export class WorkerHost {
       }
       case 'scan-layer': return { result: this.scan.layer(request.page), transfer: [] };
       case 'reader-page': {
-        const page = this.opened().readerPage(request.page);
+        const page = this.opened().readerPage(request.page, this.mayExtract);
         return { result: this.mayExtract ? page : { ...page, lines: [] }, transfer: [] };
       }
       case 'page-labels': return { result: this.opened().pageLabels?.() ?? null, transfer: [] };
@@ -147,18 +147,23 @@ export class WorkerHost {
     const usableKnown = known && known.byteLength === byteSource.byteLength && (!sampleText || known.pageCount === 0 || known.textCoverage.sampled.length > 0) ? known : null;
     try {
       const runtimeLoading = this.deps.loadRuntime();
-      const sha256 = usableKnown ? usableKnown.sha256 : await byteSource.sha256(this.deps.sha256, (bytes) => read(bytes, byteSource.byteLength));
-      const runtime = await runtimeLoading;
-      const outcome = openMupdf(runtime.mupdf, { bytes: byteSource, sha256, known: usableKnown, sampleText, ...(password === undefined ? {} : { password }) });
-      if (outcome.kind !== 'opened') {
-        byteSource.close();
-        return outcome;
+      byteSource.prepare();
+      try {
+        const sha256 = usableKnown ? usableKnown.sha256 : await byteSource.sha256(this.deps.sha256, (bytes) => read(bytes, byteSource.byteLength));
+        const runtime = await runtimeLoading;
+        const outcome = openMupdf(runtime.mupdf, { bytes: byteSource, sha256, known: usableKnown, sampleText, ...(password === undefined ? {} : { password }) });
+        if (outcome.kind !== 'opened') {
+          byteSource.close();
+          return outcome;
+        }
+        this.source = outcome.source;
+        if (layers && Object.keys(layers).length > 0) outcome.source.applyLayerOverrides?.(layers);
+        const info = outcome.source.info();
+        this.mayExtract = info.mayExtract;
+        return { kind: 'opened', info };
+      } finally {
+        byteSource.idle();
       }
-      this.source = outcome.source;
-      if (layers && Object.keys(layers).length > 0) outcome.source.applyLayerOverrides?.(layers);
-      const info = outcome.source.info();
-      this.mayExtract = info.mayExtract;
-      return { kind: 'opened', info };
     } catch (error: unknown) {
       if (!this.source) byteSource.close();
       else this.close();
@@ -226,8 +231,9 @@ export class WorkerHost {
     return content;
   }
 
-  private indexPages(pages: readonly number[], budgetMs = 16): IndexedPageEntry[] {
+  private indexPages(pages: readonly number[], budgetMs = 16): readonly IndexedPageEntry[] {
     const source = this.readable();
+    if (source.indexPages) return source.indexPages(pages, budgetMs);
     const started = performance.now();
     const read: IndexedPageEntry[] = [];
     for (const page of pages) {

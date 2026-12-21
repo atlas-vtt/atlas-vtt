@@ -29,13 +29,15 @@ export interface PdfSource {
   /** The page's whole text layer, hidden text included, as lines of words in page points. */
   layerLines(index: number): LayerLine[];
   /** What the book's reader draws over the page: its text with a box per character, its links, its matrix from user space. */
-  readerPage(index: number): ReaderPage;
+  readerPage(index: number, extractText?: boolean): ReaderPage;
   /** The labels the PDF gives its pages, one per page; `null` where it gives none. */
   pageLabels?(): string[] | null;
   /** The images the page draws, in drawing order, where each lands and what of it shows. */
   imageDraws?(index: number): ImageDraw[];
   /** Compact page lines with font sizes, weights and bounding boxes for building the book search index. */
   indexPage?(index: number): RawIndexPage;
+  /** Reads a time-bounded slice of `pages` for the search index under one byte-source session. */
+  indexPages?(pages: readonly number[], budgetMs: number): readonly { readonly page: number; readonly data: RawIndexPage }[];
   /** Optional content groups (PDF layers) of the document, skipping unnamed internal layers. */
   layers?(): PdfLayer[];
   /** Changes one layer's visibility (`index` from `layers()`) and returns the updated layer list. */

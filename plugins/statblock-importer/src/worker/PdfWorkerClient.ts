@@ -1,7 +1,7 @@
 import { TaskQueue, type Lane } from './taskQueue';
 import { HANG_MS, WorkerTaskError, type RequestMessage, type ResponseMessage, type WorkerMethod, type WorkerProgress, type WorkerRequest, type WorkerResults } from './protocol';
 import { transferOf } from './openBytes';
-import { buildPictureBatch, buildRegionBatch, isBatchableRender, isPictureRender, isRegionRender, MAX_REGION_BATCH } from './regionBatch';
+import { buildPictureBatch, buildRegionBatch, closeUnusedBitmaps, isBatchableRender, isPictureRender, isRegionRender, MAX_REGION_BATCH } from './regionBatch';
 
 /**
  * The main thread's handle on the PDF worker. One task runs at a time, beside at most one that
@@ -55,7 +55,7 @@ interface Task {
   readonly onRead: ((read: number, total: number) => void) | null;
   readonly resolve: (result: WorkerResults[WorkerMethod]) => void;
   readonly reject: (error: WorkerTaskError) => void;
-  readonly lane: Lane;
+  lane: Lane;
   settled: boolean;
   /** Whether the worker has begun it: a task beside the one that reports its steps waits there until that one gives way. */
   started: boolean;
@@ -116,14 +116,15 @@ export class PdfWorkerClient {
   }
 
   /** Starts the worker now, so MuPDF's wasm is made ready while the PDF is still being read. */
-  start(): void {
-    if (!this.disposed) this.ensureWorker();
+  start(): void { if (!this.disposed) this.ensureWorker(); }
+
+  /** Promotes waiting tasks matching `match` from any lower-priority lane into `lane`. */
+  promote(match: (request: WorkerRequest) => boolean, lane: Lane): boolean {
+    return this.queue.promote((task) => !task.settled && match(task.request), lane, (task) => { task.lane = lane; });
   }
 
   /** Whether this client holds a live, healthy, idle worker that can be pooled and reused for another book. */
-  isIdleReusable(): boolean {
-    return !this.disposed && this.worker !== null && this.restarts === 0 && !this.running && !this.stepping && this.queue.size === 0 && !this.reopening;
-  }
+  isIdleReusable(): boolean { return !this.disposed && this.worker !== null && this.restarts === 0 && !this.running && !this.stepping && this.queue.size === 0 && !this.reopening; }
 
   dispose(): void {
     if (this.disposed) return;
@@ -135,9 +136,7 @@ export class PdfWorkerClient {
     for (const task of this.queue.drain()) this.settle(task, error);
   }
 
-  private underWay(): Task[] {
-    return [this.running, this.stepping].filter((task): task is Task => task !== null);
-  }
+  private underWay(): Task[] { return [this.running, this.stepping].filter((task): task is Task => task !== null); }
 
   private pump(): void {
     if (this.disposed || this.running || this.reopening) return;
@@ -208,7 +207,8 @@ export class PdfWorkerClient {
     this.finish(task);
     if (message.ok) {
       this.track(task, message.result);
-      this.settle(task, message.result);
+      if (task.settled) closeUnusedBitmaps(message.result);
+      else this.settle(task, message.result);
     } else if (message.kind === 'file-gone' && task.request.method !== 'open' && !task.retried && this.reopen) {
       this.recoverMovedFile(task, message.message);
       return;
@@ -280,7 +280,7 @@ export class PdfWorkerClient {
     const picture = isPictureRender(first.request);
     if (!picture && !isRegionRender(first.request)) return first;
     const { page } = first.request as { page: number };
-    const lane = picture ? first.lane : 'render';
+    const lane = first.lane;
     const match = (waiting: Task): boolean => !waiting.settled && (picture ? isPictureRender(waiting.request) : isRegionRender(waiting.request)) && (waiting.request as { page: number }).page === page;
     const siblings = this.queue.shiftMatching(lane, match, MAX_REGION_BATCH - 1);
     if (siblings.length === 0) return first;

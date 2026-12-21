@@ -111,6 +111,53 @@ describe('a book\'s PDF document', () => {
     await Promise.all([text, visible, preload]);
     doc.close();
   });
+
+  it('promotes a queued preload page render ahead of reader text when that page becomes visible', async () => {
+    const received: RequestMessage[] = [];
+    const listeners: ((event: MessageEvent<ResponseMessage>) => void)[] = [];
+    const worker: WorkerLike = {
+      postMessage: (msg) => void received.push(msg),
+      addEventListener: (type, fn) => { if (type === 'message') listeners.push(fn as (event: MessageEvent<ResponseMessage>) => void); },
+      terminate: () => undefined,
+    };
+    const reply = (id: number, result: Extract<ResponseMessage, { ok: true }>['result']): void => {
+      for (const fn of listeners) fn(new MessageEvent('message', { data: { id, ok: true, result } }));
+    };
+    const client = new PdfWorkerClient(() => worker);
+    const workers: PdfWorkers = { create: () => client, release: () => client.dispose() };
+    const opening = openPdfDocument({ workers, file: () => Promise.resolve(new ArrayBuffer(4)), unchanged: () => true, missingFile: TEXTS.missingFile });
+    await vi.waitFor(() => expect(received).toHaveLength(1));
+    reply(received[0]!.id, { kind: 'opened', info: scanInfo(6) });
+    const res = await opening;
+    if (res?.kind !== 'opened') throw new Error('The PDF did not open.');
+    const doc = res.document;
+
+    // Commit 1: page 0 is visible (in-flight), page 1 is preloaded (queued in preload), plus reader-page(0) in text.
+    const text0 = doc.readerPage(0);
+    const vis0 = doc.pageImage(0, null, 1, signal());
+    const pre1 = doc.pageImage(1, null, 1, signal());
+    await vi.waitFor(() => expect(received).toHaveLength(2));
+    expect(received[1]?.request).toMatchObject({ method: 'render', page: 0 });
+    // Flush microtasks so readerPage(0) and preload(1) are both queued behind render(0).
+    await Promise.resolve();
+    await Promise.resolve();
+
+    // Commit 2: user jumps to page 1 while page 0 is still rendering -> page 1 promotes ahead of reader-page(0)!
+    const text1 = doc.readerPage(1);
+    const vis1 = doc.pageImage(1, null, 1, signal());
+    reply(received[1]!.id, { width: 10, height: 10, bitmap: null, rgba: new Uint8ClampedArray(400) });
+    await vi.waitFor(() => expect(received).toHaveLength(3));
+    expect(received[2]?.request).toMatchObject({ method: 'render', page: 1 });
+    reply(received[2]!.id, { width: 10, height: 10, bitmap: null, rgba: new Uint8ClampedArray(400) });
+    await vi.waitFor(() => expect(received).toHaveLength(4));
+    expect(received[3]?.request).toMatchObject({ method: 'reader-page', page: 0 });
+    reply(received[3]!.id, { lines: [], links: [], toPage: null });
+    await vi.waitFor(() => expect(received).toHaveLength(5));
+    expect(received[4]?.request).toMatchObject({ method: 'reader-page', page: 1 });
+    reply(received[4]!.id, { lines: [], links: [], toPage: null });
+    await Promise.all([text0, vis0, pre1, text1, vis1]);
+    doc.close();
+  });
 });
 
 describe('a cover of a PDF no book holds open', () => {

@@ -1,5 +1,5 @@
 import type { Rect } from '../geometry/rect';
-import type { PageBitmap } from './protocol';
+import { WorkerTaskError, type PageBitmap } from './protocol';
 
 /**
  * Renders of page regions, least recently used out (plan §10: at most 40 bitmaps, 200 MB). A card
@@ -92,6 +92,7 @@ export class BitmapCache {
   private readonly pages: BitmapBucket;
   private readonly regions: BitmapBucket;
   private readonly pending = new Map<string, { promise: Promise<PageBitmap>; controller: AbortController; waiting: number }>();
+  private generation = 0;
 
   constructor(
     private readonly render: RenderRegion,
@@ -104,21 +105,30 @@ export class BitmapCache {
   }
 
   /** The region's render, from the cache or the worker; the render stops when everyone who asked has let go. */
-  get(page: number, rect: Rect | null, scale: number, signal: AbortSignal): Promise<PageBitmap> {
+  get(page: number, rect: Rect | null, scale: number, signal: AbortSignal, onJoin?: (step: number) => void): Promise<PageBitmap> {
+    if (signal.aborted) return Promise.reject(new WorkerTaskError('aborted', 'Cancelled.'));
     const step = scaleStep(scale);
     const key = bitmapKey(page, rect, step);
     const bucket = this.bucketFor(rect);
     const cached = bucket.used(key);
     if (cached) return Promise.resolve(cached);
     let job = this.pending.get(key);
-    if (!job) {
+    if (job) {
+      onJoin?.(step);
+    } else {
       const controller = new AbortController();
+      const startGen = this.generation;
       const settled = (): void => {
         if (this.pending.get(key) === created) this.pending.delete(key);
       };
       const created = {
         promise: this.render(page, rect, step, controller.signal).then((bitmap) => {
           settled();
+          // Do not cache renders that finished after a clear (e.g. layer toggle) or after every waiter aborted.
+          if (this.generation !== startGen || controller.signal.aborted) {
+            bitmap.bitmap?.close();
+            throw new WorkerTaskError('aborted', 'Cancelled.');
+          }
           bucket.keep(key, bitmap);
           return bitmap;
         }, (error: unknown) => {
@@ -133,14 +143,17 @@ export class BitmapCache {
     }
     const shared = job;
     shared.waiting++;
-    signal.addEventListener('abort', () => {
+    const onAbort = (): void => {
       shared.waiting--;
       if (shared.waiting > 0) return;
       // A stopped render settles only after this turn; one who asks for the region in it, as a page that moved to
       // another slot does, gets a render of its own instead of sharing this one's cancellation.
       if (this.pending.get(key) === shared) this.pending.delete(key);
       shared.controller.abort();
-    }, { once: true });
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+    const detach = (): void => signal.removeEventListener('abort', onAbort);
+    shared.promise.then(detach, detach);
     return shared.promise;
   }
 
@@ -168,6 +181,7 @@ export class BitmapCache {
   }
 
   clear(): void {
+    this.generation++;
     this.pages.clear();
     this.regions.clear();
     for (const job of this.pending.values()) job.controller.abort();

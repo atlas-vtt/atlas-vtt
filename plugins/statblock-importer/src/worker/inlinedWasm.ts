@@ -6,6 +6,17 @@ function nodeZlib(): typeof ZlibModule | null {
   return process.getBuiltinModule('node:zlib') ?? null;
 }
 
+function decodeBase64Browser(base64: string): Uint8Array<ArrayBuffer> {
+  const fromBase64: unknown = Reflect.get(Uint8Array, 'fromBase64');
+  if (typeof fromBase64 === 'function') {
+    return (fromBase64 as (input: string) => Uint8Array<ArrayBuffer>)(base64);
+  }
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+
 /** Decodes MuPDF's wasm from the copy inlined in the bundle: base64, then gzip. */
 export async function inlinedWasm(): Promise<Uint8Array<ArrayBuffer> | ArrayBuffer> {
   const zlib = nodeZlib();
@@ -18,9 +29,7 @@ export async function inlinedWasm(): Promise<Uint8Array<ArrayBuffer> | ArrayBuff
       });
     });
   }
-  const binary = atob(MUPDF_WASM_GZIP_BASE64);
-  const gzip = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) gzip[i] = binary.charCodeAt(i);
+  const gzip = decodeBase64Browser(MUPDF_WASM_GZIP_BASE64);
   const stream = new Blob([gzip]).stream().pipeThrough(new DecompressionStream('gzip'));
   return new Response(stream).arrayBuffer();
 }

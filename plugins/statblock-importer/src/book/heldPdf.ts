@@ -35,6 +35,11 @@ export class HeldPdf {
 
   constructor(private client: PdfWorkerClient | null, private readonly deps: HeldPdfDeps) {}
 
+  /** The currently held worker if open, without starting a reopen. */
+  current(): PdfWorkerClient | null {
+    return this.client;
+  }
+
   /** The worker with the PDF open, opened again where it was let go. */
   opened(): Promise<PdfWorkerClient> {
     if (this.client) return Promise.resolve(this.client);

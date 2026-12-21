@@ -8,11 +8,15 @@ import type { Mupdf } from './mupdfLoader';
  */
 export function readPageLabels(mupdf: Mupdf, doc: Document): string[] | null {
   if (!(doc instanceof mupdf.PDFDocument)) return null;
-  const labels = doc.getTrailer().get('Root').get('PageLabels');
+  const trailer = doc.getTrailer();
+  const root = trailer.get('Root');
+  const labels = root.get('PageLabels');
   try {
     if (!labels.isDictionary()) return null;
   } finally {
     if (!labels.isNull()) labels.destroy();
+    if (!root.isNull()) root.destroy();
+    if (!trailer.isNull()) trailer.destroy();
   }
   return Array.from({ length: doc.countPages() }, (_, index) => {
     const page = doc.loadPage(index);

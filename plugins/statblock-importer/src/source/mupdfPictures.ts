@@ -53,7 +53,8 @@ export function pageImageDraws(mupdf: Mupdf, page: Page | PDFPage): ImageDraw[] 
       stroke.destroy();
       clipBy(text as unknown as Bounded, ctm);
     },
-    clipImageMask: (_image, ctm) => {
+    clipImageMask: (image, ctm) => {
+      image.destroy();
       clips.push(intersect(toRect(mupdf.Rect.transform(UNIT, ctm)), bounds));
     },
     popClip: () => void clips.pop(),
@@ -69,8 +70,15 @@ export function pageImageDraws(mupdf: Mupdf, page: Page | PDFPage): ImageDraw[] 
       return 0;
     },
     endTile: () => void tiles--,
-    fillImage: (_image, ctm) => drawn(ctm, 'image'),
-    fillImageMask: (_image, ctm) => drawn(ctm, 'stencil'),
+    fillImage: (image, ctm) => {
+      image.destroy();
+      drawn(ctm, 'image');
+    },
+    fillImageMask: (image, ctm, colorspace) => {
+      image.destroy();
+      colorspace.destroy();
+      drawn(ctm, 'stencil');
+    },
   });
   try {
     page.run(device, mupdf.Matrix.identity);

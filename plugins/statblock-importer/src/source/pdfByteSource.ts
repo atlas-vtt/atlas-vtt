@@ -32,7 +32,7 @@ export interface PdfByteSource {
   close(): void;
 }
 
-const BLOCK_SIZE = 65_536;
+const BLOCK_SIZE = 131_072;
 const MAX_CACHED_BLOCKS = 64;
 const HASH_CHUNK_BYTES = 1024 * 1024;
 
@@ -57,7 +57,7 @@ function syncReaderCtor(): (new () => SyncFileReader) | null {
   return typeof ctor === 'function' ? (ctor as new () => SyncFileReader) : null;
 }
 
-/** LRU cache of fixed-size byte blocks, capped at `BLOCK_SIZE * MAX_CACHED_BLOCKS` (4 MiB). */
+/** LRU cache of fixed-size byte blocks, capped at `BLOCK_SIZE * MAX_CACHED_BLOCKS` (8 MiB). */
 class BlockCache {
   private readonly blocks = new Map<number, Uint8Array>();
 
@@ -126,6 +126,7 @@ class PathByteSource implements PdfByteSource {
   private readonly mtimeMs: number;
   private readonly cache = new BlockCache();
   private fd: number | null = null;
+  private active = 0;
   private failed: Error | null = null;
 
   constructor(private readonly fs: typeof FsModule, private readonly path: string) {
@@ -151,8 +152,8 @@ class PathByteSource implements PdfByteSource {
     }
   }
 
-  prepare(): void {
-    if (this.fd !== null) return;
+  private ensureOpen(): number {
+    if (this.fd !== null) return this.fd;
     const { fd, size, mtimeMs } = this.openChecked();
     if (size !== this.byteLength || mtimeMs !== this.mtimeMs) {
       try { this.fs.closeSync(fd); } catch { /* already closed */ }
@@ -160,14 +161,18 @@ class PathByteSource implements PdfByteSource {
       throw new PdfSourceGoneError('The PDF file changed on disk.');
     }
     this.fd = fd;
+    return fd;
+  }
+
+  prepare(): void {
+    this.ensureOpen();
+    this.active++;
   }
 
   read(target: Uint8Array, offset: number, length: number, position: number): number {
     try {
       return this.cache.read(this.byteLength, target, offset, length, position, (start, count) => {
-        if (this.fd === null) this.prepare();
-        const fd = this.fd;
-        if (fd === null) throw new PdfSourceGoneError('The PDF file is closed.');
+        const fd = this.ensureOpen();
         const block = new Uint8Array(count);
         const filled = readExact(this.fs, fd, block, start, count);
         return filled === count ? block : block.subarray(0, filled);
@@ -211,6 +216,8 @@ class PathByteSource implements PdfByteSource {
   }
 
   idle(): void {
+    if (this.active > 0) this.active--;
+    if (this.active > 0) return;
     const fd = this.fd;
     if (fd === null) return;
     this.fd = null;
@@ -218,6 +225,7 @@ class PathByteSource implements PdfByteSource {
   }
 
   close(): void {
+    this.active = 0;
     this.idle();
     this.cache.clear();
   }
