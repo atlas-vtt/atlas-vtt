@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { t } from '../../i18n';
 import { useAtlas, useBookName, useBookSession, usePageCount, usePanel } from '../panel/PanelContext';
@@ -11,7 +11,6 @@ import { NO_AREA, showReducer, type ShowAction } from './showState';
 import { ShowLayer } from './ShowLayer';
 import { ShowWorkProvider, type ShowWork } from './showWork';
 import { showNotice } from '../notice/notices';
-import { useTools } from '../tools/ToolsContext';
 import { useHandoutShown } from './useHandout';
 import { usePagePictures } from './usePagePictures';
 
@@ -30,12 +29,13 @@ export function ShowTool({ viewer }: ToolProps): React.JSX.Element {
   const hosts = useToolHosts();
   const [state, dispatch] = useReducer(showReducer, NO_AREA);
   const showing = useRef(false);
-  const tools = useTools();
-  // Players shown a handout, from here or from anywhere in Atlas: the tool is over, and its button takes the handout back.
+  // The area last shown from here, marked while players are shown a handout; the mark cannot tell one shown since from
+  // elsewhere in Atlas, so it goes only with the handout itself or the next one shown from here.
+  const [last, setLast] = useState<PageArea | null>(null);
   const handout = useHandoutShown();
   useEffect(() => {
-    if (handout) tools?.toggle('show');
-  }, [handout, tools]);
+    if (!handout) setLast(null);
+  }, [handout]);
   const inView = shownPages(viewer, pageCount).join(',');
 
   useEffect(() => dispatch({ type: 'turned' }), [inView]);
@@ -45,16 +45,15 @@ export function ShowTool({ viewer }: ToolProps): React.JSX.Element {
     return true;
   }) : undefined), [keys, open]);
 
-  // A box confirmed or a picture pressed: drawn from the PDF and shown. Shown to nobody (Atlas says why), the area stays
-  // as a box, to be shown once the players are there.
+  // A box confirmed or a picture pressed: drawn from the PDF and shown in place of any handout shown, the tool kept on
+  // for the next. Shown to nobody (Atlas says why), the area stays as a box, to be shown once the players are there.
   const send = useCallback((area: PageArea, start: ShowAction): void => {
     if (showing.current || !playerView) return;
     showing.current = true;
     dispatch(start);
     showArea(session.document, playerView, area, handoutName(book, area.page)).then((shown) => {
       dispatch({ type: shown ? 'shown' : 'failed' });
-      // Shown, the tool is over; Atlas that tells of its handout turns it off itself (above).
-      if (shown && !playerView.handout) tools?.toggle('show');
+      if (shown) setLast(area);
     }, (error: unknown) => {
       console.error('[Atlas Statblock Importer] A piece of a page could not be shown to the players', error);
       showNotice(t('reader.show.failed'));
@@ -62,7 +61,7 @@ export function ShowTool({ viewer }: ToolProps): React.JSX.Element {
     }).finally(() => {
       showing.current = false;
     });
-  }, [playerView, session, book, tools]);
+  }, [playerView, session, book]);
   const show = useCallback((): void => {
     if (state.kind === 'boxed' && !state.held) send({ page: state.page, rect: state.rect }, { type: 'show' });
   }, [state, send]);
@@ -71,7 +70,8 @@ export function ShowTool({ viewer }: ToolProps): React.JSX.Element {
   }, [state, send]);
   const pictures = usePagePictures(session.document, [...hosts.pages.keys()]);
 
-  const work = useMemo((): ShowWork => ({ state, dispatch, show, pictures, showPicture }), [state, show, pictures, showPicture]);
+  const shown = handout ? last : null;
+  const work = useMemo((): ShowWork => ({ state, dispatch, show, pictures, showPicture, shown }), [state, show, pictures, showPicture, shown]);
   return (
     <ShowWorkProvider value={work}>
       {[...hosts.pages].map(([page, host]) => createPortal(<ShowLayer page={page} />, host, `page-${page}`))}

@@ -11,7 +11,8 @@ import { standInHandout } from '../support/standInHandout';
 
 /**
  * The show tool in a book's real panel: the box drawn, shown once through Atlas's player view, busy while Atlas works,
- * a refusal said once, Escape's order, the box gone as the pages turn, and no tool where Atlas has no player view.
+ * the tool kept on for the next, which takes the handout's place, a refusal said once, Escape's order, the box gone as
+ * the pages turn, and no tool where Atlas has no player view.
  * jsdom draws no pictures: its canvas stands in, writing a PNG's signature (the browser test reads the real picture).
  */
 
@@ -72,6 +73,20 @@ const named = (panel: MountedPanel, label: string): HTMLButtonElement | null => 
 const showTool = (panel: MountedPanel): HTMLButtonElement | null => panel.host.querySelector<HTMLButtonElement>(`.asi-reader-tools [aria-label="${t('reader.tool.show')}"]`);
 const layer = (panel: MountedPanel): Element | null => panel.host.querySelector('.asi-show-layer');
 const confirm = (panel: MountedPanel): HTMLButtonElement | null => panel.host.querySelector<HTMLButtonElement>('.asi-show-area__show');
+const dismiss = (panel: MountedPanel): HTMLButtonElement | null => panel.host.querySelector<HTMLButtonElement>(`.asi-reader-tools [aria-label="${t('reader.show.takeBack')}"]`);
+/** The area shown, as the layer marks it: left, top, width and height in hundredths of the page (300 by 400 pixels on screen), rounded. */
+function shownMark(panel: MountedPanel): number[] | null {
+  const style = panel.host.querySelector<HTMLElement>('.asi-show-shown')?.style;
+  return style ? [style.left, style.top, style.width, style.height].map((value) => Math.round(parseFloat(value))) : null;
+}
+
+/** A box drawn from `from` to `to` on the tool that is on, and shown. */
+async function showBox(panel: MountedPanel, from: readonly [number, number], to: readonly [number, number]): Promise<void> {
+  panel.drag(layer(panel), from, to);
+  await panel.settle();
+  panel.click(confirm(panel));
+  await panel.settle();
+}
 
 /** The tool on and a box drawn over most of the first page in view (300 by 400 pixels on screen, 600 by 800 points). */
 async function boxed(panel: MountedPanel): Promise<void> {
@@ -100,7 +115,7 @@ describe('the show tool', () => {
     expect([confirm(panel)?.textContent, view.shown]).toEqual([t('reader.show.confirm'), []]);
   });
 
-  it('shows the box once, its picture and the book\'s page as its name, busy while Atlas works, and is over once shown: its button takes the handout back', async () => {
+  it('shows the box once, its picture and the book\'s page as its name, busy while Atlas works, and stays on once shown, its button taking the handout back', async () => {
     let done: () => void = () => undefined;
     const view = playerView(() => new Promise<boolean>((resolve) => { done = () => resolve(true); }));
     const panel = await opened(view);
@@ -118,7 +133,7 @@ describe('the show tool', () => {
     expect([[...new Uint8Array(view.shown[0]?.image ?? new ArrayBuffer(0))], view.shown[0]?.name]).toEqual([PNG, t('reader.show.name', { book: 'Deep Dwellers', page: 1 })]);
     done();
     await panel.settle();
-    expect([layer(panel), showTool(panel), named(panel, t('reader.show.takeBack')) !== null, Notice.shown]).toEqual([null, null, true, []]);
+    expect([layer(panel) !== null, confirm(panel), showTool(panel), dismiss(panel)?.hasAttribute('data-on'), Notice.shown]).toEqual([true, null, null, true, []]);
   });
 
   it('takes the handout back by its button, which shows to players again, and follows a handout shown or taken back elsewhere in Atlas', async () => {
@@ -133,13 +148,58 @@ describe('the show tool', () => {
     expect([whileShown, afterButton, showTool(panel) !== null, named(panel, t('reader.show.takeBack'))]).toEqual([[null, true], [false, true], true, null]);
   });
 
-  it('leaves once shown on an Atlas that does not tell its handout, its button showing to players again', async () => {
+  it('stays on once shown on an Atlas that does not tell its handout, its button the tool\'s, and marks nothing', async () => {
     const view = playerView(() => Promise.resolve(true), false);
     const panel = await opened(view);
     await boxed(panel);
     panel.click(confirm(panel));
     await panel.settle();
-    expect([layer(panel), showTool(panel)?.getAttribute('aria-pressed'), named(panel, t('reader.show.takeBack'))]).toEqual([null, 'false', null]);
+    expect([view.shown.length, layer(panel) !== null, confirm(panel), showTool(panel)?.getAttribute('aria-pressed'), dismiss(panel), shownMark(panel)]).toEqual([1, true, null, 'true', null, null]);
+  });
+
+  it('shows another in the place of the handout shown, with no dismissing between, and marks the one shown now', async () => {
+    const view = playerView();
+    const panel = await opened(view);
+    await boxed(panel);
+    panel.click(confirm(panel));
+    await panel.settle();
+    const first = shownMark(panel);
+    await showBox(panel, [40, 60], [120, 200]);
+    expect([view.shown.length, view.handouts.shown(), layer(panel) !== null, dismiss(panel) !== null, showTool(panel)]).toEqual([2, true, true, true, null]);
+    expect([first, shownMark(panel)]).toEqual([[7, 5, 60, 70], [13, 15, 27, 35]]);
+  });
+
+  it('takes the handout back by its button and stays on, to show the next', async () => {
+    const view = playerView();
+    const panel = await opened(view);
+    await boxed(panel);
+    panel.click(confirm(panel));
+    await panel.settle();
+    panel.click(dismiss(panel));
+    await panel.settle();
+    const after = [view.handouts.shown(), dismiss(panel), showTool(panel)?.getAttribute('aria-pressed'), layer(panel) !== null, shownMark(panel)];
+    await showBox(panel, [40, 60], [120, 200]);
+    expect([after, view.shown.length, view.handouts.shown()]).toEqual([[false, null, 'true', true, null], 2, true]);
+  });
+
+  it('takes the handout back by H as by the button, the tool kept on, and turns the tool off by H once none is shown', async () => {
+    const view = playerView();
+    const panel = await opened(view);
+    await boxed(panel);
+    panel.click(confirm(panel));
+    await panel.settle();
+    const target = layer(panel);
+    const first = [panel.key(target, 'h'), view.handouts.shown(), showTool(panel)?.getAttribute('aria-pressed'), layer(panel) !== null];
+    expect([first, panel.key(layer(panel), 'h'), showTool(panel)?.getAttribute('aria-pressed'), layer(panel)]).toEqual([[true, false, 'true', true], true, 'false', null]);
+  });
+
+  it('leaves the tool by Escape with the handout still shown', async () => {
+    const view = playerView();
+    const panel = await opened(view);
+    await boxed(panel);
+    panel.click(confirm(panel));
+    await panel.settle();
+    expect([panel.key(layer(panel), 'Escape'), layer(panel), view.handouts.shown(), dismiss(panel) !== null]).toEqual([true, null, true, true]);
   });
 
   it('says once that Atlas could not show it, and keeps the box to try again', async () => {

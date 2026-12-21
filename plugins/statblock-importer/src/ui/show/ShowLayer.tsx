@@ -70,11 +70,12 @@ function ShowButton({ busy, onShow }: { busy: boolean; onShow: () => void }): Re
 /**
  * The show tool over one page of the reader: the picture under the pointer is marked, and a press on it shows it; a
  * drag, also one begun on a picture, draws the box to show, kept on the page; the box is moved and resized by its middle
- * and corners, with its button at its foot; the rest of the spread is dimmed around it.
+ * and corners, with its button at its foot; the rest of the spread is dimmed around it. The area players are shown
+ * now, shown from here, is marked faintly.
  */
 export function ShowLayer({ page }: { page: number }): React.JSX.Element {
   const size = useBookSession().document.pageSize(page);
-  const { state, dispatch, show, pictures, showPicture } = useShowWork();
+  const { state, dispatch, show, pictures, showPicture, shown } = useShowWork();
   const layer = useRef<HTMLDivElement>(null);
   const pointAt = (event: React.PointerEvent): PagePoint => {
     const bounds = layer.current?.getBoundingClientRect();
@@ -118,6 +119,7 @@ export function ShowLayer({ page }: { page: number }): React.JSX.Element {
       }}
     >
       <SquareDim rect={hole} active={state.kind !== 'none'} page={size} />
+      {shown?.page === page && <div className="asi-show-shown" style={placed(shown.rect, size)} aria-hidden="true" />}
       {press.over && <div className="asi-show-picture" data-pressed={press.pressed || undefined} style={placed(press.over.rect, size)} aria-hidden="true" />}
       {drawing && <BoxPreview rect={drawing} page={size} />}
       {boxed && (

@@ -11,8 +11,9 @@ interface HandoutKeyOptions {
 }
 
 /**
- * Binds the `H` key for the handout tool: while a handout is shown to players, `H` dismisses it (matching the button);
- * otherwise it toggles "Create handout" on or off (leaving Zen mode when turned on, just as the button does).
+ * Binds the `H` key for the handout tool: while a handout is shown to players, `H` dismisses it and leaves the tool as
+ * it is (matching the button); otherwise it toggles "Create handout" on or off (leaving Zen mode when turned on, just as
+ * the button does).
  */
 export function useHandoutKey(keys: ScanKeys, { canToggle, onToggle, disabled = false }: HandoutKeyOptions): void {
   const handout = useHandoutShown();
