@@ -13,6 +13,7 @@ import { followEmptyReadings } from './src/plugin/emptyReadings';
 import { Importer } from './src/plugin/Importer';
 import { BookScreens } from './src/plugin/BookScreens';
 import { BookPages } from './src/plugin/BookPages';
+import { readBookBookmarks } from './src/plugin/bookBookmarks';
 import { LibrarySearches } from './src/plugin/LibrarySearches';
 import { followBookLinks } from './src/plugin/bookLinkClicks';
 import { ImporterSettingTab } from './src/plugin/ImporterSettingTab';
@@ -118,7 +119,7 @@ export default class AtlasStatblockImporter extends Plugin {
     this.register(() => searches.closeAll());
     const pages = new BookPages(importer, importer.bookOverlay.rests);
     this.register(() => pages.closeAll());
-    const sync: BookSync = new BookSync({ library: books, coverPath: (sha256) => covers.path(sha256), atlas, provider: bookProvider(importer, screens, searches, pages), names: importer.atlasNames });
+    const sync: BookSync = new BookSync({ library: books, coverPath: (sha256) => covers.path(sha256), atlas, provider: bookProvider(importer, screens, searches, pages, () => readBookBookmarks({ library: books, sessions, files: bookFiles })), names: importer.atlasNames });
     this.register(sync.start());
     if (extracts) this.register(followEmptyReadings(sessions, (fileName) => showNotice(t('library.nothingFoundNotice', { title: titleOf(fileName, null) }))));
     this.registerEvent(this.app.vault.on('rename', (file, from) => void books.moved(from, file.path)));

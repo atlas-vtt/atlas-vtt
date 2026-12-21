@@ -8,7 +8,7 @@ import type { BookScreens } from '../plugin/BookScreens';
 import type { BookPages } from '../plugin/BookPages';
 import type { BookOverlay } from '../plugin/BookOverlay';
 import type { LibrarySearches } from '../plugin/LibrarySearches';
-import { screenBoxOf, type AtlasBookMenuItem, type AtlasBookProvider, type AtlasBookStatus, type AtlasPageShown, type AtlasPendingBook } from './atlasBooks';
+import { screenBoxOf, type AtlasBookBookmark, type AtlasBookMenuItem, type AtlasBookProvider, type AtlasBookStatus, type AtlasPageShown, type AtlasPendingBook } from './atlasBooks';
 
 /** The importer's id, which Atlas records its books under. */
 export const PROVIDER_ID = 'atlas-statblock-importer';
@@ -75,6 +75,7 @@ export function bookProvider(
   screens: Pick<BookScreens, 'show'> | null = null,
   searches: Pick<LibrarySearches, 'search'> | null = null,
   pages: Pick<BookPages, 'show'> | null = null,
+  bookmarks: (() => Promise<readonly AtlasBookBookmark[]>) | null = null,
 ): ImporterProvider {
   const extracts = extractsIn(importer.sessions);
   const bookOf = (sha256: string): LibraryBook | null => importer.library.getSnapshot().books.find((book) => book.sha256 === sha256) ?? null;
@@ -111,5 +112,6 @@ export function bookProvider(
     ...(screens && { show: (sha256: string, host: HTMLElement) => screens.show(sha256, host) }),
     ...(searches && { search: (query: string, collectionId: string, host: HTMLElement) => searches.search(query, collectionId, host) }),
     ...(pages && { showPage: (sha256: string, subpath: string, host: HTMLElement, shown: AtlasPageShown) => pages.show(sha256, subpath, host, shown) }),
+    ...(bookmarks && { bookmarks }),
   };
 }

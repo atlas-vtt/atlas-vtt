@@ -96,6 +96,7 @@ export const pin: Translation = {
   'pin.search.map': '地图',
   'pin.bookPage': '第 {page} 页',
   'pin.search.book': '书籍',
+  'pin.search.bookmark': '书签',
   'pin.search.pageHint': '输入页码',
   'pin.bookUnavailable': '需要 Atlas Books 才能打开此页',
   'pin.search.notFound': '找不到文件',

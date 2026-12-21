@@ -1256,7 +1256,8 @@ body {
     background: color-mix(in oklch, var(--color-orange) 14%, transparent);
   }
 
-  .pin-result-badge.is-book {
+  .pin-result-badge.is-book,
+  .pin-result-badge.is-bookmark {
     color: var(--text-muted);
     background: var(--background-modifier-hover);
   }

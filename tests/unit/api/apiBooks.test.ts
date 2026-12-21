@@ -122,6 +122,35 @@ describe('what a provider says of its books', () => {
       expect(bookProvider.get()?.pending?.()[0]).not.toHaveProperty('aspect');
     }
   });
+
+  it('forwards book bookmarks, returns [] when omitted or malformed, and keeps failures its own', async () => {
+    const { api } = await setup();
+    api.books.setProvider(provider());
+    expect(await bookProvider.get()?.bookmarks?.()).toEqual([]);
+
+    const valid = [
+      { bookId: 'a1', page: 5, name: ' Sunken Shrine ' },
+      { bookId: 'a1', page: 12, name: '' },
+      { bookId: '', page: 1, name: 'No book' },
+      { bookId: 'a1', page: 0, name: 'Zero page' },
+      { bookId: 'a1', page: 2.5, name: 'Non-integer' },
+      { bookId: 'a1', page: 3, name: 42 },
+    ];
+    api.books.setProvider(provider({ bookmarks: async () => valid as never }));
+    expect(await bookProvider.get()?.bookmarks?.()).toEqual([
+      { bookId: 'a1', page: 5, name: 'Sunken Shrine' },
+      { bookId: 'a1', page: 12, name: '' },
+    ]);
+
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    api.books.setProvider(provider({ bookmarks: () => { throw new Error('provider bug'); } }));
+    expect(await bookProvider.get()?.bookmarks?.()).toEqual([]);
+    api.books.setProvider(provider({ bookmarks: async () => { throw new Error('provider bug'); } }));
+    expect(await bookProvider.get()?.bookmarks?.()).toEqual([]);
+    api.books.setProvider(provider({ bookmarks: async () => 'not-a-list' as never }));
+    expect(await bookProvider.get()?.bookmarks?.()).toEqual([]);
+    vi.restoreAllMocks();
+  });
 });
 
 describe('a provider\'s failures', () => {

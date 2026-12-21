@@ -29,6 +29,15 @@ export interface AtlasBookMenuItem {
   readonly run: () => void;
 }
 
+/** A page the user bookmarked in a book, offered when Atlas links a map pin to a book page. */
+export interface AtlasBookBookmark {
+  readonly bookId: string;
+  /** 1-based page number, matching Atlas's `BookPageLink.page`. */
+  readonly page: number;
+  /** The user's name for the bookmark, or `''` if unnamed. */
+  readonly name: string;
+}
+
 /** What the provider tells Atlas of a page preview (`AtlasBookProvider.showPage`). */
 export interface AtlasPageShown {
   /** The page's width over its height, once known: Atlas shapes the box to it. */
@@ -61,6 +70,8 @@ export interface AtlasBookProvider {
   /** Called whenever a status, a menu or the books being added may have changed. */
   subscribe(listener: () => void): () => void;
   menu(bookId: string): readonly AtlasBookMenuItem[];
+  /** Pages the user bookmarked across the library's books, offered when Atlas links a map pin. */
+  bookmarks?(): Promise<readonly AtlasBookBookmark[]>;
   /** The books being added, the one under way first; an Atlas that shows none never asks. */
   pending(): readonly AtlasPendingBook[];
   /** The user deleted the book in Atlas, which has taken it out of its library and trashes its PDF itself where asked. */

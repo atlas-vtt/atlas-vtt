@@ -97,6 +97,7 @@ export const pin = {
   'pin.search.map': 'Map',
   'pin.bookPage': 'Page {page}',
   'pin.search.book': 'Book',
+  'pin.search.bookmark': 'Bookmark',
   'pin.search.pageHint': 'Type a page number',
   'pin.bookUnavailable': 'Atlas Books is needed to open this page',
   'pin.search.encounters': { one: '{count} encounter', other: '{count} encounters' },

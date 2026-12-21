@@ -81,6 +81,15 @@ describe('the importer as Atlas\'s book provider', () => {
     expect(remove).toBe(removed);
   });
 
+  it('exposes book bookmarks only when a bookmarks reader is supplied', async () => {
+    const { parts } = await importer();
+    expect(bookProvider(parts).bookmarks).toBeUndefined();
+    const list = [{ bookId: SHA, page: 3, name: 'Dungeon Entrance' }];
+    const bookmarks = vi.fn(async () => list);
+    expect(await bookProvider(parts, null, null, null, bookmarks).bookmarks?.()).toEqual(list);
+    expect(bookmarks).toHaveBeenCalledTimes(1);
+  });
+
   it('opens a book from where Atlas says its cover stood, and from nowhere for what is no box', async () => {
     const { provider, parts } = await importer();
     provider.open(SHA, { x: 120, y: 240, width: 150, height: 194 });
