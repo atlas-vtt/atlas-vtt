@@ -50,13 +50,15 @@ function hasSelectionIn(element: HTMLElement | null): boolean {
 /** The page's text and links, read from the worker once the page settles; `null` until then, or where it could not be read. */
 function useReaderPage(page: number, box: React.RefObject<HTMLDivElement | null>, immediate: boolean, pagingFast: boolean): ReaderPageData | null {
   const job = useBookSession();
-  const [data, setData] = useState<{ readonly page: number; readonly data: ReaderPageData } | null>(null);
+  const [data, setData] = useState<{ readonly job: object; readonly page: number; readonly data: ReaderPageData } | null>(null);
+  const ready = data?.job === job && data.page === page;
   useEffect(() => {
+    if (ready) return undefined;
     let live = true;
     let timer: number | null = null;
     const load = (): void => {
       job.reader.page(page).then((read) => {
-        if (live) setData({ page, data: read });
+        if (live) setData({ job, page, data: read });
       }, (error: unknown) => {
         if (!stoppedTask(error)) console.error(`[Atlas Books] Page ${page + 1} could not be read for the reader`, error);
       });
@@ -68,8 +70,8 @@ function useReaderPage(page: number, box: React.RefObject<HTMLDivElement | null>
       live = false;
       if (timer !== null) window.clearTimeout(timer);
     };
-  }, [job, page, box, immediate, pagingFast]);
-  return data?.page === page ? data.data : null;
+  }, [job, page, box, immediate, pagingFast, ready]);
+  return ready ? data.data : null;
 }
 
 /**
@@ -85,12 +87,17 @@ export function ReaderPage({ page, side, width, height, scale, base, crop = NO_C
   const surface = useRef<HTMLDivElement>(null);
   const toolHost = usePageHost(page);
   const [hovered, setHovered] = useState(false);
-  const [settled, setSettled] = useState(false);
+  const hoveredRef = useRef(false);
+  hoveredRef.current = hovered;
+  const [settledPage, setSettledPage] = useState<number | null>(null);
+  const settledPageRef = useRef<number | null>(null);
+  const settled = settledPage === page;
   const needsText = focus.kind === 'selecting' || (focus.kind === 'selection' && focus.selection.page === page);
   const immediateData = mark !== null || focus.kind !== 'idle' || (hovered && settled);
   const data = useReaderPage(page, box, immediateData, pagingFast);
   const bitmap = usePageRender(page, scale, base, deferRenderMs, slotFallback);
-  const size = job.document.pageSize(page);
+  const rawSize = job.document.pageSize(page);
+  const size = useMemo(() => ({ width: rawSize.width, height: rawSize.height }), [rawSize.width, rawSize.height]);
   const cropped = isCropActive(crop);
   const visible = cropVisible(crop);
   const visibleSize = useMemo(() => croppedPageSize(size, crop), [size, crop]);
@@ -101,30 +108,36 @@ export function ReaderPage({ page, side, width, height, scale, base, crop = NO_C
     return { width: innerW, height: innerH, left: -crop.left * innerW, top: -crop.top * innerH };
   }, [cropped, width, height, visible.width, visible.height, crop.left, crop.top]);
   const tone = useStore(job.reader.store, (record) => record.tone ?? 'paper');
-  const artRects = usePageArtRects(job.document, page, tone === 'dark');
+  const artRects = usePageArtRects(job.document, page, tone === 'dark', deferRenderMs);
   const all = useStore(job.reader.store, (record) => record.highlights);
   const highlights = useMemo(() => (all.some((each) => each.page === page) ? all.filter((each) => each.page === page) : NO_HIGHLIGHTS), [all, page]);
 
   // Wait until any turning leaf over this page finishes before letting hover mount the text layer; check `:hover` once
-  // settled so a pointer already parked on the page can select immediately without moving first.
+  // settled so a pointer already parked on the page can select immediately without moving first, and skip re-rendering
+  // when no pointer hovers the page.
   useEffect(() => {
     const element = box.current;
     const delay = hasLeafTurning(element) ? LEAF_SETTLE_MS : pagingFast ? FAST_READ_DELAY_MS : 0;
+    const finish = (): void => {
+      settledPageRef.current = page;
+      if (hoveredRef.current || box.current?.matches(':hover')) {
+        setSettledPage(page);
+        if (!hoveredRef.current) setHovered(true);
+      }
+    };
     if (delay === 0) {
-      setSettled(true);
-      if (element?.matches(':hover')) setHovered(true);
+      finish();
       return undefined;
     }
-    setSettled(false);
-    const timer = window.setTimeout(() => {
-      setSettled(true);
-      if (box.current?.matches(':hover')) setHovered(true);
-    }, delay);
+    settledPageRef.current = null;
+    const timer = window.setTimeout(finish, delay);
     return () => window.clearTimeout(timer);
   }, [page, pagingFast]);
 
   // A highlight shows it can be pressed: the pointer over it, and pressed.
   const pointing = useHighlightPointer(highlights, size, surface);
+  const overHighlight = pointing.over !== null && highlights.some((each) => each.id === pointing.over) ? pointing.over : null;
+  const pressedHighlight = pointing.pressed !== null && highlights.some((each) => each.id === pointing.pressed) ? pointing.pressed : null;
 
   const release = useCallback((clientX: number, clientY: number): void => {
     const element = box.current;
@@ -135,7 +148,7 @@ export function ReaderPage({ page, side, width, height, scale, base, crop = NO_C
       dispatchFocus({ type: 'select', selection });
       return;
     }
-    const bounds = (surface.current ?? element)?.getBoundingClientRect();
+    const bounds = highlights.length > 0 ? (surface.current ?? element)?.getBoundingClientRect() : null;
     const hit = bounds ? highlightAt(highlights, pointIn({ x: clientX, y: clientY }, bounds, size)) : null;
     dispatchFocus(hit ? { type: 'open', id: hit.id, page } : focus.kind === 'selecting' ? { type: 'select', selection: null } : { type: 'close' });
   }, [data, page, highlights, size, focus.kind, dispatchFocus]);
@@ -184,10 +197,17 @@ export function ReaderPage({ page, side, width, height, scale, base, crop = NO_C
     return null;
   }, [focus, page, open]);
   const showText = data !== null && (needsText || (settled && hovered));
+  const enterPage = (): void => {
+    if (!hoveredRef.current) {
+      hoveredRef.current = true;
+      setHovered(true);
+    }
+    if (settledPageRef.current === page && settledPage !== page) setSettledPage(page);
+  };
   const content = (
     <>
       <BitmapCanvas bitmap={bitmap} className="asi-book-page__canvas asi-region__canvas" label={t('book.pageLabel', { page: page + 1 })} tone={tone} pageSize={size} artRects={artRects} />
-      <HighlightMarks highlights={highlights} page={size} over={pointing.over} pressed={pointing.pressed} />
+      <HighlightMarks highlights={highlights} page={size} over={overHighlight} pressed={pressedHighlight} />
       {data && <FindMarks data={data} pageIndex={page} page={size} />}
       <FlashMarks pageIndex={page} page={size} />
       {showText && <TextLayer data={data} size={size} />}
@@ -208,32 +228,41 @@ export function ReaderPage({ page, side, width, height, scale, base, crop = NO_C
       data-cropped={cropped || undefined}
       data-selecting={selecting || undefined}
       data-locked={(focus.kind === 'selecting' && focus.page !== page) || undefined}
-      data-over-highlight={pointing.over !== null || undefined}
-      onPointerEnter={() => setHovered(true)}
+      data-over-highlight={overHighlight !== null || undefined}
+      onPointerEnter={enterPage}
       onPointerMove={(event) => {
-        if (!hovered) setHovered(true);
-        pointing.move(event);
+        enterPage();
+        if (highlights.length > 0) pointing.move(event);
       }}
       onPointerLeave={(event) => {
-        pointing.leave();
+        if (pointing.over !== null || pointing.pressed !== null) pointing.leave();
         // A tool's layer lies in the page in the document but elsewhere in React's tree: onto it, the pointer stays. The
         // target is read by shape, as the window or an element of a popout window is no `Node` of this window.
         const onto = event.relatedTarget;
         if (onto && 'nodeType' in onto && box.current?.contains(onto as Node)) return;
-        if (!needsText && !hasSelectionIn(box.current)) setHovered(false);
+        if (!needsText && !hasSelectionIn(box.current)) {
+          hoveredRef.current = false;
+          setHovered(false);
+        }
       }}
       onPointerDown={(event) => {
         if (event.button !== 0) return;
         const target = event.target as Element;
         if (target.closest(CONTROLS)) return;
-        pointing.down(event);
-        if (!hovered) setHovered(true);
-        if (!settled) setSettled(true);
+        if (highlights.length > 0) pointing.down(event);
+        if (!hoveredRef.current) {
+          hoveredRef.current = true;
+          setHovered(true);
+        }
+        if (settledPage !== page) {
+          settledPageRef.current = page;
+          setSettledPage(page);
+        }
         if (target.closest('.asi-reader-text__span')) dispatchFocus({ type: 'press', page });
         else onEmptyPress(event);
       }}
       onPointerUp={(event) => {
-        pointing.up();
+        if (pointing.pressed !== null) pointing.up();
         if (event.button !== 0 || selecting || (event.target as Element).closest(CONTROLS)) return;
         release(event.clientX, event.clientY);
       }}

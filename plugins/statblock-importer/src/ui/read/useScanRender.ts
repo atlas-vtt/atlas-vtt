@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore, type RefObject } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import type { PdfDocument } from '../../book/pdfDocument';
 import type { Rect } from '../../geometry/rect';
 import { scaleStep } from '../../worker/bitmapCache';
@@ -88,15 +88,15 @@ export function usePageRender(
   const job = useBookSession();
   const revision = useRenderRevision(job.document);
   const sharp = useScanRender(page, null, scale, delayMs);
-  const [held, setHeld] = useState<{ readonly revision: number; readonly bitmap: PageBitmap } | null>(null);
-  useEffect(() => {
-    if (sharp && isBitmapDrawable(sharp)) setHeld({ revision, bitmap: sharp });
-  }, [sharp, revision]);
+  const held = useRef<{ readonly revision: number; readonly page: number; readonly bitmap: PageBitmap } | null>(null);
   const liveSharp = sharp && isBitmapDrawable(sharp) ? sharp : null;
-  const liveHeld = held && held.revision === revision && isBitmapDrawable(held.bitmap) ? held.bitmap : null;
+  if (liveSharp) held.current = { revision, page, bitmap: liveSharp };
+  const liveHeld = held.current && held.current.revision === revision && held.current.page === page && isBitmapDrawable(held.current.bitmap) ? held.current.bitmap : null;
   const baseCached = base > 0 ? job.document.cachedPageImage(page, null, base) : null;
   const liveBase = baseCached && isBitmapDrawable(baseCached) ? baseCached : null;
-  const own = liveSharp ?? liveHeld ?? liveBase ?? cachedAnyScale(job.document, revision, page);
+  const docAny = !liveSharp && !liveHeld && !liveBase ? job.document.cachedAnyPageImage?.(page) ?? null : null;
+  const liveDocAny = docAny && isBitmapDrawable(docAny) ? docAny : null;
+  const own = liveSharp ?? liveHeld ?? liveBase ?? cachedAnyScale(job.document, revision, page) ?? liveDocAny;
   if (own) {
     rememberPageBitmap(job.document, revision, page, own);
     if (slotFallback) slotFallback.current = own;

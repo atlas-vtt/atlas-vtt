@@ -74,12 +74,24 @@ function shapes(plan: LeafPlan): readonly (readonly number[])[] {
 }
 
 const frameCache = new Map<string, Frames>();
+const castCache = new Map<string, Frames>();
+const MAX_CAST_CACHE = 64;
 
 function cachedFrames(key: string, build: () => Frames): Frames {
   let frames = frameCache.get(key);
   if (!frames) {
     frames = build();
     frameCache.set(key, frames);
+  }
+  return frames;
+}
+
+function cachedCastFrames(key: string, build: () => Frames): Frames {
+  let frames = castCache.get(key);
+  if (!frames) {
+    if (castCache.size >= MAX_CAST_CACHE) castCache.clear();
+    frames = build();
+    castCache.set(key, frames);
   }
   return frames;
 }
@@ -120,19 +132,24 @@ export function foldFrames(plan: LeafPlan): Frames {
  * and is darkest half way up.
  */
 export function castFrames(plan: LeafPlan, face: 0 | 180, clip: Box, view: LeafView): Frames {
-  const outward = face === 0 ? plan.side : -plan.side;
-  const angles = cachedAngles(plan);
-  return shapes(plan).map((strips, at) => {
-    const angle = angles[at] ?? 0;
-    const away = face === 0 ? angle : 180 - angle;
-    const lifted = away > 0 && away <= 90;
-    const seen = leafExtent(plan, strips, view);
-    const edge = (outward === 1 ? seen.left + seen.width : seen.left) - clip.left;
-    const scale = Math.min(CAST_REACH, CAST_REACH * Math.sin(rad(away)) * 1.4);
-    const x = outward === 1 ? edge : edge - clip.width;
-    // Darkest a third of the way up; the leaf upright still darkens the gutter on both sides.
-    const dark = Math.sin(rad(away)) * Math.min(1, 2.2 * Math.cos(rad(away)) + 0.35);
-    return { transform: `translateX(${x}px) scaleX(${lifted ? Math.max(0.001, scale) : 0.001})`, opacity: lifted ? CAST * dark : 0 };
+  const pages = leafPages(plan);
+  const reach = leafReach(plan);
+  const key = `${plan.from}|${plan.to}|${plan.side}|${face}|${plan.hinge}|${reach}|${pages.top}|${pages.height}|${clip.left}|${clip.width}|${view.perspective}|${view.originY}`;
+  return cachedCastFrames(key, () => {
+    const outward = face === 0 ? plan.side : -plan.side;
+    const angles = cachedAngles(plan);
+    return shapes(plan).map((strips, at) => {
+      const angle = angles[at] ?? 0;
+      const away = face === 0 ? angle : 180 - angle;
+      const lifted = away > 0 && away <= 90;
+      const seen = leafExtent(plan, strips, view);
+      const edge = (outward === 1 ? seen.left + seen.width : seen.left) - clip.left;
+      const scale = Math.min(CAST_REACH, CAST_REACH * Math.sin(rad(away)) * 1.4);
+      const x = outward === 1 ? edge : edge - clip.width;
+      // Darkest a third of the way up; the leaf upright still darkens the gutter on both sides.
+      const dark = Math.sin(rad(away)) * Math.min(1, 2.2 * Math.cos(rad(away)) + 0.35);
+      return { transform: `translateX(${x}px) scaleX(${lifted ? Math.max(0.001, scale) : 0.001})`, opacity: lifted ? CAST * dark : 0 };
+    });
   });
 }
 

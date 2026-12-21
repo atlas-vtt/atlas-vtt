@@ -22,6 +22,8 @@ export interface SpreadFrame {
 
 export interface GlideHost {
   readonly frame: () => SpreadFrame;
+  /** Committed zoom without querying DOM layout; falls back to `frame().zoom` when omitted. */
+  readonly zoom?: () => number;
   /** Scales and moves the laid out pages (`null`: as they are laid out). */
   readonly show: (transform: Transform | null) => void;
   /** Lays the spread out at `zoom`; `laidOut` follows once it is. */
@@ -69,7 +71,7 @@ export class SpreadGlide {
 
   /** The zoom shown, gliding or laid out. */
   get zoom(): number {
-    return this.shown?.zoom ?? this.host.frame().zoom;
+    return this.shown?.zoom ?? this.host.zoom?.() ?? this.host.frame().zoom;
   }
 
   /** Zooms by `doublings` around `anchor`, a point of the view. */

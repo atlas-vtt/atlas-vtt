@@ -65,7 +65,7 @@ export function marksColours(element: Element): HighlightColours {
 export function paintMarks(
   canvas: HTMLCanvasElement,
   marks: PageMarks,
-  colours: HighlightColours,
+  colours: HighlightColours | (() => HighlightColours),
   from: number,
   pixelsPerPoint: number,
   cropOffset: CropOffset = ZERO_OFFSET,
@@ -84,9 +84,10 @@ export function paintMarks(
   const hasRibbon = marks.ribbon !== null && marks.ribbon.bounds[2] + RIBBON_SHADOW.reach >= visLeft && marks.ribbon.bounds[0] - RIBBON_SHADOW.reach <= visRight;
   if (drawn.length === 0 && !hasRibbon) return;
   if (drawn.length > 0) {
+    const resolved = typeof colours === 'function' ? colours() : colours;
     context.save();
     context.translate(-from - cropOffset.x, -cropOffset.y);
-    paintHighlights(context, drawn, pixelsPerPoint, colours, tone);
+    paintHighlights(context, drawn, pixelsPerPoint, resolved, tone);
     context.restore();
   }
   if (hasRibbon && marks.ribbon) {
