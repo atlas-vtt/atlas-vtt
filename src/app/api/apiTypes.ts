@@ -97,6 +97,8 @@ export interface DiceRollOptions {
   readonly advantage?: 'advantage' | 'disadvantage';
   /** The window document the roll came from, so a pop-out window shows the roll card when no map is visible there. */
   readonly document?: Document;
+  /** A collection whose dice a bare bonus (`+6`) rolls with, where it has its own; else the dice it rolls with without one. */
+  readonly collectionId?: string;
 }
 
 /** What Atlas VTT offers other plugins: `app.plugins.plugins['atlas-vtt'].api`. */

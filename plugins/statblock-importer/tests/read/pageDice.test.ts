@@ -3,7 +3,7 @@ import { pageDice, type PageDiceHit } from '../../src/read/pageDice';
 import type { TextLine } from '../../src/read/pageReferences';
 import { standInRolls } from '../support/standInRolls';
 
-/** The rolls a page offers from Atlas's answer: bonuses only after an attack label, rolls across lines, page offsets. */
+/** The rolls a page offers from Atlas's answer: every roll, a bonus alone too, rolls across lines, page offsets. */
 
 const lines = (...texts: string[]): TextLine[] => {
   let first = 0;
@@ -34,12 +34,16 @@ const hits = (...texts: string[]): PageDiceHit[] => pageDice(lines(...texts), AT
 const formulas = (...texts: string[]): string[] => hits(...texts).map((hit) => hit.formula);
 
 describe('rolls in page text', () => {
-  it('offers every roll Atlas finds that throws dice, labels and side words included', () => {
+  it('offers every roll Atlas finds, labels and side words included', () => {
     expect(formulas('Deals 2d6[fire] + 1d6[cold], or 1d20+5 adv, or d20.')).toEqual(['2d6[fire]+1d6[cold]', '1d20+5 adv', 'd20']);
   });
 
-  it('rolls a bonus alone only after an attack label', () => {
-    expect(formulas('+4 to hit, a −2 penalty, +4 dis on stealth')).toEqual([]);
+  it('rolls a bonus alone, for the game\'s dice to be added to, with or without an attack label', () => {
+    expect(hits('+4 to hit, a −2 penalty, +4 dis on stealth')).toEqual([
+      { formula: '+4', text: '+4', from: 0, to: 2 },
+      { formula: '-2', text: '−2', from: 13, to: 15 },
+      { formula: '+4 dis', text: '+4 dis', from: 25, to: 31 },
+    ]);
     expect(formulas('Melee Weapon Attack: +5 to hit. ATK: +4 dis.')).toEqual(['+5', '+4 dis']);
     expect(formulas('Sneak +2 + 1d6 more')).toEqual(['+2+1d6']);
   });

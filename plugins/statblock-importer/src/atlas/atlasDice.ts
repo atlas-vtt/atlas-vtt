@@ -10,6 +10,8 @@ export interface DiceRollOptions {
   readonly advantage?: 'advantage' | 'disadvantage';
   /** The window document the roll came from, so a pop-out window shows the roll card when no map is visible there. */
   readonly document?: Document;
+  /** The book's collection, whose dice a bare bonus (`+6`) rolls with where it has its own; an Atlas that knows no such option ignores it. */
+  readonly collectionId?: string;
 }
 
 /** A piece of a text as Atlas reads rolls in it: words (`formula` null), or a roll and the formula it throws. */
