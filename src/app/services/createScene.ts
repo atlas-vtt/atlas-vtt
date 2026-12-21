@@ -55,10 +55,11 @@ export async function createScene(app: App, assetService: AssetService, draft: S
   });
 }
 
-/** A map a scene is made on: the name the scene takes and the image it starts on. */
+/** A map a scene is made on: the name the scene takes, the image it starts on, and any tags it carries over. */
 export interface SceneMap {
   readonly name: string;
   readonly mapFilePath: string;
+  readonly tags?: readonly string[];
 }
 
 /**
@@ -69,7 +70,12 @@ export async function createScenesFromMaps(app: App, assetService: AssetService,
   const scenes: Asset[] = [];
   for (const map of maps) {
     const name = freeSceneName(app, collectionId, map.name);
-    const { asset } = await createScene(app, assetService, { name, collectionId, background: map.mapFilePath });
+    const { asset } = await createScene(app, assetService, {
+      name,
+      collectionId,
+      background: map.mapFilePath,
+      ...(map.tags && map.tags.length > 0 && { tags: map.tags }),
+    });
     scenes.push(asset);
   }
   return scenes;

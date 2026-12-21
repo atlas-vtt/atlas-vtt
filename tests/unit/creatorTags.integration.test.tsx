@@ -84,6 +84,19 @@ it('persists selected and newly created tags when creating a scene', async () =>
   await waitFor(() => expect(service.addAsset).toHaveBeenCalledWith(expect.objectContaining({ type: 'scene', tags: ['Existing', 'New tag'] })));
 });
 
+it('prefills and persists map tags when creating a scene from a tagged map', async () => {
+  mount(<CreateSceneModal isOpen onClose={() => {}} onSceneCreated={() => {}}
+    selectedCollection="default" assetService={service as unknown as AssetService}
+    backgroundPath="atlas-vtt/assets/cave.webp" defaultName="Cave" defaultTags={['Existing']} />);
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Existing' }).getAttribute('aria-pressed')).toBe('true'));
+  fireEvent.click(screen.getByRole('button', { name: 'Create scene' }));
+  await waitFor(() => expect(service.addAsset).toHaveBeenCalledWith(expect.objectContaining({
+    type: 'scene',
+    name: 'Cave',
+    tags: ['Existing'],
+  })));
+});
+
 it.each([
   { name: 'My Campaign', id: 'my-campaign' },
   { name: 'Renamed Campaign', id: 'original-id' },

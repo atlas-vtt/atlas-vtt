@@ -14,10 +14,11 @@ import { runInBackground } from '../../../../utils/backgroundTask';
 import { tabHasFolders } from '../utils/tabKinds';
 import type { CollectionPick } from '../utils/collectionTransferActions';
 
-/** Background and name carried over when a scene is created from a map asset. */
+/** Background, name, and tags carried over when a scene is created from a map asset. */
 export interface CreateScenePrefill {
   backgroundPath: string | null;
   defaultName: string;
+  defaultTags?: readonly string[];
 }
 
 export interface AssetCrudActions extends CollectionTransferActions {

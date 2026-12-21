@@ -295,6 +295,7 @@ export function ModalLayer({
             assetService={data.assetService}
             backgroundPath={crud.createScenePrefill?.backgroundPath ?? null}
             defaultName={crud.createScenePrefill?.defaultName ?? ''}
+            defaultTags={crud.createScenePrefill?.defaultTags}
             onSceneCreated={onClose}
           />
         )}
