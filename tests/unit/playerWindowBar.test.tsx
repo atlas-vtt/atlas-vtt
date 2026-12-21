@@ -37,7 +37,7 @@ const { ImageTakeover } = await import('../../src/app/online/gm/image/imageTakeo
 const ART = 'Art/handout.png';
 
 const ROPE: LootDraw = { id: 'rope', notePath: 'Loot.md', source: [], name: 'Rope', price: '1 sp', description: '', properties: [] };
-const takeBack = (): HTMLElement | null => screen.queryByRole('button', { name: 'Take back the handout' });
+const takeBack = (): HTMLElement | null => screen.queryByRole('button', { name: 'Dismiss handout' });
 
 describe('the player window bar', () => {
   beforeEach(() => {

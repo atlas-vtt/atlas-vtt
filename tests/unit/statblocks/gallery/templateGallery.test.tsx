@@ -172,7 +172,7 @@ describe('the template gallery', () => {
     const [created] = onCreated.mock.calls[0]!;
     expect(read(created.path).layout.blocks).toEqual([]);
     await vault.settled();
-    expect(TemplateLibrary.forApp(vault.app).get(created.id)?.status).toBe('ok');
+    expect(TemplateLibrary.forApp(vault.app).get(created.id)).not.toBeNull();
   });
 
   it('closes on Escape and marks the key as used, so a dialog it opened over stays open', () => {

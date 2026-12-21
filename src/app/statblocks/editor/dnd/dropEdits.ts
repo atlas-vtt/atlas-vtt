@@ -44,7 +44,7 @@ function moveOnto(session: EditorSession, id: string, target: Placed): DropOutco
     return moveBlock(layout, id, to);
   });
   const snapshot = session.getSnapshot();
-  return outcomeOf(edit, snapshot, (done) => ({ select: [id], landed: id, announce: movedMessage(done.layout, id, snapshot.template.fields) }));
+  return outcomeOf(edit, (done) => ({ select: [id], landed: id, announce: movedMessage(done.layout, id, snapshot.template.fields) }));
 }
 
 function insertOnto(session: EditorSession, source: Extract<DragSource, { kind: 'item' }>, target: Placed): DropOutcome {
@@ -56,7 +56,7 @@ function insertOnto(session: EditorSession, source: Extract<DragSource, { kind: 
 function moveBeside(session: EditorSession, id: string, target: Beside): DropOutcome {
   const edit = applyTree(session, (layout) => placeBeside(layout, id, target.targetId, target.side, blockIdSource(collectBlockIds(layout.blocks))));
   const snapshot = session.getSnapshot();
-  return outcomeOf(edit, snapshot, (done) => ({ select: [id], landed: id, announce: besideMessage(done.layout, id, target, snapshot.template.fields) }));
+  return outcomeOf(edit, (done) => ({ select: [id], landed: id, announce: besideMessage(done.layout, id, target, snapshot.template.fields) }));
 }
 
 /** Puts a new block in right beside the target, then sets the two side by side; both in the drop's one gesture. */
@@ -68,13 +68,12 @@ function insertBeside(session: EditorSession, source: Extract<DragSource, { kind
   const id = inserted.inserted ?? inserted.landed;
   if (!id) return inserted;
   const edit = applyTree(session, (layout) => putSideBySide(layout, [target.targetId, id], blockIdSource(collectBlockIds(layout.blocks))));
-  const snapshot = session.getSnapshot();
-  return outcomeOf(edit, snapshot, () => ({ ...inserted, select: [id], landed: id }));
+  return outcomeOf(edit, () => ({ ...inserted, select: [id], landed: id }));
 }
 
 /**
  * Drops `source` at `target` as one undo step and says what happened; a
- * refused target or a read-only template changes nothing.
+ * refused target changes nothing.
  */
 export function applyDrop(session: EditorSession, source: DragSource, target: DropTarget): DropOutcome {
   if (target.kind === 'refused') return {};

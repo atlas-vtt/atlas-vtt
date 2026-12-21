@@ -46,7 +46,7 @@ export function fitHeaderToolbar(toolbar: HTMLElement): void {
 
 /**
  * Keeps the header toolbar as roomy as its controls allow. The controls are
- * measured, not assumed: a selection, long counts or another font change what
+ * measured, not assumed: a selection, a language or another font change what
  * fits, so no width is written down anywhere.
  */
 export function useHeaderCompaction(toolbarRef: RefObject<HTMLElement | null>): void {

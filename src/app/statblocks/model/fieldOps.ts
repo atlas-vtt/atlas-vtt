@@ -146,7 +146,7 @@ function renamedColumn(column: ScoreColumn, from: FieldKey, to: FieldKey): Score
 }
 
 /** One block with every reference to `from` naming `to`; unchanged blocks come back as they were. */
-function renamedBlock(block: TemplateBlock, from: FieldKey, to: FieldKey): TemplateBlock {
+export function renamedBlock(block: TemplateBlock, from: FieldKey, to: FieldKey): TemplateBlock {
   // Script and unknown blocks are written back exactly as they were read.
   if (block.type === 'script' || block.type === 'opaque') return block;
   const next: Record<string, unknown> = { ...block };

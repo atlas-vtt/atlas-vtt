@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseTemplate } from '../../../../src/app/statblocks/format/parseTemplate';
 import { serializeTemplate } from '../../../../src/app/statblocks/format/templateFormat';
+import { TEMPLATE_VERSION } from '../../../../src/app/statblocks/model/templateTypes';
 import { BUILT_IN_TEMPLATES } from '../../../../src/app/statblocks/presets';
 import { EVERY_BLOCK_JSON, FIVE_E_2024_JSON, MARSH_CREATURE_JSON } from '../../../fixtures/statblockTemplateFixtures';
 import { expectSound, fileOf, mulberry32, mutated, pick } from './templateMutations';
@@ -53,7 +54,8 @@ describe('serialize ∘ parse on mutated templates', { timeout: 30_000 }, () => 
       const file = mutated(random, pick(random, FILES));
       const result = parseTemplate(file, { allowBuiltIn: true });
       if (result.template === null || result.problems.length > 0) continue;
-      expect(JSON.parse(serializeTemplate(result.template)), `run ${run}`).toMatchObject(JSON.parse(JSON.stringify(file)));
+      const own = JSON.parse(JSON.stringify(file)) as { version: number };
+      expect(JSON.parse(serializeTemplate(result.template)), `run ${run}`).toMatchObject({ ...own, version: Math.min(own.version, TEMPLATE_VERSION) });
     }
   });
 });

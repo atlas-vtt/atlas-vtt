@@ -24,7 +24,7 @@ function Harness({ onClose, onConfirm, initialInputOpen = true }: {
     setSearch: vi.fn(), setActiveTab: vi.fn(), setIsSidebarCollapsed: vi.fn(), setSelectedCollection: vi.fn(),
     data: {} as EffectDeps['data'],
     sel: {
-      selectedAssetIds: [], setSelectedAssetIds: vi.fn(), setSelectedFolderIds: vi.fn(),
+      selectedAssetIds: [], selectedFolderIds: [], setSelectedAssetIds: vi.fn(), setSelectedFolderIds: vi.fn(),
       setSelectedFolderId: vi.fn(), setSelectedTagIds: vi.fn(), setSpawnCounts: vi.fn(),
       navigationHistory: { clear: vi.fn(), push: vi.fn() },
     } as unknown as EffectDeps['sel'],

@@ -17,8 +17,8 @@ export const RENAMED_HP: StatblockTemplate = {
   fields: MARSH_CREATURE.fields.map((field): TemplateField => (field.key === 'hp' ? { ...field, formerKeys: ['hit_points', 'health'] } : field)),
 };
 
-export function libraryEntry(template: StatblockTemplate, name: string, status: 'ok' | 'newer' = 'ok'): LibraryTemplate {
-  return { template, name, status, builtIn: false, path: `${TEMPLATE_FOLDER}/${name}.atlastemplate` };
+export function libraryEntry(template: StatblockTemplate, name: string): LibraryTemplate {
+  return { template, name, builtIn: false, path: `${TEMPLATE_FOLDER}/${name}.atlastemplate` };
 }
 
 /** A lookup over fixed entries, so resolver tests need no library. */

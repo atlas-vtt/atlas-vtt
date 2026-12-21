@@ -58,3 +58,19 @@ export function foundGenerator(name: string, text: string, source: Partial<Rando
 }
 
 export const item = (name: string, view: string): LootItem => ({ id: `Items/${name}.md`, name, source: ['Loot', view], properties: [] });
+
+const SPARK_PARTS = ['Appearance', 'Voice', 'Personality', 'Relationship', 'Desire', 'Task', 'Background', 'Ailment', 'Heraldry'];
+
+/**
+ * A reporter's NPC tables, shortened: each part is a table whose one row links two more, so every
+ * result rolls 27 tables nested in it.
+ */
+export const SPARK_TABLES: Record<string, string> = {
+  Spark: SPARK_PARTS.map((part) => [
+    `## ${part}\n\n${oneRow(`[[Spark#${part} A]] with [[Spark#${part} B]]`)}`,
+    `## ${part} A\n\n${oneRow(`${part} one`)}`,
+    `## ${part} B\n\n${oneRow(`${part} two`)}`,
+  ].join('\n')).join('\n'),
+};
+
+export const SPARK_GENERATOR = generatorNote('People', SPARK_PARTS.map((part): [string, string] => [part, `[[Spark#${part}]]`]));

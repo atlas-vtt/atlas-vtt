@@ -45,7 +45,7 @@
   @include atlas-truncate;
 }
 
-// A dialog at 320 CSS px (400 % zoom, WCAG 1.4.10): the three tabs split the width and drop their icons, so every
+// A dialog at 320 CSS px (400 % zoom, WCAG 1.4.10): the tabs split the width and drop their icons, so every
 // label stays whole.
 @container atlas-tag-manager-tabs (max-width: 380px) {
   .atlas-tag-manager-tabs .atlas-tab-switcher {

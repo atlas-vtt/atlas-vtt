@@ -21,7 +21,7 @@ $toast-action-height: 24px;
   flex-direction: column-reverse;
   align-items: center;
   gap: $spacing-s;
-  z-index: $z-atlas-modal + 100;
+  z-index: $z-atlas-notices;
   pointer-events: none;
 
   @supports (left: anchor(left)) {

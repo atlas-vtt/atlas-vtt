@@ -60,7 +60,7 @@ export function resolveNative(
     source,
     fields,
     template: found.template,
-    templateStatus: found.status,
+    templateStatus: 'ok',
     lookName: found.name,
     meanings: meaningsOf(found.template.fields),
     ...(shownFields !== fields && { shownFields }),

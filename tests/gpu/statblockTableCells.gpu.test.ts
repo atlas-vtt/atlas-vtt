@@ -65,7 +65,7 @@ async function pane(values: Record<string, unknown>): Promise<PaneHarness> {
   const container = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'atlas-vtt-plugin atlas-test-pane' }));
   container.style.width = '440px';
   vi.spyOn(TemplateLibrary.prototype, 'get').mockReturnValue({
-    template: TEMPLATE, name: 'Table cells', status: 'ok', builtIn: false, path: 'Templates/Table cells.atlastemplate',
+    template: TEMPLATE, name: 'Table cells', builtIn: false, path: 'Templates/Table cells.atlastemplate',
   });
   const harness = await renderPane({ frontmatter: { statblock: true, 'atlas-template': TEMPLATE.id, name: 'Bog Hag', ...values }, container });
   apps.push(harness.app);

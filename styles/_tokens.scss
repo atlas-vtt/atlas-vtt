@@ -111,6 +111,13 @@ $z-atlas-map-panel: 200;
 // Inside a map's UI layer: note previews and the statblock previews of its tokens stack above its bars (100) and below
 // its overlays, such as the DM screen (1000) and the command palette (999)
 $z-atlas-note-preview: 500;
+// What a plugin lays over an Atlas view (`views.overlayHost`), in the tab's leaf, which isolates what it holds: above
+// all of the view's interface (a map's UI layer at 1000, `uiLayers.ts`; Table mode's surface at 1001), as Atlas's own
+// floating panels stand above its bars, and below Obsidian's menus and modals. While Atlas shows something over the
+// whole view (the DM screen, the asset manager, `coversView`) it lies under the UI layer, unless the plugin holds the
+// view modal (`setModal`).
+$z-atlas-view-overlay: 2000;
+$z-atlas-view-overlay-covered: 999;
 // Rolls shown inside a surface (the statblock beside its note, the player window)
 // stand above that surface's own overlays.
 $z-atlas-dice-rolls: 1100;
@@ -119,9 +126,11 @@ $z-atlas-dice-rolls: 1100;
 // dialogs included: a roll answers the user's own click and must be seen. Only
 // notices and the onboarding stand above them; menus (9999) open below them.
 $z-atlas-dice-rolls-front: $z-atlas-modal + 3;
-// The top of Atlas' layers, in the order they always had: notices (modal + 100, atlas-toast.scss), the onboarding
-// (modal + $z-notification), then a tooltip, which may name a control of any of them, and last the loading screen of
-// a map, which covers what its view shows until the scene stands. Nothing of Atlas stands higher.
+// The top of Atlas' layers, in the order they always had: notices (Atlas' toasts and Obsidian's notice container while
+// it holds Atlas' notices), the onboarding (modal + $z-notification), then a tooltip, which may name a control of any
+// of them, and last the loading screen of a map, which covers what its view shows until the scene stands. Nothing of
+// Atlas stands higher.
+$z-atlas-notices: $z-atlas-modal + 100;
 $z-atlas-tooltip: $z-atlas-modal + $z-notification + 100;
 $z-atlas-map-loading: $z-atlas-tooltip + 100;
 
@@ -165,6 +174,9 @@ $count-pill-height: 20px;
 $input-height-s: var(--atlas-input-height-s, 28px);
 $input-height-m: var(--atlas-input-height-m, 36px);
 $input-height-l: 44px;
+
+// A medium switch's height (`toggle.scss`); a coarse pointer makes it a touch target.
+$toggle-height-m: var(--atlas-toggle-m-height, 40px);
 
 // The smallest target a coarse pointer (a finger) gets: WCAG 2.5.5, Apple HIG.
 $touch-target: 44px;

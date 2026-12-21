@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Asset, CharacterAsset, EncounterAsset, MapAsset, TokenAsset } from '../../../src/app/services/AssetService';
 import { isPayloadUnread, parseRecordFile, RECORD_KEY, serializeRecord } from '../../../src/app/services/library/recordFile';
 import { parseCollectionFile, serializeCollection } from '../../../src/app/services/library/collectionFile';
@@ -78,6 +78,23 @@ describe('record files', () => {
     expect(parseRecordFile('{"tokens":[]}', `${DIR}/encounters/e.json`)).toEqual({ format: null, record: null, writtenFor: null, payload: { tokens: [] } });
     expect(parseRecordFile(JSON.stringify({ [RECORD_KEY]: { ...token, imagePath: undefined } }), recordFilePath(token))?.record).toBeNull();
     expect(parseRecordFile('not json', recordFilePath(token))).toBeNull();
+  });
+
+  it('keep every entry of an encounter that can place a token, in its order, and name the file once for the rest', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const full = { id: 'token-1', name: 'Bog hag', imagePath: token.imagePath, aura: 2 };
+    const entries = [null, 'hag', 7, { name: 'Ghost' }, { imagePath: '' }, { imagePath: `${DIR}/tokens/eel.webp` }, { id: 'token-2' }, full];
+    const file = JSON.parse(serializeRecord(encounter)) as Record<string, unknown>;
+    const text = JSON.stringify({ ...file, tokens: entries });
+
+    const record = parseRecordFile(text, encounter.filePath!)?.record as EncounterAsset;
+
+    const kept = [{ imagePath: `${DIR}/tokens/eel.webp`, id: `${DIR}/tokens/eel.webp`, name: '' }, { id: 'token-2', name: '', imagePath: '' }, full];
+    expect(record.tokens).toEqual(kept);
+    expect(record.data!.tokens).toEqual(kept);
+    expect(warn).toHaveBeenCalledOnce();
+    expect(String(warn.mock.calls[0]![0])).toContain(encounter.filePath!);
+    warn.mockRestore();
   });
 
   it('tell a record whose payload only its file holds', () => {

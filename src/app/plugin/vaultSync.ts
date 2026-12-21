@@ -14,6 +14,7 @@ import { closeMapTab, getLoadedAtlasView } from './atlasLeaves';
 import { presentedSceneOf } from '../services/presentedScene';
 import { showNotice } from '../ui/notice';
 import { t } from '../i18n';
+import { REFRESH_ASSETS } from '../services/assetEvents';
 
 /**
  * How long the vault has to stay quiet before Atlas checks its index against
@@ -106,7 +107,7 @@ export function registerVaultSync(plugin: Plugin): void {
     if (moves.length > 0) await propagateMoves(moves);
     await fileReferences.followMovedFolders(result.folderMoves);
     await followScenesSnapshots();
-    app.workspace.trigger('atlas-vtt:refresh-assets');
+    app.workspace.trigger(REFRESH_ASSETS);
   };
   plugin.register(assets.onReconciled((result) => runInBackground(followReconciliation(result), 'Following files moved outside Atlas')));
 

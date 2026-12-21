@@ -37,14 +37,14 @@ export interface KeptIds {
 /** The name a listed generator goes by: the GM's in Atlas, else the table's. */
 export const generatorName = (found: CollectionTable): string => found.source.label ?? found.table?.name ?? found.noteName;
 
-/** The context a roll of `found` resolves its parts in; `results` is the budget for nested results. */
-export function generatorContext(found: CollectionTable, request: GeneratorRollRequest, results: number): CellContext {
+/** The context one result of `found` resolves its parts in, with a results budget of its own. */
+export function generatorContext(found: CollectionTable, request: GeneratorRollRequest): CellContext {
   return {
     resolver: request.resolver,
     fromPath: found.source.path,
     random: request.random ?? Math.random,
     trail: found.table ? [tableSourceId({ path: found.source.path, index: found.table.index })] : [],
-    budget: { results },
+    budget: { results: TABLE_LIMITS.results - 1 },
     currency: request.currency,
     ...(request.rarities && { rarities: request.rarities }),
   };
@@ -78,27 +78,24 @@ export function generatorOutcome(found: CollectionTable, rolled: RolledGenerator
 
 /** Rolls `found` as a generator once, parts kept as `options` says. */
 export async function rollGeneratorOnce(
-  found: CollectionTable, request: GeneratorRollRequest, options: GeneratorRollOptions & { results?: number; kept?: KeptIds } = {},
+  found: CollectionTable, request: GeneratorRollRequest, options: GeneratorRollOptions & { kept?: KeptIds } = {},
 ): Promise<GeneratorOutcome | null> {
   if (!found.table) return null;
-  const { results = TABLE_LIMITS.results - 1, kept, ...parts } = options;
-  const rolled = await rollGenerator(found.table, generatorName(found), generatorContext(found, request, results), resolveCell, parts);
+  const { kept, ...parts } = options;
+  const rolled = await rollGenerator(found.table, generatorName(found), generatorContext(found, request), resolveCell, parts);
   return generatorOutcome(found, rolled, request, kept);
 }
 
-/** `count` results of `found`, sharing one results budget; nothing for a generator that is missing. */
+/** `count` results of `found`, each rolled as `rollGeneratorOnce` rolls one; nothing for a generator that is missing. */
 export async function rollGeneratorResults(
   found: CollectionTable, request: GeneratorRollRequest, count: number,
 ): Promise<{ results: TableResult[]; draws: LootDraw[] }> {
-  const rolls = Math.min(count, TABLE_LIMITS.results);
-  if (!found.table) return { results: [], draws: [] };
-  const context = generatorContext(found, request, TABLE_LIMITS.results - rolls);
   const outcome: { results: TableResult[]; draws: LootDraw[] } = { results: [], draws: [] };
-  for (let i = 0; i < rolls; i++) {
-    const rolled = await rollGenerator(found.table, generatorName(found), context, resolveCell);
-    const { result, draws } = generatorOutcome(found, rolled, request);
-    outcome.results.push(result);
-    outcome.draws.push(...draws);
+  for (let i = 0; i < Math.min(count, TABLE_LIMITS.results); i++) {
+    const once = await rollGeneratorOnce(found, request);
+    if (!once) break;
+    outcome.results.push(once.result);
+    outcome.draws.push(...once.draws);
   }
   return outcome;
 }

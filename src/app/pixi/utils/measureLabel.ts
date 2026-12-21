@@ -90,21 +90,23 @@ export class MeasureLabel {
   standFor(zoom: number): () => void {
     const { scale, position } = this.view;
     const was = { scale: scale.x, x: position.x, y: position.y };
-    this.stand(validZoom(zoom));
+    this.stand(zoom);
     return () => {
       scale.set(was.scale);
       position.set(was.x, was.y);
     };
   }
 
-  private stand(zoom: number): void {
-    const uiScale = labelScale(this.gridSize, zoom) * this.relative;
-    const onScreen = uiScale * zoom;
+  /** Stands where, and as large as, it stands at `zoom` by `target` (where it was shown), drawn as it is. */
+  stand(zoom: number, target: LabelTarget | null = this.target): void {
+    const at = validZoom(zoom);
+    const uiScale = labelScale(this.gridSize, at) * this.relative;
+    const onScreen = uiScale * at;
     const screenSize = { width: this.size.width * onScreen, height: this.size.height * onScreen };
-    const center = this.target && labelCenter(this.target, screenSize, zoom, LABEL_LOOK.gap * onScreen);
+    const center = target && labelCenter(target, screenSize, at, LABEL_LOOK.gap * onScreen);
     if (!center) return;
     this.view.scale.set(uiScale);
-    this.view.position.set(center.x / zoom, center.y / zoom);
+    this.view.position.set(center.x / at, center.y / at);
   }
 
   /** The pill's width and height as last drawn, in the label's UI units (its view's own scale). */

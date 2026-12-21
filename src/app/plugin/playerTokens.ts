@@ -5,6 +5,7 @@ import { givenTokens } from '../campaigns/players/givenTokens';
 import { KnownPlayerTokens } from '../characters/knownPlayerTokens';
 import { setPlayerTokenSource } from '../characters/playerTokens';
 import { AssetService } from '../services/AssetService';
+import { REFRESH_ASSETS } from '../services/assetEvents';
 
 /**
  * Tells the app which tokens are the players' whatever they hold themselves (`isPlayersToken`): the
@@ -25,7 +26,7 @@ export function registerPlayerTokens(plugin: Plugin, players: CampaignPlayers, c
   });
   const changed = (): void => known.changed();
   setPlayerTokenSource(known);
-  plugin.registerEvent(app.workspace.on('atlas-vtt:refresh-assets', changed));
+  plugin.registerEvent(app.workspace.on(REFRESH_ASSETS, changed));
   plugin.register(assets.onReconciled(changed));
   plugin.register(play.onChange(changed));
   plugin.register(players.onChange(changed));

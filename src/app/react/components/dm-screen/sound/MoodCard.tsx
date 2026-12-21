@@ -160,8 +160,8 @@ function SceneBackdrop({ src }: { src: string }): React.JSX.Element {
         draggable={false}
         data-shown={shown !== 'loading' || undefined}
         data-at-once={shown === 'at-once' || undefined}
-        onLoad={() => {
-          revealLoad();
+        onLoad={(event) => {
+          revealLoad(event);
           setShown((was) => (was !== 'loading' ? was : src === firstSrc.current ? 'at-once' : 'fading'));
         }}
         onError={onError}

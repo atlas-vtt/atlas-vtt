@@ -72,17 +72,17 @@ export async function rollCollectionTable(found: CollectionTable, request: Table
   if (found.source.kind === 'generator') return rollGeneratorResults(found, request, request.count);
   const random = request.random ?? Math.random;
   const draws = rollTable(found.table, { count: request.count, noRepeats: found.source.noRepeats === true, random });
-  const context: CellContext = {
+  const shared = {
     resolver: request.resolver,
     fromPath: found.source.path,
     random,
     trail: [tableSourceId({ path: found.source.path, index: found.table.index })],
-    budget: { results: TABLE_LIMITS.results - draws.length },
     currency: request.currency,
     ...(request.rarities && { rarities: request.rarities }),
   };
   const outcome: TableRollOutcome = { results: [], draws: [] };
   for (const draw of draws) {
+    const context: CellContext = { ...shared, budget: { results: TABLE_LIMITS.results - 1 } };
     if (found.source.kind === 'items') {
       outcome.draws.push(...await itemDraws(found, draw, context));
       continue;

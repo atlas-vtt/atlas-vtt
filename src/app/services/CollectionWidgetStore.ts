@@ -44,18 +44,20 @@ export class CollectionWidgetStore {
     this.listeners.forEach((listener) => listener());
     this.scheduled.add(collectionId);
     window.clearTimeout(this.saveTimer);
-    this.saveTimer = window.setTimeout(() => this.flush(), SAVE_DELAY_MS);
+    this.saveTimer = window.setTimeout(() => { void this.flush(); }, SAVE_DELAY_MS);
   }
 
-  /** Starts writing every pending change now. */
-  flush(): void {
+  /** Starts writing every pending change now; resolves once they are written. */
+  flush(): Promise<void> {
     window.clearTimeout(this.saveTimer);
     this.saveTimer = undefined;
+    const writes: Promise<void>[] = [];
     for (const collectionId of this.scheduled) {
       const widgets = this.unsaved.get(collectionId);
-      if (widgets) void this.write(collectionId, widgets);
+      if (widgets) writes.push(this.write(collectionId, widgets));
     }
     this.scheduled.clear();
+    return Promise.all(writes).then(() => undefined);
   }
 
   private async write(collectionId: string, widgets: WidgetRecord): Promise<void> {

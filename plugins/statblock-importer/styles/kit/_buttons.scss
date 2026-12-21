@@ -1,0 +1,296 @@
+// Buttons: icon and ghost buttons, the `Button` primitive's classes, tab switchers.
+
+@use 'tokens' as *;
+@use 'layout' as *;
+
+/// Toolbar icon button at the standard control height (Obsidian's input
+/// height). Used for close buttons and toolbar actions so every icon control
+/// in the plugin shares one size, hit area and press feedback.
+@mixin atlas-control-icon-button {
+  &.btn,
+  &.btn--icon {
+    width: var(--input-height);
+    height: var(--input-height);
+    padding: 0;
+    border-radius: $radius-m;
+    color: var(--text-muted);
+    flex-shrink: 0;
+  }
+
+  svg {
+    width: $icon-s;
+    height: $icon-s;
+  }
+
+  transition: transform $transition-press $transition-ease-out;
+
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      color: var(--text-normal);
+    }
+  }
+
+  &:active:not(:disabled) {
+    background: var(--background-modifier-active-hover);
+    transform: scale(0.95);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &, &:active:not(:disabled) { transition: none; transform: none; }
+  }
+
+  &.asi-active {
+    background: var(--background-modifier-hover);
+    color: var(--text-normal);
+  }
+}
+
+/// The theme's accent, darkened until its text reads at 4.5:1 or more on Obsidian's accents in both themes.
+@mixin atlas-accent-fill {
+  background: color-mix(in oklch, var(--interactive-accent) 82%, black);
+  color: var(--text-on-accent);
+
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      background: color-mix(in oklch, var(--interactive-accent) 88%, black);
+    }
+  }
+}
+
+/// The theme's error red, darkened until white reads at 4.5:1 or more on it in both themes.
+@mixin atlas-danger-fill {
+  background: color-mix(in srgb, var(--background-modifier-error) 80%, black);
+  color: white;
+
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--background-modifier-error) 86%, black);
+    }
+  }
+}
+
+/// An active bar tool or toggle: softened inverted neutral fill (no accent) clearing 3:1 against the bar and 4.5:1
+/// for its ink; hover steps firmer toward `--text-normal` and `@layer asi-press` tints presses on top.
+@mixin atlas-control-on {
+  &, &:active:not(:disabled) {
+    background-color: color-mix(in oklch, var(--text-normal) 78%, var(--background-primary));
+    color: var(--background-primary);
+  }
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      background-color: color-mix(in oklch, var(--text-normal) 88%, var(--background-primary));
+      color: var(--background-primary);
+    }
+  }
+}
+
+/// The `Button` primitive (`.btn`, its variants and sizes).
+@mixin atlas-button-styles($only: '') {
+  .btn#{$only} {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: $spacing-s;
+    white-space: nowrap;
+    height: $button-height-l;
+    padding: $spacing-s $spacing-l;
+    border-radius: $radius-m;
+    font-size: $font-ui-small;
+    font-weight: $font-weight-medium;
+    transition: color $transition-normal $transition-ease,
+                background-color $transition-normal $transition-ease;
+
+    // No focus ring, Obsidian's own included: a clicked button would light up at the next key pressed.
+    &:focus-visible {
+      outline: none;
+      box-shadow: none;
+    }
+
+    &:disabled {
+      pointer-events: none;
+      opacity: 0.5;
+    }
+
+    svg {
+      pointer-events: none;
+      width: $icon-s;
+      height: $icon-s;
+      flex-shrink: 0;
+    }
+  }
+
+  .btn--default#{$only} {
+    @include atlas-accent-fill;
+  }
+
+  .btn--destructive#{$only} {
+    @include atlas-danger-fill;
+  }
+
+  .btn--outline#{$only} {
+    border: $border-width-s solid var(--background-modifier-border);
+    background: var(--background-primary);
+    color: var(--text-normal);
+
+    @media (hover: hover) {
+      &:hover {
+        background: var(--interactive-hover);
+        color: var(--text-normal);
+      }
+    }
+  }
+
+  .btn--secondary#{$only} {
+    background: var(--interactive-normal);
+    color: var(--text-normal);
+
+    @media (hover: hover) {
+      &:hover {
+        background: var(--interactive-hover);
+      }
+    }
+  }
+
+  // No surface of its own: words on the panel until the pointer comes, then a soft fill; a firmer one while it is
+  // pressed; disabled, only its words fade.
+  .btn--ghost#{$only} {
+    background: transparent;
+    color: inherit;
+    border: none;
+    box-shadow: none;
+
+    @media (hover: hover) {
+      &:hover {
+        background: var(--background-modifier-hover);
+        color: var(--text-normal);
+      }
+    }
+
+    &:active:not(:disabled) {
+      background: var(--background-modifier-active-hover, color-mix(in oklch, var(--background-modifier-hover), var(--text-normal) 10%));
+    }
+
+    &:disabled {
+      background: transparent;
+    }
+  }
+
+  .btn--sm#{$only} {
+    height: var(--input-height);
+    padding: 0 $spacing-m;
+    border-radius: $radius-m;
+    font-size: $font-ui-small;
+  }
+
+  .btn--icon#{$only} {
+    width: $button-height-l;
+    height: $button-height-l;
+    padding: 0;
+  }
+}
+
+/// Every button of the importer shows that it is pressed, and all in one way, as Atlas's do: from press to release a
+/// tint in Obsidian's mono colour lies over whatever fill it has, its hover and chosen state included, and a button
+/// that opens a menu keeps it while the menu is open. It is a `background-image` in a cascade layer, so it paints over
+/// any fill and holds over every unlayered `!important` without naming a component.
+@mixin atlas-button-press {
+  @layer asi-press {
+    .asi-importer button:not(:where(.markdown-rendered, .markdown-source-view) *):is(:active, [aria-haspopup]:not([aria-haspopup='false'])[aria-expanded='true']):not(:disabled, [aria-disabled='true'], .asi-reader-popover__color) {
+      background-image: linear-gradient(rgba(var(--mono-rgb-100), 0.12), rgba(var(--mono-rgb-100), 0.12)) !important;
+    }
+  }
+}
+
+/// Segmented-control container for tab buttons (matches the asset manager header). Its tabs sit $surface-inset inside
+/// the track and apart, concentric with its corner (`atlas-tab-button`).
+@mixin atlas-tab-switcher {
+  @include atlas-flex-row($gap: $surface-inset);
+  padding: $surface-inset;
+  background-color: var(--background-secondary);
+  border-radius: $radius-m;
+}
+
+/// Individual tab button inside a tab-switcher.
+@mixin atlas-tab-button {
+  appearance: none;
+  border: none !important;
+  box-shadow: none !important;
+  outline: none;
+  background: transparent !important;
+  display: flex;
+  align-items: center;
+  gap: $spacing-xs;
+  // Never under the 24 px WCAG 2.2 asks of a target (2.5.8): at Obsidian's 30 px control height the track grows to 32.
+  height: max(#{$target-min}, calc(var(--input-height) - 2 * #{$surface-inset}));
+  padding: 0 $spacing-m;
+  border-radius: $control-inset-radius;
+  color: var(--text-muted);
+  font-size: $font-ui-small;
+  font-weight: $font-weight-medium;
+  cursor: pointer;
+  transition: color $transition-fast $transition-ease,
+              background-color $transition-fast $transition-ease,
+              transform $transition-press $transition-ease-out;
+
+  svg {
+    width: $icon-xs;
+    height: $icon-xs;
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      color: var(--text-normal);
+    }
+  }
+
+  &:active {
+    transform: scale(0.97);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &, &:active { transition: none; transform: none; }
+  }
+
+  &.asi-active {
+    background: var(--background-primary) !important;
+    color: var(--text-normal);
+    box-shadow: $shadow-sm !important;
+  }
+
+  .asi-tab-count {
+    font-size: $font-ui-smaller;
+    font-weight: $font-weight-normal;
+    color: var(--text-faint);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/// A row whose body is one button beside controls of its own is pressed whole. Atlas tints every button under an
+/// `atlas-` class while it is pressed (its `atlas-press` layer, which no rule here outranks), and the lists stand
+/// under one for Atlas's scrollbar: so the body's tint is given no size, and the row takes the same tint over its
+/// whole width while the body is pressed. Each control beside the body keeps its own press.
+$row-press-tint: linear-gradient(rgba(var(--mono-rgb-100), 0.12), rgba(var(--mono-rgb-100), 0.12));
+
+@mixin atlas-row-body {
+  background-size: 0 0;
+}
+
+@mixin atlas-row-pressed-by($body) {
+  &:has(> #{$body}:active:not(:disabled)) {
+    background-image: $row-press-tint;
+  }
+}
+
+/// A row's own controls lie `$surface-inset` inside its edge on every side they face, their corners concentric with
+/// the row's; in a row of two lines they take its height.
+@mixin atlas-row-control {
+  &.btn,
+  &.btn--icon {
+    align-self: stretch;
+    width: calc(var(--input-height) - #{$surface-inset * 2});
+    height: auto;
+    min-height: calc(var(--input-height) - #{$surface-inset * 2});
+    margin-block: $surface-inset;
+    border-radius: $control-inset-radius;
+  }
+}

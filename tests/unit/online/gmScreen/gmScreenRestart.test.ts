@@ -1,3 +1,4 @@
+import { webcrypto } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ARM_MS } from '../../../../src/app/online/gm/armedCards.ts';
 import type { CreateRoom, GmScreenRecord, RoomAnswer } from '../../../../src/app/online/gmScreen/index.ts';
@@ -13,7 +14,19 @@ const DAY_AND_A_BIT = ROOM_IDLE_MS + 60 * 60_000;
 beforeEach(() => {
   RelaySocket.all = [];
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+/** The machine's hashing, as a busy machine runs it: each digest done only `ms` later. */
+function slowDigests(ms: number): void {
+  const digest = webcrypto.subtle.digest.bind(webcrypto.subtle);
+  vi.spyOn(webcrypto.subtle, 'digest').mockImplementation(async (algorithm, data) => {
+    await new Promise((resolve) => setTimeout(resolve, ms));
+    return digest(algorithm, data);
+  });
+}
 
 /** A relay that makes rooms at the code asked for, or answers what `refuse` says for the attempt (0 the first). */
 function relay(refuse: (attempt: number) => RoomAnswer | null = () => null): { create: CreateRoom; created: string[] } {
@@ -205,7 +218,8 @@ describe('Sidekick\'s room, which the relay let expire while Atlas was away', ()
     expect(rig.notices).toEqual([]);
   });
 
-  it('gives up, saying why, on a room that keeps ending before the relay welcomes it, waiting longer each time', async () => {
+  it.each([0, 25])('gives up, saying why, on a room that keeps ending before the relay welcomes it, waiting longer each time (hashing takes %i ms)', async (hashMs) => {
+    slowDigests(hashMs);
     const { create, created } = relay();
     const rig = await running(sessionRig(null, create));
     closesOnArrival(await sleepsAndWakes(rig, DAY_AND_A_BIT), CLOSE.ended);
@@ -240,5 +254,20 @@ describe('Sidekick\'s room, which the relay let expire while Atlas was away', ()
     expect(created).toHaveLength(asked);
     expect(rig.session.view()).toMatchObject({ status: 'stopped', problem: null });
     expect(rig.notices).toEqual([]);
+  });
+});
+
+describe('the rig that plays the relay', () => {
+  it('fails a test whose session waits for hashing that never finishes, saying so', async () => {
+    let finish: () => void = () => {};
+    vi.spyOn(webcrypto.subtle, 'digest').mockImplementation(() => new Promise((resolve) => { finish = () => resolve(new ArrayBuffer(32)); }));
+    const rig = sessionRig(null, relay().create);
+    const starting = rig.session.start();
+    try {
+      await expect(rig.settle()).rejects.toThrow(/^crypto.subtle.digest has not settled after \d+ ms/);
+    } finally {
+      finish();
+    }
+    await starting;
   });
 });

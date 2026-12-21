@@ -1,5 +1,6 @@
 import { isTextEntryTarget } from '../../../keyboard/textEntry';
 import { isShortcutScopeActive } from '../../../utils/activeLeafGuard';
+import { isMenuOpenOver } from '../../../keyboard/openMenus';
 
 export function isWithin(target: EventTarget | null, selector: string): boolean {
   const node = target as Node | null;
@@ -12,7 +13,8 @@ export const HOLDS_SCREEN_KEYS = { 'data-atlas-holds-screen-keys': '' } as const
 /** What a key on the DM screen must leave alone: another dialog, another leaf, or a field it types in. */
 export function screenTakesKey(event: KeyboardEvent, screen: Element | null, viewId: string | undefined): boolean {
   if (event.defaultPrevented || event.isComposing || !isShortcutScopeActive(screen, viewId)) return false;
-  if ((screen?.doc ?? activeDocument).querySelector('.atlas-onboarding-overlay, .atlas-hotkey-help, .modal-container, [role="menu"], [aria-modal="true"], [data-atlas-holds-screen-keys]')) return false;
+  const doc = screen?.doc ?? activeDocument;
+  if (doc.querySelector('.atlas-onboarding-overlay, .atlas-hotkey-help, .modal-container, [aria-modal="true"], [data-atlas-holds-screen-keys]') || isMenuOpenOver(doc, screen)) return false;
   return !isTextEntryTarget(event.target);
 }
 

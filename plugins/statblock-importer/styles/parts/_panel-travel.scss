@@ -1,0 +1,58 @@
+// A panel's travel between floating and the whole view (`src/panels/travel/`): the panel, laid out at its new place,
+// is hidden under a picture of it as it stood, which travels there and gives way to it.
+@use '../kit/tokens' as *;
+
+@mixin panel-travel {
+  .asi-importer.asi-panel-layer {
+    // Hidden over the whole way, an animation of its own included, yet it keeps the focus, its keys and its presses.
+    .asi-panel[data-travel] {
+      opacity: 0 !important;
+    }
+
+    .asi-panel-travel {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+
+      // The picture and its grounds are drawn by the panels' own rules, and take nothing.
+      .asi-panel,
+      .asi-panel * {
+        pointer-events: none !important;
+      }
+    }
+
+    // A ground moves as one piece, scaled each way from its corner.
+    .asi-panel-travel__ground {
+      transform-origin: 0 0;
+      will-change: transform, opacity;
+
+      &[data-entering] {
+        opacity: 0;
+      }
+    }
+
+    // The panel as it stood: its ground is the travel's own, and its pages grow from their corner past its old box.
+    .asi-panel[data-picture] {
+      background: none;
+      border-color: transparent;
+      box-shadow: none;
+      overflow: visible;
+
+      // A Zen panel with bars shown carries a shadow pseudo-element and a clip-path on its shell; lift both so growing pages are never cut.
+      > .asi-panel__host::before {
+        display: none;
+      }
+
+      .asi-book-shell {
+        --asi-page-radius: #{$surface-radius};
+        clip-path: none;
+        mask-image: none;
+      }
+
+      .asi-book-spread__pages {
+        transform-origin: 0 0;
+        will-change: transform;
+      }
+    }
+  }
+}

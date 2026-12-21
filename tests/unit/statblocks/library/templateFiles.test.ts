@@ -23,7 +23,7 @@ describe('template files', () => {
   it('reads a file into what the library hands out, and moves it without reading it again', () => {
     const file = readTemplateFile(MARSH_PATH, marshText());
     expect(file).toMatchObject({ path: MARSH_PATH, name: 'Marsh creature', status: 'ok', problems: [] });
-    expect(file.entry).toEqual({ template: withHeader(MARSH_CREATURE), name: 'Marsh creature', status: 'ok', builtIn: false, path: MARSH_PATH });
+    expect(file.entry).toEqual({ template: withHeader(MARSH_CREATURE), name: 'Marsh creature', builtIn: false, path: MARSH_PATH });
 
     const moved = movedTemplateFile(file, 'Elsewhere/Bog.atlastemplate');
     expect(moved).toMatchObject({ name: 'Bog', path: 'Elsewhere/Bog.atlastemplate', text: file.text });

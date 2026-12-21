@@ -7,6 +7,7 @@ import type { HeldTokens } from '../../../../src/app/types/viewUIState';
 import type { StoreApi } from 'zustand';
 import type { MoveContext } from '../../../../src/app/online/gm/moveCheck.ts';
 import { PlayerMoves, type MoveState, type MoveStore } from '../../../../src/app/online/gm/playerMoves.ts';
+import { PlayerTurns } from '../../../../src/app/online/gm/playerTurns.ts';
 import { token } from './shareHarness.ts';
 
 /** The actions of Atlas's view store these tests use, besides what player moves read. */
@@ -44,11 +45,12 @@ export interface Table {
   readonly store: ViewAtlasStore;
   readonly history: StoreApi<HistoryState>;
   readonly moves: PlayerMoves;
+  readonly turns: PlayerTurns;
   readonly sent: { readonly body: GmMessage; readonly to: string }[];
 }
 
 /**
- * A real Atlas view store (made by `createViewAtlasStore`) with three tokens loaded and no history, and the moves of its players: Ana
+ * A real Atlas view store (made by `createViewAtlasStore`) with three tokens loaded and no history, and the moves and turns of its players, wired as the floor's share wires them: Ana
  * owns the ogre, Ben the bear; their tokens stop at `walls`, none by default, wait for their turn where `outOfTurn` says so, and count what `turnMove` measures towards the turn's movement. The clock is `Date.now` and the timers are the global ones, so fake
  * timers move both.
  */
@@ -63,14 +65,17 @@ export function table(createViewAtlasStore: StoreFactory, walls: () => MoveWalls
   if (history === null) throw new Error('the store has no history');
   history.getState().clear();
   const sent: Table['sent'] = [];
+  const context = (): Omit<MoveContext, 'tokens'> => ({ scene: SCENE, listedToken: (alias) => LISTED.get(alias), ownerOf: (id) => OWNERS[id], map: { width: 2000, height: 1500 }, walls: walls(), outOfTurn, ...(turnMove && { turnMove }) });
+  const send = (body: GmMessage, to: string): void => void sent.push({ body, to });
   const moves = new PlayerMoves(store, {
-    context: () => ({ scene: SCENE, listedToken: (alias) => LISTED.get(alias), ownerOf: (id) => OWNERS[id], map: { width: 2000, height: 1500 }, walls: walls(), outOfTurn, ...(turnMove && { turnMove }) }),
-    send: (body, to) => sent.push({ body, to }),
+    context,
+    send,
     now: () => Date.now(),
     setTimer: (run, ms) => setTimeout(run, ms) as unknown as number,
     clearTimer: (timer) => clearTimeout(timer),
   });
+  const turns = new PlayerTurns(store, { context, send, now: () => Date.now(), gmHolds: (state) => moves.gmHolds(state) });
   // As the floor's share hands it every change of the store.
   store.subscribe((state) => moves.storeChanged(state));
-  return { store, history, moves, sent };
+  return { store, history, moves, turns, sent };
 }

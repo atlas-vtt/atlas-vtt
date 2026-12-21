@@ -2,17 +2,18 @@ import { StatblockTokenImportService } from './StatblockTokenImportService';
 import { App, TFile } from 'obsidian';
 import { EventEmitter } from '../utils/typedEmitter';
 import { AssetService, type TokenAsset } from './AssetService';
-import { difficultyLabel } from '../creatures/statblockRating';
+import { difficultyLabel, statblockDisplayName } from '../creatures/statblockRating';
 import { mapResources } from '../resources/collectionResources';
 import { rulesLookup } from './mapRules';
 import { tokenFromFile, tokenToFile } from '../resources/resourceFileFormat';
+import { statblockUnlinkUpdates, type UnlinkedNames } from '../pixi/token-renderer/statblockFrontmatter';
 import type { ResourceDefinition } from '../resources/resourceTypes';
 import { startingResources } from '../resources/statblockResourceValues';
 import type { StatblockFields } from '../resources/statblockResourceSync';
-import type { FieldMeanings } from '../statblocks/resolve/fieldMeanings';
+import { NO_MEANINGS, type FieldMeanings } from '../statblocks/resolve/fieldMeanings';
 import { readStatblockRecord } from '../statblocks/resolve/statblockRecord';
 import { isPersistedMapEnvelope } from './MapPersistence';
-import { STATBLOCK_IMAGE_KEYS } from './statblockImageKeys';
+import { statblockPicture } from './statblockImageKeys';
 import { statblockImageSrc } from '../statblocks/render/shared/statblockImage';
 import { NoteFieldWriter } from '../statblocks/notes/NoteFieldWriter';
 import type { NotePatch } from '../statblocks/notes/patchTypes';
@@ -20,6 +21,7 @@ import type { BaseToken, Character } from '../types';
 import { t } from '../i18n';
 import { showNotice } from '../ui/notice';
 import { sameTokenImage, tokenImageKey } from './tokenImagePaths';
+import { REFRESH_ASSETS } from './assetEvents';
 
 export interface TokenStatblockLink {
   tokenImagePath: string;
@@ -30,17 +32,11 @@ export interface TokenStatblockLink {
  * The statblock-derived fields of a token read from a map file. Linking
  * writes them onto the token whatever its `kind`, so all are optional here.
  */
-type StoredStatblockFields = Pick<BaseToken, 'imagePath'>
+type StoredStatblockFields = Pick<BaseToken, 'imagePath' | 'assetId'>
   & Partial<Pick<Character, 'name' | 'difficulty' | 'statblockPath' | 'statblockName' | 'resources' | 'overriddenMax'>>;
 
 function nonEmpty<T extends object>(record: T): T | undefined {
   return Object.keys(record).length > 0 ? record : undefined;
-}
-
-/** A frontmatter scalar usable as text; YAML may hold a name or tier as a number. */
-function frontmatterLabel(value: unknown): string | undefined {
-  if (typeof value === 'number') return String(value);
-  return typeof value === 'string' && value !== '' ? value : undefined;
 }
 
 /** A note's name as a notice names it: its file name without the folder and extension. */
@@ -63,6 +59,8 @@ export interface LinkChangeEvent {
   previousStatblockPath?: string | null;
   /** A statblock note's image moved the link: open maps apply it untracked, as no edit of theirs. */
   fromNote?: boolean;
+  /** An unlink's names (`statblockUnlinkUpdates`), the same for open and closed maps. */
+  names?: UnlinkedNames;
 }
 
 /**
@@ -164,7 +162,7 @@ export class TokenStatblockLinkService extends EventEmitter {
     // Update all spawned tokens on all maps
     await this.updateAllSpawnedTokens(finalTokenPath, statblockPath);
     
-    this.app.workspace.trigger('atlas-vtt:refresh-assets');
+    this.app.workspace.trigger(REFRESH_ASSETS);
     
     const moved = currentStatblockPath !== null && currentStatblockPath !== statblockPath;
     if (moved) {
@@ -198,9 +196,14 @@ export class TokenStatblockLinkService extends EventEmitter {
     const statblockPath = await this.getStatblockLinkedToToken(tokenImagePath);
     if (!statblockPath) return true; // Already unlinked
     
-    // Update the asset service
-    const tokenAssets = (await this.assetService.getTokenAssets())
-      .filter(asset => asset.imagePath === tokenImagePath);
+    const library = await this.assetService.getTokenAssets();
+    const statblock = await this.readStatblockRecord(statblockPath);
+    const names: UnlinkedNames = {
+      statblockName: statblock && statblockDisplayName(statblock.fields, statblock.meanings ?? NO_MEANINGS),
+      library,
+      collectionOf: (mapPath) => this.assetService.getCollectionForMap(mapPath),
+    };
+    const tokenAssets = library.filter(asset => asset.imagePath === tokenImagePath);
 
     for (const asset of tokenAssets) {
       // Explicitly set statblockPath to undefined to trigger removal
@@ -213,7 +216,7 @@ export class TokenStatblockLinkService extends EventEmitter {
     // Force the AssetService to reload its metadata to avoid cache issues
     await this.assetService.refreshMetadata();
     
-    if (notify) this.app.workspace.trigger('atlas-vtt:refresh-assets');
+    if (notify) this.app.workspace.trigger(REFRESH_ASSETS);
     
     if (notice) showNotice(t('link.unlinked'));
     
@@ -226,10 +229,11 @@ export class TokenStatblockLinkService extends EventEmitter {
       statblockPath: null,
       previousStatblockPath: statblockPath,
       ...(fromNote && { fromNote }),
+      names,
     });
     
     // Update all spawned tokens on all maps
-    await this.updateAllSpawnedTokens(tokenImagePath, null);
+    await this.updateAllSpawnedTokens(tokenImagePath, null, names);
     
     return true;
   }
@@ -238,15 +242,9 @@ export class TokenStatblockLinkService extends EventEmitter {
    * A statblock whose picture is the art of a token that left it shows the
    * art of a token still linked to it, or no picture when none is left.
    */
-  private async releaseStatblockImage(statblockPath: string, tokenImagePath: string): Promise<void> {
-    const statblockFile = this.app.vault.getAbstractFileByPath(statblockPath);
-    if (!(statblockFile instanceof TFile)) return;
-    const currentImage = this.readStatblockImage(statblockFile);
-    // Path comparison handles differing formats (app:// URLs, relative paths).
-    if (!currentImage || !sameTokenImage(currentImage, tokenImagePath)) return;
+  async releaseStatblockImage(statblockPath: string, tokenImagePath: string): Promise<void> {
     const [remaining] = await this.getTokensLinkedToStatblock(statblockPath);
-    if (remaining) await this.updateStatblockImage(statblockPath, remaining);
-    else await this.updateStatblockImage(statblockPath, tokenImagePath, false);
+    await this.updateStatblockImage(statblockPath, remaining ?? tokenImagePath, remaining !== undefined, tokenImagePath);
   }
   
   async getStatblockLinkedToToken(tokenImagePath: string): Promise<string | null> {
@@ -307,9 +305,7 @@ export class TokenStatblockLinkService extends EventEmitter {
    * system are read where it names none.
    */
   public readStatblockImage(file: TFile): string | null {
-    const frontmatter: Record<string, unknown> | undefined = this.app.metadataCache.getFileCache(file)?.frontmatter;
-    const images = STATBLOCK_IMAGE_KEYS.map((key) => frontmatter?.[key]);
-    return images.find((image): image is string => typeof image === 'string' && image.length > 0) ?? null;
+    return statblockPicture(this.app.metadataCache.getFileCache(file)?.frontmatter);
   }
 
   /** Whether the statblock has a picture that shows: a web address, or a file the vault holds. */
@@ -327,11 +323,16 @@ export class TokenStatblockLinkService extends EventEmitter {
    * system) is still read elsewhere as a fallback but is no longer written; it
    * is cleared alongside `image` on unlink so a stale value cannot resurface.
    * A `token` property is the user's own: an unlink clears it only when it
-   * names the token being unlinked.
+   * names the token being unlinked. Given `replacing`, the note changes only
+   * while its picture, as the write finds it, is still that image: Obsidian's
+   * cache may not have read a picture the user put in a moment ago.
    */
-  private async updateStatblockImage(statblockPath: string, tokenImagePath: string, linked = true): Promise<void> {
+  private async updateStatblockImage(statblockPath: string, tokenImagePath: string, linked = true, replacing?: string): Promise<void> {
     if (!this.app.vault.getFileByPath(statblockPath)) return;
     const outcome = await NoteFieldWriter.forApp(this.app).patchNow(statblockPath, (frontmatter): NotePatch[] => {
+      const picture = statblockPicture(frontmatter);
+      // Path comparison handles differing formats (app:// URLs, relative paths).
+      if (replacing !== undefined && (!picture || !sameTokenImage(picture, replacing))) return [];
       if (linked) return [{ op: 'set', path: ['image'], base: frontmatter?.image, next: tokenImagePath }];
       const cleared = (['image', 'token-image'] as const).flatMap((key): NotePatch[] => {
         const value = frontmatter?.[key];
@@ -347,14 +348,14 @@ export class TokenStatblockLinkService extends EventEmitter {
 
   /**
    * Updates all spawned tokens on all maps that use the given image. A link whose
-   * statblock is not known whole yet gives them the link alone.
+   * statblock is not known whole yet gives them the link alone; an unlink renames them by `names`.
    */
-  private async updateAllSpawnedTokens(tokenImagePath: string, statblockPath: string | null): Promise<void> {
+  private async updateAllSpawnedTokens(tokenImagePath: string, statblockPath: string | null, names?: UnlinkedNames): Promise<void> {
     const mapFiles = this.app.vault.getFiles().filter(f => f.extension === 'atlasmap');
     const statblockData = statblockPath ? await this.extractStatblockData(statblockPath, true) : null;
 
     /** Returns the rewritten map JSON, or null when no token on the map uses the image. */
-    const rewriteMap = (content: string, definitions: readonly ResourceDefinition[]): string | null => {
+    const rewriteMap = (mapPath: string, content: string, definitions: readonly ResourceDefinition[]): string | null => {
       const mapData: unknown = JSON.parse(content);
       if (!isPersistedMapEnvelope(mapData)) return null;
 
@@ -370,20 +371,16 @@ export class TokenStatblockLinkService extends EventEmitter {
           token.statblockPath = statblockPath;
 
           if (statblockData) {
-            token.name = statblockData.name;
+            // As on an open map (`buildStatblockLinkUpdates`): a statblock that names nothing leaves the name
+            const name = statblockDisplayName(statblockData.record, statblockData.meanings);
+            if (name !== null) token.name = name;
             // As on an open map: what the statblock supplies starts anew, the rest stays
             setOrDelete(token, 'resources', nonEmpty({ ...token.resources, ...startingResources(statblockData.record, definitions, statblockData.meanings) }));
             setOrDelete(token, 'difficulty', statblockData.difficulty);
             delete token.overriddenMax;
           }
         } else {
-          // Unlink from statblock - clear ALL statblock-derived data
-          delete token.statblockPath;
-          delete token.name;
-          delete token.statblockName;
-          delete token.resources;
-          delete token.overriddenMax;
-          delete token.difficulty;
+          Object.assign(token, statblockUnlinkUpdates(token, names, mapPath));
         }
         (tokens as Record<string, object>)[id] = tokenToFile(token);
         modified = true;
@@ -396,8 +393,8 @@ export class TokenStatblockLinkService extends EventEmitter {
       try {
         // Only a link reads the map's resources; an unlink clears whatever the token holds.
         const definitions = statblockData ? mapResources(rulesLookup(this.app, this.assetService), mapFile.path) : [];
-        if (rewriteMap(await this.app.vault.read(mapFile), definitions) === null) continue;
-        await this.app.vault.process(mapFile, (latest) => rewriteMap(latest, definitions) ?? latest);
+        if (rewriteMap(mapFile.path, await this.app.vault.read(mapFile), definitions) === null) continue;
+        await this.app.vault.process(mapFile, (latest) => rewriteMap(mapFile.path, latest, definitions) ?? latest);
       } catch (error) {
         console.error(`Error updating tokens in map ${mapFile.path}:`, error);
       }
@@ -416,7 +413,6 @@ export class TokenStatblockLinkService extends EventEmitter {
    * another comes without it: with `wholeOnly` such a statblock gives no data.
    */
   private async extractStatblockData(statblockPath: string, wholeOnly = false): Promise<{
-    name: string;
     difficulty?: string;
     /** The statblock's fields as the resolver gives them, with the note's frontmatter laid over them. */
     record: Record<string, unknown>;
@@ -428,11 +424,8 @@ export class TokenStatblockLinkService extends EventEmitter {
     const read = await readStatblockRecord(this.app, statblockPath, wholeOnly);
     if (!read) return null;
     const { record, meanings, emptyFields } = read;
-    const displayKey = meanings['display-name'];
     const difficulty = difficultyLabel(record, meanings);
     return {
-      // The name the statblock goes by on its card (`statblockDisplayName`); `name` stays its identity
-      name: frontmatterLabel(displayKey === undefined ? undefined : record[displayKey]) ?? frontmatterLabel(record.name) ?? t('link.unknown'),
       ...(difficulty !== undefined && { difficulty }),
       record,
       meanings,

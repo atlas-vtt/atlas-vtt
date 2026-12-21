@@ -8,8 +8,10 @@
 // Obsidian clips its notice container, which would cut the surface's shadow off at its padding,
 // and sets it 32 px from the top but 10 px from the right. From the first Atlas notice until it
 // empties it carries this class (`noticeMotion.ts`), and Atlas' notices stand as far from both
-// edges as the dice rolls from the map's (`.atlas-top-bar-row`).
+// edges as the dice rolls from the map's (`.atlas-top-bar-row`). Obsidian's layer for it is below
+// Atlas' dialogs under <body>, whose backdrops would blur a notice that reports what one of them did.
 .notice-container.atlas-notice-host {
+  z-index: $z-atlas-notices;
   top: 0;
   padding: $spacing-s;
   overflow: visible;

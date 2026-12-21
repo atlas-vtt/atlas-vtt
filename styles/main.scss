@@ -224,6 +224,7 @@ body.theme-light {
   @import '../src/app/react/components/collection-settings/dice-lab/dice-set-picker.scss';
   @import '../src/app/react/components/collection-settings/dice-lab/dice-step.scss';
   @import '../src/app/services/note-preview-window.scss';
+  @import '../src/app/services/book-page-preview.scss';
   @import '../src/app/services/embedded-leaf.scss';
   @import '../src/app/react/components/atlas-toast.scss';
   @import '../src/app/ui/text-input-dialog.scss';
@@ -970,6 +971,26 @@ body.theme-light {
   }
 }
 
+// What a plugin lays over an Atlas view (`views.overlayHost`), in the tab's leaf beside the view. It carries the root
+// class itself, so the rule is compound. It takes no presses, so the map stays usable around the plugin's panels.
+.atlas-vtt-plugin.atlas-plugin-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: $z-atlas-view-overlay;
+  pointer-events: none;
+
+
+  > * {
+    pointer-events: auto;
+  }
+}
+
+// While Atlas shows something over the whole view, the view's element says so (`useViewCover`) and the host beside it
+// lies under it, unless its plugin holds the view modal: a modal panel under an inert view would trap the GM.
+[data-atlas-covered] ~ .atlas-vtt-plugin.atlas-plugin-overlay:not([data-atlas-modal]) {
+  z-index: $z-atlas-view-overlay-covered;
+}
+
 // Hide Obsidian's native view header (forward/back nav) in Atlas views. On mobile it stays: it holds
 // the navigation and the sidebar toggles, which have no other place there.
 body:not(.is-mobile) .workspace-leaf-content[data-type="atlas-vtt"] {
@@ -1233,6 +1254,12 @@ body {
   .pin-result-badge.is-encounters {
     color: var(--color-orange);
     background: color-mix(in oklch, var(--color-orange) 14%, transparent);
+  }
+
+  .pin-result-badge.is-book,
+  .pin-result-badge.is-bookmark {
+    color: var(--text-muted);
+    background: var(--background-modifier-hover);
   }
 
   .pin-header-level {

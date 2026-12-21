@@ -1,29 +1,15 @@
 import React from 'react';
-import { TokenPortrait } from '../../../packages/components/shared/TokenPortrait';
-import type { CountersBlock, EntriesBlock, ImageBlock, TemplateBlock } from '../../model/templateTypes';
+import type { CountersBlock, EntriesBlock, TemplateBlock } from '../../model/templateTypes';
 import type { ShownCounters } from '../../render/blocks/CountersView';
 import { CountersGrid } from '../../render/shared/CountersGrid';
-import { useSheet } from '../../render/sheetContext';
 import { AddEntryRow } from '../../render/shared/AddEntryRow';
-import { statblockImageSrc } from '../../render/shared/statblockImage';
 import type { ValueEditing } from '../../render/valueSlot';
-import { valueText } from '../../values/valueText';
-import { TokenSocketFace } from '../token-socket/TokenSocketFace';
+import { InertTokenSocket } from '../token-socket/InertTokenSocket';
 import { renderTemplateTable } from './TemplateTable';
-import { t } from '../../../i18n';
-import '../token-socket/token-socket.scss';
 
-/** The Image block as the note view draws it beside a note, without its panel: the template editor links no token. */
-function ImageSocket({ block, art }: { block: ImageBlock; art: React.ReactNode }): React.JSX.Element {
-  const { state, app, sourcePath } = useSheet();
-  const named = valueText(state.reader(block.field));
-  const src = app && named ? statblockImageSrc(app, named, sourcePath) : '';
-  const shown = block.shape === 'token' && src ? <TokenPortrait className="atlas-sb-token-image" src={src} alt="" showRing /> : art;
-  return <TokenSocketFace shape={block.shape} art={src ? shown : null} prompt={named ? t('templateEditor.art.missing') : t('templateEditor.art.add')} tabIndex={-1} />;
-}
-
+/** The template editor links no token: its Image block is the socket without its panel. */
 function slot(block: TemplateBlock, values: React.ReactNode): React.ReactNode {
-  return block.type === 'image' ? <ImageSocket block={block} art={values} /> : values;
+  return block.type === 'image' ? <InertTokenSocket block={block} art={values} /> : values;
 }
 
 function addEntry(_block: EntriesBlock, label: string, iconOnly: boolean): React.ReactNode {

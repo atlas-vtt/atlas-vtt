@@ -74,7 +74,7 @@ function stepMoves(layout: TemplateLayout, ids: readonly string[], step: 1 | -1)
 
 function moveOutcome(session: EditorSession, edit: TreeEdit | null, primary: string): EditOutcome {
   const snapshot = session.getSnapshot();
-  return outcomeOf(edit, snapshot, (done) => ({ announce: movedMessage(done.layout, primary, snapshot.template.fields) }));
+  return outcomeOf(edit, (done) => ({ announce: movedMessage(done.layout, primary, snapshot.template.fields) }));
 }
 
 /** Alt+↑ / Alt+↓. */

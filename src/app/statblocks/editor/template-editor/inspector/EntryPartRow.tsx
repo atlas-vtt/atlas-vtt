@@ -35,7 +35,6 @@ export interface EntryPartRowProps {
   extra: EntryExtraShape;
   index: number;
   session: EditorSession;
-  disabled: boolean;
   /** Changes the part as the template holds it now, one undo step. */
   onEdit: (edit: (current: EntryExtraShape) => EntryExtraShape) => void;
   onRemove: () => void;
@@ -46,7 +45,7 @@ export interface EntryPartRowProps {
  * of a list ("Main action", "Reaction", "Passive") has its options under it,
  * typed as one line, and whether an ability may pick several of them.
  */
-export function EntryPartRow({ extra, index, session, disabled, onEdit, onRemove }: EntryPartRowProps): React.JSX.Element {
+export function EntryPartRow({ extra, index, session, onEdit, onRemove }: EntryPartRowProps): React.JSX.Element {
   const labelId = useId();
   const typeId = useId();
   const label = useGestureText({ value: extra.label, session, onText: (text) => { if (text.trim()) onEdit((current) => ({ ...current, label: text })); } });
@@ -55,9 +54,9 @@ export function EntryPartRow({ extra, index, session, disabled, onEdit, onRemove
       <div className="atlas-te-setting__inline">
         <span id={labelId} hidden>{t('templateEditor.partN', { n: index + 1 })}</span>
         <span id={typeId} hidden>{t('templateEditor.typeOf', { name: extra.label })}</span>
-        <input {...label} type="text" className="atlas-te-input" aria-labelledby={labelId} disabled={disabled} spellCheck={false} />
-        <Select<EntryExtraType> value={extra.type} options={EXTRA_TYPES} onChange={(type) => onEdit((current) => retyped(current, type))} labelledBy={typeId} disabled={disabled} />
-        <ToolButton icon={X} label={t('templateEditor.remove')} isActive={false} disabled={disabled} onClick={onRemove} />
+        <input {...label} type="text" className="atlas-te-input" aria-labelledby={labelId} spellCheck={false} />
+        <Select<EntryExtraType> value={extra.type} options={EXTRA_TYPES} onChange={(type) => onEdit((current) => retyped(current, type))} labelledBy={typeId} />
+        <ToolButton icon={X} label={t('templateEditor.remove')} isActive={false} onClick={onRemove} />
       </div>
       {extra.type === 'choice' && (
         <div className="atlas-te-entry-part__choice">
@@ -66,7 +65,6 @@ export function EntryPartRow({ extra, index, session, disabled, onEdit, onRemove
             value={textFromList(extra.options)}
             placeholder={t('templateEditor.partChoicesExample')}
             session={session}
-            disabled={disabled}
             onText={(text) => {
               const options = listFromText(text);
               if (!sameList(options, extra.options)) onEdit((current) => withOptions(current, options));
@@ -75,7 +73,6 @@ export function EntryPartRow({ extra, index, session, disabled, onEdit, onRemove
           <SwitchSetting
             label={t('templateEditor.pickSeveral')}
             value={extra.several === true}
-            disabled={disabled}
             onChange={(several) => onEdit((current) => withSeveral(current, several))}
           />
         </div>

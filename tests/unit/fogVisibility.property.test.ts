@@ -61,6 +61,7 @@ describe('fog eligibility against the existing lighting rules', () => {
         const id = String(i);
         const token: TokenEntity = { id, kind: 'token', imagePath: 'token.png', ...point(),
           ...(i % 4 === 0 && { vision: { enabled: true } }),
+          ...(i % 4 === 2 && { side: 'players' }),
           ...(i % 4 === 1 && { conditions: ['invisible'] }),
           ...(i === 11 && { isHidden: true }),
         };
@@ -82,8 +83,8 @@ describe('fog eligibility against the existing lighting rules', () => {
         const layers = presentation.frameLayers(composed);
         for (const token of Object.values(tokens)) {
           const id = token.id;
-          // Fog never takes a token of the party's (vision on, not hidden) from the players
-          const blocked = rectangleCoverage(operations, sprites[id]!) && !(token.vision?.enabled && !token.isHidden);
+          // Fog never takes a token of the party's (on the players' side, not hidden) from the players; vision alone makes none
+          const blocked = rectangleCoverage(operations, sprites[id]!) && !(token.side === 'players' && !token.isHidden);
           const before = legacy?.(id) ?? 'seen';
           exercised[before]++;
           if (blocked) exercised.covered++;

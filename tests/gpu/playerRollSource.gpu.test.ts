@@ -84,16 +84,29 @@ function roll(display: Display): void {
   act(() => { display.bus.emit('dice-rolled', RAW, ORIGIN); });
 }
 
-const shownTotal = (host: HTMLElement): Promise<string | null | undefined> =>
-  expect.poll(() => host.querySelector('.atlas-dice-roll__count, .atlas-dice-toast__total')?.textContent, { timeout: 20_000 }).toBe('17').then(() => '17');
+/**
+ * Waits for the roll's total. Thrown dice are held under the pointer, as a GM holds a panel to read it: the
+ * headless browser draws a few frames a second, and a throw then lasts about as long as the panel waits
+ * for dice that never land (`LINGER_STUCK_MS`).
+ */
+async function shownTotal(host: HTMLElement): Promise<void> {
+  await expect.poll(() => host.querySelector('.atlas-dice-roll, .atlas-dice-toast')).not.toBeNull();
+  const panel = host.querySelector<HTMLElement>('.atlas-dice-roll');
+  // React hears the pointer entering through `pointerover`
+  panel?.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
+  await expect.poll(() => host.querySelector('.atlas-dice-roll__count, .atlas-dice-toast__total')?.textContent, { timeout: 20_000 }).toBe('17');
+}
 
 describe('a roll in the player window, drawn by the browser', () => {
   it.each(['card', 'full'] as const)('shows only the numbers of a roll it may not name (%s)', async (mode) => {
     const app = appShowing(mode);
     const player = mount(app, playerPrepare(app, null, true));
     const gm = mount(app);
+    // Both windows show the roll at once. Thrown dice go to the GM's window once the players' lie, so the
+    // pointer holds one panel at a time; in Atlas the two are windows of their own.
+    const atOnce = mode === 'card';
     roll(player);
-    roll(gm);
+    if (atOnce) roll(gm);
 
     await shownTotal(player.host);
     // The card writes the formula; landed dice write the die and the modifier
@@ -101,11 +114,14 @@ describe('a roll in the player window, drawn by the browser', () => {
     for (const canary of CANARIES) expect(player.host.innerHTML).not.toContain(canary);
     expect(player.host.querySelector('img')).toBeNull();
 
-    // The GM's window shows the same roll whole
+    // The GM's window shows the same roll whole, and the players' still nothing of it
+    if (!atOnce) roll(gm);
     await shownTotal(gm.host);
     expect(gm.host.innerHTML).toContain('Canary Name');
     expect(gm.host.innerHTML).toContain('Canary Ability');
     expect(gm.host.querySelector('img')?.getAttribute('src')).toContain('canary-raw.webp');
+    for (const canary of CANARIES) expect(player.host.innerHTML).not.toContain(canary);
+    expect(player.host.querySelector('img')).toBeNull();
   });
 
   it.each(['card', 'full'] as const)('shows the map art and the ability, no name, while nameplates are off (%s)', async (mode) => {

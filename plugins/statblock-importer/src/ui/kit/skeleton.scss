@@ -1,0 +1,98 @@
+@use '../../../styles/kit/tokens' as *;
+@use '../../../styles/kit/mixins' as *;
+@use '../../../styles/kit/skeleton' as *;
+
+// Skeleton shapes and the surface that holds them. A surface that is loading
+// shows one sheen passing over all of its shapes; a single late piece inside
+// real content breathes instead (`data-live`).
+.asi-importer {
+  // `:where` keeps the defaults without specificity: the class of the element a
+  // shape stands for sizes and rounds it, whatever the order of the stylesheets.
+  :where(.asi-skeleton) {
+    display: block;
+    flex-shrink: 0;
+    border-radius: $radius-s;
+    @include atlas-skeleton-shape;
+
+    &[data-shape='circle'] {
+      aspect-ratio: 1;
+      border-radius: $radius-full;
+    }
+
+    &[data-shape='pill'] {
+      border-radius: $radius-full;
+    }
+
+    // Stands in a line of text: the line keeps the height of its font, the bar
+    // sits where the letters would.
+    &[data-shape='text'] {
+      display: inline-block;
+      height: 0.7em;
+      vertical-align: middle;
+      border-radius: $radius-full;
+    }
+
+    &[data-live] {
+      @include atlas-skeleton-breathing;
+    }
+  }
+
+  // The sheen is a band of the surface's own colour: it fades the shapes it
+  // passes and can not be seen between them, so one layer moved by one transform
+  // serves every shape, in step, without a mask.
+  .asi-skeleton-group {
+    position: relative;
+    overflow: hidden;
+    pointer-events: none;
+    user-select: none;
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        100deg,
+        transparent 34%,
+        color-mix(in oklch, var(--atlas-skeleton-surface, var(--background-primary)) 62%, transparent) 50%,
+        transparent 66%
+      );
+      transform: translateX(-66%);
+      animation: asi-skeleton-sweep $skeleton-sweep $transition-ease-in-out infinite;
+    }
+  }
+
+  .asi-skeleton-label {
+    @include atlas-visually-hidden;
+  }
+
+  // A fade is no movement: the sheen gives way to one slow breath of the surface.
+  @media (prefers-reduced-motion: reduce) {
+    .asi-skeleton-group {
+      animation: asi-skeleton-breathe #{$skeleton-breath * 1.5} ease-in-out infinite alternate;
+
+      &::after {
+        content: none;
+      }
+    }
+  }
+}
+
+@keyframes asi-skeleton-sweep {
+  from {
+    transform: translateX(-66%);
+  }
+  // The band has left the surface; the remainder is the rest before the next pass.
+  70%,
+  to {
+    transform: translateX(66%);
+  }
+}
+
+@keyframes asi-skeleton-breathe {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.45;
+  }
+}

@@ -9,4 +9,7 @@ export const picker: Translation = {
   'picker.search.notes': 'Rechercher des notes',
   'picker.searchPlaceholder.bases': 'Rechercher des bases…',
   'picker.searchPlaceholder.notes': 'Rechercher des notes…',
+  'picker.none.books': 'Aucun livre ne correspond à « {query} »',
+  'picker.search.books': 'Rechercher des livres',
+  'picker.searchPlaceholder.books': 'Rechercher des livres…',
 };

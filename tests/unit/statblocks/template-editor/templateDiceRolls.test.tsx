@@ -119,15 +119,4 @@ describe('a template\'s dice rolls', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Dice lab' })).toBeNull());
     expect(screen.getByRole('dialog', { name: 'Dice rolls' })).toBeTruthy();
   });
-
-  it('cannot be picked on a template from a newer Atlas', async () => {
-    const session = new FakeSession(sampleTemplate(), { readOnly: true });
-    setup(session);
-    const dialog = await openDiceRolls();
-    const choices = within(dialog).getAllByRole('option');
-    expect(choices.every((choice) => choice.getAttribute('aria-disabled') === 'true')).toBe(true);
-    fireEvent.click(choices[1]!);
-    fireEvent.keyDown(choices[1]!, { key: 'Enter' });
-    expect(session.template).not.toHaveProperty('diceSetId');
-  });
 });

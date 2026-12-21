@@ -184,11 +184,6 @@
       "count": 1
     }
   },
-  "src/app/react/components/LinkedNotePicker.tsx": {
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
   "src/app/react/components/ResponsiveWidgetBar.tsx": {
     "react-hooks/set-state-in-effect": {
       "count": 1

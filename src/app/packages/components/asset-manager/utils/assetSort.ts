@@ -1,5 +1,5 @@
 import type { CreatureRating } from '../../../../creatures/creatureFacts';
-import type { AnyAsset, EncounterAsset, SortOption, SortOrder, Tab } from '../types';
+import type { AnyAsset, EncounterAsset, SortOption, SortOrder, Tab, TabSorts } from '../types';
 import { getLocale, t } from '../../../../i18n';
 import { isCharacterTab } from './tabKinds';
 
@@ -15,10 +15,24 @@ const ASSET_SORT_OPTIONS: readonly SortOption[] = ['name', 'date', 'type'];
 const CHARACTER_SORT_OPTIONS: readonly SortOption[] = ['name', 'date', 'type', 'rating'];
 // Every scene is of one kind: the scene index does not record which map a scene shows.
 const SCENE_SORT_OPTIONS: readonly SortOption[] = ['name', 'date'];
+// A book's modified date is when it was last worked on.
+const BOOK_SORT_OPTIONS: readonly SortOption[] = ['date', 'name'];
+
+/** The sorts of a manager opened for the first time: books come latest first, as their provider's own list did. */
+export const FRESH_SORTS: TabSorts = {
+  assets: { sortBy: 'name', sortOrder: 'asc' },
+  books: { sortBy: 'date', sortOrder: 'desc' },
+};
+
+/** Which of the kept sorts orders the tab. */
+export function sortGroupOf(tab: Tab): keyof TabSorts {
+  return tab === 'books' ? 'books' : 'assets';
+}
 
 /** The sort options that order the assets of a tab, in the order the sort button cycles through them. */
 export function sortOptionsFor(tab: Tab): readonly SortOption[] {
   if (tab === 'scenes') return SCENE_SORT_OPTIONS;
+  if (tab === 'books') return BOOK_SORT_OPTIONS;
   return isCharacterTab(tab) ? CHARACTER_SORT_OPTIONS : ASSET_SORT_OPTIONS;
 }
 

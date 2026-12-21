@@ -7,6 +7,8 @@ export const ATLAS_DOCS_URL = 'https://atlas-vtt.dev/docs';
 export const ATLAS_GRAPHICS_HELP_URL = 'https://atlas-vtt.dev/docs/reference/graphics';
 export const ATLAS_PATREON_URL = 'https://www.patreon.com/cw/atlas_vtt';
 export const ATLAS_WEBSITE_URL = 'https://atlas-vtt.dev';
+/** Every release's notes; Atlas bundles only the recent ones. */
+export const ATLAS_CHANGELOG_URL = 'https://atlas-vtt.dev/changelog';
 /** The Atlas plugin for Stream Deck: its page on the website, with the download and how to set it up. */
 export const ATLAS_STREAM_DECK_URL = 'https://atlas-vtt.dev/stream-deck';
 /** Online play: what it is and how to join the closed beta. */

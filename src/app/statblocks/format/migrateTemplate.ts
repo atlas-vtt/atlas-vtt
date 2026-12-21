@@ -19,7 +19,7 @@ export function migrateTemplate(template: StatblockTemplate): StatblockTemplate 
 /**
  * Applies `steps` from the template's version up to `target`. It stops where
  * a step is missing or does not move the version on, and returns a template
- * already at or past `target` (a newer one is read-only) untouched.
+ * already at or past `target` untouched.
  */
 export function runMigrations(
   template: StatblockTemplate,

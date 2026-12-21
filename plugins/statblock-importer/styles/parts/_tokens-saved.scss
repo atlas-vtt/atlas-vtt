@@ -1,0 +1,76 @@
+// What an import made, in the token panel in place of its list (`TokensSaved.tsx`): its title on the reader's bar's
+// line, the book's tokens under it four to a row, the way to them in Atlas under those, all at the panel's inset and a
+// section's room apart; the panel's foot, where Import stood, holds the ways on.
+@use '../kit/tokens' as *;
+@use '../kit/mixins' as *;
+
+/// A token's picture there: four across the panel less its inset, as far apart as a section's room.
+$picture: 48px;
+$per-row: 4;
+
+@mixin tokens-saved {
+  .asi-importer {
+    .asi-tokens-saved {
+      @include atlas-flex-col($sidebar-section-gap);
+      flex: 1 1 auto;
+      min-height: 0;
+      padding: $sidebar-padding;
+      overflow-y: auto;
+      @include atlas-scrollbar;
+    }
+
+    .asi-tokens-saved__says {
+      @include atlas-flex-col($spacing-xs);
+      color: var(--text-normal);
+      font-size: $font-ui-small;
+
+      p {
+        margin: 0;
+      }
+    }
+
+    .asi-tokens-saved__title {
+      margin: 0;
+      font-size: $font-ui-medium;
+      font-weight: $font-weight-semibold;
+      line-height: 1.3;
+    }
+
+    .asi-tokens-saved__pictures {
+      display: grid;
+      grid-template-columns: repeat($per-row, $picture);
+      justify-content: space-between;
+      row-gap: $sidebar-section-gap;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+
+      .asi-book-token-art {
+        width: $picture;
+        height: $picture;
+      }
+    }
+
+    // The tokens that do not fit, counted where the next would stand, in its shape.
+    .asi-tokens-saved__more {
+      display: grid;
+      place-items: center;
+      width: $picture;
+      height: $picture;
+      border-radius: $radius-full;
+      background: var(--background-modifier-hover);
+      color: var(--text-muted);
+      font-size: $font-ui-small;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .asi-tokens-saved__show {
+      width: 100%;
+    }
+
+    // The way on stands at the foot's end, where Import stood, with Undo import before it or without.
+    .asi-tokens-saved__done {
+      margin-inline-start: auto;
+    }
+  }
+}

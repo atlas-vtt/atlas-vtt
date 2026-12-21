@@ -16,7 +16,6 @@ import { trackedSheetValues } from './trackedSheet.ts';
 import { applyBookMessage, EMPTY_BOOK, withItem } from './bookStore.ts';
 import { Characters, type PlayedCharacter } from './characters.ts';
 import type { DrawnStatblock } from './statblockSheet.ts';
-import { QuestPlaces } from './questPlaces.ts';
 import { SettledPanelWidth } from './settledPanelWidth.ts';
 import { RecipientListeners } from './recipientListeners.ts';
 import type { BookScene } from './bookScene.ts';
@@ -74,8 +73,6 @@ export class BookShare implements LootRecipientSource {
   private readonly art: ArtRefs;
   private readonly maps: WorldMaps;
   private readonly questList: AskedAnswer<readonly BookQuest[]>;
-  private readonly questPlaces = new QuestPlaces();
-  private readonly signs: WorldMapSigns;
   private readonly statblocks: StatblockShare;
   /** The characters' recovery buttons, and the rests players ask for. */
   readonly rests: BookRests;
@@ -104,9 +101,9 @@ export class BookShare implements LootRecipientSource {
     this.ports = ports;
     this.shelf = shelf;
     this.art = new ArtRefs((path) => ports.readImage(path), () => this.update(), ports.stored);
-    this.maps = new WorldMaps({ stat: (path) => ports.stat(path), readImage: (path) => ports.readImage(path), stored: ports.stored, source: () => ports.worldMap(), read: () => this.update() });
-    this.signs = new WorldMapSigns(() => ports.randomId());
-    this.mapForms = new WorldMapForms(this.maps, this.signs);
+    const fogPicture = ports.readFogPicture === undefined ? {} : { readFogPicture: (path: string) => ports.readFogPicture!(path) };
+    this.maps = new WorldMaps({ stat: (path) => ports.stat(path), readImage: (path) => ports.readImage(path), stored: ports.stored, source: () => ports.worldMap(), read: () => this.update(), ...fogPicture });
+    this.mapForms = new WorldMapForms(this.maps, new WorldMapSigns(() => ports.randomId()));
     this.owed = new OwedBooks(ports, (player) => this.sendBook(player));
     this.questList = new AskedAnswer(() => ports.quests(), NO_QUESTS, () => this.update());
     const panel = new SettledPanelWidth(() => ports.statblockPanelWidth?.(), () => ports.now());
@@ -119,7 +116,7 @@ export class BookShare implements LootRecipientSource {
       changed: (path) => this.whileRunning(() => this.passes.of(this.characters.playersOfNote(path))),
       answered: (player, asSent) => this.whileRunning(() => this.resendStatblock(player, asSent)),
       owe: (player) => this.whileRunning(() => this.owed.owe(player)),
-      readOnly: (path, why) => this.whileRunning(() => ports.notice(readOnlySheetText(path, why))),
+      readOnly: (path) => this.whileRunning(() => ports.notice(readOnlySheetText(path))),
     });
     this.rests = new BookRests({
       rests: ports.rests, cards: ports.cards, randomId: () => ports.randomId(),
@@ -187,14 +184,14 @@ export class BookShare implements LootRecipientSource {
   private pass(scope: PassScope): void {
     const players = this.ports.players();
     const online = new Set(players.filter((player) => player.online).map((player) => player.id));
-    const map = this.mapForms.read(online, this.ports.foundPins?.() ?? new Map());
+    const built = this.mapForms.read(online, this.ports.foundPins?.() ?? new Map());
     const quests = this.questList.get();
     // Being looked up or read: the books go out once both are known, with them.
-    if (map === undefined || quests === undefined) return;
+    if (!built || quests === undefined) return;
     const early = this.earlyWrites ?? [];
     const reach = early.length > 0 ? 'all' : scope;
-    this.tellMapProblem(map === null ? this.maps.problem() : null);
-    this.quests = this.questPlaces.of(quests, map?.questPlaces);
+    this.tellMapProblem(this.maps.problem());
+    this.quests = quests;
     const scene = this.ports.scene();
     const names = this.characters.names();
     if (scene !== null) this.read(scene, new Set(players.map((player) => player.id)), reach === 'all' ? undefined : reach);
@@ -208,13 +205,17 @@ export class BookShare implements LootRecipientSource {
     this.tell();
   }
 
-  /** The books again, to one player or to all. */
+  /** The books again, to one player or to all, whose pages say anew how they read them and draw their maps, as a page does whenever it reaches the GM. */
   resend(to?: string): void {
     if (to === undefined) {
       this.sent.clear();
+      this.parts.clear();
+      this.mapForms.reset();
       this.update();
     } else {
       this.sent.delete(to);
+      this.parts.delete(to);
+      this.mapForms.left(to);
       this.passes.of([to]);
     }
   }
@@ -236,7 +237,7 @@ export class BookShare implements LootRecipientSource {
     if (!isRecord(body)) return false;
     if (body.t === 'book-parts') {
       this.parts.add(from);
-      if (body.tiles === true && this.mapForms.drawsTiles(from)) this.passes.of([from]);
+      if (this.mapForms.draws(from, { tiles: body.tiles === true, fog: body.fog === true })) this.passes.of([from]);
       return true;
     }
     if (body.t === 'book-token') return this.follow(from, body);
@@ -251,9 +252,9 @@ export class BookShare implements LootRecipientSource {
     return true;
   }
 
-  /** The readable pin of the world map players know as `alias`, among those last handed out; null for any other. */
-  signOf(alias: string): WorldMapSign | null {
-    return this.signs.sign(alias);
+  /** The readable pin of the world map `player` knows as `alias`, among those they were handed; null for any other. */
+  signOf(alias: string, player: string): WorldMapSign | null {
+    return this.mapForms.signOf(alias, player);
   }
 
   /** The players who play a character (its library token's id) now. */
@@ -315,7 +316,7 @@ export class BookShare implements LootRecipientSource {
     const worldMap = this.mapForms.of(player);
     // Their maps are being read in the form their page draws: they go out with them once they are.
     if (worldMap === undefined) return;
-    const now = sentOf(character, this.writingBooks(player, character), worldMap, this.quests, drawn);
+    const now = sentOf(character, this.writingBooks(player, character), worldMap, this.mapForms.questsOf(player, this.quests), drawn);
     const last = this.sent.get(player);
     const update = bookUpdate(last, now, this.parts.has(player));
     if (last === undefined || update === 'whole') return this.sendBook(player);
@@ -357,7 +358,7 @@ export class BookShare implements LootRecipientSource {
     const { notes, pins } = writingsIn(writingBooks.map((key) => this.shelf.of(key)));
     const drawn = this.drawnFor(character);
     const worldMap = this.mapForms.of(player) ?? null;
-    const sent = sentOf(character, writingBooks, worldMap, this.quests, drawn);
+    const sent = sentOf(character, writingBooks, worldMap, this.mapForms.questsOf(player, this.quests), drawn);
     const book: PlayerBook = { character: character?.sheet ?? null, worldMap: worldMap?.map ?? null, items, notes, pins, quests: sent.quests, purse, slots, equipped };
     this.sent.set(player, sent);
     this.owed.sent(player);

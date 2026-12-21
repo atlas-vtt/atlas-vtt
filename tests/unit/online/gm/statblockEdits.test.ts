@@ -181,7 +181,7 @@ describe('a player\'s edit of a value of their own statblock', () => {
     // The statblock: not native, a template not read as written, a sheet sent read-only, none sent.
     const { resolved } = note.inputs;
     if (!resolved) throw new Error('no note');
-    for (const status of ['missing', 'newer', 'auto'] as const) expect(checkFieldEdit({ ...note.inputs, resolved: { ...resolved, templateStatus: status } }, fine), status).toBeNull();
+    for (const status of ['missing', 'auto'] as const) expect(checkFieldEdit({ ...note.inputs, resolved: { ...resolved, templateStatus: status } }, fine), status).toBeNull();
     expect(checkFieldEdit({ ...note.inputs, resolved: { ...resolved, source: { kind: 'fs-frontmatter' } } }, fine)).toBeNull();
     const readOnly = statblockSheet({ resolved: { ...resolved, templateStatus: 'missing' }, definitions: [], resources: undefined });
     expect(checkFieldEdit({ ...note.inputs, sent: readOnly }, fine)).toBeNull();
@@ -277,7 +277,7 @@ describe('a player\'s edit of an ability list of their own statblock', () => {
     expect(checkAbilityEdit(note.inputs, add(ability('Fine', '')))).not.toBeNull();
     const { resolved } = note.inputs;
     if (!resolved) throw new Error('no note');
-    expect(checkAbilityEdit({ ...note.inputs, resolved: { ...resolved, templateStatus: 'newer' } }, add(ability('Fine', '')))).toBeNull();
+    expect(checkAbilityEdit({ ...note.inputs, resolved: { ...resolved, templateStatus: 'missing' } }, add(ability('Fine', '')))).toBeNull();
     expect(checkAbilityEdit({ ...note.inputs, resolved: { ...resolved, source: { kind: 'fs-frontmatter' } } }, add(ability('Fine', '')))).toBeNull();
     expect(checkAbilityEdit({ ...note.inputs, sent: null }, add(ability('Fine', '')))).toBeNull();
     // A list only read, the spells, one the sheet does not offer, one no longer to be changed.

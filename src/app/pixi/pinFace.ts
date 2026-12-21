@@ -3,6 +3,7 @@ import type { NotePin } from '../types';
 import { pinSize } from '../styles/designTokens';
 import { isPinLabelKind } from '../tools/pinLabels';
 import { pinName, showsPinName } from '../tools/pinNames';
+import { shownToPlayers } from '../tools/pinSharing';
 import { getPinIconDefinition, resolvePinIcon, type PinIconId } from '../types/pinIcons';
 import { isEncounterFolderLink } from '../links/atlasLinkTargets';
 import { canvasBadgeColors, isDarkTheme } from './utils/canvasBadgeColors';
@@ -79,7 +80,7 @@ export function drawPinFace(pin: NotePin, iconTexture: (icon: PinIconId) => Text
   }
   if (marks) {
     if (isEncounterFolderLink(pin.notePath)) full.addChild(createRollMark(badgeRadius, colors));
-    else if (pin.readable === true) full.addChild(createReadableMark(badgeRadius, colors));
+    else if (shownToPlayers(pin)) full.addChild(createReadableMark(badgeRadius, colors));
   }
 
   // The name stands in a layer of its own above the fog (`PinNameLayer`), placed like the pin

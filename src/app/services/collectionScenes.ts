@@ -2,7 +2,11 @@ import type { App, TFile } from 'obsidian';
 import type { AtlasView } from '../atlas-view';
 import { ATLAS_VIEW_TYPE, isAtlasView } from '../atlasViewType';
 import { storeLegacyResources } from '../resources/legacyResourcesMigration';
+import { inPool } from '../utils/inPool';
 import { AssetService } from './AssetService';
+
+/** How many scene files are read or rewritten at a time. */
+export const SCENE_FILE_CONCURRENCY = 8;
 
 /** The game master's open map views; the player view only mirrors them. */
 export function openMapViews(app: App): AtlasView[] {
@@ -11,13 +15,16 @@ export function openMapViews(app: App): AtlasView[] {
     .filter((view): view is AtlasView => isAtlasView(view) && !view.getStore().getState().isPlayerView);
 }
 
+/** Every view whose store is bound to the scene at `path`, as `viewOnScene` tells them. */
+const viewsOnScene = (app: App, path: string): AtlasView[] => openMapViews(app).filter((view) => view.getStore().getState().mapPath === path);
+
 /**
  * The view whose store is bound to the scene at `path`, loaded or still loading. The store
  * decides, not the view's tab: a tab may name a scene that failed to open, while the store
  * is empty or still holds the scene before it.
  */
 export function viewOnScene(app: App, path: string): AtlasView | undefined {
-  return openMapViews(app).find((view) => view.getStore().getState().mapPath === path);
+  return viewsOnScene(app, path)[0];
 }
 
 /** The map files of the collection's scenes. */
@@ -43,32 +50,46 @@ interface SceneUpdate {
 }
 
 /**
- * Applies `update` to every scene of the collection: in the store of an open
- * map, which then saves itself, or in the map file. Returns the map files, so
+ * Applies `update` to every scene of the collection (`updateScenes`). Returns the map files, so
  * callers can also update what lives beside them (e.g. scene snapshots).
  */
 export async function updateCollectionScenes(app: App, collectionId: string, update: SceneUpdate): Promise<TFile[]> {
   const files = collectionMapFiles(app, collectionId);
-  for (const file of files) {
+  await updateScenes(app, files, update);
+  return files;
+}
+
+/**
+ * Applies `update` to each scene of `files`, a few at a time: in the store of every view that has
+ * it loaded, which then saves it, else in the map file. A scene that fails is logged and the rest go on.
+ */
+export async function updateScenes(app: App, files: readonly TFile[], update: SceneUpdate): Promise<void> {
+  await inPool(files, SCENE_FILE_CONCURRENCY, async (file) => {
     try {
       const rewriteFile = async (): Promise<void> => {
         if (update.rewrite(await app.vault.read(file)) !== null) {
           await app.vault.process(file, (latest) => update.rewrite(latest) ?? latest);
         }
       };
-      const view = viewOnScene(app, file.path);
-      if (!view) {
-        await rewriteFile();
-      } else if (view.getStore().getState().mapLoaded) {
-        update.updateOpen(view);
-        await view.saveMap();
-      } else {
-        // The scene is still loading: its load must not finish on the content from before
-        await view.reloadActiveScene(rewriteFile);
+      const views = viewsOnScene(app, file.path);
+      if (views.length === 0) await rewriteFile();
+      for (const view of views) {
+        const { mapLoaded, persistenceEnabled } = view.getStore().getState();
+        if (mapLoaded) {
+          update.updateOpen(view);
+          await view.saveMap();
+          // A store that does not save now (a load leaves the scene, a pin is dragged) saved none of
+          // the update. Its saves under way are older than the update, and saveMap waits for them, but
+          // for one it gives up on as stalled; each later one carries the update. So the file takes it now,
+          // as a closed one.
+          if (!persistenceEnabled) await rewriteFile();
+        } else {
+          // The scene is still loading: its load must not finish on the content from before
+          await view.reloadActiveScene(rewriteFile);
+        }
       }
     } catch (error) {
       console.error(`[Atlas] Could not update scene ${file.path}:`, error);
     }
-  }
-  return files;
+  });
 }

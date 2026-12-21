@@ -1,0 +1,82 @@
+// The contents' chapters that open and close: a chevron before each entry with entries under it, and a hairline
+// down the indent under each open one. Where the outline has any such entry, every row keeps the chevron's room, so the
+// names of one depth start in one line whether they have entries under them or not.
+@use '../kit/tokens' as *;
+@use '../kit/mixins' as *;
+
+// The chevron's box, a little outside the row's text inset so its glyph lines up with the text of the rows above it.
+$fold-box: 20px;
+$fold-out: 2px;
+$fold-room: $fold-box + $spacing-xs - $fold-out;
+
+@mixin contents-folds {
+  .asi-importer {
+    .asi-reader-side__tree[data-folds] .asi-reader-side__tree-item > .asi-reader-side__row {
+      padding-inline-start: calc(#{$spacing-s} + #{$fold-room} + var(--asi-outline-indent, 0px));
+    }
+
+    .asi-reader-side__fold {
+      @include atlas-control-icon-button;
+
+      &.btn {
+        position: absolute;
+        z-index: 2;
+        inset-inline-start: calc(#{$spacing-s} - #{$fold-out} + var(--asi-outline-indent, 0px));
+        top: calc((var(--input-height) - #{$fold-box}) / 2);
+        width: $fold-box;
+        height: $fold-box;
+        border-radius: $radius-s;
+        background: transparent;
+        color: var(--text-faint);
+      }
+
+      @media (hover: hover) {
+        &.btn:hover {
+          background: transparent;
+          color: var(--text-normal);
+        }
+      }
+
+      &.btn:focus-visible {
+        outline: none;
+        box-shadow: none;
+      }
+
+      svg {
+        transition: rotate $transition-normal $transition-ease-out;
+
+        @media (prefers-reduced-motion: reduce) {
+          transition: none;
+        }
+      }
+
+      &[aria-expanded='true'] svg {
+        rotate: 90deg;
+      }
+    }
+
+    // The pointer on the chevron is on its row, which keeps the ground it has under the pointer.
+    @media (hover: hover) {
+      .asi-reader-side__tree-item:has(> .asi-reader-side__fold:hover) > .asi-reader-side__row:not(:disabled, [aria-current='true']) {
+        background: linear-gradient(var(--background-modifier-hover), var(--background-modifier-hover)), var(--asi-side-ground, var(--background-secondary));
+      }
+    }
+
+    .asi-reader-side__tree-item:has(> .asi-reader-side__row[aria-current='true']) > .asi-reader-side__fold.btn {
+      color: var(--text-muted);
+    }
+
+    // Under the chevron of an entry above the row, from the row before it on through the gap between them
+    // (`OUTLINE_ROW_GAP`), so the hairlines of the rows under one entry run as one.
+    .asi-reader-side__guide {
+      position: absolute;
+      z-index: 0;
+      inset-inline-start: calc(#{$spacing-s} - #{$fold-out} + #{$fold-box * 0.5} - #{$border-width-s * 0.5});
+      top: -$spacing-xs;
+      bottom: 0;
+      width: $border-width-s;
+      background: color-mix(in oklch, var(--mono-100) $border-opacity-default, transparent);
+      pointer-events: none;
+    }
+  }
+}

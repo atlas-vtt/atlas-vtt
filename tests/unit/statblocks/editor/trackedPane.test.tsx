@@ -64,7 +64,7 @@ afterEach(() => {
 });
 
 async function pane(template: StatblockTemplate = TEMPLATE): Promise<PaneHarness> {
-  vi.spyOn(TemplateLibrary.prototype, 'get').mockReturnValue({ template, name: 'PC', status: 'ok', builtIn: false, path: 'Templates/PC.atlastemplate' });
+  vi.spyOn(TemplateLibrary.prototype, 'get').mockReturnValue({ template, name: 'PC', builtIn: false, path: 'Templates/PC.atlastemplate' });
   const harness = await renderPane({ frontmatter: { statblock: true, 'atlas-template': template.id, name: 'Mira', armor: 4 } });
   apps.push(harness.app);
   return harness;

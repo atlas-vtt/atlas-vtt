@@ -31,12 +31,12 @@ export interface TemplateStateBarsProps {
  * card starts where the note view's does.
  */
 export function TemplateStateBars({ session, snapshot }: TemplateStateBarsProps): React.JSX.Element {
-  const saving = useAfter(!snapshot.readOnly && snapshot.saveState === 'saving', SAVING_SHOWN_AFTER_MS);
+  const saving = useAfter(snapshot.saveState === 'saving', SAVING_SHOWN_AFTER_MS);
 
   return (
     <>
       <ConflictBar session={session} snapshot={snapshot} />
-      {snapshot.saveState === 'error' && !snapshot.readOnly && (
+      {snapshot.saveState === 'error' && (
         <EditorBar tone="warning" text={snapshot.saveProblem ?? t('templateEditor.save.failed')} />
       )}
       {saving && <p className="atlas-te-saving" role="status">{t('templateEditor.saving')}</p>}

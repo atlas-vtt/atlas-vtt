@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { isBlockId } from '../../../../src/app/statblocks/format/blockIds';
 import { parseTemplate } from '../../../../src/app/statblocks/format/parseTemplate';
 import { serializeTemplate } from '../../../../src/app/statblocks/format/templateFormat';
-import { TEMPLATE_FORMAT, type StatblockTemplate, type TemplateBlock } from '../../../../src/app/statblocks/model/templateTypes';
+import { TEMPLATE_FORMAT, TEMPLATE_VERSION, type StatblockTemplate, type TemplateBlock } from '../../../../src/app/statblocks/model/templateTypes';
 import {
   EVERY_BLOCK, EVERY_BLOCK_JSON, FIVE_E_2024, FIVE_E_2024_JSON, MARSH_CREATURE, MARSH_CREATURE_JSON, NEWER_BLOCK,
 } from '../../../fixtures/statblockTemplateFixtures';
@@ -121,18 +121,18 @@ describe('parseTemplate: what is no template', () => {
   });
 });
 
-describe('parseTemplate: newer formats', () => {
-  it('reads a newer template as far as it can and marks it read-only', () => {
+describe('parseTemplate: a higher "version"', () => {
+  it('reads a template numbered higher at this Atlas\' format, with the keys it does not know', () => {
     const file = { ...JSON.parse(MARSH_CREATURE_JSON), version: 2, futureSetting: true };
     const result = parseTemplate(file);
-    expect(result.status).toBe('newer');
-    expect(result.template).toEqual({ ...MARSH_CREATURE, version: 2, futureSetting: true });
+    expect(result.status).toBe('ok');
+    expect(result.template).toEqual({ ...MARSH_CREATURE, version: TEMPLATE_VERSION, futureSetting: true });
   });
 
-  it('keeps blocks of types it does not know in a newer template', () => {
+  it('keeps blocks of types it does not know in a template numbered higher', () => {
     const file = minimal({ version: 7, layout: { maxColumns: 2, blocks: [{ id: 'abcdefgh', type: 'carousel', items: [1] }] } });
     const result = parseTemplate(file);
-    expect(result.status).toBe('newer');
+    expect(result.status).toBe('ok');
     expect(result.template?.layout.blocks).toEqual([{ id: 'abcdefgh', type: 'opaque', raw: { id: 'abcdefgh', type: 'carousel', items: [1] } }]);
   });
 });

@@ -160,4 +160,46 @@
       transform: none;
     }
   }
+
+  // ── A plugin's socket, with a trash over its art's corner ──────────────
+  .atlas-sb-token-socket-host {
+    position: relative;
+    display: block;
+    width: $socket-size;
+
+    &[data-shape='portrait'] {
+      width: 100%;
+    }
+  }
+
+  button.atlas-sb-token-socket__trash {
+    @include atlas-icon-button('s');
+    position: absolute;
+    top: 0;
+    right: 0;
+    z-index: 3;
+    background: var(--background-primary);
+    box-shadow: $shadow-md;
+    color: var(--text-muted);
+    opacity: 0;
+    transform: scale(0.8);
+    transition: opacity $transition-fast $transition-ease, transform $transition-normal $transition-ease-out;
+
+    &:hover {
+      background: color-mix(in oklch, var(--color-red) 12%, var(--background-primary));
+      color: var(--text-error);
+    }
+  }
+
+  .atlas-sb-token-socket-host:is(:hover, :focus-within) .atlas-sb-token-socket__trash {
+    opacity: 1;
+    transform: none;
+  }
+
+  @include atlas-hover-reveal {
+    .atlas-sb-token-socket-host .atlas-sb-token-socket__trash {
+      opacity: 1;
+      transform: none;
+    }
+  }
 }

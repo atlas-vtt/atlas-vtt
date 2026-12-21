@@ -1,0 +1,132 @@
+// The scan tab: its shell, the reading with its names, the card that fits a template.
+@use '../kit/tokens' as *;
+@use '../kit/mixins' as *;
+
+/// A row of a list of names: one line of text, as tall as a menu row.
+$name-row: 28px;
+
+@mixin scan {
+  .asi-importer {
+    .asi-scan {
+      position: relative;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr);
+      height: 100%;
+    }
+
+    .asi-scan__body {
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    // The top row of a book in Atlas's overlay: Atlas's close button stands at its end, a bar's gap after the last control.
+    .asi-scan > .asi-header {
+      padding-inline-end: calc(var(--atlas-overlay-close-room, 0px) + #{$spacing-s});
+    }
+
+    .asi-scan__file {
+      @include atlas-truncate;
+      flex: 0 1 auto;
+      min-width: 0;
+      color: var(--text-muted);
+      font-size: $font-ui-small;
+    }
+
+    // A name set apart inside a sentence (a template's).
+    .asi-scan-name {
+      font-style: normal;
+      font-weight: $font-weight-semibold;
+    }
+
+    // Reading: the names scroll, the count above them stays.
+    .asi-scan-reading {
+      overflow: hidden;
+    }
+
+    .asi-scan-names {
+      @include atlas-inset-surface;
+      box-sizing: border-box;
+      flex: 1 1 0;
+      min-height: 0;
+      padding: $spacing-s;
+      overflow-y: auto;
+      @include atlas-scrollbar;
+    }
+
+    .asi-scan-names__track {
+      position: relative;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    // One line in a row of fixed height: only its sides are padded.
+    .asi-scan-names__row {
+      @include atlas-flex-row($spacing-m);
+      position: absolute;
+      inset-inline: 0;
+      box-sizing: border-box;
+      height: $name-row;
+      padding: 0 $spacing-s;
+      font-size: $font-ui-small;
+    }
+
+    .asi-scan-names__name {
+      @include atlas-truncate;
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    .asi-scan-names__page {
+      flex: none;
+      color: var(--text-muted);
+      font-size: $font-ui-smaller;
+      font-variant-numeric: tabular-nums;
+    }
+
+    // The fit: one card in a column narrow enough to read as one thought.
+    .asi-scan-fit > * {
+      max-width: 720px;
+    }
+
+    .asi-scan-card {
+      @include atlas-elevated-surface;
+      @include atlas-panel-radius($surface-radius);
+      @include atlas-flex-col($spacing-l);
+      box-sizing: border-box;
+      padding: $spacing-l;
+    }
+
+    .asi-scan-card__says {
+      @include atlas-flex-col($spacing-xs);
+
+      p {
+        margin: 0;
+      }
+    }
+
+    .asi-scan-card__sentence {
+      font-size: $font-ui-medium;
+    }
+
+    .asi-scan-card__fields {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      align-items: start;
+      gap: $spacing-l;
+    }
+
+    .asi-scan-card__actions {
+      @include atlas-flex-row($spacing-s);
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    @container asi-view (max-width: 720px) {
+      .asi-scan-card__fields {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+  }
+}

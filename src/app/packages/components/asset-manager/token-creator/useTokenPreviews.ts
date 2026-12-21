@@ -9,7 +9,7 @@ import { cropReset } from './cropMath';
 import { previewFromEdit, previewFromFile, revokeIfBlob, withQueuedPatches } from './previewItems';
 import { useBatchProgress } from './useBatchProgress';
 import type { ProgressCount } from '../../primitives/useLingeringTask';
-import { creatorDraft, forgetCreatorDraft, keepCreatorDraft, type KeptConversion, type PreviewConversionKind } from './creatorDraft';
+import { creatorDraft, dropSavedPreviews, keepCreatorDraft, takeCreatorDraft, type KeptConversion, type PreviewConversionKind } from './creatorDraft';
 
 export type { PreviewConversionKind } from './creatorDraft';
 
@@ -79,6 +79,7 @@ export function useTokenPreviews(mode: CreatorMode, keepsDraft = false): TokenPr
   defaultRingRef.current = defaultRing;
   const keepsDraftRef = useRef(keepsDraft);
   keepsDraftRef.current = keepsDraft;
+  const closed = useRef(false);
   const changePreviews = useCallback((update: (current: TokenPreview[]) => TokenPreview[]): void => {
     const next = update(previewsRef.current);
     previewsRef.current = next;
@@ -203,15 +204,8 @@ export function useTokenPreviews(mode: CreatorMode, keepsDraft = false): TokenPr
     startConversions(fresh);
   }, [mode, defaultRing, changePreviews, startConversions]);
 
-  // A draft's images whose conversion had not finished convert again; the others keep theirs.
-  useEffect(() => {
-    if (!restored) return;
-    forgetCreatorDraft(mode);
-    const waiting = restored.previews.filter(p => p.isOptimizing && p.file && !p.refused);
-    if (waiting.length > 0) startConversions(waiting);
-  }, [restored, mode, startConversions]);
-
   useEffect(() => () => {
+    closed.current = true;
     if (!keepsDraftRef.current) {
       cancelAllOptimizations();
       previewsRef.current.forEach(p => revokeIfBlob(p.previewUrl));
@@ -236,13 +230,23 @@ export function useTokenPreviews(mode: CreatorMode, keepsDraft = false): TokenPr
   }, [changePreviews, cancelAllOptimizations]);
 
   const removeMany = useCallback((ids: readonly string[]): void => {
+    if (closed.current) return keepsDraftRef.current ? dropSavedPreviews(mode, ids) : undefined;
     const removed = new Set(ids);
     changePreviews((prev) => {
       prev.filter((p) => removed.has(p.id)).forEach((p) => revokeIfBlob(p.previewUrl));
       return prev.filter((p) => !removed.has(p.id));
     });
     removed.forEach(cancelOptimization);
-  }, [changePreviews, cancelOptimization]);
+  }, [mode, changePreviews, cancelOptimization]);
+
+  // A draft's images whose conversion had not finished convert again; the others keep theirs.
+  useEffect(() => {
+    if (!restored) return undefined;
+    const release = takeCreatorDraft(mode, restored, removeMany);
+    const waiting = restored.previews.filter(p => liveIds.current.has(p.id) && p.isOptimizing && p.file && !p.refused);
+    if (waiting.length > 0) startConversions(waiting);
+    return release;
+  }, [restored, mode, startConversions, removeMany]);
 
   const remove = useCallback((id: string): void => removeMany([id]), [removeMany]);
 

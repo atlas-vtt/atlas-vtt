@@ -14,9 +14,11 @@ export const assetGrid: Translation = {
   'assetGrid.results.encounters': { one: '{count} rencontre', other: '{count} rencontres' },
   'assetGrid.results.tokens': { one: '{count} jeton', other: '{count} jetons' },
   'assetGrid.results.party': { one: '{count} personnage joueur', other: '{count} personnages joueurs' },
+  'assetGrid.results.books': { one: '{count} livre', other: '{count} livres' },
   'assetGrid.noResults.scenes': 'Aucune scène ne correspond',
   'assetGrid.noResults.maps': 'Aucune carte ne correspond',
   'assetGrid.noResults.encounters': 'Aucune rencontre ne correspond',
   'assetGrid.noResults.tokens': 'Aucun jeton ne correspond',
   'assetGrid.noResults.party': 'Aucun personnage joueur ne correspond',
+  'assetGrid.noResults.books': 'Aucun livre ne correspond',
 };

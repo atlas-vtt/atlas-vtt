@@ -89,12 +89,30 @@ class RulerInk {
   draw({ points, tokenRadius, gridSize }: Drawn, distance: string, color: number, zoom: number): void {
     this.start = points[0]!;
     this.place();
+    this.drawPath(points, color, zoom);
+    const end = points[points.length - 1]!;
+    this.label.show(distance, { beside: points, avoid: tokenRadius > 0 ? { x: end.x, y: end.y, radius: tokenRadius } : null }, zoom, gridSize);
+  }
+
+  /**
+   * Its path drawn and its label standing as at `zoom` until the returned function puts both back as
+   * drawn at `drawnZoom`. The path is drawn again, since its strokes are in screen pixels; the label
+   * only stands (`MeasureLabel.standFor`), so its text is not rasterised again each frame.
+   */
+  standFor(points: readonly Point[], color: number, zoom: number, drawnZoom: number): () => void {
+    this.drawPath(points, color, zoom);
+    const restoreLabel = this.label.standFor(zoom);
+    return () => {
+      restoreLabel();
+      this.drawPath(points, color, drawnZoom);
+    };
+  }
+
+  private drawPath(points: readonly Point[], color: number, zoom: number): void {
     this.path.begin(zoom);
     drawMeasurePath(this.path, color, points);
     // The dragged token covers the end point; the origin and waypoints stay marked.
     points.slice(0, -1).forEach((point, index) => drawMeasurePoint(this.path, color, point, index === 0));
-    const end = points[points.length - 1]!;
-    this.label.show(distance, { beside: points, avoid: tokenRadius > 0 ? { x: end.x, y: end.y, radius: tokenRadius } : null }, zoom, gridSize);
   }
 
   clear(): void {
@@ -109,12 +127,14 @@ class RulerInk {
   }
 }
 
-/** The drag ruler as it is drawn: one reading, the GM's and the players' alike. */
+/** The drag ruler as it is drawn: one reading, the GM's and the players' alike, which stands for the players' frame (`standFor`). */
 export class DragRulerView {
   private readonly own: RulerInk;
   /** What the ruler shows; a zoom or theme change draws it again. */
   private drawn: Drawn | null = null;
   private drawnZoom = 1;
+  /** The ink it was drawn in, read from the theme at that drawing. */
+  private drawnColor = 0;
   private readonly presence: MeasurePresence;
   /** Whether a drag's ruler is drawn: its first drawing fades in. */
   private shown = false;
@@ -172,6 +192,16 @@ export class DragRulerView {
     this.own.clear();
   }
 
+  /**
+   * Stands as at `zoom` until the returned function puts it back: the players' frame shows it
+   * through a camera of its own (the player window's, a TrueScale TV's), at its size on that screen.
+   */
+  standFor(zoom: number): () => void {
+    const drawn = this.drawn;
+    if (!drawn || !Number.isFinite(zoom) || zoom <= 0 || zoom === this.drawnZoom) return (): void => undefined;
+    return this.own.standFor(drawn.points, this.drawnColor, zoom, this.drawnZoom);
+  }
+
   /** Its path and its label. */
   get layers(): HideableLayer[] {
     return this.own.layers;
@@ -191,6 +221,7 @@ export class DragRulerView {
     if (!drawn) return;
     const zoom = this.viewport.scale.x;
     this.drawnZoom = zoom;
-    this.own.draw(drawn, drawn.distance, inkColor(drawn.color), zoom);
+    this.drawnColor = inkColor(drawn.color);
+    this.own.draw(drawn, drawn.distance, this.drawnColor, zoom);
   }
 }

@@ -23,7 +23,7 @@ import { parsePinFound, type PlayerPinFound, type SensedMark, type SharedDoor, t
 import { parseMapPlacement, type SharedMapPlacement } from './mapPlacement.ts';
 import { parseMarks, parsePlayerKept, parsePlayerMark, type MarksMessage, type PlayerCursor, type PlayerLaser, type PlayerMeasure, type PlayerMeasureDrop, type PlayerMeasureKeep } from './marks.ts';
 import { isRecord } from './shape.ts';
-import { MAX_SCENE_ID, parseDragCancel, parseMoveRefused, parsePlayerMove, parseSnapGrid, type MoveRefused, type PlayerDrag, type PlayerDragCancel, type PlayerMove, type SnapGrid } from './moves.ts';
+import { MAX_SCENE_ID, parseDragCancel, parseMoveRefused, parsePlayerMove, parsePlayerTurn, parseSnapGrid, parseTurnRefused, type MoveRefused, type PlayerDrag, type PlayerDragCancel, type PlayerMove, type PlayerTurn, type SnapGrid, type TurnRefused } from './moves.ts';
 import { parseRules, type RulesMessage } from './rules.ts';
 import { parseTableMode, type TableModeMessage } from './tableMode.ts';
 import { isSceneId, parseSceneInput } from './sceneInput.ts';
@@ -130,6 +130,8 @@ export type GmMessage =
   /** The widgets players see, as Atlas's player window shows them; null while it shows none. */
   | { readonly t: 'widgets'; readonly scene: string; readonly bar: SharedWidgetBar | null }
   | MoveRefused
+  /** The GM did not take a player's turn of a token. Added later. */
+  | TurnRefused
   /** The GM's answer to a player's ask to open a door. Added later. */
   | DoorAnswer
   /** What the player's own tools (measure, laser) work by in scene `scene`. */
@@ -158,7 +160,7 @@ export interface PlayerResync {
   readonly of: DeltaOf;
 }
 
-export type PlayerMessage = PlayerResync | PlayerMove | PlayerDrag | PlayerDragCancel | PlayerRoll | PlayerLaser | PlayerMeasure | PlayerMeasureKeep | PlayerMeasureDrop | PlayerCursor | PlayerLogMessage | PlayerBookMessage | PlayerBookParts | PlayerBookCover | BookTokenMessage | BookRestMessage | PlayerPinFound | PlayerSignFound | PlayerSoundState | PlayerDrawMessage | PlayerDoorAsk | PlayerBump;
+export type PlayerMessage = PlayerResync | PlayerMove | PlayerDrag | PlayerDragCancel | PlayerTurn | PlayerRoll | PlayerLaser | PlayerMeasure | PlayerMeasureKeep | PlayerMeasureDrop | PlayerCursor | PlayerLogMessage | PlayerBookMessage | PlayerBookParts | PlayerBookCover | BookTokenMessage | BookRestMessage | PlayerPinFound | PlayerSignFound | PlayerSoundState | PlayerDrawMessage | PlayerDoorAsk | PlayerBump;
 
 const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
 
@@ -225,6 +227,8 @@ export function parseGmMessage(value: unknown): GmMessage | null {
       return { t: 'part', id: value.id, index: value.index, count: value.count, data: value.data };
     case 'move-refused':
       return parseMoveRefused(value);
+    case 'turn-refused':
+      return parseTurnRefused(value);
     case 'door-answer':
       return parseDoorAnswer(value);
     case 'rules':
@@ -269,6 +273,7 @@ export function parsePlayerMessage(value: unknown): PlayerMessage | null {
   if (!isRecord(value)) return null;
   if (value.t === 'move' || value.t === 'drag') return parsePlayerMove(value, value.t);
   if (value.t === 'drag-cancel') return parseDragCancel(value);
+  if (value.t === 'turn') return parsePlayerTurn(value);
   if (value.t === 'door-ask') return parseDoorAsk(value);
   if (value.t === 'bump') return parseBump(value);
   if (value.t === 'pin-found') return parsePinFound(value, isSceneId);

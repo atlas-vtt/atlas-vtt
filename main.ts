@@ -21,6 +21,7 @@ import { openTemplateEditor } from './src/app/statblocks/editor/openTemplateEdit
 import { TEMPLATE_EXTENSION } from './src/app/statblocks/library/templateFiles';
 import { appPaneServices } from './src/app/statblocks/editor/paneServices';
 import { registerNoteWriterFlush } from './src/app/plugin/noteWriterFlush';
+import { registerWidgetTimerQuit } from './src/app/plugin/widgetTimerQuit';
 import { followTemplateBodies } from './src/app/statblocks/library/templateBodyNotes';
 import { registerHostedDialogRelease } from './src/app/statblocks/editor/hostedDialog';
 import { editInStatblockPane } from './src/app/statblocks/editor/create/entryPoints';
@@ -52,6 +53,7 @@ import { diceSettingsSection } from './src/app/settings/diceSettingsSection';
 import { EXPERIMENTAL_SWITCHES } from './src/app/experimental/experimentalFeatures';
 import { experimentalSettingsSection } from './src/app/settings/experimentalSettingsSection';
 import { mapsSettingsSection } from './src/app/settings/mapsSettingsSection';
+import { optionalTabsSettingsSection } from './src/app/settings/optionalTabsSettingsSection';
 import { mapImageCacheSettingsSection } from './src/app/settings/mapImageCacheSettingsSection';
 import { registerDiceLookSync } from './src/app/plugin/diceLookSync';
 import { registerLookSync } from './src/app/appearance/atlasLook';
@@ -70,7 +72,7 @@ import { EXTENSION_ATLASMAP } from './src/app/utils/sceneFiles';
 import { registerColorSwatchIcons } from './src/app/plugin/colorSwatchIcons';
 import { HeaderAutocompleteSuggest } from './src/app/plugin/HeaderAutocompleteSuggest';
 import { registerAtlasLinks } from './src/app/links/registerAtlasLinks';
-import { registerCommands } from './src/app/plugin/registerCommands';
+import { openDashboard, registerCommands } from './src/app/plugin/registerCommands';
 import { startFirstRun } from './src/app/plugin/firstRun';
 import { registerArmarium } from './src/app/plugin/armarium';
 import { CampaignFiles } from './src/app/campaigns/CampaignFiles';
@@ -137,7 +139,6 @@ import { registerUnsupportedDevice } from './src/app/plugin/unsupportedDevice';
 // styles.css in import order, so where a look and a plugin rule are equally specific the look wins, as it did
 // when it was a theme loaded after the plugin's styles.
 import './styles/looks/atlas-looks.css';
-
 declare const __ATLAS_RELEASE_BUILD__: boolean;
 
 export default class AtlasVTTPlugin extends Plugin {
@@ -273,6 +274,7 @@ export default class AtlasVTTPlugin extends Plugin {
     registerStatblockLinkPreview(this, noteRolls);
     // Statblock edits reach their notes before a window closes or Obsidian quits.
     registerNoteWriterFlush(this);
+    registerWidgetTimerQuit(this);
     // A template's note moves and goes with its template file.
     this.register(followTemplateBodies(this.app));
     // The template gallery and the layout import report go with their window, and with Atlas.
@@ -286,7 +288,8 @@ export default class AtlasVTTPlugin extends Plugin {
     this.looks = looks;
     looks.reconcileAtStart();
     registerLookSync(this, looks);
-    registerAtlasApi(this);
+    this.globalAssetManager = new GlobalAssetManagerService(this.app);
+    registerAtlasApi(this, { openAssetManager: (tab, show) => this.globalAssetManager.open(tab, show), openStartPage: () => openDashboard(this), rollOffMap: noteRolls });
     this.registerStatblockPanels();
     const installed = await existingInstallation;
     if (this.unloaded) return;
@@ -299,7 +302,6 @@ export default class AtlasVTTPlugin extends Plugin {
     this.addCommand({ id: 'view-changelog', name: t('command.viewChangelog'), callback: () => changelogService.open() });
     const updateWatch = registerUpdateWatch(this, this.settingsService);
 
-    this.globalAssetManager = new GlobalAssetManagerService(this.app);
     this.imageDisplayService = new ImageDisplayService(this.app);
 
     const account = registerAtlasAccount(this);
@@ -312,6 +314,7 @@ export default class AtlasVTTPlugin extends Plugin {
       ...(isDesktopApp() ? [soundRemoteSettingsSection(soundRemote)] : []),
       mapsSettingsSection(this.settingsService),
       mapImageCacheSettingsSection(() => TesseraDecoderClient.forApp(this.app)),
+      optionalTabsSettingsSection(this.settingsService),
       hotkeySettingsSection(this.settingsService),
       onboardingSettingsSection(this.settingsService),
       changelogSettingsSection(this.settingsService, changelogService, this.manifest.version, updateWatch),

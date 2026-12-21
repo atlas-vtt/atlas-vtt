@@ -310,9 +310,9 @@ export class MeasureLayer {
     return moved;
   }
 
-  /** Every label, also of what leaves the map, stands as at `zoom` until the returned function puts them back. */
-  labelsFor(zoom: number): () => void {
-    const restores = [this.live, ...this.kept.values(), ...this.leaving].map(({ drawn }) => drawn.labelsFor(zoom));
+  /** Every drawing, also of what leaves the map, stands as at `zoom` until the returned function puts them back (`DrawnMeasure.standFor`). */
+  standFor(zoom: number): () => void {
+    const restores = [this.live, ...this.kept.values(), ...this.leaving].map(({ drawn }) => drawn.standFor(zoom));
     return () => restores.forEach((restore) => restore());
   }
 

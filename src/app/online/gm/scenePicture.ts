@@ -62,6 +62,8 @@ export const nameSent = (claim: Claim, nameplate: boolean): boolean => claim !==
 export const roundPlace = (value: number): number => Math.round(value * 100) / 100;
 
 const finiteOr = (value: number | undefined, fallback: number): number => (typeof value === 'number' && Number.isFinite(value) ? value : fallback);
+/** A token's rotation as players are sent it: degrees in [0, 360), 0 for none. */
+export const sharedRotation = (rotation: number | undefined): number => ((finiteOr(rotation, 0) % 360) + 360) % 360;
 const onMap = (value: number): boolean => Number.isFinite(value) && Math.abs(value) <= MAX_COORDINATE;
 
 /**
@@ -92,7 +94,7 @@ export function sharedTokens(inputs: PictureInputs): SharedToken[] {
         y: roundPlace(token.y),
         size,
         cells,
-        rotation: ((finiteOr(token.rotation, 0) % 360) + 360) % 360,
+        rotation: sharedRotation(token.rotation),
         art: shown.imagePath === undefined ? null : inputs.art(shown.imagePath),
         ...(video && { video }),
         name,

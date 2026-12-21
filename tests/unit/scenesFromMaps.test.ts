@@ -20,7 +20,7 @@ async function library(): Promise<{ vault: InMemoryApp; assets: AssetService }> 
   return { vault, assets };
 }
 
-const mapCard = (name: string): MapAsset => ({ id: `map-${name}`, name, type: 'maps', mapFilePath: `atlas-vtt/assets/${name}.webp` } as MapAsset);
+const mapCard = (name: string, tags: string[] = []): MapAsset => ({ id: `map-${name}`, name, type: 'maps', mapFilePath: `atlas-vtt/assets/${name}.webp`, tags } as MapAsset);
 const scenes = async (assets: AssetService): Promise<Asset[]> => assets.getAssets(COLLECTION, 'scene');
 const backgroundOf = (vault: InMemoryApp, path: string): unknown => (JSON.parse(vault.files.get(path)!) as { state: { background: unknown } }).state.background;
 
@@ -57,6 +57,25 @@ describe('scenes from several maps', () => {
     await many.onClick?.();
     expect((await scenes(assets)).map((scene) => scene.name).sort()).toEqual(['Cave', 'Tower']);
     expect(deps.loadAssetsForActiveTab).toHaveBeenCalled();
+  });
+  it('copies each map’s tags onto scenes created from maps and prefills them for single-map creation', async () => {
+    const { vault, assets } = await library();
+    const openCreateScene = vi.fn();
+    const deps = { app: vault.app, view: null, onClose: vi.fn(), assetService: assets, collectionId: COLLECTION, openCreateScene, loadAssetsForActiveTab: vi.fn(async () => {}) };
+    const tagged = mapCard('Keep', ['Campaign Book', 'Dungeon']);
+
+    const [one] = sceneMenuEntries(tagged, [tagged], deps);
+    if (one?.type !== 'item') throw new Error('No menu item');
+    await one.onClick?.();
+    expect(openCreateScene).toHaveBeenCalledWith({
+      backgroundPath: 'atlas-vtt/assets/Keep.webp',
+      defaultName: 'Keep',
+      defaultTags: ['Campaign Book', 'Dungeon'],
+    });
+
+    const made = await createScenesFromMaps(vault.app, assets, COLLECTION, [tagged, mapCard('Road')]);
+    expect(made.find((scene) => scene.name === 'Keep')?.tags).toEqual(['Campaign Book', 'Dungeon']);
+    expect(made.find((scene) => scene.name === 'Road')?.tags).toEqual([]);
   });
 });
 

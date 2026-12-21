@@ -11,7 +11,7 @@ export function withDiceSet(template: StatblockTemplate, id: string | null): Sta
   return id === null ? rest : { ...rest, diceSetId: id };
 }
 
-/** Picks the template's dice set, one undo step; false where the session took no edit (read-only). */
+/** Picks the template's dice set, one undo step; false where the session took no edit (it was closed). */
 export function setTemplateDiceSet(session: EditorSession, id: string | null): boolean {
   return applyEdit(session, (template) => ({ template: withDiceSet(template, id), result: true })) ?? false;
 }

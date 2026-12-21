@@ -12,7 +12,7 @@ import { ATLAS_VIEW_TYPE } from '../atlasViewType';
 import type { DiceRollResult } from '../types/diceTypes';
 import type { DiceRollOrigin, TokenRollContext } from '../types/diceRollOrigin';
 import { rollOrigin } from '../tools/diceRollOrigins';
-import type { AdvantageSide, RollingDice } from '../types/diceSetTypes';
+import type { AdvantageSide, DiceSet, RollingDice } from '../types/diceSetTypes';
 import { templateDiceSet } from '../statblocks/resolve/templateDiceSet';
 import type { RollOptions } from '../tools/DiceTool';
 import { ArmedBonuses, type ArmedBonus } from '../statblocks/rollBonuses/armedBonuses';
@@ -41,6 +41,8 @@ export interface DiceRollSource {
   rolledBonus?: string | undefined;
   /** What the statblock's roll links roll, to the same rolls naming the `@` references they were filled in from (`SheetState.namedRolls`). */
   namedRolls?: ReadonlyMap<string, string> | undefined;
+  /** The set a bare bonus rolls with where no template names one (a book's collection's); unset: the roller's own dice. */
+  diceSet?: DiceSet | undefined;
 }
 
 /** A statblock's armed values as a roll reads them: its key, and the values its card shows now, by id. */
@@ -113,13 +115,13 @@ function rollSourceOf(source: DiceRollSource): NonNullable<DiceRollResult['sourc
 }
 
 /**
- * The dice a statblock's roll is made with (its template's set, else the
+ * The dice a statblock's roll is made with (its template's set, else `diceSet`, else the
  * collection's of the map that would roll it, else of the surface it is drawn
  * on), as rolling reads them; null where nothing could roll it or the roller
  * cannot say.
  */
 export function statblockRollingDice(app: App, source: DiceRollSource, offMap?: OffMapRolls | null): RollingDice | null {
-  const set = templateDiceSet(app, source.statblockPath);
+  const set = templateDiceSet(app, source.statblockPath) ?? source.diceSet;
   const map = mapDice(app, source.originContext?.viewId ?? source.viewId);
   if (map) return map.tool.rollingDice?.(set) ?? null;
   return offMap?.rollingDice?.(set) ?? null;
@@ -151,7 +153,7 @@ function namedFormula(app: App, formula: string, armed: readonly ArmedBonus[], s
  * map it was opened in (else of an open map), shown on `offMap` too while that map
  * is not on screen; without a map, by `offMap` alone. A roll for one of the tokens
  * it was opened for carries that token's origin. A bare bonus rolls with the dice
- * set of the statblock's template, else the collection's; `advantage` rolls with
+ * set of the statblock's template, else `source.diceSet`, else the collection's; `advantage` rolls with
  * that side of the set's rule. The values armed for the statblock (`bonuses`) are
  * added as labelled terms, as its card shows them now, and disarmed once the roll is made,
  * and the references the roll was filled in from are named (`thrownFormula`). Null when nothing could roll it.
@@ -179,7 +181,7 @@ function rollWithSource(
   app: App, formula: string, source: DiceRollSource, offMap: OffMapRolls | null | undefined, advantage: AdvantageSide | null | undefined,
 ): DiceRollResult | null {
   const rollSource = rollSourceOf(source);
-  const set = templateDiceSet(app, source.statblockPath);
+  const set = templateDiceSet(app, source.statblockPath) ?? source.diceSet;
   const options: RollOptions | undefined = set || advantage ? { ...(set && { set }), ...(advantage && { advantage }) } : undefined;
   const context = source.originContext;
   const map = mapDice(app, context?.viewId ?? source.viewId);
@@ -187,14 +189,13 @@ function rollWithSource(
     // Proof of a token comes only from the context it was opened with, in the view it names.
     const sameView = context !== undefined && map.viewId === context.viewId && (!source.viewId || source.viewId === context.viewId);
     const origin = sameView ? rollOrigin(context, source.tokenId) : undefined;
-    const result = options ? map.tool.rollDice(formula, rollSource, origin, options)
-      : origin ? map.tool.rollDice(formula, rollSource, origin) : map.tool.rollDice(formula, rollSource);
+    const result = map.tool.rollDice(formula, rollSource, origin, options);
     // A map on screen shows its rolls in front of every surface of its window (`useMapRollLayer`), the asset manager's included.
     if (result && !seenFrom(map, offMap)) offMap?.show(result, true);
     return result;
   }
   if (!offMap) return null;
-  const result = options ? offMap.roll(formula, rollSource, options) : offMap.roll(formula, rollSource);
+  const result = offMap.roll(formula, rollSource, options);
   if (result) offMap.show(result, false);
   return result;
 }

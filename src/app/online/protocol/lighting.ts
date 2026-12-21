@@ -132,12 +132,16 @@ function parseWall(value: unknown): SharedWall | null {
   return { p: [x1, y1, x2, y2], ...(door && { door }), ...(direction && { direction }), ...(blocks && { blocks }), ...(limited && { limited }) };
 }
 
+/** A zone, or null for a malformed one: an outline of fewer than three corners is no area, and Atlas reads none as a zone (`lightZoneList`). */
 function parseZone(value: unknown): SharedZone | null {
-  if (!isRecord(value) || !Array.isArray(value.polygon) || value.polygon.length % 2 !== 0 || value.polygon.length > MAX_ZONE_CORNERS * 2) return null;
+  if (!isRecord(value) || !Array.isArray(value.polygon) || value.polygon.length < 6 || value.polygon.length % 2 !== 0 || value.polygon.length > MAX_ZONE_CORNERS * 2) return null;
   if (!value.polygon.every(isCoordinate) || !isFiniteIn(value.ambient, 0, 1)) return null;
   if (value.colour !== undefined && !isShortText(value.colour)) return null;
   return { polygon: value.polygon, ambient: value.ambient, ...(value.colour !== undefined && { colour: value.colour }) };
 }
+
+/** A scene's light zones, or null where the list or one of them is malformed. */
+export const parseZones = (value: unknown): SharedZone[] | null => listOf(value, MAX_ZONES, parseZone);
 
 /** An outline: x, y pairs of three corners at least and no more numbers than `MAX_LIGHT_AREA_NUMBERS`. */
 const isOutline = (value: unknown): value is number[] => Array.isArray(value) && value.length >= 6 && value.length <= MAX_LIGHT_AREA_NUMBERS && value.length % 2 === 0 && value.every(isCoordinate);
@@ -198,7 +202,7 @@ function parseHeld(value: unknown): SharedSight['held'][number] | null {
 export function parseLightingScene(value: Record<string, unknown>): SharedLightingScene | null {
   if (!isFiniteIn(value.cellSize, Number.MIN_VALUE, MAX_TOKEN_SIZE) || !isFiniteIn(value.unitDistance, Number.MIN_VALUE, MAX_COORDINATE)) return null;
   const walls = listOf(value.walls, MAX_WALLS, parseWall);
-  const zones = listOf(value.zones, MAX_ZONES, parseZone);
+  const zones = parseZones(value.zones);
   const senses = listOf(value.senses, MAX_SENSES, (entry) => (isRecord(entry) ? entry : null));
   if (walls === null || zones === null || senses === null) return null;
   return { cellSize: value.cellSize, unitDistance: value.unitDistance, walls, zones, senses };

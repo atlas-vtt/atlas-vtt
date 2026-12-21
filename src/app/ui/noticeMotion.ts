@@ -1,4 +1,4 @@
-import { animate, type AnimationOptions } from 'framer-motion';
+import { animateMini, spring, type AnimationOptions } from 'framer-motion';
 import type { Notice } from 'obsidian';
 import { EASE_OUT_CONTROL_POINTS, prefersReducedMotion } from '../utils/motion';
 
@@ -6,16 +6,18 @@ import { EASE_OUT_CONTROL_POINTS, prefersReducedMotion } from '../utils/motion';
  * How Atlas' notices come and go, in the language of the dice rolls that hang from the same
  * corner (`DiceRollPanel`): they drop in from above as they grow out of the top-right corner,
  * settle with a touch of spring, and lift away the way they came while the notices below
- * close up. Reduced motion only fades them.
+ * close up. Reduced motion only fades them. The browser's own animations of the notice's window run them (Motion's
+ * `animateMini`, given the notice in a list): Motion's `animate` takes an element of another window for no element and
+ * writes its values onto the object, so in a popout the notice stayed where its entrance starts, unseen.
  */
 const ENTER_FROM = 'translateY(-16px) scale(0.94)';
 /** Spelled out: Motion reads `none` as a transform of zeros and shrinks the notice to nothing. */
 const AT_REST = 'translateY(0px) scale(1)';
-const ENTER: AnimationOptions = { type: 'spring', duration: 0.42, bounce: 0.16 };
+const ENTER: AnimationOptions = { type: spring, duration: 0.42, bounce: 0.16 };
 const LEAVE_TO = 'translateY(-8px) scale(0.96)';
 const LEAVE: AnimationOptions = { duration: 0.16, ease: [...EASE_OUT_CONTROL_POINTS] };
 /** The notices below start to close the gap once the leaving one is mostly gone. */
-const CLOSE_UP: AnimationOptions = { type: 'spring', duration: 0.32, bounce: 0, delay: 0.08 };
+const CLOSE_UP: AnimationOptions = { type: spring, duration: 0.32, bounce: 0, delay: 0.08 };
 const FADE: AnimationOptions = { duration: 0.12 };
 /**
  * Marks Obsidian's notice container from the first Atlas notice until it empties, so
@@ -37,7 +39,7 @@ export function animateNotice(notice: Notice): void {
   const reduce = prefersReducedMotion(el);
   // Motion starts on the next frame; until then the notice would show at rest. Its styles then hold it.
   el.addClass(ENTERING_CLASS);
-  void animate(el, { opacity: [0, 1], transform: reduce ? AT_REST : [ENTER_FROM, AT_REST] }, reduce ? FADE : ENTER);
+  void animateMini([el], { opacity: [0, 1], transform: reduce ? AT_REST : [ENTER_FROM, AT_REST] }, reduce ? FADE : ENTER);
 
   let leaving = false;
   // Obsidian calls `hide` on the instance from its timer and its click handler, so this
@@ -50,12 +52,12 @@ export function animateNotice(notice: Notice): void {
     if (reduce) {
       // Ended by its own callback, never by waiting on it: Motion makes no animation of a value that
       // does not change (a notice hidden before it showed), and waiting on that one throws.
-      void animate(el, { opacity: 0 }, { ...FADE, onComplete: () => remove(el) });
+      void animateMini([el], { opacity: 0 }, { ...FADE, onComplete: () => remove(el) });
       return;
     }
-    void animate(el, { opacity: 0, transform: LEAVE_TO }, LEAVE);
+    void animateMini([el], { opacity: 0, transform: LEAVE_TO }, LEAVE);
     const closed = -(el.offsetHeight + (parseFloat(getComputedStyle(el).marginBottom) || 0));
-    void animate(el, { marginTop: `${closed}px` }, CLOSE_UP).then(() => remove(el));
+    void animateMini([el], { marginTop: `${closed}px` }, CLOSE_UP).then(() => remove(el));
   };
 }
 

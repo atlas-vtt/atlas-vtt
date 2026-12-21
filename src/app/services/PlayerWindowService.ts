@@ -31,9 +31,8 @@ import { watchPlayerWindowDisplay } from './playerWindowDisplay';
 import { keepPlayerWindowAwake } from './playerWindowThrottling';
 import { PlayerMirrorFallback } from './playerMirrorFallback';
 import { isDesktopApp } from '../platform/desktopOnly';
+import { PLAYER_WINDOW_CLASS } from '../ui/playerWindowMark';
 
-/** Scopes the rules in `player-window.scss` to the popout document. */
-const PLAYER_WINDOW_BODY_CLASS = 'atlas-player-window';
 /** Set once frames are being mirrored: swaps the loading message for the canvas. */
 const PLAYER_WINDOW_LIVE_CLASS = 'atlas-player-window--live';
 
@@ -546,7 +545,7 @@ export class PlayerWindowService {
       content.empty();
       
       this.copyMainWindowStyles(doc);
-      body.classList.add(PLAYER_WINDOW_BODY_CLASS);
+      body.classList.add(PLAYER_WINDOW_CLASS);
       body.classList.remove(PLAYER_WINDOW_LIVE_CLASS);
       showPlayerCurtain(doc, this.curtained);
 

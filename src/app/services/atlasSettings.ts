@@ -42,6 +42,8 @@ export interface AtlasSettings {
    * change). Absent while none is. The root's ⋯ menu still offers them.
    */
   hiddenSoundOffers?: readonly string[] | undefined;
+  /** The asset manager tabs of optional modules (`OPTIONAL_MODULES`) the GM hid. Absent while none is. */
+  hiddenTabs?: readonly string[] | undefined;
   laserPointer: LaserPointerSettings;
   /** How rolls show: a result card, or 3D dice at double or normal speed. */
   diceDisplay: DiceDisplay;

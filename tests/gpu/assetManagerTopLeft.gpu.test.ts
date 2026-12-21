@@ -8,6 +8,7 @@ import { App } from 'obsidian';
 import css from '../../styles/main.scss?inline';
 import { Header, type HeaderProps } from '../../src/app/packages/components/asset-manager/components/Header';
 import { Sidebar } from '../../src/app/packages/components/asset-manager/components/Sidebar';
+import { LocationBar } from '../../src/app/packages/components/asset-manager/components/LocationBar';
 import { NavigationHistory } from '../../src/app/packages/components/asset-manager/NavigationHistory';
 import { DASHBOARD_THEME } from './dashboardTheme';
 
@@ -31,11 +32,9 @@ function headerProps(armariumShown: boolean): HeaderProps {
     query: { suggestionsFor: () => null, commit: (text) => text, chips: [], activeCount: 0, panel: null, reset: noop },
     activeTab: 'tokens',
     onTabChange: noop,
-    assetCounts: { scenes: 12, maps: 34, encounters: 5, tokens: 412, party: 4 },
     onCreateFolder: noop,
     sidebarToggleLabel: 'Hide sidebar',
     onToggleSidebar: noop,
-    sel: { navigationHistory: new NavigationHistory(), handleNavigateBack: noop, handleNavigateForward: noop },
     onShowArmarium: noop,
     armarium: armariumShown ? { onBack: noop, onReload: noop, onShare: noop, page: 'https://atlas-vtt.dev/armarium' } : undefined,
   };
@@ -51,7 +50,15 @@ function managerOf(armariumShown: boolean): React.ReactElement {
       onEditCollectionSettings: noop, onExportCollection: noop, onImportCollection: noop, onShareCollection: noop,
     }),
     React.createElement(Header, headerProps(armariumShown)),
-    React.createElement('div', { className: 'atlas-asset-manager-body' }),
+    React.createElement('div', { className: 'atlas-asset-manager-body' }, armariumShown ? null : React.createElement('div', { className: 'atlas-asset-manager-library' },
+      React.createElement(LocationBar, {
+        activeTab: 'tokens', path: [{ id: 'crypt', name: 'Crypt', type: 'tokens', path: 'crypt' }], onNavigateToFolder: noop,
+        sel: {
+          sortBy: 'name', sortOptions: ['name', 'date'], setSortBy: noop, sortOrder: 'asc', setSortOrder: noop,
+          navigationHistory: new NavigationHistory(), handleNavigateBack: noop, handleNavigateForward: noop,
+        },
+      }),
+    )),
   );
 }
 
@@ -110,6 +117,47 @@ describe('the asset manager\'s top left', () => {
       const sidebar = box('.atlas-asset-manager-sidebar');
       expect(more.right).toBeLessThanOrEqual(sidebar.right - 12 + PX);
       await page.screenshot({ path: `${SHOT_DIR}/top-left-library-${theme}.png`, element: host });
+    });
+
+    it(`keeps the sidebar toggle alone in the window's top left and Back and Forward before the path (${theme})`, async () => {
+      await show(theme, false);
+      const toolbar = box('.atlas-am-toolbar');
+      const toggle = box('.atlas-sidebar-toggle-btn');
+      expect(document.querySelectorAll('.atlas-am-toolbar-left button')).toHaveLength(1);
+      expect(Math.abs(toggle.left - toolbar.left)).toBeLessThanOrEqual(PX);
+      expect(Math.abs(toggle.top - toolbar.top)).toBeLessThanOrEqual(PX);
+
+      const row = document.querySelector<HTMLElement>('.atlas-asset-manager-location')!;
+      const [back, forward] = Array.from(row.querySelectorAll<HTMLButtonElement>(':scope > button')).slice(0, 2).map((button) => button.getBoundingClientRect());
+      const path = box('.atlas-asset-manager-breadcrumb');
+      const order = box('.atlas-am-sort .atlas-am-icon-btn');
+      const tagsHeader = box('.atlas-tags-header');
+      expect(Math.abs(back!.left - (row.getBoundingClientRect().left + parseFloat(getComputedStyle(row).paddingLeft)))).toBeLessThanOrEqual(PX);
+      expect(forward!.left).toBeGreaterThan(back!.right);
+      expect(path.left).toBeGreaterThanOrEqual(forward!.right);
+      expect(Math.abs(centre(back!) - centre(tagsHeader))).toBeLessThanOrEqual(PX);
+      expect(Math.abs(centre(order) - centre(tagsHeader))).toBeLessThanOrEqual(PX);
+      for (const button of [back!, forward!]) {
+        expect(button.height).toBeCloseTo(order.height, 0);
+        expect(button.width).toBeCloseTo(button.height, 0);
+        expect(Math.abs(centre(button) - centre(path))).toBeLessThanOrEqual(PX);
+      }
+      await page.screenshot({ path: `${SHOT_DIR}/top-left-location-${theme}.png`, element: host });
+    });
+
+    it(`leads Back to the library from beside the store's actions, without moving the tabs (${theme})`, async () => {
+      await show(theme, false);
+      const store = (): DOMRect => box('.atlas-tab-button--icon');
+      const inLibrary = store();
+      await show(theme, true);
+      expect(store().left).toBe(inLibrary.left);
+      expect(document.querySelectorAll('.atlas-am-toolbar-left button')).toHaveLength(1);
+      const back = box('.atlas-am-toolbar-right--armarium > .atlas-am-icon-btn');
+      const share = box('.atlas-am-armarium-actions .atlas-am-header-action');
+      expect(back.right).toBeLessThan(share.left);
+      expect(back.height).toBeCloseTo(share.height, 0);
+      expect(back.width).toBeCloseTo(share.width, 0);
+      expect(Math.abs(centre(back) - centre(share))).toBeLessThanOrEqual(PX);
     });
 
     it(`shows the Armarium as the strip's last tab, the size of the others (${theme})`, async () => {

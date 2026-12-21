@@ -147,6 +147,13 @@ describe('a statblock\'s roll', () => {
     expect(result.diceSet).toBeUndefined();
   });
 
+  it('rolls with the set it is given (a book\'s collection\'s) where the template names none, the template\'s winning', () => {
+    templateSet.set = undefined;
+    expect(rollStatblockDice(mapWith(d20), '+4', { diceSet: powerRoll })).toMatchObject({ formula: '2d10+4', diceSet: { id: powerRoll.id } });
+    templateSet.set = d20;
+    expect(rollStatblockDice(mapWith(powerRoll), '+4', { statblockPath: 'Goblin.md', diceSet: powerRoll })!.formula).toBe('1d20+4');
+  });
+
   describe('with no map open', () => {
     const noMap = { workspace: { getLeavesOfType: () => [] }, vault: { getFileByPath: () => null } } as never;
     /** The rolls of a note's window, by the default collection's dice as `NoteDiceDisplays` gives them. */

@@ -1,0 +1,219 @@
+// What stands over a page of a book: statblock boxes with their tick, doubt, art and art buttons,
+// and the boxes drawn around missed statblocks. The squares of art and tokens, and the one being
+// drawn, are in `_scan-squares.scss`.
+@use '../kit/tokens' as *;
+@use '../kit/mixins' as *;
+
+/// The tick and the doubt mark in the corners of a statblock's box.
+$box-mark: 22px;
+/// The statblock's art on its box's top-right corner.
+$box-art: 30px;
+/// The ring around that art, as around a token's.
+$box-art-ring: 2px;
+
+@keyframes asi-pulse {
+  from { opacity: 1; }
+  to { opacity: 0.55; }
+}
+
+@mixin scan-page {
+  .asi-importer {
+    // A statblock's box: ticked ones framed, unticked ones dimmed, the one under the pointer lit.
+    .asi-book-box {
+      position: absolute;
+      box-sizing: border-box;
+      border: $border-width-m solid color-mix(in oklch, var(--interactive-accent) 70%, transparent);
+      border-radius: $radius-s;
+      transition: background-color $transition-fast $transition-ease, border-color $transition-fast $transition-ease, box-shadow $transition-fast $transition-ease;
+
+      &:not([data-included]) {
+        border-style: dashed;
+        border-color: var(--text-faint);
+        background: color-mix(in oklch, var(--background-primary) 60%, transparent);
+      }
+
+      // The one the strip shows stays marked when the pointer has left it.
+      &[data-shown] {
+        border-color: var(--interactive-accent);
+        box-shadow: 0 0 0 2px color-mix(in oklch, var(--interactive-accent) 25%, transparent);
+      }
+
+      &[data-hovered] {
+        border-color: var(--interactive-accent);
+        background: color-mix(in oklch, var(--interactive-accent) 8%, transparent);
+        box-shadow: 0 0 0 3px color-mix(in oklch, var(--interactive-accent) 25%, transparent);
+      }
+
+      // Its art is offered once the pointer came over it and lit it: not over a page that appeared under a pointer
+      // standing still, which the browser counts as hovering without telling the box, nor for a hover on the strip.
+      &[data-hovered]:hover .asi-book-box__actions {
+        opacity: 1;
+        pointer-events: auto;
+      }
+    }
+
+    .asi-book-box__toggle {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      padding: 0;
+      border: 0;
+      border-radius: inherit;
+      background: transparent;
+      box-shadow: none;
+      cursor: pointer;
+
+      &:hover {
+        background: transparent;
+      }
+
+      &:focus-visible {
+        outline: none;
+        box-shadow: none;
+      }
+    }
+
+    .asi-book-box__tick,
+    .asi-book-box__doubt {
+      position: absolute;
+      // On the box's corner, half outside it, so the statblock's name stays readable.
+      top: calc(#{$box-mark} / -2);
+      display: grid;
+      place-items: center;
+      box-sizing: border-box;
+      width: $box-mark;
+      height: $box-mark;
+      border-radius: $radius-full;
+      box-shadow: $shadow-sm;
+
+      svg {
+        width: $icon-xs;
+        height: $icon-xs;
+      }
+    }
+
+    .asi-book-box__tick {
+      left: calc(#{$box-mark} / -2);
+      background: var(--interactive-accent);
+      color: var(--text-on-accent);
+    }
+
+    .asi-book-box:not([data-included]) .asi-book-box__tick {
+      border: $border-width-m solid var(--text-faint);
+      background: var(--background-primary);
+    }
+
+    .asi-book-box__doubt {
+      right: calc(#{$box-mark} / -2);
+      background: color-mix(in oklch, var(--color-yellow) 85%, var(--background-primary));
+      color: var(--text-normal);
+      pointer-events: none;
+    }
+
+    // The last fix changed this statblock's value: a small dot in the muted text colour, left of the doubt mark, until it is shown.
+    .asi-book-box__changed {
+      position: absolute;
+      top: -4px;
+      right: calc(#{$box-mark} / 2 + #{$spacing-s});
+      width: 8px;
+      height: 8px;
+      border-radius: $radius-full;
+      background: var(--text-muted);
+      box-shadow: 0 0 0 2px var(--background-primary);
+      pointer-events: none;
+    }
+
+    // Left of the art when the box has some, so the two never meet.
+    .asi-book-box[data-art] .asi-book-box__doubt {
+      right: calc(#{$box-art} / 2 + #{$spacing-xs});
+    }
+
+    // On the box's top-right corner, half outside it, as the tick sits on the other.
+    .asi-book-box__art {
+      position: absolute;
+      top: calc(#{$box-art} / -2);
+      right: calc(#{$box-art} / -2);
+      box-sizing: border-box;
+      width: $box-art;
+      height: $box-art;
+      overflow: hidden;
+      border: $box-art-ring solid color-mix(in oklch, var(--interactive-accent) 75%, var(--background-primary));
+      border-radius: $radius-full;
+      background: var(--background-secondary);
+      box-shadow: $shadow-sm;
+      pointer-events: none;
+
+      img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+    }
+
+    .asi-book-box:not([data-included]) .asi-book-box__art {
+      opacity: 0.5;
+    }
+
+    // Centred on the box's top edge, over the page's border if it must, and over the art; moved down by
+    // `--asi-actions-drop` where the line over the spread would cover them there (`useClearOfStatus`).
+    .asi-book-box__actions {
+      @include atlas-flex-row($spacing-xs);
+      position: absolute;
+      top: 0;
+      left: 50%;
+      z-index: 2;
+      transform: translate(-50%, calc(-50% + var(--asi-actions-drop, 0px)));
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity $transition-fast $transition-ease;
+
+      .btn {
+        box-shadow: $shadow-sm;
+      }
+    }
+
+    // Where the value pointed at in the strip was read: a marker's yellow over the printed words, which
+    // stay readable through it; it takes no pointer, so the box under it keeps its clicks.
+    .asi-book-field-highlight {
+      position: absolute;
+      // Two pixels of yellow beyond the words, so the strokes at their edges are lit too.
+      box-sizing: content-box;
+      margin: -2px;
+      padding: 2px;
+      border-radius: $radius-s;
+      background: color-mix(in srgb, var(--color-yellow) 45%, transparent);
+      mix-blend-mode: multiply;
+      pointer-events: none;
+    }
+
+    // The box of a statblock the reading missed, as it is drawn and while it is read.
+    .asi-book-drawn-box {
+      position: absolute;
+      box-sizing: border-box;
+      border: $border-width-m dashed var(--interactive-accent);
+      border-radius: $radius-s;
+      background: color-mix(in oklch, var(--interactive-accent) 8%, transparent);
+      pointer-events: none;
+    }
+
+    .asi-book-drawn-box--reading {
+      display: grid;
+      place-items: center;
+      animation: asi-pulse 700ms ease-in-out infinite alternate;
+
+      @media (prefers-reduced-motion: reduce) {
+        animation: none;
+      }
+    }
+
+    .asi-book-drawn-box__label {
+      padding: 0 $spacing-xs;
+      border-radius: $radius-s;
+      background: var(--background-primary);
+      box-shadow: $shadow-sm;
+      font-size: $font-ui-smaller;
+    }
+  }
+}

@@ -247,7 +247,7 @@ export function ModalLayer({
         onUpdateTag={tags.handleUpdateTag}
         onUpdateCollection={tags.handleUpdateCollection}
         onDeleteTag={tags.handleDeleteTag}
-        onDeleteCollection={tags.handleDeleteCollection}
+        onDeleteCollections={tags.handleDeleteCollections}
       />
 
       {/* Statblock Link Modal */}
@@ -282,6 +282,7 @@ export function ModalLayer({
         defaultValue={crud.inputModalState.defaultValue}
         onConfirm={crud.inputModalState.onConfirm}
         validation={crud.inputModalState.validation}
+        allowEmpty={crud.inputModalState.allowEmpty}
       />
 
       {/* Create Scene Modal */}
@@ -294,6 +295,7 @@ export function ModalLayer({
             assetService={data.assetService}
             backgroundPath={crud.createScenePrefill?.backgroundPath ?? null}
             defaultName={crud.createScenePrefill?.defaultName ?? ''}
+            defaultTags={crud.createScenePrefill?.defaultTags}
             onSceneCreated={onClose}
           />
         )}

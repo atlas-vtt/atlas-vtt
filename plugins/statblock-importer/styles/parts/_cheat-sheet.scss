@@ -1,0 +1,105 @@
+// The book reader's cheat sheet (`BookCheatSheet.tsx`): styled after Atlas's own cheat sheet (`cheat-sheet.scss`)
+// with sentence-case section headings and muted contrast on secondary labels so every text clears 4.5:1 in both themes.
+@use '../kit/tokens' as *;
+@use '../kit/mixins' as *;
+
+@mixin cheat-sheet {
+  .asi-importer {
+    .asi-dialog.asi-cheat-sheet {
+      width: min(1040px, 100%);
+    }
+
+    .asi-cheat-sheet {
+      .asi-dialog__head h2 {
+        flex: 1 1 auto;
+      }
+
+      .asi-dialog__body {
+        gap: $spacing-l;
+        padding: $spacing-s;
+      }
+
+      .asi-dialog__foot {
+        justify-content: flex-start;
+        font-size: $font-ui-smaller;
+        color: var(--text-muted);
+      }
+    }
+
+    .asi-cheat-sheet__sections {
+      columns: 3 260px;
+      column-gap: $spacing-xl;
+    }
+
+    .asi-cheat-sheet__section {
+      break-inside: avoid;
+      padding-bottom: $spacing-l;
+
+      h3 {
+        margin: 0;
+        padding: $spacing-xs $spacing-s;
+        color: var(--text-muted);
+        font-size: $font-ui-smaller;
+        font-weight: $font-weight-semibold;
+        letter-spacing: normal;
+        text-transform: none;
+      }
+
+      dl {
+        margin: 0;
+      }
+    }
+
+    .asi-cheat-sheet__row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: $spacing-m;
+      min-height: 32px;
+      box-sizing: border-box;
+      padding: $spacing-xs $spacing-s;
+      border-radius: $radius-m;
+
+      &:hover {
+        background: var(--background-modifier-hover);
+      }
+
+      dt {
+        min-width: 0;
+        font-size: $font-ui-small;
+        line-height: var(--line-height-tight);
+        color: var(--text-normal);
+      }
+
+      dd {
+        margin: 0;
+        flex-shrink: 0;
+      }
+    }
+
+    .asi-cheat-sheet__keys,
+    .asi-cheat-sheet__combo {
+      display: inline-flex;
+      align-items: center;
+      gap: $spacing-xs;
+    }
+
+    .asi-cheat-sheet__combo {
+      font: inherit;
+      background: none;
+      border: none;
+      padding: 0;
+    }
+
+    .asi-cheat-sheet__cap {
+      @include atlas-keycap;
+    }
+
+    .asi-cheat-sheet__or,
+    .asi-cheat-sheet__gesture {
+      font-size: $font-ui-smaller;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+  }
+}

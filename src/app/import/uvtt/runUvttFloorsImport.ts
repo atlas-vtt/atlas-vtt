@@ -4,6 +4,7 @@ import type { AssetService } from '../../services/AssetService';
 import { showNotice } from '../../ui/notice';
 import { importUvttFloors, type UvttFloor, type UvttFloorsImported } from './importUvttFloors';
 import { PROBLEM_NOTICE_MS, importDeps } from './runUvttImport';
+import { REFRESH_ASSETS } from '../../services/assetEvents';
 
 /** What a floors import brought, for its notice: `Imported "Tavern" with 3 levels: 412 walls, 9 doors and 14 lights.` */
 export function uvttFloorsSummary({ name, levels, counts, lightsOff, scaledDown }: UvttFloorsImported): string {
@@ -31,6 +32,6 @@ export async function runUvttFloorsImport(app: App, assetService: AssetService, 
     return null;
   }
   showNotice(uvttFloorsSummary(result));
-  app.workspace.trigger('atlas-vtt:refresh-assets');
+  app.workspace.trigger(REFRESH_ASSETS);
   return result;
 }

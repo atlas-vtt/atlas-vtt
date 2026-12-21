@@ -125,3 +125,18 @@
     animation: none;
   }
 }
+
+// A placeholder of the image's own (`RevealImage`'s `placeholder`): whole until the image has faded in over it, then
+// gone, so no frame shows the well empty between the two.
+.atlas-image-placeholder-held {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+
+  // Opacity, so reduced motion (which keeps opacity's transitions only) holds it as long.
+  &[data-settled] {
+    opacity: 0;
+    transition: opacity 0s linear $transition-normal;
+  }
+}

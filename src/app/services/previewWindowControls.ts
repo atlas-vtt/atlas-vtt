@@ -19,10 +19,10 @@ export function createPinButton(parent: HTMLElement, className: string, onToggle
 }
 
 /** Shows whether the window is pinned: the icon, its accessible name and the `is-pinned` class. */
-export function showPinState(button: HTMLButtonElement, pinned: boolean): void {
+export function showPinState(button: HTMLButtonElement, pinned: boolean, label?: string): void {
   button.empty();
   setIcon(button, pinned ? 'pin-off' : 'pin');
-  button.setAttribute('aria-label', pinned ? t('preview.unpin') : t('preview.pin'));
+  button.setAttribute('aria-label', label ?? (pinned ? t('preview.unpin') : t('preview.pin')));
   button.classList.toggle('is-pinned', pinned);
 }
 

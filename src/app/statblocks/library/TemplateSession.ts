@@ -77,7 +77,7 @@ export class TemplateSession {
 
   readonly subscribe = (listener: () => void): (() => void) => (this.released ? () => undefined : this.core.subscribe(listener));
 
-  /** Applies a pure edit to the draft. Nothing happens while read-only, or when the edit returns its input. */
+  /** Applies a pure edit to the draft. Nothing happens once released, or when the edit returns its input. */
   apply(edit: (template: StatblockTemplate) => StatblockTemplate): void {
     if (!this.released) this.core.apply(edit);
   }

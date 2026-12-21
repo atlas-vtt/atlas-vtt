@@ -51,20 +51,24 @@ describe('seenByPlayers', () => {
 describe('the party under committed fog', () => {
   const fog = fogCoverage({ paint: fogRectangle({ x: 150, y: 0, width: 100, height: 100 }) });
   const vision = { enabled: true } as TokenEntity['vision'];
+  const side = 'players';
 
-  it('stays in the players\' picture: a vision token under fog is seen, a hidden one and a creature are not', () => {
-    const all = { hero: token('hero', 200, { vision }), ogre: token('ogre', 210), sneak: token('sneak', 220, { vision, isHidden: true }) };
+  it("stays in the players' picture: a token on the players' side under fog is seen, a hidden one and creatures are not, vision or none", () => {
+    const all = {
+      hero: token('hero', 200, { side, vision }), ogre: token('ogre', 210), beast: token('beast', 215, { vision }),
+      sneak: token('sneak', 220, { side, vision, isHidden: true }),
+    };
     const sight = sightOf(all, () => fog);
     const seen = seenByPlayers(all, sight.framePerception());
-    expect(['hero', 'ogre', 'sneak'].map(seen)).toEqual([true, false, false]);
+    expect(['hero', 'ogre', 'beast', 'sneak'].map(seen)).toEqual([true, false, false, false]);
     expect(sight.hides('hero', sight.framePerception())).toBe(false);
-    expect(sight.hides('ogre', sight.framePerception())).toBe(true);
+    expect(sight.hides('beast', sight.framePerception())).toBe(true);
   });
 
   it('stays theirs while the fog cannot be read, where every other token is left out', () => {
-    const all = { hero: token('hero', 200, { vision }), ogre: token('ogre', 10) };
+    const all = { hero: token('hero', 200, { side }), beast: token('beast', 10, { vision }) };
     const seen = seenByPlayers(all, sightOf(all, () => null).framePerception());
-    expect(['hero', 'ogre'].map(seen)).toEqual([true, false]);
+    expect(['hero', 'beast'].map(seen)).toEqual([true, false]);
   });
 });
 

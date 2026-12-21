@@ -48,7 +48,7 @@ describe('rolling a statblock\'s roll with advantage', () => {
     fireEvent.click(link(el), { shiftKey: true, altKey: true });
     fireEvent.click(link(el));
     expect(calls.map((args) => args[3])).toEqual([{ advantage: 'advantage' }, { advantage: 'disadvantage' }, undefined, undefined]);
-    expect(calls[2]).toHaveLength(2);
+    expect(calls[2]).toEqual(['+4', { type: 'statblock' }, undefined, undefined]);
     fireEvent.keyDown(link(el), { key: 'Enter', shiftKey: true });
     expect(calls.at(-1)?.[3]).toEqual({ advantage: 'advantage' });
     dispose();

@@ -9,6 +9,7 @@ import { scenePrefillFromMap } from '../utils/sceneCreation';
 import { diceRandom } from '../../../../services/offlineDiceInputs';
 import { runInBackground } from '../../../../utils/backgroundTask';
 import { MapScenes, latestSceneOn } from '../utils/mapScenes';
+import { openBook } from '../utils/bookActions';
 import { getLoadedAtlasView, loadAtlasView } from '../../../../plugin/atlasLeaves';
 import { sceneBackground } from '../../../../services/sceneBackground';
 import { normalizeImagePath } from '../../../../utils/pathUtils';
@@ -90,7 +91,7 @@ export async function openMap(deps: OpenAssetDeps, map: MapAsset): Promise<void>
  * and encounters go into the GM's hand to be placed on the map, or into the
  * initiative tracker beside it where the tracker's Add combatant opened the
  * asset manager; scenes open,
- * maps open their latest scene or start one (`openMap`). On the Maps tab the
+ * maps open their latest scene or start one (`openMap`), books open in their provider. On the Maps tab the
  * collection's scenes are read ahead, so a map's menu can offer its scene.
  * The returned function keeps one identity across renders.
  */
@@ -118,6 +119,9 @@ export function useOpenAsset(deps: OpenAssetDeps, tab: Tab): OpenAsset {
         return;
       case 'encounters':
         await spawnAndClose(spawnCtx, deps.onClose, (ctx) => spawnEncounterTokens(ctx, asset, placement));
+        return;
+      case 'books':
+        openBook(deps.onClose, asset.id);
     }
   });
 }

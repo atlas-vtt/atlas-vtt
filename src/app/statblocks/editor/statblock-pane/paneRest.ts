@@ -13,7 +13,7 @@ import type { PaneRecovery } from './usePaneRecovery';
 /** Rolls a rest's formula as a roll of the statblock, named by its label ("HP (Long rest)"), where Atlas shows the statblock's rolls. */
 function paneRoller(pane: PaneEditController, recovery: PaneRecovery, offMap: OffMapRolls | null): RestRoller {
   return (formula, label) => {
-    const result = rollStatblockDice(pane.app, formula, { statblockPath: pane.notePath, tokenName: recovery.character.name, abilityName: label }, offMap);
+    const result = rollStatblockDice(pane.app, formula, { statblockPath: recovery.notePath, tokenName: recovery.character.name, abilityName: label }, offMap);
     return result && { formula, total: result.total };
   };
 }
@@ -29,7 +29,7 @@ function paneCounterWriter(pane: PaneEditController): CounterWriter {
 /** The character as it rests now, with the note's values as the pane holds them. */
 export function restNow(pane: PaneEditController, recovery: PaneRecovery): CharacterRest {
   const { character, templateId, template } = recovery;
-  return characterRestOf(pane.app, character, { notePath: pane.notePath, templateId, template, record: pane.record });
+  return characterRestOf(pane.app, character, { notePath: recovery.notePath, templateId, template, record: pane.record });
 }
 
 /** `button` as the character can take it now; null where it cannot. */

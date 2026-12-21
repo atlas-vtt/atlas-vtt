@@ -54,6 +54,7 @@ describe('the rolls of running text', () => {
       'Ten years ago 3 goblins took 2 horses.',
       'Recharge 5-6, levels 1–3, CR 1/4, 30 ft., 1 + 1, 2026-10-22',
       'It weighs +1.5 lb and has a +5ft reach; hd6 and x2d6 are no dice.',
+      'Version 1.2d6 and 2d6.5 are numbers, not dice.',
       'Level 3 rogue, 2 attacks per turn',
     ]) expect(rolls(text), text).toEqual([]);
   });
@@ -67,6 +68,12 @@ describe('the rolls of running text', () => {
     expect(rolls('Sneak +2 + 1d6 more')).toEqual([['+2 + 1d6', '+2+1d6']]);
     expect(rolls('Claws - Very Close - 1d12+2 phy')).toEqual([['1d12+2', '1d12+2']]);
     expect(rolls('Hit: 19 (2d10 + 8) slashing, then 1d4 * 10 gp')).toEqual([['2d10 + 8', '2d10+8'], ['1d4 * 10', '1d4*10']]);
+  });
+
+  it('takes dice on both sides of a slash as two rolls, the versatile weapon\'s grips, and a number after one as division', () => {
+    expect(rolls('Versatile 1d8/1d10 slashing')).toEqual([['1d8', '1d8'], ['1d10', '1d10']]);
+    expect(rolls('1d8 + 3 / 1D10 + 3')).toEqual([['1d8 + 3', '1d8+3'], ['1D10 + 3', '1D10+3']]);
+    expect(rolls('half of 4d6/2 damage')).toEqual([['4d6/2', '4d6/2']]);
   });
 
   it('reads a value of one roll and other numbers term by term, not whole', () => {

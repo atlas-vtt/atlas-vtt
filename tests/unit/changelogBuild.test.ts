@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 
-const { readReleases, readPendingNotes, pendingRelease, generateChangelog, validateBuild, stampBuild, formatRelease, formatPrerelease } = createRequire(import.meta.url)('../../scripts/changelog.js');
+const { readReleases, readPendingNotes, pendingRelease, generateChangelog, validateBuild, stampBuild, formatRelease, formatPrerelease, RECENT_FEATURE_RELEASES } = createRequire(import.meta.url)('../../scripts/changelog.js');
 const roots: string[] = [];
 function fixture(): string {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-changelog-'));
@@ -105,6 +105,29 @@ describe('bundled changelog', () => {
     expect(() => generateChangelog(root, { check: true })).not.toThrow();
     note(root, '0.1.10', undefined, '## New\n\n- New feature.');
     expect(() => generateChangelog(root, { check: true })).toThrow(/stale/i);
+  });
+  it('bundles the pending notes and the last feature releases with their fixes, while the history keeps every release', () => {
+    const root = fixture();
+    const released = ['0.1.0', '0.2.0', '0.3.0', '0.3.1', '0.4.0', '0.5.0', '0.6.0', '0.7.0', '0.7.1'];
+    released.forEach((version, day) => note(root, version, `2026-10-${String(day + 10)}`));
+    fs.writeFileSync(path.join(root, 'changelog', 'Unreleased.md'), '## New\n\n- Preview feature.\n');
+    fs.writeFileSync(path.join(root, 'manifest.json'), JSON.stringify({ version: '0.7.2-beta.1' }));
+    fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ version: '0.7.2-beta.1' }));
+    generateChangelog(root);
+    const json = (file: string) => JSON.parse(fs.readFileSync(path.join(root, 'src/app/changelog', file), 'utf8'));
+    const versions = (file: string) => json(file).releases.map((entry: { version: string }) => entry.version);
+    expect(RECENT_FEATURE_RELEASES).toBe(6);
+    expect(versions('recentReleases.json')).toEqual(['0.7.2-beta.1', '0.7.1', '0.7.0', '0.6.0', '0.5.0', '0.4.0', '0.3.1', '0.3.0', '0.2.0']);
+    expect(json('recentReleases.json').version).toBe('0.7.2-beta.1');
+    expect(versions('releases.json')).toEqual(['0.7.2-beta.1', ...released.reverse()]);
+    expect(fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8')).toContain('## 0.1.0 ');
+  });
+  it('detects stale bundled notes', () => {
+    const root = fixture(); note(root, '0.1.10');
+    generateChangelog(root);
+    const bundled = path.join(root, 'src/app/changelog/recentReleases.json');
+    fs.writeFileSync(bundled, fs.readFileSync(bundled, 'utf8').replace('Saved scenes', 'Lost scenes'));
+    expect(() => generateChangelog(root, { check: true })).toThrow(/stale generated changelog: src\/app\/changelog\/recentReleases\.json/i);
   });
   it('refuses release assets without matching build provenance', () => {
     const root = fixture(); note(root, '0.1.10'); generateChangelog(root);

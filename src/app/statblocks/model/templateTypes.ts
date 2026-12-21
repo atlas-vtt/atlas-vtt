@@ -7,6 +7,10 @@ import type { RecoveryButton } from '../../recovery/recoveryTypes';
 import type { ArmariumProvenance } from '../../types/armariumProvenance';
 
 export const TEMPLATE_FORMAT = 'atlas-statblock-template';
+/**
+ * A file numbered higher is read and saved at this version, never locked: authors raise the number by
+ * hand as their own revision, and what this Atlas does not read is written back as the file had it.
+ */
 export const TEMPLATE_VERSION = 1;
 export const BUILT_IN_TEMPLATE_PREFIX = 'builtin:';
 

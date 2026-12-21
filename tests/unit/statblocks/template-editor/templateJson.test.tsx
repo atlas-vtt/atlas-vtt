@@ -134,14 +134,6 @@ describe('the template as JSON', () => {
     expect(other.steps).toBe(1);
   });
 
-  it('shows a template of a newer Atlas read-only, with the reason', () => {
-    const session = new FakeSession(fileTemplate(), { readOnly: true, readOnlyReason: 'newer' });
-    const field = open(session);
-    expect(field.readOnly).toBe(true);
-    expect(screen.getByText('Update Atlas to edit this template.')).toBeTruthy();
-    expect(screen.queryByRole('status')).toBeNull();
-  });
-
   it('closes on Done', () => {
     const onDone = vi.fn();
     open(new FakeSession(fileTemplate()), onDone);

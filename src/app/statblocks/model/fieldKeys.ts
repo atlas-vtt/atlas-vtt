@@ -57,9 +57,13 @@ function isForbiddenKey(key: FieldKey): boolean {
  */
 export function labelToKey(label: string, existingKeys: Iterable<FieldKey>): FieldKey {
   const snake = snakeCase(label);
-  const base = CONVENTIONAL_KEYS.get(snake) ?? (snake || FALLBACK_KEY);
+  return freeKey(CONVENTIONAL_KEYS.get(snake) ?? (snake || FALLBACK_KEY), existingKeys);
+}
+
+/** `base` where no field has it (case-insensitively) and it is not forbidden, else `base_2`, `base_3`, …. */
+export function freeKey(base: FieldKey, existingKeys: Iterable<FieldKey>): FieldKey {
   const taken = lowerCaseSet(existingKeys);
-  const free = (key: FieldKey): boolean => !taken.has(key) && !isForbiddenKey(key);
+  const free = (key: FieldKey): boolean => !taken.has(key.toLowerCase()) && !isForbiddenKey(key);
   if (free(base)) return base;
   for (let suffix = 2; ; suffix++) {
     const key = `${base}_${suffix}`;
@@ -104,6 +108,11 @@ export function fieldKeysOf(fields: readonly TemplateField[]): Set<FieldKey> {
     for (const former of field.formerKeys ?? []) keys.add(former);
   }
   return keys;
+}
+
+/** Whether one of the fields holds `key`, in any case, now or before a rename: no other field may take it (`keyProblem`). */
+export function keyTakenBy(fields: readonly TemplateField[], key: FieldKey): boolean {
+  return lowerCaseSet(fieldKeysOf(fields)).has(key.toLowerCase());
 }
 
 /** The field with this key, else the first that had it as a former key. */
