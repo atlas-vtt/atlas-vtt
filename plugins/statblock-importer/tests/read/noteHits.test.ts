@@ -28,7 +28,7 @@ describe('the notes the book\'s search finds', () => {
     expect(hits.map((hit) => [hit.id, hit.page, line(noteLine(hit)), hit.passage])).toEqual([
       ['coins', 2, 'The [ferry]man wants [silver] coins, not copper.', 'Pay the toll'],
       // Its note holds neither word: its name, which holds both, is its line, and its text says which highlight it is.
-      ['named', 4, '[Silver] [ferry]', 'The crossing'],
+      ['named', 4, '[Silver ferry]', 'The crossing'],
     ]);
     expect(noteHits(noted, noteWords('silver copper')).map((hit) => hit.id)).toEqual(['coins']);
   });
