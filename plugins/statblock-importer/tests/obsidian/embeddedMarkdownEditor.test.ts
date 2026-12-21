@@ -19,10 +19,16 @@ class StandInEditor {
   _loaded = true;
   /** Where the caret was put, as CodeMirror is told. */
   anchors: number[] = [];
+  /** Calls to `setSourceMode` (`false` = Live Preview). */
+  sourceModes: boolean[] = [];
+  /** Calls to `set(value)`. */
+  sets: string[] = [];
   readonly editor: { cm: { contentDOM: HTMLElement; state: { doc: { length: number } }; dispatch: (spec: { selection: { anchor: number } }) => void; focus: () => void }; getValue: () => string };
   constructor(app: App, readonly containerEl: HTMLElement, readonly owner: Record<string, unknown>) {
+    containerEl.classList.add('markdown-source-view', 'mod-cm6', 'is-live-preview');
     const content = containerEl.ownerDocument.createElement('div');
     content.setAttribute('contenteditable', 'true');
+    content.tabIndex = 0;
     containerEl.append(content);
     // As Obsidian's editor does, it makes its owner the active editor itself as it takes the focus, before the seam hears it.
     content.addEventListener('focusin', () => {
@@ -34,6 +40,10 @@ class StandInEditor {
   }
   set(value: string): void {
     this.value = value;
+    this.sets.push(value);
+  }
+  setSourceMode(source: boolean): void {
+    this.sourceModes.push(source);
   }
   onUpdate(_update: unknown, _changed: boolean): void {}
   unload(): void {
@@ -82,10 +92,28 @@ describe('the note\'s editor, Obsidian\'s own', () => {
     editor?.destroy();
   });
 
-  it('takes the focus with the caret at the end of the note, where one goes on writing', () => {
-    const editor = embeddedMarkdownEditor(appWith().app, host(), { value: '## Lair\n- cold', onChange: () => undefined });
+  it('takes the focus with the caret at the end of the note, where one goes on writing, and blurs cleanly without auto-focusing on mount', () => {
+    const { app, workspace } = appWith();
+    const place = host();
+    const editor = embeddedMarkdownEditor(app, place, { value: '## Lair\n- cold', onChange: () => undefined });
+    const content = place.querySelector<HTMLElement>('[contenteditable]');
+    const focusedOnMount = document.activeElement === content;
     editor?.focus();
-    expect(StandInEditor.last?.anchors).toEqual([14]);
+    const focusedAfter = document.activeElement === content;
+    editor?.blur();
+    const focusedAfterBlur = document.activeElement === content;
+    expect([focusedOnMount, StandInEditor.last?.sourceModes, StandInEditor.last?.anchors, focusedAfter, focusedAfterBlur, workspace.activeEditor]).toEqual([
+      false, [false], [14], true, false, 'the note open before',
+    ]);
+    editor?.destroy();
+    expect(place.className).toBe('');
+  });
+
+  it('syncs external text updates only when the text differs', () => {
+    const editor = embeddedMarkdownEditor(appWith().app, host(), { value: 'Before', onChange: () => undefined });
+    editor?.setValue('Before');
+    editor?.setValue('After');
+    expect(StandInEditor.last?.sets).toEqual(['Before', 'After']);
     editor?.destroy();
   });
 

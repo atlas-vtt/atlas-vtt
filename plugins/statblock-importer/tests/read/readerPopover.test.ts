@@ -56,6 +56,17 @@ describe('the Read tab\'s popovers', () => {
     const highlight = actions(rendered(React.createElement(HighlightPopover, { highlight: HIGHLIGHT, data: DATA, page: PAGE })));
     expect([selection, highlight]).toEqual([[['Copy link', '', 'icon']], [['Copy link', '', 'icon'], ['Add a note', '', 'icon'], ['Remove highlight', '', 'icon']]]);
   });
+
+  it('shows the live note editor immediately for a noted highlight without reading-mode toggle, unfocused until clicked', () => {
+    const host = rendered(React.createElement(HighlightPopover, { highlight: { ...HIGHLIGHT, note: 'Watch the threshold' }, data: DATA, page: PAGE }));
+    const field = host.querySelector<HTMLTextAreaElement>('.asi-reader-note__field');
+    expect([
+      host.querySelector('.asi-reader-note__text'),
+      field?.value,
+      document.activeElement === field,
+      controls(host),
+    ]).toEqual([null, 'Watch the threshold', false, ['Highlight colour', 'Copy link', 'Edit note', 'Remove highlight']]);
+  });
 });
 describe('highlighting text that is highlighted already', () => {
   /** A line set in a font whose every character is 6 points wide and 10 high. */

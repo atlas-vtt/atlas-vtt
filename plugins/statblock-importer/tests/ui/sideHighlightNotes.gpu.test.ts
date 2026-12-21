@@ -92,7 +92,7 @@ describe('a highlight\'s note in the side list', () => {
     await userEvent.click(part(noted(one), '.asi-reader-side__note-go'));
     await settle(600);
     const pageShown = part(one.host, '.asi-reader-page[data-reader-page]').getAttribute('data-reader-page');
-    const note = one.host.querySelector('.asi-reader-popover .asi-reader-note__text')?.textContent;
+    const note = one.host.querySelector<HTMLTextAreaElement>('.asi-reader-popover .asi-reader-note__field')?.value;
     expect([before, pageShown, note]).toEqual(['1', '8', NOTE]);
   });
 });

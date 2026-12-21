@@ -12,6 +12,10 @@ import type { EmbedRegistry, MarkdownEditorClass, MarkdownEditorInstance, Markdo
 export interface NoteEditor {
   /** Gives it the focus with the caret at the end of the text, where one goes on writing. */
   focus(): void;
+  /** Leaves the editor without hiding or tearing it down. */
+  blur(): void;
+  /** Replaces the text when an external edit changed it, without disturbing matching text. */
+  setValue(value: string): void;
   /** Takes it out: the editor, what it put in its element, the key scope and the active editor it held. */
   destroy(): void;
 }
@@ -73,7 +77,11 @@ export function embeddedMarkdownEditor(app: App, host: HTMLElement, options: Not
       }
     };
     const owner: MarkdownEditorOwner = { app, onMarkdownScroll: () => undefined, getMode: () => 'source' };
-    editor = new Note(app, host, owner);
+    // Mount inside a dedicated child so classes Obsidian adds to the container (e.g. `markdown-source-view`) are
+    // removed cleanly with `host.replaceChildren()` on destroy.
+    const surface = host.ownerDocument.createElement('div');
+    host.append(surface);
+    editor = new Note(app, surface, owner);
     if (!whole(editor)) {
       editor.destroy?.();
       host.replaceChildren();
@@ -82,6 +90,7 @@ export function embeddedMarkdownEditor(app: App, host: HTMLElement, options: Not
     // What the editor asks of its owner while it is shown: itself.
     editor.owner.editMode = editor;
     editor.owner.editor = editor.editor;
+    if (typeof editor.setSourceMode === 'function') editor.setSourceMode(false);
     editor.set(options.value, false);
   } catch (error: unknown) {
     console.warn('[Atlas Statblock Importer] Obsidian\'s Markdown editor could not be made; the note uses a plain field', error);
@@ -114,10 +123,19 @@ export function embeddedMarkdownEditor(app: App, host: HTMLElement, options: Not
   let gone = false;
   return {
     focus: () => {
+      if (gone) return;
       const { cm } = editor.editor;
       const end = cm.state?.doc?.length;
       if (typeof end === 'number' && typeof cm.dispatch === 'function') cm.dispatch({ selection: { anchor: end }, scrollIntoView: true });
       cm.focus();
+    },
+    blur: () => {
+      if (gone) return;
+      content.blur();
+    },
+    setValue: (value: string) => {
+      if (gone || editor.editor.getValue() === value) return;
+      editor.set(value, false);
     },
     destroy: () => {
       if (gone) return;

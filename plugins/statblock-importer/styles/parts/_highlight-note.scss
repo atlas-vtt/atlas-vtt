@@ -7,17 +7,26 @@
 $note-width: 320px;
 /// Past this height the note scrolls under Atlas's scrollbar.
 $note-height: 260px;
+/// Consistent line height shared by Obsidian's embedded editor and the plain field fallback.
+$note-line-height: 1.5;
 
 @mixin highlight-note {
   .asi-importer {
-    // Part of the popover's own surface: no box of its own inside it.
+    // Part of the popover's own surface: no box of its own inside it, and pinned to the popover's typography so
+    // Obsidian's global editor font size (`--font-text-size`) never causes a size or height jump on focus/blur.
     .asi-reader-note {
+      --font-text-size: var(--font-ui-small, 13px);
+      --font-text: var(--font-interface);
+      --line-height-normal: #{$note-line-height};
+      --file-margins: 0px;
       box-sizing: border-box;
       width: min(#{$note-width}, 70vw);
       max-height: $note-height;
       overflow-y: auto;
       color: var(--text-normal);
+      font-family: var(--font-interface);
       font-size: $font-ui-small;
+      line-height: $note-line-height;
       white-space: normal;
       user-select: text;
       cursor: text;
@@ -29,35 +38,74 @@ $note-height: 260px;
       }
     }
 
-    // Obsidian's editor brings its own room around the text, sized for a note's page: here it lies flush.
-    .asi-reader-note__editor {
+    // Obsidian's editor brings its own page metrics and global editor font size: here it lies flush and matches the
+    // popover's typography identically whether focused or unfocused.
+    .asi-reader-note .asi-reader-note__editor {
+      &,
+      .markdown-source-view,
+      .markdown-source-view.mod-cm6,
       .cm-editor,
       .cm-scroller,
-      .markdown-source-view {
-        height: auto;
-        padding: 0;
-        background: none;
-      }
-
+      .cm-sizer,
       .cm-content,
       .cm-line {
-        padding-inline: 0;
+        height: auto;
+        min-height: 0;
+        margin: 0;
+        padding: 0;
+        border: none;
+        background: none;
+        box-shadow: none;
+        outline: none;
+        color: inherit;
+        font-family: inherit;
+        font-size: inherit;
+        line-height: inherit;
       }
 
-      .cm-editor.cm-focused {
+      .markdown-source-view.mod-cm6 .cm-scroller,
+      .markdown-source-view.mod-cm6 .cm-editor,
+      .markdown-source-view.mod-cm6 .cm-content,
+      .markdown-source-view.mod-cm6 .cm-line {
+        margin: 0;
+        padding: 0;
+        font-family: inherit;
+        font-size: inherit;
+        line-height: inherit;
+      }
+
+      .cm-sizer {
+        max-width: none;
+      }
+
+      .cm-content {
+        min-height: 1lh;
+      }
+
+      .cm-gutters {
+        display: none;
+      }
+
+      .cm-editor.cm-focused,
+      .cm-content:focus,
+      .cm-content:focus-visible {
+        border: none;
         outline: none;
+        box-shadow: none;
       }
     }
 
-    // The field written in where Obsidian's editor is not to be had.
-    .asi-reader-note__field {
+    // The field written in where Obsidian's editor is not to be had: same typography and compact height as the editor.
+    .asi-reader-note .asi-reader-note__field {
       &,
       &:hover,
       &:focus,
       &:focus-visible {
+        display: block;
         box-sizing: border-box;
         width: 100%;
-        min-height: calc(4lh + 2px);
+        min-height: 1lh;
+        margin: 0;
         padding: 0;
         border: none;
         background: none;
@@ -66,17 +114,17 @@ $note-height: 260px;
         resize: none;
         color: var(--text-normal);
         font: inherit;
+        line-height: inherit;
         field-sizing: content;
       }
     }
 
-    .asi-reader-note__text {
-      > :first-child {
-        margin-top: 0;
-      }
-
-      > :last-child {
-        margin-bottom: 0;
+    // A note newly opened empty gets room to type; an existing short note stays compact without blank lines under it.
+    .asi-reader-note[data-fresh] {
+      .asi-reader-note__field,
+      .asi-reader-note__editor .cm-scroller,
+      .asi-reader-note__editor .cm-content {
+        min-height: 3lh;
       }
     }
 

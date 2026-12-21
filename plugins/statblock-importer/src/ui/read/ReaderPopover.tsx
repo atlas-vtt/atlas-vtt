@@ -14,7 +14,7 @@ import { highlightBeside } from './pageText';
 import { useReader } from './ReaderContext';
 import type { PageSelection } from './readerFocus';
 import { useInsideView } from './useInsideView';
-import { NoteText, NoteWriter } from './HighlightNote';
+import { HighlightNote, type HighlightNoteHandle } from './HighlightNote';
 import { showUndoNotice } from '../notice/notices';
 
 /** Below this share of the page's height a popover stands above its text rather than under it. */
@@ -97,16 +97,29 @@ export function SelectionPopover({ selection, data, page, crop = NO_CROP }: { se
 
 /**
  * A highlight clicked: its colour, then its actions, icons each named by its tooltip, in the order a selection's popover
- * has them: its link first, its note, its removal last. Its note shows under them, and is written there once its button
- * or the note itself is pressed; nothing opens it by itself.
+ * has them: its link first, its note, its removal last. Where the highlight has a note, its live editor stands under
+ * them immediately (unfocused until clicked or focused from its button); an empty highlight opens it only on its button.
  */
 export function HighlightPopover({ highlight, data, page, crop = NO_CROP }: { highlight: Highlight; data: ReaderPage; page: PageSize; crop?: CropInsets }): React.JSX.Element {
   const job = useBookSession();
   const { dispatchFocus, link } = useReader();
   const box = useRef<HTMLDivElement>(null);
-  const [writing, setWriting] = useState(false);
+  const noteHandle = useRef<HighlightNoteHandle>(null);
+  const [open, setOpen] = useState<{ readonly id: string; readonly focus: boolean } | null>(null);
   useInsideView(box);
-  const noteLabel = t(highlight.note ? 'reader.note.edit' : 'reader.note.add');
+  const openHere = open?.id === highlight.id;
+  const hasNote = Boolean(highlight.note);
+  const showing = hasNote || openHere;
+  const noteLabel = t(hasNote ? 'reader.note.edit' : 'reader.note.add');
+  const toggleNote = (): void => {
+    if (!showing) {
+      setOpen({ id: highlight.id, focus: true });
+    } else if (!hasNote) {
+      setOpen(null);
+    } else {
+      noteHandle.current?.focus();
+    }
+  };
   const remove = (): void => {
     job.reader.edit({ type: 'unhighlight', id: highlight.id });
     dispatchFocus({ type: 'removed', id: highlight.id });
@@ -120,7 +133,7 @@ export function HighlightPopover({ highlight, data, page, crop = NO_CROP }: { hi
         <div className="asi-reader-popover__actions">
           <LinkButton made={() => boxLink(link, data, highlight.page, highlight.rects, highlight.color)} />
           <LabelTooltip label={noteLabel}>
-            <Button type="button" variant="ghost" size="icon" className="asi-reader-popover__note" aria-label={noteLabel} aria-pressed={writing} onClick={() => setWriting(!writing)}>
+            <Button type="button" variant="ghost" size="icon" className="asi-reader-popover__note" aria-label={noteLabel} aria-pressed={showing} onClick={toggleNote}>
               <StickyNote aria-hidden />
             </Button>
           </LabelTooltip>
@@ -131,10 +144,20 @@ export function HighlightPopover({ highlight, data, page, crop = NO_CROP }: { hi
           </LabelTooltip>
         </div>
       </div>
-      {writing ? (
-        <NoteWriter note={highlight.note ?? ''} onChange={(note) => job.reader.edit({ type: 'noteHighlight', id: highlight.id, note })} onClose={() => setWriting(false)} onSave={() => void job.reader.save()} />
-      ) : (
-        highlight.note && <NoteText note={highlight.note} onWrite={() => setWriting(true)} />
+      {showing && (
+        <HighlightNote
+          key={highlight.id}
+          ref={noteHandle}
+          note={highlight.note ?? ''}
+          autoFocus={openHere && open.focus}
+          onChange={(note) => job.reader.edit({ type: 'noteHighlight', id: highlight.id, note })}
+          onFocus={() => setOpen((current) => (current?.id === highlight.id ? current : { id: highlight.id, focus: false }))}
+          onEscape={() => {
+            const live = job.reader.store.getState().highlights.find((each) => each.id === highlight.id);
+            if (!(live ? live.note : highlight.note)) setOpen(null);
+          }}
+          onSave={() => void job.reader.save()}
+        />
       )}
     </div>
   );
