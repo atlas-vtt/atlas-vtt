@@ -64,15 +64,30 @@ export function stashPageLabel(app: App, store: ViewAtlasStore, pinId: string, l
   return pin ? pinName(pin) : pageLabel;
 }
 
-/** Bare `M` stashes and bare `W` closes a focused pinned book-page preview; modified keys and text fields are ignored. */
-export function pagePreviewHotkey(event: KeyboardEvent): 'stash' | 'close' | null {
+/** Bare `M` stashes and bare `W` closes a focused or hovered pinned book-page preview; modified keys and text fields are ignored. */
+export function pagePreviewHotkey(event: KeyboardEvent, doc: Document = activeDocument): 'stash' | 'close' | null {
   if (event.defaultPrevented || event.repeat || event.isComposing) return null;
   if (event.ctrlKey || event.metaKey || event.altKey) return null;
-  if (isTextEntryTarget(event.target)) return null;
+  if (isTextEntryTarget(event.target) || isTextEntryTarget(doc.activeElement)) return null;
   const lower = event.key.toLowerCase();
   if (lower === 'm') return 'stash';
   if (lower === 'w') return 'close';
   return null;
+}
+
+/** Whether `element` owns a bare `M`/`W` key press now: either it holds focus or the pointer hovers directly over it. */
+export function ownsPagePreviewHotkey(element: HTMLElement): boolean {
+  const doc = element.ownerDocument;
+  if (element.contains(doc.activeElement)) return true;
+  if (!element.matches(':hover')) return false;
+  return !doc.querySelector('.modal-container, .prompt, .suggestion-container, .menu, .atlas-asset-manager-modal, [aria-modal="true"]');
+}
+
+/** Listens for capture-phase `keydown` on `element`'s window so `M`/`W` work on both focused and hovered pinned previews. */
+export function bindPagePreviewHotkeys(element: HTMLElement, onKey: (event: KeyboardEvent) => void): () => void {
+  const win = element.ownerDocument.defaultView ?? window;
+  win.addEventListener('keydown', onKey, { capture: true });
+  return () => win.removeEventListener('keydown', onKey, { capture: true });
 }
 
 /**

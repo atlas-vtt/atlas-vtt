@@ -9,7 +9,7 @@ import { bookPageSubpath, samePinLink, type BookPageLink } from '../types/pinLin
 import { isElement } from '../utils/guards';
 import { BookPagePreviewControls } from './BookPagePreviewControls';
 import { DEFAULT_PAGE_ASPECT, fitPageSizeToAspect, initialPagePreviewSize, readPagePreviewLayout, startBookPageDrag, wheelZoomFactor, writePagePreviewLayout, zoomPagePreviewLayout } from './bookPagePreviewLayout';
-import { followPinLink, pagePreviewHotkey, registerPageStash, type FollowPinLink } from './bookPagePreviewStash';
+import { bindPagePreviewHotkeys, followPinLink, ownsPagePreviewHotkey, pagePreviewHotkey, registerPageStash, type FollowPinLink } from './bookPagePreviewStash';
 import type { IPreviewWindow, NotePreviewUIManager, PreviewAnchorRef } from './NotePreviewUIManager';
 import { PreviewWindowPlacement } from './previewWindowLayout';
 import { NOTE_PREVIEW_LAYER_CLASS } from './uiLayers';
@@ -54,6 +54,7 @@ export class BookPagePreviewWindow implements IPreviewWindow {
   private removePage: (() => void) | null = null;
   private removeStash: (() => void) | null = null;
   private stopDrag: (() => void) | null = null;
+  private stopKeys: (() => void) | null = null;
   private stopFollowingPin: (() => void) | null = null;
   private stateSaveTimer: number | null = null;
   private closed = false;
@@ -125,8 +126,8 @@ export class BookPagePreviewWindow implements IPreviewWindow {
     this.isStashed = false;
     this.cancelStateSave();
     this.removePage?.(); this.removePage = null;
-    this.stopFollowingPin?.(); this.stopFollowingPin = null;
-    this.stopDrag?.(); this.stopDrag = null;
+    this.stopFollowingPin?.(); this.stopDrag?.(); this.stopKeys?.();
+    this.stopFollowingPin = this.stopDrag = this.stopKeys = null;
     this.placement?.destroy(); this.placement = null;
     const root = this.controlsRoot; this.controlsRoot = null;
     if (root) window.setTimeout(() => root.unmount(), 0);
@@ -170,7 +171,7 @@ export class BookPagePreviewWindow implements IPreviewWindow {
 
     element.addEventListener('wheel', (event) => this.onWheel(event), { capture: true, passive: false });
     element.addEventListener('pointerdown', (event) => this.onPointerDown(event));
-    element.addEventListener('keydown', (event) => this.onKeyDown(event));
+    this.stopKeys = bindPagePreviewHotkeys(element, (event) => this.onKeyDown(event));
     this.mountPage(this.hostEl);
     this.renderControls();
     if (pinned?.stashed && this.canStash) this.stash(false);
@@ -234,8 +235,8 @@ export class BookPagePreviewWindow implements IPreviewWindow {
   }
 
   private onKeyDown(event: KeyboardEvent): void {
-    if (this.closed || !this.isPinned || this.isStashed) return;
-    const action = pagePreviewHotkey(event);
+    if (this.closed || !this.isPinned || this.isStashed || !this.element || !ownsPagePreviewHotkey(this.element)) return;
+    const action = pagePreviewHotkey(event, this.element.ownerDocument);
     if (action === 'stash' && this.canStash) { event.preventDefault(); event.stopPropagation(); this.stash(); }
     else if (action === 'close') { event.preventDefault(); event.stopPropagation(); this.closeAndUnpin(); }
   }
