@@ -117,7 +117,7 @@ export interface ViewAtlasState extends ViewState, UIActions {
 
   // Note Pin actions
   /** With `hex`, the note is linked to the hex containing (x, y) rather than pinned to the point. */
-  addNotePin: (x: number, y: number, notePath: string, icon?: string, options?: { hex?: boolean; sceneLevel?: string; showName?: boolean }) => string;
+  addNotePin: (x: number, y: number, notePath: string, icon?: string, options?: { hex?: boolean; sceneLevel?: string; showName?: boolean; link?: NotePin['link'] }) => string;
 
   // Drawings and texts (from annotationsSlice.ts)
   addText: AnnotationsSlice['addText'];
@@ -749,7 +749,7 @@ export function createViewAtlasStore(app: App, viewId: string, plugin?: AtlasVTT
                 kind: 'pin',
                 x, 
                 y, 
-                notePath,
+                notePath, ...(options?.link && { link: options.link }),
                 ...placedOnViewedLevel(draft),
               };
               if (icon) {

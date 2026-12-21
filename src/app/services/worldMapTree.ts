@@ -10,6 +10,7 @@ import { sentPinFace } from '../online/gm/pins/sentPinFace.ts';
 import { readQuest } from '../campaigns/quests/questProperties';
 import { linksReadableNote, noteFile, pinNoteLink } from '../tools/pinNoteLink';
 import { ownPinName } from '../tools/pinNames';
+import { pinBookPage } from '../types/pinLinkTypes';
 import type { NotePin } from '../types';
 import type { GridState } from '../types/gridTypes';
 import type { SceneLevel } from '../types/sceneLevelTypes';
@@ -51,8 +52,8 @@ function floorPins({ state, levels }: SceneRead, floor: string | null): NotePin[
     .filter((pin) => floor === null || onLevel(pin, floor, levels));
 }
 
-/** The pins of a floor that are shown (not the GM's alone). */
-const shownPins = (pins: readonly NotePin[]): NotePin[] => pins.filter((pin) => pin.gmOnly !== true);
+/** The pins of a floor that are shown (not the GM's alone, and never a book-page pin). */
+const shownPins = (pins: readonly NotePin[]): NotePin[] => pins.filter((pin) => pin.gmOnly !== true && pinBookPage(pin) === null);
 
 /** The note a pin on the map at `mapPath` links (no scene), with the id of its quest; no id where the note is no quest or has none yet. */
 function linkedNote(app: App, pin: NotePin, mapPath: string): { path: string; id: string | undefined } | null {

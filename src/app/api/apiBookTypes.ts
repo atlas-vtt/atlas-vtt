@@ -54,6 +54,16 @@ export interface BookMenuItem {
   readonly run: () => void;
 }
 
+/** What a provider tells of a page it shows (`BookProvider.showPage`). */
+export interface PageShown {
+  /** The page's width over its height, as soon as it is known: Atlas shapes the box to it. */
+  sized(aspect: number): void;
+  /** The page is drawn: Atlas takes away what it showed while it waited. */
+  drawn(): void;
+  /** The page cannot be shown (the book or its PDF is missing, the page is past its end): Atlas says so in the box. */
+  failed(): void;
+}
+
 /**
  * The plugin that reads books: Atlas shows its books on the asset manager's Books tab and asks it to open, add and
  * delete them. Only one provider is registered at a time.
@@ -69,6 +79,13 @@ export interface BookProvider {
   open(bookId: string, from?: BookRect): void;
   /** Opens the book at a link's place: `subpath` is the link's part after `#`, such as `page=12&rect=72,500,300,540`. */
   openAt?(bookId: string, subpath: string): void;
+  /**
+   * Draws one page of the book, the one a link's `subpath` names, into `host`, a box of Atlas's, and nothing else: no
+   * reader around it. The page fills the box (its shape is the page's once `sized` was told) sharp at the screen's pixel
+   * density. While the box changes size the page drawn is stretched with it, and drawn anew, sharp, once the size holds
+   * still. Returns what takes it away again; nothing is drawn after that.
+   */
+  showPage?(bookId: string, subpath: string, host: HTMLElement, shown: PageShown): Remove;
   /** Lets the user choose a PDF to add to the collection (the Books tab's Create and empty state). */
   add(collectionId: string): void;
   /** A PDF dropped on the Books tab, to add to the collection. */

@@ -9,6 +9,9 @@ export const preview: Translation = {
   'preview.showWholeNote': 'Ganze Notiz anzeigen',
   'preview.showSection': 'Nur Abschnitt anzeigen',
   'preview.close': 'Fenster schließen',
+  'preview.openInBook': 'Im Buch öffnen',
+  'preview.pageLoading': 'Seite wird geladen',
+  'preview.pageUnavailable': 'Diese Seite kann nicht angezeigt werden',
   'preview.notFound': 'Fehler: Datei nicht gefunden',
   'preview.openLinkFailed': 'Die verlinkte Notiz konnte nicht geöffnet werden',
 };

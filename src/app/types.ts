@@ -4,6 +4,7 @@
 import type { SideId } from './types/initiativeRulesTypes';
 import type { LightEmission, TokenVision } from './types/lightingTypes';
 import type { OnOneLevel } from './types/sceneLevelTypes';
+import type { PinLink } from './types/pinLinkTypes';
 
 /**
  * Note pin object that links to an Obsidian note
@@ -13,7 +14,10 @@ export interface NotePin extends OnOneLevel {
   kind: 'pin';
   x: number;
   y: number;
+  /** The linked note, scene or folder of encounters; empty where the pin links a book's page (`link`). */
   notePath: string;
+  /** A book's page the pin links in place of a note; read with `readPinLink`. The GM's alone: players never see such a pin. */
+  link?: PinLink;
   icon?: string; // Optional icon for customized pins
   label?: string; // Auto-assigned sequence label shown by 'number' / 'letter' pins
   /** The pin's name as the GM wrote it; unset names it by its note (`pinName`). */

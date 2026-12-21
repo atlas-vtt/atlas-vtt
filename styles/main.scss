@@ -224,6 +224,7 @@ body.theme-light {
   @import '../src/app/react/components/collection-settings/dice-lab/dice-set-picker.scss';
   @import '../src/app/react/components/collection-settings/dice-lab/dice-step.scss';
   @import '../src/app/services/note-preview-window.scss';
+  @import '../src/app/services/book-page-preview.scss';
   @import '../src/app/services/embedded-leaf.scss';
   @import '../src/app/react/components/atlas-toast.scss';
   @import '../src/app/ui/text-input-dialog.scss';
@@ -1253,6 +1254,11 @@ body {
   .pin-result-badge.is-encounters {
     color: var(--color-orange);
     background: color-mix(in oklch, var(--color-orange) 14%, transparent);
+  }
+
+  .pin-result-badge.is-book {
+    color: var(--text-muted);
+    background: var(--background-modifier-hover);
   }
 
   .pin-header-level {

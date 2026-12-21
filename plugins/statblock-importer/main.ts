@@ -12,6 +12,7 @@ import { t } from './src/i18n';
 import { followEmptyReadings } from './src/plugin/emptyReadings';
 import { Importer } from './src/plugin/Importer';
 import { BookScreens } from './src/plugin/BookScreens';
+import { BookPages } from './src/plugin/BookPages';
 import { LibrarySearches } from './src/plugin/LibrarySearches';
 import { followBookLinks } from './src/plugin/bookLinkClicks';
 import { ImporterSettingTab } from './src/plugin/ImporterSettingTab';
@@ -115,7 +116,9 @@ export default class AtlasStatblockImporter extends Plugin {
     // The books' text is searched under Atlas's Books tab's books, the books of the collection shown.
     const searches = new LibrarySearches({ shelf, library: books, covers, numbers: shelfNumbers({ files: bookFiles, sessions }), closeManager: () => atlas.getSnapshot()?.assetManager?.close() });
     this.register(() => searches.closeAll());
-    const sync: BookSync = new BookSync({ library: books, coverPath: (sha256) => covers.path(sha256), atlas, provider: bookProvider(importer, screens, searches), names: importer.atlasNames });
+    const pages = new BookPages(importer, importer.bookOverlay.rests);
+    this.register(() => pages.closeAll());
+    const sync: BookSync = new BookSync({ library: books, coverPath: (sha256) => covers.path(sha256), atlas, provider: bookProvider(importer, screens, searches, pages), names: importer.atlasNames });
     this.register(sync.start());
     if (extracts) this.register(followEmptyReadings(sessions, (fileName) => showNotice(t('library.nothingFoundNotice', { title: titleOf(fileName, null) }))));
     this.registerEvent(this.app.vault.on('rename', (file, from) => void books.moved(from, file.path)));

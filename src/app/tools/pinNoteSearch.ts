@@ -9,6 +9,10 @@ import { encounterFoldersOf, type EncounterFolder } from '../encounters/encounte
 import { headingLink } from '../services/headingLinks';
 import { fillHeadingRow, matchingHeadings } from './pinHeadingRows';
 import { revealInList } from '../utils/scrollWithin';
+import { bookName, type BookAsset } from '../books/bookTypes';
+import type { BookPageLink } from '../types/pinLinkTypes';
+import { bookPageLinkInText } from '../books/bookPageLinks';
+import { acceptBookLinkDrop, bookNamed, bookOf, booksMatching, fillBookRow, fillPageRow, typedPage } from './pinBookRows';
 
 const RESULT_LIMIT = 30;
 const BY_NAME = new Intl.Collator(getLocale(), { numeric: true, sensitivity: 'base' });
@@ -22,6 +26,10 @@ export interface PinNoteSearchOptions {
   onCancel: () => void;
   /** Ways to make what a typed name names, offered first while no file carries that name. */
   createEntries?: readonly PinCreateEntry[];
+  /** The library's books, whose pages a pin may link; none are offered without. */
+  books?: () => readonly BookAsset[];
+  /** A book's page was chosen, or a link to one pasted. */
+  onPickBook?: (link: BookPageLink) => void;
 }
 
 export interface PinNoteSearch {
@@ -98,6 +106,9 @@ export function createPinNoteSearch(container: HTMLElement, options: PinNoteSear
   let activeIndex = -1;
   /** The note picked from the results, whose headings are listed; names only typed are looked up. */
   let pickedNote: TFile | null = null;
+  /** The book picked from the results, whose pages are asked for. */
+  let pickedBook: BookAsset | null = null;
+  const books = (): readonly BookAsset[] => (options.onPickBook ? options.books?.() ?? [] : []);
   /** A create entry is under way; nothing else is picked until it ends. */
   let creating = false;
 
@@ -197,6 +208,23 @@ export function createPinNoteSearch(container: HTMLElement, options: PinNoteSear
     if (isMap) item.createSpan({ cls: 'pin-result-badge is-map', text: t('pin.search.map') });
   };
 
+  const pickPage = (link: BookPageLink): void => {
+    if (!creating) options.onPickBook?.(link);
+  };
+
+  const showBookPages = (book: BookAsset): void => {
+    pickedBook = book;
+    search.value = `${bookName(book)}#`;
+    search.focus();
+    render();
+  };
+
+  /** The page typed after a book's `#`, else what to type; or the page a pasted book link names, as the one result. */
+  const renderPage = (book: BookAsset, link: BookPageLink | null): void => {
+    if (link) fillPageRow(addEntry(() => pickPage(link)), book, link.page);
+    else results.createDiv({ cls: 'pin-empty-state', text: t('pin.search.pageHint') });
+  };
+
   const addEncounterFolderEntry = (folder: EncounterFolder): void => {
     const item = addEntry(() => options.onPick(folder.path));
     setIcon(item.createDiv({ cls: 'pin-result-icon' }), 'swords');
@@ -260,6 +288,7 @@ export function createPinNoteSearch(container: HTMLElement, options: PinNoteSear
       ...files
         .filter((f) => f.basename.toLowerCase().includes(needle))
         .map((file) => ({ name: file.basename, add: () => addFileEntry(file) })),
+      ...booksMatching(books(), needle).map((book) => ({ name: bookName(book), add: () => fillBookRow(addEntry(() => showBookPages(book)), book) })),
     ];
     if (matching.length === 0) {
       if (results.childElementCount > 0) return;
@@ -279,15 +308,23 @@ export function createPinNoteSearch(container: HTMLElement, options: PinNoteSear
 
     const query = search.value;
     const hashIndex = query.indexOf('#');
-    if (hashIndex === -1) {
+    const named = query.substring(0, hashIndex);
+    const pasted = hashIndex === -1 ? null : bookPageLinkInText(app, books(), query, options.mapPath ?? '');
+    const book = pasted ? bookOf(books(), pasted.book) : hashIndex === -1 ? null : bookNamed(books(), named, pickedBook, files.some((f) => f.extension === 'md' && f.basename === named));
+    if (book) {
+      const page = pasted?.page ?? typedPage(query.substring(hashIndex + 1));
+      renderPage(book, pasted ?? (page === null ? null : { kind: 'book-page', book: book.id, page }));
+    } else if (hashIndex === -1) {
       pickedNote = null;
+      pickedBook = null;
       renderFiles(query);
-    } else renderHeadings(query.substring(0, hashIndex), query.substring(hashIndex + 1));
+    } else renderHeadings(named, query.substring(hashIndex + 1));
 
     setActive(entries.length > 0 ? 0 : -1);
   }
 
   search.addEventListener('input', render);
+  if (options.onPickBook) acceptBookLinkDrop(container, search, render);
   search.addEventListener('keydown', (e) => {
     // Keys typed here belong to the search, not to the map's hotkeys
     e.stopPropagation();
