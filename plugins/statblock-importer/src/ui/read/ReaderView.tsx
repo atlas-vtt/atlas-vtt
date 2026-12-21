@@ -59,13 +59,14 @@ function scrollToPlace(root: HTMLElement | null, page: number, top: number, page
  * text to select, their links, highlights and search marks. A link followed into the book (`inbox`) turns to its
  * page and height and lights its place, or shows the highlight it names. In a compact panel the side panel lies over
  * the pages as a sheet, so it starts closed, closes as the panel becomes compact, and closes again once it took the
- * reader to a place or a press lands beside it, which reaches nothing of the pages under it. A floating panel's bar
+ * reader to a place (not in Zen mode, `zen`, where it stays while the pointer is on it) or a press lands beside it,
+ * which reaches nothing of the pages under it. A floating panel's bar
  * offers book only while no tool is on. A tool on the pages (`tool`) draws over them and stands its list in the
  * reader's panel at the right, beside the pages or, compact, as a sheet over them from the right that never stands
  * with the left one; the side panel stays as it was, and what was selected or open on the pages closes. A view of its own size elsewhere (`roomKey`)
  * remembers its own room.
  */
-export function ReaderView({ inbox, compact, floating, statblocks, tool = null, roomKey = 'read' }: { inbox: PlaceInbox; compact: boolean; floating: boolean; statblocks: readonly StatblockName[] | null; tool?: PagesTool | null; roomKey?: string }): React.JSX.Element {
+export function ReaderView({ inbox, compact, floating, zen = false, statblocks, tool = null, roomKey = 'read' }: { inbox: PlaceInbox; compact: boolean; floating: boolean; zen?: boolean; statblocks: readonly StatblockName[] | null; tool?: PagesTool | null; roomKey?: string }): React.JSX.Element {
   const job = useBookSession();
   const crop = useBookCrop(job);
   const tone = useStore(job.reader.store, (record) => record.tone ?? 'paper');
@@ -257,7 +258,7 @@ export function ReaderView({ inbox, compact, floating, statblocks, tool = null, 
                   }}
                 />
                 <div className="asi-reader__main">
-                  {side && <ReaderSide statblocks={statblocks ?? NO_NAMES} queries={queries} onQuery={onQuery} naming={naming} {...(compact && { onWent: () => setSide(false) })} />}
+                  {side && <ReaderSide statblocks={statblocks ?? NO_NAMES} queries={queries} onQuery={onQuery} naming={naming} {...(compact && !zen && { onWent: () => setSide(false) })} />}
                   {tool?.render(end)}
                   <div ref={spreadHost} className="asi-reader__spread">
                     <SpreadView roomKey={view && view.number > 1 ? `${roomKey}~${view.number}` : roomKey} crop={crop} tone={tone} renderPage={(slot) => <ReaderPage {...slot} />} />

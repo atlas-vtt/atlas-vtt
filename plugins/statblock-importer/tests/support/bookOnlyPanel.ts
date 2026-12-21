@@ -41,12 +41,12 @@ export function panel({ width, height, side, bookOnly, idle }: Shape, popover = 
       <div class="asi-panel" data-place="floating" data-mode="floating" ${bookOnly ? 'data-shaped' : ''} style="left: 40px; top: 30px; width: ${width}px; height: ${height}px">
         <div class="asi-panel__host asi-importer asi-view" data-atlas-panel="floating" ${idle ? 'data-atlas-panel-idle' : ''}>
           <div class="asi-scan asi-book-shell" data-reading data-panel="floating" ${width < COMPACT_PX ? 'data-narrow' : ''} ${bookOnly ? 'data-book-only' : ''}>
-            <header class="asi-header asi-book-header" data-atlas-panel-drag="">${buttons(2)}<span class="asi-scan__file">Deep Dwellers</span></header>
+            <header class="asi-header asi-book-header" data-atlas-panel-drag="" data-atlas-panel-bar="top">${buttons(2)}<span class="asi-scan__file">Deep Dwellers</span></header>
             <div class="asi-scan__body">
               <div class="asi-reader" ${side ? 'data-side' : ''} ${width < COMPACT_PX ? 'data-compact' : ''}>
-                <div class="asi-book-bar asi-reader-bar">${buttons(8)}</div>
+                <div class="asi-book-bar asi-reader-bar" data-atlas-panel-bar="bar">${buttons(8)}</div>
                 <div class="asi-reader__main">
-                  ${side ? `<div class="asi-reader-side">${buttons(3)}</div>` : ''}
+                  ${side ? `<div class="asi-reader-side" data-atlas-panel-bar="side">${buttons(3)}</div>` : ''}
                   <div class="asi-reader__spread">
                     <div class="asi-book-spread" tabindex="-1">
                       <div class="asi-book-spread__pages">

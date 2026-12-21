@@ -153,6 +153,10 @@ $edge-hit: 6px;
       display: flex;
       gap: $spacing-xs;
       transition: opacity $panel-chrome-in;
+
+      @media (prefers-reduced-motion: reduce) {
+        transition: none;
+      }
     }
 
     // While its book flies in, the panel's buttons and the book's tools beside them are not there: what lies over the
@@ -160,10 +164,15 @@ $edge-hit: 6px;
     .asi-panel[data-flying] > .asi-panel__buttons,
     .asi-panel[data-flying] .asi-reader-bar__tools,
     .asi-panel[data-flying] .asi-book-header__end,
-    .asi-panel[data-idle] > .asi-panel__buttons {
+    .asi-panel[data-idle] > .asi-panel__buttons,
+    .asi-panel[data-shows]:not([data-shows~='top']) > .asi-panel__buttons {
       opacity: 0;
       pointer-events: none;
       transition: opacity $panel-chrome-out;
+
+      @media (prefers-reduced-motion: reduce) {
+        transition: none;
+      }
     }
 
     // The same control as the close button beside it, whose corner follows the panel's at the panel's inset.

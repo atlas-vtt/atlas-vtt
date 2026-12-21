@@ -3,7 +3,6 @@ import type { Scope } from 'obsidian';
 import { page } from 'vitest/browser';
 import '../../styles/importer.scss';
 import { PANEL_ENTER_MS, PANEL_EXIT_MS } from '../../src/ui/kit/motion';
-import { IDLE_DELAY_MS } from '../../src/panels/usePanelIdle';
 import { deviceRatio } from '../support/devicePixels';
 import { nextFrame, stage } from '../support/flightStage';
 import { bookPages } from './pageTurnScene';
@@ -109,7 +108,7 @@ describe('closing a book panel', () => {
     const map = at.host.parentElement!;
     const book = at.readerBook('zen', at.covers.light, { layout: 'spread', page: 3, bitmaps: await bookPages(12), bookOnly: true });
     at.layer.open(book);
-    await settle(IDLE_DELAY_MS + 450);
+    await settle(950);
     const panel = document.querySelector<HTMLElement>('.asi-panel')!;
     expect(panel.hasAttribute('data-shaped')).toBe(true);
     expect(panel.hasAttribute('data-idle'), 'Zen panel reached idle').toBe(true);

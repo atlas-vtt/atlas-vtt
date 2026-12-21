@@ -4,7 +4,6 @@ import { MotionGlobalConfig } from 'framer-motion';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { PanelPlace } from '../../src/panels/panelPlace';
 import { readPanelPrefs } from '../../src/panels/panelPrefs';
-import { IDLE_DELAY_MS } from '../../src/panels/usePanelIdle';
 import { atlasView, button, layersOver, page, pressEscape, settle, workspaceOf } from './panelHarness';
 import { pointer } from './render';
 
@@ -185,14 +184,14 @@ describe('a resting panel', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     try {
       const { shown, frame } = await floatingPage();
-      act(() => { vi.advanceTimersByTime(IDLE_DELAY_MS * 4); });
+      act(() => { vi.advanceTimersByTime(2000); });
       expect([frame().hasAttribute('data-idle'), shown.host()!.hasAttribute('data-atlas-panel-idle')]).toEqual([false, false]);
       act(() => shown.handle()!.setShape({ ratio: 0.75, gap: 0 }));
-      act(() => { vi.advanceTimersByTime(IDLE_DELAY_MS); });
+      act(() => { vi.advanceTimersByTime(50); });
       expect(frame().hasAttribute('data-idle')).toBe(true);
       expect(shown.host()!.hasAttribute('data-atlas-panel-idle')).toBe(true);
       act(() => shown.handle()!.setMode('full'));
-      act(() => { vi.advanceTimersByTime(IDLE_DELAY_MS); });
+      act(() => { vi.advanceTimersByTime(50); });
       expect(frame().hasAttribute('data-idle')).toBe(false);
       expect(shown.host()!.hasAttribute('data-atlas-panel-idle')).toBe(false);
     } finally {

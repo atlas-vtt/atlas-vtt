@@ -6,6 +6,7 @@ import type { PanelHandle } from '../../src/panels/LayerPanel';
 import type { Rect } from '../../src/panels/panelGeometry';
 import { ImporterSettings } from '../../src/plugin/importerSettings';
 import { PlaceInbox } from '../../src/read/placeInbox';
+import type { OutlineEntry } from '../../src/source/pdfTypes';
 import { BookShell } from '../../src/ui/panel/BookShell';
 import { PanelProvider } from '../../src/ui/panel/PanelContext';
 import { ScanKeys } from '../../src/ui/read/scanKeys';
@@ -33,13 +34,13 @@ const wait = (ms: number): Promise<void> => act(async () => new Promise((resolve
 /**
  * Books named `names` open in the importer's sessions of a build that makes tokens alone, sharing its settings, each
  * shown in the real panel layer, its frame and its buttons, by the real shell, over page workers that draw each page as
- * a page of a book.
+ * a page of a book, whose outline is `outline`.
  */
-export async function layerBooks(names: readonly string[]): Promise<LayerBooks> {
+export async function layerBooks(names: readonly string[], { outline = [] }: { readonly outline?: readonly OutlineEntry[] } = {}): Promise<LayerBooks> {
   const at = stage({ x: 40, y: 60, width: 680, height: 600 }, false);
   const vault = memoryApp();
   const sessions = new BookSessions({
-    app: vault.app, workers: await pageWorkers([], []), ...TEXTS, books: storeOn(memoryAdapter()), atlas: atlasSource(atlasWith({}), { app: vault.app }),
+    app: vault.app, workers: await pageWorkers([], [], 0, outline), ...TEXTS, books: storeOn(memoryAdapter()), atlas: atlasSource(atlasWith({}), { app: vault.app }),
     stampOf: () => null, unopened: () => undefined, lastSystem: memoryLastSystem(), extracts: false,
   });
   const settings = new ImporterSettings({ loadData: () => Promise.resolve({ pageTurnAnimation: false, pageTurnSound: false }), saveData: () => Promise.resolve() });

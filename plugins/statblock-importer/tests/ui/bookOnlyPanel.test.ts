@@ -21,6 +21,7 @@ import { atlasView, layersOver, page, workspaceOf } from '../panels/panelHarness
 import { pointer } from '../panels/render';
 import { memoryReader } from '../read/readerFixtures';
 import { bookPdf } from '../scanJob/scanFixtures';
+import '../support/panelDom';
 import { panelOf } from '../support/panelStandIn';
 import { sessionStandIn } from '../support/sessionStandIn';
 

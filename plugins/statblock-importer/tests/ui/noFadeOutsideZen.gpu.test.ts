@@ -44,7 +44,7 @@ async function opened(at: Stage, bookOnly = false): Promise<{ frame: HTMLElement
       const done = mount(into, panel);
       const bar = into.querySelector<HTMLElement>('.asi-reader-bar');
       if (bar) bar.innerHTML = '<button type="button" class="btn" style="width: 32px; height: 32px">1</button>';
-      into.querySelector('.asi-reader__main')?.insertAdjacentHTML('afterbegin', '<aside class="asi-reader-side" style="width: 200px">Contents</aside>');
+      into.querySelector('.asi-reader__main')?.insertAdjacentHTML('afterbegin', '<aside class="asi-reader-side" data-atlas-panel-bar="side" style="width: 200px">Contents</aside>');
       into.querySelector('.asi-reader')?.setAttribute('data-side', '');
       return done;
     },
@@ -72,7 +72,7 @@ const STATES: readonly (readonly [string, (at: Stage) => Promise<HTMLElement>])[
     const book = at.book('book', at.covers.light);
     at.layer.open(book);
     const frame = document.querySelector<HTMLElement>('.asi-panel')!;
-    frame.querySelector('.asi-reader__main')?.insertAdjacentHTML('afterbegin', '<aside class="asi-reader-side" style="width: 200px">Contents</aside>');
+    frame.querySelector('.asi-reader__main')?.insertAdjacentHTML('afterbegin', '<aside class="asi-reader-side" data-atlas-panel-bar="side" style="width: 200px">Contents</aside>');
     frame.querySelector('.asi-reader-bar')!.innerHTML = '<button type="button" class="btn" style="width: 32px; height: 32px">1</button>';
     return frame;
   }],

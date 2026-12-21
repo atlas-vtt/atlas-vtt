@@ -8,7 +8,7 @@ import { box, COMPACT_PX, panel, THEME, type Box, type Parts, type Shape } from 
  * panel open and closed. In the standard view the top row, the Read tab's bar and the side panel keep their room and
  * the pages fit the rest; at rest the bars fade out and their room stays empty. In book only (`data-book-only`, which
  * the shell sets) the pages have the whole panel, cut with their own corners once zoomed past it, and the bars and the
- * side panel lie over them: there while the pointer is over the panel, gone at rest, where a press lands on the page.
+ * side panel lie over them: there while they show, gone at rest, where a press lands on the page.
  */
 
 const SIZES = [[640, 480], [1000, 700], [1400, 900]] as const;
@@ -100,7 +100,8 @@ describe('a floating book on the Read tab in book only', () => {
       expect(bar[3] - bar[1], said).toBeGreaterThan(20);
       if (parts.side) {
         const side = box(parts.side);
-        expect(side, said).toEqual(compact ? [host[0] + 8, bar[3] + 8, side[2], host[3] - 8] : [host[0], bar[3], host[0] + 264, host[3]]);
+        // A sheet over the pages at any width, inset from the panel's edges and the bars as a compact one is.
+        expect(side, said).toEqual(compact ? [host[0] + 8, bar[3] + 8, side[2], host[3] - 8] : [host[0] + 8, bar[3] + 8, host[0] + 264 - 8, host[3] - 8]);
       }
       const chrome = [parts.header, parts.bar, ...(parts.side ? [parts.side] : [])];
       expect(chrome.map(opacity), said).toEqual(chrome.map(() => (shape.idle ? '0' : '1')));
