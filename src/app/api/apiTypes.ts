@@ -1,4 +1,4 @@
-import type { CollectionSummary, CreatedToken, GameSystemSummary, LibraryTokenSummary, NewToken, TokenChange, TokenRing } from './apiLibraryTypes';
+import type { CollectionSummary, CreatedMap, CreatedToken, GameSystemSummary, LibraryTokenSummary, NewMap, NewToken, TokenChange, TokenRing } from './apiLibraryTypes';
 import type { SheetHandle, StatblockSheetProps, TemplateSummary } from './apiSheetTypes';
 import type { BookProvider, BookSummary, BookUpsert } from './apiBookTypes';
 
@@ -164,6 +164,15 @@ export interface AtlasApi {
     readonly remove: (ids: readonly string[]) => Promise<void>;
     /** Where a token's ring lies over the picture it is made from, so a plugin can frame art to show whole inside it. */
     readonly ring: () => TokenRing;
+  };
+  /** Maps of the library, as the asset manager's Maps tab shows them. */
+  readonly libraryMaps: {
+    /**
+     * Makes a library map as Atlas's map creator does: the image optimised and written to Atlas's assets folder with a
+     * thumbnail, recorded in the collection, and optionally creates a scene on it (`createScene`). Rejects invalid
+     * input and a collection the library does not hold.
+     */
+    readonly create: (map: NewMap) => Promise<CreatedMap>;
   };
   readonly books: {
     /** Registers the plugin that reads books; the Books tab shows while one is registered. */

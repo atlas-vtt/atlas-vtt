@@ -33,7 +33,7 @@ function atlasSheet(): { library: Atlas; last: () => StatblockSheetProps } {
   const library: Atlas = {
     systems: null,
     tokens: null,
-    books: null, assetManager: null, views: null, playerView: null, dice: null,
+    books: null, assetManager: null, views: null, playerView: null, libraryMaps: null, dice: null,
     sheet: (_host, props) => {
       last = props;
       return { update: (next) => { last = next; }, destroy: () => undefined };

@@ -1,0 +1,88 @@
+// Create Map tool: compact elevated confirmation popover anchored to the map selection box (single-page or spread).
+@use '../kit/tokens' as *;
+@use '../kit/mixins' as *;
+
+@mixin map-tool {
+  .asi-importer {
+    .asi-reader-tool--spread {
+      z-index: 5;
+    }
+
+    .asi-map-confirm {
+      @include atlas-elevated-surface;
+      @include atlas-flex-col($spacing-s);
+      position: absolute;
+      top: calc(100% + #{$spacing-s});
+      left: 50%;
+      z-index: 6;
+      box-sizing: border-box;
+      width: 272px;
+      max-width: calc(100vw - #{$spacing-l * 2});
+      padding: $spacing-s;
+      translate: calc(-50% + var(--asi-show-shift, 0px)) 0;
+      cursor: default;
+      user-select: none;
+
+      &[data-place='above'] {
+        top: auto;
+        bottom: calc(100% + #{$spacing-s});
+      }
+
+      &[data-place='inside'] {
+        top: auto;
+        bottom: $spacing-s;
+      }
+    }
+
+    .asi-map-confirm__name {
+      width: 100%;
+      box-sizing: border-box;
+    }
+
+    .asi-map-confirm__row {
+      display: flex;
+      min-width: 0;
+
+      .asi-select {
+        flex: 1 1 auto;
+        min-width: 0;
+      }
+    }
+
+    .asi-map-confirm__empty {
+      font-size: $font-ui-smaller;
+    }
+
+    .asi-map-confirm__actions {
+      @include atlas-flex-row($spacing-xs);
+      justify-content: flex-end;
+
+      .btn {
+        white-space: nowrap;
+      }
+
+      .btn[aria-busy]:disabled {
+        display: inline-flex;
+        gap: $spacing-xs;
+        align-items: center;
+        opacity: 1;
+        cursor: progress;
+
+        &::before {
+          content: '';
+          width: 10px;
+          height: 10px;
+          box-sizing: border-box;
+          border: 2px solid currentColor;
+          border-right-color: transparent;
+          border-radius: $radius-full;
+          animation: asi-show-turn 700ms linear infinite;
+
+          @media (prefers-reduced-motion: reduce) {
+            animation: none;
+          }
+        }
+      }
+    }
+  }
+}

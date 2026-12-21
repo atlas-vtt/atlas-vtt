@@ -51,7 +51,7 @@ export interface MountedPanel {
  * The book of `rig` in its panel, as `BookPage` shows it: its header and the reader, laid out on a wide screen;
  * `parts` of its panel are what the test reads or counts.
  */
-export function mountPanel(rig: Pick<TokenBookRig, 'job'> & { readonly vault: Pick<TokenBookRig['vault'], 'app'> }, parts: Partial<Pick<Panel, 'hold'>> = {}): MountedPanel {
+export function mountPanel(rig: Pick<TokenBookRig, 'job'> & { readonly vault: Pick<TokenBookRig['vault'], 'app'> }, parts: Partial<Pick<Panel, 'hold' | 'collectionId'>> = {}): MountedPanel {
   const layout = [
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null),
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1600),

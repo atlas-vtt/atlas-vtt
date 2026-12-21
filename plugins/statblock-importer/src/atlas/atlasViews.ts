@@ -16,6 +16,10 @@ export interface AtlasAssetManager {
    * Atlas older than that takes the tab alone, as its `open` reads no more.
    */
   readonly openTokens: (ids?: readonly string[]) => void;
+  /** Opens the asset manager on its Maps tab, optionally highlighting `ids`. */
+  readonly openMaps?: (ids?: readonly string[]) => void;
+  /** Opens the asset manager on its Scenes tab, optionally highlighting `ids`. */
+  readonly openScenes?: (ids?: readonly string[]) => void;
   /** Closes the asset manager where it is open. */
   readonly close: () => void;
 }
@@ -56,6 +60,8 @@ export function assetManagerOf(api: Record<string, unknown>): AtlasAssetManager 
   return {
     openBooks: () => void open('books'),
     openTokens: (ids) => void open('tokens', ...(ids && ids.length > 0 ? [{ ids: [...ids] }] : [])),
+    openMaps: (ids) => void open('maps', ...(ids && ids.length > 0 ? [{ ids: [...ids] }] : [])),
+    openScenes: (ids) => void open('scenes', ...(ids && ids.length > 0 ? [{ ids: [...ids] }] : [])),
     close: () => void close(),
   };
 }

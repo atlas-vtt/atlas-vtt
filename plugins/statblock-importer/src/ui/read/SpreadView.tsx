@@ -5,6 +5,7 @@ import type { PageTone } from '../../read/readerTypes';
 import { viewOf, viewPages, viewSlots } from '../../read/spreads';
 import type { PageBitmap } from '../../worker/protocol';
 import { useBookSession, usePageCount } from '../panel/PanelContext';
+import { useSpreadLayerHost } from '../tools/toolHosts';
 import { usePages } from './PagesContext';
 import { largestPage, SPINE } from './spreadShape';
 import { pageRenderScale } from './spreadZoom';
@@ -83,6 +84,7 @@ export function SpreadView({
   const area = useRef<HTMLDivElement>(null);
   const layer = useRef<HTMLDivElement>(null);
   const turning = useRef<HTMLDivElement>(null);
+  const spreadLayerHost = useSpreadLayerHost();
   const heldDocument = useRef<object>(job.document);
   const slotFallbacks = useRef<Record<'single' | 'left' | 'right', { current: PageBitmap | null }>>({
     single: { current: null },
@@ -247,6 +249,7 @@ export function SpreadView({
               </div>
             ))}
             <div ref={turning} className="asi-page-turn" aria-hidden />
+            {spreadLayerHost && <div ref={spreadLayerHost} className="asi-reader-tool asi-reader-tool--spread" />}
           </div>
         </div>
       )}

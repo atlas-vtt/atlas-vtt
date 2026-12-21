@@ -36,6 +36,7 @@
 @use 'parts/side-pages' as side-pages;
 @use 'parts/highlight-note' as highlight-note;
 @use 'parts/show-pictures' as show-pictures;
+@use 'parts/map-tool' as map-tool;
 @use 'parts/way-back' as way-back;
 @use 'parts/screen-book' as screen-book;
 @use 'parts/page-turn' as page-turn;
@@ -83,6 +84,7 @@
 @include side-pages.side-pages;
 @include highlight-note.highlight-note;
 @include show-pictures.show-pictures;
+@include map-tool.map-tool;
 @include way-back.way-back;
 @include screen-book.screen-book;
 @include page-turn.page-turn;

@@ -1,4 +1,5 @@
 import type { DiceRollOptions } from '../../src/atlas/atlasDice';
+import type { AtlasMaps } from '../../src/atlas/atlasMaps';
 import type { Shelf } from '../../src/shelf/Shelf';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -60,6 +61,8 @@ export interface ToolBookPlace {
   readonly extracts?: boolean;
   /** An Atlas with no player view (`false`), as one older than it. */
   readonly playerView?: boolean;
+  /** Atlas's library maps API, where the test enables Create Map. */
+  readonly libraryMaps?: AtlasMaps | null;
   /** An Atlas with no dice roller (`false`), as one older than it. */
   readonly dice?: boolean;
   /** The Atlas collection the book is in; none by default. */
@@ -158,7 +161,7 @@ export async function pageWorkers(renders: number[], regions: Region[], regionMs
 }
 
 /** The book open in its panel, laid out by the importer's stylesheet in `place`. */
-export async function openToolBook({ mode, width = 1100, height = 700, theme = 'dark', bookOnly = false, layout = 'spread', page = 0, extracts = false, playerView = true, dice = true, collectionId, holdShow = false, regionMs = 0, outline = [], pdf, paper, imageDraws = {}, shelf, kept }: ToolBookPlace): Promise<ToolBook> {
+export async function openToolBook({ mode, width = 1100, height = 700, theme = 'dark', bookOnly = false, layout = 'spread', page = 0, extracts = false, playerView = true, libraryMaps = null, dice = true, collectionId, holdShow = false, regionMs = 0, outline = [], pdf, paper, imageDraws = {}, shelf, kept }: ToolBookPlace): Promise<ToolBook> {
   const renders: number[] = [];
   const regions: Region[] = [];
   const shown: Shown[] = [];
@@ -193,6 +196,7 @@ export async function openToolBook({ mode, width = 1100, height = 700, theme = '
     app: vault.app, workers: pdf?.workers ?? await pageWorkers(renders, regions, regionMs, outline, paper, imageDraws), ...TEXTS, books: storeOn(memoryAdapter()), atlas: atlasSource(atlasWith({
       tokens: tokenLibrary(),
       playerView: playerView ? { showImage, handout: { shown: handouts.shown, subscribe: handouts.subscribe, takeBack: () => handouts.set(false) } } : null,
+      libraryMaps,
       dice: dice ? {
         roll: (formula, options) => {
           rolls.push(options !== undefined ? { formula, options } : { formula });

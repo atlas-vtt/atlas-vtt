@@ -5,16 +5,16 @@ import type { PagePoint } from '../../read/spreads';
 /** A press that moves this many CSS pixels from where it began is a drag that draws a box, not a press on a picture. */
 export const DRAG_PX = 8;
 
-interface Held {
-  readonly picture: PagePicture;
+interface Held<T extends PagePicture> {
+  readonly picture: T;
   readonly x: number;
   readonly y: number;
   readonly at: PagePoint;
 }
 
 /** The picture under the pointer and whether it is pressed, with the page's pointer events it takes. */
-export interface PicturePress {
-  readonly over: PagePicture | null;
+export interface PicturePress<T extends PagePicture = PagePicture> {
+  readonly over: T | null;
   readonly pressed: boolean;
   /** Each tells whether it took the event: a press on a picture, until it is let go or becomes a drag. */
   readonly down: (event: React.PointerEvent, at: PagePoint) => boolean;
@@ -30,10 +30,10 @@ export interface PicturePress {
  * (`onShow`); moved `DRAG_PX` or more, it is a drag that draws a box from where it began (`onDrag`). Only while `free`
  * (no box drawn): with a box on the page every press is the box's, as before.
  */
-export function usePicturePress(pictures: readonly PagePicture[], free: boolean, onShow: (picture: PagePicture) => void, onDrag: (from: PagePoint, to: PagePoint) => void): PicturePress {
-  const [over, setOver] = useState<PagePicture | null>(null);
+export function usePicturePress<T extends PagePicture = PagePicture>(pictures: readonly T[], free: boolean, onShow: (picture: T) => void, onDrag: (from: PagePoint, to: PagePoint) => void): PicturePress<T> {
+  const [over, setOver] = useState<T | null>(null);
   const [pressed, setPressed] = useState(false);
-  const held = useRef<Held | null>(null);
+  const held = useRef<Held<T> | null>(null);
   const release = (): void => {
     held.current = null;
     setPressed(false);
