@@ -42,15 +42,24 @@ const FAST_PAGE_MS = 350;
 /** Elements inside the reader that jump to a place: middle-clicking one opens its target in another view. */
 const JUMP_TARGET = '.asi-reader-link:not(.asi-reader-dice), button.asi-reader-side__row, button.asi-book-marks__go, .asi-book-find__hit';
 
-/** Scrolls the zoomed spread so `top` (page points) of `page` stands near its top; whether the page was there to scroll to. */
-function scrollToPlace(root: HTMLElement | null, page: number, top: number, pageHeight: number): boolean {
+/** Scrolls the zoomed spread so `top` (page points) of `page` stands near its top (or only when out of view where `ifHidden`); whether the page was there. */
+function scrollToPlace(root: HTMLElement | null, page: number, top: number, pageHeight: number, ifHidden = false): boolean {
   const element = root?.querySelector(`[data-reader-page="${page}"]`);
   const surface = element?.querySelector('.asi-reader-page__surface') ?? element;
   const area = element?.closest('.asi-book-spread');
   if (!surface || !area || pageHeight <= 0) return false;
   const box = surface.getBoundingClientRect();
-  const offset = box.top - area.getBoundingClientRect().top + area.scrollTop;
-  area.scrollTop = Math.max(0, offset + ((top - ABOVE) / pageHeight) * box.height);
+  const view = area.getBoundingClientRect();
+  const y = box.top + (top / pageHeight) * box.height;
+  const inY = y >= view.top && y <= view.bottom - Math.min((ABOVE / pageHeight) * box.height, view.height / 4);
+  const insetX = Math.min(40, view.width / 4);
+  const inX = box.right > view.left + insetX && box.left < view.right - insetX;
+  if (ifHidden && inY && inX) return true;
+  if (!ifHidden || !inY) {
+    const offset = box.top - view.top + area.scrollTop;
+    area.scrollTop = Math.max(0, offset + ((top - ABOVE) / pageHeight) * box.height);
+  }
+  if (ifHidden && !inX) area.scrollLeft = Math.max(0, box.left - view.left + area.scrollLeft);
   return true;
 }
 
@@ -109,7 +118,7 @@ export function ReaderView({ inbox, compact, floating, zen = false, statblocks, 
     if (open && compact) setSideOpen(false);
   }, [compact]);
   const [naming, setNaming] = useState<NamingBookmark | null>(null);
-  const [scroll, setScroll] = useState<{ readonly page: number; readonly top: number } | null>(null);
+  const [scroll, setScroll] = useState<{ readonly page: number; readonly top: number; readonly ifHidden?: boolean } | null>(null);
   const hosts = useReaderHosts();
   const spreadHost = useCallback((element: HTMLDivElement | null) => hosts.spread(element), [hosts]);
   const toolOn = tool !== null;
@@ -164,17 +173,17 @@ export function ReaderView({ inbox, compact, floating, zen = false, statblocks, 
   useEffect(() => {
     if (!scroll || !shownKey.split(',').includes(String(scroll.page))) return undefined;
     const frame = window.requestAnimationFrame(() => {
-      if (scrollToPlace(root.current, scroll.page, scroll.top, job.document.pageSize(scroll.page).height)) setScroll(null);
+      if (scrollToPlace(root.current, scroll.page, scroll.top, job.document.pageSize(scroll.page).height, scroll.ifHidden)) setScroll(null);
     });
     return () => window.cancelAnimationFrame(frame);
   }, [job, scroll, shownKey]);
 
   const go = useCallback((place: PagePlace): void => {
     if (elsewhere(place.page, place.top)) return;
-    dispatch({ type: 'goto', page: place.page, pageCount });
-    if (place.top !== null) setScroll({ page: place.page, top: place.top });
+    if (!place.ifHidden || !shownKey.split(',').includes(String(place.page))) dispatch({ type: 'goto', page: place.page, pageCount });
+    if (place.top !== null) setScroll({ page: place.page, top: place.top, ...(place.ifHidden ? { ifHidden: true } : {}) });
     if (place.focus) dispatchFocus(place.focus);
-  }, [dispatch, pageCount, elsewhere]);
+  }, [dispatch, pageCount, elsewhere, shownKey]);
 
   const open = useCallback(async (place: BookPlace): Promise<void> => {
     const page = Math.min(Math.max(0, place.page), pageCount - 1);

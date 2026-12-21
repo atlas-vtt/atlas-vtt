@@ -7,6 +7,8 @@ export interface PagePlace {
   readonly page: number;
   readonly top: number | null;
   readonly focus?: FocusAction;
+  /** Scroll within the page only when the place lies outside the viewport (page-held search). */
+  readonly ifHidden?: boolean;
 }
 
 /** What the parts of the Read tab share: what the pointer did, what the search marks, and the ways to a place and to a link. */

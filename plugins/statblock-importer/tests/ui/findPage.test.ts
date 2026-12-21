@@ -38,40 +38,86 @@ async function searched(stage: FindStage, query: string): Promise<void> {
 }
 
 describe('F: the search held to the pages in view', () => {
-  it('opens the field focused and named for the spread in view, listing only what stands on its pages', async () => {
+  it('opens the field focused and named for the spread in view, with no results list; Enter and Shift+Enter step its pages\' matches', async () => {
     const stage = open({ page: 3 });
     expect(stage.pressLetter('f')).toBe(false);
     expect(document.activeElement).toBe(stage.field());
     expect(stage.held()).toBe(t('book.find.onPages', { first: '4', last: '5' }));
     await searched(stage, 'gate');
-    expect([pagesListed(stage), stage.count()]).toEqual([[t('book.pageLabel', { page: '4' }), t('book.pageLabel', { page: '5' })], t('book.find.count', { at: 1, total: 2 })]);
+    expect([
+      stage.host.querySelector('.asi-book-find__results'),
+      stage.host.querySelector('[role="listbox"]'),
+      stage.field()?.getAttribute('aria-expanded'),
+      stage.count(),
+    ]).toEqual([null, null, 'false', t('book.find.count', { at: 1, total: 2 })]);
+
+    // Arrow keys and clicking the field do nothing list-related while held.
+    expect([stage.press('ArrowDown'), stage.press('ArrowUp')]).toEqual([false, false]);
+    act(() => stage.field()?.click());
+    expect([stage.host.querySelector('.asi-book-find__results'), stage.count()]).toEqual([null, t('book.find.count', { at: 1, total: 2 })]);
+
+    // Enter and Shift+Enter step through the held pages' matches, marking each as current without opening a list.
+    stage.press('Enter');
+    const first = [stage.count(), stage.places.at(-1), stage.marks.at(-1)?.hit?.page, stage.host.querySelector('.asi-book-find__results')];
+    stage.press('Enter');
+    const second = [stage.count(), stage.places.at(-1), stage.marks.at(-1)?.hit?.page, stage.host.querySelector('.asi-book-find__results')];
+    stage.press('Enter', true);
+    const back = [stage.count(), stage.places.at(-1)?.page, stage.marks.at(-1)?.hit?.page];
+    stage.press('Enter', true);
+    const wrapped = [stage.count(), stage.places.at(-1)?.page, stage.marks.at(-1)?.hit?.page];
+    expect({ first, second, back, wrapped }).toEqual({
+      first: [t('book.find.count', { at: 1, total: 2 }), { page: 3, top: 100, ifHidden: true }, 3, null],
+      second: [t('book.find.count', { at: 2, total: 2 }), { page: 4, top: 100, ifHidden: true }, 4, null],
+      back: [t('book.find.count', { at: 1, total: 2 }), 3, 3],
+      wrapped: [t('book.find.count', { at: 2, total: 2 }), 4, 4],
+    });
   });
 
-  it('names the page alone where one page is shown', async () => {
+  it('names the page alone where one page is shown, with no results list', async () => {
     const stage = open({ page: 3, layout: 'single' });
     stage.pressLetter('f');
     expect(stage.held()).toBe(t('book.pageLabel', { page: '4' }));
     await searched(stage, 'gate');
-    expect([pagesListed(stage), stage.count()]).toEqual([[t('book.pageLabel', { page: '4' })], t('book.find.count', { at: 1, total: 1 })]);
+    expect([stage.host.querySelector('.asi-book-find__results'), stage.count()]).toEqual([null, t('book.find.count', { at: 1, total: 1 })]);
+    stage.press('Enter');
+    expect([stage.host.querySelector('.asi-book-find__results'), stage.marks.at(-1)?.hit?.page]).toEqual([null, 3]);
   });
 
-  it('searches the whole book on a press of its name, and on Ctrl+F, as before', async () => {
+  it('steps only text matches on the held pages, without duplicating headings or offering page jumps', async () => {
+    const book = findBook([['# Gate', 'The gate is shut.'], ['Another gate.']]);
+    const stage = open({ page: 0, layout: 'single' }, book);
+    stage.pressLetter('f');
+    await searched(stage, 'gate');
+    expect([stage.host.querySelector('.asi-book-find__results'), stage.count()]).toEqual([null, t('book.find.count', { at: 1, total: 2 })]);
+    stage.press('Enter');
+    const first = stage.marks.at(-1)?.hit;
+    stage.press('Enter');
+    const second = stage.marks.at(-1)?.hit;
+    expect([first?.line, second?.line]).toEqual([0, 1]);
+    stage.type('1');
+    await stage.wait();
+    expect([stage.host.querySelector('.asi-book-find__results'), stage.count()]).toEqual([null, null]);
+  });
+
+  it('searches the whole book and opens the list on a press of its name, and on Ctrl+F', async () => {
     const stage = open({ page: 3 });
     stage.pressLetter('f');
     await searched(stage, 'gate');
+    stage.press('Enter');
+    expect(stage.host.querySelector('.asi-book-find__results')).toBeNull();
     act(() => stage.host.querySelector<HTMLElement>('.asi-book-find__held')?.click());
     await stage.wait();
-    expect([stage.held(), pagesListed(stage).length, document.activeElement === stage.field()]).toEqual([null, 3, true]);
+    expect([stage.held(), stage.host.querySelector('.asi-book-find__results') !== null, pagesListed(stage).length, document.activeElement === stage.field()]).toEqual([null, true, 3, true]);
 
     stage.pressLetter('f');
     await stage.wait();
-    expect(pagesListed(stage).length).toBe(2);
+    expect([stage.host.querySelector('.asi-book-find__results'), stage.count()]).toEqual([null, t('book.find.count', { at: 1, total: 2 })]);
     expect(stage.pressFind()).toBe(false);
     await stage.wait();
-    expect([stage.held(), pagesListed(stage).length]).toEqual([null, 3]);
+    expect([stage.held(), stage.host.querySelector('.asi-book-find__results') !== null, pagesListed(stage).length]).toEqual([null, true, 3]);
   });
 
-  it('forgets the pages once closed: the search button opens the whole book', async () => {
+  it('forgets the pages once closed: the search button opens the whole book with its list', async () => {
     const stage = open({ page: 3 });
     stage.pressLetter('f');
     await searched(stage, 'gate');
@@ -90,7 +136,7 @@ describe('F: the search held to the pages in view', () => {
     expect([event.defaultPrevented, stage.held()]).toEqual([false, null]);
   });
 
-  it('looks in no other book while held, and the all-books switch lets go of the pages', async () => {
+  it('looks in no other book and shows no list while held, and the all-books switch opens the list for all books', async () => {
     shelves = await shelfStage([
       { title: 'This Book', pages: GATE, indexed: true },
       { title: 'Amber Roads', pages: [['A gate in the hills.']], indexed: true },
@@ -101,8 +147,9 @@ describe('F: the search held to the pages in view', () => {
     const stage = open({ page: 3 }, book);
     stage.pressLetter('f');
     await searched(stage, 'gate');
+    stage.press('Enter');
     const allBooks = (): HTMLElement | null => stage.host.querySelector<HTMLElement>(`[aria-label="${t('book.find.allBooks')}"], [aria-label="${t('book.find.thisBook')}"]`);
-    expect([stage.rows().some((row) => row[0] === 'book'), allBooks()?.getAttribute('aria-pressed')]).toEqual([false, 'false']);
+    expect([stage.host.querySelector('.asi-book-find__results'), allBooks()?.getAttribute('aria-pressed')]).toEqual([null, 'false']);
 
     act(() => allBooks()?.click());
     const { shelf } = shelves;
