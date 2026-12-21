@@ -1,8 +1,8 @@
 import type { Document, PDFPage, Page } from 'mupdf';
 import type { Rect } from '../geometry/rect';
-import { coverageOf, looksLikePdf, outlineOf, samplePages, visibleLetters } from './docInfo';
-import type { OpenOutcome, OpenRequest, PdfSource } from './PdfSource';
-import { originKey, walkGlyphs, type DrawnGlyph } from './mupdfGlyphWalk';
+import { coverageOf, looksLikePdf, outlineOf, samplePages } from './docInfo';
+import { MIN_PAGE_LETTERS, type OpenOutcome, type OpenRequest, type PdfSource } from './PdfSource';
+import { markInvisible, unmappedGlyphs, walkGlyphs } from './mupdfGlyphWalk';
 import { resourceImages, withXrefs } from './mupdfImageRefs';
 import type { Mupdf } from './mupdfLoader';
 import { renderPageGray, renderRegion, renderRegions, type RegionRender } from './mupdfRender';
@@ -13,14 +13,14 @@ import { MupdfLayers } from './mupdfLayers';
 import { readPageLabels } from './mupdfPageLabels';
 import { pageImageDraws } from './mupdfPictures';
 import { renderPictureShown } from './mupdfPictureShown';
-import { isScannedPage } from './mupdfScanCheck';
+import { samplePageCoverage } from './mupdfScanCheck';
 import { outlineWithTops, readerPage } from './mupdfReader';
 import { readIndexPage } from './mupdfSearchIndex';
 import type { RawIndexPage } from '../read/headingDetect';
 import { fastPdfPageSizes, pageSizeFromPage } from './mupdfPageSizes';
 import { memoryByteSource, PdfSourceGoneError, type PdfByteSource } from './pdfByteSource';
 import type { ReaderPage } from '../read/readerTypes';
-import type { ImageDraw, PageContent, PdfDocInfo, PdfLayer, RawSpan, RenderedImage, UnmappedGlyph } from './pdfTypes';
+import type { ImageDraw, PageContent, PdfDocInfo, PdfLayer, RenderedImage } from './pdfTypes';
 
 /**
  * `PdfSource` on MuPDF. Every page, text page, device and wrapper is destroyed in `finally`.
@@ -35,6 +35,12 @@ const UNKNOWN = '\uFFFD';
 
 /** MuPDF's wasm stream passes positions as signed 32-bit integers. */
 export const MAX_FILE_BYTES = 2 ** 31 - 1;
+/**
+ * Share of MuPDF's default 256 MiB resource store kept after a raster render (~38 MiB): holds hot
+ * fonts, page backdrops and the current page's decoded images while keeping WASM linear memory from
+ * ballooning across long scroll sessions (258 MiB -> 121 MiB measured on a 126 MiB RPG PDF).
+ */
+const RENDER_STORE_PERCENT = 15;
 
 function byteStream(mupdf: Mupdf, source: PdfByteSource): InstanceType<Mupdf['Stream']> {
   return new mupdf.Stream({
@@ -116,8 +122,15 @@ class MupdfSource implements PdfSource {
       const textCoverage = this.sampleText
         ? (() => {
             const sampled = samplePages(pageCount);
-            const letters = sampled.map((index) => (extractable ? visibleLetters(this.readPage(index)) : 0));
-            return { ...coverageOf(sampled, letters), scanned: extractable ? sampled.filter((index) => this.withOpenPage(index, (page) => isScannedPage(this.mupdf, page))) : [] };
+            if (!extractable) return { ...coverageOf(sampled, sampled.map(() => 0)), scanned: [] };
+            const letters: number[] = [];
+            const scanned: number[] = [];
+            for (const index of sampled) {
+              const sample = this.withOpenPage(index, (page) => samplePageCoverage(this.mupdf, page, MIN_PAGE_LETTERS));
+              letters.push(sample.letters);
+              if (sample.scanned) scanned.push(index);
+            }
+            return { ...coverageOf(sampled, letters), scanned };
           })()
         : { sampled: [], withText: [], kind: 'all' as const };
       const encryption = this.doc.getMetaData('encryption') ?? 'None';
@@ -168,19 +181,19 @@ class MupdfSource implements PdfSource {
   }
 
   renderPage(index: number, scale: number): RenderedImage {
-    return this.withPage(index, (page) => renderRegion(this.mupdf, page, toRect(page.getBounds()), scale));
+    return this.renderAndTrim(index, (page) => renderRegion(this.mupdf, page, toRect(page.getBounds()), scale));
   }
 
   renderRegion(index: number, rect: Rect, scale: number, draws?: readonly number[]): RenderedImage {
-    return this.withPage(index, (page) => (draws && renderPictureShown(this.mupdf, page, rect, scale, draws)) || renderRegion(this.mupdf, page, rect, scale));
+    return this.renderAndTrim(index, (page) => (draws && renderPictureShown(this.mupdf, page, rect, scale, draws)) || renderRegion(this.mupdf, page, rect, scale));
   }
 
   renderRegions(index: number, regions: readonly RegionRender[]): RenderedImage[] {
-    return this.withPage(index, (page) => renderRegions(this.mupdf, page, regions));
+    return this.renderAndTrim(index, (page) => renderRegions(this.mupdf, page, regions));
   }
 
   renderPageGray(index: number, width: number): GrayImage {
-    return this.withPage(index, (page) => renderPageGray(this.mupdf, page, width));
+    return this.renderAndTrim(index, (page) => renderPageGray(this.mupdf, page, width));
   }
 
   layerLines(index: number): LayerLine[] {
@@ -194,8 +207,8 @@ class MupdfSource implements PdfSource {
     });
   }
 
-  readerPage(index: number): ReaderPage {
-    return this.withPage(index, (page) => readerPage(this.doc, page, page instanceof this.mupdf.PDFPage ? page.getTransform() : null));
+  readerPage(index: number, extractText = true): ReaderPage {
+    return this.withPage(index, (page) => readerPage(this.doc, page, page instanceof this.mupdf.PDFPage ? page.getTransform() : null, extractText));
   }
 
   pageLabels(): string[] | null {
@@ -208,6 +221,23 @@ class MupdfSource implements PdfSource {
 
   indexPage(index: number): RawIndexPage {
     return this.withPage(index, (page) => readIndexPage(page));
+  }
+
+  indexPages(pages: readonly number[], budgetMs: number): readonly { readonly page: number; readonly data: RawIndexPage }[] {
+    return this.withSource(() => {
+      const started = performance.now();
+      const out: { page: number; data: RawIndexPage }[] = [];
+      for (const page of pages) {
+        try {
+          out.push({ page, data: this.withOpenPage(page, (loaded) => readIndexPage(loaded)) });
+        } catch (error: unknown) {
+          if (error instanceof PdfSourceGoneError) throw error;
+          out.push({ page, data: { height: 0, lines: [] } });
+        }
+        if (budgetMs > 0 && performance.now() - started >= budgetMs) break;
+      }
+      return out;
+    });
   }
 
   layers(): PdfLayer[] {
@@ -257,41 +287,12 @@ class MupdfSource implements PdfSource {
   private withPage<T>(index: number, read: (page: Page | PDFPage) => T): T {
     return this.withSource(() => this.withOpenPage(index, read));
   }
-}
 
-function markInvisible(text: TextWalkResult, invisible: ReadonlySet<string>): RawSpan[] {
-  if (invisible.size === 0) return [...text.spans];
-  return text.spans.map((span) => {
-    let hidden = 0;
-    for (let i = 0; i < span.text.length; i++) {
-      const at = (span.charStart + i) * 2;
-      if (invisible.has(originKey(text.origins[at] ?? 0, text.origins[at + 1] ?? 0))) hidden++;
-    }
-    return hidden * 2 > span.text.length ? { ...span, invisible: true } : span;
-  });
-}
-
-function unmappedGlyphs(text: TextWalkResult, drawn: readonly DrawnGlyph[]): UnmappedGlyph[] {
-  const byOrigin = new Map<string, DrawnGlyph>();
-  for (const glyph of drawn) byOrigin.set(originKey(glyph.x, glyph.y), glyph);
-  const result: UnmappedGlyph[] = [];
-  text.spans.forEach((span, spanIndex) => {
-    for (let i = 0; i < span.text.length; i++) {
-      if (span.text[i] !== UNKNOWN) continue;
-      const at = (span.charStart + i) * 2;
-      const glyph = nearGlyph(byOrigin, text.origins[at] ?? 0, text.origins[at + 1] ?? 0);
-      if (glyph) result.push({ span: spanIndex, index: i, gid: glyph.gid });
-    }
-  });
-  return result;
-}
-
-function nearGlyph(byOrigin: ReadonlyMap<string, DrawnGlyph>, x: number, y: number): DrawnGlyph | undefined {
-  for (const dx of [0, -0.1, 0.1]) {
-    for (const dy of [0, -0.1, 0.1]) {
-      const glyph = byOrigin.get(originKey(x + dx, y + dy));
-      if (glyph) return glyph;
+  private renderAndTrim<T>(index: number, render: (page: Page | PDFPage) => T): T {
+    try {
+      return this.withPage(index, render);
+    } finally {
+      this.mupdf.shrinkStore?.(RENDER_STORE_PERCENT);
     }
   }
-  return undefined;
 }

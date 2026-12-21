@@ -92,15 +92,16 @@ export interface RendererSource {
 export async function openRenderers(count: number, source: RendererSource): Promise<PdfWorkerClient[]> {
   const input = count > 0 ? await source.file() : null;
   if (!input) return [];
-  // A path or Blob is shared across helpers without copying; raw bytes are wrapped once in a Blob.
-  const file: PdfFileInput = input instanceof ArrayBuffer ? new Blob([input], { type: 'application/pdf' }) : input;
+  // A path or Blob is shared across helpers without copying; raw bytes transfer directly for one helper or wrap once in a Blob for several.
+  const file: PdfFileInput = input instanceof ArrayBuffer && count > 1 ? new Blob([input], { type: 'application/pdf' }) : input;
   const known = source.known();
   const overrides = source.layers?.();
   const hasLayers = overrides && Object.keys(overrides).length > 0;
   const opened = await Promise.all(Array.from({ length: count }, async (): Promise<PdfWorkerClient | null> => {
     const client = source.workers.create();
     try {
-      if ((await client.call({ method: 'open', file, known, ...(hasLayers ? { layers: overrides } : {}) })).kind === 'opened') return client;
+      const transfer: Transferable[] = file instanceof ArrayBuffer ? [file] : [];
+      if ((await client.call({ method: 'open', file, known, ...(hasLayers ? { layers: overrides } : {}) }, { transfer })).kind === 'opened') return client;
     } catch {
       // falls through: the reading goes on with the workers that did open
     }

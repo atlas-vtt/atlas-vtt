@@ -47,6 +47,30 @@ export class TaskQueue<T> {
     return taken;
   }
 
+  /** Moves queued tasks matching `match` from any lower-priority lane into `toLane`; returns whether any moved. */
+  promote(match: (task: T) => boolean, toLane: Lane, onMove?: (task: T) => void): boolean {
+    const targetRank = LANES.indexOf(toLane);
+    const dest = this.lanes.get(toLane);
+    if (targetRank < 0 || !dest) return false;
+    let moved = false;
+    for (let rank = targetRank + 1; rank < LANES.length; rank++) {
+      const tasks = this.lanes.get(LANES[rank]!);
+      if (!tasks) continue;
+      for (let i = 0; i < tasks.length;) {
+        const candidate = tasks[i];
+        if (candidate !== undefined && match(candidate)) {
+          tasks.splice(i, 1);
+          onMove?.(candidate);
+          dest.push(candidate);
+          moved = true;
+        } else {
+          i++;
+        }
+      }
+    }
+    return moved;
+  }
+
   /** Takes a task out before it runs; `false` when it is not waiting. */
   remove(task: T): boolean {
     for (const tasks of this.lanes.values()) {

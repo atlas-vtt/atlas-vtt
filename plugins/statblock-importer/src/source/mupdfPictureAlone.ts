@@ -31,63 +31,108 @@ export function renderPictureAlone(mupdf: Mupdf, page: Page | PDFPage, rect: Rec
     const marking = (): boolean => tiles === 0 && masks > 0;
     const filter: Device = new mupdf.Device({
       fillPath: (path, evenOdd, ctm, space, color, alpha) => {
-        if (marking()) draw.fillPath(path, evenOdd, ctm, space, asColor(color), alpha);
-        path.destroy();
+        try {
+          if (marking()) draw.fillPath(path, evenOdd, ctm, space, asColor(color), alpha);
+        } finally {
+          path.destroy();
+          space.destroy();
+        }
       },
       strokePath: (path, stroke, ctm, space, color, alpha) => {
-        if (marking()) draw.strokePath(path, stroke, ctm, space, asColor(color), alpha);
-        path.destroy();
-        stroke.destroy();
+        try {
+          if (marking()) draw.strokePath(path, stroke, ctm, space, asColor(color), alpha);
+        } finally {
+          path.destroy();
+          stroke.destroy();
+          space.destroy();
+        }
       },
       fillText: (text, ctm, space, color, alpha) => {
-        if (marking()) draw.fillText(text, ctm, space, asColor(color), alpha);
-        text.destroy();
+        try {
+          if (marking()) draw.fillText(text, ctm, space, asColor(color), alpha);
+        } finally {
+          text.destroy();
+          space.destroy();
+        }
       },
       strokeText: (text, stroke, ctm, space, color, alpha) => {
-        if (marking()) draw.strokeText(text, stroke, ctm, space, asColor(color), alpha);
-        text.destroy();
-        stroke.destroy();
+        try {
+          if (marking()) draw.strokeText(text, stroke, ctm, space, asColor(color), alpha);
+        } finally {
+          text.destroy();
+          stroke.destroy();
+          space.destroy();
+        }
       },
       fillShade: (shade, ctm, alpha) => {
         const borrowed = borrowedShade(shade);
         if (marking()) draw.fillShade(borrowed, ctm, alpha);
       },
       fillImage: (image, ctm, alpha) => {
-        if (shaping() && (masks > 0 || own.has(order))) draw.fillImage(image, ctm, alpha);
-        order++;
+        try {
+          if (shaping() && (masks > 0 || own.has(order))) draw.fillImage(image, ctm, alpha);
+          order++;
+        } finally {
+          image.destroy();
+        }
       },
       fillImageMask: (image, ctm, space, color, alpha) => {
-        if (shaping() && (masks > 0 || own.has(order))) draw.fillImageMask(image, ctm, space, asColor(color), alpha);
-        order++;
+        try {
+          if (shaping() && (masks > 0 || own.has(order))) draw.fillImageMask(image, ctm, space, asColor(color), alpha);
+          order++;
+        } finally {
+          image.destroy();
+          space.destroy();
+        }
       },
       clipPath: (path, evenOdd, ctm) => {
-        if (shaping()) draw.clipPath(path, evenOdd, ctm);
-        path.destroy();
+        try {
+          if (shaping()) draw.clipPath(path, evenOdd, ctm);
+        } finally {
+          path.destroy();
+        }
       },
       clipStrokePath: (path, stroke, ctm) => {
-        if (shaping()) draw.clipStrokePath(path, stroke, ctm);
-        path.destroy();
-        stroke.destroy();
+        try {
+          if (shaping()) draw.clipStrokePath(path, stroke, ctm);
+        } finally {
+          path.destroy();
+          stroke.destroy();
+        }
       },
       clipText: (text, ctm) => {
-        if (shaping()) draw.clipText(text, ctm);
-        text.destroy();
+        try {
+          if (shaping()) draw.clipText(text, ctm);
+        } finally {
+          text.destroy();
+        }
       },
       clipStrokeText: (text, stroke, ctm) => {
-        if (shaping()) draw.clipStrokeText(text, stroke, ctm);
-        text.destroy();
-        stroke.destroy();
+        try {
+          if (shaping()) draw.clipStrokeText(text, stroke, ctm);
+        } finally {
+          text.destroy();
+          stroke.destroy();
+        }
       },
       clipImageMask: (image, ctm) => {
-        if (shaping()) draw.clipImageMask(image, ctm);
+        try {
+          if (shaping()) draw.clipImageMask(image, ctm);
+        } finally {
+          image.destroy();
+        }
       },
       popClip: () => {
         if (shaping()) draw.popClip();
       },
       beginMask: (area, luminosity, space, color) => {
-        if (!shaping()) return;
-        masks++;
-        draw.beginMask(area, luminosity, space, asColor(color));
+        try {
+          if (!shaping()) return;
+          masks++;
+          draw.beginMask(area, luminosity, space, asColor(color));
+        } finally {
+          space.destroy();
+        }
       },
       endMask: () => {
         if (!shaping()) return;
@@ -95,7 +140,11 @@ export function renderPictureAlone(mupdf: Mupdf, page: Page | PDFPage, rect: Rec
         draw.endMask();
       },
       beginGroup: (area, space, isolated, knockout, blend, alpha) => {
-        if (shaping()) draw.beginGroup(area, space, isolated, knockout, blend, alpha);
+        try {
+          if (shaping()) draw.beginGroup(area, space, isolated, knockout, blend, alpha);
+        } finally {
+          space.destroy();
+        }
       },
       endGroup: () => {
         if (shaping()) draw.endGroup();

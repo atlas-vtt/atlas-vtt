@@ -146,13 +146,12 @@ class WorkerPdfDocument implements PdfDocument {
       const targetLane: Lane = region !== null || this.visiblePages.size === 0 || this.visiblePages.has(at) ? 'render' : 'preload';
       return this.ask((client) => client.call({ method: 'render', page: at, rect: region, scale: step }, { lane: targetLane, signal: stop }));
     });
-    const promise = this.bitmaps.get(page, rect, scale, signal);
+    const promote = lane === 'render' && rect === null ? (step: number): void => this.promotePage(page, step) : undefined;
+    const promise = this.bitmaps.get(page, rect, scale, signal, promote);
     if (page === 0 && rect === null && lane === 'render') {
       const tracked = { scale, pending: promise as Promise<PageBitmap> | null };
       this.page0 = tracked;
-      const settled = (): void => {
-        if (this.page0 === tracked) tracked.pending = null;
-      };
+      const settled = (): void => { if (this.page0 === tracked) tracked.pending = null; };
       // Not `finally`: it hands a render stopped by its view on to a promise nobody awaits, an unhandled rejection.
       promise.then(settled, settled);
     }
@@ -272,25 +271,19 @@ class WorkerPdfDocument implements PdfDocument {
     }
   }
 
-  rest(): void {
-    this.page0 = null;
-    this.bitmaps?.clear();
-    this.thumbs.release();
-    this.held.release();
-  }
-
-  close(): void {
-    this.page0 = null;
-    this.bitmaps?.clear();
-    this.thumbs.close();
-    this.held.close();
-  }
+  rest(): void { this.page0 = null; this.bitmaps?.clear(); this.thumbs.release(); this.held.release(); }
+  close(): void { this.page0 = null; this.bitmaps?.clear(); this.thumbs.close(); this.held.close(); }
 
   private readonly draw = (page: number, rect: Rect | null, scale: number, lane: Lane = 'render', signal?: AbortSignal): Promise<PageBitmap> => this.ask((client) => client.call({ method: 'render', page, rect, scale }, { lane, ...(signal && { signal }) }));
   readonly pageThumbnail = (page: number, scale: number, signal: AbortSignal): Promise<PageBitmap> => this.thumbs.render(page, scale, signal);
   readonly retainThumbnails = (): (() => void) => this.thumbs.retain();
   readonly thumbnailConcurrency = (): number => this.thumbs.concurrency();
   private readonly drawBackground = (page: number, rect: Rect | null, scale: number): Promise<PageBitmap> => this.draw(page, rect, scale, 'analysis');
+
+  private promotePage(page: number, step: number): void {
+    const client = this.held.current() as { promote?: PdfWorkerClient['promote'] } | null;
+    client?.promote?.((req) => req.method === 'render' && req.page === page && req.rect === null && req.scale === step, 'render');
+  }
 
   /** What the PDF was found to be, while its file has not changed since. */
   private known(): PdfDocInfo | null { return this.source.unchanged() ? this.info : null; }

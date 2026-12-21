@@ -46,8 +46,21 @@ function usualSize(line: SizedLine): number {
 }
 
 function around(boxes: readonly number[]): Box {
-  const side = (at: number): number[] => boxes.filter((_, index) => index % 4 === at);
-  return [Math.min(...side(0)), Math.min(...side(1)), Math.max(...side(2)), Math.max(...side(3))];
+  let x0 = Number.POSITIVE_INFINITY;
+  let y0 = Number.POSITIVE_INFINITY;
+  let x1 = Number.NEGATIVE_INFINITY;
+  let y1 = Number.NEGATIVE_INFINITY;
+  for (let i = 0; i < boxes.length; i += 4) {
+    const bx0 = boxes[i]!;
+    const by0 = boxes[i + 1]!;
+    const bx1 = boxes[i + 2]!;
+    const by1 = boxes[i + 3]!;
+    if (bx0 < x0) x0 = bx0;
+    if (by0 < y0) y0 = by0;
+    if (bx1 > x1) x1 = bx1;
+    if (by1 > y1) y1 = by1;
+  }
+  return [x0, y0, x1, y1];
 }
 
 /** The runs of characters too large for their line, as `[from, to)` among the line's characters. */

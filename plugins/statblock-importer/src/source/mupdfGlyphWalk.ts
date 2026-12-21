@@ -1,5 +1,7 @@
 import type { ColorSpace, Font, Matrix, PDFPage, Page, StrokeState, Text } from 'mupdf';
 import type { Mupdf } from './mupdfLoader';
+import type { TextWalkResult } from './mupdfText';
+import type { RawSpan, UnmappedGlyph } from './pdfTypes';
 
 /**
  * Runs a page through a MuPDF device to see what structured text does not say: which glyphs are
@@ -77,4 +79,43 @@ export function walkGlyphs(mupdf: Mupdf, page: Page | PDFPage, options: GlyphWal
     device.destroy();
   }
   return { invisible, drawn };
+}
+
+const UNKNOWN = '\uFFFD';
+
+export function markInvisible(text: TextWalkResult, invisible: ReadonlySet<string>): RawSpan[] {
+  if (invisible.size === 0) return [...text.spans];
+  return text.spans.map((span) => {
+    let hidden = 0;
+    for (let i = 0; i < span.text.length; i++) {
+      const at = (span.charStart + i) * 2;
+      if (invisible.has(originKey(text.origins[at] ?? 0, text.origins[at + 1] ?? 0))) hidden++;
+    }
+    return hidden * 2 > span.text.length ? { ...span, invisible: true } : span;
+  });
+}
+
+export function unmappedGlyphs(text: TextWalkResult, drawn: readonly DrawnGlyph[]): UnmappedGlyph[] {
+  const byOrigin = new Map<string, DrawnGlyph>();
+  for (const glyph of drawn) byOrigin.set(originKey(glyph.x, glyph.y), glyph);
+  const result: UnmappedGlyph[] = [];
+  text.spans.forEach((span, spanIndex) => {
+    for (let i = 0; i < span.text.length; i++) {
+      if (span.text[i] !== UNKNOWN) continue;
+      const at = (span.charStart + i) * 2;
+      const glyph = nearGlyph(byOrigin, text.origins[at] ?? 0, text.origins[at + 1] ?? 0);
+      if (glyph) result.push({ span: spanIndex, index: i, gid: glyph.gid });
+    }
+  });
+  return result;
+}
+
+function nearGlyph(byOrigin: ReadonlyMap<string, DrawnGlyph>, x: number, y: number): DrawnGlyph | undefined {
+  for (const dx of [0, -0.1, 0.1]) {
+    for (const dy of [0, -0.1, 0.1]) {
+      const glyph = byOrigin.get(originKey(x + dx, y + dy));
+      if (glyph) return glyph;
+    }
+  }
+  return undefined;
 }

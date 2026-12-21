@@ -58,12 +58,10 @@ export function walkReaderLines(stext: StructuredText): ReaderLine[] {
       font.destroy();
       if (!open) return;
       open.text += char;
-      const xs = [quad[0], quad[2], quad[4], quad[6]];
-      const ys = [quad[1], quad[3], quad[5], quad[7]];
-      const x0 = Math.min(...xs);
-      let y0 = Math.min(...ys);
-      const x1 = Math.max(...xs);
-      let y1 = Math.max(...ys);
+      const x0 = Math.min(quad[0], quad[2], quad[4], quad[6]);
+      let y0 = Math.min(quad[1], quad[3], quad[5], quad[7]);
+      const x1 = Math.max(quad[0], quad[2], quad[4], quad[6]);
+      let y1 = Math.max(quad[1], quad[3], quad[5], quad[7]);
       if (open.horizontal && size > 0 && y1 - y0 > size * MAX_QUAD_TO_SIZE) {
         y0 = origin[1] - size * CLAMP_ASCENT;
         y1 = origin[1] + size * CLAMP_DESCENT;
@@ -112,13 +110,15 @@ function pageLinks(doc: Document, page: Page | PDFPage, pageCount: number): Read
 }
 
 /** `toPage`: the page's matrix from PDF user space, `null` for a page of no PDF. */
-export function readerPage(doc: Document, page: Page | PDFPage, toPage: Matrix | null): ReaderPage {
-  const stext = page.toStructuredText(LAYER_STEXT_OPTIONS);
-  let lines: ReaderLine[];
-  try {
-    lines = walkReaderLines(stext);
-  } finally {
-    stext.destroy();
+export function readerPage(doc: Document, page: Page | PDFPage, toPage: Matrix | null, extractText = true): ReaderPage {
+  let lines: ReaderLine[] = [];
+  if (extractText) {
+    const stext = page.toStructuredText(LAYER_STEXT_OPTIONS);
+    try {
+      lines = walkReaderLines(stext);
+    } finally {
+      stext.destroy();
+    }
   }
   return { lines, links: pageLinks(doc, page, doc.countPages()), toPage };
 }

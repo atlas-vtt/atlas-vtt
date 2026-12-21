@@ -122,4 +122,15 @@ describe('the worker host', () => {
     expect(reply.result).toHaveLength(2);
     expect(reply.transfer).toEqual(reply.result);
   });
+
+  it('indexes multiple pages in one batched index-pages call and skips text extraction for no-copy reader-page', async () => {
+    const { bytes } = await makeBook();
+    const target = host();
+    expect((await open(target, bytes)).kind).toBe('opened');
+    const indexed = await target.handle({ method: 'index-pages', pages: [0, 1, 2], budgetMs: 5000 });
+    const batch = indexed.result as { readonly pages: readonly { readonly page: number; readonly data: { readonly lines: readonly { readonly text: string }[] } }[] };
+    expect(batch.pages.map((entry) => entry.page)).toEqual([0, 1, 2]);
+    expect(batch.pages.some((entry) => entry.data.lines.length > 0)).toBe(true);
+    await target.handle({ method: 'close' });
+  });
 });

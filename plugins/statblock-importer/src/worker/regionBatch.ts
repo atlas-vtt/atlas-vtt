@@ -11,7 +11,7 @@ export interface BatchableTask {
 }
 
 export function isRegionRender(request: WorkerRequest): request is { readonly method: 'render'; readonly page: number; readonly rect: Rect; readonly scale: number } {
-  return request.method === 'render' && request.rect !== null;
+  return request.method === 'render' && request.rect !== null && request.draws === undefined;
 }
 
 export function isPictureRender(request: WorkerRequest): request is { readonly method: 'render-pictures'; readonly page: number; readonly pictures: readonly PictureSpec[] } {
@@ -55,6 +55,18 @@ export function buildRegionBatch<T extends BatchableTask>(
       for (const entry of group) settle(entry, error);
     },
   };
+}
+
+/** Closes any transferred `ImageBitmap` in a reply whose caller already aborted before the worker finished. */
+export function closeUnusedBitmaps(result: WorkerResults[WorkerMethod]): void {
+  if (!result || typeof result !== 'object') return;
+  if (Array.isArray(result)) {
+    for (const item of result) {
+      if (item && typeof item === 'object' && 'bitmap' in item) item.bitmap?.close();
+    }
+    return;
+  }
+  if ('bitmap' in result) result.bitmap?.close();
 }
 
 /** Builds a merged `render-pictures` payload so concurrent crops on one page share a single MuPDF display list. */
