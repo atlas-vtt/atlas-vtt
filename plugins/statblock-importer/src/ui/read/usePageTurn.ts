@@ -8,8 +8,9 @@ import type { PageBitmap } from '../../worker/protocol';
 import { reducedMotionIn } from '../common/usePrefersReducedMotion';
 import { openCover } from './coverTurn';
 import type { MarksOf } from './leafMarks';
-import { leafPlan, type SlotGeometry } from './leafPlan';
-import { LEAF_MS, leafBitmaps, turnLeaf, type Leaf } from './leafTurn';
+import { leafPages, leafPlan, type SlotGeometry } from './leafPlan';
+import { leafRoom } from './leafRoom';
+import { LEAF_MS, leafBitmaps, releaseLeafPool, turnLeaf, type Leaf } from './leafTurn';
 import { usePageTurns } from './PageTurnContext';
 
 export interface TurnScene {
@@ -61,12 +62,14 @@ export function usePageTurn(host: RefObject<HTMLDivElement | null>, scene: TurnS
 
   useLayoutEffect(() => {
     const now = latest.current;
-    leaf.current?.end();
-    paper.current?.();
     const turn = before.current ? pageTurnOf(before.current, now.scene.view) : null;
     before.current = now.scene.view;
     const element = host.current;
-    if (!turn || !element) return;
+    if (!turn || !element) {
+      leaf.current?.end();
+      paper.current?.();
+      return;
+    }
     const win = element.ownerDocument.defaultView;
     const at = win?.performance.now() ?? 0;
     const sinceLast = at - lastTurn.current;
@@ -74,6 +77,10 @@ export function usePageTurn(host: RefObject<HTMLDivElement | null>, scene: TurnS
     const { geometry } = now.scene;
     const plan = geometry && drawsLeaf(turn, { enabled: now.animate, reducedMotion: reducedMotionIn(element), sinceLast }) ? leafPlan(turn, geometry) : null;
     const bitmaps = plan && leafBitmaps(plan, now.scene.bitmapOf);
+    // Measure room before ending any previous leaf so toggling `data-turning` never triggers a write-then-read reflow.
+    const room = plan && bitmaps ? leafRoom(element, leafPages(plan)) : undefined;
+    leaf.current?.end();
+    paper.current?.();
     if (now.sounds && win && soundDue(lastSound.current, at)) {
       lastSound.current = at;
       // The sound's landing falls where the leaf lies down; a turn without a leaf is there at once.
@@ -84,6 +91,7 @@ export function usePageTurn(host: RefObject<HTMLDivElement | null>, scene: TurnS
       if (leaf.current === started) leaf.current = null;
     }, {
       marksOf: now.scene.marksOf,
+      ...(room && { room }),
       ...(now.scene.tone && { tone: now.scene.tone }),
       ...(now.scene.crop && { crop: now.scene.crop }),
       ...(now.scene.pageSizeOf && { pageSizeOf: now.scene.pageSizeOf }),
@@ -117,5 +125,6 @@ export function usePageTurn(host: RefObject<HTMLDivElement | null>, scene: TurnS
   useLayoutEffect(() => () => {
     leaf.current?.end();
     paper.current?.();
-  }, []);
+    releaseLeafPool(host.current);
+  }, [host]);
 }

@@ -1,4 +1,3 @@
-import { charRect } from '../../read/readerGeometry';
 import type { ReaderLine } from '../../read/readerTypes';
 
 /**
@@ -39,6 +38,13 @@ const MIN_LETTER_SPACING_EM = -0.22;
 const MAX_LETTER_SPACING_EM = 0.35;
 const SPACE = /\s/;
 
+function isSpace(text: string, index: number): boolean {
+  const code = text.charCodeAt(index);
+  if (code === 32 || code === 9 || code === 10 || code === 13) return true;
+  if (code < 128) return false;
+  return SPACE.test(text[index] ?? '');
+}
+
 function span(text: string, first: number, x0: number, y0: number, x1: number, y1: number, angle: number, measure: Measure): TextSpan {
   const width = x1 - x0;
   const height = y1 - y0;
@@ -62,16 +68,20 @@ interface WordBox {
 }
 
 function wordBox(line: ReaderLine, start: number, end: number): WordBox {
+  const { boxes } = line;
   let x0 = Number.POSITIVE_INFINITY;
   let y0 = Number.POSITIVE_INFINITY;
   let x1 = Number.NEGATIVE_INFINITY;
   let y1 = Number.NEGATIVE_INFINITY;
-  for (let at = start; at < end; at++) {
-    const rect = charRect(line, at);
-    if (rect[0] < x0) x0 = rect[0];
-    if (rect[1] < y0) y0 = rect[1];
-    if (rect[2] > x1) x1 = rect[2];
-    if (rect[3] > y1) y1 = rect[3];
+  for (let at = start * 4, stop = end * 4; at < stop; at += 4) {
+    const r0 = boxes[at] ?? 0;
+    const r1 = boxes[at + 1] ?? 0;
+    const r2 = boxes[at + 2] ?? 0;
+    const r3 = boxes[at + 3] ?? 0;
+    if (r0 < x0) x0 = r0;
+    if (r1 < y0) y0 = r1;
+    if (r2 > x1) x1 = r2;
+    if (r3 > y1) y1 = r3;
   }
   return { start, end, x0, y0, x1, y1 };
 }
@@ -81,17 +91,19 @@ function wordBox(line: ReaderLine, start: number, end: number): WordBox {
  * keeping DOM node count and per-span transforms minimal while preserving exact selection bounds.
  */
 export function layoutLine(line: ReaderLine, measure: Measure): TextSpan[] {
-  if (line.text.trim().length === 0) return [];
+  const { text } = line;
+  if (text.trim().length === 0) return [];
   const level = Math.abs(line.dir[1]) < 0.01 && line.dir[0] > 0;
   if (!level) {
     const [x0, y0, x1, y1] = line.box;
-    return [span(line.text, line.first, x0, y0, x1, y1, (Math.atan2(line.dir[1], line.dir[0]) * 180) / Math.PI, measure)];
+    return [span(text, line.first, x0, y0, x1, y1, (Math.atan2(line.dir[1], line.dir[0]) * 180) / Math.PI, measure)];
   }
   const words: WordBox[] = [];
-  for (let start = 0; start < line.text.length;) {
+  const len = text.length;
+  for (let start = 0; start < len;) {
     let end = start;
-    while (end < line.text.length && !SPACE.test(line.text[end] ?? '')) end++;
-    while (end < line.text.length && SPACE.test(line.text[end] ?? '')) end++;
+    while (end < len && !isSpace(text, end)) end++;
+    while (end < len && isSpace(text, end)) end++;
     words.push(wordBox(line, start, end));
     start = end;
   }

@@ -19,11 +19,21 @@ export function useWheelTurns(view: RefObject<HTMLElement | null>, turn: (step: 
     const element = view.current;
     if (!element) return undefined;
     const wheel = (event: WheelEvent): void => {
-      if (event.ctrlKey || event.metaKey) return;
-      const pixels = wheelPixels(event.deltaY, event.deltaMode, element.clientHeight);
+      if (event.ctrlKey || event.metaKey || event.deltaY === 0) return;
+      const page = event.deltaMode === 2 ? element.clientHeight : 0;
+      const pixels = wheelPixels(event.deltaY, event.deltaMode, page);
       if (pixels === 0) return;
-      const step = turns.take(pixels, event.timeStamp, (down) => atEnd(element, down));
-      if (atEnd(element, pixels > 0)) event.preventDefault();
+      const down = pixels > 0;
+      let end: boolean | null = null;
+      const isAtEnd = (dir: boolean): boolean => {
+        if (dir === down) {
+          end ??= atEnd(element, down);
+          return end;
+        }
+        return atEnd(element, dir);
+      };
+      const step = turns.take(pixels, event.timeStamp, isAtEnd);
+      if (isAtEnd(down)) event.preventDefault();
       if (step !== 0) turn(step);
     };
     element.addEventListener('wheel', wheel, { capture: true, passive: false });

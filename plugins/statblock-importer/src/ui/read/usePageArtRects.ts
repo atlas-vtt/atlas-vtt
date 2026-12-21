@@ -23,6 +23,15 @@ function storeFor(document: object, key: string, rects: readonly Rect[]): void {
   entries.set(key, rects);
 }
 
+/** Whether `page` already has cached art boxes for the document's current render revision. */
+export function hasCachedPageArtRects(
+  document: Pick<PdfDocument, 'renderRevision'>,
+  page: number,
+): boolean {
+  const revision = document.renderRevision?.() ?? 0;
+  return cachedFor(document, `${revision}:${page}`) !== undefined;
+}
+
 /** Synchronously reads cached art boxes for `page` at the document's current render revision (empty if not yet loaded). */
 export function cachedPageArtRects(
   document: Pick<PdfDocument, 'renderRevision'>,
@@ -68,6 +77,7 @@ export function usePageArtRects(
   document: Pick<PdfDocument, 'imageDraws' | 'pageSize' | 'renderRevision' | 'subscribeRenders'>,
   page: number,
   enabled: boolean,
+  delayMs = 0,
 ): readonly Rect[] {
   const revision = useRenderRevision(document);
   const key = `${revision}:${page}`;
@@ -77,17 +87,23 @@ export function usePageArtRects(
   useEffect(() => {
     if (!enabled || cached !== undefined || !document.imageDraws) return undefined;
     let live = true;
-    document.imageDraws(page).then(
-      (draws) => artRegions(draws, document.pageSize(page)),
-      () => NO_RECTS,
-    ).then((rects) => {
-      storeFor(document, key, rects);
-      if (live) setLoaded({ key, rects });
-    }, () => undefined);
+    let timer: number | null = null;
+    const load = (): void => {
+      document.imageDraws?.(page).then(
+        (draws) => artRegions(draws, document.pageSize(page)),
+        () => NO_RECTS,
+      ).then((rects) => {
+        storeFor(document, key, rects);
+        if (live) setLoaded({ key, rects });
+      }, () => undefined);
+    };
+    if (delayMs > 0) timer = window.setTimeout(load, delayMs);
+    else load();
     return () => {
       live = false;
+      if (timer !== null) window.clearTimeout(timer);
     };
-  }, [document, page, enabled, key, cached]);
+  }, [document, page, enabled, key, cached, delayMs]);
 
   if (!enabled) return NO_RECTS;
   return cached ?? (loaded?.key === key ? loaded.rects : NO_RECTS);

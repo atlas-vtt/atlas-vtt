@@ -12,16 +12,25 @@ let context: CanvasRenderingContext2D | null | undefined;
 /** Cached line runs per `ReaderPage`, so remounting the layer when the pointer returns skips re-measuring. */
 const pageLayouts = new WeakMap<ReaderPage, readonly (readonly TextSpan[])[]>();
 
+function measureContext(): CanvasRenderingContext2D | null {
+  if (context !== undefined) return context;
+  const ctx = createEl('canvas').getContext('2d');
+  if (ctx) {
+    ctx.font = `400 100px ${LAYER_FONT}`;
+    if ('fontKerning' in ctx) ctx.fontKerning = 'none';
+    if ('textRendering' in ctx) ctx.textRendering = 'geometricPrecision';
+  }
+  context = ctx;
+  return ctx;
+}
+
 /** A text's width in the layer's font at 100 pixels, measured once per text under the exact text properties `.asi-reader-text` sets. */
 const measure: Measure = (text) => {
   const known = widths.get(text);
   if (known !== undefined) return known;
-  context ??= createEl('canvas').getContext('2d');
-  if (!context) return 0;
-  context.font = `400 100px ${LAYER_FONT}`;
-  if ('fontKerning' in context) context.fontKerning = 'none';
-  if ('textRendering' in context) context.textRendering = 'geometricPrecision';
-  const width = context.measureText(text).width;
+  const ctx = measureContext();
+  if (!ctx) return 0;
+  const width = ctx.measureText(text).width;
   if (widths.size >= KEPT_WIDTHS) widths.clear();
   widths.set(text, width);
   return width;

@@ -2,9 +2,9 @@ import type { Rect } from '../../geometry/rect';
 import { NO_CROP, type CropInsets } from '../../read/pageCrop';
 import type { PageTone } from '../../read/readerTypes';
 import type { PageBitmap } from '../../worker/protocol';
-import { leafView } from './leafDepth';
+import { leafView, type Room } from './leafDepth';
 import { marksColours, type MarksOf } from './leafMarks';
-import { leafPart, paintLeafPage, paintStripFace, placeLeafBox, prepareFaceImage, type FaceImage, type LeafMarks } from './leafPaint';
+import { borrowLeafCanvases, leafPart, paintLeafPage, paintStripFace, placeLeafBox, prepareFaceImage, releaseLeafPool, type FaceImage, type LeafMarks } from './leafPaint';
 import type { HighlightColours } from './paintHighlights';
 import { castFrames, fadeFrames, foldFrames, shadeFrames, spineFrames, stripFrames, type Frames } from './leafFrames';
 import { leafRoom } from './leafRoom';
@@ -50,7 +50,11 @@ export interface LeafOptions {
   readonly startTime?: number;
   /** The highlights of a page the leaf shows, painted into its pictures of the page: read as the turn begins. */
   readonly marksOf?: MarksOf;
+  /** Pre-measured room around the leaf's pages so an interrupted turn measures before mutating DOM. */
+  readonly room?: Room;
 }
+
+export { releaseLeafPool };
 
 /** How far either side of the spine the leaf standing over it shades the pages, as a share of a page's width. */
 const SPINE_SHARE = 0.1;
@@ -110,9 +114,10 @@ export function turnLeaf(host: HTMLElement, plan: LeafPlan, bitmaps: ReadonlyMap
     return of && { of, colours: () => (colours ??= marksColours(host)) };
   };
   // The one read of layout a turn makes: how much room its leaf has to rise in.
-  const view = leafView(leafRoom(host, leafPages(plan)), plan);
+  const view = leafView(options.room ?? leafRoom(host, leafPages(plan)), plan);
   // Built detached so drawing every strip's canvas never forces a synchronous style or layout pass on the live tree.
   const stage = host.cloneNode(false) as HTMLElement;
+  const canvases = borrowLeafCanvases(host);
   const pending: [HTMLElement, Frames][] = [];
   const timing: KeyframeAnimationOptions = { duration: options.ms ?? LEAF_MS, easing: options.easing ?? LEAF_EASING, fill: 'both' };
   const queue = (element: HTMLElement, frames: Frames): number => pending.push([element, frames]) - 1;
@@ -122,7 +127,7 @@ export function turnLeaf(host: HTMLElement, plan: LeafPlan, bitmaps: ReadonlyMap
     // Its side of the spine, where it takes its gutter and casts no shadow (`_spine.scss`).
     if (plan.hides) under.dataset.side = plan.hides;
     placeLeafBox(under, plan.under.box);
-    paintLeafPage(under, pageImageOf(plan.under.page), paper, marksOn(plan.under.page), pageTone);
+    paintLeafPage(under, pageImageOf(plan.under.page), paper, marksOn(plan.under.page), pageTone, canvases);
   }
   for (const [face, box] of [[0, plan.shadowAt0], [180, plan.shadowAt180]] as const) {
     if (!box) continue;
@@ -161,7 +166,7 @@ export function turnLeaf(host: HTMLElement, plan: LeafPlan, bitmaps: ReadonlyMap
     element.style.height = `${plan.height}px`;
     const x0 = plan.side === 1 ? strip * width : -(strip + 1) * width;
     for (const [at, face] of faces) {
-      const carried = paintStripFace(element, face, at, x0, x0 + width, faceImageOf(face, at), paper, faceMarks[at], pageTone);
+      const carried = paintStripFace(element, face, at, x0, x0 + width, faceImageOf(face, at), paper, faceMarks[at], pageTone, canvases);
       if (!carried) continue;
       if (strip === 0) {
         carried.dataset.hinge = (at === 0) === (plan.side === 1) ? 'left' : 'right';
@@ -199,6 +204,7 @@ export function turnLeaf(host: HTMLElement, plan: LeafPlan, bitmaps: ReadonlyMap
     ended = true;
     for (const animation of animations) animation.cancel();
     for (const node of parts) node.remove();
+    canvases.release();
     delete host.dataset.hides;
     delete host.dataset.settling;
     delete host.dataset.turning;

@@ -27,6 +27,7 @@ interface ViewMetrics {
 
 interface HostWithCache extends GlideHost {
   readonly rect: () => ViewMetrics;
+  readonly prime: () => ViewMetrics;
   readonly invalidate: () => void;
   readonly syncScroll: () => void;
 }
@@ -42,10 +43,10 @@ function glideHost(
   const win = (): Window | null => view.current?.ownerDocument.defaultView ?? null;
   let gliding = false;
   let cached: ViewMetrics | null = null;
-  const readRect = (): ViewMetrics => {
+  const readRect = (cache = false): ViewMetrics => {
     const element = view.current;
     if (!element) return { left: 0, top: 0, width: 0, height: 0, scrollLeft: 0, scrollTop: 0 };
-    if (gliding && cached) return cached;
+    if (cached && (gliding || cache)) return cached;
     const bounds = element.getBoundingClientRect();
     const metrics: ViewMetrics = {
       left: bounds.left,
@@ -55,11 +56,12 @@ function glideHost(
       scrollLeft: element.scrollLeft,
       scrollTop: element.scrollTop,
     };
-    if (gliding) cached = metrics;
+    if (gliding || cache) cached = metrics;
     return metrics;
   };
   return {
-    rect: readRect,
+    rect: () => readRect(false),
+    prime: () => readRect(true),
     invalidate: (): void => {
       cached = null;
     },
@@ -70,8 +72,9 @@ function glideHost(
         cached.scrollTop = element.scrollTop;
       }
     },
+    zoom: () => laid.current.zoom,
     frame: (): SpreadFrame => {
-      const metrics = readRect();
+      const metrics = readRect(cached !== null);
       const { base, zoom } = laid.current;
       const size = { x: metrics.width, y: metrics.height };
       return {
@@ -86,9 +89,9 @@ function glideHost(
       if (!element) return;
       element.style.transform = transform ? `translate(${transform.x}px, ${transform.y}px) scale(${transform.scale})` : '';
       const nextGliding = transform !== null;
+      if (!nextGliding) cached = null;
       if (nextGliding !== gliding) {
         gliding = nextGliding;
-        if (!gliding) cached = null;
         element.style.willChange = gliding ? 'transform' : '';
         // The view clips the pages while they glide, even from or to the size that fits (`_book-float.scss`).
         view.current?.toggleAttribute('data-gliding', gliding);
@@ -156,6 +159,7 @@ export function useSpreadZoom(
       };
       return;
     }
+    host.prime();
     const now = host.frame();
     // The fit follows the room: a new base is a new room, a new zoom alone is the glide's.
     if (was && (was.base.x !== now.base.x || was.base.y !== now.base.y)) {
@@ -166,6 +170,7 @@ export function useSpreadZoom(
       });
     } else if (was && was.zoom !== zoom) glide.laidOut(was);
     before.current = host.frame();
+    if (!view.current.hasAttribute('data-gliding')) host.invalidate();
   }, [view, host, glide, base.width, base.height, room.width, room.height, zoom]);
 
   useEffect(() => {
@@ -173,22 +178,34 @@ export function useSpreadZoom(
     if (!element) return undefined;
     const scrolled = (): void => {
       host.syncScroll();
-      if (before.current) before.current = host.frame();
+      const prev = before.current;
+      if (!prev) return;
+      const { base: b, zoom: z } = committed.current;
+      before.current = {
+        view: prev.view,
+        base: { x: b.width, y: b.height },
+        zoom: z,
+        start: {
+          x: clampStart(-element.scrollLeft, prev.view.x, b.width * z),
+          y: clampStart(-element.scrollTop, prev.view.y, b.height * z),
+        },
+      };
     };
     const wheel = (event: WheelEvent): void => {
       if (event.ctrlKey || event.metaKey) {
         event.preventDefault();
         event.stopPropagation();
-        const bounds = host.rect();
+        const bounds = host.prime();
         glide.zoomBy(wheelDoublings(wheelPixels(event.deltaY, event.deltaMode, bounds.height)), { x: event.clientX - bounds.left, y: event.clientY - bounds.top });
         return;
       }
       if (glide.zoom <= MIN_ZOOM) return;
       event.preventDefault();
       event.stopPropagation();
-      const bounds = host.rect();
-      const dx = wheelPixels(event.deltaX, event.deltaMode, bounds.width);
-      const dy = wheelPixels(event.deltaY, event.deltaMode, bounds.height);
+      const pageW = event.deltaMode === 2 ? element.clientWidth : 0;
+      const pageH = event.deltaMode === 2 ? element.clientHeight : 0;
+      const dx = wheelPixels(event.deltaX, event.deltaMode, pageW);
+      const dy = wheelPixels(event.deltaY, event.deltaMode, pageH);
       // Shift turns a mouse's wheel sideways.
       const sideways = event.shiftKey && dx === 0;
       panBy(element, glide, sideways ? dy : dx, sideways ? 0 : dy);

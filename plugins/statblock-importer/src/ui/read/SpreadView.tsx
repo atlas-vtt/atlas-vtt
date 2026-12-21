@@ -4,12 +4,13 @@ import type { TurnSlot } from '../../read/pageTurn';
 import type { PageTone } from '../../read/readerTypes';
 import { viewOf, viewPages, viewSlots } from '../../read/spreads';
 import type { PageBitmap } from '../../worker/protocol';
+import { warmTonedBitmap } from '../common/drawTonedBitmap';
 import { useBookSession, usePageCount } from '../panel/PanelContext';
 import { usePages } from './PagesContext';
 import { largestPage, SPINE } from './spreadShape';
 import { pageRenderScale } from './spreadZoom';
 import { pageMarks } from './leafMarks';
-import { cachedPageArtRects, warmPageArtRects } from './usePageArtRects';
+import { cachedPageArtRects, hasCachedPageArtRects, warmPageArtRects } from './usePageArtRects';
 import { usePageTurn } from './usePageTurn';
 import { usePreload, useSettled } from './useScanRender';
 import { useSpreadRoom, type Room } from './useSpreadRoom';
@@ -30,6 +31,8 @@ const SCRUB_PREVIEW_MS = 180;
 const PRELOAD_DELAY_MS = 140;
 /** Delay before preloading the next spread at zoomed scale, after current sharp renders and zoom clicks settle. */
 const ZOOM_PRELOAD_DELAY_MS = 380;
+/** Idle delay before pre-toning adjacent dark-mode bitmaps so forward turns avoid a synchronous pixel inversion stall. */
+const DARK_WARM_DELAY_MS = 260;
 
 /** A page of the spread as its slot lays it out, for the tab to draw it with what it shows over it. */
 export interface PageSlot {
@@ -84,6 +87,7 @@ export function SpreadView({
   const layer = useRef<HTMLDivElement>(null);
   const turning = useRef<HTMLDivElement>(null);
   const heldDocument = useRef<object>(job.document);
+  const docId = useRef(0);
   const slotFallbacks = useRef<Record<'single' | 'left' | 'right', { current: PageBitmap | null }>>({
     single: { current: null },
     left: { current: null },
@@ -93,6 +97,7 @@ export function SpreadView({
   const [, setScrubTick] = useState(0);
   if (heldDocument.current !== job.document) {
     heldDocument.current = job.document;
+    docId.current += 1;
     slotFallbacks.current.single.current = null;
     slotFallbacks.current.left.current = null;
     slotFallbacks.current.right.current = null;
@@ -214,11 +219,40 @@ export function SpreadView({
   const nextPages = viewPages(view + direction, pageCount, viewer.layout);
   const prevPages = viewPages(view - direction, pageCount, viewer.layout);
   const adjacentKey = [...nextPages, ...prevPages].join(',');
+  const nextKey = nextPages.join(',');
   usePreload([...nextPages, ...prevPages], ahead, fast ? PRELOAD_DELAY_MS : 0);
   usePreload(sharp > ahead ? nextPages : [], sharp > ahead ? sharp : 0, ZOOM_PRELOAD_DELAY_MS);
   useEffect(() => {
-    if (tone === 'dark' && adjacentKey) warmPageArtRects(job.document, adjacentKey.split(',').map(Number));
-  }, [tone, job.document, adjacentKey]);
+    if (tone !== 'dark' || !adjacentKey) return undefined;
+    const pages = adjacentKey.split(',').map(Number);
+    if (!fast) {
+      warmPageArtRects(job.document, pages);
+      return undefined;
+    }
+    const timer = window.setTimeout(() => warmPageArtRects(job.document, pages), PRELOAD_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [tone, job.document, adjacentKey, fast]);
+  useEffect(() => {
+    if (tone !== 'dark' || fast || ahead <= 0 || !nextKey) return undefined;
+    const pages = nextKey.split(',').map(Number);
+    let cancelled = false;
+    let index = 0;
+    let timer: number | null = null;
+    const step = (): void => {
+      if (cancelled || index >= pages.length) return;
+      const page = pages[index++]!;
+      const bitmap = job.document.cachedPageImage(page, null, ahead);
+      if (bitmap && (!job.document.imageDraws || hasCachedPageArtRects(job.document, page))) {
+        warmTonedBitmap(bitmap, 'dark', job.document.pageSize(page), cachedPageArtRects(job.document, page));
+      }
+      if (!cancelled && index < pages.length) timer = window.setTimeout(step, 32);
+    };
+    timer = window.setTimeout(step, DARK_WARM_DELAY_MS);
+    return () => {
+      cancelled = true;
+      if (timer !== null) window.clearTimeout(timer);
+    };
+  }, [tone, fast, ahead, nextKey, job.document]);
   useEffect(() => {
     if (focusKey !== null) area.current?.focus({ preventScroll: true });
   }, [focusKey]);
@@ -240,7 +274,7 @@ export function SpreadView({
             {ordered.map(({ page, side }) => (
               <div key={side} className="asi-book-slot" data-side={side} style={{ width: largest.width * cssScale, height: largest.height * cssScale }}>
                 {page !== null && (
-                  <React.Fragment key={page}>
+                  <React.Fragment key={docId.current}>
                     {renderPage({ page, side, ...scaledSize(croppedPageSize(job.document.pageSize(page), crop), cssScale), scale: sharp, base: ahead, crop, deferRenderMs, slotFallback: slotFallbacks.current[side], onEmptyPress: pan.start })}
                   </React.Fragment>
                 )}
