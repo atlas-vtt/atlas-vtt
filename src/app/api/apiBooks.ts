@@ -37,6 +37,9 @@ async function settled(what: string, answer: unknown): Promise<void> {
   }
 }
 
+/** The provider's remover, guarded; nothing where it answered none. */
+const removerOf = (what: string, remove: unknown): Remove => (typeof remove === 'function' ? () => { guarded(what, (): unknown => Reflect.apply(remove, undefined, []), undefined); } : nothing);
+
 /** A status as the provider answers it, checked; null when it is none. */
 function statusOf(value: unknown): BookStatus | null {
   if (!isRecord(value) || typeof value.line !== 'string') return null;
@@ -87,10 +90,7 @@ function readProvider(value: unknown): BookProvider | null {
     add: (collectionId: string) => tell('add', collectionId),
     drop: (file: File | TFile, collectionId: string) => tell('drop', file, collectionId),
     status: (bookId: string) => guarded('status', () => statusOf(call('status', bookId)), null),
-    subscribe: (listener: () => void): Remove => {
-      const unsubscribe = call('subscribe', listener);
-      return typeof unsubscribe === 'function' ? () => { guarded('unsubscribe', (): unknown => Reflect.apply(unsubscribe, undefined, []), undefined); } : nothing;
-    },
+    subscribe: (listener: () => void): Remove => removerOf('unsubscribe', call('subscribe', listener)),
     forget: (bookId: string) => settled('forget', call('forget', bookId)),
     collectionChanged: (bookId: string, collectionId: string, by: 'user' | 'atlas') => tell('collectionChanged', bookId, collectionId, by),
     ...(typeof value.menu === 'function' && {
@@ -100,10 +100,10 @@ function readProvider(value: unknown): BookProvider | null {
       }, []),
     }),
     ...(typeof value.show === 'function' && {
-      show: (bookId: string, host: HTMLElement): Remove => {
-        const remove = call('show', bookId, host);
-        return typeof remove === 'function' ? () => { guarded('show\'s remover', (): unknown => Reflect.apply(remove, undefined, []), undefined); } : nothing;
-      },
+      show: (bookId: string, host: HTMLElement): Remove => removerOf('show\'s remover', call('show', bookId, host)),
+    }),
+    ...(typeof value.search === 'function' && {
+      search: (query: string, collectionId: string, host: HTMLElement): Remove => removerOf('search\'s remover', call('search', query, collectionId, host)),
     }),
     ...(typeof value.pending === 'function' && {
       pending: (): readonly PendingBook[] => guarded('pending', () => {

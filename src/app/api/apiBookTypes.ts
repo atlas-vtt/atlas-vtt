@@ -85,6 +85,14 @@ export interface BookProvider {
    * holds the keys, those pressed in `host` reach its elements and go no further.
    */
   show?(bookId: string, host: HTMLElement): Remove;
+  /**
+   * Searches the text of the books of `collectionId` for `query` and shows what it finds inside `host`, a box of
+   * Atlas's under the Books tab's books, and returns what takes it away again. While the box stays, Atlas calls it again
+   * with the same box whenever the query or the collection changes, for the new results in place of the old, and calls
+   * the remover it was last given as the box leaves. A result the provider opens closes the asset manager first
+   * (`assetManager.close`).
+   */
+  search?(query: string, collectionId: string, host: HTMLElement): Remove;
   /** Rows of its own for the book's menu, after Atlas's Open. */
   menu?(bookId: string): readonly BookMenuItem[];
   /** The user forgot the book in the asset manager (after confirming); Atlas has removed it from the library. */
