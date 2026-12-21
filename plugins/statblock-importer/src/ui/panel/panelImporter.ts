@@ -23,6 +23,8 @@ export interface PanelImporter {
   readonly findPdf: (book: Pick<LibraryBook, 'sha256' | 'title'>) => void;
   /** Closes the book and shows the books, on the Books tab of Atlas's asset manager. */
   readonly showLibrary: () => void;
+  /** Closes this view of the book, as its panel's close button does. */
+  readonly close: () => void;
   /** Shows the panel over the whole view. */
   readonly showFull: () => void;
   /** Keeps the panel's floating box in `shape`, or in none. */
@@ -53,6 +55,7 @@ export function panelImporter(importer: PanelParts, overlay: Pick<PanelHandle, '
       overlay.close();
       importer.openBooks();
     },
+    close: () => overlay.close(),
     showFull: () => overlay.setMode('full'),
     setShape: (shape) => overlay.setShape(shape),
     onClosing: (listener) => overlay.onClosing(listener),

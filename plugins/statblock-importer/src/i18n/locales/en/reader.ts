@@ -69,6 +69,7 @@ export const reader = {
   'reader.color.purple': 'Purple',
   'reader.copyLink': 'Copy link',
   'reader.copyPageLink': 'Copy link to page',
+  'reader.copyPageLinkKey': 'Copy link to page ({key})',
   'reader.copyText': 'Copy',
   'reader.link.alias': '{book}, p. {page}',
   'reader.link.toPage': 'Go to page {page}',

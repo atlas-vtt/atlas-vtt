@@ -2,11 +2,12 @@ import type { KeymapEventHandler, Scope } from 'obsidian';
 import { PANEL_CONTROLS } from '../../panels/PanelButtons';
 import { isTextField } from '../common/viewKeys';
 import { handledByAnotherControl } from '../kit/tooltipEscape';
-import { SCOPE_KEYS, type KeyChord, type ScopeKeyEntry } from './bookKeys';
+import { SCOPE_KEYS, type BookAction, type KeyChord, type ScopeKeyEntry } from './bookKeys';
 
 /**
  * A book's keys, bound from the single table in `bookKeys.ts`: page steps, Space and Shift+Space, Alt+Left and
- * Alt+Right through jumps, Ctrl/Cmd+F for search, H for the handout tool, `?` for the cheat sheet, and Escape's ladder.
+ * Alt+Right through jumps, Ctrl/Cmd+F for search, H for the handout tool, the letters of the book's actions (W, D, L, B,
+ * F), `?` for the cheat sheet, and Escape's ladder.
  * A key pressed in a text field, or in a control that uses it itself, stays that control's; while a dialog over the
  * book holds them (`hold`), page turns, jumps, search and tools wait until every hold is let go.
  */
@@ -21,6 +22,9 @@ export type EscapeHandler = () => boolean;
 
 /** Whether the handout shortcut ran. */
 export type HandoutHandler = () => boolean;
+
+/** Whether the action's letter did anything. */
+export type ActionHandler = () => boolean;
 
 /** Whether the cheat-sheet shortcut ran; `held` is true while a dialog over the book holds its keys. */
 export type HelpHandler = (held: boolean) => boolean;
@@ -42,7 +46,7 @@ const OWN_ARROWS = '[role="listbox"], [role="combobox"], [role="radiogroup"]';
  * buttons. A key pressed on one is the control's, as Enter is.
  */
 const OWN_SPACE = `button, a[href], summary, [role="button"], [role="radio"], [role="tab"], [role="switch"], [role="checkbox"], [role="option"], [role="menuitem"], .asi-book-sheet, ${PANEL_CONTROLS}`;
-/** Areas where single-character book shortcuts (`H`, `?`) yield to the embedded sheet. */
+/** Areas where single-character book shortcuts (`H`, the actions' letters, `?`) yield to the embedded sheet. */
 const OWN_SINGLE_KEY = '.asi-book-sheet';
 
 function within(target: EventTarget | null, selector: string): boolean {
@@ -59,6 +63,7 @@ export class ScanKeys {
   private historyHandler: HistoryHandler | null = null;
   private handoutHandler: HandoutHandler | null = null;
   private helpHandler: HelpHandler | null = null;
+  private readonly actions = new Map<BookAction, ActionHandler>();
   private escapeWatch: ((wanted: boolean) => void) | null = null;
   private holds = 0;
 
@@ -126,6 +131,14 @@ export class ScanKeys {
     };
   }
 
+  /** Sets what the letter of `action` does; the returned function takes it off again. */
+  useAction(action: BookAction, handler: ActionHandler): () => void {
+    this.actions.set(action, handler);
+    return () => {
+      if (this.actions.get(action) === handler) this.actions.delete(action);
+    };
+  }
+
   /** Sets what `?` does for the cheat sheet; the returned function takes it off again. */
   useHelp(handler: HelpHandler): () => void {
     this.helpHandler = handler;
@@ -156,8 +169,19 @@ export class ScanKeys {
 
   /** Whether H toggled the handout tool or dismissed a shown handout; never in text fields or with modifiers. */
   handout(event: KeyboardEvent): boolean {
-    if (!this.handoutHandler || this.holds > 0 || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey || isTextField(event.target) || within(event.target, OWN_SINGLE_KEY)) return false;
+    if (!this.handoutHandler || !this.singleKey(event)) return false;
     return this.handoutHandler();
+  }
+
+  /** Whether the letter of `action` did anything; as H, never in text fields or with modifiers. */
+  action(action: BookAction, event: KeyboardEvent): boolean {
+    const handler = this.actions.get(action);
+    if (!handler || !this.singleKey(event)) return false;
+    return handler();
+  }
+
+  private singleKey(event: KeyboardEvent): boolean {
+    return this.holds === 0 && !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey && !isTextField(event.target) && !within(event.target, OWN_SINGLE_KEY);
   }
 
   /** Whether `?` opened or closed the cheat sheet; never in text fields or with Ctrl/Alt/Meta. */
@@ -187,6 +211,7 @@ export class ScanKeys {
     this.historyHandler = null;
     this.handoutHandler = null;
     this.helpHandler = null;
+    this.actions.clear();
     this.escapeWatch?.(false);
   }
 }
@@ -199,6 +224,7 @@ function runEntry(keys: ScanKeys, entry: ScopeKeyEntry, event: KeyboardEvent): b
     case 'history': return keys.history(entry.direction, event);
     case 'find': return keys.find();
     case 'handout': return keys.handout(event);
+    case 'action': return keys.action(entry.action, event);
     case 'help': return keys.help(event);
     case 'escape': return keys.escape(event);
   }

@@ -20,6 +20,8 @@ export interface FindFieldProps {
   readonly onClose: () => void;
   /** Whether all books are searched, and the way to change it; absent where there is only the one book. */
   readonly scope?: { readonly all: boolean; readonly onToggle: () => void };
+  /** The pages the search is held to, named ("Page 12"), and the way to search the whole book; absent while it searches all of it. */
+  readonly held?: { readonly name: string; readonly onWiden: () => void };
 }
 
 /** A button inside the field. A press of the pointer leaves the focus in the field, so Enter goes on walking the results. */
@@ -32,13 +34,18 @@ function FieldButton({ label, pressed, onClick, children }: { label: string; pre
 }
 
 /**
- * The search's field: what is typed, then where the current result stands among all ("3 of 41") with the way to the
- * one before and the next, the switch between this book and all books, and the way to close the search.
+ * The search's field: the pages it is held to, what is typed, then where the current result stands among all ("3 of 41")
+ * with the way to the one before and the next, the switch between this book and all books, and the way to close the search.
  */
-export function FindField({ input, query, placeholder, listId, expanded, activeId, count, onQuery, onKeyDown, onShow, onStep, onClose, scope }: FindFieldProps): React.JSX.Element {
+export function FindField({ input, query, placeholder, listId, expanded, activeId, count, onQuery, onKeyDown, onShow, onStep, onClose, scope, held }: FindFieldProps): React.JSX.Element {
   return (
     <div className="asi-book-find__field">
       <Search aria-hidden />
+      {held && (
+        <LabelTooltip label={t('book.find.wholeBook')}>
+          <Button type="button" variant="ghost" size="sm" className="asi-book-find__held" onMouseDown={(event) => event.preventDefault()} onClick={held.onWiden}>{held.name}</Button>
+        </LabelTooltip>
+      )}
       <input
         ref={input}
         type="text"

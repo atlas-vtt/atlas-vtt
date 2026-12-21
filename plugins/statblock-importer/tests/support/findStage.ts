@@ -13,6 +13,7 @@ import { IDLE } from '../../src/ui/read/readerFocus';
 import { registerScanKeys, ScanKeys } from '../../src/ui/read/scanKeys';
 import { initialViewer, viewerReducer } from '../../src/ui/scan/book/viewerState';
 import type { StatblockName } from '../../src/read/bookSearch';
+import type { PageLayout } from '../../src/read/spreads';
 import { panelOf } from './panelStandIn';
 import { sessionStandIn } from './sessionStandIn';
 
@@ -77,6 +78,10 @@ export interface FindStage {
   readonly field: () => HTMLInputElement | null;
   /** Ctrl+F as Obsidian hands it to the book's scope: what the binding returned. */
   readonly pressFind: () => unknown;
+  /** A plain letter as Obsidian hands it to the book's scope from the pages: what the binding returned. */
+  readonly pressLetter: (key: string) => unknown;
+  /** The pages the search is held to, as its field names them; `null` while it searches the whole book. */
+  readonly held: () => string | null;
   /** Escape as the book's panel hears it; `undefined` where the book does not listen for it. */
   readonly panelEscape: () => unknown;
   readonly type: (text: string) => void;
@@ -96,8 +101,8 @@ export interface FindStage {
   readonly unmount: () => void;
 }
 
-function Book({ session, keys, statblocks, onMark }: { session: BookSession; keys: ScanKeys; statblocks: readonly StatblockName[] | null; onMark?: (mark: FindMark | null) => void }): React.JSX.Element {
-  const [viewer, dispatch] = useReducer(viewerReducer, undefined, () => initialViewer(0));
+function Book({ session, keys, statblocks, onMark, page, layout }: { session: BookSession; keys: ScanKeys; statblocks: readonly StatblockName[] | null; onMark?: (mark: FindMark | null) => void; page: number; layout: PageLayout }): React.JSX.Element {
+  const [viewer, dispatch] = useReducer(viewerReducer, undefined, () => initialViewer(page, layout));
   const value = useMemo(() => ({ viewer, dispatch }), [viewer]);
   return React.createElement(PanelProvider, {
     value: panelOf(session, { keys }),
@@ -112,8 +117,8 @@ function Book({ session, keys, statblocks, onMark }: { session: BookSession; key
   });
 }
 
-/** The search mounted for `session`: in Read where `read`, with `statblocks` to find by name (`null`: none are ever read). */
-export function mountFind(session: BookSession, { read = false, statblocks = null }: { read?: boolean; statblocks?: readonly StatblockName[] | null } = {}): FindStage {
+/** The search mounted for `session`: in Read where `read`, with `statblocks` to find by name (`null`: none are ever read), the book open at `page` in `layout`. */
+export function mountFind(session: BookSession, { read = false, statblocks = null, page = 0, layout = 'spread' }: { read?: boolean; statblocks?: readonly StatblockName[] | null; page?: number; layout?: PageLayout } = {}): FindStage {
   Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true);
   // jsdom lays nothing out, so it has no way to scroll an element.
   if (!('scrollTo' in Element.prototype)) Object.defineProperty(Element.prototype, 'scrollTo', { configurable: true, value: () => undefined });
@@ -131,7 +136,7 @@ export function mountFind(session: BookSession, { read = false, statblocks = nul
   const places: PagePlace[] = [];
   const marks: (FindMark | null)[] = [];
   const reader: Reader = { focus: IDLE, dispatchFocus: () => undefined, mark: null, go: (place) => void places.push(place), link: () => null };
-  const book = React.createElement(Book, { session, keys, statblocks, ...(read ? { onMark: (mark: FindMark | null) => void marks.push(mark) } : {}) });
+  const book = React.createElement(Book, { session, keys, statblocks, page, layout, ...(read ? { onMark: (mark: FindMark | null) => void marks.push(mark) } : {}) });
   const root: Root = createRoot(host);
   act(() => root.render(read ? React.createElement(ReaderProvider, { value: reader, children: book }) : book));
   const field = (): HTMLInputElement | null => host.querySelector<HTMLInputElement>('.asi-book-find input');
@@ -147,6 +152,12 @@ export function mountFind(session: BookSession, { read = false, statblocks = nul
   return {
     host, places, marks, field,
     pressFind: () => run(bound('f', 'Mod'), new KeyboardEvent('keydown', { key: 'f', ctrlKey: true })),
+    pressLetter: (key) => {
+      const event = new KeyboardEvent('keydown', { key });
+      Object.defineProperty(event, 'target', { value: host.querySelector('output') });
+      return run(bound(key), event);
+    },
+    held: () => host.querySelector('.asi-book-find__held')?.textContent ?? null,
     panelEscape: () => run(bound('Escape'), new KeyboardEvent('keydown', { key: 'Escape' })),
     type: (text) => act(() => {
       const input = field();

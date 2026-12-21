@@ -8,6 +8,9 @@ import { t, type MessageKey } from '../../i18n';
 
 export type KeyModifier = 'Mod' | 'Alt' | 'Shift';
 
+/** What a plain letter does to the book in view (`ScanKeys.useAction`): close the view, open another, copy its page's link, bookmark it, search its pages. */
+export type BookAction = 'close' | 'duplicate' | 'copyLink' | 'bookmark' | 'findPage';
+
 /** One key combination: modifiers held with `key` (`KeyboardEvent.key`, or empty for a bare modifier with a gesture). */
 export interface KeyChord {
   readonly modifiers: readonly KeyModifier[];
@@ -40,6 +43,7 @@ export type ScopeKeyEntry =
   | (EntryBase & { readonly kind: 'history'; readonly chords: readonly KeyChord[]; readonly direction: -1 | 1 })
   | (EntryBase & { readonly kind: 'find'; readonly chords: readonly KeyChord[] })
   | (EntryBase & { readonly kind: 'handout'; readonly chords: readonly KeyChord[] })
+  | (EntryBase & { readonly kind: 'action'; readonly chords: readonly KeyChord[]; readonly action: BookAction })
   | (EntryBase & { readonly kind: 'help'; readonly chords: readonly KeyChord[] })
   | (EntryBase & { readonly kind: 'escape'; readonly chords: readonly KeyChord[] });
 
@@ -79,6 +83,7 @@ export const BOOK_KEYS: readonly BookKeyEntry[] = [
 
   // Search
   { id: 'find', kind: 'find', group: 'search', label: 'book.keys.find', chords: [chord('f', 'Mod')] },
+  { id: 'findPage', kind: 'action', action: 'findPage', group: 'search', label: 'book.keys.findPage', chords: [chord('f')] },
   { id: 'findNext', kind: 'context', context: 'search', group: 'search', label: 'book.keys.findNext', chords: [chord('Enter')] },
   { id: 'findPrevious', kind: 'context', context: 'search', group: 'search', label: 'book.keys.findPrevious', chords: [chord('Enter', 'Shift')] },
   { id: 'findWalk', kind: 'context', context: 'search', group: 'search', label: 'book.keys.findWalk', chords: [chord('ArrowUp'), chord('ArrowDown')] },
@@ -90,6 +95,8 @@ export const BOOK_KEYS: readonly BookKeyEntry[] = [
 
   // Highlights and bookmarks
   { id: 'copy', kind: 'context', context: 'page', group: 'marks', label: 'book.keys.copy', chords: [chord('c', 'Mod')] },
+  { id: 'bookmark', kind: 'action', action: 'bookmark', group: 'marks', label: 'book.keys.bookmark', chords: [chord('b')] },
+  { id: 'copyLink', kind: 'action', action: 'copyLink', group: 'marks', label: 'book.keys.copyLink', chords: [chord('l')] },
   { id: 'highlight', kind: 'gesture', group: 'marks', label: 'book.keys.highlight', chords: [], gesture: 'book.keys.gesture.dragText' },
   { id: 'pageMenu', kind: 'gesture', group: 'marks', label: 'book.keys.pageMenu', chords: [], gesture: 'book.keys.gesture.rightClick' },
   { id: 'dragLink', kind: 'gesture', group: 'marks', label: 'book.keys.dragLink', chords: [], gesture: 'book.keys.gesture.dragLink' },
@@ -102,6 +109,8 @@ export const BOOK_KEYS: readonly BookKeyEntry[] = [
 
   // Window
   { id: 'help', kind: 'help', group: 'window', label: 'book.keys.help', chords: [chord('?')] },
+  { id: 'duplicate', kind: 'action', action: 'duplicate', group: 'window', label: 'book.keys.duplicate', chords: [chord('d')] },
+  { id: 'close', kind: 'action', action: 'close', group: 'window', label: 'book.keys.close', chords: [chord('w')] },
   { id: 'fullScreen', kind: 'gesture', group: 'window', label: 'book.keys.fullScreen', chords: [], gesture: 'book.keys.gesture.doubleClickBar' },
   { id: 'escape', kind: 'escape', group: 'window', label: 'book.keys.escape', chords: [chord('Escape')] },
 ];
@@ -137,11 +146,11 @@ export function chordCaps(keyChord: KeyChord, mac: boolean): string[] {
   return [...mods, key];
 }
 
-/** The printed keycap of the handout shortcut (`H`), read from the table so tooltips stay in step. */
-export function handoutKeyCap(): string {
-  const entry = SCOPE_KEYS.find((each) => each.kind === 'handout');
-  const first = entry?.chords[0];
-  return first ? chordCaps(first, false).join('+') : 'H';
+/** The printed keycap of the binding `id` (`H`, `B`), read from the table so tooltips stay in step with it. */
+export function keyCapOf(id: string): string {
+  const first = SCOPE_KEYS.find((each) => each.id === id)?.chords[0];
+  if (!first) throw new Error(`The book has no key ${id}.`);
+  return chordCaps(first, false).join('+');
 }
 
 export interface BookCheatSheetRow {
