@@ -39,7 +39,7 @@ async function pageRefused(error: Error): Promise<void> {
 describe('a page of the Read tab whose text cannot be read', () => {
   it('says nothing when its book was closed meanwhile, forgotten or the importer gone, and logs a real failure', async () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const ours = (): unknown[] => logged.mock.calls.filter((call) => String(call[0]).startsWith('[Atlas Statblock Importer]'));
+    const ours = (): unknown[] => logged.mock.calls.filter((call) => String(call[0]).startsWith('[Atlas Books]'));
     await pageRefused(new WorkerTaskError('disposed', 'The PDF reader was closed.'));
     expect(ours()).toEqual([]);
     await pageRefused(new WorkerTaskError('crashed', 'The PDF reader stopped.'));

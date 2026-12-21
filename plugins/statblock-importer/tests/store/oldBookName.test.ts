@@ -7,7 +7,7 @@ beforeAll(() => {
   vi.stubGlobal('window', globalThis);
 });
 
-const DIR = '.obsidian/plugins/atlas-statblock-importer';
+const DIR = '.obsidian/plugins/atlas-books';
 const A = 'a'.repeat(64);
 
 describe('a book\'s entry an importer of 2026-12-17 wrote with a name of its own', () => {

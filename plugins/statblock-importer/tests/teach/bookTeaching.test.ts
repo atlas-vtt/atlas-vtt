@@ -10,7 +10,7 @@ beforeAll(() => {
   vi.stubGlobal('window', globalThis);
 });
 
-const DIR = '.obsidian/plugins/atlas-statblock-importer';
+const DIR = '.obsidian/plugins/atlas-books';
 const A = 'a'.repeat(64);
 const top: BoxPart = { page: 2, rect: [40, 60, 290, 400] };
 const below: BoxPart = { page: 2, rect: [310, 60, 560, 200] };

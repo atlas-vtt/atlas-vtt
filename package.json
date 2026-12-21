@@ -35,7 +35,7 @@
     "lint:scan": "node scripts/lint-scan.js",
     "preflight": "node scripts/preflight.js",
     "preflight:importer": "node scripts/preflight.js --plugin plugins/statblock-importer",
-    "build:importer": "npm run build -w atlas-statblock-importer",
+    "build:importer": "npm run build -w atlas-books",
     "test:importer": "vitest run --project importer",
     "check": "node scripts/check.mjs",
     "check:boundaries": "node scripts/check-boundaries.mjs && tsc -p tsconfig.shared.json",

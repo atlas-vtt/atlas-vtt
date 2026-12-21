@@ -71,7 +71,7 @@ export function teachingOf(value: unknown): ReadTeaching | null {
     if (fix) fixes.push(fix);
     else unread.push({ at, fix: raw });
   });
-  if (unread.length > 0) console.error(`[Atlas Statblock Importer] ${unread.length} fixed values of this book's teaching could not be read; they are kept in its file as they are`);
+  if (unread.length > 0) console.error(`[Atlas Books] ${unread.length} fixed values of this book's teaching could not be read; they are kept in its file as they are`);
   return { teaching: { version: 1, boxes, answers, fixes }, unread };
 }
 

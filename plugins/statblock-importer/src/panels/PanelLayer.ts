@@ -127,7 +127,7 @@ export class PanelLayer implements PanelLayerLink {
     }));
     panel.placed(mode);
     const failed = (error: unknown): void => {
-      console.error('[Atlas Statblock Importer] A book could not be shown:', error);
+      console.error('[Atlas Books] A book could not be shown:', error);
       showNotice(t('panel.failed'));
       this.place(id, 'close');
     };

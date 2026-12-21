@@ -87,7 +87,7 @@ export function AtlasSheet({ mount, template, values, onChange, art = null, mark
       handle.current = mount(element, latest.current);
       sent.current = latest.current;
     } catch (error: unknown) {
-      console.error('[Atlas Statblock Importer] Atlas could not draw the statblock', error);
+      console.error('[Atlas Books] Atlas could not draw the statblock', error);
       setFailed(true);
       return undefined;
     }
@@ -104,7 +104,7 @@ export function AtlasSheet({ mount, template, values, onChange, art = null, mark
     try {
       handle.current.update(props);
     } catch (error: unknown) {
-      console.error('[Atlas Statblock Importer] Atlas could not show the change', error);
+      console.error('[Atlas Books] Atlas could not show the change', error);
     }
   }, [props]);
 

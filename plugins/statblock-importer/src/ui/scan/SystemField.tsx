@@ -14,7 +14,7 @@ export function useTemplates(atlas: AtlasSource): readonly FitTemplate[] | null 
     atlas.templates().then((read) => {
       if (live) setTemplates(read);
     }, (error: unknown) => {
-      console.error('[Atlas Statblock Importer] The templates could not be read', error);
+      console.error('[Atlas Books] The templates could not be read', error);
       if (live) setTemplates([]);
     });
     return () => {

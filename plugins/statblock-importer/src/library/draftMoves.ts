@@ -22,7 +22,7 @@ export class DraftMoves {
     if (this.disposed) return this.moving;
     const action: DraftAction = { type: 'moved', from, to };
     for (const job of this.sessions.all()) workOf(job)?.book.edit(action);
-    this.moving = this.moving.then(() => this.moveStored(action)).catch((error: unknown) => console.error('[Atlas Statblock Importer] A move could not be written to every book', error));
+    this.moving = this.moving.then(() => this.moveStored(action)).catch((error: unknown) => console.error('[Atlas Books] A move could not be written to every book', error));
     return this.moving;
   }
 

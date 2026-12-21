@@ -83,7 +83,7 @@ function entry(version: string, extra: Record<string, unknown> = {}): Record<str
 }
 
 const MANIFEST = {
-  name: 'atlas-statblock-importer',
+  name: 'atlas-books',
   version: '0.1.0',
   license: 'AGPL-3.0-only',
   dependencies: { lib: '^1.0.0' },
@@ -97,8 +97,8 @@ function workspaceLock(packages: Record<string, unknown>): Record<string, unknow
     requires: true,
     packages: {
       '': { name: 'atlas-vtt', workspaces: [PKG] },
-      [PKG]: { name: 'atlas-statblock-importer' },
-      'node_modules/atlas-statblock-importer': { resolved: PKG, link: true },
+      [PKG]: { name: 'atlas-books' },
+      'node_modules/atlas-books': { resolved: PKG, link: true },
       'node_modules/atlas-only': entry('9.0.0'),
       ...packages,
     },
@@ -158,10 +158,10 @@ describe('companion source tree: lockfile', () => {
 describe('companion source tree: texts', () => {
   it('builds a package.json that needs nothing from the workspace', () => {
     const pkg = texts.standalonePackageJson(
-      { name: 'atlas-statblock-importer', version: '0.0.0', description: 'd', author: 'a', license: 'AGPL-3.0-only', dependencies: { react: '19.1.0' }, devDependencies: { vite: '6.4.3' } },
+      { name: 'atlas-books', version: '0.0.0', description: 'd', author: 'a', license: 'AGPL-3.0-only', dependencies: { react: '19.1.0' }, devDependencies: { vite: '6.4.3' } },
       { version: '0.2.0' },
       { '@types/node': { spec: '26.6.3', dev: true }, react: { spec: '^18', dev: false }, yaml: { spec: '^2.9.1', dev: false } },
-      'https://github.com/atlas-vtt/atlas-statblock-importer.git',
+      'https://github.com/atlas-vtt/atlas-books.git',
     );
     expect(pkg.version).toBe('0.2.0');
     expect(pkg.dependencies).toEqual({ react: '19.1.0', yaml: '^2.9.1' });
@@ -221,11 +221,12 @@ describe('companion source tree: texts', () => {
   });
 
   it('checks manifest and versions.json for a release', () => {
-    const manifest = { id: 'atlas-statblock-importer', version: '0.2.0', minAppVersion: '1.8.7', isDesktopOnly: true };
+    const manifest = { id: 'atlas-books', version: '0.2.0', minAppVersion: '1.8.7', isDesktopOnly: true };
     expect(texts.versionProblems(manifest, { '0.2.0': '1.8.7' }, '0.2.0')).toEqual([]);
     expect(texts.versionProblems(manifest, { '0.2.0': '1.8.7' }, null)).toEqual([]);
     expect(texts.versionProblems(manifest, { '0.1.0': '1.8.7' }, '0.3.0')).toHaveLength(2);
     expect(texts.versionProblems({ ...manifest, version: '0.2.0-beta.1' }, { '0.2.0-beta.1': '1.8.7' }, null)).toHaveLength(1);
+    expect(texts.versionProblems({ ...manifest, id: 'atlas-statblock-importer' }, { '0.2.0': '1.8.7' }, '0.2.0')).toEqual(['manifest.json id is atlas-statblock-importer.']);
   });
 });
 

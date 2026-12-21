@@ -51,5 +51,5 @@ export async function knownInfo(files: BookFiles<KnownPdf>, sha256: string, file
 
 /** Keeps what the PDF was found to be, opened in full from `file`. */
 export function keepKnown(files: BookFiles<KnownPdf>, file: FileStamp, info: PdfDocInfo): Promise<void> {
-  return files.write({ version: 1, file, info }).catch((error: unknown) => console.error('[Atlas Statblock Importer] The PDF summary could not be written', error));
+  return files.write({ version: 1, file, info }).catch((error: unknown) => console.error('[Atlas Books] The PDF summary could not be written', error));
 }

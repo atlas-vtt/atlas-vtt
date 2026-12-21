@@ -10,7 +10,7 @@ import type { LibrarySearches } from '../plugin/LibrarySearches';
 import { screenBoxOf, type AtlasBookMenuItem, type AtlasBookProvider, type AtlasBookStatus, type AtlasPendingBook } from './atlasBooks';
 
 /** The importer's id, which Atlas records its books under. */
-export const PROVIDER_ID = 'atlas-statblock-importer';
+export const PROVIDER_ID = 'atlas-books';
 
 /** What the provider reaches of the importer. */
 export type ProviderImporter = Pick<Importer, 'library' | 'sessions' | 'showBook' | 'openAt' | 'addToAtlas' | 'addBook' | 'openBook' | 'revealPdf' | 'findPdf' | 'forgetBook'> & {

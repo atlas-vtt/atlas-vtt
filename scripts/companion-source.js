@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Assembles the self-contained source tree of the Atlas Statblock Importer that a release
+ * Assembles the self-contained source tree of Atlas Books that a release
  * publishes to its own repository, and with --verify proves that it builds there alone.
  *
  *   node scripts/companion-source.js --out <dir> [--version x.y.z] [--verify]
@@ -25,7 +25,7 @@ const { verifyTree, ASSETS } = require('./companion-source/verify');
 const REPO_ROOT = path.resolve(__dirname, '..');
 const PACKAGE_DIR = 'plugins/statblock-importer';
 const ATLAS_REPOSITORY = 'https://github.com/atlas-vtt/atlas-vtt';
-const TREE_REPOSITORY = 'https://github.com/atlas-vtt/atlas-statblock-importer';
+const TREE_REPOSITORY = 'https://github.com/atlas-vtt/atlas-books';
 
 function parseArgs(argv) {
   const options = { verify: false, requireNotes: false, keepWork: false };
@@ -65,7 +65,7 @@ async function main() {
   const changelogPath = path.join(packageRoot, 'CHANGELOG.md');
   const notes = fs.existsSync(changelogPath) ? releaseNotes(fs.readFileSync(changelogPath, 'utf8'), manifest.version) : null;
   if (!notes && options.requireNotes) return fail([`CHANGELOG.md has no section "## ${manifest.version}".`]);
-  if (options.notes) fs.writeFileSync(path.resolve(options.notes), `${notes ?? `Atlas Statblock Importer ${manifest.version}`}\n`);
+  if (options.notes) fs.writeFileSync(path.resolve(options.notes), `${notes ?? `Atlas Books ${manifest.version}`}\n`);
 
   const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-importer-release-'));
   const referenceDir = path.join(workDir, 'reference');

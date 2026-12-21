@@ -64,7 +64,7 @@ export class BookRecognition {
   /** What was kept of the Book's recognition, read once. */
   load(): Promise<void> {
     this.loading ??= this.deps.files.read(this.deps.sha256).then((kept) => this.take(kept), (error: unknown) => {
-      console.error('[Atlas Statblock Importer] The recognition could not be read', error);
+      console.error('[Atlas Books] The recognition could not be read', error);
     });
     return this.loading;
   }
@@ -137,7 +137,7 @@ export class BookRecognition {
         return this.json();
       } catch (error: unknown) {
         const stopped = controller.signal.aborted || this.closed;
-        if (!stopped) console.error('[Atlas Statblock Importer] The pages could not be recognised', error);
+        if (!stopped) console.error('[Atlas Books] The pages could not be recognised', error);
         this.set(stopped ? { kind: 'stopped', done: this.pages.size, total } : { kind: 'failed', done: this.pages.size, total, message: messageOf(error) });
         return null;
       } finally {
@@ -170,7 +170,7 @@ export class BookRecognition {
     try {
       await this.deps.files.write(this.deps.sha256, this.joined(), () => !this.closed);
     } catch (error: unknown) {
-      console.error('[Atlas Statblock Importer] The recognition could not be kept', error);
+      console.error('[Atlas Books] The recognition could not be kept', error);
     }
   }
 

@@ -1,16 +1,16 @@
-name: Prepare Statblock Importer Release
+name: Prepare Atlas Books Release
 
-# Publishes the Atlas Statblock Importer (plugins/statblock-importer) to its own repository,
-# atlas-vtt/atlas-statblock-importer, which Obsidian's community directory reviews. A release
+# Publishes Atlas Books (plugins/statblock-importer) to its own repository,
+# atlas-vtt/atlas-books, which Obsidian's community directory reviews. A release
 # there is a self-contained source tree (the plugin, the Atlas files it compiles in, its own
 # lockfile) built and checked here, plus a draft GitHub release with main.js, manifest.json and
 # styles.css. Without "publish" the run is a dry run: it assembles and verifies the tree and
 # uploads it as an artifact, and pushes nothing.
 #
 # Publishing needs the environment "companion-release" with the secret
-# ATLAS_IMPORTER_REPO_TOKEN: a fine-grained token limited to atlas-vtt/atlas-statblock-importer
+# ATLAS_BOOKS_REPO_TOKEN: a fine-grained token limited to atlas-vtt/atlas-books
 # with "Contents: Read and write". Commits there are authored by github-actions[bot] unless the
-# repository variables ATLAS_IMPORTER_COMMIT_NAME and ATLAS_IMPORTER_COMMIT_EMAIL say otherwise.
+# repository variables ATLAS_BOOKS_COMMIT_NAME and ATLAS_BOOKS_COMMIT_EMAIL say otherwise.
 
 on:
   workflow_dispatch:
@@ -20,7 +20,7 @@ on:
         required: true
         type: string
       publish:
-        description: 'Push the tree and a draft release to atlas-vtt/atlas-statblock-importer (off: dry run)'
+        description: 'Push the tree and a draft release to atlas-vtt/atlas-books (off: dry run)'
         required: false
         type: boolean
         default: false
@@ -34,7 +34,7 @@ permissions:
 
 env:
   RELEASE_VERSION: ${{ inputs.version }}
-  TARGET_REPO: atlas-vtt/atlas-statblock-importer
+  TARGET_REPO: atlas-vtt/atlas-books
   # The release is the plugin that reads books and makes tokens, without statblock extraction
   # (plugins/statblock-importer/vite.config.mts). Every build below, the gate's, the reference
   # build and the clean clone's, reads it, and the tree's own `npm run build` carries it.
@@ -80,9 +80,9 @@ jobs:
       - name: Lint like the community directory scan
         run: npm run lint:scan
 
-      - name: Statblock importer gate
+      - name: Atlas Books gate
         run: |
-          npm run typecheck -w atlas-statblock-importer
+          npm run typecheck -w atlas-books
           npx vitest run --project importer
           npx vitest run --project unit tests/unit/companionSource.test.ts
           npm run build:importer
@@ -112,7 +112,7 @@ jobs:
       - name: Upload tree and assets
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: atlas-statblock-importer-${{ inputs.version }}
+          name: atlas-books-${{ inputs.version }}
           path: ${{ runner.temp }}/assets/
           if-no-files-found: error
           retention-days: 14
@@ -120,7 +120,7 @@ jobs:
       - name: Summary
         run: |
           {
-            echo "### Atlas Statblock Importer $RELEASE_VERSION"
+            echo "### Atlas Books $RELEASE_VERSION"
             echo ""
             echo "Source tree assembled from $GITHUB_SHA and verified in a clean clone."
             echo ""
@@ -138,19 +138,19 @@ jobs:
     permissions:
       contents: read
     env:
-      GH_TOKEN: ${{ secrets.ATLAS_IMPORTER_REPO_TOKEN }}
-      COMMIT_NAME: ${{ vars.ATLAS_IMPORTER_COMMIT_NAME || 'github-actions[bot]' }}
-      COMMIT_EMAIL: ${{ vars.ATLAS_IMPORTER_COMMIT_EMAIL || '41898282+github-actions[bot]@users.noreply.github.com' }}
+      GH_TOKEN: ${{ secrets.ATLAS_BOOKS_REPO_TOKEN }}
+      COMMIT_NAME: ${{ vars.ATLAS_BOOKS_COMMIT_NAME || 'github-actions[bot]' }}
+      COMMIT_EMAIL: ${{ vars.ATLAS_BOOKS_COMMIT_EMAIL || '41898282+github-actions[bot]@users.noreply.github.com' }}
     steps:
       - name: Download tree and assets
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: atlas-statblock-importer-${{ inputs.version }}
+          name: atlas-books-${{ inputs.version }}
           path: ${{ runner.temp }}/assets
 
       - name: Refuse an existing tag or release
         run: |
-          test -n "$GH_TOKEN" || { echo "::error::The secret ATLAS_IMPORTER_REPO_TOKEN is not set in the companion-release environment."; exit 1; }
+          test -n "$GH_TOKEN" || { echo "::error::The secret ATLAS_BOOKS_REPO_TOKEN is not set in the companion-release environment."; exit 1; }
           if gh release view "$RELEASE_VERSION" --repo "$TARGET_REPO" > /dev/null 2>&1; then
             echo "::error::$TARGET_REPO already has a release $RELEASE_VERSION."; exit 1
           fi
@@ -170,7 +170,7 @@ jobs:
           git rm -rq --ignore-unmatch .
           tar -xzf "$RUNNER_TEMP/assets/source-tree.tar.gz" -C .
           git add -A
-          git -c user.name="$COMMIT_NAME" -c user.email="$COMMIT_EMAIL" commit -q -m "Atlas Statblock Importer $RELEASE_VERSION" -m "Built from atlas-vtt/atlas-vtt@$GITHUB_SHA."
+          git -c user.name="$COMMIT_NAME" -c user.email="$COMMIT_EMAIL" commit -q -m "Atlas Books $RELEASE_VERSION" -m "Built from atlas-vtt/atlas-vtt@$GITHUB_SHA."
           git tag "$RELEASE_VERSION"
           branch="$(git symbolic-ref --short HEAD)"
           git -c "http.extraheader=$auth" push --quiet origin "HEAD:refs/heads/$branch" "refs/tags/$RELEASE_VERSION"

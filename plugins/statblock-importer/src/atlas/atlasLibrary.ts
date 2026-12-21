@@ -142,7 +142,7 @@ export function collectionsOf(tokens: TokenLibrary): readonly CollectionSummary[
   try {
     return tokens.collections();
   } catch (error: unknown) {
-    console.error('[Atlas Statblock Importer] Atlas could not list its collections', error);
+    console.error('[Atlas Books] Atlas could not list its collections', error);
     return [];
   }
 }

@@ -15,7 +15,7 @@ export function defaultOcrPoolSize(): number {
 export function createOcrPool(size: number): OcrReader {
   return new OcrWorkerPool({
     size,
-    createWorker: () => new OcrWorker({ name: 'atlas-statblock-importer-ocr' }),
+    createWorker: () => new OcrWorker({ name: 'atlas-books-ocr' }),
     loadPayload: inlinedOcrPayload,
   });
 }

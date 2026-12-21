@@ -48,7 +48,7 @@ export class PanelLayers {
     const cover = from && options.cover();
     const decoded = cover ? this.pictures.decodeWithin(cover, activeDocument) : null;
     const host = await atlas.views.overlayHost().catch((error: unknown) => {
-      console.error('[Atlas Statblock Importer] Atlas could not show its view:', error);
+      console.error('[Atlas Books] Atlas could not show its view:', error);
       return null;
     });
     await decoded;

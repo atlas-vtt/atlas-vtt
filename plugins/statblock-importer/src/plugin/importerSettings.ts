@@ -64,7 +64,7 @@ export class ImporterSettings {
   readonly getSnapshot = (): ImporterSettingsData => this.data;
 
   async load(): Promise<void> {
-    const raw = await this.file.loadData().catch((error: unknown) => console.error('[Atlas Statblock Importer] The settings could not be read', error));
+    const raw = await this.file.loadData().catch((error: unknown) => console.error('[Atlas Books] The settings could not be read', error));
     if (isPlainRecord(raw)) {
       this.read = raw;
       this.set(parseSettings(raw));
@@ -74,7 +74,7 @@ export class ImporterSettings {
       if (await setAsideData(this.file)) showNotice(t('reader.settings.setAside'));
     } catch (error: unknown) {
       this.held = true;
-      console.error('[Atlas Statblock Importer] The settings could not be read nor set aside, and are not written', error);
+      console.error('[Atlas Books] The settings could not be read nor set aside, and are not written', error);
     }
   }
 
@@ -145,7 +145,7 @@ export class ImporterSettings {
   }
 
   private save(): void {
-    this.saving = this.file.saveData(settingsFileData(this.data, this.read)).catch((error: unknown) => console.error('[Atlas Statblock Importer] The settings could not be written', error)).finally(() => {
+    this.saving = this.file.saveData(settingsFileData(this.data, this.read)).catch((error: unknown) => console.error('[Atlas Books] The settings could not be written', error)).finally(() => {
       this.saving = null;
       if (!this.again) return;
       this.again = false;

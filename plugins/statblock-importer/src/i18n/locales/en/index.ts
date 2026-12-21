@@ -3,6 +3,7 @@ import { atlas } from './atlas';
 import { book } from './book';
 import { entry } from './entry';
 import { fix } from './fix';
+import { former } from './former';
 import { found } from './found';
 import { kit } from './kit';
 import { library } from './library';
@@ -18,7 +19,7 @@ import { undo } from './undo';
 import { watch } from './watch';
 import { extractingTexts } from './extracting';
 
-const releaseTexts = { ...atlas, ...book, ...entry, ...fix, ...found, ...kit, ...library, ...panel, ...reader, ...recognition, ...scan, ...shell, ...teach, ...template, ...tokens, ...undo, ...watch };
+const releaseTexts = { ...atlas, ...book, ...entry, ...fix, ...former, ...found, ...kit, ...library, ...panel, ...reader, ...recognition, ...scan, ...shell, ...teach, ...template, ...tokens, ...undo, ...watch };
 
 /**
  * The importer's English texts: the source every other language translates. A build that extracts no statblocks

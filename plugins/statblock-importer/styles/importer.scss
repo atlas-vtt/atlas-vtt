@@ -1,4 +1,4 @@
-// Atlas Statblock Importer. Every rule sits under `.asi-importer` (the build fails on any other),
+// Atlas Books. Every rule sits under `.asi-importer` (the build fails on any other),
 // since Atlas's stylesheet and this one share the window. Tokens and mixins are in `kit/`; the UI
 // kit's components bring their own stylesheets (`src/ui/kit/`).
 @use 'kit/tokens' as *;

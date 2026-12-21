@@ -1,5 +1,5 @@
 {
-  "name": "atlas-statblock-importer",
+  "name": "atlas-books",
   "version": "0.0.1",
   "private": true,
   "description": "Reads the PDF books you own inside Atlas VTT, makes tokens from their pictures and shows a piece of a page to your players.",

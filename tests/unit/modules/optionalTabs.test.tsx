@@ -94,7 +94,7 @@ describe("the Books tab's offer while Atlas Books does not serve it", () => {
     const open = vi.spyOn(window, 'open').mockReturnValue(null);
     render(<ModuleOffer app={app} module={BOOKS} />, { wrapper });
     act(() => screen.getByRole('button', { name: 'Get' }).click());
-    expect(open).toHaveBeenCalledWith(`obsidian://show-plugin?id=${BOOKS.pluginId}`);
+    expect(open).toHaveBeenCalledWith('obsidian://show-plugin?id=atlas-books');
   });
 
   it('offers to turn it on where it is installed but off', async () => {

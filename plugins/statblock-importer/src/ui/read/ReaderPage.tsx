@@ -56,7 +56,7 @@ function useReaderPage(page: number, box: React.RefObject<HTMLDivElement | null>
       job.reader.page(page).then((read) => {
         if (live) setData({ page, data: read });
       }, (error: unknown) => {
-        if (!stoppedTask(error)) console.error(`[Atlas Statblock Importer] Page ${page + 1} could not be read for the reader`, error);
+        if (!stoppedTask(error)) console.error(`[Atlas Books] Page ${page + 1} could not be read for the reader`, error);
       });
     };
     const delay = immediate ? 0 : hasLeafTurning(box.current) ? LEAF_SETTLE_MS : pagingFast ? FAST_READ_DELAY_MS : 0;

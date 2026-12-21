@@ -66,11 +66,11 @@ function atlasSourcesMarkdown({ commit, repositoryUrl, atlasFiles, changedFiles 
   const lines = [
     '# Atlas sources',
     '',
-    `The importer is developed in the Atlas VTT repository (${repositoryUrl}), in \`plugins/statblock-importer/\`. It compiles in some of Atlas's own modules, and its build reuses Atlas's styles and one of Atlas's Vite plugins. Those files are copied here under \`atlas/\`, at the paths they have in Atlas VTT, from commit \`${commit}\`:`,
+    `Atlas Books is developed in the Atlas VTT repository (${repositoryUrl}), in \`plugins/statblock-importer/\`. It compiles in some of Atlas's own modules, and its build reuses Atlas's styles and one of Atlas's Vite plugins. Those files are copied here under \`atlas/\`, at the paths they have in Atlas VTT, from commit \`${commit}\`:`,
     '',
     `${repositoryUrl}/tree/${commit}`,
     '',
-    'The copies are byte for byte the files of that commit. Only the importer\'s own imports of them were changed, from paths into the Atlas repository to paths into `atlas/`; those files are listed at the end.',
+    'The copies are byte for byte the files of that commit. Only Atlas Books\' own imports of them were changed, from paths into the Atlas repository to paths into `atlas/`; those files are listed at the end.',
     '',
     '## Files',
     '',
@@ -122,7 +122,7 @@ function versionProblems(manifest, versions, version) {
   if (versions[manifest.version] !== manifest.minAppVersion) {
     problems.push(`versions.json must map ${manifest.version} to ${manifest.minAppVersion} (minAppVersion).`);
   }
-  if (manifest.id !== 'atlas-statblock-importer') problems.push(`manifest.json id is ${manifest.id}.`);
+  if (manifest.id !== 'atlas-books') problems.push(`manifest.json id is ${manifest.id}.`);
   if (manifest.isDesktopOnly !== true) problems.push('manifest.json must set isDesktopOnly, as Atlas VTT does.');
   return problems;
 }

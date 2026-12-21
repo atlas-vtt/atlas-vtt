@@ -200,7 +200,7 @@ export class BookSync {
         this.record(link, step, answer);
       }
     } catch (error: unknown) {
-      console.error('[Atlas Statblock Importer] The books could not be handed to Atlas', error);
+      console.error('[Atlas Books] The books could not be handed to Atlas', error);
     } finally {
       link.busy = false;
     }
@@ -246,7 +246,7 @@ export class BookSync {
       const refusals = (link.refusals.get(key) ?? 0) + 1;
       link.refusals.set(key, refusals);
       link.resting.set(key, Date.now() + restAfter(refusals));
-      console.error(`[Atlas Statblock Importer] Atlas refused ${key}`, answer.refused);
+      console.error(`[Atlas Books] Atlas refused ${key}`, answer.refused);
       return;
     }
     link.refusals.delete(key);

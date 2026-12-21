@@ -9,7 +9,7 @@ beforeAll(() => {
   vi.stubGlobal('window', globalThis);
 });
 
-const DIR = '.obsidian/plugins/atlas-statblock-importer';
+const DIR = '.obsidian/plugins/atlas-books';
 const A = 'a'.repeat(64);
 const white: GrayImage = { width: 4, height: 4, data: new Uint8Array(16).fill(255) };
 

@@ -176,7 +176,7 @@ export class BookSearchIndex {
       await this.buildFromWorker(signal);
     } catch (error: unknown) {
       if (!signal.aborted && !stoppedTask(error)) {
-        console.error('[Atlas Statblock Importer] Search indexing stopped unexpectedly', error);
+        console.error('[Atlas Books] Search indexing stopped unexpectedly', error);
       }
       if (!this.disposed && this.phase === 'indexing') {
         this.phase = 'idle';
@@ -260,7 +260,7 @@ export class BookSearchIndex {
     const { files, sha256 } = this.deps;
     if (!files || this.disposed || this.forgotten) return;
     void files.write(sha256, data, () => !this.disposed && !this.forgotten).catch((error: unknown) => {
-      console.error('[Atlas Statblock Importer] The search index could not be written', error);
+      console.error('[Atlas Books] The search index could not be written', error);
     });
   }
 

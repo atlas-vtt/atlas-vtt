@@ -120,7 +120,7 @@ describe('a book opened over Atlas\'s view', () => {
     const [shown] = panels();
     const names = (): (string | null | undefined)[] => [shown?.frame.getAttribute('aria-label'), shown?.host.querySelector('.asi-scan__file')?.textContent];
     expect(names()).toEqual(['Deep Dwellers', 'Deep Dwellers']);
-    act(() => importer.atlasNames.set([{ id: job.sha256, name: 'My bestiary', provider: 'atlas-statblock-importer', collectionId: 'c1' }]));
+    act(() => importer.atlasNames.set([{ id: job.sha256, name: 'My bestiary', provider: 'atlas-books', collectionId: 'c1' }]));
     expect(names()).toEqual(['My bestiary', 'My bestiary']);
     act(() => button(shown!.frame, 'Stash (M)').click());
     expect(document.querySelector('.asi-stash__face')?.getAttribute('aria-label')).toBe('My bestiary');

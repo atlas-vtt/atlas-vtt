@@ -19,7 +19,7 @@ function CollectionField({ tokens, collections, chosen, hint, onMade }: { tokens
   const options = useMemo(() => collections.map((collection) => ({ value: collection.id, label: collection.name })), [collections]);
   const make = async (): Promise<void> => {
     const made = await tokens.newCollection().catch((error: unknown) => {
-      console.error('[Atlas Statblock Importer] Atlas could not make the collection', error);
+      console.error('[Atlas Books] Atlas could not make the collection', error);
       return null;
     });
     if (!made) return;

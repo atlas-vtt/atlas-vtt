@@ -103,7 +103,7 @@ export class TokenPictures<P extends HeldPicture = ImageBitmap> {
     }, (error: unknown) => {
       if (controller.signal.aborted) return;
       held.making = null;
-      console.error('[Atlas Statblock Importer] A token\'s picture could not be drawn', error);
+      console.error('[Atlas Books] A token\'s picture could not be drawn', error);
     });
   }
 

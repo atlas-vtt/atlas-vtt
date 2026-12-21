@@ -20,7 +20,7 @@ const treeshake = { moduleSideEffects: (id: string): boolean => !(PURE_SOURCES.s
 const extracts = process.env.ASI_EXTRACTS !== 'off';
 const EXTRACTS_DESCRIPTION = 'Reads the statblocks of a PDF you own into Atlas VTT statblock notes, offline and without any network access.';
 const BANNER = extracts
-  ? `/*! Atlas Statblock Importer — Copyright (C) 2026 Fabian Urbanek
+  ? `/*! Atlas Books — Copyright (C) 2026 Fabian Urbanek
  * SPDX-License-Identifier: AGPL-3.0-only
  * Contains MuPDF (AGPL-3.0-or-later, Artifex Software, Inc.): the unmodified wasm of the npm
  * package mupdf, gzipped and base64-encoded.
@@ -28,7 +28,7 @@ const BANNER = extracts
  * npm package tesseract.js-core, and the LSTM part of Tesseract's English language data
  * (Apache-2.0) from the npm package @tesseract.js-data/eng, both gzipped and base64-encoded.
  */`
-  : `/*! Atlas Statblock Importer — Copyright (C) 2026 Fabian Urbanek
+  : `/*! Atlas Books — Copyright (C) 2026 Fabian Urbanek
  * SPDX-License-Identifier: AGPL-3.0-only
  * Contains MuPDF (AGPL-3.0-or-later, Artifex Software, Inc.): the unmodified wasm of the npm
  * package mupdf, gzipped and base64-encoded.

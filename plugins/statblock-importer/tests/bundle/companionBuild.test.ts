@@ -26,7 +26,7 @@ describe('the built companion', () => {
 
   it('ships main.js, styles.css and manifest.json and nothing else', () => {
     expect(statSync(path.join(out, 'main.js')).size).toBeGreaterThan(5_000_000);
-    expect(JSON.parse(readFileSync(path.join(out, 'manifest.json'), 'utf8'))).toMatchObject({ id: 'atlas-statblock-importer', isDesktopOnly: true });
+    expect(JSON.parse(readFileSync(path.join(out, 'manifest.json'), 'utf8'))).toMatchObject({ id: 'atlas-books', isDesktopOnly: true });
     expect(statSync(path.join(out, 'styles.css')).isFile()).toBe(true);
   });
 

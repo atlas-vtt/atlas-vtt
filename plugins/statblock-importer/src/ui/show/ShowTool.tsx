@@ -55,7 +55,7 @@ export function ShowTool({ viewer }: ToolProps): React.JSX.Element {
       dispatch({ type: shown ? 'shown' : 'failed' });
       if (shown) setLast(area);
     }, (error: unknown) => {
-      console.error('[Atlas Statblock Importer] A piece of a page could not be shown to the players', error);
+      console.error('[Atlas Books] A piece of a page could not be shown to the players', error);
       showNotice(t('reader.show.failed'));
       dispatch({ type: 'failed' });
     }).finally(() => {

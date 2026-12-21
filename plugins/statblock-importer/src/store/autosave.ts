@@ -35,7 +35,7 @@ export class Autosave<T> {
     this.pending = null;
     if (value !== null) {
       this.chain = this.chain.then(() => this.files.write(value)).catch((error: unknown) => {
-        console.error(`[Atlas Statblock Importer] The ${this.kind} could not be written`, error);
+        console.error(`[Atlas Books] The ${this.kind} could not be written`, error);
         if (!this.removed) this.pending ??= value;
       });
     }
@@ -47,7 +47,7 @@ export class Autosave<T> {
     this.removed = true;
     this.cancel();
     this.pending = null;
-    this.chain = this.chain.then(() => this.files.remove(sha256)).catch((error: unknown) => console.error(`[Atlas Statblock Importer] The ${this.kind} could not be removed`, error));
+    this.chain = this.chain.then(() => this.files.remove(sha256)).catch((error: unknown) => console.error(`[Atlas Books] The ${this.kind} could not be removed`, error));
     return this.chain;
   }
 

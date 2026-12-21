@@ -1,7 +1,10 @@
 import { ItemView, type ViewStateResult, type WorkspaceLeaf } from 'obsidian';
 import { viewKey } from './bookViews';
 
-/** The view of a book in a window of its own, as Obsidian keeps it in its layout and restores it at start. */
+/**
+ * The view of a book in a window of its own, as Obsidian keeps it in its layout and restores it at start. Named by the
+ * plugin's former id (`formerPlugin.ts`) and kept, so the windows saved under it come back after the move to Atlas Books.
+ */
 export const BOOK_WINDOW_VIEW = 'atlas-statblock-importer-book';
 
 /** What a book's window asks of the books' windows (`BookWindows`). */

@@ -82,7 +82,7 @@ export async function currentProfiles(store: ProfileStore): Promise<readonly Rea
     await store.load();
     return store.profiles();
   } catch (error: unknown) {
-    console.error('[Atlas Statblock Importer] The vault\'s reading profiles could not be read', error);
+    console.error('[Atlas Books] The vault\'s reading profiles could not be read', error);
     return BUILT_IN_PROFILES;
   }
 }

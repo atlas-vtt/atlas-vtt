@@ -13,7 +13,7 @@ export class WordCache {
     const known = this.pages.get(page);
     if (known) return known;
     const read = this.layer(page).then(pageWords, (error: unknown) => {
-      console.error(`[Atlas Statblock Importer] The words of page ${page + 1} could not be read`, error);
+      console.error(`[Atlas Books] The words of page ${page + 1} could not be read`, error);
       this.pages.delete(page);
       return [];
     });

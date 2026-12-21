@@ -4,7 +4,10 @@ import type { Rect } from './panelGeometry';
 import type { PanelMode, PanelRecord } from './panelPlace';
 import { around } from './panelShape';
 
-/** Obsidian's device-local storage key: how the importer's panels opened last on this device, never synced. */
+/**
+ * Obsidian's device-local storage key: how the importer's panels opened last on this device, never synced. Named by the
+ * plugin's former id (`formerPlugin.ts`) and kept, so the panels open where they did before the move to Atlas Books.
+ */
 export const PANEL_PREFS_KEY = 'atlas-statblock-importer-panels';
 
 /** The mode a panel opens in and the box it floats in, as last left. */

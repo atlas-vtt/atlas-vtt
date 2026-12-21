@@ -18,7 +18,7 @@ beforeAll(() => {
   vi.stubGlobal('window', globalThis);
 });
 
-const DIR = '.obsidian/plugins/atlas-statblock-importer';
+const DIR = '.obsidian/plugins/atlas-books';
 const A = 'a'.repeat(64);
 const B = 'b'.repeat(64);
 const C = 'c'.repeat(64);

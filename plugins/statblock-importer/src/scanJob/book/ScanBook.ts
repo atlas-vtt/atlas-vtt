@@ -124,7 +124,7 @@ export class ScanBook {
     try {
       reading = await this.deps.readBox(box);
     } catch (error: unknown) {
-      console.error('[Atlas Statblock Importer] The box could not be read', error);
+      console.error('[Atlas Books] The box could not be read', error);
       reading = { fields: {}, doubts: [plainDoubt('box-unread')] };
     } finally {
       this.deps.store.setState((state) => ({ adding: state.adding.filter((other) => other !== underWay) }));
@@ -137,7 +137,7 @@ export class ScanBook {
 
   /** Takes into the draft what the user changed in the notes saves wrote; while a save runs, once it has ended. */
   readVault(): Promise<void> {
-    if (!this.busy) return this.adopt().catch((error: unknown) => console.error('[Atlas Statblock Importer] The saved notes could not be read', error));
+    if (!this.busy) return this.adopt().catch((error: unknown) => console.error('[Atlas Books] The saved notes could not be read', error));
     this.readAfterSave = true;
     return Promise.resolve();
   }
@@ -246,7 +246,7 @@ export class ScanBook {
     const { draft, lastImport } = this.state;
     if (!draft || !lastImport) return null;
     const done = await undoImport(this.deps.vault(), this.deps.atlas()?.tokens ?? null, lastImport, draft).catch((error: unknown) => {
-      console.error('[Atlas Statblock Importer] The import could not be undone', error);
+      console.error('[Atlas Books] The import could not be undone', error);
       return messageOf(error);
     });
     if (typeof done === 'string') return done;

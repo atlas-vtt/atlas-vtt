@@ -172,7 +172,7 @@ export class BookReading {
     try {
       await this.deps.files.write({ version: 1, pdf: this.deps.pdf, ...reading });
     } catch (error: unknown) {
-      console.error('[Atlas Statblock Importer] The reading could not be kept', error);
+      console.error('[Atlas Books] The reading could not be kept', error);
     }
   }
 }

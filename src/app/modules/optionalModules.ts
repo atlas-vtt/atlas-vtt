@@ -22,7 +22,7 @@ export interface OptionalModule {
 
 export const OPTIONAL_MODULES: readonly OptionalModule[] = [{
   tab: 'books',
-  pluginId: 'atlas-statblock-importer',
+  pluginId: 'atlas-books',
   name: 'am.module.books.name',
   description: 'am.module.books.description',
   icon: BookOpen,

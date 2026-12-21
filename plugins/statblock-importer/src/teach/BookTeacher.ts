@@ -226,7 +226,7 @@ export class BookTeacher {
   /** The Book's teaching file could not be read: it stays as it is, and teaching goes on from what was taught beside it before, if anything was. */
   private async hold(why: unknown): Promise<void> {
     this.held = true;
-    console.error('[Atlas Statblock Importer] The teaching could not be read; what is taught now is saved beside it', why);
+    console.error('[Atlas Books] The teaching could not be read; what is taught now is saved beside it', why);
     const { files, sha256 } = this.deps;
     this.deps.notify(t('teach.held', { file: files.besidePath(sha256) }));
     const beside = await files.readBeside(sha256).catch(() => null);
@@ -289,7 +289,7 @@ export class BookTeacher {
           if (this.stop.signal.aborted) continue;
           this.heldValues.failed();
           this.settle(false);
-          if (silent) console.error('[Atlas Statblock Importer] The book could not be read again', error);
+          if (silent) console.error('[Atlas Books] The book could not be read again', error);
           else this.send({ type: 'failed', step, message: messageOf(error) });
         }
       } while (this.again && !this.stop.signal.aborted);

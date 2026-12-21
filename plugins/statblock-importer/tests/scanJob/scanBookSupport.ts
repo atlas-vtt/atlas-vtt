@@ -10,7 +10,7 @@ import { memoryAdapter, memoryVault, type MemoryVault } from './scanFixtures';
 
 /** A book under review on its own: its store, a vault and a drafts folder in memory, and the parts a test hands in. */
 
-const PLUGIN_DIR = '.obsidian/plugins/atlas-statblock-importer';
+const PLUGIN_DIR = '.obsidian/plugins/atlas-books';
 
 export interface BookOver {
   readonly book: ScanBook;

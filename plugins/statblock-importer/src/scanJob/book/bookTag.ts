@@ -11,7 +11,7 @@ export async function bookTag(atlas: Atlas | null, pdf: DraftPdf): Promise<strin
     const named = (await atlas?.books?.list())?.find((book) => book.id === pdf.sha256)?.name.trim();
     if (named) return named;
   } catch (error: unknown) {
-    console.error('[Atlas Statblock Importer] Atlas could not list its books', error);
+    console.error('[Atlas Books] Atlas could not list its books', error);
   }
   return titleOf(pdf.fileName, pdf.vaultPath);
 }

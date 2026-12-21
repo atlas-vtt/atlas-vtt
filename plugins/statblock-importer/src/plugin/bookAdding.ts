@@ -87,7 +87,7 @@ async function inVault(parts: AddingParts, pdf: AddedPdf, copied: (done: number,
   try {
     return await parts.keep(source, pdf.collectionId, (bytes) => copied(bytes, source.size));
   } catch (error: unknown) {
-    console.error('[Atlas Statblock Importer] The PDF could not be copied into the vault', error);
+    console.error('[Atlas Books] The PDF could not be copied into the vault', error);
     showNotice(t('library.unadded.copy', { file: source.name }));
     return null;
   }

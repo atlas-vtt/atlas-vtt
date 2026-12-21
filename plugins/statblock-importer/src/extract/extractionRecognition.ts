@@ -72,7 +72,7 @@ export class ExtractionRecognition {
     if (this.closed || this.layingOut || !this.done || !this.deps.read()) return;
     this.layingOut = true;
     this.deps.layOut(this.laying.signal).catch((error: unknown) => {
-      if (!this.laying.signal.aborted) console.error('[Atlas Statblock Importer] The recognised pages could not be laid out', error);
+      if (!this.laying.signal.aborted) console.error('[Atlas Books] The recognised pages could not be laid out', error);
     });
   }
 

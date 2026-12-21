@@ -27,7 +27,7 @@ export function copyLink(link: string | null): void {
   }
   navigator.clipboard.writeText(link).then(
     () => showNotice(t('reader.link.copied')),
-    (error: unknown) => console.error('[Atlas Statblock Importer] The link could not be copied', error),
+    (error: unknown) => console.error('[Atlas Books] The link could not be copied', error),
   );
 }
 

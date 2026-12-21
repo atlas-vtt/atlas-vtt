@@ -113,7 +113,7 @@ export class Covers {
             await this.write(sha256, await render());
           }
         } catch (error: unknown) {
-          if (!stoppedTask(error)) console.error('[Atlas Statblock Importer] The cover could not be drawn', error);
+          if (!stoppedTask(error)) console.error('[Atlas Books] The cover could not be drawn', error);
         }
         if (this.queued.get(sha256) === render) this.queued.delete(sha256);
         if (!this.queued.has(sha256)) this.release(sha256);
