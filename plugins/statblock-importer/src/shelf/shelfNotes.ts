@@ -4,6 +4,7 @@ import type { ShelfBookResult } from './shelfSearch';
 import type { ShelfRecords } from './shelfTypes';
 
 const NONE: readonly NotedHighlight[] = [];
+const NO_LINES: ReadonlyMap<number, number> = new Map();
 
 /**
  * The highlights the user wrote on in each book, for the search of all books: a book's record is read from disk the
@@ -82,7 +83,7 @@ export function withNoteHits(books: readonly ShelfBookResult[], notes: ReadonlyM
   const listed = new Set(books.map((book) => book.sha256));
   for (const [sha256, hits] of notes) {
     if (listed.has(sha256) || hits.length === 0) continue;
-    joined.push({ sha256, title: titles.get(sha256) ?? '', count: hits.length, tier: 1, top: [], alike: [], notes: hits });
+    joined.push({ sha256, title: titles.get(sha256) ?? '', count: hits.length, tier: 1, top: [], byPage: [], pageLines: NO_LINES, shown: 0, alike: [], notes: hits });
   }
   return joined;
 }

@@ -116,13 +116,17 @@ describe('one book\'s answer to a search of all books', () => {
     ['A lanterm stands here.'],
   ];
 
-  it('counts every title and line that holds the search and shows the book\'s best few, titles first', async () => {
+  it('counts every title and line that holds the search and shows the book\'s best few, titles first, and as an index lists them, a line a page', async () => {
     const stage = await shelfStage([{ title: 'Amber Roads', pages, indexed: true }, book('Ridge Book', 'ridge', { indexed: true })]);
     const release = stage.shelf.hold();
     await until(() => settled(stage.shelf));
     const [found, ...others] = await answers(stage.shelf, 'lantern');
     expect(others).toEqual([]);
     expect([found?.title, found?.count, found?.tier, found?.top.map((hit) => `${hit.kind} ${hit.page}`)]).toEqual(['Amber Roads', 1 + 5 + 180, 0, ['heading 0', 'text 0', 'text 0', 'text 0', 'text 0']]);
+    // The title's own line is the title's; each page's lines are counted beside the line that stands for them.
+    expect([found?.byPage.map((hit) => `${hit.kind} ${hit.page}`), [...found?.pageLines ?? []], found?.shown]).toEqual([
+      ['heading 0', 'text 0', 'text 1', 'text 2', 'text 3'], [[0, 4], [1, 6], [2, 6], [3, 6]], 1 + 5 + 3 * 6,
+    ]);
     release();
     stage.shelf.release();
   });

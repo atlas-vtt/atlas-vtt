@@ -1,41 +1,58 @@
 // The search of the books' text under Atlas's books on its Books tab: a section of Atlas's content, headed as Atlas
-// heads its own, with each book that holds the search and its results under it.
+// heads its own, with an index of each book that holds the search: its cover and name, then its sections and pages.
 @use '../kit/tokens' as *;
 @use '../kit/mixins' as *;
+@use 'reader' as reader;
 
-/// Where a book's name, and the lines under it, begin: past the row's inset and the cover.
-$cover-width: 26px;
-$cover-height: 34px;
-$line-start: $spacing-s + $cover-width + $spacing-m;
+/// The book's cover beside its name, a small copy of the Books grid's.
+$cover-width: 40px;
+$cover-height: 56px;
+/// The room around the cover inside a book's row, which its surface takes on hover: its corner is the cover's plus it.
+$cover-room: $spacing-xs;
+/// Where a book's name, and its results' pages under it, begin: past the cover, from the content's edge.
+$line-start: $cover-width + $spacing-m;
+/// A result's surface reaches this far before its page and past its end.
+$hit-room: $spacing-s;
+/// The page column: as wide as "p. 1234" in tabular figures, so every page ends on one line.
+$page-width: 56px;
+/// The widest the list grows: an index reads in one sweep of the eye, not across a wide window.
+$list-width: 880px;
+/// A match in a result, laid on as the reader lays the search's matches on the page: the same yellow, as strong as the
+/// theme's text allows.
+$mark-dark: color-mix(in srgb, #{reader.$found} 30%, transparent);
+$mark-light: color-mix(in srgb, #{reader.$found} 80%, transparent);
 
 @mixin library-find {
   .asi-importer {
-    &.asi-library-find-host {
-      // Set apart from Atlas's books over it as its sections are from each other.
-      padding-block: $spacing-l;
-    }
-
     .asi-library-find {
-      @include atlas-flex-col($spacing-s);
+      @include atlas-flex-col($spacing-m);
     }
 
-    // As Atlas heads a section of its content: its name, its count, and a chevron that folds it away.
+    // Atlas's own section header (`SectionHeader`, `.atlas-section-header` in its `_body.scss`), as it is drawn there.
+    .asi-library-find__head-row {
+      @include atlas-flex-row($spacing-s);
+      margin-left: -$spacing-xs;
+    }
+
     .asi-library-find__head {
       @include atlas-flex-row($spacing-xs);
-      align-self: flex-start;
+      flex: 1 0 auto;
+      max-width: 100%;
       height: 24px;
-      margin-inline: -$spacing-xs;
-      padding-inline: $spacing-xs;
+      margin: 0;
+      padding: 0 $spacing-xs;
       border-radius: $radius-s;
       color: var(--text-normal);
       cursor: pointer;
       user-select: none;
       outline: none;
 
-      @media (hover: hover) {
-        &:hover {
-          background-color: var(--background-modifier-hover);
-        }
+      &:hover {
+        background-color: var(--background-modifier-hover);
+      }
+
+      &:active {
+        background-color: var(--background-modifier-active-hover);
       }
 
       h3 {
@@ -47,8 +64,8 @@ $line-start: $spacing-s + $cover-width + $spacing-m;
     }
 
     .asi-library-find__count {
-      color: var(--text-muted);
       font-size: $font-ui-smaller;
+      color: var(--text-muted);
       font-variant-numeric: tabular-nums;
     }
 
@@ -69,19 +86,21 @@ $line-start: $spacing-s + $cover-width + $spacing-m;
 
     .asi-library-find__list {
       position: relative;
+      max-width: $list-width;
       outline: none;
     }
 
+    // A result: its surface inset to where the book's name begins, never under the cover.
     .asi-library-find__row {
       @include atlas-flex-row($spacing-s);
       position: absolute;
       top: 0;
-      left: 0;
+      left: $line-start - $hit-room;
       right: 0;
       box-sizing: border-box;
       height: 30px;
-      padding-inline: $line-start $spacing-s;
-      border-radius: $radius-m;
+      padding-inline: $hit-room;
+      border-radius: $radius-s + $spacing-xs;
       color: var(--text-muted);
       font-size: $font-ui-small;
       cursor: pointer;
@@ -91,8 +110,8 @@ $line-start: $spacing-s + $cover-width + $spacing-m;
         background: $row-chosen;
         color: var(--text-normal);
 
-        :is(.asi-book-find__page, .asi-book-find__tally) {
-          color: inherit;
+        .asi-library-find__page {
+          color: var(--text-muted);
         }
       }
 
@@ -100,11 +119,30 @@ $line-start: $spacing-s + $cover-width + $spacing-m;
         height: 46px;
       }
 
+      // A result's page, its text and what follows read on one baseline, whatever their sizes.
+      &:is([data-kind='page'], [data-kind='section'], [data-kind='contents']) {
+        align-items: baseline;
+        line-height: 30px;
+      }
+
+      // A book's row: its cover at the content's edge, its surface around the cover, concentric with it.
       &[data-kind='book'] {
-        height: 44px;
-        padding-inline-start: $spacing-s;
+        left: -$cover-room;
+        height: 64px;
+        padding: $cover-room;
         gap: $spacing-m;
+        border-radius: $radius-s + $cover-room;
         color: var(--text-normal);
+      }
+
+      // The button that shows all of a book's results, or fewer: quiet text, lit as a button is, not as a row.
+      &[data-kind='more'] {
+        right: auto;
+        padding: 0;
+
+        &[aria-selected='true'] {
+          background: none;
+        }
       }
     }
 
@@ -116,8 +154,10 @@ $line-start: $spacing-s + $cover-width + $spacing-m;
       width: $cover-width;
       height: $cover-height;
       overflow: hidden;
-      border-radius: 3px;
+      border-radius: $radius-s;
       background: var(--background-modifier-hover);
+      // The Books grid's cover: lifted by a soft shadow, its edge kept on any cover by a faint line.
+      box-shadow: 0 1px 3px rgb(0 0 0 / 0.25), 0 0 0 1px var(--background-modifier-border);
       color: var(--text-faint);
 
       img {
@@ -132,20 +172,113 @@ $line-start: $spacing-s + $cover-width + $spacing-m;
       }
     }
 
-    .asi-library-find__title {
+    .asi-library-find__book {
+      display: flex;
       flex: 1 1 auto;
+      flex-direction: column;
+      gap: 2px;
       min-width: 0;
+    }
+
+    .asi-library-find__title {
+      font-size: $font-ui-small;
       font-weight: $font-weight-semibold;
       @include atlas-truncate;
     }
 
-    .asi-library-find__more {
+    .asi-library-find__matches {
       color: var(--text-muted);
       font-size: $font-ui-smaller;
+      font-variant-numeric: tabular-nums;
+    }
+
+    // The page, first, in a column of its own: quiet, its figures of one width, so the pages read down as a list.
+    .asi-library-find__page {
+      flex: none;
+      width: $page-width;
+      color: var(--text-faint);
+      font-size: $font-ui-smaller;
+      font-variant-numeric: tabular-nums;
+      @include atlas-truncate;
+    }
+
+    .asi-library-find__section {
+      flex: 0 1 auto;
+      min-width: 0;
+      color: var(--text-normal);
+      font-weight: $font-weight-medium;
+      @include atlas-truncate;
+    }
+
+    // A line takes only its own length, so what follows it stands beside it; what leads up to its match is cut to the
+    // row's width already (`leadFor`), and shows whole.
+    .asi-library-find__row .asi-book-find__line,
+    .asi-library-find__row .asi-book-find__rest {
+      flex: 0 1 auto;
+    }
+
+    .asi-library-find__row .asi-book-find__lead {
+      flex: none;
+      max-width: none;
+    }
+
+    // Reaching a pixel past the match on either side, without moving the text around it.
+    .asi-library-find__row mark {
+      margin-inline: -1px;
+      padding-inline: 1px;
+      border-radius: 3px;
+      background: $mark-dark;
+      color: var(--text-normal);
+      font-weight: inherit;
+      box-decoration-break: clone;
+    }
+
+    .asi-library-find__aside {
+      flex: none;
+      color: var(--text-faint);
+      font-size: $font-ui-smaller;
+      font-variant-numeric: tabular-nums;
+
+      &::before {
+        content: '·';
+        margin-inline-end: $spacing-s;
+      }
+    }
+
+    .asi-library-find__more {
+      @include atlas-flex-row($spacing-xs);
+      height: 24px;
+      padding-inline: $hit-room;
+      border-radius: $radius-s;
+      color: var(--text-muted);
+      font-size: $font-ui-smaller;
+      transition: color $transition-fast $transition-ease, background-color $transition-fast $transition-ease;
+
+      svg {
+        width: $icon-xs;
+        height: $icon-xs;
+        transition: transform $transition-fast $transition-ease;
+      }
+
+      &[data-open] svg {
+        transform: rotate(180deg);
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        &,
+        svg {
+          transition: none;
+        }
+      }
     }
 
     .asi-library-find__row[aria-selected='true'] .asi-library-find__more {
+      background: var(--background-modifier-hover);
       color: var(--text-normal);
+    }
+
+    .asi-library-find__row:active .asi-library-find__more {
+      background: var(--background-modifier-active-hover);
     }
 
     // The results that answered the query before, while the one just typed is looked up.
@@ -154,7 +287,12 @@ $line-start: $spacing-s + $cover-width + $spacing-m;
     }
 
     .asi-library-find .asi-book-find__note {
+      max-width: $list-width;
       padding-inline: 0;
     }
+  }
+
+  .asi-importer:where(.theme-light *) .asi-library-find__row mark {
+    background: $mark-light;
   }
 }

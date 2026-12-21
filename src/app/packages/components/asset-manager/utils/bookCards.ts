@@ -60,6 +60,12 @@ export function bookCard(app: App, book: StoredBook, status: BookStatus | null, 
   };
 }
 
+/** The books listed on the shelf of the tallest cover listed, not the collection's: else a search's shorter covers stand under empty room. */
+export function onListedShelf(assets: AnyAsset[]): AnyAsset[] {
+  const shelf = assets.reduce((tallest, asset) => (asset.type === 'books' ? Math.max(tallest, heightShare(asset.cover)) : tallest), 0);
+  return assets.map((asset) => (asset.type === 'books' && asset.shelf !== shelf ? { ...asset, shelf } : asset));
+}
+
 /** The shape a cover of `aspect` (its width over its height) is shown in; null where it is not given. */
 export function aspectShape(aspect: number | null | undefined): CoverShape | null {
   return aspect ? coverShape(aspect, 1) : null;

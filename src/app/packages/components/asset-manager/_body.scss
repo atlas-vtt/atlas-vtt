@@ -196,6 +196,11 @@
 
 .atlas-content-sections {
   @include atlas-flex-col($gap: $spacing-l);
+
+  // No section to show (a search of the books' text whose names match nothing): no gap for it in the content either.
+  &:empty {
+    display: none;
+  }
 }
 
 .atlas-content-section {

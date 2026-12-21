@@ -15,13 +15,14 @@ import { shaOf, shelfStage, until, type ShelfStage, type StageBook } from '../su
  * changes.
  */
 
-const MANY = Array.from({ length: 9 }, (_, at) => `The ${at + 1}th lantern of the codex.`);
+/** Nine lines of the search over seven pages: three on the first, one on each of the others. */
+const MANY = Array.from({ length: 7 }, (_, at) => [`The ${at + 1}th lantern of the codex.`, ...(at === 0 ? ['A second lantern here.', 'A third lantern here.'] : [])]);
 const LIBRARY: readonly (StageBook & { readonly collection: string })[] = [
   { title: 'Amber Roads', collection: 'Monsters', pages: [['# Lantern Law', 'A lantern is lit at dusk.', 'No lantern burns by day.'], ['The lantern keeper sleeps.']], indexed: true },
   { title: 'Barrow Law', collection: 'Monsters', pages: [['One lantern stands in the barrow.']], indexed: true },
   { title: 'Cinder Court', collection: 'Monsters', pages: [['Ash and ember only.']], indexed: true },
   { title: 'Deep Lanterns', collection: 'Elsewhere', pages: [['A lantern of another collection.']], indexed: true },
-  { title: 'Ember Codex', collection: 'Monsters', pages: [['Nothing here.'], MANY], indexed: true },
+  { title: 'Ember Codex', collection: 'Monsters', pages: [['Nothing here.'], ...MANY], indexed: true },
 ];
 
 let shelves: ShelfStage | null = null;
@@ -39,7 +40,7 @@ interface Searching {
   readonly host: HTMLElement;
   readonly closed: ReturnType<typeof vi.fn>;
   readonly search: (query: string) => void;
-  /** Each row mounted: its kind and what it says first (a book's name, a result's match, a heading's title, the row that shows more). */
+  /** Each row mounted: its kind and what it says first (a book's name, a result's match, a section's title, the button that shows more), and what it adds after. */
   readonly rows: () => string[];
   readonly settled: () => Promise<void>;
 }
@@ -71,8 +72,9 @@ async function searching(query: string, collection = 'Monsters', library: typeof
   });
   search(query);
   const rows = (): string[] => [...host.querySelectorAll<HTMLElement>('.asi-library-find__row')].map((row) => {
-    const said = row.querySelector('.asi-library-find__title, .asi-book-find__noted, mark, .asi-book-find__label, .asi-library-find__more')?.textContent ?? '';
-    return `${row.dataset.kind ?? ''} ${said}`;
+    const said = row.querySelector('.asi-library-find__title, .asi-book-find__noted, mark, .asi-library-find__section, .asi-library-find__more')?.textContent ?? '';
+    const aside = row.querySelector('.asi-library-find__aside')?.textContent;
+    return [row.dataset.kind ?? '', said, ...(aside ? [`(${aside})`] : [])].join(' ');
   });
   const settled = async (): Promise<void> => {
     await until(() => host.querySelector('.asi-library-find[data-stale]') === null && rows().length > 0);
@@ -82,25 +84,27 @@ async function searching(query: string, collection = 'Monsters', library: typeof
 }
 
 describe('the search of the books\' text on Atlas\'s Books tab', () => {
-  it('lists the books of the collection shown that hold the search, each with its count and its best few results, their match marked and their page named', async () => {
+  it('lists the books of the collection shown that hold the search, each with its count and an index of its best few results: its titles once, a row a page with its page first and its match marked', async () => {
     const { host, rows, settled } = await searching('lantern');
     await settled();
     expect(host.classList.contains('asi-importer')).toBe(true);
     expect(host.querySelector('.asi-library-find__head h3')?.textContent).toBe(t('library.find.inText'));
     // Deep Lanterns is in another collection; Cinder Court holds nothing of it.
+    // The title's own line is the title's row; Amber Roads shows all it holds, Ember Codex the first five of its seven pages.
     expect(rows()).toEqual([
-      'book Amber Roads', 'heading Lantern Law', 'text Lantern', 'text lantern', 'text lantern', 'text lantern',
-      'book Barrow Law', 'text lantern',
-      'book Ember Codex', 'text lantern', 'text lantern', 'text lantern', 'text lantern', 'text lantern', `more ${t('library.find.showAll', { count: 9 })}`,
+      'book Amber Roads', `section Lantern Law (${t('library.find.section')})`, `page lantern (${t('library.find.matches', { count: 2 })})`, 'page lantern',
+      'book Barrow Law', 'page lantern',
+      'book Ember Codex', `page lantern (${t('library.find.matches', { count: 3 })})`, 'page lantern', 'page lantern', 'page lantern', 'page lantern',
+      `more ${t('library.find.showAll', { count: 9 })}`,
     ]);
     expect(host.querySelector('.asi-library-find__count')?.textContent).toBe('15');
-    const counts = [...host.querySelectorAll('.asi-library-find__row[data-kind="book"] .asi-book-find__tally')].map((tally) => tally.textContent);
-    expect(counts).toEqual(['5', '1', '9']);
+    const counts = [...host.querySelectorAll('.asi-library-find__row[data-kind="book"] .asi-library-find__matches')].map((tally) => tally.textContent);
+    expect(counts).toEqual([5, 1, 9].map((count) => t('library.find.matches', { count })));
     expect(host.querySelector<HTMLImageElement>('.asi-library-find__row[data-kind="book"] img')?.getAttribute('src')).toBe(`cover://${shaOf(0)}`);
-    // Ember Codex's lines are on its second page, which prints 12.
-    const pages = [...host.querySelectorAll('.asi-library-find__row[data-kind="text"] .asi-book-find__page')].map((page) => page.textContent);
-    expect(pages.slice(-5)).toEqual(Array(5).fill(t('book.find.page', { page: '12' })));
-    expect(pages[0]).toBe(t('book.find.page', { page: '1' }));
+    // The page leads each result; Ember Codex's lines begin on its second page, which prints 12.
+    const pages = [...host.querySelectorAll('.asi-library-find__row:is([data-kind="page"], [data-kind="section"])')].map((row) => row.firstElementChild);
+    expect(pages.map((page) => page?.className)).toEqual(Array(9).fill('asi-library-find__page'));
+    expect(pages.map((page) => page?.textContent)).toEqual(['1', '1', '2', '1', '12', '13', '14', '15', '16'].map((page) => t('book.find.page', { page })));
   });
 
   it('keeps what it found, faded, in the same box while the next query is looked up, then shows that query\'s', async () => {
@@ -111,26 +115,28 @@ describe('the search of the books\' text on Atlas\'s Books tab', () => {
     expect(host.querySelector('.asi-library-find[data-stale]')).not.toBeNull();
     expect(rows()[0]).toBe('book Amber Roads');
     await settled();
-    expect(rows()).toEqual(['book Amber Roads', 'text lantern keeper']);
+    expect(rows()).toEqual(['book Amber Roads', 'page lantern keeper']);
     expect(host.querySelector('.asi-library-find__list')).toBe(list);
   });
 
-  it('lists all of a book\'s results at its row that shows more, and its best few again at the same row', async () => {
+  it('lists all of a book\'s results at the button that shows them, and its best few again at the same button', async () => {
     const { host, rows, settled } = await searching('lantern');
     await settled();
     const more = (): HTMLElement | null => host.querySelector('.asi-library-find__row[data-kind="more"]');
     act(() => more()?.click());
-    await until(() => rows().filter((row) => row.startsWith('text')).length === 14);
-    expect(rows().at(-1)).toBe(`more ${t('library.find.showFewer')}`);
+    await until(() => rows().at(-1) === `more ${t('library.find.showFewer')}`);
+    // Ember Codex's seven pages, a row each.
+    expect(rows().slice(-8)).toEqual([`page lantern (${t('library.find.matches', { count: 3 })})`, ...Array(6).fill('page lantern'), `more ${t('library.find.showFewer')}`]);
+    expect(more()?.querySelector('.asi-library-find__more')?.hasAttribute('data-open')).toBe(true);
     act(() => more()?.click());
-    await until(() => rows().filter((row) => row.startsWith('text')).length === 10);
-    expect(rows().at(-1)).toBe(`more ${t('library.find.showAll', { count: 9 })}`);
+    await until(() => rows().at(-1) === `more ${t('library.find.showAll', { count: 9 })}`);
+    expect(more()?.querySelector('.asi-library-find__more')?.hasAttribute('data-open')).toBe(false);
   });
 
   it('closes Atlas\'s asset manager and opens the book at a result pressed, handing its search the query and the result', async () => {
     const { host, closed, settled } = await searching('lantern');
     await settled();
-    act(() => host.querySelectorAll<HTMLElement>('.asi-library-find__row[data-kind="text"]')[4]?.click());
+    act(() => host.querySelectorAll<HTMLElement>('.asi-library-find__row[data-kind="page"]')[2]?.click());
     expect(closed).toHaveBeenCalledTimes(1);
     expect(shelves?.shown).toEqual([shaOf(1)]);
     const handed = shelves?.shelf.take(shaOf(1));
@@ -141,8 +147,8 @@ describe('the search of the books\' text on Atlas\'s Books tab', () => {
     const noted = LIBRARY.map((book, at) => (at === 1 ? { ...book, highlights: [notedHighlight('keeper', 0, 'Ask the lantern keeper.', { text: 'One lantern' })] } : at === 2 ? { ...book, highlights: [notedHighlight('ash', 0, 'Lantern oil hidden here.', { name: 'Oil', text: 'Ash and ember' })] } : book));
     const { host, closed, rows, settled } = await searching('lantern', 'Monsters', noted);
     await settled();
-    expect(rows().slice(6, 11)).toEqual(['book Barrow Law', 'note Ask the lantern keeper.One lantern', 'text lantern', 'book Cinder Court', 'note Lantern oil hidden here.Oil']);
-    expect([...host.querySelectorAll('.asi-library-find__row[data-kind="note"] .asi-book-find__page')].map((page) => page.textContent)).toEqual([t('book.find.page', { page: '1' }), t('book.find.page', { page: '1' })]);
+    expect(rows().slice(4, 9)).toEqual(['book Barrow Law', 'note Ask the lantern keeper.One lantern', 'page lantern', 'book Cinder Court', 'note Lantern oil hidden here.Oil']);
+    expect([...host.querySelectorAll('.asi-library-find__row[data-kind="note"] .asi-library-find__page')].map((page) => page.textContent)).toEqual([t('book.find.page', { page: '1' }), t('book.find.page', { page: '1' })]);
     expect(rows().at(-1)).toBe(`more ${t('library.find.showAll', { count: 9 })}`);
     act(() => host.querySelectorAll<HTMLElement>('.asi-library-find__row[data-kind="note"]')[1]?.click());
     const handed = shelves?.shelf.take(shaOf(2));
@@ -159,7 +165,7 @@ describe('the search of the books\' text on Atlas\'s Books tab', () => {
     press('Home');
     press('ArrowDown');
     press('ArrowDown');
-    expect(host.querySelector('[aria-selected="true"] mark')?.textContent).toBe('Lantern');
+    expect(host.querySelector('[aria-selected="true"] mark')?.textContent).toBe('lantern');
     press('ArrowUp');
     press('ArrowUp');
     expect(list?.getAttribute('aria-activedescendant')).toBe(host.querySelector('[aria-selected="true"]')?.id);

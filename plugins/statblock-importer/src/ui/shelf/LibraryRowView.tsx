@@ -1,7 +1,8 @@
 import React from 'react';
-import { BookOpen } from 'lucide-react';
+import { BookOpen, ChevronDown } from 'lucide-react';
 import { t } from '../../i18n';
 import type { PageNumbers } from '../../read/pageNumbers';
+import { cleanParts, cleanTitle } from '../../read/snippetClean';
 import { pageShort } from '../read/find/pageNames';
 import { NoteLines, TextLine } from '../read/find/FindRows';
 import type { LibraryRow } from './libraryRows';
@@ -15,58 +16,92 @@ function Cover({ src }: { src: string | null }): React.JSX.Element {
   );
 }
 
-/** What a row shows: a book with its cover and how much it holds, a result with its page, or the row that shows more. */
-function RowContent({ row, cover, numbers, lead, total }: { row: LibraryRow; cover: string | null; numbers: PageNumbers | undefined; lead: number; total: number }): React.JSX.Element {
+/** What follows a result, quieter: what kind of entry it is and how many it stands for. */
+function Aside({ said }: { said: readonly (string | false)[] }): React.JSX.Element | null {
+  const shown = said.filter((each): each is string => each !== false);
+  return shown.length > 0 ? <span className="asi-library-find__aside">{shown.join(' · ')}</span> : null;
+}
+
+interface ContentProps {
+  readonly row: LibraryRow;
+  readonly cover: string | null;
+  readonly numbers: PageNumbers | undefined;
+  readonly words: ReadonlySet<string>;
+  readonly lead: number;
+  readonly total: number;
+}
+
+/** What a row shows: a book with its cover and how much it holds, a section or a page of it with its page first, or the button that shows more. */
+function RowContent({ row, cover, numbers, words, lead, total }: ContentProps): React.JSX.Element {
   if (row.kind === 'book') {
     return (
       <>
         <Cover src={cover} />
-        <span className="asi-library-find__title">{row.book.title}</span>
-        <span className="asi-book-find__tally">{t('book.find.tally', { count: row.book.count })}</span>
+        <span className="asi-library-find__book">
+          <span className="asi-library-find__title">{row.book.title}</span>
+          <span className="asi-library-find__matches">{t('library.find.matches', { count: row.book.count })}</span>
+        </span>
       </>
     );
   }
-  if (row.kind === 'more') return <span className="asi-library-find__more">{row.more > 0 ? t('library.find.showAll', { count: total }) : t('library.find.showFewer')}</span>;
-  const { hit } = row;
+  if (row.kind === 'more') {
+    return (
+      <span className="asi-library-find__more" data-open={row.more === 0 || undefined}>
+        {row.more > 0 ? t('library.find.showAll', { count: total }) : t('library.find.showFewer')}
+        <ChevronDown aria-hidden="true" />
+      </span>
+    );
+  }
+  const page = <span className="asi-library-find__page">{pageShort(row.hit.page, numbers)}</span>;
+  if (row.kind === 'section') {
+    return (
+      <>
+        {page}
+        <span className="asi-library-find__section">{cleanTitle(row.hit.title)}</span>
+        <Aside said={[t('library.find.section'), row.pages > 1 && t('library.find.pages', { count: row.pages })]} />
+      </>
+    );
+  }
+  if (row.kind === 'note') {
+    return (
+      <>
+        {page}
+        <NoteLines hit={row.hit} lead={lead} />
+      </>
+    );
+  }
   return (
     <>
-      {hit.kind === 'text' ? <TextLine parts={hit.parts} lead={lead} /> : hit.kind === 'note' ? <NoteLines hit={hit} lead={lead} /> : <span className="asi-book-find__label">{hit.title}</span>}
-      <span className="asi-book-find__page">{pageShort(hit.page, numbers)}</span>
+      {page}
+      <TextLine parts={cleanParts(row.hit.parts, words)} lead={lead} />
+      <Aside said={[row.contents && t('library.find.contents'), row.count > 1 && t('library.find.matches', { count: row.count })]} />
     </>
   );
 }
 
-export interface LibraryRowProps {
-  readonly row: LibraryRow;
+export interface LibraryRowProps extends ContentProps {
   readonly id: string;
   readonly index: number;
   readonly top: number;
   readonly current: boolean;
-  /** For a book's row, its cover's address; `null` for none. */
-  readonly cover: string | null;
-  /** The book's page numbers, for a result's page. */
-  readonly numbers: PageNumbers | undefined;
-  /** For the row that shows more, how many results its book holds. */
-  readonly total: number;
-  readonly lead: number;
   readonly onPick: (index: number) => void;
   readonly onPoint: (index: number) => void;
 }
 
-export const LibraryRowView = React.memo(function LibraryRowView({ row, id, index, top, current, cover, numbers, total, lead, onPick, onPoint }: LibraryRowProps): React.JSX.Element {
+export const LibraryRowView = React.memo(function LibraryRowView({ row, id, index, top, current, cover, numbers, words, total, lead, onPick, onPoint }: LibraryRowProps): React.JSX.Element {
   return (
     <div
       id={id}
       role="option"
       aria-selected={current}
       className="asi-library-find__row"
-      data-kind={row.kind === 'hit' ? row.hit.kind : row.kind}
+      data-kind={row.kind === 'page' && row.contents ? 'contents' : row.kind}
       data-index={index}
       style={{ transform: `translateY(${top}px)` }}
       onPointerMove={() => onPoint(index)}
       onClick={() => onPick(index)}
     >
-      <RowContent row={row} cover={cover} numbers={numbers} lead={lead} total={total} />
+      <RowContent row={row} cover={cover} numbers={numbers} words={words} lead={lead} total={total} />
     </div>
   );
 });

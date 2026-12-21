@@ -38,7 +38,7 @@ describe('the notes of the books searched', () => {
 });
 
 describe('the books with their notes', () => {
-  const book = (sha256: string, title: string, tier: 0 | 1 | 2, count: number): ShelfBookResult => ({ sha256, title, tier, count, top: [], alike: [], notes: [] });
+  const book = (sha256: string, title: string, tier: 0 | 1 | 2, count: number): ShelfBookResult => ({ sha256, title, tier, count, top: [], byPage: [], pageLines: new Map(), shown: 0, alike: [], notes: [] });
 
   it('counts a book\'s notes with its results, lifts a book whose notes hold the search, and adds a book with notes alone by its title', async () => {
     const notes = new ShelfNotes(recordsStandIn(new Map([['near', [notedHighlight('n', 1, 'silver')]], ['alone', [notedHighlight('m', 0, 'silver')]]])).records);
