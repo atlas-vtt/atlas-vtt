@@ -42,8 +42,9 @@ interface BookFindProps {
  * The book's search in its bar: a button that opens a field, as Ctrl/Cmd+F does, with what it finds listed under it:
  * the page a number names, titles, then the text's lines by page. The arrow keys walk the list and Enter goes to the
  * current result, which turns to its page and puts the list away, so the page can be seen; Enter again goes to the
- * next, Shift+Enter to the one before, as the field's own steps do, and the field says where one is. The page gone to
- * shows the query's matches for a moment, then they fade. The search stands while the pages are turned by hand: a
+ * next, Shift+Enter to the one before, as the field's own steps do, and the field says where one is. The pages show
+ * the query's matches as the typing pauses, wherever they are; a result gone to sets its own apart for a moment, then
+ * they fade. The search stands while the pages are turned by hand: a
  * press elsewhere only puts the list away. Its field switches between this book and all the library's books: then the
  * other books that hold the search stand under this book's results, each with its best few, and a press on one opens
  * that book with the search and the result handed to it, while this book stays open.
@@ -78,7 +79,7 @@ export function BookFind({ statblocks, onMark }: BookFindProps): React.JSX.Eleme
   const standing = searched || (open && list.hits.length > 0);
   const placeholder = t(statblocks === null ? 'tokens.findPlaceholder' : 'book.find.placeholder');
   const busy = result.status === 'searching' || result.status === 'indexing';
-  const found = useFoundMarks(onMark);
+  const found = useFoundMarks(onMark, { query: searched ? query : '', alike: result.alike, alikeOf: result.query });
   useCrowdedFind(root, open);
   useFindRoom(root, open);
 

@@ -64,8 +64,8 @@ function FoundFade({ since, children }: { since: number; children: React.ReactNo
 }
 
 /**
- * Every match of the search on the page, the one gone to set apart, for a while after a result was gone to: then they
- * fade and are gone. Another result gone to meanwhile shows them anew, from the start.
+ * Every match of the search on the page: while the query is typed, standing; after a result was gone to, the one gone
+ * to set apart, for a while, then they fade and are gone. Another result gone to meanwhile shows them anew, from the start.
  */
 export function FindMarks({ data, pageIndex, page }: { data: ReaderPage; pageIndex: number; page: PageSize }): React.JSX.Element | null {
   const { mark } = useReader();
@@ -74,13 +74,13 @@ export function FindMarks({ data, pageIndex, page }: { data: ReaderPage; pageInd
   const marks = useMemo(() => (query ? findMarks(data, query, also) : []), [data, query, also]);
   if (!mark || marks.length === 0) return null;
   const current = currentMark(marks, mark.hit?.page === pageIndex ? mark.hit : null);
-  return (
-    <FoundFade key={mark.since} since={mark.since}>
-      <MarkLayer page={page} className="asi-reader-marks--found">
-        {marks.map((rects, index) => <MarkShapes key={index} shapes={shapesOf(rects)} className="asi-reader-found" data-current={index === current || undefined} />)}
-      </MarkLayer>
-    </FoundFade>
+  const layer = (
+    <MarkLayer page={page} className="asi-reader-marks--found">
+      {marks.map((rects, index) => <MarkShapes key={index} shapes={shapesOf(rects)} className="asi-reader-found" data-current={index === current || undefined} />)}
+    </MarkLayer>
   );
+  if (mark.since === null) return <div className="asi-reader-found-fade" data-standing>{layer}</div>;
+  return <FoundFade key={mark.since} since={mark.since}>{layer}</FoundFade>;
 }
 
 /** The place a link named, lit for a moment. */
