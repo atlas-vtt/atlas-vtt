@@ -169,6 +169,7 @@ $zen-bars-shown: '#{$zen-book}:not(:has(#{$turning}))';
         .asi-reader[data-side] .asi-reader-side {
           @include atlas-elevated-surface;
           @include atlas-panel-radius(max($radius-m, $surface-radius - $spacing-s));
+          --asi-side-ground: var(--background-primary);
           z-index: 7;
         }
 

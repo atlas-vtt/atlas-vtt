@@ -20,7 +20,7 @@ $fold-room: $fold-box + $spacing-xs - $fold-out;
 
       &.btn {
         position: absolute;
-        z-index: 1;
+        z-index: 2;
         inset-inline-start: calc(#{$spacing-s} - #{$fold-out} + var(--asi-outline-indent, 0px));
         top: calc((var(--input-height) - #{$fold-box}) / 2);
         width: $fold-box;
@@ -58,7 +58,7 @@ $fold-room: $fold-box + $spacing-xs - $fold-out;
     // The pointer on the chevron is on its row, which keeps the ground it has under the pointer.
     @media (hover: hover) {
       .asi-reader-side__tree-item:has(> .asi-reader-side__fold:hover) > .asi-reader-side__row:not(:disabled, [aria-current='true']) {
-        background: var(--background-modifier-hover);
+        background: linear-gradient(var(--background-modifier-hover), var(--background-modifier-hover)), var(--asi-side-ground, var(--background-secondary));
       }
     }
 
@@ -70,6 +70,7 @@ $fold-room: $fold-box + $spacing-xs - $fold-out;
     // (`OUTLINE_ROW_GAP`), so the hairlines of the rows under one entry run as one.
     .asi-reader-side__guide {
       position: absolute;
+      z-index: 0;
       inset-inline-start: calc(#{$spacing-s} - #{$fold-out} + #{$fold-box * 0.5} - #{$border-width-s * 0.5});
       top: -$spacing-xs;
       bottom: 0;

@@ -98,6 +98,7 @@ $side-row-gap: $spacing-xs;
     .asi-reader-side {
       @include atlas-sidebar-rail;
       @include atlas-flex-col($spacing-s);
+      --asi-side-ground: var(--background-secondary);
       position: relative;
       min-height: 0;
     }
@@ -201,8 +202,11 @@ $side-row-gap: $spacing-xs;
     }
 
     // An outline entry is indented inside its row, so every row, and the highlight under the pointer, is as wide as
-    // the list whatever its depth.
+    // the list whatever its depth. Its hovered/chosen highlight paints over the sidebar's opaque ground above the
+    // indentation guide lines so guides never bleed through the highlight pill.
     .asi-reader-side__tree-item > .asi-reader-side__row {
+      position: relative;
+      z-index: 1;
       padding-inline-start: calc(#{$spacing-s} + var(--asi-outline-indent, 0px));
     }
 
@@ -224,7 +228,7 @@ $side-row-gap: $spacing-xs;
 
       @media (hover: hover) {
         &:hover:not(:disabled) {
-          background: var(--background-modifier-hover);
+          background: linear-gradient(var(--background-modifier-hover), var(--background-modifier-hover)), var(--asi-side-ground, var(--background-secondary));
         }
       }
 
@@ -243,7 +247,7 @@ $side-row-gap: $spacing-xs;
     .asi-reader-side__row[aria-current='true'] {
       &,
       &:hover:not(:disabled) {
-        background: $row-chosen;
+        background: linear-gradient($row-chosen, $row-chosen), var(--asi-side-ground, var(--background-secondary));
       }
 
       .asi-reader-side__text {
@@ -713,6 +717,7 @@ $side-row-gap: $spacing-xs;
 
       .asi-reader-side {
         @include atlas-elevated-surface;
+        --asi-side-ground: var(--background-primary);
         position: absolute;
         inset: $spacing-s auto $spacing-s $spacing-s;
         z-index: 3;

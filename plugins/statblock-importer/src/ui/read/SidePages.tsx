@@ -2,9 +2,10 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useStore } from 'zustand';
 import { t } from '../../i18n';
+import type { StatblockName } from '../../read/bookSearch';
 import { cropVisible, isCropActive, type CropInsets } from '../../read/pageCrop';
 import type { PageTone } from '../../read/readerTypes';
-import { fold, matchesAll } from '../../read/sideSearch';
+import { matchThumbPages } from '../../read/thumbSearch';
 import type { BitmapCache } from '../../worker/bitmapCache';
 import { BitmapCanvas } from '../common/BitmapCanvas';
 import { observeScrollerRect, type ScrollerRect } from '../common/observeScrollerRect';
@@ -17,6 +18,7 @@ import { usePages } from './PagesContext';
 import { shownPages } from './pageView';
 import type { PagePlace } from './ReaderContext';
 import { useBookCrop } from './useBookCrop';
+import { useBookSearch } from './useBookSearch';
 import { cachedPageArtRects } from './usePageArtRects';
 import { useCurrentInView } from './useCurrentInView';
 import { useRenderRevision } from './useScanRender';
@@ -30,6 +32,7 @@ const ROW_GAP = 4;
 /** The list's size before it is measured, and in jsdom. */
 const INITIAL_RECT: ScrollerRect = { width: 232, height: 600 };
 const observeList = observeScrollerRect(INITIAL_RECT);
+const NO_STATBLOCKS: readonly StatblockName[] = [];
 
 interface ThumbRowProps {
   readonly page: number;
@@ -88,13 +91,14 @@ const ThumbRow = React.memo(function ThumbRow({ page, label, words, current, cac
  * The book's pages as thumbnails, one under another as wide as the list, each its page's own shape with the margins the
  * reader cuts off left out, and its number as the reader shows it. Virtualized, so only the rows in view and a few
  * beside them are mounted, and only those are drawn, small and after the pages' own renders. The pages in view are
- * marked and brought into view as the pages turn; a search (`words`) shows the pages whose number holds it.
+ * marked and brought into view as the pages turn; a search (`query`/`words`) filters to pages matching by number or text.
  */
-export const SidePages = React.memo(function SidePages({ words, scroller, go }: { words: readonly string[]; scroller: RefObject<HTMLDivElement | null>; go: (place: PagePlace) => void }): React.JSX.Element {
+export const SidePages = React.memo(function SidePages({ query, words, scroller, go }: { query: string; words: readonly string[]; scroller: RefObject<HTMLDivElement | null>; go: (place: PagePlace) => void }): React.JSX.Element {
   const job = useBookSession();
   const numbers = usePageNumbers();
   const pageCount = usePageCount();
   const { viewer } = usePages();
+  const search = useBookSearch(query, NO_STATBLOCKS);
   const tone = useStore(job.reader.store, (record) => record.tone ?? 'paper');
   const crop = useBookCrop(job);
   // Drawn again, from a cache of its own, once the PDF's layers change what a page shows.
@@ -114,15 +118,20 @@ export const SidePages = React.memo(function SidePages({ words, scroller, go }: 
   }), []);
   const width = Math.max(1, listWidth - 2 * PLATE_INSET);
   const labels = useMemo(() => Array.from({ length: pageCount }, (_, page) => numbers.label(page)), [pageCount, numbers]);
-  const pages = useMemo(() => {
-    if (words.length === 0) return labels.map((_, page) => page);
-    return labels.flatMap((label, page) => (matchesAll([fold(label)], words) ? [page] : []));
-  }, [labels, words]);
+  const { pages, places } = useMemo(
+    () => matchThumbPages(labels, words, query, { page: search.page, contents: search.contents, headings: search.headings, textPages: search.textPages }),
+    [labels, words, query, search.page, search.contents, search.headings, search.textPages],
+  );
   const heights = useMemo(() => pages.map((page) => thumbHeight(job.document.pageSize(page), crop, width) + 2 * PLATE_INSET), [pages, job.document, crop, width]);
   const shown = shownPages(viewer, pageCount);
   const pagesKey = shown.join(',');
   const currentRow = useMemo(() => pages.findIndex((page) => pagesKey.split(',').includes(String(page))), [pages, pagesKey]);
-  const onGo = useCallback((page: number): void => go({ page, top: null }), [go]);
+  const placesRef = useRef(places);
+  placesRef.current = places;
+  const onGo = useCallback((page: number): void => {
+    const place = placesRef.current.get(page);
+    go(place ? { page: place.page, top: place.top } : { page, top: null });
+  }, [go]);
   // The list's scroller is its parent's, so the virtualizer takes it up a commit late and scrolls it to this offset
   // then: the list opens on the pages in view, or a search's top. `useCurrentInView` follows them from there; a stand of
   // its own at the opening as well came before the virtualizer's, which then scrolled the list a second time.
@@ -145,12 +154,12 @@ export const SidePages = React.memo(function SidePages({ words, scroller, go }: 
   // Synchronously re-measure virtual rows before paint so widening/narrowing the sidebar never overlaps thumbnails.
   useLayoutEffect(() => rows.measure(), [rows, heights]);
   // What a search finds is read from its top; the list opens where `opening` puts it.
-  const searched = useRef(words);
+  const searched = useRef(query);
   useEffect(() => {
-    if (searched.current === words || !scroller.current) return;
-    searched.current = words;
+    if (searched.current === query || !scroller.current) return;
+    searched.current = query;
     scroller.current.scrollTop = 0;
-  }, [scroller, words]);
+  }, [scroller, query]);
   useCurrentInView(scroller, rows, currentRow >= 0 ? String(pages[currentRow]) : null, pagesKey, true);
   const virtualItems = rows.getVirtualItems();
   const schedulerState = useRef({ pages, width, density, crop, document: job.document, mountedRange: null as { readonly min: number; readonly max: number } | null });
@@ -193,7 +202,13 @@ export const SidePages = React.memo(function SidePages({ words, scroller, go }: 
     if (resized) scheduler.notifyResize(THUMB_RESIZE_WAIT_MS);
     else scheduler.refresh();
   }, [scheduler, pages, width, density, crop, measured]);
-  if (pages.length === 0) return <p className="asi-book-marks__empty">{t('reader.side.search.none')}</p>;
+  if (pages.length === 0) {
+    if (search.status === 'indexing') return <p className="asi-book-marks__empty">{t('book.find.indexing', { percent: Math.round(search.index.share * 100) })}</p>;
+    if (search.status === 'searching') return <p className="asi-book-marks__empty" aria-hidden="true" />;
+    if (search.status === 'scanned') return <p className="asi-book-marks__empty">{t('book.find.scanned')}</p>;
+    if (search.status === 'restricted') return <p className="asi-book-marks__empty">{t('book.find.restricted')}</p>;
+    return <p className="asi-book-marks__empty">{t('reader.side.search.none')}</p>;
+  }
   return (
     <ul className="asi-reader-side__tree asi-reader-side__tree--virtual asi-reader-side__thumbs" style={{ height: rows.getTotalSize() }}>
       {virtualItems.map((row) => {

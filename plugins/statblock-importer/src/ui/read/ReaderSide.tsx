@@ -107,7 +107,7 @@ export const ReaderSide = React.memo(function ReaderSide({ statblocks, queries, 
           field.current?.focus();
         }}
       >
-        {list === 'contents' && view.kind === 'pages' && <SidePages words={words} scroller={scroller} go={go} />}
+        {list === 'contents' && view.kind === 'pages' && <SidePages query={query} words={words} scroller={scroller} go={go} />}
         {list === 'contents' && view.kind !== 'pages' && <SideContents key={view.kind === 'index' ? `index-${view.at}` : view.kind} scope={view.kind === 'index' ? `index-${view.at}/` : ''} entries={contents} words={words} scroller={scroller} go={go} />}
         {list === 'bookmarks' && <BookmarkList statblocks={statblocks} className="asi-reader-side__marks" naming={naming} words={words} {...(onWent && { onGo: onWent })} />}
         {list === 'highlights' && <SideHighlights words={words} go={go} link={link} />}

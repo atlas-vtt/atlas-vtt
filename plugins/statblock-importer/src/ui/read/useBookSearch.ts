@@ -32,7 +32,9 @@ interface IndexedSearchState {
 }
 
 const NO_WORDS: readonly string[] = [];
-const EMPTY_STATE: IndexedSearchState = { query: '', revision: -1, headings: [], textPages: [], textCount: 0, alike: NO_WORDS };
+const NO_HEADINGS: readonly HeadingHit[] = [];
+const NO_TEXT_PAGES: readonly PageTextGroup[] = [];
+const EMPTY_STATE: IndexedSearchState = { query: '', revision: -1, headings: NO_HEADINGS, textPages: NO_TEXT_PAGES, textCount: 0, alike: NO_WORDS };
 
 /** Bridges minimal test stand-ins that provide only `PageTexts` into a `BookSearchIndex`. */
 function fallbackIndexFor(texts: PageTexts | undefined, pageCount: number): BookSearchIndex | null {
@@ -172,8 +174,8 @@ export function useBookSearch(query: string, statblocks: readonly StatblockName[
   }, [index, debounced, debouncedParsed, debouncedContents, revision]);
 
   const current = searched && found.query === query ? found : null;
-  const headings = current ? current.headings : [];
-  const textPages = current ? current.textPages : [];
+  const headings = current ? current.headings : NO_HEADINGS;
+  const textPages = current ? current.textPages : NO_TEXT_PAGES;
   const textCount = current ? current.textCount : 0;
   const settled = current !== null && debounced === query && current.revision === revision;
   const status = searchStatus(searched, progress, settled);
