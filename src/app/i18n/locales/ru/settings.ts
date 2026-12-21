@@ -78,4 +78,5 @@ export const settings: Translation = {
   'settings.navigation.fingersPanHint': 'Перо рисует, закрашивает и измеряет. Один палец двигает карту, а касание по-прежнему ставит то, что ставит инструмент.',
   'settings.navigation.fingersTool': 'Использовать инструмент',
   'settings.navigation.fingersToolHint': 'Один палец рисует, закрашивает и измеряет, как перо. Двумя пальцами карту двигают и масштабируют.',
+  'settings.optionalTabs.heading': 'Дополнительные вкладки',
 };

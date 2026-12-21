@@ -372,6 +372,17 @@
   }
 }
 
+// An optional module's tab while its plugin does not serve Atlas (`ModuleOffer`): the step that brings it, and the
+// quiet Hide beside it; a narrow pane stacks them.
+.atlas-module-offer__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: $spacing-s;
+  margin-top: $spacing-xs;
+  pointer-events: auto;
+}
+
 // The starter tokens, offered where the Tokens tab is empty: the lead, the button with its
 // progress, and the small print, in one column.
 .atlas-empty-state .atlas-starter-offer {

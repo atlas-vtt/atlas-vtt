@@ -254,7 +254,7 @@ describe('the manager\'s Cmd/Ctrl shortcuts', () => {
     return handler ? handler.func() === false : false;
   };
 
-  it('switch tabs with 1 to 5 and focus the search with F in a key scope Obsidian asks first, lifted while a dialog is open', () => {
+  it('switch tabs with 1 to 6, Books the sixth, and focus the search with F in a key scope Obsidian asks first, lifted while a dialog is open', () => {
     const app = new App();
     const changeTab = vi.fn();
     const { result, rerender } = renderHook(({ active }) => {
@@ -267,8 +267,9 @@ describe('the manager\'s Cmd/Ctrl shortcuts', () => {
 
     expect(press(app, '2')).toBe(true);
     expect(press(app, '5')).toBe(true);
-    expect(press(app, '6')).toBe(false);
-    expect(changeTab.mock.calls.map(([tab]) => tab)).toEqual(['maps', 'party']);
+    expect(press(app, '6')).toBe(true);
+    expect(press(app, '7')).toBe(false);
+    expect(changeTab.mock.calls.map(([tab]) => tab)).toEqual(['maps', 'party', 'books']);
     act(() => { press(app, 'f'); });
     expect(document.activeElement).toBe(result.current.current.querySelector('input'));
 

@@ -289,4 +289,8 @@ export const am = {
   'am.manage.characterTags': 'Token tags',
   'am.manage.bookTags': 'Book tags',
   'am.manage.collections': 'Collections',
+  'am.module.books.name': 'Atlas Books',
+  'am.module.books.description': 'Your RPG PDFs beside the map: find any page, roll their dice.',
+  'am.module.get': 'Get',
+  'am.module.turnOn': 'Turn on',
 } as const satisfies Record<string, Message>;

@@ -289,4 +289,8 @@ export const am: Translation = {
   'am.empty.partyHint': '右键角色，选择「设为玩家角色」。',
   'am.empty.partyHint.touch': '长按角色，选择「设为玩家角色」。',
   'am.empty.scenesHint.touch': '场景由地图创建：长按地图，选择「创建场景」。',
+  'am.module.books.name': 'Atlas Books',
+  'am.module.books.description': '地图旁的跑团 PDF：查找任意页面，掷出其中的骰子。',
+  'am.module.get': '获取',
+  'am.module.turnOn': '启用',
 };

@@ -625,7 +625,11 @@ export class DropdownComponent extends InputBacked<HTMLSelectElement> {
 
 export class ToggleComponent extends ValueComponent<boolean> {
   private value = false;
-  constructor(public toggleEl: HTMLElement) { super(); }
+  /** A click flips the switch, as in Obsidian. */
+  constructor(public toggleEl: HTMLElement) {
+    super();
+    toggleEl.addEventListener('click', () => this.setValue(!this.value));
+  }
   setValue(value: boolean): this {
     if (this.value !== value) { this.value = value; this.changed?.(value); }
     this.toggleEl.classList.toggle('is-enabled', value);

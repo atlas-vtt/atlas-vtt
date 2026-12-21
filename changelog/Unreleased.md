@@ -1,7 +1,8 @@
 ## New
 
-- Companion plugins can bring books into Atlas: once one is installed, the asset manager has a Books tab, with collections and tags like the other tabs, and a book opens in a panel over the map.
+- Companion plugins can bring books into Atlas: they fill the asset manager's Books tab, with collections and tags like the other tabs, and a book opens in a panel over the map.
 - A book a companion plugin is adding shows on the Books tab at once, with its name and how far it has come, and takes its place there as its cover arrives. A book you have not opened since it was added carries a small "New" on its cover.
+- The Books tab is always in the asset manager and tells you how to get Atlas Books. Hide it if you don't need it; Settings → Optional tabs brings it back.
 - The DM screen can hold a book instead of a note: with a companion plugin that reads books, choose Books when you link, and read the book beside your statblocks.
 - A companion plugin can show players part of a page as a handout, in the player window and at an online table, and you take it back with the player window bar like any other handout.
 

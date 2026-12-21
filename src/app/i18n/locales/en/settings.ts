@@ -78,4 +78,5 @@ export const settings = {
   'settings.updates.update': 'Update',
   'settings.updates.viewChangelog': 'View changelog',
   'settings.updates.whatsNew': 'What\'s new',
+  'settings.optionalTabs.heading': 'Optional tabs',
 } as const satisfies Record<string, Message>;

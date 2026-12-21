@@ -289,4 +289,8 @@ export const am: Translation = {
   'am.manage.characterTags': 'Tokens',
   'am.manage.bookTags': 'Libros',
   'am.manage.collections': 'Colecciones',
+  'am.module.books.name': 'Atlas Books',
+  'am.module.books.description': 'Tus PDF de rol junto al mapa: encuentra cualquier página, tira sus dados.',
+  'am.module.get': 'Obtener',
+  'am.module.turnOn': 'Activar',
 };
