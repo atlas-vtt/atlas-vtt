@@ -290,7 +290,7 @@ export const am: Translation = {
   'am.manage.characterTags': 'Token-Tags',
   'am.manage.bookTags': 'Buch-Tags',
   'am.manage.collections': 'Sammlungen',
-  'am.module.books.name': 'Atlas Books',
+  'am.module.books.name': 'Atlas VTT: Books',
   'am.module.books.description': 'Deine Rollenspiel-PDFs neben der Karte: jede Seite finden, ihre Würfe würfeln.',
   'am.module.get': 'Installieren',
   'am.module.turnOn': 'Einschalten',

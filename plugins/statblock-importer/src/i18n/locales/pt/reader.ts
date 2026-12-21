@@ -107,7 +107,7 @@ export const reader = {
   'reader.settings.openLinksDesc': 'Um link em uma nota para uma página ou destaque de um dos seus livros abre o livro no Atlas VTT, naquele ponto.',
   'reader.settings.pageTurnAnimation': 'Animação ao virar página',
   'reader.settings.pageTurnSound': 'Som ao virar página',
-  'reader.settings.setAside': 'Não foi possível ler as configurações do Atlas Books. Elas foram guardadas à parte na pasta do plugin, que inicia com os padrões.',
+  'reader.settings.setAside': 'Não foi possível ler as configurações do Atlas VTT: Books. Elas foram guardadas à parte na pasta do plugin, que inicia com os padrões.',
   'reader.setAside.reader': 'Não foi possível ler os marcadores e destaques de {title}. Eles foram guardados à parte, e o livro abre sem eles.',
   'reader.unwritten': 'Não foi possível salvar suas alterações em {title}: outro programa pode estar usando o arquivo. Elas foram mantidas e serão salvas na sua próxima alteração.',
   'reader.unwrittenBook': 'Não foi possível salvar suas alterações em um livro: outro programa pode estar usando o arquivo. Elas foram mantidas e serão salvas na sua próxima alteração.',

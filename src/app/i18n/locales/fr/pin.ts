@@ -99,7 +99,7 @@ export const pin: Translation = {
   'pin.search.book': 'Livre',
   'pin.search.bookmark': 'Signet',
   'pin.search.pageHint': 'Saisissez un numéro de page',
-  'pin.bookUnavailable': 'Atlas Books est nécessaire pour ouvrir cette page',
+  'pin.bookUnavailable': 'Atlas VTT: Books est nécessaire pour ouvrir cette page',
   'pin.search.encounters': { one: '{count} rencontre', other: '{count} rencontres' },
   'pin.encounters.all': 'Toutes les rencontres',
   'pin.encounters.rolled': { one: '{name}, la seule rencontre ici', other: '{name}, tirée parmi {count} rencontres' },

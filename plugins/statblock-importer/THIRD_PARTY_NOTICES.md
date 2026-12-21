@@ -1,6 +1,6 @@
 # Third-party notices
 
-Atlas Books bundles the sounds, packages and adapted code below in `main.js`. Each keeps its own licence.
+Atlas VTT: Books bundles the sounds, packages and adapted code below in `main.js`. Each keeps its own licence.
 
 ## Bundled sounds
 
@@ -1840,7 +1840,7 @@ The template is in `src/atlasModel/statblocks/presets/cairn.ts` (`CC-BY-SA-4.0 O
 
 ### Draw Steel
 
-The Draw Steel statblock template in Atlas Books is an independent product published under the DRAW STEEL Creator License and is not affiliated with MCDM Productions, LLC. DRAW STEEL © 2026 MCDM Productions, LLC.
+The Draw Steel statblock template in Atlas VTT: Books is an independent product published under the DRAW STEEL Creator License and is not affiliated with MCDM Productions, LLC. DRAW STEEL © 2026 MCDM Productions, LLC.
 
 The licence is at https://www.mcdmproductions.com/draw-steel-creator-license. The template is in `src/atlasModel/statblocks/presets/drawSteel.ts`.
 

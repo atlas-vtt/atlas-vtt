@@ -107,7 +107,7 @@ export const reader: Translation = {
   'reader.settings.openLinksDesc': '笔记中指向你书籍页面或高亮的链接将在 Atlas VTT 中打开该书并定位到对应位置。',
   'reader.settings.pageTurnAnimation': '翻页动画',
   'reader.settings.pageTurnSound': '翻页音效',
-  'reader.settings.setAside': '无法读取 Atlas Books 的设置。原文件已另存保留在插件文件夹中，现已恢复默认设置。',
+  'reader.settings.setAside': '无法读取 Atlas VTT: Books 的设置。原文件已另存保留在插件文件夹中，现已恢复默认设置。',
   'reader.setAside.reader': '无法读取「{title}」的书签和高亮。原文件已另存保留，本书将以空白状态打开。',
   'reader.unwritten': '无法保存你对「{title}」的更改：可能有其他程序正在占用该文件。更改已保留，将在下次修改时一并保存。',
   'reader.unwrittenBook': '无法保存你对书籍的更改：可能有其他程序正在占用该文件。更改已保留，将在下次修改时一并保存。',

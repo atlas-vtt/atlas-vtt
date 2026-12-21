@@ -99,7 +99,7 @@ export const pin = {
   'pin.search.book': 'Book',
   'pin.search.bookmark': 'Bookmark',
   'pin.search.pageHint': 'Type a page number',
-  'pin.bookUnavailable': 'Atlas Books is needed to open this page',
+  'pin.bookUnavailable': 'Atlas VTT: Books is needed to open this page',
   'pin.search.encounters': { one: '{count} encounter', other: '{count} encounters' },
   'pin.encounters.all': 'All encounters',
   'pin.encounters.rolled': { one: '{name}, the only encounter here', other: '{name}, rolled from {count} encounters' },

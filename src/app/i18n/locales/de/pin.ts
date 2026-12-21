@@ -99,7 +99,7 @@ export const pin: Translation = {
   'pin.search.book': 'Buch',
   'pin.search.bookmark': 'Lesezeichen',
   'pin.search.pageHint': 'Seitenzahl eingeben',
-  'pin.bookUnavailable': 'Atlas Books wird benötigt, um diese Seite zu öffnen',
+  'pin.bookUnavailable': 'Atlas VTT: Books wird benötigt, um diese Seite zu öffnen',
   'pin.search.encounters': { one: '{count} Encounter', other: '{count} Encounter' },
   'pin.encounters.all': 'Alle Encounter',
   'pin.encounters.rolled': { one: '{name}, das einzige Encounter hier', other: '{name}, gewürfelt aus {count} Encountern' },

@@ -107,7 +107,7 @@ export const reader = {
   'reader.settings.openLinksDesc': 'Un lien dans une note vers une page ou un surlignage d\'un de vos livres ouvre le livre dans Atlas VTT, à cet endroit.',
   'reader.settings.pageTurnAnimation': 'Animation de changement de page',
   'reader.settings.pageTurnSound': 'Son de changement de page',
-  'reader.settings.setAside': 'Les paramètres d\'Atlas Books n\'ont pas pu être lus. Ils ont été mis de côté dans son dossier, et le plugin démarre avec ses valeurs par défaut.',
+  'reader.settings.setAside': 'Les paramètres d\'Atlas VTT: Books n\'ont pas pu être lus. Ils ont été mis de côté dans son dossier, et le plugin démarre avec ses valeurs par défaut.',
   'reader.setAside.reader': 'Les signets et surlignages de {title} n\'ont pas pu être lus. Ils ont été mis de côté, et le livre s\'ouvre sans eux.',
   'reader.unwritten': 'Vos modifications sur {title} n\'ont pas pu être enregistrées : un autre programme utilise peut-être son fichier. Elles sont conservées et seront enregistrées à votre prochaine modification.',
   'reader.unwrittenBook': 'Vos modifications sur un livre n\'ont pas pu être enregistrées : un autre programme utilise peut-être son fichier. Elles sont conservées et seront enregistrées à votre prochaine modification.',

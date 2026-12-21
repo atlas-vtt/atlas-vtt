@@ -95,7 +95,7 @@ export const pin = {
   "pin.search.book": "Libro",
   "pin.search.bookmark": "Segnalibro",
   "pin.search.pageHint": "Digita un numero di pagina",
-  "pin.bookUnavailable": "Serve Atlas Books per aprire questa pagina",
+  "pin.bookUnavailable": "Serve Atlas VTT: Books per aprire questa pagina",
   "pin.search.notFound": "File non trovato",
   "pin.search.pinWhole": "Collega all’intera nota",
   "pin.search.whole": "Intera nota",

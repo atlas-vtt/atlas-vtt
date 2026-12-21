@@ -17,7 +17,7 @@ export const tokens: Translation = {
   'tokens.undone': '已撤销导入。',
   'tokens.importing.title': '正在导入指示物',
   'tokens.undonePictures': { other: '已移除 {count} 张图片。' },
-  'tokens.atlas.missing': 'Atlas Books 需在 Atlas VTT 中运行。请安装或启用 Atlas VTT 后再使用。',
-  'tokens.atlas.older': '当前版本的 Atlas VTT 过旧，无法运行 Atlas Books。请更新 Atlas VTT 后再使用。',
-  'tokens.atlas.newer': '当前版本的 Atlas VTT 高于 Atlas Books 支持的版本。请更新 Atlas Books 后再使用。',
+  'tokens.atlas.missing': 'Atlas VTT: Books 需在 Atlas VTT 中运行。请安装或启用 Atlas VTT 后再使用。',
+  'tokens.atlas.older': '当前版本的 Atlas VTT 过旧，无法运行 Atlas VTT: Books。请更新 Atlas VTT 后再使用。',
+  'tokens.atlas.newer': '当前版本的 Atlas VTT 高于 Atlas VTT: Books 支持的版本。请更新 Atlas VTT: Books 后再使用。',
 };

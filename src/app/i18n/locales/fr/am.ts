@@ -290,7 +290,7 @@ export const am: Translation = {
   'am.manage.characterTags': 'Jetons',
   'am.manage.bookTags': 'Livres',
   'am.manage.collections': 'Collections',
-  'am.module.books.name': 'Atlas Books',
+  'am.module.books.name': 'Atlas VTT: Books',
   'am.module.books.description': 'Vos PDF de jeu de rôle près de la carte : trouvez une page, lancez leurs dés.',
   'am.module.get': 'Obtenir',
   'am.module.turnOn': 'Activer',

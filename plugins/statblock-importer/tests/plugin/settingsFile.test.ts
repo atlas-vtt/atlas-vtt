@@ -17,7 +17,7 @@ async function settingsOver(text: string | null): Promise<{ settings: ImporterSe
   if (text !== null) disk.files.set(DATA, text);
   const app = new App();
   app.vault = { adapter: disk, configDir: '.obsidian' } as unknown as App['vault'];
-  const plugin = new (class extends Plugin {})(app, { id: 'atlas-books', dir: DIR, version: '1.0.0', name: 'Atlas Books', minAppVersion: '1.0.0', author: '', description: '' });
+  const plugin = new (class extends Plugin {})(app, { id: 'atlas-books', dir: DIR, version: '1.0.0', name: 'Atlas VTT: Books', minAppVersion: '1.0.0', author: '', description: '' });
   const settings = new ImporterSettings(plugin);
   await settings.load();
   return { settings, disk, plugin };
@@ -37,7 +37,7 @@ describe('the importer\'s data file that cannot be read', () => {
     settings.setStripWidth(520);
     await saved();
     expect([disk.files.get(`${DIR}/data.unreadable.json`), onDisk(disk)]).toEqual([text, expect.objectContaining({ pageTurnSound: false, stripWidth: 520 })]);
-    expect(notices()).toEqual(['Atlas Books\' settings could not be read. They were kept aside in its folder, and it starts on its defaults.']);
+    expect(notices()).toEqual(['Atlas VTT: Books\' settings could not be read. They were kept aside in its folder, and it starts on its defaults.']);
   });
 
   it('that cannot even be read, held by another program, is not written while the importer runs', async () => {
@@ -47,7 +47,7 @@ describe('the importer\'s data file that cannot be read', () => {
     disk.read = (path) => (path === DATA ? Promise.reject(new Error('EBUSY: resource busy or locked')) : read(path));
     const app = new App();
     app.vault = { adapter: disk, configDir: '.obsidian' } as unknown as App['vault'];
-    const settings = new ImporterSettings(new (class extends Plugin {})(app, { id: 'atlas-books', dir: DIR, version: '1.0.0', name: 'Atlas Books', minAppVersion: '1.0.0', author: '', description: '' }));
+    const settings = new ImporterSettings(new (class extends Plugin {})(app, { id: 'atlas-books', dir: DIR, version: '1.0.0', name: 'Atlas VTT: Books', minAppVersion: '1.0.0', author: '', description: '' }));
     await settings.load();
     settings.setStripWidth(520);
     await saved();
