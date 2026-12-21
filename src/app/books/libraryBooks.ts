@@ -12,7 +12,7 @@ import type { BookAsset, BookInput } from './bookTypes';
 
 /**
  * The library's books as the user and their provider change them: each change goes through the store, and the
- * provider hears of what the user did (a book moved, forgotten) and of a collection that moved under its books.
+ * provider hears of what the user did (a book moved, deleted) and of a collection that moved under its books.
  */
 
 /**
@@ -66,9 +66,37 @@ export async function moveBooksTo(app: App, ids: readonly string[], collectionId
   tellMoved(await store.edit((books) => moveBooks(books, ids, place, Date.now())), 'user');
 }
 
-/** Takes books out of the library and has their provider forget them; their PDFs, notes and tokens stay. */
-export async function forgetBooks(app: App, ids: readonly string[]): Promise<void> {
-  tellForgotten(await BookStore.forApp(app).edit((books) => removeBooks(books, ids)));
+/** A book's PDF in the vault, as deleting the book offers to trash it. */
+export interface BookPdf {
+  readonly path: string;
+  /** In its collection's folder, where the provider copied it on import, rather than the user's own file elsewhere. */
+  readonly inCollection: boolean;
+}
+
+/** The PDFs in the vault of the books, as deleting them offers to trash them; a book with no PDF in the vault has none here. */
+export function vaultPdfsOf(app: App, ids: readonly string[]): BookPdf[] {
+  const store = BookStore.forApp(app);
+  return ids.flatMap((id) => {
+    const book = store.get(id);
+    const path = book?.pdfPath;
+    return book && path && app.vault.getFileByPath(path) ? [{ path, inCollection: collectionIdOfPath(path) === book.collection }] : [];
+  });
+}
+
+/**
+ * Takes books out of the library and has their provider delete everything it kept of them; the statblocks and tokens
+ * made from them stay. With `trashPdfs` their PDFs in the vault go to the trash, as the user's setting for deleted
+ * files says. Atlas trashes them itself, so the provider's `forget` stays as it was and an older provider's books lose
+ * their PDFs alike; it does not wait for the provider, which never touches the PDF and may never answer.
+ */
+export async function deleteBooks(app: App, ids: readonly string[], trashPdfs: boolean): Promise<void> {
+  const deleted = await BookStore.forApp(app).edit((books) => removeBooks(books, ids));
+  tellForgotten(deleted);
+  if (!trashPdfs) return;
+  await Promise.all(deleted.map(async ({ pdfPath }) => {
+    const file = pdfPath ? app.vault.getFileByPath(pdfPath) : null;
+    if (file) await app.fileManager.trashFile(file).catch((error: unknown) => console.error(`[Atlas] Could not trash the PDF ${file.path}`, error));
+  }));
 }
 
 /**

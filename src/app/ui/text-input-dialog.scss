@@ -64,6 +64,18 @@
     }
   }
 
+  &__option {
+    display: flex;
+    align-items: center;
+    gap: $spacing-s;
+    color: var(--text-normal);
+    cursor: pointer;
+
+    input {
+      margin: 0;
+    }
+  }
+
   &__input {
     @include atlas-text-area;
     min-height: 60px;

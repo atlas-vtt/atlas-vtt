@@ -7,7 +7,7 @@ import { runInBackground } from '../../../../utils/backgroundTask';
 import { t } from '../../../../i18n';
 import { COLLECTION_ICON } from '../components/collectionGlyph';
 import type { AnyAsset } from '../types';
-import { forgetBookCards, openBook } from '../utils/bookActions';
+import { deleteBookCards, openBook } from '../utils/bookActions';
 import type { AssetContextMenuDeps } from './assetContextMenu';
 import { tagsEntry } from './assetOrganiseEntries';
 
@@ -48,7 +48,7 @@ function renameEntries(book: AnyAsset, selected: readonly AnyAsset[], deps: Asse
 
 /**
  * A book card's menu, in the groups every card's menu has: bring it into play (Open and the provider's rows), file it
- * (Rename, Move to collection, Tags; a book has one record, so it is moved, never copied) and forget it.
+ * (Rename, Move to collection, Tags; a book has one record, so it is moved, never copied) and delete it.
  */
 export function bookMenuEntries(book: AnyAsset, selected: AnyAsset[], deps: AssetContextMenuDeps): ContextMenuEntry[] {
   const filing: ContextMenuEntry[] = [
@@ -58,15 +58,15 @@ export function bookMenuEntries(book: AnyAsset, selected: AnyAsset[], deps: Asse
       : []),
     tagsEntry(book, deps),
   ];
-  const forget: ContextMenuEntry = {
+  const remove: ContextMenuEntry = {
     type: 'item',
-    label: t('am.book.forget', { count: selected.length }),
+    label: t('am.book.delete', { count: selected.length }),
     icon: 'trash',
     detail: formatHotkey('Delete'),
     destructive: true,
-    onClick: () => runInBackground(forgetBookCards(deps.app, selected, deps.setSelectedAssetIds), 'Forgetting books'),
+    onClick: () => runInBackground(deleteBookCards(deps.app, selected, deps.setSelectedAssetIds), 'Deleting books'),
   };
-  return [playEntries(book, selected, deps), filing, [forget]]
+  return [playEntries(book, selected, deps), filing, [remove]]
     .filter((group) => group.length > 0)
     .flatMap((group, index) => (index > 0 ? [MENU_SEPARATOR, ...group] : group));
 }

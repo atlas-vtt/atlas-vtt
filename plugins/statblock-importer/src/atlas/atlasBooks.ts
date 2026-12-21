@@ -48,7 +48,7 @@ export interface AtlasBookProvider {
   menu(bookId: string): readonly AtlasBookMenuItem[];
   /** The books being added, the one under way first; an Atlas that shows none never asks. */
   pending(): readonly AtlasPendingBook[];
-  /** The user forgot the book in Atlas, which has taken it out of its library. */
+  /** The user deleted the book in Atlas, which has taken it out of its library and trashes its PDF itself where asked. */
   forget(bookId: string): Promise<void>;
   /**
    * Shows the book for reading inside `host`, a box of Atlas's (its DM screen's), and returns what takes it away again.
