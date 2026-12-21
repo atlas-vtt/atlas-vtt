@@ -1,14 +1,14 @@
 ## New
 
-- **Books in Atlas:** Added full support for the new **Atlas VTT - Books** companion plugin. Organise your RPG PDFs in the **Books** tab with collections, folders, tags, and cross-book text search, and read them right over the map or beside your statblocks in the **DM screen**. Hide the Books tab anytime under **Settings → Optional tabs**.
-- **Tokens, maps & handouts from books:** Companion plugins can add tokens, maps, and scenes straight to your library and show page crops as handouts in the player window or at an online table.
+- **Books in Atlas:** New **Atlas VTT - Books** companion plugin. Organise your RPG PDFs in the **Books** tab with collections, folders, tags, and cross-book text search, and read them right over the map or beside your statblocks in the **DM screen**. Hide the Books tab anytime under **Settings → Optional tabs**.
+- **Tokens, maps & handouts from books:** Extract tokens, maps, and scenes straight to your library and show page crops as handouts in the player window or at an online table.
 - **Book-page & bookmark map pins:** Link map pins to a book page or bookmark. Hold Ctrl/Cmd to preview and zoom, pin previews onto the map (persisting across restarts), stash them (M) alongside stashed books, close them (W), or jump straight into the book.
 
 ## Atlas Online
 
+- **Founder Edition:** Limited lifetime Founder licences are still available (233 of 500 seats left) and include immediate access to the Atlas Online closed beta at [atlas-vtt.dev/pricing](https://atlas-vtt.dev/pricing).
 - **Token rotation for players:** Players can turn their own tokens (for vision cones) with Shift + drag, Q/E, or the turn buttons on mobile and Remote Control, with customizable keys under **More → Keys**.
 - **Sidekick rolls:** Sidekick no longer reveals roll results under the statblock before the 3D dice finish landing in Atlas.
-- **Founder Edition:** Limited lifetime Founder licences are still available (233 of 500 seats left) and include immediate access to the Atlas Online closed beta at [atlas-vtt.dev/pricing](https://atlas-vtt.dev/pricing).
 
 ## Improved
 
