@@ -7,26 +7,22 @@
 $note-width: 320px;
 /// Past this height the note scrolls under Atlas's scrollbar.
 $note-height: 260px;
-/// Consistent line height shared by Obsidian's embedded editor and the plain field fallback.
-$note-line-height: 1.5;
 
 @mixin highlight-note {
   .asi-importer {
-    // Part of the popover's own surface: no box of its own inside it, and pinned to the popover's typography so
-    // Obsidian's global editor font size (`--font-text-size`) never causes a size or height jump on focus/blur.
+    // Part of the popover's own surface: no box of its own inside it, adopting the user's Obsidian Markdown editor
+    // settings (`--font-text`, `--font-text-size`, `--line-height-normal`, theme colors) consistently whether focused
+    // or unfocused.
     .asi-reader-note {
-      --font-text-size: var(--font-ui-small, 13px);
-      --font-text: var(--font-interface);
-      --line-height-normal: #{$note-line-height};
       --file-margins: 0px;
       box-sizing: border-box;
       width: min(#{$note-width}, 70vw);
       max-height: $note-height;
       overflow-y: auto;
       color: var(--text-normal);
-      font-family: var(--font-interface);
-      font-size: $font-ui-small;
-      line-height: $note-line-height;
+      font-family: var(--font-text);
+      font-size: var(--font-text-size);
+      line-height: var(--line-height-normal);
       white-space: normal;
       user-select: text;
       cursor: text;
@@ -38,17 +34,14 @@ $note-line-height: 1.5;
       }
     }
 
-    // Obsidian's editor brings its own page metrics and global editor font size: here it lies flush and matches the
-    // popover's typography identically whether focused or unfocused.
+    // Obsidian's editor brings its own page chrome (heights, page padding, gutters): strip only that framing so it lies
+    // flush inside the popover while leaving the user's editor font, size, line height, and theme colors intact.
     .asi-reader-note .asi-reader-note__editor {
-      &,
       .markdown-source-view,
       .markdown-source-view.mod-cm6,
       .cm-editor,
       .cm-scroller,
-      .cm-sizer,
-      .cm-content,
-      .cm-line {
+      .cm-sizer {
         height: auto;
         min-height: 0;
         margin: 0;
@@ -57,29 +50,23 @@ $note-line-height: 1.5;
         background: none;
         box-shadow: none;
         outline: none;
-        color: inherit;
-        font-family: inherit;
-        font-size: inherit;
-        line-height: inherit;
       }
 
-      .markdown-source-view.mod-cm6 .cm-scroller,
-      .markdown-source-view.mod-cm6 .cm-editor,
-      .markdown-source-view.mod-cm6 .cm-content,
-      .markdown-source-view.mod-cm6 .cm-line {
-        margin: 0;
+      .markdown-source-view.mod-cm6 .cm-scroller {
         padding: 0;
-        font-family: inherit;
-        font-size: inherit;
-        line-height: inherit;
-      }
-
-      .cm-sizer {
-        max-width: none;
       }
 
       .cm-content {
         min-height: 1lh;
+        padding: 0;
+      }
+
+      .cm-line {
+        padding-inline: 0;
+      }
+
+      .cm-sizer {
+        max-width: none;
       }
 
       .cm-gutters {

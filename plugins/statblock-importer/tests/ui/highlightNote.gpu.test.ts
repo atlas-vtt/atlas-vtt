@@ -165,7 +165,7 @@ describe('a highlight\'s note in the live editor', () => {
     ]);
   });
 
-  it('shows an existing note in the live editor immediately, unfocused, with zero font-size, line-height, or height jump on focus/blur even with large --font-text-size', async () => {
+  it('shows an existing note in the live editor immediately, unfocused, adopting Obsidian editor typography with zero jump on focus/blur', async () => {
     document.body.style.setProperty('--font-text-size', '22px');
     document.body.style.setProperty('--font-ui-small', '13px');
     document.body.style.setProperty('--line-height-normal', '1.8');
@@ -207,7 +207,7 @@ describe('a highlight\'s note in the live editor', () => {
       one.host.querySelector('.asi-reader-popover'),
       beforeNote.fontSize,
       beforeInput.fontSize,
-      beforeNote.height < 40,
+      beforeNote.height < 60,
       focusedMetrics,
       blurredMetrics,
     ]).toEqual([
@@ -219,18 +219,18 @@ describe('a highlight\'s note in the live editor', () => {
       false,
       true,
       null,
-      '13px',
-      '13px',
+      '22px',
+      '22px',
       true,
       unfocusedMetrics,
       unfocusedMetrics,
     ]);
   });
 
-  it('keeps embedded Obsidian Live Preview typography pinned to popover size with zero jump on focus/blur even when Obsidian sets --font-text-size: 22px', async () => {
+  it('adopts Obsidian Live Preview editor font size, font family, and theme colors with zero jump on focus/blur', async () => {
     const obsidianCss = document.createElement('style');
     obsidianCss.textContent = `
-      .markdown-source-view.mod-cm6 .cm-scroller { font-size: var(--font-text-size); line-height: var(--line-height-normal); padding: 16px; }
+      .markdown-source-view.mod-cm6 .cm-scroller { font-family: Georgia, serif; font-size: var(--font-text-size); line-height: var(--line-height-normal); padding: 16px; color: rgb(210, 180, 140); }
       .markdown-source-view.mod-cm6 .cm-editor { font-size: var(--font-text-size); }
       .markdown-source-view.mod-cm6 .cm-content { padding: 4px 0 40px; }
       .markdown-source-view.mod-cm6 .cm-line { padding: 0 2px 0 6px; }
@@ -268,8 +268,18 @@ describe('a highlight\'s note in the live editor', () => {
       await userEvent.keyboard('{Escape}');
       await settle(100);
       const after = [metricsOf(card), metricsOf(scroller), metricsOf(content), metricsOf(line)];
-      expect([before[1]?.fontSize, before[3]?.fontSize, before[0]?.height !== undefined && before[0].height < 40, hasFocusClass, focused, after]).toEqual([
-        '13px', '13px', true, true, before, before,
+      const lineStyle = getComputedStyle(line);
+      expect([
+        before[1]?.fontSize,
+        before[3]?.fontSize,
+        lineStyle.color,
+        lineStyle.fontFamily.toLowerCase().includes('georgia'),
+        before[0]?.height !== undefined && before[0].height < 60,
+        hasFocusClass,
+        focused,
+        after,
+      ]).toEqual([
+        '22px', '22px', 'rgb(210, 180, 140)', true, true, true, before, before,
       ]);
     } finally {
       act(() => root.unmount());
