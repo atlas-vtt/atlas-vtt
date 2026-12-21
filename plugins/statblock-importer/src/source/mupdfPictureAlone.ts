@@ -1,5 +1,6 @@
 import type { Color, Device, PDFPage, Page } from 'mupdf';
 import type { Rect } from '../geometry/rect';
+import { borrowedShade } from './mupdfBorrowed';
 import type { Mupdf } from './mupdfLoader';
 import { regionPixmapSize, toRgba } from './mupdfRender';
 import type { RenderedImage } from './pdfTypes';
@@ -48,7 +49,8 @@ export function renderPictureAlone(mupdf: Mupdf, page: Page | PDFPage, rect: Rec
         stroke.destroy();
       },
       fillShade: (shade, ctm, alpha) => {
-        if (marking()) draw.fillShade(shade, ctm, alpha);
+        const borrowed = borrowedShade(shade);
+        if (marking()) draw.fillShade(borrowed, ctm, alpha);
       },
       fillImage: (image, ctm, alpha) => {
         if (shaping() && (masks > 0 || own.has(order))) draw.fillImage(image, ctm, alpha);
