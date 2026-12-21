@@ -4,11 +4,12 @@ import { prebuildMosaicCanvasAt } from '../pixi/mosaicCanvas/prebuildMosaicCanva
 import { AssetService } from '../services/AssetService';
 import { AssetThumbnailService } from '../services/AssetThumbnailService';
 import { createScene, freeSceneName, SceneNameTakenError } from '../services/createScene';
-import { ArtBatch } from '../services/storedArt';
+import { safeFileName } from '../services/musicBundle/musicBundleFormat';
+import { ArtBatch, type StoredArt } from '../services/storedArt';
 import { isRecord } from '../utils/guards';
 import { apiError } from './apiError';
 import { assetsChanged, NO_COLLECTION, nonEmpty, readArt, readTags, registeredTags, requireCollection } from './apiLibraryShared';
-import { stillRunning, type Running } from './apiRunning';
+import { stillRunning, stopIfUnloaded, type Running } from './apiRunning';
 import type { CreatedMap } from './apiTypes';
 
 const CREATE = 'libraryMaps.create';
@@ -35,7 +36,10 @@ function readMapInput(value: unknown): MapInput {
   return { collectionId, name, art, ...(tags && { tags }), createScene: makeScene === true };
 }
 
-/** Creates a scene on `mapFilePath`, picking a unique name when one already exists in the collection. */
+/** Safe single-segment scene filename derived from a map's display name: strips path traversal and OS-illegal characters. */
+const safeSceneName = (name: string): string => safeFileName(name.replace(/\.{2,}/g, ' '), 'Scene');
+
+/** Creates a scene on `mapFilePath`, picking a unique safe name when one already exists in the collection. */
 async function createSceneForMap(
   app: App,
   assets: AssetService,
@@ -45,8 +49,9 @@ async function createSceneForMap(
   mapFilePath: string,
   tags: readonly string[],
 ): Promise<{ sceneId: string; scenePath: string }> {
+  const safeName = safeSceneName(name);
   for (let attempt = 0; attempt < MAX_SCENE_ATTEMPTS; attempt++) {
-    const sceneName = freeSceneName(app, collectionId, name);
+    const sceneName = freeSceneName(app, collectionId, safeName);
     try {
       const created = await stillRunning(running, createScene(app, assets, { name: sceneName, collectionId, background: mapFilePath, tags }));
       return { sceneId: created.asset.id, scenePath: created.file.path };
@@ -71,21 +76,33 @@ export async function createMap(app: App, running: Running, value: unknown): Pro
     await stillRunning(running, requireCollection(CREATE, assets, input.collectionId));
     const mapTags = input.tags ? await stillRunning(running, registeredTags(assets, input.collectionId, 'maps', input.tags)) : [];
     const batch = new ArtBatch<never>(app, AssetThumbnailService.getInstance(app, assets));
-    const stored = await stillRunning(running, batch.write({ name: input.name, bytes: await converted.image.arrayBuffer(), thumbnail: converted.thumbnail }));
-    const added = await batch.register(() => assets.addAssets([{
-      type: 'map', name: input.name, mapFilePath: stored.imagePath, collection: input.collectionId, tags: mapTags,
-      ...(stored.thumbnailPath && { thumbnailPath: stored.thumbnailPath }),
-    }]));
+    let stored: StoredArt;
+    try {
+      stored = await batch.write({ name: input.name, bytes: await converted.image.arrayBuffer(), thumbnail: converted.thumbnail });
+    } catch (error) {
+      await batch.discard();
+      throw error;
+    }
+    const added = await batch.register(async () => {
+      stopIfUnloaded(running);
+      return assets.addAssets([{
+        type: 'map', name: input.name, mapFilePath: stored.imagePath, collection: input.collectionId, tags: mapTags,
+        ...(stored.thumbnailPath && { thumbnailPath: stored.thumbnailPath }),
+      }]);
+    });
     const created = added[0];
     if (created?.type !== 'map') throw apiError(CREATE, 'map was not registered.');
     return { map: created, tags: mapTags };
   }));
-  prebuildMosaicCanvasAt(app, map.mapFilePath);
   let scene: { sceneId: string; scenePath: string } | null = null;
   try {
     if (input.createScene) scene = await createSceneForMap(app, assets, running, input.collectionId, input.name, map.mapFilePath, tags);
+  } catch (error) {
+    try { await assets.deleteAssets([map.id]); } catch { /* Best-effort rollback; report the scene failure. */ }
+    throw error;
   } finally {
     if (running()) assetsChanged(app);
   }
+  prebuildMosaicCanvasAt(app, map.mapFilePath);
   return Object.freeze({ id: map.id, mapFilePath: map.mapFilePath, ...(scene && { sceneId: scene.sceneId, scenePath: scene.scenePath }) });
 }

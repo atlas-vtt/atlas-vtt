@@ -3,11 +3,13 @@ import { bookProvider } from '../books/bookProvider';
 import { BookStore } from '../books/BookStore';
 import { bookName } from '../books/bookTypes';
 import { t } from '../i18n';
+import { hotkeyFromEvent, MAP_BLOCKING_OVERLAYS, OVERLAY_HOST_CLASS } from '../keyboard/mapHotkeys';
 import { isTextEntryTarget } from '../keyboard/textEntry';
 import { everyLevelObjects } from '../levels/levelObjects';
 import type { ViewAtlasStore } from '../storeFactory';
 import { ownPinName, pinName } from '../tools/pinNames';
 import { pinBookPage, samePinLink, type BookPageLink } from '../types/pinLinkTypes';
+import { isElement } from '../utils/guards';
 
 export type FollowPinLink = (onChange: (next: BookPageLink | null) => void) => () => void;
 
@@ -64,23 +66,47 @@ export function stashPageLabel(app: App, store: ViewAtlasStore, pinId: string, l
   return pin ? pinName(pin) : pageLabel;
 }
 
-/** Bare `M` stashes and bare `W` closes a focused or hovered pinned book-page preview; modified keys and text fields are ignored. */
+/** Bare `M` stashes and bare `W` closes a focused or hovered pinned book-page preview; modified keys (including Shift) and text fields are ignored, and non-Latin layouts match physical `KeyM`/`KeyW`. */
 export function pagePreviewHotkey(event: KeyboardEvent, doc: Document = activeDocument): 'stash' | 'close' | null {
   if (event.defaultPrevented || event.repeat || event.isComposing) return null;
-  if (event.ctrlKey || event.metaKey || event.altKey) return null;
   if (isTextEntryTarget(event.target) || isTextEntryTarget(doc.activeElement)) return null;
-  const lower = event.key.toLowerCase();
-  if (lower === 'm') return 'stash';
-  if (lower === 'w') return 'close';
+  const key = hotkeyFromEvent(event);
+  if (key === 'm') return 'stash';
+  if (key === 'w') return 'close';
   return null;
 }
 
-/** Whether `element` owns a bare `M`/`W` key press now: either it holds focus or the pointer hovers directly over it. */
-export function ownsPagePreviewHotkey(element: HTMLElement): boolean {
+function previewZIndex(element: HTMLElement): number {
+  const z = Number.parseInt(element.style.zIndex, 10);
+  return Number.isFinite(z) ? z : 0;
+}
+
+function topMostPreview(elements: readonly HTMLElement[]): HTMLElement | null {
+  let best: HTMLElement | null = null;
+  for (const el of elements) {
+    if (!best || previewZIndex(el) >= previewZIndex(best)) best = el;
+  }
+  return best;
+}
+
+/**
+ * Whether `element` owns a bare `M`/`W` key press now: its leaf (when inside one) is active, no blocking overlay or
+ * plugin overlay owns the surface/event, and either `element` is the top-most hovered preview or (when no visible
+ * preview is hovered) it holds focus.
+ */
+export function ownsPagePreviewHotkey(element: HTMLElement, event?: KeyboardEvent): boolean {
   const doc = element.ownerDocument;
-  if (element.contains(doc.activeElement)) return true;
-  if (!element.matches(':hover')) return false;
-  return !doc.querySelector('.modal-container, .prompt, .suggestion-container, .menu, .atlas-asset-manager-modal, [aria-modal="true"]');
+  const leaf = element.closest('.workspace-leaf');
+  if (leaf && !leaf.classList.contains('mod-active')) return false;
+  if (element.closest('[inert]') || doc.querySelector(MAP_BLOCKING_OVERLAYS)) return false;
+  const pluginOverlay = `.${OVERLAY_HOST_CLASS}`;
+  if (event && isElement(event.target) && event.target.closest(pluginOverlay)) return false;
+  if (doc.activeElement?.closest(pluginOverlay)) return false;
+  const scope: ParentNode = leaf ?? doc;
+  const visible = [...scope.querySelectorAll<HTMLElement>('.atlas-page-preview-window:not(.is-stashed)')];
+  const hovered = visible.filter((candidate) => candidate.matches(':hover'));
+  if (hovered.length > 0) return topMostPreview(hovered) === element;
+  return element.contains(doc.activeElement);
 }
 
 /** Listens for capture-phase `keydown` on `element`'s window so `M`/`W` work on both focused and hovered pinned previews. */
@@ -92,7 +118,7 @@ export function bindPagePreviewHotkeys(element: HTMLElement, onKey: (event: Keyb
 
 /**
  * Registers a stashed book-page preview card with the active book provider and returns its remover, or `null` when no
- * provider supports stashing or a callback fired synchronously during registration.
+ * provider supports stashing, the provider threw/returned a non-function, or a callback fired synchronously.
  */
 export function registerPageStash(
   bookId: string,
@@ -103,16 +129,23 @@ export function registerPageStash(
   const provider = bookProvider.get();
   if (!provider?.stashPage) return null;
   let active = true;
-  const remove = provider.stashPage({
-    bookId,
-    label,
-    thumbnail: snapshotPageCanvas(host),
-    onShow: () => { active = false; callbacks.onShow(); },
-    onClose: () => { active = false; callbacks.onClose(); },
-  });
-  if (!active) {
-    remove();
+  let remove: unknown;
+  try {
+    remove = provider.stashPage({
+      bookId,
+      label,
+      thumbnail: snapshotPageCanvas(host),
+      onShow: () => { active = false; callbacks.onShow(); },
+      onClose: () => { active = false; callbacks.onClose(); },
+    });
+  } catch {
     return null;
   }
-  return remove;
+  if (typeof remove !== 'function') return null;
+  const remover = remove as () => void;
+  if (!active) {
+    remover();
+    return null;
+  }
+  return remover;
 }

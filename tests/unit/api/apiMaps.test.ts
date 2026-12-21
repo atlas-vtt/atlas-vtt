@@ -149,4 +149,62 @@ describe('libraryMaps.create', () => {
     await expect(second.api.libraryMaps.create({ collectionId: second.collection, name: 'Keep', image: png() })).rejects.toThrow('unloaded');
     expect(storedArt(second.files)).toEqual([]);
   });
+
+  it('handles concurrent createScene calls without TOCTOU collisions', async () => {
+    const { api, files, collection } = await setup();
+    const [first, second] = await Promise.all([
+      api.libraryMaps.create({ collectionId: collection, name: 'Keep', image: png(), createScene: true }),
+      api.libraryMaps.create({ collectionId: collection, name: 'Keep', image: png(), createScene: true }),
+    ]);
+
+    const paths = [first.scenePath, second.scenePath].sort();
+    expect(paths).toEqual([
+      `atlas-vtt/collections/${collection}/scenes/Keep 2.atlasmap`,
+      `atlas-vtt/collections/${collection}/scenes/Keep.atlasmap`,
+    ]);
+    expect(files.has(first.scenePath!)).toBe(true);
+    expect(files.has(second.scenePath!)).toBe(true);
+  });
+
+  it('sanitizes scene filenames against path traversal and illegal characters and rolls back map on scene failure', async () => {
+    const { api, assets, files, collection, app } = await setup();
+    const scenesPrefix = `atlas-vtt/collections/${collection}/scenes/`;
+
+    for (const tricky of ['../../outside', 'Level 1: Crypt', 'Floor 1/2', '...']) {
+      const made = await api.libraryMaps.create({ collectionId: collection, name: tricky, image: png(), createScene: true });
+      expect(made.scenePath?.startsWith(scenesPrefix)).toBe(true);
+      expect(made.scenePath).not.toContain('..');
+      const relative = made.scenePath!.slice(scenesPrefix.length);
+      expect(relative).not.toMatch(/[\\/:*?"<>|]/);
+      expect(files.has(made.scenePath!)).toBe(true);
+    }
+
+    const artBefore = storedArt(files);
+    const originalCreate = vi.mocked(app.vault.create).getMockImplementation()!;
+    vi.mocked(app.vault.create).mockImplementation(async (path, data) => {
+      if (path.endsWith('.atlasmap')) throw new Error('disk full');
+      return originalCreate(path, data);
+    });
+    try {
+      await expect(api.libraryMaps.create({ collectionId: collection, name: 'Doomed', image: png(), createScene: true })).rejects.toThrow('disk full');
+    } finally {
+      vi.mocked(app.vault.create).mockImplementation(originalCreate);
+    }
+    expect((await assets.getAssets(collection, 'map')).map((m) => m.name)).not.toContain('Doomed');
+    expect(storedArt(files)).toEqual(artBefore);
+  });
+
+  it('discards written map art and thumbnail if Atlas unloads during batch.write', async () => {
+    const { api, assets, files, collection, app, unload } = await setup();
+    const originalCreateBinary = vi.mocked(app.vault.createBinary).getMockImplementation()!;
+    vi.mocked(app.vault.createBinary).mockImplementationOnce(async (path, data) => {
+      const file = await originalCreateBinary(path, data);
+      unload();
+      return file;
+    });
+
+    await expect(api.libraryMaps.create({ collectionId: collection, name: 'Orphaned', image: png() })).rejects.toThrow('unloaded');
+    expect(storedArt(files)).toEqual([]);
+    expect(await assets.getAssets(collection, 'map')).toEqual([]);
+  });
 });

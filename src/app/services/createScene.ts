@@ -46,8 +46,8 @@ export async function createScene(app: App, assetService: AssetService, draft: S
     SettingsService.forApp(app)?.get('detectGridOnNewScenes') ?? true,
   );
   const scenePath = scenePathFor(collection.id, name);
-  if (app.vault.getAbstractFileByPath(scenePath)) throw new SceneNameTakenError(name);
   return assetService.runExclusive(async () => {
+    if (app.vault.getAbstractFileByPath(scenePath)) throw new SceneNameTakenError(name);
     await ensureFolder(app, scenePath.substring(0, scenePath.lastIndexOf('/')));
     const file = await app.vault.create(scenePath, JSON.stringify(mapData, null, 2));
     const asset = await assetService.addAsset({ type: 'scene', name, collection: collection.id, tags: [...(draft.tags ?? [])], data: { mapPath: scenePath } });

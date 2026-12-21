@@ -90,7 +90,7 @@ export async function createToken(app: App, running: Running, value: unknown): P
   const asset = await stillRunning(running, assets.runExclusive(async () => {
     await stillRunning(running, requireCollection('libraryTokens.create', assets, token.collectionId));
     return saveConvertedToken(app, assets, {
-      name: token.name, showRing: true, tags: token.tags ? await registeredTags(assets, token.collectionId, 'tokens', token.tags) : [], collection: token.collectionId,
+      name: token.name, showRing: true, tags: token.tags ? await stillRunning(running, registeredTags(assets, token.collectionId, 'tokens', token.tags)) : [], collection: token.collectionId,
       ...(token.statblockPath !== undefined && { statblockPath: token.statblockPath }),
     }, converted);
   }));
@@ -129,7 +129,7 @@ export async function updateToken(app: App, running: Running, id: unknown, value
   const updated = await stillRunning(running, assets.runExclusive(async () => {
     const token = await stillRunning(running, assets.getAssetById(id));
     if (token?.type !== 'token') return null;
-    const tags = change.tags && await registeredTags(assets, token.collection, 'tokens', change.tags);
+    const tags = change.tags && await stillRunning(running, registeredTags(assets, token.collection, 'tokens', change.tags));
     return updateConvertedToken(app, assets, token, { ...change.record, ...(tags && { tags }) }, converted);
   }));
   if (!updated) return null;

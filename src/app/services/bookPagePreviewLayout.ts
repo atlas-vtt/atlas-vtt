@@ -1,7 +1,9 @@
 import type { PreviewWindowLayout } from '../stores/pinnedNotePreviewSlice';
+import { t } from '../i18n';
 import { viewFrame } from '../packages/components/primitives/useKeepInView';
 import { startPreviewWindowDrag, type PreviewWindowReach } from './previewWindowControls';
 import { previewReach } from './previewWindowLayout';
+import { NOTE_PREVIEW_LAYER_CLASS } from './uiLayers';
 import { clamp } from '../utils/math';
 
 export interface PreviewSize {
@@ -147,4 +149,26 @@ export function startBookPageDrag(element: HTMLElement, event: PointerEvent, onE
     frame: () => viewFrame(element),
   };
   return startPreviewWindowDrag(element, event, reach, onEnd, threshold);
+}
+
+export interface PagePreviewShell {
+  readonly wrapperEl: HTMLDivElement;
+  readonly element: HTMLDivElement;
+  readonly hostEl: HTMLDivElement;
+  readonly controlsContainer: HTMLDivElement;
+}
+
+/** Builds the DOM shell of a floating book-page preview window inside `root`'s preview layer. */
+export function createPagePreviewShell(root: HTMLElement): PagePreviewShell {
+  const layer = root.querySelector<HTMLElement>(`.${NOTE_PREVIEW_LAYER_CLASS}`) ?? root;
+  const wrapperEl = layer.createDiv({ cls: 'atlas-vtt-plugin atlas-vtt-root' });
+  const element = wrapperEl.createDiv({ cls: 'atlas-page-preview-window' });
+  element.setAttribute('tabindex', '-1');
+  const hostEl = element.createDiv({ cls: 'atlas-page-preview__host' });
+  const skeleton = element.createDiv({ cls: 'atlas-page-preview__skeleton' });
+  skeleton.setAttribute('role', 'status');
+  skeleton.setAttribute('aria-label', t('preview.pageLoading'));
+  element.createDiv({ cls: 'atlas-page-preview__unavailable', text: t('preview.pageUnavailable') });
+  const controlsContainer = element.createDiv({ cls: 'atlas-page-preview__controls-root' });
+  return { wrapperEl, element, hostEl, controlsContainer };
 }

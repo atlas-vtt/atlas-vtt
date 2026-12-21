@@ -211,4 +211,30 @@ describe('a call Atlas unloaded under, while it awaited', () => {
     });
     await expect(api.libraryTokens.list(collection)).rejects.toThrow('unloaded');
   });
+
+  it('libraryTokens.create stops after registeredTags if Atlas unloads', async () => {
+    const { api, assets, collection, vault, unload } = await atlas();
+    const originalCreateTag = assets.createTag.bind(assets);
+    vi.spyOn(assets, 'createTag').mockImplementationOnce(async (...args) => {
+      const tag = await originalCreateTag(...args);
+      unload();
+      return tag;
+    });
+    await expect(api.libraryTokens.create({ collectionId: collection, name: 'Hag', image: png(), tags: ['Undead'] })).rejects.toThrow('unloaded');
+    expect(storedArt(vault)).toEqual([]);
+    expect(await assets.getTokenAssets()).toEqual([]);
+  });
+
+  it('libraryTokens.update stops after registeredTags if Atlas unloads', async () => {
+    const { api, assets, collection, unload } = await atlas();
+    const made = await api.libraryTokens.create({ collectionId: collection, name: 'Hag', image: png() });
+    const origUpdateTag = assets.createTag.bind(assets);
+    vi.spyOn(assets, 'createTag').mockImplementationOnce(async (...args) => {
+      const tag = await origUpdateTag(...args);
+      unload();
+      return tag;
+    });
+    await expect(api.libraryTokens.update(made.id, { name: 'Sea Hag', tags: ['Boss'] })).rejects.toThrow('unloaded');
+    expect((await assets.getAssetById(made.id))?.name).toBe('Hag');
+  });
 });

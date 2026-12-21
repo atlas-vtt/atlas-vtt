@@ -202,6 +202,31 @@ describe('choosing, pasting and dropping a book page in the pin picker', () => {
     type(input, 'Dungeon Guide#nowhere');
     expect(container.querySelector('.pin-empty-state')?.textContent).toBe('Type a page number');
   });
+
+  it('prefers note headings case-insensitively when a note and a book share the same name', () => {
+    const { app } = createInMemoryApp({ files: { 'Bestiary.md': '# Dragons', 'Books/Bestiary.pdf': '' } });
+    app.vault.getAllLoadedFiles = () => app.vault.getFiles();
+    app.metadataCache.getFileCache = (file) => (
+      file.path === 'Bestiary.md'
+        ? { headings: [{ heading: 'Dragons', level: 1, position: { start: { line: 0, col: 0, offset: 0 }, end: { line: 0, col: 9, offset: 9 } } }] }
+        : null
+    );
+    const onPick = vi.fn();
+    const onPickBook = vi.fn();
+    container = document.body.createDiv();
+    createPinNoteSearch(container, {
+      app,
+      mapPath: 'Maps/Keep.atlasmap',
+      onPick,
+      onCancel: vi.fn(),
+      books: () => [ATLAS_BOOK],
+      onPickBook,
+    });
+    const input = container.querySelector<HTMLInputElement>('.pin-search-input')!;
+    type(input, 'bestiary#');
+    expect([...container.querySelectorAll('.pin-result-name')].map((el) => el.textContent)).toContain('Dragons');
+    expect(onPickBook).not.toHaveBeenCalled();
+  });
 });
 
 describe('book-page pin edits and opening in the reader', () => {

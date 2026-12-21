@@ -313,7 +313,7 @@ export function createPinNoteSearch(container: HTMLElement, options: PinNoteSear
     const hashIndex = query.indexOf('#');
     const named = query.substring(0, hashIndex);
     const pasted = hashIndex === -1 ? null : bookPageLinkInText(app, books(), query, options.mapPath ?? '');
-    const book = pasted ? bookOf(books(), pasted.book) : hashIndex === -1 ? null : bookNamed(books(), named, pickedBook, files.some((f) => f.extension === 'md' && f.basename === named));
+    const book = pasted ? bookOf(books(), pasted.book) : hashIndex === -1 ? null : bookNamed(books(), named, pickedBook, files.some((f) => f.extension === 'md' && f.basename.toLowerCase() === named.toLowerCase()));
     if (book) {
       renderBookPageResults(results, book, pasted, query.substring(hashIndex + 1), bookmarks(), addEntry, pickPage);
     } else if (hashIndex === -1) {

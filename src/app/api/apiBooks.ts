@@ -80,34 +80,44 @@ function bookmarkOf(value: unknown): BookBookmark | null {
   return { bookId: value.bookId, page: value.page, name: value.name.trim() };
 }
 
-/** What a page shown tells Atlas, each call once at most and after `failed` none: a provider may call anything at any time. */
-function pageShownOnce(shown: PageShown): PageShown {
+/** What a page shown tells Atlas, each call once at most and after `failed` or `stop` none: a provider may call anything at any time. */
+function pageShownOnce(shown: PageShown): { readonly shown: PageShown; readonly stop: () => void } {
   let over = false;
   let drawn = false;
   return {
-    sized: (aspect) => {
-      const ratio = aspectOf(aspect);
-      if (!over && ratio !== null) shown.sized(ratio);
-    },
-    drawn: () => {
-      if (over || drawn) return;
-      drawn = true;
-      shown.drawn();
-    },
-    failed: () => {
-      if (over) return;
-      over = true;
-      shown.failed();
+    stop: () => { over = true; },
+    shown: {
+      sized: (aspect) => {
+        const ratio = aspectOf(aspect);
+        if (!over && ratio !== null) shown.sized(ratio);
+      },
+      drawn: () => {
+        if (over || drawn) return;
+        drawn = true;
+        shown.drawn();
+      },
+      failed: () => {
+        if (over) return;
+        over = true;
+        shown.failed();
+      },
     },
   };
 }
 
-/** `showPage` of a provider, its answer and its throw guarded: a throw says the page cannot be shown. */
+/** `showPage` of a provider, its remover one-shot and muting late callbacks, and its throw guarded: a throw says the page cannot be shown. */
 function pageShower(provider: Record<string, unknown>): NonNullable<BookProvider['showPage']> {
   return (bookId, subpath, host, shown) => {
-    const told = pageShownOnce(shown);
+    const { shown: told, stop } = pageShownOnce(shown);
     try {
-      return removerOf('showPage\'s remover', Reflect.apply(provider.showPage as () => unknown, provider, [bookId, subpath, host, told]));
+      const remove = removerOf('showPage\'s remover', Reflect.apply(provider.showPage as () => unknown, provider, [bookId, subpath, host, told]));
+      let removed = false;
+      return () => {
+        if (removed) return;
+        removed = true;
+        stop();
+        remove();
+      };
     } catch (error) {
       failed('showPage', error);
       told.failed();
@@ -116,7 +126,7 @@ function pageShower(provider: Record<string, unknown>): NonNullable<BookProvider
   };
 }
 
-/** `stashPage` of a provider, its callbacks once at most, its remover one-shot, and any throw kept its own. */
+/** `stashPage` of a provider, its callbacks once at most, its remover one-shot, and a throw or non-function restores the preview via `onShow`. */
 function pageStasher(provider: Record<string, unknown>): NonNullable<BookProvider['stashPage']> {
   return (request) => {
     let done = false;
@@ -132,7 +142,19 @@ function pageStasher(provider: Record<string, unknown>): NonNullable<BookProvide
       onShow: once(request.onShow),
       onClose: once(request.onClose),
     };
-    const remove = removerOf('stashPage\'s remover', guarded('stashPage', (): unknown => Reflect.apply(provider.stashPage as () => unknown, provider, [safeRequest]), undefined));
+    let raw: unknown;
+    try {
+      raw = Reflect.apply(provider.stashPage as () => unknown, provider, [safeRequest]);
+    } catch (error) {
+      failed('stashPage', error);
+      safeRequest.onShow();
+      return nothing;
+    }
+    if (typeof raw !== 'function') {
+      safeRequest.onShow();
+      return nothing;
+    }
+    const remove = removerOf('stashPage\'s remover', raw);
     let removed = false;
     return () => {
       if (removed) return;

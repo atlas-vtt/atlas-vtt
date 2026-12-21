@@ -194,8 +194,8 @@
     right: $spacing-m;
     z-index: 2;
     width: auto;
-    // Covers the controls of the row around the field as well.
-    box-shadow: 0 0 0 $spacing-m var(--background-primary);
+    // Covers the controls of the row around the field without extending past the header's bottom padding ($spacing-s).
+    box-shadow: 0 0 0 $spacing-s var(--background-primary);
     opacity: 0;
     transform: scale(0.98);
     pointer-events: none;

@@ -503,7 +503,7 @@ export class NotePreviewUIManager {
 
   private findPreview(notePathOrPinId: string): IPreviewWindow | undefined {
     for (const [key, p] of this.activePreviews.entries()) {
-      if (p.originatingPin?.id === notePathOrPinId || p.notePath === notePathOrPinId || key === notePathOrPinId) {
+      if (p.originatingPin?.id === notePathOrPinId || (p.notePath !== '' && p.notePath === notePathOrPinId) || key === notePathOrPinId) {
         return p;
       }
     }
@@ -514,7 +514,7 @@ export class NotePreviewUIManager {
     const preview = this.findPreview(notePathOrPinId);
     if (preview) {
       if (!preview.getIsPinned() || force) {
-        preview.hide();
+        preview.hide(force);
         // Note: The preview will call handlePreviewClosed which will remove it from the map
       }
     }

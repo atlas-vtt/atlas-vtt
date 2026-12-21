@@ -123,11 +123,41 @@ describe('a book page shown by the provider', () => {
     expect(lateShow).not.toHaveBeenCalled();
     expect(lateClose).not.toHaveBeenCalled();
 
-    // Provider throws or bad remover stay isolated.
+    // Provider throws, returns non-function, or bad remover stay isolated; throw/non-function calls onShow synchronously.
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const onShowThrow = vi.fn();
     const throwing = register({ stashPage: () => { throw new Error('provider bug'); } });
-    expect(() => throwing.stashPage?.({ bookId: 'a1', label: 'P', onShow: vi.fn(), onClose: vi.fn() })()).not.toThrow();
+    expect(() => throwing.stashPage?.({ bookId: 'a1', label: 'P', onShow: onShowThrow, onClose: vi.fn() })()).not.toThrow();
+    expect(onShowThrow).toHaveBeenCalledTimes(1);
+    const onShowInvalid = vi.fn();
+    const invalidReturn = register({ stashPage: () => null });
+    expect(() => invalidReturn.stashPage?.({ bookId: 'a1', label: 'P', onShow: onShowInvalid, onClose: vi.fn() })()).not.toThrow();
+    expect(onShowInvalid).toHaveBeenCalledTimes(1);
     const badRemover = register({ stashPage: () => () => { throw new Error('provider bug'); } });
     expect(() => badRemover.stashPage?.({ bookId: 'a1', label: 'P', onShow: vi.fn(), onClose: vi.fn() })()).not.toThrow();
+  });
+
+  it('makes showPage remover one-shot and mutes late callbacks after removal', () => {
+    let page: PageShown | null = null;
+    const removed = vi.fn();
+    const able = register({
+      showPage: (_book: string, _subpath: string, _host: HTMLElement, shown: PageShown) => {
+        page = shown;
+        return removed;
+      },
+    });
+    const shown = told();
+    const remove = able.showPage?.('a1', 'page=2', document.createElement('div'), shown);
+    remove?.();
+    remove?.();
+    expect(removed).toHaveBeenCalledTimes(1);
+
+    const late = page as PageShown | null;
+    late?.sized(0.75);
+    late?.drawn();
+    late?.failed();
+    expect(shown.sized).not.toHaveBeenCalled();
+    expect(shown.drawn).not.toHaveBeenCalled();
+    expect(shown.failed).not.toHaveBeenCalled();
   });
 });

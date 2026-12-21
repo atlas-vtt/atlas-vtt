@@ -124,6 +124,27 @@ describe("the Books tab's offer while Atlas Books does not serve it", () => {
     expect(enable).not.toHaveBeenCalled();
   });
 
+  it('detects the renamed legacy atlas-statblock-importer plugin when disabled or starting and enables its installed id', async () => {
+    const legacyId = 'atlas-statblock-importer';
+    const { app, wrapper } = await atlas();
+    const enablePluginAndSave = vi.fn(async () => true);
+    app.plugins = {
+      plugins: {},
+      enabledPlugins: new Set(),
+      manifests: { [legacyId]: { id: legacyId, name: 'Atlas Books', version: '1.0.0', minAppVersion: '1.0.0', author: '', description: '' } },
+      enablePluginAndSave,
+    };
+
+    const { rerender } = render(<ModuleOffer app={app} module={BOOKS} />, { wrapper });
+    expect(screen.queryByRole('button', { name: 'Get' })).toBeNull();
+    act(() => screen.getByRole('button', { name: 'Turn on' }).click());
+    expect(enablePluginAndSave).toHaveBeenCalledWith(legacyId);
+
+    app.plugins.enabledPlugins.add(legacyId);
+    rerender(<ModuleOffer app={app} module={BOOKS} />);
+    expect(screen.queryByRole('button', { name: /^(Get|Turn on)$/ })).toBeNull();
+  });
+
   it('stands in the tab until the provider registers, and goes as it does', async () => {
     const { app } = await atlas();
     withPlugins(app, { installed: true, enabled: true });
