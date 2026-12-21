@@ -8,10 +8,11 @@ import { parseReaderRecord, readerFile } from '../read/readerRecord';
 import type { KeptTeaching } from '../teach/bookTeaching';
 import { parseTeaching, teachingFile } from '../teach/teachingParse';
 import type { ReaderRecord } from '../read/readerTypes';
-import { catalogueText, draftProgress, entryOfParts, parseCatalogue, parseOldCollections, readingProgress, sameProgress, type BookEntry } from './bookEntry';
-import { BookFiles, CoverFiles, readWhole, setAsideUnreadable, writeWhole, type BookAdapter, type Disk } from './bookFiles';
+import { catalogueText, draftProgress, parseCatalogue, readingProgress, sameProgress, type BookEntry } from './bookEntry';
+import { BookFiles, CoverFiles, setAsideUnreadable, writeWhole, type BookAdapter, type Disk } from './bookFiles';
 import { KeyedQueue } from './keyedQueue';
 import { RecognitionFiles } from './recognitionFiles';
+import { reconcileStore } from './reconcileStore';
 import { SearchIndexFiles } from './searchIndexFiles';
 
 /**
@@ -23,8 +24,6 @@ import { SearchIndexFiles } from './searchIndexFiles';
  */
 
 const CATALOGUE = 'books.json';
-/** Where the collections books were added to were kept before the entries; read once, never written. */
-const OLD_COLLECTIONS = 'book-collections.json';
 /**
  * The entries are written with when a book was worked on at most this often: a Reading moves the time on every page and
  * a Draft on every edit. The last time is written once the wait is over; any other change writes it at once.
@@ -66,7 +65,7 @@ export class BookStore {
   private readonly listeners = new Set<() => void>();
 
   constructor(adapter: BookAdapter, private readonly dir: string, notices: StoreNotices = {}) {
-    const disk: Disk = { adapter, queue: new KeyedQueue() };
+    const disk: Disk = { adapter, queue: new KeyedQueue(), ensuredDirs: new Set() };
     this.disk = disk;
     const told = new Set<string>();
     const unwritten = (sha256: string): void => {
@@ -84,15 +83,21 @@ export class BookStore {
           : { ...(entry ?? this.newEntry(draft.pdf, draft.collectionId)), progress, workedAt: worked || !entry ? Date.now() : entry.workedAt }
       ), (before) => (alreadyLoaded && before && sameProgress(before.progress, progress) ? 'soon' : 'now'));
     });
-    this.readings = new BookFiles(disk, `${dir}/readings`, { kind: 'reading', parse: parseKeptReading, hashOf: (reading) => reading.pdf.sha256, file: keptReadingFile }, (reading) => this.change(reading.pdf.sha256, (entry) => ({
-      ...(entry ?? this.newEntry(reading.pdf, null)),
-      progress: readingProgress(reading, entry?.progress ?? null),
-      workedAt: Date.now(),
-    })));
-    this.readers = new BookFiles(disk, `${dir}/reader`, { kind: 'reader record', parse: parseReaderRecord, hashOf: (record) => record.pdf.sha256, file: readerFile, setAside: (pdf) => setAside(pdf, 'reader'), unwritten }, (record, worked) => this.change(record.pdf.sha256, (entry) => {
-      if (!entry) return this.newEntry(record.pdf, null);
-      return worked ? { ...entry, workedAt: Date.now() } : entry;
-    }));
+    this.readings = new BookFiles(disk, `${dir}/readings`, { kind: 'reading', parse: parseKeptReading, hashOf: (reading) => reading.pdf.sha256, file: keptReadingFile }, (reading) => {
+      const alreadyLoaded = this.loaded;
+      return this.change(reading.pdf.sha256, (entry) => ({
+        ...(entry ?? this.newEntry(reading.pdf, null)),
+        progress: readingProgress(reading, entry?.progress ?? null),
+        workedAt: Date.now(),
+      }), (before) => (alreadyLoaded && before && sameProgress(before.progress, readingProgress(reading, before.progress)) ? 'soon' : 'now'));
+    });
+    this.readers = new BookFiles(disk, `${dir}/reader`, { kind: 'reader record', parse: parseReaderRecord, hashOf: (record) => record.pdf.sha256, file: readerFile, setAside: (pdf) => setAside(pdf, 'reader'), unwritten }, (record, worked) => {
+      const alreadyLoaded = this.loaded;
+      return this.change(record.pdf.sha256, (entry) => {
+        if (!entry) return this.newEntry(record.pdf, null);
+        return worked ? { ...entry, workedAt: Date.now() } : entry;
+      }, (before) => (alreadyLoaded && before ? 'soon' : 'now'));
+    });
     this.pdfs = new BookFiles(disk, `${dir}/pdfs`, { kind: 'PDF summary', parse: parseKnownPdf, hashOf: (known) => known.info.sha256 });
     this.teachings = new BookFiles<KeptTeaching>(disk, `${dir}/teaching`, {
       kind: 'teaching', parse: (text, sha256) => { const read = parseTeaching(text); return read && { sha256, ...read }; },
@@ -147,7 +152,17 @@ export class BookStore {
   /** The book was worked on now: opened, read or edited. Known at once; written within `WORKED_WRITE_EVERY_MS`. */
   worked(sha256: string): Promise<void> {
     const at = Date.now();
-    return this.change(sha256, (entry) => entry && { ...entry, workedAt: at }, 'soon');
+    return this.change(sha256, (entry) => (entry && entry.workedAt !== at ? { ...entry, workedAt: at } : entry), 'soon');
+  }
+
+  /** The book was opened or interacted with: updates `workedAt` (deferred) and marks an unopened book opened (immediate) in one update. */
+  touch(sha256: string): Promise<void> {
+    const at = Date.now();
+    return this.change(sha256, (entry) => {
+      if (!entry) return entry;
+      if (entry.openedAt === null) return { ...entry, workedAt: at, openedAt: at };
+      return entry.workedAt !== at ? { ...entry, workedAt: at } : entry;
+    }, (before) => (before?.openedAt === null ? 'now' : 'soon'));
   }
 
   /** Whether a deferred catalogue change or in-flight catalogue write still waits to reach disk. */
@@ -200,7 +215,8 @@ export class BookStore {
 
   /** Removes every file of the book, then its entry: a crash between leaves a book the user forgets again, never one forgotten whose files come back. */
   async forget(sha256: string): Promise<void> {
-    await Promise.all([this.drafts, this.readings, this.readers, this.pdfs, this.teachings, this.covers, this.recognitions, this.searchIndexes].map((files) => files.remove(sha256)));
+    const folders = [this.drafts, this.readings, this.readers, this.pdfs, this.teachings, this.covers, this.recognitions, this.searchIndexes];
+    await this.disk.queue.run(sha256, () => Promise.all(folders.map((files) => files.removeNow(sha256))));
     await this.change(sha256, () => null);
   }
 
@@ -241,7 +257,7 @@ export class BookStore {
       this.queued = null;
       this.dirty = false;
       this.savedAt = Date.now();
-      await writeWhole(this.disk.adapter, this.dir, `${this.dir}/${CATALOGUE}`, catalogueText(this.entries));
+      await writeWhole(this.disk.adapter, this.dir, `${this.dir}/${CATALOGUE}`, catalogueText(this.entries), this.disk.ensuredDirs);
     }).catch((error: unknown) => console.error('[Atlas Books] The books could not be written', error));
     const current = this.queued;
     this.inFlight = current;
@@ -254,31 +270,12 @@ export class BookStore {
   private async reconcile(): Promise<void> {
     const { adapter } = this.disk;
     const catalogue = `${this.dir}/${CATALOGUE}`;
-    const [kept, ...folders] = await Promise.all([
-      readWhole(adapter, catalogue, parseCatalogue, 'book catalogue'),
-      this.drafts.hashes(),
-      this.readings.hashes(),
-      this.readers.hashes(),
-    ]);
-    const books = new Set(folders.flatMap((hashes) => [...hashes]));
-    const entries = new Map([...(kept ?? [])].filter(([sha256]) => books.has(sha256)));
-    const missing = [...books].filter((sha256) => !entries.has(sha256));
-    const collections = missing.length > 0 ? (await readWhole(adapter, `${this.dir}/${OLD_COLLECTIONS}`, parseOldCollections, 'collections file')) ?? new Map<string, string>() : new Map<string, string>();
-    for (const sha256 of missing) {
-      const entry = await this.entryOfFiles(sha256, collections.get(sha256) ?? null);
-      if (entry) entries.set(sha256, entry);
-    }
+    const { entries, kept, changed } = await reconcileStore(adapter, this.dir, catalogue, { drafts: this.drafts, readings: this.readings, readers: this.readers });
     this.entries = entries;
-    this.tell();
+    if (entries.size > 0) this.tell();
     // Remade from the books' files, the catalogue is written over none it could not read: one a newer version wrote keeps what only it knows.
     if (!kept) await this.disk.queue.run(CATALOGUE, () => setAsideUnreadable(adapter, catalogue, parseCatalogue));
-    if (!kept || missing.length > 0 || entries.size !== kept.size) await this.save();
-  }
-
-  private async entryOfFiles(sha256: string, collectionId: string | null): Promise<BookEntry | null> {
-    const [draft, reading, record] = await Promise.all([this.drafts.read(sha256), this.readings.read(sha256), this.readers.read(sha256)]);
-    const changedAt = await Promise.all([this.drafts, this.readings, this.readers].map((files) => files.changedAt(sha256)));
-    return entryOfParts({ draft, reading, opened: record?.pdf ?? null, collectionId, changedAt });
+    if (changed) await this.save();
   }
 
   private tell(): void {

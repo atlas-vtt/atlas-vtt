@@ -125,8 +125,16 @@ function entryBook(entry: BookEntry, place: BookPdf | undefined, covers: Readonl
 }
 
 export function libraryBooks({ entries, live, places, covers }: LibraryParts): readonly LibraryBook[] {
-  const reading = live.flatMap((each) => liveBook(each, entries.get(each.sha256), places.get(each.sha256), covers) ?? []);
-  const shown = new Set(reading.map((book) => book.sha256));
-  const kept = [...entries.values()].filter((entry) => !shown.has(entry.pdf.sha256)).map((entry) => entryBook(entry, places.get(entry.pdf.sha256), covers));
-  return [...reading, ...kept].sort((a, b) => b.changedAt - a.changedAt || a.title.localeCompare(b.title));
+  const result: LibraryBook[] = [];
+  const shown = new Set<string>();
+  for (const each of live) {
+    const book = liveBook(each, entries.get(each.sha256), places.get(each.sha256), covers);
+    if (!book) continue;
+    shown.add(book.sha256);
+    result.push(book);
+  }
+  for (const entry of entries.values()) {
+    if (!shown.has(entry.pdf.sha256)) result.push(entryBook(entry, places.get(entry.pdf.sha256), covers));
+  }
+  return result.sort((a, b) => b.changedAt - a.changedAt || a.title.localeCompare(b.title));
 }

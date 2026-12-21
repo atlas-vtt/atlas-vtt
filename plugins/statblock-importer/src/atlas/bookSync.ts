@@ -2,7 +2,7 @@ import type { BookLibrary } from '../library/BookLibrary';
 import type { AtlasBookNames } from './atlasBookNames';
 import type { AtlasBookProvider, AtlasBooks, AtlasBookSummary, MovedBy } from './atlasBooks';
 import type { AtlasSource } from './atlas';
-import { agreements, callKey, nextStep, restAfter, seenNow, shownOf, type AtlasCall, type AtlasKnown, type BookCollection, type TakenBook } from './bookSyncSteps';
+import { agreements, applyMutation, callKey, nextStep, restAfter, seenNow, type AtlasCall, type AtlasKnown, type BookCollection, type TakenBook } from './bookSyncSteps';
 
 /**
  * Keeps Atlas's library holding the importer's books, so the asset manager's Books tab shows them. The sync reconciles
@@ -23,8 +23,10 @@ export interface BookSyncDeps {
 /** One Atlas the books go to, from the importer's registration with it until it goes; one that went with a call unanswered holds up none after it. */
 interface AtlasLink extends AtlasKnown {
   readonly books: AtlasBooks;
-  listed: ReadonlyMap<string, AtlasBookSummary> | null;
+  listed: Map<string, AtlasBookSummary> | null;
   stale: boolean;
+  needList: boolean;
+  readonly unlisted: Set<string>;
   readonly taken: Map<string, TakenBook>;
   readonly resting: Map<string, number>;
   /** How often each resting call was refused in a row. */
@@ -33,6 +35,8 @@ interface AtlasLink extends AtlasKnown {
   readonly told: Set<string>;
   /** The names were asked for while the call under way waited: a list under way may have been made before a rename. */
   relist: boolean;
+  /** `listed` changed locally since `names.set` was last called. */
+  namesDirty: boolean;
   /** The importer's books as the sync last heard the library change: another set is the user's change. */
   held: string;
   /** A run of steps is under way. */
@@ -51,7 +55,9 @@ export class BookSync {
    * What the sync knows of each book's collection in the importer, from the library's first reading on (`seenNow`).
    * Kept across Atlas's loads: a choice made while Atlas was away still counts.
    */
-  private known: ReadonlyMap<string, BookCollection> | null = null;
+  private known: Map<string, BookCollection> | null = null;
+  /** Non-zero while the sync itself is applying a `take` to the library, so its own update does not mark Atlas stale. */
+  private taking = 0;
 
   constructor(private readonly deps: BookSyncDeps) {}
 
@@ -84,7 +90,7 @@ export class BookSync {
       return;
     }
     const link: AtlasLink = {
-      books, listed: null, stale: true, taken: new Map(), resting: new Map(), refusals: new Map(), told: new Set(), relist: false, held: this.held(), busy: false, done: Promise.resolve(), timer: null, unregister: () => undefined,
+      books, listed: null, stale: true, needList: false, unlisted: new Set(), taken: new Map(), resting: new Map(), refusals: new Map(), told: new Set(), relist: false, namesDirty: false, held: this.held(), busy: false, done: Promise.resolve(), timer: null, unregister: () => undefined,
     };
     this.link = link;
     link.unregister = books.setProvider({ ...this.deps.provider, collectionChanged: (id, collectionId, by) => this.told(link, id, collectionId, by === 'user' ? 'user' : 'atlas') });
@@ -104,10 +110,12 @@ export class BookSync {
    * collection chosen in the importer) ends every wait; a reading's progress, or a collection taken from Atlas, does not.
    */
   private changed(): void {
+    if (this.taking > 0) return;
     const before = this.known;
     this.see();
     const { link } = this;
     if (!link) return;
+    if (!this.deps.library.getSnapshot().loaded && link.listed !== null) return;
     link.stale = true;
     const held = this.held();
     // A choice of the user's: a collection chosen where none was, or another one chosen over the one chosen before.
@@ -132,7 +140,7 @@ export class BookSync {
   /** The user put the book in a collection in the importer: its collection is the user's latest choice, though its entry named it already. */
   private chosen(id: string): void {
     const known = this.known?.get(id);
-    if (this.known && known) this.known = new Map([...this.known, [id, { ...known, chosen: true, given: null }]]);
+    if (this.known && known) this.known.set(id, { ...known, chosen: true, given: null });
     const { link } = this;
     if (!link) return;
     link.stale = true;
@@ -153,12 +161,12 @@ export class BookSync {
   private told(link: AtlasLink, id: string, collectionId: string, by: MovedBy): void {
     if (this.link !== link) return;
     const before = link.listed?.get(id);
-    if (before && link.listed) link.listed = new Map([...link.listed, [id, { ...before, collectionId }]]);
+    if (before) link.listed?.set(id, { ...before, collectionId });
     link.told.add(id);
     link.stale = true;
     if (by === 'user') {
       // Before the library's first reading the entry takes it once read, as the user's choice since.
-      if (this.known?.has(id)) this.known = new Map([...this.known, [id, { seen: collectionId, chosen: true, given: null }]]);
+      if (this.known?.has(id)) this.known.set(id, { seen: collectionId, chosen: true, given: null });
       void this.deps.library.place(id, collectionId);
     }
     this.kick(link);
@@ -167,7 +175,7 @@ export class BookSync {
   /** Follows each book's collection in the importer as the library changes, every change heard as it happens. */
   private see(): void {
     const snapshot = this.deps.library.getSnapshot();
-    if (snapshot.loaded) this.known = seenNow(snapshot, this.known);
+    if (snapshot.loaded) this.known = new Map(seenNow(snapshot, this.known));
   }
 
   private kick(link: AtlasLink): void {
@@ -188,8 +196,14 @@ export class BookSync {
         }
         if (step.kind === 'take') {
           // Seen before it is made, so the library's change it causes is no choice of the user's.
-          this.known = new Map([...this.known ?? [], [step.id, { seen: step.collectionId, chosen: false, given: step.collectionId }]]);
-          void this.deps.library.place(step.id, step.collectionId);
+          this.known ??= new Map();
+          this.known.set(step.id, { seen: step.collectionId, chosen: false, given: step.collectionId });
+          this.taking += 1;
+          try {
+            void this.deps.library.place(step.id, step.collectionId);
+          } finally {
+            this.taking -= 1;
+          }
           continue;
         }
         if (step.kind === 'handIn' && step.book.collectionId === null && !link.listed?.has(step.book.id)) this.keepPlace(step.book.id);
@@ -202,6 +216,10 @@ export class BookSync {
     } catch (error: unknown) {
       console.error('[Atlas Books] The books could not be handed to Atlas', error);
     } finally {
+      if (this.link === link && link.namesDirty && link.listed) {
+        link.namesDirty = false;
+        this.deps.names.set([...link.listed.values()]);
+      }
       link.busy = false;
     }
   }
@@ -212,7 +230,7 @@ export class BookSync {
    */
   private keepPlace(id: string): void {
     const known = this.known?.get(id);
-    if (this.known && known && known.seen !== null && !known.chosen) this.known = new Map([...this.known, [id, { ...known, chosen: true }]]);
+    if (this.known && known && known.seen !== null && !known.chosen) this.known.set(id, { ...known, chosen: true });
   }
 
   /** Atlas's collections now; unknown before it has read them, when it lists none and names no default. */
@@ -224,7 +242,8 @@ export class BookSync {
   /** What the sync knows of the books' collections, with the agreements Atlas's last list shows. */
   private agreed(link: AtlasLink): ReadonlyMap<string, BookCollection> {
     if (!this.known || !link.listed || link.stale) return this.known ?? new Map<string, BookCollection>();
-    this.known = agreements(this.deps.library.getSnapshot(), link.listed, this.known);
+    const next = agreements(this.deps.library.getSnapshot(), link.listed, this.known);
+    if (next !== this.known) this.known = new Map(next);
     return this.known;
   }
 
@@ -253,20 +272,15 @@ export class BookSync {
     link.resting.delete(key);
     if (answer.listed) {
       link.listed = new Map(answer.listed.map((book) => [book.id, book]));
+      link.unlisted.clear();
+      link.needList = false;
+      link.namesDirty = false;
       // What Atlas said while it listed may have come after the list was made: the list is asked for again.
       link.stale = link.told.size > 0 || link.relist;
       this.deps.names.set(answer.listed);
       return;
     }
-    link.stale = true;
-    if (call.kind === 'remove') {
-      link.taken.delete(call.id);
-      return;
-    }
-    if (call.kind !== 'handIn') return;
-    const { book } = call;
-    const before = link.listed?.get(book.id);
-    link.taken.set(book.id, { shown: shownOf(book), workedAt: book.workedAt, at: Date.now(), named: book.collectionId, listed: before?.collectionId ?? null });
+    if (call.kind !== 'list') applyMutation(link, call, Date.now());
   }
 
   private wake(link: AtlasLink, after: number): void {

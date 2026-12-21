@@ -15,7 +15,9 @@ export const AUTOSAVE_MS = 600;
 export class Autosave<T> {
   private timer: number | null = null;
   private pending: T | null = null;
+  private lastWritten: T | null = null;
   private chain: Promise<void> = Promise.resolve();
+  private draining: Promise<void> | null = null;
   private removed = false;
 
   /** `kind` names the file in what is logged. */
@@ -28,18 +30,28 @@ export class Autosave<T> {
     this.timer = window.setTimeout(() => void this.flush(), this.delayMs);
   }
 
-  /** Writes the waiting value now; resolves once every write asked for is done. */
+  /** Writes the waiting value now, coalescing flushes queued while an earlier write runs; resolves once every write asked for is done. */
   flush(): Promise<void> {
     this.cancel();
-    const value = this.pending;
-    this.pending = null;
-    if (value !== null) {
-      this.chain = this.chain.then(() => this.files.write(value)).catch((error: unknown) => {
+    if (this.pending === null) return this.chain;
+    if (this.draining) return this.draining;
+    const run = this.chain.then(async () => {
+      if (this.draining === run) this.draining = null;
+      this.cancel();
+      const value = this.pending;
+      this.pending = null;
+      if (value === null || this.removed || value === this.lastWritten) return;
+      try {
+        await this.files.write(value);
+        this.lastWritten = value;
+      } catch (error: unknown) {
         console.error(`[Atlas Books] The ${this.kind} could not be written`, error);
         if (!this.removed) this.pending ??= value;
-      });
-    }
-    return this.chain;
+      }
+    });
+    this.draining = run;
+    this.chain = run;
+    return run;
   }
 
   /** Forgets a waiting value and removes the file, after any write under way. */
@@ -47,6 +59,8 @@ export class Autosave<T> {
     this.removed = true;
     this.cancel();
     this.pending = null;
+    this.lastWritten = null;
+    this.draining = null;
     this.chain = this.chain.then(() => this.files.remove(sha256)).catch((error: unknown) => console.error(`[Atlas Books] The ${this.kind} could not be removed`, error));
     return this.chain;
   }

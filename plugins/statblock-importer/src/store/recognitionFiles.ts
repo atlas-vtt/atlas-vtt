@@ -66,11 +66,15 @@ export class RecognitionFiles {
   /** Writes the recognition unless `wanted` says, once its turn has come, that it is no longer asked for. */
   write(sha256: string, json: OcrTextJson, wanted: () => boolean = () => true): Promise<void> {
     return this.disk.queue.run(sha256, async () => {
-      if (wanted()) await writeWhole(this.disk.adapter, this.dir, this.path(sha256), json);
+      if (wanted()) await writeWhole(this.disk.adapter, this.dir, this.path(sha256), json, this.disk.ensuredDirs);
     });
   }
 
   remove(sha256: string): Promise<void> {
-    return this.disk.queue.run(sha256, () => removeWhole(this.disk.adapter, this.path(sha256)));
+    return this.disk.queue.run(sha256, () => this.removeNow(sha256));
+  }
+
+  removeNow(sha256: string): Promise<void> {
+    return removeWhole(this.disk.adapter, this.path(sha256));
   }
 }
