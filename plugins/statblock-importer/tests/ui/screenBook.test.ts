@@ -95,6 +95,8 @@ describe('a book in a box of Atlas\'s DM screen', () => {
     act(() => void book.screens.show(book.rig.job.sha256, book.host));
     await settle();
     const marked = (root: ParentNode): number => root.querySelectorAll('.asi-book-marks__rows li').length;
+    // A book without an outline opens its side panel on its pages.
+    panel.click([...panel.host.querySelectorAll('.asi-reader-side__tabs button')].find((button) => button.textContent === t('reader.side.bookmarks')));
     act(() => book.host.querySelector<HTMLButtonElement>(`[aria-label="${t('book.bookmarks.markKey', { key: 'B' })}"]`)?.click());
     await settle();
     expect([marked(book.host), marked(panel.host)]).toEqual([1, 1]);

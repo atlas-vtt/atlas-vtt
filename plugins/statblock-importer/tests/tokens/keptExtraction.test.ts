@@ -48,6 +48,9 @@ describe('a book an earlier build extracted, opened in a build that extracts no 
     rig.job.reader.edit({ type: 'toggleBookmark', page: 1 });
     panel.click(host.querySelector(`.asi-reader-bar [aria-label="${t('reader.side.show')}"]`));
     await panel.settle();
+    // A book without an outline opens its side panel on its pages.
+    panel.click([...host.querySelectorAll('.asi-reader-side__tabs button')].find((button) => button.textContent === t('reader.side.bookmarks')));
+    await panel.settle();
     const read = shownTexts(document.body);
 
     panel.click(host.querySelector('.asi-reader-tools button'));

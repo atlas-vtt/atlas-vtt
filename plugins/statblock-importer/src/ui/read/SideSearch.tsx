@@ -4,7 +4,7 @@ import { t } from '../../i18n';
 import { LabelTooltip } from '../common/primitives';
 import { focusPages } from './pagesFocus';
 
-export type SideList = 'contents' | 'bookmarks' | 'highlights';
+export type SideList = 'contents' | 'pages' | 'bookmarks' | 'highlights';
 
 interface SideSearchProps {
   readonly list: SideList;

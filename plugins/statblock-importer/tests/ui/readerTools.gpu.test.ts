@@ -145,6 +145,9 @@ describe('the token tool over the reader\'s pages', () => {
     book = await openToolBook({ mode: 'floating', width: 1100, height: 700, page: 3 });
     const opened = book;
     act(() => opened.job.reader.edit({ type: 'toggleBookmark', page: 8 }));
+    // A book without an outline opens its side panel on its pages.
+    const bookmarks = [...element(opened.host, '.asi-reader-side').querySelectorAll<HTMLElement>('[role="radio"]')].find((each) => each.textContent === t('reader.side.bookmarks'));
+    act(() => bookmarks?.click());
     await settle(200);
     await press(tool(opened));
     await userEvent.click(element(opened.host, '.asi-reader-side .asi-book-marks__go'));
