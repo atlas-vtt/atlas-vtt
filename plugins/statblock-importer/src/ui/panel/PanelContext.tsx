@@ -32,6 +32,8 @@ export interface Panel {
   readonly showLibrary: () => void;
   /** Opens the PDF picker. */
   readonly pickPdf: () => void;
+  /** Closes this view of the book, as its panel's close button does; none where the book has no panel of its own (Atlas's DM screen). */
+  readonly close?: () => void;
   /** Shows the panel over the whole view. */
   readonly showFull: () => void;
   /** Holds the book's panel where it is while the book is busy (`PanelHandle.hold`); the function returned lets go. */

@@ -121,6 +121,8 @@ export interface ToolBook {
   readonly letShow: () => void;
   /** Escape pressed in the panel, as Obsidian hands it to the book's scope: whether the book took it. */
   readonly escape: () => boolean;
+  /** `key` pressed on the pages, plain or with Ctrl/Cmd (`mod`), as Obsidian hands it to the book's scope: whether the book took it. */
+  readonly press: (key: string, mod?: boolean) => boolean;
   readonly unmount: () => Promise<void>;
 }
 
@@ -257,6 +259,15 @@ export async function openToolBook({ mode, width = 1100, height = 700, theme = '
       act(() => {
         const func = bound.get('|Escape');
         taken = func ? func(new KeyboardEvent('keydown', { key: 'Escape' })) === false : false;
+      });
+      return taken;
+    },
+    press: (key, mod = false) => {
+      const event = new KeyboardEvent('keydown', { key, ctrlKey: mod, bubbles: true, cancelable: true });
+      Object.defineProperty(event, 'target', { value: host.querySelector('.asi-book-spread') ?? host });
+      let taken = false;
+      act(() => {
+        taken = bound.get(`${mod ? 'Mod' : ''}|${key.toLowerCase()}`)?.(event) === false;
       });
       return taken;
     },

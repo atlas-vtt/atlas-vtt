@@ -61,6 +61,20 @@ $line-indent: $spacing-m;
       white-space: nowrap;
     }
 
+    // The pages the search is held to (F), named in the neutral look of a chosen option; a press searches the whole book.
+    .asi-book-find__field .btn.asi-book-find__held {
+      flex: none;
+      height: $step;
+      min-height: 0;
+      padding-inline: $spacing-xs;
+      border-radius: calc(#{$radius-m} - #{$step-inset});
+      background: $row-chosen;
+      color: var(--text-normal);
+      font-size: $font-ui-smaller;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
     .asi-book-find__field .btn.asi-book-find__step {
       flex: none;
       width: $step;

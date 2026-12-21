@@ -57,7 +57,7 @@ async function walk(root: HTMLElement, edit: () => void, press: Press): Promise<
   await settle();
   landed.popover = color ? focusIn(root) : 'no popover';
 
-  act(() => named(root, t('book.bookmarks.mark'))?.click());
+  act(() => named(root, t('book.bookmarks.markKey', { key: 'B' }))?.click());
   await settle();
   const name = root.querySelector<HTMLInputElement>('.asi-book-marks__input');
   focus(name);

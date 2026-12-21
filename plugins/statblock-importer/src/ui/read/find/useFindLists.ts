@@ -16,10 +16,11 @@ export interface FindLists {
 
 /**
  * The search's one list: this book's results, then, while all books are searched, the other books that hold the
- * search. Each part is made anew only when what it shows changes.
+ * search. A search held to pages of this book (`held`) looks in no other. Each part is made anew only when what it
+ * shows changes.
  */
-export function useFindLists(result: BookSearchResult, shelf: Shelf | null, sha256: string, query: string, open: boolean): FindLists {
-  const all = useSyncExternalStore(shelf ? shelf.onAllBooks : noShelf, shelf ? shelf.allBooks : never);
+export function useFindLists(result: BookSearchResult, shelf: Shelf | null, sha256: string, query: string, open: boolean, held: boolean): FindLists {
+  const all = useSyncExternalStore(shelf ? shelf.onAllBooks : noShelf, shelf ? shelf.allBooks : never) && !held;
   const others = useShelfSearch(shelf, open ? query : '', open && all, sha256);
   const { page, statblocks, contents, headings, textPages } = result;
   const head = useMemo(() => headPart({ page, statblocks, contents, headings }), [page, statblocks, contents, headings]);

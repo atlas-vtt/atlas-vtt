@@ -85,7 +85,7 @@ describe('the book\'s bookmark buttons', () => {
     click(toggle);
     expect(reader.store.getState().bookmarks).toEqual([3]);
     expect(toggle?.getAttribute('aria-pressed')).toBe('true');
-    expect(toggle?.getAttribute('aria-label')).toBe('Remove bookmark');
+    expect(toggle?.getAttribute('aria-label')).toBe('Remove bookmark (B)');
     click(toggle);
     expect(reader.store.getState().bookmarks).toEqual([]);
     expect(toggle?.getAttribute('aria-pressed')).toBe('false');
