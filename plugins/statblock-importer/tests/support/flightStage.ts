@@ -222,10 +222,10 @@ function slots(layout: StageLayout): string {
 function shell(bookOnly: boolean, layout: StageLayout): string {
   return `
     <div class="asi-scan asi-book-shell" data-reading data-panel="floating" ${bookOnly ? 'data-book-only' : ''}>
-      <header class="asi-header asi-book-header" data-atlas-panel-drag="" data-atlas-panel-bar="top"><span class="asi-scan__file">A book</span></header>
+      <header class="asi-header asi-book-header" data-atlas-panel-drag="" data-atlas-panel-bar="header"><span class="asi-scan__file">A book</span></header>
       <div class="asi-scan__body">
         <div class="asi-reader">
-          <div class="asi-book-bar asi-reader-bar" data-atlas-panel-bar="bar"></div>
+          <div class="asi-book-bar asi-reader-bar" data-atlas-panel-bar="header"></div>
           <div class="asi-reader__main">
             <div class="asi-reader__spread">
               <div class="asi-book-spread" tabindex="-1">

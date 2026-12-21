@@ -3,6 +3,7 @@ import { ExternalLink, Maximize2, Minimize2, Minus } from 'lucide-react';
 import { t } from '../i18n';
 import { Button, CloseButton, LabelTooltip } from '../ui/common/primitives';
 import { keyCapOf } from '../ui/read/bookKeys';
+import { barMark } from './zenBars';
 import type { PanelMode, PlaceEvent } from './panelPlace';
 
 /** The group of a panel's own buttons, which are its page's too: the page's keys reach them. */
@@ -32,7 +33,7 @@ export function PanelButton({ label, disabled, onClick, children }: { label: str
 export function PanelButtons({ mode, disabled, onPlace, onWindow }: PanelButtonsProps): React.JSX.Element {
   const fullLabel = mode === 'full' ? t('panel.float') : t('panel.full');
   return (
-    <div className="asi-panel__buttons" data-atlas-panel-bar="top">
+    <div className="asi-panel__buttons" {...barMark('header')}>
       {onWindow && (
         <PanelButton label={t('panel.window')} disabled={disabled} onClick={onWindow}>
           <ExternalLink />

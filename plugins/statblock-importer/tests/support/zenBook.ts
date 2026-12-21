@@ -17,7 +17,7 @@ export const wait = (ms: number): Promise<void> => act(async () => new Promise((
 /** Longer than the bars take to come or go. */
 export const SETTLED_MS = 500;
 
-/** The parts Zen mode shows on their own. */
+/** The parts Zen mode shows and hides: the header's top row, its reader's bar and the panel's buttons, and the side panel. */
 export const PARTS = { top: '.asi-book-header', bar: '.asi-reader-bar', side: '.asi-reader-side', buttons: '.asi-panel__buttons' } as const;
 export type Part = keyof typeof PARTS;
 

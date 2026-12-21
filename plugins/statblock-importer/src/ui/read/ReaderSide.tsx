@@ -13,6 +13,7 @@ import { SideHighlights } from './SideHighlights';
 import { SidePages } from './SidePages';
 import { SideSearch, type SideList } from './SideSearch';
 import { SCROLL_AREA } from '../kit/scrollArea';
+import { barMark } from '../../panels/zenBars';
 
 /** What the search of each of the side panel's lists holds. */
 export type SideQueries = Readonly<Record<SideList, string>>;
@@ -61,7 +62,7 @@ export function ReaderSide({ statblocks, queries, onQuery, onWent, naming = null
   const firstRow = (): HTMLElement | null => scroller.current?.querySelector<HTMLElement>(ROW) ?? null;
   return (
     // Docked beside the pages it runs up past the top row, and moves a floating panel as that row does.
-    <aside className="asi-reader-side" aria-label={t('reader.side.label')} data-atlas-panel-drag="" data-atlas-panel-bar="side">
+    <aside className="asi-reader-side" aria-label={t('reader.side.label')} data-atlas-panel-drag="" {...barMark('side')}>
       <SegmentedControl<SideList>
         compact
         className="asi-reader-side__tabs"

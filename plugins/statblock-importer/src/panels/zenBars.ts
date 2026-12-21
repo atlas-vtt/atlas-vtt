@@ -1,5 +1,14 @@
-/** Where a page marks a bar of its own, named by the attribute's value (`top`, `bar`, `side`), for Zen mode to show alone. */
+/** Where a page marks a bar of its own, named by the attribute's value (`BarName`), for Zen mode to show alone. */
 export const BAR_ATTRIBUTE = 'data-atlas-panel-bar';
+
+/**
+ * The bars of a book's panel, each shown and hidden as one: the header, which is the top row with the panel's buttons
+ * and the reader's bar under it, and the side panel. Every element marked with a bar's name is that bar.
+ */
+export type BarName = 'header' | 'side';
+
+/** The attribute that makes an element part of the bar `name`. */
+export const barMark = (name: BarName): { readonly [BAR_ATTRIBUTE]: BarName } => ({ [BAR_ATTRIBUTE]: name });
 
 /** How far past the panel's edge a bar lying at that edge is found, so the pointer coming over from the map finds it. */
 export const BAR_REACH_PX = 16;
@@ -38,7 +47,7 @@ const holds = (box: Box, x: number, y: number): boolean => x >= box.left && x < 
  * moves, over the reach of a bar lying at the panel's edge. Resting, only a bar it lies on counts.
  */
 export function barsAt(x: number, y: number, panel: Box, bars: readonly BarBox[], resting: boolean): string[] {
-  return bars.filter((bar) => holds(resting ? bar : reachOf(bar, panel), x, y)).map((bar) => bar.name);
+  return [...new Set(bars.filter((bar) => holds(resting ? bar : reachOf(bar, panel), x, y)).map((bar) => bar.name))];
 }
 
 /** The bars shown, as the panel marks them: their names in order, once each, space separated; empty for none. */
