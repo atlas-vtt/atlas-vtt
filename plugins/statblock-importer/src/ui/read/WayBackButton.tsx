@@ -7,7 +7,7 @@ import { useReader } from './ReaderContext';
 
 /**
  * Back to where the reader was before its last jump, there only while there is somewhere to go back to. It stands in
- * a place of no width beside the page steps, so coming and going it moves nothing of the bar (`_way-back.scss`).
+ * a room kept for it beside the page steps, so coming and going it moves nothing of the bar (`_way-back.scss`).
  */
 export function WayBackButton(): React.JSX.Element | null {
   const { way } = useReader();
