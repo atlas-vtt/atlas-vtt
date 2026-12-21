@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react';
 import { useStore } from 'zustand';
 import { unionAll } from '../../geometry/rect';
+import type { ContentsView } from '../../read/contentsViews';
 import type { PlaceInbox } from '../../read/placeInbox';
 import { pageHeightOf, pageRectOf, sameRect } from '../../read/readerGeometry';
 import type { StatblockName } from '../../read/bookSearch';
@@ -26,6 +27,7 @@ import type { SideList } from './SideSearch';
 import { ToolHostsProvider, useReaderHosts } from '../tools/toolHosts';
 import { useBookCrop } from './useBookCrop';
 import { useFocusKept } from './useFocusKept';
+import { useSideWidth } from './useSideWidth';
 import type { EndPanel, PagesTool } from '../tools/ToolsContext';
 
 const NO_NAMES: readonly StatblockName[] = [];
@@ -79,7 +81,7 @@ export function ReaderView({ inbox, compact, floating, zen = false, statblocks, 
   const job = useBookSession();
   const crop = useBookCrop(job);
   const tone = useStore(job.reader.store, (record) => record.tone ?? 'paper');
-  const { app, keys, kept, view } = usePanel();
+  const { app, keys, kept, settings, view } = usePanel();
   const { viewer, dispatch: turn } = usePages();
   const pageCount = usePageCount();
   const root = useRef<HTMLDivElement>(null);
@@ -106,6 +108,8 @@ export function ReaderView({ inbox, compact, floating, zen = false, statblocks, 
   // Each side list's search, kept while the view lives: the side panel closing and opening again finds it as left.
   const [queries, setQueries] = useState<SideQueries>(NO_QUERIES);
   const onQuery = useCallback((list: SideList, query: string): void => setQueries((before) => ({ ...before, [list]: query })), []);
+  const [contentsView, setContentsViewState] = useState<ContentsView | null>(kept?.contentsView ?? null);
+  const onContentsView = useCallback((next: ContentsView): void => { setContentsViewState(next); if (kept) kept.contentsView = next; }, [kept]);
   // The panel at the right, as a sheet: closed as a tool comes, so the pages are free to draw on.
   const [endOpen, setEndOpenState] = useState(false);
   const setSide = useCallback((open: boolean): void => {
@@ -123,6 +127,7 @@ export function ReaderView({ inbox, compact, floating, zen = false, statblocks, 
   const spreadHost = useCallback((element: HTMLDivElement | null) => hosts.spread(element), [hosts]);
   const toolOn = tool !== null;
   const endPanel = tool?.tool.endPanel === true;
+  const sideWidth = useSideWidth(root, compact || zen, endPanel && !compact, settings);
   const shown = shownPages(viewer, pageCount);
   const shownKey = shown.join(',');
   const turnClock = useRef<{ key: string; at: number; fast: boolean }>({ key: shownKey, at: Number.NEGATIVE_INFINITY, fast: false });
@@ -267,7 +272,7 @@ export function ReaderView({ inbox, compact, floating, zen = false, statblocks, 
                   }}
                 />
                 <div className="asi-reader__main">
-                  {side && <ReaderSide statblocks={statblocks ?? NO_NAMES} queries={queries} onQuery={onQuery} naming={naming} {...(compact && !zen && { onWent: () => setSide(false) })} />}
+                  {side && <ReaderSide statblocks={statblocks ?? NO_NAMES} queries={queries} onQuery={onQuery} contentsView={contentsView} onContentsView={onContentsView} sideWidth={sideWidth} naming={naming} {...(compact && !zen && { onWent: () => setSide(false) })} />}
                   {tool?.render(end)}
                   <div ref={spreadHost} className="asi-reader__spread">
                     <SpreadView roomKey={view && view.number > 1 ? `${roomKey}~${view.number}` : roomKey} crop={crop} tone={tone} renderPage={(slot) => <ReaderPage {...slot} />} />

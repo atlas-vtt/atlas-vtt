@@ -3,6 +3,7 @@ import React, { act, useRef, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ImporterSettings } from '../../src/plugin/importerSettings';
+import { SIDE_WIDTH } from '../../src/ui/read/sideWidth';
 import { StripResizeHandle } from '../../src/ui/scan/book/StripResizeHandle';
 import { STRIP_WIDTH, STRIP_WIDTH_PROPERTY } from '../../src/ui/scan/book/stripWidth';
 import { NO_WATCH } from '../../src/library/watchedFolders';
@@ -71,7 +72,7 @@ describe('the strip\'s resize handle', () => {
     pointer(handle(), 'pointermove', 1380);
     expect([shown(), saved]).toEqual(['620px', []]);
     pointer(handle(), 'pointerup', 1380);
-    expect([shown(), saved]).toEqual(['620px', [{ stripWidth: 620, openLinksInAtlas: true, pageTurnAnimation: true, pageTurnSound: true, watch: NO_WATCH }]]);
+    expect([shown(), saved]).toEqual(['620px', [{ stripWidth: 620, sideWidth: SIDE_WIDTH.default, openLinksInAtlas: true, pageTurnAnimation: true, pageTurnSound: true, watch: NO_WATCH }]]);
   });
 
   it('holds the strip within its limits however far it is dragged', () => {
@@ -97,6 +98,6 @@ describe('the strip\'s resize handle', () => {
     act(() => {
       handle().dispatchEvent(new MouseEvent('dblclick', { bubbles: true, button: 0 }));
     });
-    expect([shown(), saved]).toEqual([`${STRIP_WIDTH.default}px`, [{ stripWidth: STRIP_WIDTH.default, openLinksInAtlas: true, pageTurnAnimation: true, pageTurnSound: true, watch: NO_WATCH }]]);
+    expect([shown(), saved]).toEqual([`${STRIP_WIDTH.default}px`, [{ stripWidth: STRIP_WIDTH.default, sideWidth: SIDE_WIDTH.default, openLinksInAtlas: true, pageTurnAnimation: true, pageTurnSound: true, watch: NO_WATCH }]]);
   });
 });

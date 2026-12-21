@@ -61,7 +61,7 @@ $side-row-gap: $spacing-xs;
     }
 
     .asi-reader[data-side] .asi-reader__main {
-      grid-template-columns: [side-start] $side-width [side-end pages-start] minmax(0, 1fr) [pages-end];
+      grid-template-columns: [side-start] var(--asi-side-width, #{$side-width}) [side-end pages-start] minmax(0, 1fr) [pages-end];
     }
 
     .asi-reader[data-end] .asi-reader__main {
@@ -69,7 +69,7 @@ $side-row-gap: $spacing-xs;
     }
 
     .asi-reader[data-side][data-end] .asi-reader__main {
-      grid-template-columns: [side-start] $side-width [side-end pages-start] minmax(0, 1fr) [pages-end end-start] $side-width [end-end];
+      grid-template-columns: [side-start] var(--asi-side-width, #{$side-width}) [side-end pages-start] minmax(0, 1fr) [pages-end end-start] $side-width [end-end];
     }
 
     .asi-reader__main > .asi-reader-side {
@@ -98,7 +98,55 @@ $side-row-gap: $spacing-xs;
     .asi-reader-side {
       @include atlas-sidebar-rail;
       @include atlas-flex-col($spacing-s);
+      position: relative;
       min-height: 0;
+    }
+
+    // Full-height invisible grab target straddling the sidebar's trailing edge, showing a hairline on hover, focus or drag.
+    .asi-reader-side__resize {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      inset-inline-end: -$spacing-xs;
+      z-index: 5;
+      width: $spacing-s;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      cursor: col-resize;
+      touch-action: none;
+
+      &::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 50%;
+        width: $border-width-l;
+        translate: -50% 0;
+        border-radius: $radius-full;
+        background: transparent;
+        pointer-events: none;
+        transition: background-color $transition-fast $transition-ease;
+      }
+
+      &:focus-visible {
+        outline: none;
+
+        &::after {
+          background: var(--interactive-accent);
+        }
+      }
+
+      &[data-dragging]::after {
+        background: var(--divider-color-hover, var(--interactive-accent));
+      }
+
+      @media (hover: hover) {
+        &:hover::after {
+          background: var(--divider-color-hover, var(--interactive-accent));
+        }
+      }
     }
 
     // The switch between the lists is a section of its own; a list's search and its rows are another.
@@ -647,8 +695,13 @@ $side-row-gap: $spacing-xs;
         position: absolute;
         inset: $spacing-s auto $spacing-s $spacing-s;
         z-index: 3;
-        width: min(#{$side-width}, 80%);
+        width: min(var(--asi-side-width, #{$side-width}), calc(100% - #{$spacing-s * 2}));
         grid-row: 1;
+      }
+
+      .asi-reader-side__resize::after {
+        top: $radius-m;
+        bottom: $radius-m;
       }
 
       .asi-reader__main > .asi-reader__spread {

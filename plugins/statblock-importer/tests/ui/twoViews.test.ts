@@ -107,7 +107,7 @@ function mountShell(job: BookSession, settings: ImporterSettings, view: PanelVie
   document.body.append(host);
   const root = createRoot(host);
   roots.push(root);
-  const kept = startPage === undefined ? undefined : { zoom: null, side: true, list: null, tool: null, page: startPage };
+  const kept = startPage === undefined ? undefined : { zoom: null, side: true, list: null, contentsView: null, tool: null, page: startPage };
   act(() => root.render(React.createElement(PanelProvider, { value: panelOf(job, { settings, view, ...(kept && { kept }) }), children: React.createElement(BookShell, { inbox: new PlaceInbox() }) })));
   return host;
 }

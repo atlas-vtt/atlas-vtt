@@ -35,7 +35,7 @@ $end: '.asi-reader[data-end]:not([data-compact])';
       &:has(#{$side}) {
         > .asi-book-header,
         .asi-reader-bar {
-          margin-inline-start: $side-width;
+          margin-inline-start: var(--asi-side-width, #{$side-width});
         }
 
         > .asi-book-header {

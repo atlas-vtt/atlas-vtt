@@ -10,6 +10,7 @@ import { PageTexts } from '../../src/read/pageTexts';
 import type { OutlineEntry } from '../../src/source/pdfTypes';
 import type { BookSession } from '../../src/book/BookSession';
 import type { ImporterSettings } from '../../src/plugin/importerSettings';
+import { freshView, type KeptView } from '../../src/ui/panel/keptView';
 import { PanelProvider } from '../../src/ui/panel/PanelContext';
 import { ReaderView } from '../../src/ui/read/ReaderView';
 import { PagesProvider } from '../../src/ui/read/PagesContext';
@@ -56,14 +57,14 @@ function Read({ scanJob, compact }: { scanJob: BookSession; compact: boolean }):
 }
 
 /** The Read tab of a forty-page book with an outline, in a panel as wide as `compact` says; `resize` makes it wider or narrower. */
-function mounted(compact: boolean, outline: readonly OutlineEntry[] = OUTLINE): { readonly host: HTMLElement; readonly resize: (compact: boolean) => void } {
+function mounted(compact: boolean, outline: readonly OutlineEntry[] = OUTLINE, kept?: KeptView): { readonly host: HTMLElement; readonly resize: (compact: boolean) => void } {
   const draft = draftOf(bookPdf('f00d', 'Book.pdf', PAGES), [], { templateId: null, createMode: 'new', folder: 'Book' });
   const scanJob = sessionStandIn({
     reader: memoryReader(draft.pdf),
     document: { info: { outline, pageCount: PAGES }, pageSize: () => ({ width: 600, height: 800 }) },
     texts: new PageTexts(() => Promise.resolve([])),
   }, { state: { draft } }).session;
-  const panel = panelOf(scanJob, { settings: { setPageLayout: () => undefined } as unknown as ImporterSettings });
+  const panel = panelOf(scanJob, { settings: { setPageLayout: () => undefined } as unknown as ImporterSettings, ...(kept && { kept }) });
   const host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -176,17 +177,33 @@ describe('what the contents list shows', () => {
     for (const title of ['The Caves', 'The Wilds']) act(() => host.querySelector<HTMLElement>(`[aria-label="${t('reader.contents.open', { title })}"]`)?.click());
     expect(rows(host)).toEqual(['The Wilds', 'Fen', 'The Caves', 'Deeps']);
     const shown = menu(host);
-    expect(shown.items).toEqual([[t('reader.contents.all'), true], [t('reader.contents.chapters'), false], ['Lairs by danger', false]]);
+    expect(shown.items).toEqual([[t('reader.contents.all'), true], [t('reader.contents.chapters'), false], ['Lairs by danger', false], [t('reader.contents.pages'), false]]);
     shown.choose('Lairs by danger');
     expect([rows(host), filter(host)?.hasAttribute('data-on')]).toEqual([['Deeps', 'Fen'], true]);
     menu(host).choose(t('reader.contents.chapters'));
     expect(rows(host)).toEqual(['The Wilds', 'The Caves']);
+    menu(host).choose(t('reader.contents.pages'));
+    expect([host.querySelector('.asi-reader-side__thumbs') !== null, filter(host)?.hasAttribute('data-on'), host.querySelector('.asi-reader-side__search-field')?.getAttribute('aria-label')]).toEqual([true, true, t('reader.side.search.pages')]);
     menu(host).choose(t('reader.contents.all'));
-    expect([rows(host), filter(host)?.hasAttribute('data-on')]).toEqual([['The Wilds', 'Fen', 'The Caves', 'Deeps'], false]);
+    expect([rows(host), filter(host)?.hasAttribute('data-on'), host.querySelector('.asi-reader-side__search-field')?.getAttribute('aria-label')]).toEqual([['The Wilds', 'Fen', 'The Caves', 'Deeps'], false, t('reader.side.search.contents')]);
   });
 
-  it('offers no switch where the outline has neither sections under its chapters nor such a list', () => {
-    const { host } = mounted(false, OUTLINE);
-    expect([rows(host), filter(host)]).toEqual([['Caves'], null]);
+  it('shows three tabs (Contents, Bookmarks, Highlights), switches Contents to page thumbnails even on a flat outline, and remembers the view across reopening', () => {
+    const kept = freshView();
+    const { host } = mounted(false, OUTLINE, kept);
+    expect([...host.querySelectorAll('.asi-reader-side__tabs button')].map((button) => button.textContent)).toEqual([
+      t('reader.side.contents'),
+      t('reader.side.bookmarks'),
+      t('reader.side.highlights'),
+    ]);
+    expect(filter(host)).not.toBeNull();
+    const shown = menu(host);
+    expect(shown.items).toEqual([[t('reader.contents.all'), true], [t('reader.contents.pages'), false]]);
+    shown.choose(t('reader.contents.pages'));
+    expect([host.querySelector('.asi-reader-side__thumbs') !== null, filter(host)?.hasAttribute('data-on'), kept.contentsView]).toEqual([true, true, { kind: 'pages' }]);
+    expect(host.querySelector('[role="separator"][aria-orientation="vertical"]')).not.toBeNull();
+    act(() => host.querySelector<HTMLElement>(`[aria-label="${t('reader.side.hide')}"]`)?.click());
+    toggle(host);
+    expect([host.querySelector('.asi-reader-side__thumbs') !== null, filter(host)?.hasAttribute('data-on')]).toEqual([true, true]);
   });
 });

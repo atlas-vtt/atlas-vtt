@@ -172,6 +172,11 @@ $zen-bars-shown: '#{$zen-book}:not(:has(#{$turning}))';
           z-index: 7;
         }
 
+        .asi-reader[data-side] .asi-reader-side__resize::after {
+          top: $radius-m;
+          bottom: $radius-m;
+        }
+
         // Compact, the sheet's own inset places it (`_reader.scss`); beside the pages it keeps the same room in its column.
         .asi-reader[data-side]:not([data-compact]) .asi-reader-side {
           margin: $spacing-s;

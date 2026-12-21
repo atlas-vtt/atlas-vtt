@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useStore } from 'zustand';
 import { t } from '../../i18n';
@@ -139,7 +139,8 @@ export function SidePages({ words, scroller, go }: { words: readonly string[]; s
     observeElementRect,
     getItemKey: (index) => String(pages[index] ?? index),
   });
-  useEffect(() => rows.measure(), [rows, heights]);
+  // Synchronously re-measure virtual rows before paint so widening/narrowing the sidebar never overlaps thumbnails.
+  useLayoutEffect(() => rows.measure(), [rows, heights]);
   // What a search finds is read from its top; the list opens where `opening` puts it.
   const searched = useRef(words);
   useEffect(() => {

@@ -164,11 +164,11 @@ describe('the docked side panels', () => {
     expect([buttons().every((each) => each.left >= end.left), first.top >= lowest], said).toEqual([true, true]);
   });
 
-  it('move a floating panel from their blank parts, never from a list or a control in them', async () => {
+  it('move a floating panel from their blank parts, never from a list, control or resize handle in them', async () => {
     const at = await opened('dark', true);
     const side = at.host.querySelector('.asi-reader-side')!;
     const end = at.host.querySelector('.asi-reader-end')!;
-    const handles = [side, end, side.querySelector('.asi-reader-side__body'), side.querySelector('.asi-reader-side__tabs button'), end.querySelector('.asi-token-list')].map((each) => dragHandleAt(each, at.host));
-    expect(handles).toEqual([side, end, null, null, null]);
+    const handles = [side, end, side.querySelector('.asi-reader-side__body'), side.querySelector('.asi-reader-side__tabs button'), side.querySelector('.asi-reader-side__resize'), end.querySelector('.asi-token-list')].map((each) => dragHandleAt(each, at.host));
+    expect(handles).toEqual([side, end, null, null, null, null]);
   });
 });

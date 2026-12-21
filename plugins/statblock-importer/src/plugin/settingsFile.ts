@@ -18,7 +18,7 @@ export interface SettingsFile {
   readonly manifest?: Pick<PluginManifest, 'id' | 'dir'>;
 }
 
-const SETTINGS_KEYS: ReadonlySet<string> = new Set(['stripWidth', 'openLinksInAtlas', 'pageTurnAnimation', 'pageTurnSound', 'lastSystem', 'watch']);
+const SETTINGS_KEYS: ReadonlySet<string> = new Set(['stripWidth', 'sideWidth', 'openLinksInAtlas', 'pageTurnAnimation', 'pageTurnSound', 'lastSystem', 'watch']);
 const WATCH_KEYS: ReadonlySet<string> = new Set(['folders', 'passedOver']);
 const FOLDER_KEYS: ReadonlySet<string> = new Set(['path', 'collectionId']);
 

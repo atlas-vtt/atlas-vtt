@@ -4,10 +4,11 @@ import { t } from '../../i18n';
 import { LabelTooltip } from '../common/primitives';
 import { focusPages } from './pagesFocus';
 
-export type SideList = 'contents' | 'pages' | 'bookmarks' | 'highlights';
+export type SideList = 'contents' | 'bookmarks' | 'highlights';
 
 interface SideSearchProps {
   readonly list: SideList;
+  readonly ariaLabel?: string;
   readonly value: string;
   readonly onChange: (value: string) => void;
   /** Enter: to the list's first result. */
@@ -23,7 +24,7 @@ interface SideSearchProps {
  * while it holds text the way to clear it. Escape clears the text, and an empty field gives the focus back to the
  * pages; either way it stays with the book, also in a box of Atlas's DM screen.
  */
-export const SideSearch = forwardRef<HTMLInputElement, SideSearchProps>(function SideSearch({ list, value, onChange, onEnter, onDown, end }, ref): React.JSX.Element {
+export const SideSearch = forwardRef<HTMLInputElement, SideSearchProps>(function SideSearch({ list, ariaLabel, value, onChange, onEnter, onDown, end }, ref): React.JSX.Element {
   const clear = t('reader.side.search.clear');
   const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>): void => {
     if (event.key === 'Enter') onEnter();
@@ -45,7 +46,7 @@ export const SideSearch = forwardRef<HTMLInputElement, SideSearchProps>(function
         className="asi-reader-side__search-field"
         value={value}
         placeholder={t('reader.side.search')}
-        aria-label={t(`reader.side.search.${list}`)}
+        aria-label={ariaLabel ?? t(`reader.side.search.${list}`)}
         spellCheck={false}
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={onKeyDown}
