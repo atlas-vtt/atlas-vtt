@@ -64,7 +64,7 @@ function setTheme(theme: 'dark' | 'light'): void {
 
 function dragShow(opened: ToolBook): void {
   const sheet = opened.host.querySelector<HTMLElement>('.asi-reader-page[data-reader-page="3"]')!;
-  const layer = sheet.querySelector<HTMLElement>('.asi-show-layer')!;
+  const layer = opened.host.querySelector<HTMLElement>('.asi-show-layer')!;
   const b = boxOf(sheet);
   const pt = (x: number, y: number): [number, number] => [b.left + (x / PAGE.width) * (b.right - b.left), b.top + (y / PAGE.height) * (b.bottom - b.top)];
   const [x0, y0] = pt(40, 60);

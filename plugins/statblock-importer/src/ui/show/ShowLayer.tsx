@@ -1,13 +1,10 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { t } from '../../i18n';
 import { Button } from '../common/primitives';
-import { useBookSession } from '../panel/PanelContext';
-import { AreaLayer, placeOf, type AnchorPlace } from './AreaLayer';
-import { useShowWork } from './showWork';
-import { NO_PICTURES } from './usePagePictures';
+import { placeOf, type AnchorPlace } from './AreaLayer';
 
 /** The box's button, which takes the focus as the box is drawn or let go, so Enter shows it. */
-function ShowButton({ busy, onShow }: { busy: boolean; onShow: () => void }): React.JSX.Element {
+export function ShowButton({ busy, onShow }: { busy: boolean; onShow: () => void }): React.JSX.Element {
   const button = useRef<HTMLButtonElement>(null);
   const [at, setAt] = useState<{ place: AnchorPlace; shift: number }>({ place: 'below', shift: 0 });
   useEffect(() => {
@@ -39,27 +36,5 @@ function ShowButton({ busy, onShow }: { busy: boolean; onShow: () => void }): Re
     >
       {t('reader.show.confirm')}
     </Button>
-  );
-}
-
-/**
- * The show tool over one page of the reader, built on the shared `AreaLayer`: embedded pictures are shown with one
- * press; a drag draws a free box with its confirm button at its foot.
- */
-export function ShowLayer({ page }: { page: number }): React.JSX.Element {
-  const size = useBookSession().document.pageSize(page);
-  const { state, dispatch, show, pictures, showPicture, shown } = useShowWork();
-  return (
-    <AreaLayer
-      surfaceKey={page}
-      size={size}
-      state={state}
-      dispatch={dispatch}
-      pictures={pictures.get(page) ?? NO_PICTURES}
-      onPickPicture={(picture) => showPicture(page, picture)}
-      shownRect={shown?.page === page ? shown.rect : null}
-    >
-      <ShowButton busy={state.kind === 'showing'} onShow={show} />
-    </AreaLayer>
   );
 }

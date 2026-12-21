@@ -81,7 +81,7 @@ describe('a press on a picture of a real PDF', () => {
     await settle(800);
     act(() => book?.host.querySelector<HTMLButtonElement>(`.asi-reader-tools [aria-label="${t('reader.tool.show')}"]`)?.click());
     const sheet = book.host.querySelector('.asi-reader-page[data-reader-page="1"]');
-    const layer = sheet?.querySelector('.asi-show-layer');
+    const layer = book.host.querySelector('.asi-show-layer');
     if (!sheet || !layer) throw new Error('no page');
     const [left, top, right, bottom] = box(sheet);
     const at = (x: number, y: number): [number, number] => [left + (x / 612) * (right - left), top + (y / 792) * (bottom - top)];

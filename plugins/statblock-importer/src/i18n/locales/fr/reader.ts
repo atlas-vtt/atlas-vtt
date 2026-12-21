@@ -8,6 +8,7 @@ export const reader = {
   'reader.tool.show': 'Créer une aide de jeu (H)',
   'reader.show.confirm': 'Montrer aux joueurs',
   'reader.show.name': '{book}, page {page}',
+  'reader.show.nameSpread': '{book}, pages {left}–{right}',
   'reader.show.failed': 'Atlas n\'a pas pu montrer ceci aux joueurs.',
   'reader.show.takeBack': 'Fermer l\'aide de jeu (H)',
   'reader.tool.maps': 'Créateur de cartes',

@@ -32,9 +32,10 @@ const settle = (ms = 400): Promise<void> => act(async () => new Promise((done) =
 async function boxed(opened: ToolBook, at: number): Promise<void> {
   act(() => opened.host.querySelector<HTMLButtonElement>(`.asi-reader-tools [aria-label="${t('reader.tool.show')}"]`)?.click());
   await settle(100);
-  const layer = opened.host.querySelector(`.asi-reader-page[data-reader-page="${at}"] .asi-show-layer`);
-  if (!layer) throw new Error('no layer');
-  const [left, top, right, bottom] = box(layer);
+  const sheet = opened.host.querySelector(`.asi-reader-page[data-reader-page="${at}"]`);
+  const layer = opened.host.querySelector('.asi-show-layer');
+  if (!sheet || !layer) throw new Error('no layer');
+  const [left, top, right, bottom] = box(sheet);
   const point = (x: number, y: number): { clientX: number; clientY: number } => ({ clientX: left + (x / PAGE.width) * (right - left), clientY: top + (y / PAGE.height) * (bottom - top) });
   act(() => layer.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerId: 1, ...point(40, 60) })));
   act(() => layer.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerId: 1, ...point(320, 330) })));

@@ -47,7 +47,7 @@ function onScreen(opened: ToolBook, at: number, x: number, y: number): [number, 
 
 /** A drag on page `at` from one point to another, in points. */
 function drag(opened: ToolBook, at: number, from: readonly [number, number], to: readonly [number, number]): void {
-  const layer = element(opened.host, `.asi-reader-page[data-reader-page="${at}"] .asi-show-layer`);
+  const layer = element(opened.host, '.asi-show-layer');
   const [x0, y0] = onScreen(opened, at, ...from);
   const [x1, y1] = onScreen(opened, at, ...to);
   act(() => {
@@ -173,7 +173,7 @@ describe('the button of the piece to show', () => {
     drag(book, 3, [area[0], area[1]], [area[2], area[3]]);
     await settle(200);
     const button = element<HTMLButtonElement>(book.host, '.asi-show-area__show');
-    return { button, at: box(button), frame: box(element(book.host, '.asi-show-area')), sheet: box(element(book.host, '.asi-reader-page[data-reader-page="3"] .asi-show-layer')) };
+    return { button, at: box(button), frame: box(element(book.host, '.asi-show-area')), sheet: box(element(book.host, '.asi-show-layer')) };
   }
   const centre = (of: readonly number[]): number => ((of[0] ?? 0) + (of[2] ?? 0)) / 2;
 

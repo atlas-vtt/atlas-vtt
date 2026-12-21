@@ -9,6 +9,7 @@ export const reader = {
   'reader.tool.show': 'Create handout (H)',
   'reader.show.confirm': 'Show to players',
   'reader.show.name': '{book}, page {page}',
+  'reader.show.nameSpread': '{book}, pages {left}–{right}',
   'reader.show.failed': 'Atlas could not show this to the players.',
   'reader.show.takeBack': 'Dismiss handout (H)',
   'reader.tool.maps': 'Map creator',

@@ -8,6 +8,7 @@ export const reader = {
   'reader.tool.show': 'Crear documento (H)',
   'reader.show.confirm': 'Mostrar a los jugadores',
   'reader.show.name': '{book}, página {page}',
+  'reader.show.nameSpread': '{book}, páginas {left}–{right}',
   'reader.show.failed': 'Atlas no pudo mostrar esto a los jugadores.',
   'reader.show.takeBack': 'Retirar documento (H)',
   'reader.tool.maps': 'Creador de mapas',

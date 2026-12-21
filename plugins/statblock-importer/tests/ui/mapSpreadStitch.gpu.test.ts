@@ -111,4 +111,49 @@ describe('create map two-page spread spanning and stitching', () => {
     expect(b).toBeGreaterThan(170);
     bitmap.close();
   });
+
+  it('drags one continuous handout box across the spine and stitches left and right pages with zero seam gap', async () => {
+    book = await openToolBook({ mode: 'floating', width: 1100, height: 700, page: 3 });
+    await settle();
+
+    const showButton = element<HTMLButtonElement>(book.host, `.asi-reader-tools [aria-label="${t('reader.tool.show')}"]`);
+    act(() => showButton.click());
+    await settle(100);
+
+    const layer = element(book.host, '.asi-reader-tool--spread .asi-show-layer');
+    const [leftX0, leftY0, leftX1, leftY1] = box(element(book.host, '.asi-reader-page[data-reader-page="3"]'));
+    const [rightX0, , rightX1] = box(element(book.host, '.asi-reader-page[data-reader-page="4"]'));
+    const startX = leftX0 + (leftX1 - leftX0) * 0.5;
+    const startY = leftY0 + (leftY1 - leftY0) * 0.25;
+    const endX = rightX0 + (rightX1 - rightX0) * 0.5;
+    const endY = leftY0 + (leftY1 - leftY0) * 0.75;
+
+    act(() => {
+      layer.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerId: 1, clientX: startX, clientY: startY }));
+      layer.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerId: 1, clientX: endX, clientY: endY }));
+      layer.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, pointerId: 1, clientX: endX, clientY: endY }));
+    });
+    await settle(150);
+
+    const [frameLeft, , frameRight] = box(element(book.host, '.asi-show-area'));
+    expect(frameLeft).toBeLessThan(leftX1);
+    expect(frameRight).toBeGreaterThan(rightX0);
+
+    const confirmBtn = element<HTMLButtonElement>(book.host, '.asi-show-area__show');
+    act(() => confirmBtn.click());
+    await settle(300);
+
+    expect(book.shown).toHaveLength(1);
+    expect(book.shown[0]?.name).toBe(t('reader.show.nameSpread', { book: 'Book', left: 4, right: 5 }));
+    expect(book.regions).toHaveLength(2);
+    expect(book.regions[0]?.page).toBe(3);
+    expect(book.regions[1]?.page).toBe(4);
+    expect(book.regions[0]?.scale).toBe(book.regions[1]?.scale);
+
+    const bitmap = await createImageBitmap(new Blob([book.shown[0]!.image], { type: 'image/webp' }));
+    const scale = book.regions[0]!.scale;
+    expect(Math.abs(bitmap.width - Math.round(PAGE.width * scale))).toBeLessThanOrEqual(4);
+    expect(Math.abs(bitmap.height - Math.round(PAGE.height * 0.5 * scale))).toBeLessThanOrEqual(4);
+    bitmap.close();
+  });
 });

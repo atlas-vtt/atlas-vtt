@@ -8,6 +8,7 @@ export const reader = {
   'reader.tool.show': 'Criar handout (H)',
   'reader.show.confirm': 'Mostrar aos jogadores',
   'reader.show.name': '{book}, página {page}',
+  'reader.show.nameSpread': '{book}, páginas {left}–{right}',
   'reader.show.failed': 'O Atlas não conseguiu mostrar isso aos jogadores.',
   'reader.show.takeBack': 'Recolher handout (H)',
   'reader.tool.maps': 'Criador de mapas',

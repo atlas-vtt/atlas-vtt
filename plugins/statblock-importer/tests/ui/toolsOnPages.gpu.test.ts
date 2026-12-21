@@ -74,7 +74,7 @@ describe('the tools over the pages', () => {
       const shows: unknown[] = [];
       const sheets = pages(opened);
       for (const sheet of sheets) {
-        const layer = sheet.querySelector<HTMLElement>('.asi-show-layer');
+        const layer = opened.host.querySelector<HTMLElement>('.asi-show-layer');
         if (!layer) throw new Error('no show layer');
         const [left, top, right] = box(sheet);
         // From beyond the corner at the spine where there is one (the left page's right), else at the page's left, where

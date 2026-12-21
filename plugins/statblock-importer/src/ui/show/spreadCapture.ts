@@ -3,6 +3,7 @@ import { croppedPageSize, NO_CROP, type CropInsets } from '../../read/pageCrop';
 import type { PagePicture } from '../../read/pagePictures';
 import type { PageSize } from '../read/placed';
 import type { CaptureSlice } from './captureImage';
+import type { PickedPicture } from './showState';
 
 /**
  * Coordinate space for single-page or two-page spread selection: maps a selection rectangle across the spine into exact
@@ -141,4 +142,36 @@ export function spreadPictures(space: SpreadSpace, picturesByPage: ReadonlyMap<n
     }
   }
   return projected;
+}
+
+export interface ResolvedCapture {
+  readonly slices: readonly CaptureSlice[];
+  readonly totalWidth: number;
+  readonly totalHeight: number;
+  readonly pages: readonly number[];
+}
+
+/** Resolves a confirmed selection (picked embedded image or drawn single/spread box) into PDF render slices. */
+export function resolveCapture(
+  space: SpreadSpace,
+  rect: Rect,
+  source: PickedPicture | undefined,
+  pageSizeOf: (page: number) => PageSize,
+): ResolvedCapture {
+  if (source) {
+    const pageSize = pageSizeOf(source.page);
+    return {
+      slices: [{ page: source.page, pageSize, rect: source.rect, ...(source.draws && { draws: source.draws }) }],
+      totalWidth: source.rect[2] - source.rect[0],
+      totalHeight: source.rect[3] - source.rect[1],
+      pages: [source.page],
+    };
+  }
+  const slices = splitSpreadRect(space, rect);
+  return {
+    slices,
+    totalWidth: rect[2] - rect[0],
+    totalHeight: rect[3] - rect[1],
+    pages: slices.map((slice) => slice.page),
+  };
 }

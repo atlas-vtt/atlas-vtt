@@ -214,7 +214,7 @@ describe('bookmark ribbon exclusion from exports and presence across modes', () 
     // 1. "Show to players" over the exact ribbon region.
     act(() => opened.host.querySelector<HTMLButtonElement>(`.asi-reader-tools [aria-label="${t('reader.tool.show')}"]`)?.click());
     await settle(100);
-    const layer = sheet.querySelector<HTMLElement>('.asi-show-layer');
+    const layer = opened.host.querySelector<HTMLElement>('.asi-show-layer');
     if (!layer) throw new Error('no show layer');
     const area: Rect = [Math.max(4, r.x - 12), 2, r.x + r.width + 20, r.height + 24];
     const [x0, y0] = onScreen(sheet, area[0], area[1]);

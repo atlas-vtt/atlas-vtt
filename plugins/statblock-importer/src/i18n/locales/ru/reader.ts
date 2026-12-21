@@ -9,6 +9,7 @@ export const reader: Translation = {
   'reader.tool.show': 'Создать раздаточный материал (H)',
   'reader.show.confirm': 'Показать игрокам',
   'reader.show.name': '{book}, с. {page}',
+  'reader.show.nameSpread': '{book}, с. {left}–{right}',
   'reader.show.failed': 'Atlas не смог показать это игрокам.',
   'reader.show.takeBack': 'Забрать раздаточный материал (H)',
   'reader.tool.maps': 'Создание карт',

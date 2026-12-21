@@ -61,7 +61,7 @@ function onScreen(one: ToolBook, x: number, y: number): [number, number] {
 }
 
 function pointer(one: ToolBook, type: string, at: readonly [number, number], button = 0): void {
-  const layer = element(one.host, '.asi-reader-page[data-reader-page="3"] .asi-show-layer');
+  const layer = element(one.host, '.asi-show-layer');
   act(() => void layer.dispatchEvent(new PointerEvent(type, { bubbles: true, button, pointerId: 1, clientX: at[0], clientY: at[1] })));
 }
 
