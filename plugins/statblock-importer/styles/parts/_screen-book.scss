@@ -33,5 +33,17 @@
       color: var(--text-muted);
       font-size: $font-ui-small;
     }
+
+    &.asi-page-preview-host {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .asi-page-preview-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
   }
 }

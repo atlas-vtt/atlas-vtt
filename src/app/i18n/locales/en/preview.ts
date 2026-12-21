@@ -9,6 +9,9 @@ export const preview = {
   'preview.showWholeNote': 'Show whole note',
   'preview.showSection': 'Show section only',
   'preview.close': 'Close window',
+  'preview.openInBook': 'Open in book',
+  'preview.pageLoading': 'Loading page',
+  'preview.pageUnavailable': 'This page can’t be shown',
   'preview.notFound': 'Error: File not found',
   'preview.openLinkFailed': 'Could not open the linked note',
 } as const satisfies Record<string, Message>;

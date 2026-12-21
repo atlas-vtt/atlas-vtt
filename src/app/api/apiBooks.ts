@@ -7,7 +7,7 @@ import { removeBooks } from '../books/bookEdits';
 import { stillRunning, type Running } from './apiRunning';
 import { isFiniteNumber, isRecord } from '../utils/guards';
 import { apiError } from './apiError';
-import type { BookMenuItem, BookProvider, BookRect, BookStatus, BookSummary, PendingBook, Remove } from './apiTypes';
+import type { BookMenuItem, BookProvider, BookRect, BookStatus, BookSummary, PageShown, PendingBook, Remove } from './apiTypes';
 
 const nothing: Remove = () => undefined;
 const NO_PROVIDER = 'no book provider is registered.';
@@ -73,6 +73,42 @@ function menuItemOf(value: unknown): BookMenuItem | null {
   return { title: value.title, icon: value.icon, run: () => { void settled('menu row', guarded('menu row', (): unknown => Reflect.apply(run, value, []), undefined)); } };
 }
 
+/** What a page shown tells Atlas, each call once at most and after `failed` none: a provider may call anything at any time. */
+function pageShownOnce(shown: PageShown): PageShown {
+  let over = false;
+  let drawn = false;
+  return {
+    sized: (aspect) => {
+      const ratio = aspectOf(aspect);
+      if (!over && ratio !== null) shown.sized(ratio);
+    },
+    drawn: () => {
+      if (over || drawn) return;
+      drawn = true;
+      shown.drawn();
+    },
+    failed: () => {
+      if (over) return;
+      over = true;
+      shown.failed();
+    },
+  };
+}
+
+/** `showPage` of a provider, its answer and its throw guarded: a throw says the page cannot be shown. */
+function pageShower(provider: Record<string, unknown>): NonNullable<BookProvider['showPage']> {
+  return (bookId, subpath, host, shown) => {
+    const told = pageShownOnce(shown);
+    try {
+      return removerOf('showPage\'s remover', Reflect.apply(provider.showPage as () => unknown, provider, [bookId, subpath, host, told]));
+    } catch (error) {
+      failed('showPage', error);
+      told.failed();
+      return nothing;
+    }
+  };
+}
+
 /**
  * A provider as another plugin hands it in: its calls bound to it, its answers checked, and every call guarded, so
  * neither a throw nor a rejected promise of its code reaches Atlas; null when it is not one.
@@ -99,6 +135,10 @@ function readProvider(value: unknown): BookProvider | null {
         return Array.isArray(items) ? items.flatMap((item: unknown) => menuItemOf(item) ?? []) : [];
       }, []),
     }),
+    ...(typeof value.openAt === 'function' && {
+      openAt: (bookId: string, subpath: string) => tell('openAt', bookId, subpath),
+    }),
+    ...(typeof value.showPage === 'function' && { showPage: pageShower(value) }),
     ...(typeof value.show === 'function' && {
       show: (bookId: string, host: HTMLElement): Remove => removerOf('show\'s remover', call('show', bookId, host)),
     }),

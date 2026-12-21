@@ -29,6 +29,16 @@ export interface AtlasBookMenuItem {
   readonly run: () => void;
 }
 
+/** What the provider tells Atlas of a page preview (`AtlasBookProvider.showPage`). */
+export interface AtlasPageShown {
+  /** The page's width over its height, once known: Atlas shapes the box to it. */
+  sized(aspect: number): void;
+  /** The page is drawn in the host: Atlas takes away what it showed while it waited. */
+  drawn(): void;
+  /** The page cannot be shown (missing book/PDF or out-of-range page): Atlas says so in the box. */
+  failed(): void;
+}
+
 /** What Atlas asks of the importer for its books. */
 export interface AtlasBookProvider {
   readonly id: string;
@@ -39,6 +49,11 @@ export interface AtlasBookProvider {
   open(bookId: string, from?: unknown): void;
   /** Opens the book at the place a link names: `subpath` is the link's part after `#`. */
   openAt?(bookId: string, subpath: string): void;
+  /**
+   * Draws one page of the book, the one `subpath` names, into `host`, a box of Atlas's, with no reader UI around it.
+   * Re-renders sharply once `host` settles after a resize, and returns what takes it away again.
+   */
+  showPage?(bookId: string, subpath: string, host: HTMLElement, shown: AtlasPageShown): () => void;
   /** The Books tab's Create: a PDF to choose, for the collection shown. */
   add(collectionId: string): void;
   drop(file: File | TFile, collectionId: string): void;

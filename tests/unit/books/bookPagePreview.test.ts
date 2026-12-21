@@ -1,0 +1,274 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, waitFor } from '@testing-library/react';
+import { WorkspaceLeaf } from 'obsidian';
+import { bookProvider } from '../../../src/app/books/bookProvider';
+import type { BookProvider, PageShown } from '../../../src/app/api/apiBookTypes';
+import {
+  DEFAULT_PAGE_ASPECT,
+  fitPageSizeToAspect,
+  initialPagePreviewSize,
+  MIN_PAGE_WIDTH,
+  PAGE_EDGE_GAP,
+  wheelZoomFactor,
+  zoomPagePreviewLayout,
+} from '../../../src/app/services/bookPagePreviewLayout';
+import { NotePreviewUIManager } from '../../../src/app/services/NotePreviewUIManager';
+import { createUILayers } from '../../../src/app/services/uiLayers';
+import { createViewAtlasStore, type ViewAtlasStore } from '../../../src/app/storeFactory';
+import type { BookPageLink } from '../../../src/app/types/pinLinkTypes';
+import type { NotePin } from '../../../src/app/types';
+import { EventEmitter } from '../../../src/app/utils/typedEmitter';
+import { createInMemoryApp } from '../../mocks/inMemoryVault';
+import { installPointerEvents } from '../../helpers/pointerEvents';
+
+const VIEW_ID = 'book-page-preview-test';
+const LINK: BookPageLink = { kind: 'book-page', book: 'sha-guide', page: 12 };
+
+describe('book page preview sizing and zoom clamping', () => {
+  it('fits initial size and reshapes to page aspect within map view bounds', () => {
+    const bounds = { width: 1000, height: 700 };
+    const start = initialPagePreviewSize(bounds, DEFAULT_PAGE_ASPECT);
+    expect(start.width).toBeGreaterThanOrEqual(MIN_PAGE_WIDTH);
+    expect(start.height).toBeLessThanOrEqual(bounds.height - 2 * PAGE_EDGE_GAP);
+
+    const wide = fitPageSizeToAspect({ left: 850, top: 20, width: 300, height: 400 }, bounds, 1.5);
+    expect(wide.width / wide.height).toBeCloseTo(1.5, 1);
+    expect(wide.left + wide.width).toBeLessThanOrEqual(bounds.width - PAGE_EDGE_GAP);
+    expect(wide.top + wide.height).toBeLessThanOrEqual(bounds.height - PAGE_EDGE_GAP);
+  });
+
+  it('zooms larger and smaller on wheel while clamping inside the map view', () => {
+    const bounds = { width: 800, height: 600 };
+    const aspect = 0.75;
+    const base = { left: 200, top: 100, width: 300, height: 400 };
+    const grow = wheelZoomFactor({ deltaY: -120, deltaMode: 0, DOM_DELTA_LINE: 1, DOM_DELTA_PAGE: 2 }, 400);
+    const shrink = wheelZoomFactor({ deltaY: 120, deltaMode: 0, DOM_DELTA_LINE: 1, DOM_DELTA_PAGE: 2 }, 400);
+    expect(grow).toBeGreaterThan(1);
+    expect(shrink).toBeLessThan(1);
+
+    const bigger = zoomPagePreviewLayout(base, bounds, aspect, grow, { x: 350, y: 300 });
+    expect(bigger.width).toBeGreaterThan(base.width);
+    expect(bigger.height).toBeGreaterThan(base.height);
+
+    const maxZoomed = zoomPagePreviewLayout(base, bounds, aspect, 100, { x: 350, y: 300 });
+    expect(maxZoomed.width).toBeLessThanOrEqual(bounds.width - 2 * PAGE_EDGE_GAP);
+    expect(maxZoomed.height).toBeLessThanOrEqual(bounds.height - 2 * PAGE_EDGE_GAP);
+    expect(maxZoomed.left).toBeGreaterThanOrEqual(PAGE_EDGE_GAP);
+    expect(maxZoomed.top).toBeGreaterThanOrEqual(PAGE_EDGE_GAP);
+
+    const minZoomed = zoomPagePreviewLayout(base, bounds, aspect, 0.01, { x: 350, y: 300 });
+    expect(minZoomed.width).toBeGreaterThanOrEqual(MIN_PAGE_WIDTH);
+    expect(minZoomed.width / minZoomed.height).toBeCloseTo(aspect, 1);
+  });
+});
+
+interface PreviewHarness {
+  store: ViewAtlasStore;
+  eventBus: EventEmitter;
+  manager: NotePreviewUIManager;
+  atlasLeaf: WorkspaceLeaf;
+  leafRoot: HTMLElement;
+  pin: NotePin;
+}
+
+function setBox(el: HTMLElement, box: { left: number; top: number; width: number; height: number }): void {
+  Object.defineProperty(el, 'offsetLeft', { configurable: true, get: () => parseFloat(el.style.left) || box.left });
+  Object.defineProperty(el, 'offsetTop', { configurable: true, get: () => parseFloat(el.style.top) || box.top });
+  Object.defineProperty(el, 'offsetWidth', { configurable: true, get: () => parseFloat(el.style.width) || box.width });
+  Object.defineProperty(el, 'offsetHeight', { configurable: true, get: () => parseFloat(el.style.height) || box.height });
+  Object.defineProperty(el, 'clientWidth', { configurable: true, get: () => box.width });
+  Object.defineProperty(el, 'clientHeight', { configurable: true, get: () => box.height });
+  el.getBoundingClientRect = () => ({
+    left: parseFloat(el.style.left) || box.left,
+    top: parseFloat(el.style.top) || box.top,
+    width: parseFloat(el.style.width) || box.width,
+    height: parseFloat(el.style.height) || box.height,
+    right: (parseFloat(el.style.left) || box.left) + (parseFloat(el.style.width) || box.width),
+    bottom: (parseFloat(el.style.top) || box.top) + (parseFloat(el.style.height) || box.height),
+    x: parseFloat(el.style.left) || box.left,
+    y: parseFloat(el.style.top) || box.top,
+    toJSON: () => ({}),
+  });
+}
+
+function createHarness(): PreviewHarness {
+  const { app } = createInMemoryApp();
+  const leafRoot = document.body.createDiv({ cls: 'workspace-leaf mod-active' });
+  setBox(leafRoot, { left: 0, top: 0, width: 1000, height: 700 });
+  const viewContainer = leafRoot.createDiv();
+  createUILayers(viewContainer);
+  const atlasLeaf = new WorkspaceLeaf();
+  atlasLeaf.view = { viewId: VIEW_ID, containerEl: viewContainer, getViewType: () => 'atlas-vtt' };
+  Object.assign(app.workspace, {
+    getLeavesOfType: vi.fn((type: string) => (type === 'atlas-vtt' ? [atlasLeaf] : [])),
+    getActiveViewOfType: vi.fn(() => null),
+  });
+
+  const store = createViewAtlasStore(app, VIEW_ID);
+  const pinId = store.getState().addNotePin(100, 120, '', 'book', { link: LINK });
+  const pin = store.getState().objects.pins[pinId]!;
+  const eventBus = new EventEmitter();
+  const manager = new NotePreviewUIManager(app, eventBus, store, VIEW_ID);
+  manager.setViewElement(viewContainer);
+  return { store, eventBus, manager, atlasLeaf, leafRoot, pin };
+}
+
+function makeProvider(overrides: Partial<BookProvider> = {}): BookProvider {
+  return {
+    id: 'test-books',
+    open: vi.fn(),
+    openAt: vi.fn(),
+    showPage: vi.fn(() => () => undefined),
+    add: vi.fn(),
+    drop: vi.fn(),
+    status: vi.fn(() => null),
+    subscribe: vi.fn(() => () => undefined),
+    forget: vi.fn(async () => undefined),
+    collectionChanged: vi.fn(),
+    ...overrides,
+  };
+}
+
+describe('BookPagePreviewWindow lifecycle in NotePreviewUIManager', () => {
+  beforeEach(() => {
+    installPointerEvents();
+  });
+
+  afterEach(() => {
+    bookProvider.clear();
+    document.body.empty();
+  });
+
+  it('opens on Mod hover, removes on Mod release, pins, unpins away without Mod, and stays when unpinned with Mod held', async () => {
+    const harness = createHarness();
+    const removePage = vi.fn();
+    let callbacks: PageShown | null = null;
+    const openAt = vi.fn();
+    const showPage = vi.fn((_bookId: string, _subpath: string, _host: HTMLElement, shown: PageShown) => {
+      callbacks = shown;
+      return removePage;
+    });
+    bookProvider.set(makeProvider({ showPage, openAt }));
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Control', ctrlKey: true }));
+    await act(async () => {
+      harness.eventBus.emit('pin-hover-preview', { pin: harness.pin, screenX: 200, screenY: 200, sourceLeaf: harness.atlasLeaf });
+    });
+
+    const win = await waitFor(() => {
+      const found = document.querySelector<HTMLElement>('.atlas-page-preview-window');
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    setBox(win, { left: 212, top: 212, width: 310, height: 400 });
+    expect(showPage).toHaveBeenCalledWith('sha-guide', 'page=12', expect.any(HTMLElement), expect.any(Object));
+    expect(win.classList.contains('is-drawn')).toBe(false);
+    await act(async () => {
+      callbacks!.sized(0.8);
+      callbacks!.drawn();
+    });
+    expect(win.classList.contains('is-drawn')).toBe(true);
+
+    const openBtn = await waitFor(() => {
+      const btn = win.querySelector<HTMLButtonElement>('.atlas-page-preview__open-btn');
+      expect(btn).not.toBeNull();
+      return btn!;
+    });
+    const pinBtn = win.querySelector<HTMLButtonElement>('.atlas-page-preview__pin-btn')!;
+    expect(win.querySelector('.atlas-note-preview-close-btn')).toBeNull();
+
+    // Pin it, then release Ctrl: it stays open and is saved in pinnedNotePreviews.
+    await act(async () => { pinBtn.click(); });
+    expect(win.classList.contains('is-pinned')).toBe(true);
+    expect(harness.store.getState().pinnedNotePreviews[harness.pin.id]).toMatchObject({ anchorId: harness.pin.id, kind: 'book-page' });
+
+    document.dispatchEvent(new KeyboardEvent('keyup', { key: 'Control', ctrlKey: false }));
+    expect(document.querySelector('.atlas-page-preview-window')).toBe(win);
+
+    // Open in book calls provider.openAt and keeps a pinned preview open.
+    await act(async () => { openBtn.click(); });
+    expect(openAt).toHaveBeenCalledWith('sha-guide', 'page=12');
+    expect(document.querySelector('.atlas-page-preview-window')).toBe(win);
+
+    // Unpin while Mod is held: stays open until Mod is released.
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Control', ctrlKey: true }));
+    await act(async () => { pinBtn.click(); });
+    expect(win.classList.contains('is-pinned')).toBe(false);
+    expect(document.querySelector('.atlas-page-preview-window')).toBe(win);
+    expect(harness.store.getState().pinnedNotePreviews[harness.pin.id]).toBeUndefined();
+
+    // Pin again, release Mod, then unpin without Mod: disappears immediately and calls provider remover.
+    await act(async () => { pinBtn.click(); });
+    document.dispatchEvent(new KeyboardEvent('keyup', { key: 'Control', ctrlKey: false }));
+    await act(async () => { pinBtn.click(); });
+    expect(document.querySelector('.atlas-page-preview-window')).toBeNull();
+    expect(removePage).toHaveBeenCalledTimes(1);
+
+    harness.manager.destroy();
+  });
+
+  it('closes a pinned preview and forgets it when its pin is removed, and restores pinned previews on map-loaded', async () => {
+    const harness = createHarness();
+    const removePage = vi.fn();
+    bookProvider.set(makeProvider({ showPage: vi.fn(() => removePage) }));
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Control', ctrlKey: true }));
+    await act(async () => {
+      harness.eventBus.emit('pin-hover-preview', { pin: harness.pin, screenX: 150, screenY: 150, sourceLeaf: harness.atlasLeaf });
+    });
+    const win = await waitFor(() => {
+      const found = document.querySelector<HTMLElement>('.atlas-page-preview-window');
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    setBox(win, { left: 162, top: 162, width: 300, height: 400 });
+    const pinBtn = await waitFor(() => {
+      const btn = win.querySelector<HTMLButtonElement>('.atlas-page-preview__pin-btn');
+      expect(btn).not.toBeNull();
+      return btn!;
+    });
+    await act(async () => { pinBtn.click(); });
+    document.dispatchEvent(new KeyboardEvent('keyup', { key: 'Control', ctrlKey: false }));
+
+    // Reloading the map restores the pinned preview from state.
+    await act(async () => {
+      harness.eventBus.emit('map-unloading');
+      harness.eventBus.emit('map-loaded');
+    });
+    const restored = await waitFor(() => {
+      const found = document.querySelector<HTMLElement>('.atlas-page-preview-window');
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    expect(restored.classList.contains('is-pinned')).toBe(true);
+
+    // Deleting the pin closes the preview and drops its saved entry.
+    harness.store.getState().removeObjects([harness.pin.id]);
+    expect(document.querySelector('.atlas-page-preview-window')).toBeNull();
+    expect(harness.store.getState().pinnedNotePreviews[harness.pin.id]).toBeUndefined();
+    expect(removePage).toHaveBeenCalled();
+
+    harness.manager.destroy();
+  });
+
+  it('shows unavailable copy and no Open in book button when no book provider is registered', async () => {
+    const harness = createHarness();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Control', ctrlKey: true }));
+    await act(async () => {
+      harness.eventBus.emit('pin-hover-preview', { pin: harness.pin, screenX: 150, screenY: 150, sourceLeaf: harness.atlasLeaf });
+    });
+
+    const win = await waitFor(() => {
+      const found = document.querySelector<HTMLElement>('.atlas-page-preview-window');
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    expect(win.classList.contains('is-unavailable')).toBe(true);
+    expect(win.querySelector('.atlas-page-preview__unavailable')?.textContent).toBe('This page can’t be shown');
+    await waitFor(() => expect(win.querySelector('.atlas-page-preview__pin-btn')).not.toBeNull());
+    expect(win.querySelector('.atlas-page-preview__open-btn')).toBeNull();
+
+    harness.manager.destroy();
+  });
+});

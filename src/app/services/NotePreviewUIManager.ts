@@ -4,6 +4,7 @@ import type { FederatedPointerEvent } from 'pixi.js';
 import type { NotePin } from '../types';
 import { toTokenVitals, type TokenVitals } from './statblockVitalsSync';
 import { NotePreviewWindow } from './NotePreviewWindow';
+import { BookPagePreviewWindow, followPinLink } from './BookPagePreviewWindow';
 import { StatblockPreviewWindow } from './StatblockPreviewWindow';
 import { isStatblockNote, statblockNoteKnown } from '../statblocks/resolve/statblockNote';
 import { MapLinkPreview } from './MapLinkPreview';
@@ -17,7 +18,9 @@ import { linkedFilePath, linkedMapPath, linkedSceneFile } from './sceneLinks';
 import { runInBackground } from '../utils/backgroundTask';
 import { t } from '../i18n';
 import { findAtlasLeafByViewId } from '../utils/atlasLeafLookup';
-import { readPinnedNotePreviews } from '../stores/pinnedNotePreviewSlice';
+import { readPinnedNotePreviews, readPinnedPagePreviews } from '../stores/pinnedNotePreviewSlice';
+import { everyLevelObjects } from '../levels/levelObjects';
+import { pinBookPage } from '../types/pinLinkTypes';
 import { isModHeld } from '../keyboard/modKey';
 import { OPEN_PREVIEW_EVENT, watchPressOutside } from './previewByHand';
 import { NOTE_PREVIEW_LAYER_CLASS } from './uiLayers';
@@ -132,6 +135,7 @@ export class NotePreviewUIManager {
       let modifierKeyDown = this.isModifierKeyDown;
       if (data.pixiEvent) {
         modifierKeyDown = isModHeld(data.pixiEvent);
+        if (modifierKeyDown) this.isModifierKeyDown = true;
       }
       
       // Hover events only fire when the hovered element changes, so remember
@@ -224,8 +228,7 @@ export class NotePreviewUIManager {
   private showStatblocksWithMap(): void {
     const statblocks = [...this.activePreviews.values()].filter((preview) => preview instanceof StatblockPreviewWindow);
     if (statblocks.length === 0) return;
-    const mapShown = !this.suspended
-      && findAtlasLeafByViewId(this.app.workspace, this.viewId)?.view.containerEl.isShown() === true;
+    const mapShown = !this.suspended && findAtlasLeafByViewId(this.app.workspace, this.viewId)?.view.containerEl.isShown() === true;
     for (const preview of statblocks) {
       if (mapShown) preview.element?.show();
       else preview.element?.hide();
@@ -253,28 +256,28 @@ export class NotePreviewUIManager {
 
     const sourceLeaf = findAtlasLeafByViewId(this.app.workspace, this.viewId);
     for (const saved of readPinnedNotePreviews(state.pinnedNotePreviews)) {
-      const preview = new NotePreviewWindow(
-        this.app,
-        saved.notePath,
-        { id: saved.anchorId, notePath: saved.notePath },
-        this,
-        undefined,
-        sourceLeaf,
-        saved,
-      );
-      this.trackNotePreview(preview);
+      const preview = new NotePreviewWindow(this.app, saved.notePath, { id: saved.anchorId, notePath: saved.notePath }, this, undefined, sourceLeaf, saved);
+      this.trackPreview(preview);
+      if (this.suspended) preview.element?.hide();
+    }
+    const pins = everyLevelObjects(state).pins;
+    for (const saved of readPinnedPagePreviews(state.pinnedNotePreviews)) {
+      const pin = pins[saved.anchorId];
+      const page = pin ? pinBookPage(pin) : null;
+      if (!pin || !page) continue;
+      const preview = new BookPagePreviewWindow(page, pin, this, { sourceLeaf, pinned: saved, followPin: followPinLink(this.store, pin.id) });
+      this.trackPreview(preview);
       if (this.suspended) preview.element?.hide();
     }
   }
 
-  /**
-   * Saves a pinned preview's position, size, scroll and cursor with the map,
-   * or forgets it once unpinned.
-   */
-  public handlePreviewStateChanged(preview: NotePreviewWindow): void {
+  public isModDown(): boolean { return this.isModifierKeyDown; }
+
+  /** Saves a pinned preview's layout and state with the map, or forgets it once unpinned. */
+  public handlePreviewStateChanged(preview: NotePreviewWindow | BookPagePreviewWindow): void {
     const state = this.store.getState();
     if (this.mapUnloading || state.isPlayerView || !preview.originatingPin) return;
-    const pinned = preview.toPinnedNotePreview();
+    const pinned = preview instanceof NotePreviewWindow ? preview.toPinnedNotePreview() : preview.toPinnedPagePreview();
     if (!pinned) {
       state.removePinnedNotePreview(preview.originatingPin.id);
       return;
@@ -284,16 +287,16 @@ export class NotePreviewUIManager {
     if (JSON.stringify(saved) !== JSON.stringify(pinned)) state.savePinnedNotePreview(pinned);
   }
 
-  /** Records how every pinned note is left, before the map's state is saved. */
+  /** Records how every pinned note or book page is left, before the map's state is saved. */
   public savePinnedPreviewStates(): void {
     this.activePreviews.forEach((preview) => {
-      if (preview instanceof NotePreviewWindow) preview.saveStateNow();
+      if (preview instanceof NotePreviewWindow || preview instanceof BookPagePreviewWindow) preview.saveStateNow();
     });
   }
 
-  /** The user closed the preview, so it must not reopen with the map. */
-  public handlePreviewDismissed(preview: NotePreviewWindow): void {
-    if (preview.originatingPin) this.store.getState().removePinnedNotePreview(preview.originatingPin.id);
+  /** The user closed the preview (or removed its pin), so it must not reopen with the map. */
+  public handlePreviewDismissed(preview: NotePreviewWindow | BookPagePreviewWindow): void {
+    if (!this.mapUnloading && preview.originatingPin) this.store.getState().removePinnedNotePreview(preview.originatingPin.id);
   }
 
   /**
@@ -383,6 +386,12 @@ export class NotePreviewUIManager {
 
     // Hide all unpinned previews before creating a new one
     this.hideAllUnpinnedPreviews();
+
+    const bookPage = 'link' in pin ? pinBookPage(pin) : null;
+    if (bookPage) {
+      this.trackPreview(new BookPagePreviewWindow(bookPage, pin, this, { initialPos: { x: screenX, y: screenY }, sourceLeaf: sourceLeaf ?? null, followPin: followPinLink(this.store, pin.id) }));
+      return;
+    }
     
     if (isEncounterFolderLink(pin.notePath)) {
       await this.showEncounterFolderPreview(pin, screenX, screenY, sourceLeaf);
@@ -444,14 +453,7 @@ export class NotePreviewUIManager {
     }
     
     // Create a normal note preview window
-    this.trackNotePreview(new NotePreviewWindow(
-      this.app,
-      pin.notePath,
-      pin,
-      this,
-      { x: screenX, y: screenY },
-      sourceLeaf ?? null,
-    ));
+    this.trackPreview(new NotePreviewWindow(this.app, pin.notePath, pin, this, { x: screenX, y: screenY }, sourceLeaf ?? null));
   }
 
   /** The card of a pin that rolls encounters; nothing for a pin on a scene outside every collection. */
@@ -476,7 +478,7 @@ export class NotePreviewUIManager {
     this.activePreviews.set(`${pin.notePath}::${pin.id}`, preview);
   }
 
-  private trackNotePreview(preview: NotePreviewWindow): void {
+  private trackPreview(preview: NotePreviewWindow | BookPagePreviewWindow): void {
     const anchor = preview.originatingPin;
     if (!preview.element || !anchor) return;
     // Keyed by note path and pin ID so several pins of one note can each have a preview

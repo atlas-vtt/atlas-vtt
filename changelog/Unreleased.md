@@ -7,6 +7,7 @@
 - With a companion plugin that reads books, the Books tab's search also finds your words inside the books.
 - Deleting a book from the Books tab also removes your highlights, notes and bookmarks in it, and can move its PDF to the trash. Statblocks and tokens made from it stay.
 - A companion plugin can show players part of a page as a handout, in the player window and at an online table, and you take it back with the player window bar like any other handout.
+- Map pins can link to a page of a book: hold Ctrl/Cmd over the pin to preview the page, zoom it with the wheel or trackpad, pin it to drag it around the map, or open that page in the reader.
 
 ## Atlas Online
 

@@ -32,6 +32,9 @@ import { isTextEntryTarget } from '../keyboard/textEntry';
 import { DEFAULT_MAP_HOTKEYS, formatHotkey } from '../keyboard/mapHotkeys';
 import { SettingsService } from '../services/SettingsService';
 import { OPEN_PREVIEW_EVENT } from '../services/previewByHand';
+import { BookStore } from '../books/BookStore';
+import { openBookPage } from '../books/bookPageLinks';
+import { pinBookPage, samePinLink, type BookPageLink } from '../types/pinLinkTypes';
 
 interface NotePinDropdownResult {
   accepted: boolean;
@@ -39,6 +42,8 @@ interface NotePinDropdownResult {
   icon?: string;
   /** The floor a scene made for the pin opens on. */
   sceneLevel?: string;
+  /** A book's page, linked in place of a note. */
+  link?: BookPageLink;
 }
 
 /**
@@ -130,7 +135,7 @@ export class NotePinTool {
 
       if (action === 'open') {
         // The note's hover preview makes way for the note itself; NotePreviewUIManager keeps a pinned one
-        this.eventBus.emit('close-active-preview', pin.notePath);
+        this.eventBus.emit('close-active-preview', pinBookPage(pin) ? pin.id : pin.notePath);
         this.openLinkedNote(pin);
       } else if (action === 'preview') {
         // The preview a held Mod opens over the pin, from its menu
@@ -169,6 +174,8 @@ export class NotePinTool {
 
   private onToolActivated(): void {
     this.preview.activate();
+    // The picker offers the library's books, read by the time the GM clicks.
+    BookStore.forApp(this.app).load().catch(() => undefined);
   }
   
   /**
@@ -202,7 +209,7 @@ export class NotePinTool {
         selected: selectedIcon,
         onSelect: (icon) => {
           if (editedPin) {
-            this.closeDropdown({ accepted: true, notePath: editedPin.notePath, icon });
+            this.closeDropdown({ accepted: true, notePath: editedPin.notePath, icon, ...(editedPin.link && { link: editedPin.link }) });
             return;
           }
           selectedIcon = icon;
@@ -221,7 +228,13 @@ export class NotePinTool {
           this.closeDropdown({ accepted: true, notePath, icon: selectedIcon, ...(sceneLevel && { sceneLevel }) });
         },
         onCancel: () => this.closeDropdown(),
+        books: () => BookStore.forApp(this.app).getSnapshot(),
+        onPickBook: (link) => this.closeDropdown({ accepted: true, notePath: '', icon: selectedIcon, link }),
       });
+      const books = BookStore.forApp(this.app);
+      if (!books.isLoaded()) {
+        void books.load().then(() => { if (this.pinDropdown === dropdown) dropdown.querySelector('.pin-search-input')?.dispatchEvent(new Event('input')); }, () => undefined);
+      }
 
       // Keys pressed on the picker's buttons are the picker's: Escape closes it, and a name typed there is meant for the search
       dropdown.addEventListener('keydown', (e) => {
@@ -337,6 +350,11 @@ export class NotePinTool {
    * in the Atlas view; one of another collection opens only where this collection has it too.
    */
   public openLinkedNote(pin: NotePin): void {
+    const page = pinBookPage(pin);
+    if (page) {
+      if (!openBookPage(page)) showNotice(t('pin.bookUnavailable'));
+      return;
+    }
     if (!pin.notePath) return;
     if (isEncounterFolderLink(pin.notePath)) {
       this.rollEncounters(pin.notePath);
@@ -380,8 +398,8 @@ export class NotePinTool {
     this.preview.hold();
     const result = await this.showNotePinDropdown(worldX, worldY);
 
-    if (result.accepted && result.notePath) {
-      this.store.getState().addNotePin(worldX, worldY, result.notePath, result.icon, { ...(result.sceneLevel && { sceneLevel: result.sceneLevel }) });
+    if (result.accepted && (result.notePath || result.link)) {
+      this.store.getState().addNotePin(worldX, worldY, result.notePath ?? '', result.icon, { ...(result.sceneLevel && { sceneLevel: result.sceneLevel }), ...(result.link && { link: result.link }) });
     }
     this.releasePreviewAfterDropdown();
   }
@@ -400,8 +418,8 @@ export class NotePinTool {
       await this.showNotePinDropdownForExistingPin(existing);
     } else {
       const result = await this.showNotePinDropdown(center.x, center.y);
-      if (result.accepted && result.notePath) {
-        this.store.getState().addNotePin(center.x, center.y, result.notePath, result.icon, { hex: true, ...(result.sceneLevel && { sceneLevel: result.sceneLevel }) });
+      if (result.accepted && (result.notePath || result.link)) {
+        this.store.getState().addNotePin(center.x, center.y, result.notePath ?? '', result.icon, { hex: true, ...(result.sceneLevel && { sceneLevel: result.sceneLevel }), ...(result.link && { link: result.link }) });
       }
     }
     this.releasePreviewAfterDropdown();
@@ -437,12 +455,14 @@ export class NotePinTool {
    */
   private async showNotePinDropdownForExistingPin(pin: NotePin): Promise<void> {
     const result = await this.showNotePinDropdown(pin.x, pin.y, pin);
-    if (!result.accepted || !result.notePath) return;
+    if (!result.accepted || (!result.notePath && !result.link)) return;
     // Re-picking what the pin already shows is not an edit, and must not add an undo step
-    if (result.notePath === pin.notePath && result.icon === pin.icon) return;
+    if (result.notePath === pin.notePath && samePinLink(result.link, pinBookPage(pin) ?? undefined) && result.icon === pin.icon) return;
 
     this.store.getState().patchObject('pins', pin.id, {
-      notePath: result.notePath,
+      notePath: result.notePath ?? '',
+      link: result.link,
+      ...(result.link && { readable: undefined }),
       ...(result.icon !== undefined && { icon: result.icon }),
     });
   }

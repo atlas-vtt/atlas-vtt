@@ -5,9 +5,10 @@ import type { Importer } from '../plugin/Importer';
 import { bookLine } from '../ui/library/bookLine';
 import { extractsIn } from '../plugin/extracts';
 import type { BookScreens } from '../plugin/BookScreens';
+import type { BookPages } from '../plugin/BookPages';
 import type { BookOverlay } from '../plugin/BookOverlay';
 import type { LibrarySearches } from '../plugin/LibrarySearches';
-import { screenBoxOf, type AtlasBookMenuItem, type AtlasBookProvider, type AtlasBookStatus, type AtlasPendingBook } from './atlasBooks';
+import { screenBoxOf, type AtlasBookMenuItem, type AtlasBookProvider, type AtlasBookStatus, type AtlasPageShown, type AtlasPendingBook } from './atlasBooks';
 
 /** The importer's id, which Atlas records its books under. */
 export const PROVIDER_ID = 'atlas-statblock-importer';
@@ -69,7 +70,12 @@ export function bookMenu(book: Pick<LibraryBook, 'stage' | 'pdf'>, ways: BookMen
  * gives a book no line and no Read again. A book is read in a box of Atlas's DM screen (`screens`) where Atlas asks,
  * and the books' text is searched in a box of its Books tab (`searches`).
  */
-export function bookProvider(importer: ProviderImporter, screens: Pick<BookScreens, 'show'> | null = null, searches: Pick<LibrarySearches, 'search'> | null = null): ImporterProvider {
+export function bookProvider(
+  importer: ProviderImporter,
+  screens: Pick<BookScreens, 'show'> | null = null,
+  searches: Pick<LibrarySearches, 'search'> | null = null,
+  pages: Pick<BookPages, 'show'> | null = null,
+): ImporterProvider {
   const extracts = extractsIn(importer.sessions);
   const bookOf = (sha256: string): LibraryBook | null => importer.library.getSnapshot().books.find((book) => book.sha256 === sha256) ?? null;
   const findPdf = (book: LibraryBook): void => importer.findPdf({ sha256: book.sha256, title: book.title });
@@ -104,5 +110,6 @@ export function bookProvider(importer: ProviderImporter, screens: Pick<BookScree
     forget: (sha256) => importer.forgetBook(sha256),
     ...(screens && { show: (sha256: string, host: HTMLElement) => screens.show(sha256, host) }),
     ...(searches && { search: (query: string, collectionId: string, host: HTMLElement) => searches.search(query, collectionId, host) }),
+    ...(pages && { showPage: (sha256: string, subpath: string, host: HTMLElement, shown: AtlasPageShown) => pages.show(sha256, subpath, host, shown) }),
   };
 }

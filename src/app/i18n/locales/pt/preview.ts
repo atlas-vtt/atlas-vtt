@@ -9,6 +9,9 @@ export const preview: Translation = {
   'preview.showWholeNote': 'Mostrar nota inteira',
   'preview.showSection': 'Mostrar apenas a seção',
   'preview.close': 'Fechar janela',
+  'preview.openInBook': 'Abrir no livro',
+  'preview.pageLoading': 'Carregando página',
+  'preview.pageUnavailable': 'Não é possível mostrar esta página',
   'preview.notFound': 'Erro: arquivo não encontrado',
   'preview.openLinkFailed': 'Não foi possível abrir a nota vinculada',
 };
