@@ -39,6 +39,15 @@ export interface AtlasPageShown {
   failed(): void;
 }
 
+/** A pinned book-page preview placed in the importer's book stash (`AtlasBookProvider.stashPage`). */
+export interface AtlasStashPageRequest {
+  readonly bookId: string;
+  readonly label: string;
+  readonly thumbnail?: string | null;
+  readonly onShow: () => void;
+  readonly onClose: () => void;
+}
+
 /** What Atlas asks of the importer for its books. */
 export interface AtlasBookProvider {
   readonly id: string;
@@ -54,6 +63,8 @@ export interface AtlasBookProvider {
    * Re-renders sharply once `host` settles after a resize, and returns what takes it away again.
    */
   showPage?(bookId: string, subpath: string, host: HTMLElement, shown: AtlasPageShown): () => void;
+  /** Places a pinned book-page preview into the importer's book stash; returns a remover that clears it silently. */
+  stashPage?(request: AtlasStashPageRequest): () => void;
   /** The Books tab's Create: a PDF to choose, for the collection shown. */
   add(collectionId: string): void;
   drop(file: File | TFile, collectionId: string): void;

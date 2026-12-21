@@ -55,7 +55,8 @@ export function panelsReducer(state: PanelsState, action: PanelAction): PanelsSt
   switch (action.type) {
     case 'add': {
       const tick = state.clock + 1;
-      return { ...state, panels: [...state.panels, { ...action.panel, shaping: shapingOf(action.panel), z: tick, stashedAt: 0, busy: false }], clock: tick };
+      const stashedAt = action.panel.place === 'stashed' ? tick : 0;
+      return { ...state, panels: [...state.panels, { ...action.panel, shaping: shapingOf(action.panel), z: tick, stashedAt, busy: false }], clock: tick };
     }
     case 'place':
       return changeOne(state, action.id, (panel, tick) => {

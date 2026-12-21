@@ -52,7 +52,7 @@ export function PanelLayerView({ store, actions }: PanelLayerViewProps): React.J
   const stashed = panels.filter((panel) => panel.place === 'stashed').sort((a, b) => b.stashedAt - a.stashedAt);
   return (
     <div className="asi-panels">
-      {panels.map((panel) => (
+      {panels.filter((panel) => !panel.stashOnly).map((panel) => (
         <PanelFrame key={panel.id} panel={panel} depth={depths.panels.get(panel.id) ?? 0} modal={isModal(panel, panels, tabActive)} actions={actions} />
       ))}
       {/* A stash whose last book flies out goes at once: the book is the flight's now. */}

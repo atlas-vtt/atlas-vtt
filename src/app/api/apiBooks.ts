@@ -7,7 +7,7 @@ import { removeBooks } from '../books/bookEdits';
 import { stillRunning, type Running } from './apiRunning';
 import { isFiniteNumber, isRecord } from '../utils/guards';
 import { apiError } from './apiError';
-import type { BookMenuItem, BookProvider, BookRect, BookStatus, BookSummary, PageShown, PendingBook, Remove } from './apiTypes';
+import type { BookMenuItem, BookProvider, BookRect, BookStatus, BookSummary, PageShown, PendingBook, Remove, StashPageRequest } from './apiTypes';
 
 const nothing: Remove = () => undefined;
 const NO_PROVIDER = 'no book provider is registered.';
@@ -109,6 +109,33 @@ function pageShower(provider: Record<string, unknown>): NonNullable<BookProvider
   };
 }
 
+/** `stashPage` of a provider, its callbacks once at most, its remover one-shot, and any throw kept its own. */
+function pageStasher(provider: Record<string, unknown>): NonNullable<BookProvider['stashPage']> {
+  return (request) => {
+    let done = false;
+    const once = (fn: () => void): (() => void) => () => {
+      if (done) return;
+      done = true;
+      fn();
+    };
+    const safeRequest: StashPageRequest = {
+      bookId: request.bookId,
+      label: request.label,
+      thumbnail: request.thumbnail ?? null,
+      onShow: once(request.onShow),
+      onClose: once(request.onClose),
+    };
+    const remove = removerOf('stashPage\'s remover', guarded('stashPage', (): unknown => Reflect.apply(provider.stashPage as () => unknown, provider, [safeRequest]), undefined));
+    let removed = false;
+    return () => {
+      if (removed) return;
+      removed = true;
+      done = true;
+      remove();
+    };
+  };
+}
+
 /**
  * A provider as another plugin hands it in: its calls bound to it, its answers checked, and every call guarded, so
  * neither a throw nor a rejected promise of its code reaches Atlas; null when it is not one.
@@ -139,6 +166,7 @@ function readProvider(value: unknown): BookProvider | null {
       openAt: (bookId: string, subpath: string) => tell('openAt', bookId, subpath),
     }),
     ...(typeof value.showPage === 'function' && { showPage: pageShower(value) }),
+    ...(typeof value.stashPage === 'function' && { stashPage: pageStasher(value) }),
     ...(typeof value.show === 'function' && {
       show: (bookId: string, host: HTMLElement): Remove => removerOf('show\'s remover', call('show', bookId, host)),
     }),

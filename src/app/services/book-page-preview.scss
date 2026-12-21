@@ -26,6 +26,14 @@
     cursor: grabbing;
     user-select: none;
   }
+
+  &:focus {
+    outline: none;
+  }
+
+  &.is-stashed {
+    display: none;
+  }
 }
 
 .atlas-page-preview__host {

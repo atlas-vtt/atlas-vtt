@@ -20,6 +20,7 @@ import { keptBoxes, readPanelPrefs, writePanelPrefs } from './panelPrefs';
 import type { PanelShape } from './panelShape';
 import { PanelStore } from './panelStore';
 import { PanelLayerView, type PanelActions } from './PanelLayerView';
+import { ExternalStash, type StashCardSpec } from './externalStash';
 import { PanelTravels } from './travel/PanelTravels';
 import { showNotice } from '../ui/notice/notices';
 
@@ -46,6 +47,7 @@ export class PanelLayer implements PanelLayerLink {
   readonly store = new PanelStore();
   readonly element: HTMLElement;
   private readonly panels = new Map<number, LayerPanel>();
+  private readonly stashed: ExternalStash;
   private readonly root: Root;
   private readonly watches: EventRef[];
   private readonly stops: (() => void)[];
@@ -57,6 +59,9 @@ export class PanelLayer implements PanelLayerLink {
   constructor(private readonly app: App, readonly host: OverlayHost, private readonly deps: LayerDeps) {
     this.element = host.el.createDiv({ cls: 'asi-importer asi-panel-layer' });
     this.root = createRoot(this.element);
+    this.stashed = new ExternalStash(this.store, () => deps.beforeShow(), () => {
+      if (this.panels.size === 0 && this.stashed.size === 0) this.destroy();
+    });
     this.travels = new PanelTravels(this.element);
     this.flights = new BookFlights({
       element: this.element,
@@ -96,7 +101,12 @@ export class PanelLayer implements PanelLayerLink {
 
   /** The keys of the panels open, stashed ones included. */
   keys(): string[] {
-    return this.store.getSnapshot().panels.filter((panel) => panel.place !== 'closing').map((panel) => panel.key);
+    return this.store.getSnapshot().panels.filter((panel) => panel.place !== 'closing' && !panel.stashOnly).map((panel) => panel.key);
+  }
+
+  /** Adds a stash-only card into this layer's `PanelStash`; returns a silent one-shot remover. */
+  stashCard(card: StashCardSpec): () => void {
+    return this.stashed.add(++nextPanelId, card);
   }
 
   /**
@@ -146,27 +156,18 @@ export class PanelLayer implements PanelLayerLink {
     return panel.handle;
   }
 
-  placeOf(id: number): PanelPlace | null {
-    const place = this.store.get(id)?.place;
-    return place && place !== 'closing' ? place : null;
-  }
-
+  placeOf(id: number): PanelPlace | null { const place = this.store.get(id)?.place; return place && place !== 'closing' ? place : null; }
   meta(id: number, change: { label?: string; cover?: string | null }): void {
     if (change.cover !== undefined) this.flights.know(change.cover);
     this.store.dispatch({ type: 'meta', id, ...change });
   }
-
-  busy(id: number, busy: boolean): void {
-    this.store.dispatch({ type: 'busy', id, busy });
-  }
-
+  busy(id: number, busy: boolean): void { this.store.dispatch({ type: 'busy', id, busy }); }
   widen(id: number, by: number, from: WidenFrom, asking = false): boolean {
     const record = this.store.get(id);
     const rect = record?.mode === 'floating' && this.panels.has(id) ? widened(record.rect, by, this.frame(), from) : null;
     if (rect && !asking) this.moved(id, rect);
     return rect !== null;
   }
-
   shape(id: number, shape: PanelShape | null): void {
     if (this.panels.has(id)) this.store.dispatch({ type: 'shape', id, shape, frame: this.frame(), opened: readPanelPrefs(this.app).shapedHeight });
   }
@@ -211,6 +212,7 @@ export class PanelLayer implements PanelLayerLink {
 
   /** What the user asks of a panel by its controls or its stash card: a busy one stays where it is, and only comes forward. */
   private asked(id: number, event: PlaceEvent): void {
+    if (this.stashed.handle(id, event)) return;
     if (this.store.get(id)?.busy && event !== 'show') return;
     this.place(id, event);
   }
@@ -244,14 +246,13 @@ export class PanelLayer implements PanelLayerLink {
 
   /** Takes every panel away at once, their teardowns included: the view went, or the importer is unloading. */
   dismiss(): void {
+    this.stashed.clear();
     for (const id of [...this.panels.keys()]) this.finished(id);
     this.destroy();
   }
 
-  private moved(id: number, rect: Rect): void {
-    this.store.dispatch({ type: 'rect', id, rect });
-    writePanelPrefs(this.app, keptBoxes(this.store.get(id), rect));
-  }
+  private moved(id: number, rect: Rect): void { this.store.dispatch({ type: 'rect', id, rect }); writePanelPrefs(this.app, keptBoxes(this.store.get(id), rect)); }
+  private frame(): Frame { return this.geometry.frame(); }
 
   /** After a panel's exit motion, or at once when dismissed. */
   private finished(id: number): void {
@@ -262,7 +263,7 @@ export class PanelLayer implements PanelLayerLink {
     this.travels.drop(id);
     panel.finish();
     this.store.dispatch({ type: 'remove', id });
-    if (this.panels.size === 0) this.destroy();
+    if (this.panels.size === 0 && this.stashed.size === 0) this.destroy();
   }
 
   private destroy(): void {
@@ -291,9 +292,5 @@ export class PanelLayer implements PanelLayerLink {
   private followModal(): void {
     const { panels, tabActive } = this.store.getSnapshot();
     for (const record of panels) this.panels.get(record.id)?.modalNow(isModal(record, panels, tabActive));
-  }
-
-  private frame(): Frame {
-    return this.geometry.frame();
   }
 }

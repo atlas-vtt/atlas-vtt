@@ -6,6 +6,7 @@ export const preview: Translation = {
   'preview.unpin': '取消固定',
   'preview.pinPage': '固定页面',
   'preview.unpinPage': '取消固定页面',
+  'preview.stashKey': '暂存（{key}）',
   'preview.openFile': '打开文件',
   'preview.showWholeNote': '显示整篇笔记',
   'preview.showSection': '仅显示此章节',

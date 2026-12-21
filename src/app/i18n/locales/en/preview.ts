@@ -7,6 +7,7 @@ export const preview = {
   'preview.unpin': 'Unpin window',
   'preview.pinPage': 'Pin page',
   'preview.unpinPage': 'Unpin page',
+  'preview.stashKey': 'Stash ({key})',
   'preview.openFile': 'Open file',
   'preview.showWholeNote': 'Show whole note',
   'preview.showSection': 'Show section only',

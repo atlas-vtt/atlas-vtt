@@ -4,48 +4,35 @@ import type { WorkspaceLeaf } from 'obsidian';
 import { bookProvider } from '../books/bookProvider';
 import { openBookPage } from '../books/bookPageLinks';
 import { t } from '../i18n';
-import { everyLevelObjects } from '../levels/levelObjects';
-import { viewFrame } from '../packages/components/primitives/useKeepInView';
-import type { ViewAtlasStore } from '../storeFactory';
-import type { PinnedPagePreview, PreviewWindowLayout } from '../stores/pinnedNotePreviewSlice';
-import { bookPageSubpath, pinBookPage, samePinLink, type BookPageLink } from '../types/pinLinkTypes';
+import type { PinnedPagePreview } from '../stores/pinnedNotePreviewSlice';
+import { bookPageSubpath, samePinLink, type BookPageLink } from '../types/pinLinkTypes';
+import { isElement } from '../utils/guards';
 import { BookPagePreviewControls } from './BookPagePreviewControls';
-import { DEFAULT_PAGE_ASPECT, fitPageSizeToAspect, initialPagePreviewSize, wheelZoomFactor, zoomPagePreviewLayout } from './bookPagePreviewLayout';
+import { DEFAULT_PAGE_ASPECT, fitPageSizeToAspect, initialPagePreviewSize, readPagePreviewLayout, startBookPageDrag, wheelZoomFactor, writePagePreviewLayout, zoomPagePreviewLayout } from './bookPagePreviewLayout';
+import { followPinLink, pagePreviewHotkey, registerPageStash, type FollowPinLink } from './bookPagePreviewStash';
 import type { IPreviewWindow, NotePreviewUIManager, PreviewAnchorRef } from './NotePreviewUIManager';
-import { startPreviewWindowDrag, type PreviewWindowReach } from './previewWindowControls';
-import { PreviewWindowPlacement, previewReach } from './previewWindowLayout';
+import { PreviewWindowPlacement } from './previewWindowLayout';
 import { NOTE_PREVIEW_LAYER_CLASS } from './uiLayers';
+
+export { followPinLink, type FollowPinLink };
 
 /** Pointer travel before a press anywhere on a pinned page turns into a drag, so clicks still work. */
 const DRAG_THRESHOLD = 4;
 /** Quiet time after a wheel zoom on a pinned preview before saving its layout with the map. */
 const STATE_SAVE_DELAY_MS = 250;
 
-export type FollowPinLink = (onChange: (next: BookPageLink | null) => void) => () => void;
-
-/** Follows a pin's book-page link in `store`, reporting `null` when removed or edited away from a book page. */
-export function followPinLink(store: ViewAtlasStore, pinId: string): FollowPinLink {
-  return (onChange) => store.subscribe(
-    (state) => {
-      const pin = everyLevelObjects(state).pins[pinId];
-      return pin ? pinBookPage(pin) : null;
-    },
-    onChange,
-    { equalityFn: (a, b) => samePinLink(a ?? undefined, b ?? undefined) },
-  );
-}
-
 export interface BookPagePreviewOptions {
   readonly initialPos?: { readonly x: number; readonly y: number };
   readonly sourceLeaf?: WorkspaceLeaf | null;
   readonly pinned?: PinnedPagePreview;
   readonly followPin?: FollowPinLink;
+  readonly stashLabel?: () => string;
 }
 
 /**
  * Floating Ctrl/Cmd+hover preview window for a pin linked to a book page: rendered by the registered book provider
  * with no reader UI, zoomed by wheel/pinch within the map view, pinned via the top-right hover button to drag from
- * anywhere on the page, and dismissed automatically on unpin unless Mod is held.
+ * anywhere on the page, stashable into the book stash (`M`), and dismissed via unpin or `W`.
  */
 export class BookPagePreviewWindow implements IPreviewWindow {
   public readonly notePath = '';
@@ -53,14 +40,19 @@ export class BookPagePreviewWindow implements IPreviewWindow {
   public originatingPin: PreviewAnchorRef | null;
 
   private wrapperEl: HTMLDivElement | null = null;
+  private hostEl: HTMLElement | null = null;
   private mountRootEl: HTMLElement | null = null;
   private placement: PreviewWindowPlacement | null = null;
   private controlsRoot: Root | null = null;
   private isPinned = false;
+  private isStashed = false;
   private canOpen = false;
+  private canStash = false;
   private aspect = DEFAULT_PAGE_ASPECT;
   private initialPos: { readonly x: number; readonly y: number } | undefined;
+  private readonly stashLabel: () => string;
   private removePage: (() => void) | null = null;
+  private removeStash: (() => void) | null = null;
   private stopDrag: (() => void) | null = null;
   private stopFollowingPin: (() => void) | null = null;
   private stateSaveTimer: number | null = null;
@@ -74,6 +66,7 @@ export class BookPagePreviewWindow implements IPreviewWindow {
   ) {
     this.originatingPin = originatingPin;
     this.initialPos = options.initialPos;
+    this.stashLabel = options.stashLabel ?? (() => t('pin.bookPage', { page: this.link.page }));
     const preferred = options.sourceLeaf?.view?.containerEl;
     this.mountRootEl = preferred?.closest<HTMLElement>('.workspace-leaf') ?? preferred ?? manager.mapViewElement() ?? activeDocument.body;
     this.render(options.pinned);
@@ -86,40 +79,60 @@ export class BookPagePreviewWindow implements IPreviewWindow {
   }
 
   public getIsPinned(): boolean { return this.isPinned; }
-
-  public setPosition(x: number, y: number): void {
-    this.initialPos = { x, y };
-    this.placement?.placeNearPointer(x, y);
-  }
-
-  public saveStateNow(): void {
-    this.cancelStateSave();
-    if (this.isPinned) this.manager.handlePreviewStateChanged(this);
-  }
+  public getIsStashed(): boolean { return this.isStashed; }
+  public setPosition(x: number, y: number): void { this.initialPos = { x, y }; this.placement?.placeNearPointer(x, y); }
+  public saveStateNow(): void { this.cancelStateSave(); if (this.isPinned) this.manager.handlePreviewStateChanged(this); }
 
   public toPinnedPagePreview(): PinnedPagePreview | null {
     const layout = this.placement?.getLayout();
-    return this.isPinned && layout && this.originatingPin ? { anchorId: this.originatingPin.id, kind: 'book-page', ...layout } : null;
+    if (!this.isPinned || !layout || !this.originatingPin) return null;
+    return { anchorId: this.originatingPin.id, kind: 'book-page', ...layout, ...(this.isStashed && { stashed: true }) };
+  }
+
+  public stash(save = true): void {
+    if (this.closed || !this.isPinned || this.isStashed || !bookProvider.get()?.stashPage) return;
+    // Snapshot canvas before hiding via `is-stashed` (`display: none`).
+    const host = this.hostEl;
+    this.isStashed = true;
+    this.cancelStateSave();
+    if (save) this.manager.handlePreviewStateChanged(this);
+    const remove = registerPageStash(this.link.book, this.stashLabel(), host, {
+      onShow: () => { this.removeStash = null; this.unstash(); },
+      onClose: () => { this.removeStash = null; this.closeAndUnpin(); },
+    });
+    if (!this.closed && this.isStashed) {
+      this.element?.classList.add('is-stashed');
+      this.removeStash = remove;
+    } else {
+      remove?.();
+    }
+  }
+
+  public unstash(): void {
+    if (this.closed || !this.isStashed) return;
+    this.dropStash();
+    this.isStashed = false;
+    this.element?.classList.remove('is-stashed');
+    this.manager.handlePreviewStateChanged(this);
+    this.manager.raiseZIndex(this);
+    this.focusWindow();
   }
 
   public hide(force?: boolean): void {
     if (this.closed || (!force && this.isPinned)) return;
     this.closed = true;
+    this.dropStash();
+    this.isStashed = false;
     this.cancelStateSave();
-    this.removePage?.();
-    this.removePage = null;
-    this.stopFollowingPin?.();
-    this.stopFollowingPin = null;
-    this.stopDrag?.();
-    this.stopDrag = null;
-    this.placement?.destroy();
-    this.placement = null;
-    const root = this.controlsRoot;
-    this.controlsRoot = null;
+    this.removePage?.(); this.removePage = null;
+    this.stopFollowingPin?.(); this.stopFollowingPin = null;
+    this.stopDrag?.(); this.stopDrag = null;
+    this.placement?.destroy(); this.placement = null;
+    const root = this.controlsRoot; this.controlsRoot = null;
     if (root) window.setTimeout(() => root.unmount(), 0);
-    const wrapper = this.wrapperEl;
-    this.wrapperEl = null;
+    const wrapper = this.wrapperEl; this.wrapperEl = null;
     (wrapper ?? this.element)?.remove();
+    this.hostEl = null;
     this.element = null;
     this.manager.handlePreviewClosed(this);
   }
@@ -137,7 +150,7 @@ export class BookPagePreviewWindow implements IPreviewWindow {
     this.element = element;
     this.placement = new PreviewWindowPlacement(element, root);
 
-    const host = element.createDiv({ cls: 'atlas-page-preview__host' });
+    this.hostEl = element.createDiv({ cls: 'atlas-page-preview__host' });
     const skeleton = element.createDiv({ cls: 'atlas-page-preview__skeleton' });
     skeleton.setAttribute('role', 'status');
     skeleton.setAttribute('aria-label', t('preview.pageLoading'));
@@ -157,15 +170,19 @@ export class BookPagePreviewWindow implements IPreviewWindow {
 
     element.addEventListener('wheel', (event) => this.onWheel(event), { capture: true, passive: false });
     element.addEventListener('pointerdown', (event) => this.onPointerDown(event));
-    this.mountPage(host);
+    element.addEventListener('keydown', (event) => this.onKeyDown(event));
+    this.mountPage(this.hostEl);
     this.renderControls();
+    if (pinned?.stashed && this.canStash) this.stash(false);
   }
 
   private mountPage(host: HTMLElement): void {
     const provider = bookProvider.get();
     this.canOpen = provider?.openAt !== undefined;
+    this.canStash = provider?.stashPage !== undefined;
     if (!provider?.showPage) {
       this.canOpen = false;
+      this.canStash = false;
       this.element?.classList.add('is-unavailable');
       return;
     }
@@ -183,7 +200,8 @@ export class BookPagePreviewWindow implements IPreviewWindow {
   private onPageSized(aspect: number): void {
     if (!this.element || this.closed) return;
     this.aspect = aspect;
-    this.applyLayout(fitPageSizeToAspect(this.currentLayout(), this.bounds(), aspect));
+    if (this.isStashed) return;
+    writePagePreviewLayout(this.element, fitPageSizeToAspect(readPagePreviewLayout(this.element), this.bounds(), aspect));
     if (!this.isPinned && this.initialPos) this.placement?.placeNearPointer(this.initialPos.x, this.initialPos.y);
     else if (this.isPinned) this.placement?.recordCurrent();
   }
@@ -192,12 +210,13 @@ export class BookPagePreviewWindow implements IPreviewWindow {
     if (!this.element || this.closed) return;
     event.preventDefault();
     event.stopPropagation();
-    const current = this.currentLayout();
+    const current = readPagePreviewLayout(this.element);
     const area = this.mountRootEl?.getBoundingClientRect();
     const pointer = area ? { x: event.clientX - area.left, y: event.clientY - area.top } : null;
     this.initialPos = undefined;
-    this.applyLayout(zoomPagePreviewLayout(current, this.bounds(), this.aspect, wheelZoomFactor(event, current.height || 400), pointer));
+    writePagePreviewLayout(this.element, zoomPagePreviewLayout(current, this.bounds(), this.aspect, wheelZoomFactor(event, current.height || 400), pointer));
     if (this.isPinned) {
+      this.focusWindow();
       this.placement?.recordCurrent();
       this.scheduleStateSave();
     }
@@ -205,20 +224,20 @@ export class BookPagePreviewWindow implements IPreviewWindow {
 
   private onPointerDown(event: PointerEvent): void {
     if (!this.element || !this.isPinned || event.button !== 0) return;
-    const element = this.element;
-    const reach: PreviewWindowReach = {
-      reach: () => {
-        const controls = element.querySelector<HTMLElement>('.atlas-page-preview__controls');
-        return previewReach(controls ? controls.getBoundingClientRect() : element.getBoundingClientRect(), element.getBoundingClientRect());
-      },
-      frame: () => viewFrame(element),
-    };
+    if (!isElement(event.target) || !event.target.closest('button')) this.focusWindow();
     this.stopDrag?.();
-    this.stopDrag = startPreviewWindowDrag(element, event, reach, () => {
+    this.stopDrag = startBookPageDrag(this.element, event, () => {
       this.stopDrag = null;
       this.placement?.recordMove();
       this.saveStateNow();
     }, DRAG_THRESHOLD);
+  }
+
+  private onKeyDown(event: KeyboardEvent): void {
+    if (this.closed || !this.isPinned || this.isStashed) return;
+    const action = pagePreviewHotkey(event);
+    if (action === 'stash' && this.canStash) { event.preventDefault(); event.stopPropagation(); this.stash(); }
+    else if (action === 'close') { event.preventDefault(); event.stopPropagation(); this.closeAndUnpin(); }
   }
 
   private togglePin(): void {
@@ -230,8 +249,11 @@ export class BookPagePreviewWindow implements IPreviewWindow {
       this.initialPos = undefined;
       this.placement?.recordCurrent();
       this.manager.handlePreviewStateChanged(this);
+      this.focusWindow();
       return;
     }
+    this.dropStash();
+    this.isStashed = false;
     this.cancelStateSave();
     this.placement?.clear();
     this.manager.handlePreviewStateChanged(this);
@@ -242,52 +264,34 @@ export class BookPagePreviewWindow implements IPreviewWindow {
   private openInBook(): void {
     if (!openBookPage(this.link)) return;
     // Opening in the reader hands the page over from the map preview to the book panel, even when pinned.
-    if (this.isPinned) {
-      this.isPinned = false;
-      this.cancelStateSave();
-      this.placement?.clear();
-      this.manager.handlePreviewDismissed(this);
-    }
+    if (this.isPinned) this.closeAndUnpin();
+    else this.hide(true);
+  }
+
+  private closeAndUnpin(): void {
+    if (this.closed) return;
+    this.dropStash();
+    this.isPinned = false;
+    this.isStashed = false;
+    this.cancelStateSave();
+    this.placement?.clear();
+    this.manager.handlePreviewDismissed(this);
     this.hide(true);
   }
+
+  private dropStash(): void { const remove = this.removeStash; this.removeStash = null; remove?.(); }
+  private focusWindow(): void { if (this.element && !this.closed && !this.isStashed) this.element.focus({ preventScroll: true }); }
+  private cancelStateSave(): void { if (this.stateSaveTimer !== null) { window.clearTimeout(this.stateSaveTimer); this.stateSaveTimer = null; } }
+  private scheduleStateSave(): void { if (!this.isPinned) return; this.cancelStateSave(); this.stateSaveTimer = window.setTimeout(() => this.saveStateNow(), STATE_SAVE_DELAY_MS); }
 
   private renderControls(): void {
     this.controlsRoot?.render(React.createElement(BookPagePreviewControls, {
       pinned: this.isPinned,
       canOpen: this.canOpen,
+      canStash: this.canStash,
       onTogglePin: () => this.togglePin(),
       onOpen: () => this.openInBook(),
+      onStash: () => this.stash(),
     }));
-  }
-
-  private currentLayout(): PreviewWindowLayout {
-    const element = this.element;
-    if (!element) return { left: 0, top: 0, width: 0, height: 0 };
-    return {
-      left: element.offsetLeft || parseFloat(element.style.left) || 0,
-      top: element.offsetTop || parseFloat(element.style.top) || 0,
-      width: element.offsetWidth || parseFloat(element.style.width) || 320,
-      height: element.offsetHeight || parseFloat(element.style.height) || 420,
-    };
-  }
-
-  private applyLayout(layout: PreviewWindowLayout): void {
-    if (!this.element) return;
-    this.element.style.left = `${layout.left}px`;
-    this.element.style.top = `${layout.top}px`;
-    this.element.style.width = `${layout.width}px`;
-    this.element.style.height = `${layout.height}px`;
-  }
-
-  private scheduleStateSave(): void {
-    if (!this.isPinned) return;
-    this.cancelStateSave();
-    this.stateSaveTimer = window.setTimeout(() => this.saveStateNow(), STATE_SAVE_DELAY_MS);
-  }
-
-  private cancelStateSave(): void {
-    if (this.stateSaveTimer === null) return;
-    window.clearTimeout(this.stateSaveTimer);
-    this.stateSaveTimer = null;
   }
 }

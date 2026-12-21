@@ -1,7 +1,10 @@
 import type { App } from 'obsidian';
 import type { Atlas } from '../atlas/atlas';
+import type { OverlayHost } from '../atlas/atlasViews';
+import type { StashCardSpec } from './externalStash';
 import { CoverPictures } from './flight/coverPictures';
 import type { PanelHandle, PanelOptions } from './LayerPanel';
+import { inActiveTab } from './overlayEscape';
 import type { Rect } from './panelGeometry';
 import { PanelLayer } from './PanelLayer';
 
@@ -56,18 +59,12 @@ export class PanelLayers {
     this.waiting.delete(options.key);
     // A view that closed meanwhile never says so: its host's `onGone` does nothing once it has gone.
     if (!host?.el.isConnected || !this.atlas()?.views) return null;
-    const beforeShow = (): void => this.atlas()?.assetManager?.close();
     const kept = this.withKey(options.key);
     if (kept?.layer.host.el === host.el) {
       kept.layer.place(kept.panel.id, 'show', from);
       return kept.panel.handle;
     }
-    let layer = [...this.layers].find((each) => each.host.el === host.el);
-    if (!layer) {
-      const made = new PanelLayer(this.app, host, { beforeShow, seen: this.seen, onGone: (gone) => { this.layers.delete(gone); }, pictures: this.pictures });
-      this.layers.add(made);
-      layer = made;
-    }
+    const layer = this.layerFor(host);
     // A closed panel ends whatever of its key still waits for Atlas's view, the panel's own close button included.
     const handle = layer.open({ ...options, onClose: (end) => {
       if (end === 'closed') this.waiting.delete(options.key);
@@ -75,6 +72,32 @@ export class PanelLayers {
     } }, from);
     kept?.panel.handle.close();
     return handle;
+  }
+
+  /**
+   * Places a stash-only card (e.g. a pinned book-page preview) into the active Atlas view's `PanelStash`, reusing an
+   * active connected layer synchronously or acquiring the active view's `OverlayHost`. Calling the returned remover
+   * removes the card silently (and cancels a pending acquisition).
+   */
+  stashCard(card: StashCardSpec): () => void {
+    const atlas = this.atlas();
+    if (this.released || !atlas?.views) return () => undefined;
+    const active = [...this.layers].find((each) => each.host.el.isConnected && inActiveTab(each.host.el));
+    if (active) return active.stashCard(card);
+    let cancelled = false;
+    let removeEntry: (() => void) | null = null;
+    void atlas.views.overlayHost().then((host) => {
+      if (cancelled || this.released || !host?.el.isConnected || !this.atlas()?.views) return;
+      removeEntry = this.layerFor(host).stashCard(card);
+    }, (error: unknown) => {
+      console.error('[Atlas Statblock Importer] Atlas could not show its view:', error);
+    });
+    return () => {
+      if (cancelled) return;
+      cancelled = true;
+      removeEntry?.();
+      removeEntry = null;
+    };
   }
 
   /** Closes the panel of `key`, one still waiting for its view included. */
@@ -89,6 +112,15 @@ export class PanelLayers {
     this.waiting.clear();
     for (const layer of [...this.layers]) layer.dismiss();
     this.layers.clear();
+  }
+
+  private layerFor(host: OverlayHost): PanelLayer {
+    const existing = [...this.layers].find((each) => each.host.el === host.el);
+    if (existing) return existing;
+    const beforeShow = (): void => this.atlas()?.assetManager?.close();
+    const made = new PanelLayer(this.app, host, { beforeShow, seen: this.seen, onGone: (gone) => { this.layers.delete(gone); }, pictures: this.pictures });
+    this.layers.add(made);
+    return made;
   }
 
   private withKey(key: string): { layer: PanelLayer; panel: NonNullable<ReturnType<PanelLayer['panelWithKey']>> } | null {

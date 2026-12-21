@@ -36,6 +36,8 @@ export interface PanelRecord {
    * stash card also waits, hidden, for the flight to land on it. Absent, its frame moves by its own motion.
    */
   readonly flight?: Flight;
+  /** Stash-only card (e.g. a pinned book-page preview): shown only inside `PanelStash`, never as a `PanelFrame`. */
+  readonly stashOnly?: boolean;
 }
 
 /** How a book's flight moves a panel (`PanelRecord.flight`). */
