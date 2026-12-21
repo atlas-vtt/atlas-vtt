@@ -23,7 +23,16 @@ class StandInEditor {
   sourceModes: boolean[] = [];
   /** Calls to `set(value)`. */
   sets: string[] = [];
-  readonly editor: { cm: { contentDOM: HTMLElement; state: { doc: { length: number } }; dispatch: (spec: { selection: { anchor: number } }) => void; focus: () => void }; getValue: () => string };
+  readonly editor: {
+    cm: {
+      contentDOM: HTMLElement;
+      state: { doc: { length: number; lineAt: (pos: number) => { from: number; text: string } } };
+      posAtDOM: (node: Node) => number;
+      dispatch: (spec: { selection: { anchor: number } }) => void;
+      focus: () => void;
+    };
+    getValue: () => string;
+  };
   constructor(app: App, readonly containerEl: HTMLElement, readonly owner: Record<string, unknown>) {
     containerEl.classList.add('markdown-source-view', 'mod-cm6', 'is-live-preview');
     const content = containerEl.ownerDocument.createElement('div');
@@ -34,8 +43,14 @@ class StandInEditor {
     content.addEventListener('focusin', () => {
       if (!this.destroyed) app.workspace.activeEditor = owner as never;
     });
-    const state = { doc: { get length(): number { return StandInEditor.last?.value.length ?? 0; } } };
-    this.editor = { cm: { contentDOM: content, state, dispatch: (spec) => void this.anchors.push(spec.selection.anchor), focus: () => content.focus() }, getValue: () => this.value };
+    const state = {
+      doc: {
+        get length(): number { return StandInEditor.last?.value.length ?? 0; },
+        lineAt: () => ({ from: 0, text: this.value }),
+      },
+    };
+    const posAtDOM = (node: Node): number => Math.max(0, this.value.indexOf(node.textContent ?? ''));
+    this.editor = { cm: { contentDOM: content, state, posAtDOM, dispatch: (spec) => void this.anchors.push(spec.selection.anchor), focus: () => content.focus() }, getValue: () => this.value };
     StandInEditor.last = this;
   }
   set(value: string): void {
@@ -57,9 +72,10 @@ class StandInEditor {
 class StandInEditMode extends StandInEditor {}
 
 /** An app whose embed registry hands a Markdown view, and its workspace; `missing` takes a part of it away. */
-function appWith(missing: 'registry' | 'showEditor' | 'set' | null = null): { app: App; workspace: { activeEditor: unknown } } {
+function appWith(missing: 'registry' | 'showEditor' | 'set' | null = null): { app: App; workspace: { activeEditor: unknown; opened: unknown[][]; openLinkText: (...args: unknown[]) => Promise<void> } } {
   const app = new App();
-  const workspace = { activeEditor: 'the note open before' as unknown };
+  const opened: unknown[][] = [];
+  const workspace = { activeEditor: 'the note open before' as unknown, opened, openLinkText: async (...args: unknown[]) => { opened.push(args); } };
   app.workspace = workspace as never;
   const Broken = class extends StandInEditMode {};
   Reflect.defineProperty(Broken.prototype, 'set', { value: undefined });
@@ -152,6 +168,53 @@ describe('the note\'s editor, Obsidian\'s own', () => {
       return event.defaultPrevented;
     };
     expect([paste([new File(['x'], 'map.png')]), paste([])]).toEqual([true, false]);
+    editor?.destroy();
+  });
+
+  it('opens Live Preview internal links in a new tab instead of navigating the Atlas tab, while leaving raw link editing and external URLs alone', () => {
+    const { app, workspace } = appWith();
+    const place = host();
+    const editor = embeddedMarkdownEditor(app, place, { value: 'See [[Crypt#Entry|the crypt]] and [site](https://example.com)', onChange: () => undefined });
+    const content = place.querySelector<HTMLElement>('[contenteditable]');
+    if (!content) throw new Error('missing content');
+
+    const rendered = document.createElement('span');
+    rendered.className = 'cm-hmd-internal-link';
+    const underline = document.createElement('a');
+    underline.className = 'cm-underline';
+    underline.textContent = 'the crypt';
+    rendered.append(underline);
+    content.append(rendered);
+
+    // Plain click on a rendered Live Preview wikilink opens in a new tab and cancels Obsidian's same-tab navigation.
+    const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 });
+    underline.dispatchEvent(down);
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+    underline.dispatchEvent(click);
+
+    // Plain click on raw editing syntax while focused (no a.cm-underline) places the caret without navigating.
+    content.focus();
+    const raw = document.createElement('span');
+    raw.className = 'cm-hmd-internal-link';
+    raw.textContent = 'Crypt#Entry';
+    content.append(raw);
+    const rawClick = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+    raw.dispatchEvent(rawClick);
+
+    // External URL inside .cm-link is left to Obsidian/the browser.
+    const ext = document.createElement('span');
+    ext.className = 'cm-link';
+    const extA = document.createElement('a');
+    extA.className = 'cm-underline';
+    extA.textContent = 'site';
+    ext.append(extA);
+    content.append(ext);
+    const extClick = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+    extA.dispatchEvent(extClick);
+
+    expect([down.defaultPrevented, click.defaultPrevented, rawClick.defaultPrevented, extClick.defaultPrevented, workspace.opened]).toEqual([
+      true, true, false, false, [['Crypt#Entry', '', 'tab']],
+    ]);
     editor?.destroy();
   });
 

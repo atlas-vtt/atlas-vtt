@@ -17,11 +17,12 @@ export interface EmbedRegistry {
   readonly embedByExtension: { readonly md?: (context: { app: App; containerEl: HTMLElement }, file: null, subpath: string) => MarkdownEmbedView };
 }
 
-/** CodeMirror's view as far as it is used: its element that takes the typing. */
+/** CodeMirror's view as far as it is used: its element that takes the typing, and reading links at a click. */
 export interface CodeMirrorView {
   readonly contentDOM: HTMLElement;
-  /** Read for the text's length, to put the caret at its end. */
-  readonly state?: { readonly doc?: { readonly length?: number } };
+  /** Read for the text's length, to put the caret at its end, and for a line's Markdown text at a clicked link. */
+  readonly state?: { readonly doc?: { readonly length?: number; lineAt?(pos: number): { readonly from: number; readonly text: string } } };
+  posAtDOM?(node: Node): number;
   dispatch?(spec: { readonly selection: { readonly anchor: number }; readonly scrollIntoView: boolean }): void;
   focus(): void;
 }

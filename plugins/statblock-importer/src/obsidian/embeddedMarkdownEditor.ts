@@ -1,5 +1,6 @@
-import type { App } from 'obsidian';
-import type { EmbedRegistry, MarkdownEditorClass, MarkdownEditorInstance, MarkdownEditorOwner } from './editorInternals';
+import { Keymap, type App } from 'obsidian';
+import { linkTextAt } from '../plugin/noteLinks';
+import type { CodeMirrorView, EmbedRegistry, MarkdownEditorClass, MarkdownEditorInstance, MarkdownEditorOwner } from './editorInternals';
 
 /**
  * Obsidian's own Markdown editor, the one notes are written in (live preview, lists that go on, headings, the user's
@@ -54,6 +55,36 @@ function editorClassOf(app: App, doc: Document): MarkdownEditorClass | null {
   return found;
 }
 
+const EXTERNAL_SCHEME = /^[a-z][a-z0-9+.-]*:/i;
+
+/**
+ * The internal vault link a pointer event lands on inside an embedded Live Preview editor (`null` for external URLs,
+ * plain text, or clicking raw `[[...]]` syntax while editing it without a modifier). Intercepted so Obsidian never
+ * navigates the active Atlas map tab in place when following a link from a highlight note.
+ */
+function internalLinkOf(cm: CodeMirrorView, target: EventTarget | null, event: MouseEvent): string | null {
+  if (event.button !== 0 && event.button !== 1) return null;
+  const element = target && typeof Reflect.get(target, 'closest') === 'function' ? (target as Element) : null;
+  if (!element) return null;
+  const anchor = element.closest('a.internal-link');
+  const href = anchor?.getAttribute('data-href') ?? anchor?.getAttribute('href');
+  if (href) return EXTERNAL_SCHEME.test(href) ? null : href;
+  const live = element.closest('.cm-hmd-internal-link, .cm-link');
+  if (!live) return null;
+  // In Live Preview a rendered clickable link carries `a.cm-underline`; raw syntax being edited does not unless mod/middle-clicked.
+  const clickable = element.closest('a.cm-underline') !== null || Keymap.isModEvent(event) || event.button === 1
+    || !cm.contentDOM.contains(cm.contentDOM.ownerDocument.activeElement);
+  if (!clickable) return null;
+  let linkText: string | null = null;
+  if (typeof cm.posAtDOM === 'function' && typeof cm.state?.doc?.lineAt === 'function') {
+    const pos = cm.posAtDOM(live);
+    const line = cm.state.doc.lineAt(pos);
+    linkText = linkTextAt(line.text, pos - line.from);
+  }
+  if (!linkText && live.classList.contains('cm-hmd-internal-link')) linkText = live.textContent?.trim() || null;
+  return linkText && !EXTERNAL_SCHEME.test(linkText) ? linkText : null;
+}
+
 /** Whether an editor made of the class has every member the note uses. */
 function whole(editor: MarkdownEditorInstance): boolean {
   return typeof editor.set === 'function' && typeof editor.destroy === 'function' && typeof editor.onUpdate === 'function'
@@ -106,6 +137,24 @@ export function embeddedMarkdownEditor(app: App, host: HTMLElement, options: Not
   };
   host.addEventListener('paste', noFiles, true);
   host.addEventListener('drop', noFiles, true);
+  // Intercept internal Live Preview link clicks before Obsidian's editor follows them in the active Atlas tab.
+  const holdLink = (event: MouseEvent): void => {
+    if (!internalLinkOf(editor.editor.cm, event.target, event)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.stopImmediatePropagation();
+  };
+  const followLink = (event: MouseEvent): void => {
+    const linkText = internalLinkOf(editor.editor.cm, event.target, event);
+    if (!linkText) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.stopImmediatePropagation();
+    void app.workspace.openLinkText(linkText, '', Keymap.isModEvent(event) || 'tab');
+  };
+  host.addEventListener('mousedown', holdLink, true);
+  host.addEventListener('click', followLink, true);
+  host.addEventListener('auxclick', followLink, true);
   const content = editor.editor.cm.contentDOM;
   const workspace = app.workspace as { activeEditor: unknown };
   // Obsidian's editor makes its owner the active editor itself as it takes the focus, and never hands it back: the one
@@ -144,6 +193,9 @@ export function embeddedMarkdownEditor(app: App, host: HTMLElement, options: Not
       content.removeEventListener('focusout', give);
       host.removeEventListener('paste', noFiles, true);
       host.removeEventListener('drop', noFiles, true);
+      host.removeEventListener('mousedown', holdLink, true);
+      host.removeEventListener('click', followLink, true);
+      host.removeEventListener('auxclick', followLink, true);
       give();
       before = null;
       try {
