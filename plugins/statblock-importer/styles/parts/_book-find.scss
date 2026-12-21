@@ -4,7 +4,8 @@
 @use '../kit/mixins' as *;
 
 $find-width: 320px;
-$find-least: 240px;
+/// The least the open search asks for: what a floating panel 1100 px wide leaves it in the bar beside the side panel.
+$find-least: 216px;
 /// A button inside the field: the smallest target, its corner concentric with the field's.
 $step: $target-min;
 $step-inset: 3px;
