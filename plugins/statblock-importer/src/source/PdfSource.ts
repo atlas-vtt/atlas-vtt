@@ -18,7 +18,8 @@ export interface PdfSource {
   renderPage(index: number, scale: number): RenderedImage;
   /**
    * A region of the page on white, `scale` pixels per point. With `draws`, a picture alone: only those of the page's
-   * images (their places in `imageDraws`), transparent around them; the region on white where none of them is drawn.
+   * images (their places in `imageDraws`), laid on a backdrop where they leave much of it transparent
+   * (`renderPictureShown`); the region on white where none of them is drawn.
    */
   renderRegion(index: number, rect: Rect, scale: number, draws?: readonly number[]): RenderedImage;
   /** Several regions of one page on white, sharing one page parse when the engine supports it. */
