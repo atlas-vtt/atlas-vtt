@@ -267,4 +267,32 @@ describe('a book\'s panel over the Atlas view', () => {
     expect(host.querySelectorAll('.asi-panel')).toHaveLength(1);
     expect(host.querySelector('[role="dialog"]')?.getAttribute('aria-label')).toBe('Book');
   });
+
+  it('invokes stashCard onDismiss when async host acquisition fails or closes, unless already cancelled', async () => {
+    const { app } = workspaceOf();
+    const { stand } = await atlasView();
+    const { layers, answer } = layersWaiting(app, stand, () => stand.closeView());
+    const dismissed = vi.fn();
+    layers.stashCard({ label: 'Bestiary', cover: null, onShow: () => undefined, onClose: () => undefined, onDismiss: dismissed });
+    await answer();
+    expect(dismissed).toHaveBeenCalledTimes(1);
+
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const rejectHosts: ((error: Error) => void)[] = [];
+      const views = viewsOf({ views: { overlayHost: () => new Promise((_, reject) => { rejectHosts.push(reject); }) } });
+      const rejecting = unloadAfterTest(new PanelLayers(app, () => atlasWith({ views })));
+      const dismissedOnReject = vi.fn();
+      const dismissedAfterCancel = vi.fn();
+      rejecting.stashCard({ label: 'A', cover: null, onShow: () => undefined, onClose: () => undefined, onDismiss: dismissedOnReject });
+      const cancel = rejecting.stashCard({ label: 'B', cover: null, onShow: () => undefined, onClose: () => undefined, onDismiss: dismissedAfterCancel });
+      cancel();
+      for (const rejectHost of rejectHosts) rejectHost(new Error('host unavailable'));
+      await settle();
+      expect(dismissedOnReject).toHaveBeenCalledTimes(1);
+      expect(dismissedAfterCancel).not.toHaveBeenCalled();
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
 });

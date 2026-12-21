@@ -56,6 +56,8 @@ export type DraftAction =
   | ({ readonly type: 'recordSaved' } & SavedRecord)
   /** A save is about to ask Atlas for `token` (or `tokens`) in `collectionId`, whose token ids were `known` before (`pendingTokens`). */
   | { readonly type: 'tokenPending'; readonly collectionId: string; readonly known: readonly string[]; readonly token?: PendingToken; readonly tokens?: readonly PendingToken[] }
+  /** A save stopped or ended cleanly without crashing: clear leftover upfront pending entries. */
+  | { readonly type: 'clearPending' }
   /** A save wrote everything it was asked for: the book is saved as `from`, the draft the save was made from. */
   | { readonly type: 'savedAll'; readonly from: BookDraft }
   /** An Import was taken back: the draft records again what it recorded before it, and counts as saved as it did then. */
@@ -70,7 +72,7 @@ export type DraftAction =
   | { readonly type: 'link'; readonly matches: Matches; readonly unnamed: string };
 
 /** Actions that are no edit made in the book (what saves record, what the vault says): what the last undo did is still said after them. */
-export const QUIET_ACTIONS: ReadonlySet<DraftAction['type']> = new Set(['recordSaved', 'tokenPending', 'savedAll', 'recordUndone', 'seen', 'adopt', 'moved']);
+export const QUIET_ACTIONS: ReadonlySet<DraftAction['type']> = new Set(['recordSaved', 'tokenPending', 'clearPending', 'savedAll', 'recordUndone', 'seen', 'adopt', 'moved']);
 
 function withStatblock(draft: BookDraft, id: string, change: (statblock: DraftStatblock) => DraftStatblock): BookDraft {
   let changed = false;
@@ -184,6 +186,8 @@ export function draftReducer(draft: BookDraft, action: DraftAction): BookDraft {
       return action.tokens
         ? withPendingBatch(draft, action.collectionId, action.known, action.tokens)
         : action.token ? withPending(draft, action.collectionId, action.known, action.token) : draft;
+    case 'clearPending':
+      return withoutPending(draft, true);
     case 'recordUndone':
       return { ...draft, saved: action.saved, library: action.library, savedContent: action.savedContent };
     case 'savedAll': {

@@ -121,6 +121,7 @@ class WorkerPdfDocument implements PdfDocument {
   private page0: { scale: number; pending: Promise<PageBitmap> | null } | null = null;
   /** Pages whose text layer was requested in the current commit, distinguishing visible renders from preloads. */
   private readonly visiblePages = new Set<number>();
+  private readonly pendingPreloads = new Map<string, { promoted: boolean }>();
   private clearingVisible = false;
   /** Extra workers opened for a multi-page token import; `picture(..., side)` stripes pages across them. */
   private pictureWorkers: readonly PdfWorkerClient[] | null = null;
@@ -143,8 +144,13 @@ class WorkerPdfDocument implements PdfDocument {
   pageImage(page: number, rect: Rect | null, scale: number, signal: AbortSignal): Promise<PageBitmap> {
     const lane: Lane = rect !== null || this.visiblePages.size === 0 || this.visiblePages.has(page) ? 'render' : 'preload';
     this.bitmaps ??= new BitmapCache(async (at, region, step, stop) => {
-      const targetLane: Lane = region !== null || this.visiblePages.size === 0 || this.visiblePages.has(at) ? 'render' : 'preload';
-      return this.ask((client) => client.call({ method: 'render', page: at, rect: region, scale: step }, { lane: targetLane, signal: stop }));
+      const initial: Lane = region !== null || this.visiblePages.size === 0 || this.visiblePages.has(at) ? 'render' : 'preload';
+      const key = region === null && initial === 'preload' ? `${at}:${step}` : null;
+      const entry = key ? { promoted: false } : null;
+      if (key && entry) this.pendingPreloads.set(key, entry);
+      try {
+        return await this.ask((client) => client.call({ method: 'render', page: at, rect: region, scale: step }, { lane: entry?.promoted || initial === 'render' || this.visiblePages.has(at) ? 'render' : 'preload', signal: stop }));
+      } finally { if (key && this.pendingPreloads.get(key) === entry) this.pendingPreloads.delete(key); }
     });
     const promote = lane === 'render' && rect === null ? (step: number): void => this.promotePage(page, step) : undefined;
     const promise = this.bitmaps.get(page, rect, scale, signal, promote);
@@ -281,6 +287,8 @@ class WorkerPdfDocument implements PdfDocument {
   private readonly drawBackground = (page: number, rect: Rect | null, scale: number): Promise<PageBitmap> => this.draw(page, rect, scale, 'analysis');
 
   private promotePage(page: number, step: number): void {
+    const pending = this.pendingPreloads.get(`${page}:${step}`);
+    if (pending) pending.promoted = true;
     const client = this.held.current() as { promote?: PdfWorkerClient['promote'] } | null;
     client?.promote?.((req) => req.method === 'render' && req.page === page && req.rect === null && req.scale === step, 'render');
   }

@@ -143,18 +143,31 @@ export class BitmapCache {
     }
     const shared = job;
     shared.waiting++;
-    const onAbort = (): void => {
-      shared.waiting--;
-      if (shared.waiting > 0) return;
-      // A stopped render settles only after this turn; one who asks for the region in it, as a page that moved to
-      // another slot does, gets a render of its own instead of sharing this one's cancellation.
-      if (this.pending.get(key) === shared) this.pending.delete(key);
-      shared.controller.abort();
-    };
-    signal.addEventListener('abort', onAbort, { once: true });
-    const detach = (): void => signal.removeEventListener('abort', onAbort);
-    shared.promise.then(detach, detach);
-    return shared.promise;
+    return new Promise<PageBitmap>((resolve, reject) => {
+      let settled = false;
+      const finish = (cb: () => void): void => {
+        if (settled) return;
+        settled = true;
+        signal.removeEventListener('abort', onAbort);
+        cb();
+      };
+      const onAbort = (): void => {
+        if (settled) return;
+        shared.waiting--;
+        if (shared.waiting === 0) {
+          // A stopped render settles only after this turn; one who asks for the region in it, as a page that moved to
+          // another slot does, gets a render of its own instead of sharing this one's cancellation.
+          if (this.pending.get(key) === shared) this.pending.delete(key);
+          shared.controller.abort();
+        }
+        finish(() => reject(new WorkerTaskError('aborted', 'Cancelled.')));
+      };
+      signal.addEventListener('abort', onAbort, { once: true });
+      shared.promise.then(
+        (bitmap) => finish(() => resolve(bitmap)),
+        (error: unknown) => finish(() => reject(error instanceof Error ? error : new Error(String(error)))),
+      );
+    });
   }
 
   /** The region's render where the cache holds it, without asking the worker; a render looked up to be shown is the last to go. */

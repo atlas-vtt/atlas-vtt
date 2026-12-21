@@ -8,7 +8,7 @@ const NO_RECTS: readonly Rect[] = [];
 
 /** Cached non-background illustration boxes per `(document, revision:page)`. */
 const cache = new WeakMap<object, Map<string, readonly Rect[]>>();
-const inFlight = new WeakMap<object, Set<string>>();
+const inFlight = new WeakMap<object, Map<string, Promise<void>>>();
 
 function cachedFor(document: object, key: string): readonly Rect[] | undefined {
   return cache.get(document)?.get(key);
@@ -45,19 +45,25 @@ export function cachedPageArtRects(
 export function warmPageArtRects(
   document: Pick<PdfDocument, 'imageDraws' | 'pageSize' | 'renderRevision'>,
   pages: readonly number[],
+  onDone?: () => void,
 ): void {
   if (!document.imageDraws || pages.length === 0) return;
   const revision = document.renderRevision?.() ?? 0;
   let pending = inFlight.get(document);
   if (!pending) {
-    pending = new Set();
+    pending = new Map();
     inFlight.set(document, pending);
   }
+  const waits: Promise<void>[] = [];
   for (const page of pages) {
     const key = `${revision}:${page}`;
-    if (cachedFor(document, key) !== undefined || pending.has(key)) continue;
-    pending.add(key);
-    void document.imageDraws(page).then(
+    if (cachedFor(document, key) !== undefined) continue;
+    const existing = pending.get(key);
+    if (existing) {
+      if (onDone) waits.push(existing);
+      continue;
+    }
+    const task = document.imageDraws(page).then(
       (draws) => artRegions(draws, document.pageSize(page)),
       () => NO_RECTS,
     ).then((rects) => {
@@ -66,7 +72,10 @@ export function warmPageArtRects(
     }, () => {
       pending?.delete(key);
     });
+    pending.set(key, task);
+    if (onDone) waits.push(task);
   }
+  if (onDone && waits.length > 0) void Promise.all(waits).then(() => onDone());
 }
 
 /**

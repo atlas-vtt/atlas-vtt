@@ -5,7 +5,7 @@ import { parseBookSubpath } from '../read/readerLinks';
 import type { PageTone } from '../read/readerTypes';
 import { drawBitmap, isBitmapDrawable } from '../ui/common/BitmapCanvas';
 import { drawTonedBitmap } from '../ui/common/drawTonedBitmap';
-import { cachedPageArtRects, warmPageArtRects } from '../ui/read/usePageArtRects';
+import { cachedPageArtRects, hasCachedPageArtRects, warmPageArtRects } from '../ui/read/usePageArtRects';
 import { renderScale } from '../ui/read/useScanRender';
 import type { PageBitmap } from '../worker/protocol';
 import type { BookRests } from './bookRests';
@@ -35,7 +35,6 @@ function paintPage(canvas: HTMLCanvasElement, session: BookSession, page: number
   if (tone === 'paper') return drawBitmap(canvas, bitmap);
   const pageSize = session.document.pageSize(page);
   const artRects = tone === 'dark' ? cachedPageArtRects(session.document, page) : [];
-  if (tone === 'dark' && artRects.length === 0) warmPageArtRects(session.document, [page]);
   return drawTonedBitmap(canvas, bitmap, tone, pageSize, artRects) || drawBitmap(canvas, bitmap);
 }
 
@@ -92,16 +91,21 @@ export class BookPages {
     };
     this.shown.set(host, remove);
 
+    const fail = (): void => {
+      release();
+      shown.failed();
+    };
+
     const attach = (session: BookSession): void => {
       if (removed) return;
       const { document: doc } = session;
       if (place.page < 0 || place.page >= doc.info.pageCount) {
-        shown.failed();
+        fail();
         return;
       }
       const size = doc.pageSize(place.page);
       if (size.width <= 0 || size.height <= 0) {
-        shown.failed();
+        fail();
         return;
       }
 
@@ -116,6 +120,41 @@ export class BookPages {
       let paintedScale = 0;
       let paintedTone: PageTone = toneOf(session);
       let paintedRevision = doc.renderRevision?.() ?? 0;
+      let paintedArt = false;
+      let paintedBitmap: PageBitmap | null = null;
+
+      const warmDarkArt = (revision: number): void => {
+        if (!doc.imageDraws || hasCachedPageArtRects(doc, place.page)) return;
+        warmPageArtRects(doc, [place.page], () => {
+          if (removed || toneOf(session) !== 'dark' || (doc.renderRevision?.() ?? 0) !== revision) return;
+          if (cachedPageArtRects(doc, place.page).length === 0) {
+            paintedArt = true;
+            return;
+          }
+          const reusable = (paintedBitmap && isBitmapDrawable(paintedBitmap) ? paintedBitmap : null)
+            ?? doc.cachedPageImage(place.page, null, paintedScale);
+          if (reusable && paintPage(canvas, session, place.page, reusable, 'dark')) {
+            paintedBitmap = reusable;
+            paintedArt = true;
+          } else {
+            paintedArt = false;
+            renderForWidth(hostWidth(host), true);
+          }
+        });
+      };
+
+      const finishPaint = (bitmap: PageBitmap, scale: number, tone: PageTone, revision: number): boolean => {
+        if (!paintPage(canvas, session, place.page, bitmap, tone)) return false;
+        painted = true;
+        paintedScale = scale;
+        paintedTone = tone;
+        paintedRevision = revision;
+        paintedBitmap = bitmap;
+        paintedArt = tone !== 'dark' || !doc.imageDraws || hasCachedPageArtRects(doc, place.page);
+        if (tone === 'dark' && !paintedArt) warmDarkArt(revision);
+        shown.drawn();
+        return true;
+      };
 
       const requestRender = (scale: number, tone: PageTone, revision: number): void => {
         cancelWork();
@@ -125,15 +164,7 @@ export class BookPages {
           (bitmap) => {
             if (removed || controller.signal.aborted) return;
             inflight = null;
-            if (paintPage(canvas, session, place.page, bitmap, tone)) {
-              painted = true;
-              paintedScale = scale;
-              paintedTone = tone;
-              paintedRevision = revision;
-              shown.drawn();
-            } else if (!painted) {
-              shown.failed();
-            }
+            if (!finishPaint(bitmap, scale, tone, revision) && !painted) shown.failed();
           },
           () => {
             if (removed || controller.signal.aborted) return;
@@ -152,7 +183,7 @@ export class BookPages {
 
         const tone = toneOf(session);
         const revision = doc.renderRevision?.() ?? 0;
-        if (painted && scale === paintedScale && tone === paintedTone && revision === paintedRevision) {
+        if (painted && paintedArt && scale === paintedScale && tone === paintedTone && revision === paintedRevision) {
           cancelWork();
           return;
         }
@@ -160,14 +191,7 @@ export class BookPages {
         const cached = doc.cachedPageImage(place.page, null, scale);
         if (cached && isBitmapDrawable(cached)) {
           cancelWork();
-          if (paintPage(canvas, session, place.page, cached, tone)) {
-            painted = true;
-            paintedScale = scale;
-            paintedTone = tone;
-            paintedRevision = revision;
-            shown.drawn();
-            return;
-          }
+          if (finishPaint(cached, scale, tone, revision)) return;
         }
 
         if (immediate || !painted) {
@@ -206,11 +230,11 @@ export class BookPages {
       void this.importer.openBook(sha256).then(
         (session) => {
           if (removed) return;
-          if (!session) shown.failed();
+          if (!session) fail();
           else attach(session);
         },
         () => {
-          if (!removed) shown.failed();
+          if (!removed) fail();
         },
       );
     }

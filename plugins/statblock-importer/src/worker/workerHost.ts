@@ -147,6 +147,7 @@ export class WorkerHost {
     const usableKnown = known && known.byteLength === byteSource.byteLength && (!sampleText || known.pageCount === 0 || known.textCoverage.sampled.length > 0) ? known : null;
     try {
       const runtimeLoading = this.deps.loadRuntime();
+      void runtimeLoading.catch(() => undefined);
       byteSource.prepare();
       try {
         const sha256 = usableKnown ? usableKnown.sha256 : await byteSource.sha256(this.deps.sha256, (bytes) => read(bytes, byteSource.byteLength));

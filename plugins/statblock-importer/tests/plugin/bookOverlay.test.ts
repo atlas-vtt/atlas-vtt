@@ -65,13 +65,22 @@ describe('a book opened over Atlas\'s view', () => {
     job.dispose();
   });
 
-  it('shows nothing where Atlas has no views (the importer says why)', async () => {
+  it('shows nothing where Atlas has no views (the importer says why) and keeps persisted stash entries intact', async () => {
     const { job } = makeJob([fiveE(1, 'Aboleth')], 8);
     const app = new App();
     const importer = { library: { getSnapshot: () => ({ loaded: true, books: [] }) } } as unknown as OverlayImporter;
     const overlay = unloadAfterTest(new BookOverlay(app, importer, new PanelLayers(app, () => atlasWith({}))));
+    const stash = { stashed: vi.fn(), shown: vi.fn(), closed: vi.fn(), forgot: vi.fn() };
+    overlay.useStash(stash);
     await overlay.show(job.sha256);
     expect([panels(), overlay.booksOpen]).toEqual([[], []]);
+    expect(stash.shown).not.toHaveBeenCalled();
+
+    const focus = vi.fn();
+    overlay.useWindows({ available: () => true, has: (key) => key === job.sha256, open: vi.fn(), focus, close: vi.fn(), release: vi.fn() });
+    await overlay.show(job.sha256);
+    expect(stash.shown).toHaveBeenCalledWith(job.sha256);
+    expect(focus).toHaveBeenCalledWith(job.sha256);
     job.dispose();
   });
 

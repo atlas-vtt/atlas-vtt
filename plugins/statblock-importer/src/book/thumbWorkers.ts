@@ -88,12 +88,13 @@ export class ThumbWorkerPool {
     this.active++;
     if (slot) {
       slot.busy++;
+      const gen = this.generation;
       try {
         return await slot.client.call({ method: 'render', page, rect: null, scale }, { lane: 'preload', signal });
       } catch (error: unknown) {
-        if (error instanceof WorkerTaskError && (error.kind === 'file-gone' || error.kind === 'disposed')) {
+        if (error instanceof WorkerTaskError && (error.kind === 'file-gone' || error.kind === 'disposed' || error.kind === 'no-document')) {
           this.dropHelper(slot);
-          if (!signal.aborted && !this.closed) return await this.renderOnPrimary(page, scale, signal);
+          if (this.generation === gen && !signal.aborted && !this.closed) return await this.renderOnPrimary(page, scale, signal);
         }
         throw error;
       } finally {
@@ -193,6 +194,7 @@ export class ThumbWorkerPool {
       if (this.active === 0 && this.waiters.length === 0) this.scheduleIdleRelease();
     }, () => undefined).finally(() => {
       this.opening = null;
+      if (this.generation !== gen && this.retainCount > 0 && !this.closed) this.ensureHelpers();
       this.wakeAllWaiters();
     });
   }

@@ -241,7 +241,7 @@ export class BookSync {
 
   /** What the sync knows of the books' collections, with the agreements Atlas's last list shows. */
   private agreed(link: AtlasLink): ReadonlyMap<string, BookCollection> {
-    if (!this.known || !link.listed || link.stale) return this.known ?? new Map<string, BookCollection>();
+    if (!this.known || !link.listed || link.stale || link.needList) return this.known ?? new Map<string, BookCollection>();
     const next = agreements(this.deps.library.getSnapshot(), link.listed, this.known);
     if (next !== this.known) this.known = new Map(next);
     return this.known;
