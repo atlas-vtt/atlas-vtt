@@ -79,7 +79,7 @@ export async function shelfStage(library: readonly StageBook[], { hold = false }
   const disk = new Map<string, StoredSearchIndex>();
   const byHash = new Map(library.map((book, at) => [shaOf(at), book]));
   for (const [sha256, book] of byHash) if (book.indexed) disk.set(sha256, await storedIndexOf(book.pages));
-  let books: ShelfBook[] = library.map((book, at) => ({ sha256: shaOf(at), title: book.title, pageCount: book.pages.length }));
+  let books: ShelfBook[] = library.map((book, at) => ({ sha256: shaOf(at), title: book.title, pageCount: book.pages.length, ...(book.gone && { missing: true }) }));
   const listeners = new Set<() => void>();
   const opened: string[] = [];
   const open = new Set<string>();

@@ -49,7 +49,7 @@ export function shelfOf({ app, library, names, files, sessions, workers, missing
   const books = (): ShelfBook[] => library.getSnapshot().books.flatMap((book) => {
     const pageCount = files.entry(book.sha256)?.pdf.pageCount ?? sessions.forBook(book.sha256)?.document.info.pageCount ?? 0;
     const name = names.name(book.sha256) ?? book.title;
-    return pageCount > 0 ? [{ sha256: book.sha256, title: isFileName(name) ? bookTitle(name, pdfTitle(book.sha256)) : name, pageCount }] : [];
+    return pageCount > 0 ? [{ sha256: book.sha256, title: isFileName(name) ? bookTitle(name, pdfTitle(book.sha256)) : name, pageCount, ...(book.pdf.kind === 'missing' && { missing: true }) }] : [];
   });
   const openPdf = async (sha256: string): Promise<ShelfPdf | null> => {
     const place = library.getSnapshot().books.find((book) => book.sha256 === sha256)?.pdf;

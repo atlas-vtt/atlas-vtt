@@ -9,6 +9,8 @@ export interface ShelfBook {
   readonly sha256: string;
   readonly title: string;
   readonly pageCount: number;
+  /** True when the book's PDF file is no longer in the vault (its cached index may still answer search). */
+  readonly missing?: boolean;
 }
 
 /** A book's PDF opened to read its text for the search and for nothing else; closed once that is read. */

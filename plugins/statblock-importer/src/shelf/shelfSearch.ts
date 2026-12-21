@@ -37,6 +37,8 @@ export interface ShelfBookResult {
   readonly alike: readonly string[];
   /** The highlights whose note or name holds the search (`withNoteHits`), which lead the book's results. */
   readonly notes: readonly NoteHit[];
+  /** True when the book's PDF file is missing from the vault. */
+  readonly missing?: boolean;
 }
 
 const NO_NOTES: readonly NoteHit[] = [];
@@ -126,6 +128,7 @@ export async function searchShelfBook({ book, index }: ShelfHeld, parsed: Parsed
     shown: paged.shown,
     alike: query.alike ? [...new Set(query.alike.flat())] : [],
     notes: NO_NOTES,
+    ...(book.missing && { missing: true }),
   };
 }
 

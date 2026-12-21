@@ -180,6 +180,7 @@ export function LibraryFind({ shelf, query, within, cover, numbers, onOpen }: Li
                 top={rowTop(row, starts[index] ?? 0)}
                 current={index === current}
                 cover={row.kind === 'book' ? cover(sha256) : null}
+                missing={row.kind === 'book' && (row.book.missing === true || heldBy.get(sha256)?.book.missing === true)}
                 numbers={row.kind === 'section' || row.kind === 'page' || row.kind === 'note' ? numbersOf(sha256) : undefined}
                 words={row.kind === 'page' ? wordsOf(sha256) : NO_WORDS}
                 total={totalOf(row)}

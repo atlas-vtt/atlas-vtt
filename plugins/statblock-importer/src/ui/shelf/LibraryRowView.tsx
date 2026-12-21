@@ -25,6 +25,7 @@ function Aside({ said }: { said: readonly (string | false)[] }): React.JSX.Eleme
 interface ContentProps {
   readonly row: LibraryRow;
   readonly cover: string | null;
+  readonly missing?: boolean;
   readonly numbers: PageNumbers | undefined;
   readonly words: ReadonlySet<string>;
   readonly lead: number;
@@ -32,14 +33,18 @@ interface ContentProps {
 }
 
 /** What a row shows: a book with its cover and how much it holds, a section or a page of it with its page first, or the button that shows more. */
-function RowContent({ row, cover, numbers, words, lead, total }: ContentProps): React.JSX.Element {
+function RowContent({ row, cover, missing, numbers, words, lead, total }: ContentProps): React.JSX.Element {
   if (row.kind === 'book') {
+    const isMissing = missing === true || row.book.missing === true;
     return (
       <>
         <Cover src={cover} />
         <span className="asi-library-find__book">
           <span className="asi-library-find__title">{row.book.title}</span>
-          <span className="asi-library-find__matches">{t('library.find.matches', { count: row.book.count })}</span>
+          <span className="asi-library-find__matches">
+            {t('library.find.matches', { count: row.book.count })}
+            {isMissing && <span className="asi-library-find__missing">{t('library.pdfMissing')}</span>}
+          </span>
         </span>
       </>
     );
@@ -88,7 +93,8 @@ export interface LibraryRowProps extends ContentProps {
   readonly onPoint: (index: number) => void;
 }
 
-export const LibraryRowView = React.memo(function LibraryRowView({ row, id, index, top, current, cover, numbers, words, total, lead, onPick, onPoint }: LibraryRowProps): React.JSX.Element {
+export const LibraryRowView = React.memo(function LibraryRowView({ row, id, index, top, current, cover, missing, numbers, words, total, lead, onPick, onPoint }: LibraryRowProps): React.JSX.Element {
+  const isMissing = row.kind === 'book' && (missing === true || row.book.missing === true);
   return (
     <div
       id={id}
@@ -96,12 +102,13 @@ export const LibraryRowView = React.memo(function LibraryRowView({ row, id, inde
       aria-selected={current}
       className="asi-library-find__row"
       data-kind={row.kind === 'page' && row.contents ? 'contents' : row.kind}
+      data-missing={isMissing || undefined}
       data-index={index}
       style={{ transform: `translateY(${top}px)` }}
       onPointerMove={() => onPoint(index)}
       onClick={() => onPick(index)}
     >
-      <RowContent row={row} cover={cover} numbers={numbers} words={words} lead={lead} total={total} />
+      <RowContent row={row} cover={cover} missing={isMissing} numbers={numbers} words={words} lead={lead} total={total} />
     </div>
   );
 });

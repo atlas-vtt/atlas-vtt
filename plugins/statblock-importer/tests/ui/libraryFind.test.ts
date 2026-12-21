@@ -186,6 +186,18 @@ describe('the search of the books\' text on Atlas\'s Books tab', () => {
     expect(notes(none.host)).toEqual([t('book.find.noBooks')]);
   });
 
+  it('marks a book whose cached index answers the search even though its PDF is missing from the vault', async () => {
+    const missing = LIBRARY.map((book, at) => (at === 1 ? { ...book, gone: true } : book));
+    const { host, settled } = await searching('lantern', 'Monsters', missing);
+    await settled();
+    const bookRows = [...host.querySelectorAll<HTMLElement>('.asi-library-find__row[data-kind="book"]')];
+    expect(bookRows.map((row) => [row.querySelector('.asi-library-find__title')?.textContent, row.hasAttribute('data-missing'), row.querySelector('.asi-library-find__missing')?.textContent ?? null])).toEqual([
+      ['Amber Roads', false, null],
+      ['Barrow Law', true, t('library.pdfMissing')],
+      ['Ember Codex', false, null],
+    ]);
+  });
+
   it('is taken away by its remover, and leaves Atlas\'s box as it was', async () => {
     const { host, settled } = await searching('lantern');
     await settled();

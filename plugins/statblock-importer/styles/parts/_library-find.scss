@@ -192,6 +192,20 @@ $mark-light: color-mix(in srgb, #{reader.$found} 80%, transparent);
       font-variant-numeric: tabular-nums;
     }
 
+    .asi-library-find__missing {
+      color: var(--text-warning);
+
+      &::before {
+        content: '·';
+        margin-inline: $spacing-xs;
+        color: var(--text-faint);
+      }
+    }
+
+    .asi-library-find__row[data-missing] .asi-library-find__cover {
+      opacity: 0.55;
+    }
+
     // The page, first, in a column of its own: quiet, its figures of one width, so the pages read down as a list.
     .asi-library-find__page {
       flex: none;
