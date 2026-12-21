@@ -151,7 +151,7 @@ export function LibraryFind({ shelf, query, within, cover, numbers, onOpen }: Li
       >
         <ChevronDown className="asi-library-find__chevron" data-collapsed={collapsed || undefined} aria-hidden="true" />
         <h3>{t('library.find.inText')}</h3>
-        {total > 0 && <span className="asi-library-find__count">{total}</span>}
+        {total > 0 && <span className="asi-library-find__count">{t('book.find.tally', { count: total })}</span>}
       </div>
       {!collapsed && rows.length > 0 && (
         <div
