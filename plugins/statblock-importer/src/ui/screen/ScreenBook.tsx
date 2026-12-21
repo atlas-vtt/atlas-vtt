@@ -3,7 +3,7 @@ import { t } from '../../i18n';
 import type { Importer } from '../../plugin/Importer';
 import { PanelModalProvider } from '../common/panelModal';
 import { BookOpening } from '../panel/BookPage';
-import { PanelProvider, type BookName, type Panel } from '../panel/PanelContext';
+import { collectionOf, PanelProvider, type BookName, type Panel } from '../panel/PanelContext';
 import type { ScanKeys } from '../read/scanKeys';
 import { ScreenReader } from './ScreenReader';
 
@@ -50,8 +50,8 @@ export function ScreenBook({ sha256, importer, keys, width, zoom, onZoom }: Scre
   const panel = useMemo((): Panel | null => {
     if (!job) return null;
     const name: BookName = { subscribe: unsubscribed, getSnapshot: () => title ?? job.fileName };
-    return { session: job, app: importer.app, settings: importer.settings, keys, name, showLibrary: none, pickPdf: none, showFull: none, setShape: none, hold: () => none, widen: () => false, canWiden: () => false };
-  }, [job, importer, keys, title]);
+    return { session: job, app: importer.app, settings: importer.settings, keys, name, collectionId: collectionOf(importer.library, sha256), showLibrary: none, pickPdf: none, showFull: none, setShape: none, hold: () => none, widen: () => false, canWiden: () => false };
+  }, [job, importer, keys, title, sha256]);
 
   if (!panel && (title === null || unopened)) return <p className="asi-screen-book__missing">{t('reader.screen.missing')}</p>;
   if (!panel) return <BookOpening />;

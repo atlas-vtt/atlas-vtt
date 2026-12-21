@@ -6,7 +6,7 @@ import { Button, Skeleton, SkeletonGroup, useLoadingReveal } from '../common/pri
 import type { PlaceInbox } from '../../read/placeInbox';
 import type { ScanKeys } from '../read/scanKeys';
 import { BookShell } from './BookShell';
-import { PanelProvider, type BookName, type Panel } from './PanelContext';
+import { collectionOf, PanelProvider, type BookName, type Panel } from './PanelContext';
 import type { PanelImporter } from './panelImporter';
 import type { KeptView } from './keptView';
 import { usePanelView, type ShownView } from './usePanelView';
@@ -80,7 +80,7 @@ export function BookPage({ sha256, keys, inbox, name, importer, kept, view }: { 
   }, [importer, job, sha256, place]);
 
   const shown = usePanelView(job, view);
-  const panel = useMemo((): Panel | null => (job ? { session: job, app: importer.app, settings: importer.settings, keys, name, showLibrary: importer.showLibrary, pickPdf: importer.pickPdf, showFull: importer.showFull, setShape: importer.setShape, hold: importer.hold, widen: importer.widen, canWiden: importer.canWiden, ...(kept && { kept }), ...(shown && { view: shown }) } : null), [job, importer, keys, name, kept, shown]);
+  const panel = useMemo((): Panel | null => (job ? { session: job, app: importer.app, settings: importer.settings, keys, name, collectionId: collectionOf(importer.library, sha256), showLibrary: importer.showLibrary, pickPdf: importer.pickPdf, showFull: importer.showFull, setShape: importer.setShape, hold: importer.hold, widen: importer.widen, canWiden: importer.canWiden, ...(kept && { kept }), ...(shown && { view: shown }) } : null), [job, importer, keys, name, kept, shown, sha256]);
   // A book open while its PDF leaves the vault shows that it is missing, as it does once opened anew.
   if (place === 'missing' || (!panel && missingAt === place)) return <MissingBook sha256={sha256} title={title} was={was} importer={importer} />;
   if (!panel) return <BookOpening />;

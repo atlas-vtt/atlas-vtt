@@ -3,6 +3,7 @@ import React, { createContext, useContext, useMemo, useSyncExternalStore } from 
 import type { App } from 'obsidian';
 import type { Atlas } from '../../atlas/atlas';
 import type { BookSession } from '../../book/BookSession';
+import type { BookLibrary } from '../../library/BookLibrary';
 import type { PanelShape } from '../../panels/panelShape';
 import type { ImporterSettings } from '../../plugin/importerSettings';
 import type { ScanKeys } from '../read/scanKeys';
@@ -25,6 +26,8 @@ export interface Panel {
   readonly settings: ImporterSettings;
   readonly keys: ScanKeys;
   readonly name: BookName;
+  /** The Atlas collection the book is in now, as the library holds it; `null` for none known. */
+  readonly collectionId: () => string | null;
   /** Closes the book and shows the books on Atlas's Books tab. */
   readonly showLibrary: () => void;
   /** Opens the PDF picker. */
@@ -71,6 +74,11 @@ export function usePanel(): Panel {
   const panel = useContext(PanelContext);
   if (!panel) throw new Error('This part of the book needs its panel.');
   return panel;
+}
+
+/** Reads, at each call, the Atlas collection the book `sha256` is in, as `library` holds it (`Panel.collectionId`). */
+export function collectionOf(library: Pick<BookLibrary, 'getSnapshot'>, sha256: string): () => string | null {
+  return () => library.getSnapshot().books.find((book) => book.sha256 === sha256)?.collectionId ?? null;
 }
 
 /** The book's name, as its panel shows it. */
