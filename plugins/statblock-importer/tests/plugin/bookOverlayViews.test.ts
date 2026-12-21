@@ -18,17 +18,21 @@ import { button, overlayFor, panels, readerPages, settle } from './overlaySuppor
 // The book's screens stand in for the shell: the page a place turned each view to, and which view it is.
 vi.mock('../../src/ui/panel/BookShell', async () => ({
   BookShell: (await vi.importActual<typeof import('../support/bookShellStandIn')>('../support/bookShellStandIn')).withHeader(({ inbox }: { inbox: PlaceInbox }): React.JSX.Element => {
-    const { view } = usePanel();
+    const { view, kept } = usePanel();
     const [page, setPage] = React.useState<number | null>(null);
+    const [start] = React.useState(kept?.page ?? null);
     React.useEffect(() => {
       const take = (): void => {
         const place = inbox.take();
-        if (place) setPage(place.page);
+        if (!place) return;
+        setPage(place.page);
+        // As the shell writes the page its view shows.
+        if (kept) kept.page = place.page;
       };
       take();
       return inbox.subscribe(take);
-    }, [inbox]);
-    return React.createElement('p', { className: 'where', 'data-page': page ?? undefined, 'data-view': view?.number, 'data-keeps': view?.choices.keepsBook }, 'read');
+    }, [inbox, kept]);
+    return React.createElement('p', { className: 'where', 'data-page': page ?? undefined, 'data-start': start ?? undefined, 'data-view': view?.number, 'data-keeps': view?.choices.keepsBook }, 'read');
   }),
 }));
 
@@ -40,6 +44,7 @@ afterEach(() => document.body.replaceChildren());
 const names = (): (string | null)[] => panels().map((panel) => panel.frame.getAttribute('aria-label'));
 const keeping = (): (string | null)[] => [...document.querySelectorAll('.asi-panel .where')].map((each) => each.getAttribute('data-keeps'));
 const PLACE = { page: 5, top: null, rect: null, color: null };
+const starts = (): (string | null)[] => [...document.querySelectorAll<HTMLElement>('.asi-panel .where')].map((each) => each.dataset.start ?? null);
 
 describe('a book in several views', () => {
   it('opens a further view at a place, named with its number, the book\'s own view keeping the book, three at most', async () => {
@@ -55,6 +60,24 @@ describe('a book in several views', () => {
     const fourth = overlay.openView(job.sha256, PLACE);
     await settle();
     expect([opened, two, third, fourth, panels().length, overlay.booksOpen]).toEqual([true, [['Deep Dwellers', 'Deep Dwellers · 2'], [null, '5'], ['true', 'false']], true, false, 3, [job.sha256]]);
+    job.dispose();
+  });
+
+  it('may open another view only while one shows the book and it has fewer than three, which starts at the page of the view used last', async () => {
+    const { job } = makeJob([fiveE(1, 'Aboleth')], 8);
+    const { overlay } = overlayFor([job]);
+    const none = overlay.canOpenView(job.sha256);
+    await overlay.show(job.sha256, { ...PLACE, page: 3 });
+    await settle();
+    const one = overlay.canOpenView(job.sha256);
+    overlay.openView(job.sha256, PLACE);
+    await settle();
+    const two = overlay.canOpenView(job.sha256);
+    const [first] = panels();
+    act(() => { first!.frame.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); });
+    const third = overlay.openView(job.sha256, null);
+    await settle();
+    expect([none, one, two, third, overlay.canOpenView(job.sha256), starts()]).toEqual([false, true, true, true, false, [null, '5', '3']]);
     job.dispose();
   });
 

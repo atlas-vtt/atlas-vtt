@@ -30,6 +30,11 @@ export class KeptViews {
     this.starting.delete(key);
   }
 
+  /** The page the view shows now, as its shell writes it; `null` before it shows one. */
+  pageOf(key: string): number | null {
+    return this.kept.get(key)?.page ?? null;
+  }
+
   /** What the view's next mount starts from. */
   next(key: string): KeptView {
     const kept = this.kept.get(key) ?? freshView();

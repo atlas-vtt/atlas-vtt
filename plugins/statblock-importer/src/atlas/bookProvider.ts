@@ -5,6 +5,7 @@ import type { Importer } from '../plugin/Importer';
 import { bookLine } from '../ui/library/bookLine';
 import { extractsIn } from '../plugin/extracts';
 import type { BookScreens } from '../plugin/BookScreens';
+import type { BookOverlay } from '../plugin/BookOverlay';
 import { screenBoxOf, type AtlasBookMenuItem, type AtlasBookProvider, type AtlasBookStatus, type AtlasPendingBook } from './atlasBooks';
 
 /** The importer's id, which Atlas records its books under. */
@@ -13,6 +14,7 @@ export const PROVIDER_ID = 'atlas-statblock-importer';
 /** What the provider reaches of the importer. */
 export type ProviderImporter = Pick<Importer, 'library' | 'sessions' | 'showBook' | 'openAt' | 'addToAtlas' | 'addBook' | 'openBook' | 'revealPdf' | 'findPdf' | 'forgetBook'> & {
   readonly adds: Pick<BookAdds, 'getSnapshot' | 'subscribe'>;
+  readonly bookOverlay: Pick<BookOverlay, 'canOpenView' | 'openView'>;
 };
 
 /** The importer as Atlas's book provider, but for where Atlas says a book went, which `BookSync` hears. */
@@ -86,14 +88,16 @@ export function bookProvider(importer: ProviderImporter, screens: Pick<BookScree
     pending: () => pendingBooks(importer.adds.getSnapshot()),
     menu: (sha256) => {
       const book = bookOf(sha256);
-      return book ? bookMenu(book, {
+      // The reader's own row (`ReaderPage`), at the page of the view used last; Atlas's menu has no disabled rows.
+      const another: AtlasBookMenuItem[] = importer.bookOverlay.canOpenView(sha256) ? [{ title: t('reader.openView'), icon: 'copy-plus', run: () => importer.bookOverlay.openView(sha256, null) }] : [];
+      return book ? [...another, ...bookMenu(book, {
         readAgain: extracts ? () => {
           void importer.showBook(sha256);
           void importer.openBook(sha256).then((job) => job && importer.sessions.readAgain(job.sessionId));
         } : null,
         reveal: (path) => importer.revealPdf(path),
         find: () => findPdf(book),
-      }) : [];
+      })] : [];
     },
     forget: (sha256) => importer.forgetBook(sha256),
     ...(screens && { show: (sha256: string, host: HTMLElement) => screens.show(sha256, host) }),
