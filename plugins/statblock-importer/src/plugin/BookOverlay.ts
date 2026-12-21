@@ -18,22 +18,13 @@ import type { Importer } from './Importer';
 import { BookRests } from './bookRests';
 import { KeptViews } from './keptViews';
 import { BookViewsRegister } from './bookViewRegister';
+import type { BookWindowsLink } from './bookWindowsLink';
 import { viewOf } from './bookViews';
 import { putAwayImported } from './putAwayImported';
 import { coverOf, followCover, followName, viewTitle, type Followed } from './panelFollow';
 
 /** What a book's panel reaches of the importer. */
 export type OverlayImporter = PanelParts & Pick<Importer, 'covers' | 'atlasNames'>;
-
-/** Where a view of a book can have a window of its own instead of a panel (`BookWindows`), by the view's key. */
-export interface BookWindowsLink {
-  available(): boolean;
-  has(sha256: string): boolean;
-  open(sha256: string): void;
-  focus(sha256: string): void;
-  close(sha256: string): void;
-  release(): void;
-}
 
 /** A view of a book as its panel shows it: the inbox of the page mounted for it, the place the last link asked for that no page took yet, and its latest show. */
 interface ShownBook {
@@ -95,13 +86,19 @@ export class BookOverlay {
     return this.showView(this.views.target(sha256), place, from);
   }
 
-  /** Opens `place` in a new view of the book; `false` where the book has as many views as it may (`MOST_VIEWS`). */
+  /** Opens `place` in a new view of the book, else the page of the view used last; `false` where the book has as many views as it may (`MOST_VIEWS`). */
   openView(sha256: string, place: BookPlace | null): boolean {
     const key = this.views.next(sha256);
     if (!key) return false;
-    if (place) this.kept.startAt(key, place.page);
+    const page = place?.page ?? this.kept.pageOf(this.views.target(sha256));
+    if (page !== null) this.kept.startAt(key, page);
     void this.showView(key, place);
     return true;
+  }
+
+  /** Whether another view of the book may open: one shows it, and it has fewer views than it may (`MOST_VIEWS`). */
+  canOpenView(sha256: string): boolean {
+    return this.views.keysOf(sha256).length > 0 && this.views.next(sha256) !== null;
   }
 
   /** Shows the view `key` of a book, as `show` shows the book. */
@@ -238,7 +235,7 @@ export class BookOverlay {
     // The panel was opened with the name of a view the book did not show yet: its number comes with its mount.
     panel.setLabel(name.getSnapshot());
     this.renameViews(sha256);
-    const view = { number, role, openView: (place: ViewPlace) => this.openView(sha256, { page: place.page, top: null, rect: null, color: null, pageTop: place.top }), canOpenView: () => this.views.next(sha256) !== null };
+    const view = { number, role, openView: (place: ViewPlace) => this.openView(sha256, { page: place.page, top: null, rect: null, color: null, pageTop: place.top }), canOpenView: () => this.canOpenView(sha256) };
     const root = createRoot(host);
     const page = React.createElement(BookPage, { key, sha256, keys, inbox, name, importer: panelImporter(this.importer, panel), kept: this.kept.next(key), view });
     root.render(React.createElement(PortalRoot, { host, children: React.createElement(PanelModalProvider, { panel, children: page }) }));

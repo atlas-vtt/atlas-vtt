@@ -64,7 +64,7 @@ function atlasNotices(): string[] {
 /** What Atlas's Books tab shows of a read book: its line and its menu. */
 function card(): string[] {
   const book = { sha256: 'a'.repeat(64), title: 'Deep Dwellers', stage: { kind: 'read', found: 4 }, pdf: { kind: 'vault', path: 'Books/Deep Dwellers.pdf' } } as unknown as LibraryBook;
-  const provider = bookProvider({ sessions: TOKEN_SESSIONS, library: { getSnapshot: () => ({ books: [book] }), subscribe: () => () => undefined } } as unknown as ProviderImporter);
+  const provider = bookProvider({ sessions: TOKEN_SESSIONS, library: { getSnapshot: () => ({ books: [book] }), subscribe: () => () => undefined }, bookOverlay: { canOpenView: () => false } } as unknown as ProviderImporter);
   return [provider.status(book.sha256)?.line ?? '', ...provider.menu(book.sha256).map((item) => item.title)];
 }
 

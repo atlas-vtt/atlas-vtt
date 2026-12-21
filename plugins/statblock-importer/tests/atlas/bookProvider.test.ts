@@ -51,18 +51,19 @@ describe('a book as Atlas shows it', () => {
 });
 
 describe('the importer as Atlas\'s book provider', () => {
-  async function importer(): Promise<{ provider: ReturnType<typeof bookProvider>; parts: ProviderImporter & Record<'showBook' | 'openAt' | 'findPdf', ReturnType<typeof vi.fn>>; books: BookStore; adds: BookAdds }> {
+  async function importer(): Promise<{ provider: ReturnType<typeof bookProvider>; parts: ProviderImporter & Record<'showBook' | 'openAt' | 'findPdf', ReturnType<typeof vi.fn>>; books: BookStore; adds: BookAdds; views: Record<'canOpenView' | 'openView', ReturnType<typeof vi.fn>> }> {
     const books = storeOn();
     await books.drafts.write({ ...book(), pdf: { ...book().pdf, sha256: SHA } });
     const library = new BookLibrary({ books, covers: new Covers(books.covers), sessions: noJobs(), vault: () => pdfVault({}), coverOf: async (_sha, data) => data });
     await library.load();
     const adds = new BookAdds();
+    const views = { canOpenView: vi.fn(() => false), openView: vi.fn(() => true) };
     const parts = {
       library, sessions: noJobs(), adds,
       showBook: vi.fn(async () => undefined), openAt: vi.fn(async () => undefined), addToAtlas: vi.fn(), addBook: vi.fn(async () => undefined), openBook: vi.fn(async () => null),
-      revealPdf: vi.fn(), findPdf: vi.fn(), forgetBook: vi.fn(async () => undefined),
+      revealPdf: vi.fn(), findPdf: vi.fn(), forgetBook: vi.fn(async () => undefined), bookOverlay: views,
     } as unknown as ProviderImporter & Record<'showBook' | 'openAt' | 'findPdf', ReturnType<typeof vi.fn>>;
-    return { provider: bookProvider(parts), parts, books, adds };
+    return { provider: bookProvider(parts), parts, books, adds, views };
   }
 
   it('is registered under the importer\'s id', async () => {
@@ -92,6 +93,20 @@ describe('the importer as Atlas\'s book provider', () => {
     expect(parts.addBook).toHaveBeenCalledWith(pdf, 'c2');
     await provider.forget(SHA);
     expect(parts.forgetBook).toHaveBeenCalledWith(SHA);
+  });
+
+  it('offers Open in another view first while a view shows the book and another may open, and opens it at the page of the view used last', async () => {
+    const { provider, parts, views } = await importer();
+    await parts.library.whereIs(SHA);
+    const titles = (): string[] => provider.menu(SHA).map((item) => item.title);
+    const shut = titles();
+    views.canOpenView.mockReturnValue(true);
+    const shown = titles();
+    const [row] = provider.menu(SHA);
+    row!.run();
+    expect([shut, shown, row!.icon, views.canOpenView.mock.calls[0], views.openView.mock.calls]).toEqual([
+      ['Find PDF'], ['Open in another view', 'Find PDF'], 'copy-plus', [SHA], [[SHA, null]],
+    ]);
   });
 
   it('lists the adds whose collection is known, the one under way first, and tells Atlas as they change', async () => {
