@@ -27,7 +27,10 @@ export class Autosave<T> {
     if (this.removed) return;
     this.pending = value;
     if (this.timer !== null) window.clearTimeout(this.timer);
-    this.timer = window.setTimeout(() => void this.flush(), this.delayMs);
+    this.timer = window.setTimeout(() => {
+      this.timer = null;
+      void this.flush();
+    }, this.delayMs);
   }
 
   /** Writes the waiting value now, coalescing flushes queued while an earlier write runs; resolves once every write asked for is done. */
@@ -66,7 +69,7 @@ export class Autosave<T> {
   }
 
   private cancel(): void {
-    if (this.timer !== null) window.clearTimeout(this.timer);
+    if (this.timer !== null && typeof window !== 'undefined') window.clearTimeout(this.timer);
     this.timer = null;
   }
 }
