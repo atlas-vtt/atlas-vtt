@@ -53,8 +53,7 @@ function takeCanvas(bucket: HTMLCanvasElement[], doc: Document, width: number, h
     if (canvas.width !== width) canvas.width = width;
     if (canvas.height !== height) canvas.height = height;
   } else {
-    canvas = doc.createElement('canvas');
-    canvas.className = 'asi-page-turn__picture';
+    canvas = doc.adoptNode(createEl('canvas', { cls: 'asi-page-turn__picture' }));
     canvas.width = width;
     canvas.height = height;
   }

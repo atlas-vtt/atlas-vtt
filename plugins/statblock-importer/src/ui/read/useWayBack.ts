@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type Dispatch, type RefObject } from 'react';
 import type { BookSession } from '../../book/BookSession';
 import { goneBack, goneForward, jumped, NO_HISTORY, type ReadingHistory, type ReadingPlace } from '../../read/readingHistory';
 import type { PageView, PageViewAction } from './pageView';
@@ -45,7 +45,7 @@ export function clearWayBack(job: BookSession, view: number): void {
 
 /** The way back and forward, and the pages' dispatch that keeps the place of every jump made through it. */
 export interface WayBack {
-  readonly dispatch: React.Dispatch<PageViewAction>;
+  readonly dispatch: Dispatch<PageViewAction>;
   /** Whether the way back or forward led anywhere. */
   readonly back: () => boolean;
   readonly forward: () => boolean;
@@ -69,7 +69,7 @@ function middleOf(spread: HTMLElement | null): ReadingPlace['middle'] {
  * was in view; Back returns there, Forward goes on again. A page turned is no jump. The zoom and layout are the view's
  * own and no jump changes them.
  */
-export function useWayBack(job: BookSession, root: RefObject<HTMLElement | null>, viewer: PageView, dispatch: React.Dispatch<PageViewAction>, pageCount: number, view = 1): WayBack {
+export function useWayBack(job: BookSession, root: RefObject<HTMLElement | null>, viewer: PageView, dispatch: Dispatch<PageViewAction>, pageCount: number, view = 1): WayBack {
   const store = storeOf(job, view);
   const history = useSyncExternalStore(store.subscribe, store.getSnapshot);
   const page = useRef(viewer.page);

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type PointerEvent } from 'react';
 import { pictureAt, type PagePicture } from '../../read/pagePictures';
 import type { PagePoint } from '../../read/spreads';
 
@@ -17,8 +17,8 @@ export interface PicturePress<T extends PagePicture = PagePicture> {
   readonly over: T | null;
   readonly pressed: boolean;
   /** Each tells whether it took the event: a press on a picture, until it is let go or becomes a drag. */
-  readonly down: (event: React.PointerEvent, at: PagePoint) => boolean;
-  readonly move: (event: React.PointerEvent, at: PagePoint) => boolean;
+  readonly down: (event: PointerEvent, at: PagePoint) => boolean;
+  readonly move: (event: PointerEvent, at: PagePoint) => boolean;
   readonly up: () => boolean;
   readonly leave: () => void;
   /** The press was taken from the page (a touch turned into a scroll): nothing is shown. */

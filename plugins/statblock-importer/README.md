@@ -1,6 +1,6 @@
 # Atlas Books
 
-Atlas Books puts the PDF books you own into [Atlas VTT](https://github.com/atlas-vtt/atlas-vtt). They show up on the **Books** tab of Atlas's asset manager, and you read them in a panel over the map or in the DM screen. You can make tokens from the pictures in a book and show a piece of a page to your players.
+Atlas Books puts the PDF books you own into [Atlas VTT](https://github.com/atlas-vtt/atlas-vtt). They show up on the **Books** tab of Atlas's asset manager, and you read them in a panel over the map, in a pop-out window or in the DM screen. You can make tokens and maps from a book's pages and show handouts to your players.
 
 ## What you need
 
@@ -18,26 +18,36 @@ Atlas Books puts the PDF books you own into [Atlas VTT](https://github.com/atlas
 
 ## Read
 
-Click a book's cover to open it. A book shows one page or two pages side by side. Space turns to the next pages and Shift+Space back.
+Click a book's cover to open it. A book shows one page or two pages side by side, and you can pop it into a separate window with **Open in new window** or hide the chrome with **Zen mode**. Press Space to turn to the next pages and Shift+Space to turn back, M to stash a book in the corner and W to close it. Stashed books stay across restarts.
 
-- **Search**: press Ctrl+F (Cmd+F on a Mac) and type a page number or words from the pages. A page that is only a picture has no text to find.
-- **Contents, bookmarks and highlights** are in the side panel. Bookmark the page you are on from the bar. Select text and pick a colour to highlight it.
-- **Links**: copy a link to a page or a highlight and paste it into a note. With **Open book links in Atlas** turned on in the settings, the link opens the book in Atlas at that place. A book whose PDF is outside the vault has no links.
+- **Search**: press Ctrl+F (Cmd+F on a Mac) to search the whole book or all of your books, or press F to search only the pages in view. A page that is only a picture has no text to find.
+- **Contents, bookmarks and highlights** live in a resizable side panel. Switch the **Contents** tab between all entries, chapters only and **Page thumbnails** with **Change view**. Select text and pick a colour to highlight it, and click a highlight to write live Markdown notes with links to your vault.
+- **Page appearance**: switch between **Original**, **Sepia** and **Dark** tones, crop page margins and toggle optional PDF layers.
+- **Dice**: click dice formulas printed on a page to roll them directly in Atlas.
+- **Links and map pins**: copy a link to a page or a highlight into a note, or link a map pin in Atlas to a book page or bookmark for a zoomable hover preview. With **Open book links in Atlas** turned on in the settings, a note link opens the book in Atlas at that place. A book whose PDF is outside the vault has no links.
 
-The book remembers the page you left it on, and its bookmarks and highlights.
+The book remembers the page you left it on, along with its bookmarks, highlights and page settings. Atlas Books follows Obsidian's language in English, German, Spanish, French, Italian, Portuguese, Russian and Chinese.
 
 ## Make tokens
 
-1. Open a book and turn on **Make tokens** in its bar.
-2. Draw a square around a picture on a page. Each square is a token. Name it in the list of tokens.
-3. Choose **Import**. The tokens go into a collection of Atlas's library, as tokens made in Atlas do.
+1. Open a book and turn on **Token creator** in its bar.
+2. Draw a square around a picture on a page. Each square is a token, and you name it in the list of tokens.
+3. Choose **Import**. The tokens go into a collection of Atlas's library, tagged with the book's name, as tokens made in Atlas do.
 
-**Undo import** takes the tokens of the last import out of Atlas's library again.
+**Undo import…** takes the tokens of the last import out of Atlas's library again.
 
-## Show a piece of a page to your players
+## Make maps
+
+1. Open a book and turn on **Map creator** in its bar.
+2. Click a map picture on a page, or drag a box across one page or across two facing pages in a spread.
+3. Name the map, pick a collection and choose **Add map** or **Add & create scene**.
+
+A selection across two facing pages is stitched into one map image without the spine shadow, and the map is tagged with the book's name.
+
+## Show handouts to your players
 
 1. Open Atlas's player window, or play at an online table.
-2. Turn on **Show to players** in the book's bar and draw a box around the part of the page.
+2. Turn on **Create handout (H)** in the book's bar, then click a picture or drag a box across one or two facing pages.
 3. Choose **Show to players**.
 
 Atlas shows it as it shows any image. It keeps one handout picture in `atlas-vtt/assets/handouts/` and replaces it with the next one you show.
@@ -50,17 +60,17 @@ In Atlas's DM screen, switch the pane from **Notes** to **Books** and pick a boo
 
 In the plugin's folder, `.obsidian/plugins/atlas-books/`:
 
-- `data.json`: the settings and the watched folders.
+- `data.json`: the settings, stashed books and watched folders.
 - `books.json`: your books, their collections and where their PDFs are.
 - One file per book in each of `pdfs/` (its pages' sizes, contents and title), `covers/` (its cover), `search/` (the words of its pages, for the search), `reader/` (your page, bookmarks and highlights) and `drafts/` (tokens drawn and not imported yet). Each is named by the SHA-256 of the PDF.
 
 A file the plugin cannot read is kept beside it as `<name>.unreadable.json` and never overwritten.
 
-In your vault, Atlas writes the tokens you import into its library, the handout picture, and its own list of books in `atlas-vtt/.atlas-data/books.json`. The copies of PDFs you dropped from outside the vault are in `atlas-vtt/collections/<collection>/books/`.
+In your vault, Atlas writes the tokens and maps you import into its library, the handout picture, and its own list of books in `atlas-vtt/.atlas-data/books.json`. The copies of PDFs you dropped from outside the vault are in `atlas-vtt/collections/<collection>/books/`.
 
-Atlas Books was called Atlas Statblock Importer before it was listed in Obsidian's community plugins. On its first start it copies the books, settings and drafts from `.obsidian/plugins/atlas-statblock-importer/` into its own folder and tells you once. That folder is left as it was: uninstall Atlas Statblock Importer to remove it. While Atlas Statblock Importer is turned on, Atlas Books stays off.
+Atlas Books was called Atlas Statblock Importer before it was listed in Obsidian's community plugins. On its first start it copies the books, settings and drafts from `.obsidian/plugins/atlas-statblock-importer/` into its own folder and tells you once. That folder is left as it was, so uninstall Atlas Statblock Importer to remove it. While Atlas Statblock Importer is turned on, Atlas Books stays off.
 
-**Forget book** on the Books tab leaves the book's PDF in the vault and the tokens you made from it in Atlas's library.
+**Forget book** on the Books tab leaves the book's PDF in the vault and the tokens and maps you made from it in Atlas's library.
 
 ## What it never does
 

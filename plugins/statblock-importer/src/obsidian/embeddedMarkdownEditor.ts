@@ -38,7 +38,7 @@ function editorClassOf(app: App, doc: Document): MarkdownEditorClass | null {
     const registry = Reflect.get(app, 'embedRegistry') as EmbedRegistry | undefined;
     const embed = registry?.embedByExtension?.md;
     if (isFunction(embed)) {
-      const view = embed({ app, containerEl: doc.createElement('div') }, null, '');
+      const view = embed({ app, containerEl: doc.adoptNode(createDiv()) }, null, '');
       if (typeof view.showEditor === 'function' && typeof view.unload === 'function') {
         view.editable = true;
         view.showEditor();
@@ -114,8 +114,7 @@ export function embeddedMarkdownEditor(app: App, host: HTMLElement, options: Not
     const owner: MarkdownEditorOwner = { app, onMarkdownScroll: () => undefined, getMode: () => 'source' };
     // Mount inside a dedicated child so classes Obsidian adds to the container (e.g. `markdown-source-view`) are
     // removed cleanly with `host.replaceChildren()` on destroy.
-    const surface = host.ownerDocument.createElement('div');
-    host.append(surface);
+    const surface = host.createDiv();
     editor = new Note(app, surface, owner);
     if (!whole(editor)) {
       editor.destroy?.();

@@ -38,7 +38,7 @@ export function useZenBars(frame: RefObject<HTMLElement | null>, zen: boolean): 
     let lastPointed: string[] = [];
 
     const nameOf = (bar: Element): string => bar.getAttribute(BAR_ATTRIBUTE) ?? '';
-    const hasBarNode = (node: Node): boolean => node instanceof win.Element && (node.hasAttribute(BAR_ATTRIBUTE) || node.querySelector(`[${BAR_ATTRIBUTE}]`) !== null);
+    const hasBarNode = (node: Node): boolean => node.instanceOf(win.Element) && (node.hasAttribute(BAR_ATTRIBUTE) || node.querySelector(`[${BAR_ATTRIBUTE}]`) !== null);
 
     let resizeObserver: ResizeObserver | null = null;
     const observeGeometry = (barsNow: readonly HTMLElement[]): void => {

@@ -65,8 +65,8 @@ function canvasFromImageData(data: ImageData): CanvasImageSource | null {
     ctx.putImageData(data, 0, 0);
     return offscreen;
   }
-  if (typeof document !== 'undefined') {
-    const canvas = document.createElement('canvas');
+  if (typeof createEl === 'function') {
+    const canvas = createEl('canvas');
     canvas.width = data.width;
     canvas.height = data.height;
     const ctx = canvas.getContext('2d', { alpha: false });

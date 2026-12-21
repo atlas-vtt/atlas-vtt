@@ -1,8 +1,8 @@
 {
   "name": "atlas-books",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "private": true,
-  "description": "Reads the PDF books you own inside Atlas VTT, makes tokens from their pictures and shows a piece of a page to your players.",
+  "description": "Reads the PDF books you own inside Atlas VTT, makes tokens and maps from their pages and shows handouts to your players.",
   "author": "Fabian Urbanek",
   "license": "AGPL-3.0-only",
   "scripts": {

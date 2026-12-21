@@ -17,6 +17,7 @@ export const importerProjects = [
     test: {
       name: 'importer',
       environment: 'node',
+      setupFiles: ['./tests/support/obsidianDom.ts'],
       include: ['tests/**/*.test.ts'],
       exclude: ['**/node_modules/**', '**/*.gpu.test.ts', '**/*.corpus.test.ts'],
       testTimeout: 120_000,

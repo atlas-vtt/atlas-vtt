@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useState, type PointerEvent, type RefObject } from 'react';
 import { highlightAt } from '../../read/pageHighlightShapes';
 import type { Highlight } from '../../read/readerTypes';
 import { pointIn } from '../../read/spreads';
@@ -8,8 +8,8 @@ import type { PageSize } from './placed';
 export interface HighlightPointer {
   readonly over: string | null;
   readonly pressed: string | null;
-  readonly move: (event: React.PointerEvent) => void;
-  readonly down: (event: React.PointerEvent) => void;
+  readonly move: (event: PointerEvent) => void;
+  readonly down: (event: PointerEvent) => void;
   readonly up: () => void;
   readonly leave: () => void;
 }
@@ -35,11 +35,11 @@ export function useHighlightPointer(
     setOver(null);
     setPressed(null);
   }, [pageIndex]);
-  const at = (event: React.PointerEvent): string | null => {
+  const at = (event: PointerEvent): string | null => {
     const bounds = page.current?.getBoundingClientRect();
     return bounds && highlights.length > 0 ? highlightAt(highlights, pointIn({ x: event.clientX, y: event.clientY }, bounds, size))?.id ?? null : null;
   };
-  const selecting = (event: React.PointerEvent): boolean => (event.buttons & 1) !== 0 && !(page.current?.ownerDocument.getSelection()?.isCollapsed ?? true);
+  const selecting = (event: PointerEvent): boolean => (event.buttons & 1) !== 0 && !(page.current?.ownerDocument.getSelection()?.isCollapsed ?? true);
   return {
     over,
     pressed,

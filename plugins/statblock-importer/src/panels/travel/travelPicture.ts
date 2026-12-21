@@ -42,8 +42,7 @@ export const rectIn = (element: Element, origin: DOMRect): Rect => {
 /** A panel's ground of `look` in `picture`, laid out at `at` and under what is in it already; none for `none`. */
 export function groundIn(picture: HTMLElement, look: GroundLook, at: Rect): HTMLElement | null {
   if (look === 'none') return null;
-  const element = picture.ownerDocument.createElement('div');
-  element.className = 'asi-panel asi-panel-travel__ground';
+  const element = picture.createDiv({ cls: 'asi-panel asi-panel-travel__ground' });
   element.dataset.mode = look;
   Object.assign(element.style, { inset: 'auto', left: `${at.x}px`, top: `${at.y}px`, width: `${at.width}px`, height: `${at.height}px` });
   picture.prepend(element);
@@ -86,8 +85,7 @@ export function takePicture(frame: HTMLElement, layer: HTMLElement, depth: numbe
   const from = rectIn(frame, origin);
   const original = frame.querySelector<HTMLElement>(PAGES_SHOWN);
   const pagesFrom = original ? rectIn(original, origin) : null;
-  const element = layer.ownerDocument.createElement('div');
-  element.className = 'asi-panel-travel';
+  const element = layer.createDiv({ cls: 'asi-panel-travel' });
   element.setAttribute('aria-hidden', 'true');
   element.style.zIndex = String(depth);
   const still = frame.cloneNode(true) as HTMLElement;
@@ -105,6 +103,5 @@ export function takePicture(frame: HTMLElement, layer: HTMLElement, depth: numbe
   const rest = restBeside(still, pages);
   element.append(still);
   const ground = groundIn(element, groundOf(frame), from);
-  layer.append(element);
   return { element, ground, still, pages, rest, from, pagesFrom };
 }

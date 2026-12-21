@@ -52,13 +52,9 @@ const UNDO_MS = 10_000;
  */
 export function showUndoNotice(message: string, undoLabel: string, undo: () => void): Notice {
   const doc = activeDocument;
-  const text = doc.createDocumentFragment();
+  const text = createFragment();
   text.append(doc.createTextNode(`${message} `));
-  const button = doc.createElement('button');
-  button.type = 'button';
-  button.className = 'asi-notice__undo';
-  button.textContent = undoLabel;
-  text.append(button);
+  const button = text.createEl('button', { type: 'button', cls: 'asi-notice__undo', text: undoLabel });
   const notice = showNotice(text, UNDO_MS);
   button.addEventListener('click', (event) => {
     event.stopPropagation();

@@ -112,9 +112,8 @@ export class BookPages {
       shown.sized(size.width / size.height);
       if (removed) return;
 
-      const canvas = host.ownerDocument.createElement('canvas');
-      canvas.className = CANVAS_CLASS;
-      host.replaceChildren(canvas);
+      host.empty();
+      const canvas = host.createEl('canvas', { cls: CANVAS_CLASS });
 
       let painted = false;
       let paintedScale = 0;

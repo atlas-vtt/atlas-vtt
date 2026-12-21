@@ -1,9 +1,9 @@
 {
   "id": "atlas-books",
   "name": "Atlas Books",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "minAppVersion": "1.8.7",
-  "description": "Reads the PDF books you own inside Atlas VTT, makes tokens from their pictures and shows a piece of a page to your players.",
+  "description": "Reads the PDF books you own inside Atlas VTT, makes tokens and maps from their pages and shows handouts to your players.",
   "author": "Fabian Urbanek",
   "authorUrl": "https://github.com/ByteMirror",
   "isDesktopOnly": true
