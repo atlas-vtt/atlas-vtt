@@ -53,6 +53,9 @@ function renameEntries(book: AnyAsset, selected: readonly AnyAsset[], deps: Asse
 export function bookMenuEntries(book: AnyAsset, selected: AnyAsset[], deps: AssetContextMenuDeps): ContextMenuEntry[] {
   const filing: ContextMenuEntry[] = [
     ...renameEntries(book, selected, deps),
+    ...(deps.canMoveToFolder
+      ? [{ type: 'item' as const, label: t('am.menu.moveToFolder'), icon: 'folder-input', onClick: () => deps.setIsMoveModalOpen(true) }]
+      : []),
     ...(deps.transferTargets.length > 0
       ? [{ type: 'item' as const, label: t('am.menu.moveToCollection'), icon: COLLECTION_ICON, onClick: () => deps.pickCollection(selected, 'move') }]
       : []),

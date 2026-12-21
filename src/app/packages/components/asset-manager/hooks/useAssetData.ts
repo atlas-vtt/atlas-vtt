@@ -277,7 +277,7 @@ export function useAssetData(
     void loadAssetsForActiveTab();
   }, [assetService, activeTab, app, selectedCollection, loadAssetsForActiveTab, loadFoldersForActiveTab]);
 
-  const books = useBookCards(app, selectedCollection, collections, isOpen && activeTab === 'books');
+  const books = useBookCards(app, selectedCollection, collections, isOpen && activeTab === 'books', activeTab === 'books' ? folders : undefined);
   const place: LoadedPlace = { tab: activeTab, collection: selectedCollection };
   const booksFailed = activeTab === 'books' && books.failed;
   const assetsLoading = !isUnavailable && (!samePlace(loadedPlace, place) || (activeTab === 'books' && !books.loaded && !books.failed));

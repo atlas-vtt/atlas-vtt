@@ -135,7 +135,7 @@ export function Header({
                 { key: 'dungeon', label: t('am.header.generateDungeon'), icon: <Castle />, onSelect: onGenerateDungeon },
                 { key: 'encounter', label: t('am.header.createEncounter'), icon: <Swords />, onSelect: onCreateEncounter },
                 ...(onImportBook ? [{ key: 'book', label: t('am.header.importBook'), icon: <BookPlus />, onSelect: onImportBook }] : []),
-                { key: 'folder', label: t('am.header.newFolder'), icon: <FolderPlus />, disabled: !tabHasFolders(activeTab), onSelect: onCreateFolder },
+                { key: 'folder', label: t('am.header.newFolder'), icon: <FolderPlus />, disabled: !tabHasFolders(activeTab) || (activeTab === 'books' && !onImportBook), onSelect: onCreateFolder },
                 { key: 'collection', label: t('am.header.createCollection'), icon: <CollectionGlyph />, separated: true, onSelect: onCreateCollection },
               ]}
             />}

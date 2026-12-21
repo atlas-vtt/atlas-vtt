@@ -15,6 +15,8 @@ export interface BookAsset {
   readonly collection: string;
   /** The collection's uid when the book went there: it finds the collection again after a rename. */
   readonly collectionUid: string | null;
+  /** Relative folder path inside the collection's Books tab (e.g. "Core/Rules"); omitted at the top level. */
+  readonly folder?: string;
   readonly tags: readonly string[];
   readonly createdAt: number;
   readonly modifiedAt: number;

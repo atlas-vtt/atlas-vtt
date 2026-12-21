@@ -5,7 +5,7 @@ import { runInBackground } from '../utils/backgroundTask';
 import { collectionIdOfPath } from '../services/assetPaths';
 import { AssetService } from '../services/AssetService';
 import type { PlacementContext } from './bookPlacement';
-import { moveBooks, placeBooks, removeBooks, renameBook, retagBooks, returnBooks, setBookTags, upsertBook } from './bookEdits';
+import { moveBooks, moveBooksToFolder, placeBooks, relocateBookFolder, removeBooks, renameBook, retagBooks, returnBooks, setBookTags, upsertBook } from './bookEdits';
 import { bookProvider } from './bookProvider';
 import { BookStore } from './BookStore';
 import type { BookAsset, BookInput } from './bookTypes';
@@ -64,6 +64,16 @@ export async function moveBooksTo(app: App, ids: readonly string[], collectionId
   const place = collections.find((each) => each.id === collectionId);
   if (!place) throw new Error(`Collection ${collectionId} not found`);
   tellMoved(await store.edit((books) => moveBooks(books, ids, place, Date.now())), 'user');
+}
+
+/** Moves books into a folder of their collection's Books tab (null: the tab's top level). */
+export function moveBooksToFolderIn(app: App, ids: readonly string[], folder: string | null): Promise<readonly BookAsset[]> {
+  return BookStore.forApp(app).edit((books) => moveBooksToFolder(books, ids, folder, Date.now()));
+}
+
+/** Updates books in `collection` after a Books tab folder was renamed or moved from `from` to `to` (null: top level). */
+export async function relocateBooksInFolder(app: App, collection: string, from: string, to: string | null): Promise<void> {
+  await BookStore.forApp(app).edit((books) => relocateBookFolder(books, collection, from, to, Date.now()));
 }
 
 /** A book's PDF in the vault, as deleting the book offers to trash it. */

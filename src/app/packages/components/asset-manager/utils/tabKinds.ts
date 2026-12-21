@@ -14,7 +14,6 @@ export const isCharacterTab = (tab: Tab): boolean => tab === 'tokens' || tab ===
 export const assetTypeOfTab = (tab: Tab): Exclude<Tab, 'party'> => (tab === 'party' ? 'tokens' : tab);
 
 /**
- * Whether a tab shows folders. The party is a short list of its own, shown flat wherever its tokens lie, and books
- * have no file in a collection's folder to file.
+ * Whether a tab shows folders. The party is a short list of its own, shown flat wherever its tokens lie.
  */
-export const tabHasFolders = (tab: Tab): boolean => tab !== 'party' && tab !== 'books';
+export const tabHasFolders = (tab: Tab): boolean => tab !== 'party';

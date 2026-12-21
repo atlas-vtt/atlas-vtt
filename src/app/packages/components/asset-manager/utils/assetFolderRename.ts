@@ -3,8 +3,9 @@ import type { Asset, AssetService } from '../../../../services/AssetService';
 import { isPathTaken, renameFolderInVault } from '../../../../plugin/vaultFolders';
 import { movedFolderPathOf } from '../../../../services/renamedPaths';
 import { saveOpenScene } from '../../../../services/sceneRename';
+import { relocateBooksInFolder } from '../../../../books/libraryBooks';
 import { placingFileUpdate } from './assetFolderMove';
-import { folderIdOf, vaultPathOfFolder } from './assetFolders';
+import { bookTabFolderOf, folderIdOf, vaultPathOfFolder } from './assetFolders';
 import { isTabAsset, placingFilePath } from './assetFormatters';
 import { folderNameProblem } from './folderName';
 
@@ -29,6 +30,7 @@ export function folderRenameProblem(app: App, folderId: string, name: string): s
  * index is read again, and the rename events carry the new paths to scenes, snapshots and notes.
  */
 export async function relocateAssetFolder(app: App, assetService: AssetService, folder: TFolder, to: string): Promise<void> {
+  const fromBookFolder = bookTabFolderOf(folder.path);
   const moved = movedFolderPathOf([{ from: folder.path, to }]);
   await assetService.runExclusive(async () => {
     // Pending changes of an open scene would recreate its file, and so the folder, at the old path.
@@ -45,6 +47,9 @@ export async function relocateAssetFolder(app: App, assetService: AssetService, 
       return true;
     });
   });
+  if (fromBookFolder) {
+    await relocateBooksInFolder(app, fromBookFolder.collection, fromBookFolder.folder, bookTabFolderOf(to)?.folder ?? null);
+  }
 }
 
 /**

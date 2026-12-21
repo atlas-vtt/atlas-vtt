@@ -34,11 +34,20 @@ export type BooksText =
 
 const stringOrNull = (value: unknown): string | null => (typeof value === 'string' && value !== '' ? value : null);
 
+/** Relative folder path inside a collection's Books tab: trimmed, normalized slashes, never escaping its root. */
+function folderOf(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const segments = value.replace(/\\/g, '/').split('/').map((part) => part.trim()).filter((part) => part !== '' && part !== '.');
+  if (segments.length === 0 || segments.some((part) => part === '..')) return undefined;
+  return segments.join('/');
+}
+
 function bookOf(value: unknown): BookAsset | null {
   if (!isRecord(value)) return null;
   const { id, name, collection, tags, createdAt, modifiedAt, provider } = value;
   if (typeof id !== 'string' || id === '' || typeof name !== 'string' || typeof collection !== 'string' || collection === '') return null;
   if (typeof provider !== 'string' || provider === '' || !isFiniteNumber(createdAt)) return null;
+  const folder = folderOf(value.folder);
   return {
     id,
     type: 'book',
@@ -46,6 +55,7 @@ function bookOf(value: unknown): BookAsset | null {
     customName: stringOrNull(value.customName),
     collection,
     collectionUid: stringOrNull(value.collectionUid),
+    ...(folder !== undefined && { folder }),
     tags: isStringArray(tags) ? tags : [],
     createdAt,
     modifiedAt: isFiniteNumber(modifiedAt) ? modifiedAt : createdAt,

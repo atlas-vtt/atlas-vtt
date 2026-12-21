@@ -5,9 +5,10 @@ import type { PathMove } from '../../../../services/renamedPaths';
 import { describeError } from '../../../../utils/errors';
 import { trashVaultItem } from '../../../../utils/trashVaultItem';
 import { formatList, t } from '../../../../i18n';
+import { BookStore } from '../../../../books/BookStore';
 import type { FailedMove } from './assetFolderMove';
 import { relocateAssetFolder } from './assetFolderRename';
-import { folderIdOf, vaultPathOfFolder } from './assetFolders';
+import { bookTabCollectionOf, folderIdOf, relativeFolderPath, vaultPathOfFolder } from './assetFolders';
 import { assetFolderId, isTabAsset } from './assetFormatters';
 import { folderNameProblem } from './folderName';
 
@@ -119,13 +120,24 @@ export async function folderContents(
   targetFolderId: string | null,
 ): Promise<FolderContents> {
   const targetDir = targetFolderId ? vaultPathOfFolder(targetFolderId) : tabBasePath;
-  const assets = await assetService.getAssets();
   const children = app.vault.getFolderByPath(vaultPathOfFolder(folderId))?.children ?? [];
+  const folderIds = children
+    .filter((child) => child instanceof TFolder && !isAtOrBelow(targetDir, child.path))
+    .map((child) => folderIdOf(child.path));
+  const booksCollection = bookTabCollectionOf(tabBasePath);
+  if (booksCollection) {
+    const folder = relativeFolderPath(tabBasePath, folderId);
+    const store = BookStore.forApp(app);
+    await store.load();
+    const assetIds = folder
+      ? store.getSnapshot().filter((book) => book.collection === booksCollection && book.folder === folder).map((book) => book.id)
+      : [];
+    return { assetIds, folderIds };
+  }
+  const assets = await assetService.getAssets();
   return {
     assetIds: assets.filter((asset) => isTabAsset(asset) && assetFolderId(asset, tabBasePath) === folderId).map((asset) => asset.id),
-    folderIds: children
-      .filter((child) => child instanceof TFolder && !isAtOrBelow(targetDir, child.path))
-      .map((child) => folderIdOf(child.path)),
+    folderIds,
   };
 }
 

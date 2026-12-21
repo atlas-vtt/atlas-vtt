@@ -24,8 +24,9 @@ export function upsertBook(books: BookMap, input: BookInput, provider: string, c
   const workedAt = input.workedAt === null ? null : Math.max(existing?.modifiedAt ?? 0, input.workedAt);
   const unchanged = existing && (Object.keys(fields) as (keyof typeof fields)[]).every((key) => existing[key] === fields[key]);
   if (unchanged && (workedAt === null || workedAt === existing.modifiedAt)) return existing;
+  const folder = existing && existing.collection === place.id ? existing.folder : undefined;
   const book: BookAsset = {
-    id: input.id, type: 'book', customName: existing?.customName ?? null, tags: existing?.tags ?? [], createdAt: existing?.createdAt ?? now, ...fields, modifiedAt: workedAt ?? now,
+    id: input.id, type: 'book', customName: existing?.customName ?? null, ...(folder !== undefined && { folder }), tags: existing?.tags ?? [], createdAt: existing?.createdAt ?? now, ...fields, modifiedAt: workedAt ?? now,
   };
   books.set(book.id, book);
   return book;
@@ -43,9 +44,39 @@ function changeEach(books: BookMap, ids: Iterable<string>, change: (book: BookAs
   return changed;
 }
 
-/** Moves the books to `place`; those already there stay as they are. Returns the books moved. */
+/** Moves the books to `place`; those already there stay as they are. Moving to another collection clears the old folder. */
 export function moveBooks(books: BookMap, ids: Iterable<string>, place: CollectionPlace, now: number): BookAsset[] {
-  return changeEach(books, ids, (book) => (book.collection === place.id ? null : { ...book, collection: place.id, collectionUid: place.uid, modifiedAt: now }));
+  return changeEach(books, ids, (book) => {
+    if (book.collection === place.id) return null;
+    const { folder: _removed, ...rest } = book;
+    return { ...rest, collection: place.id, collectionUid: place.uid, modifiedAt: now };
+  });
+}
+
+/** Places the books in `folder` (relative to their collection's Books tab, or null for the top level). Returns those that moved. */
+export function moveBooksToFolder(books: BookMap, ids: Iterable<string>, folder: string | null, now: number): BookAsset[] {
+  const nextFolder = folder && folder.trim() !== '' ? folder.trim() : undefined;
+  return changeEach(books, ids, (book) => {
+    if (book.folder === nextFolder) return null;
+    const { folder: _removed, ...rest } = book;
+    return nextFolder !== undefined ? { ...rest, folder: nextFolder, modifiedAt: now } : { ...rest, modifiedAt: now };
+  });
+}
+
+/** Updates books inside `from` (or its subfolders) in `collection` after that folder was renamed or moved to `to` (null: top level). */
+export function relocateBookFolder(books: BookMap, collection: string, from: string, to: string | null, now: number): BookAsset[] {
+  const prefix = `${from}/`;
+  const target = to && to.trim() !== '' ? to.trim() : null;
+  return changeEach(books, [...books.keys()], (book) => {
+    if (book.collection !== collection || !book.folder) return null;
+    let nextFolder: string | undefined;
+    if (book.folder === from) nextFolder = target ?? undefined;
+    else if (book.folder.startsWith(prefix)) nextFolder = target ? `${target}/${book.folder.slice(prefix.length)}` : book.folder.slice(prefix.length);
+    else return null;
+    if (nextFolder === book.folder) return null;
+    const { folder: _removed, ...rest } = book;
+    return nextFolder !== undefined ? { ...rest, folder: nextFolder, modifiedAt: now } : { ...rest, modifiedAt: now };
+  });
 }
 
 /**
@@ -100,8 +131,11 @@ export function returnBooks(books: BookMap, returning: readonly BookAsset[]): vo
       continue;
     }
     const customName = present.customName ?? book.customName;
+    const folder = present.folder ?? (present.collection === book.collection ? book.folder : undefined);
     const tags = present.tags.length > 0 || book.tags.length === 0 ? present.tags : book.tags;
-    if (customName !== present.customName || tags !== present.tags) books.set(book.id, { ...present, customName, tags });
+    if (customName !== present.customName || folder !== present.folder || tags !== present.tags) {
+      books.set(book.id, { ...present, customName, ...(folder !== undefined && { folder }), tags });
+    }
   }
 }
 
@@ -112,7 +146,10 @@ export function placeBooks(books: BookMap, context: PlacementContext, now: numbe
     const place = placeOf(book, context);
     if (place.id === book.collection && place.uid === book.collectionUid) return null;
     if (place.id === book.collection) return { ...book, collectionUid: place.uid };
-    const next = { ...book, collection: place.id, collectionUid: place.uid, modifiedAt: now };
+    // A renamed collection keeps its vault folder (and subfolders); a deleted collection moves books to the default collection's root.
+    const renamed = book.collectionUid !== null && place.uid === book.collectionUid;
+    const { folder, ...rest } = book;
+    const next: BookAsset = { ...rest, ...(renamed && folder !== undefined && { folder }), collection: place.id, collectionUid: place.uid, modifiedAt: now };
     moved.push(next);
     return next;
   });

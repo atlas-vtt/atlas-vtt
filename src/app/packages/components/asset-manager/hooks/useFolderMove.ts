@@ -3,8 +3,10 @@ import { useEffect, useRef } from 'react';
 import type { App as ObsidianApp } from 'obsidian';
 import type { AssetService } from '../../../../services/AssetService';
 import type { AnyAsset, Folder, Tab } from '../types';
+import { bookName } from '../../../../books/bookTypes';
+import { moveBooksToFolderIn } from '../../../../books/libraryBooks';
 import { showAtlasToast, type AtlasToastHandle } from '../../../../react/components/AtlasToast';
-import { tabFolderPath } from '../utils/assetFolders';
+import { relativeFolderPath, tabFolderPath } from '../utils/assetFolders';
 import { folderMoveProblem, moveAssetsIntoFolder, type FolderMoveResult } from '../utils/assetFolderMove';
 import { MOVE_PROBLEM_TOAST_MS, showMove } from '../utils/optimisticMove';
 import { folderDestination, showMovedNotice } from '../utils/moveNotice';
@@ -40,9 +42,26 @@ export function useFolderMove(deps: FolderMoveDeps): (assetIds: string[], target
   useEffect(() => dismissNotice, [selectedCollection, activeTab]);
 
   return async (assetIds, targetFolderId) => {
-    if (!app || !assetService) return;
+    if (!app) return;
     const tabBase = tabFolderPath(selectedCollection, activeTab);
     const folderName = targetFolderId === null ? null : folders.find((folder) => folder.id === targetFolderId)?.name ?? null;
+    if (activeTab === 'books') {
+      try {
+        const movedBooks = await moveBooksToFolderIn(app, assetIds, relativeFolderPath(tabBase, targetFolderId));
+        if (movedBooks.length > 0) {
+          dismissNotice();
+          const movedIds = movedBooks.map((book) => book.id);
+          const cards = movedBooks.map((book) => ({ name: bookName(book), type: 'books' as const }));
+          notice.current = showMovedNotice(folderDestination(cards, folderName, () => openFolder.current(targetFolderId, movedIds)));
+        }
+      } catch (error) {
+        console.error('[useAssetCrud] Error moving books:', error);
+        const problem = folderMoveProblem({ nameClashes: [], failed: [{ name: folderName ?? selectedCollection, reason: describeError(error) }] });
+        if (problem) showAtlasToast(problem, MOVE_PROBLEM_TOAST_MS);
+      }
+      return;
+    }
+    if (!assetService) return;
     const shown = showMove(setAssets, assetIds, (asset) => ({ ...asset, folderId: targetFolderId }));
     let result: FolderMoveResult;
     try {

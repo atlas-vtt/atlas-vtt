@@ -1,8 +1,9 @@
-import { TFile, type App } from 'obsidian';
+import { TFile, TFolder, type App } from 'obsidian';
 import type { BookProvider, BookStatus, PendingBook } from '../../../../api/apiTypes';
 import { bookProvider } from '../../../../books/bookProvider';
 import { bookName, type BookAsset as StoredBook } from '../../../../books/bookTypes';
 import type { AnyAsset, BookAsset } from '../types';
+import { folderIdOf, tabFolderPath } from './assetFolders';
 import { DEFAULT_COVER, coverShape, heightShare, type CoverShape } from './coverFormats';
 
 /**
@@ -44,6 +45,13 @@ export interface BookPlace {
 
 const UNREAD: BookPlace = { cover: DEFAULT_COVER, shelf: heightShare(DEFAULT_COVER) };
 
+/** Folder id for a book's saved folder when that vault folder still exists, else null (shown at top level). */
+function bookFolderId(app: App, book: Pick<StoredBook, 'collection' | 'folder'>): string | null {
+  if (!book.folder) return null;
+  const path = `${tabFolderPath(book.collection, 'books')}/${book.folder}`;
+  return app.vault.getAbstractFileByPath(path) instanceof TFolder ? folderIdOf(path) : null;
+}
+
 /** A stored book as the asset manager shows it, with what its provider says of it now. */
 export function bookCard(app: App, book: StoredBook, status: BookStatus | null, place: BookPlace = UNREAD): BookAsset {
   return {
@@ -52,7 +60,7 @@ export function bookCard(app: App, book: StoredBook, status: BookStatus | null, 
     type: 'books',
     thumbnailUrl: coverUrl(app, book),
     tags: [...book.tags],
-    folderId: null,
+    folderId: bookFolderId(app, book),
     modifiedAt: book.modifiedAt,
     status,
     cover: place.cover,

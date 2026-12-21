@@ -5,7 +5,7 @@ import { bookProvider } from '../../../../books/bookProvider';
 import { BookStore } from '../../../../books/BookStore';
 import type { BookAsset } from '../../../../books/bookTypes';
 import { followCollectionsLater } from '../../../../books/libraryBooks';
-import type { AnyAsset, CollectionOption } from '../types';
+import type { AnyAsset, CollectionOption, Folder } from '../types';
 import { addingCard, addingCardId, aspectShape, awaitsItsAdd, bookCard, coverUrl } from '../utils/bookCards';
 import { DEFAULT_COVER, heightShare } from '../utils/coverFormats';
 import { coverShapes, useCoverShapes } from './useCoverShapes';
@@ -58,7 +58,7 @@ export const booksUnread = (error: unknown): void => console.error('[Atlas] Read
  * When the collections change (renamed, deleted), every book is placed in its collection again and its provider told.
  * Without a provider nothing of this runs: the books are not read and no card is made.
  */
-export function useBookCards(app: App, collection: string, collections: readonly CollectionOption[], tabShown: boolean): BookCards {
+export function useBookCards(app: App, collection: string, collections: readonly CollectionOption[], tabShown: boolean, folders?: readonly Folder[]): BookCards {
   const provider = useBookProvider();
   const store = provider ? BookStore.forApp(app) : null;
   const books = useStoredBooks(store);
@@ -110,6 +110,7 @@ export function useBookCards(app: App, collection: string, collections: readonly
   const unshaped = useMemo(() => urls.filter((_, index) => shown[index]?.aspect === null), [urls, shown]);
   const shapesRead = useCoverShapes(unshaped);
 
+  const foldersKey = folders ? folders.map((folder) => folder.id).join('\n') : '';
   const cards = useMemo((): AnyAsset[] => {
     const covers = shown.map((book, index) => aspectShape(book.aspect) ?? coverShapes.get(urls[index] ?? '') ?? DEFAULT_COVER);
     const adds = pending.filter((add) => add.collectionId === collection);
@@ -124,7 +125,7 @@ export function useBookCards(app: App, collection: string, collections: readonly
     next.unshift(...adds.map((add, index) => addingCard(add, index, adds.length, { cover: addCovers[index] ?? DEFAULT_COVER, shelf })));
     previous.current = reconcileAssets(previous.current, next);
     return previous.current;
-  }, [app, books, shown, urls, provider, changes, shapesRead, pending, collection]);
+  }, [app, books, shown, urls, provider, changes, shapesRead, pending, collection, foldersKey]);
 
   // Without a provider there is nothing to read: the tab shows its module's offer at once.
   const loaded = store?.isLoaded() ?? true;
