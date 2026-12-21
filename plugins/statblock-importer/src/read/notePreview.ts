@@ -1,4 +1,5 @@
-import { matchedParts } from './sideSearch';
+import { isWordCharAt } from './searchQuery';
+import { bestMatch } from './sideSearch';
 
 /**
  * A highlight's note as the side list shows it, pure: its words without the marks of its Markdown, and where it starts
@@ -30,28 +31,84 @@ const IN_VIEW = 100;
 const IN_VIEW_LINES = 3;
 /** About the words kept before a match further on, so that it reads in its sentence. */
 const LEAD = 24;
+/** A note longer than this many lines shows only a window around a match while searched, of this many lines. */
+const LONG_LINES = 12;
+const WINDOW_LINES = 8;
 
-/** Where in `text` the first piece a search's `words` find begins; `null` where they find none. */
-function firstMatch(text: string, words: readonly string[]): number | null {
-  let at = 0;
-  for (const part of matchedParts(text, words)) {
-    if (part.matched) return at;
-    at += part.text.length;
-  }
-  return null;
-}
-
-/**
- * Where `text` shown under its highlight starts: at its beginning, unless what `words` find first lies past its first
- * lines; then at the line it is on, or a few words before it where that line begins long before.
- */
-export function noteStart(text: string, words: readonly string[]): number {
-  const found = firstMatch(text, words);
-  if (found === null) return 0;
-  const before = text.slice(0, found);
-  if (found <= IN_VIEW && before.split('\n').length <= IN_VIEW_LINES) return 0;
-  const line = before.lastIndexOf('\n') + 1;
+/** Where a match at `found` reads in its sentence: the line it is on, or a few words before it where that line begins long before. */
+function leadIn(text: string, found: number): number {
+  const line = text.lastIndexOf('\n', found - 1) + 1;
   if (found - line <= LEAD) return line;
   const space = text.indexOf(' ', found - LEAD);
   return space >= 0 && space < found ? space + 1 : found;
+}
+
+/**
+ * Where `text` shown under its highlight starts: at its beginning, unless the best of what `words` find lies past its
+ * first lines; then where that reads in its sentence.
+ */
+export function noteStart(text: string, words: readonly string[]): number {
+  const found = bestMatch(text, words)?.start ?? null;
+  if (found === null) return 0;
+  const before = text.slice(0, found);
+  if (found <= IN_VIEW && before.split('\n').length <= IN_VIEW_LINES) return 0;
+  return leadIn(text, found);
+}
+
+/** The lines `text` takes where a line holds `perLine` characters: each of its own lines, wrapped. */
+export function visualLines(text: string, perLine: number): number {
+  let lines = 0;
+  for (const line of text.split('\n')) lines += Math.max(1, Math.ceil(line.length / perLine));
+  return lines;
+}
+
+/** About the characters a line holds, where `text` was seen to take `lines` lines: the fewest that fit it in them. */
+export function charsPerLine(text: string, lines: number): number {
+  let low = 1;
+  let high = Math.max(1, text.length);
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2);
+    if (visualLines(text, middle) <= lines) high = middle;
+    else low = middle + 1;
+  }
+  return low;
+}
+
+/** Where `lines` lines of `perLine` characters, read from `from` towards `step` (1 on, -1 back), end in `text`. */
+function walk(text: string, from: number, perLine: number, lines: number, step: 1 | -1): number {
+  let line = 1;
+  let column = 0;
+  for (let at = from; step > 0 ? at < text.length : at > 0; at += step) {
+    const char = text[step > 0 ? at : at - 1];
+    column = char === '\n' ? 0 : column + 1;
+    if (char === '\n' || column > perLine) {
+      line++;
+      if (char !== '\n') column = 1;
+      if (line > lines) return at;
+    }
+  }
+  return step > 0 ? text.length : 0;
+}
+
+/** Whether `at` falls inside a word of `text`, between two of its letters. */
+const insideWord = (text: string, at: number): boolean => isWordCharAt(text, at - 1) && isWordCharAt(text, at);
+
+/**
+ * The piece of a long note shown while searched: a few lines from just before the best of what `words` find, cut at
+ * words; `null` where all of it shows (it takes few lines, its lines' width is not known yet, or nothing is found).
+ */
+export function noteWindow(text: string, words: readonly string[], perLine: number | null): { readonly start: number; readonly end: number } | null {
+  if (perLine === null || visualLines(text, perLine) <= LONG_LINES) return null;
+  const best = bestMatch(text, words);
+  if (!best) return null;
+  let start = leadIn(text, best.start);
+  // A match at the start of its line reads with the line before it.
+  if (start > 0 && text[start - 1] === '\n') start = walk(text, start - 1, perLine, 1, -1);
+  let end = Math.max(walk(text, start, perLine, WINDOW_LINES, 1), best.end);
+  if (end >= text.length) start = Math.min(start, walk(text, text.length, perLine, WINDOW_LINES, -1));
+  while (start > 0 && start < best.start && insideWord(text, start)) start++;
+  while (end < text.length && end > best.end && insideWord(text, end)) end--;
+  while (start < best.start && /\s/u.test(text[start] ?? '')) start++;
+  while (end > best.end && /\s/u.test(text[end - 1] ?? '')) end--;
+  return { start, end };
 }

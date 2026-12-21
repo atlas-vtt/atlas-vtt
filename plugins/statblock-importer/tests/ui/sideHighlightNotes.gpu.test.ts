@@ -28,11 +28,17 @@ afterEach(async () => {
 
 const settle = (ms = 300): Promise<void> => act(async () => new Promise((done) => setTimeout(done, ms)));
 
-async function opened(): Promise<ToolBook> {
+/** A note whose sentence a search looks for stands on its fifth line, past the three the list shows. */
+const FIFTH = 'I write this down.\nIt is a pain.\nThe barrow is cold.\nThe wind howls.\nI really like this note taking, it keeps the book close.';
+const SENTENCE = 'I really like this note taking';
+/** A note of thirty lines, a sentence a search looks for on its twenty-first. */
+const LONG = [...Array.from({ length: 20 }, (_, at) => `Line ${at + 1} of the barrow's long record, kept by the ferryman.`), 'Only the bog lights know the way across the mire.', ...Array.from({ length: 10 }, (_, at) => `Line ${at + 21} of the record.`)].join('\n');
+
+async function opened(note = NOTE): Promise<ToolBook> {
   const one = await openToolBook({ mode: 'floating', width: 1100, height: 700, page: 1, layout: 'single' });
   book = one;
   act(() => {
-    one.job.reader.edit({ type: 'highlight', highlight: { id: 'h1', page: 8, rects: [[72, 100, 189, 112]], text: 'Open the gate', color: 'yellow', createdAt: 1, note: NOTE } });
+    one.job.reader.edit({ type: 'highlight', highlight: { id: 'h1', page: 8, rects: [[72, 100, 189, 112]], text: 'Open the gate', color: 'yellow', createdAt: 1, note } });
     one.job.reader.edit({ type: 'highlight', highlight: { id: 'h2', page: 2, rects: [[72, 100, 189, 112]], text: 'The wight wakes at dusk', color: 'blue', createdAt: 2 } });
   });
   await settle();
@@ -84,6 +90,39 @@ describe('a highlight\'s note in the side list', () => {
     const [, matchTop, , matchBottom] = box(match);
     await page.screenshot({ path: '__screenshots__/side-highlight-note-found.png', element: part(one.host, '.asi-reader-side') });
     expect([names, match.textContent, matchTop >= top - 0.5, matchBottom <= bottom + 0.5, getComputedStyle(match).fontWeight]).toEqual([['Open the gate'], 'ferryman', true, true, '600']);
+  });
+
+  it('opens by itself to show a sentence a search found on its fifth line, set apart as one, with Less', async () => {
+    const one = await opened(FIFTH);
+    await userEvent.click(part(one.host, '.asi-reader-side__search-field'));
+    await userEvent.keyboard('i really like this note taking');
+    await settle();
+    const shown = part(one.host, '.asi-reader-side__note-text');
+    const marks = [...shown.querySelectorAll('.asi-side-match')].map((each) => each.textContent);
+    const match = part(shown, '.asi-side-match');
+    const [, top, , bottom] = box(shown);
+    const [, matchTop, , matchBottom] = box(match);
+    await page.screenshot({ path: '__screenshots__/side-highlight-note-sentence.png', element: part(one.host, '.asi-reader-side') });
+    expect([marks, matchTop >= top - 0.5, matchBottom <= bottom + 0.5, shown.scrollHeight <= shown.clientHeight + 1, part(one.host, '.asi-reader-side__note-more').textContent]).toEqual([
+      [SENTENCE], true, true, true, t('reader.note.less'),
+    ]);
+  });
+
+  it('shows a long note only around what a search found, in a few lines cut with an ellipsis', async () => {
+    const one = await opened(LONG);
+    await userEvent.click(part(one.host, '.asi-reader-side__search-field'));
+    await userEvent.keyboard('bog lights');
+    await settle();
+    const shown = part(one.host, '.asi-reader-side__note-text');
+    const match = part(shown, '.asi-side-match');
+    const [, top, , bottom] = box(shown);
+    const [, matchTop, , matchBottom] = box(match);
+    const lines = Math.round(shown.clientHeight / parseFloat(getComputedStyle(shown).lineHeight));
+    const text = shown.textContent ?? '';
+    await page.screenshot({ path: '__screenshots__/side-highlight-note-window.png', element: part(one.host, '.asi-reader-side') });
+    expect([match.textContent, matchTop >= top - 0.5, matchBottom <= bottom + 0.5, text.startsWith('…'), text.endsWith('…'), lines >= 4 && lines <= 10]).toEqual([
+      'bog lights', true, true, true, true, true,
+    ]);
   });
 
   it('turns to its highlight when pressed, its note open there', async () => {
