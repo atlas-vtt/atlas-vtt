@@ -149,7 +149,7 @@ describe('the search of each side list', () => {
     expect([first, document.activeElement === field(host), up.defaultPrevented, turned.mock.calls.length]).toEqual(['The Mire12', true, true, 0]);
   });
 
-  it('clears its text on Escape, and on the next gives the focus back to the pages, the key going no further', () => {
+  it('clears its text on Escape, back to the list as its folds leave it, and on the next gives the focus back to the pages, the key going no further', () => {
     const { host } = mounted();
     const beyond = vi.fn();
     document.addEventListener('keydown', beyond);
@@ -158,7 +158,7 @@ describe('the search of each side list', () => {
     const first = [field(host).value, document.activeElement === field(host), rows(host).length];
     press(field(host), 'Escape');
     document.removeEventListener('keydown', beyond);
-    expect([first, document.activeElement?.className, beyond.mock.calls.length]).toEqual([['', true, 5], 'asi-book-spread', 0]);
+    expect([first, document.activeElement?.className, beyond.mock.calls.length]).toEqual([['', true, 2], 'asi-book-spread', 0]);
   });
 
   it('leaves the page keys to the field: Space, the arrows, Home and End move its caret and turn no page', () => {

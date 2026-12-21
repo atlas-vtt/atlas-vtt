@@ -62,6 +62,8 @@ export interface ToolBookPlace {
   readonly playerView?: boolean;
   /** An Atlas with no dice roller (`false`), as one older than it. */
   readonly dice?: boolean;
+  /** The Atlas collection the book is in; none by default. */
+  readonly collectionId?: string;
   /** Atlas holds each picture it is to show until `letShow` (`true`), as a slow one does. */
   readonly holdShow?: boolean;
   /** Milliseconds each region of a page takes to draw, as the PDF's worker takes them; none by default. */
@@ -119,6 +121,8 @@ export interface ToolBook {
   readonly letShow: () => void;
   /** Escape pressed in the panel, as Obsidian hands it to the book's scope: whether the book took it. */
   readonly escape: () => boolean;
+  /** `key` pressed on the pages, plain or with Ctrl/Cmd (`mod`), as Obsidian hands it to the book's scope: whether the book took it. */
+  readonly press: (key: string, mod?: boolean) => boolean;
   readonly unmount: () => Promise<void>;
 }
 
@@ -154,7 +158,7 @@ export async function pageWorkers(renders: number[], regions: Region[], regionMs
 }
 
 /** The book open in its panel, laid out by the importer's stylesheet in `place`. */
-export async function openToolBook({ mode, width = 1100, height = 700, theme = 'dark', bookOnly = false, layout = 'spread', page = 0, extracts = false, playerView = true, dice = true, holdShow = false, regionMs = 0, outline = [], pdf, paper, imageDraws = {}, shelf, kept }: ToolBookPlace): Promise<ToolBook> {
+export async function openToolBook({ mode, width = 1100, height = 700, theme = 'dark', bookOnly = false, layout = 'spread', page = 0, extracts = false, playerView = true, dice = true, collectionId, holdShow = false, regionMs = 0, outline = [], pdf, paper, imageDraws = {}, shelf, kept }: ToolBookPlace): Promise<ToolBook> {
   const renders: number[] = [];
   const regions: Region[] = [];
   const shown: Shown[] = [];
@@ -239,7 +243,7 @@ export async function openToolBook({ mode, width = 1100, height = 700, theme = '
   const root = createRoot(host);
   const buttons = createRoot(controls);
   await act(async () => {
-    root.render(React.createElement(PanelProvider, { value: panelOf(job, { app: vault.app, settings, keys, setShape, widen, canWiden, ...(kept && { kept }) }), children: React.createElement(BookShell, { inbox: new PlaceInbox() }) }));
+    root.render(React.createElement(PanelProvider, { value: panelOf(job, { app: vault.app, settings, keys, setShape, widen, canWiden, collectionId: () => collectionId ?? null, ...(kept && { kept }) }), children: React.createElement(BookShell, { inbox: new PlaceInbox() }) }));
     buttons.render(React.createElement(PanelButtons, { mode, disabled: false, onPlace: () => undefined }));
   });
   const drawn = (): number => host.querySelectorAll('.asi-reader-page canvas[data-drawn]').length;
@@ -255,6 +259,15 @@ export async function openToolBook({ mode, width = 1100, height = 700, theme = '
       act(() => {
         const func = bound.get('|Escape');
         taken = func ? func(new KeyboardEvent('keydown', { key: 'Escape' })) === false : false;
+      });
+      return taken;
+    },
+    press: (key, mod = false) => {
+      const event = new KeyboardEvent('keydown', { key, ctrlKey: mod, bubbles: true, cancelable: true });
+      Object.defineProperty(event, 'target', { value: host.querySelector('.asi-book-spread') ?? host });
+      let taken = false;
+      act(() => {
+        taken = bound.get(`${mod ? 'Mod' : ''}|${key.toLowerCase()}`)?.(event) === false;
       });
       return taken;
     },

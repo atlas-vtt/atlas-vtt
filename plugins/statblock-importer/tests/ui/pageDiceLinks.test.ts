@@ -69,7 +69,7 @@ afterEach(async () => {
   document.body.replaceChildren();
 });
 
-async function mountReader(pageData: ReaderPageData = PAGE_DATA, accepts = true): Promise<{
+async function mountReader(pageData: ReaderPageData = PAGE_DATA, accepts = true, collectionId: () => string | null = () => null): Promise<{
   readonly host: HTMLElement;
   readonly rolls: { readonly formula: string; readonly options?: DiceRollOptions }[];
   readonly opened: ViewPlace[];
@@ -124,7 +124,7 @@ async function mountReader(pageData: ReaderPageData = PAGE_DATA, accepts = true)
   await act(async () => {
     root.render(React.createElement(
       PanelProvider,
-      { value: panelOf(session, { settings, view }), children: React.createElement(BookShell, { inbox: new PlaceInbox() }) },
+      { value: panelOf(session, { settings, view, collectionId }), children: React.createElement(BookShell, { inbox: new PlaceInbox() }) },
     ));
   });
   await act(async () => new Promise((done) => setTimeout(done, 40)));
@@ -174,6 +174,30 @@ describe('page dice links in ReaderView', () => {
     const { host } = await mountReader(PAGE_DATA, false);
     act(() => host.querySelector<HTMLButtonElement>('.asi-reader-dice')!.click());
     expect(Notice.shown).toEqual([t('reader.dice.failed', { formula: '2d6+3' })]);
+  });
+
+  it('rolls a bonus printed alone with the book\'s collection, as it is when rolled', async () => {
+    const text = 'Shortsword +4 to hit.';
+    const pageData: ReaderPageData = {
+      toPage: [1, 0, 0, -1, 0, 800],
+      lines: [{
+        first: 0,
+        text,
+        boxes: [...text].flatMap((_, i) => [40 + i * 7, 100, 47 + i * 7, 112]),
+        box: [40, 100, 40 + text.length * 7, 112],
+        dir: [1, 0],
+      }],
+      links: [],
+    };
+    let collection: string | null = 'dragons';
+    const { host, rolls } = await mountReader(pageData, true, () => collection);
+    const bonus = host.querySelector<HTMLButtonElement>('.asi-reader-dice')!;
+    expect(bonus.getAttribute('data-dice-formula')).toBe('+4');
+    act(() => bonus.click());
+    expect(rolls).toEqual([{ formula: '+4', options: expect.objectContaining({ collectionId: 'dragons' }) }]);
+    collection = null;
+    act(() => bonus.click());
+    expect(rolls[1]?.options).not.toHaveProperty('collectionId');
   });
 
   it('skips a dice hit that overlaps an active page reference', async () => {

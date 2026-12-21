@@ -14,7 +14,7 @@ import { openToolBook, type ToolBook } from '../support/toolBook';
 
 /**
  * Click-to-roll dice expressions in a real PDF through the plugin's MuPDF worker:
- * verifies the faint underline at rest, the frame and fill under the pointer, the hover tooltip, left-click rolling with normalized formulas & document,
+ * verifies every roll Atlas finds a link (a bonus printed alone too), the faint underline at rest, the frame and fill under the pointer, the hover tooltip, left-click rolling with normalized formulas & document,
  * right-click advantage/disadvantage menu, text selection across dice without firing rolls, margin cropping
  * keeping hit boxes aligned, and rendering nothing when Atlas lacks `api.dice`.
  */
@@ -71,6 +71,7 @@ async function openDiceBook(dice = true): Promise<ToolBook> {
     page: 1,
     layout: 'single',
     dice,
+    collectionId: 'dragons',
     pdf: { ...pdf, workers: inPageWorkers() },
   });
   await settle(500);
@@ -93,12 +94,12 @@ async function waitForDiceButtons(one: ToolBook): Promise<HTMLButtonElement[]> {
 }
 
 describe('click-to-roll dice in PDF text', () => {
-  it('detects only genuine dice, shows tooltip on hover, rolls on click, and offers advantage/disadvantage on right-click', async () => {
+  it('links every roll, a bare bonus too, shows tooltip on hover, rolls on click with the book\'s collection, and offers advantage/disadvantage on right-click', async () => {
     const one = await openDiceBook(true);
     const buttons = await waitForDiceButtons(one);
 
-    // Only 2d6+3, 1d8-1, and d20 are dice links; traps (3D, 5 ft, +4, 2024) render nothing.
-    expect(buttons.map((btn) => btn.getAttribute('data-dice-formula'))).toEqual(['2d6+3', '1d8-1', 'd20']);
+    // 2d6+3, 1d8-1, d20 and the bare +4 are dice links; 3D, 5 ft and 2024 render nothing.
+    expect(buttons.map((btn) => btn.getAttribute('data-dice-formula'))).toEqual(['2d6+3', '1d8-1', 'd20', '+4']);
 
     const first = buttons[0]!;
     expect(first.getAttribute('aria-label')).toBe(t('reader.dice.roll', { formula: '2d6+3' }));
@@ -120,11 +121,13 @@ describe('click-to-roll dice in PDF text', () => {
     await userEvent.click(first);
     await userEvent.click(buttons[1]!);
     await userEvent.click(buttons[2]!);
+    await userEvent.click(buttons[3]!);
     await settle(150);
     expect(one.rolls).toEqual([
-      { formula: '2d6+3', options: { label: 'Book', document } },
-      { formula: '1d8-1', options: { label: 'Book', document } },
-      { formula: 'd20', options: { label: 'Book', document } },
+      { formula: '2d6+3', options: { label: 'Book', collectionId: 'dragons', document } },
+      { formula: '1d8-1', options: { label: 'Book', collectionId: 'dragons', document } },
+      { formula: 'd20', options: { label: 'Book', collectionId: 'dragons', document } },
+      { formula: '+4', options: { label: 'Book', collectionId: 'dragons', document } },
     ]);
 
     // Right-click opens dice context menu with normal, advantage, and disadvantage items.
@@ -144,15 +147,24 @@ describe('click-to-roll dice in PDF text', () => {
       menu?.items[2]?.handler?.(new MouseEvent('click'));
     });
     expect(one.rolls).toEqual([
-      { formula: '2d6+3', options: { label: 'Book', advantage: 'advantage', document } },
-      { formula: '2d6+3', options: { label: 'Book', advantage: 'disadvantage', document } },
+      { formula: '2d6+3', options: { label: 'Book', collectionId: 'dragons', advantage: 'advantage', document } },
+      { formula: '2d6+3', options: { label: 'Book', collectionId: 'dragons', advantage: 'disadvantage', document } },
     ]);
+
+    // A bare bonus takes a side too: Atlas rolls it by the collection's dice set's rule.
+    one.rolls.length = 0;
+    act(() => {
+      buttons[3]!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 200, clientY: 200 }));
+    });
+    const bonusMenu = Reflect.get(Menu, 'shown') as { items: { handler: ((ev: MouseEvent) => void) | null }[] } | null;
+    act(() => bonusMenu?.items[1]?.handler?.(new MouseEvent('click')));
+    expect(one.rolls).toEqual([{ formula: '+4', options: { label: 'Book', collectionId: 'dragons', advantage: 'advantage', document } }]);
   });
 
   it('keeps text selection across dice working without firing a roll and keeps hit boxes aligned under margin crop', async () => {
     const one = await openDiceBook(true);
     const buttons = await waitForDiceButtons(one);
-    expect(buttons.length).toBe(3);
+    expect(buttons.length).toBe(4);
 
     // Hover the page so TextLayer mounts.
     const sheet = sheetOf(one);
@@ -197,7 +209,7 @@ describe('click-to-roll dice in PDF text', () => {
 
     await userEvent.click(croppedDice);
     await settle(150);
-    expect(one.rolls).toEqual([{ formula: '2d6+3', options: { label: 'Book', document } }]);
+    expect(one.rolls).toEqual([{ formula: '2d6+3', options: { label: 'Book', collectionId: 'dragons', document } }]);
   });
 
   it('renders no dice overlays when Atlas lacks api.dice', async () => {

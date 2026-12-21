@@ -1,9 +1,11 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Link, PanelLeft } from 'lucide-react';
 import { t } from '../../i18n';
 import type { StatblockName } from '../../read/bookSearch';
 import { pageSubpath } from '../../read/readerLinks';
 import { Button, LabelTooltip } from '../common/primitives';
+import { usePanel } from '../panel/PanelContext';
+import { keyCapOf } from './bookKeys';
 import { BookFind, type FindMark } from './BookFind';
 import { BookmarkToggle } from './BookmarkButtons';
 import { BookOnlyButton, PageSteps, ViewButtons } from './PageButtons';
@@ -14,14 +16,21 @@ import { useReader } from './ReaderContext';
 import { useBarHost } from '../tools/toolHosts';
 import { WayBackButton } from './WayBackButton';
 
-/** Copies a link to the page in view, or drags it out: into a note, or onto Atlas's map as a pin. */
+/** Copies a link to the page in view, as L does, or drags it out: into a note, or onto Atlas's map as a pin. */
 function PageLinkButton(): React.JSX.Element {
+  const { keys } = usePanel();
   const { viewer } = usePages();
   const { link } = useReader();
-  const pageLink = (): string | null => link(pageSubpath(viewer.page), viewer.page);
+  const page = viewer.page;
+  const pageLink = (): string | null => link(pageSubpath(page), page);
+  useEffect(() => keys.useAction('copyLink', () => {
+    copyLink(link(pageSubpath(page), page));
+    return true;
+  }), [keys, link, page]);
+  const label = t('reader.copyPageLinkKey', { key: keyCapOf('copyLink') });
   return (
-    <LabelTooltip label={t('reader.copyPageLink')}>
-      <Button type="button" variant="ghost" size="icon" aria-label={t('reader.copyPageLink')} draggable onDragStart={(event) => dragLink(event, pageLink())} onClick={() => copyLink(pageLink())}>
+    <LabelTooltip label={label}>
+      <Button type="button" variant="ghost" size="icon" aria-label={label} draggable onDragStart={(event) => dragLink(event, pageLink())} onClick={() => copyLink(pageLink())}>
         <Link aria-hidden />
       </Button>
     </LabelTooltip>

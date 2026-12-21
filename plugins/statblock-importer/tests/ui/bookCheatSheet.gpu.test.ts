@@ -162,6 +162,25 @@ describe('the cheat sheet modal and keyboard behaviour', () => {
     expect([first.host.querySelector('.asi-cheat-sheet') !== null, second.host.querySelector('.asi-cheat-sheet') !== null]).toEqual([false, true]);
   });
 
+  it('lists W, D, L, B and plain F, each with its keycap seen in its section', async () => {
+    const opened = await openToolBook({ mode: 'floating', width: 1100, height: 700, page: 3 });
+    books.push(opened);
+    act(() => opened.host.querySelector<HTMLButtonElement>(`.asi-book-header [aria-label="${t('book.cheatSheet.title')}"]`)?.click());
+    await settle();
+    const rowOf = (label: string): [string, string] | null => {
+      const row = [...opened.host.querySelectorAll('.asi-cheat-sheet__row')].find((each) => each.querySelector('dt')?.textContent === label);
+      const scrolled = row?.closest<HTMLElement>('.asi-cheat-sheet__section');
+      scrolled?.scrollIntoView({ block: 'nearest' });
+      const cap = row?.querySelector('.asi-cheat-sheet__cap');
+      const seen = cap ? document.elementFromPoint((boxOf(cap).left + boxOf(cap).right) / 2, (boxOf(cap).top + boxOf(cap).bottom) / 2) : null;
+      return row && seen && cap?.contains(seen) ? [row.closest('section')?.querySelector('h3')?.textContent ?? '', cap.textContent ?? ''] : null;
+    };
+    expect(([t('book.keys.close'), t('book.keys.duplicate'), t('book.keys.copyLink'), t('book.keys.bookmark'), t('book.keys.findPage')]).map(rowOf)).toEqual([
+      [t('book.keys.group.window'), 'W'], [t('book.keys.group.window'), 'D'], [t('book.keys.group.marks'), 'L'], [t('book.keys.group.marks'), 'B'], [t('book.keys.group.search'), 'F'],
+    ]);
+    await page.screenshot({ path: '__screenshots__/cheat-sheet-letters.png' });
+  });
+
   for (const theme of ['dark', 'light'] as const satisfies readonly Theme[]) {
     it(`meets >= 4.5:1 contrast on headings, rows, keycaps, gestures and footer in ${theme} theme`, async () => {
       const opened = await openToolBook({ mode: 'floating', width: 1100, height: 700, page: 3, theme });

@@ -12,6 +12,7 @@ export function panelOf(session: BookSession, parts: Partial<Omit<Panel, 'sessio
     settings: {} as ImporterSettings,
     keys: new ScanKeys(),
     name: { subscribe: () => () => undefined, getSnapshot: () => session.fileName.replace(/\.pdf$/i, '') },
+    collectionId: () => null,
     showLibrary: () => undefined,
     pickPdf: () => undefined,
     showFull: () => undefined,

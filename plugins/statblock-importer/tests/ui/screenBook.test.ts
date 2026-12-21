@@ -95,11 +95,11 @@ describe('a book in a box of Atlas\'s DM screen', () => {
     act(() => void book.screens.show(book.rig.job.sha256, book.host));
     await settle();
     const marked = (root: ParentNode): number => root.querySelectorAll('.asi-book-marks__rows li').length;
-    act(() => book.host.querySelector<HTMLButtonElement>(`[aria-label="${t('book.bookmarks.mark')}"]`)?.click());
+    act(() => book.host.querySelector<HTMLButtonElement>(`[aria-label="${t('book.bookmarks.markKey', { key: 'B' })}"]`)?.click());
     await settle();
     expect([marked(book.host), marked(panel.host)]).toEqual([1, 1]);
     panel.click(named(panel.host, t('book.next')));
-    panel.click(named(panel.host, t('book.bookmarks.mark')));
+    panel.click(named(panel.host, t('book.bookmarks.markKey', { key: 'B' })));
     await settle();
     expect([marked(book.host), marked(panel.host)]).toEqual([2, 2]);
     panel.unmount();

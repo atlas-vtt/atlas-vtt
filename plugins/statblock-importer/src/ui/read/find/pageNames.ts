@@ -19,3 +19,11 @@ export function pageShort(page: number, numbers?: PageNumbers): string {
 export function pageLong(page: number, numbers?: PageNumbers): string {
   return t('book.pageLabel', { page: labelOf(page, numbers) });
 }
+
+/** Over several pages, first to last: "Pages 17–18"; one page as `pageLong` names it. */
+export function pagesLong(pages: readonly number[], numbers?: PageNumbers): string {
+  const first = pages[0] ?? 0;
+  const last = pages.at(-1) ?? first;
+  if (first === last) return pageLong(first, numbers);
+  return t('book.find.onPages', { first: labelOf(first, numbers), last: labelOf(last, numbers) });
+}

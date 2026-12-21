@@ -7,7 +7,7 @@ import { pageReferences } from '../../read/pageReferences';
 import type { ReaderPage } from '../../read/readerTypes';
 import { LabelTooltip } from '../common/primitives';
 import { showNotice } from '../notice/notices';
-import { useAtlas, useBookName } from '../panel/PanelContext';
+import { useAtlas, useBookName, usePanel } from '../panel/PanelContext';
 import { usePageNumbers } from './PageNumbersContext';
 import { rangeRects, rectsOverlap } from './pageText';
 import { placed, type PageSize } from './placed';
@@ -24,11 +24,13 @@ const DRAG_THRESHOLD = 4;
 /**
  * Click-to-roll overlays for the rolls in a page's text (`pageDice`): rendered only while Atlas exposes its dice roller,
  * skipped where a PDF link or active page reference already claims the text, marked by a faint underline, click to roll,
- * and right-click menu for advantage or disadvantage. A roll Atlas refuses says so.
+ * and right-click menu for advantage or disadvantage. A roll goes with the book's collection, whose dice a bare bonus
+ * rolls with. A roll Atlas refuses says so.
  */
 export function PageDiceLinks({ data, pageIndex, page }: { data: ReaderPage; pageIndex: number; page: PageSize }): React.JSX.Element | null {
   const dice = useAtlas()?.dice ?? null;
   const bookTitle = useBookName();
+  const { collectionId } = usePanel();
   const numbers = usePageNumbers();
   const press = useRef<{ readonly x: number; readonly y: number; readonly hadSelection: boolean } | null>(null);
 
@@ -52,8 +54,10 @@ export function PageDiceLinks({ data, pageIndex, page }: { data: ReaderPage; pag
   if (!dice || boxes.length === 0) return null;
 
   const rollWith = (formula: string, doc: Document, advantage?: 'advantage' | 'disadvantage'): void => {
+    const collection = collectionId();
     const rolled = dice.roll(formula, {
       ...(bookTitle && { label: bookTitle }),
+      ...(collection && { collectionId: collection }),
       ...(advantage && { advantage }),
       document: doc,
     });

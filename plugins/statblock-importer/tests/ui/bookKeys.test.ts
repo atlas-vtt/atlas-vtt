@@ -2,7 +2,7 @@
 import type { Scope } from 'obsidian';
 import { describe, expect, it } from 'vitest';
 import { t } from '../../src/i18n';
-import { BOOK_KEY_GROUPS, BOOK_KEYS, bookCheatSheetSections, chordCaps, handoutKeyCap, isScopeKey, SCOPE_KEYS, type KeyChord } from '../../src/ui/read/bookKeys';
+import { BOOK_KEY_GROUPS, BOOK_KEYS, bookCheatSheetSections, chordCaps, isScopeKey, keyCapOf, SCOPE_KEYS, type BookAction, type KeyChord } from '../../src/ui/read/bookKeys';
 import { cheatSheetStoreFor } from '../../src/ui/read/cheatSheetState';
 import { listenScanKeys, registerScanKeys, ScanKeys } from '../../src/ui/read/scanKeys';
 
@@ -72,6 +72,7 @@ describe('the single source of truth table of book keys', () => {
     keys.useHandout(() => { fired.push('handout'); return true; });
     keys.useHelp(() => { fired.push('help'); return true; });
     keys.useEscape(() => { fired.push('escape'); return true; });
+    for (const action of ACTIONS) keys.useAction(action, () => { fired.push(action); return true; });
     const host = document.createElement('div');
     document.body.append(host);
     const stop = listenScanKeys(host, keys);
@@ -112,10 +113,116 @@ describe('the single source of truth table of book keys', () => {
   });
 
   it('names the handout key in both handout tooltips', () => {
-    const cap = handoutKeyCap();
+    const cap = keyCapOf('handout');
     expect(cap).toBe('H');
     expect(t('reader.tool.show')).toBe(`Create handout (${cap})`);
     expect(t('reader.show.takeBack')).toBe(`Dismiss handout (${cap})`);
+  });
+
+  it('lists W, D, L, B and plain F in the cheat sheet, each in its group, F apart from Ctrl+F', () => {
+    const rows = bookCheatSheetSections(false).flatMap((section) => section.rows.map((row) => [section.id, row.id, row.combos] as const));
+    const of = (id: string): readonly unknown[] | undefined => rows.find((row) => row[1] === id);
+    expect([of('close'), of('duplicate'), of('copyLink'), of('bookmark'), of('findPage'), of('find')]).toEqual([
+      ['window', 'close', [['W']]],
+      ['window', 'duplicate', [['D']]],
+      ['marks', 'copyLink', [['L']]],
+      ['marks', 'bookmark', [['B']]],
+      ['search', 'findPage', [['F']]],
+      ['search', 'find', [['Ctrl', 'F']]],
+    ]);
+    expect([keyCapOf('close'), keyCapOf('duplicate'), keyCapOf('copyLink'), keyCapOf('bookmark'), keyCapOf('findPage')]).toEqual(['W', 'D', 'L', 'B', 'F']);
+  });
+});
+
+const ACTIONS: readonly BookAction[] = ['close', 'duplicate', 'copyLink', 'bookmark', 'findPage'];
+const LETTERS: Readonly<Record<BookAction, string>> = { close: 'w', duplicate: 'd', copyLink: 'l', bookmark: 'b', findPage: 'f' };
+
+describe('the letters of the book\'s actions in ScanKeys', () => {
+  it('runs each action on its plain letter, upper case too, and takes the key from whatever is under the book', () => {
+    const keys = new ScanKeys();
+    const fired: string[] = [];
+    for (const action of ACTIONS) keys.useAction(action, () => { fired.push(action); return true; });
+    const page = document.createElement('div');
+    const outside: string[] = [];
+    document.body.append(page);
+    // A listener of the window, as Atlas's map hears its shortcuts: a key the book used reaches it prevented.
+    const map = (event: KeyboardEvent): void => {
+      if (!event.defaultPrevented) outside.push(event.key);
+    };
+    window.addEventListener('keydown', map);
+    const stop = listenScanKeys(document.body, keys);
+    for (const action of ACTIONS) {
+      for (const key of [LETTERS[action], LETTERS[action].toUpperCase()]) {
+        const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+        page.dispatchEvent(event);
+        expect([action, key, event.defaultPrevented]).toEqual([action, key, true]);
+      }
+    }
+    expect(fired).toEqual(ACTIONS.flatMap((action) => [action, action]));
+    expect(outside).toEqual([]);
+    window.removeEventListener('keydown', map);
+    stop();
+    document.body.replaceChildren();
+  });
+
+  it('ignores the letters in text fields, with Ctrl/Alt/Meta/Shift, in the statblock sheet and while a dialog holds keys', () => {
+    const keys = new ScanKeys();
+    const fired: string[] = [];
+    for (const action of ACTIONS) keys.useAction(action, () => { fired.push(action); return true; });
+    const page = document.createElement('div');
+    const input = document.createElement('input');
+    const search = document.createElement('input');
+    search.type = 'search';
+    const textarea = document.createElement('textarea');
+    const note = document.createElement('div');
+    Object.defineProperty(note, 'isContentEditable', { value: true });
+    const sheet = document.createElement('div');
+    sheet.className = 'asi-book-sheet';
+    const inSheet = sheet.appendChild(document.createElement('span'));
+    document.body.append(page, input, search, textarea, note, sheet);
+    const stop = listenScanKeys(document.body, keys);
+    const press = (target: Element, key: string, mods: KeyboardEventInit = {}): boolean => {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...mods });
+      target.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    for (const key of Object.values(LETTERS)) {
+      for (const target of [input, search, textarea, note, inSheet]) expect([key, target.tagName, press(target, key)]).toEqual([key, target.tagName, false]);
+      for (const mods of [{ altKey: true }, { metaKey: true }, { shiftKey: true }]) expect([key, mods, press(page, key, mods)]).toEqual([key, mods, false]);
+      if (key !== 'f') expect([key, press(page, key, { ctrlKey: true })]).toEqual([key, false]);
+    }
+    const release = keys.hold();
+    for (const key of Object.values(LETTERS)) expect([key, press(page, key)]).toEqual([key, false]);
+    release();
+    expect(fired).toEqual([]);
+    stop();
+    document.body.replaceChildren();
+  });
+
+  it('leaves a letter whose action did nothing, and one with no action, to go on', () => {
+    const keys = new ScanKeys();
+    keys.useAction('duplicate', () => false);
+    const page = document.createElement('div');
+    document.body.append(page);
+    const stop = listenScanKeys(document.body, keys);
+    const events = ['d', 'w'].map((key) => new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    for (const event of events) page.dispatchEvent(event);
+    expect(events.map((event) => event.defaultPrevented)).toEqual([false, false]);
+    stop();
+    document.body.replaceChildren();
+  });
+
+  it('takes a letter off with the function useAction returned, and clear takes every one off', () => {
+    const keys = new ScanKeys();
+    let count = 0;
+    const off = keys.useAction('bookmark', () => { count++; return true; });
+    const event = (): KeyboardEvent => new KeyboardEvent('keydown', { key: 'b' });
+    expect(keys.action('bookmark', event())).toBe(true);
+    off();
+    expect(keys.action('bookmark', event())).toBe(false);
+    keys.useAction('bookmark', () => { count++; return true; });
+    keys.clear();
+    expect([keys.action('bookmark', event()), count]).toEqual([false, 1]);
   });
 });
 

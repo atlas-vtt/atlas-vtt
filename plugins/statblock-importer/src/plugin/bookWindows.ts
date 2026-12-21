@@ -5,7 +5,8 @@ import type { PanelEnd } from '../panels/LayerPanel';
 import { windowHandle } from '../panels/windowHandle';
 import { WindowButtons } from '../panels/WindowButtons';
 import { PortalRoot } from '../ui/common/PortalRoot';
-import type { BookOverlay, BookWindowsLink } from './BookOverlay';
+import type { BookOverlay } from './BookOverlay';
+import type { BookWindowsLink } from './bookWindowsLink';
 import { BOOK_WINDOW_VIEW, BookWindowView, type BookWindowHost } from './BookWindowView';
 import { viewOf } from './bookViews';
 

@@ -7,7 +7,8 @@ import { bookmarkEntries, bookmarkInView } from '../../read/bookmarks';
 import type { StatblockName } from '../../read/bookSearch';
 import { fold, matchesAll } from '../../read/sideSearch';
 import { Button, LabelTooltip } from '../common/primitives';
-import { useBookSession, usePageCount } from '../panel/PanelContext';
+import { useBookSession, usePageCount, usePanel } from '../panel/PanelContext';
+import { keyCapOf } from './bookKeys';
 import { BookmarkRow } from './BookmarkRow';
 import { usePages } from './PagesContext';
 import { shownPages } from './pageView';
@@ -77,19 +78,32 @@ export function BookmarkList({ statblocks, onGo, className, id, naming = null, w
   );
 }
 
-/** Marks the page in view (the page alone, or the first page of the spread), or takes the mark off the page in view that has one; `onMarked` hears of a page newly marked. */
+/**
+ * Marks the page in view (the page alone, or the first page of the spread), or takes the mark off the page in view that
+ * has one, as B does; `onMarked` hears of a page newly marked.
+ */
 export function BookmarkToggle({ onMarked }: { onMarked?: (page: number) => void }): React.JSX.Element {
   const job = useBookSession();
+  const { keys } = usePanel();
   const { viewer } = usePages();
   const pages = shownPages(viewer, usePageCount());
   const { page, marked } = bookmarkInView(useStore(job.reader.store, (record) => record.bookmarks), pages.length > 0 ? pages : [viewer.page]);
-  const toggle = marked ? t('book.bookmarks.unmark') : t('book.bookmarks.mark');
+  const toggle = t(marked ? 'book.bookmarks.unmarkKey' : 'book.bookmarks.markKey', { key: keyCapOf('bookmark') });
+  const press = (): void => {
+    job.reader.edit({ type: 'toggleBookmark', page });
+    if (!marked) onMarked?.(page);
+  };
+  const latest = useRef(press);
+  useEffect(() => {
+    latest.current = press;
+  });
+  useEffect(() => keys.useAction('bookmark', () => {
+    latest.current();
+    return true;
+  }), [keys]);
   return (
     <LabelTooltip label={toggle}>
-      <Button type="button" variant="ghost" size="icon" className="asi-book-marks__toggle" aria-label={toggle} aria-pressed={marked} onClick={() => {
-        job.reader.edit({ type: 'toggleBookmark', page });
-        if (!marked) onMarked?.(page);
-      }}>
+      <Button type="button" variant="ghost" size="icon" className="asi-book-marks__toggle" aria-label={toggle} aria-pressed={marked} onClick={press}>
         <Bookmark aria-hidden />
       </Button>
     </LabelTooltip>

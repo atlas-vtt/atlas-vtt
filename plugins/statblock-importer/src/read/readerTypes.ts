@@ -56,6 +56,8 @@ export interface ReaderRecord {
   readonly layers?: Readonly<Record<string, boolean>>;
   /** Per-book margin cropping preference (omitted when off). */
   readonly crop?: PageCrop;
+  /** The keys of the contents' entries opened by hand (`outlineFolds.ts`); every other entry is closed. */
+  readonly contentsOpen?: readonly string[];
   /** The fields of its file this version does not know (a later one wrote them), written back as they were. */
   readonly unknown?: Readonly<Record<string, unknown>>;
 }

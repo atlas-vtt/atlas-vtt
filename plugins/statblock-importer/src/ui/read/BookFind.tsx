@@ -7,13 +7,18 @@ import { placeOfHit, type HeadingHit, type SearchPlace, type TextLineHit } from 
 import { MIN_SEARCH_CHARS, parseSearchQuery } from '../../read/searchQuery';
 import { Button, LabelTooltip } from '../common/primitives';
 import { useBookSession, usePageCount, usePanel } from '../panel/PanelContext';
+import { usePageNumbers } from './PageNumbersContext';
+import { shownPages } from './pageView';
 import { FindField } from './find/FindField';
 import { hitKey, rowOfHit } from './find/findList';
 import { FindNote, noteOf, shelfNotes } from './find/FindNote';
 import { markHitOf, type FindMark } from './find/foundMark';
+import { pagesLong } from './find/pageNames';
+import { withinPages, type PageScope } from './find/pageScope';
 import { FindResults } from './find/FindResults';
 import { findKey, NO_CURSOR, placeOfCursor, type FindCursor } from './find/findWalk';
 import { useFindLists } from './find/useFindLists';
+import { useCrowdedFind } from './find/useCrowdedFind';
 import { useFindRoom } from './find/useFindRoom';
 import { useFoundMarks } from './find/useFoundMarks';
 import { useHandover } from './find/useHandover';
@@ -44,11 +49,12 @@ interface BookFindProps {
  * that book with the search and the result handed to it, while this book stays open.
  * It comes back as the query changes, an arrow key is pressed or the field is clicked. Escape or the field's close
  * button closes the search, which keeps its query for the next time; so does a press elsewhere while nothing is searched.
+ * F opens it held to the pages in view, which its field names until the whole book or all books are asked for.
  */
 export function BookFind({ statblocks, onMark }: BookFindProps): React.JSX.Element {
   const { keys } = usePanel();
   const { shelf, sha256 } = useBookSession();
-  const { dispatch } = usePages();
+  const { viewer, dispatch } = usePages();
   const reader = useOptionalReader();
   const pageCount = usePageCount();
   const [open, setOpen] = useState(false);
@@ -57,11 +63,15 @@ export function BookFind({ statblocks, onMark }: BookFindProps): React.JSX.Eleme
   const [cursor, setCursor] = useState<FindCursor>(NO_CURSOR);
   // An Enter before the query's results are there: it goes to the first as it comes.
   const [awaiting, setAwaiting] = useState<string | null>(null);
+  const [held, setHeld] = useState<PageScope>(null);
   const root = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const listId = useId();
-  const { result, stale } = useHeldText(useBookSearch(open ? query : '', statblocks ?? NO_NAMES));
-  const { list, all, others } = useFindLists(result, shelf, sha256, query, open);
+  const searchedBook = useHeldText(useBookSearch(open ? query : '', statblocks ?? NO_NAMES));
+  const { stale } = searchedBook;
+  const result = useMemo(() => withinPages(searchedBook.result, held), [searchedBook.result, held]);
+  const { list, all, others } = useFindLists(result, shelf, sha256, query, open, held !== null);
+  const numbers = usePageNumbers();
   const at = useMemo(() => placeOfCursor(list, cursor), [list, cursor]);
   // The pages' text is searched from two characters on; a page's number may be one.
   const searched = open && parseSearchQuery(query).charCount >= MIN_SEARCH_CHARS;
@@ -69,20 +79,24 @@ export function BookFind({ statblocks, onMark }: BookFindProps): React.JSX.Eleme
   const placeholder = t(statblocks === null ? 'tokens.findPlaceholder' : 'book.find.placeholder');
   const busy = result.status === 'searching' || result.status === 'indexing';
   const found = useFoundMarks(onMark);
+  useCrowdedFind(root, open);
   useFindRoom(root, open);
 
   const focusField = useCallback((): void => {
     field.current?.focus();
     field.current?.select();
   }, []);
-  const show = useCallback((): void => {
+  const show = useCallback((pages: PageScope = null): void => {
     setOpen(true);
     setListed(true);
+    setHeld(pages);
+    setCursor(NO_CURSOR);
   }, []);
   // Closed, the search keeps its query and forgets where it stood: opened again, it starts at the first result.
   const { light, clear } = found;
   const close = useCallback((): void => {
     setOpen(false);
+    setHeld(null);
     setCursor(NO_CURSOR);
     clear();
   }, [clear]);
@@ -90,6 +104,13 @@ export function BookFind({ statblocks, onMark }: BookFindProps): React.JSX.Eleme
     show();
     focusField();
   }), [keys, show, focusField]);
+  const { page, layout } = viewer;
+  const inView = useMemo(() => shownPages({ page, layout }, pageCount), [page, layout, pageCount]);
+  useEffect(() => keys.useAction('findPage', () => {
+    show(inView.length > 0 ? inView : null);
+    focusField();
+    return true;
+  }), [keys, show, focusField, inView]);
   useEffect(() => {
     if (open) focusField();
   }, [open, focusField]);
@@ -134,6 +155,7 @@ export function BookFind({ statblocks, onMark }: BookFindProps): React.JSX.Eleme
   useHandover(shelf, sha256, (handover) => {
     const found: HeadingHit | TextLineHit | null = handover.hit;
     setOpen(true);
+    setHeld(null);
     setQuery(handover.query);
     setListed(found === null);
     setCursor(found ? { key: `${found.near ? 'similar:' : ''}${hitKey(found)}`, went: true, walked: false } : NO_CURSOR);
@@ -190,7 +212,7 @@ export function BookFind({ statblocks, onMark }: BookFindProps): React.JSX.Eleme
     return (
       <div ref={root} className="asi-book-find">
         <LabelTooltip label={label}>
-          <Button type="button" variant="ghost" size="icon" aria-label={label} onClick={show}><Search aria-hidden /></Button>
+          <Button type="button" variant="ghost" size="icon" aria-label={label} onClick={() => show()}><Search aria-hidden /></Button>
         </LabelTooltip>
       </div>
     );
@@ -218,7 +240,15 @@ export function BookFind({ statblocks, onMark }: BookFindProps): React.JSX.Eleme
         onShow={() => setListed(true)}
         onStep={step}
         onClose={close}
-        {...(shelf ? { scope: { all, onToggle: () => shelf.setAllBooks(!all) } } : {})}
+        {...(shelf ? { scope: { all, onToggle: () => {
+          setHeld(null);
+          shelf.setAllBooks(held !== null || !all);
+        } } } : {})}
+        {...(held ? { held: { name: pagesLong(held, numbers), onWiden: () => {
+          setHeld(null);
+          setCursor(NO_CURSOR);
+          focusField();
+        } } } : {})}
       />
       {shown && (
         <div className="asi-book-find__results" data-stale={stale || others.stale || undefined}>
