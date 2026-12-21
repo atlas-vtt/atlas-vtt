@@ -1,0 +1,129 @@
+// @vitest-environment jsdom
+import React, { act, useMemo, useReducer } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { t } from '../../src/i18n';
+import { PlaceInbox } from '../../src/read/placeInbox';
+import { PageTexts } from '../../src/read/pageTexts';
+import { draftOf } from '../../src/scanJob/book/bookDraft';
+import type { BookSession } from '../../src/book/BookSession';
+import { PanelProvider } from '../../src/ui/panel/PanelContext';
+import { PagesProvider } from '../../src/ui/read/PagesContext';
+import { ReaderView } from '../../src/ui/read/ReaderView';
+import { initialViewer, viewerReducer } from '../../src/ui/scan/book/viewerState';
+import { bookPdf } from '../scanJob/scanFixtures';
+import { panelOf } from '../support/panelStandIn';
+import { sessionStandIn } from '../support/sessionStandIn';
+import { memoryReader } from './readerFixtures';
+
+// The pages are where a press on a note leads; what they draw counts for nothing here.
+vi.mock('../../src/ui/read/SpreadView', () => ({
+  SpreadView: (): React.JSX.Element => React.createElement('div', { className: 'asi-book-spread', tabIndex: -1 }),
+}));
+
+Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true);
+
+const FAR = `${'The barrow is cold and the wind howls. '.repeat(6)}Only the ferryman knows the way across.`;
+
+let root: Root | null = null;
+afterEach(() => {
+  act(() => root?.unmount());
+  root = null;
+  document.body.replaceChildren();
+  vi.restoreAllMocks();
+});
+
+function Read(): React.JSX.Element {
+  const [viewer, dispatch] = useReducer(viewerReducer, undefined, () => initialViewer(0));
+  const value = useMemo(() => ({ viewer, dispatch }), [viewer]);
+  const inbox = useMemo(() => new PlaceInbox(), []);
+  return React.createElement(PagesProvider, { value, children: [
+    React.createElement(ReaderView, { key: 'read', inbox, compact: false, floating: false, statblocks: [] }),
+    React.createElement('output', { key: 'page', 'data-page': viewer.page }),
+  ] });
+}
+
+/** A twenty-page book with a highlight on page 10 holding `note` and one on page 3 holding none, its highlights listed. */
+function mounted(note: string): { host: HTMLElement; job: BookSession } {
+  const draft = draftOf(bookPdf('f00d', 'Book.pdf', 20), [], { templateId: null, createMode: 'new', folder: 'Book' });
+  const job = sessionStandIn({
+    reader: memoryReader(draft.pdf),
+    document: { info: { outline: [], pageCount: 20 }, pageSize: () => ({ width: 600, height: 800 }) },
+    texts: new PageTexts(() => Promise.resolve([])),
+  }, { state: { draft } }).session;
+  job.reader.edit({ type: 'highlight', highlight: { id: 'h1', page: 9, rects: [[10, 10, 90, 20]], text: 'The wight wakes at dusk', color: 'yellow', createdAt: 1, note } });
+  job.reader.edit({ type: 'highlight', highlight: { id: 'h2', page: 2, rects: [[10, 10, 90, 20]], text: 'Bog lights', color: 'blue', createdAt: 2 } });
+  const host = document.body.appendChild(document.createElement('div'));
+  root = createRoot(host);
+  act(() => root?.render(React.createElement(PanelProvider, { value: panelOf(job), children: React.createElement(Read) })));
+  act(() => [...host.querySelectorAll<HTMLElement>('.asi-reader-side [role="radio"]')].find((each) => each.textContent === t('reader.side.highlights'))?.click());
+  return { host, job };
+}
+
+function type(host: HTMLElement, text: string): void {
+  const input = host.querySelector<HTMLInputElement>('.asi-reader-side__search-field');
+  if (!input) throw new Error('no search');
+  act(() => {
+    Reflect.get(Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value') ?? {}, 'set')?.call(input, text);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+}
+
+/** Each highlight's text in the list, with its note's as shown under it, if any. */
+const listed = (host: HTMLElement): (readonly [string, string | null])[] => [...host.querySelectorAll('.asi-reader-side__highlight')].map((row) => [
+  row.querySelector('.asi-reader-side__text')?.textContent ?? '',
+  row.querySelector('.asi-reader-side__note-text')?.textContent ?? null,
+]);
+const marked = (host: HTMLElement): string[] => [...host.querySelectorAll('.asi-reader-side__note .asi-side-match')].map((each) => each.textContent ?? '');
+const toggle = (host: HTMLElement): HTMLElement | null => host.querySelector('.asi-reader-side__note-more');
+
+describe('a highlight\'s note in the side list', () => {
+  it('shows under its highlight alone, as words without the marks of its Markdown, and no sign beside the name', () => {
+    const { host } = mounted('## Barrow\n- the **ferryman** lies');
+    expect([listed(host), host.querySelectorAll('.asi-reader-side__highlight .asi-reader-side__row svg').length, toggle(host)]).toEqual([
+      [['Bog lights', null], ['The wight wakes at dusk', 'Barrow\n• the ferryman lies']], 0, null,
+    ]);
+  });
+
+  it('finds a highlight by a word only its note holds, and sets that word apart in the note', () => {
+    const { host } = mounted('## Barrow\n- the **ferryman** lies');
+    type(host, 'FERRYMAN');
+    expect([listed(host), marked(host)]).toEqual([[['The wight wakes at dusk', 'Barrow\n• the ferryman lies']], ['ferryman']]);
+  });
+
+  it('shows a match past its first lines from a few words before it, and all of it on More until Less', () => {
+    const { host } = mounted(FAR);
+    type(host, 'ferryman');
+    const cut = listed(host)[0]?.[1] ?? '';
+    const before = [cut.startsWith('…'), cut.endsWith('Only the ferryman knows the way across.'), cut.length < FAR.length, toggle(host)?.textContent, toggle(host)?.getAttribute('aria-expanded')];
+    act(() => toggle(host)?.click());
+    const opened = [listed(host)[0]?.[1], marked(host), toggle(host)?.textContent, toggle(host)?.getAttribute('aria-expanded')];
+    act(() => toggle(host)?.click());
+    expect([before, opened, listed(host)[0]?.[1]?.startsWith('…')]).toEqual([
+      [true, true, true, t('reader.note.more'), 'false'],
+      [FAR, ['ferryman'], t('reader.note.less'), 'true'],
+      true,
+    ]);
+  });
+
+  it('offers More where its lines run past the few it shows, and nothing where they fit', () => {
+    const shortHost = mounted('Cold.').host;
+    const fits = toggle(shortHost);
+    act(() => root?.unmount());
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('asi-reader-side__note-text') ? 90 : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('asi-reader-side__note-text') ? 50 : 0;
+    });
+    const { host } = mounted(FAR);
+    expect([fits, toggle(host)?.textContent, listed(host)[1]?.[1]]).toEqual([null, t('reader.note.more'), FAR]);
+  });
+
+  it('turns to its highlight\'s page when pressed, as its highlight\'s row does', () => {
+    const { host } = mounted('The ferryman.');
+    const before = host.querySelector('output')?.getAttribute('data-page');
+    act(() => host.querySelector<HTMLElement>('.asi-reader-side__note-go')?.click());
+    expect([before, host.querySelector('output')?.getAttribute('data-page')]).toEqual(['0', '9']);
+  });
+});

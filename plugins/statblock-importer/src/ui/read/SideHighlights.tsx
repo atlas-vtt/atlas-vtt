@@ -1,10 +1,11 @@
 import { usePageNumbers } from './PageNumbersContext';
 import React, { useMemo, useState } from 'react';
-import { Pencil, StickyNote } from 'lucide-react';
+import { Pencil } from 'lucide-react';
 import { useStore } from 'zustand';
 import { unionAll } from '../../geometry/rect';
 import { t } from '../../i18n';
 import { userRectOf } from '../../read/readerGeometry';
+import { notePlain } from '../../read/notePreview';
 import { highlightSubpath } from '../../read/readerLinks';
 import type { Highlight } from '../../read/readerTypes';
 import { fold, matchesAll } from '../../read/sideSearch';
@@ -14,6 +15,7 @@ import { dragLink } from './bookLinks';
 import { MatchedText } from './MatchedText';
 import { NameField, useFocusAfterNaming } from './NameField';
 import { useReader, type PagePlace } from './ReaderContext';
+import { SideNote } from './SideNote';
 
 /** A highlight's link: the page and its box in PDF user space, once the page's matrix is known. */
 async function highlightLink(job: ReturnType<typeof useBookSession>, link: (subpath: string, page: number) => string | null, highlight: Highlight): Promise<string | null> {
@@ -32,15 +34,18 @@ interface HighlightRowProps {
   readonly link: string | null;
   readonly onPrepare: () => void;
   readonly onGo: () => void;
+  /** Goes to the highlight with its note open. */
+  readonly onNote: () => void;
   readonly onName: () => void;
   readonly onNamed: (name: string | null) => void;
 }
 
 /**
  * One highlight: its colour and its name (the user's, else its text), which lead to its place and drag out as its link,
- * or its name being typed; the way to rename it shows while the row is pointed at.
+ * or its name being typed; the way to rename it shows while the row is pointed at. Its note shows under it, on the same
+ * ground: a press on the note goes to the highlight with the note open.
  */
-function HighlightRow({ highlight, words, naming, link, onPrepare, onGo, onName, onNamed }: HighlightRowProps): React.JSX.Element {
+function HighlightRow({ highlight, words, naming, link, onPrepare, onGo, onNote, onName, onNamed }: HighlightRowProps): React.JSX.Element {
   const focus = useFocusAfterNaming(naming);
   const rename = t('reader.highlights.rename');
   const swatch = <span className="asi-reader-side__swatch" aria-hidden="true" />;
@@ -63,7 +68,6 @@ function HighlightRow({ highlight, words, naming, link, onPrepare, onGo, onName,
         <button ref={focus.row} type="button" className="asi-reader-side__row" data-match={words.length > 0 ? '' : undefined} draggable onPointerEnter={onPrepare} onFocus={onPrepare} onDragStart={(event) => dragLink(event, link)} onClick={onGo}>
           {swatch}
           <span className="asi-reader-side__text"><MatchedText text={highlight.name ?? highlight.text} words={words} /></span>
-          {highlight.note && <span className="asi-reader-side__noted" role="img" aria-label={t('reader.note.has')}><StickyNote aria-hidden /></span>}
         </button>
       )}
       {!naming && (
@@ -71,6 +75,7 @@ function HighlightRow({ highlight, words, naming, link, onPrepare, onGo, onName,
           <Button type="button" variant="ghost" size="icon" className="asi-book-marks__action" aria-label={rename} onClick={onName}><Pencil aria-hidden /></Button>
         </LabelTooltip>
       )}
+      {highlight.note && <SideNote note={highlight.note} words={words} onGo={onNote} />}
     </div>
   );
 }
@@ -88,7 +93,7 @@ export function SideHighlights({ words, go }: { words: readonly string[]; go: (p
   const [naming, setNaming] = useState<string | null>(null);
   const searchable = useMemo(() => [...highlights]
     .sort((a, b) => a.page - b.page || (a.rects[0]?.[1] ?? 0) - (b.rects[0]?.[1] ?? 0))
-    .map((highlight) => ({ highlight, folded: [fold(highlight.name ?? ''), fold(highlight.text), fold(highlight.note ?? '')] })), [highlights]);
+    .map((highlight) => ({ highlight, folded: [fold(highlight.name ?? ''), fold(highlight.text), fold(notePlain(highlight.note ?? ''))] })), [highlights]);
   if (highlights.length === 0) return <p className="asi-book-marks__empty">{t('reader.highlights.empty')}</p>;
   const sorted = searchable.filter((each) => matchesAll(each.folded, words)).map((each) => each.highlight);
   if (sorted.length === 0) return <p className="asi-book-marks__empty">{t('reader.side.search.none')}</p>;
@@ -109,6 +114,7 @@ export function SideHighlights({ words, go }: { words: readonly string[]; go: (p
             link={links.get(highlight.id) ?? null}
             onPrepare={() => prepare(highlight)}
             onGo={() => go({ page: highlight.page, top: highlight.rects[0]?.[1] ?? null, focus: { type: 'flash', page: highlight.page, rects: highlight.rects } })}
+            onNote={() => go({ page: highlight.page, top: highlight.rects[0]?.[1] ?? null, focus: { type: 'open', id: highlight.id, page: highlight.page } })}
             onName={() => setNaming(highlight.id)}
             onNamed={(name) => {
               if (name !== null) job.reader.edit({ type: 'nameHighlight', id: highlight.id, name });
