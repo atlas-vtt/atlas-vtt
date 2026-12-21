@@ -18,8 +18,8 @@ export function ToolButtons(): React.JSX.Element | null {
     <div className="asi-reader-bar__tools">
       <div className="asi-reader-tools" role="group" aria-label={t('reader.tools')}>
         {tools.offered.map(({ tool, ready, why }) => {
-          // While players are shown a handout, showing is over: the button takes it back, as Atlas's player window bar's does,
-          // and wears the look of a tool that is on, since a handout is.
+          // While players are shown a handout, the button takes it back, as Atlas's player window bar's does, and leaves the
+          // tool as it is; it wears the look of a tool that is on, since a handout is.
           if (tool.id === 'show' && handout) {
             const takeBack = t('reader.show.takeBack');
             return (

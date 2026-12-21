@@ -13,8 +13,8 @@ import { PAGE } from './pageTurnScene';
 /**
  * The show tool's pictures, on a real book in its panel whose fourth page draws a picture, a picture cut into three
  * strips, a small ornament and its paper: the picture under the pointer is marked in its place, deeper pressed; a press
- * on it shows it at once and ends the tool; a drag from it draws the box, which waits for its button; the paper and the
- * ornament are no pictures, and the strips are one.
+ * on it shows it at once and keeps the tool on, so a press on another shows that in its place; a drag from it draws the
+ * box, which waits for its button; the paper and the ornament are no pictures, and the strips are one.
  */
 
 const PICTURE: Rect = [60, 300, 280, 480];
@@ -67,25 +67,25 @@ function pointer(one: ToolBook, type: string, at: readonly [number, number], but
 
 const mark = (one: ToolBook): Element | null => one.host.querySelector('.asi-show-picture');
 
-/** The mark's place on screen in page points, rounded. */
-function markRect(one: ToolBook): number[] | null {
-  const shown = mark(one);
+/** The place on screen in page points, rounded, of the mark of the picture under the pointer, or of `selector`'s. */
+function markRect(one: ToolBook, selector = '.asi-show-picture'): number[] | null {
+  const shown = one.host.querySelector(selector);
   if (!shown) return null;
   const [left, top, right, bottom] = box(element(one.host, '.asi-reader-page[data-reader-page="3"]'));
   const [x0, y0, x1, y1] = box(shown);
   return [((x0 - left) / (right - left)) * PAGE.width, ((y0 - top) / (bottom - top)) * PAGE.height, ((x1 - left) / (right - left)) * PAGE.width, ((y1 - top) / (bottom - top)) * PAGE.height].map(Math.round);
 }
 
-async function shownOnce(one: ToolBook): Promise<void> {
+async function shownOnce(one: ToolBook, times = 1): Promise<void> {
   await act(async () => {
-    for (let tries = 0; tries < 100 && one.shown.length === 0; tries++) await new Promise((done) => setTimeout(done, 20));
+    for (let tries = 0; tries < 100 && one.shown.length < times; tries++) await new Promise((done) => setTimeout(done, 20));
   });
 }
 
 const light = ([red, green, blue]: Rgb): number => 0.3 * red + 0.59 * green + 0.11 * blue;
 
 describe('the pictures of a page in the show tool', () => {
-  it('marks the picture under the pointer in its place, deeper while pressed, and shows it at once on a press, which ends the tool', async () => {
+  it('marks the picture under the pointer in its place, deeper while pressed, and shows it at once on a press, which keeps the tool on', async () => {
     const one = await opened();
     const centre = onScreen(one, 170, 390);
     const before = (await screenPixels())(...centre.map(Math.round) as [number, number]);
@@ -101,8 +101,26 @@ describe('the pictures of a page in the show tool', () => {
     const took = performance.now() - started;
     const region = one.regions.at(-1);
     expect([over[0], Math.abs(light(over[1]) - light(before)) > 4, pressed[0], Math.abs(light(pressed[1]) - light(over[1])) > 4]).toEqual([PICTURE, true, true, true]);
-    expect([one.shown.length, region?.page, region?.rect.map(Math.round), region?.scale, one.host.querySelector('.asi-show-layer'), took < 1000]).toEqual([1, 3, PICTURE, 4, null, true]);
+    expect([one.shown.length, region?.page, region?.rect.map(Math.round), region?.scale, one.host.querySelector('.asi-show-layer') !== null, took < 1000]).toEqual([1, 3, PICTURE, 4, true, true]);
     expect(one.host.querySelector(`.asi-reader-tools [aria-label="${t('reader.show.takeBack')}"]`)).not.toBeNull();
+  });
+
+  it('shows another picture in the place of the one shown, with no dismissing between, and marks the one shown faintly', async () => {
+    const one = await opened();
+    pointer(one, 'pointerdown', onScreen(one, 170, 390));
+    pointer(one, 'pointerup', onScreen(one, 170, 390));
+    await shownOnce(one);
+    await settle();
+    const first = markRect(one, '.asi-show-shown');
+    pointer(one, 'pointermove', onScreen(one, 440, 400));
+    pointer(one, 'pointerdown', onScreen(one, 440, 400));
+    pointer(one, 'pointerup', onScreen(one, 440, 400));
+    await shownOnce(one, 2);
+    await settle();
+    expect([first, one.shown.length, one.regions.at(-1)?.rect.map(Math.round), one.handout.shown(), markRect(one, '.asi-show-shown')]).toEqual([PICTURE, 2, [330, 300, 560, 480], true, [330, 300, 560, 480]]);
+    act(() => element<HTMLButtonElement>(one.host, `.asi-reader-tools [aria-label="${t('reader.show.takeBack')}"]`).click());
+    await settle();
+    expect([one.handout.shown(), one.host.querySelector('.asi-show-shown'), element(one.host, `.asi-reader-tools [aria-label="${t('reader.tool.show')}"]`).getAttribute('aria-pressed')]).toEqual([false, null, 'true']);
   });
 
   it('draws the box from a drag begun on a picture, and sends nothing until its button is pressed', async () => {

@@ -1,5 +1,6 @@
 // The pictures of a page the show tool marks under the pointer: a veil in the picture's place and a frame round it,
-// deeper while pressed, in the accent the box's edge is drawn in.
+// deeper while pressed, in the accent the box's edge is drawn in. The area players are shown is framed faintly, dashed,
+// with no veil, so it never reads as the picture under the pointer.
 @use '../kit/tokens' as *;
 
 @mixin show-pictures {
@@ -25,6 +26,14 @@
       @media (prefers-reduced-motion: reduce) {
         transition: none;
       }
+    }
+
+    .asi-show-shown {
+      position: absolute;
+      z-index: 2;
+      box-sizing: border-box;
+      outline: 2px dashed color-mix(in srgb, var(--interactive-accent) 55%, transparent);
+      pointer-events: none;
     }
   }
 }

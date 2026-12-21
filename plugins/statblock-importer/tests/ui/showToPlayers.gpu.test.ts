@@ -125,8 +125,8 @@ describe('showing a piece of a page to the players', () => {
     expect(YELLOW(got(at(130, x0), at(100, y0)))).toBe(false);
     expect(near(got(at(130, x0), at(100, y0)), expected(at(130, x0), at(100, y0)), 24)).toBe(true);
 
-    // Shown, the tool is over: its button takes the handout back.
-    expect([book.host.querySelector('.asi-show-area'), book.host.querySelector(`.asi-reader-tools [aria-label="${t('reader.show.takeBack')}"]`) !== null]).toEqual([null, true]);
+    // Shown, the box goes and the tool stays on for the next; its button takes the handout back.
+    expect([book.host.querySelector('.asi-show-area'), book.host.querySelector('.asi-show-layer') !== null, book.host.querySelector(`.asi-reader-tools [aria-label="${t('reader.show.takeBack')}"]`) !== null]).toEqual([null, true, true]);
     // A handout is shown, so that button wears the look of a tool that is on.
     expect(book.host.querySelector(`.asi-reader-tools [aria-label="${t('reader.show.takeBack')}"]`)?.hasAttribute('data-on')).toBe(true);
   });
