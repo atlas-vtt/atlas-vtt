@@ -362,10 +362,10 @@ $side-row-gap: $spacing-xs;
       cursor: pointer;
     }
 
-    // Every match of the search, shown for a while after a result was gone to, laid on the page as a marker is: the
-    // print under it stays as dark as it is, on white paper and on tinted. They come in at once, stand, and fade out
-    // by opacity alone; the time is the layer's, begun when the result was gone to (`FoundFade`). Without motion they
-    // stand until they are taken away.
+    // Every match of the search, laid on the page as a marker is: the print under it stays as dark as it is, on white
+    // paper and on tinted. After a result was gone to they come in at once, stand, and fade out by opacity alone; the
+    // time is the layer's, begun when the result was gone to (`FoundFade`). Without motion they stand until they are
+    // taken away. While the query is typed they stand, changing with each pause, so they take no time of their own.
     .asi-reader-found-fade {
       position: absolute;
       inset: 0;
@@ -373,6 +373,10 @@ $side-row-gap: $spacing-xs;
       mix-blend-mode: multiply;
       animation: asi-reader-found ($found-hold + $found-fade) linear both;
       will-change: opacity;
+
+      &[data-standing] {
+        animation: none;
+      }
 
       @media (prefers-reduced-motion: reduce) {
         animation: none;

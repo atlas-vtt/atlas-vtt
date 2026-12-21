@@ -14,15 +14,16 @@ export interface FindMarkHit {
 }
 
 /**
- * What Read marks on its pages for a while after a result was gone to: every match of the query, the one gone to set
- * apart, and with them the words found in place of a typed one (`also`), so what is marked is what was found. `since`
- * is when it was gone to (`performance.now()`): the marks fade by it, on every page alike.
+ * What Read marks on its pages: every match of the query, the result gone to set apart, and with them the words found
+ * in place of a typed one (`also`), so what is marked is what was found. `since` is when the result was gone to
+ * (`performance.now()`): the marks fade by it, on every page alike; `null` while the query is typed and none was gone
+ * to, when they stand.
  */
 export interface FindMark {
   readonly query: string;
   readonly hit: FindMarkHit | null;
   readonly also?: readonly string[];
-  readonly since: number;
+  readonly since: number | null;
 }
 
 export function markHitOf(hit: FindHit | undefined): FindMarkHit | null {

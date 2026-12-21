@@ -130,9 +130,9 @@ describe('what the search lists', () => {
     expect([found.count(), found.places.map((place) => place.page)]).toEqual(['3 of 7', [0]]);
   });
 
-  it('marks the query\'s matches from a result gone to, anew at the next, and no longer once they have faded, the query changes or the search closes', async () => {
+  it('marks the query\'s matches as typed, sets one apart from a result gone to, anew at the next, and no longer once they have faded or the search closes', async () => {
     const found = await searched(LANTERN, 'lantern');
-    expect(found.marks.at(-1) ?? null).toBeNull();
+    expect(found.marks.at(-1)).toEqual({ query: 'lantern', hit: null, also: [], since: null });
     found.press('Enter');
     const first = found.marks.at(-1);
     expect(first).toMatchObject({ query: 'lantern', hit: { page: 3 } });
@@ -149,8 +149,9 @@ describe('what the search lists', () => {
     found.press('Enter');
     expect(found.marks.at(-1)).toMatchObject({ hit: { page: 0, line: 1 } });
     found.type('lanter');
-    expect(found.marks.at(-1)).toBeNull();
+    expect(found.marks.at(-1)).toMatchObject({ hit: null, since: null });
     await found.wait();
+    expect(found.marks.at(-1)).toMatchObject({ query: 'lanter', hit: null, since: null });
     found.press('Enter');
     expect(found.marks.at(-1)).not.toBeNull();
     found.press('Escape');
