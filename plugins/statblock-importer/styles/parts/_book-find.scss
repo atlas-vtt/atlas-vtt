@@ -272,9 +272,11 @@ $line-indent: $spacing-m;
       z-index: 8;
     }
 
-    // A bar with no room for the search beside all its controls gives it the room of all but the page steps while it
-    // is open: the bar stays one row, and the pages can still be turned.
-    :is(.asi-book-shell, .asi-screen-book)[data-narrow] .asi-reader-bar:has(> .asi-book-find[data-open]) {
+    // A bar with no room for the open search at its least beside all its controls (`useCrowdedFind`) gives it the room
+    // of all but the page steps: the bar stays one row, and the pages can still be turned.
+    .asi-reader-bar:has(> .asi-book-find[data-open][data-crowded]) {
+      flex-wrap: nowrap;
+
       > :not(.asi-book-find, .asi-book-bar__pages) {
         display: none;
       }
