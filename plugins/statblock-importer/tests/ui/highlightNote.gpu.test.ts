@@ -313,6 +313,34 @@ describe('a highlight\'s note in the live editor', () => {
     });
   }
 
+  it('shows a constant-size sticky-note badge on headings and small text alike and opens the highlight on click', async () => {
+    const one = await openToolBook({ mode: 'floating', width: 1100, height: 760, page: 4, layout: 'single' });
+    book = one;
+    act(() => {
+      one.job.reader.edit({ type: 'highlight', highlight: { id: 'heading', page: 4, rects: [[90, 140, 320, 182]], text: 'Languages', color: 'yellow', createdAt: 1, note: 'Sentient folk tongues' } });
+      one.job.reader.edit({ type: 'highlight', highlight: { id: 'small', page: 4, rects: [[90, 220, 260, 229]], text: 'Woldish', color: 'green', createdAt: 2, note: 'Common tongue of Dolmenwood' } });
+      one.job.reader.edit({ type: 'highlight', highlight: { id: 'plain', page: 4, rects: [[90, 260, 220, 274]], text: 'Unnoted', color: 'blue', createdAt: 3 } });
+    });
+    await settle(600);
+    const badges = [...one.host.querySelectorAll<HTMLButtonElement>('.asi-reader-note-badge')];
+    const boxes = badges.map((badge) => badge.getBoundingClientRect());
+    expect([
+      one.host.querySelector('.asi-reader-mark__note'),
+      badges.length,
+      badges.every((badge) => badge.querySelector('svg') !== null),
+      Math.round(boxes[0]?.width ?? 0),
+      Math.round(boxes[0]?.height ?? 0),
+      Math.round(boxes[1]?.width ?? 0),
+      Math.round(boxes[1]?.height ?? 0),
+    ]).toEqual([null, 2, true, 18, 18, 18, 18]);
+
+    const second = badges[1];
+    if (!second) throw new Error('missing badge');
+    await userEvent.click(second);
+    await settle(250);
+    expect(field(one)?.value).toBe('Common tongue of Dolmenwood');
+  });
+
   it('shows a long note low on the page inside the view, though its text is drawn after the popover is placed', async () => {
     const { one, where } = await opened(LOW, 'floating', 'The ferryman knows the way. '.repeat(60));
     const before = where();

@@ -16,6 +16,7 @@ import { BookmarkRibbon } from './BookmarkRibbon';
 import { selectedChars } from './domSelection';
 import { copiedText } from '../../read/copiedText';
 import { FindMarks, FlashMarks, HighlightMarks, PageLinks } from './PageMarks';
+import { HighlightNoteBadges } from './HighlightNoteBadges';
 import { PageDiceLinks } from './PageDiceLinks';
 import { PageReferenceLinks } from './PageReferenceLinks';
 import { highlightAt, selectionOf } from './pageText';
@@ -29,7 +30,7 @@ import { stoppedTask } from '../../worker/protocol';
 import { usePageHost } from '../tools/toolHosts';
 
 /** What a press on the page lands on: the reader's own controls take it themselves. */
-const CONTROLS = '.asi-reader-popover, .asi-reader-link';
+const CONTROLS = '.asi-reader-popover, .asi-reader-link, .asi-reader-note-badge';
 const NO_HIGHLIGHTS: readonly never[] = [];
 /** Wait this long after a rapid page step before asking the worker for the page's text layer. */
 const FAST_READ_DELAY_MS = 220;
@@ -193,6 +194,7 @@ export function ReaderPage({ page, side, width, height, scale, base, crop = NO_C
       {data && <PageLinks data={data} page={size} />}
       {data && <PageReferenceLinks data={data} pageIndex={page} page={size} />}
       {data && <PageDiceLinks data={data} pageIndex={page} page={size} />}
+      <HighlightNoteBadges highlights={highlights} pageIndex={page} page={size} />
       {toolHost && <div ref={toolHost} className="asi-reader-tool" />}
     </>
   );

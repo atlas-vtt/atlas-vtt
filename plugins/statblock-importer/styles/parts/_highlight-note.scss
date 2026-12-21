@@ -115,11 +115,86 @@ $note-height: 260px;
       }
     }
 
-    // On the page, beside the end of a noted highlight's first line: a dot of its colour, deeper.
-    .asi-reader-mark__note {
+    // Constant-size sticky-note badge perched on the outer top-right corner of a noted highlight: stays crisp and
+    // legible on headings and fine body text alike, outside the SVG multiply/screen blend layer.
+    .asi-reader-note-badge {
+      position: absolute;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-sizing: border-box;
+      width: 18px;
+      height: 18px;
+      min-height: 0;
+      padding: 0;
+      border: none;
+      border-radius: 5px;
+      transform: translate(-35%, -35%);
+      box-shadow: 0 1px 3px rgb(0 0 0 / 0.2);
+      cursor: pointer;
+      transition: transform $transition-fast $transition-ease-out, box-shadow $transition-fast $transition-ease;
+
+      svg {
+        width: 11px;
+        height: 11px;
+        stroke-width: 2.25;
+      }
+
       @each $name, $colour in reader.$highlights {
         &[data-color='#{$name}'] {
-          fill: color-mix(in oklch, #{$colour} 55%, black);
+          background: color-mix(in oklch, #{$colour} 72%, white);
+          color: color-mix(in oklch, #{$colour} 36%, black);
+          box-shadow:
+            0 1px 3px rgb(0 0 0 / 0.18),
+            inset 0 0 0 1px color-mix(in oklch, color-mix(in oklch, #{$colour} 40%, black) 28%, transparent);
+        }
+      }
+
+      @media (hover: hover) {
+        &:hover {
+          transform: translate(-35%, -35%) scale(1.12);
+          box-shadow: 0 2px 6px rgb(0 0 0 / 0.24);
+        }
+      }
+
+      &:active {
+        transform: translate(-35%, -35%) scale(0.96);
+      }
+
+      &[data-open] {
+        transform: translate(-35%, -35%) scale(1.06);
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--interactive-accent);
+        outline-offset: 1px;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        transition: none;
+
+        &:hover,
+        &:active,
+        &[data-open] {
+          transform: translate(-35%, -35%);
+        }
+      }
+    }
+
+    // Never catch drags while the user is selecting text across the page.
+    .asi-reader-page[data-selecting] .asi-reader-note-badge {
+      pointer-events: none;
+    }
+
+    .asi-reader-page[data-tone='dark'] .asi-reader-note-badge {
+      @each $name, $colour in reader.$highlights {
+        &[data-color='#{$name}'] {
+          background: color-mix(in oklch, #{$colour} 36%, #1f1f1f);
+          color: color-mix(in oklch, #{$colour} 86%, white);
+          box-shadow:
+            0 1px 4px rgb(0 0 0 / 0.45),
+            inset 0 0 0 1px color-mix(in oklch, #{$colour} 55%, transparent);
         }
       }
     }

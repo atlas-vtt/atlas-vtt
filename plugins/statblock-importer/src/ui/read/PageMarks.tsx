@@ -9,7 +9,6 @@ import { findMarks, rectsOverlap } from './pageText';
 import type { FindMarkHit } from './BookFind';
 import { useReader } from './ReaderContext';
 import { MarkLayer, MarkShapes } from './MarkShapes';
-import type { HighlightShape } from '../../read/highlightShape';
 import { pageHighlightShapes, shapesOf } from '../../read/pageHighlightShapes';
 
 /** What the Read tab draws over a page: highlights, search matches and a place lit, under the text; links over it. */
@@ -24,7 +23,6 @@ export function HighlightMarks({ highlights, page, over = null, pressed = null }
       {drawn.map((highlight) => (
         <MarkShapes key={highlight.id} shapes={highlight.shapes} className="asi-reader-mark" data-color={highlight.color} data-over={over === highlight.id || undefined} data-pressed={pressed === highlight.id || undefined} data-open={(focus.kind === 'highlight' && focus.id === highlight.id) || undefined} />
       ))}
-      {highlights.map((highlight, at) => (highlight.note ? <NoteSign key={highlight.id} shape={drawn[at]?.shapes[0]} color={highlight.color} /> : null))}
     </MarkLayer>
   );
 }
@@ -42,16 +40,6 @@ function currentMark(marks: readonly (readonly Rect[])[], target: FindMarkHit | 
     if (under >= 0) return under;
   }
   return target.index;
-}
-
-/**
- * That a highlight carries a note: a small dot in its colour, deeper, in the room beside the end of its first line. The
- * page's own: no picture of the page (a turning leaf, a picture shown to players) shows it.
- */
-function NoteSign({ shape, color }: { shape: HighlightShape | undefined; color: string }): React.JSX.Element | null {
-  const corner = shape?.corners[1];
-  if (!shape || !corner || corner.radius <= 0) return null;
-  return <circle className="asi-reader-mark__note" data-color={color} cx={shape.bounds[2] - corner.radius * 0.5} cy={shape.bounds[1] + corner.radius * 1.5} r={corner.radius * 0.32} />;
 }
 
 /**
