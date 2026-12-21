@@ -154,10 +154,11 @@ describe.each(['dark', 'light'] as const satisfies readonly Theme[])('the search
     expect(Math.max(...chosen) - Math.min(...chosen)).toBeLessThanOrEqual(4);
     // One look in the list: every other row, the one that was active before among them, lies on the list's ground.
     for (const row of [first, next, ...lines.slice(3, 8)]) expect(contrast(fill(row), plain)).toBeLessThan(1.02);
-    // Nothing at the active row's side: its start is its ground and no more.
+    // Nothing at the active row's side: its start is its ground and no more, read between its rounded corners.
     const side = boxOf(pointed);
-    expect(seenIn(screen, { left: side.left, right: side.left + 6, top: side.top + 9, bottom: side.bottom - 9 }).ratio).toBeLessThan(1.05);
     const style = getComputedStyle(pointed);
+    const corner = Math.ceil(parseFloat(style.borderTopLeftRadius));
+    expect(seenIn(screen, { left: side.left, right: side.left + 6, top: side.top + corner, bottom: side.bottom - corner }).ratio).toBeLessThan(1.05);
     expect([style.outlineStyle, style.boxShadow, style.borderLeftWidth, getComputedStyle(pointed, '::before').content]).toEqual(['none', 'none', '0px', 'none']);
 
     // The keys move the same row, and the pointer at rest over the row it left takes nothing back.

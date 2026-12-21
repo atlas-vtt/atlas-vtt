@@ -90,6 +90,8 @@ $line-indent: $spacing-m;
 
     .asi-book-find__results {
       @include atlas-select-popover;
+      // Its rows' corners run concentric with its own (`atlas-panel-inset-radius`).
+      @include atlas-panel-radius($surface-radius, var(--menu-border-width, #{$border-width-s}));
       box-sizing: border-box;
       left: var(--asi-find-shift, 0);
       right: auto;
@@ -159,7 +161,7 @@ $line-indent: $spacing-m;
 
     .asi-book-find__hit {
       height: var(--input-height);
-      border-radius: calc(#{$radius-m} - #{$surface-inset});
+      @include atlas-panel-inset-radius($surface-inset);
       color: var(--text-normal);
       cursor: pointer;
 
