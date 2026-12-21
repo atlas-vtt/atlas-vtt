@@ -284,6 +284,7 @@ export default function AssetManager({ isOpen: isOpenProp, onClose, initialTab, 
                       selectedFolderId={shown.folderId}
                       folderDepth={shown.folderPath.length}
                       refinement={shown.refinement}
+                      textQuery={shown.textQuery}
                       loading={shown.loading}
                       showSkeleton={showSkeleton}
                       assetCount={data.assetCounts?.[shown.tab] ?? null}

@@ -1,4 +1,5 @@
 import type { Rect } from '../geometry/rect';
+import { lineRectOf, type IndexedPage } from './searchSnippets';
 
 /**
  * The offset between a book's printed page numbers and the file's count, read off its pages' text: the number that
@@ -35,12 +36,31 @@ const LEADING = /^(\d{1,4})\s+\p{L}/u;
 /** A number at the end of a running head or foot, after words. */
 const TRAILING = /\p{L}[\p{L}\p{P}]*\s+(\d{1,4})$/u;
 
+/** Whether a line whose box runs from `top` to `bottom` stands in the head or foot of a page `height` tall. */
+const inHeadOrFoot = (top: number, bottom: number, height: number): boolean => {
+  const middle = (top + bottom) / 2;
+  return height <= 0 || middle <= height * BAND || middle >= height * (1 - BAND);
+};
+
+/** A page of a book's search index as the offset is read off it: its head's and foot's lines, the only ones read. */
+export function numberedPage(page: IndexedPage, height: number): NumberedPage {
+  const { text } = page.folded;
+  const lines: NumberedLine[] = [];
+  for (let line = 0; line < page.lineCount; line++) {
+    const rect = lineRectOf(page.rects, line);
+    if (!rect || !inHeadOrFoot(rect[1], rect[3], height)) continue;
+    const start = page.lineStarts[line] ?? 0;
+    const end = line + 1 < page.lineCount ? (page.lineStarts[line + 1] ?? text.length) - 1 : text.length;
+    lines.push({ text: text.slice(start, end), rect });
+  }
+  return { page: page.page, height, lines };
+}
+
 /** The numbers a page prints in its head or foot. */
 function numbersOf(page: NumberedPage): Set<number> {
   const found = new Set<number>();
   for (const line of page.lines) {
-    const middle = (line.rect[1] + line.rect[3]) / 2;
-    if (page.height <= 0 || (middle > page.height * BAND && middle < page.height * (1 - BAND))) continue;
+    if (!inHeadOrFoot(line.rect[1], line.rect[3], page.height)) continue;
     const text = line.text.trim();
     const number = ALONE.exec(text)?.[1] ?? LEADING.exec(text)?.[1] ?? TRAILING.exec(text)?.[1];
     if (number !== undefined) found.add(Number(number));

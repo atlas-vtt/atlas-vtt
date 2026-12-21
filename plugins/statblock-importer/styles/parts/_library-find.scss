@@ -1,0 +1,156 @@
+// The search of the books' text under Atlas's books on its Books tab: a section of Atlas's content, headed as Atlas
+// heads its own, with each book that holds the search and its results under it.
+@use '../kit/tokens' as *;
+@use '../kit/mixins' as *;
+
+/// Where a book's name, and the lines under it, begin: past the row's inset and the cover.
+$cover-width: 26px;
+$cover-height: 34px;
+$line-start: $spacing-s + $cover-width + $spacing-m;
+
+@mixin library-find {
+  .asi-importer {
+    &.asi-library-find-host {
+      // Set apart from Atlas's books over it as its sections are from each other.
+      padding-block: $spacing-l;
+    }
+
+    .asi-library-find {
+      @include atlas-flex-col($spacing-s);
+    }
+
+    // As Atlas heads a section of its content: its name, its count, and a chevron that folds it away.
+    .asi-library-find__head {
+      @include atlas-flex-row($spacing-xs);
+      align-self: flex-start;
+      height: 24px;
+      margin-inline: -$spacing-xs;
+      padding-inline: $spacing-xs;
+      border-radius: $radius-s;
+      color: var(--text-normal);
+      cursor: pointer;
+      user-select: none;
+      outline: none;
+
+      @media (hover: hover) {
+        &:hover {
+          background-color: var(--background-modifier-hover);
+        }
+      }
+
+      h3 {
+        margin: 0;
+        font-size: $font-ui-smaller;
+        font-weight: $font-weight-semibold;
+        color: inherit;
+      }
+    }
+
+    .asi-library-find__count {
+      color: var(--text-muted);
+      font-size: $font-ui-smaller;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .asi-library-find__chevron {
+      width: $icon-xs;
+      height: $icon-xs;
+      color: var(--text-faint);
+      transition: transform $transition-fast $transition-ease;
+
+      &[data-collapsed] {
+        transform: rotate(-90deg);
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        transition: none;
+      }
+    }
+
+    .asi-library-find__list {
+      position: relative;
+      outline: none;
+    }
+
+    .asi-library-find__row {
+      @include atlas-flex-row($spacing-s);
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      box-sizing: border-box;
+      height: 30px;
+      padding-inline: $line-start $spacing-s;
+      border-radius: $radius-m;
+      color: var(--text-muted);
+      font-size: $font-ui-small;
+      cursor: pointer;
+
+      // The one current row, the pointer's and the keys' alike, as in a book's own search.
+      &[aria-selected='true'] {
+        background: $row-chosen;
+        color: var(--text-normal);
+
+        :is(.asi-book-find__page, .asi-book-find__tally) {
+          color: inherit;
+        }
+      }
+
+      &[data-kind='book'] {
+        height: 44px;
+        padding-inline-start: $spacing-s;
+        gap: $spacing-m;
+        color: var(--text-normal);
+      }
+    }
+
+    .asi-library-find__cover {
+      display: flex;
+      flex: none;
+      align-items: center;
+      justify-content: center;
+      width: $cover-width;
+      height: $cover-height;
+      overflow: hidden;
+      border-radius: 3px;
+      background: var(--background-modifier-hover);
+      color: var(--text-faint);
+
+      img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+
+      svg {
+        width: $icon-s;
+        height: $icon-s;
+      }
+    }
+
+    .asi-library-find__title {
+      flex: 1 1 auto;
+      min-width: 0;
+      font-weight: $font-weight-semibold;
+      @include atlas-truncate;
+    }
+
+    .asi-library-find__more {
+      color: var(--text-muted);
+      font-size: $font-ui-smaller;
+    }
+
+    .asi-library-find__row[aria-selected='true'] .asi-library-find__more {
+      color: var(--text-normal);
+    }
+
+    // The results that answered the query before, while the one just typed is looked up.
+    .asi-library-find[data-stale] .asi-library-find__row:not([data-kind='book']) {
+      opacity: 0.6;
+    }
+
+    .asi-library-find .asi-book-find__note {
+      padding-inline: 0;
+    }
+  }
+}

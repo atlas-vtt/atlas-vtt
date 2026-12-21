@@ -91,6 +91,25 @@ describe('what a provider says of its books', () => {
     expect(() => bookProvider.get()?.show?.('a1', host)()).not.toThrow();
   });
 
+  it('offers a search of the books\' text in Atlas\'s host only for a provider that searches, with its remover, and keeps their failures its own', async () => {
+    const { api } = await setup();
+    api.books.setProvider(provider());
+    expect(bookProvider.get()?.search).toBeUndefined();
+    const removed = vi.fn();
+    const search = vi.fn(() => removed);
+    api.books.setProvider(provider({ search }));
+    const host = document.createElement('div');
+    const remove = bookProvider.get()?.search?.('lantern', 'Bestiary', host);
+    expect(search).toHaveBeenCalledWith('lantern', 'Bestiary', host);
+    remove?.();
+    expect(removed).toHaveBeenCalledTimes(1);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    api.books.setProvider(provider({ search: () => () => { throw new Error('provider bug'); } }));
+    expect(() => bookProvider.get()?.search?.('lantern', 'Bestiary', host)()).not.toThrow();
+    api.books.setProvider(provider({ search: () => { throw new Error('provider bug'); } }));
+    expect(() => bookProvider.get()?.search?.('lantern', 'Bestiary', host)()).not.toThrow();
+  });
+
   it('passes on the shape of a cover being added once the provider gives it, and none for what is no shape', async () => {
     const { api } = await setup();
     const add = (aspect: unknown): unknown => ({ key: 'k1', name: 'Field Guide', collectionId: 'Bestiary', progress: 0.6, bookId: 'b1', aspect });

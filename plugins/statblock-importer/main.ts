@@ -12,6 +12,7 @@ import { t } from './src/i18n';
 import { followEmptyReadings } from './src/plugin/emptyReadings';
 import { Importer } from './src/plugin/Importer';
 import { BookScreens } from './src/plugin/BookScreens';
+import { LibrarySearches } from './src/plugin/LibrarySearches';
 import { followBookLinks } from './src/plugin/bookLinkClicks';
 import { ImporterSettingTab } from './src/plugin/ImporterSettingTab';
 import { ImporterSettings } from './src/plugin/importerSettings';
@@ -19,7 +20,7 @@ import { pickWatchedFolder } from './src/plugin/folderPicker';
 import { FolderWatch } from './src/library/folderWatch';
 import { obsidianWatchVault } from './src/library/watchVault';
 import { registerEntryPoints } from './src/plugin/registerEntryPoints';
-import { shelfOf } from './src/plugin/shelfOf';
+import { shelfNumbers, shelfOf } from './src/plugin/shelfOf';
 import type { Shelf } from './src/shelf/Shelf';
 import { followMainWindow } from './src/plugin/mainWindow';
 import { registerBookWindows } from './src/plugin/bookWindows';
@@ -111,7 +112,10 @@ export default class AtlasStatblockImporter extends Plugin {
     const screens = new BookScreens(importer, importer.bookOverlay.rests);
     this.register(setAside.follow(importer.bookOverlay.rests));
     this.register(() => screens.closeAll());
-    const sync: BookSync = new BookSync({ library: books, coverPath: (sha256) => covers.path(sha256), atlas, provider: bookProvider(importer, screens), names: importer.atlasNames });
+    // The books' text is searched under Atlas's Books tab's books, the books of the collection shown.
+    const searches = new LibrarySearches({ shelf, library: books, covers, numbers: shelfNumbers({ files: bookFiles, sessions }), closeManager: () => atlas.getSnapshot()?.assetManager?.close() });
+    this.register(() => searches.closeAll());
+    const sync: BookSync = new BookSync({ library: books, coverPath: (sha256) => covers.path(sha256), atlas, provider: bookProvider(importer, screens, searches), names: importer.atlasNames });
     this.register(sync.start());
     if (extracts) this.register(followEmptyReadings(sessions, (fileName) => showNotice(t('library.nothingFoundNotice', { title: titleOf(fileName, null) }))));
     this.registerEvent(this.app.vault.on('rename', (file, from) => void books.moved(from, file.path)));

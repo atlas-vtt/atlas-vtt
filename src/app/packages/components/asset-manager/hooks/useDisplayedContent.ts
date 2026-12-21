@@ -11,6 +11,7 @@ import { useLoadingReveal } from '../../primitives/useLoadingReveal';
 import { sortAssets } from '../utils/assetSort';
 import { filterFolders, isFiltering as narrows, type AssetFilter } from '../utils/assetFilter';
 import { isAddingCard } from '../utils/bookCards';
+import { useBookProvider } from './useBookCards';
 
 const NO_ASSETS: AnyAsset[] = [];
 
@@ -37,6 +38,8 @@ export interface ShownContent {
   folderId: string | null;
   folderPath: Folder[];
   refinement: string;
+  /** What the provider searches the books' text for under the Books tab's books; empty for no such search. */
+  textQuery: string;
 }
 
 export interface DisplayedContent {
@@ -92,6 +95,8 @@ export function useDisplayedContent({ isOpen, activeTab, selectedCollection, sea
   // The tag list keeps the tags it shows while a quick load replaces them, as the content does.
   const showTagSkeleton = useLoadingReveal(data.tagsLoading);
   const isPending = data.assetsLoading || showSkeleton;
+  const searchesText = useBookProvider()?.search !== undefined;
+  const textQuery = activeTab === 'books' && searchesText ? searchKeywords.nameQuery.trim() : '';
   const shown = useHeldWhile(data.assetsLoading && !showSkeleton, {
     collection: selectedCollection,
     tab: activeTab,
@@ -101,7 +106,9 @@ export function useDisplayedContent({ isOpen, activeTab, selectedCollection, sea
     folders: displayedFolders,
     folderId: sel.selectedFolderId,
     folderPath: sel.selectedFolderId ? sel.getFolderPath(sel.selectedFolderId) : [],
-    refinement: [searchKeywords.nameQuery, sel.sortBy, sel.sortOrder, ...sel.selectedTagIds, creature.refinementKey].join('\n'),
+    // Typed on, a search of the books' text keeps its pane, so its results stay in place while the next are looked up.
+    refinement: [textQuery === '' ? searchKeywords.nameQuery : '\0', sel.sortBy, sel.sortOrder, ...sel.selectedTagIds, creature.refinementKey].join('\n'),
+    textQuery,
   });
 
   visibleIds.current = {

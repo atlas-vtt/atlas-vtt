@@ -57,6 +57,13 @@ export interface AtlasBookProvider {
    */
   show?(bookId: string, host: HTMLElement): () => void;
   /**
+   * Searches the text of the books of `collectionId` for `query` and shows what it finds inside `host`, a box of
+   * Atlas's under its Books tab's books, and returns what takes it away again. Atlas calls it again with the same box as
+   * the query or the collection changes, and calls the remover last returned as the box leaves. An Atlas that has no
+   * such box never asks.
+   */
+  search?(query: string, collectionId: string, host: HTMLElement): () => void;
+  /**
    * The book is in another collection now. `by` says who put it there: `'user'` moved it in Atlas's asset manager;
    * `'atlas'` placed it (its collection renamed or deleted, a hand-in naming a collection Atlas does not hold, books
    * placed as the provider registered). An Atlas that says nothing of who is heard as `'atlas'`.

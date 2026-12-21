@@ -3,7 +3,7 @@ import type { HeadingHit, TextLineHit } from '../read/searchModel';
 import { withAlike } from '../read/searchNear';
 import { proximityRank, scanPageText, type PageScan } from '../read/searchPageText';
 import type { ParsedQuery } from '../read/searchQuery';
-import { SEARCH_SLICE_MS, yieldMainThread } from '../read/slicedSearch';
+import { runSlicedSearch, SEARCH_SLICE_MS, yieldMainThread } from '../read/slicedSearch';
 import type { ShelfHeld } from './shelfTypes';
 
 /**
@@ -88,4 +88,17 @@ export async function searchShelfBook({ book, index }: ShelfHeld, parsed: Parsed
 /** The books in the order they are listed: what leads first (`tier`), then by name, so a book keeps its place as others come. */
 export function shelfOrder(a: ShelfBookResult, b: ShelfBookResult): number {
   return a.tier - b.tier || a.title.localeCompare(b.title);
+}
+
+/**
+ * Every result of one book for a search of all books, as its list shows them once all are asked for: titles found as
+ * typed, then lines by page, then what holds only a word one letter off. Searched a stretch at a time; `null` where the
+ * search was stopped.
+ */
+export async function allShelfHits({ index }: ShelfHeld, parsed: ParsedQuery, signal: AbortSignal): Promise<readonly (HeadingHit | TextLineHit)[] | null> {
+  const found = await runSlicedSearch(index.indexedPages, withAlike(parsed, index.vocabulary), [], signal);
+  if (!found) return null;
+  const lines = found.textPages.flatMap((group) => group.hits);
+  const [typed, near] = [(hit: { readonly near?: boolean }): boolean => !hit.near, (hit: { readonly near?: boolean }): boolean => hit.near === true];
+  return [...found.headings.filter(typed), ...lines.filter(typed), ...found.headings.filter(near), ...lines.filter(near)];
 }

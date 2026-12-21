@@ -35,12 +35,19 @@ interface Answer {
   readonly result: ShelfBookResult | null;
 }
 
+/** The books of `snapshot` being read now, of those `within` alone where it is given. */
+function readingOf(snapshot: ShelfSnapshot, within: ReadonlySet<string> | null): number {
+  if (within === null) return snapshot.reading;
+  return snapshot.books.filter((each) => within.has(each.book.sha256) && each.index.getProgress().phase === 'indexing').length;
+}
+
 /**
- * Searches all the library's books but `except` for `query`, while `on`: the shelf's indexes are held for as long,
- * each book is searched once per query and per state of its index, a stretch at a time, and the books are told as
- * they answer. A book that is still being read is searched again as more of it is read.
+ * Searches all the library's books but `except`, or those `within` alone where it is given, for `query`, while `on`:
+ * the shelf's indexes are held for as long, each book is searched once per query and per state of its index, a
+ * stretch at a time, and the books are told as they answer. A book that is still being read is searched again as
+ * more of it is read.
  */
-export function useShelfSearch(shelf: Shelf | null, query: string, on: boolean, except: string | null): ShelfSearch {
+export function useShelfSearch(shelf: Shelf | null, query: string, on: boolean, except: string | null, within: ReadonlySet<string> | null = null): ShelfSearch {
   const active = on && shelf !== null;
   useEffect(() => (active ? shelf.hold() : undefined), [active, shelf]);
   const snapshot = useSyncExternalStore(shelf ? shelf.subscribe : noShelf, shelf ? shelf.getSnapshot : () => NO_SHELF);
@@ -63,7 +70,7 @@ export function useShelfSearch(shelf: Shelf | null, query: string, on: boolean, 
     const controller = new AbortController();
     const parsed = parseSearchQuery(typed);
     const kept = answers.current;
-    const books = snapshot.books.filter((each) => each.book.sha256 !== except);
+    const books = snapshot.books.filter((each) => each.book.sha256 !== except && (within === null || within.has(each.book.sha256)));
     const show = (revision: number): void => {
       const listed = books.flatMap((each) => {
         const answer = kept.get(each.book.sha256);
@@ -90,18 +97,19 @@ export function useShelfSearch(shelf: Shelf | null, query: string, on: boolean, 
       if (!controller.signal.aborted) show(snapshot.revision);
     })();
     return () => controller.abort();
-  }, [active, typed, snapshot, except]);
+  }, [active, typed, snapshot, except, within]);
 
   return useMemo(() => {
-    if (!searched) return active ? { ...IDLE, reading: snapshot.reading, scanned: snapshot.scanned } : IDLE;
+    const reading = readingOf(snapshot, within);
+    if (!searched) return active ? { ...IDLE, reading, scanned: snapshot.scanned } : IDLE;
     const current = found.query === query;
     return {
       // What the books answered to the query before stands until they answer this one: the list keeps its shape as keys are typed.
-      books: found.books,
-      reading: snapshot.reading,
+      books: within === null ? found.books : found.books.filter((each) => within.has(each.sha256)),
+      reading,
       scanned: snapshot.scanned,
       settled: current && typed === query && found.revision === snapshot.revision && snapshot.loading === 0,
       stale: !current && found.books.length > 0,
     };
-  }, [active, searched, found, query, typed, snapshot]);
+  }, [active, searched, found, query, typed, snapshot, within]);
 }
