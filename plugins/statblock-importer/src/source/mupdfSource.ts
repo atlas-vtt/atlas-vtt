@@ -12,7 +12,7 @@ import { LAYER_STEXT_OPTIONS, walkLayerLines } from './mupdfLayer';
 import { MupdfLayers } from './mupdfLayers';
 import { readPageLabels } from './mupdfPageLabels';
 import { pageImageDraws } from './mupdfPictures';
-import { renderPictureAlone } from './mupdfPictureAlone';
+import { renderPictureShown } from './mupdfPictureShown';
 import { isScannedPage } from './mupdfScanCheck';
 import { outlineWithTops, readerPage } from './mupdfReader';
 import { readIndexPage } from './mupdfSearchIndex';
@@ -172,7 +172,7 @@ class MupdfSource implements PdfSource {
   }
 
   renderRegion(index: number, rect: Rect, scale: number, draws?: readonly number[]): RenderedImage {
-    return this.withPage(index, (page) => (draws && renderPictureAlone(this.mupdf, page, rect, scale, draws)) || renderRegion(this.mupdf, page, rect, scale));
+    return this.withPage(index, (page) => (draws && renderPictureShown(this.mupdf, page, rect, scale, draws)) || renderRegion(this.mupdf, page, rect, scale));
   }
 
   renderRegions(index: number, regions: readonly RegionRender[]): RenderedImage[] {
