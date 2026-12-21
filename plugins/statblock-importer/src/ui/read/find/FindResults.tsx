@@ -10,6 +10,8 @@ import { SCROLL_AREA } from '../../kit/scrollArea';
 const ROW_HEIGHT = 30;
 const SECTION_HEIGHT = 30;
 const GROUP_HEIGHT = 32;
+/** A note hit's two lines: the words found and, under them, the highlight. */
+const NOTE_HEIGHT = 46;
 const INITIAL_RECT = { width: 480, height: 480 };
 const observeScroller = observeScrollerRect(INITIAL_RECT);
 /** The mean width of a character of the list's text, and the share of a line that may stand before its match. */
@@ -23,6 +25,7 @@ export function leadFor(width: number, inset = LINE_INSET): number {
 }
 
 function estimate(row: FindRow | undefined): number {
+  if (row?.kind === 'hit' && row.hit.kind === 'note') return NOTE_HEIGHT;
   return row?.kind === 'section' ? SECTION_HEIGHT : row?.kind === 'page' ? GROUP_HEIGHT : ROW_HEIGHT;
 }
 

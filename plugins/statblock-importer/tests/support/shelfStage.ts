@@ -3,6 +3,8 @@ import type { RawIndexPage } from '../../src/read/headingDetect';
 import { Shelf } from '../../src/shelf/Shelf';
 import type { ShelfBook, ShelfPdf } from '../../src/shelf/shelfTypes';
 import type { StoredSearchIndex } from '../../src/store/searchIndexFiles';
+import type { Highlight } from '../../src/read/readerTypes';
+import { recordsStandIn, type RecordsStandIn } from './shelfRecords';
 
 /**
  * A library of invented books for the search of all of them: each book is its pages' lines (one that starts with `# `
@@ -20,6 +22,8 @@ export interface StageBook {
   readonly gone?: boolean;
   /** Its PDF does not let its text be copied. */
   readonly restricted?: boolean;
+  /** The highlights its reader record keeps. */
+  readonly highlights?: readonly Highlight[];
 }
 
 export function rawPage(lines: readonly string[]): RawIndexPage {
@@ -49,6 +53,8 @@ export interface ShelfStage {
   /** The index a book that is open holds: set to stand in for an open book. */
   readonly live: Map<string, BookSearchIndex>;
   readonly setBooks: (books: readonly ShelfBook[]) => void;
+  /** The books' reader records. */
+  readonly records: RecordsStandIn;
 }
 
 export const shaOf = (at: number): string => `book-${at}`;
@@ -82,6 +88,7 @@ export async function shelfStage(library: readonly StageBook[], { hold = false }
   let most = 0;
   let release: () => void = () => undefined;
   const gate = hold ? new Promise<void>((done) => { release = done; }) : Promise.resolve();
+  const records = recordsStandIn(new Map([...byHash].flatMap(([sha256, book]) => (book.highlights ? [[sha256, book.highlights] as const] : []))));
   const files: SearchIndexStore = {
     read: (sha256) => Promise.resolve(disk.get(sha256) ?? null),
     write: (sha256, data) => Promise.resolve(void disk.set(sha256, data)),
@@ -112,9 +119,10 @@ export async function shelfStage(library: readonly StageBook[], { hold = false }
     openIndex: (sha256) => live.get(sha256) ?? null,
     openPdf,
     show: (sha256) => void shown.push(sha256),
+    records: records.records,
   });
   return {
-    shelf, books, disk, opened, open, shown, live, release,
+    shelf, books, disk, opened, open, shown, live, release, records,
     mostOpen: () => most,
     setBooks: (next) => {
       books = [...next];

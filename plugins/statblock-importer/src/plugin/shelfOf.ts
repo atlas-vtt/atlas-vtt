@@ -15,7 +15,7 @@ export interface ShelfParts {
   readonly app: App;
   readonly library: Pick<BookLibrary, 'getSnapshot' | 'subscribe'>;
   readonly names: Pick<AtlasBookNames, 'name' | 'subscribe'>;
-  readonly files: Pick<BookStore, 'entry' | 'searchIndexes'>;
+  readonly files: Pick<BookStore, 'entry' | 'searchIndexes' | 'readers'>;
   readonly sessions: Pick<BookSessions, 'forBook'>;
   readonly workers: PdfWorkers;
   readonly missingFile: string;
@@ -56,6 +56,10 @@ export function shelfOf({ app, library, names, files, sessions, workers, missing
     openIndex: (sha256) => sessions.forBook(sha256)?.searchIndex ?? null,
     openPdf,
     show,
+    records: {
+      highlights: async (sha256) => (await files.readers.read(sha256))?.highlights ?? [],
+      onWritten: (listener) => files.readers.onWritten((record) => listener(record.pdf.sha256, record.highlights)),
+    },
   });
 }
 

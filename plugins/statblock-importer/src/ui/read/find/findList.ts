@@ -1,14 +1,15 @@
+import type { NoteHit } from '../../../read/noteHits';
 import type { BookSearchHit, BookSearchResult, ContentsHit, HeadingHit, PageTextGroup, SnippetPart, TextLineHit } from '../../../read/searchModel';
 import type { ShelfBookResult } from '../../../shelf/shelfSearch';
 
 /**
  * The search's results as the rows of one list: what leads, under which heading, and where each result stands. The
- * list is made of parts (the rows over the text, the text, what is only similar, the other books), each made apart
- * and kept while what it shows stays the same, so a key typed over a list of thousands of lines makes anew only the
- * few rows that changed.
+ * list is made of parts (the rows over the text, the user's notes, the text, what is only similar, the other books),
+ * each made apart and kept while what it shows stays the same, so a key typed over a list of thousands of lines makes
+ * anew only the few rows that changed.
  */
 
-export type FindSection = 'statblocks' | 'titles' | 'text' | 'similar' | 'books';
+export type FindSection = 'statblocks' | 'titles' | 'notes' | 'text' | 'similar' | 'books';
 
 /** Another book of the library that holds the search: a result itself, which opens that book on its own list. */
 export interface BookRowHit {
@@ -19,7 +20,7 @@ export interface BookRowHit {
 }
 
 /** Whatever the list can stand on and go to. */
-export type FindHit = BookSearchHit | BookRowHit;
+export type FindHit = BookSearchHit | NoteHit | BookRowHit;
 
 export type FindRow =
   | { readonly kind: 'section'; readonly key: string; readonly section: FindSection; readonly count: number }
@@ -91,6 +92,18 @@ export function headPart(result: Pick<BookSearchResult, 'page' | 'statblocks' | 
   return part;
 }
 
+/** A note hit's name among the rows of its book. */
+export const noteKey = (hit: NoteHit): string => `note:${hit.id}`;
+
+/** The highlights whose note or name holds the search, under their own heading: what the user wrote is what they look for most. */
+export function notePart(notes: readonly NoteHit[]): FindPart {
+  if (notes.length === 0) return NO_PART;
+  const part = partOf();
+  part.rows.push({ kind: 'section', key: 'section:notes', section: 'notes', count: notes.length });
+  for (const hit of notes) part.add(noteKey(hit), hit);
+  return part;
+}
+
 /** The text found as typed: its count, then each page's head over its lines. A line's name is its place, which no other line has. */
 export function textPart(textPages: readonly PageTextGroup[]): FindPart {
   const part = partOf();
@@ -120,13 +133,17 @@ export function similarPart(headings: readonly HeadingHit[], textPages: readonly
   return { rows: [{ kind: 'section', key: 'section:similar', section: 'similar', count: part.hits.length }, ...part.rows], hits: part.hits, rowOf: part.rowOf.map((row) => row + 1) };
 }
 
-/** The books that hold the search: each book as a result of its own, with its best few results under it; `headed` by "Other books" under a book's own results. */
+/**
+ * The books that hold the search: each book as a result of its own, with its notes and its best few results under it;
+ * `headed` by "Other books" under a book's own results.
+ */
 export function booksPart(books: readonly ShelfBookResult[], headed = true): FindPart {
   if (books.length === 0) return NO_PART;
   const part = partOf();
   if (headed) part.rows.push({ kind: 'section', key: 'section:books', section: 'books', count: books.length });
   for (const book of books) {
     part.add(`book:${book.sha256}`, { kind: 'book', sha256: book.sha256, title: book.title, count: book.count });
+    for (const hit of book.notes) part.add(`book:${book.sha256}:${noteKey(hit)}`, hit, book.sha256);
     for (const hit of book.top) part.add(`book:${book.sha256}:${hitKey(hit)}`, hit, book.sha256);
   }
   return part;
@@ -175,14 +192,14 @@ export interface LineCut {
 }
 
 /**
- * A text result's line for a row `lead` characters of which may stand before the match, so the match is in view
- * however narrow the list: what the engine gives before it is cut at a word's start, the cut marked.
+ * A result's line (`parts`) for a row `lead` characters of which may stand before the match, so the match is in view
+ * however narrow the list: what stands before it is cut at a word's start, the cut marked.
  */
-export function cutLine(hit: TextLineHit, lead: number): LineCut {
-  const first = hit.parts.findIndex((part) => part.match);
-  if (first <= 0) return { lead: '', rest: hit.parts };
-  const before = hit.parts.slice(0, first).map((part) => part.text).join('');
-  const rest = hit.parts.slice(first);
+export function cutLine(parts: readonly SnippetPart[], lead: number): LineCut {
+  const first = parts.findIndex((part) => part.match);
+  if (first <= 0) return { lead: '', rest: parts };
+  const before = parts.slice(0, first).map((part) => part.text).join('');
+  const rest = parts.slice(first);
   if (before.length <= lead) return { lead: before, rest };
   const tail = before.slice(before.length - lead);
   const word = tail.search(/\s\S/);

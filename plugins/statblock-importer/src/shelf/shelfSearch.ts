@@ -1,4 +1,5 @@
 import { searchHeadings, searchPageText } from '../read/searchEngine';
+import type { NoteHit } from '../read/noteHits';
 import type { HeadingHit, TextLineHit } from '../read/searchModel';
 import { withAlike } from '../read/searchNear';
 import { proximityRank, scanPageText, type PageScan } from '../read/searchPageText';
@@ -27,7 +28,11 @@ export interface ShelfBookResult {
   readonly top: readonly (HeadingHit | TextLineHit)[];
   /** The book's words one letter off a typed one that were looked for in its place. */
   readonly alike: readonly string[];
+  /** The highlights whose note or name holds the search (`withNoteHits`), which lead the book's results. */
+  readonly notes: readonly NoteHit[];
 }
+
+const NO_NOTES: readonly NoteHit[] = [];
 
 /** The time one stretch of searching takes before the thread is given back, kept over the books of one search. */
 export class Slices {
@@ -82,6 +87,7 @@ export async function searchShelfBook({ book, index }: ShelfHeld, parsed: Parsed
     tier: leading && !leading.near && leading.rank <= 1 ? 0 : exact ? 1 : 2,
     top,
     alike: query.alike ? [...new Set(query.alike.flat())] : [],
+    notes: NO_NOTES,
   };
 }
 

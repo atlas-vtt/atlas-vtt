@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { MIN_SEARCH_CHARS, parseSearchQuery } from '../../../read/searchQuery';
 import type { Shelf } from '../../../shelf/Shelf';
+import { withNoteHits } from '../../../shelf/shelfNotes';
 import { searchShelfBook, shelfOrder, Slices, type ShelfBookResult } from '../../../shelf/shelfSearch';
-import type { ShelfSnapshot } from '../../../shelf/shelfTypes';
+import type { ShelfHeld, ShelfSnapshot } from '../../../shelf/shelfTypes';
+import { useShelfNotes } from './useShelfNotes';
 
 /** The pause after a key before all books are searched: short, as most of the search of a book is counting. */
 const TYPING_MS = 90;
@@ -10,11 +12,12 @@ const TYPING_MS = 90;
 const SHOW_EVERY_MS = 32;
 
 const NO_BOOKS: readonly ShelfBookResult[] = [];
+const NO_HELD: readonly ShelfHeld[] = [];
 const NO_SHELF: ShelfSnapshot = { revision: 0, books: [], reading: 0, loading: 0, scanned: 0 };
 const noShelf = (): (() => void) => () => undefined;
 
 export interface ShelfSearch {
-  /** The books that hold the search, the leading first, each with its best few results. */
+  /** The books that hold the search, the leading first, each with its notes that hold it and its best few results. */
   readonly books: readonly ShelfBookResult[];
   /** Books whose text is still being read. */
   readonly reading: number;
@@ -45,7 +48,8 @@ function readingOf(snapshot: ShelfSnapshot, within: ReadonlySet<string> | null):
  * Searches all the library's books but `except`, or those `within` alone where it is given, for `query`, while `on`:
  * the shelf's indexes are held for as long, each book is searched once per query and per state of its index, a
  * stretch at a time, and the books are told as they answer. A book that is still being read is searched again as
- * more of it is read.
+ * more of it is read. The notes on the books' highlights are searched for the query the books answered, so a book's
+ * notes and its text stand in the list together.
  */
 export function useShelfSearch(shelf: Shelf | null, query: string, on: boolean, except: string | null, within: ReadonlySet<string> | null = null): ShelfSearch {
   const active = on && shelf !== null;
@@ -63,6 +67,8 @@ export function useShelfSearch(shelf: Shelf | null, query: string, on: boolean, 
   }, [query, searched]);
   const answers = useRef(new Map<string, Answer>());
   const [found, setFound] = useState<{ readonly query: string; readonly revision: number; readonly books: readonly ShelfBookResult[] }>({ query: '', revision: -1, books: NO_BOOKS });
+  const searchedBooks = useMemo(() => (active ? snapshot.books.filter((each) => each.book.sha256 !== except && (within === null || within.has(each.book.sha256))) : NO_HELD), [active, snapshot, except, within]);
+  const noted = useShelfNotes(shelf, searchedBooks, searched ? found.query : '');
 
   useEffect(() => {
     if (!active) answers.current.clear();
@@ -103,13 +109,15 @@ export function useShelfSearch(shelf: Shelf | null, query: string, on: boolean, 
     const reading = readingOf(snapshot, within);
     if (!searched) return active ? { ...IDLE, reading, scanned: snapshot.scanned } : IDLE;
     const current = found.query === query;
+    const inText = within === null ? found.books : found.books.filter((each) => within.has(each.sha256));
+    // What the books answered to the query before stands until they answer this one: the list keeps its shape as keys are typed.
+    const books = noted.hits.size === 0 ? inText : withNoteHits(inText, noted.hits, new Map(searchedBooks.map(({ book }) => [book.sha256, book.title]))).sort(shelfOrder);
     return {
-      // What the books answered to the query before stands until they answer this one: the list keeps its shape as keys are typed.
-      books: within === null ? found.books : found.books.filter((each) => within.has(each.sha256)),
+      books,
       reading,
       scanned: snapshot.scanned,
-      settled: current && typed === query && found.revision === snapshot.revision && snapshot.loading === 0,
-      stale: !current && found.books.length > 0,
+      settled: current && typed === query && found.revision === snapshot.revision && snapshot.loading === 0 && !noted.loading,
+      stale: !current && books.length > 0,
     };
-  }, [active, searched, found, query, typed, snapshot, within]);
+  }, [active, searched, found, query, typed, snapshot, within, searchedBooks, noted]);
 }

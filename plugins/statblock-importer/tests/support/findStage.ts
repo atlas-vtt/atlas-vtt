@@ -2,7 +2,10 @@ import type { Scope } from 'obsidian';
 import React, { act, useMemo, useReducer } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import type { BookSession } from '../../src/book/BookSession';
+import { BookReader } from '../../src/read/BookReader';
 import { BookSearchIndex } from '../../src/read/bookSearchIndex';
+import { newReaderRecord } from '../../src/read/readerRecord';
+import type { Highlight } from '../../src/read/readerTypes';
 import type { RawIndexPage } from '../../src/read/headingDetect';
 import type { OutlineEntry } from '../../src/source/pdfTypes';
 import { PanelProvider } from '../../src/ui/panel/PanelContext';
@@ -44,10 +47,10 @@ export interface FindBook {
 
 /**
  * A book whose pages' lines are `pages`. `hold` stops the index once that many pages were read, until `release`;
- * `restricted` is a book whose text may not be copied; pages with no line make a scanned book; `fields` are more of
- * the session the search reads (the shelf of all books, the book's hash).
+ * `restricted` is a book whose text may not be copied; pages with no line make a scanned book; `highlights` are those its
+ * reader record holds; `fields` are more of the session the search reads (the shelf of all books, the book's hash).
  */
-export function findBook(pages: readonly PageText[], { outline = [], hold = Infinity, restricted = false, fields = {} }: { outline?: readonly OutlineEntry[]; hold?: number; restricted?: boolean; fields?: Record<string, unknown> } = {}): FindBook {
+export function findBook(pages: readonly PageText[], { outline = [], hold = Infinity, restricted = false, highlights = [], fields = {} }: { outline?: readonly OutlineEntry[]; hold?: number; restricted?: boolean; highlights?: readonly Highlight[]; fields?: Record<string, unknown> } = {}): FindBook {
   let read = 0;
   let release: () => void = () => undefined;
   const gate = new Promise<void>((done) => {
@@ -63,8 +66,17 @@ export function findBook(pages: readonly PageText[], { outline = [], hold = Infi
       return { pages: asked.map((page) => ({ page, data: rawPage(pages[page] ?? []) })) };
     },
   });
-  const { session } = sessionStandIn({ document: { info: { pageCount: pages.length, outline } }, searchIndex: index, ...fields }, { extracted: false });
+  const pdf = { sha256: 'abc', fileName: 'Book.pdf', pageCount: pages.length, vaultPath: null, byteLength: null, firstPage: null };
+  const reader = new BookReader({ ...newReaderRecord(pdf), highlights }, { files: { write: () => Promise.resolve(), remove: () => Promise.resolve() }, page: () => Promise.reject(new Error('No page is read here.')) });
+  const { session } = sessionStandIn({ document: { info: { pageCount: pages.length, outline } }, searchIndex: index, reader, ...fields }, { extracted: false });
   return { session, index, release };
+}
+
+/** `line`'s text with each word a search set apart in it in brackets. */
+export function bracketed(line: Element | null): string {
+  const copy = line?.cloneNode(true) as Element | undefined;
+  for (const mark of copy?.querySelectorAll('mark') ?? []) mark.replaceWith(`[${mark.textContent ?? ''}]`);
+  return copy?.textContent ?? '';
 }
 
 type Binding = { readonly modifiers: readonly string[]; readonly key: string; readonly func: (event: KeyboardEvent) => unknown };
@@ -89,7 +101,10 @@ export interface FindStage {
   readonly press: (key: string, shift?: boolean) => boolean;
   /** The pointer over the result whose text holds `text`, at the place `x`, `y` of the window. */
   readonly point: (text: string, x: number, y: number) => void;
-  /** The list's rows in view, each as its kind and its parts' text; a line of the text as the words set apart in it. */
+  /**
+   * The list's rows in view, each as its kind and its parts' text; a line of the text as the words set apart in it; a
+   * note as its line with each word set apart in brackets, what its highlight is listed by, and its page.
+   */
   readonly rows: () => string[][];
   readonly current: () => string | null;
   readonly count: () => string | null;
@@ -179,6 +194,7 @@ export function mountFind(session: BookSession, { read = false, statblocks = nul
       .sort((a, b) => Number(a.dataset.index) - Number(b.dataset.index))
       .map((row) => {
         if (row.dataset.kind === 'text') return ['text', ...[...row.querySelectorAll('mark')].map((mark) => mark.textContent ?? '')];
+        if (row.dataset.kind === 'note') return ['note', bracketed(row.querySelector('.asi-book-find__line')), row.querySelector('.asi-book-find__passage')?.textContent ?? '', row.querySelector('.asi-book-find__page')?.textContent ?? ''];
         const kind = row.classList.contains('asi-book-find__section') ? 'section' : row.classList.contains('asi-book-find__group') ? 'page' : row.dataset.kind ?? '';
         return [kind, ...[...row.children].map((part) => part.textContent ?? '')];
       }),

@@ -1,30 +1,43 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { t } from '../../../i18n';
 import type { PageNumbers } from '../../../read/pageNumbers';
-import type { TextLineHit } from '../../../read/searchModel';
+import { noteLine, type NoteHit } from '../../../read/noteHits';
+import type { SnippetPart } from '../../../read/searchModel';
 import { usePageNumbers } from '../PageNumbersContext';
 import { cutLine, type FindHit, type FindRow, type FindSection } from './findList';
 import { pageLong, pageShort } from './pageNames';
 
 /** The rows of the search's list: a section's name, a page's head over its lines, and the results themselves. */
 
-const SECTION_LABELS: Record<FindSection, 'book.find.statblocks' | 'book.find.titles' | 'book.find.text' | 'book.find.similar' | 'book.find.books'> = {
+const SECTION_LABELS: Record<FindSection, 'book.find.statblocks' | 'book.find.titles' | 'book.find.notes' | 'book.find.text' | 'book.find.similar' | 'book.find.books'> = {
   statblocks: 'book.find.statblocks',
   titles: 'book.find.titles',
+  notes: 'book.find.notes',
   text: 'book.find.text',
   similar: 'book.find.similar',
   books: 'book.find.books',
 };
 
 /** A line of the text: what leads up to the match kept short and cut at its start, the match and what follows cut at the row's end. */
-export function TextLine({ hit, lead }: { hit: TextLineHit; lead: number }): React.JSX.Element {
-  const cut = cutLine(hit, lead);
+export function TextLine({ parts, lead }: { parts: readonly SnippetPart[]; lead: number }): React.JSX.Element {
+  const cut = cutLine(parts, lead);
   return (
     <span className="asi-book-find__line">
       {cut.lead !== '' && <span className="asi-book-find__lead"><span>{cut.lead}</span></span>}
       <span className="asi-book-find__rest">
         {cut.rest.map((part, index) => (part.match ? <mark key={index}>{part.text}</mark> : <React.Fragment key={index}>{part.text}</React.Fragment>))}
       </span>
+    </span>
+  );
+}
+
+/** A note hit: the words found in the note (or the highlight's name), and under them, quiet, what the highlight is listed by. */
+export function NoteLines({ hit, lead }: { hit: NoteHit; lead: number }): React.JSX.Element {
+  const parts = useMemo(() => noteLine(hit), [hit]);
+  return (
+    <span className="asi-book-find__noted">
+      <TextLine parts={parts} lead={lead} />
+      <span className="asi-book-find__passage">{hit.passage}</span>
     </span>
   );
 }
@@ -40,7 +53,8 @@ function HitContent({ hit, lead, paged, numbers }: { hit: FindHit; lead: number;
     );
   }
   const page = <span className="asi-book-find__page">{pageShort(hit.page, numbers)}</span>;
-  if (hit.kind === 'text') return <><TextLine hit={hit} lead={lead} />{paged && page}</>;
+  if (hit.kind === 'text') return <><TextLine parts={hit.parts} lead={lead} />{paged && page}</>;
+  if (hit.kind === 'note') return <><NoteLines hit={hit} lead={lead} />{page}</>;
   if (hit.kind === 'page') return <span className="asi-book-find__label">{t('book.find.goToPage', { page: numbers ? numbers.label(hit.page) : hit.page + 1 })}</span>;
   return <><span className="asi-book-find__label">{hit.kind === 'statblock' ? hit.name : hit.title}</span>{page}</>;
 }

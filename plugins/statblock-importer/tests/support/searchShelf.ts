@@ -4,6 +4,8 @@ import { BookSearchIndex } from '../../src/read/bookSearchIndex';
 import { Shelf } from '../../src/shelf/Shelf';
 import type { ShelfBook } from '../../src/shelf/shelfTypes';
 import type { StoredSearchIndex } from '../../src/store/searchIndexFiles';
+import type { Highlight } from '../../src/read/readerTypes';
+import { recordsStandIn } from './shelfRecords';
 import { inPageWorkers } from './inPageWorkers';
 import type { SearchPdf } from './searchStage';
 
@@ -45,6 +47,8 @@ export interface ShelfBookOf {
   /** Its index as kept on disk; `null` for a book never read for search, whose `pdf` is read then. */
   readonly stored: StoredSearchIndex | null;
   readonly pdf?: SearchPdf;
+  /** The highlights its reader record keeps. */
+  readonly highlights?: readonly Highlight[];
 }
 
 export interface BrowserShelf {
@@ -79,6 +83,7 @@ export function browserShelf(books: readonly ShelfBookOf[], live: () => BookSess
       return read ? { mayExtract: document.info.mayExtract, indexPages: read, close: () => document.close() } : null;
     },
     show: (sha256) => void shown.push(sha256),
+    records: recordsStandIn(new Map(books.flatMap((book) => (book.highlights ? [[book.sha256, book.highlights] as const] : [])))).records,
   });
   return { shelf, shown };
 }
