@@ -1,8 +1,6 @@
 import type { BookSession } from '../../book/BookSession';
 import { fileNumbers, labelNumbers, offsetNumbers, type PageNumbers } from '../../read/pageNumbers';
-import { printedOffset, type NumberedPage } from '../../read/printedOffset';
-import type { IndexedPage } from '../../read/searchSnippets';
-import { lineRectOf } from '../../read/searchSnippets';
+import { numberedPage, printedOffset } from '../../read/printedOffset';
 
 /**
  * A book's page numbers as they come to be known, kept for the book while the plugin runs: by the file's count at
@@ -15,18 +13,6 @@ import { lineRectOf } from '../../read/searchSnippets';
 const EARLY_PAGES = 16;
 /** Between two readings of the index's pages while its pass goes on. */
 const EVERY_MS = 500;
-
-/** The index's page as the offset is read off it: its lines' text and boxes. */
-function numberedOf(page: IndexedPage, height: number): NumberedPage {
-  const { text } = page.folded;
-  const lines = Array.from({ length: page.lineCount }, (_, line) => {
-    const start = page.lineStarts[line] ?? 0;
-    const end = line + 1 < page.lineCount ? (page.lineStarts[line + 1] ?? text.length) - 1 : text.length;
-    const rect = lineRectOf(page.rects, line);
-    return rect ? { text: text.slice(start, end), rect } : null;
-  }).filter((line) => line !== null);
-  return { page: page.page, height, lines };
-}
 
 class BookNumbers {
   private numbers: PageNumbers;
@@ -71,7 +57,7 @@ class BookNumbers {
       const now = performance.now();
       if (!done && now - this.readAt < EVERY_MS) return;
       this.readAt = now;
-      const pages = searchIndex.indexedPages.flatMap((page) => (page ? [numberedOf(page, document.pageSize(page.page).height)] : []));
+      const pages = searchIndex.indexedPages.flatMap((page) => (page ? [numberedPage(page, document.pageSize(page.page).height)] : []));
       const found = printedOffset(pages);
       if (found && (done || found.printing >= EARLY_PAGES)) this.set(offsetNumbers(this.pageCount, found.offset), `offset ${found.offset}`, done);
       else if (done) this.set(fileNumbers(this.pageCount), 'file', true);

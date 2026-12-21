@@ -17,6 +17,11 @@ const CHAR_PX = 6.6;
 const LEAD_SHARE = 0.34;
 const LINE_INSET = 44;
 
+/** Characters of a line that may stand before its match in a list `width` pixels wide whose lines stand in by `inset`. */
+export function leadFor(width: number, inset = LINE_INSET): number {
+  return Math.max(8, Math.floor(((width - inset) / CHAR_PX) * LEAD_SHARE));
+}
+
 function estimate(row: FindRow | undefined): number {
   return row?.kind === 'section' ? SECTION_HEIGHT : row?.kind === 'page' ? GROUP_HEIGHT : ROW_HEIGHT;
 }
@@ -79,7 +84,7 @@ export function FindResults({ id, list, current, query, onActive, onPick }: Find
     const view = element?.ownerDocument.defaultView;
     if (!element || !view || !('ResizeObserver' in view)) return undefined;
     const resized = new view.ResizeObserver(() => {
-      if (element.clientWidth > 0) setLead(Math.max(8, Math.floor(((element.clientWidth - LINE_INSET) / CHAR_PX) * LEAD_SHARE)));
+      if (element.clientWidth > 0) setLead(leadFor(element.clientWidth));
     });
     resized.observe(element);
     return () => resized.disconnect();

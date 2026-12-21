@@ -3,8 +3,11 @@ import type { AtlasBookNames } from '../atlas/atlasBookNames';
 import type { BookSessions } from '../book/BookSessions';
 import { openPdfDocument, type PdfWorkers } from '../book/pdfDocument';
 import type { BookLibrary } from '../library/BookLibrary';
+import type { PageNumbers } from '../read/pageNumbers';
 import { Shelf } from '../shelf/Shelf';
-import type { ShelfBook, ShelfPdf } from '../shelf/shelfTypes';
+import { printedNumbersOf } from '../shelf/shelfNumbers';
+import type { ShelfBook, ShelfHeld, ShelfPdf } from '../shelf/shelfTypes';
+import { bookNumbers } from '../ui/read/bookNumbers';
 import type { BookStore } from '../store/bookStore';
 import { vaultPdfInput } from './pdfSources';
 
@@ -54,4 +57,19 @@ export function shelfOf({ app, library, names, files, sessions, workers, missing
     openPdf,
     show,
   });
+}
+
+/**
+ * A book's page numbers as the search of all books names its pages: those an open book's reader knows by its labels or
+ * its print, else those read off its index (`printedNumbersOf`) by its first page's height; `null` where neither knows.
+ */
+export function shelfNumbers({ files, sessions }: Pick<ShelfParts, 'files' | 'sessions'>): (held: ShelfHeld) => PageNumbers | null {
+  return (held) => {
+    const { sha256, pageCount } = held.book;
+    const session = sessions.forBook(sha256);
+    const read = session ? bookNumbers(session, pageCount).getSnapshot() : null;
+    if (read && read.source !== 'file') return read;
+    const height = files.entry(sha256)?.pdf.firstPage?.height;
+    return height ? printedNumbersOf(held, height) : null;
+  };
 }

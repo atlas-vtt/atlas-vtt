@@ -69,6 +69,17 @@ describe('the importer as Atlas\'s book provider', () => {
     expect((await importer()).provider.id).toBe(PROVIDER_ID);
   });
 
+  it('searches the books\' text in Atlas\'s box only where it has searches to show there, and hands back their remover', async () => {
+    const { parts } = await importer();
+    expect(bookProvider(parts).search).toBeUndefined();
+    const removed = vi.fn();
+    const searches = { search: vi.fn(() => removed) };
+    const host = {} as HTMLElement;
+    const remove = bookProvider(parts, null, searches).search?.('lantern', 'Monsters', host);
+    expect(searches.search).toHaveBeenCalledWith('lantern', 'Monsters', host);
+    expect(remove).toBe(removed);
+  });
+
   it('opens a book from where Atlas says its cover stood, and from nowhere for what is no box', async () => {
     const { provider, parts } = await importer();
     provider.open(SHA, { x: 120, y: 240, width: 150, height: 194 });

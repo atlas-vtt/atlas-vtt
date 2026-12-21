@@ -25,6 +25,7 @@
 @use 'parts/scan-find' as scan-find;
 @use 'parts/book-find' as book-find;
 @use 'parts/shelf-find' as shelf-find;
+@use 'parts/library-find' as library-find;
 @use 'parts/reader' as reader;
 @use 'parts/bookmark-ribbon' as bookmark-ribbon;
 @use 'parts/page-display' as page-display;
@@ -69,6 +70,7 @@
 @include scan-find.scan-find;
 @include book-find.book-find;
 @include shelf-find.shelf-find;
+@include library-find.library-find;
 @include reader.reader;
 @include bookmark-ribbon.bookmark-ribbon;
 @include page-display.page-display;

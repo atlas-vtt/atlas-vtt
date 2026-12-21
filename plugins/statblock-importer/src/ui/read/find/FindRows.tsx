@@ -17,7 +17,7 @@ const SECTION_LABELS: Record<FindSection, 'book.find.statblocks' | 'book.find.ti
 };
 
 /** A line of the text: what leads up to the match kept short and cut at its start, the match and what follows cut at the row's end. */
-function TextLine({ hit, lead }: { hit: TextLineHit; lead: number }): React.JSX.Element {
+export function TextLine({ hit, lead }: { hit: TextLineHit; lead: number }): React.JSX.Element {
   const cut = cutLine(hit, lead);
   return (
     <span className="asi-book-find__line">
