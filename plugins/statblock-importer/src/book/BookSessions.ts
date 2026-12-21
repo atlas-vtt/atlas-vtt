@@ -163,7 +163,7 @@ export class BookSessions {
         return null;
       });
     } catch (error: unknown) {
-      if (!stoppedTask(error)) console.error('[Atlas Statblock Importer] The PDF could not be looked at', error);
+      if (!stoppedTask(error)) console.error('[Atlas Books] The PDF could not be looked at', error);
       return null;
     }
   }

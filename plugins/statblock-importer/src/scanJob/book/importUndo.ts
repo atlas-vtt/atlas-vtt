@@ -88,7 +88,7 @@ export async function undoImport(vault: NoteVault, tokens: TokenLibrary | null, 
         await putBack(vault, file, current !== null);
         (file.before === null ? removed : restored).push(file.path);
       } catch (error: unknown) {
-        console.error('[Atlas Statblock Importer] A file of the import could not be put back', error);
+        console.error('[Atlas Books] A file of the import could not be put back', error);
         failed.push(file.path);
       }
     }

@@ -123,7 +123,7 @@ export class BookStore {
       this.loaded = true;
       return true;
     }, (error: unknown) => {
-      console.error('[Atlas Statblock Importer] The books could not be read', error);
+      console.error('[Atlas Books] The books could not be read', error);
       this.loading = null;
       return false;
     });
@@ -242,7 +242,7 @@ export class BookStore {
       this.dirty = false;
       this.savedAt = Date.now();
       await writeWhole(this.disk.adapter, this.dir, `${this.dir}/${CATALOGUE}`, catalogueText(this.entries));
-    }).catch((error: unknown) => console.error('[Atlas Statblock Importer] The books could not be written', error));
+    }).catch((error: unknown) => console.error('[Atlas Books] The books could not be written', error));
     const current = this.queued;
     this.inFlight = current;
     void current.finally(() => {

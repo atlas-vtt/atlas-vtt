@@ -30,7 +30,7 @@ describe('the built companion that extracts no statblocks', () => {
   it('ships the manifest of the repository as it is, which the directory reads and which says what this build does', () => {
     const shipped = readFileSync(path.join(out, 'manifest.json'), 'utf8');
     expect(shipped).toBe(readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
-    expect(JSON.parse(shipped)).toMatchObject({ id: 'atlas-statblock-importer', description: expect.not.stringMatching(/statblock/i) });
+    expect(JSON.parse(shipped)).toMatchObject({ id: 'atlas-books', description: expect.not.stringMatching(/statblock/i) });
   });
 
   it('names in its licence banner only what it contains', () => {

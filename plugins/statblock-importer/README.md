@@ -48,15 +48,17 @@ In Atlas's DM screen, switch the pane from **Notes** to **Books** and pick a boo
 
 ## Where it keeps things
 
-In the plugin's folder, `.obsidian/plugins/atlas-statblock-importer/`:
+In the plugin's folder, `.obsidian/plugins/atlas-books/`:
 
 - `data.json`: the settings and the watched folders.
 - `books.json`: your books, their collections and where their PDFs are.
-- One file per book in each of `pdfs/` (its pages' sizes, contents and title), `covers/` (its cover), `reader/` (your page, bookmarks and highlights) and `drafts/` (tokens drawn and not imported yet). Each is named by the SHA-256 of the PDF.
+- One file per book in each of `pdfs/` (its pages' sizes, contents and title), `covers/` (its cover), `search/` (the words of its pages, for the search), `reader/` (your page, bookmarks and highlights) and `drafts/` (tokens drawn and not imported yet). Each is named by the SHA-256 of the PDF.
 
 A file the plugin cannot read is kept beside it as `<name>.unreadable.json` and never overwritten.
 
 In your vault, Atlas writes the tokens you import into its library, the handout picture, and its own list of books in `atlas-vtt/.atlas-data/books.json`. The copies of PDFs you dropped from outside the vault are in `atlas-vtt/collections/<collection>/books/`.
+
+Atlas Books was called Atlas Statblock Importer before it was listed in Obsidian's community plugins. On its first start it copies the books, settings and drafts from `.obsidian/plugins/atlas-statblock-importer/` into its own folder and tells you once. That folder is left as it was: uninstall Atlas Statblock Importer to remove it. While Atlas Statblock Importer is turned on, Atlas Books stays off.
 
 **Forget book** on the Books tab leaves the book's PDF in the vault and the tokens you made from it in Atlas's library.
 

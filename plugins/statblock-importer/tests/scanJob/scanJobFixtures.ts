@@ -29,7 +29,7 @@ import { memoryAdapter, memoryApp } from './scanFixtures';
 /** Stand-ins for a scan job's worker, reader and Atlas, a job made of them, and a wait for the job to reach a state. */
 
 export const TEXTS = { unnamed: 'Unnamed statblock', unnamedToken: 'Token', missingFile: 'The PDF is no longer where it was.' };
-export const PLUGIN_DIR = '.obsidian/plugins/atlas-statblock-importer';
+export const PLUGIN_DIR = '.obsidian/plugins/atlas-books';
 export const DRAFTS = `${PLUGIN_DIR}/drafts`;
 export const READINGS = `${PLUGIN_DIR}/readings`;
 export const READER = `${PLUGIN_DIR}/reader`;

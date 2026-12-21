@@ -27,7 +27,7 @@ export function usePagePictures(document: Pick<PdfDocument, 'imageDraws' | 'page
       document.imageDraws(page).then(
         (draws) => pagePictures(draws, document.pageSize(page)).pictures,
         (error: unknown) => {
-          console.warn('[Atlas Statblock Importer] The pictures of a page could not be told', error);
+          console.warn('[Atlas Books] The pictures of a page could not be told', error);
           return NO_PICTURES;
         },
       ).then((pictures) => {

@@ -47,7 +47,7 @@ export function gameSystemsOf(api: Record<string, unknown>): ListGameSystems | n
     try {
       return listOf(list(), systemOf);
     } catch (error: unknown) {
-      console.error('[Atlas Statblock Importer] Atlas could not list its game systems', error);
+      console.error('[Atlas Books] Atlas could not list its game systems', error);
       return [];
     }
   };

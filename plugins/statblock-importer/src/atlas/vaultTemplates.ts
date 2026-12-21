@@ -64,7 +64,7 @@ export async function readVaultTemplates(app: App): Promise<FitTemplate[]> {
     try {
       files.push({ path: file.path, name: file.basename, text: await app.vault.cachedRead(file) });
     } catch (error: unknown) {
-      console.error(`[Atlas Statblock Importer] The template ${file.path} could not be read`, error);
+      console.error(`[Atlas Books] The template ${file.path} could not be read`, error);
     }
   }
   return templatesFrom(files);

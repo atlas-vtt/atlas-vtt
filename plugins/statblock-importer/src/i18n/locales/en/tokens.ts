@@ -21,7 +21,7 @@ export const tokens = {
   'tokens.undone': 'Import undone.',
   'tokens.importing.title': 'Importing tokens',
   'tokens.undonePictures': { one: 'Removed {count} picture.', other: 'Removed {count} pictures.' },
-  'tokens.atlas.missing': 'This plugin works inside Atlas VTT. Install or enable Atlas VTT to use it.',
-  'tokens.atlas.older': 'This version of Atlas VTT is too old for this plugin. Update Atlas VTT to use it.',
-  'tokens.atlas.newer': 'This version of Atlas VTT is newer than this plugin knows. Update this plugin to use it.',
+  'tokens.atlas.missing': 'Atlas Books works inside Atlas VTT. Install or enable Atlas VTT to use it.',
+  'tokens.atlas.older': 'This version of Atlas VTT is too old for Atlas Books. Update Atlas VTT to use it.',
+  'tokens.atlas.newer': 'This version of Atlas VTT is newer than Atlas Books knows. Update Atlas Books to use it.',
 } satisfies Record<string, Message>;

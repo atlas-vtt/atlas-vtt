@@ -4,6 +4,7 @@ import { bookProvider } from '../books/bookProvider';
 import { bookName, type BookInput } from '../books/bookTypes';
 import { followCollectionsLater, takeBook } from '../books/libraryBooks';
 import { removeBooks } from '../books/bookEdits';
+import { currentProviderId } from '../books/bookProviderIds';
 import { stillRunning, type Running } from './apiRunning';
 import { isFiniteNumber, isRecord } from '../utils/guards';
 import { apiError } from './apiError';
@@ -153,7 +154,7 @@ function readProvider(value: unknown): BookProvider | null {
   const call = (name: string, ...args: unknown[]): unknown => guarded(name, (): unknown => Reflect.apply(value[name] as () => unknown, value, args), undefined);
   const tell = (name: string, ...args: unknown[]): void => { void settled(name, call(name, ...args)); };
   return Object.freeze({
-    id,
+    id: currentProviderId(id),
     // A provider that takes no box is called as it always was.
     open: (bookId: string, from?: BookRect) => (from ? tell('open', bookId, from) : tell('open', bookId)),
     add: (collectionId: string) => tell('add', collectionId),

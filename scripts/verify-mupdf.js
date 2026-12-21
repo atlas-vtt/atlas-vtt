@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Checks that the long base64 string in the Atlas Statblock Importer's main.js is MuPDF's wasm
+ * Checks that the long base64 string in Atlas Books' main.js is MuPDF's wasm
  * from the npm package `mupdf`, unmodified: it decodes the string, unpacks it (gzip) and compares
  * the result byte for byte with node_modules/mupdf/dist/mupdf-wasm.wasm.
  *

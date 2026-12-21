@@ -5,7 +5,7 @@ import type { BookSessions } from '../../src/book/BookSessions';
 
 /** Stand-ins for the library's tests: PDFs in memory, and the jobs of a session. */
 
-export const DIR = '.obsidian/plugins/atlas-statblock-importer';
+export const DIR = '.obsidian/plugins/atlas-books';
 export const ORPHAN = 'e'.repeat(64);
 
 export function bytes(text: string): ArrayBuffer {

@@ -49,7 +49,7 @@ function editorClassOf(app: App, doc: Document): MarkdownEditorClass | null {
       }
     }
   } catch (error: unknown) {
-    console.warn('[Atlas Statblock Importer] Obsidian\'s Markdown editor could not be found; notes use a plain field', error);
+    console.warn('[Atlas Books] Obsidian\'s Markdown editor could not be found; notes use a plain field', error);
   }
   classes.set(app, found);
   return found;
@@ -124,7 +124,7 @@ export function embeddedMarkdownEditor(app: App, host: HTMLElement, options: Not
     if (typeof editor.setSourceMode === 'function') editor.setSourceMode(false);
     editor.set(options.value, false);
   } catch (error: unknown) {
-    console.warn('[Atlas Statblock Importer] Obsidian\'s Markdown editor could not be made; the note uses a plain field', error);
+    console.warn('[Atlas Books] Obsidian\'s Markdown editor could not be made; the note uses a plain field', error);
     host.replaceChildren();
     return null;
   }

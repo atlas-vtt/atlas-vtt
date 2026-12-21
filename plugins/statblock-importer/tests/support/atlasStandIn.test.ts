@@ -5,7 +5,7 @@ import { atlasDisk, atlasStandIn, type BookProvider } from './atlasApi';
 /** The tests' Atlas answers as Atlas's API 0.3 does (`src/app/api/`), where the importer's code depends on it. */
 
 const provider = (more: Partial<BookProvider> = {}): BookProvider => ({
-  id: 'atlas-statblock-importer', open: vi.fn(), add: vi.fn(), drop: vi.fn(), status: () => null, subscribe: () => () => undefined, forget: async () => undefined, collectionChanged: vi.fn(), ...more,
+  id: 'atlas-books', open: vi.fn(), add: vi.fn(), drop: vi.fn(), status: () => null, subscribe: () => () => undefined, forget: async () => undefined, collectionChanged: vi.fn(), ...more,
 });
 
 afterEach(() => {
@@ -139,7 +139,7 @@ describe('the tests\' Atlas', () => {
   it('keeps in its memory what it cannot write over a newer Atlas\'s books file, which an Atlas loaded anew reads as it was', async () => {
     const disk = atlasDisk();
     disk.books.readOnly = true;
-    disk.books.held.set('a', { id: 'a', name: 'Deep Dwellers', collectionId: 'c1', tags: [], coverPath: null, pdfPath: null, provider: 'atlas-statblock-importer' });
+    disk.books.held.set('a', { id: 'a', name: 'Deep Dwellers', collectionId: 'c1', tags: [], coverPath: null, pdfPath: null, provider: 'atlas-books' });
     const stand = atlasStandIn({ disk });
     stand.api.books.setProvider(provider());
     await stand.api.books.list();
@@ -151,9 +151,9 @@ describe('the tests\' Atlas', () => {
 
   it('shows the provider\'s name again for a book renamed to nothing, and lists each user\'s name otherwise', async () => {
     const stand = atlasStandIn();
-    stand.books.held.set('a', { id: 'a', name: 'Deep Dwellers', collectionId: 'c1', tags: [], coverPath: null, pdfPath: null, provider: 'atlas-statblock-importer' });
+    stand.books.held.set('a', { id: 'a', name: 'Deep Dwellers', collectionId: 'c1', tags: [], coverPath: null, pdfPath: null, provider: 'atlas-books' });
     // The Books tab, where a book is renamed, shows once a provider is registered and the books are read.
-    stand.api.books.setProvider(provider({ id: 'atlas-statblock-importer' }));
+    stand.api.books.setProvider(provider({ id: 'atlas-books' }));
     await stand.api.books.list();
     await stand.books.rename('a', 'My bestiary');
     const named = (await stand.api.books.list())[0]?.name;

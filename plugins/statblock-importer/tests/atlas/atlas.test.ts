@@ -9,7 +9,7 @@ import { atlasStandIn, type BookProvider } from '../support/atlasApi';
 
 /** The kinds of statblock of a collection whose game system names none, as the importer reads them. */
 const GENERIC_ROLES = [{ name: 'Creature', templateId: 'builtin:generic-creature' }, { name: 'NPC', templateId: 'builtin:generic-npc' }];
-const PROVIDER: BookProvider = { id: 'atlas-statblock-importer', open: () => undefined, add: () => undefined, drop: () => undefined, status: () => null, subscribe: () => () => undefined, forget: async () => undefined, collectionChanged: () => undefined };
+const PROVIDER: BookProvider = { id: 'atlas-books', open: () => undefined, add: () => undefined, drop: () => undefined, status: () => null, subscribe: () => () => undefined, forget: async () => undefined, collectionChanged: () => undefined };
 
 /** Atlas's API 0.3 as a record a test may change parts of; `minor` makes it another version's. */
 const atlasApi = (minor = 3): Record<string, unknown> => ({ ...atlasStandIn().api, apiVersion: { major: 0, minor } });
@@ -104,13 +104,13 @@ describe('Atlas as the importer meets it', () => {
       setProvider: (provider: unknown) => { upserted.push(provider); return taken; },
       upsert: (book: unknown) => { upserted.push(book); return Promise.resolve(); },
       remove: () => Promise.resolve(),
-      list: async () => [{ id: 'a', provider: 'atlas-statblock-importer', name: 'Deep Dwellers', collectionId: 'c1' }, { id: 'b', name: 'Without provider', collectionId: 'c1' }, { id: 'c', provider: 'atlas-statblock-importer', collectionId: 'c1' }],
+      list: async () => [{ id: 'a', provider: 'atlas-books', name: 'Deep Dwellers', collectionId: 'c1' }, { id: 'b', name: 'Without provider', collectionId: 'c1' }, { id: 'c', provider: 'atlas-books', collectionId: 'c1' }],
     };
     const library = atlasOf({ ...atlasApi(), books });
-    library?.books?.setProvider({ id: 'atlas-statblock-importer' } as never)();
+    library?.books?.setProvider({ id: 'atlas-books' } as never)();
     await library?.books?.upsert({ id: 'a', name: 'Deep Dwellers', collectionId: null, coverPath: null, pdfPath: null, workedAt: 5 });
     expect([taken.mock.calls.length, upserted.length]).toEqual([1, 2]);
-    await expect(library?.books?.list()).resolves.toEqual([{ id: 'a', provider: 'atlas-statblock-importer', name: 'Deep Dwellers', collectionId: 'c1' }]);
+    await expect(library?.books?.list()).resolves.toEqual([{ id: 'a', provider: 'atlas-books', name: 'Deep Dwellers', collectionId: 'c1' }]);
     expect(atlasOf({ ...atlasApi(), books: { ...books, list: undefined } })?.books).toBeNull();
   });
 

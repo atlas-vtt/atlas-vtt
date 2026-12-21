@@ -88,7 +88,7 @@ export class ArtSources {
       entry.src = entry.owned;
       this.tell();
     }, (error: unknown) => {
-      if (!signal.aborted) console.error('[Atlas Statblock Importer] The art could not be drawn', error);
+      if (!signal.aborted) console.error('[Atlas Books] The art could not be drawn', error);
     });
     return entry;
   }

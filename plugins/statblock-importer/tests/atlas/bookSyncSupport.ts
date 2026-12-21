@@ -13,7 +13,7 @@ import { atlasWith } from '../scanJob/scanFixtures';
 
 export const A = 'a'.repeat(64);
 export const B = 'b'.repeat(64);
-export const COVERS = '.obsidian/plugins/atlas-statblock-importer/covers';
+export const COVERS = '.obsidian/plugins/atlas-books/covers';
 
 export const book = (sha256: string, more: Partial<LibraryBook> = {}): LibraryBook => ({
   sha256, title: sha256 === A ? 'Deep Dwellers' : 'Sky Lords', stage: { kind: 'read', found: 12 }, pdf: { kind: 'vault', path: `Books/${sha256.slice(0, 1)}.pdf` },

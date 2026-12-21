@@ -16,7 +16,7 @@ export async function readReaderRecord(books: Pick<BookStore, 'readers' | 'draft
 
 /** Writes a reader record made now; a failure is logged, and the book opens on it all the same. */
 export function keepReaderRecord(books: Pick<BookStore, 'readers'>, record: ReaderRecord): Promise<void> {
-  return books.readers.write(record).catch((error: unknown) => console.error('[Atlas Statblock Importer] The reader record could not be written', error));
+  return books.readers.write(record).catch((error: unknown) => console.error('[Atlas Books] The reader record could not be written', error));
 }
 
 /** The book's reader record: its file, else one made now and written at once. */

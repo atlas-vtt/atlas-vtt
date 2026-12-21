@@ -171,7 +171,7 @@ jobs:
       # tests (MuPDF in Node), production build and the same directory-review checks.
       - name: Statblock importer companion
         run: |
-          npm run typecheck -w atlas-statblock-importer
+          npm run typecheck -w atlas-books
           npx vitest run --project importer
           npm run build:importer
           npm run preflight:importer

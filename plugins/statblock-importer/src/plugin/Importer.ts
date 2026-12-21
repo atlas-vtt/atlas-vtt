@@ -158,7 +158,7 @@ export class Importer {
   }
 
   revealPdf(path: string): void {
-    revealInVault(this.app, path).catch((error: unknown) => console.error('[Atlas Statblock Importer] The PDF could not be shown in the vault', error));
+    revealInVault(this.app, path).catch((error: unknown) => console.error('[Atlas Books] The PDF could not be shown in the vault', error));
   }
 
   /** The book of a job of this session, in its panel. */

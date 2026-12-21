@@ -79,7 +79,7 @@ export class BookLibrary {
   /** Reads the entries and the covers once; later calls wait for the same reading. */
   load(): Promise<void> {
     this.loading ??= this.readFolders().catch((error: unknown) => {
-      console.error('[Atlas Statblock Importer] The library could not be read', error);
+      console.error('[Atlas Books] The library could not be read', error);
       // Not shown as read while its entries are unread, or Atlas would be told it holds no book; read again when next looked at.
       if (!this.loaded) this.loading = null;
     });
@@ -123,7 +123,7 @@ export class BookLibrary {
         await hold(this.deps.sessions.forget(sha256));
         await hold(this.deps.books.forget(sha256));
       } catch (error: unknown) {
-        console.error('[Atlas Statblock Importer] The book could not be forgotten whole', error);
+        console.error('[Atlas Books] The book could not be forgotten whole', error);
       }
     });
     this.changed();
@@ -220,7 +220,7 @@ export class BookLibrary {
       this.following = true;
       this.offs.push(this.places.follow(this.deps.vault()));
     }
-    const [read] = await Promise.all([books.load(), covers.load().catch((error: unknown) => console.error('[Atlas Statblock Importer] The covers could not be read', error))]);
+    const [read] = await Promise.all([books.load(), covers.load().catch((error: unknown) => console.error('[Atlas Books] The covers could not be read', error))]);
     if (!read) throw new Error('The books could not be read.');
     await this.dropUnkept();
     this.loaded = true;

@@ -36,28 +36,35 @@ import { BUILD_EXTRACTS } from './src/plugin/extracts';
 import { extractingParts } from './src/plugin/extractingParts';
 import { pageTurnSounds } from './src/ui/read/pageTurnSound';
 import { showNotice } from './src/ui/notice/notices';
+import { settleFormer } from './src/plugin/formerPlugin';
 
 /**
- * Atlas Statblock Importer: shows the PDF books the GM owns inside Atlas VTT, makes tokens of their pictures, and
+ * Atlas Books: shows the PDF books the GM owns inside Atlas VTT, makes tokens of their pictures, and
  * reads their statblocks into Atlas VTT statblock notes where the build extracts them (`BUILD_EXTRACTS`). MuPDF runs in
  * a worker per book; nothing leaves the machine. Jobs live here, beside their panels, so a reading goes on while its
  * panel is closed.
  */
-export default class AtlasStatblockImporter extends Plugin {
+export default class AtlasBooks extends Plugin {
   readonly workers = new WorkerClients();
   private sessions: BookSessions | null = null;
   private atlas: AtlasWatch | null = null;
   private books: BookLibrary | null = null;
   private importer: Importer | null = null;
   private shelf: Shelf | null = null;
+  private unloaded = false;
 
-  onload(): void {
+  async onload(): Promise<void> {
+    const pluginDir = this.manifest.dir ?? `${this.app.vault.configDir}/plugins/${this.manifest.id}`;
+    // Before anything reads the plugin's folder: the books of the plugin Atlas Books replaces come over first.
+    if ((await settleFormer(this.app, pluginDir, (message) => showNotice(message, 0))) && !this.unloaded) this.start(pluginDir);
+  }
+
+  private start(pluginDir: string): void {
     // The GM's window: a book's own window while it is the one they work in, else the workspace's.
     this.register(followMainWindow(() => this.app.workspace.getActiveViewOfType(BookWindowView)?.containerEl.win ?? this.app.workspace.rootSplit.win));
     // Books are read without Atlas, and use what it offers while it is there (`atlas`). A book's
     // reading and draft live in the plugin's own folder, outside the notes.
     const atlas = new AtlasWatch(this.app);
-    const pluginDir = this.manifest.dir ?? `${this.app.vault.configDir}/plugins/${this.manifest.id}`;
     const setAside = new SetAsideNotices((pdf, part) => showNotice(setAsideText(part, pdf)));
     const bookFiles: BookStore = new BookStore(this.app.vault.adapter, pluginDir, {
       setAside: setAside.setAside,
@@ -128,7 +135,7 @@ export default class AtlasStatblockImporter extends Plugin {
     // Wait for any deferred catalogue write before Obsidian quits, bounded so a slow write never blocks exit.
     this.registerEvent(this.app.workspace.on('quit', (tasks) => {
       if (!bookFiles.hasPending) return;
-      const flushed = bookFiles.flush().catch((error: unknown) => console.error('[Atlas Statblock Importer] The books could not be written before quitting', error));
+      const flushed = bookFiles.flush().catch((error: unknown) => console.error('[Atlas Books] The books could not be written before quitting', error));
       const limit = new Promise<void>((resolve) => { window.setTimeout(resolve, 2_000); });
       const next = new Promise<void>((resolve) => { window.setTimeout(resolve, 0); });
       tasks.addPromise(Promise.all([Promise.race([flushed, limit]), next]));
@@ -157,6 +164,7 @@ export default class AtlasStatblockImporter extends Plugin {
   }
 
   onunload(): void {
+    this.unloaded = true;
     this.importer?.bookOverlay.closeAll();
     pageTurnSounds.closeAll();
     if (this.books && this.sessions) void this.books.dispose(this.sessions.dispose());

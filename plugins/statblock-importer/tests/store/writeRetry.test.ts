@@ -5,7 +5,7 @@ import { Autosave } from '../../src/store/autosave';
 import { BookStore } from '../../src/store/bookStore';
 import { bookPdf, memoryAdapter } from '../scanJob/scanFixtures';
 
-const DIR = '.obsidian/plugins/atlas-statblock-importer';
+const DIR = '.obsidian/plugins/atlas-books';
 const A = 'a'.repeat(64);
 const B = 'b'.repeat(64);
 

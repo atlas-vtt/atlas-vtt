@@ -60,7 +60,7 @@ export function quietly(call: (() => void) | null | undefined, part: string): vo
   try {
     call?.();
   } catch (error) {
-    console.error(`[Atlas Statblock Importer] A panel failed in ${part}:`, error);
+    console.error(`[Atlas Books] A panel failed in ${part}:`, error);
   }
 }
 

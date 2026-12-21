@@ -59,7 +59,7 @@ export class BookAdds {
       try {
         return await run(steps);
       } catch (error: unknown) {
-        console.error('[Atlas Statblock Importer] The PDF could not be added', error);
+        console.error('[Atlas Books] The PDF could not be added', error);
         return null;
       } finally {
         this.adds = this.adds.filter((each) => each.key !== key);

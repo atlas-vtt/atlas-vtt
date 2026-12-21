@@ -166,7 +166,7 @@ export class AtlasWatch implements AtlasSource {
     try {
       return list();
     } catch (error: unknown) {
-      console.error('[Atlas Statblock Importer] Atlas could not list its templates', error);
+      console.error('[Atlas Books] Atlas could not list its templates', error);
       return null;
     }
   }

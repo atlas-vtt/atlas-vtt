@@ -24,7 +24,7 @@ const renamedIn: AtlasBooks = {
   setProvider: () => () => undefined,
   upsert: () => Promise.resolve(),
   remove: () => Promise.resolve(),
-  list: () => Promise.resolve([{ id: SHA, provider: 'atlas-statblock-importer', name: RENAMED, collectionId: 'c1' }]),
+  list: () => Promise.resolve([{ id: SHA, provider: 'atlas-books', name: RENAMED, collectionId: 'c1' }]),
 };
 
 /** A book of `Books/Barrows.pdf` over an Atlas library that takes tags (`tags`), and whose books list it renamed (`books`). */

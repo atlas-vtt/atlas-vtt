@@ -10,7 +10,7 @@ import { WorkerPool } from '../worker/workerPool';
 export class WorkerClients extends WorkerPool {
   constructor() {
     super({
-      makeWorker: () => new PdfWorker({ name: 'atlas-statblock-importer-pdf' }),
+      makeWorker: () => new PdfWorker({ name: 'atlas-books-pdf' }),
       compileWasm: () => inlinedWasm().then((bytes) => WebAssembly.compile(bytes)),
     });
   }

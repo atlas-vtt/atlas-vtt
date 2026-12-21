@@ -2,6 +2,7 @@ import { ATLAS_VTT_DIR } from '../services/assetPaths';
 import { temporaryOf } from '../plugin/wholeFiles';
 import { isFiniteNumber, isRecord, isStringArray } from '../utils/guards';
 import type { BookAsset } from './bookTypes';
+import { currentProviderId } from './bookProviderIds';
 
 /**
  * Books are kept per device beside the asset index, in the hidden folder sync tools skip: they mirror what their
@@ -51,7 +52,7 @@ function bookOf(value: unknown): BookAsset | null {
     coverPath: stringOrNull(value.coverPath),
     pdfPath: stringOrNull(value.pdfPath),
     aspect: isFiniteNumber(value.aspect) && value.aspect > 0 ? value.aspect : null,
-    provider,
+    provider: currentProviderId(provider),
   };
 }
 

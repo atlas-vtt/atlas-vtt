@@ -65,7 +65,7 @@ export async function readWhole<T>(adapter: BookAdapter, path: string, parse: (t
       const value = parse(await adapter.read(each));
       if (value !== null) return value;
     } catch (error: unknown) {
-      console.error(`[Atlas Statblock Importer] The ${kind} ${each} could not be read`, error);
+      console.error(`[Atlas Books] The ${kind} ${each} could not be read`, error);
     }
   }
   return null;
@@ -88,7 +88,7 @@ export async function setAsideUnreadable(adapter: Pick<BookAdapter, 'exists' | '
   if (!(await adapter.exists(path)) || parse(await adapter.read(path)) !== null) return false;
   const aside = await asidePath(adapter, path);
   await adapter.rename(path, aside);
-  console.error(`[Atlas Statblock Importer] ${path} could not be read and was set aside as ${aside}`);
+  console.error(`[Atlas Books] ${path} could not be read and was set aside as ${aside}`);
   return true;
 }
 
