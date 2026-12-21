@@ -174,6 +174,10 @@ describe('the search of a side list', () => {
     const side = host.querySelector<HTMLElement>(`[aria-label="${t('reader.side.show')}"]`);
     if (side) await userEvent.click(side);
     await settle();
+    // A book without an outline opens its side panel on its pages.
+    const bookmarks = [...host.querySelectorAll<HTMLElement>('.asi-reader-side__tabs button')].find((button) => button.textContent === t('reader.side.bookmarks'));
+    if (bookmarks) await userEvent.click(bookmarks);
+    await settle();
     const input = field(host);
     await userEvent.click(input);
     await userEvent.type(input, 'bog');

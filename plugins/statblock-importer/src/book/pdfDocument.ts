@@ -36,6 +36,8 @@ export interface PdfDocument {
   pageImage(page: number, rect: Rect | null, scale: number, signal: AbortSignal): Promise<PageBitmap>;
   /** The image `pageImage` keeps, without drawing one, so a page shown again draws at once. */
   cachedPageImage(page: number, rect: Rect | null, scale: number): PageBitmap | null;
+  /** A whole page at `scale` in the preload lane, not kept: a thumbnail of the side panel, which `signal` stops while it waits. */
+  pageThumbnail?(page: number, scale: number, signal: AbortSignal): Promise<PageBitmap>;
   /** A region of a page at `scale` pixels per point, not kept: the caller closes its bitmap. With `draws`, a picture alone (`PagePicture.draws`). */
   regionImage(page: number, rect: Rect, scale: number, draws?: readonly number[]): Promise<PageBitmap>;
   /** The square `rect` of a page as a PNG at the scan's resolution (or `side` pixels for Atlas tokens), transparent beyond the page; not kept. */
@@ -287,8 +289,8 @@ class WorkerPdfDocument implements PdfDocument {
     this.held.close();
   }
 
-  private readonly draw = (page: number, rect: Rect | null, scale: number, lane: Lane = 'render'): Promise<PageBitmap> => this.ask((client) => client.call({ method: 'render', page, rect, scale }, { lane }));
-
+  private readonly draw = (page: number, rect: Rect | null, scale: number, lane: Lane = 'render', signal?: AbortSignal): Promise<PageBitmap> => this.ask((client) => client.call({ method: 'render', page, rect, scale }, { lane, ...(signal && { signal }) }));
+  readonly pageThumbnail = (page: number, scale: number, signal: AbortSignal): Promise<PageBitmap> => this.draw(page, null, scale, 'preload', signal);
   private readonly drawBackground = (page: number, rect: Rect | null, scale: number): Promise<PageBitmap> => this.draw(page, rect, scale, 'analysis');
 
   /** What the PDF was found to be, while its file has not changed since. */

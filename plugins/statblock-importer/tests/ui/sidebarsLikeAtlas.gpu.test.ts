@@ -104,7 +104,10 @@ describe('the docked side panels', () => {
         lines: Array.from({ length: 8 }, () => '0px'),
         beside: getComputedStyle(atlas.querySelector('.atlas-asset-manager-container')!).backgroundColor,
       });
-      // On screen too: an empty part of the side panel lays Atlas's rail's pixels.
+      // On screen too: an empty part of the side panel lays Atlas's rail's pixels. The book has no outline, so the panel
+      // opens on its pages, which fill it; its bookmarks, none here, leave it empty.
+      act(() => [...side.querySelectorAll<HTMLElement>('.asi-reader-side__tabs button')].find((button) => button.textContent === t('reader.side.bookmarks'))?.click());
+      await settle();
       atlas.style.visibility = 'visible';
       atlas.style.left = `${inner(at).right + 8}px`;
       const pixel = await screenPixels();
