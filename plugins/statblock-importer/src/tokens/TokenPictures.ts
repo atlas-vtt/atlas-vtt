@@ -17,6 +17,11 @@ interface Entry<P> {
   /** The picture shown, and the square and side it was drawn for. */
   picture: P | null;
   key: string | null;
+  /** Last crop object and side already settled or under way, for O(1) identity fast-paths during typing/progress updates. */
+  crop: Crop | null;
+  side: number;
+  /** Last failed `(crop, side)` key so `follow()` does not loop-retry a failing render on every unrelated store update. */
+  failedKey: string | null;
   /** A picture under way for another square or side; the one shown stays until it is there. */
   making: { readonly key: string; readonly controller: AbortController } | null;
 }
@@ -33,6 +38,7 @@ export class TokenPictures<P extends HeldPicture = ImageBitmap> {
   private readonly entries = new Map<string, Entry<P>>();
   private readonly listeners = new Set<() => void>();
   private known: ReadonlyMap<string, Crop> | null = null;
+  private lastTokens: readonly DraftToken[] | null = null;
   private side = FIRST_SIDE;
   private closed = false;
 
@@ -51,7 +57,7 @@ export class TokenPictures<P extends HeldPicture = ImageBitmap> {
   /** A list shows `token` at `side` device pixels: its picture is drawn where it has none for its square and that side. */
   want(token: DraftToken, side: number): void {
     this.side = side;
-    this.ensure(token.id, token.crop);
+    this.ensure(token.id, token.crop, true);
   }
 
   /**
@@ -60,37 +66,72 @@ export class TokenPictures<P extends HeldPicture = ImageBitmap> {
    * those it shows.
    */
   follow(tokens: readonly DraftToken[]): void {
-    const now = new Map(tokens.map((token) => [token.id, token.crop]));
+    if (this.closed || tokens === this.lastTokens) return;
+    const prev = this.lastTokens;
+    this.lastTokens = tokens;
+    if (prev !== null && this.known !== null && tokens.length === prev.length) {
+      let sameCrops = true;
+      for (let i = 0; i < tokens.length; i++) {
+        if (tokens[i]!.id !== prev[i]!.id || tokens[i]!.crop !== prev[i]!.crop) {
+          sameCrops = false;
+          break;
+        }
+      }
+      if (sameCrops) return;
+    }
+    const now = new Map<string, Crop>();
+    for (const token of tokens) now.set(token.id, token.crop);
     const before = this.known;
     this.known = now;
-    for (const [id, entry] of [...this.entries]) if (!now.has(id)) this.free(id, entry);
+    let removed = false;
+    for (const [id, entry] of this.entries) {
+      if (!now.has(id)) {
+        this.releaseEntry(id, entry);
+        removed = true;
+      }
+    }
+    if (removed) this.tell();
     if (!before) return;
     for (const [id, crop] of now) {
-      if (!before.has(id) || this.entries.has(id)) this.ensure(id, crop);
+      const prevCrop = before.get(id);
+      if (prevCrop === undefined) this.ensure(id, crop, false);
+      else if (prevCrop !== crop && this.entries.has(id)) this.ensure(id, crop, false);
     }
   }
 
   /** The book closes, or the importer unloads: every picture is let go and none is drawn again. */
   dispose(): void {
     this.closed = true;
-    for (const [id, entry] of [...this.entries]) this.free(id, entry);
+    for (const [id, entry] of this.entries) this.releaseEntry(id, entry);
+    this.known = null;
+    this.lastTokens = null;
     this.listeners.clear();
   }
 
-  private ensure(id: string, crop: Crop): void {
+  private ensure(id: string, crop: Crop, fromWant: boolean): void {
     if (this.closed) return;
-    const key = keyOf(crop, this.side);
+    const targetSide = this.side;
     let entry = this.entries.get(id);
     if (!entry) {
-      entry = { picture: null, key: null, making: null };
+      entry = { picture: null, key: null, crop: null, side: 0, failedKey: null, making: null };
       this.entries.set(id, entry);
+    } else if (entry.crop === crop && entry.side === targetSide && (entry.key !== null || entry.making !== null || (!fromWant && entry.failedKey !== null))) {
+      return;
     }
-    if (entry.key === key || entry.making?.key === key) return;
+    const key = keyOf(crop, targetSide);
+    if (entry.key === key || entry.making?.key === key || (!fromWant && entry.failedKey === key)) {
+      entry.crop = crop;
+      entry.side = targetSide;
+      return;
+    }
     entry.making?.controller.abort();
     const controller = new AbortController();
     const held = entry;
+    held.crop = crop;
+    held.side = targetSide;
+    held.failedKey = null;
     held.making = { key, controller };
-    this.draw(crop, this.side, controller.signal).then((picture) => {
+    this.draw(crop, targetSide, controller.signal).then((picture) => {
       if (controller.signal.aborted || this.entries.get(id) !== held) {
         picture.close();
         return;
@@ -98,20 +139,21 @@ export class TokenPictures<P extends HeldPicture = ImageBitmap> {
       held.picture?.close();
       held.picture = picture;
       held.key = key;
+      held.failedKey = null;
       held.making = null;
       this.tell();
     }, (error: unknown) => {
       if (controller.signal.aborted) return;
       held.making = null;
+      held.failedKey = key;
       console.error('[Atlas Books] A token\'s picture could not be drawn', error);
     });
   }
 
-  private free(id: string, entry: Entry<P>): void {
+  private releaseEntry(id: string, entry: Entry<P>): void {
     entry.making?.controller.abort();
     entry.picture?.close();
     this.entries.delete(id);
-    this.tell();
   }
 
   private tell(): void {
