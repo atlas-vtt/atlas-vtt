@@ -44,11 +44,13 @@
 // ── Location: breadcrumb and sort ───────────────────────────────────────────
 
 // Its own row above the panes, so it stays put while they slide. The buttons'
-// inline padding lines their labels up with the content's edges.
+// inline padding lines their labels up with the content's edges, and its top
+// padding aligns its controls on the same vertical centre line as the sidebar's
+// `.atlas-tags-header` (which stands `$spacing-l` below the top controls row).
 .atlas-asset-manager-location {
   @include atlas-flex-row($gap: $spacing-s);
   flex-shrink: 0;
-  padding: $spacing-s;
+  padding: max(0px, calc(#{$spacing-l - $spacing-s} + (#{$tags-header-height} - #{$control-height}) / 2)) $spacing-s $spacing-s;
 }
 
 .atlas-asset-manager-breadcrumb {

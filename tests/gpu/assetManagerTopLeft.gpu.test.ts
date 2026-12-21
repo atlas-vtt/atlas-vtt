@@ -131,9 +131,12 @@ describe('the asset manager\'s top left', () => {
       const [back, forward] = Array.from(row.querySelectorAll<HTMLButtonElement>(':scope > button')).slice(0, 2).map((button) => button.getBoundingClientRect());
       const path = box('.atlas-asset-manager-breadcrumb');
       const order = box('.atlas-am-sort .atlas-am-icon-btn');
+      const tagsHeader = box('.atlas-tags-header');
       expect(Math.abs(back!.left - (row.getBoundingClientRect().left + parseFloat(getComputedStyle(row).paddingLeft)))).toBeLessThanOrEqual(PX);
       expect(forward!.left).toBeGreaterThan(back!.right);
       expect(path.left).toBeGreaterThanOrEqual(forward!.right);
+      expect(Math.abs(centre(back!) - centre(tagsHeader))).toBeLessThanOrEqual(PX);
+      expect(Math.abs(centre(order) - centre(tagsHeader))).toBeLessThanOrEqual(PX);
       for (const button of [back!, forward!]) {
         expect(button.height).toBeCloseTo(order.height, 0);
         expect(button.width).toBeCloseTo(button.height, 0);
