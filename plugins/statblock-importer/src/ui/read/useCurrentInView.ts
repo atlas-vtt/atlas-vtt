@@ -15,12 +15,12 @@ function inHand(list: HTMLElement, touchedAt: number): boolean {
 }
 
 /**
- * Brings the row at `index` (`-1`: none) of a virtual list into view as the pages turn (`pagesKey`), where it lies
+ * Brings the row of `key` (`null`: none) of a virtual list into view as the pages turn (`pagesKey`), where it lies
  * outside it: to the list's middle, gently, by scrolling the list alone, so neither the page nor the panel moves.
  * Never while the list is in the reader's hands. A list just opened stands on the row at once, unless it is `searched`:
- * what a search finds is read from its top.
+ * what a search finds is read from its top. Rows opened or closed above it move it, and the list stays where it is.
  */
-export function useCurrentInView(scroller: RefObject<HTMLElement | null>, rows: Virtualizer<HTMLDivElement, Element>, index: number, pagesKey: string, searched: boolean): void {
+export function useCurrentInView(scroller: RefObject<HTMLElement | null>, rows: Virtualizer<HTMLDivElement, Element>, key: string | null, pagesKey: string, searched: boolean): void {
   const touchedAt = useRef(-Infinity);
   const opened = useRef(false);
   useEffect(() => {
@@ -39,11 +39,11 @@ export function useCurrentInView(scroller: RefObject<HTMLElement | null>, rows: 
     const list = scroller.current;
     const first = !opened.current;
     opened.current = true;
-    const place = rows.measurementsCache[index];
+    const place = key === null ? undefined : rows.measurementsCache.find((each) => each.key === key);
     if (!list || !place || typeof list.scrollTo !== 'function') return;
     if (first ? searched : inHand(list, touchedAt.current)) return;
     if (place.start >= list.scrollTop && place.end <= list.scrollTop + list.clientHeight) return;
     const top = Math.max(0, place.start - (list.clientHeight - place.size) / 2);
     list.scrollTo({ top, behavior: first || reducedMotionIn(list) ? 'auto' : 'smooth' });
-  }, [scroller, rows, index, pagesKey, searched]);
+  }, [scroller, rows, key, pagesKey, searched]);
 }

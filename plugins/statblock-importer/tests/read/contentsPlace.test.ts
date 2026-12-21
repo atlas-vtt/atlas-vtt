@@ -87,6 +87,8 @@ describe('the contents list\'s current entry', () => {
 
   it('keeps the entry pressed as the current one while its page is shown, on the right page of two and among several of one page', () => {
     const host = mounted();
+    // Opened by hand, Wilds stays open while the reader is elsewhere.
+    act(() => host.querySelector<HTMLElement>('.asi-reader-side__fold')?.click());
     press(host, 'Fen');
     expect(current(host)).toEqual(['Fen']);
     press(host, 'Marsh');
