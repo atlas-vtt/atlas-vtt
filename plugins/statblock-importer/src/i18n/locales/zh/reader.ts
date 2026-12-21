@@ -52,7 +52,7 @@ export const reader: Translation = {
   'reader.side.bookmarks': '书签',
   'reader.side.highlights': '高亮',
   'reader.contents.untitled': '未命名',
-  'reader.contents.filter': '目录显示范围',
+  'reader.contents.filter': '切换视图',
   'reader.contents.all': '全部条目',
   'reader.contents.chapters': '仅章节',
   'reader.contents.pages': '页面缩略图',

@@ -6,6 +6,7 @@
 // The order of these stylesheets is the order of their rules in styles.css.
 import '../kit/toggle.scss';
 import '../kit/select.scss';
+import '../kit/menu.scss';
 import '../kit/progress-bar.scss';
 import '../kit/segmented-control.scss';
 import '../kit/slider.scss';
@@ -13,6 +14,7 @@ import '../kit/slider.scss';
 export { Button } from '../kit/button';
 export { CloseButton } from '../kit/CloseButton';
 export { LabelTooltip, TooltipPortalContainer, TooltipProvider } from '../kit/tooltip';
+export { ActionMenu, type MenuEntry } from '../kit/Menu';
 export { Skeleton, SkeletonGroup } from '../kit/Skeleton';
 export { useLoadingReveal } from '../kit/useLoadingReveal';
 export { ProgressBar } from '../kit/ProgressBar';

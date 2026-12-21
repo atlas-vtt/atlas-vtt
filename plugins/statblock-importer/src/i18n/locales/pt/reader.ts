@@ -52,7 +52,7 @@ export const reader = {
   'reader.side.bookmarks': 'Marcadores',
   'reader.side.highlights': 'Destaques',
   'reader.contents.untitled': 'Sem título',
-  'reader.contents.filter': 'Mostrar no sumário',
+  'reader.contents.filter': 'Alterar visualização',
   'reader.contents.all': 'Todas as entradas',
   'reader.contents.chapters': 'Só capítulos',
   'reader.contents.pages': 'Miniaturas de páginas',

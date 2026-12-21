@@ -53,7 +53,7 @@ export const reader: Translation = {
   'reader.side.bookmarks': 'Закладки',
   'reader.side.highlights': 'Выделения',
   'reader.contents.untitled': 'Без названия',
-  'reader.contents.filter': 'Показывать в оглавлении',
+  'reader.contents.filter': 'Сменить вид',
   'reader.contents.all': 'Все разделы',
   'reader.contents.chapters': 'Только главы',
   'reader.contents.pages': 'Миниатюры страниц',

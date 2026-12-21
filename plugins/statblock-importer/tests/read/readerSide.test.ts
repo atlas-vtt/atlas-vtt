@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import React, { act, useMemo, useReducer } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { Menu } from 'obsidian';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { t } from '../../src/i18n';
 import { PlaceInbox } from '../../src/read/placeInbox';
@@ -161,13 +160,21 @@ const WITH_LIST: readonly OutlineEntry[] = [
 describe('what the contents list shows', () => {
   const rows = (host: HTMLElement): string[] => [...host.querySelectorAll('.asi-reader-side__text')].map((each) => each.textContent ?? '');
   const filter = (host: HTMLElement): HTMLButtonElement | null => host.querySelector<HTMLButtonElement>('.asi-reader-side__filter');
-  interface Shown { readonly title: string; readonly checked: boolean | null; readonly handler: ((event: MouseEvent) => unknown) | null }
-  /** The menu the switch opens: its items, and a press on the one named. */
+  /** The custom Atlas-styled menu the switch opens: its items, and a press on the one named. */
   function menu(host: HTMLElement): { readonly items: [string, boolean | null][]; readonly choose: (title: string) => void } {
-    Reflect.set(Menu, 'shown', null);
-    act(() => filter(host)?.click());
-    const items = (Reflect.get(Menu, 'shown') as { items: Shown[] } | null)?.items ?? [];
-    return { items: items.map((item) => [item.title, item.checked]), choose: (title) => act(() => void items.find((item) => item.title === title)?.handler?.(new MouseEvent('click'))) };
+    const trigger = filter(host);
+    act(() => {
+      trigger?.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 }));
+      trigger?.click();
+    });
+    const rows = [...document.querySelectorAll<HTMLElement>('[role="menu"] [role="menuitemcheckbox"]')];
+    return {
+      items: rows.map((row) => [row.querySelector('.asi-ctx-item__label')?.textContent ?? row.textContent ?? '', row.getAttribute('aria-checked') === 'true']),
+      choose: (title) => act(() => {
+        const target = rows.find((row) => (row.querySelector('.asi-ctx-item__label')?.textContent ?? row.textContent) === title);
+        target?.click();
+      }),
+    };
   }
 
   it('is the book\'s own entries, without a list that names its pages again; the list is one of the choices at the search\'s end, by its own name', () => {

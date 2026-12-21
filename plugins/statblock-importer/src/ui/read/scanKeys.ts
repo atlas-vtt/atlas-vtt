@@ -190,9 +190,9 @@ export class ScanKeys {
     return this.helpHandler(this.holds > 0);
   }
 
-  /** Whether Escape was used; one a text field or open listbox takes stays the control's. */
+  /** Whether Escape was used; one a text field, open menu, or open listbox takes stays the control's. */
   escape(event: KeyboardEvent): boolean {
-    if (isTextField(event.target) || within(event.target, '[role="listbox"]:not([data-atlas-standing-list]), [role="combobox"][aria-expanded="true"]')) return false;
+    if (isTextField(event.target) || within(event.target, '[role="menu"], [role="listbox"]:not([data-atlas-standing-list]), [role="combobox"][aria-expanded="true"]')) return false;
     const asked = [...this.escapes.filter((each) => each.layer === 'inside'), ...this.escapes.filter((each) => each.layer === 'tool')];
     return asked.some((each) => each.handler());
   }

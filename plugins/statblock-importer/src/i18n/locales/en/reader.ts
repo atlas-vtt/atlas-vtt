@@ -53,7 +53,7 @@ export const reader = {
   'reader.side.bookmarks': 'Bookmarks',
   'reader.side.highlights': 'Highlights',
   'reader.contents.untitled': 'Untitled',
-  'reader.contents.filter': 'Show in contents',
+  'reader.contents.filter': 'Change view',
   'reader.contents.all': 'All entries',
   'reader.contents.chapters': 'Chapters only',
   'reader.contents.pages': 'Page thumbnails',

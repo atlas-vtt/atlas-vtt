@@ -1,4 +1,3 @@
-import { Menu } from 'obsidian';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '../../styles/importer.scss';
@@ -68,23 +67,17 @@ const numberOf = (thumb: Element): string => thumb.querySelector('.asi-reader-si
 const thumbs = (host: HTMLElement): HTMLElement[] => [...host.querySelectorAll<HTMLElement>('.asi-reader-side__thumb')];
 const marked = (host: HTMLElement): string[] => thumbs(host).filter((thumb) => thumb.getAttribute('aria-current') === 'true').map(numberOf);
 
-interface ShownItem {
-  readonly title: string;
-  readonly checked: boolean | null;
-  readonly handler: ((event: MouseEvent) => unknown) | null;
-}
-
-async function openContentsMenu(host: HTMLElement): Promise<ShownItem[]> {
-  Reflect.set(Menu, 'shown', null);
+async function openContentsMenu(host: HTMLElement): Promise<HTMLElement[]> {
   await userEvent.click(one(host, '.asi-reader-side__filter'));
-  return (Reflect.get(Menu, 'shown') as { items: ShownItem[] } | null)?.items ?? [];
+  for (let tries = 0; tries < 40 && !document.querySelector('[role="menu"]'); tries++) await settle(25);
+  return [...document.querySelectorAll<HTMLElement>('[role="menu"] [role="menuitemcheckbox"]')];
 }
 
 async function openPages(host: HTMLElement): Promise<void> {
   const items = await openContentsMenu(host);
-  const pick = items.find((item) => item.title === t('reader.contents.pages'));
-  if (!pick?.handler) throw new Error('no page thumbnails item in contents filter');
-  pick.handler(new MouseEvent('click'));
+  const pick = items.find((item) => (item.querySelector('.asi-ctx-item__label')?.textContent ?? item.textContent) === t('reader.contents.pages'));
+  if (!pick) throw new Error('no page thumbnails item in contents filter');
+  await userEvent.click(pick);
   for (let tries = 0; tries < 100 && host.querySelectorAll('.asi-reader-side__thumb-page[data-drawn]').length < 2; tries++) await settle(50);
   await settle(300);
 }
@@ -237,7 +230,9 @@ describe('the side panel\'s pages', () => {
       expect(Math.round(one(host, '.asi-reader-side').getBoundingClientRect().width)).toBe(420);
     }
     const menuItems = await openContentsMenu(host);
-    menuItems.find((item) => item.title === t('reader.contents.all'))?.handler?.(new MouseEvent('click'));
+    const allItem = menuItems.find((item) => (item.querySelector('.asi-ctx-item__label')?.textContent ?? item.textContent) === t('reader.contents.all'));
+    if (!allItem) throw new Error('no all item in contents filter');
+    await userEvent.click(allItem);
     await settle(150);
     expect(host.querySelector('.asi-reader-side__thumbs')).toBeNull();
     expect(Math.round(one(host, '.asi-reader-side').getBoundingClientRect().width)).toBe(420);
