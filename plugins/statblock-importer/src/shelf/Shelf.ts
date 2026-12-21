@@ -244,6 +244,10 @@ export class Shelf {
   }
 
   private tell(): void {
+    if (this.telling !== null) {
+      window.clearTimeout(this.telling);
+      this.telling = null;
+    }
     const books = [...this.held.values()].filter((each) => !this.unread.has(each.book.sha256)).sort((a, b) => a.book.title.localeCompare(b.book.title));
     const pending = this.holds === 0 ? [] : books.filter((each) => !this.terminal(each));
     const reading = pending.filter((each) => each.index.getProgress().phase === 'indexing').length;

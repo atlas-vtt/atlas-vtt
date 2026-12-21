@@ -1,11 +1,14 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { BookOpen, ChevronDown } from 'lucide-react';
 import { t } from '../../i18n';
 import type { PageNumbers } from '../../read/pageNumbers';
+import type { SnippetPart } from '../../read/searchModel';
 import { cleanParts, cleanTitle } from '../../read/snippetClean';
 import { pageShort } from '../read/find/pageNames';
 import { NoteLines, TextLine } from '../read/find/FindRows';
 import type { LibraryRow } from './libraryRows';
+
+const NO_PARTS: readonly SnippetPart[] = [];
 
 /** A book's cover, small, beside its name; the book's mark while it has none. */
 function Cover({ src }: { src: string | null }): React.JSX.Element {
@@ -34,6 +37,8 @@ interface ContentProps {
 
 /** What a row shows: a book with its cover and how much it holds, a section or a page of it with its page first, or the button that shows more. */
 function RowContent({ row, cover, missing, numbers, words, lead, total }: ContentProps): React.JSX.Element {
+  const cleanedTitle = useMemo(() => (row.kind === 'section' ? cleanTitle(row.hit.title) : ''), [row]);
+  const cleanedParts = useMemo(() => (row.kind === 'page' ? cleanParts(row.hit.parts, words) : NO_PARTS), [row, words]);
   if (row.kind === 'book') {
     const isMissing = missing === true || row.book.missing === true;
     return (
@@ -62,7 +67,7 @@ function RowContent({ row, cover, missing, numbers, words, lead, total }: Conten
     return (
       <>
         {page}
-        <span className="asi-library-find__section">{cleanTitle(row.hit.title)}</span>
+        <span className="asi-library-find__section">{cleanedTitle}</span>
         <Aside said={[t('library.find.section'), row.pages > 1 && t('library.find.pages', { count: row.pages })]} />
       </>
     );
@@ -78,7 +83,7 @@ function RowContent({ row, cover, missing, numbers, words, lead, total }: Conten
   return (
     <>
       {page}
-      <TextLine parts={cleanParts(row.hit.parts, words)} lead={lead} />
+      <TextLine parts={cleanedParts} lead={lead} />
       <Aside said={[row.contents && t('library.find.contents'), row.count > 1 && t('library.find.matches', { count: row.count })]} />
     </>
   );

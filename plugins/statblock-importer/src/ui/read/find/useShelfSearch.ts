@@ -10,11 +10,14 @@ import { useShelfNotes } from './useShelfNotes';
 const TYPING_MS = 90;
 /** Books answered within this time of each other are shown at once. */
 const SHOW_EVERY_MS = 32;
+/** Recent cross-book queries kept in memory while search stays open, so backspacing returns immediately. */
+const SHELF_QUERY_CACHE_MAX = 12;
 
 const NO_BOOKS: readonly ShelfBookResult[] = [];
 const NO_HELD: readonly ShelfHeld[] = [];
 const NO_SHELF: ShelfSnapshot = { revision: 0, books: [], reading: 0, loading: 0, scanned: 0 };
 const noShelf = (): (() => void) => () => undefined;
+const emptyShelf = (): ShelfSnapshot => NO_SHELF;
 
 export interface ShelfSearch {
   /** The books that hold the search, the leading first, each with its notes that hold it and its best few results. */
@@ -33,7 +36,6 @@ const IDLE: ShelfSearch = { books: NO_BOOKS, reading: 0, scanned: 0, settled: tr
 
 /** What one book answered to one query at one state of its index: asked again only once either changes. */
 interface Answer {
-  readonly query: string;
   readonly revision: number;
   readonly result: ShelfBookResult | null;
 }
@@ -54,8 +56,9 @@ function readingOf(snapshot: ShelfSnapshot, within: ReadonlySet<string> | null):
 export function useShelfSearch(shelf: Shelf | null, query: string, on: boolean, except: string | null, within: ReadonlySet<string> | null = null): ShelfSearch {
   const active = on && shelf !== null;
   useEffect(() => (active ? shelf.hold() : undefined), [active, shelf]);
-  const snapshot = useSyncExternalStore(shelf ? shelf.subscribe : noShelf, shelf ? shelf.getSnapshot : () => NO_SHELF);
-  const searched = active && parseSearchQuery(query).charCount >= MIN_SEARCH_CHARS;
+  const snapshot = useSyncExternalStore(active ? shelf.subscribe : noShelf, active ? shelf.getSnapshot : emptyShelf);
+  const parsedQuery = useMemo(() => (active ? parseSearchQuery(query) : null), [active, query]);
+  const searched = active && (parsedQuery?.charCount ?? 0) >= MIN_SEARCH_CHARS;
   const [typed, setTyped] = useState('');
   useEffect(() => {
     if (!searched) {
@@ -65,7 +68,7 @@ export function useShelfSearch(shelf: Shelf | null, query: string, on: boolean, 
     const timer = window.setTimeout(() => setTyped(query), TYPING_MS);
     return () => window.clearTimeout(timer);
   }, [query, searched]);
-  const answers = useRef(new Map<string, Answer>());
+  const answers = useRef(new Map<string, Map<string, Answer>>());
   const [found, setFound] = useState<{ readonly query: string; readonly revision: number; readonly books: readonly ShelfBookResult[] }>({ query: '', revision: -1, books: NO_BOOKS });
   const searchedBooks = useMemo(() => (active ? snapshot.books.filter((each) => each.book.sha256 !== except && (within === null || within.has(each.book.sha256))) : NO_HELD), [active, snapshot, except, within]);
   const noted = useShelfNotes(shelf, searchedBooks, searched ? found.query : '');
@@ -73,17 +76,34 @@ export function useShelfSearch(shelf: Shelf | null, query: string, on: boolean, 
   useEffect(() => {
     if (!active) answers.current.clear();
     if (!active || typed === '') return undefined;
-    const controller = new AbortController();
-    const parsed = parseSearchQuery(typed);
-    const kept = answers.current;
-    const books = snapshot.books.filter((each) => each.book.sha256 !== except && (within === null || within.has(each.book.sha256)));
+    const cache = answers.current;
+    let kept = cache.get(typed);
+    if (kept) {
+      cache.delete(typed);
+      cache.set(typed, kept);
+    } else {
+      kept = new Map<string, Answer>();
+      cache.set(typed, kept);
+      if (cache.size > SHELF_QUERY_CACHE_MAX) {
+        const oldest = cache.keys().next().value;
+        if (oldest !== undefined) cache.delete(oldest);
+      }
+    }
+    const books = searchedBooks;
     const show = (revision: number): void => {
       const listed = books.flatMap((each) => {
         const answer = kept.get(each.book.sha256);
-        return answer?.query === typed && answer.result ? [answer.result] : [];
+        return answer?.result ? [answer.result] : [];
       });
       setFound({ query: typed, revision, books: listed.sort(shelfOrder) });
     };
+    const allCached = books.every((each) => kept.get(each.book.sha256)?.revision === each.index.revision);
+    if (allCached) {
+      show(snapshot.revision);
+      return undefined;
+    }
+    const controller = new AbortController();
+    const parsed = parseSearchQuery(typed);
     void (async () => {
       const slices = new Slices(controller.signal);
       // The first book that answers is shown at once, the others as they come.
@@ -91,10 +111,10 @@ export function useShelfSearch(shelf: Shelf | null, query: string, on: boolean, 
       for (const each of books) {
         const before = kept.get(each.book.sha256);
         const revision = each.index.revision;
-        if (before?.query === typed && before.revision === revision) continue;
+        if (before?.revision === revision) continue;
         const result = await searchShelfBook(each, parsed, slices);
         if (result === 'stopped') return;
-        kept.set(each.book.sha256, { query: typed, revision, result });
+        kept.set(each.book.sha256, { revision, result });
         if (performance.now() - shown >= SHOW_EVERY_MS) {
           show(-1);
           shown = performance.now();
@@ -103,7 +123,7 @@ export function useShelfSearch(shelf: Shelf | null, query: string, on: boolean, 
       if (!controller.signal.aborted) show(snapshot.revision);
     })();
     return () => controller.abort();
-  }, [active, typed, snapshot, except, within]);
+  }, [active, typed, snapshot, searchedBooks]);
 
   return useMemo(() => {
     const reading = readingOf(snapshot, within);

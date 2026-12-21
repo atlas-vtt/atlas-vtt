@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ContentsHit, HeadingHit, PageTextGroup, SearchPlace, SnippetPart, TextLineHit, TitleMatchRank } from '../../src/read/searchModel';
-import { cutLine, findList, hitOfRow, rowOfHit } from '../../src/ui/read/find/findList';
+import { cutLine, findList, hitOfRow, rowIndexOfKey, rowOfHit } from '../../src/ui/read/find/findList';
 import { findKey, NO_CURSOR, placeOfCursor } from '../../src/ui/read/find/findWalk';
 
 const place = (page: number): SearchPlace => ({ page, top: null, rects: [], line: null, statblockId: null });
@@ -34,6 +34,14 @@ describe('the search\'s list', () => {
     const after = findList({ page: null, statblocks: [], contents: [], headings: [], textPages: [group(3, 2), group(7, 2)] });
     expect([placeOfCursor(before, cursor), placeOfCursor(after, cursor)]).toEqual([1, 3]);
     expect(placeOfCursor(findList({ page: null, statblocks: [], contents: [], headings: [], textPages: [group(3, 2)] }), cursor)).toBe(0);
+  });
+
+  it('looks up row indexes by key in O(1) for every row and returns -1 for missing keys', () => {
+    const list = findList({ page: { kind: 'page', page: 2 }, statblocks: [], contents: [], headings: [heading('Salt', 0, 0)], textPages: [group(0, 3), group(4, 2)] });
+    list.rows.forEach((row, index) => {
+      expect(rowIndexOfKey(list.rows, row.key)).toBe(index);
+    });
+    expect(rowIndexOfKey(list.rows, 'missing:row')).toBe(-1);
   });
 });
 

@@ -48,8 +48,15 @@ const SNIPPET_REACH = 36;
 
 const NOT_ASCII = /[^ -~]/;
 const MARKS = /\p{M}/gu;
-const SPACES = /\s+/g;
+const SPACES_COLLAPSE = /\s{2,}|[^\S ]/g;
 const WORD_CHAR = /[\p{L}\p{N}]/u;
+const LETTER = /\p{L}/u;
+const LOWER_LETTER = /\p{Ll}/u;
+const FOLD_CHAR_CACHE = new Map<string, string>();
+const FOLD_CHAR_CACHE_MAX = 2048;
+const FOLDED_STATBLOCKS = new WeakMap<readonly StatblockName[], readonly string[]>();
+const NEAR_WORD_MIN = 4;
+const NEAR_WORD_MAX = 24;
 /**
  * Characters a PDF's text layer can hold that no font prints: a font's private glyphs (a numeral drawn in its own
  * style comes out as U+E541), control characters, code points never assigned, and the replacement character.
@@ -79,7 +86,11 @@ export interface FoldedText {
 export function foldChar(char: string): string {
   if (char === '\u2018' || char === '\u2019') return "'";
   if (char === '\u2010' || char === '\u2011') return '-';
-  return char.toLowerCase().normalize('NFKD').replace(MARKS, '');
+  const cached = FOLD_CHAR_CACHE.get(char);
+  if (cached !== undefined) return cached;
+  const folded = char.toLowerCase().normalize('NFKD').replace(MARKS, '');
+  if (FOLD_CHAR_CACHE.size < FOLD_CHAR_CACHE_MAX) FOLD_CHAR_CACHE.set(char, folded);
+  return folded;
 }
 
 /** The index in `text.text` of the folded character at `index`; the text's length past its end. */
@@ -97,8 +108,38 @@ export function originOf(text: FoldedText, index: number): number {
   return (origin.to[low] ?? 0) + index - (origin.from[low] ?? 0);
 }
 
-/** A word broken at a line's end: a letter, a hyphen, the line break, and a small letter that goes on. */
-const LINE_END_HYPHEN = /(?<=\p{L})[-\u00AD\u2010\u2011]\n(?=\p{Ll})/gu;
+const isAsciiLetter = (code: number): boolean => (code >= 0x61 && code <= 0x7a) || (code >= 0x41 && code <= 0x5a);
+
+function letterStep(text: string, pos: number): number {
+  const code = text.charCodeAt(pos);
+  if (code < 0x80) return isAsciiLetter(code) ? 1 : 0;
+  const len = (text.codePointAt(pos) ?? 0) > 0xffff ? 2 : 1;
+  return LETTER.test(text.slice(pos, pos + len)) ? len : 0;
+}
+
+function isLetterBefore(raw: string, pos: number): boolean {
+  const code = raw.charCodeAt(pos);
+  if (code < 0x80) return isAsciiLetter(code);
+  const start = code >= 0xdc00 && code <= 0xdfff && pos > 0 && raw.charCodeAt(pos - 1) >= 0xd800 && raw.charCodeAt(pos - 1) <= 0xdbff ? pos - 1 : pos;
+  return LETTER.test(raw.slice(start, pos + 1));
+}
+
+function isLowerAt(raw: string, pos: number): boolean {
+  const code = raw.charCodeAt(pos);
+  if (code < 0x80) return code >= 0x61 && code <= 0x7a;
+  return LOWER_LETTER.test(raw.slice(pos, pos + ((raw.codePointAt(pos) ?? 0) > 0xffff ? 2 : 1)));
+}
+
+/** Positions of words broken at a line's end: a letter, a hyphen, a line break, and a lowercase letter that goes on. */
+function findLineEndHyphens(raw: string): number[] {
+  const joins: number[] = [];
+  for (let nl = raw.indexOf('\n'); nl >= 0; nl = raw.indexOf('\n', nl + 1)) {
+    if (nl < 2 || nl + 1 >= raw.length) continue;
+    const ch = raw.charCodeAt(nl - 1);
+    if ((ch === 0x2d || ch === 0x00ad || ch === 0x2010 || ch === 0x2011) && isLetterBefore(raw, nl - 2) && isLowerAt(raw, nl + 1)) joins.push(nl - 1);
+  }
+  return joins;
+}
 
 /**
  * `text` with its white space made single and trimmed, and folded for comparing. With `joinLineEnds`, a word a line's
@@ -106,57 +147,81 @@ const LINE_END_HYPHEN = /(?<=\p{L})[-\u00AD\u2010\u2011]\n(?=\p{Ll})/gu;
  * hyphen and the break as they are printed.
  */
 export function foldText(raw: string, joinLineEnds = false): FoldedText {
-  const joins: number[] = [];
-  if (joinLineEnds) for (const match of raw.matchAll(LINE_END_HYPHEN)) joins.push(match.index);
-  const text = raw.replace(SPACES, ' ').trim();
+  const joins = joinLineEnds ? findLineEndHyphens(raw) : [];
+  const text = raw.replace(SPACES_COLLAPSE, ' ').trim();
   // Nearly every page is plain ASCII (its white space is single spaces by now), whose lower case keeps every index.
   if (joins.length === 0 && !NOT_ASCII.test(text)) return { text, folded: text.toLowerCase(), origin: null };
   // A page's lines are trimmed and single-spaced already, so `raw` and `text` share every index; other text has no joins.
-  let folded = '';
+  const chunks: string[] = [];
+  let foldedLen = 0;
   const from: number[] = [0];
   const to: number[] = [0];
   /** Appends folded characters that stand for `text` from `at` on, one for one, opening a run where they do not go on from the last. */
   const put = (part: string, at: number): void => {
     const last = from.length - 1;
-    if (at !== (to[last] ?? 0) + folded.length - (from[last] ?? 0)) {
-      from.push(folded.length);
+    if (at !== (to[last] ?? 0) + foldedLen - (from[last] ?? 0)) {
+      from.push(foldedLen);
       to.push(at);
     }
-    folded += part;
+    chunks.push(part);
+    foldedLen += part.length;
   };
   let join = 0;
+  let nextJoin = joins[0] ?? -1;
   let asciiStart = 0;
-  let index = 0;
-  const len = text.length;
-  while (index < len) {
-    const joined = joins[join] === index;
+  for (let index = 0; index < text.length;) {
     const code = text.charCodeAt(index);
-    if (!joined && code >= 0x20 && code <= 0x7e) {
+    if (index !== nextJoin && code >= 0x20 && code <= 0x7e) {
       index++;
       continue;
     }
     if (index > asciiStart) put(text.slice(asciiStart, index).toLowerCase(), asciiStart);
-    if (joined) {
+    if (index === nextJoin) {
       // The hyphen and the break after it are no part of the word.
-      join++;
+      nextJoin = joins[++join] ?? -1;
       index += 2;
-      asciiStart = index;
-      continue;
+    } else {
+      const charLen = (text.codePointAt(index) ?? 0) > 0xffff ? 2 : 1;
+      const part = foldChar(text.slice(index, index + charLen));
+      // Every character a ligature or an accent unfolds into stands for the one it came from.
+      if (part.length === 1) put(part, index);
+      else for (const each of part) put(each, index);
+      index += charLen;
     }
-    const charLen = (text.codePointAt(index) ?? 0) > 0xffff ? 2 : 1;
-    const part = foldChar(text.slice(index, index + charLen));
-    // Every character a ligature or an accent unfolds into stands for the one it came from.
-    for (const each of part) put(each, index);
-    index += charLen;
     asciiStart = index;
   }
-  if (asciiStart < len) put(text.slice(asciiStart, len).toLowerCase(), asciiStart);
-  return { text, folded, origin: from.length > 1 ? { from: Int32Array.from(from), to: Int32Array.from(to) } : null };
+  if (asciiStart < text.length) put(text.slice(asciiStart).toLowerCase(), asciiStart);
+  return { text, folded: chunks.join(''), origin: from.length > 1 ? { from: Int32Array.from(from), to: Int32Array.from(to) } : null };
+}
+
+/** Adds every letter word of length 4..24 in `folded` to `words`, matching `searchNear.addWords` without per-word RegExp allocations. */
+export function addBookWords(folded: string, words: Set<string>): void {
+  const len = folded.length;
+  for (let i = 0; i < len;) {
+    let code = folded.charCodeAt(i);
+    let step = code < 0x80 ? (isAsciiLetter(code) ? 1 : 0) : letterStep(folded, i);
+    if (step === 0) { i += code < 0x80 ? 1 : (folded.codePointAt(i) ?? 0) > 0xffff ? 2 : 1; continue; }
+    const start = i;
+    i += step;
+    while (i < len) {
+      code = folded.charCodeAt(i);
+      if (isAsciiLetter(code)) { i++; continue; }
+      if (code < 0x80 || (step = letterStep(folded, i)) === 0) break;
+      i += step;
+    }
+    const wordLen = i - start;
+    if (wordLen >= NEAR_WORD_MIN && wordLen <= NEAR_WORD_MAX) words.add(folded.slice(start, i));
+  }
 }
 
 /** The query as it is compared. */
-export function foldQuery(query: string): string {
-  return foldText(query).folded;
+export const foldQuery = (query: string): string => foldText(query).folded;
+
+function isWordChar(text: string, index: number): boolean {
+  if (index < 0 || index >= text.length) return false;
+  const code = text.charCodeAt(index);
+  if (code < 0x80) return isAsciiLetter(code) || (code >= 0x30 && code <= 0x39);
+  return WORD_CHAR.test(text[index] ?? '');
 }
 
 /** How well a name holds the query: at its start, at the start of a word, anywhere; `null` for not at all. */
@@ -165,7 +230,7 @@ function nameRank(name: string, query: string): number | null {
   let at = name.indexOf(query);
   if (at < 0) return null;
   while (at >= 0) {
-    if (!WORD_CHAR.test(name[at - 1] ?? '')) return 1;
+    if (!isWordChar(name, at - 1)) return 1;
     at = name.indexOf(query, at + 1);
   }
   return 2;
@@ -175,11 +240,19 @@ function nameRank(name: string, query: string): number | null {
 export function statblockHits(statblocks: readonly StatblockName[], query: string): StatblockHit[] {
   const wanted = foldQuery(query);
   if (!wanted) return [];
+  let folded = FOLDED_STATBLOCKS.get(statblocks);
+  if (!folded || folded.length !== statblocks.length) {
+    folded = statblocks.map((each) => foldQuery(each.name));
+    FOLDED_STATBLOCKS.set(statblocks, folded);
+  }
   const ranked: { readonly hit: StatblockHit; readonly rank: number; readonly order: number }[] = [];
-  statblocks.forEach(({ id, name, page }, order) => {
-    const rank = nameRank(foldQuery(name), wanted);
-    if (rank !== null) ranked.push({ hit: { kind: 'statblock', id, name, page }, rank, order });
-  });
+  for (let order = 0; order < statblocks.length; order++) {
+    const rank = nameRank(folded[order] ?? '', wanted);
+    if (rank !== null) {
+      const { id, name, page } = statblocks[order]!;
+      ranked.push({ hit: { kind: 'statblock', id, name, page }, rank, order });
+    }
+  }
   return ranked.sort((a, b) => a.rank - b.rank || a.order - b.order).slice(0, MAX_STATBLOCK_HITS).map((each) => each.hit);
 }
 
@@ -190,9 +263,7 @@ export function pageHit(query: string, numbers: Pick<PageNumbers, 'pageOf'>): Pa
 }
 
 /** Text as a snippet prints it: what no font prints is a space. */
-function readable(text: string): string {
-  return text.replace(UNPRINTABLE, ' ');
-}
+const readable = (text: string): string => text.replace(UNPRINTABLE, ' ');
 
 /** The stretch of the page's text around the match at `at` (of `length` folded characters), cut at words, printable. */
 export function snippetAt(text: FoldedText, at: number, length: number): Snippet {

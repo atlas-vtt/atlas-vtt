@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { pageHit, statblockHits, type StatblockName } from '../../read/bookSearch';
 import { usePageNumbers } from './PageNumbersContext';
 import { BookSearchIndex } from '../../read/bookSearchIndex';
@@ -11,14 +11,14 @@ import {
   type PageTextGroup,
   type SearchPhase,
 } from '../../read/searchModel';
-import { withAlike } from '../../read/searchNear';
-import { flattenContents, MIN_SEARCH_CHARS, parseSearchQuery, searchContents } from '../../read/searchQuery';
+import { flattenContents, MIN_SEARCH_CHARS, parseSearchQuery, resolveAlike, searchContents } from '../../read/searchQuery';
 import { runSlicedSearch } from '../../read/slicedSearch';
 import type { OutlineEntry } from '../../source/pdfTypes';
 import { useBookSession, usePageCount } from '../panel/PanelContext';
 
 /** The query pauses this long after typing before heading and running-text search runs. */
 const TYPING_MS = 150;
+const QUERY_CACHE_MAX = 8;
 const NO_OUTLINE: readonly OutlineEntry[] = [];
 const IDLE_SUBSCRIBE = (): (() => void) => () => undefined;
 
@@ -77,15 +77,16 @@ export function useBookSearch(query: string, statblocks: readonly StatblockName[
   useEffect(() => (job.searchIndex ? job.searchIndex.retain() : undefined), [job.searchIndex]);
   useEffect(() => () => fallback?.dispose(), [fallback]);
 
+  const parsed = useMemo(() => parseSearchQuery(query), [query]);
+  const searched = parsed.charCount >= MIN_SEARCH_CHARS;
+
+  // Subscribe to background indexing progress only while a query is active, so closed search bars never re-render at 16 Hz.
   const revision = useSyncExternalStore(
-    index ? index.subscribe : IDLE_SUBSCRIBE,
-    () => index?.revision ?? 0,
+    searched && index ? index.subscribe : IDLE_SUBSCRIBE,
+    () => (searched ? index?.revision ?? 0 : 0),
     () => 0,
   );
   const progress: IndexProgress = index ? index.getProgress() : { phase: 'idle', indexed: 0, total: pageCount, share: pageCount === 0 ? 1 : 0 };
-
-  const parsed = useMemo(() => parseSearchQuery(query), [query]);
-  const searched = parsed.charCount >= MIN_SEARCH_CHARS;
 
   const [debounced, setDebounced] = useState(query);
   useEffect(() => {
@@ -106,29 +107,68 @@ export function useBookSearch(query: string, statblocks: readonly StatblockName[
   const statblockMatches = useMemo(() => statblockHits(statblocks, query), [statblocks, query]);
   const contents = useMemo(() => searchContents(outline, parsed), [outline, parsed]);
 
-  const debouncedParsed = useMemo(() => parseSearchQuery(debounced), [debounced]);
-  const debouncedContents = useMemo(() => searchContents(outline, debouncedParsed), [outline, debouncedParsed]);
+  const debouncedParsed = useMemo(() => (debounced === query ? parsed : parseSearchQuery(debounced)), [debounced, query, parsed]);
+  const debouncedContents = useMemo(() => (debounced === query ? contents : searchContents(outline, debouncedParsed)), [debounced, query, contents, outline, debouncedParsed]);
 
   const [found, setFound] = useState<IndexedSearchState>(EMPTY_STATE);
+  const cacheRef = useRef<{ index: BookSearchIndex | null; map: Map<string, IndexedSearchState> }>({ index: null, map: new Map() });
+  const inFlightRef = useRef<{ query: string; index: BookSearchIndex | null; controller: AbortController | null }>({ query: '', index: null, controller: null });
 
   useEffect(() => {
-    if (!index || debouncedParsed.charCount < MIN_SEARCH_CHARS) return undefined;
+    if (cacheRef.current.index !== index) cacheRef.current = { index, map: new Map() };
+  }, [index]);
+
+  useEffect(() => () => {
+    inFlightRef.current.controller?.abort();
+    inFlightRef.current.controller = null;
+  }, [index, debounced]);
+
+  useEffect(() => {
+    if (!index || debouncedParsed.charCount < MIN_SEARCH_CHARS) return;
     if (index.getProgress().phase === 'idle') index.ensure();
     const phase = index.getProgress().phase;
     if (phase === 'scanned' || phase === 'restricted') {
       setFound({ query: debounced, revision, headings: [], textPages: [], textCount: 0, alike: NO_WORDS });
-      return undefined;
+      return;
     }
+    const cached = cacheRef.current.map.get(debounced);
+    if (cached && cached.revision === revision) {
+      setFound(cached);
+      return;
+    }
+    // Avoid aborting an in-flight search for the same query when a background indexing batch arrives;
+    // when the active pass finishes it re-checks `index.revision` and catches up without starving.
+    if (inFlightRef.current.controller && inFlightRef.current.query === debounced && inFlightRef.current.index === index) return;
+
+    inFlightRef.current.controller?.abort();
     const controller = new AbortController();
-    // A typed word the book does not hold is looked for as the book's words one letter off it too.
-    const wanted = withAlike(debouncedParsed, index.vocabulary);
-    const alike = wanted.alike ? [...new Set(wanted.alike.flat())] : NO_WORDS;
-    void runSlicedSearch(index.indexedPages, wanted, debouncedContents, controller.signal).then((result) => {
-      if (result && !controller.signal.aborted) {
-        setFound({ query: debounced, revision, headings: result.headings, textPages: result.textPages, textCount: result.textCount, alike });
-      }
-    });
-    return () => controller.abort();
+    inFlightRef.current = { query: debounced, index, controller };
+
+    const runPass = (targetRevision: number): void => {
+      const wanted = resolveAlike(debouncedParsed, index.vocabulary);
+      const alike = wanted.alike ? [...new Set(wanted.alike.flat())] : NO_WORDS;
+      void runSlicedSearch(index.indexedPages, wanted, debouncedContents, controller.signal).then((result) => {
+        if (controller.signal.aborted) return;
+        if (result) {
+          const next: IndexedSearchState = { query: debounced, revision: targetRevision, headings: result.headings, textPages: result.textPages, textCount: result.textCount, alike };
+          const map = cacheRef.current.map;
+          map.delete(debounced);
+          map.set(debounced, next);
+          if (map.size > QUERY_CACHE_MAX) {
+            const oldest = map.keys().next().value;
+            if (oldest !== undefined) map.delete(oldest);
+          }
+          setFound(next);
+        }
+        const latest = index.revision;
+        if (latest !== targetRevision) {
+          runPass(latest);
+        } else if (inFlightRef.current.controller === controller) {
+          inFlightRef.current.controller = null;
+        }
+      });
+    };
+    runPass(revision);
   }, [index, debounced, debouncedParsed, debouncedContents, revision]);
 
   const current = searched && found.query === query ? found : null;

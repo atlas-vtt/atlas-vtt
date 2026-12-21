@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { t } from '../../../i18n';
 import { layoutHeight, observeScrollerRect } from '../../common/observeScrollerRect';
-import { hitOfRow, rowOfHit, type FindList, type FindRow } from './findList';
+import { hitOfRow, rowIndexOfKey, rowOfHit, type FindList, type FindRow } from './findList';
 import { FindRowView } from './FindRows';
 import { SCROLL_AREA } from '../../kit/scrollArea';
 
@@ -103,7 +103,7 @@ export function FindResults({ id, list, current, query, onActive, onPick }: Find
     if (!element) return;
     const top = element.scrollTop;
     const places = virtual.measurementsCache;
-    const index = pointed.current !== null ? rows.findIndex((row) => row.key === pointed.current) : top > 0 ? firstBelow(places, top) : -1;
+    const index = pointed.current !== null ? rowIndexOfKey(rows, pointed.current) : top > 0 ? firstBelow(places, top) : -1;
     const [place, key] = [places[index], rows[index]?.key];
     held.current = place && key !== undefined ? { key, below: place.start - top } : null;
   }, [rows, virtual]);
@@ -119,7 +119,7 @@ export function FindResults({ id, list, current, query, onActive, onPick }: Find
       element.scrollTop = 0;
     } else if (shownRows.current !== rows && held.current) {
       const { key, below } = held.current;
-      const index = rows.findIndex((row) => row.key === key);
+      const index = rowIndexOfKey(rows, key);
       const start = index >= 0 ? virtual.measurementsCache[index]?.start : undefined;
       if (start !== undefined && Math.abs(start - below - element.scrollTop) >= 1) element.scrollTop = start - below;
     }
@@ -161,8 +161,11 @@ export function FindResults({ id, list, current, query, onActive, onPick }: Find
   }, []);
   const point = (event: React.PointerEvent): void => {
     const row = (event.target as HTMLElement).closest<HTMLElement>('[data-key]');
-    pointed.current = row?.dataset.key ?? null;
-    remember();
+    const nextKey = row?.dataset.key ?? null;
+    if (pointed.current !== nextKey) {
+      pointed.current = nextKey;
+      remember();
+    }
     if (seen.current?.moved !== true) return;
     const at = Number(row?.dataset.at ?? -1);
     if (at < 0 || at === current) return;

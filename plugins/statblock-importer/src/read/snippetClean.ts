@@ -24,26 +24,57 @@ const SHORT = new Set(['the', 'and', 'for', 'but', 'not', 'you', 'are', 'its', '
 const ONSETS = new Set(['bl', 'br', 'ch', 'cl', 'cr', 'dr', 'dw', 'fl', 'fr', 'gh', 'gl', 'gn', 'gr', 'kn', 'kr', 'ph', 'pl', 'pn', 'pr', 'ps', 'rh', 'sc', 'sh', 'sk', 'sl', 'sm', 'sn', 'sp', 'st', 'sw', 'th', 'tr', 'ts', 'tw', 'wh', 'wr']);
 /** The most pieces one word is joined from. */
 const MOST_PIECES = 6;
+const EMPTY_WORDS: ReadonlySet<string> = new Set();
+const END_CAPS = /^(\p{Lu}+)(\P{L}*)$/u;
+const CUT_FIRST = /^\p{L}{2,}$/u;
+const CUT_TAIL = /^(\p{Ll}{2,})(\P{L}*)$/u;
 
 /** Whether the line is one of a table of contents or an index: a name, its leaders and a page. */
 export function isContentsLine(parts: readonly SnippetPart[]): boolean {
+  let hasDot = false;
+  for (let i = 0; i < parts.length; i++) {
+    const text = parts[i]!.text;
+    if (text.includes('.') || text.includes('·') || text.includes('…')) {
+      hasDot = true;
+      break;
+    }
+  }
+  if (!hasDot) return false;
   LEADER.lastIndex = 0;
-  return LEADER.test(parts.map((part) => part.text).join(''));
+  if (parts.length === 1) return LEADER.test(parts[0]!.text);
+  let joined = '';
+  for (let i = 0; i < parts.length; i++) joined += parts[i]!.text;
+  return LEADER.test(joined);
 }
 
 const isConsonant = (letter: string | undefined): boolean => letter !== undefined && /\p{L}/u.test(letter) && !/[aeiouy]/u.test(letter);
 
 /** Capital pieces with at least one single letter among them that make a word of the book, joined: `TWIL I GHT`. */
 function joinCapitals(tokens: string[], at: number, words: ReadonlySet<string>): void {
+  const first = tokens[at] ?? '';
+  if (!first || !CAPS.test(first)) return;
   for (let last = Math.min(tokens.length - 1, at + 2 * (MOST_PIECES - 1)); last > at; last -= 2) {
-    const pieces = tokens.slice(at, last + 1).filter((_, index) => index % 2 === 0);
-    const end = /^(\p{Lu}+)(\P{L}*)$/u.exec(pieces.at(-1) ?? '');
-    const letters = [...pieces.slice(0, -1), end?.[1] ?? ''];
-    if (!letters.every((piece) => CAPS.test(piece)) || !letters.some((piece) => piece.length === 1)) continue;
-    const word = letters.join('');
+    const end = END_CAPS.exec(tokens[last] ?? '');
+    if (!end?.[1]) continue;
+    let allCaps = true;
+    let hasSingle = end[1].length === 1;
+    let allShort = end[1].length <= 2;
+    let word = '';
+    for (let pos = at; pos < last; pos += 2) {
+      const piece = tokens[pos] ?? '';
+      if (!CAPS.test(piece)) {
+        allCaps = false;
+        break;
+      }
+      if (piece.length === 1) hasSingle = true;
+      if (piece.length > 2) allShort = false;
+      word += piece;
+    }
+    if (!allCaps || !hasSingle) continue;
+    word += end[1];
     const folded = word.toLowerCase();
-    if ((folded.length >= 4 && words.has(folded)) || (SHORT.has(folded) && letters.every((piece) => piece.length <= 2))) {
-      tokens.splice(at, last - at + 1, `${word}${end?.[2] ?? ''}`);
+    if ((folded.length >= 4 && words.has(folded)) || (SHORT.has(folded) && allShort)) {
+      tokens.splice(at, last - at + 1, `${word}${end[2] ?? ''}`);
       return;
     }
   }
@@ -51,9 +82,12 @@ function joinCapitals(tokens: string[], at: number, words: ReadonlySet<string>):
 
 /** A word cut in two whose second piece cannot begin a word, joined where the book holds the whole: `Unde rstands`. */
 function joinCut(tokens: string[], at: number, words: ReadonlySet<string>): void {
-  const [first, space, second] = [tokens[at] ?? '', tokens[at + 1], tokens[at + 2] ?? ''];
-  const tail = /^(\p{Ll}{2,})(\P{L}*)$/u.exec(second);
-  if (space !== ' ' || !/^\p{L}{2,}$/u.test(first) || !tail?.[1]) return;
+  if (tokens[at + 1] !== ' ') return;
+  const first = tokens[at] ?? '';
+  const second = tokens[at + 2] ?? '';
+  if (first.length < 2 || second.length < 2) return;
+  const tail = CUT_TAIL.exec(second);
+  if (!tail?.[1] || !CUT_FIRST.test(first)) return;
   const piece = tail[1];
   if (!isConsonant(piece[0]) || !isConsonant(piece[1]) || ONSETS.has(piece.slice(0, 2))) return;
   if (words.has(`${first}${piece}`.toLowerCase())) tokens.splice(at, 3, `${first}${piece}${tail[2] ?? ''}`);
@@ -134,5 +168,5 @@ export function cleanParts(parts: readonly SnippetPart[], words: ReadonlySet<str
 
 /** A title found on a page, as a list shows it: tidied, a title in capitals in title case. */
 export function cleanTitle(title: string): string {
-  return cleanParts([{ text: title, match: false }], new Set()).map((part) => part.text).join('').trim();
+  return cleanParts([{ text: title, match: false }], EMPTY_WORDS).map((part) => part.text).join('').trim();
 }

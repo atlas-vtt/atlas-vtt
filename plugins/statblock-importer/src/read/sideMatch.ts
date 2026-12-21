@@ -26,26 +26,83 @@ interface Hit extends TextRange {
 }
 
 const ASCII = /^[\0-\x7f]*$/u;
+const FOLDING_CACHE = new Map<string, Folded>();
+const FOLDING_CACHE_MAX = 512;
+const FOLDING_CACHE_MAX_LEN = 4096;
+let lastMatchesText = '';
+let lastMatchesWords: readonly string[] = [];
+let lastMatchesResult: TextMatches | null = null;
 
-/** `text` as the search compares it, keeping where each folded character came from. */
+function sameWords(a: readonly string[], b: readonly string[]): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+
+/** `text` as the search compares it, keeping where each folded character came from when indices shift. */
 function folding(text: string): Folded {
   if (ASCII.test(text)) return { folded: text.toLowerCase(), from: null };
-  const from: number[] = [];
-  let folded = '';
-  for (let at = 0; at < text.length;) {
-    const point = text.codePointAt(at) ?? 0;
-    const letter = String.fromCodePoint(point);
-    const plain = point < 0x80 ? letter.toLowerCase() : foldChar(letter);
-    for (let each = 0; each < plain.length; each++) from.push(at);
-    folded += plain;
-    at += letter.length;
+  const cached = FOLDING_CACHE.get(text);
+  if (cached) return cached;
+  const chunks: string[] = [];
+  let foldedLen = 0;
+  let from: number[] | null = null;
+  let asciiStart = 0;
+  const len = text.length;
+  const flushAscii = (end: number): void => {
+    if (end <= asciiStart) return;
+    chunks.push(text.slice(asciiStart, end).toLowerCase());
+    if (from) for (let i = asciiStart; i < end; i++) from.push(i);
+    foldedLen += end - asciiStart;
+  };
+  for (let at = 0; at < len;) {
+    const code = text.charCodeAt(at);
+    if (code < 0x80) {
+      at++;
+      continue;
+    }
+    flushAscii(at);
+    const charLen = (text.codePointAt(at) ?? 0) > 0xffff ? 2 : 1;
+    const plain = foldChar(text.slice(at, at + charLen));
+    if (!from && plain.length !== charLen) {
+      from = new Array<number>(foldedLen);
+      for (let i = 0; i < foldedLen; i++) from[i] = i;
+    }
+    if (from) for (let each = 0; each < plain.length; each++) from.push(at);
+    chunks.push(plain);
+    foldedLen += plain.length;
+    at += charLen;
+    asciiStart = at;
   }
-  return { folded, from };
+  flushAscii(len);
+  const result: Folded = { folded: chunks.join(''), from };
+  if (len <= FOLDING_CACHE_MAX_LEN) {
+    if (FOLDING_CACHE.size >= FOLDING_CACHE_MAX) FOLDING_CACHE.clear();
+    FOLDING_CACHE.set(text, result);
+  }
+  return result;
 }
 
 /** `text` without case, accents or ligatures: what a search compares. */
 export function fold(text: string): string {
-  return folding(text).folded;
+  if (ASCII.test(text)) return text.toLowerCase();
+  const chunks: string[] = [];
+  let asciiStart = 0;
+  const len = text.length;
+  for (let at = 0; at < len;) {
+    if (text.charCodeAt(at) < 0x80) {
+      at++;
+      continue;
+    }
+    if (at > asciiStart) chunks.push(text.slice(asciiStart, at).toLowerCase());
+    const charLen = (text.codePointAt(at) ?? 0) > 0xffff ? 2 : 1;
+    chunks.push(foldChar(text.slice(at, at + charLen)));
+    at += charLen;
+    asciiStart = at;
+  }
+  if (asciiStart < len) chunks.push(text.slice(asciiStart).toLowerCase());
+  return chunks.join('');
 }
 
 /** Whether the word typed at `index` of `words` is found only as a word of its own. */
@@ -54,35 +111,52 @@ function wholeOnly(words: readonly string[], index: number): boolean {
 }
 
 /** Whether `word` found at `at` in `folded` counts: at the start of a word, and a word of its own where `whole`. */
-function counts(folded: string, word: string, at: number, whole: boolean): boolean {
-  if (!isWordCharAt(word, 0)) return true;
+function countsAt(folded: string, wordLen: number, wordStart: boolean, at: number, whole: boolean): boolean {
+  if (!wordStart) return true;
   if (isWordCharAt(folded, at - 1)) return false;
-  return !whole || !isWordCharAt(folded, at + word.length);
+  return !whole || !isWordCharAt(folded, at + wordLen);
 }
 
 /** Whether the folded text holds `word` where it counts. */
-function holds(folded: string, word: string, whole: boolean): boolean {
+function holds(folded: string, word: string, whole: boolean, wordStart: boolean): boolean {
+  const wordLen = word.length;
   for (let at = folded.indexOf(word); at >= 0; at = folded.indexOf(word, at + 1)) {
-    if (counts(folded, word, at, whole)) return true;
+    if (countsAt(folded, wordLen, wordStart, at, whole)) return true;
   }
   return false;
 }
 
 /** Whether every word is found, where it counts, in one of the folded texts. */
 export function matchesAll(folded: readonly string[], words: readonly string[]): boolean {
-  return words.every((word, index) => folded.some((text) => holds(text, word, wholeOnly(words, index))));
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i]!;
+    const whole = wholeOnly(words, i);
+    const wordStart = isWordCharAt(word, 0);
+    let matched = false;
+    for (let j = 0; j < folded.length; j++) {
+      if (holds(folded[j]!, word, whole, wordStart)) {
+        matched = true;
+        break;
+      }
+    }
+    if (!matched) return false;
+  }
+  return true;
 }
 
 /** Every place a word typed is found in the folded text, in the text's order. */
 function hitsIn(folded: string, words: readonly string[]): Hit[] {
   const hits: Hit[] = [];
-  words.forEach((word, index) => {
+  for (let index = 0; index < words.length; index++) {
+    const word = words[index]!;
     const whole = wholeOnly(words, index);
+    const wordStart = isWordCharAt(word, 0);
+    const wordLen = word.length;
     for (let at = folded.indexOf(word); at >= 0; at = folded.indexOf(word, at + 1)) {
-      if (counts(folded, word, at, whole)) hits.push({ start: at, end: at + word.length, word: index });
+      if (countsAt(folded, wordLen, wordStart, at, whole)) hits.push({ start: at, end: at + wordLen, word: index });
     }
-  });
-  return hits.sort((a, b) => a.start - b.start || a.word - b.word);
+  }
+  return words.length > 1 ? hits.sort((a, b) => a.start - b.start || a.word - b.word) : hits;
 }
 
 /** For each hit, the hit of the next word typed that stands right after the word it is in, with no word between; or none. */
@@ -156,16 +230,30 @@ export interface TextMatches {
 /** What `words` find in `text`. */
 export function textMatches(text: string, words: readonly string[]): TextMatches {
   if (words.length === 0 || text.length === 0) return { marked: [], best: null };
+  if (lastMatchesResult && lastMatchesText === text && sameWords(lastMatchesWords, words)) return lastMatchesResult;
   const folded = folding(text);
   const hits = hitsIn(folded.folded, words);
-  if (hits.length === 0) return { marked: [], best: null };
-  const next = nextInRow(folded.folded, hits);
-  const runs = words.length > 1 ? fullRuns(hits, next, words.length) : [];
-  const marked: TextRange[] = runs.length > 0 ? runs : hits.map((hit, index) => {
-    const after = next[index];
-    const joined = after === null || after === undefined ? undefined : hits[after];
-    return joined ? { start: hit.start, end: joined.end } : hit;
-  });
-  const best = runs[0] ?? densest(hits);
-  return { marked: marked.map((range) => inText(text, folded, range)), best: best && inText(text, folded, best) };
+  let result: TextMatches;
+  if (hits.length === 0) {
+    result = { marked: [], best: null };
+  } else if (words.length === 1) {
+    const first = hits[0]!;
+    result = !folded.from
+      ? { marked: hits.map(({ start, end }) => ({ start, end })), best: { start: first.start, end: first.end } }
+      : { marked: hits.map((range) => inText(text, folded, range)), best: inText(text, folded, first) };
+  } else {
+    const next = nextInRow(folded.folded, hits);
+    const runs = fullRuns(hits, next, words.length);
+    const marked: TextRange[] = runs.length > 0 ? runs : hits.map((hit, index) => {
+      const after = next[index];
+      const joined = after === null || after === undefined ? undefined : hits[after];
+      return joined ? { start: hit.start, end: joined.end } : { start: hit.start, end: hit.end };
+    });
+    const best = runs[0] ?? densest(hits);
+    result = !folded.from ? { marked, best } : { marked: marked.map((range) => inText(text, folded, range)), best: best && inText(text, folded, best) };
+  }
+  lastMatchesText = text;
+  lastMatchesWords = words;
+  lastMatchesResult = result;
+  return result;
 }
