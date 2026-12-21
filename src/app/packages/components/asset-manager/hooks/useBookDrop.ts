@@ -25,7 +25,7 @@ const carriesPdf = (transfer: DataTransfer): boolean =>
 
 /**
  * PDFs dropped on the asset manager while `active` (its Books tab shows): from the computer or the vault's file
- * explorer, each handed to the book provider for the selected collection. Other drops go where they went before.
+ * explorer, each handed to the book provider for the selected collection. The rest of a drop goes where it went before.
  */
 export function useBookDrop(app: App, active: boolean, collection: string, container: RefObject<HTMLElement | null>): void {
   const drop = useStableCallback((files: readonly (File | TFile)[]): void => {
@@ -34,8 +34,10 @@ export function useBookDrop(app: App, active: boolean, collection: string, conta
   });
 
   useEffect(() => {
-    const doc = container.current?.doc;
-    if (!active || !doc) return undefined;
+    // On the window, ahead of the document: the map import there opens its creator with the images of the same drop,
+    // which closes this tab's drop before a later listener would hear it.
+    const win = container.current?.win;
+    if (!active || !win) return undefined;
     const over = (event: DragEvent): boolean => container.current !== null && event.composedPath().includes(container.current);
     const onDragOver = (event: DragEvent): void => {
       const transfer = event.dataTransfer;
@@ -48,14 +50,13 @@ export function useBookDrop(app: App, active: boolean, collection: string, conta
       const files = [...Array.from(event.dataTransfer.files).filter(isPdfFile), ...draggedVaultPdfs(app)];
       if (files.length === 0) return;
       event.preventDefault();
-      event.stopPropagation();
       drop(files);
     };
-    doc.addEventListener('dragover', onDragOver, true);
-    doc.addEventListener('drop', onDrop, true);
+    win.addEventListener('dragover', onDragOver, true);
+    win.addEventListener('drop', onDrop, true);
     return () => {
-      doc.removeEventListener('dragover', onDragOver, true);
-      doc.removeEventListener('drop', onDrop, true);
+      win.removeEventListener('dragover', onDragOver, true);
+      win.removeEventListener('drop', onDrop, true);
     };
   }, [app, active, container, drop]);
 }

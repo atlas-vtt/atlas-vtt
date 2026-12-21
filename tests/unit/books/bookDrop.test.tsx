@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import React, { useRef } from 'react';
+import { flushSync } from 'react-dom';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TFile, type App } from 'obsidian';
@@ -50,6 +51,23 @@ describe('PDFs dropped on the Books tab', () => {
     const other = dragEvent('dragover', [png]);
     target.dispatchEvent(other);
     expect(other.defaultPrevented).toBe(false);
+  });
+
+  it('are taken though the images dropped with them open a dialog over the tab first', () => {
+    const drop = vi.fn();
+    bookProvider.set({ id: 'reader', drop } as unknown as BookProvider);
+    const app = { dragManager: { draggable: null } } as unknown as App;
+    let view: ReturnType<typeof render> | null = null;
+    // The map import listens on the document too and opens its creator with the images, which closes the tab's drop.
+    const openCreator = (): void => { flushSync(() => view?.rerender(<Manager app={app} active={false} />)); };
+    document.addEventListener('drop', openCreator, true);
+    try {
+      view = render(<Manager app={app} active />);
+      screen.getByText('Books').dispatchEvent(dragEvent('drop', [png, pdf]));
+    } finally {
+      document.removeEventListener('drop', openCreator, true);
+    }
+    expect(drop.mock.calls).toEqual([[pdf, 'Bestiary']]);
   });
 
   it('come from the vault\'s file explorer as its files', () => {
