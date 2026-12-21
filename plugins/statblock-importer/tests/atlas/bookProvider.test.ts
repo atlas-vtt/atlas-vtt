@@ -51,13 +51,13 @@ describe('a book as Atlas shows it', () => {
 });
 
 describe('the importer as Atlas\'s book provider', () => {
-  async function importer(): Promise<{ provider: ReturnType<typeof bookProvider>; parts: ProviderImporter & Record<'showBook' | 'openAt' | 'findPdf', ReturnType<typeof vi.fn>>; books: BookStore; adds: BookAdds; views: Record<'canOpenView' | 'openView', ReturnType<typeof vi.fn>> }> {
+  async function importer(): Promise<{ provider: ReturnType<typeof bookProvider>; parts: ProviderImporter & Record<'showBook' | 'openAt' | 'findPdf', ReturnType<typeof vi.fn>>; books: BookStore; adds: BookAdds; views: Record<'canOpenView' | 'openView' | 'stashPage', ReturnType<typeof vi.fn>> }> {
     const books = storeOn();
     await books.drafts.write({ ...book(), pdf: { ...book().pdf, sha256: SHA } });
     const library = new BookLibrary({ books, covers: new Covers(books.covers), sessions: noJobs(), vault: () => pdfVault({}), coverOf: async (_sha, data) => data });
     await library.load();
     const adds = new BookAdds();
-    const views = { canOpenView: vi.fn(() => false), openView: vi.fn(() => true) };
+    const views = { canOpenView: vi.fn(() => false), openView: vi.fn(() => true), stashPage: vi.fn(() => () => undefined) };
     const parts = {
       library, sessions: noJobs(), adds,
       showBook: vi.fn(async () => undefined), openAt: vi.fn(async () => undefined), addToAtlas: vi.fn(), addBook: vi.fn(async () => undefined), openBook: vi.fn(async () => null),
@@ -150,5 +150,15 @@ describe('the importer as Atlas\'s book provider', () => {
     await first;
     await vi.waitFor(() => expect(provider.pending()).toEqual([]));
     stop();
+  });
+
+  it('forwards stashPage to bookOverlay and returns its remover', async () => {
+    const { provider, views } = await importer();
+    const remove = vi.fn();
+    views.stashPage.mockReturnValue(remove);
+    const req = { bookId: SHA, label: 'Page 12', thumbnail: 'data:image/jpeg;base64,x', onShow: vi.fn(), onClose: vi.fn() };
+    const returned = provider.stashPage?.(req);
+    expect(views.stashPage).toHaveBeenCalledWith(req);
+    expect(returned).toBe(remove);
   });
 });

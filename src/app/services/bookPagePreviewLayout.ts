@@ -1,4 +1,7 @@
 import type { PreviewWindowLayout } from '../stores/pinnedNotePreviewSlice';
+import { viewFrame } from '../packages/components/primitives/useKeepInView';
+import { startPreviewWindowDrag, type PreviewWindowReach } from './previewWindowControls';
+import { previewReach } from './previewWindowLayout';
 import { clamp } from '../utils/math';
 
 export interface PreviewSize {
@@ -112,4 +115,36 @@ export function wheelZoomFactor(
       ? event.deltaY * pageHeight
       : event.deltaY;
   return Math.exp(-clamp(px, -WHEEL_MAX_STEP_PX, WHEEL_MAX_STEP_PX) * WHEEL_ZOOM_SENSITIVITY);
+}
+
+/** Reads a page preview window's current box from layout or inline styles. */
+export function readPagePreviewLayout(element: HTMLElement | null): PreviewWindowLayout {
+  if (!element) return { left: 0, top: 0, width: 0, height: 0 };
+  return {
+    left: element.offsetLeft || parseFloat(element.style.left) || 0,
+    top: element.offsetTop || parseFloat(element.style.top) || 0,
+    width: element.offsetWidth || parseFloat(element.style.width) || 320,
+    height: element.offsetHeight || parseFloat(element.style.height) || 420,
+  };
+}
+
+/** Writes `layout` onto a page preview window's inline styles. */
+export function writePagePreviewLayout(element: HTMLElement | null, layout: PreviewWindowLayout): void {
+  if (!element) return;
+  element.style.left = `${layout.left}px`;
+  element.style.top = `${layout.top}px`;
+  element.style.width = `${layout.width}px`;
+  element.style.height = `${layout.height}px`;
+}
+
+/** Starts dragging a pinned book page preview from anywhere on the page, keeping its controls within view. */
+export function startBookPageDrag(element: HTMLElement, event: PointerEvent, onEnd: () => void, threshold: number): () => void {
+  const reach: PreviewWindowReach = {
+    reach: () => {
+      const controls = element.querySelector<HTMLElement>('.atlas-page-preview__controls');
+      return previewReach(controls ? controls.getBoundingClientRect() : element.getBoundingClientRect(), element.getBoundingClientRect());
+    },
+    frame: () => viewFrame(element),
+  };
+  return startPreviewWindowDrag(element, event, reach, onEnd, threshold);
 }

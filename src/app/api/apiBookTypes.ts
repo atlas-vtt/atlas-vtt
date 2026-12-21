@@ -73,6 +73,16 @@ export interface PageShown {
   failed(): void;
 }
 
+/** A pinned book-page preview placed in the companion's book stash (`BookProvider.stashPage`). */
+export interface StashPageRequest {
+  readonly bookId: string;
+  readonly label: string;
+  /** Optional thumbnail data URL of the rendered page; provider falls back to the book's cover when omitted. */
+  readonly thumbnail?: string | null;
+  readonly onShow: () => void;
+  readonly onClose: () => void;
+}
+
 /**
  * The plugin that reads books: Atlas shows its books on the asset manager's Books tab and asks it to open, add and
  * delete them. Only one provider is registered at a time.
@@ -95,6 +105,8 @@ export interface BookProvider {
    * still. Returns what takes it away again; nothing is drawn after that.
    */
   showPage?(bookId: string, subpath: string, host: HTMLElement, shown: PageShown): Remove;
+  /** Places a pinned book-page preview in the provider's book stash beside stashed books; returns a remover that takes it out silently. */
+  stashPage?(request: StashPageRequest): Remove;
   /** Lets the user choose a PDF to add to the collection (the Books tab's Create and empty state). */
   add(collectionId: string): void;
   /** A PDF dropped on the Books tab, to add to the collection. */

@@ -8,7 +8,7 @@ import type { BookScreens } from '../plugin/BookScreens';
 import type { BookPages } from '../plugin/BookPages';
 import type { BookOverlay } from '../plugin/BookOverlay';
 import type { LibrarySearches } from '../plugin/LibrarySearches';
-import { screenBoxOf, type AtlasBookBookmark, type AtlasBookMenuItem, type AtlasBookProvider, type AtlasBookStatus, type AtlasPageShown, type AtlasPendingBook } from './atlasBooks';
+import { screenBoxOf, type AtlasBookBookmark, type AtlasBookMenuItem, type AtlasBookProvider, type AtlasBookStatus, type AtlasPageShown, type AtlasPendingBook, type AtlasStashPageRequest } from './atlasBooks';
 
 /** The importer's id, which Atlas records its books under. */
 export const PROVIDER_ID = 'atlas-statblock-importer';
@@ -16,7 +16,7 @@ export const PROVIDER_ID = 'atlas-statblock-importer';
 /** What the provider reaches of the importer. */
 export type ProviderImporter = Pick<Importer, 'library' | 'sessions' | 'showBook' | 'openAt' | 'addToAtlas' | 'addBook' | 'openBook' | 'revealPdf' | 'findPdf' | 'forgetBook'> & {
   readonly adds: Pick<BookAdds, 'getSnapshot' | 'subscribe'>;
-  readonly bookOverlay: Pick<BookOverlay, 'canOpenView' | 'openView'>;
+  readonly bookOverlay: Pick<BookOverlay, 'canOpenView' | 'openView'> & Partial<Pick<BookOverlay, 'stashPage'>>;
 };
 
 /** The importer as Atlas's book provider, but for where Atlas says a book went, which `BookSync` hears. */
@@ -78,6 +78,7 @@ export function bookProvider(
   bookmarks: (() => Promise<readonly AtlasBookBookmark[]>) | null = null,
 ): ImporterProvider {
   const extracts = extractsIn(importer.sessions);
+  const stashPage = importer.bookOverlay.stashPage;
   const bookOf = (sha256: string): LibraryBook | null => importer.library.getSnapshot().books.find((book) => book.sha256 === sha256) ?? null;
   const findPdf = (book: LibraryBook): void => importer.findPdf({ sha256: book.sha256, title: book.title });
   return {
@@ -113,5 +114,6 @@ export function bookProvider(
     ...(searches && { search: (query: string, collectionId: string, host: HTMLElement) => searches.search(query, collectionId, host) }),
     ...(pages && { showPage: (sha256: string, subpath: string, host: HTMLElement, shown: AtlasPageShown) => pages.show(sha256, subpath, host, shown) }),
     ...(bookmarks && { bookmarks }),
+    ...(stashPage && { stashPage: (request: AtlasStashPageRequest) => stashPage.call(importer.bookOverlay, request) }),
   };
 }

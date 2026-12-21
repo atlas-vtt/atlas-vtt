@@ -40,6 +40,8 @@ export interface PinnedNotePreview extends PreviewWindowLayout {
 export interface PinnedPagePreview extends PreviewWindowLayout {
   anchorId: string;
   kind: 'book-page';
+  /** True while the pinned preview is tucked into the companion's book stash. */
+  stashed?: boolean;
 }
 
 export interface PinnedNotePreviewSlice {
@@ -89,5 +91,12 @@ export function readPinnedNotePreviews(value: unknown): PinnedNotePreview[] {
 /** The valid pinned previews of book pages among a map's saved previews. */
 export function readPinnedPagePreviews(value: unknown): PinnedPagePreview[] {
   if (!isRecord(value)) return [];
-  return Object.values(value).filter((entry): entry is PinnedPagePreview => isRecord(entry) && entry.kind === 'book-page' && typeof entry.anchorId === 'string' && entry.notePath === undefined && isLayout(entry));
+  return Object.values(value).filter((entry): entry is PinnedPagePreview =>
+    isRecord(entry)
+    && entry.kind === 'book-page'
+    && typeof entry.anchorId === 'string'
+    && entry.notePath === undefined
+    && isLayout(entry)
+    && (entry.stashed === undefined || typeof entry.stashed === 'boolean'),
+  );
 }

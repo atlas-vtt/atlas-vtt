@@ -6,6 +6,7 @@ export const preview = {
   "preview.unpin": "Sblocca finestra",
   "preview.pinPage": "Fissa pagina",
   "preview.unpinPage": "Sblocca pagina",
+  "preview.stashKey": "Metti da parte ({key})",
   "preview.openFile": "Apri file",
   "preview.showWholeNote": "Mostra l'intera nota",
   "preview.showSection": "Mostra solo la sezione",

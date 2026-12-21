@@ -4,7 +4,7 @@ import { page } from 'vitest/browser';
 import { WorkspaceLeaf } from 'obsidian';
 import css from '../../styles/main.scss?inline';
 import { bookProvider } from '../../src/app/books/bookProvider';
-import type { BookProvider, PageShown } from '../../src/app/api/apiBookTypes';
+import type { BookProvider, PageShown, StashPageRequest } from '../../src/app/api/apiBookTypes';
 import { NotePreviewUIManager } from '../../src/app/services/NotePreviewUIManager';
 import { createUILayers } from '../../src/app/services/uiLayers';
 import { createViewAtlasStore } from '../../src/app/storeFactory';
@@ -192,5 +192,82 @@ describe('Book page preview window in a real browser', () => {
     expect(getComputedStyle(win.querySelector('.atlas-page-preview__unavailable')!).display).toBe('flex');
     await vi.waitFor(() => expect(win.querySelector('.atlas-page-preview__pin-btn')).not.toBeNull());
     expect(win.querySelector('.atlas-page-preview__open-btn')).toBeNull();
+    expect(win.querySelector('.atlas-page-preview__stash-btn')).toBeNull();
+  });
+
+  it('shows Stash only when pinned, stashes with M and captures canvas thumbnail, restores in place, and closes with W without firing map hotkeys', async () => {
+    let stashedReq: StashPageRequest | null = null;
+    const removeStash = vi.fn();
+    const stashPage = vi.fn((req: StashPageRequest) => {
+      stashedReq = req;
+      return removeStash;
+    });
+    bookProvider.set(makeProvider({ stashPage }));
+    const { eventBus, atlasLeaf, pin } = setup();
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Control', ctrlKey: true }));
+    eventBus.emit('pin-hover-preview', { pin, screenX: 160, screenY: 130, sourceLeaf: atlasLeaf });
+
+    const win = await vi.waitFor(() => {
+      const el = document.querySelector<HTMLElement>('.atlas-page-preview-window');
+      expect(el).not.toBeNull();
+      return el!;
+    });
+    const pinBtn = await vi.waitFor(() => {
+      const btn = win.querySelector<HTMLButtonElement>('.atlas-page-preview__pin-btn');
+      expect(btn).not.toBeNull();
+      return btn!;
+    });
+
+    // Unpinned: no Stash button.
+    expect(win.querySelector('.atlas-page-preview__stash-btn')).toBeNull();
+
+    // Pin: Stash button appears and preview takes focus cleanly with no focus outline.
+    pinBtn.click();
+    document.dispatchEvent(new KeyboardEvent('keyup', { key: 'Control', ctrlKey: false }));
+    const stashBtn = await vi.waitFor(() => {
+      const btn = win.querySelector<HTMLButtonElement>('.atlas-page-preview__stash-btn');
+      expect(btn).not.toBeNull();
+      return btn!;
+    });
+    expect(stashBtn.getAttribute('aria-label')).toBe('Stash (M)');
+    expect(document.activeElement).toBe(win);
+    expect(getComputedStyle(win).outlineStyle).toBe('none');
+
+    // Drag to a known position before stashing so restore-in-place is verified.
+    const dragFrom = centreOf(win);
+    const dragTo = { x: dragFrom.x + 90, y: dragFrom.y + 40 };
+    await pressAndMove(dragFrom, dragTo, 6);
+    await mouse.up(dragTo.x, dragTo.y);
+    const beforeStash = win.getBoundingClientRect();
+
+    // Press M on focused pinned preview: stashes, hides via display:none, captures real canvas thumbnail, blocks map hotkey.
+    const mapKeys = vi.fn();
+    window.addEventListener('keydown', mapKeys);
+    win.dispatchEvent(new KeyboardEvent('keydown', { key: 'm', bubbles: true, cancelable: true }));
+    window.removeEventListener('keydown', mapKeys);
+    expect(mapKeys).not.toHaveBeenCalled();
+    expect(stashPage).toHaveBeenCalledTimes(1);
+    expect(stashedReq?.thumbnail).toMatch(/^data:image\/jpeg;base64,/);
+    expect(getComputedStyle(win).display).toBe('none');
+
+    // Restoring from stash brings it right back at its exact saved position & size.
+    stashedReq!.onShow();
+    expect(getComputedStyle(win).display).not.toBe('none');
+    expect(document.activeElement).toBe(win);
+    await vi.waitFor(() => {
+      const afterRestore = win.getBoundingClientRect();
+      expect(afterRestore.left).toBeCloseTo(beforeStash.left, 0);
+      expect(afterRestore.top).toBeCloseTo(beforeStash.top, 0);
+      expect(afterRestore.width).toBeCloseTo(beforeStash.width, 0);
+      expect(afterRestore.height).toBeCloseTo(beforeStash.height, 0);
+    });
+
+    // Press W on focused pinned preview: closes & unpins without firing map hotkey.
+    window.addEventListener('keydown', mapKeys);
+    win.dispatchEvent(new KeyboardEvent('keydown', { key: 'w', bubbles: true, cancelable: true }));
+    window.removeEventListener('keydown', mapKeys);
+    expect(mapKeys).not.toHaveBeenCalled();
+    expect(document.querySelector('.atlas-page-preview-window')).toBeNull();
   });
 });

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createAtlasApi } from '../../../src/app/api/atlasApi';
-import type { BookProvider, PageShown } from '../../../src/app/api/apiTypes';
+import type { BookProvider, PageShown, StashPageRequest } from '../../../src/app/api/apiTypes';
 import { bookProvider } from '../../../src/app/books/bookProvider';
 import { createInMemoryApp } from '../../mocks/inMemoryVault';
 
@@ -83,5 +83,51 @@ describe('a book page shown by the provider', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const throwingOpen = register({ openAt: () => { throw new Error('provider bug'); } });
     expect(() => throwingOpen.openAt?.('a1', 'page=2')).not.toThrow();
+  });
+
+  it('forwards stashPage with one-shot removal, guards throws, and omits it when absent', () => {
+    const plain = register();
+    expect(plain.stashPage).toBeUndefined();
+
+    const removed = vi.fn();
+    let captured: StashPageRequest | null = null;
+    const stashPage = vi.fn((req: StashPageRequest) => {
+      captured = req;
+      return removed;
+    });
+    const able = register({ stashPage });
+    const onShow = vi.fn();
+    const onClose = vi.fn();
+    const remove = able.stashPage?.({ bookId: 'a1', label: 'Page 4', thumbnail: 'data:image/jpeg;base64,abc', onShow, onClose });
+    expect(stashPage).toHaveBeenCalledWith(expect.objectContaining({ bookId: 'a1', label: 'Page 4', thumbnail: 'data:image/jpeg;base64,abc' }));
+
+    // Callbacks fire at most once across onShow / onClose.
+    captured!.onShow();
+    captured!.onShow();
+    captured!.onClose();
+    expect(onShow).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
+
+    // Remover is one-shot.
+    remove?.();
+    remove?.();
+    expect(removed).toHaveBeenCalledTimes(1);
+
+    // Calling remove prevents any subsequent late callback from firing.
+    const lateShow = vi.fn();
+    const lateClose = vi.fn();
+    const remove2 = able.stashPage?.({ bookId: 'a1', label: 'Page 5', onShow: lateShow, onClose: lateClose });
+    remove2?.();
+    captured!.onShow();
+    captured!.onClose();
+    expect(lateShow).not.toHaveBeenCalled();
+    expect(lateClose).not.toHaveBeenCalled();
+
+    // Provider throws or bad remover stay isolated.
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const throwing = register({ stashPage: () => { throw new Error('provider bug'); } });
+    expect(() => throwing.stashPage?.({ bookId: 'a1', label: 'P', onShow: vi.fn(), onClose: vi.fn() })()).not.toThrow();
+    const badRemover = register({ stashPage: () => () => { throw new Error('provider bug'); } });
+    expect(() => badRemover.stashPage?.({ bookId: 'a1', label: 'P', onShow: vi.fn(), onClose: vi.fn() })()).not.toThrow();
   });
 });

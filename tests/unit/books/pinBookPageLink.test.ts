@@ -114,4 +114,9 @@ describe('a pinned preview of a book page saved with the map', () => {
   it('is passed over where a preview names a note, as an older Atlas reads it, and what is no layout is none', () => {
     expect(readPinnedPagePreviews({ x: { ...saved.p1, notePath: '' }, y: { ...saved.p1, width: 'wide' } })).toEqual([]);
   });
+
+  it('keeps an optional boolean stashed flag and rejects non-boolean stashed values', () => {
+    const stashed = { ...saved.p1, stashed: true };
+    expect(readPinnedPagePreviews({ p1: stashed, bad: { ...saved.p1, anchorId: 'bad', stashed: 'yes' } })).toEqual([stashed]);
+  });
 });

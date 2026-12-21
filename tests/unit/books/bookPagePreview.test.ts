@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, waitFor } from '@testing-library/react';
 import { WorkspaceLeaf } from 'obsidian';
 import { bookProvider } from '../../../src/app/books/bookProvider';
-import type { BookProvider, PageShown } from '../../../src/app/api/apiBookTypes';
+import type { BookProvider, PageShown, StashPageRequest } from '../../../src/app/api/apiBookTypes';
 import {
   DEFAULT_PAGE_ASPECT,
   fitPageSizeToAspect,
@@ -64,6 +64,7 @@ describe('book page preview sizing and zoom clamping', () => {
 });
 
 interface PreviewHarness {
+  app: ReturnType<typeof createInMemoryApp>['app'];
   store: ViewAtlasStore;
   eventBus: EventEmitter;
   manager: NotePreviewUIManager;
@@ -111,7 +112,7 @@ function createHarness(): PreviewHarness {
   const eventBus = new EventEmitter();
   const manager = new NotePreviewUIManager(app, eventBus, store, VIEW_ID);
   manager.setViewElement(viewContainer);
-  return { store, eventBus, manager, atlasLeaf, leafRoot, pin };
+  return { app, store, eventBus, manager, atlasLeaf, leafRoot, pin };
 }
 
 function makeProvider(overrides: Partial<BookProvider> = {}): BookProvider {
@@ -294,7 +295,177 @@ describe('BookPagePreviewWindow lifecycle in NotePreviewUIManager', () => {
     expect(win.querySelector('.atlas-page-preview__unavailable')?.textContent).toBe('This page can’t be shown');
     await waitFor(() => expect(win.querySelector('.atlas-page-preview__pin-btn')).not.toBeNull());
     expect(win.querySelector('.atlas-page-preview__open-btn')).toBeNull();
+    expect(win.querySelector('.atlas-page-preview__stash-btn')).toBeNull();
 
     harness.manager.destroy();
+  });
+
+  it('shows Stash only when pinned and provider supports stashPage, stashes/restores/closes cleanly, and handles M/W hotkeys', async () => {
+    const harness = createHarness();
+    const removeStash = vi.fn();
+    let lastRequest: StashPageRequest | null = null;
+    const stashPage = vi.fn((req: StashPageRequest) => {
+      lastRequest = req;
+      return removeStash;
+    });
+    const removePage = vi.fn();
+    bookProvider.set(makeProvider({ showPage: vi.fn(() => removePage), stashPage }));
+    harness.store.getState().patchObject('pins', harness.pin.id, { name: 'Goblin Ambush' });
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Control', ctrlKey: true }));
+    await act(async () => {
+      harness.eventBus.emit('pin-hover-preview', { pin: harness.pin, screenX: 200, screenY: 200, sourceLeaf: harness.atlasLeaf });
+    });
+    const win = await waitFor(() => {
+      const found = document.querySelector<HTMLElement>('.atlas-page-preview-window');
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    setBox(win, { left: 212, top: 212, width: 310, height: 400 });
+
+    const pinBtn = await waitFor(() => {
+      const btn = win.querySelector<HTMLButtonElement>('.atlas-page-preview__pin-btn');
+      expect(btn).not.toBeNull();
+      return btn!;
+    });
+    // Unpinned: no Stash button; M and W do nothing.
+    expect(win.querySelector('.atlas-page-preview__stash-btn')).toBeNull();
+    win.dispatchEvent(new KeyboardEvent('keydown', { key: 'm', bubbles: true, cancelable: true }));
+    expect(stashPage).not.toHaveBeenCalled();
+
+    // Pin: Stash button appears beside Open in book and Unpin page, window receives focus.
+    await act(async () => { pinBtn.click(); });
+    document.dispatchEvent(new KeyboardEvent('keyup', { key: 'Control', ctrlKey: false }));
+    const stashBtn = await waitFor(() => {
+      const btn = win.querySelector<HTMLButtonElement>('.atlas-page-preview__stash-btn');
+      expect(btn).not.toBeNull();
+      return btn!;
+    });
+    expect(stashBtn.getAttribute('aria-label')).toBe('Stash (M)');
+    expect(document.activeElement).toBe(win);
+
+    // Modifier + M and text-input M/W are ignored.
+    win.dispatchEvent(new KeyboardEvent('keydown', { key: 'm', ctrlKey: true, bubbles: true, cancelable: true }));
+    const input = win.createEl('input');
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'm', bubbles: true, cancelable: true }));
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'w', bubbles: true, cancelable: true }));
+    input.remove();
+    expect(stashPage).not.toHaveBeenCalled();
+    expect(document.querySelector('.atlas-page-preview-window')).toBe(win);
+
+    // Bare M stashes, stops propagation & prevents default so map hotkeys never run.
+    const mapHeard = vi.fn();
+    window.addEventListener('keydown', mapHeard);
+    const mEvent = new KeyboardEvent('keydown', { key: 'm', bubbles: true, cancelable: true });
+    await act(async () => { win.dispatchEvent(mEvent); });
+    window.removeEventListener('keydown', mapHeard);
+    expect(mEvent.defaultPrevented).toBe(true);
+    expect(mapHeard).not.toHaveBeenCalled();
+    expect(stashPage).toHaveBeenCalledTimes(1);
+    expect(lastRequest?.bookId).toBe('sha-guide');
+    expect(lastRequest?.label).toBe('Goblin Ambush');
+    expect(win.classList.contains('is-stashed')).toBe(true);
+    expect(harness.store.getState().pinnedNotePreviews[harness.pin.id]).toMatchObject({ anchorId: harness.pin.id, kind: 'book-page', stashed: true });
+
+    // Clicking the stash card (onShow) restores the preview in place and focuses it.
+    await act(async () => { lastRequest!.onShow(); });
+    expect(win.classList.contains('is-stashed')).toBe(false);
+    expect(document.activeElement).toBe(win);
+    expect(harness.store.getState().pinnedNotePreviews[harness.pin.id]).not.toHaveProperty('stashed');
+
+    // Stash button also stashes, and Mod-hovering the pin unstashes it cleanly.
+    await act(async () => { stashBtn.click(); });
+    expect(win.classList.contains('is-stashed')).toBe(true);
+    expect(stashPage).toHaveBeenCalledTimes(2);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Control', ctrlKey: true }));
+    await act(async () => {
+      harness.eventBus.emit('pin-hover-preview', { pin: harness.pin, screenX: 200, screenY: 200, sourceLeaf: harness.atlasLeaf });
+    });
+    document.dispatchEvent(new KeyboardEvent('keyup', { key: 'Control', ctrlKey: false }));
+    expect(win.classList.contains('is-stashed')).toBe(false);
+    expect(removeStash).toHaveBeenCalledTimes(1);
+
+    // Pressing W closes & unpins without propagating to map hotkeys.
+    const mapHeardW = vi.fn();
+    window.addEventListener('keydown', mapHeardW);
+    const wEvent = new KeyboardEvent('keydown', { key: 'w', bubbles: true, cancelable: true });
+    await act(async () => { win.dispatchEvent(wEvent); });
+    window.removeEventListener('keydown', mapHeardW);
+    expect(wEvent.defaultPrevented).toBe(true);
+    expect(mapHeardW).not.toHaveBeenCalled();
+    expect(document.querySelector('.atlas-page-preview-window')).toBeNull();
+    expect(harness.store.getState().pinnedNotePreviews[harness.pin.id]).toBeUndefined();
+    expect(removePage).toHaveBeenCalledTimes(1);
+
+    harness.manager.destroy();
+  });
+
+  it('restores a stashed pinned preview into the stash on map-loaded, closes via stash onClose, and cleans up on destroy', async () => {
+    const harness = createHarness();
+    const removers: ReturnType<typeof vi.fn>[] = [];
+    let lastRequest: StashPageRequest | null = null;
+    const stashPage = vi.fn((req: StashPageRequest) => {
+      lastRequest = req;
+      const remove = vi.fn();
+      removers.push(remove);
+      return remove;
+    });
+    bookProvider.set(makeProvider({ stashPage }));
+    harness.store.getState().savePinnedNotePreview({
+      anchorId: harness.pin.id,
+      kind: 'book-page',
+      left: 120,
+      top: 140,
+      width: 300,
+      height: 400,
+      stashed: true,
+    });
+
+    await act(async () => {
+      harness.eventBus.emit('map-loaded');
+    });
+    const win = await waitFor(() => {
+      const found = document.querySelector<HTMLElement>('.atlas-page-preview-window');
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    expect(win.classList.contains('is-stashed')).toBe(true);
+    expect(stashPage).toHaveBeenCalledTimes(1);
+
+    // Destroying manager cleans up the active stash card without dropping saved state.
+    harness.manager.destroy();
+    expect(removers[0]).toHaveBeenCalledTimes(1);
+    expect(harness.store.getState().pinnedNotePreviews[harness.pin.id]).toMatchObject({ stashed: true });
+
+    // Re-loading on a new manager and firing stash onClose closes & unpins it.
+    const eventBus2 = new EventEmitter();
+    const manager2 = new NotePreviewUIManager(harness.app, eventBus2, harness.store, VIEW_ID);
+    manager2.setViewElement(harness.leafRoot.firstElementChild as HTMLElement);
+    await act(async () => { eventBus2.emit('map-loaded'); });
+    expect(stashPage).toHaveBeenCalledTimes(2);
+    await act(async () => { lastRequest!.onClose(); });
+    expect(document.querySelector('.atlas-page-preview-window')).toBeNull();
+    expect(harness.store.getState().pinnedNotePreviews[harness.pin.id]).toBeUndefined();
+
+    // Restoring a stashed pinned preview when provider lacks stashPage keeps it visible.
+    harness.store.getState().savePinnedNotePreview({
+      anchorId: harness.pin.id,
+      kind: 'book-page',
+      left: 120,
+      top: 140,
+      width: 300,
+      height: 400,
+      stashed: true,
+    });
+    bookProvider.set(makeProvider());
+    await act(async () => { eventBus2.emit('map-loaded'); });
+    const visible = await waitFor(() => {
+      const found = document.querySelector<HTMLElement>('.atlas-page-preview-window');
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    expect(visible.classList.contains('is-stashed')).toBe(false);
+    expect(visible.querySelector('.atlas-page-preview__stash-btn')).toBeNull();
+    manager2.destroy();
   });
 });

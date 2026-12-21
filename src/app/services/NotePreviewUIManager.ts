@@ -5,6 +5,7 @@ import type { NotePin } from '../types';
 import { toTokenVitals, type TokenVitals } from './statblockVitalsSync';
 import { NotePreviewWindow } from './NotePreviewWindow';
 import { BookPagePreviewWindow, followPinLink } from './BookPagePreviewWindow';
+import { stashPageLabel } from './bookPagePreviewStash';
 import { StatblockPreviewWindow } from './StatblockPreviewWindow';
 import { isStatblockNote, statblockNoteKnown } from '../statblocks/resolve/statblockNote';
 import { MapLinkPreview } from './MapLinkPreview';
@@ -265,7 +266,7 @@ export class NotePreviewUIManager {
       const pin = pins[saved.anchorId];
       const page = pin ? pinBookPage(pin) : null;
       if (!pin || !page) continue;
-      const preview = new BookPagePreviewWindow(page, pin, this, { sourceLeaf, pinned: saved, followPin: followPinLink(this.store, pin.id) });
+      const preview = new BookPagePreviewWindow(page, pin, this, { sourceLeaf, pinned: saved, followPin: followPinLink(this.store, pin.id), stashLabel: () => stashPageLabel(this.app, this.store, pin.id, page) });
       this.trackPreview(preview);
       if (this.suspended) preview.element?.hide();
     }
@@ -378,7 +379,8 @@ export class NotePreviewUIManager {
         existingPreviewForPin.setPosition(screenX, screenY);
         this.raiseZIndex(existingPreviewForPin);
       } else {
-        // If it's pinned, just bring it to front without moving
+        // If it's pinned, restore from stash when tucked away and bring to front without moving
+        if (existingPreviewForPin instanceof BookPagePreviewWindow && existingPreviewForPin.getIsStashed()) existingPreviewForPin.unstash();
         this.raiseZIndex(existingPreviewForPin);
       }
       return;
@@ -389,7 +391,7 @@ export class NotePreviewUIManager {
 
     const bookPage = 'link' in pin ? pinBookPage(pin) : null;
     if (bookPage) {
-      this.trackPreview(new BookPagePreviewWindow(bookPage, pin, this, { initialPos: { x: screenX, y: screenY }, sourceLeaf: sourceLeaf ?? null, followPin: followPinLink(this.store, pin.id) }));
+      this.trackPreview(new BookPagePreviewWindow(bookPage, pin, this, { initialPos: { x: screenX, y: screenY }, sourceLeaf: sourceLeaf ?? null, followPin: followPinLink(this.store, pin.id), stashLabel: () => stashPageLabel(this.app, this.store, pin.id, bookPage) }));
       return;
     }
     
@@ -490,7 +492,7 @@ export class NotePreviewUIManager {
   /**
    * Incremental z-index raise so the focused preview stays on top
    */
-  private raiseZIndex(preview: IPreviewWindow): void {
+  public raiseZIndex(preview: IPreviewWindow): void {
     this.zIndexCounter = (this.zIndexCounter + 1) % MAX_PREVIEW_Z_INDEX;
     if (this.zIndexCounter < 5) this.zIndexCounter = 5; // maintain minimum
 

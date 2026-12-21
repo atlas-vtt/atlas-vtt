@@ -7,6 +7,7 @@ export const preview: Translation = {
   'preview.unpin': 'Désépingler la fenêtre',
   'preview.pinPage': 'Épingler la page',
   'preview.unpinPage': 'Désépingler la page',
+  'preview.stashKey': 'Ranger ({key})',
   'preview.openFile': 'Ouvrir le fichier',
   'preview.showWholeNote': 'Afficher toute la note',
   'preview.showSection': 'Afficher la section uniquement',
