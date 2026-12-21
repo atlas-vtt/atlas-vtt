@@ -120,9 +120,9 @@ const STAMP_SYMBOLS = '.atlas-stamp-symbols .pin-place-flyout.is-open';
 export function canRunMapHotkeys(event: KeyboardEvent, viewId?: string): boolean {
   if (handledByAnotherControl(event) || event.isComposing || !isActiveAtlasLeaf(viewId)) return false;
   if (isTextEntryTarget(event.target)) return false;
-  // A key pressed in what a plugin laid over the view is the plugin's
+  // A key pressed in a plugin overlay or a focused pinned PDF page preview belongs to that surface, not the map behind it
   const target = event.targetNode;
-  if (target?.instanceOf(Element) && target.closest(`.${OVERLAY_HOST_CLASS}`)) return false;
+  if (target?.instanceOf(Element) && target.closest(`.${OVERLAY_HOST_CLASS}, .atlas-page-preview-window`)) return false;
   // Nor while what a plugin laid over the view holds it inert (`ViewOverlayHost.setModal`), wherever the key was pressed
   if (activeDocument.querySelector('.workspace-leaf.mod-active > [inert]')) return false;
   // Modals and overlays open in the focused window
