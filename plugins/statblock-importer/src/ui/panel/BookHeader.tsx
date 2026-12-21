@@ -9,6 +9,7 @@ import { ToolButtons } from '../tools/ToolButtons';
 import { RecognitionStatus } from './RecognitionStatus';
 import { useBookName } from './PanelContext';
 import { useExtractionStateOr } from '../scan/useExtraction';
+import { barMark } from '../../panels/zenBars';
 
 const NOT_READ: ScanPhase = { kind: 'idle' };
 
@@ -31,7 +32,7 @@ export function BookHeader({ whole = false, extracts = true, inert = false, show
   const reading = phase.kind === 'reading' || phase.kind === 'stopped';
   const progress = reading ? t('scan.page', { page: phase.page, total: phase.total }) : null;
   return (
-    <header className="asi-header asi-book-header" data-atlas-panel-drag="" data-atlas-panel-bar="top" inert={inert}>
+    <header className="asi-header asi-book-header" data-atlas-panel-drag="" {...barMark('header')} inert={inert}>
       <div className="asi-book-header__start">
         {whole && step !== 'book' && <LibraryButton />}
         <ToolButtons />

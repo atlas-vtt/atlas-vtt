@@ -165,7 +165,7 @@ $edge-hit: 6px;
     .asi-panel[data-flying] .asi-reader-bar__tools,
     .asi-panel[data-flying] .asi-book-header__end,
     .asi-panel[data-idle] > .asi-panel__buttons,
-    .asi-panel[data-shows]:not([data-shows~='top']) > .asi-panel__buttons {
+    .asi-panel[data-shows]:not([data-shows~='header']) > .asi-panel__buttons {
       opacity: 0;
       pointer-events: none;
       transition: opacity $panel-chrome-out;

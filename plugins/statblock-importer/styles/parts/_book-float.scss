@@ -2,7 +2,8 @@
 // the reader's bar, so no part of a page lies under a bar. In book only (Zen mode) the pages fill the frame under the
 // bars, and each bar shows only while the pointer is over it or it is in use (`useZenBars`: the host names the bars
 // shown in `data-atlas-panel-shows`, and is `data-atlas-panel-idle` when it names none), so at rest only the pages are
-// left. Over the whole view, and under a tool's own view of the book, the bars keep their rows.
+// left. The top row and the reader's bar are one header, shown and hidden as one with the panel's buttons, on their
+// timing (`_panels.scss`). Over the whole view, and under a tool's own view of the book, the bars keep their rows.
 @use '../kit/tokens' as *;
 @use '../kit/mixins' as *;
 
@@ -12,7 +13,7 @@ $hide: $transition-normal;
 /// How far the bars of a book in its pages' shape reach past the box's edges, where the box cuts them: more than a device pixel.
 $bleed: 3px;
 /// Each bar Zen mode shows on its own, by the name its page gives it (`data-atlas-panel-bar`).
-$zen-bars: (top: '> .asi-book-header', bar: '.asi-reader-bar', side: ('.asi-reader-side', '.asi-reader__scrim'));
+$zen-bars: (header: ('> .asi-book-header', '.asi-reader-bar'), side: ('.asi-reader-side', '.asi-reader__scrim'));
 /// A book in its pages' shape whose bars show, as long as no leaf turns.
 $zen-book: ".asi-book-shell[data-panel='floating'][data-reading][data-book-only]";
 $turning: '.asi-page-turn[data-turning]';
@@ -309,6 +310,7 @@ $zen-bars-shown: '#{$zen-book}:not(:has(#{$turning}))';
             opacity: 0;
             pointer-events: none;
             transition-duration: $hide;
+            transition-timing-function: $transition-ease;
           }
         }
       }

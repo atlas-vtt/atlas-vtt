@@ -16,8 +16,11 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** A panel 600 by 800 at (100, 100): its top row 48 high, its side panel 280 wide under it, the page the rest. */
-const BOXES: Record<string, [number, number, number, number]> = { frame: [100, 100, 700, 900], top: [100, 100, 700, 148], side: [100, 148, 380, 900] };
+/**
+ * A panel 600 by 800 at (100, 100): its header a top row 48 high and the reader's bar 42 high under it, its side panel
+ * 280 wide under them, the page the rest.
+ */
+const BOXES: Record<string, [number, number, number, number]> = { frame: [100, 100, 700, 900], top: [100, 100, 700, 148], bar: [100, 148, 700, 190], side: [100, 190, 380, 900] };
 
 function boxed(element: HTMLElement, name: string): void {
   const [left, top, right, bottom] = BOXES[name] ?? [0, 0, 0, 0];
@@ -28,8 +31,10 @@ function Panel({ zen }: { zen: boolean }): React.JSX.Element {
   const frame = useRef<HTMLDivElement>(null);
   const bars = useZenBars(frame, zen);
   return React.createElement('div', { ref: (element: HTMLDivElement | null) => { frame.current = element; if (element) boxed(element, 'frame'); }, 'data-shows': bars ?? 'not zen' },
-    React.createElement('header', { 'data-atlas-panel-bar': 'top', ref: (element: HTMLElement | null) => element && boxed(element, 'top') },
+    React.createElement('header', { 'data-atlas-panel-bar': 'header', ref: (element: HTMLElement | null) => element && boxed(element, 'top') },
       React.createElement('button', { type: 'button', 'aria-haspopup': 'dialog', 'aria-expanded': false }, 'Look')),
+    React.createElement('div', { className: 'bar', 'data-atlas-panel-bar': 'header', ref: (element: HTMLElement | null) => element && boxed(element, 'bar') },
+      React.createElement('button', { type: 'button', className: 'bar-menu', 'aria-haspopup': 'menu', 'aria-expanded': false }, 'View')),
     React.createElement('aside', { 'data-atlas-panel-bar': 'side', ref: (element: HTMLElement | null) => element && boxed(element, 'side') },
       React.createElement('input', { 'aria-label': 'Search' })),
     React.createElement('div', { className: 'page' }, React.createElement('a', { href: '#' }, 'Link')));
@@ -48,23 +53,25 @@ const move = (x: number, y: number, pointerType = 'mouse'): void => {
   frames();
 };
 
-it('shows no bar over the page, and each bar alone while the pointer is over it', () => {
+it('shows no bar over the page, and each bar alone while the pointer is over it, the header over either of its rows', () => {
   const { shows } = panel();
   expect(shows()).toBe('');
   move(500, 500);
   expect(shows()).toBe('');
   move(400, 120);
-  expect(shows()).toBe('top');
+  expect(shows()).toBe('header');
+  move(400, 170);
+  expect(shows()).toBe('header');
   move(200, 500);
   expect(shows()).toBe('side');
   move(500, 500);
   expect(shows()).toBe('');
 });
 
-it('finds the top row from just above the panel while the pointer moves, and lets it go once the pointer rests there', () => {
+it('finds the header from just above the panel while the pointer moves, and lets it go once the pointer rests there', () => {
   const { shows } = panel();
   move(400, 92);
-  expect(shows()).toBe('top');
+  expect(shows()).toBe('header');
   frames(REST_MS);
   expect(shows()).toBe('');
 });
@@ -73,7 +80,7 @@ it('keeps the bar the pointer rests on', () => {
   const { shows } = panel();
   move(400, 120);
   frames(REST_MS * 2);
-  expect(shows()).toBe('top');
+  expect(shows()).toBe('header');
 });
 
 it('keeps a bar while a field in it has the focus or something of it is open', () => {
@@ -86,7 +93,11 @@ it('keeps a bar while a field in it has the focus or something of it is open', (
   expect(shows()).toBe('');
   act(() => frame.querySelector('button')!.setAttribute('aria-expanded', 'true'));
   move(500, 500);
-  expect(shows()).toBe('top');
+  expect(shows()).toBe('header');
+  act(() => frame.querySelector('button')!.setAttribute('aria-expanded', 'false'));
+  act(() => frame.querySelector('.bar-menu')!.setAttribute('aria-expanded', 'true'));
+  move(500, 500);
+  expect(shows()).toBe('header');
 });
 
 it('keeps what showed as a press began until it is let go, as when moving the panel by its top row', () => {
@@ -94,8 +105,20 @@ it('keeps what showed as a press began until it is let go, as when moving the pa
   move(400, 120);
   pointer(frame.querySelector('header')!, 'pointerdown', { clientX: 400, clientY: 120 });
   move(900, 950);
-  expect(shows()).toBe('top');
+  expect(shows()).toBe('header');
   pointer(window, 'pointerup', { clientX: 900, clientY: 950 });
+  frames();
+  expect(shows()).toBe('');
+});
+
+it('keeps the whole header through a press on the reader\'s bar', () => {
+  const { frame, shows } = panel();
+  move(400, 170);
+  pointer(frame.querySelector('.bar')!, 'pointerdown', { clientX: 400, clientY: 170 });
+  move(400, 120);
+  move(500, 500);
+  expect(shows()).toBe('header');
+  pointer(window, 'pointerup', { clientX: 500, clientY: 500 });
   frames();
   expect(shows()).toBe('');
 });
@@ -109,9 +132,9 @@ it('shows every bar on a tap on the page and hides them on the next, while a tap
     frames();
   };
   tap(page);
-  expect(shows()).toBe('side top');
+  expect(shows()).toBe('header side');
   tap(page.querySelector('a')!);
-  expect(shows()).toBe('side top');
+  expect(shows()).toBe('header side');
   tap(page);
   expect(shows()).toBe('');
 });

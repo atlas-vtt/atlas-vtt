@@ -15,6 +15,7 @@ import { copyLink, dragLink } from './bookLinks';
 import { useReader } from './ReaderContext';
 import { useBarHost } from '../tools/toolHosts';
 import { WayBackButton } from './WayBackButton';
+import { barMark } from '../../panels/zenBars';
 
 /** Copies a link to the page in view, as L does, or drags it out: into a note, or onto Atlas's map as a pin. */
 function PageLinkButton(): React.JSX.Element {
@@ -46,7 +47,7 @@ export function ReaderBar({ statblocks, floating, toolOn = false, side, onSide, 
   const label = t(side ? 'reader.side.hide' : 'reader.side.show');
   const work = useBarHost();
   return (
-    <div className="asi-book-bar asi-reader-bar" data-atlas-panel-bar="bar">
+    <div className="asi-book-bar asi-reader-bar" {...barMark('header')}>
       <LabelTooltip label={label}>
         <Button type="button" variant="ghost" size="icon" aria-label={label} aria-expanded={side} onClick={onSide}><PanelLeft aria-hidden /></Button>
       </LabelTooltip>
