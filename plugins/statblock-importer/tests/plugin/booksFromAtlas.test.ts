@@ -151,7 +151,7 @@ describe('the importer\'s books on Atlas\'s Books tab', () => {
     await shownAfter(rig, () => stand.books.provider()?.open(A));
     await shownAfter(rig, () => stand.books.provider()?.open(B));
     expect(panelNames(stand)[0]).toBe('Deep Dwellers');
-    for (const stash of layer().querySelectorAll<HTMLButtonElement>('.asi-panel__buttons button[aria-label="Stash"]')) act(() => stash.click());
+    for (const stash of layer().querySelectorAll<HTMLButtonElement>('.asi-panel__buttons button[aria-label="Stash (M)"]')) act(() => stash.click());
     // Atlas tells the importer nothing of a rename.
     await stand.books.rename(A, 'My bestiary');
     await rig.sync.idle();

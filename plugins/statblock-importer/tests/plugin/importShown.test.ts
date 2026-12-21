@@ -41,7 +41,7 @@ describe('an import\'s card', () => {
   it('stays while a page shows the book, and is put away once the book\'s panel closes, the import kept to take back', async () => {
     const book = await bookShown();
     book.imported();
-    act(() => button(panels()[0]!.frame, 'Stash').click());
+    act(() => button(panels()[0]!.frame, 'Stash (M)').click());
     await book.show();
     expect(book.step()).toBe('saved');
     await book.close();

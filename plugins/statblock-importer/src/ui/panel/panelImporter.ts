@@ -25,6 +25,8 @@ export interface PanelImporter {
   readonly showLibrary: () => void;
   /** Closes this view of the book, as its panel's close button does. */
   readonly close: () => void;
+  /** Stashes this view of the book, as its panel's stash button does; a window of its own has no stash and stays. */
+  readonly stash: () => void;
   /** Shows the panel over the whole view. */
   readonly showFull: () => void;
   /** Keeps the panel's floating box in `shape`, or in none. */
@@ -42,7 +44,7 @@ export interface PanelImporter {
 export type PanelParts = Pick<Importer, 'app' | 'settings' | 'library' | 'sessions' | 'openBook' | 'pickPdf' | 'findPdf' | 'openBooks'>;
 
 /** A panel's view of the importer over the Atlas view: the books are on the Books tab of Atlas's asset manager, and a PDF found again opens the book. */
-export function panelImporter(importer: PanelParts, overlay: Pick<PanelHandle, 'close' | 'setMode' | 'setShape' | 'onClosing' | 'hold' | 'widen' | 'canWiden'>): PanelImporter {
+export function panelImporter(importer: PanelParts, overlay: Pick<PanelHandle, 'close' | 'stash' | 'setMode' | 'setShape' | 'onClosing' | 'hold' | 'widen' | 'canWiden'>): PanelImporter {
   return {
     app: importer.app,
     settings: importer.settings,
@@ -56,6 +58,7 @@ export function panelImporter(importer: PanelParts, overlay: Pick<PanelHandle, '
       importer.openBooks();
     },
     close: () => overlay.close(),
+    stash: () => overlay.stash(),
     showFull: () => overlay.setMode('full'),
     setShape: (shape) => overlay.setShape(shape),
     onClosing: (listener) => overlay.onClosing(listener),

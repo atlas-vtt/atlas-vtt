@@ -119,23 +119,30 @@ describe('the single source of truth table of book keys', () => {
     expect(t('reader.show.takeBack')).toBe(`Dismiss handout (${cap})`);
   });
 
-  it('lists W, D, L, B and plain F in the cheat sheet, each in its group, F apart from Ctrl+F', () => {
+  it('names M in the stash button\'s tooltip', () => {
+    const cap = keyCapOf('stash');
+    expect(cap).toBe('M');
+    expect(t('panel.stashKey', { key: cap })).toBe(`Stash (${cap})`);
+  });
+
+  it('lists W, M, D, L, B and plain F in the cheat sheet, each in its group, F apart from Ctrl+F', () => {
     const rows = bookCheatSheetSections(false).flatMap((section) => section.rows.map((row) => [section.id, row.id, row.combos] as const));
     const of = (id: string): readonly unknown[] | undefined => rows.find((row) => row[1] === id);
-    expect([of('close'), of('duplicate'), of('copyLink'), of('bookmark'), of('findPage'), of('find')]).toEqual([
+    expect([of('close'), of('stash'), of('duplicate'), of('copyLink'), of('bookmark'), of('findPage'), of('find')]).toEqual([
       ['window', 'close', [['W']]],
+      ['window', 'stash', [['M']]],
       ['window', 'duplicate', [['D']]],
       ['marks', 'copyLink', [['L']]],
       ['marks', 'bookmark', [['B']]],
       ['search', 'findPage', [['F']]],
       ['search', 'find', [['Ctrl', 'F']]],
     ]);
-    expect([keyCapOf('close'), keyCapOf('duplicate'), keyCapOf('copyLink'), keyCapOf('bookmark'), keyCapOf('findPage')]).toEqual(['W', 'D', 'L', 'B', 'F']);
+    expect([keyCapOf('close'), keyCapOf('stash'), keyCapOf('duplicate'), keyCapOf('copyLink'), keyCapOf('bookmark'), keyCapOf('findPage')]).toEqual(['W', 'M', 'D', 'L', 'B', 'F']);
   });
 });
 
-const ACTIONS: readonly BookAction[] = ['close', 'duplicate', 'copyLink', 'bookmark', 'findPage'];
-const LETTERS: Readonly<Record<BookAction, string>> = { close: 'w', duplicate: 'd', copyLink: 'l', bookmark: 'b', findPage: 'f' };
+const ACTIONS: readonly BookAction[] = ['close', 'stash', 'duplicate', 'copyLink', 'bookmark', 'findPage'];
+const LETTERS: Readonly<Record<BookAction, string>> = { close: 'w', stash: 'm', duplicate: 'd', copyLink: 'l', bookmark: 'b', findPage: 'f' };
 
 describe('the letters of the book\'s actions in ScanKeys', () => {
   it('runs each action on its plain letter, upper case too, and takes the key from whatever is under the book', () => {

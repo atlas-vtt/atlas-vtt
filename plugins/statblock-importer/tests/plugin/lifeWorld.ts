@@ -210,7 +210,7 @@ export class LifeWorld {
     const shown = [...document.querySelectorAll<HTMLElement>('.asi-panel')].filter((each) => each.dataset.place !== 'stashed' && each.style.opacity !== '0');
     const frame = shown.find((each) => (each.getAttribute('aria-label') ?? '').startsWith(letterOf(sha256)));
     if (!frame && shown.some((each) => each.getAttribute('aria-label') === t('shell.tabTitleEmpty'))) return 'unknown';
-    const target = name === 'close' ? frame?.querySelector<HTMLButtonElement>('.asi-panel__close') : frame?.querySelector<HTMLButtonElement>(`button[aria-label="${t('panel.stash')}"]`);
+    const target = name === 'close' ? frame?.querySelector<HTMLButtonElement>('.asi-panel__close') : frame?.querySelector<HTMLButtonElement>(`button[aria-label="${t('panel.stashKey', { key: 'M' })}"]`);
     target?.click();
     return target !== undefined && target !== null;
   }

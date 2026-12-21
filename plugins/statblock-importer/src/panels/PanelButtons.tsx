@@ -2,6 +2,7 @@ import React from 'react';
 import { ExternalLink, Maximize2, Minimize2, Minus } from 'lucide-react';
 import { t } from '../i18n';
 import { Button, CloseButton, LabelTooltip } from '../ui/common/primitives';
+import { keyCapOf } from '../ui/read/bookKeys';
 import type { PanelMode, PlaceEvent } from './panelPlace';
 
 /** The group of a panel's own buttons, which are its page's too: the page's keys reach them. */
@@ -37,7 +38,7 @@ export function PanelButtons({ mode, disabled, onPlace, onWindow }: PanelButtons
           <ExternalLink />
         </PanelButton>
       )}
-      <PanelButton label={t('panel.stash')} disabled={disabled} onClick={() => onPlace('stash')}>
+      <PanelButton label={t('panel.stashKey', { key: keyCapOf('stash') })} disabled={disabled} onClick={() => onPlace('stash')}>
         <Minus />
       </PanelButton>
       <PanelButton label={fullLabel} disabled={disabled} onClick={() => onPlace('toggleMode')}>

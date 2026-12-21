@@ -115,7 +115,7 @@ describe('a book\'s keys', () => {
     const { a, app, show, dispose } = await twoBooks();
     await show(a);
     const [shown] = panels();
-    act(() => button(shown!.frame, 'Stash').click());
+    act(() => button(shown!.frame, 'Stash (M)').click());
     expect([shown!.frame.hasAttribute('inert'), document.activeElement, key(app, 'ArrowRight').turned]).toEqual([true, document.body, []]);
     const stash = document.querySelector<HTMLElement>('.asi-stash')!;
     // One stashed book: a press on the heap brings it back.
