@@ -2,6 +2,9 @@
   "name": "atlas-vtt",
   "version": "0.23.1-beta.0",
   "main": "dist/main.js",
+  "workspaces": [
+    "plugins/statblock-importer"
+  ],
   "scripts": {
     "dev": "cross-env COPY_ON_CHANGE=true vite build --watch",
     "obsidian": "node scripts/obsidian-cli.js",
@@ -23,7 +26,7 @@
     "changelog:check": "node scripts/changelog.js --check",
     "release:prepare": "node scripts/prepare-release-assets.js",
     "release:validate": "node scripts/prepare-release-assets.js --validate-only",
-    "version": "node scripts/sync-version.js && git add manifest.json versions.json CHANGELOG.md src/app/changelog/releases.json",
+    "version": "node scripts/sync-version.js && git add manifest.json versions.json CHANGELOG.md src/app/changelog/releases.json src/app/changelog/recentReleases.json",
     "version:check": "node scripts/release-channel.js",
     "lint": "cross-env NODE_OPTIONS=--max-old-space-size=8192 eslint . --config eslint.config.mjs --max-warnings 0 --suppressions-location eslint.suppressions.json --pass-on-unpruned-suppressions",
     "lint:prune": "cross-env NODE_OPTIONS=--max-old-space-size=8192 eslint . --config eslint.config.mjs --suppressions-location eslint.suppressions.json --prune-suppressions",
@@ -31,6 +34,9 @@
     "lint:tests:prune": "eslint tests src --config scripts/eslint/testsConfig.mjs --suppressions-location eslint.tests.suppressions.json --prune-suppressions",
     "lint:scan": "node scripts/lint-scan.js",
     "preflight": "node scripts/preflight.js",
+    "preflight:importer": "node scripts/preflight.js --plugin plugins/statblock-importer",
+    "build:importer": "npm run build -w atlas-books",
+    "test:importer": "vitest run --project importer",
     "check": "node scripts/check.mjs",
     "check:boundaries": "node scripts/check-boundaries.mjs && tsc -p tsconfig.shared.json",
     "check:sizes": "node scripts/check-file-sizes.mjs",

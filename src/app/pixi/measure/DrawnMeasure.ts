@@ -196,9 +196,10 @@ export class DrawnMeasure {
     }
   }
 
-  /** Its labels stand as at `zoom` until the returned function puts them back (`MeasureLabel.standFor`). */
-  labelsFor(zoom: number): () => void {
-    const restores = [this.distance, ...this.legs, this.playersLabel].map((label) => label.standFor(zoom));
+  /** Stands as at `zoom` until the returned function puts it back: its labels (`MeasureLabel.standFor`), and a ruler's line and the rings, in screen pixels, as inked at that zoom (`MeasureInk.standFor`); an area's outline is the GM's alone. */
+  standFor(zoom: number): () => void {
+    const line = this.drawn?.measurement.shape === 'ruler' ? [this.ink.standFor(zoom, () => this.inkLines())] : [];
+    const restores = [...line, this.rings.standFor(zoom), ...[this.distance, ...this.legs, this.playersLabel].map((label) => label.standFor(zoom))];
     return () => restores.forEach((restore) => restore());
   }
 
@@ -245,13 +246,7 @@ export class DrawnMeasure {
     const { shapes, outlines } = this.surfaces;
     this.ink.onto(ruler || !outlines ? shapes : outlines);
     this.ink.begin(zoom);
-    if (ruler) {
-      drawMeasurement(this.ink, tint, measurement, settings.coneAngle);
-    } else if (outlines) {
-      if (onMap) drawMeasureOutline(this.ink, tint, onMap.area.rings);
-      const origin = measurement.points[0];
-      if (origin && !drawn.aura) drawMeasurePoint(this.ink, tint, origin, true);
-    }
+    this.inkLines();
     this.rings.show(tokens.length > 0 ? markedTokens(tokens, look.tokens(), grid.size, look.ringScale) : [], tint, zoom);
     this.gmText = text;
     this.gmRise = rise;
@@ -367,6 +362,20 @@ export class DrawnMeasure {
     if (rise === this.gmRise) return this.gmText;
     if (this.playersRise?.rise !== rise) this.playersRise = { rise, text: this.text(drawn, look, 0, rise) };
     return this.playersRise.text;
+  }
+
+  /** Inks it at the zoom its ink was begun at: a ruler's line, or an area's outline and the dot where it starts where it has a layer for them. */
+  private inkLines(): void {
+    const { drawn, look, inked } = this;
+    if (!drawn || !look) return;
+    const { measurement, aura, color } = drawn;
+    const tint = color ?? look.accent;
+    const origin = measurement.points[0];
+    if (measurement.shape === 'ruler') drawMeasurement(this.ink, tint, measurement, look.settings.coneAngle);
+    else if (this.surfaces.outlines) {
+      if (inked) drawMeasureOutline(this.ink, tint, inked.onMap.area.rings);
+      if (origin && !aura) drawMeasurePoint(this.ink, tint, origin, true);
+    }
   }
 
   /** As many leg labels as legs to name. */

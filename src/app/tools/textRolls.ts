@@ -14,8 +14,10 @@
  * spaces or tabs around them if any. A die or number never starts or ends inside a word or a
  * number ("x2d6", "hd6", "5d", "+5ft", "+1.5"), so numbers in sentences ("3 goblins", "Recharge
  * 5-6", "CR 1/4", "1 + 1") roll nothing, and a dash with a space after it is punctuation ("Very
- * Close - 1d12+2" rolls 1d12+2). Brackets are punctuation too ("(2d6 + 3)" rolls 2d6 + 3), and a
- * single `!` after dice ends a sentence rather than exploding them. What the parser refuses
+ * Close - 1d12+2" rolls 1d12+2). A slash before dice parts two rolls ("1d8/1d10" rolls 1d8 and
+ * 1d10, a versatile weapon's grips); before a number it divides ("4d6/2"). Brackets are
+ * punctuation too ("(2d6 + 3)" rolls 2d6 + 3), and a single `!` after dice ends a sentence rather
+ * than exploding them. What the parser refuses
  * (`101d6`, `1d0`) rolls nothing. Where that leaves a number outside every roll, the whole text is
  * read as one formula instead, so a value such as `2 + 1d6` or `(1d8+2)*2` rolls whole.
  *
@@ -37,9 +39,9 @@ export interface RollPiece {
   readonly formula: string | null;
 }
 
-/** Nothing of a word or a number stands right before a roll, nor right after any of its terms. */
-const OPENS = String.raw`(?<![\p{L}\p{N}_])`;
-const ENDS = String.raw`(?![\p{L}\p{N}_])`;
+/** Nothing of a word or a number stands right before a roll, nor right after any of its terms ("1.2d6", "2d6.5"). */
+const OPENS = String.raw`(?<![\p{L}\p{N}_]|\d\.)`;
+const ENDS = String.raw`(?![\p{L}\p{N}_]|\.\d)`;
 
 /** Dice with their modifiers, in the order the parser reads them: reroll, explode (not a single bare `!`), keep or drop, count. */
 const DIE = [
@@ -53,7 +55,8 @@ const LABEL = String.raw`(?:\[[\p{L}\p{N} '\-]{1,24}\])?`;
 const DIE_TERM = `${DIE}${LABEL}${ENDS}`;
 const TERM = String.raw`(?:${DIE}|\d+(?!\.\d))${LABEL}${ENDS}`;
 const SIGN = '[+\\-−]';
-const OPERATOR = String.raw`[ \t]*(?:\+[ \t]*-|[+\-−–*/×])[ \t]*`;
+/** A slash before dice divides nothing: it parts two rolls, a versatile weapon's grips (`1d8/1d10`). */
+const OPERATOR = String.raw`[ \t]*(?:\+[ \t]*-|[+\-−–*×]|/(?![ \t]*\d*d(?:\d|%|f)))[ \t]*`;
 const SIDE = String.raw`(?:[ \t]+(?:adv|dis)${ENDS})?`;
 
 const ROLLS = new RegExp(

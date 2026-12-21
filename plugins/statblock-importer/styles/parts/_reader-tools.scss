@@ -1,0 +1,275 @@
+// The reader's tools: their group of buttons, what a tool on the pages draws over each page, and the token tool's list
+// where the side panel stands.
+@use '../kit/tokens' as *;
+@use '../kit/mixins' as *;
+
+@mixin reader-tools {
+  .asi-importer {
+    .asi-reader-tools {
+      @include atlas-flex-row($spacing-xs);
+      flex: none;
+
+      // The tool that is on, and the handout that is shown, in the neutral look of an active bar control.
+      .btn[aria-pressed='true'],
+      .btn[data-on] {
+        @include atlas-control-on;
+      }
+
+      .btn[aria-disabled='true'] {
+        opacity: 0.5;
+        cursor: default;
+      }
+    }
+
+    // The bar of a narrow panel, of a narrow box of Atlas's, or between the side panel and a tool's panel docked at either
+    // side of the pages (`_side-dock.scss`), keeps its controls in one row: they stand closer, and the page field, of one
+    // page there, is as wide as a page of three digits needs.
+    :is(.asi-book-shell, .asi-screen-book)[data-narrow] .asi-reader-bar,
+    .asi-book-shell:has(.asi-reader[data-side][data-end]:not([data-compact])) .asi-reader-bar {
+      flex-wrap: nowrap;
+      gap: $spacing-xs;
+
+      .asi-book-bar__pages {
+        flex: 0 1 auto;
+        min-width: 0;
+      }
+
+      // No room is kept for the way back while it is away: the row has none to spare. It takes its own when it comes.
+      .asi-reader-bar__way {
+        width: auto;
+      }
+
+      // The one part that gives way down to the narrowest panel, cut at its end, so the bar stays one row. Its box
+      // keeps the field's height and takes no room at its sides there, which the row has none of to give.
+      .asi-book-bar__where {
+        flex: 0 1 auto;
+        min-width: 0;
+        padding-inline: 0;
+        border-inline-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .asi-book-bar__page-field {
+        flex: 0 1 12ch;
+        min-width: 6ch;
+      }
+    }
+
+    // The tools' buttons at the start of the book's top row: the book's name gives them its room.
+    .asi-reader-bar__tools {
+      @include atlas-flex-row($spacing-m);
+      flex: none;
+      min-width: 0;
+    }
+
+    .asi-token-count {
+      color: var(--text-muted);
+      font-size: $font-ui-small;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+
+      // What an import made, said where the list that says it is closed.
+      &[data-told] {
+        color: var(--text-normal);
+      }
+    }
+
+    // A compact reader's side panel is a sheet over the pages, above all a tool draws there; a press beside it lands on
+    // the scrim, which closes it, and reaches nothing of the pages.
+    .asi-reader[data-compact] .asi-reader-side {
+      z-index: 7;
+    }
+
+    .asi-reader__scrim {
+      position: absolute;
+      inset: 0;
+      z-index: 6;
+    }
+
+    // Zen mode's switch stays in the bar while a tool is on, but in a compact reader, whose bar's end the tool takes
+    // then.
+    .asi-reader[data-compact] .asi-reader-bar .btn[data-tool-on] {
+      display: none;
+    }
+
+    // Over the page's text, links and popovers: where a tool draws, the pointer is the tool's.
+    .asi-reader-tool {
+      position: absolute;
+      inset: 0;
+      z-index: 4;
+      pointer-events: none;
+    }
+
+    .asi-reader-tool__layer {
+      position: absolute;
+      inset: 0;
+      touch-action: none;
+      pointer-events: auto;
+
+      &[data-drawing] {
+        cursor: crosshair;
+
+        .asi-book-token__name {
+          pointer-events: none;
+        }
+      }
+    }
+
+    // A tool's panel at the right of the pages, a rail as the side panel is: its switch at its top and its own actions
+    // at its foot inset as the rail's sections are, its rows nearer its edges as in a strip.
+    .asi-reader-end {
+      @include atlas-sidebar-rail;
+      @include atlas-flex-col(0);
+      min-width: 0;
+      min-height: 0;
+      padding: 0;
+    }
+
+    // Compact, it is a sheet from the right over the pages, as the side panel is from the left, and as high above them.
+    .asi-reader[data-compact] .asi-reader-end {
+      @include atlas-elevated-surface;
+      position: absolute;
+      inset: $spacing-s $spacing-s $spacing-s auto;
+      z-index: 7;
+      width: min(264px, 80%);
+      overflow: hidden;
+    }
+
+    .asi-token-foot {
+      @include atlas-flex-row($spacing-s);
+      flex: none;
+      justify-content: space-between;
+      padding: $sidebar-padding;
+    }
+
+    // The narrowest panel has no room for the zoom's steps beside the token panel's button and Import: zoom stays on the
+    // wheel and the keys there.
+    @container asi-view (max-width: 630px) {
+      .asi-reader-bar:has(.asi-token-sheet-button) .asi-book-bar__zoom-step {
+        display: none;
+      }
+    }
+
+    // At the narrowest floating width, yield the page appearance button while the token tool occupies the bar's end.
+    @container asi-view (max-width: 520px) {
+      .asi-reader-bar:has(.asi-token-sheet-button) .asi-page-display {
+        display: none;
+      }
+    }
+
+    .btn.asi-token-sheet-button[aria-expanded='true'] {
+      @include atlas-control-on;
+    }
+
+    // Its buttons are kept whole: what an import made is the one text in it that gives way, cut at its end.
+    .asi-reader-bar__end {
+      @include atlas-flex-row($spacing-xs);
+      flex: 0 1 auto;
+      min-width: 0;
+      margin-inline-start: auto;
+
+      &:empty {
+        display: none;
+      }
+
+      > * {
+        flex: none;
+      }
+
+      > .asi-token-count {
+        flex: 0 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+    }
+
+    .asi-reader-end.asi-token-side {
+
+      .asi-token-tabs {
+        padding: $sidebar-padding $sidebar-padding 0;
+
+        .asi-segmented {
+          width: auto;
+        }
+      }
+
+      // Its rows end where its tabs and its foot end, the rail's inset from the panel's edge, a section's room under
+      // the tabs.
+      .asi-token-list {
+        flex: 1 1 auto;
+        padding: $sidebar-section-gap $sidebar-padding $spacing-s;
+      }
+    }
+
+
+    // The area to show: its edge and corners always drawn, as nothing else of it is, the dim around it says the rest.
+    .asi-show-area {
+      z-index: 4;
+      outline: 2px solid var(--interactive-accent);
+
+      &::before {
+        display: none;
+      }
+
+      .asi-book-square__grip {
+        display: block;
+      }
+    }
+
+    // Its button stands centred under it; over it where the page ends too soon below, and inside its foot where the
+    // box takes the page's height (`placeOf` in `ShowLayer.tsx`, which also moves it aside to keep it on the page).
+    .asi-show-area__show {
+      position: absolute;
+      top: calc(100% + #{$spacing-s});
+      left: 50%;
+      translate: calc(-50% + var(--asi-show-shift, 0px)) 0;
+      box-shadow: $shadow-md;
+      white-space: nowrap;
+      cursor: pointer;
+
+      &[data-place='above'] {
+        top: auto;
+        bottom: calc(100% + #{$spacing-s});
+      }
+
+      &[data-place='inside'] {
+        top: auto;
+        bottom: $spacing-s;
+      }
+
+      // Busy while Atlas takes it: as legible as before, a ring turning before its name.
+      &[aria-busy]:disabled {
+        display: inline-flex;
+        gap: $spacing-xs;
+        align-items: center;
+        opacity: 1;
+        cursor: progress;
+
+        &::before {
+          content: '';
+          width: 10px;
+          height: 10px;
+          box-sizing: border-box;
+          border: 2px solid currentColor;
+          border-right-color: transparent;
+          border-radius: $radius-full;
+          animation: asi-show-turn 700ms linear infinite;
+
+          @media (prefers-reduced-motion: reduce) {
+            animation: none;
+          }
+        }
+      }
+    }
+  }
+
+  @keyframes asi-show-turn {
+    to {
+      rotate: 1turn;
+    }
+  }
+}

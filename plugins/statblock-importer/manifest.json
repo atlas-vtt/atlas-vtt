@@ -1,0 +1,10 @@
+{
+  "id": "atlas-books",
+  "name": "Atlas VTT - Books",
+  "version": "0.1.2",
+  "minAppVersion": "1.8.7",
+  "description": "PDF books you own inside Atlas VTT: make tokens and maps from their pages and show handouts to your players.",
+  "author": "Fabian Urbanek",
+  "authorUrl": "https://github.com/ByteMirror",
+  "isDesktopOnly": true
+}

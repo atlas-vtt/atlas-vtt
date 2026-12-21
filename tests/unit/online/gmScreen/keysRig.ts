@@ -47,10 +47,7 @@ export function soundWorld(moodCount = 2) {
 
 export type SoundWorld = ReturnType<typeof soundWorld>;
 
-/**
- * Settles until `done` holds: sealing and opening run on the machine's crypto, which a loaded machine may
- * not finish within one settle.
- */
+/** Settles until `done` holds: what a device waits for may take several exchanges, each settled in turn. */
 export async function settleUntil(rig: Rig, done: () => boolean): Promise<void> {
   for (let round = 0; round < 50 && !done(); round += 1) await rig.settle();
   expect(done()).toBe(true);

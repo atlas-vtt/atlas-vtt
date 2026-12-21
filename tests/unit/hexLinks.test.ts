@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
-import { Texture, type EventSystem } from 'pixi.js';
+import { Container, Text, Texture, type EventSystem } from 'pixi.js';
 import { Viewport } from 'pixi-viewport';
 import { EventEmitter } from '../../src/app/utils/typedEmitter';
 import { TFile } from 'obsidian';
@@ -8,6 +8,7 @@ import { axialToPixel, createHexLayout } from '../../src/app/grid/hexGeometry';
 import { hexLayoutOfGrid, hexLinkAt, linkedHexOf } from '../../src/app/grid/hexLinks';
 import { HexLinkRenderer } from '../../src/app/pixi/hexLinks/HexLinkRenderer';
 import { PinRenderer } from '../../src/app/pixi/PinRenderer';
+import { viewAudience } from '../helpers/viewAudience';
 import { NotePinTool } from '../../src/app/tools/NotePinTool';
 import { createViewAtlasStore } from '../../src/app/storeFactory';
 import type { GridState } from '../../src/app/types/gridTypes';
@@ -80,7 +81,7 @@ describe('linked hexes on the canvas', () => {
 
   it('centres a linked note\'s pin in its hex and lets the hex take the pointer; on square grids it is a plain pin', () => {
     const { store, viewport, eventBus } = setup();
-    const pins = new PinRenderer(viewport, eventBus, store);
+    const pins = new PinRenderer(viewport, eventBus, store, viewAudience(store, eventBus).audience);
     const hexes = new HexLinkRenderer({ viewport, store, eventBus, getMapRect: () => ({ x: 0, y: 0, width: 1000, height: 1000 }) });
     cleanups.push(() => {
       pins.destroy();
@@ -194,6 +195,49 @@ describe('linked hexes on the canvas', () => {
       expect.objectContaining({ x: 150, y: 190, notePath: 'notes/Keep.md' }),
     ]);
     expect(Object.values(store.getState().objects.pins)[0]?.hex).toBeUndefined();
+  });
+
+  it('shows the page label or custom pin name in the hover chip of a hex linked to a book page', () => {
+    vi.stubGlobal('CanvasRenderingContext2D', { prototype: {} });
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      font: '',
+      measureText: (text: string) => ({
+        width: text.length * 7,
+        actualBoundingBoxAscent: 10,
+        actualBoundingBoxDescent: 3,
+        fontBoundingBoxAscent: 10,
+        fontBoundingBoxDescent: 3,
+      }),
+      clearRect: () => undefined,
+      fillText: () => undefined,
+      strokeText: () => undefined,
+      save: () => undefined,
+      restore: () => undefined,
+      scale: () => undefined,
+    } as never);
+    const { store, viewport, eventBus } = setup();
+    const hexes = new HexLinkRenderer({ viewport, store, eventBus, getMapRect: () => ({ x: 0, y: 0, width: 1000, height: 1000 }) });
+    cleanups.push(() => {
+      hexes.destroy();
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    });
+
+    const chipTexts = (): string[] => {
+      const chip = hexes.container.children[1] as Container | undefined;
+      return chip ? chip.children.filter((child): child is Text => child instanceof Text).map((child) => child.text) : [];
+    };
+
+    const center = axialToPixel(layout, { q: 1, r: 1 });
+    const id = store.getState().addNotePin(center.x, center.y, '', 'book', {
+      hex: true,
+      link: { kind: 'book-page', book: 'guide', page: 12 },
+    });
+    hexes.setHovered(id);
+    expect(chipTexts()).toContain('Page 12');
+
+    store.getState().patchObject('pins', id, { name: 'Dragon Lair' });
+    expect(chipTexts()).toContain('Dragon Lair');
   });
 });
 

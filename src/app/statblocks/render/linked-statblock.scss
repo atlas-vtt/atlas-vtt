@@ -2,8 +2,8 @@
 @use '../../../../styles/mixins' as *;
 
 // What a statblock card says about the template it is drawn with
-// (`LinkedSheet`): a bar for a template that is missing or comes from a newer
-// Atlas. It stands above the blocks and keeps the card's rhythm: $spacing-l to
+// (`LinkedSheet`): a bar for a template that is missing. It stands above the
+// blocks and keeps the card's rhythm: $spacing-l to
 // the first block, as between blocks.
 
 // An inner element of the padded card: one step down the radius scale, and

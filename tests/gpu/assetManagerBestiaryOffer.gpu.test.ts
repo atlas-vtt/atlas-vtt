@@ -52,7 +52,7 @@ describe('the bestiary tokens offer', () => {
     root = createRoot(host);
     await act(async () => {
       root?.render(React.createElement(Sidebar, {
-        selectedTagIds: [], onSelectTag: noop, onClearTags: noop, tags: [{ id: 'class', name: 'Class' }], assets: [],
+        selectedTagIds: [], onSelectTag: noop, onClearTags: noop, tags: [{ id: 'class', name: 'Class' }], countedAssets: [],
         collections: [{ id: 'Default', uid: 'u', name: 'Default', isDefault: true }], selectedCollection: 'Default', onSelectCollection: noop, onManageTags: noop,
         footer: React.createElement(BestiaryTokensOffer, { app, assets, collection: assets.getDefaultCollectionId(), variant: 'sidebar' }),
       }));
@@ -68,7 +68,7 @@ describe('the bestiary tokens offer', () => {
     expect(manage.getBoundingClientRect().top - box.bottom).toBeLessThanOrEqual(8);
     expect(box.width).toBeCloseTo(manage.getBoundingClientRect().width, 0);
     expect(offer.scrollWidth).toBeLessThanOrEqual(offer.clientWidth + 1);
-    expect(offer.textContent).toMatch(/^Get starter tokens\d+ MB$/);
+    expect(offer.textContent).toMatch(/^Get starter tokens \d+ MB$/);
     // The choice opens above the button there, inside the window.
     await act(async () => offer.click());
     const popover = document.querySelector<HTMLElement>('.atlas-starter-choice')!.getBoundingClientRect();

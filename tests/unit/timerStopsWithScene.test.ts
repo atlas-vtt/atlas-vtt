@@ -22,8 +22,8 @@ interface Table {
   sync: WidgetSyncService;
   /** Opens a scene in a new view; `file` is what the scene file holds. */
   open: (viewId: string, path: string, file?: WidgetRecord) => Promise<ViewAtlasStore>;
-  /** Moves a view to another scene, as MapService does; the load takes `loadMs`. */
-  switchTo: (viewId: string, store: ViewAtlasStore, path: string, loadMs?: number) => Promise<void>;
+  /** Moves a view to another scene, as AtlasView does; the load takes `loadMs`. Returns what the scene left then holds. */
+  switchTo: (viewId: string, store: ViewAtlasStore, path: string, loadMs?: number) => Promise<WidgetRecord>;
   /** Closes a view, as AtlasView does; returns what its scene file then holds. */
   close: (viewId: string, store: ViewAtlasStore) => WidgetRecord;
 }
@@ -57,10 +57,14 @@ function setup(libraries: Record<string, WidgetRecord> = {}): Table {
     await load(store, path, file);
     return store;
   };
-  const switchTo = async (viewId: string, store: ViewAtlasStore, path: string, loadMs = 0): Promise<void> => {
+  const switchTo = async (viewId: string, store: ViewAtlasStore, path: string, loadMs = 0): Promise<WidgetRecord> => {
+    // AtlasView shows the loading screen before MapService says 'map-unloading' and saves the scene it leaves
+    store.getState().setMapLoading(true);
     sync.leaveScene(viewId);
+    const saved = { ...store.getState().widgetSettings.widgets };
     pass(loadMs);
     await load(store, path, {});
+    return saved;
   };
   const close = (viewId: string, store: ViewAtlasStore): WidgetRecord => {
     sync.closeView(viewId);
@@ -68,6 +72,17 @@ function setup(libraries: Record<string, WidgetRecord> = {}): Table {
     return { ...store.getState().widgetSettings.widgets };
   };
   return { app, sync, open, switchTo, close };
+}
+
+/** Leaves the view's scene for `path` as MapService does, up to where the next scene is loaded and its loading screen still stands. */
+function leaveBehindLoadingScreen(table: Table, viewId: string, store: ViewAtlasStore, path: string): void {
+  const state = store.getState();
+  state.setMapLoading(true);
+  table.sync.leaveScene(viewId);
+  state.setMapLoaded(false);
+  state.setMapPath(path);
+  store.setState({ widgetSettings: { ...state.widgetSettings, widgets: {} } });
+  store.getState().setMapLoaded(true);
 }
 
 const timer = (store: ViewAtlasStore, id = 'torch'): TimerWidget => store.getState().widgetSettings.widgets[id] as TimerWidget;
@@ -106,16 +121,19 @@ describe('timers stop when their scene closes', () => {
     expect(shown(reopened)).toBe(3510);
   });
 
-  it('pauses the timer of a scene the view leaves for another before its last save', async () => {
+  it('pauses the timer of a scene the view leaves for another before its last save, and reopens it there', async () => {
     const table = setup();
     const cave = await table.open('map', scenePath('campaign', 'cave'), { torch });
     start(cave);
-    pass(30_000);
+    pass(16_000);
 
-    // 'map-unloading': the store still holds the scene and is flushed to its file next
-    table.sync.leaveScene('map');
+    const file = await table.switchTo('map', cave, scenePath('campaign', 'keep'));
+    expect(file.torch).toEqual({ ...torch, value: 3584 });
 
-    expect(timer(cave)).toEqual({ ...torch, value: 3570 });
+    pass(MINUTE);
+    const reopened = await table.open('other', scenePath('campaign', 'cave'), file);
+    expect(timer(reopened).running).toBeUndefined();
+    expect(shown(reopened)).toBe(3584);
   });
 
   it('pauses every running timer when Atlas unloads', async () => {
@@ -204,6 +222,32 @@ describe('collection-wide timers', () => {
     pass(MINUTE);
 
     await table.switchTo('map', view, scenePath('other', 'tower'), 5000);
+
+    expect(table.sync.collectionLibrary('campaign').shared).toEqual({ ...sharedTorch, value: 3540 });
+  });
+
+  it('stop at the moment the view left them, though it leaves the next scene again behind its loading screen', async () => {
+    const table = setup({ campaign: { shared: sharedTorch } });
+    const view = await table.open('map', scenePath('campaign', 'cave'));
+    start(view, 'shared');
+    pass(MINUTE);
+
+    leaveBehindLoadingScreen(table, 'map', view, scenePath('other', 'tower'));
+    pass(5000);
+    await table.switchTo('map', view, scenePath('third', 'hall'), 5000);
+
+    expect(table.sync.collectionLibrary('campaign').shared).toEqual({ ...sharedTorch, value: 3540 });
+  });
+
+  it('stop at the moment the view left them, though it closes behind the next scene\'s loading screen', async () => {
+    const table = setup({ campaign: { shared: sharedTorch } });
+    const view = await table.open('map', scenePath('campaign', 'cave'));
+    start(view, 'shared');
+    pass(MINUTE);
+
+    leaveBehindLoadingScreen(table, 'map', view, scenePath('other', 'tower'));
+    pass(5000);
+    table.close('map', view);
 
     expect(table.sync.collectionLibrary('campaign').shared).toEqual({ ...sharedTorch, value: 3540 });
   });

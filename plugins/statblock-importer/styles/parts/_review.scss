@@ -1,0 +1,224 @@
+// The review feed: header, virtualised cards (source beside sheet), minimap, footer.
+@use '../kit/tokens' as *;
+@use '../kit/mixins' as *;
+
+/// A card's corner: Atlas's panel corner.
+$card-radius: $surface-radius;
+
+@mixin review {
+  .asi-importer {
+
+    .asi-review {
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      gap: 0;
+      padding: 0;
+      overflow: hidden;
+
+      > * {
+        max-width: none;
+      }
+    }
+
+    .asi-feed__head {
+      @include atlas-flex-row($spacing-m);
+      flex-wrap: wrap;
+      padding: $spacing-m;
+      border-bottom: $border-width-s solid var(--divider-color);
+    }
+
+    .asi-feed {
+      position: relative;
+      min-height: 0;
+      container-type: inline-size;
+      container-name: asi-feed;
+    }
+
+    .asi-feed__scroller {
+      height: 100%;
+      overflow-x: hidden;
+      overflow-y: auto;
+      overflow-anchor: none;
+      padding: $spacing-l calc(#{$spacing-l} + 14px) $spacing-l $spacing-l;
+      @include atlas-scrollbar;
+    }
+
+    .asi-feed__track {
+      position: relative;
+      width: 100%;
+      max-width: 1180px;
+      margin-inline: auto;
+    }
+
+    .asi-feed__skeleton {
+      @include atlas-flex-col($spacing-l);
+      padding: $spacing-l;
+    }
+
+    .asi-feed__empty {
+      @include atlas-flex-col($spacing-s);
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+
+      p {
+        margin: 0;
+      }
+    }
+
+    .asi-card {
+      @include atlas-panel-radius($card-radius, $border-width-s);
+      @include atlas-flex-col($spacing-l);
+      padding: $spacing-l;
+      border: $border-width-s solid var(--background-modifier-border);
+      background: var(--background-primary);
+      outline: none;
+
+      &:focus-visible {
+        box-shadow: 0 0 0 2px var(--background-modifier-border-focus);
+      }
+
+      &[data-left-out] .asi-card__body {
+        opacity: 0.45;
+      }
+    }
+
+    .asi-card--collapsed {
+      flex-direction: row;
+      align-items: center;
+      gap: $spacing-m;
+      padding: $spacing-m;
+      color: var(--text-muted);
+      font-size: $font-ui-small;
+    }
+
+    .asi-card--placeholder {
+      min-height: 280px;
+    }
+
+    .asi-card__head {
+      @include atlas-flex-row($spacing-s);
+      min-height: var(--input-height);
+    }
+
+    .asi-card__name {
+      @include atlas-truncate;
+      flex: 0 1 auto;
+      margin: 0;
+      font-size: $font-ui-medium;
+      font-weight: $font-weight-semibold;
+    }
+
+    .asi-card__actions {
+      @include atlas-flex-row(2px);
+      margin-inline-start: auto;
+    }
+
+    .asi-card__body {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      align-items: start;
+      gap: $spacing-l;
+    }
+
+    .asi-card__result {
+      position: relative;
+      min-width: 0;
+    }
+
+    .asi-card__foot {
+      @include atlas-flex-row($spacing-l);
+      flex-wrap: wrap;
+      font-size: $font-ui-small;
+    }
+
+    .asi-card__clash {
+      @include atlas-flex-row($spacing-s);
+    }
+
+    .asi-card__unmapped {
+      color: var(--text-muted);
+
+      summary {
+        cursor: pointer;
+      }
+
+      ul {
+        margin: $spacing-xs 0 0;
+        padding-inline-start: $spacing-l;
+      }
+    }
+
+    .asi-source {
+      @include atlas-flex-col($spacing-s);
+      position: sticky;
+      top: 0;
+    }
+
+    .asi-source--placeholder {
+      display: block;
+      aspect-ratio: 3 / 4;
+    }
+
+    .asi-region {
+      position: relative;
+      width: 100%;
+      overflow: hidden;
+      border-radius: $radius-m;
+      background: var(--background-secondary);
+      box-shadow: 0 0 0 $border-width-s var(--background-modifier-border);
+    }
+
+    .asi-region__placeholder,
+    .asi-region__canvas,
+    .asi-region__layer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    .asi-region__layer {
+      overflow: visible;
+      pointer-events: none;
+
+      rect {
+        pointer-events: auto;
+      }
+    }
+
+    .asi-result {
+      position: relative;
+      min-width: 0;
+    }
+
+    // A misread value can be far wider than its field (a run-in stat that took a paragraph):
+    // the card keeps its width and the feed never scrolls sideways.
+    .asi-result__sheet {
+      min-width: 0;
+      overflow-x: clip;
+    }
+
+    .asi-result__placeholder {
+      @include atlas-flex-col($spacing-s);
+      min-height: 220px;
+    }
+
+    .asi-result__away {
+      margin: 0;
+      font-size: $font-ui-small;
+    }
+
+    // Stacked where the feed is narrow (plan §8.7 asks for it below 720 px; side by side needs
+    // about 880 px to give each half a readable width): the page above the sheet.
+    @container asi-feed (max-width: 880px) {
+      .asi-card__body {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .asi-source {
+        position: static;
+      }
+    }
+  }
+}

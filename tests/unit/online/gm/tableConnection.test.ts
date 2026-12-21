@@ -503,6 +503,23 @@ describe('what goes out to players', () => {
     expect(heard).toEqual([[JSON.stringify(big), ANA.id]]);
   });
 
+  it('drops what waited for a player whose seat another page took: that page may be an older one, and is sent everything anew', () => {
+    const { connection, timers } = table();
+    last().welcome([ANA], true);
+    timers.advance(BATCH_MS);
+    // What goes out at once, then what waits for the next batch.
+    connection.send({ t: 'scene', scene: null });
+    connection.send({ t: 'scene', scene: null }, ANA.id);
+    connection.sendLive({ t: 'scene', scene: null }, 'key', ANA.id);
+    connection.send({ t: 'scene', scene: null });
+    // Ana opens the table on another page before the batch goes out: the relay closes the first and says she joined, nothing more.
+    const from = last().sent.length;
+    last().receive(JSON.stringify({ v: 1, t: 'player-joined', id: ANA.id, name: 'Ana' }));
+    timers.advance(BATCH_MS);
+    const sent = sends(from).flatMap((frame) => (frame.t === 'sends' ? (frame as unknown as { sends: { to: string }[] }).sends : [frame]));
+    expect(sent.map((frame) => frame.to)).toEqual(['*']);
+  });
+
   it('is heard as each game message went out, with whom it went to, and not for the live lane', () => {
     const { connection } = table();
     const heard: [string, string][] = [];

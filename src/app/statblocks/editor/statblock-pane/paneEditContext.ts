@@ -44,7 +44,8 @@ export interface FieldConflict {
 /** What a value's input needs from the pane: the note's values, where to write, and how to move on. */
 export interface PaneEditController {
   app: App;
-  notePath: string;
+  /** The note the values are; undefined for values a sheet holds in memory (`statblocks.sheet`), which no token links. */
+  notePath: string | undefined;
   /** The collection the pane works for: the token socket links its tokens. Null until resolved. */
   collectionId: string | null;
   spots: EditableSpots;

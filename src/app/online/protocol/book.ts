@@ -18,6 +18,7 @@ export * from './bookCharacter.ts';
 export * from './bookLevels.ts';
 export * from './bookMap.ts';
 export * from './bookParts.ts';
+export * from './bookVeil.ts';
 export * from './bookRest.ts';
 export * from './bookStatblock.ts';
 export * from './bookStatblockEdits.ts';

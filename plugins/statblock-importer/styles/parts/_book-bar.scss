@@ -1,0 +1,207 @@
+// The bars over a book's pages: Extract's, and the Read tab's that shares its parts, with the way through the pages,
+// the zoom and, in Extract, the way to import.
+@use '../kit/tokens' as *;
+@use '../kit/mixins' as *;
+
+/// The mode switch: wide enough for both modes in every language it is written in.
+$mode-width: 220px;
+/// Below this width Extract's bar no longer holds all its controls in one row, and puts some into its menu.
+$bar-full-width: 1440px;
+
+@mixin book-bar {
+  .asi-importer {
+    // Texts that change have a width of their own, so nothing beside them moves. Where the controls do not fit in
+    // one row, the bar goes on in another rather than laying them over each other.
+    .asi-book-bar {
+      @include atlas-flex-row($spacing-m);
+      flex-wrap: wrap;
+      box-sizing: border-box;
+      padding: $panel-inset;
+      border-bottom: $border-width-s solid var(--divider-color);
+      white-space: nowrap;
+
+      // Measured for whether its controls hold in one row (`barRoom.ts`): each at the width it asks for, none grown
+      // and none given way, whatever rule of its own says otherwise, for the one layout the measure takes.
+      &[data-measuring] {
+        flex-wrap: nowrap;
+
+        > * {
+          flex-grow: 0 !important;
+          flex-shrink: 0 !important;
+        }
+      }
+
+      .btn {
+        flex: none;
+      }
+
+      .btn--icon {
+        width: var(--input-height);
+        height: var(--input-height);
+      }
+
+      // The bar's buttons keep their own width; the switch's segments share its track equally instead.
+      .asi-book-bar__mode .asi-segmented__option {
+        flex: 1 1 0;
+      }
+    }
+
+    .asi-book-bar__mode {
+      flex: none;
+      width: $mode-width;
+    }
+
+    // The way back to the library stands first, its chevron on the bar's text edge.
+    .asi-library-back {
+      flex: none;
+      gap: $spacing-xs;
+      padding-inline-start: $spacing-xs;
+
+      svg {
+        width: $icon-s;
+        height: $icon-s;
+      }
+    }
+
+    // It takes the room left in its row, but never less than its own: a group shrunk below its buttons lays them
+    // over the controls beside it.
+    .asi-book-bar__pages {
+      @include atlas-flex-row($spacing-xs);
+      flex: 1 1 auto;
+      justify-content: center;
+    }
+
+    // Import and what leads to it stay together at the row's end, also when they go on in a row of their own.
+    .asi-book-bar__actions {
+      @include atlas-flex-row($spacing-m);
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      margin-inline-start: auto;
+    }
+
+    .asi-book-bar__zoom {
+      @include atlas-flex-row($spacing-xs);
+      flex: none;
+    }
+
+    // Pressed while a box is drawn, in the neutral look of an active bar control; its room stays in the tokens mode.
+    .asi-book-bar__add {
+      &[aria-pressed='true'] {
+        @include atlas-control-on;
+      }
+
+      &[data-hidden] {
+        visibility: hidden;
+      }
+    }
+
+    .asi-book-bar__where,
+    .asi-book-bar__count {
+      flex: none;
+      color: var(--text-muted);
+      font-size: $font-ui-small;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .asi-book-bar__where {
+      min-width: 22ch;
+      text-align: center;
+    }
+
+    // Pressable no further, and still pointed at: its tooltip says why.
+    .btn[aria-disabled='true'] {
+      opacity: 0.5;
+      cursor: default;
+
+      @media (hover: hover) {
+        &:hover {
+          background: transparent;
+        }
+      }
+    }
+
+    // The label is the way to type a page: a press on it gives a field in its place. It has the field's box (its
+    // height, its edge's room, its corners), so its ground under the pointer and while pressed is as large as the
+    // field that follows, and nothing moves or changes size as one becomes the other.
+    button.asi-book-bar__where {
+      box-sizing: border-box;
+      height: var(--input-height);
+      padding: 0 $spacing-s;
+      border: $border-width-s solid transparent;
+      border-radius: $radius-m;
+      background: none;
+      box-shadow: none;
+      font-family: inherit;
+      cursor: text;
+
+      @media (hover: hover) {
+        &:hover {
+          background: var(--background-modifier-hover);
+          box-shadow: none;
+          color: var(--text-normal);
+        }
+      }
+
+      &:focus-visible {
+        outline: none;
+        box-shadow: none;
+      }
+
+      &:active {
+        background: var(--background-modifier-active-hover, color-mix(in oklch, var(--background-modifier-hover), var(--text-normal) 10%));
+        color: var(--text-normal);
+      }
+    }
+
+    // As wide as the label's least width wherever a bar sets it, so the field takes the label's place.
+    .asi-book-bar__page-field {
+      @include atlas-text-input;
+      width: 0;
+      text-align: center;
+    }
+
+    .asi-book-bar__count {
+      min-width: 22ch;
+      text-align: end;
+    }
+
+    // As wide for either of its labels, so nothing beside it moves.
+    .asi-book-bar__tick-all.btn {
+      min-width: 13ch;
+    }
+
+    // Import and the caret to its choices, as one button split in two.
+    .asi-book-bar__import {
+      display: flex;
+      flex: none;
+
+      // Square at its end only where the menu's half joins it: a bar too narrow for that half keeps Import whole.
+      > .btn:first-child:not(:last-child) {
+        border-start-end-radius: 0;
+        border-end-end-radius: 0;
+      }
+    }
+
+    .asi-book-bar__import-more.btn {
+      padding-inline: $spacing-xs;
+      border-inline-start: $border-width-s solid color-mix(in oklch, var(--text-on-accent) 30%, transparent);
+      border-start-start-radius: 0;
+      border-end-start-radius: 0;
+
+      svg {
+        width: $icon-s;
+        height: $icon-s;
+      }
+    }
+
+    @container asi-view (max-width: #{$bar-full-width}) {
+      .asi-book-bar--extract {
+        > .asi-book-marks,
+        > .asi-book-bar__zoom,
+        .asi-book-bar__tick-all {
+          display: none;
+        }
+      }
+    }
+  }
+}

@@ -32,17 +32,14 @@ export interface StatblockSharePorts {
   answered(player: string, asSent: boolean): void;
   /** A player's edit was refused once it was written: they are owed their whole book. */
   owe(player: string): void;
-  /** A character's note is sent its player read-only, because its template is missing or of a newer Atlas: once per note and reason. */
-  readOnly?(path: string, why: ReadOnlyReason): void;
+  /** A character's note is sent its player read-only, because its template is missing: once per note. */
+  readOnly?(path: string): void;
 }
 
-/** Why a player may change nothing of their statblock: its template is missing, or says it is of a newer Atlas. */
-export type ReadOnlyReason = 'missing' | 'newer';
-
-/** What the GM is told when a character's note goes to its player read-only: the note by its name, and why. */
-export function readOnlySheetText(path: string, why: ReadOnlyReason): string {
+/** What the GM is told when a character's note goes to its player read-only: the note by its name, and that its template is missing. */
+export function readOnlySheetText(path: string): string {
   const note = (path.split('/').pop() ?? path).replace(/\.md$/i, '');
-  return why === 'missing' ? t('online.sheet.templateMissing', { note }) : t('online.sheet.templateNewer', { note });
+  return t('online.sheet.templateMissing', { note });
 }
 
 /** A player's edit of their character's statblock: a value, an entry of a list, or an ability. */
@@ -68,8 +65,8 @@ export class StatblockShare {
   private readonly sheets: StatblockSheets;
   /** What each player was last sent of their statblock, and the note it was drawn of. */
   private readonly sentTo = new Map<string, { readonly path: string | null; readonly drawn: DrawnStatblock }>();
-  /** The notes the GM was told are sent read-only, and why. */
-  private readonly toldReadOnly = new Map<string, ReadOnlyReason>();
+  /** The notes the GM was told are sent read-only. */
+  private readonly toldReadOnly = new Set<string>();
 
   constructor(private readonly ports: StatblockSharePorts) {
     this.sheets = new StatblockSheets(ports);
@@ -107,24 +104,22 @@ export class StatblockShare {
   /** Only the notes of characters still played are kept. */
   retain(paths: ReadonlySet<string>): void {
     this.sheets.retain(paths);
-    for (const path of [...this.toldReadOnly.keys()]) if (!paths.has(path)) this.toldReadOnly.delete(path);
+    for (const path of [...this.toldReadOnly]) if (!paths.has(path)) this.toldReadOnly.delete(path);
   }
 
   /**
-   * Tells the GM once that a note goes to its player read-only, and why: the page can only say that
-   * nothing may be changed, and the GM is the one who can mend the template. A note that becomes
-   * changeable again, or read-only for another reason, is told of anew.
+   * Tells the GM once that a note goes to its player read-only because its template is missing: the
+   * page can only say that nothing may be changed, and the GM is the one who can mend the template.
+   * A note that becomes changeable again is told of anew.
    */
   private tellReadOnly(path: string, statblock: BookStatblock): void {
-    const status = this.sheets.resolved(path)?.templateStatus;
-    const why = !statblock.editable && (status === 'missing' || status === 'newer') ? status : null;
-    if (why === null) {
+    if (statblock.editable || this.sheets.resolved(path)?.templateStatus !== 'missing') {
       this.toldReadOnly.delete(path);
       return;
     }
-    if (this.toldReadOnly.get(path) === why) return;
-    this.toldReadOnly.set(path, why);
-    this.ports.readOnly?.(path, why);
+    if (this.toldReadOnly.has(path)) return;
+    this.toldReadOnly.add(path);
+    this.ports.readOnly?.(path);
   }
 
   /** A player's edit of their own character's statblock: false when it is refused at once. */

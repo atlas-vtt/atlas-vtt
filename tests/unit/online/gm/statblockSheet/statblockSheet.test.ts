@@ -59,14 +59,12 @@ describe('a player\'s own statblock', () => {
     expect(statblockSheet({ ...input(), resolved: { ...resolvedOf(TEMPLATE, NOTE), template: null } })).toBeNull();
   });
 
-  it('may not be changed where its template is missing or of a newer Atlas', () => {
-    for (const status of ['missing', 'newer'] as const) {
-      const statblock = statblockSheet({ ...input(), resolved: resolvedOf(TEMPLATE, NOTE, status) })!;
-      expect(statblock.editable).toBe(false);
-      expect(fieldsOf(statblock)).toEqual([]);
-      expect(statblock.abilities.every((component) => component.access === 'read')).toBe(true);
-      expect(parseBookStatblock(statblock)).toEqual(statblock);
-    }
+  it('may not be changed where its template is missing', () => {
+    const statblock = statblockSheet({ ...input(), resolved: resolvedOf(TEMPLATE, NOTE, 'missing') })!;
+    expect(statblock.editable).toBe(false);
+    expect(fieldsOf(statblock)).toEqual([]);
+    expect(statblock.abilities.every((component) => component.access === 'read')).toBe(true);
+    expect(parseBookStatblock(statblock)).toEqual(statblock);
   });
 
   it('draws the header as sigils, hit points from the character\'s resource, and the armour where the layout has it', () => {

@@ -2,12 +2,12 @@
  * What an item bundle packs of a vault item: the item's file at the place the contract names
  * (templates in the library folder under their name, records in their kind's folder under their
  * file name), the note beside a template, and the vault dice set the item rolls with. Templates go
- * through `cleanTemplate` (no code); no file keeps where it came from in the Armarium.
+ * through `outgoingTemplate` (no code); no file keeps where it came from in the Armarium.
  */
 
 import type { App } from 'obsidian';
 import { isBuiltInDiceSetId } from '../../gameSystems/builtInDiceSets';
-import { cleanTemplate, templateBodyAt, vaultTemplates } from '../../statblocks/bundles/bundleTemplates';
+import { outgoingTemplate, templateBodyAt, vaultTemplates } from '../../statblocks/bundles/bundleTemplates';
 import { templateName } from '../../statblocks/library/templateFiles';
 import { TEMPLATE_FOLDER, templateBodyPath, templateFileName, templatePathIn } from '../../statblocks/library/templatePaths';
 import { isBuiltInTemplateId } from '../../statblocks/model/templateTypes';
@@ -58,7 +58,7 @@ async function packTemplate(app: App, id: string): Promise<PackedItem> {
   const file = path === undefined ? null : app.vault.getFileByPath(path);
   if (!path || !file) throw new Error(t('itemBundle.missing'));
   const body = await templateBodyAt(app, path);
-  const packed = await cleanTemplate(path, await app.vault.read(file), body);
+  const packed = await outgoingTemplate(path, await app.vault.read(file), body);
   if (!packed) throw new Error(t('itemBundle.unreadable'));
   const name = templateName(path);
   const vaultPath = templatePathIn(TEMPLATE_FOLDER, templateFileName(name));

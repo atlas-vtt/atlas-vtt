@@ -38,6 +38,8 @@ export interface TokenPreview {
   /** The vault image the preview was read from. */
   vaultPath?: string;
   showRing?: boolean;
+  /** The ring the edited asset's image was stored with; stored without one, it is the whole artwork. */
+  storedRing?: boolean;
   /** Default footprint saved on the asset; undefined keeps 1×1. */
   size?: number | undefined;
   id: string;

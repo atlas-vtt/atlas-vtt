@@ -84,13 +84,6 @@ describe('applyDrop', () => {
     expect(session.steps).toBe(0);
   });
 
-  it('changes nothing in a template of a newer Atlas, and says why', () => {
-    const session = new FakeSession(sampleTemplate(), { readOnly: true, readOnlyReason: 'newer' });
-    const outcome = applyDrop(session, { kind: 'block', id: 'divider1' }, { kind: 'between', parentId: null, index: 1, line: LINE });
-    expect(outcome.announce).toBe('Update Atlas to edit this template.');
-    expect(session.steps).toBe(0);
-  });
-
   it('knows what each source puts in', () => {
     const template = sampleTemplate();
     expect(subjectOf(template, { kind: 'block', id: 'row00001' })).toEqual({ types: ['row'], movingId: 'row00001' });

@@ -1,0 +1,53 @@
+// A book in a window of its own (`BookWindows`, `src/plugin/bookWindows.ts`): its page fills the window as a full panel
+// fills the Atlas view, both bars and the docked sidebars included, and its one button stands where a panel's stand.
+// Obsidian's own bar above a view says nothing the book's bars do not: the window shows the book alone.
+@use '../kit/tokens' as *;
+@use '../kit/mixins' as *;
+
+@mixin book-window {
+  .asi-importer.workspace-leaf-content[data-type='atlas-statblock-importer-book'] {
+    > .view-header {
+      display: none;
+    }
+
+    > .view-content {
+      padding: 0;
+      overflow: hidden;
+    }
+  }
+
+  .asi-importer.asi-book-window {
+    // Over the whole window, square as a full panel is over the view.
+    --atlas-panel-inner-radius: 0px;
+    position: relative;
+    display: flex;
+    height: 100%;
+    background: var(--background-primary);
+    color: var(--text-normal);
+
+    > .asi-panel__host {
+      // The room the one button takes at the top right, plus any frameless window controls pushing it left (`useWindowControlsRoom`).
+      --atlas-overlay-close-room: calc(#{$close-button-size} + #{$panel-inset} + var(--atlas-panel-controls-shift, 0px));
+      position: relative;
+      isolation: isolate;
+      flex: 1 1 auto;
+      min-width: 0;
+      min-height: 0;
+      outline: none;
+    }
+
+    .asi-book-window__buttons {
+      position: absolute;
+      top: $panel-inset;
+      right: $panel-inset;
+      translate: calc(-1 * var(--atlas-panel-controls-shift, 0px)) 0;
+      z-index: 3;
+      display: flex;
+      gap: $spacing-xs;
+    }
+
+    .asi-panel__button.btn {
+      @include atlas-close-button;
+    }
+  }
+}

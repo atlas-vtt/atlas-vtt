@@ -62,15 +62,15 @@ export function tokensPicture(tokens: Pick<TokenRenderer, 'getPlayerViewLayers' 
 
 /**
  * The measurements: in the players' frame those from tokens they see by the frame's sight (none
- * without tokens), their labels sized for the frame's camera, as the GM view shows them in a
+ * without tokens), their lines and labels sized for the frame's camera, as the GM view shows them in a
  * picture of the scene, whose effects hold their still picture.
  */
 export function measuresPicture(
-  measures: Pick<MeasureRenderer, 'getPlayerViewLayers' | 'getGmViewLayers' | 'labelsFor'> & { readonly effects: { stillFor(): () => void } },
+  measures: Pick<MeasureRenderer, 'getPlayerViewLayers' | 'getGmViewLayers' | 'standFor'> & { readonly effects: { stillFor(): () => void } },
   tokens: () => Pick<TokenRenderer, 'playersSeeInFrame'> | undefined,
 ): PicturePart {
   return {
-    showFor: (picture) => (picture.kind === 'scene' ? measures.effects.stillFor() : measures.labelsFor(picture.frame.scale)),
+    showFor: (picture) => (picture.kind === 'scene' ? measures.effects.stillFor() : measures.standFor(picture.frame.scale)),
     layersFor: (picture) => (picture.kind === 'players'
       ? measures.getPlayerViewLayers(tokens()?.playersSeeInFrame(picture.sight) ?? NOTHING_SEEN)
       : measures.getGmViewLayers()),

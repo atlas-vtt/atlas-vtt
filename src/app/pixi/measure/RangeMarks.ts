@@ -127,6 +127,12 @@ export class RangeMarks {
     this.rings.redraw(look);
   }
 
+  /** What is shown stands as at `zoom` until the returned function puts it back (`RangeRings.standFor`, `RangeCheck.standFor`). */
+  standFor(zoom: number): () => void {
+    const restores = [this.check.standFor(zoom), this.rings.standFor(zoom)];
+    return () => restores.forEach((restore) => restore());
+  }
+
   /** The map's rules may be others: rings are worked out again, and the check's distance written again. */
   rulesChanged(): void {
     this.showRings();

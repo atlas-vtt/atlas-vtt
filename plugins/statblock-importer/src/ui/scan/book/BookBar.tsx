@@ -1,0 +1,91 @@
+import React, { useMemo } from 'react';
+import { SquareDashedMousePointer } from 'lucide-react';
+import { t } from '../../../i18n';
+import { includedCount } from '../../../scanJob/book/bookDraft';
+import { nextStatblock, type StatblockPlace } from '../../../scanJob/book/nextStatblock';
+import { statblockNames } from '../../../scanJob/scanJobTypes';
+import { Button, SegmentedControl } from '../../common/primitives';
+import { LibraryButton } from '../LibraryButton';
+import { usePageCount } from '../../panel/PanelContext';
+import { useExtraction, useExtractionState, useTeaches } from '../useExtraction';
+import { BookBarMore, type TickAll } from './BookBarMore';
+import { useBookView, useDraft } from './BookContext';
+import { ImportButton } from './ImportButton';
+import { BookFind } from '../../read/BookFind';
+import { BookmarkButtons } from '../../read/BookmarkButtons';
+import { PageSteps, ViewButtons } from '../../read/PageButtons';
+import type { ViewerMode } from './viewerState';
+import { checkBarText, teachBarText } from './teachTexts';
+import { nextToCheckPlace } from './checkQueue';
+import { useChecks } from './useChecks';
+
+/**
+ * The book's bar: the way back to the library, the mode, the way through the pages and to the next statblock and the next thing to check, the
+ * search, the bookmarks, one page or two and the zoom, then at its end the way to add a statblock the reading missed
+ * (its room kept in the tokens mode; on a book with text it teaches the book one statblock after another), how much
+ * is left to check, how many statblocks are ticked with the way to tick or untick them all, and the one way to
+ * import. Its menu (`BookBarMore`) changes the game system and lists the fixes; a narrow bar puts the bookmarks, the view and
+ * the ticking into it too, and goes on in another row where its controls still do not fit.
+ */
+export function BookBar({ onOptions, onSystem, onFixes, onUndo }: { onOptions: () => void; onSystem: () => void; onFixes?: () => void; onUndo: () => void }): React.JSX.Element {
+  const extraction = useExtraction();
+  const teaches = useTeaches();
+  const draft = useDraft();
+  const { viewer, dispatch } = useBookView();
+  const pageCount = usePageCount();
+  const statblock = nextStatblock(draft, viewer);
+  const teach = useExtractionState((state) => state.teach);
+  const { asked, items } = useChecks();
+  const toCheck = nextToCheckPlace(draft, viewer, { unseen: teach.result?.unseen ?? [], items, asked });
+  const turnTo = (place: StatblockPlace | null): void => {
+    if (place) dispatch({ type: 'goto', page: place.page, pageCount, show: place.statblockId });
+  };
+  const names = useMemo(() => statblockNames(draft.statblocks), [draft.statblocks]);
+  const allTicked = draft.statblocks.length > 0 && includedCount(draft) === draft.statblocks.length;
+  const found = teaches ? teachBarText(teach.state, items.length) : checkBarText(items.length);
+  const tickAll: TickAll = {
+    label: t(allTicked ? 'book.deselectAll' : 'book.selectAll'),
+    disabled: draft.statblocks.length === 0,
+    run: () => extraction.book.edit({ type: 'tickAll', included: !allTicked }),
+  };
+  return (
+    <div className="asi-book-bar asi-book-bar--extract">
+      <LibraryButton />
+      <SegmentedControl<ViewerMode>
+        compact
+        className="asi-book-bar__mode"
+        ariaLabel={t('book.mode.label')}
+        value={viewer.mode}
+        onChange={(mode) => dispatch({ type: 'mode', mode })}
+        options={[{ value: 'statblocks', label: t('book.mode.statblocks') }, { value: 'tokens', label: t('book.mode.tokens') }]}
+      />
+      <PageSteps>
+        <Button type="button" variant="secondary" size="sm" disabled={statblock === null} onClick={() => turnTo(statblock)}>{t('book.nextStatblock')}</Button>
+        <Button type="button" variant="secondary" size="sm" disabled={toCheck === null} onClick={() => turnTo(toCheck)}>{t('book.nextToCheck')}</Button>
+      </PageSteps>
+      <BookFind statblocks={names} />
+      <BookmarkButtons statblocks={names} />
+      <ViewButtons />
+      <BookBarMore tickAll={tickAll} onSystem={onSystem} onFixes={teaches ? onFixes ?? null : null} />
+      <div className="asi-book-bar__actions">
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          className="asi-book-bar__add"
+          aria-pressed={viewer.tool.kind === 'box'}
+          data-hidden={viewer.mode !== 'statblocks' || undefined}
+          aria-hidden={viewer.mode !== 'statblocks' || undefined}
+          tabIndex={viewer.mode === 'statblocks' ? undefined : -1}
+          onClick={() => dispatch(viewer.tool.kind === 'box' ? { type: 'cancel' } : { type: 'addBox', for: teaches ? 'teach' : 'add' })}
+        >
+          <SquareDashedMousePointer aria-hidden />{t('book.addStatblock')}
+        </Button>
+        {found && <span className="asi-book-bar__teach" role="status" data-busy={teach.state.phase.kind === 'reading' || undefined}>{found}</span>}
+        <span className="asi-book-bar__count">{t('book.count', { ticked: includedCount(draft), count: draft.statblocks.length })}</span>
+        <Button type="button" variant="ghost" size="sm" className="asi-book-bar__tick-all" disabled={tickAll.disabled} onClick={tickAll.run}>{tickAll.label}</Button>
+        <ImportButton onOptions={onOptions} onUndo={onUndo} />
+      </div>
+    </div>
+  );
+}

@@ -10,7 +10,7 @@ import { squareCellCentre, squareGridOf } from '../../grid/squareLattice';
 import { axialKey, hexLattice } from '../../grid/hexLattice';
 import type { MapRect } from '../../grid/cellNumbering';
 import { cellNumberer, type CellNumberer } from '../../grid/cellNumbersInRect';
-import { noteLinkTitle } from '../../utils/pathUtils';
+import { pinName } from '../../tools/pinNames';
 import { cssColorToHexNumber, getObsidianAccentColor } from '../utils/colorUtils';
 import { destroyTree } from '../utils/destroyTree';
 import { createHexLinkChip } from './hexLinkChip';
@@ -174,7 +174,7 @@ export class HexLinkRenderer {
 
     this.chip = createHexLinkChip({
       number: this.numberOf(next.hex),
-      title: next.pin ? noteLinkTitle(next.pin.notePath) : undefined,
+      title: next.pin ? pinName(next.pin) : undefined,
     });
     if (this.chip) {
       const center = axialToPixel(layout, next.hex);

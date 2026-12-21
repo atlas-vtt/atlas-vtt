@@ -7,6 +7,7 @@ import type { CreatureFilterDefinition } from '../../../../types/creatureFilterT
 import { useSystemPresets } from '../../../../react/hooks/useSystemPresets';
 import { useRoleTemplates } from '../../../../react/components/collection-settings/useRoleTemplates';
 import { collectionStatblockRoles } from '../../../../statblocks/roles/collectionStatblockRoles';
+import { COLLECTION_SETTINGS_CHANGED } from '../../../../services/assetEvents';
 
 /**
  * The creature filters a collection offers, its statblock templates' among them, kept current as
@@ -20,7 +21,7 @@ export function useCollectionFilterDefinitions(
   const [revision, setRevision] = useState(0);
 
   useEffect(() => {
-    const ref = app.workspace.on('atlas-vtt:collection-settings-changed', (changed) => {
+    const ref = app.workspace.on(COLLECTION_SETTINGS_CHANGED, (changed) => {
       if (changed === collectionId) setRevision((value) => value + 1);
     });
     return () => app.workspace.offref(ref);

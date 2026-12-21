@@ -1,0 +1,185 @@
+@import '../../../styles/tokens';
+@import '../../../styles/mixins';
+
+// ── Book Page Preview Window ──────────────────────────────────────────────
+// Floating preview of a PDF page linked by a map pin (BookPagePreviewWindow.ts).
+// Neutral Atlas surface, concentric corners, no close button, no accent on chosen/pinned state.
+
+.atlas-page-preview-window {
+  position: fixed;
+  z-index: 5;
+  pointer-events: auto;
+  overflow: hidden;
+  padding: 0;
+  touch-action: none;
+
+  @include atlas-elevated-surface;
+  @include atlas-panel-radius($surface-radius);
+
+  animation: note-preview-slide-in $transition-normal $transition-ease-out;
+
+  &.is-pinned {
+    cursor: grab;
+  }
+
+  &.is-dragging {
+    cursor: grabbing;
+    user-select: none;
+  }
+
+  &:focus {
+    outline: none;
+  }
+
+  &.is-stashed {
+    display: none;
+  }
+
+  &.is-restored {
+    animation: none;
+  }
+}
+
+.atlas-page-preview__host {
+  position: relative;
+  width: 100%;
+  height: 100%;
+
+  > canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+}
+
+.atlas-page-preview__skeleton {
+  position: absolute;
+  inset: 0;
+  background: var(--background-secondary);
+  pointer-events: none;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      color-mix(in oklch, var(--mono-100) 6%, transparent) 50%,
+      transparent 100%
+    );
+    animation: atlas-page-preview-shimmer 1.4s ease-in-out infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &::after {
+      animation: none;
+      opacity: 0;
+    }
+  }
+}
+
+.atlas-page-preview-window:is(.is-drawn, .is-unavailable) > .atlas-page-preview__skeleton {
+  display: none;
+}
+
+.atlas-page-preview__unavailable {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: $spacing-l;
+  text-align: center;
+  font-size: $font-ui-small;
+  color: var(--text-muted);
+  background: var(--background-primary);
+}
+
+.atlas-page-preview-window.is-unavailable > .atlas-page-preview__unavailable {
+  display: flex;
+}
+
+.atlas-page-preview__controls-root {
+  display: contents;
+}
+
+// Top-right controls cluster standing $surface-inset inside the preview border:
+// outer radius $radius-m is concentric with $surface-radius; buttons at $surface-inset inside
+// take $control-inset-radius, concentric with $radius-m.
+.atlas-page-preview__controls {
+  @include atlas-flex-row($surface-inset);
+  position: absolute;
+  top: $surface-inset;
+  right: $surface-inset;
+  z-index: 2;
+  padding: $surface-inset;
+  background: color-mix(in oklch, var(--background-primary) 92%, transparent);
+  border: $border-width-s solid color-mix(in oklch, var(--mono-100) $border-opacity-default, transparent);
+  border-radius: $radius-m;
+  box-shadow: $shadow-sm;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity $transition-fast $transition-ease;
+
+  @include atlas-hover-reveal {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+.atlas-page-preview-window:is(:hover, :focus-within) .atlas-page-preview__controls {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.atlas-page-preview__controls .atlas-page-preview__btn {
+  appearance: none;
+  border: none !important;
+  box-shadow: none !important;
+  outline: none;
+  @include atlas-ghost-button;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: $close-button-size;
+  height: $close-button-size;
+  padding: 0;
+  border-radius: $control-inset-radius;
+  cursor: pointer;
+  color: var(--text-muted);
+
+  &:hover {
+    color: var(--text-normal);
+  }
+
+  // Neutral chosen state: no accent fill or tint.
+  &.is-pinned {
+    background: var(--background-modifier-hover);
+    color: var(--text-normal);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--interactive-accent);
+    outline-offset: -2px;
+  }
+
+  svg {
+    width: $icon-s;
+    height: $icon-s;
+  }
+}
+
+@keyframes atlas-page-preview-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}

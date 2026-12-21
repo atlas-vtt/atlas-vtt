@@ -28,4 +28,9 @@ export const dashboard = {
   "dashboard.playerCharacters": "Giocatori ({count})",
   "dashboard.statblockScope": "Statblock mostrati",
   "dashboard.closeScreen": "Chiudi schermo del master",
+  "dashboard.linkKind": "Collega una nota o un libro",
+  "dashboard.notes": "Note",
+  "dashboard.books": "Libri",
+  "dashboard.bookNeedsReader": "Attiva il tuo lettore di libri per leggere questo libro qui.",
+  "dashboard.bookNotInLibrary": "Questo PDF non è tra i tuoi libri."
 } satisfies Translation;

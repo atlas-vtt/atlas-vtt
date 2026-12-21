@@ -5,6 +5,8 @@ import type { AssetData } from './useAssetData';
 import type { SelectionState } from './useSelectionHandlers';
 import { AssetManagerMemory, placeToRestore, type AssetManagerPlace, type RestoredPlace } from '../assetManagerMemory';
 import { isFolderOfTab } from '../utils/assetFolders';
+import { shownTabs } from '../../../../modules/optionalModules';
+import { SettingsService } from '../../../../services/SettingsService';
 
 interface RememberedPlaceDeps {
   isOpen: boolean;
@@ -36,13 +38,13 @@ export function useRememberedPlace({ isOpen, initialTab, data, sel, remember, pl
       mapCollection,
       defaultCollection: AssetService.defaultCollectionId(),
       folderExists: (folderId, collection, tab) => isFolderOfTab(data.app, folderId, collection, tab),
+      withBooks: shownTabs(SettingsService.forApp(data.app)?.get('hiddenTabs') ?? []).includes('books'),
     });
 
     apply(restored);
     sel.setSelectedFolderId(restored.folderId);
     sel.setSelectedTagIds(restored.tagIds);
-    sel.setSortBy(restored.sortBy);
-    sel.setSortOrder(restored.sortOrder);
+    sel.setSorts({ assets: { sortBy: restored.sortBy, sortOrder: restored.sortOrder }, books: restored.bookSort });
     sel.setSelectedAssetIds([]);
     sel.setSelectedFolderIds([]);
     sel.setSpawnCounts({});
@@ -59,8 +61,9 @@ export function useRememberedPlace({ isOpen, initialTab, data, sel, remember, pl
       mapCollection: openedOver.current,
       folderId: sel.selectedFolderId,
       tagIds: sel.selectedTagIds,
-      sortBy: sel.sortBy,
-      sortOrder: sel.sortOrder,
+      sortBy: sel.sorts.assets.sortBy,
+      sortOrder: sel.sorts.assets.sortOrder,
+      bookSort: sel.sorts.books,
     };
   });
 

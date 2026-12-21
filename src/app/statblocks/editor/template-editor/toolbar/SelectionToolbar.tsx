@@ -24,7 +24,6 @@ export interface SelectionToolbarProps {
   block: TemplateBlock;
   /** How many blocks are selected: the toolbar then says "3 blocks". */
   count: number;
-  editable: boolean;
   /** Whatever changes the block's place: re-measured when it changes. */
   revision: unknown;
   /** What the chip calls the tile: its kind ("Value", "Abilities"), or a part of the header by its name ("Challenge"). */
@@ -90,7 +89,7 @@ function AnchoredButton({ icon, label, shortcut, onPress, attribute }: {
  * so the tile's keys keep working.
  */
 export function SelectionToolbar(props: SelectionToolbarProps): React.JSX.Element {
-  const { layer, stage, block, revision, editable } = props;
+  const { layer, stage, block, revision } = props;
   const ref = useRef<HTMLDivElement>(null);
   const more = useRef<HTMLSpanElement>(null);
   const [placement, setPlacement] = useState<ToolbarPlacement>(HIDDEN_TOOLBAR);
@@ -148,19 +147,19 @@ export function SelectionToolbar(props: SelectionToolbarProps): React.JSX.Elemen
         <AnchoredButton icon={Settings2} label={t('templateEditor.options')} shortcut={shortcutText(['Shift'], '⏎')} attribute="data-options" onPress={props.onOptions} />
       )}
       {single && props.addPart && (
-        <ToolButton icon={BetweenVerticalEnd} label={props.addPart.label} isActive={false} disabled={!editable || !props.addPart.canAdd}
+        <ToolButton icon={BetweenVerticalEnd} label={props.addPart.label} isActive={false} disabled={!props.addPart.canAdd}
           {...(!props.addPart.canAdd && { subtitle: props.addPart.full })}
           onClick={props.addPart.onAdd} />
       )}
       {props.headerPart ? (
         <>
-          <ToolButton icon={Pencil} label={t('templateEditor.rename')} shortcut="⏎" isActive={false} disabled={!editable} onClick={props.headerPart.onRename} />
-          {props.headerPart.hideable && <ToolButton icon={EyeOff} label={t('templateEditor.hideFromCard')} isActive={false} disabled={!editable} onClick={props.onToggleHidden} />}
+          <ToolButton icon={Pencil} label={t('templateEditor.rename')} shortcut="⏎" isActive={false} onClick={props.headerPart.onRename} />
+          {props.headerPart.hideable && <ToolButton icon={EyeOff} label={t('templateEditor.hideFromCard')} isActive={false} onClick={props.onToggleHidden} />}
         </>
       ) : (
         <>
-          <ToolButton icon={Plus} label={t('templateEditor.addBelow')} shortcut="/" isActive={false} disabled={!editable} onClick={props.onAddBelow} />
-          <ToolButton icon={Trash2} label={t('templateEditor.delete')} shortcut="Del" isActive={false} disabled={!editable} onClick={props.onDelete} />
+          <ToolButton icon={Plus} label={t('templateEditor.addBelow')} shortcut="/" isActive={false} onClick={props.onAddBelow} />
+          <ToolButton icon={Trash2} label={t('templateEditor.delete')} shortcut="Del" isActive={false} onClick={props.onDelete} />
         </>
       )}
       <span ref={more} className="atlas-te-toolbar__more">

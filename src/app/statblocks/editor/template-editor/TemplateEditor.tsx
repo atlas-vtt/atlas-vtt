@@ -143,11 +143,9 @@ export function TemplateEditor(props: TemplateEditorProps): React.JSX.Element {
     editLabel, announce: state.announce, collectionId, collectionKeys, openOptions, playersRow, tableTyping,
   };
   // Focus goes back to the card: the selected tile, else the first thing on it.
-  // A template that turns read-only (reloaded as a newer format) shows its card again
-  const showRests = rests && !snapshot.readOnly;
   // The card's stage comes back when the recovery buttons go: the overlays need its element
   const [stage, setStage] = useState<HTMLDivElement | null>(null);
-  useLayoutEffect(() => setStage(stageRef.current), [showRests]);
+  useLayoutEffect(() => setStage(stageRef.current), [rests]);
   const toggleRests = (): void => {
     // Nothing of the card stays selected under the buttons
     if (!rests) state.select([]);
@@ -167,7 +165,7 @@ export function TemplateEditor(props: TemplateEditorProps): React.JSX.Element {
         style={{ '--atlas-te-panel-width': `${room.width}px` } as React.CSSProperties}
         onKeyDown={(event) => {
           // The recovery buttons keep their keys; the view's scope still undoes
-          if (showRests) return;
+          if (rests) return;
           if (!handleShellKey(event.nativeEvent, () => openOptions()) && !onKey(event.nativeEvent)) return;
           event.preventDefault();
           event.stopPropagation();
@@ -177,7 +175,6 @@ export function TemplateEditor(props: TemplateEditorProps): React.JSX.Element {
           rootRef={rootRef}
           stageRef={stageRef}
           session={session}
-          readOnly={snapshot.readOnly}
           record={EMPTY_RECORD}
           app={app}
           sourcePath={undefined}
@@ -195,13 +192,13 @@ export function TemplateEditor(props: TemplateEditorProps): React.JSX.Element {
                 snapshot={snapshot}
                 onSave={openSave}
                 menu={{
-                  startFromNote: app && !snapshot.readOnly ? () => chooseNoteToStartFrom(app, session) : undefined,
+                  startFromNote: app ? () => chooseNoteToStartFrom(app, session) : undefined,
                   diceRolls: () => setDiceRolls(true),
                   json: { open: json, toggle: () => (json ? closeJson() : setJson(true)) },
-                  rests: snapshot.readOnly ? undefined : { open: rests, toggle: toggleRests },
-                  deleteTemplate: app && snapshot.path !== null && !snapshot.readOnly ? () => setDeleting(templateUsage(app, snapshot.id)) : undefined,
+                  rests: { open: rests, toggle: toggleRests },
+                  deleteTemplate: app && snapshot.path !== null ? () => setDeleting(templateUsage(app, snapshot.id)) : undefined,
                   share: app && snapshot.path !== null && !snapshot.builtIn ? itemShareEntries(app, { kind: 'statblock-template', id: snapshot.id, name: snapshot.name }) : undefined,
-                  add: room.editorWidth === 'stacked' && !snapshot.readOnly
+                  add: room.editorWidth === 'stacked'
                     ? insertItems().map((item) => ({ label: t('templateEditor.addKind', { kind: item.label.toLowerCase() }), icon: 'plus', onClick: () => context.insert(item) }))
                     : undefined,
                 }}
@@ -210,7 +207,7 @@ export function TemplateEditor(props: TemplateEditorProps): React.JSX.Element {
             noteCover={json ? <TemplateJsonEditor onDone={closeJson} /> : undefined}
             focusText={focusText}
             stateBars={<TemplateStateBars session={session} snapshot={snapshot} />}
-            card={showRests ? (
+            card={rests ? (
               <TemplateRests app={app} session={session} snapshot={snapshot} collectionId={collectionId} onDone={toggleRests} />
             ) : (
               <Canvas
@@ -220,7 +217,6 @@ export function TemplateEditor(props: TemplateEditorProps): React.JSX.Element {
                 templateName={snapshot.name}
                 record={EMPTY_RECORD}
                 selection={state.selection}
-                editable={!snapshot.readOnly}
                 label={state.editing}
                 washId={state.washId}
                 onWashed={state.clearWash}
@@ -230,20 +226,20 @@ export function TemplateEditor(props: TemplateEditorProps): React.JSX.Element {
                 onRemovePart={(id, index) => state.settle(removePart(session, id, index), true)}
                 focusRequest={state.focusRequest}
                 empty={(
-                  <BlankCard onInsert={snapshot.readOnly ? undefined : (item) => context.insert(item)} />
+                  <BlankCard onInsert={(item) => context.insert(item)} />
                 )}
               />
             )}
             footer={(
               <>
-                <HiddenValueChips template={snapshot.template} editable={!snapshot.readOnly} onShow={(id) => state.settle(toggleHeaderPartHidden(session, id), true)} />
+                <HiddenValueChips template={snapshot.template} onShow={(id) => state.settle(toggleHeaderPartHidden(session, id), true)} />
                 <TemplateFooterLine snapshot={snapshot} />
               </>
             )}
           />
-          {room.editorWidth !== 'stacked' && !showRests && (
+          {room.editorWidth !== 'stacked' && !rests && (
             <EditorDock
-              onAdd={snapshot.readOnly ? undefined : context.insert}
+              onAdd={context.insert}
               canUndo={snapshot.canUndo || state.naming !== null}
               canRedo={snapshot.canRedo}
               onUndo={() => (state.naming ? state.naming.onCancel(true) : session.undo())}
@@ -280,7 +276,6 @@ export function TemplateEditor(props: TemplateEditorProps): React.JSX.Element {
             anchor={rootRef.current}
             diceSetId={snapshot.template.diceSetId ?? null}
             collectionId={collectionId}
-            readOnly={snapshot.readOnly}
             onPick={(id) => { setTemplateDiceSet(session, id); }}
             onClose={() => setDiceRolls(false)}
           />

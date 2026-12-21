@@ -12,7 +12,6 @@ export const CHOICES_FOCUS_KEY = 'choices';
 export interface ChoiceSettingsProps {
   field: TemplateField;
   session: EditorSession;
-  readOnly: boolean;
   edit: (changes: FieldChanges) => void;
 }
 
@@ -29,7 +28,7 @@ function choiceExample(field: TemplateField): string {
  * other text too, several options at once, and a number with each (and that
  * number's unit). Every statblock still keeps the value as one line of text.
  */
-export function ChoiceSettings({ field, session, readOnly, edit }: ChoiceSettingsProps): React.JSX.Element {
+export function ChoiceSettings({ field, session, edit }: ChoiceSettingsProps): React.JSX.Element {
   return (
     <>
       <TextSetting
@@ -37,20 +36,19 @@ export function ChoiceSettings({ field, session, readOnly, edit }: ChoiceSetting
         value={textFromList(field.options)}
         placeholder={t('templateEditor.choicesExample')}
         session={session}
-        disabled={readOnly}
         focusKey={CHOICES_FOCUS_KEY}
         onText={(text) => {
           const options = listFromText(text);
           if (!sameList(options, field.options)) edit({ options: options.length > 0 ? options : undefined });
         }}
       />
-      <SwitchSetting label={t('templateEditor.pickSeveral')} value={field.several === true} onChange={(several) => edit({ several: several || undefined })} disabled={readOnly} />
-      <SwitchSetting label={t('templateEditor.eachWithNumber')} value={field.numbered === true} onChange={(numbered) => edit({ numbered: numbered || undefined })} disabled={readOnly} />
+      <SwitchSetting label={t('templateEditor.pickSeveral')} value={field.several === true} onChange={(several) => edit({ several: several || undefined })} />
+      <SwitchSetting label={t('templateEditor.eachWithNumber')} value={field.numbered === true} onChange={(numbered) => edit({ numbered: numbered || undefined })} />
       {field.numbered && (
-        <TextSetting label={t('templateEditor.unit')} value={field.unit ?? ''} placeholder={t('templateEditor.unitExample')} session={session} disabled={readOnly}
+        <TextSetting label={t('templateEditor.unit')} value={field.unit ?? ''} placeholder={t('templateEditor.unitExample')} session={session}
           onText={(text) => edit({ unit: text.trim() ? text : undefined })} />
       )}
-      <SwitchSetting label={t('templateEditor.allowOther')} value={field.open === true} onChange={(open) => edit({ open: open || undefined })} disabled={readOnly} />
+      <SwitchSetting label={t('templateEditor.allowOther')} value={field.open === true} onChange={(open) => edit({ open: open || undefined })} />
       {(field.options?.length ?? 0) > 0 && <SettingNote>{t('templateEditor.choiceReads', { example: choiceExample(field) })}</SettingNote>}
     </>
   );

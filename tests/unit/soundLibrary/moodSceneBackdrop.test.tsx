@@ -17,12 +17,14 @@ function card(sceneImage: string): ReturnType<typeof render> {
 }
 
 describe('a scene\'s thumbnail behind its mood', () => {
-  it('has its place held by a breathing placeholder until it is painted, which then lets it go', () => {
+  it('has its place held by a breathing placeholder until it is painted, which then lets it go', async () => {
     const { container, unmount } = card('scene-a.thumb.jpg');
     const placeholder = container.querySelector('.atlas-sound-mood__scene-wait');
     expect(placeholder).not.toBeNull();
     expect(placeholder?.hasAttribute('data-settled')).toBe(false);
     act(() => { fireEvent.load(container.querySelector('img.atlas-sound-mood__scene')!); });
+    // Painted once decoded.
+    await act(async () => undefined);
     expect(container.querySelector('.atlas-sound-mood__scene-wait')?.hasAttribute('data-settled')).toBe(true);
     expect(container.querySelector('img.atlas-sound-mood__scene')?.hasAttribute('data-shown')).toBe(true);
     unmount();

@@ -24,6 +24,9 @@ $window-radius: var(--atlas-am-window-radius);
 /// corners: the frame border plus the header / sidebar padding.
 $window-corner-inset: calc(#{$border-width-m} + #{$spacing-m});
 
+/// Height of the sidebar's Tags header row; shared with the location bar so both rows align on one centre line.
+$tags-header-height: 24px;
+
 /// Icon buttons inside a search field: the 24 px target WCAG 2.2 asks for at least.
 $search-button-size: 24px;
 

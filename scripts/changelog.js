@@ -5,6 +5,9 @@ const { parseVersion } = require('./release-channel');
 
 const VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 const PENDING_FILE = 'changelog/Unreleased.md';
+/** Every new line of notes in main.js eats the bundle budget, so older releases are only on the website. */
+const RECENT_FEATURE_RELEASES = 6;
+const BUNDLED_FILE = 'src/app/changelog/recentReleases.json';
 const read = (root, file) => fs.readFileSync(path.join(root, file), 'utf8');
 const hash = value => createHash('sha256').update(value).digest('hex');
 const compare = (a, b) => a.localeCompare(b, 'en', { numeric: true });
@@ -75,6 +78,16 @@ function pendingRelease(root, version) {
   return markdown ? { version, title: `Coming in ${base}`, markdown } : null;
 }
 
+/** The releases of the newest feature releases (x.y), each with its fixes, so a burst of hotfixes does not shorten what is kept. */
+function recentReleases(releases, count = RECENT_FEATURE_RELEASES) {
+  const kept = new Set();
+  return releases.filter(release => {
+    const feature = release.version.split('.').slice(0, 2).join('.');
+    if (kept.size < count) kept.add(feature);
+    return kept.has(feature);
+  });
+}
+
 function formatRelease(release) {
   return `# Atlas VTT ${release.version} — ${release.title}\n\n${release.date}\n\n${nestHeadings(release.markdown, 2)}\n`;
 }
@@ -92,9 +105,12 @@ function generateChangelog(root, { check = false } = {}) {
   if (manifest.version !== pkg.version) throw new Error('Manifest/package version mismatch');
   const releases = readReleases(root, manifest.version);
   const pending = pendingRelease(root, manifest.version);
-  const bundle = { version: manifest.version, releases: pending ? [pending, ...releases] : releases };
+  const withPending = list => (pending ? [pending, ...list] : list);
+  const bundle = { version: manifest.version, releases: withPending(releases) };
   const outputs = {
+    // The website builds its changelog pages from this file on the stable branch, so it keeps every release.
     'src/app/changelog/releases.json': `${JSON.stringify(bundle, null, 2)}\n`,
+    [BUNDLED_FILE]: `${JSON.stringify({ version: manifest.version, releases: withPending(recentReleases(releases)) }, null, 2)}\n`,
     'CHANGELOG.md': '# Atlas VTT changelog\n\n<!-- Generated from changelog/*.md. Run npm run changelog:generate. -->\n\n' +
       releases.map(release => `## ${release.version} — ${release.title}\n\n${release.date}\n\n${nestHeadings(release.markdown, 3)}\n`).join('\n'),
   };
@@ -114,7 +130,7 @@ function generateChangelog(root, { check = false } = {}) {
 function buildFingerprint(root) {
   return {
     manifest: hash(read(root, 'manifest.json')),
-    notes: hash(read(root, 'src/app/changelog/releases.json')),
+    notes: hash(read(root, BUNDLED_FILE)),
     main: hash(read(root, 'dist/main.js')),
     styles: hash(read(root, 'dist/styles.css')),
   };
@@ -135,7 +151,7 @@ function validateBuild(root) {
   }
 }
 
-module.exports = { readReleases, readPendingNotes, pendingRelease, generateChangelog, formatRelease, formatPrerelease, stampBuild, validateBuild };
+module.exports = { RECENT_FEATURE_RELEASES, readReleases, readPendingNotes, pendingRelease, generateChangelog, formatRelease, formatPrerelease, stampBuild, validateBuild };
 
 if (require.main === module) {
   try {

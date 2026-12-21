@@ -28,13 +28,6 @@
         height: $icon-s;
       }
     }
-
-    // A count is information, so it reads at AA (the shared tab mixin's is faint).
-    .atlas-tab-count {
-      min-width: 2ch;
-      text-align: left;
-      color: var(--text-muted);
-    }
   }
 
   // The Armarium is a place beside the library, not an asset type: a hairline sets it apart from the tabs before it.
@@ -77,13 +70,6 @@
 
   .atlas-tab-label {
     @include atlas-truncate;
-  }
-
-  .atlas-tab-count {
-    color: var(--text-muted);
-    font-size: $font-ui-smaller;
-    font-weight: $font-weight-normal;
-    font-variant-numeric: tabular-nums;
   }
 
   .atlas-am-tab-menu-chevron {
@@ -208,8 +194,8 @@
     right: $spacing-m;
     z-index: 2;
     width: auto;
-    // Covers the controls of the row around the field as well.
-    box-shadow: 0 0 0 $spacing-m var(--background-primary);
+    // Covers the controls of the row around the field without extending past the header's bottom padding ($spacing-s).
+    box-shadow: 0 0 0 $spacing-s var(--background-primary);
     opacity: 0;
     transform: scale(0.98);
     pointer-events: none;
@@ -266,6 +252,12 @@
 
 .atlas-am-toolbar-right--armarium {
   grid-template-columns: none;
+
+  // Back to the library, at the size of the store's actions beside it.
+  > .atlas-am-icon-btn.btn {
+    width: $header-control-height;
+    height: $header-control-height;
+  }
 }
 
 .atlas-am-armarium-actions {

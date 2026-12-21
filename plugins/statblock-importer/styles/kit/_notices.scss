@@ -1,0 +1,43 @@
+// The importer's notices (`src/ui/notice/notices.ts`): Obsidian's, in the look of Atlas's notice card, and placed in
+// Obsidian's container as Atlas places it while one of them is there, so the two kinds stand as one column.
+
+@use 'tokens' as *;
+@use 'surfaces' as *;
+
+@mixin atlas-notices {
+  .asi-importer.asi-notice-host {
+    z-index: 10100;
+    top: 0;
+    padding: $spacing-s;
+    overflow: visible;
+  }
+
+  .asi-importer.asi-notice.notice {
+    @include atlas-elevated-surface;
+    @include atlas-panel-radius($surface-radius);
+    padding: $spacing-m;
+
+    position: relative;
+    // A press on it is the notice's, also where a plugin makes the window's top band drag the window.
+    -webkit-app-region: no-drag;
+    color: var(--text-normal);
+    font-size: $font-ui-small;
+    line-height: var(--line-height-tight);
+    // Moved by the importer itself (`noticeMotion.ts`): Obsidian's slide, set inline, would outrank it.
+    transition: none !important;
+    transform-origin: top right;
+
+    &.asi-notice--leaving {
+      pointer-events: none;
+    }
+
+    &.asi-notice-entering {
+      opacity: 0;
+      transform: translateY(-16px) scale(0.94);
+
+      @media (prefers-reduced-motion: reduce) {
+        transform: none;
+      }
+    }
+  }
+}

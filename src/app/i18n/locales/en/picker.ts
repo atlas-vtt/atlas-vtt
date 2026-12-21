@@ -9,4 +9,7 @@ export const picker = {
   'picker.search.notes': 'Search notes',
   'picker.searchPlaceholder.bases': 'Search bases…',
   'picker.searchPlaceholder.notes': 'Search notes…',
+  'picker.none.books': 'No books match “{query}”',
+  'picker.search.books': 'Search books',
+  'picker.searchPlaceholder.books': 'Search books…',
 } as const satisfies Record<string, Message>;

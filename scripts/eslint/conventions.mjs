@@ -36,7 +36,7 @@ const MAP_TOKEN_READERS = [
   'src/app/clipboard/**/*.{ts,tsx}',
   'src/app/PixiRendererOrchestrator.ts',
   'src/app/react/useMapNavigationHotkeys.ts',
-  'src/app/online/gm/{TokenShare,sceneInputs,gmMarks,dragRulers,MapLayerShare,LiveShare,playerMoves,playerDrags,playerTokenVision}.ts',
+  'src/app/online/gm/{TokenShare,sceneInputs,gmMarks,dragRulers,MapLayerShare,LiveShare,playerMoves,playerDrags,playerTurns,playerTokenVision}.ts',
   'src/app/api/tokenAccess.ts',
 ];
 const LEVEL_OBJECT_READERS = [
@@ -702,7 +702,6 @@ export const CONVENTIONS = [
       'src/app/levels/levelEdits.ts',
       'src/app/packages/components/asset-manager/token-creator/previewItems.ts',
       'src/app/pixi/lighting/RoomEditor.ts',
-      'src/app/react/components/ResponsiveWidgetBar.tsx',
       'src/app/react/components/dice/useDiceToasts.ts',
       'src/app/services/AssetService.ts',
       'src/app/services/assetImageFiles.ts',

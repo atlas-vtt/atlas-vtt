@@ -13,9 +13,15 @@ const PLAYER_ID = /^[A-Za-z0-9_-]{1,64}$/;
  * The files follow the campaign's folder and the map's path when either is renamed, go with the campaign or
  * the scene when it is deleted, and sync like the campaign's other files. A campaign without a folder keeps nothing,
  * and nothing is written for a player who is no longer one of its players (`isPlayer`): their files went with them.
+ * The campaign's file is the one Atlas keeps it in unless `campaignFile` names it.
  */
 export class VaultMemoryStore implements MemoryStore {
-  constructor(private readonly app: App, private readonly campaignId: string, private readonly isPlayer: (player: string) => boolean) {}
+  constructor(
+    private readonly app: App,
+    private readonly campaignId: string,
+    private readonly isPlayer: (player: string) => boolean,
+    private readonly campaignFile: (campaignId: string) => string | null = (id) => CampaignFiles.forApp(app)?.pathOf(id) ?? null,
+  ) {}
 
   read(floor: MemoryFloor, player: string): Promise<MemoryPng | null> {
     const path = this.pathOf(floor, player);
@@ -45,14 +51,14 @@ export class VaultMemoryStore implements MemoryStore {
   }
 
   /** The folder of `floor`'s memories in the campaign's folder; null while the campaign has none. */
-  private folderOf(floor: MemoryFloor): string | null {
+  folderOf(floor: MemoryFloor): string | null {
     const campaign = this.campaignFolder();
     return campaign === null ? null : floorMemoryFolder(campaign, currentMapPath(this.app, floor.mapPath), floor.level);
   }
 
   private campaignFolder(): string | null {
-    const campaignFile = CampaignFiles.forApp(this.app)?.pathOf(this.campaignId);
-    return campaignFile == null ? null : campaignFolderOf(campaignFile);
+    const campaignFile = this.campaignFile(this.campaignId);
+    return campaignFile === null ? null : campaignFolderOf(campaignFile);
   }
 
   private pathOf(floor: MemoryFloor, player: string): string | null {

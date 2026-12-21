@@ -27,16 +27,17 @@ export interface RowMenuContext {
   beginRename: (row: LibraryRow) => void;
 }
 
-/** What a sound's record holds: its trim, for every file the menu acts on. Rights to a file are the GM's to know (owner, 2026-11-03). */
-function recordEntries(context: RowMenuContext, files: readonly LibraryFile[]): ContextMenuEntry[] {
-  const { actions, sound } = context;
-  const trim = sound?.trimDb ?? 0;
+/**
+ * Loudness, set for every file the menu acts on and shown as the record of the row it opened from stands: the submenu
+ * stays open and reads the record again after each press. Rights to a file are the GM's to know (owner, 2026-11-03).
+ */
+function loudnessSubmenu(actions: LibraryActions, file: LibraryFile, files: readonly LibraryFile[]): ContextMenuEntry {
   const setTrim = (db: number): void => actions.edit(files, { trimDb: db === 0 ? undefined : clampTrim(db) });
-  return [
-    {
+  const children = (): ContextMenuEntry[] => {
+    const trim = actions.recordOf(file)?.trimDb ?? 0;
+    return [{
       type: 'item',
       label: t('audio.trim'),
-      icon: 'volume-2',
       keepOpen: true,
       onClick: () => undefined,
       stepper: {
@@ -46,8 +47,9 @@ function recordEntries(context: RowMenuContext, files: readonly LibraryFile[]): 
         onIncrement: () => setTrim(trim + 1),
         canDecrement: trim > -MAX_TRIM_DB,
       },
-    },
-  ];
+    }];
+  };
+  return { type: 'submenu', label: t('audio.trim'), icon: 'volume-2', children, subscribe: actions.onRecords };
 }
 
 /** Music rows go to the Armarium: one as a track, a selection of several as an album. */
@@ -74,7 +76,7 @@ export function rowMenu(row: LibraryRow, context: RowMenuContext): ContextMenuEn
     { type: 'item', label: t('audio.library.rename'), icon: 'pencil', disabled: entries.length !== 1, onClick: () => context.beginRename(row) },
     ...(moveTo === null ? [] : [{ type: 'item' as const, label: t(moveTo === 'music' ? 'audio.library.moveToMusic' : 'audio.library.moveToAmbience'), icon: 'arrow-right-left', onClick: () => actions.move(entries, moveTo) }]),
     tagsSubmenu(actions, files, context.rootTags),
-    ...recordEntries(context, files),
+    loudnessSubmenu(actions, row.file, files),
     { type: 'item', label: t('audio.loopPoints'), icon: 'repeat', disabled: files.length !== 1 || !context.sound, ...(context.sound?.loop && { detail: loopText(context.sound.loop) }), onClick: () => actions.askLoop(row.file, context.sound) },
     { type: 'item', label: t('audio.startAtLoopIn'), checked: context.sound?.startAtLoopIn === true, disabled: !context.sound?.loop, onClick: () => actions.edit(files, { startAtLoopIn: context.sound?.startAtLoopIn ? undefined : true }) },
     ...shareEntries(actions, files),

@@ -85,6 +85,15 @@ describe('changelog announcements', () => {
     service.showUpdates();
     expect(dialogs).toHaveLength(1);
   });
+  it('shows every bundled release as new when the last seen version is older than the bundle', () => {
+    const { service, values } = setup({ last: '0.0.5' });
+    service.showUpdates();
+    expect(dialogs).toHaveLength(1);
+    expect(dialogs[0]!.options.releases.map((release: { version: string }) => release.version)).toEqual(['0.1.10', '0.1.9', '0.1.8']);
+    expect([...dialogs[0]!.options.newVersions]).toEqual(['0.1.10', '0.1.9', '0.1.8']);
+    dialogs[0]!.options.onClose(true);
+    expect(values.get(CHANGELOG_STORAGE_KEY)).toBe('0.1.10');
+  });
   it('lets beta builds browse the targeted release without announcing or acknowledging', () => {
     const { service, values } = setup({ last: '0.1.8', version: '0.1.10-beta.2', bundleVersion: '0.1.10-beta.2' });
     service.showUpdates();

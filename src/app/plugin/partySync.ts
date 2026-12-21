@@ -4,6 +4,7 @@ import { CampaignPlay } from '../campaigns/campaignPlay';
 import { CharacterFiles } from '../campaigns/partyValues/CharacterFiles';
 import { PartySync } from '../campaigns/partyValues/PartySync';
 import { AssetService } from '../services/AssetService';
+import { REFRESH_ASSETS } from '../services/assetEvents';
 
 /**
  * Opens the app's `PartySync` before the views, so every restored map view joins it. It starts
@@ -23,7 +24,7 @@ export function registerPartySync(plugin: Plugin, campaigns: CampaignFiles, camp
     ready: campaignsRead.then(() => characters.load()),
   });
   PartySync.register(app, sync);
-  plugin.registerEvent(app.workspace.on('atlas-vtt:refresh-assets', () => sync.charactersChanged()));
+  plugin.registerEvent(app.workspace.on(REFRESH_ASSETS, () => sync.charactersChanged()));
   // The library's tokens are known once its index is read, after the storage is ready.
   void campaignsRead.then(() => assets.initialize()).then(() => sync.charactersChanged(), () => undefined);
   plugin.register(() => {

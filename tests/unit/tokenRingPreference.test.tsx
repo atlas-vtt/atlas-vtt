@@ -10,6 +10,7 @@ import { saveTokenPreviews } from '../../src/app/packages/components/asset-manag
 import { createInMemoryApp } from '../mocks/inMemoryVault';
 import { AssetService } from '../../src/app/services/AssetService';
 import type { TokenPreview } from '../../src/app/packages/components/asset-manager/token-creator/types';
+import { cropReset } from '../../src/app/packages/components/asset-manager/token-creator/cropMath';
 import type { TokenGroupContainer } from '../../src/app/pixi/token-renderer/types';
 const crop = vi.hoisted(() => vi.fn());
 vi.mock('../../src/app/packages/components/asset-manager/token-creator/tokenImages', () => ({ cropTokenImage: crop, optimizeUpload: vi.fn() }));
@@ -109,4 +110,13 @@ it('retains the original stored ringed crop when switching off and back on', () 
   expect(result.current.previews[0]?.imageScale).toBe(1);
   act(() => result.current.update('existing', { showRing: true }));
   expect(result.current.previews[0]).toMatchObject({ imageScale: original.imageScale, imagePosition: original.imagePosition });
+});
+
+it('crops a token stored without a ring as a new token when its ring is turned on', () => {
+  const { result } = renderHook(() => useTokenPreviews('token'));
+  act(() => result.current.reset({ id: 'existing', name: 'Goblin', imageUrl: 'goblin.webp', tags: [], showRing: false }));
+  act(() => result.current.update('existing', { showRing: true }));
+  expect(result.current.previews[0]).toMatchObject({ showRing: true, ...cropReset({ file: new File(['art'], 'goblin.png') }) });
+  act(() => result.current.update('existing', { showRing: false }));
+  expect(result.current.previews[0]).toMatchObject({ showRing: false, imageScale: 1, imagePosition: { x: 0, y: 0 } });
 });

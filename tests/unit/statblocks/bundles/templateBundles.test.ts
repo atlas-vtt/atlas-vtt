@@ -9,6 +9,7 @@ import { openCollectionImport, type ImportDecision } from '../../../../src/app/s
 import { readInstallRecord } from '../../../../src/app/services/collectionBundle/installRecord';
 import { NoteFieldWriter } from '../../../../src/app/statblocks/notes/NoteFieldWriter';
 import { findCode } from '../../../../src/app/statblocks/model/fsCodeKeys';
+import { TEMPLATE_VERSION } from '../../../../src/app/statblocks/model/templateTypes';
 import { MARSH_CREATURE_JSON } from '../../../fixtures/statblockTemplateFixtures';
 import { createInMemoryApp, parseFrontmatter, type InMemoryApp } from '../../../mocks/inMemoryVault';
 
@@ -105,6 +106,13 @@ describe('exporting a collection with statblock templates', () => {
     expect(await text(MARSH_PATH)).toBe(packed());
     expect(findCode(JSON.parse((await text(MARSH_PATH))!))).toEqual([]);
     expect(manifest.collection.settings).toMatchObject({ statblockRoles: [ROLE], statblockRoleFolders: { monster: 'atlas-vtt/collections/Fen/Monsters' } });
+  });
+
+  it('packs a template numbered above this Atlas\' format as this Atlas\' format', async () => {
+    const creator = await creatorVault();
+    creator.vault.files.set(MARSH_PATH, withCode().replace(`"version": ${TEMPLATE_VERSION}`, `"version": ${TEMPLATE_VERSION + 1}`));
+    const { text } = await unzip(await release(creator));
+    expect(await text(MARSH_PATH)).toBe(packed());
   });
 
   it('says format 6 when it packs no template', async () => {

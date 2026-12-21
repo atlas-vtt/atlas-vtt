@@ -33,10 +33,21 @@ export interface PinnedNotePreview extends PreviewWindowLayout {
   view?: NoteViewState;
 }
 
+/**
+ * A pinned preview of the book's page a pin links (`BookPagePreview`), saved beside the notes' as the pin's. It has no
+ * `notePath`, so an older Atlas, which reads only previews with one, passes over it and keeps it in the file.
+ */
+export interface PinnedPagePreview extends PreviewWindowLayout {
+  anchorId: string;
+  kind: 'book-page';
+  /** True while the pinned preview is tucked into the companion's book stash. */
+  stashed?: boolean;
+}
+
 export interface PinnedNotePreviewSlice {
   /** Keyed by anchor id: a pin or token has at most one preview. */
-  pinnedNotePreviews: Record<string, PinnedNotePreview>;
-  savePinnedNotePreview: (preview: PinnedNotePreview) => void;
+  pinnedNotePreviews: Record<string, PinnedNotePreview | PinnedPagePreview>;
+  savePinnedNotePreview: (preview: PinnedNotePreview | PinnedPagePreview) => void;
   removePinnedNotePreview: (anchorId: string) => void;
 }
 
@@ -60,12 +71,14 @@ function isNoteViewState(value: unknown): value is NoteViewState {
   return (value.mode === undefined || value.mode === 'source' || value.mode === 'preview') && isRecord(value.eState);
 }
 
+const isLayout = (value: Record<string, unknown>): boolean => [value.left, value.top, value.width, value.height].every((n) => typeof n === 'number' && Number.isFinite(n));
+
 function isPinnedNotePreview(value: unknown): value is PinnedNotePreview {
   if (!isRecord(value)) return false;
-  const { anchorId, notePath, left, top, width, height, view } = value;
+  const { anchorId, notePath, view } = value;
   return typeof anchorId === 'string'
     && typeof notePath === 'string'
-    && [left, top, width, height].every((n) => typeof n === 'number' && Number.isFinite(n))
+    && isLayout(value)
     && (view === undefined || isNoteViewState(view));
 }
 
@@ -73,4 +86,17 @@ function isPinnedNotePreview(value: unknown): value is PinnedNotePreview {
 export function readPinnedNotePreviews(value: unknown): PinnedNotePreview[] {
   if (!isRecord(value)) return [];
   return Object.values(value).filter(isPinnedNotePreview);
+}
+
+/** The valid pinned previews of book pages among a map's saved previews. */
+export function readPinnedPagePreviews(value: unknown): PinnedPagePreview[] {
+  if (!isRecord(value)) return [];
+  return Object.values(value).filter((entry): entry is PinnedPagePreview =>
+    isRecord(entry)
+    && entry.kind === 'book-page'
+    && typeof entry.anchorId === 'string'
+    && entry.notePath === undefined
+    && isLayout(entry)
+    && (entry.stashed === undefined || typeof entry.stashed === 'boolean'),
+  );
 }

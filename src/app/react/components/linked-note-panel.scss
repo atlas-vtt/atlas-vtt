@@ -26,7 +26,6 @@
 .atlas-linked-note-header {
   @include atlas-flex-row($spacing-m);
   padding: $spacing-m;
-  border-bottom: $border-width-s solid var(--divider-color);
   flex-shrink: 0;
 }
 
@@ -74,6 +73,37 @@
   display: flex;
   flex-direction: column;
   overflow-y: auto;
+}
+
+// A book, shown by its provider in a box it fills (`BookHost`).
+.atlas-dm-book-host {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+// A linked PDF no provider shows here: one quiet line where the book would be.
+.atlas-dm-book-missing {
+  margin: auto;
+  padding: $spacing-m;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+// Notes or books: the choice stands above the picker, as far in as its search.
+.atlas-dm-link-picker {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  padding-top: $spacing-m;
+}
+
+.atlas-dm-link-kind {
+  margin: 0 $spacing-m;
 }
 
 // The note rendered, where the workspace gave it no leaf of its own (`NoteContent`)
@@ -174,6 +204,14 @@
     background: var(--background-modifier-active-hover);
     transform: scale(0.98);
   }
+}
+
+// A book's cover in the row's square.
+.atlas-linked-note-item-cover {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
 }
 
 .atlas-linked-note-item-icon {

@@ -12,6 +12,10 @@ it('groups tokens with encounters and maps with scenes', () => {
     .toEqual(['tokens', 'tokens', 'maps', 'maps']);
 });
 
+it('gives books their own tags', () => {
+  expect([tagGroupOfTab('books'), tagGroupOfTab('party')]).toEqual(['books', 'tokens']);
+});
+
 it('leaves grouped tags alone and groups older tags by the assets that carry them', () => {
   const grouped = { 'maps:forest': { id: 'forest', name: 'Forest', group: 'maps' as const } };
   expect(groupLegacyTags(grouped, [])).toBeNull();
@@ -21,6 +25,18 @@ it('leaves grouped tags alone and groups older tags by the assets that carry the
     'tokens:boss': { id: 'boss', name: 'Boss', group: 'tokens' },
     ...grouped,
   });
+});
+
+it('puts an older tag no asset carries into the token and map groups, never among the books, which came after', () => {
+  expect(groupLegacyTags({ unused: { id: 'unused', name: 'Unused' } }, [asset('token', ['boss'])])).toEqual({
+    'tokens:unused': { id: 'unused', name: 'Unused', group: 'tokens' },
+    'maps:unused': { id: 'unused', name: 'Unused', group: 'maps' },
+  });
+});
+
+it('leaves book tags under their group key', () => {
+  const grouped = { 'books:bestiary': { id: 'bestiary', name: 'Bestiary', group: 'books' as const } };
+  expect(groupLegacyTags(grouped, [])).toBeNull();
 });
 
 it('adds a tag by name and removes it whether it was stored by id or name', () => {

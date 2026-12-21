@@ -9,6 +9,7 @@ import { mayStartSidekick } from '../../gm/account/accountView.ts';
 import { AccountSignIn } from '../../gm/account/AccountSignIn';
 import { signInActions, signInPrompt } from '../../gm/account/signInPrompt.ts';
 import { useAccountView } from '../../gm/account/useAccountView.ts';
+import { LINK_TAKEN_TEXT } from '../../gm/createdTable.ts';
 import type { GmScreenSession, GmScreenView } from '../GmScreenSession.ts';
 import { AllowPrompt } from './AllowPrompt';
 import { useDeviceFold, type DeviceFoldState } from './deviceFold.ts';
@@ -34,11 +35,23 @@ interface GmScreenPanelProps {
 /** A leaving panel takes no press: it goes as a press would find it gone. */
 const leaving = (variants: Variants): Variants => ({ ...variants, exit: { ...(variants.exit as object), pointerEvents: 'none' } });
 
-/** While it is off: what Sidekick is, the shared sign-in until the account may start Sidekick, then Start (and why it did not start or ended). */
+/**
+ * While it is off: what Sidekick is, the shared sign-in until the account may start Sidekick, then Start (and why it did not start or ended).
+ * A link the relay bound to another account never starts for this one, so New link stands in Start's place and starts on the new link;
+ * it appears under a pointer that pressed Start, so it waits a moment before it takes a press.
+ */
 function StoppedBody({ session, view, account }: Omit<GmScreenPanelProps, 'onClose'>): React.JSX.Element {
   const accountView = useAccountView(account);
   const prompt = mayStartSidekick(accountView) ? null : signInPrompt(accountView, { intro: null, unreachable: null });
   const actions = useMemo(() => signInActions(account), [account]);
+  const linkTaken = prompt === null && view.problem === LINK_TAKEN_TEXT;
+  const armed = useArmed(String(linkTaken), true);
+  const start = (): void => {
+    if (!linkTaken) return void session.start();
+    if (!armed) return;
+    session.newLink();
+    void session.start();
+  };
   return (
     <>
       <div className="atlas-gm-screen-hero">
@@ -48,8 +61,8 @@ function StoppedBody({ session, view, account }: Omit<GmScreenPanelProps, 'onClo
       {prompt !== null && <AccountSignIn prompt={prompt} actions={actions} />}
       {prompt === null && view.problem !== null && <p className="atlas-sign-in__status atlas-online-tone--amber" role="status">{view.problem}</p>}
       {(prompt === null || prompt.startWaits) && (
-        <Button type="button" className="atlas-gm-screen-start" disabled={prompt !== null || view.status === 'starting'} onClick={() => void session.start()}>
-          {view.status === 'starting' ? t('gmScreen.starting', { name: NAME }) : t('gmScreen.start', { name: NAME })}
+        <Button type="button" className="atlas-gm-screen-start" disabled={prompt !== null || view.status === 'starting'} aria-disabled={(linkTaken && !armed) || undefined} onClick={start}>
+          {view.status === 'starting' ? t('gmScreen.starting', { name: NAME }) : linkTaken ? t('gmScreen.newLink') : t('gmScreen.start', { name: NAME })}
         </Button>
       )}
     </>

@@ -20,7 +20,12 @@ async function makeScene(app: App, campaign: Campaign, service: CampaignService,
   const assets = AssetService.getInstance(app);
   const map = await assets.getAssetById(mapId);
   if (map?.type !== 'map') return null;
-  const { file, asset } = await createScene(app, assets, { name: freeSceneName(app, map.collection, map.name), collectionId: map.collection, background: map.mapFilePath });
+  const { file, asset } = await createScene(app, assets, {
+    name: freeSceneName(app, map.collection, map.name),
+    collectionId: map.collection,
+    background: map.mapFilePath,
+    ...(map.tags.length > 0 && { tags: map.tags }),
+  });
   service.update(campaign.id, { worldMap: asset.id });
   return file;
 }

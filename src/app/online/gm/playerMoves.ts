@@ -65,6 +65,11 @@ export class PlayerMoves {
     if (this.waiting.size > 0 && !this.drags.gmHolds(state)) this.schedule();
   }
 
+  /** Whether the GM is pressing or dragging tokens (`PlayerDrags.gmHolds`). */
+  gmHolds(state: MoveState): boolean {
+    return this.drags.gmHolds(state);
+  }
+
   /** A drag message: the token follows the player's pointer on the GM's map. */
   drag(from: string, drag: PlayerDrag): void {
     this.drags.receive(from, drag);

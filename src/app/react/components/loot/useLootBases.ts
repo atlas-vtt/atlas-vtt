@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { App, TAbstractFile } from 'obsidian';
 import { AssetService } from '../../../services/AssetService';
 import { isLootBaseLoaded, LootBaseReader, needsBases, type LootBase } from '../../../loot/LootBaseReader';
+import { COLLECTION_SETTINGS_CHANGED } from '../../../services/assetEvents';
 
 export interface LootLibrary {
   /** The bases in the order given, each as soon as it has been read. */
@@ -40,7 +41,7 @@ export function useCollectionLoot(app: App, collectionId: string | null): Collec
       setLoot((current) => (sameLoot(current, next) ? current : next));
     };
     update();
-    const ref = app.workspace.on('atlas-vtt:collection-settings-changed', (changedId) => {
+    const ref = app.workspace.on(COLLECTION_SETTINGS_CHANGED, (changedId) => {
       if (changedId === collectionId) update();
     });
     return () => app.workspace.offref(ref);

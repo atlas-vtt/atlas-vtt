@@ -1,0 +1,186 @@
+// The book's bookmarks in its bar, listed under their button. A marked page takes the neutral look.
+@use '../kit/tokens' as *;
+@use '../kit/mixins' as *;
+
+$list-width: 420px;
+$list-max-height: 60vh;
+
+@mixin bar-popover {
+  @include atlas-select-popover;
+  right: auto;
+  width: $list-width;
+  max-width: 80vw;
+  max-height: $list-max-height;
+  padding: $spacing-xs;
+  white-space: normal;
+}
+
+@mixin bar-row {
+  @include atlas-flex-row($spacing-s);
+  box-sizing: border-box;
+  min-height: var(--input-height);
+  padding: $spacing-xs $spacing-s;
+  border-radius: $radius-m;
+  font-size: $font-ui-small;
+  color: var(--text-normal);
+  cursor: pointer;
+
+  > svg {
+    flex: none;
+    width: $icon-s;
+    height: $icon-s;
+    color: var(--text-muted);
+  }
+}
+
+@mixin scan-find {
+  .asi-importer {
+    .asi-book-marks {
+      position: relative;
+      flex: none;
+    }
+
+    .asi-book-marks {
+      @include atlas-flex-row(0);
+    }
+
+    // A marked page fills the bookmark, Zen mode its leaf.
+    .asi-book-marks__toggle[aria-pressed='true'] svg,
+    .asi-zen-toggle[aria-pressed='true'] svg {
+      fill: currentColor;
+    }
+
+    .asi-book-marks__open svg {
+      width: $icon-s;
+      height: $icon-s;
+    }
+
+    .asi-book-marks__list {
+      @include bar-popover;
+      width: auto;
+      min-width: 220px;
+      // A long name ends in "…" here; it never widens the list past its panel.
+      max-width: min($list-width, 80vw);
+      overflow-y: auto;
+    }
+
+    .asi-book-marks__rows {
+      display: flex;
+      flex-direction: column;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .asi-book-marks__row {
+      @include atlas-flex-row($spacing-xs);
+      @include atlas-row-pressed-by('.asi-book-marks__go');
+      @include atlas-row-pressed-by('.asi-reader-side__row');
+      // As tall with its buttons as without them.
+      min-height: var(--input-height);
+      border-radius: $radius-m;
+
+      // The last of its controls stands as far from the row's end as from its top and foot.
+      &:has(> .asi-book-marks__action) {
+        padding-inline-end: $surface-inset;
+      }
+
+      @media (hover: hover) {
+        &:hover {
+          background: var(--background-modifier-hover);
+        }
+      }
+    }
+
+    .asi-book-marks__go {
+      @include bar-row;
+      flex: 1 1 auto;
+      min-width: 0;
+      justify-content: flex-start;
+      height: auto;
+      background: transparent;
+      box-shadow: none;
+      border: none;
+      text-align: start;
+
+      &,
+      &:hover,
+      &:focus,
+      &:focus-visible {
+        background: transparent;
+        @include atlas-row-body;
+        box-shadow: none;
+        outline: none;
+      }
+    }
+
+    .asi-book-marks__name {
+      min-width: 0;
+      @include atlas-truncate;
+    }
+
+    .asi-book-marks__naming {
+      cursor: text;
+    }
+
+    // "· " and the field: the name typed stands where the name read stands.
+    .asi-book-marks__typing {
+      display: flex;
+      flex: 1 1 auto;
+      gap: 0.28em;
+      overflow: visible;
+    }
+
+    // The name is typed where it stands: the field takes nothing from the control it is, in none of its states.
+    input.asi-book-marks__input {
+      &,
+      &:hover,
+      &:focus,
+      &:focus-visible,
+      &:active {
+        flex: 1 1 auto;
+        width: 100%;
+        min-width: 0;
+        height: auto;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+        outline: 0;
+        background: transparent;
+        box-shadow: none;
+        color: var(--text-normal);
+        font: inherit;
+      }
+
+      &::placeholder {
+        color: var(--text-muted);
+      }
+    }
+
+    .asi-book-marks__action {
+      @include atlas-control-icon-button;
+      @include atlas-row-control;
+    }
+
+    // A row's buttons take their room while it is pointed at or holds the focus, so a name at rest has the whole row;
+    // always where nothing can point.
+    @media (hover: hover) {
+      .asi-book-marks__row:not(:hover, :focus-within) .asi-book-marks__action {
+        display: none;
+      }
+    }
+
+    .asi-book-marks__page {
+      flex: none;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .asi-book-marks__empty {
+      margin: 0;
+      padding: $spacing-xs $spacing-s;
+      color: var(--text-muted);
+      font-size: $font-ui-small;
+    }
+  }
+}

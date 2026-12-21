@@ -7,6 +7,8 @@ import AssetManager from '../../../src/app/packages/components/asset-manager/Ass
 import { ArmariumHosts } from '../../../src/app/armarium/armariumHosts';
 import { ArmariumInstaller, type StatusListener } from '../../../src/app/armarium/ArmariumInstaller';
 import type { ExternalImport } from '../../../src/app/services/collectionBundle/externalImport';
+import { AtlasUIContext } from '../../../src/app/react/root/AtlasUIContext';
+import { SettingsService } from '../../../src/app/services/SettingsService';
 
 const app = vi.hoisted(() => ({ workspace: { on: () => ({}), offref: () => {} }, keymap: { pushScope: () => {}, popScope: () => {} } }));
 const reviews = vi.hoisted((): ExternalImport[] => []);
@@ -65,6 +67,7 @@ vi.mock('../../../src/app/packages/components/asset-manager/components/Header', 
   Header: ({ onTabChange, armarium, onShowArmarium }: { onTabChange: (tab: string) => void; armarium?: { onBack: () => void; onReload: () => void }; onShowArmarium: () => void }) => (
     <div>
       <button type="button" onClick={() => onTabChange('maps')}>Maps</button>
+      <button type="button" onClick={() => onTabChange('books')}>Books</button>
       <button type="button" aria-current={armarium ? 'page' : undefined} onClick={onShowArmarium}>Armarium</button>
       {armarium && <button type="button" onClick={armarium.onBack}>Back to the library</button>}
       {armarium && <button type="button" onClick={armarium.onReload}>Reload</button>}
@@ -193,6 +196,23 @@ describe('the Armarium in the asset manager', () => {
     expect(storeFrame()).not.toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Back to the library' }));
     expect(screen.getByRole('button', { name: 'forest' })).toBeTruthy();
+  });
+
+  it('stays shown when the GM hides the Books tab it was opened from, the library giving way to Tokens under it', async () => {
+    const settings = new SettingsService(app as unknown as App);
+    await settings.initialize();
+    render(
+      <AtlasUIContext.Provider value={{ app: app as unknown as App, view: null, pixiApp: null, renderer: null }}>
+        <AssetManager isOpen onClose={vi.fn()} />
+      </AtlasUIContext.Provider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Books' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Armarium' }));
+    act(() => settings.set('hiddenTabs', ['books']));
+    expect(storeShown()).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the library' }));
+    expect(screen.getByText('Library').dataset.tab).toBe('tokens');
+    settings.set('hiddenTabs', []);
   });
 
   it('shows the store again when asked while open', () => {

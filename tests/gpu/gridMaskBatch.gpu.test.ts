@@ -5,6 +5,7 @@ import type { Viewport } from 'pixi-viewport';
 import { describe, expect, it } from 'vitest';
 import { GridSystem } from '../../src/app/grid/GridSystem';
 import { PinRenderer } from '../../src/app/pixi/PinRenderer';
+import { viewAudience } from '../helpers/viewAudience';
 import { createTestRenderer, readRgba } from '../../src/app/pixi/lighting/engine/__tests__/gpuTestUtils';
 import { createViewAtlasStore } from '../../src/app/storeFactory';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
@@ -42,7 +43,7 @@ describe('the grid while it is switched off', () => {
     stage.addChild(viewport);
     const map = viewport.addChild(new Sprite(mapTexture()));
     // Pins are there before the map image has loaded; the grid comes with the map
-    const pins = new PinRenderer(viewport as unknown as Viewport, new PixiEmitter() as unknown as EventEmitter, store, false);
+    const pins = new PinRenderer(viewport as unknown as Viewport, new PixiEmitter() as unknown as EventEmitter, store, viewAudience(store).audience);
     store.setState((state) => ({ objects: { ...state.objects, pins: {
       a: { id: 'a', kind: 'pin', x: 500, y: 300, icon: 'treasure', notePath: 'a.md' },
     } } }));

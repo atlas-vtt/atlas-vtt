@@ -8,5 +8,8 @@ export const picker = {
   "picker.search.bases": "Cerca basi",
   "picker.search.notes": "Cerca note",
   "picker.searchPlaceholder.bases": "Cerca basi…",
-  "picker.searchPlaceholder.notes": "Cerca note…"
+  "picker.searchPlaceholder.notes": "Cerca note…",
+  "picker.none.books": "Nessun libro corrisponde a “{query}”",
+  "picker.search.books": "Cerca libri",
+  "picker.searchPlaceholder.books": "Cerca libri…"
 } satisfies Translation;

@@ -2,8 +2,8 @@
 @use '../../../../../styles/mixins' as *;
 
 // ── ⋯ button ────────────────────────────────────────────────────────────────
-// Beside the card's option in the grid cell, never inside it (`CardMoreButton`). A box laid exactly over the
-// art well (the card's padding in from the cell's sides, square) holds it in the well's bottom end, opposite the
+// Beside the card's option in the grid cell, never inside it (`CardMoreButton`). A box laid exactly over the art well
+// (the card's padding in from the cell's sides, in the well's shape) holds it in the well's bottom end, opposite the
 // tag button; the box takes no pointer, so the card under it keeps every press but the button's. It changes no
 // layout. Hidden, it is not drawn at all (`display: none`): a fling mounts a row of cards a frame and passes them under
 // the pointer, and buttons kept at opacity 0 each started their transitions and held a blurred backdrop on the
@@ -22,6 +22,14 @@
   top: $spacing-s;
   right: $spacing-s;
   left: $spacing-s;
+}
+
+// A book's cover has its format's shape and stands at its cell's foot (`_book-cards.scss`): the box hangs from the
+// cell's bottom edge, the card's padding up, where the cover's bottom edge is.
+.atlas-asset-card[data-type='books'] + .atlas-asset-card-actions {
+  top: auto;
+  bottom: $spacing-xs;
+  aspect-ratio: auto;
 }
 
 .atlas-asset-card-more {

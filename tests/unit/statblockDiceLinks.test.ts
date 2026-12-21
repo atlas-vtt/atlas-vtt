@@ -262,7 +262,7 @@ describe('statblock roll owner', () => {
     const app = { workspace: { getLeavesOfType: () => leaves } } as unknown as App;
     rollStatblockDice(app, 'd20', { viewId: 'view-1', tokenName: 'Wolf' });
     expect(first.rollDice).not.toHaveBeenCalled();
-    expect(second.rollDice).toHaveBeenCalledWith('d20', { type: 'statblock', tokenName: 'Wolf' });
+    expect(second.rollDice).toHaveBeenCalledWith('d20', { type: 'statblock', tokenName: 'Wolf' }, undefined, undefined);
     leaves.pop();
     expect(rollStatblockDice(app, 'd20', { viewId: 'view-1' })).toBeNull();
     expect(first.rollDice).not.toHaveBeenCalled();
@@ -286,7 +286,7 @@ describe('statblock roll origin', () => {
     rollStatblockDice(app, 'd20', { tokenId: 'wolf', tokenName: 'Wolf', originContext: context });
     expect(first.rollDice).not.toHaveBeenCalled();
     expect(second.rollDice).toHaveBeenCalledWith(
-      'd20', { type: 'statblock', tokenId: 'wolf', tokenName: 'Wolf' }, { viewId: 'view-1', mapPath: 'maps/a.atlasmap', tokenId: 'wolf' },
+      'd20', { type: 'statblock', tokenId: 'wolf', tokenName: 'Wolf' }, { viewId: 'view-1', mapPath: 'maps/a.atlasmap', tokenId: 'wolf' }, undefined,
     );
   });
 
@@ -298,7 +298,7 @@ describe('statblock roll origin', () => {
     const { app, first, second } = openViews();
     rollStatblockDice(app, 'd20', source);
     const [call] = [...first.rollDice.mock.calls, ...second.rollDice.mock.calls];
-    expect(call).toHaveLength(2);
+    expect(call).toEqual(['d20', expect.anything(), undefined, undefined]);
   });
 
   it('rolls nothing once the view the statblock was opened in is closed', () => {
@@ -314,7 +314,7 @@ describe('statblock roll origin', () => {
     linkDiceIn(el);
     const dispose = attachDiceRolling(el, app, () => ({ tokenId: 'wolf', originContext: context }));
     el.querySelector<HTMLElement>('.atlas-dice-link')!.click();
-    expect(second.rollDice).toHaveBeenCalledWith('1d4+1', { type: 'statblock', tokenId: 'wolf', abilityName: 'Bite' }, expect.objectContaining({ tokenId: 'wolf' }));
+    expect(second.rollDice).toHaveBeenCalledWith('1d4+1', { type: 'statblock', tokenId: 'wolf', abilityName: 'Bite' }, expect.objectContaining({ tokenId: 'wolf' }), undefined);
     dispose();
   });
 });

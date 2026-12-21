@@ -167,6 +167,15 @@ jobs:
       - name: Preflight (community directory review checks)
         run: npm run preflight
 
+      # The statblock importer companion (plugins/statblock-importer): its own typecheck,
+      # tests (MuPDF in Node), production build and the same directory-review checks.
+      - name: Statblock importer companion
+        run: |
+          npm run typecheck -w atlas-books
+          npx vitest run --project importer
+          npm run build:importer
+          npm run preflight:importer
+
       - name: Prepare release assets and notes
         run: npm run release:prepare
 

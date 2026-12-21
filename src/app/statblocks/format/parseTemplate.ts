@@ -1,9 +1,9 @@
 /**
  * Reads a template file. Never throws: a file that is no template at all is
  * `invalid`, one claiming a built-in's id is `reserved` (disk can never shadow
- * a built-in), one of a newer format is `newer` and opens read-only. Anything
- * else is read as far as it can be: what cannot be used is reported in
- * `problems`, and what is not understood is kept for writing back.
+ * a built-in). Anything else is read as far as it can be, at `TEMPLATE_VERSION`
+ * whatever "version" it says: what cannot be used is reported in `problems`,
+ * and what is not understood is kept for writing back.
  */
 
 import {
@@ -29,7 +29,7 @@ import { parseRecoveryButtons } from '../../recovery/parseRecovery';
 import type { RecoveryButton } from '../../recovery/recoveryTypes';
 import { readProvenance } from '../../services/itemBundle/itemProvenance';
 
-export type TemplateParseStatus = 'ok' | 'invalid' | 'newer' | 'reserved';
+export type TemplateParseStatus = 'ok' | 'invalid' | 'reserved';
 
 export interface TemplateParseResult {
   /** Null when the status is `invalid` or `reserved`. */
@@ -84,8 +84,7 @@ function readTemplate(input: unknown, allowBuiltIn: boolean, problems: string[])
   if (typeof id !== 'string' || !isValidTemplateId(id)) {
     return invalid(`The template's "id" is ${describeValue(id)}, which is not a template id.`);
   }
-  const template = readBody(file, version, id, problems);
-  return { template, status: version > TEMPLATE_VERSION ? 'newer' : 'ok', problems };
+  return { template: readBody(file, Math.min(version, TEMPLATE_VERSION), id, problems), status: 'ok', problems };
 }
 
 /** The buttons that read whole (`parseRecoveryButtons` leaves out the rest); none is no list. */
@@ -93,6 +92,14 @@ function asRecovery(value: unknown): RecoveryButton[] | undefined {
   if (!Array.isArray(value)) return undefined;
   const buttons = parseRecoveryButtons(value);
   return buttons.length > 0 ? buttons : undefined;
+}
+
+/** The buttons that read whole, with the file's list kept for writing back until they change, so a part left unread is not lost. */
+function readRecovery(r: ObjectReader<keyof StatblockTemplate>): Partial<Pick<StatblockTemplate, 'recovery'>> {
+  const recovery = r.optional('recovery', asRecovery, 'a list of recovery buttons');
+  if (recovery === undefined) return {};
+  r.keep('recovery', r.rawValue('recovery'), recovery, null);
+  return { recovery };
 }
 
 function emptyLayout(): TemplateLayout {
@@ -126,7 +133,7 @@ function readBody(file: Record<string, unknown>, version: number, id: string, pr
     ...readPlayers(r),
     ...readLookups(r),
     ...r.opt('sample', asJsonRecord, JSON_OBJECT),
-    ...r.opt('recovery', asRecovery, 'a list of recovery buttons'),
+    ...readRecovery(r),
     ...r.opt('armarium', readProvenance, 'where it was installed from in the Armarium'),
   });
   problems.push(...danglingFieldProblems(template), ...counterProblems(template));

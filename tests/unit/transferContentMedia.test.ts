@@ -28,7 +28,7 @@ describe('bundle media', () => {
   });
 
   it('hands on the bundle\'s own templates, which previews of its notes look up first', () => {
-    const templates = [{ template: MARSH_CREATURE, name: 'Marsh creature', status: 'ok', builtIn: false, path: 'atlas-vtt/statblock-templates/Marsh creature.atlastemplate' }] as const;
+    const templates = [{ template: MARSH_CREATURE, name: 'Marsh creature', builtIn: false, path: 'atlas-vtt/statblock-templates/Marsh creature.atlastemplate' }] as const;
     const media = bundleMedia({} as App, { blob: vi.fn(async () => null), text: vi.fn(async () => null), templates });
     expect(media.templates).toBe(templates);
   });

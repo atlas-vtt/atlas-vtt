@@ -67,7 +67,7 @@ function mountLine(session: FakeSession): void {
   function Content(): React.JSX.Element | null {
     const current = useTemplateEditor().snapshot.template;
     const block = findBlock(current.layout.blocks, 'line0001')?.block;
-    return block?.type === 'line' ? <LineFields block={block} template={current} session={session} readOnly={false} parent={null} /> : null;
+    return block?.type === 'line' ? <LineFields block={block} template={current} session={session} parent={null} /> : null;
   }
   renderInEditor(session, <Content />, { collectionKeys: USED });
 }

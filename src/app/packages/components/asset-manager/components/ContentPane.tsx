@@ -7,6 +7,7 @@ import type {
 } from '../types';
 import { getTabDisplayName } from '../types';
 import { AssetCard } from './AssetCard';
+import { AddingBookCard } from './AddingBookCard';
 import { FolderGridItem } from './FolderGridItem';
 import { SectionHeader } from './SectionHeader';
 import { SelectionInfo } from './SelectionInfo';
@@ -25,6 +26,7 @@ import { useSpawnCountTyping } from '../hooks/useSpawnCountTyping';
 import { useAssetStatblockPreview } from '../hooks/useAssetStatblockPreview';
 import { useMissingStatblocks } from '../hooks/useMissingStatblocks';
 import { useRememberedScroll, type ScrollMemory } from '../hooks/useRememberedScroll';
+import { useBookTextSearch } from '../hooks/useBookTextSearch';
 import { MapProcessing } from '../../../../pixi/mosaicCanvas/mapProcessing';
 import { MapProcessingContext, type MapProcessingLookup } from './mapProcessingContext';
 import { Button } from '../../primitives/button';
@@ -78,6 +80,8 @@ export interface ContentPaneProps {
   emptyAction?: React.ReactNode;
   /** A card to bring into view and focus once it is listed: where a move notice's button took the GM. */
   reveal?: GridReveal | null;
+  /** What the book provider searches the books' text for, in a box under the books (`useBookTextSearch`); empty for none. */
+  textQuery?: string;
 }
 
 const NO_IDS: ReadonlySet<string> = new Set();
@@ -113,6 +117,9 @@ export function ContentPane(props: ContentPaneProps): React.JSX.Element {
     suspended: selectedAssetIds.length > 0 || draggedItems !== null,
   });
   useRememberedScroll(scrollElement, props.scrollKey, props.scrollMemory);
+  const [textHost, setTextHost] = useState<HTMLDivElement | null>(null);
+  const textQuery = props.textQuery ?? '';
+  useBookTextSearch(textHost, textQuery, props.collection);
 
   const processing = useMemo((): MapProcessingLookup => ({ app: props.app, processing: MapProcessing.forApp(props.app) }), [props.app]);
   const selectedIds = useMemo(() => new Set(selectedAssetIds), [selectedAssetIds]);
@@ -121,7 +128,7 @@ export function ContentPane(props: ContentPaneProps): React.JSX.Element {
     [draggedItems],
   );
 
-  const renderCard = useCallback((asset: AnyAsset, slot: CardSlot): React.ReactNode => (
+  const renderCard = useCallback((asset: AnyAsset, slot: CardSlot): React.ReactNode => (asset.type === 'books' && asset.adding ? <AddingBookCard key={asset.id} asset={asset} {...slot} /> : (
     <AssetCard
       key={asset.id}
       asset={asset}
@@ -132,7 +139,7 @@ export function ContentPane(props: ContentPaneProps): React.JSX.Element {
       statblockMissing={asset.type === 'tokens' && missingStatblocks.has(asset.statblockPath ?? '')}
       {...cardHandlers}
     />
-  ), [selectedIds, draggingIds, spawnCounts, missingStatblocks, cardHandlers]);
+  )), [selectedIds, draggingIds, spawnCounts, missingStatblocks, cardHandlers]);
 
   const clearIfBackground = (e: React.MouseEvent): void => {
     if (e.target === e.currentTarget) onClearSelection();
@@ -145,7 +152,8 @@ export function ContentPane(props: ContentPaneProps): React.JSX.Element {
   const endDrag = (): void => { setDraggedItems(null); setDropTarget(null); };
   const folderKeys = useFolderGridKeys(onFolderSelection);
 
-  const isEmpty = assets.length === 0 && folders.length === 0;
+  // Under a search of the books' text, no book named so is no empty tab: the text's results stand alone.
+  const isEmpty = assets.length === 0 && folders.length === 0 && textQuery === '';
   const tabName = getTabDisplayName(activeTab).toLocaleLowerCase();
   // The first section's header carries the selection, under the sort.
   const selectedCount = selectedAssetIds.length + selectedFolderIds.length;
@@ -251,6 +259,7 @@ export function ContentPane(props: ContentPaneProps): React.JSX.Element {
           </motion.div>
         )}
       </AnimatePresence>
+      {textQuery !== '' && <div ref={setTextHost} />}
     </div>
   );
 }

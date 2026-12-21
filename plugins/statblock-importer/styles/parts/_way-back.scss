@@ -1,0 +1,14 @@
+// The way back after a jump: a button beside the page steps in a room kept for it while it is away, so its coming and
+// going moves nothing of the bar. It stands in the row as every control does, never over one; a bar kept to one row
+// keeps no room for it (`_reader-tools.scss`).
+@mixin way-back {
+  .asi-importer {
+    .asi-reader-bar__way {
+      display: flex;
+      flex: none;
+      align-self: stretch;
+      align-items: center;
+      width: var(--input-height);
+    }
+  }
+}

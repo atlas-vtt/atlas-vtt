@@ -10,6 +10,7 @@ import { openMapViews } from '../../../services/collectionScenes';
 import type { StatblockTemplate } from '../../model/templateTypes';
 import type { StatblockTokenContext } from '../../render/sheetTypes';
 import type { FieldRecord } from '../../values/fieldValues';
+import { COLLECTION_SETTINGS_CHANGED, REFRESH_ASSETS } from '../../../services/assetEvents';
 
 /** How long the panel lets changes settle before it reads the values again: a dragged token changes them every frame. */
 const SETTLE_MS = 100;
@@ -29,7 +30,7 @@ function watchValues(app: App, refresh: () => void): () => void {
   watchStores();
   const refs = [
     app.workspace.on('layout-change', () => { watchStores(); settled(); }),
-    app.workspace.on('atlas-vtt:collection-settings-changed', settled),
+    app.workspace.on(COLLECTION_SETTINGS_CHANGED, settled),
   ];
   const stopParty = PartySync.forApp(app)?.onChange(settled);
   return () => {
@@ -52,26 +53,26 @@ const sameDefinitions = (a: readonly ResourceDefinition[], b: readonly ResourceD
  * The token a player character's note is shown for beside it: the first player character linking
  * the note, with the values it holds now as a rest reads them (`characterRestOf`: its token on an
  * open map, else the played campaign's values; a tracked number where it starts while nothing
- * holds it). Undefined where no player character links the note. The object stays the same while
+ * holds it). Undefined where no player character links the note, and for values no note holds. The object stays the same while
  * the values do, so the card does not draw again for a token moved on the map.
  */
-export function usePaneCharacterValues(app: App, notePath: string, template: StatblockTemplate, record: FieldRecord): StatblockTokenContext | undefined {
+export function usePaneCharacterValues(app: App, notePath: string | undefined, template: StatblockTemplate, record: FieldRecord): StatblockTokenContext | undefined {
   const [assets, refreshAssets] = useReducer((count: number): number => count + 1, 0);
   const [revision, refresh] = useReducer((count: number): number => count + 1, 0);
   const last = useRef<StatblockTokenContext | undefined>(undefined);
 
   // The vault check and every change of a token's record end in `refresh-assets`.
   useEffect(() => {
-    const ref = app.workspace.on('atlas-vtt:refresh-assets', refreshAssets);
+    const ref = app.workspace.on(REFRESH_ASSETS, refreshAssets);
     return () => app.workspace.offref(ref);
   }, [app]);
   // `assets` reads the index again after it changed.
-  const character = useMemo(() => characterOfNote(AssetService.getInstance(app).loadedTokenAssets(), notePath) ?? undefined, [app, notePath, assets]);
+  const character = useMemo(() => (notePath === undefined ? undefined : characterOfNote(AssetService.getInstance(app).loadedTokenAssets(), notePath) ?? undefined), [app, notePath, assets]);
   // Only a player character's note follows the maps and the campaign
   useEffect(() => (character ? watchValues(app, refresh) : undefined), [app, character]);
 
   return useMemo((): StatblockTokenContext | undefined => {
-    if (!character) return (last.current = undefined);
+    if (!character || notePath === undefined) return (last.current = undefined);
     const rest = characterRestOf(app, character, { notePath, templateId: template.id, template, record });
     const definitions = collectionResources(AssetService.getInstance(app).getCollectionSettings(character.collection));
     const resources = Object.fromEntries(rest.character.resources.flatMap((definition): [string, ResourceValue][] => {

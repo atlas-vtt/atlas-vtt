@@ -1,7 +1,7 @@
 import type * as React from 'react';
 import { useEffect } from 'react';
 import type { Tab } from '../types';
-import { tabs } from '../types';
+import { useShownTabs } from './useBooksTab';
 import type { AssetData } from './useAssetData';
 import type { SelectionState } from './useSelectionHandlers';
 import type { AssetCrudActions } from './useAssetCrud';
@@ -13,12 +13,19 @@ import { matchesMapHotkey } from '../../../../keyboard/mapHotkeys';
 import { isTextEntryTarget } from '../../../../keyboard/textEntry';
 import { SettingsService } from '../../../../services/SettingsService';
 import { handledByAnotherControl } from '../../../../keyboard/tooltipEscape';
+import { isMenuOpenOver } from '../../../../keyboard/openMenus';
 import { hasOpenDialog } from '../utils/openDialogs';
 import { isPressOutsideWindow } from '../utils/outsidePress';
 import { typeToSearch } from '../components/search/typeToSearch';
 
-/** Layers that open over the manager and take their keys for themselves: Escape closes them, never the manager under them. */
-const OPEN_LAYERS = '.modal-container, .prompt, .suggestion-container, .menu, .atlas-ctx-menu, [role="menu"], .atlas-text-dialog-backdrop, .atlas-asset-manager-move-modal';
+/** Layers besides menus that open over the manager and take their keys for themselves. */
+const OPEN_LAYERS = '.modal-container, .prompt, .suggestion-container, .atlas-text-dialog-backdrop, .atlas-asset-manager-move-modal';
+
+/** Whether a menu, picker or dialog is open over `manager`: Escape closes it, never the manager under it. */
+function isLayerOpenOver(doc: Document, manager: HTMLElement | null): boolean {
+  return doc.querySelector(OPEN_LAYERS) !== null || isMenuOpenOver(doc, manager);
+}
+
 /** Keys that bring focus into the grid from anywhere in the manager that does not use them itself. */
 const GRID_ENTRY_KEYS = new Set(['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Home', 'End']);
 /** Where those keys already have a use: lists, menus, dialogs, sliders, text. */
@@ -56,6 +63,7 @@ export function useAssetManagerEffects({
   data, sel, crud, tags, statblock, setSearch,
 }: EffectDeps): void {
   const isAnySubModalOpen = hasOpenDialog(crud, tags, statblock);
+  const tabs = useShownTabs();
 
   // Separate from the shortcuts below, whose handler is re-registered on most renders
   // and must not pull focus out of the search field while typing.
@@ -84,10 +92,11 @@ export function useAssetManagerEffects({
       }
       if (e.key === 'Escape') {
         // A menu, picker or dialog over the manager took this Escape for itself.
-        if (handledByAnotherControl(e) || doc.querySelector(OPEN_LAYERS)) return;
+        if (handledByAnotherControl(e) || isLayerOpenOver(doc, modalRef.current)) return;
         e.preventDefault();
-        if (sel.selectedAssetIds.length > 0) {
+        if (sel.selectedAssetIds.length > 0 || sel.selectedFolderIds.length > 0) {
           sel.setSelectedAssetIds([]);
+          sel.setSelectedFolderIds([]);
           return;
         }
         onClose();
@@ -100,7 +109,7 @@ export function useAssetManagerEffects({
       }
       if (e.key === 'Tab' && !e.metaKey && !e.ctrlKey && !e.altKey) {
         // A menu, picker or panel that is open keeps the key; the one it was pressed in may be gone already.
-        if (e.defaultPrevented || (isElement(e.target) && e.target.closest(OWNS_TAB)) || doc.querySelector(OPEN_LAYERS)) return;
+        if (e.defaultPrevented || (isElement(e.target) && e.target.closest(OWNS_TAB)) || isLayerOpenOver(doc, modalRef.current)) return;
         e.preventDefault();
         const direction = e.shiftKey ? -1 : 1;
         changeTab(tabs[(tabs.indexOf(activeTab) + direction + tabs.length) % tabs.length]!);
@@ -110,7 +119,7 @@ export function useAssetManagerEffects({
     };
     doc.addEventListener('keydown', handler);
     return () => doc.removeEventListener('keydown', handler);
-  }, [isOpen, onClose, sel.selectedAssetIds, isAnySubModalOpen, data.app, activeTab, changeTab, setSearch]);
+  }, [isOpen, onClose, sel.selectedAssetIds, sel.selectedFolderIds, isAnySubModalOpen, data.app, activeTab, changeTab, setSearch, tabs]);
 
   useEffect(() => {
     if (!isOpen) return;

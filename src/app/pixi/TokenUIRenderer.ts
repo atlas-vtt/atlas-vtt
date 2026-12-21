@@ -31,6 +31,7 @@ import { MOTION_SLOW_MS, prefersReducedMotion } from '../utils/motion';
 import { t } from '../i18n';
 import { actsOnPress } from './input/pressTargets';
 import { squareCorners, uiCorner } from './utils/squareCorners';
+import { TOKEN_RESIZE_ENDED, TOKEN_RESIZE_STARTED, TOKEN_TURN_ENDED, TOKEN_TURN_STARTED } from './tokenTurnEvents';
 
 /** Above the bars, whose views stand at 10. */
 const RESOURCE_MARK_Z_INDEX = 11;
@@ -208,12 +209,12 @@ export class TokenUIRenderer {
 
   private setupGestureListeners(): void {
     // Listen for token resize events to hide/show UI elements
-    window.addEventListener('atlas-token-resize-started', this.onResizeStarted);
-    window.addEventListener('atlas-token-resize-ended', this.onResizeEnded);
+    window.addEventListener(TOKEN_RESIZE_STARTED, this.onResizeStarted);
+    window.addEventListener(TOKEN_RESIZE_ENDED, this.onResizeEnded);
     
     // Listen for token rotation events to hide/show UI elements
-    window.addEventListener('atlas-token-rotation-started', this.onRotationStarted);
-    window.addEventListener('atlas-token-rotation-ended', this.onRotationEnded);
+    window.addEventListener(TOKEN_TURN_STARTED, this.onRotationStarted);
+    window.addEventListener(TOKEN_TURN_ENDED, this.onRotationEnded);
   }
   
   /**
@@ -824,10 +825,10 @@ export class TokenUIRenderer {
     }
     
     // Clean up window listeners
-    window.removeEventListener('atlas-token-resize-started', this.onResizeStarted);
-    window.removeEventListener('atlas-token-resize-ended', this.onResizeEnded);
-    window.removeEventListener('atlas-token-rotation-started', this.onRotationStarted);
-    window.removeEventListener('atlas-token-rotation-ended', this.onRotationEnded);
+    window.removeEventListener(TOKEN_RESIZE_STARTED, this.onResizeStarted);
+    window.removeEventListener(TOKEN_RESIZE_ENDED, this.onResizeEnded);
+    window.removeEventListener(TOKEN_TURN_STARTED, this.onRotationStarted);
+    window.removeEventListener(TOKEN_TURN_ENDED, this.onRotationEnded);
     
     this.conditionUI.destroy();
 

@@ -27,15 +27,15 @@ export async function shown(container?: HTMLElement, viewStore: object = {}): Pr
 
 export const panel = (): HTMLElement => screen.getByRole('dialog', { name: 'Sidekick' });
 
-/** Opens the panel and starts Sidekick from it, the relay welcoming Atlas. */
-export async function startedFromPanel(rig: Rig): Promise<void> {
+/** Opens the panel and starts Sidekick from it, the relay welcoming Atlas unless told not to (`welcomed`). */
+export async function startedFromPanel(rig: Rig, welcomed = true): Promise<void> {
   fireEvent.click(screen.getByRole('button', { name: 'Start Sidekick' }));
   fireEvent.click(within(panel()).getByRole('button', { name: 'Start Sidekick' }));
   await act(async () => {
     await Promise.resolve();
     await rig.settle();
   });
-  act(() => rig.socket().welcome());
+  if (welcomed) act(() => rig.socket().welcome());
 }
 
 /** A device asks to join, and the prompt stands long enough to take an answer. */

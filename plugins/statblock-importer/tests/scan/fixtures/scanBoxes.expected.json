@@ -1,0 +1,346 @@
+{
+  "axe-beak": {
+    "fields": {
+      "name": "Axe Beak",
+      "size": "Large",
+      "type": "Monstrosity",
+      "alignment": "Unaligned",
+      "ac": 11,
+      "initiative": 1,
+      "hp": 19,
+      "hit_dice": "3d10 + 3",
+      "speed": "50 ft.",
+      "senses": "Passive Perception 10",
+      "languages": "None",
+      "cr": "1/4",
+      "stats": [
+        14,
+        12,
+        12,
+        2,
+        10,
+        5
+      ],
+      "actions": [
+        {
+          "name": "Beak",
+          "desc": "Melee Attack Roll: +4, reach 5 ft. Hit: 6 (1d8 + 2) Slashing damage."
+        }
+      ]
+    },
+    "flags": []
+  },
+  "adult-red-dragon": {
+    "fields": {
+      "name": "Adult Red Dragon",
+      "size": "Huge",
+      "type": "Dragon",
+      "subtype": "Chromatic",
+      "alignment": "Chaotic Evil",
+      "ac": 19,
+      "initiative": 12,
+      "hp": 256,
+      "hit_dice": "19d12 + 133",
+      "speed": "40 ft., Climb 40 ft., Fly 80 ft.",
+      "senses": "Blindsight 60 ft., Darkvision 120 ft.; Passive Perception 23",
+      "languages": "Common, Draconic",
+      "damage_immunities": "Fire",
+      "skillsaves": [
+        {
+          "perception": 13
+        },
+        {
+          "stealth": 6
+        }
+      ],
+      "cr": "17",
+      "stats": [
+        27,
+        10,
+        25,
+        16,
+        13,
+        23
+      ],
+      "saves": [
+        {
+          "dexterity": 6
+        },
+        {
+          "wisdom": 7
+        }
+      ],
+      "traits": [
+        {
+          "name": "Legendary Resistance (3/Day, or 4/Day in Lair)",
+          "desc": "If the dragon fails a saving throw, it can choose to succeed instead."
+        }
+      ],
+      "actions": [
+        {
+          "name": "Multiattack",
+          "desc": "The dragon makes three Rend attacks. It can replace one attack with a use of Spellcasting to cast Scorching Ray."
+        },
+        {
+          "name": "Rend",
+          "desc": "Melee Attack Roll: +14, reach 10 ft. Hit: 13 (1d10 + 8) Slashing damage plus 5 (2d4) Fire damage."
+        },
+        {
+          "name": "Fire Breath (Recharge 5-6)",
+          "desc": "Dexterity Saving Throw: DC 21, each creature in a 60-foot Cone. Failure: 59 (17d6) Fire damage. Success: Half damage."
+        },
+        {
+          "name": "Spellcasting",
+          "desc": "The dragon casts one of the following spells, requiring no Material components and using Charisma as the spellcasting ability (spell save DC 20, +12 to hit with spell attacks):\nAt Will: Command (level 2 version), Detect Magic, Scorching Ray\n1/Day: Fireball"
+        }
+      ],
+      "legendary_description": "Legendary Action Uses: 3 (4 in Lair). Immediately after another creature's turn, the dragon can expend a use to take one of the following actions. The dragon regains all expended uses at the start of each of its turns.",
+      "legendary_actions": [
+        {
+          "name": "Commanding Presence",
+          "desc": "The dragon uses Spellcasting to cast Command (level 2 version). The dragon can’t take this action again until the start of its next turn."
+        },
+        {
+          "name": "Fiery Rays",
+          "desc": "The dragon uses Spellcasting to cast Scorching Ray. The dragon can't take this action again until the start of its next turn."
+        },
+        {
+          "name": "Pounce",
+          "desc": "The dragon moves up to half its Speed, and it makes one Rend attack."
+        }
+      ]
+    },
+    "flags": []
+  },
+  "berserker": {
+    "fields": {
+      "name": "Berserker",
+      "size": "Medium or Small",
+      "type": "Humanoid",
+      "alignment": "Neutral",
+      "ac": 13,
+      "initiative": 1,
+      "hp": 67,
+      "hit_dice": "9d8 + 27",
+      "speed": "30 ft.",
+      "gear": "Greataxe, Hide Armor",
+      "senses": "Passive Perception 10",
+      "languages": "Common",
+      "cr": "2",
+      "stats": [
+        16,
+        12,
+        17,
+        9,
+        11,
+        9
+      ],
+      "traits": [
+        {
+          "name": "Bloodied Frenzy",
+          "desc": "While Bloodied, the berserker has Advantage on attack rolls and saving throws."
+        }
+      ],
+      "actions": [
+        {
+          "name": "Greataxe",
+          "desc": "Melee Attack Roll: +5, reach 5 ft. Hit: 9 (1d12 + 3) Slashing damage."
+        }
+      ]
+    },
+    "flags": []
+  },
+  "succubus": {
+    "fields": {
+      "name": "Succubus",
+      "size": "Medium",
+      "type": "Fiend",
+      "alignment": "Neutral Evil",
+      "ac": 15,
+      "initiative": 3,
+      "hp": 71,
+      "hit_dice": "13d8 + 13",
+      "speed": "30 ft., Fly 60 ft.",
+      "damage_resistances": "Cold, Fire, Poison, Psychic",
+      "senses": "Darkvision 60 ft.; Passive Perception 15",
+      "languages": "Abyssal, Common, Infernal; telepathy 60 ft.",
+      "skillsaves": [
+        {
+          "deception": 9
+        },
+        {
+          "insight": 5
+        },
+        {
+          "perception": 5
+        },
+        {
+          "persuasion": 9
+        },
+        {
+          "stealth": 7
+        }
+      ],
+      "cr": "4",
+      "stats": [
+        8,
+        17,
+        13,
+        15,
+        12,
+        20
+      ],
+      "traits": [
+        {
+          "name": "Incubus Form",
+          "desc": "When the succubus finishes a Long Rest, it can shape-shift into an Incubus, using that stat block instead of this one."
+        }
+      ],
+      "actions": [
+        {
+          "name": "Multiattack",
+          "desc": "The succubus makes one Fiendish Touch attack and uses Charm or Draining Kiss."
+        },
+        {
+          "name": "Fiendish Touch",
+          "desc": "Melee Attack Roll: +7, reach 5 ft. Hit: 16 (2d10 + 5) Psychic damage."
+        },
+        {
+          "name": "Charm",
+          "desc": "The succubus casts Dominate Person (level 8 version), requiring no spell components and using Charisma as the spellcasting ability (spell save DC 15)."
+        },
+        {
+          "name": "Draining Kiss",
+          "desc": "Constitution Saving Throw: DC 15, one creature Charmed by the succubus within 5 feet. Failure: 13 (3d8) Psychic damage. Success: Half damage. Failure or Success: The target's Hit Point maximum decreases by an amount equal to the damage taken."
+        }
+      ],
+      "bonus_actions": [
+        {
+          "name": "Shape-Shift",
+          "desc": "The succubus shape-shifts into a Medium or Small Humanoid, or it returns to its true form. Its game statistics are the same in each form, except its Fly Speed is available only in its true form. Any equipment it is wearing or carrying isn't transformed."
+        }
+      ]
+    },
+    "flags": []
+  },
+  "shrieker-fungus": {
+    "fields": {
+      "name": "Shrieker Fungus",
+      "size": "Medium",
+      "type": "Plant",
+      "alignment": "Unaligned",
+      "ac": 5,
+      "initiative": -5,
+      "hp": 13,
+      "hit_dice": "3d8",
+      "speed": "5 ft.",
+      "senses": "Blindsight 30 ft.; Passive Perception 6",
+      "languages": "None",
+      "condition_immunities": "Blinded, Charmed, Deafened, Frightened",
+      "cr": "0",
+      "stats": [
+        1,
+        1,
+        10,
+        1,
+        3,
+        1
+      ],
+      "reactions": [
+        {
+          "name": "Shriek",
+          "desc": "Trigger: A creature or a source of Bright Light moves within 30 feet of the shrieker. Response: The shrieker emits a shriek audible within 300 feet of itself for 1 minute or until the shrieker dies."
+        }
+      ]
+    },
+    "flags": []
+  },
+  "triceratops": {
+    "fields": {
+      "name": "Triceratops",
+      "size": "Huge",
+      "type": "Beast",
+      "subtype": "Dinosaur",
+      "alignment": "Unaligned",
+      "ac": 14,
+      "initiative": -1,
+      "hp": 114,
+      "hit_dice": "12d12 + 36",
+      "speed": "50 ft.",
+      "senses": "Passive Perception 10",
+      "languages": "None",
+      "cr": "5",
+      "stats": [
+        22,
+        9,
+        17,
+        2,
+        11,
+        5
+      ],
+      "actions": [
+        {
+          "name": "Multiattack",
+          "desc": "The triceratops makes two Gore attacks."
+        },
+        {
+          "name": "Gore",
+          "desc": "Melee Attack Roll: +9, reach 5 ft. Hit: 19 (2d12 + 6) Piercing damage. If the target is Huge or smaller and the triceratops moved 20+ feet straight toward it immediately before the hit, the target takes an extra 9 (2d8) Piercing damage and has the Prone condition."
+        }
+      ]
+    },
+    "flags": []
+  },
+  "water-elemental": {
+    "fields": {
+      "name": "Water Elemental",
+      "size": "Large",
+      "type": "Elemental",
+      "alignment": "Neutral",
+      "ac": 14,
+      "initiative": 2,
+      "hp": 114,
+      "hit_dice": "12d10 + 48",
+      "speed": "30 ft., Swim 90 ft.",
+      "damage_resistances": "Acid, Fire",
+      "senses": "Darkvision 60 ft.; Passive Perception 10",
+      "languages": "Primordial (Aquan)",
+      "damage_immunities": "Poison",
+      "condition_immunities": "Exhaustion, Grappled, Paralyzed, Petrified, Poisoned, Prone, Restrained, Unconscious",
+      "cr": "5",
+      "stats": [
+        18,
+        14,
+        18,
+        5,
+        10,
+        8
+      ],
+      "traits": [
+        {
+          "name": "Freeze",
+          "desc": "If the elemental takes Cold damage, its Speed decreases by 20 feet until the end of its next turn."
+        },
+        {
+          "name": "Water Form",
+          "desc": "The elemental can enter an enemy's space and stop there. It can move through a space as narrow as 1 inch without expending extra movement to do so."
+        }
+      ],
+      "actions": [
+        {
+          "name": "Multiattack",
+          "desc": "The elemental makes two Slam attacks."
+        },
+        {
+          "name": "Slam",
+          "desc": "Melee Attack Roll: +7, reach 5 ft. Hit: 13 (2d8 + 4) Bludgeoning damage. If the target is a Medium or smaller creature, it has the Prone condition."
+        },
+        {
+          "name": "Whelm (Recharge 4-6)",
+          "desc": "Strength Saving Throw: DC 15, each creature in the elemental's space. Failure: 22 (4d8 + 4) Bludgeoning damage. If the target is a Large or smaller creature, it has the Grappled condition (escape DC 14). Until the grapple ends, the target has the Restrained condition, is suffocating unless it can breathe water, and takes 9 (2d8) Bludgeoning damage at the start of each of the elemental’s turns. The elemental can grapple one Large creature or up to two Medium or smaller creatures at a time with Whelm. As an action, a creature within 5 feet of the elemental can pull a creature out of it by succeeding on a DC 14 Strength (Athletics) check. Success: Half damage only."
+        }
+      ]
+    },
+    "flags": []
+  }
+}

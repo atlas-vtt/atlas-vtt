@@ -15,9 +15,11 @@ export const assetGrid = {
   'assetGrid.results.encounters': { one: '{count} encounter', other: '{count} encounters' },
   'assetGrid.results.tokens': { one: '{count} token', other: '{count} tokens' },
   'assetGrid.results.party': { one: '{count} player character', other: '{count} player characters' },
+  'assetGrid.results.books': { one: '{count} book', other: '{count} books' },
   'assetGrid.noResults.scenes': 'No scenes match',
   'assetGrid.noResults.maps': 'No maps match',
   'assetGrid.noResults.encounters': 'No encounters match',
   'assetGrid.noResults.tokens': 'No tokens match',
   'assetGrid.noResults.party': 'No player characters match',
+  'assetGrid.noResults.books': 'No books match',
 } as const satisfies Record<string, Message>;

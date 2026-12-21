@@ -1,15 +1,15 @@
 import { withStatblockImportLock } from './statblockImportLock';
 import { TFile, normalizePath, type App } from 'obsidian';
 import { AssetService, type TokenAsset } from './AssetService';
-import { AssetThumbnailService } from './AssetThumbnailService';
 import { AssetRegistrationUncertainError } from './assetRegistrationRecovery';
 import { t } from '../i18n';
 import { requireResolvedBestiary, statblockImportCandidate, statblockLookup, type StatblockImportCandidate, type StatblockLookup } from './statblockImportCandidates';
-import { discardAssetFiles, writeAssetImage } from './assetImageFiles';
+import { saveConvertedToken } from './convertedToken';
 import { vaultImageFile } from '../packages/components/asset-manager/token-creator/vaultImageFile';
 import type { ProcessedImage } from '../imageProcessing/imageProcessing';
 import { convertTokenArt } from '../packages/components/asset-manager/token-creator/tokenImages';
 import { workSlices } from '../utils/workSlices';
+import { REFRESH_ASSETS } from './assetEvents';
 
 export interface StatblockImportItem {
   path: string;
@@ -107,7 +107,7 @@ export class StatblockTokenImportService {
     } finally {
       options.signal?.removeEventListener('abort', stopConversion);
       conversion.abort();
-      if (result.items.some(item => item.status === 'created')) this.app.workspace.trigger('atlas-vtt:refresh-assets');
+      if (result.items.some(item => item.status === 'created')) this.app.workspace.trigger(REFRESH_ASSETS);
     }
   }
 
@@ -133,21 +133,13 @@ export class StatblockTokenImportService {
 
   private async register(entry: ConvertingImport, collection: string): Promise<StatblockImportItem> {
     const { path, name, showRing, size } = entry;
-    let imagePath: string | undefined;
-    let thumbnailPath: string | undefined;
     try {
-      const { image, thumbnail } = await entry.converted;
-      imagePath = await writeAssetImage(this.app, name, await image.arrayBuffer());
-      thumbnailPath = await AssetThumbnailService.getInstance(this.app, this.assets).tryThumbnailForImage(imagePath, thumbnail);
-      const asset = await this.assets.addTokenAsset({
-        name, imagePath, statblockPath: path, showRing, tags: [], collection, ...(thumbnailPath && { thumbnailPath }),
-        ...(size !== undefined && { size }),
-      });
+      const asset = await saveConvertedToken(this.app, this.assets, {
+        name, statblockPath: path, showRing, tags: [], collection, ...(size !== undefined && { size }),
+      }, await entry.converted);
       return { path, name, status: 'created', message: t('sbToken.created'), asset };
     } catch (error) {
-      // An unconfirmed write may have committed. Never delete the image in this case.
       if (error instanceof AssetRegistrationUncertainError) return { path, name, status: 'failed', message: error.message, uncertain: true };
-      await discardAssetFiles(this.app, [imagePath, thumbnailPath]);
       return { path, name, status: 'failed', message: error instanceof Error ? error.message : t('sbToken.failed') };
     }
   }

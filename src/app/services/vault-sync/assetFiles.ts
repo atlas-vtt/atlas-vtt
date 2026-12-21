@@ -30,15 +30,17 @@ export function assetJsonPath(asset: Asset): string | null {
 /** The folder below a collection that holds the record files of tokens and notes, which have no JSON of their own. */
 const RECORD_FOLDERS = { token: 'tokens', note: 'notes' } as const;
 
+/** Where the record file of a token or note with `id` lies in a collection. */
+export const recordFileIn = (collection: string, type: keyof typeof RECORD_FOLDERS, id: string): string =>
+  `${collectionFolderPath(collection)}/${RECORD_FOLDERS[type]}/${id}.json`;
+
 /**
  * The vault file that holds an asset's whole record: the JSON of maps, scenes,
  * encounters and the other JSON-backed types, and `tokens/<id>.json` or
  * `notes/<id>.json` for tokens and notes, whose primary file is art or a note.
  */
 export function recordFilePath(asset: Asset): string {
-  if (asset.type === 'token' || asset.type === 'note') {
-    return `${collectionFolderPath(asset.collection)}/${RECORD_FOLDERS[asset.type]}/${asset.id}.json`;
-  }
+  if (asset.type === 'token' || asset.type === 'note') return recordFileIn(asset.collection, asset.type, asset.id);
   return assetJsonPath(asset) ?? '';
 }
 
@@ -100,4 +102,9 @@ export function indexedPaths(metadata: AssetMetadata): Set<string> {
 export function groupTokenRefs(asset: GroupAsset): GroupTokenRef[] {
   if (Array.isArray(asset.tokens)) return asset.tokens;
   return Array.isArray(asset.data?.tokens) ? asset.data.tokens : [];
+}
+
+/** `groupTokenRefs` without the entries of a damaged record that are no reference. */
+export function presentTokenRefs(asset: GroupAsset): GroupTokenRef[] {
+  return groupTokenRefs(asset).filter((ref: unknown) => typeof ref === 'object' && ref !== null);
 }

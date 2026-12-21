@@ -28,7 +28,6 @@ export function playerKeysOf(template: StatblockTemplate, block: TemplateBlock):
 interface PlayersSettingProps {
   block: TemplateBlock;
   session: EditorSession;
-  readOnly: boolean;
 }
 
 /**
@@ -37,7 +36,7 @@ interface PlayersSettingProps {
  * two. Where the tile's fields differ (set by hand in the file), the strictest shows, and a choice
  * sets them all in one step.
  */
-export function PlayersSetting({ block, session, readOnly }: PlayersSettingProps): React.JSX.Element | null {
+export function PlayersSetting({ block, session }: PlayersSettingProps): React.JSX.Element | null {
   const { template } = useTemplateEditor().snapshot;
   const keys = playerKeysOf(template, block);
   const fields = keys.map((key) => fieldByKey(template.fields, key)).filter((field): field is TemplateField => field !== undefined);
@@ -50,7 +49,6 @@ export function PlayersSetting({ block, session, readOnly }: PlayersSettingProps
       value={value}
       options={choices.map((access) => ({ value: access, label: LABELS[access]() }))}
       onChange={(access) => session.apply((current) => withPlayerAccess(current, keys, access))}
-      disabled={readOnly}
     />
   );
 }

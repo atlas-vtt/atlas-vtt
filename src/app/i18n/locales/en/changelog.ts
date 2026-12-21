@@ -3,6 +3,7 @@ import type { Message } from '../../types';
 export const changelog = {
   'changelog.notBundled': 'Release notes are not bundled for this version yet.',
   'changelog.previous': 'Previous releases',
+  'changelog.older': 'Older releases on the Atlas website',
   'changelog.beta': 'Beta',
   'changelog.new': 'New',
   'changelog.community': 'Join the Atlas community on Discord',

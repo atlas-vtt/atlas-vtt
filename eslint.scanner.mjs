@@ -9,7 +9,7 @@ export default [
   {
     ignores: [
       // Local-only folders (git-ignored dev vaults and side projects) a clean clone never contains.
-      "node_modules/", "dist/", "build/", "pkg/", "release/", "test-vault/",
+      "node_modules/", "dist/", "plugins/*/dist/", "build/", "pkg/", "release/", "test-vault/",
       "networking-test-vault/", "workspace-vault/", "atlas-website/",
       "token-ui-examples/", "party/", "logs/", "benchmarks/",
       // Files and folders Obsidian's community directory scanner ignores (obsidian-workflows src/lint.ts).

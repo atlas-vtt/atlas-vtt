@@ -1,0 +1,28 @@
+import type { Translation } from '../../../types';
+
+export const fix: Translation = {
+  'ask.read': '此处读作',
+  'ask.unread': '此处未读到内容',
+  'ask.misfit': '按原文保留：不匹配任何字段',
+  'ask.dragHint': '在页面上拖动框选，或',
+  'ask.right': '正确',
+  'ask.empty': '留空',
+  'ask.type': '输入',
+  'ask.set': '确定',
+  'ask.allRight': '全部正确',
+  'fix.point': '在页面上指出',
+  'fix.badText': '此处页面文本为「{text}」。请输入数值：',
+  'fix.noText': '此处没有文本。请输入：',
+  'fix.outside': '该位置在此数据卡范围之外。',
+  'fix.addPart': '将其添加为一部分',
+  'fix.changedMark': '已由你的修正更改',
+  'fix.list': '修正（{count}）…',
+  'fix.listTitle': '修正',
+  'fix.row': '{field} · {name} · 第 {page} 页',
+  'fix.lost': '已找不到此数据卡',
+  'fix.remove': '移除修正',
+  'fix.none': '还没有修正。',
+  'book.nextToCheck': '下一处待核对',
+  'book.toCheck': '{count} 处待核对',
+  'book.allChecked': '全部已核对',
+};

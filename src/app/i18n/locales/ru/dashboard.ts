@@ -28,4 +28,9 @@ export const dashboard: Translation = {
   'dashboard.begin': 'Начать',
   'dashboard.resume': 'Продолжить',
   'dashboard.closeScreen': 'Закрыть ширму мастера',
+  'dashboard.linkKind': 'Привязать заметку или книгу',
+  'dashboard.notes': 'Заметки',
+  'dashboard.books': 'Книги',
+  'dashboard.bookNeedsReader': 'Включите программу чтения книг, чтобы читать эту книгу здесь.',
+  'dashboard.bookNotInLibrary': 'Этого PDF нет среди ваших книг.',
 };

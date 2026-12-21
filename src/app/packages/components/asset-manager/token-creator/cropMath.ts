@@ -12,11 +12,13 @@ export const TOKEN_CROP_FRACTION = 0.8;
 export const STORED_IMAGE_SCALE = TOKEN_CROP_FRACTION;
 
 /**
- * Fresh uploads fill the well; a stored ringed image fits the crop circle.
- * Ringless images fit the whole well at their natural aspect ratio.
+ * Fresh uploads and art stored without a ring, both the whole artwork, fill the
+ * well; a stored ringed image fits the crop circle. Ringless images fit the
+ * whole well at their natural aspect ratio.
  */
-export function cropReset(preview: Pick<TokenPreview, 'file' | 'showRing'>): Required<Pick<TokenPreviewPatch, 'imageScale' | 'imagePosition'>> {
-  return { imageScale: preview.showRing === false || preview.file ? 1 : STORED_IMAGE_SCALE, imagePosition: { x: 0, y: 0 } };
+export function cropReset(preview: Pick<TokenPreview, 'file' | 'showRing' | 'storedRing'>): Required<Pick<TokenPreviewPatch, 'imageScale' | 'imagePosition'>> {
+  const storedCrop = preview.showRing !== false && !preview.file && preview.storedRing !== false;
+  return { imageScale: storedCrop ? STORED_IMAGE_SCALE : 1, imagePosition: { x: 0, y: 0 } };
 }
 
 export interface ImageAspect {

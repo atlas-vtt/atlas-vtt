@@ -8,6 +8,7 @@ import type { ObservedStore } from './atlasView.ts';
 import type { MapCanvas } from './mapView.ts';
 import { gatedStatblocks } from './book/statblockGate.ts';
 import type { Follow, SceneSources } from './sceneSignal.ts';
+import { COLLECTION_SETTINGS_CHANGED, REFRESH_ASSETS } from '../../services/assetEvents';
 
 /** `follow` heard only where `read` gives another text than at its last change: Atlas tells of every setting, players' pictures read a few. */
 function whenRead(read: () => string, follow: Follow): Follow {
@@ -55,13 +56,13 @@ export function sceneSources(app: App, store: ObservedStore, renderer: MapCanvas
     accent,
     atlas: [
       // The map's rules change where `onMapRulesChange` hears them, any collection's, including once the asset index loads.
-      onWorkspace(app, 'atlas-vtt:collection-settings-changed'),
+      onWorkspace(app, COLLECTION_SETTINGS_CHANGED),
       onAssetIndexReady(app),
       (listener) => PlayedRules.forApp(app)?.onChange(listener) ?? (() => undefined),
       (listener) => SystemPresetFiles.forApp(app)?.onChange(listener) ?? (() => undefined),
       (listener) => gatedStatblocks.onChange(() => listener()),
       (listener) => CreatureIndex.forApp(app).subscribe(listener),
-      onWorkspace(app, 'atlas-vtt:refresh-assets'),
+      onWorkspace(app, REFRESH_ASSETS),
       (listener) => {
         const ref = app.workspace.on('css-change', listener);
         return () => app.workspace.offref(ref);

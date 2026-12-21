@@ -61,12 +61,6 @@ function TemplateNotice({ statblock, onChooseTemplate }: Pick<LinkedSheetProps, 
           )}
         </div>
       );
-    case 'newer':
-      return (
-        <div className="atlas-linked-statblock__bar">
-          <span className="atlas-linked-statblock__bar-text">{t('statblockEditor.newerAtlas')}</span>
-        </div>
-      );
     default:
       return null;
   }

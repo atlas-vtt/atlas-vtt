@@ -18,6 +18,7 @@ import { parseTemplate } from '../../../src/app/statblocks/format/parseTemplate'
 import { serializeTemplate } from '../../../src/app/statblocks/format/templateFormat';
 import type { TemplateLibrary } from '../../../src/app/statblocks/library/TemplateLibrary';
 import { newTemplateFile } from '../../../src/app/statblocks/library/templateWriter';
+import { TEMPLATE_VERSION } from '../../../src/app/statblocks/model/templateTypes';
 import { MARSH_CREATURE_JSON } from '../../fixtures/statblockTemplateFixtures';
 import { createInMemoryApp, type InMemoryApp } from '../../mocks/inMemoryVault';
 
@@ -142,6 +143,18 @@ describe('exporting an item', () => {
     const vault = await creatorVault();
     await expect(exportItemBundle(vault.app, { kind: 'statblock-template', id: 'builtin:d20-creature' }, { uid: UID, version: 1 })).rejects.toThrow(/built into Atlas/);
     await expect(exportItemBundle(vault.app, { kind: 'dice-set', id: 'gone' }, { uid: UID, version: 1 })).rejects.toThrow(/no longer in your vault/);
+  });
+
+  async function sharedTemplate(vault: InMemoryApp): Promise<Record<string, unknown>> {
+    const { default: JSZip } = await import('jszip');
+    const zip = await JSZip.loadAsync(await bundleOf(vault));
+    return JSON.parse(await zip.file(`files/${MARSH_PATH}`)!.async('string')) as Record<string, unknown>;
+  }
+
+  it('shares a template numbered above this Atlas\' format as this Atlas\' format, with a key it does not read, its file left as it is', async () => {
+    const vault = await creatorVault({ version: TEMPLATE_VERSION + 1, initiative: 'dex' });
+    expect(await sharedTemplate(vault)).toMatchObject({ id: MARSH, version: TEMPLATE_VERSION, initiative: 'dex' });
+    expect(json(vault, MARSH_PATH).version).toBe(TEMPLATE_VERSION + 1);
   });
 
   it('lists the vault\'s own items, never a built-in', async () => {

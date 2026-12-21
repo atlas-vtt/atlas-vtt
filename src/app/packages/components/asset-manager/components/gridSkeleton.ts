@@ -7,10 +7,10 @@ const REACH_PX = 2400;
 const NAME_BAR_WIDTH = 0.5;
 const NAME_BAR_HEIGHT = 0.7;
 
-/** Where a card's art and name lie inside its cell, in px from the cell's top left corner. */
+/** Where a card's art and name lie inside its cell, in px from the cell's top left corner; a book's card has no name. */
 export interface CardLayout {
-  art: { x: number; y: number; size: number; radius: number };
-  name: { y: number; height: number; fontSize: number };
+  art: { x: number; y: number; width: number; height: number; radius: number };
+  name: { y: number; height: number; fontSize: number } | null;
 }
 
 /** A row of the grid that is not mounted, in px from the grid's top left corner. */
@@ -23,35 +23,60 @@ export interface RestRegion {
   width?: number;
 }
 
+const ART = '.atlas-asset-card-thumb';
+
+/** A used size of `element` in px, unrounded and untouched by its cell's transform. */
+const usedPx = (element: Element, side: 'height' | 'width' | 'marginTop' | 'borderTopLeftRadius' | 'fontSize'): number => parseFloat(getComputedStyle(element)[side]) || 0;
+
 /** Reads a mounted card's layout. Offsets, not client rects: a cell that is animating is scaled. */
 export function measureCard(cell: HTMLElement): CardLayout | null {
-  const art = cell.querySelector<HTMLElement>('.atlas-asset-card-thumb');
+  const art = cell.querySelector<HTMLElement>(ART);
   const name = cell.querySelector<HTMLElement>('.atlas-asset-card-name');
-  if (!art || !name || art.offsetWidth === 0) return null;
-  const nameStyle = getComputedStyle(name);
+  if (!art || art.offsetWidth === 0) return null;
   return {
-    art: { x: art.offsetLeft, y: art.offsetTop, size: art.offsetWidth, radius: parseFloat(getComputedStyle(art).borderTopLeftRadius) || 0 },
-    name: { y: name.offsetTop, height: name.offsetHeight, fontSize: parseFloat(nameStyle.fontSize) || 0 },
+    art: { x: art.offsetLeft, y: art.offsetTop, width: art.offsetWidth, height: art.offsetHeight, radius: usedPx(art, 'borderTopLeftRadius') },
+    name: name && { y: name.offsetTop, height: name.offsetHeight, fontSize: usedPx(name, 'fontSize') },
   };
 }
 
-export function sameCardLayout(a: CardLayout | null, b: CardLayout | null): boolean {
-  if (!a || !b) return a === b;
-  return a.art.x === b.art.x && a.art.y === b.art.y && a.art.size === b.art.size && a.art.radius === b.art.radius
-    && a.name.y === b.name.y && a.name.height === b.name.height && a.name.fontSize === b.name.fontSize;
+/**
+ * A cell's height once at rest. A book's cover may still be growing into its shape (`_book-cards.scss`), its cell
+ * with it: its height at rest is its frame around the cover, read now, and a cover as tall as the shelf.
+ */
+export function restingCellHeight(cell: HTMLElement, shelf: number | null): number {
+  const art = cell.querySelector<HTMLElement>(ART);
+  const card = art?.parentElement;
+  if (shelf === null || !art || !card) return cell.offsetHeight;
+  return usedPx(cell, 'height') - usedPx(art, 'height') - usedPx(card, 'marginTop') + shelf * usedPx(art, 'width');
 }
 
-/** The art of one card as the tab draws it: a token's circle, an encounter's group of three, a map's picture. */
-function artShapes(type: AnyAsset['type'], { x, y, size, radius }: CardLayout['art']): string {
-  if (type === 'tokens') return `<circle cx='${x + size / 2}' cy='${y + size / 2}' r='${size / 2}'/>`;
-  if (type !== 'encounters') return `<rect x='${x}' y='${y}' width='${size}' height='${size}' rx='${radius}'/>`;
+/** Whether two layouts read alike: `measureCard` writes every one with the same keys in the same order. */
+export function sameCardLayout(a: CardLayout | null, b: CardLayout | null): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+const circle = (cx: number, cy: number, diameter: number): string => `<circle cx='${cx}' cy='${cy}' r='${diameter / 2}'/>`;
+const rect = (x: number, y: number, width: number, height: number, radius: number): string => `<rect x='${x}' y='${y}' width='${width}' height='${height}' rx='${radius}'/>`;
+
+/** The art of one card as the tab draws it: a token's circle, an encounter's group of three, a map's picture, a cover. */
+function artShapes(type: AnyAsset['type'], { x, y, width, height, radius }: CardLayout['art']): string {
+  const size = width;
+  if (type === 'tokens') return circle(x + size / 2, y + size / 2, size);
+  if (type !== 'encounters') return rect(x, y, width, height, radius);
   const share = (percent: string | number | undefined): number => (parseFloat(String(percent)) / 100) * size;
   return Array.from({ length: ENCOUNTER_PREVIEW_COUNT }, (_, index) => {
     const place = encounterPreviewStyle(index, ENCOUNTER_PREVIEW_COUNT);
     const diameter = share(place.width);
     const left = place.right === undefined ? share(place.left) : size - share(place.right) - diameter;
-    return `<circle cx='${x + left + diameter / 2}' cy='${y + share(place.top) + diameter / 2}' r='${diameter / 2}'/>`;
+    return circle(x + left + diameter / 2, y + share(place.top) + diameter / 2, diameter);
   }).join('');
+}
+
+function nameBar(name: CardLayout['name'], cardWidth: number): string {
+  if (!name) return '';
+  const width = cardWidth * NAME_BAR_WIDTH;
+  const height = name.fontSize * NAME_BAR_HEIGHT;
+  return rect((cardWidth - width) / 2, name.y + (name.height - height) / 2, width, height, height / 2);
 }
 
 /**
@@ -59,10 +84,7 @@ function artShapes(type: AnyAsset['type'], { x, y, size, radius }: CardLayout['a
  * a mounted card has them, tiled over the rows that are not mounted.
  */
 export function cardMask(type: AnyAsset['type'], layout: CardLayout, cardWidth: number, pitchX: number, pitchY: number): string {
-  const barWidth = cardWidth * NAME_BAR_WIDTH;
-  const barHeight = layout.name.fontSize * NAME_BAR_HEIGHT;
-  const bar = `<rect x='${(cardWidth - barWidth) / 2}' y='${layout.name.y + (layout.name.height - barHeight) / 2}' width='${barWidth}' height='${barHeight}' rx='${barHeight / 2}'/>`;
-  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${pitchX}' height='${pitchY}'>${artShapes(type, layout.art)}${bar}</svg>`;
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${pitchX}' height='${pitchY}'>${artShapes(type, layout.art)}${nameBar(layout.name, cardWidth)}</svg>`;
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 }
 

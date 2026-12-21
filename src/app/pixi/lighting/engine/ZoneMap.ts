@@ -55,12 +55,13 @@ export interface ZoneLook {
  * has the darkest light that lies on it, the scene's or a zone's: zones are drawn onto the floor
  * in their order and onto the walls from the brightest to the darkest, those darker than the
  * scene only. `lifted` is the same with every zone's light where dim light is perceived as
- * bright. It exists only while the scene has a zone. `shader` is the program each zone is drawn
- * with: the traced picture's soft edge through the wall field, or the polygon picture's flat fill.
+ * bright, where it is asked for. It exists only while the scene has a zone. `shader` is the program
+ * each zone is drawn with: the traced picture's soft edge through the wall field, or the polygon
+ * picture's flat fill.
  */
 export class ZoneMap {
   readonly texture: RenderTexture;
-  readonly lifted: RenderTexture;
+  readonly lifted: RenderTexture | null;
   private readonly world: readonly [number, number];
   private readonly scene = new Container();
   private readonly slots: Slot[] = [];
@@ -70,11 +71,12 @@ export class ZoneMap {
   /**
    * `wallReach` is how far past its outline a zone darker than the scene lies on the walls: a
    * band past it where the composite lights a wall's face from the floor in front of it, else as
-   * far as a read of the texel a pixel lies in reaches (`flatZoneFragment`).
+   * far as a read of the texel a pixel lies in reaches (`flatZoneFragment`). `lifted` false leaves
+   * `lifted` out, for a reader of the zones' light alone.
    */
-  constructor(private readonly renderer: Renderer, bounds: MapBounds, private readonly texel: number, private readonly shader: EngineShaderSource, private readonly wallReach = wallBand(texel)) {
+  constructor(private readonly renderer: Renderer, bounds: MapBounds, private readonly texel: number, private readonly shader: EngineShaderSource, private readonly wallReach = wallBand(texel), lifted = true) {
     this.texture = createTarget(bounds.width / texel, bounds.height / texel, 'rgba16float');
-    this.lifted = createTarget(bounds.width / texel, bounds.height / texel, 'rgba16float');
+    this.lifted = lifted ? createTarget(bounds.width / texel, bounds.height / texel, 'rgba16float') : null;
     this.world = [this.texture.source.pixelWidth * texel, this.texture.source.pixelHeight * texel];
   }
 
@@ -85,6 +87,7 @@ export class ZoneMap {
     const onWalls = drawn.filter((zone) => luma(zone.light) < scene).sort((a, b) => luma(b.light) - luma(a.light));
     while (this.slots.length < drawn.length) this.slots.push(this.createSlot(walls));
     for (const [target, pick] of [[this.texture, 'light'], [this.lifted, 'lifted']] as const) {
+      if (target === null) continue;
       this.fill(drawn, pick, false, walls);
       renderInto(this.renderer, this.scene, target, [0, 0, 0, 0]);
       if (onWalls.length === 0) continue;
@@ -134,13 +137,21 @@ export class ZoneMap {
     return { mesh, uniforms, rect, points, light };
   }
 
-  destroy(): void {
+  /**
+   * Lets go of everything but `texture`, which is the caller's to destroy from then on: a map drawn
+   * once and read as it is. Its zones' programs go first, so the walls they read can go after.
+   */
+  handOver(): RenderTexture {
     for (const { mesh } of this.slots) mesh.shader?.destroy();
     destroyTree(this.scene);
     this.geometry.destroy();
     destroyQuad(this.quad);
-    this.texture.destroy(true);
-    this.lifted.destroy(true);
+    this.lifted?.destroy(true);
+    return this.texture;
+  }
+
+  destroy(): void {
+    this.handOver().destroy(true);
   }
 }
 

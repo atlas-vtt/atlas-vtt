@@ -20,7 +20,7 @@
   // below the header take clicks.
   z-index: 2;
   // No divider line under it: the header's spacing sets it apart from the grid.
-  padding: $spacing-m;
+  padding: $spacing-m $spacing-m $spacing-s;
   min-height: 0;
 }
 

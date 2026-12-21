@@ -33,6 +33,7 @@ import { computeTokenPixelSize, tokenBounds } from './token-renderer/tokenSizing
 import { TextureCache } from './token-renderer/TextureCache';
 import type { ArtHold } from './token-renderer/art/artHold';
 import { ArtUploads } from './token-renderer/artUploads';
+import { TOKEN_RESIZE_ENDED, TOKEN_TURN_ENDED, TOKENS_RESIZE_UPDATE, TOKENS_ROTATION_UPDATE } from './tokenTurnEvents';
 import { UIManager } from './token-renderer/UIManager';
 import { InteractionController } from './token-renderer/InteractionController';
 import { tokenPointer } from './token-renderer/tokenPointer';
@@ -452,8 +453,7 @@ export class TokenRenderer {
       // Art shown without a ring is outlined as it turns
       this.selectionOverlayUpdater();
     };
-
-    window.addEventListener('atlas-tokens-rotation-update', this._handleRotationUpdate);
+    window.addEventListener(TOKENS_ROTATION_UPDATE, this._handleRotationUpdate);
     
     // Listen for rotation start/end events to manage UI visibility
     this._handleRotationEnded = ((event: Event) => {
@@ -481,8 +481,8 @@ export class TokenRenderer {
       this.handlesShown();
     });
 
-    window.addEventListener('atlas-token-rotation-ended', this._handleRotationEnded);
-    window.addEventListener('atlas-token-resize-ended', this._handleResizeEnded);
+    window.addEventListener(TOKEN_TURN_ENDED, this._handleRotationEnded);
+    window.addEventListener(TOKEN_RESIZE_ENDED, this._handleResizeEnded);
     
     // Listen for resize updates during drag
     this._handleResizeUpdate = (event): void => {
@@ -510,7 +510,7 @@ export class TokenRenderer {
       this.selectionOverlayUpdater();
     };
 
-    window.addEventListener('atlas-tokens-resize-update', this._handleResizeUpdate);
+    window.addEventListener(TOKENS_RESIZE_UPDATE, this._handleResizeUpdate);
     
     // Store cleanup function
     const originalUnsubscribe = this._unsubscribeFromViewport;
@@ -1320,22 +1320,22 @@ export class TokenRenderer {
     }
 
     if (this._handleRotationUpdate) {
-      window.removeEventListener('atlas-tokens-rotation-update', this._handleRotationUpdate);
+      window.removeEventListener(TOKENS_ROTATION_UPDATE, this._handleRotationUpdate);
       delete this._handleRotationUpdate;
     }
 
     if (this._handleResizeUpdate) {
-      window.removeEventListener('atlas-tokens-resize-update', this._handleResizeUpdate);
+      window.removeEventListener(TOKENS_RESIZE_UPDATE, this._handleResizeUpdate);
       delete this._handleResizeUpdate;
     }
 
     if (this._handleRotationEnded) {
-      window.removeEventListener('atlas-token-rotation-ended', this._handleRotationEnded);
+      window.removeEventListener(TOKEN_TURN_ENDED, this._handleRotationEnded);
       delete this._handleRotationEnded;
     }
 
     if (this._handleResizeEnded) {
-      window.removeEventListener('atlas-token-resize-ended', this._handleResizeEnded);
+      window.removeEventListener(TOKEN_RESIZE_ENDED, this._handleResizeEnded);
       delete this._handleResizeEnded;
     }
     
@@ -1456,8 +1456,11 @@ export class TokenRenderer {
       ...this.turnMarkers.playerLayers(seenByPlayers(mapTokens(levelObjects(state)), perception), turnShown), ...this.hiddenTurnLayers()];
   }
 
-  /** Sizes the players' token UIs for a frame at `zoom`, leaving the GM's own UIs untouched. */
-  public playerUIFor(zoom: number): () => void { return this.uiManager.playerUIFor(zoom); }
+  /** Sizes the players' token UIs and the drag ruler for a frame at `zoom`, leaving the GM's own untouched once the returned function runs. */
+  public playerUIFor(zoom: number): () => void {
+    const restores = [this.uiManager.playerUIFor(zoom), this.dragRuler.standFor(zoom)];
+    return () => restores.forEach((restore) => restore());
+  }
 
   /** The chevrons of a Shift-drag turn are the GM's alone: neither the players' frame nor a picture of the scene shows them. */
   private hiddenTurnLayers(): LayerVisibility[] {

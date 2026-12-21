@@ -1,0 +1,49 @@
+// A book read in a box of Atlas's DM screen (`BookScreens`): the box is the surface, so the reader draws no frame of its
+// own, its bar lies on the box with no line under it, the pages lie on the box's ground, and the corners are the box's.
+@use '../kit/tokens' as *;
+@use '../kit/mixins' as *;
+
+@mixin screen-book {
+  .asi-importer {
+    .asi-screen-book {
+      position: relative;
+      box-sizing: border-box;
+      height: 100%;
+      overflow: hidden;
+      border-radius: inherit;
+
+      // It takes the focus to hear its keys in Atlas's box, with no ring.
+      &:focus,
+      &:focus-visible {
+        outline: none;
+      }
+
+      .asi-reader-bar {
+        border-bottom: none;
+        background: transparent;
+      }
+
+      .asi-reader__spread {
+        background: transparent;
+      }
+    }
+
+    .asi-screen-book__missing {
+      margin: $spacing-l;
+      color: var(--text-muted);
+      font-size: $font-ui-small;
+    }
+
+    &.asi-page-preview-host {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .asi-page-preview-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+  }
+}

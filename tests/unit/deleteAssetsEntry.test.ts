@@ -1,6 +1,9 @@
-import { describe, expect, it, vi } from 'vitest';
-import type { AnyAsset, TokenAsset } from '../../src/app/packages/components/asset-manager/types';
-import { createInMemoryApp } from '../mocks/inMemoryVault';
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AnyAsset } from '../../src/app/packages/components/asset-manager/types';
+import { formatServiceAsset } from '../../src/app/packages/components/asset-manager/utils/assetFormatters';
+import { AssetService } from '../../src/app/services/AssetService';
+import { createInMemoryApp, type InMemoryApp } from '../mocks/inMemoryVault';
 
 vi.mock('../../src/app/ui/confirmDialog', () => ({
   confirmAction: vi.fn(async () => true),
@@ -12,27 +15,32 @@ vi.mock('../../src/app/packages/components/asset-manager/utils/leavingFocus', ()
 
 import { deleteAssets, type DeleteAssetsDeps } from '../../src/app/packages/components/asset-manager/contextMenus/deleteAssetsEntry';
 
-const tokenCard = (id: string, name: string): TokenAsset => ({
-  id,
-  name,
-  type: 'tokens',
-  imageUrl: '',
-  imagePath: `atlas-vtt/assets/${id}.webp`,
-  tags: [],
-  folderId: null,
-  modifiedAt: 0,
-});
-
 describe('deleteAssets optimistic batch UI', () => {
+  let vault: InMemoryApp;
+  let service: AssetService;
+  let cards: AnyAsset[];
+
+  beforeEach(async () => {
+    vault = createInMemoryApp();
+    AssetService.resetInstance();
+    service = AssetService.getInstance(vault.app);
+    await service.initialize();
+    const collection = AssetService.defaultCollectionId();
+    cards = [];
+    for (const name of ['Goblin', 'Orc', 'Wolf']) {
+      const token = await service.addTokenAsset({ name, imagePath: `atlas-vtt/assets/${name}.webp`, collection, tags: [] });
+      cards.push(formatServiceAsset(token, null, vault.app));
+    }
+  });
+
   it('removes all selected cards in one state update before vault deletion settles', async () => {
-    const vault = createInMemoryApp();
-    let currentAssets: AnyAsset[] = [tokenCard('t1', 'Goblin'), tokenCard('t2', 'Orc'), tokenCard('t3', 'Wolf')];
-    let currentSelected: string[] = ['t1', 't2'];
+    let currentAssets = [...cards];
+    let currentSelected: string[] = [cards[0]!.id, cards[1]!.id];
     let assetUpdates = 0;
 
-    let finishDelete!: (ok: boolean) => void;
-    const deleteAssetsFromVault = vi.fn(
-      () => new Promise<boolean>((resolve) => {
+    let finishDelete!: () => void;
+    const deleteInVault = vi.spyOn(service, 'deleteAssets').mockImplementation(
+      () => new Promise<void>((resolve) => {
         finishDelete = resolve;
       }),
     );
@@ -40,7 +48,7 @@ describe('deleteAssets optimistic batch UI', () => {
 
     const deps: DeleteAssetsDeps = {
       app: vault.app,
-      assetService: null,
+      assetService: service,
       setAssets: (update) => {
         assetUpdates += 1;
         currentAssets = typeof update === 'function' ? update(currentAssets) : update;
@@ -48,19 +56,18 @@ describe('deleteAssets optimistic batch UI', () => {
       setSelectedAssetIds: (update) => {
         currentSelected = typeof update === 'function' ? update(currentSelected) : update;
       },
-      deleteAssetsFromVault,
       loadAssetsForActiveTab,
     };
 
     const pending = deleteAssets([currentAssets[0]!, currentAssets[1]!], deps);
-    await vi.waitFor(() => expect(deleteAssetsFromVault).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(deleteInVault).toHaveBeenCalledTimes(1));
 
     // All deleted cards leave in a single update before the vault call resolves.
     expect(assetUpdates).toBe(1);
-    expect(currentAssets.map((a) => a.id)).toEqual(['t3']);
+    expect(currentAssets.map((a) => a.name)).toEqual(['Wolf']);
     expect(currentSelected).toEqual([]);
 
-    finishDelete(true);
+    finishDelete();
     await pending;
 
     expect(assetUpdates).toBe(1);
@@ -68,26 +75,26 @@ describe('deleteAssets optimistic batch UI', () => {
   });
 
   it('restores cards when the vault batch delete fails', async () => {
-    const vault = createInMemoryApp();
-    let currentAssets: AnyAsset[] = [tokenCard('t1', 'Goblin'), tokenCard('t2', 'Orc')];
-    let currentSelected: string[] = ['t1', 't2'];
+    let currentAssets = cards.slice(0, 2);
+    let currentSelected: string[] = currentAssets.map((card) => card.id);
+    vi.spyOn(service, 'deleteAssets').mockRejectedValue(new Error('disk full'));
 
     const deps: DeleteAssetsDeps = {
       app: vault.app,
-      assetService: null,
+      assetService: service,
       setAssets: (update) => {
         currentAssets = typeof update === 'function' ? update(currentAssets) : update;
       },
       setSelectedAssetIds: (update) => {
         currentSelected = typeof update === 'function' ? update(currentSelected) : update;
       },
-      deleteAssetsFromVault: vi.fn(async () => false),
       loadAssetsForActiveTab: vi.fn(async () => undefined),
     };
 
     await deleteAssets([...currentAssets], deps);
 
-    expect(currentAssets.map((a) => a.id)).toEqual(['t1', 't2']);
+    expect(currentAssets.map((a) => a.name)).toEqual(['Goblin', 'Orc']);
     expect(currentSelected).toEqual([]);
+    await vi.waitFor(() => expect(document.querySelector('.atlas-toast__text')?.textContent).toBe('Failed to delete 2 items: disk full'));
   });
 });

@@ -16,11 +16,12 @@ import type { SceneChange } from './sceneSignal.ts';
 import type { ListedPin } from './pins/ReadablePins.ts';
 import { MarkShare } from './MarkShare.ts';
 import { PlayerMeasures } from './playerMeasures.ts';
-import { sceneWalls, type MapSize } from './moveCheck.ts';
+import { sceneWalls, type MapSize, type MoveContext } from './moveCheck.ts';
 import { ownerIn } from './seatSource.ts';
 import { PlayerDrawings } from './playerDrawings.ts';
 import { ClearedPlayers } from './playerDrawingsClear.ts';
 import { PlayerMoves } from './playerMoves.ts';
+import { PlayerTurns } from './playerTurns.ts';
 import { PlayerDoorAsks, type DoorAskShown } from './doors/PlayerDoorAsks.ts';
 import { playerMoveDistance } from './playerTurnMoves.ts';
 import { movesOutOfTurn } from './turnShare.ts';
@@ -61,6 +62,7 @@ export class FloorShare {
   private readonly pictures: FloorPictures;
   private readonly rules: RulesShare;
   private readonly moves: PlayerMoves;
+  private readonly turns: PlayerTurns;
   /** Players' asks to open this floor's doors, and their tokens' bumps. */
   private readonly doors: PlayerDoorAsks;
   private readonly measures: PlayerMeasures;
@@ -107,22 +109,21 @@ export class FloorShare {
     this.rules = new RulesShare(store, {
       ...ports, accent, cursorsShown, doors: doorsAllowed, rollDice: () => mapRollDice(ports.dice?.() ?? null), draw, diceRow: () => sharedDiceRow(sceneDiceShelf(ports.mapLayers(), store)),
     });
-    this.moves = new PlayerMoves(store, {
-      ...ports,
-      // A player acts on tokens their own picture lists, and on none where they are not placed on this floor: a refusal tells where a token stands only to someone who sees it
-      context: (from) => ({
-        scene: this.pictures.of(from)?.tokens.listedScene ?? null,
-        listedToken: (alias) => this.pictures.of(from)?.tokens.listedToken(alias),
-        ownerOf,
-        map: this.mapSize,
-        // The walls of this floor, on which every token of its list stands
-        walls: sceneWalls(levelObjects(store.getState()).walls, this.scene?.lit === true, this.mapSize),
-        paused: () => ports.atlas().paused,
-        outOfTurn: (tokenId) => movesOutOfTurn(store.getState(), { movesOnTurn: settings().movesOnTurn === true, definitions: ports.tokenRules?.()?.resources ?? [] }, tokenId),
-        // A player's drop counts towards the turn's movement as the GM's own drag does (`DragRuler.countDrop`)
-        turnMove: (tokenId, from, to) => (ports.tokenMoves?.()?.rules().countPerTurn === true ? playerMoveDistance(store.getState(), ports.measurement?.() ?? null, tokenId, from, to) : null),
-      }),
+    // A player acts on tokens their own picture lists, and on none where they are not placed on this floor: a refusal tells where a token stands only to someone who sees it
+    const context = (from: string): Omit<MoveContext, 'tokens'> => ({
+      scene: this.pictures.of(from)?.tokens.listedScene ?? null,
+      listedToken: (alias) => this.pictures.of(from)?.tokens.listedToken(alias),
+      ownerOf,
+      map: this.mapSize,
+      // The walls of this floor, on which every token of its list stands
+      walls: sceneWalls(levelObjects(store.getState()).walls, this.scene?.lit === true, this.mapSize),
+      paused: () => ports.atlas().paused,
+      outOfTurn: (tokenId) => movesOutOfTurn(store.getState(), { movesOnTurn: settings().movesOnTurn === true, definitions: ports.tokenRules?.()?.resources ?? [] }, tokenId),
+      // A player's drop counts towards the turn's movement as the GM's own drag does (`DragRuler.countDrop`)
+      turnMove: (tokenId, from, to) => (ports.tokenMoves?.()?.rules().countPerTurn === true ? playerMoveDistance(store.getState(), ports.measurement?.() ?? null, tokenId, from, to) : null),
     });
+    this.moves = new PlayerMoves(store, { ...ports, context });
+    this.turns = new PlayerTurns(store, { ...ports, context, gmHolds: (state) => this.moves.gmHolds(state) });
     this.doors = new PlayerDoorAsks(store, {
       allowed: doorsAllowed,
       scene: () => this.tokens.listedScene,
@@ -250,15 +251,16 @@ export class FloorShare {
   }
 
   /**
-   * A player's message on this floor: a drag, drop or cancelled drag of their own token, a laser,
+   * A player's message on this floor: a drag, drop, cancelled drag or turn of their own token, a laser,
    * measurement or cursor, a request of their Draw tool or the drawing they are making, or a resync.
    */
   receive(from: string, message: PlayerMessage): void {
     // What a player does with tokens is read by their picture: a player who reached the floor while it read its map is placed first.
-    if (message.t === 'move' || message.t === 'drag' || message.t === 'drag-cancel') this.pictures.seat(from);
+    if (message.t === 'move' || message.t === 'drag' || message.t === 'drag-cancel' || message.t === 'turn') this.pictures.seat(from);
     if (message.t === 'move') return this.moves.receive(from, message);
     if (message.t === 'drag') return this.moves.drag(from, message);
     if (message.t === 'drag-cancel') return this.moves.dragCancel(from, message);
+    if (message.t === 'turn') return this.turns.receive(from, message);
     if (message.t === 'door-ask' || message.t === 'bump') return this.doors.receive(from, message);
     if (message.t === 'laser' || message.t === 'measure' || message.t === 'cursor' || message.t === 'stroke') return this.marks.receive(from, message);
     if (message.t === 'measure-keep' || message.t === 'measure-drop') return this.measures.receive(from, message);

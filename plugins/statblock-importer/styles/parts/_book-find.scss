@@ -1,0 +1,326 @@
+// The book's search in its bar: the field with its count and steps, and under it one list of what was found: the
+// page a number names, titles, then the text's lines under their pages.
+@use '../kit/tokens' as *;
+@use '../kit/mixins' as *;
+
+$find-width: 320px;
+$find-least: 240px;
+/// A button inside the field: the smallest target, its corner concentric with the field's.
+$step: $target-min;
+$step-inset: 3px;
+/// How far a page's lines stand in from its head.
+$line-indent: $spacing-m;
+
+@mixin book-find {
+  .asi-importer {
+    .asi-book-find {
+      position: relative;
+      flex: none;
+    }
+
+    // Open, it asks for less than it likes to have, so a bar with little room left keeps its controls in one row
+    // rather than going on in another; where there is room it grows to its width.
+    .asi-book-find[data-open] {
+      flex: 1 1 $find-least;
+      max-width: $find-width;
+      min-width: 0;
+    }
+
+    .asi-book-find__field {
+      @include atlas-flex-row($spacing-xs);
+      box-sizing: border-box;
+      height: var(--input-height);
+      padding-inline: $spacing-s $step-inset;
+      background: var(--background-modifier-form-field);
+      border: $border-width-s solid $field-edge;
+      border-radius: $radius-m;
+
+      > svg {
+        flex: none;
+        width: $icon-s;
+        height: $icon-s;
+        color: var(--text-muted);
+      }
+
+      input {
+        @include atlas-flush-input;
+
+        // Read as text is, where the kit's flush field sets it fainter than text may be.
+        &::placeholder {
+          color: var(--text-muted);
+        }
+      }
+    }
+
+    .asi-book-find__count {
+      flex: none;
+      padding-inline: $spacing-xs;
+      color: var(--text-muted);
+      font-size: $font-ui-smaller;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    // The pages the search is held to (F), named in the neutral look of a chosen option; a press searches the whole book.
+    .asi-book-find__field .btn.asi-book-find__held {
+      flex: none;
+      height: $step;
+      min-height: 0;
+      padding-inline: $spacing-xs;
+      border-radius: calc(#{$radius-m} - #{$step-inset});
+      background: $row-chosen;
+      color: var(--text-normal);
+      font-size: $font-ui-smaller;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .asi-book-find__field .btn.asi-book-find__step {
+      flex: none;
+      width: $step;
+      height: $step;
+      min-height: 0;
+      padding: 0;
+      border-radius: calc(#{$radius-m} - #{$step-inset});
+      color: var(--text-muted);
+
+      svg {
+        width: $icon-s;
+        height: $icon-s;
+      }
+
+      @media (hover: hover) {
+        &:hover {
+          color: var(--text-normal);
+        }
+      }
+
+      // All books are searched: the switch is on, in the neutral look of a chosen option.
+      &[aria-pressed='true'] {
+        background: $row-chosen;
+        color: var(--text-normal);
+      }
+    }
+
+    .asi-book-find__results {
+      @include atlas-select-popover;
+      // Its rows' corners run concentric with its own (`atlas-panel-inset-radius`).
+      @include atlas-panel-radius($surface-radius, var(--menu-border-width, #{$border-width-s}));
+      box-sizing: border-box;
+      left: var(--asi-find-shift, 0);
+      right: auto;
+      width: var(--asi-find-width, 480px);
+      max-height: var(--asi-find-room, 60vh);
+      padding: $surface-inset;
+      white-space: normal;
+
+      @media (prefers-reduced-motion: reduce) {
+        transition: none;
+      }
+    }
+
+    .asi-book-find__list {
+      flex: 0 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      @include atlas-scrollbar;
+    }
+
+    // The headings and lines found for the query before, while the one just typed is looked up.
+    .asi-book-find__results[data-stale] :is(.asi-book-find__group, .asi-book-find__hit:is([data-kind='text'], [data-kind='heading'], [data-in-book][data-kind='note'])) {
+      opacity: 0.6;
+    }
+
+    .asi-book-find__rows {
+      position: relative;
+      width: 100%;
+    }
+
+    .asi-book-find__row {
+      @include atlas-flex-row($spacing-s);
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      box-sizing: border-box;
+      padding-inline: $spacing-s;
+      font-size: $font-ui-small;
+    }
+
+    // A section's name and a page's head carry the room over them, so each row is as tall as it is set apart.
+    .asi-book-find__section {
+      align-items: flex-end;
+      height: 30px;
+      padding-block-end: $spacing-xs;
+      color: var(--text-muted);
+      font-size: $font-ui-smaller;
+    }
+
+    .asi-book-find__group {
+      align-items: flex-end;
+      height: 32px;
+      padding-block-end: 5px;
+      color: var(--text-normal);
+      font-weight: $font-weight-semibold;
+    }
+
+    .asi-book-find__tally {
+      margin-inline-start: auto;
+      color: var(--text-muted);
+      font-size: $font-ui-smaller;
+      font-weight: $font-weight-normal;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .asi-book-find__hit {
+      height: var(--input-height);
+      @include atlas-panel-inset-radius($surface-inset);
+      color: var(--text-normal);
+      cursor: pointer;
+
+      // The one active result, the pointer's and the keys' alike: a neutral ground and its text in the full colour.
+      // A row has no look of its own under the pointer: the pointer makes it the active one.
+      &[aria-selected='true'] {
+        background: $row-chosen;
+        color: var(--text-normal);
+      }
+
+      &[data-kind='text'],
+      &[data-in-book] {
+        padding-inline-start: $spacing-s + $line-indent;
+      }
+
+      &[aria-selected='true'] :is(.asi-book-find__page, .asi-book-find__tally) {
+        color: inherit;
+      }
+
+      &[data-kind='text']:not([aria-selected='true']) {
+        color: var(--text-muted);
+      }
+    }
+
+    .asi-book-find__label {
+      flex: 1 1 auto;
+      min-width: 0;
+      font-weight: $font-weight-medium;
+      @include atlas-truncate;
+    }
+
+    .asi-book-find__page {
+      flex: none;
+      color: var(--text-muted);
+      font-size: $font-ui-smaller;
+      font-variant-numeric: tabular-nums;
+    }
+
+    // One line: what leads up to the match gives way at its start, what follows it at the row's end, so the match
+    // stays in view whatever the list's width and the font.
+    .asi-book-find__line {
+      display: flex;
+      flex: 1 1 auto;
+      min-width: 0;
+      white-space: pre;
+    }
+
+    .asi-book-find__lead {
+      display: flex;
+      flex: 0 1 auto;
+      justify-content: flex-end;
+      max-width: 45%;
+      overflow: hidden;
+
+      > span {
+        flex: none;
+      }
+    }
+
+    .asi-book-find__rest {
+      flex: 1 1 0;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+
+      mark {
+        background: none;
+        color: var(--text-normal);
+        font-weight: $font-weight-semibold;
+      }
+    }
+
+    // A note hit: the words found in the user's note, and under them, quiet and short, the highlight it is written on.
+    .asi-book-find__hit[data-kind='note'] {
+      height: auto;
+      padding-block: 5px;
+    }
+
+    .asi-book-find__noted {
+      @include atlas-flex-col(2px);
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    .asi-book-find__passage {
+      color: var(--text-muted);
+      font-size: $font-ui-smaller;
+      @include atlas-truncate;
+    }
+
+    .asi-book-find__note {
+      position: relative;
+      flex: none;
+      margin: 0;
+      padding: $spacing-s;
+      color: var(--text-muted);
+      font-size: $font-ui-small;
+    }
+
+    // How far the book is read: a hair over the line that says it, growing from its start.
+    .asi-book-find__progress {
+      position: absolute;
+      inset: 0 $spacing-s auto;
+      height: 2px;
+      overflow: hidden;
+      border-radius: $radius-full;
+      background: var(--background-modifier-hover);
+
+      > span {
+        display: block;
+        height: 100%;
+        background: var(--text-muted);
+        transform-origin: left;
+        transition: transform $transition-normal linear;
+
+        @media (prefers-reduced-motion: reduce) {
+          transition: none;
+        }
+      }
+    }
+
+    // The list is what was just asked for: its bar, an item of a grid, stands over what lies on the pages (a tool's
+    // hint, a sheet).
+    .asi-reader-bar:has(.asi-book-find__results),
+    .asi-book-bar:has(.asi-book-find__results) {
+      z-index: 8;
+    }
+
+    // A bar with no room for the open search at its least beside all its controls (`useCrowdedFind`) gives it the room
+    // of all but the page steps: the bar stays one row, and the pages can still be turned.
+    .asi-reader-bar:has(> .asi-book-find[data-open][data-crowded]) {
+      flex-wrap: nowrap;
+
+      > :not(.asi-book-find, .asi-book-bar__pages) {
+        display: none;
+      }
+
+      > .asi-book-find {
+        flex: 1 1 auto;
+        max-width: none;
+      }
+
+      > .asi-book-bar__pages {
+        flex: none;
+      }
+    }
+  }
+}

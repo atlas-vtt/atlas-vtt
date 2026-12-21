@@ -59,7 +59,7 @@ function playedTemplate(resolved: ResolvedStatblock): { template: StatblockTempl
   const { source, template, templateStatus } = resolved;
   if (source.kind !== 'atlas' || template === null) return null;
   if (templateStatus === 'ok') return { template, editable: true };
-  return templateStatus === 'missing' || templateStatus === 'newer' ? { template, editable: false } : null;
+  return templateStatus === 'missing' ? { template, editable: false } : null;
 }
 
 /** The components that fit the budget, each with the abilities that fit, every id once. */
@@ -74,7 +74,7 @@ function fittedAbilities(budget: SheetBudget, components: readonly AbilityCompon
 
 /**
  * A player's own character's statblock as their page draws it (`BookStatblock`): only a native
- * Atlas statblock gets one, read-only where its template is missing or of a newer Atlas. It shows
+ * Atlas statblock gets one, read-only where its template is missing. It shows
  * what the Atlas card shows a reader, through the card's own rules, of what the template lets
  * players see (`playerAccess`): the header's parts as sigils, the layout's blocks as the sheet,
  * every Abilities component and spell list in the Abilities tab. A value the player may change

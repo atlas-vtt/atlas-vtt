@@ -72,12 +72,12 @@ describe('LinkedStatblock: native statblocks (§6.1)', () => {
     expect(onChooseTemplate).toHaveBeenCalledWith(WARDEN);
   });
 
-  it('draws a template of a newer Atlas under "Made with a newer Atlas"', async () => {
-    current.files.set(MARSH_PATH, marshText({ version: 2 }));
+  it('draws a template numbered higher, with a key it does not read, like any other, without a bar', async () => {
+    current.files.set(MARSH_PATH, marshText({ version: 2, initiative: 'dex' }));
     addNote(current, WARDEN, NATIVE);
     const { container } = renderLinked(current, { path: WARDEN });
     expect((await sheet(container)).dataset.template).toBe('marsh-creature');
-    expect(barOf(container)).toBe('Made with a newer Atlas');
+    expect(barOf(container)).toBeNull();
   });
 });
 
