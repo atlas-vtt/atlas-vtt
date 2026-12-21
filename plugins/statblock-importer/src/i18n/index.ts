@@ -1,6 +1,13 @@
 import { getLanguage } from 'obsidian';
 import { formatMessage } from './format';
+import { de } from './locales/de';
 import { en } from './locales/en';
+import { es } from './locales/es';
+import { fr } from './locales/fr';
+import { it } from './locales/it';
+import { pt } from './locales/pt';
+import { ru } from './locales/ru';
+import { zh } from './locales/zh';
 import type { MessageKey, MessageValues, Translation } from './types';
 
 export type { MessageKey } from './types';
@@ -10,7 +17,7 @@ export type { MessageKey } from './types';
  * as the source holding every key, a language as a folder `locales/<code>/` registered here under
  * Obsidian's language code, plural forms picked by `count`, lists joined with `formatList`.
  */
-export const TRANSLATIONS: Readonly<Record<string, Translation>> = { en };
+export const TRANSLATIONS: Readonly<Record<string, Translation>> = { en, de, es, fr, it, pt, ru, zh };
 
 const DEFAULT_LOCALE = 'en';
 const DEFAULT_PLURAL_RULES = new Intl.PluralRules(DEFAULT_LOCALE);
