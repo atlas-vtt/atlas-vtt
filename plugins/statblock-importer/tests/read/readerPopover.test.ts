@@ -83,9 +83,12 @@ describe('highlighting text that is highlighted already', () => {
     document.body.append(host);
     root = createRoot(host);
     const popover = React.createElement(SelectionPopover, { selection: { page: 2, rects: [[72, 100, 150, 110]], text }, data: { lines, links: [], toPage: null }, page: PAGE });
-    const context: Reader = { focus: IDLE, dispatchFocus: () => undefined, mark: null, go: () => undefined, link: () => null };
+    const dispatched: unknown[] = [];
+    const context: Reader = { focus: IDLE, dispatchFocus: (action) => void dispatched.push(action), mark: null, go: () => undefined, link: () => null };
     act(() => root?.render(React.createElement(PanelProvider, { value: panelOf(job), children: React.createElement(ReaderProvider, { value: context, children: popover }) })));
     act(() => host.querySelector<HTMLElement>('.asi-reader-popover [role="group"] button')?.click());
-    expect(reader.store.getState().highlights.map((each) => [each.text, each.rects])).toEqual([[text, [[72, 100, 150, 110]]]]);
+    const saved = reader.store.getState().highlights;
+    expect(saved.map((each) => [each.text, each.rects])).toEqual([[text, [[72, 100, 150, 110]]]]);
+    expect(dispatched).toEqual([{ type: 'open', id: saved[0]?.id, page: 2 }]);
   });
 });

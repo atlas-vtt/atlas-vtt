@@ -75,13 +75,15 @@ export function SelectionPopover({ selection, data, page, crop = NO_CROP }: { se
   const box = useRef<HTMLDivElement>(null);
   useInsideView(box);
   const highlight = (color: HighlightColor): void => {
+    const id = newId();
     const over = job.reader.store.getState().highlights.flatMap((each) => {
       const left = each.page === selection.page ? highlightBeside(data, each, selection.rects) : null;
       return left ? [{ id: each.id, pieces: left }] : [];
     });
-    job.reader.edit({ type: 'highlight', highlight: { id: newId(), page: selection.page, rects: selection.rects, text: selection.text, color, createdAt: Date.now() }, over });
+    job.reader.edit({ type: 'highlight', highlight: { id, page: selection.page, rects: selection.rects, text: selection.text, color, createdAt: Date.now() }, over });
     activeDocument.getSelection()?.removeAllRanges();
-    dispatchFocus({ type: 'close' });
+    // Stay open on the new highlight so the user can add a note or adjust it without clicking the highlight again.
+    dispatchFocus({ type: 'open', id, page: selection.page });
   };
   return (
     <div ref={box} className="asi-reader-popover" style={placeOf(selection.rects, page, crop)} role="dialog" aria-label={t('reader.selection.label')}>
