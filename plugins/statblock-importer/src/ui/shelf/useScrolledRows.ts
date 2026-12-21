@@ -59,6 +59,6 @@ export function useScrolledRows(list: HTMLElement | null, starts: readonly numbe
     };
   }, [list, scroller, measure]);
 
-  useLayoutEffect(measure);
+  useLayoutEffect(measure, [measure]);
   return { rows, scroller };
 }

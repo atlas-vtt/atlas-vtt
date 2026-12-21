@@ -55,16 +55,18 @@ export function LibraryFind({ shelf, query, within, cover, numbers, onOpen }: Li
   const askedNow = asked.query === query ? asked.books : NO_BOOKS;
   const whole = useWholeBooks(shelf, found.stale ? '' : query, askedNow);
   const rows = useMemo(() => libraryRows(found.books, whole, askedNow), [found.books, whole, askedNow]);
+  const rowIndexByKey = useMemo(() => new Map(rows.map((row, index) => [row.key, index])), [rows]);
   const starts = useMemo(() => rowStarts(rows), [rows]);
   const [collapsed, setCollapsed] = useState(false);
   const [list, setList] = useState<HTMLDivElement | null>(null);
   const { rows: shown, scroller } = useScrolledRows(list, starts);
   const [currentKey, setCurrentKey] = useState<string | null>(null);
-  const current = currentKey === null ? -1 : rows.findIndex((row) => row.key === currentKey);
+  const current = currentKey === null ? -1 : (rowIndexByKey.get(currentKey) ?? -1);
   const [lead, setLead] = useState(18);
   const listId = useId();
-  const searched = parseSearchQuery(query).charCount >= MIN_SEARCH_CHARS;
-  const total = found.books.reduce((sum, book) => sum + book.count, 0);
+  const searched = useMemo(() => parseSearchQuery(query).charCount >= MIN_SEARCH_CHARS, [query]);
+  const bookBySha = useMemo(() => new Map(found.books.map((book) => [book.sha256, book])), [found.books]);
+  const total = useMemo(() => found.books.reduce((sum, book) => sum + book.count, 0), [found.books]);
 
   const heldBy = useMemo(() => new Map(held.books.map((each) => [each.book.sha256, each])), [held]);
   const numbersOf = useCallback((sha256: string): PageNumbers | undefined => {
@@ -134,7 +136,7 @@ export function LibraryFind({ shelf, query, within, cover, numbers, onOpen }: Li
     event.stopPropagation();
   };
 
-  const totalOf = (row: LibraryRow): number => (row.kind === 'more' ? found.books.find((book) => book.sha256 === row.sha256)?.count ?? 0 : 0);
+  const totalOf = (row: LibraryRow): number => (row.kind === 'more' ? bookBySha.get(row.sha256)?.count ?? 0 : 0);
   const notes = notesOf(found, searched, within.size);
   const visible = rows.slice(shown.from, shown.to);
   return (

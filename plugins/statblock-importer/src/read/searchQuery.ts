@@ -38,11 +38,17 @@ export interface TitleRankScore {
 }
 
 const WORD_CHAR = /[\p{L}\p{N}]/u;
+const LETTERS = /^\p{L}+$/u;
 const TOKEN_RE = /["\u201c]([^"\u201d]*)["\u201d]?|(\S+)/g;
+const NEAR_MIN_CHARS = 5;
+const NEAR_LIMIT = 6;
+const VOCAB_BUCKETS = new WeakMap<ReadonlySet<string>, { readonly size: number; readonly byFirst: Map<string, readonly string[]> }>();
 
 /** Whether the character at `index` in `text` is a letter or digit. */
 export function isWordCharAt(text: string, index: number): boolean {
   if (index < 0 || index >= text.length) return false;
+  const code = text.charCodeAt(index);
+  if (code < 0x80) return (code >= 0x61 && code <= 0x7a) || (code >= 0x30 && code <= 0x39) || (code >= 0x41 && code <= 0x5a);
   return WORD_CHAR.test(text[index] ?? '');
 }
 
@@ -212,4 +218,80 @@ export function searchContents(entries: readonly FlatContentsEntry[], query: Par
   }
   ranked.sort((a, b) => Number(a.near) - Number(b.near) || a.rank - b.rank || a.subRank - b.subRank || a.order - b.order);
   return ranked.map((each) => each.hit);
+}
+
+function oneOffFast(a: string, b: string): boolean {
+  const [short, long] = a.length <= b.length ? [a, b] : [b, a];
+  const sLen = short.length;
+  const lLen = long.length;
+  if (lLen - sLen > 1) return false;
+  let at = 0;
+  while (at < sLen && short.charCodeAt(at) === long.charCodeAt(at)) at++;
+  if (sLen === lLen) {
+    if (at === sLen) return false;
+    let tail = at + 1;
+    while (tail < sLen && short.charCodeAt(tail) === long.charCodeAt(tail)) tail++;
+    if (tail === sLen) return true;
+    if (at + 1 >= sLen || short.charCodeAt(at) !== long.charCodeAt(at + 1) || short.charCodeAt(at + 1) !== long.charCodeAt(at)) return false;
+    for (let k = at + 2; k < sLen; k++) if (short.charCodeAt(k) !== long.charCodeAt(k)) return false;
+    return true;
+  }
+  for (let k = at; k < sLen; k++) if (short.charCodeAt(k) !== long.charCodeAt(k + 1)) return false;
+  return true;
+}
+
+function vocabBuckets(words: ReadonlySet<string>): Map<string, readonly string[]> {
+  const cached = VOCAB_BUCKETS.get(words);
+  if (cached && cached.size === words.size) return cached.byFirst;
+  const grouped = new Map<string, string[]>();
+  for (const word of words) {
+    const first = word[0];
+    if (first === undefined) continue;
+    const bucket = grouped.get(first);
+    if (bucket) bucket.push(word);
+    else grouped.set(first, [word]);
+  }
+  for (const bucket of grouped.values()) bucket.sort();
+  VOCAB_BUCKETS.set(words, { size: words.size, byFirst: grouped });
+  return grouped;
+}
+
+function bucketBegins(bucket: readonly string[], start: string): boolean {
+  let lo = 0;
+  let hi = bucket.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if ((bucket[mid] ?? '') < start) lo = mid + 1;
+    else hi = mid;
+  }
+  const candidate = bucket[lo];
+  return candidate !== undefined && candidate.startsWith(start);
+}
+
+/**
+ * Indexed equivalent of `searchNear.withAlike`: uses lazy first-letter sorted buckets per vocabulary set so prefix
+ * checks run in O(log K) and near-word scans touch only one first-letter bucket with zero substring allocations.
+ */
+export function resolveAlike(query: ParsedQuery, words: ReadonlySet<string>): ParsedQuery {
+  if (words.size === 0 || query.terms.length === 0) return query;
+  let buckets: Map<string, readonly string[]> | null = null;
+  let any = false;
+  const alike = query.terms.map((term) => {
+    const { text, phrase } = term;
+    if (phrase || text.length < NEAR_MIN_CHARS || words.has(text) || !LETTERS.test(text)) return [];
+    buckets ??= vocabBuckets(words);
+    const bucket = buckets.get(text[0] ?? '');
+    if (!bucket || bucketBegins(bucket, text)) return [];
+    const near: string[] = [];
+    for (let i = 0; i < bucket.length; i++) {
+      const each = bucket[i]!;
+      if (Math.abs(each.length - text.length) <= 1 && oneOffFast(each, text)) {
+        near.push(each);
+        if (near.length === NEAR_LIMIT) break;
+      }
+    }
+    if (near.length > 0) any = true;
+    return near;
+  });
+  return any ? { ...query, alike } : query;
 }

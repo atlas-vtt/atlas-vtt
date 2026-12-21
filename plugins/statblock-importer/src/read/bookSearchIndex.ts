@@ -1,9 +1,9 @@
 import { SEARCH_INDEX_VERSION, type SearchIndexFiles, type StoredIndexPage, type StoredSearchIndex } from '../store/searchIndexFiles';
 import { stoppedTask, type IndexedPageBatch } from '../worker/protocol';
+import { addBookWords } from './bookSearch';
 import type { RawIndexPage } from './headingDetect';
 import { probeBookSamples, streamRemainingPages, type IndexWorkerDriver } from './indexBuilder';
 import type { IndexPhase, IndexProgress } from './searchModel';
-import { addWords } from './searchNear';
 import { buildIndexedPage, hydrateStoredPage, type IndexedPage } from './searchSnippets';
 import { SEARCH_SLICE_MS, yieldMainThread } from './slicedSearch';
 
@@ -201,7 +201,7 @@ export class BookSearchIndex {
       if (stored) {
         const indexed = hydrateStoredPage(page, stored);
         this.pages[page] = indexed;
-        addWords(indexed.folded.folded, this.words);
+        addBookWords(indexed.folded.folded, this.words);
         this.indexedCount = page + 1;
       }
     }
@@ -252,7 +252,7 @@ export class BookSearchIndex {
     const { indexed, stored } = buildIndexedPage(page, raw, bookBody);
     if (this.pages[page] === null) this.indexedCount++;
     this.pages[page] = indexed;
-    addWords(indexed.folded.folded, this.words);
+    addBookWords(indexed.folded.folded, this.words);
     this.storedPages[page] = stored;
   }
 

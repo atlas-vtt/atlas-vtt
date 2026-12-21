@@ -1,11 +1,11 @@
 import { searchHeadings, searchPageText } from '../read/searchEngine';
 import type { NoteHit } from '../read/noteHits';
 import type { HeadingHit, PageTextGroup, TextLineHit } from '../read/searchModel';
-import { withAlike } from '../read/searchNear';
-import { proximityRank, scanPageText, type PageScan } from '../read/searchPageText';
-import type { ParsedQuery } from '../read/searchQuery';
+import { proximityRank, type PageScan } from '../read/searchPageText';
+import { resolveAlike, type ParsedQuery } from '../read/searchQuery';
 import { isContentsLine } from '../read/snippetClean';
 import { runSlicedSearch, SEARCH_SLICE_MS, yieldMainThread } from '../read/slicedSearch';
+import { fastScanPageText } from './fastScan';
 import type { ShelfHeld } from './shelfTypes';
 
 /**
@@ -42,19 +42,38 @@ export interface ShelfBookResult {
 }
 
 const NO_NOTES: readonly NoteHit[] = [];
+const SLICE_CHECK_EVERY = 8;
 
 /** The time one stretch of searching takes before the thread is given back, kept over the books of one search. */
 export class Slices {
   private began = performance.now();
+  private checks = 0;
 
   constructor(private readonly signal: AbortSignal, private readonly sliceMs = SEARCH_SLICE_MS) {}
+
+  get aborted(): boolean {
+    return this.signal.aborted;
+  }
+
+  /** Whether the slice budget has elapsed, sampled every few pages to avoid per-page clock and Promise overhead. */
+  due(): boolean {
+    if (++this.checks < SLICE_CHECK_EVERY) return false;
+    this.checks = 0;
+    return performance.now() - this.began >= this.sliceMs;
+  }
+
+  /** Yields to the event loop and resets the slice clock; returns whether the search was stopped meanwhile. */
+  async yield(): Promise<boolean> {
+    await yieldMainThread();
+    this.began = performance.now();
+    this.checks = 0;
+    return this.signal.aborted;
+  }
 
   /** Gives the thread back where the stretch is used up; whether the search was stopped meanwhile. */
   async stopped(): Promise<boolean> {
     if (performance.now() - this.began < this.sliceMs) return this.signal.aborted;
-    await yieldMainThread();
-    this.began = performance.now();
-    return this.signal.aborted;
+    return this.yield();
   }
 }
 
@@ -91,23 +110,30 @@ function addPage(paged: Paged, group: PageTextGroup, titled: ReadonlySet<string>
 export async function searchShelfBook({ book, index }: ShelfHeld, parsed: ParsedQuery, slices: Slices): Promise<ShelfBookResult | null | 'stopped'> {
   const pages = index.indexedPages;
   if (pages.length === 0) return null;
-  const query = withAlike(parsed, index.vocabulary);
+  if (slices.aborted) return 'stopped';
+  const query = resolveAlike(parsed, index.vocabulary);
   const titles = searchHeadings(pages, query, []);
+  if (slices.due() && await slices.yield()) return 'stopped';
   const scans: PageScan[] = [];
   let lines = 0;
-  for (const page of pages) {
-    if (await slices.stopped()) return 'stopped';
-    const scan = page && scanPageText(page, query);
+  let hasExactScan = false;
+  for (let i = 0; i < pages.length; i++) {
+    if (slices.aborted) return 'stopped';
+    if (slices.due() && await slices.yield()) return 'stopped';
+    const page = pages[i];
+    const scan = page && fastScanPageText(page, query);
     if (scan) {
       scans.push(scan);
       lines += scan.count;
+      if (!scan.near) hasExactScan = true;
     }
   }
   if (titles.length === 0 && lines === 0) return null;
   const top: (HeadingHit | TextLineHit)[] = titles.slice(0, TOP_TITLES);
   const paged: Paged = { hits: titles.slice(0, TOP_TITLES), pageLines: new Map(), shown: Math.min(titles.length, TOP_TITLES) };
   const titled = new Set(titles.map(lineOf));
-  for (const scan of scans.sort(scanOrder)) {
+  const orderedScans = query.terms.length === 1 && !query.alike ? scans : scans.sort(scanOrder);
+  for (const scan of orderedScans) {
     if (top.length >= TOP_RESULTS && paged.hits.length >= TOP_RESULTS) break;
     const page = pages[scan.page];
     const group = page && searchPageText(page, query);
@@ -115,7 +141,7 @@ export async function searchShelfBook({ book, index }: ShelfHeld, parsed: Parsed
     if (top.length < TOP_RESULTS) top.push(...group.hits.slice(0, TOP_RESULTS - top.length));
     if (paged.hits.length < TOP_RESULTS) addPage(paged, group, titled, titles.length > 0);
   }
-  const exact = titles.some((title) => !title.near) || scans.some((scan) => !scan.near);
+  const exact = hasExactScan || titles.some((title) => !title.near);
   const leading = titles[0];
   return {
     sha256: book.sha256,
@@ -143,7 +169,7 @@ export function shelfOrder(a: ShelfBookResult, b: ShelfBookResult): number {
  * search was stopped.
  */
 export async function allShelfHits({ index }: ShelfHeld, parsed: ParsedQuery, signal: AbortSignal): Promise<readonly (HeadingHit | TextLineHit)[] | null> {
-  const found = await runSlicedSearch(index.indexedPages, withAlike(parsed, index.vocabulary), [], signal);
+  const found = await runSlicedSearch(index.indexedPages, resolveAlike(parsed, index.vocabulary), [], signal);
   if (!found) return null;
   const lines = found.textPages.flatMap((group) => group.hits);
   const [typed, near] = [(hit: { readonly near?: boolean }): boolean => !hit.near, (hit: { readonly near?: boolean }): boolean => hit.near === true];

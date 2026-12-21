@@ -20,10 +20,30 @@ const MARKS: readonly (readonly [RegExp, string])[] = [
   [/`([^`]*)`/gu, '$1'],
 ];
 
+const HAS_MARK = /[[#>*_+~=`-]/;
+const BLANK_LINE = /\n[ \t]*(?=\n)/gu;
+const MULTI_NL = /\n{2,}/gu;
+
 /** The note's words and lines, without its Markdown's marks or blank lines. */
 export function notePlain(note: string): string {
-  const plain = MARKS.reduce((text, [mark, read]) => text.replace(mark, read), note);
-  return plain.replace(/\n[ \t]*(?=\n)/gu, '').replace(/\n{2,}/gu, '\n').trim();
+  if (!HAS_MARK.test(note)) {
+    return note.includes('\n') ? note.replace(BLANK_LINE, '').replace(MULTI_NL, '\n').trim() : note.trim();
+  }
+  let plain = note;
+  if (plain.includes('[')) {
+    plain = plain.replace(MARKS[0]![0], MARKS[0]![1]).replace(MARKS[1]![0], MARKS[1]![1]).replace(MARKS[2]![0], MARKS[2]![1]);
+  }
+  if (plain.includes('#')) plain = plain.replace(MARKS[3]![0], MARKS[3]![1]);
+  if (plain.includes('>')) plain = plain.replace(MARKS[4]![0], MARKS[4]![1]);
+  if (plain.includes('-') || plain.includes('*') || plain.includes('+')) {
+    plain = plain.replace(MARKS[5]![0], MARKS[5]![1]).replace(MARKS[6]![0], MARKS[6]![1]);
+  }
+  if (plain.includes('*') || plain.includes('_') || plain.includes('~') || plain.includes('=')) {
+    plain = plain.replace(MARKS[7]![0], MARKS[7]![1]);
+  }
+  if (plain.includes('*')) plain = plain.replace(MARKS[8]![0], MARKS[8]![1]);
+  if (plain.includes('`')) plain = plain.replace(MARKS[9]![0], MARKS[9]![1]);
+  return plain.includes('\n') ? plain.replace(BLANK_LINE, '').replace(MULTI_NL, '\n').trim() : plain.trim();
 }
 
 /** About what the side list's three lines of a note hold: a match within them, on its first lines, is in view. */
@@ -50,25 +70,49 @@ function leadIn(text: string, found: number): number {
 export function noteStart(text: string, words: readonly string[]): number {
   const found = bestMatch(text, words)?.start ?? null;
   if (found === null) return 0;
-  const before = text.slice(0, found);
-  if (found <= IN_VIEW && before.split('\n').length <= IN_VIEW_LINES) return 0;
+  if (found <= IN_VIEW) {
+    let lines = 1;
+    for (let at = text.indexOf('\n'); at >= 0 && at < found; at = text.indexOf('\n', at + 1)) {
+      if (++lines > IN_VIEW_LINES) break;
+    }
+    if (lines <= IN_VIEW_LINES) return 0;
+  }
   return leadIn(text, found);
 }
 
 /** The lines `text` takes where a line holds `perLine` characters: each of its own lines, wrapped. */
 export function visualLines(text: string, perLine: number): number {
   let lines = 0;
-  for (const line of text.split('\n')) lines += Math.max(1, Math.ceil(line.length / perLine));
-  return lines;
+  let start = 0;
+  for (let nl = text.indexOf('\n'); nl >= 0; nl = text.indexOf('\n', start)) {
+    const len = nl - start;
+    lines += len <= perLine ? 1 : Math.ceil(len / perLine);
+    start = nl + 1;
+  }
+  const tail = text.length - start;
+  return lines + (tail <= perLine ? 1 : Math.ceil(tail / perLine));
 }
 
 /** About the characters a line holds, where `text` was seen to take `lines` lines: the fewest that fit it in them. */
 export function charsPerLine(text: string, lines: number): number {
+  const lengths: number[] = [];
+  let start = 0;
+  for (let nl = text.indexOf('\n'); nl >= 0; nl = text.indexOf('\n', start)) {
+    lengths.push(nl - start);
+    start = nl + 1;
+  }
+  lengths.push(text.length - start);
   let low = 1;
   let high = Math.max(1, text.length);
   while (low < high) {
-    const middle = Math.floor((low + high) / 2);
-    if (visualLines(text, middle) <= lines) high = middle;
+    const middle = (low + high) >> 1;
+    let total = 0;
+    for (let i = 0; i < lengths.length; i++) {
+      const len = lengths[i]!;
+      total += len <= middle ? 1 : Math.ceil(len / middle);
+      if (total > lines) break;
+    }
+    if (total <= lines) high = middle;
     else low = middle + 1;
   }
   return low;

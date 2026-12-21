@@ -45,6 +45,22 @@ export interface FindList {
 export const NO_PART: FindPart = { rows: [], hits: [], rowOf: [] };
 export const NO_RESULTS: FindList = { rows: [], hits: [], parts: [] };
 
+const ROW_KEY_INDEX = new WeakMap<readonly FindRow[], Map<string, number>>();
+
+/** O(1) lookup of a row's index by its key, lazily indexed per `rows` array. */
+export function rowIndexOfKey(rows: readonly FindRow[], key: string): number {
+  let index = ROW_KEY_INDEX.get(rows);
+  if (!index) {
+    index = new Map<string, number>();
+    for (let i = 0; i < rows.length; i++) {
+      const k = rows[i]!.key;
+      if (!index.has(k)) index.set(k, i);
+    }
+    ROW_KEY_INDEX.set(rows, index);
+  }
+  return index.get(key) ?? -1;
+}
+
 function partOf(): { rows: FindRow[]; hits: FindHit[]; rowOf: number[]; add: (key: string, hit: FindHit, book?: string) => void } {
   const rows: FindRow[] = [];
   const hits: FindHit[] = [];

@@ -19,8 +19,11 @@ export interface ShelfNoteHits {
  */
 export function useShelfNotes(shelf: Shelf | null, books: readonly ShelfHeld[], query: string): ShelfNoteHits {
   const notes = shelf?.notes ?? null;
-  const version = useSyncExternalStore(notes ? notes.subscribe : noShelf, notes ? notes.getSnapshot : never);
-  useEffect(() => notes?.read(books.map((each) => each.book.sha256)), [notes, books]);
+  const listening = notes !== null && books.length > 0;
+  const version = useSyncExternalStore(listening ? notes.subscribe : noShelf, listening ? notes.getSnapshot : never);
+  useEffect(() => {
+    if (notes && books.length > 0) notes.read(books.map((each) => each.book.sha256));
+  }, [notes, books]);
   return useMemo(() => {
     const words = noteWords(query);
     const hits = new Map<string, readonly NoteHit[]>();
