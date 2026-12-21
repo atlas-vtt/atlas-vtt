@@ -203,7 +203,7 @@ describe('two views of one book side by side', () => {
     expect(both.length).toBe(2);
     // Stash the front view first so the first view's button is uncovered.
     for (const frame of [...both].reverse()) {
-      await userEvent.click(frame.querySelector<HTMLButtonElement>(`[aria-label="${t('panel.stash')}"]`)!);
+      await userEvent.click(frame.querySelector<HTMLButtonElement>(`[aria-label="${t('panel.stashKey', { key: 'M' })}"]`)!);
       await wait(400);
     }
     await wait(500);

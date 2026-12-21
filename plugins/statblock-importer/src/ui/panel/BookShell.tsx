@@ -33,7 +33,7 @@ import { useToolElsewhere } from './viewTools';
  * in a panel of their shape, which a page or two chosen gives.
  */
 export function BookShell({ inbox }: { inbox: PlaceInbox }): React.JSX.Element {
-  const { session: job, settings, keys, kept, view, close } = usePanel();
+  const { session: job, settings, keys, kept, view, close, stash } = usePanel();
   const atlas = useAtlas();
   const extracts = extractsIn(job);
   const statblocks = useStatblockNames(job);
@@ -86,7 +86,7 @@ export function BookShell({ inbox }: { inbox: PlaceInbox }): React.JSX.Element {
   }), [active, offered, extracts, drafted, elsewhere]);
   const { open: helpOpen, openSheet, closeSheet, toggleSheet } = useWindowCheatSheet(root);
   useHandoutKey(keys, { canToggle: offered.some((each) => each.id === 'show') && !elsewhere, onToggle: () => tools.toggle('show'), disabled: importing });
-  useViewKeys(keys, { close, view, page: viewer.page, disabled: importing });
+  useViewKeys(keys, { close, stash, view, page: viewer.page, disabled: importing });
   useEffect(() => keys.useHelp((held) => {
     if (importing) return false;
     if (helpOpen) {

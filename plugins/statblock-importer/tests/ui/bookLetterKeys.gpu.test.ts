@@ -8,7 +8,7 @@ import { openOverlayBook, type OverlayBook } from '../support/overlayBook';
 /**
  * The book's letters with real keys, in the real overlay and panel layer, as Obsidian's keymap hands them to the view
  * that has the focus: D opens the page in view in another view, up to the views a book may have; W closes the view it
- * was pressed in with its close motion while the others stay; B marks the page in Zen mode with its bars hidden, the
+ * was pressed in with its close motion while the others stay; M stashes it with its stash motion, in Zen mode too; B marks the page in Zen mode with its bars hidden, the
  * ribbon on the page; L puts the page's link on the clipboard. No key the book used reaches the window unprevented,
  * where Atlas's map would take it.
  */
@@ -65,6 +65,27 @@ describe('W and D: the view\'s letters with real keys', () => {
     for (let tries = 0; tries < 60 && frames().length > 2; tries++) await wait(50);
     expect([frames().length, second.isConnected, frames().includes(first)]).toEqual([2, false, true]);
     expect(rig.heard).toEqual([]);
+  });
+});
+
+describe('M: the view\'s stash letter with real keys', () => {
+  it('M stashes only the view it was pressed in, as its stash button does, in Zen mode with the bars hidden', async () => {
+    rig = await openOverlayBook({ page: 4, zen: true });
+    const [first] = frames();
+    if (!first) throw new Error('The book did not open.');
+    await pressIn(first, 'd');
+    const [, second] = open();
+    if (!second) throw new Error('D opened no other view.');
+    second.style.left = '700px';
+    await pressIn(second, 'm');
+    for (let tries = 0; tries < 40 && !document.querySelector('.asi-stash__heap'); tries++) await wait(50);
+    await page.screenshot({ path: '__screenshots__/letter-keys-stash-zen.png' });
+    expect({
+      places: [first.dataset.place, second.dataset.place],
+      kept: [frames().length, second.isConnected],
+      heap: document.querySelector('.asi-stash__heap') !== null,
+      heard: rig.heard,
+    }).toEqual({ places: ['floating', 'stashed'], kept: [2, true], heap: true, heard: [] });
   });
 });
 

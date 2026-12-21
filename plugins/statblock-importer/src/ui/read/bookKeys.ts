@@ -8,8 +8,8 @@ import { t, type MessageKey } from '../../i18n';
 
 export type KeyModifier = 'Mod' | 'Alt' | 'Shift';
 
-/** What a plain letter does to the book in view (`ScanKeys.useAction`): close the view, open another, copy its page's link, bookmark it, search its pages. */
-export type BookAction = 'close' | 'duplicate' | 'copyLink' | 'bookmark' | 'findPage';
+/** What a plain letter does to the book in view (`ScanKeys.useAction`): close or stash the view, open another, copy its page's link, bookmark it, search its pages. */
+export type BookAction = 'close' | 'stash' | 'duplicate' | 'copyLink' | 'bookmark' | 'findPage';
 
 /** One key combination: modifiers held with `key` (`KeyboardEvent.key`, or empty for a bare modifier with a gesture). */
 export interface KeyChord {
@@ -111,6 +111,7 @@ export const BOOK_KEYS: readonly BookKeyEntry[] = [
   { id: 'help', kind: 'help', group: 'window', label: 'book.keys.help', chords: [chord('?')] },
   { id: 'duplicate', kind: 'action', action: 'duplicate', group: 'window', label: 'book.keys.duplicate', chords: [chord('d')] },
   { id: 'close', kind: 'action', action: 'close', group: 'window', label: 'book.keys.close', chords: [chord('w')] },
+  { id: 'stash', kind: 'action', action: 'stash', group: 'window', label: 'book.keys.stash', chords: [chord('m')] },
   { id: 'fullScreen', kind: 'gesture', group: 'window', label: 'book.keys.fullScreen', chords: [], gesture: 'book.keys.gesture.doubleClickBar' },
   { id: 'escape', kind: 'escape', group: 'window', label: 'book.keys.escape', chords: [chord('Escape')] },
 ];

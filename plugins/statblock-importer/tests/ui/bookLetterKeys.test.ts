@@ -24,7 +24,7 @@ import { Notice } from '../mocks/obsidian';
 
 /**
  * The book's letters in its real shell, as Obsidian hands them to the book's scope: W closes this view as its close
- * button does, D opens the page in view in another view while the book may have one, B marks and unmarks the page in
+ * button does, M stashes it as its stash button does, D opens the page in view in another view while the book may have one, B marks and unmarks the page in
  * view as the bookmark button does, and L copies the link the page's link button copies.
  */
 
@@ -106,7 +106,7 @@ async function shell(job: BookSession, parts: Partial<Panel>): Promise<Shell> {
 
 const viewOf = (job: BookSession, opened: ViewPlace[], allow: () => boolean): PanelView => ({ number: 1, choices: new ViewChoices(job, true), openView: (place) => { opened.push(place); return true; }, canOpenView: allow });
 
-describe('W and D: the view\'s own letters', () => {
+describe('W, M and D: the view\'s own letters', () => {
   it('W closes this view as its close button does, and does nothing where the book has no panel of its own', async () => {
     const close = vi.fn();
     const inPanel = await shell(book(3), { close });
@@ -114,6 +114,15 @@ describe('W and D: the view\'s own letters', () => {
     expect([inPanel.press('w', { ctrlKey: true }), inPanel.press('w', { shiftKey: true }), close.mock.calls.length]).toEqual([false, false, 1]);
     const onScreen = await shell(book(3), {});
     expect(onScreen.press('w')).toBe(false);
+  });
+
+  it('M stashes this view as its stash button does, and does nothing where the book has no panel of its own', async () => {
+    const stash = vi.fn();
+    const inPanel = await shell(book(3), { stash });
+    expect([inPanel.press('m'), stash.mock.calls.length]).toEqual([true, 1]);
+    expect([inPanel.press('m', { ctrlKey: true }), inPanel.press('m', { shiftKey: true }), stash.mock.calls.length]).toEqual([false, false, 1]);
+    const onScreen = await shell(book(3), {});
+    expect(onScreen.press('m')).toBe(false);
   });
 
   it('D opens the page in view in another view, and none at the views a book may have, keeping the key there', async () => {

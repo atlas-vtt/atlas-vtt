@@ -82,12 +82,12 @@ describe('a book opened over Atlas\'s view', () => {
     await overlay.show(job.sha256);
     await settle();
     const [first] = panels();
-    act(() => button(first!.frame, 'Stash').click());
+    act(() => button(first!.frame, 'Stash (M)').click());
     expect([first?.frame.dataset.place, first?.host.querySelector('.where') !== null]).toEqual(['stashed', true]);
     const stash = document.querySelector<HTMLElement>('.asi-stash')!;
     act(() => button(stash, 'Deep Dwellers').click());
     expect(first?.frame.dataset.place).toBe('floating');
-    act(() => button(first!.frame, 'Stash').click());
+    act(() => button(first!.frame, 'Stash (M)').click());
     await overlay.show(job.sha256);
     expect([panels().length, first?.frame.dataset.place]).toEqual([1, 'floating']);
     await overlay.show(other.sha256);
@@ -105,7 +105,7 @@ describe('a book opened over Atlas\'s view', () => {
     await settle();
     const [shown] = panels();
     expect([shown?.frame.contains(document.activeElement), pushed()]).toEqual([true, 1]);
-    act(() => button(shown!.frame, 'Stash').click());
+    act(() => button(shown!.frame, 'Stash (M)').click());
     expect([document.activeElement, pushed()]).toEqual([document.body, 0]);
     await overlay.show(job.sha256);
     expect([shown?.frame.dataset.place, pushed()]).toEqual(['floating', 1]);
@@ -122,7 +122,7 @@ describe('a book opened over Atlas\'s view', () => {
     expect(names()).toEqual(['Deep Dwellers', 'Deep Dwellers']);
     act(() => importer.atlasNames.set([{ id: job.sha256, name: 'My bestiary', provider: 'atlas-statblock-importer', collectionId: 'c1' }]));
     expect(names()).toEqual(['My bestiary', 'My bestiary']);
-    act(() => button(shown!.frame, 'Stash').click());
+    act(() => button(shown!.frame, 'Stash (M)').click());
     expect(document.querySelector('.asi-stash__face')?.getAttribute('aria-label')).toBe('My bestiary');
     job.dispose();
   });
@@ -146,7 +146,7 @@ describe('a book opened over Atlas\'s view', () => {
     await overlay.show(job.sha256);
     await settle();
     const [shown] = panels();
-    act(() => button(shown!.frame, 'Stash').click());
+    act(() => button(shown!.frame, 'Stash (M)').click());
     expect(rest).not.toHaveBeenCalled();
     act(() => button(shown!.frame, 'Close').click());
     expect(overlay.booksOpen).toEqual([]);

@@ -124,7 +124,7 @@ describe('a book minimized', () => {
     const { layers, shown, frame } = await view();
     await act(() => layers.open(shown.panel));
     await settle();
-    act(() => button(frame(), 'Stash').click());
+    act(() => button(frame(), 'Stash (M)').click());
     const card = document.querySelector<HTMLElement>('.asi-stash__card')!;
     expect(card.hasAttribute('data-landing')).toBe(true);
     expectOn(flown().to, HEAP);
@@ -138,7 +138,7 @@ describe('a book minimized', () => {
     const { layers, shown, frame } = await view();
     await act(() => layers.open(shown.panel));
     act(() => { shown.handle()!.hold(); });
-    act(() => button(frame(), 'Stash').click());
+    act(() => button(frame(), 'Stash (M)').click());
     expect(face()).toBeNull();
     expect(shown.handle()!.place).toBe('floating');
   });

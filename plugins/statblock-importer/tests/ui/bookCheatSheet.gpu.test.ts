@@ -162,7 +162,7 @@ describe('the cheat sheet modal and keyboard behaviour', () => {
     expect([first.host.querySelector('.asi-cheat-sheet') !== null, second.host.querySelector('.asi-cheat-sheet') !== null]).toEqual([false, true]);
   });
 
-  it('lists W, D, L, B and plain F, each with its keycap seen in its section', async () => {
+  it('lists W, M, D, L, B and plain F, each with its keycap seen in its section', async () => {
     const opened = await openToolBook({ mode: 'floating', width: 1100, height: 700, page: 3 });
     books.push(opened);
     act(() => opened.host.querySelector<HTMLButtonElement>(`.asi-book-header [aria-label="${t('book.cheatSheet.title')}"]`)?.click());
@@ -175,8 +175,8 @@ describe('the cheat sheet modal and keyboard behaviour', () => {
       const seen = cap ? document.elementFromPoint((boxOf(cap).left + boxOf(cap).right) / 2, (boxOf(cap).top + boxOf(cap).bottom) / 2) : null;
       return row && seen && cap?.contains(seen) ? [row.closest('section')?.querySelector('h3')?.textContent ?? '', cap.textContent ?? ''] : null;
     };
-    expect(([t('book.keys.close'), t('book.keys.duplicate'), t('book.keys.copyLink'), t('book.keys.bookmark'), t('book.keys.findPage')]).map(rowOf)).toEqual([
-      [t('book.keys.group.window'), 'W'], [t('book.keys.group.window'), 'D'], [t('book.keys.group.marks'), 'L'], [t('book.keys.group.marks'), 'B'], [t('book.keys.group.search'), 'F'],
+    expect(([t('book.keys.close'), t('book.keys.stash'), t('book.keys.duplicate'), t('book.keys.copyLink'), t('book.keys.bookmark'), t('book.keys.findPage')]).map(rowOf)).toEqual([
+      [t('book.keys.group.window'), 'W'], [t('book.keys.group.window'), 'M'], [t('book.keys.group.window'), 'D'], [t('book.keys.group.marks'), 'L'], [t('book.keys.group.marks'), 'B'], [t('book.keys.group.search'), 'F'],
     ]);
     await page.screenshot({ path: '__screenshots__/cheat-sheet-letters.png' });
   });

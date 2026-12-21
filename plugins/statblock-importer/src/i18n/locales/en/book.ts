@@ -180,6 +180,7 @@ export const book = {
   'book.keys.help': 'Cheat sheet',
   'book.keys.duplicate': 'Open the book again in another view',
   'book.keys.close': 'Close this view',
+  'book.keys.stash': 'Stash this view',
   'book.keys.fullScreen': 'Toggle full screen',
   'book.keys.escape': 'Close search, popover, tool or full screen',
   'book.keys.gesture.scroll': 'scroll',

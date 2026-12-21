@@ -29,12 +29,12 @@ describe('a floating panel', () => {
     expect(frame().getAttribute('aria-modal')).toBe('false');
     expect(shown.host()!.dataset.atlasPanel).toBe('floating');
     expect(shown.handle()!.place).toBe('floating');
-    for (const name of ['Stash', 'Full screen', 'Close']) expect(button(frame(), name)).toBeTruthy();
+    for (const name of ['Stash (M)', 'Full screen', 'Close']) expect(button(frame(), name)).toBeTruthy();
   });
 
   it('names each of its window buttons by what a press on it does, in the name Obsidian reads too', async () => {
     const { frame } = await floatingPage();
-    expect([...frame().querySelectorAll('.asi-panel__buttons button')].map((each) => each.getAttribute('aria-label'))).toEqual(['Stash', 'Full screen', 'Close']);
+    expect([...frame().querySelectorAll('.asi-panel__buttons button')].map((each) => each.getAttribute('aria-label'))).toEqual(['Stash (M)', 'Full screen', 'Close']);
   });
 
   it('leaves Escape inside it to the page, and closes on it once full', async () => {
@@ -229,7 +229,7 @@ describe('the stash', () => {
     const { host, shown, frame } = await floatingPage();
     const places: PanelPlace[] = [];
     shown.handle()!.onPlace((place) => places.push(place));
-    act(() => button(frame(), 'Stash').click());
+    act(() => button(frame(), 'Stash (M)').click());
     expect(shown.handle()!.place).toBe('stashed');
     expect(frame().dataset.place).toBe('stashed');
     expect(shown.host()!.isConnected).toBe(true);

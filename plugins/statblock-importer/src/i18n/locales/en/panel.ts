@@ -2,7 +2,7 @@ import type { Message } from '../../types';
 
 /** A book's panel over the Atlas view, and the stash of panels put away. */
 export const panel = {
-  'panel.stash': 'Stash',
+  'panel.stashKey': 'Stash ({key})',
   'panel.viewName': '{name} · {number}',
   'panel.full': 'Full screen',
   'panel.float': 'Exit full screen',
