@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { extractsIn } from '../../plugin/extracts';
 import { useBookSession } from '../panel/PanelContext';
@@ -26,18 +26,23 @@ function TokensOn({ viewer, dispatch, end }: ToolProps): React.JSX.Element {
   const hosts = useToolHosts();
   const [asking, setAsking] = useState(false);
   const [undoing, setUndoing] = useState(false);
+  const openOptions = useCallback(() => setAsking(true), []);
+  const closeOptions = useCallback(() => setAsking(false), []);
+  const openUndo = useCallback(() => setUndoing(true), []);
+  const closeUndo = useCallback(() => setUndoing(false), []);
+  const pageHosts = useMemo(() => [...hosts.pages], [hosts.pages]);
   useEndRoom(!end.compact);
   // Said as an import ends, by a region that stands while the tool is on: one shown with its text is not read.
   const told = useExtractionState((state) => (state.step === 'saved' && state.summary ? savedTitle(state.summary) : ''));
   return (
     <BookViewProvider value={value}>
       <p className="asi-visually-hidden" role="status">{told}</p>
-      {end.open && <TokenSide tokensOnly={tokensOnly} onOptions={() => setAsking(true)} onUndo={() => setUndoing(true)} />}
-      {end.compact && hosts.bar && createPortal(<TokenBarEnd tokensOnly={tokensOnly} open={end.open} onOpen={end.setOpen} onOptions={() => setAsking(true)} onUndo={() => setUndoing(true)} />, hosts.bar)}
-      {[...hosts.pages].map(([page, host]) => createPortal(<TokenLayer page={page} />, host, `page-${page}`))}
+      {end.open && <TokenSide tokensOnly={tokensOnly} tokenList={viewer.tokenList} onOptions={openOptions} onUndo={openUndo} />}
+      {end.compact && hosts.bar && createPortal(<TokenBarEnd tokensOnly={tokensOnly} open={end.open} onOpen={end.setOpen} onOptions={openOptions} onUndo={openUndo} />, hosts.bar)}
+      {pageHosts.map(([page, host]) => createPortal(<TokenLayer page={page} />, host, `page-${page}`))}
       {hosts.spread && createPortal(<StatusLine viewer={viewer} />, hosts.spread)}
-      <SaveDialog tokensOnly={tokensOnly} open={asking} onClose={() => setAsking(false)} />
-      <UndoDialog tokensOnly={tokensOnly} open={undoing} onClose={() => setUndoing(false)} />
+      <SaveDialog tokensOnly={tokensOnly} open={asking} onClose={closeOptions} />
+      <UndoDialog tokensOnly={tokensOnly} open={undoing} onClose={closeUndo} />
     </BookViewProvider>
   );
 }

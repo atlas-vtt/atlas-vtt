@@ -1,7 +1,7 @@
-import React, { useId } from 'react';
+import React, { useCallback, useId, useMemo } from 'react';
 import { t } from '../../i18n';
+import type { DraftToken } from '../../scanJob/book/bookDraft';
 import { Button } from '../common/primitives';
-import { useDraft } from '../scan/book/BookContext';
 import { savedLines, savedTitle } from '../scan/book/BookSaved';
 import { CropToken, TokenRingPicture } from '../scan/book/CropToken';
 import { useBookWork, useExtractionState } from '../scan/useExtraction';
@@ -9,12 +9,13 @@ import { useShowTokens } from './useShowTokens';
 
 /** The pictures the result shows at most: three rows of four; past that the last place counts the rest. */
 const SHOWN = 12;
+const NO_TOKENS: readonly DraftToken[] = [];
 
 /** The book's tokens, in the order of its pages, as pictures: those that do not fit counted in the last place. */
-function TokenPictures(): React.JSX.Element | null {
-  const tokens = useDraft().tokens;
-  if (tokens.length === 0) return null;
-  const sorted = tokens.toSorted((a, b) => a.crop.page - b.crop.page);
+const TokenPictures = React.memo(function TokenPictures(): React.JSX.Element | null {
+  const tokens = useExtractionState((state) => state.draft?.tokens ?? NO_TOKENS);
+  const sorted = useMemo(() => tokens.toSorted((a, b) => a.crop.page - b.crop.page), [tokens]);
+  if (sorted.length === 0) return null;
   const shown = sorted.length > SHOWN ? sorted.slice(0, SHOWN - 1) : sorted;
   const rest = sorted.length - shown.length;
   return (
@@ -25,19 +26,20 @@ function TokenPictures(): React.JSX.Element | null {
       </ul>
     </TokenRingPicture>
   );
-}
+});
 
 /**
  * What an import made, in the token panel in place of its list: what was made and where, the book's tokens shown, and
  * the way to see them in Atlas beside them; at the panel's foot, where Import stood, the way on (Done, which takes the
  * book up again) and the quiet way to take the import back.
  */
-export function TokensSaved({ tokensOnly, onUndo }: { tokensOnly: boolean; onUndo: () => void }): React.JSX.Element | null {
+export const TokensSaved = React.memo(function TokensSaved({ tokensOnly, onUndo }: { tokensOnly: boolean; onUndo: () => void }): React.JSX.Element | null {
   const work = useBookWork();
   const summary = useExtractionState((state) => state.summary);
   const undoable = useExtractionState((state) => state.lastImport !== null);
   const showTokens = useShowTokens();
   const titleId = useId();
+  const reopen = useCallback(() => work.book.reopen(), [work]);
   if (!summary) return null;
   return (
     <>
@@ -51,8 +53,8 @@ export function TokensSaved({ tokensOnly, onUndo }: { tokensOnly: boolean; onUnd
       </section>
       <div className="asi-token-foot">
         {undoable && <Button type="button" variant="ghost" size="sm" onClick={onUndo}>{t('undo.confirm')}</Button>}
-        <Button type="button" variant="default" size="sm" className="asi-tokens-saved__done" onClick={() => work.book.reopen()}>{t('tokens.saved.done')}</Button>
+        <Button type="button" variant="default" size="sm" className="asi-tokens-saved__done" onClick={reopen}>{t('tokens.saved.done')}</Button>
       </div>
     </>
   );
-}
+});

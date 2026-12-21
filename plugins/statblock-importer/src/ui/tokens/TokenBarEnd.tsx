@@ -1,8 +1,7 @@
-import React from 'react';
+import React, { useCallback } from 'react';
 import { LayoutGrid, Undo2 } from 'lucide-react';
 import { t } from '../../i18n';
 import { Button, LabelTooltip } from '../common/primitives';
-import { useDraft } from '../scan/book/BookContext';
 import { savedTitle } from '../scan/book/BookSaved';
 import { ImportButton } from '../scan/book/ImportButton';
 import { useBookWork, useExtractionState } from '../scan/useExtraction';
@@ -23,12 +22,14 @@ interface TokenBarEndProps {
  * Import, and after an import, while the sheet that says what it made is closed, what it made with the ways to take it
  * back, to see it in Atlas and on.
  */
-export function TokenBarEnd({ tokensOnly, open, onOpen, onOptions, onUndo }: TokenBarEndProps): React.JSX.Element {
-  const draft = useDraft();
+export const TokenBarEnd = React.memo(function TokenBarEnd({ tokensOnly, open, onOpen, onOptions, onUndo }: TokenBarEndProps): React.JSX.Element {
+  const count = useExtractionState((state) => state.draft?.tokens.length ?? 0);
   const work = useBookWork();
   const summary = useExtractionState((state) => (state.step === 'saved' ? state.summary : null));
   const undoable = useExtractionState((state) => state.lastImport !== null);
   const showTokens = useShowTokens();
+  const toggleOpen = useCallback(() => onOpen(!open), [onOpen, open]);
+  const reopen = useCallback(() => work.book.reopen(), [work]);
   const told = summary !== null && !open;
   const sheet = t(open ? 'reader.side.tokensHide' : 'reader.side.tokensShow');
   const undo = t('undo.confirm');
@@ -36,8 +37,8 @@ export function TokenBarEnd({ tokensOnly, open, onOpen, onOptions, onUndo }: Tok
   return (
     <>
       <LabelTooltip label={sheet} describe>
-        <Button type="button" variant="ghost" size="sm" className="asi-token-sheet-button" aria-expanded={open} onClick={() => onOpen(!open)}>
-          {t('tokens.sheet', { count: draft.tokens.length })}
+        <Button type="button" variant="ghost" size="sm" className="asi-token-sheet-button" aria-expanded={open} onClick={toggleOpen}>
+          {t('tokens.sheet', { count })}
         </Button>
       </LabelTooltip>
       {told && <span className="asi-token-count" data-told="">{savedTitle(summary)}</span>}
@@ -54,7 +55,7 @@ export function TokenBarEnd({ tokensOnly, open, onOpen, onOptions, onUndo }: Tok
       {/* Its menu, the options and Undo import, is at the sheet's foot: the bar has room for the press alone. After an
           import the way on stands in its place, at the sheet's foot while the sheet is open. */}
       {summary === null && <ImportButton tokensOnly={tokensOnly} bare onOptions={onOptions} onUndo={onUndo} />}
-      {told && <Button type="button" variant="default" size="sm" onClick={() => work.book.reopen()}>{t('tokens.saved.done')}</Button>}
+      {told && <Button type="button" variant="default" size="sm" onClick={reopen}>{t('tokens.saved.done')}</Button>}
     </>
   );
-}
+});

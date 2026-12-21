@@ -234,7 +234,7 @@ export async function saveBook(input: BookSaveInput): Promise<BookSaveResult> {
       tokens, work: workTokens, artPicture, library, tell,
       pending: (token, collectionId) => tokenRecord.pending(token, collectionId),
       pendingBatch: input.pendingBatch ? async (batch, collectionId) => input.pendingBatch!({ collectionId, known: await knownFor(collectionId), tokens: batch }) : undefined,
-      withPictureHelpers: input.withPictureHelpers, tag: input.tag ?? null, stopped,
+      withPictureHelpers: input.withPictureHelpers, tag: input.tag ?? null, stopped, signal: input.options.signal,
       onDone: (made) => images.set(fileKey(made.of), made.imagePath),
       onFailed: (name, error) => failed.push({ path: name, reason: messageOf(error) }),
       onStep: advance,
