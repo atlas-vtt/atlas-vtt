@@ -347,4 +347,8 @@ export const am = {
   "am.book.forgetTitleOne": "Dimenticare questo libro?",
   "am.book.forgetTitleMany": { one: "Dimenticare {count} libro?", other: "Dimenticare {count} libri?" },
   "am.book.forgetKeeps": { one: "Le sue note e i suoi token restano.", other: "Le loro note e i loro token restano." },
+  "am.module.books.name": "Atlas Books",
+  "am.module.books.description": "I tuoi PDF di ruolo accanto alla mappa: trova ogni pagina, tira i loro dadi.",
+  "am.module.get": "Ottieni",
+  "am.module.turnOn": "Attiva",
 } satisfies Translation;

@@ -9,7 +9,6 @@ import { bookProvider } from '../../../src/app/books/bookProvider';
 import { BookStore } from '../../../src/app/books/BookStore';
 import { deleteCollectionsWithBooks, followCollections, renameBookTo, setTagsOfBooks, takeBook } from '../../../src/app/books/libraryBooks';
 import { BOOKS_FILE, BOOKS_TEMPORARY_FILE } from '../../../src/app/books/booksFile';
-import { TabSwitcher } from '../../../src/app/packages/components/asset-manager/components/TabSwitcher';
 import { useBooksTab } from '../../../src/app/packages/components/asset-manager/hooks/useBooksTab';
 import { useTagsAndCollections } from '../../../src/app/packages/components/asset-manager/hooks/useTagsAndCollections';
 import { forgetBookCards, moveBookCards } from '../../../src/app/packages/components/asset-manager/utils/bookActions';
@@ -57,29 +56,17 @@ beforeEach(() => bookProvider.clear());
 afterEach(() => { cleanup(); document.body.innerHTML = ''; });
 
 describe('the Books tab', () => {
-  it('is in the tab strip only while a book provider is registered', () => {
-    render(<TabSwitcher activeTab="tokens" onTabChange={() => undefined} assetCounts={null} />);
-    expect(screen.queryByRole('button', { name: /^Books/ })).toBeNull();
-    let remove = (): void => undefined;
-    act(() => { remove = bookProvider.set(reader()); });
-    expect(screen.getByRole('button', { name: /^Books/ })).toBeTruthy();
-    act(() => remove());
-    expect(screen.queryByRole('button', { name: /^Books/ })).toBeNull();
-  });
-
-  it('gives way to Tokens when the provider goes, and starts an import there only with a provider', () => {
+  it('starts an import there only with a provider', () => {
     const changeTab = vi.fn();
-    const giveWay = vi.fn();
     const provider = reader();
     const remove = bookProvider.set(provider);
-    const { result, rerender } = renderHook(({ tab }: { tab: Tab }) => useBooksTab(tab, changeTab, giveWay, 'Monsters'), { initialProps: { tab: 'books' } });
+    const { result, rerender } = renderHook(({ tab }: { tab: Tab }) => useBooksTab(tab, changeTab, vi.fn(), 'Monsters'), { initialProps: { tab: 'books' } });
     act(() => result.current?.());
     expect(changeTab).toHaveBeenCalledWith('books');
     expect(provider.add).toHaveBeenCalledWith('Monsters');
     act(() => remove());
     rerender({ tab: 'books' });
     expect(result.current).toBeNull();
-    expect(giveWay).toHaveBeenLastCalledWith('tokens');
   });
 });
 

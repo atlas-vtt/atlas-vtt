@@ -126,6 +126,7 @@ export function useBookCards(app: App, collection: string, collections: readonly
     return previous.current;
   }, [app, books, shown, urls, provider, changes, shapesRead, pending, collection]);
 
-  const loaded = store?.isLoaded() ?? false;
+  // Without a provider there is nothing to read: the tab shows its module's offer at once.
+  const loaded = store?.isLoaded() ?? true;
   return { cards, loaded, failed: store !== null && !loaded && failed, retry: readAgain };
 }

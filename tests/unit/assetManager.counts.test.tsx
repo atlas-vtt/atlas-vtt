@@ -74,14 +74,14 @@ const tagCount = (name: string): string | null => tagButton(name).querySelector(
 describe('tab counts', () => {
   it('stay the collection\'s totals whatever a tag, a search or an open folder leaves', () => {
     render(<AssetManager isOpen onClose={() => {}} />);
-    expect(tabCounts()).toEqual(['2', '1', '0', '5', '0']);
+    expect(tabCounts()).toEqual(['2', '1', '0', '5', '0', '0']);
     fireEvent.click(tagButton('SRD'));
     expect(shownTokens()).toHaveLength(4);
-    expect(tabCounts()).toEqual(['2', '1', '0', '5', '0']);
+    expect(tabCounts()).toEqual(['2', '1', '0', '5', '0', '0']);
     fireEvent.click(tagButton('SRD'));
     fireEvent.click(screen.getByRole('button', { name: 'Open monsters' }));
     expect(shownTokens()).toEqual(['Wolf']);
-    expect(tabCounts()).toEqual(['2', '1', '0', '5', '0']);
+    expect(tabCounts()).toEqual(['2', '1', '0', '5', '0', '0']);
   });
 });
 

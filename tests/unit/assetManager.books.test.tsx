@@ -15,6 +15,8 @@ import { createInMemoryApp } from '../mocks/inMemoryVault';
 import { BOOKS_FILE } from '../../src/app/books/booksFile';
 import { BookStore } from '../../src/app/books/BookStore';
 import { AssetManagerMemory } from '../../src/app/packages/components/asset-manager/assetManagerMemory';
+import { SettingsService } from '../../src/app/services/SettingsService';
+import { memoryPluginData } from '../mocks/pluginData';
 
 vi.mock('../../src/app/react/ViewStoreContext', () => ({
   useOptionalAtlasStore: (_selector: unknown, fallback: unknown) => fallback,
@@ -53,6 +55,10 @@ function open(app: App, initialTab?: Tab, armariumRequest = 0): void {
       <AssetManager isOpen onClose={() => undefined} armariumRequest={armariumRequest} {...(initialTab && { initialTab })} />
     </AtlasUIContext.Provider>,
   );
+}
+
+async function hideBooks(app: App): Promise<void> {
+  await new SettingsService(app, undefined, memoryPluginData({ hiddenTabs: ['books'] })).initialize();
 }
 
 const createMenuItems = (): string[] => {
@@ -153,8 +159,16 @@ describe('without a book provider', () => {
     expect(forApp).not.toHaveBeenCalled();
   });
 
-  it('opens where it was left for a remembered Books tab, without its search and never showing Books', async () => {
+  it('opens on a remembered Books tab, which stays in the strip', async () => {
     const { app, collection } = await library();
+    remember(app, collection, 'books', '');
+    open(app);
+    await waitFor(() => expect(screen.getByRole('list', { name: 'Shown books' })).toBeTruthy());
+  });
+
+  it('opens where it was left for a remembered Books tab the GM hid, without its search and never showing Books', async () => {
+    const { app, collection } = await library();
+    await hideBooks(app);
     remember(app, collection, 'books', 'ruins');
     open(app);
     await waitFor(() => expect(screen.getByRole('list', { name: 'Shown tokens' })).toBeTruthy());
@@ -162,8 +176,9 @@ describe('without a book provider', () => {
     expect(rendered.tabs).not.toContain('books');
   });
 
-  it('opens where it was left when asked for Books', async () => {
+  it('opens where it was left when asked for a Books tab the GM hid', async () => {
     const { app, collection } = await library();
+    await hideBooks(app);
     remember(app, collection, 'maps', '');
     open(app, 'books');
     await waitFor(() => expect(screen.getByRole('list', { name: 'Shown maps' })).toBeTruthy());

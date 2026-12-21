@@ -133,7 +133,7 @@ export interface RestoreContext {
   /** Where the manager opens without a map and without a remembered place. */
   defaultCollection: string;
   folderExists: (folderId: string, collection: string, tab: Tab) => boolean;
-  /** Whether the Books tab shows (a book provider is registered); without it Books is neither requested nor remembered. */
+  /** Whether the Books tab shows (the GM did not hide it); without it Books is neither requested nor remembered. */
   withBooks: boolean;
 }
 

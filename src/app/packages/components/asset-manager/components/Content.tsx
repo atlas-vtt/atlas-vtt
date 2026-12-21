@@ -7,6 +7,8 @@ import { ContentPane, type ContentPaneProps } from './ContentPane';
 import { ContentSkeleton } from './ContentSkeleton';
 import { GridAnnouncer } from './GridAnnouncer';
 import { PaneMessage } from './PaneMessage';
+import { ModuleOffer } from './ModuleOffer';
+import { useOfferedModule } from '../../../../modules/useOfferedModule';
 import { Button } from '../../primitives/button';
 import { paneVariants, stillPaneVariants } from './gridMotion';
 import { usePrefersReducedMotion } from '../../primitives/dialogMotion';
@@ -71,6 +73,7 @@ export function Content({
 }: ContentProps): React.JSX.Element {
   const place = usePanePlace(paneProps.collection, paneProps.activeTab, selectedFolderId, folderDepth, refinement);
   const still = usePrefersReducedMotion();
+  const offered = useOfferedModule(paneProps.activeTab);
 
   return (
     <MotionConfig reducedMotion="user">
@@ -91,8 +94,9 @@ export function Content({
             animate="center"
             exit="exit"
           >
-            {!loading && !failed && <ContentPane {...paneProps} />}
-            {!loading && failed && (
+            {offered && <ModuleOffer app={paneProps.app} module={offered} />}
+            {!offered && !loading && !failed && <ContentPane {...paneProps} />}
+            {!offered && !loading && failed && (
               <div className="atlas-asset-manager-content">
                 <div className="atlas-empty-state" role="alert">
                   <PaneMessage
@@ -104,7 +108,7 @@ export function Content({
                 </div>
               </div>
             )}
-            {loading && showSkeleton && (
+            {!offered && loading && showSkeleton && (
               <ContentSkeleton tab={paneProps.activeTab} folderCount={paneProps.folders.length} assetCount={paneProps.assetCount} />
             )}
           </motion.div>

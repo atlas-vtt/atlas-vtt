@@ -53,6 +53,7 @@ import { diceSettingsSection } from './src/app/settings/diceSettingsSection';
 import { EXPERIMENTAL_SWITCHES } from './src/app/experimental/experimentalFeatures';
 import { experimentalSettingsSection } from './src/app/settings/experimentalSettingsSection';
 import { mapsSettingsSection } from './src/app/settings/mapsSettingsSection';
+import { optionalTabsSettingsSection } from './src/app/settings/optionalTabsSettingsSection';
 import { mapImageCacheSettingsSection } from './src/app/settings/mapImageCacheSettingsSection';
 import { registerDiceLookSync } from './src/app/plugin/diceLookSync';
 import { registerLookSync } from './src/app/appearance/atlasLook';
@@ -138,7 +139,6 @@ import { registerUnsupportedDevice } from './src/app/plugin/unsupportedDevice';
 // styles.css in import order, so where a look and a plugin rule are equally specific the look wins, as it did
 // when it was a theme loaded after the plugin's styles.
 import './styles/looks/atlas-looks.css';
-
 declare const __ATLAS_RELEASE_BUILD__: boolean;
 
 export default class AtlasVTTPlugin extends Plugin {
@@ -314,6 +314,7 @@ export default class AtlasVTTPlugin extends Plugin {
       ...(isDesktopApp() ? [soundRemoteSettingsSection(soundRemote)] : []),
       mapsSettingsSection(this.settingsService),
       mapImageCacheSettingsSection(() => TesseraDecoderClient.forApp(this.app)),
+      optionalTabsSettingsSection(this.settingsService),
       hotkeySettingsSection(this.settingsService),
       onboardingSettingsSection(this.settingsService),
       changelogSettingsSection(this.settingsService, changelogService, this.manifest.version, updateWatch),
