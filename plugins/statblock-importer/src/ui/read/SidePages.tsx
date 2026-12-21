@@ -20,6 +20,7 @@ import { useBookCrop } from './useBookCrop';
 import { cachedPageArtRects } from './usePageArtRects';
 import { useCurrentInView } from './useCurrentInView';
 import { useRenderRevision } from './useScanRender';
+import { ThumbScheduler } from './thumbScheduler';
 import { useThumbnail } from './useThumbnail';
 
 /** The room around a thumbnail on its plate (`$surface-inset` in `_side-pages.scss`). */
@@ -37,6 +38,7 @@ interface ThumbRowProps {
   /** The page is in view in the reader: alone, or either page of its spread. */
   readonly current: boolean;
   readonly cache: BitmapCache | null;
+  readonly scheduler: ThumbScheduler | null;
   readonly scale: number;
   readonly tone: PageTone;
   readonly crop: CropInsets;
@@ -52,9 +54,9 @@ function croppedCanvas(crop: CropInsets): React.CSSProperties | undefined {
   return { width: `${100 / visible.width}%`, height: `${100 / visible.height}%`, left: `${(-crop.left / visible.width) * 100}%`, top: `${(-crop.top / visible.height) * 100}%` };
 }
 
-const ThumbRow = React.memo(function ThumbRow({ page, label, words, current, cache, scale, tone, crop, top, height, onGo }: ThumbRowProps): React.JSX.Element {
+const ThumbRow = React.memo(function ThumbRow({ page, label, words, current, cache, scheduler, scale, tone, crop, top, height, onGo }: ThumbRowProps): React.JSX.Element {
   const job = useBookSession();
-  const bitmap = useThumbnail(cache, page, scale);
+  const bitmap = useThumbnail(cache, page, scale, { scheduler, top, height, document: job.document });
   const size = useMemo(() => job.document.pageSize(page), [job.document, page]);
   // Only art boxes the reader found already: asking the worker for every thumbnail's would come before the pages' renders.
   const artRects = tone === 'dark' ? cachedPageArtRects(job.document, page) : undefined;
@@ -98,6 +100,7 @@ export function SidePages({ words, scroller, go }: { words: readonly string[]; s
   // Drawn again, from a cache of its own, once the PDF's layers change what a page shows.
   useRenderRevision(job.document);
   const cache = thumbCache(job.document);
+  useEffect(() => job.document.retainThumbnails?.(), [job.document]);
   const [room, setRoom] = useState({ width: INITIAL_RECT.width, density: 1 });
   const { width: listWidth, density } = room;
   const known = useRef(room);
@@ -149,10 +152,33 @@ export function SidePages({ words, scroller, go }: { words: readonly string[]; s
     scroller.current.scrollTop = 0;
   }, [scroller, words]);
   useCurrentInView(scroller, rows, currentRow >= 0 ? String(pages[currentRow]) : null, pagesKey, true);
+  const virtualItems = rows.getVirtualItems();
+  const schedulerState = useRef({ pages, width, density, crop, document: job.document, mountedRange: null as { readonly min: number; readonly max: number } | null });
+  const mountedRange = virtualItems.length > 0 ? { min: virtualItems[0]!.index, max: virtualItems[virtualItems.length - 1]!.index } : null;
+  schedulerState.current = { pages, width, density, crop, document: job.document, mountedRange };
+  const scheduler = useMemo(() => (cache ? new ThumbScheduler({
+    cache,
+    fallbackHeight: INITIAL_RECT.height,
+    getPages: () => schedulerState.current.pages,
+    getScale: (page) => {
+      const s = schedulerState.current;
+      return thumbScale(s.document.pageSize(page).width, s.crop, s.width, s.density);
+    },
+    getConcurrency: () => schedulerState.current.document.thumbnailConcurrency?.() ?? 2,
+    getMountedRange: () => schedulerState.current.mountedRange,
+  }) : null), [cache]);
+  useEffect(() => {
+    if (!scheduler) return undefined;
+    scheduler.attach(scroller.current);
+    return () => scheduler.dispose();
+  }, [scheduler, scroller]);
+  useEffect(() => {
+    scheduler?.refresh();
+  }, [scheduler, pages, width, density, crop]);
   if (pages.length === 0) return <p className="asi-book-marks__empty">{t('reader.side.search.none')}</p>;
   return (
     <ul className="asi-reader-side__tree asi-reader-side__tree--virtual asi-reader-side__thumbs" style={{ height: rows.getTotalSize() }}>
-      {rows.getVirtualItems().map((row) => {
+      {virtualItems.map((row) => {
         const page = pages[row.index];
         if (page === undefined) return null;
         return (
@@ -163,6 +189,7 @@ export function SidePages({ words, scroller, go }: { words: readonly string[]; s
             words={words}
             current={shown.includes(page)}
             cache={cache}
+            scheduler={scheduler}
             scale={thumbScale(job.document.pageSize(page).width, crop, width, density)}
             tone={tone}
             crop={crop}

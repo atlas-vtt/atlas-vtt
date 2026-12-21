@@ -254,4 +254,56 @@ describe('the side panel\'s pages', () => {
     await settle(150);
     expect(Math.round(one(host, '.asi-reader-side').getBoundingClientRect().width)).toBe(SIDE_WIDTH.default);
   }));
+
+  it('prefetches in scroll direction and hits warm cache with zero blank flash on scroll-back without blocking main page renders', () => unacted(async () => {
+    if (!short) throw new Error('no book');
+    const drawn: Drawn[] = [];
+    book = await openSearchBook(short, { mode: 'floating', width: 1100, height: 700, theme: 'light', page: 0 }, counted(drawn), false);
+    const { host } = book;
+    await openPages(host);
+    const list = one(host, '.asi-reader-side__body');
+    const visibleDrawn = (): number => {
+      const box = list.getBoundingClientRect();
+      return thumbs(host).filter((thumb) => {
+        const rect = thumb.getBoundingClientRect();
+        return rect.bottom > box.top && rect.top < box.bottom && thumb.querySelector('.asi-reader-side__thumb-page[data-drawn]') !== null;
+      }).length;
+    };
+    const visibleCount = (): number => {
+      const box = list.getBoundingClientRect();
+      return thumbs(host).filter((thumb) => {
+        const rect = thumb.getBoundingClientRect();
+        return rect.bottom > box.top && rect.top < box.bottom;
+      }).length;
+    };
+    // Slow browsing scroll downward triggers scroll-direction prefetch ahead of the viewport.
+    for (let step = 1; step <= 6; step++) {
+      list.scrollTop = step * 180;
+      await settle(160);
+    }
+    await settle(500);
+    const drawnAfterDown = drawn.length;
+    const maxDrawnPage = Math.max(...drawn.filter((d) => d.lane === 'preload' && d.scale < 1).map((d) => d.page));
+    const maxVisiblePage = Math.max(...thumbs(host).map((thumb) => Number(numberOf(thumb)) - 1));
+    expect(maxDrawnPage).toBeGreaterThan(maxVisiblePage);
+
+    // Navigating to an uncached far page renders the main page promptly in the render lane without being blocked.
+    const farThumb = thumbs(host).find((thumb) => Number(numberOf(thumb)) >= 5);
+    if (!farThumb) throw new Error('no far thumbnail');
+    const farPage = Number(numberOf(farThumb)) - 1;
+    const t0 = performance.now();
+    await userEvent.click(farThumb);
+    await settle(600);
+    const mainRenders = drawn.filter((d) => d.lane === 'render' && d.page === farPage);
+    expect(mainRenders.length).toBeGreaterThanOrEqual(1);
+    expect(performance.now() - t0).toBeLessThan(2000);
+
+    // Scrolling back to the top shows cached thumbnails immediately with zero blank flash and zero re-renders.
+    list.scrollTop = 0;
+    await new Promise((done) => requestAnimationFrame(done));
+    await new Promise((done) => requestAnimationFrame(done));
+    expect(visibleDrawn()).toBe(visibleCount());
+    const scrollBackRenders = drawn.slice(drawnAfterDown).filter((d) => d.lane === 'preload' && d.scale < 1 && d.page < 3);
+    expect(scrollBackRenders).toHaveLength(0);
+  }), 30_000);
 });

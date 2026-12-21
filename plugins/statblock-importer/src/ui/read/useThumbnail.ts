@@ -2,18 +2,23 @@ import { useEffect, useState } from 'react';
 import type { BitmapCache } from '../../worker/bitmapCache';
 import type { PageBitmap } from '../../worker/protocol';
 import { isBitmapDrawable } from '../common/BitmapCanvas';
+import { fallbackThumbnail, type ThumbDocument } from './pageThumbs';
+import { THUMB_WAIT_MS, type ThumbScheduler } from './thumbScheduler';
+
+export { THUMB_WAIT_MS };
 
 /**
- * How long a row stays in the list before its page is drawn: a row a fling only passes over asks the worker for nothing,
- * while one the list comes to rest on is asked for within a frame or so of its settling.
- */
-export const THUMB_WAIT_MS = 60;
-
-/**
- * How long a thumbnail that already has a picture waits before asking the worker for a sharper render at a new scale,
- * so dragging the sidebar resize edge scales the existing bitmap smoothly without thrashing the worker.
+ * How long a thumbnail that already has a picture waits before asking the worker for a sharper render at a new scale
+ * when not managed by `ThumbScheduler`, so dragging the sidebar resize edge scales the existing bitmap smoothly.
  */
 export const THUMB_RESIZE_WAIT_MS = 140;
+
+export interface ThumbnailOptions {
+  readonly scheduler?: ThumbScheduler | null;
+  readonly top?: number;
+  readonly height?: number;
+  readonly document?: ThumbDocument | null;
+}
 
 interface DrawnThumb {
   readonly cache: BitmapCache | null;
@@ -23,11 +28,11 @@ interface DrawnThumb {
 }
 
 /**
- * A page's thumbnail at `scale` from `cache`: at once where it is kept, else drawn once the row has stood for a moment,
- * and no longer asked for once the row goes: a render still waiting in the worker's queue is taken out of it. While
- * resizing to a new `scale`, keeps showing the page's previous drawable bitmap until the sharper render arrives.
+ * A page's thumbnail at `scale` from `cache`: at once where cached (or using a nearby-scale / main-reader / previous
+ * fallback while the exact scale renders so sidebar resize and already-viewed pages show zero blank flash), scheduled
+ * visible-first through `scheduler` when provided, and cancelled immediately once the row unmounts.
  */
-export function useThumbnail(cache: BitmapCache | null, page: number, scale: number): PageBitmap | null {
+export function useThumbnail(cache: BitmapCache | null, page: number, scale: number, options?: ThumbnailOptions): PageBitmap | null {
   const key = `${page}|${scale}`;
   const [drawn, setDrawn] = useState<DrawnThumb | null>(null);
   const own = drawn?.cache === cache && drawn.key === key && isBitmapDrawable(drawn.bitmap) ? drawn.bitmap : null;
@@ -37,11 +42,25 @@ export function useThumbnail(cache: BitmapCache | null, page: number, scale: num
   if (exact && (drawn?.cache !== cache || drawn.key !== key || drawn.bitmap !== exact)) {
     setDrawn({ cache, key, page, bitmap: exact });
   }
-  const fallback = !exact && drawn?.cache === cache && drawn.page === page && isBitmapDrawable(drawn.bitmap) ? drawn.bitmap : null;
+  const previous = !exact && drawn?.cache === cache && drawn.page === page && isBitmapDrawable(drawn.bitmap) ? drawn.bitmap : null;
+  const scheduler = options?.scheduler ?? null;
+  const top = options?.top ?? 0;
+  const height = options?.height ?? 0;
+
   useEffect(() => {
     if (!cache || exact) return undefined;
+    if (scheduler) {
+      return scheduler.watch({
+        key,
+        page,
+        scale,
+        top,
+        height,
+        onBitmap: (bitmap) => setDrawn({ cache, key, page, bitmap }),
+      });
+    }
     const stop = new AbortController();
-    const wait = fallback ? THUMB_RESIZE_WAIT_MS : THUMB_WAIT_MS;
+    const wait = previous ? THUMB_RESIZE_WAIT_MS : THUMB_WAIT_MS;
     const timer = window.setTimeout(() => {
       cache.get(page, null, scale, stop.signal).then((bitmap) => {
         if (!stop.signal.aborted) setDrawn({ cache, key, page, bitmap });
@@ -51,6 +70,8 @@ export function useThumbnail(cache: BitmapCache | null, page: number, scale: num
       window.clearTimeout(timer);
       stop.abort();
     };
-  }, [cache, page, scale, key, exact, fallback]);
-  return exact ?? fallback;
+  }, [cache, scheduler, page, scale, key, exact, previous, top, height]);
+
+  if (exact) return exact;
+  return previous ?? fallbackThumbnail(options?.document, cache, page);
 }
