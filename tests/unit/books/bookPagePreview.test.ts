@@ -468,4 +468,46 @@ describe('BookPagePreviewWindow lifecycle in NotePreviewUIManager', () => {
     expect(visible.querySelector('.atlas-page-preview__stash-btn')).toBeNull();
     manager2.destroy();
   });
+
+  it('recovers restored pinned previews when bookProvider registers after map-loaded and preserves their saved position', async () => {
+    const harness = createHarness();
+    // Simulate Obsidian startup: map-loaded fires before Atlas Books registers its provider, while leaf is temporarily narrow.
+    Object.defineProperty(harness.leafRoot, 'clientWidth', { value: 600, configurable: true });
+    Object.defineProperty(harness.leafRoot, 'clientHeight', { value: 500, configurable: true });
+    harness.store.getState().savePinnedNotePreview({
+      anchorId: harness.pin.id,
+      kind: 'book-page',
+      left: 820,
+      top: 240,
+      width: 320,
+      height: 420,
+    });
+
+    await act(async () => { harness.eventBus.emit('map-loaded'); });
+    const win = await waitFor(() => {
+      const found = document.querySelector<HTMLElement>('.atlas-page-preview-window');
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    expect(win.classList.contains('is-unavailable')).toBe(true);
+
+    // Atlas Books registers its provider afterwards and reports page size & drawn state.
+    const showPage = vi.fn((_bookId, _subpath, _host, shown) => {
+      shown.sized(0.75);
+      shown.drawn();
+      return vi.fn();
+    });
+    const stashPage = vi.fn(() => vi.fn());
+    await act(async () => {
+      bookProvider.set(makeProvider({ showPage, stashPage }));
+    });
+    expect(showPage).toHaveBeenCalledTimes(1);
+    expect(win.classList.contains('is-unavailable')).toBe(false);
+    expect(win.classList.contains('is-drawn')).toBe(true);
+    await waitFor(() => expect(win.querySelector('.atlas-page-preview__stash-btn')).not.toBeNull());
+    // Saved layout must remain untouched (not clobbered by the temporarily narrow 600px startup width).
+    expect(harness.store.getState().pinnedNotePreviews[harness.pin.id]).toMatchObject({ left: 820, top: 240, width: 320, height: 420 });
+
+    harness.manager.destroy();
+  });
 });

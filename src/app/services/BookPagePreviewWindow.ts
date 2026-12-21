@@ -46,6 +46,7 @@ export class BookPagePreviewWindow implements IPreviewWindow {
   private controlsRoot: Root | null = null;
   private isPinned = false;
   private isStashed = false;
+  private pendingStash = false;
   private canOpen = false;
   private canStash = false;
   private aspect = DEFAULT_PAGE_ASPECT;
@@ -55,6 +56,7 @@ export class BookPagePreviewWindow implements IPreviewWindow {
   private removeStash: (() => void) | null = null;
   private stopDrag: (() => void) | null = null;
   private stopKeys: (() => void) | null = null;
+  private stopProvider: (() => void) | null = null;
   private stopFollowingPin: (() => void) | null = null;
   private stateSaveTimer: number | null = null;
   private closed = false;
@@ -68,8 +70,8 @@ export class BookPagePreviewWindow implements IPreviewWindow {
     this.originatingPin = originatingPin;
     this.initialPos = options.initialPos;
     this.stashLabel = options.stashLabel ?? (() => t('pin.bookPage', { page: this.link.page }));
-    const preferred = options.sourceLeaf?.view?.containerEl;
-    this.mountRootEl = preferred?.closest<HTMLElement>('.workspace-leaf') ?? preferred ?? manager.mapViewElement() ?? activeDocument.body;
+    const preferred = options.sourceLeaf?.view?.containerEl ?? manager.mapViewElement();
+    this.mountRootEl = preferred?.closest<HTMLElement>('.workspace-leaf') ?? preferred ?? activeDocument.body;
     this.render(options.pinned);
     this.stopFollowingPin = options.followPin?.((next) => {
       if (!next || !samePinLink(next, this.link)) {
@@ -101,12 +103,8 @@ export class BookPagePreviewWindow implements IPreviewWindow {
       onShow: () => { this.removeStash = null; this.unstash(); },
       onClose: () => { this.removeStash = null; this.closeAndUnpin(); },
     });
-    if (!this.closed && this.isStashed) {
-      this.element?.classList.add('is-stashed');
-      this.removeStash = remove;
-    } else {
-      remove?.();
-    }
+    if (!this.closed && this.isStashed) { this.element?.classList.add('is-stashed'); this.removeStash = remove; }
+    else remove?.();
   }
 
   public unstash(): void {
@@ -126,21 +124,18 @@ export class BookPagePreviewWindow implements IPreviewWindow {
     this.isStashed = false;
     this.cancelStateSave();
     this.removePage?.(); this.removePage = null;
-    this.stopFollowingPin?.(); this.stopDrag?.(); this.stopKeys?.();
-    this.stopFollowingPin = this.stopDrag = this.stopKeys = null;
+    this.stopFollowingPin?.(); this.stopDrag?.(); this.stopKeys?.(); this.stopProvider?.();
+    this.stopFollowingPin = this.stopDrag = this.stopKeys = this.stopProvider = null;
     this.placement?.destroy(); this.placement = null;
     const root = this.controlsRoot; this.controlsRoot = null;
     if (root) window.setTimeout(() => root.unmount(), 0);
     const wrapper = this.wrapperEl; this.wrapperEl = null;
     (wrapper ?? this.element)?.remove();
-    this.hostEl = null;
-    this.element = null;
+    this.hostEl = this.element = null;
     this.manager.handlePreviewClosed(this);
   }
 
-  private bounds(): { width: number; height: number } {
-    return { width: this.mountRootEl?.clientWidth ?? 0, height: this.mountRootEl?.clientHeight ?? 0 };
-  }
+  private bounds(): { width: number; height: number } { return { width: this.mountRootEl?.clientWidth ?? 0, height: this.mountRootEl?.clientHeight ?? 0 }; }
 
   private render(pinned?: PinnedPagePreview): void {
     const root = this.mountRootEl ?? activeDocument.body;
@@ -172,9 +167,21 @@ export class BookPagePreviewWindow implements IPreviewWindow {
     element.addEventListener('wheel', (event) => this.onWheel(event), { capture: true, passive: false });
     element.addEventListener('pointerdown', (event) => this.onPointerDown(event));
     this.stopKeys = bindPagePreviewHotkeys(element, (event) => this.onKeyDown(event));
+    this.pendingStash = Boolean(pinned?.stashed);
     this.mountPage(this.hostEl);
     this.renderControls();
-    if (pinned?.stashed && this.canStash) this.stash(false);
+    if (this.pendingStash && this.canStash) { this.pendingStash = false; this.stash(false); }
+    this.stopProvider = bookProvider.subscribe(() => this.onProviderChanged());
+  }
+
+  private onProviderChanged(): void {
+    if (this.closed || !this.hostEl) return;
+    this.removePage?.(); this.removePage = null;
+    if (this.isStashed) { this.dropStash(); this.isStashed = false; this.pendingStash = true; this.element?.classList.remove('is-stashed'); }
+    this.element?.classList.remove('is-unavailable', 'is-drawn');
+    this.mountPage(this.hostEl);
+    this.renderControls();
+    if (this.pendingStash && this.canStash && this.isPinned) { this.pendingStash = false; this.stash(false); }
   }
 
   private mountPage(host: HTMLElement): void {
@@ -190,21 +197,17 @@ export class BookPagePreviewWindow implements IPreviewWindow {
     this.removePage = provider.showPage(this.link.book, bookPageSubpath(this.link), host, {
       sized: (aspect) => this.onPageSized(aspect),
       drawn: () => { this.element?.classList.add('is-drawn'); },
-      failed: () => {
-        this.canOpen = false;
-        this.element?.classList.add('is-unavailable');
-        this.renderControls();
-      },
+      failed: () => { this.canOpen = false; this.element?.classList.add('is-unavailable'); this.renderControls(); },
     });
   }
 
   private onPageSized(aspect: number): void {
     if (!this.element || this.closed) return;
     this.aspect = aspect;
-    if (this.isStashed) return;
+    // Never overwrite a pinned preview's saved position/size when aspect arrives (e.g. during startup layout settle).
+    if (this.isStashed || this.isPinned) return;
     writePagePreviewLayout(this.element, fitPageSizeToAspect(readPagePreviewLayout(this.element), this.bounds(), aspect));
-    if (!this.isPinned && this.initialPos) this.placement?.placeNearPointer(this.initialPos.x, this.initialPos.y);
-    else if (this.isPinned) this.placement?.recordCurrent();
+    if (this.initialPos) this.placement?.placeNearPointer(this.initialPos.x, this.initialPos.y);
   }
 
   private onWheel(event: WheelEvent): void {
@@ -272,8 +275,7 @@ export class BookPagePreviewWindow implements IPreviewWindow {
   private closeAndUnpin(): void {
     if (this.closed) return;
     this.dropStash();
-    this.isPinned = false;
-    this.isStashed = false;
+    this.isPinned = this.isStashed = this.pendingStash = false;
     this.cancelStateSave();
     this.placement?.clear();
     this.manager.handlePreviewDismissed(this);
@@ -287,12 +289,8 @@ export class BookPagePreviewWindow implements IPreviewWindow {
 
   private renderControls(): void {
     this.controlsRoot?.render(React.createElement(BookPagePreviewControls, {
-      pinned: this.isPinned,
-      canOpen: this.canOpen,
-      canStash: this.canStash,
-      onTogglePin: () => this.togglePin(),
-      onOpen: () => this.openInBook(),
-      onStash: () => this.stash(),
+      pinned: this.isPinned, canOpen: this.canOpen, canStash: this.canStash,
+      onTogglePin: () => this.togglePin(), onOpen: () => this.openInBook(), onStash: () => this.stash(),
     }));
   }
 }
