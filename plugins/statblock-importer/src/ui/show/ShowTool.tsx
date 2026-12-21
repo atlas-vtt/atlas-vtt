@@ -67,7 +67,7 @@ export function ShowTool({ viewer }: ToolProps): React.JSX.Element {
     if (state.kind === 'boxed' && !state.held) send({ page: state.page, rect: state.rect }, { type: 'show' });
   }, [state, send]);
   const showPicture = useCallback((page: number, picture: PagePicture): void => {
-    if (state.kind === 'none') send({ page, rect: picture.rect }, { type: 'showPicture', page, rect: picture.rect });
+    if (state.kind === 'none') send({ page, rect: picture.rect, draws: picture.draws }, { type: 'showPicture', page, rect: picture.rect });
   }, [state, send]);
   const pictures = usePagePictures(session.document, [...hosts.pages.keys()]);
 

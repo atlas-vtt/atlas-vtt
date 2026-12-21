@@ -14,11 +14,14 @@ import { openToolBook, type ToolBook } from '../support/toolBook';
 /**
  * A press on a picture of a real PDF's page, through the plugin's own worker and MuPDF: the page's images are told
  * without one decoded, the picture is the one marked (not the page's paper nor its ornament), and the press hands Atlas
- * that picture alone, drawn from the PDF four pixels a point; a quarter-page picture is 1,224 by 1,584 pixels.
+ * that picture alone, drawn from the PDF four pixels a point; a quarter-page picture is 1,224 by 1,584 pixels, and a
+ * panel and its text laid over the picture stay out of it.
  */
 
 /** The picture on the second page, in page points from its top left: a quarter of the page. */
 const PICTURE = [60, 300, 366, 696] as const;
+/** A dark panel with text laid over the picture's upper left, in page points from the page's top left. */
+const PANEL = [70, 310, 190, 360] as const;
 
 let book: ToolBook | null = null;
 let pdf: { bytes: ArrayBuffer; sha256: string } | null = null;
@@ -45,6 +48,8 @@ async function picturePdf(): Promise<ArrayBuffer> {
       sheet.drawImage(paper, { x: 0, y: 0, width: 612, height: 792 });
       sheet.drawImage(picture, { x: PICTURE[0], y: 792 - PICTURE[3], width: PICTURE[2] - PICTURE[0], height: PICTURE[3] - PICTURE[1] });
       sheet.drawImage(ornament, { x: 296, y: 740, width: 20, height: 20 });
+      sheet.drawRectangle({ x: PANEL[0], y: 792 - PANEL[3], width: PANEL[2] - PANEL[0], height: PANEL[3] - PANEL[1], color: rgb(0.1, 0.1, 0.1) });
+      sheet.drawText('Over the picture', { x: PANEL[0] + 6, y: 792 - PANEL[3] + 18, size: 14, font, color: rgb(1, 1, 1) });
     }
     sheet.drawText(`Page ${at + 1} of an invented book`, { x: 60, y: 740, size: 12, font, color: rgb(0.1, 0.1, 0.1) });
   }
@@ -101,5 +106,14 @@ describe('a press on a picture of a real PDF', () => {
     const shown = book.shown[0];
     const picture = shown ? await createImageBitmap(new Blob([shown.image])) : null;
     expect([marked, ornament, book.shown.length, book.regions.length, picture?.width, picture?.height, took < 1500]).toEqual([true, null, 1, 0, 1224, 1584, true]);
+    // Where the panel and its text lie over the picture, the players see the picture's own blue.
+    const canvas = new OffscreenCanvas(picture!.width, picture!.height);
+    const context = canvas.getContext('2d')!;
+    context.drawImage(picture!, 0, 0);
+    const under = (x: number, y: number): number[] => [...context.getImageData((x - PICTURE[0]) * 4, (y - PICTURE[1]) * 4, 1, 1).data];
+    for (const [x, y] of [[(PANEL[0] + PANEL[2]) / 2, (PANEL[1] + PANEL[3]) / 2], [PANEL[0] + 10, PANEL[3] - 20]] as const) {
+      const [r, g, b, a] = under(x, y);
+      expect([Math.abs(r! - 0x5a) < 6, Math.abs(g! - 0x7f) < 6, Math.abs(b! - 0x9e) < 6, a], `${x},${y}`).toEqual([true, true, true, 255]);
+    }
   });
 });

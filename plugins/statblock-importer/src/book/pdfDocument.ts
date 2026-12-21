@@ -36,8 +36,8 @@ export interface PdfDocument {
   pageImage(page: number, rect: Rect | null, scale: number, signal: AbortSignal): Promise<PageBitmap>;
   /** The image `pageImage` keeps, without drawing one, so a page shown again draws at once. */
   cachedPageImage(page: number, rect: Rect | null, scale: number): PageBitmap | null;
-  /** A region of a page at `scale` pixels per point, drawn as the pages are but not kept: the caller closes its bitmap. */
-  regionImage(page: number, rect: Rect, scale: number): Promise<PageBitmap>;
+  /** A region of a page at `scale` pixels per point, not kept: the caller closes its bitmap. With `draws`, a picture alone (`PagePicture.draws`). */
+  regionImage(page: number, rect: Rect, scale: number, draws?: readonly number[]): Promise<PageBitmap>;
   /** The square `rect` of a page as a PNG at the scan's resolution (or `side` pixels for Atlas tokens), transparent beyond the page; not kept. */
   picture(page: number, rect: Rect, side?: number): Promise<ArrayBuffer>;
   /** Opens helper PDF workers while `use` renders a batch of token pictures across `pagesNeeded` distinct pages. */
@@ -152,8 +152,8 @@ class WorkerPdfDocument implements PdfDocument {
     return this.bitmaps?.peek(page, rect, scale) ?? null;
   }
 
-  regionImage(page: number, rect: Rect, scale: number): Promise<PageBitmap> {
-    return this.draw(page, rect, scale);
+  regionImage(page: number, rect: Rect, scale: number, draws?: readonly number[]): Promise<PageBitmap> {
+    return draws ? this.ask((client) => client.call({ method: 'render', page, rect, scale, draws }, { lane: 'render' })) : this.draw(page, rect, scale);
   }
 
   async picture(page: number, rect: Rect, side?: number): Promise<ArrayBuffer> {

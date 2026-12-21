@@ -41,15 +41,16 @@ export async function encodeHandout(bitmap: PageBitmap, quality = WEBP_QUALITY):
   return (await canvas.convertToBlob({ type: 'image/webp', quality })).arrayBuffer();
 }
 
-/** An area of a page of the book. */
+/** An area of a page of the book; for a picture, its own images (`PagePicture.draws`), shown without what lies over them. */
 export interface PageArea {
   readonly page: number;
   readonly rect: Rect;
+  readonly draws?: readonly number[];
 }
 
 /** Draws `area` from the PDF in its worker, encodes it and shows it to the players under `name`: whether they are shown it. */
 export async function showArea(document: Pick<PdfDocument, 'regionImage' | 'pageSize'>, playerView: AtlasPlayerView, area: PageArea, name: string): Promise<boolean> {
-  const bitmap = await document.regionImage(area.page, area.rect, handoutScale(area.rect, document.pageSize(area.page)));
+  const bitmap = await document.regionImage(area.page, area.rect, handoutScale(area.rect, document.pageSize(area.page)), area.draws);
   let bytes: ArrayBuffer;
   try {
     bytes = await encodeHandout(bitmap);

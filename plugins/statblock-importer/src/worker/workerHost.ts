@@ -80,7 +80,7 @@ export class WorkerHost {
         return { result: { wasmBytes: this.deps.wasmBytes?.() ?? 0 }, transfer: [] };
       case 'render': {
         const source = this.opened();
-        const image = request.rect ? source.renderRegion(request.page, request.rect, request.scale) : source.renderPage(request.page, request.scale);
+        const image = request.rect ? source.renderRegion(request.page, request.rect, request.scale, request.draws) : source.renderPage(request.page, request.scale);
         const bitmap = await this.bitmap(image);
         return { result: bitmap, transfer: bitmap.bitmap ? [bitmap.bitmap] : bitmap.rgba ? [bitmap.rgba.buffer] : [] };
       }

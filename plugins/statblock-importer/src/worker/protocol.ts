@@ -31,7 +31,8 @@ export type WorkerRequest =
   /** `file`: a local file path, a Blob/File, or bytes handed over to the worker. `known`: what the same file was found to be before, so it is neither hashed nor sampled again. */
   | { readonly method: 'open'; readonly file: PdfFileInput; readonly password?: string; readonly known?: PdfDocInfo | null; readonly sampleText?: boolean; readonly layers?: Readonly<Record<string, boolean>> }
   | { readonly method: 'close' }
-  | { readonly method: 'render'; readonly page: number; readonly rect: Rect | null; readonly scale: number }
+  /** With `draws`, a picture alone: only those images of the region (`PdfSource.renderRegion`). */
+  | { readonly method: 'render'; readonly page: number; readonly rect: Rect | null; readonly scale: number; readonly draws?: readonly number[] }
   /** Several regions of one page rendered together through one MuPDF display list. */
   | { readonly method: 'render-regions'; readonly page: number; readonly regions: readonly RegionSpec[] }
   /** One or more token crops of a page rendered through one display list and encoded to PNG in the worker. */

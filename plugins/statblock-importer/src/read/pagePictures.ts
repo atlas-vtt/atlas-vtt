@@ -7,10 +7,14 @@ import type { PagePoint } from './spreads';
  * rules read off real books. Pure.
  */
 
-/** A picture of the page: what of it shows, and where it lies in the page's drawing order (higher is on top). */
+/**
+ * A picture of the page: what of it shows, where it lies in the page's drawing order (higher is on top), and its own
+ * images by their places in that order, to draw it alone (`renderPictureAlone`).
+ */
 export interface PagePicture {
   readonly rect: Rect;
   readonly order: number;
+  readonly draws: readonly number[];
 }
 
 /** What became of a page's images, for the rules' report. */
@@ -50,24 +54,24 @@ function union(a: Rect, b: Rect): Rect {
 interface Group {
   rect: Rect;
   order: number;
-  members: number;
+  draws: number[];
 }
 
 /** Joins the boxes that meet into groups, until no two groups meet. */
 function joined(boxes: readonly { readonly rect: Rect; readonly order: number }[]): Group[] {
-  let groups: Group[] = boxes.map((box) => ({ rect: box.rect, order: box.order, members: 1 }));
+  let groups: Group[] = boxes.map((box) => ({ rect: box.rect, order: box.order, draws: [box.order] }));
   for (let changed = true; changed;) {
     changed = false;
     const next: Group[] = [];
     for (const group of groups) {
       const into = next.find((other) => meet(other.rect, group.rect));
       if (!into) {
-        next.push({ ...group });
+        next.push({ ...group, draws: [...group.draws] });
         continue;
       }
       into.rect = union(into.rect, group.rect);
       into.order = Math.max(into.order, group.order);
-      into.members += group.members;
+      into.draws.push(...group.draws);
       changed = true;
     }
     groups = next;
@@ -96,11 +100,11 @@ export function pagePictures(draws: readonly ImageDraw[], size: { readonly width
   let joinedCount = 0;
   let smallCount = 0;
   for (const group of joined(seen)) {
-    if (background(group.rect)) backgrounds += group.members;
-    else if (small(group.rect)) smallCount += group.members;
+    if (background(group.rect)) backgrounds += group.draws.length;
+    else if (small(group.rect)) smallCount += group.draws.length;
     else {
-      pictures.push({ rect: group.rect, order: group.order });
-      joinedCount += group.members - 1;
+      pictures.push({ rect: group.rect, order: group.order, draws: [...group.draws].sort((a, b) => a - b) });
+      joinedCount += group.draws.length - 1;
     }
   }
   return { pictures, count: { pictures: pictures.length, joined: joinedCount, background: backgrounds, small: smallCount, unseen } };

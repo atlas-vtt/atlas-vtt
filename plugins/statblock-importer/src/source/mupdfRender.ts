@@ -15,8 +15,9 @@ export interface RegionRender {
 export const MAX_RENDER_SIDE = 8192;
 
 /**
- * An opaque render's pixels as RGBA. MuPDF's component count (`n`) already includes alpha, so it
- * is the step from one pixel to the next; a gray pixmap is spread over the three colours.
+ * A render's pixels as RGBA. MuPDF's component count (`n`) already includes alpha, so it is the step
+ * from one pixel to the next; a gray pixmap is spread over the three colours. A pixmap with alpha holds
+ * its colours premultiplied, and `ImageData` takes them straight, so they are divided by it.
  */
 export function toRgba(pixmap: Pixmap): RenderedImage {
   const width = pixmap.getWidth();
@@ -30,11 +31,13 @@ export function toRgba(pixmap: Pixmap): RenderedImage {
     let from = y * stride;
     let to = y * width * 4;
     for (let x = 0; x < width; x++) {
+      const alpha = colours < step ? source[from + colours] ?? 0 : 255;
+      const straight = alpha === 255 ? 1 : alpha === 0 ? 0 : 255 / alpha;
       const red = source[from] ?? 0;
-      rgba[to] = red;
-      rgba[to + 1] = colours >= 3 ? source[from + 1] ?? 0 : red;
-      rgba[to + 2] = colours >= 3 ? source[from + 2] ?? 0 : red;
-      rgba[to + 3] = 255;
+      rgba[to] = red * straight;
+      rgba[to + 1] = (colours >= 3 ? source[from + 1] ?? 0 : red) * straight;
+      rgba[to + 2] = (colours >= 3 ? source[from + 2] ?? 0 : red) * straight;
+      rgba[to + 3] = alpha;
       from += step;
       to += 4;
     }
