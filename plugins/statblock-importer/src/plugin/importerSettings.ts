@@ -2,6 +2,7 @@ import { isPlainRecord } from '../atlasModel/statblocks/values/fieldValueOf';
 import { t } from '../i18n';
 import { sameChoice, systemChoiceOf, type SystemChoice } from '../extract/bookSystem';
 import { STRIP_WIDTH } from '../ui/scan/book/stripWidth';
+import { SIDE_WIDTH } from '../ui/read/sideWidth';
 import { followMove, isWithin, NO_WATCH, parseWatch, type FolderWatchData, type PassedOver } from '../library/watchedFolders';
 import { setAsideData, settingsFileData, type SettingsFile } from './settingsFile';
 import { showNotice } from '../ui/notice/notices';
@@ -13,6 +14,8 @@ import { showNotice } from '../ui/notice/notices';
 export interface ImporterSettingsData {
   /** The width of the strip beside the spread, in CSS pixels, as last dragged. */
   readonly stripWidth: number;
+  /** The width of the reader's left sidebar, in CSS pixels, as last dragged. */
+  readonly sideWidth: number;
   /** A note's link to a library book opens the book in its Atlas panel, at the link's place. */
   readonly openLinksInAtlas: boolean;
   /** A page turned page by page shows its leaf turning over. */
@@ -25,17 +28,18 @@ export interface ImporterSettingsData {
   readonly watch: FolderWatchData;
 }
 
-const DEFAULTS: ImporterSettingsData = { stripWidth: STRIP_WIDTH.default, openLinksInAtlas: true, pageTurnAnimation: true, pageTurnSound: true, watch: NO_WATCH };
+const DEFAULTS: ImporterSettingsData = { stripWidth: STRIP_WIDTH.default, sideWidth: SIDE_WIDTH.default, openLinksInAtlas: true, pageTurnAnimation: true, pageTurnSound: true, watch: NO_WATCH };
 
 /** The data file read as untrusted data: what is no setting falls back to its default. Pure. */
 export function parseSettings(raw: unknown): ImporterSettingsData {
   const stripWidth = isPlainRecord(raw) && typeof raw.stripWidth === 'number' && Number.isFinite(raw.stripWidth) && raw.stripWidth >= STRIP_WIDTH.min ? raw.stripWidth : DEFAULTS.stripWidth;
+  const sideWidth = isPlainRecord(raw) && typeof raw.sideWidth === 'number' && Number.isFinite(raw.sideWidth) && raw.sideWidth >= SIDE_WIDTH.min && raw.sideWidth <= SIDE_WIDTH.max ? Math.round(raw.sideWidth) : DEFAULTS.sideWidth;
   const openLinksInAtlas = isPlainRecord(raw) && typeof raw.openLinksInAtlas === 'boolean' ? raw.openLinksInAtlas : DEFAULTS.openLinksInAtlas;
   const pageTurnAnimation = isPlainRecord(raw) && typeof raw.pageTurnAnimation === 'boolean' ? raw.pageTurnAnimation : DEFAULTS.pageTurnAnimation;
   const pageTurnSound = isPlainRecord(raw) && typeof raw.pageTurnSound === 'boolean' ? raw.pageTurnSound : DEFAULTS.pageTurnSound;
   const lastSystem = isPlainRecord(raw) ? systemChoiceOf(raw.lastSystem) : null;
   const watch = isPlainRecord(raw) ? parseWatch(raw.watch) : NO_WATCH;
-  return { stripWidth, openLinksInAtlas, pageTurnAnimation, pageTurnSound, ...(lastSystem ? { lastSystem } : {}), watch };
+  return { stripWidth, sideWidth, openLinksInAtlas, pageTurnAnimation, pageTurnSound, ...(lastSystem ? { lastSystem } : {}), watch };
 }
 
 /**
@@ -81,6 +85,12 @@ export class ImporterSettings {
   setStripWidth(stripWidth: number): void {
     if (stripWidth === this.data.stripWidth) return;
     this.write({ ...this.data, stripWidth });
+  }
+
+  setSideWidth(sideWidth: number): void {
+    const next = Math.round(Math.max(SIDE_WIDTH.min, Math.min(SIDE_WIDTH.max, sideWidth)));
+    if (next === this.data.sideWidth) return;
+    this.write({ ...this.data, sideWidth: next });
   }
 
   setOpenLinksInAtlas(openLinksInAtlas: boolean): void {

@@ -78,4 +78,27 @@ describe('the side panel of a book in Zen mode', () => {
     const far = (a: Rgb, b: Rgb): boolean => a.some((channel, at) => Math.abs(channel - (b[at] ?? 0)) > 24);
     expect(corners.map((corner) => far(corner, ground)), `corners ${JSON.stringify(corners)} against the sheet ${JSON.stringify(ground)}`).toEqual([true, true, true, true]);
   });
+
+  it('can be resized horizontally in Zen mode without moving the panel or hiding the sidebar', async () => {
+    zen = await zenBook(WIDE, { outline: OUTLINE, page: 0, layout: 'spread' });
+    const side = await openSide(zen);
+    const frameBefore = zen.frame.getBoundingClientRect();
+    const widthBefore = side.getBoundingClientRect().width;
+    const handle = side.querySelector<HTMLElement>('.asi-reader-side__resize');
+    if (!handle) throw new Error('no resize handle');
+    const box = handle.getBoundingClientRect();
+    const startX = Math.round(box.left + box.width / 2);
+    const y = Math.round(box.top + box.height / 2);
+    handle.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, pointerId: 1, clientX: startX, clientY: y }));
+    handle.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, cancelable: true, button: 0, pointerId: 1, clientX: startX + 100, clientY: y }));
+    await wait(120);
+    // Sidebar stays visible while dragging.
+    expect(shownParts(zen)).toContain('side');
+    handle.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, button: 0, pointerId: 1, clientX: startX + 100, clientY: y }));
+    await wait(SETTLED_MS);
+    const frameAfter = zen.frame.getBoundingClientRect();
+    const widthAfter = (zen.part('side') ?? side).getBoundingClientRect().width;
+    expect(Math.abs(frameAfter.left - frameBefore.left)).toBeLessThanOrEqual(0.5);
+    expect(Math.round(widthAfter - widthBefore)).toBe(100);
+  });
 });

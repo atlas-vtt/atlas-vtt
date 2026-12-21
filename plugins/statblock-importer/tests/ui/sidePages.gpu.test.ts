@@ -1,8 +1,10 @@
+import { Menu } from 'obsidian';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '../../styles/importer.scss';
 import type { PdfWorkers } from '../../src/book/pdfDocument';
 import { t } from '../../src/i18n';
+import { SIDE_WIDTH } from '../../src/ui/read/sideWidth';
 import type { CallOptions } from '../../src/worker/PdfWorkerClient';
 import type { WorkerRequest } from '../../src/worker/protocol';
 import type { Lane } from '../../src/worker/taskQueue';
@@ -66,12 +68,40 @@ const numberOf = (thumb: Element): string => thumb.querySelector('.asi-reader-si
 const thumbs = (host: HTMLElement): HTMLElement[] => [...host.querySelectorAll<HTMLElement>('.asi-reader-side__thumb')];
 const marked = (host: HTMLElement): string[] => thumbs(host).filter((thumb) => thumb.getAttribute('aria-current') === 'true').map(numberOf);
 
+interface ShownItem {
+  readonly title: string;
+  readonly checked: boolean | null;
+  readonly handler: ((event: MouseEvent) => unknown) | null;
+}
+
+async function openContentsMenu(host: HTMLElement): Promise<ShownItem[]> {
+  Reflect.set(Menu, 'shown', null);
+  await userEvent.click(one(host, '.asi-reader-side__filter'));
+  return (Reflect.get(Menu, 'shown') as { items: ShownItem[] } | null)?.items ?? [];
+}
+
 async function openPages(host: HTMLElement): Promise<void> {
-  const tab = [...host.querySelectorAll<HTMLElement>('.asi-reader-side__tabs button')].find((button) => button.textContent === t('reader.side.pages'));
-  if (!tab) throw new Error('no pages tab');
-  await userEvent.click(tab);
+  const items = await openContentsMenu(host);
+  const pick = items.find((item) => item.title === t('reader.contents.pages'));
+  if (!pick?.handler) throw new Error('no page thumbnails item in contents filter');
+  pick.handler(new MouseEvent('click'));
   for (let tries = 0; tries < 100 && host.querySelectorAll('.asi-reader-side__thumb-page[data-drawn]').length < 2; tries++) await settle(50);
   await settle(300);
+}
+
+async function dragResize(host: HTMLElement, dx: number, steps = 8): Promise<void> {
+  const handle = one(host, '.asi-reader-side__resize');
+  const box = handle.getBoundingClientRect();
+  const startX = Math.round(box.left + box.width / 2);
+  const y = Math.round(box.top + box.height / 2);
+  handle.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, pointerId: 1, clientX: startX, clientY: y }));
+  for (let step = 1; step <= steps; step++) {
+    const x = Math.round(startX + (dx * step) / steps);
+    handle.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, cancelable: true, button: 0, pointerId: 1, clientX: x, clientY: y }));
+    await new Promise((done) => requestAnimationFrame(done));
+  }
+  handle.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, button: 0, pointerId: 1, clientX: startX + dx, clientY: y }));
+  await settle(350);
 }
 
 describe('the side panel\'s pages', () => {
@@ -80,8 +110,10 @@ describe('the side panel\'s pages', () => {
     const drawn: Drawn[] = [];
     book = await openSearchBook(short, { mode: 'floating', width: 1100, height: 700, theme: 'dark', page: 20 }, counted(drawn), false);
     const { host } = book;
-    // The tabs' names each keep to one line in the side panel's width.
-    for (const option of host.querySelectorAll<HTMLElement>('.asi-reader-side__tabs button')) expect(option.scrollWidth).toBeLessThanOrEqual(option.clientWidth);
+    // Exactly three tabs (Contents, Bookmarks, Highlights), each keeping to one line in the side panel's width.
+    const tabs = [...host.querySelectorAll<HTMLElement>('.asi-reader-side__tabs button')];
+    expect(tabs.map((button) => button.textContent)).toEqual([t('reader.side.contents'), t('reader.side.bookmarks'), t('reader.side.highlights')]);
+    for (const option of tabs) expect(option.scrollWidth).toBeLessThanOrEqual(option.clientWidth);
     const before = drawn.length;
     await openPages(host);
     await page.screenshot({ path: '__screenshots__/side-pages-dark.png' });
@@ -158,4 +190,68 @@ describe('the side panel\'s pages', () => {
     expect(host.querySelectorAll('.asi-reader-side__thumb-page[data-drawn]').length).toBeGreaterThanOrEqual(2);
     await page.screenshot({ path: '__screenshots__/side-pages-light-end.png' });
   }), 60_000);
+
+  it('resizes the left sidebar smoothly across Contents thumbnails, outline, Bookmarks and Highlights without moving the floating panel or overlapping thumbnails, and resets on double-click', () => unacted(async () => {
+    if (!short) throw new Error('no book');
+    book = await openSearchBook(short, { mode: 'floating', width: 1120, height: 720, theme: 'dark', page: 4 }, undefined, false);
+    const { frame, host } = book;
+    const frameBefore = frame.getBoundingClientRect();
+    await openPages(host);
+    const sideBefore = one(host, '.asi-reader-side').getBoundingClientRect().width;
+    expect(Math.round(sideBefore)).toBe(SIDE_WIDTH.default);
+
+    // Widen the sidebar by +156px (~420px): panel stays put, docked header stays aligned, thumbnails grow crisply without overlap.
+    await dragResize(host, 156);
+    const sideWide = one(host, '.asi-reader-side').getBoundingClientRect();
+    const frameAfter = frame.getBoundingClientRect();
+    expect(Math.abs(frameAfter.left - frameBefore.left)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(frameAfter.top - frameBefore.top)).toBeLessThanOrEqual(0.5);
+    expect(Math.round(sideWide.width)).toBe(420);
+    // Docked header tools and reader bar keep their exact 12px inset from the widened sidebar.
+    expect(Math.round(one(host, '.asi-book-header__start .btn').getBoundingClientRect().left - sideWide.right)).toBe(12);
+    expect(Math.round(one(host, '.asi-reader-bar .btn').getBoundingClientRect().left - sideWide.right)).toBe(12);
+
+    // Visible thumbnails fill the widened width, never overlap, and re-render crisp for the wider box.
+    const list = one(host, '.asi-reader-side__body').getBoundingClientRect();
+    const items = [...host.querySelectorAll<HTMLElement>('.asi-reader-side__thumb-item')]
+      .map((el) => ({ el, box: el.getBoundingClientRect() }))
+      .filter(({ box }) => box.bottom > list.top && box.top < list.bottom)
+      .sort((a, b) => a.box.top - b.box.top);
+    expect(items.length).toBeGreaterThanOrEqual(2);
+    for (let i = 1; i < items.length; i++) {
+      expect(items[i]!.box.top).toBeGreaterThanOrEqual(items[i - 1]!.box.bottom - 0.5);
+    }
+    const canvas = items[0]?.el.querySelector('canvas');
+    if (!canvas) throw new Error('no resized thumbnail canvas');
+    const shown = canvas.getBoundingClientRect();
+    expect(shown.width).toBeGreaterThan(list.width - 30);
+    expect(canvas.width / shown.width).toBeGreaterThanOrEqual(Math.min(2, devicePixelRatio) * 0.99);
+    await page.screenshot({ path: '__screenshots__/side-pages-resized.png' });
+
+    // Width stays applied across Bookmarks, Highlights, and back to Contents outline.
+    for (const label of [t('reader.side.bookmarks'), t('reader.side.highlights'), t('reader.side.contents')]) {
+      const tab = [...host.querySelectorAll<HTMLElement>('.asi-reader-side__tabs button')].find((b) => b.textContent === label);
+      if (!tab) throw new Error(`no ${label}`);
+      await userEvent.click(tab);
+      await settle(100);
+      expect(Math.round(one(host, '.asi-reader-side').getBoundingClientRect().width)).toBe(420);
+    }
+    const menuItems = await openContentsMenu(host);
+    menuItems.find((item) => item.title === t('reader.contents.all'))?.handler?.(new MouseEvent('click'));
+    await settle(150);
+    expect(host.querySelector('.asi-reader-side__thumbs')).toBeNull();
+    expect(Math.round(one(host, '.asi-reader-side').getBoundingClientRect().width)).toBe(420);
+
+    // Narrow to minimum width: all 3 tabs still stay on one line with zero clipping.
+    await dragResize(host, -300);
+    expect(Math.round(one(host, '.asi-reader-side').getBoundingClientRect().width)).toBe(SIDE_WIDTH.min);
+    for (const option of host.querySelectorAll<HTMLElement>('.asi-reader-side__tabs button')) {
+      expect(option.scrollWidth).toBeLessThanOrEqual(option.clientWidth);
+    }
+
+    // Double-click resets to the default width.
+    one(host, '.asi-reader-side__resize').dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true, button: 0 }));
+    await settle(150);
+    expect(Math.round(one(host, '.asi-reader-side').getBoundingClientRect().width)).toBe(SIDE_WIDTH.default);
+  }));
 });

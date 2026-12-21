@@ -743,9 +743,11 @@ export function prepareFuzzySearch(query: string): (text: string) => { score: nu
 export class MenuItem {
   title = '';
   icon: string | null = null;
+  checked: boolean | null = null;
   handler: ((event: MouseEvent | KeyboardEvent) => unknown) | null = null;
   setTitle(title: string): this { this.title = title; return this; }
   setIcon(icon: string | null): this { this.icon = icon; return this; }
+  setChecked(checked: boolean | null): this { this.checked = checked; return this; }
   setSection(_section: string): this { return this; }
   onClick(handler: (event: MouseEvent | KeyboardEvent) => unknown): this { this.handler = handler; return this; }
 }

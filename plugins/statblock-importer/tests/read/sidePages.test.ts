@@ -9,7 +9,7 @@ import { PageTexts } from '../../src/read/pageTexts';
 import type { ImporterSettings } from '../../src/plugin/importerSettings';
 import { freshView, type KeptView } from '../../src/ui/panel/keptView';
 import { PanelProvider } from '../../src/ui/panel/PanelContext';
-import { THUMB_WAIT_MS } from '../../src/ui/read/useThumbnail';
+import { THUMB_RESIZE_WAIT_MS, THUMB_WAIT_MS } from '../../src/ui/read/useThumbnail';
 import { ReaderView } from '../../src/ui/read/ReaderView';
 import { PagesProvider } from '../../src/ui/read/PagesContext';
 import { initialViewer, viewerReducer } from '../../src/ui/scan/book/viewerState';
@@ -88,13 +88,14 @@ const wait = (ms: number): void => act(() => {
 });
 const thumbs = (host: HTMLElement): HTMLElement[] => [...host.querySelectorAll<HTMLElement>('.asi-reader-side__thumb')];
 const pagesOf = (host: HTMLElement): number[] => [...host.querySelectorAll<HTMLElement>('.asi-reader-side__thumb-item')].map((row) => Number(row.dataset.page));
-const tab = (host: HTMLElement, name: 'pages' | 'bookmarks' | 'highlights'): HTMLElement | undefined => [...host.querySelectorAll<HTMLElement>('.asi-reader-side__tabs button')].find((button) => button.textContent === t(`reader.side.${name}`));
+const tab = (host: HTMLElement, name: 'contents' | 'bookmarks' | 'highlights'): HTMLElement | undefined => [...host.querySelectorAll<HTMLElement>('.asi-reader-side__tabs button')].find((button) => button.textContent === t(`reader.side.${name}`));
 const live = (asked: readonly Asked[]): number[] => asked.filter((each) => !each.signal.aborted).map((each) => each.page).sort((a, b) => a - b);
 
 describe('the side panel\'s pages', () => {
   it('is the first list of a book without an outline, each page\'s number on its thumbnail, its shape kept', () => {
     const { host } = mounted();
-    expect([...host.querySelectorAll('.asi-reader-side__tabs button')].map((button) => button.textContent)).toEqual([t('reader.side.pages'), t('reader.side.bookmarks'), t('reader.side.highlights')]);
+    expect([...host.querySelectorAll('.asi-reader-side__tabs button')].map((button) => button.textContent)).toEqual([t('reader.side.contents'), t('reader.side.bookmarks'), t('reader.side.highlights')]);
+    expect(host.querySelector('.asi-reader-side__filter')).toBeNull();
     const rows = [...host.querySelectorAll<HTMLElement>('.asi-reader-side__thumb-item')];
     expect(rows.map((row) => row.querySelector('.asi-reader-side__thumb-number')?.textContent).slice(0, 3)).toEqual(['1', '2', '3']);
     expect(thumbs(host)[0]?.getAttribute('aria-label')).toBe(t('book.pageLabel', { page: '1' }));
@@ -179,5 +180,47 @@ describe('the side panel\'s pages', () => {
     root = null;
     const again = mounted(0, kept).host;
     expect([again.querySelector('.asi-reader-side__thumbs'), tab(again, 'bookmarks')?.classList.contains('asi-active')]).toEqual([null, true]);
+  });
+
+  it('keeps showing the drawn thumbnail without flashing a skeleton while resizing to a wider sidebar, then renders sharper once settled', async () => {
+    let listWidth = 232;
+    const observers: (() => void)[] = [];
+    class ResizeObserverStub {
+      constructor(private readonly callback: () => void) {
+        observers.push(callback);
+      }
+      observe(): void {}
+      disconnect(): void {}
+    }
+    Reflect.set(window, 'ResizeObserver', ResizeObserverStub);
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => listWidth);
+    try {
+      const { host, asked } = mounted();
+      wait(THUMB_WAIT_MS);
+      const firstCount = asked.length;
+      expect(firstCount).toBeGreaterThan(0);
+      await act(async () => {
+        for (const req of asked) req.draw();
+      });
+      const initialHeight = host.querySelector<HTMLElement>('.asi-reader-side__thumb-item')?.style.height;
+      expect(host.querySelectorAll('.asi-reader-side__thumb-page[data-drawn] canvas').length).toBeGreaterThanOrEqual(2);
+      // Widen the list: rows grow immediately, existing canvases stay drawn (zero skeleton flash), and no worker render fires yet.
+      listWidth = 420;
+      act(() => {
+        for (const cb of observers) cb();
+      });
+      const widerHeight = host.querySelector<HTMLElement>('.asi-reader-side__thumb-item')?.style.height;
+      expect(Number.parseInt(widerHeight ?? '0', 10)).toBeGreaterThan(Number.parseInt(initialHeight ?? '0', 10));
+      expect(host.querySelectorAll('.asi-reader-side__thumb-page[data-drawn] canvas').length).toBeGreaterThanOrEqual(2);
+      expect(asked.length).toBe(firstCount);
+      // After the resize debounce settles, sharper renders are requested at a higher scale.
+      wait(THUMB_RESIZE_WAIT_MS);
+      const sharper = asked.slice(firstCount);
+      expect(sharper.length).toBeGreaterThan(0);
+      expect(sharper[0]?.scale ?? 0).toBeGreaterThan(asked[0]?.scale ?? 0);
+    } finally {
+      vi.restoreAllMocks();
+      Reflect.deleteProperty(window, 'ResizeObserver');
+    }
   });
 });
