@@ -37,6 +37,7 @@ interface HelperSlot {
 export class ThumbWorkerPool {
   private helpers: HelperSlot[] = [];
   private opening: Promise<void> | null = null;
+  private readonly waiters: (() => void)[] = [];
   private generation = 0;
   private retainCount = 0;
   private active = 0;
@@ -74,8 +75,15 @@ export class ThumbWorkerPool {
 
   /** Renders one thumbnail on the idlest worker, preferring idle helpers so the primary worker stays free for main pages. */
   async render(page: number, scale: number, signal: AbortSignal): Promise<PageBitmap> {
+    if (signal.aborted) throw new WorkerTaskError('aborted', 'Cancelled.');
     this.clearIdleTimer();
     if (this.retainCount > 0 && this.helpers.length === 0) this.ensureHelpers();
+    // While helpers are still cold-starting and primary already holds a render, hold extra requests briefly so they
+    // stripe across the newly opened helpers instead of piling onto the primary worker's serial queue.
+    while (!this.closed && this.helpers.length === 0 && this.opening !== null && this.primaryBusy > 0) {
+      await this.waitForWorker(signal);
+      if (signal.aborted) throw new WorkerTaskError('aborted', 'Cancelled.');
+    }
     const slot = this.pickHelper();
     this.active++;
     if (slot) {
@@ -115,6 +123,7 @@ export class ThumbWorkerPool {
     this.closed = true;
     this.retainCount = 0;
     this.releaseHelpers();
+    this.wakeAllWaiters();
   }
 
   private async renderOnPrimary(page: number, scale: number, signal: AbortSignal): Promise<PageBitmap> {
@@ -123,7 +132,37 @@ export class ThumbWorkerPool {
       return await this.deps.renderPrimary(page, scale, signal);
     } finally {
       this.primaryBusy = Math.max(0, this.primaryBusy - 1);
+      if (this.primaryBusy === 0) this.wakeNextWaiter();
     }
+  }
+
+  private waitForWorker(signal: AbortSignal): Promise<void> {
+    return new Promise<void>((resolve) => {
+      if (signal.aborted) {
+        resolve();
+        return;
+      }
+      const wake = (): void => {
+        signal.removeEventListener('abort', onAbort);
+        resolve();
+      };
+      const onAbort = (): void => {
+        const index = this.waiters.indexOf(wake);
+        if (index >= 0) this.waiters.splice(index, 1);
+        resolve();
+      };
+      this.waiters.push(wake);
+      signal.addEventListener('abort', onAbort, { once: true });
+    });
+  }
+
+  private wakeNextWaiter(): void {
+    const next = this.waiters.shift();
+    next?.();
+  }
+
+  private wakeAllWaiters(): void {
+    while (this.waiters.length > 0) this.waiters.shift()?.();
   }
 
   private pickHelper(): HelperSlot | null {
@@ -146,14 +185,15 @@ export class ThumbWorkerPool {
       workers: this.deps.workers,
       layers: this.deps.layers,
     }).then((opened) => {
-      if (this.closed || this.generation !== gen || (this.retainCount === 0 && this.active === 0)) {
+      if (this.closed || this.generation !== gen || (this.retainCount === 0 && this.active === 0 && this.waiters.length === 0)) {
         for (const client of opened) this.deps.workers.release(client);
         return;
       }
       this.helpers = opened.map((client) => ({ client, busy: 0 }));
-      if (this.active === 0) this.scheduleIdleRelease();
+      if (this.active === 0 && this.waiters.length === 0) this.scheduleIdleRelease();
     }, () => undefined).finally(() => {
       this.opening = null;
+      this.wakeAllWaiters();
     });
   }
 

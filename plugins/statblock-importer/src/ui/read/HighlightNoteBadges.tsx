@@ -2,9 +2,9 @@ import React, { useMemo } from 'react';
 import { StickyNote } from 'lucide-react';
 import { t } from '../../i18n';
 import { notePlain } from '../../read/notePreview';
-import { pageHighlightShapes } from '../../read/pageHighlightShapes';
 import type { Highlight } from '../../read/readerTypes';
 import { LabelTooltip } from '../common/primitives';
+import { cachedPageHighlightShapes, samePageSize } from './PageMarks';
 import type { PageSize } from './placed';
 import { useReader } from './ReaderContext';
 
@@ -22,21 +22,29 @@ function noteTip(note: string): string {
  * Rendered outside the SVG multiply layer so the badge stays crisp on light, sepia, and dark pages, keeps one
  * legible size regardless of heading vs. body font size, and opens the highlight's popover on click.
  */
-export function HighlightNoteBadges({ highlights, pageIndex, page }: { highlights: readonly Highlight[]; pageIndex: number; page: PageSize }): React.JSX.Element | null {
+export const HighlightNoteBadges = React.memo(function HighlightNoteBadges({ highlights, pageIndex, page }: { highlights: readonly Highlight[]; pageIndex: number; page: PageSize }): React.JSX.Element | null {
   const { focus, dispatchFocus } = useReader();
-  const noted = useMemo(() => highlights.filter((each) => Boolean(each.note)), [highlights]);
-  const drawn = useMemo(() => (noted.length > 0 ? pageHighlightShapes(noted) : []), [noted]);
+  const noted = useMemo(() => {
+    const out: { readonly highlight: Highlight; readonly at: number; readonly tip: string }[] = [];
+    for (let at = 0; at < highlights.length; at++) {
+      const highlight = highlights[at];
+      if (highlight?.note) out.push({ highlight, at, tip: noteTip(highlight.note) });
+    }
+    return out;
+  }, [highlights]);
+  // Reuse the full page's cached highlight shapes so badges match HighlightMarks and never recompute or thrash the shape cache.
+  const drawn = useMemo(() => (noted.length > 0 ? cachedPageHighlightShapes(highlights) : []), [highlights, noted.length]);
   if (noted.length === 0 || page.width <= 0 || page.height <= 0) return null;
   return (
     <>
-      {noted.map((highlight, at) => {
+      {noted.map(({ highlight, at, tip }) => {
         const bounds = drawn[at]?.shapes[0]?.bounds ?? highlight.rects[0];
         if (!bounds) return null;
         const left = `${Math.min(100, Math.max(0, (bounds[2] / page.width) * 100))}%`;
         const top = `${Math.min(100, Math.max(0, (bounds[1] / page.height) * 100))}%`;
         const open = focus.kind === 'highlight' && focus.id === highlight.id;
         return (
-          <LabelTooltip key={highlight.id} label={noteTip(highlight.note ?? '')}>
+          <LabelTooltip key={highlight.id} label={tip}>
             <button
               type="button"
               className="asi-reader-note-badge"
@@ -53,4 +61,4 @@ export function HighlightNoteBadges({ highlights, pageIndex, page }: { highlight
       })}
     </>
   );
-}
+}, (prev, next) => prev.highlights === next.highlights && prev.pageIndex === next.pageIndex && samePageSize(prev.page, next.page));

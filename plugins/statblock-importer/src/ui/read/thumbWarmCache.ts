@@ -2,6 +2,10 @@ import type { PageBitmap } from '../../worker/protocol';
 
 /** Compact in-memory WebP/JPEG limits per book: ~600 thumbnails fit in ~10–15 MB instead of ~600 MB of raw bitmaps. */
 export const WARM_THUMB_LIMITS = { count: 600, bytes: 24 * 1024 * 1024 } as const;
+/** Caps simultaneous off-main-thread WebP/JPEG encodes on eviction bursts so fast scrolling never piles up canvases. */
+export const MAX_CONCURRENT_ENCODES = 4;
+/** Caps simultaneous `createImageBitmap` decodes from the warm tier so fast scrolling stays smooth and abortable. */
+export const MAX_CONCURRENT_DECODES = 4;
 /** At most this many recently opened books retain a warm encoded thumbnail cache across close/reopen. */
 const MAX_WARM_BOOKS = 6;
 const ENCODE_QUALITY = 0.78;
@@ -42,17 +46,22 @@ const defaultCodec: WarmThumbCodec = {
  */
 export class ThumbWarmCache {
   private readonly entries = new Map<string, WarmEntry>();
+  private readonly pendingEncodes = new Set<string>();
+  private readonly decodeQueue: (() => void)[] = [];
+  private activeDecodes = 0;
   private bytes = 0;
   private generation = 0;
 
   constructor(
     private readonly limits: { readonly count: number; readonly bytes: number } = WARM_THUMB_LIMITS,
     private readonly codec: WarmThumbCodec = defaultCodec,
+    private readonly maxEncodes = MAX_CONCURRENT_ENCODES,
+    private readonly maxDecodes = MAX_CONCURRENT_DECODES,
   ) {}
 
-  /** Captures `bitmap` into compressed storage before the caller closes it; safe no-op when OffscreenCanvas is absent. */
+  /** Captures `bitmap` into compressed storage before the caller closes it; drops excess bursts under backpressure. */
   capture(key: string, bitmap: PageBitmap): void {
-    if (this.entries.has(key)) return;
+    if (this.entries.has(key) || this.pendingEncodes.has(key) || this.pendingEncodes.size >= this.maxEncodes) return;
     let encoded: Promise<Blob> | null;
     try {
       encoded = this.codec.encode(bitmap);
@@ -62,23 +71,33 @@ export class ThumbWarmCache {
     if (!encoded) return;
     const gen = this.generation;
     const { width, height } = bitmap;
+    this.pendingEncodes.add(key);
     void encoded.then((blob) => {
+      this.pendingEncodes.delete(key);
       if (this.generation !== gen || blob.size === 0 || blob.size > this.limits.bytes) return;
       this.store(key, { blob, width, height, bytes: blob.size });
-    }, () => undefined);
+    }, () => {
+      this.pendingEncodes.delete(key);
+    });
   }
 
   has(key: string): boolean {
     return this.entries.has(key);
   }
 
-  /** Re-hydrates a cached thumbnail from its compact blob, closing the decoded bitmap if `signal` aborted in flight. */
+  /** Re-hydrates a cached thumbnail from its compact blob with bounded decode concurrency and instant abort while queued. */
   async decode(key: string, signal: AbortSignal): Promise<PageBitmap | null> {
-    const entry = this.entries.get(key);
-    if (!entry || signal.aborted) return null;
-    this.entries.delete(key);
-    this.entries.set(key, entry);
+    if (!this.entries.has(key) || signal.aborted) return null;
+    if (this.activeDecodes < this.maxDecodes) {
+      this.activeDecodes++;
+    } else if (!(await this.waitDecodeSlot(signal))) {
+      return null;
+    }
     try {
+      const entry = this.entries.get(key);
+      if (!entry || signal.aborted) return null;
+      this.entries.delete(key);
+      this.entries.set(key, entry);
       const decoded = await this.codec.decode(entry.blob, entry.width, entry.height);
       if (signal.aborted) {
         decoded.bitmap?.close();
@@ -88,13 +107,17 @@ export class ThumbWarmCache {
     } catch {
       this.remove(key);
       return null;
+    } finally {
+      this.releaseDecode();
     }
   }
 
   clear(): void {
     this.generation++;
     this.entries.clear();
+    this.pendingEncodes.clear();
     this.bytes = 0;
+    while (this.decodeQueue.length > 0) this.decodeQueue.shift()?.();
   }
 
   get size(): number {
@@ -103,6 +126,36 @@ export class ThumbWarmCache {
 
   get totalBytes(): number {
     return this.bytes;
+  }
+
+  private waitDecodeSlot(signal: AbortSignal): Promise<boolean> {
+    return new Promise<boolean>((resolve) => {
+      if (signal.aborted) {
+        resolve(false);
+        return;
+      }
+      const wake = (): void => {
+        signal.removeEventListener('abort', onAbort);
+        if (signal.aborted) {
+          resolve(false);
+          return;
+        }
+        this.activeDecodes++;
+        resolve(true);
+      };
+      const onAbort = (): void => {
+        const index = this.decodeQueue.indexOf(wake);
+        if (index >= 0) this.decodeQueue.splice(index, 1);
+        resolve(false);
+      };
+      this.decodeQueue.push(wake);
+      signal.addEventListener('abort', onAbort, { once: true });
+    });
+  }
+
+  private releaseDecode(): void {
+    this.activeDecodes = Math.max(0, this.activeDecodes - 1);
+    if (this.activeDecodes < this.maxDecodes) this.decodeQueue.shift()?.();
   }
 
   private store(key: string, entry: WarmEntry): void {

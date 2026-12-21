@@ -226,4 +226,28 @@ describe('the reader sidebar resize handle', () => {
     remount();
     expect(shownWidth(host)).toBe('460px');
   });
+
+  it('caches host.clientWidth on drag start and coalesces rapid pointer moves to one write per animation frame', async () => {
+    const frames: FrameRequestCallback[] = [];
+    const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => frames.push(cb));
+    const caf = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => undefined);
+    const { host } = await mounted();
+    const clientWidthSpy = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => roomWidth);
+    const setPropertySpy = vi.spyOn(shell(host).style, 'setProperty');
+
+    pointer(handle(host), 'pointerdown', 264);
+    clientWidthSpy.mockClear();
+    setPropertySpy.mockClear();
+
+    // 10 rapid pointer moves within one display frame read clientWidth 0 times and coalesce writes to 1 leading + 1 rAF flush.
+    for (let step = 1; step <= 10; step++) pointer(handle(host), 'pointermove', 264 + step * 10);
+    expect([clientWidthSpy.mock.calls.length, frames.length, setPropertySpy.mock.calls.length, shownWidth(host)]).toEqual([0, 1, 1, '274px']);
+    act(() => frames.shift()!(16));
+    expect([setPropertySpy.mock.calls.length, shownWidth(host)]).toEqual([2, '364px']);
+
+    pointer(handle(host), 'pointerup', 364);
+    expect(clientWidthSpy).toHaveBeenCalledTimes(0);
+    raf.mockRestore();
+    caf.mockRestore();
+  });
 });

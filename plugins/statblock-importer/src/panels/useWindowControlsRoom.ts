@@ -30,13 +30,18 @@ export function useWindowControlsRoom(frame: RefObject<HTMLElement | null>, key:
   const measure = useCallback((): void => {
     const element = frame.current;
     if (!element || element.classList.contains('is-moving') || element.hasAttribute('data-resizing')) return;
+    const shift = parseFloat(element.style.getPropertyValue(CONTROLS_SHIFT)) || 0;
+    const controls = element.ownerDocument.querySelector(WINDOW_CONTROLS);
+    if (!controls) {
+      if (shift !== 0) element.style.removeProperty(CONTROLS_SHIFT);
+      return;
+    }
     const buttons = element.querySelector<HTMLElement>('.asi-panel__buttons');
     if (!buttons) return;
-    const shift = parseFloat(element.style.getPropertyValue(CONTROLS_SHIFT)) || 0;
     const box = buttons.getBoundingClientRect();
     // Where the buttons rest unmoved: the shift they stand at now, undone.
     const resting = { left: box.left + shift, right: box.right + shift, top: box.top, bottom: box.bottom, width: box.width, height: box.height };
-    const next = windowControlsClearance(resting, element.ownerDocument.querySelector(WINDOW_CONTROLS)?.getBoundingClientRect());
+    const next = windowControlsClearance(resting, controls.getBoundingClientRect());
     if (next !== shift) element.style.setProperty(CONTROLS_SHIFT, `${next}px`);
   }, [frame]);
 

@@ -164,4 +164,23 @@ describe('ThumbScheduler', () => {
     for (const job of upwardPrefetch) expect(job.signal.aborted).toBe(true);
     scheduler.dispose();
   });
+
+  it('holds off renders during active sidebar resize via notifyResize and reads updated bounds via getBounds', () => {
+    const { calls, scroller, scheduler } = harness();
+    scroller.scrollTop = 0;
+    const bounds = { top: 0, height: 200 };
+    scheduler.notifyResize(140);
+    scheduler.watch({ key: '0|0.625', page: 0, scale: 0.625, top: 0, height: 200, getBounds: () => bounds, onBitmap: () => undefined });
+    // Continuous resize notifications reset the debounce and hold off worker renders.
+    vi.advanceTimersByTime(100);
+    expect(calls).toHaveLength(0);
+    bounds.height = 280;
+    scheduler.notifyResize(140);
+    vi.advanceTimersByTime(139);
+    expect(calls).toHaveLength(0);
+    // Once resize settles for 140 ms, the row renders once at the final scale.
+    vi.advanceTimersByTime(1);
+    expect(calls.map((c) => [c.page, c.scale])).toEqual([[0, 0.625]]);
+    scheduler.dispose();
+  });
 });

@@ -169,11 +169,14 @@ export function followResize(panel: HTMLElement, handle: HTMLElement, down: Poin
     move: (event) => {
       if (!resizing) {
         resizing = true;
-        origin = panel.getBoundingClientRect();
+        // Release any previous held scaling before measuring so layout is read once, not read-write-read.
         if (host) held.get(host)?.();
-        if (host && host.offsetWidth > 0 && host.offsetHeight > 0) {
-          host.style.width = `${host.offsetWidth}px`;
-          host.style.height = `${host.offsetHeight}px`;
+        origin = panel.getBoundingClientRect();
+        const hostWidth = host?.offsetWidth ?? 0;
+        const hostHeight = host?.offsetHeight ?? 0;
+        if (host && hostWidth > 0 && hostHeight > 0) {
+          host.style.width = `${hostWidth}px`;
+          host.style.height = `${hostHeight}px`;
         }
         panel.dataset.resizing = edge;
         doc.addEventListener('selectstart', blockSelection);

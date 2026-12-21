@@ -9,14 +9,34 @@ import { findMarks, rectsOverlap } from './pageText';
 import type { FindMarkHit } from './BookFind';
 import { useReader } from './ReaderContext';
 import { MarkLayer, MarkShapes } from './MarkShapes';
-import { pageHighlightShapes, shapesOf } from '../../read/pageHighlightShapes';
+import { pageHighlightShapes, shapesOf, type DrawnHighlight } from '../../read/pageHighlightShapes';
 
 /** What the Read tab draws over a page: highlights, search matches and a place lit, under the text; links over it. */
 
+const drawnByHighlights = new WeakMap<readonly Highlight[], readonly DrawnHighlight[]>();
+const NO_DRAWN: readonly DrawnHighlight[] = [];
+
+/**
+ * Shares one `pageHighlightShapes` computation per page's `highlights` array across `HighlightMarks` and
+ * `HighlightNoteBadges` so hover/focus renders and sibling overlays neither recompute shapes nor thrash the neighbor cache.
+ */
+export function cachedPageHighlightShapes(highlights: readonly Highlight[]): readonly DrawnHighlight[] {
+  if (highlights.length === 0) return NO_DRAWN;
+  let drawn = drawnByHighlights.get(highlights);
+  if (!drawn) {
+    drawn = pageHighlightShapes(highlights);
+    drawnByHighlights.set(highlights, drawn);
+  }
+  return drawn;
+}
+
+/** `job.document.pageSize(page)` returns a fresh `{ width, height }` object on each render; compare by value. */
+export const samePageSize = (a: PageSize, b: PageSize): boolean => a.width === b.width && a.height === b.height;
+
 /** The page's highlights in their colours, each a shape of its own; the one pointed at, pressed or open stands out. */
-export function HighlightMarks({ highlights, page, over = null, pressed = null }: { highlights: readonly Highlight[]; page: PageSize; over?: string | null; pressed?: string | null }): React.JSX.Element | null {
+export const HighlightMarks = React.memo(function HighlightMarks({ highlights, page, over = null, pressed = null }: { highlights: readonly Highlight[]; page: PageSize; over?: string | null; pressed?: string | null }): React.JSX.Element | null {
   const { focus } = useReader();
-  const drawn = useMemo(() => pageHighlightShapes(highlights), [highlights]);
+  const drawn = useMemo(() => cachedPageHighlightShapes(highlights), [highlights]);
   if (drawn.length === 0) return null;
   return (
     <MarkLayer page={page} className="asi-reader-marks--highlights">
@@ -25,7 +45,7 @@ export function HighlightMarks({ highlights, page, over = null, pressed = null }
       ))}
     </MarkLayer>
   );
-}
+}, (prev, next) => prev.highlights === next.highlights && prev.over === next.over && prev.pressed === next.pressed && samePageSize(prev.page, next.page));
 
 /** Points over a place a contents entry names within which its title may still stand. */
 const TITLE_SLACK = 30;
@@ -55,24 +75,25 @@ function FoundFade({ since, children }: { since: number; children: React.ReactNo
  * Every match of the search on the page: while the query is typed, standing; after a result was gone to, the one gone
  * to set apart, for a while, then they fade and are gone. Another result gone to meanwhile shows them anew, from the start.
  */
-export function FindMarks({ data, pageIndex, page }: { data: ReaderPage; pageIndex: number; page: PageSize }): React.JSX.Element | null {
+export const FindMarks = React.memo(function FindMarks({ data, pageIndex, page }: { data: ReaderPage; pageIndex: number; page: PageSize }): React.JSX.Element | null {
   const { mark } = useReader();
   const query = mark?.query ?? '';
   const also = mark?.also;
   const marks = useMemo(() => (query ? findMarks(data, query, also) : []), [data, query, also]);
+  const shaped = useMemo(() => marks.map((rects) => shapesOf(rects)), [marks]);
   if (!mark || marks.length === 0) return null;
   const current = currentMark(marks, mark.hit?.page === pageIndex ? mark.hit : null);
   const layer = (
     <MarkLayer page={page} className="asi-reader-marks--found">
-      {marks.map((rects, index) => <MarkShapes key={index} shapes={shapesOf(rects)} className="asi-reader-found" data-current={index === current || undefined} />)}
+      {shaped.map((shapes, index) => <MarkShapes key={index} shapes={shapes} className="asi-reader-found" data-current={index === current || undefined} />)}
     </MarkLayer>
   );
   if (mark.since === null) return <div className="asi-reader-found-fade" data-standing>{layer}</div>;
   return <FoundFade key={mark.since} since={mark.since}>{layer}</FoundFade>;
-}
+}, (prev, next) => prev.data === next.data && prev.pageIndex === next.pageIndex && samePageSize(prev.page, next.page));
 
 /** The place a link named, lit for a moment. */
-export function FlashMarks({ pageIndex, page }: { pageIndex: number; page: PageSize }): React.JSX.Element | null {
+export const FlashMarks = React.memo(function FlashMarks({ pageIndex, page }: { pageIndex: number; page: PageSize }): React.JSX.Element | null {
   const { focus } = useReader();
   if (focus.kind !== 'flash' || focus.page !== pageIndex) return null;
   return (
@@ -80,7 +101,7 @@ export function FlashMarks({ pageIndex, page }: { pageIndex: number; page: PageS
       <MarkShapes shapes={shapesOf(focus.rects)} className="asi-reader-flash" />
     </MarkLayer>
   );
-}
+}, (prev, next) => prev.pageIndex === next.pageIndex && samePageSize(prev.page, next.page));
 
 /** One of the PDF's links: to a page of the book, or out to a website, whose address shows on hover. */
 function PageLink({ link, page }: { link: ReaderLink; page: PageSize }): React.JSX.Element {
@@ -104,6 +125,6 @@ function PageLink({ link, page }: { link: ReaderLink; page: PageSize }): React.J
   );
 }
 
-export function PageLinks({ data, page }: { data: ReaderPage; page: PageSize }): React.JSX.Element {
+export const PageLinks = React.memo(function PageLinks({ data, page }: { data: ReaderPage; page: PageSize }): React.JSX.Element {
   return <>{data.links.map((link) => <PageLink key={`${link.rect.join(',')}|${link.target.kind === 'url' ? link.target.url : link.target.page}`} link={link} page={page} />)}</>;
-}
+}, (prev, next) => prev.data === next.data && samePageSize(prev.page, next.page));

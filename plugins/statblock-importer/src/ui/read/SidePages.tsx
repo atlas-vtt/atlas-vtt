@@ -21,7 +21,7 @@ import { cachedPageArtRects } from './usePageArtRects';
 import { useCurrentInView } from './useCurrentInView';
 import { useRenderRevision } from './useScanRender';
 import { ThumbScheduler } from './thumbScheduler';
-import { useThumbnail } from './useThumbnail';
+import { THUMB_RESIZE_WAIT_MS, useThumbnail } from './useThumbnail';
 
 /** The room around a thumbnail on its plate (`$surface-inset` in `_side-pages.scss`). */
 const PLATE_INSET = 4;
@@ -90,7 +90,7 @@ const ThumbRow = React.memo(function ThumbRow({ page, label, words, current, cac
  * beside them are mounted, and only those are drawn, small and after the pages' own renders. The pages in view are
  * marked and brought into view as the pages turn; a search (`words`) shows the pages whose number holds it.
  */
-export function SidePages({ words, scroller, go }: { words: readonly string[]; scroller: RefObject<HTMLDivElement | null>; go: (place: PagePlace) => void }): React.JSX.Element {
+export const SidePages = React.memo(function SidePages({ words, scroller, go }: { words: readonly string[]; scroller: RefObject<HTMLDivElement | null>; go: (place: PagePlace) => void }): React.JSX.Element {
   const job = useBookSession();
   const numbers = usePageNumbers();
   const pageCount = usePageCount();
@@ -172,8 +172,14 @@ export function SidePages({ words, scroller, go }: { words: readonly string[]; s
     scheduler.attach(scroller.current);
     return () => scheduler.dispose();
   }, [scheduler, scroller]);
+  const prevLayout = useRef({ width, density, crop });
   useEffect(() => {
-    scheduler?.refresh();
+    if (!scheduler) return;
+    const prev = prevLayout.current;
+    const resized = prev.width !== width || prev.density !== density || prev.crop !== crop;
+    prevLayout.current = { width, density, crop };
+    if (resized) scheduler.notifyResize(THUMB_RESIZE_WAIT_MS);
+    else scheduler.refresh();
   }, [scheduler, pages, width, density, crop]);
   if (pages.length === 0) return <p className="asi-book-marks__empty">{t('reader.side.search.none')}</p>;
   return (
@@ -201,4 +207,4 @@ export function SidePages({ words, scroller, go }: { words: readonly string[]; s
       })}
     </ul>
   );
-}
+});

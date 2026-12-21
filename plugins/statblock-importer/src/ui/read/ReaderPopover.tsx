@@ -8,6 +8,7 @@ import { highlightSubpath } from '../../read/readerLinks';
 import { HIGHLIGHT_COLORS, type Highlight, type HighlightColor, type ReaderPage } from '../../read/readerTypes';
 import { Button, LabelTooltip } from '../common/primitives';
 import type { PageSize } from './placed';
+import { samePageSize } from './PageMarks';
 import { useBookSession } from '../panel/PanelContext';
 import { copyLink, dragLink } from './bookLinks';
 import { highlightBeside } from './pageText';
@@ -169,7 +170,7 @@ export function HighlightPopover({ highlight, data, page, crop = NO_CROP }: { hi
  * Manages the active and exiting popovers on one reader page so Selection -> Highlight transitions stay in place inside
  * one mounted shell while opening, closing and Highlight A -> B switching animate cleanly.
  */
-export function ReaderPopoverLayer({ pageIndex, target, data, page, crop = NO_CROP }: {
+export const ReaderPopoverLayer = React.memo(function ReaderPopoverLayer({ pageIndex, target, data, page, crop = NO_CROP }: {
   readonly pageIndex: number;
   readonly target: PagePopover | null;
   readonly data: ReaderPage | null;
@@ -196,4 +197,4 @@ export function ReaderPopoverLayer({ pageIndex, target, data, page, crop = NO_CR
     ? [...next.exiting.map((entry) => ({ entry, exiting: true })), { entry: next.active, exiting: false }]
     : next.exiting.map((entry) => ({ entry, exiting: true }));
   return <>{entries.map(({ entry, exiting }) => renderEntry(entry, exiting))}</>;
-}
+}, (prev, next) => prev.pageIndex === next.pageIndex && prev.target === next.target && prev.data === next.data && prev.crop === next.crop && samePageSize(prev.page, next.page));

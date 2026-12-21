@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { BitmapCache } from '../../worker/bitmapCache';
 import type { PageBitmap } from '../../worker/protocol';
 import { isBitmapDrawable } from '../common/BitmapCanvas';
@@ -8,8 +8,8 @@ import { THUMB_WAIT_MS, type ThumbScheduler } from './thumbScheduler';
 export { THUMB_WAIT_MS };
 
 /**
- * How long a thumbnail that already has a picture waits before asking the worker for a sharper render at a new scale
- * when not managed by `ThumbScheduler`, so dragging the sidebar resize edge scales the existing bitmap smoothly.
+ * How long a thumbnail that already has a picture waits before asking the worker for a sharper render at a new scale,
+ * so dragging the sidebar resize edge scales the existing bitmap smoothly without worker thrash.
  */
 export const THUMB_RESIZE_WAIT_MS = 140;
 
@@ -43,9 +43,10 @@ export function useThumbnail(cache: BitmapCache | null, page: number, scale: num
     setDrawn({ cache, key, page, bitmap: exact });
   }
   const previous = !exact && drawn?.cache === cache && drawn.page === page && isBitmapDrawable(drawn.bitmap) ? drawn.bitmap : null;
+  const hasPrevious = previous !== null;
   const scheduler = options?.scheduler ?? null;
-  const top = options?.top ?? 0;
-  const height = options?.height ?? 0;
+  const boundsRef = useRef({ top: options?.top ?? 0, height: options?.height ?? 0 });
+  boundsRef.current = { top: options?.top ?? 0, height: options?.height ?? 0 };
 
   useEffect(() => {
     if (!cache || exact) return undefined;
@@ -54,13 +55,14 @@ export function useThumbnail(cache: BitmapCache | null, page: number, scale: num
         key,
         page,
         scale,
-        top,
-        height,
+        top: boundsRef.current.top,
+        height: boundsRef.current.height,
+        getBounds: () => boundsRef.current,
         onBitmap: (bitmap) => setDrawn({ cache, key, page, bitmap }),
       });
     }
     const stop = new AbortController();
-    const wait = previous ? THUMB_RESIZE_WAIT_MS : THUMB_WAIT_MS;
+    const wait = hasPrevious ? THUMB_RESIZE_WAIT_MS : THUMB_WAIT_MS;
     const timer = window.setTimeout(() => {
       cache.get(page, null, scale, stop.signal).then((bitmap) => {
         if (!stop.signal.aborted) setDrawn({ cache, key, page, bitmap });
@@ -70,7 +72,7 @@ export function useThumbnail(cache: BitmapCache | null, page: number, scale: num
       window.clearTimeout(timer);
       stop.abort();
     };
-  }, [cache, scheduler, page, scale, key, exact, previous, top, height]);
+  }, [cache, scheduler, page, scale, key, exact, hasPrevious]);
 
   if (exact) return exact;
   return previous ?? fallbackThumbnail(options?.document, cache, page);
