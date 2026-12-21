@@ -34,6 +34,11 @@
         min-width: 0;
       }
 
+      // No room is kept for the way back while it is away: the row has none to spare. It takes its own when it comes.
+      .asi-reader-bar__way {
+        width: auto;
+      }
+
       // The one part that gives way down to the narrowest panel, cut at its end, so the bar stays one row. Its box
       // keeps the field's height and takes no room at its sides there, which the row has none of to give.
       .asi-book-bar__where {
