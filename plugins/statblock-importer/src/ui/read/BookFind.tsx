@@ -14,6 +14,7 @@ import { markHitOf, type FindMark } from './find/foundMark';
 import { FindResults } from './find/FindResults';
 import { findKey, NO_CURSOR, placeOfCursor, type FindCursor } from './find/findWalk';
 import { useFindLists } from './find/useFindLists';
+import { useCrowdedFind } from './find/useCrowdedFind';
 import { useFindRoom } from './find/useFindRoom';
 import { useFoundMarks } from './find/useFoundMarks';
 import { useHandover } from './find/useHandover';
@@ -69,6 +70,7 @@ export function BookFind({ statblocks, onMark }: BookFindProps): React.JSX.Eleme
   const placeholder = t(statblocks === null ? 'tokens.findPlaceholder' : 'book.find.placeholder');
   const busy = result.status === 'searching' || result.status === 'indexing';
   const found = useFoundMarks(onMark);
+  useCrowdedFind(root, open);
   useFindRoom(root, open);
 
   const focusField = useCallback((): void => {

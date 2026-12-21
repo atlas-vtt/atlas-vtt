@@ -20,6 +20,17 @@ $bar-full-width: 1440px;
       border-bottom: $border-width-s solid var(--divider-color);
       white-space: nowrap;
 
+      // Measured for whether its controls hold in one row (`barRoom.ts`): each at the width it asks for, none grown
+      // and none given way, whatever rule of its own says otherwise, for the one layout the measure takes.
+      &[data-measuring] {
+        flex-wrap: nowrap;
+
+        > * {
+          flex-grow: 0 !important;
+          flex-shrink: 0 !important;
+        }
+      }
+
       .btn {
         flex: none;
       }
