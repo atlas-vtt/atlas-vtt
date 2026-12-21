@@ -1,0 +1,28 @@
+import type { Translation } from '../../../types';
+
+export const fix = {
+  'ask.read': 'Lido aqui',
+  'ask.unread': 'Nada lido aqui',
+  'ask.misfit': 'Lido como impresso: não cabe em nenhum campo',
+  'ask.dragHint': 'Arraste sobre o texto, ou',
+  'ask.right': 'Certo',
+  'ask.empty': 'Vazio',
+  'ask.type': 'Digitar',
+  'ask.set': 'Definir',
+  'ask.allRight': 'Tudo certo',
+  'fix.point': 'Apontar na página',
+  'fix.badText': 'A página diz “{text}” aqui. Digite o valor:',
+  'fix.noText': 'Não há texto aí. Digite:',
+  'fix.outside': 'Isso está fora desta ficha.',
+  'fix.addPart': 'Adicionar como parte',
+  'fix.changedMark': 'Alterado pela sua correção',
+  'fix.list': 'Correções ({count})…',
+  'fix.listTitle': 'Correções',
+  'fix.row': '{field} · {name} · página {page}',
+  'fix.lost': 'ficha não encontrada mais',
+  'fix.remove': 'Remover correção',
+  'fix.none': 'Nenhuma correção ainda.',
+  'book.nextToCheck': 'Próximo a conferir',
+  'book.toCheck': '{count} para conferir',
+  'book.allChecked': 'Tudo conferido',
+} satisfies Translation;
