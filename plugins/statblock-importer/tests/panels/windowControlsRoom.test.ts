@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
-import React, { useRef } from 'react';
+import React, { act, useRef } from 'react';
+import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
 import { CONTROLS_SHIFT, useWindowControlsRoom } from '../../src/panels/useWindowControlsRoom';
+import { WindowButtons } from '../../src/panels/WindowButtons';
 import '../support/panelDom';
 import { render } from './render';
 
@@ -102,4 +104,21 @@ it('measures a panel just mounted when the window reports its size, not as it mo
   } finally {
     Reflect.deleteProperty(window, 'ResizeObserver');
   }
+});
+
+it('shifts popout book-window buttons left of frameless window controls (e.g. Atlas Sidebar hover controls on Windows/Linux)', () => {
+  windowControls({ left: 860, top: 0, width: 140, height: 40 });
+  const frame = document.body.createDiv({ cls: 'asi-importer asi-book-window' });
+  const controls = frame.createDiv();
+  const held = { subscribe: () => () => undefined, getSnapshot: () => false };
+  const root = createRoot(controls);
+  shown = { unmount: () => act(() => root.unmount()) };
+  act(() => root.render(React.createElement(WindowButtons, { frame, held, onBack: () => undefined })));
+  const buttons = frame.querySelector<HTMLElement>('.asi-book-window__buttons')!;
+  standsAt(buttons, { left: 960, top: 8, width: 32, height: 32 });
+  // Trigger body class change (e.g. Atlas Sidebar enabling clutter-free mode in the popout window).
+  document.body.classList.add('atlas-hide-window-controls');
+  window.dispatchEvent(new Event('resize'));
+  // Right edge 992 clears controls left 860 by 8px gap → 140px shift (moves both Back to Atlas and Cheat Sheet).
+  expect(frame.style.getPropertyValue(CONTROLS_SHIFT)).toBe('140px');
 });

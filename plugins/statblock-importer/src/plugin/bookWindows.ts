@@ -151,7 +151,7 @@ export class BookWindows implements BookWindowsLink, BookWindowHost {
     const take = this.parts.overlay.mountWindow(host, shape.handle, key);
     const root = createRoot(controls);
     const held = { subscribe: (listener: () => void) => (listeners.add(listener), () => { listeners.delete(listener); }), getSnapshot: shape.held };
-    root.render(React.createElement(PortalRoot, { host: controls, children: React.createElement(WindowButtons, { held, onBack: () => this.back(key) }) }));
+    root.render(React.createElement(PortalRoot, { host: controls, children: React.createElement(WindowButtons, { frame, held, onBack: () => this.back(key) }) }));
     host.focus({ preventScroll: true });
     this.shown.set(view, (end) => {
       shape.closing();

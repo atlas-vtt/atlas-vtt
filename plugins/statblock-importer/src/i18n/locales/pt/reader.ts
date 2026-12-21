@@ -10,7 +10,7 @@ export const reader = {
   'reader.show.name': '{book}, página {page}',
   'reader.show.failed': 'O Atlas não conseguiu mostrar isso aos jogadores.',
   'reader.show.takeBack': 'Recolher handout (H)',
-  'reader.tool.maps': 'Criar mapa',
+  'reader.tool.maps': 'Criador de mapas',
   'reader.map.name': '{book} — p. {page}',
   'reader.map.nameSpread': '{book} — p. {left}–{right}',
   'reader.map.nameLabel': 'Nome do mapa',

@@ -10,7 +10,7 @@ export const reader: Translation = {
   'reader.show.name': '{book}，第 {page} 页',
   'reader.show.failed': 'Atlas 无法向玩家展示此内容。',
   'reader.show.takeBack': '收回资料（H）',
-  'reader.tool.maps': '创建地图',
+  'reader.tool.maps': '制作地图',
   'reader.map.name': '{book} — 第 {page} 页',
   'reader.map.nameSpread': '{book} — 第 {left}–{right} 页',
   'reader.map.nameLabel': '地图名称',

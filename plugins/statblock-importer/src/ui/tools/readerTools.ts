@@ -35,8 +35,8 @@ export interface ReaderTool {
 export const READER_TOOLS: readonly ReaderTool[] = [
   { id: 'tokens', label: 'reader.tool.tokens', icon: CircleUser, place: 'pages', endPanel: true, extracting: false, untilDrafted: 'reader.tool.tokensUnread', needs: null },
   { id: 'statblocks', label: 'reader.tool.statblocks', icon: ScrollText, place: 'whole', endPanel: false, extracting: true, untilDrafted: null, needs: null },
-  { id: 'show', label: 'reader.tool.show', icon: Monitor, place: 'pages', endPanel: false, extracting: false, untilDrafted: null, needs: 'playerView' },
   { id: 'maps', label: 'reader.tool.maps', icon: MapIcon, place: 'pages', endPanel: false, extracting: false, untilDrafted: null, needs: 'libraryMaps' },
+  { id: 'show', label: 'reader.tool.show', icon: Monitor, place: 'pages', endPanel: false, extracting: false, untilDrafted: null, needs: 'playerView' },
 ];
 
 /**

@@ -51,9 +51,15 @@ export function useWindowControlsRoom(frame: RefObject<HTMLElement | null>, key:
     if (!element || !win) return undefined;
     const observer = 'ResizeObserver' in win ? new win.ResizeObserver(measure) : null;
     observer?.observe(element);
+    const controls = element.ownerDocument.querySelector(WINDOW_CONTROLS);
+    if (controls) observer?.observe(controls);
+    const body = element.ownerDocument.body;
+    const bodyWatch = body && 'MutationObserver' in win ? new win.MutationObserver(measure) : null;
+    bodyWatch?.observe(body, { attributes: true, attributeFilter: ['class'] });
     win.addEventListener('resize', measure);
     return () => {
       observer?.disconnect();
+      bodyWatch?.disconnect();
       win.removeEventListener('resize', measure);
     };
   }, [frame, measure]);

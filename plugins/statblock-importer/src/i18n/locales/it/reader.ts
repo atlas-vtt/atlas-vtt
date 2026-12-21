@@ -10,7 +10,7 @@ export const reader = {
   'reader.show.name': '{book}, pagina {page}',
   'reader.show.failed': 'Atlas non è riuscito a mostrarlo ai giocatori.',
   'reader.show.takeBack': 'Nascondi handout (H)',
-  'reader.tool.maps': 'Crea mappa',
+  'reader.tool.maps': 'Creatore di mappe',
   'reader.map.name': '{book} — p. {page}',
   'reader.map.nameSpread': '{book} — p. {left}–{right}',
   'reader.map.nameLabel': 'Nome della mappa',

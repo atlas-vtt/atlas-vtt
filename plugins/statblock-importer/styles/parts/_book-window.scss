@@ -26,8 +26,8 @@
     color: var(--text-normal);
 
     > .asi-panel__host {
-      // The room the one button takes at the top right, for the bar the page lays along its top.
-      --atlas-overlay-close-room: calc(#{$close-button-size} + #{$panel-inset});
+      // The room the one button takes at the top right, plus any frameless window controls pushing it left (`useWindowControlsRoom`).
+      --atlas-overlay-close-room: calc(#{$close-button-size} + #{$panel-inset} + var(--atlas-panel-controls-shift, 0px));
       position: relative;
       isolation: isolate;
       flex: 1 1 auto;
@@ -40,6 +40,7 @@
       position: absolute;
       top: $panel-inset;
       right: $panel-inset;
+      translate: calc(-1 * var(--atlas-panel-controls-shift, 0px)) 0;
       z-index: 3;
       display: flex;
       gap: $spacing-xs;

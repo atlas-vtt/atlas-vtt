@@ -11,7 +11,7 @@ export const reader = {
   'reader.show.name': '{book}, page {page}',
   'reader.show.failed': 'Atlas could not show this to the players.',
   'reader.show.takeBack': 'Dismiss handout (H)',
-  'reader.tool.maps': 'Create map',
+  'reader.tool.maps': 'Map creator',
   'reader.map.name': '{book} — p. {page}',
   'reader.map.nameSpread': '{book} — p. {left}–{right}',
   'reader.map.nameLabel': 'Map name',

@@ -34,9 +34,13 @@ describe('LabelTooltip in a popout document', () => {
           { value: portal },
           React.createElement(
             TooltipProvider,
-            { delayDuration: 0 },
-            React.createElement(LabelTooltip, { label: 'First action', children: React.createElement('button', { type: 'button' }, 'A') }),
-            React.createElement(LabelTooltip, { label: 'Second action', children: React.createElement('button', { type: 'button' }, 'B') }),
+            {
+              delayDuration: 0,
+              children: [
+                React.createElement(LabelTooltip, { key: 'a', label: 'First action', children: React.createElement('button', { type: 'button' }, 'A') }),
+                React.createElement(LabelTooltip, { key: 'b', label: 'Second action', children: React.createElement('button', { type: 'button' }, 'B') }),
+              ],
+            },
           ),
         ),
       );
