@@ -68,3 +68,35 @@ function usePaused(query: string): string {
   }, [query]);
   return query ? paused : '';
 }
+
+export type MarkSource = 'find' | 'side';
+
+export interface ActiveFindMark {
+  readonly mark: FindMark | null;
+  readonly setFindMark: (next: FindMark | null) => void;
+  readonly setSideMark: (next: FindMark | null) => void;
+  readonly clearSideStanding: () => void;
+}
+
+/**
+ * Coordinates the reader's active search mark across the top search bar (`'find'`) and the sidebar thumbnails search
+ * (`'side'`) so neither clears the other, while ensuring a timed click-lit mark survives compact sidebar dismissal.
+ */
+export function useActiveFindMark(): ActiveFindMark {
+  const [active, setActive] = useState<{ readonly source: MarkSource; readonly mark: FindMark } | null>(null);
+  const setFrom = useCallback((source: MarkSource, next: FindMark | null): void => {
+    setActive((prev) => (next !== null ? { source, mark: next } : prev?.source === source ? null : prev));
+  }, []);
+  const setFindMark = useCallback((next: FindMark | null): void => setFrom('find', next), [setFrom]);
+  const setSideMark = useCallback((next: FindMark | null): void => setFrom('side', next), [setFrom]);
+  const clearSideStanding = useCallback((): void => {
+    setActive((prev) => (prev?.source === 'side' && prev.mark.since === null ? null : prev));
+  }, []);
+  useEffect(() => {
+    if (!active || active.mark.since === null) return undefined;
+    const wait = Math.max(0, active.mark.since + FOUND_HOLD_MS + FOUND_FADE_MS - performance.now());
+    const timer = window.setTimeout(() => setActive((prev) => (prev === active ? null : prev)), wait);
+    return () => window.clearTimeout(timer);
+  }, [active]);
+  return { mark: active?.mark ?? null, setFindMark, setSideMark, clearSideStanding };
+}

@@ -7,7 +7,7 @@ import { pageHeightOf, pageRectOf, sameRect } from '../../read/readerGeometry';
 import type { StatblockName } from '../../read/bookSearch';
 import type { BookPlace } from '../../read/readerTypes';
 import type { PageViewAction } from './pageView';
-import type { FindMark } from './BookFind';
+import { useActiveFindMark } from './find/useFoundMarks';
 import { PagesProvider, usePages } from './PagesContext';
 import { PageNumbersProvider } from './PageNumbersContext';
 import { bookNumbers } from './bookNumbers';
@@ -103,7 +103,7 @@ export function ReaderView({ inbox, compact, floating, zen = false, statblocks, 
   const numbering = bookNumbers(job, pageCount);
   const numbers = useSyncExternalStore(numbering.subscribe, numbering.getSnapshot);
   const [focus, dispatchFocus] = useReducer(focusReducer, IDLE);
-  const [mark, setMark] = useState<FindMark | null>(null);
+  const { mark, setFindMark, setSideMark, clearSideStanding } = useActiveFindMark();
   const [side, setSideOpen] = useState(kept?.side ?? !compact);
   // Each side list's search, kept while the view lives: the side panel closing and opening again finds it as left.
   const [queries, setQueries] = useState<SideQueries>(NO_QUERIES);
@@ -262,14 +262,14 @@ export function ReaderView({ inbox, compact, floating, zen = false, statblocks, 
                   toolOn={toolOn}
                   side={side}
                   onSide={() => setSide(!side)}
-                  onMark={setMark}
+                  onMark={setFindMark}
                   onBookmarked={(page) => {
                     setNaming({ page, taken: () => setNaming(null) });
                     setSide(true);
                   }}
                 />
                 <div className="asi-reader__main">
-                  {side && <ReaderSide statblocks={statblocks ?? NO_NAMES} queries={queries} onQuery={onQuery} contentsView={contentsView} onContentsView={onContentsView} sideWidth={sideWidth} naming={naming} onGo={go} link={link} {...(compact && !zen && { onWent: closeSide })} />}
+                  {side && <ReaderSide statblocks={statblocks ?? NO_NAMES} queries={queries} onQuery={onQuery} contentsView={contentsView} onContentsView={onContentsView} sideWidth={sideWidth} naming={naming} onGo={go} onMark={setSideMark} onSideUnmount={clearSideStanding} link={link} {...(compact && !zen && { onWent: closeSide })} />}
                   {tool?.render(end)}
                   <div ref={spreadHost} className="asi-reader__spread">
                     <SpreadView roomKey={view && view.number > 1 ? `${roomKey}~${view.number}` : roomKey} crop={crop} tone={tone} renderPage={(slot) => <ReaderPage {...slot} />} />

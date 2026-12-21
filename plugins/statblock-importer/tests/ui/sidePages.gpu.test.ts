@@ -9,6 +9,7 @@ import type { WorkerRequest } from '../../src/worker/protocol';
 import type { Lane } from '../../src/worker/taskQueue';
 import { inPageWorkers } from '../support/inPageWorkers';
 import { openSearchBook, readySearchPdf, settle, unacted, type SearchPdf } from '../support/searchStage';
+import { WORDS } from '../support/searchBook';
 import type { ToolBook } from '../support/toolBook';
 
 /**
@@ -300,5 +301,32 @@ describe('the side panel\'s pages', () => {
     expect(visibleDrawn()).toBe(visibleCount());
     const scrollBackRenders = drawn.slice(drawnAfterDown).filter((d) => d.lane === 'preload' && d.scale < 1 && d.page < 3);
     expect(scrollBackRenders).toHaveLength(0);
+  }), 30_000);
+
+  it('highlights matching terms on thumbnails while searching and lights them on the reader page when clicked', () => unacted(async () => {
+    if (!short) throw new Error('no book');
+    book = await openSearchBook(short, { mode: 'floating', width: 1100, height: 700, theme: 'dark', page: 0 }, undefined, true);
+    const { host } = book;
+    await openPages(host);
+    const field = one(host, '.asi-reader-side__search-field');
+    await userEvent.click(field);
+    await userEvent.type(field, WORDS.title);
+    for (let tries = 0; tries < 60 && host.querySelectorAll('.asi-reader-side__thumb-marks .asi-reader-found').length === 0; tries++) await settle(50);
+    await settle(150);
+
+    // Only pages matching the searched term remain, and each drawn match carries highlight marks over the thumbnail.
+    const matched = thumbs(host);
+    expect(matched.length).toBeGreaterThanOrEqual(2);
+    expect(matched.length).toBeLessThan(10);
+    expect(host.querySelectorAll('.asi-reader-side__thumb-marks .asi-reader-found').length).toBeGreaterThanOrEqual(1);
+
+    // Clicking a matching thumbnail turns to that page and highlights the matched word on the reader page with the first hit set apart.
+    const target = matched[0]!;
+    const targetNumber = numberOf(target);
+    await userEvent.click(target);
+    for (let tries = 0; tries < 60 && host.querySelectorAll('.asi-reader-marks--found .asi-reader-found[data-current]').length === 0; tries++) await settle(50);
+    expect(one(host, '.asi-book-bar__where').textContent).toContain(targetNumber);
+    expect(host.querySelectorAll('.asi-reader-marks--found .asi-reader-found').length).toBeGreaterThanOrEqual(1);
+    expect(host.querySelectorAll('.asi-reader-marks--found .asi-reader-found[data-current]').length).toBeGreaterThanOrEqual(1);
   }), 30_000);
 });

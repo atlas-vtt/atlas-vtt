@@ -1,16 +1,22 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useStore } from 'zustand';
+import type { Rect } from '../../geometry/rect';
 import { t } from '../../i18n';
 import type { StatblockName } from '../../read/bookSearch';
 import { cropVisible, isCropActive, type CropInsets } from '../../read/pageCrop';
+import { shapesOf } from '../../read/pageHighlightShapes';
 import type { PageTone } from '../../read/readerTypes';
+import { MIN_SEARCH_CHARS, parseSearchQuery } from '../../read/searchQuery';
 import { matchThumbPages } from '../../read/thumbSearch';
 import type { BitmapCache } from '../../worker/bitmapCache';
 import { BitmapCanvas } from '../common/BitmapCanvas';
 import { observeScrollerRect, type ScrollerRect } from '../common/observeScrollerRect';
 import { Skeleton } from '../kit/Skeleton';
 import { useBookSession, usePageCount } from '../panel/PanelContext';
+import type { FindMark } from './BookFind';
+import { useFoundMarks } from './find/useFoundMarks';
+import { MarkLayer, MarkShapes } from './MarkShapes';
 import { MatchedText } from './MatchedText';
 import { thumbCache, thumbHeight, thumbScale } from './pageThumbs';
 import { usePageNumbers } from './PageNumbersContext';
@@ -38,6 +44,7 @@ interface ThumbRowProps {
   readonly page: number;
   readonly label: string;
   readonly words: readonly string[];
+  readonly rects?: readonly Rect[];
   /** The page is in view in the reader: alone, or either page of its spread. */
   readonly current: boolean;
   readonly cache: BitmapCache | null;
@@ -57,13 +64,14 @@ function croppedCanvas(crop: CropInsets): React.CSSProperties | undefined {
   return { width: `${100 / visible.width}%`, height: `${100 / visible.height}%`, left: `${(-crop.left / visible.width) * 100}%`, top: `${(-crop.top / visible.height) * 100}%` };
 }
 
-const ThumbRow = React.memo(function ThumbRow({ page, label, words, current, cache, scheduler, scale, tone, crop, top, height, onGo }: ThumbRowProps): React.JSX.Element {
+const ThumbRow = React.memo(function ThumbRow({ page, label, words, rects, current, cache, scheduler, scale, tone, crop, top, height, onGo }: ThumbRowProps): React.JSX.Element {
   const job = useBookSession();
   const bitmap = useThumbnail(cache, page, scale, { scheduler, top, height, document: job.document });
   const size = useMemo(() => job.document.pageSize(page), [job.document, page]);
   // Only art boxes the reader found already: asking the worker for every thumbnail's would come before the pages' renders.
   const artRects = tone === 'dark' ? cachedPageArtRects(job.document, page) : undefined;
   const placed = useMemo(() => croppedCanvas(crop), [crop]);
+  const shapes = useMemo(() => (rects && rects.length > 0 ? shapesOf(rects) : null), [rects]);
   return (
     <li className="asi-reader-side__thumb-item" data-page={page} style={{ transform: `translateY(${top}px)`, height }}>
       <button
@@ -74,10 +82,15 @@ const ThumbRow = React.memo(function ThumbRow({ page, label, words, current, cac
         data-match={words.length > 0 ? '' : undefined}
         onClick={() => onGo(page)}
       >
-        <span className="asi-reader-side__thumb-page" data-drawn={bitmap ? '' : undefined}>
+        <span className="asi-reader-side__thumb-page" data-drawn={bitmap ? '' : undefined} data-tone={tone}>
           {bitmap ? (
             <span className="asi-reader-side__thumb-canvas" style={placed}>
               <BitmapCanvas bitmap={bitmap} tone={tone} pageSize={size} {...(artRects && { artRects })} />
+              {shapes && (
+                <MarkLayer page={size} className="asi-reader-side__thumb-marks">
+                  <MarkShapes shapes={shapes} className="asi-reader-found" />
+                </MarkLayer>
+              )}
             </span>
           ) : <Skeleton className="asi-reader-side__thumb-skeleton" live />}
           <span className="asi-reader-side__thumb-number" aria-hidden="true"><MatchedText text={label} words={words} /></span>
@@ -93,12 +106,18 @@ const ThumbRow = React.memo(function ThumbRow({ page, label, words, current, cac
  * beside them are mounted, and only those are drawn, small and after the pages' own renders. The pages in view are
  * marked and brought into view as the pages turn; a search (`query`/`words`) filters to pages matching by number or text.
  */
-export const SidePages = React.memo(function SidePages({ query, words, scroller, go }: { query: string; words: readonly string[]; scroller: RefObject<HTMLDivElement | null>; go: (place: PagePlace) => void }): React.JSX.Element {
+export const SidePages = React.memo(function SidePages({ query, words, scroller, go, onMark, onUnmount }: { query: string; words: readonly string[]; scroller: RefObject<HTMLDivElement | null>; go: (place: PagePlace) => void; onMark?: (mark: FindMark | null) => void; onUnmount?: () => void }): React.JSX.Element {
   const job = useBookSession();
   const numbers = usePageNumbers();
   const pageCount = usePageCount();
   const { viewer } = usePages();
   const search = useBookSearch(query, NO_STATBLOCKS);
+  const textSearched = parseSearchQuery(query).charCount >= MIN_SEARCH_CHARS;
+  const found = useFoundMarks(onMark, { query: textSearched ? query : '', alike: search.alike, alikeOf: search.query });
+  const { light, clear } = found;
+  const unmountRef = useRef(onUnmount);
+  unmountRef.current = onUnmount;
+  useEffect(() => () => unmountRef.current?.(), []);
   const tone = useStore(job.reader.store, (record) => record.tone ?? 'paper');
   const crop = useBookCrop(job);
   // Drawn again, from a cache of its own, once the PDF's layers change what a page shows.
@@ -118,7 +137,7 @@ export const SidePages = React.memo(function SidePages({ query, words, scroller,
   }), []);
   const width = Math.max(1, listWidth - 2 * PLATE_INSET);
   const labels = useMemo(() => Array.from({ length: pageCount }, (_, page) => numbers.label(page)), [pageCount, numbers]);
-  const { pages, places } = useMemo(
+  const { pages, matches } = useMemo(
     () => matchThumbPages(labels, words, query, { page: search.page, contents: search.contents, headings: search.headings, textPages: search.textPages }),
     [labels, words, query, search.page, search.contents, search.headings, search.textPages],
   );
@@ -126,12 +145,14 @@ export const SidePages = React.memo(function SidePages({ query, words, scroller,
   const shown = shownPages(viewer, pageCount);
   const pagesKey = shown.join(',');
   const currentRow = useMemo(() => pages.findIndex((page) => pagesKey.split(',').includes(String(page))), [pages, pagesKey]);
-  const placesRef = useRef(places);
-  placesRef.current = places;
+  const pickState = useRef({ matches, query, textSearched, alike: search.alike });
+  pickState.current = { matches, query, textSearched, alike: search.alike };
   const onGo = useCallback((page: number): void => {
-    const place = placesRef.current.get(page);
-    go(place ? { page: place.page, top: place.top } : { page, top: null });
-  }, [go]);
+    const current = pickState.current;
+    const match = current.matches.get(page);
+    go(match ? { page: match.place.page, top: match.place.top } : { page, top: null });
+    if (current.textSearched) light(current.query, match?.markHit ?? null, current.alike);
+  }, [go, light]);
   // The list's scroller is its parent's, so the virtualizer takes it up a commit late and scrolls it to this offset
   // then: the list opens on the pages in view, or a search's top. `useCurrentInView` follows them from there; a stand of
   // its own at the opening as well came before the virtualizer's, which then scrolled the list a second time.
@@ -153,13 +174,15 @@ export const SidePages = React.memo(function SidePages({ query, words, scroller,
   });
   // Synchronously re-measure virtual rows before paint so widening/narrowing the sidebar never overlaps thumbnails.
   useLayoutEffect(() => rows.measure(), [rows, heights]);
-  // What a search finds is read from its top; the list opens where `opening` puts it.
+  // What a search finds is read from its top; the list opens where `opening` puts it. Editing the query clears any
+  // timed mark from an earlier pick so the new query lights live on the reader pages again.
   const searched = useRef(query);
   useEffect(() => {
-    if (searched.current === query || !scroller.current) return;
+    if (searched.current === query) return;
     searched.current = query;
-    scroller.current.scrollTop = 0;
-  }, [scroller, query]);
+    clear();
+    if (scroller.current) scroller.current.scrollTop = 0;
+  }, [scroller, query, clear]);
   useCurrentInView(scroller, rows, currentRow >= 0 ? String(pages[currentRow]) : null, pagesKey, true);
   const virtualItems = rows.getVirtualItems();
   const schedulerState = useRef({ pages, width, density, crop, document: job.document, mountedRange: null as { readonly min: number; readonly max: number } | null });
@@ -214,12 +237,14 @@ export const SidePages = React.memo(function SidePages({ query, words, scroller,
       {virtualItems.map((row) => {
         const page = pages[row.index];
         if (page === undefined) return null;
+        const rects = matches.get(page)?.rects;
         return (
           <ThumbRow
             key={row.key}
             page={page}
             label={labels[page] ?? String(page + 1)}
             words={words}
+            {...(rects && rects.length > 0 && { rects })}
             current={shown.includes(page)}
             cache={cache}
             scheduler={scheduler}

@@ -7,6 +7,7 @@ import { SegmentedControl } from '../common/primitives';
 import { BookmarkList, type NamingBookmark } from './BookmarkButtons';
 import { ContentsFilter } from './ContentsFilter';
 import { useBookSession, usePanel } from '../panel/PanelContext';
+import type { FindMark } from './BookFind';
 import type { PagePlace } from './ReaderContext';
 import { SideContents } from './SideContents';
 import { SideHighlights } from './SideHighlights';
@@ -35,6 +36,8 @@ interface ReaderSideProps {
   readonly onContentsView: (view: ContentsView) => void;
   readonly sideWidth: SideWidthControl;
   readonly onGo: (place: PagePlace) => void;
+  readonly onMark?: (mark: FindMark | null) => void;
+  readonly onSideUnmount?: () => void;
   readonly link: (subpath: string, page: number) => string | null;
   readonly onWent?: () => void;
   readonly naming?: NamingBookmark | null;
@@ -45,7 +48,7 @@ interface ReaderSideProps {
  * bookmarks and highlights, each with its own search kept while the view lives. `onWent` follows a pick that turned
  * the pages; `naming` shows the bookmarks with one's name to be typed.
  */
-export const ReaderSide = React.memo(function ReaderSide({ statblocks, queries, onQuery, contentsView, onContentsView, sideWidth, onGo, link, onWent, naming = null }: ReaderSideProps): React.JSX.Element {
+export const ReaderSide = React.memo(function ReaderSide({ statblocks, queries, onQuery, contentsView, onContentsView, sideWidth, onGo, onMark, onSideUnmount, link, onWent, naming = null }: ReaderSideProps): React.JSX.Element {
   const job = useBookSession();
   const { kept } = usePanel();
   const scroller = useRef<HTMLDivElement>(null);
@@ -107,7 +110,7 @@ export const ReaderSide = React.memo(function ReaderSide({ statblocks, queries, 
           field.current?.focus();
         }}
       >
-        {list === 'contents' && view.kind === 'pages' && <SidePages query={query} words={words} scroller={scroller} go={go} />}
+        {list === 'contents' && view.kind === 'pages' && <SidePages query={query} words={words} scroller={scroller} go={go} {...(onMark && { onMark })} {...(onSideUnmount && { onUnmount: onSideUnmount })} />}
         {list === 'contents' && view.kind !== 'pages' && <SideContents key={view.kind === 'index' ? `index-${view.at}` : view.kind} scope={view.kind === 'index' ? `index-${view.at}/` : ''} entries={contents} words={words} scroller={scroller} go={go} />}
         {list === 'bookmarks' && <BookmarkList statblocks={statblocks} className="asi-reader-side__marks" naming={naming} words={words} {...(onWent && { onGo: onWent })} />}
         {list === 'highlights' && <SideHighlights words={words} go={go} link={link} />}

@@ -60,6 +60,22 @@ $thumb-number-ink: #fff;
       }
     }
 
+    .asi-reader-side__thumb-marks {
+      mix-blend-mode: multiply;
+
+      .asi-reader-found {
+        fill: rgb(255 184 0 / 0.72);
+      }
+    }
+
+    .asi-reader-side__thumb-page[data-tone='dark'] .asi-reader-side__thumb-marks {
+      mix-blend-mode: screen;
+
+      .asi-reader-found {
+        fill: rgb(255 196 46 / 0.55);
+      }
+    }
+
     .asi-reader-side__thumb-skeleton {
       position: absolute;
       inset: 0;
