@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.1
+
+- Renamed the plugin display name to **Atlas VTT: Books** (plugin ID remains `atlas-books`).
+- **Map creator** now shows a live preview of the selected or stitched map with **Rotate left 90°** and **Rotate right 90°** buttons so sideways-printed maps can be turned upright before saving.
+- Made the active page highlight in the **Thumbnails** sidebar view much easier to spot, with an accent border and accent page-number badge.
+- Updated the repository README with feature screenshots and demo animations.
+
 ## 0.1.0
 
 - Your PDF books are on Atlas's Books tab, each in a collection, and open in a panel over the map or in a pop-out window. Drop a PDF onto the tab, open one from the file explorer or the command palette, or watch vault folders to add PDFs automatically.
