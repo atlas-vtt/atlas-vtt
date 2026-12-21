@@ -23,6 +23,7 @@ function makeElement(doc: Document, tag: string, options: ElementOptions = {}): 
 
 if (typeof HTMLElement !== 'undefined' && !('createDiv' in HTMLElement.prototype)) {
   Object.defineProperty(HTMLElement.prototype, 'createDiv', {
+    configurable: true,
     value(this: HTMLElement, options: ElementOptions = {}): HTMLDivElement {
       const div = makeElement(this.ownerDocument, 'div', options) as HTMLDivElement;
       this.appendChild(div);
@@ -33,6 +34,7 @@ if (typeof HTMLElement !== 'undefined' && !('createDiv' in HTMLElement.prototype
 
 if (typeof HTMLElement !== 'undefined' && !('createEl' in HTMLElement.prototype)) {
   Object.defineProperty(HTMLElement.prototype, 'createEl', {
+    configurable: true,
     value(this: HTMLElement, tag: string, options: ElementOptions = {}): HTMLElement {
       const element = makeElement(this.ownerDocument, tag, options);
       this.appendChild(element);
@@ -43,6 +45,7 @@ if (typeof HTMLElement !== 'undefined' && !('createEl' in HTMLElement.prototype)
 
 if (typeof HTMLElement !== 'undefined' && !('empty' in HTMLElement.prototype)) {
   Object.defineProperty(HTMLElement.prototype, 'empty', {
+    configurable: true,
     value(this: HTMLElement): void {
       this.replaceChildren();
     },
@@ -51,6 +54,7 @@ if (typeof HTMLElement !== 'undefined' && !('empty' in HTMLElement.prototype)) {
 
 if (typeof HTMLElement !== 'undefined' && !('addClass' in HTMLElement.prototype)) {
   Object.defineProperty(HTMLElement.prototype, 'addClass', {
+    configurable: true,
     value(this: HTMLElement, ...classes: string[]): void {
       this.classList.add(...classes);
     },
@@ -59,6 +63,7 @@ if (typeof HTMLElement !== 'undefined' && !('addClass' in HTMLElement.prototype)
 
 if (typeof DocumentFragment !== 'undefined' && !('createEl' in DocumentFragment.prototype)) {
   Object.defineProperty(DocumentFragment.prototype, 'createEl', {
+    configurable: true,
     value(this: DocumentFragment, tag: string, options: ElementOptions = {}): HTMLElement {
       const element = makeElement(this.ownerDocument ?? document, tag, options);
       this.appendChild(element);
@@ -69,6 +74,7 @@ if (typeof DocumentFragment !== 'undefined' && !('createEl' in DocumentFragment.
 
 if (typeof Node !== 'undefined' && !('instanceOf' in Node.prototype)) {
   Object.defineProperty(Node.prototype, 'instanceOf', {
+    configurable: true,
     value(this: Node, type: new () => unknown): boolean {
       return this instanceof type;
     },

@@ -130,6 +130,11 @@ describe('page turn and reader performance invariants', () => {
       if (tag.toLowerCase() === 'canvas') canvasesCreated++;
       return origCreate(tag, options);
     }) as typeof document.createElement);
+    const origCreateNS = document.createElementNS.bind(document);
+    vi.spyOn(document, 'createElementNS').mockImplementation(((ns: string | null, tag: string, options?: ElementCreationOptions) => {
+      if (tag.toLowerCase() === 'canvas') canvasesCreated++;
+      return origCreateNS(ns, tag, options);
+    }) as typeof document.createElementNS);
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
       drawImage,
       save: () => undefined,
