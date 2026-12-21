@@ -120,13 +120,13 @@ describe('the search of each side list', () => {
     expect([found, rows(host)]).toEqual([['The wight wakes at dusk'], [t('reader.side.search.none')]]);
   });
 
-  it('finds a highlight by its note, which its row marks with a quiet sign', () => {
+  it('finds a highlight by its note, which shows under its row', () => {
     const { host, job } = mounted();
     tab(host, t('reader.side.highlights'));
-    const signs = host.querySelectorAll(`[aria-label="${t('reader.note.has')}"]`).length;
+    const notes = host.querySelectorAll('.asi-reader-side__note').length;
     act(() => job.reader.edit({ type: 'noteHighlight', id: 'h1', note: '## Barrow\n- the **ferryman** lies' }));
     type(host, 'ferryman');
-    expect([signs, rows(host), host.querySelectorAll(`.asi-reader-side__highlight [aria-label="${t('reader.note.has')}"]`).length]).toEqual([0, ['The wight wakes at dusk'], 1]);
+    expect([notes, rows(host), host.querySelector('.asi-reader-side__highlight .asi-reader-side__note-text')?.textContent]).toEqual([0, ['The wight wakes at dusk'], 'Barrow\n• the ferryman lies']);
   });
 
   it('goes to the first result on Enter and keeps the text', () => {

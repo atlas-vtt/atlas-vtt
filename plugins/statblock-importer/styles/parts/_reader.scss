@@ -8,6 +8,8 @@
 $side-width: 264px;
 /// A colour dot in a popover.
 $dot: 20px;
+/// A highlight's colour in the side panel's list.
+$swatch: 10px;
 
 /// Highlight colours as they lie on a printed page, the same in every theme: the page stays paper.
 $highlights: (
@@ -228,8 +230,8 @@ $side-row-gap: $spacing-xs;
 
     .asi-reader-side__swatch {
       flex: none;
-      width: 10px;
-      height: 10px;
+      width: $swatch;
+      height: $swatch;
       border-radius: $radius-full;
       box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.48);
     }

@@ -1,4 +1,4 @@
-// A highlight's note in its popover, and the signs that a highlight carries one.
+// A highlight's note in its popover and under its row in the side panel, and the sign on the page that it carries one.
 @use '../kit/tokens' as *;
 @use '../kit/mixins' as *;
 @use 'reader' as reader;
@@ -89,15 +89,91 @@ $note-height: 260px;
       }
     }
 
-    // In the side panel's list, after a noted highlight's text.
-    .asi-reader-side__noted {
-      display: inline-flex;
-      flex: none;
-      color: var(--text-muted);
+    // In the side panel's list, a highlight's row holds its note under its name, on the same ground: the note takes a
+    // line of its own, and a press on it tints the whole row as one on the name does.
+    .asi-reader-side__highlight {
+      flex-wrap: wrap;
+      @include atlas-row-pressed-by('.asi-reader-side__note > .asi-reader-side__note-go');
 
-      svg {
-        width: $icon-xs;
-        height: $icon-xs;
+      // However long the name, the rename button stays beside it rather than wrapping under it.
+      > .asi-reader-side__row {
+        flex-basis: 0;
+      }
+    }
+
+    // Where the highlight's text begins, past its swatch.
+    .asi-reader-side__note {
+      display: flex;
+      flex: 0 0 100%;
+      flex-direction: column;
+      align-items: flex-start;
+      box-sizing: border-box;
+      min-width: 0;
+      padding: 0 $spacing-s $spacing-xs calc(#{$spacing-s * 2} + #{reader.$swatch});
+    }
+
+    .asi-reader-side__note-go {
+      &,
+      &:hover,
+      &:focus,
+      &:focus-visible,
+      &:active {
+        display: block;
+        width: 100%;
+        height: auto;
+        padding: 0;
+        border: none;
+        background: transparent;
+        @include atlas-row-body;
+        box-shadow: none;
+        outline: none;
+        color: var(--text-muted);
+        font-size: $font-ui-smaller;
+        line-height: 1.4;
+        text-align: start;
+        white-space: normal;
+      }
+    }
+
+    .asi-reader-side__note-text {
+      display: -webkit-box;
+      overflow: hidden;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 3;
+      white-space: pre-line;
+      overflow-wrap: anywhere;
+
+      &[data-open] {
+        display: block;
+      }
+
+      .asi-side-match {
+        color: var(--text-normal);
+      }
+    }
+
+    .asi-reader-side__note-more {
+      &,
+      &:hover,
+      &:focus,
+      &:focus-visible,
+      &:active {
+        height: auto;
+        margin-top: $spacing-xs * 0.5;
+        padding: 0;
+        border: none;
+        background: none;
+        box-shadow: none;
+        outline: none;
+        color: var(--text-faint);
+        font-size: $font-ui-smaller;
+        font-weight: $font-weight-medium;
+      }
+
+      @media (hover: hover) {
+        &:hover {
+          color: var(--text-normal);
+        }
       }
     }
 
