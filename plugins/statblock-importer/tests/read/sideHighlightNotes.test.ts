@@ -76,6 +76,8 @@ const listed = (host: HTMLElement): (readonly [string, string | null])[] => [...
 ]);
 const marked = (host: HTMLElement): string[] => [...host.querySelectorAll('.asi-reader-side__note .asi-side-match')].map((each) => each.textContent ?? '');
 const toggle = (host: HTMLElement): HTMLElement | null => host.querySelector('.asi-reader-side__note-more');
+/** Whether the note shows all its lines, unclamped. */
+const opened = (host: HTMLElement): boolean => host.querySelector('.asi-reader-side__note-text')?.hasAttribute('data-open') ?? false;
 
 describe('a highlight\'s note in the side list', () => {
   it('shows under its highlight alone, as words without the marks of its Markdown, and no sign beside the name', () => {
@@ -88,22 +90,52 @@ describe('a highlight\'s note in the side list', () => {
   it('finds a highlight by a word only its note holds, and sets that word apart in the note', () => {
     const { host } = mounted('## Barrow\n- the **ferryman** lies');
     type(host, 'FERRYMAN');
-    expect([listed(host), marked(host)]).toEqual([[['The wight wakes at dusk', 'Barrow\n• the ferryman lies']], ['ferryman']]);
+    expect([listed(host), marked(host), toggle(host)]).toEqual([[['The wight wakes at dusk', 'Barrow\n• the ferryman lies']], ['ferryman'], null]);
   });
 
-  it('shows a match past its first lines from a few words before it, and all of it on More until Less', () => {
+  it('shows a match past its first lines without a press, all of it with Less, then from a few words before it until More', () => {
     const { host } = mounted(FAR);
     type(host, 'ferryman');
+    const found = [listed(host)[0]?.[1], marked(host), opened(host), toggle(host)?.textContent, toggle(host)?.getAttribute('aria-expanded')];
+    act(() => toggle(host)?.click());
     const cut = listed(host)[0]?.[1] ?? '';
-    const before = [cut.startsWith('…'), cut.endsWith('Only the ferryman knows the way across.'), cut.length < FAR.length, toggle(host)?.textContent, toggle(host)?.getAttribute('aria-expanded')];
+    const closed = [cut.startsWith('…'), cut.endsWith('Only the ferryman knows the way across.'), opened(host), toggle(host)?.textContent];
     act(() => toggle(host)?.click());
-    const opened = [listed(host)[0]?.[1], marked(host), toggle(host)?.textContent, toggle(host)?.getAttribute('aria-expanded')];
-    act(() => toggle(host)?.click());
-    expect([before, opened, listed(host)[0]?.[1]?.startsWith('…')]).toEqual([
-      [true, true, true, t('reader.note.more'), 'false'],
-      [FAR, ['ferryman'], t('reader.note.less'), 'true'],
-      true,
+    expect([found, closed, [listed(host)[0]?.[1], opened(host)]]).toEqual([
+      [FAR, ['ferryman'], true, t('reader.note.less'), 'true'],
+      [true, true, false, t('reader.note.more')],
+      [FAR, true],
     ]);
+  });
+
+  it('shows the sentence a search found on the note\'s fifth line, set apart as one, without marking letters inside words', () => {
+    const note = 'I write this down.\nIt is a pain.\nThe barrow is cold.\nThe wind howls.\nI really like this note taking, it keeps the book close.';
+    const { host } = mounted(note);
+    type(host, 'i really like this note taking');
+    expect([listed(host), marked(host), opened(host), toggle(host)?.textContent]).toEqual([
+      [['The wight wakes at dusk', note]], ['I really like this note taking'], true, t('reader.note.less'),
+    ]);
+  });
+
+  it('gives back the user\'s own More or Less as the search clears', () => {
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('asi-reader-side__note-text') ? 90 : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('asi-reader-side__note-text') ? 50 : 0;
+    });
+    const { host } = mounted(FAR);
+    const before = opened(host);
+    type(host, 'ferryman');
+    const searching = opened(host);
+    type(host, '');
+    const cleared = opened(host);
+    act(() => toggle(host)?.click());
+    type(host, 'ferryman');
+    act(() => toggle(host)?.click());
+    const closedInSearch = opened(host);
+    type(host, '');
+    expect([before, searching, cleared, closedInSearch, opened(host)]).toEqual([false, true, false, false, true]);
   });
 
   it('offers More where its lines run past the few it shows, and nothing where they fit', () => {

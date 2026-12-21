@@ -1,45 +1,101 @@
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../../i18n';
-import { notePlain, noteStart } from '../../read/notePreview';
+import { charsPerLine, notePlain, noteStart, noteWindow } from '../../read/notePreview';
+import { bestMatch } from '../../read/sideSearch';
 import { MatchedText } from './MatchedText';
 
-/** Whether `element`'s text runs past the lines it is clamped to, kept as true as its width changes. */
-function useClipped(element: React.RefObject<HTMLElement | null>, watching: boolean, text: string): boolean {
+/** What the browser showed of a note's full text at one width: its visual line count and characters per line (`Infinity` where none wrapped). */
+interface MeasuredNote {
+  readonly width: number;
+  readonly text: string;
+  readonly lines: number;
+  readonly chars: number;
+}
+
+/** Measures `shown` holding the full `text`; `null` where layout has no height (e.g. jsdom). */
+function measureNote(shown: HTMLElement, text: string): MeasuredNote | null {
+  const lineHeight = parseFloat(getComputedStyle(shown).lineHeight);
+  if (!(lineHeight > 0) || shown.scrollHeight === 0) return null;
+  const lines = Math.round(shown.scrollHeight / lineHeight);
+  const chars = lines > text.split('\n').length ? charsPerLine(text, lines) : Infinity;
+  return { width: shown.clientWidth, text, lines, chars };
+}
+
+/**
+ * Whether `element`'s text runs past the lines it is clamped to, kept as true as its width changes; and what the note's
+ * full text measures at that width, updated whenever the full text is shown or the width changes.
+ */
+function useNoteLines(
+  element: React.RefObject<HTMLElement | null>,
+  clamped: boolean,
+  full: boolean,
+  text: string,
+  shownText: string,
+  setMeasured: React.Dispatch<React.SetStateAction<MeasuredNote | null>>,
+): boolean {
   const [clipped, setClipped] = useState(false);
   useLayoutEffect(() => {
     const shown = element.current;
-    if (!shown || !watching) return undefined;
-    const look = (): void => setClipped(shown.scrollHeight > shown.clientHeight + 1);
+    if (!shown) return undefined;
+    const look = (): void => {
+      setClipped(clamped && shown.scrollHeight > shown.clientHeight + 1);
+      // Measured only on the full text: a window cut to the measure would otherwise measure itself again.
+      setMeasured((current) => {
+        if (full) return current && current.width === shown.clientWidth && current.text === text ? current : measureNote(shown, text);
+        return current && current.width !== shown.clientWidth ? null : current;
+      });
+    };
     look();
     const sizes = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(look);
     sizes?.observe(shown);
     return () => sizes?.disconnect();
-  }, [element, watching, text]);
+  }, [element, clamped, full, text, shownText, setMeasured]);
   return clipped;
 }
 
 /**
- * A highlight's note under its row in the side list: its words in a few lines, those a search's `words` find set apart
- * and in view, and a way to read all of it. A press on it goes to the highlight with its note open.
+ * A highlight's note under its row in the side list: its words in a few lines, and a way to read all of it. Where a
+ * search's `words` find something in it, it opens by itself with that set apart, a long note only around it, until
+ * the user closes it; as the search clears, it is again as the user left it. A press on it goes to the highlight with its note open.
  */
 export function SideNote({ note, words, onGo }: { note: string; words: readonly string[]; onGo: () => void }): React.JSX.Element {
   const text = useMemo(() => notePlain(note), [note]);
-  const start = useMemo(() => noteStart(text, words), [text, words]);
+  const found = useMemo(() => bestMatch(text, words) !== null, [text, words]);
   const [open, setOpen] = useState(false);
+  // What the user chose during the search for these words; each word typed opens the note again.
+  const [chosen, setChosen] = useState<{ readonly words: readonly string[]; readonly open: boolean } | null>(null);
+  const byItself = found && chosen?.words !== words;
+  const expanded = found ? byItself || (chosen?.open ?? false) : open;
   const shown = useRef<HTMLSpanElement>(null);
-  const shownText = open ? text : text.slice(start);
-  const clipped = useClipped(shown, !open, shownText);
+  const [measured, setMeasured] = useState<MeasuredNote | null>(null);
+  const active = measured?.text === text ? measured : null;
+  const cut = useMemo(() => (byItself ? noteWindow(text, words, active?.chars ?? null) : null), [byItself, text, words, active]);
+  const collapsedStart = useMemo(() => noteStart(text, words), [text, words]);
+  const start = expanded ? (cut?.start ?? 0) : collapsedStart;
+  const end = cut?.end ?? text.length;
+  const before = start > 0 ? '…' : '';
+  const after = end < text.length ? '…' : '';
+  const full = start === 0 && end === text.length;
+  const shownText = `${before}${text.slice(start, end)}${after}`;
+  const clipped = useNoteLines(shown, !expanded, full, text, shownText, setMeasured);
+  const overflows = active ? active.lines > 3 : text.split('\n').length > 3;
+  const canToggle = open || (found && chosen?.open === true) || clipped || collapsedStart > 0 || (expanded && (cut !== null || overflows));
+  const toggle = (): void => {
+    if (found) setChosen({ words, open: !expanded });
+    else setOpen(!open);
+  };
   return (
     <div className="asi-reader-side__note">
       <button type="button" className="asi-reader-side__note-go" onClick={onGo}>
-        <span ref={shown} className="asi-reader-side__note-text" data-open={open || undefined}>
-          {!open && start > 0 && '…'}
-          <MatchedText text={shownText} words={words} />
+        <span ref={shown} className="asi-reader-side__note-text" data-open={expanded || undefined}>
+          {before}
+          <MatchedText text={text.slice(start, end)} words={words} />
+          {after}
         </span>
       </button>
-      {(open || clipped || start > 0) && (
-        <button type="button" className="asi-reader-side__note-more" aria-expanded={open} onClick={() => setOpen(!open)}>
-          {t(open ? 'reader.note.less' : 'reader.note.more')}
+      {canToggle && (
+        <button type="button" className="asi-reader-side__note-more" aria-expanded={expanded} onClick={toggle}>
+          {t(expanded ? 'reader.note.less' : 'reader.note.more')}
         </button>
       )}
     </div>
