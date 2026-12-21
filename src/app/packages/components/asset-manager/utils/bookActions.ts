@@ -3,9 +3,9 @@ import type { App } from 'obsidian';
 import type { BookRect } from '../../../../api/apiTypes';
 import { bookProvider } from '../../../../books/bookProvider';
 import { getDomHost } from '../../../../host/dom';
-import { forgetBooks, moveBooksTo } from '../../../../books/libraryBooks';
+import { deleteBooks, moveBooksTo, vaultPdfsOf, type BookPdf } from '../../../../books/libraryBooks';
 import { showAtlasToast } from '../../../../react/components/AtlasToast';
-import { confirmAction, type ConfirmDialogOptions } from '../../../../ui/confirmDialog';
+import { confirmWithOption, type ConfirmDialogOptions, type DialogOption } from '../../../../ui/confirmDialog';
 import { t } from '../../../../i18n';
 import type { AnyAsset, CollectionOption } from '../types';
 import { cardIn } from './cardFocus';
@@ -36,27 +36,45 @@ export function openBook(onClose: () => void, bookId: string): void {
   provider.open(bookId, from);
 }
 
-/** The confirmation of forgetting books: their notes and tokens stay, and nothing goes to the trash. */
-export function forgetConfirmation(books: readonly AnyAsset[]): ConfirmDialogOptions {
+/**
+ * The option to trash the books' PDFs in the vault with them: ticked where each lies in its collection's folder, where
+ * the provider copied it, and unticked where one is the user's own file elsewhere, which its label then counts.
+ */
+function trashOption(books: readonly AnyAsset[], pdfs: readonly BookPdf[]): DialogOption | undefined {
+  if (pdfs.length === 0) return undefined;
+  const elsewhere = pdfs.filter((pdf) => !pdf.inCollection).length;
+  const label = books.length > 1 && elsewhere > 0 && elsewhere < pdfs.length
+    ? t('am.book.trashPdfsWithOwn', { count: elsewhere })
+    : t('am.book.trashPdfs', { count: books.length });
+  return { label, checked: elsewhere === 0 };
+}
+
+/** The confirmation of deleting books: what goes with them, what stays, and whether their PDFs go to the trash too. */
+export function bookDeleteConfirmation(books: readonly AnyAsset[], pdfs: readonly BookPdf[]): ConfirmDialogOptions {
+  const [first] = books;
+  const single = books.length === 1 && first !== undefined;
   return {
-    title: books.length === 1 ? t('am.book.forgetTitleOne') : t('am.book.forgetTitleMany', { count: books.length }),
-    message: [t('am.book.forgetKeeps', { count: books.length })],
-    list: books.length === 1 ? undefined : books.map((book) => book.name),
+    title: single ? t('am.delete.titleOne', { name: first.name }) : t('am.book.deleteTitleMany', { count: books.length }),
+    message: [t('am.book.deleteKeeps', { count: books.length })],
+    list: single ? undefined : books.map((book) => book.name),
     icon: 'book-x',
-    confirmLabel: t('am.book.forget', { count: books.length }),
+    option: trashOption(books, pdfs),
+    confirmLabel: t('common.delete'),
     destructive: true,
   };
 }
 
-/** Forgets books once the GM confirmed it: they leave the library, and their provider forgets them. */
-export async function forgetBookCards(app: App, books: readonly AnyAsset[], setSelectedAssetIds: React.Dispatch<React.SetStateAction<string[]>>): Promise<void> {
+/** Deletes books once the GM confirmed it: they leave the library, their provider deletes what it kept, and their PDFs go where asked. */
+export async function deleteBookCards(app: App, books: readonly AnyAsset[], setSelectedAssetIds: React.Dispatch<React.SetStateAction<string[]>>): Promise<void> {
   const focus = planLeavingFocus(books.map((book) => book.id));
-  if (!(await confirmAction(forgetConfirmation(books)))) {
+  const ids = books.map((book) => book.id);
+  const trashPdfs = await confirmWithOption(bookDeleteConfirmation(books, vaultPdfsOf(app, ids)));
+  if (trashPdfs === null) {
     focus.restore();
     return;
   }
-  const leaving = new Set(books.map((book) => book.id));
-  await forgetBooks(app, [...leaving]);
+  const leaving = new Set(ids);
+  await deleteBooks(app, ids, trashPdfs);
   setSelectedAssetIds((previous) => previous.filter((id) => !leaving.has(id)));
   focus.afterLeaving();
 }

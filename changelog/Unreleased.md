@@ -5,6 +5,7 @@
 - The Books tab is always in the asset manager and tells you how to get Atlas Books. Hide it if you don't need it; Settings → Optional tabs brings it back.
 - The DM screen can hold a book instead of a note: with a companion plugin that reads books, choose Books when you link, and read the book beside your statblocks.
 - With a companion plugin that reads books, the Books tab's search also finds your words inside the books.
+- Deleting a book from the Books tab also removes your highlights, notes and bookmarks in it, and can move its PDF to the trash. Statblocks and tokens made from it stay.
 - A companion plugin can show players part of a page as a handout, in the player window and at an online table, and you take it back with the player window bar like any other handout.
 
 ## Atlas Online

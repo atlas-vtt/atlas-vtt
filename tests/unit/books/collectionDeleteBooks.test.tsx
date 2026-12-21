@@ -27,16 +27,16 @@ const TWO = 'Every scene, map, token and encounter in them moves to the trash.';
 
 /** Every case of what the confirmation says of the books in Monsters, deleted alone or with Beasts. */
 const CASES: readonly (readonly [string, readonly Pdf[], readonly string[], string])[] = [
-  ['one book, its PDF outside', ['outside'], ['Monsters'], '1 book is forgotten, with what was read from it. Its PDF stays in the vault.'],
-  ['one book, its PDF in the collection\'s folder', ['in Monsters'], ['Monsters'], '1 book is forgotten, with what was read from it. Its PDF is in the collection\'s folder and moves to the trash with it.'],
-  ['one book, its PDF in the folder of a collection that stays', ['in Beasts'], ['Monsters'], '1 book is forgotten, with what was read from it. Its PDF stays in the vault.'],
-  ['one book with no PDF path, dropped from outside the vault', ['none'], ['Monsters'], '1 book is forgotten, with what was read from it.'],
-  ['one book whose PDF is no longer in the vault', ['missing'], ['Monsters'], '1 book is forgotten, with what was read from it.'],
-  ['several books, all PDFs outside', ['outside', 'outside', 'none'], ['Monsters'], '3 books are forgotten, with what was read from them. Their PDFs stay in the vault.'],
-  ['several books, all PDFs in the collection\'s folder', ['in Monsters', 'in Monsters', 'none'], ['Monsters'], '3 books are forgotten, with what was read from them. Their PDFs are in the collection\'s folder and move to the trash with it.'],
-  ['several books, PDFs in the folders of two collections deleted', ['in Monsters', 'in Beasts'], ['Monsters', 'Beasts'], '2 books are forgotten, with what was read from them. Their PDFs are in the collection\'s folder and move to the trash with it.'],
-  ['several books, only some PDFs in the collection\'s folder', ['in Monsters', 'outside', 'outside'], ['Monsters'], '3 books are forgotten, with what was read from them. Their PDFs in the collection\'s folder move to the trash with it, the others stay in the vault.'],
-  ['several books, none with a PDF in the vault', ['none', 'missing'], ['Monsters'], '2 books are forgotten, with what was read from them.'],
+  ['one book, its PDF outside', ['outside'], ['Monsters'], '1 book is deleted, with what was read from it. Its PDF stays in the vault.'],
+  ['one book, its PDF in the collection\'s folder', ['in Monsters'], ['Monsters'], '1 book is deleted, with what was read from it. Its PDF is in the collection\'s folder and moves to the trash with it.'],
+  ['one book, its PDF in the folder of a collection that stays', ['in Beasts'], ['Monsters'], '1 book is deleted, with what was read from it. Its PDF stays in the vault.'],
+  ['one book with no PDF path, dropped from outside the vault', ['none'], ['Monsters'], '1 book is deleted, with what was read from it.'],
+  ['one book whose PDF is no longer in the vault', ['missing'], ['Monsters'], '1 book is deleted, with what was read from it.'],
+  ['several books, all PDFs outside', ['outside', 'outside', 'none'], ['Monsters'], '3 books are deleted, with what was read from them. Their PDFs stay in the vault.'],
+  ['several books, all PDFs in the collection\'s folder', ['in Monsters', 'in Monsters', 'none'], ['Monsters'], '3 books are deleted, with what was read from them. Their PDFs are in the collection\'s folder and move to the trash with it.'],
+  ['several books, PDFs in the folders of two collections deleted', ['in Monsters', 'in Beasts'], ['Monsters', 'Beasts'], '2 books are deleted, with what was read from them. Their PDFs are in the collection\'s folder and move to the trash with it.'],
+  ['several books, only some PDFs in the collection\'s folder', ['in Monsters', 'outside', 'outside'], ['Monsters'], '3 books are deleted, with what was read from them. Their PDFs in the collection\'s folder move to the trash with it, the others stay in the vault.'],
+  ['several books, none with a PDF in the vault', ['none', 'missing'], ['Monsters'], '2 books are deleted, with what was read from them.'],
 ];
 
 function reader(): BookProvider {
@@ -106,7 +106,7 @@ it('counts, takes out and forgets only the books of the registered provider; ano
   await setTagsOfBooks(app, [{ id: 's1', tags: ['Bestiary'] }]);
   const registered = bookProvider.get()!;
 
-  expect(await deleteConfirmed(app, assets, ['Monsters'])).toEqual([ONE, '1 book is forgotten, with what was read from it. Its PDF stays in the vault.']);
+  expect(await deleteConfirmed(app, assets, ['Monsters'])).toEqual([ONE, '1 book is deleted, with what was read from it. Its PDF stays in the vault.']);
   expect(BookStore.forApp(app).get('b0')).toBeUndefined();
   expect(vi.mocked(registered.forget).mock.calls).toEqual([['b0']]);
   expect(other.forget).not.toHaveBeenCalled();

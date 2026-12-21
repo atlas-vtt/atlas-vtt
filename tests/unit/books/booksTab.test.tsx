@@ -11,7 +11,7 @@ import { deleteCollectionsWithBooks, followCollections, renameBookTo, setTagsOfB
 import { BOOKS_FILE, BOOKS_TEMPORARY_FILE } from '../../../src/app/books/booksFile';
 import { useBooksTab } from '../../../src/app/packages/components/asset-manager/hooks/useBooksTab';
 import { useTagsAndCollections } from '../../../src/app/packages/components/asset-manager/hooks/useTagsAndCollections';
-import { forgetBookCards, moveBookCards } from '../../../src/app/packages/components/asset-manager/utils/bookActions';
+import { moveBookCards } from '../../../src/app/packages/components/asset-manager/utils/bookActions';
 import { bookCard } from '../../../src/app/packages/components/asset-manager/utils/bookCards';
 import type { AnyAsset, Tab } from '../../../src/app/packages/components/asset-manager/types';
 import type { TagsByGroup } from '../../../src/app/packages/components/asset-manager/utils/assetTags';
@@ -71,37 +71,6 @@ describe('the Books tab', () => {
 });
 
 describe('what the user does with a book', () => {
-  it('forgets it only once confirmed: it leaves the library and its provider forgets it, its PDF stays', async () => {
-    const { app, files, provider, card } = await library();
-    const setSelected = vi.fn();
-    const cancelled = forgetBookCards(app, [card()], setSelected);
-    act(() => screen.getByRole('button', { name: 'Cancel' }).click());
-    await cancelled;
-    expect(provider.forget).not.toHaveBeenCalled();
-
-    const forgetting = forgetBookCards(app, [card()], setSelected);
-    expect(screen.getByText('Its notes and tokens stay.')).toBeTruthy();
-    await confirm('Forget book');
-    await forgetting;
-    expect(provider.forget).toHaveBeenCalledWith('a1');
-    expect(BookStore.forApp(app).get('a1')).toBeUndefined();
-    expect(files.get(PDF)).toBe('PDF');
-  });
-
-  it('forgets every book chosen and lets go of them, while their provider never answers a forget', async () => {
-    const { app, provider, card } = await library();
-    provider.forget.mockImplementation(() => new Promise(() => undefined));
-    await takeBook(app, provider, { id: 'b2', name: 'Atlas of Lost Roads', collectionId: 'Monsters', coverPath: null, pdfPath: null, workedAt: null }, () => true);
-    const second = bookCard(app, BookStore.forApp(app).get('b2')!, null);
-    const setSelected = vi.fn();
-    const forgetting = forgetBookCards(app, [card(), second], setSelected);
-    await confirm('Forget 2 books');
-    expect(await settles(forgetting)).toBe(true);
-    expect(provider.forget.mock.calls).toEqual([['a1'], ['b2']]);
-    expect(setSelected).toHaveBeenCalled();
-    expect(BookStore.forApp(app).getSnapshot()).toEqual([]);
-  });
-
   it('moves it to another collection and tells its provider', async () => {
     const { app, provider, card } = await library();
     const defaultId = AssetService.getInstance(app).getDefaultCollectionId();
@@ -268,7 +237,7 @@ describe('the confirmation of deleting collections', () => {
     const { app, assets } = await library();
     expect(await paragraphs(app, assets, ['Monsters'])).toEqual([
       'Every scene, map, token and encounter in it moves to the trash.',
-      '1 book is forgotten, with what was read from it. Its PDF stays in the vault.',
+      '1 book is deleted, with what was read from it. Its PDF stays in the vault.',
     ]);
     expect(BookStore.forApp(app).get('a1')).toBeDefined();
   });
@@ -282,7 +251,7 @@ describe('the confirmation of deleting collections', () => {
     }
     expect(await paragraphs(app, assets, ['Monsters', 'Beasts'])).toEqual([
       'Every scene, map, token and encounter in them moves to the trash.',
-      '3 books are forgotten, with what was read from them. Their PDFs stay in the vault.',
+      '3 books are deleted, with what was read from them. Their PDFs stay in the vault.',
     ]);
   });
 

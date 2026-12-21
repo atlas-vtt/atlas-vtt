@@ -8,6 +8,7 @@ import { draftReducer } from '../../src/scanJob/book/draftReducer';
 import type { KeptReading } from '../../src/scanJob/reading/keptReading';
 import { Autosave } from '../../src/store/autosave';
 import { BookStore, WORKED_WRITE_EVERY_MS } from '../../src/store/bookStore';
+import { SEARCH_INDEX_VERSION } from '../../src/store/searchIndexFiles';
 import { OCR_TEXT_VERSION, packOcrText, type OcrText } from '../../src/textReader/ocr/ocrText';
 import { info } from '../support/jobFixtures';
 import { bookPdf, fiveE, memoryAdapter } from '../scanJob/scanFixtures';
@@ -287,11 +288,12 @@ describe('a book forgotten', () => {
       await store.teachings.write({ sha256, teaching: { version: 1, boxes: [{ parts: [{ page: 1, rect: [10, 10, 200, 300] }] }], answers: [] } });
       await store.covers.write(sha256, new ArrayBuffer(4));
       await store.recognitions.write(sha256, packOcrText(RECOGNITION));
+      await store.searchIndexes.write(sha256, { version: SEARCH_INDEX_VERSION, pageCount: 0, scanned: true, pages: [] });
     }
     await store.forget(A);
     const left = [...disk.files.keys(), ...disk.binary.keys()].filter((path) => path !== `${DIR}/books.json`);
     expect(left.some((path) => path.includes(A))).toBe(false);
-    expect(left.filter((path) => path.includes(B))).toHaveLength(7);
+    expect(left.filter((path) => path.includes(B))).toHaveLength(8);
     expect([...store.getSnapshot().keys()]).toEqual([B]);
     const next = new BookStore(disk, DIR);
     await next.load();

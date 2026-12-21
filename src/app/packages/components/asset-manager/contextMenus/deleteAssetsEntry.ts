@@ -10,7 +10,7 @@ import { deleteConfirmation } from '../utils/deleteConfirmation';
 import { planLeavingFocus } from '../utils/leavingFocus';
 import { showMove } from '../utils/optimisticMove';
 import { formatHotkey } from '../../../../keyboard/mapHotkeys';
-import { areBooks, forgetBookCards } from '../utils/bookActions';
+import { areBooks, deleteBookCards } from '../utils/bookActions';
 import { t } from '../../../../i18n';
 
 export interface DeleteAssetsDeps {
@@ -37,9 +37,9 @@ async function carryOut(app: App, assetService: AssetService, plan: AssetDeleteP
   }
 }
 
-/** Deletes `assets` once the GM confirmed it, with what goes with them; the menu's Delete and the Delete key. Books are forgotten. */
+/** Deletes `assets` once the GM confirmed it, with what goes with them; the menu's Delete and the Delete key. Books are deleted as the Books tab deletes them. */
 export async function deleteAssets(assets: AnyAsset[], deps: DeleteAssetsDeps): Promise<void> {
-  if (areBooks(assets)) return forgetBookCards(deps.app, assets, deps.setSelectedAssetIds);
+  if (areBooks(assets)) return deleteBookCards(deps.app, assets, deps.setSelectedAssetIds);
   const { app, assetService } = deps;
   if (!assetService) return;
   const ids = assets.map((asset) => asset.id);

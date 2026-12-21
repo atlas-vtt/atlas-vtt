@@ -201,8 +201,9 @@ export class Importer {
   }
 
   /**
-   * Forgets the book: it closes, and every file the importer kept of it goes. Its PDF, notes and tokens stay. An opening
-   * of it under way comes back to nothing (`BookSessions.forget`), so the book opened again starts anew.
+   * Forgets the book, which the user deleted in Atlas: it closes, and every file the importer kept of it goes. Its notes
+   * and tokens stay, and its PDF too, which Atlas trashes itself where the user asked. An opening of it under way comes
+   * back to nothing (`BookSessions.forget`), so the book opened again starts anew.
    */
   async forgetBook(sha256: string): Promise<void> {
     this.bookOverlay.close(sha256);

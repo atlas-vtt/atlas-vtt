@@ -56,7 +56,7 @@ export interface BookMenuItem {
 
 /**
  * The plugin that reads books: Atlas shows its books on the asset manager's Books tab and asks it to open, add and
- * forget them. Only one provider is registered at a time.
+ * delete them. Only one provider is registered at a time.
  */
 export interface BookProvider {
   /** The plugin's id; books it hands in are recorded as its own. */
@@ -95,7 +95,11 @@ export interface BookProvider {
   search?(query: string, collectionId: string, host: HTMLElement): Remove;
   /** Rows of its own for the book's menu, after Atlas's Open. */
   menu?(bookId: string): readonly BookMenuItem[];
-  /** The user forgot the book in the asset manager (after confirming); Atlas has removed it from the library. */
+  /**
+   * The user deleted the book in the asset manager (after confirming), or the collection it was in; Atlas has removed
+   * it from the library. The provider deletes everything it kept of the book, such as what the user marked in it, and
+   * leaves what was made from it (notes, tokens) and its PDF, which Atlas moves to the trash itself where the user asked.
+   */
   forget(bookId: string): Promise<void>;
   /**
    * The book is in another collection now. `by` says who put it there: `'user'` moved it in the asset manager;

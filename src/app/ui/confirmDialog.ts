@@ -14,6 +14,13 @@ export interface ConfirmDialogOptions {
   icon?: string | undefined;
   /** Names listed under the first paragraph, such as the items a deletion takes. */
   list?: string[] | undefined;
+  /** A checkbox under the message, such as whether a deletion also trashes files. */
+  option?: DialogOption | undefined;
+}
+
+export interface DialogOption {
+  label: string;
+  checked: boolean;
 }
 
 export interface DialogChoice<T> {
@@ -43,17 +50,36 @@ export interface ChoiceDialogOptions<T> {
   icon?: string | undefined;
   /** Names listed under the first paragraph, such as the items a deletion takes. */
   list?: string[] | undefined;
+  option?: DialogOption | undefined;
+}
+
+/** What a dialog was closed with: the choice, and whether its checkbox was ticked (false where it has none). */
+interface Chosen<T> {
+  value: T;
+  option: boolean;
+}
+
+function optionBox(dialog: HTMLElement, option: DialogOption): HTMLInputElement {
+  const row = dialog.createEl('label', { cls: 'atlas-text-dialog__option' });
+  const box = row.createEl('input', { type: 'checkbox' });
+  box.checked = option.checked;
+  row.createSpan({ text: option.label });
+  return box;
 }
 
 /**
  * Small centred dialog offering `choices` and Cancel. Resolves the chosen
  * value, or null when cancelled, dismissed via the backdrop or closed with Escape.
  */
-export function chooseAction<T>(options: ChoiceDialogOptions<T>): Promise<T | null> {
+export async function chooseAction<T>(options: ChoiceDialogOptions<T>): Promise<T | null> {
+  return (await openChoice(options))?.value ?? null;
+}
+
+function openChoice<T>(options: ChoiceDialogOptions<T>): Promise<Chosen<T> | null> {
   return new Promise((resolve) => {
     const close = (value: T | null): void => {
       root.remove();
-      resolve(value);
+      resolve(value === null ? null : { value, option: box?.checked ?? false });
     };
 
     const { root, dialog, footer } = createDialogShell(options.title, { icon: options.icon, onDismiss: () => close(null) });
@@ -65,6 +91,7 @@ export function chooseAction<T>(options: ChoiceDialogOptions<T>): Promise<T | nu
         for (const name of options.list) list.createEl('li', { text: name });
       }
     });
+    const box = options.option && optionBox(dialog, options.option);
 
     const cancel = createAtlasButton(footer, { text: t('common.cancel'), variant: 'outline', size: 'sm', onClick: () => close(null) });
     const buttons = options.choices.map((choice) =>
@@ -90,14 +117,23 @@ export function chooseAction<T>(options: ChoiceDialogOptions<T>): Promise<T | nu
  * cancelled, dismissed via the backdrop or closed with Escape.
  */
 export async function confirmAction(options: ConfirmDialogOptions): Promise<boolean> {
-  const confirmed = await chooseAction({
+  return (await confirmWithOption(options)) !== null;
+}
+
+/**
+ * `confirmAction` for a dialog with a checkbox (`option`): resolves whether it was ticked as the dialog was confirmed,
+ * false where it has none, and null when cancelled.
+ */
+export async function confirmWithOption(options: ConfirmDialogOptions): Promise<boolean | null> {
+  const chosen = await openChoice({
     title: options.title,
     message: options.message,
     icon: options.icon,
     list: options.list,
+    option: options.option,
     choices: [{ label: options.confirmLabel, value: true, style: options.destructive ? 'warning' : 'cta' }],
   });
-  return confirmed === true;
+  return chosen && chosen.option;
 }
 
 /** Atlas' button for a choice's style: filled for the recommended one, red for one that deletes or overwrites. */
