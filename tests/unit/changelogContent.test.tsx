@@ -68,6 +68,12 @@ describe('release history accordion', () => {
     expect(current!.querySelector('time')).toBeNull();
     expect(screen.getAllByRole('article')[1]!.querySelector('time')).not.toBeNull();
   });
+  it('links the releases older than the bundled ones to the full changelog on the website', () => {
+    render(<ChangelogContent {...props()} releases={releases.slice(0, 1)} />);
+    const link = screen.getByRole('link', { name: /Older releases/ });
+    expect(link.getAttribute('href')).toBe('https://atlas-vtt.dev/changelog');
+    expect(screen.getByRole('article').compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
   it('offers a labeled opt-out and a close action', () => {
     const options = props(); render(<ChangelogContent {...options} />);
     fireEvent.click(screen.getByRole('switch', { name: 'Show changelog after updates' }));

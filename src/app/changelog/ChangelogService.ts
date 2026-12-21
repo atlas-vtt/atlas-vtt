@@ -1,7 +1,7 @@
 import type { App } from 'obsidian';
 import type { SettingsService } from '../services/SettingsService';
 import { ChangelogModal } from './ChangelogModal';
-import releaseBundle from './releases.json';
+import releaseBundle from './recentReleases.json';
 import type { ReleaseBundle } from './types';
 import { compareVersions, crossesFeatureRelease, isReleaseVersion, releaseBaseVersion } from './version';
 
