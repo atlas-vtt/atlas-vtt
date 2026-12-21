@@ -31,7 +31,18 @@ $thumb-number-ink: #fff;
     .asi-reader-side__thumb[aria-current='true'] {
       &,
       &:hover {
-        background: $row-chosen;
+        background: color-mix(in oklch, var(--interactive-accent) 22%, transparent);
+        box-shadow: inset 0 0 0 $border-width-l var(--interactive-accent);
+      }
+
+      .asi-reader-side__thumb-page {
+        box-shadow: 0 0 0 $border-width-s color-mix(in oklch, var(--interactive-accent) 40%, transparent);
+      }
+
+      .asi-reader-side__thumb-number {
+        background: var(--interactive-accent);
+        color: var(--text-on-accent);
+        font-weight: $font-weight-semibold;
       }
     }
 
