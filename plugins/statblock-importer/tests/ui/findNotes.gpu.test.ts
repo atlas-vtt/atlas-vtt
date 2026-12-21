@@ -75,7 +75,7 @@ describe('the notes in the book\'s search, in a real browser', () => {
     if (row) await userEvent.click(row);
     await settle(900);
     const popover = one.host.querySelector('.asi-reader-popover');
-    expect([...shown, one.host.querySelector('.asi-reader-page[data-reader-page="5"]') !== null, popover?.querySelector('.asi-reader-note__text')?.textContent, one.host.querySelector('.asi-book-find__list')]).toEqual([
+    expect([...shown, one.host.querySelector('.asi-reader-page[data-reader-page="5"]') !== null, popover?.querySelector<HTMLTextAreaElement>('.asi-reader-note__field')?.value, one.host.querySelector('.asi-book-find__list')]).toEqual([
       `${t('book.find.notes')}1`, 1, ONLY_IN_NOTES, 'A line of page six', t('book.find.page', { page: '6' }), 'true', true, NOTE, null,
     ]);
     await page.screenshot({ path: '__screenshots__/notes-2-opened.png' });

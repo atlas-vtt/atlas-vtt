@@ -18,9 +18,10 @@ import { memoryReader } from './readerFixtures';
 import { sessionStandIn } from '../support/sessionStandIn';
 
 /**
- * A highlight's note in its popover, written in the plain field Obsidian's editor gives way to where Obsidian has none:
- * nothing opens by itself, the note's button takes it up with the caret in it, every key stays in it, Escape closes it
- * with its text kept, and a highlight with a note shows it; a highlight removed with its note comes back from the notice.
+ * A highlight's note in its popover, on one live-editable surface (the plain field where Obsidian's editor is absent):
+ * an empty highlight opens no note until its button is pressed; a highlight with a note shows the live editor at once,
+ * unfocused until clicked or focused from its button; keys stay isolated only while focused, Escape blurs a non-empty
+ * note (saving it at once) and closes an empty one, and a highlight removed with its note comes back from the notice.
  */
 
 Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true);
@@ -85,7 +86,7 @@ describe('a highlight\'s note', () => {
     expect([before, document.activeElement === input, job.reader.store.getState().highlights[0]?.note, button(host, t('reader.note.edit')) !== null]).toEqual([null, true, '## Lair\n- cold', true]);
   });
 
-  it('keeps every key: none reaches the page or the book, a scope of its own over Obsidian\'s, past the book\'s, stands while it has the focus, and Escape closes it with its text kept', () => {
+  it('keeps every key only while focused: Escape blurs a non-empty note without hiding it and pops its scope', () => {
     const { host, job, app } = opened();
     let heard = 0;
     const count = (): void => {
@@ -101,12 +102,36 @@ describe('a highlight\'s note', () => {
     for (const key of ['ArrowRight', ' ', 'Home', 'PageDown']) press(input, key);
     press(input, 'f', true);
     press(input, 'Escape');
+    const heardWhileFocused = heard;
+    // Once blurred, keys outside the note reach the reader again.
+    press(document.body, 'ArrowRight');
     document.removeEventListener('keydown', count);
-    const shown = host.querySelector('.asi-reader-note__text')?.textContent;
-    expect([heard, scopes, field(host), shown, job.reader.store.getState().highlights[0]?.note, app.keymap.scopes.length]).toEqual([0, [true], null, 'Dark', 'Dark', 0]);
+    expect([
+      heardWhileFocused, heard, scopes,
+      document.activeElement === input,
+      field(host)?.value,
+      host.querySelector('.asi-reader-note__text'),
+      job.reader.store.getState().highlights[0]?.note,
+      app.keymap.scopes.length,
+    ]).toEqual([0, 1, [true], false, 'Dark', null, 'Dark', 0]);
   });
 
-  it('is written to the book\'s file at once as its writing closes and as its window closes, not a moment after the last key', async () => {
+  it('closes an empty note on Escape or a second press of its button, and focuses a non-empty one from its button', () => {
+    const { host, app } = opened();
+    act(() => button(host, t('reader.note.add'))?.click());
+    const empty = field(host);
+    if (!empty) throw new Error('no note');
+    act(() => empty.focus());
+    press(empty, 'Escape');
+    const afterEscape = host.querySelector('.asi-reader-note');
+    act(() => button(host, t('reader.note.add'))?.click());
+    const reopened = field(host) !== null;
+    act(() => button(host, t('reader.note.add'))?.click());
+    const afterSecondClick = host.querySelector('.asi-reader-note');
+    expect([afterEscape, reopened, afterSecondClick, app.keymap.scopes.length]).toEqual([null, true, null, 0]);
+  });
+
+  it('is written to the book\'s file at once on blur/Escape and as its window closes, not a moment after the last key', async () => {
     const notes: (string | undefined)[] = [];
     const pdf = bookPdf('f00d', 'Book.pdf', 9);
     const files = { write: async (record: { highlights: readonly Highlight[] }) => void notes.push(record.highlights[0]?.note), remove: async () => undefined };
@@ -114,6 +139,7 @@ describe('a highlight\'s note', () => {
     act(() => button(host, t('reader.note.add'))?.click());
     const input = field(host);
     if (!input) throw new Error('no note');
+    act(() => input.focus());
     type(input, 'Gone at');
     await act(async () => void window.dispatchEvent(new Event('beforeunload')));
     const atUnload = [...notes];
@@ -123,25 +149,34 @@ describe('a highlight\'s note', () => {
     expect([atUnload.at(-1), notes.at(-1)]).toEqual(['Gone at', 'Gone at dusk']);
   });
 
-  it('shows itself on a highlight that has one, and is taken up by a press on it with its text', () => {
-    const { host } = opened('Bones in the **moss**');
-    const shown = host.querySelector('.asi-reader-note__text')?.textContent;
-    act(() => host.querySelector<HTMLElement>('.asi-reader-note[role="button"]')?.click());
-    expect([shown, field(host)?.value]).toEqual(['Bones in the **moss**', 'Bones in the **moss**']);
+  it('shows the live editor immediately for an existing note without reading-mode toggle, unfocused until clicked or focused by its button', () => {
+    const { host, app } = opened('Bones in the **moss**');
+    const input = field(host);
+    const initiallyFocused = document.activeElement === input;
+    const scopesBefore = app.keymap.scopes.length;
+    const readingNode = host.querySelector('.asi-reader-note__text');
+    act(() => button(host, t('reader.note.edit'))?.click());
+    const focusedByButton = document.activeElement === input;
+    const scopesWhileFocused = app.keymap.scopes.length;
+    expect([readingNode, input?.value, initiallyFocused, scopesBefore, focusedByButton, scopesWhileFocused]).toEqual([
+      null, 'Bones in the **moss**', false, 0, true, 1,
+    ]);
   });
 
-  it('follows a link it shows to a note in a new tab, never over the book\'s tab, rather than being taken up to be written', () => {
+  it('follows an internal link inside the live note in a new tab, leaving external links to the browser', () => {
     const { host, app } = opened('See [[Hag lair]]');
     const followed: unknown[] = [];
     app.workspace = { openLinkText: (...args: unknown[]) => void followed.push(args) };
-    // As Obsidian's renderer draws a wikilink.
+    // As Obsidian's Live Preview widgets draw a wikilink.
     const link = Object.assign(document.createElement('a'), { className: 'internal-link', textContent: 'Hag lair' });
     link.setAttribute('data-href', 'Hag lair');
-    act(() => void host.querySelector('.asi-reader-note__text p')?.append(link));
-    act(() => link.click());
-    const writing = field(host);
-    act(() => host.querySelector<HTMLElement>('.asi-reader-note__text p')?.click());
-    expect([followed, writing, field(host) !== null]).toEqual([[['Hag lair', '', 'tab']], null, true]);
+    const ext = Object.assign(document.createElement('a'), { href: '#external', textContent: 'Site' });
+    act(() => void host.querySelector('.asi-reader-note')?.append(link, ext));
+    const internalEvent = new MouseEvent('click', { bubbles: true, cancelable: true });
+    act(() => void link.dispatchEvent(internalEvent));
+    const extEvent = new MouseEvent('click', { bubbles: true, cancelable: true });
+    act(() => void ext.dispatchEvent(extEvent));
+    expect([followed, internalEvent.defaultPrevented, extEvent.defaultPrevented]).toEqual([[['Hag lair', '', 'tab']], true, false]);
   });
 
   it('comes back with its highlight from the notice once the highlight is removed, and a highlight with none leaves no notice', () => {

@@ -40,6 +40,8 @@ export interface MarkdownEditorInstance {
   readonly owner: MarkdownEditorOwner;
   set(value: string, clear: boolean): void;
   onUpdate(update: unknown, changed: boolean): void;
+  /** Switches between raw Source mode (`true`) and Live Preview (`false`), where Obsidian exposes it. */
+  setSourceMode?(source: boolean): void;
   load?(): void;
   unload?(): void;
   destroy(): void;

@@ -1,31 +1,43 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Component, Keymap, MarkdownRenderer, Scope, type App } from 'obsidian';
+import React, { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
+import { Keymap, Scope, type App } from 'obsidian';
 import { t } from '../../i18n';
-import { embeddedMarkdownEditor } from '../../obsidian/embeddedMarkdownEditor';
+import { embeddedMarkdownEditor, type NoteEditor } from '../../obsidian/embeddedMarkdownEditor';
 import { scopeWhileFocused } from '../common/scopeWhileFocused';
 import { SCROLL_AREA } from '../kit/scrollArea';
 import { usePanel } from '../panel/PanelContext';
 
+/** Read by shape: a node of a popout window is no `Node` of this window. */
+function isNode(target: EventTarget | null): target is Node {
+  return target !== null && typeof Reflect.get(target, 'nodeType') === 'number';
+}
+
 /**
- * Every key pressed in `card` stays there: a key scope of its own over Obsidian's while the focus is in it, so neither
- * the reader's keys nor a book's tool hears them while Obsidian's hotkeys (bold, lists) still reach the editor, and no
- * key goes on past it, so neither does a box of Atlas's DM screen. Escape closes it.
+ * Every key pressed in `card` stays there while focus is inside it: a key scope of its own over Obsidian's stands
+ * while focused so neither the reader's keys nor a book's tool hears them while Obsidian's hotkeys (bold, lists) still
+ * reach the editor, and no key goes on past it. Leaving focus (including blurring to the body) pops the scope at once
+ * so reader hotkeys return while an unfocused note stays visible. Escape leaves the editor.
  */
-function useKeysKept(card: React.RefObject<HTMLElement | null>, app: App, onClose: () => void): void {
-  const close = useRef(onClose);
-  close.current = onClose;
+function useKeysKept(card: React.RefObject<HTMLElement | null>, app: App, onEscape: () => void): void {
+  const escape = useRef(onEscape);
+  escape.current = onEscape;
   useEffect(() => {
     const element = card.current;
     if (!element) return undefined;
     const focused = scopeWhileFocused(app, element, new Scope(app.scope));
+    const onFocusOut = (event: FocusEvent): void => {
+      if (!isNode(event.relatedTarget) || !element.contains(event.relatedTarget)) focused.leave();
+    };
     const keep = (event: KeyboardEvent): void => {
       event.stopPropagation();
       if (event.key !== 'Escape') return;
       event.preventDefault();
-      close.current();
+      focused.leave();
+      escape.current();
     };
+    element.addEventListener('focusout', onFocusOut);
     element.addEventListener('keydown', keep);
     return () => {
+      element.removeEventListener('focusout', onFocusOut);
       element.removeEventListener('keydown', keep);
       focused.stop();
     };
@@ -33,18 +45,25 @@ function useKeysKept(card: React.RefObject<HTMLElement | null>, app: App, onClos
 }
 
 /**
- * Saves the note at once as its writing ends (closed, its popover or book gone) and as its window closes, rather than a
- * moment after the last key, which Obsidian quitting would not wait for.
+ * Saves the note at once as focus leaves it, as it unmounts (its popover or book gone), and as its window closes,
+ * rather than a moment after the last key, which Obsidian quitting would not wait for.
  */
 function useSavedOnLeave(card: React.RefObject<HTMLElement | null>, onSave: () => void): void {
   const save = useRef(onSave);
   save.current = onSave;
   useEffect(() => {
-    const win = card.current?.ownerDocument.defaultView;
+    const element = card.current;
+    if (!element) return undefined;
+    const win = element.ownerDocument.defaultView;
     const now = (): void => save.current();
+    const onFocusOut = (event: FocusEvent): void => {
+      if (!isNode(event.relatedTarget) || !element.contains(event.relatedTarget)) now();
+    };
+    element.addEventListener('focusout', onFocusOut);
     win?.addEventListener('beforeunload', now);
     win?.addEventListener('pagehide', now);
     return () => {
+      element.removeEventListener('focusout', onFocusOut);
       win?.removeEventListener('beforeunload', now);
       win?.removeEventListener('pagehide', now);
       now();
@@ -53,21 +72,79 @@ function useSavedOnLeave(card: React.RefObject<HTMLElement | null>, onSave: () =
 }
 
 /**
- * The note being written: in Obsidian's own Markdown editor where Obsidian gives it, else in a plain field. Each change
- * is kept as it is typed; Escape, or the button that opened it, closes it with its text kept.
+ * A press on a rendered internal link inside the live note opens it in a new tab, never in the tab the book lies over
+ * (with Ctrl/Cmd and Alt honoured by Obsidian); external links and plain text clicks stay the editor's or browser's.
  */
-export function NoteWriter({ note, onChange, onClose, onSave }: { note: string; onChange: (note: string) => void; onClose: () => void; onSave: () => void }): React.JSX.Element {
+function openInternalLink(app: App, event: React.MouseEvent): void {
+  const internal = (event.target as Partial<Element> | null)?.closest?.('a.internal-link') ?? null;
+  if (!internal) return;
+  event.preventDefault();
+  void app.workspace.openLinkText(internal.getAttribute('data-href') ?? internal.getAttribute('href') ?? '', '', Keymap.isModEvent(event.nativeEvent) || 'tab');
+}
+
+export interface HighlightNoteHandle {
+  focus(): void;
+}
+
+export interface HighlightNoteProps {
+  readonly note: string;
+  readonly autoFocus: boolean;
+  readonly onChange: (note: string) => void;
+  readonly onFocus?: () => void;
+  readonly onEscape: () => void;
+  readonly onSave: () => void;
+  readonly ref?: React.Ref<HighlightNoteHandle>;
+}
+
+/**
+ * A highlight's single live-editable note surface: Obsidian's own Live Preview editor where available, else a plain
+ * field matching its typography. Shown directly for existing notes without auto-focusing; clicking inside places the
+ * caret where clicked, Escape blurs back to the reader (closing only if empty) and flushes the save at once.
+ */
+export function HighlightNote({ note, autoFocus, onChange, onFocus, onEscape, onSave, ref }: HighlightNoteProps): React.JSX.Element {
   const { app } = usePanel();
   const card = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
-  // The text as it was when the writing began: the editor holds it from then on.
+  const editorRef = useRef<NoteEditor | null>(null);
+  // The initial value and whether the note opened empty: kept stable across focus/blur so height never jumps.
   const [first] = useState(note);
+  const [fresh] = useState(() => note.length === 0);
   const [plain, setPlain] = useState(false);
+  const wantFocus = useRef(autoFocus);
   const change = useRef(onChange);
   change.current = onChange;
-  useKeysKept(card, app, onClose);
+  const save = useRef(onSave);
+  save.current = onSave;
+  const escape = useRef(onEscape);
+  escape.current = onEscape;
+
+  const leaveEditor = (): void => {
+    const spread = card.current?.closest('.asi-reader')?.querySelector<HTMLElement>('.asi-book-spread');
+    if (spread) spread.focus({ preventScroll: true });
+    else if (editorRef.current) editorRef.current.blur();
+    else field.current?.blur();
+    save.current();
+    escape.current();
+  };
+
+  useKeysKept(card, app, leaveEditor);
   useSavedOnLeave(card, onSave);
+
+  useImperativeHandle(ref, () => ({
+    focus: () => {
+      if (editorRef.current) {
+        editorRef.current.focus();
+      } else if (field.current) {
+        const at = field.current.value.length;
+        field.current.focus();
+        field.current.setSelectionRange(at, at);
+      } else {
+        wantFocus.current = true;
+      }
+    },
+  }), []);
+
   useLayoutEffect(() => {
     const element = host.current;
     if (!element) return undefined;
@@ -76,66 +153,49 @@ export function NoteWriter({ note, onChange, onClose, onSave }: { note: string; 
       setPlain(true);
       return undefined;
     }
-    editor.focus();
-    return () => editor.destroy();
+    editorRef.current = editor;
+    if (wantFocus.current) {
+      wantFocus.current = false;
+      editor.focus();
+    }
+    return () => {
+      editorRef.current = null;
+      editor.destroy();
+    };
   }, [app, first]);
+
   useEffect(() => {
-    if (!plain || !field.current) return;
+    if (!plain || !field.current || !wantFocus.current) return;
+    wantFocus.current = false;
     const at = field.current.value.length;
     field.current.focus();
     field.current.setSelectionRange(at, at);
   }, [plain]);
+
+  // Sync external updates (such as undo or another view editing the same highlight) when the user is not typing in it.
+  useEffect(() => {
+    const element = card.current;
+    if (element?.contains(element.ownerDocument.activeElement)) return;
+    if (plain) {
+      if (field.current && field.current.value !== note) field.current.value = note;
+    } else {
+      editorRef.current?.setValue(note);
+    }
+  }, [note, plain]);
+
   return (
-    <div ref={card} className={`asi-reader-note ${SCROLL_AREA}`} data-writing="">
+    <div
+      ref={card}
+      className={`asi-reader-note ${SCROLL_AREA}`}
+      data-fresh={fresh || undefined}
+      onFocus={() => onFocus?.()}
+      onClick={(event) => openInternalLink(app, event)}
+    >
       {plain ? (
         <textarea ref={field} className="asi-reader-note__field" aria-label={t('reader.note.label')} defaultValue={first} onChange={(event) => onChange(event.target.value)} />
       ) : (
         <div ref={host} className="asi-reader-note__editor" aria-label={t('reader.note.label')} />
       )}
-    </div>
-  );
-}
-
-/**
- * A press on a link the note shows: a link to a note opens it in a new tab, never in the tab the book lies over (with
- * Ctrl or Cmd and Alt where Obsidian puts those), one to the web is the browser's; `false` where it lands on no link.
- */
-function followed(app: App, event: React.MouseEvent): boolean {
-  const closest = (selector: string): Element | null => (event.target as Partial<Element> | null)?.closest?.(selector) ?? null;
-  const internal = closest('a.internal-link');
-  if (internal) {
-    event.preventDefault();
-    void app.workspace.openLinkText(internal.getAttribute('data-href') ?? internal.getAttribute('href') ?? '', '', Keymap.isModEvent(event.nativeEvent) || 'tab');
-    return true;
-  }
-  return closest('a[href]') !== null;
-}
-
-/** A highlight's note as Obsidian shows Markdown; a press on it takes it up to be written, one on a link follows the link. */
-export function NoteText({ note, onWrite }: { note: string; onWrite: () => void }): React.JSX.Element {
-  const { app } = usePanel();
-  const shown = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const element = shown.current;
-    if (!element) return undefined;
-    const component = new Component();
-    component.load();
-    element.replaceChildren();
-    void MarkdownRenderer.render(app, note, element, '', component);
-    return () => {
-      component.unload();
-      element.replaceChildren();
-    };
-  }, [app, note]);
-  return (
-    <div className={`asi-reader-note ${SCROLL_AREA}`} role="button" tabIndex={0} aria-label={t('reader.note.edit')} onClick={(event) => {
-      if (!followed(app, event)) onWrite();
-    }} onKeyDown={(event) => {
-      if (event.key !== 'Enter') return;
-      event.preventDefault();
-      onWrite();
-    }}>
-      <div ref={shown} className="asi-reader-note__text markdown-rendered" />
     </div>
   );
 }
