@@ -3,7 +3,9 @@ import { createPortal } from 'react-dom';
 import type { Atlas } from '../../atlas/atlas';
 import { collectionsOf, type CollectionSummary } from '../../atlas/atlasLibrary';
 import type { CreatedMap } from '../../atlas/atlasMaps';
+import type { Rect } from '../../geometry/rect';
 import { t } from '../../i18n';
+import { viewOf, viewSlots } from '../../read/spreads';
 import { showNotice, showUndoNotice } from '../notice/notices';
 import { useAtlas, useBookName, useBookSession, usePageCount, usePanel } from '../panel/PanelContext';
 import { shownPages } from '../read/pageView';
@@ -12,15 +14,12 @@ import { useBookCrop } from '../read/useBookCrop';
 import { useHoldKeys } from '../read/useHoldKeys';
 import { AreaLayer } from '../show/AreaLayer';
 import { NO_AREA, showReducer } from '../show/showState';
-import { singlePageSpace, spreadPictures, twoPageSpace, type SpreadPicture, type SpreadSpace } from '../show/spreadCapture';
+import { singlePageSpace, splitSpreadRect, spreadPictures, spreadSlotSpace, type SpreadPicture, type SpreadSpace } from '../show/spreadCapture';
 import { usePagePictures } from '../show/usePagePictures';
 import { useToolHosts } from '../tools/toolHosts';
 import type { ToolProps } from '../tools/toolViews';
 import { captureMap, mapName, resolveMapCapture } from './mapCapture';
 import { MapConfirm } from './MapConfirm';
-
-/** Virtual surface key for a two-page spread overlay (negative so it never collides with 0-based page numbers). */
-const SPREAD_SURFACE = -1;
 
 function defaultCollectionId(
   collections: readonly CollectionSummary[],
@@ -59,25 +58,33 @@ export function MapTool({ viewer }: ToolProps): React.JSX.Element | null {
   const crop = useBookCrop(session);
   const [state, dispatch] = useReducer(showReducer, NO_AREA);
   const [busy, setBusy] = useState<'map' | 'scene' | null>(null);
-  const [name, setName] = useState('');
-  const [nameEdited, setNameEdited] = useState(false);
+  const [customName, setCustomName] = useState<string | null>(null);
   const [preferredCollection, setPreferredCollection] = useState<string | null>(null);
   const saving = useRef(false);
 
+  const view = viewOf(viewer.page, viewer.layout);
+  const slots = viewSlots(view, pageCount, viewer.layout);
   const pages = shownPages(viewer, pageCount);
-  const inView = pages.join(',');
-  const isSpread = pages.length === 2 && hosts.spreadLayer !== null;
-  const surfaceKey = isSpread ? SPREAD_SURFACE : (pages[0] ?? 0);
-  const targetHost = isSpread ? hosts.spreadLayer : (pages[0] !== undefined ? hosts.pages.get(pages[0]) ?? null : null);
+  const inView = `${viewer.layout}:${pages.join(',')}`;
+  const inViewRef = useRef(inView);
+  inViewRef.current = inView;
+  // Portal into `.asi-book-spread__layer` whenever present so `MapConfirm` is never clipped by `.asi-reader-page__clip` on cropped single pages.
+  const useSpreadLayer = hosts.spreadLayer !== null;
+  const surfaceKey = useSpreadLayer && viewer.layout === 'spread' ? -((pages[0] ?? 0) + 1) : (pages[0] ?? 0);
+  const targetHost = useSpreadLayer ? hosts.spreadLayer : (pages[0] !== undefined ? hosts.pages.get(pages[0]) ?? null : null);
 
+  const slot0 = slots[0] ?? null;
+  const slot1 = slots.length === 2 ? (slots[1] ?? null) : undefined;
   const space = useMemo((): SpreadSpace | null => {
-    if (pages.length === 0) return null;
-    if (isSpread) {
+    if (slot0 === null && (slot1 === undefined || slot1 === null)) return null;
+    if (useSpreadLayer) {
+      const activeSlots = slot1 === undefined ? [slot0] : [slot0, slot1];
       const slotSize = largestPage(session.document, pageCount, crop);
-      return twoPageSpace(pages[0]!, pages[1]!, (page) => session.document.pageSize(page), slotSize, crop);
+      return spreadSlotSpace(activeSlots, (page) => session.document.pageSize(page), slotSize, crop);
     }
-    return singlePageSpace(pages[0]!, session.document.pageSize(pages[0]!));
-  }, [isSpread, pages[0], pages[1], session.document, pageCount, crop]);
+    const page = slot0 ?? slot1;
+    return page !== null && page !== undefined ? singlePageSpace(page, session.document.pageSize(page)) : null;
+  }, [useSpreadLayer, slot0, slot1, session.document, pageCount, crop]);
 
   const picturesByPage = usePagePictures(session.document, pages);
   const pictures = useMemo(() => (space ? spreadPictures(space, picturesByPage) : []), [space, picturesByPage]);
@@ -90,7 +97,7 @@ export function MapTool({ viewer }: ToolProps): React.JSX.Element | null {
   const collectionId = defaultCollectionId(collections, preferredCollection, panel.collectionId(), atlas?.tokens?.defaultCollection() ?? null);
 
   // Clear selection on page turn or layout change.
-  useEffect(() => dispatch({ type: 'turned' }), [inView, isSpread]);
+  useEffect(() => dispatch({ type: 'turned' }), [inView, useSpreadLayer]);
 
   // Hold book keyboard shortcuts while the confirmation popover is open; Escape still cancels cleanly.
   const open = state.kind === 'drawing' || state.kind === 'boxed';
@@ -100,21 +107,22 @@ export function MapTool({ viewer }: ToolProps): React.JSX.Element | null {
     return true;
   }) : undefined), [panel.keys, open]);
 
-  // Reset edited flag when no box is open; keep default name synced to the spanned page(s) while unedited.
-  const selectionPages = useMemo((): readonly number[] => {
-    if (!space || (state.kind !== 'boxed' && state.kind !== 'showing')) return [];
-    const resolved = resolveMapCapture(space, state.rect, state.source, (page) => session.document.pageSize(page));
-    return resolved.pages.length > 0 ? resolved.pages : pages;
-  }, [space, state, session.document, pages]);
-  const defaultTitle = selectionPages.length > 0 ? mapName(book, selectionPages) : '';
+  // Derive default name during render so `MapConfirm` receives it on initial mount before selecting the input text.
+  const resolvedCapture = useMemo(() => (
+    space && (state.kind === 'boxed' || state.kind === 'showing')
+      ? resolveMapCapture(space, state.rect, state.source, (page) => session.document.pageSize(page))
+      : null
+  ), [space, state, session.document]);
+  const selectionPages = resolvedCapture && resolvedCapture.pages.length > 0 ? resolvedCapture.pages : pages;
+  const defaultTitle = boxOpen && selectionPages.length > 0 ? mapName(book, selectionPages) : '';
+  const displayedName = customName ?? defaultTitle;
   useEffect(() => {
-    if (!boxOpen) {
-      setNameEdited(false);
-      setName('');
-    } else if (!nameEdited) {
-      setName(defaultTitle);
-    }
-  }, [boxOpen, nameEdited, defaultTitle]);
+    if (!boxOpen) setCustomName(null);
+  }, [boxOpen]);
+
+  const acceptRect = useCallback((rect: Rect): boolean => (
+    space !== null && splitSpreadRect(space, rect).length > 0
+  ), [space]);
 
   const pickPicture = useCallback((picture: SpreadPicture): void => {
     if (state.kind !== 'none') return;
@@ -128,11 +136,12 @@ export function MapTool({ viewer }: ToolProps): React.JSX.Element | null {
 
   const save = useCallback((createScene: boolean): void => {
     if (saving.current || !atlas?.libraryMaps || !space || state.kind !== 'boxed' || state.held) return;
-    const trimmed = name.trim();
+    const trimmed = displayedName.trim();
     if (!trimmed || !collectionId) return;
     const resolved = resolveMapCapture(space, state.rect, state.source, (page) => session.document.pageSize(page));
     if (resolved.slices.length === 0) return;
 
+    const startedView = inViewRef.current;
     saving.current = true;
     setBusy(createScene ? 'scene' : 'map');
     dispatch({ type: 'show' });
@@ -147,13 +156,13 @@ export function MapTool({ viewer }: ToolProps): React.JSX.Element | null {
       }, (error: unknown) => {
         console.error('[Atlas Books] A map could not be added to Atlas', error);
         showNotice(t('reader.map.failed'));
-        dispatch({ type: 'failed' });
+        dispatch({ type: inViewRef.current === startedView ? 'failed' : 'shown' });
       })
       .finally(() => {
         saving.current = false;
         setBusy(null);
       });
-  }, [atlas, space, state, name, collectionId, session.document]);
+  }, [atlas, space, state, displayedName, collectionId, session.document]);
 
   if (!space || !targetHost) return null;
   return createPortal(
@@ -164,24 +173,23 @@ export function MapTool({ viewer }: ToolProps): React.JSX.Element | null {
       dispatch={dispatch}
       pictures={pictures}
       onPickPicture={pickPicture}
+      acceptRect={acceptRect}
       layerClassName="asi-show-layer asi-map-layer"
       areaClassName="asi-show-area asi-map-area"
     >
       <MapConfirm
-        name={name}
-        onNameChange={(value) => {
-          setName(value);
-          setNameEdited(true);
-        }}
+        name={displayedName}
+        onNameChange={setCustomName}
         collections={collections}
         collectionId={collectionId}
         onCollectionChange={setPreferredCollection}
-        busy={busy}
+        busy={state.kind === 'showing' ? busy : null}
+        canSave={resolvedCapture !== null && resolvedCapture.slices.length > 0}
         onSave={save}
         onCancel={() => dispatch({ type: 'drop' })}
       />
     </AreaLayer>,
     targetHost,
-    isSpread ? 'spread-map' : `page-map-${surfaceKey}`,
+    useSpreadLayer ? 'spread-map' : `page-map-${surfaceKey}`,
   );
 }

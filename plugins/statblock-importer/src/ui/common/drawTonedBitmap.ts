@@ -25,19 +25,36 @@ function readBitmapRgba(bitmap: PageBitmap): Uint8ClampedArray | null {
   if (bitmap.rgba) return bitmap.rgba;
   if (!bitmap.bitmap || typeof OffscreenCanvas === 'undefined') return null;
   if (!readerCanvas || !readerContext) {
-    readerCanvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-    readerContext = readerCanvas.getContext('2d', { willReadFrequently: true });
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    if (!context) {
+      canvas.width = 0;
+      canvas.height = 0;
+      return null;
+    }
+    readerCanvas = canvas;
+    readerContext = context;
   }
-  if (!readerContext || !readerCanvas) return null;
   if (readerCanvas.width !== bitmap.width) readerCanvas.width = bitmap.width;
   if (readerCanvas.height !== bitmap.height) readerCanvas.height = bitmap.height;
-  readerContext.drawImage(bitmap.bitmap, 0, 0);
-  return readerContext.getImageData(0, 0, bitmap.width, bitmap.height).data;
+  try {
+    readerContext.drawImage(bitmap.bitmap, 0, 0);
+    return readerContext.getImageData(0, 0, bitmap.width, bitmap.height).data;
+  } finally {
+    // Release the scratch backing buffer immediately so peak RGBA memory is never retained after reads.
+    readerCanvas.width = 0;
+    readerCanvas.height = 0;
+  }
 }
 
-function toneKey(tone: PageTone, regions: readonly Rect[]): string {
+function toneKey(
+  tone: PageTone,
+  regions: readonly Rect[],
+  pageSize?: { readonly width: number; readonly height: number },
+): string {
   if (tone !== 'dark' || regions.length === 0) return tone;
-  return `${tone}|${regions.map((rect) => rect.map((value) => Math.round(value)).join(',')).join(';')}`;
+  const dims = pageSize ? `${Math.round(pageSize.width)}x${Math.round(pageSize.height)}|` : '';
+  return `${tone}|${dims}${regions.map((rect) => rect.map((value) => Math.round(value)).join(',')).join(';')}`;
 }
 
 function canvasFromImageData(data: ImageData): CanvasImageSource | null {
@@ -90,7 +107,7 @@ function tonedEntryOf(
   pageSize?: { readonly width: number; readonly height: number },
   artRects: readonly Rect[] = [],
 ): TonedEntry | null {
-  const key = toneKey(tone, artRects);
+  const key = toneKey(tone, artRects, pageSize);
   const existing = tonedCache.get(bitmap);
   if (existing && existing.key === key) return existing;
   if (tone === 'sepia') {

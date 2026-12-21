@@ -63,7 +63,17 @@ describe('the side panel\'s search', () => {
 
   it('folds ligatures and curly apostrophes as the book search does', () => {
     const partial = matchedParts('The \ufb01re giant', searchWords('f')).filter((part) => part.matched).map((part) => part.text);
-    expect([matchesAll([fold('The \ufb01re giant')], searchWords('fire')), matchesAll([fold('Hag\u2019s Hut')], searchWords("hag's")), partial]).toEqual([true, true, ['\ufb01']]);
+    const beforeIntoFi = matchedParts('de\ufb01ne', searchWords('def')).filter((part) => part.matched).map((part) => part.text);
+    const beforeIntoFfi = matchedParts('o\ufb03ce', searchWords('off')).filter((part) => part.matched).map((part) => part.text);
+    const trailingLigature = matchedParts('de\ufb01', searchWords('def')).filter((part) => part.matched).map((part) => part.text);
+    expect([
+      matchesAll([fold('The \ufb01re giant')], searchWords('fire')),
+      matchesAll([fold('Hag\u2019s Hut')], searchWords("hag's")),
+      partial,
+      beforeIntoFi,
+      beforeIntoFfi,
+      trailingLigature,
+    ]).toEqual([true, true, ['\ufb01'], ['de\ufb01'], ['o\ufb03'], ['de\ufb01']]);
   });
 
   it('takes a one-letter word before the last as a word of its own, and the last, still being typed, as a start', () => {

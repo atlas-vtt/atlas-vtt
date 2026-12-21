@@ -77,9 +77,13 @@ function internalLinkOf(cm: CodeMirrorView, target: EventTarget | null, event: M
   if (!clickable) return null;
   let linkText: string | null = null;
   if (typeof cm.posAtDOM === 'function' && typeof cm.state?.doc?.lineAt === 'function') {
-    const pos = cm.posAtDOM(live);
-    const line = cm.state.doc.lineAt(pos);
-    linkText = linkTextAt(line.text, pos - line.from);
+    try {
+      const pos = cm.posAtDOM(live);
+      const line = cm.state.doc.lineAt(pos);
+      linkText = linkTextAt(line.text, pos - line.from);
+    } catch {
+      linkText = null;
+    }
   }
   if (!linkText && live.classList.contains('cm-hmd-internal-link')) linkText = live.textContent?.trim() || null;
   return linkText && !EXTERNAL_SCHEME.test(linkText) ? linkText : null;

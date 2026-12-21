@@ -72,11 +72,15 @@ export function useZenBars(frame: RefObject<HTMLElement | null>, zen: boolean): 
         const rect = bar.getBoundingClientRect();
         return { name: nameOf(bar), left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom };
       });
-      geoDirty = false;
+      const animating = element.hasAttribute('data-flying') || (typeof element.getAnimations === 'function' && element.getAnimations().length > 0);
+      if (!animating) geoDirty = false;
       return true;
     };
 
-    const handleMutations = (records: readonly MutationRecord[]): void => {
+    const handleFrameMutations = (records: readonly MutationRecord[]): void => {
+      if (records.length > 0) geoDirty = true;
+    };
+    const handleTreeMutations = (records: readonly MutationRecord[]): void => {
       let scheduleSoon = false;
       for (const record of records) {
         if (record.type === 'childList') {
@@ -87,8 +91,6 @@ export function useZenBars(frame: RefObject<HTMLElement | null>, zen: boolean): 
         } else if (record.attributeName === BAR_ATTRIBUTE) {
           barsDirty = true;
           geoDirty = true;
-        } else if (record.attributeName === 'style' || record.attributeName === 'class') {
-          if (record.target === element) geoDirty = true;
         } else if (record.attributeName === 'data-atlas-panel-hold' || record.attributeName === 'aria-expanded') {
           holdDirty = true;
           scheduleSoon = true;
@@ -96,16 +98,24 @@ export function useZenBars(frame: RefObject<HTMLElement | null>, zen: boolean): 
       }
       if (scheduleSoon) schedule();
     };
-    const mutationObserver = typeof win.MutationObserver === 'function' ? new win.MutationObserver(handleMutations) : null;
-    mutationObserver?.observe(element, {
+    const frameObserver = typeof win.MutationObserver === 'function' ? new win.MutationObserver(handleFrameMutations) : null;
+    frameObserver?.observe(element, {
+      subtree: false,
+      attributes: true,
+      attributeFilter: ['style', 'class', 'data-flying', 'data-place'],
+    });
+    const treeObserver = typeof win.MutationObserver === 'function' ? new win.MutationObserver(handleTreeMutations) : null;
+    treeObserver?.observe(element, {
       subtree: true,
       childList: true,
       attributes: true,
-      attributeFilter: [BAR_ATTRIBUTE, 'style', 'class', 'data-atlas-panel-hold', 'aria-expanded'],
+      attributeFilter: [BAR_ATTRIBUTE, 'data-atlas-panel-hold', 'aria-expanded'],
     });
     const drainMutations = (): void => {
-      const pending = mutationObserver?.takeRecords();
-      if (pending && pending.length > 0) handleMutations(pending);
+      const pendingFrame = frameObserver?.takeRecords();
+      if (pendingFrame && pendingFrame.length > 0) handleFrameMutations(pendingFrame);
+      const pendingTree = treeObserver?.takeRecords();
+      if (pendingTree && pendingTree.length > 0) handleTreeMutations(pendingTree);
     };
 
     // Until the pointer first moves, the bars it is over are the ones the browser says it hovers.
@@ -241,6 +251,7 @@ export function useZenBars(frame: RefObject<HTMLElement | null>, zen: boolean): 
     for (const [type, listener] of onWindow) win.addEventListener(type, listener, { capture: true, passive: true });
     win.addEventListener('resize', markGeoDirty, { passive: true });
     doc.addEventListener('pointerout', away as EventListener);
+    element.addEventListener('pointerenter', markGeoDirty, { passive: true });
     element.addEventListener('focusin', later);
     element.addEventListener('focusout', later);
     settle();
@@ -248,12 +259,14 @@ export function useZenBars(frame: RefObject<HTMLElement | null>, zen: boolean): 
       live = false;
       win.cancelAnimationFrame(frameId);
       win.clearTimeout(restTimer);
-      mutationObserver?.disconnect();
+      frameObserver?.disconnect();
+      treeObserver?.disconnect();
       resizeObserver?.disconnect();
       setShown(null);
       for (const [type, listener] of onWindow) win.removeEventListener(type, listener, { capture: true });
       win.removeEventListener('resize', markGeoDirty);
       doc.removeEventListener('pointerout', away as EventListener);
+      element.removeEventListener('pointerenter', markGeoDirty);
       element.removeEventListener('focusin', later);
       element.removeEventListener('focusout', later);
     };

@@ -85,11 +85,14 @@ describe('the create map tool', () => {
     panel.drag(mapLayer(panel), [20, 20], [25, 200]);
     expect(confirmForm(panel)).toBeNull();
 
-    panel.drag(mapLayer(panel), [20, 20], [200, 300]);
+    panel.drag(mapLayer(panel), [170, 20], [280, 300]);
     await panel.settle();
 
     expect(confirmForm(panel)).not.toBeNull();
-    expect(nameInput(panel)?.value).toBe(t('reader.map.name', { book: 'Deep Dwellers', page: 1 }));
+    const expectedTitle = t('reader.map.name', { book: 'Deep Dwellers', page: 1 });
+    expect(nameInput(panel)?.value).toBe(expectedTitle);
+    // Default map name is already populated on initial mount so the full text is selected on open.
+    expect([nameInput(panel)?.selectionStart, nameInput(panel)?.selectionEnd]).toEqual([0, expectedTitle.length]);
 
     // Edit name and submit via form
     panel.type(nameInput(panel), 'Sunken Temple');
@@ -111,7 +114,7 @@ describe('the create map tool', () => {
     const api = mapsApi();
     const { panel } = await opened(api);
     panel.click(mapToolBtn(panel));
-    panel.drag(mapLayer(panel), [20, 20], [200, 300]);
+    panel.drag(mapLayer(panel), [170, 20], [280, 300]);
     await panel.settle();
 
     panel.click(sceneBtn(panel));
@@ -139,11 +142,11 @@ describe('the create map tool', () => {
     panel.click(mapToolBtn(panel));
     await panel.settle();
 
-    // Click inside the image (screen box is 300x400 for 600x800 page -> x=150, y=150 is page (300, 300))
+    // Click inside the image on cover page 0 (right slot of 1200x800 spread in 300x400 box -> x=[175..275], y=[50..300])
     const layer = mapLayer(panel);
     act(() => {
-      layer?.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0, clientX: 150, clientY: 150 }));
-      layer?.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0, clientX: 150, clientY: 150 }));
+      layer?.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0, clientX: 225, clientY: 150 }));
+      layer?.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0, clientX: 225, clientY: 150 }));
     });
     await panel.settle();
 
@@ -194,7 +197,7 @@ describe('the create map tool', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const { panel } = await opened(api);
     panel.click(mapToolBtn(panel));
-    panel.drag(mapLayer(panel), [20, 20], [200, 300]);
+    panel.drag(mapLayer(panel), [170, 20], [280, 300]);
     await panel.settle();
 
     // Failure keeps box open and shows error notice
@@ -212,10 +215,93 @@ describe('the create map tool', () => {
     expect(mapLayer(panel)).not.toBeNull();
 
     // Turning pages drops any open box
-    panel.drag(mapLayer(panel), [20, 20], [200, 300]);
+    panel.drag(mapLayer(panel), [170, 20], [280, 300]);
     await panel.settle();
     expect(confirmForm(panel)).not.toBeNull();
     panel.click(named(panel, t('book.next')));
+    await panel.settle();
+    expect(confirmForm(panel)).toBeNull();
+  });
+
+  it('portals into the spread layer outside .asi-reader-page__clip on cropped single pages and discards empty-margin drags', async () => {
+    const api = mapsApi();
+    const { panel, job } = await opened(api);
+    act(() => {
+      job.reader.store.setState((record) => ({ ...record, crop: { mode: 'custom', x: 0.1, y: 0.1 } }));
+    });
+    await panel.settle();
+    panel.click(mapToolBtn(panel));
+    await panel.settle();
+
+    // Dragging purely in the empty left slot of cover page 0 discards immediately without opening MapConfirm.
+    panel.drag(mapLayer(panel), [20, 40], [120, 260]);
+    await panel.settle();
+    expect(confirmForm(panel)).toBeNull();
+
+    // Dragging on the cropped page opens MapConfirm inside .asi-reader-tool--spread, outside .asi-reader-page__clip.
+    panel.drag(mapLayer(panel), [170, 40], [270, 260]);
+    await panel.settle();
+    const form = confirmForm(panel);
+    expect(form).not.toBeNull();
+    expect(form?.closest('.asi-reader-tool--spread')).not.toBeNull();
+    expect(form?.closest('.asi-reader-page__clip')).toBeNull();
+  });
+
+  it('closes only the open Collection Select dropdown on Escape without destroying the map selection', async () => {
+    const api = mapsApi();
+    const { panel } = await opened(api);
+    panel.click(mapToolBtn(panel));
+    panel.drag(mapLayer(panel), [170, 20], [280, 300]);
+    await panel.settle();
+
+    const trigger = panel.host.querySelector<HTMLButtonElement>('.asi-map-confirm [role="combobox"]');
+    panel.click(trigger);
+    await panel.settle();
+    const option = panel.host.querySelector<HTMLButtonElement>('.asi-map-confirm [role="option"]');
+    expect(option).not.toBeNull();
+
+    // First Escape closes the dropdown and keeps MapConfirm open.
+    const takenByBook = panel.key(option, 'Escape');
+    await panel.settle();
+    expect(takenByBook).toBe(false);
+    expect(panel.host.querySelector('.asi-map-confirm [role="listbox"]')).toBeNull();
+    expect(confirmForm(panel)).not.toBeNull();
+
+    // Second Escape drops the map selection.
+    panel.key(trigger, 'Escape');
+    await panel.settle();
+    expect(confirmForm(panel)).toBeNull();
+  });
+
+  it('does not leak an in-flight save box, spinner, or failed retry onto the next spread after turning pages', async () => {
+    let failSave: (reason: Error) => void = () => undefined;
+    const api = mapsApi(() => new Promise<CreatedMap>((_resolve, reject) => {
+      failSave = reject;
+    }));
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { panel } = await opened(api);
+    panel.click(named(panel, t('book.next')));
+    await panel.settle();
+    panel.click(mapToolBtn(panel));
+    await panel.settle();
+
+    panel.drag(mapLayer(panel), [75, 50], [225, 350]);
+    await panel.settle();
+    panel.click(addBtn(panel));
+    await panel.settle();
+    expect(addBtn(panel)?.getAttribute('aria-busy')).toBe('true');
+
+    // Turn to the next page while save is in flight: box and dimmer clear immediately.
+    panel.click(named(panel, t('book.previous')));
+    await panel.settle();
+    expect(confirmForm(panel)).toBeNull();
+    expect(panel.host.querySelector('.asi-book-dim')?.hasAttribute('data-active')).toBe(false);
+
+    // Rejecting the stale save does not resurrect a confirm box on the new page.
+    await act(async () => {
+      failSave(new Error('disk full'));
+      await Promise.resolve();
+    });
     await panel.settle();
     expect(confirmForm(panel)).toBeNull();
   });

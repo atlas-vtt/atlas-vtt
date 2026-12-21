@@ -158,4 +158,22 @@ describe('Escape in a book', () => {
     idle();
     expect([keys.escape(pressed), wanted.at(-1)]).toEqual([false, false]);
   });
+
+  it('yields Escape to an open listbox or expanded combobox so dropdowns close without dropping the outer overlay', () => {
+    const keys = new ScanKeys();
+    const called: string[] = [];
+    keys.useEscape(() => called.push('inside') > 0);
+    const option = element('<div role="listbox"><button type="button" role="option">A</button></div>', '[role="option"]');
+    const openCombo = element('<button type="button" role="combobox" aria-expanded="true">Pick</button>', '[role="combobox"]');
+    const closedCombo = element('<button type="button" role="combobox" aria-expanded="false">Pick</button>', '[role="combobox"]');
+    const dispatchEscape = (target: Element): boolean => {
+      let used = false;
+      target.addEventListener('keydown', (event) => {
+        if (event instanceof KeyboardEvent) used = keys.escape(event);
+      }, { once: true });
+      target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      return used;
+    };
+    expect([dispatchEscape(option), dispatchEscape(openCombo), dispatchEscape(closedCombo), called]).toEqual([false, false, true, ['inside']]);
+  });
 });

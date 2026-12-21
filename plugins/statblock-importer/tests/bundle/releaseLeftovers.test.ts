@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { BUILT_IN_TEMPLATES } from '../../src/atlasModel/statblocks/presets';
+import { extractingTexts as deExtracting } from '../../src/i18n/locales/de/extracting';
 import { en } from '../../src/i18n/locales/en';
 import { extractingTexts } from '../../src/i18n/locales/en/extracting';
+import { extractingTexts as zhExtracting } from '../../src/i18n/locales/zh/extracting';
 import { SRD_MONSTER_NAMES } from '../../src/scan/fiveE/knownNames';
-import { releaseLeftovers } from '../../vite/releaseLeftovers.mts';
+import { extractingLocaleModules, releaseLeftovers } from '../../vite/releaseLeftovers.mts';
 
 /** Each thing the release must not hold, put into a bundle that holds nothing of extraction. */
 const CLEAN = `const a=${JSON.stringify(en['tokens.command'])};function b(){return a}`;
@@ -31,8 +33,18 @@ describe('what the release must not hold', () => {
     expect(releaseLeftovers(`${CLEAN}const n=${list(5)}`)).toEqual([]);
   });
 
-  it('finds a text only extraction shows, and none the release shows too', () => {
+  it('finds a text only extraction shows across every registered locale, and none the release shows too', () => {
     expect(releaseLeftovers(`${CLEAN}const e=${JSON.stringify(extractingTexts['entry.command'])}`)).toHaveLength(1);
+    expect(releaseLeftovers(`${CLEAN}const d=${JSON.stringify(deExtracting['entry.command'])}`)).toHaveLength(1);
+    expect(releaseLeftovers(`${CLEAN}const z=${JSON.stringify(zhExtracting['scan.zeroHint'])}`)).toHaveLength(1);
     expect(releaseLeftovers(`${CLEAN}const e=${JSON.stringify(en['library.findPdf'])}`)).toEqual([]);
+  });
+
+  it('flags rendered extracting locale modules while ignoring tree-shaken and release locale modules', () => {
+    expect(extractingLocaleModules({
+      '/repo/plugins/statblock-importer/src/i18n/locales/de/reader.ts': { renderedLength: 420 },
+      '/repo/plugins/statblock-importer/src/i18n/locales/de/extracting/index.ts': { renderedLength: 0 },
+      '/repo/plugins/statblock-importer/src/i18n/locales/fr/extracting/scan.ts': { renderedLength: 128 },
+    })).toEqual(['/repo/plugins/statblock-importer/src/i18n/locales/fr/extracting/scan.ts']);
   });
 });

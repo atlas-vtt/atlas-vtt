@@ -13,6 +13,7 @@ beforeEach(() => {
 afterEach(() => {
   shown?.unmount();
   shown = null;
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
@@ -203,4 +204,61 @@ it('skips layout reads, DOM queries, and rAF when moving outside the panel, over
   pointer(window, 'pointerup', { clientX: 600, clientY: 500 });
   frames();
   expect(shows()).toBe('');
+});
+
+it('does not lock mid-flight geometry while data-flying or animating and refreshes on pointerenter and data-place changes', () => {
+  const { frame, shows } = panel();
+  const header = frame.querySelector<HTMLElement>('header')!;
+  const setOffset = (dx: number): void => {
+    const shift = (el: HTMLElement, name: string): void => {
+      const [left, top, right, bottom] = BOXES[name] ?? [0, 0, 0, 0];
+      el.getBoundingClientRect = () => ({ left: left + dx, top, right: right + dx, bottom, x: left + dx, y: top, width: right - left, height: bottom - top, toJSON: () => ({}) });
+    };
+    shift(frame, 'frame');
+    shift(header, 'top');
+    shift(frame.querySelector<HTMLElement>('.bar')!, 'bar');
+    shift(frame.querySelector<HTMLElement>('aside')!, 'side');
+  };
+
+  // Start mid-flight shifted by +300px, read geometry during flight, then land at +0px.
+  act(() => frame.setAttribute('data-flying', 'true'));
+  setOffset(300);
+  move(500, 120);
+  expect(shows()).toBe('header');
+  setOffset(0);
+  act(() => frame.removeAttribute('data-flying'));
+  // Once settled at original position, hovering the landed header works immediately (not stuck at +300px).
+  move(150, 120);
+  expect(shows()).toBe('header');
+
+  // Shifting viewport offset without resizing (workspace split) recovers on pointerenter.
+  move(500, 500);
+  expect(shows()).toBe('');
+  setOffset(250);
+  pointer(frame, 'pointerenter', { clientX: 650, clientY: 500 });
+  move(650, 120);
+  expect(shows()).toBe('header');
+
+  // Changing data-place also invalidates cached geometry.
+  move(650, 500);
+  setOffset(0);
+  act(() => frame.setAttribute('data-place', 'right'));
+  move(150, 120);
+  expect(shows()).toBe('header');
+});
+
+it('ignores style and class mutations on descendants so virtualized lists never invalidate panel geometry', () => {
+  const { frame, shows } = panel();
+  const page = frame.querySelector<HTMLElement>('.page')!;
+  const frameRect = vi.spyOn(frame, 'getBoundingClientRect');
+  move(500, 500);
+  expect(shows()).toBe('');
+  frameRect.mockClear();
+
+  act(() => {
+    page.style.transform = 'translateY(120px)';
+    page.classList.add('scrolled');
+  });
+  move(510, 510);
+  expect(frameRect).not.toHaveBeenCalled();
 });

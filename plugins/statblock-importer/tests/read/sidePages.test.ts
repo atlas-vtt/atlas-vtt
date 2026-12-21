@@ -268,4 +268,20 @@ describe('the side panel\'s pages', () => {
       Reflect.deleteProperty(window, 'ResizeObserver');
     }
   });
+
+  it('dispatches initial thumbnails immediately on Retina displays and non-232px sidebars without triggering resize debounce', () => {
+    const origDpr = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
+    Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: 2 });
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(340);
+    try {
+      const { asked } = mounted();
+      // Should dispatch well before THUMB_RESIZE_WAIT_MS (140ms).
+      wait(THUMB_WAIT_MS);
+      expect(asked.length).toBeGreaterThan(0);
+    } finally {
+      vi.restoreAllMocks();
+      if (origDpr) Object.defineProperty(window, 'devicePixelRatio', origDpr);
+      else Reflect.deleteProperty(window, 'devicePixelRatio');
+    }
+  });
 });

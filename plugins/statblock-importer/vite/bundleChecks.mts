@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import postcss from 'postcss';
 import type { Plugin } from 'vite';
-import { releaseLeftovers } from './releaseLeftovers.mts';
+import { extractingLocaleModules, releaseLeftovers } from './releaseLeftovers.mts';
 
 /**
  * Checks the built companion and fails the build on what it must never contain: network code
@@ -71,7 +71,13 @@ export function bundleChecks(manifestPath: string, description: string | null = 
       if (outside.length) this.error(`The build read files outside ${root}: ${outside.slice(0, 5).join(' | ')}`);
       for (const file of Object.values(bundle)) {
         if (file.type === 'chunk') {
-          const problems = [...networkCalls(file.code), ...codeFromStrings(file.code), ...(release ? releaseLeftovers(file.code) : [])];
+          const leakedLocales = release ? extractingLocaleModules(file.modules) : [];
+          const problems = [
+            ...networkCalls(file.code),
+            ...codeFromStrings(file.code),
+            ...(release ? releaseLeftovers(file.code) : []),
+            ...(leakedLocales.length ? [`extracting locale modules (${leakedLocales.slice(0, 3).join(' | ')})`] : []),
+          ];
           if (problems.length) this.error(`${file.fileName} contains ${problems.join(', ')}`);
         } else if (file.fileName.endsWith('.css')) {
           const css = typeof file.source === 'string' ? file.source : new TextDecoder().decode(file.source);

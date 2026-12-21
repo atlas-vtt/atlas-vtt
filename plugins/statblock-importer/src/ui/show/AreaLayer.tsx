@@ -37,6 +37,8 @@ export interface AreaLayerProps<T extends PagePicture = PagePicture> {
   readonly dispatch: React.Dispatch<ShowAction>;
   readonly pictures: readonly T[];
   readonly onPickPicture: (picture: T) => void;
+  /** Optional predicate rejecting boxes that cover no captureable content (e.g. empty spread margin). */
+  readonly acceptRect?: (rect: Rect) => boolean;
   /** Optional faint dashed frame marking a previously shown region. */
   readonly shownRect?: Rect | null;
   readonly layerClassName?: string;
@@ -57,6 +59,7 @@ export function AreaLayer<T extends PagePicture = PagePicture>({
   dispatch,
   pictures,
   onPickPicture,
+  acceptRect,
   shownRect = null,
   layerClassName = 'asi-show-layer',
   areaClassName = 'asi-show-area',
@@ -96,7 +99,13 @@ export function AreaLayer<T extends PagePicture = PagePicture>({
       onPointerUp={(event) => {
         if (press.up()) return;
         const width = layer.current?.getBoundingClientRect().width ?? 0;
-        dispatch({ type: 'release', at: pointAt(event), size, least: width > 0 ? (LEAST_DRAG_PX * size.width) / width : Infinity });
+        dispatch({
+          type: 'release',
+          at: pointAt(event),
+          size,
+          least: width > 0 ? (LEAST_DRAG_PX * size.width) / width : Infinity,
+          ...(acceptRect && { accept: acceptRect }),
+        });
       }}
       onPointerCancel={() => {
         press.cancel();
@@ -116,7 +125,7 @@ export function AreaLayer<T extends PagePicture = PagePicture>({
           className={areaClassName}
           onHold={(grip, at) => dispatch({ type: 'hold', grip, at })}
           onMove={(at) => dispatch({ type: 'move', at })}
-          onLetGo={(rect) => dispatch({ type: 'letGo', rect })}
+          onLetGo={(rect) => dispatch({ type: 'letGo', rect, ...(acceptRect && { accept: acceptRect }) })}
           onCancel={() => dispatch({ type: 'drop' })}
         >
           {!held && children}

@@ -3,7 +3,6 @@ import { croppedPageSize, NO_CROP, type CropInsets } from '../../read/pageCrop';
 import type { TurnSlot } from '../../read/pageTurn';
 import type { PageTone } from '../../read/readerTypes';
 import { viewOf, viewPages, viewSlots } from '../../read/spreads';
-import type { PageBitmap } from '../../worker/protocol';
 import { warmTonedBitmap } from '../common/drawTonedBitmap';
 import { useBookSession, usePageCount } from '../panel/PanelContext';
 import { useSpreadLayerHost } from '../tools/toolHosts';
@@ -13,7 +12,7 @@ import { pageRenderScale } from './spreadZoom';
 import { pageMarks } from './leafMarks';
 import { cachedPageArtRects, hasCachedPageArtRects, warmPageArtRects } from './usePageArtRects';
 import { usePageTurn } from './usePageTurn';
-import { usePreload, useSettled } from './useScanRender';
+import { usePreload, useSettled, type RenderedPage } from './useScanRender';
 import { useSpreadRoom, type Room } from './useSpreadRoom';
 import { useSpreadZoom } from './useSpreadZoom';
 import { useWheelTurns } from './useWheelTurns';
@@ -50,7 +49,7 @@ export interface PageSlot {
   /** Delay before requesting an uncached render while scrubbing rapidly through pages. */
   readonly deferRenderMs?: number;
   /** Last live page image drawn in this slot, kept visible until the new page renders so rapid turns never flash dark. */
-  readonly slotFallback?: RefObject<PageBitmap | null>;
+  readonly slotFallback?: RefObject<RenderedPage | null>;
   /** A press on the page itself while nothing is drawn: the spread may pan. */
   readonly onEmptyPress: (event: React.PointerEvent<HTMLElement>) => void;
 }
@@ -90,7 +89,7 @@ export function SpreadView({
   const spreadLayerHost = useSpreadLayerHost();
   const heldDocument = useRef<object>(job.document);
   const docId = useRef(0);
-  const slotFallbacks = useRef<Record<'single' | 'left' | 'right', { current: PageBitmap | null }>>({
+  const slotFallbacks = useRef<Record<'single' | 'left' | 'right', { current: RenderedPage | null }>>({
     single: { current: null },
     left: { current: null },
     right: { current: null },
@@ -194,7 +193,7 @@ export function SpreadView({
     scrub.controller = controller;
     void Promise.all(missing.map(async ({ page, side }) => {
       const bitmap = await doc.pageImage(page, null, ahead, controller.signal).catch(() => null);
-      if (bitmap && !controller.signal.aborted && heldDocument.current === doc) slotFallbacks.current[side].current = bitmap;
+      if (bitmap && !controller.signal.aborted && heldDocument.current === doc) slotFallbacks.current[side].current = { bitmap, page };
     })).finally(() => {
       if (scrubRef.current.controller === controller) {
         scrubRef.current.busy = false;

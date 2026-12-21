@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PageBitmap } from '../../src/worker/protocol';
 import { captureScale, captureSlices, stitchBitmaps, type CaptureSpec } from '../../src/ui/show/captureImage';
-import { singlePageSpace, splitSpreadRect, spreadPictures, twoPageSpace } from '../../src/ui/show/spreadCapture';
+import { singlePageSpace, splitSpreadRect, spreadPictures, spreadSlotSpace, twoPageSpace } from '../../src/ui/show/spreadCapture';
 import { NO_CROP } from '../../src/read/pageCrop';
 import { NO_AREA, showReducer, type ShowAction, type ShowState } from '../../src/ui/show/showState';
 
@@ -105,6 +105,26 @@ describe('spread coordinate space and splitting', () => {
     expect(spreadPictures(space, byPage)).toEqual([
       { page: 1, rect: [40, 50, 300, 400], order: 1, sourceRect: [40, 50, 300, 400], draws: [0, 1] },
       { page: 2, rect: [620, 30, 820, 330], order: 4, sourceRect: [20, 30, 220, 330], draws: [4] },
+    ]);
+  });
+
+  it('positions cropped single-page slots and single-sided spread slots accurately in spreadSlotSpace', () => {
+    const crop = { top: 0.1, bottom: 0.1, left: 0.1, right: 0.1 };
+    const slot = { width: 480, height: 640 };
+
+    // Single-page layout with active crop: 1 slot wide, full crop offset applied.
+    const single = spreadSlotSpace([0], () => PAGE, slot, crop);
+    expect(single.size).toEqual(slot);
+    expect(splitSpreadRect(single, [40, 60, 440, 560])).toEqual([
+      { page: 0, pageSize: PAGE, rect: [100, 140, 500, 640], offsetY: 0 },
+    ]);
+
+    // Cover page in spread layout ([null, 0]): page sits in the right slot; left slot produces no slices.
+    const cover = spreadSlotSpace([null, 0], () => PAGE, slot, crop);
+    expect(cover.size).toEqual({ width: 960, height: 640 });
+    expect(splitSpreadRect(cover, [20, 20, 400, 400])).toEqual([]);
+    expect(splitSpreadRect(cover, [500, 40, 900, 500])).toEqual([
+      { page: 0, pageSize: PAGE, rect: [80, 120, 480, 580], offsetY: 0 },
     ]);
   });
 });

@@ -101,15 +101,15 @@ export const SidePages = React.memo(function SidePages({ words, scroller, go }: 
   useRenderRevision(job.document);
   const cache = thumbCache(job.document);
   useEffect(() => job.document.retainThumbnails?.(), [job.document]);
-  const [room, setRoom] = useState({ width: INITIAL_RECT.width, density: 1 });
-  const { width: listWidth, density } = room;
+  const [room, setRoom] = useState({ width: INITIAL_RECT.width, density: 1, measured: false });
+  const { width: listWidth, density, measured } = room;
   const known = useRef(room);
   const observeElementRect = useCallback((instance: Parameters<typeof observeList>[0], cb: (rect: ScrollerRect) => void) => observeList(instance, (rect) => {
     cb(rect);
     const ratio = instance.scrollElement?.ownerDocument.defaultView?.devicePixelRatio ?? 1;
     // Only a new width or density draws the rows anew, not every height a resized panel passes through.
-    if (known.current.width === rect.width && known.current.density === ratio) return;
-    known.current = { width: rect.width, density: ratio };
+    if (known.current.measured && known.current.width === rect.width && known.current.density === ratio) return;
+    known.current = { width: rect.width, density: ratio, measured: true };
     setRoom(known.current);
   }), []);
   const width = Math.max(1, listWidth - 2 * PLATE_INSET);
@@ -172,15 +172,27 @@ export const SidePages = React.memo(function SidePages({ words, scroller, go }: 
     scheduler.attach(scroller.current);
     return () => scheduler.dispose();
   }, [scheduler, scroller]);
-  const prevLayout = useRef({ width, density, crop });
+  const prevLayout = useRef<{ initialized: boolean; scheduler: ThumbScheduler | null; width: number; density: number; crop: CropInsets }>({
+    initialized: false,
+    scheduler: null,
+    width,
+    density,
+    crop,
+  });
   useEffect(() => {
     if (!scheduler) return;
     const prev = prevLayout.current;
-    const resized = prev.width !== width || prev.density !== density || prev.crop !== crop;
-    prevLayout.current = { width, density, crop };
+    if (!measured) {
+      prevLayout.current = { initialized: false, scheduler, width, density, crop };
+      scheduler.refresh();
+      return;
+    }
+    const resized = prev.initialized && prev.scheduler === scheduler
+      && (prev.width !== width || prev.density !== density || prev.crop !== crop);
+    prevLayout.current = { initialized: true, scheduler, width, density, crop };
     if (resized) scheduler.notifyResize(THUMB_RESIZE_WAIT_MS);
     else scheduler.refresh();
-  }, [scheduler, pages, width, density, crop]);
+  }, [scheduler, pages, width, density, crop, measured]);
   if (pages.length === 0) return <p className="asi-book-marks__empty">{t('reader.side.search.none')}</p>;
   return (
     <ul className="asi-reader-side__tree asi-reader-side__tree--virtual asi-reader-side__thumbs" style={{ height: rows.getTotalSize() }}>

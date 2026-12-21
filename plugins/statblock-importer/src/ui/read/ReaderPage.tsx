@@ -9,7 +9,7 @@ import { pointIn } from '../../read/spreads';
 import { BitmapCanvas } from '../common/BitmapCanvas';
 import type { PageSlot } from './SpreadView';
 import { usePageRender } from './useScanRender';
-import { usePageArtRects } from './usePageArtRects';
+import { cachedPageArtRects, usePageArtRects } from './usePageArtRects';
 import { useBookSession, usePanel } from '../panel/PanelContext';
 import { copyLink } from './bookLinks';
 import { BookmarkRibbon } from './BookmarkRibbon';
@@ -95,7 +95,9 @@ export function ReaderPage({ page, side, width, height, scale, base, crop = NO_C
   const needsText = focus.kind === 'selecting' || (focus.kind === 'selection' && focus.selection.page === page);
   const immediateData = mark !== null || focus.kind !== 'idle' || (hovered && settled);
   const data = useReaderPage(page, box, immediateData, pagingFast);
-  const bitmap = usePageRender(page, scale, base, deferRenderMs, slotFallback);
+  const rendered = usePageRender(page, scale, base, deferRenderMs, slotFallback);
+  const bitmap = rendered?.bitmap ?? null;
+  const bitmapPage = rendered?.page ?? page;
   const rawSize = job.document.pageSize(page);
   const size = useMemo(() => ({ width: rawSize.width, height: rawSize.height }), [rawSize.width, rawSize.height]);
   const cropped = isCropActive(crop);
@@ -109,6 +111,8 @@ export function ReaderPage({ page, side, width, height, scale, base, crop = NO_C
   }, [cropped, width, height, visible.width, visible.height, crop.left, crop.top]);
   const tone = useStore(job.reader.store, (record) => record.tone ?? 'paper');
   const artRects = usePageArtRects(job.document, page, tone === 'dark', deferRenderMs);
+  const bitmapSize = bitmapPage === page ? size : job.document.pageSize(bitmapPage);
+  const bitmapArtRects = bitmapPage === page ? artRects : (tone === 'dark' ? cachedPageArtRects(job.document, bitmapPage) : artRects);
   const all = useStore(job.reader.store, (record) => record.highlights);
   const highlights = useMemo(() => (all.some((each) => each.page === page) ? all.filter((each) => each.page === page) : NO_HIGHLIGHTS), [all, page]);
 
@@ -135,7 +139,7 @@ export function ReaderPage({ page, side, width, height, scale, base, crop = NO_C
   }, [page, pagingFast]);
 
   // A highlight shows it can be pressed: the pointer over it, and pressed.
-  const pointing = useHighlightPointer(highlights, size, surface);
+  const pointing = useHighlightPointer(highlights, size, surface, page);
   const overHighlight = pointing.over !== null && highlights.some((each) => each.id === pointing.over) ? pointing.over : null;
   const pressedHighlight = pointing.pressed !== null && highlights.some((each) => each.id === pointing.pressed) ? pointing.pressed : null;
 
@@ -206,7 +210,7 @@ export function ReaderPage({ page, side, width, height, scale, base, crop = NO_C
   };
   const content = (
     <>
-      <BitmapCanvas bitmap={bitmap} className="asi-book-page__canvas asi-region__canvas" label={t('book.pageLabel', { page: page + 1 })} tone={tone} pageSize={size} artRects={artRects} />
+      <BitmapCanvas bitmap={bitmap} className="asi-book-page__canvas asi-region__canvas" label={t('book.pageLabel', { page: page + 1 })} tone={tone} pageSize={bitmapSize} artRects={bitmapArtRects} />
       <HighlightMarks highlights={highlights} page={size} over={overHighlight} pressed={pressedHighlight} />
       {data && <FindMarks data={data} pageIndex={page} page={size} />}
       <FlashMarks pageIndex={page} page={size} />
@@ -233,6 +237,7 @@ export function ReaderPage({ page, side, width, height, scale, base, crop = NO_C
       onPointerMove={(event) => {
         enterPage();
         if (highlights.length > 0) pointing.move(event);
+        else if (pointing.over !== null || pointing.pressed !== null) pointing.leave();
       }}
       onPointerLeave={(event) => {
         if (pointing.over !== null || pointing.pressed !== null) pointing.leave();

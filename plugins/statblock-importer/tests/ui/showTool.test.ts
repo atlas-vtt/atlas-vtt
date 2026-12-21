@@ -238,4 +238,63 @@ describe('the show tool', () => {
     await panel.settle();
     expect([confirm(panel), showTool(panel)?.getAttribute('aria-pressed'), layer(panel) !== null]).toEqual([null, 'true', true]);
   });
+
+  it('clears an in-flight show box on page turn and does not resurrect it if the stale request fails', async () => {
+    let finish: (shown: boolean) => void = () => undefined;
+    const view = playerView(() => new Promise<boolean>((resolve) => { finish = resolve; }));
+    const panel = await opened(view);
+    await boxed(panel);
+    panel.click(confirm(panel));
+    await panel.settle();
+    expect(confirm(panel)?.getAttribute('aria-busy')).toBe('true');
+
+    panel.click(named(panel, t('book.next')));
+    await panel.settle();
+    expect(confirm(panel)).toBeNull();
+    expect(panel.host.querySelector('.asi-book-dim')?.hasAttribute('data-active')).toBe(false);
+
+    await act(async () => {
+      finish(false);
+      await Promise.resolve();
+    });
+    await panel.settle();
+    expect(confirm(panel)).toBeNull();
+  });
+
+  it('preserves isolated picture draws when retrying a clicked picture after failure', async () => {
+    let attempt = 0;
+    const view = playerView(() => Promise.resolve(++attempt > 1));
+    const vault = memoryApp();
+    const rig = await openBook({ library: tokenLibrary(), app: vault.app, playerView: view });
+    vi.spyOn(rig.job.document, 'imageDraws').mockResolvedValue([
+      { kind: 'mask', bbox: [0, 0, 10, 10], visible: null },
+      { kind: 'image', bbox: [100, 100, 500, 600], visible: [100, 100, 500, 600] },
+    ]);
+    const regionSpy = vi.spyOn(rig.job.document, 'regionImage').mockResolvedValue({
+      width: 100,
+      height: 100,
+      bitmap: null,
+      rgba: new Uint8ClampedArray(100 * 100 * 4),
+    });
+    const panel = mountPanel({ job: rig.job, vault });
+    await panel.settle();
+
+    panel.click(showTool(panel));
+    await panel.settle();
+    const target = layer(panel);
+    act(() => {
+      target?.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0, clientX: 150, clientY: 150 }));
+      target?.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0, clientX: 150, clientY: 150 }));
+    });
+    await panel.settle();
+
+    // First attempt returned false, leaving the box ready to retry with draws preserved.
+    expect(confirm(panel)).not.toBeNull();
+    panel.click(confirm(panel));
+    await panel.settle();
+
+    expect(regionSpy).toHaveBeenCalledTimes(2);
+    expect(regionSpy.mock.calls[0]?.[3]).toEqual([1]);
+    expect(regionSpy.mock.calls[1]?.[3]).toEqual([1]);
+  });
 });

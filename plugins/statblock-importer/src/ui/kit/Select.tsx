@@ -53,6 +53,12 @@ export function Select<T extends string>({ value, options, onChange, labelledBy,
   };
 
   const onTriggerKeyDown = (event: React.KeyboardEvent): void => {
+    if (event.key === 'Escape' && isOpen) {
+      event.preventDefault();
+      event.stopPropagation();
+      close();
+      return;
+    }
     const step = STEP[event.key];
     if (step === undefined) return;
     event.preventDefault();
@@ -74,6 +80,7 @@ export function Select<T extends string>({ value, options, onChange, labelledBy,
       buttons[event.key === 'Home' ? 0 : buttons.length - 1]?.focus();
     } else if (event.key === 'Escape' || event.key === 'Tab') {
       event.preventDefault();
+      if (event.key === 'Escape') event.stopPropagation();
       close();
     }
   };

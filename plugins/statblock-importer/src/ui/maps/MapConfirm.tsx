@@ -11,6 +11,7 @@ export interface MapConfirmProps {
   readonly collectionId: string;
   readonly onCollectionChange: (id: string) => void;
   readonly busy: 'map' | 'scene' | null;
+  readonly canSave?: boolean;
   readonly onSave: (createScene: boolean) => void;
   readonly onCancel: () => void;
 }
@@ -26,6 +27,7 @@ export function MapConfirm({
   collectionId,
   onCollectionChange,
   busy,
+  canSave = true,
   onSave,
   onCancel,
 }: MapConfirmProps): React.JSX.Element {
@@ -34,7 +36,7 @@ export function MapConfirm({
   const collectionLabelId = useId();
   const [at, setAt] = useState<{ place: AnchorPlace; shift: number }>({ place: 'below', shift: 0 });
   const options = useMemo(() => collections.map((collection) => ({ value: collection.id, label: collection.name })), [collections]);
-  const disabled = busy !== null || name.trim() === '' || collectionId === '';
+  const disabled = busy !== null || !canSave || name.trim() === '' || collectionId === '';
 
   useEffect(() => {
     const field = input.current;
@@ -60,7 +62,7 @@ export function MapConfirm({
       style={{ '--asi-show-shift': `${at.shift}px` } as React.CSSProperties}
       onPointerDown={(event) => event.stopPropagation()}
       onKeyDown={(event) => {
-        if (event.key !== 'Escape') return;
+        if (event.key !== 'Escape' || event.defaultPrevented) return;
         event.preventDefault();
         event.stopPropagation();
         if (busy === null) onCancel();

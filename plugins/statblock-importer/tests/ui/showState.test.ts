@@ -40,9 +40,32 @@ describe('the box of a page to show the players', () => {
     expect(showReducer(NO_AREA, { type: 'drop' })).toBe(NO_AREA);
   });
 
-  it('goes as the pages turn, drawn or being drawn', () => {
+  it('goes as the pages turn, whether being drawn, boxed, or showing', () => {
     expect(showReducer(drawn({ x: 100, y: 100 }, { x: 300, y: 160 }), { type: 'turned' })).toEqual(NO_AREA);
     expect(run([{ type: 'start', page: 2, at: { x: 1, y: 1 } }, { type: 'turned' }])).toEqual(NO_AREA);
+    expect(showReducer(showReducer(drawn({ x: 100, y: 100 }, { x: 300, y: 160 }), { type: 'show' }), { type: 'turned' })).toEqual(NO_AREA);
+  });
+
+  it('drops boxes rejected by accept on release or resize and keeps showPicture source across retry', () => {
+    expect(run([
+      { type: 'start', page: 2, at: { x: 10, y: 10 } },
+      { type: 'drag', at: { x: 100, y: 100 } },
+      { type: 'release', at: { x: 100, y: 100 }, size: PAGE, least: 4, accept: () => false },
+    ])).toEqual(NO_AREA);
+
+    const picked = showReducer(NO_AREA, {
+      type: 'showPicture',
+      page: 2,
+      rect: [50, 60, 250, 360],
+      source: { page: 2, rect: [50, 60, 250, 360], draws: [1, 3] },
+    });
+    expect(showReducer(picked, { type: 'failed' })).toEqual({
+      kind: 'boxed',
+      page: 2,
+      rect: [50, 60, 250, 360],
+      held: null,
+      source: { page: 2, rect: [50, 60, 250, 360], draws: [1, 3] },
+    });
   });
 
   it('is shown once while it is shown: no new box, no second show, no move; gone once shown, back if Atlas refused it', () => {
