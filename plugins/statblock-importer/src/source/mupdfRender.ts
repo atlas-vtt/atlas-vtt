@@ -14,6 +14,43 @@ export interface RegionRender {
 /** Largest side of a render, in pixels, so one call cannot ask for gigabytes. */
 export const MAX_RENDER_SIDE = 8192;
 
+const IS_LITTLE_ENDIAN = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
+
+function rgbToRgba(source: Uint8Array | Uint8ClampedArray, width: number, height: number, stride: number): Uint8ClampedArray {
+  const rgba = new Uint8ClampedArray(width * height * 4);
+  if (IS_LITTLE_ENDIAN) {
+    const out = new Uint32Array(rgba.buffer);
+    if (stride === width * 3) {
+      for (let i = 0, from = 0, len = out.length; i < len; i++, from += 3) {
+        out[i] = source[from]! | (source[from + 1]! << 8) | (source[from + 2]! << 16) | 0xff000000;
+      }
+    } else {
+      for (let y = 0; y < height; y++) {
+        let from = y * stride;
+        let outIndex = y * width;
+        const end = outIndex + width;
+        for (; outIndex < end; outIndex++, from += 3) {
+          out[outIndex] = source[from]! | (source[from + 1]! << 8) | (source[from + 2]! << 16) | 0xff000000;
+        }
+      }
+    }
+    return rgba;
+  }
+  for (let y = 0; y < height; y++) {
+    let from = y * stride;
+    let to = y * width * 4;
+    for (let x = 0; x < width; x++) {
+      rgba[to] = source[from]!;
+      rgba[to + 1] = source[from + 1]!;
+      rgba[to + 2] = source[from + 2]!;
+      rgba[to + 3] = 255;
+      from += 3;
+      to += 4;
+    }
+  }
+  return rgba;
+}
+
 /**
  * A render's pixels as RGBA. MuPDF's component count (`n`) already includes alpha, so it is the step
  * from one pixel to the next; a gray pixmap is spread over the three colours. A pixmap with alpha holds
@@ -24,8 +61,12 @@ export function toRgba(pixmap: Pixmap): RenderedImage {
   const height = pixmap.getHeight();
   const stride = pixmap.getStride();
   const step = pixmap.getNumberOfComponents();
-  const colours = step - pixmap.getAlpha();
+  const alphaCount = pixmap.getAlpha();
   const source = pixmap.getPixels();
+  if (alphaCount === 0 && step === 3) {
+    return { width, height, rgba: rgbToRgba(source, width, height, stride) };
+  }
+  const colours = step - alphaCount;
   const rgba = new Uint8ClampedArray(width * height * 4);
   for (let y = 0; y < height; y++) {
     let from = y * stride;

@@ -5,6 +5,7 @@ import { pictureSpec, renderPicture, renderPng } from '../scanJob/book/pictures'
 import type { ReaderPages } from '../scanJob/reading/statblockReader';
 import { HeldPdf } from './heldPdf';
 import { afterPanelFrame, layerOverridesOf, scaledCoverPng } from './pdfCoverReuse';
+import { ThumbWorkerPool } from './thumbWorkers';
 import { openRenderers, renderHelpers, workerScanPages } from './workerScanPages';
 import type { ImageDraw, PdfDocInfo, PdfLayer } from '../source/pdfTypes';
 import { BitmapCache } from '../worker/bitmapCache';
@@ -36,8 +37,14 @@ export interface PdfDocument {
   pageImage(page: number, rect: Rect | null, scale: number, signal: AbortSignal): Promise<PageBitmap>;
   /** The image `pageImage` keeps, without drawing one, so a page shown again draws at once. */
   cachedPageImage(page: number, rect: Rect | null, scale: number): PageBitmap | null;
+  /** Any cached full-page render of `page` at any scale, for instant thumbnail fallback without asking the worker. */
+  cachedAnyPageImage?(page: number): PageBitmap | null;
   /** A whole page at `scale` in the preload lane, not kept: a thumbnail of the side panel, which `signal` stops while it waits. */
   pageThumbnail?(page: number, scale: number, signal: AbortSignal): Promise<PageBitmap>;
+  /** Keeps helper PDF workers warm while the thumbnail strip is open; returns a handle that releases them. */
+  retainThumbnails?(): () => void;
+  /** How many thumbnail renders this document can execute in parallel right now. */
+  thumbnailConcurrency?(): number;
   /** A region of a page at `scale` pixels per point, not kept: the caller closes its bitmap. With `draws`, a picture alone (`PagePicture.draws`). */
   regionImage(page: number, rect: Rect, scale: number, draws?: readonly number[]): Promise<PageBitmap>;
   /** The square `rect` of a page as a PNG at the scan's resolution (or `side` pixels for Atlas tokens), transparent beyond the page; not kept. */
@@ -109,6 +116,7 @@ export async function openPdfDocument(source: PdfSource): Promise<DocumentOpenin
 
 class WorkerPdfDocument implements PdfDocument {
   private readonly held: HeldPdf;
+  private readonly thumbs: ThumbWorkerPool;
   private bitmaps: BitmapCache | null = null;
   private page0: { scale: number; pending: Promise<PageBitmap> | null } | null = null;
   /** Pages whose text layer was requested in the current commit, distinguishing visible renders from preloads. */
@@ -124,6 +132,7 @@ class WorkerPdfDocument implements PdfDocument {
   constructor(client: PdfWorkerClient, readonly info: PdfDocInfo, private readonly source: PdfSource) {
     const { workers, file, missingFile, sampleText, lost } = source;
     this.held = new HeldPdf(client, { workers, file, missingFile, sampleText: sampleText !== false, sha256: info.sha256, known: () => this.known(), lost: () => lost?.(info.sha256), layers: () => this.layerOverrides });
+    this.thumbs = new ThumbWorkerPool({ file, known: () => this.known(), workers, layers: () => this.layerOverrides, renderPrimary: (page, scale, signal) => this.draw(page, null, scale, 'preload', signal) });
   }
 
   pageSize(page: number): PageSize {
@@ -150,9 +159,8 @@ class WorkerPdfDocument implements PdfDocument {
     return promise;
   }
 
-  cachedPageImage(page: number, rect: Rect | null, scale: number): PageBitmap | null {
-    return this.bitmaps?.peek(page, rect, scale) ?? null;
-  }
+  cachedPageImage(page: number, rect: Rect | null, scale: number): PageBitmap | null { return this.bitmaps?.peek(page, rect, scale) ?? null; }
+  cachedAnyPageImage(page: number): PageBitmap | null { return this.bitmaps?.peekAny(page, null) ?? null; }
 
   regionImage(page: number, rect: Rect, scale: number, draws?: readonly number[]): Promise<PageBitmap> {
     return draws ? this.ask((client) => client.call({ method: 'render', page, rect, scale, draws }, { lane: 'render' })) : this.draw(page, rect, scale);
@@ -196,9 +204,11 @@ class WorkerPdfDocument implements PdfDocument {
     return renderPng(this.drawBackground, page, null, width / Math.max(1, this.pageSize(page).width));
   }
 
-  pageText(page: number): Promise<readonly LayerLine[]> {
-    return this.ask((client) => client.call({ method: 'scan-layer', page }, { lane: 'analysis' }));
-  }
+  pageText(page: number): Promise<readonly LayerLine[]> { return this.ask((client) => client.call({ method: 'scan-layer', page }, { lane: 'analysis' })); }
+  pageLabels(): Promise<readonly string[] | null> { return this.ask((client) => client.call({ method: 'page-labels' }, { lane: 'index' })); }
+  imageDraws(page: number): Promise<readonly ImageDraw[]> { return this.ask((client) => client.call({ method: 'image-draws', page }, { lane: 'text' })); }
+  indexPages(pages: readonly number[], signal: AbortSignal, budgetMs = 16): Promise<IndexedPageBatch> { return this.ask((client) => client.call({ method: 'index-pages', pages, budgetMs }, { lane: 'index', signal })); }
+  layers(): Promise<readonly PdfLayer[]> { return this.ask((client) => client.call({ method: 'layers' }, { lane: 'text' })); }
 
   async readerPage(page: number): Promise<ReaderPage> {
     this.markVisible(page);
@@ -206,22 +216,6 @@ class WorkerPdfDocument implements PdfDocument {
     // Yield one microtask so visible page renders started in the same React commit enter the worker first.
     await Promise.resolve();
     return this.held.answer(client, client.call({ method: 'reader-page', page }, { lane: 'text' }));
-  }
-
-  pageLabels(): Promise<readonly string[] | null> {
-    return this.ask((client) => client.call({ method: 'page-labels' }, { lane: 'index' }));
-  }
-
-  imageDraws(page: number): Promise<readonly ImageDraw[]> {
-    return this.ask((client) => client.call({ method: 'image-draws', page }, { lane: 'text' }));
-  }
-
-  indexPages(pages: readonly number[], signal: AbortSignal, budgetMs = 16): Promise<IndexedPageBatch> {
-    return this.ask((client) => client.call({ method: 'index-pages', pages, budgetMs }, { lane: 'index', signal }));
-  }
-
-  layers(): Promise<readonly PdfLayer[]> {
-    return this.ask((client) => client.call({ method: 'layers' }, { lane: 'text' }));
   }
 
   async setLayerVisible(index: number, visible: boolean): Promise<readonly PdfLayer[]> {
@@ -247,6 +241,7 @@ class WorkerPdfDocument implements PdfDocument {
   private invalidateRenders(): void {
     this.page0 = null;
     this.bitmaps?.clear();
+    this.thumbs.invalidate();
     this.revision++;
     for (const listener of this.renderListeners) listener();
   }
@@ -280,21 +275,23 @@ class WorkerPdfDocument implements PdfDocument {
   rest(): void {
     this.page0 = null;
     this.bitmaps?.clear();
+    this.thumbs.release();
     this.held.release();
   }
 
   close(): void {
     this.page0 = null;
     this.bitmaps?.clear();
+    this.thumbs.close();
     this.held.close();
   }
 
   private readonly draw = (page: number, rect: Rect | null, scale: number, lane: Lane = 'render', signal?: AbortSignal): Promise<PageBitmap> => this.ask((client) => client.call({ method: 'render', page, rect, scale }, { lane, ...(signal && { signal }) }));
-  readonly pageThumbnail = (page: number, scale: number, signal: AbortSignal): Promise<PageBitmap> => this.draw(page, null, scale, 'preload', signal);
+  readonly pageThumbnail = (page: number, scale: number, signal: AbortSignal): Promise<PageBitmap> => this.thumbs.render(page, scale, signal);
+  readonly retainThumbnails = (): (() => void) => this.thumbs.retain();
+  readonly thumbnailConcurrency = (): number => this.thumbs.concurrency();
   private readonly drawBackground = (page: number, rect: Rect | null, scale: number): Promise<PageBitmap> => this.draw(page, rect, scale, 'analysis');
 
   /** What the PDF was found to be, while its file has not changed since. */
-  private known(): PdfDocInfo | null {
-    return this.source.unchanged() ? this.info : null;
-  }
+  private known(): PdfDocInfo | null { return this.source.unchanged() ? this.info : null; }
 }

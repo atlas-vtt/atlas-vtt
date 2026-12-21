@@ -19,6 +19,7 @@ export interface CacheLimits {
 }
 
 export type RenderRegion = (page: number, rect: Rect | null, scale: number, signal: AbortSignal) => Promise<PageBitmap>;
+export type EvictListener = (key: string, bitmap: PageBitmap) => void;
 
 /** Renders are kept per region and scale step: a card a few pixels wider reuses the same bitmap. */
 export function bitmapKey(page: number, rect: Rect | null, scale: number): string {
@@ -48,7 +49,10 @@ class BitmapBucket {
   readonly entries = new Map<string, PageBitmap>();
   private bytes = 0;
 
-  constructor(private readonly limits: CacheLimits) {}
+  constructor(
+    private readonly limits: CacheLimits,
+    private readonly onEvict?: EvictListener,
+  ) {}
 
   used(key: string): PageBitmap | null {
     const cached = this.entries.get(key);
@@ -72,6 +76,7 @@ class BitmapBucket {
       if (oldest === key) break;
       this.entries.delete(oldest);
       this.bytes -= sizeOf(entry);
+      this.onEvict?.(oldest, entry);
       entry.bitmap?.close();
     }
   }
@@ -92,8 +97,9 @@ export class BitmapCache {
     private readonly render: RenderRegion,
     limits: CacheLimits = { count: MAX_BITMAPS, bytes: MAX_BITMAP_BYTES },
     regionLimits: CacheLimits = { count: MAX_REGION_BITMAPS, bytes: MAX_REGION_BYTES },
+    onEvict?: EvictListener,
   ) {
-    this.pages = new BitmapBucket(limits);
+    this.pages = new BitmapBucket(limits, onEvict);
     this.regions = new BitmapBucket(regionLimits);
   }
 
@@ -141,6 +147,24 @@ export class BitmapCache {
   /** The region's render where the cache holds it, without asking the worker; a render looked up to be shown is the last to go. */
   peek(page: number, rect: Rect | null, scale: number): PageBitmap | null {
     return this.bucketFor(rect).used(bitmapKey(page, rect, scaleStep(scale)));
+  }
+
+  /** Any live render kept for `page` and `rect` at any scale, preferring the finest resolution; does not perturb LRU order. */
+  peekAny(page: number, rect: Rect | null): PageBitmap | null {
+    const prefix = `${page}|${rect ? rect.map((value) => value.toFixed(1)).join(',') : 'page'}|`;
+    const bucket = this.bucketFor(rect);
+    let best: PageBitmap | null = null;
+    let bestPixels = -1;
+    for (const [key, entry] of bucket.entries) {
+      if (!key.startsWith(prefix)) continue;
+      if (entry.bitmap && entry.bitmap.width === 0) continue;
+      const pixels = entry.width * entry.height;
+      if (pixels > bestPixels) {
+        bestPixels = pixels;
+        best = entry;
+      }
+    }
+    return best;
   }
 
   clear(): void {
