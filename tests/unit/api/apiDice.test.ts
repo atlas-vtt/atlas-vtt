@@ -5,6 +5,19 @@ import { ATLAS_VIEW_TYPE } from '../../../src/app/atlasViewType';
 import { createAtlasApi } from '../../../src/app/api/atlasApi';
 import type { OffMapRolls } from '../../../src/app/services/statblockRolls';
 import type { DiceRollResult } from '../../../src/app/types/diceTypes';
+import { collectionRolls } from '../../../src/app/services/collectionRolls';
+import type { CollectionSettings } from '../../../src/app/types/collectionSettingsTypes';
+
+const collections = vi.hoisted(() => new Map<string, unknown>());
+vi.mock(import('../../../src/app/services/AssetService'), async (importOriginal) => ({
+  ...await importOriginal(),
+  AssetService: { getInstance: () => ({ getCollectionSettings: (id: string) => collections.get(id) ?? { conditions: [] } }) } as never,
+}));
+
+const settings = (picked: Partial<CollectionSettings>): CollectionSettings => ({ conditions: [], ...picked });
+collections.set('two-d6', settings({ dice: { defaultRoll: '2d6', crit: 'none' } }));
+collections.set('d20', settings({ diceSetId: 'builtin:d20' }));
+collections.set('no-dice', settings({}));
 
 function makeResult(formula: string, total = 9): DiceRollResult {
   return {
@@ -67,7 +80,7 @@ describe('AtlasApi dice.roll', () => {
     const api = createAtlasApi(app, () => app, '0.23.1');
 
     expect(api.dice.roll('1d8 − 1')).toBe(true);
-    expect(rollDice).toHaveBeenLastCalledWith('1d8-1', { type: 'statblock' });
+    expect(rollDice).toHaveBeenLastCalledWith('1d8-1', { type: 'statblock' }, undefined, undefined);
 
     expect(api.dice.roll('5')).toBe(false);
     expect(api.dice.roll('not dice')).toBe(false);
@@ -95,7 +108,7 @@ describe('AtlasApi dice.roll', () => {
 
     expect(api.dice.roll('1d20+5', { label: 'Rules', document: popoutDoc })).toBe(true);
     expect(rollOffMap).toHaveBeenCalledWith(popoutDoc);
-    expect(roll).toHaveBeenCalledWith('1d20+5', { type: 'statblock', tokenName: 'Rules' });
+    expect(roll).toHaveBeenCalledWith('1d20+5', { type: 'statblock', tokenName: 'Rules' }, undefined);
     expect(show).toHaveBeenCalledWith(expect.objectContaining({ formula: '1d20+5' }), false);
   });
 
@@ -130,6 +143,53 @@ describe('AtlasApi dice.roll', () => {
     running = null;
     expect(api.dice.roll('2d6')).toBe(false);
     expect(rollDice).not.toHaveBeenCalled();
+  });
+});
+
+describe('AtlasApi dice.roll by a collection\'s dice', () => {
+  function offMapApi(app: App): { api: ReturnType<typeof createAtlasApi>; show: ReturnType<typeof vi.fn> } {
+    const show = vi.fn();
+    const api = createAtlasApi(app, () => app, '0.23.1', {
+      openAssetManager: () => undefined,
+      openStartPage: () => Promise.resolve(null),
+      rollOffMap: (doc) => ({ ...collectionRolls(app, () => null), show, document: doc }),
+    });
+    return { api, show };
+  }
+  const shown = (show: ReturnType<typeof vi.fn>): DiceRollResult => show.mock.calls.at(-1)![0] as DiceRollResult;
+
+  it('rolls a bare bonus with the dice of the collection it names', () => {
+    const { api, show } = offMapApi(makeApp());
+    expect(api.dice.roll('+6', { collectionId: 'two-d6' })).toBe(true);
+    expect(shown(show).formula).toBe('2d6+6');
+    expect(shown(show).rolls.map((die) => die.die)).toEqual(['d6', 'd6']);
+  });
+
+  it('rolls as before without a collection, or with one that has no dice of its own', () => {
+    const { api, show } = offMapApi(makeApp());
+    expect(api.dice.roll('+6')).toBe(true);
+    expect(shown(show).formula).toBe('1d20+6');
+    expect(api.dice.roll('+6', { collectionId: 'no-dice' })).toBe(true);
+    expect(shown(show).formula).toBe('1d20+6');
+  });
+
+  it('rolls advantage on a bare bonus by the collection\'s dice set', () => {
+    const { api, show } = offMapApi(makeApp());
+    expect(api.dice.roll('+6', { collectionId: 'd20', advantage: 'advantage' })).toBe(true);
+    expect(shown(show).rolls.filter((die) => die.die === 'd20')).toHaveLength(2);
+    expect(shown(show).total).toBe(Math.max(...shown(show).rolls.map((die) => die.value)) + 6);
+  });
+
+  it('hands the open map\'s dice tool the collection\'s set, and no set without a collection', () => {
+    const rollDice = vi.fn((formula: string) => makeResult(formula));
+    const app = makeApp({ mapTool: { rollDice } });
+    const api = createAtlasApi(app, () => app, '0.23.1');
+    expect(api.dice.roll('+6', { collectionId: 'two-d6', advantage: 'disadvantage' })).toBe(true);
+    expect(rollDice).toHaveBeenLastCalledWith('+6', { type: 'statblock' }, undefined, {
+      set: expect.objectContaining({ dice: [{ count: 2, sides: 6 }] }), advantage: 'disadvantage',
+    });
+    expect(api.dice.roll('+6', { collectionId: 'no-dice' })).toBe(true);
+    expect(rollDice).toHaveBeenLastCalledWith('+6', { type: 'statblock' }, undefined, undefined);
   });
 });
 
