@@ -1,118 +1,139 @@
+<p align="center">
+  <img src=".github/images/atlas-vtt-icon.webp" alt="Atlas VTT: Books icon" width="160" height="160">
+</p>
+
 # Atlas VTT: Books
 
-Atlas VTT: Books puts the PDF books you own into [Atlas VTT](https://github.com/atlas-vtt/atlas-vtt). They show up on the **Books** tab of Atlas's asset manager, and you read them in a panel over the map, in a pop-out window or in the DM screen. You can make tokens and maps from a book's pages and show handouts to your players.
+Read your tabletop RPG PDFs right inside [Atlas VTT](https://github.com/atlas-vtt/atlas-vtt). Your rulebooks, bestiaries and adventures live on the **Books** tab of Atlas's asset manager — ready to open over the battle map, pop into a second window or keep beside your statblocks in the DM screen. Crop monster art into tokens, pull maps off single pages or two-page spreads, pin book pages directly onto your maps and show handouts to your players without leaving Obsidian.
 
-## What you need
+Like Atlas VTT itself, Atlas VTT: Books is free, open source and completely offline. Your PDFs stay on your machine, in your vault, with no account and no network requests.
 
-- Atlas VTT, installed and turned on. Atlas VTT: Books works with one version of Atlas's plugin interface. When your Atlas is too old or too new for it, opening a book tells you which of the two to update.
-- Obsidian 1.8.7 or later on a desktop computer: Windows, macOS or Linux. Atlas VTT: Books does not run on phones or tablets.
+The full guides, with screenshots and clips of every feature, are on **[atlas-vtt.dev/docs/guides/books](https://atlas-vtt.dev/docs/guides/books)**.
 
-## Add a book
+## Read right over the map
 
-- Drop a PDF onto Atlas's **Books** tab. A PDF from outside your vault is copied into the vault, into `atlas-vtt/collections/<collection>/books/`.
-- Right-click a PDF in the file explorer and choose **Open as a book**.
-- Run **Open a PDF as a book…** from the command palette and pick a PDF of your vault. **From your computer…** opens a PDF that stays outside the vault. After a restart that book asks for its PDF again, and **Find PDF** on its card points it there.
-- Watch a folder of your vault. Every PDF put into it is added to a collection you choose. Add folders in the plugin's settings under **Watched folders**.
+![Atlas VTT: Books showing Cairn - Warden's Guide in a floating two-page spread over a battle map, with its contents sidebar open](.github/images/books-reader.webp)
 
-**Show books in Atlas VTT**, in the ribbon and the command palette, opens the Books tab.
+Open any book from the **Books** tab to read it in a floating panel right over your scene. Flip through one page or two facing pages side by side, pop the book into its own window (**Open in new window**), open a second view of the same book (<kbd>D</kbd>), hide the chrome with **Zen mode**, stash it into the corner (<kbd>M</kbd>) to bring back anytime — even across restarts — or close it (<kbd>W</kbd>).
 
-## Read
+- **Page appearance:** Switch between **Original**, **Sepia** and **Dark** reading tones, trim margins (**Full**, **Auto** or **Custom**) and toggle optional PDF layers.
+- **Click-to-roll dice:** Click dice formulas printed on a page (`2d6+3`, `1d20`, …) to roll them straight into Atlas VTT.
+- **Built for heavy RPG PDFs:** Powered by MuPDF WebAssembly in background workers, with fast page turning, smooth zoom and pan, and instant thumbnail browsing.
+- **Languages:** English, German, Spanish, French, Italian, Portuguese, Russian and Chinese. Atlas VTT: Books follows Obsidian's language.
 
-Click a book's cover to open it. A book shows one page or two pages side by side, and you can pop it into a separate window with **Open in new window** or hide the chrome with **Zen mode**. Press Space to turn to the next pages and Shift+Space to turn back, M to stash a book in the corner and W to close it. Stashed books stay across restarts.
+## Search, highlights and Markdown notes
 
-- **Search**: press Ctrl+F (Cmd+F on a Mac) to search the whole book or all of your books, or press F to search only the pages in view. A page that is only a picture has no text to find.
-- **Contents, bookmarks and highlights** live in a resizable side panel. Switch the **Contents** tab between all entries, chapters only and **Thumbnails** with **Change view**, and search thumbnails by page number or text across the book. Select text and pick a colour to highlight it, and click a highlight to write live Markdown notes with links to your vault.
-- **Page appearance**: switch between **Original**, **Sepia** and **Dark** tones, crop page margins and toggle optional PDF layers.
-- **Dice**: click dice formulas printed on a page to roll them directly in Atlas.
-- **Links and map pins**: copy a link to a page or a highlight into a note, or link a map pin in Atlas to a book page or bookmark for a zoomable hover preview. With **Open book links in Atlas** turned on in the settings, a note link opens the book in Atlas at that place. A book whose PDF is outside the vault has no links.
+![Searching thumbnails and page text with instant match highlights, coloured passage highlights and an attached Markdown note popover](.github/images/books-search-highlights.webp)
 
-The book remembers the page you left it on, along with its bookmarks, highlights and page settings. Atlas VTT: Books follows Obsidian's language in English, German, Spanish, French, Italian, Portuguese, Russian and Chinese.
+- **Instant search:** Press <kbd>Ctrl+F</kbd> (<kbd>Cmd+F</kbd> on macOS) to search the whole book or **Search all books** across your entire library. Press <kbd>F</kbd> to search only the pages currently in view.
+- **Resizable sidebar:** Keep **Contents**, **Bookmarks** (<kbd>B</kbd>) and **Highlights** beside the spread, and drag the divider to resize it. Use **Change view** on the **Contents** tab to switch between **All entries**, **Chapters only** and **Thumbnails** — and search directly in **Thumbnails** to filter pages by text or page number with matched terms highlighted on the thumbnails and on the page.
+- **Highlights and Markdown notes:** Select any passage to highlight it in colour, then attach Markdown notes right on the highlight — with full Obsidian formatting and `[[wikilinks]]` back into your campaign vault.
 
-## Make tokens
+## Turn book art into tokens and maps
 
-1. Open a book and turn on **Token creator** in its bar.
-2. Draw a square around a picture on a page. Each square is a token, and you name it in the list of tokens.
-3. Choose **Import**. The tokens go into a collection of Atlas's library, tagged with the book's name, as tokens made in Atlas do.
+![Token creator drawing circular frames around monster illustrations and Map creator capturing a dungeon map from a spread](.github/images/books-tokens-maps.webp)
 
-**Undo import…** takes the tokens of the last import out of Atlas's library again.
+### Token creator
 
-## Make maps
+Open **Token creator** in the book's bar, draw squares around monster or NPC portraits on any page, name them in the strip on the right and click **Import**. Every token lands in your chosen Atlas collection, framed in Atlas's token ring and automatically tagged with the book's name. **Undo import…** cleanly reverses the last batch if you change your mind.
 
-1. Open a book and turn on **Map creator** in its bar.
-2. Click a map picture on a page, or drag a box across one page or across two facing pages in a spread.
-3. Name the map, pick a collection and choose **Add map** or **Add & create scene**.
+![Drawing a token frame around a creature portrait and naming it in Token creator](.github/images/books-token-crop.gif)
 
-A selection across two facing pages is stitched into one map image without the spine shadow, and the map is tagged with the book's name.
+### Map creator
 
-## Show handouts to your players
+Open **Map creator**, click an embedded map image or drag a box across a single page or across two facing pages in **Two-page layout**. Atlas stitches spread halves together seamlessly without the spine shadow, shows a live preview where you can rotate sideways-printed maps in 90° steps, and adds the map — or creates a ready-to-play scene (**Add & create scene**) — tagged with the book's name.
 
-1. Open Atlas's player window, or play at an online table.
-2. Turn on **Create handout (H)** in the book's bar, then click a picture or drag a box across one or two facing pages.
-3. Choose **Show to players**.
+## Pin pages to maps and share handouts
 
-Atlas shows it as it shows any image. It keeps one handout picture in `atlas-vtt/assets/handouts/` and replaces it with the next one you show.
+![A book-page note pin on a tavern battle map with a pinned zoomable page preview beside a double-page Create handout selection](.github/images/books-handouts-pins.webp)
 
-## Read a book in the DM screen
+- **Map pins linked to book pages:** Link any GM note pin on a battle map to a specific book page or named bookmark. Hold <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> over the pin to open a zoomable page preview, pin it onto the map to keep it open, stash it (<kbd>M</kbd>) alongside your stashed books, or jump straight into the full book with **Open in book**.
+- **Handouts for players:** Turn on **Create handout** (<kbd>H</kbd>), click an illustration or drag a box across one page or a two-page spread, and click **Show to players** to display it in Atlas's player window or online table.
+- **Vault note links:** Copy a link to any page (<kbd>L</kbd>) or highlight and paste it into your Obsidian notes. With **Open book links in Atlas** turned on, clicking it opens the book directly at that page or passage.
+- **DM screen:** Switch the right pane of Atlas's DM screen from **Notes** to **Books** to keep a rulebook open right beside the active encounter's statblocks.
 
-In Atlas's DM screen, switch the pane from **Notes** to **Books** and pick a book. **Open book** opens it in a panel over the map.
+![Previewing, zooming, pinning and stashing a book page linked to a map pin](.github/images/books-pin-preview.gif)
 
-## Where it keeps things
+## Every book, in your collections
 
-In the plugin's folder, `.obsidian/plugins/atlas-books/`:
+![The Books tab in Atlas VTT's Asset Manager showing book covers, tags and cross-book search results](.github/images/books-library.webp)
 
-- `data.json`: the settings, stashed books and watched folders.
-- `books.json`: your books, their collections and where their PDFs are.
-- One file per book in each of `pdfs/` (its pages' sizes, contents and title), `covers/` (its cover), `search/` (the words of its pages, for the search), `reader/` (your page, bookmarks and highlights) and `drafts/` (tokens drawn and not imported yet). Each is named by the SHA-256 of the PDF.
+Organise your PDFs in Atlas collections with folders and tags, just like your scenes, maps and tokens:
 
-A file the plugin cannot read is kept beside it as `<name>.unreadable.json` and never overwritten.
+- **Drop a PDF** onto the **Books** tab (files from outside your vault are copied into `atlas-vtt/collections/<collection>/books/`).
+- **Open any vault PDF** by right-clicking it in Obsidian's file explorer (**Open as a book**) or running **Open a PDF as a book…** from the command palette (**From your computer…** opens a PDF without copying it into the vault).
+- **Watch folders** in **Settings → Atlas VTT: Books → Watched folders** so every PDF dropped into a vault folder is added automatically to the collection you choose.
+- **Search all books** right from the **Books** tab search bar or via the **Search all books** command.
 
-In your vault, Atlas writes the tokens and maps you import into its library, the handout picture, and its own list of books in `atlas-vtt/.atlas-data/books.json`. The copies of PDFs you dropped from outside the vault are in `atlas-vtt/collections/<collection>/books/`.
+## Install
 
-Atlas VTT: Books was called Atlas Statblock Importer before it was listed in Obsidian's community plugins. On its first start it copies the books, settings and drafts from `.obsidian/plugins/atlas-statblock-importer/` into its own folder and tells you once. That folder is left as it was, so uninstall Atlas Statblock Importer to remove it. While Atlas Statblock Importer is turned on, Atlas VTT: Books stays off.
+Requires **Atlas VTT** (installed and enabled) and **Obsidian 1.8.7 or newer on desktop** (Windows, macOS or Linux). Atlas VTT: Books does not run on phones or tablets.
 
-**Forget book** on the Books tab leaves the book's PDF in the vault and the tokens and maps you made from it in Atlas's library.
+1. Open **Settings → Community plugins** and turn off **Restricted mode** if it is enabled.
+2. Select **Browse** and search for **Atlas VTT: Books**.
+3. Select **Install**, then **Enable**.
 
-## What it never does
+<details>
+<summary>Manual installation</summary>
 
-- It makes no network requests. Everything it runs is inside its `main.js`, and it loads no code from anywhere else.
-- It reads files outside your vault only when you pick a PDF with **From your computer…** or drop one onto the Books tab.
-- It never changes a PDF.
-- It does not open a password-protected PDF.
-- It needs no account and no payment, and it collects no usage data.
+Download `main.js`, `manifest.json` and `styles.css` from a [GitHub release](https://github.com/atlas-vtt/atlas-books/releases). Place them in `<your vault>/.obsidian/plugins/atlas-books/`, then enable **Atlas VTT: Books** under **Settings → Community plugins**.
 
-## Report a problem
+</details>
 
-Open an issue at https://github.com/atlas-vtt/atlas-vtt/issues. Say what you did, what you expected and what happened, and which versions of Obsidian, Atlas VTT and Atlas VTT: Books you use.
+## Privacy and storage
+
+- **Zero network requests:** Everything runs locally inside `main.js`. No telemetry, no analytics, no accounts, no external code loading.
+- **Non-destructive:** Your PDFs are never modified. **Delete book…** removes the book from Atlas's library while keeping your tokens, maps and PDF (unless you tick **Also move the PDF to the trash**).
+- **Files outside the vault:** Only read when you pick a PDF with **From your computer…** or drop one onto the **Books** tab. Password-protected PDFs are not opened.
+
+<details>
+<summary>Where files are stored</summary>
+
+In `.obsidian/plugins/atlas-books/`:
+
+- `data.json`: settings, stashed books and watched folders.
+- `books.json`: your books, their collections and where their PDFs live.
+- Per-book caches in `pdfs/`, `covers/`, `search/`, `reader/` (page, bookmarks, highlights and notes) and `drafts/` (in-progress token crops), each named by the PDF's SHA-256.
+
+In your vault, Atlas stores imported tokens and maps in its library, the active handout in `atlas-vtt/assets/handouts/`, its book list in `atlas-vtt/.atlas-data/books.json`, and copies of PDFs dropped from outside the vault in `atlas-vtt/collections/<collection>/books/`.
+
+If you previously used the pre-release **Atlas Statblock Importer**, Atlas VTT: Books automatically copies your books, settings and drafts from `.obsidian/plugins/atlas-statblock-importer/` on first start and notifies you once so you can uninstall the old plugin.
+
+</details>
 
 ## MuPDF
 
 Atlas VTT: Books reads PDFs with MuPDF 1.28.1 by Artifex Software, Inc., licensed under the GNU Affero General Public License, version 3 or later. MuPDF runs as WebAssembly in a worker.
 
-`main.js` contains one long base64 string of about 6 MB. It is MuPDF's WebAssembly binary, the file `dist/mupdf-wasm.wasm` of the npm package `mupdf` 1.28.1, unmodified. The build gzips and base64-encodes it with `vite/mupdfBundle.mts`, so the plugin never loads code from anywhere else. The build also changes MuPDF's JavaScript loader so it cannot fetch code over the network or read it from disk. Each change is listed in `vite/mupdfBundle.mts`, and the build fails if one of them no longer applies. The SHA-256 of the binary is:
+`main.js` contains one base64 string of about 6 MB: the unmodified `dist/mupdf-wasm.wasm` binary from the npm package `mupdf` 1.28.1, gzipped and embedded at build time via `vite/mupdfBundle.mts` so the plugin never loads code over the network or from disk. The SHA-256 of the binary is:
 
 ```
 5a30ef7b027f541ea8fc54e7c73f16414b0b59940741a12efe5e55f1fd0a99d7
 ```
 
-To check a release yourself, put its `main.js` into `dist/` in a copy of this repository and run:
+To verify a release yourself, place its `main.js` in `dist/` in a checkout of this repository and run:
 
-```
+```bash
 npm ci
 npm run verify:mupdf
 ```
 
-`scripts/verify-mupdf.js` unpacks the string and compares it byte for byte with `node_modules/mupdf/dist/mupdf-wasm.wasm`.
+`scripts/verify-mupdf.js` unpacks the string and compares it byte for byte against `node_modules/mupdf/dist/mupdf-wasm.wasm`.
 
 ## Build from source
 
 With Node.js 22:
 
-```
+```bash
 npm ci
 npm run build
 ```
 
-The build writes `main.js`, `styles.css` and `manifest.json` to `dist/`. Atlas VTT: Books is developed in the Atlas VTT repository, in `plugins/statblock-importer/`.
+The build writes `main.js`, `styles.css` and `manifest.json` to `dist/`. Atlas VTT: Books is developed in the Atlas VTT monorepo under `plugins/statblock-importer/`.
+
+## Report a problem
+
+Open an issue at [atlas-vtt/atlas-vtt/issues](https://github.com/atlas-vtt/atlas-vtt/issues). Include what you did, what you expected, what happened, and your versions of Obsidian, Atlas VTT and Atlas VTT: Books.
 
 ## Licence
 
