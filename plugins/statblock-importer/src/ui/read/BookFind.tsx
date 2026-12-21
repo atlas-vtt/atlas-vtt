@@ -53,7 +53,9 @@ interface BookFindProps {
  * it, while this book stays open.
  * It comes back as the query changes, an arrow key is pressed or the field is clicked. Escape or the field's close
  * button closes the search, which keeps its query for the next time; so does a press elsewhere while nothing is searched.
- * F opens it held to the pages in view, which its field names until the whole book or all books are asked for.
+ * F opens it held to the pages in view, which its field names without opening a results list: the pages keep their
+ * live marks, Enter and Shift+Enter step through their text matches, and widening to the whole book or all books
+ * opens the list.
  */
 export function BookFind({ statblocks, onMark }: BookFindProps): React.JSX.Element {
   const { keys } = usePanel();
@@ -75,8 +77,8 @@ export function BookFind({ statblocks, onMark }: BookFindProps): React.JSX.Eleme
   const searchedBook = useHeldText(useBookSearch(open ? query : '', statblocks ?? NO_NAMES));
   const { stale } = searchedBook;
   const result = useMemo(() => withinPages(searchedBook.result, held), [searchedBook.result, held]);
-  // Notes open in the highlight's popover, which only Read has.
-  const notes = useBookNotes(reader ? session.reader.store : null, open ? query : '', held);
+  // Notes open in the highlight's popover, which only Read has; a page-held search has no list and walks only text matches.
+  const notes = useBookNotes(reader && held === null ? session.reader.store : null, open ? query : '');
   const { list, all, others } = useFindLists(result, notes, shelf, sha256, query, open, held !== null);
   const numbers = usePageNumbers();
   const at = useMemo(() => placeOfCursor(list, cursor), [list, cursor]);
@@ -140,7 +142,7 @@ export function BookFind({ statblocks, onMark }: BookFindProps): React.JSX.Eleme
   }, [open, standing, close]);
 
   const turnTo = (place: SearchPlace): void => {
-    if (reader && !place.statblockId) reader.go({ page: place.page, top: place.top });
+    if (reader && !place.statblockId) reader.go({ page: place.page, top: place.top, ...(held ? { ifHidden: true } : {}) });
     else dispatch({ type: 'goto', page: place.page, pageCount, ...(place.statblockId ? { show: place.statblockId } : {}) });
   };
   const openNote = (hit: NoteHit): void => reader?.go({ page: hit.page, top: hit.top, focus: { type: 'open', id: hit.id, page: hit.page } });
@@ -209,10 +211,10 @@ export function BookFind({ statblocks, onMark }: BookFindProps): React.JSX.Eleme
   };
   const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>): void => {
     const count = list.hits.length;
-    const move = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : event.key === 'PageDown' ? 8 : event.key === 'PageUp' ? -8 : 0;
+    const move = held === null ? (event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : event.key === 'PageDown' ? 8 : event.key === 'PageUp' ? -8 : 0) : 0;
     if (move !== 0 && count > 0) walk(Math.abs(move) === 1 ? around(move) : Math.min(count - 1, Math.max(0, at + move)));
     // Home and End are the caret's until the list is walked.
-    else if ((event.key === 'Home' || event.key === 'End') && cursor.walked && listed && count > 0) walk(event.key === 'Home' ? 0 : count - 1);
+    else if (held === null && (event.key === 'Home' || event.key === 'End') && cursor.walked && listed && count > 0) walk(event.key === 'Home' ? 0 : count - 1);
     else if (event.key === 'Enter') step(event.shiftKey ? -1 : 1);
     else if (event.key === 'Escape') close();
     else return;
@@ -232,7 +234,7 @@ export function BookFind({ statblocks, onMark }: BookFindProps): React.JSX.Eleme
   }
   const note = searched ? noteOf(result, list.hits.length, all && !others.settled) : null;
   const foot = all ? shelfNotes(others) : [];
-  const shown = listed && (list.rows.length > 0 || note !== null || (searched && foot.length > 0));
+  const shown = held === null && listed && (list.rows.length > 0 || note !== null || (searched && foot.length > 0));
   return (
     <div ref={root} className="asi-book-find" data-open data-atlas-panel-hold="">
       <FindField
@@ -255,10 +257,13 @@ export function BookFind({ statblocks, onMark }: BookFindProps): React.JSX.Eleme
         onClose={close}
         {...(shelf ? { scope: { all, onToggle: () => {
           setHeld(null);
+          setListed(true);
+          if (held !== null) setCursor(NO_CURSOR);
           shelf.setAllBooks(held !== null || !all);
         } } } : {})}
         {...(held ? { held: { name: pagesLong(held, numbers), onWiden: () => {
           setHeld(null);
+          setListed(true);
           setCursor(NO_CURSOR);
           focusField();
         } } } : {})}

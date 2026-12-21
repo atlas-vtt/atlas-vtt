@@ -110,7 +110,7 @@ describe('the marks of a query as it is typed', () => {
     expect(typing.longTasks).toEqual([]);
   }));
 
-  it('marks the pages F holds the search to as it is typed, the view still; Enter sets one apart there and steps on', () => unacted(async () => {
+  it('marks the pages F holds the search to as it is typed, with no results list, and steps them on Enter and Shift+Enter', () => unacted(async () => {
     if (!pdf) throw new Error('no book');
     book = await openSearchBook(pdf, { mode: 'floating', width: 1100, height: 700, page: 9 });
     const { host } = book;
@@ -118,20 +118,25 @@ describe('the marks of a query as it is typed', () => {
     expect(book.press('f')).toBe(true);
     await settle(200);
     const typing = await typed(host, WORDS.common);
-    const live = { shown: shownPages(host), marks: marksOn(host) };
+    const live = { shown: shownPages(host), marks: marksOn(host), results: host.querySelector('.asi-book-find__results') };
     report.findPage = typing;
 
     await userEvent.keyboard('{Enter}');
     await settle(900);
-    const first = { shown: shownPages(host), current: marksOn(host).current, at: currentBox(host) };
+    const first = { shown: shownPages(host), current: marksOn(host).current, at: currentBox(host), results: host.querySelector('.asi-book-find__results') };
     await userEvent.keyboard('{Enter}');
     await settle(900);
-    const second = { shown: shownPages(host), current: marksOn(host).current, at: currentBox(host) };
+    const second = { shown: shownPages(host), current: marksOn(host).current, at: currentBox(host), results: host.querySelector('.asi-book-find__results') };
+    await userEvent.keyboard('{Shift>}{Enter}{/Shift}');
+    await settle(900);
+    const back = { shown: shownPages(host), current: marksOn(host).current, at: currentBox(host), results: host.querySelector('.asi-book-find__results') };
     await commands.writeFile('plugins/statblock-importer/tests/ui/__screenshots__/find-live-marks.json', JSON.stringify(report, null, 1)).catch(() => undefined);
 
     expect(typing.markedMs ?? Infinity).toBeLessThanOrEqual(MARKED_MS);
-    expect([live.shown, live.marks.pages.every((count) => count > 0), live.marks.current]).toEqual([before, true, 0]);
-    expect([first.shown, second.shown, first.current, second.current, first.at !== second.at]).toEqual([before, before, 1, 1, true]);
+    expect([live.shown, live.marks.pages.every((count) => count > 0), live.marks.current, live.results]).toEqual([before, true, 0, null]);
+    expect([first.shown, second.shown, back.shown, first.current, second.current, back.current, first.at !== second.at, back.at === first.at, first.results, second.results, back.results]).toEqual([
+      before, before, before, 1, 1, 1, true, true, null, null, null,
+    ]);
     expect(typing.longTasks).toEqual([]);
   }));
 });

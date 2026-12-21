@@ -47,9 +47,14 @@ async function pagesNamed(host: HTMLElement, through = false): Promise<number[]>
 }
 
 const total = (host: HTMLElement): number => Number(/(\d+)\D*$/.exec(host.querySelector('.asi-book-find__count')?.textContent ?? '')?.[1] ?? 0);
+const count = (host: HTMLElement): string | null => host.querySelector('.asi-book-find__count')?.textContent ?? null;
+const currentBox = (host: HTMLElement): string => {
+  const box = host.querySelector('.asi-reader-found[data-current]')?.getBoundingClientRect();
+  return box ? `${Math.round(box.left)},${Math.round(box.top)}` : '';
+};
 
 describe('F: the search of the pages in view', () => {
-  it('opens held to the spread in view, names it where it is seen, lists only its pages; its name or Ctrl+F searches the whole book', () => unacted(async () => {
+  it('opens held to the spread in view with no results list, steps marks on Enter/Shift+Enter, scrolls only if out of view, and opens the list on widening', () => unacted(async () => {
     if (!pdf) throw new Error('no book');
     book = await openSearchBook(pdf, { mode: 'floating', width: 1100, height: 700, page: 9 });
     const { host } = book;
@@ -67,23 +72,80 @@ describe('F: the search of the pages in view', () => {
 
     await userEvent.keyboard(WORDS.common);
     await settle(900);
-    const heldPages = await pagesNamed(host, true);
+    const resultsWhileTyping = host.querySelector('.asi-book-find__results');
     const heldTotal = total(host);
     await page.screenshot({ path: '__screenshots__/find-page-held.png' });
 
+    await userEvent.keyboard('{ArrowDown}{ArrowUp}');
+    await settle(150);
+    const afterArrows = [host.querySelector('.asi-book-find__results'), count(host)];
+
+    await userEvent.keyboard('{Enter}');
+    await settle(200);
+    const first = [host.querySelector('.asi-book-find__results'), count(host), currentBox(host)];
+    await userEvent.keyboard('{Enter}');
+    await settle(200);
+    const second = [host.querySelector('.asi-book-find__results'), count(host), currentBox(host)];
+    await userEvent.keyboard('{Shift>}{Enter}{/Shift}');
+    await settle(200);
+    const back = [host.querySelector('.asi-book-find__results'), count(host), currentBox(host)];
+
+    // Zoomed in, stepping to an in-view match keeps scrollTop still; stepping to an out-of-view match scrolls to it.
+    const zoomIn = host.querySelector<HTMLButtonElement>(`[aria-label="${t('book.zoomIn')}"]`);
+    act(() => zoomIn?.click());
+    await settle(250);
+    act(() => zoomIn?.click());
+    await settle(350);
+    const spread = host.querySelector<HTMLElement>('.asi-book-spread');
+    if (!spread) throw new Error('no spread');
+    act(() => {
+      spread.scrollTop = 0;
+    });
+    await settle(150);
+    await userEvent.keyboard('{Enter}');
+    await settle(250);
+    const stayedInView = spread.scrollTop;
+    await userEvent.keyboard('{Shift>}{Enter}{/Shift}');
+    await settle(150);
+    await userEvent.keyboard('{Shift>}{Enter}{/Shift}');
+    await settle(250);
+    const scrolledToHidden = spread.scrollTop;
+
     act(() => held.click());
     await settle(900);
-    const widened = [host.querySelector('.asi-book-find__held'), document.activeElement === field, (await pagesNamed(host)).some((each) => each < 10 || each > 11), total(host) > heldTotal];
+    const widened = [host.querySelector('.asi-book-find__held'), host.querySelector('.asi-book-find__results') !== null, document.activeElement === field, (await pagesNamed(host)).some((each) => each < 10 || each > 11), total(host) > heldTotal];
 
     expect(book.press('f')).toBe(true);
-    await settle(900);
-    const again = await pagesNamed(host, true);
+    await settle(400);
+    const again = [host.querySelector('.asi-book-find__results'), total(host)];
     expect(book.press('f', true)).toBe(true);
     await settle(900);
-    const whole = [host.querySelector('.asi-book-find__held'), (await pagesNamed(host)).some((each) => each < 10 || each > 11)];
+    const whole = [host.querySelector('.asi-book-find__held'), host.querySelector('.asi-book-find__results') !== null, (await pagesNamed(host)).some((each) => each < 10 || each > 11)];
 
-    expect({ heldPages, heldTotal, widened, again, whole }).toEqual({
-      heldPages: [10, 11], heldTotal: 53, widened: [null, true, true, true], again: [10, 11], whole: [null, true],
+    expect({
+      resultsWhileTyping,
+      heldTotal,
+      afterArrows,
+      first: [first[0], first[1], first[2] !== ''],
+      second: [second[0], second[1], second[2] !== '' && second[2] !== first[2]],
+      back: [back[0], back[1], back[2] === first[2]],
+      stayedInView,
+      scrolledToHidden: scrolledToHidden > 0,
+      widened,
+      again,
+      whole,
+    }).toEqual({
+      resultsWhileTyping: null,
+      heldTotal: 53,
+      afterArrows: [null, t('book.find.count', { at: 1, total: 53 })],
+      first: [null, t('book.find.count', { at: 1, total: 53 }), true],
+      second: [null, t('book.find.count', { at: 2, total: 53 }), true],
+      back: [null, t('book.find.count', { at: 1, total: 53 }), true],
+      stayedInView: 0,
+      scrolledToHidden: true,
+      widened: [null, true, true, true, true],
+      again: [null, 53],
+      whole: [null, true, true],
     });
   }));
 });

@@ -85,13 +85,25 @@ describe('the notes on this book\'s highlights', () => {
     expect(stage.rows()).toEqual([['section', t('book.find.notes'), '1'], ['note', 'A [lantern] hangs at the bow.', 'The ferry crosses at dawn.', 'p. 1']]);
   });
 
-  it('held to the pages in view (F), lists only the notes on them, and all of them once the whole book is asked for', async () => {
+  it('held to the pages in view (F), opens no list and skips note hits, then shows all of them once the whole book is asked for', async () => {
     const stage = open(findBook(PAGES, { highlights: NOTES }), { page: 1 });
-    await search(stage, 'silver', () => stage.pressLetter('f'));
+    stage.pressLetter('f');
+    stage.type('silver');
+    await stage.wait();
     const pages = (): string[] => stage.rows().filter((row) => row[0] === 'note').map((row) => row[3] ?? '');
-    expect([stage.held(), pages()]).toEqual([t('book.find.onPages', { first: '2', last: '3' }), ['p. 3']]);
+    expect([stage.held(), stage.host.querySelector('.asi-book-find__results'), stage.count(), pages()]).toEqual([t('book.find.onPages', { first: '2', last: '3' }), null, null, []]);
+    stage.press('Enter');
+    expect(stage.places).toEqual([]);
     act(() => stage.host.querySelector<HTMLElement>('.asi-book-find__held')?.click());
-    expect([stage.held(), pages()]).toEqual([null, ['p. 3', 'p. 4']]);
+    expect([stage.held(), stage.host.querySelector('.asi-book-find__results') !== null, pages()]).toEqual([null, true, ['p. 3', 'p. 4']]);
+  });
+
+  it('held to the pages in view (F), steps only text matches even where a highlight note on those pages also holds the word', async () => {
+    const stage = open(findBook(PAGES, { highlights: NOTES }), { page: 1 });
+    await search(stage, 'ferry', () => stage.pressLetter('f'));
+    expect([stage.host.querySelector('.asi-book-find__results'), stage.count()]).toEqual([null, t('book.find.count', { at: 1, total: 1 })]);
+    stage.press('Enter');
+    expect([stage.places.at(-1), stage.marks.at(-1)?.hit?.page]).toEqual([{ page: 2, top: 100, ifHidden: true }, 2]);
   });
 });
 

@@ -40,12 +40,19 @@ describe('the search\'s marks while a query is typed', () => {
     expect([marked(stage), stage.places.map((place) => place.page)]).toEqual([{ query: 'gate', current: true, fades: true }, [1]]);
   });
 
-  it('marks the pages F holds the search to as it is typed, the view where it was', async () => {
+  it('marks the pages F holds the search to as it is typed, with no results list, and steps them on Enter and Shift+Enter', async () => {
     const stage = open({ page: 3 });
     stage.pressLetter('f');
     stage.type('gate');
     await stage.wait(200);
-    expect([stage.held() !== null, marked(stage), stage.places]).toEqual([true, { query: 'gate', current: false, fades: false }, []]);
+    expect([stage.held() !== null, stage.host.querySelector('.asi-book-find__results'), marked(stage), stage.places]).toEqual([true, null, { query: 'gate', current: false, fades: false }, []]);
+    await stage.until(() => stage.count() !== null);
+    stage.press('Enter');
+    expect([stage.host.querySelector('.asi-book-find__results'), marked(stage), stage.marks.at(-1)?.hit?.page, stage.count()]).toEqual([null, { query: 'gate', current: true, fades: true }, 3, '1 of 2']);
+    stage.press('Enter');
+    expect([stage.host.querySelector('.asi-book-find__results'), stage.marks.at(-1)?.hit?.page, stage.count()]).toEqual([null, 4, '2 of 2']);
+    stage.press('Enter', true);
+    expect([stage.host.querySelector('.asi-book-find__results'), stage.marks.at(-1)?.hit?.page, stage.count()]).toEqual([null, 3, '1 of 2']);
   });
 
   it('follows the query as it narrows or widens, and takes the marks away as the field is emptied or the search closes', async () => {
