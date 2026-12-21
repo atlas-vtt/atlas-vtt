@@ -17,10 +17,11 @@ export interface BookPagePreviewControlsProps {
  */
 export function BookPagePreviewControls({ pinned, canOpen, onTogglePin, onOpen }: BookPagePreviewControlsProps): React.ReactElement {
   const pinRef = useRef<HTMLButtonElement | null>(null);
+  const pinLabel = pinned ? t('preview.unpinPage') : t('preview.pinPage');
 
   useLayoutEffect(() => {
-    if (pinRef.current) showPinState(pinRef.current, pinned);
-  }, [pinned]);
+    if (pinRef.current) showPinState(pinRef.current, pinned, pinLabel);
+  }, [pinned, pinLabel]);
 
   return (
     <TooltipProvider delayDuration={300} skipDelayDuration={600}>
@@ -37,7 +38,7 @@ export function BookPagePreviewControls({ pinned, canOpen, onTogglePin, onOpen }
             </button>
           </LabelTooltip>
         )}
-        <LabelTooltip label={pinned ? t('preview.unpin') : t('preview.pin')}>
+        <LabelTooltip label={pinLabel}>
           <button
             ref={pinRef}
             type="button"

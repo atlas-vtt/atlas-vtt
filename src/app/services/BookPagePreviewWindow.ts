@@ -241,7 +241,14 @@ export class BookPagePreviewWindow implements IPreviewWindow {
 
   private openInBook(): void {
     if (!openBookPage(this.link)) return;
-    if (!this.isPinned) this.hide();
+    // Opening in the reader hands the page over from the map preview to the book panel, even when pinned.
+    if (this.isPinned) {
+      this.isPinned = false;
+      this.cancelStateSave();
+      this.placement?.clear();
+      this.manager.handlePreviewDismissed(this);
+    }
+    this.hide(true);
   }
 
   private renderControls(): void {

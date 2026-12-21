@@ -155,8 +155,10 @@ describe('Book page preview window in a real browser', () => {
     await mouse.hover(mid.x, mid.y);
     await vi.waitFor(() => expect(parseFloat(getComputedStyle(win.querySelector('.atlas-page-preview__controls')!).opacity)).toBeGreaterThan(0.5));
 
+    expect(pinBtn.getAttribute('aria-label')).toBe('Pin page');
     pinBtn.click();
     expect(win.classList.contains('is-pinned')).toBe(true);
+    await vi.waitFor(() => expect(pinBtn.getAttribute('aria-label')).toBe('Unpin page'));
     // Neutral pinned state: no accent color.
     expect(getComputedStyle(pinBtn).color).not.toBe('rgb(124, 58, 237)');
     document.dispatchEvent(new KeyboardEvent('keyup', { key: 'Control', ctrlKey: false }));
@@ -170,12 +172,9 @@ describe('Book page preview window in a real browser', () => {
     await mouse.up(dragTo.x, dragTo.y);
     await vi.waitFor(() => expect(win.getBoundingClientRect().left).toBeGreaterThan(beforeDrag.left + 80));
 
-    // Open in book calls provider.openAt with the page subpath.
+    // Open in book hands the page over to the reader and closes the pinned preview.
     openBtn.click();
     expect(openAt).toHaveBeenCalledWith('sha-rulebook', 'page=14');
-
-    // Unpinning without Mod held dismisses the preview automatically.
-    pinBtn.click();
     expect(document.querySelector('.atlas-page-preview-window')).toBeNull();
   });
 

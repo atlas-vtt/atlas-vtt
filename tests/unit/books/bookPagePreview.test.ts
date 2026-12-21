@@ -177,24 +177,22 @@ describe('BookPagePreviewWindow lifecycle in NotePreviewUIManager', () => {
     });
     const pinBtn = win.querySelector<HTMLButtonElement>('.atlas-page-preview__pin-btn')!;
     expect(win.querySelector('.atlas-note-preview-close-btn')).toBeNull();
+    expect(pinBtn.getAttribute('aria-label')).toBe('Pin page');
 
     // Pin it, then release Ctrl: it stays open and is saved in pinnedNotePreviews.
     await act(async () => { pinBtn.click(); });
     expect(win.classList.contains('is-pinned')).toBe(true);
+    expect(pinBtn.getAttribute('aria-label')).toBe('Unpin page');
     expect(harness.store.getState().pinnedNotePreviews[harness.pin.id]).toMatchObject({ anchorId: harness.pin.id, kind: 'book-page' });
 
     document.dispatchEvent(new KeyboardEvent('keyup', { key: 'Control', ctrlKey: false }));
-    expect(document.querySelector('.atlas-page-preview-window')).toBe(win);
-
-    // Open in book calls provider.openAt and keeps a pinned preview open.
-    await act(async () => { openBtn.click(); });
-    expect(openAt).toHaveBeenCalledWith('sha-guide', 'page=12');
     expect(document.querySelector('.atlas-page-preview-window')).toBe(win);
 
     // Unpin while Mod is held: stays open until Mod is released.
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Control', ctrlKey: true }));
     await act(async () => { pinBtn.click(); });
     expect(win.classList.contains('is-pinned')).toBe(false);
+    expect(pinBtn.getAttribute('aria-label')).toBe('Pin page');
     expect(document.querySelector('.atlas-page-preview-window')).toBe(win);
     expect(harness.store.getState().pinnedNotePreviews[harness.pin.id]).toBeUndefined();
 
@@ -204,6 +202,34 @@ describe('BookPagePreviewWindow lifecycle in NotePreviewUIManager', () => {
     await act(async () => { pinBtn.click(); });
     expect(document.querySelector('.atlas-page-preview-window')).toBeNull();
     expect(removePage).toHaveBeenCalledTimes(1);
+
+    // Re-open, pin, then click Open in book: opens the book, unpins, and closes the pinned preview.
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Control', ctrlKey: true }));
+    await act(async () => {
+      harness.eventBus.emit('pin-hover-preview', { pin: harness.pin, screenX: 200, screenY: 200, sourceLeaf: harness.atlasLeaf });
+    });
+    const reopened = await waitFor(() => {
+      const found = document.querySelector<HTMLElement>('.atlas-page-preview-window');
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    setBox(reopened, { left: 212, top: 212, width: 310, height: 400 });
+    const pinAgain = await waitFor(() => {
+      const btn = reopened.querySelector<HTMLButtonElement>('.atlas-page-preview__pin-btn');
+      expect(btn).not.toBeNull();
+      return btn!;
+    });
+    const openAgain = reopened.querySelector<HTMLButtonElement>('.atlas-page-preview__open-btn')!;
+    await act(async () => { pinAgain.click(); });
+    document.dispatchEvent(new KeyboardEvent('keyup', { key: 'Control', ctrlKey: false }));
+    expect(harness.store.getState().pinnedNotePreviews[harness.pin.id]).toBeDefined();
+
+    await act(async () => { openAgain.click(); });
+    expect(openAt).toHaveBeenCalledWith('sha-guide', 'page=12');
+    expect(document.querySelector('.atlas-page-preview-window')).toBeNull();
+    expect(harness.store.getState().pinnedNotePreviews[harness.pin.id]).toBeUndefined();
+    expect(removePage).toHaveBeenCalledTimes(2);
+    expect(openBtn).not.toBeNull();
 
     harness.manager.destroy();
   });

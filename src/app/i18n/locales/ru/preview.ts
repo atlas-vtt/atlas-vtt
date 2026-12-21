@@ -4,6 +4,8 @@ export const preview: Translation = {
   'preview.loading': 'Загрузка…',
   'preview.pin': 'Закрепить окно',
   'preview.unpin': 'Открепить окно',
+  'preview.pinPage': 'Закрепить страницу',
+  'preview.unpinPage': 'Открепить страницу',
   'preview.openFile': 'Открыть файл',
   'preview.showWholeNote': 'Показать всю заметку',
   'preview.showSection': 'Показать только раздел',
