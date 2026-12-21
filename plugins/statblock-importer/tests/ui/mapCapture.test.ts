@@ -16,14 +16,18 @@ interface DrawCall {
   readonly height: number;
 }
 
-let createdCanvases: { width: number; height: number; draws: DrawCall[] }[] = [];
+let createdCanvases: { readonly width: number; readonly height: number; readonly draws: DrawCall[] }[] = [];
 
 beforeEach(() => {
   createdCanvases = [];
   vi.stubGlobal('OffscreenCanvas', class {
     readonly draws: DrawCall[] = [];
-    constructor(readonly width: number, readonly height: number) {
-      createdCanvases.push(this);
+    width: number;
+    height: number;
+    constructor(width: number, height: number) {
+      this.width = width;
+      this.height = height;
+      createdCanvases.push({ width, height, draws: this.draws });
     }
     getContext(): unknown {
       return {
