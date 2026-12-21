@@ -90,7 +90,7 @@ export class PanelLayers {
       if (cancelled || this.released || !host?.el.isConnected || !this.atlas()?.views) return;
       removeEntry = this.layerFor(host).stashCard(card);
     }, (error: unknown) => {
-      console.error('[Atlas Statblock Importer] Atlas could not show its view:', error);
+      console.error('[Atlas Books] Atlas could not show its view:', error);
     });
     return () => {
       if (cancelled) return;
