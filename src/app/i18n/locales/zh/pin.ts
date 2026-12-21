@@ -98,7 +98,7 @@ export const pin: Translation = {
   'pin.search.book': '书籍',
   'pin.search.bookmark': '书签',
   'pin.search.pageHint': '输入页码',
-  'pin.bookUnavailable': '需要 Atlas VTT: Books 才能打开此页',
+  'pin.bookUnavailable': '需要 Atlas VTT - Books 才能打开此页',
   'pin.search.notFound': '找不到文件',
   'pin.search.pinWhole': '钉到整篇笔记',
   'pin.search.whole': '整篇笔记',

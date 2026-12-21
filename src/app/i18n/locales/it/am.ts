@@ -348,7 +348,7 @@ export const am = {
   "am.book.deleteKeeps": { one: "Le tue evidenziazioni, note e segnalibri al suo interno se ne vanno con esso. Statblock e token creati da esso restano.", other: "Le tue evidenziazioni, note e segnalibri al loro interno se ne vanno con essi. Statblock e token creati da essi restano." },
   "am.book.trashPdfs": { one: "Sposta anche il PDF nel cestino", other: "Sposta anche i loro PDF nel cestino" },
   "am.book.trashPdfsWithOwn": { one: "Sposta anche i loro PDF nel cestino, compreso quello che si trova altrove nel tuo vault", other: "Sposta anche i loro PDF nel cestino, compresi i {count} che si trovano altrove nel tuo vault" },
-  "am.module.books.name": "Atlas VTT: Books",
+  "am.module.books.name": "Atlas VTT - Books",
   "am.module.books.description": "I tuoi PDF di ruolo accanto alla mappa: trova ogni pagina, tira i loro dadi.",
   "am.module.get": "Ottieni",
   "am.module.turnOn": "Attiva",

@@ -99,7 +99,7 @@ export const pin: Translation = {
   'pin.search.book': 'Libro',
   'pin.search.bookmark': 'Marcador',
   'pin.search.pageHint': 'Escribe un número de página',
-  'pin.bookUnavailable': 'Se necesita Atlas VTT: Books para abrir esta página',
+  'pin.bookUnavailable': 'Se necesita Atlas VTT - Books para abrir esta página',
   'pin.search.encounters': { one: '{count} encuentro', other: '{count} encuentros' },
   'pin.encounters.all': 'Todos los encuentros',
   'pin.encounters.rolled': { one: '{name}, el único encuentro aquí', other: '{name}, tirado entre {count} encuentros' },

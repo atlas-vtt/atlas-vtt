@@ -108,7 +108,7 @@ export const reader = {
   'reader.settings.openLinksDesc': 'A link in a note to a page or highlight of one of your books opens the book in Atlas VTT, at that place.',
   'reader.settings.pageTurnAnimation': 'Page turn animation',
   'reader.settings.pageTurnSound': 'Page turn sound',
-  'reader.settings.setAside': 'Atlas VTT: Books\' settings could not be read. They were kept aside in its folder, and it starts on its defaults.',
+  'reader.settings.setAside': 'Atlas VTT - Books\' settings could not be read. They were kept aside in its folder, and it starts on its defaults.',
   'reader.setAside.reader': 'The bookmarks and highlights of {title} could not be read. They were kept aside, and the book opens without them.',
   'reader.unwritten': 'Your changes to {title} could not be saved: another program may be holding its file. They are kept, and saved with your next change.',
   'reader.unwrittenBook': 'Your changes to a book could not be saved: another program may be holding its file. They are kept, and saved with your next change.',

@@ -98,7 +98,7 @@ export const pin: Translation = {
   'pin.search.book': 'Книга',
   'pin.search.bookmark': 'Закладка',
   'pin.search.pageHint': 'Введите номер страницы',
-  'pin.bookUnavailable': 'Чтобы открыть эту страницу, нужен Atlas VTT: Books',
+  'pin.bookUnavailable': 'Чтобы открыть эту страницу, нужен Atlas VTT - Books',
   'pin.search.notFound': 'Файл не найден',
   'pin.search.pinWhole': 'Прикрепить ко всей заметке',
   'pin.search.whole': 'Вся заметка',

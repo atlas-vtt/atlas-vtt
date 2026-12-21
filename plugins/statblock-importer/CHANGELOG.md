@@ -1,8 +1,12 @@
 # Changelog
 
+## 0.1.2
+
+- Updated the plugin display name to **Atlas VTT - Books** to follow Obsidian's community directory naming guidelines.
+
 ## 0.1.1
 
-- Renamed the plugin display name to **Atlas VTT: Books** (plugin ID remains `atlas-books`).
+- Renamed the plugin display name to **Atlas VTT - Books** (plugin ID remains `atlas-books`).
 - **Map creator** now shows a live preview of the selected or stitched map with **Rotate left 90°** and **Rotate right 90°** buttons so sideways-printed maps can be turned upright before saving.
 - Made the active page highlight in the **Thumbnails** sidebar view much easier to spot, with an accent border and accent page-number badge.
 - Updated the repository README with feature screenshots and demo animations.

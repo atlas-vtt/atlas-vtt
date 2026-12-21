@@ -17,7 +17,7 @@ export const tokens = {
   'tokens.undone': 'Import rückgängig gemacht.',
   'tokens.importing.title': 'Tokens werden importiert',
   'tokens.undonePictures': { one: '{count} Bild entfernt.', other: '{count} Bilder entfernt.' },
-  'tokens.atlas.missing': 'Atlas VTT: Books läuft in Atlas VTT. Installiere oder aktiviere Atlas VTT, um es zu nutzen.',
-  'tokens.atlas.older': 'Diese Version von Atlas VTT ist zu alt für Atlas VTT: Books. Aktualisiere Atlas VTT, um es zu nutzen.',
-  'tokens.atlas.newer': 'Diese Version von Atlas VTT ist neuer als die, die Atlas VTT: Books kennt. Aktualisiere Atlas VTT: Books, um es zu nutzen.',
+  'tokens.atlas.missing': 'Atlas VTT - Books läuft in Atlas VTT. Installiere oder aktiviere Atlas VTT, um es zu nutzen.',
+  'tokens.atlas.older': 'Diese Version von Atlas VTT ist zu alt für Atlas VTT - Books. Aktualisiere Atlas VTT, um es zu nutzen.',
+  'tokens.atlas.newer': 'Diese Version von Atlas VTT ist neuer als die, die Atlas VTT - Books kennt. Aktualisiere Atlas VTT - Books, um es zu nutzen.',
 } satisfies Translation;

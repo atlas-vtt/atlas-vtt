@@ -107,7 +107,7 @@ export const reader = {
   'reader.settings.openLinksDesc': 'Ein Link in einer Notiz zu einer Seite oder Markierung eines deiner Bücher öffnet das Buch an genau dieser Stelle in Atlas VTT.',
   'reader.settings.pageTurnAnimation': 'Umblätter-Animation',
   'reader.settings.pageTurnSound': 'Umblätter-Geräusch',
-  'reader.settings.setAside': 'Die Einstellungen von Atlas VTT: Books konnten nicht gelesen werden. Sie wurden in seinem Ordner beiseitegelegt, und es startet mit den Standardwerten.',
+  'reader.settings.setAside': 'Die Einstellungen von Atlas VTT - Books konnten nicht gelesen werden. Sie wurden in seinem Ordner beiseitegelegt, und es startet mit den Standardwerten.',
   'reader.setAside.reader': 'Die Lesezeichen und Markierungen von {title} konnten nicht gelesen werden. Sie wurden beiseitegelegt, und das Buch öffnet ohne sie.',
   'reader.unwritten': 'Deine Änderungen an {title} konnten nicht gespeichert werden: Möglicherweise greift ein anderes Programm auf die Datei zu. Sie bleiben erhalten und werden mit deiner nächsten Änderung gespeichert.',
   'reader.unwrittenBook': 'Deine Änderungen an einem Buch konnten nicht gespeichert werden: Möglicherweise greift ein anderes Programm auf die Datei zu. Sie bleiben erhalten und werden mit deiner nächsten Änderung gespeichert.',

@@ -28,7 +28,7 @@ function withPlugins(app: App, { installed, enabled }: { installed: boolean; ena
   app.plugins = {
     plugins: {},
     enabledPlugins: new Set(enabled ? [BOOKS.pluginId] : []),
-    manifests: installed ? { [BOOKS.pluginId]: { id: BOOKS.pluginId, name: 'Atlas VTT: Books', version: '1.0.0', minAppVersion: '1.0.0', author: '', description: '' } } : {},
+    manifests: installed ? { [BOOKS.pluginId]: { id: BOOKS.pluginId, name: 'Atlas VTT - Books', version: '1.0.0', minAppVersion: '1.0.0', author: '', description: '' } } : {},
     enablePluginAndSave,
   };
   return enablePluginAndSave;
@@ -87,7 +87,7 @@ describe('the Books tab', () => {
   });
 });
 
-describe("the Books tab's offer while Atlas VTT: Books does not serve it", () => {
+describe("the Books tab's offer while Atlas VTT - Books does not serve it", () => {
   it('offers to get the plugin where it is not installed, on its page in Obsidian', async () => {
     const { app, wrapper } = await atlas();
     withPlugins(app, { installed: false, enabled: false });
@@ -110,7 +110,7 @@ describe("the Books tab's offer while Atlas VTT: Books does not serve it", () =>
     withPlugins(app, { installed: true, enabled: true });
     render(<ModuleOffer app={app} module={BOOKS} />, { wrapper });
     expect(screen.queryByRole('button', { name: /^(Get|Turn on)$/ })).toBeNull();
-    expect(screen.getByRole('heading', { name: 'Atlas VTT: Books' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Atlas VTT - Books' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Hide' })).toBeTruthy();
   });
 
@@ -131,7 +131,7 @@ describe("the Books tab's offer while Atlas VTT: Books does not serve it", () =>
     app.plugins = {
       plugins: {},
       enabledPlugins: new Set(),
-      manifests: { [legacyId]: { id: legacyId, name: 'Atlas VTT: Books', version: '1.0.0', minAppVersion: '1.0.0', author: '', description: '' } },
+      manifests: { [legacyId]: { id: legacyId, name: 'Atlas VTT - Books', version: '1.0.0', minAppVersion: '1.0.0', author: '', description: '' } },
       enablePluginAndSave,
     };
 

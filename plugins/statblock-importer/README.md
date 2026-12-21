@@ -1,25 +1,25 @@
 <p align="center">
-  <img src=".github/images/atlas-vtt-icon.webp" alt="Atlas VTT: Books icon" width="160" height="160">
+  <img src=".github/images/atlas-vtt-icon.webp" alt="Atlas VTT - Books icon" width="160" height="160">
 </p>
 
-# Atlas VTT: Books
+# Atlas VTT - Books
 
 Read your tabletop RPG PDFs right inside [Atlas VTT](https://github.com/atlas-vtt/atlas-vtt). Your rulebooks, bestiaries and adventures live on the **Books** tab of Atlas's asset manager — ready to open over the battle map, pop into a second window or keep beside your statblocks in the DM screen. Crop monster art into tokens, pull maps off single pages or two-page spreads, pin book pages directly onto your maps and show handouts to your players without leaving Obsidian.
 
-Like Atlas VTT itself, Atlas VTT: Books is free, open source and completely offline. Your PDFs stay on your machine, in your vault, with no account and no network requests.
+Like Atlas VTT itself, Atlas VTT - Books is free, open source and completely offline. Your PDFs stay on your machine, in your vault, with no account and no network requests.
 
 The full guides, with screenshots and clips of every feature, are on **[atlas-vtt.dev/docs/guides/books](https://atlas-vtt.dev/docs/guides/books)**.
 
 ## Read right over the map
 
-![Atlas VTT: Books showing Cairn - Warden's Guide in a floating two-page spread over a battle map, with its contents sidebar open](.github/images/books-reader.webp)
+![Atlas VTT - Books showing Cairn - Warden's Guide in a floating two-page spread over a battle map, with its contents sidebar open](.github/images/books-reader.webp)
 
 Open any book from the **Books** tab to read it in a floating panel right over your scene. Flip through one page or two facing pages side by side, pop the book into its own window (**Open in new window**), open a second view of the same book (<kbd>D</kbd>), hide the chrome with **Zen mode**, stash it into the corner (<kbd>M</kbd>) to bring back anytime — even across restarts — or close it (<kbd>W</kbd>).
 
 - **Page appearance:** Switch between **Original**, **Sepia** and **Dark** reading tones, trim margins (**Full**, **Auto** or **Custom**) and toggle optional PDF layers.
 - **Click-to-roll dice:** Click dice formulas printed on a page (`2d6+3`, `1d20`, …) to roll them straight into Atlas VTT.
 - **Built for heavy RPG PDFs:** Powered by MuPDF WebAssembly in background workers, with fast page turning, smooth zoom and pan, and instant thumbnail browsing.
-- **Languages:** English, German, Spanish, French, Italian, Portuguese, Russian and Chinese. Atlas VTT: Books follows Obsidian's language.
+- **Languages:** English, German, Spanish, French, Italian, Portuguese, Russian and Chinese. Atlas VTT - Books follows Obsidian's language.
 
 ## Search, highlights and Markdown notes
 
@@ -62,21 +62,21 @@ Organise your PDFs in Atlas collections with folders and tags, just like your sc
 
 - **Drop a PDF** onto the **Books** tab (files from outside your vault are copied into `atlas-vtt/collections/<collection>/books/`).
 - **Open any vault PDF** by right-clicking it in Obsidian's file explorer (**Open as a book**) or running **Open a PDF as a book…** from the command palette (**From your computer…** opens a PDF without copying it into the vault).
-- **Watch folders** in **Settings → Atlas VTT: Books → Watched folders** so every PDF dropped into a vault folder is added automatically to the collection you choose.
+- **Watch folders** in **Settings → Atlas VTT - Books → Watched folders** so every PDF dropped into a vault folder is added automatically to the collection you choose.
 - **Search all books** right from the **Books** tab search bar or via the **Search all books** command.
 
 ## Install
 
-Requires **Atlas VTT** (installed and enabled) and **Obsidian 1.8.7 or newer on desktop** (Windows, macOS or Linux). Atlas VTT: Books does not run on phones or tablets.
+Requires **Atlas VTT** (installed and enabled) and **Obsidian 1.8.7 or newer on desktop** (Windows, macOS or Linux). Atlas VTT - Books does not run on phones or tablets.
 
 1. Open **Settings → Community plugins** and turn off **Restricted mode** if it is enabled.
-2. Select **Browse** and search for **Atlas VTT: Books**.
+2. Select **Browse** and search for **Atlas VTT - Books**.
 3. Select **Install**, then **Enable**.
 
 <details>
 <summary>Manual installation</summary>
 
-Download `main.js`, `manifest.json` and `styles.css` from a [GitHub release](https://github.com/atlas-vtt/atlas-books/releases). Place them in `<your vault>/.obsidian/plugins/atlas-books/`, then enable **Atlas VTT: Books** under **Settings → Community plugins**.
+Download `main.js`, `manifest.json` and `styles.css` from a [GitHub release](https://github.com/atlas-vtt/atlas-books/releases). Place them in `<your vault>/.obsidian/plugins/atlas-books/`, then enable **Atlas VTT - Books** under **Settings → Community plugins**.
 
 </details>
 
@@ -97,13 +97,13 @@ In `.obsidian/plugins/atlas-books/`:
 
 In your vault, Atlas stores imported tokens and maps in its library, the active handout in `atlas-vtt/assets/handouts/`, its book list in `atlas-vtt/.atlas-data/books.json`, and copies of PDFs dropped from outside the vault in `atlas-vtt/collections/<collection>/books/`.
 
-If you previously used the pre-release **Atlas Statblock Importer**, Atlas VTT: Books automatically copies your books, settings and drafts from `.obsidian/plugins/atlas-statblock-importer/` on first start and notifies you once so you can uninstall the old plugin.
+If you previously used the pre-release **Atlas Statblock Importer**, Atlas VTT - Books automatically copies your books, settings and drafts from `.obsidian/plugins/atlas-statblock-importer/` on first start and notifies you once so you can uninstall the old plugin.
 
 </details>
 
 ## MuPDF
 
-Atlas VTT: Books reads PDFs with MuPDF 1.28.1 by Artifex Software, Inc., licensed under the GNU Affero General Public License, version 3 or later. MuPDF runs as WebAssembly in a worker.
+Atlas VTT - Books reads PDFs with MuPDF 1.28.1 by Artifex Software, Inc., licensed under the GNU Affero General Public License, version 3 or later. MuPDF runs as WebAssembly in a worker.
 
 `main.js` contains one base64 string of about 6 MB: the unmodified `dist/mupdf-wasm.wasm` binary from the npm package `mupdf` 1.28.1, gzipped and embedded at build time via `vite/mupdfBundle.mts` so the plugin never loads code over the network or from disk. The SHA-256 of the binary is:
 
@@ -129,17 +129,17 @@ npm ci
 npm run build
 ```
 
-The build writes `main.js`, `styles.css` and `manifest.json` to `dist/`. Atlas VTT: Books is developed in the Atlas VTT monorepo under `plugins/statblock-importer/`.
+The build writes `main.js`, `styles.css` and `manifest.json` to `dist/`. Atlas VTT - Books is developed in the Atlas VTT monorepo under `plugins/statblock-importer/`.
 
 ## Report a problem
 
-Open an issue at [atlas-vtt/atlas-vtt/issues](https://github.com/atlas-vtt/atlas-vtt/issues). Include what you did, what you expected, what happened, and your versions of Obsidian, Atlas VTT and Atlas VTT: Books.
+Open an issue at [atlas-vtt/atlas-vtt/issues](https://github.com/atlas-vtt/atlas-vtt/issues). Include what you did, what you expected, what happened, and your versions of Obsidian, Atlas VTT and Atlas VTT - Books.
 
 ## Licence
 
 Copyright (C) 2026 Fabian Urbanek.
 
-Atlas VTT: Books is free software. You can redistribute and modify it under the terms of the [GNU Affero General Public License, version 3](LICENSE) (`AGPL-3.0-only`) as published by the Free Software Foundation. It is distributed in the hope that it will be useful, but without any warranty. See the licence for details.
+Atlas VTT - Books is free software. You can redistribute and modify it under the terms of the [GNU Affero General Public License, version 3](LICENSE) (`AGPL-3.0-only`) as published by the Free Software Foundation. It is distributed in the hope that it will be useful, but without any warranty. See the licence for details.
 
 Additional permission under GNU AGPL version 3 section 7: if you modify this program, or any covered work, by linking or combining it with [Obsidian](https://obsidian.md) (or a modified version of that program), the licensors of this program grant you additional permission to convey the resulting work.
 

@@ -41,7 +41,7 @@ describe("an optional module's offer in its tab", () => {
     const { app } = createInMemoryApp();
     await new SettingsService(app).initialize();
     // Installed and off: the offer turns it on.
-    (app as App).plugins = { plugins: {}, enabledPlugins: new Set(), manifests: { [BOOKS.pluginId]: { id: BOOKS.pluginId, name: 'Atlas VTT: Books', version: '1.0.0', minAppVersion: '1.0.0', author: '', description: '' } } };
+    (app as App).plugins = { plugins: {}, enabledPlugins: new Set(), manifests: { [BOOKS.pluginId]: { id: BOOKS.pluginId, name: 'Atlas VTT - Books', version: '1.0.0', minAppVersion: '1.0.0', author: '', description: '' } } };
     host = document.body.createDiv({ cls: 'atlas-vtt-plugin frame theme-dark' });
     root = createRoot(host);
     await act(async () => {
@@ -54,7 +54,7 @@ describe("an optional module's offer in its tab", () => {
     const title = state.querySelector('h3')!;
     const hint = state.querySelector('p')!;
     const [turnOn, hide] = [...state.querySelectorAll<HTMLButtonElement>('.atlas-module-offer__actions button')];
-    expect(title.textContent).toBe('Atlas VTT: Books');
+    expect(title.textContent).toBe('Atlas VTT - Books');
     expect(turnOn?.textContent).toBe('Turn on');
     expect(hide?.textContent).toBe('Hide');
 

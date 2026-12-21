@@ -107,7 +107,7 @@ export const reader = {
   'reader.settings.openLinksDesc': 'Un enlace en una nota a una página o resaltado de uno de tus libros abre el libro en Atlas VTT, en ese punto.',
   'reader.settings.pageTurnAnimation': 'Animación al pasar página',
   'reader.settings.pageTurnSound': 'Sonido al pasar página',
-  'reader.settings.setAside': 'No se pudieron leer los ajustes de Atlas VTT: Books. Se guardaron aparte en su carpeta y empieza con los predeterminados.',
+  'reader.settings.setAside': 'No se pudieron leer los ajustes de Atlas VTT - Books. Se guardaron aparte en su carpeta y empieza con los predeterminados.',
   'reader.setAside.reader': 'No se pudieron leer los marcadores ni los resaltados de {title}. Se guardaron aparte y el libro se abre sin ellos.',
   'reader.unwritten': 'No se pudieron guardar tus cambios en {title}: es posible que otro programa tenga abierto su archivo. Se conservan y se guardarán con tu próximo cambio.',
   'reader.unwrittenBook': 'No se pudieron guardar tus cambios en un libro: es posible que otro programa tenga abierto su archivo. Se conservan y se guardarán con tu próximo cambio.',

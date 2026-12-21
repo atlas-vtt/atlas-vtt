@@ -1,6 +1,6 @@
 {
   "name": "atlas-books",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "PDF books you own inside Atlas VTT: make tokens and maps from their pages and show handouts to your players.",
   "author": "Fabian Urbanek",

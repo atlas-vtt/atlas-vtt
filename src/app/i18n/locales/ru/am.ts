@@ -290,7 +290,7 @@ export const am: Translation = {
   'am.selection.openMapScene.touch': 'Выбран 1 · двойное касание — открыть её сцену',
   'am.empty.partyHint.touch': 'Коснитесь персонажа, удерживайте и выберите «Сделать персонажем игрока».',
   'am.empty.scenesHint.touch': 'Сцены создаются из карт: коснитесь карты, удерживайте и выберите «Создать сцену».',
-  'am.module.books.name': 'Atlas VTT: Books',
+  'am.module.books.name': 'Atlas VTT - Books',
   'am.module.books.description': 'Ваши PDF ролевых игр рядом с картой: найти страницу, бросить кубики.',
   'am.module.get': 'Получить',
   'am.module.turnOn': 'Включить',

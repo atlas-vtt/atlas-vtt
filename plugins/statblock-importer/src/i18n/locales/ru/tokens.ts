@@ -21,7 +21,7 @@ export const tokens: Translation = {
   'tokens.undone': 'Импорт отменён.',
   'tokens.importing.title': 'Импорт токенов',
   'tokens.undonePictures': { one: 'Удалено {count} изображение.', few: 'Удалено {count} изображения.', many: 'Удалено {count} изображений.', other: 'Удалено {count} изображения.' },
-  'tokens.atlas.missing': 'Atlas VTT: Books работает внутри Atlas VTT. Установите или включите Atlas VTT, чтобы им пользоваться.',
-  'tokens.atlas.older': 'Эта версия Atlas VTT слишком стара для Atlas VTT: Books. Обновите Atlas VTT.',
-  'tokens.atlas.newer': 'Эта версия Atlas VTT новее, чем поддерживает Atlas VTT: Books. Обновите Atlas VTT: Books.',
+  'tokens.atlas.missing': 'Atlas VTT - Books работает внутри Atlas VTT. Установите или включите Atlas VTT, чтобы им пользоваться.',
+  'tokens.atlas.older': 'Эта версия Atlas VTT слишком стара для Atlas VTT - Books. Обновите Atlas VTT.',
+  'tokens.atlas.newer': 'Эта версия Atlas VTT новее, чем поддерживает Atlas VTT - Books. Обновите Atlas VTT - Books.',
 };
