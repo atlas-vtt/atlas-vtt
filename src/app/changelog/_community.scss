@@ -104,3 +104,23 @@ $discord-blurple: #5865f2;
     align-self: center;
   }
 }
+
+// The line after the last bundled release: the rest of the history is on the website.
+.atlas-vtt-plugin.atlas-changelog-modal .atlas-changelog-older {
+  @include atlas-flex-row($gap: $spacing-xs);
+  align-self: center;
+  flex-shrink: 0;
+  padding: $spacing-xs $spacing-s;
+  color: var(--text-muted);
+  font-size: $font-ui-smaller;
+  text-decoration: none;
+
+  svg {
+    width: $icon-xs;
+    height: $icon-xs;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    &:hover { color: var(--text-normal); }
+  }
+}

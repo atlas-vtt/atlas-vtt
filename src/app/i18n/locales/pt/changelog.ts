@@ -3,6 +3,7 @@ import type { Translation } from '../../types';
 export const changelog: Translation = {
   'changelog.notBundled': 'As notas de lançamento desta versão ainda não estão incluídas.',
   'changelog.previous': 'Lançamentos anteriores',
+  'changelog.older': 'Versões anteriores no site do Atlas',
   'changelog.beta': 'Beta',
   'changelog.new': 'Novo',
   'changelog.community': 'Participe da comunidade Atlas no Discord',
