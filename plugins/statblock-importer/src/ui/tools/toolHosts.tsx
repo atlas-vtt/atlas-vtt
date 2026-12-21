@@ -9,10 +9,12 @@ import React, { createContext, useCallback, useContext, useMemo, useSyncExternal
 export interface HostsShown {
   readonly pages: ReadonlyMap<number, HTMLElement>;
   readonly spread: HTMLElement | null;
+  /** Element inside `.asi-book-spread__layer` covering both pages together (scales and pans with the spread). */
+  readonly spreadLayer: HTMLElement | null;
   readonly bar: HTMLElement | null;
 }
 
-const NONE: HostsShown = { pages: new Map(), spread: null, bar: null };
+const NONE: HostsShown = { pages: new Map(), spread: null, spreadLayer: null, bar: null };
 
 export class ToolHosts {
   private shown: HostsShown = NONE;
@@ -30,6 +32,10 @@ export class ToolHosts {
 
   spread(element: HTMLElement | null): void {
     if (element !== this.shown.spread) this.set({ ...this.shown, spread: element });
+  }
+
+  spreadLayer(element: HTMLElement | null): void {
+    if (element !== this.shown.spreadLayer) this.set({ ...this.shown, spreadLayer: element });
   }
 
   bar(element: HTMLElement | null): void {
@@ -70,6 +76,13 @@ export function usePageHost(page: number): React.RefCallback<HTMLDivElement> | u
     hosts.page(page, element);
     return () => hosts.page(page, null, element);
   }, [hosts, page]);
+  return hosts ? ref : undefined;
+}
+
+/** The ref of the spread layer's overlay element (over both pages together): none where the reader has no tools. */
+export function useSpreadLayerHost(): React.RefCallback<HTMLDivElement> | undefined {
+  const hosts = useContext(ToolHostsContext);
+  const ref = useCallback((element: HTMLDivElement | null): void => hosts?.spreadLayer(element), [hosts]);
   return hosts ? ref : undefined;
 }
 

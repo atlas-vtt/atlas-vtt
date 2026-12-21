@@ -1,4 +1,4 @@
-import { CircleUser, Monitor, ScrollText, type LucideIcon } from 'lucide-react';
+import { CircleUser, Map as MapIcon, Monitor, ScrollText, type LucideIcon } from 'lucide-react';
 import type { Atlas } from '../../atlas/atlas';
 import type { MessageKey } from '../../i18n';
 
@@ -9,7 +9,7 @@ import type { MessageKey } from '../../i18n';
  * tool is a row here and its view (`toolViews`).
  */
 
-export type ToolId = 'tokens' | 'statblocks' | 'show';
+export type ToolId = 'tokens' | 'statblocks' | 'show' | 'maps';
 
 export type ToolPlace = 'pages' | 'whole';
 
@@ -36,6 +36,7 @@ export const READER_TOOLS: readonly ReaderTool[] = [
   { id: 'tokens', label: 'reader.tool.tokens', icon: CircleUser, place: 'pages', endPanel: true, extracting: false, untilDrafted: 'reader.tool.tokensUnread', needs: null },
   { id: 'statblocks', label: 'reader.tool.statblocks', icon: ScrollText, place: 'whole', endPanel: false, extracting: true, untilDrafted: null, needs: null },
   { id: 'show', label: 'reader.tool.show', icon: Monitor, place: 'pages', endPanel: false, extracting: false, untilDrafted: null, needs: 'playerView' },
+  { id: 'maps', label: 'reader.tool.maps', icon: MapIcon, place: 'pages', endPanel: false, extracting: false, untilDrafted: null, needs: 'libraryMaps' },
 ];
 
 /**

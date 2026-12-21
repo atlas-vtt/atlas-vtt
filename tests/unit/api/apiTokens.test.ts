@@ -7,7 +7,7 @@ import { createInMemoryApp, interceptWrites } from '../../mocks/inMemoryVault';
 
 // Workers and canvases do not exist in jsdom; the conversion itself is covered by the image pipeline's tests.
 const convert = vi.hoisted(() => vi.fn());
-vi.mock('../../../src/app/packages/components/asset-manager/token-creator/tokenImages', () => ({ convertTokenArt: convert }));
+vi.mock('../../../src/app/packages/components/asset-manager/token-creator/tokenImages', () => ({ convertTokenArt: convert, optimizeUpload: convert }));
 
 /** The first bytes of a 2×3 PNG: enough for Atlas to read its header. */
 function png(): ArrayBuffer {

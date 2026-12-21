@@ -91,3 +91,24 @@ export interface TokenRing {
    */
   readonly picture: string;
 }
+
+/** A library map to make. */
+export interface NewMap {
+  readonly collectionId: string;
+  readonly name: string;
+  /** The map's bytes: a PNG, JPEG, WebP, GIF or BMP. */
+  readonly image: ArrayBuffer;
+  /** The map's tags, as the asset manager's tag sidebar lists them. */
+  readonly tags?: readonly string[];
+  /** Also creates an empty scene on this map in the same collection. */
+  readonly createScene?: boolean;
+}
+
+/** A library map made by `libraryMaps.create`, with the scene made on it where asked. */
+export interface CreatedMap {
+  readonly id: string;
+  /** The vault path of its stored map image. */
+  readonly mapFilePath: string;
+  readonly sceneId?: string;
+  readonly scenePath?: string;
+}

@@ -10,11 +10,18 @@ import type { PageSize } from '../read/placed';
  * Pure.
  */
 
+/** The embedded PDF image behind a picked box (preserved until the user resizes or moves the box). */
+export interface PickedPicture {
+  readonly page: number;
+  readonly rect: Rect;
+  readonly draws?: readonly number[];
+}
+
 export type ShowState =
   | { readonly kind: 'none' }
   | { readonly kind: 'drawing'; readonly page: number; readonly origin: PagePoint; readonly to: PagePoint }
-  | { readonly kind: 'boxed'; readonly page: number; readonly rect: Rect; readonly held: HeldBox | null }
-  | { readonly kind: 'showing'; readonly page: number; readonly rect: Rect };
+  | { readonly kind: 'boxed'; readonly page: number; readonly rect: Rect; readonly held: HeldBox | null; readonly source?: PickedPicture }
+  | { readonly kind: 'showing'; readonly page: number; readonly rect: Rect; readonly source?: PickedPicture };
 
 export type ShowAction =
   | { readonly type: 'start'; readonly page: number; readonly at: PagePoint }
@@ -30,6 +37,8 @@ export type ShowAction =
   /** The pages in view changed: a box on them goes. */
   | { readonly type: 'turned' }
   | { readonly type: 'show' }
+  /** An embedded picture picked into a box to confirm before saving (e.g. Create Map). */
+  | { readonly type: 'pick'; readonly page: number; readonly rect: Rect; readonly source?: PickedPicture }
   /** A picture of the page pressed: it is shown as it is, with no box to confirm. */
   | { readonly type: 'showPicture'; readonly page: number; readonly rect: Rect }
   | { readonly type: 'shown' }
@@ -53,20 +62,25 @@ export function showReducer(state: ShowState, action: ShowAction): ShowState {
       return state.kind === 'boxed' ? { ...state, held: { grip: action.grip, from: action.at, to: action.at } } : state;
     case 'move':
       return state.kind === 'boxed' && state.held ? { ...state, held: { ...state.held, to: action.at } } : state;
-    case 'letGo':
-      return state.kind === 'boxed' && state.held ? { ...state, rect: action.rect ?? state.rect, held: null } : state;
+    case 'letGo': {
+      if (state.kind !== 'boxed' || !state.held) return state;
+      if (action.rect) return { kind: 'boxed', page: state.page, rect: action.rect, held: null };
+      return { ...state, held: null };
+    }
     case 'drop':
       if (state.kind === 'boxed' && state.held) return { ...state, held: null };
       return state.kind === 'drawing' || state.kind === 'boxed' ? NO_AREA : state;
     case 'turned':
       return state.kind === 'drawing' || state.kind === 'boxed' ? NO_AREA : state;
     case 'show':
-      return state.kind === 'boxed' && !state.held ? { kind: 'showing', page: state.page, rect: state.rect } : state;
+      return state.kind === 'boxed' && !state.held ? { kind: 'showing', page: state.page, rect: state.rect, ...(state.source && { source: state.source }) } : state;
+    case 'pick':
+      return state.kind === 'none' ? { kind: 'boxed', page: action.page, rect: action.rect, held: null, ...(action.source && { source: action.source }) } : state;
     case 'showPicture':
       return state.kind === 'none' ? { kind: 'showing', page: action.page, rect: action.rect } : state;
     case 'shown':
       return state.kind === 'showing' ? NO_AREA : state;
     case 'failed':
-      return state.kind === 'showing' ? { kind: 'boxed', page: state.page, rect: state.rect, held: null } : state;
+      return state.kind === 'showing' ? { kind: 'boxed', page: state.page, rect: state.rect, held: null, ...(state.source && { source: state.source }) } : state;
   }
 }

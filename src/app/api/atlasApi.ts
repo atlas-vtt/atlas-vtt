@@ -9,6 +9,7 @@ import { releaseHandoutWatches, showPlayerImage, watchHandouts } from './apiPlay
 import { handoutShown, takeBackHandout } from '../packages/components/player-window-bar/playerHandout';
 import { collectionSummaries, createCollectionWithDialog, defaultCollectionId } from './apiCollections';
 import { gameSystemSummaries } from './apiGameSystems';
+import { createMap } from './apiMaps';
 import { tokenRing } from './apiTokenRing';
 import { createToken, listTokens, removeTokens, updateToken } from './apiTokens';
 import type { AssetManagerShow, AssetManagerTabId, AtlasApi, BookProvider, BookSummary, CollectionSummary, DiceRollOptions, GameSystemSummary, Remove, SettingMount, TemplateSummary, TokenOverlay } from './apiTypes';
@@ -119,6 +120,9 @@ export function createAtlasApi(app: App, running: ApiApp, atlasVersion: string, 
       update: awaitingWhileRunning(running, unloaded, updateToken),
       remove: awaitingWhileRunning(running, resolved, removeTokens),
       ring: tokenRing,
+    }),
+    libraryMaps: freeze({
+      create: awaitingWhileRunning(running, unloaded, createMap),
     }),
     books: freeze({
       setProvider: whileRunning(running, (): Remove => nothing, (app, provider: BookProvider) => setBookProvider(app, runningOf(running), provider)),

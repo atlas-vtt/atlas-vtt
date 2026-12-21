@@ -6,6 +6,7 @@ import { sheetOf, templateListOf, tokenLibraryOf, type MountSheet, type Template
 import { assetManagerOf, viewsOf, type AtlasAssetManager, type AtlasViews } from './atlasViews';
 import { gameSystemsOf, type ListGameSystems } from './gameSystems';
 import { diceOf, type AtlasDice } from './atlasDice';
+import { libraryMapsOf, type AtlasMaps } from './atlasMaps';
 import { playerViewOf, type AtlasPlayerView } from './atlasPlayerView';
 import { readVaultTemplates } from './vaultTemplates';
 import { BUILD_EXTRACTS } from '../plugin/extracts';
@@ -37,6 +38,8 @@ export interface Atlas {
   readonly views: AtlasViews | null;
   /** Its player view, which the reader shows a piece of a page on. */
   readonly playerView: AtlasPlayerView | null;
+  /** Its library maps, which the reader creates maps and scenes through. */
+  readonly libraryMaps: AtlasMaps | null;
   /** Its dice roller, which the reader rolls dice expressions from the text with. */
   readonly dice: AtlasDice | null;
 }
@@ -77,7 +80,7 @@ interface Offer {
 
 function offerOf(api: unknown): Offer | null {
   if (!isRecord(api) || !versionFits(api.apiVersion)) return null;
-  const atlas: Atlas = { sheet: sheetOf(api), tokens: tokenLibraryOf(api), systems: gameSystemsOf(api), books: booksOf(api), assetManager: assetManagerOf(api), views: viewsOf(api), playerView: playerViewOf(api), dice: diceOf(api) };
+  const atlas: Atlas = { sheet: sheetOf(api), tokens: tokenLibraryOf(api), systems: gameSystemsOf(api), books: booksOf(api), assetManager: assetManagerOf(api), views: viewsOf(api), playerView: playerViewOf(api), libraryMaps: libraryMapsOf(api), dice: diceOf(api) };
   const listTemplates = templateListOf(api);
   return listTemplates || Object.values(atlas).some((part) => part !== null) ? { atlas, listTemplates } : null;
 }

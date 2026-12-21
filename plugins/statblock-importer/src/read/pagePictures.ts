@@ -111,8 +111,8 @@ export function pagePictures(draws: readonly ImageDraw[], size: { readonly width
 }
 
 /** The picture under `point`, the one on top where two overlap; `null` for none. */
-export function pictureAt(pictures: readonly PagePicture[], point: PagePoint): PagePicture | null {
-  let found: PagePicture | null = null;
+export function pictureAt<T extends PagePicture>(pictures: readonly T[], point: PagePoint): T | null {
+  let found: T | null = null;
   for (const picture of pictures) {
     const [x0, y0, x1, y1] = picture.rect;
     if (point.x >= x0 && point.x <= x1 && point.y >= y0 && point.y <= y1 && (!found || picture.order > found.order)) found = picture;

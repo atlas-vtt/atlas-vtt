@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { usePanel } from '../panel/PanelContext';
 import { ExtractView } from '../scan/ExtractView';
 import type { ViewerAction, ViewerState } from '../scan/book/viewerState';
+import { MapTool } from '../maps/MapTool';
 import { ShowTool } from '../show/ShowTool';
 import { TokenTool } from '../tokens/TokenTool';
 import { BUILD_EXTRACTS } from '../../plugin/extracts';
@@ -31,4 +32,5 @@ export const TOOL_VIEWS: Readonly<Record<ToolId, (props: ToolProps) => React.JSX
   tokens: TokenTool,
   statblocks: BUILD_EXTRACTS ? StatblockTool : () => null,
   show: ShowTool,
+  maps: MapTool,
 };

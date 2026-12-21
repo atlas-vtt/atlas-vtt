@@ -306,5 +306,5 @@ export function tokenLibrary(named: readonly (Pick<CollectionSummary, 'id' | 'na
 
 /** An Atlas with the parts given, and none of the others. */
 export function atlasWith(parts: Partial<Atlas>): Atlas {
-  return { sheet: null, tokens: null, systems: null, books: null, assetManager: null, views: null, playerView: null, dice: null, ...parts };
+  return { sheet: null, tokens: null, systems: null, books: null, assetManager: null, views: null, playerView: null, libraryMaps: null, dice: null, ...parts };
 }
