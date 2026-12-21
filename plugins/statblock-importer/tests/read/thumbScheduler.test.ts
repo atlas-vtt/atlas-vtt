@@ -135,16 +135,17 @@ describe('ThumbScheduler', () => {
     expect(calls.map((c) => c.page)).toEqual([11]);
 
     // Finish the visible row → prefetch kicks in ahead of mountedRange.max (12): pages 13, 14 (capped at concurrency 2).
+    const flushMicrotasks = async (): Promise<void> => {
+      for (let tick = 0; tick < 4; tick++) await Promise.resolve();
+    };
     calls[0]?.finish();
-    await Promise.resolve();
-    await Promise.resolve();
+    await flushMicrotasks();
     expect(calls.slice(1).map((c) => c.page)).toEqual([13, 14]);
 
     // Complete prefetches one by one and confirm all PREFETCH_AHEAD + PREFETCH_BEHIND pages warm.
     for (let i = 1; i < calls.length; i++) {
       calls[i]?.finish();
-      await Promise.resolve();
-      await Promise.resolve();
+      await flushMicrotasks();
     }
     const prefetchedPages = calls.slice(1).map((c) => c.page);
     expect(prefetchedPages.slice(0, PREFETCH_AHEAD)).toEqual([13, 14, 15, 16, 17, 18, 19, 20]);
