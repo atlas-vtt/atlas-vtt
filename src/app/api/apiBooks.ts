@@ -7,7 +7,7 @@ import { removeBooks } from '../books/bookEdits';
 import { stillRunning, type Running } from './apiRunning';
 import { isFiniteNumber, isRecord } from '../utils/guards';
 import { apiError } from './apiError';
-import type { BookMenuItem, BookProvider, BookRect, BookStatus, BookSummary, PageShown, PendingBook, Remove } from './apiTypes';
+import type { BookBookmark, BookMenuItem, BookProvider, BookRect, BookStatus, BookSummary, PageShown, PendingBook, Remove } from './apiTypes';
 
 const nothing: Remove = () => undefined;
 const NO_PROVIDER = 'no book provider is registered.';
@@ -71,6 +71,12 @@ function menuItemOf(value: unknown): BookMenuItem | null {
   const { run } = value;
   if (typeof run !== 'function') return null;
   return { title: value.title, icon: value.icon, run: () => { void settled('menu row', guarded('menu row', (): unknown => Reflect.apply(run, value, []), undefined)); } };
+}
+
+/** A bookmarked page as the provider answers it, checked; null when it is none. */
+function bookmarkOf(value: unknown): BookBookmark | null {
+  if (!isRecord(value) || !nonEmpty(value.bookId) || typeof value.page !== 'number' || !Number.isInteger(value.page) || value.page < 1 || typeof value.name !== 'string') return null;
+  return { bookId: value.bookId, page: value.page, name: value.name.trim() };
 }
 
 /** What a page shown tells Atlas, each call once at most and after `failed` none: a provider may call anything at any time. */
@@ -151,6 +157,16 @@ function readProvider(value: unknown): BookProvider | null {
         return Array.isArray(books) ? books.flatMap((book: unknown) => pendingOf(book) ?? []) : [];
       }, []),
     }),
+    bookmarks: async (): Promise<readonly BookBookmark[]> => {
+      if (typeof value.bookmarks !== 'function') return [];
+      try {
+        const items: unknown = await Reflect.apply(value.bookmarks as () => unknown, value, []);
+        return Array.isArray(items) ? items.flatMap((item: unknown) => bookmarkOf(item) ?? []) : [];
+      } catch (error) {
+        failed('bookmarks', error);
+        return [];
+      }
+    },
   });
 }
 

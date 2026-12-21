@@ -9,10 +9,11 @@ import { encounterFoldersOf, type EncounterFolder } from '../encounters/encounte
 import { headingLink } from '../services/headingLinks';
 import { fillHeadingRow, matchingHeadings } from './pinHeadingRows';
 import { revealInList } from '../utils/scrollWithin';
+import type { BookBookmark } from '../api/apiBookTypes';
 import { bookName, type BookAsset } from '../books/bookTypes';
 import type { BookPageLink } from '../types/pinLinkTypes';
 import { bookPageLinkInText } from '../books/bookPageLinks';
-import { acceptBookLinkDrop, bookNamed, bookOf, booksMatching, fillBookRow, fillPageRow, typedPage } from './pinBookRows';
+import { acceptBookLinkDrop, bookNamed, bookOf, bookSearchEntries, hasExactBookOrBookmark, renderBookPageResults } from './pinBookRows';
 
 const RESULT_LIMIT = 30;
 const BY_NAME = new Intl.Collator(getLocale(), { numeric: true, sensitivity: 'base' });
@@ -28,8 +29,10 @@ export interface PinNoteSearchOptions {
   createEntries?: readonly PinCreateEntry[];
   /** The library's books, whose pages a pin may link; none are offered without. */
   books?: () => readonly BookAsset[];
-  /** A book's page was chosen, or a link to one pasted. */
-  onPickBook?: (link: BookPageLink) => void;
+  /** Bookmarks across the library's books, offered in search and inside a picked book. */
+  bookmarks?: () => readonly BookBookmark[];
+  /** A book's page was chosen, or a link to one pasted; `name` carries a bookmark's name when non-empty. */
+  onPickBook?: (link: BookPageLink, name?: string) => void;
 }
 
 export interface PinNoteSearch {
@@ -109,6 +112,7 @@ export function createPinNoteSearch(container: HTMLElement, options: PinNoteSear
   /** The book picked from the results, whose pages are asked for. */
   let pickedBook: BookAsset | null = null;
   const books = (): readonly BookAsset[] => (options.onPickBook ? options.books?.() ?? [] : []);
+  const bookmarks = (): readonly BookBookmark[] => (options.onPickBook ? options.bookmarks?.() ?? [] : []);
   /** A create entry is under way; nothing else is picked until it ends. */
   let creating = false;
 
@@ -208,8 +212,10 @@ export function createPinNoteSearch(container: HTMLElement, options: PinNoteSear
     if (isMap) item.createSpan({ cls: 'pin-result-badge is-map', text: t('pin.search.map') });
   };
 
-  const pickPage = (link: BookPageLink): void => {
-    if (!creating) options.onPickBook?.(link);
+  const pickPage = (link: BookPageLink, name?: string): void => {
+    if (creating) return;
+    if (name) options.onPickBook?.(link, name);
+    else options.onPickBook?.(link);
   };
 
   const showBookPages = (book: BookAsset): void => {
@@ -217,12 +223,6 @@ export function createPinNoteSearch(container: HTMLElement, options: PinNoteSear
     search.value = `${bookName(book)}#`;
     search.focus();
     render();
-  };
-
-  /** The page typed after a book's `#`, else what to type; or the page a pasted book link names, as the one result. */
-  const renderPage = (book: BookAsset, link: BookPageLink | null): void => {
-    if (link) fillPageRow(addEntry(() => pickPage(link)), book, link.page);
-    else results.createDiv({ cls: 'pin-empty-state', text: t('pin.search.pageHint') });
   };
 
   const addEncounterFolderEntry = (folder: EncounterFolder): void => {
@@ -280,7 +280,10 @@ export function createPinNoteSearch(container: HTMLElement, options: PinNoteSear
   const renderFiles = (query: string): void => {
     const needle = query.toLowerCase();
     const name = query.trim();
-    if (name !== '' && !files.some((f) => f.basename.toLowerCase() === name.toLowerCase())) renderCreateEntries(name);
+    const lowerName = name.toLowerCase();
+    const bookList = books();
+    const bookmarkList = bookmarks();
+    if (name !== '' && !files.some((f) => f.basename.toLowerCase() === lowerName) && !hasExactBookOrBookmark(bookList, bookmarkList, lowerName)) renderCreateEntries(name);
     const matching: Array<{ name: string; add: () => void }> = [
       ...encounterFolders
         .filter((folder) => `${folder.trail} ${folder.name}`.toLowerCase().includes(needle))
@@ -288,7 +291,7 @@ export function createPinNoteSearch(container: HTMLElement, options: PinNoteSear
       ...files
         .filter((f) => f.basename.toLowerCase().includes(needle))
         .map((file) => ({ name: file.basename, add: () => addFileEntry(file) })),
-      ...booksMatching(books(), needle).map((book) => ({ name: bookName(book), add: () => fillBookRow(addEntry(() => showBookPages(book)), book) })),
+      ...bookSearchEntries(bookList, bookmarkList, needle, addEntry, showBookPages, pickPage),
     ];
     if (matching.length === 0) {
       if (results.childElementCount > 0) return;
@@ -312,8 +315,7 @@ export function createPinNoteSearch(container: HTMLElement, options: PinNoteSear
     const pasted = hashIndex === -1 ? null : bookPageLinkInText(app, books(), query, options.mapPath ?? '');
     const book = pasted ? bookOf(books(), pasted.book) : hashIndex === -1 ? null : bookNamed(books(), named, pickedBook, files.some((f) => f.extension === 'md' && f.basename === named));
     if (book) {
-      const page = pasted?.page ?? typedPage(query.substring(hashIndex + 1));
-      renderPage(book, pasted ?? (page === null ? null : { kind: 'book-page', book: book.id, page }));
+      renderBookPageResults(results, book, pasted, query.substring(hashIndex + 1), bookmarks(), addEntry, pickPage);
     } else if (hashIndex === -1) {
       pickedNote = null;
       pickedBook = null;

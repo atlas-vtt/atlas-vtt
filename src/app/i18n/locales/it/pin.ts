@@ -93,6 +93,7 @@ export const pin = {
   "pin.search.map": "Mappa",
   "pin.bookPage": "Pagina {page}",
   "pin.search.book": "Libro",
+  "pin.search.bookmark": "Segnalibro",
   "pin.search.pageHint": "Digita un numero di pagina",
   "pin.bookUnavailable": "Serve Atlas Books per aprire questa pagina",
   "pin.search.notFound": "File non trovato",

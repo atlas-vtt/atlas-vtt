@@ -54,6 +54,15 @@ export interface BookMenuItem {
   readonly run: () => void;
 }
 
+/** A page the user bookmarked in a book, offered when linking a map pin to a book page. */
+export interface BookBookmark {
+  readonly bookId: string;
+  /** 1-based page number, matching `BookPageLink.page`. */
+  readonly page: number;
+  /** The user's name for the bookmark, or `''` if unnamed. */
+  readonly name: string;
+}
+
 /** What a provider tells of a page it shows (`BookProvider.showPage`). */
 export interface PageShown {
   /** The page's width over its height, as soon as it is known: Atlas shapes the box to it. */
@@ -112,6 +121,8 @@ export interface BookProvider {
   search?(query: string, collectionId: string, host: HTMLElement): Remove;
   /** Rows of its own for the book's menu, after Atlas's Open. */
   menu?(bookId: string): readonly BookMenuItem[];
+  /** Pages the user bookmarked across the provider's books, offered when linking a map pin. */
+  bookmarks?(): Promise<readonly BookBookmark[]>;
   /**
    * The user deleted the book in the asset manager (after confirming), or the collection it was in; Atlas has removed
    * it from the library. The provider deletes everything it kept of the book, such as what the user marked in it, and

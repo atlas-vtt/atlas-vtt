@@ -96,6 +96,7 @@ export const pin: Translation = {
   'pin.search.map': 'Карта',
   'pin.bookPage': 'Страница {page}',
   'pin.search.book': 'Книга',
+  'pin.search.bookmark': 'Закладка',
   'pin.search.pageHint': 'Введите номер страницы',
   'pin.bookUnavailable': 'Чтобы открыть эту страницу, нужен Atlas Books',
   'pin.search.notFound': 'Файл не найден',
