@@ -1,6 +1,6 @@
 /**
- * What the book panels read of a window that jsdom does not have: media queries (none match), and pointer events,
- * whose id and position a drag reads.
+ * What the book panels read of a window that jsdom does not have: media queries (none match), pointer events,
+ * whose id and position a drag reads, and what lies at a point, which is nothing, as jsdom lays nothing out.
  */
 import './obsidianDom';
 
@@ -29,6 +29,10 @@ if (typeof window !== 'undefined' && typeof window.PointerEvent !== 'function') 
       }
     },
   });
+}
+
+if (typeof document !== 'undefined' && typeof document.elementFromPoint !== 'function') {
+  Object.defineProperty(document, 'elementFromPoint', { value: (): Element | null => null });
 }
 
 export {};

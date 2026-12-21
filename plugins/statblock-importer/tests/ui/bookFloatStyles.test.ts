@@ -19,11 +19,14 @@ describe('a book read in a floating panel', () => {
     expect(declarations(IDLE)).toEqual([]);
   });
 
-  it('in book only gives the pages the whole panel with no ground of their own, cut with their corners, under the bars, the side panel and a page\'s popover', () => {
+  it('in book only gives the pages the whole panel with no ground of their own, cut with their corners, under the bars, the side panel as a sheet and a page\'s popover', () => {
     const bookOnly = `${FLOATING_READ}[data-book-only]`;
     expect(declarations(`${bookOnly} .asi-reader__spread`)).toEqual(expect.arrayContaining(['grid-column: 1/-1', 'grid-row: 1/-1', 'background: none']));
     expect(declarations(`${bookOnly} .asi-book-spread`)).toEqual(expect.arrayContaining(['inset: 0', 'border-radius: 15.5px']));
-    expect(declarations(`${bookOnly} .asi-reader-side`)).toContain('z-index: 4');
+    expect(declarations(`${bookOnly} .asi-reader[data-side] .asi-reader-side`)).toEqual(expect.arrayContaining(['z-index: 7', 'border-radius: 10px', 'box-shadow: var(--shadow-l)']));
+    expect(declarations(`${bookOnly} .asi-reader[data-side]:not([data-compact]) .asi-reader-side`)).toEqual(['margin: 8px']);
+    // The scrim that closes a compact side panel lies under the bars (4), so a press on a bar reaches it.
+    expect(declarations(`${bookOnly} .asi-reader__scrim`)).toEqual(['z-index: 3']);
     expect(declarations(`${bookOnly} .asi-reader-popover`)).toContain('z-index: 5');
   });
 

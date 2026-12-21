@@ -31,7 +31,7 @@ export function PanelButton({ label, disabled, onClick, children }: { label: str
 export function PanelButtons({ mode, disabled, onPlace, onWindow }: PanelButtonsProps): React.JSX.Element {
   const fullLabel = mode === 'full' ? t('panel.float') : t('panel.full');
   return (
-    <div className="asi-panel__buttons">
+    <div className="asi-panel__buttons" data-atlas-panel-bar="top">
       {onWindow && (
         <PanelButton label={t('panel.window')} disabled={disabled} onClick={onWindow}>
           <ExternalLink />

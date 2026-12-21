@@ -108,7 +108,7 @@ export function BookShell({ inbox }: { inbox: PlaceInbox }): React.JSX.Element {
             <div ref={root} className="asi-scan asi-book-shell" data-reading={!whole || undefined} data-tool={active ?? undefined} data-panel={panel.mode ?? undefined} data-narrow={panel.narrow || undefined} data-book-only={(floating && onlyBook) || undefined}>
               <BookHeader whole={whole} extracts={extracts} inert={importing} showHelp={!(floating && onlyBook)} onHelp={toggleSheet} />
               <div className="asi-scan__body" inert={importing}>
-                {whole && View ? <View viewer={viewer} dispatch={dispatch} end={NO_END} /> : <ReaderView inbox={inbox} compact={panel.compact} floating={floating} statblocks={statblocks} tool={onPages} />}
+                {whole && View ? <View viewer={viewer} dispatch={dispatch} end={NO_END} /> : <ReaderView inbox={inbox} compact={panel.compact} floating={floating} zen={floating && onlyBook} statblocks={statblocks} tool={onPages} />}
               </div>
               {importing && <ImportProgress tokensOnly={!extracts} />}
               <BookCheatSheet open={helpOpen} onClose={closeSheet} root={root} />

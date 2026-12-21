@@ -55,7 +55,12 @@ describe('two books side by side', () => {
     await userEvent.hover(right.frame.querySelector<HTMLElement>('.asi-reader-page')!);
     await wait(1200);
     const overZen = [headerOpacity(left.frame), headerOpacity(right.frame)];
-    expect([overPlain, overZen]).toEqual([[1, 0], [1, 1]]);
+    // In Zen mode a bar wakes over its own place alone.
+    const top = right.frame.getBoundingClientRect();
+    await userEvent.hover(document.body, { position: { x: Math.round(top.left + top.width / 2), y: Math.round(top.top + 10) } });
+    await wait(1200);
+    const overZenTop = [headerOpacity(left.frame), headerOpacity(right.frame)];
+    expect([overPlain, overZen, overZenTop]).toEqual([[1, 0], [1, 0], [1, 1]]);
 
     await userEvent.hover(left.frame.querySelector<HTMLElement>('.asi-reader-page')!);
     await wait(1200);

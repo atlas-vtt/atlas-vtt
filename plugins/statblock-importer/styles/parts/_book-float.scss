@@ -1,8 +1,8 @@
 // A book read in a floating panel (`data-reading`, a tool on its pages included): the pages fit below the top row and
 // the reader's bar, so no part of a page lies under a bar. In book only (Zen mode) the pages fill the frame under the
-// bars, and while the panel rests without the pointer over it (`data-atlas-panel-idle` on the host, set in Zen mode
-// alone) the bars fade out and only the pages are left. Over the whole view, and under a tool's own view of the book,
-// the bars keep their rows.
+// bars, and each bar shows only while the pointer is over it or it is in use (`useZenBars`: the host names the bars
+// shown in `data-atlas-panel-shows`, and is `data-atlas-panel-idle` when it names none), so at rest only the pages are
+// left. Over the whole view, and under a tool's own view of the book, the bars keep their rows.
 @use '../kit/tokens' as *;
 @use '../kit/mixins' as *;
 
@@ -11,8 +11,12 @@ $show: 120ms;
 $hide: $transition-normal;
 /// How far the bars of a book in its pages' shape reach past the box's edges, where the box cuts them: more than a device pixel.
 $bleed: 3px;
+/// Each bar Zen mode shows on its own, by the name its page gives it (`data-atlas-panel-bar`).
+$zen-bars: (top: '> .asi-book-header', bar: '.asi-reader-bar', side: ('.asi-reader-side', '.asi-reader__scrim'));
 /// A book in its pages' shape whose bars show, as long as no leaf turns.
-$zen-bars-shown: ".asi-book-shell[data-panel='floating'][data-reading][data-book-only]:not(:has(.asi-page-turn[data-turning]))";
+$zen-book: ".asi-book-shell[data-panel='floating'][data-reading][data-book-only]";
+$turning: '.asi-page-turn[data-turning]';
+$zen-bars-shown: '#{$zen-book}:not(:has(#{$turning}))';
 
 @mixin book-float {
   .asi-importer {
@@ -76,6 +80,14 @@ $zen-bars-shown: ".asi-book-shell[data-panel='floating'][data-reading][data-book
 
       > .asi-book-header {
         grid-row: 1;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        > .asi-book-header,
+        .asi-reader-bar,
+        .asi-reader-side {
+          transition: none;
+        }
       }
 
       // Its tint and the panel's ground below it are one: no line divides them, as none lies under Atlas's header.
@@ -149,11 +161,25 @@ $zen-bars-shown: ".asi-book-shell[data-panel='floating'][data-reading][data-book
           background: none;
         }
 
-        .asi-reader-side {
-          z-index: 4;
+        --asi-page-shadow: #{$shadow-elevated};
+
+        // The side panel is a sheet over the pages, as in a compact reader, at any width: rounded concentric with the
+        // panel's corners and inset from its edges, over the scrim that closes it in a compact one.
+        .asi-reader[data-side] .asi-reader-side {
+          @include atlas-elevated-surface;
+          @include atlas-panel-radius(max($radius-m, $surface-radius - $spacing-s));
+          z-index: 7;
         }
 
-        --asi-page-shadow: #{$shadow-elevated};
+        // Compact, the sheet's own inset places it (`_reader.scss`); beside the pages it keeps the same room in its column.
+        .asi-reader[data-side]:not([data-compact]) .asi-reader-side {
+          margin: $spacing-s;
+        }
+
+        // Under the bars, so a press on a bar shown over the pages reaches it while a compact side panel is open.
+        .asi-reader__scrim {
+          z-index: 3;
+        }
 
         // Zoomed in, or gliding, the pages are cut by the panel's box with the pages' corners; at the size that fits
         // they fill it, and their shadow falls past it on the map.
@@ -205,7 +231,7 @@ $zen-bars-shown: ".asi-book-shell[data-panel='floating'][data-reading][data-book
       pointer-events: auto;
     }
 
-    // Book only, while the bars show: the whole box is a panel again. Where no page lies (the first spread's left
+    // Book only, while a bar shows: the whole box is a panel again. Where no page lies (the first spread's left
     // half, a last page alone) the panel's ground shows and takes presses, so the bars and the side panel lie over a
     // panel and not over the map. At rest it goes with them, and a press there reaches the map again.
     .asi-book-shell[data-panel='floating'][data-reading][data-book-only] .asi-reader__spread {
@@ -219,14 +245,15 @@ $zen-bars-shown: ".asi-book-shell[data-panel='floating'][data-reading][data-book
       transition-duration: $show;
     }
 
-    // Book only, while the bars show: the box is one panel, cut by one rounded edge, the pages' shadow on a layer of its
+    // Book only, while a bar shows: the box is one panel, cut by one rounded edge, the pages' shadow on a layer of its
     // own under it, as the pages' own are (`_spine.scss`). Its parts lie square inside that edge: a part's own rounded
     // edge over the page's, as each had, lets the paper show through the part's antialiased pixels, a hairline round
     // the bars' corners and edges. The compositor cuts each layer by a rounded edge alone (the pages are canvases,
     // layers of their own), and two cut edges over each other leave the same hairline: the mask draws all the box's
     // layers into one picture first, which the clip path then cuts once. A leaf turning lifts the cut, as it rises
-    // past the box.
-    &[data-atlas-panel]:not([data-atlas-panel-idle]):has(> #{$zen-bars-shown})::before {
+    // past the box. The shadow here is the pages' own (`--asi-page-shadow`) whenever the rule below takes theirs, so
+    // the panel casts one shadow in every state; its two `:has` stand side by side, as one inside another matches nothing.
+    &[data-atlas-panel]:not([data-atlas-panel-idle]):has(> #{$zen-book}):not(:has(#{$turning}))::before {
       content: '';
       position: absolute;
       inset: 0;
@@ -244,7 +271,6 @@ $zen-bars-shown: ".asi-book-shell[data-panel='floating'][data-reading][data-book
 
       > .asi-book-header,
       .asi-reader-bar,
-      .asi-reader-side,
       .asi-reader__spread,
       .asi-reader[data-side]:not([data-compact]) .asi-reader__spread,
       .asi-book-spread {
@@ -265,10 +291,6 @@ $zen-bars-shown: ".asi-book-shell[data-panel='floating'][data-reading][data-book
       .asi-reader-bar {
         box-shadow: (-$bleed) 0 var(--background-primary), $bleed 0 var(--background-primary);
       }
-
-      .asi-reader[data-side]:not([data-compact]) .asi-reader-side {
-        box-shadow: (-$bleed) 0 var(--background-secondary), 0 $bleed var(--background-secondary);
-      }
     }
 
     // That ground is the whole box, under the top row and the side panel too, and the shaped panel cuts nothing: it has
@@ -278,13 +300,17 @@ $zen-bars-shown: ".asi-book-shell[data-panel='floating'][data-reading][data-book
       border-radius: var(--atlas-panel-inner-radius);
     }
 
-    &[data-atlas-panel-idle] .asi-book-shell[data-panel='floating'][data-reading] {
-      > .asi-book-header,
-      .asi-reader-bar,
-      .asi-reader-side {
-        opacity: 0;
-        pointer-events: none;
-        transition-duration: $hide;
+    // In Zen mode each bar shows on its own, and the scrim of a compact side panel goes with it.
+    @each $name, $bar in $zen-bars {
+      &[data-atlas-panel-idle],
+      &[data-atlas-panel-shows]:not([data-atlas-panel-shows~='#{$name}']) {
+        .asi-book-shell[data-panel='floating'][data-reading] {
+          #{$bar} {
+            opacity: 0;
+            pointer-events: none;
+            transition-duration: $hide;
+          }
+        }
       }
     }
   }

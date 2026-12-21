@@ -199,7 +199,7 @@ export function BookFind({ statblocks, onMark }: BookFindProps): React.JSX.Eleme
   const foot = all ? shelfNotes(others) : [];
   const shown = listed && (list.rows.length > 0 || note !== null || (searched && foot.length > 0));
   return (
-    <div ref={root} className="asi-book-find" data-open>
+    <div ref={root} className="asi-book-find" data-open data-atlas-panel-hold="">
       <FindField
         input={field}
         query={query}
