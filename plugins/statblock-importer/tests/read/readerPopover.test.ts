@@ -5,6 +5,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Highlight } from '../../src/read/readerTypes';
 import { ReaderProvider, type Reader } from '../../src/ui/read/ReaderContext';
 import { HighlightPopover, SelectionPopover } from '../../src/ui/read/ReaderPopover';
+import {
+  initialPopoverState,
+  popoverEnterFrames,
+  popoverExitFrames,
+  removeExitingPopover,
+  transitionPopoverState,
+} from '../../src/ui/read/popoverMotion';
 import { IDLE } from '../../src/ui/read/readerFocus';
 import { PanelProvider } from '../../src/ui/panel/PanelContext';
 import { panelOf } from '../support/panelStandIn';
@@ -90,5 +97,50 @@ describe('highlighting text that is highlighted already', () => {
     const saved = reader.store.getState().highlights;
     expect(saved.map((each) => [each.text, each.rects])).toEqual([[text, [[72, 100, 150, 110]]]]);
     expect(dispatched).toEqual([{ type: 'open', id: saved[0]?.id, page: 2 }]);
+  });
+});
+
+describe('reader popover motion keyframes and presence state', () => {
+  it('mirrors vertical enter/exit keyframes between below and above and omits transforms under reduced motion', () => {
+    const belowIn = popoverEnterFrames('below', false);
+    const aboveIn = popoverEnterFrames('above', false);
+    const belowOut = popoverExitFrames('below', false);
+    const aboveOut = popoverExitFrames('above', false);
+    expect([belowIn[0]?.transform, aboveIn[0]?.transform]).toEqual(['translateY(-5px) scale(0.96)', 'translateY(5px) scale(0.96)']);
+    expect([belowOut[1]?.transform, aboveOut[1]?.transform]).toEqual(['translateY(-3px) scale(0.97)', 'translateY(3px) scale(0.97)']);
+    expect(popoverEnterFrames('below', true)).toEqual([{ opacity: 0 }, { opacity: 1 }]);
+    expect(popoverExitFrames('above', true, { opacity: 0.7, transform: 'none' })).toEqual([{ opacity: 0.7 }, { opacity: 0 }]);
+  });
+
+  it('keeps one shell key for Selection -> Highlight on the same rects, cross-transitions distinct highlights, and clears exiting entries on page turn', () => {
+    const selection = { kind: 'selection', selection: { page: 2, rects: RECTS, text: 'old gate' } } as const;
+    const sameSpot = { kind: 'highlight', highlight: HIGHLIGHT } as const;
+    const other = { kind: 'highlight', highlight: { ...HIGHLIGHT, id: 'h2', rects: [[100, 400, 200, 420]] as const } } as const;
+
+    let state = initialPopoverState(2, null, DATA);
+    state = transitionPopoverState(state, 2, selection, DATA);
+    const selKey = state.active?.key;
+    expect([selKey, state.exiting.length]).toEqual([1, 0]);
+
+    // Promoting selection to a highlight on the same rects keeps the same shell key with no exiting ghost.
+    state = transitionPopoverState(state, 2, sameSpot, DATA);
+    expect([state.active?.key, state.active?.target.kind, state.exiting.length]).toEqual([selKey, 'highlight', 0]);
+
+    // Switching to another highlight moves the first to exiting and opens a new shell key.
+    state = transitionPopoverState(state, 2, other, DATA);
+    expect([state.active?.key, state.exiting.map((entry) => entry.key)]).toEqual([2, [1]]);
+
+    // Re-opening h1 while h1 is exiting drops its duplicate exiting ghost and moves h2 to exiting.
+    state = transitionPopoverState(state, 2, sameSpot, DATA);
+    expect([state.active?.key, state.exiting.map((entry) => entry.key)]).toEqual([3, [2]]);
+
+    state = removeExitingPopover(state, 2);
+    expect(state.exiting).toEqual([]);
+
+    // Closing moves active to exiting; turning the page drops any exiting popovers from the previous page.
+    state = transitionPopoverState(state, 2, null, DATA);
+    expect([state.active, state.exiting.map((entry) => entry.key)]).toEqual([null, [3]]);
+    state = transitionPopoverState(state, 3, null, DATA);
+    expect([state.page, state.active, state.exiting]).toEqual([3, null, []]);
   });
 });

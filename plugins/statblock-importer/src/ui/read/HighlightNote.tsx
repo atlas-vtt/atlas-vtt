@@ -17,12 +17,12 @@ function isNode(target: EventTarget | null): target is Node {
  * reach the editor, and no key goes on past it. Leaving focus (including blurring to the body) pops the scope at once
  * so reader hotkeys return while an unfocused note stays visible. Escape leaves the editor.
  */
-function useKeysKept(card: React.RefObject<HTMLElement | null>, app: App, onEscape: () => void): void {
+function useKeysKept(card: React.RefObject<HTMLElement | null>, app: App, onEscape: () => void, active: boolean): void {
   const escape = useRef(onEscape);
   escape.current = onEscape;
   useEffect(() => {
     const element = card.current;
-    if (!element) return undefined;
+    if (!active || !element) return undefined;
     const focused = scopeWhileFocused(app, element, new Scope(app.scope));
     const onFocusOut = (event: FocusEvent): void => {
       if (!isNode(event.relatedTarget) || !element.contains(event.relatedTarget)) focused.leave();
@@ -41,19 +41,19 @@ function useKeysKept(card: React.RefObject<HTMLElement | null>, app: App, onEsca
       element.removeEventListener('keydown', keep);
       focused.stop();
     };
-  }, [card, app]);
+  }, [card, app, active]);
 }
 
 /**
  * Saves the note at once as focus leaves it, as it unmounts (its popover or book gone), and as its window closes,
  * rather than a moment after the last key, which Obsidian quitting would not wait for.
  */
-function useSavedOnLeave(card: React.RefObject<HTMLElement | null>, onSave: () => void): void {
+function useSavedOnLeave(card: React.RefObject<HTMLElement | null>, onSave: () => void, active: boolean): void {
   const save = useRef(onSave);
   save.current = onSave;
   useEffect(() => {
     const element = card.current;
-    if (!element) return undefined;
+    if (!active || !element) return undefined;
     const win = element.ownerDocument.defaultView;
     const now = (): void => save.current();
     const onFocusOut = (event: FocusEvent): void => {
@@ -68,7 +68,7 @@ function useSavedOnLeave(card: React.RefObject<HTMLElement | null>, onSave: () =
       win?.removeEventListener('pagehide', now);
       now();
     };
-  }, [card]);
+  }, [card, active]);
 }
 
 /**
@@ -89,6 +89,7 @@ export interface HighlightNoteHandle {
 export interface HighlightNoteProps {
   readonly note: string;
   readonly autoFocus: boolean;
+  readonly exiting?: boolean;
   readonly onChange: (note: string) => void;
   readonly onFocus?: () => void;
   readonly onEscape: () => void;
@@ -101,7 +102,7 @@ export interface HighlightNoteProps {
  * field matching its typography. Shown directly for existing notes without auto-focusing; clicking inside places the
  * caret where clicked, Escape blurs back to the reader (closing only if empty) and flushes the save at once.
  */
-export function HighlightNote({ note, autoFocus, onChange, onFocus, onEscape, onSave, ref }: HighlightNoteProps): React.JSX.Element {
+export function HighlightNote({ note, autoFocus, exiting = false, onChange, onFocus, onEscape, onSave, ref }: HighlightNoteProps): React.JSX.Element {
   const { app } = usePanel();
   const card = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null);
@@ -128,8 +129,11 @@ export function HighlightNote({ note, autoFocus, onChange, onFocus, onEscape, on
     escape.current();
   };
 
-  useKeysKept(card, app, leaveEditor);
-  useSavedOnLeave(card, onSave);
+  const exitingRef = useRef(exiting);
+  exitingRef.current = exiting;
+
+  useKeysKept(card, app, leaveEditor, !exiting);
+  useSavedOnLeave(card, onSave, !exiting);
 
   useImperativeHandle(ref, () => ({
     focus: () => {
@@ -154,7 +158,7 @@ export function HighlightNote({ note, autoFocus, onChange, onFocus, onEscape, on
       return undefined;
     }
     editorRef.current = editor;
-    if (wantFocus.current) {
+    if (wantFocus.current && !exitingRef.current) {
       wantFocus.current = false;
       editor.focus();
     }
@@ -165,15 +169,16 @@ export function HighlightNote({ note, autoFocus, onChange, onFocus, onEscape, on
   }, [app, first]);
 
   useEffect(() => {
-    if (!plain || !field.current || !wantFocus.current) return;
+    if (!plain || !field.current || !wantFocus.current || exiting) return;
     wantFocus.current = false;
     const at = field.current.value.length;
     field.current.focus();
     field.current.setSelectionRange(at, at);
-  }, [plain]);
+  }, [plain, exiting]);
 
   // Sync external updates (such as undo or another view editing the same highlight) when the user is not typing in it.
   useEffect(() => {
+    if (exiting) return;
     const element = card.current;
     if (element?.contains(element.ownerDocument.activeElement)) return;
     if (plain) {
@@ -181,7 +186,7 @@ export function HighlightNote({ note, autoFocus, onChange, onFocus, onEscape, on
     } else {
       editorRef.current?.setValue(note);
     }
-  }, [note, plain]);
+  }, [note, plain, exiting]);
 
   return (
     <div
