@@ -67,22 +67,20 @@ vi.mock('../../src/app/packages/components/asset-manager/components/Content', ()
 afterEach(cleanup);
 
 const shownTokens = (): string[] => within(screen.getByRole('list', { name: 'Assets' })).queryAllByRole('listitem').map((item) => item.textContent ?? '');
-const tabCounts = (): string[] => [...document.querySelectorAll('.atlas-asset-manager-tabs .atlas-tab-count')].map((count) => count.textContent ?? '');
+const tabTexts = (): string[] => [...document.querySelectorAll('.atlas-asset-manager-tabs .atlas-tab-button:not(.atlas-tab-button--icon)')].map((tab) => tab.textContent ?? '');
 const tagButton = (name: string): HTMLElement => screen.getByRole('button', { name: new RegExp(`^${name}`) });
 const tagCount = (name: string): string | null => tagButton(name).querySelector('.atlas-tag-count')?.textContent ?? null;
 
-describe('tab counts', () => {
-  it('stay the collection\'s totals whatever a tag, a search or an open folder leaves', () => {
-    render(<AssetManager isOpen onClose={() => {}} />);
-    expect(tabCounts()).toEqual(['2', '1', '0', '5', '0']);
-    fireEvent.click(tagButton('SRD'));
-    expect(shownTokens()).toHaveLength(4);
-    expect(tabCounts()).toEqual(['2', '1', '0', '5', '0']);
-    fireEvent.click(tagButton('SRD'));
-    fireEvent.click(screen.getByRole('button', { name: 'Open monsters' }));
-    expect(shownTokens()).toEqual(['Wolf']);
-    expect(tabCounts()).toEqual(['2', '1', '0', '5', '0']);
-  });
+// The owner, 2026-12-21: the header needs the room more than the tabs need their totals.
+it('names each tab and counts nothing in it', () => {
+  render(<AssetManager isOpen onClose={() => {}} />);
+  expect(tabTexts()).toEqual(['Scenes', 'Maps', 'Encounters', 'Tokens', 'Players']);
+  fireEvent.click(screen.getByRole('button', { name: 'Tokens' }));
+  const folded = document.querySelector<HTMLElement>('.atlas-am-tab-menu-trigger');
+  expect(folded?.textContent).toBe('Tokens');
+  fireEvent.click(folded!);
+  expect([...document.querySelectorAll('.atlas-am-tab-menu [role^="menuitem"]')].map((row) => row.textContent))
+    .toEqual(['Scenes', 'Maps', 'Encounters', 'Tokens', 'Players', 'Armarium']);
 });
 
 describe('tag counts', () => {

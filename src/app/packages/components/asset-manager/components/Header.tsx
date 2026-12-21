@@ -30,9 +30,6 @@ export interface HeaderProps {
   query: FilterSearch;
   activeTab: Tab;
   onTabChange: (tab: Tab) => void;
-  assetCounts: Record<Tab, number> | null;
-  /** The collection could not be loaded: the tabs show no count and wait for none. */
-  countsFailed?: boolean;
   onCreateTokens?: () => void;
   onCreateMap?: () => void;
   /** Opens the dungeon generator in a tab of its own. */
@@ -72,8 +69,6 @@ export function Header({
   query,
   activeTab,
   onTabChange,
-  assetCounts,
-  countsFailed = false,
   onCreateTokens,
   onCreateMap,
   onGenerateDungeon,
@@ -110,7 +105,7 @@ export function Header({
         <div className="atlas-am-toolbar-center">
           {pick
             ? <h2 className="atlas-am-pick-title">{pick.title}</h2>
-            : <TabSwitcher activeTab={armarium ? null : activeTab} onTabChange={onTabChange} assetCounts={assetCounts} countsFailed={countsFailed} onShowArmarium={onShowArmarium} />}
+            : <TabSwitcher activeTab={armarium ? null : activeTab} onTabChange={onTabChange} onShowArmarium={onShowArmarium} />}
         </div>
 
         {armarium ? (

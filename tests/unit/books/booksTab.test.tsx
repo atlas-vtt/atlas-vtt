@@ -58,7 +58,7 @@ afterEach(() => { cleanup(); document.body.innerHTML = ''; });
 
 describe('the Books tab', () => {
   it('is in the tab strip only while a book provider is registered', () => {
-    render(<TabSwitcher activeTab="tokens" onTabChange={() => undefined} assetCounts={null} />);
+    render(<TabSwitcher activeTab="tokens" onTabChange={() => undefined} />);
     expect(screen.queryByRole('button', { name: /^Books/ })).toBeNull();
     let remove = (): void => undefined;
     act(() => { remove = bookProvider.set(reader()); });

@@ -19,7 +19,6 @@ function renderHeader(armarium?: React.ComponentProps<typeof Header>['armarium']
         query={{} as React.ComponentProps<typeof Header>['query']}
         activeTab="tokens"
         onTabChange={vi.fn()}
-        assetCounts={null}
         onCreateFolder={vi.fn()}
         sidebarToggleLabel="Hide sidebar"
         onToggleSidebar={vi.fn()}

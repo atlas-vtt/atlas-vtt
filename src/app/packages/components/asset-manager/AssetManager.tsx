@@ -233,8 +233,6 @@ export default function AssetManager({ isOpen: isOpenProp, onClose, initialTab, 
             query={filterSearch}
             activeTab={activeTab}
             onTabChange={changeTab}
-            assetCounts={data.assetCounts}
-            countsFailed={data.assetsFailed}
             onCreateTokens={() => crud.setIsTokenCreatorOpen(true)}
             onCreateMap={crud.handleCreateMap}
             onGenerateDungeon={() => {

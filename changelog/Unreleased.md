@@ -14,6 +14,7 @@
 ## Improved
 
 - Tags are listed alphabetically in the asset manager's sidebar and under Manage tags and collections.
+- The asset manager's tabs no longer show how many items each holds, so the header has more room.
 - Versatile damage such as "1d8/1d10" in statblocks and notes rolls as two separate rolls.
 
 ## Fixed

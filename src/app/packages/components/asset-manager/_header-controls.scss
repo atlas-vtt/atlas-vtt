@@ -28,13 +28,6 @@
         height: $icon-s;
       }
     }
-
-    // A count is information, so it reads at AA (the shared tab mixin's is faint).
-    .atlas-tab-count {
-      min-width: 2ch;
-      text-align: left;
-      color: var(--text-muted);
-    }
   }
 
   // The Armarium is a place beside the library, not an asset type: a hairline sets it apart from the tabs before it.
@@ -77,13 +70,6 @@
 
   .atlas-tab-label {
     @include atlas-truncate;
-  }
-
-  .atlas-tab-count {
-    color: var(--text-muted);
-    font-size: $font-ui-smaller;
-    font-weight: $font-weight-normal;
-    font-variant-numeric: tabular-nums;
   }
 
   .atlas-am-tab-menu-chevron {

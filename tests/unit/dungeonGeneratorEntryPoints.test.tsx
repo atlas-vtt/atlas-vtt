@@ -46,7 +46,6 @@ describe('the asset manager', () => {
         query={{} as FilterSearch}
         activeTab="maps"
         onTabChange={vi.fn()}
-        assetCounts={null}
         onCreateMap={onCreateMap}
         onGenerateDungeon={onGenerateDungeon}
         onCreateFolder={vi.fn()}
