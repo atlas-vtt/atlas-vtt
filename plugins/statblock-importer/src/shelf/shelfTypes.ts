@@ -1,4 +1,6 @@
 import type { BookSearchIndex, SearchIndexStore } from '../read/bookSearchIndex';
+import type { NoteHit } from '../read/noteHits';
+import type { Highlight } from '../read/readerTypes';
 import type { HeadingHit, TextLineHit } from '../read/searchModel';
 import type { IndexedPageBatch } from '../worker/protocol';
 
@@ -29,13 +31,23 @@ export interface ShelfDeps {
   readonly openPdf: (sha256: string) => Promise<ShelfPdf | null>;
   /** Shows the book, in a panel or wherever books are shown. */
   readonly show: (sha256: string) => void;
+  /** The books' reader records, for the notes on their highlights. */
+  readonly records: ShelfRecords;
+}
+
+/** The books' reader records, as far as the search of all books reads them: their highlights. */
+export interface ShelfRecords {
+  /** A book's highlights as its record on disk holds them; none where it has no record. */
+  readonly highlights: (sha256: string) => Promise<readonly Highlight[]>;
+  /** Hears of each record written, with its book's hash and its highlights as written. */
+  readonly onWritten: (listener: (sha256: string, highlights: readonly Highlight[]) => void) => () => void;
 }
 
 /** What a search hands to the book it opens: the query, and the result that was pressed, to show there with its marks. */
 export interface Handover {
   readonly query: string;
   /** `null`: the book itself was pressed, and it opens on its own list of results. */
-  readonly hit: HeadingHit | TextLineHit | null;
+  readonly hit: HeadingHit | TextLineHit | NoteHit | null;
   /** The book's words one letter off a typed one that were found in its place. */
   readonly alike: readonly string[];
 }

@@ -6,6 +6,7 @@ import { t } from '../../src/i18n';
 import { LibrarySearches } from '../../src/plugin/LibrarySearches';
 import { offsetNumbers } from '../../src/read/pageNumbers';
 import type { LibraryFindParts } from '../../src/ui/shelf/LibraryFindIn';
+import { notedHighlight } from '../support/shelfRecords';
 import { shaOf, shelfStage, until, type ShelfStage, type StageBook } from '../support/shelfStage';
 
 /**
@@ -43,8 +44,8 @@ interface Searching {
   readonly settled: () => Promise<void>;
 }
 
-async function searching(query: string, collection = 'Monsters'): Promise<Searching> {
-  shelves = await shelfStage(LIBRARY);
+async function searching(query: string, collection = 'Monsters', library: typeof LIBRARY = LIBRARY): Promise<Searching> {
+  shelves = await shelfStage(library);
   Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true);
   // Atlas's content, which scrolls, with its books over the box it hands in.
   const scroller = document.body.createDiv();
@@ -53,12 +54,12 @@ async function searching(query: string, collection = 'Monsters'): Promise<Search
   scroller.createDiv({ text: 'Atlas\'s books' });
   const host = scroller.createDiv();
   const closed = vi.fn();
-  const listed = { books: LIBRARY.map((book, at) => ({ sha256: shaOf(at), collectionId: book.collection })) };
-  const library = { getSnapshot: () => listed, subscribe: () => () => undefined };
+  const listed = { books: library.map((book, at) => ({ sha256: shaOf(at), collectionId: book.collection })) };
+  const books = { getSnapshot: () => listed, subscribe: () => () => undefined };
   const drawn = new Set([shaOf(0)]);
   const parts: LibraryFindParts = {
     shelf: shelves.shelf,
-    library: library as never,
+    library: books as never,
     covers: { getSnapshot: () => drawn, subscribe: () => () => undefined, src: (sha256) => `cover://${sha256}` },
     // Ember Codex prints its first page as page 11.
     numbers: (held) => (held.book.sha256 === shaOf(4) ? offsetNumbers(held.book.pageCount, 10) : null),
@@ -70,7 +71,7 @@ async function searching(query: string, collection = 'Monsters'): Promise<Search
   });
   search(query);
   const rows = (): string[] => [...host.querySelectorAll<HTMLElement>('.asi-library-find__row')].map((row) => {
-    const said = row.querySelector('.asi-library-find__title, mark, .asi-book-find__label, .asi-library-find__more')?.textContent ?? '';
+    const said = row.querySelector('.asi-library-find__title, .asi-book-find__noted, mark, .asi-book-find__label, .asi-library-find__more')?.textContent ?? '';
     return `${row.dataset.kind ?? ''} ${said}`;
   });
   const settled = async (): Promise<void> => {
@@ -134,6 +135,18 @@ describe('the search of the books\' text on Atlas\'s Books tab', () => {
     expect(shelves?.shown).toEqual([shaOf(1)]);
     const handed = shelves?.shelf.take(shaOf(1));
     expect([handed?.query, handed?.hit?.kind, handed?.hit?.page]).toEqual(['lantern', 'text', 0]);
+  });
+
+  it('lists the notes on a book\'s highlights that hold the search first under the book, a book with such notes alone too, and opens one pressed with its note', async () => {
+    const noted = LIBRARY.map((book, at) => (at === 1 ? { ...book, highlights: [notedHighlight('keeper', 0, 'Ask the lantern keeper.', { text: 'One lantern' })] } : at === 2 ? { ...book, highlights: [notedHighlight('ash', 0, 'Lantern oil hidden here.', { name: 'Oil', text: 'Ash and ember' })] } : book));
+    const { host, closed, rows, settled } = await searching('lantern', 'Monsters', noted);
+    await settled();
+    expect(rows().slice(6, 11)).toEqual(['book Barrow Law', 'note Ask the lantern keeper.One lantern', 'text lantern', 'book Cinder Court', 'note Lantern oil hidden here.Oil']);
+    expect([...host.querySelectorAll('.asi-library-find__row[data-kind="note"] .asi-book-find__page')].map((page) => page.textContent)).toEqual([t('book.find.page', { page: '1' }), t('book.find.page', { page: '1' })]);
+    expect(rows().at(-1)).toBe(`more ${t('library.find.showAll', { count: 9 })}`);
+    act(() => host.querySelectorAll<HTMLElement>('.asi-library-find__row[data-kind="note"]')[1]?.click());
+    const handed = shelves?.shelf.take(shaOf(2));
+    expect([closed.mock.calls.length, shelves?.shown, handed?.query, handed?.hit?.kind, handed?.hit?.kind === 'note' ? handed.hit.id : null]).toEqual([1, [shaOf(2)], 'lantern', 'note', 'ash']);
   });
 
   it('walks its rows with the arrow keys once it has the focus, and opens the current one at Enter: a book on its own list', async () => {

@@ -1,5 +1,6 @@
 import { BookSearchIndex } from '../read/bookSearchIndex';
 import { WorkerTaskError } from '../worker/protocol';
+import { ShelfNotes } from './shelfNotes';
 import { Turns } from './turns';
 import type { Handover, ShelfBook, ShelfDeps, ShelfHeld, ShelfPdf, ShelfSnapshot } from './shelfTypes';
 
@@ -44,8 +45,12 @@ export class Shelf {
   private readonly takers = new Map<string, Set<() => void>>();
   private all = false;
   private readonly scopeListeners = new Set<() => void>();
+  /** The highlights the user wrote on in each book, which the search of all books finds too. */
+  readonly notes: ShelfNotes;
 
-  constructor(private readonly deps: ShelfDeps) {}
+  constructor(private readonly deps: ShelfDeps) {
+    this.notes = new ShelfNotes(deps.records);
+  }
 
   readonly subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);

@@ -25,3 +25,8 @@ export function withinPages(result: BookSearchResult, pages: PageScope): BookSea
     flat: flattenSearchHits(page, statblocks, contents, headings, textPages),
   };
 }
+
+/** Of `hits`, those on `pages`; all of them where the search is not held. */
+export function onPages<T extends { readonly page: number }>(hits: readonly T[], pages: PageScope): readonly T[] {
+  return pages === null ? hits : hits.filter((hit) => pages.includes(hit.page));
+}

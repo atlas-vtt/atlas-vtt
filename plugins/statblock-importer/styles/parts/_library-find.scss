@@ -96,6 +96,10 @@ $line-start: $spacing-s + $cover-width + $spacing-m;
         }
       }
 
+      &[data-kind='note'] {
+        height: 46px;
+      }
+
       &[data-kind='book'] {
         height: 44px;
         padding-inline-start: $spacing-s;

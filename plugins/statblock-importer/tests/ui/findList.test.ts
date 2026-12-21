@@ -41,12 +41,12 @@ describe('a line of the text in the list', () => {
   const hit = line(0, 0, [{ text: '…the ferry crosses twice a day, and the old ', match: false }, { text: 'salt', match: true }, { text: ' road', match: false }]);
 
   it('cuts what leads up to the match at a word, so the match stands in view in a narrow list', () => {
-    expect(cutLine(hit, 14)).toEqual({ lead: '…and the old ', rest: hit.parts.slice(1) });
-    expect(cutLine(hit, 200).lead).toBe('…the ferry crosses twice a day, and the old ');
+    expect(cutLine(hit.parts, 14)).toEqual({ lead: '…and the old ', rest: hit.parts.slice(1) });
+    expect(cutLine(hit.parts, 200).lead).toBe('…the ferry crosses twice a day, and the old ');
   });
 
   it('leaves a line that starts with its match as it is', () => {
     const first = line(0, 0, [{ text: 'Salt', match: true }, { text: ' is taxed', match: false }]);
-    expect(cutLine(first, 4)).toEqual({ lead: '', rest: first.parts });
+    expect(cutLine(first.parts, 4)).toEqual({ lead: '', rest: first.parts });
   });
 });

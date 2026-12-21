@@ -3,7 +3,7 @@ import { BookOpen } from 'lucide-react';
 import { t } from '../../i18n';
 import type { PageNumbers } from '../../read/pageNumbers';
 import { pageShort } from '../read/find/pageNames';
-import { TextLine } from '../read/find/FindRows';
+import { NoteLines, TextLine } from '../read/find/FindRows';
 import type { LibraryRow } from './libraryRows';
 
 /** A book's cover, small, beside its name; the book's mark while it has none. */
@@ -30,7 +30,7 @@ function RowContent({ row, cover, numbers, lead, total }: { row: LibraryRow; cov
   const { hit } = row;
   return (
     <>
-      {hit.kind === 'text' ? <TextLine hit={hit} lead={lead} /> : <span className="asi-book-find__label">{hit.title}</span>}
+      {hit.kind === 'text' ? <TextLine parts={hit.parts} lead={lead} /> : hit.kind === 'note' ? <NoteLines hit={hit} lead={lead} /> : <span className="asi-book-find__label">{hit.title}</span>}
       <span className="asi-book-find__page">{pageShort(hit.page, numbers)}</span>
     </>
   );

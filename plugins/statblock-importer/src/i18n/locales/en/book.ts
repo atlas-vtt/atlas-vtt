@@ -23,6 +23,7 @@ export const book = {
   'book.find.results': 'Search results',
   'book.find.statblocks': 'Statblocks',
   'book.find.titles': 'Headings',
+  'book.find.notes': 'Your notes',
   'book.find.text': 'Text',
   'book.find.similar': 'Similar words',
   'book.find.books': 'Other books',

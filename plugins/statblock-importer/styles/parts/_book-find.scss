@@ -128,7 +128,7 @@ $line-indent: $spacing-m;
     }
 
     // The headings and lines found for the query before, while the one just typed is looked up.
-    .asi-book-find__results[data-stale] :is(.asi-book-find__group, .asi-book-find__hit:is([data-kind='text'], [data-kind='heading'])) {
+    .asi-book-find__results[data-stale] :is(.asi-book-find__group, .asi-book-find__hit:is([data-kind='text'], [data-kind='heading'], [data-in-book][data-kind='note'])) {
       opacity: 0.6;
     }
 
@@ -246,6 +246,24 @@ $line-indent: $spacing-m;
         color: var(--text-normal);
         font-weight: $font-weight-semibold;
       }
+    }
+
+    // A note hit: the words found in the user's note, and under them, quiet and short, the highlight it is written on.
+    .asi-book-find__hit[data-kind='note'] {
+      height: auto;
+      padding-block: 5px;
+    }
+
+    .asi-book-find__noted {
+      @include atlas-flex-col(2px);
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    .asi-book-find__passage {
+      color: var(--text-muted);
+      font-size: $font-ui-smaller;
+      @include atlas-truncate;
     }
 
     .asi-book-find__note {

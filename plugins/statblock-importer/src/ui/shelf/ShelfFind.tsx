@@ -32,7 +32,7 @@ export function ShelfFind({ shelf, onDone }: { shelf: Shelf; onDone: () => void 
     const { hit } = row;
     const sha256 = hit.kind === 'book' ? hit.sha256 : row.book;
     if (sha256 === undefined) return;
-    shelf.open(sha256, { query, hit: hit.kind === 'heading' || hit.kind === 'text' ? hit : null, alike: found.books.find((book) => book.sha256 === sha256)?.alike ?? [] });
+    shelf.open(sha256, { query, hit: hit.kind === 'heading' || hit.kind === 'text' || hit.kind === 'note' ? hit : null, alike: found.books.find((book) => book.sha256 === sha256)?.alike ?? [] });
     onDone();
   };
   const walk = (index: number): void => setCursor({ key: list.rows[rowOfHit(list, index) ?? -1]?.key ?? null, went: false, walked: true });

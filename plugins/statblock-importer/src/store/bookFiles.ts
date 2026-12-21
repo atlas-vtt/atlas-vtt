@@ -123,6 +123,8 @@ export interface PartSpec<T> {
 
 /** One folder of a book's JSON files: drafts, readings, reader records or PDF summaries. */
 export class BookFiles<T> {
+  private readonly listeners = new Set<(value: T) => void>();
+
   constructor(
     private readonly disk: Disk,
     readonly dir: string,
@@ -168,7 +170,18 @@ export class BookFiles<T> {
       this.spec.unwritten?.(sha256);
       throw error;
     }
+    this.tell(value);
     await this.written(value, true);
+  }
+
+  /** Hears of every value written, once it is on disk. */
+  onWritten(listener: (value: T) => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  private tell(value: T): void {
+    for (const listener of this.listeners) listener(value);
   }
 
   /**
@@ -184,7 +197,10 @@ export class BookFiles<T> {
       if (next !== value) await writeWhole(this.disk.adapter, this.dir, this.path(sha256), this.text(next));
       return { next, written: next !== value };
     });
-    if (changed?.written) await this.written(changed.next, false);
+    if (changed?.written) {
+      this.tell(changed.next);
+      await this.written(changed.next, false);
+    }
     return changed?.next ?? null;
   }
 
