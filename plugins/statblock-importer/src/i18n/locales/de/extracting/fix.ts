@@ -1,0 +1,28 @@
+import type { Translation } from '../../../types';
+
+export const fix = {
+  'ask.read': 'Hier gelesen',
+  'ask.unread': 'Hier nichts gelesen',
+  'ask.misfit': 'Wie gedruckt gelesen: passt in kein Feld',
+  'ask.dragHint': 'Darüberziehen, oder',
+  'ask.right': 'Stimmt',
+  'ask.empty': 'Leer',
+  'ask.type': 'Eingeben',
+  'ask.set': 'Übernehmen',
+  'ask.allRight': 'Alles stimmt',
+  'fix.point': 'Auf der Seite zeigen',
+  'fix.badText': 'Auf der Seite steht hier „{text}“. Gib den Wert ein:',
+  'fix.noText': 'Dort steht kein Text. Gib ihn ein:',
+  'fix.outside': 'Das liegt außerhalb dieses Statblocks.',
+  'fix.addPart': 'Als Teil hinzufügen',
+  'fix.changedMark': 'Durch deine Korrektur geändert',
+  'fix.list': 'Korrekturen ({count})…',
+  'fix.listTitle': 'Korrekturen',
+  'fix.row': '{field} · {name} · Seite {page}',
+  'fix.lost': 'Statblock nicht mehr gefunden',
+  'fix.remove': 'Korrektur entfernen',
+  'fix.none': 'Noch keine Korrekturen.',
+  'book.nextToCheck': 'Nächstes prüfen',
+  'book.toCheck': '{count} zu prüfen',
+  'book.allChecked': 'Alles geprüft',
+} satisfies Translation;
