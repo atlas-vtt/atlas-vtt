@@ -116,7 +116,7 @@ function behindTargets(count: number, state: Exclude<StashState, 'open'>, edge: 
 }
 
 /** The books of a stash of `count` in `state`, front first. */
-function stashTargets(count: number, state: StashState, room: number, edge: number, across: number): CardTarget[] {
+export function stashTargets(count: number, state: StashState, room: number, edge: number, across: number): CardTarget[] {
   if (state === 'open') {
     const layout = columnLayout(count, room, across);
     return Array.from({ length: count }, (_, index) => columnTarget(index, layout));

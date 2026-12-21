@@ -30,7 +30,7 @@ const hostOf = (frame: HTMLElement): HTMLElement | null => frame.querySelector<H
  * it is closed: the panels and the map under it take presses at once, its page none. Where its book's flight carries
  * it, it only fades, and the flight moves it.
  */
-export function PanelFrame({ panel, depth, modal, actions }: PanelFrameProps): React.JSX.Element {
+export const PanelFrame = React.memo(function PanelFrame({ panel, depth, modal, actions }: PanelFrameProps): React.JSX.Element {
   const reduced = usePrefersReducedMotion();
   const flown = panel.flight !== undefined;
   const { id, place, mode, rect, busy } = panel;
@@ -108,4 +108,4 @@ export function PanelFrame({ panel, depth, modal, actions }: PanelFrameProps): R
       ))}
     </motion.div>
   );
-}
+});

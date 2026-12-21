@@ -186,4 +186,51 @@ describe('ThumbWorkerPool', () => {
     expect(primaryRendered).toEqual([9]);
     release();
   });
+
+  it('stripes cold-start renders onto helpers as soon as they open instead of piling them onto primary', async () => {
+    const finishers: (() => void)[] = [];
+    const { workers, helpers } = createWorkers(() => new Promise<void>((r) => { finishers.push(r); }));
+    const primaryPending: { page: number; resolve: () => void }[] = [];
+    const pool = new ThumbWorkerPool({
+      file: () => Promise.resolve(new Blob(['pdf'])),
+      known: () => INFO,
+      workers,
+      layers: () => ({}),
+      helperCount: 2,
+      idleMs: 5000,
+      renderPrimary: (page) => new Promise<PageBitmap>((resolve) => {
+        primaryPending.push({ page, resolve: () => resolve(bitmap(page)) });
+      }),
+    });
+    const release = pool.retain();
+    const s1 = new AbortController();
+    const s2 = new AbortController();
+    const s3 = new AbortController();
+    const s4 = new AbortController();
+
+    // Four renders arrive while helpers are still opening: page 1 starts on primary at 0 ms, pages 2–4 wait for helpers.
+    const r1 = pool.render(1, 0.5, s1.signal);
+    const r2 = pool.render(2, 0.5, s2.signal);
+    const r3 = pool.render(3, 0.5, s3.signal);
+    const r4 = pool.render(4, 0.5, s4.signal);
+    await flushMicrotasks();
+    expect(primaryPending.map((p) => p.page)).toEqual([1]);
+
+    // Cancelling a waiting render before helpers open rejects cleanly without dispatching to any worker.
+    s4.abort();
+    await expect(r4).rejects.toThrow('Cancelled.');
+
+    // Helpers finish opening: pages 2 and 3 immediately dispatch to helper 1 and helper 2 in parallel.
+    for (const finish of finishers) finish();
+    await flushMicrotasks();
+    expect(helpers[0]?.rendered).toEqual([2]);
+    expect(helpers[1]?.rendered).toEqual([3]);
+    expect(primaryPending.map((p) => p.page)).toEqual([1]);
+
+    primaryPending[0]?.resolve();
+    helpers[0]?.pending[0]?.resolve();
+    helpers[1]?.pending[0]?.resolve();
+    expect((await Promise.all([r1, r2, r3])).map((b) => b.width)).toEqual([101, 102, 103]);
+    release();
+  });
 });

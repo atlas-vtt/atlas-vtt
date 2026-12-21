@@ -22,6 +22,8 @@ const OUTLINE_ROW_HEIGHT = 36;
 const OUTLINE_ROW_GAP = 4;
 const INITIAL_OUTLINE_RECT = { width: 248, height: 600 };
 const observeOutlineScroller = observeScrollerRect(INITIAL_OUTLINE_RECT);
+const estimateOutlineSize = (): number => OUTLINE_ROW_HEIGHT;
+const measureOutlineRow = (element: Element): number => layoutHeight(element, OUTLINE_ROW_HEIGHT);
 
 /** The outline in reading order, each entry with its depth and its texts folded for the search, once per outline. */
 export function searchableOutline(entries: readonly OutlineEntry[], depth = 0, prefix = '', out: Searchable<OutlineItem>[] = [], label: (page: number) => string = (page) => String(page + 1)): Searchable<OutlineItem>[] {
@@ -42,7 +44,7 @@ export function searchableOutline(entries: readonly OutlineEntry[], depth = 0, p
  * above it in the outline. The entry the reader is at (`currentEntry`) is marked, also among what a search shows, and
  * brought into view as the pages turn; folded away, the entry above it that is shown is marked instead.
  */
-export function SideContents({ entries, words, scroller, go, scope = '' }: { entries: readonly OutlineEntry[]; words: readonly string[]; scroller: RefObject<HTMLDivElement | null>; go: (place: PagePlace) => void; scope?: string }): React.JSX.Element {
+export const SideContents = React.memo(function SideContents({ entries, words, scroller, go, scope = '' }: { entries: readonly OutlineEntry[]; words: readonly string[]; scroller: RefObject<HTMLDivElement | null>; go: (place: PagePlace) => void; scope?: string }): React.JSX.Element {
   const numbers = usePageNumbers();
   const searchable = useMemo(() => searchableOutline(entries, 0, '', [], numbers.label), [entries, numbers]);
   const { viewer } = usePages();
@@ -69,12 +71,12 @@ export function SideContents({ entries, words, scroller, go, scope = '' }: { ent
   const rows = useVirtualizer({
     count: shown.length,
     getScrollElement: () => scroller.current,
-    estimateSize: () => OUTLINE_ROW_HEIGHT,
+    estimateSize: estimateOutlineSize,
     gap: OUTLINE_ROW_GAP,
     overscan: 6,
     initialRect: INITIAL_OUTLINE_RECT,
     observeElementRect: observeOutlineScroller,
-    measureElement: (element) => layoutHeight(element, OUTLINE_ROW_HEIGHT),
+    measureElement: measureOutlineRow,
     getItemKey: (index) => shown[index]?.item.key ?? index,
   });
   // What a search finds is read from its top.
@@ -107,4 +109,4 @@ export function SideContents({ entries, words, scroller, go, scope = '' }: { ent
       })}
     </ul>
   );
-}
+});

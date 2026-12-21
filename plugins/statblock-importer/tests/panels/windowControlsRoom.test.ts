@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React, { useRef } from 'react';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { CONTROLS_SHIFT, useWindowControlsRoom } from '../../src/panels/useWindowControlsRoom';
 import '../support/panelDom';
 import { render } from './render';
@@ -46,6 +46,21 @@ it('moves the buttons left of a frameless window\'s own buttons lying over them'
 
 it('leaves the buttons in their corner without window buttons (macOS, a framed window)', () => {
   expect(shiftOf()).toBe('');
+});
+
+it('skips reading buttons layout when the window has no frameless controls', () => {
+  const rect = vi.fn(() => ({ left: 888, top: 8, width: 104, height: 32, right: 992, bottom: 40, x: 888, y: 8, toJSON: () => ({}) }) as DOMRect);
+  function TrackedPanel(): React.JSX.Element {
+    const frame = useRef<HTMLDivElement>(null);
+    useWindowControlsRoom(frame, 'full');
+    const buttons = (element: HTMLDivElement | null): void => {
+      if (element) element.getBoundingClientRect = rect;
+    };
+    return React.createElement('div', { ref: frame, className: 'asi-panel' }, React.createElement('div', { className: 'asi-panel__buttons', ref: buttons }));
+  }
+  const view = render(React.createElement(TrackedPanel));
+  shown = view;
+  expect(rect).not.toHaveBeenCalled();
 });
 
 it('leaves them where the window buttons lie elsewhere (a panel lower down the view)', () => {

@@ -3,7 +3,7 @@ import { BitmapCache } from '../../src/worker/bitmapCache';
 import type { PageBitmap } from '../../src/worker/protocol';
 import { fallbackThumbnail, thumbCache, thumbScale } from '../../src/ui/read/pageThumbs';
 import { NO_CROP } from '../../src/read/pageCrop';
-import { clearBookWarmCaches, ThumbWarmCache, type WarmThumbCodec } from '../../src/ui/read/thumbWarmCache';
+import { clearBookWarmCaches, MAX_CONCURRENT_DECODES, MAX_CONCURRENT_ENCODES, ThumbWarmCache, type WarmThumbCodec } from '../../src/ui/read/thumbWarmCache';
 
 function fakeBitmap(width: number, height: number, onClose?: () => void): PageBitmap {
   const bitmap = { width, height, close: () => { (bitmap as { width: number }).width = 0; onClose?.(); } } as unknown as ImageBitmap;
@@ -126,5 +126,57 @@ describe('ThumbWarmCache & cache reuse', () => {
     expect(thumbScale(612, NO_CROP, 224, 2)).toBe(0.75);
     // Ultra-wide 500 px @ 2x would want 1000 px (scale 1.75), capped at 640 px -> 1.125.
     expect(thumbScale(612, NO_CROP, 500, 2)).toBe(1.125);
+  });
+
+  it('caps concurrent encodes during eviction bursts and deduplicates in-flight keys', async () => {
+    const pending: ((blob: Blob) => void)[] = [];
+    const codec: WarmThumbCodec = {
+      encode: () => new Promise<Blob>((resolve) => { pending.push(resolve); }),
+      decode: () => Promise.resolve(fakeBitmap(100, 100)),
+    };
+    const warm = new ThumbWarmCache({ count: 20, bytes: 100_000 }, codec);
+    // Duplicate key while in flight only encodes once.
+    warm.capture('dup', fakeBitmap(100, 100));
+    warm.capture('dup', fakeBitmap(100, 100));
+    // Burst past MAX_CONCURRENT_ENCODES drops excess captures rather than piling up OffscreenCanvases.
+    for (let i = 0; i < MAX_CONCURRENT_ENCODES + 5; i++) warm.capture(`p${i}`, fakeBitmap(100, 100));
+    expect(pending).toHaveLength(MAX_CONCURRENT_ENCODES);
+    for (const finish of pending) finish(new Blob([new Uint8Array(128)]));
+    await Promise.resolve();
+    expect(warm.size).toBe(MAX_CONCURRENT_ENCODES);
+  });
+
+  it('bounds concurrent warm decodes and cancels queued decodes before invoking codec.decode', async () => {
+    const pending: (() => void)[] = [];
+    let decodeStarts = 0;
+    const codec: WarmThumbCodec = {
+      encode: () => Promise.resolve(new Blob([new Uint8Array(64)])),
+      decode: async (_blob, width, height) => {
+        decodeStarts++;
+        await new Promise<void>((resolve) => { pending.push(resolve); });
+        return fakeBitmap(width, height);
+      },
+    };
+    const warm = new ThumbWarmCache({ count: 20, bytes: 100_000 }, codec);
+    for (let i = 0; i < MAX_CONCURRENT_DECODES + 3; i++) {
+      warm.capture(`k${i}`, fakeBitmap(100 + i, 100));
+      await Promise.resolve();
+    }
+
+    const controllers = Array.from({ length: MAX_CONCURRENT_DECODES + 3 }, () => new AbortController());
+    const results = controllers.map((c, i) => warm.decode(`k${i}`, c.signal));
+    // Only MAX_CONCURRENT_DECODES start immediately; the rest wait in the queue.
+    expect(decodeStarts).toBe(MAX_CONCURRENT_DECODES);
+    // Abort one queued decode before a slot frees up: it resolves to null without ever calling codec.decode.
+    controllers[MAX_CONCURRENT_DECODES]!.abort();
+    expect(await results[MAX_CONCURRENT_DECODES]).toBeNull();
+    // Finish active decodes so the remaining queued decodes run.
+    while (pending.length > 0) {
+      pending.shift()!();
+      await Promise.resolve();
+      await Promise.resolve();
+    }
+    expect(decodeStarts).toBe(MAX_CONCURRENT_DECODES + 2);
+    expect((await Promise.all(results)).filter((b) => b !== null)).toHaveLength(MAX_CONCURRENT_DECODES + 2);
   });
 });

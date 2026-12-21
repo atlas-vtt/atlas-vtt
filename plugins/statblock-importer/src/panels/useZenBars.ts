@@ -27,10 +27,89 @@ export function useZenBars(frame: RefObject<HTMLElement | null>, zen: boolean): 
     const doc = element?.ownerDocument;
     const win = doc?.defaultView;
     if (!element || !doc || !win || !zen) return undefined;
-    const bars = (): HTMLElement[] => [...element.querySelectorAll<HTMLElement>(`[${BAR_ATTRIBUTE}]`)];
+    let cachedBars: HTMLElement[] = [];
+    let panelBox: BarBox | null = null;
+    let panelReach: BarBox | null = null;
+    let barBoxes: BarBox[] = [];
+    let barsDirty = true;
+    let geoDirty = true;
+    let holdDirty = false;
+    let settledOnce = false;
+    let lastPointed: string[] = [];
+
     const nameOf = (bar: Element): string => bar.getAttribute(BAR_ATTRIBUTE) ?? '';
+    const hasBarNode = (node: Node): boolean => node instanceof win.Element && (node.hasAttribute(BAR_ATTRIBUTE) || node.querySelector(`[${BAR_ATTRIBUTE}]`) !== null);
+
+    let resizeObserver: ResizeObserver | null = null;
+    const observeGeometry = (barsNow: readonly HTMLElement[]): void => {
+      if (!resizeObserver) return;
+      resizeObserver.disconnect();
+      resizeObserver.observe(element);
+      const layer = element.closest('.asi-panels');
+      if (layer) resizeObserver.observe(layer);
+      for (const bar of barsNow) resizeObserver.observe(bar);
+    };
+    const markGeoDirty = (): void => { geoDirty = true; };
+    if (typeof win.ResizeObserver === 'function') {
+      resizeObserver = new win.ResizeObserver(markGeoDirty);
+    }
+
+    const readBars = (): HTMLElement[] => {
+      if (!barsDirty) return cachedBars;
+      cachedBars = [...element.querySelectorAll<HTMLElement>(`[${BAR_ATTRIBUTE}]`)];
+      barsDirty = false;
+      geoDirty = true;
+      observeGeometry(cachedBars);
+      return cachedBars;
+    };
+    const ensureGeometry = (barsNow: readonly HTMLElement[]): boolean => {
+      if (!geoDirty && panelBox && panelReach) return true;
+      const box = element.getBoundingClientRect();
+      panelBox = { name: '', left: box.left, top: box.top, right: box.right, bottom: box.bottom };
+      const reach = reachOf(panelBox, panelBox);
+      panelReach = { name: '', left: reach.left, top: reach.top, right: reach.right, bottom: reach.bottom };
+      barBoxes = barsNow.map((bar) => {
+        const rect = bar.getBoundingClientRect();
+        return { name: nameOf(bar), left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom };
+      });
+      geoDirty = false;
+      return true;
+    };
+
+    const handleMutations = (records: readonly MutationRecord[]): void => {
+      let scheduleSoon = false;
+      for (const record of records) {
+        if (record.type === 'childList') {
+          if ([...record.addedNodes].some(hasBarNode) || [...record.removedNodes].some(hasBarNode)) {
+            barsDirty = true;
+            geoDirty = true;
+          }
+        } else if (record.attributeName === BAR_ATTRIBUTE) {
+          barsDirty = true;
+          geoDirty = true;
+        } else if (record.attributeName === 'style' || record.attributeName === 'class') {
+          if (record.target === element) geoDirty = true;
+        } else if (record.attributeName === 'data-atlas-panel-hold' || record.attributeName === 'aria-expanded') {
+          holdDirty = true;
+          scheduleSoon = true;
+        }
+      }
+      if (scheduleSoon) schedule();
+    };
+    const mutationObserver = typeof win.MutationObserver === 'function' ? new win.MutationObserver(handleMutations) : null;
+    mutationObserver?.observe(element, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: [BAR_ATTRIBUTE, 'style', 'class', 'data-atlas-panel-hold', 'aria-expanded'],
+    });
+    const drainMutations = (): void => {
+      const pending = mutationObserver?.takeRecords();
+      if (pending && pending.length > 0) handleMutations(pending);
+    };
+
     // Until the pointer first moves, the bars it is over are the ones the browser says it hovers.
-    let hovered = bars().filter((bar) => bar.matches(':hover')).map(nameOf);
+    let hovered = readBars().filter((bar) => bar.matches(':hover')).map(nameOf);
     let point: { x: number; y: number } | null = null;
     let resting = false;
     let tapped = win.matchMedia('(hover: none)').matches;
@@ -45,38 +124,52 @@ export function useZenBars(frame: RefObject<HTMLElement | null>, zen: boolean): 
     let restTimer = 0;
     let live = true;
 
-    const pointed = (): string[] => {
+    const pointed = (barsNow: readonly HTMLElement[]): string[] => {
       if (!point) return hovered;
-      const box = element.getBoundingClientRect();
-      const reach = reachOf(box, box);
-      if (point.x < reach.left || point.x >= reach.right || point.y < reach.top || point.y >= reach.bottom) return [];
-      // Under another panel the pointer is that panel's.
+      ensureGeometry(barsNow);
+      if (!panelBox || !panelReach) return [];
+      if (point.x < panelReach.left || point.x >= panelReach.right || point.y < panelReach.top || point.y >= panelReach.bottom) return [];
+      const matched = barsAt(point.x, point.y, panelBox, barBoxes, resting);
+      if (matched.length === 0) return [];
+      // Under another panel the pointer is that panel's; hit-test only once a bar box or its reach matches.
       const over = doc.elementFromPoint(point.x, point.y)?.closest('.asi-panel');
       if (over && over !== element) return [];
-      const boxes: BarBox[] = bars().map((bar) => {
-        const { left, top, right, bottom } = bar.getBoundingClientRect();
-        return { name: nameOf(bar), left, top, right, bottom };
-      });
-      return barsAt(point.x, point.y, box, boxes, resting);
+      return matched;
     };
     const inUse = (bar: HTMLElement): boolean => {
       const active = doc.activeElement;
       if (active && bar.contains(active) && (active.matches(EDITABLE) || active.matches(':focus-visible'))) return true;
       return bar.querySelector(OPEN) !== null || (menuFrom === nameOf(bar) && doc.body.querySelector(':scope > .menu') !== null);
     };
+    const armRest = (): void => {
+      win.clearTimeout(restTimer);
+      restTimer = win.setTimeout(() => {
+        restTimer = 0;
+        resting = true;
+        fresh.clear();
+        schedule();
+      }, REST_MS);
+    };
     const settle = (): void => {
       frameId = 0;
       if (!live) return;
-      const all = bars();
+      drainMutations();
+      holdDirty = false;
+      const all = readBars();
       const now = new Set(all.map(nameOf));
       for (const name of now) if (present && !present.has(name)) fresh.add(name);
       for (const name of fresh) if (!now.has(name)) fresh.delete(name);
       present = now;
-      const names = tapped ? [...now] : kept ?? pointed();
-      for (const name of names) fresh.delete(name);
-      const mark = shownMark([...names, ...fresh, ...all.filter(inUse).map(nameOf)]);
-      last = mark;
-      setShown(mark);
+      const hit = tapped ? [...now] : kept ?? pointed(all);
+      lastPointed = tapped || kept ? [] : hit;
+      for (const name of hit) fresh.delete(name);
+      if ((fresh.size > 0 || lastPointed.length > 0) && !resting && !restTimer) armRest();
+      const mark = shownMark([...hit, ...fresh, ...all.filter(inUse).map(nameOf)]);
+      if (!settledOnce || mark !== last) {
+        settledOnce = true;
+        last = mark;
+        setShown(mark);
+      }
     };
     const schedule = (): void => {
       if (live && !frameId) frameId = win.requestAnimationFrame(settle);
@@ -88,15 +181,20 @@ export function useZenBars(frame: RefObject<HTMLElement | null>, zen: boolean): 
 
     const move = (event: PointerEvent): void => {
       if (event.pointerType === 'touch') return;
-      point = { x: event.clientX, y: event.clientY };
+      const x = event.clientX;
+      const y = event.clientY;
+      point = { x, y };
       tapped = false;
       resting = false;
-      win.clearTimeout(restTimer);
-      restTimer = win.setTimeout(() => {
-        resting = true;
-        fresh.clear();
-        schedule();
-      }, REST_MS);
+      drainMutations();
+      // While a press holds the shown bars (e.g. panel drag/resize), skip per-frame bar evaluation until release.
+      if (kept !== null && !barsDirty && !holdDirty) return;
+      // Fast path when geometry is fresh and nothing is shown by pointer hover: check cached boxes in JS without layout reads or rAF.
+      if (!barsDirty && !geoDirty && !holdDirty && kept === null && fresh.size === 0 && lastPointed.length === 0 && panelBox && panelReach) {
+        const outside = x < panelReach.left || x >= panelReach.right || y < panelReach.top || y >= panelReach.bottom;
+        if (outside || barsAt(x, y, panelBox, barBoxes, false).length === 0) return;
+      }
+      armRest();
       schedule();
     };
     const press = (event: PointerEvent): void => {
@@ -105,8 +203,13 @@ export function useZenBars(frame: RefObject<HTMLElement | null>, zen: boolean): 
         tap = { x: event.clientX, y: event.clientY };
         return;
       }
-      move(event);
-      kept = [...(last ? last.split(' ') : []), ...pointed()];
+      point = { x: event.clientX, y: event.clientY };
+      tapped = false;
+      resting = false;
+      drainMutations();
+      kept = [...(last ? last.split(' ') : []), ...pointed(readBars())];
+      armRest();
+      schedule();
     };
     const release = (event: PointerEvent): void => {
       if (event.pointerType === 'touch') {
@@ -136,6 +239,7 @@ export function useZenBars(frame: RefObject<HTMLElement | null>, zen: boolean): 
       ['pointercancel', release as EventListener], ['contextmenu', menu as EventListener], ['click', later], ['keydown', later], ['keyup', later],
     ];
     for (const [type, listener] of onWindow) win.addEventListener(type, listener, { capture: true, passive: true });
+    win.addEventListener('resize', markGeoDirty, { passive: true });
     doc.addEventListener('pointerout', away as EventListener);
     element.addEventListener('focusin', later);
     element.addEventListener('focusout', later);
@@ -144,8 +248,11 @@ export function useZenBars(frame: RefObject<HTMLElement | null>, zen: boolean): 
       live = false;
       win.cancelAnimationFrame(frameId);
       win.clearTimeout(restTimer);
+      mutationObserver?.disconnect();
+      resizeObserver?.disconnect();
       setShown(null);
       for (const [type, listener] of onWindow) win.removeEventListener(type, listener, { capture: true });
+      win.removeEventListener('resize', markGeoDirty);
       doc.removeEventListener('pointerout', away as EventListener);
       element.removeEventListener('focusin', later);
       element.removeEventListener('focusout', later);

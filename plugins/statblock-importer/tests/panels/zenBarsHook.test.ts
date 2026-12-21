@@ -163,3 +163,44 @@ it('shows a bar that comes while the pointer is elsewhere until the pointer come
   frames(REST_MS);
   expect(shows()).toBe('');
 });
+
+it('skips layout reads, DOM queries, and rAF when moving outside the panel, over the page body, or during a press drag', () => {
+  const { frame, shows } = panel();
+  const header = frame.querySelector<HTMLElement>('header')!;
+  const frameRect = vi.spyOn(frame, 'getBoundingClientRect');
+  const headerRect = vi.spyOn(header, 'getBoundingClientRect');
+  const barQuery = vi.spyOn(frame, 'querySelectorAll');
+  const raf = vi.spyOn(window, 'requestAnimationFrame');
+
+  // Prime the cached boxes with one move into the page body.
+  move(500, 500);
+  expect(shows()).toBe('');
+  frameRect.mockClear();
+  headerRect.mockClear();
+  barQuery.mockClear();
+  raf.mockClear();
+
+  // 30 moves outside the panel (e.g. panning the map) + 30 moves across the page body do zero DOM/layout/rAF work.
+  for (let i = 0; i < 30; i++) move(10 + i, 10 + i);
+  for (let i = 0; i < 30; i++) move(450 + i, 450 + i);
+  expect([frameRect.mock.calls.length, headerRect.mock.calls.length, barQuery.mock.calls.length, raf.mock.calls.length]).toEqual([0, 0, 0, 0]);
+
+  // Moving onto the header shows it using cached geometry (zero getBoundingClientRect, zero querySelectorAll).
+  move(400, 120);
+  expect(shows()).toBe('header');
+  expect([frameRect.mock.calls.length, headerRect.mock.calls.length, barQuery.mock.calls.length]).toEqual([0, 0, 0]);
+
+  // Dragging after pointerdown skips per-frame layout reads and rAF scheduling until pointerup.
+  pointer(header, 'pointerdown', { clientX: 400, clientY: 120 });
+  frames();
+  frameRect.mockClear();
+  headerRect.mockClear();
+  barQuery.mockClear();
+  raf.mockClear();
+  for (let i = 0; i < 20; i++) move(420 + i * 5, 200 + i * 5);
+  expect(shows()).toBe('header');
+  expect([frameRect.mock.calls.length, headerRect.mock.calls.length, barQuery.mock.calls.length, raf.mock.calls.length]).toEqual([0, 0, 0, 0]);
+  pointer(window, 'pointerup', { clientX: 600, clientY: 500 });
+  frames();
+  expect(shows()).toBe('');
+});

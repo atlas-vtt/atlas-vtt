@@ -7,10 +7,15 @@ interface Drag {
   readonly pointerId: number;
   readonly startX: number;
   readonly startWidth: number;
+  readonly room: number;
   readonly sign: number;
   readonly doc: Document;
+  readonly win: Window | null;
+  readonly handle: HTMLDivElement;
   readonly blockSelection: (event: Event) => void;
   width: number;
+  appliedWidth: number;
+  frame: number;
 }
 
 /**
@@ -25,25 +30,34 @@ export function SideResizeHandle({ sideWidth }: { readonly sideWidth: SideWidthC
   useEffect(() => () => {
     const current = drag.current;
     if (!current) return;
+    if (current.frame) current.win?.cancelAnimationFrame(current.frame);
     current.doc.removeEventListener('selectstart', current.blockSelection);
     drag.current = null;
   }, []);
+
+  const flushWidth = (current: Drag): void => {
+    if (current.appliedWidth === current.width) return;
+    current.appliedWidth = current.width;
+    sideWidth.apply(current.width);
+    current.handle.setAttribute('aria-valuenow', String(current.width));
+  };
 
   const end = (event: React.PointerEvent<HTMLDivElement>, keep: boolean): void => {
     const current = drag.current;
     if (!current || current.pointerId !== event.pointerId) return;
     drag.current = null;
+    if (current.frame) current.win?.cancelAnimationFrame(current.frame);
     current.doc.removeEventListener('selectstart', current.blockSelection);
     delete event.currentTarget.dataset.dragging;
     delete event.currentTarget.dataset.atlasPanelHold;
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
-    const room = sideWidth.host()?.clientWidth ?? 0;
     if (!keep) {
-      const reverted = clampSideWidth(sideWidth.stored, room, sideWidth.overlay, sideWidth.endDocked);
+      const reverted = clampSideWidth(sideWidth.stored, current.room, sideWidth.overlay, sideWidth.endDocked);
       sideWidth.apply(reverted);
       event.currentTarget.setAttribute('aria-valuenow', String(reverted));
-    } else if (current.width !== current.startWidth) {
-      sideWidth.commit(current.width);
+    } else {
+      flushWidth(current);
+      if (current.width !== current.startWidth) sideWidth.commit(current.width);
     }
   };
 
@@ -95,15 +109,23 @@ export function SideResizeHandle({ sideWidth }: { readonly sideWidth: SideWidthC
           event.currentTarget.setPointerCapture(event.pointerId);
           event.currentTarget.dataset.dragging = '';
           event.currentTarget.dataset.atlasPanelHold = '';
-          drag.current = { pointerId: event.pointerId, startX: event.clientX, startWidth: start, sign, doc, blockSelection, width: start };
+          drag.current = { pointerId: event.pointerId, startX: event.clientX, startWidth: start, room, sign, doc, win, handle: event.currentTarget, blockSelection, width: start, appliedWidth: start, frame: 0 };
         }}
         onPointerMove={(event) => {
           const current = drag.current;
           if (!current || current.pointerId !== event.pointerId) return;
-          const room = sideWidth.host()?.clientWidth ?? 0;
-          current.width = clampSideWidth(current.startWidth + current.sign * (event.clientX - current.startX), room, sideWidth.overlay, sideWidth.endDocked);
-          sideWidth.apply(current.width);
-          event.currentTarget.setAttribute('aria-valuenow', String(current.width));
+          const next = clampSideWidth(current.startWidth + current.sign * (event.clientX - current.startX), current.room, sideWidth.overlay, sideWidth.endDocked);
+          if (next === current.width) return;
+          current.width = next;
+          // Apply the first move in a frame immediately and coalesce higher-rate pointer moves into the next animation frame.
+          if (current.frame) return;
+          flushWidth(current);
+          if (current.win?.requestAnimationFrame) {
+            current.frame = current.win.requestAnimationFrame(() => {
+              current.frame = 0;
+              if (drag.current === current) flushWidth(current);
+            });
+          }
         }}
         onPointerUp={(event) => end(event, true)}
         onPointerCancel={(event) => end(event, false)}

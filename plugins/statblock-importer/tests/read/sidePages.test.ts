@@ -223,4 +223,38 @@ describe('the side panel\'s pages', () => {
       Reflect.deleteProperty(window, 'ResizeObserver');
     }
   });
+
+  it('holds off intermediate worker renders during continuous sidebar width drag until settled', async () => {
+    let listWidth = 232;
+    const observers: (() => void)[] = [];
+    class ResizeObserverStub {
+      constructor(private readonly callback: () => void) { observers.push(callback); }
+      observe(): void {}
+      disconnect(): void {}
+    }
+    Reflect.set(window, 'ResizeObserver', ResizeObserverStub);
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => listWidth);
+    try {
+      const { asked } = mounted();
+      wait(THUMB_WAIT_MS);
+      const settledInitial = asked.length;
+      expect(settledInitial).toBeGreaterThan(0);
+      await act(async () => { for (const req of asked) req.draw(); });
+
+      // Simulate 5 frames of active sidebar dragging (32 ms apart, well inside THUMB_RESIZE_WAIT_MS): zero intermediate renders.
+      for (const nextWidth of [280, 320, 360, 400, 440]) {
+        listWidth = nextWidth;
+        act(() => { for (const cb of observers) cb(); });
+        wait(32);
+      }
+      expect(asked.length).toBe(settledInitial);
+
+      // Once drag stops for THUMB_RESIZE_WAIT_MS, renders dispatch at the final width's scale only.
+      wait(THUMB_RESIZE_WAIT_MS);
+      expect(asked.length).toBeGreaterThan(settledInitial);
+    } finally {
+      vi.restoreAllMocks();
+      Reflect.deleteProperty(window, 'ResizeObserver');
+    }
+  });
 });

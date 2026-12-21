@@ -158,4 +158,75 @@ describe('a highlight\'s note in the side list', () => {
     act(() => host.querySelector<HTMLElement>('.asi-reader-side__note-go')?.click());
     expect([before, host.querySelector('output')?.getAttribute('data-page')]).toEqual(['0', '9']);
   });
+
+  it('shares one ResizeObserver across 100 notes, skips getComputedStyle while collapsed, and avoids re-rendering on row hover or page turn', () => {
+    const noteObservers = new Set<object>();
+    const observedNotes = new Set<Element>();
+    class CountingResizeObserver {
+      observe(el: Element): void {
+        if (!el.classList.contains('asi-reader-side__note-text')) return;
+        noteObservers.add(this);
+        observedNotes.add(el);
+      }
+      unobserve(el: Element): void { observedNotes.delete(el); }
+      disconnect(): void { observedNotes.clear(); }
+    }
+    Reflect.set(window, 'ResizeObserver', CountingResizeObserver);
+    const computedStyle = vi.spyOn(window, 'getComputedStyle');
+    const draft = draftOf(bookPdf('f00d', 'Book.pdf', 120), [], { templateId: null, createMode: 'new', folder: 'Book' });
+    const job = sessionStandIn({
+      reader: memoryReader(draft.pdf),
+      document: { info: { outline: [], pageCount: 120 }, pageSize: () => ({ width: 600, height: 800 }) },
+      texts: new PageTexts(() => Promise.resolve([])),
+    }, { state: { draft } }).session;
+    for (let i = 0; i < 100; i++) {
+      job.reader.edit({
+        type: 'highlight',
+        highlight: { id: `h-${i}`, page: i, rects: [[10, 10, 90, 20]], text: `Passage ${i}`, color: 'yellow', createdAt: i + 1, note: `Note ${i} body` },
+      });
+    }
+    let sideCommits = 0;
+    let turnPage!: (page: number) => void;
+    function Harness(): React.JSX.Element {
+      const [viewer, dispatch] = useReducer(viewerReducer, undefined, () => initialViewer(0));
+      turnPage = (page: number) => dispatch({ type: 'goto', page, pageCount: 120 });
+      const value = useMemo(() => ({ viewer, dispatch }), [viewer]);
+      const inbox = useMemo(() => new PlaceInbox(), []);
+      return React.createElement(PagesProvider, {
+        value,
+        children: React.createElement(
+          React.Profiler,
+          { id: 'reader', onRender: () => { sideCommits++; } },
+          React.createElement(ReaderView, { inbox, compact: false, floating: false, statblocks: [] }),
+        ),
+      });
+    }
+    const host = document.body.appendChild(document.createElement('div'));
+    root = createRoot(host);
+    try {
+      act(() => root?.render(React.createElement(PanelProvider, { value: panelOf(job), children: React.createElement(Harness) })));
+      computedStyle.mockClear();
+      act(() => [...host.querySelectorAll<HTMLElement>('.asi-reader-side [role="radio"]')].find((each) => each.textContent === t('reader.side.highlights'))?.click());
+      // 100 collapsed notes share 1 ResizeObserver (not 100) and skip getComputedStyle on mount.
+      const noteCalls = computedStyle.mock.calls.filter(([el]) => el instanceof Element && el.classList.contains('asi-reader-side__note-text')).length;
+      expect([noteObservers.size, observedNotes.size, noteCalls]).toEqual([1, 100, 0]);
+
+      // Hovering rows to prepare drag links triggers zero React commits.
+      sideCommits = 0;
+      const rows = host.querySelectorAll<HTMLElement>('.asi-reader-side__highlight button.asi-reader-side__row');
+      for (let i = 0; i < 10; i++) {
+        act(() => { rows[i]?.dispatchEvent(new MouseEvent('pointerover', { bubbles: true })); });
+      }
+      expect(sideCommits).toBe(0);
+
+      // Turning pages does not re-read getComputedStyle on any of the 100 notes.
+      computedStyle.mockClear();
+      act(() => turnPage(15));
+      act(() => turnPage(30));
+      const turnNoteCalls = computedStyle.mock.calls.filter(([el]) => el instanceof Element && el.classList.contains('asi-reader-side__note-text')).length;
+      expect(turnNoteCalls).toBe(0);
+    } finally {
+      Reflect.deleteProperty(window, 'ResizeObserver');
+    }
+  });
 });

@@ -21,14 +21,51 @@ function measureNote(shown: HTMLElement, text: string): MeasuredNote | null {
   return { width: shown.clientWidth, text, lines, chars };
 }
 
+/** Shared per-window ResizeObserver so 100+ highlight notes reuse one observer instead of creating one per note. */
+interface SharedResizeObserver {
+  readonly ctor: typeof ResizeObserver;
+  readonly observer: ResizeObserver;
+  readonly listeners: WeakMap<Element, () => void>;
+}
+
+const sharedObservers = new WeakMap<Window, SharedResizeObserver>();
+
+function observeNoteResize(element: Element, onResize: () => void): (() => void) | undefined {
+  const win = element.ownerDocument.defaultView;
+  const RO = win && typeof win.ResizeObserver === 'function' ? win.ResizeObserver : typeof ResizeObserver === 'function' ? ResizeObserver : null;
+  if (!RO) return undefined;
+  if (!win) {
+    const single = new RO(() => onResize());
+    single.observe(element);
+    return () => single.disconnect();
+  }
+  let shared = sharedObservers.get(win);
+  if (!shared || shared.ctor !== RO) {
+    const listeners = new WeakMap<Element, () => void>();
+    const observer = new RO((entries) => {
+      for (const entry of entries) listeners.get(entry.target)?.();
+    });
+    shared = { ctor: RO, observer, listeners };
+    sharedObservers.set(win, shared);
+  }
+  shared.listeners.set(element, onResize);
+  shared.observer.observe(element);
+  return () => {
+    shared.listeners.delete(element);
+    shared.observer.unobserve(element);
+  };
+}
+
 /**
  * Whether `element`'s text runs past the lines it is clamped to, kept as true as its width changes; and what the note's
- * full text measures at that width, updated whenever the full text is shown or the width changes.
+ * full text measures at that width, deferred until `needMeasure` (expanded with full text) so collapsed notes avoid
+ * `getComputedStyle` and extra renders on mount and sidebar resize.
  */
 function useNoteLines(
   element: React.RefObject<HTMLElement | null>,
   clamped: boolean,
-  full: boolean,
+  needMeasure: boolean,
+  hasMeasured: boolean,
   text: string,
   shownText: string,
   setMeasured: React.Dispatch<React.SetStateAction<MeasuredNote | null>>,
@@ -38,18 +75,18 @@ function useNoteLines(
     const shown = element.current;
     if (!shown) return undefined;
     const look = (): void => {
-      setClipped(clamped && shown.scrollHeight > shown.clientHeight + 1);
+      const nextClipped = clamped && shown.scrollHeight > shown.clientHeight + 1;
+      setClipped((previous) => (previous === nextClipped ? previous : nextClipped));
+      if (!needMeasure && !hasMeasured) return;
       // Measured only on the full text: a window cut to the measure would otherwise measure itself again.
       setMeasured((current) => {
-        if (full) return current && current.width === shown.clientWidth && current.text === text ? current : measureNote(shown, text);
+        if (needMeasure) return current && current.width === shown.clientWidth && current.text === text ? current : measureNote(shown, text);
         return current && current.width !== shown.clientWidth ? null : current;
       });
     };
     look();
-    const sizes = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(look);
-    sizes?.observe(shown);
-    return () => sizes?.disconnect();
-  }, [element, clamped, full, text, shownText, setMeasured]);
+    return observeNoteResize(shown, look);
+  }, [element, clamped, needMeasure, hasMeasured, text, shownText, setMeasured]);
   return clipped;
 }
 
@@ -58,7 +95,7 @@ function useNoteLines(
  * search's `words` find something in it, it opens by itself with that set apart, a long note only around it, until
  * the user closes it; as the search clears, it is again as the user left it. A press on it goes to the highlight with its note open.
  */
-export function SideNote({ note, words, onGo }: { note: string; words: readonly string[]; onGo: () => void }): React.JSX.Element {
+export const SideNote = React.memo(function SideNote({ note, words, onGo }: { note: string; words: readonly string[]; onGo: () => void }): React.JSX.Element {
   const text = useMemo(() => notePlain(note), [note]);
   const found = useMemo(() => bestMatch(text, words) !== null, [text, words]);
   const [open, setOpen] = useState(false);
@@ -77,7 +114,7 @@ export function SideNote({ note, words, onGo }: { note: string; words: readonly 
   const after = end < text.length ? '…' : '';
   const full = start === 0 && end === text.length;
   const shownText = `${before}${text.slice(start, end)}${after}`;
-  const clipped = useNoteLines(shown, !expanded, full, text, shownText, setMeasured);
+  const clipped = useNoteLines(shown, !expanded, expanded && full, measured !== null, text, shownText, setMeasured);
   const overflows = active ? active.lines > 3 : text.split('\n').length > 3;
   const canToggle = open || (found && chosen?.open === true) || clipped || collapsedStart > 0 || (expanded && (cut !== null || overflows));
   const toggle = (): void => {
@@ -100,4 +137,4 @@ export function SideNote({ note, words, onGo }: { note: string; words: readonly 
       )}
     </div>
   );
-}
+});

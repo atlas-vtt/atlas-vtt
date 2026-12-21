@@ -14,12 +14,16 @@ export const PREFETCH_AHEAD = 8;
 /** Pages behind the viewport warmed when idle after a scroll. */
 export const PREFETCH_BEHIND = 2;
 
-export interface WatchedThumb {
+export interface ThumbBounds {
+  readonly top: number;
+  readonly height: number;
+}
+
+export interface WatchedThumb extends ThumbBounds {
   readonly key: string;
   readonly page: number;
   readonly scale: number;
-  readonly top: number;
-  readonly height: number;
+  readonly getBounds?: () => ThumbBounds;
   readonly onBitmap: (bitmap: PageBitmap) => void;
 }
 
@@ -29,28 +33,18 @@ export interface ThumbSchedulerConfig {
   readonly getPages: () => readonly number[];
   readonly getScale: (page: number) => number;
   readonly getConcurrency: () => number;
-  /** Optional current mounted virtual row index bounds so prefetch keeps advancing even when all mounted rows hit cache. */
   readonly getMountedRange?: () => { readonly min: number; readonly max: number } | null;
 }
 
-interface ActiveJob {
-  readonly key: string;
-  readonly controller: AbortController;
-  readonly tier: 'visible' | 'overscan' | 'prefetch';
-}
+interface ActiveJob { readonly key: string; readonly controller: AbortController; readonly tier: 'visible' | 'overscan' | 'prefetch' }
+interface WatchedEntry { readonly row: WatchedThumb; controller: AbortController | null }
 
-interface WatchedEntry {
-  readonly row: WatchedThumb;
-  controller: AbortController | null;
-}
+const boundsOf = (row: WatchedThumb): ThumbBounds => (row.getBounds ? row.getBounds() : row);
 
 /**
- * Velocity-aware, visible-first thumbnail scheduler for a virtualized page strip:
- * - At rest or during normal browsing scroll, visible rows dispatch immediately (0 ms delay), closest to viewport
- *   center first, with mounted overscan rows queuing shortly after.
- * - During a fast fling or scrollbar drag, new renders hold off and low-priority work cancels until deceleration or
- *   `THUMB_WAIT_MS` of rest, so passed-over pages waste zero worker time.
- * - Once visible and overscan rows finish after a scroll, idle capacity warms the next pages in the scroll direction.
+ * Velocity-aware, visible-first thumbnail scheduler for a virtualized page strip: visible rows dispatch at 0 ms
+ * (closest to viewport center first), overscan rows queue shortly after, fast flings and active sidebar resizes hold
+ * off renders until settle, and idle capacity warms pages ahead in the scroll direction.
  */
 export class ThumbScheduler {
   private element: HTMLElement | null = null;
@@ -58,26 +52,26 @@ export class ThumbScheduler {
   private readonly active = new Map<string, ActiveJob>();
   private readonly prefetched = new Map<string, AbortController>();
   private flinging = false;
+  private resizing = false;
   private direction: -1 | 0 | 1 = 0;
   private lastScrollTop = 0;
   private lastScrollAt = 0;
   private flushTimer: number | null = null;
   private overscanTimer: number | null = null;
   private settleTimer: number | null = null;
+  private resizeTimer: number | null = null;
   private disposed = false;
 
   constructor(private readonly config: ThumbSchedulerConfig) {}
 
-  /** Binds scroll velocity and direction tracking to the virtual list's scroller element. */
   attach(element: HTMLElement | null): void {
     if (this.element === element) return;
-    if (this.element) this.element.removeEventListener('scroll', this.onScroll);
+    this.element?.removeEventListener('scroll', this.onScroll);
     this.element = element;
-    if (element) {
-      this.lastScrollTop = element.scrollTop;
-      this.lastScrollAt = performance.now();
-      element.addEventListener('scroll', this.onScroll, { passive: true });
-    }
+    if (!element) return;
+    this.lastScrollTop = element.scrollTop;
+    this.lastScrollAt = performance.now();
+    element.addEventListener('scroll', this.onScroll, { passive: true });
   }
 
   /** Registers a mounted row needing its exact `(page, scale)` render; returns an unregister callback. */
@@ -85,7 +79,7 @@ export class ThumbScheduler {
     if (this.disposed) return () => undefined;
     const entry: WatchedEntry = { row, controller: null };
     this.watched.set(row.key, entry);
-    if (!this.flinging) this.scheduleFlush(false);
+    if (!this.holding) this.scheduleFlush(false);
     return () => {
       if (this.watched.get(row.key) === entry) this.watched.delete(row.key);
       const running = this.active.get(row.key);
@@ -95,10 +89,23 @@ export class ThumbScheduler {
     };
   }
 
-  /** Re-evaluates scheduling (e.g., after pages filter or scale changes). */
+  /** Holds off new scale renders while the sidebar resizes so existing bitmaps scale smoothly without worker thrash. */
+  notifyResize(waitMs: number): void {
+    if (this.disposed) return;
+    this.resizing = true;
+    this.clearFlushTimers();
+    this.cancelPrefetch();
+    if (this.resizeTimer !== null) window.clearTimeout(this.resizeTimer);
+    this.resizeTimer = window.setTimeout(() => {
+      this.resizeTimer = null;
+      this.resizing = false;
+      if (!this.disposed && !this.flinging) this.flush(true);
+    }, waitMs);
+  }
+
   refresh(): void {
     this.cancelPrefetch();
-    if (!this.flinging && this.watched.size > 0) this.scheduleFlush(false);
+    if (!this.holding && this.watched.size > 0) this.scheduleFlush(false);
   }
 
   dispose(): void {
@@ -112,6 +119,8 @@ export class ThumbScheduler {
     this.cancelPrefetch();
   }
 
+  private get holding(): boolean { return this.flinging || this.resizing; }
+
   private readonly onScroll = (): void => {
     if (this.disposed || !this.element) return;
     const now = performance.now();
@@ -123,8 +132,7 @@ export class ThumbScheduler {
     if (delta === 0) return;
     this.direction = delta > 0 ? 1 : -1;
     const speed = (Math.abs(delta) / dt) * 1000;
-    const fast = Math.abs(delta) >= FLING_JUMP_PX || speed >= FLING_SPEED_PX_S;
-    if (fast) {
+    if (Math.abs(delta) >= FLING_JUMP_PX || speed >= FLING_SPEED_PX_S) {
       this.flinging = true;
       this.clearFlushTimers();
       this.cancelPrefetch();
@@ -148,48 +156,43 @@ export class ThumbScheduler {
     this.clearSettleTimer();
     this.settleTimer = window.setTimeout(() => {
       this.settleTimer = null;
-      if (this.disposed) return;
       this.flinging = false;
-      this.flush(true);
+      if (!this.disposed && !this.resizing) this.flush(true);
     }, THUMB_WAIT_MS);
   }
 
   private scheduleFlush(includeOverscan: boolean): void {
-    if (this.disposed || this.flinging) return;
+    if (this.disposed || this.holding) return;
     if (this.flushTimer === null) {
       this.flushTimer = window.setTimeout(() => {
         this.flushTimer = null;
-        if (!this.disposed && !this.flinging) this.flush(includeOverscan);
+        if (!this.disposed && !this.holding) this.flush(includeOverscan);
       }, 0);
     }
     if (!includeOverscan && this.overscanTimer === null) {
       this.overscanTimer = window.setTimeout(() => {
         this.overscanTimer = null;
-        if (!this.disposed && !this.flinging) this.flush(true);
+        if (!this.disposed && !this.holding) this.flush(true);
       }, OVERSCAN_DELAY_MS);
     }
   }
 
   private flush(includeOverscan: boolean): void {
-    if (this.disposed || this.flinging) return;
+    if (this.disposed || this.holding) return;
     const { viewTop, viewBottom, viewCenter } = this.viewport();
     const visible: { row: WatchedThumb; score: number }[] = [];
     const overscan: { row: WatchedThumb; score: number }[] = [];
-    for (const entry of this.watched.values()) {
-      const { row } = entry;
+    for (const { row } of this.watched.values()) {
       if (this.active.has(row.key)) continue;
       const cached = this.config.cache.peek(row.page, null, row.scale);
-      if (cached) {
-        row.onBitmap(cached);
-        continue;
-      }
-      const rowBottom = row.top + row.height;
-      const isVisible = rowBottom > viewTop && row.top < viewBottom;
-      if (isVisible) {
-        visible.push({ row, score: Math.abs(row.top + row.height / 2 - viewCenter) });
+      if (cached) { row.onBitmap(cached); continue; }
+      const { top, height } = boundsOf(row);
+      const rowBottom = top + height;
+      if (rowBottom > viewTop && top < viewBottom) {
+        visible.push({ row, score: Math.abs(top + height / 2 - viewCenter) });
       } else if (includeOverscan) {
-        const ahead = (this.direction >= 0 && row.top >= viewBottom) || (this.direction < 0 && rowBottom <= viewTop);
-        const dist = rowBottom <= viewTop ? viewTop - rowBottom : row.top - viewBottom;
+        const ahead = (this.direction >= 0 && top >= viewBottom) || (this.direction < 0 && rowBottom <= viewTop);
+        const dist = rowBottom <= viewTop ? viewTop - rowBottom : top - viewBottom;
         overscan.push({ row, score: (ahead ? 0 : 100_000) + dist });
       }
     }
@@ -197,9 +200,7 @@ export class ThumbScheduler {
     overscan.sort((a, b) => a.score - b.score);
     if (visible.length > 0) this.cancelPrefetch();
     for (const { row } of visible) this.startWatched(row, 'visible');
-    if (includeOverscan) {
-      for (const { row } of overscan) this.startWatched(row, 'overscan');
-    }
+    if (includeOverscan) for (const { row } of overscan) this.startWatched(row, 'overscan');
     if (visible.length === 0 && includeOverscan && overscan.length === 0) this.maybePrefetch();
   }
 
@@ -221,20 +222,15 @@ export class ThumbScheduler {
   }
 
   private maybePrefetch(): void {
-    if (this.disposed || this.flinging || this.direction === 0 || this.active.size > 0 || this.flushTimer !== null) return;
+    if (this.disposed || this.holding || this.direction === 0 || this.active.size > 0 || this.flushTimer !== null) return;
     const pages = this.config.getPages();
-    if (pages.length === 0) return;
-    const anchor = this.config.getMountedRange?.() ?? this.anchorIndices(pages);
+    const anchor = pages.length > 0 ? (this.config.getMountedRange?.() ?? this.anchorIndices(pages)) : null;
     if (!anchor) return;
     const targets: number[] = [];
-    const pushIndex = (index: number): void => { const page = pages[index]; if (page !== undefined) targets.push(page); };
-    if (this.direction > 0) {
-      for (let step = 1; step <= PREFETCH_AHEAD; step++) pushIndex(anchor.max + step);
-      for (let step = 1; step <= PREFETCH_BEHIND; step++) pushIndex(anchor.min - step);
-    } else {
-      for (let step = 1; step <= PREFETCH_AHEAD; step++) pushIndex(anchor.min - step);
-      for (let step = 1; step <= PREFETCH_BEHIND; step++) pushIndex(anchor.max + step);
-    }
+    const push = (index: number): void => { const page = pages[index]; if (page !== undefined) targets.push(page); };
+    const forward = this.direction > 0;
+    for (let step = 1; step <= PREFETCH_AHEAD; step++) push(forward ? anchor.max + step : anchor.min - step);
+    for (let step = 1; step <= PREFETCH_BEHIND; step++) push(forward ? anchor.min - step : anchor.max + step);
     const limit = Math.max(1, this.config.getConcurrency());
     for (const page of targets) {
       if (this.prefetched.size >= limit) break;
@@ -247,17 +243,14 @@ export class ThumbScheduler {
       this.config.cache.get(page, null, scale, controller.signal).then(() => {
         if (this.prefetched.get(key) === controller) this.prefetched.delete(key);
         this.maybePrefetch();
-      }, () => {
-        if (this.prefetched.get(key) === controller) this.prefetched.delete(key);
-      });
+      }, () => { if (this.prefetched.get(key) === controller) this.prefetched.delete(key); });
     }
   }
 
   private anchorIndices(pages: readonly number[]): { readonly min: number; readonly max: number } | null {
     let min = Infinity;
     let max = -1;
-    const indexByPage = new Map<number, number>();
-    for (let i = 0; i < pages.length; i++) indexByPage.set(pages[i]!, i);
+    const indexByPage = new Map(pages.map((page, index) => [page, index] as const));
     for (const { row } of this.watched.values()) {
       const idx = indexByPage.get(row.page);
       if (idx === undefined) continue;
@@ -278,10 +271,9 @@ export class ThumbScheduler {
     const { viewTop, viewBottom } = this.viewport();
     for (const [key, job] of this.active) {
       const row = this.watched.get(key)?.row;
-      if (!row || row.top + row.height <= viewTop || row.top >= viewBottom) {
-        this.active.delete(key);
-        job.controller.abort();
-      }
+      if (!row) { this.active.delete(key); job.controller.abort(); continue; }
+      const { top, height } = boundsOf(row);
+      if (top + height <= viewTop || top >= viewBottom) { this.active.delete(key); job.controller.abort(); }
     }
   }
 
@@ -296,5 +288,9 @@ export class ThumbScheduler {
   }
 
   private clearSettleTimer(): void { if (this.settleTimer !== null) { window.clearTimeout(this.settleTimer); this.settleTimer = null; } }
-  private clearTimers(): void { this.clearFlushTimers(); this.clearSettleTimer(); }
+  private clearTimers(): void {
+    this.clearFlushTimers();
+    this.clearSettleTimer();
+    if (this.resizeTimer !== null) { window.clearTimeout(this.resizeTimer); this.resizeTimer = null; }
+  }
 }

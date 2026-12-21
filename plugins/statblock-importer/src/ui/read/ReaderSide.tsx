@@ -7,7 +7,7 @@ import { SegmentedControl } from '../common/primitives';
 import { BookmarkList, type NamingBookmark } from './BookmarkButtons';
 import { ContentsFilter } from './ContentsFilter';
 import { useBookSession, usePanel } from '../panel/PanelContext';
-import { useReader, type PagePlace } from './ReaderContext';
+import type { PagePlace } from './ReaderContext';
 import { SideContents } from './SideContents';
 import { SideHighlights } from './SideHighlights';
 import { SidePages } from './SidePages';
@@ -34,6 +34,8 @@ interface ReaderSideProps {
   readonly contentsView: ContentsView | null;
   readonly onContentsView: (view: ContentsView) => void;
   readonly sideWidth: SideWidthControl;
+  readonly onGo: (place: PagePlace) => void;
+  readonly link: (subpath: string, page: number) => string | null;
   readonly onWent?: () => void;
   readonly naming?: NamingBookmark | null;
 }
@@ -43,16 +45,15 @@ interface ReaderSideProps {
  * bookmarks and highlights, each with its own search kept while the view lives. `onWent` follows a pick that turned
  * the pages; `naming` shows the bookmarks with one's name to be typed.
  */
-export function ReaderSide({ statblocks, queries, onQuery, contentsView, onContentsView, sideWidth, onWent, naming = null }: ReaderSideProps): React.JSX.Element {
+export const ReaderSide = React.memo(function ReaderSide({ statblocks, queries, onQuery, contentsView, onContentsView, sideWidth, onGo, link, onWent, naming = null }: ReaderSideProps): React.JSX.Element {
   const job = useBookSession();
   const { kept } = usePanel();
-  const reader = useReader();
   const scroller = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const go = useCallback((place: PagePlace): void => {
-    reader.go(place);
+    onGo(place);
     onWent?.();
-  }, [reader, onWent]);
+  }, [onGo, onWent]);
   const outline = job.document.info.outline;
   // The list last picked, as the book's next view finds it (`keptView.ts`).
   const [chosen, setChosen] = useState<SideList>(naming ? 'bookmarks' : (kept?.list && LISTS.includes(kept.list) ? kept.list : 'contents'));
@@ -109,9 +110,9 @@ export function ReaderSide({ statblocks, queries, onQuery, contentsView, onConte
         {list === 'contents' && view.kind === 'pages' && <SidePages words={words} scroller={scroller} go={go} />}
         {list === 'contents' && view.kind !== 'pages' && <SideContents key={view.kind === 'index' ? `index-${view.at}` : view.kind} scope={view.kind === 'index' ? `index-${view.at}/` : ''} entries={contents} words={words} scroller={scroller} go={go} />}
         {list === 'bookmarks' && <BookmarkList statblocks={statblocks} className="asi-reader-side__marks" naming={naming} words={words} {...(onWent && { onGo: onWent })} />}
-        {list === 'highlights' && <SideHighlights words={words} go={go} />}
+        {list === 'highlights' && <SideHighlights words={words} go={go} link={link} />}
       </div>
       <SideResizeHandle sideWidth={sideWidth} />
     </aside>
   );
-}
+});

@@ -1,10 +1,10 @@
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { motion, type MotionStyle } from 'framer-motion';
 import { usePrefersReducedMotion } from '../ui/common/usePrefersReducedMotion';
 import { t } from '../i18n';
 import type { PanelActions } from './PanelLayerView';
 import type { PanelRecord } from './panelPlace';
-import { HEAP, cardTarget, type StashState } from './stashFan';
+import { HEAP, stashTargets, type StashState } from './stashFan';
 import { StashCard } from './StashCard';
 
 const STASH_STYLE: MotionStyle = { width: HEAP.width, height: HEAP.height };
@@ -128,19 +128,25 @@ export function PanelStash({ cards, depth, actions }: PanelStashProps): React.JS
   useCloseWhenCornerBusy(open, stash, close);
   const armed = usePointerMovedSince(open, stash);
   useLayoutEffect(() => {
-    if (open && heap.current) setRoom(openRoom(heap.current));
+    if (!open || !heap.current) return;
+    const next = openRoom(heap.current);
+    setRoom((previous) => (previous.up === next.up && previous.across === next.across ? previous : next));
   }, [open, count]);
   useLayoutEffect(() => {
-    if (stash.current) setEdge(stashEdge(stash.current));
+    if (hovered && stash.current) setEdge(stashEdge(stash.current));
   }, [hovered]);
+  useLayoutEffect(() => {
+    if (stash.current) setEdge(stashEdge(stash.current));
+  }, []);
   // A column left with one book is no column: the next book stashed finds the heap closed.
   useEffect(() => {
     if (count < 2) close();
   }, [count, close]);
 
+  const state: StashState = open ? 'open' : hovered ? 'peeking' : 'closed';
+  const targets = useMemo(() => stashTargets(count, state, room.up, edge, room.across), [count, state, room.up, edge, room.across]);
   const [front] = cards;
   if (!front) return null;
-  const state: StashState = open ? 'open' : hovered ? 'peeking' : 'closed';
   const show = (panel: PanelRecord): void => {
     setOpen(false);
     actions.place(panel.id, 'show');
@@ -186,7 +192,7 @@ export function PanelStash({ cards, depth, actions }: PanelStashProps): React.JS
           <StashCard
             key={panel.id}
             panel={panel}
-            target={cardTarget(index, count, state, room.up, edge, room.across)}
+            target={targets[index]!}
             peeking={state === 'peeking'}
             interactive={open}
             arriving={index === 0 && count > 1 && !reduced}

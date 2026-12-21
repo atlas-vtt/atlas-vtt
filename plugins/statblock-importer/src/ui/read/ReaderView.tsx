@@ -117,6 +117,7 @@ export function ReaderView({ inbox, compact, floating, zen = false, statblocks, 
     if (kept) kept.side = open;
     if (open && compact) setEndOpenState(false);
   }, [compact, kept]);
+  const closeSide = useCallback((): void => setSide(false), [setSide]);
   const setEndOpen = useCallback((open: boolean): void => {
     setEndOpenState(open);
     if (open && compact) setSideOpen(false);
@@ -130,6 +131,8 @@ export function ReaderView({ inbox, compact, floating, zen = false, statblocks, 
   const sideWidth = useSideWidth(root, compact || zen, endPanel && !compact, settings);
   const shown = shownPages(viewer, pageCount);
   const shownKey = shown.join(',');
+  const shownKeyRef = useRef(shownKey);
+  shownKeyRef.current = shownKey;
   const turnClock = useRef<{ key: string; at: number; fast: boolean }>({ key: shownKey, at: Number.NEGATIVE_INFINITY, fast: false });
   if (turnClock.current.key !== shownKey) {
     const now = performance.now();
@@ -139,14 +142,14 @@ export function ReaderView({ inbox, compact, floating, zen = false, statblocks, 
   // The entry of the contents pressed last, kept while the side panel closes and opens, forgotten once its page is left.
   const [pressed, setPressed] = useState<{ readonly key: string; readonly page: number } | null>(null);
   if (pressed && !shown.includes(pressed.page)) setPressed(null);
-  const contents = useMemo((): ContentsPick => ({ pressed: pressed?.key ?? null, press: (key, page) => { if (!inOther.current) setPressed({ key, page }); } }), [pressed]);
+  const press = (key: string, page: number): void => { if (!inOther.current) setPressed({ key, page }); };
+  const pressContents = useCallback(press, []);
+  const contents = useMemo((): ContentsPick => ({ pressed: pressed?.key ?? null, press: pressContents }), [pressed, pressContents]);
   useFocusKept(root);
 
   useEffect(() => keys.use((step) => dispatch({ type: 'step', step, pageCount })), [keys, dispatch, pageCount]);
   useEffect(() => keys.useHistory((direction) => (direction < 0 ? way.back() : way.forward())), [keys, way]);
-  useEffect(() => {
-    if (compact) setSide(false);
-  }, [compact, setSide]);
+  useEffect(() => { if (compact) setSide(false); }, [compact, setSide]);
   // A tool coming or going finds the sheet at the right closed.
   useEffect(() => setEndOpen(false), [endPanel, setEndOpen]);
   // A sheet over the pages, a side panel is what Escape closes first; beside the pages it is no layer, and Escape
@@ -185,10 +188,10 @@ export function ReaderView({ inbox, compact, floating, zen = false, statblocks, 
 
   const go = useCallback((place: PagePlace): void => {
     if (elsewhere(place.page, place.top)) return;
-    if (!place.ifHidden || !shownKey.split(',').includes(String(place.page))) dispatch({ type: 'goto', page: place.page, pageCount });
+    if (!place.ifHidden || !shownKeyRef.current.split(',').includes(String(place.page))) dispatch({ type: 'goto', page: place.page, pageCount });
     if (place.top !== null) setScroll({ page: place.page, top: place.top, ...(place.ifHidden ? { ifHidden: true } : {}) });
     if (place.focus) dispatchFocus(place.focus);
-  }, [dispatch, pageCount, elsewhere, shownKey]);
+  }, [dispatch, pageCount, elsewhere]);
 
   const open = useCallback(async (place: BookPlace): Promise<void> => {
     const page = Math.min(Math.max(0, place.page), pageCount - 1);
@@ -218,10 +221,7 @@ export function ReaderView({ inbox, compact, floating, zen = false, statblocks, 
   // The mouse's back and forward buttons, as a browser's: the book's, not Obsidian's tab history, while over the book.
   const pressInOther = (event: React.MouseEvent): void => {
     if (middleClick.current) return;
-    if ((event.target as Partial<Element>).closest?.('.asi-reader-dice')) {
-      inOther.current = false;
-      return;
-    }
+    if ((event.target as Partial<Element>).closest?.('.asi-reader-dice')) { inOther.current = false; return; }
     inOther.current = Boolean(view?.canOpenView()) && (event.ctrlKey || event.metaKey);
   };
   // The middle button presses no jump by itself: on one, it presses it, in another view.
@@ -246,10 +246,7 @@ export function ReaderView({ inbox, compact, floating, zen = false, statblocks, 
     if (event.type === 'mouseup') void (event.button === 3 ? way.back() : way.forward());
   };
   const mouseDown = (event: React.MouseEvent): void => {
-    if (event.button === 1 && (event.target as Partial<Element>).closest?.(JUMP_TARGET)) {
-      event.preventDefault();
-      return;
-    }
+    if (event.button === 1 && (event.target as Partial<Element>).closest?.(JUMP_TARGET)) { event.preventDefault(); return; }
     mouseWay(event);
   };
   return (
@@ -272,7 +269,7 @@ export function ReaderView({ inbox, compact, floating, zen = false, statblocks, 
                   }}
                 />
                 <div className="asi-reader__main">
-                  {side && <ReaderSide statblocks={statblocks ?? NO_NAMES} queries={queries} onQuery={onQuery} contentsView={contentsView} onContentsView={onContentsView} sideWidth={sideWidth} naming={naming} {...(compact && !zen && { onWent: () => setSide(false) })} />}
+                  {side && <ReaderSide statblocks={statblocks ?? NO_NAMES} queries={queries} onQuery={onQuery} contentsView={contentsView} onContentsView={onContentsView} sideWidth={sideWidth} naming={naming} onGo={go} link={link} {...(compact && !zen && { onWent: closeSide })} />}
                   {tool?.render(end)}
                   <div ref={spreadHost} className="asi-reader__spread">
                     <SpreadView roomKey={view && view.number > 1 ? `${roomKey}~${view.number}` : roomKey} crop={crop} tone={tone} renderPage={(slot) => <ReaderPage {...slot} />} />
