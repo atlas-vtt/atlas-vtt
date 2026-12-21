@@ -10,14 +10,30 @@ import { mountPanel, type MountedPanel } from '../tokens/tokensPanel';
 
 const WEBP = [0x52, 0x49, 0x46, 0x46];
 
+interface RecordedCanvas {
+  width: number;
+  height: number;
+  rotatedRad: number[];
+}
+
+let exportedCanvases: RecordedCanvas[] = [];
+
 beforeEach(() => {
   Notice.shown = [];
+  exportedCanvases = [];
   vi.stubGlobal('OffscreenCanvas', class {
-    constructor(readonly width: number, readonly height: number) {}
+    readonly rotatedRad: number[] = [];
+    constructor(public width: number, public height: number) {}
     getContext(): unknown {
-      return { drawImage: () => undefined, putImageData: () => undefined };
+      return {
+        drawImage: () => undefined,
+        putImageData: () => undefined,
+        translate: () => undefined,
+        rotate: (rad: number) => { this.rotatedRad.push(rad); },
+      };
     }
     convertToBlob(): Promise<Pick<Blob, 'arrayBuffer'>> {
+      exportedCanvases.push({ width: this.width, height: this.height, rotatedRad: [...this.rotatedRad] });
       return Promise.resolve({ arrayBuffer: () => Promise.resolve(new Uint8Array(WEBP).buffer) });
     }
   });
@@ -181,7 +197,13 @@ describe('the create map tool', () => {
     await panel.settle();
 
     expect(nameInput(panel)?.value).toBe(t('reader.map.nameSpread', { book: 'Deep Dwellers', left: 2, right: 3 }));
+    // Preview rendered both spread halves at one consistent preview scale before saving.
+    expect(regionSpy).toHaveBeenCalledTimes(2);
+    expect(regionSpy.mock.calls[0]?.[0]).toBe(1);
+    expect(regionSpy.mock.calls[1]?.[0]).toBe(2);
+    expect(regionSpy.mock.calls[0]?.[2]).toBe(regionSpy.mock.calls[1]?.[2]);
 
+    regionSpy.mockClear();
     panel.click(addBtn(panel));
     await panel.settle();
 
@@ -190,6 +212,52 @@ describe('the create map tool', () => {
     expect(regionSpy.mock.calls[1]?.[0]).toBe(2);
     expect(regionSpy.mock.calls[0]?.[2]).toBe(regionSpy.mock.calls[1]?.[2]);
     expect(api.created).toHaveLength(1);
+  });
+
+  it('shows a live preview with 90-degree rotation controls and rotates the exported map', async () => {
+    const api = mapsApi();
+    const { panel, job } = await opened(api);
+    vi.spyOn(job.document, 'regionImage').mockResolvedValue({
+      width: 300,
+      height: 120,
+      bitmap: null,
+      rgba: new Uint8ClampedArray(300 * 120 * 4),
+    });
+
+    panel.click(mapToolBtn(panel));
+    panel.drag(mapLayer(panel), [170, 20], [280, 300]);
+    await panel.settle();
+
+    const preview = panel.host.querySelector<HTMLElement>('.asi-map-confirm__preview');
+    const angle = panel.host.querySelector<HTMLElement>('.asi-map-confirm__angle');
+    expect(preview?.getAttribute('data-rotation')).toBe('0');
+    expect(preview?.querySelector('canvas')).not.toBeNull();
+    expect(angle?.textContent).toBe('0°');
+
+    // Rotate left 90° -> 270°, then right twice -> 0° -> 90°
+    panel.click(named(panel, t('reader.map.rotateLeft')));
+    expect(preview?.getAttribute('data-rotation')).toBe('270');
+    expect(angle?.textContent).toBe('270°');
+
+    panel.click(named(panel, t('reader.map.rotateRight')));
+    expect(angle?.textContent).toBe('0°');
+    panel.click(named(panel, t('reader.map.rotateRight')));
+    expect(preview?.getAttribute('data-rotation')).toBe('90');
+    expect(angle?.textContent).toBe('90°');
+
+    panel.click(addBtn(panel));
+    await panel.settle();
+
+    // 300×120 source rotated 90° swaps output dimensions to 120×300
+    expect(exportedCanvases).toHaveLength(1);
+    expect(exportedCanvases[0]?.width).toBe(120);
+    expect(exportedCanvases[0]?.height).toBe(300);
+    expect(exportedCanvases[0]?.rotatedRad).toEqual([Math.PI / 2]);
+
+    // Next selection starts fresh at 0°
+    panel.drag(mapLayer(panel), [170, 20], [280, 300]);
+    await panel.settle();
+    expect(panel.host.querySelector('.asi-map-confirm__preview')?.getAttribute('data-rotation')).toBe('0');
   });
 
   it('cancels selection on Escape from input, clears on page turn, and keeps selection on failure', async () => {

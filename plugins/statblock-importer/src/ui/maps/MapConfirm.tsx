@@ -3,6 +3,8 @@ import type { CollectionSummary } from '../../atlas/atlasLibrary';
 import { t } from '../../i18n';
 import { Button, Select } from '../common/primitives';
 import { placeOf, type AnchorPlace } from '../show/AreaLayer';
+import type { QuarterTurns } from '../show/captureImage';
+import { MapPreview } from './MapPreview';
 
 export interface MapConfirmProps {
   readonly name: string;
@@ -10,6 +12,10 @@ export interface MapConfirmProps {
   readonly collections: readonly CollectionSummary[];
   readonly collectionId: string;
   readonly onCollectionChange: (id: string) => void;
+  readonly preview: OffscreenCanvas | null;
+  readonly previewLoading?: boolean;
+  readonly rotation: QuarterTurns;
+  readonly onRotate: (step: 1 | -1) => void;
   readonly busy: 'map' | 'scene' | null;
   readonly canSave?: boolean;
   readonly onSave: (createScene: boolean) => void;
@@ -26,6 +32,10 @@ export function MapConfirm({
   collections,
   collectionId,
   onCollectionChange,
+  preview,
+  previewLoading = false,
+  rotation,
+  onRotate,
   busy,
   canSave = true,
   onSave,
@@ -72,6 +82,7 @@ export function MapConfirm({
         if (!disabled) onSave(false);
       }}
     >
+      <MapPreview source={preview} loading={previewLoading} rotation={rotation} disabled={busy !== null} onRotate={onRotate} />
       <input
         ref={input}
         type="text"
