@@ -22,7 +22,8 @@ import { highlightAt, selectionOf } from './pageText';
 import { useHighlightPointer } from './useHighlightPointer';
 import { LEAF_MS } from './leafTurn';
 import { useReader } from './ReaderContext';
-import { HighlightPopover, SelectionPopover } from './ReaderPopover';
+import { ReaderPopoverLayer } from './ReaderPopover';
+import type { PagePopover } from './popoverMotion';
 import { TextLayer } from './TextLayer';
 import { stoppedTask } from '../../worker/protocol';
 import { usePageHost } from '../tools/toolHosts';
@@ -176,6 +177,11 @@ export function ReaderPage({ page, side, width, height, scale, base, crop = NO_C
   }, [cropped]);
 
   const open = focus.kind === 'highlight' && focus.page === page ? highlights.find((each) => each.id === focus.id) ?? null : null;
+  const popover = useMemo((): PagePopover | null => {
+    if (focus.kind === 'selection' && focus.selection.page === page) return { kind: 'selection', selection: focus.selection };
+    if (open) return { kind: 'highlight', highlight: open };
+    return null;
+  }, [focus, page, open]);
   const showText = data !== null && (needsText || (settled && hovered));
   const content = (
     <>
@@ -245,8 +251,7 @@ export function ReaderPage({ page, side, width, height, scale, base, crop = NO_C
         </div>
       ) : content}
       <BookmarkRibbon page={page} size={visibleSize} side={side} />
-      {data && focus.kind === 'selection' && focus.selection.page === page && <SelectionPopover selection={focus.selection} data={data} page={size} crop={crop} />}
-      {data && open && <HighlightPopover highlight={open} data={data} page={size} crop={crop} />}
+      <ReaderPopoverLayer pageIndex={page} target={popover} data={data} page={size} crop={crop} />
     </div>
   );
 }

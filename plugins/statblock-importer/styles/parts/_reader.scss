@@ -545,19 +545,40 @@ $side-row-gap: $spacing-xs;
     }
 
     // Its colours and actions in a row, a highlight's note under them.
+    // The outer wrapper stays unscaled so `useInsideView` measures exact layout dimensions on frame 0;
+    // the inner surface carries the compositor-only enter/exit motion.
     .asi-reader-popover {
-      @include atlas-elevated-surface;
-      @include atlas-flex-col($spacing-s);
       position: absolute;
       z-index: 2;
       box-sizing: border-box;
       // Moved to stay inside the spread's view (`useInsideView`).
       translate: var(--asi-popover-shift, 0px) var(--asi-popover-lift, 0px);
       margin-block: $spacing-xs;
-      padding: $spacing-s;
       white-space: nowrap;
       user-select: none;
       cursor: default;
+
+      &[data-exiting] {
+        pointer-events: none;
+      }
+
+      &:not(:has(> .asi-reader-popover__surface)) {
+        @include atlas-elevated-surface;
+        @include atlas-flex-col($spacing-s);
+        padding: $spacing-s;
+      }
+    }
+
+    .asi-reader-popover__surface {
+      @include atlas-elevated-surface;
+      @include atlas-flex-col($spacing-s);
+      box-sizing: border-box;
+      padding: $spacing-s;
+      transform-origin: top center;
+    }
+
+    .asi-reader-popover[data-placement='above'] > .asi-reader-popover__surface {
+      transform-origin: bottom center;
     }
 
     .asi-reader-popover__row {

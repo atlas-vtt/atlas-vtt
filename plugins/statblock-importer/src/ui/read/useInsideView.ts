@@ -38,13 +38,15 @@ function placeInside(element: HTMLElement, view: Element): void {
  * note's text drawn after it shows or a panel resized. The page is scaled by the zoom, so the screen shifts are turned
  * back into the page's own pixels; the page itself never moves.
  */
-export function useInsideView(popover: RefObject<HTMLElement | null>): void {
+export function useInsideView(popover: RefObject<HTMLElement | null>, active = true): void {
   useLayoutEffect(() => {
+    if (!active) return;
     const element = popover.current;
     const view = element?.closest('.asi-book-spread');
     if (element && view) placeInside(element, view);
   });
   useLayoutEffect(() => {
+    if (!active) return undefined;
     const element = popover.current;
     const view = element?.closest('.asi-book-spread');
     const Watch = element?.ownerDocument.defaultView?.ResizeObserver;
@@ -53,5 +55,5 @@ export function useInsideView(popover: RefObject<HTMLElement | null>): void {
     watch.observe(element);
     watch.observe(view);
     return () => watch.disconnect();
-  }, [popover]);
+  }, [popover, active]);
 }
