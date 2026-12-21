@@ -5,7 +5,8 @@ import { BACKGROUND_SHARE, JOIN_PT } from './pagePictures';
 /**
  * Non-background illustration detection and dark-mode artwork preservation: opaque framed illustrations keep their
  * original colours (gently dimmed to avoid glare), transparent vignettes strip their bright paper margin via a
- * border-seeded flood-fill matte so no bright rectangular halo appears, and B&W ink drawings invert with the page.
+ * border-seeded flood-fill matte so no bright rectangular halo appears, text printed on that paper inverts with it, and
+ * B&W ink drawings invert with the page.
  */
 
 export interface TonePageSize {
@@ -23,6 +24,13 @@ export interface PaperStats {
 export const ART_DIM = 0.94;
 const ART_MIN_SIDE_PT = 28;
 const ART_MIN_SHARE = 0.004;
+/** The tallest line of letters, in points, that a text panel laid over a painting's box holds. */
+const INK_MAX_PT = 30;
+/** Ink is near grey (mean channel spread below this), and enough of a letter is far from the paper: a thin "O" is
+ * mostly the paper it encloses. */
+const INK_MAX_CHROMA = 32;
+const INK_PAPER_DIST = 70;
+const INK_MIN_SHARE = 0.2;
 
 function meet(a: Rect, b: Rect): boolean {
   const gapX = Math.max(a[0], b[0]) - Math.min(a[2], b[2]);
@@ -65,6 +73,50 @@ export function artRegions(draws: readonly ImageDraw[], size: TonePageSize): Rec
   });
 }
 
+type PaperDist = (r: number, g: number, b: number) => number;
+
+/**
+ * Letters printed on the paper a painting is cut out of (a text panel laid over the painting's box): each shape the
+ * paper encloses that is no taller than a line of text, near grey and in good part far from the paper, the paper a
+ * letter encloses with it. They invert with the page; restored, they stood dark on the inverted panel. Paint is coloured, or joined to the painting, so it stays.
+ */
+function inkOnPaper(src: Uint8ClampedArray, width: number, x0: number, y0: number, bw: number, bh: number, ext: Uint8Array, queue: Int32Array, inkPx: number, paperDist: PaperDist): Uint8Array {
+  const ink = new Uint8Array(bw * bh);
+  const seen = new Uint8Array(bw * bh);
+  for (let start = 0; start < bw * bh; start++) {
+    if (ext[start] || seen[start]) continue;
+    let head = 0;
+    let tail = 0;
+    let top = bh;
+    let bottom = 0;
+    let chroma = 0;
+    let inked = 0;
+    queue[tail++] = start;
+    seen[start] = 1;
+    while (head < tail) {
+      const cur = queue[head++]!;
+      const lx = cur % bw;
+      const ly = (cur - lx) / bw;
+      if (ly < top) top = ly;
+      if (ly > bottom) bottom = ly;
+      const at = ((y0 + ly) * width + (x0 + lx)) * 4;
+      const r = src[at]!;
+      const g = src[at + 1]!;
+      const b = src[at + 2]!;
+      chroma += Math.max(r, g, b) - Math.min(r, g, b);
+      if (paperDist(r, g, b) > INK_PAPER_DIST) inked++;
+      if (lx > 0 && !ext[cur - 1] && !seen[cur - 1]) { seen[cur - 1] = 1; queue[tail++] = cur - 1; }
+      if (lx + 1 < bw && !ext[cur + 1] && !seen[cur + 1]) { seen[cur + 1] = 1; queue[tail++] = cur + 1; }
+      if (ly > 0 && !ext[cur - bw] && !seen[cur - bw]) { seen[cur - bw] = 1; queue[tail++] = cur - bw; }
+      if (ly + 1 < bh && !ext[cur + bw] && !seen[cur + bw]) { seen[cur + bw] = 1; queue[tail++] = cur + bw; }
+    }
+    if (bottom - top + 1 <= inkPx && chroma / tail < INK_MAX_CHROMA && inked / tail >= INK_MIN_SHARE) {
+      for (let i = 0; i < tail; i++) ink[queue[i]!] = 1;
+    }
+  }
+  return ink;
+}
+
 function preserveVignette(
   src: Uint8ClampedArray,
   out: Uint8ClampedArray,
@@ -73,7 +125,8 @@ function preserveVignette(
   y0: number,
   bw: number,
   bh: number,
-  paperDist: (r: number, g: number, b: number) => number,
+  inkPx: number,
+  paperDist: PaperDist,
 ): void {
   const count = bw * bh;
   const ext = new Uint8Array(count);
@@ -106,10 +159,11 @@ function preserveVignette(
     if (ly > 0) seed(lx, ly - 1);
     if (ly + 1 < bh) seed(lx, ly + 1);
   }
+  const ink = inkOnPaper(src, width, x0, y0, bw, bh, ext, queue, inkPx, paperDist);
   for (let ly = 0; ly < bh; ly++) {
     for (let lx = 0; lx < bw; lx++) {
       const idx = ly * bw + lx;
-      if (ext[idx] === 1) continue;
+      if (ext[idx] === 1 || ink[idx] === 1) continue;
       const at = ((y0 + ly) * width + (x0 + lx)) * 4;
       const r = src[at]!;
       const g = src[at + 1]!;
@@ -143,7 +197,7 @@ export function preserveArtRegions(
 ): void {
   const sx = width / Math.max(1, pageSize.width);
   const sy = height / Math.max(1, pageSize.height);
-  const paperDist = (r: number, g: number, b: number): number => Math.max(Math.abs(r - stats.paperR), Math.abs(g - stats.paperG), Math.abs(b - stats.paperB));
+  const paperDist: PaperDist = (r, g, b) => Math.max(Math.abs(r - stats.paperR), Math.abs(g - stats.paperG), Math.abs(b - stats.paperB));
   for (const rect of regions) {
     const x0 = Math.max(0, Math.floor(rect[0] * sx));
     const y0 = Math.max(0, Math.floor(rect[1] * sy));
@@ -195,7 +249,7 @@ export function preserveArtRegions(
         }
       }
     } else {
-      preserveVignette(src, out, width, x0, y0, bw, bh, paperDist);
+      preserveVignette(src, out, width, x0, y0, bw, bh, Math.max(4, INK_MAX_PT * sy), paperDist);
     }
   }
 }

@@ -120,6 +120,34 @@ describe('page tone transforms', () => {
     expect(rgbAt(out, w, 115, 115)[0]).toBeGreaterThan(220);
   });
 
+  it('inverts the text of a panel that lies in a painting\'s box with the page, and keeps the paint, flecks too', () => {
+    const w = 240;
+    const h = 240;
+    const src = makeImage(w, h, [250, 246, 238]);
+    // A painting in the lower right of its box, with a dark silhouette in it and a fleck of paint apart from it.
+    paintRect(src, w, 110, 120, 200, 200, [176, 120, 62]);
+    paintRect(src, w, 140, 150, 156, 200, [52, 38, 30]);
+    paintRect(src, w, 92, 104, 97, 109, [170, 110, 60]);
+    // A text panel on paper over the box's upper left: a line of dark letters, 7 px tall, in words.
+    for (let x = 50; x < 104; x += 6) if (x !== 74) paintRect(src, w, x, 60, x + 4, 67, [38, 36, 34]);
+    // A thin "O", whose hole is paper the letter encloses and more of it than its stroke.
+    paintRect(src, w, 50, 80, 63, 93, [38, 36, 34]);
+    paintRect(src, w, 51, 81, 62, 92, [250, 246, 238]);
+
+    const out = applyPageTone(src, w, h, 'dark', { width: w, height: h }, [[40, 40, 200, 200]]);
+    const letter = rgbAt(out, w, 51, 63);
+    const panel = rgbAt(out, w, 49, 63);
+    expect(letter[0]).toBeGreaterThan(180);
+    expect(contrastRatio(letter, panel)).toBeGreaterThan(7);
+    expect(rgbAt(out, w, 50, 86)[0]).toBeGreaterThan(180);
+    expect(rgbAt(out, w, 56, 86)[0]).toBeLessThan(60);
+    const paint = rgbAt(out, w, 130, 140);
+    expect(paint[0]).toBeGreaterThan(paint[2] + 80);
+    expect(rgbAt(out, w, 148, 170)[0]).toBeLessThan(70);
+    const fleck = rgbAt(out, w, 94, 106);
+    expect(fleck[0]).toBeGreaterThan(fleck[2] + 80);
+  });
+
   it('inverts pure B&W ink drawings cleanly and never inverts already-dark full-bleed cover pages', () => {
     const w = 100;
     const h = 100;
