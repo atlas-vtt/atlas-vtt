@@ -50,7 +50,7 @@ describe('a book\'s panel over the Atlas view', () => {
     expect(host.contains(shown.host())).toBe(true);
     expect(shown.host()?.textContent).toBe('A page');
     expect(host.querySelector('[role="dialog"]')?.getAttribute('aria-label')).toBe('Book');
-    expect(button(host, 'Close').closest('.asi-panel')).not.toBeNull();
+    expect(button(host, 'Close (W)').closest('.asi-panel')).not.toBeNull();
     expect(document.activeElement).toBe(shown.host());
     expect([shown.log, stand.closes.count]).toEqual([['mount'], 1]);
   });
@@ -68,7 +68,7 @@ describe('a book\'s panel over the Atlas view', () => {
       const { stand, host } = await atlasView();
       const shown = page();
       await act(() => layersOver(app, stand).open(shown.panel));
-      if (close === 'button') act(() => button(host, 'Close').click());
+      if (close === 'button') act(() => button(host, 'Close (W)').click());
       else pressEscape(app, shown.host()!.querySelector('.page-content')!);
       expect(shown.log).toEqual(['mount', 'close']);
       await settle();

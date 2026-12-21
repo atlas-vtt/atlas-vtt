@@ -58,7 +58,7 @@ describe('an import under way with the token tool', () => {
     const shown = page();
     await act(() => layersOver(app, stand).open(shown.panel));
     const frame = shown.host()!.closest<HTMLElement>('.asi-panel')!;
-    const pressable = (): string[] => ['Stash (M)', 'Exit full screen', 'Close'].filter((name) => !button(frame, name).disabled);
+    const pressable = (): string[] => ['Stash (M)', 'Exit full screen', 'Close (W)'].filter((name) => !button(frame, name).disabled);
     const books = shelf();
     const book = await books.open('a');
     draw(book.work, 'Token 1');
@@ -71,10 +71,10 @@ describe('an import under way with the token tool', () => {
     saving({ kind: 'saving', done: 3, total: 23 });
     expect(pressable()).toEqual([]);
     saving({ kind: 'failed', message: 'The disk is full.' });
-    expect(pressable()).toEqual(['Stash (M)', 'Exit full screen', 'Close']);
+    expect(pressable()).toEqual(['Stash (M)', 'Exit full screen', 'Close (W)']);
     saving({ kind: 'saving', done: 0, total: 0 });
     panel.unmount();
-    expect(pressable()).toEqual(['Stash (M)', 'Exit full screen', 'Close']);
+    expect(pressable()).toEqual(['Stash (M)', 'Exit full screen', 'Close (W)']);
     await book.sessions.dispose();
   });
 });

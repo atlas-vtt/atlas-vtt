@@ -45,7 +45,7 @@ export function PanelButtons({ mode, disabled, onPlace, onWindow }: PanelButtons
       <PanelButton label={fullLabel} disabled={disabled} onClick={() => onPlace('toggleMode')}>
         {mode === 'full' ? <Minimize2 /> : <Maximize2 />}
       </PanelButton>
-      <CloseButton className="asi-panel__close" disabled={disabled} onClick={() => onPlace('close')} />
+      <CloseButton className="asi-panel__close" aria-label={t('panel.closeKey', { key: keyCapOf('close') })} disabled={disabled} onClick={() => onPlace('close')} />
     </div>
   );
 }

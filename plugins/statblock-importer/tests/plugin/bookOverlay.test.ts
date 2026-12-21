@@ -148,7 +148,7 @@ describe('a book opened over Atlas\'s view', () => {
     const [shown] = panels();
     act(() => button(shown!.frame, 'Stash (M)').click());
     expect(rest).not.toHaveBeenCalled();
-    act(() => button(shown!.frame, 'Close').click());
+    act(() => button(shown!.frame, 'Close (W)').click());
     expect(overlay.booksOpen).toEqual([]);
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     try {
@@ -170,7 +170,7 @@ describe('a book opened over Atlas\'s view', () => {
     const { overlay } = overlayFor([job]);
     await overlay.show(job.sha256);
     await settle();
-    act(() => button(panels()[0]!.frame, 'Close').click());
+    act(() => button(panels()[0]!.frame, 'Close (W)').click());
     await settle();
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     try {
@@ -267,7 +267,7 @@ describe('a book opened over Atlas\'s view', () => {
     await settle();
     expect(panels()[0]?.host.querySelector('.where')?.textContent).toBe('reading page 3');
 
-    act(() => button(panels()[0]!.frame, 'Close').click());
+    act(() => button(panels()[0]!.frame, 'Close (W)').click());
     await settle();
     expect(extraction.store.getState().phase.kind).toBe('reading');
     release();

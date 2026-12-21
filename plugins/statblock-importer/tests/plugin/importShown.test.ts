@@ -33,7 +33,7 @@ async function bookShown() {
     imported: (): void => act(() => store.setState({ step: 'saved', saving: { kind: 'idle' }, lastImport: LAST_IMPORT })),
     lastImport: (): ExtractionState['lastImport'] => store.getState().lastImport,
     step: (): ExtractionState['step'] => store.getState().step,
-    close: async (): Promise<void> => { act(() => button(panels()[0]!.frame, 'Close').click()); await settle(); },
+    close: async (): Promise<void> => { act(() => button(panels()[0]!.frame, 'Close (W)').click()); await settle(); },
   };
 }
 

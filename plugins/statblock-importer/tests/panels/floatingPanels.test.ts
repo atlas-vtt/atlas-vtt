@@ -28,12 +28,12 @@ describe('a floating panel', () => {
     expect(frame().getAttribute('aria-modal')).toBe('false');
     expect(shown.host()!.dataset.atlasPanel).toBe('floating');
     expect(shown.handle()!.place).toBe('floating');
-    for (const name of ['Stash (M)', 'Full screen', 'Close']) expect(button(frame(), name)).toBeTruthy();
+    for (const name of ['Stash (M)', 'Full screen', 'Close (W)']) expect(button(frame(), name)).toBeTruthy();
   });
 
   it('names each of its window buttons by what a press on it does, in the name Obsidian reads too', async () => {
     const { frame } = await floatingPage();
-    expect([...frame().querySelectorAll('.asi-panel__buttons button')].map((each) => each.getAttribute('aria-label'))).toEqual(['Stash (M)', 'Full screen', 'Close']);
+    expect([...frame().querySelectorAll('.asi-panel__buttons button')].map((each) => each.getAttribute('aria-label'))).toEqual(['Stash (M)', 'Full screen', 'Close (W)']);
   });
 
   it('leaves Escape inside it to the page, and closes on it once full', async () => {
@@ -57,7 +57,7 @@ describe('a floating panel', () => {
     expect(places).toEqual(['full', 'floating']);
     act(() => button(frame(), 'Full screen').click());
     expect(readPanelPrefs(app).mode).toBe('full');
-    act(() => button(frame(), 'Close').click());
+    act(() => button(frame(), 'Close (W)').click());
     const next = page({ key: 'book:2' });
     await act(() => layers.open(next.panel));
     expect(next.host()!.dataset.atlasPanel).toBe('full');

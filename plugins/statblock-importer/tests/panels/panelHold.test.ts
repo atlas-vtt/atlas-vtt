@@ -18,7 +18,7 @@ function held(handle: PanelHandle, count: number): (() => void)[] {
   return releases;
 }
 
-const BUTTONS = { floating: ['Stash (M)', 'Full screen', 'Close'], full: ['Stash (M)', 'Exit full screen', 'Close'] } as const;
+const BUTTONS = { floating: ['Stash (M)', 'Full screen', 'Close (W)'], full: ['Stash (M)', 'Exit full screen', 'Close (W)'] } as const;
 
 /** A page left `mode` with a drag handle in it, over a view whose device left its last panel so. */
 async function heldPage(mode: PanelMode) {

@@ -89,7 +89,7 @@ describe('a book in several views', () => {
     overlay.openView(job.sha256, PLACE);
     await settle();
     const [first] = panels();
-    act(() => button(first!.frame, 'Close').click());
+    act(() => button(first!.frame, 'Close (W)').click());
     await settle();
     const left = [names(), keeping()];
     await overlay.show(job.sha256);
