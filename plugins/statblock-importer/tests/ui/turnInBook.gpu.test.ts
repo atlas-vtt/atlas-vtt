@@ -151,3 +151,29 @@ describe('the corners through a turn', () => {
     });
   }
 });
+
+describe('wheel hit-testing while a leaf turns in Zen mode', () => {
+  const cases = [
+    ['two pages forward (left page)', 'spread', 3, 1, 'left'],
+    ['two pages back (right page)', 'spread', 5, -1, 'right'],
+    ['one page back (single page)', 'single', 3, -1, 'single'],
+  ] as const;
+
+  for (const [label, layout, at, step, side] of cases) {
+    it(`keeps the hidden landing page hit-testable so wheel events never fall through to the map, ${label}`, async () => {
+      const book = await openBook('zen, ample room', layout, at);
+      mounted = book.spread;
+      book.spread.dispatch({ type: 'step', step, pageCount: 12 });
+      await holdAt(0.3);
+      const turn = book.area.querySelector<HTMLElement>('.asi-page-turn');
+      const slot = book.area.querySelector<HTMLElement>(`.asi-book-slot[data-side="${side}"]`);
+      const pageEl = slot?.querySelector<HTMLElement>('.asi-book-page') ?? null;
+      if (!turn || !slot || !pageEl) throw new Error('missing turning page slot');
+      expect(turn.dataset.hides).toBe(side);
+      const rect = pageEl.getBoundingClientRect();
+      const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+      expect(hit, 'wheel target mid-turn').toBe(pageEl);
+      expect(book.area.contains(hit)).toBe(true);
+    });
+  }
+});

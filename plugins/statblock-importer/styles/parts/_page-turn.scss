@@ -9,7 +9,9 @@
     .asi-book-spread__layer {
       position: relative;
 
-      // The slot the leaf lands on shows its new page only once the leaf lies there.
+      // The slot the leaf lands on shows its new page only once the leaf lies there. Opacity rather than
+      // `visibility: hidden` keeps `.asi-book-page` hit-testable in Zen mode (`data-shaped`), so a wheel turn during
+      // the leaf's animation flips the book instead of falling through and zooming the map behind it.
       &:has(> .asi-page-turn[data-hides='left']) > .asi-book-slot[data-side='left'],
       &:has(> .asi-page-turn[data-hides='right']) > .asi-book-slot[data-side='right'],
       &:has(> .asi-page-turn[data-hides='single']) > .asi-book-slot[data-side='single'],
@@ -17,7 +19,11 @@
       // it lies on it, never beside it.
       &:has(> .asi-page-turn[data-settling='left']) > .asi-book-slot[data-side='left'],
       &:has(> .asi-page-turn[data-settling='right']) > .asi-book-slot[data-side='right'] {
-        visibility: hidden;
+        opacity: 0;
+
+        .asi-book-page > * {
+          pointer-events: none;
+        }
       }
     }
 
