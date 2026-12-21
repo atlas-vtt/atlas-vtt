@@ -3,32 +3,25 @@ import React, { useCallback, useEffect, useMemo, type RefObject } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { t } from '../../i18n';
 import { indexEntries } from '../../read/outlineIndexes';
+import { foldedOutline, searchedRows, shownFor } from '../../read/outlineFolds';
 import { currentEntry } from '../../read/outlinePlace';
 import { fold, searchOutline, type Searchable } from '../../read/sideSearch';
 import type { OutlineEntry } from '../../source/pdfTypes';
 import { layoutHeight, observeScrollerRect } from '../common/observeScrollerRect';
 import { usePageCount } from '../panel/PanelContext';
-import { MatchedText } from './MatchedText';
+import { ContentsRow, type OutlineItem } from './ContentsRow';
 import { usePages } from './PagesContext';
 import { shownPages } from './pageView';
 import { useReader, type PagePlace } from './ReaderContext';
+import { useContentsFolds } from './useContentsFolds';
 import { useCurrentInView } from './useCurrentInView';
 
 /** Estimated height of one table-of-contents row and fallback viewport size for jsdom tests. */
 const OUTLINE_ROW_HEIGHT = 36;
 /** Between two rows, as between the rows of the other side lists (`$side-row-gap` in `_reader.scss`). */
 const OUTLINE_ROW_GAP = 4;
-const OUTLINE_INDENT_PX = 12;
-/** An entry's indent, taken by its row inside its padding: the row and its highlight span the list at every depth. */
-const INDENT = '--asi-outline-indent';
 const INITIAL_OUTLINE_RECT = { width: 248, height: 600 };
 const observeOutlineScroller = observeScrollerRect(INITIAL_OUTLINE_RECT);
-const NO_WORDS: readonly string[] = [];
-
-interface OutlineItem {
-  readonly entry: OutlineEntry;
-  readonly key: string;
-}
 
 /** The outline in reading order, each entry with its depth and its texts folded for the search, once per outline. */
 export function searchableOutline(entries: readonly OutlineEntry[], depth = 0, prefix = '', out: Searchable<OutlineItem>[] = [], label: (page: number) => string = (page) => String(page + 1)): Searchable<OutlineItem>[] {
@@ -42,50 +35,16 @@ export function searchableOutline(entries: readonly OutlineEntry[], depth = 0, p
   return out;
 }
 
-interface ContentsRowProps {
-  readonly item: OutlineItem;
-  readonly depth: number;
-  /** The entry the reader is at. */
-  readonly current: boolean;
-  /** It matches the search; else it is above a match in the outline, and shown quieter. */
-  readonly match: boolean;
-  readonly words: readonly string[];
-  readonly index: number;
-  readonly top: number;
-  readonly measureRef: (element: HTMLLIElement | null) => void;
-  readonly onPress: (item: OutlineItem) => void;
-}
-
-const ContentsRow = React.memo(function ContentsRow({ item, depth, current, match, words, index, top, measureRef, onPress }: ContentsRowProps): React.JSX.Element {
-  const numbers = usePageNumbers();
-  const { entry } = item;
-  const marked = match ? words : NO_WORDS;
-  return (
-    <li
-      ref={measureRef}
-      data-index={index}
-      className="asi-reader-side__tree-item"
-      data-above={match ? undefined : ''}
-      style={{ transform: `translateY(${top}px)`, ...(depth > 0 ? { [INDENT]: `${depth * OUTLINE_INDENT_PX}px` } : undefined) }}
-    >
-      <button type="button" className="asi-reader-side__row" aria-current={current ? 'true' : undefined} data-match={match && words.length > 0 ? '' : undefined} disabled={entry.page === null} onClick={() => onPress(item)}>
-        <span className="asi-reader-side__text"><MatchedText text={entry.title || t('reader.contents.untitled')} words={marked} /></span>
-        {entry.page !== null && <span className="asi-reader-side__page"><MatchedText text={numbers.label(entry.page)} words={marked} /></span>}
-      </button>
-    </li>
-  );
-});
-
 /**
  * The outline, virtualized so books with thousands of entries mount only the rows in view; an entry turns to its page
- * and height. Searched (`words`), it shows the entries that match, each under the entries above it in the outline.
- * The entry the reader is at (`currentEntry`) is marked, also among what a search shows, and brought into view as
- * the pages turn.
+ * and height. Its entries open and close (`useContentsFolds`); the ones it keeps open by hand are kept under `scope`,
+ * the list it shows. Searched (`words`), it shows the entries that match wherever they stand, each under the entries
+ * above it in the outline. The entry the reader is at (`currentEntry`) is marked, also among what a search shows, and
+ * brought into view as the pages turn; folded away, the entry above it that is shown is marked instead.
  */
-export function SideContents({ entries, words, scroller, go }: { entries: readonly OutlineEntry[]; words: readonly string[]; scroller: RefObject<HTMLDivElement | null>; go: (place: PagePlace) => void }): React.JSX.Element {
+export function SideContents({ entries, words, scroller, go, scope = '' }: { entries: readonly OutlineEntry[]; words: readonly string[]; scroller: RefObject<HTMLDivElement | null>; go: (place: PagePlace) => void; scope?: string }): React.JSX.Element {
   const numbers = usePageNumbers();
   const searchable = useMemo(() => searchableOutline(entries, 0, '', [], numbers.label), [entries, numbers]);
-  const shown = useMemo(() => searchOutline(searchable, words), [searchable, words]);
   const { viewer } = usePages();
   const pageCount = usePageCount();
   const reader = useReader();
@@ -96,7 +55,11 @@ export function SideContents({ entries, words, scroller, go }: { entries: readon
     return searchable.map(({ item }) => ({ key: item.key, page: item.entry.page, aside: asides.has(item.entry) }));
   }, [entries, searchable]);
   const current = useMemo(() => currentEntry(places, pagesKey === '' ? [] : pagesKey.split(',').map(Number), pressed), [places, pagesKey, pressed]);
-  const currentRow = useMemo(() => (current === null ? -1 : shown.findIndex((found) => found.item.key === current)), [shown, current]);
+  const { parents, chain, isOpen, setOpen } = useContentsFolds(searchable, current, scope);
+  const searched = words.length > 0;
+  const shown = useMemo(() => (searched ? searchedRows(searchOutline(searchable, words), parents) : foldedOutline(searchable, parents, isOpen)), [searched, searchable, words, parents, isOpen]);
+  const currentRow = useMemo(() => shownFor(shown, current, searched ? [] : chain), [shown, current, searched, chain]);
+  const currentKey = shown[currentRow]?.item.key ?? null;
   const press = reader.contents?.press;
   const onPress = useCallback(({ key, entry }: OutlineItem): void => {
     if (entry.page === null) return;
@@ -118,10 +81,10 @@ export function SideContents({ entries, words, scroller, go }: { entries: readon
   useEffect(() => {
     if (scroller.current) scroller.current.scrollTop = 0;
   }, [scroller, words]);
-  useCurrentInView(scroller, rows, currentRow, pagesKey, words.length > 0);
+  useCurrentInView(scroller, rows, currentKey, pagesKey, searched);
   if (shown.length === 0) return <p className="asi-book-marks__empty">{t('reader.side.search.none')}</p>;
   return (
-    <ul className="asi-reader-side__tree asi-reader-side__tree--virtual" style={{ height: rows.getTotalSize() }}>
+    <ul className="asi-reader-side__tree asi-reader-side__tree--virtual" data-folds={parents.size > 0 ? '' : undefined} style={{ height: rows.getTotalSize() }}>
       {rows.getVirtualItems().map((row) => {
         const found = shown[row.index];
         if (!found) return null;
@@ -130,13 +93,15 @@ export function SideContents({ entries, words, scroller, go }: { entries: readon
             key={row.key}
             item={found.item}
             depth={found.depth}
-            current={found.item.key === current}
+            current={row.index === currentRow}
             match={found.match}
             words={words}
+            open={found.parent && !searched ? found.open : null}
             index={row.index}
             top={row.start}
             measureRef={rows.measureElement}
             onPress={onPress}
+            onFold={setOpen}
           />
         );
       })}

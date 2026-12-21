@@ -171,6 +171,9 @@ describe('what the contents list shows', () => {
 
   it('is the book\'s own entries, without a list that names its pages again; the list is one of the choices at the search\'s end, by its own name', () => {
     const { host } = mounted(false, WITH_LIST);
+    // Before the first chapter every chapter stands closed.
+    expect(rows(host)).toEqual(['The Wilds', 'The Caves']);
+    for (const title of ['The Caves', 'The Wilds']) act(() => host.querySelector<HTMLElement>(`[aria-label="${t('reader.contents.open', { title })}"]`)?.click());
     expect(rows(host)).toEqual(['The Wilds', 'Fen', 'The Caves', 'Deeps']);
     const shown = menu(host);
     expect(shown.items).toEqual([[t('reader.contents.all'), true], [t('reader.contents.chapters'), false], ['Lairs by danger', false]]);

@@ -84,7 +84,7 @@ export function ReaderSide({ statblocks, queries, onQuery, onWent, naming = null
           field.current?.focus();
         }}
       >
-        {list === 'contents' && <SideContents key={view.kind === 'index' ? `index-${view.at}` : view.kind} entries={contents} words={words} scroller={scroller} go={go} />}
+        {list === 'contents' && <SideContents key={view.kind === 'index' ? `index-${view.at}` : view.kind} scope={view.kind === 'index' ? `index-${view.at}/` : ''} entries={contents} words={words} scroller={scroller} go={go} />}
         {list === 'bookmarks' && <BookmarkList statblocks={statblocks} className="asi-reader-side__marks" naming={naming} words={words} {...(onWent && { onGo: onWent })} />}
         {list === 'highlights' && <SideHighlights words={words} go={go} />}
       </div>

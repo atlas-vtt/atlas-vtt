@@ -43,6 +43,8 @@ export const reader = {
   'reader.contents.filter': 'Show in contents',
   'reader.contents.all': 'All entries',
   'reader.contents.chapters': 'Chapters only',
+  'reader.contents.open': 'Expand {title}',
+  'reader.contents.close': 'Collapse {title}',
   'reader.side.search': 'Search…',
   'reader.side.search.contents': 'Search the contents',
   'reader.side.search.bookmarks': 'Search the bookmarks',
