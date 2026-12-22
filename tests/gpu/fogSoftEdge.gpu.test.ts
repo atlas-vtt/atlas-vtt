@@ -185,6 +185,30 @@ describe('a soft fog edge where the canvas has no filter', () => {
   });
 });
 
+describe('a soft fog edge where the browser gives no other canvas', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    forgetBlurWay();
+    for (const c of owned.splice(0)) c.destroy();
+  });
+
+  it('draws the fog whole with a hard edge, and soft again once it gives one', () => {
+    const ops = { paint: rect('paint', 1, 0, 0, SIDE / 2, SIDE) };
+    const [starved, later] = [compositor(12), compositor(12)];
+    const real = HTMLCanvasElement.prototype.getContext;
+    const none = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (this: HTMLCanvasElement, ...asked: unknown[]) {
+      return this.width === 32 && this.height === 32 ? null : Reflect.apply(real, this, asked) as null;
+    } as typeof real);
+    forgetBlurWay();
+    starved.composite(ops);
+    const fog = alphas(starved);
+    expect(fog.reduce((sum, alpha) => sum + alpha, 0)).toBe((255 * SIDE * SIDE) / 2);
+    none.mockRestore();
+    later.composite(ops);
+    expect(alphas(later).some((alpha) => alpha > 20 && alpha < 235)).toBe(true);
+  });
+});
+
 describe('the fog tool with a soft edge', () => {
   const { scene } = fogScenes();
 

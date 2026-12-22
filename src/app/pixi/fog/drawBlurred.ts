@@ -12,11 +12,8 @@ const MAX_SHADOW = 4;
 /** How far a blur reaches, in deviations; past it nothing of it is left. */
 const REACH = 3.5;
 
-function canvasContext(width: number, height: number): CanvasRenderingContext2D {
-  const context = getDomHost().createCanvas(undefined, { width, height }).getContext('2d');
-  if (!context) throw new Error('Failed to get 2D context for a blur');
-  return context;
-}
+/** A canvas to draw on aside; null where the browser gives none now, as a phone does that has too many. */
+const canvasContext = (width: number, height: number): CanvasRenderingContext2D | null => getDomHost().createCanvas(undefined, { width, height }).getContext('2d');
 
 const drawFiltered: Draw = (ctx, source, x, y, blur) => {
   ctx.filter = `blur(${blur}px)`;
@@ -37,32 +34,34 @@ const drawShadow: Draw = (ctx, source, x, y, blur) => {
 };
 
 /** `source` at half its size, each pixel the mean of the four it stands for. */
-function halved(source: HTMLCanvasElement): HTMLCanvasElement {
+function halved(source: HTMLCanvasElement): HTMLCanvasElement | null {
   const half = canvasContext(Math.ceil(source.width / 2), Math.ceil(source.height / 2));
-  half.drawImage(source, 0, 0, source.width / 2, source.height / 2);
-  return half.canvas;
+  half?.drawImage(source, 0, 0, source.width / 2, source.height / 2);
+  return half?.canvas ?? null;
 }
 
-/** `drawShadow` for any deviation: a wide one is drawn small, where it is a narrow one, and enlarged. */
+/** `drawShadow` for any deviation: a wide one is drawn small, where it is a narrow one, and enlarged; with a hard edge where that cannot be. */
 const drawShadowed: Draw = (ctx, source, x, y, blur) => {
-  let picture = source;
+  let picture: HTMLCanvasElement | null = source;
   let scale = 1;
-  for (; blur / scale > MAX_SHADOW; scale *= 2) picture = halved(picture);
+  for (; picture !== null && blur / scale > MAX_SHADOW; scale *= 2) picture = halved(picture);
   if (scale === 1) return drawShadow(ctx, source, x, y, blur);
   const room = Math.ceil(REACH * MAX_SHADOW);
-  const fade = canvasContext(picture.width + 2 * room, picture.height + 2 * room);
+  const fade = picture && canvasContext(picture.width + 2 * room, picture.height + 2 * room);
+  if (picture === null || fade === null) return void ctx.drawImage(source, x, y);
   drawShadow(fade, picture, room, room, blur / scale);
   ctx.drawImage(fade.canvas, x - room * scale, y - room * scale, fade.canvas.width * scale, fade.canvas.height * scale);
 };
 
 /**
  * Whether `draw` really blurs: solid inside, half through at the edge and fading around it, nothing beyond. A
- * browser that drew it otherwise would leave the fog open, or its edge hard without a word.
+ * browser that drew it otherwise would leave the fog open, or its edge hard without a word. Null where it cannot be tried now.
  */
-function blurs(draw: Draw): boolean {
+function blurs(draw: Draw): boolean | null {
   const [side, blur] = [32, 2];
   const source = canvasContext(side, side);
   const target = canvasContext(side, side);
+  if (source === null || target === null) return null;
   source.fillStyle = 'rgba(0, 0, 0, 1)';
   source.fillRect(0, 0, side / 2, side);
   draw(target, source.canvas, 0, 0, blur);
@@ -74,7 +73,12 @@ function blurs(draw: Draw): boolean {
 
 /** Safari's canvas has no filter: the property is asked for on a context nothing was set on yet, since setting it there only makes one. */
 function blurWay(ctx: CanvasRenderingContext2D): BlurWay {
-  if (way === null) way = 'filter' in ctx && blurs(drawFiltered) ? 'filter' : blurs(drawShadow) ? 'shadow' : 'none';
+  if (way !== null) return way;
+  const filters = 'filter' in ctx && blurs(drawFiltered);
+  const shadows = filters === false && blurs(drawShadow);
+  // Nothing to try it on now: it is asked again with the next fog.
+  if (filters === null || shadows === null) return 'none';
+  way = filters ? 'filter' : shadows ? 'shadow' : 'none';
   return way;
 }
 
