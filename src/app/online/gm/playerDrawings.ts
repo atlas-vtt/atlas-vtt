@@ -124,8 +124,9 @@ export class PlayerDrawings {
     }
     // A request dealt with before, sent again: it was answered then.
     if (message.n <= (this.seen.get(from) ?? 0)) return;
-    const verdict = this.deal(from, message);
+    // Before the write: the store's own listeners tell players of it at once, and a page told the drawing without its answer cannot tell that it is the one it asked for.
     this.seen.set(from, message.n);
+    const verdict = this.deal(from, message);
     this.ahead.done(from, message.n);
     if (message.t === 'draw-add') this.ports.strokeEnded?.(from, message.n, verdict === null);
     if (verdict !== null && this.refusalRate.take(from, this.ports.now())) this.ports.send({ t: 'draw-refused', scene: message.scene, n: message.n, reason: verdict }, from);

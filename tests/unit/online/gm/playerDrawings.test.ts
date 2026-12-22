@@ -27,6 +27,19 @@ describe('a drawing a player makes', () => {
     expect(drawn().filter((drawing) => drawing.by === ANA)).toHaveLength(1);
   });
 
+  it('is told as the answer to its request the moment it is written: whoever listens to the store asks then what is the player\'s', () => {
+    const { store, send, drawings, drawn } = table();
+    const told: (readonly [number, number])[] = [];
+    store.subscribe(() => {
+      const mine = drawings.mine(ANA, { drawings: drawn().map(({ id }) => id), texts: [] });
+      told.push([mine.drawings.length, mine.seen]);
+    });
+    const request = pen([[100, 100], [140, 120]]);
+    send(ANA, request);
+    expect(told.length).toBeGreaterThan(0);
+    for (const word of told) expect(word).toEqual([1, request.n]);
+  });
+
   it('is a line with its corners, arrowheads and dashes, a curve through its points, a closed shape with its fill, a rectangle and an ellipse', () => {
     const { send, store } = table();
     send(ANA, { t: 'draw-add', scene: SCENE, n: next(), mode: 'line', pts: [0, 0, 70, 0, 70, 70], look: { ...LOOK, ends: 'both', dash: 'dashed' } });
