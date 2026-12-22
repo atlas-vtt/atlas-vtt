@@ -1,5 +1,5 @@
 import {
-  type DrawMine, type DrawOwn, type DrawRefusal, type GmMessage, type PlayerDrawAdd, type PlayerDrawChange, type PlayerDrawErase, type PlayerDrawMessage,
+  type DrawMine, type DrawOwn, type DrawRefusal, type PlayerDrawAdd, type PlayerDrawChange, type PlayerDrawErase, type PlayerDrawMessage,
   type PlayerDrawPoints, type PlayerDrawRemove, type PlayerDrawText, type PlayerStroke,
 } from '../protocol/index.ts';
 import { annotationList, annotationRoom, readDrawing } from '../../annotations/annotationList';
