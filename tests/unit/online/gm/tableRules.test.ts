@@ -6,6 +6,9 @@ import { appCampaignChoices } from '../../../../src/app/online/gm/campaignChoice
 import { appTableRules } from '../../../../src/app/online/gm/tableRules.ts';
 import { mapConditions } from '../../../../src/app/gameSystems/mapRules';
 import { rulesLookup } from '../../../../src/app/services/mapRules';
+import { COLLECTION_SETTINGS_CHANGED } from '../../../../src/app/services/assetEvents';
+import { SystemPresetFiles } from '../../../../src/app/services/systemPresets/SystemPresetFiles';
+import { memoryPresets } from '../../../mocks/memoryPresets';
 import { DND5E, DUNGEON_MAP, dnd5eSystem, playedCampaignWorld, releasePlayedCampaignWorlds } from '../../../mocks/playedCampaignWorld';
 
 const CAIRN = BUILT_IN_SYSTEM_PRESETS.find((preset) => preset.id === 'builtin:cairn')!;
@@ -47,6 +50,23 @@ describe('whose rules a campaign\'s table plays by', () => {
     choices.useRules('saga', 'campaign');
     expect(shown()).toEqual(DND5E.rules.conditions.map((condition) => condition.id));
     expect(world.campaigns.current()[0]).not.toHaveProperty('useCollectionRules');
+  });
+
+  it('is told to whoever shows it when the collection\'s system or a preset is edited meanwhile', () => {
+    const world = playedCampaignWorld(cairn);
+    const presets = memoryPresets();
+    vi.spyOn(SystemPresetFiles, 'forApp').mockReturnValue(presets as unknown as SystemPresetFiles);
+    const on = vi.spyOn(world.app.workspace, 'on');
+    const told = vi.fn();
+    const stop = appCampaignChoices(world.app).onChange(told);
+    const settingsSaved = on.mock.calls.find(([name]) => (name as string) === COLLECTION_SETTINGS_CHANGED)?.[1] as ((id: string) => void) | undefined;
+    settingsSaved?.('dungeon');
+    expect(told).toHaveBeenCalledTimes(1);
+    presets.create({ id: 'mine', name: 'Mine' });
+    expect(told).toHaveBeenCalledTimes(2);
+    stop();
+    presets.remove('mine');
+    expect(told).toHaveBeenCalledTimes(2);
   });
 
   it('starts from the system the GM picks next, not from the resting one', () => {

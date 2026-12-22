@@ -8,7 +8,8 @@ import { campaignActivity } from '../../react/components/dashboard/relativeTime'
 import { AssetService } from '../../services/AssetService';
 import { fnv1a32 } from '../../utils/hashing';
 import { appTableRules, type RulesOwner, type TableRules } from './tableRules.ts';
-import { REFRESH_ASSETS, SCENE_THUMBNAIL_UPDATED } from '../../services/assetEvents';
+import { SystemPresetFiles } from '../../services/systemPresets/SystemPresetFiles';
+import { COLLECTION_SETTINGS_CHANGED, REFRESH_ASSETS, SCENE_THUMBNAIL_UPDATED } from '../../services/assetEvents';
 
 /** A campaign a table can be started on, as the start menu shows it. */
 export interface CampaignChoice {
@@ -106,10 +107,11 @@ export function appCampaignChoices(app: App): CampaignChoices {
         art.clear();
         listener();
       };
-      const refs = [app.workspace.on(REFRESH_ASSETS, forgetArt), app.workspace.on(SCENE_THUMBNAIL_UPDATED, forgetArt)];
+      const refs = [app.workspace.on(REFRESH_ASSETS, forgetArt), app.workspace.on(SCENE_THUMBNAIL_UPDATED, forgetArt), app.workspace.on(COLLECTION_SETTINGS_CHANGED, listener)];
       const stops = [
         CampaignFiles.forApp(app)?.onChange(listener),
         CampaignPlayers.forApp(app)?.onChange(listener),
+        SystemPresetFiles.forApp(app)?.onChange(listener),
       ];
       return () => {
         listeners.delete(listener);
