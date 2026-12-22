@@ -151,6 +151,8 @@ export interface SeenTurn {
   round: number;
   /** Who held it, an entry's id or by sides a side's; null where players saw nobody hold it. */
   holder: string | null;
+  /** The hidden turn it is shown in place of (`turnKey`): a file whose turn is another was played on by an older Atlas, which left this behind. */
+  during: string;
   /** Where a fight by cards has not begun for them: the entries' ids as they stood before its cards sorted them. */
   order?: string[];
 }

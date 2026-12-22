@@ -2,6 +2,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { turnBannerOf } from '../../../src/app/initiative/banner/turnBanner';
 import { fightForPlayers } from '../../../src/app/initiative/playersFight';
+import { movesOutOfTurn } from '../../../src/app/online/gm/turnShare';
+import { sceneToFile } from '../../../src/app/resources/resourceFileFormat';
 import { playerInitiativeList } from '../../../src/app/services/playerInitiativeList';
 import { createViewAtlasStore, type ViewAtlasStore } from '../../../src/app/storeFactory';
 import type { TokenEntity } from '../../../src/app/types';
@@ -38,7 +40,7 @@ const id = (store: ViewAtlasStore, name: string): string => store.getState().ini
 /** What players are shown: the round, who holds the turn, and the order. */
 function shown(store: ViewAtlasStore): string {
   const list = playerInitiativeList(store.getState(), NO_RULES);
-  const holder = list.bySides ? list.sides.filter((side) => side.active).map((side) => side.id).join('+') : list.combatants.find(({ entry }) => entry.isActive)?.entry.name;
+  const holder = list.bySides ? list.sides.filter((side) => side.active).map((side) => side.id).join('+') || undefined : list.combatants.find(({ entry }) => entry.isActive)?.entry.name;
   return `${list.round} ${holder ?? '-'} [${list.combatants.map(({ entry }) => `${entry.name}${entry.card ?? ''}${entry.sitsOut ? '*' : ''}`).join(' ')}]`;
 }
 const next = (store: ViewAtlasStore): string => { store.getState().nextTurn(); return shown(store); };
@@ -58,7 +60,7 @@ describe('the fight as players are shown it while somebody hidden acts', () => {
     const store = fight(['a', 'ghost?', 'b']);
     expect(store.getState().initiative).not.toHaveProperty('seenTurn');
     store.getState().nextTurn();
-    expect(store.getState().initiative.seenTurn).toEqual({ round: 1, holder: id(store, 'a') });
+    expect(store.getState().initiative.seenTurn).toMatchObject({ round: 1, holder: id(store, 'a') });
     store.getState().nextTurn();
     expect(store.getState().initiative).not.toHaveProperty('seenTurn');
   });
@@ -166,5 +168,100 @@ describe('the fight as players are shown it while somebody hidden acts', () => {
     // Opponents nobody is seen of still have their side's turn: the GM may track only the players
     const alone = fight(['hero', 'spy?'], { mode: 'sides', roll: '1d20', firstSide: 'players' }, { hero: 'players' });
     expect(next(alone)).toBe('1 opponents [hero]');
+  });
+
+  it('never gives a turn back to one who was hidden from them in the meantime, whoever brings them back', () => {
+    const acting = fight(['a', 'b', 'ghost?', 'c']);
+    next(acting);
+    acting.getState().updateToken('b', { isHidden: true });
+    next(acting);
+    expect(shown(acting)).toBe('1 - [a c]');
+    acting.temporal.getState().undo();
+    expect(acting.getState().objects.tokens.b?.isHidden).not.toBe(true);
+    expect(shown(acting)).toBe('1 - [a b c]');
+    expect(movesOutOfTurn(acting.getState(), { movesOnTurn: true }, 'b')).toBe(true);
+
+    // Two hidden ones act over the start of a round: a turn of the round before is over all the more
+    const later = fight(['a', 'ghost?', 'wisp?']);
+    next(later);
+    later.getState().updateToken('a', { isHidden: true });
+    next(later);
+    later.getState().updateToken('a', { isHidden: false });
+    expect(shown(later)).toBe('1 - [a]');
+
+    const rules: InitiativeRules = { mode: 'sides', roll: '1d20', firstSide: 'players', sides: [{ id: 'side-ally', name: 'Allies' }, { id: 'side-foe', name: 'Foes' }, { id: 'players' }, { id: 'opponents' }] };
+    const sides = fight(['ally', 'spy?', 'hero'], rules, { ally: 'side-ally', spy: 'side-foe', hero: 'players' });
+    expect([shown(sides), next(sides)]).toEqual(['1 side-ally [ally hero]', '1 side-ally [ally hero]']);
+    sides.getState().updateToken('ally', { isHidden: true });
+    sides.getState().updateToken('ally', { isHidden: false });
+    expect(shown(sides)).toBe('1 - [ally hero]');
+  });
+
+  it('is one and the same for everybody who reads it until a token shows players otherwise', () => {
+    const store = fight(['a', 'ghost?', 'b']);
+    next(store);
+    const before = fightForPlayers(store.getState());
+    store.getState().updateToken('a', { x: 40 });
+    store.getState().updateToken('ghost', { x: 90 });
+    expect(fightForPlayers(store.getState())).toBe(before);
+    store.getState().updateToken('b', { isHidden: true });
+    expect(fightForPlayers(store.getState())).not.toBe(before);
+  });
+});
+
+describe('a scene opened again while somebody hidden acts', () => {
+  const SCENE = 'atlas-vtt/collections/default/Cave.atlasmap';
+
+  /** The scene of `store` saved to its file, with its fight `changed` as another hand may have left it, and opened in a new view. */
+  async function reopened(store: ViewAtlasStore, changed: (initiative: Record<string, unknown>) => void = () => undefined): Promise<ViewAtlasStore> {
+    const vault = createInMemoryApp();
+    store.setState({ persistenceEnabled: true });
+    const state = JSON.parse(JSON.stringify(sceneToFile(store.persist.getOptions().partialize!(store.getState()) as object))) as { initiative: Record<string, unknown> };
+    changed(state.initiative);
+    vault.files.set(SCENE, JSON.stringify({ version: 4, state: { ...state, schema: 'atlas-vtt', version: 4, mapPath: SCENE } }));
+    const opened = createViewAtlasStore(vault.app, `reopened-${Math.random()}`);
+    opened.getState().setPersistenceEnabled(false);
+    opened.setState({ isMapLoading: true });
+    opened.getState().setMapPath(SCENE);
+    await opened.rehydrateFromFile();
+    opened.setState({ isMapLoading: false });
+    return opened;
+  }
+
+  it('goes on with the turn players saw, or with the fight not begun for them', async () => {
+    const store = fight(['a', 'ghost?', 'b']);
+    next(store);
+    const opened = await reopened(store);
+    expect([shown(opened), next(opened)]).toEqual(['1 a [a b]', '1 b [a b]']);
+    expect(shown(await reopened(fight(['ghost?', 'a'])))).toBe('0 - [a]');
+  });
+
+  it('believes nothing an older Atlas left behind: at another turn nobody is shown to act, in the round it is', async () => {
+    const begun = fight(['ghost?', 'a', 'wisp?']);
+    const played = await reopened(begun, (initiative) => {
+      const entries = initiative.entries as { name: string; isActive: boolean }[];
+      Object.assign(initiative, { round: 4, currentIndex: 2 });
+      for (const entry of entries) entry.isActive = entry.name === 'wisp';
+    });
+    expect(shown(played)).toBe('4 - [a]');
+    const ahead = fight(['a', 'ghost?']);
+    next(ahead);
+    expect(shown(await reopened(ahead, (initiative) => { Object.assign(initiative.seenTurn as object, { round: 5, during: '5|e:gone' }); }))).toBe('1 - [a]');
+  });
+
+  it('believes nothing damaged', async () => {
+    const store = fight(['ghost?', 'a']);
+    for (const damage of [{ order: 42 }, { order: [1] }, { round: -1 }, { round: 'one' }, { holder: 7 }]) {
+      expect(shown(await reopened(store, (initiative) => { Object.assign(initiative.seenTurn as object, damage); })), JSON.stringify(damage)).toBe('1 - [a]');
+    }
+    expect(shown(await reopened(store, (initiative) => { initiative.seenTurn = 'soon'; }))).toBe('1 - [a]');
+  });
+
+  it('is one and the same while a token moves there too', async () => {
+    const store = fight(['a', 'b']);
+    const opened = await reopened(store);
+    const before = fightForPlayers(opened.getState());
+    opened.getState().updateToken('a', { x: 40 });
+    expect(fightForPlayers(opened.getState())).toBe(before);
   });
 });
