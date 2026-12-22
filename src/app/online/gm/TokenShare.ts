@@ -95,8 +95,8 @@ export class TokenShare {
    * a drop of a token the list kept where it was listed (the lane ends that drag now), and a list of other tokens.
    */
   update(): void {
-    if (this.places.dropped(() => this.store.getState().heldTokens)) this.feed.updateNow();
-    else if (this.othersSeen()) this.updateAtOnce();
+    if (this.othersSeen()) this.updateAtOnce();
+    else if (this.places.dropped(() => this.store.getState().heldTokens)) this.feed.updateNow();
     else this.feed.update();
   }
 

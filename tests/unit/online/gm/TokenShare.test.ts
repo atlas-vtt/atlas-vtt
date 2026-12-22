@@ -96,6 +96,21 @@ describe('the tokens players see', () => {
     expect(table.hurries).toBeGreaterThanOrEqual(3);
   });
 
+  it('hurry as well where the drop that lands a token is what shows another', async () => {
+    const table = await started();
+    table.perception = (id) => (id === 'a' ? 'seen' : 'unseen');
+    const at = (x: number): ReturnType<typeof sceneState> => withTokens(token('a', { x }), token('b'));
+    await table.set({ ...at(101), heldTokens: { a: { x: 100, y: 100 } } });
+    await table.advance(TOKEN_INTERVAL_MS);
+    await table.set({ ...at(140), heldTokens: { a: { x: 100, y: 100 } } });
+    await table.advance(5);
+    const before = table.hurries;
+    table.perception = () => 'seen';
+    await table.set(at(140));
+    expect(lastList(table)?.tokens.map(({ x }) => x)).toEqual([140, 100]);
+    expect(table.hurries).toBe(before + 1);
+  });
+
   it('send nothing while the scene loads or the tab has no renderer, and catch up after', async () => {
     const table = shareHarness(withTokens(token('a')), ART);
     table.rendered = false;
