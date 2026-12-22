@@ -23,7 +23,7 @@ function hideBlocks(text: string, { all, torn }: Fences, findings: Findings): vo
 
 const FOOTNOTE = /\[\^([^\]\s]+)\](:?)/g;
 
-/** Hides the footnotes no word players read refers to, which reading view leaves out, each with what is indented under it. */
+/** Hides the footnotes no word players read refers to, and of two by one name the first, which reading view leaves out, each with what is indented under it. */
 function hideUnusedFootnotes(text: string, lines: readonly NoteLine[], findings: Findings): void {
   const found = [...text.matchAll(FOOTNOTE)];
   if (found.length === 0) return;
@@ -31,10 +31,10 @@ function hideUnusedFootnotes(text: string, lines: readonly NoteLine[], findings:
   const starts = new Set(lines.map(({ at }) => at));
   const begins = ({ index, 2: colon }: RegExpExecArray): boolean => colon === ':' && starts.has(index);
   const used = new Set(found.filter((each) => !begins(each) && findings.hidden[each.index] === 0 && code[each.index] === 0).map(([, name = '']) => name.toLowerCase()));
-  const unused = new Set(found.filter((each) => begins(each) && !used.has((each[1] ?? '').toLowerCase())).map(({ index }) => index));
-  const definitions = new Set(found.filter(begins).map(({ index }) => index));
+  const definitions = new Map(found.filter(begins).map(({ 1: name = '', index }) => [index, name.toLowerCase()]));
+  const shown = new Set([...new Map([...definitions].map(([index, name]) => [name, index]))].flatMap(([name, index]) => (used.has(name) ? [index] : [])));
   for (const [index, line] of lines.entries()) {
-    if (!unused.has(line.at)) continue;
+    if (!definitions.has(line.at) || shown.has(line.at)) continue;
     let [last, blank] = [index, false];
     for (let next = index + 1; next < lines.length; next += 1) {
       const own = lines[next];

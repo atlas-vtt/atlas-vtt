@@ -77,6 +77,7 @@ export const SECRET_NOTES: readonly SecretNote[] = [
   note('a comment that a browser ends at once', ['Fair <!--> SECRET --> words'], 'Fair'),
   note('a comment of HTML around another', ['Fair <!-- a <!-- b --> SECRET --> words'], 'Fair'),
   note('comments as GMs write them', ['It is **old**, see [[Inn]] and `2d6`. %%SECRET [[SECRET]] `SECRET`%% So <!-- SECRET --> it stands.', '%% SECRET', 'SECRET %% More.', '', '%% SECRET', '', '- SECRET', '', '```statblock', 'SECRET', '```', 'SECRET %%', '', '> A quote', '> %%', '> SECRET', '>', '> SECRET', '> %%', '> goes on.', '', '- one %%SECRET%%', '  - two %%SECRET%% and %%SECRET%% three', '', '  %%', '  SECRET', '  %%', '', '| a | b |', '| - | - |', '| x %%SECRET%% | y |', '', 'End.'], '**old**', 'Inn', '`2d6`.', 'So', 'it stands.', 'More.', 'A quote', 'goes on.', 'one', 'two', 'and', 'three', '| x', '| y |', 'End.'),
+  note('footnotes that nothing but code refers to, one in a quote, one behind a tab and one named twice', ['Fair `[^gm]`[^a] words.', '', '[^gm]: SECRET', '', '\tSECRET', '', '> [^two]: SECRET', '>', '>     SECRET', '', '[^a]: SECRET', '', '[^a]: By the sea.'], 'Fair', 'words.', 'By the sea.'),
   // Blocks plugins read
   note('a statblock on the line of a comment\'s end mark', ['%%', 'a', '%% ```statblock', 'hp: SECRET', '```', 'words.']),
   note('a statblock on the line of a browser comment\'s end mark', ['<!--', 'a', '--> ```statblock', 'hp: SECRET', '```', 'words.']),
