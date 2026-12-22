@@ -1,6 +1,6 @@
 import { vi, describe, expect, it } from 'vitest';
 import type { TFile } from 'obsidian';
-import { parseGmMessage, type GmMessage, type SharedPin } from '../../../../src/app/online/protocol/index.ts';
+import { LOG_REACTIONS, MAX_LOG_ENTRIES, parseGmMessage, type GmMessage, type SharedPin } from '../../../../src/app/online/protocol/index.ts';
 import { MAP_LAYER_INTERVAL_MS } from '../../../../src/app/online/gm/MapLayerShare.ts';
 import { TableLog } from '../../../../src/app/online/gm/log/TableLog.ts';
 import { FoundShare } from '../../../../src/app/online/gm/pins/FoundShare.ts';
@@ -34,6 +34,11 @@ const KEEP = [
 
 const pin = (id: string, x: number, changes: Partial<NotePin> = {}): NotePin => ({ id, kind: 'pin', x, y: 400, notePath: NOTE, readable: true, ...changes });
 const ofKind = <T extends GmMessage['t']>(sent: readonly Sent[], t: T): Extract<GmMessage, { t: T }>[] => sent.flatMap(({ body }) => (body.t === t ? [body as Extract<GmMessage, { t: T }>] : []));
+
+/** The lines of found notes the log shows. */
+const foundIn = (log: TableLog): ReturnType<TableLog['entries']> => log.entries().filter((entry) => entry.kind === 'found');
+/** The log a table comes back to from what was kept of it. */
+const reloaded = (saved: unknown): TableLog => new TableLog({ send: () => undefined, clock: () => 1, now: () => 0, randomId: () => '0'.repeat(24), nameOf: () => null, setTimer: () => 0, clearTimer: () => undefined, changed: () => undefined }, saved);
 
 /** Headings with their offsets, as Obsidian's metadata cache lists them. */
 function headingsOf(content: string): { heading: string; level: number; position: { start: { line: number; offset: number }; end: { line: number; offset: number } } }[] {
@@ -195,34 +200,78 @@ describe('finding a readable pin', () => {
     expect(log.entries().some((entry) => entry.kind === 'found')).toBe(false);
   });
 
-  it('follows the note as the GM edits it, and keeps its line out of the log for good once the GM deletes it', async () => {
-    const { log, shown, open, vault, harness } = await table({ keep: pin('keep', 300) });
+  it('follows the note as the GM edits it, and keeps its line out of everyone\'s log for good once the GM deletes it', async () => {
+    const { log, shown, open, vault, harness, pages } = await table({ keep: pin('keep', 300) });
     const alias = shown()[0]?.id ?? '';
     await open(ANA, alias);
     vault.write(NOTE, KEEP.replace('on a hill', 'on a cliff'));
     await settled();
     const entry = log.entries().find((logged) => logged.kind === 'found');
     expect(entry?.kind === 'found' && entry.body).toContain('on a cliff');
-    log.remove(entry?.id ?? '');
+    const id = entry?.id ?? '';
+    const deleted = pages.mark();
+    log.remove(id);
     await harness.advance(1000);
+    expect(pages.since(deleted, 'log-remove')).toEqual({ [ANA]: [{ t: 'log-remove', id }], [BEN]: [{ t: 'log-remove', id }] });
     // The pin stays found, and opening it again brings no line back.
     expect(shown()[0]?.found).toBe(entry?.id);
+    const reopened = pages.mark();
     await open(BEN, alias);
-    expect(log.entries().filter((logged) => logged.kind === 'found')).toMatchObject([{ id: entry?.id, who: ANA, quiet: true }]);
+    expect(foundIn(log)).toEqual([]);
+    // Who opens it reads the note, and so its later changes; nobody else is told a thing.
+    vault.write(NOTE, KEEP.replace('on a hill', 'by the sea'));
+    await settled();
+    const told = pages.since(reopened, 'log-entry');
+    expect(Object.keys(told)).toEqual([BEN]);
+    expect(told[BEN]).toMatchObject([{ entry: { id, who: ANA, quiet: true, body: expect.stringContaining('on a cliff') } }, { entry: { id, quiet: true, body: expect.stringContaining('by the sea') } }]);
+    // What the log shows no line of takes no reaction either.
+    log.receive(BEN, { t: 'react', id, emoji: LOG_REACTIONS[0], on: true });
+    expect(foundIn(log)).toEqual([]);
+  });
+
+  it('stays found when the GM empties the log, and once later lines push its own out', async () => {
+    const { log, shown, open, pages } = await table({ keep: pin('keep', 300), cellar: pin('cellar', 500, { notePath: `${NOTE}#Cellar` }) });
+    const [keep, cellar] = shown();
+    await open(ANA, keep!.id);
+    const cleared = pages.mark();
     log.clear();
-    expect(log.entries()).toMatchObject([{ id: entry?.id, quiet: true }]);
+    expect(pages.since(cleared, 'log')).toEqual({ [ANA]: [{ t: 'log', entries: [] }], [BEN]: [{ t: 'log', entries: [] }] });
+    await open(ANA, cellar!.id);
+    for (let said = 0; said < MAX_LOG_ENTRIES; said++) await log.say({ text: `Line ${said}` });
+    expect(foundIn(log)).toEqual([]);
+    const later = pages.mark();
+    await open(BEN, keep!.id);
+    await open(BEN, cellar!.id);
+    expect(foundIn(log)).toEqual([]);
+    expect(pages.since(later, 'log-entry')).toMatchObject({ [BEN]: [{ entry: { who: ANA, title: 'Keep', quiet: true } }, { entry: { who: ANA, title: 'Cellar', quiet: true } }] });
+  });
+
+  it('stays found when the table comes back after a reload, from what an older Atlas kept too', async () => {
+    const { log, shown, open } = await table({ keep: pin('keep', 300) });
+    await open(ANA, shown()[0]?.id ?? '');
+    const id = foundIn(log)[0]?.id;
+    const older = JSON.parse(JSON.stringify({ ...log.saved(), found: undefined })) as unknown;
+    expect(reloaded(older).found.saved()).toMatchObject([{ id }]);
+    log.clear();
+    expect(reloaded(JSON.parse(JSON.stringify(log.saved()))).found.saved()).toMatchObject([{ id, who: ANA, name: 'Ana', pin: 'keep' }]);
+    expect(reloaded({ entries: [], found: [{ id }, null, 7] }).found.saved()).toEqual([]);
   });
 });
 
 describe('the GM\'s settings for opened pins', () => {
-  it('take the tick from the pin, and the line of a pin opened from then on from the log, whose note is still read', async () => {
-    const { log, shown, open, harness } = await table({ keep: pin('keep', 300) });
+  it('take the tick from the pin, and the line of a pin opened from then on from every log, whose note only its openers read', async () => {
+    const { log, shown, open, harness, pages } = await table({ keep: pin('keep', 300) });
     harness.settings = { ...harness.settings, tickFoundPins: false };
     vi.spyOn(SettingsService, 'forApp').mockReturnValue({ get: () => ({ logFoundPins: false }) } as unknown as SettingsService);
-    await open(ANA, shown()[0]?.id ?? '');
-    const [entry] = log.entries().filter((logged) => logged.kind === 'found');
-    expect(entry).toMatchObject({ who: ANA, quiet: true });
-    expect(shown()[0]).toMatchObject({ found: entry?.id, unmarked: true });
+    const before = pages.mark();
+    const alias = shown()[0]?.id ?? '';
+    await Promise.all([open(ANA, alias), open(BEN, alias)]);
+    expect(foundIn(log)).toEqual([]);
+    const { found } = shown()[0]!;
+    expect(shown()[0]).toMatchObject({ found: expect.any(String), unmarked: true });
+    const told = pages.since(before, 'log-entry');
+    // Both opened it before its note was read: each reads it, as one find.
+    expect(told).toMatchObject({ [ANA]: [{ entry: { id: found, who: ANA, quiet: true } }], [BEN]: [{ entry: { id: found, who: ANA, quiet: true } }] });
     vi.mocked(SettingsService.forApp).mockRestore();
   });
 });

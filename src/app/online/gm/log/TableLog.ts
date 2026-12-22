@@ -2,9 +2,10 @@ import { GM_AUTHOR, isLogReaction, isPlayerLogType, isRecord, MAX_LOG_ENTRIES, p
 import { MoveRate } from '../moveCheck.ts';
 import { chatFields, keepsRolls, rollButton } from './logChat.ts';
 import { CHAT_BURST, CHATS_PER_SECOND, GM_NAME, LOG_SNAPSHOT_BYTES, REACT_BURST, REACTS_PER_SECOND, REFUSAL_BURST, REFUSALS_PER_SECOND, rollEntry, type ChatDraft, type LoggedRoll, type RollRequest, type SpokenAs, type TableLogPorts } from './logTypes.ts';
-import { entriesWithin, imageFileIn, isQuiet, isRemovable, quieted, readSavedLog, requoted, seesWhole, sharedEntry, speakerArtIn, takesReactions, viewOf, type FoundPin, type GmLogEntry, type SavedLog } from './logEntries.ts';
+import { entriesWithin, imageFileIn, isRemovable, readSavedLog, requoted, seesWhole, sharedEntry, speakerArtIn, takesReactions, viewOf, type FoundLogEntry, type FoundPin, type GmLogEntry, type SavedLog } from './logEntries.ts';
 import { publishEntry, retractEntry, sendLog } from './logFanout.ts';
 import { LEAVE_GRACE_MS, LogPresence } from './LogPresence.ts';
+import { FoundPins, findOf } from '../pins/FoundPins.ts';
 import { reacted } from './logReactions.ts';
 import type { RestRecord } from './restEntry.ts';
 
@@ -21,6 +22,8 @@ export type { ChatDraft, LoggedRoll, RollRequest, SpokenAs, TableLogPorts };
  */
 export class TableLog {
   private readonly ports: TableLogPorts;
+  /** The readable pins players found, whatever the log shows of them. */
+  readonly found: FoundPins;
   private list: GmLogEntry[];
   private readonly chatRate = new MoveRate(CHAT_BURST, CHATS_PER_SECOND);
   private readonly reactRate = new MoveRate(REACT_BURST, REACTS_PER_SECOND);
@@ -36,6 +39,7 @@ export class TableLog {
     this.ports = ports;
     const kept = readSavedLog(saved);
     this.list = kept.entries;
+    this.found = new FoundPins(isRecord(saved) ? saved.found : undefined, kept.entries);
     // Who was there is kept beside the entries: their lines may have left the log, or the GM cleared it.
     this.presence = new LogPresence({
       nameOf: (player) => ports.nameOf(player),
@@ -51,9 +55,9 @@ export class TableLog {
     return this.list;
   }
 
-  /** The log as kept with the table: the newest entries that fit `LOG_SNAPSHOT_BYTES`, and who is counted as there. */
+  /** The log as kept with the table: the newest entries that fit `LOG_SNAPSHOT_BYTES`, who is counted as there, and the pins found. */
   saved(): SavedLog {
-    return { entries: entriesWithin(this.list, LOG_SNAPSHOT_BYTES), present: [...this.presence.players] };
+    return { entries: entriesWithin(this.list, LOG_SNAPSHOT_BYTES), present: [...this.presence.players], found: this.found.saved() };
   }
 
   /** The players at the table, as players are told for whispers. */
@@ -98,13 +102,19 @@ export class TableLog {
   }
 
   /**
-   * A player at the table found a readable pin: everyone reads its note, and the log shows a line of it
-   * unless `quiet`. Its entry's id, or null where it could not be logged.
+   * A player at the table found a readable pin: its find is remembered (`found`), and everyone reads its
+   * note in the log's line of it, unless the GM wants no lines (`logged`). Its entry, or null where a
+   * client would not read it.
    */
-  pinFound(who: string, note: FoundNote, pin: FoundPin, quiet = false): string | null {
+  pinFound(who: string, note: FoundNote, pin: FoundPin, logged = true): FoundLogEntry | null {
     const name = this.presence.nameOf(who);
-    const entry: GmLogEntry | null = name === null ? null : { ...this.stamp(who, name), kind: 'found', ...note, ...(quiet && { quiet: true as const }), pin };
-    return entry !== null && this.add(entry) ? entry.id : null;
+    const entry: FoundLogEntry | null = name === null ? null : { ...this.stamp(who, name), kind: 'found', ...note, pin };
+    const find = entry === null || parseLogEntry(sharedEntry(entry)) === null ? null : findOf(entry);
+    if (entry === null || find === null) return null;
+    this.found.add(find);
+    if (logged) this.add(entry);
+    else this.ports.changed();
+    return entry;
   }
 
   /** An entry the table changed (a found note's new text), to everyone who holds it; nothing where a client would not read it. */
@@ -150,17 +160,10 @@ export class TableLog {
     return this.changeText(GM_AUTHOR, id, text);
   }
 
-  /**
-   * The GM deletes a chat message, their own or a player's, an image, an item, a rest or a found note, of
-   * those the GM sees. Of a found note only the log's line goes, for good: its pin stays found, and
-   * whoever opens it still reads it.
-   */
+  /** The GM deletes a chat message, their own or a player's, an image, an item, a rest or a found note, of those the GM sees. A deleted note's pin stays found. */
   remove(id: string): void {
     const entry = this.visible(id, GM_AUTHOR);
-    if (entry === undefined || !isRemovable(entry)) return;
-    if (entry.kind !== 'found') return this.drop(entry);
-    this.replace(quieted(entry));
-    this.ports.changed();
+    if (entry !== undefined && isRemovable(entry)) this.drop(entry);
   }
 
   /** The GM gives or takes back a reaction. */
@@ -168,12 +171,11 @@ export class TableLog {
     this.setReaction(GM_AUTHOR, id, emoji, on);
   }
 
-  /** Empties the log, for everyone: nothing shows in it, and the notes found stay with their pins. */
+  /** Empties the log, for everyone. */
   clear(): void {
-    if (this.list.every(isQuiet)) return;
-    this.list = this.list.filter((entry) => entry.kind === 'found').map((entry) => (entry.kind === 'found' ? quieted(entry) : entry));
-    if (this.list.length === 0) this.ports.send({ t: 'log', entries: [] });
-    else sendLog((body, player) => this.ports.send(body, player), this.presence.players, this.list, LOG_SNAPSHOT_BYTES);
+    if (this.list.length === 0) return;
+    this.list = [];
+    this.ports.send({ t: 'log', entries: [] });
     this.ports.changed();
   }
 
@@ -300,7 +302,7 @@ export class TableLog {
     this.list = [...this.list.filter((other) => other !== oldest), entry];
     publishEntry((body, to) => this.ports.send(body, to), this.presence.players, entry);
     const shown = viewOf(entry, GM_AUTHOR);
-    if (shown !== null && !isQuiet(entry)) for (const listener of [...this.listeners]) listener(shown);
+    if (shown !== null) for (const listener of [...this.listeners]) listener(shown);
     this.ports.changed();
     return true;
   }
