@@ -6,12 +6,12 @@ import { MoveRate } from '../moveCheck.ts';
 import { AskedAnswer } from './askedAnswer.ts';
 import { BookPasses, type PassScope } from './bookPasses.ts';
 import { BookRests } from './bookRests.ts';
+import { bookRestsHost } from './bookRestsHost.ts';
 import type { BookShelf } from './BookShelf.ts';
 import { sheetOf } from './bookSheet.ts';
 import { placedSheetValues } from './placedResources.ts';
 import { trackedSheetValues } from './trackedSheet.ts';
 import { applyBookMessage, EMPTY_BOOK } from './bookStore.ts';
-import { t } from '../../../i18n';
 import { Characters, type CharacterInputs, type PlayedCharacter } from './characters.ts';
 import type { DrawnStatblock } from './statblockSheet.ts';
 import { SettledPanelWidth } from './settledPanelWidth.ts';
@@ -122,16 +122,11 @@ export class BookShare {
       owe: (player) => this.whileRunning(() => this.owed.owe(player)),
       readOnly: (path) => this.whileRunning(() => ports.notice(readOnlySheetText(path))),
     });
-    this.rests = new BookRests({
-      rests: ports.rests, cards: ports.cards, randomId: () => ports.randomId(),
-      answer: (player, request, outcome) => ports.send({ t: 'book-rest-answer', request, outcome }, player),
-      character: (player) => this.characters.of(player), played: () => this.characters.all(), playedBy: () => this.characters.playedBy(),
-      isOnline: (player) => this.isOnline(player), call: (player, call) => ports.send(call, player),
-      untaken: (names, rest) => ports.notice(t('online.rest.untaken', { names: names.join(', '), rest })),
+    this.rests = new BookRests(bookRestsHost(ports, {
+      characters: () => this.characters, isOnline: (player) => this.isOnline(player),
       mayWrite: (player) => this.isOnline(player) && this.rate.take(player, ports.now()),
       resend: (player) => this.whileRunning(() => this.resendStatblock(player)),
-      changed: () => ports.cardsChanged(),
-    });
+    }));
   }
 
   start(): void {
