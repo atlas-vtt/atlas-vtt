@@ -78,6 +78,11 @@ export class WorldMapForms {
     return this.handed.get(player);
   }
 
+  /** The maps `player` is handed besides the world map itself, by the ids their book names them by. */
+  idsOf(player: string): ReadonlySet<string> {
+    return new Set(this.handed.get(player)?.map.maps?.map(({ id }) => id));
+  }
+
   /** The quests as `player` is sent them: each placed where a pin of the maps they are handed places it, else nowhere. */
   questsOf(player: string, quests: readonly BookQuest[]): readonly BookQuest[] {
     let places = this.quests.get(player);

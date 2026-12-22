@@ -25,6 +25,7 @@
  * 20: what players asked for after the beta (2026-12-22):
  *     - the party has an inventory of its own (`PARTY_GM_LEVEL`): the page is sent it (`book-party`) and its character's bag alone (`book-bag`), and moves items and coins between the two (`book-party-give`, `book-party-take`, `book-party-coins`), told why where it was not made (`book-party-refused`).
  *     - links of the GM's texts open notes (`book-links`, `note-ask`, `linked-note`), an ability or item is posted to the log (`log-post`, the `post` entry), and a section of the sheet says it stands with the abilities (`SheetFrame.place`).
+ *     - notes lie in folders and in the player's order and notes and pins may be shared (`NOTES_GM_LEVEL`: `book-note-file`, `book-note-order`, `book-share`, `book-shared`), a numbered write is answered (`book-taken`), a character says which it is (`BookCharacter.who`), and a quest names the one it is part of (`BookQuest.parent`).
  */
 export const GM_LEVEL = 20;
 

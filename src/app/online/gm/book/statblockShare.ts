@@ -142,15 +142,18 @@ export class StatblockShare {
     this.ports.readOnly?.(path);
   }
 
-  /** A player's edit of their own character's statblock: false when it is refused at once. */
-  write(from: string, character: PlayedCharacter, message: StatblockEditMessage): boolean {
+  /** A player's edit of their own character's statblock: false when it is refused at once, else `done` hears whether it was written. */
+  write(from: string, character: PlayedCharacter, message: StatblockEditMessage, done: (taken: boolean) => void = () => undefined): boolean {
     const inputs = this.inputsFor(from, character);
     const edit = inputs === null ? null : checkedEdit(inputs, message);
     const drawn = this.sentTo.get(from)?.drawn;
     if (inputs === null || edit === null || drawn === undefined || character.statblockPath === null) return false;
     const checked = withPlayerLinks(edit, inputs, drawn);
     const asSent = inputs.sent !== null && inputs.sent !== undefined && showsAsSent(inputs.sent, message);
-    this.commit(from, character.statblockPath, checked, () => this.ports.answered(from, asSent));
+    this.commit(from, character.statblockPath, checked, () => {
+      this.ports.answered(from, asSent);
+      done(true);
+    }, () => done(false));
     return true;
   }
 
@@ -159,11 +162,11 @@ export class StatblockShare {
    * (`checkMaxFieldEdit`): false when it is refused at once. `taken` follows once it is written (or
    * at once where the note holds that number already); a write refused later owes the player their book.
    */
-  writeMax(from: string, character: PlayedCharacter, key: string, max: number, taken: () => void): boolean {
+  writeMax(from: string, character: PlayedCharacter, key: string, max: number, taken: () => void, refused?: () => void): boolean {
     const inputs = this.inputsFor(from, character);
     const checked = inputs === null ? null : checkMaxFieldEdit(inputs, key, max);
     if (checked === null || character.statblockPath === null) return false;
-    this.commit(from, character.statblockPath, checked, taken);
+    this.commit(from, character.statblockPath, checked, taken, refused);
     return true;
   }
 
@@ -177,12 +180,13 @@ export class StatblockShare {
   }
 
   /** Writes a checked edit into the note, held as written until it is read back; `taken` once it is in, the player owed their book where it is refused. */
-  private commit(from: string, path: string, checked: CheckedEdit, taken: () => void): void {
+  private commit(from: string, path: string, checked: CheckedEdit, taken: () => void, notTaken: () => void = () => undefined): void {
     if (checked.patches.length === 0) return taken();
     this.sheets.hold(path, checked.written);
     const refused = (): void => {
       this.sheets.drop(path);
       this.ports.owe(from);
+      notTaken();
     };
     void this.ports.write(path, checked.patches).then((outcome) => {
       if (outcome.conflicts.length > 0 || outcome.problem !== null) return refused();

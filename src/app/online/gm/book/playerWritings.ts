@@ -1,4 +1,4 @@
-import { MAX_BOOK_NOTES, MAX_BOOK_PINS, type PlayerBookMessage } from '../../protocol/index.ts';
+import { isFilingType, MAX_BOOK_NOTES, MAX_BOOK_PINS, type FilingMessage, type PlayerBookMessage } from '../../protocol/index.ts';
 import type { BookShelf } from './BookShelf.ts';
 import { applyBookMessage, type ShelfMessage, type StoredBook } from './bookStore.ts';
 
@@ -8,11 +8,14 @@ export const ownBookOf = (player: string): string => `player:${player}`;
 /** What a player wrote themselves, which is theirs to read whichever character they play now. */
 export type Writings = Pick<StoredBook, 'notes' | 'pins'>;
 
-/** A note or pin written or taken away: all a player may write without a character. */
-export type WritingMessage = Extract<ShelfMessage, { readonly t: 'book-note' | 'book-note-delete' | 'book-pin' | 'book-pin-delete' }>;
+/** A note or pin written or taken away. */
+type TextMessage = Extract<ShelfMessage, { readonly t: 'book-note' | 'book-note-delete' | 'book-pin' | 'book-pin-delete' }>;
+/** All a player may write without a character: a note or pin, and how they are filed, ordered and shared. */
+export type WritingMessage = TextMessage | FilingMessage;
 
-export const isWriting = (message: PlayerBookMessage): message is WritingMessage =>
-  message.t === 'book-note' || message.t === 'book-note-delete' || message.t === 'book-pin' || message.t === 'book-pin-delete';
+const TEXTS: readonly string[] = ['book-note', 'book-note-delete', 'book-pin', 'book-pin-delete'];
+export const isWriting = (message: PlayerBookMessage): message is WritingMessage => TEXTS.includes(message.t) || isFilingType(message.t);
+const isFiling = (message: WritingMessage): message is FilingMessage => isFilingType(message.t);
 
 /** What became of a writing: taken, or taken and the page now holds all it takes though the own book has room, so it needs its book again. */
 export type WritingOutcome = 'refused' | 'taken' | 'page-full';
@@ -37,7 +40,7 @@ export function writingsIn(books: readonly StoredBook[]): Writings {
 }
 
 /** Which entry a message is about, and whether it puts one there rather than takes one away. */
-function aboutOf(message: WritingMessage): { readonly id: string; readonly list: keyof Writings; readonly puts: boolean } {
+function aboutOf(message: TextMessage): { readonly id: string; readonly list: keyof Writings; readonly puts: boolean } {
   switch (message.t) {
     case 'book-note':
       return { id: message.note.id, list: 'notes', puts: true };
@@ -53,9 +56,17 @@ function aboutOf(message: WritingMessage): { readonly id: string; readonly list:
 /**
  * Writes into a player's books (`keys`, their own first): into every one that holds the entry, since
  * a copy left behind would come back when the books are read in another order, else into the own
- * book. Nothing is written where one of them refuses.
+ * book. Nothing is written where one of them refuses. How they are filed, ordered and shared is
+ * written into every book: each passes over what it does not hold.
  */
 export function writeWriting(shelf: BookShelf, keys: readonly string[], message: WritingMessage, now: number, quests: ReadonlySet<string>): WritingOutcome {
+  if (isFiling(message)) {
+    for (const key of keys) {
+      const book = applyBookMessage(shelf.of(key), message, now, quests);
+      if (book !== null) shelf.keep(key, book);
+    }
+    return 'taken';
+  }
   const { id, list, puts } = aboutOf(message);
   const holding = keys.filter((key) => shelf.of(key)[list].some((entry) => entry.id === id));
   const written: [string, StoredBook][] = [];
