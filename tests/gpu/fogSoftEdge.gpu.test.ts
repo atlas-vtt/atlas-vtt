@@ -1,5 +1,6 @@
 import '../setup/obsidianDom';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { forgetBlurWay } from '../../src/app/pixi/fog/drawBlurred';
 import { FogCanvasCompositor } from '../../src/app/pixi/fog/FogCanvasCompositor';
 import type { FogRectangleFill } from '../../src/app/types/fogTypes';
 import { fogScenes } from '../helpers/fogCoverageScene';
@@ -106,6 +107,46 @@ describe('a soft fog edge', () => {
     c.composite({ paint: rect('paint', 1, 0, 0, SIDE, SIDE / 2) });
     const image = c.getCanvas().getContext('2d')!.getImageData(0, 0, SIDE, SIDE / 2).data;
     expect(image.filter((_, i) => i % 4 === 3).every((alpha) => alpha === 255)).toBe(true);
+  });
+});
+
+// Safari's canvas has no filter; its fog must fade as every other browser's
+describe('a soft fog edge where the canvas has no filter', () => {
+  const filter = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'filter')!;
+  const without = (): void => {
+    delete (CanvasRenderingContext2D.prototype as { filter?: string }).filter;
+    forgetBlurWay();
+  };
+  afterEach(() => {
+    vi.restoreAllMocks();
+    Object.defineProperty(CanvasRenderingContext2D.prototype, 'filter', filter);
+    forgetBlurWay();
+    for (const c of owned.splice(0)) c.destroy();
+  });
+  const ops = { paint: rect('paint', 1, 0, 0, SIDE, SIDE), hole: rect('hole', 2, 60, 80, 90, 70, true) };
+  const drawn = (edge: number): Uint8ClampedArray => {
+    const c = compositor(edge);
+    c.composite(ops);
+    return alphas(c);
+  };
+
+  it.each([1.5, 5, 12, 40])('fades as with the filter (blur %s)', (edge) => {
+    const filtered = drawn(edge);
+    without();
+    const shadowed = drawn(edge);
+    let apart = 0;
+    for (let i = 0; i < filtered.length; i++) apart = Math.max(apart, Math.abs(filtered[i]! - shadowed[i]!));
+    expect(apart).toBeLessThanOrEqual(3);
+    expect(shadowed.some((alpha) => alpha > 20 && alpha < 235)).toBe(true);
+  });
+
+  it('keeps the fog whole with a hard edge where the shadow does not blur either', () => {
+    const hard = drawn(0);
+    without();
+    vi.spyOn(CanvasRenderingContext2D.prototype, 'shadowBlur', 'set').mockImplementation(() => undefined);
+    const fog = drawn(12);
+    expect(fog.reduce((sum, alpha) => sum + alpha, 0)).toBeGreaterThanOrEqual(hard.reduce((sum, alpha) => sum + alpha, 0) * 0.99);
+    expect(fog.filter((alpha) => alpha > 20 && alpha < 235).length).toBe(0);
   });
 });
 
