@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readPlayers, withPlayer, withPlayerFields, type StoredPlayers } from '../../../src/app/campaigns/players/playersFile';
+import { readPlayers, withoutPlayer, withPlayer, withPlayerFields, type StoredPlayers } from '../../../src/app/campaigns/players/playersFile';
 import { seesWith, withSeenTogether } from '../../../src/app/campaigns/players/sightGroups';
 
 const [ANA, BEN, CARA, DAN] = ['a', 'b', 'c', 'd'].map((letter) => letter.repeat(20)) as [string, string, string, string];
@@ -26,6 +26,18 @@ describe('players who see together', () => {
     expect(together(stored)).toEqual({ Ana: 'Ben', Ben: 'Ana', Cara: 'Dan', Dan: 'Cara' });
     stored = withSeenTogether(stored, ANA, CARA, true);
     expect(together(stored)).toEqual({ Ana: 'Ben Cara', Ben: 'Ana Cara', Cara: 'Ana Ben', Dan: '' });
+  });
+
+  it('take in one who saw alone, whoever\'s menu the GM pairs them from', () => {
+    const pair = withSeenTogether(file(), ANA, BEN, true);
+    const all = { Ana: 'Ben Cara', Ben: 'Ana Cara', Cara: 'Ana Ben', Dan: '' };
+    expect(together(withSeenTogether(pair, CARA, ANA, true))).toEqual(all);
+    expect(together(withSeenTogether(pair, ANA, CARA, true))).toEqual(all);
+  });
+
+  it('leave nobody in a group of one once the other player is gone', () => {
+    const stored = withoutPlayer(withSeenTogether(file(), ANA, BEN, true), ANA);
+    expect(readPlayers(stored).map(({ name, sightGroup }) => [name, sightGroup])).toEqual([['Ben', undefined], ['Cara', undefined], ['Dan', undefined]]);
   });
 
   it('leave nobody in a group of one, whose number is free again', () => {

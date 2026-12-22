@@ -42,7 +42,7 @@ function freeGroup(groups: ReadonlyMap<string, number>): number {
 
 /**
  * The players file with `otherId` seeing together with `playerId` (and everyone in that player's group), taken
- * out of any group they were in before; or, `together` false, with `otherId` seeing alone. A player left alone in
+ * out of any group they were in before, while a `playerId` who saw alone joins the group `otherId` is in; or, `together` false, with `otherId` seeing alone. A player left alone in
  * a group leaves it too. Players the file does not have change nothing.
  */
 export function withSeenTogether<Stored extends StoredRecord>(stored: Stored, playerId: string, otherId: string, together: boolean): Stored {
@@ -50,9 +50,14 @@ export function withSeenTogether<Stored extends StoredRecord>(stored: Stored, pl
   if (!isRecord(players) || !isRecord(players[playerId]) || !isRecord(players[otherId]) || playerId === otherId) return stored;
   const groups = groupsOf(players);
   if (together) {
-    const group = groups.get(playerId) ?? freeGroup(groups);
+    const group = groups.get(playerId) ?? groups.get(otherId) ?? freeGroup(groups);
     groups.set(playerId, group).set(otherId, group);
   } else groups.delete(otherId);
+  return { ...stored, players: grouped(players, groups) };
+}
+
+/** `players` each in their group of `groups`, and those alone in one in none. */
+function grouped(players: Readonly<Record<string, unknown>>, groups: ReadonlyMap<string, number>): Record<string, unknown> {
   const sizes = new Map<number, number>();
   for (const group of groups.values()) sizes.set(group, (sizes.get(group) ?? 0) + 1);
   const next = Object.entries(players).map(([id, entry]): [string, unknown] => {
@@ -61,5 +66,8 @@ export function withSeenTogether<Stored extends StoredRecord>(stored: Stored, pl
     const group = groups.get(id);
     return [id, group !== undefined && sizes.get(group)! > 1 ? { ...rest, sightGroup: group } : rest];
   });
-  return { ...stored, players: Object.fromEntries(next) };
+  return Object.fromEntries(next);
 }
+
+/** `players` without a player alone in a group, as removing one from the campaign may leave another. */
+export const withoutLoneGroups = (players: Readonly<Record<string, unknown>>): Record<string, unknown> => grouped(players, groupsOf(players));

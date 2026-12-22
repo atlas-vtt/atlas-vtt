@@ -12,7 +12,7 @@ import { JOIN_CODE_PATTERN, MAX_CAMPAIGN_PLAYERS, PLAYER_ID_PATTERN, playerName,
 import { newJoinCode } from '../../utils/joinCode';
 import { campaignFileLayout } from '../campaignFileLayout';
 import { isRecord } from '../../utils/guards';
-import { readSightGroup } from './sightGroups';
+import { readSightGroup, withoutLoneGroups } from './sightGroups';
 
 export const PLAYERS_FILE = 'players.json';
 /** The format this Atlas writes; a file of a later one is read and never written. */
@@ -106,7 +106,7 @@ export function withPlayerFields(stored: StoredPlayers, id: string, fields: Part
 export function withoutPlayer(stored: StoredPlayers, id: string): StoredPlayers {
   if (!isWritable(stored) || !isRecord(stored.players) || !(id in stored.players)) return stored;
   const { [id]: _removed, ...players } = stored.players;
-  return { ...stored, players };
+  return { ...stored, players: withoutLoneGroups(players) };
 }
 
 /**
