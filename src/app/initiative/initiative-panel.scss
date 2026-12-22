@@ -76,11 +76,20 @@ $list-shade: scaled(44px);
   pointer-events: none;
 }
 
+// A players' list with numbers: a card's number passes right beside the round's ("Round 2" read as "Round 25"), so the
+// shade covers it from where the round's name begins
+@mixin round-over-numbers($towards) {
+  .atlas-player-initiative:has(.atlas-initiative-card__number) & {
+    background: linear-gradient(to $towards, transparent, rgb(0 0 0 / 0.21) 14%, rgb(0 0 0 / 0.66) 32%, rgb(0 0 0 / 0.96) 50%);
+  }
+}
+
 // The round at the list's foot. It takes no room: the list runs to the panel's border beneath it, and the round lies
 // over the cards that pass, on a shade rising from the bottom edge that reads it.
 .atlas-initiative-panel__round {
   @include initiative-round-name(scaled($font-ui-small));
   @include list-shade(bottom);
+  @include round-over-numbers(bottom);
   bottom: 0;
   display: flex;
   align-items: flex-end;
@@ -630,6 +639,7 @@ $tile-corner-radius: initiative-corner-radius($tile-border);
   // it, the shade and the corners are set for the side they end up on
   .atlas-initiative-panel__round {
     @include list-shade(left);
+    @include round-over-numbers(left);
     right: 0;
     left: auto;
     height: auto;
