@@ -1,5 +1,4 @@
 import type { GmMessage } from '../protocol/index.ts';
-import type { TokenSeen } from '../../vision/measureOrigin';
 import { ownPolicy, PLAYER_SIGHT_POLICY, type SightPolicy } from '../../vision/tokenSightPolicy';
 import { playable, type SceneState, type SceneStore } from './atlasView.ts';
 import type { SavedMemory } from './ExploredShare.ts';
@@ -21,6 +20,12 @@ interface OwnLook {
   readonly tokens: string;
   readonly policy: SightPolicy;
   readonly sources: PictureSources;
+}
+
+/** What the pictures read of their floor, and whom they tell. */
+export interface PicturesFloor extends PictureFloor {
+  /** What a picture shows, or whose eyes a player sees through, may be another: called once every picture is up to date. */
+  changed(): void;
 }
 
 type OwnEyes = Extract<Eyes, { kind: 'player' }>;
@@ -65,7 +70,7 @@ export class FloorPictures {
   /** The party's eyes, which a player shown the party's picture remembers by. */
   private partySources: PictureSources | null = null;
 
-  constructor(private readonly store: SceneStore, private readonly ports: FloorSharePorts, private readonly floor: PictureFloor) {
+  constructor(private readonly store: SceneStore, private readonly ports: FloorSharePorts, private readonly floor: PicturesFloor) {
     this.removals = new ExploredRemovals(() => store.shown?.() ?? true);
     const memory = ports.playerMemory;
     this.memories = memory === undefined ? null : new FloorMemories({
@@ -105,6 +110,11 @@ export class FloorPictures {
    * of eyes that are new, closes those nobody sees through, and sends a player whose eyes changed their picture.
    */
   assign(joining: readonly string[] = []): void {
+    this.place(joining);
+    this.floor.changed();
+  }
+
+  private place(joining: readonly string[] = []): void {
     const { eyes, before, closed } = this.ports.routes.placeEyes(this.whose(), joining);
     this.remembering = sightHides(this.store.getState());
     for (const key of closed) {
@@ -125,9 +135,10 @@ export class FloorPictures {
    * which token, what the GM took from the memory the store and Atlas, and each picture all of them.
    */
   follow(change: PictureChange): void {
-    if (change === 'store' || change === 'atlas' || change === 'owners') this.assign();
+    if (change === 'store' || change === 'atlas' || change === 'owners') this.place();
     if (change === 'store' || change === 'atlas') this.observeRemovals();
     for (const picture of this.pictures.values()) picture.follow(change);
+    this.floor.changed();
   }
 
   /** The floor's own part of a new scene, before its pictures take it: the memory's removals and the players' memories follow it. */
@@ -153,20 +164,17 @@ export class FloorPictures {
   }
 
   /**
-   * Who is told the GM's measurements alike, given the tokens the party sees (`seen`): everyone, by the
-   * party's picture, while all share it; else the players of each picture, a measurement from a token, an
-   * aura around one or a range mark only where their own picture lists that token.
+   * Who is told the GM's measurements alike: everyone, by the party's picture, while all share it, else the players of
+   * each picture. A measurement from a token, an aura around one or a range mark is told by what that picture shows now
+   * (`shownIds`), looked up once and only where a mark stands on a token.
    */
-  markAudiences(seen: TokenSeen): MarkAudience[] {
+  markAudiences(): MarkAudience[] {
     const audiences = this.ports.routes.audiences();
-    if (audiences === 'all') {
-      // The GM's canvas shows by the light of hidden tokens too; what the party is told of is what its picture shows.
+    return (audiences === 'all' ? [PARTY] : audiences).flatMap((key) => {
+      const tokens = this.pictures.get(key)?.tokens;
+      if (tokens === undefined) return [];
       let shown: ReadonlySet<string> | null | undefined;
-      return [{ key: PARTY, seen: (tokenId) => seen(tokenId) && (shown ??= this.party.tokens.shownIds())?.has(tokenId) === true }];
-    }
-    return audiences.flatMap((key) => {
-      const picture = this.pictures.get(key);
-      return picture === undefined ? [] : [{ key, seen: (tokenId: string) => seen(tokenId) && picture.tokens.listedAlias(tokenId) !== undefined }];
+      return [{ key, seen: (tokenId: string) => (shown ??= tokens.shownIds())?.has(tokenId) === true }];
     });
   }
 

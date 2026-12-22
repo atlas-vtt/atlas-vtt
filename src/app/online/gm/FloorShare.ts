@@ -93,6 +93,8 @@ export class FloorShare {
     const { belowPictures } = ports;
     this.below = belowPictures === undefined ? null : new BelowView({ pictures: belowPictures, stored: ports.stored, randomId: () => ports.randomId(), changed: () => this.pictures.follow('below') });
     this.pictures = new FloorPictures(store, ports, {
+      // Every mark on a token is told by the pictures
+      changed: () => this.marks.update(),
       rulers: (): RulerPaths => dragRulerPaths(store.getState(), ports.gmDragRuler?.() ?? null, this.moves.dragWays()),
       // A held token no player drags is held by the GM's own pointer
       holder: (tokenId) => (cursorsShown() ? this.moves.draggerOf(tokenId) ?? GM_MARKS : undefined),
@@ -136,7 +138,7 @@ export class FloorShare {
     this.marks = new MarkShare({
       ...ports, accent, cursorsShown, tokenAlias: (tokenId) => this.tokens.alias(tokenId), keptBy: (measure) => this.measures.told(measure),
       gmMarks: () => ports.gmMarks?.() ?? null,
-      audiences: (seen) => this.pictures.markAudiences(seen),
+      audiences: () => this.pictures.markAudiences(),
       playersOf: (key) => ports.routes.members(key),
       // A drawing under way is followed only where a request to make it would be taken.
       strokesTaken: (player, scene) => (this.drawings.refusal(player, scene) === null ? { cell: drawCell(store.getState().grid) } : null),
@@ -175,8 +177,8 @@ export class FloorShare {
   }
 
   /**
-   * Something players see changed (`SceneSignal`), `scene` being the store's state: the GM's marks follow it,
-   * then the scene and each picture; players' drags and door asks follow the store, and the rules the grid,
+   * Something players see changed (`SceneSignal`), `scene` being the store's state: the scene and each picture
+   * follow it, and the marks the pictures; players' drags and door asks follow the store, and the rules the grid,
    * the map and Atlas. The GM's sight is the picture of the floor the renderer draws alone, and changes no more
    * than what each picture shows and to whom the GM's measurements are told.
    */
@@ -184,10 +186,8 @@ export class FloorShare {
     const state = this.store.onFloor(scene);
     if (change === 'sight') {
       if (!this.ports.source().followsSight || !playable(state)) return;
-      this.marks.seenChanged();
       return this.pictures.follow(change);
     }
-    this.marks.update();
     void this.update(state, change);
     if (change === 'store') {
       this.moves.storeChanged(state);

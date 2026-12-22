@@ -4,7 +4,6 @@ import type { FogCoverage } from '../../fog/fogCoverage';
 import type { SceneSource } from '../../host/sceneSource';
 import type { Measurements } from '../../pixi/measure/measurements';
 import { CursorShare, type CursorSharePorts } from './CursorShare.ts';
-import type { TokenSeen } from '../../vision/measureOrigin';
 import { GmMeasureAudiences, hasNone, measureEntry, type MarkAudience } from './gmMeasureAudiences.ts';
 import type { KeptBy, PlayersView, TokenAlias } from './gmMeasures.ts';
 import { MarksOut, type MarksFor, type MarksOutPorts } from './marksOut.ts';
@@ -15,8 +14,8 @@ import { PlayerStrokes } from './playerStrokes.ts';
 import { legacyMeasures, type CursorSource, type LaserSource } from '../marks/index.ts';
 import { Feed, type FeedPorts, type FeedScene } from './feed/Feed.ts';
 
-/** The GM's own marks on the shared tab: its renderer's measurements, its laser, and what players see of the tokens. */
-export interface GmMarkSource extends PlayersView {
+/** The GM's own marks on the shared tab: its renderer's measurements, its laser, and where the tokens stand. Who sees which token is each player's own picture's to say (`MarkSharePorts.audiences`). */
+export interface GmMarkSource extends Pick<PlayersView, 'footprints'> {
   /** The renderer's measurement records; null in an Atlas build without them, whose measurements players then do not see. */
   readonly measurements: SceneSource<Measurements> | null;
   readonly laser: LaserSource;
@@ -24,8 +23,6 @@ export interface GmMarkSource extends PlayersView {
   readonly cursor?: CursorSource;
   /** The GM's laser colour and size (Atlas's settings). */
   laserLook(): { readonly color: string; readonly size: number };
-  /** Calls `listener` whenever what the players see of the tokens may have changed; returns the function that stops it. */
-  onPlayersViewChange?(listener: () => void): () => void;
   /** The drawing the GM is making on the shared tab; without it players see a drawing once it is made. */
   readonly stroke?: UnderWaySource;
   /** The committed fog of the level shown, which a drawing under way is judged by as a finished one is; null while it cannot be read. */
@@ -45,10 +42,10 @@ export interface MarkSharePorts extends FeedPorts, Partial<Pick<CursorSharePorts
   /** The GM's measurements and laser on the shared tab, the same object while its renderer is the same; null while it has none, and without it players see none of the GM's marks. */
   gmMarks?(): GmMarkSource | null;
   /**
-   * The players told the GM's measurements alike, given the tokens the party sees (`seen`): each picture's,
-   * whose own lists a measurement or aura on a token is told by. Without it everyone is told them as the party sees.
+   * The players told the GM's measurements alike: those of each picture, with the tokens that picture shows now,
+   * which alone say who is told of a mark on a token.
    */
-  audiences?(seen: TokenSeen): readonly MarkAudience[];
+  audiences(): readonly MarkAudience[];
   /** The GM's accent colour as `#rrggbb`, which the GM's measurements are drawn in; null while it cannot be read. */
   accent?(): string | null;
   /**
@@ -229,7 +226,7 @@ export class MarkShare {
 
   /**
    * Looks again: the shared tab's renderer may be another, a player's laser may have gone silent, and
-   * what the players see of the GM's measurements may have changed without a measurement changing.
+   * what a player's picture shows of the tokens may have changed without a measurement changing.
    */
   update(): void {
     const source = this.scene === null ? null : (this.ports.gmMarks?.() ?? null);
@@ -249,11 +246,6 @@ export class MarkShare {
     this.cursors.update();
     if (this.scene !== null) this.feed.update();
     this.rearm();
-  }
-
-  /** What the players see of the tokens changed: the GM's measurements are told again by it. */
-  seenChanged(): void {
-    if (this.scene !== null) this.feed.update();
   }
 
   /** The last marks to a player whose map shows again, also where there are none (so marks they held from before go). */
@@ -279,7 +271,7 @@ export class MarkShare {
     const { measurements } = source;
     const measured = (): void => queueMicrotask(() => {
       if (this.source !== source || measurements === null) return;
-      this.gm.follow(measurements.get(), () => source.footprints(), this.audiences(source), this.ports.now());
+      this.gm.follow(measurements.get(), () => source.footprints(), this.ports.audiences(), this.ports.now());
       this.feed.update();
     });
     const request = (): void => this.feed.update();
@@ -289,7 +281,7 @@ export class MarkShare {
     };
     const stops = [
       measurements?.subscribe(measured) ?? (() => undefined), source.laser.subscribe(request), source.cursor?.subscribe(request) ?? (() => undefined),
-      source.onPlayersViewChange?.(request) ?? (() => undefined), source.stroke?.subscribe(drawn) ?? (() => undefined),
+      source.stroke?.subscribe(drawn) ?? (() => undefined),
     ];
     this.stopSource = () => stops.forEach((stop) => stop());
     measured();
@@ -374,15 +366,8 @@ export class MarkShare {
 
   /** The GM's measurements as each audience is told them; one audience told none without the GM's marks. */
   private gmMeasures(now: number): ReturnType<GmMeasureAudiences['told']> {
-    const source = this.source;
-    if (source === null) return [{ key: '', entries: [] }];
-    return this.gm.told(this.audiences(source), this.accent(), now, this.ports.tokenAlias, this.ports.keptBy);
-  }
-
-  /** Who is told the GM's measurements alike, by what each picture shows of the tokens `source` says the party sees. */
-  private audiences(source: GmMarkSource): readonly MarkAudience[] {
-    const seen = source.seen();
-    return this.ports.audiences?.(seen) ?? [{ key: '', seen }];
+    if (this.source === null) return [{ key: '', entries: [] }];
+    return this.gm.told(this.ports.audiences(), this.accent(), now, this.ports.tokenAlias, this.ports.keptBy);
   }
 
   /** A player's measurements told in full, with the older words made from them for the pages that read no others; others as they came. */

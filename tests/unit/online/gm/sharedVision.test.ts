@@ -251,7 +251,6 @@ describe.each<Basis>(['cpu', 'renderer'])('players\' own pictures cut from the %
       ] } as unknown as Measurements;
       table.marks = {
         measurements: { get: () => records, subscribe: () => () => undefined }, laser: new FakeLaser(), laserLook: () => ({ color: '#ff0059', size: 16 }), footprints: () => [],
-        seen: () => (tokenId) => table.perception?.(tokenId) === 'seen',
       };
     };
     /** The areas `player` was last told of, an aura by `aura`. */

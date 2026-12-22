@@ -1,4 +1,4 @@
-sha256 eb9c3d932bfed1d993ecd0ccea46f040e49234d74f0ccaaba54324c11ef7478c
+sha256 b7270b7269eb44b6940fddf957d9fcba38094426885cc27bc82c35dd4955066d
 # start
 ana * scene 48517ef7426fc44e
 ana > tokens 86e5410f77876103
@@ -30,15 +30,14 @@ ana > marks ec7b4d0780d35cef
 ben > marks 32b71e59ddb0fd7e
 cara > marks ec7b4d0780d35cef
 # Shared vision on
-ana > marks 018a7e8e981d6488
 ana > tokens 181e06ee57c33e36
 ana > lighting 4d88c0a175915bf4
 ana > fog 47881e5eed290eea
 ana > sight 4c15812bcd5de9f5
 ana > explored 45535c1925fd21ca
 ana > mine 8bbb8282730d7c28
+ana * marks 8b65f46f09377536
 ana * marks 42a77f208e10395d
-ben > marks 0c966a99c5741119
 ben > mine 8bbb8282730d7c28
 ben > tokens 2c33bf1bf5a712d2
 ben > lighting 4d88c0a175915bf4
@@ -46,8 +45,8 @@ ben > fog 47881e5eed290eea
 ben > sight e9779ad6c2d3b6c0
 ben > explored 45535c1925fd21ca
 ben > mine 8bbb8282730d7c28
+ben * marks 0c966a99c5741119
 ben * marks d6a87129deb019aa
-cara > marks 018a7e8e981d6488
 cara > mine a573ac81e3df66d1
 cara > tokens 181e06ee57c33e36
 cara > lighting 4d88c0a175915bf4
@@ -55,6 +54,7 @@ cara > fog 47881e5eed290eea
 cara > sight 4c15812bcd5de9f5
 cara > explored 45535c1925fd21ca
 cara > mine a573ac81e3df66d1
+cara * marks 8b65f46f09377536
 cara * marks 42a77f208e10395d
 # the goblin moves
 ana * delta/tokens 9170c4baff1c3fd8
@@ -74,6 +74,7 @@ ana > fog 47881e5eed290eea
 ana > lighting 4d88c0a175915bf4
 ana > sight 35e6d82d0c0f1f0b
 ana > explored 4ba03a445dbd6a9b
+ana > marks d7869bee43183435
 ben > tokens 791e90689be0644a
 ben > mine 8bbb8282730d7c28
 ben > fog 47881e5eed290eea
@@ -86,6 +87,7 @@ cara > fog 47881e5eed290eea
 cara > lighting 4d88c0a175915bf4
 cara > sight d79d4e2503125867
 cara > explored 4fb9e8f51c7b9a44
+cara > marks d7869bee43183435
 # a roll for the goblin, Shared vision off
 ana > roll 2a829444ed120c2b
 ben > roll da12faeefe667c47
@@ -104,14 +106,13 @@ dan > fog 47881e5eed290eea
 dan > sight d79d4e2503125867
 dan > explored 30bfc453ded9133e
 dan > mine a573ac81e3df66d1
-dan > marks 144e92a8c72bc174
 # Ben leaves
-# the rat moves while Ben is away
 ana * marks d7869bee43183435
-ana > delta/tokens f32ebe7d21fc051d
-ana > delta/sight def19040cf97d6b0
 cara * marks d7869bee43183435
 dan * marks d7869bee43183435
+# the rat moves while Ben is away
+ana > delta/tokens f32ebe7d21fc051d
+ana > delta/sight def19040cf97d6b0
 # Ben comes back
 ben > scene 48517ef7426fc44e
 ben > tokens 791e90689be0644a
@@ -120,12 +121,14 @@ ben > fog 47881e5eed290eea
 ben > lighting 4d88c0a175915bf4
 ben > sight 6669efca713054a9
 ben > explored 682f76190fa6d525
+ben > marks d6a87129deb019aa
 ben > tokens 791e90689be0644a
 ben > lighting 4d88c0a175915bf4
 ben > fog 47881e5eed290eea
 ben > sight 6669efca713054a9
 ben > explored 682f76190fa6d525
 ben > mine 8bbb8282730d7c28
+ben > marks d6a87129deb019aa
 # the GM comes back to the table
 ana * scene 48517ef7426fc44e
 ana > tokens 2e39750c1bc10d77
@@ -141,6 +144,7 @@ ben > fog 47881e5eed290eea
 ben > sight 6669efca713054a9
 ben > explored 682f76190fa6d525
 ben > mine 8bbb8282730d7c28
+ben > marks d6a87129deb019aa
 cara * scene 48517ef7426fc44e
 cara > tokens 8932df796df7664d
 cara > lighting 4d88c0a175915bf4
@@ -163,7 +167,6 @@ ana > fog 49218465110dfc86
 ana > lighting 20a6b6dfb7b18228
 ana > sight 979af31273309225
 ana > explored c5e2c3cc2c1da6a3
-ben > marks d6a87129deb019aa
 ben * scene 57e276f890c1ef91
 ben > tokens 1ac84a00a5d5a980
 ben > mine d4e531176b1e71cb
@@ -179,10 +182,10 @@ cara > fog 49218465110dfc86
 cara > lighting 20a6b6dfb7b18228
 cara > sight 349a7a9a86d3ddde
 cara > explored 383543ce2e36ad08
-dan * scene fdd3f5b164b02135
-dan > tokens 2a183996ba9bd12e
-dan > mine ea071ada4767571d
-dan > fog cfa53f61481d2de8
-dan > lighting b31b4ec0e43f18f0
-dan > sight 2ae427bb4ddbcbf0
-dan > explored a74e1dd5b30c01ec
+dan * scene 5186fdf48ba4d76e
+dan > tokens 3e6143d1fc62995b
+dan > mine decfeb8d2fec818f
+dan > fog 652ae7f9ed39733f
+dan > lighting 16bdf94b5599ed0f
+dan > sight 5f3aa252eb46fdd5
+dan > explored 8b30bc5c808a6c7e
