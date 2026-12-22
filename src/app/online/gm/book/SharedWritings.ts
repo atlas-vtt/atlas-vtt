@@ -44,8 +44,9 @@ export class SharedWritings {
     this.tell();
   }
 
-  /** The player left, or reached the GM anew: their page holds nothing of it. */
+  /** The player left, or reached the GM anew: their page holds nothing of it, and is told what the books hold by then (another device may have written them). */
   forget(player?: string): void {
+    this.shared = null;
     if (player === undefined) this.readers.clear();
     else this.readers.delete(player);
   }
