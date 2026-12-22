@@ -1,6 +1,10 @@
 import type { Translation } from '../../types';
 
 export const csm = {
+  "csm.abilities.hint": "Apri una di queste basi e assegna una qualsiasi delle sue note a un personaggio come capacità.",
+  "csm.abilities.kind": "Capacità",
+  "csm.abilities.removeBase": "Rimuovi base",
+  "csm.abilities.title": "Capacità da assegnare",
   "csm.close": "Chiudi impostazioni",
   "csm.conditions.add": "Aggiungi condizione",
   "csm.conditions.chooseIcon": "Scegli icona",
@@ -120,6 +124,7 @@ export const csm = {
   "csm.widgets.initiativeDesc": "Indicatore dell’ordine dei turni per gli incontri di combattimento",
   "csm.widgets.timer": "Timer",
   "csm.widgets.timerDesc": "Conto alla rovescia per incontri a tempo o pause",
+  "csm.abilities.count": { "one": "{count} capacità", "other": "{count} capacità" },
   "csm.loot.views": {
     "one": "{count} vista",
     "other": "{count} viste"

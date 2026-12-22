@@ -41,5 +41,10 @@ export const statblock: Translation = {
   'statblock.playersRead': '可查看',
   'statblock.rollAsBonus': '作为加值掷骰',
   'statblock.deletedUndo': '已删除 {what}。按 {keys} 撤销。',
+  'statblock.give.done': '已将{ability}给予{name}',
+  'statblock.give.failed': '无法将{ability}给予{name}',
+  'statblock.give.label': '给予角色',
+  'statblock.give.noList': '没有能力列表',
+  'statblock.give.pick': '角色和列表',
   'statblock.removedUndo': '已移除 {what}。按 {keys} 撤销。',
 };

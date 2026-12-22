@@ -1,6 +1,10 @@
 import type { Translation } from '../../types';
 
 export const csm: Translation = {
+  'csm.abilities.hint': '打开其中一个 Base，即可把其中任意笔记作为能力给予角色。',
+  'csm.abilities.kind': '能力',
+  'csm.abilities.removeBase': '移除 Base',
+  'csm.abilities.title': '可给予的能力',
   'csm.close': '关闭设置',
   'csm.conditions.add': '添加状态',
   'csm.conditions.chooseIcon': '选择图标',
@@ -118,6 +122,7 @@ export const csm: Translation = {
   'csm.widgets.initiativeDesc': '战斗遭遇的回合顺序',
   'csm.widgets.timer': '计时器',
   'csm.widgets.timerDesc': '用于限时遭遇或休息的倒计时',
+  'csm.abilities.count': { other: '{count} 个能力' },
   'csm.loot.views': { other: '{count} 个视图' },
   'csm.widgets.title': '小组件',
   'csm.widgets.newMapsInfo': '在此合集的每张新地图中开启。',

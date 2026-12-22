@@ -1,6 +1,10 @@
 import type { Message } from '../../types';
 
 export const csm = {
+  'csm.abilities.hint': 'Open one of these bases and give any of its notes to a character as an ability.',
+  'csm.abilities.kind': 'Abilities',
+  'csm.abilities.removeBase': 'Remove base',
+  'csm.abilities.title': 'Abilities to give',
   'csm.close': 'Close settings',
   'csm.playedCampaign': 'While {name} is played, every map uses its game system.',
   'csm.playedCampaignEdit': 'Edit campaign rules',
@@ -165,6 +169,7 @@ export const csm = {
   'csm.widgets.initiativeDesc': 'Turn-order tracker for combat encounters',
   'csm.widgets.timer': 'Timer',
   'csm.widgets.timerDesc': 'Countdown timer for timed encounters or breaks',
+  'csm.abilities.count': { one: '{count} ability', other: '{count} abilities' },
   'csm.loot.views': { one: '{count} view', other: '{count} views' },
   'csm.widgets.title': 'Widgets',
   'csm.widgets.newMapsInfo': 'Turned on in every new map of this collection.',

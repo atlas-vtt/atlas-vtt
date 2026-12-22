@@ -1,6 +1,10 @@
 import type { Translation } from '../../types';
 
 export const csm: Translation = {
+  'csm.abilities.hint': 'Öffne eine dieser Bases und gib jede ihrer Notizen einem Charakter als Fähigkeit.',
+  'csm.abilities.kind': 'Fähigkeiten',
+  'csm.abilities.removeBase': 'Base entfernen',
+  'csm.abilities.title': 'Fähigkeiten zum Vergeben',
   'csm.close': 'Einstellungen schließen',
   'csm.playedCampaign': 'Solange {name} gespielt wird, verwendet jede Karte ihr Spielsystem.',
   'csm.playedCampaignEdit': 'Kampagnenregeln bearbeiten',
@@ -149,6 +153,7 @@ export const csm: Translation = {
   'csm.widgets.initiativeDesc': 'Zugreihenfolge für Kämpfe',
   'csm.widgets.timer': 'Timer',
   'csm.widgets.timerDesc': 'Countdown für zeitkritische Encounter oder Pausen',
+  'csm.abilities.count': { one: '{count} Fähigkeit', other: '{count} Fähigkeiten' },
   'csm.loot.views': { one: '{count} Ansicht', other: '{count} Ansichten' },
   'csm.widgets.title': 'Widgets',
   'csm.widgets.newMapsInfo': 'In jeder neuen Karte dieser Sammlung eingeschaltet.',

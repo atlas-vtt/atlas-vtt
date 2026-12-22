@@ -19,4 +19,5 @@ export const command: Translation = {
   'command.viewChangelog': '查看更新日志',
   'command.newStatblockTemplate': '新建数据卡模板…',
   'command.generateDungeon': '生成地下城',
+  'command.giveNoteAsAbility': '将此笔记作为能力给予角色',
 };

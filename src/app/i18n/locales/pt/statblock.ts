@@ -41,5 +41,10 @@ export const statblock: Translation = {
   'statblock.traitName': 'nome do traço',
   'statblock.valueN': 'valor {n}',
   'statblock.deletedUndo': '{what} excluído. Pressione {keys} para desfazer.',
+  'statblock.give.done': '{ability}: dada a {name}',
+  'statblock.give.failed': 'Não foi possível dar {ability} a {name}',
+  'statblock.give.label': 'Dar a um personagem',
+  'statblock.give.noList': 'Sem lista de habilidades',
+  'statblock.give.pick': 'Personagem e lista',
   'statblock.removedUndo': '{what} removido. Pressione {keys} para desfazer.',
 };

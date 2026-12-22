@@ -41,5 +41,10 @@ export const statblock = {
   'statblock.traitName': 'trait name',
   'statblock.valueN': 'value {n}',
   'statblock.deletedUndo': 'Deleted {what}. Press {keys} to undo.',
+  'statblock.give.done': '{ability} given to {name}',
+  'statblock.give.failed': '{ability} could not be given to {name}',
+  'statblock.give.label': 'Give to a character',
+  'statblock.give.noList': 'No ability list',
+  'statblock.give.pick': 'Character and list',
   'statblock.removedUndo': 'Removed {what}. Press {keys} to undo.',
 } as const satisfies Record<string, Message>;

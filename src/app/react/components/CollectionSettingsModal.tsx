@@ -23,6 +23,7 @@ import { resourceFieldSuggestions } from '../../resources/resourceFieldSuggestio
 import { useModifierFieldOffer } from './collection-settings/useModifierFieldOffer';
 import { RandomTablesTab } from './collection-settings/RandomTablesTab';
 import { PartyTab } from './collection-settings/PartyTab';
+import { AbilityBasesSection } from './collection-settings/AbilityBasesSection';
 import { CreatureFiltersTab } from './collection-settings/CreatureFiltersTab';
 import { useCollectionCreatures } from './collection-settings/useCollectionCreatures';
 import { useRoleTemplates } from './collection-settings/useRoleTemplates';
@@ -159,18 +160,21 @@ export function CollectionSettingsModal({
         );
       case 'statblocks':
         return app && (
-          <StatblocksTab
-            app={app}
-            collectionId={collectionId}
-            ownRoles={draft.statblockRoles}
-            onOwnRolesChange={draft.setStatblockRoles}
-            folders={draft.statblockRoleFolders}
-            onFoldersChange={draft.setStatblockRoleFolders}
-            systemPresetId={draft.systemPresetId}
-            presets={systemPresets.presets}
-            canSave={canSave}
-            onEditTemplate={editTemplate}
-          />
+          <>
+            <StatblocksTab
+              app={app}
+              collectionId={collectionId}
+              ownRoles={draft.statblockRoles}
+              onOwnRolesChange={draft.setStatblockRoles}
+              folders={draft.statblockRoleFolders}
+              onFoldersChange={draft.setStatblockRoleFolders}
+              systemPresetId={draft.systemPresetId}
+              presets={systemPresets.presets}
+              canSave={canSave}
+              onEditTemplate={editTemplate}
+            />
+            <AbilityBasesSection app={app} bases={draft.abilityBases} onChange={draft.setAbilityBases} />
+          </>
         );
       case 'creatureFilters':
         return (

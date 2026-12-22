@@ -150,6 +150,8 @@ export interface CollectionSettings {
   statblockRoleFolders?: StatblockRoleFolders | undefined;
   /** Vault paths of the `.base` files whose views the loot roller rolls on. */
   lootBases?: string[];
+  /** Vault paths of the `.base` files whose notes are abilities ready to give a character. */
+  abilityBases?: string[] | undefined;
   /** Named after plain-number item prices, e.g. "gold" or "thorns". */
   lootCurrency?: string | undefined;
   /**
