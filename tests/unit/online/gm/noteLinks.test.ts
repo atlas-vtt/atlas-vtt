@@ -43,7 +43,7 @@ const BLOCKS: TemplateBlock[] = [
   { id: 'gear0001', type: 'stat', field: 'gear', look: 'run-in' },
   { id: 'story001', type: 'text', field: 'story' },
   // The template itself makes a link of whatever the player writes here
-  { id: 'patron01', type: 'line', fields: ['patron'], pattern: 'Serves [[{patron}]]' },
+  { id: 'patron01', type: 'line', fields: ['patron'], pattern: 'Serves \\[\\[{patron}\\]\\]' },
   { id: 'patron02', type: 'stat', field: 'patron', look: 'run-in' },
   { id: 'tags0001', type: 'tags', field: 'tags', look: 'comma' },
   { id: 'plot0001', type: 'stat', field: 'plot', look: 'run-in' },
