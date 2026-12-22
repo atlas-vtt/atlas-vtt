@@ -126,6 +126,11 @@ export class Ownership {
     return owner === undefined || this.nameOf(owner) === null ? undefined : owner;
   }
 
+  /** Whether a token was given to a player by itself, and not as a character. */
+  isGivenAlone(tokenId: string): boolean {
+    return this.tokens()?.assignments().owners[tokenId] !== undefined;
+  }
+
   /** The characters (library token ids) given to a player of the campaign. */
   charactersOf(playerId: string): string[] {
     return [...this.characterOwners()].flatMap(([characterId, owner]) => (owner === playerId ? [characterId] : []));

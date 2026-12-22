@@ -3,6 +3,7 @@ import { giveTokens } from '../../src/app/online/gm/playerTokenRows.ts';
 import { Ownership } from '../../src/app/online/gm/ownership.ts';
 import { setTokenOwners } from '../../src/app/online/gm/tokenOwners.ts';
 import { workScene, type SceneStore } from '../../src/app/online/gm/atlasView.ts';
+import { setPlayerTokenSource } from '../../src/app/characters/playerTokens';
 import type { ContextMenuEntry } from '../../src/app/react/components/context-menu/AtlasContextMenu';
 import { tokenPlayerSubmenu } from '../../src/app/react/components/context-menu/tokenPlayerMenu';
 import { createViewAtlasStore, type ViewAtlasStore } from '../../src/app/storeFactory';
@@ -41,7 +42,10 @@ const owned = (owners: Ownership, store: ViewAtlasStore): Record<string, string 
   return Object.fromEntries(Object.values(tokens).map((token) => [token.id, owners.ownerOf(token.id, token)]));
 };
 
-afterEach(() => setTokenOwners(null));
+afterEach(() => {
+  setTokenOwners(null);
+  setPlayerTokenSource(null);
+});
 
 describe('giving a token to a player from its own menu', () => {
   it('is offered only while a table runs and has players', () => {
@@ -75,5 +79,34 @@ describe('giving a token to a player from its own menu', () => {
     expect(owners.charactersOf(ANA)).toEqual(['lib-hawk']);
     press(store, ['wolf-1'], 'Release');
     expect(owned(owners, store)['wolf-1']).toBeUndefined();
+  });
+
+  it('means one wolf each time: given on to another, given again after a release, and with the pack chosen', () => {
+    const { store, owners } = table(npc('wolf-1', 'lib-wolf'), npc('wolf-2', 'lib-wolf'), npc('wolf-3', 'lib-wolf'));
+    press(store, ['wolf-1'], 'Ana');
+    press(store, ['wolf-1'], 'Ben');
+    expect(owned(owners, store)).toEqual({ 'wolf-1': BEN, 'wolf-2': undefined, 'wolf-3': undefined });
+    press(store, ['wolf-1'], 'Release');
+    press(store, ['wolf-1', 'wolf-2'], 'Ana');
+    expect(owned(owners, store)).toEqual({ 'wolf-1': ANA, 'wolf-2': ANA, 'wolf-3': undefined });
+    // The last of its pack stays the one creature it was given as.
+    store.setState((draft) => {
+      delete draft.objects.tokens['wolf-2'];
+      delete draft.objects.tokens['wolf-3'];
+    });
+    press(store, ['wolf-1'], 'Ben');
+    expect([owned(owners, store), owners.charactersOf(ANA), owners.charactersOf(BEN)]).toEqual([{ 'wolf-1': BEN }, [], []]);
+  });
+
+  it('gives a player character of the library as the character it is, with every token placed from it, and one a player had before this rule likewise', () => {
+    setPlayerTokenSource({ isPlayers: ({ assetId }) => assetId === 'lib-hero', isCharacter: ({ assetId }) => assetId === 'lib-hero', subscribe: () => () => undefined });
+    const { store, owners } = table(npc('hero-1', 'lib-hero'), npc('hero-2', 'lib-hero'), npc('wolf-1', 'lib-wolf'), npc('wolf-2', 'lib-wolf'));
+    press(store, ['hero-1'], 'Ana');
+    expect([owned(owners, store)['hero-2'], owners.charactersOf(ANA)]).toEqual([ANA, ['lib-hero']]);
+    // A campaign saved with the whole pack as Ana's keeps it hers, and hands it on whole.
+    owners.bind(new FakeSeats([{ id: ANA, name: 'Ana', characters: ['lib-wolf'] }, { id: BEN, name: 'Ben' }]));
+    expect(owned(owners, store)).toMatchObject({ 'wolf-1': ANA, 'wolf-2': ANA });
+    press(store, ['wolf-1'], 'Ben');
+    expect(owned(owners, store)).toMatchObject({ 'wolf-1': BEN, 'wolf-2': BEN });
   });
 });
