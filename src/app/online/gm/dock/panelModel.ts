@@ -2,6 +2,7 @@ import { playerTone } from '../../protocol/index.ts';
 import type { WorkspaceLeaf } from 'obsidian';
 import type { AccountView } from '../account/accountView.ts';
 import type { RestCard } from '../book/restRequests.ts';
+import type { HandActions, HandCard } from '../HandShare.ts';
 import type { GateActions, GateView } from '../joinGate.ts';
 import { gateRowsOf, type GateRows } from './gateRows.ts';
 import type { OnlineControl } from '../OnlineControl.ts';
@@ -53,6 +54,8 @@ export interface OnlineSnapshot {
   readonly gate: GateView | null;
   /** Players' rest requests waiting for the GM, in the order they came; none while no table runs. */
   readonly rests: readonly RestCard[];
+  /** The hands players raised, in the order they went up; none while no table runs. */
+  readonly hands: readonly HandCard[];
   /** The keys of every card over the control (`knockKey`, `restKey`), in the order they came. */
   readonly cardOrder: readonly string[];
   /** Players are shown an image over the map ("Display on player view"); absent while they are shown none. */
@@ -114,6 +117,8 @@ export interface OnlineApi {
   readonly gate: GateActions;
   /** The GM's answers to players' rest requests, by card key; nothing happens while no table runs. */
   readonly rests: RestActions;
+  /** The GM answers a raised hand; nothing happens while no table runs. */
+  readonly hands: HandActions;
   onChange(listener: () => void): () => void;
 }
 
@@ -125,6 +130,7 @@ export type ControlSource = Pick<OnlineControl, 'onChange' | 'status' | 'link' |
     readonly presentedName: string | null;
     readonly gate: GateActions & { view(): GateView };
     readonly rests: RestActions & { cards(): readonly RestCard[] };
+    readonly hands: HandActions & { list(): readonly HandCard[] };
     cardOrder(): readonly string[];
     readonly image: { readonly isShown: boolean };
     readonly closesAt: number | null;
@@ -159,6 +165,7 @@ export function onlineApi(control: ControlSource, hideImage: () => void): Online
       seats: control.seats(),
       gate: control.table?.gate.view() ?? null,
       rests: control.table?.rests.cards() ?? [],
+      hands: control.table?.hands.list() ?? [],
       cardOrder: control.table?.cardOrder() ?? [],
       ...(control.table?.image.isShown === true && { imageShown: true }),
     }),
@@ -197,6 +204,7 @@ export function onlineApi(control: ControlSource, hideImage: () => void): Online
       approve: (key) => control.table?.rests.approve(key),
       decline: (key) => control.table?.rests.decline(key),
     },
+    hands: { answered: (player) => control.table?.hands.answered(player) },
     onChange: (listener) => control.onChange(listener),
   };
 }

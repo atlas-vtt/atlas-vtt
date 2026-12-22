@@ -42,10 +42,12 @@ $search-clear-inset: calc((#{$online-control} - #{$search-clear-size}) / 2);
   .atlas-online-new-campaign {
     width: 100%;
     height: $online-control;
+    @include atlas-input-focus;
   }
 
   // Whose rules the maps play by: the panel's rhythm, its track as round as a control.
   .atlas-online-rules {
+    --atlas-segmented-fit-height: calc(#{$online-control} - 2 * #{$surface-inset});
     display: flex;
     flex-direction: column;
     flex: none;

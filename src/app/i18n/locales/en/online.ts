@@ -91,6 +91,7 @@ export const online = {
   'online.joinsWith': '{name} joins with',
   'online.kick': 'Remove from table',
   'online.knock.full': '{name}: table full',
+  'online.knock.hand': '{name} raised a hand',
   'online.knock.join': '{name} wants to join',
   'online.knock.nothingToRestore': 'Nothing to restore',
   'online.knock.region': 'Players asking the GM',

@@ -90,6 +90,7 @@ export const online: Translation = {
   'online.joinsWith': '{name} 加入时使用',
   'online.kick': '移出游戏桌',
   'online.knock.full': '{name}：游戏桌已满',
+  'online.knock.hand': '{name} 举手了',
   'online.knock.join': '{name} 想要加入',
   'online.knock.nothingToRestore': '没有可恢复的内容',
   'online.knock.region': '向 GM 请求的玩家',

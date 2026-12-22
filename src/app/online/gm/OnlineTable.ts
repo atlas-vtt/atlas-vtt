@@ -6,15 +6,15 @@ import { ArmedCards } from './armedCards.ts';
 import { ATLAS_VIEW_TYPE, type SceneStore } from './atlasView.ts';
 import type { BookRests } from './book/bookRests.ts';
 import type { BookShelf } from './book/BookShelf.ts';
-import { gatedRests } from './book/restGate.ts';
 import type { TableSeats } from './campaignSeats.ts';
 import { tableBook, type TableBook } from './book/tableBook.ts';
 import { companionTimers, every } from './companionTimers.ts';
 import type { CreatedTable } from './createdTable.ts';
+import { HandShare } from './HandShare.ts';
 import { ImageShare } from './image/ImageShare.ts';
 import { PAUSED_TEXT, TableGate, type GateSettings } from './joinGate.ts';
 import { gmRoll, type GmRollDraft, type GmRollRefusal } from './log/gmRolls.ts';
-import { restChangeOwners, restRecordOf } from './log/restEntry.ts';
+import { logRests } from './log/restLog.ts';
 import { TableLog } from './log/TableLog.ts';
 import type { Ownership } from './ownership.ts';
 import { presentedSceneOf } from '../../services/presentedScene';
@@ -68,6 +68,7 @@ export class OnlineTable {
   private readonly cards: ArmedCards;
   /** The table's gates: the join code, the two switches, and who waits for an answer. */
   readonly gate: TableGate;
+  readonly hands: HandShare;
   /** The players of the campaign the table runs on. */
   readonly roster: TableRoster;
   /** The table's log: chat, rolls, who came and went. */
@@ -109,6 +110,7 @@ export class OnlineTable {
       cards: this.cards,
     });
     const timers = companionTimers();
+    this.hands = new HandShare({ timers, cards: this.cards, send: (body, to) => this.connection.send(body, to), nameOf: (player) => ownership.nameOf(player), changed: () => events.changed() });
     this.assets = assets === undefined ? null : tablePublisher({
       app, origin, assets, timers,
       send: (body, to) => this.connection.send(body, to),
@@ -235,11 +237,12 @@ export class OnlineTable {
         this.books.share.playerLeft(player);
         this.assets?.playerLeft(player);
         this.sound?.playerLeft(player);
+        this.hands.playerLeft(player);
         ownership.left(player);
         this.log.left(player);
       },
       // The log, the found pins and the books are the table's, so they hear players while no scene is shared too.
-      message: (from, body) => void (this.bound()?.share.heard(from, body), this.covers.receive(from, body) || this.log.receive(from, body) || this.sound?.receive(from, body) || this.found.receive(from, body) || this.books.share.receive(from, body) || this.bound()?.share.receive(from, body)),
+      message: (from, body) => void (this.bound()?.share.heard(from, body), this.covers.receive(from, body) || this.log.receive(from, body) || this.hands.receive(from, body) || this.sound?.receive(from, body) || this.found.receive(from, body) || this.books.share.receive(from, body) || this.bound()?.share.receive(from, body)),
       access: (closesAt) => this.setClosing(closesAt),
       time: (t1, t2) => this.sound?.heardTime(t1, t2),
     }, this.gate);
@@ -254,7 +257,7 @@ export class OnlineTable {
     return this.books.share.rests;
   }
 
-  /** The keys of the cards over the control, newcomers' and rest requests', in the order they came. */
+  /** The keys of the cards over the control, in the order they came. */
   cardOrder(): readonly string[] {
     return this.cards.keys();
   }
@@ -314,12 +317,7 @@ export class OnlineTable {
     this.found.start();
     this.sound?.start();
     this.mode.start();
-    // Every rest that reaches a character of this table the GM's Atlas takes while it runs is logged: approved requests and the GM's own.
-    this.stopLoggingRests = gatedRests.onRested((rest) => {
-      const players = this.playersOfCharacter(rest.characterId);
-      const changePlayers = restChangeOwners(rest).map((id) => (id === rest.characterId ? [] : this.playersOfCharacter(id)));
-      if (players.length > 0 || changePlayers.some((list) => list.length > 0)) this.log.rested(restRecordOf(rest), players, changePlayers);
-    });
+    this.stopLoggingRests = logRests(this.log, (character) => this.playersOfCharacter(character));
     this.check();
     this.stopWatchTimer = every(companionTimers(), WATCH_MS, () => this.check());
     // Atlas presenting another scene is followed at once; the timer catches everything else
@@ -378,6 +376,7 @@ export class OnlineTable {
     this.roster.dispose();
     this.gate.dispose();
     this.log.dispose();
+    this.hands.dispose();
     this.books.stop();
     this.cards.dispose();
     this.covers.reset();
@@ -437,6 +436,7 @@ export class OnlineTable {
     if (binding === null) this.connection.send({ t: 'scene', scene: null }, to);
     else binding.share.resend(to);
     this.log.resend(to);
+    this.hands.resend(to);
     this.image.resend(to);
     this.books.share.resend(to);
     this.sound?.resend(to);

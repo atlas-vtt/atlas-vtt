@@ -30,6 +30,7 @@ export * from './gmScreenStatblockPresses.ts';
 export * from './gmScreenStatblockRolls.ts';
 export * from './gmScreenStatblocks.ts';
 export * from './gmScreenWire.ts';
+export * from './hands.ts';
 export * from './image.ts';
 export * from './initiative.ts';
 export * from './level.ts';

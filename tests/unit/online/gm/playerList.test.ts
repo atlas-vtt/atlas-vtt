@@ -21,7 +21,7 @@ const SCENE: SceneFacts = {
   } as unknown as SceneFacts['tokens'],
 };
 
-const snapshot = (over: Partial<OnlineSnapshot>): OnlineSnapshot => ({ status: 'online', link: null, campaignId: null, sharedLeaf: null, sharedName: null, sharedTokens: {}, players: [], playerTokens: [], seats: null, gate: null, rests: [], cardOrder: [], ...over });
+const snapshot = (over: Partial<OnlineSnapshot>): OnlineSnapshot => ({ status: 'online', link: null, campaignId: null, sharedLeaf: null, sharedName: null, sharedTokens: {}, players: [], playerTokens: [], seats: null, gate: null, rests: [], hands: [], cardOrder: [], ...over });
 
 function actions(): ListActions & { selectToken: ReturnType<typeof vi.fn<(id: string) => void>> } {
   return { selectToken: vi.fn<(id: string) => void>(), assign: vi.fn(), release: vi.fn(), unmark: vi.fn(), kick: vi.fn(), drawingsOf: vi.fn((playerId: string) => (playerId === ANA.id ? 3 : 0)), clearDrawings: vi.fn(), playerCode: (playerId: string) => ({ [ANA.id]: '482193', [BEN.id]: '731904' })[playerId] ?? null, newPlayerCode: vi.fn(), askRename: vi.fn(), askRemoveFromCampaign: vi.fn(), playerPrompt: () => false, selected: () => [], imageSrc: (path) => `app://vault/${path}` };

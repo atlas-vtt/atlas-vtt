@@ -1,0 +1,103 @@
+import { Pacer } from '../marks/index.ts';
+import { isRecord, parsePlayerHand, type GmMessage, type TablePerson } from '../protocol/index.ts';
+import type { ArmedCards } from './armedCards.ts';
+import type { Timers } from './companionTimers.ts';
+
+/** Players hear of hands at most this often: one who raises and lowers theirs over and over costs the table no more. */
+const HANDS_SEND_MS = 500;
+
+/** A raised hand as the GM is shown it: a card over the online control. */
+export interface HandCard {
+  readonly key: string;
+  readonly player: string;
+  readonly name: string;
+  /** The card has stood in its place long enough to be meant (`ArmedCards`). */
+  readonly armed: boolean;
+}
+
+/** What the GM does with a raised hand. */
+export interface HandActions {
+  /** The player had their say: their hand goes down. */
+  answered(player: string): void;
+}
+
+export interface HandSharePorts {
+  readonly timers: Timers;
+  readonly cards: ArmedCards;
+  send(body: GmMessage, to?: string): void;
+  nameOf(player: string): string | null;
+  /** The cards changed. */
+  changed(): void;
+}
+
+export const handKey = (player: string): string => `hand:${player}`;
+
+/**
+ * The hands players raise, in the order they went up: a card for the GM, and told to everyone at the
+ * table. A hand goes down when its player lowers it, the GM answers it or its player leaves. It is a
+ * sign of the moment and kept nowhere.
+ */
+export class HandShare implements HandActions {
+  private raised: readonly TablePerson[] = [];
+  private readonly pacer: Pacer;
+  private readonly heard = (): void => {
+    if (this.raised.length > 0) this.ports.changed();
+  };
+  private readonly stopListening: () => void;
+
+  constructor(private readonly ports: HandSharePorts) {
+    this.pacer = new Pacer(ports.timers, HANDS_SEND_MS, () => this.ports.send({ t: 'hands', hands: this.raised }));
+    this.stopListening = ports.cards.listen(this.heard);
+  }
+
+  list(): readonly HandCard[] {
+    return this.raised.map(({ id, name }) => ({ key: handKey(id), player: id, name, armed: this.ports.cards.isArmed(handKey(id)) }));
+  }
+
+  receive(from: string, body: unknown): boolean {
+    if (!isRecord(body) || body.t !== 'hand') return false;
+    const hand = parsePlayerHand(body);
+    if (hand?.up === true) this.raise(from);
+    else if (hand?.up === false) this.lower(from);
+    return true;
+  }
+
+  answered(player: string): void {
+    if (this.ports.cards.isArmed(handKey(player))) this.lower(player);
+  }
+
+  playerLeft(player: string): void {
+    this.lower(player);
+  }
+
+  /** To one who came, or everyone; none up is told too, since a page back from a lost link may still show one. */
+  resend(to?: string): void {
+    this.ports.send({ t: 'hands', hands: this.raised }, to);
+  }
+
+  dispose(): void {
+    this.pacer.cancel();
+    this.stopListening();
+    this.raised = [];
+  }
+
+  private raise(player: string): void {
+    const name = this.ports.nameOf(player);
+    if (name === null || this.raised.some(({ id }) => id === player)) return;
+    this.raised = [...this.raised, { id: player, name }];
+    this.ports.cards.show(handKey(player), this.heard);
+    this.changed();
+  }
+
+  private lower(player: string): void {
+    if (!this.raised.some(({ id }) => id === player)) return;
+    this.raised = this.raised.filter(({ id }) => id !== player);
+    this.ports.cards.remove(handKey(player), this.heard);
+    this.changed();
+  }
+
+  private changed(): void {
+    this.ports.changed();
+    this.pacer.request();
+  }
+}

@@ -138,6 +138,7 @@ export const online = {
   "online.image.unreadable": "Questa immagine non può essere mostrata online.",
   "online.joinsWith": "{name} entra con",
   "online.knock.full": "{name}: tavolo pieno",
+  "online.knock.hand": "{name} ha alzato la mano",
   "online.knock.join": "{name} vuole entrare",
   "online.knock.nothingToRestore": "Niente da ripristinare",
   "online.knock.region": "Richieste dei giocatori al master",

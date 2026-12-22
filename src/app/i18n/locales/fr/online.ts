@@ -90,6 +90,7 @@ export const online: Translation = {
   'online.joinsWith': '{name} rejoint avec',
   'online.kick': 'Retirer de la table',
   'online.knock.full': '{name} : table complète',
+  'online.knock.hand': '{name} lève la main',
   'online.knock.join': '{name} veut rejoindre',
   'online.knock.nothingToRestore': 'Rien à restaurer',
   'online.knock.region': 'Demandes des joueurs au MJ',
