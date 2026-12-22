@@ -12,6 +12,7 @@ export const player: Translation = {
   'player.paused': 'En pause',
   'player.notItsTurn': 'Ce n\'est pas le tour de ce jeton',
   'player.movesPaused': 'La partie est en pause',
+  'player.movementUsedUp': 'Ce jeton ne peut plus se déplacer pendant ce tour',
   'player.title': 'Vue joueurs d\'Atlas',
   'player.setupFailed': 'Impossible de préparer la fenêtre joueurs',
   'player.toggleFullScreen': 'Basculer la fenêtre joueurs en plein écran',

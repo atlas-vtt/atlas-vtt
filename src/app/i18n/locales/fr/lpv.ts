@@ -23,6 +23,8 @@ export const lpv: Translation = {
   'lpv.openWindow': 'Ouvrir la fenêtre joueurs',
   'lpv.playersDraw': 'Les joueurs peuvent dessiner',
   'lpv.playersDrawHint': 'Les joueurs en ligne ont leur propre outil Dessin. Vous pouvez modifier et effacer ce qu\'ils dessinent.',
+  'lpv.limitMoves': 'Limiter les déplacements des joueurs',
+  'lpv.limitMovesHint': 'Pendant un combat, les joueurs ne peuvent déplacer un jeton que dans la limite de sa vitesse pour le tour, jusqu’au dernier palier. Vous n’êtes jamais limité.',
   'lpv.tickFoundPins': 'Cocher les épingles ouvertes',
   'lpv.logFoundPins': 'Noter les épingles ouvertes au journal',
   'lpv.playersOpenDoors': 'Les joueurs peuvent demander d\'ouvrir les portes',

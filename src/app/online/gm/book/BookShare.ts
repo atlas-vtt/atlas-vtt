@@ -360,7 +360,7 @@ export class BookShare {
     const book: PlayerBook = { character: character?.sheet ?? null, worldMap: worldMap?.map ?? null, items, notes, pins, quests: sent.quests, purse, slots, equipped };
     this.sent.set(player, sent);
     this.owed.sent(player);
-    this.ports.send({ t: 'book', book }, player);
+    this.ports.send({ t: 'book', book, heard: this.party.heardOf(player) }, player);
     // The page clears its statblock with every book: one follows it where the character has one.
     if (drawn?.statblock) this.sendStatblock(player, drawn);
     else this.statblocks.sent(player, character, null);

@@ -1,7 +1,7 @@
 import { parseBookCharacter, parseBookResourceMessage, type BookCharacter, type BookResourceMessage } from './bookCharacter.ts';
 import { distinct, isBookId, isBookTime, MAX_BOOK_ITEMS, parseBookItem, parseList, parsePurse, type BookItem, type PurseRow } from './bookItems.ts';
 import { MAX_BOOK_PINS, parseBookPin, type BookPin, type BookQuest } from './bookMap.ts';
-import { isPartyMessageType, isPartyMoveType, parsePartyMessage, parsePartyMove, type PartyMessage, type PartyMove } from './bookParty.ts';
+import { heardNumber, isPartyMessageType, isPartyMoveType, parsePartyMessage, parsePartyMove, type PartyMessage, type PartyMove } from './bookParty.ts';
 import { isBookPartType, parseBookPart, parseQuests, parseWorldMap, type BookPartMessage, type BookWorldMap } from './bookParts.ts';
 import { parseBookRestAnswer, parseBookRestCall, type BookRestAnswer, type BookRestCall } from './bookRest.ts';
 import { DEFAULT_BOOK_SLOTS, parseBookSlots, parseEquipped, parseSlotMessage, settledEquipped, type BookSlots, type Equipped, type SlotMessage } from './bookSlots.ts';
@@ -73,10 +73,11 @@ export interface PlayerBook {
 /**
  * Sent to one player: their book whole, the character alone once only it changed, an item just
  * handed over, their character's statblock, another part alone (`BookPartMessage`), the party's
- * inventory (`PartyMessage`), or the GM's answer to their rest request.
+ * inventory (`PartyMessage`), or the GM's answer to their rest request. A whole book says, as a bag
+ * does, which of the page's numbered edits is the last that is in it (`heard`); an older GM's does not.
  */
 export type BookMessage =
-  | { readonly t: 'book'; readonly book: PlayerBook }
+  | { readonly t: 'book'; readonly book: PlayerBook; readonly heard?: number }
   | { readonly t: 'book-sheet'; readonly character: BookCharacter | null }
   | { readonly t: 'book-item'; readonly item: BookItem }
   | BookStatblockMessage
@@ -156,7 +157,8 @@ export function parsePlayerBook(value: unknown): PlayerBook | null {
 export function parseBookMessage(value: Record<string, unknown>): BookMessage | null {
   if (value.t === 'book') {
     const book = parsePlayerBook(value.book);
-    return book === null ? null : { t: 'book', book };
+    const heard = heardNumber(value);
+    return book === null ? null : { t: 'book', book, ...(heard !== undefined && { heard }) };
   }
   if (value.t === 'book-sheet') {
     const character = parseBookCharacter(value.character);

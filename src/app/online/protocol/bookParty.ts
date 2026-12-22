@@ -54,6 +54,9 @@ const isCount = (value: unknown): value is number => typeof value === 'number' &
 /** The number of a player's edit as the GM reads it; null for one without. */
 export const editNumber = (value: Record<string, unknown>): number | null => (isCount(value.edit) ? value.edit : null);
 
+/** The number of the last of the page's edits that is in a book or bag, 0 for none; undefined where the GM does not say. */
+export const heardNumber = (value: Record<string, unknown>): number | undefined => (value.heard === 0 || isCount(value.heard) ? value.heard : undefined);
+
 /**
  * A move a player asks for between their character's bag and the party's inventory: `count` copies of
  * an item, given or taken, or coins of one kind (above 0 into the party's purse, below 0 out of it).
@@ -94,7 +97,7 @@ export function parsePartyMessage(value: Record<string, unknown>): PartyMessage 
   }
   if (value.t === 'book-bag') {
     const bag = parseBag(value.bag);
-    return bag === null ? null : { t: 'book-bag', bag, heard: isCount(value.heard) ? value.heard : 0 };
+    return bag === null ? null : { t: 'book-bag', bag, heard: heardNumber(value) ?? 0 };
   }
   if (value.t !== 'book-party-refused' || (value.reason !== 'gone' && value.reason !== 'full')) return null;
   return { t: 'book-party-refused', reason: value.reason, ...(isBookId(value.item) && { item: value.item }), ...(isCount(value.moved) && { moved: value.moved }) };

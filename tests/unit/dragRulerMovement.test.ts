@@ -179,3 +179,42 @@ describe('what a dropped token moved in its turn', () => {
     expect(idle.steps()).toBe(1);
   });
 });
+
+describe('a token that follows the one the GM drags', () => {
+  /** b walks behind a; stairs to an upper level lie in column 4 of row 0, where b ends when a goes to column 5. */
+  function followed(countPerTurn = true): Table {
+    const made = table({ steps: [MOVE, DASH], countPerTurn });
+    made.store.setState((draft) => {
+      draft.levels = [
+        { id: 'ground', name: 'Ground', elevation: { bottom: 0, top: 10 }, background: null },
+        { id: 'upper', name: 'Upper', elevation: { bottom: 10, top: 20 }, background: null },
+      ];
+      draft.objects.levelLinks = { stairs: { id: 'stairs', kind: 'level-link', levels: ['ground', 'upper'], polygon: [{ x: 280, y: 0 }, { x: 350, y: 0 }, { x: 350, y: 70 }, { x: 280, y: 70 }] } };
+      draft.objects.tokens.b!.follows = 'a';
+    });
+    getHistoryStore(made.store)!.getState().clear();
+    return made;
+  }
+
+  it('comes along in the drop\'s undo step, takes no stairs, and what it walks counts for its own turn', () => {
+    const made = followed();
+    made.drag('a', 5);
+    const { a, b } = made.store.getState().objects.tokens;
+    expect([b?.x, b?.y, b?.level]).toEqual([center(4, 0).x, center(4, 0).y, undefined]);
+    expect(b!.layer).toBeLessThan(a!.layer!);
+    expect([made.moved('a'), made.moved('b')]).toEqual([25, 30]);
+    expect(made.steps()).toBe(1);
+    getHistoryStore(made.store)!.getState().undo();
+    expect([made.store.getState().objects.tokens.b?.y, made.moved('b')]).toEqual([center(0, 2).y, 0]);
+    const uncounted = followed(false);
+    uncounted.drag('a', 5);
+    expect(uncounted.moved('b')).toBe(0);
+  });
+
+  it('stays on its level when its leader goes up the stairs', () => {
+    const made = followed();
+    made.drag('a', 4);
+    const { a, b } = made.store.getState().objects.tokens;
+    expect([a?.level, b?.level, b?.x]).toEqual(['upper', undefined, center(3, 0).x]);
+  });
+});

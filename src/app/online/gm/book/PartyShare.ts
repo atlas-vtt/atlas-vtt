@@ -34,7 +34,7 @@ function arrivalsIn({ before, after, filed }: BookChange): StoredBook['items'] |
 export class PartyShare {
   /** The players whose page reads the party's inventory, with what each was last sent of it. */
   private readonly readers = new Map<string, string>();
-  /** The number of each player's last edit of their bag that was handled (`NumberedEdit`); kept while they are away, since a page counts on. */
+  /** The number of each player's last edit of their bag that was handled (`NumberedEdit`); none once they are away: whatever page comes next, on another device too, counts from its own clock. */
   private readonly heard = new Map<string, number>();
 
   constructor(private readonly ports: PartySharePorts, private readonly shelf: BookShelf) {}
@@ -48,14 +48,21 @@ export class PartyShare {
 
   /** The player left, or reached the GM anew: their page holds nothing of it. */
   forget(player?: string): void {
-    if (player === undefined) this.readers.clear();
-    else this.readers.delete(player);
+    for (const known of [this.readers, this.heard]) {
+      if (player === undefined) known.clear();
+      else known.delete(player);
+    }
   }
 
   /** A player's message about their book is made now, or refused: whatever bag goes to them from here on says what came of it. */
   hears(player: string, body: Record<string, unknown>): void {
     const edit = editNumber(body);
     if (edit !== null) this.heard.set(player, edit);
+  }
+
+  /** The number of the player's last edit of their bag that is in what they are sent now. */
+  heardOf(player: string): number {
+    return this.heard.get(player) ?? 0;
   }
 
   /**
@@ -100,7 +107,7 @@ export class PartyShare {
   sendBag(player: string, key: string): void {
     if (!this.readers.has(player)) return this.ports.sendBook(player);
     const { items, purse, slots, equipped } = this.shelf.of(key);
-    this.ports.send({ t: 'book-bag', bag: { items, purse, slots, equipped }, heard: this.heard.get(player) ?? 0 }, player);
+    this.ports.send({ t: 'book-bag', bag: { items, purse, slots, equipped }, heard: this.heardOf(player) }, player);
   }
 
   /** Tells a player why their move was not made, or that only `moved` of its copies went. */
