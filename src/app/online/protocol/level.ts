@@ -25,6 +25,7 @@
  * 20: what players asked for after the beta (2026-12-22):
  *     - the party has an inventory of its own (`PARTY_GM_LEVEL`): the page is sent it (`book-party`) and its character's bag alone (`book-bag`), and moves items and coins between the two (`book-party-give`, `book-party-take`, `book-party-coins`), told why where it was not made (`book-party-refused`).
  *     - an ability carries uses of its own (`AbilityEntry.counter`, spent with `book-ability` `use`) and is sorted and moved between its component's tabs (`move`) (`ABILITY_ORDER_GM_LEVEL`).
+ *     - a value says it may be added to the next roll (`SheetValue.adds`): the page adds it to the formula it sends.
  *     - links of the GM's texts open notes (`book-links`, `note-ask`, `linked-note`), an ability or item is posted to the log (`log-post`, the `post` entry), and a section of the sheet says it stands with the abilities (`SheetFrame.place`).
  */
 export const GM_LEVEL = 20;
