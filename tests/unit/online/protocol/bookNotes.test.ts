@@ -50,7 +50,8 @@ describe('a stamped write', () => {
     expect(writeStamp(body)).toEqual({ by: '0a1b2c3d', n: 12 });
     expect(writeStamp({ ...body, by: 'mine' })).toEqual({ by: null, n: 12 });
     expect(writeStamp({ ...body, n: 1.5 })).toBeNull();
-    expect(parseGmMessage({ t: 'book-taken', n: 12, outcome: 'later' })).toEqual({ t: 'book-taken', n: 12, outcome: 'later' });
+    expect(parseGmMessage({ t: 'book-taken', n: 12, by: '0a1b2c3d', outcome: 'later' })).toEqual({ t: 'book-taken', n: 12, by: '0a1b2c3d', outcome: 'later' });
+    expect(parseGmMessage({ t: 'book-taken', n: 12, by: 7, outcome: 'taken' })).toEqual({ t: 'book-taken', n: 12, outcome: 'taken' });
     expect(parseGmMessage({ t: 'book-taken', n: 12, outcome: 'maybe' })).toBeNull();
   });
 

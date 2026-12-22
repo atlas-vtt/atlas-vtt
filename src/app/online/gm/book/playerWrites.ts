@@ -83,7 +83,7 @@ export class PlayerWrites {
     this.shelf.keep(ownBookOf(from), { ...book, taken: withTaken(book.taken ?? [], by, n) });
   }
 
-  private answer(from: string, { n }: WriteStamp, outcome: TakenOutcome): void {
-    this.ports.send({ t: 'book-taken', n, outcome }, from);
+  private answer(from: string, { n, by }: WriteStamp, outcome: TakenOutcome): void {
+    this.ports.send({ t: 'book-taken', n, ...(by !== null && { by }), outcome }, from);
   }
 }

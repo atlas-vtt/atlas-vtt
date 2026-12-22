@@ -9,6 +9,8 @@
 export interface BookTaken {
   readonly t: 'book-taken';
   readonly n: number;
+  /** The device the write was made on, where it named one: an answer to the page before a reload may reach the one after it. */
+  readonly by?: string;
   readonly outcome: TakenOutcome;
 }
 
@@ -52,5 +54,5 @@ export function parseTakenWrites(value: unknown): TakenWrites {
 
 /** The GM's answer to a stamped write as the page reads it, or null for anything malformed. */
 export function parseBookTaken(value: Record<string, unknown>): BookTaken | null {
-  return isNumber(value.n) && OUTCOMES.includes(value.outcome) ? { t: 'book-taken', n: value.n, outcome: value.outcome as TakenOutcome } : null;
+  return isNumber(value.n) && OUTCOMES.includes(value.outcome) ? { t: 'book-taken', n: value.n, ...(isWriter(value.by) && { by: value.by }), outcome: value.outcome as TakenOutcome } : null;
 }
