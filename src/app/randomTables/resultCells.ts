@@ -9,7 +9,10 @@
  * written: a damage roll belongs to the moment it hits. A row that links its own
  * table ("Mithral + reroll") rolls that table again without itself, and a link to a
  * table the collection rolls as a generator rolls the whole generator, its name
- * and parts as one line and its item with the cell's items. Nesting stops at
+ * and parts as one line and its item with the cell's items. A link may ask for
+ * more than one roll and how to roll (`[[2 x Gems]]`, `[[Storm +2]]`,
+ * `[[Hits | col=Plate]]`: `tableCalls.ts`); its results are joined, and each
+ * counts against the results budget. Nesting stops at
  * `TABLE_LIMITS.depth`, at the results budget and at a table that reaches itself
  * any other way.
  */
@@ -20,7 +23,8 @@ import { rollFormula } from '../tools/diceFormula';
 import { parseFormula, type ParsedFormula } from '../tools/parseFormula';
 import type { RarityOption } from '../types/randomTableTypes';
 import { TABLE_LIMITS, type RandomTable, type TableRow } from './tableModel';
-import { rollTable } from './tableRoller';
+import { drawCall } from './callDraws';
+import { parseTableCall, type TableCall } from './tableCalls';
 import { generatorItem, generatorText, rollGenerator } from './generatorRoller';
 
 /** A number rolled inside the text: its formula, its total and where the total stands. */
@@ -107,10 +111,6 @@ export function inlineDice(cell: string): string[] {
   });
 }
 
-function linkTarget(inner: string): string {
-  return inner.split('|')[0]!.trim();
-}
-
 /**
  * The row a link to the table it stands in rolls it again without: the cell's own row, when that
  * table is the one rolled last and was not rolled before it on the way here. Any other way back
@@ -123,34 +123,92 @@ function rerolledRow(linked: LinkedTable, context: CellContext): TableRow | null
   return linked.table.rows.find((candidate) => candidate.index === row.index) ?? null;
 }
 
-/** The text a linked table rolls into, or null to keep the link as written. */
-async function rollLinked(target: string, context: CellContext, stopped: NestingStop[]): Promise<ResolvedCell | null> {
-  const linked = await context.resolver.resolve(target, context.fromPath);
-  if (!linked) return null;
+/** The table a call names; a link that names a note as written, count and modifier included, is that note. */
+async function resolveCall(inner: string, context: CellContext): Promise<{ call: TableCall; linked: LinkedTable } | null> {
+  const call = parseTableCall(inner);
+  if (call.target !== call.link) {
+    const literal = await context.resolver.resolve(call.link, context.fromPath);
+    if (literal) return { call: parseTableCall(inner, { head: false }), linked: literal };
+  }
+  const linked = await context.resolver.resolve(call.target, context.fromPath);
+  return linked ? { call, linked } : null;
+}
+
+/** The result column a call reads, by its header in any case; -1 for a header the table lacks. */
+function columnOf(table: RandomTable, name: string | undefined): number {
+  if (name === undefined) return 0;
+  const wanted = name.trim().toLowerCase();
+  return table.columns.findIndex((column) => column.trim().toLowerCase() === wanted);
+}
+
+/** The text a linked table rolls into, as many times as the call asks, or null to keep the link as written. */
+async function rollLinked(inner: string, context: CellContext, stopped: NestingStop[]): Promise<ResolvedCell | null> {
+  const found = await resolveCall(inner, context);
+  if (!found) return null;
+  const { call, linked } = found;
   const without = rerolledRow(linked, context);
   if (context.trail.includes(linked.key) && !without) return stop('loop', stopped);
   if (context.trail.length >= TABLE_LIMITS.depth) return stop('depth', stopped);
   if (context.budget.results <= 0) return stop('results', stopped);
-  context.budget.results--;
-  if (linked.kind === 'view') {
-    const [item] = rollLoot(linked.items, {
+  const column = linked.kind === 'table' ? columnOf(linked.table, call.column) : 0;
+  if (column < 0) return null;
+  const times = call.times ? Math.max(rollFormula(call.times, context.random).total, 0) : 1;
+  const count = Math.min(times, context.budget.results);
+  if (count < times) stopped.push('results');
+  context.budget.results -= count;
+  if (linked.kind === 'view') return joinCells(drawFromView(linked.items, count, call.unique, context), call.separator);
+  if (linked.generator) {
+    const rolled: ResolvedCell[] = [];
+    for (let i = 0; i < count; i++) rolled.push(await rollLinkedGenerator(linked, linked.generator, context));
+    return joinCells(rolled, call.separator);
+  }
+  const draws = drawCall(linked.table, {
+    count, unique: call.unique, random: context.random, modifier: call.modifier, at: call.at, roll: call.roll,
+    ...(without && { exclude: new Set([without]) }),
+  });
+  // A table whose every row rolls it again has nothing else to give.
+  if (without && draws.length === 0 && count > 0) return stop('loop', stopped);
+  const rolled: ResolvedCell[] = [];
+  for (const draw of draws) {
+    if (!draw.row) continue;
+    const item = linked.items?.[draw.row.index];
+    const cell = await resolveCell(draw.row.cells[column] ?? '', {
+      ...context,
+      fromPath: linked.notePath,
+      trail: [...context.trail, linked.key],
+      row: draw.row,
+    });
+    rolled.push(item ? { ...cell, items: [toDraw(item, context.currency, context.rarities), ...cell.items] } : cell);
+  }
+  return joinCells(rolled, call.separator);
+}
+
+/** `count` items of a Base view, as the loot roller draws them; with `unique`, never one twice. */
+function drawFromView(items: readonly LootItem[], count: number, unique: boolean, context: CellContext): ResolvedCell[] {
+  const drawn: ResolvedCell[] = [];
+  const seen = new Set<string>();
+  for (let i = 0; i < count; i++) {
+    const [item] = rollLoot(unique ? items.filter((candidate) => !seen.has(candidate.id)) : items, {
       count: 1, currency: context.currency, random: context.random, ...(context.rarities && { rarity: { rarities: context.rarities } }),
     });
-    return item ? { ...nothing(), text: item.name, items: [item] } : nothing();
+    if (!item) break;
+    seen.add(item.notePath);
+    drawn.push({ ...nothing(), text: item.name, items: [item] });
   }
-  if (linked.generator) return rollLinkedGenerator(linked, linked.generator, context);
-  const [draw] = rollTable(linked.table, { count: 1, random: context.random, ...(without && { exclude: new Set([without]) }) });
-  // A table whose every row rolls it again has nothing else to give.
-  if (without && !draw) return stop('loop', stopped);
-  if (!draw?.row) return nothing();
-  const item = linked.items?.[draw.row.index];
-  const cell = await resolveCell(draw.row.cells[0] ?? '', {
-    ...context,
-    fromPath: linked.notePath,
-    trail: [...context.trail, linked.key],
-    row: draw.row,
-  });
-  return item ? { ...cell, items: [toDraw(item, context.currency, context.rarities), ...cell.items] } : cell;
+  return drawn;
+}
+
+/** Several results as one, `separator` between their texts; ", " as Rollem joins them. */
+function joinCells(cells: readonly ResolvedCell[], separator = ', '): ResolvedCell {
+  const joined = nothing();
+  for (const cell of cells) {
+    if (joined.text !== '' && cell.text !== '') joined.text += separator;
+    joined.rolls.push(...cell.rolls.map((roll) => ({ ...roll, at: roll.at + joined.text.length })));
+    joined.text += cell.text;
+    joined.stopped.push(...cell.stopped);
+    joined.items.push(...cell.items);
+  }
+  return joined;
 }
 
 /** A linked generator rolled whole: its name and parts as one line, its item and its parts' items. */
@@ -191,7 +249,7 @@ export async function resolveCell(cell: string, context: CellContext): Promise<R
     const code = match[1]?.trim();
     const linkInner = match[2] ?? (code ? LINK_ONLY.exec(code.replace(DICE_PREFIX, ''))?.[1] : undefined);
     if (linkInner !== undefined) {
-      const nested = await rollLinked(linkTarget(linkInner), context, stopped);
+      const nested = await rollLinked(linkInner, context, stopped);
       if (nested) {
         rolls.push(...nested.rolls.map((roll) => ({ ...roll, at: roll.at + text.length })));
         stopped.push(...nested.stopped);
