@@ -176,10 +176,8 @@ export interface ViewAtlasState extends ViewState, UIActions {
   setTokenPositions: (positions: Array<{id: string, x: number, y: number}>) => void;
   /** Puts `ids` above every other token in the map, preserving their relative order (`raiseTokens`). */
   raiseTokens: (ids: readonly string[]) => void;
-  /**
-   * The pointer lets go of the tokens it dragged: `placeTokens` puts them at `positions`, on top
-   * of every other token, and they are no longer held. One write, so sight works the drop out once. `art`: the levels' maps as drawn, through which a token falls; `behind`: where those that came along behind them go (`placeFollowers`).
-   */
+  /** The pointer lets go of the tokens it dragged: `placeTokens` puts them at `positions`, on top
+   * of every other token, and they are no longer held. One write, so sight works the drop out once. `art`: the levels' maps as drawn, through which a token falls; `behind`: where those that came along behind them go (`placeFollowers`). */
   dropTokens: (positions: readonly TokenPlace[], art?: ArtFloors, behind?: readonly TokenPlace[]) => void;
   /** Deletes every selected token, drawing, text and pin in one undo step. */
   deleteSelected: () => void;

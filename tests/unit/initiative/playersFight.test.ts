@@ -251,7 +251,7 @@ describe('a scene opened again while somebody hidden acts', () => {
 
   it('believes nothing damaged', async () => {
     const store = fight(['ghost?', 'a']);
-    for (const damage of [{ order: 42 }, { order: [1] }, { round: -1 }, { round: 'one' }, { holder: 7 }]) {
+    for (const damage of [{ order: 42 }, { order: [1] }, { round: -1 }, { round: 9 }, { round: 'one' }, { holder: 7 }]) {
       expect(shown(await reopened(store, (initiative) => { Object.assign(initiative.seenTurn as object, damage); })), JSON.stringify(damage)).toBe('1 - [a]');
     }
     expect(shown(await reopened(store, (initiative) => { initiative.seenTurn = 'soon'; }))).toBe('1 - [a]');
