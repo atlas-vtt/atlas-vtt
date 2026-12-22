@@ -6,6 +6,7 @@ export const pinMenu: Translation = {
   'pinMenu.edit': 'Modifier l\'épingle',
   'pinMenu.rollEncounter': 'Tirer une rencontre',
   'pinMenu.readable': 'Révéler aux joueurs',
+  'pinMenu.locked': 'Fermé aux joueurs',
   'pinMenu.showName': 'Afficher le nom',
   'pinMenu.rename': 'Renommer…',
   'pinMenu.renameTitle': 'Nom de l\'épingle',

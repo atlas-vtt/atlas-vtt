@@ -57,6 +57,8 @@ export interface TablePlayerWindow {
   isOnline(): boolean;
   /** Play is paused for everyone at the table (`isTablePaused`). */
   isPaused(): boolean;
+  /** Players may move tokens on the player window (`playersMoveTokens`). */
+  movesTokens(): boolean;
   isTrueScale(): boolean;
   isCurtained(): boolean;
   handoutShown(): boolean;
@@ -104,8 +106,9 @@ export function remoteCombat(source: TableSource): RemoteCombat | null {
 /** Whom the curtain and the pause reach: the player window while it is open, online players while a table runs. */
 const reachesPlayers = (player: TablePlayerWindow): boolean => player.isOpen() || player.isOnline();
 
-/** TrueScale pins the player window's camera and no table runs: the bar offers no pause then. */
-const pinnedByTrueScale = (player: TablePlayerWindow): boolean => player.isOpen() && player.isTrueScale() && !player.isOnline();
+/** TrueScale pins the player window's camera and nobody may move tokens: the bar offers no pause then, but always the way out of one. */
+const nothingToPause = (player: TablePlayerWindow): boolean =>
+  player.isOpen() && player.isTrueScale() && !player.isOnline() && !player.movesTokens() && !player.isPaused();
 
 export function remotePlayer(source: TableSource): RemotePlayer {
   const { player } = source;
@@ -114,7 +117,7 @@ export function remotePlayer(source: TableSource): RemotePlayer {
   return {
     open,
     presented: loadedMap(source)?.presented() ?? false,
-    frozen: reached && player.isPaused() && !pinnedByTrueScale(player),
+    frozen: reached && player.isPaused(),
     trueScale: open && player.isTrueScale(),
     hidden: reached && player.isCurtained(),
     handout: player.handoutShown(),
@@ -196,7 +199,7 @@ export function runTableCommand(source: TableSource, command: TableCommand): Tab
       return runPlayerWindow(player);
     case 'freeze':
       if (!reachesPlayers(player)) return 'no-player-window';
-      if (pinnedByTrueScale(player)) return 'true-scale';
+      if (nothingToPause(player)) return 'true-scale';
       player.toggleFreeze();
       return null;
     case 'curtain':

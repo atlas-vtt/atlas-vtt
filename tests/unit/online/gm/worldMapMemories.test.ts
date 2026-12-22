@@ -2,12 +2,52 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SettingsService } from '../../../../src/app/services/SettingsService';
 import { tableControlsStore } from '../../../../src/app/stores/tableControlsStore';
-import { editScene } from '../../../helpers/worldMapVault';
-import { ANA_PNG, BEN_PNG, handed, litWorld, signsAcross } from './litWorld.ts';
+import { floorMemoryFolder } from '../../../../src/app/campaigns/exploredFolders';
+import { campaignMemories } from '../../../../src/app/plugin/campaignMemories';
+import { WorldMapReads } from '../../../../src/app/services/worldMapReads';
+import { ART, editScene, path } from '../../../helpers/worldMapVault';
+import type { InMemoryApp } from '../../../mocks/inMemoryVault';
+import { memoryCampaigns } from '../../../mocks/memoryCampaigns';
+import { ANA_PNG, BEN_PNG, campaignFolder, decode, handed, litWorld, signsAcross } from './litWorld.ts';
 
 afterEach(() => {
   vi.restoreAllMocks();
   tableControlsStore.setState({ playMode: 'table' });
+});
+
+describe('a scene\'s other floor, left unset by the GM', () => {
+  /** The world with a cellar beside it, of which Ana alone explored something. */
+  async function withCellar(onPlayersMap?: boolean): Promise<InMemoryApp> {
+    const memory = await litWorld();
+    editScene(memory, 'World', (scene) => {
+      scene.version = 5;
+      scene.state.levels = [
+        { id: 'surface', name: 'Surface', elevation: { bottom: 0, top: 10 }, background: `${ART}/world.webp` },
+        { id: 'cellar', name: 'Cellar', elevation: { bottom: -10, top: 0 }, background: `${ART}/house.webp`, ...(onPlayersMap !== undefined && { onPlayersMap }) },
+      ];
+    });
+    await memory.app.vault.createBinary(`${floorMemoryFolder(campaignFolder('one'), path('World'), 'cellar')}/ana.png`, ANA_PNG.buffer);
+    return memory;
+  }
+  const floorsOf = async (memory: InMemoryApp): Promise<(number | undefined)[]> => {
+    const files = await handed(memory, ['ana', 'ben']);
+    return ['ana', 'ben'].map((player) => files.get(player)?.map.floors?.[0]?.length);
+  };
+
+  it('is offered to the player who explored some of it and to no other, and to nobody once switched off', async () => {
+    expect(await floorsOf(await withCellar())).toEqual([2, undefined]);
+    expect(await floorsOf(await withCellar(false))).toEqual([undefined, undefined]);
+  });
+
+  it('is told apart in Scene Levels as explored, by the same reading of the players\' memories', async () => {
+    const memory = await withCellar();
+    const reads = new WorldMapReads(decode).begin();
+    const scene = (await reads.scene(memory.app, path('World')))!;
+    const memories = campaignMemories(memory.app, 'one', () => memoryCampaigns([{ id: 'one', name: 'one', createdAt: 1, worldMap: 'world' }]));
+    expect([...await reads.explored(path('World'), scene, memories)]).toEqual(['cellar']);
+    editScene(memory, 'World', ({ state }) => { state.lighting = { enabled: false, ambient: 0 }; });
+    expect([...await reads.explored(path('World'), (await reads.scene(memory.app, path('World')))!, memories)]).toEqual([]);
+  });
 });
 
 describe('a lit map of the book under each player\'s own sight', () => {

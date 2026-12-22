@@ -3,6 +3,7 @@ import type { GmMessage } from '../../protocol/index.ts';
 import { setLootRecipientSource } from '../../../loot/lootRecipients';
 import type { ArmedCards } from '../armedCards.ts';
 import { companionTimers } from '../companionTimers.ts';
+import { atlasPlayerSettings } from '../atlasLighting.ts';
 import { readFogPicture } from '../fogPictureFile.ts';
 import type { Ownership } from '../ownership.ts';
 import type { VaultImage } from '../TokenShare.ts';
@@ -15,6 +16,7 @@ import type { ResourceWrites } from './resourceWrites.ts';
 import { gatedQuestAsset, gatedQuests, onQuestsChange } from './questGate.ts';
 import { gatedRests } from './restGate.ts';
 import { gatedStatblocks } from './statblockGate.ts';
+import { drawLights } from './lightPicture.ts';
 import { gatedWorldMap, onWorldMapChange } from './worldMapGate.ts';
 import { AssetService } from '../../../services/AssetService';
 import { showNotice } from '../../../ui/notice';
@@ -83,7 +85,9 @@ export function tableBook(ports: TableBookPorts): TableBook {
     },
     worldMap: () => gatedWorldMap(),
     readFogPicture: (path) => readFogPicture(app, path),
+    drawLights,
     foundPins: () => ports.foundPins(),
+    pinTicks: () => atlasPlayerSettings(app).tickFoundPins !== false,
     notice: (text) => showNotice(text),
     quests: async () => storedQuests.of(await gatedQuests()),
     editResource: (edit, answer) => {

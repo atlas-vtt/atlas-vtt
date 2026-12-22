@@ -6,6 +6,7 @@ import type { ArmedCards } from '../armedCards.ts';
 import type { AssetStoring } from '../assets/assetUses.ts';
 import type { Timers } from '../companionTimers.ts';
 import type { FogPictureFile } from '../fogPicture.ts';
+import type { LightDrawer } from './lightPicture.ts';
 import type { KnownPlayer, OwnedToken } from '../ownership.ts';
 import type { VaultImage } from '../TokenShare.ts';
 import type { BookScene } from './bookScene.ts';
@@ -41,8 +42,12 @@ export interface BookSharePorts extends Timers {
   worldMap(): Promise<WorldMapAnswer>;
   /** The vault's picture at a path as players may be sent it as the fog of a map of the book; without it that fog is plain. */
   readFogPicture?(path: string): Promise<FogPictureFile | null>;
+  /** Draws the lights of a map of the book players see all of; without it such a map shows by its ambient light alone. */
+  drawLights?: LightDrawer | undefined;
   /** The log entries that tell who found readable pins, by `foundPinKey`: the world map's signs show them found. */
   foundPins?(): ReadonlyMap<string, string>;
+  /** Whether a found sign bears a tick; it does without. */
+  pinTicks?(): boolean;
   /** Tells the GM something they need to act on (a world map whose image cannot be sent). */
   notice(text: string): void;
   /** The quests of the campaign being played, as players read them: the same for every character. */

@@ -3,6 +3,8 @@ import type { Message } from '../../types';
 export const lpv = {
   'lpv.shared': 'Player window and online',
   'lpv.playerWindow': 'Player window',
+  'lpv.playersMoveTokens': 'Players may move tokens',
+  'lpv.playersMoveTokensHint': "The party's tokens can be dragged on the player window, by touch or mouse.",
   'lpv.online': 'Online play',
   'lpv.tokens': 'Tokens',
   'lpv.resourceVisibility': 'Resource visibility',
@@ -17,6 +19,8 @@ export const lpv = {
   'lpv.openWindow': 'Open player window',
   'lpv.playersDraw': 'Players may draw',
   'lpv.playersDrawHint': 'Online players get a Draw tool of their own. You can change and clear what they draw.',
+  'lpv.tickFoundPins': 'Tick opened pins',
+  'lpv.logFoundPins': 'Log opened pins',
   'lpv.playersOpenDoors': 'Players may ask to open doors',
   'lpv.playersOpenDoorsHint': 'Online players at a closed door can ask you to open it. You get a notice and decide on the map.',
   'lpv.sharedVision': 'Shared vision',

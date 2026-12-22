@@ -51,7 +51,7 @@ export const initiative: Translation = {
   'initiative.turnBanner': 'Баннер хода',
   'initiative.turnBannerHint': 'Когда ход переходит, на мгновение показывает, чей он, вам и игрокам',
   'initiative.movesOnTurn': 'Игроки двигаются только в свой ход',
-  'initiative.movesOnTurnHint': 'Во время боя онлайн-игроки могут двигать свой токен, только пока у него ход',
+  'initiative.movesOnTurnHint': 'Во время боя игроки могут двигать свой токен, только пока у него ход',
   'initiative.bannerTurn': 'Ход',
   'initiative.bannerRound': 'Раунд {round}',
   'initiative.combatStarted': 'Бой начался',

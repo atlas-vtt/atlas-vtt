@@ -11,13 +11,14 @@ import { useAtlasUI } from "../../../react/root/AtlasUIContext"
 import { runInBackground } from "../../../utils/backgroundTask"
 import { playerWindowStore } from "../../../stores/playerWindowStore"
 import { tableControlsStore } from "../../../stores/tableControlsStore"
-import { isTablePaused, setTableCurtain, toggleTablePause } from "../../../services/tableControls"
+import { setTableCurtain, toggleTablePause } from "../../../services/tableControls"
 import { useKeepInView } from "../primitives/useKeepInView"
 import { ToolButton } from "../primitives/ToolButton"
 import { TooltipProvider } from "../primitives/tooltip"
 import { cn } from "../../../../utils/cn"
 import { t } from "../../../i18n"
 import { TrueScalePanel } from "../true-scale/TrueScalePanel"
+import { FreezeButton } from "./FreezeButton"
 import { FullScreenButton } from "./FullScreenButton"
 import { PlayersSeeMenu } from "./PlayersSeeMenu"
 import { takeBackHandout, useHandoutShown } from "./playerHandout"
@@ -53,17 +54,16 @@ function useDismiss(root: RefObject<HTMLElement | null>, open: boolean, close: (
  * The player window bar (GM only, below the scene tabs while the player window is open or an online
  * table runs), with the look and corners of the undo/redo bar. First the button that opens the player
  * window (for a shared screen beside online play) and closes it once it is open; then, for the player
- * window, TrueScale and full screen on the TV. For everyone at the table: the curtain and pausing play
- * (disabled while TrueScale pins the window and no table runs). Then what players see (with how online
+ * window, TrueScale, full screen on the TV and freezing it while play goes on. For everyone at the table:
+ * the curtain and pausing play (disabled where it would stop nothing: TrueScale pins the window, no table runs
+ * and nobody may move tokens on the window). Then what players see (with how online
  * players play while a table runs), and, while players are handed an image or loot, taking it back. The handout's button comes last, so nothing moves under the pointer when it comes or goes.
  */
 export function PlayerWindowBar({ view }: { view: AtlasView | null }): React.ReactElement | null {
   const isOpen = useStore(playerWindowStore, (s) => s.isOpen)
   const curtain = useStore(tableControlsStore, (s) => s.curtain)
   const online = useStore(tableControlsStore, (s) => s.online)
-  // Read for its changes; what the button shows is `isTablePaused`, which also counts a window frozen another way
-  useStore(tableControlsStore, (s) => s.paused)
-  useStore(playerWindowStore, (s) => s.isFrozen)
+  const paused = useStore(tableControlsStore, (s) => s.paused)
   const handoutShown = useHandoutShown()
   const settings = useAtlasSettings()
   const { app } = useAtlasUI()
@@ -82,9 +82,9 @@ export function PlayerWindowBar({ view }: { view: AtlasView | null }): React.Rea
   useDismiss(rootRef, menu !== null, closeMenu)
 
   if ((!isOpen && !online) || !settings) return null
-  // TrueScale freezes with the pin on its frame; the button stays, so the bar keeps its shape
   const trueScale = isOpen && (service?.isTrueScale() ?? false)
-  const paused = isTablePaused()
+  const playersMove = online || (isOpen && settings.get("localPlayerView").playersMoveTokens === true)
+  const nothingToPause = trueScale && !playersMove && !paused
   const toggleMenu = (which: BarMenu) => (): void => setMenu((open) => (open === which ? null : which))
   return (
     <TooltipProvider delayDuration={300}>
@@ -118,6 +118,7 @@ export function PlayerWindowBar({ view }: { view: AtlasView | null }): React.Rea
                 tooltipSide="bottom"
               />
               <FullScreenButton />
+              <FreezeButton trueScale={trueScale} />
             </>
           )}
           <ToolButton
@@ -129,10 +130,10 @@ export function PlayerWindowBar({ view }: { view: AtlasView | null }): React.Rea
           />
           <ToolButton
             icon={paused ? Play : Pause}
-            label={trueScale && !online ? t("playerBar.freezeTrueScale") : paused ? t("playerBar.unfreeze") : t("playerBar.freeze")}
-            {...(online && !paused && { subtitle: t("playerBar.freezeOnline") })}
+            label={paused ? t("playerBar.unfreeze") : t("playerBar.freeze")}
+            {...(playersMove && !paused && { subtitle: t("playerBar.freezeOnline") })}
             isActive={paused}
-            disabled={trueScale && !online}
+            disabled={nothingToPause}
             onClick={toggleTablePause}
             tooltipSide="bottom"
           />

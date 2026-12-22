@@ -22,6 +22,8 @@ export interface PlayerDragPorts {
   now(): number;
   setTimer(run: () => void, ms: number): number;
   clearTimer(timer: number): void;
+  /** How fast a player may send drag messages; without it as fast as `DRAG_BURST` and `DRAGS_PER_SECOND` say. */
+  readonly rate?: MoveRate;
 }
 
 /** A player's drag the GM follows: whose, which token (by GM id and by the id the player knows), and where it was taken from. */
@@ -53,7 +55,7 @@ const loaded = (state: MoveState): boolean => playable(state);
 export class PlayerDrags {
   private readonly store: MoveStore;
   private readonly ports: PlayerDragPorts;
-  private readonly rate = new MoveRate(DRAG_BURST, DRAGS_PER_SECOND);
+  private readonly rate: MoveRate;
   /** The drags under way, by GM token id. */
   private readonly live = new Map<string, LiveDrag>();
   /** Drags the GM took over, by player and token: the rest of that drag, and its drop, are not taken. */
@@ -69,6 +71,7 @@ export class PlayerDrags {
   constructor(store: MoveStore, ports: PlayerDragPorts) {
     this.store = store;
     this.ports = ports;
+    this.rate = ports.rate ?? new MoveRate(DRAG_BURST, DRAGS_PER_SECOND);
   }
 
   /** Whether the GM is pressing or dragging tokens: the players' drags then wait. */

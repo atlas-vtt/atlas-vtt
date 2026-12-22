@@ -28,6 +28,8 @@ export const lpv = {
 
   "lpv.shared": "Finestra giocatori e online",
   "lpv.playerWindow": "Finestra giocatori",
+  "lpv.playersMoveTokens": "I giocatori possono muovere i token",
+  "lpv.playersMoveTokensHint": "I token del gruppo si trascinano nella finestra giocatori, con il dito o il mouse.",
   "lpv.online": "Gioco online",
   "lpv.tokens": "Pedine",
   "lpv.resourceVisibility": "Visibilità delle risorse",
@@ -38,6 +40,8 @@ export const lpv = {
   "lpv.initiativeOff": "Mostra il pannello dell'iniziativa per disporlo",
   "lpv.playersDraw": "I giocatori possono disegnare",
   "lpv.playersDrawHint": "I giocatori online ricevono un proprio strumento Disegno. Puoi modificare e cancellare ciò che disegnano.",
+  "lpv.tickFoundPins": "Spunta i segnaposto aperti",
+  "lpv.logFoundPins": "Annota i segnaposto aperti nel registro",
   'lpv.playersOpenDoors': 'I giocatori possono chiedere di aprire le porte',
   'lpv.playersOpenDoorsHint': 'I giocatori online davanti a una porta chiusa possono chiederti di aprirla. Ricevi un avviso e decidi sulla mappa.',
   'lpv.sharedVision': 'Visione condivisa',
