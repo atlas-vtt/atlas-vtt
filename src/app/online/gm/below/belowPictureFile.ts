@@ -3,8 +3,10 @@ import { imageToWorld, imageWorldRect, worldToImage, type ImageSize, type MapStr
 import { readLevelArt } from '../../../pixi/lighting/belowLevelsHost';
 import { mapImageSourceFor } from '../../../MapLoader';
 import { VIEWED, VOID, type LevelStack } from '../../../levels/levelStack';
+import { roofPlacement } from '../../../levels/roofs';
 import { snapshotGrid, type SnapshotGrid } from '../../../pixi/lighting/levels/belowSnapshot';
 import { MosaicCanvasService } from '../../../pixi/mosaicCanvas/MosaicCanvasService';
+import { windowOver } from '../../../pixi/mosaicCanvas/pyramid';
 import type { BelowPicture, BelowPictureRequest, BelowPictures } from './belowPicture.ts';
 
 /** How sharp the floors below are kept: they are drawn at a world pixel at best, as on the GM's own map. */
@@ -43,26 +45,29 @@ function rasterOf({ box, cells }: LevelStack, shade: (value: number) => readonly
   return context;
 }
 
-/** Draws the part of a map image that lies in the snapshot, as the scene places the image. */
-async function drawImage(app: App, context: Context, path: string | null, placement: MapStretch, gridSize: number | undefined, grid: SnapshotGrid): Promise<void> {
+/** Draws the part of a map image that lies in the snapshot, where `placed` puts an image of its size; that size, or null where there is no image. */
+async function drawImage(app: App, context: Context, path: string | null, placed: (size: ImageSize) => MapStretch, gridSize: number | undefined, grid: SnapshotGrid): Promise<ImageSize | null> {
   const source = mapImageSourceFor(app, path, gridSize);
-  if (source.kind !== 'file' && source.kind !== 'video') return;
+  if (source.kind !== 'file' && source.kind !== 'video') return null;
   const service = MosaicCanvasService.forApp(app);
   const opened = await service.open(source.file);
   try {
     const { width, height } = opened.pyramid;
     const size: ImageSize = { width, height };
+    const placement = placed(size);
     const stackTexel = grid.texel * grid.sub;
     const [left, top, right, bottom] = [grid.x * stackTexel, grid.y * stackTexel, (grid.x + grid.columns) * stackTexel, (grid.y + grid.rows) * stackTexel];
     const corners = [[left, top], [right, top], [right, bottom], [left, bottom]].map(([x, y]) => worldToImage({ x: x!, y: y! }, size, placement));
     const x = Math.max(0, Math.floor(Math.min(...corners.map((corner) => corner.x))));
     const y = Math.max(0, Math.floor(Math.min(...corners.map((corner) => corner.y))));
     const rect = { x, y, width: Math.min(width, Math.ceil(Math.max(...corners.map((corner) => corner.x)))) - x, height: Math.min(height, Math.ceil(Math.max(...corners.map((corner) => corner.y)))) - y };
-    if (rect.width <= 0 || rect.height <= 0) return;
+    if (rect.width <= 0 || rect.height <= 0) return size;
     // As many pixels as the snapshot shows of it, never more than the image has.
     const world = imageWorldRect(size, placement);
     const scale = Math.min(1, Math.max(world.width / width, world.height / height) / grid.texel);
-    const bitmap = await service.window(opened.handle, rect, Math.max(1, Math.ceil(Math.max(rect.width, rect.height) * scale)));
+    const maxSide = Math.max(1, Math.ceil(Math.max(rect.width, rect.height) * scale));
+    const { rect: asked, covers } = windowOver(opened.pyramid, rect, maxSide);
+    const bitmap = await service.window(opened.handle, asked, maxSide);
     try {
       // The image's pixels to the world, and the world to the snapshot.
       const [origin, across, down] = [[0, 0], [1, 0], [0, 1]].map(([u, v]) => imageToWorld({ x: u!, y: v! }, size, placement)) as [{ x: number; y: number }, { x: number; y: number }, { x: number; y: number }];
@@ -70,11 +75,12 @@ async function drawImage(app: App, context: Context, path: string | null, placem
       context.save();
       context.setTransform((across.x - origin.x) * by, (across.y - origin.y) * by, (down.x - origin.x) * by, (down.y - origin.y) * by, (origin.x - left) * by, (origin.y - top) * by);
       context.imageSmoothingQuality = 'high';
-      context.drawImage(bitmap, rect.x, rect.y, rect.width, rect.height);
+      context.drawImage(bitmap, covers.x, covers.y, covers.width, covers.height);
       context.restore();
     } finally {
       bitmap.close();
     }
+    return size;
   } finally {
     service.close(opened.handle);
   }
@@ -96,8 +102,8 @@ async function drawBelow(app: App, { stack, floors, gridSize }: BelowPictureRequ
   const picture = canvasOf(grid.width, grid.height);
   for (const [at, floor] of floors.entries()) {
     const part = canvasOf(grid.width, grid.height);
-    await drawImage(app, part, floor.background, floor.placement, gridSize, grid);
-    if (floor.roof !== null) await drawImage(app, part, floor.roof, floor.placement, gridSize, grid);
+    const map = await drawImage(app, part, floor.background, () => floor.placement, gridSize, grid);
+    if (floor.roof !== null) await drawImage(app, part, floor.roof, (roof) => roofPlacement(floor.placement, map, roof), gridSize, grid);
     const mask = rasterOf(stack, (value) => [0, value === at + VIEWED + 1 ? 255 : 0]);
     part.globalCompositeOperation = 'destination-in';
     part.imageSmoothingEnabled = false;

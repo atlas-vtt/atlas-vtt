@@ -192,3 +192,23 @@ export function rectAtLevel(level: PyramidLevel, rect: PixelRect): PixelRect {
   const bottom = Math.min(level.height, Math.ceil((rect.y + rect.height) / factor));
   return { x, y, width: Math.max(0, right - x), height: Math.max(0, bottom - y) };
 }
+
+/** A window of the map as it is asked for (`rect`, level-0 pixels) and what of the image its bitmap covers (`covers`, natural pixels). */
+export interface MapWindow {
+  readonly rect: PixelRect;
+  readonly covers: PixelRect;
+}
+
+/**
+ * The window that shows `rect` (natural pixels) within `maxSide` a side. It is read at a level whose pixels are
+ * coarser, and rounds outward to whole ones: its bitmap covers a little more than `rect`, and drawn over `rect` alone it
+ * would lie shifted and squeezed.
+ */
+export function windowOver(p: Pyramid, rect: PixelRect, maxSide: number): MapWindow {
+  const base = p.levels[0]!;
+  const [x, y] = [Math.floor(rect.x / base.scaleX), Math.floor(rect.y / base.scaleY)];
+  const asked = { x, y, width: Math.ceil((rect.x + rect.width) / base.scaleX) - x, height: Math.ceil((rect.y + rect.height) / base.scaleY) - y };
+  const level = windowLevel(p, asked, maxSide);
+  const part = rectAtLevel(level, asked);
+  return { rect: asked, covers: { x: part.x * level.scaleX, y: part.y * level.scaleY, width: part.width * level.scaleX, height: part.height * level.scaleY } };
+}
