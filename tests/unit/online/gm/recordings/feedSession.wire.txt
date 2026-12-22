@@ -99,12 +99,11 @@
 >cara marks live:marks 1dfbb0867181f376
 # Ana draws
 >ana annotations 210fae9ef94ee299
->ana draw-mine f2220177a5701165
+>ana draw-mine d987293375bcd8f3
 >ben annotations cac6b517a3fa3bc1
 >ben draw-mine ccad625c42b904df
 >cara annotations 07225b242e435431
 >cara draw-mine ccad625c42b904df
->ana draw-mine d987293375bcd8f3
 # resyncs
 >ana tokens#2 f41afb64e86c5744
 >ana fog#2 bae845450ba2d9eb
