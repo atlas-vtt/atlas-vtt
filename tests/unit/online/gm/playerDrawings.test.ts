@@ -96,6 +96,60 @@ describe('a drawing a player makes', () => {
   });
 });
 
+describe('a stamp a player places', () => {
+  const stamp = (x: number, y: number, icon = 'treasure', colour = '#3fa7d6', size: 's' | 'm' | 'l' | 'xl' = 'm'): { t: 'draw-stamp' } & Record<string, unknown> => ({ t: 'draw-stamp', scene: SCENE, n: next(), x, y, icon, look: { colour, size } });
+
+  it('is the GM\'s own tool\'s stamp in a colour of the player\'s choice, a cell wide at M, and theirs to change', () => {
+    const { send, drawn, mine } = table();
+    send(ANA, { ...stamp(105, 105), look: { colour: '#3fa7d6', size: 'm', seeThrough: true }, width: 9000, hidden: true });
+    expect(drawn()).toHaveLength(1);
+    expect(drawn()[0]).toMatchObject({ type: 'icon', icon: 'treasure', color: '#3fa7d6', width: CELL, opacity: 1, points: [{ x: 105, y: 105 }], by: ANA });
+    expect(drawn()[0]).not.toHaveProperty('hidden');
+    const [id] = Object.keys(mine(ANA).drawings);
+    send(ANA, { t: 'draw-change', scene: SCENE, n: next(), ids: [id!], style: { icon: 'trap' } });
+    expect(drawn()[0]).toMatchObject({ icon: 'trap' });
+    expect(Object.keys(mine(BEN).drawings)).toEqual([]);
+  });
+
+  it('grows and turns with its handles, up to the size a player\'s may have', () => {
+    const { send, drawn, mine, refusals } = table();
+    send(ANA, stamp(500, 500));
+    const ids = Object.keys(mine(ANA).drawings);
+    // Twice as large about its centre, and a quarter turned.
+    send(ANA, { t: 'draw-change', scene: SCENE, n: next(), ids, map: [0, 2, -2, 0, 1500, -500, 90] });
+    expect(drawn()[0]).toMatchObject({ width: 2 * CELL, rotation: 90 });
+    expect(drawn()[0]?.points[0]?.x).toBeCloseTo(500);
+    expect(drawn()[0]?.points[0]?.y).toBeCloseTo(500);
+    send(ANA, { t: 'draw-change', scene: SCENE, n: next(), ids, map: [8, 0, 0, 8, -3500, -3500, 0] });
+    expect(refusals()).toEqual(['place']);
+    expect(drawn()[0]).toMatchObject({ width: 2 * CELL });
+  });
+
+  it('is refused with a symbol Atlas does not have, off the map, and once the player has all the drawings one may', () => {
+    const { send, drawn, refusals, store, mine } = table();
+    send(ANA, stamp(100, 100, 'no-such-symbol'));
+    send(ANA, stamp(-CELL * (DRAW_MARGIN_CELLS + 1), 100));
+    expect(refusals()).toEqual(['shape', 'place']);
+    send(ANA, stamp(100, 100));
+    const ids = Object.keys(mine(ANA).drawings);
+    send(ANA, { t: 'draw-change', scene: SCENE, n: next(), ids, style: { icon: 'constructor' } });
+    expect(refusals().at(-1)).toBe('shape');
+    const record = drawn()[0]!;
+    runUntracked(store, () => store.setState((draft) => {
+      for (let index = 1; index < MAX_PLAYER_DRAWINGS; index += 1) draft.objects.drawings[`more-${index}`] = { ...record, id: `more-${index}` };
+    }));
+    send(ANA, stamp(200, 200));
+    expect(refusals().at(-1)).toBe('full');
+    expect(drawn()).toHaveLength(MAX_PLAYER_DRAWINGS);
+  });
+
+  it('is read only as a place, a symbol\'s key and a look', () => {
+    expect(parsePlayerMessage({ t: 'draw-stamp', scene: SCENE, n: 1, x: 5, y: 5, icon: '<svg onload>', look: LOOK })).toBeNull();
+    expect(parsePlayerMessage({ t: 'draw-stamp', scene: SCENE, n: 1, x: Number.NaN, y: 5, icon: 'trap', look: LOOK })).toBeNull();
+    expect(parsePlayerMessage({ t: 'draw-stamp', scene: SCENE, n: 1, x: 5, y: 5, icon: 'trap', look: { colour: 'url(x)', size: 'm' } })).toBeNull();
+  });
+});
+
 describe('what the GM refuses whatever a page sends', () => {
   it('takes nothing while players may not draw, and takes it again the moment they may', () => {
     const harness = table();
@@ -293,7 +347,7 @@ describe('what a player changes, removes and erases', () => {
     // The colour and the size were picked for the same two, one after the other: one step. The line's ends and the text's plate are others'.
     expect(steps(harness.history)).toBe(3);
     // The protocol has no word for these, and the GM writes none of them from a pick.
-    for (const style of [{ players: false }, { layer: 'map' }, { hidden: true }, { locked: true }, { icon: 'door' }, { width: 5000 }, { colour: '#00ff00', size: 'xl' }]) {
+    for (const style of [{ players: false }, { layer: 'map' }, { hidden: true }, { locked: true }, { width: 5000 }, { colour: '#00ff00', size: 'xl' }]) {
       expect(parsePlayerMessage({ t: 'draw-change', scene: SCENE, n: 1, ids: [line], style })).toBeNull();
     }
     for (const field of ['hidden', 'layer', 'locked', 'group']) expect(drawing()).not.toHaveProperty(field);

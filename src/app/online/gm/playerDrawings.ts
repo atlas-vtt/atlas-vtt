@@ -7,40 +7,27 @@ import { orderOnTop } from '../../annotations/annotationStack';
 import { placedBy } from '../../annotations/annotationTransform';
 import type { Annotation, AnnotationPlace } from '../../annotations/annotationTypes';
 import { drawCell } from '../../annotations/drawSizes';
+import type { LiveDrawing } from '../../annotations/madeDrawing';
 import { madeText } from '../../annotations/madeText';
 import { levelObjects } from '../../levels/levelObjects';
 import { placedOnViewedLevel } from '../../levels/sceneLevels';
 import { styleWrites, type StyleWrite } from '../../packages/components/toolbar/drawStyle';
 import { changeDrawing, changeText, newAnnotationId, newDrawing } from '../../stores/annotationWrites';
 import { removeObjectsIn } from '../../stores/sceneObjectWrites';
+import { isStampIcon } from '../../pixi/mapIcons';
 import type { DrawingStroke, TextElement } from '../../types';
 import { playable, type SceneStore } from './atlasView.ts';
 import { seeThroughWeight } from './drawCost.ts';
-import { allNearEdge, drawingPoints, drawRate, maxWrap, nearEdge, playerDrawing, playerUse, pointsOf, styleChoice, textChoices, transformOf, withinUse, writeRate } from './drawCheck.ts';
+import { allNearEdge, drawingPoints, drawRate, maxWrap, nearEdge, playerDrawing, playerStamp, playerUse, pointsOf, styleChoice, textChoices, transformOf, withinUse, writeRate } from './drawCheck.ts';
 import { JoinedSteps } from './joinedSteps.ts';
-import { MoveRate, type MapSize } from './moveCheck.ts';
+import { MoveRate } from './moveCheck.ts';
 import {
-  applyStyle, changedAnnotations, DRAWING_PLACE_FIELDS, erasedUse, isOwn, namedOwn, ownAnchors, placeAllowed, shapesAllowed, TEXT_PLACE_FIELDS, useAfter, wordsPlace, WORDS_FIELDS,
+  applyStyle, changedAnnotations, erasedUse, isOwn, namedOwn, ownAnchors, placeAllowed, placeFieldsOf, shapesAllowed, TEXT_PLACE_FIELDS, useAfter, wordsPlace, WORDS_FIELDS,
 } from './playerDrawingRules.ts';
-import { PlayerAliases, PointsAhead } from './playerDrawingState.ts';
+import { PlayerAliases, PointsAhead, type PlayerDrawingPorts } from './playerDrawingState.ts';
 import { PlayerErasing } from './playerErasing.ts';
 
 type Request = Exclude<PlayerDrawMessage, PlayerStroke | PlayerDrawPoints>;
-
-export interface PlayerDrawingPorts {
-  send(body: GmMessage, to: string): void;
-  now(): number;
-  /** Whether the GM lets players draw now (Atlas's setting, read at every message). */
-  allowed(): boolean;
-  /** Whether a player sits at the table and looks at this floor. */
-  seated(player: string): boolean;
-  /** The map's size, which drawings must stay near; null while it is unknown. */
-  map(): MapSize | null;
-  /** A request was dealt with: the players are told what is theirs now. */
-  changed(): void;
-  /** The drawing a player was making (the request `n`) was made, or was not. */
-  strokeEnded?(player: string, n: number, made: boolean): void;
-}
 
 /** The scene's drawings and texts players are told, by their ids in the GM's scene, as the `annotations` message lists those above the tokens. */
 export interface ToldIds {
@@ -158,9 +145,10 @@ export class PlayerDrawings {
     if (refusal !== null) return refusal;
     // An erasing is held to a rate of its own, which also one that is refused takes from.
     if (message.t === 'draw-erase') return this.erase(from, message);
-    if (!(message.t === 'draw-add' ? this.rate : this.writes).take(from, this.ports.now())) return 'rate';
+    if (!(message.t === 'draw-add' || message.t === 'draw-stamp' ? this.rate : this.writes).take(from, this.ports.now())) return 'rate';
     switch (message.t) {
       case 'draw-add': return this.add(from, message);
+      case 'draw-stamp': return this.keep(from, playerStamp(message, drawCell(this.store.getState().grid)), drawCell(this.store.getState().grid));
       case 'draw-text': return this.addText(from, message);
       case 'draw-change': return this.change(from, message);
       case 'draw-remove': return this.remove(from, message);
@@ -168,12 +156,16 @@ export class PlayerDrawings {
   }
 
   private add(from: string, message: PlayerDrawAdd): Verdict {
-    const state = this.store.getState();
-    const cell = drawCell(state.grid);
+    const cell = drawCell(this.store.getState().grid);
     const points = this.ahead.all(from, message.n, message.from, message.pts);
     if (points === null) return 'shape';
-    const drawing = playerDrawing(message.mode, points, message.closed === true, message.look, cell);
+    return this.keep(from, playerDrawing(message.mode, points, message.closed === true, message.look, cell), cell);
+  }
+
+  /** Writes what the GM's tool made of a request (null: nothing it makes), within the map's edge and what one player may have. */
+  private keep(from: string, drawing: LiveDrawing | null, cell: number): Verdict {
     if (drawing === null) return 'shape';
+    const state = this.store.getState();
     if (!allNearEdge(drawing.points, this.ports.map(), cell)) return 'place';
     const objects = levelObjects(state);
     const record = newDrawing(state, { ...drawing, points: [...drawing.points], by: from }, orderOnTop(state));
@@ -226,6 +218,7 @@ export class PlayerDrawings {
       const transform = transformOf(message.map);
       for (const annotation of own) places[annotation.id] = placedBy(annotation, transform);
     } else if ('style' in message) {
+      if ('icon' in message.style && !isStampIcon(message.style.icon)) return 'shape';
       const { field, value } = styleChoice(message.style);
       writes = styleWrites(field, value, own, cell);
       // A pick that styles none of them changes nothing: there is nothing to refuse.
@@ -251,7 +244,7 @@ export class PlayerDrawings {
       for (const [id, place] of Object.entries(places)) {
         const drawing = draft.objects.drawings[id];
         const text = draft.objects.texts[id];
-        if (drawing) changeDrawing(drawing, place, DRAWING_PLACE_FIELDS);
+        if (drawing) changeDrawing(drawing, place, placeFieldsOf(drawing));
         if (text) changeText(text, place, words ? WORDS_FIELDS : TEXT_PLACE_FIELDS);
       }
       for (const write of writes) applyStyle(draft, write);

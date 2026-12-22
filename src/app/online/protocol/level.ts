@@ -23,6 +23,7 @@
  * 18: a map of the book whose players' view hides anything goes with its veil (`BookMapVeil`: its fog, the party's memory of a lit scene) to a page that says it draws one (`book-parts` with `fog`), and to no other page (2026-12-17).
  * 19: a player turns their own token (`TURN_GM_LEVEL`): the page says which way it looks (`turn`), the GM turns it under the rules of a move without a place (the sender's own token, not while play is paused, not out of its turn) and says when it did not (`turn-refused`) (2026-12-17).
  * 20: what players asked for after the beta (2026-12-22):
+ *   - players place stamps where they may draw (`draw-stamp`, and a stamp's symbol among the picks of `draw-change`).
  *   - a player raises their hand (`hand`) and everyone hears whose are up (`hands`).
  */
 export const GM_LEVEL = 20;

@@ -7,7 +7,7 @@ import { changeDrawing, changeText } from '../../stores/annotationWrites';
 import type { DrawingStroke, TextElement } from '../../types';
 import type { SceneState } from './atlasView.ts';
 import { seeThroughWeight } from './drawCost.ts';
-import { allNearEdge, costAllowed, drawingPoints, fillAllowed, nearEdge, playerUse, textHeightAllowed, type PlayerUse } from './drawCheck.ts';
+import { allNearEdge, costAllowed, drawingPoints, fillAllowed, nearEdge, playerUse, stampWidthAllowed, textHeightAllowed, type PlayerUse } from './drawCheck.ts';
 import type { MapSize } from './moveCheck.ts';
 
 /**
@@ -17,11 +17,16 @@ import type { MapSize } from './moveCheck.ts';
  */
 
 /** What a player's own drawing or text may be changed in by a pick of the bars: never who sees it, where it lies, its lock, its group or its order. */
-export const DRAWING_STYLE_FIELDS = ['color', 'width', 'opacity', 'fill', 'dash', 'ends'] as const;
+export const DRAWING_STYLE_FIELDS = ['color', 'width', 'opacity', 'fill', 'dash', 'ends', 'icon'] as const;
 export const TEXT_STYLE_FIELDS = ['color', 'fontSize', 'scale', 'fontFamily', 'breaks'] as const;
 export const TEXT_LOOK_FIELDS = ['backgroundColor', 'padding', 'borderRadius', 'opacity', 'outline'] as const;
-export const DRAWING_PLACE_FIELDS = ['points', 'anchors', 'holes'] as const;
+const DRAWING_PLACE_FIELDS = ['points', 'anchors', 'holes'] as const;
+/** A stamp is moved, turned and grown as a whole. */
+const STAMP_PLACE_FIELDS = ['points', 'width', 'rotation'] as const;
 export const TEXT_PLACE_FIELDS = ['x', 'y', 'rotation', 'scale'] as const;
+
+/** What a change of place writes of a drawing: a line's width is its look's, a stamp's is its size. */
+export const placeFieldsOf = (drawing: Pick<DrawingStroke, 'type'>): readonly string[] => (drawing.type === 'icon' ? STAMP_PLACE_FIELDS : DRAWING_PLACE_FIELDS);
 
 /** The points a curve of a player's own was clicked with, as its maker is told them; none for any other drawing, and for more than a message tells. */
 export function ownAnchors(record: DrawingStroke | TextElement | undefined): { anchors?: number[] } {
@@ -100,7 +105,7 @@ export function changedAnnotations(annotations: readonly Annotation[], places: R
     let read: Annotation | null;
     if (annotation.kind === 'drawing') {
       const record: DrawingStroke = { ...annotation.record };
-      if (place) changeDrawing(record, place, DRAWING_PLACE_FIELDS);
+      if (place) changeDrawing(record, place, placeFieldsOf(record));
       for (const pick of picks) if (pick.kind === 'update') changeDrawing(record, pick.changes, DRAWING_STYLE_FIELDS);
       read = readDrawing(id, record);
     } else {
@@ -130,10 +135,10 @@ export function shapesAllowed(before: readonly Annotation[], after: readonly Ann
   });
 }
 
-/** Whether a changed annotation lies where a player's may and, a text, is of a size one may have. */
+/** Whether a changed annotation lies where a player's may and, a text or a stamp, is of a size one may have. */
 export function placeAllowed(annotation: Annotation, map: MapSize | null, cell: number): boolean {
   if (annotation.kind === 'text') return nearEdge(annotation, map, cell) && textHeightAllowed(annotation.fontSize * annotation.scale, cell);
-  return allNearEdge(annotation.points, map, cell);
+  return allNearEdge(annotation.points, map, cell) && (annotation.shape !== 'stamp' || stampWidthAllowed(annotation.width, cell));
 }
 
 /** What `player` has once `before` (theirs) read as `after`. */
