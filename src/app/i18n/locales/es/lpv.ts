@@ -28,7 +28,7 @@ export const lpv: Translation = {
   'lpv.playersDraw': 'Los jugadores pueden dibujar',
   'lpv.playersDrawHint': 'Los jugadores en línea tienen su propia herramienta de dibujo. Puedes cambiar y borrar lo que dibujan.',
   'lpv.limitMoves': 'Limitar cuánto se mueven los jugadores',
-  'lpv.limitMovesHint': 'Durante un combate, los jugadores en línea solo pueden mover un token hasta donde permite su velocidad en el turno, hasta el último tramo. A ti nunca te limita.',
+  'lpv.limitMovesHint': 'Durante un combate, los jugadores solo pueden mover un token hasta donde permite su velocidad en el turno, hasta el último tramo. A ti nunca te limita.',
   'lpv.playersOpenDoors': 'Los jugadores pueden pedir abrir puertas',
   'lpv.playersOpenDoorsHint': 'Los jugadores en línea ante una puerta cerrada pueden pedirte que la abras. Recibes un aviso y decides en el mapa.',
   'lpv.sharedVision': 'Visión compartida',

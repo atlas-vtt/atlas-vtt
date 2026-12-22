@@ -47,6 +47,8 @@ export interface WayStep {
 const DIRECTIONS = 24;
 /** How often a rope is gone over at most: each bend that gives may loosen the one beside it. */
 const TIGHTENINGS = 6;
+/** How many cells a bend is moved at most in one of them. */
+const PULLS = 32;
 /** A cost this much past what is left still is within it: 30 ft worked out as 30.000000001 is 30. */
 const TOLERANCE = 1e-6;
 
@@ -75,7 +77,7 @@ export function withCorner(way: DragWay): DragWay {
 function pulledTight(from: Point, bend: Point, to: Point, rules: WayRules): Point {
   let best = bend;
   let length = apart(from, bend) + apart(bend, to);
-  for (let moved = true; moved;) {
+  for (let pull = 0, moved = true; moved && pull < PULLS; pull += 1) {
     moved = false;
     const around = best;
     for (let direction = 0; direction < DIRECTIONS; direction += 1) {
@@ -162,6 +164,15 @@ export function follow(step: WayStep, to: Point, rules: WayRules, limit: WayLimi
   // A bend made the way longer than the straight line promised: what is left counts from the bend.
   const bent = towards(withinLimit(straight.way, straight.at, rules, limit));
   return fits(bent) ? bent : step;
+}
+
+/**
+ * The points of a way that ends put down at `at`, or null where that is farther than the token may
+ * still go: a wall can push a drop onto a dearer place than the one the way led to.
+ */
+export function putDownWay(way: DragWay, at: Point, rules: WayRules, limit: WayLimit | null = null): Point[] | null {
+  const path = wayPath(wayTo(way, at, rules));
+  return limit !== null && limit.cost(path) > limit.left + TOLERANCE ? null : path;
 }
 
 /** The way through `via`, the corners a page says were set by hand: those the way does not have yet are gone to and set, in their order. */

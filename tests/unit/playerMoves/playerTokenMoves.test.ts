@@ -51,7 +51,7 @@ function rig(allowed = true): Rig {
     renderer: {
       getGridOptions: () => ({ size: 70 }),
       getMapRect: () => ({ x: 0, y: 0, width: 2000, height: 1500 }),
-      getTokenRenderer: () => null,
+      getTokenRenderer: () => ({ tokenMovement: () => ({ rules: () => ({ steps: [], countPerTurn: false }), speedOf: (token: TokenEntity) => token.speed ?? null, prepare: () => undefined }), collectionRules: () => ({ resources: () => [] }) }),
       getMeasureRenderer: () => null,
       playerRollTokens: (_map: string, ids: readonly string[]) => new Map(ids.filter((id) => !unseen.has(id)).map((id) => [id, {}])),
     },
@@ -161,6 +161,35 @@ describe('moving the party\'s tokens on the player window', () => {
     drag(r, [105, 105], [500, 500], { pointerType: 'mouse', button: 2 });
     expect(r.place('ogre')).toEqual([105, 105]);
     expect(steps(r)).toBe(0);
+  });
+
+  it('brings those that follow a token along behind it, each drawn under the finger\'s way, and lets another finger take one from where it stood', () => {
+    const r = rig();
+    r.edit((draft) => { Object.assign(draft.objects.tokens.bear!, { x: 35, y: 105, follows: 'ogre' }); });
+    carry(r, [105, 105], [525, 105], { pointerId: 1 });
+    expect([r.place('ogre'), r.place('bear')]).toEqual([[525, 105], [455, 105]]);
+    expect(heldOnWindow(r.table.store, 'bear')).toBe(true);
+    carry(r, [455, 105], [455, 455], { pointerId: 2 });
+    expect(r.place('bear')).toEqual([455, 455]);
+    r.point('pointermove', 595, 105, { pointerId: 1 });
+    expect(r.place('bear')).toEqual([455, 455]);
+    r.point('pointercancel', 455, 455, { pointerId: 2 });
+    expect(r.place('bear')).toEqual([35, 105]);
+    r.point('pointerup', 595, 105, { pointerId: 1 });
+    expect([r.place('ogre'), r.place('bear')]).toEqual([[595, 105], [525, 105]]);
+    expect(steps(r)).toBe(1);
+  });
+
+  it('ends a token\'s way where its movement of the turn does, where the GM limits that, and says so', () => {
+    const r = rig();
+    r.edit((draft) => {
+      draft.initiative = { isActive: true, round: 1, entries: [{ id: 'e', tokenId: 'ogre', isActive: true }] } as never;
+      Object.assign(draft.objects.tokens.ogre!, { speed: 10 });
+    });
+    r.settings.set('localPlayerView', { playersMoveTokens: true, limitMoves: true });
+    drag(r, [105, 105], [525, 105]);
+    expect(r.place('ogre')).toEqual([245, 105]);
+    expect(note(r)).toBe('This token has no movement left this turn');
   });
 
   it('gives no sign of a token that is the GM\'s, hidden, or not in the players\' picture', () => {

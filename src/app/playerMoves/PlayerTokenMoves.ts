@@ -11,7 +11,7 @@ import { levelObjects } from '../levels/levelObjects';
 import { mapTokens } from '../tokens/offMap';
 import { setWindowDrags } from './heldOnWindow';
 import { MoveNote } from './MoveNote';
-import { moveRefusal, WINDOW_SCENE, type PlayerMoveScene } from './moveScene';
+import { moveRefusal, WINDOW_SCENE, type MoveRules, type PlayerMoveScene } from './moveScene';
 import { tokenUnder } from './tokenUnder';
 import { fromPictureCentre, toWorld, type Point } from './windowPoint';
 
@@ -91,7 +91,7 @@ export class PlayerTokenMoves implements PlayerOverlay {
     const scene = this.window.scene();
     if (!scene) return;
     const drags = new PlayerDrags(scene.store, {
-      context: (state, mover) => scene.context(state, mover, this.movesOnTurn()),
+      context: (state, mover) => scene.context(state, mover, this.rules()),
       now: () => performance.now(),
       // A finger that rests keeps its token: its end always comes, as a release, a cancel or a lost pointer
       setTimer: () => 0,
@@ -135,8 +135,9 @@ export class PlayerTokenMoves implements PlayerOverlay {
     return this.settings.get('localPlayerView').playersMoveTokens === true;
   }
 
-  private movesOnTurn(): boolean {
-    return (this.settings.get('initiativeTurnOptions') ?? DEFAULT_TURN_OPTIONS).movesOnTurn;
+  private rules(): MoveRules {
+    const { movesOnTurn } = this.settings.get('initiativeTurnOptions') ?? DEFAULT_TURN_OPTIONS;
+    return { movesOnTurn, limitMoves: this.settings.get('localPlayerView').limitMoves === true };
   }
 
   private applySwitch(): void {
@@ -184,6 +185,7 @@ export class PlayerTokenMoves implements PlayerOverlay {
     const mover = `${WINDOW_SCENE}:${++this.presses}`;
     const finger: Finger = { mover, tokenId: found.tokenId, from: at, mouse, grip: null };
     if (this.refused(finger, at)) return;
+    if (this.rules().limitMoves) scene.prepare(found.tokenId);
     this.note?.clear();
     this.fingers.set(event.pointerId, finger);
     // The drag goes on over the lists and beyond the window's edge
@@ -234,8 +236,8 @@ export class PlayerTokenMoves implements PlayerOverlay {
       this.bound.drags.playerLeft(finger.mover);
       return;
     }
-    const dropped = this.bound.drags.drop(finger.mover, { t: 'move', scene: WINDOW_SCENE, id: finger.tokenId, ...place });
-    if (dropped === 'turn' || dropped === 'paused') this.note?.show(dropped, at);
+    const reason = this.bound.drags.drop(finger.mover, WINDOW_SCENE, [{ id: finger.tokenId, ...place }]).get(finger.tokenId)?.reason;
+    if (reason !== undefined) this.note?.show(reason, at);
   };
 
   private readonly onCancel = (event: PointerEvent): void => {
@@ -264,7 +266,7 @@ export class PlayerTokenMoves implements PlayerOverlay {
 
   /** Whether the finger may not move its token now; says why at `at`, where that is the turn or the pause. */
   private refused({ mover, tokenId }: Pick<Finger, 'mover' | 'tokenId'>, at: Point): boolean {
-    const refusal = this.bound && moveRefusal(this.bound.scene, mover, tokenId, this.movesOnTurn());
+    const refusal = this.bound && moveRefusal(this.bound.scene, mover, tokenId, this.rules());
     if (refusal === 'turn' || refusal === 'paused') this.note?.show(refusal, at);
     return refusal !== null;
   }

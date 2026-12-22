@@ -1,6 +1,8 @@
 import type { PlayerDrag, PlayerMove } from '../../../../src/app/online/protocol/index.ts';
 import { describe, expect, it } from 'vitest';
 import { movedThisTurn } from '../../../../src/app/initiative/movedThisTurn';
+import { sceneWalls } from '../../../../src/app/online/gm/moveCheck.ts';
+import { putDownWay, trailBehind, type MoveWalls } from '../../../../src/app/online/movement/index.ts';
 import { sharedTokenMove, type TokenMoves } from '../../../../src/app/online/gm/moveShare.ts';
 import { moveLeft } from '../../../../src/app/online/gm/playerTurnMoves.ts';
 import type { MovementRules } from '../../../../src/app/measure/movementRules';
@@ -65,6 +67,55 @@ describe('a player\'s move where the GM limits movement', () => {
     t.moves.receive(ANA, move(at(20)));
     expect(ogre(t)).toEqual(at(7));
     expect(movedThisTurn(t.store.getState() as State, 'ogre')).toBe(30);
+  });
+});
+
+describe('a move that ends short where the GM limits movement', () => {
+  /** Cells right of column 1 cost double: difficult ground. */
+  const dear = (path: readonly Point[]): number => path.slice(1).reduce((sum, p, i) => sum + feet([path[i]!, p]) * (p.x > at(1).x ? 2 : 1), 0);
+  const WALL = (x1: number, y1: number, x2: number, y2: number): MoveWalls => sceneWalls({ w: { id: 'w', kind: 'wall', type: 'solid', p1: { x: x1, y: y1 }, p2: { x: x2, y: y2 } } }, true, { width: 2000, height: 1500 })!;
+  const made = (left: number, walls: MoveWalls | null, cost = dear): Table => realTable(createViewAtlasStore, () => walls, () => false, (_id, path) => cost(path), { moveLeft: () => left, wayCost: (_id, path) => cost(path) });
+
+  it('names the limit only where the way asked for costs more than is left, whatever lies beside it', () => {
+    // A wall above: the step up is stopped by it, and five feet would have been enough.
+    const walled = made(5, WALL(0, 70, 2000, 70));
+    walled.moves.receive(ANA, move(at(1, 0)));
+    expect([ogre(walled), refusals(walled)]).toEqual([at(1), [undefined]]);
+    // Difficult ground to the right costs ten, open ground to the left five.
+    const open = made(5, null);
+    open.moves.receive(ANA, move(at(2)));
+    open.moves.receive(ANA, move(at(0)));
+    expect([ogre(open), refusals(open)]).toEqual([at(0), ['limit']]);
+  });
+
+  it('puts no token down past its limit: neither where a wall pushes the drop onto dearer ground, nor where the limit came up under way', () => {
+    // The limit comes up while the token is out at column 9: it is drawn back, or goes home where a corner it set lies beyond.
+    for (const [via, home] of [[undefined, at(5)], [[at(7)], at(1)]] as const) {
+      let left = 1_000;
+      const t = realTable(createViewAtlasStore, () => null, () => false, (_id, path) => feet(path), { moveLeft: () => left, wayCost: (_id, path) => feet(path) });
+      t.moves.drag(ANA, drag(at(9), via));
+      left = 20;
+      t.moves.drag(ANA, drag(at(10), via));
+      t.moves.receive(ANA, move(at(10), via));
+      expect([ogre(t), refusals(t)]).toEqual([home, ['limit']]);
+    }
+    const pushed = putDownWay({ corners: [at(1)], landing: at(1) }, at(2), { reaches: () => true, land: (_from, to) => to, snap: (point) => point, cell: 70 }, { left: 5, cost: dear });
+    expect(pushed).toBeNull();
+  });
+});
+
+describe('a way a page made up', () => {
+  it('is worked out at once however far its corners lie, on a map of unknown size', () => {
+    const calls = { cost: 0 };
+    const counted = realTable(createViewAtlasStore, () => null, () => false, undefined, { map: null, moveLeft: () => 30, wayCost: (_id, path) => ((calls.cost += 1), feet(path)) });
+    counted.moves.receive(ANA, move(at(3), Array.from({ length: 40 }, (_, index) => ({ x: index % 2 === 0 ? 1_000_000 : -1_000_000, y: 35 }))));
+    expect(calls.cost).toBeLessThan(2_000);
+    // One that follows walks a way of a million pixels no slower
+    calls.cost = 0;
+    const trailed = trailBehind({ x: 0, y: 0 }, [{ x: 0, y: 0 }, { x: 1_000_000, y: 0 }], 70, { reaches: () => true, snap: (point) => point, cell: 70 }, { left: 30, cost: (path) => ((calls.cost += 1), feet(path)) });
+    expect(calls.cost).toBeLessThan(40);
+    expect(trailed!.at.x).toBeGreaterThan(30 / 5 * 70 - 36);
+    expect(trailed!.at.x).toBeLessThanOrEqual(30 / 5 * 70 + 1);
   });
 });
 

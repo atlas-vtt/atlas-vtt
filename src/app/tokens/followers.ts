@@ -10,15 +10,15 @@ type Tokens = Readonly<Record<string, TokenEntity>>;
 
 /**
  * The tokens that come along when `leaderId` moves, in the order they walk in: its followers, then
- * theirs, each once. None of `moved` is among them, which move by themselves, and nothing behind them.
+ * theirs, each once. One that `stays` is not among them, nor is anything behind it.
  */
-export function followersOf(tokens: Tokens, leaderId: string, moved: ReadonlySet<string> = new Set()): TokenEntity[] {
+export function followersOf(tokens: Tokens, leaderId: string, stays: (token: TokenEntity) => boolean = () => false): TokenEntity[] {
   const queue: TokenEntity[] = [];
-  const seen = new Set([leaderId, ...moved]);
+  const seen = new Set([leaderId]);
   const all = Object.values(tokens).filter((token) => token.follows !== undefined);
   if (all.length === 0) return queue;
   for (let leaders = [leaderId]; leaders.length > 0;) {
-    const next = all.filter((token) => leaders.includes(token.follows!) && !seen.has(token.id));
+    const next = all.filter((token) => leaders.includes(token.follows!) && !seen.has(token.id) && !stays(token));
     for (const token of next) seen.add(token.id);
     queue.push(...next);
     leaders = next.map(({ id }) => id);

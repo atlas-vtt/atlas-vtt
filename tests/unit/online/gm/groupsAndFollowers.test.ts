@@ -53,7 +53,7 @@ describe('several tokens a player moves together', () => {
     expect(place(t, 'ogre')).toEqual(at(4));
     expect(place(t, 'wolf')).toEqual(at(2, 3));
     expect(place(t, 'bear')).toEqual({ x: 315, y: 105 });
-    expect(t.sent.map(({ body }) => body.t === 'move-refused' && body.id)).toEqual([ALIAS.wolf, ALIAS.bear]);
+    expect(t.sent.map(({ body }) => body.t === 'move-refused' && body.id)).toEqual([ALIAS.bear, ALIAS.wolf]);
   });
 
   it('go back together when the drag is called off', () => {

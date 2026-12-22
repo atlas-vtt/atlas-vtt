@@ -26,6 +26,21 @@ function firstPart(line: readonly Point[], length: number): Point[] {
   return part;
 }
 
+/** How much of the first `whole` pixels of `line` costs no more than is left, found half a cell at a time; 0 or less for none of it. */
+function affordable(line: readonly Point[], whole: number, rules: Pick<WayRules, 'snap' | 'cell'>, { left, cost }: WayLimit): number {
+  const part = (halves: number): number => whole - (halves * rules.cell) / 2;
+  const fits = (halves: number): boolean => cost(firstPart(line, part(halves)).map((point) => rules.snap(point))) <= left + 1e-6;
+  if (whole <= 0 || fits(0)) return whole;
+  let short = 0;
+  let enough = Math.ceil((whole * 2) / rules.cell);
+  while (enough - short > 1) {
+    const middle = Math.floor((short + enough) / 2);
+    if (fits(middle)) enough = middle;
+    else short = middle;
+  }
+  return part(enough);
+}
+
 const lengthOf = (line: readonly Point[]): number => line.slice(1).reduce((sum, point, index) => sum + apart(line[index]!, point), 0);
 
 /**
@@ -45,10 +60,8 @@ export function trailBehind(start: Point, path: readonly Point[], gap: number, r
   // Behind a leader it could not keep up with it goes to where the wall stopped it, and no nearer than the gap.
   const missed = path.at(-1)!;
   const end = line.at(-1)!;
-  let length = Math.min(most, lengthOf(line) - Math.max(0, gap - apart(end, missed)));
-  const cost = (part: number): number => limit?.cost(firstPart(line, part).map((point) => rules.snap(point))) ?? 0;
-  const step = rules.cell / 2;
-  while (limit !== null && length > 0 && cost(length) > limit.left + 1e-6) length -= step;
+  const whole = Math.min(most, lengthOf(line) - Math.max(0, gap - apart(end, missed)));
+  const length = limit === null ? whole : affordable(line, whole, rules, limit);
   if (!(length > 1)) return null;
   const way = firstPart(line, length);
   return { at: way.at(-1)!, path: way };

@@ -41,6 +41,8 @@ export interface MoveContext extends ActContext {
   /** How much farther the token may go in the running turn (`moveLeft`), and what a way costs it, in game units; null (or unset) where nothing limits it. */
   moveLeft?(tokenId: string): number | null;
   wayCost?(tokenId: string, path: readonly Point[]): number | null;
+  /** The GM moves, who knows the tokens hidden from players; unset for a player. */
+  readonly gm?: true;
 }
 
 /** Why a player may not act on a token now, whatever they ask of it. */
@@ -89,11 +91,11 @@ export function checkAct(from: string, request: { readonly scene: string; readon
   return { ok: true, tokenId };
 }
 
-/** Whether the GM takes a player's move: the player may act on the token (`checkAct`), and its centre lands inside the map. */
+/** Whether the GM takes a player's move: the player may act on the token (`checkAct`), and its centre lands inside the map, as every corner of its way does. */
 export function checkMove(from: string, move: Omit<PlayerMove, 't'>, context: MoveContext): MoveVerdict {
   const verdict = checkAct(from, move, context);
   if (!verdict.ok) return verdict;
-  if (!insideMap(move.x, move.y, context.map)) return { ok: false, reason: 'place' };
+  if (!insideMap(move.x, move.y, context.map) || move.via?.some(([x, y]) => !insideMap(x, y, context.map))) return { ok: false, reason: 'place' };
   return { ok: true, tokenId: verdict.tokenId, x: move.x, y: move.y };
 }
 

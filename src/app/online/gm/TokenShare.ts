@@ -218,9 +218,10 @@ export class TokenShare {
     const moves = this.ports.tokenMoves?.() ?? null;
     const everyToken = mapTokens(levelObjects(state));
     // A speed that comes from a statblock is known once the statblock is read: asked for here, sent with a later list.
-    moves?.prepare([...shown.keys()].flatMap((id) => everyToken[id] ?? []));
+    moves?.prepare([...shown.keys()].flatMap((id) => everyToken[id] ?? []), settings.limitMoves === true);
     const tokens = sharedTokens({
       tokens: everyToken,
+      everyLevel: mapTokens(state.objects),
       shown,
       gridSize,
       showNames: settings.showNames,

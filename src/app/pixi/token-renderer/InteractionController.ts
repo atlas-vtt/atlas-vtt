@@ -568,8 +568,11 @@ export class InteractionController {
         return from ? [{ id, from, to: { x, y } }] : [];
       }));
       const along = this.followers.drop(state, tokenUpdates);
-      for (const { id, x, y } of along) this.places?.glide(id, x, y);
-      if (tokenUpdates.length > 0) stepHeld = dropTokensOnStairs(this.store, [...along, ...tokenUpdates], menuAt, this.artFloors?.());
+      for (const { id, at, path } of along) {
+        this.places?.glide(id, at.x, at.y);
+        this.dragRuler?.countWay(id, path);
+      }
+      if (tokenUpdates.length > 0) stepHeld = dropTokensOnStairs(this.store, tokenUpdates, menuAt, this.artFloors?.(), along.map(({ id, at }) => ({ id, ...at })));
       
       // Update UI
       this.onSelectionUpdate?.();

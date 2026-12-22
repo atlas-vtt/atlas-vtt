@@ -14,8 +14,8 @@ export interface TokenMoves {
   rules(): MovementRules;
   /** A token's speed in game units; null without one and while its statblock is unread. */
   speedOf(token: TokenEntity): number | null;
-  /** Has the statblocks of these tokens read, so their speeds are known. */
-  prepare(tokens: Iterable<TokenEntity>): void;
+  /** Has the statblocks of these tokens read, so their speeds are known; `limited` where the GM limits movement by them. */
+  prepare(tokens: Iterable<TokenEntity>, limited?: boolean): void;
 }
 
 /**

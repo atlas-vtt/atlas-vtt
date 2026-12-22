@@ -1,12 +1,12 @@
 import type { MovedToken, MoveRefusedReason, PlayerDrag, PlayerDragCancel } from '../protocol/index.ts';
-import { placeTokens } from '../../stores/tokenStacking';
-import { countTurnMoveIn } from '../../stores/turnMovesSlice';
-import { wayPath, type Point, type WayStep } from '../movement/index.ts';
+import { wayPath, type Point } from '../movement/index.ts';
 import { DragStep } from './dragStep.ts';
+import { landingOf, writeLandings } from './landings.ts';
+import { LiveDrags, type LiveDrag } from './liveDrags.ts';
 import { checkMove, MoveRate, refusalReason, type MoveContext } from './moveCheck.ts';
 import type { MoveState, MoveStore } from './playerMoves.ts';
-import { cameAlong, movedOn, putDown, settled, type Follower } from './playerWays.ts';
-import { mapTokens, sceneTokens } from '../../tokens/offMap';
+import { cameAlong, fallsShort, movedOn, putDown, type PutDown } from './playerWays.ts';
+import { sceneTokens } from '../../tokens/offMap';
 import { playable } from './atlasView.ts';
 
 /** Drag messages a player may send: a burst of 40, then 40 a second (the browser sends about 30). */
@@ -25,28 +25,17 @@ export interface PlayerDragPorts {
   readonly rate?: MoveRate;
 }
 
-/** A player's drag the GM follows: whose, which token (by GM id and by the id the player knows), where it was taken from, and its way since. */
-interface LiveDrag {
-  readonly from: string;
-  readonly alias: string;
-  readonly tokenId: string;
-  readonly start: Point;
-  way: WayStep | null;
-  /** The tokens that come along behind it, by GM id: where each was taken from. */
-  readonly followers: Map<string, Point>;
-  lastAt: number;
-}
+/** A drag that ends, and where its token is put down; null puts it back where it was taken from. */
+type Ending = readonly [LiveDrag, PutDown | null];
 
-/** Where a drag ended: its token's place and the way it took there. */
-interface Ending {
-  readonly at: Point;
-  readonly path: readonly Point[];
+/** What became of a token whose player let go of it: where it is put down, or null where the drop was refused, and why it is not where they put it, where they are told. */
+export interface Dropped {
+  readonly at: Point | null;
+  readonly reason?: MoveRefusedReason | undefined;
 }
-
-/** How a drop ended a drag: where it put the token, or why it was refused (false for no reason the player is told). */
-export type Dropped = Point | false | MoveRefusedReason;
 
 const key = (from: string, tokenId: string): string => `${from}\n${tokenId}`;
+
 /** Moves tokens of a store draft to places, those that are there. */
 function putAll(tokens: Record<string, { x: number; y: number }>, places: readonly { readonly id: string; readonly at: Point }[]): void {
   for (const { id, at } of places) {
@@ -77,8 +66,7 @@ export class PlayerDrags {
   private readonly store: MoveStore;
   private readonly ports: PlayerDragPorts;
   private readonly rate: MoveRate;
-  /** The drags under way, by GM token id. */
-  private readonly live = new Map<string, LiveDrag>();
+  private readonly live = new LiveDrags();
   /** Drags the GM took over, by player and token: the rest of that drag, and its drop, are not taken. */
   private readonly taken = new Set<string>();
   private readonly step: DragStep;
@@ -97,91 +85,89 @@ export class PlayerDrags {
     return this.live.size > 0 ? !this.step.owns(state) : Object.keys(state.heldTokens).length > 0;
   }
 
-  /** The way of each token under a drag, by GM token id: from where it was taken, through its corners, to where it would land. */
+  /** The way of each token under a drag, by GM token id (`LiveDrags.ways`). */
   ways(): Map<string, readonly Point[]> {
-    return new Map([...this.live.values()].flatMap(({ tokenId, way }) => (way === null ? [] : [[tokenId, wayPath(way.way)] as const])));
+    return this.live.ways();
   }
 
   /** The player whose drag holds a token or brings it along (by GM token id), or undefined while none does. */
   draggerOf(tokenId: string): string | undefined {
-    return this.live.get(tokenId)?.from ?? [...this.live.values()].find(({ followers }) => followers.has(tokenId))?.from;
+    return this.live.of(tokenId)?.from;
   }
 
-  /** A drag message: starts or moves the player's drag of each token it names, or ends it where the token may no longer be theirs. */
+  /** The tokens players' drags hold or bring along, by GM id. */
+  tokenIds(): string[] {
+    return this.live.tokenIds();
+  }
+
+  /** A drag message: starts or moves the player's drag of each token it names, all in one write, or ends it where the token may no longer be theirs. */
   receive(from: string, drag: PlayerDrag): void {
+    const before = this.store.getState();
+    if (!this.rate.take(from, this.ports.now()) || !playable(before) || this.gmHolds(before)) return;
+    const checked = [drag, ...(drag.with ?? [])].map((move) => ({ move, verdict: checkMove(from, { scene: drag.scene, ...move }, this.context(before, from)) }));
+    this.end(checked.flatMap(({ move, verdict }): Ending[] => {
+      const live = verdict.ok || verdict.reason === 'place' ? undefined : this.live.find(from, move.id);
+      return live === undefined ? [] : [[live, null]];
+    }));
     const state = this.store.getState();
-    if (!this.rate.take(from, this.ports.now()) || !playable(state) || this.gmHolds(state)) return;
-    const group = [drag, ...(drag.with ?? [])];
-    const listed = this.ports.context(state, from);
-    const moved = new Set(group.flatMap(({ id }) => listed.listedToken(id) ?? []));
-    for (const token of group) this.moveOn(from, drag.scene, token, moved);
-  }
-
-  private moveOn(from: string, scene: string, moved: MovedToken, group: ReadonlySet<string>): void {
-    const state = this.store.getState();
-    const live = this.find(from, moved.id);
-    const context = this.context(state, from, live);
-    const verdict = checkMove(from, { scene, ...moved }, context);
-    if (!verdict.ok) {
-      if (verdict.reason !== 'place' && live !== undefined) this.end([live], 'back');
-      return;
-    }
-    if (this.taken.has(key(from, verdict.tokenId))) return;
-    const token = mapTokens(state.objects)[verdict.tokenId];
-    if (token === undefined) return;
-    if (live === undefined) {
-      // One that came along behind another is taken by itself now.
-      for (const other of this.live.values()) other.followers.delete(verdict.tokenId);
-      const start = { x: token.x, y: token.y };
-      this.live.set(verdict.tokenId, { from, alias: moved.id, tokenId: verdict.tokenId, start, way: null, followers: new Map(), lastAt: 0 });
-      this.step.begin(this.heldIds());
-      this.armIdle();
-    }
-    const current = this.live.get(verdict.tokenId);
-    if (current === undefined) return;
-    current.lastAt = this.ports.now();
-    current.way = movedOn(context, state, token, current.way, moved);
-    const { at } = current.way;
-    const along = this.along(context, state, current, wayPath(current.way.way), group);
-    this.step.write((draft) => {
-      const tokens = sceneTokens(draft.objects);
-      putAll(tokens, [{ id: verdict.tokenId, at }, ...along]);
+    const context = this.context(state, from);
+    const moved = checked.flatMap(({ move, verdict }) => {
+      const token = verdict.ok ? context.tokens[verdict.tokenId] : undefined;
+      if (token === undefined || this.taken.has(key(from, token.id))) return [];
+      const live = this.live.find(from, move.id) ?? this.live.take(from, move.id, token, context, state, this.ports.now());
+      if (live === null) return [];
+      live.lastAt = this.ports.now();
+      live.way = movedOn(context, state, token, live.way, move);
+      return [{ live, token, step: live.way }];
     });
-  }
-
-  /** The tokens that come along with a drag, where its way has them now; one that joins is held from where it stands. */
-  private along(context: MoveContext, state: MoveState, live: LiveDrag, path: readonly Point[], group: ReadonlySet<string>): Follower[] {
-    const token = mapTokens(state.objects)[live.tokenId];
-    if (token === undefined) return [];
-    const along = cameAlong(context, state, token, path, new Set([...group, ...this.live.keys()]), live.followers);
-    const joined = along.filter(({ id }) => !live.followers.has(id));
-    for (const { id, start } of joined) live.followers.set(id, start);
-    if (joined.length > 0) this.step.hold(this.heldIds());
-    return along;
+    if (moved.length === 0) return;
+    const held = this.byThemselves(context, checked.map(({ move }) => move));
+    const places = moved.flatMap(({ live, token, step }) => {
+      const along = cameAlong(context, state, token, wayPath(step.way), held, live.followers);
+      live.followers = new Map(along.flatMap((follower) => (follower.path.length > 1 ? [[follower.id, follower]] : [])));
+      return [{ id: token.id, at: step.at }, ...along];
+    });
+    this.step.begin(this.live.tokenIds());
+    this.armIdle();
+    this.step.write((draft) => putAll(sceneTokens(draft.objects), places));
   }
 
   /**
-   * The player's drop of a token: where it ended their drag (where the GM's own drop would put it
-   * coming from the drop's place, or from before the first wall on the way there), false
-   * when it was refused (the token went back, or the GM had taken the drag over), or why it
-   * was where the player is told, and null when no drag of theirs was under way.
+   * The player's drop of tokens: each ends where the GM's own drop would put it coming from the
+   * drop's place, or from before the first wall on the way there. Tells what became of each by the
+   * id the player knows; none for those no drag held or brought along.
    */
-  drop(from: string, scene: string, move: MovedToken): Dropped | null {
+  drop(from: string, scene: string, moves: readonly MovedToken[]): Map<string, Dropped> {
     const state = this.store.getState();
-    const live = this.find(from, move.id);
-    const context = this.context(state, from, live);
-    const tokenId = context.scene === scene ? context.listedToken(move.id) : undefined;
-    if (tokenId !== undefined && this.taken.delete(key(from, tokenId))) return false;
-    if (live === undefined) return null;
-    const verdict = checkMove(from, { scene, ...move }, context);
-    if (!verdict.ok || this.gmHolds(state)) {
-      this.end([live], 'back');
-      return refusalReason(verdict) ?? false;
-    }
-    const token = mapTokens(state.objects)[live.tokenId];
-    const ending = token === undefined ? null : putDown(context, state, token, movedOn(context, state, token, live.way, move));
-    this.end([live], ending ?? 'back');
-    return ending?.at ?? false;
+    const context = this.context(state, from);
+    const dropped = new Map<string, Dropped>();
+    const held = this.byThemselves(context, moves);
+    const endings = moves.flatMap((move): Ending[] => {
+      const tokenId = context.scene === scene ? context.listedToken(move.id) : undefined;
+      if (tokenId !== undefined && this.taken.delete(key(from, tokenId))) {
+        dropped.set(move.id, { at: null });
+        return [];
+      }
+      const verdict = checkMove(from, { scene, ...move }, context);
+      const token = verdict.ok ? context.tokens[verdict.tokenId] : undefined;
+      const dragged = token !== undefined && this.live.of(token.id) !== undefined;
+      const live = this.live.find(from, move.id) ?? (dragged ? this.live.take(from, move.id, token, context, state, this.ports.now()) : undefined);
+      if (live === undefined) return [];
+      if (live === null) {
+        // Another player's drag holds it
+        dropped.set(move.id, { at: null });
+        return [];
+      }
+      if (token === undefined || this.gmHolds(state)) {
+        dropped.set(move.id, { at: null, reason: refusalReason(verdict) });
+        return [[live, null]];
+      }
+      const down = putDown(context, state, token, movedOn(context, state, token, live.way, move));
+      dropped.set(move.id, { at: down?.at ?? null, ...(fallsShort(context, state, token, live.way, move) && { reason: 'limit' }) });
+      return [[live, down]];
+    });
+    this.end(endings, held);
+    return dropped;
   }
 
   /**
@@ -189,101 +175,98 @@ export class PlayerDrags {
    * the drag began): the tokens go back where the drag took them from, and no undo step is left.
    */
   cancel(from: string, cancel: PlayerDragCancel): void {
-    for (const id of [cancel.id, ...(cancel.with ?? [])]) {
-      const live = this.find(from, id);
-      const context = this.context(this.store.getState(), from, live);
-      if (context.scene !== cancel.scene) return;
-      const tokenId = context.listedToken(id);
-      if (tokenId !== undefined) this.taken.delete(key(from, tokenId));
-      if (live !== undefined) this.end([live], 'back');
-    }
+    const context = this.context(this.store.getState(), from);
+    if (context.scene !== cancel.scene) return;
+    const ids = [cancel.id, ...(cancel.with ?? [])];
+    for (const tokenId of ids.flatMap((id) => context.listedToken(id) ?? [])) this.taken.delete(key(from, tokenId));
+    this.end(ids.flatMap((id): Ending[] => {
+      const live = this.live.find(from, id);
+      return live === undefined ? [] : [[live, null]];
+    }));
   }
 
   /** A player left the table: their drags end with the tokens where they are. */
   playerLeft(player: string): void {
-    this.endWhereTheyAre([...this.live.values()].filter((live) => live.from === player));
+    this.endWhereTheyAre(this.live.all().filter((live) => live.from === player));
   }
 
   /** Ends every drag with its token where it is: the shared scene changed or sharing stops. */
   stop(): void {
-    this.end([...this.live.values()], 'as-is');
+    this.leave();
     this.taken.clear();
   }
 
   /** Hears the store: the GM holding tokens takes the drags over, and a scene that unloads ends them. */
   storeChanged(state: MoveState): void {
     if (this.step.writing || this.live.size === 0) return;
-    if (!playable(state)) return this.end([...this.live.values()], 'as-is');
+    if (!playable(state)) return this.leave();
     if (!this.gmHolds(state)) return;
-    for (const live of this.live.values()) if (Object.hasOwn(state.heldTokens, live.tokenId)) this.taken.add(key(live.from, live.tokenId));
+    for (const live of this.live.all()) if (Object.hasOwn(state.heldTokens, live.tokenId)) this.taken.add(key(live.from, live.tokenId));
     // No write here: the hold is the GM's now, and the GM's own drag opens its transaction next.
-    this.end([...this.live.values()], 'as-is');
+    this.leave();
+  }
+
+  /** Every drag ends with its tokens where they are, as they lie. */
+  private leave(): void {
+    if (this.live.size === 0) return;
+    this.live.clear();
+    this.step.moved();
+    this.close();
   }
 
   /**
-   * Ends drags: puts each token down at a place (on top, as a drop), back where it was taken from, or
-   * leaves it as it is, and those that came along behind it with it; the last drag to end lets go of
-   * the hold and closes the transaction, as one undo step when a token moved for good.
+   * Ends drags in one write: each token is put down at its place, on top as a drop puts it, with
+   * those that came along behind it (`landingOf`), or all of them go back where they were taken from.
+   * The last drag to end lets go of the hold and closes the transaction, as one undo step when a
+   * token moved for good. `held` are tokens that move by themselves in the same drop.
    */
-  private end(drags: readonly LiveDrag[], outcome: Ending | 'back' | 'as-is'): void {
-    if (drags.length === 0) return;
-    const others = new Set(this.live.keys());
-    for (const live of drags) this.live.delete(live.tokenId);
+  private end(endings: readonly Ending[], held: ReadonlySet<string> = new Set()): void {
+    if (endings.length === 0) return;
+    const state = this.store.getState();
+    const alone = new Set([...held, ...this.live.held()]);
+    const landings = endings.flatMap(([live, down]) => {
+      const context = this.context(state, live.from);
+      const token = context.tokens[live.tokenId];
+      return down === null || token === undefined ? [] : [landingOf(context, state, token, down, alone, live.followers)];
+    });
+    const back = endings.flatMap(([{ tokenId, start, followers }, down]) => (down !== null ? [] : [{ id: tokenId, at: start }, ...[...followers.values()].map((follower) => ({ id: follower.id, at: follower.start }))]));
+    for (const [live] of endings) this.live.delete(live);
     const last = this.live.size === 0;
-    if (outcome !== 'back') this.step.moved();
-    if (outcome !== 'as-is') {
-      const endings = outcome === 'back' ? [] : drags.flatMap((live) => this.endings(live, outcome, others));
-      this.step.write((draft) => {
-        const tokens = sceneTokens(draft.objects);
-        if (outcome === 'back') putAll(tokens, drags.flatMap(({ tokenId, start, followers }) => [{ id: tokenId, at: start }, ...[...followers].map(([id, at]) => ({ id, at }))]));
-        if (endings.length > 0) placeTokens(draft, endings.map(({ id, at }) => ({ id, ...at })));
-        // What each moved counts in the drop's own write, so undo gives it back
-        for (const { id, distance } of endings) if (distance !== null) countTurnMoveIn(draft, [id], distance);
-        if (last && Object.keys(draft.heldTokens).length > 0) draft.heldTokens = {};
-      });
-    }
-    if (!last) return outcome === 'as-is' ? undefined : this.step.hold(this.heldIds());
+    if (landings.length > 0) this.step.moved();
+    this.step.write((draft) => {
+      putAll(sceneTokens(draft.objects), back);
+      writeLandings(draft, landings);
+      if (last && Object.keys(draft.heldTokens).length > 0) draft.heldTokens = {};
+    });
+    if (last) this.close();
+    else this.step.hold(this.live.tokenIds());
+  }
+
+  private close(): void {
     this.cancelIdle();
     this.step.end();
   }
 
-  /** Where a dropped token and those behind it are put down, and how far each moved in the turn; followers first, so the one dropped lies on top. */
-  private endings(live: LiveDrag, { at, path }: Ending, moved: ReadonlySet<string>): { readonly id: string; readonly at: Point; readonly distance: number | null }[] {
-    const state = this.store.getState();
-    const context = this.context(state, live.from, live);
-    const token = mapTokens(state.objects)[live.tokenId];
-    const along = token === undefined ? [] : cameAlong(context, state, token, path, moved, live.followers);
-    const behind = along.map((follower) => settled(context, state, follower));
-    return [...behind.reverse(), { id: live.tokenId, at, distance: context.turnMove?.(live.tokenId, path) ?? null }];
-  }
-
   /** Drops each drag's token where it is, as a drop puts it down there, or puts it back when its player may no longer move it. */
   private endWhereTheyAre(drags: readonly LiveDrag[]): void {
-    for (const live of drags) {
-      const state = this.store.getState();
-      const token = mapTokens(state.objects)[live.tokenId];
-      const context = this.context(state, live.from, live);
+    const state = this.store.getState();
+    this.end(drags.map((live): Ending => {
+      const context = this.context(state, live.from);
+      const token = context.tokens[live.tokenId];
       const verdict = token === undefined || context.scene === null ? null : checkMove(live.from, { scene: context.scene, id: live.alias, x: token.x, y: token.y }, context);
-      const ending = verdict?.ok === true && token !== undefined ? putDown(context, state, token, movedOn(context, state, token, live.way, token)) : null;
-      this.end([live], ending ?? 'back');
-    }
+      return [live, verdict?.ok === true && token !== undefined ? putDown(context, state, token, movedOn(context, state, token, live.way, token)) : null];
+    }));
   }
 
-  /** The tokens under a drag and those that come along behind one. */
-  private heldIds(): string[] {
-    return [...this.live.values()].flatMap(({ tokenId, followers }) => [tokenId, ...followers.keys()]);
+  /** The tokens that move by themselves while a message names `moves`: those, and all a drag holds. */
+  private byThemselves(context: MoveContext, moves: readonly MovedToken[]): Set<string> {
+    return new Set([...moves.flatMap(({ id }) => context.listedToken(id) ?? []), ...this.live.held()]);
   }
 
-  /** The player's drag of the token they know by `alias`. */
-  private find(from: string, alias: string): LiveDrag | undefined {
-    for (const live of this.live.values()) if (live.from === from && live.alias === alias) return live;
-    return undefined;
-  }
-
-  /** What a drag message is checked against: a drag under way keeps its token even should it leave the players' list meanwhile. */
-  private context(state: MoveState, from: string, live: LiveDrag | undefined): MoveContext {
+  /** What a player's message is checked against: a drag under way keeps its token even should it leave the players' list meanwhile. */
+  private context(state: MoveState, from: string): MoveContext {
     const context = this.ports.context(state, from);
-    return live === undefined ? context : { ...context, listedToken: (alias) => (alias === live.alias ? live.tokenId : context.listedToken(alias)) };
+    return { ...context, listedToken: (alias) => this.live.find(from, alias)?.tokenId ?? context.listedToken(alias) };
   }
 
   private armIdle(): void {
@@ -291,7 +274,7 @@ export class PlayerDrags {
     this.idle = this.ports.setTimer(() => {
       this.idle = undefined;
       const now = this.ports.now();
-      this.endWhereTheyAre([...this.live.values()].filter((live) => now - live.lastAt >= DRAG_IDLE_MS));
+      this.endWhereTheyAre(this.live.all().filter((live) => now - live.lastAt >= DRAG_IDLE_MS));
       if (this.live.size > 0) this.armIdle();
     }, DRAG_IDLE_MS / 3);
   }

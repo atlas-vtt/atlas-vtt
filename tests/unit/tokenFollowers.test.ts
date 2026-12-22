@@ -32,7 +32,7 @@ describe('who comes along', () => {
     const queue = followersOf(tokens, 'mage');
     expect(queue.map(({ id }) => id)).toEqual(['cat', 'mule', 'flea']);
     expect(placesInQueue(tokens.mage!, queue)).toEqual([1, 2.25, 3.5]);
-    expect(followersOf(tokens, 'mage', new Set(['cat'])).map(({ id }) => id)).toEqual(['mule']);
+    expect(followersOf(tokens, 'mage', ({ id }) => id === 'cat').map(({ id }) => id)).toEqual(['mule']);
   });
 
   it('is never a ring', () => {
@@ -46,25 +46,40 @@ describe('who comes along', () => {
 });
 
 describe('the GM\'s drag of a token others follow', () => {
-  function drag(store: ViewAtlasStore, places: readonly { x: number; y: number }[]): unknown[] {
+  function drag(store: ViewAtlasStore, places: readonly { x: number; y: number }[]): { id: string; at: { x: number; y: number } }[] {
     const followers = new DragFollowers();
     followers.begin(store.getState(), { width: 3000, height: 3000 }, ['mage']);
     for (const place of places) followers.moved(store.getState(), 'mage', place);
-    return followers.drop(store.getState(), [{ id: 'mage', ...places.at(-1)! }]);
+    return followers.drop(store.getState(), [{ id: 'mage', ...places.at(-1)! }]).map(({ id, at: place }) => ({ id, at: place }));
   }
 
   it('brings them along behind, round a wall the GM went round', () => {
     const tokens = [token('mage', 1), token('cat', 0, { follows: 'mage' })];
-    expect(drag(map(tokens), [at(3), at(6)])).toEqual([{ id: 'cat', ...at(5) }]);
+    expect(drag(map(tokens), [at(3), at(6)])).toEqual([{ id: 'cat', at: at(5) }]);
     const wall = [-70, 105, 280, 105] as const;
-    expect(drag(map(tokens, [wall]), [at(3), at(5), at(5, 1), at(5, 3), at(2, 3)])).toEqual([{ id: 'cat', ...at(3, 2) }]);
+    expect(drag(map(tokens, [wall]), [at(3), at(5), at(5, 1), at(5, 3), at(2, 3)])).toEqual([{ id: 'cat', at: at(3, 2) }]);
   });
 
   it('leaves them before a wall the GM went through, and brings none of a token nobody follows', () => {
     const tokens = [token('mage', 1), token('cat', 0, { follows: 'mage' })];
-    const [cat] = drag(map(tokens, [[210, -700, 210, 700]]), [at(8)]) as [{ x: number }];
-    expect(cat.x).toBeLessThan(210);
+    const [cat] = drag(map(tokens, [[210, -700, 210, 700]]), [at(8)]);
+    expect(cat?.at.x).toBeLessThan(210);
     expect(drag(map([token('mage', 1), token('cat', 0)]), [at(6)])).toEqual([]);
+  });
+});
+
+describe('whom the GM\'s drag gives away', () => {
+  const comes = (mage: Partial<TokenEntity>, cat: Partial<TokenEntity>): boolean => {
+    const store = map([token('mage', 1, mage), token('cat', 0, { follows: 'mage', ...cat })]);
+    const followers = new DragFollowers();
+    followers.begin(store.getState(), { width: 3000, height: 3000 }, ['mage']);
+    return followers.drop(store.getState(), [{ id: 'mage', ...at(8) }]).length > 0;
+  };
+
+  it('is no hidden leader by a seen follower, and the GM brings hidden ones along', () => {
+    expect(comes({ isHidden: true }, {})).toBe(false);
+    expect(comes({ isHidden: true }, { isHidden: true })).toBe(true);
+    expect(comes({}, { isHidden: true })).toBe(true);
   });
 });
 

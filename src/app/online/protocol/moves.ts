@@ -19,9 +19,11 @@ export type MoveRefusedReason = 'turn' | 'paused' | 'limit';
 
 /** The first GM level that takes corners, groups and followers in players' moves; an older one reads the one token and its place. */
 export const WAY_GM_LEVEL = 20;
-/** The most corners a move names, and the most tokens that go along with the one a player drags. */
+/** The most corners the way of one token names, and the most tokens that go along with the one a player drags. */
 export const MAX_VIA = 40;
 export const MAX_GROUP = 24;
+/** The most corners all tokens of a move name together: a full group with this many, each to a hundredth of a pixel (`roundMove`), still fits a player's frame (`MAX_PLAYER_FRAME`). */
+export const MAX_GROUP_VIA = 96;
 
 /** A token of a player's move: its centre in world pixels, and the corners of its way that the player set (waypoints), in order. */
 export interface MovedToken {
@@ -155,11 +157,15 @@ function parseGroup(value: unknown, id: string): MovedToken[] | undefined {
   return group.length === value.length && new Set([id, ...group.map((moved) => moved.id)]).size === group.length + 1 ? group : undefined;
 }
 
-/** A player's move or drag as the GM reads it, or null for anything malformed. */
+/** A place of a move as it is sent: to a hundredth of a pixel, finer than any screen shows, so that a full message fits its frame. */
+export const roundMove = (value: number): number => Math.round(value * 100) / 100;
+
+/** A player's move or drag as the GM reads it, or null for anything malformed and for one that names more corners than a page sends. */
 export function parsePlayerMove<T extends 'move' | 'drag'>(value: Record<string, unknown>, t: T): (MovedToken & { readonly t: T; readonly scene: string; readonly with?: readonly MovedToken[] }) | null {
   const moved = parseMoved(value);
   if (!isSceneId(value.scene) || moved === null) return null;
   const group = parseGroup(value.with, moved.id);
+  if ([moved, ...(group ?? [])].reduce((sum, { via }) => sum + (via?.length ?? 0), 0) > MAX_GROUP_VIA) return null;
   return { t, scene: value.scene, ...moved, ...(group !== undefined && { with: group }) };
 }
 

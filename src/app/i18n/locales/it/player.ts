@@ -12,6 +12,7 @@ export const player = {
   "player.paused": "In pausa",
   "player.notItsTurn": "Non è il turno di questo token",
   "player.movesPaused": "La partita è in pausa",
+  "player.movementUsedUp": "Questo token non ha più movimento in questo turno",
   "player.title": "Vista giocatori di Atlas",
   "player.setupFailed": "Impossibile configurare la finestra giocatori",
   "player.toggleFullScreen": "Attiva/disattiva lo schermo intero della finestra giocatori",
