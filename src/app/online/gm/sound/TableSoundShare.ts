@@ -111,7 +111,7 @@ export class TableSoundShare implements PlayersSounds {
       segmentsId: (key, codecVersion) => ports.segmentsId(key, codecVersion),
       segmentsTaken: () => ports.segmentsTaken?.() ?? true,
     });
-    this.playing = new PlayRefs({ refs: this.refs, timers, table: () => this.table(), now: () => this.clock.now(), attached: () => this.attached, again: () => this.pacer.request(), playOrder: (ids, sounding) => ports.playOrder(ids, sounding) });
+    this.playing = new PlayRefs({ refs: this.refs, timers, table: () => this.table(), now: () => this.clock.now(), attached: () => this.attached, again: () => this.pacer.request(), playOrder: (order) => ports.playOrder(order) });
     this.offers = new SoundOffers({
       refs: this.refs,
       send: (body, to) => ports.send(body, to),

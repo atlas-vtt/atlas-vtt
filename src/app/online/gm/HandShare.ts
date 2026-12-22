@@ -26,6 +26,8 @@ export interface HandSharePorts {
   readonly cards: ArmedCards;
   send(body: GmMessage, to?: string): void;
   nameOf(player: string): string | null;
+  /** Whether the player is connected, as the relay last told. */
+  isHere(player: string): boolean;
   /** The cards changed. */
   changed(): void;
 }
@@ -70,8 +72,13 @@ export class HandShare implements HandActions {
     this.lower(player);
   }
 
-  /** To one who came, or everyone; none up is told too, since a page back from a lost link may still show one. */
+  /**
+   * To one who came, or everyone; none up is told too, since a page back from a lost link may still
+   * show one. The relay says nothing of who left while the GM's own link was gone: their hands go
+   * down before everyone is told again.
+   */
   resend(to?: string): void {
+    if (to === undefined) for (const { id } of this.raised) if (!this.ports.isHere(id)) this.lower(id);
     this.ports.send({ t: 'hands', hands: this.raised }, to);
   }
 

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { parseGmMessage, type GmMessage, type SharedTableSound } from '@/app/online/protocol/index.ts';
 import { AssetPublisher } from '@/app/online/gm/assets/AssetPublisher.ts';
 import type { OfferAnswer, OfferedAsset } from '@/app/online/gm/assets/assetRoutes.ts';
@@ -77,29 +77,33 @@ class UplinkStore {
 }
 
 interface Table {
-  readonly states: { readonly at: number; readonly state: SharedTableSound }[];
+  /** What players were told, when, and how many reads of copies it had taken. */
+  readonly states: { readonly at: number; readonly state: SharedTableSound; readonly reads: number }[];
   readonly store: UplinkStore;
   /** The tracks whose copies were read, in order. */
   readonly opened: readonly number[];
   /** Seconds until the store held the start of the list's track `index`. */
   heardAt(index: number): number;
+  /** The same of the leaving mood's track `index`. */
+  leftAt(index: number): number;
 }
 
 /** Starts the list at 0 and runs until every track's start is stored. */
-async function startList(copies: readonly Uint8Array<ArrayBuffer>[], options: { readonly tracks?: number; readonly shuffle?: boolean; readonly until?: number; readonly art?: number } = {}): Promise<Table> {
+async function startList(copies: readonly Uint8Array<ArrayBuffer>[], options: { readonly tracks?: number; readonly shuffle?: boolean; readonly until?: number; readonly art?: number; /** The tracks from this one on are of a mood that is leaving. */ readonly leaving?: number; /** A read of a copy may fail or take its time. */ readonly read?: (index: number, now: () => number) => Promise<void> } = {}): Promise<Table> {
   let now = 0;
   let ids = 0;
   const due = new Map<number, { at: number; run: () => void }>();
   const timers = { now: () => now, setTimer: (run: () => void, ms: number) => (due.set((ids += 1), { at: now + ms, run }), ids), clearTimer: (id: number) => void due.delete(id) };
   const uplink = new FakeUplink({ bitsPerSecond: 5_000_000, baseRttMs: 40, flowWindow: 256 * 1024, routerBuffer: 512 * 1024 });
   const store = new UplinkStore(uplink, () => now);
-  const states: { at: number; state: SharedTableSound }[] = [];
+  const opened: number[] = [];
+  const states: { at: number; state: SharedTableSound; reads: number }[] = [];
   let publisher: AssetPublisher | null = null;
   const send = (body: GmMessage): void => {
     const text = JSON.stringify(body);
     publisher?.sent(text, '*');
     const read = parseGmMessage(JSON.parse(text));
-    if (read?.t === 'sound' && read.state.music) states.push({ at: now, state: read.state });
+    if (read?.t === 'sound' && read.state.music) states.push({ at: now, state: read.state, reads: opened.length });
   };
   publisher = new AssetPublisher({
     client: store as never,
@@ -116,12 +120,18 @@ async function startList(copies: readonly Uint8Array<ArrayBuffer>[], options: { 
   });
   const { storing } = publisher;
   const tracks = Array.from({ length: options.tracks ?? copies.length }, (_, index): SoundInfo => ({ key: keyOf(index), frames: FRAMES, gainDb: 0 }));
-  const table: TableSound = { revision: 1, silenced: false, silenceFade: { at: 0, ms: 0 }, music: { tracks, seed: 1, shuffle: options.shuffle ?? false, startAt: Date.now(), gainDb: 0, fade: { at: 0, ms: 0 } }, outgoing: [], layers: [], outgoingLayers: [] };
-  const opened: number[] = [];
+  const play = (of: SoundInfo[], fade = { at: 0, ms: 0 }): NonNullable<TableSound['music']> => ({ tracks: of, seed: 1, shuffle: options.shuffle ?? false, startAt: Date.now(), gainDb: 0, fade });
+  const leaving = tracks.slice(options.leaving ?? tracks.length);
+  const table: TableSound = { revision: 1, silenced: false, silenceFade: { at: 0, ms: 0 }, music: play(tracks.slice(0, tracks.length - leaving.length)), outgoing: leaving.length > 0 ? [play(leaving, { at: Date.now(), ms: 3000 })] : [], layers: [], outgoingLayers: [] };
   const bytesOf = (key: string): Promise<SoundBytes> => {
     const index = tracks.findIndex((track) => track.key === key);
     const copy = copies[index % copies.length]!;
-    return Promise.resolve({ byteLength: copy.length, read: (start, end) => (opened.push(index), Promise.resolve(copy.slice(start, end))) });
+    const read = async (start: number, end: number): Promise<Uint8Array<ArrayBuffer>> => {
+      opened.push(index);
+      await options.read?.(index, () => now);
+      return copy.slice(start, end);
+    };
+    return Promise.resolve({ byteLength: copy.length, read });
   };
   const director = {
     isOn: true,
@@ -162,7 +172,9 @@ async function startList(copies: readonly Uint8Array<ArrayBuffer>[], options: { 
   share.stop();
   publisher.stop();
   const wireKey = (index: number): string => states.at(-1)?.state.music?.tracks[index]?.key ?? '';
-  return { states, store, opened, heardAt: (index) => (store.started.get(wireKey(index)) ?? Infinity) / 1000 };
+  const leftKey = (index: number): string => states.at(-1)?.state.outgoing[0]?.tracks[index]?.key ?? '';
+  const seconds = (key: string): number => (store.started.get(key) ?? Infinity) / 1000;
+  return { states, store, opened, heardAt: (index) => seconds(wireKey(index)), leftAt: (index) => seconds(leftKey(index)) };
 }
 
 describe('what players hear of a list the GM starts', () => {
@@ -199,5 +211,36 @@ describe('what players hear of a list the GM starts', () => {
     // A key that changed would make the list another one for a page, which then starts it anew.
     expect(last.state.music?.tracks.map((track) => track.key)).toEqual(first.state.music?.tracks.map((track) => track.key));
     expect(new Set(list.opened.slice(0, 4 * READS_PER_COPY))).toEqual(new Set([0, 1, 2, 3]));
+  });
+
+  it('waits for nothing of a mood that was stopped, whose tracks go up behind all of the new one', { timeout: 60_000 }, async () => {
+    const list = await startList((await copies()).slice(0, 6), { leaving: 2 });
+    expect(list.states[0]!.at).toBeLessThan(1000);
+    expect(new Set(list.opened.slice(0, list.states[0]!.reads))).toEqual(new Set([0, 1]));
+    const leaving = [2, 3, 4, 5].map((index) => list.leftAt(index - 2));
+    expect(Math.min(...leaving)).toBeGreaterThan(list.heardAt(1));
+  });
+
+  it('tries a later track again whose copy could not be read at first', { timeout: 60_000 }, async () => {
+    let refused = 0;
+    const read = (index: number): Promise<void> => (index === 6 && refused++ === 0 ? Promise.reject(new Error('Not read yet.')) : Promise.resolve());
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const list = await startList((await copies()).slice(0, 8), { read });
+    expect(error).toHaveBeenCalled();
+    error.mockRestore();
+    expect(list.heardAt(6)).toBeLessThan(60);
+  });
+
+  it('tells players of the later tracks as they are read, not only after the last', { timeout: 60_000 }, async () => {
+    // Seconds for each track, on the table's own clock
+    const read = async (_index: number, now: () => number): Promise<void> => {
+      const until = now() + 2000;
+      while (now() < until) await settled();
+    };
+    const list = await startList((await copies()).slice(0, 2), { tracks: 10, read, until: 2 });
+    const has = (index: number) => ({ state }: Table['states'][number]): boolean => state.music?.tracks[index]?.asset !== undefined;
+    const sixth = list.states.find(has(5));
+    expect(sixth).toBeDefined();
+    expect(has(9)(sixth!)).toBe(false);
   });
 });

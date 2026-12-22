@@ -111,7 +111,7 @@ export class AssetPublisher {
       pyramids: this.pyramids,
       register: (asset) => this.register(asset),
       idOf: (key) => this.idOf(key),
-      playOrder: (ids, sounding) => (this.queue.playOrder(ids, sounding), this.runner.pump()),
+      playOrder: (order) => (this.queue.playOrder(order), this.runner.pump()),
       release: (ref) => this.release(ref),
       tilesRefused: () => this.noTiles,
       segmentsReady: () => this.runner.pump(),

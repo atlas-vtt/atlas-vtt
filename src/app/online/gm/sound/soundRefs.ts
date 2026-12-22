@@ -72,7 +72,7 @@ export class SoundRefs {
   async name(key: string): Promise<void> {
     if (this.named(key)) return;
     const long = this.ports.segmentsTaken?.() !== false && (this.ports.growing(key) !== null || (await this.ports.bytes(key).then((bytes) => bytes.byteLength > WHOLE_COPY_BYTES, () => false)));
-    if (!long) return void (await this.ensure(key, ASSET_USES.audio, true));
+    if (!long) return void (await this.ensure(key, ASSET_USES.stagedAudio, true));
     this.names.set(key, (await this.ports.segmentsId(key, CODEC_VERSION)) ?? this.standIn(key));
   }
 

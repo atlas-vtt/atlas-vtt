@@ -1,7 +1,7 @@
 import { ASSET_CAPS, AUDIO_MIME_TYPE, type AssetRef } from '../../protocol/index.ts';
 import type { LiveSegments } from '../sound/liveSegments.ts';
 import { TESSERA_SPEC } from '../../../pixi/mosaicCanvas/pyramid';
-import { ASSET_USES, pyramidRank, type AssetStoring, type AssetUse, type FloorMaps, type MapStanding } from './assetUses.ts';
+import { ASSET_USES, pyramidRank, type AssetStoring, type AssetUse, type FloorMaps, type MapStanding, type PlayOrder } from './assetUses.ts';
 import type { FileHashes, FileStat } from './fileHashes.ts';
 import { headerPyramid } from './pyramidPlan.ts';
 import type { PyramidPublishing } from './pyramidPublishing.ts';
@@ -29,8 +29,8 @@ export interface AssetRefsDeps {
   register(asset: Registration): Promise<string | undefined>;
   /** The id an asset of `key` has in the store; undefined where it can have none now. */
   idOf(key: string): Promise<string | undefined>;
-  /** The sounds that play, by id in the order they are heard, the first `sounding` already: they go up in that order. */
-  playOrder?(ids: readonly string[], sounding: number): void;
+  /** What plays, by id: it goes up in that order. */
+  playOrder?(order: PlayOrder): void;
   /** Players hold a reference no more. */
   release(ref: AssetRef): void;
   /** Whether the store takes no pyramids (a relay without them): maps then go as images. */
@@ -87,8 +87,8 @@ export class AssetRefs implements AssetStoring {
     return (await this.deps.idOf(segmentsKey(key, codecVersion))) ?? null;
   }
 
-  playOrder(ids: readonly string[], sounding: number): void {
-    this.deps.playOrder?.(ids, sounding);
+  playOrder(order: PlayOrder): void {
+    this.deps.playOrder?.(order);
   }
 
   /**

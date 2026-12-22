@@ -110,7 +110,7 @@ export class OnlineTable {
       cards: this.cards,
     });
     const timers = companionTimers();
-    this.hands = new HandShare({ timers, cards: this.cards, send: (body, to) => this.connection.send(body, to), nameOf: (player) => ownership.nameOf(player), changed: () => events.changed() });
+    this.hands = new HandShare({ timers, cards: this.cards, send: (body, to) => this.connection.send(body, to), nameOf: (player) => ownership.nameOf(player), isHere: (player) => this.connection.connected.has(player), changed: () => events.changed() });
     this.assets = assets === undefined ? null : tablePublisher({
       app, origin, assets, timers,
       send: (body, to) => this.connection.send(body, to),

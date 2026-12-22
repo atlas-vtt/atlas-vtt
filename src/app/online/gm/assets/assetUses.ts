@@ -3,13 +3,24 @@ import { DESKTOP_BUDGETS } from '../../../platform/deviceBudgets';
 
 /**
  * The order uploads go in (lower first), a first picture for everyone before polish for anyone: the
- * presented floor's map (its pyramid's manifest and overview level), the art of tokens players see,
- * the sounds that play in the order they are heard (the start of what sounds now even before the art, a second
- * of the uplink), those named next, the overviews of the floors a player stands on, the presented map's finer levels, those floors'
- * finer levels, then the shared scene's other floors (overview, finer), then the video, handouts and
- * texts, then the scenes open beside it.
+ * start of what sounds now (half a minute of it is a second of the uplink), the presented floor's map
+ * (its pyramid's manifest and overview level), the art of tokens players see, the rest of what sounds
+ * and the few tracks heard after it, the sounds named next, the overviews of the floors a player
+ * stands on, the presented map's finer levels, those floors' finer levels, then the shared scene's
+ * other floors (overview, finer), then the video, handouts and texts, then the tracks a long list
+ * comes to later and those of a mood that was stopped, then the scenes open beside it.
  */
-export const ASSET_RANKS = { map: 0, soundStart: 0.5, art: 1, sound: 1.5, soundAhead: 1.9, floorMap: 2, mapLevels: 3, floorLevels: 4, restMap: 5, restLevels: 6, video: 7, extra: 8, staged: 9 } as const;
+export const ASSET_RANKS = { soundStart: -1, map: 0, art: 1, sound: 1.5, soundAhead: 1.9, floorMap: 2, mapLevels: 3, floorLevels: 4, restMap: 5, restLevels: 6, video: 7, extra: 8, soundLater: 8.5, staged: 9 } as const;
+
+/**
+ * What a state names, by when players hear it: what sounds now, the few tracks after it, and the rest,
+ * a long list's later tracks and what is stopped or leaving. Each in the order it goes up.
+ */
+export interface PlayOrder<T = string> {
+  readonly now: readonly T[];
+  readonly next: readonly T[];
+  readonly later: readonly T[];
+}
 
 /**
  * Who looks at a map: players on the presented floor, players standing on another floor, nobody (a
@@ -65,9 +76,9 @@ export const ASSET_USES = {
   image: { kind: 'image', rank: ASSET_RANKS.extra },
   /** A quest's, a sheet's or a found note's whole text. */
   text: { kind: 'text', rank: ASSET_RANKS.extra },
-  /** A sound that plays or is named as next: as soon as the map and the art players see have gone; one that plays then goes by its place (`UploadQueue.playOrder`). */
+  /** A sound of a mood named as next: as soon as the map and the art players see have gone. */
   audio: { kind: 'audio', rank: ASSET_RANKS.soundAhead },
-  /** A sound of a mood nobody asked for yet: after everything else. */
+  /** A sound of a mood nobody asked for yet, or of what plays until its place is known: after everything else. */
   stagedAudio: { kind: 'audio', rank: ASSET_RANKS.staged },
 } as const satisfies Record<string, AssetUse>;
 

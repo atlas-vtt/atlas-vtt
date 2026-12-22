@@ -18,7 +18,7 @@ class Rig {
 
   constructor() {
     const timers = { now: () => this.time, setTimer: (run: () => void, ms: number) => (this.due.set((this.ids += 1), { at: this.time + ms, run }), this.ids), clearTimer: (id: number) => void this.due.delete(id) };
-    this.hands = new HandShare({ timers, cards: new ArmedCards(timers), send: (body, to) => void this.sent.push({ body, to }), nameOf: (player) => ({ [MARA]: 'Mara', [DURN]: 'Durn' })[player] ?? null, changed: () => undefined });
+    this.hands = new HandShare({ timers, cards: new ArmedCards(timers), send: (body, to) => void this.sent.push({ body, to }), nameOf: (player) => ({ [MARA]: 'Mara', [DURN]: 'Durn' })[player] ?? null, isHere: () => true, changed: () => undefined });
   }
 
   advance(ms: number): void {
