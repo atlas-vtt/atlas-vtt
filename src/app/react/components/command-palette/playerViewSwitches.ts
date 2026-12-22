@@ -39,6 +39,8 @@ const ONLINE_SWITCHES: ReadonlyArray<SwitchText> = [
   { key: 'playersDraw', label: t('lpv.playersDraw'), hint: t('lpv.playersDrawHint') },
   { key: 'playersOpenDoors', label: t('lpv.playersOpenDoors'), hint: t('lpv.playersOpenDoorsHint') },
   { key: 'playersOpenNotes', label: t('lpv.playersOpenNotes'), hint: t('lpv.playersOpenNotesHint') },
+  { key: 'tickFoundPins', label: t('lpv.tickFoundPins') },
+  { key: 'logFoundPins', label: t('lpv.logFoundPins') },
   { key: 'sharedVision', label: t('lpv.sharedVision'), hint: t('lpv.sharedVisionHint') },
 ];
 

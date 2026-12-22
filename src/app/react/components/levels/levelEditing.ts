@@ -76,10 +76,10 @@ export function startFloorPositioning(store: ViewAtlasStore, id: string): void {
 }
 
 /**
- * Renames level `id`, or changes its elevation (null: the scene's only level, made where the scene
+ * Renames level `id`, changes its elevation, or lets players switch to it on their Map screen or not (null: the scene's only level, made where the scene
  * has none, as its roof makes it).
  */
-export function changeLevel(store: ViewAtlasStore, id: string | null, changes: { name?: string; elevation?: LevelElevation }): void {
+export function changeLevel(store: ViewAtlasStore, id: string | null, changes: { name?: string; elevation?: LevelElevation; onPlayersMap?: boolean }): void {
   const state = store.getState();
   const levels = id === null ? levelsOrFirst(state, t('levels.firstName')) : state.levels;
   const level = levels?.find((entry) => id === null || entry.id === id);

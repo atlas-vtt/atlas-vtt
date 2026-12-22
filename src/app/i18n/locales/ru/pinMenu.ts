@@ -4,6 +4,7 @@ export const pinMenu: Translation = {
   'pinMenu.open': 'Открыть заметку',
   'pinMenu.edit': 'Изменить пин',
   'pinMenu.readable': 'Открыть игрокам',
+  'pinMenu.locked': 'Закрыто для игроков',
   'pinMenu.showName': 'Показывать название',
   'pinMenu.rename': 'Переименовать…',
   'pinMenu.renameTitle': 'Название пина',

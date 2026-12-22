@@ -109,6 +109,10 @@ export interface AtlasSettings {
     initiativeMaxCards: number;
     /** Online play: players draw and write on the shared map with a Draw tool of their own. */
     playersDraw: boolean;
+    /** Online play: a pin players opened bears a tick on their maps. */
+    tickFoundPins: boolean;
+    /** Online play: the table's log shows a line of a pin players opened. */
+    logFoundPins: boolean;
     /** Online play: players at a closed door may ask the GM to open it. */
     playersOpenDoors: boolean;
     /** Online play: players open the notes the GM links on their sheets, items, quests and found notes. */
@@ -160,6 +164,8 @@ export const DEFAULT_SETTINGS: AtlasSettings = {
     turnDim: false,
     initiativeMaxCards: 0,
     playersDraw: false,
+    tickFoundPins: true,
+    logFoundPins: true,
     playersOpenDoors: false,
     playersOpenNotes: false,
     sharedVision: false,

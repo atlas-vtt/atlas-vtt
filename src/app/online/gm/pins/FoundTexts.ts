@@ -1,13 +1,16 @@
 import { TFile, type App, type EventRef, type TAbstractFile } from 'obsidian';
 import type { FoundNote } from '../../protocol/index.ts';
 import { QuestImages } from '../../../plugin/questImages';
-import type { FoundPin, GmLogEntry } from '../log/logEntries.ts';
-import type { TableLog } from '../log/TableLog.ts';
+import type { FoundLogEntry, FoundPin } from '../log/logEntries.ts';
 import type { AssetStoring } from '../assets/assetUses.ts';
 import { linksAsWritten, type LinkSource } from '../book/NoteLinks.ts';
 import { foundHandout, pinNoteFile, readPinNote, type FoundHandout, type NoteReading } from './foundNotes.ts';
 
-export type FoundEntry = Extract<GmLogEntry, { readonly kind: 'found' }>;
+/** The found notes players hold, wherever they are kept, and the way to tell of a changed one. */
+export interface HeldNotes {
+  entries(): readonly FoundLogEntry[];
+  revise(entry: FoundLogEntry): void;
+}
 
 /** A found note as last handed on: where it was read, its link, and what its entry and assets hold. */
 interface Kept {
@@ -24,8 +27,6 @@ export interface FoundRead {
   readonly handout: FoundHandout;
 }
 
-const isFound = (entry: GmLogEntry): entry is FoundEntry => entry.kind === 'found';
-
 /**
  * The notes players found, kept current: each found note's entry follows its note as the GM edits it
  * (the vault's metadata for the note, its images' files for what it embeds), its whole text and images
@@ -38,13 +39,13 @@ export class FoundTexts {
   private readonly reads = new Map<string, number>();
   private refs: { readonly vault: EventRef[]; readonly meta: EventRef[] } = { vault: [], meta: [] };
 
-  constructor(private readonly app: App, private readonly log: TableLog, private readonly stored?: AssetStoring) {
+  constructor(private readonly app: App, private readonly held: HeldNotes, private readonly stored?: AssetStoring) {
     this.images = new QuestImages(app);
   }
 
-  /** Reads the notes of the log's found entries again (after a reload); their notes are followed from then on. */
+  /** Reads the found notes players hold again (after a reload); their notes are followed from then on. */
   start(): void {
-    for (const entry of this.log.entries()) if (isFound(entry) && entry.pin !== undefined) void this.refresh(entry.id, entry.pin.link, entry.pin);
+    for (const entry of this.held.entries()) if (entry.pin !== undefined) void this.refresh(entry.id, entry.pin.link, entry.pin);
   }
 
   stop(): void {
@@ -71,9 +72,9 @@ export class FoundTexts {
     this.listen();
   }
 
-  /** The links in the found notes the log still holds, each note's with its place in the vault. */
+  /** The links in the found notes players hold, each note's with its place in the vault. */
   links(): LinkSource[] {
-    return this.log.entries().flatMap((entry) => this.kept.get(entry.id)?.links ?? []);
+    return this.held.entries().flatMap((entry) => this.kept.get(entry.id)?.links ?? []);
   }
 
   /**
@@ -81,9 +82,9 @@ export class FoundTexts {
    * replaces the entry's, which follows that note from then on (a heading the note lacks yet is found
    * once the note has it); any other keeps the entry's text and follows no note.
    */
-  relink(entry: FoundEntry, pin: FoundPin, readable: boolean): void {
+  relink(entry: FoundLogEntry, pin: FoundPin, readable: boolean): void {
     const { id } = entry;
-    this.log.revise({ ...entry, pin });
+    this.held.revise({ ...entry, pin });
     const kept = this.kept.get(id);
     this.kept.delete(id);
     if (!readable) {
@@ -131,8 +132,8 @@ export class FoundTexts {
     const turn = (this.reads.get(id) ?? 0) + 1;
     this.reads.set(id, turn);
     const read = await this.read(link, pin.map);
-    const entry = this.log.entries().find((logged) => logged.id === id);
-    if (this.reads.get(id) !== turn || entry === undefined || !isFound(entry)) return;
+    const entry = this.held.entries().find((logged) => logged.id === id);
+    if (this.reads.get(id) !== turn || entry === undefined) return;
     this.reads.delete(id);
     if (read === null) return;
     this.keep(id, read, pin);
@@ -140,7 +141,7 @@ export class FoundTexts {
     const note = read.handout.note;
     if (noteKey(note) === noteKey(entry)) return;
     const { text: _text, images: _images, title: _title, body: _body, ...rest } = entry;
-    this.log.revise({ ...rest, ...note });
+    this.held.revise({ ...rest, ...note });
   }
 }
 

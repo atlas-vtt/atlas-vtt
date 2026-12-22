@@ -23,6 +23,8 @@ export const lpv: Translation = {
   'lpv.openWindow': 'Spielerfenster öffnen',
   'lpv.playersDraw': 'Spieler dürfen zeichnen',
   'lpv.playersDrawHint': 'Online-Spieler bekommen ein eigenes Zeichenwerkzeug. Du kannst ändern und löschen, was sie zeichnen.',
+  'lpv.tickFoundPins': 'Geöffnete Pins abhaken',
+  'lpv.logFoundPins': 'Geöffnete Pins im Protokoll vermerken',
   'lpv.playersOpenDoors': 'Spieler dürfen Türen öffnen lassen',
   'lpv.playersOpenDoorsHint': 'Online-Spieler an einer geschlossenen Tür können dich bitten, sie zu öffnen. Du bekommst eine Meldung und entscheidest auf der Karte.',
   'lpv.playersOpenNotes': 'Spieler dürfen verlinkte Notizen öffnen',

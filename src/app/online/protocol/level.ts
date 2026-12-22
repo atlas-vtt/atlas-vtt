@@ -27,8 +27,10 @@
  *     - an ability carries uses of its own (`AbilityEntry.counter`, spent with `book-ability` `use`) and is sorted and moved between its component's tabs (`move`) (`ABILITY_ORDER_GM_LEVEL`).
  *     - a value says it may be added to the next roll (`SheetValue.adds`): the page adds it to the formula it sends.
  *     - dice roll while no scene is shared (`table-dice`, a roll that names `NO_SCENE`).
- *     - the GM calls a rest for the party (`book-rest-call`), which a request answers by naming it (`BookRestMessage.call`).
+ *     - the GM calls a rest for the party (`book-rest-call`), whose request is then taken without another word of the GM's.
  *     - links of the GM's texts open notes (`book-links`, `note-ask`, `linked-note`), an ability or item is posted to the log (`log-post`, the `post` entry), and a section of the sheet says it stands with the abilities (`SheetFrame.place`).
+ *     - the book's maps: a campaign's world maps and a scene's floors beside each other (`BookMapOrder`), the drawings on each (`BookMapDrawings`), ways shown but closed (`MapLock`), the light its lights give a map seen whole (`BookMapLight.lights`), and a pin's name only where the GM's map shows it (`name` of an entrance, a sign and a table's pin).
+ *     - found pins without a tick (`unmarked`) and found notes the log shows no line of (`FoundEntry.quiet`).
  */
 export const GM_LEVEL = 20;
 

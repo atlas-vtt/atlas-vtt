@@ -3,8 +3,10 @@ import { readSceneLighting, exploredMemoryOn } from '../lighting/sceneLightingOp
 import { readExploredMask } from '../lighting/exploredMaskCodec';
 import { readExploredMasks, readSceneLevels } from '../levels/levelFile';
 import { exploredMaskOf } from '../levels/sceneLevels';
+import { groundLights, type GroundLight } from '../online/gm/book/litGround.ts';
 import { bookDrawsLight } from '../online/gm/book/litWhole.ts';
-import { floorFog, ownSightOn, type FloorFog, type LitSight, type Remembered } from '../online/gm/book/worldMapVeil.ts';
+import { someoneExplored } from '../online/gm/book/floorShows.ts';
+import { floorFog, isLitScene, ownSightOn, type FloorFog, type LitSight, type Remembered } from '../online/gm/book/worldMapVeil.ts';
 import { decodeMaskAlpha, type MaskDecoder } from '../online/gm/exploredMaskAlpha.ts';
 import type { MemoryFloor } from '../online/gm/memory/memoryPorts.ts';
 import type { SceneLevel } from '../types/sceneLevelTypes';
@@ -35,6 +37,7 @@ interface Parsed {
   readonly text: string;
   readonly read: SceneRead | null;
   readonly fogs: Map<string | null, FloorFog>;
+  readonly lights: Map<string, readonly GroundLight[]>;
   readonly artwork: Map<string, Promise<Artwork>>;
 }
 
@@ -73,7 +76,7 @@ export class WorldMapReads {
 
 /**
  * One read of the world map's tree over what earlier reads kept (`WorldMapReads`): a scene file is
- * parsed once while its text stays the same, each floor's fog is folded once per parse, a scene's
+ * parsed once while its text stays the same, each floor's fog is folded and its lights are traced once per parse, a scene's
  * artwork is looked up once per parse (while its image is there, and while the image it names but lacks
  * has not come: `waiting`), and a memory is decoded once while it reads the same. How players see a lit
  * floor follows the table's rule (`floorEyes`): all of it where sight hides nothing there, else the
@@ -97,7 +100,7 @@ export class WorldMapRead {
     if (own?.text === text) return own.read;
     const known = this.kept.scenes.get(mapPath);
     // What was read of a kept parse is copied, so that what this read adds stays its own.
-    const parsed: Parsed = known?.text === text ? { ...known, fogs: new Map(known.fogs), artwork: new Map(known.artwork) } : { text, read: parse(text), fogs: new Map(), artwork: new Map() };
+    const parsed: Parsed = known?.text === text ? { ...known, fogs: new Map(known.fogs), lights: new Map(known.lights), artwork: new Map(known.artwork) } : { text, read: parse(text), fogs: new Map(), lights: new Map(), artwork: new Map() };
     this.scenes.set(mapPath, parsed);
     return parsed.read;
   }
@@ -110,6 +113,17 @@ export class WorldMapRead {
     const fog = floorFog(scene, floor);
     fogs?.set(floor, fog);
     return fog;
+  }
+
+  /** The lights that shine on a floor this read (`groundLights`), in the units `unitDistance` gives a cell. */
+  lights(mapPath: string, scene: SceneRead, floor: string | null, unitDistance: number): readonly GroundLight[] {
+    const lights = this.parsedOf(mapPath, scene)?.lights;
+    const key = `${unitDistance}\n${floor ?? ''}`;
+    const known = lights?.get(key);
+    if (known !== undefined) return known;
+    const found = groundLights(scene, floor, { unitDistance });
+    lights?.set(key, found);
+    return found;
   }
 
   /**
@@ -154,6 +168,13 @@ export class WorldMapRead {
       if (remembered !== null) own.set(player, remembered);
     }
     return { own };
+  }
+
+  /** The floors of a scene with levels that some player remembers exploring, as `sight` reads their memories. */
+  async explored(mapPath: string, scene: SceneRead, memories: PlayerMemories): Promise<ReadonlySet<string>> {
+    if (!isLitScene(scene)) return new Set();
+    const found = await Promise.all((scene.levels ?? []).map(async ({ id }) => (someoneExplored(await this.sight(mapPath, scene, id, memories)) ? [id] : [])));
+    return new Set(found.flat());
   }
 
   /** Keeps what this read read for the reads after it, in place of all kept before: what it did not ask for is let go of. */

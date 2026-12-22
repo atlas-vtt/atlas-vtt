@@ -31,7 +31,7 @@ function readLevel(value: unknown): SceneLevel | null {
   if (!isRecord(value)) return null;
   const id = text(value.id);
   if (!id) return null;
-  const { name, foreground, sees, offset, alignment, openArt, ...rest } = value;
+  const { name, foreground, sees, offset, alignment, openArt, onPlayersMap, ...rest } = value;
   const readAlignment = readLevelAlignment(alignment);
   const readSees = Array.isArray(sees) ? sees.filter((entry): entry is string => typeof entry === 'string') : undefined;
   const readOff = readOffset(offset);
@@ -45,6 +45,7 @@ function readLevel(value: unknown): SceneLevel | null {
     ...(foreground !== undefined && { foreground: text(foreground) }),
     ...(readSees && { sees: readSees }),
     ...(openArt === false && { openArt: false as const }),
+    ...(typeof onPlayersMap === 'boolean' && { onPlayersMap }),
     ...(readOff && { offset: readOff }),
     ...(readAlignment && { alignment: readAlignment }),
   };

@@ -102,7 +102,7 @@ export class BookShare {
     this.shelf = shelf;
     this.art = new ArtRefs((path) => ports.readImage(path), () => this.update(), ports.stored);
     const fogPicture = ports.readFogPicture === undefined ? {} : { readFogPicture: (path: string) => ports.readFogPicture!(path) };
-    this.maps = new WorldMaps({ stat: (path) => ports.stat(path), readImage: (path) => ports.readImage(path), stored: ports.stored, source: () => ports.worldMap(), read: () => this.update(), ...fogPicture });
+    this.maps = new WorldMaps({ stat: (path) => ports.stat(path), readImage: (path) => ports.readImage(path), stored: ports.stored, source: () => ports.worldMap(), read: () => this.update(), drawLights: ports.drawLights, ...fogPicture });
     this.mapForms = new WorldMapForms(this.maps, new WorldMapSigns(() => ports.randomId()));
     this.owed = new OwedBooks(ports, (player) => this.sendBook(player));
     this.party = new PartyShare({ send: (body, to) => ports.send(body, to), clock: () => ports.clock(), playersOf: (key) => this.characters.playersOf(key).filter((player) => this.isOnline(player)), sendBook: (player) => this.sendBook(player) }, shelf);
@@ -194,7 +194,7 @@ export class BookShare {
   private pass(scope: PassScope): void {
     const players = this.ports.players();
     const online = new Set(players.filter((player) => player.online).map((player) => player.id));
-    const built = this.mapForms.read(online, this.ports.foundPins?.() ?? new Map());
+    const built = this.mapForms.read(online, this.ports.foundPins?.() ?? new Map(), this.ports.pinTicks?.());
     const quests = this.questList.get();
     // Being looked up or read: the books go out once both are known, with them.
     if (!built || quests === undefined) return;
