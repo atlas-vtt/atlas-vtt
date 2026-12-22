@@ -111,6 +111,10 @@
   color: var(--interactive-accent);
 }
 
+.atlas-scene-level__button--off {
+  color: var(--text-faint);
+}
+
 // What a level shows of the levels below it, opened under its row.
 .atlas-scene-level-entry {
   @include atlas-flex-col($spacing-xs);

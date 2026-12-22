@@ -167,7 +167,7 @@ export class MapLayerShare {
     out.send({ t: 'initiative', scene: scene.id, list });
     this.tellPins(state);
     const pins = this.readablePins(state, source, fog);
-    if (pins !== null) out.send({ t: 'pins', scene: scene.id, pins: this.pins.shared(pins, (pinId) => this.ports.foundPin?.(state.mapPath ?? '', pinId) ?? null) });
+    if (pins !== null) out.send({ t: 'pins', scene: scene.id, pins: this.pins.shared(pins, (pinId) => this.ports.foundPin?.(state.mapPath ?? '', pinId) ?? null, settings.tickFoundPins !== false) });
     if (!scene.lit) return;
     const seen = source.doorsSeen(levelObjects(state).walls, fog);
     if (seen !== null) out.send({ t: 'doors', scene: scene.id, doors: sharedDoors(levelObjects(state).walls, seen) });

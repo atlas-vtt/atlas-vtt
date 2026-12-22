@@ -77,7 +77,7 @@ export function withLevelAdded(scene: Pick<ViewState, 'levels' | 'background'>, 
 }
 
 /** The scene's levels with level `id` changed by `changes`. */
-export function withLevelChanged(levels: readonly SceneLevel[], id: string, changes: Partial<Pick<SceneLevel, 'name' | 'background'>> & { elevation?: LevelElevation }): SceneLevel[] {
+export function withLevelChanged(levels: readonly SceneLevel[], id: string, changes: Partial<Pick<SceneLevel, 'name' | 'background' | 'onPlayersMap'>> & { elevation?: LevelElevation }): SceneLevel[] {
   return levels.map((level) => {
     if (level.id !== id) return level;
     const changed = { ...level, ...changes };

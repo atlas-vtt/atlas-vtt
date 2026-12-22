@@ -1,5 +1,6 @@
 import { GM_AUTHOR, isRecord, MAX_LOG_ENTRIES, MAX_PLAYERS, parseLogEntry, PLAYER_ID_PATTERN, quoting, type LogEntry, type RestChange, type RestEntry, type SharedRoll } from '../../protocol/index.ts';
 import type { TokenEntity } from '../../../types';
+import type { PinFind } from '../pins/FoundPins.ts';
 import type { DiceRollResult } from '../../../types/diceTypes';
 
 /** The longest token name and artwork path the GM's log keeps with a roll. */
@@ -47,6 +48,9 @@ export type GmLogEntry = LogEntry & {
   readonly changePlayers?: readonly (readonly string[])[];
   readonly namedFor?: readonly string[];
 };
+
+/** The line of a readable pin's note a player found, as the GM keeps it. */
+export type FoundLogEntry = Extract<GmLogEntry, { readonly kind: 'found' }>;
 
 /** A roll as a player who does not see its token is told it: without what it was rolled for, unless its roller wrote that for the table (a toolbar roll's name). */
 export function unnamedRoll(roll: SharedRoll): SharedRoll {
@@ -151,10 +155,11 @@ function readPlayerIds(value: unknown): string[] | undefined {
   return ids.length > 0 ? ids : undefined;
 }
 
-/** The log as kept with a table: its entries, and the players it counts as there (a line said they joined, none yet that they left). */
+/** The log as kept with a table: its entries, the players it counts as there (a line said they joined, none yet that they left), and the readable pins found (`FoundPins`), which an older Atlas neither knows nor keeps. */
 export interface SavedLog {
   readonly entries: readonly GmLogEntry[];
   readonly present: readonly string[];
+  readonly found?: readonly PinFind[];
 }
 
 /** The log as kept with a table, each part checked; what cannot be read is left out. */
@@ -218,7 +223,7 @@ export function takesReactions(entry: LogEntry): entry is ReactableEntry {
   return entry.kind === 'chat' || entry.kind === 'roll' || entry.kind === 'image' || entry.kind === 'loot' || entry.kind === 'rest' || entry.kind === 'found';
 }
 
-/** Whether the GM may delete an entry: a chat message, an image shown, an item handed out, a rest, a note found (which may then be found again). */
+/** Whether the GM may delete an entry: a chat message, an image shown, an item handed out, a rest, a note found. */
 export const isRemovable = (entry: LogEntry): boolean => entry.kind === 'chat' || entry.kind === 'image' || entry.kind === 'loot' || entry.kind === 'rest' || entry.kind === 'found';
 
 /** A readable pin as kept with a found note's entry, or undefined. */

@@ -38,6 +38,8 @@ export const lpv: Translation = {
   'lpv.showWidgets': '显示小组件',
   'lpv.playersDraw': '允许玩家绘图',
   'lpv.playersDrawHint': '在线玩家会获得自己的绘图工具。你可以修改和清除他们画的内容。',
+  'lpv.tickFoundPins': '勾选已打开的图钉',
+  'lpv.logFoundPins': '将打开的图钉记入日志',
   'lpv.playersOpenDoors': '玩家可以请求开门',
   'lpv.playersOpenDoorsHint': '站在关闭的门前的在线玩家可以请你开门。你会收到通知，并在地图上决定。',
   'lpv.sharedVision': '共享视野',
