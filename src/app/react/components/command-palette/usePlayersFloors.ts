@@ -27,12 +27,9 @@ function useExplored(app: App, several: boolean): ReadonlySet<string> {
     let current = true;
     const { mapPath, ...state } = store.getState();
     const playing = CampaignPlay.forApp(app).playing();
-    if (!several || !mapPath || playing === null) {
-      setExplored(NONE);
-      return undefined;
-    }
-    const memories = campaignMemories(app, playing, () => CampaignFiles.forApp(app));
-    runInBackground(new WorldMapReads().begin().explored(mapPath, { state, levels }, memories).then((found) => {
+    const reading = !several || !mapPath || playing === null ? Promise.resolve(NONE)
+      : new WorldMapReads().begin().explored(mapPath, { state, levels }, campaignMemories(app, playing, () => CampaignFiles.forApp(app)));
+    runInBackground(reading.then((found) => {
       if (current) setExplored(found);
     }), 'Reading which levels players explored');
     return () => { current = false; };
