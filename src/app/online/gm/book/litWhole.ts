@@ -19,7 +19,7 @@ import { onFloor, type VeiledScene } from './worldMapVeil.ts';
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 
 /** The tokens of floor `floor` whose light players' lighting has: those on the map that players are not hidden from (`sharedSight`). */
-function playersTokens(objects: Readonly<Record<string, unknown>>, floor: string | null, scene: VeiledScene): Record<string, TokenEntity> {
+export function playersTokens(objects: Readonly<Record<string, unknown>>, floor: string | null, scene: VeiledScene): Record<string, TokenEntity> {
   const tokens = Object.fromEntries(Object.entries(onFloor(objects, 'tokens', floor, scene.levels)).filter(([, token]) => isRecord(token))) as Record<string, TokenEntity>;
   return Object.fromEntries(Object.entries(mapTokens({ tokens })).filter(([, token]) => !hiddenFromPlayers(token) && finite(token.x) && finite(token.y)));
 }
@@ -54,8 +54,8 @@ function zonesMeetWalls({ state, levels }: VeiledScene, floor: string | null): b
 
 /**
  * Whether the book draws floor `floor` of a lit scene that players see all of (no token there sees)
- * as the table draws it, by the table's own code: its ambient light and its light zones (the page
- * draws them with Atlas's `ZoneMap`). Where the table needs what the book does not carry, players are
+ * as the table draws it, by the table's own code: its ambient light, its light zones (the page
+ * draws them with Atlas's `ZoneMap`) and the lights that shine there (`groundLights`). Where the table needs what the book does not carry, players are
  * shown the floor dark instead, never brighter than the table: under a magical darkness (the table
  * draws it as far as walls let it), and where its zones share it with walls that stop light.
  */

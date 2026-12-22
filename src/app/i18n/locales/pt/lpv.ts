@@ -29,6 +29,8 @@ export const lpv: Translation = {
   'lpv.playersDrawHint': 'Jogadores online ganham uma ferramenta de desenho própria. Você pode alterar e apagar o que eles desenham.',
   'lpv.limitMoves': 'Limitar o movimento dos jogadores',
   'lpv.limitMovesHint': 'Durante um combate, os jogadores só podem mover um token até onde o deslocamento dele permite no turno, até a última faixa. Você nunca é limitado.',
+  'lpv.tickFoundPins': 'Marcar os alfinetes abertos',
+  'lpv.logFoundPins': 'Anotar os alfinetes abertos no registro',
   'lpv.playersOpenDoors': 'Jogadores podem pedir para abrir portas',
   'lpv.playersOpenDoorsHint': 'Jogadores online diante de uma porta fechada podem pedir que você a abra. Você recebe um aviso e decide no mapa.',
   'lpv.sharedVision': 'Visão compartilhada',

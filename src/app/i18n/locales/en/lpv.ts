@@ -21,6 +21,8 @@ export const lpv = {
   'lpv.playersDrawHint': 'Online players get a Draw tool of their own. You can change and clear what they draw.',
   'lpv.limitMoves': 'Limit how far players move',
   'lpv.limitMovesHint': 'During a fight, players can move a token only as far as its speed allows in the turn, up to the last movement step. You are never limited.',
+  'lpv.tickFoundPins': 'Tick opened pins',
+  'lpv.logFoundPins': 'Log opened pins',
   'lpv.playersOpenDoors': 'Players may ask to open doors',
   'lpv.playersOpenDoorsHint': 'Online players at a closed door can ask you to open it. You get a notice and decide on the map.',
   'lpv.sharedVision': 'Shared vision',

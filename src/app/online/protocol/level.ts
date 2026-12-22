@@ -25,6 +25,8 @@
  * 20: what players asked for after the beta (2026-12-22):
  *     what stops a token and nothing seen by, a window, is told beside the walls (`SharedLightingScene.stops`);
  *     a player's drag and drop name the corners of their way (`via`) and the tokens moved along (`with`), the GM may limit how far a token goes in its turn (`SharedTokenMove.left`, a refusal's `limit`), and a token follows another (`follow`, `SharedToken.follows`).
+ *   the book's maps: a campaign's world maps and a scene's floors beside each other (`BookMapOrder`), the drawings on each (`BookMapDrawings`), ways shown but closed (`MapLock`), the light its lights give a map seen whole (`BookMapLight.lights`), and a pin's name only where the GM's map shows it (`name` of an entrance, a sign and a table's pin);
+ *   found pins without a tick (`unmarked`) and found notes the log shows no line of (`FoundEntry.quiet`).
  */
 export const GM_LEVEL = 20;
 

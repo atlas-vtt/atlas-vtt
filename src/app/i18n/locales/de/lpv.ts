@@ -25,6 +25,8 @@ export const lpv: Translation = {
   'lpv.playersDrawHint': 'Online-Spieler bekommen ein eigenes Zeichenwerkzeug. Du kannst ändern und löschen, was sie zeichnen.',
   'lpv.limitMoves': 'Bewegung der Spieler begrenzen',
   'lpv.limitMovesHint': 'Im Kampf können Spieler ein Token nur so weit bewegen, wie es seine Bewegungsrate im Zug zulässt, bis zum letzten Abschnitt. Für dich gilt das nie.',
+  'lpv.tickFoundPins': 'Geöffnete Pins abhaken',
+  'lpv.logFoundPins': 'Geöffnete Pins im Protokoll vermerken',
   'lpv.playersOpenDoors': 'Spieler dürfen Türen öffnen lassen',
   'lpv.playersOpenDoorsHint': 'Online-Spieler an einer geschlossenen Tür können dich bitten, sie zu öffnen. Du bekommst eine Meldung und entscheidest auf der Karte.',
   'lpv.sharedVision': 'Geteilte Sicht',

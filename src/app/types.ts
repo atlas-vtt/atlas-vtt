@@ -25,6 +25,8 @@ export interface NotePin extends OnOneLevel {
   /** The name shows under the pin on the map, and to players who are shown the pin. */
   showName?: true;
   gmOnly?: boolean; // Whether the pin is only visible to the GM
+  /** A scene link players see on their Map screen while its way in stays closed; unset leaves it open. `gmOnly` hides the pin all the same. */
+  locked?: true;
   /** Links the note to the grid cell containing (x, y) instead of marking a point; hex grids show that hex, other grids a pin. */
   hex?: boolean;
   /** Players may read the linked note (or the heading it names) once they find the pin on the map. */
