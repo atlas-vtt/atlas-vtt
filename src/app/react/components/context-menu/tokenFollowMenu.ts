@@ -25,6 +25,8 @@ export function tokenFollowSubmenu(store: Pick<StoreApi<ViewAtlasState>, 'getSta
   const leaders = Object.keys(tokens).filter((id) => !tokenIds.includes(id) && tokenIds.some((follower) => mayFollow(tokens, follower, id)))
     .sort((a, b) => away(a) - away(b)).slice(0, MAX_LEADERS);
   if (leaders.length === 0) return null;
+  // The number on its badge tells one goblin from the next; a name of its own needs none.
+  const namesakes = (id: string): boolean => leaders.some((other) => other !== id && tokenLabel(tokens[other]!) === tokenLabel(tokens[id]!));
   const follow = (leader: string | undefined): void => {
     const now = mapTokens(levelObjects(store.getState()));
     store.getState().updateTokens(tokenIds.filter((id) => leader === undefined || mayFollow(now, id, leader)).map((id) => ({ id, changes: { follows: leader } })));
@@ -34,7 +36,7 @@ export function tokenFollowSubmenu(store: Pick<StoreApi<ViewAtlasState>, 'getSta
     children: [
       ...leaders.map((id): ContextMenuEntry => {
         const leader = tokens[id]!;
-        return { type: 'item', label: tokenLabel(leader), checked: id === following, ...(leader.instanceNumber !== undefined && { detail: `${leader.instanceNumber}` }), onClick: () => follow(id) };
+        return { type: 'item', label: tokenLabel(leader), checked: id === following, ...(leader.instanceNumber !== undefined && namesakes(id) && { detail: `${leader.instanceNumber}` }), onClick: () => follow(id) };
       }),
       MENU_SEPARATOR,
       { type: 'item', label: t('token.followNobody'), disabled: tokenIds.every((id) => tokens[id]?.follows === undefined), onClick: () => follow(undefined) },

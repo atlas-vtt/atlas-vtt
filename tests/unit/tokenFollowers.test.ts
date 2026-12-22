@@ -86,6 +86,11 @@ describe('the token menu\'s Follow', () => {
     expect(store.getState().objects.tokens.cat?.follows).toBeUndefined();
   });
 
+  it('tells namesakes apart by the number on their badge', () => {
+    const store = map([token('cat', 4), token('mage', 5, { instanceNumber: 1 }), token('g1', 6, { name: 'Goblin', instanceNumber: 1 }), token('g2', 7, { name: 'Goblin', instanceNumber: 2 })]);
+    expect(rows(tokenFollowSubmenu(store, 'cat', ['cat'])).map(({ label, detail }) => [label, detail])).toEqual([['mage', undefined], ['Goblin', '1'], ['Goblin', '2'], ['Nobody', undefined]]);
+  });
+
   it('is not offered where no other token stands', () => {
     expect(tokenFollowSubmenu(map([token('cat', 4)]), 'cat', ['cat'])).toBeNull();
   });
