@@ -44,11 +44,10 @@ const shining = new WeakMap<Tokens, { readonly measures: readonly KeptMeasure[];
 
 /** Whether a hidden token lights (or darkens) the level: a view that shows its light shows more than players get. */
 export function hiddenTokensShine(tokens: Tokens, measures: readonly KeptMeasure[]): boolean {
-  let known = shining.get(tokens);
-  if (known?.measures !== measures) {
-    const shine = Object.values(tokens).some((token) => carries(token) && readEmission(token.light) !== null)
-      || measures.some((measure) => measure.light !== undefined && isAura(measure) && isHidden(tokens[measure.follows]));
-    shining.set(tokens, (known = { measures, shine }));
-  }
-  return known!.shine;
+  const known = shining.get(tokens);
+  if (known?.measures === measures) return known.shine;
+  const shine = Object.values(tokens).some((token) => carries(token) && readEmission(token.light) !== null)
+    || measures.some((measure) => measure.light !== undefined && isAura(measure) && isHidden(tokens[measure.follows]));
+  shining.set(tokens, { measures, shine });
+  return shine;
 }
