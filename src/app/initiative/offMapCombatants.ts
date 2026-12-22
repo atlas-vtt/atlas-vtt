@@ -40,11 +40,12 @@ export function addOffMapCombatants(store: CombatStore, inputs: readonly TokenIn
   return ids;
 }
 
-/** Takes a combatant out of the tracker; one kept beside the map goes with its token (an undo step), since nothing else shows it. */
+/** Takes a combatant's turn out of the tracker; one kept beside the map goes with its token (an undo step) once no other turn of it is left, since nothing else shows it. */
 export function removeCombatant(store: CombatStore, entry: Pick<InitiativeEntry, 'id' | 'tokenId'>): void {
   const { objects, removeFromInitiative, removeObjects } = store.getState();
   removeFromInitiative(entry.id);
-  if (entry.tokenId !== undefined && isOffMap(sceneTokens(objects)[entry.tokenId])) removeObjects([entry.tokenId]);
+  const actsStill = store.getState().initiative.entries.some((other) => other.tokenId === entry.tokenId);
+  if (entry.tokenId !== undefined && !actsStill && isOffMap(sceneTokens(objects)[entry.tokenId])) removeObjects([entry.tokenId]);
 }
 
 /** Empties the tracker and ends the fight; the combatants kept beside the map go with it, in one undo step. */

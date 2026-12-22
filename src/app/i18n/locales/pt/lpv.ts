@@ -40,6 +40,8 @@ export const lpv: Translation = {
   'lpv.view4k': 'Renderizar até 4K',
   'lpv.view4kHint': 'Uma TV 4K ou um monitor ultrawide recebe um pixel renderizado para cada pixel da tela em vez de uma imagem 1440p ampliada, com até 2,25 vezes o trabalho gráfico da visão dos jogadores. Só neste dispositivo.',
   'lpv.showInitiative': 'Mostrar painel de iniciativa',
+  'lpv.showInitiativeNumbers': 'Mostrar números de iniciativa',
+  'lpv.showInitiativeNumbersHint': 'Os jogadores veem na lista o número de cada combatente.',
   'lpv.initiativePulse': 'Pulsar a borda do turno',
   'lpv.initiativePulseHint': 'A borda do combatente da vez pulsa em vez de ficar parada.',
   'lpv.initiativeScale': 'Tamanho da iniciativa',

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { PlayerInitiativePanel } from '../../src/app/services/PlayerInitiativePanel';
 import type { SettingsService } from '../../src/app/services/SettingsService';
 import { createViewAtlasStore } from '../../src/app/storeFactory';
+import type { TokenEntity } from '../../src/app/types';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
 import { preferenceReader } from '../mocks/preferenceReader';
 
@@ -50,6 +51,27 @@ describe('the players\' initiative list', () => {
     // It slides out first
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(container.childElementCount).toBe(0);
+  });
+
+  it('is not drawn again while a token is dragged, whoever acts, and is once a combatant vanishes', () => {
+    const made = setup();
+    panel = made.panel;
+    const { store } = made;
+    const token = (id: string, changes: Partial<TokenEntity> = {}): TokenEntity => ({ id, kind: 'token', x: 0, y: 0, imagePath: `${id}.png`, ...changes }) as TokenEntity;
+    store.setState((state) => ({ objects: { ...state.objects, tokens: { ogre: token('ogre'), ghost: token('ghost', { isHidden: true }) } } }));
+    for (const tokenId of ['ogre', 'ghost']) store.getState().addToInitiative({ tokenId, name: tokenId, initiative: 1, initiativeModifier: 0, imagePath: '', isNPC: true });
+    store.getState().startCombat();
+    const list = document.querySelector('.atlas-player-initiative-container')!;
+    for (const turn of ['mira', 'ogre', 'ghost']) {
+      const drawn = list.firstElementChild;
+      expect(drawn, turn).not.toBeNull();
+      for (let x = 1; x <= 5; x++) store.getState().moveToken('ogre', x, 0);
+      expect(list.firstElementChild, turn).toBe(drawn);
+      store.getState().nextTurn();
+    }
+    const drawn = list.firstElementChild;
+    store.getState().updateToken('ogre', { isHidden: true });
+    expect(list.firstElementChild).not.toBe(drawn);
   });
 
   it('stays away during a fight while the GM\'s tracker is closed', async () => {

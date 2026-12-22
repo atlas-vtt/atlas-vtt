@@ -127,7 +127,7 @@ export const PREFERENCE_ACCESS = {
     write: value<object>(({ settings }, changes) => settings.set('initiativeLayout', changes)),
   },
   initiativeTurnOptions: {
-    store: 'synced', keys: ['initiativeBanner', 'initiativeMovesOnTurn'],
+    store: 'synced', keys: ['initiativeBanner', 'initiativeMovesOnTurn', 'initiativePlayersRoll'],
     read: ({ settings }) => settings.get('initiativeTurnOptions'),
     write: value<object>(({ settings }, changes) => settings.set('initiativeTurnOptions', changes)),
   },

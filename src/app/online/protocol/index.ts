@@ -33,6 +33,7 @@ export * from './gmScreenWire.ts';
 export * from './hands.ts';
 export * from './image.ts';
 export * from './initiative.ts';
+export * from './mine.ts';
 export * from './level.ts';
 export * from './lighting.ts';
 export * from './liquids.ts';

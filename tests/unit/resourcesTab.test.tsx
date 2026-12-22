@@ -69,9 +69,12 @@ describe('ResourcesTab', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /^Drains/ }));
     expect(last(onChange).find((r) => r.key === 'str')!.direction).toBe('fills');
-    // Whose tokens players see it on: hidden, the party's, everyone else's, every token, and round again
+    // Whose tokens players see it on: hidden, each player's own, the party's, everyone else's, every token, and round again
     const str = (): ResourceDefinition => last(onChange).find((r) => r.key === 'str')!;
     fireEvent.click(screen.getByRole('button', { name: 'Hidden from players' }));
+    // An Atlas that knows no such audience hides the resource
+    expect(str()).toMatchObject({ visibleToPlayers: false, visibleOnSide: 'own' });
+    fireEvent.click(screen.getByRole('button', { name: 'Each online player sees it on their own tokens only' }));
     expect(playerAudience(str())).toBe('party');
     fireEvent.click(screen.getByRole('button', { name: 'Players see it on the party\'s tokens' }));
     expect(playerAudience(str())).toBe('opponents');

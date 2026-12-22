@@ -143,8 +143,8 @@ function restingTool(mode: ViewerMode): Tool {
   return mode === 'tokens' ? TOKENS : BROWSE;
 }
 
-export function initialViewer(page = 0, layout: PageLayout = 'spread'): ViewerState {
-  return { mode: 'statblocks', tokenList: 'all', tool: BROWSE, page: Math.max(0, page), layout, zoom: MIN_ZOOM, moved: 'jump', edit: null, hovered: null, shown: null, field: null, card: null, fixedHere: null, turn: null };
+export function initialViewer(page = 0, layout: PageLayout = 'spread', firstPagePaired = false): ViewerState {
+  return { mode: 'statblocks', tokenList: 'all', tool: BROWSE, page: Math.max(0, page), layout, firstPagePaired, zoom: MIN_ZOOM, moved: 'jump', edit: null, hovered: null, shown: null, field: null, card: null, fixedHere: null, turn: null };
 }
 
 export function sameOwner(a: SquareOwner, b: SquareOwner): boolean {
@@ -167,7 +167,7 @@ function viewed(state: ViewerState, action: PageViewAction): ViewerState {
   if (action.type === 'zoom') return next;
   if (action.type === 'layout') return next === state ? state : { ...next, tool: undrawn(state.tool), edit: null, hovered: null };
   // A square or box half drawn belongs to the pages it was started on.
-  const left = viewOf(next.page, next.layout) !== viewOf(state.page, state.layout);
+  const left = viewOf(next.page, next) !== viewOf(state.page, state);
   const turned = left ? { ...next, tool: undrawn(state.tool), edit: null, hovered: null, shown: null, field: null, card: null, fixedHere: null } : next;
   if (action.type !== 'goto') return turned;
   const away = turned.tool.kind === 'point' || turned.card !== null ? { ...turned, tool: turned.tool.kind === 'point' ? BROWSE : turned.tool, card: null } : turned;

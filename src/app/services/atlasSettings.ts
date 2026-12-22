@@ -75,6 +75,8 @@ export interface AtlasSettings {
   initiativeBanner: boolean;
   /** Whether online players move their tokens in a fight only on their turn. */
   initiativeMovesOnTurn: boolean;
+  /** Whether online players' initiative rolls give their combatants a number in the tracker. */
+  initiativePlayersRoll: boolean;
   /** Experimental features the GM switched on. */
   experimental: Partial<Record<ExperimentalFeatureId, boolean>>;
   /** The GM's toolbar layout, only what differs from the default. */
@@ -92,6 +94,8 @@ export interface AtlasSettings {
     showNotePreviews: boolean;
     showWidgets: boolean;
     showInitiative: boolean;
+    /** The players' initiative list shows the numbers (rolls, dealt cards) too. */
+    showInitiativeNumbers: boolean;
     /** Show the DM's dice rolls to players as toasts in the player window. */
     showDiceRolls: boolean;
     showCommandPalette: boolean;
@@ -145,6 +149,7 @@ export const DEFAULT_SETTINGS: AtlasSettings = {
   initiativeDock: 'right',
   initiativeBanner: true,
   initiativeMovesOnTurn: false,
+  initiativePlayersRoll: true,
   experimental: {},
   toolbar: {},
   dungeonGenerator: DEFAULT_DUNGEON_GENERATOR_SETTINGS,
@@ -155,6 +160,7 @@ export const DEFAULT_SETTINGS: AtlasSettings = {
     showNotePreviews: false, // Hide note previews
     showWidgets: true,
     showInitiative: true,
+    showInitiativeNumbers: false,
     showDiceRolls: false,
     showCommandPalette: false, // Hide command palette
     showCursors: false,

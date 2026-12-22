@@ -101,7 +101,7 @@ export function parseResourceDefinition(raw: unknown): ResourceDefinition | null
     // A static value is never spent, so it defeats nothing
     ...(r.defeatedWhenSpent === true && r.direction !== 'static' && { defeatedWhenSpent: true }),
     visibleToPlayers: r.visibleToPlayers === true,
-    ...((r.visibleOnSide === 'players' || r.visibleOnSide === 'opponents') && { visibleOnSide: r.visibleOnSide }),
+    ...((r.visibleOnSide === 'players' || r.visibleOnSide === 'opponents' || r.visibleOnSide === 'own') && { visibleOnSide: r.visibleOnSide }),
     ...(isSocket(r.slot) && { slot: r.slot }),
   };
 }

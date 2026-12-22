@@ -14,6 +14,8 @@ export interface CardMenuActions {
   moveToFront: () => void;
   moveToBack: () => void;
   edit: () => void;
+  /** Gives the combatant one more turn a round, with a number of its own (`anotherTurnOf`). */
+  addTurn: () => void;
   updateToken: (changes: TokenUpdates) => void;
   setSitsOut: (sitsOut: boolean) => void;
   /** Swaps the card with the combatant `withId` (a fight by cards). */
@@ -116,6 +118,7 @@ export function initiativeCardMenu(
     item(t('initiative.toBack'), 'arrow-down-to-line', actions.moveToBack),
     ...(mode.bySides && token ? [moveToSide] : []),
     ...(numbered ? [item(t('initiative.edit'), 'pencil', actions.edit)] : []),
+    ...(!mode.bySides && entry.tokenId !== undefined ? [item(t('initiative.addTurn'), 'copy-plus', actions.addTurn)] : []),
     ...(mode.cards && entry.card !== undefined && mode.swapTargets.length > 0 ? [swapCard] : []),
     ...(mode.fightRuns ? [sitOut, ...(mode.bySides ? [] : [delay])] : []),
     ...(actions.preview ? [previewEntry(actions.preview)] : []),

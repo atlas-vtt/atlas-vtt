@@ -10,7 +10,7 @@
 >ana grid db5746270505d164
 >ana annotations 8b63d9615d7d7ac2
 >ana draw-mine 689fe0e6a6323bf7
->ana initiative 7a5bd04bbf141768
+>ana initiative 95cae5ac4f972881
 >ana pins 9c924f3963d70fa0
 >ana doors dfcee3e411c6c612
 >ana sensed f05a870606bd4ecd
@@ -24,7 +24,7 @@
 >ben grid db5746270505d164
 >ben annotations c92ffd530b51a528
 >ben draw-mine 689fe0e6a6323bf7
->ben initiative 94d2947494f7f019
+>ben initiative 4182248d82c79002
 >ben pins 69f25c5b6ba468f1
 >ben doors aeed4de0abcde8f4
 >ben sensed f05a870606bd4ecd
@@ -38,7 +38,7 @@
 >cara grid db5746270505d164
 >cara annotations 8b63d9615d7d7ac2
 >cara draw-mine 689fe0e6a6323bf7
->cara initiative e64dcc8e8cc52316
+>cara initiative 730e8b46800ae89f
 >cara pins 9c924f3963d70fa0
 >cara doors dfcee3e411c6c612
 >cara sensed f05a870606bd4ecd
@@ -54,27 +54,27 @@
 >ana liquids 63f6ae34009bb484
 >ana annotations 6a1a50881995de8a
 >ana draw-mine ccad625c42b904df
->ana initiative 4cf13f72a6ca81a0
+>ana initiative 7373d48cccd7821b
 >ana widgets ae584d4ba6f7b782
 >ana delta/fog#2 b6e140db922c1838
 >ben delta/tokens#4 7978ebf7365bd7fe
 >ben liquids 6fad76645bbdb933
->ben initiative 3e65597e11a5234e
+>ben initiative 51c51786f87c13b2
 >ben widgets ae584d4ba6f7b782
 >ben delta/fog#2 ac8b35b852d4f866
 >cara liquids 09ef65a638285450
->cara initiative 93ae779da8b269a3
+>cara initiative 538f5c16de9cf65b
 >cara widgets ae584d4ba6f7b782
 >cara delta/fog#2 dcd1509217dd58cc
 >ana liquids 38d47b519a5e6f83
->ana initiative 2d209888bec078a7
+>ana initiative 6be44182918b2059
 >ana widgets a6a2f9bfcbb6da67
 >ben delta/tokens#5 e04c2eb4622b4342
 >ben liquids f30fa2798c322cd8
->ben initiative 444d357583c43e42
+>ben initiative a263f5f97b2fd08b
 >ben widgets a6a2f9bfcbb6da67
 >cara liquids a0bc753d1a0c67d9
->cara initiative f56e720fbb41233c
+>cara initiative 3eb77c73cb7266b6
 >cara widgets a6a2f9bfcbb6da67
 # a drag that rests
 >ben delta/tokens#6 512570d54f5bba42
@@ -119,7 +119,7 @@
 >ben explored 3b47b0cf6a45f2be
 >ben grid db5746270505d164
 >ben annotations cac6b517a3fa3bc1
->ben initiative 444d357583c43e42
+>ben initiative a263f5f97b2fd08b
 >ben pins 69f25c5b6ba468f1
 >ben doors aeed4de0abcde8f4
 >ben sensed f05a870606bd4ecd
@@ -138,7 +138,7 @@
 >ana explored 7a90b32534f9e577
 >ana grid db5746270505d164
 >ana annotations 210fae9ef94ee299
->ana initiative 2d209888bec078a7
+>ana initiative 6be44182918b2059
 >ana pins 9c924f3963d70fa0
 >ana doors dfcee3e411c6c612
 >ana sensed f05a870606bd4ecd
@@ -153,7 +153,7 @@
 >ben explored 3b47b0cf6a45f2be
 >ben grid db5746270505d164
 >ben annotations cac6b517a3fa3bc1
->ben initiative 444d357583c43e42
+>ben initiative a263f5f97b2fd08b
 >ben pins 69f25c5b6ba468f1
 >ben doors aeed4de0abcde8f4
 >ben sensed f05a870606bd4ecd
@@ -168,7 +168,7 @@
 >cara explored 538206f1d59c35f3
 >cara grid db5746270505d164
 >cara annotations 07225b242e435431
->cara initiative f56e720fbb41233c
+>cara initiative 3eb77c73cb7266b6
 >cara pins 9c924f3963d70fa0
 >cara doors dfcee3e411c6c612
 >cara sensed f05a870606bd4ecd
@@ -194,7 +194,7 @@
 >ana liquids 0f4add1af701a468
 >ana annotations 22ed571f6ced6d5a
 >ana draw-mine dda374e30ad4dfb1
->ana initiative 2d209888bec078a7
+>ana initiative 6be44182918b2059
 >ana pins 9c924f3963d70fa0
 >ana doors dfcee3e411c6c612
 >ana sensed f05a870606bd4ecd
@@ -209,7 +209,7 @@
 >ben liquids 0dc4dda336d71a2c
 >ben annotations 65ff4df7cf5e58a1
 >ben draw-mine 689fe0e6a6323bf7
->ben initiative 444d357583c43e42
+>ben initiative a263f5f97b2fd08b
 >ben pins 9acac8924d83533b
 >ben doors aeed4de0abcde8f4
 >ben sensed f05a870606bd4ecd
@@ -224,7 +224,7 @@
 >cara liquids c0985c0184f61aeb
 >cara annotations 93218c3f1833e1f5
 >cara draw-mine 689fe0e6a6323bf7
->cara initiative f56e720fbb41233c
+>cara initiative 3eb77c73cb7266b6
 >cara pins 9c924f3963d70fa0
 >cara doors dfcee3e411c6c612
 >cara sensed f05a870606bd4ecd
@@ -233,7 +233,7 @@
 # the goblin given to Cara
 >cara tokens#3 20a502b26c16e03e
 >cara mine a5e75cca454ae1ab
->cara initiative 3e1f6f29090101d9
+>cara initiative 83c5316e49e88060
 >cara sight#3 52ffe53937b4e1d4
 >ben delta/tokens#9 bf08a08d1d21f660
 >ben marks live:marks eec994112a2f3ce8
@@ -254,7 +254,7 @@
 >ana grid db5746270505d164
 >ana liquids 2667d4a4d35bae35
 >ana annotations 13b18e9ff7f60a97
->ana initiative 1062461c7176cdfe
+>ana initiative e5fa2242d755a626
 >ana pins 4ffc59ac27a0f1f6
 >ana doors aeed4de0abcde8f4
 >ana sensed f05a870606bd4ecd
@@ -270,7 +270,7 @@
 >ben grid db5746270505d164
 >ben liquids 2667d4a4d35bae35
 >ben annotations 13b18e9ff7f60a97
->ben initiative 1062461c7176cdfe
+>ben initiative e5fa2242d755a626
 >ben pins 4ffc59ac27a0f1f6
 >ben doors aeed4de0abcde8f4
 >ben sensed f05a870606bd4ecd
@@ -284,7 +284,7 @@
 >cara grid db5746270505d164
 >cara liquids 2667d4a4d35bae35
 >cara annotations 13b18e9ff7f60a97
->cara initiative 1062461c7176cdfe
+>cara initiative e5fa2242d755a626
 >cara pins 4ffc59ac27a0f1f6
 >cara doors aeed4de0abcde8f4
 >cara sensed f05a870606bd4ecd
@@ -306,7 +306,7 @@
 >dan grid db5746270505d164
 >dan liquids 2667d4a4d35bae35
 >dan annotations 13b18e9ff7f60a97
->dan initiative 1062461c7176cdfe
+>dan initiative e5fa2242d755a626
 >dan pins 4ffc59ac27a0f1f6
 >dan doors aeed4de0abcde8f4
 >dan sensed f05a870606bd4ecd
@@ -326,7 +326,7 @@
 >ana liquids 19f61e1fea217ae6
 >ana annotations d6eb0f13cb5ce771
 >ana draw-mine d885d58c4c861ec3
->ana initiative 2d209888bec078a7
+>ana initiative 6be44182918b2059
 >ana pins 9c924f3963d70fa0
 >ana doors dfcee3e411c6c612
 >ana sensed f05a870606bd4ecd
@@ -341,7 +341,7 @@
 >cara liquids 90ba6dfb1953dc99
 >cara annotations 8b63d9615d7d7ac2
 >cara draw-mine 689fe0e6a6323bf7
->cara initiative 3e1f6f29090101d9
+>cara initiative 83c5316e49e88060
 >cara pins 9c924f3963d70fa0
 >cara doors dfcee3e411c6c612
 >cara sensed f05a870606bd4ecd
@@ -356,7 +356,7 @@
 >dan liquids b75a07de03ae85e9
 >dan annotations 8b63d9615d7d7ac2
 >dan draw-mine 689fe0e6a6323bf7
->dan initiative f56e720fbb41233c
+>dan initiative 3eb77c73cb7266b6
 >dan pins 9c924f3963d70fa0
 >dan doors dfcee3e411c6c612
 >dan sensed f05a870606bd4ecd
@@ -383,7 +383,7 @@
 >ana liquids 2657d0d5fb756566
 >ana annotations af8b62eba695967c
 >ana draw-mine 764e9c6dd05b3cce
->ana initiative d09865ea109b7d03
+>ana initiative a5c080fcacf43e96
 >ana pins 772e3ead48bbe343
 >ana doors df6868075b8b8386
 >ana sensed 8feafd68756e5478
@@ -398,7 +398,7 @@
 >cara liquids cfe35864dafb9ebc
 >cara annotations d8dd9b10d9a5a8a7
 >cara draw-mine 764e9c6dd05b3cce
->cara initiative 3d97e86f52a363a4
+>cara initiative 89dfb98d08e892be
 >cara pins 772e3ead48bbe343
 >cara doors df6868075b8b8386
 >cara sensed 8feafd68756e5478
@@ -413,7 +413,7 @@
 >dan liquids 16e0a8c577740ffc
 >dan annotations d8dd9b10d9a5a8a7
 >dan draw-mine 764e9c6dd05b3cce
->dan initiative c5fd3085646b31bc
+>dan initiative 47c8392dc9385662
 >dan pins 772e3ead48bbe343
 >dan doors df6868075b8b8386
 >dan sensed 8feafd68756e5478

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.3
+
+- Choose per book whether the first page stands on its own in the two-page layout (**Page appearance** → **First page on its own**), so maps and art printed across facing pages line up.
+
 ## 0.1.2
 
 - Updated the plugin display name to **Atlas VTT - Books** to follow Obsidian's community directory naming guidelines.

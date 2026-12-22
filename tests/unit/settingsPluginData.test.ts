@@ -168,7 +168,7 @@ describe('Atlas settings in the plugin data', () => {
 
   it('keeps the turn banner switched off here and takes moving on the turn from another device, the file lacking both', async () => {
     const { settings, saved } = await arriving({}, (here) => here.set('initiativeTurnOptions', { banner: false }), { initiativeBanner: true, initiativeMovesOnTurn: true });
-    expect(settings.get('initiativeTurnOptions')).toEqual({ banner: false, movesOnTurn: true });
+    expect(settings.get('initiativeTurnOptions')).toEqual({ banner: false, movesOnTurn: true, playersRoll: true });
     expect(saved).toMatchObject({ initiativeBanner: false, initiativeMovesOnTurn: true });
   });
 
