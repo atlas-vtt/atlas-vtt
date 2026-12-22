@@ -282,7 +282,9 @@ describe('the panel\'s row for it', () => {
     const boxes = layer.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
     expect([...boxes].map((box) => box.checked)).toEqual([true, true]);
     boxes[1]?.click();
-    press('Short rest');
+    // What it is stands over it, and the button says what it does
+    expect(layer.querySelector('.atlas-online-group-label')?.textContent).toBe('Party rest');
+    press('Start rest');
     expect(asked).toEqual([['Short rest', ['a']]]);
     expect(layer.querySelector('input')).toBeNull();
   });

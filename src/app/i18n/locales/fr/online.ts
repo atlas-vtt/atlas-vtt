@@ -198,6 +198,7 @@ export const online: Translation = {
   'online.rest.approveAll': 'Tout approuver',
   'online.rest.finish': 'Reposer maintenant',
   'online.rest.party': 'Repos du groupe',
+  'online.rest.start': 'Commencer le repos',
   'online.rest.untaken': '{names} ({rest}) : ici, c\'est au joueur de choisir.',
   'online.rest.waiting': '{rest} : on attend {names}',
 };

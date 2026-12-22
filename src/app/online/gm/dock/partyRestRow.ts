@@ -68,6 +68,7 @@ export function renderPartyRest(layer: HTMLElement, { options, call }: PartyRest
   const option = options.find(({ name }) => name === draft.rest) ?? first;
   const chosen = option.characters.filter(({ key }) => !draft.left.has(key));
   const block = layer.createDiv({ cls: 'atlas-online-rest atlas-online-rest--draft', attr: { role: 'group', 'aria-label': t('online.rest.party') } });
+  block.createDiv({ cls: 'atlas-online-group-label', text: t('online.rest.party') });
   restChoice(block, options, option.name, (rest) => set({ ...draft, rest }));
   whoRests(block, option.characters, draft.left, (key) => {
     const left = new Set(draft.left);
@@ -76,7 +77,7 @@ export function renderPartyRest(layer: HTMLElement, { options, call }: PartyRest
   });
   const answers = block.createDiv({ cls: 'atlas-online-rest__answers' });
   textButton(answers, t('online.cancel'), () => set(null), 'ghost').dataset.focusKey = 'rest-cancel';
-  const start = textButton(answers, option.name, () => {
+  const start = textButton(answers, t('online.rest.start'), () => {
     set(null);
     actions.startRest(option.name, chosen.map(({ key }) => key));
   }, 'cta');

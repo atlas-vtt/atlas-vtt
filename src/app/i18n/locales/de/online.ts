@@ -198,6 +198,7 @@ export const online: Translation = {
   'online.rest.approveAll': 'Alle erlauben',
   'online.rest.finish': 'Jetzt rasten',
   'online.rest.party': 'Rast für alle',
+  'online.rest.start': 'Rast beginnen',
   'online.rest.untaken': '{names} ({rest}): Hier muss der Spieler selbst wählen.',
   'online.rest.waiting': '{rest}: es fehlen {names}',
 };
