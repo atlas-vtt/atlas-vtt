@@ -1,25 +1,21 @@
 import type { App } from 'obsidian';
 import { characterOf, libraryTokenOf, type PlacedTokenSource } from '../../characters/playerCharacters';
+import type { ResourceRules } from '../../resources/collectionResources';
 import type { TokenAsset } from '../../services/AssetService';
 import type { ViewAtlasStore } from '../../storeFactory';
 import { runUntracked } from '../../stores/history';
-import { campaignFolderOf } from '../campaignPaths';
 import type { CampaignPlay } from '../campaignPlay';
-import type { CampaignStorage } from '../CampaignFiles';
-import { parseCampaign } from '../campaignValidation';
 import { onPlayedCampaignChange } from '../playedCampaign';
 import type { CharacterFiles } from './CharacterFiles';
-import { charactersPathIn, emptyCharacters, isWritable, partyValuesOf, withPartyChanges, type StoredCharacters } from './charactersFile';
 import { changesBetween, withChanges, type PartyChangeMap } from './partyChanges';
 import { partyKey, type PartyValue, type PartyValues } from './partyKeys';
+import { PartyFiles, type PartyCampaigns } from './PartyFiles';
+import { shownSide, withShownSide, type HeldPartyValue } from './partyReadings';
 import type { PartyContext } from './partyReconcile';
 import { PartyReconciler } from './PartyReconciler';
 
 /** How long values wait after the last change before they are written to the campaign's file. */
 export const PARTY_WRITE_MS = 500;
-
-/** What the sync needs of the vault's campaigns: their files, and the file that holds a campaign (null for none). */
-export type PartyCampaigns = CampaignStorage & { pathOf(id: string): string | null };
 
 export interface PartySyncDeps {
   app: App;
@@ -28,6 +24,8 @@ export interface PartySyncDeps {
   characters: CharacterFiles;
   /** The library's tokens, read from memory. */
   tokens: () => readonly TokenAsset[];
+  /** What tokens of the map at `mapPath` hold their resources by. */
+  resourceRules: (mapPath: string | null) => ResourceRules;
   /** Settles once the campaigns and their characters files were read; nothing is kept before. */
   ready: Promise<void>;
 }
@@ -77,7 +75,10 @@ export class PartySync {
   private values: PartyValues = {};
   private timer: number | null = null;
 
+  private readonly files: PartyFiles;
+
   constructor(private readonly deps: PartySyncDeps) {
+    this.files = new PartyFiles(deps.campaigns, deps.characters);
     const update = (): void => this.update();
     this.stops.push(onPlayedCampaignChange(deps.app, update, () => deps.play, () => deps.campaigns), deps.characters.onChange(update));
     void deps.ready.then(() => {
@@ -94,7 +95,7 @@ export class PartySync {
     this.views.set(viewId, { store, reconciler, unsubscribe });
     if (this.campaignId !== null) {
       this.mirrorInto(store, this.values);
-      reconciler.setContext(this.context(this.campaignId));
+      reconciler.setContext(this.context(this.campaignId, store));
     }
   }
 
@@ -123,10 +124,14 @@ export class PartySync {
     for (const listener of [...this.listeners]) listener();
   }
 
-  /** The value a campaign keeps of a character's resource, or undefined. */
-  value(campaignId: string, characterId: string, key: string): PartyValue | undefined {
-    const values = campaignId === this.campaignId ? this.values : this.fileValues(campaignId);
-    return values[partyKey(campaignId, characterId, key)];
+  /** The value a campaign keeps of a character's resource, by the rules its maps play by; or undefined. */
+  value(campaignId: string, characterId: string, key: string): HeldPartyValue | undefined {
+    const value = this.kept(campaignId, partyKey(campaignId, characterId, key));
+    return value && shownSide(value, this.files.isResting(campaignId));
+  }
+
+  private kept(campaignId: string, key: string): PartyValue | undefined {
+    return (campaignId === this.campaignId ? this.values : this.files.values(campaignId))[key];
   }
 
   /** The player character a token was placed from (`characterOf`: one of its forms names it), by its library token id, remembered until the library changes; null for a token of no player character. */
@@ -147,14 +152,15 @@ export class PartySync {
    * scene that holds the character shows it, when the campaign is played. False when the campaign
    * cannot be changed (gone, or written by a newer Atlas).
    */
-  setValue(campaignId: string, characterId: string, key: string, value: PartyValue): boolean {
-    const changes: PartyChangeMap = new Map([[partyKey(campaignId, characterId, key), value]]);
+  setValue(campaignId: string, characterId: string, key: string, value: HeldPartyValue): boolean {
+    const place = partyKey(campaignId, characterId, key);
+    const changes: PartyChangeMap = new Map([[place, withShownSide(this.kept(campaignId, place), value, this.files.isResting(campaignId))]]);
     if (campaignId === this.campaignId) {
       this.take(changes, null);
       return true;
     }
-    if (!this.isWritable(campaignId)) return false;
-    this.write(campaignId, changes);
+    if (!this.files.isWritable(campaignId)) return false;
+    this.files.write(campaignId, changes);
     return true;
   }
 
@@ -177,15 +183,7 @@ export class PartySync {
   private target(): string | null {
     if (!this.loaded || this.destroyed) return null;
     const id = this.deps.play.playing();
-    return id !== null && this.isWritable(id) ? id : null;
-  }
-
-  private isWritable(campaignId: string): boolean {
-    const entry = this.deps.campaigns.entries().find((stored) => stored.id === campaignId);
-    const campaign = entry ? parseCampaign(entry) : null;
-    if (!campaign || campaign.readOnly === true) return false;
-    const stored = this.stored(campaignId);
-    return !stored || isWritable(stored);
+    return id !== null && this.files.isWritable(id) ? id : null;
   }
 
   private update(): void {
@@ -200,11 +198,10 @@ export class PartySync {
 
   private start(campaignId: string): void {
     this.campaignId = campaignId;
-    this.values = this.fileValues(campaignId);
-    const context = this.context(campaignId);
+    this.values = this.files.values(campaignId);
     for (const { store, reconciler } of this.views.values()) {
       this.mirrorInto(store, this.values);
-      reconciler.setContext(context);
+      reconciler.setContext(this.context(campaignId, store));
     }
     this.changed();
   }
@@ -226,12 +223,12 @@ export class PartySync {
     if (this.pending.size === 0) return;
     const changes = new Map(this.pending);
     this.pending.clear();
-    this.write(campaignId, changes);
+    this.files.write(campaignId, changes);
   }
 
   /** The file changed (here or on another device): its values reach the views, except where this device has changes waiting. */
   private followFile(campaignId: string): void {
-    const onFile = this.fileValues(campaignId);
+    const onFile = this.files.values(campaignId);
     const changes = changesBetween(this.values, onFile, campaignId);
     for (const key of this.pending.keys()) changes.delete(key);
     if (changes.size === 0) return;
@@ -261,27 +258,6 @@ export class PartySync {
     this.timer = window.setTimeout(() => void this.flush(), PARTY_WRITE_MS);
   }
 
-  /** Writes changes into the campaign's characters file, creating it in the campaign's folder. */
-  private write(campaignId: string, changes: PartyChangeMap): void {
-    const change = (stored: StoredCharacters): StoredCharacters => withPartyChanges(stored, changes);
-    if (this.deps.characters.pathOf(campaignId) !== null) {
-      this.deps.characters.update(campaignId, change);
-      return;
-    }
-    const campaignPath = this.deps.campaigns.pathOf(campaignId);
-    if (campaignPath === null) return;
-    this.deps.characters.createAt(charactersPathIn(campaignFolderOf(campaignPath)), change(emptyCharacters(campaignId)), change);
-  }
-
-  private stored(campaignId: string): StoredCharacters | undefined {
-    return this.deps.characters.entries().find((stored) => stored.id === campaignId);
-  }
-
-  private fileValues(campaignId: string): PartyValues {
-    const stored = this.stored(campaignId);
-    return stored ? partyValuesOf(stored) : {};
-  }
-
   private mirrorInto(store: ViewAtlasStore, values: PartyValues): void {
     if (store.getState().partyValues !== values) runUntracked(store, () => store.setState({ partyValues: values }));
   }
@@ -290,7 +266,7 @@ export class PartySync {
     this.mirrorInto(store, withChanges(store.getState().partyValues, changes));
   }
 
-  private context(campaignId: string): PartyContext {
-    return { campaignId, characterOf: (token) => this.characterOf(token) };
+  private context(campaignId: string, store: ViewAtlasStore): PartyContext {
+    return { campaignId, characterOf: (token) => this.characterOf(token), resourceRules: () => this.deps.resourceRules(store.getState().mapPath) };
   }
 }

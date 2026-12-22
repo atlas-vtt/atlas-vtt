@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fillMissingResources, followStatblockResources, refieldedResources, syncedResources } from '../../../src/app/resources/statblockResourceSync';
+import { followStatblockResources } from '../../../src/app/resources/rulesFollowing';
+import { refieldedResources, syncedResources } from '../../../src/app/resources/statblockResourceSync';
+import { collectionOnly } from '../../mocks/resourceFixtures';
 import { HP_RESOURCE } from '../../../src/app/resources/resourceDefinitions';
 
 const STR = { ...HP_RESOURCE, key: 'str', name: 'STR', field: 'stats.0', defeatedWhenSpent: false };
@@ -49,13 +51,13 @@ describe('statblock resource sync', () => {
   });
 });
 
-describe('fillMissingResources', () => {
+describe('a resource defined after its token was placed', () => {
   const AMMO = { ...HP_RESOURCE, key: 'ammo', name: 'Ammo', field: 'ammo', defeatedWhenSpent: false };
   const statblocks: Record<string, Record<string, unknown>> = { 'Troll.md': { hp: 14, stats: [15, 12, 7] }, 'Rat.md': { hp: 2 } };
   const run = async (tokens: Record<string, object>, definitions = [HP_RESOURCE, STR]) => {
     const apply = vi.fn();
     const read = vi.fn(async (path: string) => (statblocks[path] ? { fields: statblocks[path] } : null));
-    await fillMissingResources({ tokens: () => tokens as never, apply }, definitions, read);
+    await followStatblockResources({ tokens: () => tokens as never, apply }, () => collectionOnly(definitions), [], read);
     return { apply, read };
   };
 
@@ -91,7 +93,7 @@ describe('a resource that reads another statblock field (#615)', () => {
   const run = async (tokens: Record<string, object>, definitions = [HIT_POINT]) => {
     const apply = vi.fn();
     const read = vi.fn(async (path: string) => (statblocks[path] ? { fields: statblocks[path] } : null));
-    await followStatblockResources({ tokens: () => tokens as never, apply }, [], definitions, read);
+    await followStatblockResources({ tokens: () => tokens as never, apply }, () => collectionOnly(definitions), definitions, read);
     return { apply, read };
   };
 
@@ -119,10 +121,9 @@ describe('a resource that reads another statblock field (#615)', () => {
     expect(apply).toHaveBeenCalledWith([{ id: 'hero', changes: { resources: { hp: { current: 30, max: 30 }, stress: { current: 0, max: 30 } } } }]);
   });
 
-  it('leaves maxima set by hand, tokens holding none, unlinked tokens and fields the statblock lacks alone', async () => {
+  it('leaves maxima set by hand, unlinked tokens and fields the statblock lacks alone', async () => {
     const { apply, read } = await run({
       manual: { kind: 'character', statblockPath: 'Hero.md', resources: { hp: { current: 2, max: 7 } }, overriddenMax: ['hp'] },
-      none: { kind: 'character', statblockPath: 'Hero.md' },
       unlinked: { kind: 'character', resources: { hp: { current: 2, max: 7 } } },
       unknown: { kind: 'character', statblockPath: 'Gone.md', resources: { hp: { current: 2, max: 7 } } },
     });
@@ -134,7 +135,7 @@ describe('a resource that reads another statblock field (#615)', () => {
     const apply = vi.fn();
     const read = vi.fn(async (path: string) => (statblocks[path] ? { fields: statblocks[path] } : null));
     const tokens = { hero: { kind: 'character', statblockPath: 'Hero.md', resources: { hp: { current: 7, max: 7 } } } };
-    await followStatblockResources({ tokens: () => tokens as never, apply }, [HIT_POINT, STR], [HIT_POINT], read);
+    await followStatblockResources({ tokens: () => tokens as never, apply }, () => collectionOnly([HIT_POINT, STR]), [HIT_POINT], read);
     expect(read).toHaveBeenCalledTimes(1);
     expect(apply).toHaveBeenCalledWith([{ id: 'hero', changes: { resources: { hp: { current: 30, max: 30 }, str: { current: 12, max: 12 } } } }]);
   });

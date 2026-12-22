@@ -1,5 +1,5 @@
 import { BUILT_IN_SYSTEM_PRESETS } from '../gameSystems/builtInPresets';
-import { rulesForMap, type RulesLookup } from '../gameSystems/mapRules';
+import { collectionRulesForMap, rulesForMap, type MapRules, type RulesLookup } from '../gameSystems/mapRules';
 import type { CollectionSettings } from '../types/collectionSettingsTypes';
 import type { SystemPreset } from '../types/systemPresetTypes';
 import { HP_RESOURCE, withLegacyBars } from './resourceDefinitions';
@@ -38,8 +38,42 @@ export function legacyCollectionResources(
  * map's own switch. A map in a collection the index does not know (yet) tracks HP.
  */
 export function mapResources(lookup: RulesLookup, mapPath: string | null | undefined): ResourceDefinition[] {
-  const { source, settings } = rulesForMap(lookup, mapPath);
+  return resourcesOf(rulesForMap(lookup, mapPath));
+}
+
+function resourcesOf({ source, settings }: MapRules): ResourceDefinition[] {
   if (settings) return collectionResources(settings);
   const outsideCollections = source.kind === 'none' && source.outsideCollections;
   return outsideCollections ? withLegacyBars([{ ...HP_RESOURCE }], undefined, true) : [{ ...HP_RESOURCE }];
 }
+
+/** The two rules a map's tokens may hold their resources by, and which of them applies now. */
+export interface ResourceRules {
+  /** What the map's own rules track: its collection's, whatever is played. */
+  readonly collection: readonly ResourceDefinition[];
+  /** What the played campaign's own system tracks, also while it rests; null while none is played or it has none. */
+  readonly campaign: readonly ResourceDefinition[] | null;
+  /** Whose apply: the campaign's system may rest while its maps play by their collections' rules. */
+  readonly plays: 'collection' | 'campaign';
+  /** False while the asset index does not know the map's collection yet: `collection` is a stand-in then. */
+  readonly known: boolean;
+}
+
+export type ResourceRulesProvider = () => ResourceRules;
+
+/** The resources a token on the map at `mapPath` holds by its collection's rules and by the played campaign's. */
+export function resourceRules(lookup: RulesLookup, mapPath: string | null | undefined): ResourceRules {
+  const own = collectionRulesForMap(lookup, mapPath);
+  const played = lookup.playedSystem();
+  const campaign = played?.settings ?? lookup.restingSystem?.() ?? null;
+  return {
+    collection: resourcesOf(own),
+    campaign: campaign && collectionResources(campaign),
+    plays: played ? 'campaign' : 'collection',
+    known: own.source.kind !== 'none' || own.source.outsideCollections,
+  };
+}
+
+/** The resources that apply now. */
+export const playedResources = ({ collection, campaign, plays }: ResourceRules): readonly ResourceDefinition[] =>
+  (plays === 'campaign' && campaign ? campaign : collection);

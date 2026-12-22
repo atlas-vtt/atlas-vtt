@@ -18,12 +18,14 @@ export interface StatblockOverrides {
 /**
  * Resolves what a token takes from the statblock of a linked note: its name,
  * difficulty and the starting values of the collection's resources. A native
- * statblock's template says which fields hold its hit points and rating.
+ * statblock's template says which fields hold its hit points and rating. The hit dice are those of
+ * `definitions`; the values it starts with are of `starting`, where those are others.
  */
 export async function loadStatblockOverrides(
   app: ObsidianApp,
   statblockPath: string,
   definitions: readonly ResourceDefinition[],
+  starting: readonly ResourceDefinition[] = definitions,
 ): Promise<StatblockOverrides> {
   const overrides: StatblockOverrides = {};
 
@@ -33,7 +35,7 @@ export async function loadStatblockOverrides(
     const { meanings } = statblock;
     const fields = shownFieldsOf(statblock);
 
-    const resources = startingResources(fields, definitions, meanings);
+    const resources = startingResources(fields, starting, meanings);
     if (Object.keys(resources).length > 0) overrides.resources = resources;
 
     const difficulty = difficultyLabel(fields, meanings);

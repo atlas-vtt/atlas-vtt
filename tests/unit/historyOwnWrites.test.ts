@@ -15,7 +15,7 @@ import { getHistoryStore } from '../../src/app/stores/history';
 import type { ResourceDefinition } from '../../src/app/resources/resourceTypes';
 import type { CounterWidget } from '../../src/app/types/widgetTypes';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
-import { HP, STRESS } from '../mocks/resourceFixtures';
+import { collectionOnly, HP, STRESS } from '../mocks/resourceFixtures';
 import { character, statblockFixture } from '../mocks/statblockTokenSync';
 import { CAVE, collectionScene, darkvision, openStore, rename, tabScene, token, TOWER } from '../helpers/historyScenes';
 
@@ -72,13 +72,13 @@ describe('resources Atlas starts by itself', () => {
     const store = createViewAtlasStore(fixture.app, `own-writes-${Math.random()}`);
     store.getState().setPersistenceEnabled(false);
     let definitions: readonly ResourceDefinition[] = [HP];
-    const sync = new StatblockTokenSync(fixture.app, store, fixture.links, () => definitions);
+    const sync = new StatblockTokenSync(fixture.app, store, fixture.links, () => collectionOnly(definitions));
     const history = getHistoryStore(store)!;
     store.getState().addTokens([character({ resources: { hp: { current: 2, max: 7 } } })]);
     const a = store.getState().addTokens([{ x: 0, y: 0, imagePath: 'art/a.png' }])[0]!;
     store.getState().moveToken(a, 70, 0);
     definitions = [HP, STRESS];
-    sync.fillMissingResources();
+    sync.followRules();
     await vi.waitFor(() => expect(token(store, 'hero')).toMatchObject({ resources: { stress: { current: 0, max: 6 } } }));
     history.getState().undo();
     expect(token(store, a)).toMatchObject({ x: 0 });

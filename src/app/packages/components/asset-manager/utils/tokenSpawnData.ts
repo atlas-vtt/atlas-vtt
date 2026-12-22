@@ -2,7 +2,7 @@ import type { App as ObsidianApp } from 'obsidian';
 import type { ResourceDefinition } from '../../../../resources/resourceTypes';
 import type { TokenVision, TokenVisionDefaults } from '../../../../types/lightingTypes';
 import type { TokenInput } from '../../../../types/viewState';
-import { mapResources } from '../../../../resources/collectionResources';
+import { playedResources, resourceRules } from '../../../../resources/collectionResources';
 import { hitPointResource, rollHitDice, withRolledHitPoints } from '../../../../resources/joiningHitPoints';
 import { mapVisionDefaults } from '../../../../gameSystems/visionDefaults';
 import { collectionInitiativeRules } from '../../../../gameSystems/initiativeRules';
@@ -57,6 +57,8 @@ export interface TokenSourceRef {
 /** What the scene tokens join decides about them: its collection's resources, vision defaults and initiative rules. */
 export interface SpawnRules {
   definitions: readonly ResourceDefinition[];
+  /** What a token starts with: its collection's, also while a campaign with a system of its own is played, whose rules it follows once it is there. */
+  starting: readonly ResourceDefinition[];
   visionDefaults: TokenVisionDefaults | undefined;
   /** Rolls a joining creature's hit points (`InitiativeRules.rollHitPoints`) with this stream; null keeps the statblock's. */
   hitPointRoll: (() => number) | null;
@@ -88,8 +90,10 @@ export function spawnRules(ctx: SpawnContext, target: SpawnTarget): SpawnRules {
   const { mapPath } = target.view.getStore().getState();
   const { settings } = rulesForMap(lookup, mapPath);
   const rollsHitPoints = settings !== null && collectionInitiativeRules(settings, systemPresetsOf(ctx.app)).rollHitPoints === true;
+  const resources = resourceRules(lookup, mapPath);
   return {
-    definitions: mapResources(lookup, mapPath),
+    definitions: playedResources(resources),
+    starting: resources.collection,
     visionDefaults: ctx.assetService ? mapVisionDefaults(lookup, mapPath, systemPresetsOf(ctx.app)) : undefined,
     hitPointRoll: rollsHitPoints ? ctx.random : null,
   };
@@ -132,7 +136,7 @@ export async function buildTokenData(
   let hitDice: string | undefined;
   if (statblockPath) {
     data.statblockPath = statblockPath;
-    const { hitDice: dice, ...overrides } = await loadStatblockOverrides(app, statblockPath, rules.definitions);
+    const { hitDice: dice, ...overrides } = await loadStatblockOverrides(app, statblockPath, rules.definitions, rules.starting);
     Object.assign(data, overrides);
     hitDice = dice;
   }

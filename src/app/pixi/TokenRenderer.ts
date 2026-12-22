@@ -304,7 +304,7 @@ export class TokenRenderer {
     this.uiManager.tableNameplates = () => (this.store.getState().tableMode
       ? SettingsService.forApp(obsApp)?.get('localPlayerView').showTokenNameplates ?? false
       : undefined);
-    this.statblockSync = new StatblockTokenSync(obsApp, store, tokenStatblockLinkService, this.resourceDefsProvider);
+    this.statblockSync = new StatblockTokenSync(obsApp, store, tokenStatblockLinkService, this.collectionSync.resourceRules);
 
     // Initialize sync service
     this.syncService = new SyncService(createSceneSource(this.store, tokenSyncState));

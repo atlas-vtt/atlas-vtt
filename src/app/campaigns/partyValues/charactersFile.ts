@@ -2,7 +2,8 @@
  * `characters.json` in a campaign's folder: the values the campaign keeps of its player
  * characters, beside `campaign.json` so a sync conflict over values never costs the campaign
  * itself. `{ format, campaignId, characters: { <library token id>: { resources: { <key>:
- * { current, max, maxByHand? } } } } }`; fields Atlas does not know are kept.
+ * { current, max, maxByHand?, collection? } } } } }` (`collection`: the same by the rules of the
+ * character's collection, `partyReadings.ts`); fields Atlas does not know are kept.
  */
 
 import type { RecordLayout, StoredRecord } from '../../services/recordFiles/recordLayout';
@@ -71,7 +72,7 @@ export function withPartyChanges(stored: StoredCharacters, changes: PartyChanges
     if (parts?.campaignId !== stored.id) continue;
     const entry = isRecord(characters[parts.characterId]) ? characters[parts.characterId] as Record<string, unknown> : {};
     const resources: Record<string, unknown> = isRecord(entry.resources) ? { ...entry.resources } : {};
-    if (value) resources[parts.resourceKey] = { current: value.current, max: value.max, ...(value.maxByHand && { maxByHand: true }) };
+    if (value) resources[parts.resourceKey] = { current: value.current, max: value.max, ...(value.maxByHand && { maxByHand: true }), ...(value.collection && { collection: value.collection }) };
     else delete resources[parts.resourceKey];
     characters[parts.characterId] = { ...entry, resources };
   }

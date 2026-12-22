@@ -4,9 +4,10 @@
  * further quantities). Keys are built and read here alone.
  */
 
-import type { PartyKey, PartyValue } from '../../types/partyTypes';
+import type { ResourceDirection } from '../../resources/resourceTypes';
+import type { CollectionSide, PartyKey, PartyValue } from '../../types/partyTypes';
 
-export type { PartyKey, PartyValue, PartyValues } from '../../types/partyTypes';
+export type { CollectionSide, PartyKey, PartyValue, PartyValues } from '../../types/partyTypes';
 
 /** What a party key names. */
 export interface PartyKeyParts {
@@ -36,13 +37,30 @@ export function readPartyKey(key: string): PartyKeyParts | null {
 export function samePartyValue(a: PartyValue | undefined, b: PartyValue | undefined): boolean {
   if (a === b) return true;
   if (!a || !b) return false;
-  return a.current === b.current && a.max === b.max && a.maxByHand === b.maxByHand;
+  if (a.current !== b.current || a.max !== b.max || a.maxByHand !== b.maxByHand) return false;
+  const [one, two] = [a.collection, b.collection];
+  return one === two || (samePartyValue(one, two) && one?.counts === two?.counts && one?.campaignCounts === two?.campaignCounts);
 }
 
-/** A value with a finite current and maximum, or null. */
-export function readPartyValue(raw: unknown): PartyValue | null {
+const DIRECTIONS: readonly unknown[] = ['drains', 'fills', 'static'] satisfies ResourceDirection[];
+const isDirection = (raw: unknown): raw is ResourceDirection => DIRECTIONS.includes(raw);
+
+function readHeld(raw: unknown): PartyValue | null {
   if (typeof raw !== 'object' || raw === null) return null;
   const { current, max, maxByHand } = raw as Record<string, unknown>;
   if (typeof current !== 'number' || !Number.isFinite(current) || typeof max !== 'number' || !Number.isFinite(max)) return null;
   return { current, max, ...(maxByHand === true && { maxByHand: true as const }) };
+}
+
+function readCollectionSide(raw: unknown): CollectionSide | null {
+  const held = readHeld(raw);
+  const { counts, campaignCounts } = (raw ?? {}) as Record<string, unknown>;
+  return held && isDirection(counts) && isDirection(campaignCounts) ? { ...held, counts, campaignCounts } : null;
+}
+
+/** A value with a finite current and maximum, or null; a collection's side that cannot be read is left out. */
+export function readPartyValue(raw: unknown): PartyValue | null {
+  const held = readHeld(raw);
+  const side = held && readCollectionSide((raw as Record<string, unknown>).collection);
+  return held && { ...held, ...(side && { collection: side }) };
 }

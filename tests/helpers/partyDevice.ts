@@ -5,10 +5,12 @@ import { CampaignPlay } from '../../src/app/campaigns/campaignPlay';
 import { CharacterFiles } from '../../src/app/campaigns/partyValues/CharacterFiles';
 import { partyKey } from '../../src/app/campaigns/partyValues/partyKeys';
 import { PartySync } from '../../src/app/campaigns/partyValues/PartySync';
+import type { ResourceRules } from '../../src/app/resources/collectionResources';
 import { resourceUpdate } from '../../src/app/resources/resourceValues';
 import type { TokenAsset } from '../../src/app/services/AssetService';
 import { createViewAtlasStore, type ViewAtlasStore } from '../../src/app/storeFactory';
 import type { TokenInput } from '../../src/app/types/viewState';
+import { collectionOnly, HP } from '../mocks/resourceFixtures';
 import { createInMemoryApp, type InMemoryApp } from '../mocks/inMemoryVault';
 
 /** A campaign and the folder it lives in, as the party tests use them. */
@@ -53,7 +55,7 @@ export interface PartyDevice {
 }
 
 /** A device: its vault with the campaign, the campaign played, and the sync over it. */
-export function partyDevice(files: Record<string, string> = { [`${CAMPAIGN_FOLDER}/campaign.json`]: campaignFile() }, playing: string | null = CAMPAIGN): PartyDevice {
+export function partyDevice(files: Record<string, string> = { [`${CAMPAIGN_FOLDER}/campaign.json`]: campaignFile() }, playing: string | null = CAMPAIGN, resourceRules: () => ResourceRules = () => collectionOnly([HP])): PartyDevice {
   const vault = createInMemoryApp({ files });
   const { app } = vault;
   const campaigns = CampaignFiles.open(app);
@@ -61,7 +63,7 @@ export function partyDevice(files: Record<string, string> = { [`${CAMPAIGN_FOLDE
   const play = CampaignPlay.forApp(app);
   if (playing !== null) play.play(playing);
   const ready = campaigns.load().then(() => characters.load());
-  const sync = new PartySync({ app, campaigns, play, characters, tokens: () => LIBRARY, ready });
+  const sync = new PartySync({ app, campaigns, play, characters, tokens: () => LIBRARY, resourceRules, ready });
   const stores: ViewAtlasStore[] = [];
   return {
     vault, campaigns, characters, sync, play, stores, ready,

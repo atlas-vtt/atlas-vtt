@@ -3,6 +3,8 @@ import type { CampaignFiles } from '../campaigns/CampaignFiles';
 import { CampaignPlay } from '../campaigns/campaignPlay';
 import { CharacterFiles } from '../campaigns/partyValues/CharacterFiles';
 import { PartySync } from '../campaigns/partyValues/PartySync';
+import { resourceRules } from '../resources/collectionResources';
+import { rulesLookup } from '../services/mapRules';
 import { AssetService } from '../services/AssetService';
 import { REFRESH_ASSETS } from '../services/assetEvents';
 
@@ -21,6 +23,7 @@ export function registerPartySync(plugin: Plugin, campaigns: CampaignFiles, camp
     play: CampaignPlay.forApp(app),
     characters,
     tokens: () => assets.loadedTokenAssets(),
+    resourceRules: (mapPath) => resourceRules(rulesLookup(app), mapPath),
     ready: campaignsRead.then(() => characters.load()),
   });
   PartySync.register(app, sync);

@@ -9,7 +9,7 @@ import { NO_MEANINGS, type FieldMeanings } from '../statblocks/resolve/fieldMean
  */
 export function statblockResourceValue(
   record: Readonly<Record<string, unknown>>,
-  definition: ResourceDefinition,
+  definition: Pick<ResourceDefinition, 'field' | 'direction'>,
   meanings: FieldMeanings = NO_MEANINGS,
 ): ResourceValue | null {
   // A bare maximum starts full or empty by direction; a stated current ("12/27") is kept.

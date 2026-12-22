@@ -2,11 +2,14 @@ import { App, TFile, type EventRef } from 'obsidian';
 import type { ViewAtlasStore } from '../storeFactory';
 import type { TokenEntity } from '../types';
 import type { TokenUpdates } from '../types/viewState';
-import type { ResourceDefinition, ResourceDefsProvider } from '../resources/resourceTypes';
-import {
-  fillMissingResources, followStatblockResources, refieldedResources, type ResourceTokens, type StatblockFields,
-} from '../resources/statblockResourceSync';
-import { runUntracked } from '../stores/history';
+import { playedResources, type ResourceRules, type ResourceRulesProvider } from '../resources/collectionResources';
+import { atHome } from '../resources/otherReadings';
+import type { ResourceDefinition } from '../resources/resourceTypes';
+import { followStatblockResources, type ResourceTokens } from '../resources/rulesFollowing';
+import { refieldedResources, type StatblockFields } from '../resources/statblockResourceSync';
+import { isHistoryTravelling, runUntracked } from '../stores/history';
+import { everyLevelObjects } from '../levels/levelObjects';
+import { sceneTokens } from '../tokens/offMap';
 import type { TokenStatblockLinkService, LinkChangeEvent } from '../services/TokenStatblockLinkService';
 import { buildStatblockLinkUpdates } from '../pixi/token-renderer/statblockFrontmatter';
 import { applyLinkChange, syncLinkedTokens } from '../pixi/token-renderer/statblockTokenSync';
@@ -26,25 +29,28 @@ export class StatblockTokenSync {
   /** Link changes of the statblock link service, applied in the order they came. */
   private linkChanges: Promise<void> = Promise.resolve();
   private destroyed = false;
-  /** The resource definitions this map's tokens last followed, and the map they were read for. */
+  /** What this map's tokens last followed, the collection's resources and those only the campaign has, and the map they were read for. */
   private followedRules: { mapPath: string | null; definitions: readonly ResourceDefinition[] } | null = null;
+  private readonly stopTokens: () => void;
 
   constructor(
     private readonly obsApp: App,
     private readonly store: ViewAtlasStore,
     private readonly tokenStatblockLinkService: StatblockTokenLinks,
-    private readonly resourceDefsProvider: ResourceDefsProvider,
+    private readonly resourceRules: ResourceRulesProvider,
   ) {
     this.metadataChange = obsApp.metadataCache.on('changed', (file) => this.metadataChanged(file));
     tokenStatblockLinkService.on('link-changed', this.handleLinkChange);
+    this.stopTokens = store.subscribe((state, before) => this.tokensChanged(state.objects.tokens, before.objects.tokens));
   }
 
   public prepareToken(token: TokenEntity): Promise<TokenEntity> {
-    return statblockTokenAppearance(this.obsApp, token, this.tokenStatblockLinkService, this.resourceDefsProvider);
+    return statblockTokenAppearance(this.obsApp, token, this.tokenStatblockLinkService, () => playedResources(this.resourceRules()));
   }
 
   public destroy(): void {
     this.destroyed = true;
+    this.stopTokens();
     this.obsApp.metadataCache.offref(this.metadataChange);
     this.tokenStatblockLinkService.off('link-changed', this.handleLinkChange);
   }
@@ -68,7 +74,7 @@ export class StatblockTokenSync {
     // a statblock is shared by many tokens, and its picture is only one of them.
     const statblock = await this.tokenStatblockLinkService.readStatblockRecord(statblockPath);
     if (statblock && !this.destroyed) {
-      syncLinkedTokens(this.store, statblockPath, statblock, this.resourceDefsProvider(), null);
+      syncLinkedTokens(this.store, statblockPath, statblock, playedResources(this.resourceRules()), null);
     }
   }
 
@@ -94,36 +100,39 @@ export class StatblockTokenSync {
   };
 
   /**
-   * Linked tokens follow the map's rules as they are now (a map loaded, a collection's settings
-   * saved): a resource that reads another statblock field than when they last followed them takes
-   * that field's maximum, and they start the resources they do not hold yet.
+   * The map's tokens follow its rules as they are now (a map loaded, a collection's settings
+   * saved, a campaign played or no longer): each turns to what it holds by them, and linked ones
+   * start the resources they do not hold yet and read those again whose statblock field is another
+   * than when they last followed.
    */
   public followRules(): void {
-    const state = this.store.getState();
-    if (state.isPlayerView) return;
-    const definitions = this.resourceDefsProvider();
+    const { isPlayerView, mapPath } = this.store.getState();
+    if (isPlayerView) return;
+    const definitions = trackedResources(this.resourceRules());
     const seen = this.followedRules;
-    this.followedRules = { mapPath: state.mapPath, definitions };
+    this.followedRules = { mapPath, definitions };
     // Another map's rules say nothing of what this map's tokens hold
-    const refielded = seen?.mapPath === state.mapPath ? refieldedResources(seen.definitions, definitions) : [];
+    const refielded = seen?.mapPath === mapPath ? refieldedResources(seen.definitions, definitions) : [];
+    // Once everyone heard of the new rules: the party's values part from the tokens before those turn home
     runInBackground(
-      followStatblockResources(this.resourceTokens(), definitions, refielded, this.readStatblock),
+      Promise.resolve().then(() => followStatblockResources(this.resourceTokens(mapPath), this.resourceRules, refielded, this.readStatblock)),
       'Following token resources',
     );
   }
 
-  /** Linked tokens start the collection's resources they do not hold yet, e.g. one defined after they were placed. */
-  public fillMissingResources(): void {
-    if (this.store.getState().isPlayerView) return;
-    runInBackground(
-      fillMissingResources(this.resourceTokens(), this.resourceDefsProvider(), this.readStatblock),
-      'Starting missing token resources',
-    );
+  /** Tokens that joined the scene, or that an undo put back, hold their values by the rules of then. */
+  private tokensChanged(tokens: Readonly<Record<string, TokenEntity>>, before: Readonly<Record<string, TokenEntity>>): void {
+    if (tokens === before || this.followedRules === null || this.store.getState().isMapLoading) return;
+    const travelling = isHistoryTravelling(this.store);
+    const joined = Object.entries(tokens).filter(([id, token]) => token !== before[id] && (travelling || before[id] === undefined));
+    if (joined.length === 0) return;
+    if (this.resourceRules().plays === 'campaign' || joined.some(([, token]) => token.otherReadings !== undefined)) this.followRules();
   }
 
-  private resourceTokens(): ResourceTokens {
+  private resourceTokens(mapPath: string | null): ResourceTokens {
+    const isGone = (): boolean => this.destroyed || this.store.getState().mapPath !== mapPath;
     return {
-      tokens: () => this.store.getState().objects.tokens,
+      tokens: () => (isGone() ? {} : sceneTokens(everyLevelObjects(this.store.getState()))),
       // Not an edit of the game master's: it must not become an undo step.
       apply: (entries) => runUntracked(this.store, () => this.store.getState().updateTokens(entries)),
     };
@@ -142,6 +151,8 @@ export class StatblockTokenSync {
         : null;
       if (this.destroyed) return;
       applyLinkChange(this.store, event, (token, statblockPath) => statblock && this.statblockLinkUpdates(token, statblockPath, statblock));
+      // A link starts the token by its collection's rules, whatever is played
+      if (this.resourceRules().plays === 'campaign') this.followRules();
     } catch (error) {
       console.error('[StatblockTokenSync] Failed to apply a statblock link change:', error);
     }
@@ -153,7 +164,14 @@ export class StatblockTokenSync {
       statblockPath,
       // Maxima set by hand belonged to the previous statblock.
       overriddenMax: undefined,
-      ...buildStatblockLinkUpdates(statblock, currentName, this.resourceDefsProvider(), token.resources),
+      otherReadings: undefined,
+      ...buildStatblockLinkUpdates(statblock, currentName, this.resourceRules().collection, atHome(token).resources),
     };
   }
+}
+
+/** Every resource the map's tokens hold a value of: its collection's, and those the played campaign alone has. */
+function trackedResources({ collection, campaign }: ResourceRules): ResourceDefinition[] {
+  const own = new Set(collection.map(({ key }) => key));
+  return [...collection, ...(campaign ?? []).filter(({ key }) => !own.has(key))];
 }

@@ -3,7 +3,7 @@ import { StatblockTokenSync } from '../../src/app/plugin/StatblockTokenSync';
 import { createViewAtlasStore } from '../../src/app/storeFactory';
 import { getHistoryStore } from '../../src/app/stores/history';
 import type { ResourceDefinition } from '../../src/app/resources/resourceTypes';
-import { HP, STRESS } from '../mocks/resourceFixtures';
+import { collectionOnly, HP, STRESS } from '../mocks/resourceFixtures';
 import { character, statblockFixture, tokenAsset } from '../mocks/statblockTokenSync';
 
 afterEach(() => vi.restoreAllMocks());
@@ -13,7 +13,7 @@ function setup(isPlayerView = false) {
   const store = createViewAtlasStore(fixture.app, 'statblock-sync-test', undefined, isPlayerView);
   store.getState().setPersistenceEnabled(false);
   let definitions: readonly ResourceDefinition[] = [HP];
-  const sync = new StatblockTokenSync(fixture.app, store, fixture.links, () => definitions);
+  const sync = new StatblockTokenSync(fixture.app, store, fixture.links, () => collectionOnly(definitions));
   return { ...fixture, store, sync, setDefinitions: (next: readonly ResourceDefinition[]): void => { definitions = next; } };
 }
 
@@ -110,7 +110,7 @@ describe('StatblockTokenSync', () => {
     const history = getHistoryStore(f.store)!;
     const before = history.getState().pastStates.length;
     f.setDefinitions([HP, STRESS]);
-    f.sync.fillMissingResources();
+    f.sync.followRules();
     await vi.waitFor(() => expect(f.store.getState().objects.tokens.hero?.resources?.stress).toEqual({ current: 0, max: 6 }));
     expect(f.store.getState().objects.tokens.hero?.resources?.hp).toEqual({ current: 2, max: 7 });
     expect(history.getState().pastStates).toHaveLength(before);
@@ -145,7 +145,7 @@ describe('StatblockTokenSync', () => {
   it('does not initialize resources in a player view', () => {
     const f = setup(true);
     f.store.getState().addTokens([character()]);
-    f.sync.fillMissingResources();
+    f.sync.followRules();
     expect(f.links.readStatblockRecord).not.toHaveBeenCalled();
     f.sync.destroy();
   });
