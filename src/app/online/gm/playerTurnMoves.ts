@@ -34,10 +34,11 @@ export function playerMoveDistance(state: TurnMoveState, measurement: Measuremen
  * step), less what it moved in the turn. Null where nothing limits it: the GM does not, no fight
  * runs, the token does not fight in it, or its speed is not known.
  */
-export function moveLeft(state: Partial<MoveShareState>, moves: TokenMoves | null, limited: boolean, token: TokenEntity): number | null {
-  if (!limited || moves === null || !state.initiative?.isActive || !inFight(state.initiative, token.id)) return null;
+export function moveLeft(state: MoveShareState, moves: TokenMoves | null, limited: boolean, token: TokenEntity): number | null {
+  const fight = state.initiative;
+  if (!limited || moves === null || !fight?.isActive || !inFight(fight, token.id)) return null;
   const speed = moves.speedOf(token);
   if (speed === null || !(speed > 0)) return null;
   const reach = speed * (moves.rules().steps.at(-1)?.multiple ?? 1);
-  return Math.max(0, reach - movedThisTurn({ initiative: state.initiative, turnMoves: state.turnMoves, fightsStarted: state.fightsStarted }, token.id));
+  return Math.max(0, reach - movedThisTurn({ ...state, initiative: state.initiative }, token.id));
 }

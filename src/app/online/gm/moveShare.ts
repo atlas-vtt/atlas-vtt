@@ -7,7 +7,7 @@ import { moveLeft } from './playerTurnMoves.ts';
 import type { TurnShareState } from './turnShare.ts';
 
 /** What a token's move reads of a tab's store: its fight, and what its tokens moved in the running turn. */
-export type MoveShareState = Pick<TurnShareState, 'initiative'> & Partial<Pick<TurnMovesState, 'turnMoves' | 'fightsStarted'>>;
+export type MoveShareState = Pick<TurnShareState, 'initiative' | 'objects'> & Partial<Pick<TurnMovesState, 'turnMoves' | 'fightsStarted'>>;
 
 /** How the tab's tokens move, as its own drag ruler reads it (`TokenRenderer.tokenMovement`). */
 export interface TokenMoves {
@@ -47,6 +47,6 @@ export function sharedTokenMove(state: MoveShareState, moves: TokenMoves | null,
   if (speed === null || !(speed > 0) || speed > MAX_MOVE_DISTANCE) return null;
   // A limit counts the turn's moves whether or not the map does.
   const counts = rules.countPerTurn || left !== null;
-  const moved = counts ? movedThisTurn({ initiative: state.initiative, turnMoves: state.turnMoves, fightsStarted: state.fightsStarted }, token.id) : 0;
+  const moved = counts ? movedThisTurn({ ...state, initiative: state.initiative }, token.id) : 0;
   return { speed, ...(moved > 0 && moved <= MAX_MOVE_DISTANCE && { moved }), ...(left !== null && left <= MAX_MOVE_DISTANCE && { left }) };
 }
