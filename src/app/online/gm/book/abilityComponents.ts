@@ -1,5 +1,5 @@
 import {
-  bookLine, isFieldKey, MAX_ABILITY_PARTS, MAX_ABILITY_TABS, MAX_BOOK_TITLE, MAX_SHEET_OPTIONS, parseSheetRaw, sheetItemKeys,
+  bookLine, isFieldKey, MAX_ABILITY_PARTS, MAX_ABILITY_TABS, MAX_BOOK_TITLE, MAX_SHEET_OPTIONS, parseCounter, parseSheetRaw, sheetItemKeys,
   type AbilityComponent, type AbilityEntry, type AbilityPart, type AbilityWritten, type AbilityTab, type SheetRaw,
 } from '../../protocol/index.ts';
 import { tabLabel } from '../../../statblocks/model/blockCatalogue';
@@ -7,6 +7,7 @@ import type { EntriesBlock, EntryShape, FieldValue, SectionBlock, SpellsBlock, T
 import { sectionHeading } from '../../../statblocks/render/values/sectionHeading';
 import { spellEntries, spellGroups, type SpellLine } from '../../../statblocks/render/shared/spellGroups';
 import { keyedEntryItems } from '../../../statblocks/values/entryKeys';
+import { entryCounter } from '../../../statblocks/values/entryCounters';
 import { entryName, entryText } from '../../../statblocks/values/entryValues';
 import { toFieldValue } from '../../../statblocks/values/fieldValueOf';
 import { readField } from '../../../statblocks/values/fieldValues';
@@ -105,6 +106,13 @@ function writtenEntry(build: SheetBuild, written: EntryContent, shown: EntryCont
   return Object.keys(entry).length > 0 ? entry : undefined;
 }
 
+/** The uses an ability carries itself, as far as a page takes them. */
+function counterOf(item: FieldValue | undefined, shape: EntryShape | undefined): Pick<AbilityEntry, 'counter'> {
+  const row = entryCounter(item, shape);
+  const counter = row === null ? null : parseCounter({ ...row, name: shownAbilityName(row.name) });
+  return counter === null ? {} : { counter };
+}
+
 /**
  * The abilities of one list as the note holds them, references filled in, each named by its key
  * among the list's items as written (`entryItemKeys`). A list the player edits also carries what
@@ -123,7 +131,7 @@ function abilityEntries(build: SheetBuild, block: EntriesBlock, parts: readonly 
     const content = readEntry(build, entryContent(shownList[index], shape, parts));
     build.texts.nameLinks(field.key, key, nameLinkTarget(entryName(writtenList[index], shape) ?? ''));
     const written = edit ? writtenEntry(build, entryContent(writtenList[index], shape, parts), content) : undefined;
-    return { key, name: content.name, text: build.texts.of(content.text), parts: content.parts, ...(written !== undefined && { written }), };
+    return { key, name: content.name, text: build.texts.of(content.text), parts: content.parts, ...(written !== undefined && { written }), ...counterOf(shownList[index], shape) };
   });
 }
 
@@ -164,7 +172,7 @@ export function abilityComponent(build: SheetBuild, block: TabsBlock | EntriesBl
   }).filter((tab) => isFieldKey(tab.list) && (access === 'edit' || tab.entries.length > 0));
   if (tabs.length === 0) return null;
   const keys = { nameKey: first?.entry?.nameKey ?? 'name', textKey: first?.entry?.textKey ?? 'desc' };
-  return { id: componentId(block.id), name: componentName(build, block, place), access, parts, tabs, ...keys, ...cardPlace(build, block, place) };
+  return { id: componentId(block.id), name: componentName(build, block, place), access, parts, tabs, ...(first?.entry?.counters === true && { counters: true }), ...keys, ...cardPlace(build, block, place) };
 }
 
 /** One level line of a spell list as a tab, its spells by name as plain words. */

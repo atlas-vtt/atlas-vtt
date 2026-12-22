@@ -7,7 +7,8 @@
 
 import type { FieldValue, TemplateField } from '../model/templateTypes';
 import { usedAfterRegain } from './counterRegain';
-import { shownCounterRows, withCountersUsed, type CounterRow } from './counterValues';
+import type { CounterRow } from './counterValues';
+import { counterRowsOf, withCounterRowsUsed } from './entryCounters';
 
 /** A Counters field and what the note holds of it now. */
 export interface CounterTarget {
@@ -63,12 +64,12 @@ function restoredUses(rows: readonly CounterRow[], filter: CounterRowFilter, rol
 export function restoreCounters(targets: readonly CounterTarget[], rows: CounterRowFilter, roll: RegainRoll, restName: string): RestoredCounters[] | null {
   const restored: RestoredCounters[] = [];
   for (const { field, value } of targets) {
-    const shown = shownCounterRows(field, value);
+    const shown = counterRowsOf(field, value);
     if (shown === null) continue;
     const uses = restoredUses(shown, rows, roll, restName);
     if (uses === undefined) return null;
     if (uses === null) continue;
-    const next = withCountersUsed(field, value, uses);
+    const next = withCounterRowsUsed(field, value, uses);
     if (next !== null) restored.push({ field, base: value, next });
   }
   return restored;

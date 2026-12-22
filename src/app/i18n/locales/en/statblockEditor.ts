@@ -354,6 +354,8 @@ export const statblockEditor = {
   'statblockEditor.useTemplate': 'Use template',
   'statblockEditor.useTyped': 'Use {value}',
   'statblockEditor.usedByCollection': 'Used by this collection',
+  'statblockEditor.uses': 'Uses',
+  'statblockEditor.usesBack': 'Back after',
   'statblockEditor.whatItDoes': 'What it does',
   'statblockEditor.whereFrom': 'Where {name} comes from',
 } as const satisfies Record<string, Message>;

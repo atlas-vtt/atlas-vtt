@@ -8,7 +8,15 @@ export type FieldPath = readonly (string | number)[];
  * edit started from (`base`, or the item itself for list operations), so it
  * applies only where the note still holds that value.
  */
-export type NotePatch =
+export type NotePatch = SinglePatch | PatchGroup;
+
+/** Patches that are written together or not at all: an item taken out of one list and put into another. */
+export interface PatchGroup {
+  op: 'all';
+  patches: readonly SinglePatch[];
+}
+
+export type SinglePatch =
   | { op: 'set'; path: FieldPath; base: FieldValue | undefined; next: FieldValue }
   | { op: 'delete'; path: FieldPath; base: FieldValue }
   | { op: 'insert'; list: FieldKey; after: FieldValue | null; item: FieldValue }

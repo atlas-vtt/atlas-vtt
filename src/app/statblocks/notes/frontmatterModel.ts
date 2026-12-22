@@ -1,6 +1,6 @@
 import type { FieldKey, FieldValue } from '../model/templateTypes';
 import { deepEqual, findItemIndex, isFieldMap, matchingIndexes } from './listIdentity';
-import type { FieldPath, NotePatch } from './patchTypes';
+import type { FieldPath, SinglePatch } from './patchTypes';
 import type { FrontmatterModel } from './yamlDocument';
 
 /**
@@ -30,7 +30,7 @@ export type Lookup = { kind: 'value'; value: FieldValue } | { kind: 'absent'; at
 const CONFLICT: PatchPlan = { kind: 'conflict' };
 const UNCHANGED: PatchPlan = { kind: 'unchanged' };
 
-export function planPatch(model: FrontmatterModel, patch: NotePatch): PatchPlan {
+export function planPatch(model: FrontmatterModel, patch: SinglePatch): PatchPlan {
   switch (patch.op) {
     case 'set': return planSet(model, patch.path, patch.base, patch.next);
     case 'delete': return planDelete(model, patch.path, patch.base);

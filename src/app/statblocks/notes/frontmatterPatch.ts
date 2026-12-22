@@ -43,18 +43,33 @@ function patchedOrRefused(text: string, patches: readonly NotePatch[], refused: 
   const applied: NotePatch[] = [];
   const conflicts: NotePatch[] = [];
   for (const patch of patches) {
-    const plan = planPatch(doc.model, patch);
-    const next: FrontmatterDoc | 'conflict' | 'unchanged' = plan.kind === 'conflict' || plan.kind === 'unchanged'
-      ? plan.kind
-      : writePlan({ doc, eol: bounds.lineEnding, style }, plan);
+    const next = patched({ doc, eol: bounds.lineEnding, style }, patch);
     if (next === 'conflict') conflicts.push(patch);
-    else applied.push(patch);
-    if (next !== 'conflict' && next !== 'unchanged') doc = next;
+    else {
+      applied.push(patch);
+      doc = next;
+    }
   }
   if (doc.text === yaml) return { text, applied, conflicts };
 
   const written = withFrontmatter(text, bounds, doc.text);
   return readsBack(written, text, bounds, doc) ? { text: written, applied, conflicts } : refused;
+}
+
+/** The frontmatter with a patch in, the same where it changes nothing; a group whose every patch goes in, or 'conflict'. */
+function patched(ctx: SpliceContext, patch: NotePatch): FrontmatterDoc | 'conflict' {
+  if (patch.op === 'all') {
+    let { doc } = ctx;
+    for (const each of patch.patches) {
+      const next = patched({ ...ctx, doc }, each);
+      if (next === 'conflict') return 'conflict';
+      doc = next;
+    }
+    return doc;
+  }
+  const plan = planPatch(ctx.doc.model, patch);
+  if (plan.kind === 'conflict') return 'conflict';
+  return plan.kind === 'unchanged' ? ctx.doc : writePlan(ctx, plan);
 }
 
 type WritablePlan = Exclude<PatchPlan, { kind: 'conflict' } | { kind: 'unchanged' }>;

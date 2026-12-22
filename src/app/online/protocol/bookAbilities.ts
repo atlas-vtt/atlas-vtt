@@ -1,5 +1,6 @@
 import { bookLine, MAX_BOOK_TITLE } from './bookText.ts';
 import { isRecord } from './shape.ts';
+import { parseCounter, type SheetCounter } from './sheetCounters.ts';
 import { isFieldKey, isSheetKey, MAX_SHEET_OPTIONS, optionalSheetLine, parseLines, parseSheetRaw, parseSheetText, spendText, type SheetBudget, type SheetRaw, type SheetText } from './sheetValues.ts';
 
 export const MAX_ABILITY_COMPONENTS = 24;
@@ -40,6 +41,8 @@ export interface AbilityEntry {
   readonly text: SheetText;
   readonly parts: Readonly<Record<string, SheetRaw>>;
   readonly written?: AbilityWritten;
+  /** The uses the ability carries itself, named as it is; none where its list has none or it has none. */
+  readonly counter?: SheetCounter;
 }
 
 /** What an ability's `written` spends of the budget beside its text: its name and parts, as `takeAbility` counts them. */
@@ -78,6 +81,8 @@ export interface AbilityComponent {
    */
   readonly heading?: string | null;
   readonly section?: string | null;
+  /** Its abilities may carry uses of their own (`AbilityEntry.counter`). */
+  readonly counters?: true;
 }
 
 function parsePart(value: unknown): AbilityPart | null {
@@ -108,8 +113,10 @@ function parseEntry(value: unknown, budget: SheetBudget): AbilityEntry | null {
   budget.abilities += 1;
   if (name === null || text === null || parts === undefined || budget.abilities > MAX_ABILITIES) return null;
   if (!spendText(budget, text) || !spendText(budget, name + JSON.stringify(parts))) return null;
+  // Uses this page cannot read are left out, never the ability
+  const counter = value.counter === undefined || !isRecord(value.counter) ? null : parseCounter({ ...value.counter, name });
   if (written !== undefined && (!spendText(budget, written.text ?? '') || !spendText(budget, writtenChars(written)))) return null;
-  return { key: value.key, name, text, parts: parts as Record<string, SheetRaw>, ...(written !== undefined && { written }) };
+  return { key: value.key, name, text, parts: parts as Record<string, SheetRaw>, ...(written !== undefined && { written }), ...(counter !== null && { counter }) };
 }
 
 function parseTab(value: unknown, budget: SheetBudget): AbilityTab | null {
@@ -138,6 +145,7 @@ export function parseComponent(value: unknown, budget: SheetBudget): AbilityComp
     id: value.id, name, access: spells ? 'read' : value.access, parts: parts as AbilityPart[], tabs: tabs as AbilityTab[], ...(spells && { spells: true }),
     ...(isFieldKey(value.nameKey) && { nameKey: value.nameKey }), ...(isFieldKey(value.textKey) && { textKey: value.textKey }),
     ...(heading !== undefined && { heading }), ...(section !== undefined && { section }),
+    ...(value.counters === true && { counters: true }),
   };
 }
 

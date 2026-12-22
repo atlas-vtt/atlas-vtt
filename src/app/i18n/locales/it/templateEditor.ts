@@ -163,6 +163,7 @@ export const templateEditor = {
   "templateEditor.usedInCollection": "Usato in questa collezione",
   "templateEditor.valueKind": "Tipo di valore: {kind}",
   "templateEditor.aBlock": "un blocco",
+  "templateEditor.abilityUses": "Può avere usi",
   "templateEditor.addKind": "Aggiungi {kind}",
   "templateEditor.addNumber": "Aggiungi numero",
   "templateEditor.added": "{name} aggiunto.",

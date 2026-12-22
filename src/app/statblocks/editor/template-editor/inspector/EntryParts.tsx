@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
-import { withAbilityParts } from '../../../model/abilityParts';
+import { withAbilityCounters, withAbilityParts } from '../../../model/abilityParts';
 import { labelToKey } from '../../../model/fieldKeys';
 import type { EntryExtraShape, TemplateField } from '../../../model/templateTypes';
 import type { EditorSession } from '../sessionTypes';
 import { EntryPartRow } from './EntryPartRow';
-import { Setting } from './InspectorControls';
+import { Setting, SwitchSetting } from './InspectorControls';
 import { t } from '../../../../i18n';
 
 export interface EntryPartsProps {
@@ -78,6 +78,7 @@ export function EntryParts({ fields, session }: EntryPartsProps): React.JSX.Elem
               ))}
             </div>
           )}
+          <SwitchSetting label={t('templateEditor.abilityUses')} value={fields[0]?.entry?.counters === true} onChange={(on) => session.apply((template) => withAbilityCounters(template, keys, on))} />
         </div>
       )}
     </Setting>

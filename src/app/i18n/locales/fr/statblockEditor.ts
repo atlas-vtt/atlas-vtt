@@ -353,6 +353,8 @@ export const statblockEditor: Translation = {
   'statblockEditor.useTemplate': 'Utiliser le modèle',
   'statblockEditor.useTyped': 'Utiliser {value}',
   'statblockEditor.usedByCollection': 'Utilisé par cette collection',
+  'statblockEditor.uses': 'Utilisations',
+  'statblockEditor.usesBack': 'Rendues après',
   'statblockEditor.whatItDoes': 'Ce qu\'il fait',
   'statblockEditor.whereFrom': 'D\'où vient {name}',
 };

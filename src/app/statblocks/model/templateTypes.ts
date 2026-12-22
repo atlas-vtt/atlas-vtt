@@ -206,6 +206,8 @@ export interface EntryShape {
   textKey?: string;
   /** Short labelled parts shown before the text ("Range", "Cost"). */
   extras?: EntryExtraShape[];
+  /** Every ability of the list may carry uses of its own, given back by a recovery button (`values/entryCounters.ts`). */
+  counters?: boolean;
 }
 
 /**

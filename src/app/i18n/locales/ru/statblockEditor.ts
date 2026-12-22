@@ -354,6 +354,8 @@ export const statblockEditor: Translation = {
   'statblockEditor.useTemplate': 'Использовать шаблон',
   'statblockEditor.useTyped': 'Использовать {value}',
   'statblockEditor.usedByCollection': 'Используются в этой коллекции',
+  'statblockEditor.uses': 'Применения',
+  'statblockEditor.usesBack': 'Восстанавливаются после',
   'statblockEditor.whatItDoes': 'Что оно делает',
   'statblockEditor.whereFrom': 'Откуда {name}',
 };

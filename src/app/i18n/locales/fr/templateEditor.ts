@@ -3,6 +3,7 @@ import type { Translation } from '../../types';
 export const templateEditor: Translation = {
   'templateEditor.aBlock': 'un bloc',
   'templateEditor.abilities': 'Capacités',
+  'templateEditor.abilityUses': 'Peut avoir des utilisations',
   'templateEditor.add': 'Ajouter',
   'templateEditor.addAValue': 'Ajouter une valeur',
   'templateEditor.addAbove': 'Ajouter au-dessus…',

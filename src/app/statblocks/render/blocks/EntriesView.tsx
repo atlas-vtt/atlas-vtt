@@ -3,8 +3,10 @@ import type { EntriesBlock, EntryShape, FieldValue } from '../../model/templateT
 import { keyedEntryItems } from '../../values/entryKeys';
 import { readField } from '../../values/fieldValues';
 import { entryExtras, entryName, entryText } from '../../values/entryValues';
+import { entryCounter } from '../../values/entryCounters';
 import { singular } from '../../values/entryNoun';
 import { valueText } from '../../values/valueText';
+import { CounterMarks } from '../shared/CountersGrid';
 import { EntryLine } from '../shared/EntryLine';
 import { InlineText } from '../shared/InlineText';
 import { useSheet } from '../sheetContext';
@@ -26,6 +28,20 @@ function EntryExtras({ entry, shape }: { entry: FieldValue; shape: EntryShape | 
             <span className="atlas-sb-entry-extra-label">{extra.label}</span> <InlineText text={valueText(extra.value)} app={app} sourcePath={sourcePath} dice />
           </span>
         ))}
+      </span>{' '}
+    </>
+  );
+}
+
+/** The uses an ability carries itself ("Action Surge ◆◇"). */
+function EntryUses({ block, item, itemKey, shape }: { block: EntriesBlock; item: FieldValue; itemKey: string; shape: EntryShape | undefined }): React.JSX.Element | null {
+  const editing = useContext(ValueEditingContext);
+  const row = entryCounter(item, shape);
+  if (row === null) return null;
+  return (
+    <>
+      <span className="atlas-sb-entry-uses">
+        {editing?.entryUses ? editing.entryUses(block, itemKey, row) : <CounterMarks row={row} index={0} controls={undefined} />}
       </span>{' '}
     </>
   );
@@ -75,6 +91,7 @@ export function EntriesView({ block, display }: BlockViewProps<EntriesBlock>): R
               sourcePath={sourcePath}
               nameStyle={block.nameStyle ?? 'run-in'}
             >
+              <EntryUses block={block} item={item} itemKey={key} shape={shape} />
               <EntryExtras entry={drawn} shape={shape} />
             </EntryLine>
           );
