@@ -51,8 +51,8 @@ export class FloorPictures {
   readonly feeds: FeedGroup;
   private readonly pictures = new Map<string, Picture>();
   private readonly looks = new Map<string, OwnLook>();
-  /** Whose characters see for a player on a floor below theirs, by player and floor. */
-  private readonly elsewhere = new Map<string, Pick<OwnLook, 'tokens' | 'policy'>>();
+  /** Whose characters see for a player on the floors below theirs, by player, then by floor. */
+  private readonly elsewhere = new Map<string, Map<string, Pick<OwnLook, 'tokens' | 'policy'>>>();
   private scene: FeedScene | null = null;
   /** The times the GM took explored memory away from this floor. */
   private readonly removals: ExploredRemovals;
@@ -159,7 +159,11 @@ export class FloorPictures {
    */
   markAudiences(seen: TokenSeen): MarkAudience[] {
     const audiences = this.ports.routes.audiences();
-    if (audiences === 'all') return [{ key: PARTY, seen }];
+    if (audiences === 'all') {
+      // The GM's canvas shows by the light of hidden tokens too; what the party is told of is what its picture shows.
+      let shown: ReadonlySet<string> | null | undefined;
+      return [{ key: PARTY, seen: (tokenId) => seen(tokenId) && (shown ??= this.party.tokens.shownIds())?.has(tokenId) === true }];
+    }
     return audiences.flatMap((key) => {
       const picture = this.pictures.get(key);
       return picture === undefined ? [] : [{ key, seen: (tokenId: string) => seen(tokenId) && picture.tokens.listedAlias(tokenId) !== undefined }];
@@ -173,6 +177,7 @@ export class FloorPictures {
 
   playerLeft(player: string): void {
     this.ports.routes.playerLeft(player);
+    this.elsewhere.delete(player);
     this.memories?.update();
   }
 
@@ -193,9 +198,11 @@ export class FloorPictures {
     const eyes = floorEyes({ ...this.whose(), state, sharedVision: false }, [player]).get(player);
     if (eyes === undefined || eyes.kind === 'party') return PLAYER_SIGHT_POLICY;
     const tokens = tokensKey(eyes);
-    const key = `${player}\n${state.viewedLevel ?? ''}`;
-    let kept = this.elsewhere.get(key);
-    if (kept?.tokens !== tokens) this.elsewhere.set(key, (kept = { tokens, policy: policyOf(eyes) }));
+    const floors = this.elsewhere.get(player) ?? new Map<string, Pick<OwnLook, 'tokens' | 'policy'>>();
+    this.elsewhere.set(player, floors);
+    const floor = state.viewedLevel ?? '';
+    let kept = floors.get(floor);
+    if (kept?.tokens !== tokens) floors.set(floor, (kept = { tokens, policy: policyOf(eyes) }));
     return kept.policy;
   }
 

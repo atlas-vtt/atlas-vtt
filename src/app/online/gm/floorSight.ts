@@ -33,17 +33,20 @@ export interface FloorSightPorts {
 
 /**
  * The players' picture of a floor the GM's view does not show, worked out on the CPU as Atlas's own
- * lighting works it out (`SceneModelBuilder`, without the light walls reflect) with the floor's committed
+ * lighting works it out (`SceneModelBuilder`, without the light walls reflect) but for what hidden tokens carry, with the floor's committed
  * fog: the CPU source of the players' perception (`PlayersPerception`). A floor with a roof is read failing
  * closed, since the roof's pieces are known only where the GM's view draws it.
  */
 export class FloorSight implements PictureBasis {
-  private readonly builder = new SceneModelBuilder({ reflectedLight: false });
+  private readonly builder: SceneModelBuilder;
   private readonly fog = new FogCoverageCache();
   private readonly membership = new FogMembership();
   private lightNames: readonly string[] = [];
 
-  constructor(private readonly ports: FloorSightPorts) {}
+  /** `reflectedLight`: with the light walls reflect, as the GM's canvas has it. */
+  constructor(private readonly ports: FloorSightPorts, { reflectedLight = false }: { readonly reflectedLight?: boolean } = {}) {
+    this.builder = new SceneModelBuilder({ reflectedLight, hiddenLights: false });
+  }
 
   /** The floor's lighting worked out now; it cannot tell while the floor's rules cannot be read. */
   light(): FloorLight {

@@ -24,6 +24,7 @@ import { mapTokens } from '../../tokens/offMap';
 import { isAura, measureList } from '../../measure/keptMeasures';
 import { measureLightKey, measureLights } from '../../measure/measureLights';
 import { hiddenFromPlayers } from '../../perception/framePerception';
+import { playersLightMeasures } from '../../vision/playersLights';
 
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 
@@ -171,9 +172,8 @@ function sharedMeasureLights(inputs: SightInputs, sent: ReadonlySet<string>): Sh
   const tokens = mapTokens(levelObjects(state));
   // Every token places the areas that follow it, a hidden one too: an area grouped with it keeps its light, and that light waits for the drop as the GM's does.
   const places = Object.fromEntries(Object.values(tokens).map((token) => [token.id, { ...token, ...held[token.id] }]));
-  const lit = measures.filter((measure) => !(isAura(measure) && hiddenFromPlayers(tokens[measure.follows])));
   const bearers = new Map(measures.flatMap((measure): [string, string][] => (isAura(measure) && sent.has(measure.follows) ? [[measureLightKey(measure.id), measure.follows]] : [])));
-  return measureLights({ measures: lit, scale: unitScaleOf(measurement, state.grid), coneAngle: measurement.coneAngle }, places).map((light) => {
+  return measureLights({ measures: playersLightMeasures(measures, tokens), scale: unitScaleOf(measurement, state.grid), coneAngle: measurement.coneAngle }, places).map((light) => {
     const bearer = bearers.get(light.key);
     return {
       id: inputs.lightAlias(light.key), x: light.x, y: light.y, emission: sharedEmission(light.emission), ...(finite(light.rotation) && { rotation: light.rotation }),
