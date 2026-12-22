@@ -13,6 +13,17 @@ export function withoutComments(text: string): string {
   return text.replace(COMMENTS, '').trim();
 }
 
+/** Stands where a comment was taken out of a text whose places still count. */
+const MASK = '\u0000';
+
+/**
+ * A part of a note without the GM's comments: they are found in the whole note, since one may open
+ * before the part begins or close after it ends, which the part alone would show as text.
+ */
+export function partWithoutComments(content: string, start: number, end: number): string {
+  return content.replaceAll(MASK, ' ').replace(COMMENTS, (comment) => MASK.repeat(comment.length)).slice(start, end).replaceAll(MASK, '').trim();
+}
+
 /** The text of the quest note at `path`, as `questBody` gives it; null when the note is gone. */
 export async function readQuestBody(app: App, path: string): Promise<string | null> {
   const file = app.vault.getAbstractFileByPath(path);

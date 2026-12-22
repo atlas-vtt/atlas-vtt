@@ -1,4 +1,5 @@
 import type { ChatStyle, FoundEntry, ImageEntry, LogReactionEmoji, LogSpeaker, RollEntry, RollMode, RollRequestAnswer } from '../protocol/index.ts';
+import type { ReactNode } from 'react';
 import type { LogState } from './LogState.ts';
 
 /** A message as the viewer says it; `speaker` is the key of one of the panel's `speakers` (absent: as oneself). */
@@ -72,6 +73,8 @@ export interface TableLogPanelProps {
   readonly openImage?: (entry: ImageEntry) => void;
   /** Opens a note a player found, to read it whole; without it the log shows its opening only. */
   readonly openFound?: (entry: FoundEntry) => void;
+  /** Draws the Markdown of a post as this host sets text; without it the post reads as plain lines. */
+  readonly postText?: (text: string) => ReactNode;
   /** 'floating': the fixed panel at the left edge with header, pin and close; 'embedded': fills its container (a phone's sheet, which has its own title and close). */
   readonly variant: 'floating' | 'embedded';
   readonly onClose: () => void;

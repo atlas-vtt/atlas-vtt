@@ -1,8 +1,10 @@
 import { normalizePath, type App } from 'obsidian';
-import type { GmMessage } from '../../protocol/index.ts';
+import type { BookItem, GmMessage } from '../../protocol/index.ts';
 import { setLootRecipientSource } from '../../../loot/lootRecipients';
 import type { ArmedCards } from '../armedCards.ts';
-import { companionTimers } from '../companionTimers.ts';
+import { companionTimers, type Timers } from '../companionTimers.ts';
+import type { TableLog } from '../log/TableLog.ts';
+import type { FoundShare } from '../pins/FoundShare.ts';
 import { readFogPicture } from '../fogPictureFile.ts';
 import type { Ownership } from '../ownership.ts';
 import type { VaultImage } from '../TokenShare.ts';
@@ -12,7 +14,10 @@ import type { AssetStoring } from '../assets/assetUses.ts';
 import { StoredQuests } from './storedQuests.ts';
 import { writeCharacterValue } from './characterValues.ts';
 import type { ResourceWrites } from './resourceWrites.ts';
-import { gatedQuestAsset, gatedQuests, onQuestsChange } from './questGate.ts';
+import { LogPosts } from './LogPosts.ts';
+import { gatedNoteLinks } from './noteLinkGate.ts';
+import { linksAsWritten, NoteLinks } from './NoteLinks.ts';
+import { gatedQuestAsset, gatedQuestLinks, gatedQuests, onQuestsChange } from './questGate.ts';
 import { gatedRests } from './restGate.ts';
 import { gatedStatblocks } from './statblockGate.ts';
 import { gatedWorldMap, onWorldMapChange } from './worldMapGate.ts';
@@ -37,13 +42,22 @@ export interface TableBookPorts {
   readonly cards: ArmedCards;
   /** The rest requests' cards changed. */
   cardsChanged(): void;
-  /** The log entries that tell who found readable pins (`FoundShare.foundPins`). */
-  foundPins(): ReadonlyMap<string, string>;
+  /** The notes found at readable pins: who found each is told on the world map, and their links open. */
+  readonly found: Pick<FoundShare, 'foundPins' | 'links'>;
+  /** The table's log, which players post abilities and items to. */
+  readonly log: Pick<TableLog, 'posted'>;
 }
 
 /** A running table's books, and what they hang on while it runs. */
 export interface TableBook {
   readonly share: BookShare;
+  /** A player's message: true when it was the books', a link they open or something they post. */
+  receive(from: string, body: unknown): boolean;
+  /** The books and the links again, to one player or to all. */
+  resend(to?: string): void;
+  playerLeft(player: string): void;
+  /** Texts outside the books hold other links now (a note was found, or a found one written anew). */
+  linksChanged(): void;
   /** References the books hand out may go another way now (the store refused ids): they are made again. */
   refreshAssets(): void;
   start(): void;
@@ -61,12 +75,40 @@ export interface TableBook {
 export function tableBook(ports: TableBookPorts): TableBook {
   const { app, ownership } = ports;
   const timers = companionTimers();
+  // Each method by itself: the timers are a class, whose methods a spread leaves behind
+  const timed: Timers = { now: () => timers.now(), setTimer: (run, ms) => timers.setTimer(run, ms), clearTimer: (timer) => timers.clearTimer(timer) };
   const storedQuests = new StoredQuests(ports.stored, gatedQuestAsset);
-  const share = new BookShare({
+  /** The items each player was sent, as their page holds them. */
+  const items = new Map<string, readonly BookItem[]>();
+  const links: NoteLinks = new NoteLinks({
+    ...timed, gate: gatedNoteLinks, stored: ports.stored,
     send: (body, to) => ports.send(body, to),
+    randomId: () => ports.randomId(),
+    online: () => ownership.list().filter((player) => player.online).map((player) => player.id),
+    sources: (player) => ({
+      sheet: share.statblocks.linksOf(player),
+      // An item's text stands in no note: its links are found as from the vault's root
+      items: (items.get(player) ?? []).map((item) => ({ source: '', targets: linksAsWritten([item.description ?? '', item.price ?? '', ...item.properties.map((property) => property.value)].join('\n')) })),
+      quests: gatedQuestLinks(),
+      found: ports.found.links(),
+    }),
+  });
+  const posts = new LogPosts({
     now: () => timers.now(),
-    setTimer: (run, ms) => timers.setTimer(run, ms),
-    clearTimer: (timer) => timers.clearTimer(timer),
+    statblock: (player) => share.statblocks.sentOf(player),
+    items: (player) => items.get(player) ?? [],
+    linkedText: (player, target) => links.sheetNote(player, target),
+    posted: (player, card) => ports.log.posted(player, card),
+  });
+  const share: BookShare = new BookShare({
+    send: (body, to) => {
+      ports.send(body, to);
+      if (body.t === 'book') items.set(to, body.book.items);
+      else if (body.t === 'book-item') items.set(to, [...(items.get(to) ?? []).filter((held) => held.id !== body.item.id), body.item]);
+      if (body.t === 'book' || body.t === 'book-item' || body.t === 'book-quests') links.changed();
+    },
+    statblockSent: () => links.changed(),
+    ...timed,
     clock: () => Date.now(),
     randomId: () => ports.randomId(),
     scene: () => ports.scene(),
@@ -81,7 +123,7 @@ export function tableBook(ports: TableBookPorts): TableBook {
     },
     worldMap: () => gatedWorldMap(),
     readFogPicture: (path) => readFogPicture(app, path),
-    foundPins: () => ports.foundPins(),
+    foundPins: () => ports.found.foundPins(),
     notice: (text) => showNotice(text),
     quests: async () => storedQuests.of(await gatedQuests()),
     editResource: (edit, answer) => {
@@ -105,6 +147,17 @@ export function tableBook(ports: TableBookPorts): TableBook {
   let stops: (() => void)[] = [];
   return {
     share,
+    receive: (from, body) => links.receive(from, body) || posts.receive(from, body) || share.receive(from, body),
+    resend: (to) => {
+      share.resend(to);
+      links.resend(to);
+    },
+    playerLeft: (player) => {
+      share.playerLeft(player);
+      links.playerLeft(player);
+      items.delete(player);
+    },
+    linksChanged: () => links.changed(),
     refreshAssets: () => {
       storedQuests.clear();
       share.refreshAssets();
@@ -118,8 +171,10 @@ export function tableBook(ports: TableBookPorts): TableBook {
         gatedStatblocks.onChange((path) => share.statblockChanged(path)),
         () => setLootRecipientSource(null),
         () => share.stop(),
+        () => links.stop(),
       ];
       share.start();
+      links.start();
       setLootRecipientSource(share);
     },
     stop: () => {

@@ -1,6 +1,6 @@
 import type { FoundEntry, ImageEntry, LogSpeaker, RollEntry, TablePerson } from '../protocol/index.ts';
 import { ArrowDown, MessagesSquare } from 'lucide-react';
-import { useEffect, useState, type FocusEvent, type KeyboardEvent, type ReactElement } from 'react';
+import { useEffect, useState, type FocusEvent, type KeyboardEvent, type ReactElement, type ReactNode } from 'react';
 import { audienceNames } from './audience.ts';
 import { ChatRow } from './ChatRow.tsx';
 import { FoundRow } from './FoundRow.tsx';
@@ -10,6 +10,7 @@ import type { ShownEntry } from './LogState.ts';
 import type { ThreadStat } from './logThreads.ts';
 import { dayLabel, relativeTime, sameDay } from './logTime.ts';
 import type { Portrait, RollFace, RowApi } from './panelTypes.ts';
+import { PostRow } from './PostRow.tsx';
 import { RestRow } from './RestRow.tsx';
 import { RollRow } from './RollRow.tsx';
 import { SecretRow } from './SecretRow.tsx';
@@ -45,10 +46,11 @@ export interface LogListProps {
   readonly imageSrc: ((entry: ImageEntry) => string | null) | undefined;
   readonly openImage: ((entry: ImageEntry) => void) | undefined;
   readonly openFound: ((entry: FoundEntry) => void) | undefined;
+  readonly postText: ((text: string) => ReactNode) | undefined;
   readonly onTabStop: (id: string) => void;
 }
 
-const hasTools = (entry: ShownEntry): boolean => entry.kind === 'chat' || entry.kind === 'roll' || entry.kind === 'image' || entry.kind === 'loot' || entry.kind === 'found' || entry.kind === 'rest';
+const hasTools = (entry: ShownEntry): boolean => entry.kind === 'chat' || entry.kind === 'roll' || entry.kind === 'image' || entry.kind === 'loot' || entry.kind === 'found' || entry.kind === 'post' || entry.kind === 'rest';
 
 /** The way down, over the list's lower edge: what arrived below, or just the way where nothing did. */
 function JumpPill({ scroll }: { readonly scroll: LogScroll }): ReactElement {
@@ -67,7 +69,7 @@ function JumpPill({ scroll }: { readonly scroll: LogScroll }): ReactElement {
  * two days. The Tab key reaches one row; the arrow keys move between rows. A thread stands under
  * its root, which is ruled off from the answers.
  */
-export function LogList({ entries, stats, selected, ui, api, scroll, rollFace, speakerPortrait, people, imageSrc, openImage, openFound, onTabStop }: LogListProps): ReactElement {
+export function LogList({ entries, stats, selected, ui, api, scroll, rollFace, speakerPortrait, people, imageSrc, openImage, openFound, postText, onTabStop }: LogListProps): ReactElement {
   const now = useNow();
   const inThread = api.thread !== null;
   const portraitOf = (speaker: LogSpeaker | undefined): Portrait | null => (speaker === undefined ? null : speakerPortrait?.(speaker) ?? null);
@@ -120,6 +122,7 @@ export function LogList({ entries, stats, selected, ui, api, scroll, rollFace, s
                 {entry.kind === 'loot' && <LootRow entry={entry} time={time} thread={thread} api={api} {...flags} />}
                 {entry.kind === 'rest' && <RestRow entry={entry} time={time} thread={thread} api={api} {...flags} />}
                 {entry.kind === 'found' && <FoundRow entry={entry} onOpen={openFound === undefined ? undefined : () => openFound(entry)} time={time} thread={thread} api={api} {...flags} />}
+                {entry.kind === 'post' && <PostRow entry={entry} text={postText} time={time} thread={thread} api={api} {...flags} />}
                 {(entry.kind === 'joined' || entry.kind === 'left') && (
                   <div className="atlas-online-log__presence">
                     {entry.kind === 'joined' ? `${shownName(entry.who, entry.name, api.self)} joined the table` : `${shownName(entry.who, entry.name, api.self)} left the table`}

@@ -17,7 +17,7 @@ export const PILL_FACES = 3;
 
 /** Whether an entry has a row a thread can be opened from: a chat message, a roll, an image, a loot card, a found note or a rest. */
 export function isThreadable(entry: ShownEntry): boolean {
-  return entry.kind === 'chat' || entry.kind === 'roll' || entry.kind === 'image' || entry.kind === 'loot' || entry.kind === 'found' || entry.kind === 'rest';
+  return entry.kind === 'chat' || entry.kind === 'roll' || entry.kind === 'image' || entry.kind === 'loot' || entry.kind === 'found' || entry.kind === 'post' || entry.kind === 'rest';
 }
 
 const parentId = (entry: ShownEntry): string | undefined => (entry.kind === 'chat' && entry.reply?.gone !== true ? entry.reply?.id : undefined);

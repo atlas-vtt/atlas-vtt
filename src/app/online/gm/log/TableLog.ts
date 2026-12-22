@@ -1,4 +1,4 @@
-import { GM_AUTHOR, isLogReaction, isPlayerLogType, isRecord, MAX_LOG_ENTRIES, parseLogEntry, parsePlayerLog, type ChatRefusal, type FoundNote, type LogEntry, type LogReactionEmoji, type LootCard, type PlayerInfo, type PlayerLogMessage, type ShownImageRef, type RollRequestAnswer, type TablePerson } from '../../protocol/index.ts';
+import { GM_AUTHOR, isLogReaction, isPlayerLogType, isRecord, MAX_LOG_ENTRIES, parseLogEntry, parsePlayerLog, type ChatRefusal, type FoundNote, type LogEntry, type LogReactionEmoji, type LootCard, type PlayerInfo, type PlayerLogMessage, type PostedCard, type ShownImageRef, type RollRequestAnswer, type TablePerson } from '../../protocol/index.ts';
 import { MoveRate } from '../moveCheck.ts';
 import { chatFields, keepsRolls, rollButton } from './logChat.ts';
 import { CHAT_BURST, CHATS_PER_SECOND, GM_NAME, LOG_SNAPSHOT_BYTES, REACT_BURST, REACTS_PER_SECOND, REFUSAL_BURST, REFUSALS_PER_SECOND, rollEntry, type ChatDraft, type LoggedRoll, type RollRequest, type SpokenAs, type TableLogPorts } from './logTypes.ts';
@@ -104,6 +104,12 @@ export class TableLog {
     return entry !== null && this.add(entry) ? entry.id : null;
   }
 
+  /** A player posted an ability, a spell or an item of theirs: everyone reads it. */
+  posted(who: string, card: PostedCard): void {
+    const name = this.presence.nameOf(who);
+    if (name !== null) this.add({ ...this.stamp(who, name), kind: 'post', ...card });
+  }
+
   /** An entry the table changed (a found note's new text), to everyone who holds it; nothing where a client would not read it. */
   revise(entry: GmLogEntry): void {
     if (this.find(entry.id) === undefined || parseLogEntry(sharedEntry(entry)) === null) return;
@@ -201,7 +207,7 @@ export class TableLog {
     if (message.t === 'chat-edit') return this.changeText(from, message.id, message.text);
     if (message.t === 'react') return this.setReaction(from, message.id, message.emoji, message.on) ? null : 'gone';
     const entry = this.visible(message.id, from);
-    if (entry?.kind !== 'chat' || entry.who !== from) return 'gone';
+    if ((entry?.kind !== 'chat' && entry?.kind !== 'post') || entry.who !== from) return 'gone';
     this.drop(entry);
     return null;
   }

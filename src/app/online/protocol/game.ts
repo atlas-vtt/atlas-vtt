@@ -1,5 +1,6 @@
 import { isCount, parseAsset, parseAssetProgress, parseVideoAsset, type AssetProgress, type AssetRef } from './asset.ts';
 import { isBookType, isPlayerBookType, parseBookCover, parseBookParts, parseBookMessage, parseBookTokenMessage, parsePlayerBookMessage, type BookMessage, type BookTokenMessage, type PlayerBookCover, type PlayerBookMessage, type PlayerBookParts } from './book.ts';
+import { isNoteLinkType, parseNoteAsk, parseNoteLinkMessage, type NoteLinkMessage, type PlayerNoteAsk } from './bookLinks.ts';
 import { parseSignFound, type PlayerSignFound } from './bookLevels.ts';
 import { parseBookRestMessage, type BookRestMessage } from './bookRest.ts';
 import { parseBump, parseDoorAnswer, parseDoorAsk, type DoorAnswer, type PlayerBump, type PlayerDoorAsk } from './doors.ts';
@@ -15,6 +16,7 @@ import type { SharedWeather } from './weather.ts';
 import type { LiveMessage } from './live.ts';
 import type { LogMessage, PlayerLogMessage } from './log.ts';
 import { isPlayerLogType, parseLogMessage, parsePlayerLog } from './logParse.ts';
+import { parseLogPost, type PlayerLogPost } from './logPost.ts';
 import { parsePlayerRoll, parseRoll, parseRollDice, parseRollRefused, type PlayerRoll, type RollMessage, type RollRefused, type SharedRollDice } from './dice.ts';
 import type { SharedAnnotations } from './annotations.ts';
 import { isPlayerDrawType, type DrawMine, type DrawRefused, type PlayerDrawMessage } from './draw.ts';
@@ -148,7 +150,7 @@ export type GmMessage =
   | SoundMessage
   | SoundPrepare
   /** A player's own pages besides the table: character, items, notes, pins. It belongs to the table, not to a scene. */
-  | BookMessage
+  | BookMessage | NoteLinkMessage
   /** The opening of a GM screen's channel to one of the GM's devices, and its sealed frames: never sent to a table's players. */
   | SealOpen
   | SealedFrame;
@@ -160,7 +162,7 @@ export interface PlayerResync {
   readonly of: DeltaOf;
 }
 
-export type PlayerMessage = PlayerResync | PlayerMove | PlayerDrag | PlayerDragCancel | PlayerTurn | PlayerRoll | PlayerLaser | PlayerMeasure | PlayerMeasureKeep | PlayerMeasureDrop | PlayerCursor | PlayerLogMessage | PlayerBookMessage | PlayerBookParts | PlayerBookCover | BookTokenMessage | BookRestMessage | PlayerPinFound | PlayerSignFound | PlayerSoundState | PlayerDrawMessage | PlayerDoorAsk | PlayerBump;
+export type PlayerMessage = PlayerResync | PlayerMove | PlayerDrag | PlayerDragCancel | PlayerTurn | PlayerRoll | PlayerLaser | PlayerMeasure | PlayerMeasureKeep | PlayerMeasureDrop | PlayerCursor | PlayerLogMessage | PlayerBookMessage | PlayerBookParts | PlayerBookCover | BookTokenMessage | BookRestMessage | PlayerPinFound | PlayerSignFound | PlayerSoundState | PlayerDrawMessage | PlayerDoorAsk | PlayerBump | PlayerNoteAsk | PlayerLogPost;
 
 const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
 
@@ -264,6 +266,7 @@ export function parseGmMessage(value: unknown): GmMessage | null {
       return parseGmScreenWire(value);
     default:
       if (isBookType(value.t)) return parseBookMessage(value);
+      if (isNoteLinkType(value.t)) return parseNoteLinkMessage(value);
       return isSceneId(value.scene) ? parseSceneInput(value, value.scene) : null;
   }
 }
@@ -288,6 +291,8 @@ export function parsePlayerMessage(value: unknown): PlayerMessage | null {
   if (value.t === 'book-rest') return parseBookRestMessage(value);
   if (value.t === 'book-parts') return parseBookParts(value);
   if (value.t === 'book-cover') return parseBookCover(value);
+  if (value.t === 'note-ask') return parseNoteAsk(value);
+  if (value.t === 'log-post') return parseLogPost(value);
   if (value.t === 'sound-state') return parsePlayerSoundState(value);
   if (value.t === 'resync') return isSceneId(value.scene) && isDeltaOf(value.of) ? { t: 'resync', scene: value.scene, of: value.of } : null;
   return null;

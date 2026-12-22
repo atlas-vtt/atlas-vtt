@@ -33,9 +33,13 @@ export const statblock: Translation = {
   'statblock.counterUses': 'Использования {name}',
   'statblock.countersNameFirst': 'Сначала назовите счётчики: нажмите на их подпись на карточке.',
   'statblock.trackedNowhere': '{label} хранится у токена персонажа или в его текущей кампании: поставьте персонажа на карту или запустите его кампанию',
+  'statblock.playerPage': 'Страница игрока',
+  'statblock.playerPageSheet': 'Лист',
   'statblock.players': 'Игроки',
   'statblock.playersEdit': 'Можно менять',
   'statblock.playersHidden': 'Скрыто',
+  'statblock.playersMissPart': 'Игроки видят это без частей, вычисляемых из скрытого от них значения ({names}).',
+  'statblock.playersMissTile': 'Игроки этого не видят: оно вычисляется из скрытого от них значения ({names}).',
   'statblock.playersRead': 'Видно',
   'statblock.rollAsBonus': 'Бросать как бонус',
 };

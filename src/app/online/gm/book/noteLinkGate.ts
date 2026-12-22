@@ -1,0 +1,61 @@
+import type { AssetStoring } from '../assets/assetUses.ts';
+import type { LinkedNote } from '../../protocol/index.ts';
+
+/** A note, or a heading of one, that a link of the GM's text leads to. */
+export interface NotePlace {
+  readonly path: string;
+  /** The heading as the link writes it; null for the whole note. */
+  readonly heading: string | null;
+}
+
+/** A note as a player reads it: what is sent of it, and where its links lead, by the target its text now writes each with. */
+export interface LinkedReading {
+  readonly note: LinkedNote;
+  readonly links: ReadonlyMap<string, NotePlace>;
+}
+
+/** How the books find and read the notes the GM's links lead to. */
+export interface NoteLinkGate {
+  /** Whether the GM lets players open linked notes. */
+  open(): boolean;
+  /** Where a link written as `target` in the note at `source` ('' for a text of no note) leads; null where no note players may read lies there. */
+  placeOf(target: string, source: string): NotePlace | null;
+  /** The note at a place as players read it now; null where it is gone or no longer one they may read. */
+  read(place: NotePlace, stored: AssetStoring | undefined): Promise<LinkedReading | null>;
+  /** Calls `listener` whenever a link may lead elsewhere or the GM's choice changed; returns what stops it. */
+  onChange(listener: () => void): () => void;
+}
+
+let gate: NoteLinkGate | null = null;
+const listeners = new Set<() => void>();
+let stopGate: (() => void) | null = null;
+
+const tell = (): void => {
+  for (const listener of [...listeners]) listener();
+};
+
+/** Names who follows the links of the GM's texts: Atlas, over the vault. Without a gate no link opens a note. */
+export function setNoteLinkGate(next: NoteLinkGate | null): void {
+  stopGate?.();
+  stopGate = null;
+  gate = next;
+  if (gate !== null && listeners.size > 0) stopGate = gate.onChange(tell);
+  tell();
+}
+
+/** The gate set now, for the players' books. */
+export const gatedNoteLinks: NoteLinkGate = {
+  open: () => gate?.open() ?? false,
+  placeOf: (target, source) => gate?.placeOf(target, source) ?? null,
+  read: async (place, stored) => (gate === null ? null : gate.read(place, stored)),
+  onChange: (listener) => {
+    listeners.add(listener);
+    if (gate !== null && stopGate === null) stopGate = gate.onChange(tell);
+    return () => {
+      listeners.delete(listener);
+      if (listeners.size > 0) return;
+      stopGate?.();
+      stopGate = null;
+    };
+  },
+};

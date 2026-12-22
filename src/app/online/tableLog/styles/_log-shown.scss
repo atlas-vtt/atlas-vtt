@@ -102,6 +102,54 @@
     }
   }
 
+  .atlas-online-log__post {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: $spacing-xs;
+    width: 100%;
+    margin-top: $spacing-xs;
+    padding: $spacing-s;
+    border-radius: $radius-m;
+    background: var(--background-secondary);
+    white-space: normal;
+  }
+
+  .atlas-online-log__post-title {
+    font-weight: var(--font-semibold);
+    color: var(--text-normal);
+  }
+
+  .atlas-online-log__post-meta {
+    color: var(--text-muted);
+    font-size: var(--font-ui-small);
+  }
+
+  .atlas-online-log__post-text {
+    width: 100%;
+    color: var(--text-normal);
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+
+    &.is-folded {
+      display: -webkit-box;
+      overflow: hidden;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 6;
+    }
+  }
+
+  .atlas-online-log__post-more {
+    @include log-button;
+    align-self: flex-end;
+    color: var(--text-muted);
+    font-size: var(--font-ui-small);
+
+    &:hover {
+      color: var(--text-normal);
+    }
+  }
+
   .atlas-online-log__rest {
     display: flex;
     flex-direction: column;
