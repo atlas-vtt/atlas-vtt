@@ -110,6 +110,20 @@ describe('a player changing their own character\'s statblock at a running table'
     online.stop();
   });
 
+  it('answers a stamped edit before the statblock that holds it, which follows also where it reads as before: the page holds its next edit against that', async () => {
+    const { online, pages, from } = await table();
+    for (const [n, value] of [[1, '40 ft.'], [2, '40 ft.']] as const) {
+      const since = pages.mark();
+      from(ANA, { t: 'book-field', key: 'speed', base: sheetBase(n === 1 ? '30 ft.' : '40 ft.'), value, n, by: '0a1b2c3d' });
+      await advance(BOOK_POLL_MS);
+      const heard = pages.of(ANA).since(since).filter(({ t }) => t === 'book-taken' || t === 'book-statblock');
+      const answered = heard.findIndex(({ t }) => t === 'book-taken');
+      expect(heard[answered]).toMatchObject({ n, outcome: 'taken' });
+      expect(heard.slice(answered + 1).map(({ t }) => t), `edit ${n}`).toEqual(['book-statblock']);
+    }
+    online.stop();
+  });
+
   it('looks again at the editing player\'s book alone, however many players sit at the table', async () => {
     const sync = vi.spyOn(BookShare.prototype as unknown as { sync(player: string): void }, 'sync');
     const { online, from } = await table();
