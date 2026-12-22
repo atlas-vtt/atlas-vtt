@@ -52,6 +52,7 @@ export const reader = {
   'reader.display.margins.vertical': 'Haut et bas',
   'reader.display.layers': 'Calques PDF',
   'reader.display.layersReset': 'Réinitialiser',
+  'reader.display.firstPageAlone': 'Première page seule',
   'reader.side.contents': 'Sommaire',
   'reader.side.bookmarks': 'Signets',
   'reader.side.highlights': 'Surlignages',
