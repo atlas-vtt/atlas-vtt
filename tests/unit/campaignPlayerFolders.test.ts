@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { liesIn, movedPlayerFolders, offeredPlayerFolders, readPlayerFolders, withPlayerFolder } from '../../src/app/campaigns/playerFolders';
+import { liesIn, MAX_PLAYER_FOLDERS, movedPlayerFolders, offeredPlayerFolders, readPlayerFolders, withPlayerFolder } from '../../src/app/campaigns/playerFolders';
 
 describe('the folders a campaign opens to its players', () => {
   it('reads vault folders, each once, and nothing that would open the whole vault or a hidden folder', () => {
@@ -18,6 +18,13 @@ describe('the folders a campaign opens to its players', () => {
     expect(withPlayerFolder(['Rules'], '/')).toEqual(['Rules']);
   });
 
+  it('adds none beyond the most it reads back', () => {
+    const full = Array.from({ length: MAX_PLAYER_FOLDERS }, (_, index) => `Folder ${index}/Notes`);
+    expect(withPlayerFolder(full, 'Another')).toEqual(full);
+    expect(withPlayerFolder(full, 'Folder 1')).toHaveLength(MAX_PLAYER_FOLDERS);
+    expect(readPlayerFolders(withPlayerFolder(full.slice(1), 'Another'))).toContain('Another');
+  });
+
   it('offers what is not open yet, Atlas\'s own folders last', () => {
     expect(offeredPlayerFolders(['/', 'atlas-vtt', 'atlas-vtt/campaigns', 'Spells', 'Rules', 'Rules/Old', '.trash'], ['Rules'])).toEqual(['Spells', 'atlas-vtt', 'atlas-vtt/campaigns']);
   });
@@ -25,5 +32,7 @@ describe('the folders a campaign opens to its players', () => {
   it('follows a folder that moved, or one it lies in, and says where none did', () => {
     expect(movedPlayerFolders(['Party/Rules', 'Spells'], 'Party', 'Group')).toEqual(['Group/Rules', 'Spells']);
     expect(movedPlayerFolders(['Rules'], 'Rules GM', 'GM')).toBeNull();
+    expect(movedPlayerFolders(['Party', 'Rules'], 'Party', 'Rules/Party')).toEqual(['Rules']);
+    expect(movedPlayerFolders(['Party', 'Rules'], 'Party', '.hidden/Party')).toEqual(['Rules']);
   });
 });
