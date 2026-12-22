@@ -52,6 +52,8 @@ const INITIATIVE_SWITCHES: ReadonlyArray<SwitchText> = [
 
 const PLAYERS_MOVE: SwitchText = { key: 'playersMoveTokens', label: t('lpv.playersMoveTokens'), hint: t('lpv.playersMoveTokensHint') };
 
+const LIMIT_MOVES: SwitchText = { key: 'limitMoves', label: t('lpv.limitMoves'), hint: t('lpv.limitMovesHint') };
+
 const TOKEN_SWITCHES: ReadonlyArray<SwitchText> = [
   { key: 'showTokenNameplates', label: t('tokens.showNameplates') },
 ];
@@ -167,13 +169,15 @@ export function usePlayerViewSwitches(explicit?: SettingsService): PlayerViewSwi
     onToggle: () => settings?.set('initiativeTurnOptions', { movesOnTurn: !movesOnTurn }),
   };
 
+  // They hold for whoever moves tokens as a player: online, and at the player window
+  const moveRules = [switchOf(LIMIT_MOVES), movesOnTurnSwitch];
   const onlinePlay = onlinePlayAvailable();
 
   return {
     shared: UI_SWITCHES.map(switchOf),
     initiativeLayout: [initiativeRows, initiativeMirrored],
-    online: onlinePlay ? [...ONLINE_SWITCHES.map(switchOf), movesOnTurnSwitch] : [],
-    window: [switchOf(PLAYERS_MOVE), ...(values.playersMoveTokens && !onlinePlay ? [movesOnTurnSwitch] : [])],
+    online: onlinePlay ? [...ONLINE_SWITCHES.map(switchOf), ...moveRules] : [],
+    window: [switchOf(PLAYERS_MOVE), ...(values.playersMoveTokens && !onlinePlay ? moveRules : [])],
     initiative: INITIATIVE_SWITCHES.map(switchOf),
     view4k: { id: 'view4k', label: t('lpv.view4k'), value: view4k, onToggle: () => settings?.set('playerView4k', !view4k) },
     hasRules: source.kind !== 'none',

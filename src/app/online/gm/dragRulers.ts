@@ -1,11 +1,8 @@
 import type { RemoteDrag } from '../marks/index.ts';
 import type { Point } from '../movement/index.ts';
-import { cellToWorld, formationGridFromOptions, worldToCell, type FormationGrid } from '../../encounters/encounterFormation';
-import { snapTokenCenter } from '../../grid/gridPlacement';
 import type { SceneState } from './atlasView.ts';
 import { mapTokens } from '../../tokens/offMap';
 import { levelObjects } from '../../levels/levelObjects';
-import type { TokenEntity } from '../../types';
 
 /** The rulers of the drags under way, by GM token id: the points each runs through. */
 export type RulerPaths = ReadonlyMap<string, readonly Point[]>;
@@ -21,38 +18,25 @@ type RulerState = Pick<SceneState, 'objects' | 'grid' | 'levels' | 'viewedLevel'
 /** Points closer than half a pixel are one, as Atlas's ruler takes them. */
 const samePoint = (a: Point, b: Point): boolean => Math.abs(a.x - b.x) < 0.5 && Math.abs(a.y - b.y) < 0.5;
 
-/** The grid tokens snap to, as Atlas's drag snaps them (on unless switched off), or null. */
-function snapGrid(grid: RulerState['grid']): FormationGrid | null {
-  if (grid === null || !(grid.snapToGrid ?? true)) return null;
-  return formationGridFromOptions({ ...(grid.type !== undefined && { type: grid.type }), size: grid.size, offsetX: grid.offsetX, offsetY: grid.offsetY });
-}
-
-/**
- * A player's drag of `token` as its ruler measures it: from `start` to `landing`, both snapped as
- * Atlas's ruler snaps them; null where the two are one place, so it measures nothing.
- */
-export function playerRulerPath(state: Pick<RulerState, 'grid'>, token: TokenEntity, start: Point, landing: Point): readonly Point[] | null {
-  const grid = snapGrid(state.grid);
-  const snap = (point: Point): Point => (grid === null ? { x: point.x, y: point.y } : snapTokenCenter(point, token.size || 1, grid.type, grid.size, (at) => cellToWorld(grid, worldToCell(grid, at))));
-  const from = snap(start);
-  const to = snap(landing);
-  return samePoint(from, to) ? null : [from, to];
+/** A path as a ruler measures it, or null where all its points are one place: it then measures nothing. */
+export function rulerPath(path: readonly Point[]): readonly Point[] | null {
+  const landing = path.at(-1);
+  return landing === undefined || path.every((point) => samePoint(point, landing)) ? null : path;
 }
 
 /**
  * The rulers of the drags under way on a scene: the GM's own (Atlas's drag ruler, which measures the
- * token taken alone) and each player's drag the GM follows (`starts`, where each token was taken
- * from), from its start to the place the token would land on now (`playerRulerPath`). A ruler whose
- * points all lie on its landing measures nothing and is left out.
+ * token taken alone) and the way of each player's drag the GM follows (`ways`: from where the token
+ * was taken, through its corners, to the place it would land on now). A ruler whose points all lie on
+ * its landing measures nothing and is left out.
  */
-export function dragRulerPaths(state: RulerState, gm: GmRuler | null, starts: ReadonlyMap<string, Point>): Map<string, readonly Point[]> {
+export function dragRulerPaths(state: RulerState, gm: GmRuler | null, ways: RulerPaths): Map<string, readonly Point[]> {
+  const tokens = mapTokens(levelObjects(state));
   const paths = new Map<string, readonly Point[]>();
-  if (gm !== null && mapTokens(levelObjects(state))[gm.tokenId] !== undefined) paths.set(gm.tokenId, gm.points);
-  for (const [tokenId, start] of starts) {
-    const token = mapTokens(levelObjects(state))[tokenId];
-    if (token === undefined || paths.has(tokenId)) continue;
-    const path = playerRulerPath(state, token, start, token);
-    if (path !== null) paths.set(tokenId, path);
+  if (gm !== null && tokens[gm.tokenId] !== undefined) paths.set(gm.tokenId, gm.points);
+  for (const [tokenId, way] of ways) {
+    const path = rulerPath(way);
+    if (path !== null && !paths.has(tokenId) && tokens[tokenId] !== undefined) paths.set(tokenId, path);
   }
   return paths;
 }
@@ -75,9 +59,9 @@ export class PlayerDragRulers {
     this.show = show;
   }
 
-  /** The players' drags under way (`starts`, where each token was taken from) on the scene as it is now. */
-  update(state: RulerState, starts: ReadonlyMap<string, Point>): void {
-    this.give(starts.size === 0 ? [] : rulersToDraw(state, dragRulerPaths(state, null, starts)));
+  /** The ways of the players' drags under way on the scene as it is now. */
+  update(state: RulerState, ways: RulerPaths): void {
+    this.give(ways.size === 0 ? [] : rulersToDraw(state, dragRulerPaths(state, null, ways)));
   }
 
   /** No drag shows: another scene, or none. */

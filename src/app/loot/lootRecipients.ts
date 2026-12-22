@@ -1,12 +1,21 @@
 import type { LootDraw } from './lootRoller';
 
-/** Someone at the table a rolled item can be handed to. */
+/** Someone an item can be handed to: a player with a character, or the party. */
 export interface LootRecipient {
   id: string;
   name: string;
-  /** The character they play; null while they play none, and then nothing can be handed to them. */
+  /** The character it goes to; null for a player who has none, and then nothing can be handed to them. */
   character: string | null;
+  /** The party's inventory, which is nobody's own; it has no name of its own here. */
+  party?: true;
+  /** A player who is not at the table: they find it in their inventory. */
+  away?: true;
+  /** The campaign they belong to, where the list holds more than one. */
+  campaign?: string;
 }
+
+/** Whether something can be handed to them. */
+export const canReceive = (recipient: LootRecipient): boolean => recipient.party === true || recipient.character !== null;
 
 /** Whoever knows the people at the table: it lists them, hands an item over and says when the list changed. */
 export interface LootRecipientSource {
@@ -18,6 +27,9 @@ export interface LootRecipientSource {
 
 const NONE: readonly LootRecipient[] = [];
 const listeners = new Set<() => void>();
+/** The running table's people, which stand in for the campaigns' while it runs. */
+let table: LootRecipientSource | null = null;
+let campaigns: LootRecipientSource | null = null;
 let source: LootRecipientSource | null = null;
 let stopListening: (() => void) | null = null;
 let current: readonly LootRecipient[] = NONE;
@@ -27,12 +39,26 @@ function refresh(): void {
   for (const listener of [...listeners]) listener();
 }
 
-/** Names the source of recipients, or none: the loot roller then offers nobody. */
-export function setLootRecipientSource(next: LootRecipientSource | null): void {
-  stopListening?.();
-  source = next;
-  stopListening = next?.subscribe(refresh) ?? null;
+function follow(): void {
+  const next = table ?? campaigns;
+  if (next !== source) {
+    stopListening?.();
+    source = next;
+    stopListening = next?.subscribe(refresh) ?? null;
+  }
   refresh();
+}
+
+/** Names the people of the running table, or none once it stopped. */
+export function setLootRecipientSource(next: LootRecipientSource | null): void {
+  table = next;
+  follow();
+}
+
+/** Names the people of the vault's campaigns, who are handed items while no table runs. */
+export function setCampaignRecipientSource(next: LootRecipientSource | null): void {
+  campaigns = next;
+  follow();
 }
 
 /** The people an item can be handed to now; the same list while nothing changed. */

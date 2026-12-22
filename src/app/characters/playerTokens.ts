@@ -9,6 +9,8 @@ export type PlayerTokenRef = Partial<Pick<TokenEntity, 'id' | 'assetId' | 'image
  */
 export interface PlayerTokenSource {
   isPlayers(token: PlayerTokenRef): boolean;
+  /** Whether the token was placed from one of the library's player characters, whoever has it. */
+  isCharacter(token: PlayerTokenRef): boolean;
   subscribe(listener: () => void): () => void;
 }
 
@@ -33,6 +35,11 @@ export function setPlayerTokenSource(next: PlayerTokenSource | null): void {
 /** Whether the token is a player's by what the source knows of it; without a source none is. */
 export function isPlayersToken(token: PlayerTokenRef): boolean {
   return source?.isPlayers(token) ?? false;
+}
+
+/** Whether the token was placed from a player character of the library: what it is, which giving it to a player never changes. Without a source none is known to be. */
+export function isCharacterToken(token: PlayerTokenRef): boolean {
+  return source?.isCharacter(token) ?? false;
 }
 
 /** A number that changes whenever the answers may have: what a list drawn from them is kept by. */

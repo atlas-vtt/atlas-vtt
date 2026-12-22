@@ -738,6 +738,28 @@ exports[`the desktop menus of what is selected > a token alone 1`] = `
     "submenu": "Aura",
   },
   {
+    "follows": false,
+    "icon": "footprints",
+    "rows": [
+      {
+        "checked": false,
+        "item": "ogre",
+      },
+      {
+        "checked": false,
+        "item": "crate",
+      },
+      {
+        "custom": "<div class="atlas-ctx-separator" role="separator"></div>",
+      },
+      {
+        "disabled": true,
+        "item": "Nobody",
+      },
+    ],
+    "submenu": "Follow",
+  },
+  {
     "icon": "eye-off",
     "item": "Hide",
   },
@@ -1187,6 +1209,24 @@ exports[`the desktop menus of what is selected > a token of a selection of token
     "submenu": "Aura",
   },
   {
+    "follows": false,
+    "icon": "footprints",
+    "rows": [
+      {
+        "checked": false,
+        "item": "ogre",
+      },
+      {
+        "custom": "<div class="atlas-ctx-separator" role="separator"></div>",
+      },
+      {
+        "disabled": true,
+        "item": "Nobody",
+      },
+    ],
+    "submenu": "Follow",
+  },
+  {
     "icon": "eye-off",
     "item": "Hide",
   },
@@ -1420,6 +1460,28 @@ exports[`the desktop menus of what is selected > a token outside the selection 1
     "submenu": "Aura",
   },
   {
+    "follows": false,
+    "icon": "footprints",
+    "rows": [
+      {
+        "checked": false,
+        "item": "goblin",
+      },
+      {
+        "checked": false,
+        "item": "ogre",
+      },
+      {
+        "custom": "<div class="atlas-ctx-separator" role="separator"></div>",
+      },
+      {
+        "disabled": true,
+        "item": "Nobody",
+      },
+    ],
+    "submenu": "Follow",
+  },
+  {
     "icon": "eye-off",
     "item": "Hide",
   },
@@ -1645,6 +1707,28 @@ exports[`the desktop menus of what is selected > a token without values of its o
     "submenu": "Aura",
   },
   {
+    "follows": false,
+    "icon": "footprints",
+    "rows": [
+      {
+        "checked": false,
+        "item": "goblin",
+      },
+      {
+        "checked": false,
+        "item": "ogre",
+      },
+      {
+        "custom": "<div class="atlas-ctx-separator" role="separator"></div>",
+      },
+      {
+        "disabled": true,
+        "item": "Nobody",
+      },
+    ],
+    "submenu": "Follow",
+  },
+  {
     "icon": "eye-off",
     "item": "Hide",
   },
@@ -1868,6 +1952,28 @@ exports[`the desktop menus of what is selected > a token without values of its o
       },
     ],
     "submenu": "Aura",
+  },
+  {
+    "follows": false,
+    "icon": "footprints",
+    "rows": [
+      {
+        "checked": false,
+        "item": "goblin",
+      },
+      {
+        "checked": false,
+        "item": "crate",
+      },
+      {
+        "custom": "<div class="atlas-ctx-separator" role="separator"></div>",
+      },
+      {
+        "disabled": true,
+        "item": "Nobody",
+      },
+    ],
+    "submenu": "Follow",
   },
   {
     "icon": "eye",

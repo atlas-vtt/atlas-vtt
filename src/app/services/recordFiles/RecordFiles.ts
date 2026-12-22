@@ -156,6 +156,11 @@ export class RecordFiles<Stored extends StoredRecord> {
     return () => { this.listeners.delete(listener); };
   }
 
+  /** Whether an edit waits to be on disk. */
+  hasUnwritten(): boolean {
+    return this.unwritten.size > 0;
+  }
+
   /** Settles once every edit made so far is on disk. */
   flush(): Promise<void> {
     return this.writes;
