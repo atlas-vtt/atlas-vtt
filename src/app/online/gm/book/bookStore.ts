@@ -1,6 +1,6 @@
 import {
   DEFAULT_BOOK_SLOTS, isRecord, MAX_BOOK_ITEMS, MAX_BOOK_NOTES, MAX_BOOK_PINS, mayEquip, parseBookItem, parseBookNoteDraft, parseBookPin, parseBookSlots, parseEquipped, parsePurse, settledEquipped, withEquipped, withoutItem,
-  type BookAbilityMessage, type BookFieldMessage, type BookItem, type BookListMessage, type BookNote, type BookPin, type BookRefillMessage, type BookResourceMessage, type BookSlots, type Equipped, type PlayerBookMessage, type PurseRow,
+  type BookAbilityMessage, type BookFieldMessage, type BookItem, type BookListMessage, type BookNote, type BookPin, type BookRefillMessage, type BookResourceMessage, type BookSlots, type Equipped, type PartyMove, type PlayerBookMessage, type PurseRow,
 } from '../../protocol/index.ts';
 
 /**
@@ -56,7 +56,7 @@ function unhandled(_message: never): null {
 }
 
 /** What a player writes into the book itself; their resources and their statblock are written elsewhere. */
-export type ShelfMessage = Exclude<PlayerBookMessage, BookResourceMessage | BookFieldMessage | BookAbilityMessage | BookListMessage | BookRefillMessage>;
+export type ShelfMessage = Exclude<PlayerBookMessage, BookResourceMessage | BookFieldMessage | BookAbilityMessage | BookListMessage | BookRefillMessage | PartyMove>;
 
 /**
  * A book after what its player wrote, as the protocol's parser cleaned it: a note or pin is put in
@@ -93,6 +93,9 @@ export function applyBookMessage(book: StoredBook, message: ShelfMessage, now: n
       return unhandled(message);
   }
 }
+
+/** Whether a book takes `count` items more. */
+export const hasRoom = (book: StoredBook, count = 1): boolean => book.items.length + count <= MAX_BOOK_ITEMS;
 
 /** A book with an item handed over: the newest last, the oldest dropped beyond `MAX_BOOK_ITEMS`. */
 export function withItem(book: StoredBook, item: BookItem): StoredBook {

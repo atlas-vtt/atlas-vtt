@@ -48,6 +48,7 @@ export const loot: Translation = {
   'loot.query.note': 'Atlas использует это представление в генераторе добычи. Откройте генератор на карте, чтобы бросать.',
   'loot.query.name': 'Добыча Atlas',
   'loot.unreadable': 'Не удалось прочитать',
+  'loot.give.away': '{character}, не в сети',
   'loot.give.all': 'Все игроки',
   'loot.give.copies': '{count} × {item}',
   'loot.give.done': '{name} получает: {item}',

@@ -60,6 +60,7 @@ export const loot = {
   "loot.openPlayerView": "Apri la vista giocatori per mostrare loro il bottino.",
   "loot.query.note": "Atlas legge questa vista per il generatore di bottino. Apri il generatore su una mappa per effettuare un tiro.",
   "loot.query.name": "Bottino di Atlas",
+  "loot.give.away": "{character}, assente",
   "loot.give.all": "Tutti i giocatori",
   "loot.give.copies": "{count} × {item}",
   "loot.give.doneAll": { one: "{item} consegnato a {count} giocatore", other: "{item} consegnato a {count} giocatori" },

@@ -1,3 +1,5 @@
+import { inventory } from './inventory';
+import { noteTabs } from './noteTabs';
 import { mergeTranslations } from '../../mergeTranslations';
 import type { Translation } from '../../types';
 import { account } from './account';
@@ -200,6 +202,8 @@ export const pt: Translation = mergeTranslations(
   laser,
   downloads,
   levels,
+  inventory,
+  noteTabs,
   light,
   link,
   loot,
