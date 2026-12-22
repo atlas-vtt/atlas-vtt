@@ -68,6 +68,7 @@ export class HandShare implements HandActions {
     if (this.ports.cards.isArmed(handKey(player))) this.lower(player);
   }
 
+  /** Also when the GM removes them: the relay says who left only while the GM's own link stands. */
   playerLeft(player: string): void {
     this.lower(player);
   }

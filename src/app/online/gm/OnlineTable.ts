@@ -148,8 +148,7 @@ export class OnlineTable {
       now: () => timers.now(),
       randomId: () => randomHex(12),
       changed: () => events.changed(),
-      logShown: (shown, path) => this.log.imageShown(shown, path),
-      stored,
+      logShown: (shown, path) => this.log.imageShown(shown, path), stored,
     });
     this.found = new FoundShare(this.log, {
       app, send: (body, to) => this.connection.send(body, to), now: () => timers.now(), nameOf: (player) => ownership.nameOf(player),
@@ -308,7 +307,6 @@ export class OnlineTable {
     this.roster.kicked(player);
     this.connection.kick(player);
     this.ownership.remove(player);
-    // The relay says who left only while the GM's own link stands
     this.hands.playerLeft(player);
   }
 
