@@ -21,6 +21,8 @@ export const token: Translation = {
   'token.ringColor': 'Couleur de l\'anneau',
   'token.height': 'Hauteur',
   'token.onTheFloor': 'Au sol',
+  'token.assignToPlayer': 'Attribuer à un joueur',
+  'token.playerAway': 'absent',
   'token.aura': 'Aura',
   'token.noAura': 'Aucune aura',
   'token.movement': 'Déplacement',

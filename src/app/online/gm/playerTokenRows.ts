@@ -28,8 +28,25 @@ export function markTokens(ownership: Ownership, scene: WorkScene | null, tokenI
   ownership.markPlayerTokens(scene.mapPath, tokenIds, scene.store.getState().objects.tokens, player);
 }
 
+/**
+ * Those of `tokenIds` that are given as single tokens and not as the character they were placed from:
+ * one of several of the GM's creatures placed from the same library token (a wolf of the pack), which
+ * no player has as their character.
+ */
+function givenAlone(ownership: Ownership, { store, mapPath }: WorkScene, tokenIds: readonly string[]): Set<string> {
+  const { tokens } = store.getState().objects;
+  const given = new Set(tokenIds);
+  return new Set(tokenIds.filter((id) => {
+    const token = tokens[id];
+    if (token?.assetId === undefined || ownership.ownerOfCharacter(token.assetId) !== undefined || ownership.isPlayerToken(mapPath, id, token)) return false;
+    return Object.values(tokens).some((other) => other.assetId === token.assetId && !given.has(other.id));
+  }));
+}
+
 /** Gives tokens of a scene to a player, or takes them back (null); a token nobody had sees from then on (`seeAsPlayers`). */
 export function giveTokens(ownership: Ownership, scene: WorkScene | null, tokenIds: readonly string[], playerId: string | null): void {
+  // Asked before they see as players do, which puts them on the players' side.
+  const alone = scene === null || playerId === null ? undefined : givenAlone(ownership, scene, tokenIds);
   if (scene !== null && playerId !== null && ownership.nameOf(playerId) !== null) seeAsPlayers(scene.store, tokenIds, (id, token) => ownership.ownerOf(id, token) === undefined);
-  ownership.give(tokenIds, scene?.store.getState().objects.tokens ?? {}, playerId);
+  ownership.give(tokenIds, scene?.store.getState().objects.tokens ?? {}, playerId, alone);
 }

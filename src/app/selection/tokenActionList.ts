@@ -14,6 +14,7 @@ import { tokenHeightSubmenu } from '../react/components/context-menu/tokenHeight
 import { tokenLevelSubmenu } from '../react/components/context-menu/tokenLevelMenu';
 import { tokenLightingEntries } from '../react/components/context-menu/tokenLightingMenu';
 import { tokenMovementSubmenu } from '../react/components/context-menu/tokenMovementMenu';
+import { tokenPlayerSubmenu } from '../react/components/context-menu/tokenPlayerMenu';
 import { tokenSizeSubmenu } from '../react/components/context-menu/tokenSizeMenu';
 import type { ResourceDefinition } from '../resources/resourceTypes';
 import { isKillable } from '../resources/resourceValues';
@@ -183,6 +184,10 @@ export function tokenActions(host: TokenActionHost, token: TokenEntity, at: { x:
   // An area around each token of the selection that goes where the token goes; the GM's to give
   const aura = isPlayerView ? null : tokenAuraSubmenu(store, targets, settings);
   if (aura) add(actionOf('aura', aura));
+
+  // Who plays the selection at the running online table; the GM's to say
+  const player = isPlayerView ? null : tokenPlayerSubmenu(store, targets);
+  if (player) add(actionOf('assign-player', player));
 
   // Hide or show the selection in one undo step; the token decides which way
   const isHidden = mapTokens(levelObjects(state))[token.id]?.isHidden || false;

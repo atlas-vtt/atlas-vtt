@@ -24,6 +24,8 @@ export const token: Translation = {
   'token.playerCharacterFailed': '无法更改这个指示物是否为玩家角色。',
   'token.height': '高度',
   'token.onTheFloor': '在地面上',
+  'token.assignToPlayer': '分配给玩家',
+  'token.playerAway': '不在线',
   'token.aura': '光环',
   'token.noAura': '无光环',
   'token.movement': '移动方式',

@@ -21,6 +21,8 @@ export const token = {
   'token.ringColor': 'Ring Color',
   'token.height': 'Height',
   'token.onTheFloor': 'On the floor',
+  'token.assignToPlayer': 'Assign to player',
+  'token.playerAway': 'away',
   'token.aura': 'Aura',
   'token.noAura': 'No aura',
   'token.movement': 'Movement',
