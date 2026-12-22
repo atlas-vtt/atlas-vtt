@@ -113,8 +113,7 @@ export class BookShare {
     this.questList = new AskedAnswer(() => ports.quests(), NO_QUESTS, () => this.update());
     const panel = new SettledPanelWidth(() => ports.statblockPanelWidth?.(), () => ports.now());
     this.statblocks = new StatblockShare({
-      read: (path) => ports.readStatblock(path), write: (path, patches) => ports.writeStatblock(path, patches), now: () => ports.now(),
-      panelWidth: () => panel.get(),
+      read: (path) => ports.readStatblock(path), write: (path, patches) => ports.writeStatblock(path, patches), now: () => ports.now(), panelWidth: () => panel.get(),
       readLink: (path, link) => ports.readStatblockLink?.(path, link) ?? Promise.resolve(null),
       stored: ports.stored, sentAnew: () => ports.statblockSent?.(),
       // What arrives once the table stopped is dropped: nothing more goes out.
@@ -126,8 +125,7 @@ export class BookShare {
     this.rests = new BookRests({
       rests: ports.rests, cards: ports.cards, randomId: () => ports.randomId(),
       answer: (player, request, outcome) => ports.send({ t: 'book-rest-answer', request, outcome }, player),
-      character: (player) => this.characters.of(player),
-      played: () => this.characters.all(), playedBy: () => this.characters.playedBy(),
+      character: (player) => this.characters.of(player), played: () => this.characters.all(), playedBy: () => this.characters.playedBy(),
       isOnline: (player) => this.isOnline(player), call: (player, call) => ports.send(call, player),
       untaken: (names, rest) => ports.notice(t('online.rest.untaken', { names: names.join(', '), rest })),
       mayWrite: (player) => this.isOnline(player) && this.rate.take(player, ports.now()),
