@@ -4,7 +4,9 @@ import { CampaignBooks } from '../campaigns/players/CampaignBooks';
 import { registerCharacterNoteTab } from '../characters/noteTabs/characterNoteTabs';
 import { registerNoteTabViews } from '../characters/noteTabs/noteTabViews';
 import { setCampaignRecipientSource } from '../loot/lootRecipients';
+import { flushBookSources } from '../online/gm/book/campaignBookSource';
 import { INVENTORY_NOTE_TAB } from '../react/components/inventory/CharacterInventory';
+import { waitBeforeQuit } from '../utils/quitTasks';
 
 /**
  * What the campaigns' characters own (their books file, read once the campaigns are): the Inventory
@@ -12,7 +14,15 @@ import { INVENTORY_NOTE_TAB } from '../react/components/inventory/CharacterInven
  */
 export function registerCharacterInventories(plugin: Plugin, campaignsRead: Promise<void>): void {
   const books = CampaignBooks.open(plugin.app);
-  plugin.register(() => CampaignBooks.release(plugin.app));
+  // What a table changed waits a moment for the file (`BOOK_WRITE_MS`): it is on disk before Obsidian quits, and begun before Atlas unloads.
+  plugin.registerEvent(plugin.app.workspace.on('quit', (tasks) => {
+    flushBookSources(books);
+    if (books.hasUnwritten()) waitBeforeQuit(tasks, books.flush(), 'Saving the campaigns\' inventories');
+  }));
+  plugin.register(() => {
+    flushBookSources(books);
+    CampaignBooks.release(plugin.app);
+  });
   void campaignsRead.then(() => books.whenLoaded()).catch((error: unknown) => console.error('[Atlas] Reading the campaigns\' books failed:', error));
   const recipients = new CampaignRecipients(plugin.app);
   setCampaignRecipientSource(recipients);

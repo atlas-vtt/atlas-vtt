@@ -15,9 +15,12 @@
 
   .atlas-inventory-whose__choice {
     flex: 0 1 auto;
+    align-items: center;
+    height: var(--input-height);
 
+    // As tall as the note's tabs across the row (`atlas-tab-button`).
     .atlas-segmented__option {
-      height: calc(var(--input-height) - #{2 * $surface-inset});
+      height: max(#{$target-min}, calc(var(--input-height) - #{2 * $surface-inset}));
       min-height: 0;
       padding: 0 $spacing-m;
     }
@@ -96,6 +99,10 @@
     font-weight: $font-weight-semibold;
     text-align: end;
     margin-inline-end: $spacing-xs;
+
+    &[aria-invalid='true'] {
+      color: var(--text-error);
+    }
   }
 
   .atlas-inventory-coin input.atlas-inventory-coin__name {

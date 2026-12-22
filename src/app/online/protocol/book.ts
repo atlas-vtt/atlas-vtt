@@ -21,6 +21,7 @@ export * from './bookLevels.ts';
 export * from './bookMap.ts';
 export * from './bookParts.ts';
 export * from './bookParty.ts';
+export * from './bookPurse.ts';
 export * from './bookVeil.ts';
 export * from './bookRest.ts';
 export * from './bookStatblock.ts';
@@ -83,14 +84,19 @@ export type BookMessage =
   | PartyMessage
   | BookRestAnswer | BookRestCall;
 
-/** What a player writes into their own book. The GM keeps it and answers a refused one with the whole book. */
+/**
+ * What a player writes into their own book. The GM keeps it and answers a refused one with the whole
+ * book. A purse written with `from`, what the page showed when it was edited, is a change against that
+ * (`editedPurse`), and the GM answers with the bag where it comes out otherwise than the page shows it;
+ * without it, as an older page sends it, it takes the purse's place.
+ */
 export type PlayerBookMessage =
   | { readonly t: 'book-item-delete'; readonly id: string }
   | { readonly t: 'book-note'; readonly note: BookNoteDraft }
   | { readonly t: 'book-note-delete'; readonly id: string }
   | { readonly t: 'book-pin'; readonly pin: BookPin }
   | { readonly t: 'book-pin-delete'; readonly id: string }
-  | { readonly t: 'book-purse'; readonly purse: readonly PurseRow[] }
+  | { readonly t: 'book-purse'; readonly purse: readonly PurseRow[]; readonly from?: readonly PurseRow[] }
   | BookResourceMessage
   | BookFieldMessage
   | BookAbilityMessage
@@ -192,7 +198,8 @@ export function parsePlayerBookMessage(value: Record<string, unknown>): PlayerBo
       return isBookId(value.id) ? { t: value.t, id: value.id } : null;
     case 'book-purse': {
       const purse = parsePurse(value.purse);
-      return purse === null ? null : { t: 'book-purse', purse };
+      const from = value.from === undefined ? undefined : parsePurse(value.from);
+      return purse === null || from === null ? null : { t: 'book-purse', purse, ...(from !== undefined && { from }) };
     }
     case 'book-resource':
       return parseBookResourceMessage(value);

@@ -16,7 +16,8 @@ export interface PartySharePorts {
 }
 
 /** Whether only items came to a book, at its end: they are handed over one by one, as from the loot roller. */
-function arrivalsIn({ before, after }: BookChange): StoredBook['items'] | null {
+function arrivalsIn({ before, after, filed }: BookChange): StoredBook['items'] | null {
+  if (filed === true) return null;
   const rest = after.items.slice(0, before.items.length);
   const same = JSON.stringify([rest, after.purse, after.slots, after.equipped]) === JSON.stringify([before.items, before.purse, before.slots, before.equipped]);
   return same && after.items.length > before.items.length ? after.items.slice(before.items.length) : null;
@@ -27,8 +28,8 @@ function arrivalsIn({ before, after }: BookChange): StoredBook['items'] | null {
  * player's. Every page that reads it (`book-parts` with `bag`) is sent the inventory when it comes and
  * after every change. A player moves things between it and their own character's bag; each move is
  * made here, one after the other, on the two books as they are then, so an item two players reach for
- * goes to the first and the second is told that it is gone. What the GM changes by hand in Obsidian
- * reaches the character's player at once.
+ * goes to the first and the second is told that it is gone. What the GM changes by hand in Obsidian,
+ * here or on another device, reaches the character's player at once.
  */
 export class PartyShare {
   /** The players whose page reads the party's inventory, with what each was last sent of it. */
@@ -40,7 +41,7 @@ export class PartyShare {
   reads(player: string, bag: boolean): void {
     if (!bag) return;
     if (!this.readers.has(player)) this.readers.set(player, '');
-    this.tell(player);
+    this.tell(player, this.kept());
   }
 
   /** The player left, or reached the GM anew: their page holds nothing of it. */
@@ -61,10 +62,11 @@ export class PartyShare {
 
   /** Something was put into the party's inventory through the table. */
   tellAll(): void {
-    for (const player of this.readers.keys()) this.tell(player);
+    const party = this.kept();
+    for (const player of this.readers.keys()) this.tell(player, party);
   }
 
-  /** The GM changed a book by hand: whoever reads it is sent it. */
+  /** A book changed by another hand than its player's: whoever reads it is sent it. */
   edited(change: BookChange): void {
     if (change.characterId === PARTY_BOOK) return this.tellAll();
     const arrivals = arrivalsIn(change);
@@ -74,19 +76,22 @@ export class PartyShare {
     }
   }
 
-  private tell(player: string): void {
-    const { items, purse } = this.shelf.of(PARTY_BOOK);
-    const party: PartyInventory = { items, purse };
-    const reading = JSON.stringify(party);
-    if (this.readers.get(player) === reading) return;
-    this.readers.set(player, reading);
-    this.ports.send({ t: 'book-party', party }, player);
-  }
-
-  /** The character's bag to its player: alone where their page reads it so, else with the whole book. */
-  private sendBag(player: string, key: string): void {
+  /** The character's bag to its player, whose page shows it otherwise: alone where their page reads it so, else with the whole book. */
+  sendBag(player: string, key: string): void {
     if (!this.readers.has(player)) return this.ports.sendBook(player);
     const { items, purse, slots, equipped } = this.shelf.of(key);
     this.ports.send({ t: 'book-bag', bag: { items, purse, slots, equipped } }, player);
+  }
+
+  /** The party's inventory as it is now, and as text, which tells whether a player has it already. */
+  private kept(): { readonly party: PartyInventory; readonly text: string } {
+    const { items, purse } = this.shelf.of(PARTY_BOOK);
+    return { party: { items, purse }, text: JSON.stringify([items, purse]) };
+  }
+
+  private tell(player: string, { party, text }: ReturnType<PartyShare['kept']>): void {
+    if (this.readers.get(player) === text) return;
+    this.readers.set(player, text);
+    this.ports.send({ t: 'book-party', party }, player);
   }
 }

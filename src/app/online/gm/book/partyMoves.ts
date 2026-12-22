@@ -1,4 +1,5 @@
-import { MAX_BOOK_ITEMS, MAX_PURSE_ROWS, MAX_TOKEN_VALUE, withoutItem, type BookItem, type PartyMove, type PartyRefusal, type PurseRow } from '../../protocol/index.ts';
+import { coinKey, MAX_PURSE_ROWS, MAX_TOKEN_VALUE, type BookItem, type PartyMove, type PartyRefusal, type PurseRow } from '../../protocol/index.ts';
+import { withItems, withoutItems } from './bookHoldings.ts';
 import type { StoredBook } from './bookStore.ts';
 
 /** The book the campaign's party keeps its inventory in: no library token's id and no player's own book is called so. */
@@ -15,18 +16,15 @@ const isMoved = (outcome: Moved | PartyRefusal): outcome is Moved => typeof outc
 /**
  * Items gone from one book to another, handed over `at`: what the first no longer holds is passed
  * over, and `gone` where it holds none of them; `full` where the second has no room for all. An item
- * leaves the slot it lay in.
+ * leaves the slot it lay in, and has its id still unless the second book had it already.
  */
 export function moveItems(from: StoredBook, to: StoredBook, ids: readonly string[], at: number): Moved | PartyRefusal {
   const wanted = new Set(ids);
   const moving = from.items.filter((item) => wanted.has(item.id)).map((item): BookItem => ({ ...item, at }));
   if (moving.length === 0) return 'gone';
-  if (to.items.length + moving.length > MAX_BOOK_ITEMS) return 'full';
-  const left = moving.reduce((book, item) => withoutItem(book, item.id) ?? book, from);
-  return { from: left, to: { ...to, items: [...to.items, ...moving] } };
+  const filled = withItems(to, moving);
+  return filled === null ? 'full' : { from: withoutItems(from, ids), to: filled };
 }
-
-const coinKey = (name: string): string => name.trim().toLowerCase();
 
 /** A purse with `amount` more of a coin (less, below 0): the coin of that name in any case, else a new row. */
 function withCoins(purse: readonly PurseRow[], coin: string, amount: number): readonly PurseRow[] | PartyRefusal {

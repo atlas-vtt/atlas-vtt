@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Minus, Plus } from 'lucide-react';
+import { parseAmount } from '../../../online/protocol/index';
 import { t } from '../../../i18n';
 
 interface QuantityFieldProps {
@@ -7,23 +8,27 @@ interface QuantityFieldProps {
   readonly value: number;
   readonly max: number;
   readonly disabled: boolean;
-  readonly onChange: (value: number) => void;
+  /** How many more there are to be, or fewer below 0. */
+  readonly onChange: (change: number) => void;
 }
 
 /** How many of an item there are: a number to type over, with − and + beside it while its row is in hand. */
 export function QuantityField({ name, value, max, disabled, onChange }: QuantityFieldProps): React.JSX.Element {
-  /** What is being typed; null while the field shows the number there is. */
-  const [typed, setTyped] = useState<string | null>(null);
+  /** What is being typed, over the number the field showed; null while it shows the number there is. */
+  const [edit, setEdit] = useState<{ readonly shown: number; readonly text: string } | null>(null);
 
   const keep = (): void => {
-    const next = typed === null || typed === '' ? value : Math.max(1, Math.min(Number(typed), max));
-    setTyped(null);
-    if (next !== value) onChange(next);
+    setEdit(null);
+    const typed = edit === null || edit.text.trim() === '' ? null : parseAmount(edit.text);
+    // A change against what the field showed, as a purse's is: copies that came or went meanwhile stay so.
+    if (edit === null || typed === null) return;
+    const next = Math.max(1, Math.min(value + typed - edit.shown, max));
+    if (next !== value) onChange(next - value);
   };
 
   return (
     <span className="atlas-inventory-quantity" role="group" aria-label={t('inventory.quantityOf', { item: name })}>
-      <button type="button" className="atlas-inventory-quantity__step" aria-label={t('inventory.fewer', { item: name })} disabled={disabled || value <= 1} onClick={() => onChange(value - 1)}>
+      <button type="button" className="atlas-inventory-quantity__step" aria-label={t('inventory.fewer', { item: name })} disabled={disabled || value <= 1} onClick={() => onChange(-1)}>
         <Minus aria-hidden="true" />
       </button>
       <input
@@ -31,16 +36,17 @@ export function QuantityField({ name, value, max, disabled, onChange }: Quantity
         inputMode="numeric"
         className="atlas-inventory-quantity__value"
         aria-label={t('inventory.quantityOf', { item: name })}
-        value={typed ?? String(value)}
+        value={edit?.text ?? String(value)}
+        maxLength={5}
         disabled={disabled}
         onFocus={(event) => event.currentTarget.select()}
-        onChange={(event) => setTyped(event.currentTarget.value.replace(/\D/g, '').slice(0, 3))}
+        onChange={(event) => setEdit({ shown: edit?.shown ?? value, text: event.currentTarget.value })}
         onBlur={keep}
         onKeyDown={(event) => {
           if (event.key === 'Enter') event.currentTarget.blur();
         }}
       />
-      <button type="button" className="atlas-inventory-quantity__step" aria-label={t('inventory.more', { item: name })} disabled={disabled || value >= max} onClick={() => onChange(value + 1)}>
+      <button type="button" className="atlas-inventory-quantity__step" aria-label={t('inventory.more', { item: name })} disabled={disabled || value >= max} onClick={() => onChange(1)}>
         <Plus aria-hidden="true" />
       </button>
     </span>

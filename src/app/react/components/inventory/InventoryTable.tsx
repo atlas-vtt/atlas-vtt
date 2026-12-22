@@ -21,7 +21,8 @@ interface InventoryTableProps {
   readonly disabled: boolean;
   /** The most copies a stack may hold; without it the rows count nothing (what is worn is one of a kind). */
   readonly most?: (stack: ItemStack) => number;
-  readonly onQuantity?: (stack: ItemStack, quantity: number) => void;
+  /** How many copies more, or fewer below 0. */
+  readonly onQuantity?: (stack: ItemStack, change: number) => void;
   readonly actions: (stack: ItemStack) => ContextMenuEntry[];
 }
 
@@ -50,7 +51,7 @@ function Row({ row, columns, most, disabled, onQuantity, actions }: Omit<Invento
         </td>
         {columns.quantity && (
           <td className="atlas-inventory-table__quantity">
-            <QuantityField name={item.name} value={ids.length} max={most?.(stack) ?? ids.length} disabled={disabled} onChange={(quantity) => onQuantity?.(stack, quantity)} />
+            <QuantityField name={item.name} value={ids.length} max={most?.(stack) ?? ids.length} disabled={disabled} onChange={(change) => onQuantity?.(stack, change)} />
           </td>
         )}
         {cell(columns.kind, 'kind', item.type)}

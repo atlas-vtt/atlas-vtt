@@ -119,6 +119,27 @@ describe('the party\'s inventory at a running table', () => {
     online.stop();
   });
 
+  it('takes a player\'s edit of their purse as a change against what their page showed, and answers where it comes out otherwise', async () => {
+    const source = campaignSource();
+    source.write('lib-brannoch', { ...EMPTY_BOOK, purse: [{ name: 'Gold', amount: 37 }] });
+    const shelf = new BookShelf(source);
+    const { online, pages, from } = await openTable(shelf, PLAYERS, undefined, undefined, HEROES);
+    from(ANA, { t: 'book-parts', bag: true });
+    await advance(100);
+    const since = pages.mark();
+    from(ANA, { t: 'book-purse', purse: [{ name: 'Gold', amount: 40 }], from: [{ name: 'Gold', amount: 37 }] });
+    await advance(100);
+    expect(pages.since(since, 'book-bag')).toEqual({});
+
+    // The GM gave 20 while the player still wrote: neither is lost.
+    source.edit('lib-brannoch', { ...EMPTY_BOOK, purse: [{ name: 'Gold', amount: 60 }] });
+    from(ANA, { t: 'book-purse', purse: [{ name: 'Gold', amount: 41 }], from: [{ name: 'Gold', amount: 40 }] });
+    await advance(100);
+    expect(shelf.of('lib-brannoch').purse).toEqual([{ name: 'Gold', amount: 61 }]);
+    expect(read(pages.since(since, 'book-bag')[ANA]).at(-1)).toMatchObject({ bag: { purse: [{ name: 'Gold', amount: 61 }] } });
+    online.stop();
+  });
+
   it('hands items to the party and to a player who is away, who finds it on coming back, without the GM\'s comments', async () => {
     const shelf = new BookShelf(keptBooks());
     const { online, relay, pages, from } = await openTable(shelf, PLAYERS, undefined, undefined, HEROES);

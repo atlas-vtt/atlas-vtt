@@ -25,7 +25,7 @@ export function showNotice(message: string | DocumentFragment, duration?: number
 
 /**
  * A notice that offers one thing to do about it (Undo, Open): the message, then a link that does it and
- * closes the notice. `duration` should leave time to read the message and reach the link.
+ * closes the notice, once: the link can still be pressed while the notice leaves. `duration` should leave time to read the message and reach the link.
  */
 export function showNoticeWithAction(text: string, actionLabel: string, onAction: () => void, duration: number): Notice {
   const message = createFragment();
@@ -33,8 +33,11 @@ export function showNoticeWithAction(text: string, actionLabel: string, onAction
   const link = createEl('a', { text: actionLabel, href: '#' });
   message.append(link);
   const notice = showNotice(message, duration);
+  let done = false;
   link.addEventListener('click', (event) => {
     event.preventDefault();
+    if (done) return;
+    done = true;
     notice.hide();
     onAction();
   });

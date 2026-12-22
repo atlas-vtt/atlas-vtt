@@ -1,4 +1,5 @@
 import React from 'react';
+import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import type { App, MarkdownView } from 'obsidian';
 import { observeResize } from '../../utils/observeResize';
@@ -14,6 +15,8 @@ const AWAY_CLASS = 'atlas-note-tabbed--away';
 
 /** The editor and the reader, of which the view shows one. */
 const NOTE = '.markdown-source-view, .markdown-reading-view';
+/** The room the note leaves the bar above it (`note-tabs.scss`). */
+const BAR = '--atlas-note-tabs-bar';
 /** The note's text in them, as wide as the reader reads it. */
 const TEXT = '.cm-sizer, .markdown-preview-sizer';
 
@@ -26,6 +29,11 @@ export class NoteTabs {
   private host: HTMLElement | null = null;
   private root: Root | null = null;
   private stopWatching: () => void = () => undefined;
+  /** What is watched for its size: the note's parts, of which the view makes some only when it shows them, and the row of tabs. */
+  private watched: readonly Element[] = [];
+  private row: HTMLElement | null = null;
+  /** Where the view stood when the note's tab was left: a narrow view scrolls note and statblock as one, and the note is gone from it meanwhile. */
+  private scrolled = 0;
   private path: string | null = null;
   private active = NOTES_TAB;
 
@@ -41,6 +49,7 @@ export class NoteTabs {
     if (!tabs.some(({ id }) => id === this.active)) this.active = NOTES_TAB;
     this.attach();
     this.render(path, tabs);
+    this.watch();
   }
 
   detach(): void {
@@ -50,6 +59,8 @@ export class NoteTabs {
     this.stopWatching();
     this.host = null;
     this.root = null;
+    this.watched = [];
+    this.view.contentEl.style.removeProperty(BAR);
     this.view.containerEl.classList.remove(TABBED_CLASS, AWAY_CLASS);
     host.remove();
     // Never inside a render of React's.
@@ -58,12 +69,20 @@ export class NoteTabs {
 
   private attach(): void {
     if (this.host !== null) return;
-    const { contentEl } = this.view;
-    this.host = contentEl.createDiv({ cls: ['atlas-vtt-plugin', 'atlas-note-tabs'] });
+    this.host = this.view.contentEl.createDiv({ cls: ['atlas-vtt-plugin', 'atlas-note-tabs'] });
     this.root = createRoot(this.host);
     this.view.containerEl.classList.add(TABBED_CLASS);
-    const watched = [contentEl, ...contentEl.querySelectorAll(`${NOTE}, ${TEXT}`)];
-    this.stopWatching = observeResize(watched, () => this.place());
+  }
+
+  /** Follows the size of the note's parts as they are now, and lays the tabs on them. */
+  private watch(): void {
+    const { contentEl } = this.view;
+    const parts = [contentEl, ...contentEl.querySelectorAll(`${NOTE}, ${TEXT}`), ...(this.row === null ? [] : [this.row])];
+    if (parts.length !== this.watched.length || parts.some((part, index) => part !== this.watched[index])) {
+      this.stopWatching();
+      this.watched = parts;
+      this.stopWatching = observeResize(parts, () => this.place());
+    }
     this.place();
   }
 
@@ -79,16 +98,29 @@ export class NoteTabs {
     set('width', column.width);
     set('text-start', text.left - column.left);
     set('text-end', column.right - text.right);
+    // Only from the note's own tab: another may put controls into the row that make it taller.
+    if (this.active === NOTES_TAB && this.row !== null && this.row.offsetHeight > 0) this.view.contentEl.style.setProperty(BAR, `${this.row.offsetHeight}px`);
   }
 
   private render(path: string, tabs: readonly CharacterNoteTab[]): void {
     this.view.containerEl.classList.toggle(AWAY_CLASS, this.active !== NOTES_TAB);
     this.root?.render(React.createElement(NoteTabsFrame, {
       app: this.app, notePath: path, tabs, active: this.active,
-      onSelect: (id) => {
-        this.active = id;
-        this.update();
-      },
+      onSelect: this.select, onRow: this.setRow,
     }));
   }
+
+  private readonly select = (id: string): void => {
+    const { contentEl } = this.view;
+    if (this.active === NOTES_TAB) this.scrolled = contentEl.scrollTop;
+    this.active = id;
+    // At once: the note's place is found again only where the other tab has made room for it.
+    flushSync(() => this.update());
+    if (id === NOTES_TAB) contentEl.scrollTop = this.scrolled;
+  };
+
+  private readonly setRow = (row: HTMLElement | null): void => {
+    this.row = row;
+    if (row !== null && this.host !== null) this.watch();
+  };
 }

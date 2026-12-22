@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { giveLoot } from '../../../../src/app/loot/lootRecipients';
 import type { LootDraw } from '../../../../src/app/loot/lootRoller';
 import { BookShelf } from '../../../../src/app/online/gm/book/BookShelf.ts';
-import { applyBookMessage, EMPTY_BOOK, withItem } from '../../../../src/app/online/gm/book/bookStore.ts';
+import { withItems } from '../../../../src/app/online/gm/book/bookHoldings.ts';
+import { applyBookMessage, EMPTY_BOOK } from '../../../../src/app/online/gm/book/bookStore.ts';
 import { workspace } from './fakeTable.ts';
 import { ANA, BEN, CAL, keptBooks, openTable, traffic } from './bookTableHarness.ts';
 import { advanceSettled as advance } from './settled.ts';
@@ -28,7 +29,7 @@ const id = (count: number): string => count.toString(16).padStart(24, '0');
 const item = (count: number): BookItem => ({ id: id(count), name: `Item ${count}`, type: null, rarity: null, tone: null, price: null, description: null, properties: [], at: count });
 
 describe('an item a player takes out of their book, as the GM keeps it', () => {
-  const held = [item(1), item(2), item(3)].reduce(withItem, EMPTY_BOOK);
+  const held = withItems(EMPTY_BOOK, [item(1), item(2), item(3)])!;
 
   it('takes out the item the book holds, and out of the slot it lay in', () => {
     const equipped = applyBookMessage(held, { t: 'book-equip', item: id(2), slot: 'head' }, 1, new Set());

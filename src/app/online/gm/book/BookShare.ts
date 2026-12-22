@@ -1,4 +1,4 @@
-import { isPartyMove, isPlayerBookType, isRecord, parseBookTokenMessage, parsePlayerBookMessage, type BookQuest, type BookResourceMessage, type PlayerBook } from '../../protocol/index.ts';
+import { isPartyMove, isPlayerBookType, isRecord, parseBookTokenMessage, parsePlayerBookMessage, samePurse, type BookQuest, type BookResourceMessage, type PlayerBook } from '../../protocol/index.ts';
 import type { ResourceDefinition } from '../../../resources/resourceTypes';
 import { ArtRefs } from '../artRefs.ts';
 import { every } from '../companionTimers.ts';
@@ -88,7 +88,7 @@ export class BookShare {
   private readonly owed: OwedBooks;
   /** The people an item can be handed to. */
   readonly recipients: TableRecipients;
-  /** The party's inventory, and the bags the GM changes by hand. */
+  /** The party's inventory, and the bags that change by another hand than their player's. */
   private readonly party: PartyShare;
   private stopEdits: () => void = () => undefined;
   /** The passes over the books asked for, made once per burst. */
@@ -399,6 +399,8 @@ export class BookShare {
     const written = applyBookMessage(this.shelf.of(character.key), message, this.ports.clock(), quests);
     if (written === null) return false;
     this.shelf.keep(character.key, written);
+    // Coins came or went while the player wrote: their page shows what they wrote, not what it came to.
+    if (message.t === 'book-purse' && !samePurse(written.purse, message.purse)) this.party.sendBag(from, character.key);
     return true;
   }
 
