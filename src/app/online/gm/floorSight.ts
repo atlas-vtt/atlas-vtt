@@ -25,6 +25,8 @@ export interface FloorSightPorts {
   state(): SceneState;
   /** The size of the floor's map, or null while it is not known. */
   map(): MapSize | null;
+  /** The world the floor's open parts look over, where they show a larger map below; null or unset, the floor's own map. */
+  reach?(): MapSize | null;
   /** Where the GM's lighting reads its rules and measurement, or null while it cannot be read. */
   lightingSource(): LightingSource | null;
   /** The grid's cell, which a sensed token's outline is sized by. */
@@ -54,7 +56,8 @@ export class FloorSight implements PictureBasis {
     const source = this.ports.lightingSource();
     if (!isLit(state)) return UNLIT;
     if (source === null) return CANNOT_TELL;
-    const { model } = this.builder.update(state, this.ports.map() ?? UNKNOWN_MAP, () => source.measurement(), () => source.rules());
+    const map = this.ports.map() ?? UNKNOWN_MAP;
+    const { model } = this.builder.update(state, map, () => source.measurement(), () => source.rules(), this.ports.reach?.() ?? map);
     this.lightNames = model.lights.map(({ key }) => key);
     return { lit: true, lighting: { sight: model.sight, ambient: model.ambient, reaches: model.reaches } };
   }

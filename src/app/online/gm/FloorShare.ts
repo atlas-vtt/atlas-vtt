@@ -163,6 +163,11 @@ export class FloorShare {
     return this.mapSize;
   }
 
+  /** The world the floor's open parts look over, which sight on it reaches across; null while they show nothing below. */
+  get openWorld(): MapSize | null {
+    return this.below?.current?.view.world ?? null;
+  }
+
   start(): void {
     void this.update(this.store.getState(), 'atlas');
   }

@@ -33,6 +33,8 @@ export interface FloorPortsDeps {
   state(): SceneState;
   /** The size of the floor's map, or null while it is not known. */
   map(): MapSize | null;
+  /** The world its open parts look over; null while they show nothing below. */
+  reach(): MapSize | null;
   /** The grid's cell, which a sensed token's outline is sized by. */
   cell(): number;
   /** The ids players know tokens by, the same on every floor. */
@@ -53,7 +55,7 @@ export interface FloorPortsDeps {
  */
 export function floorPorts(ports: SceneSharePorts, deps: FloorPortsDeps): FloorSharePorts {
   const tab = (): GmTab => ports.tab();
-  const sightPorts: FloorSightPorts = { state: () => deps.state(), map: () => deps.map(), lightingSource: () => tab().lightingSource(), cell: () => deps.cell() };
+  const sightPorts: FloorSightPorts = { state: () => deps.state(), map: () => deps.map(), reach: () => deps.reach(), lightingSource: () => tab().lightingSource(), cell: () => deps.cell() };
   const sight = new FloorSight(sightPorts);
   const context: PerceivedFloor = { state: () => deps.state(), rules: () => tab().lightingSource()?.rules() };
   const cpu = cpuFloorSource(sight, eyesPicture(new EyesSight(PLAYER_SIGHT_POLICY, context), () => sight, tab));

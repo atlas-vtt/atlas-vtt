@@ -30,7 +30,9 @@ function pngOf(width: number, height: number, mark: number): Uint8Array<ArrayBuf
   bytes[33] = mark;
   return bytes;
 }
-const IMAGES = new Map([['maps/gallery.png', pngOf(SIDE, SIDE, 1)], ['maps/secret hall.png', pngOf(SIDE, SIDE, 2)], ['art/a.webp', new Uint8Array([4, 5, 6])]]);
+/** A gallery's map half as large as the hall's: past its edge all of the hall lies open. */
+const SMALL = 1000;
+const IMAGES = new Map([['maps/gallery.png', pngOf(SIDE, SIDE, 1)], ['maps/landing.png', pngOf(SMALL, SMALL, 3)], ['maps/secret hall.png', pngOf(SIDE, SIDE, 2)], ['art/a.webp', new Uint8Array([4, 5, 6])]]);
 const LEVELS: SceneLevel[] = [
   { id: 'lvl-hall', name: 'The Secret Hall', elevation: { bottom: 0, top: 10 }, background: 'maps/secret hall.png' },
   { id: 'lvl-gallery', name: 'The Gallery', elevation: { bottom: 10, top: 20 }, background: 'maps/gallery.png' },
@@ -68,7 +70,7 @@ async function started(state: SceneState, sharedVision = false): Promise<Table> 
   table.presented = 'lvl-gallery';
   table.drawn = [];
   table.belowPictures = {
-    levelArt: () => Promise.resolve({ width: SIDE, height: SIDE, alpha: null }),
+    levelArt: (background) => Promise.resolve(background === 'maps/landing.png' ? { width: SMALL, height: SMALL, alpha: null } : { width: SIDE, height: SIDE, alpha: null }),
     draw: (request) => (table.drawn.push(request), Promise.resolve({ openings: new Uint8Array([1, table.drawn.length]), picture: { bytes: new Uint8Array([2, table.drawn.length]), mime: 'image/webp' } })),
   };
   table.share.start();
@@ -178,6 +180,15 @@ describe('what players on an open floor are told of the one below', () => {
     expect(seen(table.pages.of(BEN))).toEqual([]);
     const party = await started(gallery(), true);
     expect(seen(party.pages.of(BEN))).toEqual(['1100,700']);
+  });
+
+  it('lets them look past the edge of a floor smaller than the one below', async () => {
+    const levels = [LEVELS[0]!, { ...LEVELS[1]!, background: 'maps/landing.png' }];
+    const tokens = [who('ana', 'Ana', 100, 100, 'lvl-gallery', { vision: EYES, side: 'players' }), who('rat', 'Rat', 1400, 1900, 'lvl-hall')];
+    const state = gallery({ levels, surfaces: [], tokens });
+    const table = await started({ ...state, lighting: { ...state.lighting, ambient: 1 } });
+    expect(last(table.pages.of(ANA), 'below')?.view?.world).toEqual({ width: SIDE, height: SIDE });
+    expect(seen(table.pages.of(ANA))).toEqual(['1400,1900']);
   });
 
   it('counts a player\'s own character down there: it sees that floor for them, and always shows', async () => {
