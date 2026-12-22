@@ -175,4 +175,94 @@ describe('a player keeping their abilities in order', () => {
     expect(notes.text(PATH)).not.toContain('counter');
     stop();
   });
+
+  /** The same note as someone keeps it by hand: comments, quotes and a list on one line, two abilities alike, and a list nothing stands in yet. */
+  const CLEAVE = `  # Taught by her father
+  - name: "Cleave" # signature move
+    desc: >-
+      Hits
+      twice.
+`;
+  const SURGE = `  - name: 'Action Surge'
+    desc: One more action.
+    counter: { max: 2,  used: 0, reset: short } # as we agreed
+    page: 72 # of the book
+`;
+  const STRIKES = `  - name: Strike # with the sword
+  - name: Strike # with the axe
+`;
+  const written = (actions: string, spells: string): string => `---
+statblock: true
+atlas-template: ${TEMPLATE.id}
+name:   "Brannoch"   # the Bold
+actions: # by use
+${actions}spells: # none yet
+${spells}secrets:
+- {name: Heir}
+---
+Body.
+`;
+
+  it('writes the one number of a use into a note kept by hand', async () => {
+    const note = written(CLEAVE + SURGE + STRIKES, '');
+    notes.put(PATH, TEMPLATE, note);
+    const { send, key, stop } = await table();
+    await send({ op: 'use', list: 'actions', key: key('Action Surge'), used: 1 });
+    expect(notes.text(PATH)).toBe(note.replace('used: 0', 'used: 1'));
+    stop();
+  });
+
+  it('moves an ability\'s own lines, within its list and to one nothing stands in, and back', async () => {
+    const note = written(CLEAVE + SURGE + STRIKES, '');
+    notes.put(PATH, TEMPLATE, note);
+    const { send, key, stop } = await table();
+    await send({ op: 'move', list: 'actions', key: key('Action Surge'), to: 'actions', after: null });
+    expect(notes.text(PATH)).toBe(written(SURGE + CLEAVE + STRIKES, ''));
+    await send({ op: 'move', list: 'actions', key: key('Cleave'), to: 'spells', after: null });
+    expect(notes.text(PATH)).toBe(written(SURGE + STRIKES, CLEAVE.replace('desc:', 'text:')));
+    await send({ op: 'move', list: 'spells', key: key('Cleave'), to: 'actions', after: key('Action Surge') });
+    expect(propertiesOf(notes.text(PATH))).toEqual(propertiesOf(written(SURGE + CLEAVE + STRIKES, '').replace('spells:', 'spells: []')));
+    expect(notes.text(PATH)).toContain(CLEAVE);
+    stop();
+  });
+
+  it('keeps both of two abilities alike, moved to where a third stands and after one another', async () => {
+    notes.put(PATH, TEMPLATE, written(STRIKES, '  - name: Strike # from afar\n'));
+    const { send, list, stop } = await table();
+    const [first, second] = list('actions');
+    await send({ op: 'move', list: 'actions', key: second!.key, to: 'spells', after: null });
+    expect(notes.text(PATH)).toBe(written('  - name: Strike # with the sword\n', '  - name: Strike # with the axe\n  - name: Strike # from afar\n'));
+    // Each list counts its own: the first of both has one key
+    expect(list('spells')[0]!.key).toBe(first!.key);
+    await send({ op: 'move', list: 'actions', key: first!.key, to: 'spells', after: list('spells')[0]!.key });
+    expect(notes.text(PATH)).toContain('spells: # none yet\n  - name: Strike # with the axe\n  - name: Strike # with the sword\n  - name: Strike # from afar\n');
+    stop();
+  });
+
+  it.each([
+    ['changed the ability', (note: string) => note.replace('page: 72', 'page: 80')],
+    ['took the ability away', (note: string) => note.replace(SURGE, '')],
+    ['spent a use of it', (note: string) => note.replace('used: 0', 'used: 1')],
+  ])('refuses a move whole where the GM %s in the same moment', async (_what, change) => {
+    const note = written(CLEAVE + SURGE, '');
+    notes.put(PATH, TEMPLATE, note);
+    const { send, key, stop } = await table();
+    const surge = key('Action Surge');
+    // The note is written before Obsidian has read it again
+    notes.corrupt(PATH, change(note));
+    await send({ op: 'move', list: 'actions', key: surge, to: 'spells', after: null });
+    expect(notes.text(PATH)).toBe(change(note));
+    stop();
+  });
+
+  it('moves an ability though the GM changed another in the same moment, whose change stays', async () => {
+    const note = written(CLEAVE + SURGE + STRIKES, '');
+    notes.put(PATH, TEMPLATE, note);
+    const { send, key, stop } = await table();
+    const surge = key('Action Surge');
+    notes.corrupt(PATH, note.replace('twice.', 'thrice.'));
+    await send({ op: 'move', list: 'actions', key: surge, to: 'spells', after: null });
+    expect(notes.text(PATH)).toBe(written(CLEAVE.replace('twice.', 'thrice.') + STRIKES, SURGE.replace('desc:', 'text:')));
+    stop();
+  });
 });

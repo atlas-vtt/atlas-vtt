@@ -33,6 +33,12 @@ export function withEntryCounter(item: FieldValue, counter: Pick<CounterRow, 'ma
   return Object.fromEntries([...Object.entries(item).map(([key, value]) => [key, key === ENTRY_COUNTER_KEY ? next : value]), ...(held === undefined ? [[ENTRY_COUNTER_KEY, next]] : [])]) as FieldValue;
 }
 
+/** An ability with so many of its uses spent; nothing else of its counter is written again. */
+export function withEntryUsed(item: FieldValue, used: number): FieldValue {
+  if (!isPlainRecord(item) || !isPlainRecord(item[ENTRY_COUNTER_KEY])) return item;
+  return { ...item, [ENTRY_COUNTER_KEY]: { ...item[ENTRY_COUNTER_KEY], used } } as FieldValue;
+}
+
 /** A list with a press on the pips of the ability `key` names (`keyedEntryItems`); null where it is gone, carries no uses, or nothing changes. */
 export function withEntryPressed(field: Pick<TemplateField, 'entry'>, value: FieldValue | undefined, key: string, press: CounterPress): FieldValue | null {
   const found = keyedEntryItems(value).find((entry) => entry.key === key);
@@ -40,7 +46,7 @@ export function withEntryPressed(field: Pick<TemplateField, 'entry'>, value: Fie
   if (found === undefined || row === null) return null;
   const used = Math.max(0, Math.min(row.max, usedAfterPress(row, press)));
   if (used === row.used) return null;
-  const item = withEntryCounter(found.item, { ...row, used });
+  const item = withEntryUsed(found.item, used);
   return Array.isArray(value) ? value.map((held, at) => (at === found.index ? item : held)) : item;
 }
 
@@ -62,7 +68,8 @@ export function withCounterRowsUsed(field: TemplateField, value: FieldValue | un
   let at = 0;
   const items = itemsOf(value).map((item) => {
     const row = entryCounter(item, field.entry);
-    return row === null ? item : withEntryCounter(item, { ...row, used: uses[at++] ?? row.used });
+    const used = row === null ? undefined : uses[at++];
+    return row === null || used === undefined || used === row.used ? item : withEntryUsed(item, Math.max(0, Math.min(row.max, used)));
   });
   return Array.isArray(value) ? items : items[0] ?? null;
 }

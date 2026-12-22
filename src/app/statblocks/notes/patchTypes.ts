@@ -21,8 +21,25 @@ export type SinglePatch =
   | { op: 'delete'; path: FieldPath; base: FieldValue }
   | { op: 'insert'; list: FieldKey; after: FieldValue | null; item: FieldValue }
   | { op: 'remove'; list: FieldKey; item: FieldValue }
-  | { op: 'move'; list: FieldKey; item: FieldValue; after: FieldValue | null }
+  | MovePatch
   | { op: 'renameKey'; from: FieldKey; to: FieldKey };
+
+/**
+ * Puts an item of a list elsewhere in it, or into another list (`to`), with its own lines: as they
+ * stand, comments and style included, its keys named as that list names them (`renamed`). Item and
+ * neighbour are found by what they hold; `at` and `afterAt`, where they stood, only choose among
+ * equal ones. One of them gone is a conflict, whichever list holds an equal item by now.
+ */
+export interface MovePatch {
+  op: 'move';
+  list: FieldKey;
+  item: FieldValue;
+  after: FieldValue | null;
+  at?: number;
+  afterAt?: number;
+  to?: FieldKey;
+  renamed?: Readonly<Record<string, string>>;
+}
 
 export interface PatchResult {
   text: string;
