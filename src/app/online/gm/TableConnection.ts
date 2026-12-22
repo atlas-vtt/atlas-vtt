@@ -200,6 +200,11 @@ export class TableConnection {
     this.queue.pushLive(`${to}\n${key}`, sendFrame(entry), to, entry);
   }
 
+  /** The messages waiting to go with those of the next moment go now. */
+  hurry(): void {
+    this.queue.hurry();
+  }
+
   /** Whether a message to `to` would reach nobody: no player is connected, or not that one. */
   private isGone(to: string): boolean {
     return to === ALL_PLAYERS ? this.players.size === 0 : !this.players.has(to);

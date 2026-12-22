@@ -76,6 +76,26 @@ describe('the tokens players see', () => {
     expect(table.sent.filter(({ body }) => body.t === 'live').length).toBeGreaterThan(lists.length);
   });
 
+  it('go out at once where players see another token now, or one no more, however short ago the last list went', async () => {
+    const table = await started();
+    const own = (x: number): ReturnType<typeof sceneState> => ({ ...withTokens(token('a', { x }), token('b')), heldTokens: { a: { x: 100, y: 100 } } });
+    const listed = (): number | undefined => lastList(table)?.tokens.length;
+    table.perception = (id) => (id === 'a' ? 'seen' : 'unseen');
+    await table.set(own(101));
+    expect(listed()).toBe(1);
+    await table.advance(5);
+    // The renderer tells of the new sight after the store: the list built for the store does not know the token yet
+    await table.set(own(102));
+    table.perception = () => 'seen';
+    table.sightChanged();
+    expect(listed()).toBe(2);
+    await table.advance(5);
+    table.perception = (id) => (id === 'a' ? 'seen' : 'unseen');
+    table.sightChanged();
+    expect(listed()).toBe(1);
+    expect(table.hurries).toBeGreaterThanOrEqual(3);
+  });
+
   it('send nothing while the scene loads or the tab has no renderer, and catch up after', async () => {
     const table = shareHarness(withTokens(token('a')), ART);
     table.rendered = false;

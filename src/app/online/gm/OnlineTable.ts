@@ -188,7 +188,7 @@ export class OnlineTable {
         seats: ownership,
         send: (body, to) => this.connection.send(body, to),
         sendLive: (body, key, to) => this.connection.sendLive(body, key, to),
-        covers: this.covers,
+        hurry: () => this.connection.hurry(), covers: this.covers,
         readImage: (path) => readVaultImage(app, path),
         stored,
         memory: { store: memories, images: CANVAS_MEMORY_IMAGES, live: keptMemoriesOf(app) },

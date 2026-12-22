@@ -49,7 +49,8 @@ type Next = { readonly frame: QueuedFrame; readonly live: true; readonly key: st
  * after them, and only while the socket holds little unsent, so a large asset never holds a live
  * frame back for long. Frames wait while no socket is attached and go out once one is. A socket of a
  * relay that takes `sends` frames (`attach` with `batching`) gets the game messages of a moment in
- * one frame, live ones first, at most every `BATCH_MS`, each frame within the relay's limits.
+ * one frame, live ones first, at most every `BATCH_MS` (sooner where a message must not wait: `hurry`), each
+ * frame within the relay's limits.
  */
 export class SendQueue {
   private frames: QueuedFrame[] = [];
@@ -62,6 +63,8 @@ export class SendQueue {
   private sentAt = Number.NEGATIVE_INFINITY;
   /** The last batch left messages behind that did not fit in it: the next goes without waiting. */
   private full = false;
+  /** What waits goes without waiting for its moment (`hurry`). */
+  private hurried = false;
   private readonly clock: QueueClock;
 
   constructor(clock: QueueClock = companionTimers()) {
@@ -83,6 +86,15 @@ export class SendQueue {
   pushLive(key: string, frame: string, to?: string, entry?: string): void {
     this.live.delete(key);
     this.live.set(key, { text: frame, to, entry });
+    this.pump();
+  }
+
+  /** What waits for its moment (`BATCH_MS`) goes now, still within the relay's rate and the socket's room. */
+  hurry(): void {
+    if (this.socket === null || this.length === 0 || this.hurried) return;
+    this.hurried = true;
+    if (this.timer !== undefined) this.clock.clearTimer(this.timer);
+    this.timer = undefined;
     this.pump();
   }
 
@@ -113,12 +125,13 @@ export class SendQueue {
       const next = this.next();
       if (next === null) return;
       const gap = this.sentAt + BATCH_MS - this.clock.now();
-      if (this.batching && !this.full && gap > 0) return this.wait(gap);
+      if (this.batching && !this.full && !this.hurried && gap > 0) return this.wait(gap);
       this.refill();
       if (this.tokens < 1) return this.wait(((1 - this.tokens) * 1000) / FRAMES_PER_SECOND);
       if (this.socket.bufferedAmount > (next.live ? MAX_BUFFERED : BULK_BUFFERED)) return this.wait(DRAIN_CHECK_MS);
       const text = this.batching ? this.takeBatch(this.socket.bufferedAmount) : this.take(next).text;
       this.tokens -= 1;
+      this.hurried = false;
       this.sentAt = this.clock.now();
       this.socket.send(text);
     }

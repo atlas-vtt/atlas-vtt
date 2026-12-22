@@ -124,6 +124,13 @@ describe.each<Basis>(['cpu', 'renderer'])('players\' own pictures cut from the %
       expect(JSON.stringify(page(table, CARA).inbox)).not.toContain('Goblin');
     });
 
+    it('are shown each other in the dark, where neither sees the other', async () => {
+      groups = { [ANA]: 1, [BEN]: 1 };
+      const blind = { enabled: true, senses: [] };
+      const table = await started(rooms({ ana: { vision: blind }, ben: { vision: blind } }), false);
+      for (const player of [ANA, BEN]) expect(names(page(table, player))).toEqual(['Ana', 'Ben']);
+    });
+
     it('see together from the moment the GM pairs them, and alone again once parted', async () => {
       const table = await started(rooms(), false);
       groups = { [ANA]: 2, [BEN]: 2 };

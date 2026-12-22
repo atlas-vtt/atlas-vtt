@@ -136,6 +136,10 @@ export class RelayOutbox implements TableOutbox {
     this.queue.pushLive(`${to}\n${key}`, frame({ t: 'send', to, body }), to, JSON.stringify({ to, body }));
   }
 
+  hurry(): void {
+    this.queue.hurry();
+  }
+
   sendCode(message: YourCodeMessage, to: string): void {
     if (this.isGone(to)) return;
     this.queue.push(frame({ t: 'send', to, body: message }), to, JSON.stringify({ to, body: message }));

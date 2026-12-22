@@ -86,6 +86,8 @@ export interface ShareHarness {
   marks: GmMarkSource | null;
   /** The rulers of the players' drags the GM's overlay was given, in order. */
   readonly playerDrags: (readonly RemoteDrag[])[];
+  /** How often what the share sent was not to wait for the next moment's messages. */
+  hurries: number;
   /** The rolls taken into the table's log. */
   readonly logged: LoggedRoll[];
   /** The roll buttons of the table's log, as a player may roll them; none by default. */
@@ -209,6 +211,7 @@ export function shareHarness(initial: SceneState, images: ReadonlyMap<string, Ui
     },
     videos: new Map(),
     videoReads: 0,
+    hurries: 0,
     fogPictures: new Map(),
     share: new SceneShare(store, signal, {
       presentedLevel: () => harness.presented,
@@ -227,6 +230,7 @@ export function shareHarness(initial: SceneState, images: ReadonlyMap<string, Ui
       readFogPicture: (path) => Promise.resolve(harness.fogPictures.get(path) ?? null),
       send: (body, to) => sent(body, to),
       sendLive: (body, key, to) => sent(body, to, key),
+      hurry: () => void (harness.hurries += 1),
       notice: (text) => harness.notices.push(text),
       randomId: () => counterId((ids += 1)),
       now: () => now,

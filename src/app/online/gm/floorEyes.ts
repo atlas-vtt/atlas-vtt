@@ -12,7 +12,8 @@ import { hiddenFromPlayers } from '../../perception/framePerception';
  * Whose sight a player sees a floor through: the whole party's, or only that of `tokens`, their own characters
  * there that see and those of the players the GM lets them see together with. A player whose `tokens` are none sees nothing live, as Foundry shows a user without a vision
  * source nothing: only what they remember. `owns` are all their tokens there that are not hidden, seeing or not,
- * which their picture always shows, as an owner always sees their own token.
+ * which their picture always shows, as an owner always sees their own token, and those they see through, as the
+ * party's picture shows its own.
  */
 export type Eyes = { readonly kind: 'party' } | { readonly kind: 'player'; readonly player: string; readonly tokens: readonly string[]; readonly owns: readonly string[] };
 
@@ -70,5 +71,8 @@ export function floorEyes(inputs: EyesInputs, players: readonly string[]): Map<s
     const group = inputs.sightGroupOf?.(player);
     return (group === undefined ? seeing.get(player) : inGroup.get(group)) ?? [];
   };
-  return new Map(players.map((player) => [player, { kind: 'player', player, tokens: seenBy(player), owns: owning.get(player) ?? [] }]));
+  return new Map(players.map((player) => {
+    const tokens = seenBy(player);
+    return [player, { kind: 'player', player, tokens, owns: [...new Set([...(owning.get(player) ?? []), ...tokens])] }];
+  }));
 }

@@ -51,6 +51,8 @@ export interface SceneBindingPorts {
   send(body: GmMessage, to?: string): void;
   /** Sends a live message to all ahead of other frames; a newer one of the same key replaces it while it waits. */
   sendLive(body: GmMessage, key: string, to?: string): void;
+  /** What waits to be sent with the messages of the next moment goes now. */
+  hurry(): void;
   /** The pages live marks leave out (their book covers the map). */
   readonly covers?: PageCovers | undefined;
   readImage(path: string): Promise<VaultImage | null>;
@@ -151,6 +153,7 @@ export function bindScene(ports: SceneBindingPorts, tab: AtlasTab, presented: Pr
     stored: ports.stored,
     send: (body, to) => live() && ports.send(body, to),
     sendLive: (body, key, to) => live() && ports.sendLive(body, key, to),
+    hurry: () => live() && ports.hurry(),
     covers: ports.covers,
     notice: (text) => live() && showNotice(text),
     seats: ports.seats,
