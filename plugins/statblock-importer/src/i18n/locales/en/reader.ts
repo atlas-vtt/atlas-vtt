@@ -53,6 +53,7 @@ export const reader = {
   'reader.display.margins.vertical': 'Top & bottom',
   'reader.display.layers': 'PDF layers',
   'reader.display.layersReset': 'Reset',
+  'reader.display.firstPageAlone': 'First page on its own',
   'reader.side.contents': 'Contents',
   'reader.side.bookmarks': 'Bookmarks',
   'reader.side.highlights': 'Highlights',
