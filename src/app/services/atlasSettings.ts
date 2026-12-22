@@ -115,8 +115,6 @@ export interface AtlasSettings {
     logFoundPins: boolean;
     /** Online play: players at a closed door may ask the GM to open it. */
     playersOpenDoors: boolean;
-    /** Online play: players open the notes the GM links on their sheets, items, quests and found notes. */
-    playersOpenNotes: boolean;
     /** Online play: every player sees through every player character's vision; off, each through their own characters' alone. */
     sharedVision: boolean;
     /** The player window: players move the party's tokens on it, by touch and mouse. Absent until the GM first chooses: off. */
@@ -167,7 +165,6 @@ export const DEFAULT_SETTINGS: AtlasSettings = {
     tickFoundPins: true,
     logFoundPins: true,
     playersOpenDoors: false,
-    playersOpenNotes: false,
     sharedVision: false,
   },
   tableTv: DEFAULT_TABLE_TV_SETTINGS,

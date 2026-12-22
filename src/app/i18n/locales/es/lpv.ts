@@ -31,8 +31,6 @@ export const lpv: Translation = {
   'lpv.logFoundPins': 'Anotar las chinchetas abiertas en el registro',
   'lpv.playersOpenDoors': 'Los jugadores pueden pedir abrir puertas',
   'lpv.playersOpenDoorsHint': 'Los jugadores en línea ante una puerta cerrada pueden pedirte que la abras. Recibes un aviso y decides en el mapa.',
-  'lpv.playersOpenNotes': 'Los jugadores pueden abrir notas enlazadas',
-  'lpv.playersOpenNotesHint': 'Los jugadores en línea pueden abrir las notas que enlazas en sus fichas, objetos y misiones, y las enlazadas en ellas. El texto entre %% sigue oculto y los enlaces que escriben los jugadores no se abren.',
   'lpv.sharedVision': 'Visión compartida',
   'lpv.sharedVisionHint': 'Los jugadores en línea también ven lo que ven los demás personajes jugadores.',
   'lpv.showCursors': 'Mostrar los cursores de todos',

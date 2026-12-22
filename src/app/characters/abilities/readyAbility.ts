@@ -5,7 +5,7 @@
  */
 
 import type { RecoveryButton } from '../../recovery/recoveryTypes';
-import { withoutComments } from '../../campaigns/quests/questText';
+import { withoutComments } from '../../services/noteText/noteText';
 import type { EntryExtraShape, EntryShape, FieldValue } from '../../statblocks/model/templateTypes';
 import { isEmptyValue } from '../../statblocks/values/emptyValue';
 import { withEntryCounter } from '../../statblocks/values/entryCounters';
