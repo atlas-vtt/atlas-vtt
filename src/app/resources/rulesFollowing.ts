@@ -61,7 +61,7 @@ export function followedToken<T extends LinkedToken>(token: T, rules: ResourceRu
       if (!held || !linked || held.maxByHand || !definition) continue;
       wantsStatblock ||= statblock === undefined;
       const value = statblock && syncedResources(next, shownFieldsOf(statblock), [definition], statblock.meanings, statblock.emptyFields, restartAtStart)[key];
-      if (statblock && value !== next.resources?.[key]) next = turned({ ...next, resources: { ...next.resources, [key]: value } } as T, key, home, home, home);
+      if (statblock && value !== next.resources?.[key]) next = turned({ ...next, resources: { ...next.resources, [key]: value } }, key, home, home, home);
       continue;
     }
     const known = from === to ? held : next.otherReadings?.[key]?.[to];
