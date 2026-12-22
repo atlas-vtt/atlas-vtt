@@ -138,15 +138,19 @@ export class StatblockShare {
     this.ports.readOnly?.(path);
   }
 
-  /** A player's edit of their own character's statblock: false when it is refused at once, else `done` hears whether it was written. */
-  write(from: string, character: PlayedCharacter, message: StatblockEditMessage, done: (taken: boolean) => void = () => undefined): boolean {
+  /**
+   * A player's edit of their own character's statblock: false when it is refused at once, else `done`
+   * hears whether it was written, before the statblock that holds it goes. One whose page waits for that
+   * statblock (`stamped`) gets it whether or not it reads otherwise.
+   */
+  write(from: string, character: PlayedCharacter, message: StatblockEditMessage, done: (taken: boolean) => void = () => undefined, stamped = false): boolean {
     const inputs = this.inputsFor(from, character);
     const checked = inputs === null ? null : checkedEdit(inputs, message);
     if (inputs === null || checked === null || character.statblockPath === null) return false;
-    const asSent = inputs.sent !== null && inputs.sent !== undefined && showsAsSent(inputs.sent, message);
+    const asSent = !stamped && inputs.sent !== null && inputs.sent !== undefined && showsAsSent(inputs.sent, message);
     this.commit(from, character.statblockPath, checked, () => {
-      this.ports.answered(from, asSent);
       done(true);
+      this.ports.answered(from, asSent);
     }, () => done(false));
     return true;
   }

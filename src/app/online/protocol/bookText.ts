@@ -36,7 +36,7 @@ function utf8Length(text: string): number {
   return bytes;
 }
 
-/** Whether the relay takes a player's message: a long note in a script of many bytes a character may not fit one frame. Room for the write's number is left. */
+/** Whether the relay takes a player's message: a long note in a script of many bytes a character may not fit one frame. Room for the write's stamp is left. */
 export function fitsPlayerFrame(body: PlayerBookMessage): boolean {
-  return utf8Length(JSON.stringify({ v: PROTOCOL_VERSION, t: 'send', body: { ...body, n: MAX_WRITE_NUMBER } })) <= MAX_PLAYER_FRAME;
+  return utf8Length(JSON.stringify({ v: PROTOCOL_VERSION, t: 'send', body: { ...body, by: 'ffffffff', n: MAX_WRITE_NUMBER } })) <= MAX_PLAYER_FRAME;
 }

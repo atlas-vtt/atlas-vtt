@@ -193,3 +193,8 @@ export class Characters {
     }
   }
 }
+
+/** Whether two lists of the names the characters are shown by, in the players' order, read the same. */
+export function sameNames(a: ReadonlyMap<string, string | null>, b: ReadonlyMap<string, string | null>): boolean {
+  return a.size === b.size && [...a].every(([player, name]) => b.get(player) === name);
+}

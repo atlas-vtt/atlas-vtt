@@ -1,4 +1,4 @@
-import { isPartyMove, isPlayerBookType, isRecord, parseBookTokenMessage, parsePlayerBookMessage, type BookQuest, type BookResourceMessage, type PlayerBook } from '../../protocol/index.ts';
+import { isPartyMove, isPlayerBookType, isRecord, parseBookTokenMessage, parsePlayerBookMessage, writeStamp, type BookQuest, type BookResourceMessage, type PlayerBook } from '../../protocol/index.ts';
 import type { ResourceDefinition } from '../../../resources/resourceTypes';
 import { ArtRefs } from '../artRefs.ts';
 import { every } from '../companionTimers.ts';
@@ -11,7 +11,7 @@ import { characterSign, sheetOf } from './bookSheet.ts';
 import { placedSheetValues } from './placedResources.ts';
 import { trackedSheetValues } from './trackedSheet.ts';
 import { applyBookMessage, EMPTY_BOOK } from './bookStore.ts';
-import { characterKeyOf, Characters, type PlayedCharacter } from './characters.ts';
+import { characterKeyOf, Characters, sameNames, type PlayedCharacter } from './characters.ts';
 import type { DrawnStatblock } from './statblockSheet.ts';
 import { SettledPanelWidth } from './settledPanelWidth.ts';
 import { PartyShare } from './PartyShare.ts';
@@ -22,10 +22,11 @@ import { checkResourceEdit, type ResourceEdit } from './resourceEdit.ts';
 import { resourceMaxRoute } from './resourceMax.ts';
 import { OwedBooks } from './owedBooks.ts';
 import { PlayerWrites } from './playerWrites.ts';
-import { isWriting, ownBookOf, writeWriting, writingsIn } from './playerWritings.ts';
+import { isOthersEntry, isWriting, ownBookOf, writeWriting, writingsIn } from './playerWritings.ts';
 import { bookUpdate, NO_QUESTS, RESEND, sentOf, type SentBook } from './sentBook.ts';
 import { SharedWritings } from './SharedWritings.ts';
 import { readOnlySheetText, StatblockShare } from './statblockShare.ts';
+import { WritingBooks } from './WritingBooks.ts';
 import { WORLD_MAP_PROBLEM_TEXT, WorldMaps, type WorldMapProblem } from './worldMap.ts';
 import { WorldMapForms } from './worldMapForms.ts';
 import type { WorldMapSign } from './worldMapGate.ts';
@@ -92,6 +93,8 @@ export class BookShare {
   private readonly party: PartyShare;
   /** The notes and pins players share with everyone. */
   private readonly shared: SharedWritings;
+  /** The books each player's notes and pins lie in. */
+  private readonly writingBooks: WritingBooks;
   private stopEdits: () => void = () => undefined;
   /** The passes over the books asked for, made once per burst. */
   private readonly passes = new BookPasses((scope) => this.pass(scope));
@@ -107,10 +110,11 @@ export class BookShare {
     this.maps = new WorldMaps({ stat: (path) => ports.stat(path), readImage: (path) => ports.readImage(path), stored: ports.stored, source: () => ports.worldMap(), read: () => this.update(), drawLights: ports.drawLights, ...fogPicture });
     this.mapForms = new WorldMapForms(this.maps, new WorldMapSigns(() => ports.randomId()));
     this.owed = new OwedBooks(ports, (player) => this.sendBook(player));
-    this.writes = new PlayerWrites({ send: (body, to) => ports.send(body, to), take: (player) => this.rate.take(player, ports.now()), write: (...write) => this.write(...write), owe: (player) => this.owed.owe(player) });
+    this.writes = new PlayerWrites({ send: (body, to) => ports.send(body, to), take: (player) => this.rate.take(player, ports.now()), write: (...write) => this.write(...write), owe: (player) => this.owed.owe(player) }, shelf);
     this.party = new PartyShare({ send: (body, to) => ports.send(body, to), clock: () => ports.clock(), playersOf: (key) => this.characters.playersOf(key).filter((player) => this.isOnline(player)), sendBook: (player) => this.sendBook(player) }, shelf);
+    this.writingBooks = new WritingBooks(ports, this.characters);
     this.shared = new SharedWritings({
-      send: (body, to) => ports.send(body, to), players: () => ports.players(), booksOf: (player) => this.writingBooks(player, this.characters.of(player)),
+      send: (body, to) => ports.send(body, to), players: () => ports.players(), booksOf: (player) => this.writingBooks.of(player),
       questTitle: (id) => this.quests.find((quest) => quest.id === id)?.title, mapsOf: (player) => this.mapForms.idsOf(player),
     }, shelf);
     this.recipients = new TableRecipients({
@@ -144,7 +148,7 @@ export class BookShare {
   start(): void {
     this.stopPoll ??= every(this.ports, BOOK_POLL_MS, () => this.update());
     this.stopEdits();
-    this.stopEdits = this.shelf.onGmEdit((change) => this.party.edited(change));
+    this.stopEdits = this.shelf.onGmEdit((change) => (this.party.edited(change), this.shared.changed()));
     this.update();
   }
 
@@ -205,6 +209,8 @@ export class BookShare {
     if (!built || quests === undefined) return;
     const reach = this.writes.waits() ? 'all' : scope;
     this.tellMapProblem(this.maps.problem());
+    // A note on a quest is shared under the quest's title.
+    if (quests !== this.quests) this.shared.stale();
     this.quests = quests;
     const scene = this.ports.scene();
     const names = this.characters.names();
@@ -313,12 +319,12 @@ export class BookShare {
     const worldMap = this.mapForms.of(player);
     // Their maps are being read in the form their page draws: they go out with them once they are.
     if (worldMap === undefined) return;
-    const now = sentOf(character, this.writingBooks(player, character), worldMap, this.mapForms.questsOf(player, this.quests), drawn);
+    const now = sentOf(character, this.writingBooks.of(player, character), worldMap, this.mapForms.questsOf(player, this.quests), drawn);
     const last = this.sent.get(player);
     const update = bookUpdate(last, now, this.parts.has(player));
     if (last === undefined || update === 'whole') return this.sendBook(player);
-    // A statblock not drawn yet keeps what was sent; none after a book that went without one is what the page holds.
-    const statblock = drawn !== undefined && last.statblock !== now.statblock && !(last.statblock === '' && drawn.statblock === null);
+    // A statblock not drawn yet keeps what was sent.
+    const statblock = drawn !== undefined && last.statblock !== now.statblock;
     if (update === null && !statblock) return;
     this.sent.set(player, { ...now, statblock: drawn === undefined ? last.statblock : now.statblock });
     if (update?.map === true) this.ports.send({ t: 'book-map', worldMap: worldMap?.map ?? null }, player);
@@ -351,7 +357,7 @@ export class BookShare {
     if (!this.isOnline(player)) return;
     const character = this.characters.of(player);
     const { items, purse, slots, equipped } = character === null ? EMPTY_BOOK : this.shelf.of(character.key);
-    const writingBooks = this.writingBooks(player, character);
+    const writingBooks = this.writingBooks.of(player, character);
     const { notes, pins } = writingsIn(writingBooks.map((key) => this.shelf.of(key)));
     const drawn = this.drawnFor(character);
     const worldMap = this.mapForms.of(player) ?? null;
@@ -359,16 +365,11 @@ export class BookShare {
     const book: PlayerBook = { character: character?.sheet ?? null, worldMap: worldMap?.map ?? null, items, notes, pins, quests: sent.quests, purse, slots, equipped };
     this.sent.set(player, sent);
     this.owed.sent(player);
-    this.ports.send({ t: 'book', book }, player);
-    // The page clears its statblock with every book: one follows it where the character has one.
-    if (drawn?.statblock) this.sendStatblock(player, drawn);
+    const { taken } = this.shelf.of(ownBookOf(player));
+    this.ports.send({ t: 'book', book, ...(taken !== undefined && { taken }) }, player);
+    // The page clears its statblock with every book and waits for the word on it: one follows, or that there is none.
+    if (character !== null && drawn !== undefined) this.sendStatblock(player, drawn);
     else this.statblocks.sent(player, character, null);
-  }
-
-  /** The books a player's notes and pins lie in: their own first, then their character's and those of the campaign's characters given to them, but a character someone else plays right now, whose book is that player's. */
-  private writingBooks(player: string, character: PlayedCharacter | null): readonly string[] {
-    const keys = new Set([ownBookOf(player), ...(character === null ? [] : [character.key]), ...this.ports.charactersOf(player)]);
-    return [...keys].filter((key) => this.characters.playersOf(key).every((holder) => holder === player));
   }
 
   /** Writes what a player sent: a note or pin into their books, anything else into their character's book; false when it is refused, else `done` hears once whether it was written. */
@@ -378,7 +379,9 @@ export class BookShare {
     if (message === null || !mayWrite) return false;
     const quests = new Set(this.quests.map((quest) => quest.id));
     if (isWriting(message)) {
-      const outcome = writeWriting(this.shelf, this.writingBooks(from, character), message, this.ports.clock(), quests);
+      const keys = this.writingBooks.of(from, character);
+      if (isOthersEntry(this.shelf, keys, this.writingBooks.ofOthers(from), message)) return false;
+      const outcome = writeWriting(this.shelf, keys, message, this.ports.clock(), quests);
       if (outcome === 'refused') return false;
       if (outcome === 'page-full') this.owed.owe(from);
       done(true);
@@ -390,7 +393,7 @@ export class BookShare {
     if (isPartyMove(message)) return this.party.move(from, character.key, message), done(true), true;
     // Recovery buttons replaced refills; a page of an older Atlas may still ask for one.
     if (message.t === 'book-refill') return false;
-    if (message.t === 'book-field' || message.t === 'book-ability' || message.t === 'book-list') return this.statblocks.write(from, character, message, done);
+    if (message.t === 'book-field' || message.t === 'book-ability' || message.t === 'book-list') return this.statblocks.write(from, character, message, done, writeStamp(body) !== null);
     const before = this.shelf.of(character.key);
     const written = applyBookMessage(before, message, this.ports.clock(), quests);
     if (written === null) return false;
@@ -442,9 +445,4 @@ export class BookShare {
     if (problem !== null && problem !== this.mapProblem) this.ports.notice(WORLD_MAP_PROBLEM_TEXT[problem]);
     this.mapProblem = problem;
   }
-}
-
-/** Whether two lists of the names the characters are shown by, in the players' order, read the same. */
-function sameNames(a: ReadonlyMap<string, string | null>, b: ReadonlyMap<string, string | null>): boolean {
-  return a.size === b.size && [...a].every(([player, name]) => b.get(player) === name);
 }

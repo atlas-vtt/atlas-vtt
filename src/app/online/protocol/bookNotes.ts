@@ -1,4 +1,4 @@
-import { distinct, isBookId, isBookTime } from './bookItems.ts';
+import { isBookId, isBookTime } from './bookItems.ts';
 import { parseBookPin, type BookPin } from './bookMap.ts';
 import { bookLine, bookText, MAX_BOOK_TITLE } from './bookText.ts';
 import { isRecord } from './shape.ts';
@@ -13,7 +13,7 @@ export const MAX_NOTE_FOLDER = 40;
 export const MAX_SHARED_WRITINGS = 240;
 /**
  * From this GM level on notes lie in folders and in the player's order, notes and pins may be shared,
- * and a numbered write is answered (`BookTaken`). A GM below it reads a note as its text alone.
+ * and a stamped write is answered (`BookTaken`). A GM below it reads a note as its text alone.
  */
 export const NOTES_GM_LEVEL = 20;
 
@@ -50,6 +50,9 @@ export interface WritingAuthor {
   readonly who: string;
   readonly by: string;
 }
+
+/** What tells what one player shares from everything of the others: an id is its author's alone. */
+export const othersKey = ({ who, id }: WritingAuthor & { readonly id: string }): string => `${who}:${id}`;
 
 /** Another player's note, shared with everyone. `at` as the author's book has it. */
 export interface OthersNote extends WritingAuthor {
@@ -128,10 +131,12 @@ function parseOthersPin(value: unknown): OthersPin | null {
   return { ...author, id, ...(map !== undefined && { map }), x, y, kind, title, body };
 }
 
-/** Entries the page can read, one it cannot left out: another's note must never cost the rest. */
-function readable<T extends { readonly id: string }>(value: unknown, parse: (entry: unknown) => T | null): T[] | null {
+/** Entries the page can read, each of an author once, one it cannot left out: what one player sends must never cost the others' the rest. */
+function readable<T extends WritingAuthor & { readonly id: string }>(value: unknown, parse: (entry: unknown) => T | null): T[] | null {
   if (!Array.isArray(value) || value.length > MAX_SHARED_WRITINGS) return null;
-  return distinct(value.flatMap((entry) => parse(entry) ?? []));
+  const read = new Map<string, T>();
+  for (const entry of value.flatMap((each) => parse(each) ?? [])) if (!read.has(othersKey(entry))) read.set(othersKey(entry), entry);
+  return [...read.values()];
 }
 
 /** What the others share as the page reads it, or null for anything malformed. */

@@ -1,6 +1,7 @@
 import { parseGmMessage, type BookSharedMessage, type GmMessage } from '../../../../src/app/online/protocol/index.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BOOK_BURST, REFUSAL_BOOK_MS } from '../../../../src/app/online/gm/book/BookShare.ts';
+import { setQuestGate, type HandedQuest } from '../../../../src/app/online/gm/book/questGate.ts';
 import { BookShelf } from '../../../../src/app/online/gm/book/BookShelf.ts';
 import { ANA, ANA_OWN, BEN, BRANNOCH, keptBooks, MIRA, openTable, traffic, type KeptBooks, type OpenTable } from './bookTableHarness.ts';
 import { workspace } from './fakeTable.ts';
@@ -53,6 +54,7 @@ beforeEach(async () => {
   await advance(500);
 });
 afterEach(() => {
+  setQuestGate(null);
   workspace.assets = null;
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -107,6 +109,53 @@ describe('notes and pins shared with everyone', () => {
   });
 });
 
+describe('an id another player shares', () => {
+  it('is that player\'s: nobody else writes a note or pin under it, and what they wrote elsewhere stays theirs', async () => {
+    table.from(ANA, note(1, 'The ford'));
+    table.from(ANA, share('note', 1, 'all'));
+    table.from(ANA, pin(2));
+    table.from(BEN, { ...note(1, 'Stolen'), n: 1 });
+    table.from(BEN, { ...pin(2, { title: 'Stolen' }), n: 2 });
+    expect(answers(BEN)).toEqual([[1, 'refused'], [2, 'refused']]);
+    expect(kept.dump()).not.toContain('Stolen');
+    expect(shared(BEN)?.notes).toHaveLength(1);
+    // The author writes on, and the id of a pin is free for a note.
+    table.from(ANA, { ...note(1, 'The ford, again'), n: 1 });
+    table.from(BEN, { ...note(2, 'Mine'), n: 3 });
+    expect([answers(ANA), answers(BEN).at(-1)]).toEqual([[[1, 'taken']], [3, 'taken']]);
+  });
+});
+
+describe('a shared note on a quest, without a title of its own', () => {
+  const quest = (title: string): HandedQuest => ({ id: id(40), kind: 'main', state: 'open', title, body: '', place: null, xp: 0, rewards: [] });
+
+  it('goes by the quest\'s title as players read it, and by none once the GM hides the quest', async () => {
+    let quests = [quest('The Secret Cult')];
+    const listeners = new Set<() => void>();
+    const change = async (next: HandedQuest[]): Promise<void> => {
+      quests = next;
+      for (const listener of listeners) listener();
+      await advance(1_000);
+    };
+    setQuestGate({ quests: () => Promise.resolve(quests), asset: () => undefined, onChange: (listener) => (listeners.add(listener), () => void listeners.delete(listener)) });
+    await advance(1_000);
+    table.from(ANA, { t: 'book-note', note: { id: id(1), title: '', body: 'They meet at night', quest: id(40) } });
+    table.from(ANA, share('note', 1, 'all'));
+    expect(shared(BEN)?.notes[0]?.title).toBe('The Secret Cult');
+    await change([quest('The Cult')]);
+    expect(shared(BEN)?.notes[0]?.title).toBe('The Cult');
+    const since = table.pages.mark();
+    await change([]);
+    expect(shared(BEN)?.notes[0]?.title).toBe('');
+    // A page that comes now is told no more.
+    table.relay.outbox.leave(BEN);
+    table.relay.outbox.join({ id: BEN, name: 'Ben' });
+    table.from(BEN, PARTS);
+    await advance(1_000);
+    expect(traffic(table.pages.since(since)[BEN] ?? [])).not.toContain('Cult');
+  });
+});
+
 describe('how a player files their notes', () => {
   it('is kept beside the text, and a text written by an older page changes none of it', () => {
     table.from(ANA, note(1, 'A'));
@@ -127,6 +176,47 @@ describe('how a player files their notes', () => {
     expect(kept.dump()).not.toContain('Stolen');
     expect(kept.dump()).not.toContain('"shared"');
     expect(kept.read(ANA_OWN)).toBeUndefined();
+  });
+});
+
+describe('a write of a device', () => {
+  const purse = (from: number, to: number): object => ({ t: 'book-purse', from: [{ name: 'Gold', amount: from }], purse: [{ name: 'Gold', amount: to }] });
+  const PHONE = '0a1b2c3d';
+  const gold = (): number | undefined => kept.read('lib-brannoch')?.purse[0]?.amount;
+
+  it('that comes again is answered as taken and done once, also by an Atlas that was restarted since', async () => {
+    table.from(ANA, { ...purse(0, 50), n: 1, by: PHONE });
+    table.from(ANA, { ...purse(50, 47), n: 2, by: PHONE });
+    table.from(ANA, { ...purse(50, 47), n: 2, by: PHONE });
+    expect(gold()).toBe(47);
+    expect(answers(ANA)).toEqual([[1, 'taken'], [2, 'taken'], [2, 'taken']]);
+    table.online.stop();
+    workspace.leaves = [];
+    table = await openTable(new BookShelf(kept), PLAYERS, { [BRANNOCH]: ANA, [MIRA]: BEN }, PLAYERS, { brannoch: { assetId: 'lib-brannoch' }, mira: { assetId: 'lib-mira' } });
+    await advance(500);
+    // The book says which writes are in it, to their player and nobody else.
+    expect(last(ANA, 'book')?.taken).toEqual([[PHONE, 2]]);
+    expect(traffic(table.pages.of(BEN).all())).not.toContain(PHONE);
+    table.from(ANA, { ...purse(50, 47), n: 2, by: PHONE });
+    table.from(ANA, { ...purse(47, 40), n: 2, by: 'ffffffff' });
+    expect(gold()).toBe(40);
+  });
+
+  it('that is refused is not remembered, so it may be made again', () => {
+    table.from(ANA, { t: 'book-item-delete', id: id(9), n: 1, by: PHONE });
+    table.from(ANA, { ...purse(0, 5), n: 1, by: PHONE });
+    expect(answers(ANA)).toEqual([[1, 'refused'], [1, 'taken']]);
+    expect(gold()).toBe(5);
+  });
+
+  it('that fails here is refused, and those after it are taken', () => {
+    const failed = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(kept, 'write').mockImplementationOnce(() => { throw new Error('disk'); });
+    table.from(ANA, { ...purse(0, 5), n: 1, by: PHONE });
+    table.from(ANA, { ...purse(0, 5), n: 2, by: PHONE });
+    expect(answers(ANA)).toEqual([[1, 'refused'], [2, 'taken']]);
+    expect(failed).toHaveBeenCalledOnce();
+    failed.mockRestore();
   });
 });
 

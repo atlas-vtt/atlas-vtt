@@ -1,6 +1,6 @@
 import {
-  DEFAULT_BOOK_SLOTS, editedPurse, isRecord, MAX_BOOK_ITEMS, MAX_BOOK_NOTES, MAX_BOOK_PINS, mayEquip, parseBookItem, parseBookNote, parseBookPin, parseBookSlots, parseEquipped, parsePurse, settledEquipped, withEquipped, withoutItem,
-  type BookAbilityMessage, type BookFieldMessage, type BookItem, type BookListMessage, type BookNote, type BookNoteDraft, type BookPin, type BookRefillMessage, type BookResourceMessage, type BookSlots, type Equipped, type PartyMove, type PlayerBookMessage, type PurseRow, type WritingShare,
+  DEFAULT_BOOK_SLOTS, editedPurse, isRecord, MAX_BOOK_ITEMS, MAX_BOOK_NOTES, MAX_BOOK_PINS, mayEquip, parseBookItem, parseBookNote, parseBookPin, parseBookSlots, parseEquipped, parsePurse, parseTakenWrites, settledEquipped, withEquipped, withoutItem,
+  type BookAbilityMessage, type BookFieldMessage, type BookItem, type BookListMessage, type BookNote, type BookNoteDraft, type BookPin, type BookRefillMessage, type BookResourceMessage, type BookSlots, type Equipped, type PartyMove, type PlayerBookMessage, type PurseRow, type TakenWrites, type WritingShare,
 } from '../../protocol/index.ts';
 
 /**
@@ -15,6 +15,8 @@ export interface StoredBook {
   /** The player's slots and what lies in them: only items of this book, only in slots it shows. */
   readonly slots: BookSlots;
   readonly equipped: readonly Equipped[];
+  /** In a player's own book: the last write taken from each of their devices, whichever book it went into (`PlayerWrites`). */
+  readonly taken?: TakenWrites;
 }
 
 /**
@@ -128,7 +130,7 @@ export function applyBookMessage(book: StoredBook, message: ShelfMessage, now: n
 }
 
 export function isEmptyBook(book: StoredBook): boolean {
-  return book.items.length + book.notes.length + book.pins.length + book.purse.length + book.slots.hidden.length + book.slots.own.length === 0;
+  return book.items.length + book.notes.length + book.pins.length + book.purse.length + book.slots.hidden.length + book.slots.own.length + (book.taken?.length ?? 0) === 0;
 }
 
 /** The entries of a stored list that are well-formed, each id once, the last `max` of them. */
@@ -146,6 +148,7 @@ export function readStoredBook(value: unknown): StoredBook | null {
   if (!isRecord(value)) return null;
   const items = readList(value.items, MAX_BOOK_ITEMS, parseBookItem);
   const slots = parseBookSlots(value.slots) ?? DEFAULT_BOOK_SLOTS;
+  const taken = parseTakenWrites(value.taken);
   return {
     items,
     notes: readList(value.notes, MAX_BOOK_NOTES, parseBookNote),
@@ -154,6 +157,7 @@ export function readStoredBook(value: unknown): StoredBook | null {
     purse: parsePurse(value.purse) ?? [],
     slots,
     equipped: settledEquipped(parseEquipped(value.equipped) ?? [], slots, items),
+    ...(taken.length > 0 && { taken }),
   };
 }
 

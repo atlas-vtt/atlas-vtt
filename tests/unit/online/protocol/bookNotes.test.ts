@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  fitsPlayerFrame, MAX_NOTE_FOLDER, MAX_PLAYER_FRAME, parseBookCharacter, parseBookNote, parseBookParts, parseBookQuest, parseGmMessage, parsePlayerMessage, PROTOCOL_VERSION, writeNumber,
+  fitsPlayerFrame, MAX_NOTE_FOLDER, MAX_PLAYER_FRAME, parseBookCharacter, parseBookNote, parseBookParts, parseBookQuest, parseGmMessage, parsePlayerMessage, parseTakenWrites, PROTOCOL_VERSION, takenUpTo, withTaken, writeStamp, type TakenWrites,
 } from '../../../../src/app/online/protocol/index.ts';
 
 const ID = 'a'.repeat(24);
@@ -35,22 +35,39 @@ describe('what others share', () => {
     expect(parseGmMessage({ t: 'book-shared', notes, pins })).toEqual({ t: 'book-shared', notes: [{ ...NOTE, who: 'p1', by: 'Ana' }], pins: [{ ...PIN, who: 'p1', by: 'Ana' }] });
     expect(parseGmMessage({ t: 'book-shared', notes: 'all' })).toBeNull();
   });
+
+  it('is read whole where two players\' entries go by one id, and an author\'s own once', () => {
+    const notes = [{ ...NOTE, who: 'p1', by: 'Ana' }, { ...NOTE, who: 'p2', by: 'Ben' }, { ...NOTE, who: 'p1', by: 'Ana', title: 'Again' }];
+    const pins = [{ ...PIN, who: 'p1', by: 'Ana' }, { ...PIN, who: 'p2', by: 'Ben' }];
+    expect(parseGmMessage({ t: 'book-shared', notes, pins })).toEqual({ t: 'book-shared', notes: notes.slice(0, 2), pins });
+  });
 });
 
-describe('a numbered write', () => {
-  it('reads as the write it is, its number beside it', () => {
-    const body = { t: 'book-note-delete', id: ID, n: 12 };
+describe('a stamped write', () => {
+  it('reads as the write it is, its stamp beside it', () => {
+    const body = { t: 'book-note-delete', id: ID, n: 12, by: '0a1b2c3d' };
     expect(parsePlayerMessage(body)).toEqual({ t: 'book-note-delete', id: ID });
-    expect(writeNumber(body)).toBe(12);
-    expect(writeNumber({ ...body, n: 1.5 })).toBeNull();
+    expect(writeStamp(body)).toEqual({ by: '0a1b2c3d', n: 12 });
+    expect(writeStamp({ ...body, by: 'mine' })).toEqual({ by: null, n: 12 });
+    expect(writeStamp({ ...body, n: 1.5 })).toBeNull();
     expect(parseGmMessage({ t: 'book-taken', n: 12, outcome: 'later' })).toEqual({ t: 'book-taken', n: 12, outcome: 'later' });
     expect(parseGmMessage({ t: 'book-taken', n: 12, outcome: 'maybe' })).toBeNull();
   });
 
-  it('fits a frame with the highest number wherever the page says it fits', () => {
+  it('is known as taken by the device it was made on, and the device that wrote longest ago is forgotten', () => {
+    const device = (count: number): string => count.toString(16).padStart(8, '0');
+    let taken: TakenWrites = [];
+    for (let count = 0; count < 16; count += 1) taken = withTaken(taken, device(count), 5);
+    taken = withTaken(withTaken(taken, device(0), 6), device(99), 1);
+    expect([device(0), device(1), device(2), device(99)].map((by) => takenUpTo(taken, by))).toEqual([6, 0, 5, 1]);
+    expect(parseTakenWrites([...taken, ['x', 1], [device(3), -1], null])).toEqual(taken);
+    expect(parseTakenWrites('all')).toEqual([]);
+  });
+
+  it('fits a frame with the longest stamp wherever the page says it fits', () => {
     const write = (length: number): Parameters<typeof fitsPlayerFrame>[0] => ({ t: 'book-note', note: { id: ID, title: '', body: 'x'.repeat(length) } });
     const longest = Array.from({ length: MAX_PLAYER_FRAME }, (_, length) => length).filter((length) => fitsPlayerFrame(write(length))).at(-1) ?? 0;
-    expect(JSON.stringify({ v: PROTOCOL_VERSION, t: 'send', body: { ...write(longest), n: 9_999_999 } }).length).toBe(MAX_PLAYER_FRAME);
+    expect(JSON.stringify({ v: PROTOCOL_VERSION, t: 'send', body: { ...write(longest), by: 'ffffffff', n: 9_999_999 } }).length).toBe(MAX_PLAYER_FRAME);
   });
 });
 

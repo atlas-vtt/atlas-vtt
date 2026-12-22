@@ -51,9 +51,14 @@ export class SharedWritings {
     else this.readers.delete(player);
   }
 
-  /** A player wrote, filed or shared something. */
-  changed(): void {
+  /** What is shared may read otherwise, as when a quest that a note is on goes by another title or is hidden: it is read again when it is next told. */
+  stale(): void {
     this.shared = null;
+  }
+
+  /** A player wrote, filed or shared something, here or on another device. */
+  changed(): void {
+    this.stale();
     this.tell();
   }
 

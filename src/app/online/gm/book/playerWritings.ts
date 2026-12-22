@@ -53,6 +53,14 @@ function aboutOf(message: TextMessage): { readonly id: string; readonly list: ke
   }
 }
 
+/** Whether a message puts a new entry under the id of one in `others`, the other players' books: what they share names its ids, and an id is its author's alone. */
+export function isOthersEntry(shelf: BookShelf, keys: readonly string[], others: readonly string[], message: WritingMessage): boolean {
+  if (isFiling(message)) return false;
+  const { id, list, puts } = aboutOf(message);
+  const holds = (key: string): boolean => shelf.of(key)[list].some((entry) => entry.id === id);
+  return puts && !keys.some(holds) && others.some(holds);
+}
+
 /**
  * Writes into a player's books (`keys`, their own first): into every one that holds the entry, since
  * a copy left behind would come back when the books are read in another order, else into the own

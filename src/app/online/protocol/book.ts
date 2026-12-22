@@ -12,7 +12,7 @@ import { parseBookStatblock, type BookStatblockMessage } from './bookStatblock.t
 import {
   parseBookAbilityMessage, parseBookFieldMessage, parseBookListMessage, parseBookRefillMessage, type BookAbilityMessage, type BookFieldMessage, type BookListMessage, type BookRefillMessage,
 } from './bookStatblockEdits.ts';
-import { parseBookTaken, type BookTaken } from './bookTaken.ts';
+import { parseBookTaken, parseTakenWrites, type BookTaken, type TakenWrites } from './bookTaken.ts';
 import { MAX_SCENE_ID } from './moves.ts';
 import { isRecord } from './shape.ts';
 import { TOKEN_ID_PATTERN } from './tokens.ts';
@@ -66,7 +66,8 @@ export interface PlayerBook {
  * numbered write (`BookTaken`) or their rest request.
  */
 export type BookMessage =
-  | { readonly t: 'book'; readonly book: PlayerBook }
+  /** `taken`: the player's own writes that are in it, by the device they were made on. */
+  | { readonly t: 'book'; readonly book: PlayerBook; readonly taken?: TakenWrites }
   | { readonly t: 'book-sheet'; readonly character: BookCharacter | null }
   | { readonly t: 'book-item'; readonly item: BookItem }
   | BookStatblockMessage
@@ -135,7 +136,7 @@ export function parsePlayerBook(value: unknown): PlayerBook | null {
 export function parseBookMessage(value: Record<string, unknown>): BookMessage | null {
   if (value.t === 'book') {
     const book = parsePlayerBook(value.book);
-    return book === null ? null : { t: 'book', book };
+    return book === null ? null : { t: 'book', book, ...(value.taken !== undefined && { taken: parseTakenWrites(value.taken) }) };
   }
   if (value.t === 'book-sheet') {
     const character = parseBookCharacter(value.character);
