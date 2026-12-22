@@ -78,7 +78,10 @@ export class HandShare implements HandActions {
    * down before everyone is told again.
    */
   resend(to?: string): void {
-    if (to === undefined) for (const { id } of this.raised) if (!this.ports.isHere(id)) this.lower(id);
+    if (to === undefined) {
+      if (this.takeDown((id) => !this.ports.isHere(id))) this.ports.changed();
+      this.pacer.cancel();
+    }
     this.ports.send({ t: 'hands', hands: this.raised }, to);
   }
 
@@ -97,10 +100,14 @@ export class HandShare implements HandActions {
   }
 
   private lower(player: string): void {
-    if (!this.raised.some(({ id }) => id === player)) return;
-    this.raised = this.raised.filter(({ id }) => id !== player);
-    this.ports.cards.remove(handKey(player), this.heard);
-    this.changed();
+    if (this.takeDown((id) => id === player)) this.changed();
+  }
+
+  private takeDown(gone: (player: string) => boolean): boolean {
+    const down = this.raised.filter(({ id }) => gone(id));
+    this.raised = this.raised.filter(({ id }) => !gone(id));
+    for (const { id } of down) this.ports.cards.remove(handKey(id), this.heard);
+    return down.length > 0;
   }
 
   private changed(): void {

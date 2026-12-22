@@ -64,7 +64,6 @@ export const BOUNDARIES = {
       "src/app/resources/resourceFileFormat.ts",
       "src/app/resources/resourceSlots.ts",
       "src/app/resources/resourceTypes.ts",
-      "src/app/resources/resourceValues.ts",
       "src/app/resources/sceneVisibility.ts",
       "src/app/tools/diceCrit.ts",
       "src/app/tools/diceExplosion.ts",

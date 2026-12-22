@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { followStatblockResources } from '../../../src/app/resources/rulesFollowing';
-import { refieldedResources, syncedResources } from '../../../src/app/resources/statblockResourceSync';
+import { collectionReadings, followStatblockResources } from '../../../src/app/resources/rulesFollowing';
+import { syncedResources } from '../../../src/app/resources/statblockResourceSync';
 import { collectionOnly } from '../../mocks/resourceFixtures';
-import { HP_RESOURCE } from '../../../src/app/resources/resourceDefinitions';
+import { HP_RESOURCE, STRESS_RESOURCE as STRESS } from '../../../src/app/resources/resourceDefinitions';
 
 const STR = { ...HP_RESOURCE, key: 'str', name: 'STR', field: 'stats.0', defeatedWhenSpent: false };
 
@@ -57,7 +57,7 @@ describe('a resource defined after its token was placed', () => {
   const run = async (tokens: Record<string, object>, definitions = [HP_RESOURCE, STR]) => {
     const apply = vi.fn();
     const read = vi.fn(async (path: string) => (statblocks[path] ? { fields: statblocks[path] } : null));
-    await followStatblockResources({ tokens: () => tokens as never, apply }, () => collectionOnly(definitions), [], read);
+    await followStatblockResources({ tokens: () => tokens as never, apply }, () => collectionOnly(definitions), new Map(), read);
     return { apply, read };
   };
 
@@ -89,18 +89,15 @@ describe('a resource defined after its token was placed', () => {
 
 describe('a resource that reads another statblock field (#615)', () => {
   const HIT_POINT = { ...HP_RESOURCE, field: 'hit_point' };
+  /** What the collection read before: `hp` for the hit points, `stress` for the stress. */
+  const BEFORE = collectionReadings(collectionOnly([HP_RESOURCE, STRESS]));
   const statblocks: Record<string, Record<string, unknown>> = { 'Hero.md': { hp: 7, hit_point: 30, stats: [12] }, 'Ghost.md': { hp: 7, hit_point: null } };
   const run = async (tokens: Record<string, object>, definitions = [HIT_POINT]) => {
     const apply = vi.fn();
     const read = vi.fn(async (path: string) => (statblocks[path] ? { fields: statblocks[path] } : null));
-    await followStatblockResources({ tokens: () => tokens as never, apply }, () => collectionOnly(definitions), definitions, read);
+    await followStatblockResources({ tokens: () => tokens as never, apply }, () => collectionOnly(definitions), BEFORE, read);
     return { apply, read };
   };
-
-  it('is found by its key, never a resource that came or went', () => {
-    expect(refieldedResources([HP_RESOURCE, STR], [HIT_POINT, STR])).toEqual([HIT_POINT]);
-    expect(refieldedResources([HP_RESOURCE], [HP_RESOURCE, STR])).toEqual([]);
-  });
 
   it('takes the new field\'s maximum: a full value stays full, a spent one keeps its current value', async () => {
     const { apply } = await run({
@@ -135,7 +132,7 @@ describe('a resource that reads another statblock field (#615)', () => {
     const apply = vi.fn();
     const read = vi.fn(async (path: string) => (statblocks[path] ? { fields: statblocks[path] } : null));
     const tokens = { hero: { kind: 'character', statblockPath: 'Hero.md', resources: { hp: { current: 7, max: 7 } } } };
-    await followStatblockResources({ tokens: () => tokens as never, apply }, () => collectionOnly([HIT_POINT, STR]), [HIT_POINT], read);
+    await followStatblockResources({ tokens: () => tokens as never, apply }, () => collectionOnly([HIT_POINT, STR]), BEFORE, read);
     expect(read).toHaveBeenCalledTimes(1);
     expect(apply).toHaveBeenCalledWith([{ id: 'hero', changes: { resources: { hp: { current: 30, max: 30 }, str: { current: 12, max: 12 } } } }]);
   });

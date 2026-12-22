@@ -5,12 +5,13 @@ import { DESKTOP_BUDGETS } from '../../../platform/deviceBudgets';
  * The order uploads go in (lower first), a first picture for everyone before polish for anyone: the
  * start of what sounds now (half a minute of it is a second of the uplink), the presented floor's map
  * (its pyramid's manifest and overview level), the art of tokens players see, the rest of what sounds
- * and the few tracks heard after it, the sounds named next, the overviews of the floors a player
+ * and the few tracks heard after it, the overviews of the floors a player
  * stands on, the presented map's finer levels, those floors' finer levels, then the shared scene's
- * other floors (overview, finer), then the video, handouts and texts, then the tracks a long list
- * comes to later and those of a mood that was stopped, then the scenes open beside it.
+ * other floors (overview, finer), then the video, handouts and texts, then the sounds of the moods
+ * near at hand, then the tracks a long list comes to later and those of a mood that was stopped, then
+ * the scenes open beside it.
  */
-export const ASSET_RANKS = { soundStart: -1, map: 0, art: 1, sound: 1.5, soundAhead: 1.9, floorMap: 2, mapLevels: 3, floorLevels: 4, restMap: 5, restLevels: 6, video: 7, extra: 8, soundLater: 8.5, staged: 9 } as const;
+export const ASSET_RANKS = { soundStart: -1, map: 0, art: 1, sound: 1.5, floorMap: 2, mapLevels: 3, floorLevels: 4, restMap: 5, restLevels: 6, video: 7, extra: 8, soundAhead: 8.3, soundLater: 8.5, staged: 9 } as const;
 
 /**
  * What a state names, by when players hear it: what sounds now, the few tracks after it, and the rest,
@@ -76,7 +77,7 @@ export const ASSET_USES = {
   image: { kind: 'image', rank: ASSET_RANKS.extra },
   /** A quest's, a sheet's or a found note's whole text. */
   text: { kind: 'text', rank: ASSET_RANKS.extra },
-  /** A sound of a mood named as next: as soon as the map and the art players see have gone. */
+  /** A sound of a mood near at hand that does not play: after all that players look at or hear now. */
   audio: { kind: 'audio', rank: ASSET_RANKS.soundAhead },
   /** A sound of a mood nobody asked for yet, or of what plays until its place is known: after everything else. */
   stagedAudio: { kind: 'audio', rank: ASSET_RANKS.staged },

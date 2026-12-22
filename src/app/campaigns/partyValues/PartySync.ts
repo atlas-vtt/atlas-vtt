@@ -1,6 +1,8 @@
 import type { App } from 'obsidian';
 import { characterOf, libraryTokenOf, type PlacedTokenSource } from '../../characters/playerCharacters';
 import type { ResourceRules } from '../../resources/collectionResources';
+import { heldOf } from '../../resources/otherReadings';
+import type { HeldValue } from '../../resources/resourceTypes';
 import type { TokenAsset } from '../../services/AssetService';
 import type { ViewAtlasStore } from '../../storeFactory';
 import { runUntracked } from '../../stores/history';
@@ -8,9 +10,9 @@ import type { CampaignPlay } from '../campaignPlay';
 import { onPlayedCampaignChange } from '../playedCampaign';
 import type { CharacterFiles } from './CharacterFiles';
 import { changesBetween, withChanges, type PartyChangeMap } from './partyChanges';
-import { partyKey, type PartyValue, type PartyValues } from './partyKeys';
+import type { PartyValues } from './partyKeys';
 import { PartyFiles, type PartyCampaigns } from './PartyFiles';
-import { shownSide, withShownSide, type HeldPartyValue } from './partyReadings';
+import { partyPlace, placedValue } from './partyPlaces';
 import type { PartyContext } from './partyReconcile';
 import { PartyReconciler } from './PartyReconciler';
 
@@ -26,6 +28,8 @@ export interface PartySyncDeps {
   tokens: () => readonly TokenAsset[];
   /** What tokens of the map at `mapPath` hold their resources by. */
   resourceRules: (mapPath: string | null) => ResourceRules;
+  /** What a character of the library's `collection` holds its resources by, whatever map it is on. */
+  characterRules: (collection: string) => ResourceRules;
   /** Settles once the campaigns and their characters files were read; nothing is kept before. */
   ready: Promise<void>;
 }
@@ -125,13 +129,19 @@ export class PartySync {
   }
 
   /** The value a campaign keeps of a character's resource, by the rules its maps play by; or undefined. */
-  value(campaignId: string, characterId: string, key: string): HeldPartyValue | undefined {
-    const value = this.kept(campaignId, partyKey(campaignId, characterId, key));
-    return value && shownSide(value, this.files.isResting(campaignId));
+  value(campaignId: string, characterId: string, resourceKey: string): HeldValue | undefined {
+    const values = this.valuesOf(campaignId);
+    const value = values[partyPlace({ campaignId, characterId, resourceKey }, this.rulesOf(characterId), values)];
+    return value && heldOf(value);
   }
 
-  private kept(campaignId: string, key: string): PartyValue | undefined {
-    return (campaignId === this.campaignId ? this.values : this.files.values(campaignId))[key];
+  private valuesOf(campaignId: string): PartyValues {
+    return campaignId === this.campaignId ? this.values : this.files.values(campaignId);
+  }
+
+  private rulesOf(characterId: string): ResourceRules | null {
+    const record = this.deps.tokens().find((token) => token.id === characterId);
+    return record ? this.deps.characterRules(record.collection) : null;
   }
 
   /** The player character a token was placed from (`characterOf`: one of its forms names it), by its library token id, remembered until the library changes; null for a token of no player character. */
@@ -152,9 +162,8 @@ export class PartySync {
    * scene that holds the character shows it, when the campaign is played. False when the campaign
    * cannot be changed (gone, or written by a newer Atlas).
    */
-  setValue(campaignId: string, characterId: string, key: string, value: HeldPartyValue): boolean {
-    const place = partyKey(campaignId, characterId, key);
-    const changes: PartyChangeMap = new Map([[place, withShownSide(this.kept(campaignId, place), value, this.files.isResting(campaignId))]]);
+  setValue(campaignId: string, characterId: string, resourceKey: string, value: HeldValue): boolean {
+    const changes: PartyChangeMap = new Map([placedValue({ campaignId, characterId, resourceKey }, value, this.rulesOf(characterId), this.valuesOf(campaignId))]);
     if (campaignId === this.campaignId) {
       this.take(changes, null);
       return true;

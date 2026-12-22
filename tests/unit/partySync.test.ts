@@ -37,7 +37,7 @@ describe('a played campaign\'s character values', () => {
     // Mirrored, not edited: B has no step of its own for it.
     expect(getHistoryStore(b)!.getState().pastStates).toHaveLength(1);
     await party.sync.flush();
-    expect(onDisk(party)).toEqual({ format: 1, campaignId: CAMPAIGN, characters: { 'pc-ayla': { resources: { hp: { current: 7, max: 20 } } } } });
+    expect(onDisk(party)).toEqual({ format: 1, campaignId: CAMPAIGN, characters: { 'pc-ayla': { resources: { hp: { current: 7, max: 20, reading: 'drains:hp' } } } } });
   });
 
   it('are one for a character\'s forms: every player character linking its note shares them, under the first made', async () => {
@@ -49,7 +49,7 @@ describe('a played campaign\'s character values', () => {
     party.setHp(a, bear!, 6);
     expect(hpIn(a, ayla!)).toBe(6);
     await party.sync.flush();
-    expect(onDisk(party)).toEqual({ format: 1, campaignId: CAMPAIGN, characters: { 'pc-ayla': { resources: { hp: { current: 6, max: 20 } } } } });
+    expect(onDisk(party)).toEqual({ format: 1, campaignId: CAMPAIGN, characters: { 'pc-ayla': { resources: { hp: { current: 6, max: 20, reading: 'drains:hp' } } } } });
   });
 
   it('carry an undo in one view to the others and to the file', async () => {
@@ -148,7 +148,7 @@ describe('a played campaign\'s character values', () => {
     expect(party.sync.setValue(CAMPAIGN, 'pc-bram', 'hp', { current: 30, max: 30 })).toBe(true);
     await party.sync.flush();
     expect(onDisk(party)).toMatchObject({ characters: { 'pc-ayla': { resources: { hp: { current: 12 } } }, 'pc-bram': { resources: { hp: { current: 30 } } } } });
-    expect(a.getState().partyValues[partyKey(CAMPAIGN, 'pc-bram', 'hp')]).toEqual({ current: 30, max: 30 });
+    expect(a.getState().partyValues[partyKey(CAMPAIGN, 'pc-bram', 'hp')]).toEqual({ current: 30, max: 30, reading: 'drains:hp' });
   });
 
   it('write a campaign that is not played into its file alone', async () => {

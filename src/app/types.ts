@@ -5,7 +5,7 @@ import type { SideId } from './types/initiativeRulesTypes';
 import type { LightEmission, TokenVision } from './types/lightingTypes';
 import type { OnOneLevel } from './types/sceneLevelTypes';
 import type { PinLink } from './types/pinLinkTypes';
-import type { OtherReading } from './resources/resourceTypes';
+import type { ResourceHolder } from './resources/resourceTypes';
 
 /**
  * Note pin object that links to an Obsidian note
@@ -69,8 +69,9 @@ export interface BaseToken extends OnOneLevel {
   resources?: Record<string, TokenResourceValue>;
   /** Resource keys whose maximum was set by hand and no longer follows the statblock. */
   overriddenMax?: string[];
-  /** Resources by the rules the map does not play by now; see `src/app/resources/otherReadings.ts`. */
-  otherReadings?: Record<string, OtherReading>;
+  /** Resources by the readings that do not apply now, and which the others are by; see `src/app/resources/otherReadings.ts`. */
+  otherReadings?: ResourceHolder['otherReadings'];
+  shownReadings?: ResourceHolder['shownReadings'];
   id: string;
   x: number;
   y: number;

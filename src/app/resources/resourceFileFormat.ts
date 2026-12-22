@@ -19,7 +19,7 @@ const BARE_STRESS_MAX = 10;
 const HP = 'hp';
 const STRESS = 'stress';
 const HOPE = 'hope';
-const FILE_FIELDS = [HP, STRESS, 'maxStress', HOPE, 'statblockResources', 'maxHpOverridden', 'maxStressOverridden', 'otherReadings'] as const;
+const FILE_FIELDS = [HP, STRESS, 'maxStress', HOPE, 'statblockResources', 'maxHpOverridden', 'maxStressOverridden', 'otherReadings', 'shownReadings'] as const;
 
 function valueOf(raw: unknown, bareMax: number): ResourceValue | null {
   if (isFiniteNumber(raw)) return { current: raw, max: Math.max(raw, bareMax) };

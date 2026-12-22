@@ -1,7 +1,8 @@
 import { statblockResourceValue } from './statblockResourceValues';
 import { holdsValue, startingValue, withCurrent } from './resourceValues';
 import { parseResourceValue, resolveField } from './resourceFields';
-import type { OtherReading, ResourceDefinition, ResourceHolder, ResourceValue } from './resourceTypes';
+import { readingParts } from './otherReadings';
+import type { HeldValue, Reading, ReadingValues, ResourceDefinition, ResourceHolder, ResourceValue } from './resourceTypes';
 import { NO_MEANINGS, type FieldMeanings } from '../statblocks/resolve/fieldMeanings';
 
 /** A statblock's fields with the meanings of its template, as the resolver gives them. */
@@ -75,23 +76,19 @@ export function syncedResources(
   return next;
 }
 
-/** The definitions of `next` that read another statblock field than the definition of their key in `previous`. */
-export function refieldedResources(previous: readonly ResourceDefinition[], next: readonly ResourceDefinition[]): ResourceDefinition[] {
-  const fields = new Map(previous.map((definition) => [definition.key, definition.field]));
-  return next.filter((definition) => fields.has(definition.key) && fields.get(definition.key) !== definition.field);
-}
-
-/** What the token holds by the rules it does not play by, after its statblock changed: each takes the maximum of its own field, as `syncedResources` does. */
+/** What the token holds by the readings that do not apply now, after its statblock changed: each takes the maximum of its own field, as `syncedResources` does. */
 export function syncedReadings(
   token: ResourceHolder,
   record: Readonly<Record<string, unknown>>,
   meanings: FieldMeanings = NO_MEANINGS,
   emptyFields: readonly string[] = [],
-): Record<string, OtherReading> {
-  return Object.fromEntries(Object.entries(token.otherReadings ?? {}).map(([key, other]): [string, OtherReading] => {
-    if (other.byHand) return [key, other];
-    const { value: held, ...rest } = other;
-    const value = syncedResources({ ...(held && { resources: { [key]: held } }) }, record, [{ key, ...other.there }], meanings, emptyFields)[key];
-    return [key, { ...rest, ...(value && { value }) }];
+): Record<string, ReadingValues> {
+  return Object.fromEntries(Object.entries(token.otherReadings ?? {}).map(([key, values]): [string, ReadingValues] => {
+    const synced = Object.entries(values).flatMap(([reading, held]): [string, HeldValue][] => {
+      if (held.maxByHand) return [[reading, held]];
+      const value = syncedResources({ resources: { [key]: held } }, record, [{ key, ...readingParts(reading as Reading) }], meanings, emptyFields)[key];
+      return value ? [[reading, value]] : [];
+    });
+    return [key, Object.fromEntries(synced)];
   }));
 }

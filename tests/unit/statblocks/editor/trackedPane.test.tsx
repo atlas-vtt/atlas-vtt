@@ -47,7 +47,7 @@ vi.mock('../../../../src/app/services/AssetService', async (importOriginal) => {
 });
 vi.mock('../../../../src/app/recovery/characterRest', () => {
   const character = { id: 'mira', name: 'Mira', resources: [], conditions: [], fields: new Map(), resourceValue: () => undefined, conditionValue: () => null, fieldValue: () => undefined, lookup: () => undefined };
-  const rest = { character, holds: [], resourcePlace: () => (place.kept ? { kind: 'party', campaignId: 'camp' } : null) };
+  const rest = { character, definitions: [], holds: [], resourcePlace: () => (place.kept ? { kind: 'party', campaignId: 'camp' } : null) };
   return { characterRestOf: () => rest, characterRest: () => (library.tokens.length > 0 ? rest : null) };
 });
 vi.mock('../../../../src/app/recovery/restWrites', () => ({ writeCharacterResources }));

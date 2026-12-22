@@ -26,6 +26,7 @@ const STATBLOCK_UNLINK_UPDATES = {
   resources: undefined,
   overriddenMax: undefined,
   otherReadings: undefined,
+  shownReadings: undefined,
   difficulty: undefined,
 } as const;
 

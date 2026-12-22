@@ -1,0 +1,137 @@
+import { vi } from 'vitest';
+import { TFile } from 'obsidian';
+import { CampaignService } from '../../src/app/campaigns/CampaignService';
+import { PlayedRules } from '../../src/app/campaigns/playedRules';
+import { copyMapObjects, pasteClipboard } from '../../src/app/clipboard/mapClipboardActions';
+import type { RulesLookup } from '../../src/app/gameSystems/mapRules';
+import { StatblockTokenSync } from '../../src/app/plugin/StatblockTokenSync';
+import { playedResources, resourceRules } from '../../src/app/resources/collectionResources';
+import { tokenFromFile, tokenToFile } from '../../src/app/resources/resourceFileFormat';
+import type { ResourceDefinition } from '../../src/app/resources/resourceTypes';
+import { getHistoryStore } from '../../src/app/stores/history';
+import type { ViewAtlasStore } from '../../src/app/storeFactory';
+import type { TokenEntity } from '../../src/app/types';
+import type { TokenInput } from '../../src/app/types/viewState';
+import { dnd5eSystem } from '../mocks/playedCampaignWorld';
+import { HP, STRESS } from '../mocks/resourceFixtures';
+import { statblockFixture } from '../mocks/statblockTokenSync';
+import { CAMPAIGN, CAMPAIGN_FOLDER, campaignFile, CHARACTERS_PATH, partyDevice, settle, type PartyDevice } from './partyDevice';
+
+/** The collection reads hit points where the campaign reads other ones, and counts stress up where the campaign counts it down. */
+export const COLLECTION: readonly ResourceDefinition[] = [{ ...HP, field: 'hit_point' }, { ...STRESS, field: 'stress', direction: 'fills' }];
+export const SYSTEM: readonly ResourceDefinition[] = [HP, { ...STRESS, field: 'stress', direction: 'drains' }];
+export const OTHER_SYSTEM: readonly ResourceDefinition[] = [{ ...HP, field: 'alt_hp' }, { ...STRESS, field: 'stress', direction: 'drains' }];
+
+export const CAVE = 'atlas-vtt/collections/dungeon/scenes/cave.atlasmap';
+export const TOWER = 'atlas-vtt/collections/dungeon/scenes/tower.atlasmap';
+/** A scene of a collection that reads everything as the campaign does. */
+export const KEEP = 'atlas-vtt/collections/keep/scenes/keep.atlasmap';
+
+const NOTE = 'Party/Sheet.md';
+
+export interface OpenScene {
+  readonly store: ViewAtlasStore;
+  token(id: string): TokenEntity | undefined;
+  /** The token as the scene's file holds it now. */
+  filed(id: string): Record<string, unknown>;
+  close(): void;
+}
+
+/** A game master's Atlas with a campaign whose 5e reads resources otherwise than the scenes' collection; nothing is played yet. */
+export interface ReadingsTable extends PartyDevice {
+  readonly service: CampaignService;
+  readonly statblockReads: ReturnType<typeof vi.fn>;
+  /** Opens a scene as the map view does: it joins the party, its tokens follow the rules, and each new token is prepared for drawing. */
+  open(mapPath: string, tokens: readonly TokenInput[]): OpenScene;
+  definitions(): readonly ResourceDefinition[];
+  /** The note every token links, edited. */
+  editNote(changes: Record<string, unknown>): Promise<void>;
+  undo(scene: OpenScene): void;
+  copy(scene: OpenScene, id: string): Promise<void>;
+  paste(scene: OpenScene): Promise<string>;
+  /** What the campaign's file keeps of Ayla. */
+  kept(): Record<string, Record<string, unknown>> | undefined;
+  close(): void;
+}
+
+/** A token of the library's `assetId`, hurt by the collection's rules. */
+export const hurt = (id: string, assetId: string): TokenInput => ({
+  id, kind: 'character', x: 0, y: 0, name: id, assetId, imagePath: `tokens/${assetId.replace('pc-', '')}.png`, statblockPath: NOTE,
+  resources: { hp: { current: 28, max: 31 }, stress: { current: 2, max: 6 } },
+} as TokenInput);
+
+export async function readingsTable(characters?: unknown): Promise<ReadingsTable> {
+  let sheet: Record<string, unknown> = { name: 'Sheet', hp: 20, hit_point: 31, alt_hp: 50, stress: 6 };
+  let rules: PlayedRules | null = null;
+  const lookup: RulesLookup = {
+    getCollectionForMap: (path) => path.split('/')[2] ?? null,
+    getCollectionSettings: (id) => ({ conditions: [], resources: [...(id === 'keep' ? SYSTEM : COLLECTION)] }),
+    playedSystem: () => rules?.played() ?? null,
+    restingSystem: () => rules?.resting() ?? null,
+  };
+  const device = partyDevice({
+    [`${CAMPAIGN_FOLDER}/campaign.json`]: campaignFile({ system: { ...dnd5eSystem(), resources: SYSTEM } }),
+    ...(characters !== undefined && { [CHARACTERS_PATH]: JSON.stringify({ format: 1, campaignId: CAMPAIGN, characters }) }),
+  }, null, (mapPath) => resourceRules(lookup, mapPath ?? CAVE));
+  await device.ready;
+  const { app } = device.vault;
+  const noteChanged = new Set<(file: TFile) => Promise<void>>();
+  vi.spyOn(app.metadataCache, 'on').mockImplementation(((_name: string, callback: (file: TFile) => Promise<void>) => (noteChanged.add(callback), {})) as never);
+  vi.spyOn(app.metadataCache, 'getFileCache').mockImplementation(() => ({ frontmatter: sheet }) as never);
+  rules = PlayedRules.open(app, device.campaigns, device.play);
+  const { links } = statblockFixture();
+  links.readStatblockRecord.mockImplementation(async () => ({ fields: sheet }));
+  const closes: (() => void)[] = [];
+  return {
+    ...device,
+    service: new CampaignService(device.campaigns),
+    statblockReads: links.readStatblockRecord,
+    open: (mapPath, tokens) => {
+      const store = device.openView();
+      const view = `view-${device.stores.length}`;
+      store.getState().setPersistenceEnabled(false);
+      store.getState().setMapPath(mapPath);
+      const sync = new StatblockTokenSync(app, store, links, () => resourceRules(lookup, mapPath));
+      const stops = [
+        rules!.onChange(() => sync.followRules()),
+        store.subscribe((state, before) => { for (const token of Object.values(state.objects.tokens)) if (!before.objects.tokens[token.id]) void sync.prepareToken(token); }),
+      ];
+      store.getState().addTokens([...tokens]);
+      sync.followRules();
+      const close = (): void => {
+        for (const stop of stops) stop();
+        sync.destroy();
+        device.sync.unregisterStore(view);
+      };
+      closes.push(close);
+      return {
+        store, close,
+        token: (id) => store.getState().objects.tokens[id],
+        filed: (id) => JSON.parse(JSON.stringify(tokenToFile(store.getState().objects.tokens[id]!))) as Record<string, unknown>,
+      };
+    },
+    definitions: () => playedResources(resourceRules(lookup, CAVE)),
+    editNote: async (changes) => {
+      sheet = { ...sheet, ...changes };
+      await Promise.all([...noteChanged].map((changed) => changed(new TFile(NOTE))));
+    },
+    undo: ({ store }) => { getHistoryStore(store)!.getState().undo(); },
+    copy: async ({ store }, id) => { await copyMapObjects(store, [id]); },
+    paste: async ({ store }) => (await pasteClipboard(store, { x: 300, y: 300 }))[0]!,
+    kept: () => (JSON.parse(device.vault.files.get(CHARACTERS_PATH) ?? '{}') as { characters?: Record<string, Record<string, Record<string, unknown>>> }).characters?.['pc-ayla'],
+    close: () => {
+      for (const close of closes.splice(0)) close();
+      device.release();
+      PlayedRules.release(app);
+    },
+  };
+}
+
+/** The scene opened again from what its file holds. */
+export const reopened = (table: ReadingsTable, mapPath: string, scene: OpenScene): OpenScene => {
+  const files = Object.keys(scene.store.getState().objects.tokens).map((id) => scene.filed(id));
+  scene.close();
+  return table.open(mapPath, files.map((file) => tokenFromFile(file) as TokenInput));
+};
+
+export { settle };

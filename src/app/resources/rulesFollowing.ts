@@ -1,20 +1,23 @@
 /**
- * One token following the rules its map plays by: it turns to what it holds by them
- * (`otherReadings.ts`), starts what it holds none of, and reads a resource again whose statblock
- * field changed (`followedToken`, pure; `followStatblockResources` reads the statblocks it wants).
+ * One token following the rules its map plays by: it shows what it holds by their reading of each
+ * resource (`otherReadings.ts`), and starts what it never held by it from its statblock
+ * (`followedToken`, pure; `followStatblockResources` reads the statblocks it wants).
  */
 import { shownFieldsOf } from '../statblocks/model/resolvedTypes';
-import { NO_MEANINGS } from '../statblocks/resolve/fieldMeanings';
-import type { ResourceRules } from './collectionResources';
-import { readingOf, sameReading, turned, withReading } from './otherReadings';
-import { startingValue, withCurrent } from './resourceValues';
+import { playedResources, readingsOf, type ResourceRules } from './collectionResources';
+import { heldValue, readingOf, readingParts, turned } from './otherReadings';
+import { isSpent, spentValue, startingValue } from './resourceValues';
 import { restartAtStart, syncedResources, type StatblockFields } from './statblockResourceSync';
-import type { OtherReading, ResourceDefinition, ResourceHolder, ResourceValue } from './resourceTypes';
-import { statblockResourceValue } from './statblockResourceValues';
+import type { HeldValue, Reading, ResourceDefinition, ResourceHolder } from './resourceTypes';
 
 export interface LinkedToken extends ResourceHolder {
   statblockPath?: string | undefined;
 }
+
+/** How the collection of a map reads its resources, by key. */
+export type CollectionReadings = ReadonlyMap<string, Reading>;
+
+export const collectionReadings = ({ collection }: ResourceRules): CollectionReadings => new Map(collection.map((each) => [each.key, readingOf(each)]));
 
 export interface Followed<T> {
   token: T;
@@ -22,101 +25,55 @@ export interface Followed<T> {
   wantsStatblock: boolean;
 }
 
-const byKey = (definitions: readonly ResourceDefinition[]): Map<string, ResourceDefinition> => new Map(definitions.map((each) => [each.key, each]));
-
-/** The resources both rules track but read otherwise, by key: a token holds one value for each. */
-export function readApart({ collection, campaign, known }: ResourceRules): Map<string, { collection: ResourceDefinition; campaign: ResourceDefinition }> {
-  const own = known ? byKey(collection) : new Map<string, ResourceDefinition>();
-  return new Map((campaign ?? []).flatMap((definition): [string, { collection: ResourceDefinition; campaign: ResourceDefinition }][] => {
-    const other = own.get(definition.key);
-    return other && !sameReading(other, definition) ? [[definition.key, { collection: other, campaign: definition }]] : [];
-  }));
-}
-
-/** What a token holding `held` by `from` holds by `to`, which it takes up for the first time; undefined for none. */
-function takenUp(held: ResourceValue | undefined, from: ResourceDefinition, to: ResourceDefinition, statblock: StatblockFields | null): ResourceValue | undefined {
-  const fields = statblock ? shownFieldsOf(statblock) : {};
-  const meanings = statblock?.meanings ?? NO_MEANINGS;
-  const opposite = from.direction !== to.direction && from.direction !== 'static' && to.direction !== 'static';
-  const read = statblockResourceValue(fields, to, meanings);
-  if (!read) {
-    const kept = held && opposite ? withCurrent(held, held.max - held.current) : held;
-    return syncedResources({ ...(kept && { resources: { [to.key]: kept } }) }, fields, [to], meanings, statblock?.emptyFields)[to.key];
-  }
-  if (!held || from.direction === 'static' || to.direction === 'static') return read;
-  if (held.current === startingValue(from, held.max).current) return read;
-  return withCurrent(read, opposite ? held.max - held.current : held.current);
+/**
+ * What a token starts with by a reading it holds nothing by: what its statblock gives, full, or
+ * spent where it is spent by the reading it comes from (`held` by `from`). A statblock that says
+ * nothing of the resource leaves its maximum as it is.
+ */
+function started(definition: ResourceDefinition, statblock: StatblockFields | null, held: HeldValue | undefined, from: Reading): HeldValue | undefined {
+  const { key } = definition;
+  const kept = held && startingValue(definition, held.max);
+  const start = syncedResources({ ...(kept && { resources: { [key]: kept } }) }, statblock ? shownFieldsOf(statblock) : {}, [definition], statblock?.meanings, statblock?.emptyFields, (_definition, _held, fresh) => fresh)[key];
+  if (!start || !held) return start;
+  return { ...(isSpent(readingParts(from), held) ? spentValue(definition, start.max) : start), ...(start === kept && held.maxByHand && { maxByHand: true as const }) };
 }
 
 /**
- * `token` by `rules`. `refielded` names the resources whose definition reads another statblock
- * field than when the token last followed. `statblock` is undefined while it was not read, null
- * where there is none to read; without it the token does what it can and says it wants it.
+ * `token` by `rules`. `before` is how its collection read its resources when the token last
+ * followed. `statblock` is undefined while it was not read, null where there is none to read;
+ * without it the token does what it can and says it wants it.
  */
-export function followedToken<T extends LinkedToken>(token: T, rules: ResourceRules, refielded: ReadonlySet<string>, statblock: StatblockFields | null | undefined): Followed<T> {
-  // What the map's own collection reads is not known: nothing can be turned or started without a guess
+export function followedToken<T extends LinkedToken>(token: T, rules: ResourceRules, before: CollectionReadings, statblock: StatblockFields | null | undefined): Followed<T> {
+  // What the map's own collection reads is not known: nothing can be put aside or started without a guess
   if (!rules.known && rules.campaign) return { token, wantsStatblock: false };
   const linked = Boolean(token.statblockPath);
-  const read = statblock !== undefined || !linked;
-  const playing = rules.plays === 'campaign' ? rules.campaign ?? [] : [];
-  const apart = rules.plays === 'campaign' ? readApart(rules) : new Map<never, never>();
+  const applying = new Map(playedResources(rules).map((definition) => [definition.key, definition]));
   let next = token;
   let wantsStatblock = false;
-  const other = (key: string): OtherReading | undefined => next.otherReadings?.[key];
-
-  if (rules.known) {
-    for (const [key, held] of Object.entries(token.otherReadings ?? {})) {
-      const campaign = apart.get(key)?.campaign;
-      if (held.away && !(campaign && sameReading(campaign, held.here) && !(held.unread && statblock))) next = turned(next, key);
+  for (const key of new Set([...applying.keys(), ...rules.collection.map((each) => each.key), ...Object.keys(token.shownReadings ?? {})])) {
+    const mark = token.shownReadings?.[key];
+    const definition = applying.get(key) ?? rules.collection.find((each) => each.key === key);
+    const { home, shown: to } = readingsOf(rules, key) ?? { home: mark!.home, shown: mark!.home };
+    const from = mark?.shown ?? before.get(key) ?? home;
+    const held = heldValue(next, key);
+    if (from !== to && !mark && to === home) {
+      // The collection itself reads another field now: a correction of the one value it has, not another rule set
+      if (!held || !linked || held.maxByHand || !definition) continue;
+      wantsStatblock ||= statblock === undefined;
+      const value = statblock && syncedResources(next, shownFieldsOf(statblock), [definition], statblock.meanings, statblock.emptyFields, restartAtStart)[key];
+      if (statblock && value !== next.resources?.[key]) next = turned({ ...next, resources: { ...next.resources, [key]: value } } as T, key, home, home, home);
+      continue;
     }
-  }
-
-  /** Starts `definition` where the token holds none of it, and reads it again where its field changed. */
-  const follow = (definition: ResourceDefinition): void => {
-    const { key } = definition;
-    const beside = other(key);
-    const held = next.resources?.[key];
-    const byHand = next.overriddenMax?.includes(key) === true;
-    const stale = held !== undefined && !beside?.away && (refielded.has(key) || (rules.known && beside !== undefined && !sameReading(beside.here, readingOf(definition))));
-    if (!linked || (held && !stale)) return;
-    if (!statblock) {
-      wantsStatblock ||= !read && !(held && byHand);
-      return;
-    }
-    const fields = shownFieldsOf(statblock);
-    const value = !held ? statblockResourceValue(fields, definition, statblock.meanings) ?? undefined
-      : byHand ? held
-        : syncedResources(next, fields, [definition], statblock.meanings, statblock.emptyFields, restartAtStart)[key];
-    if (value === held && !(beside && stale)) return;
-    next = withReading(next, key, value, byHand, beside && { ...beside, here: beside.away ? beside.here : readingOf(definition), ...(value && { beside: value }) });
-  };
-
-  const own = new Set(rules.collection.map(({ key }) => key));
-  for (const definition of rules.collection) if (!other(definition.key)?.away) follow(definition);
-  for (const definition of playing) if (!own.has(definition.key)) follow(definition);
-
-  for (const [key, { collection, campaign }] of apart) {
-    const beside = other(key);
-    if (beside && !beside.away && sameReading(beside.there, readingOf(campaign)) && !beside.unread) next = turned(next, key);
-    else if (!beside?.away) {
-      if (!read) {
+    const known = from === to ? held : next.otherReadings?.[key]?.[to];
+    let start: HeldValue | undefined;
+    if (!known && definition) {
+      if (linked && statblock === undefined) {
         wantsStatblock = true;
         continue;
       }
-      const held = next.resources?.[key];
-      const byHand = next.overriddenMax?.includes(key) === true;
-      const value = byHand ? held : takenUp(held, collection, campaign, statblock ?? null);
-      next = turned(withReading(next, key, held, byHand, {
-        here: readingOf(collection),
-        there: readingOf(campaign),
-        ...(value && { value }),
-        ...(byHand && { byHand: true as const }),
-        ...(held && { beside: held }),
-        ...(linked && !statblock && { unread: true as const }),
-      }), key);
+      start = started(definition, statblock ?? null, from === to ? undefined : held, from);
     }
-    wantsStatblock ||= !read && other(key)?.unread === true;
-    follow(campaign);
+    if (start || from !== to || mark?.home !== (home === to ? undefined : home)) next = turned(next, key, from, to, home, start);
   }
   return { token: next, wantsStatblock };
 }
@@ -135,19 +92,18 @@ export interface ResourceTokens {
 export async function followStatblockResources(
   host: ResourceTokens,
   rules: () => ResourceRules,
-  refielded: readonly ResourceDefinition[],
+  before: CollectionReadings,
   readStatblock: (path: string) => Promise<StatblockFields | null>,
 ): Promise<void> {
-  const changed = new Set(refielded.map(({ key }) => key));
   const settle = (statblocks: ReadonlyMap<string, StatblockFields | null>): Set<string> => {
     const now = rules();
     const wanted = new Set<string>();
     const entries: Parameters<ResourceTokens['apply']>[0] = [];
     for (const [id, token] of Object.entries(host.tokens())) {
-      const followed = followedToken(token, now, changed, token.statblockPath ? statblocks.get(token.statblockPath) : null);
+      const followed = followedToken(token, now, before, token.statblockPath ? statblocks.get(token.statblockPath) : null);
       if (followed.wantsStatblock && token.statblockPath) wanted.add(token.statblockPath);
-      const { resources, overriddenMax, otherReadings } = followed.token;
-      if (followed.token !== token) entries.push({ id, changes: { resources: resources ?? {}, overriddenMax, otherReadings } });
+      const { resources, overriddenMax, otherReadings, shownReadings } = followed.token;
+      if (followed.token !== token) entries.push({ id, changes: { resources: resources ?? {}, overriddenMax, otherReadings, shownReadings } });
     }
     if (entries.length > 0) host.apply(entries);
     return wanted;

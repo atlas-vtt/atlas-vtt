@@ -1,6 +1,7 @@
 /**
  * A player character as a rest reads it in this app: the recovery buttons its note's template
- * offers, its collection's resources and conditions, and where each of
+ * offers, the resources and conditions of the rules that apply (the played campaign's system, else
+ * its collection's), and where each of
  * its values is held now. A resource is read from the character's token on an open map (one on
  * screen first), else from the values the played campaign keeps of it; a condition from its token
  * on an open map; counters and `@` references from the note (`statblockLookup`: `@level`, `@str.mod`), where
@@ -15,11 +16,12 @@ import { PartySync } from '../campaigns/partyValues/PartySync';
 import { characterOf, libraryTokenOf } from '../characters/playerCharacters';
 import { playerCharacterOfNote } from '../characters/noteCharacter';
 import { shownRecord } from '../online/gm/book/playerAccess.ts';
-import { collectionResources } from '../resources/collectionResources';
+import { characterResourceRules, playedResources } from '../resources/collectionResources';
 import { resourceOfField, trackedResources } from '../resources/trackedResources';
-import type { ResourceValue } from '../resources/resourceTypes';
+import type { ResourceDefinition, ResourceValue } from '../resources/resourceTypes';
 import { AssetService, type TokenAsset } from '../services/AssetService';
 import { openMapViews } from '../services/collectionScenes';
+import { rulesLookup } from '../services/mapRules';
 import type { ViewAtlasStore } from '../storeFactory';
 import { withHeaderFields } from '../statblocks/model/templateHeader';
 import type { StatblockTemplate, TemplateId } from '../statblocks/model/templateTypes';
@@ -60,6 +62,8 @@ export interface CharacterRest {
   readonly record: FieldRecord;
   readonly buttons: readonly RecoveryButton[];
   readonly character: RestCharacter;
+  /** The resources of the rules that apply, without the numbers the template tracks. */
+  readonly definitions: readonly ResourceDefinition[];
   /** The character's tokens on every open map, the one on screen first. */
   readonly holds: readonly TokenHold[];
   /** Where each resource the character holds was read. */
@@ -105,7 +109,8 @@ function tokenHolding(holds: readonly TokenHold[], key: string): { store: ViewAt
 
 /** The character `asset` resting with its note `note`, as this app holds it now. */
 export function characterRestOf(app: App, asset: TokenAsset, note: RestNote): CharacterRest {
-  const settings = AssetService.getInstance(app).getCollectionSettings(asset.collection);
+  const lookup = rulesLookup(app);
+  const definitions = playedResources(characterResourceRules(lookup, asset.collection));
   const buttons = note.template.recovery ?? NO_BUTTONS;
   const holds = characterHolds(app, asset);
   const sync = PartySync.forApp(app);
@@ -114,11 +119,10 @@ export function characterRestOf(app: App, asset: TokenAsset, note: RestNote): Ch
   // that reads it must not fill it from a field hidden from them, since its player is shown the rest
   const shownFields = withHeaderFields(note.template).fields;
   const playerSees = statblockLookup(note.template, shownRecord(note.record, note.template, shownFields), shownFields);
-  const lookup = statblockLookupWith(note.template, note.record, note.template.fields, playerSees);
+  const references = statblockLookupWith(note.template, note.record, note.template.fields, playerSees);
   const fields = new Map(note.template.fields.map((field) => [field.key, field]));
 
-  const collection = collectionResources(settings);
-  const tracked = new Map(trackedResources(note.template, collection).map((each) => [each.definition.key, each]));
+  const tracked = new Map(trackedResources(note.template, definitions).map((each) => [each.definition.key, each]));
   const readIn = (record: FieldRecord) => (key: string): ReturnType<typeof readField>['value'] => {
     const field = fields.get(key);
     return field ? readField(record, field).value : undefined;
@@ -156,10 +160,10 @@ export function characterRestOf(app: App, asset: TokenAsset, note: RestNote): Ch
   const character: RestCharacter = {
     id: asset.id,
     name: asset.name,
-    resources: [...collection, ...[...tracked.values()].map((each) => each.definition)],
+    resources: [...definitions, ...[...tracked.values()].map((each) => each.definition)],
     // A static resource is found too: the rest then says it changes none
-    resourceOf: resourceOfField(note.template, collection, true),
-    conditions: settings.conditions ?? [],
+    resourceOf: resourceOfField(note.template, definitions, true),
+    conditions: (lookup.playedSystem()?.settings ?? lookup.getCollectionSettings(asset.collection)).conditions ?? [],
     fields,
     resourceValue,
     conditionValue: (id) => {
@@ -169,9 +173,9 @@ export function characterRestOf(app: App, asset: TokenAsset, note: RestNote): Ch
       return (token.conditions ?? []).includes(id) ? conditionValue(token, id) : 0;
     },
     fieldValue: read,
-    lookup,
+    lookup: references,
   };
-  return { asset, ...note, buttons, character, holds, resourcePlace };
+  return { asset, ...note, buttons, character, definitions, holds, resourcePlace };
 }
 
 /**

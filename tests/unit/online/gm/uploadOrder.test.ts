@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { ASSET_RANKS, ASSET_USES, pyramidRank, type AssetUse } from '@/app/online/gm/assets/assetUses.ts';
 import { UploadQueue } from '@/app/online/gm/assets/uploadQueue.ts';
-import { heardFrom } from '@/app/online/gm/sound/playRefs.ts';
+import { heardFrom, PlayRefs } from '@/app/online/gm/sound/playRefs.ts';
+import type { SoundRefs } from '@/app/online/gm/sound/soundRefs.ts';
 import type { MusicPlay, TableSound } from '@/app/sound/soundTypes';
 
 const NOW = 1_000_000;
@@ -35,6 +36,7 @@ describe('the order players are sent things in', () => {
     const table = sound({ music: music('Battle', 6), outgoing: [music('Tavern', 3, { at: NOW - 100, ms: 3000 })] });
     expect(order({
       'a scene open beside it': { rank: ASSET_RANKS.staged },
+      'a mood the scene links': ASSET_USES.audio,
       'a handout': ASSET_USES.image,
       'the map\'s video': ASSET_USES.video,
       'the map, close up': { rank: pyramidRank('presented', true) },
@@ -45,7 +47,7 @@ describe('the order players are sent things in', () => {
       'Battle 1, start',
       'the map', 'a token',
       'Battle 1', 'Battle 2', 'Battle 3', 'Battle 4',
-      'another floor\'s map', 'the map, close up', 'the map\'s video', 'a handout',
+      'another floor\'s map', 'the map, close up', 'the map\'s video', 'a handout', 'a mood the scene links',
       'Battle 5', 'Battle 6', 'Tavern 1', 'Tavern 2', 'Tavern 3',
       'a scene open beside it',
     ]);
@@ -54,5 +56,21 @@ describe('the order players are sent things in', () => {
   it('leaves a sound the GM stopped until nothing else waits', () => {
     expect(order({ 'a handout': ASSET_USES.image, 'the map': ASSET_USES.map }, sound({ silenced: true, music: music('Battle', 2) })))
       .toEqual(['the map', 'a handout', 'Battle 1', 'Battle 2']);
+  });
+});
+
+describe('looking again at which tracks are near', () => {
+  it.each([
+    ['a list that plays', sound({ music: music('Battle', 6) }), 1],
+    ['a sound the GM stopped', sound({ silenced: true, music: music('Battle', 6) }), 0],
+    ['a mood that is leaving, with nothing after it', sound({ outgoing: [music('Tavern', 6, { at: NOW - 100, ms: 3000 })] }), 0],
+  ])('waits only where the list moves on: %s', (_name, table, waits) => {
+    const waiting = new Set<number>();
+    const timers = { now: () => NOW, setTimer: () => (waiting.add(waiting.size + 1), waiting.size), clearTimer: (id: number) => void waiting.delete(id) };
+    const refs = { settled: () => true, named: () => true, known: () => ({}), wireKey: (key: string) => key } as unknown as SoundRefs;
+    const play = new PlayRefs({ refs, timers, table: () => table, now: () => NOW, attached: () => true, again: () => undefined, playOrder: () => undefined });
+    play.told();
+    expect(waiting.size).toBe(waits);
+    play.stop();
   });
 });

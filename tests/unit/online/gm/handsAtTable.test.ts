@@ -56,4 +56,21 @@ describe('hands raised at a running table', () => {
     expect(table.online.table?.hands.list().map(({ name }) => name)).toEqual(['Ben']);
     table.online.stop();
   });
+
+  it('are told once when the GM\'s link is back, and go down with a player the GM removes while it is gone', async () => {
+    const table = await openTable(new BookShelf(), [...PLAYERS, { id: 'c'.repeat(20), name: 'Cid' }]);
+    for (const player of [ANA, BEN, 'c'.repeat(20)]) table.from(player, { t: 'hand', up: true });
+    await advance(1_000);
+    table.relay.outbox.close(1006);
+    table.online.table?.kick(BEN);
+    expect(table.online.table?.hands.list().map(({ name }) => name)).toEqual(['Ana', 'Cid']);
+    await advance(1_000);
+    const heard = (): number => table.pages.of(ANA).inbox.filter((body) => body.t === 'hands').length;
+    const before = heard();
+    table.relay.outbox.welcome([PLAYERS[0]!]);
+    await advance(2_000);
+    expect(upOn(table, ANA)).toEqual(['Ana']);
+    expect(heard()).toBe(before + 1);
+    table.online.stop();
+  });
 });

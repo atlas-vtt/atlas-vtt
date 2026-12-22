@@ -63,32 +63,24 @@ export interface VisibleResource {
   slot: number;
 }
 
-/** How rules read a resource: the statblock field that gives its maximum, and which way it counts. */
-export type ResourceReading = Pick<ResourceDefinition, 'field' | 'direction'>;
+/** How rules read a resource: which way it counts and the statblock field that gives its maximum, as `drains:hp`. */
+export type Reading = `${ResourceDirection}:${string}`;
 
-/** What a token holds of a resource by rules other than those `resources` holds it by (`otherReadings.ts`). */
-export interface OtherReading {
-  /** How `resources` reads it. */
-  here: ResourceReading;
-  /** How `value` reads it. */
-  there: ResourceReading;
-  /** The value by the other rules; without one the token holds none by them. */
-  value?: ResourceValue;
-  /** The other value's maximum was set by hand. */
-  byHand?: true;
-  /** What `resources` held when `value` last agreed with it: what differs since is carried over. */
-  beside?: ResourceValue;
-  /** `resources` holds it by the played campaign's system, `value` by the collection's rules. Never in a file. */
-  away?: true;
-  /** The statblock could not be read when the token took the campaign's reading, so it is read again. */
-  unread?: true;
+/** A value with whether its maximum was set by hand. */
+export interface HeldValue extends ResourceValue {
+  maxByHand?: true;
 }
+
+/** A resource's values, one for each reading (`otherReadings.ts`). */
+export type ReadingValues = Record<Reading, HeldValue>;
 
 /** The part of a token that holds resources. */
 export interface ResourceHolder {
   resources?: Record<string, ResourceValue> | undefined;
   /** Keys whose maximum was set by hand and no longer follows the statblock. */
   overriddenMax?: string[] | undefined;
-  /** What it holds by the other rules, where a campaign's system reads a resource otherwise than the collection's. */
-  otherReadings?: Record<string, OtherReading> | undefined;
+  /** What it holds by the readings that do not apply now. */
+  otherReadings?: Record<string, ReadingValues> | undefined;
+  /** Where `resources` is not by the reading of the map's collection: that one, and the one it is by. Never in a file. */
+  shownReadings?: Record<string, { home: Reading; shown: Reading }> | undefined;
 }

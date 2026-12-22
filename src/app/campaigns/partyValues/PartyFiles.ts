@@ -1,6 +1,5 @@
 import { campaignFolderOf } from '../campaignPaths';
 import type { CampaignStorage } from '../CampaignFiles';
-import type { Campaign } from '../campaignTypes';
 import { parseCampaign } from '../campaignValidation';
 import type { CharacterFiles } from './CharacterFiles';
 import { charactersPathIn, emptyCharacters, isWritable, partyValuesOf, withPartyChanges, type StoredCharacters } from './charactersFile';
@@ -14,18 +13,9 @@ export type PartyCampaigns = CampaignStorage & { pathOf(id: string): string | nu
 export class PartyFiles {
   constructor(private readonly campaigns: PartyCampaigns, private readonly characters: CharacterFiles) {}
 
-  private campaign(campaignId: string): Campaign | null {
-    const entry = this.campaigns.entries().find((stored) => stored.id === campaignId);
-    return entry ? parseCampaign(entry) : null;
-  }
-
-  /** Whether the campaign's maps play by their collections' rules while it keeps a system of its own. */
-  isResting(campaignId: string): boolean {
-    return this.campaign(campaignId)?.restingSystem !== undefined;
-  }
-
   isWritable(campaignId: string): boolean {
-    const campaign = this.campaign(campaignId);
+    const entry = this.campaigns.entries().find((stored) => stored.id === campaignId);
+    const campaign = entry ? parseCampaign(entry) : null;
     if (!campaign || campaign.readOnly === true) return false;
     const stored = this.stored(campaignId);
     return !stored || isWritable(stored);

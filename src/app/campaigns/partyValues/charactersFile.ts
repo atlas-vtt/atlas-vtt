@@ -2,12 +2,15 @@
  * `characters.json` in a campaign's folder: the values the campaign keeps of its player
  * characters, beside `campaign.json` so a sync conflict over values never costs the campaign
  * itself. `{ format, campaignId, characters: { <library token id>: { resources: { <key>:
- * { current, max, maxByHand?, collection? } } } } }` (`collection`: the same by the rules of the
- * character's collection, `partyReadings.ts`); fields Atlas does not know are kept.
+ * { current, max, maxByHand?, reading? } }, readings?: { <key>: { <reading>: { current, max,
+ * maxByHand? } } } } } }` (`readings`: the same by other readings than the campaign's own,
+ * `partyPlaces.ts`); fields Atlas does not know are kept.
  */
 
 import type { RecordLayout, StoredRecord } from '../../services/recordFiles/recordLayout';
 import { campaignFileLayout } from '../campaignFileLayout';
+import { heldOf, readOtherReadings } from '../../resources/otherReadings';
+import type { Reading } from '../../resources/resourceTypes';
 import { isRecord } from '../../utils/guards';
 import { partyKey, readPartyKey, readPartyValue, type PartyValue, type PartyValues } from './partyKeys';
 
@@ -53,6 +56,9 @@ export function partyValuesOf(stored: StoredCharacters): PartyValues {
       const value = key !== '' && key.length <= MAX_KEY ? readPartyValue(raw) : null;
       if (value) values[partyKey(stored.id, characterId, key)] = value;
     }
+    for (const [key, held] of Object.entries(readOtherReadings(entry.readings) ?? {}).slice(0, MAX_VALUES)) {
+      for (const [reading, value] of Object.entries(held)) values[partyKey(stored.id, characterId, key, reading as Reading)] = value;
+    }
   }
   return values;
 }
@@ -71,9 +77,16 @@ export function withPartyChanges(stored: StoredCharacters, changes: PartyChanges
     const parts = readPartyKey(key);
     if (parts?.campaignId !== stored.id) continue;
     const entry = isRecord(characters[parts.characterId]) ? characters[parts.characterId] as Record<string, unknown> : {};
+    const { resourceKey, reading } = parts;
+    if (reading) {
+      const readings = isRecord(entry.readings) ? entry.readings : {};
+      const held = isRecord(readings[resourceKey]) ? readings[resourceKey] : {};
+      characters[parts.characterId] = { ...entry, readings: { ...readings, [resourceKey]: { ...held, [reading]: value && heldOf(value) } } };
+      continue;
+    }
     const resources: Record<string, unknown> = isRecord(entry.resources) ? { ...entry.resources } : {};
-    if (value) resources[parts.resourceKey] = { current: value.current, max: value.max, ...(value.maxByHand && { maxByHand: true }), ...(value.collection && { collection: value.collection }) };
-    else delete resources[parts.resourceKey];
+    if (value) resources[resourceKey] = { ...heldOf(value), ...(value.reading && { reading: value.reading }) };
+    else delete resources[resourceKey];
     characters[parts.characterId] = { ...entry, resources };
   }
   return { ...stored, characters };

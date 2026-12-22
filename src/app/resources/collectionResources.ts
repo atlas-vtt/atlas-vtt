@@ -3,7 +3,8 @@ import { collectionRulesForMap, rulesForMap, type MapRules, type RulesLookup } f
 import type { CollectionSettings } from '../types/collectionSettingsTypes';
 import type { SystemPreset } from '../types/systemPresetTypes';
 import { HP_RESOURCE, withLegacyBars } from './resourceDefinitions';
-import { MAX_RESOURCES, type ResourceDefinition } from './resourceTypes';
+import { readingOf, readingParts } from './otherReadings';
+import { MAX_RESOURCES, type Reading, type ResourceDefinition } from './resourceTypes';
 
 /**
  * The resources of a collection. One saved before resources existed reads as its
@@ -61,9 +62,7 @@ export interface ResourceRules {
 
 export type ResourceRulesProvider = () => ResourceRules;
 
-/** The resources a token on the map at `mapPath` holds by its collection's rules and by the played campaign's. */
-export function resourceRules(lookup: RulesLookup, mapPath: string | null | undefined): ResourceRules {
-  const own = collectionRulesForMap(lookup, mapPath);
+function rulesBeside(lookup: RulesLookup, own: MapRules): ResourceRules {
   const played = lookup.playedSystem();
   const campaign = played?.settings ?? lookup.restingSystem?.() ?? null;
   return {
@@ -74,6 +73,39 @@ export function resourceRules(lookup: RulesLookup, mapPath: string | null | unde
   };
 }
 
+/** The resources a token on the map at `mapPath` holds by its collection's rules and by the played campaign's. */
+export const resourceRules = (lookup: RulesLookup, mapPath: string | null | undefined): ResourceRules =>
+  rulesBeside(lookup, collectionRulesForMap(lookup, mapPath));
+
+/** The same for a character of the collection `id`, whatever map it is on. */
+export const characterResourceRules = (lookup: RulesLookup, id: string): ResourceRules =>
+  rulesBeside(lookup, { source: { kind: 'collection', id }, settings: lookup.getCollectionSettings(id) });
+
 /** The resources that apply now. */
 export const playedResources = ({ collection, campaign, plays }: ResourceRules): readonly ResourceDefinition[] =>
   (plays === 'campaign' && campaign ? campaign : collection);
+
+/** Every resource a map's tokens show or keep for later in `resources`: those that apply now, and the collection's further ones. */
+export function heldResources(rules: ResourceRules): readonly ResourceDefinition[] {
+  const played = playedResources(rules);
+  return [...played, ...rules.collection.filter(({ key }) => !played.some((each) => each.key === key))];
+}
+
+const readingIn = (definitions: readonly ResourceDefinition[] | null, key: string): Reading | undefined => {
+  const definition = definitions?.find((each) => each.key === key);
+  return definition && readingOf(definition);
+};
+
+/** How the campaign's own system reads `key`; undefined where it has none or does not track it. */
+export const campaignReading = ({ campaign }: ResourceRules, key: string): Reading | undefined => readingIn(campaign, key);
+
+/**
+ * By which reading the rules have a token hold `key`: `home` the collection's, `shown` the one that
+ * applies now. A resource only the campaign tracks is at home the number a statblock may keep under
+ * that name. Null where neither tracks it.
+ */
+export function readingsOf(rules: ResourceRules, key: string): { home: Reading; shown: Reading } | null {
+  const campaign = campaignReading(rules, key);
+  const home = readingIn(rules.collection, key) ?? (campaign && readingOf({ ...readingParts(campaign), field: key }));
+  return home ? { home, shown: (rules.plays === 'campaign' && campaign) || home } : null;
+}

@@ -308,6 +308,8 @@ export class OnlineTable {
     this.roster.kicked(player);
     this.connection.kick(player);
     this.ownership.remove(player);
+    // The relay says who left only while the GM's own link stands
+    this.hands.playerLeft(player);
   }
 
   start(): void {

@@ -55,7 +55,7 @@ export interface PartyDevice {
 }
 
 /** A device: its vault with the campaign, the campaign played, and the sync over it. */
-export function partyDevice(files: Record<string, string> = { [`${CAMPAIGN_FOLDER}/campaign.json`]: campaignFile() }, playing: string | null = CAMPAIGN, resourceRules: () => ResourceRules = () => collectionOnly([HP])): PartyDevice {
+export function partyDevice(files: Record<string, string> = { [`${CAMPAIGN_FOLDER}/campaign.json`]: campaignFile() }, playing: string | null = CAMPAIGN, resourceRules: (mapPath: string | null) => ResourceRules = () => collectionOnly([HP])): PartyDevice {
   const vault = createInMemoryApp({ files });
   const { app } = vault;
   const campaigns = CampaignFiles.open(app);
@@ -63,7 +63,7 @@ export function partyDevice(files: Record<string, string> = { [`${CAMPAIGN_FOLDE
   const play = CampaignPlay.forApp(app);
   if (playing !== null) play.play(playing);
   const ready = campaigns.load().then(() => characters.load());
-  const sync = new PartySync({ app, campaigns, play, characters, tokens: () => LIBRARY, resourceRules, ready });
+  const sync = new PartySync({ app, campaigns, play, characters, tokens: () => LIBRARY, resourceRules, characterRules: () => resourceRules(null), ready });
   const stores: ViewAtlasStore[] = [];
   return {
     vault, campaigns, characters, sync, play, stores, ready,

@@ -1,8 +1,10 @@
+import { readingsOf, type ResourceRules } from '../../resources/collectionResources';
+import { heldValue } from '../../resources/otherReadings';
 import { clampValue } from '../../resources/resourceValues';
+import type { Reading } from '../../resources/resourceTypes';
 import type { TokenEntity } from '../../types';
-import type { ResourceRules } from '../../resources/collectionResources';
-import { PartyReadings, tokenPartyValue, type HeldPartyValue } from './partyReadings';
-import { partyKey, readPartyKey, samePartyValue, type PartyKey, type PartyValue, type PartyValues } from './partyKeys';
+import { readPartyKey, samePartyValue, type PartyKey, type PartyValue, type PartyValues } from './partyKeys';
+import { partyPlace, placedValue } from './partyPlaces';
 
 type Tokens = Readonly<Record<string, TokenEntity>>;
 
@@ -27,15 +29,15 @@ export interface PartyWrite {
   readonly party: Readonly<Record<PartyKey, PartyValue>>;
 }
 
-/** A character's values, by resource key. */
+/** A character's values by the reading that applies to the map, by resource key. */
 type CharacterValues = Map<string, PartyValue>;
 
-/** The campaign's values, by character. */
-function indexOf(party: PartyValues, campaignId: string): Map<string, CharacterValues> {
+/** The campaign's values by the readings that apply to the map, by character. */
+function indexOf(party: PartyValues, { campaignId }: PartyContext, rules: ResourceRules | null): Map<string, CharacterValues> {
   const characters = new Map<string, CharacterValues>();
   for (const [key, value] of Object.entries(party)) {
     const parts = readPartyKey(key);
-    if (parts?.campaignId !== campaignId) continue;
+    if (parts?.campaignId !== campaignId || partyPlace(parts, rules, party) !== key) continue;
     let values = characters.get(parts.characterId);
     if (!values) characters.set(parts.characterId, (values = new Map<string, PartyValue>()));
     values.set(parts.resourceKey, value);
@@ -43,12 +45,22 @@ function indexOf(party: PartyValues, campaignId: string): Map<string, CharacterV
   return characters;
 }
 
+/** By which reading the token shows `key`: its map's collection's unless it says otherwise. */
+const shownBy = (token: TokenEntity, key: string, rules: ResourceRules | null): Reading | undefined =>
+  token.shownReadings?.[key]?.shown ?? (rules ? readingsOf(rules, key)?.home : undefined);
+
+/** Whether the token shows `key` by the reading that applies. One that does not yet neither gives to the party nor takes from it. */
+function inStep(token: TokenEntity, key: string, rules: ResourceRules | null): boolean {
+  if (!rules) return true;
+  return (rules.known || !rules.campaign) && shownBy(token, key, rules) === readingsOf(rules, key)?.shown;
+}
+
 /**
  * The token with the party's `values`: the current value, and the maximum where it was set by
  * hand (else the token keeps its own, which its statblock gives it, and takes the party's only
  * for a value it holds none of). The same token when nothing changes.
  */
-export function withPartyValues(token: TokenEntity, values: Iterable<[string, HeldPartyValue]>): TokenEntity {
+export function withPartyValues(token: TokenEntity, values: Iterable<[string, PartyValue]>): TokenEntity {
   let resources = token.resources;
   const overridden = new Set(token.overriddenMax ?? []);
   let overrideChanged = false;
@@ -71,38 +83,50 @@ export function withPartyValues(token: TokenEntity, values: Iterable<[string, He
   return next;
 }
 
-/** Collects a pass's writes against the scene it started from. */
+/** Collects a pass's writes against the scene it started from, by the rules of its map. */
 class PassWrites {
   readonly tokens: Record<string, TokenEntity> = {};
   readonly party: Record<PartyKey, PartyValue> = {};
-  private rules: PartyReadings | null = null;
+
+  private index: Map<string, CharacterValues> | null = null;
+  private mapRules: ResourceRules | null | undefined;
 
   constructor(private readonly scene: PartyScene, private readonly context: PartyContext) {}
 
-  /** By which rules the map's tokens hold what they do; read only where a value is looked at. */
-  get readings(): PartyReadings {
-    return (this.rules ??= new PartyReadings(this.context.resourceRules?.() ?? null));
+  /** Read only when a value moves, as `values` are: a drag frame reads none. */
+  get rules(): ResourceRules | null {
+    if (this.mapRules === undefined) this.mapRules = this.context.resourceRules?.() ?? null;
+    return this.mapRules;
+  }
+
+  /** What the campaign keeps of the character now, with what this pass gave it. */
+  values(characterId: string): CharacterValues {
+    this.index ??= indexOf(this.scene.partyValues, this.context, this.rules);
+    let values = this.index.get(characterId);
+    if (!values) this.index.set(characterId, (values = new Map<string, PartyValue>()));
+    return values;
   }
 
   token(id: string): TokenEntity | undefined {
     return this.tokens[id] ?? this.scene.tokens[id];
   }
 
-  /** Sets the party's value unless it holds that one already. */
-  setValue(characterId: string, resourceKey: string, value: PartyValue): void {
-    const key = partyKey(this.context.campaignId, characterId, resourceKey);
-    if (samePartyValue(this.party[key] ?? this.scene.partyValues[key], value)) return;
-    this.party[key] = value;
+  /** The party takes what the token shows of `resourceKey`, by the reading that applies. */
+  give(characterId: string, token: TokenEntity, resourceKey: string): void {
+    const value = heldValue(token, resourceKey);
+    if (!value) return;
+    this.values(characterId).set(resourceKey, value);
+    const party = { ...this.scene.partyValues, ...this.party };
+    const [key, placed] = placedValue({ campaignId: this.context.campaignId, characterId, resourceKey }, value, this.rules, party);
+    if (!samePartyValue(party[key], placed)) this.party[key] = placed;
   }
 
-  /** The token takes `values`, those it holds by the rules that apply. */
-  take(id: string, values: Iterable<[string, PartyValue]>): void {
+  /** The token takes the character's values of `keys`, all without them. */
+  take(id: string, characterId: string, keys?: ReadonlySet<string>): void {
     const token = this.token(id);
     if (!token) return;
-    const next = withPartyValues(token, [...values].flatMap(([key, value]): [string, HeldPartyValue][] => {
-      const taken = this.readings.inStep(token, key) ? this.readings.taken(value, key) : undefined;
-      return taken ? [[key, taken]] : [];
-    }));
+    const values = [...this.values(characterId)].filter(([key]) => (!keys || keys.has(key)) && inStep(token, key, this.rules));
+    const next = withPartyValues(token, values);
     if (next !== token) this.tokens[id] = next;
   }
 
@@ -119,22 +143,9 @@ function characterTokens(tokens: Tokens, context: PartyContext): [string, string
   });
 }
 
-/** Gives the party what `token` holds of `keys`, in `index` and `writes`. */
-function give(writes: PassWrites, index: Map<string, CharacterValues>, characterId: string, token: TokenEntity, keys: readonly string[]): void {
-  let values = index.get(characterId);
-  if (!values) index.set(characterId, (values = new Map<string, PartyValue>()));
-  for (const key of keys) {
-    const value = writes.readings.given(token, key, values.get(key));
-    if (!value) continue;
-    values.set(key, value);
-    writes.setValue(characterId, key, value);
-  }
-}
-
 /** Gives the party every value `token` holds, of `keys`, that its character's values lack. */
-function adopt(writes: PassWrites, index: Map<string, CharacterValues>, characterId: string, token: TokenEntity, keys = Object.keys(token.resources ?? {})): void {
-  const values = index.get(characterId);
-  give(writes, index, characterId, token, keys.filter((key) => writes.readings.inStep(token, key) && !writes.readings.taken(values?.get(key), key)));
+function adopt(writes: PassWrites, characterId: string, token: TokenEntity, keys = Object.keys(token.resources ?? {})): void {
+  for (const key of keys) if (!writes.values(characterId).has(key) && inStep(token, key, writes.rules)) writes.give(characterId, token, key);
 }
 
 /**
@@ -144,22 +155,23 @@ function adopt(writes: PassWrites, index: Map<string, CharacterValues>, characte
  */
 export function settleTokens(scene: PartyScene, context: PartyContext, adoptMissing: boolean): PartyWrite {
   const writes = new PassWrites(scene, context);
-  const index = indexOf(scene.partyValues, context.campaignId);
   const placed = characterTokens(scene.tokens, context);
-  if (adoptMissing) for (const [id, characterId] of placed) adopt(writes, index, characterId, scene.tokens[id]!);
-  for (const [id, characterId] of placed) writes.take(id, index.get(characterId) ?? []);
+  if (adoptMissing) for (const [id, characterId] of placed) adopt(writes, characterId, scene.tokens[id]!);
+  for (const [id, characterId] of placed) writes.take(id, characterId);
   return writes.result();
 }
 
 /**
- * The keys whose value, whether its maximum was set by hand, or by whose rules it is held differ
+ * The keys whose value, whether its maximum was set by hand, or the reading it is shown by differ
  * between two states of a token; keys it no longer holds are left out.
  */
 function editedKeys(before: TokenEntity, after: TokenEntity): string[] {
-  if (before.resources === after.resources && before.overriddenMax === after.overriddenMax && before.otherReadings === after.otherReadings) return [];
+  if (before.resources === after.resources && before.overriddenMax === after.overriddenMax && before.shownReadings === after.shownReadings) return [];
   const held = Object.keys(after.resources ?? {});
-  return held.filter((key) => before.otherReadings?.[key]?.away !== after.otherReadings?.[key]?.away || !samePartyValue(tokenPartyValue(before, key), tokenPartyValue(after, key)));
+  return held.filter((key) => !sameShown(before, after, key) || !samePartyValue(heldValue(before, key), heldValue(after, key)));
 }
+
+const sameShown = (a: TokenEntity, b: TokenEntity, key: string): boolean => a.shownReadings?.[key]?.shown === b.shownReadings?.[key]?.shown;
 
 /** Per character, the keys whose party value changed between two states of the party. */
 function changedValues(before: PartyValues, after: PartyValues, campaignId: string): Map<string, Set<string>> {
@@ -181,13 +193,10 @@ function changedValues(before: PartyValues, after: PartyValues, campaignId: stri
  * edited gives its edited values to the party and to its character's other tokens; a token new to
  * the scene adopts into the party what it lacks and takes the rest; values that reached the party
  * from elsewhere (another view, another device) reach the character's tokens. A token that turned to
- * the rules that apply now edited nothing by it: it takes what the party holds by them.
+ * another reading edited nothing by it: it adopts and takes as a new one does.
  */
 export function followWrite(before: PartyScene, after: PartyScene, context: PartyContext): PartyWrite {
   const writes = new PassWrites(after, context);
-  // Read only when a value moves: a drag frame reads none.
-  let known: Map<string, CharacterValues> | null = null;
-  const index = (): Map<string, CharacterValues> => (known ??= indexOf(after.partyValues, context.campaignId));
   const toTake = changedValues(before.partyValues, after.partyValues, context.campaignId);
   const fresh = new Set<string>();
   const taking = (characterId: string): Set<string> => {
@@ -204,25 +213,23 @@ export function followWrite(before: PartyScene, after: PartyScene, context: Part
       const characterId = context.characterOf(token);
       if (characterId === null) continue;
       if (!previous || context.characterOf(previous) !== characterId) {
-        adopt(writes, index(), characterId, token);
+        adopt(writes, characterId, token);
         fresh.add(id);
         continue;
       }
-      const edited = editedKeys(previous, token).filter((key) => writes.readings.inStep(token, key));
-      if (edited.length === 0) continue;
-      const joining = edited.filter((key) => !writes.readings.inStep(previous, key));
-      adopt(writes, index(), characterId, token, joining);
-      give(writes, index(), characterId, token, edited.filter((key) => !joining.includes(key)));
-      for (const key of edited) taking(characterId).add(key);
+      for (const key of editedKeys(previous, token)) {
+        if (!sameShown(previous, token, key)) adopt(writes, characterId, token, [key]);
+        else if (inStep(token, key, writes.rules)) writes.give(characterId, token, key);
+        taking(characterId).add(key);
+      }
     }
   }
   if (toTake.size === 0 && fresh.size === 0) return writes.result();
 
   for (const [id, characterId] of characterTokens(after.tokens, context)) {
-    const values = index().get(characterId);
-    if (!values) continue;
-    const keys = fresh.has(id) ? [...values.keys()] : [...(toTake.get(characterId) ?? [])];
-    writes.take(id, keys.flatMap((key): [string, PartyValue][] => (values.has(key) ? [[key, values.get(key)!]] : [])));
+    const keys = toTake.get(characterId);
+    if (fresh.has(id)) writes.take(id, characterId);
+    else if (keys) writes.take(id, characterId, keys);
   }
   return writes.result();
 }

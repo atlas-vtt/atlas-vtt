@@ -75,7 +75,7 @@ describe('resources that read a dotted statblock field (#623)', () => {
       acer: { statblockPath: 'Acer.md', resources: { hp: { current: 40, max: 66 } } },
     };
     const apply = vi.fn();
-    await followStatblockResources({ tokens: () => tokens, apply }, () => collectionOnly(resources), [], async () => ({ fields: SHEET }));
+    await followStatblockResources({ tokens: () => tokens, apply }, () => collectionOnly(resources), new Map(), async () => ({ fields: SHEET }));
     expect(apply).toHaveBeenCalledWith([{ id: 'acer', changes: { resources: {
       hp: { current: 40, max: 66 },
       'lvl-1': { current: 4, max: 4 },
