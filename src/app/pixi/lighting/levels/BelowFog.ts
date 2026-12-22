@@ -23,12 +23,14 @@ export class BelowFog {
   private texture: Texture | null = null;
   private operations: Readonly<Record<string, FogOperation>> | null = null;
   private mapKey: string | null = null;
+  /** The colour the fog was last composed in. */
+  private painted: string | undefined;
 
   /**
    * The canvas is as large as the view's own fog's may be (`FogPicture`): within `budget`, this device's,
-   * and within `renderer`'s largest texture.
+   * and within `renderer`'s largest texture. `colour` paints the fog in a view's own colour for what is never seen; black without one.
    */
-  constructor(private readonly onChange: () => void, private readonly renderer: Renderer, private readonly budget: FogCanvasBudget) {}
+  constructor(private readonly onChange: () => void, private readonly renderer: Renderer, private readonly budget: FogCanvasBudget, private readonly colour: () => string | undefined = () => undefined) {}
 
   /**
    * Composes `operations` over a level of `bounds`, keyed by `mapKey` (`levelMapKey`); the same
@@ -38,16 +40,28 @@ export class BelowFog {
   sync(operations: Readonly<Record<string, FogOperation>>, bounds: { width: number; height: number }, mapKey: string | null): void {
     const empty = Object.keys(operations).length === 0;
     const sized = !empty && this.size(bounds);
-    if (!sized && operations === this.operations && mapKey === this.mapKey) return;
+    if (!sized && operations === this.operations && mapKey === this.mapKey && this.colour() === this.painted) return;
     this.operations = operations;
     this.mapKey = mapKey;
     if (empty) {
       this.release();
     } else {
-      this.compositor!.composite(operations);
+      this.compose(this.compositor!, operations);
       this.texture!.source.update();
     }
     this.onChange();
+  }
+
+  private compose(compositor: FogCanvasCompositor, operations: Readonly<Record<string, FogOperation>>): void {
+    compositor.composite(operations);
+    this.painted = this.colour();
+    const context = this.painted === undefined ? null : compositor.getCanvas().getContext('2d');
+    if (!context) return;
+    context.save();
+    context.globalCompositeOperation = 'source-in';
+    context.fillStyle = this.painted!;
+    context.fillRect(0, 0, context.canvas.width, context.canvas.height);
+    context.restore();
   }
 
   /** The committed fog as the rules read it, null where its geometry cannot be read; none before the first `sync`. */
@@ -63,7 +77,7 @@ export class BelowFog {
   /** The canvas came back blank after the GPU process died, as the view's own fog's does (`FogPicture`): the fog is drawn again. */
   private readonly drawAgain = (): void => {
     if (!this.compositor || !this.texture || !this.operations) return;
-    this.compositor.composite(this.operations);
+    this.compose(this.compositor, this.operations);
     this.texture.source.update();
     this.onChange();
   };

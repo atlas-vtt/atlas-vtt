@@ -54,6 +54,8 @@ export interface BelowLevelDeps {
   fadeMs: number;
   /** How large the canvas the level's fog is composed on may be (`BelowLevelsHost.fogCanvasBudget`). */
   fogCanvasBudget?: FogCanvasBudget;
+  /** What colour the level's fog is (`BelowLevelsHost.fogColour`). */
+  fogColour?: () => string | undefined;
   requestRender: () => void;
   /** The level's picture became ready, or stopped being: the stack must be worked out again. */
   onReady: () => void;
