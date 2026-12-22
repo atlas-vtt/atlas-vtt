@@ -170,6 +170,7 @@ export class PlayerInitiativePanel extends PlayerSceneOverlay<InitiativeScene> {
       const panel = renderPlayerInitiative(container, list, {
         // Names the map shows on nameplates are no secret in the list either
         showNames: settings.showTokenNameplates,
+        showNumbers: settings.showInitiativeNumbers,
         mapShowsNameplates: scene.mapShowsNameplates,
         fromTurn,
         dock,

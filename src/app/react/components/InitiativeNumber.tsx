@@ -1,4 +1,6 @@
 import React, { useEffect, useRef } from 'react';
+import { Dices } from 'lucide-react';
+import { LabelTooltip } from '../../packages/components/primitives/tooltip';
 import { scrollWithin } from '../../utils/scrollWithin';
 import { t } from '../../i18n';
 
@@ -9,6 +11,12 @@ interface InitiativeNumberProps {
   value: number;
   /** No number was rolled or typed yet: an empty slot stands in its place. */
   empty: boolean;
+  /** The combatant's player was asked to roll it: the empty slot shows the dice awaited. */
+  asked: boolean;
+  /** The player whose roll the number is; unset for the GM's own numbers. */
+  rolledBy: string | undefined;
+  /** The side the tooltip that names the player opens on. */
+  tooltipSide: 'left' | 'right';
   editing: boolean;
   onStartEdit: () => void;
   /** The typed text, and where the editing goes next. */
@@ -19,10 +27,10 @@ interface InitiativeNumberProps {
 /**
  * A combatant's initiative on its card, typed in place: a click turns it into a field. Enter or
  * leaving the field keeps what was typed, Escape drops it, Tab and Shift+Tab keep it and go on to
- * the next or previous card's number, so a whole table is typed in one go. No key typed here
- * reaches the map's shortcuts.
+ * the next or previous card's number, so a whole table is typed in one go. A number a player rolled
+ * carries a die, and names them in its tooltip. No key typed here reaches the map's shortcuts.
  */
-export function InitiativeNumber({ value, empty, editing, onStartEdit, onCommit, onCancel }: InitiativeNumberProps): React.ReactElement {
+export function InitiativeNumber({ value, empty, asked, rolledBy, tooltipSide, editing, onStartEdit, onCommit, onCancel }: InitiativeNumberProps): React.ReactElement {
   const inputRef = useRef<HTMLInputElement>(null);
   // Set once the field has given its answer, so the blur of a field going away answers nothing more
   const answeredRef = useRef(false);
@@ -45,19 +53,23 @@ export function InitiativeNumber({ value, empty, editing, onStartEdit, onCommit,
   };
 
   if (!editing) {
-    return (
+    const awaited = empty && asked;
+    const number = (
       <button
         type="button"
         className={`atlas-initiative-card__initiative${empty ? ' atlas-initiative-card__initiative--empty' : ''}`}
-        aria-label={empty ? t('initiative.typeNumber') : t('initiative.editNumber', { value })}
+        aria-label={awaited ? t('initiative.typeAsked') : empty ? t('initiative.typeNumber') : t('initiative.editNumber', { value })}
         onClick={(e) => {
           e.stopPropagation();
           onStartEdit();
         }}
       >
-        {empty ? '–' : value}
+        {rolledBy !== undefined && !empty && <Dices className="atlas-initiative-card__rolled" aria-hidden="true" />}
+        {awaited ? <Dices className="atlas-initiative-card__awaited" aria-hidden="true" /> : empty ? '–' : value}
       </button>
     );
+    const source = awaited ? t('initiative.typeAsked') : rolledBy !== undefined && !empty ? t('initiative.rolledBy', { player: rolledBy }) : null;
+    return source === null ? number : <LabelTooltip label={source} side={tooltipSide} describe>{number}</LabelTooltip>;
   }
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>): void => {

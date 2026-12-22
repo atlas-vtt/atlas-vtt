@@ -86,6 +86,11 @@ export interface PlayerRoll {
    * GM sends no row, so no page names one to it.
    */
   readonly preset?: string;
+  /**
+   * The initiative the GM asked for `token` (`mine.asks`): the GM's Atlas rolls what it asked, whatever
+   * `formula` says, and puts it down in its tracker. Added later (level 20): an older GM asks for none.
+   */
+  readonly initiative?: true;
 }
 
 /**
@@ -204,6 +209,7 @@ export function parsePlayerRoll(value: Record<string, unknown>): PlayerRoll | nu
     ...(value.setAppearance === true && { setAppearance: true }),
     ...(isAdvantageSide(value.advantage) && { advantage: value.advantage }),
     ...(isRowRollId(value.preset) && { preset: value.preset }),
+    ...(value.initiative === true && { initiative: true as const }),
   };
 }
 

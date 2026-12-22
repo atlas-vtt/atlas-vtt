@@ -15,6 +15,8 @@ export interface InitiativeInputs {
   readonly state: Partial<Pick<ViewState, 'initiative' | 'initiativeTrackerOpen' | 'tokenSettings'>> & { readonly mapPath: string | null; readonly objects: { readonly tokens: Readonly<Record<string, TokenEntity>> } };
   /** The player view's initiative switch (`showInitiative`). */
   readonly shown: boolean;
+  /** The player view's switch for the initiative numbers: without it none leaves the GM. Off unless said. */
+  readonly showNumbers?: boolean;
   /** The player view's nameplate switch: without it no name is sent, with it the names the GM's map shows (`nameplateShownToPlayers`). */
   readonly showNames: boolean;
   /** The GM's choice that the lists start at the turn during a fight; off unless said. */
@@ -61,11 +63,11 @@ function besideOf(alias: string | undefined): { beside?: string } {
 const legacySide = (side: string): SharedSide => (side === 'players' ? 'players' : 'opponents');
 
 /** The sides as the players' list heads its groups, in the order they act this round. */
-function sharedSides(list: PlayerInitiativeList): SharedSideTurn[] {
+function sharedSides(list: PlayerInitiativeList, showNumbers: boolean): SharedSideTurn[] {
   return list.sides.map((side) => ({
     id: side.id,
     name: side.name.slice(0, MAX_NAME),
-    roll: finite(side.roll) ? side.roll : null,
+    roll: showNumbers && finite(side.roll) ? side.roll : null,
     turn: list.isActive && side.active,
   }));
 }
@@ -86,8 +88,10 @@ export function sharedInitiative(inputs: InitiativeInputs): SharedInitiative | n
   const { state } = inputs;
   const list = initiativeForPlayers(state, { lookup: inputs.rules, presets: inputs.presets }, { showInitiative: inputs.shown, beforeFight: true });
   if (list === null) return null;
+  const showNumbers = inputs.showNumbers === true;
   const shownNumber = (entry: (typeof list.combatants)[number]['entry']): number => {
-    // A dealt card stands where the number does, so older pages show it too
+    if (!showNumbers) return 0;
+    // A dealt card stands where the number does
     const value = list.byCards ? entry.card ?? 0 : entry.initiative;
     return finite(value) ? value : 0;
   };
@@ -105,7 +109,7 @@ export function sharedInitiative(inputs: InitiativeInputs): SharedInitiative | n
       ...(entry.delayed === true ? { delayed: true } : {}),
       ...(token.defeated ? { defeated: true } : {}),
       // In a fight by cards a combatant is numbered once it holds a card
-      ...((list.byCards ? entry.card !== undefined : hasInitiative(entry)) ? {} : { unnumbered: true }),
+      ...(!showNumbers || (list.byCards ? entry.card !== undefined : hasInitiative(entry)) ? {} : { unnumbered: true }),
       art: typeof entry.imagePath === 'string' && entry.imagePath !== '' ? inputs.art(entry.imagePath) : null,
       ring: token.showRing ? { colour: token.ringColor ? ringColour(token.ringColor) : null } : null,
       side: legacySide(token.side),
@@ -125,8 +129,9 @@ export function sharedInitiative(inputs: InitiativeInputs): SharedInitiative | n
     bySides: list.bySides,
     firstSide: list.firstSide,
     activeSide: legacyActiveSide(list),
-    ...(list.bySides ? { sides: sharedSides(list) } : {}),
+    ...(list.bySides ? { sides: sharedSides(list, showNumbers) } : {}),
     ...(list.byCards ? { byCards: true as const } : {}),
+    ...(showNumbers ? { numbers: true as const } : {}),
     combatants,
     ...(fromTurn ? { fromTurn: true } : {}),
     ...(inputs.bannerOff === true ? { bannerOff: true } : {}),

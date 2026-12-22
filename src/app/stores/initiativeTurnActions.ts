@@ -7,6 +7,7 @@
 import type { TokenEntity } from '../types';
 import type { InitiativeState } from '../types/initiativeTypes';
 import type { InitiativeRules } from '../types/initiativeRulesTypes';
+import { clearInitiative } from '../initiative/awaitingInitiative';
 import { clearSittingOut } from '../initiative/rounds';
 import { nextSideTurn, previousSideTurn } from '../initiative/turns';
 import { actNow, delayTurn, endDelays, firstTurn, nextOrderTurn, previousOrderTurn, removeCombatant } from '../initiative/turnOrder';
@@ -121,12 +122,7 @@ export function createInitiativeTurnActions(set: ImmerSet, get: () => TurnStoreS
 
     resetInitiativeNumbers: () => set((draft) => {
       endFight(draft.initiative);
-      for (const entry of draft.initiative.entries) {
-        entry.initiative = 0;
-        entry.awaitingInitiative = true;
-        delete entry.rolledModifier;
-        delete entry.tieBreak;
-      }
+      draft.initiative.entries.forEach(clearInitiative);
       clearCombatantConditions(draft);
     }),
 

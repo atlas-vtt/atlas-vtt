@@ -1,4 +1,4 @@
-import type { SharedRollDice } from '../protocol/index.ts';
+import type { ByToken, SharedBar, SharedRollDice } from '../protocol/index.ts';
 import { Feed, type BuildCause, type FeedPorts, type FeedScene } from './feed/Feed.ts';
 import type { FeedOut } from './feed/feedOutbox.ts';
 
@@ -10,6 +10,10 @@ export interface MineSource {
   ownerOf(tokenId: string): string | undefined;
   /** The dice of a token's own set (its character's template's), by its GM id; undefined where it rolls with the map's. */
   diceOf?(tokenId: string): SharedRollDice | undefined;
+  /** The resources a token's own player alone sees on it (`ownBarsOf`), by its GM id; none without. */
+  barsOf?(tokenId: string): readonly SharedBar[];
+  /** The initiative the GM asks of a token's player, as its formula, by its GM id; null for none. */
+  askOf?(tokenId: string): string | null;
 }
 
 /**
@@ -27,9 +31,21 @@ function ownedBy(player: string, listed: ListedTokens, ownerOf: (tokenId: string
   return [...listed.aliases, ...listed.beside].filter(([tokenId]) => ownerOf(tokenId) === player).sort(([, a], [, b]) => (a < b ? -1 : a > b ? 1 : 0));
 }
 
+/** What `read` tells of a player's tokens, by the ids players know them by; undefined where it tells nothing. */
+function told<T>(owned: readonly [string, string][], read: (tokenId: string) => T | undefined): ByToken<T> | undefined {
+  const entries = owned.flatMap(([tokenId, alias]): (readonly [string, T])[] => {
+    const own = read(tokenId);
+    return own === undefined ? [] : [[alias, own]];
+  });
+  return entries.length === 0 ? undefined : Object.fromEntries(entries);
+}
+
+const some = <T>(list: readonly T[] | undefined): readonly T[] | undefined => (list === undefined || list.length === 0 ? undefined : list);
+
 /**
- * Tells each connected player which tokens of the last list are theirs, and the dice of those that
- * roll with a set of their own: a `mine` message to that player alone, whenever their share changes.
+ * Tells each connected player which tokens of the last list are theirs, and what they alone are told of
+ * them: the dice of those that roll with a set of their own, the resources each player sees only on
+ * their own tokens, the initiative the GM asks for: a `mine` message to that player alone, whenever their share changes.
  * Only tokens in the list and the combatants beside the map the players' initiative list shows are named,
  * so a hidden token a player owns stays unknown to them. Its scene is the list's; sent again, each
  * player's share is worked out afresh.
@@ -67,11 +83,10 @@ export class MineShare {
     this.recount = false;
     out.keepOnly(this.owned);
     for (const [player, owned] of this.owned) {
-      const dice = Object.fromEntries(owned.flatMap(([tokenId, alias]) => {
-        const own = this.source.diceOf?.(tokenId);
-        return own === undefined ? [] : [[alias, own] as const];
-      }));
-      out.to(player, { t: 'mine', scene: scene.id, tokens: owned.map(([, alias]) => alias), ...(Object.keys(dice).length > 0 && { dice }) });
+      const dice = told(owned, (tokenId) => this.source.diceOf?.(tokenId));
+      const bars = told(owned, (tokenId) => some(this.source.barsOf?.(tokenId)));
+      const asks = told(owned, (tokenId) => this.source.askOf?.(tokenId) ?? undefined);
+      out.to(player, { t: 'mine', scene: scene.id, tokens: owned.map(([, alias]) => alias), ...(dice && { dice }), ...(bars && { bars }), ...(asks && { asks }) });
     }
   }
 }

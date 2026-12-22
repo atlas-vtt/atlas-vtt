@@ -257,6 +257,9 @@ export const InitiativeCard: React.FC<InitiativeCardProps> = ({
           <InitiativeNumber
             value={entry.initiative}
             empty={!hasInitiative(entry)}
+            asked={entry.asked !== undefined}
+            rolledBy={entry.rolledBy}
+            tooltipSide={tooltipSide}
             editing={isEditingNumber}
             onStartEdit={() => onStartNumberEdit(entry)}
             onCommit={(text, step) => onCommitNumber(entry, text, step)}

@@ -1,4 +1,5 @@
 import type { PlayersListEdge } from '../initiative/initiativeLayout';
+import { hasInitiative } from '../initiative/awaitingInitiative';
 import { shownItems, type ListSegment } from '../initiative/listSegments';
 import { TURN_KEY_ATTRIBUTE } from '../initiative/motion/turnMotion';
 import { layoutEdges, scrollWithin } from '../utils/scrollWithin';
@@ -12,6 +13,8 @@ import { t } from '../i18n';
 /** How the list draws names and portraits, and how the GM laid the lists out. */
 export interface PlayerInitiativeLook {
   showNames: boolean;
+  /** The GM shows players the numbers: on each card its number, or the card it was dealt; by sides each side's roll. */
+  showNumbers?: boolean;
   /** The scene's Show nameplates: with `showNames`, a combatant is named where the GM's map shows its nameplate. */
   mapShowsNameplates: boolean;
   /** The address of an entry's portrait, or null to draw none. */
@@ -155,23 +158,27 @@ function renderSegment(entries: HTMLElement, segment: ListSegment<Combatant>, li
     return;
   }
   if (segment.side) {
-    // A side's roll, like every initiative number, stays on the GM's screen
-    const { name } = segment.side;
+    const { name, roll } = segment.side;
     const group = entries.createDiv({ cls: 'atlas-initiative-side', attr: { role: 'list', 'aria-label': name } });
     if (segment.active) {
       group.addClass('atlas-initiative-side--active');
       group.setAttribute('aria-current', 'true');
     }
-    group.createDiv({ cls: 'atlas-initiative-side__label', text: name, attr: { 'aria-hidden': 'true', [TURN_KEY_ATTRIBUTE]: `side:${name}` } });
+    const label = group.createDiv({ cls: 'atlas-initiative-side__label', text: name, attr: { 'aria-hidden': 'true', [TURN_KEY_ATTRIBUTE]: `side:${name}` } });
+    if (look.showNumbers && roll !== null) label.createSpan({ cls: 'atlas-initiative-side__roll', text: String(roll) });
     // By sides the turn is the side's
-    for (const member of segment.items) renderPlayerCard(group, member, look, false);
+    for (const member of segment.items) renderPlayerCard(group, member, look, false, null);
     return;
   }
+  const numberOf = ({ entry }: Combatant): number | null => {
+    if (!look.showNumbers) return null;
+    return list.byCards ? entry.card ?? null : hasInitiative(entry) ? entry.initiative : null;
+  };
   if (segment.delayed) {
     const group = entries.createDiv({ cls: 'atlas-initiative-side atlas-initiative-side--delayed', attr: { role: 'list', 'aria-label': t('playerInit.delayed') } });
     group.createDiv({ cls: 'atlas-initiative-side__label', text: t('playerInit.delayed'), attr: { 'aria-hidden': 'true', [TURN_KEY_ATTRIBUTE]: 'delayed' } });
-    for (const combatant of segment.items) renderPlayerCard(group, combatant, look, false);
+    for (const combatant of segment.items) renderPlayerCard(group, combatant, look, false, numberOf(combatant));
     return;
   }
-  for (const combatant of segment.items) renderPlayerCard(entries, combatant, look, list.isActive);
+  for (const combatant of segment.items) renderPlayerCard(entries, combatant, look, list.isActive, numberOf(combatant));
 }

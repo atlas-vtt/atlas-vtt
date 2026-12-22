@@ -25,6 +25,8 @@ export const lpv: Translation = {
   'lpv.openWindow': 'Открыть окно игроков',
   'lpv.showDiceRolls': 'Показывать броски',
   'lpv.showInitiative': 'Показывать панель инициативы',
+  'lpv.showInitiativeNumbers': 'Показывать значения инициативы',
+  'lpv.showInitiativeNumbersHint': 'Игроки видят в списке значение каждого участника.',
   'lpv.initiativePulse': 'Пульсирующая рамка хода',
   'lpv.initiativePulseHint': 'Рамка участника, чей сейчас ход, пульсирует, а не стоит на месте.',
   'lpv.initiativeScale': 'Размер инициативы',

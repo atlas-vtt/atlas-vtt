@@ -17,7 +17,7 @@ import { createAtlasStorage, ATLAS_VERSION } from './services/MapPersistence';
 import type { CameraState, GridState } from './types/gridTypes';
 import type { AtlasPersistStorage } from './services/MapPersistence';
 import { normalizeImagePath } from './utils/pathUtils';
-import { createInitiativeActions } from './stores/initiativeSlice';
+import { createInitiativeActions, type InitiativeSlice } from './stores/initiativeSlice';
 import type { FightBinding } from './stores/initiativeFightStart';
 import { followTokensInTracker } from './stores/combatantTokens';
 import { createSceneObjectsActions, type SceneObjectsSlice } from './stores/sceneObjectsSlice';
@@ -250,6 +250,8 @@ export interface ViewAtlasState extends ViewState, UIActions {
   setInitiativeTrackerOpen: (open: boolean) => void;
   addToInitiative: (entry: Omit<InitiativeEntry, 'id' | 'order' | 'isActive'>) => string;
   removeFromInitiative: InitiativeTurnActions['removeFromInitiative'];
+  askForInitiative: InitiativeSlice['askForInitiative'];
+  takePlayersInitiative: InitiativeSlice['takePlayersInitiative'];
   updateInitiativeEntry: (id: string, updates: Partial<InitiativeEntry>) => void;
   rollAllInitiative: (roll?: string, fromStatblocks?: ReadonlyMap<string, number>) => void;
   rollEntryInitiative: (id: string, roll?: string, fromStatblock?: number | null) => void;

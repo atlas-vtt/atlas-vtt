@@ -118,6 +118,11 @@ export class TokenShare {
     return isOffMap(token) && !hiddenFromPlayers(token) ? this.alias(tokenId) : undefined;
   }
 
+  /** The GM id of a combatant beside the map, by the id players know it by. */
+  besideToken(alias: string): string | undefined {
+    return [...this.besideAliases].find(([, known]) => known === alias)?.[0];
+  }
+
   /** The scene of the last list players were sent, or null while none is. */
   get listedScene(): string | null {
     return this.listedIn;

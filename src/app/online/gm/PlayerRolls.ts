@@ -18,6 +18,8 @@ import { rollFaceOf } from './log/logEntries.ts';
 import { MoveRate } from './moveCheck.ts';
 import { playerSide } from './rollAdvantage.ts';
 import type { RollNotes } from './RollShare.ts';
+import type { PlayerInitiative } from './PlayerInitiative.ts';
+import { t } from '../../i18n';
 import { hiddenFromPlayers } from '../../perception/framePerception';
 
 /**
@@ -58,6 +60,8 @@ interface PrivateRoll {
   readonly set: DiceSet | undefined;
   readonly setAppearance: true | undefined;
   readonly advantage: AdvantageSide | undefined;
+  /** It is the initiative the GM asked for. */
+  readonly asked: boolean;
 }
 
 export type RollVerdict = { readonly ok: true; readonly tokenId: string | null } | { readonly ok: false; readonly reason: RollRefusal };
@@ -103,6 +107,11 @@ export function checkRoll(from: string, message: PlayerRoll, context: RollContex
   return { ok: true, tokenId: named ? tokenId : null };
 }
 
+/** The roll the GM asked for, by its formula and for initiative; never one the GM is not shown. */
+function askedRoll(sent: PlayerRoll, formula: string): PlayerRoll {
+  return { ...sent, formula, flavor: t('initiative.total'), ...(sent.mode === 'self' && { mode: 'gm' as const }) };
+}
+
 export interface PlayerRollsPorts {
   /** What a roll of player `from` is checked against: their floor's list where the scene has several. */
   context(from: string): RollContext;
@@ -116,6 +125,8 @@ export interface PlayerRollsPorts {
   request(from: string, answer: RollRequestAnswer): RollRequest | null;
   /** The designed roll pinned to the GM's dice row by this id, which players may roll; null for any other. */
   pinnedRoll?(id: string): DesignedRoll | null;
+  /** Players' initiative rolls and the GM's tracker; without it no roll gives a combatant a number. */
+  readonly initiative?: Pick<PlayerInitiative, 'asked' | 'rolled'> | undefined;
   /** Takes a private roll into the table's log. */
   logged(roll: LoggedRoll): void;
   /** The id players know a token by. */
@@ -152,16 +163,19 @@ export class PlayerRolls {
     // A designed roll of the dice row is rolled as the GM's tray rolls it: its own dice, names, colours and rules.
     const pinned = request !== undefined || sent.preset === undefined ? undefined : this.ports.pinnedRoll?.(sent.preset) ?? null;
     if (pinned === null) return this.refuse('formula', from);
-    const message: PlayerRoll = request !== undefined ? { ...sent, formula: request.formula, mode: buttonMode(request) }
+    const plain: PlayerRoll = request !== undefined ? { ...sent, formula: request.formula, mode: buttonMode(request) }
       : pinned !== undefined ? { ...sent, formula: designedRollFormula(pinned), setAppearance: true } : sent;
     const context = this.ports.context(from);
-    const verdict = checkRoll(from, message, context);
+    const verdict = checkRoll(from, plain, context);
     if (!verdict.ok) return this.refuse(verdict.reason, from);
     const { tokenId } = verdict;
+    // The initiative the GM asks for is rolled as the GM asked it; asked no more, the roll is one like any other
+    const formulaAsked = sent.initiative === true && tokenId !== null ? this.ports.initiative?.asked(tokenId) ?? null : null;
+    const message = formulaAsked === null ? plain : askedRoll(plain, formulaAsked);
     const token = tokenId === null ? undefined : context.tokens[tokenId];
     const notes: RollNotes = request !== undefined && asked !== undefined
       ? { flavor: request.label, request: { id: asked.id, label: request.label } }
-      : sent.flavor === undefined ? {} : { flavor: sent.flavor };
+      : message.flavor === undefined ? {} : { flavor: message.flavor };
     // What the roll is for ("Longsword") names it wherever it shows, as a statblock's roll names its ability.
     const source: NonNullable<DiceRollResult['source']> = {
       type: 'toolbar',
@@ -177,15 +191,16 @@ export class PlayerRolls {
     const advantage = rules === undefined ? undefined : playerSide(formula, rules, message.advantage);
     // Refused here, not by the dice tool, which would tell the GM with a notice (a written side the dice cannot take)
     if (rules !== undefined && diceRollProblem(formula, rules, advantage) !== null) return this.refuse('formula', from);
-    if (mode !== 'public') return this.rollPrivately(from, formula, mode, tokenId, source, context, notes, { whisper: request?.to, set, setAppearance, advantage });
+    if (mode !== 'public') return this.rollPrivately(from, formula, mode, tokenId, source, context, notes, { whisper: request?.to, set, setAppearance, advantage, asked: formulaAsked !== null });
     if (dice === null || context.mapPath === null) return this.refuse('unavailable', from);
     const options: RollOptions = { ...(set && { set }), ...(setAppearance && { setAppearance }), ...(advantage && { advantage }) };
     const origin = tokenId === null ? undefined : { viewId: dice.viewId, mapPath: context.mapPath, tokenId };
-    let rolled = false;
+    let rolled: DiceRollResult | null = null;
     this.ports.rollAs(from, () => {
-      rolled = dice.rollDice(formula, source, origin, options) !== null;
+      rolled = dice.rollDice(formula, source, origin, options);
     }, notes);
-    if (!rolled) this.refuse('unavailable', from);
+    if (rolled === null) return this.refuse('unavailable', from);
+    this.tellInitiative(from, tokenId, rolled, notes, formulaAsked !== null);
   }
 
   /** A private roll: into the log for its audience, and thrown on the roller's page unless it is blind. */
@@ -197,6 +212,15 @@ export class PlayerRolls {
     const token = tokenId === null ? null : this.ports.alias(tokenId);
     this.ports.logged({ who: from, roll, token, shared: true, mode, to: rollAudience(mode, from, whisper), ...notes, ...rollFaceOf(source, context.tokens) });
     if (mode !== 'blind') this.ports.send({ t: 'roll', who: from, result: roll, token }, from);
+    // A roll the GM is not shown says nothing in the GM's tracker either
+    if (rollAudience(mode, from, whisper).includes('gm')) this.tellInitiative(from, tokenId, quiet, notes, how.asked);
+  }
+
+  /** A roll made for a player's own token may be its initiative (`PlayerInitiative`). */
+  private tellInitiative(from: string, tokenId: string | null, roll: Pick<SharedRoll, 'id' | 'total' | 'modifiers'>, notes: RollNotes, answers: boolean): void {
+    if (tokenId === null) return;
+    const { id, total, modifiers } = roll;
+    this.ports.initiative?.rolled(from, tokenId, { id, total, modifiers, name: notes.flavor, answers });
   }
 
   private refuse(reason: RollRefusal, to: string): void {

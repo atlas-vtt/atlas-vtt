@@ -30,6 +30,8 @@ export const lpv: Translation = {
   'lpv.view4k': 'Rendu jusqu\'en 4K',
   'lpv.view4kHint': 'Une TV 4K ou un écran ultra-large reçoit un pixel calculé pour chaque pixel de son écran au lieu d\'une image 1440p agrandie, pour jusqu\'à 2,25 fois le travail graphique de la vue joueurs. Cet appareil seulement.',
   'lpv.showInitiative': 'Afficher le panneau d\'initiative',
+  'lpv.showInitiativeNumbers': 'Afficher les valeurs d\'initiative',
+  'lpv.showInitiativeNumbersHint': 'Les joueurs lisent la valeur de chaque combattant dans la liste.',
   'lpv.showWidgets': 'Afficher les widgets',
   'lpv.initiativePulse': 'Faire pulser la bordure du tour',
   'lpv.initiativePulseHint': 'La bordure du combattant dont c\'est le tour pulse au lieu de rester fixe.',

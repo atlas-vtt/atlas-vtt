@@ -92,10 +92,11 @@ function toggleInitiative({ store }: TokenActionHost, tokenIds: readonly string[
   for (const tokenId of tokenIds) {
     const state = store.getState();
     const { initiative, addToInitiative, removeFromInitiative } = state;
-    const entry = initiative.entries.find((e) => e.tokenId === tokenId);
+    // Every turn of it, where the GM gave it more than one a round
+    const turns = initiative.entries.filter((entry) => entry.tokenId === tokenId);
     const token = mapTokens(levelObjects(state))[tokenId];
-    if (remove && entry) removeFromInitiative(entry.id);
-    else if (!remove && !entry && token) addToInitiative(initiativeEntryForToken(token));
+    if (remove) turns.forEach((entry) => removeFromInitiative(entry.id));
+    else if (turns.length === 0 && token) addToInitiative(initiativeEntryForToken(token));
   }
 }
 

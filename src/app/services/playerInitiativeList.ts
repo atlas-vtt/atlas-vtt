@@ -38,7 +38,7 @@ export interface EntryToken {
 }
 
 /** What the players' list shows of an initiative entry. */
-export type PlayerInitiativeEntry = Pick<InitiativeEntry, 'hiddenFromPlayers' | 'tokenId' | 'name' | 'initiative' | 'awaitingInitiative' | 'isActive' | 'imagePath' | 'order' | 'sitsOut' | 'delayed' | 'card'> & Partial<Pick<InitiativeEntry, 'isNPC'>>;
+export type PlayerInitiativeEntry = Pick<InitiativeEntry, 'id' | 'hiddenFromPlayers' | 'tokenId' | 'name' | 'initiative' | 'awaitingInitiative' | 'isActive' | 'imagePath' | 'order' | 'sitsOut' | 'delayed' | 'card'> & Partial<Pick<InitiativeEntry, 'isNPC'>>;
 
 /** A combatant the players see, with what the list shows of its token. */
 export interface Combatant {

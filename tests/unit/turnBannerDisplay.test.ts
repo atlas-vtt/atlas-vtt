@@ -213,11 +213,12 @@ describe('the tracker\'s turn options', () => {
     expect(setBanner).toHaveBeenCalledWith(false);
   });
 
-  it('are kept in Atlas\' settings: the banner on unless switched off, moving on one\'s turn off unless switched on', () => {
+  it('are kept in Atlas\' settings: the banner on unless switched off, moving on one\'s turn off unless switched on, players\' rolls taken unless switched off', () => {
     const settings = new SettingsService(createInMemoryApp().app);
-    expect(settings.get('initiativeTurnOptions')).toEqual({ banner: true, movesOnTurn: false });
+    expect(settings.get('initiativeTurnOptions')).toEqual({ banner: true, movesOnTurn: false, playersRoll: true });
     settings.set('initiativeTurnOptions', { movesOnTurn: true });
-    expect(settings.get('initiativeTurnOptions')).toEqual({ banner: true, movesOnTurn: true });
+    settings.set('initiativeTurnOptions', { playersRoll: false });
+    expect(settings.get('initiativeTurnOptions')).toEqual({ banner: true, movesOnTurn: true, playersRoll: false });
   });
 });
 

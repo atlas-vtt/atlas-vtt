@@ -31,6 +31,15 @@ export interface InitiativeEntry {
   awaitingInitiative?: true;
 
   /**
+   * The GM asked the player of its token to roll its initiative: the formula they roll, until it has a
+   * number (`setInitiative`). Older versions ignore it.
+   */
+  asked?: string;
+
+  /** The name of the player whose roll its number is, until another takes its place. Older versions ignore it. */
+  rolledBy?: string;
+
+  /**
    * The GM's own modifier, added to every roll (`ownModifier`). Every version writes it, 0 where
    * there is none, and older ones add it to their rolls.
    */

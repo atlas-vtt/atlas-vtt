@@ -1,6 +1,7 @@
-import type { DrawMine } from '../protocol/index.ts';
+import type { DrawMine, SharedBar } from '../protocol/index.ts';
+import type { ViewState } from '../../types/viewState';
 import type { SightPolicy } from '../../vision/tokenSightPolicy';
-import type { SceneStore } from './atlasView.ts';
+import type { SceneState, SceneStore } from './atlasView.ts';
 import type { RulerPaths } from './dragRulers.ts';
 import { ExploredShare, type SavedMemory } from './ExploredShare.ts';
 import { FeedGroup, keptWhileRead, ownScene, type FeedMember } from './feed/FeedGroup.ts';
@@ -15,6 +16,7 @@ import { diceKey, tokenRollDice } from './rollAdvantage.ts';
 import type { SceneChange } from './sceneSignal.ts';
 import { ownerIn } from './seatSource.ts';
 import { TokenShare } from './TokenShare.ts';
+import { NO_TOKEN_RULES, ownBarsOf } from './tokenUI.ts';
 
 /** What a floor's pictures read of the floor beside its ports. */
 export interface PictureFloor {
@@ -73,7 +75,17 @@ export function openPicture(store: SceneStore, ports: FloorPicturePorts, floor: 
     if (!dice.has(key)) dice.set(key, tokenRollDice(ports.dice?.() ?? null, token));
     return dice.get(key);
   };
-  const mine = seats === undefined ? null : new MineShare({ onlinePlayers: () => ports.members(), ownerOf, diceOf }, ports);
+  const barsOf = (tokenId: string): readonly SharedBar[] => {
+    const token = store.getState().objects.tokens[tokenId];
+    return token === undefined ? [] : ownBarsOf(token, ports.tokenRules?.() ?? NO_TOKEN_RULES);
+  };
+  // The first turn of a token that waits for a number the GM asked for
+  const askOf = (tokenId: string): string | null => {
+    // The store holds the fight too: the scene's type names only what every share reads
+    const { initiative } = store.getState() as SceneState & Partial<Pick<ViewState, 'initiative'>>;
+    return initiative?.entries.find((entry) => entry.tokenId === tokenId && entry.asked !== undefined)?.asked ?? null;
+  };
+  const mine = seats === undefined ? null : new MineShare({ onlinePlayers: () => ports.members(), ownerOf, diceOf, barsOf, askOf }, ports);
   // The initiative list shows the players' look-alike numbers too: it follows them as they change
   const tokens: TokenShare = new TokenShare(store, { ...ports, numbersChanged: () => layers.update(), liveCarriedUntil: (alias) => live?.carriedUntil(alias) }, (listed) => mine?.setList(listed));
   const live: LiveShare | null = ports.sendLive === undefined ? null : new LiveShare(store, {
