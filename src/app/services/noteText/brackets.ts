@@ -37,3 +37,12 @@ export function bracketsOf(text: string): Brackets {
   }
   return { single, double };
 }
+
+/** Where the link begins that a text ends in the middle of; -1 where it ends in none. */
+export function openLinkAt(text: string): number {
+  const starts = [['[[', ']]'], ['](', ')'], ['![', ']']].map(([opening = '', closing = '']) => {
+    const at = text.lastIndexOf(opening);
+    return at < 0 || text.includes(closing, at + opening.length) ? -1 : at;
+  }).filter((at) => at >= 0);
+  return starts.length === 0 ? -1 : Math.min(...starts);
+}

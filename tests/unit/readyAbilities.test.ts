@@ -34,6 +34,10 @@ describe('an ability kept ready as a note', () => {
     expect(readyAbility('Boon', { description: 'You see in the dark. %% it comes from the lich %%<!-- until the third night -->' }, '').text).toBe('You see in the dark.');
     expect(readyAbility('Boon', { description: 'You see in the dark.' }, 'The lich gave it.').text).toBe('You see in the dark.');
     expect(readyAbilityItem(readyAbility('Boon', { reach: '30 feet %% or more %%', secret: 'lich' }, ''), SHAPE, RESTS)).toEqual({ name: 'Boon', reach: '30 feet' });
+    for (const description of ['%% GM reminder only %%', '<!-- GM reminder only -->', '<span hidden>GM reminder only</span>']) {
+      expect(readyAbilityItem(readyAbility('Ring', { description }, 'Controlled by the lich.'), SHAPE, RESTS)).toEqual({ name: 'Ring' });
+    }
+    expect(readyAbility('Ring', { description: 'It glows. `%%` the lich %%' }, '').text).not.toContain('lich');
   });
 });
 

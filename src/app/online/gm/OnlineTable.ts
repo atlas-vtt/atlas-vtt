@@ -151,7 +151,7 @@ export class OnlineTable {
       app, send: (body, to) => this.connection.send(body, to), now: () => timers.now(), nameOf: (player) => ownership.nameOf(player),
       layers: () => this.bound()?.share.layers ?? null, stored,
       sign: (alias, player) => this.books.share.signOf(alias, player),
-      found: () => this.books.share.update(),
+      found: () => this.books.share.update(), linksChanged: () => this.books.linksChanged(),
     });
     this.books = tableBook({
       app, shelf, ownership, randomId: () => randomHex(12),

@@ -13,6 +13,7 @@ import type { VaultImage } from '../TokenShare.ts';
 import type { BookScene } from './bookScene.ts';
 import { BookShare } from './BookShare.ts';
 import type { AssetStoring } from '../assets/assetUses.ts';
+import { PARTY_BOOK } from './partyMoves.ts';
 import { StoredQuests } from './storedQuests.ts';
 import { writeCharacterValue } from './characterValues.ts';
 import type { ResourceWrites } from './resourceWrites.ts';
@@ -52,6 +53,9 @@ export interface TableBookPorts {
   readonly log: Pick<TableLog, 'posted'>;
 }
 
+/** The books' messages whose texts may hold links. */
+const HOLD_LINKS: ReadonlySet<GmMessage['t']> = new Set(['book', 'book-item', 'book-bag', 'book-party', 'book-quests']);
+
 /** A running table's books, and what they hang on while it runs. */
 export interface TableBook {
   readonly share: BookShare;
@@ -87,6 +91,8 @@ export function tableBook(ports: TableBookPorts): TableBook {
     const character = share.characters.of(player);
     return character === null ? [] : ports.shelf.of(character.key).items;
   };
+  /** The items a player is shown: their character's, and the party's. */
+  const shownTo = (player: string): readonly BookItem[] => [...itemsOf(player), ...ports.shelf.of(PARTY_BOOK).items];
   const links: NoteLinks = new NoteLinks({
     ...timed, gate: gatedNoteLinks, stored: ports.stored,
     send: (body, to) => ports.send(body, to),
@@ -95,21 +101,21 @@ export function tableBook(ports: TableBookPorts): TableBook {
     own: (player) => ({
       sheet: share.statblocks.linksOf(player),
       // An item's text stands in no note: its links are found as from the vault's root
-      items: itemsOf(player).map((item) => ({ source: '', targets: linksAsWritten([item.description ?? '', item.price ?? '', ...item.properties.map((property) => property.value)].join('\n')) })),
+      items: shownTo(player).map((item) => ({ source: '', targets: linksAsWritten([item.description ?? '', item.price ?? '', ...item.properties.map((property) => property.value)].join('\n')) })),
     }),
     shared: () => ({ quests: gatedQuestLinks(), found: ports.found.links() }),
   });
   const posts = new LogPosts({
     now: () => timers.now(),
     statblock: (player) => share.statblocks.sentOf(player),
-    items: (player) => itemsOf(player),
+    items: (player) => shownTo(player),
     linkedText: (player, target) => links.sheetNote(player, target),
     posted: (player, card) => ports.log.posted(player, card),
   });
   const share: BookShare = new BookShare({
     send: (body, to) => {
       ports.send(body, to);
-      if (body.t === 'book' || body.t === 'book-item' || body.t === 'book-quests') links.changed();
+      if (HOLD_LINKS.has(body.t)) links.changed();
     },
     statblockSent: () => links.changed(),
     ...timed,

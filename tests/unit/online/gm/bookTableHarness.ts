@@ -7,6 +7,7 @@ import { isEmptyBook, type StoredBook } from '../../../../src/app/online/gm/book
 import { OnlineControl } from '../../../../src/app/online/gm/OnlineControl.ts';
 import { boundOwnership, fakeCampaigns } from './fakeSeats.ts';
 import type { Ownership } from '../../../../src/app/online/gm/ownership.ts';
+import type { LogStore } from '../../../../src/app/online/gm/log/logStore.ts';
 import type { SavedTable } from '../../../../src/app/online/gm/savedTable.ts';
 import { FakeRelay } from './fakeRelay.ts';
 import { app, atlasTab, png, present, workspace, type FakeTab, storedAccount } from './fakeTable.ts';
@@ -148,9 +149,10 @@ export interface OpenTable {
  * A table that came back with the cave presented, welcomed with these players: Ana plays Brannoch
  * and Ben plays Mira unless `owners` says otherwise. The campaign being played names the world map
  * and has these players unless `campaign` names others (a player may join who it has not met).
- * The heroes' tokens are placed from no library token unless `heroes` gives them an `assetId`.
+ * The heroes' tokens are placed from no library token unless `heroes` gives them an `assetId`. The log starts
+ * as `logStore` kept it.
  */
-export async function openTable(shelf: BookShelf, players: readonly PlayerInfo[], owners: Readonly<Record<string, string>> = { [BRANNOCH]: ANA, [MIRA]: BEN }, campaign: readonly PlayerInfo[] = players, heroes: Parameters<typeof cave>[0] = {}): Promise<OpenTable> {
+export async function openTable(shelf: BookShelf, players: readonly PlayerInfo[], owners: Readonly<Record<string, string>> = { [BRANNOCH]: ANA, [MIRA]: BEN }, campaign: readonly PlayerInfo[] = players, heroes: Parameters<typeof cave>[0] = {}, logStore?: LogStore): Promise<OpenTable> {
   workspace.files = vaultFiles();
   named = WORLD_MAP;
   tree = null;
@@ -174,7 +176,7 @@ export async function openTable(shelf: BookShelf, players: readonly PlayerInfo[]
   present(tab);
   const ownership = boundOwnership(campaign, { owners, playerTokens: {} });
   const relay = new FakeRelay();
-  const online = new OnlineControl(app, ownership, fakeCampaigns(campaign, { owners, playerTokens: {} }), undefined, storedAccount(), undefined, shelf, relay.open);
+  const online = new OnlineControl(app, ownership, fakeCampaigns(campaign, { owners, playerTokens: {} }), undefined, storedAccount(), logStore, shelf, relay.open);
   void online.resume(SAVED);
   await advanceSettled(0);
   relay.outbox.welcome(players);

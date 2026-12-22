@@ -33,21 +33,21 @@ export interface ReadyAbility {
 /**
  * The ability a note holds. Its text is the property that describes it, else what the note says
  * below its properties (`body`, as players may read it: `questBody`): a note that has both keeps the
- * second for the GM.
+ * second for the GM, also where nothing of the first is for players.
  */
 export function readyAbility(name: string, frontmatter: Readonly<Record<string, FieldValue>>, body: string): ReadyAbility {
   const properties = new Map(Object.entries(frontmatter).filter(([, value]) => !isEmptyValue(value)));
   const described = [...properties].find(([key]) => TEXT.test(key))?.[1];
-  const text = described === undefined ? '' : withoutComments(valueText(described));
-  return { name, text: (text || body).slice(0, MAX_READY_TEXT).trim(), properties };
+  const text = described === undefined ? body : withoutComments(valueText(described), name);
+  return { name, text: text.slice(0, MAX_READY_TEXT).trim(), properties };
 }
 
 /** Names as they compare: "Casting time" is `casting_time`. */
 const plain = (name: string): string => name.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 
 /** What of a property fits a part: among a choice's options only those it has, in their order. */
-function partValue(extra: EntryExtraShape, value: FieldValue): FieldValue | undefined {
-  const text = withoutComments(valueText(value));
+function partValue(extra: EntryExtraShape, value: FieldValue, of: string): FieldValue | undefined {
+  const text = withoutComments(valueText(value), of);
   if (extra.type !== 'choice') return extraValue(extra, text);
   const said = new Set([text, ...splitListText(text)].map(plain));
   const options = (extra.options ?? []).filter((option) => said.has(plain(option)));
@@ -71,7 +71,7 @@ export function readyAbilityItem(ability: ReadyAbility, shape: EntryShape | unde
   const uses = shape?.counters === true ? usesOf(ability, recovery) : null;
   const parts = (shape?.extras ?? []).flatMap((extra): [string, FieldValue][] => {
     const property = [...ability.properties].find(([key]) => !(uses !== null && (USES.test(key) || RESET.test(key))) && (plain(key) === plain(extra.key) || plain(key) === plain(extra.label)));
-    const value = property === undefined ? undefined : partValue(extra, property[1]);
+    const value = property === undefined ? undefined : partValue(extra, property[1], ability.name);
     return value === undefined ? [] : [[extra.key, value]];
   });
   const item: FieldValue = { [entryNameKey(shape)]: ability.name, ...Object.fromEntries(parts), ...(ability.text !== '' && { [entryTextKey(shape)]: ability.text }) };

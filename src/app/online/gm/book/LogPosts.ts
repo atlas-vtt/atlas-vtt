@@ -21,8 +21,8 @@ export interface LogPostsPorts {
 }
 
 /** A text as everyone reads it in the log: without the GM's comments, each link as its words, since what it names is only its player's to follow. */
-const postText = (text: string): string => {
-  const plain = bookText(plainText(text).slice(0, MAX_POST_TEXT * 4), MAX_POST_TEXT * 4) ?? '';
+const postText = (text: string, name: string): string => {
+  const plain = bookText(plainText(text, name).slice(0, MAX_POST_TEXT * 4), MAX_POST_TEXT * 4) ?? '';
   const opening = openingOf(plain, MAX_POST_TEXT - 1);
   return opening === plain ? plain : `${opening}…`;
 };
@@ -38,9 +38,9 @@ function partsLine(parts: readonly AbilityPart[], entry: AbilityEntry): string {
 }
 
 function card(title: string, meta: string, body: string): PostedCard | null {
-  const name = clippedLine(plainText(title), MAX_POST_TITLE);
-  const line = clippedLine(plainText(meta), MAX_POST_META);
-  return name === null ? null : { title: name, ...(line !== null && { meta: line }), body: postText(body) };
+  const name = clippedLine(plainText(title, title), MAX_POST_TITLE);
+  const line = clippedLine(plainText(meta, title), MAX_POST_META);
+  return name === null ? null : { title: name, ...(line !== null && { meta: line }), body: postText(body, title) };
 }
 
 function itemCard(item: BookItem): PostedCard | null {
