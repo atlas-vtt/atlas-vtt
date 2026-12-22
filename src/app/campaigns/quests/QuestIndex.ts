@@ -9,7 +9,7 @@ function sameQuest(a: Quest | undefined, b: Quest | undefined): boolean {
   if (a === undefined || b === undefined) return a === b;
   return a.path === b.path && a.title === b.title && a.campaign === b.campaign && a.id === b.id && a.kind === b.kind && a.status === b.status
     && a.experience === b.experience && a.created === b.created && a.modified === b.modified
-    && a.rewards.length === b.rewards.length && a.rewards.every((reward, n) => reward === b.rewards[n]);
+    && a.order === b.order && a.parent === b.parent && a.rewards.length === b.rewards.length && a.rewards.every((reward, n) => reward === b.rewards[n]);
 }
 
 /**
@@ -60,7 +60,7 @@ export class QuestIndex {
     this.scan();
   }
 
-  /** Every quest of the vault: main quests, then side quests, each by title; the same array while nothing changed. */
+  /** Every quest of the vault in the GM's order (`byQuestOrder`); the same array while nothing changed. */
   all(): readonly Quest[] {
     return (this.sorted ??= [...this.quests.values()].sort(byQuestOrder));
   }
@@ -68,6 +68,13 @@ export class QuestIndex {
   /** The quests that belong to `campaign`, `campaigns` being every campaign of the vault (`campaignOfQuest`). */
   of(campaign: QuestCampaign, campaigns: readonly QuestCampaign[]): Quest[] {
     return questsOfCampaign(this.all(), campaign, campaigns);
+  }
+
+  /** The quest one is part of, where its note links one that is there; undefined for none. */
+  parentOf(quest: Quest): Quest | undefined {
+    if (quest.parent === undefined) return undefined;
+    const file = this.app.metadataCache.getFirstLinkpathDest(quest.parent, quest.path);
+    return file === null || file.path === quest.path ? undefined : this.quests.get(file.path);
   }
 
   get(path: string): Quest | undefined {

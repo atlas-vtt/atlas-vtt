@@ -1,0 +1,88 @@
+import React, { useCallback, useId, useRef, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
+import type { App } from 'obsidian';
+import { onInventoryChange, onOwnersChange } from '../../../campaigns/inventory/campaignInventories';
+import { ownersOfNote, type InventoryOwner } from '../../../campaigns/inventory/inventoryOwners';
+import { sharedWithGm, type SharedText } from '../../../campaigns/playerNotes/sharedWithGm';
+import type { CharacterNoteTab, CharacterNoteTabProps } from '../../../characters/noteTabs/characterNoteTabs';
+import { getLocale, t } from '../../../i18n';
+import { plainPost } from '../../../online/tableLog/postText';
+import { Select } from '../../../packages/components/primitives/Select';
+import './shared-notes.scss';
+
+/** What `read` answers, the same object while it reads the same. */
+function useRead<T>(subscribe: (listener: () => void) => () => void, read: () => T): T {
+  const held = useRef<{ readonly text: string; readonly value: T } | null>(null);
+  const snapshot = (): T => {
+    const value = read();
+    const text = JSON.stringify(value);
+    if (held.current?.text !== text) held.current = { text, value };
+    return held.current.value;
+  };
+  return useSyncExternalStore(subscribe, snapshot, snapshot);
+}
+
+const nameOf = (entry: SharedText): string => {
+  if (entry.title !== '') return entry.title;
+  return entry.quest ?? (entry.pin === undefined ? t('playerNotes.untitled') : t(`playerNotes.pin.${entry.pin}`));
+};
+
+/** Under a shared text's title: what it is, who else reads it, and when it was written. */
+function metaOf(entry: SharedText): string {
+  const date = entry.at === undefined ? [] : [new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium' }).format(entry.at)];
+  const kind = entry.pin === undefined ? [] : [t('playerNotes.pin', { kind: t(`playerNotes.pin.${entry.pin}`) })];
+  const quest = entry.quest === undefined || entry.title === '' ? [] : [entry.quest];
+  return [...kind, ...quest, t(entry.shared === 'all' ? 'playerNotes.everyone' : 'playerNotes.you'), ...date].join(' · ');
+}
+
+/** The notes and pins one player shares, to read. A player's words are shown as plain lines: a link, an embed or HTML in them does nothing in this vault. */
+function OwnersNotes({ app, owner }: { readonly app: App; readonly owner: InventoryOwner }): React.JSX.Element {
+  const subscribe = useCallback((listener: () => void) => onInventoryChange(app, owner.campaignId, listener), [app, owner.campaignId]);
+  const shared = useRead(subscribe, () => sharedWithGm(app, owner));
+  if (shared.length === 0) return <p className="atlas-shared-notes__none">{t('playerNotes.none', { name: owner.playerName })}</p>;
+  return (
+    <div className="atlas-shared-notes">
+      {shared.map((entry) => (
+        <article key={entry.id} className="atlas-shared-notes__note">
+          <h3 className="atlas-shared-notes__title">{nameOf(entry)}</h3>
+          <p className="atlas-shared-notes__meta">{metaOf(entry)}</p>
+          {entry.body !== '' && <div className="atlas-shared-notes__text">{plainPost(entry.body)}</div>}
+        </article>
+      ))}
+    </div>
+  );
+}
+
+const keyOf = (owner: InventoryOwner): string => `${owner.campaignId}/${owner.playerId}`;
+
+/** What the player of this character shares with their GM. A character several players or campaigns have shows one of them at a time. */
+function CharacterSharedNotes({ app, notePath, rowEnd }: CharacterNoteTabProps): React.JSX.Element | null {
+  const subscribe = useCallback((listener: () => void) => onOwnersChange(app, listener), [app]);
+  const owners = useRead(subscribe, () => ownersOfNote(app, notePath));
+  const [chosen, setChosen] = useState<string | null>(null);
+  const labelId = useId();
+  const owner = owners.find((candidate) => keyOf(candidate) === chosen) ?? owners[0];
+  if (owner === undefined) return null;
+  return (
+    <>
+      {owners.length > 1 && rowEnd !== null && createPortal(
+        <div className="atlas-shared-notes-whose">
+          <span id={labelId} hidden>{t('playerNotes.whose')}</span>
+          <Select labelledBy={labelId} value={keyOf(owner)} onChange={setChosen} options={owners.map((candidate) => ({ value: keyOf(candidate), label: candidate.playerName, detail: candidate.campaignName }))} />
+        </div>,
+        rowEnd,
+      )}
+      <OwnersNotes key={keyOf(owner)} app={app} owner={owner} />
+    </>
+  );
+}
+
+/** The tab beside a player character's note with what their player shares. */
+export const SHARED_NOTES_TAB: CharacterNoteTab = {
+  id: 'shared-notes',
+  order: 20,
+  label: () => t('playerNotes.tab'),
+  shows: (app, notePath) => ownersOfNote(app, notePath).length > 0,
+  onChange: onOwnersChange,
+  Panel: CharacterSharedNotes,
+};

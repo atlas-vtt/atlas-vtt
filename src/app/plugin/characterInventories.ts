@@ -5,10 +5,11 @@ import { registerCharacterNoteTab } from '../characters/noteTabs/characterNoteTa
 import { registerNoteTabViews } from '../characters/noteTabs/noteTabViews';
 import { setCampaignRecipientSource } from '../loot/lootRecipients';
 import { INVENTORY_NOTE_TAB } from '../react/components/inventory/CharacterInventory';
+import { SHARED_NOTES_TAB } from '../react/components/playerNotes/SharedNotes';
 
 /**
- * What the campaigns' characters own (their books file, read once the campaigns are): the Inventory
- * tab beside their notes, and the people items are handed to while no table runs.
+ * What the campaigns' characters own and their players share (their books file, read once the campaigns
+ * are): the tabs beside their notes, and the people items are handed to while no table runs.
  */
 export function registerCharacterInventories(plugin: Plugin, campaignsRead: Promise<void>): void {
   const books = CampaignBooks.open(plugin.app);
@@ -21,5 +22,6 @@ export function registerCharacterInventories(plugin: Plugin, campaignsRead: Prom
     recipients.dispose();
   });
   plugin.register(registerCharacterNoteTab(INVENTORY_NOTE_TAB));
+  plugin.register(registerCharacterNoteTab(SHARED_NOTES_TAB));
   registerNoteTabViews(plugin);
 }
