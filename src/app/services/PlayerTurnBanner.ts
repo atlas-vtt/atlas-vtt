@@ -68,7 +68,8 @@ export class PlayerTurnBanner implements PlayerOverlay {
 
   private look(scene: ViewAtlasState): void {
     // The turns of the fight as the list shows them
-    const state: ViewAtlasState = { ...scene, initiative: fightForPlayers(scene) };
+    const fight = fightForPlayers(scene);
+    const state: ViewAtlasState = { ...scene, initiative: fight };
     const localPlayerView = this.settings.get('localPlayerView');
     // Names as the players' list shows them
     const showNames = localPlayerView.showTokenNameplates;
@@ -76,7 +77,7 @@ export class PlayerTurnBanner implements PlayerOverlay {
     const banner = this.watch.next(state, { kind: 'players', showNames, mapShowsNameplates });
     const change = this.fights.next(state);
     const shown = localPlayerView.showInitiative && state.initiativeTrackerOpen && this.settings.get('initiativeTurnOptions').banner;
-    if (!state.initiative?.isActive) {
+    if (!fight?.isActive) {
       // The fight ended: its banner replaces the turn's; a turn's banner leaves with the fight
       if (change === 'ended' && shown) this.show([fightBanner('ended')], 'end');
       else if (this.stage.showing && !this.stage.showsFightEnd) this.stage.hide();

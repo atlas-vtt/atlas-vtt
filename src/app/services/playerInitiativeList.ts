@@ -113,9 +113,8 @@ export function initiativeShown(
 
 /** The list players are given of the scene's fight (`playerInitiativeList`), or null while they are given none (`initiativeShown`). */
 export function initiativeForPlayers(scene: PlayersInitiativeScene, rules: ListRules, when: ListedWhen): PlayerInitiativeList | null {
-  const { initiative } = scene;
-  if (initiative === undefined || !initiativeShown(scene, when)) return null;
-  return playerInitiativeList({ initiative, mapPath: scene.mapPath, objects: scene.objects }, rules);
+  if (scene.initiative === undefined || !initiativeShown(scene, when)) return null;
+  return playerInitiativeList({ initiative: scene.initiative, mapPath: scene.mapPath, objects: scene.objects }, rules);
 }
 
 /**

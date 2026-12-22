@@ -45,8 +45,8 @@ export interface StandingAsk {
 
 const isAsked = ({ asked }: WaitingTurn): boolean => asked !== undefined && !asked.thrown;
 
-function waiting({ tab, rules, taken }: InitiativeAsksPorts): WaitingTurn[] {
-  return taken() ? waitingTurns(tab(), rules()) : [];
+function waiting(ports: InitiativeAsksPorts): WaitingTurn[] {
+  return ports.taken() ? waitingTurns(ports.tab(), ports.rules()) : [];
 }
 
 /**

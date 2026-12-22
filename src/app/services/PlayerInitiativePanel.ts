@@ -22,7 +22,7 @@ const layoutKey = ({ fromTurn, edges, facesPlayers }: InitiativeLayout): string 
 
 interface InitiativeScene {
   /** The fight as players are shown it (`fightForPlayers`). */
-  initiative: ViewAtlasState['initiative'];
+  fight: ViewAtlasState['initiative'];
   initiativeTrackerOpen: boolean;
   /**
    * The list players see (`playerInitiativeList`) as a key that changes when it does and compares equal after edits
@@ -133,23 +133,22 @@ export class PlayerInitiativePanel extends PlayerSceneOverlay<InitiativeScene> {
 
   protected select(state: ViewAtlasState): InitiativeScene {
     const { initiativeTrackerOpen, tokenSettings, conditionsShownEntry } = state;
-    const initiative = fightForPlayers(state);
-    const entries = initiative?.entries ?? [];
+    const fight = fightForPlayers(state);
+    const entries = fight?.entries ?? [];
     // Without combatants there is nothing to list, and no rules to look up for it
     const list = entries.length > 0 ? JSON.stringify(playerInitiativeList(state, { lookup: rulesLookup(this.app), presets: systemPresetsOf(this.app) })) : null;
-    const turn = currentTurnKey(initiative);
+    const turn = currentTurnKey(fight);
     // The GM hovers a combatant in the tracker: the list shows it and names its conditions (`showConditionsTip`)
     const shownEntry = entries.find((entry) => entry.id === conditionsShownEntry);
     const conditionsShown = shownEntry ? playerCardKey(shownEntry) : null;
-    return { initiative, initiativeTrackerOpen, list, turn, mapShowsNameplates: tokenSettings?.showNameplates ?? false, conditionsShown };
+    return { fight, initiativeTrackerOpen, list, turn, mapShowsNameplates: tokenSettings?.showNameplates ?? false, conditionsShown };
   }
 
   protected render(container: HTMLElement, scene: InitiativeScene, settings: PlayerSettings): void {
-    const { initiative } = scene;
     const turnFlash = this.stage.turnFlash(scene.turn);
     // Outside a fight there is no list to show players, however the GM prepares one
-    const drawn = initiativeShown(scene, { showInitiative: settings.showInitiative, beforeFight: false });
-    this.stage.begin(container, drawn, initiative?.isActive === true, () => this.settings.get('initiativeTurnOptions').banner);
+    const drawn = initiativeShown({ ...scene, initiative: scene.fight }, { showInitiative: settings.showInitiative, beforeFight: false });
+    this.stage.begin(container, drawn, scene.fight?.isActive === true, () => this.settings.get('initiativeTurnOptions').banner);
     if (!drawn || scene.list === null) return;
     const list = JSON.parse(scene.list) as PlayerInitiativeList;
     const live = this.badgeNumbers;

@@ -47,6 +47,19 @@ const LEVEL_OBJECT_READERS = [
   'src/app/audio/**/*.{ts,tsx}',
   'src/app/api/tokenAccess.ts',
 ];
+/** What players are shown, sent or let hear of a running fight. */
+const PLAYERS_FIGHT_READERS = [
+  'src/app/services/player*.ts',
+  'src/app/services/Player*.ts',
+  'src/app/online/gm/**/*.ts',
+  'src/app/pixi/token-renderer/turnMarker/**/*.ts',
+  'src/app/initiative/movedThisTurn.ts',
+  'src/app/playerMoves/**/*.ts',
+  'src/app/soundDirector/**/*.ts',
+  'src/app/tableMode/**/*.ts',
+];
+/** A scene's state by the names such code gives it, or read from its store on the spot. */
+const SCENE_STATE = "/^(state|scene|previous|draft)$/";
 const SIGHT_RULES = ['src/app/vision/**/*.{ts,tsx}', 'src/app/pixi/lighting/**/*.{ts,tsx}'];
 const SIGHT_POLICY = 'src/app/vision/tokenSightPolicy.ts';
 
@@ -161,6 +174,33 @@ export const CONVENTIONS = [
       'export function tokensOf(objects: { tokens: object }): object {\n  const { tokens } = objects;\n  return tokens;\n}',
     ],
     good: ["import { mapTokens } from '../tokens/offMap';\nexport const tokensOf = (state: { objects: { tokens: Record<string, object> } }): object => mapTokens(state.objects);"],
+  },
+  {
+    name: 'players-fight',
+    selectors: [
+      `MemberExpression[object.property.name='initiative'][object.object.name=${SCENE_STATE}]`,
+      "MemberExpression[object.property.name='initiative'][object.object.callee.property.name='getState']",
+      `VariableDeclarator[init.name=${SCENE_STATE}] > ObjectPattern > Property[key.name='initiative']`,
+      "VariableDeclarator[init.callee.property.name='getState'] > ObjectPattern > Property[key.name='initiative']",
+      `CallExpression:not([callee.name=/^(fightForPlayers|runsForPlayers)$/]) > MemberExpression.arguments[property.name='initiative'][object.name=${SCENE_STATE}]`,
+    ],
+    message: 'Read the fight with fightForPlayers(scene) (src/app/initiative/playersFight.ts): who has the turn, the round, the order, the sides and the cards.',
+    why: 'While a combatant hidden from the players acts, the fight itself tells that somebody does by any of its parts, and players are shown the turn they saw last instead.',
+    files: PLAYERS_FIGHT_READERS,
+    // Who may move goes by the fight itself, and so does what a hidden token moved.
+    owners: ['src/app/online/gm/turnShare.ts', 'src/app/initiative/movedThisTurn.ts'],
+    ignores: [TEST_HELPERS],
+    filename: 'src/app/online/gm/example.ts',
+    bad: [
+      'export const round = (state: { initiative: { round: number } }): number => state.initiative.round;',
+      'export function round(scene: { initiative: { round: number } }): number {\n  const { initiative } = scene;\n  return initiative.round;\n}',
+      'export const runs = (store: { getState(): { initiative?: { isActive: boolean } } }): boolean => store.getState().initiative?.isActive === true;',
+      'export const key = (state: { initiative: object }, currentTurnKey: (fight: object) => string): string => currentTurnKey(state.initiative);',
+    ],
+    good: [
+      "import { fightForPlayers, type FightParts, type FightScene } from '../../initiative/playersFight';\nexport const round = (state: FightScene & { initiative: FightParts }): number => fightForPlayers(state).round;",
+      "import { runsForPlayers, type FightParts } from '../../initiative/playersFight';\nexport const runs = (state: { initiative?: FightParts }): boolean => runsForPlayers(state.initiative);",
+    ],
   },
   {
     name: 'players-hidden-tokens',
