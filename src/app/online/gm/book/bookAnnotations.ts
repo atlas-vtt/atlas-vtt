@@ -31,8 +31,9 @@ export interface AnnotationView {
 /**
  * The drawings, texts and stamps on the maps of one book as a player is told them, by the table's own
  * rule (`toldAnnotationLists`): none the GM hides, none fog covers whole, and on a map the player does
- * not see all of, only what shows at one of the places the table asks about (`samplePoints`), or what
- * a player drew. The maps share the book's room, the world map first: what is past it is left out.
+ * not see all of, only what shows at one of the places the table asks about (`samplePoints`), another
+ * player's too: here nobody changes a drawing, so nobody need be told of one they cannot
+ * see. The maps share the book's room, the world map first: what is past it is left out.
  */
 export class DrawingRoom {
   private drawings = MAX_BOOK_DRAWINGS;
@@ -43,7 +44,7 @@ export class DrawingRoom {
   take(annotations: MapAnnotations | undefined, { covered, shows }: AnnotationView): { drawings?: BookMapDrawings } {
     if (annotations === undefined || covered === null) return {};
     const { drawings, texts, placement: { stretch, fit } } = annotations;
-    const known = shows === undefined ? {} : { known: (annotation: Annotation) => annotation.by !== null || samplePoints(annotation).some(shows) };
+    const known = shows === undefined ? {} : { known: (annotation: Annotation) => samplePoints(annotation).some(shows) };
     const told = this.within(sharedAnnotations(drawings, texts, covered ?? NO_FOG, known));
     if (told.drawings.length + told.texts.length + (told.onMap?.drawings.length ?? 0) + (told.onMap?.texts.length ?? 0) === 0) return {};
     return { drawings: { told, ...(stretch !== undefined && { stretch }), ...(fit !== undefined && { fit }) } };

@@ -131,9 +131,11 @@ describe('the drawings on a map of the book', () => {
     expect(under?.told.texts).toEqual([]);
   });
 
-  it('are told on a lit map only where this player remembers the ground', () => {
+  it('are told on a lit map only where this player remembers the ground, another player\'s drawing too', () => {
     const lit: WorldMapTree = { root: 'world', levels: [level('world', { annotations, veil: REMEMBERED })] };
     expect(sent(lit, 'ana').map.drawings?.told.drawings.map((drawing) => drawing.points[0])).toEqual([100]);
     expect(sent(lit, 'ben').map.drawings).toBeUndefined();
+    const byAna = { ...annotations, drawings: { left: stroke('left', 100, { by: 'ana' }) }, texts: {} } as unknown as MapAnnotations;
+    expect(sent({ root: 'world', levels: [level('world', { annotations: byAna, veil: REMEMBERED })] }, 'ben').map.drawings).toBeUndefined();
   });
 });

@@ -144,7 +144,7 @@ export function WorldMapCard({ app, campaign, service, worldMaps, artwork, disab
     <section className="world-map-card" aria-labelledby={headingId}>
       <h2 id={headingId} className="panel-heading">{t('campaign.worldMap')}</h2>
       {card}
-      {choice && !worldMaps.isLoading && <MoreWorldMaps order={order} choices={worldMaps.choices} disabled={disabled || busy} onOrder={setOrder} onOpen={open} />}
+      {(choice || order.length > 1) && !worldMaps.isLoading && <MoreWorldMaps order={order} firstAbove={choice !== undefined} choices={worldMaps.choices} disabled={disabled || busy} onOrder={setOrder} onOpen={open} />}
     </section>
   );
 }

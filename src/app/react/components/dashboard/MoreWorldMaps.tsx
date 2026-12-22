@@ -8,8 +8,10 @@ import type { WorldMapChoice } from './libraryPictures';
 import { WorldMapPicker, WorldMapThumb } from './WorldMapPicker';
 
 interface MoreWorldMapsProps {
-  /** All the campaign's world maps in order; the first is the card's own picture above. */
+  /** All the campaign's world maps in order. */
   order: readonly string[];
+  /** Whether the first is the card's own picture above; one that left the library has none and stands in the list. */
+  firstAbove: boolean;
   choices: WorldMapChoice[];
   disabled: boolean;
   onOrder: (order: readonly string[]) => void;
@@ -28,14 +30,15 @@ function moved(order: readonly string[], from: number, to: number): string[] {
  * The campaign's further world maps under its first, in the order players switch between them: each opens
  * for its pins, moves up (above the first too) or down, or goes; and a map of the library is added after them.
  */
-export function MoreWorldMaps({ order, choices, disabled, onOrder, onOpen }: MoreWorldMapsProps): React.JSX.Element {
+export function MoreWorldMaps({ order, firstAbove, choices, disabled, onOrder, onOpen }: MoreWorldMapsProps): React.JSX.Element {
   const addId = useId();
+  const above = firstAbove ? 1 : 0;
   return (
     <div className="world-map-more">
       {order.length > 1 && (
         <ul className="world-map-more__list">
-          {order.slice(1).map((id, index) => {
-            const at = index + 1;
+          {order.slice(above).map((id, index) => {
+            const at = index + above;
             const choice = choices.find((candidate) => candidate.id === id);
             const name = choice?.name ?? t('campaign.mapGone');
             return (
@@ -45,7 +48,7 @@ export function MoreWorldMaps({ order, choices, disabled, onOrder, onOpen }: Mor
                   <span className="world-map-more__name">{name}</span>
                 </button>
                 <LabelTooltip label={t('campaign.moveMapUp', { name })}>
-                  <Button variant="ghost" className="world-map-more__key" disabled={disabled} onClick={() => onOrder(moved(order, at, at - 1))}><ArrowUp aria-hidden="true" /></Button>
+                  <Button variant="ghost" className="world-map-more__key" disabled={disabled || at === 0} onClick={() => onOrder(moved(order, at, at - 1))}><ArrowUp aria-hidden="true" /></Button>
                 </LabelTooltip>
                 <LabelTooltip label={t('campaign.moveMapDown', { name })}>
                   <Button variant="ghost" className="world-map-more__key" disabled={disabled || at === order.length - 1} onClick={() => onOrder(moved(order, at, at + 1))}><ArrowDown aria-hidden="true" /></Button>

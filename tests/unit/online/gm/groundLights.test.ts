@@ -27,6 +27,12 @@ describe('the lights of a map of the book players see all of', () => {
     expect([400, 580, 650, 100].map((x) => mayShowAt(veil, { x, y: 500 }))).toEqual([true, true, false, false]);
   });
 
+  it('light nothing past two hundred of them, which the book does not draw', () => {
+    const torches = (count: number): VeiledScene => scene({ lights: Object.fromEntries(Array.from({ length: count }, (_, index) => [`t${index}`, { id: `t${index}`, kind: 'light', x: 100 + index, y: 500, emission: TORCH }])) });
+    expect(groundLights(torches(200), null, { unitDistance: 5 })).toHaveLength(200);
+    expect(groundLights(torches(201), null, { unitDistance: 5 })).toEqual([]);
+  });
+
   it('reach as far as the map\'s own rules measure', () => {
     expect(groundLights(scene(), null, { unitDistance: 10 })[0]?.reach.dim).toBe(100);
   });
