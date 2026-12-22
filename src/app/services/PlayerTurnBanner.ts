@@ -8,8 +8,7 @@ import type { TurnBanner } from '../initiative/banner/turnBanner';
 import { portraitSrc } from '../utils/portraitSrc';
 import type { PlayerOverlay } from './PlayerSceneOverlay';
 import type { SettingsService } from './SettingsService';
-import { fightForPlayers } from './playerInitiativeList';
-import { rulesLookup } from './mapRules';
+import { fightForPlayers } from '../initiative/playersFight';
 
 /**
  * The turn banner in the player window: the players' version of the GM's, shown when the turn of
@@ -67,14 +66,14 @@ export class PlayerTurnBanner implements PlayerOverlay {
     this.stage.destroy();
   }
 
-  private look(state: ViewAtlasState): void {
+  private look(scene: ViewAtlasState): void {
+    // The turns of the fight as the list shows them
+    const state: ViewAtlasState = { ...scene, initiative: fightForPlayers(scene) };
     const localPlayerView = this.settings.get('localPlayerView');
     // Names as the players' list shows them
     const showNames = localPlayerView.showTokenNameplates;
     const mapShowsNameplates = state.tokenSettings?.showNameplates ?? false;
-    // The turns of a running fight as the list shows them
-    const seen = state.initiative?.isActive ? { ...state, initiative: fightForPlayers(state, rulesLookup(this.app)) } : state;
-    const banner = this.watch.next(seen, { kind: 'players', showNames, mapShowsNameplates });
+    const banner = this.watch.next(state, { kind: 'players', showNames, mapShowsNameplates });
     const change = this.fights.next(state);
     const shown = localPlayerView.showInitiative && state.initiativeTrackerOpen && this.settings.get('initiativeTurnOptions').banner;
     if (!state.initiative?.isActive) {

@@ -227,7 +227,7 @@ describe('DragRuler', () => {
     /** A fight in round 1 whose turn `t1` holds, in which it has moved `moved` feet. */
     const fightWith = (moved: number): Record<string, unknown> => {
       const fight = { initiative: { isActive: true, round: 1, entries: [{ id: 'e1', tokenId: 't1', isActive: true }] }, fightsStarted: 1 };
-      return { ...fight, turnMoves: { t1: { turn: movementTurn(fight as unknown as TurnMovesState), distance: moved } } };
+      return { ...fight, turnMoves: { t1: { turn: movementTurn({ ...fight, objects: { tokens: {} } } as unknown as TurnMovesState, 't1'), distance: moved } } };
     };
 
     it('takes the colour of the step the move lies in and sets the distance against how far that step reaches', () => {

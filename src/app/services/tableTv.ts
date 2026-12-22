@@ -27,13 +27,19 @@ export function firstGuessPxPerMm(screenW: number, screenH: number): number {
   return screenW > 0 && screenH > 0 ? pxPerMM(screenW, screenH, 55) : pxPerMM(3840, 2160, 55);
 }
 
+/** Slow at both ends, fast between. */
+const easeInOutCubic = (t: number): number => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+/** As the GM's view glides to the token whose turn begins (`panToToken`). */
+export const easeInOutSine = (t: number): number => (1 - Math.cos(Math.PI * t)) / 2;
+
 /** Camera `t` (0–1, eased in and out) of the way from `from` to `to`; zoom and size change at an even rate. */
 export function glideCamera(
   from: { centerX: number; centerY: number; scale: number; width?: number; height?: number },
   to: { centerX: number; centerY: number; scale: number; width?: number; height?: number },
   t: number,
+  ease: (t: number) => number = easeInOutCubic,
 ): { centerX: number; centerY: number; scale: number; width?: number; height?: number } {
-  const k = t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
+  const k = ease(t);
   // Sizes change by a factor, like the zoom, so the glide feels even at every step
   const between = (a: number, b: number): number => a * (b / a) ** k;
   const sized = from.width && from.height && to.width && to.height

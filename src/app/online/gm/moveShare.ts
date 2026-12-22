@@ -6,7 +6,7 @@ import { hexColour } from './scenePicture.ts';
 import type { TurnShareState } from './turnShare.ts';
 
 /** What a token's move reads of a tab's store: its fight, and what its tokens moved in the running turn. */
-export type MoveShareState = Pick<TurnShareState, 'initiative'> & Partial<Pick<TurnMovesState, 'turnMoves' | 'fightsStarted'>>;
+export type MoveShareState = Pick<TurnShareState, 'initiative' | 'objects'> & Partial<Pick<TurnMovesState, 'turnMoves' | 'fightsStarted'>>;
 
 /** How the tab's tokens move, as its own drag ruler reads it (`TokenRenderer.tokenMovement`). */
 export interface TokenMoves {
@@ -42,6 +42,6 @@ export function sharedTokenMove(state: MoveShareState, moves: TokenMoves | null,
   if (!moves || !rules || rules.steps.length === 0) return null;
   const speed = moves.speedOf(token);
   if (speed === null || !(speed > 0) || speed > MAX_MOVE_DISTANCE) return null;
-  const moved = rules.countPerTurn ? movedThisTurn({ initiative: state.initiative, turnMoves: state.turnMoves, fightsStarted: state.fightsStarted }, token.id) : 0;
+  const moved = rules.countPerTurn ? movedThisTurn({ initiative: state.initiative, objects: state.objects, turnMoves: state.turnMoves, fightsStarted: state.fightsStarted }, token.id) : 0;
   return { speed, ...(moved > 0 && moved <= MAX_MOVE_DISTANCE && { moved }) };
 }

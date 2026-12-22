@@ -26,6 +26,9 @@ import { prefersReducedMotion } from '../utils/motion';
 import { applyTableTvLook, PLAYER_OVERLAYS_CLASS } from './playerWindowTurn';
 import { glassFrame, PlayerGlass, sameCamera, withSetupScreen } from './playerGlass';
 import { CURTAIN_DOWN_MS, removePlayerCurtain, showPlayerCurtain } from './playerCurtain';
+import { PlayersTurnCamera } from './PlayersTurnCamera';
+import { mapResources } from '../resources/collectionResources';
+import { rulesLookup } from './mapRules';
 import { PlayerPauseBadge } from './playerPauseBadge';
 import { PlayerTokenMoves } from '../playerMoves/PlayerTokenMoves';
 import { PlayerSceneFade } from './playerSceneFade';
@@ -411,6 +414,10 @@ export class PlayerWindowService {
       new PlayerDiceRolls(this.app, this.settingsService),
       new PlayerTurnBanner(this.app, this.settingsService),
       new PlayerPauseBadge(),
+      new PlayersTurnCamera({
+        camera: () => this.camera, view: this.world.view, screen: this.world.screen, move: (event) => void this.moveCamera(event),
+        resources: (mapPath) => mapResources(rulesLookup(this.app), mapPath),
+      }),
       new PlayerTokenMoves(this.settingsService, {
         scene: () => this.streamSource?.moves ?? null,
         frame: () => (this.curtained || this.sceneFade.underWay() || this.glass.setupScreen() || this.heldFrame ? null : this.playerFrameOf(this.streamSource)),
@@ -443,7 +450,7 @@ export class PlayerWindowService {
     const { frozen, glide } = step.camera;
     const setsOff = glide !== null && glide !== before.glide;
     if (step.dip) this.dipToNextScene();
-    if (step.dip || step.jump || setsOff) this.letGoOfTokens();
+    if (step.dip || step.jump || (setsOff && !glide.follows)) this.letGoOfTokens();
     // On its way to a frame the GM chose, the camera is no longer the one a pause froze
     if (setsOff && !keepsPin(event)) playerWindowStore.setState({ frozenByPause: false });
     if (step.remember) this.rememberFrame(step.remember.map, step.remember.camera);
@@ -659,7 +666,7 @@ export class PlayerWindowService {
       source: () => this.streamSource,
       window: () => this.windowScreen(targetCanvas),
       heldFrame: () => this.heldFrame,
-      frozenCamera: () => this.camera.frozen,
+      frozenCamera: () => this.camera.frozen ?? this.camera.kept,
       settings: () => this.settingsService.get('localPlayerView'),
       tableTv: () => this.tableTv(),
       setup: () => this.glass.setupScreen(),

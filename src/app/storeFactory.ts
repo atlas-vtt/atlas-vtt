@@ -30,6 +30,7 @@ import { createLootRollerActions, type LootRollerSlice } from './stores/lootRoll
 import { newId } from './utils/ids';
 import { withHistory } from './stores/history';
 import { withSurfaces } from './stores/viewSurfaces';
+import { withSeenTurn } from './stores/seenTurn';
 import { withWidgetOff } from './utils/widgetActivation';
 import type { TimerState } from './utils/timerWidget';
 import { createMapObjectsActions, type MapObjectsSlice } from './stores/mapObjectsSlice';
@@ -412,7 +413,7 @@ export function createViewAtlasStore(app: App, viewId: string, plugin?: AtlasVTT
   const fight: FightBinding = { rules: rulesLookup(app), random: diceRandom };
 
   const store = create<ViewAtlasState>()(
-    withSurfaces(withHistory(UNDO_DEPTHS)(
+    withSurfaces(withSeenTurn(fight.rules)(withHistory(UNDO_DEPTHS)(
       subscribeWithSelector(
         persist(
           immer<ViewAtlasState>((set, get) => ({
@@ -967,7 +968,7 @@ export function createViewAtlasStore(app: App, viewId: string, plugin?: AtlasVTT
         }
       )
     )
-  ))
+  )))
 );
 
   // Set the store reference after creation

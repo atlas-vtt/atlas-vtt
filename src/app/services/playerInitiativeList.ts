@@ -10,12 +10,12 @@ import { mapConditions, type RulesLookup } from '../gameSystems/mapRules';
 import { mapResources } from '../resources/collectionResources';
 import { firstBuiltInSide, isBuiltInSide } from '../gameSystems/initiativeSideRules';
 import { listedByCards, listedBySides, listedSides, sideOf, type ListedSide } from '../initiative/sides';
-import { combatantDefeated, defeatedCombatants } from '../initiative/defeated';
+import { combatantDefeated } from '../initiative/defeated';
 import { firstCards, listSegments, type ListSegment } from '../initiative/listSegments';
 import { combatantConditions, type ActiveCondition } from '../utils/activeConditions';
 import { entryConditions } from '../initiative/combatantConditions';
 import { entryToken } from '../initiative/party';
-import { playersFight, playersSee } from '../initiative/playersFight';
+import { fightForPlayers, playersSee, runsForPlayers } from '../initiative/playersFight';
 import { currentTurn } from '../initiative/turnHolders';
 import { isOffMap } from '../tokens/offMap';
 
@@ -63,9 +63,8 @@ export interface PlayerInitiativeList {
   /** The side whose turn it is in a fight by sides (one of them where several act at once). */
   activeSide: SideId | null;
   /**
-   * In a fight in turn order, the place in the order of the combatant whose turn it is, also one
-   * the players do not see: a list that starts at the turn starts with the first they see from
-   * there. Null without a fight or a turn.
+   * In a fight in turn order, the place in the order of the combatant whose turn it is: a list that
+   * starts at the turn starts there. Null without a fight or a turn.
    */
   turnOrder: number | null;
 }
@@ -105,11 +104,11 @@ export interface ListedWhen {
  * runs, or is prepared where `when` gives the list before it.
  */
 export function initiativeShown(
-  scene: { readonly initiative?: Pick<InitiativeState, 'isActive'> | undefined; readonly initiativeTrackerOpen?: boolean | undefined },
+  scene: { readonly initiative?: Pick<InitiativeState, 'isActive' | 'seenTurn'> | undefined; readonly initiativeTrackerOpen?: boolean | undefined },
   when: ListedWhen,
 ): boolean {
   if (!when.showInitiative || scene.initiativeTrackerOpen !== true || scene.initiative === undefined) return false;
-  return scene.initiative.isActive || when.beforeFight;
+  return runsForPlayers(scene.initiative) || when.beforeFight;
 }
 
 /** The list players are given of the scene's fight (`playerInitiativeList`), or null while they are given none (`initiativeShown`). */
@@ -117,13 +116,6 @@ export function initiativeForPlayers(scene: PlayersInitiativeScene, rules: ListR
   const { initiative } = scene;
   if (initiative === undefined || !initiativeShown(scene, when)) return null;
   return playerInitiativeList({ initiative, mapPath: scene.mapPath, objects: scene.objects }, rules);
-}
-
-/** The scene's fight as players are shown it (`playersFight`), whatever the map's rules make of who is defeated. */
-export function fightForPlayers<F extends ListedFight>(scene: Omit<PlayersInitiativeScene, 'initiative'> & { readonly initiative: F }, lookup: RulesLookup | null): F {
-  const definitions = lookup === null ? [] : mapResources(lookup, scene.mapPath);
-  const { tokens } = scene.objects;
-  return playersFight(scene.initiative, tokens, defeatedCombatants(scene.initiative.entries, tokens, definitions));
 }
 
 /**
@@ -134,7 +126,7 @@ export function fightForPlayers<F extends ListedFight>(scene: Omit<PlayersInitia
 export function playerInitiativeList(scene: PlayersInitiativeScene & { readonly initiative: ListedFight }, rules: ListRules): PlayerInitiativeList {
   const { mapPath } = scene;
   const { lookup } = rules;
-  const initiative = fightForPlayers(scene, lookup);
+  const initiative = fightForPlayers(scene);
   // Who is defeated, and whose hit points players see, follow the map's resources, as on the map
   const definitions = lookup === null ? [] : mapResources(lookup, mapPath);
   const conditions = lookup === null ? [] : mapConditions(lookup, mapPath);

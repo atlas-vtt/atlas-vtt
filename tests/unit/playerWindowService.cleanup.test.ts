@@ -57,8 +57,8 @@ describe('PlayerWindowService cleanup', () => {
 
     service.destroy();
 
-    // The widget bar, the initiative list and the turn banner each followed the store
-    expect(unsubscribe).toHaveBeenCalledTimes(3);
+    // The widget bar, the initiative list, the turn banner and the turn's camera each followed the store
+    expect(unsubscribe).toHaveBeenCalledTimes(4);
     expect(PlayerWindowService.getInstance()).toBeNull();
   });
 });

@@ -135,10 +135,14 @@ export interface CardsFight {
   kept?: Record<string, Record<string, number>>;
 }
 
-/** A turn the players saw: its round, and who held it, an entry's id or by sides a side's. */
+/** The turn players are shown while somebody hidden from them acts: the last one whose holder they saw. */
 export interface SeenTurn {
+  /** Its round; 0 where the fight began with a hidden turn, so for the players it has not begun. */
   round: number;
-  holder: string;
+  /** Who held it, an entry's id or by sides a side's; null where players saw nobody hold it. */
+  holder: string | null;
+  /** Where a fight by cards has not begun for them: the entries' ids as they stood before its cards sorted them. */
+  order?: string[];
 }
 
 /**
@@ -176,8 +180,8 @@ export interface InitiativeState {
   satOut?: Record<string, string[]>;
 
   /**
-   * While someone hidden from the players acts: the last turn whose holder they saw, which they are
-   * shown still (`playersFight`). Older versions ignore it.
+   * Set exactly while somebody hidden from the players acts: what they are shown of the turn meanwhile
+   * (`fightForPlayers`). Every write keeps it (`withSeenTurn`). Older versions ignore it.
    */
   seenTurn?: SeenTurn;
 }

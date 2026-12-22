@@ -24,7 +24,7 @@ import { PlayerMoves } from './playerMoves.ts';
 import { PlayerTurns } from './playerTurns.ts';
 import { PlayerDoorAsks, type DoorAskShown } from './doors/PlayerDoorAsks.ts';
 import { playerMoveDistance } from './playerTurnMoves.ts';
-import { turnRefusal } from './turnShare.ts';
+import { movesOutOfTurn } from './turnShare.ts';
 import { RulesShare } from './RulesShare.ts';
 import type { TokenShare } from './TokenShare.ts';
 import { levelObjects } from '../../levels/levelObjects';
@@ -118,7 +118,7 @@ export class FloorShare {
       // The walls of this floor, on which every token of its list stands
       walls: sceneWalls(levelObjects(store.getState()).walls, this.scene?.lit === true, this.mapSize),
       paused: () => ports.atlas().paused,
-      outOfTurn: (tokenId) => turnRefusal(store.getState(), { movesOnTurn: settings().movesOnTurn === true, definitions: ports.tokenRules?.()?.resources ?? [] }, tokenId),
+      outOfTurn: (tokenId) => movesOutOfTurn(store.getState(), { movesOnTurn: settings().movesOnTurn === true, definitions: ports.tokenRules?.()?.resources ?? [] }, tokenId),
       // A player's drop counts towards the turn's movement as the GM's own drag does (`DragRuler.countDrop`)
       turnMove: (tokenId, from, to) => (ports.tokenMoves?.()?.rules().countPerTurn === true ? playerMoveDistance(store.getState(), ports.measurement?.() ?? null, tokenId, from, to) : null),
     });

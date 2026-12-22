@@ -81,7 +81,7 @@ describe('checking a player\'s turn of a token', () => {
     const paused = checkTurn(ANA, turn(), context({ paused: () => true }));
     expect(paused).toEqual({ ok: false, reason: 'paused' });
     expect(refusalReason(paused)).toBe('paused');
-    const waits = checkTurn(ANA, turn(), context({ outOfTurn: (id) => (id === 'ogre' ? 'turn' : null) }));
+    const waits = checkTurn(ANA, turn(), context({ outOfTurn: (id) => id === 'ogre' }));
     expect(waits).toEqual({ ok: false, reason: 'turn' });
     expect(refusalReason(waits)).toBe('turn');
     expect(refusalReason(checkTurn(BEN, turn(), context()))).toBeUndefined();

@@ -149,7 +149,7 @@ describe('presenting a scene', () => {
   });
 
   it('carries a freeze over on the GM\'s framing: at once on another scene, gliding on the same', () => {
-    expect(step(PINNED, another(), { view: GM }).camera).toEqual({ frozen: { ...GM, width: 400, height: 300 }, shown: null, glide: null });
+    expect(step(PINNED, another(), { view: GM }).camera).toEqual({ frozen: { ...GM, width: 400, height: 300 }, shown: null, kept: null, glide: null });
     expect(step(PINNED, same(), { view: GM }).camera.glide).toMatchObject({ from: PINNED.frozen, to: GM });
     expect(step(PINNED, same(), { view: GM, glideMs: 0 }).camera.frozen).toEqual({ ...GM, width: 400, height: 300 });
   });
@@ -160,13 +160,13 @@ describe('presenting a scene', () => {
 
   it('returns players to the frame the GM set on a map before, frozen or not', () => {
     for (const camera of [SEEN, PINNED]) {
-      expect(step(camera, another({ remembered: FRAME_B }), { view: GM }).camera).toEqual({ frozen: FRAME_B, shown: null, glide: null });
+      expect(step(camera, another({ remembered: FRAME_B }), { view: GM }).camera).toEqual({ frozen: FRAME_B, shown: null, kept: null, glide: null });
     }
   });
 
   it('pins players on a camera given: at once on another scene, gliding on the same', () => {
     const at = { centerX: 300, centerY: 400, scale: 1.5 };
-    expect(step(SEEN, another({ camera: at, remembered: FRAME_B })).camera).toEqual({ frozen: { ...at, width: 800 / 1.5, height: 400 }, shown: null, glide: null });
+    expect(step(SEEN, another({ camera: at, remembered: FRAME_B })).camera).toEqual({ frozen: { ...at, width: 800 / 1.5, height: 400 }, shown: null, kept: null, glide: null });
     expect(step(SEEN, same({ camera: FRAME_B })).camera).toMatchObject({ frozen: SHOWN, glide: { from: SHOWN, to: FRAME_B } });
   });
 });

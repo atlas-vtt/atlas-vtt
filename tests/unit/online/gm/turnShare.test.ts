@@ -81,8 +81,8 @@ describe('players who move only on their turn', () => {
   it('are refused by the move check, after ownership', () => {
     const context = { scene: 's', listedToken: () => 'ogre', ownerOf: () => ANA, tokens, map: null, walls: null };
     const move = { t: 'move' as const, scene: 's', id: '1'.repeat(24), x: 5, y: 5 };
-    expect(checkMove(ANA, move, { ...context, outOfTurn: () => 'turn' })).toEqual({ ok: false, reason: 'turn' });
-    expect(checkMove('b'.repeat(20), move, { ...context, outOfTurn: () => 'turn' })).toEqual({ ok: false, reason: 'owner' });
+    expect(checkMove(ANA, move, { ...context, outOfTurn: () => true })).toEqual({ ok: false, reason: 'turn' });
+    expect(checkMove('b'.repeat(20), move, { ...context, outOfTurn: () => true })).toEqual({ ok: false, reason: 'owner' });
     expect(checkMove(ANA, move, context).ok).toBe(true);
   });
 

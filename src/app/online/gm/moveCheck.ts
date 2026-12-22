@@ -24,8 +24,8 @@ export interface ActContext {
   listedToken(alias: string): string | undefined;
   ownerOf(tokenId: string): string | undefined;
   readonly tokens: Readonly<Record<string, TokenEntity>>;
-  /** Why a token that fights may not move now, for it does not hold the turn (`turnRefusal`); null, and for every token without it, where it may. */
-  outOfTurn?(tokenId: string): 'turn' | 'unsaid' | null;
+  /** Whether a token that fights may not move now, for it does not hold the turn (`movesOutOfTurn`); none are without. */
+  outOfTurn?(tokenId: string): boolean;
   /** Whether the GM paused play (`tableControlsStore`): no player's token moves then. Unset is never. */
   paused?(): boolean;
 }
@@ -40,8 +40,8 @@ export interface MoveContext extends ActContext {
   turnMove?(tokenId: string, from: Point, to: Point): number | null;
 }
 
-/** Why a player may not act on a token now, whatever they ask of it; `unsaid` is a turn they must not learn of (`turnRefusal`). */
-export type ActRefusal = 'scene' | 'token' | 'owner' | 'paused' | 'turn' | 'unsaid';
+/** Why a player may not act on a token now, whatever they ask of it. */
+export type ActRefusal = 'scene' | 'token' | 'owner' | 'paused' | 'turn';
 
 export type ActVerdict =
   | { readonly ok: true; readonly tokenId: string }
@@ -82,8 +82,8 @@ export function checkAct(from: string, request: { readonly scene: string; readon
   if (tokenId === undefined || token === undefined || hiddenFromPlayers(token)) return { ok: false, reason: 'token' };
   if (context.ownerOf(tokenId) !== from) return { ok: false, reason: 'owner' };
   if (context.paused?.() === true) return { ok: false, reason: 'paused' };
-  const wait = context.outOfTurn?.(tokenId) ?? null;
-  return wait === null ? { ok: true, tokenId } : { ok: false, reason: wait };
+  if (context.outOfTurn?.(tokenId) === true) return { ok: false, reason: 'turn' };
+  return { ok: true, tokenId };
 }
 
 /** Whether the GM takes a player's move: the player may act on the token (`checkAct`), and its centre lands inside the map. */

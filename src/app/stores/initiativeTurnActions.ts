@@ -12,7 +12,6 @@ import { clearSittingOut } from '../initiative/rounds';
 import { nextSideTurn, previousSideTurn } from '../initiative/turns';
 import { actNow, delayTurn, endDelays, firstTurn, nextOrderTurn, previousOrderTurn, removeCombatant } from '../initiative/turnOrder';
 import { swapCards } from '../initiative/cardDeal';
-import { keepingSeenTurn } from '../initiative/playersFight';
 import { orderTurns, readFight, sideInputs, startFight, type FightBinding, type FightReading } from './initiativeFightStart';
 import { clearCombatantConditions, setCombatantCondition } from '../initiative/combatantConditions';
 
@@ -23,7 +22,6 @@ function endFight(initiative: InitiativeState): void {
   initiative.entries.forEach((entry) => { entry.isActive = false; });
   delete initiative.sides;
   delete initiative.cards;
-  delete initiative.seenTurn;
   for (const entry of initiative.entries) {
     delete entry.card;
     delete entry.rolledBy;
@@ -80,14 +78,6 @@ function move(draft: TurnStoreState, reading: FightReading, forward: boolean): v
   else previousOrderTurn(initiative, turns);
 }
 
-/** In turn order and by cards who is defeated says nothing of who holds the turn. */
-const NOBODY: ReadonlySet<string> = new Set();
-
-/** Runs `change`, which may pass the turn on, keeping what the players saw of it (`keepingSeenTurn`). */
-function passing(draft: TurnStoreState, defeated: ReadonlySet<string>, change: () => void): void {
-  keepingSeenTurn(draft.initiative, draft.objects.tokens, defeated, change);
-}
-
 /**
  * The turn actions. Who is defeated, and chance (a fresh deck, the sides' rolls), are read before
  * each write that may move the turn (`readFight`), so the store's write itself stays free of chance.
@@ -96,12 +86,12 @@ export function createInitiativeTurnActions(set: ImmerSet, get: () => TurnStoreS
   return {
     nextTurn: () => {
       const reading = readFight(get(), binding);
-      set((draft) => passing(draft, reading.defeated, () => move(draft, reading, true)));
+      set((draft) => move(draft, reading, true));
     },
 
     previousTurn: () => {
       const reading = readFight(get(), binding);
-      set((draft) => passing(draft, reading.defeated, () => move(draft, reading, false)));
+      set((draft) => move(draft, reading, false));
     },
 
     startCombat: (rules) => {
@@ -114,7 +104,6 @@ export function createInitiativeTurnActions(set: ImmerSet, get: () => TurnStoreS
         draft.initiative.entries.forEach((entry) => { entry.isActive = false; });
         clearSittingOut(draft.initiative);
         endDelays(draft.initiative);
-        delete draft.initiative.seenTurn;
         if (!startFight(draft, rules, reading)) firstTurn(draft.initiative, reading.defeated);
       });
     },
@@ -138,23 +127,18 @@ export function createInitiativeTurnActions(set: ImmerSet, get: () => TurnStoreS
 
     delayInitiativeTurn: (id) => {
       const reading = readFight(get(), binding);
-      set((draft) => passing(draft, reading.defeated, () => delayTurn(draft.initiative, id, orderTurns(draft, reading))));
+      set((draft) => delayTurn(draft.initiative, id, orderTurns(draft, reading)));
     },
 
     removeFromInitiative: (id) => {
       const reading = readFight(get(), binding);
-      set((draft) => passing(draft, reading.defeated, () => removeCombatant(draft.initiative, id, orderTurns(draft, reading))));
+      set((draft) => removeCombatant(draft.initiative, id, orderTurns(draft, reading)));
     },
 
-    actNowInInitiative: (id) => set((draft) => {
-      const act = (): void => actNow(draft.initiative, id);
-      // By sides the turn stays where it is
-      if (draft.initiative.sides) act();
-      else passing(draft, NOBODY, act);
-    }),
+    actNowInInitiative: (id) => set((draft) => actNow(draft.initiative, id)),
 
     swapInitiativeCards: (id, withId) => set((draft) => {
-      if (draft.initiative.cards) passing(draft, NOBODY, () => swapCards(draft.initiative, id, withId));
+      if (draft.initiative.cards) swapCards(draft.initiative, id, withId);
     }),
 
     setCombatantCondition: (id, conditionId, on) => set((draft) => setCombatantCondition(draft, id, conditionId, on)),

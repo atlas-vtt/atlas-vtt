@@ -4,7 +4,8 @@ import type { StoreApi } from 'zustand';
 import type { ViewAtlasState } from '../storeFactory';
 import type { PlayerBadgeNumbers } from '../pixi/token-renderer/PlayerBadgeNumbers';
 import { lendThemeIvy } from './themeIvy';
-import { fightForPlayers, initiativeShown, playerInitiativeList, type PlayerInitiativeList } from './playerInitiativeList';
+import { fightForPlayers } from '../initiative/playersFight';
+import { initiativeShown, playerInitiativeList, type PlayerInitiativeList } from './playerInitiativeList';
 import { initiativeMaxCardsOf, renderPlayerInitiative } from './playerInitiativeView';
 import { currentTurnKey } from '../initiative/turnHolders';
 import { systemPresetsOf } from './mapCollectionRules';
@@ -20,6 +21,7 @@ import { PlayerInitiativeStage } from './playerInitiativeStage';
 const layoutKey = ({ fromTurn, edges, facesPlayers }: InitiativeLayout): string => [fromTurn, facesPlayers, ...edges].join();
 
 interface InitiativeScene {
+  /** The fight as players are shown it (`fightForPlayers`). */
   initiative: ViewAtlasState['initiative'];
   initiativeTrackerOpen: boolean;
   /**
@@ -130,11 +132,12 @@ export class PlayerInitiativePanel extends PlayerSceneOverlay<InitiativeScene> {
   }
 
   protected select(state: ViewAtlasState): InitiativeScene {
-    const { initiative, initiativeTrackerOpen, tokenSettings, conditionsShownEntry } = state;
+    const { initiativeTrackerOpen, tokenSettings, conditionsShownEntry } = state;
+    const initiative = fightForPlayers(state);
     const entries = initiative?.entries ?? [];
     // Without combatants there is nothing to list, and no rules to look up for it
     const list = entries.length > 0 ? JSON.stringify(playerInitiativeList(state, { lookup: rulesLookup(this.app), presets: systemPresetsOf(this.app) })) : null;
-    const turn = initiative ? currentTurnKey(fightForPlayers(state, rulesLookup(this.app))) : null;
+    const turn = currentTurnKey(initiative);
     // The GM hovers a combatant in the tracker: the list shows it and names its conditions (`showConditionsTip`)
     const shownEntry = entries.find((entry) => entry.id === conditionsShownEntry);
     const conditionsShown = shownEntry ? playerCardKey(shownEntry) : null;

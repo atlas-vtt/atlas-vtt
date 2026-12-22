@@ -1,25 +1,33 @@
 /**
  * The running fight as the players are shown it. A combatant hidden from them takes its turn like
  * any other, and nothing they are shown may tell: not the turn, not the round, not the cards or
- * rolls a new round brings, not who sits out. Whatever players are shown of a fight is read from
- * `playersFight`; what they may do is still decided by the fight itself.
+ * rolls a new round brings, not who sits out. Whatever players are shown, sent or let hear of a
+ * fight is read from `fightForPlayers` (lint: `atlas/players-fight`); what they may do is still
+ * decided by the fight itself.
  */
 
 import type { TokenEntity } from '../types';
-import type { InitiativeEntry, InitiativeState, SeenTurn } from '../types/initiativeTypes';
+import type { InitiativeEntry, InitiativeState, SeenTurn, SidesFight } from '../types/initiativeTypes';
 import type { SideId } from '../types/initiativeRulesTypes';
+import { isBuiltInSide } from '../gameSystems/initiativeSideRules';
 import { cardRounds } from './cardDeal';
 import { entrySide, entryToken } from './party';
 import { backToRoundBefore, beginRound, NO_ROUND_CHANGES } from './rounds';
 import { activeSides, enterSideRound, fightSideIds } from './sideOrder';
-import { currentTurn } from './turnHolders';
-import { giveTurn, nextOrderTurn } from './turnOrder';
-import { nextSideTurn, sideActs, type SideTurnInputs } from './turns';
+import { currentTurn, NO_SIDE } from './turnHolders';
+import { giveTurn, renumber } from './turnOrder';
+import { sideActs } from './turns';
 
 /** What a fight is shown by: its parts, whatever else its state holds. */
 export type FightParts = Pick<InitiativeState, 'isActive' | 'round' | 'entries' | 'sides'> & Partial<Pick<InitiativeState, 'cards' | 'satOut' | 'seenTurn'>>;
 
 type Tokens = Readonly<Record<string, TokenEntity>>;
+
+/** A scene as far as its fight is read from it. */
+export interface FightScene<F extends FightParts = FightParts> {
+  readonly initiative?: F | undefined;
+  readonly objects: { readonly tokens: Tokens };
+}
 
 /** Rounds stepped over to a turn seen earlier: more than any fight spends on hidden turns alone, and a bound for a damaged file. */
 const MAX_ROUND_STEPS = 50;
@@ -36,65 +44,61 @@ export function playersSee(entry: Pick<InitiativeEntry, 'hiddenFromPlayers' | 't
   return token !== undefined && !token.isHidden;
 }
 
-function sideInputsOf(fight: FightParts, tokens: Tokens, defeated: ReadonlySet<string>): SideTurnInputs {
-  const known = fight.sides ? fightSideIds(fight.sides) : undefined;
-  return { sideOf: (entry) => entrySide(entry, tokens, known), defeated };
+/** The sides of the running turn that act as far as players can tell: one nobody is seen on acts there as one nobody is tracked on. */
+function seenSides(fight: FightParts, sides: SidesFight, tokens: Tokens, defeated: ReadonlySet<string>): SideId[] {
+  const known = fightSideIds(sides);
+  const alone: InitiativeState = { ...fight, entries: fight.entries.filter((entry) => playersSee(entry, tokens)) };
+  return activeSides(sides, fight.round).filter((side) => sideActs(alone, side, { sideOf: (entry) => entrySide(entry, tokens, known), defeated }));
 }
 
-/** The fight of those the players see alone: a side nobody is seen on acts there as one nobody is tracked on. */
-const seenAlone = (fight: FightParts, tokens: Tokens): InitiativeState => ({ ...fight, entries: fight.entries.filter((entry) => playersSee(entry, tokens)) });
-
-/** The sides of the running turn that act as far as players can tell. */
-function seenSides(fight: FightParts, tokens: Tokens, defeated: ReadonlySet<string>): SideId[] {
-  if (!fight.sides) return [];
-  const inputs = sideInputsOf(fight, tokens, defeated);
-  const seen = seenAlone(fight, tokens);
-  return activeSides(fight.sides, fight.round).filter((side) => sideActs(seen, side, inputs));
-}
-
-/** The running turn where players see who holds it; null while somebody hidden from them acts, and where nobody holds it. */
-function turnSeen(fight: FightParts, tokens: Tokens, defeated: ReadonlySet<string>): SeenTurn | null {
+/**
+ * The running turn where players see who holds it, `hidden` while somebody hidden from them acts, and
+ * null where nobody holds it. By sides `defeated` (entry ids) says who no longer acts for a side.
+ */
+export function turnSeen(fight: FightParts, tokens: Tokens, defeated: ReadonlySet<string>): SeenTurn | 'hidden' | null {
   const turn = currentTurn(fight);
   if (!turn) return null;
   const holder = turn.kind === 'combatant'
     ? (playersSee(turn.entry, tokens) ? turn.entry.id : undefined)
-    : seenSides(fight, tokens, defeated)[0];
-  return holder === undefined ? null : { round: turn.round, holder };
+    : fight.sides && seenSides(fight, fight.sides, tokens, defeated)[0];
+  return holder === undefined ? 'hidden' : { round: turn.round, holder };
 }
 
-/** Whether somebody hidden from the players acts now. */
-function actsUnseen(fight: FightParts, tokens: Tokens, defeated: ReadonlySet<string>): boolean {
-  return currentTurn(fight) !== null && turnSeen(fight, tokens, defeated) === null;
+/** Whether the fight runs as far as players know: one that began with a hidden turn has not begun for them. */
+export function runsForPlayers(fight: Pick<FightParts, 'isActive' | 'seenTurn'> | undefined): boolean {
+  return fight?.isActive === true && fight.seenTurn?.round !== 0;
 }
 
-/**
- * Runs `change`, which may pass the turn of `initiative` on: where it goes from a turn players saw to
- * one they do not, the former is kept (`seenTurn`) until they see who acts again.
- */
-export function keepingSeenTurn(initiative: InitiativeState, tokens: Tokens, defeated: ReadonlySet<string>, change: () => void): void {
-  const left = turnSeen(initiative, tokens, defeated);
-  if (left) initiative.seenTurn = left;
-  change();
-  if (!actsUnseen(initiative, tokens, defeated)) delete initiative.seenTurn;
+/** Whether somebody hidden from the players acts now, so that they are shown the turn before it still. */
+export function actsUnseen(scene: { readonly initiative?: Pick<FightParts, 'seenTurn'> | undefined }): boolean {
+  return scene.initiative?.seenTurn !== undefined;
 }
 
-/** Whether the turn players saw last may still be shown: its holder is in the order they see. */
-function stillShown(fight: FightParts, { round, holder }: SeenTurn, tokens: Tokens): boolean {
-  if (!Number.isInteger(round) || round < 1) return false;
-  if (fight.sides) {
-    const seen = seenAlone(fight, tokens);
-    return fightSideIds(fight.sides).includes(holder) && sideActs(seen, holder, sideInputsOf(fight, tokens, new Set()), () => true);
+/** Puts `fight`, a copy, back to before it started: nobody's turn, no round, and nothing its start dealt, rolled or sorted. */
+function beforeStart(fight: FightParts, order: readonly string[] | undefined): void {
+  fight.isActive = false;
+  fight.round = 0;
+  delete fight.sides;
+  delete fight.cards;
+  delete fight.satOut;
+  for (const entry of fight.entries) {
+    entry.isActive = false;
+    delete entry.card;
+    delete entry.sitsOut;
+    delete entry.delayed;
   }
-  const entry = fight.entries.find(({ id }) => id === holder);
-  return entry !== undefined && entry.delayed !== true && playersSee(entry, tokens);
+  if (!order) return;
+  const place = ({ id }: InitiativeEntry): number => (order.includes(id) ? order.indexOf(id) : order.length);
+  fight.entries.sort((a, b) => place(a) - place(b));
+  renumber(fight.entries);
 }
 
-/** Puts `fight`, a copy, back (or on) into the round and the turn players saw last, with that round's marks, cards and rolls. */
-function goToTurn(fight: InitiativeState, seen: SeenTurn): void {
+/** Puts `fight`, a copy, into the round players saw last, with that round's marks, cards and rolls. */
+function goToRound(fight: InitiativeState, round: number): void {
   // Nothing is dealt here: a round players saw kept its cards
   const cards = fight.cards ? cardRounds(fight.cards, { deck: [], groupOf: ({ id }) => id }) : NO_ROUND_CHANGES;
-  for (let step = 0; step < MAX_ROUND_STEPS && fight.round !== seen.round; step++) {
-    if (fight.round > seen.round) {
+  for (let step = 0; step < MAX_ROUND_STEPS && fight.round !== round; step++) {
+    if (fight.round > round) {
       backToRoundBefore(fight);
       cards.steppedBack(fight);
     } else {
@@ -102,37 +106,67 @@ function goToTurn(fight: InitiativeState, seen: SeenTurn): void {
       cards.began(fight);
     }
   }
-  fight.round = seen.round;
-  if (fight.sides) {
-    enterSideRound(fight.sides, fight.round, undefined);
-    fight.sides.active = seen.holder;
-  } else giveTurn(fight, fight.entries.findIndex(({ id }) => id === seen.holder));
-}
-
-/** Gives the turn of `fight`, a copy, to the next holder players will see; to nobody where none can act. */
-function goToNextSeen(fight: InitiativeState, tokens: Tokens, defeated: ReadonlySet<string>): void {
-  if (fight.sides) {
-    const seen = seenAlone(fight, tokens);
-    nextSideTurn(seen, sideInputsOf(fight, tokens, defeated));
-    fight.round = seen.round;
-    return;
-  }
-  const passedBy = new Set([...defeated, ...fight.entries.filter((entry) => !playersSee(entry, tokens)).map(({ id }) => id)]);
-  nextOrderTurn(fight, { defeated: passedBy, rounds: NO_ROUND_CHANGES });
-  if (actsUnseen(fight, tokens, defeated)) giveTurn(fight, -1);
+  fight.round = round;
+  if (fight.sides) enterSideRound(fight.sides, round, undefined);
 }
 
 /**
- * `fight` as players are shown it: itself while they see who acts. While somebody hidden from them
- * does, a copy in which the last turn they saw goes on; where its holder left the order they see
- * since (or the fight began with a hidden turn), the next one they will see has begun. `defeated`
- * holds the entry ids of the defeated combatants.
+ * The turn players saw last goes on in `fight`, a copy. One who delayed since still has it: that they
+ * wait shows as the next turn begins. Where its holder is gone from the players' list the turn is
+ * nobody's, as when a creature vanishes in the middle of its own.
  */
-export function playersFight<F extends FightParts>(fight: F, tokens: Tokens, defeated: ReadonlySet<string>): F {
-  if (!actsUnseen(fight, tokens, defeated)) return fight;
-  const copy = JSON.parse(JSON.stringify(fight)) as F;
-  const seen = copy.seenTurn;
-  if (seen && stillShown(copy, seen, tokens)) goToTurn(copy, seen);
-  else goToNextSeen(copy, tokens, defeated);
-  return copy;
+function goToTurn(fight: InitiativeState, { round, holder }: SeenTurn): void {
+  goToRound(fight, round);
+  if (fight.sides) {
+    fight.sides.active = holder ?? NO_SIDE;
+    return;
+  }
+  const index = fight.entries.findIndex(({ id }) => id === holder);
+  giveTurn(fight, index);
+  delete fight.entries[index]?.delayed;
+}
+
+/** `sides` without the named ones players see nobody on, which are a secret of their own; the turn stays with a side they know, else with none. */
+function sidesSeen(fight: FightParts, sides: SidesFight, tokens: Tokens): SidesFight {
+  const known = fightSideIds(sides);
+  const seen = new Set(fight.entries.map((entry) => entrySide(entry, tokens, known)));
+  const isSeen = (side: SideId): boolean => isBuiltInSide(side) || seen.has(side);
+  if (known.every(isSeen)) return sides;
+  return {
+    ...sides,
+    active: [sides.active, ...activeSides(sides, fight.round)].find(isSeen) ?? NO_SIDE,
+    ...(sides.order && { order: sides.order.filter(({ id }) => isSeen(id)) }),
+    ...(sides.rolls && { rolls: Object.fromEntries(Object.entries(sides.rolls).map(([round, rolls]) => [round, Object.fromEntries(Object.entries(rolls).filter(([side]) => isSeen(side)))])) }),
+  };
+}
+
+function shownFight<F extends FightParts>(fight: F, tokens: Tokens): F {
+  const { seenTurn } = fight;
+  const told: F = seenTurn ? JSON.parse(JSON.stringify(fight)) as F : { ...fight };
+  delete told.seenTurn;
+  if (seenTurn?.round === 0) beforeStart(told, seenTurn.order);
+  else if (seenTurn) goToTurn(told, seenTurn);
+  told.entries = told.entries.filter((entry) => playersSee(entry, tokens));
+  if (told.sides) told.sides = sidesSeen(told, told.sides, tokens);
+  return told;
+}
+
+/** What each fight was last shown as: many readers ask on every change of a scene. Only fights nothing can write to any more are kept. */
+const shown = new WeakMap<FightParts, { readonly tokens: Tokens; readonly told: FightParts }>();
+
+/**
+ * The scene's fight as players are shown it: those they see, and the sides they know of. While somebody
+ * hidden from them acts, the turn they saw last (`seenTurn`, kept by `withSeenTurn`) goes on until the
+ * next one they see, and a fight that began with a hidden turn stands as before its start.
+ */
+export function fightForPlayers<F extends FightParts>(scene: FightScene<F> & { readonly initiative: F }): F;
+export function fightForPlayers<F extends FightParts>(scene: FightScene<F>): F | undefined;
+export function fightForPlayers<F extends FightParts>({ initiative, objects }: FightScene<F>): F | undefined {
+  if (initiative === undefined) return undefined;
+  const { tokens } = objects;
+  const before = shown.get(initiative);
+  if (before?.tokens === tokens) return before.told as F;
+  const told = shownFight(initiative, tokens);
+  if (Object.isFrozen(initiative)) shown.set(initiative, { tokens, told });
+  return told;
 }
