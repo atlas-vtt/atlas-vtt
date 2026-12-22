@@ -10,6 +10,7 @@ import { t } from '../../../i18n';
 import { campaignHueStyle, PlayingMark } from './CampaignCard';
 import { campaignActivity } from './relativeTime';
 import { CampaignDescriptionField, CampaignNameField } from './CampaignFields';
+import { CampaignInventories } from './CampaignInventories';
 import { CampaignSystemSetting } from './CampaignSystemSetting';
 import { campaignSystemName } from './campaignSystemName';
 import { useDiceSets } from '../../hooks/useDiceSets';
@@ -43,7 +44,8 @@ interface CampaignPageProps {
 /**
  * One campaign, around its world: the world map behind the page's head, fading into the page, the
  * name and its party over it (and whether its online table is open), then the world map to open
- * for its pins, the game system, the description and the quests, edited where they stand.
+ * for its pins, the game system, the description, the quests and what the party and its
+ * characters own, edited where they stand.
  */
 export function CampaignPage({ app, campaign, campaigns, service, worldMaps, presets, isPlaying, onStop, party, onBack }: CampaignPageProps): React.JSX.Element {
   const locked = campaign.readOnly === true;
@@ -107,6 +109,7 @@ export function CampaignPage({ app, campaign, campaigns, service, worldMaps, pre
           <div className="campaign-page__main">
             <CampaignDescriptionField campaign={campaign} service={service} disabled={locked} />
             <CampaignQuests app={app} campaign={campaign} campaigns={campaigns} service={service} disabled={locked} />
+            <CampaignInventories key={campaign.id} app={app} campaignId={campaign.id} />
             <Button variant="ghost" className="campaign-page__delete" disabled={locked} onClick={() => { void deleteCampaign(); }}>
               <GameIcon path={DASHBOARD_ICON_PATHS['burning-book']} />
               <span>{t('campaign.delete')}</span>

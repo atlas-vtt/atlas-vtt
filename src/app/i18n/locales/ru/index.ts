@@ -1,3 +1,5 @@
+import { inventory } from './inventory';
+import { noteTabs } from './noteTabs';
 import { mergeTranslations } from '../../mergeTranslations';
 import type { Translation } from '../../types';
 import { align } from './align';
@@ -161,6 +163,8 @@ export const ru: Translation = mergeTranslations(
   history,
   importReview,
   initiative,
+  inventory,
+  noteTabs,
   loot,
   lpv,
   map,

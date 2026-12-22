@@ -1,0 +1,191 @@
+// @vitest-environment jsdom
+import React from 'react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CampaignFiles } from '../../src/app/campaigns/CampaignFiles';
+import { CAMPAIGNS_FOLDER } from '../../src/app/campaigns/campaignPaths';
+import { editInventory, inventoryAt } from '../../src/app/campaigns/inventory/campaignInventories';
+import { CampaignBooks } from '../../src/app/campaigns/players/CampaignBooks';
+import { MAX_BOOK_ITEMS, type BookItem } from '../../src/app/online/protocol/index';
+import { InventoryPanel } from '../../src/app/react/components/inventory/InventoryPanel';
+import { createInMemoryApp } from '../mocks/inMemoryVault';
+
+const id = (count: number): string => count.toString(16).padStart(24, '0');
+const item = (count: number, name: string, more: Partial<BookItem> = {}): BookItem => ({ id: id(count), name, type: null, rarity: null, tone: null, price: null, description: null, properties: [], at: count, ...more });
+const PLACE = { campaignId: 'c1', key: 'mira' };
+const PARTY = { campaignId: 'c1', key: 'party:inventory' };
+const ITEMS = [item(1, 'Axe', { type: 'Weapon', description: 'Hums at night.' }), item(2, 'Ration'), item(3, 'Ration'), item(4, 'Rope', { properties: [{ label: 'Weight', value: '10 lb.' }] })];
+
+let vault: ReturnType<typeof createInMemoryApp>;
+const held = (): string[] => inventoryAt(vault.app, PLACE).items.map(({ name }) => name);
+const row = (name: string): HTMLElement => screen.getByRole('button', { name }).closest('tr')!;
+
+describe('an inventory as the GM keeps it', () => {
+  beforeEach(async () => {
+    vi.stubGlobal('ResizeObserver', class {
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    });
+    vault = createInMemoryApp({
+      files: {
+        [`${CAMPAIGNS_FOLDER}/Thaw/campaign.json`]: JSON.stringify({ format: 1, id: 'c1', name: 'Thaw', createdAt: 1 }),
+        [`${CAMPAIGNS_FOLDER}/Thaw/books.json`]: JSON.stringify({ format: 1, campaignId: 'c1', books: { mira: { items: ITEMS, notes: [], pins: [], purse: [{ name: 'Gold', amount: 3 }], slots: { hidden: [], own: [] }, equipped: [{ slot: 'main-hand', item: id(1) }] } } }),
+      },
+    });
+    await CampaignFiles.open(vault.app).load();
+    await CampaignBooks.open(vault.app).whenLoaded();
+    render(<InventoryPanel app={vault.app} place={PLACE} others={[{ place: PARTY, name: 'Party' }]} />);
+  });
+
+  afterEach(() => {
+    cleanup();
+    // Notices leave over a while.
+    document.body.replaceChildren();
+    CampaignBooks.release(vault.app);
+    CampaignFiles.release(vault.app);
+    vi.unstubAllGlobals();
+  });
+
+  it('shows what is worn by slot, copies counted together, and an item\'s text once its row is pressed', () => {
+    expect(within(screen.getByRole('table', { name: 'Worn' })).getByText('Main hand')).toBeTruthy();
+    expect((within(row('Ration')).getByRole('textbox') as HTMLInputElement).value).toBe('2');
+    expect(within(row('Rope')).getByText('10 lb.')).toBeTruthy();
+    expect(screen.queryByText('Hums at night.')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Axe' }));
+    expect(screen.getByText('Hums at night.')).toBeTruthy();
+  });
+
+  it('changes how many there are, stepped or typed, never below one', () => {
+    fireEvent.click(within(row('Ration')).getByRole('button', { name: 'One Ration more' }));
+    expect(held().filter((name) => name === 'Ration')).toHaveLength(3);
+    const field = within(row('Ration')).getByRole('textbox');
+    fireEvent.change(field, { target: { value: '0' } });
+    fireEvent.blur(field);
+    expect(held().filter((name) => name === 'Ration')).toHaveLength(1);
+    expect(within(row('Ration')).getByRole('button', { name: 'One Ration fewer' }).hasAttribute('disabled')).toBe(true);
+  });
+
+  it('keeps the purse as it is typed, and an amount that is being typed is not lost to a change from the table', () => {
+    const gold = screen.getByRole('textbox', { name: 'Amount of Gold' }) as HTMLInputElement;
+    act(() => gold.focus());
+    fireEvent.change(gold, { target: { value: '50' } });
+    act(() => void editInventory(vault.app, PLACE, (book) => ({ ...book, items: [...book.items, item(9, 'Lamp')] })));
+    expect(gold.value).toBe('50');
+    act(() => gold.blur());
+    expect(inventoryAt(vault.app, PLACE).purse).toEqual([{ name: 'Gold', amount: 50 }]);
+    expect(screen.getByRole('button', { name: 'Lamp' })).toBeTruthy();
+  });
+
+  it('leaves the purse alone where nothing was typed, whatever came or went while a field had the focus', () => {
+    const gold = screen.getByRole('textbox', { name: 'Amount of Gold' }) as HTMLInputElement;
+    act(() => gold.focus());
+    act(() => void editInventory(vault.app, PLACE, (book) => ({ ...book, purse: [{ name: 'Gold', amount: 1 }] })));
+    expect(gold.value).toBe('1');
+    act(() => gold.blur());
+    expect(inventoryAt(vault.app, PLACE).purse).toEqual([{ name: 'Gold', amount: 1 }]);
+  });
+
+  it('adds what was typed to coins that came meanwhile, and keeps no fraction as another number', () => {
+    const gold = screen.getByRole('textbox', { name: 'Amount of Gold' }) as HTMLInputElement;
+    act(() => gold.focus());
+    fireEvent.change(gold, { target: { value: '1.5' } });
+    act(() => gold.blur());
+    expect(gold.getAttribute('aria-invalid')).toBe('true');
+    expect(inventoryAt(vault.app, PLACE).purse).toEqual([{ name: 'Gold', amount: 3 }]);
+    act(() => gold.focus());
+    fireEvent.change(gold, { target: { value: '5' } });
+    act(() => void editInventory(vault.app, PLACE, (book) => ({ ...book, purse: [{ name: 'Gold', amount: 23 }] })));
+    act(() => gold.blur());
+    expect(inventoryAt(vault.app, PLACE).purse).toEqual([{ name: 'Gold', amount: 25 }]);
+    expect(gold.value).toBe('25');
+  });
+
+  it('keeps an amount without a name until it has one, and an item\'s number typed as a fraction is not another number', () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Add coin' }));
+    const amount = screen.getByRole('textbox', { name: 'Amount of Coin' }) as HTMLInputElement;
+    fireEvent.change(amount, { target: { value: '8' } });
+    fireEvent.blur(amount);
+    expect(inventoryAt(vault.app, PLACE).purse).toHaveLength(1);
+    const name = screen.getAllByRole('textbox', { name: 'Name of the coin' })[1]!;
+    fireEvent.change(name, { target: { value: 'Pearls' } });
+    fireEvent.blur(name);
+    expect(inventoryAt(vault.app, PLACE).purse).toEqual([{ name: 'Gold', amount: 3 }, { name: 'Pearls', amount: 8 }]);
+    const field = within(row('Ration')).getByRole('textbox');
+    fireEvent.change(field, { target: { value: '1.5' } });
+    fireEvent.blur(field);
+    expect(held().filter((item) => item === 'Ration')).toHaveLength(2);
+  });
+
+  it('counts a typed number from what the field showed, not from what was taken meanwhile', () => {
+    const field = within(row('Ration')).getByRole('textbox');
+    fireEvent.change(field, { target: { value: '5' } });
+    act(() => void editInventory(vault.app, PLACE, (book) => ({ ...book, items: book.items.filter((held) => held.id !== id(3)) })));
+    fireEvent.blur(within(row('Ration')).getByRole('textbox'));
+    expect(held().filter((name) => name === 'Ration')).toHaveLength(4);
+  });
+
+  /** Takes the axe out through its menu, and answers the link that brings it back. */
+  const removeAxe = (): HTMLElement => {
+    fireEvent.keyDown(within(row('Axe')).getByRole('button', { name: 'Axe: actions' }), { key: 'Enter' });
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }));
+    expect(held()).not.toContain('Axe');
+    return screen.getByText('Undo');
+  };
+
+  it('brings a removed item back into its slot, once however often Undo is pressed', () => {
+    const undo = removeAxe();
+    fireEvent.click(undo);
+    fireEvent.click(undo);
+    expect(held().filter((name) => name === 'Axe')).toHaveLength(1);
+    expect(inventoryAt(vault.app, PLACE).equipped).toEqual([{ slot: 'main-hand', item: id(1) }]);
+  });
+
+  it('brings back nothing that came back by itself, as with another device\'s file', () => {
+    const undo = removeAxe();
+    act(() => void editInventory(vault.app, PLACE, (book) => ({ ...book, items: [...book.items, ITEMS[0]!] })));
+    fireEvent.click(undo);
+    expect(held().filter((name) => name === 'Axe')).toHaveLength(1);
+  });
+
+  it('leaves a removed item that came back by itself where it is worn now', () => {
+    const undo = removeAxe();
+    act(() => void editInventory(vault.app, PLACE, (book) => ({ ...book, items: [...book.items, ITEMS[0]!], equipped: [{ slot: 'off-hand', item: id(1) }] })));
+    fireEvent.click(undo);
+    expect(inventoryAt(vault.app, PLACE).equipped).toEqual([{ slot: 'off-hand', item: id(1) }]);
+    expect(screen.queryByText('This inventory holds no more.')).toBeNull();
+  });
+
+  it('moves as many of a stack as the other inventory has room for, and says how many had none', () => {
+    act(() => void editInventory(vault.app, PARTY, (book) => ({ ...book, items: Array.from({ length: MAX_BOOK_ITEMS - 1 }, (_, index) => item(100 + index, 'Stone')) })));
+    fireEvent.keyDown(within(row('Ration')).getByRole('button', { name: 'Ration: actions' }), { key: 'Enter' });
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Move to Party' }));
+    expect(held().filter((name) => name === 'Ration')).toHaveLength(1);
+    expect(inventoryAt(vault.app, PARTY).items).toHaveLength(MAX_BOOK_ITEMS);
+    expect(screen.getByText('Ration given to Party. There was no room for 1 more.')).toBeTruthy();
+  });
+
+  it('pushes nothing out for a removed item that has no room any more, and offers it again', () => {
+    const undo = removeAxe();
+    const filled = Array.from({ length: MAX_BOOK_ITEMS }, (_, index) => item(100 + index, `Stone ${index}`));
+    act(() => void editInventory(vault.app, PLACE, (book) => ({ ...book, items: filled, equipped: [{ slot: 'head', item: id(100) }] })));
+    fireEvent.click(undo);
+    // Pressed again while its notice leaves, it does nothing: one new offer stands beside it.
+    fireEvent.click(undo);
+    expect(screen.getAllByText('Undo').filter((link) => link !== undo)).toHaveLength(1);
+    expect(inventoryAt(vault.app, PLACE)).toMatchObject({ items: filled, equipped: [{ slot: 'head', item: id(100) }] });
+    expect(screen.getByText('This inventory holds no more.')).toBeTruthy();
+    act(() => void editInventory(vault.app, PLACE, (book) => ({ ...book, items: filled.slice(0, 5) })));
+    fireEvent.click(screen.getAllByText('Undo').at(-1)!);
+    expect(held().at(-1)).toBe('Axe');
+  });
+
+  it('adds an item written by hand with what the GM says of it', async () => {
+    fireEvent.focus(screen.getByRole('combobox'));
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'Torn letter' } });
+    fireEvent.click(await screen.findByRole('option', { name: /Torn letter/ }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Value' }), { target: { value: '1 silver' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(inventoryAt(vault.app, PLACE).items.at(-1)).toMatchObject({ name: 'Torn letter', price: '1 silver', type: null });
+  });
+});

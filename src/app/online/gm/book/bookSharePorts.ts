@@ -31,6 +31,8 @@ export interface BookSharePorts extends Timers {
   ownerOf(tokenId: string, token: OwnedToken | undefined): string | undefined;
   /** The characters (library token ids) the campaign gives a player (`Ownership.charactersOf`). */
   charactersOf(player: string): readonly string[];
+  /** The name of a library token, or null for one that is gone; without it only characters in the scene are named. */
+  characterName?(characterId: string): string | null;
   readImage(path: string): Promise<VaultImage | null>;
   /** How players are handed assets the store keeps for them; without it they are handed none. */
   stored?: AssetStoring | undefined;
