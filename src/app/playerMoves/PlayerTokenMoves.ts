@@ -212,9 +212,10 @@ export class PlayerTokenMoves implements PlayerOverlay {
     const place = grip && this.tokenPlace(grip, at);
     if (!grip || !place) return;
     drags.receive(finger.mover, { t: 'drag', scene: WINDOW_SCENE, id: finger.tokenId, ...place });
-    // A place off the map begins nothing: the finger still rests on its token
+    // A place off the map begins nothing: the finger still rests on its token. A rule that refuses the move takes it
     if (holds()) finger.grip = grip;
     else if (dragging) this.lose(pointerId, finger, at);
+    else if (this.refused(finger, at)) this.fingers.delete(pointerId);
   }
 
   /** The finger no longer has its token: it moves nothing until it presses again, and says so where a rule took it. */

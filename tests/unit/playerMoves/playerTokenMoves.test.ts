@@ -301,6 +301,17 @@ describe('moving the party\'s tokens on the player window', () => {
     expect(r.place('ogre')).toEqual([105, 105]);
   });
 
+  it('says why to a finger that only rested when play was paused, and gives it nothing once play goes on', () => {
+    const r = rig();
+    r.point('pointerdown', 105, 105);
+    tableControlsStore.setState({ paused: true });
+    r.point('pointermove', 600, 600);
+    expect(note(r)).toBe('Play is paused');
+    tableControlsStore.setState({ paused: false });
+    r.point('pointermove', 605, 600);
+    expect(r.place('ogre')).toEqual([105, 105]);
+  });
+
   it('shows the mouse\'s hand only while it can take or holds a token, and reads nothing of the window while the switch is off', () => {
     const r = rig();
     const mouse = { pointerType: 'mouse' as const };

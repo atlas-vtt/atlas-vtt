@@ -86,6 +86,10 @@ describe('a token carried on the player window when what players see goes', () =
       rig.settings.set('tableTv', { viewGlideMs: 0 });
       rig.service.playersToCamera('scene-a', { centerX: 900, centerY: 900, scale: 1 });
     }],
+    ['glides elsewhere', (rig) => {
+      rig.settings.set('tableTv', { viewGlideMs: 400 });
+      rig.service.playersToCamera('scene-a', { centerX: 900, centerY: 900, scale: 1 });
+    }],
     ['goes behind the curtain', () => setTableCurtain(true)],
     ['shows the TV\'s set-up', (rig) => rig.service.showSetup({ kind: 'up' } as never)],
   ];

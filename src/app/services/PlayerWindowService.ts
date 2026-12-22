@@ -441,8 +441,11 @@ export class PlayerWindowService {
     const step = nextPlayerCamera(before, event, this.world);
     this.camera = step.camera;
     const { frozen, glide } = step.camera;
+    const setsOff = glide !== null && glide !== before.glide;
     if (step.dip) this.dipToNextScene();
-    if (step.dip || step.jump) this.letGoOfTokens();
+    if (step.dip || step.jump || setsOff) this.letGoOfTokens();
+    // On its way to a frame the GM chose, the camera is no longer the one a pause froze
+    if (setsOff) playerWindowStore.setState({ frozenByPause: false });
     if (step.remember) this.rememberFrame(step.remember.map, step.remember.camera);
     switch (step.frozen) {
       case 'pinned':
@@ -461,7 +464,7 @@ export class PlayerWindowService {
         break;
     }
     if (step.moved) this.glass.cameraChanged();
-    if (glide && glide !== before.glide) this.runGlide(glide);
+    if (setsOff) this.runGlide(glide);
     return step;
   }
 

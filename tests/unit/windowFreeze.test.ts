@@ -98,6 +98,17 @@ describe('freezing the player window while play goes on', () => {
     expect(isWindowFrozen()).toBe(true);
   });
 
+  it('counts a frame the players glide to during a pause as the GM\'s', () => {
+    const rig = shown();
+    rig.settings.set('tableTv', { viewGlideMs: 400 });
+    setTablePaused(true);
+    rig.service.framePlayersOn('scene-a', 500, 600);
+    expect(isWindowFrozen()).toBe(true);
+    rig.frame(1000);
+    setTablePaused(false);
+    expect([rig.service.isFrozen(), isWindowFrozen()]).toEqual([true, true]);
+  });
+
   it('keeps a pause\'s freeze the pause\'s while the scene is presented again', () => {
     const rig = shown();
     setTablePaused(true);
