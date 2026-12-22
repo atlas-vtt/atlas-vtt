@@ -53,6 +53,8 @@ interface InitiativeCardProps {
   tooltipSide?: 'left' | 'right';
   /** The card's number is being typed in place. */
   isEditingNumber?: boolean;
+  /** Its player was asked for its number, and can still roll it. */
+  awaitsPlayer?: boolean;
   onStartNumberEdit?: (entry: InitiativeEntry) => void;
   onCommitNumber?: (entry: InitiativeEntry, text: string, step: NumberStep) => void;
   onCancelNumberEdit?: () => void;
@@ -87,6 +89,7 @@ export const InitiativeCard: React.FC<InitiativeCardProps> = ({
   compact = false,
   tooltipSide = 'left',
   isEditingNumber = false,
+  awaitsPlayer = false,
   onStartNumberEdit = NOTHING,
   onCommitNumber = NOTHING,
   onCancelNumberEdit = NOTHING,
@@ -257,7 +260,7 @@ export const InitiativeCard: React.FC<InitiativeCardProps> = ({
           <InitiativeNumber
             value={entry.initiative}
             empty={!hasInitiative(entry)}
-            asked={entry.asked !== undefined}
+            asked={awaitsPlayer}
             rolledBy={entry.rolledBy}
             tooltipSide={tooltipSide}
             editing={isEditingNumber}

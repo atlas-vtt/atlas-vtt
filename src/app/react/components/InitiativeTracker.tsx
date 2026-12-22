@@ -265,6 +265,7 @@ export const InitiativeTracker: React.FC = () => {
       showName={compact}
       compact={compact}
       tooltipSide={inward}
+      awaitsPlayer={asksPlayers && entry.asked !== undefined}
       isEditingNumber={numberEditing.editingId === entry.id}
       onStartNumberEdit={numberEditing.start}
       onCommitNumber={numberEditing.commit}

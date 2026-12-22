@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { fireEvent, render } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { InitiativeEntry } from '../../src/app/types/initiativeTypes';
 import type { TokenEntity } from '../../src/app/types';
 import type { ContextMenuEntry } from '../../src/app/react/components/context-menu/AtlasContextMenu';
@@ -48,6 +48,7 @@ vi.mock('../../src/app/react/components/StatblockHoverPreview', () => ({
 }));
 
 import { InitiativeTracker } from '../../src/app/react/components/InitiativeTracker';
+import { tableControlsStore } from '../../src/app/stores/tableControlsStore';
 
 const token = (id: string, isHidden = false): TokenEntity => ({ id, kind: 'token', x: 0, y: 0, imagePath: `tokens/${id}.png`, isHidden });
 const entryOf = (tokenId: string, order = 0): InitiativeEntry => ({
@@ -108,5 +109,21 @@ describe('the combatants of the initiative tracker', () => {
 
     expect(state.updateInitiativeEntry.mock.calls).toEqual([[entryOf('goblin').id, { hiddenFromPlayers: true }]]);
     expect(state.updateTokens.mock.calls).toEqual([[[{ id: 'rat', changes: { isHidden: false } }]]]);
+  });
+});
+
+describe('a combatant whose player was asked for its number', () => {
+  afterEach(() => tableControlsStore.setState({ online: false }));
+
+  it('says that it waits for their roll only while they can make it', () => {
+    state.objects.tokens = { hero: token('hero') };
+    state.initiative.entries = [{ ...entryOf('hero'), awaitingInitiative: true, asked: { id: 'ask-1', formula: '1d20' } }];
+    const { container } = render(<InitiativeTracker />);
+    const waits = (): boolean => container.querySelector('.atlas-initiative-card__awaited') !== null;
+    expect(waits()).toBe(false);
+    act(() => tableControlsStore.setState({ online: true }));
+    expect(waits()).toBe(true);
+    act(() => tableControlsStore.setState({ online: false }));
+    expect(waits()).toBe(false);
   });
 });

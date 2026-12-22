@@ -19,7 +19,7 @@ const creature = (id: string, x: number, current: number): TokenEntity => token(
 type Mine = Extract<GmMessage, { t: 'mine' }>;
 const lastMine = (share: ShareHarness, player: string): Mine | undefined => share.pages.of(player).all('mine').at(-1);
 
-async function table(extra: object = {}): Promise<{ readonly share: ShareHarness; readonly state: SceneState; readonly pass: () => Promise<void> }> {
+async function table(extra: object = {}): Promise<{ readonly share: ShareHarness; readonly owners: ReturnType<typeof boundOwnership>; readonly state: SceneState; readonly pass: () => Promise<void> }> {
   const tokens = { f: creature('f', 1, ANAS_HP), r: creature('r', 2, 5), ogre: creature('ogre', 3, 7) };
   const state = { ...sceneState({ objects: { ...sceneState().objects, tokens } }), ...extra } as SceneState;
   const owners = boundOwnership([{ id: ANA, name: 'Ana' }, { id: BEN, name: 'Ben' }]);
@@ -36,7 +36,7 @@ async function table(extra: object = {}): Promise<{ readonly share: ShareHarness
   share.share.start();
   await share.set(state);
   await pass();
-  return { share, state, pass };
+  return { share, owners, state, pass };
 }
 
 describe('a resource each player sees on their own tokens alone', () => {
@@ -72,9 +72,25 @@ describe('the initiative the GM asks for', () => {
     expect(lastMine(share, ANA)?.asks).toEqual([{ id: 'ask-f', formula: '1d20+3' }]);
     expect(lastMine(share, BEN)).not.toHaveProperty('asks');
     expect(JSON.stringify(share.sent)).not.toContain('1d20+9');
+    // With one token there is nothing to tell apart
     share.settings = { ...share.settings, showNames: true };
     share.atlasChanged();
     await share.settle();
-    expect(lastMine(share, ANA)?.asks).toEqual([{ id: 'ask-f', formula: '1d20+3', name: 'f' }]);
+    expect(lastMine(share, ANA)?.asks).toEqual([{ id: 'ask-f', formula: '1d20+3' }]);
+  });
+
+  it('is asked of a player\'s tokens on every floor, each by name, and of none the GM hides', async () => {
+    const levels = [{ id: 'ground', name: 'Ground', elevation: { bottom: 0, top: 10 } }, { id: 'cellar', name: 'Cellar', elevation: { bottom: -10, top: 0 } }];
+    const on = (id: string, level: string, changes: Partial<TokenEntity> = {}): TokenEntity => ({ ...creature(id, 1, 5), level, ...changes });
+    const tokens = { f: on('f', 'ground'), g: on('g', 'cellar'), h: on('h', 'cellar', { isHidden: true }), r: on('r', 'cellar') };
+    const asked = Object.keys(tokens).map((id, order) => entry(id, order, { asked: { id: `ask-${id}`, formula: '1d20' } }));
+    const { share, owners, pass } = await table({ levels, viewedLevel: 'ground', objects: { ...sceneState().objects, tokens }, initiative: { entries: asked, round: 0, isActive: false } });
+    owners.give(['g', 'h'], {}, ANA);
+    share.settings = { ...share.settings, playersRollInitiative: true, showNames: true };
+    share.atlasChanged();
+    await pass();
+    expect(lastMine(share, ANA)?.tokens).toHaveLength(1);
+    expect(lastMine(share, ANA)?.asks).toEqual([{ id: 'ask-f', formula: '1d20', name: 'f' }, { id: 'ask-g', formula: '1d20', name: 'g' }]);
+    expect(lastMine(share, BEN)?.asks).toEqual([{ id: 'ask-r', formula: '1d20' }]);
   });
 });

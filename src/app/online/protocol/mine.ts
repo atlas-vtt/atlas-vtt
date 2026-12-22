@@ -31,7 +31,7 @@ export interface RollAsk {
   readonly id: string;
   /** What the GM's Atlas rolls, as the page shows it. */
   readonly formula: string;
-  /** The token's name where players read it. */
+  /** The token's name, where the player has several it could be for and players read it. */
   readonly name?: string;
 }
 

@@ -40,14 +40,24 @@ function told<T>(owned: readonly [string, string][], read: (tokenId: string) => 
   return entries.length === 0 ? undefined : Object.fromEntries(entries);
 }
 
+/**
+ * What the GM asks of a player's tokens, on every floor of the scene, those their list does not show too. Each names its
+ * token (where players read the name) once there are several it could be for.
+ */
+function askedOf(player: string, owned: readonly [string, string][], asked: ReadonlyMap<string, readonly RollAsk[]>, ownerOf: (tokenId: string) => string | undefined): readonly RollAsk[] {
+  const theirs = [...asked].filter(([tokenId]) => ownerOf(tokenId) === player);
+  const several = new Set([...owned, ...theirs].map(([tokenId]) => tokenId)).size > 1;
+  return theirs.flatMap(([, asks]) => asks.map(({ name, ...ask }) => (several && name !== undefined ? { ...ask, name } : ask)));
+}
+
 const some = <T>(list: readonly T[] | undefined): readonly T[] | undefined => (list === undefined || list.length === 0 ? undefined : list);
 
 /**
  * Tells each connected player which tokens of the last list are theirs, and what they alone are told of
  * them: the dice of those that roll with a set of their own, the resources each player sees only on
  * their own tokens, the initiative the GM asks for: a `mine` message to that player alone, whenever their share changes.
- * Only tokens in the list and the combatants beside the map the players' initiative list shows are named,
- * so a hidden token a player owns stays unknown to them. Its scene is the list's; sent again, each
+ * Only tokens in the list and the combatants beside the map the players' initiative list shows are named, and asks are
+ * of combatants players see alone (`standingAsks`), so a hidden token a player owns stays unknown to them. Its scene is the list's; sent again, each
  * player's share is worked out afresh.
  */
 export class MineShare {
@@ -86,7 +96,7 @@ export class MineShare {
     for (const [player, owned] of this.owned) {
       const dice = told(owned, (tokenId) => this.source.diceOf?.(tokenId));
       const bars = told(owned, (tokenId) => some(this.source.barsOf?.(tokenId)));
-      const asks = some(owned.flatMap(([tokenId]) => asked?.get(tokenId) ?? []));
+      const asks = asked && some(askedOf(player, owned, asked, (tokenId) => this.source.ownerOf(tokenId)));
       out.to(player, { t: 'mine', scene: scene.id, tokens: owned.map(([, alias]) => alias), ...(dice && { dice }), ...(bars && { bars }), ...(asks && { asks }) });
     }
   }
