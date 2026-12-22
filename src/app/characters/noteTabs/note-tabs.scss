@@ -16,6 +16,8 @@ $bar-height: var(--atlas-note-tabs-bar, calc(var(--input-height) + #{$spacing-s 
   > .markdown-source-view,
   > .markdown-reading-view {
     height: calc(100% - #{$bar-height});
+    // Obsidian writes the reader's height on the element itself, which only a limit overrides.
+    max-height: calc(100% - #{$bar-height});
     margin-block-start: $bar-height;
   }
 }
@@ -50,6 +52,7 @@ $bar-height: var(--atlas-note-tabs-bar, calc(var(--input-height) + #{$spacing-s 
   > .markdown-reading-view {
     order: 1;
     height: auto;
+    max-height: none;
     margin-block-start: 0;
   }
 
@@ -62,6 +65,7 @@ $bar-height: var(--atlas-note-tabs-bar, calc(var(--input-height) + #{$spacing-s 
 
 .workspace-leaf-content.atlas-note-tabbed--away.atlas-sb-note--stacked > .view-content > :is(.markdown-source-view, .markdown-reading-view) {
   height: 0;
+  max-height: 0;
   overflow: hidden;
 }
 
@@ -79,6 +83,8 @@ $bar-height: var(--atlas-note-tabs-bar, calc(var(--input-height) + #{$spacing-s 
 
 .atlas-vtt-plugin .atlas-note-tabs__bar {
   @include atlas-tab-switcher;
+  // One tone with the choice an open tab may put at the row's other end (`SegmentedControl`).
+  background: $segmented-track;
   flex: none;
   height: var(--input-height);
 

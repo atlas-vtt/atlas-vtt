@@ -48,6 +48,13 @@ async function device(files: Record<string, string> = { [`${FOLDER}/campaign.jso
   return { vault, books };
 }
 
+/** Another device's version of the books file arrives, as a sync writes it. */
+async function deliver(vault: ReturnType<typeof createInMemoryApp>, books: Record<string, StoredBook>): Promise<void> {
+  vault.files.set(PATH, `${JSON.stringify({ format: 1, campaignId: 'c1', books })}\n`);
+  vault.emit('modify', vault.app.vault.getFileByPath(PATH));
+  await vi.waitFor(() => expect(CampaignBooks.forApp(vault.app)?.filed('c1')).toEqual(JSON.parse(JSON.stringify(books))));
+}
+
 const fileBooks = (vault: ReturnType<typeof createInMemoryApp>): Record<string, { notes: { id: string }[] }> => (JSON.parse(vault.files.get(PATH) ?? '{"books":{}}') as { books: Record<string, { notes: { id: string }[] }> }).books;
 
 afterEach(() => {
@@ -93,6 +100,37 @@ describe('the books of the campaign being played', () => {
     source.flush();
     await books.flush();
     expect(Object.keys(fileBooks(vault))).toEqual(['lib-a']);
+  });
+
+  it('are changed together or not at all, and nobody hears of a change that is not made', async () => {
+    const { vault, books } = await device();
+    const source = new CampaignBookSource(books, 'c1', fakeTimers);
+    const heard = vi.fn();
+    source.onChange(heard);
+    expect(source.replace([['lib-a', bookWith(1)], ['', bookWith(2)]])).toBe(false);
+    expect(source.read('lib-a')).toBeUndefined();
+    expect(heard).not.toHaveBeenCalled();
+    source.flush();
+    await books.flush();
+    expect(vault.files.has(PATH)).toBe(false);
+  });
+
+  it('that another device changed are told, once each, but not those written here or waiting here', async () => {
+    const { vault, books } = await device({ [`${FOLDER}/campaign.json`]: campaignText, [PATH]: `${JSON.stringify({ format: 1, campaignId: 'c1', books: { theirs: bookWith(1), same: bookWith(5) } })}\n` });
+    const source = new CampaignBookSource(books, 'c1', fakeTimers);
+    const table = new BoundBookSource();
+    table.bind(source);
+    const heard: unknown[] = [];
+    new BookShelf(table).onGmEdit(({ characterId, before, after, filed }) => heard.push([characterId, before.notes[0]?.id, after.notes[0]?.id, filed]));
+    source.write('mine', bookWith(3));
+    await deliver(vault, { theirs: bookWith(2), same: bookWith(5), mine: bookWith(4) });
+    expect(heard).toEqual([['theirs', id(1), id(2), true]]);
+    source.flush();
+    await books.flush();
+    expect(heard).toHaveLength(1);
+    expect(fileBooks(vault).mine?.notes[0]?.id).toBe(id(3));
+    await deliver(vault, { theirs: bookWith(2), same: bookWith(5) });
+    expect(heard.at(-1)).toEqual(['mine', id(3), undefined, true]);
   });
 
   it('stay in memory while no campaign is bound, or its file is of a later format', async () => {

@@ -4,7 +4,7 @@ import type { LootDraw } from '../../../loot/lootRoller';
 import type { KnownPlayer } from '../ownership.ts';
 import { bookItemOf } from './bookItem.ts';
 import type { BookShelf } from './BookShelf.ts';
-import { hasRoom, withItem } from './bookStore.ts';
+import { withItems } from './bookHoldings.ts';
 import type { PlayedCharacter } from './characters.ts';
 import { PARTY_BOOK } from './partyMoves.ts';
 import { RecipientListeners } from './recipientListeners.ts';
@@ -52,8 +52,10 @@ export class TableRecipients implements LootRecipientSource {
   give(recipientId: string, draw: LootDraw): boolean {
     const target = this.targets().find(({ id }) => id === recipientId);
     const item = bookItemOf(draw, this.ports.randomId(), this.ports.clock());
-    if (target === undefined || target.book === null || item === null || !hasRoom(this.shelf.of(target.book))) return false;
-    this.shelf.keep(target.book, withItem(this.shelf.of(target.book), item));
+    if (target === undefined || target.book === null || item === null) return false;
+    const filled = withItems(this.shelf.of(target.book), [item]);
+    if (filled === null) return false;
+    this.shelf.keep(target.book, filled);
     if (target.party === true) this.ports.partyChanged();
     for (const { id, online } of this.ports.players()) {
       if (online && this.ports.character(id)?.key === target.book) this.ports.send({ t: 'book-item', item }, id);

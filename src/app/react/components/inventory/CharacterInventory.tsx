@@ -25,12 +25,12 @@ function useOwners<T>(app: App, read: () => T): T {
   return useSyncExternalStore(subscribe, snapshot, snapshot);
 }
 
-/** Every inventory of a campaign: the party's, then its players' characters'. */
+/** Every inventory of a campaign: the party's, then its players' characters'; none in a campaign without players. */
 export function useCampaignInventories(app: App, campaignId: string): OtherInventory[] {
   const campaign = useOwners(app, () => campaignsWithPlayers(app).find(({ id }) => id === campaignId) ?? null);
-  return useMemo(() => [
+  return useMemo(() => campaign === null ? [] : [
     { place: { campaignId, key: PARTY_BOOK }, name: t('inventory.party') },
-    ...(campaign?.owners ?? []).map((owner) => ({ place: { campaignId, key: owner.characterId }, name: owner.characterName })),
+    ...campaign.owners.map((owner) => ({ place: { campaignId, key: owner.characterId }, name: owner.characterName })),
   ], [campaign, campaignId]);
 }
 

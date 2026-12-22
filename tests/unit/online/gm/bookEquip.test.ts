@@ -4,7 +4,8 @@ import { giveLoot } from '../../../../src/app/loot/lootRecipients';
 import type { LootDraw } from '../../../../src/app/loot/lootRoller';
 import { BOOK_BURST } from '../../../../src/app/online/gm/book/BookShare.ts';
 import { BookShelf } from '../../../../src/app/online/gm/book/BookShelf.ts';
-import { applyBookMessage, EMPTY_BOOK, readBooks, withItem, type StoredBook } from '../../../../src/app/online/gm/book/bookStore.ts';
+import { withItems } from '../../../../src/app/online/gm/book/bookHoldings.ts';
+import { applyBookMessage, EMPTY_BOOK, readBooks, type StoredBook } from '../../../../src/app/online/gm/book/bookStore.ts';
 import { workspace } from './fakeTable.ts';
 import { ANA, BEN, BRANNOCH_BOOK, MIRA_BOOK, openTable, traffic } from './bookTableHarness.ts';
 import { advanceSettled as advance } from './settled.ts';
@@ -38,7 +39,7 @@ function written(messages: readonly PlayerBookMessage[], from: StoredBook): Stor
 }
 
 describe('a book\'s slots as the GM keeps them', () => {
-  const held = [item(1), item(2), item(3)].reduce(withItem, EMPTY_BOOK);
+  const held = withItems(EMPTY_BOOK, [item(1), item(2), item(3)])!;
 
   it('puts an item the book holds into any slot it shows, one a slot, and takes it out again', () => {
     const book = written([
@@ -72,13 +73,6 @@ describe('a book\'s slots as the GM keeps them', () => {
     shelf.keep('token:a', written([{ t: 'book-slots', slots: { hidden: ['ammunition'], own: [] } }], EMPTY_BOOK));
     expect(shelf.of('token:a').slots.hidden).toEqual(['ammunition']);
   });
-
-  it('drops what an item handed over pushes out of the book from its slot', () => {
-    const full = Array.from({ length: 200 }, (_, count) => item(count)).reduce(withItem, EMPTY_BOOK);
-    const equipped = written([{ t: 'book-equip', item: id(0), slot: 'head' }, { t: 'book-equip', item: id(5), slot: 'neck' }], full);
-    expect(withItem(equipped, item(500)).equipped).toEqual([{ slot: 'neck', item: id(5) }]);
-  });
-
   it('reads slots back as kept, and malformed ones as the defaults with nothing equipped where it cannot lie', () => {
     const book = written([{ t: 'book-slots', slots: { hidden: ['cloak'], own: [{ id: BAG, name: 'Saddlebag' }] } }, { t: 'book-equip', item: id(3), slot: BAG }], held);
     const saved = JSON.parse(JSON.stringify({ Cairn: { 'art/a.png': book } })) as Record<string, Record<string, Record<string, unknown>>>;

@@ -1,5 +1,5 @@
 import {
-  DEFAULT_BOOK_SLOTS, isRecord, MAX_BOOK_ITEMS, MAX_BOOK_NOTES, MAX_BOOK_PINS, mayEquip, parseBookItem, parseBookNote, parseBookPin, parseBookSlots, parseEquipped, parsePurse, settledEquipped, withEquipped, withoutItem,
+  DEFAULT_BOOK_SLOTS, editedPurse, isRecord, MAX_BOOK_ITEMS, MAX_BOOK_NOTES, MAX_BOOK_PINS, mayEquip, parseBookItem, parseBookNote, parseBookPin, parseBookSlots, parseEquipped, parsePurse, settledEquipped, withEquipped, withoutItem,
   type BookAbilityMessage, type BookFieldMessage, type BookItem, type BookListMessage, type BookNote, type BookNoteDraft, type BookPin, type BookRefillMessage, type BookResourceMessage, type BookSlots, type Equipped, type PartyMove, type PlayerBookMessage, type PurseRow, type WritingShare,
 } from '../../protocol/index.ts';
 
@@ -84,8 +84,9 @@ export type ShelfMessage = Exclude<PlayerBookMessage, BookResourceMessage | Book
  * place of the one of its id or added (a note on a quest only on a quest in `quests`, the ids of
  * those the book is sent), a deletion of a note or pin takes one away (none is no error), as what is
  * filed, ordered or shared is passed over where the book does not hold it, an item is
- * taken out only where the book holds it (and leaves its slot), the purse is replaced whole. A note is stamped with `now`, the GM's clock. An item goes into a slot only where
- * the book holds it and shows the slot; slots are replaced whole, and an item whose slot went is back
+ * taken out only where the book holds it (and leaves its slot), the purse is changed as the player
+ * changed it, or replaced whole by an older page's. A note is stamped with `now`, the GM's clock. An
+ * item goes into a slot only where the book holds it and shows the slot; slots are replaced whole, and an item whose slot went is back
  * in the bag. Null when the book takes no more, or not this, and for any message it does not know.
  */
 export function applyBookMessage(book: StoredBook, message: ShelfMessage, now: number, quests: ReadonlySet<string>): StoredBook | null {
@@ -113,8 +114,10 @@ export function applyBookMessage(book: StoredBook, message: ShelfMessage, now: n
     }
     case 'book-share':
       return message.kind === 'note' ? { ...book, notes: changed(book.notes, message.id, (note) => sharedWith(note, message.with)) } : { ...book, pins: changed(book.pins, message.id, (pin) => sharedWith(pin, message.with)) };
-    case 'book-purse':
-      return { ...book, purse: message.purse };
+    case 'book-purse': {
+      const purse = message.from === undefined ? message.purse : editedPurse(book.purse, message.from, message.purse);
+      return purse === null ? null : { ...book, purse };
+    }
     case 'book-equip':
       return mayEquip(book, message.item, message.slot) ? { ...book, equipped: withEquipped(book.equipped, message.item, message.slot) } : null;
     case 'book-slots':
@@ -122,15 +125,6 @@ export function applyBookMessage(book: StoredBook, message: ShelfMessage, now: n
     default:
       return unhandled(message);
   }
-}
-
-/** Whether a book takes `count` items more. */
-export const hasRoom = (book: StoredBook, count = 1): boolean => book.items.length + count <= MAX_BOOK_ITEMS;
-
-/** A book with an item handed over: the newest last, the oldest dropped beyond `MAX_BOOK_ITEMS`. */
-export function withItem(book: StoredBook, item: BookItem): StoredBook {
-  const items = [...without(book.items, item.id), item].slice(-MAX_BOOK_ITEMS);
-  return { ...book, items, equipped: settledEquipped(book.equipped, book.slots, items) };
 }
 
 export function isEmptyBook(book: StoredBook): boolean {

@@ -1,11 +1,12 @@
 import {
-  MAX_BOOK_ITEMS, MAX_BOOK_NOTES, MAX_BOOK_PINS, MAX_ITEM_PROPERTIES, MAX_ITEM_TEXT, MAX_BOOK_TITLE, parseBookItem, parsePlayerBook, type BookItem, type BookPin, type PlayerBookMessage,
+  MAX_BOOK_NOTES, MAX_BOOK_PINS, MAX_ITEM_PROPERTIES, MAX_ITEM_TEXT, MAX_BOOK_TITLE, parseBookItem, parsePlayerBook, type BookItem, type BookPin, type PlayerBookMessage,
 } from '../../../../src/app/online/protocol/index.ts';
 import { describe, expect, it } from 'vitest';
 import type { LootDraw } from '../../../../src/app/loot/lootRoller';
 import { bookItemOf } from '../../../../src/app/online/gm/book/bookItem.ts';
 import { BookShelf, type BookSource } from '../../../../src/app/online/gm/book/BookShelf.ts';
-import { applyBookMessage, EMPTY_BOOK, isEmptyBook, readBooks, withItem, type StoredBook } from '../../../../src/app/online/gm/book/bookStore.ts';
+import { withItems } from '../../../../src/app/online/gm/book/bookHoldings.ts';
+import { applyBookMessage, EMPTY_BOOK, isEmptyBook, readBooks, type StoredBook } from '../../../../src/app/online/gm/book/bookStore.ts';
 import { clippedLine, clippedText, openingOf } from '../../../../src/app/online/gm/book/bookTexts.ts';
 
 /** A source that keeps books in a map, noting what it was asked to write. */
@@ -82,16 +83,8 @@ describe('a book as the GM keeps it', () => {
     expect(book.notes).toHaveLength(1);
   });
 
-  it('keeps the newest items and drops the oldest beyond what a book holds', () => {
-    let book = EMPTY_BOOK;
-    for (let count = 0; count < MAX_BOOK_ITEMS + 5; count += 1) book = withItem(book, item(count));
-    expect(book.items).toHaveLength(MAX_BOOK_ITEMS);
-    expect(book.items[0]?.id).toBe(id(5));
-    expect(book.items.at(-1)?.id).toBe(id(MAX_BOOK_ITEMS + 4));
-  });
-
   it('is read back through the protocol\'s parsers: what is malformed is dropped, the rest kept', () => {
-    const stored = { Cairn: { 'art/brannoch.png': withItem(written([note(1), { t: 'book-pin', pin: pin(2) }, { t: 'book-purse', purse: [{ name: 'Gold', amount: 4 }] }]), item(3)) } };
+    const stored = { Cairn: { 'art/brannoch.png': withItems(written([note(1), { t: 'book-pin', pin: pin(2) }, { t: 'book-purse', purse: [{ name: 'Gold', amount: 4 }] }]), [item(3)])! } };
     const saved = JSON.parse(JSON.stringify(stored)) as Record<string, Record<string, Record<string, unknown[]>>>;
     expect(readBooks(saved)).toEqual(stored);
 
