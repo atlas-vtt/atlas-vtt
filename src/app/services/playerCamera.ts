@@ -1,6 +1,6 @@
 import { framedCamera } from './playerFrame';
 import { sameCamera } from './playerGlass';
-import { easeInOutSine, glideCamera } from './tableTv';
+import { glideCamera } from './tableTv';
 import type { PlayerCameraState } from '../types/playerCamera';
 import type { Size } from '../types/playerFrame';
 
@@ -10,8 +10,6 @@ export interface PlayerGlide {
   readonly to: PlayerCameraState;
   readonly start: number;
   readonly ms: number;
-  /** It ends with players following the GM again, whose view goes to `to` meanwhile (`turn-seen`); else pinned there. */
-  readonly follows?: true;
 }
 
 /** Which camera players are framed through: one the GM pinned them on, else the GM's own. */
@@ -20,17 +18,11 @@ export interface PlayerCamera {
   readonly frozen: PlayerCameraState | null;
   /** The camera of the last frame players were shown of the presented scene; none until a frame of that scene came. */
   readonly shown: PlayerCameraState | null;
-  /** The camera players who follow stay on while somebody hidden from them acts, whom the GM's view goes to. */
-  readonly kept: PlayerCameraState | null;
   readonly glide: PlayerGlide | null;
 }
 
-/** Players who come after the GM's view take this long, where it stands more than so many pixels of its screen from where they thought it would. */
-const CATCH_UP_MS = 450;
-const MISSED_PX = 2;
-
 /** Players follow the GM and were shown nothing yet: a window just opened, or closed. */
-export const FOLLOWING: PlayerCamera = { frozen: null, shown: null, kept: null, glide: null };
+export const FOLLOWING: PlayerCamera = { frozen: null, shown: null, glide: null };
 
 /** What the player window knows when an event comes, read only where a decision needs it. */
 export interface PlayerCameraWorld {
@@ -66,18 +58,14 @@ export type PlayerCameraEvent =
   /** The window is attached to a view: what players were shown is forgotten, and a frozen camera takes its rectangle. */
   | { type: 'attach' }
   /** A frozen camera takes its rectangle from the view players come back to. */
-  | { type: 'pin' }
-  /** A combatant hidden from the players has the turn: the GM's view goes there, theirs does not. */
-  | { type: 'turn-hidden' }
-  /** A turn players see began, or the fight ended: the GM's view goes to `to`, `ms` long, and so does theirs from where it stayed. */
-  | { type: 'turn-seen'; to: PlayerCameraState; ms: number };
+  | { type: 'pin' };
 
 /** The camera players are framed through next, and what the window does about it. */
 export interface PlayerCameraStep {
   readonly camera: PlayerCamera;
   /**
    * How the frozen camera changed: `pinned`, players were pinned or let go, which the window shows
-   * and, with `persist`, keeps in its session; `glided`, a step of a glide (also of a following one), for the next frame only;
+   * and, with `persist`, keeps in its session; `glided`, a step of a glide, for the next frame only;
    * `framed`, a frozen camera took the world rectangle it frames, which the session keeps.
    */
   readonly frozen?: 'pinned' | 'glided' | 'framed';
@@ -102,7 +90,7 @@ export interface PlayerCameraStep {
  * With none of its own, there is nothing to freeze on yet.
  */
 export function cameraPlayersSee(camera: PlayerCamera, world: PlayerCameraWorld): PlayerCameraState | null {
-  return camera.shown ?? camera.kept ?? (world.live() ? world.view() ?? null : null);
+  return camera.shown ?? (world.live() ? world.view() ?? null : null);
 }
 
 /** The camera players are on: the one they are pinned on, else the one they see. */
@@ -116,12 +104,12 @@ export function cameraPlayersAreOn(camera: PlayerCamera, world: PlayerCameraWorl
  * frame's would trail the GM's pans by a frame); else what players were shown last.
  */
 export function outlinedCamera(camera: PlayerCamera, world: PlayerCameraWorld): PlayerCameraState | null {
-  return camera.frozen ?? camera.kept ?? (world.live() ? world.view() : undefined) ?? cameraPlayersSee(camera, world);
+  return camera.frozen ?? (world.live() ? world.view() : undefined) ?? cameraPlayersSee(camera, world);
 }
 
 /** Whether `event` leaves players pinned as they were (a glide's step, a scene that takes their pin over), rather than being a pin of the GM's own. */
 export function keepsPin(event: PlayerCameraEvent): boolean {
-  return event.type === 'tick' || event.type === 'turn-hidden' || event.type === 'turn-seen' || (event.type === 'present' && !event.camera && !(event.anotherScene && event.remembered));
+  return event.type === 'tick' || (event.type === 'present' && !event.camera && !(event.anotherScene && event.remembered));
 }
 
 export function nextPlayerCamera(camera: PlayerCamera, event: PlayerCameraEvent, world: PlayerCameraWorld): PlayerCameraStep {
@@ -141,13 +129,9 @@ export function nextPlayerCamera(camera: PlayerCamera, event: PlayerCameraEvent,
     case 'tick':
       return glided(camera, event.now, world);
     case 'attach':
-      return framed({ ...camera, shown: null, kept: null }, world);
+      return framed({ ...camera, shown: null }, world);
     case 'pin':
       return framed(camera, world);
-    case 'turn-hidden':
-      return { camera: { ...camera, kept: camera.kept ?? world.view() ?? null, glide: camera.glide?.follows ? null : camera.glide } };
-    case 'turn-seen':
-      return followedAgain(camera, event.to, event.ms, world);
   }
 }
 
@@ -161,20 +145,9 @@ function pinned(camera: PlayerCamera, to: PlayerCameraState | null, world: Playe
 function unfrozen(camera: PlayerCamera, world: PlayerCameraWorld): PlayerCameraStep {
   const { frozen } = camera;
   if (!frozen) return { camera };
-  const following = camera.kept ?? world.view();
+  const following = world.view();
   const samePlace = following && following.centerX === frozen.centerX && following.centerY === frozen.centerY && following.scale === frozen.scale;
   return { ...pinned(camera, null, world), dip: !samePlace && !world.held() };
-}
-
-/**
- * Players follow the GM again after a hidden combatant's turn: straight from where they stayed to where
- * the GM's view goes, as if it had been with them, never by the way of the hidden one.
- */
-function followedAgain(camera: PlayerCamera, to: PlayerCameraState, ms: number, world: PlayerCameraWorld): PlayerCameraStep {
-  const { kept } = camera;
-  if (!kept) return { camera };
-  if (camera.frozen || !(ms > 0)) return { camera: { ...camera, kept: null }, moved: true };
-  return { camera: { ...camera, glide: { from: kept, to, start: world.now(), ms, follows: true } } };
 }
 
 /** Pins players on `to`, gliding there from the camera they see, frozen or following. */
@@ -192,13 +165,6 @@ function glided(camera: PlayerCamera, now: number, world: PlayerCameraWorld): Pl
   const { glide } = camera;
   if (!glide) return { camera };
   const t = Math.min(1, (now - glide.start) / glide.ms);
-  if (glide.follows && t < 1) return { camera: { ...camera, kept: glideCamera(glide.from, glide.to, t, easeInOutSine) }, frozen: 'glided', moved: true };
-  if (glide.follows) {
-    const view = world.view();
-    // The GM's view went elsewhere meanwhile (a hand on the map): players come after it, never by a jump
-    const missed = view !== undefined && Math.hypot(view.centerX - glide.to.centerX, view.centerY - glide.to.centerY) * view.scale > MISSED_PX;
-    return { camera: { ...camera, kept: missed ? glide.to : null, glide: missed ? { from: glide.to, to: view, start: now, ms: CATCH_UP_MS, follows: true } : null }, frozen: 'glided', moved: true };
-  }
   if (t >= 1) return pinned(camera, glide.to, world);
   return { camera: { ...camera, frozen: glideCamera(glide.from, glide.to, t) }, frozen: 'glided', moved: true };
 }
@@ -224,7 +190,7 @@ function framedOnPresent(camera: PlayerCamera, event: Extract<PlayerCameraEvent,
   const { anotherScene, camera: to } = event;
   const remembered = anotherScene ? event.remembered : undefined;
   // The camera players saw the scene before through says nothing about this one
-  const current = anotherScene ? { ...camera, shown: null, kept: null } : camera;
+  const current = anotherScene ? { ...camera, shown: null } : camera;
   if (to) return anotherScene ? pinned(current, to, world) : movedTo(current, to, world);
   if (remembered) return pinned(current, remembered, world);
   if (!current.frozen) return { camera: current };
