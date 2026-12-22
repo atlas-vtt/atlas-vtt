@@ -113,8 +113,8 @@ export function BookFind({ statblocks, onMark }: BookFindProps): React.JSX.Eleme
     show();
     focusField();
   }), [keys, show, focusField]);
-  const { page, layout } = viewer;
-  const inView = useMemo(() => shownPages({ page, layout }, pageCount), [page, layout, pageCount]);
+  const { page, layout, firstPagePaired } = viewer;
+  const inView = useMemo(() => shownPages({ page, layout, firstPagePaired }, pageCount), [page, layout, firstPagePaired, pageCount]);
   useEffect(() => keys.useAction('findPage', () => {
     show(inView.length > 0 ? inView : null);
     focusField();
