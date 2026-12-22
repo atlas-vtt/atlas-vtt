@@ -1,29 +1,32 @@
 import type { App } from 'obsidian';
 import { NO_STRETCH } from '../grid/mapStretch';
 import { hexLayoutOfGrid, pinDisplayPoint } from '../grid/hexLinks';
+import type { HexLayout } from '../grid/hexGeometry';
+import { resolveMeasurementSettings } from '../grid/measurementFormat';
 import { t } from '../i18n';
-import type { WorldMapEntrance, WorldMapLevel, WorldMapQuest, WorldMapSign, WorldMapTree } from '../online/gm/book/worldMapGate.ts';
-import { isLitScene, mayShowAt, veilOf } from '../online/gm/book/worldMapVeil.ts';
+import type { WorldMapEntrance, WorldMapLevel, WorldMapLock, WorldMapQuest, WorldMapSign, WorldMapTree } from '../online/gm/book/worldMapGate.ts';
+import { isLitScene, mayShowAt, onFloor, veilOf, type WorldMapVeil } from '../online/gm/book/worldMapVeil.ts';
 import { floorPlacement } from '../online/gm/floorPlacement.ts';
 import { isReadablePin } from '../online/gm/pins/ReadablePins.ts';
 import { sentPinFace } from '../online/gm/pins/sentPinFace.ts';
-import { readQuest } from '../campaigns/quests/questProperties';
-import { linksReadableNote, noteFile, pinNoteLink } from '../tools/pinNoteLink';
+import { sentPinName } from '../online/gm/pins/sentPinName.ts';
 import { ownPinName } from '../tools/pinNames';
-import { pinBookPage } from '../types/pinLinkTypes';
-import type { NotePin } from '../types';
+import type { DrawingStroke, NotePin, TextElement } from '../types';
 import type { GridState } from '../types/gridTypes';
 import type { SceneLevel } from '../types/sceneLevelTypes';
 import { isRecord } from '../utils/guards';
 import { AssetService, type Asset } from './AssetService';
+import { mapRules } from './mapRules';
 import { linkedMapPath, sceneLinkTarget } from './sceneLinks';
 import { SettingsService } from './SettingsService';
 import { worldMapArtwork } from './worldMap';
+import { floorPins, linkedNote, shownPins } from './worldMapPins';
 import { NO_PLAYER_MEMORIES, WorldMapReads, type PlayerMemories, type SceneRead, type WorldMapRead } from './worldMapReads';
 import { readFogEdge } from '../fog/fogEdge';
 import { levelAlignmentsOf, levelImagePlacement } from '../levels/levelAlignment';
 import { pinSceneLevel } from '../levels/pinSceneLevel';
-import { firstLevelId, levelById, onLevel } from '../levels/sceneLevels';
+import { floorOnPlayersMap } from './playersFloors';
+import { firstLevelId, hasLevels, levelById } from '../levels/sceneLevels';
 import { levelLabel } from '../react/components/levels/levelEditing';
 
 /** The world map's maps as read (null: the world map has no artwork, or is no map), and the scene files and notes they were read from, whose changes may change them. */
@@ -38,32 +41,12 @@ export interface WorldMapTreeRead {
 interface TreeMap {
   readonly asset: Asset;
   readonly floor: string | null;
+  /** A pin opens it there, so its name says the floor's; one players switch to from another floor goes by the scene's. */
+  readonly named?: true;
 }
 
 /** The key of a map of the tree: the asset's id, with the floor where it is not the scene's first. */
 const keyOf = ({ asset, floor }: TreeMap): string => (floor === null ? asset.id : `${asset.id}#${floor}`);
-
-/** A scene file's pins with an id, a link and a place that can be read, on floor `floor`, whose map they stand on. */
-function floorPins({ state, levels }: SceneRead, floor: string | null): NotePin[] {
-  const objects = isRecord(state.objects) ? state.objects : {};
-  const pins = isRecord(objects.pins) ? Object.values(objects.pins) : [];
-  return pins
-    .filter((pin): pin is NotePin => isRecord(pin) && typeof pin.id === 'string' && typeof pin.notePath === 'string' && Number.isFinite(pin.x) && Number.isFinite(pin.y))
-    .filter((pin) => floor === null || onLevel(pin, floor, levels));
-}
-
-/** The pins of a floor that are shown (not the GM's alone, and never a book-page pin). */
-const shownPins = (pins: readonly NotePin[]): NotePin[] => pins.filter((pin) => pin.gmOnly !== true && pinBookPage(pin) === null);
-
-/** The note a pin on the map at `mapPath` links (no scene), with the id of its quest; no id where the note is no quest or has none yet. */
-function linkedNote(app: App, pin: NotePin, mapPath: string): { path: string; id: string | undefined } | null {
-  if (!linksReadableNote(pin)) return null;
-  const file = noteFile(app, pinNoteLink(pin.notePath).linkpath, mapPath);
-  if (file === null) return null;
-  const frontmatter: unknown = app.metadataCache.getFileCache(file)?.frontmatter;
-  const quest = readQuest({ path: file.path, basename: file.basename, created: file.stat.ctime, modified: file.stat.mtime }, frontmatter);
-  return { path: file.path, id: quest?.id };
-}
 
 /** The map image of a floor above a scene's first, as the scene file names it; null where the floor has none. */
 function floorImage(levels: SceneLevel[] | undefined, floor: string): string | null {
@@ -106,7 +89,57 @@ class TreeReader {
     const levels = (await this.scene(targetPath))?.levels;
     const opened = pinSceneLevel(pin, levels);
     const floor = opened === null || opened === firstLevelId(levels) || floorImage(levels, opened) === null ? null : opened;
-    return { asset, floor };
+    return floor === null ? { asset, floor } : { asset, floor, named: true };
+  }
+
+  /** The other floors of the scene of a map that players may switch to from it (`floorOnPlayersMap`), the lowest first; each a map of its own. */
+  private otherFloors({ asset, floor }: TreeMap, { state, levels }: SceneRead): TreeMap[] {
+    if (!hasLevels(levels)) return [];
+    const first = firstLevelId(levels);
+    return levels
+      .filter((level) => level.id !== (floor ?? first) && level.background !== null && floorOnPlayersMap(level, { levels, lighting: state.lighting, objects: state.objects }))
+      .map((level) => ({ asset, floor: level.id === first ? null : level.id }));
+  }
+
+  /** What the pins of a floor say to players of it: the maps they open, those kept closed, the quests they place and the notes players may read. */
+  private async pins(key: string, mapPath: string, pins: readonly NotePin[], layout: HexLayout | null, veil: WorldMapVeil | undefined): Promise<Pick<WorldMapLevel, 'entrances' | 'locks' | 'quests' | 'signs'> & { leadsTo: TreeMap[] }> {
+    const entrances: WorldMapEntrance[] = [];
+    const locks: WorldMapLock[] = [];
+    const leadsTo: TreeMap[] = [];
+    const quests: WorldMapQuest[] = [];
+    const placing = new Set<string>();
+    const shownName = (pin: NotePin): { shownName?: string } => {
+      const { name } = sentPinName(pin);
+      return name === undefined ? {} : { shownName: name };
+    };
+    for (const pin of shownPins(pins)) {
+      const { x, y } = pinDisplayPoint(pin, layout);
+      const note = linkedNote(this.app, pin, mapPath);
+      if (note !== null) {
+        this.notePaths.add(note.path);
+        if (note.id !== undefined) {
+          quests.push({ x, y, id: note.id });
+          placing.add(pin.id);
+        }
+        continue;
+      }
+      // What lies behind a closed way stays the GM's: it is not looked up, let alone led to.
+      if (pin.locked === true && linkedMapPath(pin.notePath) !== null) {
+        locks.push({ x, y, ...sentPinFace(pin), ...shownName(pin) });
+        continue;
+      }
+      const target = await this.target(mapPath, pin);
+      const to = target === null ? key : keyOf(target);
+      if (target === null || to === key) continue;
+      const name = ownPinName(pin);
+      entrances.push({ x, y, to, ...sentPinFace(pin), ...(name !== null && { name }), ...shownName(pin) });
+      if (mayShowAt(veil, { x, y }) && !leadsTo.some((known) => keyOf(known) === to)) leadsTo.push(target);
+    }
+    const signs: WorldMapSign[] = pins.filter((pin) => isReadablePin(pin) && !placing.has(pin.id)).map((pin) => {
+      const { x, y } = pinDisplayPoint(pin, layout);
+      return { x, y, map: mapPath, pin: pin.id, link: pin.notePath, ...sentPinFace(pin), ...shownName(pin) };
+    });
+    return { entrances, ...(locks.length > 0 && { locks }), ...(quests.length > 0 && { quests }), ...(signs.length > 0 && { signs }), leadsTo };
   }
 
   /** One map of the tree and the maps its pins open; null when it has no artwork. */
@@ -118,51 +151,44 @@ class TreeReader {
     if (image === null) return null;
     const key = keyOf(map);
     const level = levelById(scene?.levels, floor);
-    const title = scene?.levels && level ? t('levels.worldMapFloor', { scene: asset.name, level: levelLabel(scene.levels, level) }) : asset.name;
+    const title = map.named && scene?.levels && level ? t('levels.worldMapFloor', { scene: asset.name, level: levelLabel(scene.levels, level) }) : asset.name;
     if (!mapPath || scene === null) return { level: { key, title, image, stretch: NO_STRETCH, entrances: [] }, leadsTo: [] };
-    const grid = isRecord(scene.state.grid) ? (scene.state.grid as Partial<GridState>) : null;
-    const layout = hexLayoutOfGrid(grid && typeof grid.size === 'number' ? (grid as GridState) : null);
-    const shown = floor ?? firstLevelId(scene.levels);
-    const aligned = { levels: scene.levels, grid: grid as GridState | null, levelAlignments: levelAlignmentsOf(scene.levels) };
-    const placement = levelImagePlacement(aligned, shown);
+    const { state, levels } = scene;
+    const grid = isRecord(state.grid) ? (state.grid as unknown as GridState) : null;
+    const layout = hexLayoutOfGrid(typeof grid?.size === 'number' ? grid : null);
+    const shown = floor ?? firstLevelId(levels);
+    const aligned = { levels, grid, levelAlignments: levelAlignmentsOf(levels) };
+    const placement = floorPlacement(aligned, shown, image);
     const sight = isLitScene(scene) ? await this.reads.sight(mapPath, scene, shown, this.memories) : undefined;
-    const veil = veilOf(scene, shown, this.reads.fog(mapPath, scene, shown), floorPlacement(aligned, shown, image), sight);
-    const entrances: WorldMapEntrance[] = [];
-    const leadsTo: TreeMap[] = [];
-    const quests: WorldMapQuest[] = [];
-    const pins = floorPins(scene, shown);
-    const placing = new Set<string>();
-    for (const pin of shownPins(pins)) {
-      const point = pinDisplayPoint(pin, layout);
-      const note = linkedNote(this.app, pin, mapPath);
-      if (note !== null) {
-        this.notePaths.add(note.path);
-        if (note.id !== undefined) {
-          quests.push({ x: point.x, y: point.y, id: note.id });
-          placing.add(pin.id);
-        }
-        continue;
-      }
-      const target = await this.target(mapPath, pin);
-      const to = target === null ? key : keyOf(target);
-      if (target === null || to === key) continue;
-      const name = ownPinName(pin);
-      entrances.push({ x: point.x, y: point.y, to, ...sentPinFace(pin), ...(name !== null && { name }) });
-      if (mayShowAt(veil, point) && !leadsTo.some((known) => keyOf(known) === to)) leadsTo.push(target);
-    }
-    const signs: WorldMapSign[] = pins.filter((pin) => isReadablePin(pin) && !placing.has(pin.id)).map((pin) => {
-      const point = pinDisplayPoint(pin, layout);
-      return { x: point.x, y: point.y, map: mapPath, pin: pin.id, link: pin.notePath, ...sentPinFace(pin) };
-    });
-    return { level: { key, title, image, stretch: placement, entrances, ...(quests.length > 0 && { quests }), ...(signs.length > 0 && { signs }), ...(veil !== undefined && { veil }) }, leadsTo };
+    const lights = sight === 'all' ? this.reads.lights(mapPath, scene, shown, resolveMeasurementSettings(mapRules(this.app, mapPath).settings?.gridDefaults, grid).unitDistance) : [];
+    const veil = veilOf(scene, shown, this.reads.fog(mapPath, scene, shown), placement, sight, lights);
+    const { leadsTo, ...pins } = await this.pins(key, mapPath, floorPins(scene, shown), layout, veil);
+    const objects = isRecord(state.objects) ? state.objects : {};
+    const drawings = onFloor(objects, 'drawings', shown, levels) as Record<string, DrawingStroke>;
+    const texts = onFloor(objects, 'texts', shown, levels) as Record<string, TextElement>;
+    const drawn = Object.keys(drawings).length + Object.keys(texts).length > 0;
+    const place = hasLevels(levels) ? levels.findIndex((entry) => entry.id === shown) : -1;
+    return {
+      level: {
+        key, title, image, stretch: levelImagePlacement(aligned, shown), ...pins,
+        ...(place >= 0 && { floor: { scene: asset.id, index: place, offered: floorOnPlayersMap(levels![place]!, { levels, lighting: state.lighting, objects }) } }),
+        ...(drawn && { annotations: { drawings, texts, placement } }),
+        ...(veil !== undefined && { veil }),
+      },
+      leadsTo: [...leadsTo, ...this.otherFloors(map, scene)],
+    };
   }
 }
 
 /**
  * The world map of a campaign, by its asset id, with every scene its pins lead into and theirs in
- * turn, nearest first, each once, `maxLevels` of them at most besides the world map. A pin leads on
+ * turn, nearest first, each once, `maxLevels` of them at most besides the world map. The campaign's
+ * other world maps (`worlds`, all of them in the GM's order) come right after it, and where it has no
+ * artwork the first of them that has takes its place; so do the other floors of a scene that players may
+ * switch to come after the maps its pins lead into (`WorldMapLevel.floor`). A pin leads on
  * where players may see it (not the GM's alone) and it opens a scene of the same collection (an older
- * link into another collection opens the scene at the same place in its own, as on the map); a pin
+ * link into another collection opens the scene at the same place in its own, as on the map) and the GM left the
+ * way open (`NotePin.locked` shows it closed: `WorldMapLevel.locks`); a pin
  * back to the world map leads to it. A map without scene has no pins. A pin that opens its scene on a
  * floor above the first leads into that floor's map, a map of its own in the tree, as it opens on the
  * GM's map. Every image must be its map's artwork (a floor's: the map its scene file names for it),
@@ -177,29 +203,36 @@ class TreeReader {
  * without artwork's too: saving one may give it some. The vault is read through `reads`, which keeps
  * what was read for later reads once it is kept (`WorldMapRead.keep`).
  */
-export async function worldMapTree(app: App, assetId: string, maxLevels: number, reads: WorldMapRead = new WorldMapReads().begin(), memories = NO_PLAYER_MEMORIES): Promise<WorldMapTreeRead> {
+export async function worldMapTree(app: App, assetId: string, maxLevels: number, reads: WorldMapRead = new WorldMapReads().begin(), memories = NO_PLAYER_MEMORIES, worlds: readonly string[] = [assetId]): Promise<WorldMapTreeRead> {
   const assets = AssetService.getInstance(app);
-  const root = await assets.getAssetById(assetId);
-  if (root?.id !== assetId || (root.type !== 'map' && root.type !== 'scene')) return { tree: null, scenePaths: [], notePaths: [] };
+  const found = await Promise.all([assetId, ...worlds.filter((id) => id !== assetId)].map(async (id) => ({ id, asset: await assets.getAssetById(id) })));
+  const roots = found.flatMap(({ id, asset }) => (asset?.id === id && (asset.type === 'map' || asset.type === 'scene') ? [asset] : []));
   const scenes = new Map((await assets.getAssets(undefined, 'scene')).flatMap((scene) => (scene.type === 'scene' && scene.data?.mapPath ? [[scene.data.mapPath, scene] as const] : [])));
   const reader = new TreeReader(app, scenes, reads, memories);
-  const rootMap: TreeMap = { asset: root, floor: null };
   const levels: WorldMapLevel[] = [];
-  const queue: TreeMap[] = [rootMap];
-  const seen = new Set([keyOf(queue[0]!)]);
+  const queue: TreeMap[] = roots.map((asset) => ({ asset, floor: null }));
+  const seen = new Set(queue.map(keyOf));
   for (let index = 0; index < queue.length && levels.length <= maxLevels; index++) {
-    const map = queue[index]!;
-    const read = await reader.read(map);
-    if (read === null && index === 0) return { tree: null, scenePaths: [...reader.scenePaths], notePaths: [] };
+    const read = await reader.read(queue[index]!);
+    // No world map left: what a scene without artwork leads to is no world map in its place.
+    if (levels.length === 0 && read === null && index >= roots.length - 1) return { tree: null, scenePaths: [...reader.scenePaths], notePaths: [] };
     if (read === null) continue;
     levels.push(read.level);
     for (const next of read.leadsTo) {
-      if (seen.has(keyOf(next))) continue;
+      if (seen.has(keyOf(next))) {
+        // A floor waiting as another's neighbour that a pin opens by name too goes by the floor's name.
+        const waiting = queue.findIndex((map, at) => at > index && keyOf(map) === keyOf(next));
+        if (next.named && waiting >= 0) queue[waiting] = next;
+        continue;
+      }
       seen.add(keyOf(next));
       queue.push(next);
     }
   }
+  const root = levels[0]?.key;
+  if (root === undefined) return { tree: null, scenePaths: [], notePaths: [] };
+  const beside = worlds.filter((id) => roots.some((asset) => asset.id === id) && levels.some((level) => level.key === id));
   const settings = SettingsService.forApp(app);
   const fogEdge = settings === undefined ? undefined : readFogEdge(settings.get('fogEdge'));
-  return { tree: { root: root.id, levels, ...(fogEdge !== undefined && { fogEdge }) }, scenePaths: [...reader.scenePaths], notePaths: [...reader.notePaths] };
+  return { tree: { root, levels, ...(beside.length > 1 && { worlds: beside }), ...(fogEdge !== undefined && { fogEdge }) }, scenePaths: [...reader.scenePaths], notePaths: [...reader.notePaths] };
 }

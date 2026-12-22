@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useState } from 'react';
-import { ArrowDown, ArrowUp, House, Image, Layers, Move, Replace, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, House, Image, Layers, Map as MapIcon, Move, Replace, Trash2 } from 'lucide-react';
 import { ToggleSwitch } from '../../../packages/components/primitives/Toggle';
 import { MAX_LEVELS_SHOWN_BELOW } from '../../../levels/levelStack';
 import { cn } from '../../../../utils/cn';
@@ -24,6 +24,8 @@ interface LevelAmongOthers {
   onSees: (id: string, seen: boolean) => void;
   /** The transparent parts of its map are openings, or floor. */
   onOpenArt: (open: boolean) => void;
+  /** Whether online players may switch to it on their Map screen, and the switch; unset where there is no online play, or it has no map. */
+  players?: { readonly may: boolean; readonly onChange: (may: boolean) => void } | undefined;
 }
 
 interface SceneLevelRowProps {
@@ -77,16 +79,19 @@ interface RowButtonProps {
   destructive?: boolean;
   /** A button that opens a part of the row: whether it is open. */
   expanded?: boolean | undefined;
+  /** A button that is a switch: whether it is on. */
+  pressed?: boolean | undefined;
 }
 
-function RowButton({ label, icon, onClick, disabled = false, destructive = false, expanded }: RowButtonProps): React.ReactElement {
+function RowButton({ label, icon, onClick, disabled = false, destructive = false, expanded, pressed }: RowButtonProps): React.ReactElement {
   return (
     <LabelTooltip side="top" label={label}>
       <button
         type="button"
-        className={cn('atlas-scene-level__button', destructive && 'atlas-scene-level__button--destructive', expanded && 'atlas-scene-level__button--active')}
+        className={cn('atlas-scene-level__button', destructive && 'atlas-scene-level__button--destructive', (expanded || pressed) && 'atlas-scene-level__button--active')}
         disabled={disabled}
         aria-expanded={expanded}
+        aria-pressed={pressed}
         onClick={onClick}
       >
         {icon}
@@ -174,6 +179,7 @@ export function SceneLevelRow(props: SceneLevelRowProps): React.ReactElement {
                 onClick={() => setShowsBelow(!showsBelow)}
               />
               <RowButton label={t('levels.roof', { name })} icon={<House />} expanded={showsRoof} onClick={() => setShowsRoof(!showsRoof)} />
+              {among.players && <RowButton label={t('levels.onPlayersMap', { name })} icon={<MapIcon />} pressed={among.players.may} onClick={() => among.players?.onChange(!among.players.may)} />}
               <RowButton label={t('levels.delete', { name })} icon={<Trash2 />} destructive onClick={among.onDelete} />
             </>
           )}

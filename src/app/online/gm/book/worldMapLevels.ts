@@ -1,10 +1,11 @@
-import { MAX_BOOK_MAPS, MAX_MAP_ENTRANCES, MAX_MAP_SIGNS, MAX_MAP_TITLE, type BookMapVeil, type BookNestedMap, type BookWorldMap, type MapEntrance, type MapPlace } from '../../protocol/index.ts';
+import { MAX_BOOK_MAPS, MAX_MAP_ENTRANCES, MAX_MAP_SIGNS, MAX_MAP_TITLE, type BookMapDrawings, type BookMapOrder, type BookMapVeil, type BookNestedMap, type BookWorldMap, type MapEntrance, type MapLock, type MapPlace } from '../../protocol/index.ts';
 import { imageWorldRect, worldToImage } from '../../../grid/mapStretch';
+import { DrawingRoom } from './bookAnnotations.ts';
 import { clippedLine } from './bookTexts.ts';
 import { bookVeilOf, FogBudget, type VeilArt } from './bookVeils.ts';
 import type { MapImage } from './mapImages.ts';
 import type { WorldMapLevel, WorldMapSign, WorldMapTree } from './worldMapGate.ts';
-import { rememberedBy, shownAt, type Remembered, type WorldMapVeil } from './worldMapVeil.ts';
+import { rememberedBy, showsAnything, shownAt, type Remembered, type WorldMapVeil } from './worldMapVeil.ts';
 
 /** What a map is called where its name has nothing to show. */
 const UNNAMED_MAP = 'Map';
@@ -66,9 +67,18 @@ function shownOn({ level, image, veil, viewer }: Reaching, point: { readonly x: 
   return shownAt(veil, point, image === undefined ? undefined : imageWorldRect({ width: image.width, height: image.height }, level.stretch), viewer);
 }
 
+/** Whether players come to a floor from the scene's others: one offered to them that shows this viewer anything; undefined while its image, still read, is needed to tell. */
+function offersItself({ level, image, veil, viewer }: Reaching): boolean | undefined {
+  if (level.floor?.offered !== true) return false;
+  if (veil === undefined) return true;
+  return image === undefined ? undefined : showsAnything(veil, imageWorldRect({ width: image.width, height: image.height }, level.stretch), viewer);
+}
+
 /**
  * The maps players reach from the world map, nearest first: only through maps that have an image,
  * by entrances their veils do not hide from the viewer, and without a veil unless the page draws one;
+ * the campaign's other world maps at once, and from a floor of a scene its other floors that are
+ * offered and show the viewer anything (`offersItself`), so none learns of a floor that shows nothing.
  * `MAX_BOOK_MAPS` of them besides the world map, and whether an image is still read. A map's image is
  * asked for once it is reached, and the way on from a map whose image is read meanwhile is followed
  * wherever its veil tells without the image (all of it but what a player remembers). Their fog
@@ -87,20 +97,28 @@ function reachable(tree: WorldMapTree, look: WorldMapLook): { readonly found: Re
     const veil = budget.take(level.veil);
     return { level, image, viewer, ...(veil !== undefined && { veil }) };
   };
-  const root = reach(byKey.get(tree.root));
-  if (root === null) return { found: [], reading };
-  const found = [root];
-  const seen = new Set([root.level.key]);
+  const worlds = [tree.root, ...(tree.worlds ?? []).filter((key) => key !== tree.root)];
+  const found = worlds.map((key) => reach(byKey.get(key))).filter((world): world is Reaching => world !== null);
+  const seen = new Set(found.map((world) => world.level.key));
+  const add = (next: Reaching | null): void => {
+    if (next === null || found.length > MAX_BOOK_MAPS) return;
+    seen.add(next.level.key);
+    found.push(next);
+  };
   for (let index = 0; index < found.length && found.length <= MAX_BOOK_MAPS; index++) {
     const from = found[index]!;
     for (const entrance of from.level.entrances) {
       if (seen.has(entrance.to) || found.length > MAX_BOOK_MAPS) continue;
       const shown = shownOn(from, entrance);
       reading ||= shown === undefined;
-      const next = shown === true ? reach(byKey.get(entrance.to)) : null;
-      if (next === null) continue;
-      seen.add(entrance.to);
-      found.push(next);
+      if (shown === true) add(reach(byKey.get(entrance.to)));
+    }
+    for (const level of tree.levels) {
+      if (level.floor === undefined || level.floor.scene !== from.level.floor?.scene || seen.has(level.key) || !level.floor.offered) continue;
+      const next = reach(level);
+      const offered = next === null ? false : offersItself(next);
+      reading ||= offered === undefined;
+      if (offered === true) add(next);
     }
   }
   return { found, reading };
@@ -133,6 +151,36 @@ function signsOf(reached: Reached, on?: string): PlacedSign[] {
   }).slice(0, MAX_MAP_SIGNS);
 }
 
+/** The name a map shows under a pin, as a field to spread. */
+const nameOf = ({ shownName }: { readonly shownName?: string }): { name?: string } => (shownName === undefined ? {} : { name: shownName });
+
+/** A map's closed ways that lie on its image where players see it, as shares of it. */
+function locksOf(reached: Reached): { locks?: MapLock[] } {
+  const locks = (reached.level.locks ?? []).flatMap((lock): MapLock[] => {
+    const place = shareOf(lock, reached);
+    return place === null ? [] : [{ ...place, ...(lock.icon !== undefined && { icon: lock.icon }), ...(lock.label !== undefined && { label: lock.label }), ...nameOf(lock) }];
+  }).slice(0, MAX_MAP_ENTRANCES);
+  return locks.length > 0 ? { locks } : {};
+}
+
+/** The drawings on a map as its viewer is told them, of what the book has room for yet. */
+function drawingsOf(reached: Reached, room: DrawingRoom): { drawings?: BookMapDrawings } {
+  const { veil } = reached;
+  const partial = veil?.memory !== undefined || veil?.light !== undefined;
+  return room.take(reached.level.annotations, { covered: veil?.covered, ...(partial && { shows: (point) => shownOn(reached, point) === true }) });
+}
+
+/** How the maps players reach lie beside each other: the campaign's world maps in the GM's order, and each scene's floors from the lowest up. */
+function orderOf(tree: WorldMapTree, levels: readonly Reached[], shown: ReadonlyMap<string, { readonly id: string }>): BookMapOrder {
+  const idsOf = (keys: readonly string[]): string[] => keys.flatMap((key) => shown.get(key)?.id ?? []);
+  const worlds = idsOf(tree.worlds ?? []);
+  const scenes = new Map<string, WorldMapLevel[]>();
+  for (const { level } of levels) if (level.floor !== undefined) scenes.set(level.floor.scene, [...(scenes.get(level.floor.scene) ?? []), level]);
+  const floors = [...scenes.values()].filter((of) => of.length > 1)
+    .map((of) => idsOf(of.sort((a, b) => (a.floor?.index ?? 0) - (b.floor?.index ?? 0)).map((level) => level.key)));
+  return { ...(worlds.length > 1 && { worlds }), ...(floors.length > 0 && { floors }) };
+}
+
 /** A map's entrances as shares of its image where players see them, to maps players reach, each once on its place and never to itself, titled by the GM's pin where it has a name, else by the map it opens. */
 function entrancesOf(reached: Reached, shown: ReadonlyMap<string, { readonly id: string; readonly title: string }>): MapEntrance[] {
   const { level } = reached;
@@ -144,7 +192,7 @@ function entrancesOf(reached: Reached, shown: ReadonlyMap<string, { readonly id:
     if (place === null) continue;
     const { x, y } = place;
     if (entrances.some((known) => known.to === target.id && known.x === x && known.y === y)) continue;
-    entrances.push({ x, y, to: target.id, title: clippedLine(entrance.name, MAX_MAP_TITLE) ?? target.title, ...(entrance.icon !== undefined && { icon: entrance.icon }), ...(entrance.label !== undefined && { label: entrance.label }) });
+    entrances.push({ x, y, to: target.id, title: clippedLine(entrance.name, MAX_MAP_TITLE) ?? target.title, ...(entrance.icon !== undefined && { icon: entrance.icon }), ...(entrance.label !== undefined && { label: entrance.label }), ...nameOf(entrance) });
     if (entrances.length === MAX_MAP_ENTRANCES) break;
   }
   return entrances;
@@ -157,7 +205,8 @@ function entrancesOf(reached: Reached, shown: ReadonlyMap<string, { readonly id:
  * every entrance into it; null when the world map itself has none; undefined while an image or a
  * veil's art is read. A map whose players' view hides anything goes with its veil to a page that
  * draws one, its entrances, signs and quests that the viewer's view hides left out; to any other page
- * it is left out like a map without an image. Its readable pins come beside it, for `WorldMapSigns`,
+ * it is left out like a map without an image. The campaign's other world maps and a scene's other floors
+ * are among its maps, and `BookMapOrder` says how they lie beside each other. Its readable pins come beside it, for `WorldMapSigns`,
  * and the places its quest pins give, for `QuestPlaces`.
  */
 export function worldMapOf(tree: WorldMapTree, ids: ReadonlyMap<string, string>, look: WorldMapLook): WorldMapFile | null | undefined {
@@ -188,6 +237,8 @@ export function worldMapOf(tree: WorldMapTree, ids: ReadonlyMap<string, string>,
   if (root === undefined || rootId === undefined) return null;
   const paths = new Map([[root.image.image.hash, root.level.image]]);
   const maps: BookNestedMap[] = [];
+  const room = new DrawingRoom();
+  const own = { ...locksOf(root), ...drawingsOf(root, room) };
   const signs = signsOf(root);
   const questPlaces = new Map<string, PlacedQuest>();
   placeQuests(questPlaces, root);
@@ -196,11 +247,15 @@ export function worldMapOf(tree: WorldMapTree, ids: ReadonlyMap<string, string>,
     const named = shown.get(level.key);
     if (named === undefined) continue;
     paths.set(image.image.hash, level.image);
-    maps.push({ id: named.id, title: named.title, image: image.image, width: image.width, height: image.height, entrances: entrancesOf(reached, shown), ...veilOf(reached) });
+    maps.push({ id: named.id, title: named.title, image: image.image, width: image.width, height: image.height, entrances: entrancesOf(reached, shown), ...locksOf(reached), ...drawingsOf(reached, room), ...veilOf(reached) });
     signs.push(...signsOf(reached, named.id));
     placeQuests(questPlaces, reached, named.id);
   }
   const entrances = entrancesOf(root, shown);
-  const map: BookWorldMap = { image: root.image.image, width: root.image.width, height: root.image.height, ...(maps.length > 0 && { id: rootId, entrances, maps }), ...veilOf(root) };
+  const order = orderOf(tree, levels, shown);
+  const map: BookWorldMap = {
+    image: root.image.image, width: root.image.width, height: root.image.height, ...(maps.length > 0 && { id: rootId, entrances, maps }),
+    ...(order.worlds !== undefined && { title: shown.get(root.level.key)!.title }), ...order, ...own, ...veilOf(root),
+  };
   return { map, paths, questPlaces, signs };
 }

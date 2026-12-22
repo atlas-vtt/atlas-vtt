@@ -1,5 +1,6 @@
 import type { FogEdge } from '../../../fog/fogEdge';
 import type { MapStretch } from '../../../grid/mapStretch';
+import type { MapAnnotations } from './bookAnnotations.ts';
 import { gateSlot } from './gateSlot.ts';
 import type { WorldMapVeil } from './worldMapVeil.ts';
 
@@ -14,6 +15,20 @@ export interface WorldMapEntrance {
   readonly label?: string;
   /** The name the GM gave the pin (`ownPinName`), shown on the map or not, which players read as the entrance's; none where it has none. */
   readonly name?: string;
+  /** The name the map shows under the pin (`sentPinName`), which players then read there too; none where it shows none. */
+  readonly shownName?: string;
+}
+
+/**
+ * A way the GM shows but keeps closed (`NotePin.locked`), where the pin stands: its face and the name the
+ * map shows under it. The map behind it is none of the tree by it, and is not named here.
+ */
+export interface WorldMapLock {
+  readonly x: number;
+  readonly y: number;
+  readonly icon?: string;
+  readonly label?: string;
+  readonly shownName?: string;
 }
 
 /** A quest the GM's pin places, where the pin stands: a point of the scene's world. */
@@ -40,6 +55,18 @@ export interface WorldMapSign {
   /** The face of the GM's pin (`sentPinFace`). */
   readonly icon?: string;
   readonly label?: string;
+  /** The name the map shows under the pin (`sentPinName`), all players read of its note before it is found; none where it shows none. */
+  readonly shownName?: string;
+}
+
+/** Which floor of which scene a map of the tree is, where the scene has several. */
+export interface WorldMapFloor {
+  /** The scene's asset id. It is never sent. */
+  readonly scene: string;
+  /** The floor's place in the scene, the lowest 0. It is never sent: players learn of no floor they may not see. */
+  readonly index: number;
+  /** Whether players come to it from any other floor of the scene (`floorOnPlayersMap`), or only by a pin that opens it. */
+  readonly offered: boolean;
 }
 
 /** One map players may be shown: the world map, or a map its pins lead into. */
@@ -52,6 +79,12 @@ export interface WorldMapLevel {
   /** How its scene draws the image, whose world its entrances stand in; a map without a scene draws it as it is. */
   readonly stretch: MapStretch;
   readonly entrances: readonly WorldMapEntrance[];
+  /** The ways the GM shows but keeps closed; none where there is none. */
+  readonly locks?: readonly WorldMapLock[];
+  /** The floor it is of a scene with several; none for any other map. */
+  readonly floor?: WorldMapFloor;
+  /** The drawings and texts on it, the GM's hidden ones too; none where it has none. */
+  readonly annotations?: MapAnnotations;
   /** The quests its pins place, by the pins that link their notes; none where no pin links a quest. */
   readonly quests?: readonly WorldMapQuest[];
   /** Its readable pins that place no quest; none where it has none. */
@@ -62,12 +95,14 @@ export interface WorldMapLevel {
 
 /**
  * The world map and every map its pins lead into, however deep: `root` is the key of the world map,
- * `levels` hold it first and each map once. `fogEdge`: how the GM's fog edge looks (Atlas's setting),
+ * `levels` hold it first and each map once. `worlds` are the campaign's world maps in the GM's order,
+ * `root` among them, where there are more than one. `fogEdge`: how the GM's fog edge looks (Atlas's setting),
  * which every veiled map's fog is drawn with; none where it cannot be read.
  */
 export interface WorldMapTree {
   readonly root: string;
   readonly levels: readonly WorldMapLevel[];
+  readonly worlds?: readonly string[];
   readonly fogEdge?: FogEdge;
 }
 

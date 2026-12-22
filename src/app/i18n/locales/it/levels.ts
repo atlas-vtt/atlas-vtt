@@ -20,6 +20,7 @@ export const levels = {
   'levels.showsBelow': 'Cosa mostra {name} dei livelli sottostanti',
   'levels.nothingBelow': 'Non ci sono livelli sotto {name}',
   'levels.openArt': 'Le parti trasparenti sono aperture',
+  'levels.onPlayersMap': 'I giocatori possono aprire {name} sulla loro mappa',
   'levels.sees': 'Livelli visibili',
   'levels.seesNearest': 'Vengono mostrati solo i {count} livelli più vicini.',
   'levels.noImage': 'Nessuna immagine della mappa',

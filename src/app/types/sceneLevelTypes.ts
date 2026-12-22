@@ -39,6 +39,8 @@ export interface SceneLevel {
   sees?: string[];
   /** False: the transparent parts of the level's map are floor, not openings to the levels below. Unset, they are openings. */
   openArt?: false;
+  /** Whether online players may switch to the level on their Map screen; unset, as `floorOnPlayersMap` works out. */
+  onPlayersMap?: boolean;
   /** Where the level's background lies, in cells from the scene's origin. */
   offset?: { x: number; y: number };
   /**

@@ -5,6 +5,7 @@ import { MAP_LAYER_INTERVAL_MS } from '../../../../src/app/online/gm/MapLayerSha
 import { TableLog } from '../../../../src/app/online/gm/log/TableLog.ts';
 import { FoundShare } from '../../../../src/app/online/gm/pins/FoundShare.ts';
 import { roomPins } from '../../../../src/app/dungeons/scene/toNote';
+import { SettingsService } from '../../../../src/app/services/SettingsService';
 import type { NotePin } from '../../../../src/app/types';
 import type { WallSegment } from '../../../../src/app/types/wallTypes';
 import { questVault } from '../../../mocks/questVault';
@@ -132,6 +133,14 @@ describe('readable pins players are sent', () => {
     expect(parseGmMessage(ofKindLast(shown()))).not.toBeNull();
   });
 
+  it('say a pin\'s name while its Show name is on, the note\'s own without its folder, and nothing of it while it is off', async () => {
+    const { shown } = await table({
+      own: pin('own', 300, { showName: true, name: 'The keep' }), note: pin('note', 400, { showName: true }), off: pin('off', 500, { name: 'Not for players' }),
+    });
+    expect(shown().map(({ x, name }) => [x, name])).toEqual([[300, 'The keep'], [400, NOTE.replace(/^.*\//, '').replace(/\.md$/, '')], [500, undefined]]);
+    expect(parseGmMessage(ofKindLast(shown()))).toMatchObject({ pins: [{ name: 'The keep' }, {}, {}] });
+  });
+
   it('in a lit scene send only the pins where the players see the map now, as door badges', async () => {
     const { shown } = await table({ near: pin('near', 500), behind: pin('behind', 900) }, true);
     expect(shown().map((listed) => listed.x)).toEqual([500]);
@@ -186,7 +195,7 @@ describe('finding a readable pin', () => {
     expect(log.entries().some((entry) => entry.kind === 'found')).toBe(false);
   });
 
-  it('follows the note as the GM edits it, and lets the pin be found again once the GM deletes its entry', async () => {
+  it('follows the note as the GM edits it, and keeps its line out of the log for good once the GM deletes it', async () => {
     const { log, shown, open, vault, harness } = await table({ keep: pin('keep', 300) });
     const alias = shown()[0]?.id ?? '';
     await open(ANA, alias);
@@ -196,9 +205,25 @@ describe('finding a readable pin', () => {
     expect(entry?.kind === 'found' && entry.body).toContain('on a cliff');
     log.remove(entry?.id ?? '');
     await harness.advance(1000);
-    expect(shown()[0]?.found).toBeNull();
+    // The pin stays found, and opening it again brings no line back.
+    expect(shown()[0]?.found).toBe(entry?.id);
     await open(BEN, alias);
-    expect(log.entries().find((logged) => logged.kind === 'found')).toMatchObject({ who: BEN });
+    expect(log.entries().filter((logged) => logged.kind === 'found')).toMatchObject([{ id: entry?.id, who: ANA, quiet: true }]);
+    log.clear();
+    expect(log.entries()).toMatchObject([{ id: entry?.id, quiet: true }]);
+  });
+});
+
+describe('the GM\'s settings for opened pins', () => {
+  it('take the tick from the pin, and the line of a pin opened from then on from the log, whose note is still read', async () => {
+    const { log, shown, open, harness } = await table({ keep: pin('keep', 300) });
+    harness.settings = { ...harness.settings, tickFoundPins: false };
+    vi.spyOn(SettingsService, 'forApp').mockReturnValue({ get: () => ({ logFoundPins: false }) } as unknown as SettingsService);
+    await open(ANA, shown()[0]?.id ?? '');
+    const [entry] = log.entries().filter((logged) => logged.kind === 'found');
+    expect(entry).toMatchObject({ who: ANA, quiet: true });
+    expect(shown()[0]).toMatchObject({ found: entry?.id, unmarked: true });
+    vi.mocked(SettingsService.forApp).mockRestore();
   });
 });
 

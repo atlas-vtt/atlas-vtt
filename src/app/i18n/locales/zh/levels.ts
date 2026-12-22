@@ -20,6 +20,7 @@ export const levels: Translation = {
   'levels.showsBelow': '{name}显示多少下方楼层',
   'levels.nothingBelow': '{name}下方没有楼层',
   'levels.openArt': '透明部分是镂空的',
+  'levels.onPlayersMap': '玩家可以在自己的地图上打开{name}',
   'levels.sees': '可见',
   'levels.seesNearest': '只绘制最近的 {count} 层。',
   'levels.noImage': '没有地图图片',

@@ -20,6 +20,7 @@ export const levels: Translation = {
   'levels.showsBelow': 'O que {name} mostra dos andares abaixo',
   'levels.nothingBelow': 'Não há andar abaixo de {name}',
   'levels.openArt': 'Partes transparentes são abertas',
+  'levels.onPlayersMap': 'Os jogadores podem abrir {name} no mapa deles',
   'levels.sees': 'Vê',
   'levels.seesNearest': 'Só os {count} mais próximos são desenhados.',
   'levels.noImage': 'Sem imagem de mapa',

@@ -4,7 +4,7 @@ import { CampaignPlay } from '../../src/app/campaigns/campaignPlay';
 import { campaignWorldMapGate } from '../../src/app/plugin/campaignWorldMapGate';
 import { worldMapTree } from '../../src/app/services/worldMapTree';
 import { worldMapOf } from '../../src/app/online/gm/book/worldMapLevels';
-import { ART, editScene, path, SCENES, vault, vaultWithEvents } from '../helpers/worldMapVault';
+import { ART, editScene, path, SCENES, vault, vaultWithEvents, type SceneJson } from '../helpers/worldMapVault';
 import { memoryCampaigns } from '../mocks/memoryCampaigns';
 
 afterEach(() => { vi.restoreAllMocks(); });
@@ -196,6 +196,80 @@ const TOWN_FLOORS = [
   { id: 'vault', name: 'Secret Vault', elevation: { bottom: 10, top: 20 }, background: 'Elsewhere/vault.webp' },
 ];
 
+describe('the floors players may switch between', () => {
+  /** The town with a cellar under its street and roofs over it, each with a map, and `objects` on them. */
+  const town = (change: (scene: SceneJson) => void) => {
+    const memory = vaultWithEvents();
+    editScene(memory, 'Town', (scene) => {
+      scene.version = 5;
+      scene.state.levels = [
+        { id: 'street', name: 'Street', elevation: { bottom: 0, top: 10 }, background: `${ART}/town.webp` },
+        { id: 'cellar', name: 'Cellar', elevation: { bottom: -10, top: 0 }, background: 'Elsewhere/cellar.webp' },
+        { id: 'roofs', name: 'Roofs', elevation: { bottom: 10, top: 20 }, background: 'Elsewhere/roofs.webp' },
+      ];
+      change(scene);
+    });
+    return worldMapTree(memory.app, 'world', 32);
+  };
+  const keys = async (change: (scene: SceneJson) => void): Promise<string[]> => (await town(change)).tree!.levels.map((level) => level.key);
+
+  it('are none the GM never touched: a cellar nobody knows of stays the GM\'s', async () => {
+    expect(await keys(() => undefined)).toEqual(['world', 'town', 'house']);
+  });
+
+  it('are those with fog on them, those the party stands on, and all of a scene seen through tokens\' eyes', async () => {
+    expect(await keys((scene) => { scene.state.objects.fog['fog-1'] = fogOn('roofs'); })).toEqual(['world', 'town', 'house', 'town#roofs']);
+    const token = (more: object): Record<string, unknown> => ({ hero: { id: 'hero', kind: 'character', name: 'Hero', x: 1, y: 1, level: 'cellar', ...more } });
+    const withTokens = (tokens: Record<string, unknown>) => (scene: SceneJson): void => void Object.assign(scene.state.objects, { tokens });
+    expect(await keys(withTokens(token({ side: 'players' })))).toEqual(['world', 'town', 'house', 'town#cellar']);
+    expect(await keys(withTokens(token({ side: 'players', isHidden: true })))).toEqual(['world', 'town', 'house']);
+    expect(await keys(withTokens(token({})))).toEqual(['world', 'town', 'house']);
+    const lit = (scene: SceneJson): void => {
+      withTokens(token({ vision: { enabled: true } }))(scene);
+      scene.state.lighting = { enabled: true, ambient: 0 };
+    };
+    expect(await keys(lit)).toEqual(['world', 'town', 'town#cellar', 'town#roofs']);
+  });
+
+  it('follow the GM\'s own switch either way, and go by the scene\'s name, never the floor\'s', async () => {
+    const set = (id: string, onPlayersMap: boolean) => (scene: SceneJson): void => {
+      scene.state.objects.fog['fog-1'] = fogOn('roofs');
+      for (const level of scene.state.levels as { id: string; onPlayersMap?: boolean }[]) if (level.id === id) level.onPlayersMap = onPlayersMap;
+    };
+    expect(await keys(set('roofs', false))).toEqual(['world', 'town', 'house']);
+    const read = await town(set('cellar', true));
+    expect(read.tree?.levels.map((level) => [level.key, level.title])).toEqual([['world', 'World'], ['town', 'Town'], ['house', 'House'], ['town#cellar', 'Town'], ['town#roofs', 'Town']]);
+  });
+});
+
+describe('a pin the GM keeps locked', () => {
+  it('shows where it stands, with its name only where the map shows one, and nothing behind it is read', async () => {
+    const memory = vaultWithEvents();
+    editScene(memory, 'World', (scene) => {
+      Object.assign(scene.state.objects.pins['pin-0']!, { locked: true, name: 'The sealed gate' });
+      Object.assign(scene.state.objects.pins['pin-3']!, { locked: true, showName: true, name: 'Sunken door' });
+    });
+    const read = await worldMapTree(memory.app, 'world', 32);
+    expect(read.tree?.levels.map((level) => level.key)).toEqual(['world']);
+    expect(read.tree?.levels[0]?.entrances).toEqual([]);
+    expect(read.tree?.levels[0]?.locks).toEqual([{ x: 100, y: 50, icon: 'castle' }, { x: 30, y: 30, icon: 'number', label: '3', shownName: 'Sunken door' }]);
+    expect(read.scenePaths).toEqual([path('World')]);
+  });
+});
+
+describe('a campaign with several world maps', () => {
+  it('holds each with what its pins lead to, in the GM\'s order, and the first with artwork stands for one without', async () => {
+    const app = vault();
+    const read = await worldMapTree(app, 'world', 32, undefined, undefined, ['region', 'world', 'house']);
+    expect(read.tree?.root).toBe('world');
+    expect(read.tree?.worlds).toEqual(['region', 'world', 'house']);
+    expect(read.tree?.levels.map((level) => level.key)).toEqual(['world', 'region', 'house', 'town']);
+    const without = await worldMapTree(app, 'bare', 32, undefined, undefined, ['bare', 'region']);
+    expect(without.tree).toMatchObject({ root: 'region', levels: [{ key: 'region' }] });
+    expect(without.tree?.worlds).toBeUndefined();
+  });
+});
+
 describe('the floor a world map pin leads into', () => {
   it('is the first where the pin names none, whichever floor the GM last looked at', async () => {
     const memory = vaultWithEvents();
@@ -229,6 +303,8 @@ describe('the floor a world map pin leads into', () => {
     editScene(memory, 'World', (scene) => { scene.state.objects.fog['fog-1'] = fogOn('underdark'); });
     read = await worldMapTree(memory.app, 'world', 32);
     expect(read?.tree?.levels.find((level) => level.key === 'town')?.entrances).toContainEqual({ x: 7, y: 8, to: 'world', icon: 'pin' });
-    expect(read?.tree?.levels.map((level) => [level.key, level.veil !== undefined])).toEqual([['world', false], ['town', false], ['house', false], ['world#underdark', true]]);
+    expect(read?.tree?.levels.map((level) => [level.key, level.veil !== undefined])).toEqual([['world', false], ['town', false], ['world#underdark', true], ['house', false]]);
+    // The GM manages what players see of that floor now, so they may switch to it from the world map as well.
+    expect(read?.tree?.levels.map((level) => level.floor?.offered)).toEqual([false, undefined, true, undefined]);
   });
 });
