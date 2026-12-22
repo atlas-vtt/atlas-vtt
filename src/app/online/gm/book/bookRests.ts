@@ -5,6 +5,7 @@ import { PartyRest } from './PartyRest.ts';
 import { CharacterRests, restAllies } from './characterRests.ts';
 import type { PlayedCharacter } from './characters.ts';
 import type { RestAlly, RestGate } from './restGate.ts';
+import { Resting, sameRest } from './resting.ts';
 import { RestRequests, type RestCard } from './restRequests.ts';
 import type { DrawnStatblock } from './statblockSheet.ts';
 
@@ -44,40 +45,51 @@ export interface BookRestsHost {
  * character they play now, by the id this table gave it, and an action for another character only
  * for one played at the table now, by the id this table gave that one; anything else is refused at
  * once, except past the player's rate, which is answered with nothing. Who may be helped is read
- * again when the request is checked and when the GM approves it.
+ * again when the request is checked and when the GM approves it. Every rest is taken by `Resting`.
  */
 export class BookRests {
   private readonly sheets: CharacterRests;
   private readonly requests: RestRequests;
+  private readonly resting: Resting;
   /** The rest the GM calls for the party. */
   readonly party: PartyRest;
 
   constructor(private readonly host: BookRestsHost) {
     this.sheets = new CharacterRests({ randomId: () => host.randomId(), offers: (path, character) => host.rests.offers(path, character) });
+    this.resting = new Resting({
+      take: (path, character, request) => host.rests.take(path, character, request, this.alliesOf(character)),
+      taken: (character, button) => this.took(character, button),
+    });
     this.requests = new RestRequests({
       check: (path, character, request) => host.rests.check(path, character, request, this.alliesOf(character)),
-      take: async (path, character, request) => {
-        const outcome = await host.rests.take(path, character, request, this.alliesOf(character));
-        if (outcome === 'done') this.party.took(character, request.button);
-        return outcome;
-      },
+      take: (path, character, request) => this.resting.take(path, character, request),
       plays: (player, character) => host.character(player)?.key === character,
       answer: (player, answer) => host.answer(player, answer.request, answer.outcome),
-      rested: (player, character) => {
-        this.sheets.forget(character);
-        host.resend(player);
-      },
       changed: () => host.changed(),
     }, host.cards);
     this.party = new PartyRest({
-      rests: host.rests, randomId: () => host.randomId(), played: () => host.playedBy(), allies: (character) => this.alliesOf(character), isOnline: (player) => host.isOnline(player),
+      rests: host.rests, randomId: () => host.randomId(), played: () => host.playedBy(), isOnline: (player) => host.isOnline(player),
+      take: (path, character, request) => this.resting.take(path, character, request), isTaking: (character, button) => this.resting.isTaking(character, button),
+      grant: (character, button) => this.requests.grant(character, button),
       send: (player, call) => host.call(player, call), untaken: (names, rest) => host.untaken(names, rest), changed: () => host.changed(),
-      rested: (player, character) => {
-        this.sheets.forget(character);
-        this.party.forget();
-        host.resend(player);
-      },
     });
+  }
+
+  /**
+   * A character took a rest: its player is sent the sheet it left, and then whatever asked for this
+   * rest of theirs is answered with it, so no card and no call can give it to them a second time.
+   */
+  private took(character: string, button: string): void {
+    this.sheets.forget(character);
+    this.party.forget();
+    for (const { player, character: { key } } of this.host.playedBy()) if (key === character) this.host.resend(player);
+    this.requests.took(character, button);
+    this.party.took(character, button);
+  }
+
+  /** Atlas took a rest of the character whose statblock is the note at `path`: the GM's own press of its button counts as the rest its player asked for. */
+  heard(path: string, button: string): void {
+    for (const { key, statblockPath } of this.host.played()) if (statblockPath === path && !this.resting.isTaking(key, button)) this.took(key, button);
   }
 
   /** The statblock a character's player is sent, with the character's buttons where it has any. */
@@ -94,9 +106,9 @@ export class BookRests {
     this.requests.approve(key);
   }
 
-  /** The GM approves every request for the rest `button` that takes an answer now, in one press. */
+  /** The GM approves every request for the rest named `button` that takes an answer now, in one press. */
   approveAll(button: string): void {
-    for (const { key } of this.requests.view().filter((card) => card.button === button)) this.requests.approve(key);
+    for (const { key } of this.requests.view().filter((card) => sameRest(card.button, button))) this.requests.approve(key);
   }
 
   decline(key: string): void {
@@ -119,8 +131,12 @@ export class BookRests {
     const picks = character === null ? null : this.picksOf(character, message.picks ?? []);
     const fits = character !== null && key === character.key && path !== null && picks !== null;
     const ask = { button: message.button, spends: message.spends, ...(picks !== null && picks.length > 0 && { picks }) };
-    const taken = fits ? this.party.answer(from, key, ask) : null;
-    if (taken !== null) return void taken.then((outcome) => this.host.answer(from, message.request, outcome));
+    const taken = fits && key !== undefined ? this.party.answer(key, ask) : null;
+    if (taken !== null) {
+      // The page let its waiting request for another rest go when it sent this one
+      if (key !== undefined) this.requests.letGo(key);
+      return void taken.then((outcome) => this.host.answer(from, message.request, outcome));
+    }
     const asked = fits && this.requests.ask({ player: from, request: message.request, character: key, characterId: message.character, name: character.sheet.name || UNNAMED, path, ask });
     if (!asked) this.host.answer(from, message.request, 'refused');
   }

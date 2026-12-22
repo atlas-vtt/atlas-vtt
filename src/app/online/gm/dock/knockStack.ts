@@ -1,4 +1,5 @@
 import { animatePanelIn } from '../../../ui/panelMotion';
+import { sameRest } from '../book/resting.ts';
 import type { RestCard } from '../book/restRequests.ts';
 import type { GateActions, WaitingPlayer } from '../joinGate.ts';
 import { knockKey } from '../waitingKnocks.ts';
@@ -90,9 +91,9 @@ export function restCards(rests: readonly RestCard[], actions: RestActions): Sta
 
 /** A card over the requests for one rest where several wait: approves them together, once each of them takes an answer. */
 export function sameRestCards(rests: readonly RestCard[], actions: RestActions): StackCard[] {
-  return [...new Set(rests.map((rest) => rest.button))].flatMap((button): StackCard[] => {
-    const same = rests.filter((rest) => rest.button === button);
-    if (same.length < 2) return [];
+  return rests.flatMap(({ button }, at): StackCard[] => {
+    const same = rests.filter((rest) => sameRest(rest.button, button));
+    if (same.length < 2 || same[0] !== rests[at]) return [];
     const name = `${same.length} × ${button}`;
     return [{
       key: `rests:${button}`, label: name, before: '', name, text: '', about: same.map((rest) => rest.character).join(', '),

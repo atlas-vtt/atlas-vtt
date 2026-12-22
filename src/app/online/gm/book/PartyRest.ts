@@ -1,7 +1,8 @@
 import type { BookRestCall } from '../../protocol/index.ts';
 import type { RestOffer, RestRequest } from '../../../recovery/restOffer';
 import type { PlayedCharacter } from './characters.ts';
-import type { RestAlly, RestGate, TakenRest } from './restGate.ts';
+import type { RestGate, TakenRest } from './restGate.ts';
+import { sameRest } from './resting.ts';
 
 /** A rest the GM may call, by its name, and the characters whose sheets offer it. */
 export interface PartyRestOption {
@@ -16,30 +17,28 @@ export interface PartyRestView {
 }
 
 export interface PartyRestPorts {
-  readonly rests: Pick<RestGate, 'offers' | 'take'>;
+  readonly rests: Pick<RestGate, 'offers'>;
   randomId(): string;
   /** Every character played, with its player. */
   played(): readonly { readonly player: string; readonly character: PlayedCharacter }[];
-  allies(character: string): readonly RestAlly[];
+  /** The character takes the rest (`Resting`). */
+  take(path: string, character: string, ask: RestRequest): Promise<TakenRest>;
+  isTaking(character: string, button: string): boolean;
+  /** The request for the rest that already waits for the GM is granted; null where none waits. */
+  grant(character: string, button: string): Promise<TakenRest> | null;
   isOnline(player: string): boolean;
   send(player: string, call: BookRestCall): void;
-  /** A character rested: its player is sent their statblock again. */
-  rested(player: string, character: string): void;
   /** Characters whose rest could not be taken as called, by name. */
   untaken(names: readonly string[], rest: string): void;
   changed(): void;
 }
 
 interface Called {
-  readonly player: string;
   readonly key: string;
   readonly name: string;
   readonly path: string;
   readonly button: string;
 }
-
-/** Names as people compare them: two templates' "Long rest" are one rest. */
-const sameRest = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 /** Whether a rest asks its player anything: how much to spend of what they hold, or which actions to take. */
 const asks = (offer: RestOffer): boolean => offer.choices.length > 0 || offer.spends.some((spend) => spend.max > 0);
@@ -49,9 +48,12 @@ const plain = (offer: Pick<RestOffer, 'id' | 'spends'>): RestRequest => ({ butto
 
 /**
  * A rest the GM calls once for the party: each character rests by its own statblock's button of that
- * name. One that asks nothing is taken at once; where it asks its player something (hit dice to spend,
- * actions to pick) their page asks them, and their answer is taken without another question to the GM.
- * Those who have not answered the GM can rest as they are, spending nothing, or let go.
+ * name. One whose player asked for this rest already takes it as they asked, one that asks nothing is
+ * taken at once; where it asks its player something (hit dice to spend, actions to pick) their page
+ * asks them, and their answer is taken without another question to the GM. The call waits for a
+ * character until it has rested, by whatever way (`took`): an answer that no longer fits leaves its
+ * player to choose again. Those who have not answered the GM can rest as they are, spending nothing,
+ * or let go.
  */
 export class PartyRest {
   private call: { readonly id: string; readonly name: string; waiting: readonly Called[] } | null = null;
@@ -79,33 +81,46 @@ export class PartyRest {
   /** Calls the rest `name` for the characters `keys`; one called before is let go. */
   async start(name: string, keys: readonly string[]): Promise<void> {
     this.end();
-    const called = this.ports.played().flatMap(({ player, character }): { member: Called; offer: RestOffer }[] => {
+    const called = this.ports.played().flatMap(({ character }): { member: Called; offer: RestOffer }[] => {
       const path = character.statblockPath;
       const offer = path === null || !keys.includes(character.key) ? undefined : this.ports.rests.offers(path, character.key)?.find((each) => sameRest(each.name, name));
-      return path === null || offer === undefined ? [] : [{ offer, member: { player, key: character.key, name: character.sheet.name, path, button: offer.id } }];
+      // Resting right now, by a request approved a moment ago
+      if (path === null || offer === undefined || this.ports.isTaking(character.key, offer.id)) return [];
+      return [{ offer, member: { key: character.key, name: character.sheet.name, path, button: offer.id } }];
     });
     const choosing = called.filter(({ offer }) => asks(offer)).map(({ member }) => member);
     if (choosing.length > 0) this.call = { id: this.ports.randomId(), name, waiting: choosing };
-    for (const member of choosing) this.tell(member);
+    const resting = called.flatMap(({ offer, member }) => {
+      const granted = this.ports.grant(member.key, member.button);
+      if (granted !== null || !asks(offer)) return [{ offer, member, taken: granted ?? this.take(member, plain(offer)) }];
+      this.tell(member);
+      return [];
+    });
     this.ports.changed();
     const failed: string[] = [];
-    for (const { offer, member } of called) if (!asks(offer) && await this.take(member, plain(offer)) === 'refused') failed.push(member.name);
+    for (const { offer, member, taken } of resting) {
+      if (await taken === 'done') continue;
+      if (asks(offer)) this.tell(member);
+      else failed.push(member.name);
+    }
     if (failed.length > 0) this.ports.untaken(failed, name);
   }
 
   /**
-   * A player's request for the rest the GM called and that waits for them, however they came to ask
-   * (a page from before calls knows none): taken at once. Null where no call waits for it, and the
-   * request is one like any other.
+   * A player's request for the rest the GM called and that waits for their character `key`, however
+   * they came to ask (a page from before calls knows none): taken without a question to the GM. Null
+   * where no call waits for it, and the request is one like any other.
    */
-  answer(player: string, key: string, ask: RestRequest): Promise<TakenRest> | null {
-    const member = this.call?.waiting.find((each) => each.player === player && each.key === key && each.button === ask.button);
+  answer(key: string, ask: RestRequest): Promise<TakenRest> | null {
+    const member = this.call?.waiting.find((each) => each.key === key && each.button === ask.button);
     if (member === undefined) return null;
-    this.settle([member]);
-    return this.take(member, ask);
+    return this.take(member, ask).then((outcome) => {
+      if (outcome === 'refused') this.tell(member);
+      return outcome;
+    });
   }
 
-  /** A character took the rest another way, by a request the GM approved: the call waits for them no longer. */
+  /** A character took the rest: the call waits for them no longer. */
   took(key: string, button: string): void {
     const members = this.call?.waiting.filter((each) => each.key === key && each.button === button) ?? [];
     if (members.length > 0) this.settle(members);
@@ -114,13 +129,15 @@ export class PartyRest {
   /** Those who have not answered rest as they are: nothing spent. One whose rest needs a choice is told of and left out. */
   async finish(): Promise<void> {
     if (this.call === null) return;
-    const { name, waiting } = this.call;
-    this.end();
+    const { id, name, waiting } = this.call;
     const failed: string[] = [];
     for (const member of waiting) {
-      const offer = this.ports.rests.offers(member.path, member.key)?.find(({ id }) => id === member.button);
+      // Their own answer may have come while the others rested
+      if (this.call?.id !== id || !this.call.waiting.includes(member)) continue;
+      const offer = this.ports.rests.offers(member.path, member.key)?.find((each) => each.id === member.button);
       if (offer === undefined || await this.take(member, plain(offer)) === 'refused') failed.push(member.name);
     }
+    if (this.call?.id === id) this.end();
     if (failed.length > 0) this.ports.untaken(failed, name);
   }
 
@@ -130,9 +147,9 @@ export class PartyRest {
     this.settle(this.call.waiting);
   }
 
-  /** A page reached the table: it is told of the call that waits for it. */
+  /** A page reached the table: it is told of the call that waits for its character. */
   reached(player: string): void {
-    for (const member of this.call?.waiting ?? []) if (member.player === player) this.tell(member);
+    for (const member of this.call?.waiting ?? []) if (this.playersOf(member).includes(player)) this.tell(member);
   }
 
   /** What characters offer may be other now. */
@@ -140,13 +157,13 @@ export class PartyRest {
     this.read.clear();
   }
 
-  private async take(member: Called, ask: RestRequest): Promise<TakenRest> {
-    const outcome = await this.ports.rests.take(member.path, member.key, ask, this.ports.allies(member.key)).catch((error: unknown): TakenRest => {
-      console.error('[Atlas] Taking a called rest failed:', error);
-      return 'refused';
-    });
-    if (outcome === 'done') this.ports.rested(member.player, member.key);
-    return outcome;
+  private take(member: Called, ask: RestRequest): Promise<TakenRest> {
+    return this.ports.take(member.path, member.key, ask);
+  }
+
+  /** Who plays the character now: the GM may have given it to another while its rest is called. */
+  private playersOf({ key }: Called): string[] {
+    return this.ports.played().filter(({ player, character }) => character.key === key && this.ports.isOnline(player)).map(({ player }) => player);
   }
 
   /** `members` wait no longer; the last of them ends the call. */
@@ -154,12 +171,14 @@ export class PartyRest {
     if (this.call === null) return;
     const waiting = this.call.waiting.filter((each) => !members.includes(each));
     this.call = waiting.length === 0 ? null : { ...this.call, waiting };
-    for (const { player } of members) if (this.ports.isOnline(player)) this.ports.send(player, { t: 'book-rest-call', call: null });
+    for (const player of members.flatMap((member) => this.playersOf(member))) this.ports.send(player, { t: 'book-rest-call', call: null });
     this.ports.changed();
   }
 
-  private tell({ player, button }: Called): void {
-    if (this.call !== null && this.ports.isOnline(player)) this.ports.send(player, { t: 'book-rest-call', call: this.call.id, button });
+  /** Tells a character's player of the call, while it waits for them. */
+  private tell(member: Called): void {
+    if (this.call?.waiting.includes(member) !== true) return;
+    for (const player of this.playersOf(member)) this.ports.send(player, { t: 'book-rest-call', call: this.call.id, button: member.button });
   }
 
   private offersOf(character: PlayedCharacter): readonly RestOffer[] {

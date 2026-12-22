@@ -41,8 +41,6 @@ export interface RestRequestPorts {
   plays(player: string, character: string): boolean;
   /** Answers a request, to its player alone. */
   answer(player: string, answer: BookRestAnswer): void;
-  /** The character rested: what it offers may be other now, and its player is sent their statblock again. */
-  rested(player: string, character: string): void;
   /** Anything the cards show changed. */
   changed(): void;
 }
@@ -69,7 +67,7 @@ export const restKey = (characterId: string): string => `rest:${characterId}`;
  * (the card arms anew where it says something else now), and the one it replaces gets no answer;
  * another player's is refused, as is any while the GM's approval is being taken.
  * Approve takes the rest (checked again, rolled, written and logged by Atlas) and tells the player
- * it was done, after their statblock went out again, or refused where it no longer fits; Decline
+ * it was done, after their statblock went out again (`took`), or refused where it no longer fits; Decline
  * tells them no. A request whose player left goes without an answer, as do all when the table ends;
  * while the player is there and the table runs, every request is answered.
  */
@@ -120,23 +118,38 @@ export class RestRequests {
   /** The GM approves a request: the rest is taken, and its player told how it went. Nothing while the card has not stood long enough to be meant. */
   approve(key: string): void {
     const pending = this.answerable(key);
-    if (pending === null) return;
+    if (pending !== null) void this.take(pending);
+  }
+
+  /** The GM calls the rest `button` that a character's request waits for: it is taken as asked, whether its card takes an answer yet or not. Null where none waits. */
+  grant(character: string, button: string): Promise<TakenRest> | null {
+    const pending = this.list.find((other) => other.character === character && other.ask.button === button && !other.card.answered);
+    return pending === undefined ? null : this.take(pending);
+  }
+
+  private async take(pending: Pending): Promise<TakenRest> {
     this.list = this.list.map((other) => (other === pending ? { ...other, card: { ...other.card, answered: true } } : other));
     this.ports.changed();
-    const taken = this.ports.plays(pending.player, pending.character) ? this.ports.take(pending.path, pending.character, pending.ask) : Promise.resolve<TakenRest>('refused');
-    void taken.catch((error: unknown): TakenRest => {
-      console.error('[Atlas] Taking a player\'s rest failed:', error);
-      return 'refused';
-    }).then((outcome) => {
-      if (this.disposed) return;
-      // The statblock with what the rest changed goes out before the answer that ends the player's wait.
-      if (outcome === 'done') this.ports.rested(pending.player, pending.character);
-      // This request alone: its player may have left meanwhile, and another request come for the character.
-      const answered = this.list.find((other) => other.request === pending.request && other.player === pending.player);
-      if (answered === undefined) return;
-      this.remove(answered.card.key);
-      this.ports.answer(pending.player, { t: 'book-rest-answer', request: pending.request, outcome });
-    });
+    const outcome = this.ports.plays(pending.player, pending.character) ? await this.ports.take(pending.path, pending.character, pending.ask) : 'refused';
+    // This request alone: its player may have left meanwhile, and another request come for the character. A rest taken was answered by `took`.
+    const left = this.list.find((other) => other.request === pending.request && other.player === pending.player);
+    if (left !== undefined) this.answered(left, outcome);
+    return outcome;
+  }
+
+  /** A character took the rest `button`, by one of these requests or another way: each that asks for it is answered as done, and no card is left to take it again. */
+  took(character: string, button: string): void {
+    for (const pending of this.list.filter((other) => other.character === character && other.ask.button === button)) this.answered(pending, 'done');
+  }
+
+  /** The page of a character let its waiting request go: it goes too, unanswered. */
+  letGo(character: string): void {
+    for (const pending of this.list.filter((other) => other.character === character && !other.card.answered)) this.remove(pending.card.key);
+  }
+
+  private answered(pending: Pending, outcome: TakenRest): void {
+    this.remove(pending.card.key);
+    this.ports.answer(pending.player, { t: 'book-rest-answer', request: pending.request, outcome });
   }
 
   /** The GM declines a request: its player is told, nothing changes. */

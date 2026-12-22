@@ -313,6 +313,7 @@ export class OnlineTable {
     this.mode.start();
     // Every rest that reaches a character of this table the GM's Atlas takes while it runs is logged: approved requests and the GM's own.
     this.stopLoggingRests = gatedRests.onRested((rest) => {
+      this.rests.heard(rest.notePath, rest.button.id);
       const players = this.playersOfCharacter(rest.characterId);
       const changePlayers = restChangeOwners(rest).map((id) => (id === rest.characterId ? [] : this.playersOfCharacter(id)));
       if (players.length > 0 || changePlayers.some((list) => list.length > 0)) this.log.rested(restRecordOf(rest), players, changePlayers);

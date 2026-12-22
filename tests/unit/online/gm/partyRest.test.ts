@@ -4,7 +4,8 @@ import '../../../mocks/obsidian';
 import { parseGmMessage, type BookRestCall, type BookStatblock } from '../../../../src/app/online/protocol/index.ts';
 import { ARM_MS } from '../../../../src/app/online/gm/armedCards.ts';
 import { BookShelf } from '../../../../src/app/online/gm/book/BookShelf.ts';
-import { setRestGate, type RestGate } from '../../../../src/app/online/gm/book/restGate.ts';
+import type { RestSummary } from '../../../../src/app/recovery/restEvents';
+import { setRestGate, type RestGate, type TakenRest } from '../../../../src/app/online/gm/book/restGate.ts';
 import { setStatblockGate } from '../../../../src/app/online/gm/book/statblockGate.ts';
 import { restCards, sameRestCards } from '../../../../src/app/online/gm/dock/knockStack.ts';
 import type { PartyRestActions } from '../../../../src/app/online/gm/dock/partyRestModel.ts';
@@ -41,6 +42,12 @@ const OFFERS: Record<string, RestOffer[]> = {
 describe('a rest for the party', () => {
   let table: OpenTable;
   let taken: { character: string; request: RestRequest }[];
+  /** How the next rests end, and what holds them up. */
+  let outcome: TakenRest;
+  let hold: Promise<void> | null;
+  let running: number;
+  let most: number;
+  let byHand: (path: string, button: string) => void;
 
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'performance', 'Date'] });
@@ -50,14 +57,24 @@ describe('a rest for the party', () => {
     notes.put('Brannoch.md', TEMPLATE, note('Brannoch'));
     notes.put('Mira.md', TEMPLATE, note('Mira'));
     taken = [];
+    [outcome, hold, running, most] = ['done', null, 0, 0];
     setRestGate({
       offers: (_path, character) => OFFERS[character] ?? null,
-      check: (_path, character, request) => (checkRest(OFFERS[character] ?? [], request) === null ? null : { button: 'Short rest', picks: [], rules: [] }),
-      take: (_path, character, request) => {
-        taken.push({ character, request });
-        return Promise.resolve('done');
+      check: (_path, character, request) => {
+        const fit = checkRest(OFFERS[character] ?? [], request);
+        return fit === null ? null : { button: fit.button.name, picks: [], rules: [] };
       },
-      onRested: () => () => undefined,
+      take: async (_path, character, request) => {
+        most = Math.max(most, running += 1);
+        await hold;
+        running -= 1;
+        if (outcome === 'done') taken.push({ character, request });
+        return outcome;
+      },
+      onRested: (listener) => {
+        byHand = (notePath, id) => listener({ characterId: 'x', characterName: '', notePath, button: { id, name: '' }, picks: [], changes: [], skipped: [], text: '' } satisfies RestSummary);
+        return () => undefined;
+      },
     } satisfies RestGate);
     table = await openTable(new BookShelf(), [{ id: ANA, name: 'Ana' }, { id: BEN, name: 'Ben' }], { 'pc-brannoch': ANA, 'pc-mira': BEN }, undefined, {
       brannoch: { assetId: 'pc-brannoch', statblockPath: 'Brannoch.md' }, mira: { assetId: 'pc-mira', statblockPath: 'Mira.md' },
@@ -116,16 +133,101 @@ describe('a rest for the party', () => {
     expect(table.online.table!.rests.cards()).toHaveLength(1);
   });
 
-  it('rests a character once, who had asked for the same rest before the GM called it', async () => {
+  const said = (player: string): string[] => table.pages.of(player).since(new Map()).flatMap((body) => (body.t === 'book-rest-answer' ? [String(body.outcome)] : body.t === 'book-statblock' ? ['sheet'] : []));
+  const askShort = (request = 'b'): void => table.from(BEN, { t: 'book-rest', request: request.repeat(24), character: sheetId(BEN), button: 'kurz', spends: [] });
+
+  it('rests who had asked for it before the GM called it as they asked, once, with their sheet before the answer', async () => {
     const { rests } = table.online.table!;
     answer();
+    askShort();
     await advance(ARM_MS + 100);
-    await party().start('Short rest', ['pc-brannoch']);
-    rests.approve(rests.cards()[0]!.key);
-    await advance(0);
+    const before = said(ANA).length;
+    const cards = rests.cards().map(({ key }) => key);
+    await party().start('Short rest', ['pc-brannoch', 'pc-mira']);
+    expect(taken).toEqual([{ character: 'pc-brannoch', request: { button: 'short', spends: [2] } }, { character: 'pc-mira', request: { button: 'kurz', spends: [] } }]);
+    expect(said(ANA).slice(before)).toEqual(['sheet', 'done']);
+    expect(calls(ANA).filter(({ call }) => call !== null)).toEqual([]);
     expect(party().view()).toBeNull();
+    expect(rests.cards()).toEqual([]);
+    for (const key of cards) rests.approve(key);
     await party().finish();
+    expect(taken).toHaveLength(2);
+  });
+
+  it('gives a rest once where the GM approves it, calls it and lets it finish in one moment', async () => {
+    const { rests } = table.online.table!;
+    let release = (): void => undefined;
+    hold = new Promise((resolve) => { release = resolve; });
+    answer();
+    await advance(ARM_MS + 100);
+    rests.approve(rests.cards()[0]!.key);
+    const started = party().start('Short rest', ['pc-brannoch']);
+    expect(party().view()).toBeNull();
+    release();
+    await started;
+    await advance(0);
     expect(taken).toHaveLength(1);
+  });
+
+  it('counts the rest the GM takes of a character by hand: no card and no call gives it again', async () => {
+    const { rests } = table.online.table!;
+    askShort();
+    await party().start('Short rest', ['pc-brannoch']);
+    byHand('Mira.md', 'kurz');
+    byHand('Brannoch.md', 'short');
+    expect(rests.cards()).toEqual([]);
+    expect(said(BEN).at(-1)).toBe('done');
+    expect(party().view()).toBeNull();
+    expect(taken).toEqual([]);
+  });
+
+  it('waits on for a player whose answer no longer fits, and tells their page again', async () => {
+    await party().start('Short rest', ['pc-brannoch']);
+    outcome = 'refused';
+    answer();
+    await advance(0);
+    expect(said(ANA).at(-1)).toBe('refused');
+    expect(party().view()?.waiting).toEqual(['Brannoch']);
+    expect(calls(ANA)).toHaveLength(2);
+    outcome = 'done';
+    answer({ request: 'c'.repeat(24), spends: [1] });
+    await advance(0);
+    expect(taken).toEqual([{ character: 'pc-brannoch', request: { button: 'short', spends: [1] } }]);
+    expect(party().view()).toBeNull();
+  });
+
+  it('takes an answer sent twice once, and answers both', async () => {
+    await party().start('Short rest', ['pc-brannoch']);
+    answer();
+    answer({ request: 'c'.repeat(24) });
+    await advance(0);
+    expect(taken).toHaveLength(1);
+    expect(said(ANA).filter((word) => word !== 'sheet')).toEqual(['done', 'done']);
+    expect(table.online.table!.rests.cards()).toEqual([]);
+  });
+
+  it('is answered though a request for another rest waits, which goes with it', async () => {
+    const { rests } = table.online.table!;
+    answer({ button: 'long', spends: [] });
+    expect(rests.cards()).toHaveLength(1);
+    await party().start('Short rest', ['pc-brannoch']);
+    expect(rests.cards()).toHaveLength(1);
+    answer({ request: 'c'.repeat(24) });
+    await advance(0);
+    expect(taken.map(({ request }) => request.button)).toEqual(['short']);
+    expect(rests.cards()).toEqual([]);
+  });
+
+  it('sends the sheet a rest left to whoever plays the character by then', async () => {
+    await party().start('Short rest', ['pc-brannoch']);
+    table.ownership.give(['b'], { b: { assetId: 'pc-mira' } }, ANA);
+    table.ownership.give(['a'], { a: { assetId: 'pc-brannoch' } }, BEN);
+    await advance(3_000);
+    const [ana, ben] = [said(ANA).length, said(BEN).length];
+    await party().finish();
+    expect(taken).toEqual([{ character: 'pc-brannoch', request: { button: 'short', spends: [0] } }]);
+    expect(said(BEN).slice(ben)).toEqual(['sheet']);
+    expect(said(ANA).slice(ana)).toEqual([]);
   });
 
   it('rests those who have not answered as they are, and leaves out whom the GM did not tick', async () => {
@@ -148,11 +250,13 @@ describe('a rest for the party', () => {
     await advance(ARM_MS + 100);
     const [together, ...others] = sameRestCards(rests.cards(), rests);
     expect(others).toEqual([]);
-    expect(together).toMatchObject({ name: '2 × Short rest', about: 'Mira, Brannoch', armed: true });
+    expect(together).toMatchObject({ name: '2 × SHORT REST', about: 'Mira, Brannoch', armed: true });
     expect(restCards(rests.cards(), rests)).toHaveLength(2);
     together?.actions[0]?.run();
     await advance(0);
     expect(taken.map(({ character }) => character).sort()).toEqual(['pc-brannoch', 'pc-mira']);
+    // One after the other: each reads the notes as the one before it left them
+    expect(most).toBe(1);
     expect(rests.cards()).toEqual([]);
   });
 });
