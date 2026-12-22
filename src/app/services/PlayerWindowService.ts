@@ -16,7 +16,7 @@ import { LocalPlayerView, LOCAL_PLAYER_VIEW_TYPE, type PlayerCameraState } from 
 import { t } from '../i18n';
 import { cannotRender, PlayerFrameMirror, type PlayerFrameSource } from './PlayerFrameMirror';
 import { PLAYER_FRAME_4K_PIXEL_BUDGET, PLAYER_FRAME_PIXEL_BUDGET } from './playerFrame';
-import { cameraPlayersAreOn, FOLLOWING, nextPlayerCamera, outlinedCamera, type PlayerCamera, type PlayerCameraEvent, type PlayerCameraStep, type PlayerCameraWorld, type PlayerGlide } from './playerCamera';
+import { cameraPlayersAreOn, FOLLOWING, keepsPin, nextPlayerCamera, outlinedCamera, type PlayerCamera, type PlayerCameraEvent, type PlayerCameraStep, type PlayerCameraWorld, type PlayerGlide } from './playerCamera';
 import type { PlayerFrame, Screen, Size, WorldFrame } from '../types/playerFrame';
 import { presentedSceneOf, type PresentedScene } from './presentedScene';
 import { onMapRulesChange } from './mapRules';
@@ -26,6 +26,8 @@ import { prefersReducedMotion } from '../utils/motion';
 import { applyTableTvLook, PLAYER_OVERLAYS_CLASS } from './playerWindowTurn';
 import { glassFrame, PlayerGlass, sameCamera, withSetupScreen } from './playerGlass';
 import { CURTAIN_DOWN_MS, removePlayerCurtain, showPlayerCurtain } from './playerCurtain';
+import { PlayerPauseBadge } from './playerPauseBadge';
+import { PlayerTokenMoves } from '../playerMoves/PlayerTokenMoves';
 import { PlayerSceneFade } from './playerSceneFade';
 import { watchPlayerWindowDisplay } from './playerWindowDisplay';
 import { keepPlayerWindowAwake } from './playerWindowThrottling';
@@ -176,6 +178,7 @@ export class PlayerWindowService {
 
   /** Shows TrueScale's set-up screen on the TV over the players' frame, or takes it away (null). */
   public showSetup(state: TvSetupScreen | null): void {
+    if (state) this.letGoOfTokens();
     this.glass.showSetup(state);
     this.mirror?.markStale();
   }
@@ -255,6 +258,7 @@ export class PlayerWindowService {
     playerWindowStore.setState({ curtain: down });
     this.playerView?.updateSession({ curtain: down });
     if (down) {
+      this.letGoOfTokens();
       this.sceneFade.cancel();
       this.curtainFallingUntil = performance.now() + CURTAIN_DOWN_MS;
       showPlayerCurtain(win.document, true);
@@ -295,7 +299,6 @@ export class PlayerWindowService {
     this.sceneFade.finish();
     if (this.heldFrame) return;
     this.heldFrame = this.snapshotPlayerFrame();
-    this.updateFreezeIndicator();
   }
 
   /**
@@ -334,7 +337,6 @@ export class PlayerWindowService {
     this.mirror?.markStale();
     this.presentScene();
     this.heldFrame = null;
-    this.updateFreezeIndicator();
     this.followSource();
   }
 
@@ -359,8 +361,6 @@ export class PlayerWindowService {
     this.heldFrame = null;
     const map = filePath || tabId;
     const step = this.moveCamera({ type: 'present', anotherScene, map, camera, remembered: this.playerView?.getState().frames?.[map] });
-    // The held frame is gone even where no freeze changed
-    this.updateFreezeIndicator();
     playerWindowStore.setState({ shownTabId: tabId });
     this.playerView?.updateSession({
       tabId, ...(filePath ? { filePath } : {}), levelId: levelId ?? undefined, frozen: this.isFrozen(), ...(step.forget ? { camera: null } : {}),
@@ -410,6 +410,12 @@ export class PlayerWindowService {
       new PlayerInitiativePanel(this.app, this.settingsService, () => this.isTrueScale()),
       new PlayerDiceRolls(this.app, this.settingsService),
       new PlayerTurnBanner(this.app, this.settingsService),
+      new PlayerPauseBadge(),
+      new PlayerTokenMoves(this.settingsService, {
+        scene: () => this.streamSource?.moves ?? null,
+        frame: () => (this.curtained || this.sceneFade.underWay() || this.glass.setupScreen() || this.heldFrame ? null : this.playerFrameOf(this.streamSource)),
+        rotation: () => this.tableTv()?.rotation ?? 0,
+      }),
     ];
     this.presentScene();
     this.setupPlayerWindow();
@@ -435,13 +441,17 @@ export class PlayerWindowService {
     const step = nextPlayerCamera(before, event, this.world);
     this.camera = step.camera;
     const { frozen, glide } = step.camera;
+    const setsOff = glide !== null && glide !== before.glide;
     if (step.dip) this.dipToNextScene();
+    if (step.dip || step.jump || setsOff) this.letGoOfTokens();
+    // On its way to a frame the GM chose, the camera is no longer the one a pause froze
+    if (setsOff && !keepsPin(event)) playerWindowStore.setState({ frozenByPause: false });
     if (step.remember) this.rememberFrame(step.remember.map, step.remember.camera);
     switch (step.frozen) {
       case 'pinned':
         this.mirror?.markStale();
-        this.updateFreezeIndicator();
-        playerWindowStore.setState({ isFrozen: frozen !== null });
+        // A pin of the GM's own, and letting go, end the pause's: it holds only the camera it froze (`setTablePaused`)
+        playerWindowStore.setState({ isFrozen: frozen !== null, ...(frozen && keepsPin(event) ? {} : { frozenByPause: false }) });
         if (step.persist) this.playerView?.updateSession({ frozen: frozen !== null, ...(frozen ? { camera: { ...frozen } } : {}) });
         break;
       case 'glided':
@@ -454,7 +464,7 @@ export class PlayerWindowService {
         break;
     }
     if (step.moved) this.glass.cameraChanged();
-    if (glide && glide !== before.glide) this.runGlide(glide);
+    if (setsOff) this.runGlide(glide);
     return step;
   }
 
@@ -470,12 +480,9 @@ export class PlayerWindowService {
     win.requestAnimationFrame(step);
   }
 
-  private updateFreezeIndicator(): void {
-    if (!this.playerWindow || this.playerWindow.closed) return;
-    const indicator = this.playerWindow.document.getElementById('atlas-player-freeze-indicator');
-    if (indicator) {
-      indicator.style.display = this.camera.frozen || this.heldFrame ? 'flex' : 'none';
-    }
+  /** Players see their tokens no longer, or elsewhere: those they carry are put down where they are. */
+  private letGoOfTokens(): void {
+    this.sceneOverlays.forEach((overlay) => overlay.letGo?.());
   }
 
   /** Dips what players see to black: the next scene waits behind the sheet (`PlayerSceneFade`). */
@@ -589,25 +596,6 @@ export class PlayerWindowService {
         playerWindow.removeEventListener('resize', applyTurn);
       };
 
-      // Create freeze indicator
-      const freezeIndicator = overlayLayer.createDiv();
-      freezeIndicator.id = 'atlas-player-freeze-indicator';
-      const freezeIcon = freezeIndicator.createSvg('svg', { attr: {
-        width: 16,
-        height: 16,
-        viewBox: '0 0 24 24',
-        fill: 'none',
-        stroke: 'currentColor',
-        'stroke-width': 2,
-        'stroke-linecap': 'round',
-        'stroke-linejoin': 'round',
-      } });
-      // Lucide's pause
-      freezeIcon.createSvg('rect', { attr: { x: 14, y: 4, width: 4, height: 16, rx: 1 } });
-      freezeIcon.createSvg('rect', { attr: { x: 6, y: 4, width: 4, height: 16, rx: 1 } });
-      freezeIndicator.createSpan({ text: t('player.paused') });
-      freezeIndicator.style.display = this.camera.frozen || this.heldFrame ? 'flex' : 'none';
-      
       // Create title bar container
       const titleBarContainer = content.createDiv();
       titleBarContainer.id = 'atlas-player-titlebar-container';

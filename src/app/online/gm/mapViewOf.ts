@@ -1,4 +1,5 @@
 import type { App, WorkspaceLeaf } from 'obsidian';
+import type { AtlasView } from '../../atlas-view';
 import { isAtlasView } from '../../atlasViewType';
 import type { ViewAtlasStore } from '../../storeFactory';
 import { ATLAS_VIEW_TYPE, type ObservedStore, type SceneStore } from './atlasView.ts';
@@ -10,9 +11,13 @@ import type { MapView } from './mapView.ts';
  * is taken for an Atlas one; handing it out as a `MapView` holds every name the table reads to Atlas's own.
  */
 export function mapViewOf(leaf: WorkspaceLeaf): MapView | null {
-  if (!isAtlasView(leaf.view)) return null;
+  return isAtlasView(leaf.view) ? asMapView(leaf.view) : null;
+}
+
+/** An Atlas view as the table reads one. */
+export function asMapView(atlas: AtlasView): MapView {
   // Atlas's store writes through immer, which its declared type leaves out: a recipe handed to `setState` is one write.
-  const view: Omit<MapView, 'atlasStore'> & { readonly atlasStore: Pick<ViewAtlasStore, 'getState' | 'subscribe' | 'setState'> } = leaf.view;
+  const view: Omit<MapView, 'atlasStore'> & { readonly atlasStore: Pick<ViewAtlasStore, 'getState' | 'subscribe' | 'setState'> } = atlas;
   return view as MapView;
 }
 

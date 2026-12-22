@@ -22,6 +22,8 @@ import { presentedTabIn, standingOf, trackPresentedScene, type TrackedSources } 
 import { runInBackground } from '../utils/backgroundTask';
 import { isDesktopApp } from '../platform/desktopOnly';
 import { playerOverlaySources } from './playerOverlaySources';
+import { asMapView } from '../online/gm/mapViewOf';
+import { playerMoveScene } from '../playerMoves/moveScene';
 
 /** Unsubscribes the tab watcher of the view whose tab is currently presented. */
 let stopWatchingPresentedTab: (() => void) | null = null;
@@ -337,9 +339,11 @@ export function frameSourceOf(view: AtlasView): PlayerFrameSource | null {
   if (!renderer || !app || !canvas?.instanceOf(HTMLCanvasElement)) return null;
   // The view's own ticker and the shared one its map image loads tesserae on
   const clocks = new TickerRelay([app.ticker, Ticker.shared]);
+  const moves = playerMoveScene(asMapView(view));
   return {
     store: view.atlasStore,
     ...playerOverlaySources(view, renderer),
+    ...(moves ? { moves } : {}),
     withPlayerSafeFrame: (copy, settings, frame) => renderer.withPlayerSafeFrame(copy, settings, frame),
     // Hex sizes are flat-to-flat, so true scale sizes a hex across its flats
     getGridSize: () => (view.atlasStore.getState().grid?.tableTvTrueScale === false ? undefined : renderer.getGridOptions()?.size),

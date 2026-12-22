@@ -3,6 +3,8 @@ import type { Message } from '../../types';
 export const lpv = {
   'lpv.shared': 'Player window and online',
   'lpv.playerWindow': 'Player window',
+  'lpv.playersMoveTokens': 'Players may move tokens',
+  'lpv.playersMoveTokensHint': "The party's tokens can be dragged on the player window, by touch or mouse.",
   'lpv.online': 'Online play',
   'lpv.tokens': 'Tokens',
   'lpv.resourceVisibility': 'Resource visibility',

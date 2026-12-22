@@ -95,7 +95,7 @@ export function fakeTable(options: { combatants?: number; rules?: InitiativeRule
     rollFormula: vi.fn(),
     checkRoll: vi.fn(() => null),
   };
-  const window = { open: true, opens: true, scene: true, online: false, frozen: false, trueScale: false, curtained: false, handout: false, hoveringImage: false };
+  const window = { open: true, opens: true, scene: true, online: false, frozen: false, moves: false, trueScale: false, curtained: false, handout: false, hoveringImage: false };
   const player = {
     isOpen: () => window.open,
     opens: () => window.opens,
@@ -103,6 +103,7 @@ export function fakeTable(options: { combatants?: number; rules?: InitiativeRule
     close: vi.fn(() => { window.open = false; }),
     isOnline: () => window.online,
     isPaused: () => window.frozen,
+    movesTokens: () => window.moves,
     isTrueScale: () => window.trueScale,
     isCurtained: () => window.curtained,
     handoutShown: () => window.handout,

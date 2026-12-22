@@ -26,7 +26,7 @@ export const initiative: Translation = {
   'initiative.turnBanner': 'Bannière de tour',
   'initiative.turnBannerHint': 'Indique un instant à qui c\'est le tour quand le tour passe, pour vous et pour les joueurs',
   'initiative.movesOnTurn': 'Les joueurs ne bougent qu\'à leur tour',
-  'initiative.movesOnTurnHint': 'Pendant un combat, les joueurs en ligne ne peuvent déplacer un de leurs jetons que pendant son tour',
+  'initiative.movesOnTurnHint': 'Pendant un combat, les joueurs ne peuvent déplacer un de leurs jetons que pendant son tour',
   'initiative.bannerTurn': 'Tour',
   'initiative.bannerRound': 'Round {round}',
   'initiative.previewRead': { one: 'Lit un modificateur dans {read} fiche sur {count}, par exemple {name} {modifier}', other: 'Lit un modificateur dans {read} fiches sur {count}, par exemple {name} {modifier}' },

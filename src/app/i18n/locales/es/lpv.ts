@@ -11,6 +11,8 @@ export const lpv: Translation = {
   'lpv.initiativeMaxCardsAll': 'Todas',
   'lpv.shared': 'Ventana de jugadores y en línea',
   'lpv.playerWindow': 'Ventana de jugadores',
+  'lpv.playersMoveTokens': 'Los jugadores pueden mover tokens',
+  'lpv.playersMoveTokensHint': 'Los tokens del grupo se arrastran en la ventana de jugadores, con el dedo o el ratón.',
   'lpv.online': 'Juego en línea',
   'lpv.tokens': 'Fichas',
   'lpv.resourceVisibility': 'Visibilidad de los recursos',

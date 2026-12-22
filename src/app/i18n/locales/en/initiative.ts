@@ -28,7 +28,7 @@ export const initiative = {
   'initiative.turnBanner': 'Turn banner',
   'initiative.turnBannerHint': 'Names whose turn it is for a moment as the turn moves on, for you and the players',
   'initiative.movesOnTurn': 'Players move only on their turn',
-  'initiative.movesOnTurnHint': 'During a fight, online players can move a token of theirs only while it has the turn',
+  'initiative.movesOnTurnHint': 'During a fight, players can move a token of theirs only while it has the turn',
   'initiative.bannerTurn': 'Turn',
   'initiative.bannerRound': 'Round {round}',
   'initiative.combatStarted': 'Combat has started',

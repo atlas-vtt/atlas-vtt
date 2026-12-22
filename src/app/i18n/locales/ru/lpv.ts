@@ -11,6 +11,8 @@ export const lpv: Translation = {
   'lpv.initiativeMaxCardsAll': 'Все',
   'lpv.shared': 'Окно игроков и онлайн',
   'lpv.playerWindow': 'Окно игроков',
+  'lpv.playersMoveTokens': 'Игроки могут двигать токены',
+  'lpv.playersMoveTokensHint': 'Токены отряда можно перетаскивать в окне игроков пальцем или мышью.',
   'lpv.online': 'Онлайн-игра',
   'lpv.tokens': 'Жетоны',
   'lpv.resourceVisibility': 'Видимость ресурсов',

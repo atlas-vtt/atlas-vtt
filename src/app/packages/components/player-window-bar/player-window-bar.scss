@@ -23,3 +23,14 @@
     left: 0;
   }
 }
+
+// Says the player window is frozen, beside the button that does it: the GM's own map shows nothing of it
+.atlas-vtt-plugin .atlas-player-window-bar__state {
+  align-self: center;
+  padding-inline: $spacing-xs $spacing-s;
+  color: var(--text-normal);
+  font-size: $font-ui-small;
+  font-weight: $font-weight-medium;
+  line-height: 1;
+  white-space: nowrap;
+}

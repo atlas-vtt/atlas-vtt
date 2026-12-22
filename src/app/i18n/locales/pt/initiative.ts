@@ -28,7 +28,7 @@ export const initiative: Translation = {
   'initiative.turnBanner': 'Faixa de turno',
   'initiative.turnBannerHint': 'Mostra por um instante de quem é a vez quando o turno passa, para você e os jogadores',
   'initiative.movesOnTurn': 'Jogadores só movem no seu turno',
-  'initiative.movesOnTurnHint': 'Durante um combate, jogadores online só podem mover um token seu enquanto ele estiver no turno',
+  'initiative.movesOnTurnHint': 'Durante um combate, os jogadores só podem mover um token seu enquanto ele estiver no turno',
   'initiative.bannerTurn': 'Turno',
   'initiative.bannerRound': 'Rodada {round}',
   'initiative.combatStarted': 'O combate começou',
