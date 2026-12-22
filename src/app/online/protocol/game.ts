@@ -4,7 +4,7 @@ import { isNoteLinkType, parseNoteAsk, parseNoteLinkMessage, type NoteLinkMessag
 import { parseSignFound, type PlayerSignFound } from './bookLevels.ts';
 import { parseBookRestMessage, type BookRestMessage } from './bookRest.ts';
 import { parseBump, parseDoorAnswer, parseDoorAsk, type DoorAnswer, type PlayerBump, type PlayerDoorAsk } from './doors.ts';
-import { isDeltaOf, parseDelta, parseSeq, type DeltaMessage, type DeltaOf } from './delta.ts';
+import { isDeltaOf, parseDelta, parseSeq, type DeltaMessage, type PlayerResync } from './delta.ts';
 import { parseFloor, type SharedFloor } from './floor.ts';
 import { parseGmScreenWire, type SealedFrame, type SealOpen } from './gmScreenWire.ts';
 import type { SharedFog, SharedFogEdge, SharedFogLook } from './fog.ts';
@@ -154,13 +154,6 @@ export type GmMessage =
   /** The opening of a GM screen's channel to one of the GM's devices, and its sealed frames: never sent to a table's players. */
   | SealOpen
   | SealedFrame;
-
-/** A player whose `tokens`, `sight` or `fog` messages no longer follow on (a delta it cannot apply) asks for the whole message. */
-export interface PlayerResync {
-  readonly t: 'resync';
-  readonly scene: string;
-  readonly of: DeltaOf;
-}
 
 export type PlayerMessage = PlayerResync | PlayerMove | PlayerDrag | PlayerDragCancel | PlayerFollow | PlayerTurn | PlayerRoll | PlayerLaser | PlayerMeasure | PlayerMeasureKeep | PlayerMeasureDrop | PlayerCursor | PlayerLogMessage | PlayerBookMessage | PlayerBookParts | PlayerBookCover | BookTokenMessage | BookRestMessage | PlayerPinFound | PlayerSignFound | PlayerSoundState | PlayerDrawMessage | PlayerDoorAsk | PlayerBump | PlayerNoteAsk | PlayerLogPost;
 
