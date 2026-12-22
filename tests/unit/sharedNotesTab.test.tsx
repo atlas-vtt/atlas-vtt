@@ -39,7 +39,7 @@ describe('the tab with what a player shares', () => {
     show();
     expect(screen.getByRole('heading', { name: '<b>Title</b>' })).toBeTruthy();
     expect(document.querySelectorAll('a, img, script, iframe, b, code')).toHaveLength(0);
-    expect(document.body.textContent).toContain('[[Secret]]');
+    expect(document.body.textContent).toContain('See Secret and ![](https://example.com/a.png)');
     expect(document.body.textContent).not.toContain('MINE ALONE');
   });
 

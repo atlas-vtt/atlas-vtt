@@ -27,6 +27,10 @@ const nameOf = (entry: SharedText): string => {
   return entry.quest ?? (entry.pin === undefined ? t('playerNotes.untitled') : t(`playerNotes.pin.${entry.pin}`));
 };
 
+/** A link of the player's names their own notes and quests: its words are all it is here. */
+const WIKI_LINK = /\[\[([^[\]|\n]+)(?:\|([^[\]\n]+))?\]\]/g;
+const plainWords = (body: string): string => plainPost(body).replace(WIKI_LINK, (_link, name: string, shown?: string) => shown ?? name);
+
 /** Under a shared text's title: what it is, who else reads it, and when it was written. */
 function metaOf(entry: SharedText): string {
   const date = entry.at === undefined ? [] : [new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium' }).format(entry.at)];
@@ -46,7 +50,7 @@ function OwnersNotes({ app, owner }: { readonly app: App; readonly owner: Invent
         <article key={entry.id} className="atlas-shared-notes__note">
           <h3 className="atlas-shared-notes__title">{nameOf(entry)}</h3>
           <p className="atlas-shared-notes__meta">{metaOf(entry)}</p>
-          {entry.body !== '' && <div className="atlas-shared-notes__text">{plainPost(entry.body)}</div>}
+          {entry.body !== '' && <div className="atlas-shared-notes__text">{plainWords(entry.body)}</div>}
         </article>
       ))}
     </div>
