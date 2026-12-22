@@ -80,7 +80,7 @@ interface RowButtonProps {
   destructive?: boolean;
   /** A button that opens a part of the row: whether it is open. */
   expanded?: boolean | undefined;
-  /** A button that is a switch: whether it is on. */
+  /** A button that is a switch: whether it is on; off, its icon steps back. */
   pressed?: boolean | undefined;
 }
 
@@ -89,7 +89,7 @@ function RowButton({ label, icon, onClick, disabled = false, destructive = false
     <LabelTooltip side="top" label={label}>
       <button
         type="button"
-        className={cn('atlas-scene-level__button', destructive && 'atlas-scene-level__button--destructive', (expanded || pressed) && 'atlas-scene-level__button--active')}
+        className={cn('atlas-scene-level__button', destructive && 'atlas-scene-level__button--destructive', (expanded || pressed) && 'atlas-scene-level__button--active', pressed === false && 'atlas-scene-level__button--off')}
         disabled={disabled}
         aria-expanded={expanded}
         aria-pressed={pressed}
