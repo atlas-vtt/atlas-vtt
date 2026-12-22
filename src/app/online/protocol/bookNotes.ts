@@ -124,8 +124,8 @@ function parseOthersPin(value: unknown): OthersPin | null {
   const author = authorOf(value);
   const pin = parseBookPin(value);
   if (author === null || pin === null) return null;
-  const { shared: _shared, ...shown } = pin;
-  return { ...shown, ...author };
+  const { id, map, x, y, kind, title, body } = pin;
+  return { ...author, id, ...(map !== undefined && { map }), x, y, kind, title, body };
 }
 
 /** Entries the page can read, one it cannot left out: another's note must never cost the rest. */
