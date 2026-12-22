@@ -283,7 +283,7 @@ export class BookShare {
     if (scene !== null && scene.mapPath !== this.mapPath) this.art.clear();
     this.mapPath = scene?.mapPath ?? this.mapPath;
     const inputs: CharacterInputs = {
-      ownerOf: (tokenId) => this.ports.ownerOf(tokenId, scene?.tokens[tokenId]),
+      ownerOf: (tokenId, placed) => this.ports.ownerOf(tokenId, scene?.tokens[tokenId] ?? placed),
       isKnown: (player) => known.has(player),
       library: (player) => this.ports.libraryCharacters?.(player, (path) => this.statblocks.resolved(path)) ?? [],
       sheet: (face, token, statblockPath, definitions = scene?.resources ?? []) => {
@@ -295,7 +295,8 @@ export class BookShare {
       },
       libraryStatblock: (placed) => this.ports.libraryStatblock(placed),
     };
-    if (scene !== null) this.characters.update(scene, inputs, only);
+    if (scene === null) this.characters.release(inputs);
+    else this.characters.update(scene, inputs, only);
     this.characters.fromLibrary(only === undefined ? known : [...only].filter((player) => known.has(player)), inputs);
   }
 

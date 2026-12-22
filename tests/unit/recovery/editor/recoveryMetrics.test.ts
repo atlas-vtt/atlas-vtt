@@ -71,5 +71,7 @@ describe('the metrics of a card', () => {
 
   it('names the number fields a formula may use', () => {
     expect(numberFields(ADVENTURER).map((field) => field.key)).toEqual(['level', 'hp', 'ac', 'con', 'stress']);
+    const withDie = { ...ADVENTURER, fields: [{ key: 'hd', label: 'Hit die', type: 'dice' as const }, { key: 'motto', label: 'Motto', type: 'text' as const }] };
+    expect(numberFields(withDie).map((field) => field.key)).toEqual(['hd']);
   });
 });

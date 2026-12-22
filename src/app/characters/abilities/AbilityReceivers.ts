@@ -13,6 +13,8 @@ export interface AbilityReceiver {
   readonly name: string;
   readonly player: string;
   readonly campaign: string;
+  /** The note its token names as its statblock, whatever stands in it; null for none. */
+  readonly note: string | null;
   /** Its statblock note; null where it has none Atlas writes, and then nothing can be given to it. */
   readonly path: string | null;
   readonly template: StatblockTemplate | null;
@@ -33,7 +35,7 @@ export function readReceivers(app: App): AbilityReceiver[] {
     const path = statblocks.get(owner.characterId) || null;
     const template = path === null ? null : templateOf(app, path);
     return {
-      id: `${owner.campaignId}/${owner.characterId}`, name: owner.characterName, player: owner.playerName, campaign,
+      id: `${owner.campaignId}/${owner.characterId}`, name: owner.characterName, player: owner.playerName, campaign, note: path,
       path: template === null ? null : path, template, lists: template === null ? [] : abilityLists(template),
     };
   }));
@@ -73,7 +75,7 @@ export class AbilityReceivers {
       for (const listener of [...this.listeners]) listener();
     };
     const changed = metadataCache.on('changed', (file) => {
-      if (this.list.some(({ path }) => path === null || path === file.path)) read();
+      if (this.list.some(({ note }) => note === file.path)) read();
     });
     this.stops = [onOwnersChange(this.app, read), TemplateLibrary.forApp(this.app).subscribe(read), () => metadataCache.offref(changed)];
     read();

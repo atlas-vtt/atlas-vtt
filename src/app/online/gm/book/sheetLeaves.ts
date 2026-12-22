@@ -77,6 +77,12 @@ function wholeOf(build: SheetBuild, key: FieldKey): number | null {
   return number !== null && Number.isInteger(number) ? number : null;
 }
 
+/** The whole number a Value shows, as the GM's card adds it (`armableValues`): what its pattern writes where that is one, else its number field's. */
+function statNumber(build: SheetBuild, block: Extract<TemplateBlock, { type: 'stat' }>, display: BlockDisplay): number | null {
+  const written = block.pattern && display.state === 'value' && display.text ? numericValue(display.text.text) : null;
+  return written !== null && Number.isInteger(written) ? written : wholeOf(build, block.field);
+}
+
 /** What of a value its player may add to their next roll, where its block has "Add to next roll" (`armableValues`): nothing for a value that is no whole number; pairs each say their own. */
 function addsOf(block: TemplateBlock, key: FieldKey, number?: number | null): Pick<SheetValue, 'adds'> {
   if (!mayAddToRolls(block) || block.addsToRolls !== true || number === null || !isFieldKey(key)) return {};
@@ -246,7 +252,7 @@ export function leafNode(build: SheetBuild, block: TemplateBlock, display: Block
     }
     case 'stat': {
       const value = plainValue(build, labelOf(build, block), display, sheetFieldOf(build, block.field, block), rollableBlock(block));
-      return { k: 'value', value: { ...value, ...trackedResource(build, block.field), ...(display.state === 'value' && addsOf(block, block.field, wholeOf(build, block.field))) } };
+      return { k: 'value', value: { ...value, ...trackedResource(build, block.field), ...(display.state === 'value' && addsOf(block, block.field, statNumber(build, block, display))) } };
     }
     case 'tags': return wordsNode(build, block, display, sheetFieldOf(build, block.field, block));
     case 'pairs': return pairsNode(build, block, display, sheetFieldOf(build, block.field, block));

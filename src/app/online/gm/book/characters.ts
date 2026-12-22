@@ -38,7 +38,8 @@ export interface PlayedCharacter {
 
 /** Who owns the tokens and who is at the table, and how a token becomes a sheet. */
 export interface CharacterInputs {
-  ownerOf(tokenId: string): string | undefined;
+  /** Who a token is given to, in the shared scene or (`placed`: what it was placed from) in none. */
+  ownerOf(tokenId: string, placed?: PlacedTokenSource): string | undefined;
   /** Whether the table still knows the player. */
   isKnown(player: string): boolean;
   /** The sheet of a token for its own player, with its statblock note, or null when none can be made of it. `face`: the token as the players' frame shows it, else as the scene holds it; `definitions`: its resources where they are not the scene's. */
@@ -69,8 +70,8 @@ export const characterKeyOf = (token: TokenEntity): string => token.assetId ?? `
  * theirs in the scene all the same. Such a token is read as the scene holds it, for its own player
  * alone; what others read of a character (`shownName`) is only what the frame showed them.
  * A character stays its player's for the table while the shared scene holds none of their tokens
- * (another scene), with the sheet it last had. It ends when its token is in the shared scene and
- * no longer theirs (the GM gave it to someone else or took it back), when the table no longer
+ * (another scene, or none is shared), with the sheet it last had. It ends when the GM gives it to
+ * someone else or takes it back, whatever scene is shown (`release`), when the table no longer
  * knows the player, or when they play another character.
  * A book is open to one player at a time: a token of a library token someone else plays is passed
  * over, so two players never read one book.
@@ -137,6 +138,12 @@ export class Characters {
     this.played.set(player, { ...character, sheet: { ...character.sheet, resources }, drawnWith });
   }
 
+  /** Whoever the GM's list no longer gives their character, or who is no longer at the table, plays it no more. */
+  release(inputs: Pick<CharacterInputs, 'ownerOf' | 'isKnown'>): void {
+    for (const [player, { tokenId, placed }] of [...this.played]) if (!inputs.isKnown(player) || inputs.ownerOf(tokenId, placed) !== player) this.played.delete(player);
+    for (const player of [...this.chosen.keys()]) if (!inputs.isKnown(player)) this.chosen.delete(player);
+  }
+
   /**
    * Gives each of `players` who plays nobody yet a character the campaign gave them, read from its
    * library token, until a token of theirs is in a shared scene (`update`); one given so is read anew,
@@ -166,11 +173,7 @@ export class Characters {
    * players alone are read again (nothing else in the scene changed for the others).
    */
   update(scene: BookScene, inputs: CharacterInputs, only?: ReadonlySet<string>): void {
-    for (const [player, character] of [...this.played]) {
-      const givenAway = Object.hasOwn(scene.tokens, character.tokenId) && inputs.ownerOf(character.tokenId) !== player;
-      if (givenAway || !inputs.isKnown(player)) this.played.delete(player);
-    }
-    for (const player of [...this.chosen.keys()]) if (!inputs.isKnown(player)) this.chosen.delete(player);
+    this.release(inputs);
     const holders = new Map([...this.played].map(([player, character]) => [character.key, player]));
     const owned = Object.keys(scene.tokens).filter((tokenId) => {
       const owner = inputs.ownerOf(tokenId);

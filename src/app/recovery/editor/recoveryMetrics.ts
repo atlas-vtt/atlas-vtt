@@ -106,9 +106,9 @@ export function conditionMetrics(conditions: readonly ConditionDefinition[]): Co
     .map((condition) => ({ target: { kind: 'condition', id: condition.id }, label: condition.name.trim(), color: condition.color }));
 }
 
-/** The number fields of a template, which formulas name as `@key`. */
+/** The number and dice fields of a template, which formulas name as `@key` (a hit die's `d8` as in `1d@hd`). */
 export function numberFields(template: StatblockTemplate): Array<{ key: FieldKey; label: string }> {
   return template.fields
-    .filter((field) => field.type === 'number' || field.type === 'rating')
+    .filter((field) => field.type === 'number' || field.type === 'rating' || field.type === 'dice')
     .map((field) => ({ key: field.key, label: field.label }));
 }

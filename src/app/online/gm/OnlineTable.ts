@@ -441,10 +441,12 @@ export class OnlineTable {
     this.books.resend(to);
     this.sound?.resend(to);
     this.assets?.resend(to);
+    if (binding === null) this.offMap.tell();
   }
 
   /** Players see no scene while the shared tab is gone, so nothing of what they saw lingers or moves. */
   private withdraw(): void {
     this.connection.send({ t: 'scene', scene: null });
+    this.offMap.tell();
   }
 }

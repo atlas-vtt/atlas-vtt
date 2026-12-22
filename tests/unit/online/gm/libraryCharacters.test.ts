@@ -86,6 +86,47 @@ describe('a character no scene has shown', () => {
     expect(lastSheet(BEN)).toBeNull();
   });
 
+  /** The scene that showed Mira's token goes, and none is shown. */
+  const showNone = async (): Promise<void> => {
+    table.tab.store.set(cave({ mira: { assetId: 'lib-mira', statblockPath: PATH } }));
+    await advance(BOOK_POLL_MS * 2);
+    workspace.leaves = [];
+    workspace.presented = null;
+    await advance(5_000);
+    expect(lastSheet(BEN)?.name).toBe('Mira');
+  };
+
+  it('is another player\'s as soon as the GM gives it to them, though a scene had shown its token and none is shown now', async () => {
+    await showNone();
+    table.ownership.give(['tok'], { tok: { assetId: 'lib-mira' } }, ANA);
+    await advance(10);
+    expect(lastSheet(BEN)).toBeNull();
+    // Ana's own token plays on until the GM takes it from her: then the character on her list is hers
+    table.ownership.give([BRANNOCH], {}, null);
+    await advance(BOOK_POLL_MS);
+    expect(lastSheet(ANA)?.name).toBe('Mira');
+    const before = notes.text(PATH);
+    table.from(BEN, { t: 'book-field', key: 'speed', value: '90 ft.' });
+    await advance(BOOK_POLL_MS);
+    expect(notes.text(PATH)).toBe(before);
+  });
+
+  it('is nobody\'s once the GM takes it back with no scene shown', async () => {
+    await showNone();
+    table.ownership.give(['tok'], { tok: { assetId: 'lib-mira' } }, null);
+    await advance(10);
+    expect(lastSheet(BEN)).toBeNull();
+  });
+
+  it('rolls at once where the scene goes: the dice are told with it', async () => {
+    const since = table.pages.mark();
+    workspace.leaves = [];
+    workspace.presented = null;
+    await advance(1_000);
+    const told = table.pages.of(BEN).since(since).map(({ t }) => t);
+    expect(told[told.indexOf('scene') + 1]).toBe('table-dice');
+  });
+
   it('stays while the GM shows no scene, and its player rolls then', async () => {
     workspace.leaves = [];
     workspace.presented = null;
