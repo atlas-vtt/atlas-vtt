@@ -2,7 +2,6 @@ import type { Message } from '../../types';
 
 export const csm = {
   'csm.abilities.hint': 'Open one of these bases and give any of its notes to a character as an ability.',
-  'csm.abilities.kind': 'Abilities',
   'csm.abilities.removeBase': 'Remove base',
   'csm.abilities.title': 'Abilities to give',
   'csm.close': 'Close settings',

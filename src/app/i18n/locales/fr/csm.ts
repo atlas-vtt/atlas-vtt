@@ -2,7 +2,6 @@ import type { Translation } from '../../types';
 
 export const csm: Translation = {
   'csm.abilities.hint': 'Ouvrez une de ces bases et donnez n’importe laquelle de ses notes à un personnage comme capacité.',
-  'csm.abilities.kind': 'Capacités',
   'csm.abilities.removeBase': 'Retirer la base',
   'csm.abilities.title': 'Capacités à donner',
   'csm.close': 'Fermer les paramètres',

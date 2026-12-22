@@ -2,7 +2,6 @@ import type { Translation } from '../../types';
 
 export const csm: Translation = {
   'csm.abilities.hint': 'Откройте одну из этих баз и дайте персонажу любую её заметку как способность.',
-  'csm.abilities.kind': 'Способности',
   'csm.abilities.removeBase': 'Убрать базу',
   'csm.abilities.title': 'Способности для выдачи',
   'csm.close': 'Закрыть настройки',

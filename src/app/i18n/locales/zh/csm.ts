@@ -2,7 +2,6 @@ import type { Translation } from '../../types';
 
 export const csm: Translation = {
   'csm.abilities.hint': '打开其中一个 Base，即可把其中任意笔记作为能力给予角色。',
-  'csm.abilities.kind': '能力',
   'csm.abilities.removeBase': '移除 Base',
   'csm.abilities.title': '可给予的能力',
   'csm.close': '关闭设置',
