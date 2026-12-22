@@ -32,7 +32,7 @@ const SCHEME = /^[a-z][a-z0-9+.-]*:/i;
 /** An address of this computer or of an app on it, which holds the vault's name and paths. */
 const LOCAL_ADDRESS = /\b(?:obsidian|file|app|capacitor):\/\/[^\s)>\]]*/gi;
 /** A link's address set apart from its words (`[inn]: GM/Inn.md`), which no reader sees; a footnote is none. */
-const DEFINITION = /^[ \t>]*\[(?!\^)([^\]\n]+)\]:[ \t]*(?:\n[ \t>]*)?(?:<[^>\n]*>|\S+)(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'|\([^)\n]*\)))?[ \t]*$/gm;
+const DEFINITION = /^[ \t>]*(?:[-*+][ \t]+)?\[(?!\^)([^\]\n]+)\]:[ \t]*(?:\n[ \t>]*)?(?:<[^>\n]*>|\S+)(?:(?:[ \t]+|[ \t]*\n[ \t>]*)(?:"[^"\n]*"|'[^'\n]*'|\([^)\n]*\)))?[ \t]*$/gm;
 /** What HTML shows without a word of its own, and what it never shows. */
 const UNSHOWN_TAG = /<(script|style)\b[\s\S]*?(?:<\/\1\s*>|$)|<\/?(?:img|iframe|video|audio|source|track|embed|object|svg|path|link|meta|base)(?=[\s/>])(?:"[^"]*"|'[^']*'|[^"'<>])*>/gi;
 const TAG = /<(\/?[a-z][a-z0-9-]*)(?=[\s/])((?:"[^"]*"|'[^']*'|[^"'<>])*)>/gi;
@@ -46,30 +46,36 @@ function linkWords(target: string): string {
 
 function decoded(address: string): string {
   try {
-    return decodeURI(address);
+    return decodeURIComponent(address);
   } catch {
     return address;
   }
 }
 
-/** The bracket that closes the one at `at`, on the same paragraph; -1 where none does. */
-function closingBracket(text: string, at: number): number {
-  const gap = text.indexOf('\n\n', at);
-  const end = gap < 0 ? text.length : gap;
-  let open = 0;
-  for (let next = at; next < end; next += 1) {
-    if (text[next] === '\\') next += 1;
-    else if (text[next] === '[') open += 1;
-    else if (text[next] === ']' && (open -= 1) === 0) return next;
+/** Where each bracket of a text that closes on its paragraph closes, by where it opens. */
+function closingBrackets(text: string): ReadonlyMap<number, number> {
+  const closes = new Map<number, number>();
+  let open: number[] = [];
+  for (let at = 0; at < text.length; at += 1) {
+    if (text[at] === '\\') at += 1;
+    else if (text[at] === '\n' && text[at + 1] === '\n') open = [];
+    else if (text[at] === '[') open.push(at);
+    else if (text[at] === ']') {
+      const from = open.pop();
+      if (from !== undefined) closes.set(from, at);
+    }
   }
-  return -1;
+  return closes;
 }
+
+/** The longest address of a link that is read as one, in characters; a longer one is no link and still taken out. */
+const MAX_ADDRESS = 4096;
 
 /** The address after a link's words, `(` first, with where it ends; null address for one that cannot be read, which is no link but may still hold a path. */
 function addressAt(text: string, at: number): { readonly address: string | null; readonly end: number } | null {
   if (text[at] !== '(') return null;
-  const gap = text.indexOf('\n\n', at);
-  const link = markdownLinkAt(`[]${text.slice(at, gap < 0 ? text.length : gap).replaceAll('\n', ' ')}`, 0);
+  const [paragraph = ''] = text.slice(at, at + MAX_ADDRESS).split('\n\n', 1);
+  const link = markdownLinkAt(`[]${paragraph.replaceAll('\n', ' ')}`, 0);
   if (link !== null) return { address: link.address, end: at + link.end - 2 };
   const close = text.indexOf(')', at);
   return close < 0 ? null : { address: null, end: close + 1 };
@@ -99,11 +105,12 @@ class LinkRewrite<Place extends { readonly path: string; readonly heading: strin
   }
 
   rewritten(text: string, code: boolean): string {
+    const closes = closingBrackets(text);
     let read = '';
     let from = 0;
     for (let at = text.indexOf('['); at >= 0; at = text.indexOf('[', Math.max(at + 1, from))) {
       const embed = at > from && text[at - 1] === '!';
-      const found = this.linkAt(text, at, embed, code);
+      const found = this.linkAt(text, at, closes.get(at), embed, code);
       if (found === null) continue;
       read += text.slice(from, embed ? at - 1 : at) + found.written;
       from = found.end;
@@ -111,14 +118,13 @@ class LinkRewrite<Place extends { readonly path: string; readonly heading: strin
     return read + text.slice(from);
   }
 
-  private linkAt(text: string, at: number, embed: boolean, code: boolean): { readonly written: string; readonly end: number } | null {
+  private linkAt(text: string, at: number, close: number | undefined, embed: boolean, code: boolean): { readonly written: string; readonly end: number } | null {
     WIKI.lastIndex = at;
     const wiki = WIKI.exec(text);
     // Its words may hold a link of their own, which moves the pattern on
     const wikiEnd = WIKI.lastIndex;
     if (wiki !== null) return { written: this.written((wiki[1] ?? '').replace(/\\$/, '').trim(), this.rewritten(wiki[2]?.trim() ?? '', code), embed, code), end: wikiEnd };
-    const close = closingBracket(text, at);
-    if (close < 0) return null;
+    if (close === undefined) return null;
     const words = text.slice(at + 1, close);
     const found = addressAt(text, close + 1);
     const shown = (): string => this.rewritten(words, code);
@@ -201,7 +207,7 @@ export function playerText<Place extends { readonly path: string; readonly headi
   const { text, codes } = withoutCode(written.replace(/[\uE010\uE011]/g, ''));
   const rewrite = new LinkRewrite(leads, mostImages);
   const local = (part: string): string => part.replace(LOCAL_ADDRESS, '');
-  const linked = local(withoutAttributes(rewrite.rewritten(rewrite.withoutDefinitions(text), false)));
+  const linked = local(rewrite.rewritten(rewrite.withoutDefinitions(withoutAttributes(text)), false));
   const whole = linked.replace(HELD, (_whole, index: string) => local(rewrite.rewritten(codes[Number(index)] ?? '', true)));
   return { text: whole.trim(), links: rewrite.links, images: rewrite.images };
 }

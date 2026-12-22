@@ -42,6 +42,7 @@
   min-width: 0;
   min-height: var(--input-height);
   padding-inline-start: $spacing-s;
+  font-size: $font-ui-small;
   color: var(--text-normal);
 
   > svg {

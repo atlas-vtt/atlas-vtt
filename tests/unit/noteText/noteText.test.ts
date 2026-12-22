@@ -32,6 +32,13 @@ describe('what of a note players read', () => {
     expect(withoutComments('Heavy. %%SECRET%%\n```statblock\nhp: 9 %%SECRET%%\n```')).toBe('Heavy. \n```statblock\nhp: 9 \n```');
   });
 
+  it('reads a long note of lone marks, brackets or backticks without holding Obsidian up', () => {
+    const started = performance.now();
+    for (const part of ['<!-- x\n', 'a ` b\n', '[[[(((', '%% ', '- `` a\n', '```\n<!-- x\n']) read(part.repeat(100_000 / part.length));
+    // Read once over they take a tenth of a second together; read anew from every mark, minutes
+    expect(performance.now() - started).toBeLessThan(5000);
+  });
+
   // Whole blocks as a GM writes them, one after the other in any order: none may uncover another's secret
   it('keeps every secret in 4,000 notes put together from such blocks', () => {
     const parts = [

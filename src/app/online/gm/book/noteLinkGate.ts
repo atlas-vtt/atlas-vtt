@@ -1,7 +1,7 @@
 import type { AssetStoring } from '../assets/assetUses.ts';
 import type { LinkedNote } from '../../protocol/index.ts';
 
-/** A note, or a heading of one, that a link of the GM's text leads to. */
+/** A note, or a heading of one, that a link leads to. */
 export interface NotePlace {
   readonly path: string;
   /** The heading as the link writes it; null for the whole note. */
@@ -16,7 +16,7 @@ export interface LinkedReading {
   readonly text: string;
 }
 
-/** How the books find and read the notes the GM's links lead to. */
+/** How the books find and read the notes links lead to. */
 export interface NoteLinkGate {
   /** Where a link written as `target` in the note at `source` ('' for a text of no note) leads; null where no note players may read lies there, whether there is one or not. */
   placeOf(target: string, source: string): NotePlace | null;
@@ -34,7 +34,7 @@ const tell = (): void => {
   for (const listener of [...listeners]) listener();
 };
 
-/** Names who follows the links of the GM's texts: Atlas, over the vault. Without a gate no link opens a note. */
+/** Names who follows the links of players' texts: Atlas, over the vault. Without a gate no link opens a note. */
 export function setNoteLinkGate(next: NoteLinkGate | null): void {
   stopGate?.();
   stopGate = null;

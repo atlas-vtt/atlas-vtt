@@ -13,19 +13,25 @@ const closingOf = (opening: string): string => (opening === '%%' ? '%%' : '-->')
 
 /** The end of the comment `opening` begins at `at`, or -1 where it does not close before `end`. */
 function commentEnd(text: string, at: number, opening: string, end: number): number {
-  const closing = closingOf(opening);
-  const found = text.indexOf(closing, at + opening.length);
-  return found < 0 || found + closing.length > end ? -1 : found + closing.length;
+  const from = at + opening.length;
+  const found = text.slice(from, end).indexOf(closingOf(opening));
+  return found < 0 ? -1 : from + found + closingOf(opening).length;
 }
 
 /** Hides the comments that begin and end within code: whether it is code may be read one way or the other, a whole comment is the GM's either way. */
 function hideWhole(text: string, from: number, to: number, hide: Hide): void {
-  COMMENT.lastIndex = from;
-  for (let found = COMMENT.exec(text); found !== null && found.index < to; found = COMMENT.exec(text)) {
-    const end = commentEnd(text, found.index, found[0], to);
-    if (end < 0) continue;
-    hide(found.index, end);
-    COMMENT.lastIndex = end;
+  const code = text.slice(from, to);
+  const open = new Set<string>();
+  let last = 0;
+  for (const found of code.matchAll(COMMENT)) {
+    if (found.index < last || open.has(found[0])) continue;
+    const end = commentEnd(code, found.index, found[0], code.length);
+    if (end < 0) {
+      open.add(found[0]);
+      continue;
+    }
+    hide(from + found.index, from + end);
+    last = end;
   }
 }
 
@@ -38,27 +44,32 @@ type Reach = (at: number) => { readonly end: number; readonly unclosed: boolean 
  * `to` where a comment ends there.
  */
 function readRun(text: string, from: number, to: number, reach: Reach, hide: Hide): number {
+  const run = text.slice(from, to);
+  // The marks nothing closes any more before the run ends, looked for once
+  const open = new Set<string>();
   let at = from;
-  while (at < to) {
-    TOKEN.lastIndex = at;
-    const found = TOKEN.exec(text);
-    if (found === null || found.index >= to) return to;
+  for (const found of run.matchAll(TOKEN)) {
+    const start = from + found.index;
     const [token] = found;
-    at = found.index + token.length;
+    if (start < at) continue;
+    at = start + token.length;
     if (token === '`') {
-      const span = codeSpanEnd(text, found.index, to);
-      at = span.end ?? found.index + span.marks;
-      if (span.end !== null) hideWhole(text, found.index, span.end, hide);
-    } else if (token === '%%' || token === '<!--') {
-      const { end: last, unclosed } = reach(found.index);
-      const end = commentEnd(text, found.index, token, last);
-      if (end < 0 && !unclosed) continue;
+      const span = codeSpanEnd(run, found.index, run.length);
+      at = from + (span.end ?? found.index + span.marks);
+      if (span.end !== null) hideWhole(text, start, at, hide);
+    } else if ((token === '%%' || token === '<!--') && !open.has(token)) {
+      const { end: last, unclosed } = reach(start);
+      const end = commentEnd(text, start, token, last);
+      if (end < 0 && !unclosed) {
+        open.add(token);
+        continue;
+      }
       at = end < 0 ? last : end;
-      hide(found.index, at);
-      if (found.index === from) return at;
+      hide(start, at);
+      if (start === from || at > to) return at;
     }
   }
-  return at;
+  return Math.max(at, to);
 }
 
 /** How a note's comments are paired: how far one reaches, by the block it stands in (from line `index`, whose last line ends at `to`). */
@@ -129,6 +140,6 @@ export function hiddenIn(text: string, start = 0, blocks = true): Uint8Array {
   const hide: Hide = (from, to) => void hidden.fill(1, from, to);
   readNote(text, lines, asReadingView(text), true, blocks, hide);
   readNote(text, lines, asEditor(text), false, blocks, hide);
-  for (const line of lines) readRun(text, line.at, line.to, () => ({ end: line.to, unclosed: false }), hide);
+  for (const line of lines) for (let at = line.at; at < line.to;) at = readRun(text, at, line.to, () => ({ end: line.to, unclosed: false }), hide);
   return hidden;
 }

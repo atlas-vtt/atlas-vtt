@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { liesIn, movedPlayerFolders, readPlayerFolders, withPlayerFolder } from '../../src/app/campaigns/playerFolders';
+import { liesIn, movedPlayerFolders, offeredPlayerFolders, readPlayerFolders, withPlayerFolder } from '../../src/app/campaigns/playerFolders';
 
 describe('the folders a campaign opens to its players', () => {
   it('reads vault folders, each once, and nothing that would open the whole vault or a hidden folder', () => {
@@ -16,6 +16,10 @@ describe('the folders a campaign opens to its players', () => {
     expect(withPlayerFolder(['Rules/Old', 'Spells'], 'Rules')).toEqual(['Rules', 'Spells']);
     expect(withPlayerFolder(['Rules'], 'Rules/Old')).toEqual(['Rules']);
     expect(withPlayerFolder(['Rules'], '/')).toEqual(['Rules']);
+  });
+
+  it('offers what is not open yet, Atlas\'s own folders last', () => {
+    expect(offeredPlayerFolders(['/', 'atlas-vtt', 'atlas-vtt/campaigns', 'Spells', 'Rules', 'Rules/Old', '.trash'], ['Rules'])).toEqual(['Spells', 'atlas-vtt', 'atlas-vtt/campaigns']);
   });
 
   it('follows a folder that moved, or one it lies in, and says where none did', () => {

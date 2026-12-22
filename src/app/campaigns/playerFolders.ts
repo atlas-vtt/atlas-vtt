@@ -1,4 +1,5 @@
 import { normalizePath } from 'obsidian';
+import { ATLAS_VTT_DIR } from '../services/assetPaths';
 import { isWithin } from '../services/recordFiles/recordLayout';
 import { movedFolderPathOf } from '../services/renamedPaths';
 
@@ -28,9 +29,9 @@ export function withPlayerFolder(folders: readonly string[], added: string): rea
   return [...folders.filter((held) => !isWithin(held, folder)), folder].sort((a, b) => a.localeCompare(b));
 }
 
-/** The folders of a vault a campaign may still open: none hidden, and none that is open already. */
+/** The folders of a vault a campaign may still open, Atlas's own last: none hidden, and none that is open already. */
 export function offeredPlayerFolders(vault: readonly string[], folders: readonly string[]): readonly string[] {
-  return vault.filter((path) => playerFolder(path) !== null && !folders.some((folder) => isWithin(path, folder))).sort((a, b) => a.localeCompare(b));
+  return vault.filter((path) => playerFolder(path) !== null && !folders.some((folder) => isWithin(path, folder))).sort((a, b) => Number(isWithin(a, ATLAS_VTT_DIR)) - Number(isWithin(b, ATLAS_VTT_DIR)) || a.localeCompare(b));
 }
 
 /** The folders once one of them, or one they lie in, went from one place to another; null where none did. */

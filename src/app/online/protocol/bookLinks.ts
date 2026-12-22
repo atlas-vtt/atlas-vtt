@@ -2,7 +2,7 @@ import { parseFoundNote, type FoundNote } from './logShown.ts';
 import { MAX_EMBED_TARGET } from './questText.ts';
 import { isRecord } from './shape.ts';
 
-/** From this GM level on links in the GM's texts open the notes they name (`book-links`, `note-ask`). */
+/** From this GM level on links open notes in the folders the GM names (`book-links`, `note-ask`). */
 export const NOTE_LINKS_GM_LEVEL = 20;
 /** The most links one place of a page names, and one opened note. */
 export const MAX_NOTE_LINKS = 300;
@@ -10,7 +10,7 @@ export const MAX_NOTE_LINKS = 300;
 const LINK_ID = /^[0-9a-f]{24}$/;
 
 /**
- * A link of the GM's text that opens a note: what the text writes between its brackets, and the id
+ * A link that opens a note: what the text writes between its brackets, and the id
  * the GM's Atlas made for the note it leads to. The id is random and says nothing of the note; a
  * link the player may not open is not named at all.
  */
@@ -42,7 +42,7 @@ export type NoteLinkMessage =
   | { readonly t: 'book-links'; readonly links: NoteLinks }
   | { readonly t: 'linked-note'; readonly id: string; readonly note: LinkedNote | null };
 
-/** A player opens a link of the GM's, by the id they were told; a GM that does not know the message leaves it unread. */
+/** A player opens a link, by the id they were told; a GM that does not know the message leaves it unread. */
 export interface PlayerNoteAsk {
   readonly t: 'note-ask';
   readonly id: string;
