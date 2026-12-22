@@ -6,6 +6,7 @@ import { campaignName, MAX_CAMPAIGN_DESCRIPTION, parseCampaign } from './campaig
 import { isAssetId } from './campaignValues';
 import { campaignFolderOf } from './campaignPaths';
 import { readCampaignSystem, withSystemChanges } from './campaignSystem';
+import { withWorldMaps } from './worldMaps';
 
 /** The most recently played first, then the newest. */
 const byRecency = (a: Campaign, b: Campaign): number => (b.lastPlayed ?? 0) - (a.lastPlayed ?? 0) || b.createdAt - a.createdAt || a.name.localeCompare(b.name);
@@ -49,15 +50,15 @@ export class CampaignService {
 
   /**
    * Sets the campaign's settings; a field given as undefined is removed. `system` is changed field
-   * by field, and must leave a system Atlas can read (`readCampaignSystem`).
+   * by field, and must leave a system Atlas can read (`readCampaignSystem`); `worldMaps` sets all of them.
    */
   update(id: string, changes: CampaignChanges): void {
     if (changes.description !== undefined && changes.description.length > MAX_CAMPAIGN_DESCRIPTION) throw new Error('The description is too long.');
-    const { system, ...rest } = changes;
+    const { system, worldMaps, ...rest } = changes;
     const before = this.storage.entries().find((entry) => entry.id === id);
     if (system !== undefined && readCampaignSystem(withSystemChanges(before?.system, system)) === undefined) throw new Error('Not a game system.');
     this.modify(id, (stored) => {
-      const next: StoredCampaign = { ...stored };
+      const next: StoredCampaign = worldMaps === undefined ? { ...stored } : withWorldMaps(stored, worldMaps);
       for (const [key, value] of Object.entries(rest)) {
         if (value === undefined || value === '' || (Array.isArray(value) && value.length === 0)) delete next[key];
         else next[key] = value;

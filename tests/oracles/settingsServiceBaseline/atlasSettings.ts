@@ -118,6 +118,8 @@ export interface AtlasSettings {
     initiativeMaxCards: number;
     /** Online play: players draw and write on the shared map with a Draw tool of their own. */
     playersDraw: boolean;
+    tickFoundPins: boolean;
+    logFoundPins: boolean;
     /** Online play: players at a closed door may ask the GM to open it. */
     playersOpenDoors: boolean;
     /** Online play: every player sees through every player character's vision; off, each through their own characters' alone. */
@@ -169,6 +171,8 @@ export const DEFAULT_SETTINGS: AtlasSettings = {
     turnDim: false,
     initiativeMaxCards: 0,
     playersDraw: false,
+    tickFoundPins: true,
+    logFoundPins: true,
     playersOpenDoors: false,
     sharedVision: false,
   },
