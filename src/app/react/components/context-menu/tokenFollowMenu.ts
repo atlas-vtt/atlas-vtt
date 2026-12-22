@@ -14,7 +14,8 @@ const MAX_LEADERS = 10;
 /**
  * "Follow ▸" for the tokens `tokenIds` (the selection, or the token clicked): the tokens nearest to
  * `tokenId` on its level, the one it follows ticked, and Nobody, which lets it go. A token that
- * follows comes along behind when that one is moved. One undo step. None while there is no other token.
+ * follows comes along behind when that one is moved. One undo step. None while there is no other token
+ * to follow and none to let go of.
  */
 export function tokenFollowSubmenu(store: Pick<StoreApi<ViewAtlasState>, 'getState'>, tokenId: string, tokenIds: readonly string[]): ContextMenuEntry | null {
   const tokens = mapTokens(levelObjects(store.getState()));
@@ -24,7 +25,8 @@ export function tokenFollowSubmenu(store: Pick<StoreApi<ViewAtlasState>, 'getSta
   const away = (id: string): number => (id === following ? -1 : Math.hypot(tokens[id]!.x - token.x, tokens[id]!.y - token.y));
   const leaders = Object.keys(tokens).filter((id) => !tokenIds.includes(id) && tokenIds.some((follower) => mayFollow(tokens, follower, id)))
     .sort((a, b) => away(a) - away(b)).slice(0, MAX_LEADERS);
-  if (leaders.length === 0) return null;
+  const free = tokenIds.every((id) => tokens[id]?.follows === undefined);
+  if (leaders.length === 0 && free) return null;
   // The number on its badge tells one goblin from the next; a name of its own needs none.
   const namesakes = (id: string): boolean => leaders.some((other) => other !== id && tokenLabel(tokens[other]!) === tokenLabel(tokens[id]!));
   const follow = (leader: string | undefined): void => {
@@ -38,8 +40,8 @@ export function tokenFollowSubmenu(store: Pick<StoreApi<ViewAtlasState>, 'getSta
         const leader = tokens[id]!;
         return { type: 'item', label: tokenLabel(leader), checked: id === following, ...(leader.instanceNumber !== undefined && namesakes(id) && { detail: `${leader.instanceNumber}` }), onClick: () => follow(id) };
       }),
-      MENU_SEPARATOR,
-      { type: 'item', label: t('token.followNobody'), disabled: tokenIds.every((id) => tokens[id]?.follows === undefined), onClick: () => follow(undefined) },
+      ...(leaders.length > 0 ? [MENU_SEPARATOR] : []),
+      { type: 'item', label: t('token.followNobody'), disabled: free, onClick: () => follow(undefined) },
     ],
   };
 }

@@ -106,6 +106,19 @@ describe('the token menu\'s Follow', () => {
     expect(rows(tokenFollowSubmenu(store, 'cat', ['cat'])).map(({ label, detail }) => [label, detail])).toEqual([['mage', undefined], ['Goblin', '1'], ['Goblin', '2'], ['Nobody', undefined]]);
   });
 
+  it('lets one go whose leader went to another level, and one that everybody else follows', () => {
+    const alone = map([token('cat', 4, { follows: 'mage', level: 'ground' }), token('mage', 5, { level: 'upper' })]);
+    alone.setState((draft) => {
+      Object.assign(draft, { levels: [{ id: 'ground', name: 'Ground' }, { id: 'upper', name: 'Upper' }], viewedLevel: 'ground' });
+    });
+    const offered = tokenFollowSubmenu(alone, 'cat', ['cat']);
+    expect(offered?.type === 'submenu' && offered.children).toHaveLength(1);
+    expect(rows(offered).map(({ label, disabled }) => [label, disabled])).toEqual([['Nobody', false]]);
+    press(alone, 'cat', 'Nobody');
+    expect(alone.getState().objects.tokens.cat?.follows).toBeUndefined();
+    expect(tokenFollowSubmenu(alone, 'cat', ['cat'])).toBeNull();
+  });
+
   it('is not offered where no other token stands', () => {
     expect(tokenFollowSubmenu(map([token('cat', 4)]), 'cat', ['cat'])).toBeNull();
   });
