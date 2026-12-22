@@ -50,6 +50,7 @@ export class CampaignStep {
     },
     typeName: (name: string): void => {
       this.name = name;
+      this.nameError = null;
     },
     start: (): void => this.start(),
   };

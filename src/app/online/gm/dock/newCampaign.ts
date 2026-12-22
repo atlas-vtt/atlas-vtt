@@ -20,7 +20,6 @@ export function renderNewCampaign(parent: HTMLElement, labelId: string, typed: {
   });
   field.value = typed.name ?? '';
   field.disabled = disabled;
-  field.addEventListener('input', () => actions.typeName(field.value));
   field.addEventListener('keydown', (event) => {
     if (event.key !== 'Enter') return;
     event.preventDefault();
@@ -28,6 +27,14 @@ export function renderNewCampaign(parent: HTMLElement, labelId: string, typed: {
   });
   const note = parent.createDiv({ cls: 'atlas-online-help atlas-online-campaigns__note', text: error ?? t('online.noCampaigns'), attr: { id: `${labelId}-note` } });
   field.setAttribute('aria-describedby', note.id);
+  field.addEventListener('input', () => {
+    actions.typeName(field.value);
+    // What was missing is being typed: the field is not drawn anew for it, so the caret stays.
+    field.setAttribute('aria-invalid', 'false');
+    note.removeClass('is-error');
+    note.removeAttribute('role');
+    note.setText(t('online.noCampaigns'));
+  });
   if (error === null) return;
   note.addClass('is-error');
   note.setAttribute('role', 'alert');

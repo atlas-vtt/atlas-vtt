@@ -60,6 +60,8 @@ describe('Start in a vault without campaigns', () => {
     await vi.waitFor(() => expect(document.activeElement).toBe(menu.field()));
 
     menu.type('Saga');
+    expect(menu.layer.querySelector('[role="alert"]')).toBeNull();
+    expect(menu.field()?.getAttribute('aria-invalid')).toBe('false');
     menu.pressStart();
     expect(menu.started).toEqual(['Saga']);
   });
