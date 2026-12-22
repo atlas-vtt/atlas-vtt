@@ -5,7 +5,8 @@ import { readExploredMasks, readSceneLevels } from '../levels/levelFile';
 import { exploredMaskOf } from '../levels/sceneLevels';
 import { groundLights, type GroundLight } from '../online/gm/book/litGround.ts';
 import { bookDrawsLight } from '../online/gm/book/litWhole.ts';
-import { floorFog, ownSightOn, type FloorFog, type LitSight, type Remembered } from '../online/gm/book/worldMapVeil.ts';
+import { someoneExplored } from '../online/gm/book/floorShows.ts';
+import { floorFog, isLitScene, ownSightOn, type FloorFog, type LitSight, type Remembered } from '../online/gm/book/worldMapVeil.ts';
 import { decodeMaskAlpha, type MaskDecoder } from '../online/gm/exploredMaskAlpha.ts';
 import type { MemoryFloor } from '../online/gm/memory/memoryPorts.ts';
 import type { SceneLevel } from '../types/sceneLevelTypes';
@@ -167,6 +168,13 @@ export class WorldMapRead {
       if (remembered !== null) own.set(player, remembered);
     }
     return { own };
+  }
+
+  /** The floors of a scene with levels that some player remembers exploring, as `sight` reads their memories. */
+  async explored(mapPath: string, scene: SceneRead, memories: PlayerMemories): Promise<ReadonlySet<string>> {
+    if (!isLitScene(scene)) return new Set();
+    const found = await Promise.all((scene.levels ?? []).map(async ({ id }) => (someoneExplored(await this.sight(mapPath, scene, id, memories)) ? [id] : [])));
+    return new Set(found.flat());
   }
 
   /** Keeps what this read read for the reads after it, in place of all kept before: what it did not ask for is let go of. */

@@ -6,7 +6,8 @@ import type { WorldMapLevel, WorldMapTree } from '../../../../src/app/online/gm/
 import { worldMapOf, type WorldMapFile } from '../../../../src/app/online/gm/book/worldMapLevels.ts';
 import { WorldMapSigns } from '../../../../src/app/online/gm/book/worldMapSigns.ts';
 import type { WorldMapVeil } from '../../../../src/app/online/gm/book/worldMapVeil.ts';
-import { parseWorldMap } from '../../../../src/app/online/protocol/index.ts';
+import { MAX_FOG_OPERATIONS, parseWorldMap } from '../../../../src/app/online/protocol/index.ts';
+import type { FloorAccess } from '../../../../src/app/services/playersFloors';
 
 const IMAGE = { image: { hash: 'a'.repeat(64), size: 10, mime: 'image/png' as const, id: 'e'.repeat(64) }, width: 1000, height: 1000 };
 const KEYS = ['world', 'sea', 'castle', 'castle#1', 'castle#2'];
@@ -14,7 +15,7 @@ const IDS = new Map(KEYS.map((key, index) => [key, String(index + 1).repeat(24)]
 const id = (key: string): string => IDS.get(key)!;
 
 const level = (key: string, more: Partial<WorldMapLevel> = {}): WorldMapLevel => ({ key, title: key, image: key, stretch: { x: 1, y: 1 }, entrances: [], ...more });
-const floor = (index: number, offered = true): Pick<WorldMapLevel, 'floor'> => ({ floor: { scene: 'castle', index, offered } });
+const floor = (index: number, access: FloorAccess = 'open'): Pick<WorldMapLevel, 'floor'> => ({ floor: { scene: 'castle', index, access } });
 const covering = (width: number): FogCoverage => fogCoverage({ a: { id: 'a', kind: 'fog', timestamp: 1, isErasing: false, type: 'rectangle', x: 0, y: 0, width, height: 1000 } });
 const fogged = (width: number): WorldMapVeil => ({ fog: [{ type: 'rectangle', erase: false, x: 0, y: 0, width, height: 1000 }], covered: covering(width), look: PLAIN_FOG_LOOK, placement: {} });
 /** A lit map of which Ana remembers the left half and nobody else anything. */
@@ -36,13 +37,13 @@ describe('a scene\'s floors on the players\' Map screen', () => {
   const tree = (floors: readonly WorldMapLevel[]): WorldMapTree => ({ root: 'world', levels: [level('world', { entrances: [{ x: 500, y: 500, to: 'castle' }] }), ...floors] });
 
   it('lie beside each other from the lowest up, those offered and the one a pin opens', () => {
-    const { map } = sent(tree([level('castle', floor(1, false)), level('castle#2', floor(2)), level('castle#1', floor(0))]));
+    const { map } = sent(tree([level('castle', floor(1, 'explored')), level('castle#2', floor(2)), level('castle#1', floor(0))]));
     expect(map.floors).toEqual([[id('castle#1'), id('castle'), id('castle#2')]]);
     expect(map.worlds).toBeUndefined();
   });
 
   it('leave out, without a word, a floor not offered and one that shows this player nothing', () => {
-    const { map } = sent(tree([level('castle', floor(0)), level('castle#1', { ...floor(1), veil: fogged(1000) }), level('castle#2', floor(2, false))]));
+    const { map } = sent(tree([level('castle', floor(0)), level('castle#1', { ...floor(1), veil: fogged(1000) }), level('castle#2', floor(2, 'explored'))]));
     expect(map.maps?.map((nested) => nested.id)).toEqual([id('castle')]);
     expect(map.floors).toBeUndefined();
     const partly = sent(tree([level('castle', floor(0)), level('castle#1', { ...floor(1), veil: fogged(400) })]));
@@ -50,10 +51,27 @@ describe('a scene\'s floors on the players\' Map screen', () => {
   });
 
   it('are each player\'s own: one is offered where that player remembers something of it', () => {
-    const lit = tree([level('castle', floor(0)), level('castle#1', { ...floor(1), veil: REMEMBERED })]);
+    const lit = tree([level('castle', floor(0)), level('castle#1', { ...floor(1, 'explored'), veil: REMEMBERED })]);
     expect(sent(lit, 'ana').map.floors).toHaveLength(1);
     expect(sent(lit, 'ben').map.floors).toBeUndefined();
     expect(JSON.stringify(sent(lit, 'ben').map)).not.toContain(id('castle#1'));
+  });
+
+  it('are asked for no image, and take none of the book\'s fog, where the floor is not this player\'s', () => {
+    const fog = (operations: number): WorldMapVeil => ({ ...fogged(1000), fog: Array.from({ length: operations }, () => fogged(1000).fog![0]!) });
+    const under = level('castle#2', { ...floor(2), veil: fog(2000) });
+    const crowded: WorldMapTree = { root: 'world', levels: [
+      level('world', { entrances: [{ x: 500, y: 500, to: 'castle' }] }),
+      level('castle', { ...floor(0), entrances: [{ x: 500, y: 500, to: 'sea' }] }),
+      level('castle#1', { ...floor(1, 'explored'), veil: REMEMBERED }), under,
+      // As much fog as the book has room for once the hidden floor's took nothing.
+      level('sea', { veil: { ...fogged(400), fog: Array.from({ length: MAX_FOG_OPERATIONS }, () => fogged(400).fog![0]!) } }),
+    ] };
+    const asked: string[] = [];
+    const file = worldMapOf(crowded, IDS, { image: (path) => { asked.push(path); return IMAGE; }, veils: { viewer: 'ben', art: () => ({ memory: null }) } });
+    expect(asked).not.toContain('castle#1');
+    expect(file?.map.maps?.map((nested) => nested.id)).toEqual([id('castle'), id('sea')]);
+    expect(file?.map.maps?.[1]?.veil?.fog).toHaveLength(MAX_FOG_OPERATIONS);
   });
 });
 

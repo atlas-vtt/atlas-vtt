@@ -1,6 +1,5 @@
 import type { SharedFogOperation, SharedMapPlacement } from '../../protocol/index.ts';
 import { fogCoverage, type FogCoverage } from '../../../fog/fogCoverage';
-import { fogCoversBox } from '../../../fog/fogCoversBox';
 import { readFogLook, type FogLook } from '../../../fog/fogLook';
 import { unitScaleOf } from '../../../lighting/lightingUnits';
 import { lightZoneList } from '../../../lighting/lightZones';
@@ -196,7 +195,7 @@ export function rememberedBy(memory: WorldMapMemory, viewer: string): Remembered
 }
 
 /** Whether players who see all of a lit map see it at a point: its light shows the map there, by the rule door badges follow (`mapShownAt`). */
-const lightShows = (light: WorldMapLight, point: Point): boolean => mapShownAt(SEES_ALL, light.ambient, light.lights.map(({ reach }) => reach))(point);
+export const lightShows = (light: WorldMapLight): ((point: Point) => boolean) => mapShownAt(SEES_ALL, light.ambient, light.lights.map(({ reach }) => reach));
 
 /**
  * Whether some player may see a point of a map's world: no fog covers it and, on a lit map, someone
@@ -205,7 +204,7 @@ const lightShows = (light: WorldMapLight, point: Point): boolean => mapShownAt(S
 export function mayShowAt(veil: WorldMapVeil | undefined, point: Point): boolean {
   if (veil === undefined) return true;
   if (veil.covered === null || veil.covered.covers(point)) return false;
-  if (veil.light !== undefined) return lightShows(veil.light, point);
+  if (veil.light !== undefined) return lightShows(veil.light)(point);
   const memories = veil.memory?.memories;
   return memories === undefined || ('party' in memories ? memories.party !== null : memories.own.size > 0);
 }
@@ -218,17 +217,9 @@ export function mayShowAt(veil: WorldMapVeil | undefined, point: Point): boolean
 export function shownAt(veil: WorldMapVeil | undefined, point: Point, world: MapSize | undefined, viewer: string): boolean | undefined {
   if (veil === undefined) return true;
   if (veil.covered === null || veil.covered.covers(point)) return false;
-  if (veil.light !== undefined) return lightShows(veil.light, point);
+  if (veil.light !== undefined) return lightShows(veil.light)(point);
   if (veil.memory === undefined) return true;
   const remembered = rememberedBy(veil.memory, viewer);
   if (remembered === null) return false;
   return world === undefined ? undefined : rememberedAt(remembered.remembered, world, point.x, point.y);
-}
-
-/** Whether `viewer`'s view of a map shows anything of it at all: some of it is neither under fog nor dark to them. `world`: the rectangle its image fills. */
-export function showsAnything(veil: WorldMapVeil | undefined, world: MapSize, viewer: string): boolean {
-  if (veil === undefined) return true;
-  if (veil.covered === null) return false;
-  if (veil.memory !== undefined && rememberedBy(veil.memory, viewer)?.remembered.alpha.some((share) => share > 0) !== true) return false;
-  return !fogCoversBox({ minX: 0, minY: 0, maxX: world.width, maxY: world.height }, veil.covered);
 }

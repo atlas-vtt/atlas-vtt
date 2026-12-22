@@ -1,6 +1,7 @@
 import type { FogEdge } from '../../../fog/fogEdge';
 import type { MapStretch } from '../../../grid/mapStretch';
 import type { MapAnnotations } from './bookAnnotations.ts';
+import type { FloorAccess } from '../../../services/playersFloors';
 import { gateSlot } from './gateSlot.ts';
 import type { WorldMapVeil } from './worldMapVeil.ts';
 
@@ -65,8 +66,8 @@ export interface WorldMapFloor {
   readonly scene: string;
   /** The floor's place in the scene, the lowest 0. It is never sent: players learn of no floor they may not see. */
   readonly index: number;
-  /** Whether players come to it from any other floor of the scene (`floorOnPlayersMap`), or only by a pin that opens it. */
-  readonly offered: boolean;
+  /** Which players come to it from any other floor of the scene (`floorAccess`); the others only by a pin that opens it. */
+  readonly access: FloorAccess;
 }
 
 /** One map players may be shown: the world map, or a map its pins lead into. */

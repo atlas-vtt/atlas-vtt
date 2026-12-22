@@ -1,12 +1,13 @@
 import React, { useEffect, useId, useState } from 'react';
-import { ArrowDown, ArrowUp, House, Image, Layers, Map as MapIcon, MapMinus, Move, Replace, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, House, Image, Layers, Map as MapIcon, MapMinus, MapPin, Move, Replace, Trash2 } from 'lucide-react';
 import { ToggleSwitch } from '../../../packages/components/primitives/Toggle';
 import { MAX_LEVELS_SHOWN_BELOW } from '../../../levels/levelStack';
 import { cn } from '../../../../utils/cn';
 import { LabelTooltip } from '../../../packages/components/primitives/tooltip';
 import type { LevelElevation, SceneLevel } from '../../../types/sceneLevelTypes';
-import { t } from '../../../i18n';
+import { t, type MessageKey } from '../../../i18n';
 import { LevelRoofSettings } from './SceneLevelRoof';
+import type { PlayersFloor } from './usePlayersFloors';
 
 /** What a level has among the scene's other levels. */
 interface LevelAmongOthers {
@@ -24,8 +25,8 @@ interface LevelAmongOthers {
   onSees: (id: string, seen: boolean) => void;
   /** The transparent parts of its map are openings, or floor. */
   onOpenArt: (open: boolean) => void;
-  /** Whether online players may switch to it on their Map screen, and the switch; unset where there is no online play, or it has no map. */
-  players?: { readonly may: boolean; readonly onChange: (may: boolean) => void } | undefined;
+  /** How online players open it on their Map screen, and the switch; unset where there is no online play, or it has no map. */
+  players?: { readonly floor: PlayersFloor; readonly onChange: (may: boolean) => void } | undefined;
 }
 
 interface SceneLevelRowProps {
@@ -98,6 +99,18 @@ function RowButton({ label, icon, onClick, disabled = false, destructive = false
       </button>
     </LabelTooltip>
   );
+}
+
+const PLAYERS_FLOOR: Readonly<Record<PlayersFloor, { readonly icon: React.ReactNode; readonly label: MessageKey }>> = {
+  open: { icon: <MapIcon />, label: 'levels.onPlayersMap' },
+  pin: { icon: <MapPin />, label: 'levels.playersByPin' },
+  shut: { icon: <MapMinus />, label: 'levels.notForPlayers' },
+};
+
+/** Says how online players open a level on their Map screen, and opens it to them, or shuts it where it is open. */
+function PlayersButton({ name, floor, onChange }: { name: string } & NonNullable<LevelAmongOthers['players']>): React.ReactElement {
+  const { icon, label } = PLAYERS_FLOOR[floor];
+  return <RowButton label={t(label, { name })} icon={icon} pressed={floor === 'open'} onClick={() => onChange(floor !== 'open')} />;
 }
 
 /** A switch named by the text beside it. */
@@ -179,7 +192,7 @@ export function SceneLevelRow(props: SceneLevelRowProps): React.ReactElement {
                 onClick={() => setShowsBelow(!showsBelow)}
               />
               <RowButton label={t('levels.roof', { name })} icon={<House />} expanded={showsRoof} onClick={() => setShowsRoof(!showsRoof)} />
-              {among.players && <RowButton label={t('levels.onPlayersMap', { name })} icon={among.players.may ? <MapIcon /> : <MapMinus />} pressed={among.players.may} onClick={() => among.players?.onChange(!among.players.may)} />}
+              {among.players && <PlayersButton name={name} {...among.players} />}
               <RowButton label={t('levels.delete', { name })} icon={<Trash2 />} destructive onClick={among.onDelete} />
             </>
           )}

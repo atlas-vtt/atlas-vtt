@@ -5,7 +5,9 @@ import { clippedLine } from './bookTexts.ts';
 import { bookVeilOf, FogBudget, type VeilArt } from './bookVeils.ts';
 import type { MapImage } from './mapImages.ts';
 import type { WorldMapLevel, WorldMapSign, WorldMapTree } from './worldMapGate.ts';
-import { rememberedBy, showsAnything, shownAt, type Remembered, type WorldMapVeil } from './worldMapVeil.ts';
+import { hasExplored, hidesWhole, showsAnything } from './floorShows.ts';
+import { rememberedBy, shownAt, type Remembered, type WorldMapVeil } from './worldMapVeil.ts';
+import { mayKnowFloor } from '../../../services/playersFloors';
 
 /** What a map is called where its name has nothing to show. */
 const UNNAMED_MAP = 'Map';
@@ -67,18 +69,24 @@ function shownOn({ level, image, veil, viewer }: Reaching, point: { readonly x: 
   return shownAt(veil, point, image === undefined ? undefined : imageWorldRect({ width: image.width, height: image.height }, level.stretch), viewer);
 }
 
-/** Whether players come to a floor from the scene's others: one offered to them that shows this viewer anything; undefined while its image, still read, is needed to tell. */
-function offersItself({ level, image, veil, viewer }: Reaching): boolean | undefined {
-  if (level.floor?.offered !== true) return false;
+/**
+ * Whether the viewer comes to a floor from the scene's others: one they may know (`mayKnowFloor`) that
+ * shows them anything. Undefined while only its image, still read, can tell; it is not asked for where
+ * the floor is not theirs, or its veil hides all of it whatever it shows.
+ */
+function offersItself(level: WorldMapLevel, viewer: string, look: WorldMapLook): boolean | undefined {
+  const { floor, veil } = level;
+  if (floor === undefined || !mayKnowFloor(floor.access, hasExplored(veil, viewer)) || hidesWhole(veil, viewer)) return false;
   if (veil === undefined) return true;
-  return image === undefined ? undefined : showsAnything(veil, imageWorldRect({ width: image.width, height: image.height }, level.stretch), viewer);
+  const image = look.image(level.image);
+  return image === undefined ? undefined : image !== null && showsAnything(veil, image, level.stretch, viewer);
 }
 
 /**
  * The maps players reach from the world map, nearest first: only through maps that have an image,
  * by entrances their veils do not hide from the viewer, and without a veil unless the page draws one;
- * the campaign's other world maps at once, and from a floor of a scene its other floors that are
- * offered and show the viewer anything (`offersItself`), so none learns of a floor that shows nothing.
+ * the campaign's other world maps at once, and from a floor of a scene its other floors that offer
+ * themselves (`offersItself`), so none learns of a floor that shows them nothing, nor is its image read or its fog counted.
  * `MAX_BOOK_MAPS` of them besides the world map, and whether an image is still read. A map's image is
  * asked for once it is reached, and the way on from a map whose image is read meanwhile is followed
  * wherever its veil tells without the image (all of it but what a player remembers). Their fog
@@ -100,6 +108,8 @@ function reachable(tree: WorldMapTree, look: WorldMapLook): { readonly found: Re
   const worlds = [tree.root, ...(tree.worlds ?? []).filter((key) => key !== tree.root)];
   const found = worlds.map((key) => reach(byKey.get(key))).filter((world): world is Reaching => world !== null);
   const seen = new Set(found.map((world) => world.level.key));
+  /** Floors looked at that do not offer themselves: a pin may still open them. */
+  const passed = new Set<string>();
   const add = (next: Reaching | null): void => {
     if (next === null || found.length > MAX_BOOK_MAPS) return;
     seen.add(next.level.key);
@@ -114,11 +124,12 @@ function reachable(tree: WorldMapTree, look: WorldMapLook): { readonly found: Re
       if (shown === true) add(reach(byKey.get(entrance.to)));
     }
     for (const level of tree.levels) {
-      if (level.floor === undefined || level.floor.scene !== from.level.floor?.scene || seen.has(level.key) || !level.floor.offered) continue;
-      const next = reach(level);
-      const offered = next === null ? false : offersItself(next);
+      if (level.floor === undefined || level.floor.scene !== from.level.floor?.scene || seen.has(level.key) || passed.has(level.key)) continue;
+      if (look.veils === undefined && level.veil !== undefined) continue;
+      const offered = offersItself(level, viewer, look);
       reading ||= offered === undefined;
-      if (offered === true) add(next);
+      if (offered === true) add(reach(level));
+      else passed.add(level.key);
     }
   }
   return { found, reading };
