@@ -115,13 +115,11 @@ export interface BookRestMessage {
   readonly spends: readonly number[];
   /** The actions picked in the button's steps, in the order the steps come (a GM of level 3 or above reads them). */
   readonly picks?: readonly BookRestPick[];
-  /** The GM's call this answers (`BookRestCall`): it is taken without another word of the GM's. */
-  readonly call?: string;
 }
 
 /**
  * The GM calls a rest for the party, and this player's character asks its player something for it:
- * the button `button` of their sheet, whose request names the call. `call` null: the call waits for
+ * the button `button` of their sheet, whose request is then taken without another word of the GM's. `call` null: the call waits for
  * this player no longer.
  */
 export type BookRestCall = { readonly t: 'book-rest-call'; readonly call: null } | { readonly t: 'book-rest-call'; readonly call: string; readonly button: string };
@@ -266,11 +264,11 @@ function parsePicks(value: unknown): BookRestPick[] | null | undefined {
 
 /** A rest request as the GM reads it, or null when it is malformed. Whether it fits the sheet is the GM's to check. */
 export function parseBookRestMessage(value: Record<string, unknown>): BookRestMessage | null {
-  const { request, character, button, spends, call } = value;
+  const { request, character, button, spends } = value;
   if (!isRestId(request) || !isRestId(character) || !isRecoveryId(button) || !isUnitList(spends)) return null;
   const picks = parsePicks(value.picks);
   if (picks === null) return null;
-  return { t: 'book-rest', request, character, button, spends: [...spends], ...(picks !== undefined && picks.length > 0 && { picks }), ...(isRestId(call) && { call }) };
+  return { t: 'book-rest', request, character, button, spends: [...spends], ...(picks !== undefined && picks.length > 0 && { picks }) };
 }
 
 /** The GM's answer to a rest request as the page reads it (an outcome it does not know as `refused`), or null when it is malformed. */

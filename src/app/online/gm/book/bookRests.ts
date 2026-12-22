@@ -56,7 +56,11 @@ export class BookRests {
     this.sheets = new CharacterRests({ randomId: () => host.randomId(), offers: (path, character) => host.rests.offers(path, character) });
     this.requests = new RestRequests({
       check: (path, character, request) => host.rests.check(path, character, request, this.alliesOf(character)),
-      take: (path, character, request) => host.rests.take(path, character, request, this.alliesOf(character)),
+      take: async (path, character, request) => {
+        const outcome = await host.rests.take(path, character, request, this.alliesOf(character));
+        if (outcome === 'done') this.party.took(character, request.button);
+        return outcome;
+      },
       plays: (player, character) => host.character(player)?.key === character,
       answer: (player, answer) => host.answer(player, answer.request, answer.outcome),
       rested: (player, character) => {
@@ -115,7 +119,7 @@ export class BookRests {
     const picks = character === null ? null : this.picksOf(character, message.picks ?? []);
     const fits = character !== null && key === character.key && path !== null && picks !== null;
     const ask = { button: message.button, spends: message.spends, ...(picks !== null && picks.length > 0 && { picks }) };
-    const taken = fits ? this.party.answer(from, key, message.call, ask) : null;
+    const taken = fits ? this.party.answer(from, key, ask) : null;
     if (taken !== null) return void taken.then((outcome) => this.host.answer(from, message.request, outcome));
     const asked = fits && this.requests.ask({ player: from, request: message.request, character: key, characterId: message.character, name: character.sheet.name || UNNAMED, path, ask });
     if (!asked) this.host.answer(from, message.request, 'refused');

@@ -107,6 +107,6 @@ export class OffMapRolls {
   private tokensOf(player: string): Readonly<Record<string, TokenEntity>> {
     const character = this.ports.character(player);
     if (character === null) return {};
-    return { [OWN]: { id: OWN, kind: 'character', name: character.sheet.name, imagePath: character.imagePath, x: 0, y: 0, ...(character.statblockPath !== null && { statblockPath: character.statblockPath }) } as TokenEntity };
+    return { [OWN]: { id: OWN, kind: 'character', name: character.sheet.name, imagePath: character.imagePath, x: 0, y: 0, ...(character.statblockPath !== null && { statblockPath: character.statblockPath }) } };
   }
 }

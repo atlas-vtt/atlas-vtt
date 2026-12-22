@@ -81,7 +81,7 @@ describe('a rest for the party', () => {
     const read = last === undefined ? null : parseGmMessage(last);
     return ((read?.t === 'book-statblock' ? read.statblock : null) as BookStatblock).characterId!;
   };
-  const answer = (more: Record<string, unknown>): void => table.from(ANA, { t: 'book-rest', request: 'a'.repeat(24), character: sheetId(ANA), button: 'short', spends: [2], ...more });
+  const answer = (more: Record<string, unknown> = {}): void => table.from(ANA, { t: 'book-rest', request: 'a'.repeat(24), character: sheetId(ANA), button: 'short', spends: [2], ...more });
 
   it('is offered by its name whatever the templates call it, to those whose sheet has it', () => {
     expect(party().options()).toEqual([
@@ -97,7 +97,7 @@ describe('a rest for the party', () => {
     const [call] = calls(ANA);
     expect(call).toMatchObject({ button: 'short' });
     expect(calls(BEN)).toEqual([]);
-    answer({ call: call?.call });
+    answer();
     await advance(0);
     expect(taken[1]).toEqual({ character: 'pc-brannoch', request: { button: 'short', spends: [2] } });
     expect(table.online.table!.rests.cards()).toEqual([]);
@@ -106,14 +106,26 @@ describe('a rest for the party', () => {
     expect(calls(ANA).at(-1)).toEqual({ t: 'book-rest-call', call: null });
   });
 
-  it('takes no answer to a call that is over, or for another rest: such a request waits for the GM as ever', async () => {
+  it('takes no request once the call is over, or for another rest: it waits for the GM as ever', async () => {
     await party().start('Short rest', ['pc-brannoch']);
-    const { call } = calls(ANA)[0]!;
+    answer({ button: 'long', spends: [] });
     party().end();
-    answer({ call });
+    answer();
     await advance(0);
     expect(taken).toEqual([]);
     expect(table.online.table!.rests.cards()).toHaveLength(1);
+  });
+
+  it('rests a character once, who had asked for the same rest before the GM called it', async () => {
+    const { rests } = table.online.table!;
+    answer();
+    await advance(ARM_MS + 100);
+    await party().start('Short rest', ['pc-brannoch']);
+    rests.approve(rests.cards()[0]!.key);
+    await advance(0);
+    expect(party().view()).toBeNull();
+    await party().finish();
+    expect(taken).toHaveLength(1);
   });
 
   it('rests those who have not answered as they are, and leaves out whom the GM did not tick', async () => {
@@ -132,7 +144,7 @@ describe('a rest for the party', () => {
   it('approves requests for the same rest together, once each takes an answer', async () => {
     const { rests } = table.online.table!;
     table.from(BEN, { t: 'book-rest', request: 'b'.repeat(24), character: sheetId(BEN), button: 'kurz', spends: [] });
-    answer({});
+    answer();
     await advance(ARM_MS + 100);
     const [together, ...others] = sameRestCards(rests.cards(), rests);
     expect(others).toEqual([]);

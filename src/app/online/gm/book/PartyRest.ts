@@ -93,12 +93,22 @@ export class PartyRest {
     if (failed.length > 0) this.ports.untaken(failed, name);
   }
 
-  /** A player's answer to the call: taken at once; null where no call waits for it, and the request is one like any other. */
-  answer(player: string, key: string, call: string | undefined, ask: RestRequest): Promise<TakenRest> | null {
-    const member = this.call !== null && this.call.id === call ? this.call.waiting.find((each) => each.player === player && each.key === key && each.button === ask.button) : undefined;
+  /**
+   * A player's request for the rest the GM called and that waits for them, however they came to ask
+   * (a page from before calls knows none): taken at once. Null where no call waits for it, and the
+   * request is one like any other.
+   */
+  answer(player: string, key: string, ask: RestRequest): Promise<TakenRest> | null {
+    const member = this.call?.waiting.find((each) => each.player === player && each.key === key && each.button === ask.button);
     if (member === undefined) return null;
     this.settle([member]);
     return this.take(member, ask);
+  }
+
+  /** A character took the rest another way, by a request the GM approved: the call waits for them no longer. */
+  took(key: string, button: string): void {
+    const members = this.call?.waiting.filter((each) => each.key === key && each.button === button) ?? [];
+    if (members.length > 0) this.settle(members);
   }
 
   /** Those who have not answered rest as they are: nothing spent. One whose rest needs a choice is told of and left out. */

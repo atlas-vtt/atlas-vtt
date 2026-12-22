@@ -1,5 +1,5 @@
 import React, { useMemo, useSyncExternalStore } from 'react';
-import { HandHelping } from 'lucide-react';
+import { Gift } from 'lucide-react';
 import type { App } from 'obsidian';
 import { AbilityReceivers, type AbilityReceiver } from '../../../characters/abilities/AbilityReceivers';
 import { giveAbilityWithNotice } from '../../../characters/abilities/giveAbility';
@@ -38,5 +38,5 @@ export function AbilityGiveButton({ app, notePath, className }: AbilityGiveButto
   const source = useMemo(() => AbilityReceivers.forApp(app), [app]);
   const receivers = useSyncExternalStore(source.subscribe, source.current, source.current);
   if (receivers.length === 0) return null;
-  return <ActionsMenuButton label={t('statblock.give.label')} icon={HandHelping} {...(className !== undefined && { className })} entries={entriesFor(app, notePath, receivers)} />;
+  return <ActionsMenuButton label={t('statblock.give.label')} icon={Gift} {...(className !== undefined && { className })} entries={entriesFor(app, notePath, receivers)} />;
 }
