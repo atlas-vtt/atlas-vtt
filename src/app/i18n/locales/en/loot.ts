@@ -23,6 +23,7 @@ export const loot = {
   'loot.give.more': 'Give more',
   'loot.give.noCharacter': 'No character',
   'loot.give.quantity': 'Quantity',
+  'loot.give.short': '{item} given to {name}. There was no room for {count} more.',
   'loot.history.empty': 'Rolls from every map of this collection are kept here',
   'loot.history.remove': 'Remove this roll',
   'loot.items': { one: '{count} item', other: '{count} items' },

@@ -23,6 +23,7 @@ export const loot: Translation = {
   'loot.give.more': 'Mehr geben',
   'loot.give.noCharacter': 'Kein Charakter',
   'loot.give.quantity': 'Menge',
+  'loot.give.short': '{item} an {name} gegeben. Für {count} weitere war kein Platz.',
   'loot.history.empty': 'Würfe von jeder Karte dieser Sammlung werden hier aufbewahrt',
   'loot.history.remove': 'Diesen Wurf entfernen',
   'loot.items': { one: '{count} Gegenstand', other: '{count} Gegenstände' },

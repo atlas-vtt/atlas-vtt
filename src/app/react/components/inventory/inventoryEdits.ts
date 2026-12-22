@@ -5,6 +5,7 @@ import { newItemId, roomIn, withItems, withoutItems } from '../../../online/gm/b
 import type { StoredBook } from '../../../online/gm/book/bookStore';
 import { showNotice, showNoticeWithAction } from '../../../ui/notice';
 import { t } from '../../../i18n';
+import { givenText } from '../loot/givenText';
 
 /** How long an item just removed can be brought back. */
 const UNDO_MS = 8000;
@@ -27,20 +28,22 @@ export function removeStack(app: App, place: InventoryPlace, stack: ItemStack): 
   const before = inventoryAt(app, place);
   const removed = before.items.filter(({ id }) => stack.ids.includes(id));
   if (removed.length === 0 || !editInventory(app, place, (book) => withoutItems(book, stack.ids))) return;
+  /** The book with what of the stack it has not got back by itself, as with the file of another device: that stays as it came. */
+  const restored = (book: StoredBook): StoredBook | null => {
+    const missing = removed.filter(({ id }) => !book.items.some((item) => item.id === id));
+    return withItems(book, missing, before.equipped.filter(({ item }) => missing.some(({ id }) => id === item)));
+  };
   const offerBack = (): void => void showNoticeWithAction(t('inventory.removed', { item: stack.item.name }), t('inventory.undo'), () => {
-    const worn = before.equipped.filter(({ item }) => stack.ids.includes(item));
-    // What came back by itself, as with the file of another device, is not brought back a second time.
-    if (editInventory(app, place, (book) => withItems(book, removed.filter(({ id }) => !book.items.some((item) => item.id === id)), worn))) return;
+    if (editInventory(app, place, restored)) return;
     showNotice(t('inventory.full'));
     offerBack();
   }, UNDO_MS);
   offerBack();
 }
 
-/** Moves a stack to another inventory of the campaign, and says so. */
+/** Moves a stack to another inventory of the campaign, as many copies as it has room for, and says so. */
 export function moveStack(app: App, from: InventoryPlace, to: InventoryPlace, stack: ItemStack, name: string): void {
-  const values = { item: stack.ids.length > 1 ? t('loot.give.copies', { count: stack.ids.length, item: stack.item.name }) : stack.item.name, name };
-  showNotice(moveBetweenInventories(app, from, to, stack.ids) ? t('loot.give.done', values) : t('loot.give.failed', values));
+  showNotice(givenText(stack.item.name, name, moveBetweenInventories(app, from, to, stack.ids), stack.ids.length));
 }
 
 /** Changes a purse as its fields were changed: from what they showed to what they say (`editedPurse`). */

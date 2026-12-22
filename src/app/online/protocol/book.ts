@@ -87,8 +87,8 @@ export type BookMessage =
 /**
  * What a player writes into their own book. The GM keeps it and answers a refused one with the whole
  * book. A purse written with `from`, what the page showed when it was edited, is a change against that
- * (`editedPurse`), and the GM answers with the bag where it comes out otherwise than the page shows it;
- * without it, as an older page sends it, it takes the purse's place.
+ * (`editedPurse`), and the GM answers with the bag where the purse was another by then; without it, as
+ * an older page sends it, it takes the purse's place. An edit of the bag may carry a number (`NumberedEdit`).
  */
 export type PlayerBookMessage =
   | { readonly t: 'book-item-delete'; readonly id: string }

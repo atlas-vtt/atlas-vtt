@@ -11,6 +11,13 @@
   }
 }
 
+// Bases lets a long name run on to the cell's edge, over that room.
+.atlas-base-give-cell .bases-table-cell > .internal-link {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .atlas-base-give {
   position: absolute;
   inset-inline-end: $spacing-xs;

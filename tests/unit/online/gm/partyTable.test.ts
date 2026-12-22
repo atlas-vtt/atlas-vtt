@@ -76,18 +76,18 @@ describe('the party\'s inventory at a running table', () => {
     expect(read(pages.heard('book-party')[ANA])).toEqual([{ t: 'book-party', party: { items: [item(1, 'Horn')], purse: [{ name: 'Gold', amount: 5 }] } }]);
 
     const since = pages.mark();
-    from(ANA, { t: 'book-party-take', items: [id(1)] });
-    from(BEN, { t: 'book-party-take', items: [id(1)] });
+    from(ANA, { t: 'book-party-take', items: [id(1)], count: 1 });
+    from(BEN, { t: 'book-party-take', items: [id(1)], count: 1 });
     await advance(100);
     expect(shelf.of('lib-brannoch').items.map(({ name }) => name)).toEqual(['Horn']);
     expect(shelf.of('lib-mira').items).toEqual([]);
     expect(shelf.of(PARTY_BOOK).items).toEqual([]);
-    expect(pages.since(since, 'book-party-refused')).toEqual({ [BEN]: [{ t: 'book-party-refused', reason: 'gone' }] });
+    expect(pages.since(since, 'book-party-refused')).toEqual({ [BEN]: [{ t: 'book-party-refused', reason: 'gone', item: id(1) }] });
     expect(Object.keys(pages.since(since, 'book-bag'))).toEqual([ANA]);
     expect(Object.keys(pages.since(since, 'book-party')).sort()).toEqual([ANA, BEN]);
 
     // What is another's cannot be given away, and a player without a character moves nothing.
-    from(BEN, { t: 'book-party-give', items: [id(1)] });
+    from(BEN, { t: 'book-party-give', items: [id(1)], count: 1 });
     from(CAL, { t: 'book-party-coins', coin: 'Gold', amount: -5 });
     await advance(100);
     expect(shelf.of('lib-brannoch').items).toHaveLength(1);
@@ -137,6 +137,59 @@ describe('the party\'s inventory at a running table', () => {
     await advance(100);
     expect(shelf.of('lib-brannoch').purse).toEqual([{ name: 'Gold', amount: 61 }]);
     expect(read(pages.since(since, 'book-bag')[ANA]).at(-1)).toMatchObject({ bag: { purse: [{ name: 'Gold', amount: 61 }] } });
+    online.stop();
+  });
+
+  it('answers every purse edit that began with another purse than the GM holds, also where it comes to what the player wrote', async () => {
+    const source = campaignSource();
+    const held = [{ name: 'Gold', amount: 37 }, { name: 'Silver', amount: 4 }];
+    source.write('lib-brannoch', { ...EMPTY_BOOK, purse: held });
+    const shelf = new BookShelf(source);
+    const { online, pages, from } = await openTable(shelf, PLAYERS, undefined, undefined, HEROES);
+    from(ANA, { t: 'book-parts', bag: true });
+    await advance(100);
+    for (const purse of [[{ name: 'Gold', amount: 0 }, held[1]], [held[1]]]) {
+      // The GM took 20 while the player spent it all, or took the row away.
+      source.edit('lib-brannoch', { ...EMPTY_BOOK, purse: [{ name: 'Gold', amount: 17 }, held[1]!] });
+      const since = pages.mark();
+      from(ANA, { t: 'book-purse', purse, from: held });
+      await advance(100);
+      expect(shelf.of('lib-brannoch').purse).toEqual(purse);
+      expect(read(pages.since(since, 'book-bag')[ANA])).toMatchObject([{ bag: { purse } }]);
+    }
+    online.stop();
+  });
+
+  it('says in every bag which of the page\'s edits is in it, so one that crossed a later edit does not undo it', async () => {
+    const source = campaignSource();
+    source.write('lib-brannoch', { ...EMPTY_BOOK, items: [item(1, 'Horn'), item(2, 'Axe'), item(3, 'Rope')] });
+    const { online, pages, from } = await openTable(new BookShelf(source), PLAYERS, undefined, undefined, HEROES);
+    from(ANA, { t: 'book-parts', bag: true });
+    from(ANA, { t: 'book-item-delete', id: id(3), edit: 41 });
+    await advance(100);
+    const since = pages.mark();
+    from(ANA, { t: 'book-party-give', items: [id(1)], count: 1 });
+    from(ANA, { t: 'book-equip', item: id(2), slot: 'main-hand', edit: 42 });
+    from(ANA, { t: 'book-party-take', items: [id(1)], count: 1 });
+    await advance(100);
+    expect(read(pages.since(since, 'book-bag')[ANA])).toMatchObject([{ heard: 41, bag: { equipped: [] } }, { heard: 42, bag: { equipped: [{ slot: 'main-hand', item: id(2) }] } }]);
+    online.stop();
+  });
+
+  it('writes a move down at once, and tells a player of the copies that had no room', async () => {
+    const source = Object.assign(campaignSource(), { flush: vi.fn() });
+    source.write(PARTY_BOOK, { ...EMPTY_BOOK, items: Array.from({ length: 199 }, (_, count) => item(count + 100, 'Stone')) });
+    source.write('lib-brannoch', { ...EMPTY_BOOK, items: [item(1, 'Horn'), item(2, 'Horn')] });
+    const { online, pages, from } = await openTable(new BookShelf(source), PLAYERS, undefined, undefined, HEROES);
+    from(ANA, { t: 'book-parts', bag: true });
+    await advance(100);
+    const since = pages.mark();
+    source.flush.mockClear();
+    from(ANA, { t: 'book-party-give', items: [id(2), id(1)], count: 2 });
+    expect(source.flush).toHaveBeenCalledOnce();
+    await advance(100);
+    expect(read(pages.since(since, 'book-party-refused')[ANA])).toEqual([{ t: 'book-party-refused', reason: 'full', item: id(2), moved: 1 }]);
+    expect(source.read('lib-brannoch')?.items).toEqual([item(1, 'Horn')]);
     online.stop();
   });
 

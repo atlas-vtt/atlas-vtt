@@ -12,6 +12,8 @@ export interface BookSource {
   write(characterId: string, book: StoredBook): boolean;
   /** Calls `listener` after every change of a book it keeps, whoever made it; returns the way to stop. A source without it is changed by its shelf alone. */
   onChange?(listener: (change: BookChange) => void): () => void;
+  /** Writes every change that still waits; a source without it lets none wait. */
+  flush?(): void;
 }
 
 /**
@@ -43,6 +45,11 @@ export class BookShelf {
     return this.source.onChange?.((change) => {
       if (change.byGm) listener(change);
     }) ?? ((): void => undefined);
+  }
+
+  /** Writes down now what the source would write a moment later. */
+  writeDown(): void {
+    this.source.flush?.();
   }
 
   /** Keeps a character's book as it is now. */
