@@ -48,19 +48,16 @@ export interface ShownQuest<T> {
 
 /**
  * The quests a book shows, in its order: those still before the party first, then those behind it, each
- * followed by those that are part of it; none the GM hides, and nothing that tells of one (a part of a
- * hidden quest stands by itself); no more than a book holds.
+ * followed by those that are part of it; no more than a book holds. None the GM hides, and nothing that
+ * tells of one: a part of a hidden quest stands where that would, and names none it is part of.
  */
 export function bookQuestOrder<T extends Pick<Quest, 'status'>>(quests: readonly T[], parentOf: (quest: T) => T | undefined = () => undefined): ShownQuest<T>[] {
-  const shown = new Set<T>(quests.filter(isQuestForPlayers));
-  const open = [...shown].filter((quest) => !isQuestOver(quest));
-  const outline = questOutline([...open, ...[...shown].filter(isQuestOver)], (quest) => {
+  const outline = questOutline([...quests.filter((quest) => !isQuestOver(quest)), ...quests.filter(isQuestOver)], (quest) => {
     const parent = parentOf(quest);
-    // An open quest does not stand under one that is behind the party.
-    return parent !== undefined && shown.has(parent) && (isQuestOver(quest) || !isQuestOver(parent)) ? parent : undefined;
+    if (parent === undefined) return undefined;
+    // An open quest does not stand under one that is behind the party, nor one behind it where a hidden one would among the open.
+    return isQuestOver(quest) ? (isQuestForPlayers(parent) ? parent : undefined) : isQuestOver(parent) ? undefined : parent;
   });
-  return outline.map(({ quest }) => {
-    const parent = parentOf(quest);
-    return { quest, parent: parent !== undefined && shown.has(parent) ? parent : undefined };
-  }).slice(0, MAX_BOOK_QUESTS);
+  return outline.filter(({ quest }) => isQuestForPlayers(quest)).slice(0, MAX_BOOK_QUESTS)
+    .map(({ quest, parent }) => ({ quest, parent: parent !== undefined && isQuestForPlayers(parent) ? parent : undefined }));
 }

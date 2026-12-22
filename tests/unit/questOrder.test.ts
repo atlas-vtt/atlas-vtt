@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import type { App } from 'obsidian';
+import { Menu, type App } from 'obsidian';
 import { QuestIndex } from '../../src/app/campaigns/quests/QuestIndex';
 import { createQuestNote, setQuestOrder, setQuestParent } from '../../src/app/campaigns/quests/questNotes';
 import { questOutline } from '../../src/app/campaigns/quests/questOutline';
 import { byQuestOrder, readQuest } from '../../src/app/campaigns/quests/questProperties';
 import type { Quest } from '../../src/app/campaigns/quests/questTypes';
+import { openQuestMenu } from '../../src/app/react/components/dashboard/quests/questMenu';
 import { bookQuestOrder } from '../../src/app/online/gm/book/bookQuests';
+import type { Menu as MockMenu } from '../mocks/obsidian';
 import { questVault } from '../mocks/questVault';
 
 const read = (title: string, more: Record<string, unknown> = {}): Quest =>
@@ -66,5 +68,28 @@ describe('quests inside quests', () => {
     const parents: Record<string, string> = { Mill: 'Crown', Clue: 'Plot', Ferry: 'Crown' };
     const shown = bookQuestOrder(quests, (quest) => quests.find((other) => other.title === parents[quest.title]));
     expect(shown.map(({ quest, parent }) => [quest.title, parent?.title])).toEqual([['Crown', undefined], ['Mill', 'Crown'], ['Ferry', 'Crown'], ['Clue', undefined], ['Old', undefined]]);
+  });
+
+  it('never name a parent to players where the parents lead in a ring', () => {
+    const quests = [read('Crown', { status: 'open' }), read('Mill', { status: 'open' })];
+    expect(bookQuestOrder(quests, (quest) => quests.find((other) => other !== quest)).map(({ quest, parent }) => [quest.title, parent])).toEqual([['Crown', undefined], ['Mill', undefined]]);
+  });
+
+  it('stand where the hidden quest they are part of would, and one that is over stands with those behind the party', () => {
+    const quests = [read('Plot', { status: 'hidden' }), read('Crown', { status: 'open' }), read('Clue', { status: 'open' }), read('Trail', { status: 'done' })];
+    const parents: Record<string, string> = { Clue: 'Plot', Trail: 'Plot' };
+    const shown = bookQuestOrder(quests, (quest) => quests.find((other) => other.title === parents[quest.title]));
+    expect(shown.map(({ quest, parent }) => [quest.title, parent])).toEqual([['Clue', undefined], ['Crown', undefined], ['Trail', undefined]]);
+  });
+
+  it('are offered as the one an open quest is part of only while they are open themselves', () => {
+    const [crown, mill, old, lost] = [read('Crown', { status: 'open' }), read('Mill', { status: 'active' }), read('Old', { status: 'done' }), read('Lost', { status: 'failed' })];
+    const outline = questOutline([crown, mill, old, lost], () => undefined);
+    const offered = (quest: Quest): string[] => {
+      openQuestMenu({} as App, { nativeEvent: { clientX: 0, clientY: 0 } } as React.MouseEvent, quest, outline, () => undefined);
+      return (Menu as unknown as typeof MockMenu).shown?.items.slice(3).map((item) => item.title) ?? [];
+    };
+    expect(offered(crown)).toEqual(['Mill']);
+    expect(offered(old)).toEqual(['Crown', 'Mill', 'Lost']);
   });
 });

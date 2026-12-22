@@ -1,7 +1,7 @@
 import { Menu, type App } from 'obsidian';
 import type { OutlineEntry } from '../../../../campaigns/quests/questOutline';
 import { setQuestParent } from '../../../../campaigns/quests/questNotes';
-import type { Quest } from '../../../../campaigns/quests/questTypes';
+import { isQuestOver, type Quest } from '../../../../campaigns/quests/questTypes';
 import { t } from '../../../../i18n';
 import { runInBackground } from '../../../../utils/backgroundTask';
 
@@ -24,7 +24,8 @@ export function openQuestMenu(app: App, event: React.MouseEvent, quest: Quest, o
   menu.addSeparator();
   menu.addItem((item) => item.setTitle(t('quest.partOf')).setIsLabel(true));
   menu.addItem((item) => item.setTitle(t('quest.partOfNone')).setChecked(parent === undefined).onClick(() => place(null)));
-  for (const { quest: other } of outline.filter((entry) => !isWithin(entry.quest, quest, outline)).slice(0, MAX_OFFERED)) {
+  // An open quest never stands under one that is behind the party (`bookQuestOrder`).
+  for (const { quest: other } of outline.filter((entry) => !isWithin(entry.quest, quest, outline) && (isQuestOver(quest) || !isQuestOver(entry.quest))).slice(0, MAX_OFFERED)) {
     menu.addItem((item) => item.setTitle(other.title).setChecked(other === parent).onClick(() => place(other.path)));
   }
   menu.showAtMouseEvent(event.nativeEvent);
