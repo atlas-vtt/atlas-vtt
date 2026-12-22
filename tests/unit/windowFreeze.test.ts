@@ -119,6 +119,19 @@ describe('freezing the player window while play goes on', () => {
     expect(rig.service.isFrozen()).toBe(false);
   });
 
+  it('keeps a pause\'s freeze the pause\'s while players glide to where the GM went on the scene and shows it again', () => {
+    const rig = shown();
+    rig.settings.set('tableTv', { viewGlideMs: 400 });
+    setTablePaused(true);
+    rig.view.look({ centerX: 500, centerY: 600, scale: 1 });
+    rig.service.presentCanvas(rig.view, 'scene-a', 'scene-a.atlasmap');
+    expect(isWindowFrozen()).toBe(false);
+    rig.frame(1000);
+    expect(isWindowFrozen()).toBe(false);
+    setTablePaused(false);
+    expect(rig.service.isFrozen()).toBe(false);
+  });
+
   it('forgets a pause\'s freeze with the window', () => {
     shown();
     tableControlsStore.setState({ online: true });
