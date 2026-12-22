@@ -151,7 +151,7 @@ describe('the initiative the GM asks a player for', () => {
     const gm = await table();
     ask(gm, '1d20+5');
     const [asked] = await told(gm);
-    expect(asked).toEqual({ id: asked!.id, formula: '1d20+5', name: 'Hero' });
+    expect(asked).toEqual({ id: asked!.id, formula: '1d20+5' });
     await answer(gm, asked!.id, { formula: '1d20+99', advantage: 'advantage', mode: 'self', preset: 'row-1', request: { id: 'x', index: 0 }, token: null });
     expect(gm.rolled).toHaveLength(1);
     expect(gm.rolled[0]).toMatchObject({ total: 15, source: { tokenId: 'hero', abilityName: 'Initiative' } });

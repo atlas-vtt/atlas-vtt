@@ -45,9 +45,7 @@ interface InitiativeCardProps {
   hasTurn?: boolean;
   /** The fight runs by cards: the card dealt stands where the number does. */
   byCards?: boolean;
-  /** The GM chose to see names on the cards. */
-  showName?: boolean;
-  /** The compact list: no portrait, its marks beside the name. */
+  /** The compact list: no portrait, its marks beside the combatant's name. */
   compact?: boolean;
   /** The side tooltips open on: away from the edge the tracker stands at. */
   tooltipSide?: 'left' | 'right';
@@ -85,7 +83,6 @@ export const InitiativeCard: React.FC<InitiativeCardProps> = ({
   bySides = false,
   hasTurn = false,
   byCards = false,
-  showName = false,
   compact = false,
   tooltipSide = 'left',
   isEditingNumber = false,
@@ -253,7 +250,7 @@ export const InitiativeCard: React.FC<InitiativeCardProps> = ({
           </>
         )}
 
-        {showName && <span className="atlas-initiative-card__name" aria-hidden="true">{name}</span>}
+        {compact && <span className="atlas-initiative-card__name" aria-hidden="true">{name}</span>}
 
         {/* Initiative number, typed in place; in a fight by cards the card dealt, which nothing edits */}
         {!bySides && (byCards ? <DealtCard card={entry.card} /> : (

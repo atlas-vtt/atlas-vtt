@@ -262,7 +262,6 @@ export const InitiativeTracker: React.FC = () => {
       bySides={bySides}
       hasTurn={entry.id === holder}
       byCards={byCards}
-      showName={compact}
       compact={compact}
       tooltipSide={inward}
       awaitsPlayer={asksPlayers && entry.asked !== undefined}
