@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useState } from 'react';
-import { ArrowDown, ArrowUp, House, Image, Layers, Map as MapIcon, Move, Replace, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, House, Image, Layers, Map as MapIcon, MapMinus, Move, Replace, Trash2 } from 'lucide-react';
 import { ToggleSwitch } from '../../../packages/components/primitives/Toggle';
 import { MAX_LEVELS_SHOWN_BELOW } from '../../../levels/levelStack';
 import { cn } from '../../../../utils/cn';
@@ -179,7 +179,7 @@ export function SceneLevelRow(props: SceneLevelRowProps): React.ReactElement {
                 onClick={() => setShowsBelow(!showsBelow)}
               />
               <RowButton label={t('levels.roof', { name })} icon={<House />} expanded={showsRoof} onClick={() => setShowsRoof(!showsRoof)} />
-              {among.players && <RowButton label={t('levels.onPlayersMap', { name })} icon={<MapIcon />} pressed={among.players.may} onClick={() => among.players?.onChange(!among.players.may)} />}
+              {among.players && <RowButton label={t('levels.onPlayersMap', { name })} icon={among.players.may ? <MapIcon /> : <MapMinus />} pressed={among.players.may} onClick={() => among.players?.onChange(!among.players.may)} />}
               <RowButton label={t('levels.delete', { name })} icon={<Trash2 />} destructive onClick={among.onDelete} />
             </>
           )}
