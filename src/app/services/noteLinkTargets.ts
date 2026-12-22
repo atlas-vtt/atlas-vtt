@@ -26,13 +26,13 @@ export function linkAddressTarget(address: string): string | null {
 
 /**
  * What the links and embeds of a text name, each as it is written between a `[[link]]`'s brackets:
- * `[[links]]`, Markdown links and the links a bestiary encodes, in the order they stand. The one
- * reading of whose link is whose: what a player writes is recorded, and what the GM wrote is opened, by it.
+ * `[[links]]` (in a table their bar is escaped), Markdown links and the links a bestiary encodes, in
+ * the order they stand.
  */
 export function noteLinkTargets(text: string): string[] {
   if (!text.includes('[') && !text.includes('<STATBLOCK-')) return [];
   const plain = decodeStatblockLinks(text);
-  const targets = [...plain.matchAll(WIKI_LINK)].map((found) => (found[1] ?? '').trim()).filter((target) => target !== '');
+  const targets = [...plain.matchAll(WIKI_LINK)].map((found) => (found[1] ?? '').replace(/\\$/, '').trim()).filter((target) => target !== '');
   for (let at = plain.indexOf('['); at >= 0; at = plain.indexOf('[', at + 1)) {
     const link = markdownLinkAt(plain, at);
     const target = link === null ? null : linkAddressTarget(link.address);

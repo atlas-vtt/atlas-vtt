@@ -59,7 +59,7 @@ export class CampaignService {
     this.modify(id, (stored) => {
       const next: StoredCampaign = { ...stored };
       for (const [key, value] of Object.entries(rest)) {
-        if (value === undefined || value === '') delete next[key];
+        if (value === undefined || value === '' || (Array.isArray(value) && value.length === 0)) delete next[key];
         else next[key] = value;
       }
       if (system !== undefined) next.system = withSystemChanges(stored.system, system);

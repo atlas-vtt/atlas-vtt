@@ -1,17 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { abilityLinkTarget, parseGmMessage, sheetBase, sheetItemKeys, type LinkedNote, type NoteLinks as SentLinks } from '../../../../src/app/online/protocol/index.ts';
+import { abilityLinkTarget, parseGmMessage, sheetBase, sheetItemKeys, type BookItem, type LinkedNote, type NoteLinks as SentLinks } from '../../../../src/app/online/protocol/index.ts';
 import { BOOK_POLL_MS, REFUSAL_BOOK_MS } from '../../../../src/app/online/gm/book/BookShare.ts';
 import { BookShelf } from '../../../../src/app/online/gm/book/BookShelf.ts';
+import { EMPTY_BOOK, withItem } from '../../../../src/app/online/gm/book/bookStore.ts';
 import { setNoteLinkGate } from '../../../../src/app/online/gm/book/noteLinkGate.ts';
-import { PLAYER_LINKS_KEY } from '../../../../src/app/online/gm/book/playerLinks.ts';
+import { linksAsWritten, type LinkSource } from '../../../../src/app/online/gm/book/NoteLinks.ts';
+import { setQuestGate } from '../../../../src/app/online/gm/book/questGate.ts';
 import { setStatblockGate } from '../../../../src/app/online/gm/book/statblockGate.ts';
 import { vaultNoteLinks } from '../../../../src/app/plugin/vaultNoteLinks';
 import type { StatblockTemplate, TemplateBlock, TemplateField } from '../../../../src/app/statblocks/model/templateTypes';
 import { FakeNotes } from './fakeNotes.ts';
 import { workspace } from './fakeTable.ts';
-import { ANA, BEN, cave, openTable, traffic, type OpenTable } from './bookTableHarness.ts';
+import { ANA, BEN, BRANNOCH_BOOK, cave, openTable, traffic, type OpenTable } from './bookTableHarness.ts';
 import { advanceSettled as advance } from './settled.ts';
 import { propertiesOf, StatblockNotes, templateOf } from './statblockNotes.ts';
+import { SECRET, SECRET_NOTES } from '../../noteText/secretNotes.ts';
 
 // The GM's marks draw with PIXI over Atlas's canvas, which a table of books has no use for.
 vi.mock('../../../../src/app/online/gm/gmMarks.ts', () => ({
@@ -29,7 +32,8 @@ vi.mock('../../../../src/app/online/gm/atlasLighting.ts', async (original) => ({
 
 const PLAYERS = [{ id: ANA, name: 'Ana' }, { id: BEN, name: 'Ben' }];
 const PATH = 'Characters/Brannoch.md';
-const SECRET = 'Orlok is the true heir.';
+const PLOT = 'Orlok is the true heir.';
+const KEY: BookItem = { id: 'e'.repeat(24), name: 'Silver key', type: null, rarity: null, tone: null, price: null, description: 'Opens [[Smoke|the vent]].', properties: [], at: 0 };
 const FIELDS: TemplateField[] = [
   { key: 'name', label: 'Name', type: 'text' },
   { key: 'gear', label: 'Gear', type: 'text' },
@@ -38,6 +42,7 @@ const FIELDS: TemplateField[] = [
   { key: 'tags', label: 'Tags', type: 'list' },
   { key: 'plot', label: 'Plot', type: 'text' },
   { key: 'actions', label: 'Actions', type: 'entries', entry: {} },
+  { key: 'feats', label: 'Feats', type: 'entries', entry: {} },
 ];
 const BLOCKS: TemplateBlock[] = [
   { id: 'gear0001', type: 'stat', field: 'gear', look: 'run-in' },
@@ -48,14 +53,17 @@ const BLOCKS: TemplateBlock[] = [
   { id: 'tags0001', type: 'tags', field: 'tags', look: 'comma' },
   { id: 'plot0001', type: 'stat', field: 'plot', look: 'run-in' },
   { id: 'list0001', type: 'entries', field: 'actions' },
+  { id: 'list0002', type: 'entries', field: 'feats' },
 ];
-const TEMPLATE: StatblockTemplate = { ...templateOf(FIELDS, BLOCKS), players: { plot: 'hidden' } };
-const NOTE = `---\nstatblock: true\natlas-template: ${TEMPLATE.id}\nname: Brannoch\ngear: "[[Fireball|a wand]]"\nstory: Quiet.\npatron: The Crown\ntags:\n  - Brave\nplot: "[[Orlok]]"\nactions:\n  - name: "[[Burning Hands]]"\n---\nBody.\n`;
+const TEMPLATE: StatblockTemplate = { ...templateOf(FIELDS, BLOCKS), players: { plot: 'hidden', feats: 'read' } };
+const NOTE = `---\nstatblock: true\natlas-template: ${TEMPLATE.id}\nname: Brannoch\ngear: "[[Fireball|a wand]]"\nstory: Quiet.\npatron: The Crown\ntags:\n  - Brave\nplot: "[[Orlok]]"\nactions:\n  - name: Cleave\nfeats:\n  - name: "[[Burning Hands]]"\n  - name: "[[GM/Charm|Charm]]"\n---\nBody.\n`;
 
 describe('the notes a player opens by the links on their sheet', () => {
+  let heard: () => void;
+  let quests: LinkSource[];
   let notes: StatblockNotes;
   let vault: FakeNotes;
-  let open: boolean;
+  let folders: readonly string[];
   let table: OpenTable;
 
   beforeEach(async () => {
@@ -63,14 +71,25 @@ describe('the notes a player opens by the links on their sheet', () => {
     vi.stubGlobal('window', globalThis);
     workspace.leaves = [];
     workspace.presented = null;
-    open = true;
+    folders = ['Party'];
+    heard = () => undefined;
     vault = new FakeNotes({
-      [PATH]: NOTE, 'Fireball.md': 'Boom. See [[Burning]].', 'Burning.md': 'It burns. Also [[Smoke]].', 'Smoke.md': 'Grey.', 'Burning Hands.md': 'A sheet of flames.', 'Orlok.md': SECRET, 'Strahd, the Count.md': SECRET,
+      [PATH]: NOTE, 'Party/Fireball.md': 'Boom. See [[Burning]].', 'Party/Burning.md': 'It burns. Also [[Smoke]].', 'Party/Smoke.md': 'Grey.', 'Party/Burning Hands.md': 'A sheet of flames.', 'GM/Orlok.md': PLOT, 'GM/Charm.md': PLOT,
     });
-    setNoteLinkGate({ ...vaultNoteLinks(vault.app), open: () => open });
+    setNoteLinkGate(vaultNoteLinks(vault.app, {
+      now: () => folders,
+      onChange: (listener) => {
+        heard = listener;
+        return () => undefined;
+      },
+    }));
     notes = new StatblockNotes().install();
     notes.put(PATH, TEMPLATE, NOTE);
-    table = await openTable(new BookShelf(), PLAYERS);
+    quests = [];
+    setQuestGate({ quests: () => Promise.resolve([]), asset: () => undefined, links: () => quests, onChange: () => () => undefined });
+    const shelf = new BookShelf();
+    shelf.keep(BRANNOCH_BOOK, withItem(EMPTY_BOOK, KEY));
+    table = await openTable(shelf, PLAYERS);
     table.tab.store.set(cave({ brannoch: { statblockPath: PATH } }));
     await advance(REFUSAL_BOOK_MS);
   });
@@ -78,6 +97,7 @@ describe('the notes a player opens by the links on their sheet', () => {
   afterEach(() => {
     table.online.stop();
     setNoteLinkGate(null);
+    setQuestGate(null);
     setStatblockGate(null);
     workspace.assets = null;
     vi.useRealTimers();
@@ -106,7 +126,6 @@ describe('the notes a player opens by the links on their sheet', () => {
     table.from(ANA, { t: 'book-field', key, base: sheetBase(was), value });
     await advance(BOOK_POLL_MS * 2);
   };
-  const ownLinks = (): unknown => propertiesOf(notes.text(PATH))?.[PLAYER_LINKS_KEY];
 
   it('opens what the GM linked, and what that note links in turn', async () => {
     const note = await ask(idOf('Fireball'));
@@ -116,24 +135,58 @@ describe('the notes a player opens by the links on their sheet', () => {
     expect(await ask(burning?.links?.[0]?.id ?? '')).toMatchObject({ title: 'Smoke', body: 'Grey.' });
   });
 
-  it('opens the note an ability is named with, without naming it beside the ability', async () => {
-    const key = sheetItemKeys([{ name: '[[Burning Hands]]' }])[0] ?? '';
-    expect(await ask(idOf(abilityLinkTarget('actions', key)))).toMatchObject({ body: 'A sheet of flames.' });
+  it('opens the note an ability is named with, and names it to nobody', async () => {
+    const [hands = '', charm = ''] = sheetItemKeys([{ name: '[[Burning Hands]]' }, { name: '[[GM/Charm|Charm]]' }]);
+    expect(await ask(idOf(abilityLinkTarget('feats', hands)))).toMatchObject({ body: 'A sheet of flames.' });
+    expect(idOf(abilityLinkTarget('feats', charm))).toBe('');
+    expect(targets()).toEqual(['Fireball', abilityLinkTarget('feats', hands)]);
+    expect(traffic(sentTo(ANA).all())).not.toContain('GM/Charm');
   });
 
-  it('tells nothing and opens nothing while the GM has not let players open notes', async () => {
-    const id = idOf('Fireball');
-    open = false;
-    expect(await ask(id)).toBeNull();
-    vault.put('Other.md', '');
+  it('opens nothing outside the open folders, whoever wrote the link, and says no more of it than of a note that is not there', async () => {
+    await setField('gear', '[[Fireball|a wand]]', '[[Orlok]], [him](GM/Orlok.md), ![[Orlok]], [[Nobody]] and [[Smoke]]');
+    expect(targets().filter((target) => !target.startsWith('|'))).toEqual(['Smoke']);
+    expect(await ask(idOf('Smoke'))).toMatchObject({ body: 'Grey.' });
+    expect(propertiesOf(notes.text(PATH))?.gear).toBe('[[Orlok]], [him](GM/Orlok.md), ![[Orlok]], [[Nobody]] and [[Smoke]]');
+    expect(traffic(sentTo(ANA).all())).not.toContain(PLOT);
+  });
+
+  it('forgets an item with its links the moment its player deletes it, and posts it no more', async () => {
+    expect(linksOf().items?.map((link) => link.target)).toEqual(['Smoke']);
+    const post = { t: 'log-post', of: { kind: 'item', id: KEY.id } };
+    table.from(ANA, post);
+    await advance(20);
+    expect(traffic(sentTo(ANA).all())).toContain('Opens the vent.');
+    const since = table.pages.mark();
+    table.from(ANA, { t: 'book-item-delete', id: KEY.id });
     await advance(400);
-    expect(linksOf()).toEqual({});
+    table.from(ANA, post);
+    await advance(20);
+    expect(linksOf().items).toBeUndefined();
+    expect(traffic(sentTo(ANA).since(since))).not.toContain('the vent');
   });
 
-  it('opens nothing for a name, a path, an id of nobody\'s, or another player\'s id', async () => {
-    for (const id of ['Orlok', 'Orlok.md', '0123456789abcdef01234567']) expect((await ask(id)) ?? null).toBeNull();
-    expect(await ask(idOf('Fireball'), BEN)).toBeNull();
-    expect(traffic(sentTo(BEN).all())).not.toContain('Boom');
+  it('opens no link that two quests write alike and only one of them may open', async () => {
+    vault.put('GM/Quests/One.md', '');
+    vault.put('Party/Quests/Two.md', '');
+    quests = [{ source: 'GM/Quests/One.md', targets: [['Boss', 'GM/Orlok'], ['Smoke', 'Smoke']] }, { source: 'Party/Quests/Two.md', targets: [['Boss', 'Party/Smoke'], ...linksAsWritten('[[Smoke]]')] }];
+    heard();
+    await advance(400);
+    expect(linksOf().quests?.map((link) => link.target)).toEqual(['Smoke']);
+    expect(linksOf(BEN).quests).toEqual(linksOf().quests);
+  });
+
+  it('writes nothing of its own into the character\'s note, however fast two edits follow', async () => {
+    table.from(ANA, { t: 'book-field', key: 'story', base: sheetBase('Quiet.'), value: 'I serve [[Orlok]].' });
+    table.from(ANA, { t: 'book-field', key: 'patron', base: sheetBase('The Crown'), value: '[[Orlok]]' });
+    await advance(BOOK_POLL_MS * 2);
+    expect(Object.keys(propertiesOf(notes.text(PATH)) ?? {})).toEqual(Object.keys(propertiesOf(NOTE) ?? {}));
+    expect(targets().join()).not.toContain('Orlok');
+    expect(traffic(sentTo(ANA).all())).not.toContain(PLOT);
+  });
+
+  it.each([['a name', 'Orlok'], ['a path', 'GM/Orlok.md'], ['an id of nothing', '0123456789abcdef01234567']])('opens nothing for %s in place of an id', async (_, id) => {
+    expect((await ask(id)) ?? null).toBeNull();
   });
 
   it('never names a link in a value hidden from the player', () => {
@@ -141,74 +194,49 @@ describe('the notes a player opens by the links on their sheet', () => {
     expect(traffic(sentTo(ANA).all())).not.toContain('Orlok');
   });
 
-  it.each([
-    ['a link', '[[Orlok]]', 'Orlok'],
-    ['a link under other words', '[[Orlok|my friend]]', 'Orlok'],
-    ['a link in other letters', '[[ORLOK]]', 'ORLOK'],
-    ['an embed', '![[Orlok]]', 'Orlok'],
-    ['a Markdown link', '[friend](Orlok.md)', 'Orlok'],
-    ['a link a bestiary encodes', '<STATBLOCK-WIKI-LINK>Orlok|x<STATBLOCK-WIKI-LINK>', 'Orlok'],
-  ])('keeps %s the player writes as their own, and opens nothing by it', async (_, written, target) => {
-    await setField('gear', '[[Fireball|a wand]]', `${written} and [[Fireball|a wand]]`);
-    expect(propertiesOf(notes.text(PATH))?.gear).toBe(`${written} and [[Fireball|a wand]]`);
-    expect(ownLinks()).toEqual([`[[${target}]]`]);
-    expect(targets()).toContain('Fireball');
-    expect(targets()).not.toContain(target);
-    expect(traffic(sentTo(ANA).all())).not.toContain(SECRET);
-  });
-
-  it('does not open a link the player wrote before its note was there, nor one they wrote to a note renamed since', async () => {
-    await setField('story', 'Quiet.', 'I serve [[Nobody]].');
-    vault.rename('Orlok.md', 'Nobody.md');
-    await advance(400);
-    expect(targets()).not.toContain('Nobody');
-  });
-
-  it('counts a link two entries make together as the player\'s', async () => {
-    notes.edit(PATH, NOTE.replace('tags:\n  - Brave', 'tags: Brave'));
-    await advance(BOOK_POLL_MS * 2);
-    table.from(ANA, { t: 'book-list', op: 'add', key: 'tags', item: '[[Strahd' });
-    await advance(BOOK_POLL_MS * 2);
-    table.from(ANA, { t: 'book-list', op: 'add', key: 'tags', item: 'the Count]]' });
-    await advance(BOOK_POLL_MS * 2);
-    expect(targets().filter((target) => target.includes('Strahd'))).toEqual([]);
-  });
-
-  it('does not open what the template makes a link of the player\'s words', async () => {
-    await setField('patron', 'The Crown', 'Orlok');
-    expect(traffic(sentTo(ANA).all())).toContain('Serves [[Orlok]]');
-    expect(targets()).not.toContain('Orlok');
-  });
-
-  it('refuses a link as the name of an ability, and records one in its text', async () => {
-    table.from(ANA, { t: 'book-ability', op: 'add', list: 'actions', after: null, entry: { name: '[[Orlok]]', text: '', parts: {} } });
-    table.from(ANA, { t: 'book-ability', op: 'add', list: 'actions', after: null, entry: { name: 'Pray', text: 'To [[Orlok]].', parts: {} } });
-    await advance(BOOK_POLL_MS * 2);
-    expect(ownLinks()).toEqual(['[[Orlok]]']);
-    expect(targets()).not.toContain('Orlok');
-    expect(notes.text(PATH)).not.toContain('name: "[[Orlok]]"');
-  });
-
-  it('leaves a link of the GM\'s the GM\'s where the player moves it, and closes it once it is gone from the sheet', async () => {
+  it.each<[string, () => void]>([
+    ['the folder is closed', () => {
+      folders = [];
+      heard();
+    }],
+    ['the note is moved out of it', () => vault.rename('Party/Fireball.md', 'GM/Fireball.md')],
+    ['the note is gone', () => vault.remove('Party/Fireball.md')],
+  ])('opens nothing by an old id once %s, at once, and tells the page', async (_, change) => {
     const id = idOf('Fireball');
-    await setField('story', 'Quiet.', 'I carry [[Fireball|a wand]].');
-    await setField('gear', '[[Fireball|a wand]]', 'nothing');
-    expect(ownLinks()).toBeUndefined();
-    expect(await ask(id)).toMatchObject({ title: 'Fireball' });
-    await setField('story', 'I carry [[Fireball|a wand]].', 'I carry nothing.');
+    change();
     expect(await ask(id)).toBeNull();
+    await advance(400);
+    expect(targets()).not.toContain('Fireball');
   });
 
-  it('takes a link off the player\'s list once their text holds it no more', async () => {
-    await setField('story', 'Quiet.', 'I serve [[Smoke]].');
-    expect(ownLinks()).toEqual(['[[Smoke]]']);
-    await setField('story', 'I serve [[Smoke]].', 'I serve nobody.');
-    expect(ownLinks()).toBeUndefined();
+  it('opens no note by an old id for what the note it was found in links no more, once that one\'s folder is closed', async () => {
+    const burning = (await ask(idOf('Fireball')))?.links?.[0]?.id ?? '';
+    vault.put('Party/Fireball.md', 'Boom.');
+    vault.rename('Party/Burning.md', 'GM/Burning.md');
+    vault.put('GM/Burning.md', PLOT);
+    expect(await ask(burning)).toBeNull();
   });
 
-  it('opens a link the GM writes later', async () => {
-    notes.edit(PATH, NOTE.replace('story: Quiet.', 'story: Ask [[Smoke]].'));
+  it('opens a link written later, and one whose note comes into an open folder', async () => {
+    notes.edit(PATH, NOTE.replace('story: Quiet.', 'story: Ask [[Smoke]] and [[Orlok]].'));
     await advance(BOOK_POLL_MS * 2);
     expect(await ask(idOf('Smoke'))).toMatchObject({ body: 'Grey.' });
+    vault.rename('GM/Orlok.md', 'Party/Orlok.md');
+    await advance(400);
+    expect(await ask(idOf('Orlok'))).toMatchObject({ body: PLOT });
+  });
+
+  it('sends nothing of the GM\'s in any note a player opens, nor the vault\'s names', async () => {
+    SECRET_NOTES.forEach(({ text }, index) => vault.put(`Party/Case ${index}.md`, text));
+    notes.edit(PATH, NOTE.replace('story: Quiet.', `story: "${SECRET_NOTES.map((_, index) => `[[Case ${index}]]`).join(' ')}"`));
+    await advance(BOOK_POLL_MS * 2);
+    for (const [index, { name, shown }] of SECRET_NOTES.entries()) {
+      await advance(1000);
+      const note = await ask(idOf(`Case ${index}`));
+      expect(note, name).toMatchObject({ title: `Case ${index}` });
+      const seen = JSON.stringify(note);
+      expect(seen, name).not.toContain(SECRET);
+      for (const words of shown) expect(note?.body, name).toContain(words);
+    }
   });
 });

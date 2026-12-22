@@ -69,7 +69,7 @@ const UNNAMED = 'Unnamed character';
 export class BookShare implements LootRecipientSource {
   private readonly ports: BookSharePorts;
   private readonly shelf: BookShelf;
-  private readonly characters = new Characters();
+  readonly characters = new Characters();
   private readonly art: ArtRefs;
   private readonly maps: WorldMaps;
   private readonly questList: AskedAnswer<readonly BookQuest[]>;

@@ -12,17 +12,17 @@ export interface NotePlace {
 export interface LinkedReading {
   readonly note: LinkedNote;
   readonly links: ReadonlyMap<string, NotePlace>;
+  /** Its whole text, of which `note` may carry the opening alone. */
+  readonly text: string;
 }
 
 /** How the books find and read the notes the GM's links lead to. */
 export interface NoteLinkGate {
-  /** Whether the GM lets players open linked notes. */
-  open(): boolean;
-  /** Where a link written as `target` in the note at `source` ('' for a text of no note) leads; null where no note players may read lies there. */
+  /** Where a link written as `target` in the note at `source` ('' for a text of no note) leads; null where no note players may read lies there, whether there is one or not. */
   placeOf(target: string, source: string): NotePlace | null;
-  /** The note at a place as players read it now; null where it is gone or no longer one they may read. */
+  /** The note at a place as players read it now; null where it is gone or is not one they may read now. */
   read(place: NotePlace, stored: AssetStoring | undefined): Promise<LinkedReading | null>;
-  /** Calls `listener` whenever a link may lead elsewhere or the GM's choice changed; returns what stops it. */
+  /** Calls `listener` whenever a link may lead elsewhere or the folders the GM opened changed; returns what stops it. */
   onChange(listener: () => void): () => void;
 }
 
@@ -45,7 +45,6 @@ export function setNoteLinkGate(next: NoteLinkGate | null): void {
 
 /** The gate set now, for the players' books. */
 export const gatedNoteLinks: NoteLinkGate = {
-  open: () => gate?.open() ?? false,
   placeOf: (target, source) => gate?.placeOf(target, source) ?? null,
   read: async (place, stored) => (gate === null ? null : gate.read(place, stored)),
   onChange: (listener) => {

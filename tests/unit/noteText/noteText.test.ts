@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest';
+import { noteTextForPlayers, withoutComments } from '../../../src/app/services/noteText/noteText';
+import { playerText } from '../../../src/app/services/noteText/playerText';
+import { SECRET, SECRET_NOTES } from './secretNotes.ts';
+
+const closed = { note: () => null, image: () => false };
+/** A note as a player reads it where no link of it opens anything. */
+const read = (content: string, from = 0): string => playerText(noteTextForPlayers(content, from, from, content.length) ?? '', closed, 64).text;
+const bodyStart = (content: string): number => (content.startsWith('---\n') ? content.indexOf('\n---\n') + 5 : 0);
+
+describe('what of a note players read', () => {
+  it.each(SECRET_NOTES.map((each) => [each.name, each] as const))('keeps the GM\'s from them: %s', (_, { text, shown }) => {
+    const seen = read(text, bodyStart(text));
+    expect(seen).not.toContain(SECRET);
+    for (const words of shown) expect(seen).toContain(words);
+  });
+
+  it('leaves a text without anything of the GM\'s as it is written', () => {
+    const text = '# Lore\n\nA *bright* streak, `2d6` and **8d6** fire.\n\n- one\n  - two\n\n> [!note] Rest\n> Eight hours.\n\n```\nplain `code`\n```\n\n```ad-quote\nRead aloud.\n```\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n\n- [ ] ready <input type="checkbox" checked>\n\n5 < 6 and [web](https://a.b/c) and [brackets] and a_b';
+    expect(read(text)).toBe(text);
+  });
+
+  it('finds a comment that opens before the part and closes in it, and reads no part under a heading that is itself hidden', () => {
+    const content = '# One\n%% SECRET\n# Two\nSECRET %%\nshown\n';
+    const two = content.indexOf('# Two');
+    expect(noteTextForPlayers(content, 0, two + 5, content.length)).toBeNull();
+    const open = '# One\n# Two\nfair %%\n# Three\nSECRET %% shown';
+    expect(noteTextForPlayers(open, 0, open.indexOf('fair') - 1, open.indexOf('# Three'))).toBe('fair');
+  });
+
+  it('takes only comments out of a text that is no note', () => {
+    expect(withoutComments('Heavy. %%SECRET%%\n```statblock\nhp: 9 %%SECRET%%\n```')).toBe('Heavy. \n```statblock\nhp: 9 \n```');
+  });
+
+  // Whole blocks as a GM writes them, one after the other in any order: none may uncover another's secret
+  it('keeps every secret in 4,000 notes put together from such blocks', () => {
+    const parts = [
+      'Fair words.', 'It costs 50%% of it.', 'Fair %%SECRET%% words.', '%%\nSECRET\n\nSECRET\n%%', '%% SECRET %%', '<!-- SECRET -->', '<!--\nSECRET\n\nSECRET\n-->', 'Use `%%` here.', 'Use `<!--` here.',
+      '```statblock\nSECRET\n```', '```\ncode %%\n```', '> [!info] T\n> ```dataview\n> SECRET\n> ```', '> %%SECRET%% said', '- one %%SECRET%%\n- two', '- ```statblock\n  SECRET\n  ```', '# Head %%SECRET%%', 'a ` alone', '`` ` ``', '| a | b |\n| --- | --- |\n| %%SECRET%% | x |', '1. one\n\n   %%\n   SECRET\n   %%', '[x](SECRET/y.md)', '<div>%%SECRET%%</div>',
+    ];
+    let seed = 20261222;
+    const random = (): number => {
+      seed = (seed + 0x6d2b79f5) | 0;
+      let mixed = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
+      return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
+    };
+    const uncovered: string[] = [];
+    for (let made = 0; made < 4000; made += 1) {
+      const text = Array.from({ length: 2 + Math.floor(random() * 6) }, () => parts[Math.floor(random() * parts.length)] ?? '').join('\n\n');
+      if (read(text).includes(SECRET)) uncovered.push(text);
+    }
+    expect(uncovered.slice(0, 3)).toEqual([]);
+  });
+});

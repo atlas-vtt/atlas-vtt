@@ -16,6 +16,8 @@ import { useDiceSets } from '../../hooks/useDiceSets';
 import type { WorldMapChoices } from './libraryPictures';
 import { MapArt } from './MapArt';
 import { PartyFaces } from './PartyFaces';
+import { CampaignPlayerFolders } from './CampaignPlayerFolders';
+import { onlinePlayAvailable } from '../../../account/tokenStore';
 import { CampaignQuests } from './quests/CampaignQuests';
 import { useWorldMapArtwork } from './useWorldMapArtwork';
 import type { PartyFace } from './useCampaignParties';
@@ -107,6 +109,7 @@ export function CampaignPage({ app, campaign, campaigns, service, worldMaps, pre
           <div className="campaign-page__main">
             <CampaignDescriptionField campaign={campaign} service={service} disabled={locked} />
             <CampaignQuests app={app} campaign={campaign} campaigns={campaigns} service={service} disabled={locked} />
+            {onlinePlayAvailable() && <CampaignPlayerFolders app={app} campaign={campaign} service={service} disabled={locked} />}
             <Button variant="ghost" className="campaign-page__delete" disabled={locked} onClick={() => { void deleteCampaign(); }}>
               <GameIcon path={DASHBOARD_ICON_PATHS['burning-book']} />
               <span>{t('campaign.delete')}</span>

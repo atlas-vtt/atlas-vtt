@@ -42,4 +42,11 @@ export const campaign: Translation = {
   'campaign.delete': 'Supprimer la campagne',
   'campaign.deleteTitle': 'Supprimer {name} ?',
   'campaign.deleteMessage': 'Les scènes, cartes et jetons qu\'elle utilisait restent dans votre bibliothèque.',
+  'campaign.playerNotes': 'Notes que les joueurs peuvent ouvrir',
+  'campaign.playerNotesAdd': 'Ajouter un dossier',
+  'campaign.playerNotesNone': 'Aucune pour l\'instant.',
+  'campaign.playerNotesPick': 'Choisir un dossier',
+  'campaign.playerNotesRemove': 'Retirer {folder}',
+  'campaign.playerNotesMissing': 'Introuvable',
+  'campaign.playerNotesHint': 'En ligne, les liens des fiches, objets et quêtes ouvrent les notes de ces dossiers. Le texte entre %% reste caché.',
 };

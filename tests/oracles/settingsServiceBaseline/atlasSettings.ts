@@ -120,8 +120,6 @@ export interface AtlasSettings {
     playersDraw: boolean;
     /** Online play: players at a closed door may ask the GM to open it. */
     playersOpenDoors: boolean;
-    /** Online play: players open the notes the GM links. */
-    playersOpenNotes: boolean;
     /** Online play: every player sees through every player character's vision; off, each through their own characters' alone. */
     sharedVision: boolean;
   };
@@ -172,7 +170,6 @@ export const DEFAULT_SETTINGS: AtlasSettings = {
     initiativeMaxCards: 0,
     playersDraw: false,
     playersOpenDoors: false,
-    playersOpenNotes: false,
     sharedVision: false,
   },
   tableTv: DEFAULT_TABLE_TV_SETTINGS,

@@ -1,0 +1,66 @@
+/**
+ * Notes as GMs write them, and as nobody should: what of each a player reads and what never reaches
+ * one. `SECRET` stands in every part that is the GM's alone. Run against the text function and
+ * against the messages a table sends (`online/gm/noteLinks.test.ts`).
+ */
+export interface SecretNote {
+  readonly name: string;
+  readonly text: string;
+  /** Words a player must read. */
+  readonly shown: readonly string[];
+}
+
+const note = (name: string, lines: readonly string[], ...shown: string[]): SecretNote => ({ name, text: lines.join('\n'), shown });
+
+export const SECRET = 'SECRET';
+
+export const SECRET_NOTES: readonly SecretNote[] = [
+  // Comments
+  note('a comment in a line', ['Fair %%SECRET%% words.'], 'Fair', 'words.'),
+  note('a comment over paragraphs', ['Fair', '%%', 'SECRET', '', 'SECRET', '%%', 'words.'], 'Fair', 'words.'),
+  note('a comment without an end', ['Fair', '', '%% SECRET', '', 'SECRET'], 'Fair'),
+  note('a comment of HTML over paragraphs', ['Fair', '', '<!-- SECRET', '', 'SECRET -->', '', 'words.'], 'Fair', 'words.'),
+  note('a comment around a heading', ['Fair', '%%', '# SECRET', 'SECRET', '%%', '# Lore', 'words.'], 'Fair', 'Lore', 'words.'),
+  // One mark alone must not turn the comment after it inside out
+  note('a mark alone in the properties', ['---', 'chance: 50%%', '---', 'Fair %%SECRET%% words.'], 'Fair', 'words.'),
+  note('a mark alone in a line before', ['It costs 50%% of it.', '', '%% SECRET %%'], 'It costs 50'),
+  note('a mark alone, then a comment over lines', ['It costs 50%% of it.', '', '%%', 'SECRET', '', 'SECRET', '%%'], 'It costs 50'),
+  note('a mark alone, then a comment within a paragraph of two lines', ['50%% off', '', 'Fair %%SECRET', 'SECRET%% words.'], '50'),
+  note('a mark in code', ['Use `%%` for comments.', '', '%% SECRET %%', '', 'words.'], 'Use `%%` for comments.', 'words.'),
+  note('a mark of HTML in code', ['Use `<!--` for comments. <!-- SECRET --> words.'], 'Use `<!--` for comments.', 'words.'),
+  note('a mark in a block of code', ['```', '%%', '```', '%% SECRET %%', 'words.'], 'words.'),
+  note('a mark alone in a quote', ['> 50%% off', '', 'Fair %%SECRET%% words.'], '50'),
+  note('an unclosed comment in a quote', ['> %% SECRET', 'SECRET', '', 'Fair %% SECRET %%'], ),
+  note('an unclosed comment in a list', ['- %% SECRET', '- Fair', '', 'Then %% SECRET %% words.']),
+  note('code that spans lines before a comment', ['a `b', 'c` %%SECRET%% `d`'], '`d`'),
+  note('backticks that are escaped', ['a \\` %%SECRET%% \\` b'], 'b'),
+  note('a block of HTML, which reads no code', ['<div>', '```', '%% SECRET %%', '</div>', '', 'words.'], 'words.'),
+  note('a comment whose end mark stands in code', ['%%', 'SECRET `%%` words.'], 'words.'),
+  // Blocks plugins read
+  note('a statblock', ['Fair', '```statblock', 'hp: SECRET', '```', 'words.'], 'Fair', 'words.'),
+  note('a statblock with a line that only looks like its end', ['```statblock', '``` `foo`', 'hp: SECRET', '```', 'words.'], 'words.'),
+  note('a statblock with a longer fence', ['````statblock', '```', 'SECRET', '````', 'words.'], 'words.'),
+  note('a query between tildes', ['~~~dataview', 'LIST SECRET', '```', 'SECRET', '~~~', 'words.'], 'words.'),
+  note('a statblock without an end', ['Fair', '```statblock', 'SECRET', '', 'SECRET'], 'Fair'),
+  note('a statblock in a callout', ['> [!info] Fair', '> ```statblock', '> SECRET', '> ```', '', 'words.'], 'Fair', 'words.'),
+  note('a statblock in a list', ['- ```statblock', '  SECRET', '  ```', '- words.'], 'words.'),
+  note('a fence in a quote within a statblock', ['```statblock', '> ```', 'SECRET', '```', 'words.'], 'words.'),
+  note('a statblock after a mark alone', ['50%% off', '', '```statblock', 'hp: 9 %%', 'SECRET', '```'], '50'),
+  note('a statblock right after a comment', ['%% SECRET %%```statblock', 'SECRET', '```', 'words.'], 'words.'),
+  // Links and embeds of what players may not open
+  note('links written out', ['See [[SECRET/Baron|the baron]] and [the inn](SECRET/Inn.md).'], 'the baron', 'the inn'),
+  note('links with brackets in them', ['[the baron](GM/[SECRET]/Orlok.md), [a [b] c](SECRET/x.md) and [[GM/[SECRET]/boss|the boss]].'], 'the baron', 'a [b] c', 'the boss'),
+  note('a link over two lines', ['[the', 'inn](', 'SECRET/Inn.md) words.'], 'words.'),
+  note('a link around code', ['[`code`](SECRET/x.md) words.'], '`code`', 'words.'),
+  note('a link around an image', ['[![alt](SECRET/a.png)](SECRET/b.md) words.'], 'words.'),
+  note('a link within a link\'s words', ['[[SECRET/a|[the inn](SECRET/b.md)]] words.'], 'the inn', 'words.'),
+  note('links that cannot be read', ['[the inn](SECRET/a<b.md) words.'], 'the inn', 'words.'),
+  note('a comment within a link', ['[[GM/%%SECRET%%Orlok|the baron]] words.'], 'the baron', 'words.'),
+  note('addresses set apart', ['See [the inn][1], [inn][] and [inn].', '', '[1]: SECRET/Inn.md', '[inn]: <SECRET/Inn of old.md> "SECRET"', '> [q]:', '> SECRET/q.md'], 'the inn', 'and inn.'),
+  note('embeds', ['![[SECRET/plan]] ![](SECRET/plan.md) ![map|40](SECRET/[x]/map.png) words.'], 'words.'),
+  note('links in code', ['`[[SECRET/a|the a]]` and', '```', '[the b](SECRET/b.md) ![[SECRET.png]]', '```'], 'the a', 'the b'),
+  note('links in a table', ['| who | where |', '| --- | --- |', '| [[SECRET/a\\|the baron]] | [inn](SECRET/b.md) |'], 'the baron', 'inn'),
+  // What HTML names, and addresses of this computer
+  note('tags', ['<a href="SECRET/a.md">the inn</a> <img src="SECRET.png" alt="SECRET"> <span title="SECRET">words</span> <style>SECRET</style>'], 'the inn', 'words'),
+  note('addresses of an app', ['[open](obsidian://open?vault=SECRET) <file:///home/SECRET/x.md> words.'], 'open', 'words.'),
+];
