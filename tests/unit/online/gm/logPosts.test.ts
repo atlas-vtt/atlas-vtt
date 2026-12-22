@@ -3,6 +3,7 @@ import { MAX_POST_TEXT, parseLogEntry, parseLogPost, type AbilityEntry, type Boo
 import { LogPosts, POST_BURST } from '../../../../src/app/online/gm/book/LogPosts.ts';
 import { TableLog } from '../../../../src/app/online/gm/log/TableLog.ts';
 import type { DrawnStatblock } from '../../../../src/app/online/gm/book/statblockSheet.ts';
+import { plainPost } from '../../../../src/app/online/tableLog/postText.ts';
 import { ANA, BEN } from './bookTableHarness.ts';
 
 const ITEM: BookItem = { id: 'a'.repeat(24), name: 'Silver key', type: 'Trinket', rarity: 'Rare', tone: 'rare', price: '5 gp', description: 'Opens [[Crypts/Lower vault|a door]]. ![[key.png]]', properties: [{ label: 'Weight', value: 'light' }], at: 0 };
@@ -121,5 +122,11 @@ describe('a post in the table\'s log', () => {
     const before = table.entries().length;
     table.posted(ANA, { title: 'Cleave', body: 'x'.repeat(MAX_POST_TEXT + 1) });
     expect(table.entries()).toHaveLength(before);
+  });
+});
+
+describe('a post in the GM\'s log', () => {
+  it('loses its tags and marks, and keeps what is only compared', () => {
+    expect(plainPost('## Pool\n- **AC** < 15 deals > 10 <input type="checkbox"/>\n  - <b>half</b>')).toBe('Pool\n• AC < 15 deals > 10 \n  • half');
   });
 });
