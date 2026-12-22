@@ -72,9 +72,9 @@ export class FoundTexts {
     this.listen();
   }
 
-  /** The links in the found notes the log still holds, each note's with its place in the vault. */
+  /** The links in the found notes players hold, each note's with its place in the vault. */
   links(): LinkSource[] {
-    return this.log.entries().flatMap((entry) => this.kept.get(entry.id)?.links ?? []);
+    return this.held.entries().flatMap((entry) => this.kept.get(entry.id)?.links ?? []);
   }
 
   /**
@@ -110,7 +110,6 @@ export class FoundTexts {
       ],
     };
   }
-
 
   private noteChanged(path: string): void {
     for (const [id, kept] of this.kept) if (kept.path === path) void this.refresh(id, path + headingPart(kept.pin.link), kept.pin);
