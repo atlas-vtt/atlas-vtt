@@ -136,6 +136,14 @@ export class DragRuler {
     for (const [distance, tokenIds] of moved) this.store.getState().countTurnMove(tokenIds, distance);
   }
 
+  /** Counts what a token that came along behind the dragged one moved in the running turn, on its own way through `path`; as `countDrop`, in the drag's history transaction. */
+  countWay(id: string, path: readonly Point[]): void {
+    if (!this.movement?.rules().countPerTurn) return;
+    const settings = this.settingsProvider();
+    const distance = movedGameUnits(this.cost(path, this.gridSystem.getOptions(), settings, this.tokenSize(id)), settings);
+    if (distance !== null && distance > 0) this.store.getState().countTurnMove([id], distance);
+  }
+
   /** Players never see the ruler of a token hidden from them, or of one they do not see (`isSeen`, with dynamic lighting), nor see it leave. */
   getPlayerViewLayers(isSeen: (tokenId: string) => boolean = () => true): LayerVisibility[] {
     const token = this.token(this.tokenId ?? this.leftTokenId);

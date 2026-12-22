@@ -12,6 +12,7 @@ export const player = {
   'player.paused': 'Paused',
   'player.notItsTurn': "It is not this token's turn",
   'player.movesPaused': 'Play is paused',
+  'player.movementUsedUp': 'This token has no movement left this turn',
   'player.title': 'Atlas player view',
   'player.setupFailed': 'Failed to set up player window',
   'player.toggleFullScreen': 'Toggle player window full screen',
