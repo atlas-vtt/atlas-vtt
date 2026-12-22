@@ -7,7 +7,7 @@
 
 import { movedInTurn, type TurnMoves } from '../measure/turnMoves';
 import type { TokenEntity } from '../types';
-import { fightForPlayers, type FightParts } from './playersFight';
+import { fightAround, type FightParts } from './playersFight';
 import { currentTurn, turnKey } from './turnHolders';
 
 /** What the count reads of a view's state. */
@@ -25,12 +25,11 @@ export interface TurnMovesState {
  * names the same combatants. It changes whenever the turn passes on, so every token starts a turn
  * at 0, its own turn included. Null outside a fight and while nobody holds the turn.
  *
- * A token players see counts by the turn they are shown (`fightForPlayers`): its ruler, on every
+ * A token players see counts by the turn they are shown (`fightAround`): its ruler, on every
  * screen, would tell of a hidden combatant's turn by starting anew.
  */
 export function movementTurn(state: Omit<TurnMovesState, 'turnMoves'>, tokenId: string): string | null {
-  const token = state.objects.tokens[tokenId];
-  const turn = currentTurn(token && !token.isHidden ? fightForPlayers(state) : state.initiative);
+  const turn = currentTurn(fightAround(state, tokenId));
   return turn ? `${state.fightsStarted ?? 0}|${turnKey(turn)}` : null;
 }
 

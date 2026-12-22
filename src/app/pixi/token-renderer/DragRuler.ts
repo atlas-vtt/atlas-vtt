@@ -21,7 +21,7 @@ import { tokenCenterShift } from '../../grid/gridPlacement';
 import type { Point } from '../../grid/hexGeometry';
 import { formatDistance, type MeasurementSettings } from '../../grid/measurementFormat';
 import { movedThisTurn } from '../../initiative/movedThisTurn';
-import { runsForPlayers } from '../../initiative/playersFight';
+import { fightAround } from '../../initiative/playersFight';
 import { dragMove, movedGameUnits, type DragMove } from '../../measure/dragMovement';
 import type { ViewAtlasState } from '../../storeFactory';
 import type { LayerVisibility } from '../playerSafeFrame';
@@ -106,8 +106,7 @@ export class DragRuler {
 
   /** A token players see is measured as they know the fight: its ruler, which they see too, would tell of one that began with a hidden turn. */
   private shows(): boolean {
-    const { initiative } = this.store.getState();
-    return this.shown(this.token(this.tokenId)?.isHidden ? initiative.isActive : runsForPlayers(initiative));
+    return this.shown(fightAround(this.store.getState(), this.tokenId)?.isActive === true);
   }
 
   /** The path the ruler shows now, or null while it shows none (no drag, one that has not left its start, or distances switched off). */
