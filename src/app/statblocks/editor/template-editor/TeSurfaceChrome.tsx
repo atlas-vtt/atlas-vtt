@@ -18,6 +18,7 @@ import { boundFieldOf } from './inspector/blockEdits';
 import { blockMenu } from './menus/blockMenu';
 import { emptyCardMenu } from './menus/otherMenus';
 import { valueKindMenu } from './menus/valueKindMenu';
+import { onlinePlayAvailable } from '../../../account/tokenStore';
 import { optionsKindOf } from './options/optionsKind';
 import { TileOptions } from './options/TileOptions';
 import { valueKindLabel, valueKindOf } from './options/valueKinds';
@@ -85,7 +86,7 @@ export function TeSurfaceChrome(props: TeSurfaceChromeProps): React.JSX.Element 
       template: now.template, selection, blockId, canPaste: clipOf(keys.clipOwner) !== null,
       run: (command) => runBlockCommand(acting, command),
       openInsert: (place) => editor.openInsert(place),
-      openOptions: optionsKindOf(now.template, blockId) ? () => latest.current.onOptions() : undefined,
+      openOptions: optionsKindOf(now.template, blockId, onlinePlayAvailable()) ? () => latest.current.onOptions() : undefined,
       parts: {
         add: () => editor.settle(addPart(keys.session, blockId), true),
         rename: (index) => editor.editLabel(blockId, index),
@@ -153,7 +154,7 @@ export function TeSurfaceChrome(props: TeSurfaceChromeProps): React.JSX.Element 
   const single = block && !part && state.selection.length === 1 ? block : undefined;
   const field = single ? boundFieldOf(snapshot.template, single) : undefined;
   const kind = single ? valueKindOf(single, field) : null;
-  const hasOptions = single ? optionsKindOf(snapshot.template, single.id) !== null : false;
+  const hasOptions = single ? optionsKindOf(snapshot.template, single.id, onlinePlayAvailable()) !== null : false;
   const parts = single ? tilePartsOf(snapshot.template, single.id) : null;
   // Closing by a key or the toolbar gives focus back to the tile; a press elsewhere takes it where it lands.
   const closeOptions = (returnFocus: boolean): void => {

@@ -6,4 +6,6 @@ export const IGNORED_FIELDS: ReadonlySet<string> = new Set([
   'atlas-type',
   // Names the Atlas template a native statblock is drawn with.
   'atlas-template',
+  // The links a player wrote into their character's sheet online (`PLAYER_LINKS_KEY`).
+  'atlas-player-links',
 ]);

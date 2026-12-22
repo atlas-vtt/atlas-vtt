@@ -3,6 +3,7 @@ import { readQuestBody } from '../campaigns/quests/questText';
 import type { Quest } from '../campaigns/quests/questTypes';
 import { bookQuestOf } from '../online/gm/book/bookQuests.ts';
 import type { HandedImage, HandedQuest, QuestAsset } from '../online/gm/book/questGate.ts';
+import { linksAsWritten, type LinkSource } from '../online/gm/book/NoteLinks.ts';
 import { questTextParts, type QuestTextParts } from '../online/gm/book/questTexts.ts';
 import { QuestImages, stampOf, type ResolvedEmbed } from './questImages';
 
@@ -77,6 +78,11 @@ export class QuestHandouts {
       if (path !== undefined) return { path };
     }
     return undefined;
+  }
+
+  /** The links in the texts of the quests handed on, each with the quest's note. */
+  links(): LinkSource[] {
+    return [...this.handed].flatMap(([source, { book, body }]) => (book === null ? [] : [{ source, targets: linksAsWritten(body) }]));
   }
 
   /** Whether any quest handed on embeds anything an image could stand for, so a change of a vault image may change it. */

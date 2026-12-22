@@ -4,6 +4,7 @@ import { QuestImages } from '../../../plugin/questImages';
 import type { FoundPin, GmLogEntry } from '../log/logEntries.ts';
 import type { TableLog } from '../log/TableLog.ts';
 import type { AssetStoring } from '../assets/assetUses.ts';
+import { linksAsWritten, type LinkSource } from '../book/NoteLinks.ts';
 import { foundHandout, pinNoteFile, readPinNote, type FoundHandout, type NoteReading } from './foundNotes.ts';
 
 export type FoundEntry = Extract<GmLogEntry, { readonly kind: 'found' }>;
@@ -13,6 +14,8 @@ interface Kept {
   readonly path: string;
   readonly pin: FoundPin;
   readonly handout: FoundHandout;
+  /** The links in what players read of it. */
+  readonly links: LinkSource;
 }
 
 /** A read of a found note: what players read of it now, and the assets that go with it. */
@@ -64,8 +67,13 @@ export class FoundTexts {
 
   /** Keeps the note of a new entry current and its assets stored. */
   keep(id: string, read: FoundRead, pin: FoundPin): void {
-    this.kept.set(id, { path: read.reading.path, pin, handout: read.handout });
+    this.kept.set(id, { path: read.reading.path, pin, handout: read.handout, links: { source: read.reading.path, targets: linksAsWritten(read.reading.body) } });
     this.listen();
+  }
+
+  /** The links in the found notes the log still holds, each note's with its place in the vault. */
+  links(): LinkSource[] {
+    return this.log.entries().flatMap((entry) => this.kept.get(entry.id)?.links ?? []);
   }
 
   /**

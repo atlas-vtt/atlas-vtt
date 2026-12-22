@@ -68,7 +68,7 @@ export class BookShare {
   private readonly art: ArtRefs;
   private readonly maps: WorldMaps;
   private readonly questList: AskedAnswer<readonly BookQuest[]>;
-  private readonly statblocks: StatblockShare;
+  readonly statblocks: StatblockShare;
   /** The characters' recovery buttons, and the rests players ask for. */
   readonly rests: BookRests;
   private readonly rate = new MoveRate(BOOK_BURST, BOOK_WRITES_PER_SECOND);
@@ -115,7 +115,7 @@ export class BookShare {
       read: (path) => ports.readStatblock(path), write: (path, patches) => ports.writeStatblock(path, patches), now: () => ports.now(),
       panelWidth: () => panel.get(),
       readLink: (path, link) => ports.readStatblockLink?.(path, link) ?? Promise.resolve(null),
-      stored: ports.stored,
+      stored: ports.stored, sentAnew: () => ports.statblockSent?.(),
       // What arrives once the table stopped is dropped: nothing more goes out.
       changed: (path) => this.whileRunning(() => this.passes.of(this.characters.playersOfNote(path))),
       answered: (player, asSent) => this.whileRunning(() => this.resendStatblock(player, asSent)),

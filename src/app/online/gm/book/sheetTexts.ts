@@ -1,4 +1,4 @@
-import { ASSET_CAPS, bookText, MAX_SHEET_TEXT, TEXT_MIME_TYPE, type AssetRef, type SheetText } from '../../protocol/index.ts';
+import { abilityLinkTarget, ASSET_CAPS, bookText, MAX_SHEET_TEXT, TEXT_MIME_TYPE, type AssetRef, type SheetText } from '../../protocol/index.ts';
 import { ASSET_USES, type AssetStoring } from '../assets/assetUses.ts';
 import { openingOf } from './bookTexts.ts';
 
@@ -21,6 +21,8 @@ export class SheetTexts {
   readonly wanted = new Set<string>();
   /** The links this drawing asked the text of (`linkedText`). */
   readonly links = new Set<string>();
+  /** What the names of the abilities and spells drawn link, by the target a page knows each by (`abilityLinkTarget`). */
+  readonly names = new Map<string, string>();
 
   constructor(
     private readonly refs: ReadonlyMap<string, AssetRef> = new Map(),
@@ -31,6 +33,11 @@ export class SheetTexts {
   linkedText(link: string): string {
     this.links.add(link);
     return this.linked.get(link) ?? '';
+  }
+
+  /** What the name of an ability links (`abilityLink`), which the player's sheet shows as its words; nothing for a name that is no link. */
+  nameLinks(list: string, key: string, link: string | null): void {
+    if (link !== null) this.names.set(abilityLinkTarget(list, key), link);
   }
 
   /** A text as the sheet carries it: cleaned as a book's text, its opening cut at a word, and the whole text by hash where it is longer. */

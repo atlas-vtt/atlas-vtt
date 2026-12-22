@@ -9,6 +9,7 @@ import type { AssetStoring } from '../assets/assetUses.ts';
 import type { NotePin } from '../../../types';
 import { isReadablePin } from './ReadablePins.ts';
 import { foundPinKey } from './foundPinKey.ts';
+import type { LinkSource } from '../book/NoteLinks.ts';
 import type { WorldMapSign } from '../book/worldMapGate.ts';
 
 /** Pins a player may open: a burst of `FIND_BURST`, then one a second. */
@@ -62,6 +63,11 @@ export class FoundShare {
 
   stop(): void {
     this.texts.stop();
+  }
+
+  /** The links in the notes players found, for `NoteLinks`. */
+  links(): LinkSource[] {
+    return this.texts.links();
   }
 
   /** The found notes' references may go another way now: their notes are read again, and changed entries go out. */
