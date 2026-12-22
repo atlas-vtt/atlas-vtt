@@ -15,7 +15,7 @@ import { swapCards } from '../initiative/cardDeal';
 import { orderTurns, readFight, sideInputs, startFight, type FightBinding, type FightReading } from './initiativeFightStart';
 import { clearCombatantConditions, setCombatantCondition } from '../initiative/combatantConditions';
 
-/** No fight runs any more: no turn, round, sides or cards, nobody sitting out or delayed, and no player named as who rolled a number. */
+/** No fight runs any more: no turn, round, sides or cards, nobody sitting out or delayed, no player asked for a number or named as who rolled one. */
 function endFight(initiative: InitiativeState): void {
   initiative.isActive = false;
   initiative.round = 0;
@@ -24,6 +24,7 @@ function endFight(initiative: InitiativeState): void {
   delete initiative.cards;
   for (const entry of initiative.entries) {
     delete entry.card;
+    delete entry.asked;
     delete entry.rolledBy;
   }
   clearSittingOut(initiative);

@@ -1,4 +1,4 @@
-import type { ByToken, SharedBar, SharedRollDice } from '../protocol/index.ts';
+import type { ByToken, RollAsk, SharedBar, SharedRollDice } from '../protocol/index.ts';
 import { Feed, type BuildCause, type FeedPorts, type FeedScene } from './feed/Feed.ts';
 import type { FeedOut } from './feed/feedOutbox.ts';
 
@@ -12,8 +12,8 @@ export interface MineSource {
   diceOf?(tokenId: string): SharedRollDice | undefined;
   /** The resources a token's own player alone sees on it (`ownBarsOf`), by its GM id; none without. */
   barsOf?(tokenId: string): readonly SharedBar[];
-  /** The initiative the GM asks of a token's player, as its formula, by its GM id; null for none. */
-  askOf?(tokenId: string): string | null;
+  /** The initiative the GM asks for each token now, by GM id. */
+  asks?(): ReadonlyMap<string, readonly RollAsk[]>;
 }
 
 /**
@@ -82,10 +82,11 @@ export class MineShare {
     if (this.recount || cause === 'resend') this.owned = new Map(this.source.onlinePlayers().map((player) => [player, ownedBy(player, listed, (tokenId) => this.source.ownerOf(tokenId))]));
     this.recount = false;
     out.keepOnly(this.owned);
+    const asked = this.source.asks?.();
     for (const [player, owned] of this.owned) {
       const dice = told(owned, (tokenId) => this.source.diceOf?.(tokenId));
       const bars = told(owned, (tokenId) => some(this.source.barsOf?.(tokenId)));
-      const asks = told(owned, (tokenId) => this.source.askOf?.(tokenId) ?? undefined);
+      const asks = some(owned.flatMap(([tokenId]) => asked?.get(tokenId) ?? []));
       out.to(player, { t: 'mine', scene: scene.id, tokens: owned.map(([, alias]) => alias), ...(dice && { dice }), ...(bars && { bars }), ...(asks && { asks }) });
     }
   }

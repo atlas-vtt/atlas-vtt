@@ -1,8 +1,9 @@
 import { MAX_FORMULA, parseRollDice, type SharedRollDice } from './dice.ts';
+import { MAX_COMBATANTS } from './initiative.ts';
 import { MAX_SCENE_ID } from './moves.ts';
 import { isRecord } from './shape.ts';
 import { parseOwnBars, type SharedBar } from './tokenUI.ts';
-import { MAX_TOKENS, TOKEN_ID_PATTERN } from './tokens.ts';
+import { MAX_NAME, MAX_TOKENS, TOKEN_ID_PATTERN } from './tokens.ts';
 
 /** Something told of single tokens of a player, by the id players know each by. */
 export type ByToken<T> = Readonly<Record<string, T>>;
@@ -20,9 +21,34 @@ export interface MineMessage {
   readonly dice?: ByToken<SharedRollDice>;
   /** The resources each player sees on their own tokens alone, beside those of the token list. Added later (level 20). */
   readonly bars?: ByToken<readonly SharedBar[]>;
-  /** The initiative the GM asks of the player for a token, as the formula it rolls (`PlayerRoll.initiative`), until it has a number. Added later (level 20). */
-  readonly asks?: ByToken<string>;
+  /** The initiative the GM asks the player for, each until it is rolled or taken back. Added later (level 20). */
+  readonly asks?: readonly RollAsk[];
 }
+
+/** A roll for initiative the GM asks a player for: one turn of a token of theirs. */
+export interface RollAsk {
+  /** What the player answers it by (`RollAnswer`). */
+  readonly id: string;
+  /** What the GM's Atlas rolls, as the page shows it. */
+  readonly formula: string;
+  /** The token's name where players read it. */
+  readonly name?: string;
+}
+
+/**
+ * A player answers an ask of the GM's: the GM's Atlas rolls what it asked, in the open. It says nothing
+ * else, so nothing else can count. Added later (level 20): an older GM asks for none.
+ */
+export interface RollAnswer {
+  readonly t: 'roll-answer';
+  readonly scene: string;
+  readonly ask: string;
+}
+
+/** An ask's id as Atlas makes them. */
+const ASK_ID_PATTERN = /^[\w-]{1,64}$/;
+const isAskId = (value: unknown): value is string => typeof value === 'string' && ASK_ID_PATTERN.test(value);
+const isScene = (value: unknown): value is string => typeof value === 'string' && value !== '' && value.length <= MAX_SCENE_ID;
 
 /** What is told of `tokens` by id: entries that do not parse and those of other tokens are left out, and so is a malformed whole. */
 function parseByToken<T>(value: unknown, tokens: readonly string[], parse: (entry: unknown) => T | undefined): ByToken<T> | undefined {
@@ -34,7 +60,21 @@ function parseByToken<T>(value: unknown, tokens: readonly string[], parse: (entr
   return entries.length === 0 ? undefined : Object.fromEntries(entries);
 }
 
-const parseAsk = (value: unknown): string | undefined => (typeof value === 'string' && value !== '' && value.length <= MAX_FORMULA ? value : undefined);
+function parseAsk(value: unknown): RollAsk | null {
+  if (!isRecord(value) || !isAskId(value.id) || typeof value.formula !== 'string' || value.formula === '' || value.formula.length > MAX_FORMULA) return null;
+  return { id: value.id, formula: value.formula, ...(typeof value.name === 'string' && value.name !== '' && value.name.length <= MAX_NAME && { name: value.name }) };
+}
+
+function parseAsks(value: unknown): readonly RollAsk[] | undefined {
+  if (!Array.isArray(value) || value.length > MAX_COMBATANTS) return undefined;
+  const asks = value.map(parseAsk).filter((ask) => ask !== null);
+  return asks.length === 0 ? undefined : asks;
+}
+
+/** A player's answer as the GM reads it, or null for anything malformed. */
+export function parseRollAnswer(value: Readonly<Record<string, unknown>>): RollAnswer | null {
+  return isScene(value.scene) && isAskId(value.ask) ? { t: 'roll-answer', scene: value.scene, ask: value.ask } : null;
+}
 
 /** A `mine` message as the client reads it, or null where its scene or tokens are malformed. */
 export function parseMine(value: Readonly<Record<string, unknown>>): MineMessage | null {
@@ -43,6 +83,6 @@ export function parseMine(value: Readonly<Record<string, unknown>>): MineMessage
   if (tokens.length !== value.tokens.length) return null;
   const dice = parseByToken(value.dice, tokens, parseRollDice);
   const bars = parseByToken(value.bars, tokens, parseOwnBars);
-  const asks = parseByToken(value.asks, tokens, parseAsk);
+  const asks = parseAsks(value.asks);
   return { t: 'mine', scene: value.scene, tokens, ...(dice !== undefined && { dice }), ...(bars !== undefined && { bars }), ...(asks !== undefined && { asks }) };
 }

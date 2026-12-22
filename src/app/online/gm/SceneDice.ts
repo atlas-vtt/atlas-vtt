@@ -1,15 +1,15 @@
 import type { AdvantageSide, DiceSet } from '../../types/diceSetTypes';
-import type { PlayerRoll, SharedRoll } from '../protocol/index.ts';
+import type { PlayerRoll, RollAnswer, SharedRoll } from '../protocol/index.ts';
 import type { DiceSource } from './atlasDice.ts';
 import type { SceneStore } from './atlasView.ts';
 import { rollFaceOf } from './log/logEntries.ts';
 import type { SpokenAs } from './log/TableLog.ts';
 import { LogSpeakers } from './logSpeakers.ts';
-import { PlayerInitiative, type InitiativeTab } from './PlayerInitiative.ts';
+import { PlayerInitiative } from './PlayerInitiative.ts';
+import { asksPorts } from './initiativeAsks.ts';
 import { PlayerRolls } from './PlayerRolls.ts';
 import { gatedStatblocks } from './book/statblockGate.ts';
 import { whenRollLanded } from '../../dice3d/rollsInFlight';
-import { initiativeRulesForMap } from '../../gameSystems/initiativeRules';
 import { pinnedDesignedRoll, sceneDiceShelf } from './diceRowShare.ts';
 import { quietRoll } from './quietRoll.ts';
 import { RollShare, type NamedToken, type RollNotes } from './RollShare.ts';
@@ -59,12 +59,7 @@ export class SceneDice {
       logged: (roll, source) => ports.logRoll?.({ ...roll, ...rollFaceOf(source, store.getState().objects.tokens) }),
     });
     const initiative = new PlayerInitiative({
-      tab: (): InitiativeTab => store.getState(),
-      rules: () => {
-        const layers = ports.tab().mapLayers();
-        return initiativeRulesForMap(layers?.rules() ?? null, layers?.presets() ?? [], store.getState().mapPath);
-      },
-      taken: () => ports.atlas().settings.playersRollInitiative === true,
+      ...asksPorts(store, { mapLayers: () => ports.tab().mapLayers(), atlas: () => ports.atlas() }),
       nameOf: (player) => ports.nameOf?.(player) ?? null,
       statblocks: gatedStatblocks,
       landed: whenRollLanded,
@@ -104,8 +99,9 @@ export class SceneDice {
     this.speakers.clear();
   }
 
-  receive(from: string, message: PlayerRoll): void {
-    this.rolls.receive(from, message);
+  receive(from: string, message: PlayerRoll | RollAnswer): void {
+    if (message.t === 'roll') this.rolls.receive(from, message);
+    else this.rolls.answer(from, message);
   }
 
   /** The token `who` may speak as in the log by `key`, or null (`LogSpeakers`). */

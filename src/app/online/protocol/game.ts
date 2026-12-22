@@ -22,7 +22,7 @@ import { parseDrawMine, parseDrawRefused, parsePlayerDraw } from './drawParse.ts
 import { parsePinFound, type PlayerPinFound, type SensedMark, type SharedDoor, type SharedGrid, type SharedPin } from './mapLayers.ts';
 import { parseMapPlacement, type SharedMapPlacement } from './mapPlacement.ts';
 import { parseMarks, parsePlayerKept, parsePlayerMark, type MarksMessage, type PlayerCursor, type PlayerLaser, type PlayerMeasure, type PlayerMeasureDrop, type PlayerMeasureKeep } from './marks.ts';
-import { parseMine, type MineMessage } from './mine.ts';
+import { parseMine, parseRollAnswer, type MineMessage, type RollAnswer } from './mine.ts';
 import { isRecord } from './shape.ts';
 import { parseDragCancel, parseMoveRefused, parsePlayerMove, parsePlayerTurn, parseSnapGrid, parseTurnRefused, type MoveRefused, type PlayerDrag, type PlayerDragCancel, type PlayerMove, type PlayerTurn, type SnapGrid, type TurnRefused } from './moves.ts';
 import { parseRules, type RulesMessage } from './rules.ts';
@@ -155,7 +155,7 @@ export interface PlayerResync {
   readonly of: DeltaOf;
 }
 
-export type PlayerMessage = PlayerResync | PlayerMove | PlayerDrag | PlayerDragCancel | PlayerTurn | PlayerRoll | PlayerLaser | PlayerMeasure | PlayerMeasureKeep | PlayerMeasureDrop | PlayerCursor | PlayerLogMessage | PlayerBookMessage | PlayerBookParts | PlayerBookCover | BookTokenMessage | BookRestMessage | PlayerPinFound | PlayerSignFound | PlayerSoundState | PlayerDrawMessage | PlayerDoorAsk | PlayerBump;
+export type PlayerMessage = PlayerResync | PlayerMove | PlayerDrag | PlayerDragCancel | PlayerTurn | PlayerRoll | RollAnswer | PlayerLaser | PlayerMeasure | PlayerMeasureKeep | PlayerMeasureDrop | PlayerCursor | PlayerLogMessage | PlayerBookMessage | PlayerBookParts | PlayerBookCover | BookTokenMessage | BookRestMessage | PlayerPinFound | PlayerSignFound | PlayerSoundState | PlayerDrawMessage | PlayerDoorAsk | PlayerBump;
 
 const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
 
@@ -259,6 +259,7 @@ export function parsePlayerMessage(value: unknown): PlayerMessage | null {
   if (value.t === 'pin-found') return parsePinFound(value, isSceneId);
   if (value.t === 'sign-found') return parseSignFound(value);
   if (value.t === 'roll') return parsePlayerRoll(value);
+  if (value.t === 'roll-answer') return parseRollAnswer(value);
   if (value.t === 'laser' || value.t === 'measure' || value.t === 'cursor') return parsePlayerMark(value);
   if (value.t === 'measure-keep' || value.t === 'measure-drop') return parsePlayerKept(value);
   if (isPlayerDrawType(value.t)) return parsePlayerDraw(value);

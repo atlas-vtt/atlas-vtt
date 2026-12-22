@@ -64,11 +64,17 @@ describe('a resource each player sees on their own tokens alone', () => {
 describe('the initiative the GM asks for', () => {
   const entry = (tokenId: string, order: number, changes: Partial<InitiativeEntry>): InitiativeEntry => ({ id: `e-${tokenId}`, tokenId, name: tokenId, initiative: 0, initiativeModifier: 0, imagePath: '', isActive: false, isNPC: true, order, awaitingInitiative: true, ...changes });
 
-  it('is told to the token\'s player alone, as the formula they roll', async () => {
-    const { share } = await table({ initiative: { entries: [entry('f', 0, { asked: '1d20+3' }), entry('r', 1, {}), entry('ogre', 2, { asked: '1d20+9' })], round: 0, isActive: false } });
-    const mine = lastMine(share, ANA);
-    expect(mine?.asks).toEqual({ [mine?.tokens[0] ?? '']: '1d20+3' });
+  it('is told to the token\'s player alone, as the formula they roll, by name where players read names', async () => {
+    const { share } = await table({ initiative: { entries: [entry('f', 0, { asked: { id: 'ask-f', formula: '1d20+3' } }), entry('r', 1, {}), entry('ogre', 2, { asked: { id: 'ask-ogre', formula: '1d20+9' } })], round: 0, isActive: false } });
+    share.settings = { ...share.settings, playersRollInitiative: true, showNames: false };
+    share.atlasChanged();
+    await share.settle();
+    expect(lastMine(share, ANA)?.asks).toEqual([{ id: 'ask-f', formula: '1d20+3' }]);
     expect(lastMine(share, BEN)).not.toHaveProperty('asks');
     expect(JSON.stringify(share.sent)).not.toContain('1d20+9');
+    share.settings = { ...share.settings, showNames: true };
+    share.atlasChanged();
+    await share.settle();
+    expect(lastMine(share, ANA)?.asks).toEqual([{ id: 'ask-f', formula: '1d20+3', name: 'f' }]);
   });
 });

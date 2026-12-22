@@ -31,10 +31,10 @@ export interface InitiativeEntry {
   awaitingInitiative?: true;
 
   /**
-   * The GM asked the player of its token to roll its initiative: the formula they roll, until it has a
-   * number (`setInitiative`). Older versions ignore it.
+   * The roll of its token's player that gives it its number, asked for by the GM or begun by the player,
+   * until it has one (`setInitiative`) or the fight ends. Older versions ignore it.
    */
-  asked?: string;
+  asked?: AskedInitiative;
 
   /** The name of the player whose roll its number is, until another takes its place. Older versions ignore it. */
   rolledBy?: string;
@@ -104,6 +104,16 @@ export interface InitiativeEntry {
   /** The conditions of a combatant without a token (a player at the table, an enemy added by name); a token keeps its own. */
   conditions?: string[];
   conditionValues?: Record<string, number>;
+}
+
+/** A roll for initiative a player owes. Only the roll that names its id fills the number in, and only while it stands. */
+export interface AskedInitiative {
+  /** Tells it from every other ask, of the same combatant too. */
+  readonly id: string;
+  /** What is rolled, its modifier included. */
+  readonly formula: string;
+  /** Its dice are in the air. Never saved. */
+  readonly thrown?: true;
 }
 
 /** A fight by sides as it runs: which side has the turn, and in what order the sides act. */

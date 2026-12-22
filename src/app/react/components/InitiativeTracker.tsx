@@ -28,7 +28,8 @@ import { useInitiativeCardMenu } from './useInitiativeCardMenu';
 import { initiativeTrackerOptions } from './initiativeTrackerOptions';
 import { useStore } from 'zustand';
 import { tableControlsStore } from '../../stores/tableControlsStore';
-import { askable, askPlayersForInitiative } from '../../initiative/askPlayers';
+import { askPlayersForInitiative } from '../../initiative/askPlayers';
+import { askable } from '../../initiative/playersAsks';
 import { runInBackground } from '../../utils/backgroundTask';
 import { DEFAULT_TURN_OPTIONS } from '../../initiative/turnOptions';
 import { clearCombatants } from '../../initiative/offMapCombatants';
@@ -218,7 +219,7 @@ export const InitiativeTracker: React.FC = () => {
           label: party.length === 0 ? t('initiative.partySetUp') : missingParty.length > 0 ? t('initiative.partyAdd') : t('initiative.partyEdit'),
           onClick: () => (missingParty.length > 0 ? missingParty.forEach((entry) => addToInitiative(entry)) : setPartySettingsOpen(true)),
         },
-        askPlayers: asksPlayers ? { waiting: askable(initiative.entries, tokens).length > 0 } : null,
+        askPlayers: asksPlayers ? { waiting: askable({ initiative, objects: { tokens } }, rules).length > 0 } : null,
         banner: turnOptions.banner },
       {
         setCompact: (on) => settings?.set('initiativeCompact', on),

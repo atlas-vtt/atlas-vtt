@@ -39,10 +39,18 @@ export interface InitiativeSlice extends InitiativeTurnActions {
    */
   rollAllInitiative: (roll?: string, fromStatblocks?: ReadonlyMap<string, number>) => void;
   rollEntryInitiative: (id: string, roll?: string, fromStatblock?: number | null) => void;
-  /** Asks the players of these combatants for their initiative: by entry id, the formula each rolls. One that has a number is not asked. */
+  /** Asks the players of these combatants for their initiative: by entry id, the formula each rolls. One that has a number, or its dice in the air, is not asked. */
   askForInitiative: (asks: ReadonlyMap<string, string>) => void;
-  /** A player's roll becomes the number of a combatant that waits for one; one that has a number by now keeps it. */
-  takePlayersInitiative: (id: string, roll: InitiativeRoll) => void;
+  /**
+   * A player's dice for the initiative of combatant `id` are in the air: what the GM asked it, else
+   * `formula`. Answers the ask they stand for; null where it has a number or other dice of it fly.
+   */
+  throwPlayersInitiative: (id: string, formula: string) => string | null;
+  /**
+   * The dice thrown for the ask `askId` landed: `roll` becomes its combatant's number while that very ask
+   * stands. Without a roll the ask only ends.
+   */
+  landPlayersInitiative: (askId: string, roll: InitiativeRoll | null) => void;
   reorderInitiative: (fromIndex: number, toIndex: number) => void;
   moveToFront: (id: string) => void;
   moveToBack: (id: string) => void;
@@ -161,13 +169,28 @@ export function createInitiativeActions(
     askForInitiative: (asks) => set((draft) => {
       for (const entry of draft.initiative.entries) {
         const formula = asks.get(entry.id);
-        if (formula !== undefined && !hasInitiative(entry)) entry.asked = formula;
+        if (formula !== undefined && !hasInitiative(entry) && !entry.asked?.thrown) entry.asked = { id: newId('ask'), formula };
       }
     }),
 
-    takePlayersInitiative: (id, roll) => set((draft) => {
-      const entry = draft.initiative.entries.find((candidate) => candidate.id === id);
-      if (!entry || hasInitiative(entry)) return;
+    throwPlayersInitiative: (id, formula) => {
+      const entry = get().initiative.entries.find((candidate) => candidate.id === id);
+      if (!entry || hasInitiative(entry) || entry.asked?.thrown) return null;
+      const asked = { id: newId('ask'), formula, ...entry.asked, thrown: true as const };
+      set((draft) => {
+        const thrown = draft.initiative.entries.find((candidate) => candidate.id === id);
+        if (thrown) thrown.asked = asked;
+      });
+      return asked.id;
+    },
+
+    landPlayersInitiative: (askId, roll) => set((draft) => {
+      const entry = draft.initiative.entries.find(({ asked }) => asked?.id === askId);
+      if (!entry) return;
+      if (roll === null) {
+        delete entry.asked;
+        return;
+      }
       applyInitiativeRoll(entry, roll);
       sortCombatants(draft.initiative);
     }),

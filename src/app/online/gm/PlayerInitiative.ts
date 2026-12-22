@@ -1,23 +1,26 @@
 import type { ViewState } from '../../types/viewState';
 import type { InitiativeRules } from '../../types/initiativeRulesTypes';
-import type { InitiativeEntry } from '../../types/initiativeTypes';
 import type { TokenEntity } from '../../types';
 import type { InitiativeSlice } from '../../stores/initiativeSlice';
-import { hasInitiative, type InitiativeRoll } from '../../initiative/awaitingInitiative';
+import type { InitiativeRoll } from '../../initiative/awaitingInitiative';
 import { namesInitiative, rollsInitiativeOf } from '../../initiative/initiativeRollName';
 import { labelsOf } from '../../initiative/modifierFields';
-import { listedByCards, listedBySides } from '../../initiative/sides';
+import { waitingTurns, type WaitingTurn } from '../../initiative/playersAsks';
 import type { StatblockGate } from './book/statblockGate.ts';
 
 /** What of the shared tab's store the tracker's numbers are read and written by. */
-export type InitiativeTab = Partial<Pick<ViewState, 'initiative'> & Pick<InitiativeSlice, 'takePlayersInitiative'>> & { readonly objects: { readonly tokens: Readonly<Record<string, TokenEntity>> } };
+export type InitiativeTab = Partial<Pick<ViewState, 'initiative'> & Pick<InitiativeSlice, 'throwPlayersInitiative' | 'landPlayersInitiative'>> & { readonly objects: { readonly tokens: Readonly<Record<string, TokenEntity>> } };
 
-export interface PlayerInitiativePorts {
+/** What says which rolls the tracker waits for from players. */
+export interface InitiativeAsksPorts {
   tab(): InitiativeTab;
   /** The initiative rules of the shared map. */
   rules(): InitiativeRules;
   /** The GM's switch: players' rolls fill in initiative. */
   taken(): boolean;
+}
+
+export interface PlayerInitiativePorts extends InitiativeAsksPorts {
   nameOf(player: string): string | null;
   readonly statblocks: Pick<StatblockGate, 'read' | 'libraryStatblock'>;
   /** Runs `run` once the dice of the roll `id` have landed on the GM's screen. */
@@ -27,13 +30,31 @@ export interface PlayerInitiativePorts {
 /** A player's roll as the tracker takes it. */
 export interface PlayersRoll {
   readonly id: string;
+  readonly formula: string;
   readonly total: number;
   /** The constants it added, where it is a plain sum. */
   readonly modifiers: number;
-  /** What it was rolled for; unset for dice thrown from the tray. */
-  readonly name?: string | undefined;
-  /** It answers what the GM asked (`asked`), whatever it is named. */
-  readonly answers: boolean;
+}
+
+/** An ask that stands: the token it is for, and what its player is told of it. */
+export interface StandingAsk {
+  readonly id: string;
+  readonly tokenId: string;
+  readonly formula: string;
+}
+
+const isAsked = ({ asked }: WaitingTurn): boolean => asked !== undefined && !asked.thrown;
+
+function waiting({ tab, rules, taken }: InitiativeAsksPorts): WaitingTurn[] {
+  return taken() ? waitingTurns(tab(), rules()) : [];
+}
+
+/**
+ * The asks that stand now, whose player has yet to roll: of combatants players see, while the fight goes
+ * by numbers and the GM takes players' rolls. The one source for what a player is asked and for what an answer does.
+ */
+export function standingAsks(ports: InitiativeAsksPorts): StandingAsk[] {
+  return waiting(ports).filter(isAsked).flatMap(({ tokenId, asked }) => (asked ? [{ id: asked.id, tokenId, formula: asked.formula }] : []));
 }
 
 /**
@@ -41,39 +62,39 @@ export interface PlayersRoll {
  * player rolls their character's initiative value on their own; either way the first such roll becomes
  * the number of the combatant that waits for one, once its dice have landed, and names its player. A
  * combatant that has a number keeps it: rolling again until it is high changes nothing, and the GM
- * may still type another. Only a token's own player reaches it: the caller checks who owns it.
+ * may still type another. Between the throw and the landing the roll stands on the combatant as its ask,
+ * so whatever ends that ask (a reset, the fight's end, a typed number, another scene) ends the roll's
+ * claim too. Only a token's own player reaches it: the caller checks who owns it.
  */
 export class PlayerInitiative {
-  /** The entries whose roll is still in the air: a second one meanwhile is no roll for initiative. */
-  private readonly rolling = new Set<string>();
-
   constructor(private readonly ports: PlayerInitiativePorts) {}
 
-  /** The formula the GM asks of the player of `tokenId`; null where nothing is asked. */
-  asked(tokenId: string): string | null {
-    return this.waiting(tokenId)?.asked ?? null;
+  /** The ask `id` while it stands. */
+  ask(id: string): StandingAsk | null {
+    return standingAsks(this.ports).find((ask) => ask.id === id) ?? null;
   }
 
-  /** Hears of a roll player `from` made for their token `tokenId`. */
-  rolled(from: string, tokenId: string, roll: PlayersRoll): void {
-    const entry = this.waiting(tokenId);
+  /** Player `from` answered the ask `id`, which stood: `roll` is what the GM asked for. */
+  answered(from: string, id: string, roll: PlayersRoll): void {
+    const entry = waiting(this.ports).find(({ asked }) => asked?.id === id);
+    if (entry) this.take(from, entry.id, roll);
+  }
+
+  /** Hears of a roll player `from` made for their token `tokenId` on their own, named `name`: it counts where that is its initiative. */
+  rolled(from: string, tokenId: string, name: string, roll: PlayersRoll): void {
+    const entry = this.next(tokenId);
     if (entry === undefined) return;
-    if (roll.answers || (roll.name !== undefined && namesInitiative(roll.name))) return this.take(from, entry.id, roll);
+    if (namesInitiative(name)) return this.take(from, entry.id, roll);
     const token = this.ports.tab().objects.tokens[tokenId];
-    if (roll.name === undefined || token === undefined) return;
-    const { name } = roll;
+    if (token === undefined) return;
     void this.rollsItsInitiative(token, name).then((yes) => {
-      if (yes && this.waiting(tokenId)?.id === entry.id) this.take(from, entry.id, roll);
+      if (yes && this.next(tokenId)?.id === entry.id) this.take(from, entry.id, roll);
     });
   }
 
-  /** The first turn of a token that waits for a number, in a fight that goes by numbers. */
-  private waiting(tokenId: string): InitiativeEntry | undefined {
-    const { initiative } = this.ports.tab();
-    if (initiative === undefined || !this.ports.taken()) return undefined;
-    const rules = this.ports.rules();
-    if (listedBySides(initiative, rules) || listedByCards(initiative, rules)) return undefined;
-    return initiative.entries.find((entry) => entry.tokenId === tokenId && !hasInitiative(entry) && !this.rolling.has(entry.id));
+  /** The first turn of a token that waits for a number and has no dice in the air. */
+  private next(tokenId: string): WaitingTurn | undefined {
+    return waiting(this.ports).find((entry) => entry.tokenId === tokenId && !entry.asked?.thrown);
   }
 
   private async rollsItsInitiative(token: TokenEntity, name: string): Promise<boolean> {
@@ -83,13 +104,14 @@ export class PlayerInitiative {
     return rollsInitiativeOf(name, { meanings: statblock.meanings, labels: labelsOf(statblock.template?.fields ?? []) }, this.ports.rules());
   }
 
-  private take(from: string, entryId: string, { id, total, modifiers }: PlayersRoll): void {
+  private take(from: string, entryId: string, { id, formula, total, modifiers }: PlayersRoll): void {
+    const ask = this.ports.tab().throwPlayersInitiative?.(entryId, formula) ?? null;
+    if (ask === null) return;
     const by = this.ports.nameOf(from);
     const roll: InitiativeRoll = { total, modifier: modifiers, ...(by !== null && { by }) };
-    this.rolling.add(entryId);
     this.ports.landed(id, () => {
-      this.rolling.delete(entryId);
-      this.ports.tab().takePlayersInitiative?.(entryId, roll);
+      const stands = waiting(this.ports).some(({ asked }) => asked?.id === ask);
+      this.ports.tab().landPlayersInitiative?.(ask, stands ? roll : null);
     });
   }
 }
