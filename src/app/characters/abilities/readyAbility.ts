@@ -32,13 +32,14 @@ export interface ReadyAbility {
 
 /**
  * The ability a note holds. Its text is the property that describes it, else what the note says
- * below its properties: a note that has both keeps the second for the GM. Comments go either way.
+ * below its properties (`body`, as players may read it: `questBody`): a note that has both keeps the
+ * second for the GM.
  */
 export function readyAbility(name: string, frontmatter: Readonly<Record<string, FieldValue>>, body: string): ReadyAbility {
   const properties = new Map(Object.entries(frontmatter).filter(([, value]) => !isEmptyValue(value)));
   const described = [...properties].find(([key]) => TEXT.test(key))?.[1];
   const text = described === undefined ? '' : withoutComments(valueText(described));
-  return { name, text: (text || withoutComments(body)).slice(0, MAX_READY_TEXT).trim(), properties };
+  return { name, text: (text || body).slice(0, MAX_READY_TEXT).trim(), properties };
 }
 
 /** Names as they compare: "Casting time" is `casting_time`. */

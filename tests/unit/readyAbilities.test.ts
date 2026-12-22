@@ -31,7 +31,7 @@ describe('an ability kept ready as a note', () => {
   });
 
   it('keeps from the character what the GM wrote for themselves', () => {
-    expect(readyAbility('Boon', {}, 'You see in the dark. %% it comes from the lich %%<!-- until the third night -->').text).toBe('You see in the dark.');
+    expect(readyAbility('Boon', { description: 'You see in the dark. %% it comes from the lich %%<!-- until the third night -->' }, '').text).toBe('You see in the dark.');
     expect(readyAbility('Boon', { description: 'You see in the dark.' }, 'The lich gave it.').text).toBe('You see in the dark.');
     expect(readyAbilityItem(readyAbility('Boon', { reach: '30 feet %% or more %%', secret: 'lich' }, ''), SHAPE, RESTS)).toEqual({ name: 'Boon', reach: '30 feet' });
   });

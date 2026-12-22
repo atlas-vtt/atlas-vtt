@@ -39,7 +39,7 @@ describe('giving a character an ability kept as a note', () => {
     world.given = [];
     vault = noteHarness({
       [MIRA]: '---\natlas-template: hero\nfeats:\n  - name: Tough\n    text: Hard to kill.\n---\n\nHer story.\n',
-      [LUCKY]: '---\nuses: 3\nresets: short rest\n---\n\nReroll one die. %% from the lich %%\n',
+      [LUCKY]: '---\nuses: 3\nresets: short rest\n---\n\nReroll one die. %% from the lich %%\n\n```statblock\nlich: yes\n```\n',
     });
   });
 

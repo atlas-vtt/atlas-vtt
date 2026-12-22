@@ -2,9 +2,9 @@ import type { App } from 'obsidian';
 import { t } from '../../i18n';
 import { showNotice } from '../../ui/notice';
 import { noteName } from '../../utils/pathUtils';
+import { readQuestBody } from '../../campaigns/quests/questText';
 import { boundedFields } from '../../creatures/statblockValues';
 import { fieldPatches } from '../../statblocks/editor/statblock-pane/valuePatches';
-import { noteBodyAt } from '../../statblocks/editor/gallery/statblockNotes';
 import type { FieldValue, TemplateField } from '../../statblocks/model/templateTypes';
 import { deepEqual } from '../../statblocks/notes/listIdentity';
 import { NoteFieldWriter } from '../../statblocks/notes/NoteFieldWriter';
@@ -32,7 +32,7 @@ export async function giveAbility(app: App, source: string, receiver: AbilityRec
   if (file === null || receiver.path === null) return false;
   const read = boundedFields(app.metadataCache.getFileCache(file)?.frontmatter ?? {});
   const properties = Object.fromEntries(Object.entries(read).map(([key, value]) => [key, toFieldValue(value) ?? null]));
-  const item = readyAbilityItem(readyAbility(file.basename, properties, await noteBodyAt(app, source)), list.field.entry, receiver.template?.recovery ?? []);
+  const item = readyAbilityItem(readyAbility(file.basename, properties, await readQuestBody(app, source) ?? ''), list.field.entry, receiver.template?.recovery ?? []);
   const outcome = await NoteFieldWriter.forApp(app).patchNow(receiver.path, (frontmatter) => (frontmatter === null ? [] : appendedAbility(list.field, frontmatter, item)));
   return outcome.applied.length > 0;
 }
