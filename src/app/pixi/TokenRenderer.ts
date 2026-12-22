@@ -45,6 +45,7 @@ import { DEFAULT_DRAG_DISTANCE, showsDragDistance } from '../measure/dragDistanc
 import { SyncService } from './token-renderer/SyncService';
 import { tokenSyncState } from './token-renderer/tokenSyncState';
 import { TokenPlaces, type HeldPlayout, type TokenHolder } from './token-renderer/TokenPlaces';
+import { heldOnWindow } from '../playerMoves/heldOnWindow';
 import { artFollowsView } from './token-renderer/artInView';
 import { TokenBoxes } from './token-renderer/tokenBoxes';
 import type { Box } from '../vision/polygonBounds';
@@ -249,7 +250,6 @@ export class TokenRenderer {
       heldBy: (tokenId) => this.heldBy(tokenId),
     });
     
-    // Initialize interaction controller
     this.interactionController = new InteractionController(
       this.viewport, 
       this.store, 
@@ -1562,10 +1562,10 @@ export class TokenRenderer {
     this.heldPlayout = playout;
   }
 
-  /** Who holds a token: this view's pointer while it drags tokens, else whoever the store notes it held by. */
+  /** Who holds a token: this view's pointer while it drags tokens, or a finger on the player window, else whoever the store notes it held by. */
   private heldBy(tokenId: string): TokenHolder {
     if (!this.store.getState().heldTokens[tokenId]) return null;
-    return this.interactionController.isDraggingTokens() ? 'pointer' : 'elsewhere';
+    return this.interactionController.isDraggingTokens() || heldOnWindow(this.store, tokenId) ? 'pointer' : 'elsewhere';
   }
 
   /** The lighting lays out the levels' maps (`ArtFloors`): a token dropped where it draws a level below falls there. */

@@ -16,7 +16,6 @@ import {
   FlaskConical,
   Grid,
   Settings,
-  Pause,
   MonitorUp,
   MonitorPlay,
   AppWindow,
@@ -31,16 +30,11 @@ import { runInBackground } from '../../utils/backgroundTask';
 import { viewedLevelId } from '../../levels/sceneLevels';
 import { CoinIcon } from './CoinIcon';
 
-import { useStore } from 'zustand';
 import { useAtlasStore, useViewStoreHook } from '../ViewStoreContext';
 import { useAtlasUI } from '../root/AtlasUIContext';
-import { PlayerWindowService } from '../../services/PlayerWindowService';
-import { toggleTablePause } from '../../services/tableControls';
-import { tableControlsStore } from '../../stores/tableControlsStore';
 import { openPlayerWindow, presentActiveTab } from '../../services/PlayerWindowPresenter';
 import { desktopOnly, isDesktopApp } from '../../platform/desktopOnly';
 import { toggleTableMode } from '../../tableMode/viewTableMode';
-import { playerWindowStore } from '../../stores/playerWindowStore';
 import { debounce } from '../../../utils/debounce';
 import { cn } from '../../../utils/cn';
 import { isShortcutScopeActive } from '../../utils/activeLeafGuard';
@@ -81,9 +75,9 @@ import { docsCommand } from './command-palette/docsCommand';
 import { armariumCommand } from './command-palette/armariumCommand';
 import { sidekickCommand } from './command-palette/sidekickCommand';
 import { openSidekick, sidekickAvailable } from '../../online/gmScreen/openSidekick';
+import { useStandStillCommands } from './command-palette/standStillCommands';
 import { isSettingsPanelId, type CommandOption, type SettingsPanelId } from './command-palette/types';
 import { t, tPointer } from '../../i18n';
-import { showNotice } from '../../ui/notice';
 
 /** Where the palette stands, and the width of the frame it stands in (its centre is the settings pages' centre). */
 type PalettePlace = PalettePosition & { frameWidth: number };
@@ -133,9 +127,7 @@ export function CommandPalette({ isOpen, onClose, toolbarRef, onCustomizeToolbar
   const ui = useAtlasUI();
   const { app, view } = ui;
   useDicePreviewWarmUp(app ?? undefined, isOpen);
-  const isWindowFrozen = useStore(playerWindowStore, (s) => s.isFrozen);
-  const isTablePaused = useStore(tableControlsStore, (s) => s.paused);
-  const isPlayerWindowFrozen = isWindowFrozen || isTablePaused;
+  const standStillCommands = useStandStillCommands();
   const isPlayerMode = view?.isInPlayerMode?.() ?? false;
   const setPlayerMode = (mode: boolean): void => view?.setPlayerMode?.(mode);
 
@@ -406,22 +398,7 @@ export function CommandPalette({ isOpen, onClose, toolbarRef, onCustomizeToolbar
       isActive: isPlayerMode,
     },
     // The player window needs a second window: desktop only
-    ...desktopOnly<CommandOption>({
-      id: "freeze-player-camera",
-      icon: <Pause />,
-      label: t('palette.freezePlayerCamera'),
-      section: "mode",
-      action: () => {
-        if (PlayerWindowService.getInstance()?.isWindowOpen() || tableControlsStore.getState().online) {
-          toggleTablePause();
-        } else {
-          showNotice(t('palette.noPlayerWindow'));
-        }
-      },
-      isToggle: true,
-      isActive: isPlayerWindowFrozen,
-    },
-    {
+    ...desktopOnly<CommandOption>(...standStillCommands, {
       id: "open-player-window",
       icon: <AppWindow />,
       label: t('palette.openPlayerWindow'),

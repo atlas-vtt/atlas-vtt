@@ -7,6 +7,7 @@ import type { WorldMapFile } from './worldMapLevels.ts';
 interface Signed {
   readonly file: WorldMapFile;
   readonly found: readonly (string | null)[];
+  readonly ticks: boolean;
 }
 
 /**
@@ -24,18 +25,18 @@ export class WorldMapSigns {
 
   constructor(private readonly randomId: () => string) {}
 
-  /** The world map with its signs, each found as `found` says (by `foundPinKey`); `file` itself where it has none. */
-  of(file: WorldMapFile | null, found: ReadonlyMap<string, string>): WorldMapFile | null {
+  /** The world map with its signs, each found as `found` says (by `foundPinKey`), with a tick then where `ticks`; `file` itself where it has none. */
+  of(file: WorldMapFile | null, found: ReadonlyMap<string, string>, ticks = true): WorldMapFile | null {
     if (file === null || file.signs.length === 0) return file;
     const finders = file.signs.map(({ sign }) => found.get(foundPinKey(sign.map, sign.pin)) ?? null);
     const known = this.signed.get(file);
-    if (known !== undefined && known.found.every((finder, index) => finder === finders[index])) return known.file;
+    if (known !== undefined && known.ticks === ticks && known.found.every((finder, index) => finder === finders[index])) return known.file;
     const byMap = new Map<string | undefined, MapSign[]>();
     const shown = new Map<string, WorldMapSign>();
     file.signs.forEach(({ on, x, y, sign }, index) => {
       const id = this.alias(sign);
       shown.set(id, sign);
-      const placed: MapSign = { id, x, y, ...(sign.icon !== undefined && { icon: sign.icon }), ...(sign.label !== undefined && { label: sign.label }), found: finders[index] ?? null };
+      const placed: MapSign = { id, x, y, ...(sign.icon !== undefined && { icon: sign.icon }), ...(sign.label !== undefined && { label: sign.label }), ...(sign.shownName !== undefined && { name: sign.shownName }), ...(!ticks && { unmarked: true as const }), found: finders[index] ?? null };
       const onMap = byMap.get(on);
       if (onMap === undefined) byMap.set(on, [placed]);
       else onMap.push(placed);
@@ -47,7 +48,7 @@ export class WorldMapSigns {
     const root = byMap.get(undefined);
     const maps = file.map.maps?.map(signed);
     const result: WorldMapFile = { ...file, map: { ...file.map, ...(maps !== undefined && { maps }), ...(root !== undefined && { signs: root }) } };
-    this.signed.set(file, { file: result, found: finders });
+    this.signed.set(file, { file: result, found: finders, ticks });
     this.shown.set(result, shown);
     return result;
   }

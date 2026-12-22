@@ -21,16 +21,14 @@ function frozenKey(): boolean {
   return remotePlayer(remoteTableOf(app, { element: () => null } as unknown as HoveredElement)).frozen;
 }
 
-describe('the Freeze key while the table was paused under TrueScale and the window is not frozen', () => {
-  it('stays dark without an online table, as the window is not frozen', () => {
+describe('the Freeze key while play is paused and the window is not frozen', () => {
+  it('is lit with and without an online table, as the bar\'s button is, for a press lets play go on', () => {
     windowOpen();
-    tableControlsStore.setState({ curtain: false, paused: true, online: false });
+    for (const online of [false, true]) {
+      tableControlsStore.setState({ curtain: false, paused: true, online });
+      expect(frozenKey()).toBe(true);
+    }
+    tableControlsStore.setState({ paused: false, online: false });
     expect(frozenKey()).toBe(false);
-  });
-
-  it('is lit at an online table, whose players are paused', () => {
-    windowOpen();
-    tableControlsStore.setState({ curtain: false, paused: true, online: true });
-    expect(frozenKey()).toBe(true);
   });
 });

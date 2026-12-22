@@ -5,6 +5,7 @@ import { OnlineControl } from '../../../../src/app/online/gm/OnlineControl.ts';
 import { boundOwnership, fakeCampaigns } from './fakeSeats.ts';
 import type { SavedTable } from '../../../../src/app/online/gm/savedTable.ts';
 import { app, atlasTab, png, present, switchScene, workspace, storedAccount } from './fakeTable.ts';
+import { playerWindowStore } from '../../../../src/app/stores/playerWindowStore';
 import { tableControlsStore } from '../../../../src/app/stores/tableControlsStore';
 import { sceneState } from './shareHarness.ts';
 import { advanceSettled as advance } from './settled.ts';
@@ -161,5 +162,18 @@ describe('the GM\'s controls over the online table', () => {
     await advance(500);
     expect(refusals()).toBe(before);
     online.stop();
+  });
+
+  it('keeps play paused as the table ends while the player window is open, frozen by it or not', async () => {
+    const tab = atlasTab(cave());
+    workspace.leaves = [tab.leaf];
+    present(tab);
+    for (const isOpen of [true, false]) {
+      const { online } = await running();
+      playerWindowStore.setState({ isOpen, isFrozen: false });
+      tableControlsStore.setState({ paused: true });
+      online.stop();
+      expect(tableControlsStore.getState()).toMatchObject({ online: false, paused: isOpen });
+    }
   });
 });

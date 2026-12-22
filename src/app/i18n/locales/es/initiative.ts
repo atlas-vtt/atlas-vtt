@@ -21,7 +21,7 @@ export const initiative: Translation = {
   'initiative.turnBanner': 'Aviso de turno',
   'initiative.turnBannerHint': 'Al pasar el turno, muestra un momento de quién es, para ti y para los jugadores',
   'initiative.movesOnTurn': 'Los jugadores solo mueven en su turno',
-  'initiative.movesOnTurnHint': 'Durante un combate, los jugadores en línea solo pueden mover un token suyo mientras tiene el turno',
+  'initiative.movesOnTurnHint': 'Durante un combate, los jugadores solo pueden mover un token suyo mientras tiene el turno',
   'initiative.bannerTurn': 'Turno',
   'initiative.bannerRound': 'Asalto {round}',
   'initiative.combatStarted': 'Ha empezado el combate',

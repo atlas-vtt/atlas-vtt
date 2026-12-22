@@ -42,6 +42,10 @@ export interface AtlasPlayerSettings {
   readonly playersDraw?: boolean;
   /** Whether players may ask to open doors (the player view's setting); off when it cannot be read. */
   readonly playersOpenDoors?: boolean;
+  /** Whether a pin players opened bears a tick on their maps (the player view's setting); on when it cannot be read. */
+  readonly tickFoundPins?: boolean;
+  /** Whether the table's log shows a line of a pin players opened (the player view's setting); on when it cannot be read. */
+  readonly logFoundPins?: boolean;
   /** Whether every player sees through every player character's vision (the player view's setting); off, each through their own characters' alone, and off when it cannot be read. */
   readonly sharedVision?: boolean;
   /** How the fog's edge looks (the Maps setting), for players as for the GM; unset when it cannot be read, which players see as a hard edge. */
@@ -87,6 +91,8 @@ export function atlasPlayerSettings(app: App): AtlasPlayerSettings {
     movesOnTurn: turn?.movesOnTurn === true,
     playersDraw: view?.playersDraw === true,
     playersOpenDoors: view?.playersOpenDoors === true,
+    tickFoundPins: view?.tickFoundPins !== false,
+    logFoundPins: view?.logFoundPins !== false,
     sharedVision: view?.sharedVision === true,
     ...(fogEdge !== undefined && { fogEdge }),
   };
