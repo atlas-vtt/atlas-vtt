@@ -10,7 +10,7 @@ import { hiddenFromPlayers } from '../../perception/framePerception';
 
 /**
  * Whose sight a player sees a floor through: the whole party's, or only that of `tokens`, their own characters
- * there that see. A player whose `tokens` are none sees nothing live, as Foundry shows a user without a vision
+ * there that see and those of the players the GM lets them see together with. A player whose `tokens` are none sees nothing live, as Foundry shows a user without a vision
  * source nothing: only what they remember. `owns` are all their tokens there that are not hidden, seeing or not,
  * which their picture always shows, as an owner always sees their own token.
  */
@@ -32,6 +32,8 @@ export interface EyesInputs {
   /** The map's sight rules, which tell a defeated token; undefined while they cannot be read. */
   readonly rules: SightRules | undefined;
   ownerOf(tokenId: string, token: TokenEntity): string | undefined;
+  /** The group a player sees together with (the GM's choice); undefined for one who sees alone. */
+  sightGroupOf?(player: string): number | undefined;
 }
 
 /** What sight on a scene is decided from: its lighting and its tokens, on every level. */
@@ -43,7 +45,8 @@ export const sightHides = (state: SightScene): boolean => isLit(state) && tokenV
 /**
  * Whose sight each of `players` sees the floor through. Without Shared vision every player sees through their
  * own tokens on the floor that give sight (`sightPolicyFor`: not hidden, not defeated, vision on), and one
- * with none there (a spectator, a fallen character) through none. Where sight hides nothing (`sightHides`)
+ * with none there (a spectator, a fallen character) through none; the players of a group see through each other's
+ * too, one who is away through theirs all the same. Where sight hides nothing (`sightHides`)
  * all of its players share the party's picture.
  */
 export function floorEyes(inputs: EyesInputs, players: readonly string[]): Map<string, Eyes> {
@@ -58,5 +61,14 @@ export function floorEyes(inputs: EyesInputs, players: readonly string[]): Map<s
     owning.set(owner, [...(owning.get(owner) ?? []), id]);
     if (givesSight(token)) seeing.set(owner, [...(seeing.get(owner) ?? []), id]);
   }
-  return new Map(players.map((player) => [player, { kind: 'player', player, tokens: seeing.get(player) ?? [], owns: owning.get(player) ?? [] }]));
+  const inGroup = new Map<number, string[]>();
+  for (const [owner, tokens] of seeing) {
+    const group = inputs.sightGroupOf?.(owner);
+    if (group !== undefined) inGroup.set(group, [...(inGroup.get(group) ?? []), ...tokens]);
+  }
+  const seenBy = (player: string): string[] => {
+    const group = inputs.sightGroupOf?.(player);
+    return (group === undefined ? seeing.get(player) : inGroup.get(group)) ?? [];
+  };
+  return new Map(players.map((player) => [player, { kind: 'player', player, tokens: seenBy(player), owns: owning.get(player) ?? [] }]));
 }

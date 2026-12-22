@@ -26,7 +26,7 @@ interface OwnLook {
 /**
  * The pictures of one floor, one per set of eyes its players see it through (`FloorRoutes` places them): the
  * party's, which everyone shares under Shared vision, and one for each player who sees through their own characters
- * alone (through none, for a player without a seeing token there). A picture's messages reach its
+ * (and those of the players they see together with; through none, for a player without a seeing token there). A picture's messages reach its
  * players only, and a player whose eyes change is sent their new picture whole, as a player who reaches
  * the floor is; the scene stays the same. The party's picture is always kept: what players act with is
  * looked up in its lists, which hold every token anyone's picture holds. The party's picture sends the
@@ -96,7 +96,7 @@ export class FloorPictures {
    */
   assign(joining: readonly string[] = []): void {
     const seats = this.ports.seats;
-    const { eyes, before, closed } = this.ports.routes.placeEyes({ rules: this.ports.lightingSource()?.rules(), ownerOf: (id, token) => seats?.ownerOf(id, token) }, joining);
+    const { eyes, before, closed } = this.ports.routes.placeEyes({ rules: this.ports.lightingSource()?.rules(), ownerOf: (id, token) => seats?.ownerOf(id, token), sightGroupOf: (player) => seats?.sightGroupOf?.(player) }, joining);
     this.remembering = sightHides(this.store.getState());
     for (const key of closed) {
       this.pictures.get(key)?.feeds.stop();

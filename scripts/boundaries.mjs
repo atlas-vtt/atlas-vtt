@@ -114,6 +114,7 @@ export const BOUNDARIES = {
       "src/app/pixi/lighting/PlayerView.ts",
       "src/app/pixi/lighting/sceneLightingView.ts",
       "src/app/pixi/fog/FogCanvasCompositor.ts",
+      "src/app/pixi/fog/drawBlurred.ts",
       "src/app/pixi/fog/drawFogCoverage.ts",
       "src/app/pixi/fog/fogRenderUtils.ts",
       "src/app/pixi/playerSafeFrame.ts",

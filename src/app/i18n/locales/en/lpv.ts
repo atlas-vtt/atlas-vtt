@@ -20,7 +20,7 @@ export const lpv = {
   'lpv.playersOpenDoors': 'Players may ask to open doors',
   'lpv.playersOpenDoorsHint': 'Online players at a closed door can ask you to open it. You get a notice and decide on the map.',
   'lpv.sharedVision': 'Shared vision',
-  'lpv.sharedVisionHint': 'Online players also see what the other player characters see.',
+  'lpv.sharedVisionHint': 'Online players also see what the other player characters see. For a split party, leave this off and choose “Sees with” in a player’s menu at the table.',
   'lpv.showCursors': 'Show everyone\'s cursors',
   'lpv.showDiceRolls': 'Show dice rolls',
   'lpv.view4k': 'Render up to 4K',

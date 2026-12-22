@@ -3,10 +3,11 @@ import { createTokenPortrait } from '../../../packages/components/shared/tokenPo
 import { openMenuBelow, type MenuEntry } from './dockMenu.ts';
 import { secretCode } from './secretCode.ts';
 import type { GroupPlayer, OnlinePlayer, PlayerGroup, TokenRow } from './panelModel.ts';
+import { seesWithMark, seesWithRow, type SeesWithActions } from './seesWith.ts';
 import { t } from '../../../i18n';
 
 /** What the list's rows and menus do. */
-export interface ListActions {
+export interface ListActions extends SeesWithActions {
   /** Selects the token on the shared map. */
   selectToken(tokenId: string): void;
   assign(tokenIds: readonly string[], playerId: string): void;
@@ -79,6 +80,7 @@ function playerRow(list: HTMLElement, player: GroupPlayer, face: TokenRow | null
   // A player at the table who plays nothing can move nothing: this is how the GM sees why.
   if (player.online && face === null) main.createSpan({ cls: 'atlas-online-player__hint', text: t('online.noTokenYet') });
   if (face?.hidden) hiddenMark(main);
+  seesWithMark(main, player, actions);
   main.createSpan({ cls: 'atlas-online-sr-only', text: `${player.online ? 'Online' : 'Away'}${face === null ? '' : `, plays ${face.label}`}` });
   if (face !== null) main.addEventListener('click', () => actions.selectToken(face.tokenId));
   const code = actions.playerCode(player.id);
@@ -90,6 +92,7 @@ function playerRow(list: HTMLElement, player: GroupPlayer, face: TokenRow | null
     openMenuBelow([
       { title: t('online.assignHere'), icon: 'user-plus', disabled: selected.length === 0, run: () => actions.assign(selected, player.id) },
       ...releaseEntries(face, tokens, actions),
+      seesWithRow(player, actions),
       // Stays in its place with nothing drawn, disabled: the menu keeps its shape.
       { title: t('online.clearDrawings'), icon: 'eraser', apart: true, disabled: actions.drawingsOf(player.id) === 0, run: () => actions.clearDrawings(player.id) },
       { title: t('online.newCode'), icon: 'refresh-cw', apart: true, run: () => actions.newPlayerCode(player.id) },

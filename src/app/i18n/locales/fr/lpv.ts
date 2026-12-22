@@ -24,7 +24,7 @@ export const lpv: Translation = {
   'lpv.playersOpenDoors': 'Les joueurs peuvent demander d\'ouvrir les portes',
   'lpv.playersOpenDoorsHint': 'Les joueurs en ligne devant une porte fermée peuvent vous demander de l\'ouvrir. Vous recevez un avis et décidez sur la carte.',
   'lpv.sharedVision': 'Vision partagée',
-  'lpv.sharedVisionHint': 'Les joueurs en ligne voient aussi ce que voient les autres personnages joueurs.',
+  'lpv.sharedVisionHint': 'Les joueurs en ligne voient aussi ce que voient les autres personnages joueurs. Si le groupe se sépare, laissez ceci désactivé et choisissez « Voit avec » dans le menu d’un joueur à la table.',
   'lpv.showCursors': 'Afficher les curseurs de tous',
   'lpv.showDiceRolls': 'Afficher les jets de dés',
   'lpv.view4k': 'Rendu jusqu\'en 4K',

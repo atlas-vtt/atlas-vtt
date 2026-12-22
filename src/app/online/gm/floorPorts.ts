@@ -66,6 +66,7 @@ export function floorPorts(ports: SceneSharePorts, deps: FloorPortsDeps): FloorS
       onlinePlayers: () => routes.playersOn(),
       ownerOf: (tokenId, token) => seats.ownerOf(tokenId, token),
       claimOf: (mapPath, tokenId, token) => seats.claimOf(mapPath, tokenId, token),
+      sightGroupOf: (player) => seats.sightGroupOf?.(player),
     },
     notice: (text) => deps.notice(text),
     floor: () => deps.describe(),

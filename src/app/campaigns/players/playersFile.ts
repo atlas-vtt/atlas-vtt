@@ -2,7 +2,7 @@
  * `players.json` in a campaign's folder: who plays the campaign online. `{ format, campaignId,
  * link?, players: { <player id>: { name, code, characters, addedAt } } }`, where `link` is the
  * campaign's table code, `code` the player's own six digits and `characters` the library tokens
- * they play, and beside them the tokens it assigns (`tokenOwners`, `playerTokens`; see
+ * they play, with the group they see together with as `sightGroup`, and beside them the tokens it assigns (`tokenOwners`, `playerTokens`; see
  * `tokenAssignments.ts`). It lies beside `campaign.json` so a sync conflict over players never costs
  * the campaign itself; fields Atlas does not know are kept.
  */
@@ -12,6 +12,7 @@ import { JOIN_CODE_PATTERN, MAX_CAMPAIGN_PLAYERS, PLAYER_ID_PATTERN, playerName,
 import { newJoinCode } from '../../utils/joinCode';
 import { campaignFileLayout } from '../campaignFileLayout';
 import { isRecord } from '../../utils/guards';
+import { readSightGroup } from './sightGroups';
 
 export const PLAYERS_FILE = 'players.json';
 /** The format this Atlas writes; a file of a later one is read and never written. */
@@ -31,6 +32,8 @@ export interface CampaignPlayer {
   readonly name: string;
   readonly code: string;
   readonly characters: readonly string[];
+  /** The players who see together while Shared vision is off have the same one (`sightGroups.ts`); none sees through their own characters alone. */
+  readonly sightGroup?: number;
 }
 
 const FILE = campaignFileLayout({ file: PLAYERS_FILE, format: PLAYERS_FORMAT, kind: 'campaign players' });
@@ -78,7 +81,8 @@ export function readPlayers(stored: StoredPlayers): CampaignPlayer[] {
     const characters = readCharacters(entry.characters).filter((characterId) => !owned.has(characterId));
     for (const characterId of characters) owned.add(characterId);
     codes.add(entry.code);
-    players.push({ id, name, code: entry.code, characters });
+    const sightGroup = readSightGroup(entry.sightGroup);
+    players.push({ id, name, code: entry.code, characters, ...(sightGroup !== null && { sightGroup }) });
   }
   return players;
 }

@@ -3,6 +3,7 @@ import { readFogEdge, type FogEdge } from '../../fog/fogEdge';
 import type { MeasurementSettings } from '../../grid/measurementFormat';
 import { SettingsService } from '../../services/SettingsService';
 import { resolveLaserPointerSettings, type LaserPointerSettings } from '../../tools/laserPointerSettings';
+import { tableControlsStore } from '../../stores/tableControlsStore';
 import type { SightRules } from '../../vision/sightRules';
 import type { PlayMode } from '../protocol/tableMode.ts';
 import type { SceneState } from './atlasView.ts';
@@ -49,6 +50,19 @@ export interface AtlasPlayerSettings {
 
 /** Whether every player sees the party's picture and memory: the GM's Shared vision, or remote play, where everyone watches one screen. */
 export const everyoneSharesVision = (settings: AtlasPlayerSettings, playMode: PlayMode): boolean => settings.sharedVision === true || playMode === 'remote';
+
+/** Whether every player sees the party's picture now (`everyoneSharesVision`), and what tells of a change of it. */
+export function visionShared(app: App): { read(): boolean; follow(listener: () => void): () => void } {
+  return {
+    read: () => everyoneSharesVision(atlasPlayerSettings(app), tableControlsStore.getState().playMode),
+    follow: (listener) => {
+      const stops = [followAtlasSettings(app, listener), tableControlsStore.subscribe((now, before) => {
+        if (now.playMode !== before.playMode) listener();
+      })];
+      return () => stops.forEach((stop) => stop());
+    },
+  };
+}
 
 /** Calls `listener` whenever Atlas's settings change; without its settings nothing is told. Returns what stops it. */
 export function followAtlasSettings(app: App, listener: () => void): () => void {
