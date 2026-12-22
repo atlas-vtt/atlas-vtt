@@ -158,6 +158,8 @@ describe('the notes a player opens by the links on their sheet', () => {
     table.from(ANA, post);
     await advance(20);
     expect(traffic(sentTo(ANA).all())).toContain('Opens the vent.');
+    // What the post changed is told before the item goes
+    await advance(400);
     const since = table.pages.mark();
     table.from(ANA, { t: 'book-item-delete', id: KEY.id });
     await advance(400);
