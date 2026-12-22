@@ -415,7 +415,7 @@ export class PlayerWindowService {
       new PlayerTurnBanner(this.app, this.settingsService),
       new PlayerPauseBadge(),
       new PlayersTurnCamera({
-        camera: () => this.camera, view: this.world.view, screen: this.world.screen, move: (event) => void this.moveCamera(event),
+        camera: () => this.camera, view: () => this.world.view(), screen: () => this.world.screen(), move: (event) => void this.moveCamera(event),
         resources: (mapPath) => mapResources(rulesLookup(this.app), mapPath),
       }),
       new PlayerTokenMoves(this.settingsService, {
