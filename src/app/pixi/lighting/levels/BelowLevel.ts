@@ -196,7 +196,8 @@ export class BelowLevel {
     this.engine.update({
       bounds, walls: model.walls, lights: model.lights, albedo: null, zones: model.zones,
       sight: gm, spots: gmSpots, ...(gm !== player && { playerSight: player, playerSpots: spots }),
-      sightRadius: (state.grid?.size ?? DEFAULT_CELL_SIZE) * 0.5, cellSize: state.grid?.size ?? DEFAULT_CELL_SIZE, ...sceneLook(state.lighting),
+      sightRadius: (state.grid?.size ?? DEFAULT_CELL_SIZE) * 0.5, cellSize: state.grid?.size ?? DEFAULT_CELL_SIZE,
+      ...sceneLook(this.deps.unexploredColour ? { ...state.lighting, unexploredColor: this.deps.unexploredColour() } : state.lighting),
     });
     return { lighting: state.lighting, zones: model.ambient.zones ?? NO_ZONES, bounds, sight: player, tokens: mapTokens(everyLevelObjects(state)) };
   }

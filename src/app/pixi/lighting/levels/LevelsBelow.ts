@@ -61,6 +61,8 @@ export interface BelowLevelsHost extends RoofHost {
   fogCanvasBudget?: FogCanvasBudget;
   /** The colour fog below is drawn in where the view's own is not black (a player's page, whose fog is its table's ground). */
   fogColour?: () => string | undefined;
+  /** The colour ground nobody saw down there takes, where it is not the view's own (a player's page, whose table is paper while it is dark down there). */
+  unexploredColour?: () => string;
 }
 
 export interface LevelsBelowDeps {
@@ -371,6 +373,7 @@ export class LevelsBelow {
       fadeMs: deps.fadeMs ?? 0,
       ...(deps.host.fogCanvasBudget && { fogCanvasBudget: deps.host.fogCanvasBudget }),
       ...(deps.host.fogColour && { fogColour: deps.host.fogColour }),
+      ...(deps.host.unexploredColour && { unexploredColour: deps.host.unexploredColour }),
       requestRender: deps.requestRender,
       onReady: deps.onReady,
       guard: deps.guard,

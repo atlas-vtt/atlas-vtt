@@ -56,6 +56,8 @@ export interface BelowLevelDeps {
   fogCanvasBudget?: FogCanvasBudget;
   /** What colour the level's fog is (`BelowLevelsHost.fogColour`). */
   fogColour?: () => string | undefined;
+  /** What colour ground nobody saw there is (`BelowLevelsHost.unexploredColour`); the view's own without. */
+  unexploredColour?: () => string;
   requestRender: () => void;
   /** The level's picture became ready, or stopped being: the stack must be worked out again. */
   onReady: () => void;
