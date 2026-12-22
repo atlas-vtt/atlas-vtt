@@ -115,6 +115,8 @@ export interface AtlasSettings {
     sharedVision: boolean;
     /** Online play: in a fight players move a token no farther than its speed lets it go in the turn. Absent until the GM switches it on. */
     limitMoves?: boolean;
+    /** The player window: players move the party's tokens on it, by touch and mouse. Absent until the GM first chooses: off. */
+    playersMoveTokens?: boolean | undefined;
   };
   /** The player view on a TV lying on the table (TrueScale). */
   tableTv: TableTvSettings;

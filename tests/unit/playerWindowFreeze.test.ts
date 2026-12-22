@@ -89,7 +89,7 @@ function setup({ attach: attachNow = true } = {}): Harness {
   };
 }
 
-const NOTHING_TO_FREEZE = 'Players are not shown this scene yet, so there is nothing to pause';
+const NOTHING_TO_FREEZE = 'Players are not shown this scene yet';
 
 describe('player camera freeze', () => {
   it('keeps rendering the live scene through the camera players saw when frozen', () => {
@@ -146,7 +146,7 @@ describe('player camera freeze', () => {
     expect(shown(lastFrame())[2]).toBe(800);
   });
 
-  it('takes "Camera paused" away once a present ends a held frame', () => {
+  it('takes "Paused" away once a present ends a held frame', () => {
     const { service, source, doc } = setup();
     const indicator = (): string | undefined => doc.getElementById('atlas-player-freeze-indicator')?.style.display;
     expect(indicator()).toBe('none');
@@ -238,9 +238,9 @@ describe('player camera freeze', () => {
       vi.mocked(Notice).mockClear();
       toggleTablePause();
       expect(session.camera).toMatchObject({ centerX: 300, centerY: 200, width: 400, height: 300 });
-      expect(vi.mocked(Notice).mock.calls).toEqual([['Player view paused']]);
+      expect(vi.mocked(Notice).mock.calls).toEqual([['Play paused']]);
       toggleTablePause();
-      expect(vi.mocked(Notice).mock.calls.at(-1)).toEqual(['Player view playing again']);
+      expect(vi.mocked(Notice).mock.calls.at(-1)).toEqual(['Play goes on']);
     });
 
   });

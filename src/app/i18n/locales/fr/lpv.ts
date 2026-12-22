@@ -7,6 +7,8 @@ export const lpv: Translation = {
   'lpv.initiativeMirroredHint': 'Une seconde liste d\'initiative de l\'autre côté de l\'écran, retournée, pour que les joueurs en face puissent la lire aussi.',
   'lpv.shared': 'Fenêtre joueurs et en ligne',
   'lpv.playerWindow': 'Fenêtre joueurs',
+  'lpv.playersMoveTokens': 'Les joueurs peuvent déplacer les jetons',
+  'lpv.playersMoveTokensHint': 'Les jetons du groupe se déplacent dans la fenêtre joueurs, au doigt ou à la souris.',
   'lpv.online': 'Jeu en ligne',
   'lpv.tokens': 'Jetons',
   'lpv.resourceVisibility': 'Visibilité des ressources',
