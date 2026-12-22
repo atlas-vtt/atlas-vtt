@@ -11,7 +11,7 @@ import { sharedTokens, snapGridOf } from './scenePicture.ts';
 import { NO_TOKEN_RULES, shownBadgeNumbers, type TokenRules } from './tokenUI.ts';
 import { levelObjects } from '../../levels/levelObjects';
 import type { AtlasInputs } from './sceneSignal.ts';
-import { heldOutOfTurn, sharedTurnTokens, type TurnShareState } from './turnShare.ts';
+import { movesOutOfTurn, sharedTurnTokens, type TurnShareState } from './turnShare.ts';
 import { isOffMap, mapTokens, sceneTokens } from '../../tokens/offMap';
 import { hiddenFromPlayers } from '../../perception/framePerception';
 
@@ -219,7 +219,7 @@ export class TokenShare {
     const turn = sharedTurnTokens(turnState, showInitiative, rules.resources);
     // The GM decides which tokens wait for their turn: the page never works it out itself
     const moveRules = { movesOnTurn: settings.movesOnTurn === true, definitions: rules.resources };
-    const held = new Set([...shown.keys()].filter((id) => heldOutOfTurn(turnState, moveRules, id)));
+    const held = new Set([...shown.keys()].filter((id) => movesOutOfTurn(turnState, moveRules, id)));
     const moves = this.ports.tokenMoves?.() ?? null;
     const everyToken = mapTokens(levelObjects(state));
     // A speed that comes from a statblock is known once the statblock is read: asked for here, sent with a later list.

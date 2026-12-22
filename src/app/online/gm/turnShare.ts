@@ -1,4 +1,4 @@
-import { fightForPlayers, runsForPlayers, type FightParts } from '../../initiative/playersFight';
+import { fightForPlayers, type FightParts } from '../../initiative/playersFight';
 import { inFight, turnHolders } from '../../initiative/turnHolders';
 import { initiativeShown } from '../../services/playerInitiativeList';
 import type { ResourceDefinition } from '../../resources/resourceTypes';
@@ -31,27 +31,17 @@ export interface TurnMoveRules {
   readonly definitions?: readonly ResourceDefinition[];
 }
 
-/** Whether `tokenId` fights in `fight` and does not hold its turn (by sides: its side does not, or it is defeated by the map's resources). */
-function waitsForTurn(fight: FightParts | undefined, state: TurnShareState, rules: TurnMoveRules, tokenId: string): boolean {
-  return fight?.isActive === true && inFight(fight, tokenId) && !turnHolders(fight, state.objects.tokens, rules.definitions ?? []).includes(tokenId);
-}
-
 /**
- * Whether players are told that a token waits for its turn (`held`): the GM chose that players move
- * only on their turn, and in the fight they are shown the turn is another's.
- */
-export function heldOutOfTurn(state: TurnShareState, rules: TurnMoveRules, tokenId: string): boolean {
-  return rules.movesOnTurn && waitsForTurn(fightForPlayers(state), state, rules, tokenId);
-}
-
-/**
- * Whether a player's move of `tokenId` is refused for being out of turn: by the fight itself, also while
- * a hidden combatant acts and players are shown the turn before it as running still (`heldOutOfTurn`
- * says no then). That refusal is any late one's, as of a move made just as the GM passed the turn. A
- * fight that has not begun for them holds nobody back. A token outside the fight moves freely. What
- * players are shown of the fight (the player view's list, the GM's tracker open or closed) changes
- * nothing: closing the tracker never frees every token.
+ * Whether a player's move of `tokenId` waits for its turn: the GM chose that players move only on their
+ * turn, and in the fight players are shown the token does not hold it (by sides: its side does not, or
+ * it is defeated by the map's resources). It is both what players are told (`held`) and what is refused,
+ * so while a hidden combatant acts the token whose turn they still see may move: a refusal would tell
+ * them that somebody hidden acts. A token outside the fight moves freely. What players are shown of the
+ * list (the player view's switch, the GM's tracker open or closed) changes nothing: closing the tracker
+ * never frees every token.
  */
 export function movesOutOfTurn(state: TurnShareState, rules: TurnMoveRules, tokenId: string): boolean {
-  return rules.movesOnTurn && runsForPlayers(state.initiative) && waitsForTurn(state.initiative, state, rules, tokenId);
+  if (!rules.movesOnTurn) return false;
+  const fight = fightForPlayers(state);
+  return fight?.isActive === true && inFight(fight, tokenId) && !turnHolders(fight, state.objects.tokens, rules.definitions ?? []).includes(tokenId);
 }

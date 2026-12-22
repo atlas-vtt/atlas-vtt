@@ -58,7 +58,7 @@ describe('a hidden combatant\'s turn at an online table', () => {
     expect(tokenLists(share.sent).at(-1)?.tokens.filter((shared) => shared.turn).map((shared) => shared.x)).toEqual([315]);
   });
 
-  it('refuses the move of the one whose turn still shows as any move out of turn', async () => {
+  it('lets the one whose turn still shows move on, so nothing tells that somebody hidden acts, and refuses once the next turn shows', async () => {
     const { store, share, pass } = await table();
     const listed = tokenLists(share.sent).at(-1);
     const hero = listed?.tokens.find((shared) => shared.x === 105);
@@ -71,12 +71,13 @@ describe('a hidden combatant\'s turn at an online table', () => {
     };
     store.getState().nextTurn();
     await pass();
-    expect(refusal(400)).toBe('turn');
-    store.getState().nextTurn();
-    await pass();
-    expect(refusal(400)).toBe('turn');
-    store.getState().nextTurn();
-    await pass();
+    expect(store.getState().initiative.entries.find((entry) => entry.isActive)?.name).toBe('assassin');
     expect(refusal(400)).toBe('taken');
+    store.getState().nextTurn();
+    await pass();
+    expect(refusal(300)).toBe('turn');
+    store.getState().nextTurn();
+    await pass();
+    expect(refusal(300)).toBe('taken');
   });
 });

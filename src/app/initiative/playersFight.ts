@@ -2,8 +2,8 @@
  * The running fight as the players are shown it. A combatant hidden from them takes its turn like
  * any other, and nothing they are shown may tell: not the turn, not the round, not the cards or
  * rolls a new round brings, not who sits out. Whatever players are shown, sent or let hear of a
- * fight is read from `fightForPlayers` (lint: `atlas/players-fight`); what they may do is still
- * decided by the fight itself.
+ * fight is read from `fightForPlayers` (lint: `atlas/players-fight`), and so is whose token they may
+ * move: a refusal tells as much as a word.
  */
 
 import type { TokenEntity } from '../types';
