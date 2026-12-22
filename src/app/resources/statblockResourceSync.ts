@@ -2,7 +2,6 @@ import { statblockResourceValue } from './statblockResourceValues';
 import { holdsValue, startingValue, withCurrent } from './resourceValues';
 import { parseResourceValue, resolveField } from './resourceFields';
 import type { OtherReading, ResourceDefinition, ResourceHolder, ResourceValue } from './resourceTypes';
-import { shownFieldsOf } from '../statblocks/model/resolvedTypes';
 import { NO_MEANINGS, type FieldMeanings } from '../statblocks/resolve/fieldMeanings';
 
 /** A statblock's fields with the meanings of its template, as the resolver gives them. */

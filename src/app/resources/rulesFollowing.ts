@@ -9,7 +9,7 @@ import type { ResourceRules } from './collectionResources';
 import { readingOf, sameReading, turned, withReading } from './otherReadings';
 import { startingValue, withCurrent } from './resourceValues';
 import { restartAtStart, syncedResources, type StatblockFields } from './statblockResourceSync';
-import type { ResourceDefinition, ResourceHolder, ResourceValue } from './resourceTypes';
+import type { OtherReading, ResourceDefinition, ResourceHolder, ResourceValue } from './resourceTypes';
 import { statblockResourceValue } from './statblockResourceValues';
 
 export interface LinkedToken extends ResourceHolder {
@@ -62,7 +62,7 @@ export function followedToken<T extends LinkedToken>(token: T, rules: ResourceRu
   const apart = rules.plays === 'campaign' ? readApart(rules) : new Map<never, never>();
   let next = token;
   let wantsStatblock = false;
-  const other = (key: string) => next.otherReadings?.[key];
+  const other = (key: string): OtherReading | undefined => next.otherReadings?.[key];
 
   if (rules.known) {
     for (const [key, held] of Object.entries(token.otherReadings ?? {})) {
