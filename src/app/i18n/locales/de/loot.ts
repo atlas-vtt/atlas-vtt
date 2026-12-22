@@ -11,6 +11,7 @@ export const loot: Translation = {
   'loot.empty.noCollection': 'Diese Karte gehört zu keiner Sammlung',
   'loot.empty.noCollectionBody': 'Zufallstabellen gehören zu einer Sammlung. Verschiebe die Karte in eine, um auf ihren Tabellen zu würfeln.',
   'loot.fewer': 'Weniger würfeln',
+  'loot.give.away': '{character}, abwesend',
   'loot.give.all': 'Alle Spieler',
   'loot.give.copies': '{count} × {item}',
   'loot.give.done': '{item} an {name} gegeben',

@@ -1,3 +1,5 @@
+import { inventory } from './inventory';
+import { noteTabs } from './noteTabs';
 import { align } from './align';
 import { atlasLinks } from './atlasLinks';
 import { am } from './am';
@@ -168,6 +170,8 @@ export const en = {
   ...importReview,
   ...initiative,
   ...initRules,
+  ...inventory,
+  ...noteTabs,
   ...loot,
   ...tables,
   ...templateEditor,

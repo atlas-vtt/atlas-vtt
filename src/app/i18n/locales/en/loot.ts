@@ -11,6 +11,7 @@ export const loot = {
   'loot.empty.noCollection': 'This map is not in a collection',
   'loot.empty.noCollectionBody': 'Random tables belong to a collection. Move the map into one to roll on its tables.',
   'loot.fewer': 'Roll fewer',
+  'loot.give.away': '{character}, away',
   'loot.give.all': 'All players',
   'loot.give.copies': '{count} × {item}',
   'loot.give.done': '{item} given to {name}',
