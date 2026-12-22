@@ -23,6 +23,7 @@
  * 18: a map of the book whose players' view hides anything goes with its veil (`BookMapVeil`: its fog, the party's memory of a lit scene) to a page that says it draws one (`book-parts` with `fog`), and to no other page (2026-12-17).
  * 19: a player turns their own token (`TURN_GM_LEVEL`): the page says which way it looks (`turn`), the GM turns it under the rules of a move without a place (the sender's own token, not while play is paused, not out of its turn) and says when it did not (`turn-refused`) (2026-12-17).
  * 20: what players asked for after the beta (2026-12-22):
+ *     - the party has an inventory of its own (`PARTY_GM_LEVEL`): the page is sent it (`book-party`) and its character's bag alone (`book-bag`), and moves items and coins between the two (`book-party-give`, `book-party-take`, `book-party-coins`), told why where it was not made (`book-party-refused`).
  */
 export const GM_LEVEL = 20;
 

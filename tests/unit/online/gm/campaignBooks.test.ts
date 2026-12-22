@@ -3,7 +3,7 @@ import { CampaignFiles } from '../../../../src/app/campaigns/CampaignFiles';
 import { CAMPAIGNS_FOLDER } from '../../../../src/app/campaigns/campaignPaths';
 import { CampaignBooks } from '../../../../src/app/campaigns/players/CampaignBooks';
 import { BookShelf } from '../../../../src/app/online/gm/book/BookShelf.ts';
-import { BOOK_WRITE_MS, BoundBookSource, campaignBookSource } from '../../../../src/app/online/gm/book/campaignBookSource.ts';
+import { BOOK_WRITE_MS, BoundBookSource, CampaignBookSource, campaignBookSource } from '../../../../src/app/online/gm/book/campaignBookSource.ts';
 import { carryBooksOver } from '../../../../src/app/online/gm/book/legacyBooks.ts';
 import { EMPTY_BOOK, type StoredBook } from '../../../../src/app/online/gm/book/bookStore.ts';
 import type { Timers } from '../../../../src/app/online/gm/companionTimers.ts';
@@ -62,7 +62,7 @@ describe('the books of the campaign being played', () => {
   it('are read back at once and written to the campaign\'s file BOOK_WRITE_MS after the first change, one write for all of a character\'s changes', async () => {
     const { vault, books } = await device();
     const timers = fakeTimers();
-    const shelf = new BookShelf(campaignBookSource(books, 'c1', timers));
+    const shelf = new BookShelf(new CampaignBookSource(books, 'c1', () => timers));
     shelf.keep('lib-a', bookWith(1));
     shelf.keep('lib-a', bookWith(2));
     expect(shelf.of('lib-a').notes.map((note) => note.id)).toEqual([id(2)]);
@@ -77,7 +77,7 @@ describe('the books of the campaign being played', () => {
   it('write only the changed character\'s entry, so a book another device wrote stays', async () => {
     const { vault, books } = await device({ [`${FOLDER}/campaign.json`]: campaignText, [PATH]: `${JSON.stringify({ format: 1, campaignId: 'c1', books: { other: bookWith(9) } })}\n` });
     const timers = fakeTimers();
-    const source = campaignBookSource(books, 'c1', timers);
+    const source = new CampaignBookSource(books, 'c1', () => timers);
     source.write('lib-a', bookWith(1));
     // The other device's change reaches the disk before this one's write.
     vault.files.set(PATH, `${JSON.stringify({ format: 1, campaignId: 'c1', books: { other: bookWith(9), theirs: bookWith(8) } })}\n`);
@@ -88,7 +88,7 @@ describe('the books of the campaign being played', () => {
 
   it('are written at once when flushed, as on unload', async () => {
     const { vault, books } = await device();
-    const source = campaignBookSource(books, 'c1', fakeTimers());
+    const source = new CampaignBookSource(books, 'c1', fakeTimers);
     source.write('lib-a', bookWith(1));
     source.flush();
     await books.flush();
@@ -101,7 +101,7 @@ describe('the books of the campaign being played', () => {
     const bound = new BoundBookSource();
     const shelf = new BookShelf(bound);
     shelf.keep('lib-a', bookWith(1));
-    bound.bind(campaignBookSource(books, 'c1', fakeTimers()));
+    bound.bind(new CampaignBookSource(books, 'c1', fakeTimers));
     shelf.keep('lib-b', bookWith(2));
     bound.flush();
     await books.flush();

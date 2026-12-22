@@ -1,6 +1,4 @@
-import { isPlayerBookType, isRecord, parseBookTokenMessage, parsePlayerBookMessage, type BookQuest, type BookResourceMessage, type PlayerBook } from '../../protocol/index.ts';
-import type { LootRecipient, LootRecipientSource } from '../../../loot/lootRecipients';
-import type { LootDraw } from '../../../loot/lootRoller';
+import { isPartyMove, isPlayerBookType, isRecord, parseBookTokenMessage, parsePlayerBookMessage, type BookQuest, type BookResourceMessage, type PlayerBook } from '../../protocol/index.ts';
 import type { ResourceDefinition } from '../../../resources/resourceTypes';
 import { ArtRefs } from '../artRefs.ts';
 import { every } from '../companionTimers.ts';
@@ -8,16 +6,16 @@ import { MoveRate } from '../moveCheck.ts';
 import { AskedAnswer } from './askedAnswer.ts';
 import { BookPasses, type PassScope } from './bookPasses.ts';
 import { BookRests } from './bookRests.ts';
-import { bookItemOf } from './bookItem.ts';
 import type { BookShelf } from './BookShelf.ts';
 import { sheetOf } from './bookSheet.ts';
 import { placedSheetValues } from './placedResources.ts';
 import { trackedSheetValues } from './trackedSheet.ts';
-import { applyBookMessage, EMPTY_BOOK, withItem } from './bookStore.ts';
+import { applyBookMessage, EMPTY_BOOK } from './bookStore.ts';
 import { Characters, type PlayedCharacter } from './characters.ts';
 import type { DrawnStatblock } from './statblockSheet.ts';
 import { SettledPanelWidth } from './settledPanelWidth.ts';
-import { RecipientListeners } from './recipientListeners.ts';
+import { PartyShare } from './PartyShare.ts';
+import { TableRecipients } from './TableRecipients.ts';
 import type { BookScene } from './bookScene.ts';
 import type { BookSharePorts } from './bookSharePorts.ts';
 import { checkResourceEdit, type ResourceEdit } from './resourceEdit.ts';
@@ -39,9 +37,6 @@ export const BOOK_POLL_MS = 400;
 /** What a player may write into their book: a burst of `BOOK_BURST` edits, then `BOOK_WRITES_PER_SECOND`. */
 export const BOOK_BURST = 30;
 export const BOOK_WRITES_PER_SECOND = 2;
-
-/** What a character without a name is called where the GM picks who gets an item. */
-const UNNAMED = 'Unnamed character';
 
 /**
  * The players' books: each connected player's own pages besides the table, sent to that player
@@ -66,7 +61,7 @@ const UNNAMED = 'Unnamed character';
  * for the GM's answer (`BookRests`). What a book names is stored for players and named by its id,
  * and a player is named only what their own book holds.
  */
-export class BookShare implements LootRecipientSource {
+export class BookShare {
   private readonly ports: BookSharePorts;
   private readonly shelf: BookShelf;
   private readonly characters = new Characters();
@@ -90,7 +85,11 @@ export class BookShare implements LootRecipientSource {
   private readonly parts = new Set<string>();
   /** The whole books players are owed for writes of theirs that were refused. */
   private readonly owed: OwedBooks;
-  private readonly listeners = new RecipientListeners();
+  /** The people an item can be handed to. */
+  readonly recipients: TableRecipients;
+  /** The party's inventory, and the bags the GM changes by hand. */
+  private readonly party: PartyShare;
+  private stopEdits: () => void = () => undefined;
   /** The passes over the books asked for, made once per burst. */
   private readonly passes = new BookPasses((scope) => this.pass(scope));
   private stopPoll: (() => void) | null = null;
@@ -105,6 +104,11 @@ export class BookShare implements LootRecipientSource {
     this.maps = new WorldMaps({ stat: (path) => ports.stat(path), readImage: (path) => ports.readImage(path), stored: ports.stored, source: () => ports.worldMap(), read: () => this.update(), ...fogPicture });
     this.mapForms = new WorldMapForms(this.maps, new WorldMapSigns(() => ports.randomId()));
     this.owed = new OwedBooks(ports, (player) => this.sendBook(player));
+    this.party = new PartyShare({ send: (body, to) => ports.send(body, to), clock: () => ports.clock(), playersOf: (key) => this.characters.playersOf(key).filter((player) => this.isOnline(player)), sendBook: (player) => this.sendBook(player) }, shelf);
+    this.recipients = new TableRecipients({
+      send: (body, to) => ports.send(body, to), clock: () => ports.clock(), randomId: () => ports.randomId(), players: () => ports.players(), character: (player) => this.characters.of(player),
+      charactersOf: (player) => ports.charactersOf(player), characterName: (characterId) => ports.characterName?.(characterId) ?? null, partyChanged: () => this.party.tellAll(),
+    }, shelf);
     this.questList = new AskedAnswer(() => ports.quests(), NO_QUESTS, () => this.update());
     const panel = new SettledPanelWidth(() => ports.statblockPanelWidth?.(), () => ports.now());
     this.statblocks = new StatblockShare({
@@ -131,12 +135,15 @@ export class BookShare implements LootRecipientSource {
 
   start(): void {
     this.stopPoll ??= every(this.ports, BOOK_POLL_MS, () => this.update());
+    this.stopEdits();
+    this.stopEdits = this.shelf.onGmEdit((change) => this.party.edited(change));
     this.update();
   }
 
   stop(): void {
     this.stopPoll?.();
     this.stopPoll = null;
+    this.stopEdits();
     this.owed.stop();
     this.rests.stop();
   }
@@ -202,11 +209,12 @@ export class BookShare implements LootRecipientSource {
     this.statblocks.retain(this.characters.statblockPaths());
     for (const player of [...this.sent.keys()]) if (!online.has(player)) this.sent.delete(player);
     for (const player of online) if (reach === 'all' || renamed || reach.has(player)) this.sync(player);
-    this.tell();
+    this.recipients.tell();
   }
 
   /** The books again, to one player or to all, whose pages say anew how they read them and draw their maps, as a page does whenever it reaches the GM. */
   resend(to?: string): void {
+    this.party.forget(to);
     if (to === undefined) {
       this.sent.clear();
       this.parts.clear();
@@ -223,6 +231,7 @@ export class BookShare implements LootRecipientSource {
   /** A player left the table: they get their book anew when they are back. */
   playerLeft(player: string): void {
     this.sent.delete(player);
+    this.party.forget(player);
     this.statblocks.left(player);
     this.parts.delete(player);
     this.mapForms.left(player);
@@ -237,6 +246,7 @@ export class BookShare implements LootRecipientSource {
     if (!isRecord(body)) return false;
     if (body.t === 'book-parts') {
       this.parts.add(from);
+      this.party.reads(from, body.bag === true);
       if (this.mapForms.draws(from, { tiles: body.tiles === true, fog: body.fog === true })) this.passes.of([from]);
       return true;
     }
@@ -260,27 +270,6 @@ export class BookShare implements LootRecipientSource {
   /** The players who play a character (its library token's id) now. */
   playersOf(character: string): string[] {
     return this.characters.playersOf(character);
-  }
-
-  recipients(): LootRecipient[] {
-    return this.ports.players().filter((player) => player.online).map(({ id, name }) => {
-      const character = this.characters.of(id);
-      return { id, name, character: character === null ? null : character.sheet.name || UNNAMED };
-    });
-  }
-
-  /** Hands a rolled item to a connected player's character: kept in its book and sent to that player alone. */
-  give(recipientId: string, draw: LootDraw): boolean {
-    const character = this.isOnline(recipientId) ? this.characters.of(recipientId) : null;
-    const item = character === null ? null : bookItemOf(draw, this.ports.randomId(), this.ports.clock());
-    if (character === null || item === null) return false;
-    this.shelf.keep(character.key, withItem(this.shelf.of(character.key), item));
-    this.ports.send({ t: 'book-item', item }, recipientId);
-    return true;
-  }
-
-  subscribe(listener: () => void): () => void {
-    return this.listeners.subscribe(listener);
   }
 
   /** Who plays which character in the scene (only the players of `only` where it is given), with the artwork of a new scene read afresh. */
@@ -387,6 +376,10 @@ export class BookShare implements LootRecipientSource {
     }
     if (character === null) return false;
     if (message.t === 'book-resource') return this.editResource(from, character, message);
+    if (isPartyMove(message)) {
+      this.party.move(from, character.key, message);
+      return true;
+    }
     // Recovery buttons replaced refills; a page of an older Atlas may still ask for one.
     if (message.t === 'book-refill') return false;
     if (message.t === 'book-field' || message.t === 'book-ability' || message.t === 'book-list') return this.statblocks.write(from, character, message);
@@ -429,11 +422,6 @@ export class BookShare implements LootRecipientSource {
 
   private isOnline(player: string): boolean {
     return this.ports.players().some((known) => known.id === player && known.online);
-  }
-
-  /** Tells who listens when the people an item can be handed to changed. */
-  private tell(): void {
-    this.listeners.tell(this.recipients());
   }
 
   /** Tells the GM why the world map cannot be sent, once for each reason in a row. */

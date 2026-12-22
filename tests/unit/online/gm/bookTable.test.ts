@@ -3,11 +3,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { giveLoot, lootRecipients } from '../../../../src/app/loot/lootRecipients';
 import type { LootDraw } from '../../../../src/app/loot/lootRoller';
 import { BookShelf } from '../../../../src/app/online/gm/book/BookShelf.ts';
+import { PARTY_BOOK } from '../../../../src/app/online/gm/book/partyMoves.ts';
 import { ownBookOf } from '../../../../src/app/online/gm/book/playerWritings.ts';
 import { workspace } from './fakeTable.ts';
 import { ANA, ANA_OWN, BEN, BEN_OWN, BRANNOCH, BRANNOCH_BOOK, BRANNOCH_ART, CAL, cave, DOOM, keptBooks, MAP, MIRA_BOOK, MIRA_ART, MIRA_DOOM, openTable, traffic, WORLD_MAP } from './bookTableHarness.ts';
 import { toAll, type PageMessage, type PlayerPage } from './playerPages.ts';
 import { advanceSettled as advance } from './settled.ts';
+
+/** The party, as the people an item can be handed to list it. */
+const PARTY = { id: PARTY_BOOK, name: '', character: null, party: true };
 
 vi.mock('obsidian', () => ({ Notice: class {}, normalizePath: (path: string) => path, requestUrl: () => Promise.resolve({ status: 201, json: null }), PluginSettingTab: class {}, Setting: class {}, Platform: { isDesktopApp: true, isMobile: false, isPhone: false } }));
 // The GM's marks draw with PIXI over Atlas's canvas, which a table of books has no use for.
@@ -81,7 +85,7 @@ describe('the players\' books at a running table', () => {
     expect(ana?.worldMap).toMatchObject({ width: 1200, height: 800, image: { mime: 'image/png' } });
     expect(ben?.worldMap).toEqual(ana?.worldMap);
     expect(ana?.character?.art?.hash).not.toBe(ben?.character?.art?.hash);
-    expect(lootRecipients()).toEqual([{ id: ANA, name: 'Ana', character: 'Brannoch' }, { id: BEN, name: 'Ben', character: 'Mira' }]);
+    expect(lootRecipients()).toEqual([PARTY, { id: ANA, name: 'Ana', character: 'Brannoch' }, { id: BEN, name: 'Ben', character: 'Mira' }]);
 
     // Ana writes a note and a pin and counts her coins; Ben is handed nothing of it.
     from(ANA, { t: 'book-note', note: { id: NOTE, title: 'The idol', body: SECRET_NOTE } });
@@ -105,7 +109,7 @@ describe('the players\' books at a running table', () => {
     // Ana leaves and comes back: her book holds what she wrote and was given.
     relay.outbox.leave(ANA);
     await advance(100);
-    expect(lootRecipients().map(({ id }) => id)).toEqual([BEN]);
+    expect(lootRecipients()).toEqual([PARTY, { id: BEN, name: 'Ben', character: 'Mira' }, { id: ANA, name: 'Ana', character: 'Brannoch', away: true }]);
     relay.outbox.join({ id: ANA, name: 'Ana' });
     await advance(1_000);
     const back = books(pages.of(ANA).read).at(-1);
@@ -150,7 +154,7 @@ describe('the players\' books at a running table', () => {
     expect(Object.keys(hidden)).toEqual([ANA]);
     expect(hidden[ANA]).toMatchObject([{ t: 'book-sheet', character: { name: 'Brannoch the Betrayer', resources: [{ current: 1, max: 12 }] } }]);
     expect(traffic(pages.of(BEN).inbox)).not.toContain('Betrayer');
-    expect(lootRecipients()[0]).toEqual({ id: ANA, name: 'Ana', character: 'Brannoch the Betrayer' });
+    expect(lootRecipients()[1]).toEqual({ id: ANA, name: 'Ana', character: 'Brannoch the Betrayer' });
 
     // The GM gives Brannoch to Ben: Ana keeps what she wrote and has no sheet, and nothing goes into a character's book from her.
     tab.store.set(cave());
@@ -166,7 +170,7 @@ describe('the players\' books at a running table', () => {
     await advance(3_000);
     expect(source.dump()).not.toContain('Stolen');
     expect(giveLoot(ANA, DRAW)).toBe(0);
-    expect(lootRecipients()).toEqual([{ id: ANA, name: 'Ana', character: null }, { id: BEN, name: 'Ben', character: 'Brannoch' }]);
+    expect(lootRecipients()).toEqual([PARTY, { id: ANA, name: 'Ana', character: null }, { id: BEN, name: 'Ben', character: 'Brannoch' }]);
     online.stop();
   });
 
