@@ -11,6 +11,8 @@ export const lpv: Translation = {
   'lpv.initiativeMaxCardsAll': '全部',
   'lpv.shared': '玩家窗口与在线',
   'lpv.playerWindow': '玩家窗口',
+  'lpv.playersMoveTokens': '玩家可以移动指示物',
+  'lpv.playersMoveTokensHint': '队伍的指示物可以在玩家窗口中用手指或鼠标拖动。',
   'lpv.online': '在线游戏',
   'lpv.tokens': '标记',
   'lpv.resourceVisibility': '资源可见性',

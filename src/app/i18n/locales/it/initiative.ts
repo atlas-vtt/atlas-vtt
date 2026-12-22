@@ -55,7 +55,7 @@ export const initiative = {
   "initiative.turnBanner": "Avviso del turno",
   "initiative.turnBannerHint": "Mostra brevemente a te e ai giocatori di chi è il turno quando si passa al successivo",
   "initiative.movesOnTurn": "I giocatori si muovono solo nel proprio turno",
-  "initiative.movesOnTurnHint": "Durante un combattimento, i giocatori online possono muovere un proprio token solo quando è il suo turno",
+  "initiative.movesOnTurnHint": "Durante un combattimento, i giocatori possono muovere un proprio token solo quando è il suo turno",
   "initiative.bannerTurn": "Turno",
   "initiative.nextTurn": "Turno successivo",
   "initiative.options": "Opzioni dell’indicatore di iniziativa",

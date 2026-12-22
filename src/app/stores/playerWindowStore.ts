@@ -3,6 +3,8 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 export interface PlayerWindowState {
   isOpen: boolean;
   isFrozen: boolean;
+  /** Whether the window stands still because play is paused; a freeze of the GM's own outlasts the pause. */
+  frozenByPause: boolean;
   /**
    * Scene tab whose map the open player window shows, or null while it is closed. The scene
    * players are shown is the presented scene (`presentedScene.ts`), which needs no window.
@@ -26,6 +28,7 @@ export type PlayerWindowStore = StoreApi<PlayerWindowState>;
 const INITIAL_STATE: PlayerWindowState = {
   isOpen: false,
   isFrozen: false,
+  frozenByPause: false,
   shownTabId: null,
   fullScreen: false,
   secondDisplay: false,

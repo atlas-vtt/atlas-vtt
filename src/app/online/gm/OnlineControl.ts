@@ -395,9 +395,10 @@ export class OnlineControl {
    */
   private syncShown(): void {
     const online = this.current !== null;
-    // The player window bar shows while a table runs; a pause of online players ends with their table
-    if (tableControlsStore.getState().online !== online) {
-      tableControlsStore.setState(online ? { online } : { online, paused: playerWindowStore.getState().isFrozen });
+    // The player window bar shows while a table runs; a pause ends with the table, unless the player window it also holds is open
+    const now = tableControlsStore.getState();
+    if (now.online !== online) {
+      tableControlsStore.setState(online ? { online } : { online, paused: now.paused && playerWindowStore.getState().isOpen });
     }
     if (this.current === null && this.shown !== null) {
       this.shown();

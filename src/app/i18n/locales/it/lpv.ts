@@ -28,6 +28,8 @@ export const lpv = {
 
   "lpv.shared": "Finestra giocatori e online",
   "lpv.playerWindow": "Finestra giocatori",
+  "lpv.playersMoveTokens": "I giocatori possono muovere i token",
+  "lpv.playersMoveTokensHint": "I token del gruppo si trascinano nella finestra giocatori, con il dito o il mouse.",
   "lpv.online": "Gioco online",
   "lpv.tokens": "Pedine",
   "lpv.resourceVisibility": "Visibilità delle risorse",
