@@ -12,7 +12,7 @@ import { TokenPile } from './token-renderer/TokenPile';
 import { NOTHING_SEEN, seenByPlayers } from '../perception/framePerception';
 import { PlayerSightTokens, seenTokens } from './token-renderer/PlayerSightTokens';
 import type { CanvasAudience } from './audience/CanvasAudience';
-import { TurnMarkers } from './token-renderer/turnMarker/TurnMarkers';
+import { TurnFlashes } from './token-renderer/turnMarker/TurnFlashes';
 import { ShownBadgeNumbers, type PlayerBadgeNumbers } from './token-renderer/PlayerBadgeNumbers';
 import type { TokenSeen } from '../vision/measureOrigin';
 import { Sprite, Container, Graphics, Application, Ticker } from "pixi.js";
@@ -181,7 +181,7 @@ export class TokenRenderer {
   private readonly stopDrawingForAudience: () => void;
   private readonly playerBadges = new ShownBadgeNumbers(() => this.store.getState());
   /** The marker on the tokens whose turn it is. */
-  private turnMarkers!: TurnMarkers;
+  private turnMarkers!: TurnFlashes;
   /** Tokens held by the pointer; lighting alone does not hide them until release. */
   private heldTokenIds: ReadonlySet<string> = new Set();
   constructor(
@@ -281,7 +281,7 @@ export class TokenRenderer {
     });
     
     // Before the collection's rules arrive: their refresh works the turn out again
-    this.turnMarkers = new TurnMarkers({
+    this.turnMarkers = new TurnFlashes({
       parent: this.viewport,
       getState: () => this.store.getState(),
       subscribe: (listener) => this.store.subscribe(listener),
@@ -332,7 +332,7 @@ export class TokenRenderer {
       this.store,
       this.collectionSync.measurement,
       (id) => this.tokenSprites[id]?.visible ?? false,
-      () => showsDragDistance(SettingsService.forApp(this.obsApp)?.get('dragDistance') ?? DEFAULT_DRAG_DISTANCE, this.store.getState().initiative.isActive),
+      (fightRuns) => showsDragDistance(SettingsService.forApp(this.obsApp)?.get('dragDistance') ?? DEFAULT_DRAG_DISTANCE, fightRuns),
       movement,
     );
     this.interactionController.setDragRuler(this.dragRuler);
@@ -846,7 +846,7 @@ export class TokenRenderer {
   private syncCanvasTurn(): void {
     const showsPlayers = this.audience.showsPlayers();
     const view = SettingsService.forApp(this.obsApp)?.get('localPlayerView');
-    this.turnMarkers.showOnCanvas(!showsPlayers || ((view?.showInitiative ?? false) && this.store.getState().initiativeTrackerOpen));
+    this.turnMarkers.showOnCanvas(showsPlayers, (view?.showInitiative ?? false) && this.store.getState().initiativeTrackerOpen);
   }
 
   /** Keeps the canvas's turn flashes in step with the players' view, the player view's settings and the tracker. */

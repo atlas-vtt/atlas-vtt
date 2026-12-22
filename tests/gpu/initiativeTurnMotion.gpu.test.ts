@@ -90,7 +90,7 @@ describe('the turn passing on and back', () => {
         return { left: box(element).left - list.left, top: box(element).top - list.top };
       };
       const at = (key: string): { left: number; top: number } => inList(host.querySelector(`[data-turn-key="${key}"]`)!);
-      const rest = { mira: at('t1'), rat: at('t2') };
+      const rest = { mira: at('e1'), rat: at('e2') };
       // A row's divider before the next round glides with the cards, never ahead of them
       const line = edge === 'bottom' ? at('round:3') : null;
 
@@ -100,8 +100,8 @@ describe('the turn passing on and back', () => {
       expect(ghosts).toHaveLength(1);
       holdAt(0);
       // Each card starts where it stood: Cave Rat where it was, the leaving copy where Mira was
-      expect(at('t2').left).toBeCloseTo(rest.rat.left, 0);
-      expect(at('t2').top).toBeCloseTo(rest.rat.top, 0);
+      expect(at('e2').left).toBeCloseTo(rest.rat.left, 0);
+      expect(at('e2').top).toBeCloseTo(rest.rat.top, 0);
       expect(inList(ghosts[0]!).left).toBeCloseTo(rest.mira.left, 0);
       expect(inList(ghosts[0]!).top).toBeCloseTo(rest.mira.top, 0);
       if (line) expect(at('round:3').left).toBeCloseTo(line.left, 0);
@@ -109,8 +109,8 @@ describe('the turn passing on and back', () => {
       await page.screenshot({ path: `${SHOTS}/players-${edge}-on-mid.png` });
       holdAt(TURN_MOVE_MS + 200);
       // Every card at its place, the copy gone from sight
-      expect(at('t2').left).toBeCloseTo(rest.mira.left, 0);
-      expect(at('t2').top).toBeCloseTo(rest.mira.top, 0);
+      expect(at('e2').left).toBeCloseTo(rest.mira.left, 0);
+      expect(at('e2').top).toBeCloseTo(rest.mira.top, 0);
       expect(parseFloat(getComputedStyle(ghosts[0]!).opacity)).toBe(0);
       finishAll();
 
@@ -119,14 +119,14 @@ describe('the turn passing on and back', () => {
       expect(ghostsOf(back).length).toBeGreaterThanOrEqual(1);
       holdAt(0);
       // Cave Rat starts at the front, where it stood, and glides one place on
-      expect(at('t2').left).toBeCloseTo(rest.mira.left, 0);
-      expect(at('t2').top).toBeCloseTo(rest.mira.top, 0);
-      expect(parseFloat(getComputedStyle(back.querySelector('[data-turn-key="t1"]')!).opacity)).toBe(0);
+      expect(at('e2').left).toBeCloseTo(rest.mira.left, 0);
+      expect(at('e2').top).toBeCloseTo(rest.mira.top, 0);
+      expect(parseFloat(getComputedStyle(back.querySelector('[data-turn-key="e1"]')!).opacity)).toBe(0);
       holdAt(TURN_MOVE_MS / 2);
       await page.screenshot({ path: `${SHOTS}/players-${edge}-back-mid.png` });
       holdAt(TURN_MOVE_MS + 200);
-      expect(at('t2').left).toBeCloseTo(rest.rat.left, 0);
-      expect(at('t2').top).toBeCloseTo(rest.rat.top, 0);
+      expect(at('e2').left).toBeCloseTo(rest.rat.left, 0);
+      expect(at('e2').top).toBeCloseTo(rest.rat.top, 0);
     });
   }
 
@@ -137,11 +137,11 @@ describe('the turn passing on and back', () => {
     drawPlayers(host, 1, 'right');
     drawPlayers(host, 2, 'right');
     holdAt(TURN_MOVE_MS / 2);
-    const midway = box(host.querySelector('[data-turn-key="t3"]')!);
+    const midway = box(host.querySelector('[data-turn-key="e3"]')!);
     // Something else changed: the list is drawn again with the same turn
     const again = drawPlayers(host, 2, 'right');
     holdAt(0);
-    expect(box(again.querySelector('[data-turn-key="t3"]')!).top).toBeCloseTo(midway.top, 0);
+    expect(box(again.querySelector('[data-turn-key="e3"]')!).top).toBeCloseTo(midway.top, 0);
     // The copy still sliding out came along
     expect(ghostsOf(again)).toHaveLength(1);
   });

@@ -19,3 +19,18 @@ export function initiativeEntryForToken(token: TokenEntity): NewInitiativeEntry 
     ...(character?.statblockPath ? { statblockPath: character.statblockPath } : {}),
   };
 }
+
+/**
+ * One more turn a round for the combatant of `entry` (a boss, a lair): an entry of the same token, whose
+ * hit points and conditions they share, with a number of its own still to come and the GM's modifier.
+ */
+export function anotherTurnOf(entry: InitiativeEntry): NewInitiativeEntry {
+  const { tokenId, name, imagePath, isNPC, statblockPath, hiddenFromPlayers, initiativeModifier, modifierByHand } = entry;
+  return {
+    ...(tokenId !== undefined && { tokenId }), name, imagePath, isNPC,
+    ...(statblockPath !== undefined && { statblockPath }),
+    ...(hiddenFromPlayers && { hiddenFromPlayers }),
+    initiative: 0, awaitingInitiative: true,
+    initiativeModifier, ...(modifierByHand && { modifierByHand }),
+  };
+}

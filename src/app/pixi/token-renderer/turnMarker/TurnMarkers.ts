@@ -3,7 +3,7 @@ import { turnKey, currentTurn, turnHolders } from '../../../initiative/turnHolde
 import type { ResourceDefinition } from '../../../resources/resourceTypes';
 import type { TokenEntity } from '../../../types';
 import type { GridState } from '../../../types/gridTypes';
-import type { InitiativeState } from '../../../types/initiativeTypes';
+import type { FightParts } from '../../../initiative/playersFight';
 import type { TokenSeen } from '../../../vision/measureOrigin';
 import { mapTokens, sceneTokens, type TokenHolder } from '../../../tokens/offMap';
 import { everyLevelObjects, levelObjects } from '../../../levels/levelObjects';
@@ -18,10 +18,9 @@ import { TurnMarker } from './TurnMarker';
 import { FLASH } from './turnMarkerShape';
 import { TurnTextures } from './turnTextures';
 
-/** What the markers read of a view's store. */
 /** What the flashes read of a view's state; of a scene with levels, only the tokens on the level shown flash. */
 export interface TurnMarkerState extends LevelView {
-  readonly initiative: Pick<InitiativeState, 'isActive' | 'round' | 'entries' | 'sides'>;
+  readonly initiative: FightParts;
   readonly objects: TokenHolder<TokenEntity>;
   readonly grid?: Pick<GridState, 'size'> | null | undefined;
   readonly isMapLoading?: boolean | undefined;
@@ -31,6 +30,8 @@ export interface TurnMarkerDeps {
   /** The world the flashes stand in (the viewport). */
   readonly parent: Container;
   getState(): TurnMarkerState;
+  /** The fight whose turns flash: the scene's own, or the players' picture of it. */
+  fight(state: TurnMarkerState): FightParts;
   subscribe(listener: (state: TurnMarkerState) => void): () => void;
   /** The sprite of a token on the map, or null for one without (beside the map, not loaded yet). */
   spriteOf(tokenId: string): TokenGroupContainer | null;
@@ -50,7 +51,7 @@ export interface TurnMarkerDeps {
  * ticker does nothing more. A turn begins when the turn's holder or round changes (`turnKey`): not
  * on the first look at a running fight, during a load, or on a change that keeps the holder. A
  * combatant beside the map gets none, and a token that loses the turn loses its flash at once.
- * What the players see of it is `playerLayers`, and pictures of the scene show none.
+ * What the players' frame shows of it is `playerLayers`, and pictures of the scene show none.
  */
 export class TurnMarkers {
   /** The layer every flash stands in. */
@@ -84,10 +85,7 @@ export class TurnMarkers {
     this.sync(this.deps.getState());
   }
 
-  /**
-   * Whether the canvas shows the flashes. While it shows the players' view (session view, the peek,
-   * the palette's player mode) it shows them only where the players are shown their initiative list.
-   */
+  /** Whether the canvas shows the flashes. */
   showOnCanvas(shown: boolean): void {
     if (this.layer.visible !== shown) this.layer.visible = shown;
   }
@@ -128,10 +126,11 @@ export class TurnMarkers {
     const scene = sceneTokens(everyLevelObjects(state));
     const onMap = mapTokens(levelObjects(state));
     if (previous && previous.initiative === state.initiative && sceneTokens(everyLevelObjects(previous)) === scene && mapTokens(levelObjects(previous)) === onMap && previous.grid === state.grid) return;
-    const turn = currentTurn(state.initiative);
+    const fight = this.deps.fight(state);
+    const turn = currentTurn(fight);
     const key = turn ? turnKey(turn) : null;
     // Sides are read off every combatant's token; only those on the map, on the level shown, flash
-    const ids = new Set(turnHolders(state.initiative, scene, this.deps.resources?.() ?? []).filter((tokenId) => onMap[tokenId] !== undefined));
+    const ids = new Set(turnHolders(fight, scene, this.deps.resources?.() ?? []).filter((tokenId) => onMap[tokenId] !== undefined));
     const began = key !== null && key !== this.shownKey && animate && !state.isMapLoading;
     this.shownKey = key;
     for (const [tokenId, marker] of this.markers) {

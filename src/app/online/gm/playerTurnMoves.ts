@@ -1,4 +1,5 @@
 import { resolveMeasurementSettings, type MeasurementSettings } from '../../grid/measurementFormat';
+import { fightForPlayers } from '../../initiative/playersFight';
 import { inFight } from '../../initiative/turnHolders';
 import { movedThisTurn } from '../../initiative/movedThisTurn';
 import { levelObjects } from '../../levels/levelObjects';
@@ -35,7 +36,7 @@ export function playerMoveDistance(state: TurnMoveState, measurement: Measuremen
  * runs, the token does not fight in it, or its speed is not known.
  */
 export function moveLeft(state: MoveShareState, moves: TokenMoves | null, limited: boolean, token: TokenEntity): number | null {
-  const fight = state.initiative;
+  const fight = fightForPlayers(state);
   if (!limited || moves === null || !fight?.isActive || !inFight(fight, token.id)) return null;
   const speed = moves.speedOf(token);
   if (speed === null || !(speed > 0)) return null;

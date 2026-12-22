@@ -60,6 +60,7 @@ const isValue = (value: unknown): value is number => typeof value === 'number' &
 /** A static value may be 0 (an armour class); a counting one needs a maximum above 0. */
 const holdsValue = (direction: unknown, max: number): boolean => (direction === 'static' ? max >= 0 : max > 0);
 
+/** A resource as a page reads it, or null when it is malformed. */
 function parseBar(value: unknown): SharedBar | null {
   if (!isRecord(value)) return null;
   const { colour, direction, defeats, current, max, slot } = value;
@@ -96,6 +97,11 @@ function parseList<T>(value: unknown, max: number, parse: (entry: unknown) => T 
     parsed.push(item);
   }
   return parsed;
+}
+
+/** A token's own bars as `mine` sends them, or undefined when the list is malformed: it is left out, never the message. */
+export function parseOwnBars(value: unknown): readonly SharedBar[] | undefined {
+  return parseList(value, MAX_TOKEN_BARS, parseBar) ?? undefined;
 }
 
 /** A token's UI, null for a token without one, or undefined when it is malformed. A list from an older companion has none. */
