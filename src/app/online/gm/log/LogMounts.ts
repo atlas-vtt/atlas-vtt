@@ -3,7 +3,7 @@ import { GM_AUTHOR, type ChatRefusal, type LogSpeaker, type RollEntry } from '..
 import type { WorkspaceLeaf } from 'obsidian';
 import { sceneStoreOf } from '../mapViewOf.ts';
 import type { OnlineTable } from '../OnlineTable.ts';
-import { faceOf, seesWhole, viewOf, type GmLogEntry } from './logEntries.ts';
+import { faceOf, isQuiet, seesWhole, viewOf, type GmLogEntry } from './logEntries.ts';
 import { gmSpeakerList } from './gmSpeakers.ts';
 import { TableLogMount } from './TableLogMount.ts';
 
@@ -114,7 +114,7 @@ export class LogMounts {
     const table = this.table;
     if (table === null || this.state === null) return;
     // What only the GM's log has (a roll's token, the GM's unseen rolls) stays on entries the GM sees whole.
-    this.state.replace(table.log.entries().flatMap((entry) => (entry.hidden === true || seesWhole(entry, GM_AUTHOR) ? [entry] : viewOf(entry, GM_AUTHOR) ?? [])));
+    this.state.replace(table.log.entries().filter((entry) => !isQuiet(entry)).flatMap((entry) => (entry.hidden === true || seesWhole(entry, GM_AUTHOR) ? [entry] : viewOf(entry, GM_AUTHOR) ?? [])));
     this.state.setPeople(table.log.people());
   }
 

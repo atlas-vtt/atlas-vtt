@@ -25,6 +25,8 @@ export const lpv: Translation = {
   'lpv.openWindow': 'Abrir ventana de jugadores',
   'lpv.playersDraw': 'Los jugadores pueden dibujar',
   'lpv.playersDrawHint': 'Los jugadores en línea tienen su propia herramienta de dibujo. Puedes cambiar y borrar lo que dibujan.',
+  'lpv.tickFoundPins': 'Marcar las chinchetas abiertas',
+  'lpv.logFoundPins': 'Anotar las chinchetas abiertas en el registro',
   'lpv.playersOpenDoors': 'Los jugadores pueden pedir abrir puertas',
   'lpv.playersOpenDoorsHint': 'Los jugadores en línea ante una puerta cerrada pueden pedirte que la abras. Recibes un aviso y decides en el mapa.',
   'lpv.sharedVision': 'Visión compartida',

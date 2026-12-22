@@ -1,5 +1,6 @@
 import type { App } from 'obsidian';
 import { isRecord, parsePlayerMessage, type GmMessage, type PlayerPinFound, type PlayerSignFound } from '../../protocol/index.ts';
+import { atlasPlayerSettings } from '../atlasLighting.ts';
 import { viewOf } from '../log/logEntries.ts';
 import type { TableLog } from '../log/TableLog.ts';
 import { MoveRate } from '../moveCheck.ts';
@@ -42,8 +43,8 @@ interface OpenedPin {
  * The readable pins players find. A player who opens a pin they see now (checked again here: the pin
  * readable, in the players' picture of the shared scene, the player at the table), or a sign of the
  * world map they were handed, finds it the first time: the log tells everyone who found it and holds its note to read (`TableLog.pinFound`). Later
- * opens, by anyone, find the same entry, which goes again to whoever opens it. The GM undoes a find
- * by deleting its entry. A found note's whole text and images are stored for players and named by id
+ * opens, by anyone, find the same entry, which goes again to whoever opens it. The log shows no line of
+ * it where the GM wants none (`logFoundPins`) or deleted it: the entry stays, for whoever opens the pin. A found note's whole text and images are stored for players and named by id
  * in its entry (`FoundTexts`), nothing else.
  */
 export class FoundShare {
@@ -127,7 +128,7 @@ export class FoundShare {
       const raced = this.entryOf(map, pin);
       if (raced !== null) return this.sendEntry(raced, from);
       const found = { map, pin, link };
-      const id = read === null ? null : this.log.pinFound(from, read.handout.note, found);
+      const id = read === null ? null : this.log.pinFound(from, read.handout.note, found, atlasPlayerSettings(this.ports.app).logFoundPins === false);
       if (id === null || read === null) return;
       this.texts.keep(id, read, found);
       this.ports.layers()?.update();

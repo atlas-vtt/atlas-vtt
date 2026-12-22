@@ -218,7 +218,16 @@ export function takesReactions(entry: LogEntry): entry is ReactableEntry {
   return entry.kind === 'chat' || entry.kind === 'roll' || entry.kind === 'image' || entry.kind === 'loot' || entry.kind === 'rest' || entry.kind === 'found';
 }
 
-/** Whether the GM may delete an entry: a chat message, an image shown, an item handed out, a rest, a note found (which may then be found again). */
+/** Whether the log shows no line of an entry: a found note the GM wants none of, or took out (`FoundEntry.quiet`). */
+export const isQuiet = (entry: LogEntry): boolean => entry.kind === 'found' && entry.quiet === true;
+
+/** A found note as it stays once the log shows no line of it: without the reactions its line had. */
+export function quieted<Entry extends Extract<LogEntry, { readonly kind: 'found' }>>(entry: Entry): Omit<Entry, 'reactions'> & { readonly quiet: true } {
+  const { reactions: _reactions, ...note } = entry;
+  return { ...note, quiet: true };
+}
+
+/** Whether the GM may delete an entry: a chat message, an image shown, an item handed out, a rest, a note found. */
 export const isRemovable = (entry: LogEntry): boolean => entry.kind === 'chat' || entry.kind === 'image' || entry.kind === 'loot' || entry.kind === 'rest' || entry.kind === 'found';
 
 /** A readable pin as kept with a found note's entry, or undefined. */

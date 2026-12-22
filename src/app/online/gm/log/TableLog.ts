@@ -2,7 +2,7 @@ import { GM_AUTHOR, isLogReaction, isPlayerLogType, isRecord, MAX_LOG_ENTRIES, p
 import { MoveRate } from '../moveCheck.ts';
 import { chatFields, keepsRolls, rollButton } from './logChat.ts';
 import { CHAT_BURST, CHATS_PER_SECOND, GM_NAME, LOG_SNAPSHOT_BYTES, REACT_BURST, REACTS_PER_SECOND, REFUSAL_BURST, REFUSALS_PER_SECOND, rollEntry, type ChatDraft, type LoggedRoll, type RollRequest, type SpokenAs, type TableLogPorts } from './logTypes.ts';
-import { entriesWithin, imageFileIn, isRemovable, readSavedLog, requoted, seesWhole, sharedEntry, speakerArtIn, takesReactions, viewOf, type FoundPin, type GmLogEntry, type SavedLog } from './logEntries.ts';
+import { entriesWithin, imageFileIn, isQuiet, isRemovable, quieted, readSavedLog, requoted, seesWhole, sharedEntry, speakerArtIn, takesReactions, viewOf, type FoundPin, type GmLogEntry, type SavedLog } from './logEntries.ts';
 import { publishEntry, retractEntry, sendLog } from './logFanout.ts';
 import { LEAVE_GRACE_MS, LogPresence } from './LogPresence.ts';
 import { reacted } from './logReactions.ts';
@@ -97,10 +97,13 @@ export class TableLog {
     });
   }
 
-  /** A player at the table found a readable pin: everyone reads its note. Its entry's id, or null where it could not be logged. */
-  pinFound(who: string, note: FoundNote, pin: FoundPin): string | null {
+  /**
+   * A player at the table found a readable pin: everyone reads its note, and the log shows a line of it
+   * unless `quiet`. Its entry's id, or null where it could not be logged.
+   */
+  pinFound(who: string, note: FoundNote, pin: FoundPin, quiet = false): string | null {
     const name = this.presence.nameOf(who);
-    const entry: GmLogEntry | null = name === null ? null : { ...this.stamp(who, name), kind: 'found', ...note, pin };
+    const entry: GmLogEntry | null = name === null ? null : { ...this.stamp(who, name), kind: 'found', ...note, ...(quiet && { quiet: true as const }), pin };
     return entry !== null && this.add(entry) ? entry.id : null;
   }
 
@@ -147,10 +150,17 @@ export class TableLog {
     return this.changeText(GM_AUTHOR, id, text);
   }
 
-  /** The GM deletes a chat message, their own or a player's, an image, an item, a rest or a found note, of those the GM sees. */
+  /**
+   * The GM deletes a chat message, their own or a player's, an image, an item, a rest or a found note, of
+   * those the GM sees. Of a found note only the log's line goes, for good: its pin stays found, and
+   * whoever opens it still reads it.
+   */
   remove(id: string): void {
     const entry = this.visible(id, GM_AUTHOR);
-    if (entry !== undefined && isRemovable(entry)) this.drop(entry);
+    if (entry === undefined || !isRemovable(entry)) return;
+    if (entry.kind !== 'found') return this.drop(entry);
+    this.replace(quieted(entry));
+    this.ports.changed();
   }
 
   /** The GM gives or takes back a reaction. */
@@ -158,11 +168,12 @@ export class TableLog {
     this.setReaction(GM_AUTHOR, id, emoji, on);
   }
 
-  /** Empties the log, for everyone. */
+  /** Empties the log, for everyone: nothing shows in it, and the notes found stay with their pins. */
   clear(): void {
-    if (this.list.length === 0) return;
-    this.list = [];
-    this.ports.send({ t: 'log', entries: [] });
+    if (this.list.every(isQuiet)) return;
+    this.list = this.list.filter((entry) => entry.kind === 'found').map((entry) => (entry.kind === 'found' ? quieted(entry) : entry));
+    if (this.list.length === 0) this.ports.send({ t: 'log', entries: [] });
+    else sendLog((body, player) => this.ports.send(body, player), this.presence.players, this.list, LOG_SNAPSHOT_BYTES);
     this.ports.changed();
   }
 
@@ -289,7 +300,7 @@ export class TableLog {
     this.list = [...this.list.filter((other) => other !== oldest), entry];
     publishEntry((body, to) => this.ports.send(body, to), this.presence.players, entry);
     const shown = viewOf(entry, GM_AUTHOR);
-    if (shown !== null) for (const listener of [...this.listeners]) listener(shown);
+    if (shown !== null && !isQuiet(entry)) for (const listener of [...this.listeners]) listener(shown);
     this.ports.changed();
     return true;
   }
