@@ -8,6 +8,7 @@ import { setRestGate } from '../online/gm/book/restGate.ts';
 import { setStatblockGate } from '../online/gm/book/statblockGate.ts';
 import { setWorldMapGate } from '../online/gm/book/worldMapGate.ts';
 import { OnlineFeature } from '../online/gm/OnlineFeature.ts';
+import { setTokenOwners } from '../online/gm/tokenOwners.ts';
 import type { TableChat } from '../online/gm/tableChat.ts';
 import { onlineDataFile } from '../online/gm/onlineData.ts';
 import type { AtlasSettingSection } from '../settings/settingSections';
@@ -46,6 +47,9 @@ export function registerOnlinePlay(plugin: Plugin, account: AtlasAccount): Onlin
     setRestGate(null);
   });
   const feature = plugin.addChild(new OnlineFeature(plugin, onlineDataFile(plugin.app), account));
+  // A token's own menu gives it to a player while a table runs.
+  setTokenOwners(() => feature.online.tokenOwners());
+  plugin.register(() => setTokenOwners(null));
   for (const { id, name } of ONLINE_COMMANDS) {
     plugin.addCommand({ id, name, checkCallback: (checking) => feature.runCommand(id, checking) });
   }

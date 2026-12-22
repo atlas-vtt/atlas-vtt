@@ -20,6 +20,7 @@ import { RELAY_ORIGIN } from './servers.ts';
 import type { TableCampaigns } from './tableCampaigns.ts';
 import { createCampaignTable, NO_ACCOUNT, refused, startBlock, type HostAccount } from './tableStart.ts';
 import type { TableStatus } from './TableConnection.ts';
+import type { TokenOwners } from './tokenOwners.ts';
 import { relayOutbox, type OpenOutbox } from './tableOutbox.ts';
 import type { LostTable } from './tableEnd.ts';
 import { t } from '../../i18n';
@@ -280,6 +281,16 @@ export class OnlineControl {
   /** Gives tokens to a player, or takes them back from whoever has them (null). A token nobody had sees from then on (`seeAsPlayers`). */
   give(tokenIds: readonly string[], playerId: string | null): void {
     giveTokens(this.ownership, this.sharedScene(), tokenIds, playerId);
+  }
+
+  /** Who plays which token of any map tab, for the token's own menu; null while no table runs. */
+  tokenOwners(): TokenOwners | null {
+    if (this.current === null) return null;
+    return {
+      players: () => this.players(),
+      ownerOf: (store, tokenId) => this.ownership.ownerOf(tokenId, store.getState().objects.tokens[tokenId]),
+      give: (store, tokenIds, playerId) => giveTokens(this.ownership, workScene(store), tokenIds, playerId),
+    };
   }
 
   private sharedScene(): WorkScene | null {

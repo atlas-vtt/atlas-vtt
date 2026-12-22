@@ -1,6 +1,7 @@
 import type { App } from 'obsidian';
 import type { StoredBook } from '../../online/gm/book/bookStore';
 import { RecordFiles } from '../../services/recordFiles/RecordFiles';
+import { isRecord } from '../../utils/guards';
 import { CampaignFiles } from '../CampaignFiles';
 import { campaignFolderOf } from '../campaignPaths';
 import { BOOKS_LAYOUT, bookIn, booksPathIn, emptyBooks, isWritable, type StoredBooks } from './booksFile';
@@ -44,6 +45,12 @@ export class CampaignBooks extends RecordFiles<StoredBooks> {
   of(campaignId: string, characterId: string): StoredBook | undefined {
     const stored = this.entries().find((entry) => entry.id === campaignId);
     return stored ? bookIn(stored, characterId) : undefined;
+  }
+
+  /** The books of the campaign's file as it holds them, by key; one that did not change is the same object. */
+  filed(campaignId: string): Readonly<Record<string, unknown>> {
+    const books = this.entries().find((entry) => entry.id === campaignId)?.books;
+    return isRecord(books) ? books : {};
   }
 
   /** Whether `change` can be made: the campaign has a books file of a format this Atlas writes, or a folder to create one in. */

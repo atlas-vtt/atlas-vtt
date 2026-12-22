@@ -83,7 +83,7 @@ describe('what can be done with a token', () => {
     const { ofToken } = scene();
     const actions = ofToken('goblin');
     expect(ids(actions)).toEqual([
-      'size', 'height', 'aura', 'visibility', 'vision', 'carry-light', 'duplicate', 'copy', 'save-encounter', 'edit', 'initiative',
+      'size', 'height', 'aura', 'follow', 'visibility', 'vision', 'carry-light', 'duplicate', 'copy', 'save-encounter', 'edit', 'initiative',
       'link-statblock', 'create-statblock', 'ring', 'reset', 'kill', 'delete',
     ]);
     expect(bar(actions)).toEqual(['edit:Edit', 'duplicate:Duplicate', 'delete:Delete']);

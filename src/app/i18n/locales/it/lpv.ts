@@ -40,6 +40,8 @@ export const lpv = {
   "lpv.initiativeOff": "Mostra il pannello dell'iniziativa per disporlo",
   "lpv.playersDraw": "I giocatori possono disegnare",
   "lpv.playersDrawHint": "I giocatori online ricevono un proprio strumento Disegno. Puoi modificare e cancellare ciò che disegnano.",
+  'lpv.limitMoves': 'Limita il movimento dei giocatori',
+  'lpv.limitMovesHint': 'Durante un combattimento, i giocatori possono muovere un token solo fin dove la sua velocità lo consente nel turno, fino all’ultima soglia. Per te non vale mai.',
   "lpv.tickFoundPins": "Spunta i segnaposto aperti",
   "lpv.logFoundPins": "Annota i segnaposto aperti nel registro",
   'lpv.playersOpenDoors': 'I giocatori possono chiedere di aprire le porte',

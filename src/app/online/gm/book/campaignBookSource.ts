@@ -2,7 +2,7 @@ import type { CampaignBooks } from '../../../campaigns/players/CampaignBooks';
 import { isBookKey, withBook } from '../../../campaigns/players/booksFile';
 import { companionTimers, type Timers } from '../companionTimers.ts';
 import type { BookSource } from './BookShelf.ts';
-import type { StoredBook } from './bookStore.ts';
+import { EMPTY_BOOK, readStoredBook, type StoredBook } from './bookStore.ts';
 
 /** How long a character's book waits after its first change before the campaign's file is written: every note typed would write it otherwise. */
 export const BOOK_WRITE_MS = 2_000;
@@ -13,46 +13,129 @@ export interface FlushableBookSource extends BookSource {
   flush(): void;
 }
 
+/** A book that changed, as it was and as it is; `byGm`: by hand in Obsidian, here or on another device, not through the running table. */
+export interface BookChange {
+  readonly characterId: string;
+  readonly before: StoredBook;
+  readonly after: StoredBook;
+  readonly byGm: boolean;
+  /** Read from the campaign's file, as another device's change is: what is in it was not handed over just now. */
+  readonly filed?: true;
+}
+
 /**
  * The books of one campaign, kept in its books file. A change is taken in at once for reading and
- * written `BOOK_WRITE_MS` after the first change of its character, touching that character's
- * entry only, so the books another device wrote stay.
+ * written `BOOK_WRITE_MS` after the first change that waits, all of them in one write, so what went from one
+ * book to another is never on disk twice or not at all. Only the changed characters' entries are
+ * touched, so the books another device wrote stay, and what it wrote into one is told as the GM's edit.
  */
 export class CampaignBookSource implements FlushableBookSource {
-  private readonly pending = new Map<string, { readonly book: StoredBook; readonly timer: number }>();
+  private readonly pending = new Map<string, StoredBook>();
+  private readonly listeners = new Set<(change: BookChange) => void>();
+  private timer: { readonly on: Timers; readonly id: number } | null = null;
+  /** The books as the campaign's file held them when it was last looked at. */
+  private filed: Readonly<Record<string, unknown>>;
 
   constructor(
     private readonly books: CampaignBooks,
     private readonly campaignId: string,
-    private readonly timers: Timers = companionTimers(),
-  ) {}
+    private readonly timers: () => Timers = companionTimers,
+  ) {
+    this.filed = books.filed(campaignId);
+    books.onChange(() => this.fileChanged());
+  }
 
   read(characterId: string): StoredBook | undefined {
-    return this.pending.get(characterId)?.book ?? this.books.of(this.campaignId, characterId);
+    return this.pending.get(characterId) ?? this.books.of(this.campaignId, characterId);
   }
 
   write(characterId: string, book: StoredBook): boolean {
-    if (!isBookKey(characterId) || !this.books.canChange(this.campaignId)) return false;
-    const waiting = this.pending.get(characterId);
-    this.pending.set(characterId, { book, timer: waiting?.timer ?? this.timers.setTimer(() => this.writeNow(characterId), BOOK_WRITE_MS) });
+    return this.take(characterId, book, false);
+  }
+
+  /**
+   * The GM's own edit of a book, written at once: made on the book as it is now, a running table's
+   * changes included. False where `change` answers null or the campaign keeps no books.
+   */
+  edit(characterId: string, change: (book: StoredBook) => StoredBook | null): boolean {
+    const next = change(this.read(characterId) ?? EMPTY_BOOK);
+    return next !== null && this.replace([[characterId, next]]);
+  }
+
+  /** The GM's edit of several books at once, written in one write; false where the campaign keeps no books. */
+  replace(books: readonly (readonly [characterId: string, book: StoredBook])[]): boolean {
+    if (!books.every(([characterId]) => this.keeps(characterId))) return false;
+    for (const [characterId, book] of books) this.take(characterId, book, true);
+    this.flush();
     return true;
   }
 
-  flush(): void {
-    for (const characterId of [...this.pending.keys()]) this.writeNow(characterId);
+  /** Calls `listener` after every change made here, before it is on disk; returns the way to stop. */
+  onChange(listener: (change: BookChange) => void): () => void {
+    this.listeners.add(listener);
+    return () => void this.listeners.delete(listener);
   }
 
-  private writeNow(characterId: string): void {
-    const waiting = this.pending.get(characterId);
-    if (waiting === undefined) return;
-    this.pending.delete(characterId);
-    this.timers.clearTimer(waiting.timer);
-    if (!this.books.change(this.campaignId, (stored) => withBook(stored, characterId, waiting.book))) console.error('[Atlas] A character\'s book could not be written to the campaign.');
+  flush(): void {
+    this.timer?.on.clearTimer(this.timer.id);
+    this.timer = null;
+    if (this.pending.size === 0) return;
+    const waiting = [...this.pending];
+    // Forgotten only once the file has them: until then it reads as before, and `fileChanged` passes them over.
+    const written = this.books.change(this.campaignId, (stored) => waiting.reduce((file, [characterId, book]) => withBook(file, characterId, book), stored));
+    for (const [characterId, book] of waiting) if (this.pending.get(characterId) === book) this.pending.delete(characterId);
+    if (!written) console.error('[Atlas] The characters\' books could not be written to the campaign.');
+  }
+
+  private keeps(characterId: string): boolean {
+    return isBookKey(characterId) && this.books.canChange(this.campaignId);
+  }
+
+  private take(characterId: string, book: StoredBook, byGm: boolean): boolean {
+    if (!this.keeps(characterId)) return false;
+    const before = this.read(characterId) ?? EMPTY_BOOK;
+    this.pending.set(characterId, book);
+    if (!byGm && this.timer === null) {
+      const on = this.timers();
+      this.timer = { on, id: on.setTimer(() => this.flush(), BOOK_WRITE_MS) };
+    }
+    this.tell({ characterId, before, after: book, byGm });
+    return true;
+  }
+
+  /** The campaign's file may hold other books, as when another device's change was delivered: each that reads otherwise is told. One that waits here is written over it. */
+  private fileChanged(): void {
+    const before = this.filed;
+    this.filed = this.books.filed(this.campaignId);
+    // The first reading of the file is no change of it.
+    if (!this.books.isLoaded()) return;
+    for (const characterId of new Set([...Object.keys(before), ...Object.keys(this.filed)])) {
+      if (before[characterId] === this.filed[characterId] || this.pending.has(characterId)) continue;
+      const [was, is] = [readStoredBook(before[characterId]) ?? EMPTY_BOOK, readStoredBook(this.filed[characterId]) ?? EMPTY_BOOK];
+      if (JSON.stringify(was) !== JSON.stringify(is)) this.tell({ characterId, before: was, after: is, byGm: true, filed: true });
+    }
+  }
+
+  private tell(change: BookChange): void {
+    for (const listener of [...this.listeners]) listener(change);
   }
 }
 
-/** The books of `campaignId`, kept in its folder. */
-export const campaignBookSource = (books: CampaignBooks, campaignId: string, timers?: Timers): FlushableBookSource => new CampaignBookSource(books, campaignId, timers);
+const sources = new WeakMap<CampaignBooks, Map<string, CampaignBookSource>>();
+
+/** The books of `campaignId`, kept in its folder: one source for all who read or change them, so none writes over what another has just changed. */
+export function campaignBookSource(books: CampaignBooks, campaignId: string): CampaignBookSource {
+  const known = sources.get(books) ?? new Map<string, CampaignBookSource>();
+  sources.set(books, known);
+  const source = known.get(campaignId) ?? new CampaignBookSource(books, campaignId);
+  known.set(campaignId, source);
+  return source;
+}
+
+/** Hands the file every change of these books that still waits, in every campaign; `books.flush()` settles once they are on disk. */
+export function flushBookSources(books: CampaignBooks): void {
+  for (const source of sources.get(books)?.values() ?? []) source.flush();
+}
 
 /**
  * The source the shelf of the GM's online play is made with: it keeps nothing while no campaign
@@ -60,11 +143,23 @@ export const campaignBookSource = (books: CampaignBooks, campaignId: string, tim
  */
 export class BoundBookSource implements FlushableBookSource {
   private bound: FlushableBookSource | null = null;
+  private stopHearing: () => void = () => undefined;
+  private readonly listeners = new Set<(change: BookChange) => void>();
 
   /** Keeps books in `source` from now on, or nowhere for null; what the last one still had to write is written first. */
-  bind(source: FlushableBookSource | null): void {
+  bind(source: (FlushableBookSource & Partial<Pick<CampaignBookSource, 'onChange'>>) | null): void {
     this.bound?.flush();
+    this.stopHearing();
     this.bound = source;
+    this.stopHearing = source?.onChange?.((change) => {
+      for (const listener of [...this.listeners]) listener(change);
+    }) ?? ((): void => undefined);
+  }
+
+  /** Calls `listener` after every change of a book of the campaign bound now; returns the way to stop. */
+  onChange(listener: (change: BookChange) => void): () => void {
+    this.listeners.add(listener);
+    return () => void this.listeners.delete(listener);
   }
 
   read(characterId: string): StoredBook | undefined {

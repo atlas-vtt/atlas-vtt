@@ -27,6 +27,8 @@ export const lpv: Translation = {
   'lpv.openWindow': 'Abrir ventana de jugadores',
   'lpv.playersDraw': 'Los jugadores pueden dibujar',
   'lpv.playersDrawHint': 'Los jugadores en línea tienen su propia herramienta de dibujo. Puedes cambiar y borrar lo que dibujan.',
+  'lpv.limitMoves': 'Limitar cuánto se mueven los jugadores',
+  'lpv.limitMovesHint': 'Durante un combate, los jugadores solo pueden mover un token hasta donde permite su velocidad en el turno, hasta el último tramo. A ti nunca te limita.',
   'lpv.tickFoundPins': 'Marcar las chinchetas abiertas',
   'lpv.logFoundPins': 'Anotar las chinchetas abiertas en el registro',
   'lpv.playersOpenDoors': 'Los jugadores pueden pedir abrir puertas',

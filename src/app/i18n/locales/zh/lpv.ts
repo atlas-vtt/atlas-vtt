@@ -36,6 +36,8 @@ export const lpv: Translation = {
   'lpv.showWidgets': '显示小组件',
   'lpv.playersDraw': '允许玩家绘图',
   'lpv.playersDrawHint': '在线玩家会获得自己的绘图工具。你可以修改和清除他们画的内容。',
+  'lpv.limitMoves': '限制玩家的移动距离',
+  'lpv.limitMovesHint': '战斗中，玩家只能在本回合速度允许的范围内移动指示物，直到最后一个阶段。你不受限制。',
   'lpv.tickFoundPins': '勾选已打开的图钉',
   'lpv.logFoundPins': '将打开的图钉记入日志',
   'lpv.playersOpenDoors': '玩家可以请求开门',

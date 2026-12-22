@@ -51,6 +51,17 @@ describe('the tokens players see', () => {
     expect(lastList(table)?.tokens).toEqual([]);
   });
 
+  it('have their speeds read for the GM\'s limit, and so have those that follow them out of the players\' sight', async () => {
+    const table = await started();
+    const asked: (readonly [string[], boolean])[] = [];
+    table.moves = { rules: () => ({ steps: [], countPerTurn: false }), speedOf: () => null, prepare: (tokens, limited = false) => void asked.push([[...tokens].map(({ id }) => id), limited]) };
+    table.perception = (id) => (id === 'a' ? 'seen' : 'sensed');
+    table.settings = { ...table.settings, limitMoves: true };
+    await table.set(withTokens(token('a'), token('b', { follows: 'a' }), token('c')));
+    await table.advance(TOKEN_INTERVAL_MS);
+    expect(asked.at(-1)).toEqual([['a', 'b'], true]);
+  });
+
   it('follow a drag at most every interval, and the last place always goes out', async () => {
     const table = await started();
     const before = tokenLists(table.sent).length;

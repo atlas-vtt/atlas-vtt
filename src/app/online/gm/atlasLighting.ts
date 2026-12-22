@@ -38,6 +38,8 @@ export interface AtlasPlayerSettings {
   readonly turnBanner?: boolean;
   /** Whether players move tokens that fight only on their turn (the `initiativeTurnOptions` preference); off when it cannot be read. */
   readonly movesOnTurn?: boolean;
+  /** In a fight players move their tokens no farther than the turn's movement lets them (Atlas's player view settings). */
+  readonly limitMoves?: boolean;
   /** Whether players may draw on the map (the player view's setting); off when it cannot be read. */
   readonly playersDraw?: boolean;
   /** Whether players may ask to open doors (the player view's setting); off when it cannot be read. */
@@ -94,6 +96,7 @@ export function atlasPlayerSettings(app: App): AtlasPlayerSettings {
     tickFoundPins: view?.tickFoundPins !== false,
     logFoundPins: view?.logFoundPins !== false,
     sharedVision: view?.sharedVision === true,
+    limitMoves: view?.limitMoves === true,
     ...(fogEdge !== undefined && { fogEdge }),
   };
 }

@@ -1,0 +1,114 @@
+// ═══════════════════════════════════════════════════════════════════════════
+// Tabs beside a character's note: "Notes", "Inventory", …
+// ═══════════════════════════════════════════════════════════════════════════
+// `NoteTabs` appends one element to a Markdown view's content and marks the
+// view's container. The view is Obsidian's, so its rules are not scoped under
+// `.atlas-vtt-plugin`: they only give the bar its room above the note.
+
+@use '../../../../styles/tokens' as *;
+@use '../../../../styles/mixins' as *;
+
+$bar-height: var(--atlas-note-tabs-bar, calc(var(--input-height) + #{$spacing-s + $spacing-m}));
+
+.workspace-leaf-content.atlas-note-tabbed > .view-content {
+  position: relative;
+
+  > .markdown-source-view,
+  > .markdown-reading-view {
+    height: calc(100% - #{$bar-height});
+    // Obsidian writes the reader's height on the element itself, which only a limit overrides.
+    max-height: calc(100% - #{$bar-height});
+    margin-block-start: $bar-height;
+  }
+}
+
+.workspace-leaf-content.atlas-note-tabbed--away > .view-content {
+  > .markdown-source-view,
+  > .markdown-reading-view {
+    visibility: hidden;
+  }
+}
+
+.atlas-vtt-plugin.atlas-note-tabs {
+  position: absolute;
+  inset-block-start: 0;
+  left: var(--atlas-note-tabs-left, 0);
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  width: var(--atlas-note-tabs-width, 100%);
+  color: var(--text-normal);
+  font-family: var(--font-interface);
+
+  .atlas-note-tabbed--away & {
+    inset-block-end: 0;
+    background: var(--background-primary);
+  }
+}
+
+// Narrow, with the statblock above the note: view and note scroll as one, and the tabs stand between the two.
+.workspace-leaf-content.atlas-note-tabbed.atlas-sb-note--stacked > .view-content {
+  > .markdown-source-view,
+  > .markdown-reading-view {
+    order: 1;
+    height: auto;
+    max-height: none;
+    margin-block-start: 0;
+  }
+
+  > .atlas-note-tabs {
+    position: static;
+    flex: 0 0 auto;
+    width: auto;
+  }
+}
+
+.workspace-leaf-content.atlas-note-tabbed--away.atlas-sb-note--stacked > .view-content > :is(.markdown-source-view, .markdown-reading-view) {
+  height: 0;
+  max-height: 0;
+  overflow: hidden;
+}
+
+.atlas-vtt-plugin .atlas-note-tabs__row {
+  @include atlas-flex-row($spacing-s);
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding: $spacing-m var(--atlas-note-tabs-text-end, var(--file-margins)) $spacing-s var(--atlas-note-tabs-text-start, var(--file-margins));
+}
+
+.atlas-vtt-plugin .atlas-note-tabs__row-end:empty {
+  display: none;
+}
+
+.atlas-vtt-plugin .atlas-note-tabs__bar {
+  @include atlas-tab-switcher;
+  // One tone with the choice an open tab may put at the row's other end (`SegmentedControl`).
+  background: $segmented-track;
+  flex: none;
+  height: var(--input-height);
+
+  @include atlas-coarse-pointer {
+    height: $touch-target;
+  }
+}
+
+body[data-atlas-pointer='coarse'] {
+  --atlas-note-tabs-bar: #{$touch-target + $spacing-s + $spacing-m};
+}
+
+.atlas-vtt-plugin .atlas-note-tabs__tab {
+  @include atlas-tab-button;
+
+  @include atlas-coarse-pointer {
+    height: 100%;
+  }
+}
+
+.atlas-vtt-plugin .atlas-note-tabs__panel {
+  flex: 1;
+  min-height: 0;
+  padding: $spacing-m var(--atlas-note-tabs-text-end, var(--file-margins)) $spacing-2xl var(--atlas-note-tabs-text-start, var(--file-margins));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}

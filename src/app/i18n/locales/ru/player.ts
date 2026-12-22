@@ -11,6 +11,7 @@ export const player: Translation = {
   'player.paused': 'Пауза',
   'player.notItsTurn': 'Сейчас не ход этого токена',
   'player.movesPaused': 'Игра на паузе',
+  'player.movementUsedUp': 'У этого токена в этот ход не осталось перемещения',
   'player.title': 'Atlas: экран игроков',
   'player.setupFailed': 'Не удалось подготовить окно игроков',
   'player.nothingToFreeze': 'Игрокам эта сцена ещё не показана',

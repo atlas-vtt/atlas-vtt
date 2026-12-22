@@ -7,6 +7,7 @@ import type { MeasurementSettings } from '../../grid/measurementFormat';
 import { lightList, readEmission } from '../../lighting/lightingObjects';
 import { unitScaleOf } from '../../lighting/lightingUnits';
 import { lightZoneList } from '../../lighting/lightZones';
+import { stopsNothing } from '../../lighting/segments';
 import { heldForSight } from '../../lighting/sightOnDrop';
 import type { TokenEntity } from '../../types';
 import type { FogOperation } from '../../types/fogTypes';
@@ -70,11 +71,14 @@ export function sharedWall(wall: WallSegment): SharedWall {
 /** The parts of a lit scene that change seldom: its scale, walls, light zones and the senses of its collection. */
 export function sharedLightingScene(state: SceneState, rules: SightRules, measurement: MeasurementSettings): SharedLightingScene {
   const { unitDistance, cellSize } = unitScaleOf(measurement, state.grid);
+  const walls = wallList(levelObjects(state).walls);
+  // A window stops a token and nothing players see by: their lighting never gets it, their tokens stop at it.
+  const stops = walls.filter((wall) => wall.blocks === 'movement' && !stopsNothing(wall)).map((wall) => sharedWall(wall).p);
   return {
     cellSize,
     unitDistance,
-    // A window stops a token and nothing players see by, so their lighting never gets it.
-    walls: wallList(levelObjects(state).walls).filter((wall) => wall.blocks !== 'movement').map(sharedWall),
+    walls: walls.filter((wall) => wall.blocks !== 'movement').map(sharedWall),
+    ...(stops.length > 0 && { stops }),
     zones: lightZoneList(levelObjects(state).lightZones).map((zone) => ({
       polygon: zone.polygon.flatMap((corner) => [corner.x, corner.y]), ambient: zone.ambient, ...(zone.ambientColor && { colour: zone.ambientColor }),
     })),

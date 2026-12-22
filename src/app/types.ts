@@ -111,6 +111,11 @@ export interface BaseToken extends OnOneLevel {
    * older version, which draws it, shows it off to the side. `undefined` clears it when patched.
    */
   offMap?: true | undefined;
+  /**
+   * The id of the token this one follows (`tokens/followers.ts`): it comes along behind on that
+   * one's way. Unset, or naming none of the map, it follows nobody. `undefined` clears it when patched.
+   */
+  follows?: string | undefined;
 }
 
 /**
