@@ -113,6 +113,8 @@ export interface AtlasSettings {
     playersOpenDoors: boolean;
     /** Online play: every player sees through every player character's vision; off, each through their own characters' alone. */
     sharedVision: boolean;
+    /** The player window: players move the party's tokens on it, by touch and mouse. Absent until the GM first chooses: off. */
+    playersMoveTokens?: boolean | undefined;
   };
   /** The player view on a TV lying on the table (TrueScale). */
   tableTv: TableTvSettings;

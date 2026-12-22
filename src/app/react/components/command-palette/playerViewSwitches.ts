@@ -17,7 +17,7 @@ import { DEFAULT_TURN_OPTIONS } from '../../../initiative/turnOptions';
 type LocalPlayerViewSettings = AtlasSettings['localPlayerView'];
 /** The settings that are switches; the sizes and durations are sliders of the palette's panel. */
 type PlayerViewSwitchKey = {
-  [Key in keyof LocalPlayerViewSettings]: LocalPlayerViewSettings[Key] extends boolean ? Key : never;
+  [Key in keyof LocalPlayerViewSettings]-?: LocalPlayerViewSettings[Key] extends boolean | undefined ? Key : never;
 }[Exclude<keyof LocalPlayerViewSettings, 'showToolbar' | 'showCommandPalette' | 'showNotePreviews'>];
 
 interface SwitchText {
@@ -47,6 +47,8 @@ const INITIATIVE_SWITCHES: ReadonlyArray<SwitchText> = [
   { key: 'turnBannerAtLists', label: t('lpv.turnBannerAtLists'), hint: t('lpv.turnBannerAtListsHint') },
   { key: 'turnDim', label: t('lpv.turnDim'), hint: t('lpv.turnDimHint') },
 ];
+
+const PLAYERS_MOVE: SwitchText = { key: 'playersMoveTokens', label: t('lpv.playersMoveTokens'), hint: t('lpv.playersMoveTokensHint') };
 
 const TOKEN_SWITCHES: ReadonlyArray<SwitchText> = [
   { key: 'showTokenNameplates', label: t('tokens.showNameplates') },
@@ -82,6 +84,8 @@ export interface PlayerViewSwitches {
   initiativeLayout: PlayerViewSwitch[];
   /** The players' cursors, whether players may draw or ask to open doors, whether they share vision, and whether they move only on their turn: online play only, none while it is switched off. */
   online: PlayerViewSwitch[];
+  /** Whether players move the party's tokens on the player window, and then whether only on their turn where online play's own switches do not say so. */
+  window: PlayerViewSwitch[];
   /** The initiative list's pulse and turn banner in the player window. */
   initiative: PlayerViewSwitch[];
   /** Rendering up to 4K, on this device: the player window only. */
@@ -161,10 +165,13 @@ export function usePlayerViewSwitches(explicit?: SettingsService): PlayerViewSwi
     onToggle: () => settings?.set('initiativeTurnOptions', { movesOnTurn: !movesOnTurn }),
   };
 
+  const onlinePlay = onlinePlayAvailable();
+
   return {
     shared: UI_SWITCHES.map(switchOf),
     initiativeLayout: [initiativeRows, initiativeMirrored],
-    online: onlinePlayAvailable() ? [...ONLINE_SWITCHES.map(switchOf), movesOnTurnSwitch] : [],
+    online: onlinePlay ? [...ONLINE_SWITCHES.map(switchOf), movesOnTurnSwitch] : [],
+    window: [switchOf(PLAYERS_MOVE), ...(values.playersMoveTokens && !onlinePlay ? [movesOnTurnSwitch] : [])],
     initiative: INITIATIVE_SWITCHES.map(switchOf),
     view4k: { id: 'view4k', label: t('lpv.view4k'), value: view4k, onToggle: () => settings?.set('playerView4k', !view4k) },
     hasRules: source.kind !== 'none',

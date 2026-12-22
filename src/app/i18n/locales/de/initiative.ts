@@ -19,7 +19,7 @@ export const initiative: Translation = {
   'initiative.turnBanner': 'Zugbanner',
   'initiative.turnBannerHint': 'Nennt kurz, wer am Zug ist, wenn der Zug weitergeht, für dich und die Spieler',
   'initiative.movesOnTurn': 'Spieler bewegen sich nur in ihrem Zug',
-  'initiative.movesOnTurnHint': 'Während eines Kampfs können Online-Spieler ein eigenes Token nur bewegen, solange es am Zug ist',
+  'initiative.movesOnTurnHint': 'Während eines Kampfs können Spieler ein eigenes Token nur bewegen, solange es am Zug ist',
   'initiative.bannerTurn': 'Am Zug',
   'initiative.bannerRound': 'Runde {round}',
   'initiative.previewRead': { one: 'Liest einen Modifikator aus {read} von {count} Statblock, etwa {name} {modifier}', other: 'Liest einen Modifikator aus {read} von {count} Statblöcken, etwa {name} {modifier}' },

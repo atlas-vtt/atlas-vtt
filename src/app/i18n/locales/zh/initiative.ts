@@ -42,7 +42,7 @@ export const initiative: Translation = {
   'initiative.turnBanner': '回合横幅',
   'initiative.turnBannerHint': '回合轮转时，短暂显示轮到谁，你和玩家都能看到',
   'initiative.movesOnTurn': '玩家只能在自己的回合移动',
-  'initiative.movesOnTurnHint': '战斗中，在线玩家只能在自己的指示物轮到回合时移动它',
+  'initiative.movesOnTurnHint': '战斗中，玩家只能在自己的指示物轮到回合时移动它',
   'initiative.bannerTurn': '回合',
   'initiative.bannerRound': '第 {round} 轮',
   'initiative.combatStarted': '战斗开始',

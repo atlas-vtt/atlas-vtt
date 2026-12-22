@@ -26,6 +26,8 @@ import { prefersReducedMotion } from '../utils/motion';
 import { applyTableTvLook, PLAYER_OVERLAYS_CLASS } from './playerWindowTurn';
 import { glassFrame, PlayerGlass, sameCamera, withSetupScreen } from './playerGlass';
 import { CURTAIN_DOWN_MS, removePlayerCurtain, showPlayerCurtain } from './playerCurtain';
+import { PlayerPauseBadge } from './playerPauseBadge';
+import { PlayerTokenMoves } from '../playerMoves/PlayerTokenMoves';
 import { PlayerSceneFade } from './playerSceneFade';
 import { watchPlayerWindowDisplay } from './playerWindowDisplay';
 import { keepPlayerWindowAwake } from './playerWindowThrottling';
@@ -295,7 +297,6 @@ export class PlayerWindowService {
     this.sceneFade.finish();
     if (this.heldFrame) return;
     this.heldFrame = this.snapshotPlayerFrame();
-    this.updateFreezeIndicator();
   }
 
   /**
@@ -334,7 +335,6 @@ export class PlayerWindowService {
     this.mirror?.markStale();
     this.presentScene();
     this.heldFrame = null;
-    this.updateFreezeIndicator();
     this.followSource();
   }
 
@@ -359,8 +359,6 @@ export class PlayerWindowService {
     this.heldFrame = null;
     const map = filePath || tabId;
     const step = this.moveCamera({ type: 'present', anotherScene, map, camera, remembered: this.playerView?.getState().frames?.[map] });
-    // The held frame is gone even where no freeze changed
-    this.updateFreezeIndicator();
     playerWindowStore.setState({ shownTabId: tabId });
     this.playerView?.updateSession({
       tabId, ...(filePath ? { filePath } : {}), levelId: levelId ?? undefined, frozen: this.isFrozen(), ...(step.forget ? { camera: null } : {}),
@@ -410,6 +408,12 @@ export class PlayerWindowService {
       new PlayerInitiativePanel(this.app, this.settingsService, () => this.isTrueScale()),
       new PlayerDiceRolls(this.app, this.settingsService),
       new PlayerTurnBanner(this.app, this.settingsService),
+      new PlayerPauseBadge(),
+      new PlayerTokenMoves(this.settingsService, {
+        scene: () => this.streamSource?.moves ?? null,
+        frame: () => (this.curtained || this.glass.setupScreen() || this.heldFrame ? null : this.playerFrameOf(this.streamSource)),
+        rotation: () => this.tableTv()?.rotation ?? 0,
+      }),
     ];
     this.presentScene();
     this.setupPlayerWindow();
@@ -440,7 +444,6 @@ export class PlayerWindowService {
     switch (step.frozen) {
       case 'pinned':
         this.mirror?.markStale();
-        this.updateFreezeIndicator();
         playerWindowStore.setState({ isFrozen: frozen !== null });
         if (step.persist) this.playerView?.updateSession({ frozen: frozen !== null, ...(frozen ? { camera: { ...frozen } } : {}) });
         break;
@@ -468,14 +471,6 @@ export class PlayerWindowService {
       if (this.camera.glide === glide) win.requestAnimationFrame(step);
     };
     win.requestAnimationFrame(step);
-  }
-
-  private updateFreezeIndicator(): void {
-    if (!this.playerWindow || this.playerWindow.closed) return;
-    const indicator = this.playerWindow.document.getElementById('atlas-player-freeze-indicator');
-    if (indicator) {
-      indicator.style.display = this.camera.frozen || this.heldFrame ? 'flex' : 'none';
-    }
   }
 
   /** Dips what players see to black: the next scene waits behind the sheet (`PlayerSceneFade`). */
@@ -589,25 +584,6 @@ export class PlayerWindowService {
         playerWindow.removeEventListener('resize', applyTurn);
       };
 
-      // Create freeze indicator
-      const freezeIndicator = overlayLayer.createDiv();
-      freezeIndicator.id = 'atlas-player-freeze-indicator';
-      const freezeIcon = freezeIndicator.createSvg('svg', { attr: {
-        width: 16,
-        height: 16,
-        viewBox: '0 0 24 24',
-        fill: 'none',
-        stroke: 'currentColor',
-        'stroke-width': 2,
-        'stroke-linecap': 'round',
-        'stroke-linejoin': 'round',
-      } });
-      // Lucide's pause
-      freezeIcon.createSvg('rect', { attr: { x: 14, y: 4, width: 4, height: 16, rx: 1 } });
-      freezeIcon.createSvg('rect', { attr: { x: 6, y: 4, width: 4, height: 16, rx: 1 } });
-      freezeIndicator.createSpan({ text: t('player.paused') });
-      freezeIndicator.style.display = this.camera.frozen || this.heldFrame ? 'flex' : 'none';
-      
       // Create title bar container
       const titleBarContainer = content.createDiv();
       titleBarContainer.id = 'atlas-player-titlebar-container';
