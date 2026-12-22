@@ -33,7 +33,7 @@ export interface PlayerWindowRig {
   frame(time: number): void;
   /** The level the presenter says is presented, for a present of another level of the same tab. */
   presentLevel(tabId: string, levelId: string | undefined): void;
-  /** Whether "Camera paused" shows in the window. */
+  /** Whether "Paused" shows in the window. */
   pausedLabel(): boolean;
   /** Whether a dip's or the curtain's black sheet is over the window. */
   sheetDown(): boolean;

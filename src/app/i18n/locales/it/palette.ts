@@ -15,7 +15,8 @@ export const palette = {
   "palette.footer.navigate": "per navigare",
   "palette.footer.select": "per selezionare",
   "palette.footer.switchTabs": "per cambiare scheda",
-  "palette.freezePlayerCamera": "Metti in pausa la vista giocatori",
+  "palette.freezePlayerCamera": "Metti in pausa la partita",
+  "palette.freezePlayerWindow": "Blocca la finestra giocatori",
   "palette.gridAppearance": "Aspetto della griglia",
   "palette.gridSettings": "Impostazioni della griglia",
 

@@ -109,10 +109,16 @@ export interface AtlasSettings {
     initiativeMaxCards: number;
     /** Online play: players draw and write on the shared map with a Draw tool of their own. */
     playersDraw: boolean;
+    /** Online play: a pin players opened bears a tick on their maps. */
+    tickFoundPins: boolean;
+    /** Online play: the table's log shows a line of a pin players opened. */
+    logFoundPins: boolean;
     /** Online play: players at a closed door may ask the GM to open it. */
     playersOpenDoors: boolean;
     /** Online play: every player sees through every player character's vision; off, each through their own characters' alone. */
     sharedVision: boolean;
+    /** The player window: players move the party's tokens on it, by touch and mouse. Absent until the GM first chooses: off. */
+    playersMoveTokens?: boolean | undefined;
   };
   /** The player view on a TV lying on the table (TrueScale). */
   tableTv: TableTvSettings;
@@ -156,6 +162,8 @@ export const DEFAULT_SETTINGS: AtlasSettings = {
     turnDim: false,
     initiativeMaxCards: 0,
     playersDraw: false,
+    tickFoundPins: true,
+    logFoundPins: true,
     playersOpenDoors: false,
     sharedVision: false,
   },

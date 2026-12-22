@@ -4,6 +4,7 @@ import type { VaultImage } from '../TokenShare.ts';
 import { AskedAnswer } from './askedAnswer.ts';
 import { VeilArts, type VeilArt } from './bookVeils.ts';
 import type { FogPictureFile } from '../fogPicture.ts';
+import type { LightDrawer } from './lightPicture.ts';
 import { MapImages, type FileStat, type MapForm, type MapImage, type MapImageProblem } from './mapImages.ts';
 import type { Remembered, WorldMapVeil } from './worldMapVeil.ts';
 import type { WorldMapAnswer, WorldMapTree } from './worldMapGate.ts';
@@ -30,6 +31,8 @@ export interface WorldMapPorts {
   readonly stored?: AssetStoring | undefined;
   /** The vault's picture at a path as players may be sent it as the fog's; without it the book's fog is plain. */
   readFogPicture?(path: string): Promise<FogPictureFile | null>;
+  /** Draws the lights of a map of the book players see all of; without it such a map shows by its ambient light alone. */
+  drawLights?: LightDrawer | undefined;
 }
 
 /** What the GM is told when the world map's image cannot be sent to players. */
@@ -88,7 +91,7 @@ export class WorldMaps {
   constructor(ports: WorldMapPorts) {
     this.tree = new AskedAnswer(async () => named(await ports.source()), null, () => ports.read());
     this.images = new MapImages({ stat: (path) => ports.stat(path), readImage: (path) => ports.readImage(path), stored: ports.stored, read: () => ports.read() });
-    this.veils = new VeilArts({ ...(ports.readFogPicture !== undefined && { readFogPicture: (path: string) => ports.readFogPicture!(path) }), stored: ports.stored, read: () => ports.read() });
+    this.veils = new VeilArts({ ...(ports.readFogPicture !== undefined && { readFogPicture: (path: string) => ports.readFogPicture!(path) }), drawLights: ports.drawLights, stored: ports.stored, read: () => ports.read() });
   }
 
   /**
