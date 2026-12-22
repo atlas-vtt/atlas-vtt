@@ -1,0 +1,105 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { NO_SCENE } from '../../../../src/app/online/protocol/index.ts';
+import { BOOK_POLL_MS, REFUSAL_BOOK_MS } from '../../../../src/app/online/gm/book/BookShare.ts';
+import { BookShelf } from '../../../../src/app/online/gm/book/BookShelf.ts';
+import { setStatblockGate } from '../../../../src/app/online/gm/book/statblockGate.ts';
+import { AssetService, type TokenAsset } from '../../../../src/app/services/AssetService';
+import type { StatblockTemplate } from '../../../../src/app/statblocks/model/templateTypes';
+import { workspace } from './fakeTable.ts';
+import { ANA, BEN, BRANNOCH, cave, MIRA_ART, openTable, type OpenTable } from './bookTableHarness.ts';
+import { advanceSettled as advance } from './settled.ts';
+import { StatblockNotes, templateOf } from './statblockNotes.ts';
+
+vi.mock('obsidian', () => ({ Notice: class {}, normalizePath: (path: string) => path, requestUrl: () => Promise.resolve({ status: 201, json: null }), PluginSettingTab: class {}, Setting: class {}, Platform: { isDesktopApp: true, isMobile: false, isPhone: false } }));
+vi.mock('../../../../src/app/online/gm/gmMarks.ts', () => ({
+  GmMarks: class {
+    source(): null {
+      return null;
+    }
+    showPlayers(): void {}
+    showPlayerCursors(): void {}
+    showPlayerStrokes(): void {}
+    dispose(): void {}
+  },
+}));
+vi.mock('../../../../src/app/online/gm/atlasLighting.ts', async (original) => ({ ...(await original<typeof import('../../../../src/app/online/gm/atlasLighting.ts')>()), accentColour: () => '#112233' }));
+
+/** A player of the campaign whose character's token no scene has shown yet, and a table that shows no scene at all. */
+
+const PATH = 'Characters/Mira.md';
+const TEMPLATE: StatblockTemplate = templateOf(
+  [{ key: 'name', label: 'Name', type: 'text' }, { key: 'image', label: 'Art', type: 'image' }, { key: 'hp', label: 'HP', type: 'number' }, { key: 'speed', label: 'Speed', type: 'text' }],
+  [{ id: 'speed001', type: 'stat', field: 'speed', look: 'run-in' }],
+);
+const NOTE = `---\nstatblock: true\natlas-template: ${TEMPLATE.id}\nname: Mira\nhp: 17\nspeed: 30 ft.\n---\n`;
+const MIRA_ASSET = { id: 'lib-mira', type: 'token', name: 'Mira', imagePath: MIRA_ART, statblockPath: PATH, collection: 'Cairn', playerCharacter: true, createdAt: 1 } as unknown as TokenAsset;
+const PLAYERS = [{ id: ANA, name: 'Ana' }, { id: BEN, name: 'Ben' }];
+
+describe('a character no scene has shown', () => {
+  let notes: StatblockNotes;
+  let table: OpenTable;
+
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'performance', 'Date'] });
+    vi.stubGlobal('window', globalThis);
+    workspace.leaves = [];
+    workspace.presented = null;
+    notes = new StatblockNotes().install();
+    notes.put(PATH, TEMPLATE, NOTE);
+    vi.spyOn(AssetService, 'getInstance').mockReturnValue({
+      initialize: () => Promise.resolve(), loadedTokenAssets: () => [MIRA_ASSET],
+      getCollectionForMap: () => 'Cairn',
+      getCollectionSettings: () => ({ conditions: [], resources: [{ key: 'hp', name: 'Hit Points', field: 'hp', direction: 'drains', color: '#CC3333', visibleToPlayers: true }] }),
+    } as unknown as AssetService);
+    table = await openTable(new BookShelf(), PLAYERS, { [BRANNOCH]: ANA }, [{ id: ANA, name: 'Ana' }, { id: BEN, name: 'Ben', characters: ['lib-mira'] }] as never);
+    await advance(REFUSAL_BOOK_MS);
+  });
+
+  afterEach(() => {
+    table.online.stop();
+    setStatblockGate(null);
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  const lastSheet = (player: string): { name: string; resources: readonly { key: string | null; current: number; max: number }[] } | null => {
+    const sent = table.pages.of(player).since(new Map()).filter((body) => body.t === 'book' || body.t === 'book-sheet').at(-1);
+    return sent?.t === 'book' ? sent.book.character : sent?.t === 'book-sheet' ? sent.character : null;
+  };
+  const kinds = (player: string, t: string): number => table.pages.of(player).since(new Map()).filter((body) => body.t === t).length;
+
+  it('is on its player\'s page all the same, with the values its statblock starts it with, and on nobody else\'s', () => {
+    expect(lastSheet(BEN)).toMatchObject({ name: 'Mira', resources: [{ key: 'hp', current: 17, max: 17 }] });
+    expect(kinds(BEN, 'book-statblock')).toBeGreaterThan(0);
+    expect(JSON.stringify(table.pages.of(ANA).since(new Map()))).not.toContain('Mira');
+  });
+
+  it('is read from its token once a scene holds one', async () => {
+    table.tab.store.set(cave({ mira: { assetId: 'lib-mira', statblockPath: PATH } }));
+    await advance(BOOK_POLL_MS * 2);
+    expect(lastSheet(BEN)?.resources.find(({ key }) => key === 'hp')).toMatchObject({ max: 12 });
+  });
+
+  it('goes from the page where the GM takes it back', async () => {
+    table.ownership.give(['tok'], { tok: { assetId: 'lib-mira' } }, null);
+    await advance(BOOK_POLL_MS * 2);
+    expect(lastSheet(BEN)).toBeNull();
+  });
+
+  it('stays while the GM shows no scene, and its player rolls then', async () => {
+    workspace.leaves = [];
+    workspace.presented = null;
+    await advance(5_000);
+    expect(lastSheet(BEN)?.name).toBe('Mira');
+    expect(kinds(BEN, 'table-dice')).toBe(1);
+    const since = table.pages.mark();
+    table.from(BEN, { t: 'roll', scene: NO_SCENE, formula: '1d20+3', token: null, flavor: 'Stealth' });
+    await advance(0);
+    for (const player of [ANA, BEN]) {
+      const told = table.pages.of(player).since(since);
+      expect(told.map(({ t }) => t).sort()).toEqual(['log-entry', 'roll']);
+      expect(JSON.stringify(told)).not.toContain('Mira');
+    }
+  });
+});

@@ -3,6 +3,7 @@ import type { PlacedTokenSource } from '../../../characters/playerCharacters';
 import type { ResourceDefinition, ResourceValue } from '../../../resources/resourceTypes';
 import { tokenFace, type TokenFace } from '../../../services/playerRollSource';
 import type { TokenEntity } from '../../../types';
+import { LIBRARY_PREFIX, type LibraryCharacter } from '../offMap/libraryCharacter.ts';
 import type { BookScene } from './bookScene.ts';
 import { UNPLACED_PREFIX } from './BookShelf.ts';
 
@@ -40,8 +41,10 @@ export interface CharacterInputs {
   ownerOf(tokenId: string): string | undefined;
   /** Whether the table still knows the player. */
   isKnown(player: string): boolean;
-  /** The sheet of a token for its own player, with its statblock note, or null when none can be made of it. `face`: the token as the players' frame shows it, else as the scene holds it. */
-  sheet(face: TokenFace, token: TokenEntity, statblockPath: string | null): BookCharacter | null;
+  /** The sheet of a token for its own player, with its statblock note, or null when none can be made of it. `face`: the token as the players' frame shows it, else as the scene holds it; `definitions`: its resources where they are not the scene's. */
+  sheet(face: TokenFace, token: TokenEntity, statblockPath: string | null, definitions?: readonly ResourceDefinition[]): BookCharacter | null;
+  /** The characters the campaign gives a player, as their library tokens hold them (`libraryCharacter`), whether a scene has shown them or not. */
+  library?(player: string): readonly LibraryCharacter[];
   /** The statblock note the library token a placed token came from links, or null. */
   libraryStatblock(placed: PlacedTokenSource): string | null;
 }
@@ -127,6 +130,30 @@ export class Characters {
     const value = held?.[key] ?? (offered && { current: offered.current, max: offered.max });
     const drawnWith = value === undefined ? character.drawnWith : { ...character.drawnWith, resources: { ...held, [key]: set(value) } };
     this.played.set(player, { ...character, sheet: { ...character.sheet, resources }, drawnWith });
+  }
+
+  /**
+   * Gives each of `players` who plays nobody yet a character the campaign gave them, read from its
+   * library token, until a token of theirs is in a shared scene (`update`); one given so is read anew,
+   * and goes with the campaign's gift.
+   */
+  fromLibrary(players: Iterable<string>, inputs: Pick<CharacterInputs, 'sheet' | 'library'>): void {
+    for (const player of players) {
+      const held = this.played.get(player);
+      if (held !== undefined && !held.tokenId.startsWith(LIBRARY_PREFIX)) continue;
+      this.played.delete(player);
+      for (const { token, collection, definitions } of inputs.library?.(player) ?? []) {
+        const key = characterKeyOf(token);
+        const statblockPath = token.kind === 'character' ? token.statblockPath ?? null : null;
+        const sheet = this.playersOf(key).length > 0 ? null : inputs.sheet(tokenFace(token), token, statblockPath, definitions);
+        if (sheet === null) continue;
+        this.played.set(player, {
+          collection, key, imagePath: token.imagePath, tokenId: token.id, placed: placedOf(token), sheet, shownName: this.shownAs.get(key) ?? null, statblockPath,
+          drawnWith: { definitions, resources: token.resources },
+        });
+        break;
+      }
+    }
   }
 
   /**

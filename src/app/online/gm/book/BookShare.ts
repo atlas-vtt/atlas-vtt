@@ -11,7 +11,7 @@ import { sheetOf } from './bookSheet.ts';
 import { placedSheetValues } from './placedResources.ts';
 import { trackedSheetValues } from './trackedSheet.ts';
 import { applyBookMessage, EMPTY_BOOK } from './bookStore.ts';
-import { Characters, type PlayedCharacter } from './characters.ts';
+import { Characters, type CharacterInputs, type PlayedCharacter } from './characters.ts';
 import type { DrawnStatblock } from './statblockSheet.ts';
 import { SettledPanelWidth } from './settledPanelWidth.ts';
 import { PartyShare } from './PartyShare.ts';
@@ -201,7 +201,7 @@ export class BookShare {
     this.quests = quests;
     const scene = this.ports.scene();
     const names = this.characters.names();
-    if (scene !== null) this.read(scene, new Set(players.map((player) => player.id)), reach === 'all' ? undefined : reach);
+    this.read(scene, new Set(players.map((player) => player.id)), reach === 'all' ? undefined : reach);
     const renamed = reach !== 'all' && !sameNames(names, this.characters.names());
     this.earlyWrites = null;
     // They were online when these arrived and their page has let go of them, so leaving since loses nothing.
@@ -272,22 +272,31 @@ export class BookShare {
     return this.characters.playersOf(character);
   }
 
-  /** Who plays which character in the scene (only the players of `only` where it is given), with the artwork of a new scene read afresh. */
-  private read(scene: BookScene, known: ReadonlySet<string>, only?: ReadonlySet<string>): void {
-    if (scene.mapPath !== this.mapPath) this.art.clear();
-    this.mapPath = scene.mapPath;
-    this.characters.update(scene, {
-      ownerOf: (tokenId) => this.ports.ownerOf(tokenId, scene.tokens[tokenId]),
+  /** The character a player plays now, or null. */
+  readonly characterOf = (player: string): PlayedCharacter | null => this.characters.of(player);
+
+  /** The collection a character played at the table comes from; undefined while none is. */
+  readonly collection = (): string | undefined => this.characters.all()[0]?.collection;
+
+  /** Who plays which character (only the players of `only` where it is given): in the shared scene, else as the campaign gave it, with the artwork of a new scene read afresh. */
+  private read(scene: BookScene | null, known: ReadonlySet<string>, only?: ReadonlySet<string>): void {
+    if (scene !== null && scene.mapPath !== this.mapPath) this.art.clear();
+    this.mapPath = scene?.mapPath ?? this.mapPath;
+    const inputs: CharacterInputs = {
+      ownerOf: (tokenId) => this.ports.ownerOf(tokenId, scene?.tokens[tokenId]),
       isKnown: (player) => known.has(player),
-      sheet: (face, token, statblockPath) => {
+      library: (player) => this.ports.libraryCharacters?.(player, (path) => this.statblocks.resolved(path)) ?? [],
+      sheet: (face, token, statblockPath, definitions = scene?.resources ?? []) => {
         const resolved = statblockPath === null ? null : this.statblocks.resolved(statblockPath);
         // Beside the token's own: the numbers its statblock tracks, and the gauges its template places for resources it holds none of
-        const extra = [...trackedSheetValues(resolved, scene.resources, token.resources), ...placedSheetValues(resolved, scene.resources, token.resources)];
+        const extra = [...trackedSheetValues(resolved, definitions, token.resources), ...placedSheetValues(resolved, definitions, token.resources)];
         const maxEditable = (definition: ResourceDefinition): boolean => resourceMaxRoute(resolved, definition, token, statblockPath) !== null;
-        return sheetOf(face, token, scene.resources, (path) => this.art.get(path), extra, maxEditable);
+        return sheetOf(face, token, definitions, (path) => this.art.get(path), extra, maxEditable);
       },
       libraryStatblock: (placed) => this.ports.libraryStatblock(placed),
-    }, only);
+    };
+    if (scene !== null) this.characters.update(scene, inputs, only);
+    this.characters.fromLibrary(only === undefined ? known : [...only].filter((player) => known.has(player)), inputs);
   }
 
   /** A player chose the token they act with: their book follows it (`Characters.choose`), read at once while their writes are within their rate, else at the next poll. */

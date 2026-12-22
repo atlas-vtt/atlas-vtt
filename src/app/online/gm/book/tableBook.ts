@@ -6,6 +6,7 @@ import { companionTimers, type Timers } from '../companionTimers.ts';
 import type { TableLog } from '../log/TableLog.ts';
 import type { FoundShare } from '../pins/FoundShare.ts';
 import { readFogPicture } from '../fogPictureFile.ts';
+import { libraryCharacter } from '../offMap/libraryCharacter.ts';
 import type { Ownership } from '../ownership.ts';
 import type { VaultImage } from '../TokenShare.ts';
 import type { BookScene } from './bookScene.ts';
@@ -117,6 +118,7 @@ export function tableBook(ports: TableBookPorts): TableBook {
     ownerOf: (tokenId, token) => ownership.ownerOf(tokenId, token),
     charactersOf: (player) => ownership.charactersOf(player),
     characterName: (characterId) => AssetService.getInstance(app).loadedTokenAssets().find(({ id }) => id === characterId)?.name ?? null,
+    libraryCharacters: (player, resolved) => ownership.charactersOf(player).flatMap((characterId) => libraryCharacter(app, characterId, resolved) ?? []),
     readImage: (path) => ports.readImage(path),
     stored: ports.stored,
     stat: (path) => {
