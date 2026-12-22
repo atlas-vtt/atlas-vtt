@@ -17,7 +17,7 @@ function headingsOf(text: string): CachedHeading[] {
   return text.split('\n').flatMap((line, index) => {
     const start = offset;
     offset += line.length + 1;
-    const found = /^(#+) (.*)$/.exec(line);
+    const found = /^(#+) ([^\r]*)\r?$/.exec(line);
     return found === null ? [] : [{ heading: found[2] ?? '', level: found[1]?.length ?? 1, position: { start: { line: index, offset: start }, end: { line: index, offset: start + line.length } } }];
   });
 }

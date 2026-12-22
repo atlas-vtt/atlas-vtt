@@ -15,7 +15,7 @@ import { workspace } from './fakeTable.ts';
 import { ANA, BEN, BRANNOCH_BOOK, cave, openTable, traffic, type OpenTable } from './bookTableHarness.ts';
 import { advanceSettled as advance } from './settled.ts';
 import { propertiesOf, StatblockNotes, templateOf } from './statblockNotes.ts';
-import { SECRET, SECRET_NOTES } from '../../noteText/secretNotes.ts';
+import { SECRET, SECRET_NOTES, WRITTEN_ANEW } from '../../noteText/secretNotes.ts';
 
 // The GM's marks draw with PIXI over Atlas's canvas, which a table of books has no use for.
 vi.mock('../../../../src/app/online/gm/gmMarks.ts', () => ({
@@ -144,6 +144,16 @@ describe('the notes a player opens by the links on their sheet', () => {
     expect(traffic(sentTo(ANA).all())).not.toContain('GM/Charm');
   });
 
+  it('posts a spell that is a link with the whole of its note, however long, for all to read', async () => {
+    const whole = `Flames. ${'word '.repeat(700)}End of [[Smoke|it]].`;
+    vault.put('Party/Burning Hands.md', whole);
+    await advance(400);
+    const [hands = ''] = sheetItemKeys([{ name: '[[Burning Hands]]' }]);
+    table.from(ANA, { t: 'log-post', of: { kind: 'ability', list: 'feats', key: hands } });
+    await advance(20);
+    expect(traffic(sentTo(BEN).all())).toContain('word End of it.');
+  });
+
   it('opens nothing outside the open folders, whoever wrote the link, and says no more of it than of a note that is not there', async () => {
     await setField('gear', '[[Fireball|a wand]]', '[[Orlok]], [him](GM/Orlok.md), ![[Orlok]], [[Nobody]] and [[Smoke]]');
     expect(targets().filter((target) => !target.startsWith('|'))).toEqual(['Smoke']);
@@ -229,8 +239,8 @@ describe('the notes a player opens by the links on their sheet', () => {
     expect(await ask(idOf('Orlok'))).toMatchObject({ body: PLOT });
   });
 
-  it('sends nothing of the GM\'s in any note a player opens, nor the vault\'s names', async () => {
-    SECRET_NOTES.forEach(({ text }, index) => vault.put(`Party/Case ${index}.md`, text));
+  it.each(Object.entries(WRITTEN_ANEW).slice(0, 2))('sends nothing of the GM\'s in any note a player opens, nor the vault\'s names: %s', async (_, anew) => {
+    SECRET_NOTES.forEach(({ text }, index) => vault.put(`Party/Case ${index}.md`, anew(text)));
     notes.edit(PATH, NOTE.replace('story: Quiet.', `story: "${SECRET_NOTES.map((_, index) => `[[Case ${index}]]`).join(' ')}"`));
     await advance(BOOK_POLL_MS * 2);
     for (const [index, { name, shown }] of SECRET_NOTES.entries()) {

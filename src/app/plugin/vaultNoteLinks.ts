@@ -40,7 +40,10 @@ export function vaultNoteLinks(app: App, folders: OpenFolders): NoteLinkGate {
   const read = async ({ path, heading }: NotePlace, stored: AssetStoring | undefined): Promise<LinkedReading | null> => {
     const file = app.vault.getAbstractFileByPath(path);
     if (!(file instanceof TFile) || !isOpen(file, heading)) return null;
+    // The note may be moved, or its folder closed, while it is read and while what it shows is stored
+    const isStill = (): boolean => app.vault.getAbstractFileByPath(path) === file && isOpen(file, heading);
     const content = await app.vault.cachedRead(file);
+    if (!isStill()) return null;
     const part = readNotePart(app, file, heading, content, getFrontMatterInfo(content).contentStart);
     if (part === null) return null;
     const isImage = (target: string): boolean => vaultImages.resolve(path, [{ target, width: null, height: null }]).length > 0;
@@ -54,8 +57,7 @@ export function vaultNoteLinks(app: App, folders: OpenFolders): NoteLinkGate {
       }),
       refOf: (image) => vaultImages.refOf(image),
     }, stored);
-    // The note may have been moved, or its folder closed, while it was read
-    return app.vault.getAbstractFileByPath(path) === file && isOpen(file, heading) ? { note, links, text } : null;
+    return isStill() ? { note, links, text } : null;
   };
 
   return {

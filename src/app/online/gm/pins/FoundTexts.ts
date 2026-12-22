@@ -111,7 +111,6 @@ export class FoundTexts {
     };
   }
 
-
   private noteChanged(path: string): void {
     for (const [id, kept] of this.kept) if (kept.path === path) void this.refresh(id, path + headingPart(kept.pin.link), kept.pin);
   }
