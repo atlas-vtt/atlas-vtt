@@ -1,3 +1,4 @@
+import { bookLine } from './bookText.ts';
 import { isRecord } from './shape.ts';
 import { COLOUR_PATTERN, MAX_COORDINATE, MAX_TOKEN_SIZE, MAX_TOKENS } from './tokens.ts';
 
@@ -18,6 +19,15 @@ export const isIconKey = (value: unknown): value is string => typeof value === '
 
 /** A numbered or lettered pin's label, as a field to spread; none where there is none or it cannot be read. */
 export const pinLabelField = (value: unknown): { label?: string } => (typeof value === 'string' && PIN_LABEL_PATTERN.test(value) ? { label: value } : {});
+
+/** The longest name a pin shows on the map, as Atlas keeps one. */
+export const MAX_PIN_NAME_SHOWN = 60;
+
+/** The name a pin shows on the map, as a field to spread; none where the GM shows none or it cannot be read. */
+export function pinNameField(value: unknown): { name?: string } {
+  const name = value === undefined ? null : bookLine(value, MAX_PIN_NAME_SHOWN);
+  return name === null ? {} : { name };
+}
 
 export const GRID_TYPES = ['square', 'hex-horizontal', 'hex-vertical'] as const;
 export const GRID_LINE_TYPES = ['solid', 'dashed', 'dotted'] as const;
@@ -54,7 +64,8 @@ export interface SensedMark {
  * A pin the GM made readable, where the players see the map now: its place, its icon (the key Atlas
  * names it by), the label of a numbered or lettered pin, and the log entry that tells who found it
  * (null until someone did). `id` is an alias, never the pin's id in the GM's scene, and nothing of its
- * note comes with it.
+ * note comes with it but the `name` the GM lets the map show under it. `unmarked`: once found it bears
+ * no tick.
  */
 export interface SharedPin {
   readonly id: string;
@@ -62,6 +73,8 @@ export interface SharedPin {
   readonly y: number;
   readonly icon: string;
   readonly label?: string;
+  readonly name?: string;
+  readonly unmarked?: true;
   readonly found: string | null;
 }
 
@@ -132,7 +145,7 @@ export function parsePins(value: unknown): SharedPin[] | null {
   for (const pin of value) {
     if (!isRecord(pin) || !isAlias(pin.id) || !isPlace(pin.x) || !isPlace(pin.y) || typeof pin.icon !== 'string' || !ICON_PATTERN.test(pin.icon)) return null;
     if (pin.found !== null && !isAlias(pin.found)) return null;
-    pins.push({ id: pin.id, x: pin.x, y: pin.y, icon: pin.icon, ...pinLabelField(pin.label), found: pin.found });
+    pins.push({ id: pin.id, x: pin.x, y: pin.y, icon: pin.icon, ...pinLabelField(pin.label), ...pinNameField(pin.name), ...(pin.unmarked === true && { unmarked: true as const }), found: pin.found });
   }
   return pins;
 }

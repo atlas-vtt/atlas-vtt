@@ -16,6 +16,7 @@ import { isRecord } from '../../../utils/guards';
 import { rememberedAt, type MaskAlpha } from '../exploredMaskAlpha.ts';
 import { sightHides } from '../floorEyes.ts';
 import type { MapSize } from '../moveCheck.ts';
+import type { GroundLight } from './litGround.ts';
 import { hexColour } from '../scenePicture.ts';
 import { SharedFogLog } from '../sharedFogLog.ts';
 
@@ -40,7 +41,8 @@ export interface WorldMapMemory {
 
 /**
  * A lit scene whose players see all of it (no token there has sight): the map as its ambient light
- * and its light zones show it, by the table's rule for what light shows (`ambient`, the zones in it).
+ * and its light zones show it, by the table's rule for what light shows (`ambient`, the zones in it),
+ * and as the lights that shine there do (`lights`; none where none does).
  */
 export interface WorldMapLight {
   readonly ambient: AmbientLight;
@@ -48,6 +50,7 @@ export interface WorldMapLight {
   /** The floor's zones as the table reads them, and how far a darker one's soft edge reaches past its outline (half a cell). */
   readonly zones: readonly LightZone[];
   readonly zoneEdge: number;
+  readonly lights: readonly GroundLight[];
 }
 
 /** How a veil's fog looks, and where the floor's image lies in the scene's world (`floorPlacement`). */
@@ -156,24 +159,24 @@ const colourOf = (colour: string | undefined): { colour?: string } => {
 
 /**
  * How floor `floor` of a lit scene shows to players who see all of it: its ambient light, between none
- * and daylight, and that light's colour, and its light zones, whose soft edge reaches half a cell.
+ * and daylight, and that light's colour, its light zones, whose soft edge reaches half a cell, and `lights`.
  */
-function lightOf({ state, levels }: VeiledScene, floor: string | null, lighting: SceneLighting): WorldMapLight {
+function lightOf({ state, levels }: VeiledScene, floor: string | null, lighting: SceneLighting, lights: readonly GroundLight[]): WorldMapLight {
   const ambient = Number.isFinite(lighting.ambient) ? Math.min(1, Math.max(0, lighting.ambient)) : 0;
   const { litThreshold, brightThreshold } = lighting;
   const objects = isRecord(state.objects) ? state.objects : {};
   const zones = lightZoneList(onFloor(objects, 'lightZones', floor, levels) as Record<string, LightZone>);
   const grid = isRecord(state.grid) && typeof state.grid.size === 'number' ? (state.grid as Pick<GridState, 'size'>) : null;
   const level: AmbientLight = { ambient, ...(litThreshold !== undefined && { litThreshold }), ...(brightThreshold !== undefined && { brightThreshold }), ...(zones.length > 0 && { zones }) };
-  return { ambient: level, ...colourOf(lighting.ambientColor), zones, zoneEdge: unitScaleOf(null, grid).cellSize / 2 };
+  return { ambient: level, ...colourOf(lighting.ambientColor), zones, zoneEdge: unitScaleOf(null, grid).cellSize / 2, lights };
 }
 
 /**
  * What players' view of floor `floor` hides: its fog, and on a lit scene (`sight`) the light that shows
- * all of it or what players remember, in the scene's colours, unless fog covers all of it; none where
+ * all of it (with `lights`, those that shine there) or what players remember, in the scene's colours, unless fog covers all of it; none where
  * it hides nothing.
  */
-export function veilOf(scene: VeiledScene, floor: string | null, fog: FloorFog, placement: SharedMapPlacement, sight: LitSight | undefined): WorldMapVeil | undefined {
+export function veilOf(scene: VeiledScene, floor: string | null, fog: FloorFog, placement: SharedMapPlacement, sight: LitSight | undefined, lights: readonly GroundLight[] = []): WorldMapVeil | undefined {
   const look = readFogLook(scene.state.fogLook);
   if (fog.fog === null) return coveredWhole({ look, placement });
   if (sight === undefined && fog.covered.shape.length === 0) return undefined;
@@ -181,7 +184,7 @@ export function veilOf(scene: VeiledScene, floor: string | null, fog: FloorFog, 
   const explored = colourOf(lighting.exploredColor).colour;
   const unexplored = colourOf(lighting.unexploredColor).colour;
   const lit: { memory?: WorldMapMemory; light?: WorldMapLight } = sight === undefined ? {}
-    : sight === 'all' ? { light: lightOf(scene, floor, lighting) }
+    : sight === 'all' ? { light: lightOf(scene, floor, lighting, lights) }
       : { memory: { memories: sight, ...(explored !== undefined && { explored }), ...(unexplored !== undefined && { unexplored }) } };
   return { ...fog, look, placement, ...lit };
 }
@@ -192,7 +195,7 @@ export function rememberedBy(memory: WorldMapMemory, viewer: string): Remembered
 }
 
 /** Whether players who see all of a lit map see it at a point: its light shows the map there, by the rule door badges follow (`mapShownAt`). */
-const lightShows = (light: WorldMapLight, point: Point): boolean => mapShownAt(SEES_ALL, light.ambient, [])(point);
+export const lightShows = (light: WorldMapLight): ((point: Point) => boolean) => mapShownAt(SEES_ALL, light.ambient, light.lights.map(({ reach }) => reach));
 
 /**
  * Whether some player may see a point of a map's world: no fog covers it and, on a lit map, someone
@@ -201,7 +204,7 @@ const lightShows = (light: WorldMapLight, point: Point): boolean => mapShownAt(S
 export function mayShowAt(veil: WorldMapVeil | undefined, point: Point): boolean {
   if (veil === undefined) return true;
   if (veil.covered === null || veil.covered.covers(point)) return false;
-  if (veil.light !== undefined) return lightShows(veil.light, point);
+  if (veil.light !== undefined) return lightShows(veil.light)(point);
   const memories = veil.memory?.memories;
   return memories === undefined || ('party' in memories ? memories.party !== null : memories.own.size > 0);
 }
@@ -214,7 +217,7 @@ export function mayShowAt(veil: WorldMapVeil | undefined, point: Point): boolean
 export function shownAt(veil: WorldMapVeil | undefined, point: Point, world: MapSize | undefined, viewer: string): boolean | undefined {
   if (veil === undefined) return true;
   if (veil.covered === null || veil.covered.covers(point)) return false;
-  if (veil.light !== undefined) return lightShows(veil.light, point);
+  if (veil.light !== undefined) return lightShows(veil.light)(point);
   if (veil.memory === undefined) return true;
   const remembered = rememberedBy(veil.memory, viewer);
   if (remembered === null) return false;

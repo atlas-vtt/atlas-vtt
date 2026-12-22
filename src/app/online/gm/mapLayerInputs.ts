@@ -6,10 +6,9 @@ import { annotationList, readDrawing } from '../../annotations/annotationList';
 import type { Annotation, DrawingAnnotation, TextAnnotation } from '../../annotations/annotationTypes';
 import type { LiveDrawing } from '../../annotations/madeDrawing';
 import type { FogCoverage } from '../../fog/fogCoverage';
+import { fogCoversBox, type FogBox } from '../../fog/fogCoversBox';
 import type { GridOptions } from '../../grid/GridSystem';
-import { subtractShapes } from '../../lighting/polygonClip';
 import type { DrawingStroke, TextElement } from '../../types';
-import { MAX_Q, Q_SCALE, type QShape } from '../../types/shapeTypes';
 import type { WallSegment } from '../../types/wallTypes';
 import { wallList } from '../../vision/wallList';
 import { ringColour, roundPlace } from './scenePicture.ts';
@@ -51,19 +50,7 @@ export function sharedDoors(walls: Readonly<Record<string, WallSegment>>, seen: 
     .map((wall) => ({ p: [wall.p1.x, wall.p1.y, wall.p2.x, wall.p2.y], open: !(wall.closed ?? true) }));
 }
 
-interface Box { minX: number; minY: number; maxX: number; maxY: number }
-
-const toQ = (value: number): number => Math.max(-MAX_Q, Math.min(MAX_Q, Math.round(value * Q_SCALE)));
-
-/** Whether committed fog covers all of a box (with a hole anywhere in it, it does not). */
-function underFog(box: Box, fog: FogCoverage): boolean {
-  if (fog.shape.length === 0) return false;
-  const [x0, y0, x1, y1] = [toQ(box.minX), toQ(box.minY), toQ(box.maxX), toQ(box.maxY)];
-  const rect: QShape = [[x0, y0, x1, y0, x1, y1, x0, y1]];
-  return subtractShapes(rect, fog.shape).length === 0;
-}
-
-function boxOf(points: readonly { x: number; y: number }[], reach: number): Box | null {
+function boxOf(points: readonly { x: number; y: number }[], reach: number): FogBox | null {
   if (points.length === 0 || !points.every((point) => onMap(point.x) && onMap(point.y))) return null;
   const box = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
   for (const { x, y } of points) {
@@ -120,7 +107,7 @@ function sharedDrawing(drawing: DrawingAnnotation): SharedDrawing | null {
 }
 
 /** A box sure to hold a text however its font draws it: generous, so a text is never hidden that fog does not cover. */
-function textBox(text: TextAnnotation): Box | null {
+function textBox(text: TextAnnotation): FogBox | null {
   if (!onMap(text.x) || !onMap(text.y)) return null;
   const typed = text.text.split('\n');
   const size = clampOr(text.fontSize, 1, 10_000, 16);
@@ -164,7 +151,7 @@ function toldDrawing(drawing: DrawingAnnotation, fog: FogCoverage | null): Share
   if (drawing.hidden || fog === null) return null;
   const reached = drawing.shape === 'stamp' ? drawing.points.slice(0, 1) : drawing.points;
   const box = boxOf(reached, Math.max(1, clampOr(drawing.width, 0, 100_000, 4) / 2));
-  return box === null || underFog(box, fog) ? null : sharedDrawing(drawing);
+  return box === null || fogCoversBox(box, fog) ? null : sharedDrawing(drawing);
 }
 
 /** The ids the GM's scene has for the drawings and texts players are told, as the message lists those above the tokens. */
@@ -247,7 +234,7 @@ export function toldAnnotationLists(
     if (annotation.kind === 'text') {
       if (room.texts === 0) continue;
       const box = textBox(annotation);
-      if (box === null || underFog(box, fog)) continue;
+      if (box === null || fogCoversBox(box, fog)) continue;
       room.texts -= 1;
       list.push({ id: annotation.id, text: sharedText(annotation) });
       continue;

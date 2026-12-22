@@ -1,6 +1,7 @@
 import { TFile, type App } from 'obsidian';
 import type { Campaign } from '../../../campaigns/campaignTypes';
 import type { CampaignService } from '../../../campaigns/CampaignService';
+import { worldMapsOf } from '../../../campaigns/worldMaps';
 import { getLoadedAtlasView, openMapInView } from '../../../plugin/atlasLeaves';
 import { AssetService } from '../../../services/AssetService';
 import { createScene, freeSceneName } from '../../../services/createScene';
@@ -14,7 +15,7 @@ async function openForPins(app: App, file: TFile): Promise<void> {
 
 /**
  * Makes a scene on the image of a world map that is a plain map, in the map's collection and named
- * after it, and makes that scene the campaign's world map: only a scene holds pins. Returns its file.
+ * after it, and puts that scene in the map's place among the campaign's world maps: only a scene holds pins. Returns its file.
  */
 async function makeScene(app: App, campaign: Campaign, service: CampaignService, mapId: string): Promise<TFile | null> {
   const assets = AssetService.getInstance(app);
@@ -26,13 +27,14 @@ async function makeScene(app: App, campaign: Campaign, service: CampaignService,
     background: map.mapFilePath,
     ...(map.tags.length > 0 && { tags: map.tags }),
   });
-  service.update(campaign.id, { worldMap: asset.id });
+  const maps = worldMapsOf(service.get(campaign.id) ?? campaign);
+  service.update(campaign.id, { worldMaps: maps.map((id) => (id === mapId ? asset.id : id)) });
   return file;
 }
 
 /**
- * Opens the campaign's world map for placing pins: its scene, or, for a plain map, a scene made on
- * it first (which becomes the campaign's world map).
+ * Opens a world map of the campaign for placing pins: its scene, or, for a plain map, a scene made on
+ * it first (which takes its place).
  */
 export async function editWorldMap(app: App, campaign: Campaign, service: CampaignService, choice: WorldMapChoice): Promise<void> {
   const file = choice.kind === 'scene'

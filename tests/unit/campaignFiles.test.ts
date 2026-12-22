@@ -80,14 +80,38 @@ describe('CampaignFiles', () => {
     const { campaigns, files, service } = vault({ [`${FOLDER}/Witherwild/campaign.json`]: fileText({ id: 'c1', name: 'Witherwild', createdAt: 1, party: ['kept'] }) });
     await campaigns.load();
     service.rename('c1', 'The Witherwild');
-    service.update('c1', { description: 'Hex crawl', worldMap: 'map-1' });
+    service.update('c1', { description: 'Hex crawl', worldMaps: ['map-1'] });
     await campaigns.flush();
     expect(files.has(`${FOLDER}/Witherwild/campaign.json`)).toBe(false);
     expect(JSON.parse(files.get(`${FOLDER}/The Witherwild/campaign.json`)!)).toEqual({ format: 1, id: 'c1', name: 'The Witherwild', createdAt: 1, party: ['kept'], description: 'Hex crawl', worldMap: 'map-1' });
-    service.update('c1', { description: undefined, worldMap: '' });
+    service.update('c1', { description: undefined, worldMaps: [] });
     await campaigns.flush();
     expect(JSON.parse(files.get(`${FOLDER}/The Witherwild/campaign.json`)!)).not.toHaveProperty('description');
     expect(service.get('c1')).not.toHaveProperty('worldMap');
+  });
+
+  it('holds its world maps in an order an older Atlas neither breaks nor loses, and keeps the one players\' loose pins stand on', async () => {
+    const path = `${FOLDER}/Witherwild/campaign.json`;
+    const { campaigns, files, service } = vault({ [path]: fileText({ id: 'c1', name: 'Witherwild', createdAt: 1, worldMap: 'land' }) });
+    await campaigns.load();
+    const written = async (): Promise<Record<string, unknown>> => {
+      await campaigns.flush();
+      return JSON.parse(files.get(path)!) as Record<string, unknown>;
+    };
+    // A file from before reads as a list of one, and is written as before while there is one.
+    expect(service.get('c1')).toMatchObject({ worldMap: 'land' });
+    expect(service.get('c1')).not.toHaveProperty('worldMaps');
+    service.update('c1', { worldMaps: ['sea', 'land', 'sky'] });
+    expect(service.get('c1')).toMatchObject({ worldMap: 'sea', worldMaps: ['sea', 'land', 'sky'], pinsMap: 'land' });
+    expect(await written()).toMatchObject({ format: 1, worldMap: 'land', worldMaps: ['sea', 'land', 'sky'] });
+    // A map made a scene takes its place, pins and all.
+    service.update('c1', { worldMaps: ['sea', 'land-scene', 'sky'] });
+    expect(service.get('c1')?.pinsMap).toBe('land-scene');
+    service.update('c1', { worldMaps: ['sea'] });
+    expect(await written()).toMatchObject({ worldMap: 'sea' });
+    expect(await written()).not.toHaveProperty('worldMaps');
+    // An older Atlas chose another and kept the field it does not know.
+    expect(parseCampaign({ id: 'c1', name: 'W', createdAt: 1, worldMap: 'new', worldMaps: ['sea', 'land'] })?.worldMaps).toEqual(['new', 'sea', 'land']);
   });
 
   it('applies an edit to what the file holds then, so another device\'s field survives', async () => {
