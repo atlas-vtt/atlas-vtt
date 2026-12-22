@@ -8,12 +8,14 @@ import type { TurnBanner } from '../initiative/banner/turnBanner';
 import { portraitSrc } from '../utils/portraitSrc';
 import type { PlayerOverlay } from './PlayerSceneOverlay';
 import type { SettingsService } from './SettingsService';
+import { fightForPlayers } from './playerInitiativeList';
+import { rulesLookup } from './mapRules';
 
 /**
  * The turn banner in the player window: the players' version of the GM's, shown when the turn of
  * the presented scene's fight moves on. It follows their initiative list: none while the list is
- * not shown (the player view's switch, the GM's tracker closed), none where the list marks no
- * turn (a hidden turn holder), names as the list shows them, and none once the GM
+ * not shown (the player view's switch, the GM's tracker closed), none as somebody hidden from them acts, none where the list marks no
+ * turn, names as the list shows them, and none once the GM
  * switched the banner off. A scene bound anew, or one that loads, starts without a banner. With `turnBannerAtLists`
  * a banner stands just above each list instead, turned with it.
  */
@@ -24,7 +26,7 @@ export class PlayerTurnBanner implements PlayerOverlay {
   private readonly fights = new FightWatch();
   private unsubscribe: (() => void) | undefined;
 
-  constructor(app: App, private readonly settings: SettingsService) {
+  constructor(private readonly app: App, private readonly settings: SettingsService) {
     this.stage = new TurnBannerStage((imagePath) => portraitSrc(app, imagePath));
   }
 
@@ -70,7 +72,9 @@ export class PlayerTurnBanner implements PlayerOverlay {
     // Names as the players' list shows them
     const showNames = localPlayerView.showTokenNameplates;
     const mapShowsNameplates = state.tokenSettings?.showNameplates ?? false;
-    const banner = this.watch.next(state, { kind: 'players', showNames, mapShowsNameplates });
+    // The turns of a running fight as the list shows them
+    const seen = state.initiative?.isActive ? { ...state, initiative: fightForPlayers(state, rulesLookup(this.app)) } : state;
+    const banner = this.watch.next(seen, { kind: 'players', showNames, mapShowsNameplates });
     const change = this.fights.next(state);
     const shown = localPlayerView.showInitiative && state.initiativeTrackerOpen && this.settings.get('initiativeTurnOptions').banner;
     if (!state.initiative?.isActive) {

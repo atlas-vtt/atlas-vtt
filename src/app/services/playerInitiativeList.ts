@@ -8,13 +8,14 @@ import type { SystemPreset } from '../types/systemPresetTypes';
 import { initiativeRulesForMap } from '../gameSystems/initiativeRules';
 import { mapConditions, type RulesLookup } from '../gameSystems/mapRules';
 import { mapResources } from '../resources/collectionResources';
-import { firstBuiltInSide } from '../gameSystems/initiativeSideRules';
+import { firstBuiltInSide, isBuiltInSide } from '../gameSystems/initiativeSideRules';
 import { listedByCards, listedBySides, listedSides, sideOf, type ListedSide } from '../initiative/sides';
-import { combatantDefeated } from '../initiative/defeated';
+import { combatantDefeated, defeatedCombatants } from '../initiative/defeated';
 import { firstCards, listSegments, type ListSegment } from '../initiative/listSegments';
 import { combatantConditions, type ActiveCondition } from '../utils/activeConditions';
 import { entryConditions } from '../initiative/combatantConditions';
 import { entryToken } from '../initiative/party';
+import { playersFight, playersSee } from '../initiative/playersFight';
 import { currentTurn } from '../initiative/turnHolders';
 import { isOffMap } from '../tokens/offMap';
 
@@ -69,11 +70,8 @@ export interface PlayerInitiativeList {
   turnOrder: number | null;
 }
 
-/** An entry as the list reads it: what it shows, and what says whether players see it, on which side and under which conditions. */
-type ListedEntry = PlayerInitiativeEntry & Pick<InitiativeEntry, 'partyMemberId' | 'conditions' | 'conditionValues'>;
-
 /** The fight the list is made of. */
-type ListedFight = Pick<InitiativeState, 'isActive' | 'round' | 'sides' | 'sideOrder' | 'cards'> & { readonly entries: readonly ListedEntry[] };
+type ListedFight = Pick<InitiativeState, 'isActive' | 'round' | 'entries' | 'sides' | 'sideOrder' | 'cards' | 'satOut' | 'seenTurn'>;
 
 /** What the players' list is made of: the scene's fight, the GM's tracker, its tokens and the map whose rules apply. */
 export interface PlayersInitiativeScene {
@@ -121,14 +119,22 @@ export function initiativeForPlayers(scene: PlayersInitiativeScene, rules: ListR
   return playerInitiativeList({ initiative, mapPath: scene.mapPath, objects: scene.objects }, rules);
 }
 
+/** The scene's fight as players are shown it (`playersFight`), whatever the map's rules make of who is defeated. */
+export function fightForPlayers<F extends ListedFight>(scene: Omit<PlayersInitiativeScene, 'initiative'> & { readonly initiative: F }, lookup: RulesLookup | null): F {
+  const definitions = lookup === null ? [] : mapResources(lookup, scene.mapPath);
+  const { tokens } = scene.objects;
+  return playersFight(scene.initiative, tokens, defeatedCombatants(scene.initiative.entries, tokens, definitions));
+}
+
 /**
- * The list players see of the scene's fight: every combatant they see (`playersEntryToken`), in turn order, grouped by
+ * The list players see of the scene's fight as they are shown it (`fightForPlayers`): every combatant they see (`playersSee`), in turn order, grouped by
  * side as the fight runs or the map's rules say, defeated, hurt and under conditions as those rules have it. A view
  * that keeps the list between drawings reads it here and asks `initiativeShown` when to draw it.
  */
 export function playerInitiativeList(scene: PlayersInitiativeScene & { readonly initiative: ListedFight }, rules: ListRules): PlayerInitiativeList {
-  const { initiative, mapPath } = scene;
+  const { mapPath } = scene;
   const { lookup } = rules;
+  const initiative = fightForPlayers(scene, lookup);
   // Who is defeated, and whose hit points players see, follow the map's resources, as on the map
   const definitions = lookup === null ? [] : mapResources(lookup, mapPath);
   const conditions = lookup === null ? [] : mapConditions(lookup, mapPath);
@@ -150,7 +156,8 @@ export function playerInitiativeList(scene: PlayersInitiativeScene & { readonly 
     round: initiative.round,
     bySides,
     byCards: listedByCards(initiative, initiativeRules),
-    sides,
+    // A named side players see nobody on is a secret of its own
+    sides: sides.filter(({ id }) => isBuiltInSide(id) || combatants.some(({ token }) => token.side === id)),
     firstSide: initiative.sides?.first ?? firstBuiltInSide(sides),
     activeSide: initiative.sides?.active ?? null,
     turnOrder: turn?.kind === 'combatant' ? turn.entry.order : null,
@@ -158,13 +165,12 @@ export function playerInitiativeList(scene: PlayersInitiativeScene & { readonly 
 }
 
 /**
- * What the list shows of `entry`, or null where players do not see it: none the GM hid from them (`hiddenFromPlayers`);
- * else a player at the table always, on the players' side; an enemy added by name always, on the opponents'; a
- * token's entry while its token is on the map and not hidden. Sight and light never decide: the list would change as
+ * What the list shows of `entry`, or null where players do not see it (`playersSee`): a player at the table on the
+ * players' side, an enemy added by name on the opponents'. Sight and light never decide: the list would change as
  * tokens move, and the GM could not tell what it shows. The other arguments are `entryTokenOf`'s.
  */
 function playersEntryToken(
-  entry: ListedEntry,
+  entry: InitiativeEntry,
   tokens: Readonly<Record<string, TokenEntity>>,
   definitions: readonly ResourceDefinition[],
   conditionDefinitions: readonly ConditionDefinition[],
@@ -172,12 +178,10 @@ function playersEntryToken(
 ): EntryToken | null {
   // Conditions the tracker gave: a token's own, else the entry's
   const conditions = (token: TokenEntity | undefined): ActiveCondition[] => entryConditions(entry, token, conditionDefinitions);
-  // Whomever the GM hid from the players
-  if (entry.hiddenFromPlayers) return null;
+  if (!playersSee(entry, tokens)) return null;
   if (entry.partyMemberId !== undefined) return { ...entryTokenOf(undefined, definitions, conditionDefinitions, sides), side: 'players', conditions: conditions(undefined) };
-  if (entry.tokenId === undefined) return { ...entryTokenOf(undefined, definitions, conditionDefinitions, sides), conditions: conditions(undefined) };
   const token = entryToken(tokens, entry);
-  return token && !token.isHidden ? { ...entryTokenOf(token, definitions, conditionDefinitions, sides), conditions: conditions(token) } : null;
+  return { ...entryTokenOf(token, definitions, conditionDefinitions, sides), conditions: conditions(token) };
 }
 
 /**

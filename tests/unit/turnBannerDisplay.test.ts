@@ -22,8 +22,8 @@ const token = (id: string, changes: Partial<TokenEntity> = {}): TokenEntity => (
 const entry = (tokenId: string, order: number, isActive: boolean): InitiativeEntry => ({
   id: `e-${tokenId}`, tokenId, name: `${tokenId} card`, initiative: 10, initiativeModifier: 0, imagePath: `art/${tokenId}.webp`, isActive, isNPC: true, order,
 });
-const fight = (active: string, round = 1): InitiativeState => ({
-  ...createDefaultInitiativeState(), isActive: true, round, entries: ['hero', 'ogre', 'ghost'].map((id, index) => entry(id, index, id === active)),
+const fight = (active: string, round = 1, seenTurn?: InitiativeState['seenTurn']): InitiativeState => ({
+  ...createDefaultInitiativeState(), isActive: true, round, entries: ['hero', 'ogre', 'ghost'].map((id, index) => entry(id, index, id === active)), ...(seenTurn && { seenTurn }),
 });
 
 describe('the turn banner on screen', () => {
@@ -57,7 +57,7 @@ describe('the turn banner in the player window', () => {
     const overlay = new PlayerTurnBanner(app, settings);
     overlay.mount(document.body);
     overlay.present(store);
-    const turnTo = (active: string, round = 1): void => store.setState({ initiative: fight(active, round) });
+    const turnTo = (active: string, round = 1, seenTurn?: InitiativeState['seenTurn']): void => store.setState({ initiative: fight(active, round, seenTurn) });
     const shown = (): string | null => document.body.querySelector('.atlas-turn-banner')?.textContent ?? null;
     return { settings, overlay, turnTo, shown };
   }
@@ -76,10 +76,16 @@ describe('the turn banner in the player window', () => {
     expect(shown()).toBe('TurnUnknown Creature');
   });
 
-  it('shows none for a hidden turn holder, while the list is not shown, or when the GM switched it off', () => {
-    const { settings, turnTo, shown } = setup();
-    turnTo('ghost');
+  it('shows none as a hidden combatant acts, and names the round it began with the first turn players see in it', () => {
+    const { turnTo, shown } = setup();
+    turnTo('ghost', 2, { round: 1, holder: 'e-hero' });
     expect(shown()).toBeNull();
+    turnTo('ogre', 2);
+    expect(shown()).toBe('Round 2');
+  });
+
+  it('shows none while the list is not shown, or when the GM switched it off', () => {
+    const { settings, turnTo, shown } = setup();
     settings.set('localPlayerView', { showInitiative: false });
     turnTo('ogre');
     expect(shown()).toBeNull();

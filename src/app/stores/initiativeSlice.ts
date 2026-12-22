@@ -211,6 +211,7 @@ export function createInitiativeActions(
       draft.initiative.round = 0;
       delete draft.initiative.sides;
       delete draft.initiative.cards;
+      delete draft.initiative.seenTurn;
       clearSittingOut(draft.initiative);
     }),
   };

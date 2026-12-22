@@ -4,9 +4,9 @@ import type { StoreApi } from 'zustand';
 import type { ViewAtlasState } from '../storeFactory';
 import type { PlayerBadgeNumbers } from '../pixi/token-renderer/PlayerBadgeNumbers';
 import { lendThemeIvy } from './themeIvy';
-import { initiativeShown, playerInitiativeList, type PlayerInitiativeList } from './playerInitiativeList';
+import { fightForPlayers, initiativeShown, playerInitiativeList, type PlayerInitiativeList } from './playerInitiativeList';
 import { initiativeMaxCardsOf, renderPlayerInitiative } from './playerInitiativeView';
-import { currentTurn, turnKey } from '../initiative/turnHolders';
+import { currentTurnKey } from '../initiative/turnHolders';
 import { systemPresetsOf } from './mapCollectionRules';
 import { PlayerSceneOverlay, type PlayerSettings } from './PlayerSceneOverlay';
 import type { SettingsService } from './SettingsService';
@@ -27,6 +27,8 @@ interface InitiativeScene {
    * to other tokens; null without combatants.
    */
   list: string | null;
+  /** The turn the list shows (`turnKey`), or null for none. */
+  turn: string | null;
   /** The scene's Show nameplates, which says with each token's own whom the list names. */
   mapShowsNameplates: boolean;
   /** The card (`playerCardKey`) of the combatant whose conditions the GM's tracker names while it is hovered, or null. */
@@ -132,16 +134,16 @@ export class PlayerInitiativePanel extends PlayerSceneOverlay<InitiativeScene> {
     const entries = initiative?.entries ?? [];
     // Without combatants there is nothing to list, and no rules to look up for it
     const list = entries.length > 0 ? JSON.stringify(playerInitiativeList(state, { lookup: rulesLookup(this.app), presets: systemPresetsOf(this.app) })) : null;
+    const turn = initiative ? currentTurnKey(fightForPlayers(state, rulesLookup(this.app))) : null;
     // The GM hovers a combatant in the tracker: the list shows it and names its conditions (`showConditionsTip`)
     const shownEntry = entries.find((entry) => entry.id === conditionsShownEntry);
     const conditionsShown = shownEntry ? playerCardKey(shownEntry) : null;
-    return { initiative, initiativeTrackerOpen, list, mapShowsNameplates: tokenSettings?.showNameplates ?? false, conditionsShown };
+    return { initiative, initiativeTrackerOpen, list, turn, mapShowsNameplates: tokenSettings?.showNameplates ?? false, conditionsShown };
   }
 
   protected render(container: HTMLElement, scene: InitiativeScene, settings: PlayerSettings): void {
     const { initiative } = scene;
-    const turn = currentTurn(initiative);
-    const turnFlash = this.stage.turnFlash(turn ? turnKey(turn) : null);
+    const turnFlash = this.stage.turnFlash(scene.turn);
     // Outside a fight there is no list to show players, however the GM prepares one
     const drawn = initiativeShown(scene, { showInitiative: settings.showInitiative, beforeFight: false });
     this.stage.begin(container, drawn, initiative?.isActive === true, () => this.settings.get('initiativeTurnOptions').banner);

@@ -65,7 +65,7 @@ export function table(createViewAtlasStore: StoreFactory, walls: () => MoveWalls
   if (history === null) throw new Error('the store has no history');
   history.getState().clear();
   const sent: Table['sent'] = [];
-  const context = (): Omit<MoveContext, 'tokens'> => ({ scene: SCENE, listedToken: (alias) => LISTED.get(alias), ownerOf: (id) => OWNERS[id], map: { width: 2000, height: 1500 }, walls: walls(), outOfTurn, ...(turnMove && { turnMove }) });
+  const context = (): Omit<MoveContext, 'tokens'> => ({ scene: SCENE, listedToken: (alias) => LISTED.get(alias), ownerOf: (id) => OWNERS[id], map: { width: 2000, height: 1500 }, walls: walls(), outOfTurn: (tokenId) => (outOfTurn(tokenId) ? 'turn' : null), ...(turnMove && { turnMove }) });
   const send = (body: GmMessage, to: string): void => void sent.push({ body, to });
   const moves = new PlayerMoves(store, {
     context,

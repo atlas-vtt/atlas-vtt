@@ -126,6 +126,12 @@ export interface CardsFight {
   kept?: Record<string, Record<string, number>>;
 }
 
+/** A turn the players saw: its round, and who held it, an entry's id or by sides a side's. */
+export interface SeenTurn {
+  round: number;
+  holder: string;
+}
+
 /**
  * Full state for the initiative tracker
  */
@@ -159,6 +165,12 @@ export interface InitiativeState {
    * over the start puts their marks back. Only rounds that cleared something are kept.
    */
   satOut?: Record<string, string[]>;
+
+  /**
+   * While someone hidden from the players acts: the last turn whose holder they saw, which they are
+   * shown still (`playersFight`). Older versions ignore it.
+   */
+  seenTurn?: SeenTurn;
 }
 
 /**

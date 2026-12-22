@@ -11,7 +11,7 @@ import { sharedTokens, snapGridOf } from './scenePicture.ts';
 import { NO_TOKEN_RULES, shownBadgeNumbers, type TokenRules } from './tokenUI.ts';
 import { levelObjects } from '../../levels/levelObjects';
 import type { AtlasInputs } from './sceneSignal.ts';
-import { movesOutOfTurn, sharedTurnTokens, type TurnShareState } from './turnShare.ts';
+import { movesOutOfTurn, sharedTurnTokens, toldTurn, type TurnShareState } from './turnShare.ts';
 import { isOffMap, mapTokens, sceneTokens } from '../../tokens/offMap';
 import { hiddenFromPlayers } from '../../perception/framePerception';
 
@@ -207,8 +207,8 @@ export class TokenShare {
     this.numbers = numbers;
     if (changed) this.ports.numbersChanged?.();
     // The store holds the fight too: the scene's type names only what every share reads
-    const turnState: TurnShareState = state;
     const rules = this.ports.tokenRules?.() ?? NO_TOKEN_RULES;
+    const turnState: TurnShareState = toldTurn<TurnShareState>(state, rules.resources);
     const { settings } = this.ports.atlas();
     const showInitiative = settings.showInitiative === true;
     const turn = sharedTurnTokens(turnState, showInitiative, rules.resources);
