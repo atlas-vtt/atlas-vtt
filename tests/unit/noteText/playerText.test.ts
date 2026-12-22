@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { playerLine, playerText } from '../../../src/app/services/noteText/playerText';
+import { describe, expect, it, vi } from 'vitest';
+import { plainText, playerText } from '../../../src/app/services/noteText/playerText';
 
 const place = { path: 'X.md', heading: null };
 const read = (text: string, most = 64): ReturnType<typeof playerText<typeof place>> => playerText(text, {
@@ -32,11 +32,34 @@ describe('a text rewritten for a player', () => {
     expect(read('[![](gm/a.png)](Y.md)').text).toBe('![[image-1]]');
   });
 
-  it('keeps of a tag its name, and of a checkbox what makes it one', () => {
-    expect(read('<b class="x">bold</b> <INPUT disabled type=checkbox CHECKED/> <input type="checkbox" id="checked">').text).toBe('<b>bold</b> <input type="checkbox" checked> <input type="checkbox">');
+  it('writes no tag, only the words between them, a break where one stands and a checkbox as the box it draws', () => {
+    expect(read('<b class="x">bold</b> <INPUT disabled type=checkbox CHECKED/> <input type="checkbox" id="checked">').text).toBe('bold \u2611\uFE0E \u2610');
+    expect(read('Roses<br>Violets\n- one<br/>two\n<p>a</p><p>b</p>').text).toBe('Roses\nViolets\n- one two\n a  b');
+  });
+
+  it('opens a link whose address stands in angle brackets, and one with brackets in its address', () => {
+    expect(playerText('[a](<Party/My (old) inn.md>) [b](Party/Inn%20(1).md) [[Party/Inn (1)|c]]', { note: (target) => (target.startsWith('Party/') ? { path: target, heading: null } : null), image: () => false }, 0)).toMatchObject({
+      text: '[[#1|a]] [[#2|b]] [[#2|c]]', links: new Map([['#1', { path: 'Party/My (old) inn', heading: null }], ['#2', { path: 'Party/Inn (1)', heading: null }]]),
+    });
+  });
+
+  it('writes a file linked by its own name without its ending, and keeps the line it stands in', () => {
+    expect(read('Handout: [map.png](map.png), [[Rules/v1.25.md]] and [Rules/Rest](Rules/Rest.md)').text).toBe('Handout: map, v1.25 and Rest');
+  });
+
+  it('keeps the words around an address that belongs to no link, and leaves out no line for it', () => {
+    const told = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    expect(read('Go `in]`](GM/Old Inn.md) now. See the old [map]: GM/Maps/Old.md').text).toBe('Go `in]`] now. See the old');
+    expect(read('Go in](GM/Old/Inn.md) now, \\[x\\](two) and \\[x\\](GM/Old/x.md).').text).toBe('Go in] now, \\[x\\](two) and \\[x\\].');
+    expect(told).not.toHaveBeenCalled();
+  });
+
+  it('leaves words in brackets, dice and comparisons as they are', () => {
+    const text = 'Roll [1d6][fire] on x[2] (half), f(x) and a [sic] (yes). 5 < 6 > 4, 2 <3 and [Mira]: come in, both of you.';
+    expect(read(text).text).toBe(text);
   });
 
   it('reads a title without its comments, its links as words', () => {
-    expect(playerLine('The [[NPCs/Orlok|baron]] %%is dead%%')).toBe('The baron');
+    expect(plainText('The [[NPCs/Orlok|baron]] %%is dead%%')).toBe('The baron');
   });
 });

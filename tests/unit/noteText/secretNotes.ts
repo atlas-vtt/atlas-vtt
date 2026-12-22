@@ -1,7 +1,8 @@
 /**
  * Notes as GMs write them, and as nobody should: what of each a player reads and what never reaches
- * one. `SECRET` stands in every part that is the GM's alone. Run against the text function and
- * against the messages a table sends (`online/gm/noteLinks.test.ts`).
+ * one. `SECRET` stands in every part that is the GM's alone. Run against the text function, with
+ * each line break a vault may hold and with blanks after every mark (`WRITTEN_ANEW`), and against the
+ * messages a table sends (`online/gm/noteLinks.test.ts`).
  */
 export interface SecretNote {
   readonly name: string;
@@ -9,6 +10,17 @@ export interface SecretNote {
   /** Words a player must read. */
   readonly shown: readonly string[];
 }
+
+/** Every mark that ends a comment, a fence or a link, and the first of a comment. */
+const MARKS = /%%|<!--|-->|\]\]|^[ >]*(?:```|~~~)`?(?=\n|$)/gm;
+
+/** The same note as another editor saves it, or as a hand that leaves blanks behind writes it; what is shown of it changes alike. */
+export const WRITTEN_ANEW: Readonly<Record<string, (text: string) => string>> = {
+  'as it is': (text) => text,
+  'with line breaks of Windows': (text) => text.replaceAll('\n', '\r\n'),
+  'with a space after every mark': (text) => text.replace(MARKS, '$& '),
+  'with a tab after every mark, and line breaks of Windows': (text) => text.replace(MARKS, '$&\t').replaceAll('\n', '\r\n'),
+};
 
 const note = (name: string, lines: readonly string[], ...shown: string[]): SecretNote => ({ name, text: lines.join('\n'), shown });
 
@@ -36,7 +48,18 @@ export const SECRET_NOTES: readonly SecretNote[] = [
   note('backticks that are escaped', ['a \\` %%SECRET%% \\` b'], 'b'),
   note('a block of HTML, which reads no code', ['<div>', '```', '%% SECRET %%', '</div>', '', 'words.'], 'words.'),
   note('a comment whose end mark stands in code', ['%%', 'SECRET `%%` words.'], 'words.'),
+  note('a mark alone, then a comment within a paragraph after a blank line', ['50%% off', '', 'Fair %%SECRET', 'SECRET%% words.', '', 'Then.'], '50'),
+  note('a comment in a quote that nothing ends, and words after it', ['> %% SECRET', '> SECRET', '', 'words.']),
+  note('a mark alone, then one in a block of HTML that ends after it', ['50%% off', '', '<div>', '%% SECRET', '</div>', '', 'More SECRET', '%%'], '50'),
+  note('a comment in a block of HTML without an end', ['<div>', '%% SECRET', 'SECRET', '</div>']),
+  note('two comments of HTML in a block of it, neither with an end', ['<div>', '<!-- SECRET', '<!-- SECRET', '</div>']),
+  note('a comment, then another on the line of its end mark', ['50%% off', '', '%%', 'a', '%% %%', 'SECRET', '%%', 'words.'], '50'),
+  note('the name a block is linked by', ['Fair words. ^SECRET-heir', '', '- one', '^SECRET-list'], 'Fair words.', 'one'),
   // Blocks plugins read
+  note('a statblock on the line of a comment\'s end mark', ['%%', 'a', '%% ```statblock', 'hp: SECRET', '```', 'words.'], 'words.'),
+  note('a statblock on the line of a browser comment\'s end mark', ['<!--', 'a', '--> ```statblock', 'hp: SECRET', '```', 'words.'], 'words.'),
+  note('a statblock in a quote on the line of a comment\'s end mark', ['%%', 'a', '%% > ```statblock', '> hp: SECRET', '> ```', '', 'words.'], 'words.'),
+  note('what a fence says after its language', ['```text SECRET/map.md', 'words.', '```'], 'words.'),
   note('a statblock', ['Fair', '```statblock', 'hp: SECRET', '```', 'words.'], 'Fair', 'words.'),
   note('a statblock with a line that only looks like its end', ['```statblock', '``` `foo`', 'hp: SECRET', '```', 'words.'], 'words.'),
   note('a statblock with a longer fence', ['````statblock', '```', 'SECRET', '````', 'words.'], 'words.'),
@@ -62,8 +85,23 @@ export const SECRET_NOTES: readonly SecretNote[] = [
   note('links without words whose address is escaped', ['[](SECRET%2FOrlok.md) and [](SECRET%20/Orlok.md)'], 'Orlok and Orlok'),
   note('embeds', ['![[SECRET/plan]] ![](SECRET/plan.md) ![map|40](SECRET/[x]/map.png) words.'], 'words.'),
   note('links in code', ['`[[SECRET/a|the a]]` and', '```', '[the b](SECRET/b.md) ![[SECRET.png]]', '```'], 'the a', 'the b'),
+  note('a backtick in a link and one after it', ['See [[GM/SECRET`a/Orlok|baron]], [him](GM/SECRET`a/Orlok.md) and ![[GM/SECRET`a/Orlok]] `b`.'], 'See baron', 'him and'),
+  note('a backtick in a tag and one after it', ['<a href="GM/SECRET/a`b.md">baron</a> and `c`'], 'baron and `c`'),
+  note('a link in code after two backslashes', ['\\\\`[[SECRET/a|the a]]` words.'], 'the a', 'words.'),
+  note('tags and addresses in code', ['`<a href="SECRET/a.md">the a</a>`', '', '```ad-note', '<img src="SECRET/x.png" alt="SECRET">', '[1]: SECRET/Orlok.md', '<style>SECRET</style>', 'words.', '```'], 'the a', 'words.'),
+  note('images of the web around what is not for players', ['![See [[GM/SECRET/Orlok|baron]]](https://example.com/a.png) ![![x](GM/SECRET/boss.png)](https://example.com/a.png) words.'], 'words.'),
+  note('a link within the words of a link', ['[[GM/SECRET/Orlok|the [[Open|baron]]]] words.'], 'the baron', 'words.'),
+  note('a link within the words of a link that nothing ends', ['[[GM/SECRET Orlok|the [[Open|baron]] words.'], 'the baron', 'words.'),
+  note('a link in angle brackets', ['[the inn](<SECRET/Inn of old.md>) and [him](<SECRET/Orlok (1).md> "SECRET") words.'], 'the inn and him words.'),
+  note('addresses set apart in lists, with labels and titles over lines', ['See [the inn][1], [the', 'inn] and [him][3].', '', '1. [1]: GM/SECRET/Inn.md', '', '[the', 'inn]: GM/SECRET/Inn.md', '', '[3]: GM/SECRET/Inn.md', '"line', 'SECRET"', '', 'words.'], 'the inn', 'him', 'words.'),
+  note('an address set apart that Markdown reads as words', ['[1]: GM/SECRET/My old Inn.md', '', 'words.'], 'words.'),
+  note('a link by a label that names a place', ['See [the inn][GM/SECRET/Inn] words.'], 'the inn words.'),
+  note('an address whose words no bracket opens', ['`[a` b](GM/SECRET/x.md) words.'], 'words.'),
   note('links in a table', ['| who | where |', '| --- | --- |', '| [[SECRET/a\\|the baron]] | [inn](SECRET/b.md) |'], 'the baron', 'inn'),
   // What HTML names, and addresses of this computer
   note('tags', ['<a href="SECRET/a.md">the inn</a> <img src="SECRET.png" alt="SECRET"> <span title="SECRET">words</span> <style>SECRET</style>'], 'the inn', 'words'),
+  note('tags whose quotes or ends are missing', ['<a href="SECRET/a.md>the inn</a> words', '', '<div title="SECRET', '', 'words.'], 'the inn words', 'words.'),
+  note('elements a page does not show', ['<span style="display: none">SECRET <span>SECRET</span> SECRET</span><b hidden>SECRET</b><video src="SECRET.mp4">SECRET</video><? SECRET ?> words.'], 'words.'),
+  note('addresses of an app with blanks in them', ['<obsidian://open?vault=My SECRET Vault> words.'], 'words.'),
   note('addresses of an app', ['[open](obsidian://open?vault=SECRET) <file:///home/SECRET/x.md> words.'], 'open', 'words.'),
 ];

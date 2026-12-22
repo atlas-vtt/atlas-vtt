@@ -22,6 +22,10 @@ export interface Fence {
   readonly from: number;
   readonly to: number;
   readonly language: string;
+  /** Where the rest of its opening line begins, which no reader sees. */
+  readonly info: number;
+  /** Where its opening line ends. */
+  readonly infoEnd: number;
 }
 
 const QUOTES = /(?:[ \t]*>)*/y;
@@ -33,24 +37,35 @@ const matchAt = (pattern: RegExp, text: string, at: number): string => {
   return pattern.exec(text)?.[0] ?? '';
 };
 
-/** The lines of a note from `start` on. */
+/** The line that begins at `from` and ends at `to`. */
+function lineOf(text: string, from: number, to: number): NoteLine {
+  const quotes = matchAt(QUOTES, text, from);
+  const inside = from + quotes.length;
+  const indent = matchAt(BLANKS, text, inside).length;
+  const marks = matchAt(MARKS, text, inside);
+  return { from, to, at: inside + marks.length, depth: (quotes + marks).replace(/[^>]/g, '').length, indent, column: marks.length, item: marks.length > indent, nested: marks.includes('>') };
+}
+
+/** The lines of a note, its line breaks in their normal form (`noteTextForPlayers`), from `start` on. */
 export function noteLines(text: string, start = 0): NoteLine[] {
   const lines: NoteLine[] = [];
   for (let from = start; from <= text.length;) {
     const next = text.indexOf('\n', from);
     const to = next < 0 ? text.length : next;
-    const quotes = matchAt(QUOTES, text, from);
-    const inside = from + quotes.length;
-    const indent = matchAt(BLANKS, text, inside).length;
-    const marks = matchAt(MARKS, text, inside);
-    lines.push({ from, to, at: inside + marks.length, depth: (quotes + marks).replace(/[^>]/g, '').length, indent, column: marks.length, item: marks.length > indent, nested: marks.includes('>') });
+    lines.push(lineOf(text, from, to));
     from = to + 1;
   }
   return lines;
 }
 
+/** What of a line stands from `at` on, as a line that stands in what the whole one stands in. */
+export function restOfLine(text: string, line: NoteLine, at: number): NoteLine {
+  const rest = lineOf(text, at, line.to);
+  return { ...line, from: at, at: rest.at, depth: line.depth + rest.depth, item: line.item || rest.item, nested: line.nested || rest.nested || rest.depth > 0 };
+}
+
 /** A fence's opening line: backticks whose info holds no backtick, or tildes. */
-const OPENING = /^(`{3,}|~{3,})[ \t]*([^\s]*)(.*)$/;
+const OPENING = /^(`{3,}|~{3,})[ \t]*([^\s]*)([^\n]*)$/;
 /** Lines that are a block alone: a heading, a rule, a table's row. */
 const ALONE = /^(?:#{1,6}(?:\s|$)|(?:-{3,}|={3,}|\*{3,}|_{3,})\s*$|\|)/;
 /** Tags that begin a block of HTML, and end the paragraph before it. */
@@ -142,7 +157,7 @@ export function fenceAt(text: string, lines: readonly NoteLine[], index: number)
       break;
     }
   }
-  return { fence: { from: own.at, to: lines[next - 1]?.to ?? text.length, language: opening[2] ?? '' }, next };
+  return { fence: { from: own.at, to: lines[next - 1]?.to ?? text.length, language: opening[2] ?? '', info: own.to - (opening[3]?.length ?? 0), infoEnd: own.to }, next };
 }
 
 /** The end of the code span whose backticks begin at `at`, before `end`; null where none closes it. */
