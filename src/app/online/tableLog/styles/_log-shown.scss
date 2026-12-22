@@ -128,7 +128,7 @@
   .atlas-online-log__post-text {
     width: 100%;
     color: var(--text-normal);
-    white-space: pre-line;
+    white-space: pre-wrap;
     overflow-wrap: anywhere;
 
     &.is-folded {
