@@ -3,7 +3,7 @@ import { noteLinkTargets } from '../../../services/noteLinkTargets';
 import type { AssetStoring } from '../assets/assetUses.ts';
 import type { Timers } from '../companionTimers.ts';
 import { MoveRate } from '../moveCheck.ts';
-import type { NoteLinkGate, NotePlace } from './noteLinkGate.ts';
+import type { LinkedReading, NoteLinkGate, NotePlace } from './noteLinkGate.ts';
 
 /** Links of one text a player was sent: what each is known by on their page, with what it names, and the note the text stands in ('' for none). */
 export interface LinkSource {
@@ -14,7 +14,7 @@ export interface LinkSource {
 /** The links of a text a page shows as it is written: each is known by what it names. */
 export const linksAsWritten = (text: string): (readonly [string, string])[] => noteLinkTargets(text).map((target) => [target, target]);
 
-/** The links a player's texts hold now, place by place, as the GM wrote them. */
+/** The links a page's texts hold now, place by place. */
 export type LinkSources = Readonly<Record<NoteLinkPlace, readonly LinkSource[]>>;
 
 /** Notes a player may open: a burst of `OPEN_BURST` (a page of embeds), then `OPENS_PER_SECOND`. */
@@ -31,26 +31,26 @@ export interface NoteLinksPorts extends Timers {
   randomId(): string;
   /** The players connected now. */
   online(): readonly string[];
-  sources(player: string): LinkSources;
+  /** The texts of one player's own. */
+  own(player: string): Pick<LinkSources, 'sheet' | 'items'>;
+  /** The texts every player reads. */
+  shared(): Pick<LinkSources, 'quests' | 'found'>;
 }
 
 const keyOf = (place: NotePlace): string => `${place.path}\n${place.heading ?? ''}`;
 
 /**
- * The notes players open by the links in what the GM's Atlas sent them. A player is told an id for
- * each link that stands in a text of the GM's they hold now and leads to a note they may read, and
- * asks for the note by that id alone: a name, a path or an id of nobody's opens nothing. An id opens
- * its note only while the player holds a link to it, or one in a note such a link leads to, however
- * deep: once the GM takes the link out, moves the note or stops it, the id is worth nothing. What
- * is a link of the GM's is each source's to say (`sheetLinks` for a sheet a player writes in).
+ * The notes players open by the links in what the GM's Atlas sent them. Which notes those are is the
+ * gate's alone to say, at every request: a player is told an id for each link that opens one now, and
+ * asks by the id. The id is random and stands for a place in the vault, so it opens nothing once the
+ * note is gone from there or its folder is closed. A link that opens nothing is not named at all,
+ * whether its note exists or not.
  */
 export class NoteLinks {
   private readonly ids = new Map<string, string>();
   private readonly places = new Map<string, NotePlace>();
-  /** The ids each player holds a link to now, and what they were last told of them. */
-  private readonly held = new Map<string, { readonly ids: ReadonlySet<string>; readonly told: string }>();
-  /** The links in each note as it was last read: where they lead from there. */
-  private readonly within = new Map<string, ReadonlySet<string>>();
+  /** The links each player was last told of. */
+  private readonly told = new Map<string, SentLinks>();
   private readonly rate = new MoveRate(OPEN_BURST, OPENS_PER_SECOND);
   private timer: number | null = null;
   private stopGate: (() => void) | null = null;
@@ -80,13 +80,13 @@ export class NoteLinks {
 
   /** The links again, to one player or to all, whose page starts anew. */
   resend(to?: string): void {
-    if (to === undefined) this.held.clear();
-    else this.held.delete(to);
+    if (to === undefined) this.told.clear();
+    else this.told.delete(to);
     this.changed();
   }
 
   playerLeft(player: string): void {
-    this.held.delete(player);
+    this.told.delete(player);
   }
 
   /** A player opens a link; false for any other message. */
@@ -97,44 +97,38 @@ export class NoteLinks {
     return true;
   }
 
-  /** The text of the note a link of a player's sheet opens for them, by its target there; null where it opens none. */
+  /** The whole text of the note a link of a player's sheet opens for them, by its target there; null where it opens none. */
   async sheetNote(player: string, target: string): Promise<string | null> {
-    const links = JSON.parse(this.held.get(player)?.told ?? '{}') as SentLinks;
-    const place = this.places.get(links.sheet?.find((link) => link.target === target)?.id ?? '');
-    const reading = place === undefined || !this.ports.gate.open() ? null : await this.ports.gate.read(place, undefined).catch(() => null);
-    return reading?.note.body ?? null;
+    const place = this.places.get(this.told.get(player)?.sheet?.find((link) => link.target === target)?.id ?? '');
+    return place === undefined ? null : (await this.read(place, undefined))?.text ?? null;
   }
 
   private tell(): void {
-    const open = this.ports.gate.open();
+    const everyone = this.linksIn(this.ports.shared());
     for (const player of this.ports.online()) {
-      const links: Partial<Record<NoteLinkPlace, NoteLink[]>> = {};
-      if (open) {
-        const sources = this.ports.sources(player);
-        for (const place of NOTE_LINK_PLACES) {
-          const listed = this.linksOf(sources[place]);
-          if (listed.length > 0) links[place] = listed;
-        }
-      }
-      this.tellPlayer(player, links);
+      const links = { ...this.linksIn(this.ports.own(player)), ...everyone };
+      const last = this.told.get(player) ?? {};
+      this.told.set(player, links);
+      if (JSON.stringify(links) !== JSON.stringify(last)) this.ports.send({ t: 'book-links', links }, player);
     }
   }
 
-  private tellPlayer(player: string, links: SentLinks): void {
-    const told = JSON.stringify(links);
-    const last = this.held.get(player)?.told ?? '{}';
-    this.held.set(player, { told, ids: new Set(NOTE_LINK_PLACES.flatMap((place) => (links[place] ?? []).map((link) => link.id))) });
-    if (told !== last) this.ports.send({ t: 'book-links', links }, player);
+  private linksIn(sources: Partial<LinkSources>): SentLinks {
+    const links: Partial<Record<NoteLinkPlace, NoteLink[]>> = {};
+    for (const place of NOTE_LINK_PLACES) {
+      const listed = this.linksOf(sources[place] ?? []);
+      if (listed.length > 0) links[place] = listed;
+    }
+    return links;
   }
 
-  /** The links of some texts that lead to a note players may read. One written alike in two texts that leads to two notes leads nowhere: a page could not tell them apart. */
+  /** The links of some texts that open a note. One written alike in two texts that does not open the same from both opens none: a page could not tell them apart. */
   private linksOf(sources: readonly LinkSource[]): NoteLink[] {
     const found = new Map<string, string | null>();
     for (const { source, targets } of sources) {
       for (const [known, target] of targets) {
         const place = this.ports.gate.placeOf(target, source);
-        if (place === null) continue;
-        const id = this.idOf(place);
+        const id = place === null ? null : this.idOf(place);
         found.set(known, found.has(known) && found.get(known) !== id ? null : id);
       }
     }
@@ -151,28 +145,19 @@ export class NoteLinks {
     return id;
   }
 
-  /** Whether a player may open the note behind an id: they hold a link to it, or to a note whose links lead there. */
-  private mayOpen(player: string, id: string): boolean {
-    const seen = new Set(this.held.get(player)?.ids ?? []);
-    for (const each of seen) {
-      if (each === id) return true;
-      for (const further of this.within.get(each) ?? []) seen.add(further);
-    }
-    return false;
+  private read(place: NotePlace, stored: AssetStoring | undefined): Promise<LinkedReading | null> {
+    return this.ports.gate.read(place, stored).catch((error: unknown): null => {
+      console.error('[Atlas] Reading a linked note failed:', error);
+      return null;
+    });
   }
 
   private async open(player: string, id: string): Promise<void> {
     const place = this.places.get(id);
-    const { gate, stored } = this.ports;
-    const reading = place === undefined || !gate.open() || !this.mayOpen(player, id) ? null : await gate.read(place, stored).catch((error: unknown): null => {
-      console.error('[Atlas] Reading a linked note failed:', error);
-      return null;
-    });
+    const reading = place === undefined ? null : await this.read(place, this.ports.stored);
     if (this.stopGate === null) return;
-    // What held while it was read must still hold: the GM may have taken the link out meanwhile
-    if (reading === null || !gate.open() || !this.mayOpen(player, id)) return this.ports.send({ t: 'linked-note', id, note: null }, player);
+    if (reading === null) return this.ports.send({ t: 'linked-note', id, note: null }, player);
     const links = [...reading.links].map(([target, to]): NoteLink => ({ target, id: this.idOf(to) })).slice(0, MAX_NOTE_LINKS);
-    this.within.set(id, new Set(links.map((link) => link.id)));
     this.ports.send({ t: 'linked-note', id, note: { ...reading.note, ...(links.length > 0 && { links }) } }, player);
   }
 }

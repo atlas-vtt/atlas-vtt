@@ -42,4 +42,11 @@ export const campaign: Translation = {
   'campaign.delete': 'Excluir campanha',
   'campaign.deleteTitle': 'Excluir {name}?',
   'campaign.deleteMessage': 'As cenas, mapas e tokens que ela usava continuam na sua biblioteca.',
+  'campaign.playerNotes': 'Notas que os jogadores podem abrir',
+  'campaign.playerNotesAdd': 'Adicionar pasta',
+  'campaign.playerNotesNone': 'Nenhuma ainda.',
+  'campaign.playerNotesPick': 'Escolha uma pasta',
+  'campaign.playerNotesRemove': 'Remover {folder}',
+  'campaign.playerNotesMissing': 'Não encontrada',
+  'campaign.playerNotesHint': 'Online, os links em fichas, itens e missões abrem as notas destas pastas. O texto entre %% continua oculto.',
 };

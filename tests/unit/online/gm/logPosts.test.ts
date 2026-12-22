@@ -57,6 +57,19 @@ describe('what a player posts to the log', () => {
     expect(posted.map(({ card }) => card.body)).toEqual([WHOLE, 'Boom, says the book.']);
   });
 
+  it('cuts a text longer than a post at a word, and says so', async () => {
+    for (const length of [MAX_POST_TEXT + 500, MAX_POST_TEXT * 5]) {
+      const long = 'word '.repeat(length / 5);
+      const posted: PostedCard[] = [];
+      const posts = new LogPosts({ now: () => 0, statblock: () => drawn(), items: () => [], linkedText: () => Promise.resolve(long), posted: (_who, card) => posted.push(card) });
+      posts.receive(ANA, ability('3~0'));
+      await vi.waitFor(() => expect(posted).toHaveLength(1));
+      expect(posted[0]?.body).toMatch(/^(word )+word…$/);
+      expect(posted[0]?.body.length).toBeGreaterThan(MAX_POST_TEXT - 10);
+      expect(parseLogEntry({ id: 'a'.repeat(24), at: 0, who: ANA, name: 'Ana', kind: 'post', ...posted[0] })).not.toBeNull();
+    }
+  });
+
   it('is an item with its properties and price', async () => {
     const { posts, posted } = table();
     posts.receive(ANA, { t: 'log-post', of: { kind: 'item', id: ITEM.id } });

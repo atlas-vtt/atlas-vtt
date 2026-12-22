@@ -6,7 +6,7 @@ import type { PlayedCharacter } from './characters.ts';
 import { checkFieldEdit, checkMaxFieldEdit } from './fieldEdit.ts';
 import { checkListEdit } from './listEdit.ts';
 import type { LinkSource } from './NoteLinks.ts';
-import { sheetLinks, withPlayerLinks } from './playerLinks.ts';
+import { sheetLinks } from './sheetLinks.ts';
 import type { CheckedEdit, EditInputs } from './statblockChecks.ts';
 import type { StatblockWriteOutcome } from './statblockGate.ts';
 import type { DrawnStatblock } from './statblockSheet.ts';
@@ -101,14 +101,10 @@ export class StatblockShare {
     return this.sentTo.get(player)?.drawn ?? null;
   }
 
-  /** The links of the GM's in what a player was last sent of their statblock (`sheetLinks`), with the note they stand in. */
+  /** The links in what a player was last sent of their statblock (`sheetLinks`), with the note they stand in. */
   linksOf(player: string): LinkSource[] {
     const sent = this.sentTo.get(player);
-    const resolved = sent?.path == null ? null : this.sheets.resolved(sent.path);
-    if (sent?.path == null || !resolved) return [];
-    const open = new Set(sheetLinks(resolved, sent.drawn));
-    const names = [...sent.drawn.names ?? []].filter(([, target]) => open.has(target));
-    return [{ source: sent.path, targets: [...[...open].map((target) => [target, target] as const), ...names] }];
+    return sent?.path == null ? [] : [{ source: sent.path, targets: sheetLinks(sent.drawn) }];
   }
 
   /** The player left: what they were sent no longer counts. */
@@ -145,10 +141,8 @@ export class StatblockShare {
   /** A player's edit of their own character's statblock: false when it is refused at once, else `done` hears whether it was written. */
   write(from: string, character: PlayedCharacter, message: StatblockEditMessage, done: (taken: boolean) => void = () => undefined): boolean {
     const inputs = this.inputsFor(from, character);
-    const edit = inputs === null ? null : checkedEdit(inputs, message);
-    const drawn = this.sentTo.get(from)?.drawn;
-    if (inputs === null || edit === null || drawn === undefined || character.statblockPath === null) return false;
-    const checked = withPlayerLinks(edit, inputs, drawn);
+    const checked = inputs === null ? null : checkedEdit(inputs, message);
+    if (inputs === null || checked === null || character.statblockPath === null) return false;
     const asSent = inputs.sent !== null && inputs.sent !== undefined && showsAsSent(inputs.sent, message);
     this.commit(from, character.statblockPath, checked, () => {
       this.ports.answered(from, asSent);

@@ -11,7 +11,7 @@ export function plainPost(markdown: string): string {
   return markdown.split('\n').map((line) => line
     .replace(/^\s{0,3}#{1,6}\s+/, '')
     .replace(LIST_MARK, '$1• ')
-    .replace(/<[^<>\n]+>/g, '')
+    .replace(/<\/?[a-z][^<>\n]*>/gi, '')
     .replace(/\*\*|__|~~|`+/g, '')
     .replace(/(^|[^\p{L}\p{N}*])\*(?!\s)([^*\n]+?)\*(?![\p{L}\p{N}])/gu, '$1$2')).join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }

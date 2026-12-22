@@ -1,5 +1,5 @@
 import { MAX_BOOK_TITLE, MAX_ITEM_PROPERTIES, MAX_ITEM_TEXT, MAX_ITEM_VALUE, parseBookItem, type BookItem } from '../../protocol/index.ts';
-import { withoutComments } from '../../../campaigns/quests/questText';
+import { withoutComments } from '../../../services/noteText/noteText';
 import { rarityTone } from '../../../loot/lootRarity';
 import type { LootDraw } from '../../../loot/lootRoller';
 import { clippedLine, clippedText } from './bookTexts.ts';

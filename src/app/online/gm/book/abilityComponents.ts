@@ -123,7 +123,7 @@ function abilityEntries(build: SheetBuild, block: EntriesBlock, parts: readonly 
     const content = readEntry(build, entryContent(shownList[index], shape, parts));
     build.texts.nameLinks(field.key, key, nameLinkTarget(entryName(writtenList[index], shape) ?? ''));
     const written = edit ? writtenEntry(build, entryContent(writtenList[index], shape, parts), content) : undefined;
-    return { key, name: content.name, text: build.texts.of(content.text), parts: content.parts, ...(written !== undefined && { written }), };
+    return { key, name: content.name, text: build.texts.of(content.text), parts: content.parts, ...(written !== undefined && { written }) };
   });
 }
 

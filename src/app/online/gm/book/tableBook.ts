@@ -1,5 +1,5 @@
 import { normalizePath, type App } from 'obsidian';
-import type { BookItem, GmMessage } from '../../protocol/index.ts';
+import { isRecord, type BookItem, type GmMessage } from '../../protocol/index.ts';
 import { setLootRecipientSource } from '../../../loot/lootRecipients';
 import type { ArmedCards } from '../armedCards.ts';
 import { companionTimers, type Timers } from '../companionTimers.ts';
@@ -79,33 +79,33 @@ export function tableBook(ports: TableBookPorts): TableBook {
   // Each method by itself: the timers are a class, whose methods a spread leaves behind
   const timed: Timers = { now: () => timers.now(), setTimer: (run, ms) => timers.setTimer(run, ms), clearTimer: (timer) => timers.clearTimer(timer) };
   const storedQuests = new StoredQuests(ports.stored, gatedQuestAsset);
-  /** The items each player was sent, as their page holds them. */
-  const items = new Map<string, readonly BookItem[]>();
+  /** The items in the book of the character a player plays now. */
+  const itemsOf = (player: string): readonly BookItem[] => {
+    const character = share.characters.of(player);
+    return character === null ? [] : ports.shelf.of(character.key).items;
+  };
   const links: NoteLinks = new NoteLinks({
     ...timed, gate: gatedNoteLinks, stored: ports.stored,
     send: (body, to) => ports.send(body, to),
     randomId: () => ports.randomId(),
     online: () => ownership.list().filter((player) => player.online).map((player) => player.id),
-    sources: (player) => ({
+    own: (player) => ({
       sheet: share.statblocks.linksOf(player),
       // An item's text stands in no note: its links are found as from the vault's root
-      items: (items.get(player) ?? []).map((item) => ({ source: '', targets: linksAsWritten([item.description ?? '', item.price ?? '', ...item.properties.map((property) => property.value)].join('\n')) })),
-      quests: gatedQuestLinks(),
-      found: ports.found.links(),
+      items: itemsOf(player).map((item) => ({ source: '', targets: linksAsWritten([item.description ?? '', item.price ?? '', ...item.properties.map((property) => property.value)].join('\n')) })),
     }),
+    shared: () => ({ quests: gatedQuestLinks(), found: ports.found.links() }),
   });
   const posts = new LogPosts({
     now: () => timers.now(),
     statblock: (player) => share.statblocks.sentOf(player),
-    items: (player) => items.get(player) ?? [],
+    items: (player) => itemsOf(player),
     linkedText: (player, target) => links.sheetNote(player, target),
     posted: (player, card) => ports.log.posted(player, card),
   });
   const share: BookShare = new BookShare({
     send: (body, to) => {
       ports.send(body, to);
-      if (body.t === 'book') items.set(to, body.book.items);
-      else if (body.t === 'book-item') items.set(to, [...(items.get(to) ?? []).filter((held) => held.id !== body.item.id), body.item]);
       if (body.t === 'book' || body.t === 'book-item' || body.t === 'book-quests') links.changed();
     },
     statblockSent: () => links.changed(),
@@ -149,7 +149,12 @@ export function tableBook(ports: TableBookPorts): TableBook {
   let stops: (() => void)[] = [];
   return {
     share,
-    receive: (from, body) => links.receive(from, body) || posts.receive(from, body) || share.receive(from, body),
+    receive: (from, body) => {
+      if (links.receive(from, body) || posts.receive(from, body)) return true;
+      // Their page takes an item away by itself, so no book follows that would say so
+      if (isRecord(body) && body.t === 'book-item-delete') links.changed();
+      return share.receive(from, body);
+    },
     resend: (to) => {
       share.resend(to);
       links.resend(to);
@@ -157,7 +162,6 @@ export function tableBook(ports: TableBookPorts): TableBook {
     playerLeft: (player) => {
       share.playerLeft(player);
       links.playerLeft(player);
-      items.delete(player);
     },
     linksChanged: () => links.changed(),
     refreshAssets: () => {

@@ -21,8 +21,6 @@ export const lpv = {
   'lpv.playersDrawHint': 'Online players get a Draw tool of their own. You can change and clear what they draw.',
   'lpv.playersOpenDoors': 'Players may ask to open doors',
   'lpv.playersOpenDoorsHint': 'Online players at a closed door can ask you to open it. You get a notice and decide on the map.',
-  'lpv.playersOpenNotes': 'Players may open linked notes',
-  'lpv.playersOpenNotesHint': 'Online players can open the notes you link on their sheets, items and quests, and the notes linked in those. Text in %% stays hidden, and links players write themselves stay closed.',
   'lpv.sharedVision': 'Shared vision',
   'lpv.sharedVisionHint': 'Online players also see what the other player characters see.',
   'lpv.showCursors': 'Show everyone\'s cursors',

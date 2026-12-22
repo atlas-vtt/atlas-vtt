@@ -1,5 +1,5 @@
 import { abilityLinkTarget, bookText, isRecord, MAX_POST_META, MAX_POST_TEXT, MAX_POST_TITLE, parseLogPost, type AbilityEntry, type AbilityPart, type BookItem, type PostedCard, type PostedThing, type SheetRaw } from '../../protocol/index.ts';
-import { withoutComments } from '../../../campaigns/quests/questText';
+import { withoutComments } from '../../../services/noteText/noteText';
 import { statblockLinksAsText } from '../../../services/statblockLinks';
 import { MoveRate } from '../moveCheck.ts';
 import { clippedLine, openingOf } from './bookTexts.ts';
@@ -25,7 +25,8 @@ const EMBED = /!\[\[[^\]\n]*\]\]|!\[[^\]\n]*\]\([^)\n]*\)/g;
 
 /** A text as everyone reads it in the log: without the GM's comments, each link as its words, since what it names is only its player's to follow. */
 const postText = (text: string): string => {
-  const plain = bookText(statblockLinksAsText(withoutComments(text).replace(EMBED, '')), MAX_POST_TEXT * 4) ?? '';
+  const shown = statblockLinksAsText(withoutComments(text).replace(EMBED, ''));
+  const plain = bookText(shown.slice(0, MAX_POST_TEXT * 4), MAX_POST_TEXT * 4) ?? '';
   const opening = openingOf(plain, MAX_POST_TEXT - 1);
   return opening === plain ? plain : `${opening}…`;
 };

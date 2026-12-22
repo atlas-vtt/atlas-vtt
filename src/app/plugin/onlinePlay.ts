@@ -1,5 +1,6 @@
 import type { Plugin } from 'obsidian';
 import { CampaignPlay } from '../campaigns/campaignPlay';
+import { followPlayerFolders, playedPlayerFolders } from '../campaigns/playedPlayerFolders';
 import type { AtlasAccount } from '../account/AtlasAccount';
 import { onlinePlayAvailable } from '../account/tokenStore.ts';
 import { ONLINE_COMMANDS } from '../online/gm/onlineCommands.ts';
@@ -41,7 +42,8 @@ export function registerOnlinePlay(plugin: Plugin, account: AtlasAccount): Onlin
   setQuestGate(campaignQuestGate(plugin.app));
   setStatblockGate(characterStatblockGate(plugin.app));
   setRestGate(characterRestGate(plugin.app));
-  setNoteLinkGate(vaultNoteLinks(plugin.app));
+  setNoteLinkGate(vaultNoteLinks(plugin.app, playedPlayerFolders(plugin.app)));
+  followPlayerFolders(plugin);
   plugin.register(() => {
     setWorldMapGate(null);
     setQuestGate(null);

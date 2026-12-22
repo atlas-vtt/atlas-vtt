@@ -65,7 +65,7 @@ export const BOOK_WRITES_PER_SECOND = 2;
 export class BookShare {
   private readonly ports: BookSharePorts;
   private readonly shelf: BookShelf;
-  private readonly characters = new Characters();
+  readonly characters = new Characters();
   private readonly art: ArtRefs;
   private readonly maps: WorldMaps;
   private readonly questList: AskedAnswer<readonly BookQuest[]>;

@@ -1,6 +1,6 @@
 import { MAX_LOOT_DESCRIPTION, MAX_LOOT_NAME, MAX_LOOT_PROPERTIES, MAX_LOOT_VALUE, type LootCard } from '../../protocol/index.ts';
 import { cutLine } from '../shownText.ts';
-import { withoutComments } from '../../../campaigns/quests/questText';
+import { withoutComments } from '../../../services/noteText/noteText';
 import type { LootDraw } from '../../../loot/lootRoller';
 
 /** An optional text of an item, bounded and cleaned; absent where it reads as nothing. */
