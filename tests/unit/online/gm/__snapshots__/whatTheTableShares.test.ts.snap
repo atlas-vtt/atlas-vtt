@@ -3,7 +3,7 @@
 exports[`what a running table shares of the scene Atlas presents > refuses a lit scene whose tab has no lighting to read: players see nothing of it 1`] = `
 {
   "ana": {
-    "book": "{"t":"book","book":{"character":{"name":"Ana","art":{"file":"art/ana.webp","mime":"image/webp"},"ring":"#ffffff","resources":[]},"worldMap":null,"items":[],"notes":[],"pins":[],"quests":[],"purse":[],"slots":{"hidden":[],"own":[]},"equipped":[]}}",
+    "book": "{"t":"book","book":{"character":{"name":"Ana","art":{"file":"art/ana.webp","mime":"image/webp"},"ring":"#ffffff","resources":[]},"worldMap":null,"items":[],"notes":[],"pins":[],"quests":[],"purse":[],"slots":{"hidden":[],"own":[]},"equipped":[]},"heard":0}",
     "hands": "{"t":"hands","hands":[]}",
     "log": "{"t":"log","entries":[{"id":"#0","at":0,"who":"anaanaanaanaanaanaan","name":"Ana","kind":"joined"},{"id":"#1","at":0,"who":"benbenbenbenbenbenbe","name":"Ben","kind":"joined"}]}",
     "log-entry": "{"t":"log-entry","entry":{"id":"#1","at":0,"who":"benbenbenbenbenbenbe","name":"Ben","kind":"joined"}}",
@@ -14,7 +14,7 @@ exports[`what a running table shares of the scene Atlas presents > refuses a lit
     "your-code": "{"t":"your-code","code":"100000","first":false}",
   },
   "ben": {
-    "book": "{"t":"book","book":{"character":null,"worldMap":null,"items":[],"notes":[],"pins":[],"quests":[],"purse":[],"slots":{"hidden":[],"own":[]},"equipped":[]}}",
+    "book": "{"t":"book","book":{"character":null,"worldMap":null,"items":[],"notes":[],"pins":[],"quests":[],"purse":[],"slots":{"hidden":[],"own":[]},"equipped":[]},"heard":0}",
     "hands": "{"t":"hands","hands":[]}",
     "log": "{"t":"log","entries":[{"id":"#0","at":0,"who":"anaanaanaanaanaanaan","name":"Ana","kind":"joined"},{"id":"#1","at":0,"who":"benbenbenbenbenbenbe","name":"Ben","kind":"joined"}]}",
     "log-entry": "{"t":"log-entry","entry":{"id":"#1","at":0,"who":"benbenbenbenbenbenbe","name":"Ben","kind":"joined"}}",
@@ -31,7 +31,7 @@ exports[`what a running table shares of the scene Atlas presents > shares a lit 
 {
   "ana": {
     "annotations": "{"t":"annotations","scene":"#0","rev":1,"drawings":[],"texts":[]}",
-    "book": "{"t":"book","book":{"character":{"name":"Ana","art":null,"ring":"#ffffff","resources":[]},"worldMap":null,"items":[],"notes":[],"pins":[],"quests":[],"purse":[],"slots":{"hidden":[],"own":[]},"equipped":[]}}",
+    "book": "{"t":"book","book":{"character":{"name":"Ana","art":null,"ring":"#ffffff","resources":[]},"worldMap":null,"items":[],"notes":[],"pins":[],"quests":[],"purse":[],"slots":{"hidden":[],"own":[]},"equipped":[]},"heard":0}",
     "book-sheet": "{"t":"book-sheet","character":{"name":"Ana","art":{"file":"art/ana.webp","mime":"image/webp"},"ring":"#ffffff","resources":[]}}",
     "doors": "{"t":"doors","scene":"#0","doors":[{"p":[700,560,700,840],"open":false}]}",
     "explored": "{"t":"explored","scene":"#0","serial":3}",
@@ -56,7 +56,7 @@ exports[`what a running table shares of the scene Atlas presents > shares a lit 
   },
   "ben": {
     "annotations": "{"t":"annotations","scene":"#0","rev":1,"drawings":[],"texts":[]}",
-    "book": "{"t":"book","book":{"character":null,"worldMap":null,"items":[],"notes":[],"pins":[],"quests":[],"purse":[],"slots":{"hidden":[],"own":[]},"equipped":[]}}",
+    "book": "{"t":"book","book":{"character":null,"worldMap":null,"items":[],"notes":[],"pins":[],"quests":[],"purse":[],"slots":{"hidden":[],"own":[]},"equipped":[]},"heard":0}",
     "doors": "{"t":"doors","scene":"#0","doors":[]}",
     "explored": "{"t":"explored","scene":"#0","serial":4}",
     "fog": "{"t":"fog","scene":"#0","seq":0,"fog":[]}",
@@ -85,7 +85,7 @@ exports[`what a running table shares of the scene Atlas presents > shares a lit 
 {
   "ana": {
     "annotations": "{"t":"annotations","scene":"#0","rev":1,"drawings":[],"texts":[]}",
-    "book": "{"t":"book","book":{"character":{"name":"Ana","art":null,"ring":"#ffffff","resources":[]},"worldMap":null,"items":[],"notes":[],"pins":[],"quests":[],"purse":[],"slots":{"hidden":[],"own":[]},"equipped":[]}}",
+    "book": "{"t":"book","book":{"character":{"name":"Ana","art":null,"ring":"#ffffff","resources":[]},"worldMap":null,"items":[],"notes":[],"pins":[],"quests":[],"purse":[],"slots":{"hidden":[],"own":[]},"equipped":[]},"heard":0}",
     "book-sheet": "{"t":"book-sheet","character":{"name":"Ana","art":{"file":"art/ana.webp","mime":"image/webp"},"ring":"#ffffff","resources":[]}}",
     "doors": "{"t":"doors","scene":"#0","doors":[{"p":[700,560,700,840],"open":false}]}",
     "explored": "{"t":"explored","scene":"#0","serial":4}",
@@ -110,7 +110,7 @@ exports[`what a running table shares of the scene Atlas presents > shares a lit 
   },
   "ben": {
     "annotations": "{"t":"annotations","scene":"#0","rev":1,"drawings":[],"texts":[]}",
-    "book": "{"t":"book","book":{"character":{"name":"Ben","art":null,"ring":"#ffffff","resources":[]},"worldMap":null,"items":[],"notes":[],"pins":[],"quests":[],"purse":[],"slots":{"hidden":[],"own":[]},"equipped":[]}}",
+    "book": "{"t":"book","book":{"character":{"name":"Ben","art":null,"ring":"#ffffff","resources":[]},"worldMap":null,"items":[],"notes":[],"pins":[],"quests":[],"purse":[],"slots":{"hidden":[],"own":[]},"equipped":[]},"heard":0}",
     "book-sheet": "{"t":"book-sheet","character":{"name":"Ben","art":{"file":"art/ben.webp","mime":"image/webp"},"ring":"#ffffff","resources":[]}}",
     "doors": "{"t":"doors","scene":"#0","doors":[]}",
     "explored": "{"t":"explored","scene":"#0","serial":4}",
@@ -140,7 +140,7 @@ exports[`what a running table shares of the scene Atlas presents > shares an unl
 {
   "ana": {
     "annotations": "{"t":"annotations","scene":"#0","rev":1,"drawings":[],"texts":[]}",
-    "book": "{"t":"book","book":{"character":{"name":"Ana","art":null,"ring":"#ffffff","resources":[]},"worldMap":null,"items":[],"notes":[],"pins":[],"quests":[],"purse":[],"slots":{"hidden":[],"own":[]},"equipped":[]}}",
+    "book": "{"t":"book","book":{"character":{"name":"Ana","art":null,"ring":"#ffffff","resources":[]},"worldMap":null,"items":[],"notes":[],"pins":[],"quests":[],"purse":[],"slots":{"hidden":[],"own":[]},"equipped":[]},"heard":0}",
     "book-sheet": "{"t":"book-sheet","character":{"name":"Ana","art":{"file":"art/ana.webp","mime":"image/webp"},"ring":"#ffffff","resources":[]}}",
     "fog": "{"t":"fog","scene":"#0","seq":0,"fog":[]}",
     "grid": "{"t":"grid","scene":"#0","grid":{"type":"square","size":70,"offsetX":0,"offsetY":0,"colour":null,"alpha":0.7,"lineWidth":1,"lineType":"solid","numbers":null}}",
@@ -160,7 +160,7 @@ exports[`what a running table shares of the scene Atlas presents > shares an unl
   },
   "ben": {
     "annotations": "{"t":"annotations","scene":"#0","rev":1,"drawings":[],"texts":[]}",
-    "book": "{"t":"book","book":{"character":null,"worldMap":null,"items":[],"notes":[],"pins":[],"quests":[],"purse":[],"slots":{"hidden":[],"own":[]},"equipped":[]}}",
+    "book": "{"t":"book","book":{"character":null,"worldMap":null,"items":[],"notes":[],"pins":[],"quests":[],"purse":[],"slots":{"hidden":[],"own":[]},"equipped":[]},"heard":0}",
     "fog": "{"t":"fog","scene":"#0","seq":0,"fog":[]}",
     "grid": "{"t":"grid","scene":"#0","grid":{"type":"square","size":70,"offsetX":0,"offsetY":0,"colour":null,"alpha":0.7,"lineWidth":1,"lineType":"solid","numbers":null}}",
     "hands": "{"t":"hands","hands":[]}",
@@ -183,7 +183,7 @@ exports[`what a running table shares of the scene Atlas presents > shares an unl
 exports[`what a running table shares of the scene Atlas presents > shares nothing of a scene whose tab has no renderer 1`] = `
 {
   "ana": {
-    "book": "{"t":"book","book":{"character":null,"worldMap":null,"items":[],"notes":[],"pins":[],"quests":[],"purse":[],"slots":{"hidden":[],"own":[]},"equipped":[]}}",
+    "book": "{"t":"book","book":{"character":null,"worldMap":null,"items":[],"notes":[],"pins":[],"quests":[],"purse":[],"slots":{"hidden":[],"own":[]},"equipped":[]},"heard":0}",
     "hands": "{"t":"hands","hands":[]}",
     "log": "{"t":"log","entries":[{"id":"#0","at":0,"who":"anaanaanaanaanaanaan","name":"Ana","kind":"joined"},{"id":"#1","at":0,"who":"benbenbenbenbenbenbe","name":"Ben","kind":"joined"}]}",
     "log-entry": "{"t":"log-entry","entry":{"id":"#1","at":0,"who":"benbenbenbenbenbenbe","name":"Ben","kind":"joined"}}",
@@ -194,7 +194,7 @@ exports[`what a running table shares of the scene Atlas presents > shares nothin
     "your-code": "{"t":"your-code","code":"100000","first":false}",
   },
   "ben": {
-    "book": "{"t":"book","book":{"character":null,"worldMap":null,"items":[],"notes":[],"pins":[],"quests":[],"purse":[],"slots":{"hidden":[],"own":[]},"equipped":[]}}",
+    "book": "{"t":"book","book":{"character":null,"worldMap":null,"items":[],"notes":[],"pins":[],"quests":[],"purse":[],"slots":{"hidden":[],"own":[]},"equipped":[]},"heard":0}",
     "hands": "{"t":"hands","hands":[]}",
     "log": "{"t":"log","entries":[{"id":"#0","at":0,"who":"anaanaanaanaanaanaan","name":"Ana","kind":"joined"},{"id":"#1","at":0,"who":"benbenbenbenbenbenbe","name":"Ben","kind":"joined"}]}",
     "log-entry": "{"t":"log-entry","entry":{"id":"#1","at":0,"who":"benbenbenbenbenbenbe","name":"Ben","kind":"joined"}}",
@@ -212,7 +212,7 @@ exports[`what a running table shares of the scene Atlas presents > tells no page
   "held": {
     "ana": {
       "annotations": "{"t":"annotations","scene":"#0","rev":1,"drawings":[],"texts":[]}",
-      "book": "{"t":"book","book":{"character":{"name":"Ana","art":null,"ring":"#ffffff","resources":[]},"worldMap":null,"items":[],"notes":[],"pins":[],"quests":[],"purse":[],"slots":{"hidden":[],"own":[]},"equipped":[]}}",
+      "book": "{"t":"book","book":{"character":{"name":"Ana","art":null,"ring":"#ffffff","resources":[]},"worldMap":null,"items":[],"notes":[],"pins":[],"quests":[],"purse":[],"slots":{"hidden":[],"own":[]},"equipped":[]},"heard":0}",
       "book-sheet": "{"t":"book-sheet","character":{"name":"Ana","art":{"file":"art/ana.webp","mime":"image/webp"},"ring":"#ffffff","resources":[]}}",
       "fog": "{"t":"fog","scene":"#0","seq":0,"fog":[]}",
       "grid": "{"t":"grid","scene":"#0","grid":{"type":"square","size":70,"offsetX":0,"offsetY":0,"colour":null,"alpha":0.7,"lineWidth":1,"lineType":"solid","numbers":null}}",
@@ -232,7 +232,7 @@ exports[`what a running table shares of the scene Atlas presents > tells no page
     },
     "ben": {
       "annotations": "{"t":"annotations","scene":"#0","rev":1,"drawings":[],"texts":[]}",
-      "book": "{"t":"book","book":{"character":null,"worldMap":null,"items":[],"notes":[],"pins":[],"quests":[],"purse":[],"slots":{"hidden":[],"own":[]},"equipped":[]}}",
+      "book": "{"t":"book","book":{"character":null,"worldMap":null,"items":[],"notes":[],"pins":[],"quests":[],"purse":[],"slots":{"hidden":[],"own":[]},"equipped":[]},"heard":0}",
       "fog": "{"t":"fog","scene":"#0","seq":0,"fog":[]}",
       "grid": "{"t":"grid","scene":"#0","grid":{"type":"square","size":70,"offsetX":0,"offsetY":0,"colour":null,"alpha":0.7,"lineWidth":1,"lineType":"solid","numbers":null}}",
       "hands": "{"t":"hands","hands":[]}",

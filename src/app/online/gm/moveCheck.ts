@@ -36,8 +36,13 @@ export interface MoveContext extends ActContext {
   readonly map: MapSize | null;
   /** The walls players' tokens stop at, or null where none do: a scene players do not see lit. */
   readonly walls: MoveWalls | null;
-  /** How far a drop from `from` to `to` moves the token, in game units, where the map counts movement per turn; null (or unset) where nothing is counted. */
-  turnMove?(tokenId: string, from: Point, to: Point): number | null;
+  /** How far a way through `path` takes the token, in game units, where the turn's movement is counted; null (or unset) where nothing is counted. */
+  turnMove?(tokenId: string, path: readonly Point[]): number | null;
+  /** How much farther the token may go in the running turn (`moveLeft`), and what a way costs it, in game units; null (or unset) where nothing limits it. */
+  moveLeft?(tokenId: string): number | null;
+  wayCost?(tokenId: string, path: readonly Point[]): number | null;
+  /** The GM moves, who knows the tokens hidden from players; unset for a player. */
+  readonly gm?: true;
 }
 
 /** Why a player may not act on a token now, whatever they ask of it. */
@@ -86,11 +91,11 @@ export function checkAct(from: string, request: { readonly scene: string; readon
   return { ok: true, tokenId };
 }
 
-/** Whether the GM takes a player's move: the player may act on the token (`checkAct`), and its centre lands inside the map. */
+/** Whether the GM takes a player's move: the player may act on the token (`checkAct`), and its centre lands inside the map, as every corner of its way does. */
 export function checkMove(from: string, move: Omit<PlayerMove, 't'>, context: MoveContext): MoveVerdict {
   const verdict = checkAct(from, move, context);
   if (!verdict.ok) return verdict;
-  if (!insideMap(move.x, move.y, context.map)) return { ok: false, reason: 'place' };
+  if (!insideMap(move.x, move.y, context.map) || move.via?.some(([x, y]) => !insideMap(x, y, context.map))) return { ok: false, reason: 'place' };
   return { ok: true, tokenId: verdict.tokenId, x: move.x, y: move.y };
 }
 
@@ -106,7 +111,7 @@ export function sceneWalls(walls: Record<string, WallSegment>, lit: boolean, map
 }
 
 /** The walls a player's token `tokenId` stops at: the scene's (on a lit scene) and the sides of walked stairs on its level (on any scene: `stairSides`). */
-function wallsOf(context: Pick<MoveContext, 'walls' | 'map'>, state: StairsOfTokens, tokenId: string): MoveWalls | null {
+export function wallsOf(context: Pick<MoveContext, 'walls' | 'map'>, state: StairsOfTokens, tokenId: string): MoveWalls | null {
   return withStairSides(context.walls, stairSides(state, tokenId, context.map));
 }
 
@@ -128,7 +133,7 @@ const NEIGHBOUR_DIRECTIONS = 12;
 
 /**
  * Where a player's token put down at `to` ends, having stood at its own place: where the GM's own
- * drop would put it. The move comes to rest as any move does (`landing`), and from there the token
+ * drop would put it. The move comes to rest as any move does (up to the first wall in its way, slid along it: `stopAtWalls`), and from there the token
  * goes to the place a drop snaps it to (`snapTokenCenter`, on the grid players are sent,
  * `snapGridOf`) when no wall lies between; else to the nearest place a drop snaps to around it that
  * it reaches, so it never stays pressed against a wall off its cell; a place off the map is none it

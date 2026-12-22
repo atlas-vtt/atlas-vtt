@@ -1,9 +1,12 @@
-import type { GmMessage, MoveRefusedReason, PlayerDrag, PlayerDragCancel, PlayerMove } from '../protocol/index.ts';
-import { placeTokens, type PlacedTokensState } from '../../stores/tokenStacking';
-import { countTurnMoveIn, type TurnMovesDraft } from '../../stores/turnMovesSlice';
+import type { GmMessage, MovedToken, MoveRefusedReason, PlayerDrag, PlayerDragCancel, PlayerMove } from '../protocol/index.ts';
+import type { PlacedTokensState } from '../../stores/tokenStacking';
+import type { TurnMovesDraft } from '../../stores/turnMovesSlice';
 import type { ViewState } from '../../types/viewState';
-import { checkMove, dropPlace, insideMap, MoveRate, refusalReason, samePlace, type MoveContext } from './moveCheck.ts';
+import { checkMove, insideMap, MoveRate, refusalReason, samePlace, type MoveContext } from './moveCheck.ts';
+import type { Point } from '../movement/index.ts';
+import { landingOf, type Landing } from './landings.ts';
 import { PlayerDrags } from './playerDrags.ts';
+import { fallsShort, movedOn, putDown } from './playerWays.ts';
 import { mapTokens } from '../../tokens/offMap';
 import { hiddenFromPlayers } from '../../perception/framePerception';
 import { playable, type SceneLoad } from './atlasView.ts';
@@ -26,12 +29,20 @@ export interface PlayerMovePorts {
   clearTimer(timer: number): void;
 }
 
-/** A move held while the GM drags: who sent it, and where the token stood then. */
+/** A move held while the GM drags: who sent it, with which others (`group`, by GM id), and where the token stood then. */
 interface Waiting {
   readonly from: string;
-  readonly move: PlayerMove;
+  readonly scene: string;
+  readonly move: MovedToken;
+  readonly group: ReadonlySet<string>;
   readonly x: number;
   readonly y: number;
+}
+
+/** A move the checks took: its token by GM id. */
+interface TakenMove {
+  readonly tokenId: string;
+  readonly move: MovedToken;
 }
 
 /**
@@ -75,9 +86,9 @@ export class PlayerMoves {
     this.drags.receive(from, drag);
   }
 
-  /** Where each token a player drags now was taken from, by GM token id. */
-  dragStarts(): ReadonlyMap<string, { readonly x: number; readonly y: number }> {
-    return this.drags.starts();
+  /** The way of each token a player drags now, by GM token id (`PlayerDrags.ways`). */
+  dragWays(): ReadonlyMap<string, readonly Point[]> {
+    return this.drags.ways();
   }
 
   /** The player whose drag holds a token (by GM token id), or undefined while no player drags it. */
@@ -107,19 +118,43 @@ export class PlayerMoves {
     this.waiting.clear();
   }
 
+  /** A drop, or a step of the keys: of one token, or of several that move together, which are each checked by themselves. One undo step, and none where all are refused. */
   receive(from: string, move: PlayerMove): void {
+    const { scene } = move;
+    const group = [move, ...(move.with ?? [])];
+    if (!this.rate.take(from, this.ports.now()) || !playable(this.store.getState())) return group.forEach((token) => this.refuse(from, scene, token));
+    const listed = this.ports.context(from);
+    const named = new Set(group.flatMap(({ id }) => listed.listedToken(id) ?? []));
+    this.drags.together(() => {
+      const dropped = this.drags.drop(from, scene, group);
+      for (const token of group) {
+        const drop = dropped.get(token.id);
+        if (drop !== undefined && (drop.at === null || !samePlace(drop.at, token))) this.refuse(from, scene, token, drop.reason);
+      }
+      this.receiveSteps(from, scene, group.filter(({ id }) => !dropped.has(id)), named);
+    });
+  }
+
+  /** Moves that end no drag: taken now, or once the GM lets go of the tokens they hold. */
+  private receiveSteps(from: string, scene: string, moves: readonly MovedToken[], group: ReadonlySet<string>): void {
     const state = this.store.getState();
-    if (!this.rate.take(from, this.ports.now()) || !playable(state)) return this.refuse(from, move);
-    const dropped = this.drags.drop(from, move);
-    if (dropped === 'turn' || dropped === 'paused') return this.refuse(from, move, dropped);
-    if (dropped !== null) return dropped !== false && samePlace(dropped, move) ? undefined : this.refuse(from, move);
-    const verdict = checkMove(from, move, this.context(state, from));
-    if (!verdict.ok) return this.refuse(from, move, refusalReason(verdict));
-    if (!this.drags.gmHolds(state)) return this.apply(from, verdict.tokenId, move);
-    const earlier = this.waiting.get(verdict.tokenId);
-    if (earlier !== undefined && earlier.from !== from) this.refuse(earlier.from, earlier.move);
-    const token = mapTokens(state.objects)[verdict.tokenId];
-    this.waiting.set(verdict.tokenId, { from, move, x: token?.x ?? Number.NaN, y: token?.y ?? Number.NaN });
+    const context = this.context(state, from);
+    const waits = this.drags.gmHolds(state);
+    const taken: TakenMove[] = [];
+    for (const move of moves) {
+      const verdict = checkMove(from, { scene, ...move }, context);
+      if (!verdict.ok) this.refuse(from, scene, move, refusalReason(verdict));
+      else if (waits) this.wait(verdict.tokenId, { from, scene, move, group });
+      else taken.push({ tokenId: verdict.tokenId, move });
+    }
+    this.apply(from, scene, taken, group);
+  }
+
+  private wait(tokenId: string, waiting: Omit<Waiting, 'x' | 'y'>): void {
+    const earlier = this.waiting.get(tokenId);
+    if (earlier !== undefined && earlier.from !== waiting.from) this.refuse(earlier.from, earlier.scene, earlier.move);
+    const token = mapTokens(this.store.getState().objects)[tokenId];
+    this.waiting.set(tokenId, { ...waiting, x: token?.x ?? Number.NaN, y: token?.y ?? Number.NaN });
   }
 
   /** Takes the waiting moves once the GM's write that let go has finished (its listeners run inside the drag's undo step). */
@@ -136,50 +171,62 @@ export class PlayerMoves {
     if (this.drags.gmHolds(state)) return;
     const waiting = [...this.waiting.values()];
     this.waiting.clear();
-    for (const { from, move, x, y } of waiting) {
-      const now = this.store.getState();
-      const verdict = playable(now) ? checkMove(from, move, this.context(now, from)) : null;
-      const token = verdict?.ok === true ? mapTokens(now.objects)[verdict.tokenId] : undefined;
-      if (verdict?.ok !== true || token === undefined || token.x !== x || token.y !== y) this.refuse(from, move, verdict === null ? undefined : refusalReason(verdict));
-      else this.apply(from, verdict.tokenId, move);
-    }
+    // What was sent together is taken together
+    for (const group of new Set(waiting.map((move) => move.group))) this.take(waiting.filter((move) => move.group === group));
+  }
+
+  /** Takes moves of one message that waited, each unless its token was moved meanwhile. */
+  private take(waited: readonly Waiting[]): void {
+    const state = this.store.getState();
+    const taken = waited.flatMap(({ from, scene, move, x, y }): TakenMove[] => {
+      const verdict = playable(state) ? checkMove(from, { scene, ...move }, this.context(state, from)) : null;
+      const token = verdict?.ok === true ? mapTokens(state.objects)[verdict.tokenId] : undefined;
+      if (verdict?.ok === true && token?.x === x && token.y === y) return [{ tokenId: verdict.tokenId, move }];
+      this.refuse(from, scene, move, verdict === null ? undefined : refusalReason(verdict));
+      return [];
+    });
+    const [first] = waited;
+    if (first !== undefined) this.apply(first.from, first.scene, taken, first.group);
   }
 
   /**
-   * Puts the token down where the move takes it: where the GM's own drop would put it coming from
-   * the move's place, or from before the first wall on the way there (`dropPlace`). Its sender hears
-   * where it stays when that is not the place they sent, and nothing is written when a wall keeps it
-   * where it is.
+   * Puts tokens down where their moves take them, in one write: where the GM's own drop would put
+   * them coming from the move's place, or from before the first wall on the way there, and no farther
+   * than they may still go (`movedOn`, `putDown`), with those that follow them (`landingOf`). Their
+   * sender hears where one stays when that is not the place they sent; nothing is written for one
+   * that stays where it is.
    */
-  private apply(from: string, tokenId: string, move: PlayerMove): void {
+  private apply(from: string, scene: string, moves: readonly TakenMove[], group: ReadonlySet<string>): void {
+    if (moves.length === 0) return;
     const state = this.store.getState();
-    const token = mapTokens(state.objects)[tokenId];
     const context = this.context(state, from);
-    const at = token === undefined ? move : dropPlace(context, state, token, move);
-    if (at === null) return this.refuse(from, move);
-    const stopped = !samePlace(at, move);
-    // Counted in the move's own write, so undoing the move gives the distance back, as the GM's own drop does
-    const moved = token === undefined ? null : context.turnMove?.(tokenId, token, at) ?? null;
-    // A token put down on stairs goes to the level they lead to, and its player's picture follows it there
-    if (!stopped || at.x !== token?.x || at.y !== token.y) this.store.setState((draft) => {
-      placeTokens(draft, [{ id: tokenId, x: at.x, y: at.y }]);
-      if (moved !== null) countTurnMoveIn(draft, [tokenId], moved);
-    });
-    if (stopped) this.refuse(from, move);
+    const held = new Set([...group, ...this.drags.tokenIds()]);
+    const landings: Landing[] = [];
+    const missed: (readonly [MovedToken, MoveRefusedReason | undefined])[] = [];
+    for (const { tokenId, move } of moves) {
+      const token = context.tokens[tokenId];
+      const down = token === undefined ? null : putDown(context, state, token, movedOn(context, state, token, null, move));
+      const arrived = down !== null && samePlace(down.at, move);
+      if (!arrived) missed.push([move, token !== undefined && fallsShort(context, state, token, null, move) ? 'limit' : undefined]);
+      if (token !== undefined && down !== null && (arrived || down.at.x !== token.x || down.at.y !== token.y)) landings.push(landingOf(context, state, token, down, held));
+    }
+    if (landings.length > 0) this.drags.land(landings);
+    for (const [move, reason] of missed) this.refuse(from, scene, move, reason);
   }
 
   /**
    * Tells the sender the move was not taken, with the token's place where their picture lists it, and
-   * `turn` where the token may move only on its turn and `paused` while the GM paused play; every
+   * `turn` where the token may move only on its turn, `paused` while the GM paused play and `limit`
+   * where its turn's movement is used up; every
    * other refusal names no reason.
    */
-  private refuse(from: string, move: PlayerMove, reason?: MoveRefusedReason): void {
+  private refuse(from: string, scene: string, move: MovedToken, reason?: MoveRefusedReason): void {
     const state = this.store.getState();
     const context = this.context(state, from);
-    const tokenId = context.scene === move.scene ? context.listedToken(move.id) : undefined;
+    const tokenId = context.scene === scene ? context.listedToken(move.id) : undefined;
     const token = tokenId === undefined ? undefined : mapTokens(state.objects)[tokenId];
     const seen = token !== undefined && !hiddenFromPlayers(token) && insideMap(token.x, token.y, null);
-    this.ports.send({ t: 'move-refused', scene: move.scene, id: move.id, x: seen ? token.x : null, y: seen ? token.y : null, ...(reason ? { reason } : {}) }, from);
+    this.ports.send({ t: 'move-refused', scene, id: move.id, x: seen ? token.x : null, y: seen ? token.y : null, ...(reason ? { reason } : {}) }, from);
   }
 
   private context(state: MoveState, from: string): MoveContext {

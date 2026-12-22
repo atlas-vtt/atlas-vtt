@@ -12,6 +12,7 @@ export const player: Translation = {
   'player.paused': '已暂停',
   'player.notItsTurn': '还没轮到这个指示物',
   'player.movesPaused': '游戏已暂停',
+  'player.movementUsedUp': '这个指示物本回合已无法再移动',
   'player.title': 'Atlas 玩家视图',
   'player.setupFailed': '无法设置玩家窗口',
   'player.toggleFullScreen': '切换玩家窗口全屏',
