@@ -33,9 +33,9 @@ export interface FloorSightPorts {
 
 /**
  * The players' picture of a floor the GM's view does not show, worked out on the CPU as Atlas's own
- * lighting works it out (`SceneModelBuilder`, without the light walls reflect) but for what hidden tokens carry, with the floor's committed
- * fog: the CPU source of the players' perception (`PlayersPerception`). A floor with a roof is read failing
- * closed, since the roof's pieces are known only where the GM's view draws it.
+ * lighting works it out (`SceneModelBuilder`, without the light walls reflect and without what hidden tokens
+ * carry) with the floor's committed fog: the CPU source of the players' perception (`PlayersPerception`). A floor
+ * with a roof is read failing closed, since the roof's pieces are known only where the GM's view draws it.
  */
 export class FloorSight implements PictureBasis {
   private readonly builder: SceneModelBuilder;

@@ -41,9 +41,9 @@ function freeGroup(groups: ReadonlyMap<string, number>): number {
 }
 
 /**
- * The players file with `otherId` seeing together with `playerId` (and everyone in that player's group), taken
- * out of any group they were in before, while a `playerId` who saw alone joins the group `otherId` is in; or, `together` false, with `otherId` seeing alone. A player left alone in
- * a group leaves it too. Players the file does not have change nothing.
+ * The players file with `otherId` seeing together with `playerId`: in that player's group, taken out of any other;
+ * or, where `playerId` saw alone, `playerId` in the group `otherId` is in. With `together` false `otherId` sees alone.
+ * A player left alone in a group leaves it too. Players the file does not have change nothing.
  */
 export function withSeenTogether<Stored extends StoredRecord>(stored: Stored, playerId: string, otherId: string, together: boolean): Stored {
   const players = stored.players;

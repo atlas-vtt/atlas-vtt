@@ -47,8 +47,9 @@ export interface FloorPortsDeps {
 /**
  * The ports of one floor's share: the scene's, with messages going to the floor's players (`FloorRoutes`), and
  * the floor read from the source the GM's tab names for it at each read: the tab itself while its view shows the
- * floor (its light worked out here while hidden tokens shine on it, `playersCanvasSource`), the floor worked out here on the CPU otherwise (`FloorSight`), nothing while the scene is held. A
- * player's own picture is cut from the same source's basis.
+ * floor (with the light worked out here while hidden tokens shine on it, `playersCanvasSource`), the floor worked out
+ * here on the CPU otherwise (`FloorSight`), nothing while the scene is held. A player's own picture is cut from the
+ * same source's basis.
  */
 export function floorPorts(ports: SceneSharePorts, deps: FloorPortsDeps): FloorSharePorts {
   const tab = (): GmTab => ports.tab();
