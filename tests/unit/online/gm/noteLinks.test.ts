@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { abilityLinkTarget, parseGmMessage, sheetBase, sheetItemKeys, type BookItem, type LinkedNote, type NoteLinks as SentLinks } from '../../../../src/app/online/protocol/index.ts';
 import { BOOK_POLL_MS, REFUSAL_BOOK_MS } from '../../../../src/app/online/gm/book/BookShare.ts';
 import { BookShelf } from '../../../../src/app/online/gm/book/BookShelf.ts';
-import { EMPTY_BOOK, withItem } from '../../../../src/app/online/gm/book/bookStore.ts';
+import { EMPTY_BOOK } from '../../../../src/app/online/gm/book/bookStore.ts';
 import { setNoteLinkGate } from '../../../../src/app/online/gm/book/noteLinkGate.ts';
 import { linksAsWritten, type LinkSource } from '../../../../src/app/online/gm/book/NoteLinks.ts';
 import { setQuestGate } from '../../../../src/app/online/gm/book/questGate.ts';
@@ -88,7 +88,7 @@ describe('the notes a player opens by the links on their sheet', () => {
     quests = [];
     setQuestGate({ quests: () => Promise.resolve([]), asset: () => undefined, links: () => quests, onChange: () => () => undefined });
     const shelf = new BookShelf();
-    shelf.keep(BRANNOCH_BOOK, withItem(EMPTY_BOOK, KEY));
+    shelf.keep(BRANNOCH_BOOK, { ...EMPTY_BOOK, items: [KEY] });
     table = await openTable(shelf, PLAYERS);
     table.tab.store.set(cave({ brannoch: { statblockPath: PATH } }));
     await advance(REFUSAL_BOOK_MS);
