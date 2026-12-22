@@ -1,7 +1,7 @@
 import type { PlayerFrame, Size } from '../types/playerFrame';
 import type { TvRotation } from '../services/tableTvSettings';
 
-interface Point {
+export interface Point {
   readonly x: number;
   readonly y: number;
 }

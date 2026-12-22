@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { PlayerTokenMoves } from '../../../src/app/playerMoves/PlayerTokenMoves';
 import { heldOnWindow } from '../../../src/app/playerMoves/heldOnWindow';
 import { playerMoveScene } from '../../../src/app/playerMoves/moveScene';
@@ -7,6 +7,7 @@ import type { MapView } from '../../../src/app/online/gm/mapView';
 import { SettingsService } from '../../../src/app/services/SettingsService';
 import { runUntracked } from '../../../src/app/stores/history';
 import { tableControlsStore } from '../../../src/app/stores/tableControlsStore';
+import type { TvRotation } from '../../../src/app/services/tableTvSettings';
 import type { TokenEntity } from '../../../src/app/types';
 import type { PlayerFrame } from '../../../src/app/types/playerFrame';
 import type { WallSegment } from '../../../src/app/types/wallTypes';
@@ -28,6 +29,9 @@ interface Rig {
   /** The tokens the players' picture does not show, though they are the party's. */
   readonly unseen: Set<string>;
   frame: PlayerFrame | null;
+  /** What hears the presses, which holds a pressed pointer's capture. */
+  readonly surface: HTMLElement;
+  readonly rotation: Mock<() => TvRotation>;
   point(type: string, x: number, y: number, init?: PointerInit): void;
   place(id: string): number[];
   edit(recipe: (draft: { objects: { tokens: Record<string, TokenEntity>; walls?: Record<string, WallSegment> }; initiative?: Partial<InitiativeState>; lighting: { enabled: boolean } }) => void): void;
@@ -57,8 +61,8 @@ function rig(allowed = true): Rig {
   const layer = surface.createDiv();
   const scene = playerMoveScene(view);
   const made: Rig = {
-    table, settings, layer, unseen, frame: FRAME,
-    moves: new PlayerTokenMoves(settings, { scene: () => scene, frame: () => made.frame, rotation: () => 0 }),
+    table, settings, layer, surface, unseen, frame: FRAME, rotation: vi.fn(() => 0 as const),
+    moves: new PlayerTokenMoves(settings, { scene: () => scene, frame: () => made.frame, rotation: () => made.rotation() }),
     point: (type, x, y, init = {}) => {
       layer.dispatchEvent(new PointerEvent(type, { bubbles: true, clientX: x, clientY: y, button: 0, pointerType: 'touch', ...init } as PointerEventInit));
     },
@@ -221,6 +225,101 @@ describe('moving the party\'s tokens on the player window', () => {
     r.frame = null;
     drag(r, [315, 105], [600, 600]);
     expect(r.place('bear')).toEqual([315, 105]);
+  });
+
+  it('puts a token down where it is once its pointer is lost without a release, and leaves the next edit a step of its own', () => {
+    const r = rig();
+    carry(r, [105, 105], [300, 300]);
+    // A touch leaves the picture for the surface as the drag begins
+    r.point('lostpointercapture', 300, 300);
+    expect(heldOnWindow(r.table.store, 'ogre')).toBe(true);
+    r.surface.dispatchEvent(new PointerEvent('lostpointercapture', { bubbles: true, pointerId: 1 }));
+    expect([r.place('ogre'), r.table.store.getState().heldTokens, steps(r)]).toEqual([[315, 315], {}, 1]);
+    r.table.store.setState((draft) => { draft.objects.tokens.wolf!.x = 700; });
+    expect(steps(r)).toBe(2);
+    drag(r, [315, 315], [455, 315]);
+    expect(r.place('ogre')).toEqual([455, 315]);
+  });
+
+  it('ends the mouse\'s drag when the window loses the focus, and leaves a finger\'s alone', () => {
+    const r = rig();
+    carry(r, [105, 105], [300, 300], { pointerId: 1, pointerType: 'mouse' });
+    carry(r, [315, 105], [600, 400], { pointerId: 2 });
+    window.dispatchEvent(new Event('blur'));
+    expect(document.body.className).not.toContain('drags-token');
+    expect([heldOnWindow(r.table.store, 'ogre'), heldOnWindow(r.table.store, 'bear')]).toEqual([false, true]);
+    r.point('pointermove', 700, 700, { pointerId: 1, pointerType: 'mouse' });
+    r.point('pointermove', 620, 420, { pointerId: 2 });
+    expect([r.place('ogre'), r.place('bear')]).toEqual([[315, 315], [620, 420]]);
+  });
+
+  it('never pulls a token back that someone else moved while a finger was on it', () => {
+    const r = rig();
+    const elsewhere = (held: Record<string, { x: number; y: number }>): void => r.table.store.getState().setHeldTokens(held);
+    const online = (x: number): void => r.edit((draft) => { draft.objects.tokens.ogre!.x = x; });
+    // Pressed while an online player drags it
+    elsewhere({ ogre: { x: 105, y: 105 } });
+    carry(r, [105, 105], [300, 300]);
+    expect(heldOnWindow(r.table.store, 'ogre')).toBe(false);
+    online(245);
+    elsewhere({});
+    r.point('pointermove', 310, 310);
+    r.point('pointerup', 310, 310);
+    expect(r.place('ogre')).toEqual([245, 105]);
+    // Taken from under a finger that rests on it
+    r.point('pointerdown', 245, 105);
+    elsewhere({ ogre: { x: 245, y: 105 } });
+    online(455);
+    elsewhere({});
+    r.point('pointermove', 245, 400);
+    r.point('pointerup', 245, 400);
+    expect(r.place('ogre')).toEqual([455, 105]);
+    // Taken out of the finger's drag, by the GM dragging this token or another
+    for (const taken of ['ogre', 'wolf']) {
+      const [x, y] = r.place('ogre') as [number, number];
+      carry(r, [x, y], [x, y + 140]);
+      elsewhere({ [taken]: { x: 0, y: 0 } });
+      expect(heldOnWindow(r.table.store, 'ogre')).toBe(false);
+      elsewhere({});
+      r.point('pointermove', 900, 900);
+      r.point('pointerup', 900, 900);
+      expect(r.place('ogre')).toEqual([x, y + 140]);
+    }
+    // The next press takes it again
+    drag(r, [455, 385], [455, 455]);
+    expect(r.place('ogre')).toEqual([455, 455]);
+  });
+
+  it('puts a carried token back and says why once play is paused, and play going on does not give it to the finger again', () => {
+    const r = rig();
+    carry(r, [105, 105], [300, 300]);
+    tableControlsStore.setState({ paused: true });
+    r.point('pointermove', 320, 320);
+    expect([r.place('ogre'), note(r)]).toEqual([[105, 105], 'Play is paused']);
+    tableControlsStore.setState({ paused: false });
+    r.point('pointermove', 500, 500);
+    expect(r.place('ogre')).toEqual([105, 105]);
+  });
+
+  it('shows the mouse\'s hand only while it can take or holds a token, and reads nothing of the window while the switch is off', () => {
+    const r = rig();
+    const mouse = { pointerType: 'mouse' as const };
+    const cursor = (): string => ['over-token', 'drags-token'].filter((name) => document.body.classList.contains(`atlas-player-window--${name}`)).join();
+    r.point('pointermove', 105, 105, mouse);
+    expect(cursor()).toBe('over-token');
+    r.moves.letGo();
+    expect(cursor()).toBe('');
+    for (const end of [() => r.point('pointercancel', 0, 0, mouse), () => r.moves.present(), () => r.settings.set('localPlayerView', { playersMoveTokens: false })]) {
+      const [x, y] = r.place('ogre') as [number, number];
+      carry(r, [x, y], [x + 70, y], mouse);
+      expect(cursor()).toBe('drags-token');
+      end();
+      expect(cursor()).toBe('');
+    }
+    r.rotation.mockClear();
+    r.point('pointermove', 300, 300, mouse);
+    r.point('pointerdown', 300, 300, mouse);
+    expect(r.rotation).not.toHaveBeenCalled();
   });
 
   it('puts carried tokens down where they are when the GM goes to another scene', () => {

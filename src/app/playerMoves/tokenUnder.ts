@@ -1,10 +1,6 @@
 import type { TokenEntity } from '../types';
 import { pilePlaces } from '../stores/tokenStacking';
-
-interface Point {
-  readonly x: number;
-  readonly y: number;
-}
+import type { Point } from './windowPoint';
 
 /**
  * The token among `ids` a press at `point` takes: the topmost of those it lies on, else the nearest one

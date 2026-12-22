@@ -16,7 +16,7 @@ import { LocalPlayerView, LOCAL_PLAYER_VIEW_TYPE, type PlayerCameraState } from 
 import { t } from '../i18n';
 import { cannotRender, PlayerFrameMirror, type PlayerFrameSource } from './PlayerFrameMirror';
 import { PLAYER_FRAME_4K_PIXEL_BUDGET, PLAYER_FRAME_PIXEL_BUDGET } from './playerFrame';
-import { cameraPlayersAreOn, FOLLOWING, nextPlayerCamera, outlinedCamera, type PlayerCamera, type PlayerCameraEvent, type PlayerCameraStep, type PlayerCameraWorld, type PlayerGlide } from './playerCamera';
+import { cameraPlayersAreOn, FOLLOWING, keepsPin, nextPlayerCamera, outlinedCamera, type PlayerCamera, type PlayerCameraEvent, type PlayerCameraStep, type PlayerCameraWorld, type PlayerGlide } from './playerCamera';
 import type { PlayerFrame, Screen, Size, WorldFrame } from '../types/playerFrame';
 import { presentedSceneOf, type PresentedScene } from './presentedScene';
 import { onMapRulesChange } from './mapRules';
@@ -178,6 +178,7 @@ export class PlayerWindowService {
 
   /** Shows TrueScale's set-up screen on the TV over the players' frame, or takes it away (null). */
   public showSetup(state: TvSetupScreen | null): void {
+    if (state) this.letGoOfTokens();
     this.glass.showSetup(state);
     this.mirror?.markStale();
   }
@@ -257,6 +258,7 @@ export class PlayerWindowService {
     playerWindowStore.setState({ curtain: down });
     this.playerView?.updateSession({ curtain: down });
     if (down) {
+      this.letGoOfTokens();
       this.sceneFade.cancel();
       this.curtainFallingUntil = performance.now() + CURTAIN_DOWN_MS;
       showPlayerCurtain(win.document, true);
@@ -411,7 +413,7 @@ export class PlayerWindowService {
       new PlayerPauseBadge(),
       new PlayerTokenMoves(this.settingsService, {
         scene: () => this.streamSource?.moves ?? null,
-        frame: () => (this.curtained || this.glass.setupScreen() || this.heldFrame ? null : this.playerFrameOf(this.streamSource)),
+        frame: () => (this.curtained || this.sceneFade.underWay() || this.glass.setupScreen() || this.heldFrame ? null : this.playerFrameOf(this.streamSource)),
         rotation: () => this.tableTv()?.rotation ?? 0,
       }),
     ];
@@ -440,11 +442,13 @@ export class PlayerWindowService {
     this.camera = step.camera;
     const { frozen, glide } = step.camera;
     if (step.dip) this.dipToNextScene();
+    if (step.dip || step.jump) this.letGoOfTokens();
     if (step.remember) this.rememberFrame(step.remember.map, step.remember.camera);
     switch (step.frozen) {
       case 'pinned':
         this.mirror?.markStale();
-        playerWindowStore.setState({ isFrozen: frozen !== null });
+        // A pin of the GM's own, and letting go, end the pause's: it holds only the camera it froze (`setTablePaused`)
+        playerWindowStore.setState({ isFrozen: frozen !== null, ...(frozen && keepsPin(event) ? {} : { frozenByPause: false }) });
         if (step.persist) this.playerView?.updateSession({ frozen: frozen !== null, ...(frozen ? { camera: { ...frozen } } : {}) });
         break;
       case 'glided':
@@ -471,6 +475,11 @@ export class PlayerWindowService {
       if (this.camera.glide === glide) win.requestAnimationFrame(step);
     };
     win.requestAnimationFrame(step);
+  }
+
+  /** Players see their tokens no longer, or elsewhere: those they carry are put down where they are. */
+  private letGoOfTokens(): void {
+    this.sceneOverlays.forEach((overlay) => overlay.letGo?.());
   }
 
   /** Dips what players see to black: the next scene waits behind the sheet (`PlayerSceneFade`). */

@@ -73,6 +73,41 @@ describe('freezing the player window while play goes on', () => {
     expect(rig.service.isFrozen()).toBe(false);
   });
 
+  it('lets go of what a pause froze also where TrueScale was on as play went on', () => {
+    const rig = shown();
+    setTablePaused(true);
+    const trueScale = vi.spyOn(rig.service, 'isTrueScale').mockReturnValue(true);
+    setTablePaused(false);
+    trueScale.mockReturnValue(false);
+    expect([rig.service.isFrozen(), isWindowFrozen()]).toEqual([false, false]);
+  });
+
+  it('counts a pin of the GM\'s own during a pause as theirs', () => {
+    const rig = shown();
+    setTablePaused(true);
+    // The glass's pin on the GM's map
+    rig.service.unfreezeCamera();
+    setWindowFrozen(true);
+    expect([rig.service.isFrozen(), isWindowFrozen()]).toEqual([true, true]);
+    setTablePaused(false);
+    expect([rig.service.isFrozen(), isWindowFrozen()]).toEqual([true, true]);
+    setWindowFrozen(false);
+    setTablePaused(true);
+    rig.service.dragPlayersTo('scene-a', 300, 300);
+    setTablePaused(false);
+    expect(isWindowFrozen()).toBe(true);
+  });
+
+  it('keeps a pause\'s freeze the pause\'s while the scene is presented again', () => {
+    const rig = shown();
+    setTablePaused(true);
+    rig.service.presentCanvas(rig.view, 'scene-a', 'scene-a.atlasmap');
+    rig.service.presentCanvas(rig.createView({ centerX: 5, centerY: 5, scale: 1 }), 'scene-b', 'scene-b.atlasmap');
+    expect(isWindowFrozen()).toBe(false);
+    setTablePaused(false);
+    expect(rig.service.isFrozen()).toBe(false);
+  });
+
   it('forgets a pause\'s freeze with the window', () => {
     shown();
     tableControlsStore.setState({ online: true });

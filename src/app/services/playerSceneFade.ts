@@ -39,6 +39,11 @@ export class PlayerSceneFade {
     this.withheldUntil = now;
   }
 
+  /** Whether the sheet is on its way down or waits for a frame: players see nothing live. */
+  underWay(): boolean {
+    return this.startedAt !== null;
+  }
+
   withholds(time: number): boolean {
     return this.startedAt !== null && time < this.withheldUntil;
   }

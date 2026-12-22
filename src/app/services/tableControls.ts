@@ -37,10 +37,8 @@ export function setTablePaused(paused: boolean): void {
       return;
     }
   }
-  if (!paused && playerWindowStore.getState().frozenByPause) {
-    playerWindowStore.setState({ frozenByPause: false });
-    if (window?.isFrozen()) window.unfreezeCamera();
-  }
+  // TrueScale may have been switched on since: the pause's own hold goes all the same
+  if (!paused && playerWindowStore.getState().frozenByPause) PlayerWindowService.getInstance()?.unfreezeCamera();
   tableControlsStore.setState({ paused });
   showNotice(t(paused ? 'player.frozen' : 'player.unfrozen'));
 }
