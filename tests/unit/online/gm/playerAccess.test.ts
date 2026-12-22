@@ -80,7 +80,7 @@ describe('what a player may do with what a block shows', () => {
       [{ id: 'p6', type: 'scores', field: 'stats', orientation: 'row', columns: [mod, { label: 'Save', formula: 'value + notes' }] }, { columns: [mod] }],
       [{ id: 'p7', type: 'scores', field: 'stats', orientation: 'row', columns: [{ label: 'Save', field: 'notes' }] }, { columns: [] }],
       [{ id: 'p8', type: 'entries', field: 'actions', introField: 'notes' }, { introField: undefined }],
-      [{ id: 'pa', type: 'metric', fields: ['ac'], whenEmpty: 'fallback', fallback: '{notes}' }, { fallback: undefined }],
+      [{ id: 'pa', type: 'metric', fields: ['ac'], whenEmpty: 'fallback', fallback: '{notes}' }, { fallback: undefined, whenEmpty: undefined }],
       [
         { id: 'tabs0002', type: 'tabs', blocks: [{ id: 'tab00000', type: 'section', heading: 'A', blocks: [{ id: 'lst00000', type: 'entries', field: 'actions', introField: 'notes' }] }] },
         { blocks: [{ id: 'tab00000', type: 'section', heading: 'A', blocks: [{ id: 'lst00000', type: 'entries', field: 'actions' }] }] },

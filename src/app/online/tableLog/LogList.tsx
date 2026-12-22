@@ -1,6 +1,6 @@
 import type { FoundEntry, ImageEntry, LogSpeaker, RollEntry, TablePerson } from '../protocol/index.ts';
 import { ArrowDown, MessagesSquare } from 'lucide-react';
-import { useEffect, useState, type FocusEvent, type KeyboardEvent, type ReactElement, type ReactNode } from 'react';
+import { useEffect, useState, type FocusEvent, type KeyboardEvent, type ReactElement } from 'react';
 import { audienceNames } from './audience.ts';
 import { ChatRow } from './ChatRow.tsx';
 import { FoundRow } from './FoundRow.tsx';
@@ -46,7 +46,6 @@ export interface LogListProps {
   readonly imageSrc: ((entry: ImageEntry) => string | null) | undefined;
   readonly openImage: ((entry: ImageEntry) => void) | undefined;
   readonly openFound: ((entry: FoundEntry) => void) | undefined;
-  readonly postText: ((text: string) => ReactNode) | undefined;
   readonly onTabStop: (id: string) => void;
 }
 
@@ -69,7 +68,7 @@ function JumpPill({ scroll }: { readonly scroll: LogScroll }): ReactElement {
  * two days. The Tab key reaches one row; the arrow keys move between rows. A thread stands under
  * its root, which is ruled off from the answers.
  */
-export function LogList({ entries, stats, selected, ui, api, scroll, rollFace, speakerPortrait, people, imageSrc, openImage, openFound, postText, onTabStop }: LogListProps): ReactElement {
+export function LogList({ entries, stats, selected, ui, api, scroll, rollFace, speakerPortrait, people, imageSrc, openImage, openFound, onTabStop }: LogListProps): ReactElement {
   const now = useNow();
   const inThread = api.thread !== null;
   const portraitOf = (speaker: LogSpeaker | undefined): Portrait | null => (speaker === undefined ? null : speakerPortrait?.(speaker) ?? null);
@@ -122,7 +121,7 @@ export function LogList({ entries, stats, selected, ui, api, scroll, rollFace, s
                 {entry.kind === 'loot' && <LootRow entry={entry} time={time} thread={thread} api={api} {...flags} />}
                 {entry.kind === 'rest' && <RestRow entry={entry} time={time} thread={thread} api={api} {...flags} />}
                 {entry.kind === 'found' && <FoundRow entry={entry} onOpen={openFound === undefined ? undefined : () => openFound(entry)} time={time} thread={thread} api={api} {...flags} />}
-                {entry.kind === 'post' && <PostRow entry={entry} text={postText} time={time} thread={thread} api={api} {...flags} />}
+                {entry.kind === 'post' && <PostRow entry={entry} time={time} thread={thread} api={api} {...flags} />}
                 {(entry.kind === 'joined' || entry.kind === 'left') && (
                   <div className="atlas-online-log__presence">
                     {entry.kind === 'joined' ? `${shownName(entry.who, entry.name, api.self)} joined the table` : `${shownName(entry.who, entry.name, api.self)} left the table`}
