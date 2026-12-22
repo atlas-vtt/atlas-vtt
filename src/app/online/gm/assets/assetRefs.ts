@@ -27,6 +27,10 @@ export interface AssetRefsDeps {
   readonly pyramids?: Pick<PyramidPublishing, 'drawable' | 'make'> | undefined;
   /** Notes an asset; its id, or undefined where the store will not keep it. */
   register(asset: Registration): Promise<string | undefined>;
+  /** The id an asset of `key` has in the store; undefined where it can have none now. */
+  idOf(key: string): Promise<string | undefined>;
+  /** The sounds that play, by id in the order they are heard, the first `sounding` already: they go up in that order. */
+  playOrder?(ids: readonly string[], sounding: number): void;
   /** Players hold a reference no more. */
   release(ref: AssetRef): void;
   /** Whether the store takes no pyramids (a relay without them): maps then go as images. */
@@ -76,6 +80,15 @@ export class AssetRefs implements AssetStoring {
   async copyRef(copy: Pick<AssetRef, 'hash' | 'size' | 'mime'>, read: () => Promise<Uint8Array<ArrayBuffer> | null>, use: AssetUse, handed: boolean): Promise<AssetRef | null> {
     const id = await this.deps.register({ key: copy.hash, ...copy, use, source: { read }, handed });
     return id === undefined ? null : { ...copy, id };
+  }
+
+  /** The id a long sound's segments have, before anything of it is read or offered. */
+  async segmentsId(key: string, codecVersion: number): Promise<string | null> {
+    return (await this.deps.idOf(segmentsKey(key, codecVersion))) ?? null;
+  }
+
+  playOrder(ids: readonly string[], sounding: number): void {
+    this.deps.playOrder?.(ids, sounding);
   }
 
   /**

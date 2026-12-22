@@ -50,6 +50,8 @@ export function tableSoundShare({ app, publisher, timers, send, sendTime, connec
     ...(nameOf && { nameOf }),
     copyRef: (copy, read, use, handed) => publisher.storing.copyRef(copy, read, use, handed),
     segmentsRef: (key, codecVersion, segments, use, handed) => publisher.storing.segmentsRef(key, codecVersion, segments, use, handed),
+    segmentsId: (key, codecVersion) => publisher.storing.segmentsId(key, codecVersion),
+    playOrder: (ids, sounding) => publisher.storing.playOrder(ids, sounding),
     segmentsTaken: () => publisher.storing.segmentsTaken(),
     copyState: (id) => publisher.copyState(id),
     presentedPath: () => presented.get()?.filePath ?? null,

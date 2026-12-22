@@ -4,7 +4,7 @@ import { CODEC_VERSION } from '../../../sound/codec/atlasOpus';
 import { LiveSegments } from './liveSegments.ts';
 import { randomHex } from '../../../utils/randomHex';
 import type { SoundBytes } from '../../../sound/soundTypes';
-import type { AssetUse } from '../assets/assetUses.ts';
+import { ASSET_USES, type AssetUse } from '../assets/assetUses.ts';
 import { sha256Hex } from '../assetServe.ts';
 
 export interface SoundRefsPorts {
@@ -14,15 +14,17 @@ export interface SoundRefsPorts {
   growing(key: string): GrowingCopy | null;
   copyRef(copy: Pick<AssetRef, 'hash' | 'size' | 'mime'>, read: () => Promise<Uint8Array<ArrayBuffer> | null>, use: AssetUse, handed: boolean): Promise<AssetRef | null>;
   segmentsRef(key: string, codecVersion: number, segments: LiveSegments, use: AssetUse, handed: boolean): Promise<AssetRef | null>;
+  /** The id a long sound's segments have, before anything of it is offered; null where there is none now. */
+  segmentsId(key: string, codecVersion: number): Promise<string | null>;
   /** Whether the store takes sounds in segments; where it does not, a long sound goes whole once its copy is stored. */
   segmentsTaken?(): boolean;
 }
 
 /**
- * A copy up to this size goes up whole, as a page fetches it whole; a longer one, or one still being made,
- * goes in segments, which a page can play from as soon as the first is stored.
+ * A copy up to this size (about a minute and a half) goes up whole, as a page fetches it whole; a longer one,
+ * or one still being made, goes in segments, which a page can play from as soon as the first is stored.
  */
-export const WHOLE_COPY_BYTES = 4 * 1024 * 1024;
+export const WHOLE_COPY_BYTES = 1024 * 1024;
 
 const whole = (bytes: SoundBytes): Promise<Uint8Array<ArrayBuffer>> => bytes.read(0, bytes.byteLength);
 
@@ -37,6 +39,8 @@ export class SoundRefs {
   private readonly hashes = new Map<string, Promise<{ readonly hash: string; readonly size: number }>>();
   private readonly refs = new Map<string, AssetRef | null>();
   private readonly standIns = new Map<string, string>();
+  /** The ids of long sounds players are told of before they are offered (`name`). */
+  private readonly names = new Map<string, string>();
   /** Keys whose reference players were handed: a sound only staged ahead is offered again when it is, so its progress reaches them. */
   private readonly handedKeys = new Set<string>();
   /** The segments of each long sound, made once while the table runs: from its copy as it is made, else from the stored copy. */
@@ -50,9 +54,26 @@ export class SoundRefs {
     return this.refs.get(key);
   }
 
-  /** Whether players were handed the reference of a key; one only staged ahead was not. */
-  handed(key: string): boolean {
-    return this.handedKeys.has(key);
+  /** Whether a key needs nothing more: players hold its reference, or the store will not keep it. */
+  settled(key: string): boolean {
+    const ref = this.refs.get(key);
+    return ref === null || (ref !== undefined && this.handedKeys.has(key));
+  }
+
+  /** Whether what a key goes by on the wire is known and stays. */
+  named(key: string): boolean {
+    return this.refs.has(key) || this.names.has(key);
+  }
+
+  /**
+   * Works out what a key goes by on the wire. A long sound's id says nothing of its bytes, so none are read;
+   * a short one is offered, which hashes it.
+   */
+  async name(key: string): Promise<void> {
+    if (this.named(key)) return;
+    const long = this.ports.segmentsTaken?.() !== false && (this.ports.growing(key) !== null || (await this.ports.bytes(key).then((bytes) => bytes.byteLength > WHOLE_COPY_BYTES, () => false)));
+    if (!long) return void (await this.ensure(key, ASSET_USES.audio, true));
+    this.names.set(key, (await this.ports.segmentsId(key, CODEC_VERSION)) ?? this.standIn(key));
   }
 
   keys(): string[] {
@@ -60,8 +81,10 @@ export class SoundRefs {
   }
 
   wireKey(key: string): string {
-    const id = this.refs.get(key)?.id;
-    if (id !== undefined) return id;
+    return this.refs.get(key)?.id ?? this.names.get(key) ?? this.standIn(key);
+  }
+
+  private standIn(key: string): string {
     let standIn = this.standIns.get(key);
     if (standIn === undefined) {
       standIn = randomHex(32);

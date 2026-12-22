@@ -1,7 +1,7 @@
 import type { Timers } from '../companionTimers.ts';
 import { runJob, type JobDeps, type JobEnd } from './assetJob.ts';
 import { inFlight, RestingLatency, Slots } from './uploadPace.ts';
-import type { UploadQueue, QueueEntry } from './uploadQueue.ts';
+import { rankOf, type UploadQueue, type QueueEntry } from './uploadQueue.ts';
 
 /** How often the queue looks again while anything is on its way: players come and go, the round trip changes. */
 export const PUMP_MS = 1_000;
@@ -120,7 +120,7 @@ export class UploadRunner {
         readFile: (path) => this.deps.readFile(path),
         blobs: this.deps.blobs,
         unchanged: (path, hash) => this.deps.unchanged(path, hash),
-        slot: () => this.slots.take(() => ({ rank: entry.rank, stamp: entry.stamp })),
+        slot: () => this.slots.take(() => ({ rank: rankOf(entry), stamp: entry.stamp })),
         signal,
         progress: (share) => this.deps.progress(entry, share),
         parts: (count) => this.deps.parts(entry, count),

@@ -110,6 +110,8 @@ export class AssetPublisher {
       stat: (path) => ports.stat(path),
       pyramids: this.pyramids,
       register: (asset) => this.register(asset),
+      idOf: (key) => this.idOf(key),
+      playOrder: (ids, sounding) => (this.queue.playOrder(ids, sounding), this.runner.pump()),
       release: (ref) => this.release(ref),
       tilesRefused: () => this.noTiles,
       segmentsReady: () => this.runner.pump(),
@@ -176,15 +178,21 @@ export class AssetPublisher {
     if (!answer.ok) throw new Error(`The store did not take the sound's true size: ${answer.trouble}`);
   }
 
+  /** The id an asset of `key` has in the store; undefined without the account's salt. */
+  private async idOf(key: string): Promise<string | undefined> {
+    const salt = await this.ports.salt.soon();
+    if (salt === null || this.stopped) return undefined;
+    if (this.ids === null || !this.ids.isOf(salt)) this.ids = new AssetIds(salt);
+    return this.ids.of(key);
+  }
+
   /** Notes an asset and gives its id, or undefined where the store will not keep it: players are then not shown it. */
   private async register({ key, hash, size, mime, use, source, handed }: Registration): Promise<string | undefined> {
     if (this.stopped || size <= 0 || size > ASSET_CAPS[use.kind]) return undefined;
     // The round trip before uploads begin is the resting one they are measured against.
     this.runner.limit();
-    const salt = await this.ports.salt.soon();
-    if (salt === null || this.stopped) return undefined;
-    if (this.ids === null || !this.ids.isOf(salt)) this.ids = new AssetIds(salt);
-    const id = await this.ids.of(key);
+    const id = await this.idOf(key);
+    if (id === undefined) return undefined;
     const known = this.queue.get(id);
     if (known?.state === 'refused' || (known?.state === 'failed' && known.source !== null)) return undefined;
     // While the store takes nothing, new assets, and any not stored once nothing goes up, are not shown.
