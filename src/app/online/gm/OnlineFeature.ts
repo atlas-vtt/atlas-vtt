@@ -39,7 +39,6 @@ import { appCampaigns, playedSeats, playSavedTable, type TableCampaigns } from '
 import { carryAssignmentsOver, readLegacyAssignments } from './legacyAssignments.ts';
 import { NO_ASSIGNMENTS, type TokenAssignments } from '../../campaigns/players/tokenAssignments';
 import { appCampaignChoices } from './campaignChoices.ts';
-import { DASHBOARD_VIEW_TYPE } from '../../dashboard-view';
 import { DEFAULT_SETTINGS, onlineSettingsSections, readSettings, type OnlineSettings } from './settings.ts';
 import { t } from '../../i18n';
 import { nameAnnotationAuthors } from '../../annotations/annotationAuthors';
@@ -223,7 +222,6 @@ export class OnlineFeature extends Component {
       api: onlineApi(this.online, () => images.hide()),
       account: this.account,
       campaigns: appCampaignChoices(this.app),
-      openCampaigns: () => void this.app.workspace.getLeaf(true).setViewState({ type: DASHBOARD_VIEW_TYPE, active: true }),
       imageSrc: gmImageSrc(this.app),
       feedback: diagnostics,
       opened: (leaf) => logs.close(leaf),

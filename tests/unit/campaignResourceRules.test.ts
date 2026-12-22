@@ -3,7 +3,7 @@ import { CampaignService } from '../../src/app/campaigns/CampaignService';
 import { StatblockTokenSync } from '../../src/app/plugin/StatblockTokenSync';
 import { TokenCollectionSync } from '../../src/app/plugin/TokenCollectionSync';
 import type { ResourceDefinition, ResourceValue } from '../../src/app/resources/resourceTypes';
-import { createViewAtlasStore } from '../../src/app/storeFactory';
+import { createViewAtlasStore, type ViewAtlasState } from '../../src/app/storeFactory';
 import type { CollectionSettings } from '../../src/app/types/collectionSettingsTypes';
 import { DUNGEON_MAP, playedCampaignWorld, releasePlayedCampaignWorlds, type PlayedCampaignWorld } from '../mocks/playedCampaignWorld';
 import { HP } from '../mocks/resourceFixtures';
@@ -18,6 +18,11 @@ interface OpenMap extends PlayedCampaignWorld {
   /** What the token `hero` holds of each resource. */
   held(): Record<string, ResourceValue> | undefined;
   campaign: CampaignService;
+  /** The token as the scene holds it. */
+  whole(): unknown;
+  /** Changes the token. */
+  token(changes: Parameters<ViewAtlasState['updateToken']>[1]): void;
+  toggle(conditionId: string, on: boolean): void;
   close(): void;
 }
 
@@ -43,6 +48,9 @@ function openMap(dungeon: CollectionSettings, held: Record<string, ResourceValue
     ...world,
     held: () => store.getState().objects.tokens.hero?.resources,
     campaign: new CampaignService(world.campaigns),
+    whole: () => structuredClone(store.getState().objects.tokens.hero),
+    token: (changes) => store.getState().updateToken('hero', changes),
+    toggle: (conditionId, on) => store.getState().setTokensCondition(['hero'], conditionId, on),
     close: () => { rules.destroy(); statblock.destroy(); },
   };
 }
@@ -83,6 +91,22 @@ describe('a linked token while a campaign with a game system is played', () => {
     ofCampaign.campaign.update('saga', { system: { resources: [HP, SLOTS] } });
     await vi.waitFor(() => expect(ofCampaign.held()?.slots).toEqual({ current: 3, max: 3 }));
     ofCampaign.close();
+  });
+
+  it('gives a token back every condition and value it had once the table closes, whatever the campaign shows meanwhile', async () => {
+    const map = openMap({ conditions: [], resources: [HP, SLOTS] }, { hp: { current: 13, max: 20 }, slots: { current: 1, max: 3 } });
+    map.token({ conditions: ['cursed', 'burning'], conditionValues: { burning: 3 } });
+    const before = map.whole();
+    map.play.play('saga');
+    // The campaign's conditions are set and taken off while its table runs.
+    map.toggle('dnd5e-blinded', true);
+    await Promise.resolve();
+    expect(map.whole()).toMatchObject({ conditions: ['cursed', 'burning', 'dnd5e-blinded'], conditionValues: { burning: 3 } });
+    map.toggle('dnd5e-blinded', false);
+    map.play.stop();
+    await Promise.resolve();
+    expect(map.whole()).toEqual(before);
+    map.close();
   });
 
   it('starts no resource of a campaign that is not played: its rules apply only then', async () => {

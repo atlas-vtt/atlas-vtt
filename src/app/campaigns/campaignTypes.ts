@@ -23,6 +23,8 @@ export interface Campaign {
   readonly used?: CampaignUsage;
   /** The game system every map plays by while the campaign is played; without one, each map's collection's. */
   readonly system?: CampaignSystem;
+  /** A game system of its own the campaign keeps while its maps play by their collections' rules (`useCollectionRules`). */
+  readonly restingSystem?: CampaignSystem;
   /** Written by a newer Atlas: read, never changed here. */
   readonly readOnly?: true;
 }

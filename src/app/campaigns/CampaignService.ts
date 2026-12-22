@@ -49,23 +49,34 @@ export class CampaignService {
 
   /**
    * Sets the campaign's settings; a field given as undefined is removed. `system` is changed field
-   * by field, and must leave a system Atlas can read (`readCampaignSystem`).
+   * by field, and must leave a system Atlas can read (`readCampaignSystem`). A resting system is
+   * replaced whole: the change was made without it in sight.
    */
   update(id: string, changes: CampaignChanges): void {
     if (changes.description !== undefined && changes.description.length > MAX_CAMPAIGN_DESCRIPTION) throw new Error('The description is too long.');
     const { system, ...rest } = changes;
     const before = this.storage.entries().find((entry) => entry.id === id);
-    if (system !== undefined && readCampaignSystem(withSystemChanges(before?.system, system)) === undefined) throw new Error('Not a game system.');
+    const changed = (stored: StoredCampaign | undefined): unknown => withSystemChanges(stored?.useCollectionRules === true ? undefined : stored?.system, system ?? {});
+    if (system !== undefined && readCampaignSystem(changed(before)) === undefined) throw new Error('Not a game system.');
     this.modify(id, (stored) => {
       const next: StoredCampaign = { ...stored };
       for (const [key, value] of Object.entries(rest)) {
         if (value === undefined || value === '') delete next[key];
         else next[key] = value;
       }
-      if (system !== undefined) next.system = withSystemChanges(stored.system, system);
+      if (system !== undefined) next.system = changed(stored);
       else if ('system' in changes) delete next.system;
+      if ('system' in changes) delete next.useCollectionRules;
       return next;
     });
+  }
+
+  /**
+   * Lets every map of the campaign play by its collection's rules (`on`), or by the campaign's own
+   * game system again. The campaign keeps its system either way, so nothing the GM set is lost.
+   */
+  useCollectionRules(id: string, on: boolean): void {
+    this.modify(id, ({ useCollectionRules: _before, ...stored }) => (on ? { ...stored, useCollectionRules: true } : stored));
   }
 
   /**

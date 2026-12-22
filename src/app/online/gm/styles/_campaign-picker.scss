@@ -30,12 +30,26 @@ $search-clear-inset: calc((#{$online-control} - #{$search-clear-size}) / 2);
   }
 
   .atlas-online-campaigns__note,
-  .atlas-online-campaigns__system {
+  .atlas-online-rules__note {
     padding: 0 $online-text-inset;
   }
 
-  .atlas-online-campaigns > .atlas-online-button {
+  .atlas-online-campaigns__note.is-error {
+    color: var(--text-error);
+  }
+
+  // The name of a vault's first campaign, as tall as the controls around it.
+  .atlas-online-new-campaign {
     width: 100%;
+    height: $online-control;
+  }
+
+  // Whose rules the maps play by: the panel's rhythm, its track as round as a control.
+  .atlas-online-rules {
+    display: flex;
+    flex-direction: column;
+    flex: none;
+    gap: $spacing-xs;
   }
 
   // The search, framed as a field: a magnifier, the text and a button that clears it.

@@ -3,7 +3,7 @@ import { handledByAnotherControl } from '../../../keyboard/tooltipEscape';
 import { selectedTokenIds, type ObservedStore } from '../atlasView.ts';
 import { sceneStoreOf } from '../mapViewOf.ts';
 import { accountActions, MENU_WIDTH, renderMenu, type MenuActions } from './ConnectionMenu.ts';
-import { campaignPick, type CampaignPick } from './campaignPicker.ts';
+import { CampaignStep } from './campaignStep.ts';
 import { DockButton } from './dockButton.ts';
 import type { DockDeps } from './dockDeps.ts';
 import { copyText, detached, inOwnPlace, isInsideControl, isPlaced, place, roomAbove, rowOf, BAR_GAP } from './dockDom.ts';
@@ -16,7 +16,7 @@ import { InviteQr } from './inviteQr.ts';
 import { KNOCK_ROOM, knockCards, KnockStack, restCards, stackCards } from './knockStack.ts';
 import { DockSurface } from './dockSurface.ts';
 import { PANEL_WIDTH, panelView, renderPanel, type PanelActions } from './OnlinePanel.ts';
-import { badgeOf, isRunning, menuModel, tableTitle, tooltipOf, type OnlineSnapshot, type SceneFacts } from './panelModel.ts';
+import { badgeOf, isRunning, menuModel, tooltipOf, type OnlineSnapshot, type SceneFacts } from './panelModel.ts';
 import { t } from '../../../i18n';
 
 export type { DockDeps } from './dockDeps.ts';
@@ -43,10 +43,8 @@ export class Dock {
   private readonly surface: DockSurface;
   private readonly surfaceId = `atlas-online-surface-${++nextSurface}`;
   private state: DockState = CLOSED;
-  /** The campaign the GM picked for the next table; null until they pick one. */
-  private picked: string | null = null;
-  /** What the GM typed into the campaign search; empty again whenever the menu closes. */
-  private query = '';
+  /** The start menu's campaign step: what the GM picked and typed there. */
+  private readonly campaign: CampaignStep;
   private table: TableFacts;
   private view: ViewFacts;
   private layer: HTMLElement | null = null;
@@ -62,6 +60,12 @@ export class Dock {
     this.container = container;
     this.store = store;
     this.deps = deps;
+    this.campaign = new CampaignStep({
+      campaigns: deps.campaigns,
+      mapPath: () => (store.getState() as ViewStoreState).mapPath ?? null,
+      redraw: () => this.redraw(),
+      start: (campaignId) => deps.api.start(leaf, campaignId),
+    });
     this.feedback = new FeedbackDraft(deps.feedback, () => this.update());
     // Made in the view's own document (a popout's too), then kept apart until the row is there.
     this.root = detached(container, { cls: 'atlas-online-dock' });
@@ -234,14 +238,14 @@ export class Dock {
   }
 
   private drawMenu(layer: HTMLElement, snapshot: OnlineSnapshot, scene: SceneFacts, fresh: boolean): string {
-    const model = menuModel(snapshot, scene, this.deps.account.view(), this.qr.isOpen, this.pick());
+    const model = menuModel(snapshot, scene, this.deps.account.view(), this.qr.isOpen, this.campaign.pick(snapshot.campaignId));
     const key = JSON.stringify(model);
     if (fresh || key !== this.shownKey) renderMenu(layer, model, this.menuActions());
     return key;
   }
 
   private drawPanel(layer: HTMLElement, snapshot: OnlineSnapshot, scene: SceneFacts, fresh: boolean): string {
-    const view = panelView(snapshot, scene, this.feedback.view(), this.qr.isOpen, tableTitle(snapshot, this.pick()));
+    const view = panelView(snapshot, scene, this.feedback.view(), this.qr.isOpen, this.campaign.pick(snapshot.campaignId));
     const key = JSON.stringify(view);
     if (fresh || key !== this.shownKey) renderPanel(layer, view, this.panelActions(scene));
     return key;
@@ -253,7 +257,7 @@ export class Dock {
     this.layer = null;
     this.layerKind = 'closed';
     this.shownKey = '';
-    this.query = '';
+    this.campaign.closed();
     this.surface.close();
   }
 
@@ -266,30 +270,12 @@ export class Dock {
     };
   }
 
-  /** The campaigns, and the one the next table would play. */
-  private pick(): CampaignPick {
-    return campaignPick(this.deps.campaigns.list(), this.picked, this.query);
-  }
-
   private menuActions(): MenuActions {
     return {
       ...accountActions(this.deps.account),
       ...gateRowActions(this.deps.api),
-      start: () => {
-        const chosen = this.pick().chosen;
-        if (chosen !== null) this.deps.api.start(this.leaf, chosen);
-      },
-      choose: (campaignId) => {
-        this.picked = campaignId;
-        this.update();
-      },
-      search: (query) => {
-        this.query = query;
-      },
-      openCampaigns: () => {
-        this.go(close(this.state), false);
-        this.deps.openCampaigns();
-      },
+      ...this.campaign.actions,
+      useRules: (owner) => this.campaign.useRules(owner, this.deps.api.snapshot().campaignId),
       stop: () => this.deps.api.stop(),
       share: () => this.deps.api.share(this.leaf),
       copy: () => copyText(this.root, this.deps.api.snapshot().link ?? ''),

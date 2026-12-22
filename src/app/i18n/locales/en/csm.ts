@@ -4,6 +4,7 @@ export const csm = {
   'csm.close': 'Close settings',
   'csm.playedCampaign': 'While {name} is played, every map uses its game system.',
   'csm.playedCampaignEdit': 'Edit campaign rules',
+  'csm.playedCampaignUseCollection': 'Use the collection\'s rules',
   'csm.conditions.add': 'Add condition',
   'csm.conditions.chooseIcon': 'Choose icon',
   'csm.conditions.column': 'Condition',

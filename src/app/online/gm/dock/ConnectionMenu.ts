@@ -7,6 +7,7 @@ import { gateEntries, renderCodeRow, renderPausedRow, type GateRowActions } from
 import { renderImageRow, type ImageRowActions } from './imageRow.ts';
 import type { MenuModel } from './panelModel.ts';
 import { addPlayerRow, linkEntries, type AddPlayerActions, type LinkActions } from './prompts.ts';
+import { renderRulesChoice } from './rulesChoice.ts';
 import { t } from '../../../i18n';
 
 /** What the menu's buttons do. */
@@ -56,6 +57,7 @@ export function renderMenu(layer: HTMLElement, model: MenuModel, actions: MenuAc
   renderImageRow(layer, model.imageShown, actions);
   if (model.link !== null) inviteRow(layer, () => actions.copy(), { open: model.qr, toggle: () => actions.toggleQr() }, linkEntries(layer, actions, redraw));
   renderCodeRow(layer, model.gate);
+  renderRulesChoice(layer, model.rules, actions);
   addPlayerRow(layer, actions, redraw);
   if (!model.isShared) {
     const share = textButton(layer, t('online.share'), () => actions.share());

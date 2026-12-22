@@ -7,6 +7,7 @@ import { resourceUrl, sceneThumbnailUrl } from '../../react/components/dashboard
 import { campaignActivity } from '../../react/components/dashboard/relativeTime';
 import { AssetService } from '../../services/AssetService';
 import { fnv1a32 } from '../../utils/hashing';
+import { appTableRules, type RulesOwner, type TableRules } from './tableRules.ts';
 import { REFRESH_ASSETS, SCENE_THUMBNAIL_UPDATED } from '../../services/assetEvents';
 
 /** A campaign a table can be started on, as the start menu shows it. */
@@ -21,14 +22,20 @@ export interface CampaignChoice {
   readonly art: string | null;
   /** A hue of its own (0–359) for a campaign without a world map, as the dashboard tints it. */
   readonly hue: number;
-  /** Whether it keeps a game system of its own, which every map then plays by in place of its collection's. */
-  readonly ownSystem: boolean;
 }
 
 /** The campaigns tables can be started on, and their changes. */
 export interface CampaignChoices {
   /** Every campaign, the most recently played first; null while the campaigns are not read yet. */
   list(): readonly CampaignChoice[] | null;
+  /** Why no campaign can be called `name`, or null where one can. */
+  nameError(name: string): string | null;
+  /** Makes a campaign and gives its id. */
+  create(name: string): string;
+  /** Whose rules the maps of the campaign play by, asked on the map at `mapPath`; null where there is no choice. */
+  rules(campaignId: string, mapPath: string | null): TableRules | null;
+  /** Lets its maps play by its own game system, or by their collections'. */
+  useRules(campaignId: string, owner: RulesOwner): void;
   onChange(listener: () => void): () => void;
 }
 
@@ -76,9 +83,17 @@ export function appCampaignChoices(app: App): CampaignChoices {
     players: players?.of(campaign.id).players.length ?? 0,
     art: artOf(campaign.worldMap),
     hue: fnv1a32(campaign.id) % 360,
-    ownSystem: campaign.system !== undefined,
   });
+  const service = (): CampaignService => {
+    const files = CampaignFiles.forApp(app);
+    if (files === undefined) throw new Error('The campaigns are not open.');
+    return new CampaignService(files);
+  };
   return {
+    nameError: (name) => service().nameError(name),
+    create: (name) => service().create(name).id,
+    rules: (campaignId, mapPath) => appTableRules(app, campaignId, mapPath),
+    useRules: (campaignId, owner) => service().useCollectionRules(campaignId, owner === 'collection'),
     list: () => {
       const files = CampaignFiles.forApp(app);
       if (files === undefined || !files.isLoaded()) return null;

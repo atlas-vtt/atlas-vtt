@@ -37,7 +37,7 @@ export function parseCampaign(stored: StoredCampaign): Campaign | null {
     ...(isAssetId(stored.worldMap) && { worldMap: stored.worldMap }),
     ...(isAssetId(stored.lastScene) && { lastScene: stored.lastScene }),
     ...(used !== undefined && { used }),
-    ...(system !== undefined && { system }),
+    ...(system !== undefined && (stored.useCollectionRules === true ? { restingSystem: system } : { system })),
     ...(typeof stored.format === 'number' && stored.format > CAMPAIGN_FORMAT && { readOnly: true as const }),
   };
 }

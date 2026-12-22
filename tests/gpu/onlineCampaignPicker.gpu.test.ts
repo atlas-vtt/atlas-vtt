@@ -25,7 +25,7 @@ const CHOICES: CampaignChoice[] = [
 ];
 
 const actions = (): MenuActions => ({
-  start: vi.fn(), choose: vi.fn(), search: vi.fn(), openCampaigns: vi.fn(), signIn: vi.fn(), cancelSignIn: vi.fn(), reopenSignIn: vi.fn(), signOut: vi.fn(), retry: vi.fn(), openAccountPage: vi.fn(), update: vi.fn(),
+  start: vi.fn(), choose: vi.fn(), search: vi.fn(), typeName: vi.fn(), useRules: vi.fn(), signIn: vi.fn(), cancelSignIn: vi.fn(), reopenSignIn: vi.fn(), signOut: vi.fn(), retry: vi.fn(), openAccountPage: vi.fn(), update: vi.fn(),
   newCode: vi.fn(), setRequireCode: vi.fn(), setAskToJoin: vi.fn(), hideImage: vi.fn(), addPlayer: vi.fn(), newLink: vi.fn(),
   stop: vi.fn(), share: vi.fn(), copy: () => Promise.resolve(true), toggleQr: vi.fn(),
 });
@@ -104,10 +104,10 @@ describe('the start menu\'s campaign step', () => {
     await page.screenshot({ path: '__screenshots__/atlas-online-campaign-picker-none.png', element: none });
   });
 
-  it('offers the dashboard where the vault has no campaigns', async () => {
+  it('takes the first campaign\'s name where the vault has none, over a Start that can be pressed', async () => {
     const surface = mount('dark', []);
-    expect(surface.querySelector('.atlas-online-campaigns .atlas-online-button')?.textContent).toBe('Open dashboard');
-    expect(surface.querySelector<HTMLButtonElement>('[data-focus-key="start"]')?.disabled).toBe(true);
+    expect(surface.querySelector<HTMLInputElement>('[data-focus-key="campaign-name"]')!.getBoundingClientRect().height).toBeGreaterThan(20);
+    expect(surface.querySelector<HTMLButtonElement>('[data-focus-key="start"]')?.disabled).toBe(false);
     await page.screenshot({ path: '__screenshots__/atlas-online-campaign-picker-empty.png', element: surface });
   });
 });
