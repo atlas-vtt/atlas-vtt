@@ -130,14 +130,49 @@ describe('a soft fog edge where the canvas has no filter', () => {
     return alphas(c);
   };
 
-  it.each([1.5, 5, 12, 40])('fades as with the filter (blur %s)', (edge) => {
+  const mostApart = (a: Uint8ClampedArray, b: Uint8ClampedArray): number => a.reduce((most, alpha, i) => Math.max(most, Math.abs(alpha - b[i]!)), 0);
+
+  // The filter of a wide blur is Chromium's own approximation, some 5 % off the true fade at its worst
+  it.each([[1.5, 3], [5, 14], [12, 14], [40, 14]])('fades as with the filter (blur %s)', (edge, most) => {
     const filtered = drawn(edge);
     without();
     const shadowed = drawn(edge);
-    let apart = 0;
-    for (let i = 0; i < filtered.length; i++) apart = Math.max(apart, Math.abs(filtered[i]! - shadowed[i]!));
-    expect(apart).toBeLessThanOrEqual(3);
+    expect(mostApart(filtered, shadowed)).toBeLessThanOrEqual(most);
     expect(shadowed.some((alpha) => alpha > 20 && alpha < 235)).toBe(true);
+  });
+
+  it.each([5, 12, 40])('fades as a normal distribution does (blur %s)', (edge) => {
+    without();
+    const c = compositor(edge);
+    c.composite({ paint: rect('paint', 1, 0, 0, SIDE / 2, SIDE) });
+    const fog = alphas(c);
+    // The share of the distribution past each pixel's middle, summed in tenths of a pixel
+    const past = (from: number): number => {
+      let sum = 0;
+      for (let at = from; at < from + 6 * edge + SIDE; at += 0.1) sum += Math.exp(-(at * at) / (2 * edge * edge));
+      return (sum * 0.1) / (edge * Math.sqrt(2 * Math.PI));
+    };
+    for (let x = 4; x < SIDE; x += 4) expect(Math.abs(alphaAt(fog, x, SIDE / 2) - 255 * past(x + 0.5 - SIDE / 2)), `${x}`).toBeLessThan(8);
+  });
+
+  it('fades by the shadow where the filter is there and blurs nothing', () => {
+    const filtered = drawn(3);
+    Object.defineProperty(CanvasRenderingContext2D.prototype, 'filter', { configurable: true, get: () => 'none', set: () => undefined });
+    forgetBlurWay();
+    expect(mostApart(filtered, drawn(3))).toBeLessThanOrEqual(3);
+  });
+
+  // Safari has drawn a shadow whose blur is past 8 narrower than asked
+  it.each([5, 40])('asks no shadow for a wide blur (blur %s)', (edge) => {
+    without();
+    const setter = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'shadowBlur')!.set!;
+    const asked: number[] = [];
+    vi.spyOn(CanvasRenderingContext2D.prototype, 'shadowBlur', 'set').mockImplementation(function (this: CanvasRenderingContext2D, value: number) {
+      asked.push(value);
+      setter.call(this, value);
+    });
+    expect(drawn(edge).some((alpha) => alpha > 20 && alpha < 235)).toBe(true);
+    expect(Math.max(...asked)).toBeLessThanOrEqual(8);
   });
 
   it('keeps the fog whole with a hard edge where the shadow does not blur either', () => {
