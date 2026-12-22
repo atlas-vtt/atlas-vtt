@@ -195,4 +195,9 @@ export const online: Translation = {
   'online.doorAskHeading': '{player} pide abrir esta puerta',
   'online.doorAskAllow': 'Abrirla',
   'online.doorAskDeny': 'Dejarla cerrada',
+  'online.rest.approveAll': 'Aprobar todos',
+  'online.rest.finish': 'Descansar ya',
+  'online.rest.party': 'Descanso del grupo',
+  'online.rest.untaken': '{names} ({rest}): aquí tiene que elegir el jugador.',
+  'online.rest.waiting': '{rest}: faltan {names}',
 };

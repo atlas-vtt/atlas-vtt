@@ -88,6 +88,20 @@ export function restCards(rests: readonly RestCard[], actions: RestActions): Sta
   }));
 }
 
+/** A card over the requests for one rest where several wait: approves them together, once each of them takes an answer. */
+export function sameRestCards(rests: readonly RestCard[], actions: RestActions): StackCard[] {
+  return [...new Set(rests.map((rest) => rest.button))].flatMap((button): StackCard[] => {
+    const same = rests.filter((rest) => rest.button === button);
+    if (same.length < 2) return [];
+    const name = `${same.length} × ${button}`;
+    return [{
+      key: `rests:${button}`, label: name, before: '', name, text: '', about: same.map((rest) => rest.character).join(', '),
+      armed: same.every((rest) => rest.armed), answered: same.some((rest) => rest.answered),
+      actions: [{ text: t('online.rest.approveAll'), kind: 'cta', run: () => actions.approveAll(button) }],
+    }];
+  });
+}
+
 /** Every card in the order the cards came (`order`, their keys), so a new card goes above those that were there. */
 export function stackCards(cards: readonly StackCard[], order: readonly string[]): StackCard[] {
   const place = (card: StackCard): number => {

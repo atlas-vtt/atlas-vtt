@@ -27,6 +27,7 @@
  *     - an ability carries uses of its own (`AbilityEntry.counter`, spent with `book-ability` `use`) and is sorted and moved between its component's tabs (`move`) (`ABILITY_ORDER_GM_LEVEL`).
  *     - a value says it may be added to the next roll (`SheetValue.adds`): the page adds it to the formula it sends.
  *     - dice roll while no scene is shared (`table-dice`, a roll that names `NO_SCENE`).
+ *     - the GM calls a rest for the party (`book-rest-call`), which a request answers by naming it (`BookRestMessage.call`).
  *     - links of the GM's texts open notes (`book-links`, `note-ask`, `linked-note`), an ability or item is posted to the log (`log-post`, the `post` entry), and a section of the sheet says it stands with the abilities (`SheetFrame.place`).
  */
 export const GM_LEVEL = 20;

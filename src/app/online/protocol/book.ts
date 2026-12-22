@@ -3,7 +3,7 @@ import { distinct, isBookId, isBookTime, MAX_BOOK_ITEMS, parseBookItem, parseLis
 import { MAX_BOOK_PINS, parseBookPin, type BookPin, type BookQuest } from './bookMap.ts';
 import { isPartyMessageType, isPartyMoveType, parsePartyMessage, parsePartyMove, type PartyMessage, type PartyMove } from './bookParty.ts';
 import { isBookPartType, parseBookPart, parseQuests, parseWorldMap, type BookPartMessage, type BookWorldMap } from './bookParts.ts';
-import { parseBookRestAnswer, type BookRestAnswer } from './bookRest.ts';
+import { parseBookRestAnswer, parseBookRestCall, type BookRestAnswer, type BookRestCall } from './bookRest.ts';
 import { DEFAULT_BOOK_SLOTS, parseBookSlots, parseEquipped, parseSlotMessage, settledEquipped, type BookSlots, type Equipped, type SlotMessage } from './bookSlots.ts';
 import { parseBookStatblock, type BookStatblockMessage } from './bookStatblock.ts';
 import {
@@ -81,7 +81,7 @@ export type BookMessage =
   | BookStatblockMessage
   | BookPartMessage
   | PartyMessage
-  | BookRestAnswer;
+  | BookRestAnswer | BookRestCall;
 
 /** What a player writes into their own book. The GM keeps it and answers a refused one with the whole book. */
 export type PlayerBookMessage =
@@ -111,7 +111,7 @@ export interface BookTokenMessage {
   readonly token: string;
 }
 
-const GM_TYPES: readonly unknown[] = ['book', 'book-sheet', 'book-item', 'book-statblock', 'book-map', 'book-quests', 'book-rest-answer'];
+const GM_TYPES: readonly unknown[] = ['book', 'book-sheet', 'book-item', 'book-statblock', 'book-map', 'book-quests', 'book-rest-answer', 'book-rest-call'];
 const PLAYER_TYPES: readonly unknown[] = ['book-item-delete', 'book-note', 'book-note-delete', 'book-pin', 'book-pin-delete', 'book-purse', 'book-resource', 'book-field', 'book-ability', 'book-list', 'book-refill', 'book-equip', 'book-slots'];
 
 export const isBookType = (t: unknown): t is BookMessage['t'] => GM_TYPES.includes(t) || isPartyMessageType(t);
@@ -163,6 +163,7 @@ export function parseBookMessage(value: Record<string, unknown>): BookMessage | 
   if (isBookPartType(value.t)) return parseBookPart(value);
   if (isPartyMessageType(value.t)) return parsePartyMessage(value);
   if (value.t === 'book-rest-answer') return parseBookRestAnswer(value);
+  if (value.t === 'book-rest-call') return parseBookRestCall(value);
   const item = value.t === 'book-item' ? parseBookItem(value.item) : null;
   return item === null ? null : { t: 'book-item', item };
 }

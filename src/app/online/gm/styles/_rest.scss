@@ -1,0 +1,49 @@
+// A rest for the party under the players (`partyRestRow.ts`): which, who, and whom it waits for.
+@use '../../../../../styles/tokens' as *;
+@use '../../../../../styles/mixins' as *;
+@use 'online' as *;
+
+.atlas-online-dock {
+  .atlas-online-rest--draft {
+    display: flex;
+    flex-direction: column;
+    flex: none;
+    gap: $spacing-s;
+  }
+
+  .atlas-online-rest__choice,
+  .atlas-online-rest__answers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: $spacing-xs;
+  }
+
+  .atlas-online-rest__answers {
+    justify-content: flex-end;
+  }
+
+  .atlas-online-rest__who {
+    display: flex;
+    flex-direction: column;
+    max-height: 160px;
+    overflow-y: auto;
+    padding-left: $online-text-inset;
+  }
+
+  .atlas-online-rest__character {
+    display: flex;
+    align-items: center;
+    gap: $spacing-s;
+    min-height: var(--input-height);
+    font-size: $font-ui-small;
+
+    > bdi {
+      min-width: 0;
+      @include atlas-truncate;
+    }
+  }
+
+  .atlas-online-rest--draft:last-child .atlas-online-corner-button:last-child {
+    @include atlas-panel-inset-radius($spacing-s, bottom-right);
+  }
+}

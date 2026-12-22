@@ -11,6 +11,7 @@ import { sheetOf } from './bookSheet.ts';
 import { placedSheetValues } from './placedResources.ts';
 import { trackedSheetValues } from './trackedSheet.ts';
 import { applyBookMessage, EMPTY_BOOK } from './bookStore.ts';
+import { t } from '../../../i18n';
 import { Characters, type CharacterInputs, type PlayedCharacter } from './characters.ts';
 import type { DrawnStatblock } from './statblockSheet.ts';
 import { SettledPanelWidth } from './settledPanelWidth.ts';
@@ -126,7 +127,9 @@ export class BookShare {
       rests: ports.rests, cards: ports.cards, randomId: () => ports.randomId(),
       answer: (player, request, outcome) => ports.send({ t: 'book-rest-answer', request, outcome }, player),
       character: (player) => this.characters.of(player),
-      played: () => this.characters.all(),
+      played: () => this.characters.all(), playedBy: () => this.characters.playedBy(),
+      isOnline: (player) => this.isOnline(player), call: (player, call) => ports.send(call, player),
+      untaken: (names, rest) => ports.notice(t('online.rest.untaken', { names: names.join(', '), rest })),
       mayWrite: (player) => this.isOnline(player) && this.rate.take(player, ports.now()),
       resend: (player) => this.whileRunning(() => this.resendStatblock(player)),
       changed: () => ports.cardsChanged(),
@@ -247,6 +250,7 @@ export class BookShare {
     if (body.t === 'book-parts') {
       this.parts.add(from);
       this.party.reads(from, body.bag === true);
+      this.rests.party.reached(from);
       if (this.mapForms.draws(from, { tiles: body.tiles === true, fog: body.fog === true })) this.passes.of([from]);
       return true;
     }

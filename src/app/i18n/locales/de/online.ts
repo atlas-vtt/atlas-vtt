@@ -195,4 +195,9 @@ export const online: Translation = {
   'online.doorAskHeading': '{player} möchte diese Tür öffnen',
   'online.doorAskAllow': 'Öffnen',
   'online.doorAskDeny': 'Geschlossen lassen',
+  'online.rest.approveAll': 'Alle erlauben',
+  'online.rest.finish': 'Jetzt rasten',
+  'online.rest.party': 'Rast für alle',
+  'online.rest.untaken': '{names} ({rest}): Hier muss der Spieler selbst wählen.',
+  'online.rest.waiting': '{rest}: es fehlen {names}',
 };

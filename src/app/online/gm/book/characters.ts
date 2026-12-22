@@ -93,6 +93,11 @@ export class Characters {
     return true;
   }
 
+  /** Every player who plays a character now, with it. */
+  playedBy(): { player: string; character: PlayedCharacter }[] {
+    return [...this.played].map(([player, character]) => ({ player, character }));
+  }
+
   /** Every character played now. */
   all(): PlayedCharacter[] {
     return [...this.played.values()];

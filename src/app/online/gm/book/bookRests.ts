@@ -1,6 +1,7 @@
-import { isRestId, parseBookRestMessage, type BookRestPick } from '../../protocol/index.ts';
+import { isRestId, parseBookRestMessage, type BookRestCall, type BookRestPick } from '../../protocol/index.ts';
 import type { PickRequest } from '../../../recovery/restOffer';
 import type { ArmedCards } from '../armedCards.ts';
+import { PartyRest } from './PartyRest.ts';
 import { CharacterRests, restAllies } from './characterRests.ts';
 import type { PlayedCharacter } from './characters.ts';
 import type { RestAlly, RestGate } from './restGate.ts';
@@ -21,6 +22,13 @@ export interface BookRestsHost {
   character(player: string): PlayedCharacter | null;
   /** Every character played at the table now. */
   played(): readonly PlayedCharacter[];
+  /** The same, each with its player. */
+  playedBy(): readonly { readonly player: string; readonly character: PlayedCharacter }[];
+  isOnline(player: string): boolean;
+  /** Tells a player that the GM calls a rest, or no longer. */
+  call(player: string, call: BookRestCall): void;
+  /** Tells the GM whose rest could not be taken as called. */
+  untaken(names: readonly string[], rest: string): void;
   /** Whether a player is connected and within their rate of writes into their book. */
   mayWrite(player: string): boolean;
   /** The player is sent their statblock again, whatever it reads. */
@@ -41,6 +49,8 @@ export interface BookRestsHost {
 export class BookRests {
   private readonly sheets: CharacterRests;
   private readonly requests: RestRequests;
+  /** The rest the GM calls for the party. */
+  readonly party: PartyRest;
 
   constructor(private readonly host: BookRestsHost) {
     this.sheets = new CharacterRests({ randomId: () => host.randomId(), offers: (path, character) => host.rests.offers(path, character) });
@@ -55,6 +65,15 @@ export class BookRests {
       },
       changed: () => host.changed(),
     }, host.cards);
+    this.party = new PartyRest({
+      rests: host.rests, randomId: () => host.randomId(), played: () => host.playedBy(), allies: (character) => this.alliesOf(character), isOnline: (player) => host.isOnline(player),
+      send: (player, call) => host.call(player, call), untaken: (names, rest) => host.untaken(names, rest), changed: () => host.changed(),
+      rested: (player, character) => {
+        this.sheets.forget(character);
+        this.party.forget();
+        host.resend(player);
+      },
+    });
   }
 
   /** The statblock a character's player is sent, with the character's buttons where it has any. */
@@ -69,6 +88,11 @@ export class BookRests {
 
   approve(key: string): void {
     this.requests.approve(key);
+  }
+
+  /** The GM approves every request for the rest `button` that takes an answer now, in one press. */
+  approveAll(button: string): void {
+    for (const { key } of this.requests.view().filter((card) => card.button === button)) this.requests.approve(key);
   }
 
   decline(key: string): void {
@@ -89,10 +113,11 @@ export class BookRests {
     const key = this.sheets.characterOf(message.character);
     const path = character?.statblockPath ?? null;
     const picks = character === null ? null : this.picksOf(character, message.picks ?? []);
-    const asked = character !== null && key === character.key && path !== null && picks !== null && this.requests.ask({
-      player: from, request: message.request, character: key, characterId: message.character, name: character.sheet.name || UNNAMED, path,
-      ask: { button: message.button, spends: message.spends, ...(picks.length > 0 && { picks }) },
-    });
+    const fits = character !== null && key === character.key && path !== null && picks !== null;
+    const ask = { button: message.button, spends: message.spends, ...(picks !== null && picks.length > 0 && { picks }) };
+    const taken = fits ? this.party.answer(from, key, message.call, ask) : null;
+    if (taken !== null) return void taken.then((outcome) => this.host.answer(from, message.request, outcome));
+    const asked = fits && this.requests.ask({ player: from, request: message.request, character: key, characterId: message.character, name: character.sheet.name || UNNAMED, path, ask });
     if (!asked) this.host.answer(from, message.request, 'refused');
   }
 
@@ -118,6 +143,7 @@ export class BookRests {
   /** A note may read otherwise (every note for null): what characters offer is read again. */
   changed(): void {
     this.sheets.forget();
+    this.party.forget();
   }
 
   /** A player left the table: their requests go, unanswered. */

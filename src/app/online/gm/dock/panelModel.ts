@@ -1,6 +1,8 @@
 import { playerTone } from '../../protocol/index.ts';
 import type { WorkspaceLeaf } from 'obsidian';
 import type { AccountView } from '../account/accountView.ts';
+import type { PartyRest } from '../book/PartyRest.ts';
+import { partyRestApi, type PartyRestApi } from './partyRestModel.ts';
 import type { RestCard } from '../book/restRequests.ts';
 import type { GateActions, GateView } from '../joinGate.ts';
 import { gateRowsOf, type GateRows } from './gateRows.ts';
@@ -76,6 +78,8 @@ export interface AddedPlayer {
 /** What the GM does with a player's rest request: nothing while its card has not stood long enough to be meant. */
 export interface RestActions {
   approve(key: string): void;
+  /** Approves every request for the rest `button` in one press. */
+  approveAll(button: string): void;
   decline(key: string): void;
 }
 
@@ -113,6 +117,7 @@ export interface OnlineApi {
   readonly gate: GateActions;
   /** The GM's answers to players' rest requests, by card key; nothing happens while no table runs. */
   readonly rests: RestActions;
+  readonly partyRest: PartyRestApi;
   onChange(listener: () => void): () => void;
 }
 
@@ -123,7 +128,7 @@ export type ControlSource = Pick<OnlineControl, 'onChange' | 'status' | 'link' |
     readonly sharedStore: { getState(): { readonly objects: { readonly tokens: Readonly<Record<string, SceneToken>> } } } | null;
     readonly presentedName: string | null;
     readonly gate: GateActions & { view(): GateView };
-    readonly rests: RestActions & { cards(): readonly RestCard[] };
+    readonly rests: RestActions & { cards(): readonly RestCard[]; readonly party: Pick<PartyRest, 'options' | 'view' | 'start' | 'finish' | 'end'> };
     cardOrder(): readonly string[];
     readonly image: { readonly isShown: boolean };
     readonly closesAt: number | null;
@@ -194,8 +199,10 @@ export function onlineApi(control: ControlSource, hideImage: () => void): Online
     },
     rests: {
       approve: (key) => control.table?.rests.approve(key),
+      approveAll: (button) => control.table?.rests.approveAll(button),
       decline: (key) => control.table?.rests.decline(key),
     },
+    partyRest: partyRestApi(() => control.table?.rests.party ?? null),
     onChange: (listener) => control.onChange(listener),
   };
 }
