@@ -63,14 +63,18 @@ function elementEnd(text: string, name: string, at: number, ends: boolean): numb
   return blank < 0 ? text.length : at + blank;
 }
 
-/** What is written for a tag at `at`: the box a checkbox draws, a break, or nothing. */
+/** The marks a checkbox is drawn by on the page, the only tags a text is sent with: Atlas's own words, never the note's. */
+const EMPTY_BOX = '<input type="checkbox">';
+const TICKED_BOX = '<input type="checkbox" checked>';
+
+/** What is written for a tag at `at`: a checkbox's mark, a break, or nothing. */
 function tagWords(text: string, at: number, name: string, attributes: string): string {
-  if (name.toLowerCase() === 'input') return /\btype\s*=\s*["']?\s*checkbox\b/i.test(attributes) ? /(?:^|\s)checked(?=[\s=/]|$)/i.test(attributes) ? '\u2611\uFE0E' : '\u2610' : '';
+  if (name.toLowerCase() === 'input') return /\btype\s*=\s*["']?\s*checkbox\b/i.test(attributes) ? /(?:^|\s)checked(?=[\s=/]|$)/i.test(attributes) ? TICKED_BOX : EMPTY_BOX : '';
   if (name.toLowerCase() === 'br' && !HELD_TOGETHER.test(text.slice(text.lastIndexOf('\n', at) + 1, at))) return '\n';
   return APART.test(name) ? ' ' : '';
 }
 
-/** A text with the words between its tags of HTML in place of them: no tag is written out, and what a page would not show goes with its tag. The angle brackets around a link's address stay for the link to be read. */
+/** A text with the words between its tags of HTML in place of them: no tag of its own is written out, and what a page would not show goes with its tag. The angle brackets around a link's address stay for the link to be read. */
 export function withoutTags(text: string): string {
   /** Where the last end tag of each kind stands, looked for once. */
   const lastEnds = new Map<string, number>();

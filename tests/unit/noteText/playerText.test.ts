@@ -32,8 +32,8 @@ describe('a text rewritten for a player', () => {
     expect(read('[![](gm/a.png)](Y.md)').text).toBe('![[image-1]]');
   });
 
-  it('writes no tag, only the words between them, a break where one stands and a checkbox as the box it draws', () => {
-    expect(read('<b class="x">bold</b> <INPUT disabled type=checkbox CHECKED/> <input type="checkbox" id="checked">').text).toBe('bold \u2611\uFE0E \u2610');
+  it('writes no tag, only the words between them, a break where one stands and a checkbox as a mark of its own', () => {
+    expect(read('<b class="x">bold</b> <INPUT disabled type=checkbox CHECKED/> <input type="checkbox" id="checked">').text).toBe('bold <input type="checkbox" checked> <input type="checkbox">');
     expect(read('Roses<br>Violets\n- one<br/>two\n<p>a</p><p>b</p>').text).toBe('Roses\nViolets\n- one two\n a  b');
   });
 
