@@ -63,7 +63,7 @@ export interface VisibleResource {
   slot: number;
 }
 
-/** How rules read a resource: which way it counts and the statblock field that gives its maximum, as `drains:hp`. */
+/** How rules read a resource: which way it counts and the statblock field that gives its maximum, as `drains:hp` (`readingOf`). */
 export type Reading = `${ResourceDirection}:${string}`;
 
 /** A value with whether its maximum was set by hand. */

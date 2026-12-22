@@ -3,7 +3,8 @@ import { collectionRulesForMap, rulesForMap, type MapRules, type RulesLookup } f
 import type { CollectionSettings } from '../types/collectionSettingsTypes';
 import type { SystemPreset } from '../types/systemPresetTypes';
 import { HP_RESOURCE, withLegacyBars } from './resourceDefinitions';
-import { readingOf, readingParts } from './otherReadings';
+import { readingParts } from './otherReadings';
+import { isHitPointsKey, normalizedKey } from './resourceFields';
 import { MAX_RESOURCES, type Reading, type ResourceDefinition } from './resourceTypes';
 
 /**
@@ -89,6 +90,11 @@ export const playedResources = ({ collection, campaign, plays }: ResourceRules):
 export function heldResources(rules: ResourceRules): readonly ResourceDefinition[] {
   const played = playedResources(rules);
   return [...played, ...rules.collection.filter(({ key }) => !played.some((each) => each.key === key))];
+}
+
+/** How a definition reads its resource. Names a statblock answers alike (`hp` and `Hit Points`, `max_stress` and `Max Stress`) are one field. */
+export function readingOf({ field, direction }: Pick<ResourceDefinition, 'field' | 'direction'>): Reading {
+  return `${direction}:${isHitPointsKey(field) ? 'hp' : normalizedKey(field)}`;
 }
 
 const readingIn = (definitions: readonly ResourceDefinition[] | null, key: string): Reading | undefined => {

@@ -10,9 +10,7 @@ import type { HeldValue, Reading, ReadingValues, ResourceDefinition, ResourceDir
 
 const DIRECTIONS: readonly ResourceDirection[] = ['drains', 'fills', 'static'];
 
-export const readingOf = ({ field, direction }: Pick<ResourceDefinition, 'field' | 'direction'>): Reading => `${direction}:${field}`;
-
-/** The way a reading counts and its statblock field. */
+/** The way a reading counts and its statblock field, as a statblock is asked for it. */
 export function readingParts(reading: Reading): Pick<ResourceDefinition, 'field' | 'direction'> {
   const end = reading.indexOf(':');
   return { direction: reading.slice(0, end) as ResourceDirection, field: reading.slice(end + 1) };

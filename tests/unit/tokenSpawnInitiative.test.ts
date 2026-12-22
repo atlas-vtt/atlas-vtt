@@ -119,17 +119,17 @@ describe('hit points rolled as creatures join', () => {
 
   it('are held by the campaign\'s reading while its system applies, and leave the collection\'s value as it was saved', async () => {
     const { ctx, store } = openScene(false, () => 0);
-    const campaigns = memoryCampaigns([{ id: 'saga', name: 'Saga', createdAt: 1, system: { ...dnd5eSystem(), resources: [{ ...HP, field: 'hit_points' }], initiative: { mode: 'turn-order', roll: '1d20', firstSide: 'players', rollHitPoints: true } } }]);
+    const campaigns = memoryCampaigns([{ id: 'saga', name: 'Saga', createdAt: 1, system: { ...dnd5eSystem(), resources: [{ ...HP, direction: 'fills' }], initiative: { mode: 'turn-order', roll: '1d20', firstSide: 'players', rollHitPoints: true } } }]);
     const play = CampaignPlay.forApp(ctx.app);
     PlayedRules.open(ctx.app, campaigns, play);
     play.play('saga');
-    const state = { kind: 'character', name: 'Goblin', statblockPath: 'Bestiary/Goblin.md', hp: { current: 4, max: 7 }, otherReadings: { hp: { 'drains:hit_points': { current: 12, max: 20 } } } };
+    const state = { kind: 'character', name: 'Goblin', statblockPath: 'Bestiary/Goblin.md', hp: { current: 4, max: 7 }, otherReadings: { hp: { 'fills:hp': { current: 12, max: 20 } } } };
     const encounter = { id: 'ambush', name: 'Ambush', type: 'encounters', tokens: [{ id: 'goblin', name: 'Goblin', imagePath: 'tokens/goblin.png', state }] } as unknown as EncounterAsset;
     await spawnEncounterTokens(ctx, encounter);
     await spawnTokenAsset(ctx, goblin, 1);
     const [saved, fresh] = tokensOf(store);
     expect([saved, fresh].map((token) => heldValue(token!, 'hp'))).toEqual([{ current: 2, max: 2, maxByHand: true }, { current: 2, max: 2, maxByHand: true }]);
-    expect(tokenToFile(saved!)).toMatchObject({ hp: { current: 4, max: 7 }, otherReadings: { hp: { 'drains:hit_points': { current: 2, max: 2, maxByHand: true } } } });
+    expect(tokenToFile(saved!)).toMatchObject({ hp: { current: 4, max: 7 }, otherReadings: { hp: { 'fills:hp': { current: 2, max: 2, maxByHand: true } } } });
     expect(tokenToFile(fresh!)).toMatchObject({ hp: { current: 7, max: 7 } });
     expect(tokenToFile(fresh!)).not.toHaveProperty('maxHpOverridden');
     PlayedRules.release(ctx.app);

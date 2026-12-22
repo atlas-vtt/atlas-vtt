@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { heldValue, readingOf } from '../../src/app/resources/otherReadings';
+import { readingOf } from '../../src/app/resources/collectionResources';
+import { heldValue } from '../../src/app/resources/otherReadings';
 import { defeatedResources, isSpent, resourceUpdate, restedResources, spentValue, startingValue } from '../../src/app/resources/resourceValues';
 import type { HeldValue, Reading, ResourceDefinition } from '../../src/app/resources/resourceTypes';
 import { selectionResourceUpdates } from '../../src/app/resources/selectionResourceChange';
@@ -28,7 +29,7 @@ class Evening {
   /** The tokens that must agree with the rule, by scene. */
   private readonly tokens = new Map<OpenScene, string[]>();
   private readonly held: Record<string, Held> = {
-    hp: { values: { 'drains:hit_point': { current: 28, max: 31 } }, shown: COLLECTION[0]! },
+    hp: { values: { 'drains:hitpoint': { current: 28, max: 31 } }, shown: COLLECTION[0]! },
     stress: { values: { 'fills:stress': { current: 2, max: 6 } }, shown: COLLECTION[1]! },
   };
   private readonly undone: [string, Reading, HeldValue][][] = [];
@@ -215,7 +216,7 @@ describe('the party\'s values, by reading', () => {
     await at.sync.flush();
     expect(at.kept()).toMatchObject({
       resources: { hp: { current: 12, max: 20, reading: 'drains:hp' } },
-      readings: { hp: { 'drains:hit_point': { current: 17, max: 31 } } },
+      readings: { hp: { 'drains:hitpoint': { current: 17, max: 31 } } },
     });
     // A scene that never heard of either has both
     const tower = at.open(TOWER, [hurt('ayla', 'pc-ayla')]);
@@ -257,6 +258,14 @@ describe('the party\'s values, by reading', () => {
     await settle();
     expect(at.sync.value(CAMPAIGN, 'pc-ayla', 'hp')).toEqual({ current: 15, max: 20 });
     expect(cave.token('ayla')?.resources?.hp).toEqual({ current: 15, max: 20 });
+  });
+});
+
+describe('one field under two names', () => {
+  it('has one value, as a statblock answers both alike', () => {
+    expect(readingOf({ field: 'Hit Points', direction: 'drains' })).toBe(readingOf({ field: 'hp', direction: 'drains' }));
+    expect(readingOf({ field: 'Max Stress', direction: 'fills' })).toBe(readingOf({ field: 'max_stress', direction: 'fills' }));
+    expect(readingOf({ field: 'hp', direction: 'fills' })).not.toBe(readingOf({ field: 'hp', direction: 'drains' }));
   });
 });
 

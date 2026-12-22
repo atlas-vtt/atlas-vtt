@@ -4,8 +4,8 @@
  * (`followedToken`, pure; `followStatblockResources` reads the statblocks it wants).
  */
 import { shownFieldsOf } from '../statblocks/model/resolvedTypes';
-import { playedResources, readingsOf, type ResourceRules } from './collectionResources';
-import { heldValue, readingOf, readingParts, turned } from './otherReadings';
+import { playedResources, readingOf, readingsOf, type ResourceRules } from './collectionResources';
+import { heldValue, readingParts, turned } from './otherReadings';
 import { isSpent, spentValue, startingValue } from './resourceValues';
 import { restartAtStart, syncedResources, type StatblockFields } from './statblockResourceSync';
 import type { HeldValue, Reading, ResourceDefinition, ResourceHolder } from './resourceTypes';
