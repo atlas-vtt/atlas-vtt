@@ -1,4 +1,4 @@
-import type { SharedBelowToken } from '../../protocol/index.ts';
+import type { SharedBelowToken, SharedBelowView } from '../../protocol/index.ts';
 import type { PartyLighting } from '../../../perception/playersPerception';
 import type { TokenEntity } from '../../../types';
 import { PLAYER_SIGHT_POLICY, type SightPolicy } from '../../../vision/tokenSightPolicy';
@@ -31,6 +31,8 @@ export interface BelowSharePorts extends FeedPorts {
   readonly stored?: AssetStoring | undefined;
   /** The random id players know a token by, on every floor the same. */
   tokenAlias(tokenId: string): string;
+  /** What was just sent must not wait for the messages of the next moment. */
+  hurry?(): void;
   randomId(): string;
 }
 
@@ -40,7 +42,8 @@ export const BELOW_INTERVAL_MS = 66;
 /**
  * What the players of one picture see of the floors below theirs: the view its floor's openings give everyone, then
  * for each floor below its ground and what they see of its lights and tokens (`BelowSight`). Nothing is sent for a
- * floor that shows none of them, and a view taken away takes the rest with it on the page.
+ * floor that shows none of them. Ground and sight are said of the view sent last: another view, or none, takes them with
+ * it, on the page and here, where nobody who comes later is sent them again.
  */
 export class BelowShare {
   readonly feed: Feed;
@@ -58,6 +61,12 @@ export class BelowShare {
     this.feed.update();
   }
 
+  /** The openings or what they show are others: that goes out at once, since players see through an opening the GM closed until they are told. */
+  viewChanged(): void {
+    this.feed.updateNow();
+    this.ports.hurry?.();
+  }
+
   private reset(): void {
     this.art.clear();
     this.sights = null;
@@ -68,7 +77,7 @@ export class BelowShare {
     if (!playable(state)) return;
     const below = this.ports.below();
     if (below === null) {
-      if (out.has('below')) out.send({ t: 'below', scene: scene.id, view: null });
+      if (out.has('below')) this.show(scene, out, null);
       return;
     }
     const source = this.ports.lightingSource();
@@ -82,9 +91,14 @@ export class BelowShare {
     // The lighting cannot tell for now: players keep what they were last told, as on their own floor.
     if (told.some((floor) => floor === null)) return;
     const floors = told as NonNullable<(typeof told)[number]>[];
-    out.send({ t: 'below', scene: scene.id, view: below.view });
+    this.show(scene, out, below.view);
     out.send({ t: 'below-ground', scene: scene.id, floors: floors.map(({ ground }) => ground) });
     out.send({ t: 'below-sight', scene: scene.id, floors: floors.map(({ floor, seen }) => ({ ...floor, seen: seen.map((token) => this.looks(token)) })) });
+  }
+
+  /** Tells the view, or that there is none. */
+  private show(scene: FeedScene, out: FeedOut, view: SharedBelowView | null): void {
+    if (out.send({ t: 'below', scene: scene.id, view })) out.forget('below-ground', 'below-sight');
   }
 
   private looks(token: TokenEntity): SharedBelowToken {

@@ -91,7 +91,7 @@ export class FloorShare {
     const playersDraw = (): boolean => settings().playersDraw === true;
     const accent = (): string | null => ports.atlas().accent;
     const { belowPictures } = ports;
-    this.below = belowPictures === undefined ? null : new BelowView({ pictures: belowPictures, stored: ports.stored, changed: () => this.pictures.follow('below') });
+    this.below = belowPictures === undefined ? null : new BelowView({ pictures: belowPictures, stored: ports.stored, randomId: () => ports.randomId(), changed: () => this.pictures.follow('below') });
     this.pictures = new FloorPictures(store, ports, {
       rulers: (): RulerPaths => dragRulerPaths(store.getState(), ports.gmDragRuler?.() ?? null, this.moves.dragStarts()),
       // A held token no player drags is held by the GM's own pointer

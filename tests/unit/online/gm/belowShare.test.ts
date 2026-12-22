@@ -127,6 +127,52 @@ describe('what players on an open floor are told of the one below', () => {
     expect(floor.tokens.some(({ x }) => x === 700)).toBe(false);
   });
 
+  const TORCH = { bright: 20, dim: 40, color: '#ff0000', intensity: 1, animation: 'none' } as TokenEntity['light'];
+  /** The gallery with `ghost` changed and `measures` kept in the hall, which is dark at the Dweller's (1350, 850) and has a nook at x 900. */
+  const haunted = (ghost: Partial<TokenEntity>, measures: Record<string, unknown> = {}): SceneState => {
+    const state = gallery();
+    const walls = { ...state.objects.walls, nook: wall('nook', 900, 950, 1000, 900, 'lvl-hall') };
+    return { ...state, objects: { ...state.objects, walls, measures, tokens: { ...state.objects.tokens, ghost: { ...state.objects.tokens.ghost!, ...ghost } as TokenEntity } } } as SceneState;
+  };
+  const aura = { id: 'aura', kind: 'measure', shape: 'circle', points: [{ x: 0, y: 0 }, { x: 70, y: 0 }], follows: 'ghost', aura: 30, light: TORCH, level: 'lvl-hall' };
+
+  it('tells nothing of who stands in the light of a hidden token, carried or an aura\'s, nor of the walls that cut it', async () => {
+    for (const state of [haunted({ x: 1350, y: 750, light: TORCH }), haunted({ x: 1350, y: 750 }, { aura })]) {
+      const table = await started(state);
+      const page = table.pages.of(ANA);
+      expect(seen(page)).toEqual(['1100,700']);
+      expect(said(page)).not.toContain('"x":1350');
+      expect(last(page, 'below-sight')!.floors[0]!.lights).toHaveLength(1);
+      // In the open it lights the Dweller
+      await table.set({ ...state, objects: { ...state.objects, tokens: { ...state.objects.tokens, ghost: { ...state.objects.tokens.ghost!, isHidden: false } } } });
+      await table.advance(500);
+      expect(seen(page)).toContain('1350,850');
+    }
+    const nook = await started(haunted({ x: 700, y: 1100 }, { aura }));
+    expect(last(nook.pages.of(ANA), 'below-ground')!.floors[0]!.walls.map(({ p }) => p[0])).toEqual([1250]);
+  });
+
+  it('names nobody an aura lies around whom the player is not told of', async () => {
+    const table = await started(haunted({ x: 700, y: 1100, isHidden: false, light: TORCH }, { aura }));
+    const floor = last(table.pages.of(ANA), 'below-sight')!.floors[0]!;
+    expect(floor.lights.filter(({ x }) => x === 700)).toHaveLength(2);
+    expect(floor.lights.every((light) => light.token === undefined)).toBe(true);
+    // One that stands in the opening is told of, and its aura with it
+    const seenOne = await started(haunted({ x: 1200, y: 700, isHidden: false }, { aura }));
+    const shown = last(seenOne.pages.of(ANA), 'below-sight')!.floors[0]!;
+    expect(shown.tokens.map(({ id }) => id)).toContain(shown.lights.find(({ token: on }) => on !== undefined)?.token);
+  });
+
+  it('tells no door down there: an open one is not said, a closed one is a wall', async () => {
+    const state = gallery();
+    const door = (id: string, x: number, type: string, closed: boolean): WallSegment => ({ ...wall(id, x, 500, x, 900, 'lvl-hall'), type, closed } as WallSegment);
+    const walls = { ...state.objects.walls, open: door('open', 1150, 'door', false), secret: door('secret', 1160, 'secret-door', false), shut: door('shut', 1050, 'door', true) };
+    const table = await started({ ...state, objects: { ...state.objects, walls } });
+    const told = last(table.pages.of(ANA), 'below-ground')!.floors[0]!.walls;
+    expect(told.map(({ p }) => p[0]).sort()).toEqual([1050, 1250]);
+    expect(told.every((one) => one.door === undefined)).toBe(true);
+  });
+
   it('shows each player the tokens their own eyes reach through the opening', async () => {
     const table = await started(gallery());
     expect(seen(table.pages.of(BEN))).toEqual([]);
@@ -179,6 +225,44 @@ describe('what players on an open floor are told of the one below', () => {
       await table.set(close(table.state()));
       expect(last(table.pages.of(ANA), 'below')?.view).toBeNull();
     }
+  });
+
+  /** The rat takes a step in the hall. */
+  const step = (state: SceneState, x: number): SceneState => ({ ...state, objects: { ...state.objects, tokens: { ...state.objects.tokens, rat: { ...state.objects.tokens.rat!, x } } } });
+  const opening = (state: SceneState, right: number): SceneState => ({ ...state, objects: { ...state.objects, levelSurfaces: { o: { ...OPENING, polygon: OPENING.polygon.map((point) => (point.x === 1400 ? { ...point, x: right } : point)) } } } });
+
+  it('is gone at once also right after a token moved, however the GM closes the opening', async () => {
+    const closings: ((state: SceneState) => SceneState)[] = [(state) => ({ ...state, objects: { ...state.objects, levelSurfaces: {} } }), (state) => opening(state, 1200)];
+    for (const close of closings) {
+      const table = await started(gallery());
+      const page = table.pages.of(ANA);
+      await table.set(step(table.state(), 1110));
+      await table.advance(5);
+      const [before, hurries] = [page.inbox.length, table.hurries];
+      await table.set(close(table.state()));
+      const views = page.inbox.slice(before).filter((message) => message.t === 'below').map((message) => message.view);
+      expect(views[0]).toBeNull();
+      expect(table.hurries).toBeGreaterThan(hurries);
+    }
+  });
+
+  it('leaves nothing of a closed opening for who joins or comes back, and tells all of the next one', async () => {
+    const table = await started(gallery());
+    await table.set({ ...table.state(), objects: { ...table.state().objects, levelSurfaces: {} } });
+    await table.advance(500);
+    const page = table.pages.of(ANA);
+    const before = page.inbox.length;
+    table.share.resend(ANA);
+    await table.settle();
+    const again = page.inbox.slice(before);
+    expect(again.some((message) => message.t === 'tokens')).toBe(true);
+    expect(again.filter((message) => message.t.startsWith('below'))).toEqual([{ t: 'below', scene: expect.any(String), view: null }]);
+    // The same opening again says its ground and sight again, though they are what they were
+    const reopened = page.inbox.length;
+    await table.set({ ...table.state(), objects: { ...table.state().objects, levelSurfaces: { o: OPENING } } });
+    await table.advance(500);
+    const next = page.inbox.slice(reopened).map((message) => message.t).filter((kind) => kind.startsWith('below'));
+    expect(next).toEqual(['below', 'below-ground', 'below-sight']);
   });
 
   it('is told of an unlit floor too: all of it in the openings but what fog covers', async () => {

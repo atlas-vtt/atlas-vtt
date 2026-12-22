@@ -17,6 +17,11 @@ export interface SharedWorldSize {
   readonly height: number;
 }
 
+/** A floor below: its world, and the id players tell it by. */
+export interface SharedBelowWorld extends SharedWorldSize {
+  readonly id: string;
+}
+
 /**
  * What players see through the open parts of their floor (transparent parts of its map, openings the GM drew):
  * where they are open, and one picture of what lies there. The picture holds nothing of the floors below but
@@ -31,8 +36,8 @@ export interface SharedBelowView {
   readonly openings: AssetRef;
   /** The maps of the floors below over `box`, each only where the openings show it, transparent elsewhere. */
   readonly picture: AssetRef;
-  /** The world of each floor the openings show, nearest first. */
-  readonly floors: readonly SharedWorldSize[];
+  /** The world of each floor the openings show, nearest first, and the random id it keeps while the scene is shared: what a page remembers of a floor is that floor's alone. */
+  readonly floors: readonly SharedBelowWorld[];
 }
 
 /** The parts of a floor below that change seldom: of its walls those that stand between a light or an eye and the openings, its light zones and its fog where the openings show it. */
@@ -69,6 +74,11 @@ function parseWorldSize(value: unknown): SharedWorldSize | null {
   return isRecord(value) && isWorldSide(value.width) && isWorldSide(value.height) ? { width: value.width, height: value.height } : null;
 }
 
+function parseBelowWorld(value: Record<string, unknown>): SharedBelowWorld | null {
+  const size = parseWorldSize(value);
+  return size === null || typeof value.id !== 'string' || !TOKEN_ID_PATTERN.test(value.id) ? null : { ...size, id: value.id };
+}
+
 /** The floors of a message, at most `MAX_FLOORS_BELOW`, each read by `read`; null when one is malformed. */
 function floorsOf<T>(value: unknown, read: (floor: Record<string, unknown>) => T | null): T[] | null {
   if (!Array.isArray(value) || value.length > MAX_FLOORS_BELOW) return null;
@@ -102,7 +112,7 @@ function parseBelowView(value: unknown): SharedBelowView | null | undefined {
   const box = parseBox(value.box);
   const openings = parseImage(value.openings);
   const picture = parseImage(value.picture);
-  const floors = floorsOf(value.floors, parseWorldSize);
+  const floors = floorsOf(value.floors, parseBelowWorld);
   if (world === null || box === null || openings === null || openings.mime !== 'image/png' || picture === null || floors === null || floors.length === 0) return undefined;
   return { world, box, openings, picture, floors };
 }

@@ -35,6 +35,7 @@ function sameOpenings(a: LevelStack | null, b: LevelStack | null): boolean {
 export interface BelowViewPorts {
   readonly pictures: BelowPictures;
   readonly stored?: AssetStoring | undefined;
+  randomId(): string;
   /** What players see below changed: `current` is another. */
   changed(): void;
 }
@@ -55,6 +56,8 @@ export class BelowView {
   private refs: readonly AssetRef[] = [];
   private last: { readonly state: SceneState; readonly map: MapSize } | null = null;
   private stopped = false;
+  /** The random id players know each floor by, by its level. */
+  private readonly ids = new Map<string, string>();
 
   constructor(private readonly ports: BelowViewPorts) {
     this.layout = new BelowLayout(async (background, gridSize) => {
@@ -96,8 +99,10 @@ export class BelowView {
     this.lay(read ? shown : null, read ? floors : [], state.grid?.size);
   }
 
-  /** The store may no longer keep what players were handed: it is drawn and handed again. */
+  /** The store may no longer keep what players were handed: the maps are read, drawn and handed again. */
   refreshAssets(): void {
+    this.arts.clear();
+    this.layout.reset();
     this.laid = { stack: null, drawn: '' };
     if (this.last !== null) this.follow(this.last.state, this.last.map);
   }
@@ -136,10 +141,16 @@ export class BelowView {
     const below = floors.map(({ level, background, placement }, at): FloorBelow => ({ level, shown: new ShownBelow(stack, at + VIEWED + 1), size: this.sizeOf(background, placement, grid) }));
     const view: SharedBelowView = {
       world: { width: grid.width, height: grid.height }, box: { x: box.x, y: box.y, columns: box.columns, rows: box.rows }, openings, picture: image,
-      floors: below.map(({ size }) => ({ width: size.width, height: size.height })),
+      floors: below.map(({ level, size }) => ({ id: this.idOf(level), width: size.width, height: size.height })),
     };
     this.show({ view, floors: below }, [openings, image]);
     this.ports.changed();
+  }
+
+  private idOf(level: string): string {
+    let id = this.ids.get(level);
+    if (id === undefined) this.ids.set(level, (id = this.ports.randomId()));
+    return id;
   }
 
   /** The world a floor's map fills; the openings' own world for one that cannot be read. */

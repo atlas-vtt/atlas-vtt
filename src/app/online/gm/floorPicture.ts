@@ -110,10 +110,9 @@ export function openPicture(store: SceneStore, ports: FloorPicturePorts, floor: 
   // A drag under way outlasts a read of the scene, and which tokens are a player's follows the token list.
   const members: FeedMember[] = [tokens.feed, ...(live === null ? [] : [keptWhileRead(live.feed)]), inputs.feed, ...(below === null ? [] : [below.feed]), explored.feed, layers.feed, ...(mine === null ? [] : [ownScene(mine.feed)])];
   const follow = (change: PictureChange): void => {
+    if (change === 'below') return below?.viewChanged();
     if (change !== 'memory' && change !== 'layers' && change !== 'assets') below?.feed.update();
     switch (change) {
-      case 'below':
-        return;
       // The GM's sight changes which tokens players see, the map's layers and the sight inputs alone.
       case 'sight':
         tokens.sightChanged();

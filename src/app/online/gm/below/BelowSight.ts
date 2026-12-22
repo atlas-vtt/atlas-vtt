@@ -9,6 +9,7 @@ import type { FloorLight, PartyLighting } from '../../../perception/playersPerce
 import { mapTokens } from '../../../tokens/offMap';
 import type { TokenEntity } from '../../../types';
 import type { FogOperation } from '../../../types/fogTypes';
+import type { WallSegment } from '../../../types/wallTypes';
 import { perceptionOptions } from '../../../vision/perception';
 import { selectSight } from '../../../vision/selectSight';
 import { SEES_ALL, type Sight } from '../../../vision/sight';
@@ -85,6 +86,7 @@ export class BelowSight {
   private readonly through = new SightBelow();
   private readonly memo = new PerceptionMemo();
   private readonly fogAbove = new FogCoverageCache();
+  private fogged: { readonly of: Readonly<Record<string, FogOperation>>; readonly box: WorldBox; readonly told: SharedBelowGround['fog'] } | null = null;
   private ground: (Pick<SharedBelowGround, 'walls' | 'zones'> & { readonly by: readonly unknown[] }) | null = null;
   private own: { readonly from: Sight; readonly policy: SightPolicy; readonly sight: Sight } | null = null;
 
@@ -94,7 +96,7 @@ export class BelowSight {
   read(below: FloorBelow, model: FloorSight, state: SceneState, from: LookingFrom, source: LightingSource | null, policy: SightPolicy): FloorTold | null {
     const light = model.light();
     const { box } = below.shown;
-    const fog = this.fog.shared(fogThere(levelObjects(state).fog, box), (key) => this.aliases.fog(key));
+    const fog = this.fogOf(levelObjects(state).fog, box);
     const lighting = light.lit ? light.lighting : null;
     if (light.lit !== from.lit || (from.lit && (from.seen === null || lighting === null || source === null))) return null;
     const shown = this.seen(below, model, state, from, light, policy, source);
@@ -112,18 +114,26 @@ export class BelowSight {
       lightAlias: (id) => remember(keys, this.aliases.light(id), id.startsWith('measure:') ? id : `light:${id}`),
     });
     const { reaching, sources } = this.reaching(below, model, lighting, policy, state);
-    const lights: SharedLight[] = told.lights.filter(({ id }) => reaching.has(keys.get(id)!));
+    const lit: SharedLight[] = told.lights.filter(({ id }) => reaching.has(keys.get(id)!));
     const tokens = told.tokens.flatMap((token) => {
       const id = ids.get(token.id)!;
       if (shown.has(id)) return [token];
       const { light: carried, ...unlit } = token;
       // A light carried where players do not look is a light of its own to them: who carries it is not said.
-      if (carried !== undefined && reaching.has(`token:${id}`)) lights.push({ id: this.aliases.light(`token:${id}`), x: token.x, y: token.y, emission: carried, rotation: tokenFacing(token.rotation) });
+      if (carried !== undefined && reaching.has(`token:${id}`)) lit.push({ id: this.aliases.light(`token:${id}`), x: token.x, y: token.y, emission: carried, rotation: tokenFacing(token.rotation) });
       return token.vision !== undefined && reaching.has(`eyes:${id}`) ? [unlit] : [];
     });
     const sent = new Set(tokens.map(({ id }) => id));
+    // An aura names its token only to who is told of that token.
+    const lights = lit.map(({ token, ...light }): SharedLight => ({ ...light, ...(token !== undefined && sent.has(token) && { token }) }));
     const ground = this.groundOf(below, state, source, fog, [lighting.reaches, this.ownSight(lighting.sight, state, policy)], sources);
     return { ground, floor: { lights, tokens, held: told.held.filter(({ id }) => sent.has(id)) }, seen };
+  }
+
+  /** The fog there as it is told, the same while it and the openings stay. */
+  private fogOf(of: Readonly<Record<string, FogOperation>>, box: WorldBox): SharedBelowGround['fog'] {
+    if (this.fogged?.of !== of || this.fogged.box !== box) this.fogged = { of, box, told: this.fog.shared(fogThere(of, box), (key) => this.aliases.fog(key)) };
+    return this.fogged.told;
   }
 
   /** The walls and zones that bear on the openings, worked out anew only when they or what they stand in the way of (`cutBy`) changed. */
@@ -132,9 +142,9 @@ export class BelowSight {
     const rules = source.rules();
     const by = [walls, lightZones, state.grid, rules, shown, ...cutBy];
     if (this.ground === null || by.some((input, at) => input !== this.ground?.by[at])) {
-      const near = wallsBetween(wallList(walls), sources, litSurroundings(shown.box, state.grid?.size ?? 0));
+      const near = wallsBetween(wallList(walls).filter(stands), sources, litSurroundings(shown.box, state.grid?.size ?? 0));
       const scene = sharedLightingScene({ ...state, objects: { ...state.objects, walls: Object.fromEntries(near.map((wall) => [wall.id, wall])) } }, rules, source.measurement());
-      this.ground = { by, walls: scene.walls, zones: scene.zones.filter(({ polygon }) => shown.touches(cornersOf(polygon))) };
+      this.ground = { by, walls: scene.walls.map(({ door: _door, ...wall }) => wall), zones: scene.zones.filter(({ polygon }) => shown.touches(cornersOf(polygon))) };
     }
     return { walls: this.ground.walls, zones: this.ground.zones, fog };
   }
@@ -159,14 +169,10 @@ export class BelowSight {
   /** What lights the openings or looks at them: the lights and tokens by their keys, and each as a source its walls are cut by. */
   private reaching({ shown }: FloorBelow, model: FloorSight, { sight, reaches }: PartyLighting, policy: SightPolicy, state: SceneState): { readonly reaching: ReadonlySet<string>; readonly sources: readonly Source[] } {
     const reaching = new Set<string>();
-    const tokens = mapTokens(levelObjects(state));
     const sources: Source[] = [];
     for (const [at, reach] of reaches.entries()) {
       if (!shown.lights(reach)) continue;
-      const key = model.lightKeys()[at]!;
-      // A light a hidden token carries is told by nothing: not by itself, nor by the walls that cut it.
-      if (key.startsWith('token:') && hiddenFromPlayers(tokens[key.slice('token:'.length)])) continue;
-      reaching.add(key);
+      reaching.add(model.lightKeys()[at]!);
       sources.push({ from: reach.parts === undefined ? [reach.origin] : reach.polygon, range: reach.dim });
     }
     const own = this.ownSight(sight, state, policy);
@@ -184,6 +190,9 @@ export class BelowSight {
     return this.own.sight;
   }
 }
+
+/** Whether a wall stands in the way of light or sight: an open door does in neither's, and where one is, is not said. */
+const stands = (wall: WallSegment): boolean => wall.closed !== false || (wall.type !== 'door' && wall.type !== 'secret-door');
 
 function remember(known: Map<string, string>, alias: string, id: string): string {
   known.set(alias, id);
