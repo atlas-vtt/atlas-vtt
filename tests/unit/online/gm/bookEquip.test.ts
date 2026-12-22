@@ -73,7 +73,7 @@ describe('a book\'s slots as the GM keeps them', () => {
     shelf.keep('token:a', written([{ t: 'book-slots', slots: { hidden: ['ammunition'], own: [] } }], EMPTY_BOOK));
     expect(shelf.of('token:a').slots.hidden).toEqual(['ammunition']);
   });
-  it('reads slots back as kept, and malformed ones as the defaults with nothing equipped where it cannot lie', () => {
+  it('reads slots back as kept, and malformed ones as the defaults with nothing equipped where it cannot lie, or where something lies', () => {
     const book = written([{ t: 'book-slots', slots: { hidden: ['cloak'], own: [{ id: BAG, name: 'Saddlebag' }] } }, { t: 'book-equip', item: id(3), slot: BAG }], held);
     const saved = JSON.parse(JSON.stringify({ Cairn: { 'art/a.png': book } })) as Record<string, Record<string, Record<string, unknown>>>;
     expect(readBooks(saved)).toEqual({ Cairn: { 'art/a.png': book } });
@@ -84,7 +84,7 @@ describe('a book\'s slots as the GM keeps them', () => {
     expect(readBooks(saved).Cairn?.['art/a.png']).toMatchObject({ slots: { hidden: [], own: [] }, equipped: [] });
     kept.slots = undefined;
     kept.equipped = [{ slot: 'head', item: id(3) }, { slot: 'head', item: id(1) }];
-    expect(readBooks(saved).Cairn?.['art/a.png']?.equipped).toEqual([]);
+    expect(readBooks(saved).Cairn?.['art/a.png']?.equipped).toEqual([{ slot: 'head', item: id(3) }]);
   });
 });
 

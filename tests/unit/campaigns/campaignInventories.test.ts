@@ -85,8 +85,8 @@ describe('a move between two inventories', () => {
     const mira = { campaignId: 'c-Thaw', key: 'mira' };
     addToInventory(app, mira, ROPE);
     const ids = inventoryAt(app, mira).items.map(({ id }) => id);
-    expect(moveBetweenInventories(app, mira, mira, ids)).toBe(false);
-    expect(moveBetweenInventories(app, mira, { campaignId: 'c-Ember', key: 'durn' }, ids)).toBe(false);
+    expect(moveBetweenInventories(app, mira, mira, ids)).toBe(0);
+    expect(moveBetweenInventories(app, mira, { campaignId: 'c-Ember', key: 'durn' }, ids)).toBe(0);
     expect(inventoryAt(app, mira).items.map(({ id }) => id)).toEqual(ids);
   });
 });
@@ -106,7 +106,7 @@ describe('the inventories of a campaign whose table runs', () => {
     expect(heard).toHaveBeenCalled();
     addToInventory(app, mira, { ...ROPE, name: 'Lamp' });
     expect(inventoryAt(app, mira)).toMatchObject({ purse: [{ name: 'Gold', amount: 7 }], items: [{ name: 'Rope' }, { name: 'Lamp' }] });
-    expect(moveBetweenInventories(app, mira, party, [inventoryAt(app, mira).items[0]!.id])).toBe(true);
+    expect(moveBetweenInventories(app, mira, party, [inventoryAt(app, mira).items[0]!.id])).toBe(1);
     expect(shelf.of(PARTY_BOOK).items.map(({ name }) => name)).toEqual(['Rope']);
     await CampaignBooks.forApp(app)?.flush();
     expect(booksOnDisk('Thaw').mira?.items.map(({ name }) => name)).toEqual(['Lamp']);

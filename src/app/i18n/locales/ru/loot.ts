@@ -60,5 +60,6 @@ export const loot: Translation = {
   'loot.give.more': 'Отдать больше',
   'loot.give.noCharacter': 'Нет персонажа',
   'loot.give.quantity': 'Количество',
+  'loot.give.short': '{name} получает: {item}. Ещё для {count} не хватило места.',
   'loot.openPlayerView.mobile': 'Запустите онлайн-стол, чтобы показать игрокам добычу.',
 };

@@ -1,4 +1,4 @@
-import { isPartyMove, isPlayerBookType, isRecord, parseBookTokenMessage, parsePlayerBookMessage, samePurse, type BookQuest, type BookResourceMessage, type PlayerBook } from '../../protocol/index.ts';
+import { isPartyMove, isPlayerBookType, isRecord, parseBookTokenMessage, parsePlayerBookMessage, type BookQuest, type BookResourceMessage, type PlayerBook } from '../../protocol/index.ts';
 import type { ResourceDefinition } from '../../../resources/resourceTypes';
 import { ArtRefs } from '../artRefs.ts';
 import { every } from '../companionTimers.ts';
@@ -256,7 +256,10 @@ export class BookShare {
       return true;
     }
     if (!isPlayerBookType(body.t)) return false;
-    if (!this.rate.take(from, this.ports.now())) this.owed.owe(from);
+    if (!this.rate.take(from, this.ports.now())) {
+      this.party.hears(from, body);
+      this.owed.owe(from);
+    }
     else if (this.earlyWrites !== null) this.earlyWrites.push({ from, body });
     else if (!this.write(from, body)) this.owed.owe(from);
     return true;
@@ -366,6 +369,7 @@ export class BookShare {
   /** Writes what a player sent: a note or pin into their books, anything else into their character's book; false when it is refused. */
   private write(from: string, body: Record<string, unknown>, mayWrite = this.isOnline(from)): boolean {
     const character = this.characters.of(from);
+    this.party.hears(from, body);
     const message = parsePlayerBookMessage(body);
     if (message === null || !mayWrite) return false;
     const quests = new Set(this.quests.map((quest) => quest.id));
@@ -383,11 +387,11 @@ export class BookShare {
     // Recovery buttons replaced refills; a page of an older Atlas may still ask for one.
     if (message.t === 'book-refill') return false;
     if (message.t === 'book-field' || message.t === 'book-ability' || message.t === 'book-list') return this.statblocks.write(from, character, message);
-    const written = applyBookMessage(this.shelf.of(character.key), message, this.ports.clock(), quests);
+    const before = this.shelf.of(character.key);
+    const written = applyBookMessage(before, message, this.ports.clock(), quests);
     if (written === null) return false;
     this.shelf.keep(character.key, written);
-    // Coins came or went while the player wrote: their page shows what they wrote, not what it came to.
-    if (message.t === 'book-purse' && !samePurse(written.purse, message.purse)) this.party.sendBag(from, character.key);
+    if (message.t === 'book-purse') this.party.purseWritten(from, character.key, before.purse, message);
     return true;
   }
 

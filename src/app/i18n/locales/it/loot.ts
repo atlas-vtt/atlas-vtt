@@ -68,6 +68,7 @@ export const loot = {
   "loot.give.fewer": "Consegna meno",
   "loot.give.more": "Consegna di più",
   "loot.give.quantity": "Quantità",
+  "loot.give.short": "{item} consegnato a {name}. Non c’era posto per altri {count}.",
   "loot.rarityMenu.all": "Tutte le rarità",
   "loot.rarityMenu.none": "Nessuna rarità",
   "loot.rarityMenu.some": "{on} rarità su {total}",

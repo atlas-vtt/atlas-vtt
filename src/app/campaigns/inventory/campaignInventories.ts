@@ -48,11 +48,11 @@ export function addToInventory(app: App, place: InventoryPlace, draw: LootDraw, 
   return done ? added : 0;
 }
 
-/** Moves items from one inventory of a campaign to another of it; false where they are gone or the other has no room. */
-export function moveBetweenInventories(app: App, from: InventoryPlace, to: InventoryPlace, ids: readonly string[], now: number = Date.now()): boolean {
-  if (from.campaignId !== to.campaignId || from.key === to.key) return false;
+/** Moves items from one inventory of a campaign to another of it, as many as the other has room for; says how many went. */
+export function moveBetweenInventories(app: App, from: InventoryPlace, to: InventoryPlace, ids: readonly string[], now: number = Date.now()): number {
+  if (from.campaignId !== to.campaignId || from.key === to.key) return 0;
   const moved = moveItems(inventoryAt(app, from), inventoryAt(app, to), ids, now);
-  return typeof moved !== 'string' && (sourceOf(app, from.campaignId)?.replace([[from.key, moved.from], [to.key, moved.to]]) ?? false);
+  return typeof moved !== 'string' && sourceOf(app, from.campaignId)?.replace([[from.key, moved.from], [to.key, moved.to]]) === true ? moved.count : 0;
 }
 
 /** Calls `listener` whenever a book of the campaign may read otherwise: changed here, by a running table or on another device. */

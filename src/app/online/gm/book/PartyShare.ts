@@ -1,4 +1,4 @@
-import type { GmMessage, PartyInventory, PartyMove } from '../../protocol/index.ts';
+import { editNumber, samePurse, type GmMessage, type PartyInventory, type PartyMove, type PartyRefusal, type PurseRow } from '../../protocol/index.ts';
 import type { BookShelf } from './BookShelf.ts';
 import type { BookChange } from './campaignBookSource.ts';
 import type { StoredBook } from './bookStore.ts';
@@ -34,6 +34,8 @@ function arrivalsIn({ before, after, filed }: BookChange): StoredBook['items'] |
 export class PartyShare {
   /** The players whose page reads the party's inventory, with what each was last sent of it. */
   private readonly readers = new Map<string, string>();
+  /** The number of each player's last edit of their bag that was handled (`NumberedEdit`); kept while they are away, since a page counts on. */
+  private readonly heard = new Map<string, number>();
 
   constructor(private readonly ports: PartySharePorts, private readonly shelf: BookShelf) {}
 
@@ -50,14 +52,32 @@ export class PartyShare {
     else this.readers.delete(player);
   }
 
+  /** A player's message about their book is made now, or refused: whatever bag goes to them from here on says what came of it. */
+  hears(player: string, body: Record<string, unknown>): void {
+    const edit = editNumber(body);
+    if (edit !== null) this.heard.set(player, edit);
+  }
+
+  /**
+   * The purse of the character `key`, which was `before`, was written by its player, whose page began
+   * with `from`: they are sent their bag unless it began with what the purse was, since their page
+   * shows what they wrote, or what the GM sent meanwhile, and neither is what it came to.
+   */
+  purseWritten(player: string, key: string, before: readonly PurseRow[], { from, purse }: { readonly from?: readonly PurseRow[]; readonly purse: readonly PurseRow[] }): void {
+    if (from !== undefined && !(samePurse(before, from) && samePurse(this.shelf.of(key).purse, purse))) this.sendBag(player, key);
+  }
+
   /** Makes a player's move between the bag of the character `key` and the party's inventory, or tells them why not. */
   move(player: string, key: string, move: PartyMove): void {
     const outcome = afterPartyMove(this.shelf.of(key), this.shelf.of(PARTY_BOOK), move, this.ports.clock());
-    if (typeof outcome === 'string') return this.ports.send({ t: 'book-party-refused', reason: outcome }, player);
+    if (typeof outcome === 'string') return this.refuse(player, move, outcome);
     this.shelf.keep(key, outcome.bag);
     this.shelf.keep(PARTY_BOOK, outcome.party);
+    // Two whole books wait: another device's change of either that comes meanwhile would be written over.
+    this.shelf.writeDown();
     this.sendBag(player, key);
     this.tellAll();
+    if (outcome.short !== undefined) this.refuse(player, move, 'full', outcome.short.moved);
   }
 
   /** Something was put into the party's inventory through the table. */
@@ -80,7 +100,13 @@ export class PartyShare {
   sendBag(player: string, key: string): void {
     if (!this.readers.has(player)) return this.ports.sendBook(player);
     const { items, purse, slots, equipped } = this.shelf.of(key);
-    this.ports.send({ t: 'book-bag', bag: { items, purse, slots, equipped } }, player);
+    this.ports.send({ t: 'book-bag', bag: { items, purse, slots, equipped }, heard: this.heard.get(player) ?? 0 }, player);
+  }
+
+  /** Tells a player why their move was not made, or that only `moved` of its copies went. */
+  private refuse(player: string, move: PartyMove, reason: PartyRefusal, moved = 0): void {
+    const item = move.t === 'book-party-coins' ? undefined : move.items[0];
+    this.ports.send({ t: 'book-party-refused', reason, ...(item !== undefined && { item }), ...(moved > 0 && { moved }) }, player);
   }
 
   /** The party's inventory as it is now, and as text, which tells whether a player has it already. */

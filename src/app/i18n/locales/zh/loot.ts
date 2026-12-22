@@ -60,5 +60,6 @@ export const loot: Translation = {
   'loot.give.more': '多给一些',
   'loot.give.noCharacter': '没有角色',
   'loot.give.quantity': '数量',
+  'loot.give.short': '已把 {item} 交给 {name}，其余 {count} 个放不下。',
   'loot.openPlayerView.mobile': '开启在线游戏桌，才能把战利品展示给玩家。',
 };

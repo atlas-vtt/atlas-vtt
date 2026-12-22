@@ -23,6 +23,7 @@ export const loot: Translation = {
   'loot.give.more': 'Dar mais',
   'loot.give.noCharacter': 'Sem personagem',
   'loot.give.quantity': 'Quantidade',
+  'loot.give.short': '{item} entregue a {name}. Não havia espaço para mais {count}.',
   'loot.history.empty': 'As rolagens de todos os mapas desta coleção ficam aqui',
   'loot.history.remove': 'Remover esta rolagem',
   'loot.items': { one: '{count} item', other: '{count} itens' },
