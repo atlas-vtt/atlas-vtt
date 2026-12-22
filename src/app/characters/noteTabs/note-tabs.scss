@@ -79,6 +79,8 @@ $bar-height: var(--atlas-note-tabs-bar, calc(var(--input-height) + #{$spacing-s 
 
 .atlas-vtt-plugin .atlas-note-tabs__bar {
   @include atlas-tab-switcher;
+  // One tone with the choice an open tab may put at the row's other end (`SegmentedControl`).
+  background: $segmented-track;
   flex: none;
   height: var(--input-height);
 

@@ -208,6 +208,11 @@ $hero-row-height: 40px;
   min-width: 180px;
 }
 
+.campaign-inventories__only {
+  color: var(--text-muted);
+  font-size: $font-ui-small;
+}
+
 .dashboard-panel.campaign-inventories__panel {
   height: auto;
   max-height: none;

@@ -2,7 +2,8 @@ import { MAX_BOOK_ITEMS, MAX_ITEM_TEXT, parseGmMessage, type BookItem } from '..
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BookShelf } from '../../../../src/app/online/gm/book/BookShelf.ts';
 import { BOOK_BURST, REFUSAL_BOOK_MS } from '../../../../src/app/online/gm/book/BookShare.ts';
-import { EMPTY_BOOK, withItem } from '../../../../src/app/online/gm/book/bookStore.ts';
+import { withItems } from '../../../../src/app/online/gm/book/bookHoldings.ts';
+import { EMPTY_BOOK } from '../../../../src/app/online/gm/book/bookStore.ts';
 import { png, workspace } from './fakeTable.ts';
 import { ANA, ANA_OWN, BEN, BRANNOCH_BOOK, CAL, cave, keptBooks, nameWorldMap, openTable, traffic, WORLD_MAP } from './bookTableHarness.ts';
 import type { Mark } from './playerPages.ts';
@@ -101,7 +102,7 @@ describe('what a player\'s book lets them ask for and write', () => {
   it('sends a book too large for one frame whole, to its player alone', async () => {
     const shelf = new BookShelf();
     const item = (count: number): BookItem => ({ id: id(count), name: `Item ${count}`, type: null, rarity: null, tone: null, price: null, description: 'ß'.repeat(MAX_ITEM_TEXT), properties: [], at: count });
-    shelf.keep(BRANNOCH_BOOK, Array.from({ length: MAX_BOOK_ITEMS }, (_, count) => item(count)).reduce(withItem, EMPTY_BOOK));
+    shelf.keep(BRANNOCH_BOOK, withItems(EMPTY_BOOK, Array.from({ length: MAX_BOOK_ITEMS }, (_, count) => item(count)))!);
     const { online, pages } = await openTable(shelf, PLAYERS);
     await advance(5_000);
     const read = parseGmMessage(pages.of(ANA).last('book'));

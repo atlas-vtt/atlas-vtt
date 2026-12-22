@@ -79,6 +79,18 @@ describe('the inventories of a campaign without a running table', () => {
   });
 });
 
+describe('a move between two inventories', () => {
+  it('is none into the inventory the item is in, or into another campaign\'s', async () => {
+    const app = await open({ Thaw: { [ANA]: { name: 'Ana', code: '111111', characters: ['mira'] } }, Ember: { [BEN]: { name: 'Ben', code: '222222', characters: ['durn'] } } });
+    const mira = { campaignId: 'c-Thaw', key: 'mira' };
+    addToInventory(app, mira, ROPE);
+    const ids = inventoryAt(app, mira).items.map(({ id }) => id);
+    expect(moveBetweenInventories(app, mira, mira, ids)).toBe(false);
+    expect(moveBetweenInventories(app, mira, { campaignId: 'c-Ember', key: 'durn' }, ids)).toBe(false);
+    expect(inventoryAt(app, mira).items.map(({ id }) => id)).toEqual(ids);
+  });
+});
+
 describe('the inventories of a campaign whose table runs', () => {
   it('are the same books the table keeps: neither side writes over what the other has just changed', async () => {
     const app = await open({ Thaw: { [ANA]: { name: 'Ana', code: '111111', characters: ['mira'] } } });

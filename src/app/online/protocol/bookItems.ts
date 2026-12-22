@@ -102,11 +102,15 @@ export interface ItemStack {
 /** What an item says, whichever copy of it says it. */
 const reading = ({ name, type, rarity, tone, price, description, properties }: BookItem): string => JSON.stringify([name, type, rarity, tone, price, description, properties]);
 
-/** The items with their copies counted together, each where its first copy stands. An item of `apart` (one that is worn) is never counted with another. */
-export function itemStacks(items: readonly BookItem[], apart: ReadonlySet<string> = new Set()): ItemStack[] {
+/**
+ * The items with their copies counted together, each where its first copy stands. An item of `apart`
+ * (one that is worn) is never counted with another; those of `moving` (under way to the other
+ * inventory) are counted together, apart from the copies that stay.
+ */
+export function itemStacks(items: readonly BookItem[], apart: ReadonlySet<string> = new Set(), moving: ReadonlySet<string> = new Set()): ItemStack[] {
   const stacks = new Map<string, { item: BookItem; ids: string[] }>();
   for (const item of items) {
-    const key = apart.has(item.id) ? item.id : reading(item);
+    const key = apart.has(item.id) ? item.id : `${moving.has(item.id) ? 'moving' : ''}${reading(item)}`;
     const stack = stacks.get(key);
     if (stack === undefined) stacks.set(key, { item, ids: [item.id] });
     else stack.ids.push(item.id);

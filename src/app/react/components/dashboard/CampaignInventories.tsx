@@ -13,15 +13,17 @@ export function CampaignInventories({ app, campaignId }: { app: App; campaignId:
   const headingId = useId();
   const labelId = useId();
   const shown = inventories.find(({ place }) => place.key === chosen) ?? inventories[0];
-  if (shown === undefined || inventories.length < 2) return null;
+  if (shown === undefined) return null;
   return (
     <section className="campaign-inventories" aria-labelledby={headingId}>
       <div className="campaign-inventories__heading">
         <h2 id={headingId} className="panel-heading">{t('inventory.tab')}</h2>
-        <span id={labelId} hidden>{t('inventory.whose')}</span>
-        <div className="campaign-inventories__whose">
-          <Select labelledBy={labelId} value={shown.place.key} onChange={setChosen} options={inventories.map(({ place, name }) => ({ value: place.key, label: name }))} />
-        </div>
+        {inventories.length === 1 ? <span className="campaign-inventories__only">{shown.name}</span> : (
+          <div className="campaign-inventories__whose">
+            <span id={labelId} hidden>{t('inventory.whose')}</span>
+            <Select labelledBy={labelId} value={shown.place.key} onChange={setChosen} options={inventories.map(({ place, name }) => ({ value: place.key, label: name }))} />
+          </div>
+        )}
       </div>
       <div className="dashboard-panel campaign-inventories__panel">
         <InventoryPanel key={shown.place.key} app={app} place={shown.place} others={inventories.filter((other) => other !== shown)} />

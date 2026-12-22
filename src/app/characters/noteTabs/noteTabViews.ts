@@ -70,6 +70,8 @@ export function registerNoteTabViews(plugin: Plugin): void {
   plugin.registerEvent(workspace.on('layout-change', refresh));
   plugin.registerEvent(workspace.on('active-leaf-change', refresh));
   plugin.registerEvent(workspace.on('file-open', refresh));
+  // Said a moment before the popout's own `layout-change`: until then its notes' tabs would be drawn in a window that is gone.
+  plugin.registerEvent(workspace.on('window-close', refresh));
   plugin.register(onCharacterNoteTabs(() => views.followTabs()));
   plugin.register(() => views.release());
   workspace.onLayoutReady(() => views.followTabs());

@@ -1,11 +1,11 @@
 import type { App } from 'obsidian';
 import { campaignBookSource, type CampaignBookSource } from '../../online/gm/book/campaignBookSource';
-import { EMPTY_BOOK, hasRoom, withItem, type StoredBook } from '../../online/gm/book/bookStore';
+import { newItemId, roomIn, withItems } from '../../online/gm/book/bookHoldings';
+import { EMPTY_BOOK, type StoredBook } from '../../online/gm/book/bookStore';
 import { bookItemOf } from '../../online/gm/book/bookItem';
 import { moveItems } from '../../online/gm/book/partyMoves';
 import type { LootDraw } from '../../loot/lootRoller';
 import { REFRESH_ASSETS } from '../../services/assetEvents';
-import { randomHex } from '../../utils/randomHex';
 import { CampaignFiles } from '../CampaignFiles';
 import { CampaignPlay } from '../campaignPlay';
 import { CampaignBooks } from '../players/CampaignBooks';
@@ -41,21 +41,16 @@ export const editInventory = (app: App, { campaignId, key }: InventoryPlace, cha
 export function addToInventory(app: App, place: InventoryPlace, draw: LootDraw, quantity = 1, now: number = Date.now()): number {
   let added = 0;
   const done = editInventory(app, place, (book) => {
-    let next = book;
-    added = 0;
-    while (added < quantity && hasRoom(next)) {
-      const item = bookItemOf(draw, randomHex(12), now);
-      if (item === null) break;
-      next = withItem(next, item);
-      added += 1;
-    }
-    return added === 0 ? null : next;
+    const copies = Array.from({ length: Math.min(quantity, roomIn(book)) }, () => bookItemOf(draw, newItemId(), now)).filter((item) => item !== null);
+    added = copies.length;
+    return added === 0 ? null : withItems(book, copies);
   });
   return done ? added : 0;
 }
 
-/** Moves items from one inventory of a campaign to another; false where they are gone or the other has no room. */
+/** Moves items from one inventory of a campaign to another of it; false where they are gone or the other has no room. */
 export function moveBetweenInventories(app: App, from: InventoryPlace, to: InventoryPlace, ids: readonly string[], now: number = Date.now()): boolean {
+  if (from.campaignId !== to.campaignId || from.key === to.key) return false;
   const moved = moveItems(inventoryAt(app, from), inventoryAt(app, to), ids, now);
   return typeof moved !== 'string' && (sourceOf(app, from.campaignId)?.replace([[from.key, moved.from], [to.key, moved.to]]) ?? false);
 }

@@ -96,6 +96,10 @@
     font-weight: $font-weight-semibold;
     text-align: end;
     margin-inline-end: $spacing-xs;
+
+    &[aria-invalid='true'] {
+      color: var(--text-error);
+    }
   }
 
   .atlas-inventory-coin input.atlas-inventory-coin__name {
