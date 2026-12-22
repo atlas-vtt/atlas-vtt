@@ -7,7 +7,9 @@ import { STRIPS, stripAngles } from '../../src/ui/read/leafShape';
 
 const book = {};
 /** Four pages: spreads [0], [1, 2], [3]. */
-const at = (view: number, parts: Partial<TurnView> = {}): TurnView => ({ book, pageCount: 4, layout: 'spread', view, zoom: 1, moved: 'step', ...parts });
+const at = (view: number, parts: Partial<TurnView> = {}): TurnView => ({ book, pageCount: 4, layout: 'spread', firstPagePaired: false, view, zoom: 1, moved: 'step', ...parts });
+/** Five pages, the first beside the second: spreads [0, 1], [2, 3], [4]. */
+const paired = (view: number, parts: Partial<TurnView> = {}): TurnView => at(view, { pageCount: 5, firstPagePaired: true, ...parts });
 const single = (view: number, parts: Partial<TurnView> = {}): TurnView => at(view, { layout: 'single', ...parts });
 
 describe('a turn of the spread', () => {
@@ -26,6 +28,20 @@ describe('a turn of the spread', () => {
 
   it('back to the first spread: the old left page turns onto the old right page and shows the first page, uncovering no page', () => {
     expect(pageTurnOf(at(1), at(0))).toEqual({ direction: -1, layout: 'spread', front: 1, back: 0, reveals: null, under: 2, lands: 'right', zoomed: false });
+  });
+});
+
+describe('a turn of a book whose first page has the second beside it', () => {
+  it('forward from the first spread: page 2 turns over onto page 1, page 3 on its back, page 4 uncovered', () => {
+    expect(pageTurnOf(paired(0), paired(1))).toEqual({ direction: 1, layout: 'spread', front: 1, back: 2, reveals: 3, under: 0, lands: 'left', zoomed: false });
+  });
+
+  it('forward onto a last page left over, which stands on the left: the leaf uncovers no page', () => {
+    expect(pageTurnOf(paired(1), paired(2))).toEqual({ direction: 1, layout: 'spread', front: 3, back: 4, reveals: null, under: 2, lands: 'left', zoomed: false });
+  });
+
+  it('back from that last page, where nothing lies on the right', () => {
+    expect(pageTurnOf(paired(2), paired(1))).toEqual({ direction: -1, layout: 'spread', front: 4, back: 3, reveals: 2, under: null, lands: 'right', zoomed: false });
   });
 });
 
@@ -51,6 +67,11 @@ describe('what is no turn', () => {
 
   it('a change of layout', () => {
     expect(pageTurnOf(at(1), single(2))).toBeNull();
+  });
+
+  it('a change of how the spreads pair the pages, also where it moves the view by one', () => {
+    expect(pageTurnOf(at(1), at(0, { firstPagePaired: true }))).toBeNull();
+    expect(pageTurnOf(at(1, { firstPagePaired: true }), at(2))).toBeNull();
   });
 
   it('another book, or the same book with another page count', () => {
@@ -92,10 +113,10 @@ describe('the sound of turns', () => {
 });
 
 describe('the page view as the reducer moves it', () => {
-  const opened: PageView = { page: 0, layout: 'spread', zoom: 1, moved: 'jump' };
+  const opened: PageView = { page: 0, layout: 'spread', firstPagePaired: false, zoom: 1, moved: 'jump' };
   const turnBy = (view: PageView, action: PageViewAction): PageTurn | null => {
     const next = pageViewReducer(view, action);
-    const of = (shown: PageView): TurnView => ({ book, pageCount: 4, layout: shown.layout, view: viewOf(shown.page, shown.layout), zoom: shown.zoom, moved: shown.moved });
+    const of = (shown: PageView): TurnView => ({ book, pageCount: 4, layout: shown.layout, firstPagePaired: shown.firstPagePaired, view: viewOf(shown.page, shown), zoom: shown.zoom, moved: shown.moved });
     return pageTurnOf(of(view), of(next));
   };
 
@@ -107,6 +128,13 @@ describe('the page view as the reducer moves it', () => {
   it('turns on a step after a jump', () => {
     const jumped = pageViewReducer(opened, { type: 'goto', page: 3, pageCount: 4 });
     expect(turnBy(jumped, { type: 'step', step: -1, pageCount: 4 })?.direction).toBe(-1);
+  });
+
+  it('does not turn as the pairing changes right after a step, though the page then stands one spread back', () => {
+    const stepped = pageViewReducer(opened, { type: 'step', step: 1, pageCount: 4 });
+    const pairedUp = pageViewReducer(stepped, { type: 'layout', layout: 'spread', firstPagePaired: true });
+    expect([stepped.moved, viewOf(stepped.page, stepped), viewOf(pairedUp.page, pairedUp)]).toEqual(['step', 1, 0]);
+    expect(turnBy(stepped, { type: 'layout', layout: 'spread', firstPagePaired: true })).toBeNull();
   });
 });
 

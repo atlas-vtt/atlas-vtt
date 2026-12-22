@@ -2,7 +2,7 @@ import { bookmarkRibbon, RIBBON_SHADOW, ribbonSide, type BookmarkRibbonGeometry 
 import { croppedPageSize, NO_CROP, type CropInsets } from '../../read/pageCrop';
 import { pageHighlightShapes, type DrawnHighlight } from '../../read/pageHighlightShapes';
 import type { PageTone, ReaderRecord } from '../../read/readerTypes';
-import type { PageLayout } from '../../read/spreads';
+import type { Paging } from '../../read/spreads';
 import { paintBookmarkRibbon } from './paintBookmarkRibbon';
 import { highlightColours, paintHighlights, type HighlightColours } from './paintHighlights';
 import type { PageSize } from './placed';
@@ -30,17 +30,17 @@ export interface CropOffset {
 
 const ZERO_OFFSET: CropOffset = { x: 0, y: 0 };
 
-/** The highlights and bookmark ribbon on `page` from `record`, the page `size` page points; null where it has neither. */
+/** The highlights and bookmark ribbon on `page` from `record`, the page `size` page points, laid out by `paging`; null where it has neither. */
 export function pageMarks(
   record: Pick<ReaderRecord, 'highlights' | 'bookmarks'>,
   page: number,
   size: PageSize,
-  layout: PageLayout,
+  paging: Paging,
   crop: CropInsets = NO_CROP,
 ): PageMarks | null {
   const on = record.highlights.filter((highlight) => highlight.page === page);
   const visible = croppedPageSize(size, crop);
-  const ribbon = record.bookmarks?.includes(page) ? bookmarkRibbon(visible, ribbonSide(layout, page)) : null;
+  const ribbon = record.bookmarks?.includes(page) ? bookmarkRibbon(visible, ribbonSide(paging, page)) : null;
   return on.length > 0 || ribbon !== null ? { drawn: on.length > 0 ? pageHighlightShapes(on) : [], ribbon, width: size.width } : null;
 }
 

@@ -1,16 +1,16 @@
-import { viewSlots, type PageLayout } from './spreads';
+import { viewSlots, type PageLayout, type Paging } from './spreads';
 
 /**
  * Whether a change of the open view is a page turn, and what the turning leaf shows: the view moved by one, page by
- * page, in the same layout of the same book. A jump, a change of layout and another book are no turn. Pure.
+ * page, in the same layout and pairing of the same book. A jump, a change of layout or pairing and another book are no
+ * turn. Pure.
  */
 
 /** Where a book's pages stand at one moment, as far as a turn tells from it. */
-export interface TurnView {
+export interface TurnView extends Paging {
   /** The book's document: another one is no turn. */
   readonly book: object;
   readonly pageCount: number;
-  readonly layout: PageLayout;
   readonly view: number;
   readonly zoom: number;
   readonly moved: 'step' | 'jump';
@@ -39,11 +39,13 @@ export interface PageTurn {
 
 /** The turn from `before` to `after`, or `null` where the change is no turn. */
 export function pageTurnOf(before: TurnView, after: TurnView): PageTurn | null {
-  if (after.moved !== 'step' || before.book !== after.book || before.pageCount !== after.pageCount || before.layout !== after.layout) return null;
+  if (after.moved !== 'step' || before.book !== after.book || before.pageCount !== after.pageCount) return null;
+  // A change of pairing moves the view by one for half the pages while `moved` still tells of the turn before.
+  if (before.layout !== after.layout || before.firstPagePaired !== after.firstPagePaired) return null;
   const step = after.view - before.view;
   if (step !== 1 && step !== -1) return null;
-  const old = viewSlots(before.view, before.pageCount, before.layout);
-  const next = viewSlots(after.view, after.pageCount, after.layout);
+  const old = viewSlots(before.view, before.pageCount, before);
+  const next = viewSlots(after.view, after.pageCount, after);
   const zoomed = before.zoom !== 1 || after.zoom !== 1;
   const [oldLeft = null, oldRight = null] = old;
   const [newLeft = null, newRight = null] = next;

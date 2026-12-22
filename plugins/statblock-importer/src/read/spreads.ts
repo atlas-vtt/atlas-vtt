@@ -1,53 +1,63 @@
 import type { Rect } from '../geometry/rect';
 
 /**
- * The book as it opens: the first page alone on the right, then pages side by side ([1, 2],
- * [3, 4], …), or one page at a time; and the squares and boxes drawn on a page. Pure.
+ * How a book's pages stand: two side by side, the first page alone on the right ([1], [2, 3], …) or paired with the
+ * second ([1, 2], [3, 4], …), or one page at a time; and the squares and boxes drawn on a page. Pure.
  */
 
 /** Two pages side by side, or one page at a time. */
 export type PageLayout = 'spread' | 'single';
 
-/** The spread a zero-based page is on. */
-export function spreadOfPage(page: number): number {
-  return Math.floor((Math.max(0, page) + 1) / 2);
+/** How a book's pages are laid out, and in two pages, whether the first page stands alone or has the second beside it. */
+export interface Paging {
+  readonly layout: PageLayout;
+  readonly firstPagePaired: boolean;
 }
 
-export function spreadCount(pageCount: number): number {
-  return pageCount > 0 ? spreadOfPage(pageCount - 1) + 1 : 0;
+function spreadOfPage(page: number, firstPagePaired: boolean): number {
+  const at = Math.max(0, page);
+  return Math.floor((firstPagePaired ? at : at + 1) / 2);
 }
 
-/** The pages of a spread, left to right; the first spread and a last odd page stand alone. */
-export function spreadPages(spread: number, pageCount: number): readonly number[] {
-  if (spread <= 0) return pageCount > 0 ? [0] : [];
-  return [spread * 2 - 1, spread * 2].filter((page) => page < pageCount);
+function spreadCount(pageCount: number, firstPagePaired: boolean): number {
+  return pageCount > 0 ? spreadOfPage(pageCount - 1, firstPagePaired) + 1 : 0;
 }
 
-/** Every spread of the book. */
-export function spreads(pageCount: number): readonly (readonly number[])[] {
-  return Array.from({ length: spreadCount(pageCount) }, (_, spread) => spreadPages(spread, pageCount));
+/** The pages of a spread, left to right; a first page alone and a last page left over stand alone. */
+function spreadPages(spread: number, pageCount: number, firstPagePaired: boolean): readonly number[] {
+  if (spread < 0) return [];
+  const first = firstPagePaired ? spread * 2 : spread * 2 - 1;
+  return [first, first + 1].filter((page) => page >= 0 && page < pageCount);
 }
 
 /** The view `page` is shown in: its spread, or the page itself. */
-export function viewOf(page: number, layout: PageLayout): number {
-  return layout === 'spread' ? spreadOfPage(page) : Math.max(0, page);
+export function viewOf(page: number, paging: Paging): number {
+  return paging.layout === 'spread' ? spreadOfPage(page, paging.firstPagePaired) : Math.max(0, page);
 }
 
-export function viewCount(pageCount: number, layout: PageLayout): number {
-  return layout === 'spread' ? spreadCount(pageCount) : Math.max(0, pageCount);
+export function viewCount(pageCount: number, paging: Paging): number {
+  return paging.layout === 'spread' ? spreadCount(pageCount, paging.firstPagePaired) : Math.max(0, pageCount);
 }
 
 /** The pages of a view, left to right. */
-export function viewPages(view: number, pageCount: number, layout: PageLayout): readonly number[] {
-  if (layout === 'spread') return spreadPages(view, pageCount);
+export function viewPages(view: number, pageCount: number, paging: Paging): readonly number[] {
+  if (paging.layout === 'spread') return spreadPages(view, pageCount, paging.firstPagePaired);
   return view >= 0 && view < pageCount ? [view] : [];
 }
 
-/** The view's page slots, left to right: the spread's two, the first spread's left one empty, or the page alone. */
-export function viewSlots(view: number, pageCount: number, layout: PageLayout): readonly (number | null)[] {
-  const pages = viewPages(view, pageCount, layout);
-  if (layout === 'single') return [pages[0] ?? null];
-  return view === 0 ? [null, pages[0] ?? null] : [pages[0] ?? null, pages[1] ?? null];
+/**
+ * The view's page slots, left to right: the spread's two, or the page alone. A first page alone stands in the right
+ * slot, the left one empty; a last page left over stands in the left one.
+ */
+export function viewSlots(view: number, pageCount: number, paging: Paging): readonly (number | null)[] {
+  const pages = viewPages(view, pageCount, paging);
+  if (paging.layout === 'single') return [pages[0] ?? null];
+  return view === 0 && !paging.firstPagePaired ? [null, pages[0] ?? null] : [pages[0] ?? null, pages[1] ?? null];
+}
+
+/** Whether `page` stands in a spread's left slot. */
+export function onLeft(page: number, paging: Paging): boolean {
+  return paging.layout === 'spread' && page % 2 === (paging.firstPagePaired ? 0 : 1);
 }
 
 export interface PagePoint {

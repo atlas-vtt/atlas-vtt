@@ -1,4 +1,4 @@
-import { viewOf, type PageLayout } from '../../read/spreads';
+import { viewOf, type Paging } from '../../read/spreads';
 import type { BookDraft, DraftStatblock } from './bookDraft';
 
 /** A statblock to turn to, and show in the strip. */
@@ -8,9 +8,8 @@ export interface StatblockPlace {
 }
 
 /** Where the reader is: the page in view, one page or two, and the statblock the strip was asked to show. */
-export interface ReadingPlace {
+export interface ReadingPlace extends Paging {
   readonly page: number;
-  readonly layout: PageLayout;
   readonly shown: string | null;
 }
 
@@ -22,11 +21,11 @@ export interface ReadingPlace {
 export function nextStatblock(draft: BookDraft, at: ReadingPlace, matches: (statblock: DraftStatblock) => boolean = () => true): StatblockPlace | null {
   // Stable, so statblocks of one page keep the draft's order, which is the strip's.
   const ordered = [...draft.statblocks].sort((a, b) => a.page - b.page);
-  const view = viewOf(at.page, at.layout);
-  const inView = (statblock: DraftStatblock): boolean => viewOf(statblock.page, at.layout) === view;
+  const view = viewOf(at.page, at);
+  const inView = (statblock: DraftStatblock): boolean => viewOf(statblock.page, at) === view;
   const named = ordered.findIndex((statblock) => statblock.id === at.shown && inView(statblock));
   const current = named >= 0 ? named : ordered.findIndex(inView);
-  const after = current >= 0 ? ordered.slice(current + 1) : ordered.filter((statblock) => viewOf(statblock.page, at.layout) > view);
+  const after = current >= 0 ? ordered.slice(current + 1) : ordered.filter((statblock) => viewOf(statblock.page, at) > view);
   const next = after.find(matches) ?? ordered.find(matches);
   return next ? { page: next.page, statblockId: next.id } : null;
 }
