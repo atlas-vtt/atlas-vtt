@@ -48,6 +48,7 @@ export const loot: Translation = {
   'loot.query.note': 'Atlas 读取此视图用于战利品抽取。在地图上打开战利品抽取即可从中抽取。',
   'loot.query.name': 'Atlas 战利品',
   'loot.unreadable': '无法读取',
+  'loot.give.away': '{character}，不在线',
   'loot.give.all': '所有玩家',
   'loot.give.copies': '{count} × {item}',
   'loot.give.done': '已把 {item} 交给 {name}',

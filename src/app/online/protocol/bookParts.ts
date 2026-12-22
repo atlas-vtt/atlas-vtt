@@ -35,16 +35,18 @@ export type BookPartMessage =
  * world map and the maps it leads into from their tile pyramids (`AssetRef.tiles`), as the table's
  * map; a GM that knows the word hands it those, any other page each map as one image. `fog`: it draws
  * a map's veil over it (`BookMapVeil`); a GM that knows the word hands it the maps whose players' view
- * hides anything with their veils, and no such map to any other page.
+ * hides anything with their veils, and no such map to any other page. `bag`: it reads its character's
+ * bag alone (`book-bag`); any other page gets its whole book when the bag changed by another hand.
  */
 export interface PlayerBookParts {
   readonly t: 'book-parts';
   readonly tiles?: true;
   readonly fog?: true;
+  readonly bag?: true;
 }
 
 /** A page's word that it reads its book in parts, as the GM reads it. */
-export const parseBookParts = (value: Record<string, unknown>): PlayerBookParts => ({ t: 'book-parts', ...(value.tiles === true && { tiles: true }), ...(value.fog === true && { fog: true }) });
+export const parseBookParts = (value: Record<string, unknown>): PlayerBookParts => ({ t: 'book-parts', ...(value.tiles === true && { tiles: true }), ...(value.fog === true && { fog: true }), ...(value.bag === true && { bag: true }) });
 
 /**
  * A page tells the GM whether its book covers the map now (sent when that changes, and on every

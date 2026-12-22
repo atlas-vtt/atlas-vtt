@@ -11,6 +11,7 @@ export const loot: Translation = {
   'loot.empty.noCollection': 'Cette carte n\'est dans aucune collection',
   'loot.empty.noCollectionBody': 'Les tables aléatoires appartiennent à une collection. Déplacez la carte dans une collection pour tirer sur ses tables.',
   'loot.fewer': 'Tirer moins',
+  'loot.give.away': '{character}, absent',
   'loot.give.all': 'Tous les joueurs',
   'loot.give.copies': '{count} × {item}',
   'loot.give.done': '{item} donné à {name}',

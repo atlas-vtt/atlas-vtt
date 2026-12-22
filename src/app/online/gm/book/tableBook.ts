@@ -16,6 +16,7 @@ import { gatedQuestAsset, gatedQuests, onQuestsChange } from './questGate.ts';
 import { gatedRests } from './restGate.ts';
 import { gatedStatblocks } from './statblockGate.ts';
 import { gatedWorldMap, onWorldMapChange } from './worldMapGate.ts';
+import { AssetService } from '../../../services/AssetService';
 import { showNotice } from '../../../ui/notice';
 import type { BookShelf } from './BookShelf.ts';
 
@@ -73,6 +74,7 @@ export function tableBook(ports: TableBookPorts): TableBook {
     players: () => ownership.list(),
     ownerOf: (tokenId, token) => ownership.ownerOf(tokenId, token),
     charactersOf: (player) => ownership.charactersOf(player),
+    characterName: (characterId) => AssetService.getInstance(app).loadedTokenAssets().find(({ id }) => id === characterId)?.name ?? null,
     readImage: (path) => ports.readImage(path),
     stored: ports.stored,
     stat: (path) => {
@@ -120,7 +122,7 @@ export function tableBook(ports: TableBookPorts): TableBook {
         () => share.stop(),
       ];
       share.start();
-      setLootRecipientSource(share);
+      setLootRecipientSource(share.recipients);
     },
     stop: () => {
       for (const stop of stops) stop();
