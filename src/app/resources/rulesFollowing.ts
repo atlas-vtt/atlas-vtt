@@ -14,10 +14,10 @@ export interface LinkedToken extends ResourceHolder {
   statblockPath?: string | undefined;
 }
 
-/** How the collection of a map reads its resources, by key. */
+/** How the collection of a map reads its resources, by key; none while it is not known, since a stand-in's say nothing of what tokens hold. */
 export type CollectionReadings = ReadonlyMap<string, Reading>;
 
-export const collectionReadings = ({ collection }: ResourceRules): CollectionReadings => new Map(collection.map((each) => [each.key, readingOf(each)]));
+export const collectionReadings = ({ collection, known }: ResourceRules): CollectionReadings => new Map(known ? collection.map((each) => [each.key, readingOf(each)]) : []);
 
 export interface Followed<T> {
   token: T;

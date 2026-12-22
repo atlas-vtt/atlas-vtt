@@ -269,6 +269,22 @@ describe('one field under two names', () => {
   });
 });
 
+describe('a table that comes back before the asset index is read', () => {
+  it('waits with every value until the scene\'s collection is known', async () => {
+    const at = await table();
+    at.indexRead(false);
+    at.play.play(CAMPAIGN);
+    const cave = at.open(CAVE, [hurt('ayla', 'pc-ayla'), hurt('orc', 'goblin')]);
+    await settle();
+    at.indexRead(true);
+    await settle();
+    for (const id of ['ayla', 'orc']) {
+      expect(cave.token(id)?.resources?.hp).toEqual({ current: 20, max: 20 });
+      expect(cave.filed(id).hp).toEqual({ current: 28, max: 31 });
+    }
+  });
+});
+
 describe('a token that joins a scene', () => {
   it('without a statblock starts at the maximum it has, and its own value waits at home', async () => {
     const at = await table();

@@ -44,6 +44,8 @@ export interface ReadingsTable extends PartyDevice {
   /** Opens a scene as the map view does: it joins the party, its tokens follow the rules, and each new token is prepared for drawing. */
   open(mapPath: string, tokens: readonly TokenInput[]): OpenScene;
   definitions(): readonly ResourceDefinition[];
+  /** Whether the asset index was read, which knows the scenes' collections; every scene hears of it. */
+  indexRead(read: boolean): void;
   /** The note every token links, edited. */
   editNote(changes: Record<string, unknown>): Promise<void>;
   undo(scene: OpenScene): void;
@@ -63,8 +65,10 @@ export const hurt = (id: string, assetId: string): TokenInput => ({
 export async function readingsTable(characters?: unknown): Promise<ReadingsTable> {
   let sheet: Record<string, unknown> = { name: 'Sheet', hp: 20, hit_point: 31, alt_hp: 50, stress: 6 };
   let rules: PlayedRules | null = null;
+  let indexed = true;
+  const syncs = new Set<StatblockTokenSync>();
   const lookup: RulesLookup = {
-    getCollectionForMap: (path) => path.split('/')[2] ?? null,
+    getCollectionForMap: (path) => (indexed ? path.split('/')[2] ?? null : null),
     getCollectionSettings: (id) => ({ conditions: [], resources: [...(id === 'keep' ? SYSTEM : COLLECTION)] }),
     playedSystem: () => rules?.played() ?? null,
     restingSystem: () => rules?.resting() ?? null,
@@ -92,6 +96,7 @@ export async function readingsTable(characters?: unknown): Promise<ReadingsTable
       store.getState().setPersistenceEnabled(false);
       store.getState().setMapPath(mapPath);
       const sync = new StatblockTokenSync(app, store, links, () => resourceRules(lookup, mapPath));
+      syncs.add(sync);
       const stops = [
         rules!.onChange(() => sync.followRules()),
         store.subscribe((state, before) => { for (const token of Object.values(state.objects.tokens)) if (!before.objects.tokens[token.id]) void sync.prepareToken(token); }),
@@ -101,6 +106,7 @@ export async function readingsTable(characters?: unknown): Promise<ReadingsTable
       const close = (): void => {
         for (const stop of stops) stop();
         sync.destroy();
+        syncs.delete(sync);
         device.sync.unregisterStore(view);
       };
       closes.push(close);
@@ -111,6 +117,10 @@ export async function readingsTable(characters?: unknown): Promise<ReadingsTable
       };
     },
     definitions: () => playedResources(resourceRules(lookup, CAVE)),
+    indexRead: (read) => {
+      indexed = read;
+      for (const sync of syncs) sync.followRules();
+    },
     editNote: async (changes) => {
       sheet = { ...sheet, ...changes };
       await Promise.all([...noteChanged].map((changed) => changed(new TFile(NOTE))));
