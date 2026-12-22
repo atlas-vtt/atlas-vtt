@@ -63,13 +63,14 @@ describe('notes and pins shared with everyone', () => {
   it('reach the other players with the author\'s name, and leave them once they are the author\'s alone again', () => {
     table.from(ANA, note(1, 'The ford', 'Deep in spring'));
     table.from(ANA, pin(2));
-    expect(shared(BEN)).toBeUndefined();
+    // Nothing is shared yet, which each page is told once, so what it knew of an earlier table goes.
+    expect(shared(BEN)).toEqual({ t: 'book-shared', notes: [], pins: [] });
     table.from(ANA, share('note', 1, 'all'));
     table.from(ANA, share('pin', 2, 'all'));
     expect(shared(BEN)?.notes).toMatchObject([{ id: id(1), by: 'Ana', who: ANA, title: 'The ford', body: 'Deep in spring' }]);
     expect(shared(BEN)?.pins).toMatchObject([{ id: id(2), by: 'Ana', title: 'Mill' }]);
     // Their own are not told to them a second time.
-    expect(shared(ANA)).toBeUndefined();
+    expect(shared(ANA)?.notes).toEqual([]);
     table.from(ANA, note(1, 'The ford', 'Dry in autumn'));
     expect(shared(BEN)?.notes[0]?.body).toBe('Dry in autumn');
     table.from(ANA, share('note', 1, null));

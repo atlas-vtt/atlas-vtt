@@ -71,7 +71,7 @@ export class SharedWritings {
       const reading = JSON.stringify([notes, pins]);
       if (reading === sent) continue;
       this.readers.set(player, reading);
-      if (sent !== '' || notes.length + pins.length > 0) this.ports.send({ t: 'book-shared', notes, pins }, player);
+      this.ports.send({ t: 'book-shared', notes, pins }, player);
     }
   }
 
