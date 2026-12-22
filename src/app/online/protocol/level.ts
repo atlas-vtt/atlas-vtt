@@ -22,8 +22,9 @@
  * 17: a measurement a player keeps is the scene's (`MEASURE_KEEP_GM_LEVEL`): the page asks (`measure-keep`), the GM keeps it as its own and tells it with its keeper (`FullMeasure.by`, `id`), who lets it go by that id (`measure-drop`); the GM moves, changes and deletes it like any other (2026-11-22).
  * 18: a map of the book whose players' view hides anything goes with its veil (`BookMapVeil`: its fog, the party's memory of a lit scene) to a page that says it draws one (`book-parts` with `fog`), and to no other page (2026-12-17).
  * 19: a player turns their own token (`TURN_GM_LEVEL`): the page says which way it looks (`turn`), the GM turns it under the rules of a move without a place (the sender's own token, not while play is paused, not out of its turn) and says when it did not (`turn-refused`) (2026-12-17).
+ * 20: what players asked for after the beta (2026-12-22):
  */
-export const GM_LEVEL = 19;
+export const GM_LEVEL = 20;
 
 /** The level of a GM that names none: one from before levels, which serves level 1. */
 export const UNNAMED_GM_LEVEL = 1;
