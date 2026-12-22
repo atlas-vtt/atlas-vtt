@@ -122,8 +122,8 @@ describe('a way a page made up', () => {
 describe('what is left of a turn\'s movement', () => {
   const STEPS: MovementRules = { steps: [{ name: 'Move', multiple: 1, color: '#22c55e' }, { name: 'Dash', multiple: 2, color: '#f59e0b' }], countPerTurn: false };
   const moves = (rules: MovementRules, speed: number | null = 30): TokenMoves => ({ rules: () => rules, speedOf: () => speed, prepare: () => undefined });
-  const state = { initiative: FIGHT, objects: { tokens: {} }, turnMoves: undefined };
   const ogreToken = token('ogre', { x: 0, y: 0 });
+  const state = { initiative: FIGHT, objects: { tokens: { ogre: ogreToken } }, turnMoves: undefined };
 
   it('is the last movement step\'s reach, the speed itself without steps, and is told with the token\'s speed', () => {
     expect(moveLeft(state, moves(STEPS), true, ogreToken)).toBe(60);
