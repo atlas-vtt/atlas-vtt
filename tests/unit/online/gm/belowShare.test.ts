@@ -263,6 +263,25 @@ describe('what players on an open floor are told of the one below', () => {
     await table.advance(500);
     const next = page.inbox.slice(reopened).map((message) => message.t).filter((kind) => kind.startsWith('below'));
     expect(next).toEqual(['below', 'below-ground', 'below-sight']);
+    // It is the same floor, by which a page finds what it remembers of it
+    const [first, ...later] = page.all('below').flatMap(({ view }) => (view === null ? [] : [view.floors.map(({ id }) => id)]));
+    expect(later).toEqual([first]);
+  });
+
+  it('reads the maps again with its assets: one mended to be whole shows nothing any more', async () => {
+    const table = await started(gallery());
+    let hole = true;
+    // The gallery's map is transparent in one quarter, until its file is another
+    table.belowPictures!.levelArt = (background) => Promise.resolve({ width: SIDE, height: SIDE, alpha: { width: 2, height: 2, opaque: new Uint8Array([1, 1, 1, background === 'maps/gallery.png' && hole ? 0 : 1]) } });
+    await table.set({ ...table.state(), objects: { ...table.state().objects, levelSurfaces: {} } });
+    table.share.refreshAssets();
+    await table.advance(1000);
+    const page = table.pages.of(ANA);
+    expect(last(page, 'below')?.view?.box.x).toBeGreaterThan(990);
+    hole = false;
+    table.share.refreshAssets();
+    await table.advance(1000);
+    expect(last(page, 'below')?.view).toBeNull();
   });
 
   it('is told of an unlit floor too: all of it in the openings but what fog covers', async () => {
