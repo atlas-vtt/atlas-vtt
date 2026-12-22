@@ -1,4 +1,5 @@
 import type { GmMessage, RollRequestAnswer } from '../protocol/index.ts';
+import type { BelowPictures } from './below/belowPicture.ts';
 import type { MaskDecoder } from './exploredMaskAlpha.ts';
 import type { GmTab } from './floorSource.ts';
 import type { LoggedRoll, RollRequest } from './log/TableLog.ts';
@@ -42,6 +43,8 @@ export interface SceneSharePorts extends Omit<TokenSharePorts, 'tokenSource' | '
   presentedLevel?(): string | undefined;
   /** Reads the fog's picture as players may be sent it; without it their fog is plain. */
   readFogPicture?(path: string): Promise<FogPictureFile | null>;
+  /** Reads and draws the floors below an open one; without it players see nothing below. */
+  readonly belowPictures?: BelowPictures | undefined;
   /** Shows the GM a player's ask to open a door; returns what withdraws it. Without it players' asks are not taken. */
   askDoor?(shown: DoorAskShown): () => void;
 }

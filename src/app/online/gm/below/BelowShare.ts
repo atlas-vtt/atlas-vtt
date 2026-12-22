@@ -1,0 +1,109 @@
+import type { SharedBelowToken } from '../../protocol/index.ts';
+import type { PartyLighting } from '../../../perception/playersPerception';
+import type { TokenEntity } from '../../../types';
+import { PLAYER_SIGHT_POLICY, type SightPolicy } from '../../../vision/tokenSightPolicy';
+import type { AssetStoring } from '../assets/assetUses.ts';
+import { isLit, type LightingSource } from '../atlasLighting.ts';
+import { playable, type SceneState, type SceneStore } from '../atlasView.ts';
+import { Feed, type FeedPorts, type FeedScene } from '../feed/Feed.ts';
+import type { FeedOut } from '../feed/feedOutbox.ts';
+import { ringColour } from '../scenePicture.ts';
+import { SharedFogLog } from '../sharedFogLog.ts';
+import { TokenArtRefs } from '../tokenArt.ts';
+import type { VaultImage } from '../TokenShare.ts';
+import type { FloorsBelow } from './BelowView.ts';
+import { BelowSight, type LookingFrom } from './BelowSight.ts';
+import type { BelowModels } from './BelowModels.ts';
+
+export interface BelowSharePorts extends FeedPorts {
+  /** What the floor's open parts show, the same for everyone on it. */
+  below(): FloorsBelow | null;
+  /** The floors below as they are lit, worked out once for every picture of this floor. */
+  readonly models: BelowModels;
+  /** What these eyes see of their own floor; null while it cannot be told, or hides nothing. */
+  seen(): PartyLighting | null;
+  /** Whether a roof nobody reads covers the floor these eyes stand on. */
+  roofed(): boolean;
+  /** Whose characters see for these eyes on the floor `state` shows; unset, the whole party's. */
+  policyOn?(state: SceneState): SightPolicy;
+  lightingSource(): LightingSource | null;
+  readImage(path: string): Promise<VaultImage | null>;
+  readonly stored?: AssetStoring | undefined;
+  /** The random id players know a token by, on every floor the same. */
+  tokenAlias(tokenId: string): string;
+  randomId(): string;
+}
+
+/** The shortest time between two looks at what lies below: as for the lights and tokens of the players' own floor. */
+export const BELOW_INTERVAL_MS = 66;
+
+/**
+ * What the players of one picture see of the floors below theirs: the view its floor's openings give everyone, then
+ * for each floor below its ground and what they see of its lights and tokens (`BelowSight`). Nothing is sent for a
+ * floor that shows none of them, and a view taken away takes the rest with it on the page.
+ */
+export class BelowShare {
+  readonly feed: Feed;
+  private readonly art: TokenArtRefs;
+  private readonly aliases = new Map<string, string>();
+  private sights: { readonly of: FloorsBelow; readonly each: readonly BelowSight[] } | null = null;
+
+  constructor(private readonly store: SceneStore, private readonly ports: BelowSharePorts) {
+    this.art = new TokenArtRefs((path) => ports.readImage(path), () => this.feed.update(), ports.stored);
+    this.feed = new Feed(ports, { interval: BELOW_INTERVAL_MS, build: (scene, out) => this.build(scene, out), reset: () => this.reset() });
+  }
+
+  refreshAssets(): void {
+    this.art.clear();
+    this.feed.update();
+  }
+
+  private reset(): void {
+    this.art.clear();
+    this.sights = null;
+  }
+
+  private build(scene: FeedScene, out: FeedOut): void {
+    const state = this.store.getState();
+    if (!playable(state)) return;
+    const below = this.ports.below();
+    if (below === null) {
+      if (out.has('below')) out.send({ t: 'below', scene: scene.id, view: null });
+      return;
+    }
+    const source = this.ports.lightingSource();
+    const lit = isLit(state);
+    const from: LookingFrom = { state, seen: lit ? this.ports.seen() : null, lit, roofed: this.ports.roofed() };
+    const told = below.floors.map((floor, at) => {
+      const model = this.ports.models.of(floor);
+      const on = model.state();
+      return this.sightOf(below, at).read(floor, model.sight, on, from, source, this.ports.policyOn?.(on) ?? PLAYER_SIGHT_POLICY);
+    });
+    // The lighting cannot tell for now: players keep what they were last told, as on their own floor.
+    if (told.some((floor) => floor === null)) return;
+    const floors = told as NonNullable<(typeof told)[number]>[];
+    out.send({ t: 'below', scene: scene.id, view: below.view });
+    out.send({ t: 'below-ground', scene: scene.id, floors: floors.map(({ ground }) => ground) });
+    out.send({ t: 'below-sight', scene: scene.id, floors: floors.map(({ floor, seen }) => ({ ...floor, seen: seen.map((token) => this.looks(token)) })) });
+  }
+
+  private looks(token: TokenEntity): SharedBelowToken {
+    const path = token.imagePath ?? '';
+    return { id: this.ports.tokenAlias(token.id), art: path === '' ? null : this.art.art(path), ring: token.showRing === false ? null : ringColour(token.ringColor) };
+  }
+
+  /** The sight of floor `at` of `of`, kept while the floors below stay. */
+  private sightOf(of: FloorsBelow, at: number): BelowSight {
+    if (this.sights?.of !== of) {
+      const aliases = { token: (id: string) => this.ports.tokenAlias(id), light: (key: string) => this.alias(key), fog: (key: string) => this.alias(`fog:${key}`) };
+      this.sights = { of, each: of.floors.map(() => new BelowSight(aliases, new SharedFogLog())) };
+    }
+    return this.sights.each[at]!;
+  }
+
+  private alias(key: string): string {
+    let alias = this.aliases.get(key);
+    if (alias === undefined) this.aliases.set(key, (alias = this.ports.randomId()));
+    return alias;
+  }
+}

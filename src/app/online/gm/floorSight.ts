@@ -41,6 +41,7 @@ export class FloorSight implements PictureBasis {
   private readonly builder = new SceneModelBuilder({ reflectedLight: false });
   private readonly fog = new FogCoverageCache();
   private readonly membership = new FogMembership();
+  private lightNames: readonly string[] = [];
 
   constructor(private readonly ports: FloorSightPorts) {}
 
@@ -51,7 +52,13 @@ export class FloorSight implements PictureBasis {
     if (!isLit(state)) return UNLIT;
     if (source === null) return CANNOT_TELL;
     const { model } = this.builder.update(state, this.ports.map() ?? UNKNOWN_MAP, () => source.measurement(), () => source.rules());
+    this.lightNames = model.lights.map(({ key }) => key);
     return { lit: true, lighting: { sight: model.sight, ambient: model.ambient, reaches: model.reaches } };
+  }
+
+  /** What each reach of the last `light` is the reach of, in its order: `light:`, `token:` or `measure:` and an id. */
+  lightKeys(): readonly string[] {
+    return this.lightNames;
   }
 
   /** `lit` under the floor's committed fog and, where the floor has one, a roof it cannot read. */

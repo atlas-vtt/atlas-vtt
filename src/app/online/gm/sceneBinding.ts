@@ -29,6 +29,7 @@ import type { AssetStoring } from './assets/assetUses.ts';
 import type { MemoryPorts } from './memory/memoryPorts.ts';
 import { pixiRendererOf, TextureRasters } from './memory/TextureRasters.ts';
 import { showNotice } from '../../ui/notice';
+import { vaultBelowPictures } from './below/belowPictureFile.ts';
 import { showDoorAsk } from './doors/doorAskDesk.ts';
 import { readFogPicture } from './fogPictureFile.ts';
 import type { PageCovers } from './coveredPages.ts';
@@ -148,6 +149,7 @@ export function bindScene(ports: SceneBindingPorts, tab: AtlasTab, presented: Pr
     atlas: () => signal.inputs.atlas,
     readImage: (path) => ports.readImage(path),
     readFogPicture: (path) => readFogPicture(ports.app, path),
+    belowPictures: vaultBelowPictures(ports.app),
     decodeMask: decodeMaskAlpha,
     playerMemory: ports.memory === undefined ? undefined : { ...ports.memory, rasters },
     stored: ports.stored,

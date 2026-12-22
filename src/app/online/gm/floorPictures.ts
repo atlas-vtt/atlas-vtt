@@ -1,10 +1,10 @@
 import type { GmMessage } from '../protocol/index.ts';
 import type { TokenSeen } from '../../vision/measureOrigin';
 import { ownPolicy, PLAYER_SIGHT_POLICY, type SightPolicy } from '../../vision/tokenSightPolicy';
-import { playable, type SceneStore } from './atlasView.ts';
+import { playable, type SceneState, type SceneStore } from './atlasView.ts';
 import type { SavedMemory } from './ExploredShare.ts';
 import { ExploredRemovals } from './exploredRemovals.ts';
-import { eyesKey, PARTY_EYES, playerEyesKey, sightHides, type Eyes } from './floorEyes.ts';
+import { eyesKey, floorEyes, PARTY_EYES, playerEyesKey, sightHides, type Eyes, type EyesInputs } from './floorEyes.ts';
 import type { FeedScene } from './feed/Feed.ts';
 import { FeedGroup } from './feed/FeedGroup.ts';
 import { openPicture, type Picture, type PictureChange, type PictureFloor } from './floorPicture.ts';
@@ -21,6 +21,14 @@ interface OwnLook {
   readonly tokens: string;
   readonly policy: SightPolicy;
   readonly sources: PictureSources;
+}
+
+type OwnEyes = Extract<Eyes, { kind: 'player' }>;
+const tokensKey = (eyes: OwnEyes): string => `${eyes.tokens.join('\n')}|${eyes.owns.join('\n')}`;
+
+function policyOf(eyes: OwnEyes): SightPolicy {
+  const [seeing, owned] = [new Set(eyes.tokens), new Set(eyes.owns)];
+  return ownPolicy((token) => seeing.has(token.id), (token) => owned.has(token.id));
 }
 
 /**
@@ -43,6 +51,8 @@ export class FloorPictures {
   readonly feeds: FeedGroup;
   private readonly pictures = new Map<string, Picture>();
   private readonly looks = new Map<string, OwnLook>();
+  /** Whose characters see for a player on a floor below theirs, by player and floor. */
+  private readonly elsewhere = new Map<string, Pick<OwnLook, 'tokens' | 'policy'>>();
   private scene: FeedScene | null = null;
   /** The times the GM took explored memory away from this floor. */
   private readonly removals: ExploredRemovals;
@@ -95,8 +105,7 @@ export class FloorPictures {
    * of eyes that are new, closes those nobody sees through, and sends a player whose eyes changed their picture.
    */
   assign(joining: readonly string[] = []): void {
-    const seats = this.ports.seats;
-    const { eyes, before, closed } = this.ports.routes.placeEyes({ rules: this.ports.lightingSource()?.rules(), ownerOf: (id, token) => seats?.ownerOf(id, token), sightGroupOf: (player) => seats?.sightGroupOf?.(player) }, joining);
+    const { eyes, before, closed } = this.ports.routes.placeEyes(this.whose(), joining);
     this.remembering = sightHides(this.store.getState());
     for (const key of closed) {
       this.pictures.get(key)?.feeds.stop();
@@ -173,6 +182,23 @@ export class FloorPictures {
     return this.memories?.stop() ?? Promise.resolve();
   }
 
+  /** Who plays which token and sees together with whom, by the map's rules. */
+  private whose(): Omit<EyesInputs, 'state' | 'sharedVision'> {
+    const seats = this.ports.seats;
+    return { rules: this.ports.lightingSource()?.rules(), ownerOf: (id, token) => seats?.ownerOf(id, token), sightGroupOf: (player) => seats?.sightGroupOf?.(player) };
+  }
+
+  /** Whose characters see for a player on another floor, the one `state` shows; the same policy while they stay the same. */
+  private policyOn(player: string, state: SceneState): SightPolicy {
+    const eyes = floorEyes({ ...this.whose(), state, sharedVision: false }, [player]).get(player);
+    if (eyes === undefined || eyes.kind === 'party') return PLAYER_SIGHT_POLICY;
+    const tokens = tokensKey(eyes);
+    const key = `${player}\n${state.viewedLevel ?? ''}`;
+    let kept = this.elsewhere.get(key);
+    if (kept?.tokens !== tokens) this.elsewhere.set(key, (kept = { tokens, policy: policyOf(eyes) }));
+    return kept.policy;
+  }
+
   private partyEyes(): PictureSources {
     this.partySources ??= this.ports.eyes(PLAYER_SIGHT_POLICY);
     return this.partySources;
@@ -186,11 +212,9 @@ export class FloorPictures {
   private look(eyes: Eyes): boolean {
     const key = eyesKey(eyes);
     if (eyes.kind === 'player') {
-      const tokens = `${eyes.tokens.join('\n')}|${eyes.owns.join('\n')}`;
+      const tokens = tokensKey(eyes);
       if (this.looks.get(key)?.tokens !== tokens) {
-        const seeing = new Set(eyes.tokens);
-        const owned = new Set(eyes.owns);
-        const policy = ownPolicy((token) => seeing.has(token.id), (token) => owned.has(token.id));
+        const policy = policyOf(eyes);
         this.looks.set(key, { tokens, policy, sources: this.ports.eyes(policy) });
         this.pictures.get(key)?.follow('store');
       }
@@ -208,6 +232,8 @@ export class FloorPictures {
       tokenSource: () => this.looks.get(key)?.sources.tokenSource() ?? null,
       mapLayers: () => this.looks.get(key)?.sources.mapLayers() ?? null,
       sightPolicy: () => this.looks.get(key)?.policy ?? PLAYER_SIGHT_POLICY,
+      seen: () => this.looks.get(key)?.sources.seen() ?? null,
+      policyOn: (state: SceneState) => this.policyOn(eyes.player, state),
       // The log hears of the map's pins from the party's picture alone
       pinsChanged: () => undefined,
       // Never the party's: a player is sent what they themselves saw, under a count their page has not taken yet, so it replaces whatever it held.
@@ -216,7 +242,7 @@ export class FloorPictures {
         return this.memories === null ? { key: null, serial, png: () => null } : this.memories.memoryOf(eyes.player, serial);
       },
       memoryMask: () => this.memories?.memoryUrl(eyes.player) ?? null,
-    } : { memory: () => partyMemory(this.store.getState(), this.removals.serial) };
+    } : { seen: () => this.partyEyes().seen(), memory: () => partyMemory(this.store.getState(), this.removals.serial) };
     const picture = openPicture(this.store, {
       ...this.ports,
       ...own,
