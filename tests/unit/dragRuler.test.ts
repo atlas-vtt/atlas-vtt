@@ -47,7 +47,7 @@ function fakeView(): FakeView & { destroy: ReturnType<typeof vi.fn> } {
 }
 
 /** A ruler for the token `t1`, by default one that sees. */
-function makeRuler(token: { isHidden?: boolean; speed?: number; vision?: { enabled: boolean }; side?: string } = {}, shown: () => boolean = () => true, options: RulerOptions = {}): { ruler: DragRuler; view: FakeView } {
+function makeRuler(token: { isHidden?: boolean; speed?: number; vision?: { enabled: boolean }; side?: string } = {}, shown: (fightRuns: boolean) => boolean = () => true, options: RulerOptions = {}): { ruler: DragRuler; view: FakeView } {
   const view = fakeView();
   const gridSystem = {
     getOptions: () => ({ type: 'square', size: CELL, offsetX: 0, offsetY: 0 }),
@@ -191,6 +191,20 @@ describe('DragRuler', () => {
     visible.ruler.begin('t1', center(0, 0));
     expect(visible.ruler.getPlayerViewLayers()).toEqual([]);
     visible.ruler.end();
+  });
+
+  it('shows distances meant for fights as players know of the fight, and a hidden token\'s by the fight itself', () => {
+    const inFights = (initiative: object, isHidden: boolean): boolean => {
+      const { ruler } = makeRuler({ isHidden }, (fightRuns) => fightRuns, { state: { initiative } });
+      ruler.begin('t1', center(0, 0));
+      ruler.update(center(3, 0));
+      const shown = ruler.path() !== null;
+      ruler.end();
+      return shown;
+    };
+    const running = { isActive: true, round: 1, entries: [] };
+    const unknown = { ...running, seenTurn: { round: 0, holder: null } };
+    expect([inFights(running, false), inFights(unknown, false), inFights(unknown, true)]).toEqual([true, false, true]);
   });
 
   it('hides the ruler from players while they do not see the token it measures', () => {

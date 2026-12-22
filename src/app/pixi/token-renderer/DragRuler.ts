@@ -21,6 +21,7 @@ import { tokenCenterShift } from '../../grid/gridPlacement';
 import type { Point } from '../../grid/hexGeometry';
 import { formatDistance, type MeasurementSettings } from '../../grid/measurementFormat';
 import { movedThisTurn } from '../../initiative/movedThisTurn';
+import { runsForPlayers } from '../../initiative/playersFight';
 import { dragMove, movedGameUnits, type DragMove } from '../../measure/dragMovement';
 import type { ViewAtlasState } from '../../storeFactory';
 import type { LayerVisibility } from '../playerSafeFrame';
@@ -64,7 +65,8 @@ export class DragRuler {
     private readonly store: Pick<StoreApi<ViewAtlasState>, 'getState'>,
     private readonly settingsProvider: () => MeasurementSettings,
     private readonly tokenVisible: (tokenId: string) => boolean = () => true,
-    private readonly shown: () => boolean = () => true,
+    /** Whether a drag shows its distance, by whether a fight runs. */
+    private readonly shown: (fightRuns: boolean) => boolean = () => true,
     private readonly movement: Pick<TokenMovement, 'rules' | 'speedOf'> | null = null,
   ) {}
 
@@ -102,10 +104,16 @@ export class DragRuler {
     });
   }
 
+  /** A token players see is measured as they know the fight: its ruler, which they see too, would tell of one that began with a hidden turn. */
+  private shows(): boolean {
+    const { initiative } = this.store.getState();
+    return this.shown(this.token(this.tokenId)?.isHidden ? initiative.isActive : runsForPlayers(initiative));
+  }
+
   /** The path the ruler shows now, or null while it shows none (no drag, one that has not left its start, or distances switched off). */
   path(): DragRulerPath | null {
     const landing = this.landing;
-    if (!this.tokenId || !landing || !this.shown() || this.waypoints.every(point => samePoint(point, landing))) return null;
+    if (!this.tokenId || !landing || !this.shows() || this.waypoints.every(point => samePoint(point, landing))) return null;
     return { tokenId: this.tokenId, points: [...this.waypoints, landing] };
   }
 
@@ -152,7 +160,7 @@ export class DragRuler {
   refreshVisibility(): void {
     const landing = this.landing;
     if (!this.tokenId || !landing) return;
-    const visible = this.shown() && this.tokenVisible(this.tokenId) && this.waypoints.some((point) => !samePoint(point, landing));
+    const visible = this.shows() && this.tokenVisible(this.tokenId) && this.waypoints.some((point) => !samePoint(point, landing));
     for (const layer of this.view.layers) layer.visible = visible;
   }
 
@@ -167,7 +175,7 @@ export class DragRuler {
     event.preventDefault();
     event.stopPropagation();
     const last = this.waypoints[this.waypoints.length - 1];
-    if (event.repeat || !this.landing || !this.shown() || (last && samePoint(last, this.landing))) return;
+    if (event.repeat || !this.landing || !this.shows() || (last && samePoint(last, this.landing))) return;
     this.waypoints.push(this.landing);
     this.redraw();
   };

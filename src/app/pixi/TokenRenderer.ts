@@ -332,7 +332,7 @@ export class TokenRenderer {
       this.store,
       this.collectionSync.measurement,
       (id) => this.tokenSprites[id]?.visible ?? false,
-      () => showsDragDistance(SettingsService.forApp(this.obsApp)?.get('dragDistance') ?? DEFAULT_DRAG_DISTANCE, this.store.getState().initiative.isActive),
+      (fightRuns) => showsDragDistance(SettingsService.forApp(this.obsApp)?.get('dragDistance') ?? DEFAULT_DRAG_DISTANCE, fightRuns),
       movement,
     );
     this.interactionController.setDragRuler(this.dragRuler);
