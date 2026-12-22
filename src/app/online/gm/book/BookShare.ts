@@ -395,8 +395,9 @@ export class BookShare {
     const written = applyBookMessage(before, message, this.ports.clock(), quests);
     if (written === null) return false;
     this.shelf.keep(character.key, written);
-    if (message.t === 'book-purse') this.party.purseWritten(from, character.key, before.purse, message);
+    // Answered before the bag that corrects it: a change of coins laid over a bag that holds it would count twice.
     done(true);
+    if (message.t === 'book-purse') this.party.purseWritten(from, character.key, before.purse, message);
     return true;
   }
 

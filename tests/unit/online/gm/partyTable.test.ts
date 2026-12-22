@@ -160,6 +160,20 @@ describe('the party\'s inventory at a running table', () => {
     online.stop();
   });
 
+  it('answers a change of coins before the bag that corrects it, which the page would else count twice', async () => {
+    const source = campaignSource();
+    source.write('lib-brannoch', { ...EMPTY_BOOK, purse: [{ name: 'Gold', amount: 5 }] });
+    const { online, pages, from } = await openTable(new BookShelf(source), PLAYERS, undefined, undefined, HEROES);
+    from(ANA, { t: 'book-parts', bag: true });
+    await advance(100);
+    const since = pages.mark();
+    from(ANA, { t: 'book-purse', purse: [{ name: 'Gold', amount: 11 }], from: [{ name: 'Gold', amount: 8 }], n: 7 });
+    await advance(100);
+    const told = (read(pages.since(since)[ANA]) as { readonly t: string }[]).filter(({ t }) => t === 'book-bag' || t === 'book-taken');
+    expect(told).toMatchObject([{ t: 'book-taken', n: 7, outcome: 'taken' }, { t: 'book-bag', bag: { purse: [{ name: 'Gold', amount: 8 }] } }]);
+    online.stop();
+  });
+
   it('answers an edit after the bags that do not hold it, and before those that do, so one that crossed a bag is not undone', async () => {
     const source = campaignSource();
     source.write('lib-brannoch', { ...EMPTY_BOOK, items: [item(1, 'Horn'), item(2, 'Axe'), item(3, 'Rope')] });
