@@ -36,7 +36,7 @@ export function withEntryCounter(item: FieldValue, counter: Pick<CounterRow, 'ma
 /** An ability with so many of its uses spent; nothing else of its counter is written again. */
 export function withEntryUsed(item: FieldValue, used: number): FieldValue {
   if (!isPlainRecord(item) || !isPlainRecord(item[ENTRY_COUNTER_KEY])) return item;
-  return { ...item, [ENTRY_COUNTER_KEY]: { ...item[ENTRY_COUNTER_KEY], used } } as FieldValue;
+  return { ...item, [ENTRY_COUNTER_KEY]: { ...item[ENTRY_COUNTER_KEY], used } };
 }
 
 /** A list with a press on the pips of the ability `key` names (`keyedEntryItems`); null where it is gone, carries no uses, or nothing changes. */

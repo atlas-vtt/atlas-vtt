@@ -11,6 +11,11 @@
     gap: $spacing-s;
   }
 
+  // As over the players' groups, its rows stand right under it
+  .atlas-online-rest--draft > .atlas-online-group-label {
+    margin-bottom: -$spacing-s;
+  }
+
   .atlas-online-rest__choice,
   .atlas-online-rest__answers {
     display: flex;
