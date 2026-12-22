@@ -5,6 +5,7 @@ import {
   type ChatRefusal, type LogEntry, type LogMessage, type LogReaction, type LogReply, type PlayerChat, type PlayerLogMessage, type RestChange, type RollRequestRef,
 } from './log.ts';
 import { MAX_REST_PICKS } from './bookRest.ts';
+import { parsePostedCard } from './logPost.ts';
 import { parseFoundNote, parseLootCard, parseShownImageRef } from './logShown.ts';
 import { MAX_PLAYERS, playerName, UNSEEN, UNSHOWN } from './relay.ts';
 import { isRecord } from './shape.ts';
@@ -171,6 +172,10 @@ export function parseLogEntry(value: unknown): LogEntry | null {
     // A pin is found by a player at the table, never by the GM.
     const note = value.who === GM_AUTHOR ? null : parseFoundNote(value);
     return note === null ? null : { ...base, kind: 'found', ...note, ...(reactions !== undefined && { reactions }) };
+  }
+  if (value.kind === 'post') {
+    const card = parsePostedCard(value);
+    return card === null ? null : { ...base, kind: 'post', ...card, ...(reactions !== undefined && { reactions }) };
   }
   return value.kind === 'chat' ? parseChatEntry(value, base, reactions) : null;
 }

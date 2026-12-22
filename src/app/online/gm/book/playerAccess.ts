@@ -1,12 +1,13 @@
 import type { FieldRecord } from '../../../statblocks/values/fieldValues';
 import { isExpressionError } from '../../../statblocks/expressions/errors';
 import { parsePatternCached } from '../../../statblocks/expressions/patternParse';
+import { patternRefs } from '../../../statblocks/expressions/patternRefs';
 import { abilityFieldKeys } from '../../../statblocks/model/abilityParts';
 import { fieldByKey } from '../../../statblocks/model/fieldKeys';
 import { keysShownBy } from '../../../statblocks/model/fieldOps';
 import { defaultPlayerAccess } from '../../../statblocks/model/playerSettings';
 import { displayNameKey, headerKey } from '../../../statblocks/model/templateHeader';
-import { flattenReadingOrder } from '../../../statblocks/model/treeQueries';
+import { boundField, flattenReadingOrder } from '../../../statblocks/model/treeQueries';
 import {
   isContainerBlock, isPlayerAccess, type FieldKey, type LineBlock, type PlayerAccess, type StatBlock, type StatblockTemplate, type TemplateBlock, type TemplateField, type TitleBlock,
 } from '../../../statblocks/model/templateTypes';
@@ -62,14 +63,61 @@ export function playerAccess(template: StatblockTemplate, key: FieldKey): Player
   return stored ?? defaultPlayerAccess(field);
 }
 
+/** The hidden fields among some keys: those the player may not see, and keys the template names nowhere. */
+const hiddenAmong = (template: StatblockTemplate, keys: readonly FieldKey[]): boolean => keys.some((key) => playerAccess(template, key) === 'hidden');
+
 /**
- * Whether a block's text reads a field the player may not see: its own fields, the fields its
- * pattern and its fallback refer to, a Stat's `rollFrom`, a list's intro, a Section's heading
- * field, and what a Table's worked-out rows read. Its condition (`showWhen`) is not among them:
+ * A block as a player is shown it: without the parts that read a field hidden from them and that it
+ * reads whole without, which are the text standing in for an empty value, a Table's worked-out rows,
+ * what a Value rolls from and a list's intro. They are left out, never worked out: a number made from
+ * a hidden one tells of it. What its own text reads is not touched (`readsHiddenField`).
+ */
+export function playersBlock<T extends TemplateBlock>(template: StatblockTemplate, block: T): T {
+  const shown: TemplateBlock = { ...block };
+  if (shown.fallback !== undefined && hiddenAmong(template, patternRefs(shown.fallback))) {
+    delete shown.fallback;
+    if (shown.whenEmpty === 'fallback') delete shown.whenEmpty;
+  }
+  if (shown.type === 'scores' && shown.columns !== undefined) {
+    const { type, field, orientation, columns } = shown;
+    shown.columns = columns.filter((column) => !hiddenAmong(template, keysShownBy({ id: shown.id, type, field, orientation, columns: [column] }).filter((key) => key !== field)));
+  } else if (shown.type === 'stat' && shown.rollFrom !== undefined && hiddenAmong(template, [shown.rollFrom])) delete shown.rollFrom;
+  else if (shown.type === 'entries' && shown.introField !== undefined && hiddenAmong(template, [shown.introField])) delete shown.introField;
+  else if (shown.type === 'tabs' && abilityFieldKeys(shown).length > 0) {
+    shown.blocks = shown.blocks.map((tab) => (tab.type === 'section' ? { ...tab, blocks: tab.blocks.map((list) => playersBlock(template, list)) } : tab));
+  }
+  return shown as T;
+}
+
+/**
+ * Whether a block's own text reads a field the player may not see: its fields, the fields its
+ * pattern refers to, a Section's heading field. The parts it reads whole without are not among them
+ * (`playersBlock`). Its condition (`showWhen`) is not among them:
  * the GM works it out, and only whether the block shows reaches the player.
  */
 export function readsHiddenField(template: StatblockTemplate, block: TemplateBlock): boolean {
-  return keysShownBy(block).some((key) => playerAccess(template, key) === 'hidden');
+  return hiddenAmong(template, keysShownBy(playersBlock(template, block)));
+}
+
+/** The fields a tile itself shows, whose setting is the tile's own. */
+function boundKeys(block: TemplateBlock): readonly FieldKey[] {
+  if (block.type === 'line' || block.type === 'metric') return block.fields.filter((key) => key !== '');
+  const key = boundField(block);
+  return key === undefined || key === '' ? [] : [key];
+}
+
+/**
+ * The hidden values a tile players see is worked out from, and whether they miss the whole of it or
+ * only the parts that read them (`playersBlock`). None for a tile hidden by its own setting, or that
+ * reads nothing hidden: what the GM hid on purpose needs no word.
+ */
+export function hiddenReads(template: StatblockTemplate, block: TemplateBlock): { readonly keys: readonly FieldKey[]; readonly whole: boolean } {
+  if (isContainerBlock(block) && abilityFieldKeys(block).length === 0) return { keys: [], whole: false };
+  const lists = block.type === 'tabs' ? flattenReadingOrder(block.blocks) : [block];
+  const own = new Set([...abilityFieldKeys(block), ...boundKeys(block)]);
+  if (own.size > 0 && [...own].every((key) => playerAccess(template, key) === 'hidden')) return { keys: [], whole: false };
+  const keys = [...new Set(lists.flatMap(keysShownBy))].filter((key) => key !== '' && playerAccess(template, key) === 'hidden' && !(block.type === 'metric' && own.has(key)));
+  return { keys, whole: keys.length > 0 && blockAccess(template, block) === 'hidden' };
 }
 
 /** Whether a pattern writes one field as it holds it and nothing else (`{hp}`): no text, filter, lookup, formula or other field. */
@@ -96,8 +144,7 @@ function showsOwnValue(block: TitleBlock | LineBlock | StatBlock): boolean {
  * is set for all its lists at once, so the strictest of them decides; a Track bound to a token
  * resource is only read here, since the player changes it as that resource; a Title, Line or Stat
  * that shows anything but one field's own value (`showsOwnValue`) is read as worked out. A Metric shows wherever one of its numbers
- * does, each number set on its own (and a hidden one left out), unless its fallback reads a hidden
- * field. A container is read: what it holds is decided block by block, and a Section's heading
+ * does, each number set on its own (and a hidden one left out). A container is read: what it holds is decided block by block, and a Section's heading
  * field is left out where it is hidden. Values a block works out by itself (a fallback, a Table's
  * worked-out row) have no field and are never changed.
  */
@@ -110,8 +157,7 @@ export function blockAccess(template: StatblockTemplate, block: TemplateBlock): 
   }
   if (isContainerBlock(block) || block.type === 'heading' || block.type === 'divider') return 'read';
   if (block.type === 'metric') {
-    const fallbackHidden = readsHiddenField(template, { ...block, fields: [] });
-    return fallbackHidden ? 'hidden' : block.fields.filter((key) => key !== '').map((key) => playerAccess(template, key)).reduce(laxer, 'hidden');
+    return block.fields.filter((key) => key !== '').map((key) => playerAccess(template, key)).reduce(laxer, 'hidden');
   }
   if (readsHiddenField(template, block)) return 'hidden';
   switch (block.type) {

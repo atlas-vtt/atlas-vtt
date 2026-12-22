@@ -38,6 +38,8 @@ export const lpv: Translation = {
   'lpv.playersDrawHint': '在线玩家会获得自己的绘图工具。你可以修改和清除他们画的内容。',
   'lpv.playersOpenDoors': '玩家可以请求开门',
   'lpv.playersOpenDoorsHint': '站在关闭的门前的在线玩家可以请你开门。你会收到通知，并在地图上决定。',
+  'lpv.playersOpenNotes': '玩家可以打开链接的笔记',
+  'lpv.playersOpenNotesHint': '在线玩家可以打开你在其角色卡、物品和任务中链接的笔记，以及这些笔记中链接的笔记。%% 中的文字保持隐藏，玩家自己写的链接不会打开。',
   'lpv.sharedVision': '共享视野',
   'lpv.sharedVisionHint': '在线玩家也能看到其他玩家角色看到的内容。',
   'lpv.showCursors': '显示所有人的光标',

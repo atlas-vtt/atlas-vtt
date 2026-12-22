@@ -8,7 +8,7 @@
 import type { BlockBase, TemplateBlock, TemplateLayout } from '../model/templateTypes';
 import { BlockIdAllocator } from './blockIds';
 import {
-  ALIGNS, COLLAPSIBLE, DISPLAYS, HEADING_LEVELS, IMAGE_SHAPES, MAX_COLUMNS, NAME_STYLES, ORIENTATIONS, SIZES,
+  ALIGNS, COLLAPSIBLE, DISPLAYS, HEADING_LEVELS, IMAGE_SHAPES, MAX_COLUMNS, NAME_STYLES, ORIENTATIONS, PLAYER_PAGES, SIZES,
   SPELL_LOOKS, STAT_LOOKS, TAG_LOOKS, TITLE_LEVELS, TRACK_COUNTS, TRACK_LOOKS, WHEN_EMPTY, readCondition, readScoreColumn,
 } from './blockParts';
 import { LAYOUT_KEYS, blockKeys, isFileBlockType, type BlockKey, type FileBlockType, type KeyOrder } from './formatKeys';
@@ -152,6 +152,7 @@ function readBase(r: BlockReader): Omit<BlockBase, 'id'> {
     ...optionalOneOf(r, 'whenEmpty', WHEN_EMPTY),
     ...r.opt('fallback', asString, TEXT),
     ...r.opt('className', asString, TEXT),
+    ...optionalOneOf(r, 'playerPage', PLAYER_PAGES),
     ...optionalOneOf(r, 'size', SIZES),
     ...r.opt('fsExtras', asJsonRecord, JSON_OBJECT),
   };

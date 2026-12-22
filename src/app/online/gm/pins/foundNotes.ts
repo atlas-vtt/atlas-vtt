@@ -1,6 +1,6 @@
 import type { App, TFile } from 'obsidian';
 import { bookLine, MAX_FOUND_TITLE, type FoundNote, type QuestImage } from '../../protocol/index.ts';
-import { questBody, withoutComments } from '../../../campaigns/quests/questText';
+import { partWithoutComments, questBody } from '../../../campaigns/quests/questText';
 import type { QuestImages } from '../../../plugin/questImages';
 import { headingSection } from '../../../services/noteHeadings';
 import { noteFile, pinNoteLink } from '../../../tools/pinNoteLink';
@@ -38,7 +38,7 @@ export async function readPinNote(app: App, notePath: string, sourcePath: string
   const cache = app.metadataCache.getFileCache(file);
   const section = cache === null ? null : headingSection(cache, heading);
   if (section === null) return null;
-  return { path: file.path, title: section.heading, body: withoutComments(content.slice(section.start, section.end ?? content.length)) };
+  return { path: file.path, title: section.heading, body: partWithoutComments(content, section.start, section.end ?? content.length) };
 }
 
 /** The note file a pin's link names from the map `sourcePath` (`#heading` alone names the map's own note), or null. */
@@ -71,7 +71,7 @@ function shownTitle(title: string): string {
  * text where the opening is not all of it, and the vault images its text embeds, each stored for
  * players and named by its id; what the store does not keep is left out.
  */
-export async function foundHandout(reading: NoteReading, images: QuestImages, stored?: AssetStoring): Promise<FoundHandout> {
+export async function foundHandout(reading: NoteReading, images: Pick<QuestImages, 'resolve' | 'refOf'>, stored?: AssetStoring): Promise<FoundHandout> {
   const parts = await questTextParts(reading.body);
   const resolved = images.resolve(reading.path, parts.embeds);
   const hashed = await Promise.all(resolved.map((embed) => images.refOf(embed.file)));

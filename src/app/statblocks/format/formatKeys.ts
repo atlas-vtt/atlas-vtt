@@ -80,7 +80,7 @@ export const SOURCE_KEYS = keyOrder<keyof TemplateSource>({
 });
 
 const BLOCK_BASE: Record<Exclude<keyof BlockBase, 'id'>, true> = {
-  showWhen: true, whenEmpty: true, fallback: true, className: true, size: true, fsExtras: true,
+  showWhen: true, whenEmpty: true, fallback: true, className: true, playerPage: true, size: true, fsExtras: true,
 };
 
 const BLOCK_PROPS: { [T in FileBlockType]: Record<OwnBlockKeys<T>, true> } = {

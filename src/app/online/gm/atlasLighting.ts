@@ -41,6 +41,8 @@ export interface AtlasPlayerSettings {
   readonly playersDraw?: boolean;
   /** Whether players may ask to open doors (the player view's setting); off when it cannot be read. */
   readonly playersOpenDoors?: boolean;
+  /** Whether players may open the notes the GM links (the player view's setting); off when it cannot be read. */
+  readonly playersOpenNotes?: boolean;
   /** Whether every player sees through every player character's vision (the player view's setting); off, each through their own characters' alone, and off when it cannot be read. */
   readonly sharedVision?: boolean;
   /** How the fog's edge looks (the Maps setting), for players as for the GM; unset when it cannot be read, which players see as a hard edge. */
@@ -73,6 +75,7 @@ export function atlasPlayerSettings(app: App): AtlasPlayerSettings {
     movesOnTurn: turn?.movesOnTurn === true,
     playersDraw: view?.playersDraw === true,
     playersOpenDoors: view?.playersOpenDoors === true,
+    playersOpenNotes: view?.playersOpenNotes === true,
     sharedVision: view?.sharedVision === true,
     ...(fogEdge !== undefined && { fogEdge }),
   };

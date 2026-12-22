@@ -5,6 +5,8 @@ import { checkAbilityEdit } from './abilityEdit.ts';
 import type { PlayedCharacter } from './characters.ts';
 import { checkFieldEdit, checkMaxFieldEdit } from './fieldEdit.ts';
 import { checkListEdit } from './listEdit.ts';
+import type { LinkSource } from './NoteLinks.ts';
+import { sheetLinks, withPlayerLinks } from './playerLinks.ts';
 import type { CheckedEdit, EditInputs } from './statblockChecks.ts';
 import type { StatblockWriteOutcome } from './statblockGate.ts';
 import type { DrawnStatblock } from './statblockSheet.ts';
@@ -34,6 +36,8 @@ export interface StatblockSharePorts {
   owe(player: string): void;
   /** A character's note is sent its player read-only, because its template is missing: once per note. */
   readOnly?(path: string): void;
+  /** What a player was sent of their statblock is another now: the links in it are (`links`). */
+  sentAnew?(): void;
 }
 
 /** What the GM is told when a character's note goes to its player read-only: the note by its name, and that its template is missing. */
@@ -89,6 +93,22 @@ export class StatblockShare {
   sent(player: string, character: PlayedCharacter | null, drawn: DrawnStatblock | null): void {
     if (drawn === null) this.sentTo.delete(player);
     else this.sentTo.set(player, { path: character?.statblockPath ?? null, drawn });
+    this.ports.sentAnew?.();
+  }
+
+  /** What a player was last sent of their statblock; null for none. */
+  sentOf(player: string): DrawnStatblock | null {
+    return this.sentTo.get(player)?.drawn ?? null;
+  }
+
+  /** The links of the GM's in what a player was last sent of their statblock (`sheetLinks`), with the note they stand in. */
+  linksOf(player: string): LinkSource[] {
+    const sent = this.sentTo.get(player);
+    const resolved = sent?.path == null ? null : this.sheets.resolved(sent.path);
+    if (sent?.path == null || !resolved) return [];
+    const open = new Set(sheetLinks(resolved, sent.drawn));
+    const names = [...sent.drawn.names ?? []].filter(([, target]) => open.has(target));
+    return [{ source: sent.path, targets: [...[...open].map((target) => [target, target] as const), ...names] }];
   }
 
   /** The player left: what they were sent no longer counts. */
@@ -125,8 +145,10 @@ export class StatblockShare {
   /** A player's edit of their own character's statblock: false when it is refused at once. */
   write(from: string, character: PlayedCharacter, message: StatblockEditMessage): boolean {
     const inputs = this.inputsFor(from, character);
-    const checked = inputs === null ? null : checkedEdit(inputs, message);
-    if (inputs === null || checked === null || character.statblockPath === null) return false;
+    const edit = inputs === null ? null : checkedEdit(inputs, message);
+    const drawn = this.sentTo.get(from)?.drawn;
+    if (inputs === null || edit === null || drawn === undefined || character.statblockPath === null) return false;
+    const checked = withPlayerLinks(edit, inputs, drawn);
     const asSent = inputs.sent !== null && inputs.sent !== undefined && showsAsSent(inputs.sent, message);
     this.commit(from, character.statblockPath, checked, () => this.ports.answered(from, asSent));
     return true;
