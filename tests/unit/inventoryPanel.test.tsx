@@ -140,11 +140,21 @@ describe('an inventory as the GM keeps it', () => {
     expect(inventoryAt(vault.app, PLACE).equipped).toEqual([{ slot: 'main-hand', item: id(1) }]);
   });
 
+  it('brings back nothing that came back by itself, as with another device\'s file', () => {
+    const undo = removeAxe();
+    act(() => void editInventory(vault.app, PLACE, (book) => ({ ...book, items: [...book.items, ITEMS[0]!] })));
+    fireEvent.click(undo);
+    expect(held().filter((name) => name === 'Axe')).toHaveLength(1);
+  });
+
   it('pushes nothing out for a removed item that has no room any more, and offers it again', () => {
     const undo = removeAxe();
     const filled = Array.from({ length: MAX_BOOK_ITEMS }, (_, index) => item(100 + index, `Stone ${index}`));
     act(() => void editInventory(vault.app, PLACE, (book) => ({ ...book, items: filled, equipped: [{ slot: 'head', item: id(100) }] })));
     fireEvent.click(undo);
+    // Pressed again while its notice leaves, it does nothing: one new offer stands beside it.
+    fireEvent.click(undo);
+    expect(screen.getAllByText('Undo').filter((link) => link !== undo)).toHaveLength(1);
     expect(inventoryAt(vault.app, PLACE)).toMatchObject({ items: filled, equipped: [{ slot: 'head', item: id(100) }] });
     expect(screen.getByText('This inventory holds no more.')).toBeTruthy();
     act(() => void editInventory(vault.app, PLACE, (book) => ({ ...book, items: filled.slice(0, 5) })));
