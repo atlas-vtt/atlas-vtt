@@ -10,6 +10,7 @@ import type { TokenMovement } from '../pixi/token-renderer/tokenMovement';
 import { conditionsSubmenu } from '../react/components/context-menu/conditionsMenu';
 import { selectionResourceEntry } from '../react/components/context-menu/selectionResourceMenu';
 import { tokenAuraSubmenu } from '../react/components/context-menu/tokenAuraMenu';
+import { tokenFollowSubmenu } from '../react/components/context-menu/tokenFollowMenu';
 import { tokenHeightSubmenu } from '../react/components/context-menu/tokenHeightMenu';
 import { tokenLevelSubmenu } from '../react/components/context-menu/tokenLevelMenu';
 import { tokenLightingEntries } from '../react/components/context-menu/tokenLightingMenu';
@@ -184,6 +185,10 @@ export function tokenActions(host: TokenActionHost, token: TokenEntity, at: { x:
   // An area around each token of the selection that goes where the token goes; the GM's to give
   const aura = isPlayerView ? null : tokenAuraSubmenu(store, targets, settings);
   if (aura) add(actionOf('aura', aura));
+
+  // Which token the selection comes along behind; the GM's to say here, a player says it of their own
+  const follow = isPlayerView ? null : tokenFollowSubmenu(store, token.id, targets);
+  if (follow) add(actionOf('follow', follow));
 
   // Who plays the selection at the running online table; the GM's to say
   const player = isPlayerView ? null : tokenPlayerSubmenu(store, targets);

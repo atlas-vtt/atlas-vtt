@@ -21,6 +21,8 @@ export const token: Translation = {
   'token.ringColor': 'Ringfarbe',
   'token.height': 'Höhe',
   'token.onTheFloor': 'Am Boden',
+  'token.follow': 'Folgen',
+  'token.followNobody': 'Niemandem',
   'token.assignToPlayer': 'Spieler zuweisen',
   'token.playerAway': 'nicht da',
   'token.aura': 'Aura',

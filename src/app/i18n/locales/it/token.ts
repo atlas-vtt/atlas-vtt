@@ -23,6 +23,8 @@ export const token = {
   "token.reset": "Ripristina",
   "token.height": "Altezza",
   "token.onTheFloor": "A terra",
+  "token.follow": "Segui",
+  "token.followNobody": "Nessuno",
   "token.assignToPlayer": "Assegna a un giocatore",
   "token.playerAway": "assente",
   "token.aura": "Aura",

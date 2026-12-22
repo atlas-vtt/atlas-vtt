@@ -1,3 +1,4 @@
+import type { MarkPoint } from './marks.ts';
 import { isRecord } from './shape.ts';
 import { MAX_COORDINATE, TOKEN_ID_PATTERN } from './tokens.ts';
 
@@ -13,39 +14,61 @@ export interface SnapGrid {
   readonly offsetY: number;
 }
 
-/** Why the GM refused a move, where it says. */
-export type MoveRefusedReason = 'turn' | 'paused';
+/** Why the GM refused a move, where it says: out of its turn, play paused, or farther than the token may still go this turn. */
+export type MoveRefusedReason = 'turn' | 'paused' | 'limit';
 
-/** A player puts one of their tokens down: its centre in world pixels. */
-export interface PlayerMove {
-  readonly t: 'move';
-  readonly scene: string;
+/** The first GM level that takes corners, groups and followers in players' moves; an older one reads the one token and its place. */
+export const WAY_GM_LEVEL = 20;
+/** The most corners a move names, and the most tokens that go along with the one a player drags. */
+export const MAX_VIA = 40;
+export const MAX_GROUP = 24;
+
+/** A token of a player's move: its centre in world pixels, and the corners of its way that the player set (waypoints), in order. */
+export interface MovedToken {
   readonly id: string;
   readonly x: number;
   readonly y: number;
+  readonly via?: readonly MarkPoint[];
+}
+
+/** A player puts one of their tokens down, and those of theirs that were moved with it (`with`), each checked by itself. */
+export interface PlayerMove extends MovedToken {
+  readonly t: 'move';
+  readonly scene: string;
+  readonly with?: readonly MovedToken[];
 }
 
 /**
- * A player is dragging one of their tokens: its centre under the pointer now, in world pixels, not
- * snapped. Sent while the drag lasts (the latest wins); the drop follows as a `move`.
+ * A player is dragging one of their tokens, and those moved with it (`with`): each centre now, in
+ * world pixels, not snapped. Sent while the drag lasts (the latest wins); the drop follows as a `move`.
  */
-export interface PlayerDrag {
+export interface PlayerDrag extends MovedToken {
   readonly t: 'drag';
   readonly scene: string;
-  readonly id: string;
-  readonly x: number;
-  readonly y: number;
+  readonly with?: readonly MovedToken[];
 }
 
 /**
  * A player lets go of a drag without putting the token down (a second finger took the map, the touch
- * was cancelled, or the drop lay where the drag began): the GM puts the token back where the drag
- * took it from, leaving no undo step.
+ * was cancelled, or the drop lay where the drag began): the GM puts the token, and those dragged
+ * with it, back where the drag took them from, leaving no undo step.
  */
 export interface PlayerDragCancel {
   readonly t: 'drag-cancel';
   readonly scene: string;
   readonly id: string;
+  readonly with?: readonly string[];
+}
+
+/**
+ * A player has one of their tokens follow another they see (`leader`), or no longer (null): it then
+ * comes along behind whenever that one moves. A GM below `WAY_GM_LEVEL` leaves it unread.
+ */
+export interface PlayerFollow {
+  readonly t: 'follow';
+  readonly scene: string;
+  readonly id: string;
+  readonly leader: string | null;
 }
 
 /**
@@ -59,8 +82,8 @@ export interface MoveRefused {
   readonly x: number | null;
   readonly y: number | null;
   /**
-   * Why, where it was the turn (the token may move only on its turn) or a pause (the GM paused play:
-   * `TableModeMessage`). Other refusals give none. Absent from older GMs; `paused` added later.
+   * Why, where it was the turn (the token may move only on its turn), a pause (the GM paused play:
+   * `TableModeMessage`) or the turn's movement, which is used up. Other refusals give none. Absent from older GMs; `paused` and `limit` added later.
    */
   readonly reason?: MoveRefusedReason;
 }
@@ -106,16 +129,52 @@ export function parseSnapGrid(value: unknown): SnapGrid | null | undefined {
   return { type: value.type as SnapGrid['type'], size, offsetX, offsetY };
 }
 
+/** The corners of a move, or undefined for none and for any that cannot be read: the move then goes straight. */
+function parseVia(value: unknown): MarkPoint[] | undefined {
+  if (!Array.isArray(value) || value.length === 0 || value.length > MAX_VIA) return undefined;
+  const via = value.flatMap((point: unknown): MarkPoint[] => {
+    if (!Array.isArray(point) || point.length !== 2) return [];
+    const [x, y] = point as unknown[];
+    return isCoordinate(x) && isCoordinate(y) ? [[x, y]] : [];
+  });
+  return via.length === value.length ? via : undefined;
+}
+
+function parseMoved(value: unknown): MovedToken | null {
+  if (!isRecord(value)) return null;
+  const { id, x, y } = value;
+  if (!isTokenId(id) || !isCoordinate(x) || !isCoordinate(y)) return null;
+  const via = parseVia(value.via);
+  return { id, x, y, ...(via !== undefined && { via }) };
+}
+
+/** The tokens that go along with one, each once and never it itself, or undefined for none and for any that cannot be read. */
+function parseGroup(value: unknown, id: string): MovedToken[] | undefined {
+  if (!Array.isArray(value) || value.length === 0 || value.length > MAX_GROUP) return undefined;
+  const group = value.flatMap((entry: unknown) => parseMoved(entry) ?? []);
+  return group.length === value.length && new Set([id, ...group.map((moved) => moved.id)]).size === group.length + 1 ? group : undefined;
+}
+
 /** A player's move or drag as the GM reads it, or null for anything malformed. */
-export function parsePlayerMove<T extends 'move' | 'drag'>(value: Record<string, unknown>, t: T): { readonly t: T; readonly scene: string; readonly id: string; readonly x: number; readonly y: number } | null {
-  const { scene, id, x, y } = value;
-  return isSceneId(scene) && isTokenId(id) && isCoordinate(x) && isCoordinate(y) ? { t, scene, id, x, y } : null;
+export function parsePlayerMove<T extends 'move' | 'drag'>(value: Record<string, unknown>, t: T): (MovedToken & { readonly t: T; readonly scene: string; readonly with?: readonly MovedToken[] }) | null {
+  const moved = parseMoved(value);
+  if (!isSceneId(value.scene) || moved === null) return null;
+  const group = parseGroup(value.with, moved.id);
+  return { t, scene: value.scene, ...moved, ...(group !== undefined && { with: group }) };
 }
 
 /** A drag cancel as the GM reads it, or null for anything malformed. */
 export function parseDragCancel(value: Record<string, unknown>): PlayerDragCancel | null {
   const { scene, id } = value;
-  return isSceneId(scene) && isTokenId(id) ? { t: 'drag-cancel', scene, id } : null;
+  if (!isSceneId(scene) || !isTokenId(id)) return null;
+  const group = Array.isArray(value.with) && value.with.length <= MAX_GROUP ? value.with.filter(isTokenId) : [];
+  return { t: 'drag-cancel', scene, id, ...(group.length > 0 && { with: group }) };
+}
+
+/** A player's word that a token follows another as the GM reads it, or null for anything malformed. */
+export function parsePlayerFollow(value: Record<string, unknown>): PlayerFollow | null {
+  const { scene, id, leader } = value;
+  return isSceneId(scene) && isTokenId(id) && (leader === null || isTokenId(leader)) && leader !== id ? { t: 'follow', scene, id, leader } : null;
 }
 
 /** A player's turn of a token as the GM reads it, or null for anything malformed. */
@@ -126,7 +185,7 @@ export function parsePlayerTurn(value: Record<string, unknown>): PlayerTurn | nu
 
 /** The reason is optional: anything a page does not know reads as none, so it never fails on it. */
 function refusedReason(value: unknown): { readonly reason?: MoveRefusedReason } {
-  return value === 'turn' || value === 'paused' ? { reason: value } : {};
+  return value === 'turn' || value === 'paused' || value === 'limit' ? { reason: value } : {};
 }
 
 /** A refused turn as the client reads it, or null for anything malformed. */

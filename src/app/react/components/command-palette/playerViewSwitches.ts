@@ -17,7 +17,7 @@ import { DEFAULT_TURN_OPTIONS } from '../../../initiative/turnOptions';
 type LocalPlayerViewSettings = AtlasSettings['localPlayerView'];
 /** The settings that are switches; the sizes and durations are sliders of the palette's panel. */
 type PlayerViewSwitchKey = {
-  [Key in keyof LocalPlayerViewSettings]: LocalPlayerViewSettings[Key] extends boolean ? Key : never;
+  [Key in keyof LocalPlayerViewSettings]-?: LocalPlayerViewSettings[Key] extends boolean | undefined ? Key : never;
 }[Exclude<keyof LocalPlayerViewSettings, 'showToolbar' | 'showCommandPalette' | 'showNotePreviews'>];
 
 interface SwitchText {
@@ -39,6 +39,7 @@ const ONLINE_SWITCHES: ReadonlyArray<SwitchText> = [
   { key: 'playersDraw', label: t('lpv.playersDraw'), hint: t('lpv.playersDrawHint') },
   { key: 'playersOpenDoors', label: t('lpv.playersOpenDoors'), hint: t('lpv.playersOpenDoorsHint') },
   { key: 'sharedVision', label: t('lpv.sharedVision'), hint: t('lpv.sharedVisionHint') },
+  { key: 'limitMoves', label: t('lpv.limitMoves'), hint: t('lpv.limitMovesHint') },
 ];
 
 /** How the initiative list looks to the players. */

@@ -230,7 +230,7 @@ export class TokenShare {
       badge: (id) => numbers.get(id) ?? null,
       turn,
       held,
-      move: (token) => sharedTokenMove(turnState, moves, token),
+      move: (token) => sharedTokenMove(turnState, moves, token, settings.limitMoves === true),
       art: (path) => this.art.art(path),
       video: (path) => this.art.video(path),
       alias: (id) => {

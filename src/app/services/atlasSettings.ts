@@ -113,6 +113,8 @@ export interface AtlasSettings {
     playersOpenDoors: boolean;
     /** Online play: every player sees through every player character's vision; off, each through their own characters' alone. */
     sharedVision: boolean;
+    /** Online play: in a fight players move a token no farther than its speed lets it go in the turn. Absent until the GM switches it on. */
+    limitMoves?: boolean;
   };
   /** The player view on a TV lying on the table (TrueScale). */
   tableTv: TableTvSettings;

@@ -69,11 +69,15 @@ export interface SharedToken {
    * movement steps (`SharedRules.moveSteps`). Absent for a token without a speed and from older GMs.
    */
   readonly move?: SharedTokenMove;
+  /** The token this one follows, by its id in the same list: it comes along behind when that one moves. Only on player tokens. Absent from older GMs. */
+  readonly follows?: string;
 }
 
+/** `left` is how much farther the token may go in the running turn, where the GM limits players' moves: its moves end there. */
 export interface SharedTokenMove {
   readonly speed: number;
   readonly moved?: number;
+  readonly left?: number;
 }
 
 /** The fastest a token is told to move and the farthest it is told to have moved, in game units. */
@@ -91,7 +95,7 @@ function parseRing(value: unknown): SharedToken['ring'] | undefined {
 /** A token's `move`, or undefined for none and for one that cannot be read: its drag then reads as its distance alone. */
 export function parseTokenMove(value: unknown): SharedTokenMove | undefined {
   if (!isRecord(value) || !isFiniteIn(value.speed, Number.MIN_VALUE, MAX_MOVE_DISTANCE)) return undefined;
-  return { speed: value.speed, ...(isFiniteIn(value.moved, Number.MIN_VALUE, MAX_MOVE_DISTANCE) && { moved: value.moved }) };
+  return { speed: value.speed, ...(isFiniteIn(value.moved, Number.MIN_VALUE, MAX_MOVE_DISTANCE) && { moved: value.moved }), ...(isFiniteIn(value.left, 0, MAX_MOVE_DISTANCE) && { left: value.left }) };
 }
 
 function parseToken(value: unknown): SharedToken | null {
@@ -111,7 +115,7 @@ function parseToken(value: unknown): SharedToken | null {
   // A video that cannot be read is left out, never the token: the still shows. One file, never a pyramid of tiles or a sound's segments.
   const read = parseVideoAsset(value.video);
   const video = read === null || read.tiles === true || read.segments === true ? null : read;
-  return { id: value.id, x, y, size, cells, rotation, art: asset, ...(video !== null && { video }), name, ring, claim: value.claim as Claim, badge, ui, ...(value.turn === true ? { turn: true as const } : {}), ...(value.held === true ? { held: true as const } : {}), ...(move !== undefined && { move }) };
+  return { id: value.id, x, y, size, cells, rotation, art: asset, ...(video !== null && { video }), name, ring, claim: value.claim as Claim, badge, ui, ...(value.turn === true ? { turn: true as const } : {}), ...(value.held === true ? { held: true as const } : {}), ...(move !== undefined && { move }), ...(typeof value.follows === 'string' && TOKEN_ID_PATTERN.test(value.follows) && value.follows !== value.id && { follows: value.follows }) };
 }
 
 /** The tokens of a `tokens` message, or null when the list or any token in it is malformed. */

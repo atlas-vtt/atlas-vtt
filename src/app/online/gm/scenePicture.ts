@@ -106,6 +106,8 @@ export function sharedTokens(inputs: PictureInputs): SharedToken[] {
         ...(inputs.turn?.has(id) ? { turn: true as const } : {}),
         ...(inputs.held?.has(id) ? { held: true as const } : {}),
         ...(move ? { move } : {}),
+        // Only what players see of player tokens: one that follows a token they do not see says nothing of it
+        ...(claim !== null && token.follows !== undefined && inputs.shown.has(token.follows) ? { follows: inputs.alias(token.follows) } : {}),
       },
     });
   }
