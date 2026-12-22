@@ -30,10 +30,14 @@ export function holdsTurn(entry: TurnMark): boolean {
   return entry.isActive && entry.delayed !== true;
 }
 
+/** The active side of a fight by sides in which nobody acts as far as players can tell (`fightForPlayers`). */
+export const NO_SIDE: SideId = '';
+
 /** The turn now, or null outside a fight and where nobody holds it. A delayed combatant never does. */
 export function currentTurn<E extends TurnMark>(initiative: TurnState<E> | undefined): CurrentTurn<E> | null {
   if (!initiative?.isActive) return null;
   const fight = initiative.sides;
+  if (fight?.active === NO_SIDE) return null;
   if (fight) return { kind: 'sides', round: initiative.round, sides: activeSides(fight, initiative.round) };
   const entry = initiative.entries.find(holdsTurn);
   return entry ? { kind: 'combatant', round: initiative.round, entry } : null;

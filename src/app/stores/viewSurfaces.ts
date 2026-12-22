@@ -6,7 +6,6 @@
  * no longer stay open, in that write; bars ask `barShown`. Nothing else decides it.
  */
 
-import type { StateCreator, StoreMutatorIdentifier } from 'zustand';
 import { toolSelects } from '../annotations/selectMore';
 import { isFogTool } from '../fog/fogToolChoices';
 import { levelLinkList, stairsShown } from '../levels/levelLinks';
@@ -16,6 +15,7 @@ import { lightMarkersShown } from '../lighting/lightingTool';
 import { shownTool } from '../measure/heldRuler';
 import { mayEditMeasure } from '../measure/keptMeasures';
 import type { ViewAtlasState } from '../storeFactory';
+import { settledWrites, valueAfter } from './settledWrites';
 
 export type Surface =
   | 'isGridSettingsOpen' | 'isDMScreenOpen' | 'isGridAlignmentOpen' | 'isFloorPositioning' | 'isDiceLogOpen'
@@ -189,7 +189,7 @@ export function leaveLevelIn(draft: SurfaceDraft): void {
  * still stands, and its rule is not asked again.
  */
 function settled(previous: ViewAtlasState, next: Partial<ViewAtlasState>, replace: boolean): Partial<ViewAtlasState> {
-  const value = <K extends keyof ViewAtlasState>(key: K): ViewAtlasState[K] | undefined => (replace || Object.hasOwn(next, key) ? next[key] : previous[key]);
+  const value = <K extends keyof ViewAtlasState>(key: K): ViewAtlasState[K] | undefined => valueAfter(previous, next, replace, key);
   let closed: Partial<ViewAtlasState> | null = null;
   for (const [surface, { staysWhile: { reads, rule } }] of STAYING) {
     const open = value(surface);
@@ -200,25 +200,8 @@ function settled(previous: ViewAtlasState, next: Partial<ViewAtlasState>, replac
   return closed ?? next;
 }
 
-type SetState = (partial: unknown, replace?: boolean) => void;
-type Creator = (set: SetState, get: () => ViewAtlasState, api: { setState: SetState }) => unknown;
-
-const surfacesMiddleware = (config: Creator): Creator => (set, get, api) => {
-  // Outermost, so that undo and redo, which write below the other middleware, are settled too.
-  const settle = (write: SetState): SetState => (partial, replace) => write((previous: ViewAtlasState) => {
-    const next = (typeof partial === 'function' ? (partial as (state: ViewAtlasState) => unknown)(previous) : partial) as Partial<ViewAtlasState>;
-    return next === previous ? next : settled(previous, next, replace === true);
-  }, replace);
-  api.setState = settle(api.setState);
-  return config(settle(set), get, api);
-};
-
 /** Applies the surfaces' table on every write of a view store; outermost on it. */
-export const withSurfaces = surfacesMiddleware as unknown as <
-  T,
-  Mps extends [StoreMutatorIdentifier, unknown][] = [],
-  Mcs extends [StoreMutatorIdentifier, unknown][] = [],
->(config: StateCreator<T, Mps, Mcs>) => StateCreator<T, Mps, Mcs>;
+export const withSurfaces = settledWrites(settled);
 
 /** What of a view's state decides the bars. */
 export type BarState = Pick<ViewAtlasState, 'isToolbarEditing' | 'isMapLoading' | 'isPlayerView' | 'isGMView' | 'activeTool' | 'selectedIds'>

@@ -26,6 +26,7 @@
  *     what stops a token and nothing seen by, a window, is told beside the walls (`SharedLightingScene.stops`);
  *     a player's drag and drop name the corners of their way (`via`) and the tokens moved along (`with`), the GM may limit how far a token goes in its turn (`SharedTokenMove.left`, a refusal's `limit`), and a token follows another (`follow`, `SharedToken.follows`).
  *     - the party has an inventory of its own (`PARTY_GM_LEVEL`): the page is sent it (`book-party`) and its character's bag alone (`book-bag`), and moves items and coins between the two (`book-party-give`, `book-party-take`, `book-party-coins`), told why where it was not made whole (`book-party-refused`).
+ *     - a hidden combatant's turn tells players nothing; initiative numbers where the GM shows them (`SharedInitiative.numbers`), asked of a player for a token of theirs (`mine.asks`) and answered by them (`RollAnswer`); the resources each player sees on their own tokens alone (`mine.bars`).
  *     - an ability carries uses of its own (`AbilityEntry.counter`, spent with `book-ability` `use`) and is sorted and moved between its component's tabs (`move`) (`ABILITY_ORDER_GM_LEVEL`).
  *     - a value says it may be added to the next roll (`SheetValue.adds`): the page adds it to the formula it sends.
  *     - dice roll while no scene is shared (`table-dice`, a roll that names `NO_SCENE`).

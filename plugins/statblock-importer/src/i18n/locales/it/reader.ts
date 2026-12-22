@@ -52,6 +52,7 @@ export const reader = {
   'reader.display.margins.vertical': 'Sopra e sotto',
   'reader.display.layers': 'Livelli PDF',
   'reader.display.layersReset': 'Reimposta',
+  'reader.display.firstPageAlone': 'Prima pagina da sola',
   'reader.side.contents': 'Indice',
   'reader.side.bookmarks': 'Segnalibri',
   'reader.side.highlights': 'Evidenziazioni',

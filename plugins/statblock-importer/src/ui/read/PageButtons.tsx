@@ -29,8 +29,8 @@ function pagesText(pages: readonly number[], total: number, numbers: PageNumbers
 export function PageSteps({ children }: { children?: React.ReactNode }): React.JSX.Element {
   const { viewer, dispatch } = usePages();
   const pageCount = usePageCount();
-  const count = viewCount(pageCount, viewer.layout);
-  const view = viewOf(viewer.page, viewer.layout);
+  const count = viewCount(pageCount, viewer);
+  const view = viewOf(viewer.page, viewer);
   const numbers = usePageNumbers();
   const where = pagesText(shownPages(viewer, pageCount), pageCount, numbers);
   const step = viewer.layout === 'single' ? { previous: t('book.previousPage'), next: t('book.nextPage') } : { previous: t('book.previous'), next: t('book.next') };

@@ -47,6 +47,26 @@ const LEVEL_OBJECT_READERS = [
   'src/app/audio/**/*.{ts,tsx}',
   'src/app/api/tokenAccess.ts',
 ];
+/** What players are shown, sent or let hear of a running fight. */
+const PLAYERS_FIGHT_READERS = [
+  'src/app/services/player*.{ts,tsx}',
+  'src/app/services/Player*.{ts,tsx}',
+  'src/app/online/gm/**/*.{ts,tsx}',
+  'src/app/pixi/token-renderer/turnMarker/**/*.{ts,tsx}',
+  'src/app/pixi/token-renderer/DragRuler.ts',
+  'src/app/initiative/movedThisTurn.ts',
+  'src/app/playerMoves/**/*.{ts,tsx}',
+  'src/app/soundDirector/**/*.{ts,tsx}',
+  'src/app/tableMode/**/*.{ts,tsx}',
+];
+/** What may stand around a scene's fight that is not read: asking for the players' picture of it, comparing it with another, handing it on within a scene. */
+const FIGHT_UNREAD = [
+  'CallExpression[callee.name=/^(fightForPlayers|runsForPlayers)$/] > *.arguments',
+  'BinaryExpression[operator=/^[!=]==$/] > *',
+  "Property[key.name='initiative'] > *.value",
+].join(', ');
+/** A combatant's number, and the port that takes players' rolls, have the fight's name too. */
+const NOT_THE_FIGHT = "[object.name='entry'], [object.property.name='ports']";
 const SIGHT_RULES = ['src/app/vision/**/*.{ts,tsx}', 'src/app/pixi/lighting/**/*.{ts,tsx}'];
 const SIGHT_POLICY = 'src/app/vision/tokenSightPolicy.ts';
 
@@ -161,6 +181,39 @@ export const CONVENTIONS = [
       'export function tokensOf(objects: { tokens: object }): object {\n  const { tokens } = objects;\n  return tokens;\n}',
     ],
     good: ["import { mapTokens } from '../tokens/offMap';\nexport const tokensOf = (state: { objects: { tokens: Record<string, object> } }): object => mapTokens(state.objects);"],
+  },
+  {
+    name: 'players-fight',
+    // The literal selectors catch `state['initiative']`, the pattern selectors `({ initiative }) =>` and `const { initiative } = state`.
+    selectors: [
+      `MemberExpression:matches([property.name='initiative'], [property.value='initiative']):not(${NOT_THE_FIGHT}):not(${FIGHT_UNREAD})`,
+      "ObjectPattern > Property:matches([key.name='initiative'], [key.value='initiative'])",
+    ],
+    message: 'Read the fight with fightForPlayers(scene), or fightAround(scene, tokenId) for what a token shows of it (src/app/initiative/playersFight.ts).',
+    why: 'While a combatant hidden from the players acts, the fight itself tells that somebody does by any of its parts, and players are shown the turn they saw last instead.',
+    files: PLAYERS_FIGHT_READERS,
+    // The GM's own flashes go by the fight itself.
+    owners: ['src/app/pixi/token-renderer/turnMarker/TurnFlashes.ts'],
+    ignores: [TEST_HELPERS],
+    filename: 'src/app/online/gm/example.ts',
+    bad: [
+      'export const round = (state: { initiative: { round: number } }): number => state.initiative.round;',
+      "export const round = (state: { initiative: { round: number } }): number => state['initiative'].round;",
+      'export const round = (view: { initiative: { round: number } }): number => view.initiative.round;',
+      'export const round = ({ initiative }: { initiative: { round: number } }): number => initiative.round;',
+      'export function round(scene: { initiative: { round: number } }): number {\n  const { initiative } = scene;\n  return initiative.round;\n}',
+      'export function round(scene: { initiative: { round: number } }): number {\n  const fight = scene.initiative;\n  return fight.round;\n}',
+      'export const runs = (store: { getState(): { initiative?: { isActive: boolean } } }): boolean => store.getState().initiative?.isActive === true;',
+      'export const key = (state: { initiative: object }, currentTurnKey: (fight: object) => string): string => currentTurnKey(state.initiative);',
+      'export const key = (store: { getState(): { initiative: object } }, currentTurnKey: (fight: object) => string): string => currentTurnKey(store.getState().initiative);',
+    ],
+    good: [
+      "import { fightForPlayers, type FightParts, type FightScene } from '../../initiative/playersFight';\nexport const round = (state: FightScene & { initiative: FightParts }): number => fightForPlayers(state).round;",
+      "import { runsForPlayers, type FightParts } from '../../initiative/playersFight';\nexport const runs = (state: { initiative?: FightParts }): boolean => runsForPlayers(state.initiative);",
+      'export const same = (state: { initiative: object }, previous: { initiative: object }): boolean => state.initiative === previous.initiative;',
+      'export const sceneOf = <F>(state: { initiative: F; mapPath: string }): { initiative: F } => ({ initiative: state.initiative });',
+      'export const numberOf = (entry: { initiative: number }): number => entry.initiative;',
+    ],
   },
   {
     name: 'players-hidden-tokens',

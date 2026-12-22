@@ -51,8 +51,8 @@ describe('a token\'s move as players are sent it', () => {
       ...createDefaultInitiativeState(), isActive: true, round: 1,
       entries: [{ id: 'e', tokenId: 'ogre', name: 'ogre', initiative: 10, initiativeModifier: 0, imagePath: '', isActive: true, isNPC: true, order: 0 }],
     };
-    const turnMoves = withTurnMoves({}, movementTurn({ initiative, fightsStarted: 1 }), ['ogre'], 20);
-    const state: MoveShareState = { initiative, turnMoves, fightsStarted: 1 };
+    const turnMoves = withTurnMoves({}, movementTurn({ initiative, objects: { tokens: { ogre } }, fightsStarted: 1 }, 'ogre'), ['ogre'], 20);
+    const state: MoveShareState = { initiative, objects: { tokens: { ogre } }, turnMoves, fightsStarted: 1 };
     expect(sharedTokenMove(state, moves(rules({ countPerTurn: true }), 30), ogre)).toEqual({ speed: 30, moved: 20 });
     expect(sharedTokenMove(state, moves(rules(), 30), ogre)).toEqual({ speed: 30 });
     // Another turn: nothing moved yet.

@@ -22,7 +22,7 @@ export interface SideTurnInputs {
  * always do (the GM may track only one side), a named side without combatants never, and a side
  * with combatants only while one of them `acts`.
  */
-function sideActs(initiative: InitiativeState, side: SideId, inputs: SideTurnInputs, acts = actsInTurn): boolean {
+export function sideActs(initiative: InitiativeState, side: SideId, inputs: SideTurnInputs, acts = actsInTurn): boolean {
   const members = initiative.entries.filter((entry) => inputs.sideOf(entry) === side);
   return members.length === 0 ? isBuiltInSide(side) : members.some((entry) => acts(entry, inputs.defeated));
 }

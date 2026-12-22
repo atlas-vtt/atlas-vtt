@@ -18,6 +18,8 @@ export const lpv = {
   "lpv.showCursors": "Mostra i puntatori di tutti",
   "lpv.showDiceRolls": "Mostra tiri dei dadi",
   "lpv.showInitiative": "Mostra pannello dell’iniziativa",
+  "lpv.showInitiativeNumbers": "Mostra i valori di iniziativa",
+  "lpv.showInitiativeNumbersHint": "I giocatori vedono nella lista il valore di ogni combattente.",
   "lpv.initiativePulse": "Bordo del turno pulsante",
   "lpv.initiativePulseHint": "Il bordo del combattente di turno pulsa invece di restare fermo.",
   "lpv.initiativeScale": "Dimensione dell’iniziativa",
