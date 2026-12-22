@@ -57,7 +57,7 @@ export function InitiativeNumber({ value, empty, asked, rolledBy, tooltipSide, e
     const number = (
       <button
         type="button"
-        className={`atlas-initiative-card__initiative${empty ? ' atlas-initiative-card__initiative--empty' : ''}`}
+        className={`atlas-initiative-card__initiative${empty ? ' atlas-initiative-card__initiative--empty' : ''}${awaited ? ' atlas-initiative-card__initiative--awaited' : ''}`}
         aria-label={awaited ? t('initiative.typeAsked') : empty ? t('initiative.typeNumber') : t('initiative.editNumber', { value })}
         onClick={(e) => {
           e.stopPropagation();

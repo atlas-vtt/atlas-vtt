@@ -16,7 +16,7 @@ import { keepingSeenTurn } from '../initiative/playersFight';
 import { orderTurns, readFight, sideInputs, startFight, type FightBinding, type FightReading } from './initiativeFightStart';
 import { clearCombatantConditions, setCombatantCondition } from '../initiative/combatantConditions';
 
-/** No fight runs any more: no turn, round, sides or cards, nobody sitting out or delayed. */
+/** No fight runs any more: no turn, round, sides or cards, nobody sitting out or delayed, and no player named as who rolled a number. */
 function endFight(initiative: InitiativeState): void {
   initiative.isActive = false;
   initiative.round = 0;
@@ -24,7 +24,10 @@ function endFight(initiative: InitiativeState): void {
   delete initiative.sides;
   delete initiative.cards;
   delete initiative.seenTurn;
-  for (const entry of initiative.entries) delete entry.card;
+  for (const entry of initiative.entries) {
+    delete entry.card;
+    delete entry.rolledBy;
+  }
   clearSittingOut(initiative);
   endDelays(initiative);
 }

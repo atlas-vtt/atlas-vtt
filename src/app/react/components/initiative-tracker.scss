@@ -358,6 +358,11 @@ $held-room: $spacing-l;
     border-color: var(--background-modifier-border);
     color: var(--text-faint);
   }
+
+  // The player's roll is awaited: a plate as solid as a number's, so its dice read over any art
+  &--awaited {
+    background: var(--background-primary);
+  }
 }
 
 // The die of a number a player rolled, before it, and the dice awaited from a player in the empty slot

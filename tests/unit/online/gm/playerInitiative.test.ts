@@ -87,6 +87,15 @@ describe('a player\'s initiative roll and the tracker', () => {
     expect(gm.tracker()[0]).toBe('hero 4');
   });
 
+  it('names its player until the fight is over, so a scene passed on names nobody', async () => {
+    const gm = await table();
+    await gm.roll({ flavor: 'Initiative' });
+    gm.store.getState().startCombat();
+    expect(gm.tracker()[0]).toBe('hero 12 Ana');
+    gm.store.getState().endCombat();
+    expect(gm.tracker()[0]).toBe('hero 12');
+  });
+
   it('waits for the dice to land, and leaves a number the GM typed meanwhile', async () => {
     const gm = await table();
     const landings: (() => void)[] = [];
