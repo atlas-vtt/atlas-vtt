@@ -3,7 +3,7 @@ import { bookLine, MAX_FOUND_TITLE, type FoundNote, type QuestImage } from '../.
 import type { QuestImages } from '../../../plugin/questImages';
 import { headingSection } from '../../../services/noteHeadings';
 import { noteTextForPlayers } from '../../../services/noteText/noteText';
-import { playerLine } from '../../../services/noteText/playerText';
+import { plainText } from '../../../services/noteText/playerText';
 import { noteFile, pinNoteLink } from '../../../tools/pinNoteLink';
 import { questTextParts } from '../book/questTexts.ts';
 import { storedRefOf } from '../book/storedQuests.ts';
@@ -45,7 +45,7 @@ export function readNotePart(app: App, file: TFile, heading: string | null, cont
   const section = heading === null || cache === null ? null : headingSection(cache, heading);
   if (heading !== null && section === null) return null;
   const body = noteTextForPlayers(content, bodyStart, section?.start ?? bodyStart, section?.end ?? content.length);
-  return body === null ? null : { title: section === null ? file.basename : playerLine(section.heading), body };
+  return body === null ? null : { title: section === null ? file.basename : plainText(section.heading), body };
 }
 
 /** The note file a pin's link names from the map `sourcePath` (`#heading` alone names the map's own note), or null. */

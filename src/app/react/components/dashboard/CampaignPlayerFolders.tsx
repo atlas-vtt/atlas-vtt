@@ -3,7 +3,7 @@ import type { App } from 'obsidian';
 import { Folder, FolderPlus, X } from 'lucide-react';
 import type { Campaign } from '../../../campaigns/campaignTypes';
 import type { CampaignService } from '../../../campaigns/CampaignService';
-import { offeredPlayerFolders, withPlayerFolder } from '../../../campaigns/playerFolders';
+import { MAX_PLAYER_FOLDERS, offeredPlayerFolders, withPlayerFolder } from '../../../campaigns/playerFolders';
 import { t } from '../../../i18n';
 import { Button } from '../../../packages/components/primitives/button';
 import { pickFolder } from '../../../soundLibrary/SoundFolderPicker';
@@ -32,7 +32,7 @@ export function CampaignPlayerFolders({ app, campaign, service, disabled }: Camp
     <section className="campaign-player-folders" aria-labelledby={headingId}>
       <div className="campaign-player-folders__heading">
         <h2 id={headingId} className="panel-heading">{t('campaign.playerNotes')}</h2>
-        <Button variant="ghost" className="campaign-player-folders__add" disabled={disabled} onClick={add}>
+        <Button variant="ghost" className="campaign-player-folders__add" disabled={disabled || folders.length >= MAX_PLAYER_FOLDERS} onClick={add}>
           <FolderPlus aria-hidden="true" />
           <span>{t('campaign.playerNotesAdd')}</span>
         </Button>

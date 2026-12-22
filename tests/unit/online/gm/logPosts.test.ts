@@ -7,6 +7,8 @@ import { plainPost } from '../../../../src/app/online/tableLog/postText.ts';
 import { ANA, BEN } from './bookTableHarness.ts';
 
 const ITEM: BookItem = { id: 'a'.repeat(24), name: 'Silver key', type: 'Trinket', rarity: 'Rare', tone: 'rare', price: '5 gp', description: 'Opens [[Crypts/Lower vault|a door]]. ![[key.png]]', properties: [{ label: 'Weight', value: 'light' }], at: 0 };
+/** An item in place of the usual one, for one test. */
+const ITEM_TEXTS = new Map<string, BookItem>();
 const WHOLE = `Long. ${'word '.repeat(400)}End.`;
 const ref = { hash: 'b'.repeat(64), size: 9, mime: 'text/markdown', id: 'c'.repeat(64) };
 
@@ -33,7 +35,7 @@ function table(): { posts: LogPosts; posted: { who: string; card: PostedCard }[]
   const posts = new LogPosts({
     now: () => clock.now,
     statblock: (player) => (player === ANA ? drawn() : null),
-    items: (player) => (player === ANA ? [ITEM] : []),
+    items: (player) => (player === ANA ? [ITEM_TEXTS.get(player) ?? ITEM] : []),
     linkedText: (_player, target) => Promise.resolve(target === '|actions|3~0' ? 'Boom, says [[#1|the book]].' : null),
     posted: (who, card) => posted.push({ who, card }),
   });
@@ -48,6 +50,17 @@ describe('what a player posts to the log', () => {
     expect(posts.receive(ANA, ability('1~0'))).toBe(true);
     await vi.waitFor(() => expect(posted).toHaveLength(1));
     expect(posted[0]).toEqual({ who: ANA, card: { title: 'Cleave', meta: 'Action · Level 3', body: 'Hits **twice**.  See the master.' } });
+  });
+
+  it('names no place of the vault, however its links and tags are written', async () => {
+    const { posts, posted } = table();
+    const text = 'Look: ![map](GM/SECRET (1)/boss.png) ok. [[GM/[SECRET]/x|him]] <img src="GM/SECRET.png" alt="SECRET"> [1]: GM/SECRET/i.md';
+    ITEM_TEXTS.set(ANA, { ...ITEM, name: '[[GM/[SECRET]/x|Key]]', description: text });
+    posts.receive(ANA, { t: 'log-post', of: { kind: 'item', id: ITEM.id } });
+    await vi.waitFor(() => expect(posted).toHaveLength(1));
+    ITEM_TEXTS.clear();
+    expect(posted[0]?.card).toMatchObject({ title: 'Key', body: expect.stringMatching(/^Look: {2}ok\. him\s+\*\*Weight/) as unknown });
+    expect(JSON.stringify(posted)).not.toContain('SECRET');
   });
 
   it('has the whole of a long text, and the text of the note a name links', async () => {

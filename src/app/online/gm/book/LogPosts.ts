@@ -1,6 +1,5 @@
 import { abilityLinkTarget, bookText, isRecord, MAX_POST_META, MAX_POST_TEXT, MAX_POST_TITLE, parseLogPost, type AbilityEntry, type AbilityPart, type BookItem, type PostedCard, type PostedThing, type SheetRaw } from '../../protocol/index.ts';
-import { withoutComments } from '../../../services/noteText/noteText';
-import { statblockLinksAsText } from '../../../services/statblockLinks';
+import { plainText } from '../../../services/noteText/playerText';
 import { MoveRate } from '../moveCheck.ts';
 import { clippedLine, openingOf } from './bookTexts.ts';
 import type { DrawnStatblock } from './statblockSheet.ts';
@@ -21,12 +20,9 @@ export interface LogPostsPorts {
   posted(player: string, card: PostedCard): void;
 }
 
-const EMBED = /!\[\[[^\]\n]*\]\]|!\[[^\]\n]*\]\([^)\n]*\)/g;
-
 /** A text as everyone reads it in the log: without the GM's comments, each link as its words, since what it names is only its player's to follow. */
 const postText = (text: string): string => {
-  const shown = statblockLinksAsText(withoutComments(text).replace(EMBED, ''));
-  const plain = bookText(shown.slice(0, MAX_POST_TEXT * 4), MAX_POST_TEXT * 4) ?? '';
+  const plain = bookText(plainText(text).slice(0, MAX_POST_TEXT * 4), MAX_POST_TEXT * 4) ?? '';
   const opening = openingOf(plain, MAX_POST_TEXT - 1);
   return opening === plain ? plain : `${opening}…`;
 };
@@ -42,8 +38,8 @@ function partsLine(parts: readonly AbilityPart[], entry: AbilityEntry): string {
 }
 
 function card(title: string, meta: string, body: string): PostedCard | null {
-  const name = clippedLine(statblockLinksAsText(title), MAX_POST_TITLE);
-  const line = clippedLine(statblockLinksAsText(meta), MAX_POST_META);
+  const name = clippedLine(plainText(title), MAX_POST_TITLE);
+  const line = clippedLine(plainText(meta), MAX_POST_META);
   return name === null ? null : { title: name, ...(line !== null && { meta: line }), body: postText(body) };
 }
 

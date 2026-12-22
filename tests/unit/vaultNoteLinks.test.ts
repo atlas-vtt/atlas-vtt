@@ -1,6 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { questBody } from '../../src/app/campaigns/quests/questText';
 import { vaultNoteLinks } from '../../src/app/plugin/vaultNoteLinks';
 import { MAX_QUEST_IMAGES, parseNoteLinkMessage } from '../../src/app/online/protocol/index.ts';
+import { readPinNote } from '../../src/app/online/gm/pins/foundNotes';
 import type { NoteLinkGate } from '../../src/app/online/gm/book/noteLinkGate.ts';
 import { png } from './online/gm/fakeTable.ts';
 import { fakeStoring } from './online/gm/fakeStoring';
@@ -99,10 +101,21 @@ describe('a linked note as it is read', () => {
     expect(await body(set.gate, 'Party/Burning.md')).toBeUndefined();
   });
 
-  it('is not read where its folder is closed while it is being read', async () => {
-    const { gate, folders } = setUp();
-    const reading = gate.read({ path: 'Party/Burning.md', heading: null }, undefined);
+  it('is not read, and nothing of it is stored, where its folder is closed while it is being read', async () => {
+    const { vault, gate, folders } = setUp();
+    vault.put('Party/Burning.md', 'It burns. '.repeat(500));
+    const stored = vi.fn(() => false);
+    const reading = gate.read({ path: 'Party/Burning.md', heading: null }, fakeStoring(stored));
     folders.open = [];
     expect(await reading).toBeNull();
+    expect(stored).not.toHaveBeenCalled();
+  });
+
+  it('is the same section where the vault keeps Windows\' line breaks, without the blocks plugins read', async () => {
+    const { vault, gate } = setUp();
+    vault.put('Party/Burning.md', '---\r\na: b\r\n---\r\nFirst.\r\n# Lore\r\nIt burns.\r\n```statblock\r\nhp: 9\r\n```\r\nOn.\r\n# Last\r\nend');
+    expect(await body(gate, 'Party/Burning.md', 'Lore')).toBe('It burns.\n\nOn.');
+    expect((await readPinNote(vault.app, 'Party/Burning.md#Lore', 'x.atlasmap'))?.body).toBe('It burns.\n\nOn.');
+    expect(questBody('---\r\na: b\r\n---\r\nFirst.\r\n```dataview\r\nLIST\r\n```\r\nOn.')).toBe('First.\n\nOn.');
   });
 });
