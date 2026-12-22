@@ -4,6 +4,7 @@ import type { QuestImages } from '../../../plugin/questImages';
 import { headingSection } from '../../../services/noteHeadings';
 import { noteTextForPlayers } from '../../../services/noteText/noteText';
 import { plainText } from '../../../services/noteText/playerText';
+import { withoutDefinitions } from '../../../services/noteText/playerTags';
 import { noteFile, pinNoteLink } from '../../../tools/pinNoteLink';
 import { questTextParts } from '../book/questTexts.ts';
 import { storedRefOf } from '../book/storedQuests.ts';
@@ -27,7 +28,8 @@ export interface FoundHandout {
  * link in a statblock note): the whole note without its frontmatter, or, for `note#heading`, only
  * that heading's section (to the next heading of its level or higher, as Obsidian resolves the
  * link), without the heading's own line, which is the title; `#heading` alone is a heading of the
- * source. What of it is not for players is left out (`noteTextForPlayers`). Null where the note or its
+ * source. What of it is not for players is left out (`noteTextForPlayers`), and so are the addresses
+ * set apart from their links, which reading view shows nobody. Null where the note or its
  * heading is gone or is no Markdown.
  */
 export async function readPinNote(app: App, notePath: string, sourcePath: string): Promise<NoteReading | null> {
@@ -36,7 +38,7 @@ export async function readPinNote(app: App, notePath: string, sourcePath: string
   const { heading } = pinNoteLink(notePath);
   const content = await app.vault.cachedRead(file);
   const part = readNotePart(app, file, heading, content, getFrontMatterInfo(content).contentStart);
-  return part === null ? null : { path: file.path, ...part };
+  return part === null ? null : { path: file.path, title: part.title, body: withoutDefinitions(part.body).text.trim() };
 }
 
 /** What players read of a note, or of the section `heading` opens in it: its title and text; null where it lacks the heading, or the GM's comments hold it. */
@@ -44,8 +46,8 @@ export function readNotePart(app: App, file: TFile, heading: string | null, cont
   const cache = app.metadataCache.getFileCache(file);
   const section = heading === null || cache === null ? null : headingSection(cache, heading);
   if (heading !== null && section === null) return null;
-  const body = noteTextForPlayers(content, bodyStart, section?.start ?? bodyStart, section?.end ?? content.length);
-  return body === null ? null : { title: section === null ? file.basename : plainText(section.heading), body };
+  const body = noteTextForPlayers(content, bodyStart, section?.start ?? bodyStart, section?.end ?? content.length, file.path);
+  return body === null ? null : { title: section === null ? file.basename : plainText(section.heading, file.path), body };
 }
 
 /** The note file a pin's link names from the map `sourcePath` (`#heading` alone names the map's own note), or null. */

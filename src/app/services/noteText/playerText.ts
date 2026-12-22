@@ -34,4 +34,4 @@ export function playerText<Place extends TextPlace>(written: string, leads: Text
 }
 
 /** A text as everyone reads it: without the GM's comments, each link its words, no embed. */
-export const plainText = (text: string): string => playerText(withoutComments(text), NOWHERE, 0).text;
+export const plainText = (text: string, name: string): string => playerText(withoutComments(text, name), NOWHERE, 0).text;

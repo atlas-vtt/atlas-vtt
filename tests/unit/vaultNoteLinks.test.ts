@@ -116,6 +116,13 @@ describe('a linked note as it is read', () => {
     vault.put('Party/Burning.md', '---\r\na: b\r\n---\r\nFirst.\r\n# Lore\r\nIt burns.\r\n```statblock\r\nhp: 9\r\n```\r\nOn.\r\n# Last\r\nend');
     expect(await body(gate, 'Party/Burning.md', 'Lore')).toBe('It burns.\n\nOn.');
     expect((await readPinNote(vault.app, 'Party/Burning.md#Lore', 'x.atlasmap'))?.body).toBe('It burns.\n\nOn.');
-    expect(questBody('---\r\na: b\r\n---\r\nFirst.\r\n```dataview\r\nLIST\r\n```\r\nOn.')).toBe('First.\n\nOn.');
+    expect(questBody('---\r\na: b\r\n---\r\nFirst.\r\n```dataview\r\nLIST\r\n```\r\nOn.', 'Q.md')).toBe('First.\n\nOn.');
+  });
+
+  it('is without what HTML hides and the addresses set apart in it, at a pin as by a link', async () => {
+    const { vault, gate } = setUp();
+    vault.put('Party/Burning.md', 'Go <span hidden>SECRET</span><style>SECRET</style>north to [the inn][1].\n\n[1]: GM/SECRET/Inn.md "SECRET"');
+    expect(await body(gate, 'Party/Burning.md')).toBe('Go north to the inn.');
+    expect((await readPinNote(vault.app, 'Party/Burning.md', 'x.atlasmap'))?.body).toBe('Go north to [the inn][1].');
   });
 });

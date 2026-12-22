@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { abilityLinkTarget, parseGmMessage, sheetBase, sheetItemKeys, type BookItem, type LinkedNote, type NoteLinks as SentLinks } from '../../../../src/app/online/protocol/index.ts';
 import { BOOK_POLL_MS, REFUSAL_BOOK_MS } from '../../../../src/app/online/gm/book/BookShare.ts';
 import { BookShelf } from '../../../../src/app/online/gm/book/BookShelf.ts';
-import { EMPTY_BOOK, withItem } from '../../../../src/app/online/gm/book/bookStore.ts';
+import { withItems } from '../../../../src/app/online/gm/book/bookHoldings.ts';
+import { EMPTY_BOOK } from '../../../../src/app/online/gm/book/bookStore.ts';
+import { PARTY_BOOK } from '../../../../src/app/online/gm/book/partyMoves.ts';
 import { setNoteLinkGate } from '../../../../src/app/online/gm/book/noteLinkGate.ts';
 import { linksAsWritten, type LinkSource } from '../../../../src/app/online/gm/book/NoteLinks.ts';
 import { setQuestGate } from '../../../../src/app/online/gm/book/questGate.ts';
@@ -65,6 +67,7 @@ describe('the notes a player opens by the links on their sheet', () => {
   let vault: FakeNotes;
   let folders: readonly string[];
   let table: OpenTable;
+  let shelf: BookShelf;
 
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'performance', 'Date'] });
@@ -87,8 +90,8 @@ describe('the notes a player opens by the links on their sheet', () => {
     notes.put(PATH, TEMPLATE, NOTE);
     quests = [];
     setQuestGate({ quests: () => Promise.resolve([]), asset: () => undefined, links: () => quests, onChange: () => () => undefined });
-    const shelf = new BookShelf();
-    shelf.keep(BRANNOCH_BOOK, withItem(EMPTY_BOOK, KEY));
+    shelf = new BookShelf();
+    shelf.keep(BRANNOCH_BOOK, withItems(EMPTY_BOOK, [KEY])!);
     table = await openTable(shelf, PLAYERS);
     table.tab.store.set(cave({ brannoch: { statblockPath: PATH } }));
     await advance(REFUSAL_BOOK_MS);
@@ -176,6 +179,17 @@ describe('the notes a player opens by the links on their sheet', () => {
     await advance(20);
     expect(linksOf().items).toBeUndefined();
     expect(traffic(sentTo(ANA).since(since))).not.toContain('the vent');
+  });
+
+  it('opens the links of what the party carries for everyone, who may post it too', async () => {
+    const rope: BookItem = { ...KEY, id: 'f'.repeat(24), name: 'Rope', description: 'Burnt by [[Burning|a dragon]].' };
+    shelf.keep(PARTY_BOOK, withItems(EMPTY_BOOK, [rope])!);
+    table.from(BEN, { t: 'book-parts', parts: [], bag: true });
+    await advance(400);
+    expect(linksOf(BEN).items?.map((link) => link.target)).toEqual(['Burning']);
+    table.from(BEN, { t: 'log-post', of: { kind: 'item', id: rope.id } });
+    await advance(20);
+    expect(traffic(sentTo(ANA).all())).toContain('Burnt by a dragon.');
   });
 
   it('opens no link that two quests write alike and only one of them may open', async () => {
