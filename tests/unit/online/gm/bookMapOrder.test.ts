@@ -6,7 +6,7 @@ import type { WorldMapLevel, WorldMapTree } from '../../../../src/app/online/gm/
 import { worldMapOf, type WorldMapFile } from '../../../../src/app/online/gm/book/worldMapLevels.ts';
 import { WorldMapSigns } from '../../../../src/app/online/gm/book/worldMapSigns.ts';
 import type { WorldMapVeil } from '../../../../src/app/online/gm/book/worldMapVeil.ts';
-import { MAX_FOG_OPERATIONS, parseWorldMap } from '../../../../src/app/online/protocol/index.ts';
+import { MAX_BOOK_MAPS, MAX_FOG_OPERATIONS, parseWorldMap } from '../../../../src/app/online/protocol/index.ts';
 import type { FloorAccess } from '../../../../src/app/services/playersFloors';
 
 const IMAGE = { image: { hash: 'a'.repeat(64), size: 10, mime: 'image/png' as const, id: 'e'.repeat(64) }, width: 1000, height: 1000 };
@@ -72,6 +72,27 @@ describe('a scene\'s floors on the players\' Map screen', () => {
     expect(asked).not.toContain('castle#1');
     expect(file?.map.maps?.map((nested) => nested.id)).toEqual([id('castle'), id('sea')]);
     expect(file?.map.maps?.[1]?.veil?.fog).toHaveLength(MAX_FOG_OPERATIONS);
+  });
+
+  it('are asked for no image where the veil hides all of an open one from this player', () => {
+    const asked: string[] = [];
+    const opened = tree([level('castle', floor(0)), level('castle#1', { ...floor(1), veil: REMEMBERED })]);
+    worldMapOf(opened, IDS, { image: (path) => { asked.push(path); return IMAGE; }, veils: { viewer: 'ben', art: () => ({ memory: null }) } });
+    expect(asked).toEqual(['world', 'castle']);
+  });
+
+  it('are asked for no image once the book holds all the maps it may', () => {
+    const keys = Array.from({ length: MAX_BOOK_MAPS }, (_, index) => `land-${index}`);
+    const asked: string[] = [];
+    const full: WorldMapTree = { root: 'world', levels: [
+      // The castle's own pin leads to the last map the book has room for.
+      level('world', { entrances: ['castle', ...keys.slice(2)].map((to) => ({ x: 500, y: 500, to })) }),
+      ...keys.map((key) => level(key)), level('castle', { ...floor(0), entrances: [{ x: 500, y: 500, to: keys[1]! }] }), level('castle#1', floor(1)),
+    ] };
+    const ids = new Map(full.levels.map(({ key }, index) => [key, index.toString(16).padStart(24, '0')]));
+    const file = worldMapOf(full, ids, { image: (path) => { asked.push(path); return IMAGE; } });
+    expect(file?.map.maps).toHaveLength(MAX_BOOK_MAPS);
+    expect(asked).not.toContain('castle#1');
   });
 });
 

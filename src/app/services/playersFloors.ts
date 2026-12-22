@@ -47,7 +47,7 @@ export function playersWayInto(scene: FloorsScene, named: string | null): string
     const level = levelById(levels, id);
     return level !== null && level.onPlayersMap !== false && (level.id === first || level.background !== null);
   };
-  if (named !== null && opens(named)) return named;
-  if (opens(first)) return first;
-  return levels.find((level) => level.background !== null && floorAccess(level, scene) === 'open')?.id;
+  const led = named ?? first;
+  if (opens(led)) return led;
+  return levels.find((level) => opens(level.id) && floorAccess(level, scene) === 'open')?.id;
 }

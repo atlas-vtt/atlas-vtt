@@ -3,6 +3,7 @@ import { CampaignFiles, type CampaignStorage } from '../campaigns/CampaignFiles'
 import { CampaignPlay } from '../campaigns/campaignPlay';
 import { onPlayedCampaignChange } from '../campaigns/playedCampaign';
 import { CampaignService } from '../campaigns/CampaignService';
+import { subscribePlayerTokens } from '../characters/playerTokens';
 import { worldMapsOf } from '../campaigns/worldMaps';
 import { readFogEdge, sameFogEdge } from '../fog/fogEdge';
 import type { WorldMapAnswer, WorldMapGate } from '../online/gm/book/worldMapGate.ts';
@@ -117,7 +118,10 @@ export function campaignWorldMapGate(
         listener();
       });
       const stopMode = tableControlsStore.subscribe(sharingChanged);
+      // Whose token the party's is decides which floors are theirs.
+      const stopTokens = subscribePlayerTokens(listener);
       return () => {
+        stopTokens();
         stopMode();
         stopSettings?.();
         stopCampaigns();

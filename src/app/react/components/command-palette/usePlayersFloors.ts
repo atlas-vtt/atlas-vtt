@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { App } from 'obsidian';
 import { onlinePlayAvailable } from '../../../account/tokenStore';
 import { CampaignFiles } from '../../../campaigns/CampaignFiles';
 import { CampaignPlay } from '../../../campaigns/campaignPlay';
+import { playerTokensRevision, subscribePlayerTokens } from '../../../characters/playerTokens';
 import { campaignMemories } from '../../../plugin/campaignMemories';
 import { floorAccess, mayKnowFloor } from '../../../services/playersFloors';
 import { WorldMapReads } from '../../../services/worldMapReads';
@@ -41,6 +42,8 @@ function useExplored(app: App, several: boolean): ReadonlySet<string> {
 export function usePlayersFloors(app: App, shown: readonly SceneLevel[]): readonly PlayersFloor[] | null {
   const told = shown.length > 1 && onlinePlayAvailable();
   const explored = useExplored(app, told);
+  // Whose a token is may change without the scene.
+  useSyncExternalStore(subscribePlayerTokens, playerTokensRevision, playerTokensRevision);
   // One text, so a token's move draws nothing anew.
   const floors = useAtlasStore((state) => (told ? shown.map((level): PlayersFloor => {
     const access = floorAccess(level, state);

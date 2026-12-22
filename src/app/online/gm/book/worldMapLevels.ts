@@ -124,6 +124,7 @@ function reachable(tree: WorldMapTree, look: WorldMapLook): { readonly found: Re
       if (shown === true) add(reach(byKey.get(entrance.to)));
     }
     for (const level of tree.levels) {
+      if (found.length > MAX_BOOK_MAPS) break;
       if (level.floor === undefined || level.floor.scene !== from.level.floor?.scene || seen.has(level.key) || passed.has(level.key)) continue;
       if (look.veils === undefined && level.veil !== undefined) continue;
       const offered = offersItself(level, viewer, look);

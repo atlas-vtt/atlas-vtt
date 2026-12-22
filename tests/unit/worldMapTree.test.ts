@@ -50,8 +50,6 @@ describe('the maps a world map leads into', () => {
     const memory = vaultWithEvents();
     const world = JSON.parse(memory.files.get(path('World'))!) as { state: { objects: { pins: Record<string, Record<string, unknown>> } } };
     world.state.objects.pins['pin-0']!.sceneLevel = 'roofs';
-    // A floor without a map of its own is no map players may be shown: that pin opens the first floor.
-    world.state.objects.pins['pin-3']!.sceneLevel = 'attic';
     memory.files.set(path('World'), JSON.stringify(world));
     const town = JSON.parse(memory.files.get(path('Town'))!) as { version: number; state: { levels?: unknown; objects: { pins: Record<string, Record<string, unknown>> } } };
     town.version = 5;
@@ -249,15 +247,19 @@ describe('the floors players may switch between', () => {
   });
 
   it('are never landed on once switched off: a pin opens the lowest open one instead, or nothing', async () => {
-    const landing = async (change: (scene: SceneJson) => void, sceneLevel?: string): Promise<(string | undefined)[]> => {
-      const tree = (await town(change, sceneLevel)).tree!;
-      return [tree.levels[0]!.entrances[0]?.to, access(tree).town];
-    };
-    expect(await landing(switched({ street: false, roofs: true }))).toEqual(['town#roofs', undefined]);
-    expect(await landing(switched({ street: false }))).toEqual([undefined, undefined]);
-    expect(await landing(switched({ cellar: false }), 'cellar')).toEqual(['town', 'explored']);
+    /** Where the pin at (100, 50) leads, which names `sceneLevel`; another pin of the world map leads into the town without naming a floor. */
+    const landing = async (change: (scene: SceneJson) => void, sceneLevel?: string): Promise<string | undefined> =>
+      (await town(change, sceneLevel)).tree!.levels[0]!.entrances.find(({ x, y }) => x === 100 && y === 50)?.to;
+    expect(await landing(switched({ street: false, roofs: true }))).toBe('town#roofs');
+    expect(await landing(switched({ street: false }))).toBeUndefined();
     // A pin that names a floor is the GM's word on it.
-    expect(await landing(() => undefined, 'cellar')).toEqual(['town#cellar', 'explored']);
+    expect(await landing(() => undefined, 'cellar')).toBe('town#cellar');
+    // Shut, it leads to one open to all, never to another the GM left unset.
+    expect(await landing(switched({ cellar: false }), 'cellar')).toBeUndefined();
+    expect(await landing(switched({ cellar: false, roofs: true }), 'cellar')).toBe('town#roofs');
+    // The same for a floor without a map to show.
+    const bare = (scene: SceneJson): void => { scene.state.levels = (scene.state.levels as object[]).map((level) => ('id' in level && level.id === 'cellar' ? { ...level, background: null } : level)); };
+    expect(await landing(bare, 'cellar')).toBeUndefined();
   });
 
   it('switched off hide a world map\'s own first floor too', async () => {
