@@ -10,10 +10,12 @@ import type { TokenMovement } from '../pixi/token-renderer/tokenMovement';
 import { conditionsSubmenu } from '../react/components/context-menu/conditionsMenu';
 import { selectionResourceEntry } from '../react/components/context-menu/selectionResourceMenu';
 import { tokenAuraSubmenu } from '../react/components/context-menu/tokenAuraMenu';
+import { tokenFollowSubmenu } from '../react/components/context-menu/tokenFollowMenu';
 import { tokenHeightSubmenu } from '../react/components/context-menu/tokenHeightMenu';
 import { tokenLevelSubmenu } from '../react/components/context-menu/tokenLevelMenu';
 import { tokenLightingEntries } from '../react/components/context-menu/tokenLightingMenu';
 import { tokenMovementSubmenu } from '../react/components/context-menu/tokenMovementMenu';
+import { tokenPlayerSubmenu } from '../react/components/context-menu/tokenPlayerMenu';
 import { tokenSizeSubmenu } from '../react/components/context-menu/tokenSizeMenu';
 import type { ResourceDefinition } from '../resources/resourceTypes';
 import { isKillable } from '../resources/resourceValues';
@@ -92,10 +94,11 @@ function toggleInitiative({ store }: TokenActionHost, tokenIds: readonly string[
   for (const tokenId of tokenIds) {
     const state = store.getState();
     const { initiative, addToInitiative, removeFromInitiative } = state;
-    const entry = initiative.entries.find((e) => e.tokenId === tokenId);
+    // Every turn of it, where the GM gave it more than one a round
+    const turns = initiative.entries.filter((entry) => entry.tokenId === tokenId);
     const token = mapTokens(levelObjects(state))[tokenId];
-    if (remove && entry) removeFromInitiative(entry.id);
-    else if (!remove && !entry && token) addToInitiative(initiativeEntryForToken(token));
+    if (remove) turns.forEach((entry) => removeFromInitiative(entry.id));
+    else if (turns.length === 0 && token) addToInitiative(initiativeEntryForToken(token));
   }
 }
 
@@ -183,6 +186,14 @@ export function tokenActions(host: TokenActionHost, token: TokenEntity, at: { x:
   // An area around each token of the selection that goes where the token goes; the GM's to give
   const aura = isPlayerView ? null : tokenAuraSubmenu(store, targets, settings);
   if (aura) add(actionOf('aura', aura));
+
+  // Which token the selection comes along behind; the GM's to say here, a player says it of their own
+  const follow = isPlayerView ? null : tokenFollowSubmenu(store, token.id, targets);
+  if (follow) add(actionOf('follow', follow));
+
+  // Who plays the selection at the running online table; the GM's to say
+  const player = isPlayerView ? null : tokenPlayerSubmenu(store, targets);
+  if (player) add(actionOf('assign-player', player));
 
   // Hide or show the selection in one undo step; the token decides which way
   const isHidden = mapTokens(levelObjects(state))[token.id]?.isHidden || false;

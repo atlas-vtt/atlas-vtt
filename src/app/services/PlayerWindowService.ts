@@ -240,6 +240,15 @@ export class PlayerWindowService {
     return this.camera.frozen !== null;
   }
 
+  /**
+   * Whether players look where the GM's view of `tabId` looks: the window shows that scene, and no frame of the GM's
+   * own pins them. One of a pause ends with it, on the GM's view. So on the scene's other levels too, which the view comes back from.
+   */
+  public looksAlong(tabId: string | null): boolean {
+    const { shownTabId, frozenByPause } = playerWindowStore.getState();
+    return this.isWindowOpen() && tabId !== null && shownTabId === tabId && (!this.isFrozen() || frozenByPause);
+  }
+
   public isCurtained(): boolean {
     return this.curtained;
   }

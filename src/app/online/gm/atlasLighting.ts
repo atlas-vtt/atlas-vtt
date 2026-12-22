@@ -25,6 +25,8 @@ export interface AtlasPlayerSettings {
   readonly showDiceRolls: boolean;
   /** Whether players see the initiative list (the player view's setting); false when it cannot be read. */
   readonly showInitiative: boolean;
+  /** Whether players see the numbers on the initiative list (the player view's setting); off when it cannot be read. */
+  readonly showInitiativeNumbers?: boolean;
   /** Whether players see the scene's widgets (the player view's setting); false when it cannot be read. */
   readonly showWidgets: boolean;
   /** Whether everyone at the table sees everyone else's cursor (the player view's setting); false when it cannot be read. */
@@ -37,6 +39,10 @@ export interface AtlasPlayerSettings {
   readonly turnBanner?: boolean;
   /** Whether players move tokens that fight only on their turn (the `initiativeTurnOptions` preference); off when it cannot be read. */
   readonly movesOnTurn?: boolean;
+  /** In a fight players move their tokens no farther than the turn's movement lets them (Atlas's player view settings). */
+  readonly limitMoves?: boolean;
+  /** Whether players' initiative rolls give their combatants a number (the `initiativeTurnOptions` preference); off when it cannot be read. */
+  readonly playersRollInitiative?: boolean;
   /** Whether players may draw on the map (the player view's setting); off when it cannot be read. */
   readonly playersDraw?: boolean;
   /** Whether players may ask to open doors (the player view's setting); off when it cannot be read. */
@@ -69,17 +75,20 @@ export function atlasPlayerSettings(app: App): AtlasPlayerSettings {
     showNames: view?.showTokenNameplates === true,
     showDiceRolls: view?.showDiceRolls === true,
     showInitiative: view?.showInitiative === true,
+    showInitiativeNumbers: view?.showInitiativeNumbers === true,
     showWidgets: view?.showWidgets === true,
     showCursors: view?.showCursors === true,
     initiativeFromTurn: settings?.get('initiativeLayout').fromTurn === true,
     initiativeDock: 'right',
     turnBanner: turn?.banner !== false,
     movesOnTurn: turn?.movesOnTurn === true,
+    playersRollInitiative: turn?.playersRoll === true,
     playersDraw: view?.playersDraw === true,
     playersOpenDoors: view?.playersOpenDoors === true,
     tickFoundPins: view?.tickFoundPins !== false,
     logFoundPins: view?.logFoundPins !== false,
     sharedVision: view?.sharedVision === true,
+    limitMoves: view?.limitMoves === true,
     ...(fogEdge !== undefined && { fogEdge }),
   };
 }

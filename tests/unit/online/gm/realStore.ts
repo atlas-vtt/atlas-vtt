@@ -37,8 +37,8 @@ export const ANA = 'a'.repeat(20);
 export const BEN = 'b'.repeat(20);
 export const SCENE = 'scene-1';
 /** The ids players know the tokens by. */
-export const ALIAS = { ogre: '1'.repeat(24), bear: '2'.repeat(24) } as const;
-const LISTED = new Map<string, string>([[ALIAS.ogre, 'ogre'], [ALIAS.bear, 'bear']]);
+export const ALIAS = { ogre: '1'.repeat(24), bear: '2'.repeat(24), wolf: '3'.repeat(24) } as const;
+const LISTED = new Map<string, string>([[ALIAS.ogre, 'ogre'], [ALIAS.bear, 'bear'], [ALIAS.wolf, 'wolf']]);
 const OWNERS: Readonly<Record<string, string>> = { ogre: ANA, bear: BEN };
 
 export interface Table {
@@ -46,6 +46,8 @@ export interface Table {
   readonly history: StoreApi<HistoryState>;
   readonly moves: PlayerMoves;
   readonly turns: PlayerTurns;
+  /** What a player's moves are checked against, as the moves read it. */
+  readonly context: () => Omit<MoveContext, 'tokens'>;
   readonly sent: { readonly body: GmMessage; readonly to: string }[];
 }
 
@@ -54,7 +56,8 @@ export interface Table {
  * owns the ogre, Ben the bear; their tokens stop at `walls`, none by default, wait for their turn where `outOfTurn` says so, and count what `turnMove` measures towards the turn's movement. The clock is `Date.now` and the timers are the global ones, so fake
  * timers move both.
  */
-export function table(createViewAtlasStore: StoreFactory, walls: () => MoveWalls | null = () => null, outOfTurn: (tokenId: string) => boolean = () => false, turnMove?: MoveContext['turnMove']): Table {
+export function table(createViewAtlasStore: StoreFactory, walls: () => MoveWalls | null = () => null, outOfTurn: (tokenId: string) => boolean = () => false, turnMove?: MoveContext['turnMove'], more: Partial<MoveContext> & { readonly owners?: Readonly<Record<string, string>> } = {}): Table {
+  const { owners = OWNERS, ...rest } = more;
   const store = createViewAtlasStore({}, 'online-moves-test');
   store.getState().setPersistenceEnabled(false);
   runUntracked(store, () => store.setState((draft) => {
@@ -65,7 +68,7 @@ export function table(createViewAtlasStore: StoreFactory, walls: () => MoveWalls
   if (history === null) throw new Error('the store has no history');
   history.getState().clear();
   const sent: Table['sent'] = [];
-  const context = (): Omit<MoveContext, 'tokens'> => ({ scene: SCENE, listedToken: (alias) => LISTED.get(alias), ownerOf: (id) => OWNERS[id], map: { width: 2000, height: 1500 }, walls: walls(), outOfTurn, ...(turnMove && { turnMove }) });
+  const context = (): Omit<MoveContext, 'tokens'> => ({ scene: SCENE, listedToken: (alias) => LISTED.get(alias), ownerOf: (id) => owners[id], map: { width: 2000, height: 1500 }, walls: walls(), outOfTurn, ...(turnMove && { turnMove }), ...rest });
   const send = (body: GmMessage, to: string): void => void sent.push({ body, to });
   const moves = new PlayerMoves(store, {
     context,
@@ -77,5 +80,5 @@ export function table(createViewAtlasStore: StoreFactory, walls: () => MoveWalls
   const turns = new PlayerTurns(store, { context, send, now: () => Date.now(), gmHolds: (state) => moves.gmHolds(state) });
   // As the floor's share hands it every change of the store.
   store.subscribe((state) => moves.storeChanged(state));
-  return { store, history, moves, turns, sent };
+  return { store, history, moves, turns, context, sent };
 }

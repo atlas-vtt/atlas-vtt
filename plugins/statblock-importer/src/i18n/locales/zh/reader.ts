@@ -52,6 +52,7 @@ export const reader: Translation = {
   'reader.display.margins.vertical': '上下',
   'reader.display.layers': 'PDF 图层',
   'reader.display.layersReset': '重置',
+  'reader.display.firstPageAlone': '首页单独显示',
   'reader.side.contents': '目录',
   'reader.side.bookmarks': '书签',
   'reader.side.highlights': '高亮',

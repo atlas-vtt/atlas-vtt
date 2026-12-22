@@ -178,7 +178,7 @@ describe('persistent margin cropping and dark/sepia turning-leaf continuity', ()
     expect(detected && isCropActive(detected)).toBe(true);
     const pageBox = box(sheet());
     const croppedPts = croppedPageSize({ width: PAGE_W, height: PAGE_H }, detected!);
-    const ribbon = bookmarkRibbon(croppedPts, ribbonSide('single', 1));
+    const ribbon = bookmarkRibbon(croppedPts, ribbonSide({ layout: 'single', firstPagePaired: false }, 1));
     const rx = Math.round(pageBox[0] + ((ribbon.x + ribbon.width / 2) / croppedPts.width) * (pageBox[2] - pageBox[0]));
     const ry = Math.round(pageBox[1] + ((ribbon.height * 0.45) / croppedPts.height) * (pageBox[3] - pageBox[1]));
     const screen = await screenPixels();

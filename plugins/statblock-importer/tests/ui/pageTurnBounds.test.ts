@@ -11,7 +11,7 @@ import { stripAngles } from '../../src/ui/read/leafShape';
  */
 
 const book = {};
-const view = (layout: 'spread' | 'single', at: number): TurnView => ({ book, pageCount: 9, layout, view: at, zoom: 1, moved: 'step' });
+const view = (layout: 'spread' | 'single', at: number): TurnView => ({ book, pageCount: 9, layout, firstPagePaired: false, view: at, zoom: 1, moved: 'step' });
 /** Slots of a panel in the pages' shape, 560 px high, as a letter page fits them. */
 const geometry: SlotGeometry = { slotWidth: 420, slotHeight: 560, spine: 2, pageSize: () => ({ width: 420, height: 543.5 }) };
 

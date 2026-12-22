@@ -75,6 +75,8 @@ export interface AtlasSettings {
   initiativeBanner: boolean;
   /** Whether online players move their tokens in a fight only on their turn. */
   initiativeMovesOnTurn: boolean;
+  /** Whether online players' initiative rolls give their combatants a number in the tracker. */
+  initiativePlayersRoll: boolean;
   /** Experimental features the GM switched on. */
   experimental: Partial<Record<ExperimentalFeatureId, boolean>>;
   /** The GM's toolbar layout, only what differs from the default. */
@@ -92,6 +94,8 @@ export interface AtlasSettings {
     showNotePreviews: boolean;
     showWidgets: boolean;
     showInitiative: boolean;
+    /** The players' initiative list shows the numbers (rolls, dealt cards) too. */
+    showInitiativeNumbers: boolean;
     /** Show the DM's dice rolls to players as toasts in the player window. */
     showDiceRolls: boolean;
     showCommandPalette: boolean;
@@ -117,6 +121,8 @@ export interface AtlasSettings {
     playersOpenDoors: boolean;
     /** Online play: every player sees through every player character's vision; off, each through their own characters' alone. */
     sharedVision: boolean;
+    /** Online play: in a fight players move a token no farther than its speed lets it go in the turn. Absent until the GM switches it on. */
+    limitMoves?: boolean;
     /** The player window: players move the party's tokens on it, by touch and mouse. Absent until the GM first chooses: off. */
     playersMoveTokens?: boolean | undefined;
   };
@@ -143,6 +149,7 @@ export const DEFAULT_SETTINGS: AtlasSettings = {
   initiativeDock: 'right',
   initiativeBanner: true,
   initiativeMovesOnTurn: false,
+  initiativePlayersRoll: true,
   experimental: {},
   toolbar: {},
   dungeonGenerator: DEFAULT_DUNGEON_GENERATOR_SETTINGS,
@@ -153,6 +160,7 @@ export const DEFAULT_SETTINGS: AtlasSettings = {
     showNotePreviews: false, // Hide note previews
     showWidgets: true,
     showInitiative: true,
+    showInitiativeNumbers: false,
     showDiceRolls: false,
     showCommandPalette: false, // Hide command palette
     showCursors: false,

@@ -5,13 +5,14 @@ import { viewOf } from '../../src/read/spreads';
 import { shownPages } from '../../src/ui/read/pageView';
 import { initialViewer, viewerReducer, type ViewerAction, type ViewerState } from '../../src/ui/scan/book/viewerState';
 import { bookPdf, fiveE } from './scanFixtures';
+import { PAIRED, SINGLE, SPREAD } from '../support/paging';
 
 function after(...actions: ViewerAction[]): ViewerState {
   return actions.reduce(viewerReducer, initialViewer());
 }
 
 function spreadOf(state: ViewerState): number {
-  return viewOf(state.page, state.layout);
+  return viewOf(state.page, state);
 }
 
 describe('the book view', () => {
@@ -25,23 +26,45 @@ describe('the book view', () => {
   });
 
   it('steps by one page alone, and keeps the page in view when the layout changes', () => {
-    const single = after({ type: 'layout', layout: 'single' }, { type: 'step', step: 1, pageCount: 6 }, { type: 'step', step: 1, pageCount: 6 });
+    const single = after({ type: 'layout', ...SINGLE }, { type: 'step', step: 1, pageCount: 6 }, { type: 'step', step: 1, pageCount: 6 });
     expect([single.page, shownPages(single, 6)]).toEqual([2, [2]]);
-    const spread = viewerReducer(single, { type: 'layout', layout: 'spread' });
+    const spread = viewerReducer(single, { type: 'layout', ...SPREAD });
     expect([spread.page, shownPages(spread, 6)]).toEqual([2, [1, 2]]);
     // From the spread [1, 2], one page alone again: the page that was in view.
-    expect(shownPages(viewerReducer(spread, { type: 'layout', layout: 'single' }), 6)).toEqual([2]);
+    expect(shownPages(viewerReducer(spread, { type: 'layout', ...SINGLE }), 6)).toEqual([2]);
     const turned = viewerReducer(spread, { type: 'step', step: 1, pageCount: 6 });
-    expect([turned.page, shownPages(turned, 6), shownPages(viewerReducer(turned, { type: 'layout', layout: 'single' }), 6)]).toEqual([3, [3, 4], [3]]);
+    expect([turned.page, shownPages(turned, 6), shownPages(viewerReducer(turned, { type: 'layout', ...SINGLE }), 6)]).toEqual([3, [3, 4], [3]]);
     expect(viewerReducer(single, { type: 'step', step: 9, pageCount: 6 }).page).toBe(5);
-    expect(after({ type: 'step', step: -1, pageCount: 6 }, { type: 'layout', layout: 'spread' }).page).toBe(0);
+    expect(after({ type: 'step', step: -1, pageCount: 6 }, { type: 'layout', ...SPREAD }).page).toBe(0);
   });
 
   it('goes back to the size that fits when the layout changes, and opens on the page given', () => {
-    const zoomed = after({ type: 'zoom', zoom: 3 }, { type: 'layout', layout: 'single' });
+    const zoomed = after({ type: 'zoom', zoom: 3 }, { type: 'layout', ...SINGLE });
     expect(zoomed.zoom).toBe(1);
-    expect(viewerReducer(zoomed, { type: 'layout', layout: 'single' })).toBe(zoomed);
+    expect(viewerReducer(zoomed, { type: 'layout', ...SINGLE })).toBe(zoomed);
     expect(initialViewer(4, 'single')).toMatchObject({ page: 4, layout: 'single' });
+  });
+
+  it('pairs the first page with the second, keeping the page in view and the zoom', () => {
+    const zoomed = after({ type: 'goto', page: 2, pageCount: 6 }, { type: 'zoom', zoom: 3 });
+    expect(shownPages(zoomed, 6)).toEqual([1, 2]);
+    const paired = viewerReducer(zoomed, { type: 'layout', ...PAIRED });
+    expect([paired.page, shownPages(paired, 6), paired.zoom]).toEqual([2, [2, 3], 3]);
+    expect(viewerReducer(paired, { type: 'layout', ...PAIRED })).toBe(paired);
+    expect(shownPages(viewerReducer(paired, { type: 'layout', ...SPREAD }), 6)).toEqual([1, 2]);
+    expect(viewerReducer(paired, { type: 'layout', ...SINGLE }).zoom).toBe(1);
+  });
+
+  it('turns a book whose first page has the second beside it two pages at a time, a last page left over alone', () => {
+    const steps = (count: number): ViewerAction[] => Array.from({ length: count }, () => ({ type: 'step', step: 1, pageCount: 5 }));
+    const views = [0, 1, 2, 3].map((count) => shownPages([{ type: 'layout', ...PAIRED } as ViewerAction, ...steps(count)].reduce(viewerReducer, initialViewer()), 5));
+    expect(views).toEqual([[0, 1], [2, 3], [4], [4]]);
+  });
+
+  it('shows a book of one page either way', () => {
+    expect(shownPages(initialViewer(0, 'spread', false), 1)).toEqual([0]);
+    expect(shownPages(initialViewer(0, 'spread', true), 1)).toEqual([0]);
+    expect(viewerReducer(initialViewer(0, 'spread', true), { type: 'step', step: 1, pageCount: 1 }).page).toBe(0);
   });
 
   it('draws a square for a statblock\'s art, then browses again', () => {
@@ -114,7 +137,7 @@ describe('the book view', () => {
       viewerReducer(picking, { type: 'step', step: 1, pageCount: 9 }),
       viewerReducer(picking, { type: 'step', step: -1, pageCount: 9 }),
       viewerReducer(picking, { type: 'goto', page: 7, pageCount: 9 }),
-      viewerReducer(picking, { type: 'layout', layout: 'single' }),
+      viewerReducer(picking, { type: 'layout', ...SINGLE }),
     ];
     for (const state of turned) expect(state.tool).toEqual(art);
     const far = viewerReducer(picking, { type: 'goto', page: 7, pageCount: 9 });

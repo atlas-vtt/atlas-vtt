@@ -23,10 +23,10 @@ export interface ResourceDefinition {
   /** Players see it on every token. Read whose tokens they see it on with `playerAudience`. */
   visibleToPlayers: boolean;
   /**
-   * Players see it only on the tokens of this side (`sideOf`), stored only beside `visibleToPlayers: false`
+   * Players see it only on the tokens of this side (`sideOf`), or each player only on their `own`, stored only beside `visibleToPlayers: false`
    * so that an Atlas without it hides the resource. Set it with `withPlayerAudience`.
    */
-  visibleOnSide?: 'players' | 'opponents';
+  visibleOnSide?: 'players' | 'opponents' | 'own';
   /**
    * The socket it takes on a token, 0 to `MAX_RESOURCES - 1`: two bars, two wheels on the right, two on the left.
    * Without one it takes the first free socket in list order. Read sockets through `slottedResources`.

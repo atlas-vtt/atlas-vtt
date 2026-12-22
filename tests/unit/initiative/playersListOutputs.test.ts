@@ -211,7 +211,7 @@ function windowList(container: Element): Listed | null {
     const conditions = [...card.querySelectorAll('.atlas-initiative-card__condition')].map((badge) => badge.getAttribute('aria-label') ?? '');
     const key = card.getAttribute('data-turn-key') ?? '';
     return {
-      name: key.replace(/^name:/, ''),
+      name: key.replace(/^e_/, ''),
       ...(side ? { side: side.getAttribute('aria-label') ?? '' } : {}),
       ...(card.classList.contains('atlas-initiative-card--active') || side?.classList.contains('atlas-initiative-side--active') ? { turn: true as const } : {}),
       ...(card.classList.contains('atlas-initiative-card--defeated') ? { defeated: true as const } : {}),

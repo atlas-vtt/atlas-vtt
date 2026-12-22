@@ -1,4 +1,5 @@
 import { COLOUR_PATTERN, MAX_COORDINATE, MAX_NAME, MAX_TOKEN_CELLS, MAX_TOKEN_SIZE, MAX_TOKENS, type AssetRef, type Claim, type SharedToken, type SharedTokenMove, type SnapGrid } from '../protocol/index.ts';
+import { hiddenFromPlayers } from '../../perception/framePerception';
 import { getTokenRingOuterDiameter } from '../../pixi/token-renderer/tokenRingMetrics';
 import { nameplateShownToPlayers } from '../../pixi/token-renderer/nameplateVisibility';
 import { computeTokenPixelSize, computeTokenStrokeWidth } from '../../pixi/token-renderer/tokenSizing';
@@ -10,6 +11,8 @@ import { tokenUIOf, type TokenRules } from './tokenUI.ts';
 /** What the players' token list is made of. */
 export interface PictureInputs {
   readonly tokens: Readonly<Record<string, TokenEntity>>;
+  /** The scene's tokens on every level, among which one may follow another; those of `tokens` without. */
+  readonly everyLevel?: Readonly<Record<string, TokenEntity>>;
   /** The tokens the players' frame shows (`playerRollTokens`): only these are sent. */
   readonly shown: ReadonlyMap<string, ShownRollToken>;
   /** The grid's cell size in world pixels, by which tokens are sized. */
@@ -67,6 +70,18 @@ export const sharedRotation = (rotation: number | undefined): number => ((finite
 const onMap = (value: number): boolean => Number.isFinite(value) && Math.abs(value) <= MAX_COORDINATE;
 
 /**
+ * Whom a player token follows, as players are told it: the token itself where they see it, that there
+ * is one where they do not (whoever plays the follower may let it go all the same), and nothing of a
+ * token hidden from them, behind which it goes nowhere they see.
+ */
+function sharedFollows(inputs: PictureInputs, { follows }: TokenEntity): Pick<SharedToken, 'follows'> {
+  if (follows === undefined) return {};
+  if (inputs.shown.has(follows)) return { follows: inputs.alias(follows) };
+  const leader = (inputs.everyLevel ?? inputs.tokens)[follows];
+  return leader === undefined || hiddenFromPlayers(leader) ? {} : { follows: true };
+}
+
+/**
  * The tokens the players see, as the GM's map draws them: centre, artwork diameter, rotation,
  * artwork, name, ring, claim, instance badge and what Atlas's player window draws around a creature
  * (`tokenUIOf`), in drawing order (`layer`, the last on top; the topmost `MAX_TOKENS`). Nothing of a token the
@@ -106,6 +121,7 @@ export function sharedTokens(inputs: PictureInputs): SharedToken[] {
         ...(inputs.turn?.has(id) ? { turn: true as const } : {}),
         ...(inputs.held?.has(id) ? { held: true as const } : {}),
         ...(move ? { move } : {}),
+        ...(claim === null ? {} : sharedFollows(inputs, token)),
       },
     });
   }

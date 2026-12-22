@@ -1,4 +1,5 @@
 import { DeltaReader, parseGmMessage, type DeltaOf, type GmMessage, type RollRequestAnswer } from '../../../../src/app/online/protocol/index.ts';
+import type { TokenMoves } from '../../../../src/app/online/gm/moveShare.ts';
 import type { LoggedRoll, RollRequest } from '../../../../src/app/online/gm/log/TableLog.ts';
 import { produce } from 'immer';
 import type { NotePin, TokenEntity } from '../../../../src/app/types';
@@ -58,6 +59,8 @@ export interface ShareHarness {
   readonly notices: string[];
   /** The players' frame's perception of each token (the lighting with fog); unset sees all that are not hidden. */
   perception: TokenPerception | undefined;
+  /** How the map's tokens move; null, as it starts, on a map that knows no speeds. */
+  moves: TokenMoves | null;
   /** Whether the tab has a renderer. */
   rendered: boolean;
   /** The GM's renderer tells that what players see changed without a store change (their sight, a token drawn): set `perception`, `layers` or `basis` first. */
@@ -90,6 +93,8 @@ export interface ShareHarness {
   readonly logged: LoggedRoll[];
   /** The roll buttons of the table's log, as a player may roll them; none by default. */
   requests: (from: string, answer: RollRequestAnswer) => RollRequest | null;
+  /** The name a player goes by at the table; none by default. */
+  nameOf: (player: string) => string | null;
   /** The log entry of whoever found a readable pin; nobody by default. */
   foundPin: (mapPath: string, pinId: string) => string | null;
   /** Told of the shared map's pins whenever they changed; nobody listens by default. */
@@ -160,7 +165,7 @@ export function shareHarness(initial: SceneState, images: ReadonlyMap<string, Ui
     showPlayerStrokes: () => undefined,
     lightingSource: () => harness.lighting,
     tokenRules: () => harness.rules,
-    tokenMoves: () => null,
+    tokenMoves: () => harness.moves,
     dice: () => harness.dice,
     bumpToken: () => undefined,
     sourceOf: (floor, cpu) => (rendererShows(store.getState(), floor, () => harness.drawn) ? tab : cpu),
@@ -175,6 +180,7 @@ export function shareHarness(initial: SceneState, images: ReadonlyMap<string, Ui
     pages,
     notices: [],
     perception: undefined,
+    moves: null,
     rendered: true,
     sightChanged: () => sight.forEach((listener) => listener()),
     atlasChanged: () => atlas.forEach((listener) => listener()),
@@ -197,6 +203,7 @@ export function shareHarness(initial: SceneState, images: ReadonlyMap<string, Ui
     playerDrags: [],
     logged: [],
     requests: () => null,
+    nameOf: () => null,
     foundPin: () => null,
     pinsChanged: () => undefined,
     get presented() {
@@ -214,7 +221,8 @@ export function shareHarness(initial: SceneState, images: ReadonlyMap<string, Ui
       presentedLevel: () => harness.presented,
       logRoll: (roll) => harness.logged.push(roll),
       rollRequest: (from, answer) => harness.requests(from, answer),
-      foundPin: (mapPath, pinId) => harness.foundPin(mapPath, pinId),
+      nameOf: (player) => harness.nameOf(player),
+    foundPin: (mapPath, pinId) => harness.foundPin(mapPath, pinId),
       pinsChanged: (mapPath, pins) => harness.pinsChanged(mapPath, pins),
       tab: () => harness.gmTab ?? tab,
       atlas: () => signal.inputs.atlas,

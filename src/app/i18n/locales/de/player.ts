@@ -12,6 +12,7 @@ export const player: Translation = {
   'player.paused': 'Pausiert',
   'player.notItsTurn': 'Dieses Token ist nicht am Zug',
   'player.movesPaused': 'Das Spiel ist pausiert',
+  'player.movementUsedUp': 'Dieses Token hat in diesem Zug keine Bewegung mehr',
   'player.title': 'Atlas-Spieleransicht',
   'player.setupFailed': 'Das Spielerfenster konnte nicht eingerichtet werden',
   'player.toggleFullScreen': 'Vollbild des Spielerfensters ein-/ausschalten',

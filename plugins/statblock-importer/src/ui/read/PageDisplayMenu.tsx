@@ -67,13 +67,15 @@ function clampPercent(value: number): number {
 
 /**
  * Quiet icon-only button in the reader's bar opening a compact popover for per-book reading tone
- * (Original / Sepia / Dark), margin cropping (Full / Auto / Custom), and per-layer visibility toggles.
+ * (Original / Sepia / Dark), margin cropping (Full / Auto / Custom), whether the first page stands alone in two pages, and
+ * per-layer visibility toggles.
  */
 export function PageDisplayMenu(): React.JSX.Element {
   const job = useBookSession();
   const { keys } = usePanel();
   const tone = useStore(job.reader.store, (record) => record.tone ?? 'paper');
   const crop = useStore(job.reader.store, (record) => record.crop);
+  const firstPageAlone = useStore(job.reader.store, (record) => !record.firstPagePaired);
   const cropMode: PageCropMode = crop?.mode ?? 'off';
   const customX = crop?.mode === 'custom' ? crop.x : DEFAULT_CUSTOM_CROP.x;
   const customY = crop?.mode === 'custom' ? crop.y : DEFAULT_CUSTOM_CROP.y;
@@ -152,6 +154,8 @@ export function PageDisplayMenu(): React.JSX.Element {
     }, () => undefined);
   }, [job]);
 
+  const togglePairing = (): void => job.reader.edit({ type: 'firstPagePaired', firstPagePaired: firstPageAlone });
+  const pairingId = `${baseId}-pairing`;
   const modifiedLayers = layers.some((layer) => layer.visible !== layer.defaultVisible);
   const label = t('reader.display.label');
 
@@ -224,6 +228,13 @@ export function PageDisplayMenu(): React.JSX.Element {
               </div>
             )}
           </div>
+          <div className="asi-page-display__section">
+            <span className="asi-page-display__heading">{t('book.layout.spread')}</span>
+            <div className="asi-page-display__switch">
+              <span id={pairingId} className="asi-page-display__switch-name" onClick={togglePairing}>{t('reader.display.firstPageAlone')}</span>
+              <ToggleSwitch size="s" value={firstPageAlone} labelledBy={pairingId} onChange={togglePairing} />
+            </div>
+          </div>
           {layers.length > 0 && (
             <div className="asi-page-display__section asi-page-display__section--layers">
               <div className="asi-page-display__head">
@@ -238,8 +249,8 @@ export function PageDisplayMenu(): React.JSX.Element {
                 {layers.map((layer) => {
                   const rowId = `${baseId}-layer-${layer.index}`;
                   return (
-                    <li key={layer.index} className="asi-page-display__layer">
-                      <span id={rowId} className="asi-page-display__layer-name" title={layer.name} onClick={() => toggleLayer(layer)}>
+                    <li key={layer.index} className="asi-page-display__switch">
+                      <span id={rowId} className="asi-page-display__switch-name" title={layer.name} onClick={() => toggleLayer(layer)}>
                         {layer.name}
                       </span>
                       <ToggleSwitch size="s" value={layer.visible} labelledBy={rowId} onChange={() => toggleLayer(layer)} />

@@ -14,7 +14,7 @@ const drag = (x: number, y: number): PlayerDrag => ({ t: 'drag', scene: SCENE, i
 
 /** A table whose map counts movement per turn, 5 ft a 70 px cell along x, with the ogre's turn running. */
 function fight(): Table {
-  const t = realTable(createViewAtlasStore, () => null, () => false, (_id, from, to) => (Math.abs(to.x - from.x) / 70) * 5);
+  const t = realTable(createViewAtlasStore, () => null, () => false, (_id, path) => path.slice(1).reduce((sum, { x }, index) => sum + (Math.abs(x - path[index]!.x) / 70) * 5, 0));
   const initiative = { isActive: true, round: 1, entries: [{ id: 'e-ogre', tokenId: 'ogre', isActive: true }] } as unknown as InitiativeState;
   runUntracked(t.store, () => t.store.setState((draft) => {
     (draft as { initiative?: InitiativeState }).initiative = initiative;
@@ -48,7 +48,7 @@ describe('a player\'s move where the map counts movement per turn', () => {
     const grid = state.grid!;
     const cell = grid.size;
     const at = (column: number): { x: number; y: number } => ({ x: grid.offsetX + (column + 0.5) * cell, y: grid.offsetY + 0.5 * cell });
-    expect(playerMoveDistance(state, null, 'ogre', at(1), at(3))).toBe(10);
-    expect(playerMoveDistance(state, null, 'ogre', at(1), at(1))).toBeNull();
+    expect(playerMoveDistance(state, null, {}, [at(1), at(3)])).toBe(10);
+    expect(playerMoveDistance(state, null, {}, [at(1), at(1)])).toBeNull();
   });
 });

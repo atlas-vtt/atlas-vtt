@@ -45,8 +45,8 @@ export function ShowTool({ viewer }: ToolProps): React.JSX.Element | null {
     if (!handout) setLast(null);
   }, [handout]);
 
-  const view = viewOf(viewer.page, viewer.layout);
-  const slots = viewSlots(view, pageCount, viewer.layout);
+  const view = viewOf(viewer.page, viewer);
+  const slots = viewSlots(view, pageCount, viewer);
   const pages = shownPages(viewer, pageCount);
   const slot0 = slots[0] ?? null;
   const slot1 = slots.length === 2 ? (slots[1] ?? null) : null;

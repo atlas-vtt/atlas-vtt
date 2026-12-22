@@ -140,14 +140,14 @@ function fiveInDoubt(): BookDraft {
 const asking = (page: number, key: string, why: 'empty' | 'doubt' = 'empty'): TeachState => teach({ phase: { kind: 'asking', question: { kind: 'value', statblock: { parts: [{ page, rect: [36, 72, 300, 400] }] }, key, why, certainty: 0 } } }).teach.state;
 
 /** Where Next to check turns `presses` times from `at`, nothing answered, after a fix that changed the statblocks `unseen`. */
-function walk(draft: BookDraft, state: TeachState, presses: number, at: ReadingPlace = { page: 0, layout: 'single', shown: null }, unseen: readonly string[] = []): (string | undefined)[] {
+function walk(draft: BookDraft, state: TeachState, presses: number, at: ReadingPlace = { page: 0, layout: 'single', firstPagePaired: false, shown: null }, unseen: readonly string[] = []): (string | undefined)[] {
   const queue = { unseen, ...checks(draft, state, () => []) };
   const visited: (string | undefined)[] = [];
   let place: ReadingPlace = at;
   for (let press = 0; press < presses; press++) {
     const next = nextToCheckPlace(draft, place, queue);
     visited.push(next?.statblockId);
-    if (next) place = { page: next.page, layout: 'single', shown: next.statblockId };
+    if (next) place = { page: next.page, layout: 'single', firstPagePaired: false, shown: next.statblockId };
   }
   return visited;
 }
@@ -156,7 +156,7 @@ describe('Next to check', () => {
   it('goes forward through every statblock left, the one teaching asks about at its place, though the question is not answered', () => {
     const draft = fiveInDoubt();
     expect(walk(draft, asking(2, 'speed'), 5)).toEqual(['statblock-1', 'statblock-2', 'statblock-3', 'statblock-4', 'statblock-5']);
-    expect(walk(draft, asking(2, 'speed'), 5, { page: 2, layout: 'single', shown: null })).toEqual(['statblock-3', 'statblock-4', 'statblock-5', 'statblock-1', 'statblock-2']);
+    expect(walk(draft, asking(2, 'speed'), 5, { page: 2, layout: 'single', firstPagePaired: false, shown: null })).toEqual(['statblock-3', 'statblock-4', 'statblock-5', 'statblock-1', 'statblock-2']);
   });
 
   it('neither counts nor turns to a statblock that is not ticked, though teaching asks about it or a fix changed it', () => {

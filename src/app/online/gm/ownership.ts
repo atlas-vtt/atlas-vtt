@@ -32,6 +32,8 @@ export interface SeatInfo {
 /** What a token's owner is read by: the library token it was placed from, if any. */
 export type OwnedToken = Pick<TokenEntity, 'assetId'>;
 
+const NONE_ALONE: ReadonlySet<string> = new Set();
+
 /** A player in the GM's list. */
 export interface KnownPlayer extends PlayerInfo {
   readonly online: boolean;
@@ -103,11 +105,11 @@ export class Ownership {
   /**
    * Gives the tokens `tokenIds` of a scene's `tokens` to a player of the campaign, or to nobody with
    * null. A token placed from a library token gives its character, so every token placed from it
-   * follows. Without a campaign nothing is given.
+   * follows; those of `alone` are given as single tokens. Without a campaign nothing is given.
    */
-  give(tokenIds: readonly string[], tokens: Readonly<Record<string, OwnedToken>>, playerId: string | null): void {
+  give(tokenIds: readonly string[], tokens: Readonly<Record<string, OwnedToken>>, playerId: string | null, alone: ReadonlySet<string> = NONE_ALONE): void {
     if (this.campaign === null || (playerId !== null && this.nameOf(playerId) === null)) return;
-    this.setOwners(tokenIds, tokens, playerId);
+    this.setOwners(tokenIds, tokens, playerId, alone);
     this.changed();
   }
 
@@ -122,6 +124,11 @@ export class Ownership {
   ownerOfCharacter(characterId: string): string | undefined {
     const owner = this.characterOwners().get(characterId);
     return owner === undefined || this.nameOf(owner) === null ? undefined : owner;
+  }
+
+  /** Whether a token was given to a player by itself, and not as a character. */
+  isGivenAlone(tokenId: string): boolean {
+    return this.tokens()?.assignments().owners[tokenId] !== undefined;
   }
 
   /** The characters (library token ids) given to a player of the campaign. */
@@ -211,7 +218,7 @@ export class Ownership {
    * Sets or (null) clears the owner of tokens: their character's, else their own; an owner a token
    * had by its own id goes. Each character is written once, however many of the tokens it placed.
    */
-  private setOwners(tokenIds: readonly string[], tokens: Readonly<Record<string, OwnedToken>>, playerId: string | null): void {
+  private setOwners(tokenIds: readonly string[], tokens: Readonly<Record<string, OwnedToken>>, playerId: string | null, alone: ReadonlySet<string> = NONE_ALONE): void {
     const seats = this.tokens();
     if (seats === null) return;
     const characters = new Set<string>();
@@ -220,7 +227,7 @@ export class Ownership {
     const released: string[] = [];
     for (const tokenId of tokenIds) {
       const assetId = tokens[tokenId]?.assetId;
-      if (assetId === undefined) placed.push(tokenId);
+      if (assetId === undefined || alone.has(tokenId)) placed.push(tokenId);
       else {
         characters.add(assetId);
         // A token placed from a library token loses any owner it had by its own id.

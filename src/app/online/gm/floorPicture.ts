@@ -1,10 +1,11 @@
-import type { DrawMine } from '../protocol/index.ts';
+import type { DrawMine, SharedBar } from '../protocol/index.ts';
 import type { SightPolicy } from '../../vision/tokenSightPolicy';
 import type { SceneStore } from './atlasView.ts';
 import type { RulerPaths } from './dragRulers.ts';
 import { ExploredShare, type SavedMemory } from './ExploredShare.ts';
 import { FeedGroup, keptWhileRead, ownScene, type FeedMember } from './feed/FeedGroup.ts';
 import type { FloorSharePorts } from './floorPorts.ts';
+import { sharedAsks } from './initiativeAsks.ts';
 import { InputShare } from './InputShare.ts';
 import { LiveShare } from './LiveShare.ts';
 import type { ToldAbove } from './mapLayerInputs.ts';
@@ -15,6 +16,7 @@ import { diceKey, tokenRollDice } from './rollAdvantage.ts';
 import type { SceneChange } from './sceneSignal.ts';
 import { ownerIn } from './seatSource.ts';
 import { TokenShare } from './TokenShare.ts';
+import { NO_TOKEN_RULES, ownBarsOf } from './tokenUI.ts';
 
 /** What a floor's pictures read of the floor beside its ports. */
 export interface PictureFloor {
@@ -73,7 +75,12 @@ export function openPicture(store: SceneStore, ports: FloorPicturePorts, floor: 
     if (!dice.has(key)) dice.set(key, tokenRollDice(ports.dice?.() ?? null, token));
     return dice.get(key);
   };
-  const mine = seats === undefined ? null : new MineShare({ onlinePlayers: () => ports.members(), ownerOf, diceOf }, ports);
+  const barsOf = (tokenId: string): readonly SharedBar[] => {
+    const token = store.getState().objects.tokens[tokenId];
+    return token === undefined ? [] : ownBarsOf(token, ports.tokenRules?.() ?? NO_TOKEN_RULES);
+  };
+  const asks = (): ReturnType<typeof sharedAsks> => sharedAsks(store, { mapLayers: () => ports.mapLayers?.() ?? null, atlas: () => ports.atlas() });
+  const mine = seats === undefined ? null : new MineShare({ onlinePlayers: () => ports.members(), ownerOf, diceOf, barsOf, asks }, ports);
   // The initiative list shows the players' look-alike numbers too: it follows them as they change
   const tokens: TokenShare = new TokenShare(store, { ...ports, numbersChanged: () => layers.update(), liveCarriedUntil: (alias) => live?.carriedUntil(alias) }, (listed) => mine?.setList(listed));
   const live: LiveShare | null = ports.sendLive === undefined ? null : new LiveShare(store, {
