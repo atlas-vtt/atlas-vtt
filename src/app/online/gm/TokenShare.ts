@@ -12,6 +12,7 @@ import { NO_TOKEN_RULES, shownBadgeNumbers, type TokenRules } from './tokenUI.ts
 import { levelObjects } from '../../levels/levelObjects';
 import type { AtlasInputs } from './sceneSignal.ts';
 import { movesOutOfTurn, sharedTurnTokens, type TurnShareState } from './turnShare.ts';
+import { withFollowers } from '../../tokens/followers';
 import { isOffMap, mapTokens, sceneTokens } from '../../tokens/offMap';
 import { hiddenFromPlayers } from '../../perception/framePerception';
 
@@ -218,7 +219,8 @@ export class TokenShare {
     const moves = this.ports.tokenMoves?.() ?? null;
     const everyToken = mapTokens(levelObjects(state));
     // A speed that comes from a statblock is known once the statblock is read: asked for here, sent with a later list.
-    moves?.prepare([...shown.keys()].flatMap((id) => everyToken[id] ?? []), settings.limitMoves === true);
+    // One that follows out of the players' sight is limited too
+    moves?.prepare(withFollowers(everyToken, shown.keys()), settings.limitMoves === true);
     const tokens = sharedTokens({
       tokens: everyToken,
       everyLevel: mapTokens(state.objects),

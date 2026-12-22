@@ -1,5 +1,3 @@
-import { MoveRate } from '../online/gm/moveCheck';
-import { PlayerDrags } from '../online/gm/playerDrags';
 import { isPrimaryPress } from '../pixi/utils/pointerButtons';
 import { DEFAULT_TURN_OPTIONS } from '../initiative/turnOptions';
 import type { PlayerOverlay } from '../services/PlayerSceneOverlay';
@@ -9,7 +7,7 @@ import { playerWindowStore } from '../stores/playerWindowStore';
 import type { PlayerFrame } from '../types/playerFrame';
 import { levelObjects } from '../levels/levelObjects';
 import { mapTokens } from '../tokens/offMap';
-import { setWindowDrags } from './heldOnWindow';
+import { bindScene, type BoundScene } from './boundScene';
 import { MoveNote } from './MoveNote';
 import { moveRefusal, WINDOW_SCENE, type MoveRules, type PlayerMoveScene } from './moveScene';
 import { tokenUnder } from './tokenUnder';
@@ -63,8 +61,8 @@ export class PlayerTokenMoves implements PlayerOverlay {
   private note: MoveNote | null = null;
   private readonly fingers = new Map<number, Finger>();
   private presses = 0;
-  /** The drags of the presented scene, and what ends following its store. */
-  private bound: { readonly scene: PlayerMoveScene; readonly drags: PlayerDrags; readonly unfollow: () => void } | null = null;
+  /** The presented scene and its drags. */
+  private bound: BoundScene | null = null;
   private readonly stopFollowing: ReadonlyArray<() => void>;
 
   constructor(private readonly settings: SettingsService, private readonly window: MoveWindow) {
@@ -90,23 +88,13 @@ export class PlayerTokenMoves implements PlayerOverlay {
     this.releaseSource();
     const scene = this.window.scene();
     if (!scene) return;
-    const drags = new PlayerDrags(scene.store, {
-      context: (state, mover) => scene.context(state, mover, this.rules()),
-      now: () => performance.now(),
-      // A finger that rests keeps its token: its end always comes, as a release, a cancel or a lost pointer
-      setTimer: () => 0,
-      clearTimer: () => undefined,
-      rate: new MoveRate(Number.POSITIVE_INFINITY),
-    });
-    setWindowDrags(scene.store, drags);
-    this.bound = { scene, drags, unfollow: scene.store.subscribe(() => drags.storeChanged(scene.store.getState())) };
+    this.bound = bindScene(scene, () => this.rules(), () => this.allowed());
   }
 
   releaseSource(): void {
     this.letGo();
     if (!this.bound) return;
-    this.bound.unfollow();
-    setWindowDrags(this.bound.scene.store, null);
+    this.bound.unbind();
     this.bound = null;
   }
 
@@ -115,9 +103,11 @@ export class PlayerTokenMoves implements PlayerOverlay {
     this.letGo();
   }
 
-  /** Every finger lets go of its token (`putDown`). */
+  /** Every finger lets go of its token, all at once: each is put down where it is. */
   letGo(): void {
-    for (const pointerId of [...this.fingers.keys()]) this.putDown(pointerId);
+    const movers = [...this.fingers.values()].flatMap(({ mover, grip }) => (grip === null ? [] : [mover]));
+    this.fingers.clear();
+    this.bound?.drags.playerLeft(...movers);
     this.clearCursor();
   }
 
@@ -143,6 +133,7 @@ export class PlayerTokenMoves implements PlayerOverlay {
   private applySwitch(): void {
     const allowed = this.allowed();
     if (!allowed) this.letGo();
+    this.bound?.prepare();
     const body = this.layer?.doc.body;
     body?.classList.toggle(MOVES_CLASS, allowed);
     body?.classList.toggle(FULL_SCREEN_CLASS, playerWindowStore.getState().fullScreen);
@@ -185,7 +176,7 @@ export class PlayerTokenMoves implements PlayerOverlay {
     const mover = `${WINDOW_SCENE}:${++this.presses}`;
     const finger: Finger = { mover, tokenId: found.tokenId, from: at, mouse, grip: null };
     if (this.refused(finger, at)) return;
-    if (this.rules().limitMoves) scene.prepare(found.tokenId);
+    this.bound.prepare();
     this.note?.clear();
     this.fingers.set(event.pointerId, finger);
     // The drag goes on over the lists and beyond the window's edge

@@ -26,6 +26,11 @@ export function followersOf(tokens: Tokens, leaderId: string, stays: (token: Tok
   return queue;
 }
 
+/** The tokens `ids`, and all that come along when one of them moves. */
+export function withFollowers(tokens: Tokens, ids: Iterable<string>): TokenEntity[] {
+  return [...new Set([...ids].flatMap((id) => (tokens[id] === undefined ? [] : [tokens[id], ...followersOf(tokens, id)])))];
+}
+
 /** Whether `id` may follow `leaderId`: another token of the map that does not itself follow `id`, on whatever way round. */
 export function mayFollow(tokens: Tokens, id: string, leaderId: string): boolean {
   if (tokens[id] === undefined || tokens[leaderId] === undefined) return false;

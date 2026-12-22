@@ -9,6 +9,7 @@ import type { MoveShareState } from '../online/gm/moveShare';
 import type { Point } from '../online/movement/index';
 import { movesOutOfTurn } from '../online/gm/turnShare';
 import { tableControlsStore } from '../stores/tableControlsStore';
+import { withFollowers } from '../tokens/followers';
 import { mapTokens } from '../tokens/offMap';
 
 /** The scene id moves on the player window name: the window shows one scene, and a move never outlives it. */
@@ -27,8 +28,8 @@ export interface PlayerMoveScene {
   readonly store: ObservedStore;
   /** The tokens players may take: the party's, where their picture shows them. */
   movable(): string[];
-  /** Has a token's speed read, by which the GM may limit it. */
-  prepare(tokenId: string): void;
+  /** Has the speeds read by which the GM may limit the party's tokens and those that follow them. */
+  prepare(): void;
   /** The map's cell in world pixels; 0 while no map is drawn. */
   cell(): number;
   /** What a move by `mover` is checked against, by the rules online players' moves follow. */
@@ -48,9 +49,11 @@ export function playerMoveScene(view: MapView): PlayerMoveScene | null {
   return {
     store,
     movable,
-    prepare: (id) => {
-      const token = mapTokens(store.getState().objects)[id];
-      if (token) renderer.getTokenRenderer()?.tokenMovement().prepare([token], true);
+    prepare: () => {
+      // On every level: the window may show another one next
+      const tokens = mapTokens(store.getState().objects);
+      const party = Object.values(tokens).filter(fogSparesToken).map(({ id }) => id);
+      renderer.getTokenRenderer()?.tokenMovement().prepare(withFollowers(tokens, party), true);
     },
     cell: () => renderer.getGridOptions()?.size ?? 0,
     context: (state, mover, { movesOnTurn, limitMoves }) => {
