@@ -1,11 +1,11 @@
 import type { MovedToken, MoveRefusedReason, PlayerDrag, PlayerDragCancel } from '../protocol/index.ts';
 import { wayPath, type Point } from '../movement/index.ts';
 import { DragStep } from './dragStep.ts';
-import { landingOf, writeLandings } from './landings.ts';
+import { landingOf, writeLandings, type Landing } from './landings.ts';
 import { LiveDrags, type LiveDrag } from './liveDrags.ts';
-import { checkMove, MoveRate, refusalReason, type MoveContext } from './moveCheck.ts';
+import { checkMove, MoveRate, refusalReason, samePlace, type MoveContext } from './moveCheck.ts';
 import type { MoveState, MoveStore } from './playerMoves.ts';
-import { cameAlong, fallsShort, movedOn, putDown, type PutDown } from './playerWays.ts';
+import { cameAlong, fallsShort, movedOn, putDown, wayRules, type PutDown } from './playerWays.ts';
 import { sceneTokens } from '../../tokens/offMap';
 import { playable } from './atlasView.ts';
 
@@ -164,7 +164,9 @@ export class PlayerDrags {
       }
       const down = putDown(context, state, token, movedOn(context, state, token, live.way, move));
       dropped.set(move.id, { at: down?.at ?? null, ...(fallsShort(context, state, token, live.way, move) && { reason: 'limit' }) });
-      return [[live, down]];
+      // Kept where it was taken from: it goes back, as after a drop refused
+      const kept = down !== null && samePlace(down.at, live.start) && !samePlace(down.at, wayRules(context, state, token).snap(move));
+      return [[live, kept ? null : down]];
     });
     this.end(endings, held);
     return dropped;
@@ -185,9 +187,20 @@ export class PlayerDrags {
     }));
   }
 
-  /** A player left the table: their drags end with the tokens where they are. */
-  playerLeft(player: string): void {
-    this.endWhereTheyAre(this.live.all().filter((live) => live.from === player));
+  /** Takes a message whose drops and other moves are one undo step (`DragStep.together`). */
+  together(take: () => void): void {
+    this.step.together(take);
+  }
+
+  /** Puts down tokens no drag holds, for good though a drag under way be called off. */
+  land(landings: readonly Landing[]): void {
+    this.step.moved();
+    this.step.write((draft) => writeLandings(draft, landings));
+  }
+
+  /** Players left the table: their drags end with the tokens where they are, all at once, so none comes along behind another put down before it. */
+  playerLeft(...players: readonly string[]): void {
+    this.endWhereTheyAre(this.live.all().filter((live) => players.includes(live.from)));
   }
 
   /** Ends every drag with its token where it is: the shared scene changed or sharing stops. */

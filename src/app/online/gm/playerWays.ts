@@ -16,11 +16,13 @@ const DEFAULT_CELL = 70;
 export function wayRules(context: Pick<MoveContext, 'walls' | 'map'>, state: DropState, token: Pick<TokenEntity, 'id' | 'size'>): WayRules {
   const walls = wallsOf(context, state, token.id);
   const grid = snapGridOf(state.grid ?? null);
+  const cell = grid?.size ?? state.grid?.size ?? 0;
   return {
     reaches: (from, to) => walls === null || reaches(walls, from, to),
     land: (from, to) => (walls === null ? to : stopAtWalls(walls, from, to)),
     snap: (point) => (grid === null ? point : snapTokenCenter(point, token.size || 1, grid.type, grid.size, (at) => cellCentreAt(grid, at))),
-    cell: grid?.size ?? state.grid?.size ?? DEFAULT_CELL,
+    // A cell of no size would divide a way into endlessly many parts
+    cell: cell > 0 ? cell : DEFAULT_CELL,
   };
 }
 

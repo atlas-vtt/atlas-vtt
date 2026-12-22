@@ -1,11 +1,10 @@
 import type { GmMessage, MovedToken, MoveRefusedReason, PlayerDrag, PlayerDragCancel, PlayerMove } from '../protocol/index.ts';
-import { runHistoryTransaction } from '../../stores/history';
 import type { PlacedTokensState } from '../../stores/tokenStacking';
 import type { TurnMovesDraft } from '../../stores/turnMovesSlice';
 import type { ViewState } from '../../types/viewState';
 import { checkMove, insideMap, MoveRate, refusalReason, samePlace, type MoveContext } from './moveCheck.ts';
 import type { Point } from '../movement/index.ts';
-import { landingOf, writeLandings, type Landing } from './landings.ts';
+import { landingOf, type Landing } from './landings.ts';
 import { PlayerDrags } from './playerDrags.ts';
 import { fallsShort, movedOn, putDown } from './playerWays.ts';
 import { mapTokens } from '../../tokens/offMap';
@@ -119,23 +118,21 @@ export class PlayerMoves {
     this.waiting.clear();
   }
 
-  /** A drop, or a step of the keys: of one token, or of several that move together, which are one undo step and are each checked by themselves. */
+  /** A drop, or a step of the keys: of one token, or of several that move together, which are each checked by themselves. One undo step, and none where all are refused. */
   receive(from: string, move: PlayerMove): void {
     const { scene } = move;
     const group = [move, ...(move.with ?? [])];
     if (!this.rate.take(from, this.ports.now()) || !playable(this.store.getState())) return group.forEach((token) => this.refuse(from, scene, token));
     const listed = this.ports.context(from);
     const named = new Set(group.flatMap(({ id }) => listed.listedToken(id) ?? []));
-    const all = (): void => {
+    this.drags.together(() => {
       const dropped = this.drags.drop(from, scene, group);
       for (const token of group) {
         const drop = dropped.get(token.id);
         if (drop !== undefined && (drop.at === null || !samePlace(drop.at, token))) this.refuse(from, scene, token, drop.reason);
       }
       this.receiveSteps(from, scene, group.filter(({ id }) => !dropped.has(id)), named);
-    };
-    if (group.length === 1) all();
-    else runHistoryTransaction(this.store, all);
+    });
   }
 
   /** Moves that end no drag: taken now, or once the GM lets go of the tokens they hold. */
@@ -213,7 +210,7 @@ export class PlayerMoves {
       if (!arrived) missed.push([move, token !== undefined && fallsShort(context, state, token, null, move) ? 'limit' : undefined]);
       if (token !== undefined && down !== null && (arrived || down.at.x !== token.x || down.at.y !== token.y)) landings.push(landingOf(context, state, token, down, held));
     }
-    if (landings.length > 0) this.store.setState((draft) => writeLandings(draft, landings));
+    if (landings.length > 0) this.drags.land(landings);
     for (const [move, reason] of missed) this.refuse(from, scene, move, reason);
   }
 
