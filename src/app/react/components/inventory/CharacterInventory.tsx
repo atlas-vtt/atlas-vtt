@@ -25,13 +25,13 @@ function useOwners<T>(app: App, read: () => T): T {
   return useSyncExternalStore(subscribe, snapshot, snapshot);
 }
 
-/** Every inventory of a campaign but `except`: the party's, then its characters'. */
-export function useOtherInventories(app: App, campaignId: string, except: string): OtherInventory[] {
+/** Every inventory of a campaign: the party's, then its players' characters'. */
+export function useCampaignInventories(app: App, campaignId: string): OtherInventory[] {
   const campaign = useOwners(app, () => campaignsWithPlayers(app).find(({ id }) => id === campaignId) ?? null);
   return useMemo(() => [
     { place: { campaignId, key: PARTY_BOOK }, name: t('inventory.party') },
     ...(campaign?.owners ?? []).map((owner) => ({ place: { campaignId, key: owner.characterId }, name: owner.characterName })),
-  ].filter(({ place }) => place.key !== except), [campaign, campaignId, except]);
+  ], [campaign, campaignId]);
 }
 
 /**
@@ -45,7 +45,7 @@ function CharacterInventory({ app, notePath, rowEnd }: CharacterNoteTabProps): R
   const selectId = useId();
   const owner = owners.find((candidate) => keyOf(candidate) === chosen) ?? owners[0];
   const place: InventoryPlace = { campaignId: owner?.campaignId ?? '', key: whose === 'party' ? PARTY_BOOK : owner?.characterId ?? '' };
-  const others = useOtherInventories(app, place.campaignId, place.key);
+  const others = useCampaignInventories(app, place.campaignId).filter((other) => other.place.key !== place.key);
   if (owner === undefined) return null;
   const several = new Set(owners.map(({ campaignId }) => campaignId)).size > 1;
   const choice = (

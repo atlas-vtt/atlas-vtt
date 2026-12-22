@@ -367,6 +367,8 @@
 
   .atlas-inventory-add__icon {
     position: absolute;
+    // Over the field, whose ground a look may frost.
+    z-index: 1;
     inset-block-start: calc((var(--input-height) - #{$icon-s}) / 2);
     inset-inline-start: $spacing-s;
     width: $icon-s;
