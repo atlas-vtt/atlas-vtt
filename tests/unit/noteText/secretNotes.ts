@@ -55,6 +55,7 @@ export const SECRET_NOTES: readonly SecretNote[] = [
   note('two comments of HTML in a block of it, neither with an end', ['<div>', '<!-- SECRET', '<!-- SECRET', '</div>']),
   note('a comment, then another on the line of its end mark', ['50%% off', '', '%%', 'a', '%% %%', 'SECRET', '%%', 'words.'], '50'),
   note('the name a block is linked by', ['Fair words. ^SECRET-heir', '', '- one', '^SECRET-list'], 'Fair words.', 'one'),
+  note('footnotes no word refers to', ['Fair[^a] words.', '', '[^gm]: SECRET', 'SECRET', '', '    SECRET', '', '    SECRET', '', '[^a]: By the sea.', '', '%% see[^b] %%', '', '[^b]: SECRET', '- one', '', 'Then.'], 'Fair[^a] words.', '[^a]: By the sea.', 'one', 'Then.'),
   // Blocks plugins read
   note('a statblock on the line of a comment\'s end mark', ['%%', 'a', '%% ```statblock', 'hp: SECRET', '```', 'words.'], 'words.'),
   note('a statblock on the line of a browser comment\'s end mark', ['<!--', 'a', '--> ```statblock', 'hp: SECRET', '```', 'words.'], 'words.'),

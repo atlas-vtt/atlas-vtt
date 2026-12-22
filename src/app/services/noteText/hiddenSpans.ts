@@ -129,6 +129,31 @@ function readNote(text: string, written: readonly NoteLine[], pairing: Pairing, 
   }
 }
 
+const FOOTNOTE = /\[\^([^\]\s]+)\]/g;
+
+/** Hides the footnotes no word players read refers to, which reading view leaves out, each with what is indented under it. */
+function hideUnusedFootnotes(text: string, lines: readonly NoteLine[], hidden: Uint8Array, hide: Hide): void {
+  const notes = new Map<number, string>();
+  const used = new Set<string>();
+  const begins = new Set(lines.map((line) => line.at));
+  for (const { 0: mark, 1: name = '', index } of text.matchAll(FOOTNOTE)) {
+    if (begins.has(index) && text[index + mark.length] === ':') notes.set(index, name.toLowerCase());
+    else if (hidden[index] === 0) used.add(name.toLowerCase());
+  }
+  for (const [index, line] of notes.size === 0 ? [] : lines.entries()) {
+    const name = notes.get(line.at);
+    if (name === undefined || used.has(name)) continue;
+    let next = index;
+    let after = index;
+    do {
+      next = blockEnd(text, lines, after);
+      after = next;
+      while (lines[after] !== undefined && text.slice(lines[after]?.from, lines[after]?.to).trim() === '') after += 1;
+    } while ((lines[after]?.indent ?? 0) >= 2);
+    hide(line.at, lines[next - 1]?.to ?? text.length);
+  }
+}
+
 /** Obsidian's reading view: a comment stays within its paragraph, but one that begins a block goes on to its end mark, at most to the end of its quote or item. */
 const asReadingView = (text: string): Pairing => (lines, index, to) => (at) => (
   at === lines[index]?.at ? { end: lines[containerEnd(text, lines, index) - 1]?.to ?? text.length, unclosed: true } : { end: to, unclosed: false }
@@ -139,8 +164,8 @@ const asEditor = (text: string): Pairing => () => () => ({ end: text.length, unc
 
 /**
  * Marks what of a note is not for players: the GM's comments (`%% %%`, `<!-- -->`) and, unless
- * `blocks` is false, the fenced blocks plugins read, what a fence says after its language, and the
- * names of blocks. Obsidian's reading view and its editor pair
+ * `blocks` is false, the fenced blocks plugins read, what a fence says after its language, the names
+ * of blocks and unused footnotes. Obsidian's reading view and its editor pair
  * comments differently once a mark stands alone (`50%% off`), and one such mark must not turn the
  * comment after it inside out. So a text is hidden where either reading hides it, and between two
  * marks on one line.
@@ -156,5 +181,6 @@ export function hiddenIn(text: string, start = 0, blocks = true): Uint8Array {
     const name = blocks ? BLOCK_NAME.exec(text.slice(line.at, line.to)) : null;
     if (name !== null) hide(line.at + name.index, line.to);
   }
+  if (blocks) hideUnusedFootnotes(text, lines, hidden, hide);
   return hidden;
 }
