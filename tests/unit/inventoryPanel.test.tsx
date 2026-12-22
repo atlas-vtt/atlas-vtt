@@ -13,6 +13,7 @@ import { createInMemoryApp } from '../mocks/inMemoryVault';
 const id = (count: number): string => count.toString(16).padStart(24, '0');
 const item = (count: number, name: string, more: Partial<BookItem> = {}): BookItem => ({ id: id(count), name, type: null, rarity: null, tone: null, price: null, description: null, properties: [], at: count, ...more });
 const PLACE = { campaignId: 'c1', key: 'mira' };
+const PARTY = { campaignId: 'c1', key: 'party:inventory' };
 const ITEMS = [item(1, 'Axe', { type: 'Weapon', description: 'Hums at night.' }), item(2, 'Ration'), item(3, 'Ration'), item(4, 'Rope', { properties: [{ label: 'Weight', value: '10 lb.' }] })];
 
 let vault: ReturnType<typeof createInMemoryApp>;
@@ -34,7 +35,7 @@ describe('an inventory as the GM keeps it', () => {
     });
     await CampaignFiles.open(vault.app).load();
     await CampaignBooks.open(vault.app).whenLoaded();
-    render(<InventoryPanel app={vault.app} place={PLACE} others={[]} />);
+    render(<InventoryPanel app={vault.app} place={PLACE} others={[{ place: PARTY, name: 'Party' }]} />);
   });
 
   afterEach(() => {
@@ -145,6 +146,23 @@ describe('an inventory as the GM keeps it', () => {
     act(() => void editInventory(vault.app, PLACE, (book) => ({ ...book, items: [...book.items, ITEMS[0]!] })));
     fireEvent.click(undo);
     expect(held().filter((name) => name === 'Axe')).toHaveLength(1);
+  });
+
+  it('leaves a removed item that came back by itself where it is worn now', () => {
+    const undo = removeAxe();
+    act(() => void editInventory(vault.app, PLACE, (book) => ({ ...book, items: [...book.items, ITEMS[0]!], equipped: [{ slot: 'off-hand', item: id(1) }] })));
+    fireEvent.click(undo);
+    expect(inventoryAt(vault.app, PLACE).equipped).toEqual([{ slot: 'off-hand', item: id(1) }]);
+    expect(screen.queryByText('This inventory holds no more.')).toBeNull();
+  });
+
+  it('moves as many of a stack as the other inventory has room for, and says how many had none', () => {
+    act(() => void editInventory(vault.app, PARTY, (book) => ({ ...book, items: Array.from({ length: MAX_BOOK_ITEMS - 1 }, (_, index) => item(100 + index, 'Stone')) })));
+    fireEvent.keyDown(within(row('Ration')).getByRole('button', { name: 'Ration: actions' }), { key: 'Enter' });
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Move to Party' }));
+    expect(held().filter((name) => name === 'Ration')).toHaveLength(1);
+    expect(inventoryAt(vault.app, PARTY).items).toHaveLength(MAX_BOOK_ITEMS);
+    expect(screen.getByText('Ration given to Party. There was no room for 1 more.')).toBeTruthy();
   });
 
   it('pushes nothing out for a removed item that has no room any more, and offers it again', () => {

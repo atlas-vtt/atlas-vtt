@@ -171,7 +171,7 @@ export function parseLogEntry(value: unknown): LogEntry | null {
   if (value.kind === 'found') {
     // A pin is found by a player at the table, never by the GM.
     const note = value.who === GM_AUTHOR ? null : parseFoundNote(value);
-    return note === null ? null : { ...base, kind: 'found', ...note, ...(reactions !== undefined && { reactions }) };
+    return note === null ? null : { ...base, kind: 'found', ...note, ...(value.quiet === true && { quiet: true as const }), ...(reactions !== undefined && { reactions }) };
   }
   if (value.kind === 'post') {
     const card = parsePostedCard(value);

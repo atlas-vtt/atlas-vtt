@@ -1,7 +1,7 @@
 import { t } from '../i18n';
 import { pinNameEntries } from '../pixi/pinNameMenu';
 import { pinOpenLook } from '../pixi/pinOpenLook';
-import { readablePinEntry } from '../pixi/pinReadableMenu';
+import { lockedPinEntry, readablePinEntry } from '../pixi/pinReadableMenu';
 import { dispatchPinAction } from '../pixi/utils/pinActions';
 import type { ViewAtlasStore } from '../storeFactory';
 import type { NotePin } from '../types';
@@ -9,11 +9,12 @@ import { actionOf, PRIMARY_ORDER, WHOLE_SELECTION, type SelectionAction } from '
 
 /**
  * What can be done with a note pin, in its menu's order. A pin is never part of a selection, so
- * its actions are its own: open what it links, edit it, a link to it, who may read it, its name,
+ * its actions are its own: open what it links, edit it, a link to it, who may read it and enter by it, its name,
  * a copy, and its removal.
  */
 export function pinActions(store: ViewAtlasStore, pin: NotePin, at?: { x: number; y: number }): SelectionAction[] {
   const readable = readablePinEntry(store, pin);
+  const locked = lockedPinEntry(store, pin);
   return [
     { kind: 'run', id: 'open', enabled: true, ...pinOpenLook(pin), run: () => dispatchPinAction('open', pin, store) },
     {
@@ -25,6 +26,7 @@ export function pinActions(store: ViewAtlasStore, pin: NotePin, at?: { x: number
     { kind: 'run', id: 'preview', enabled: true, label: t('preview.show'), icon: 'eye', run: () => dispatchPinAction('preview', pin, store, at) },
     { kind: 'run', id: 'copy-link', enabled: true, label: t('atlasLinks.copyLink'), icon: 'link', run: () => dispatchPinAction('copy-link', pin, store) },
     ...(readable ? [actionOf('readable', readable)] : []),
+    ...(locked ? [actionOf('locked', locked)] : []),
     ...pinNameEntries(store, pin).map((entry, index) => actionOf(index === 0 ? 'show-name' : 'rename', entry)),
     {
       kind: 'run', id: WHOLE_SELECTION.duplicate, enabled: true, label: t('common.duplicate'), icon: 'files',

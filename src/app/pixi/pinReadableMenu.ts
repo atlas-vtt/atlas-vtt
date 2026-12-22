@@ -34,3 +34,19 @@ export function readablePinEntry(store: ViewAtlasStore, pin: NotePin): ContextMe
     onClick: () => store.getState().patchObject('pins', pin.id, { readable: readable ? undefined : true }),
   };
 }
+
+/**
+ * The pin menu's "Locked": players see the pin of a scene on their Map screen and cannot enter it, off
+ * until the GM closes it. None for a pin that links no scene, or one players are not shown at all.
+ */
+export function lockedPinEntry(store: ViewAtlasStore, pin: NotePin): ContextMenuEntry | null {
+  if (pin.gmOnly === true || pinBookPage(pin) !== null || linkedMapPath(pin.notePath) === null) return null;
+  const locked = pin.locked === true;
+  return {
+    type: 'item',
+    label: t('pinMenu.locked'),
+    icon: 'lock',
+    checked: locked,
+    onClick: () => store.getState().patchObject('pins', pin.id, { locked: locked ? undefined : true }),
+  };
+}

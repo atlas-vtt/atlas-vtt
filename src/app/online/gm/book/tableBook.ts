@@ -5,6 +5,7 @@ import type { ArmedCards } from '../armedCards.ts';
 import { companionTimers, type Timers } from '../companionTimers.ts';
 import type { TableLog } from '../log/TableLog.ts';
 import type { FoundShare } from '../pins/FoundShare.ts';
+import { atlasPlayerSettings } from '../atlasLighting.ts';
 import { readFogPicture } from '../fogPictureFile.ts';
 import type { Ownership } from '../ownership.ts';
 import type { VaultImage } from '../TokenShare.ts';
@@ -20,6 +21,7 @@ import { linksAsWritten, NoteLinks } from './NoteLinks.ts';
 import { gatedQuestAsset, gatedQuestLinks, gatedQuests, onQuestsChange } from './questGate.ts';
 import { gatedRests } from './restGate.ts';
 import { gatedStatblocks } from './statblockGate.ts';
+import { drawLights } from './lightPicture.ts';
 import { gatedWorldMap, onWorldMapChange } from './worldMapGate.ts';
 import { AssetService } from '../../../services/AssetService';
 import { showNotice } from '../../../ui/notice';
@@ -93,8 +95,9 @@ export function tableBook(ports: TableBookPorts): TableBook {
       sheet: share.statblocks.linksOf(player),
       // An item's text stands in no note: its links are found as from the vault's root
       items: itemsOf(player).map((item) => ({ source: '', targets: linksAsWritten([item.description ?? '', item.price ?? '', ...item.properties.map((property) => property.value)].join('\n')) })),
+      found: ports.found.links(player),
     }),
-    shared: () => ({ quests: gatedQuestLinks(), found: ports.found.links() }),
+    shared: () => ({ quests: gatedQuestLinks() }),
   });
   const posts = new LogPosts({
     now: () => timers.now(),
@@ -125,7 +128,9 @@ export function tableBook(ports: TableBookPorts): TableBook {
     },
     worldMap: () => gatedWorldMap(),
     readFogPicture: (path) => readFogPicture(app, path),
+    drawLights,
     foundPins: () => ports.found.foundPins(),
+    pinTicks: () => atlasPlayerSettings(app).tickFoundPins !== false,
     notice: (text) => showNotice(text),
     quests: async () => storedQuests.of(await gatedQuests()),
     editResource: (edit, answer) => {

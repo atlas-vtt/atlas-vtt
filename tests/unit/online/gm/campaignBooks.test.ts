@@ -4,6 +4,9 @@ import { CAMPAIGNS_FOLDER } from '../../../../src/app/campaigns/campaignPaths';
 import { CampaignBooks } from '../../../../src/app/campaigns/players/CampaignBooks';
 import { BookShelf } from '../../../../src/app/online/gm/book/BookShelf.ts';
 import { BOOK_WRITE_MS, BoundBookSource, CampaignBookSource, campaignBookSource } from '../../../../src/app/online/gm/book/campaignBookSource.ts';
+import { PartyShare } from '../../../../src/app/online/gm/book/PartyShare.ts';
+import { PARTY_BOOK } from '../../../../src/app/online/gm/book/partyMoves.ts';
+import type { BookItem } from '../../../../src/app/online/protocol/index.ts';
 import { carryBooksOver } from '../../../../src/app/online/gm/book/legacyBooks.ts';
 import { EMPTY_BOOK, type StoredBook } from '../../../../src/app/online/gm/book/bookStore.ts';
 import type { Timers } from '../../../../src/app/online/gm/companionTimers.ts';
@@ -131,6 +134,22 @@ describe('the books of the campaign being played', () => {
     expect(fileBooks(vault).mine?.notes[0]?.id).toBe(id(3));
     await deliver(vault, { theirs: bookWith(2), same: bookWith(5) });
     expect(heard.at(-1)).toEqual(['mine', id(3), undefined, true]);
+  });
+
+  it('keep what another device adds to them right after a player\'s move, which is on the disk by then', async () => {
+    const thing = (count: number, name: string): BookItem => ({ id: id(count), name, type: null, rarity: null, tone: null, price: null, description: null, properties: [], at: count });
+    const { vault, books } = await device();
+    const table = new BoundBookSource();
+    table.bind(new CampaignBookSource(books, 'c1', fakeTimers));
+    const shelf = new BookShelf(table);
+    shelf.keep('mira', { ...EMPTY_BOOK, items: [thing(1, 'Horn')] });
+    new PartyShare({ send: () => undefined, clock: () => 5, playersOf: () => [], sendBook: () => undefined }, shelf).move('ana', 'mira', { t: 'book-party-give', items: [id(1)], count: 1 });
+    await books.flush();
+    const party = shelf.of(PARTY_BOOK);
+    await deliver(vault, { [PARTY_BOOK]: { ...party, items: [...party.items, thing(2, 'Banner')] } });
+    table.flush();
+    await books.flush();
+    expect(shelf.of(PARTY_BOOK).items.map(({ name }) => name)).toEqual(['Horn', 'Banner']);
   });
 
   it('stay in memory while no campaign is bound, or its file is of a later format', async () => {

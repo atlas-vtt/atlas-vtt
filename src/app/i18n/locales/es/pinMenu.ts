@@ -6,6 +6,7 @@ export const pinMenu: Translation = {
   'pinMenu.edit': 'Editar chincheta',
   'pinMenu.rollEncounter': 'Tirar encuentro',
   'pinMenu.readable': 'Revelar a los jugadores',
+  'pinMenu.locked': 'Cerrado para los jugadores',
   'pinMenu.showName': 'Mostrar nombre',
   'pinMenu.rename': 'Renombrar…',
   'pinMenu.renameTitle': 'Nombre de la chincheta',

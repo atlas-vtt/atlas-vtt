@@ -1,4 +1,4 @@
-import { isPartyMove, isPlayerBookType, isRecord, parseBookTokenMessage, parsePlayerBookMessage, samePurse, type BookQuest, type BookResourceMessage, type PlayerBook } from '../../protocol/index.ts';
+import { isPartyMove, isPlayerBookType, isRecord, parseBookTokenMessage, parsePlayerBookMessage, type BookQuest, type BookResourceMessage, type PlayerBook } from '../../protocol/index.ts';
 import type { ResourceDefinition } from '../../../resources/resourceTypes';
 import { ArtRefs } from '../artRefs.ts';
 import { every } from '../companionTimers.ts';
@@ -104,7 +104,7 @@ export class BookShare {
     this.shelf = shelf;
     this.art = new ArtRefs((path) => ports.readImage(path), () => this.update(), ports.stored);
     const fogPicture = ports.readFogPicture === undefined ? {} : { readFogPicture: (path: string) => ports.readFogPicture!(path) };
-    this.maps = new WorldMaps({ stat: (path) => ports.stat(path), readImage: (path) => ports.readImage(path), stored: ports.stored, source: () => ports.worldMap(), read: () => this.update(), ...fogPicture });
+    this.maps = new WorldMaps({ stat: (path) => ports.stat(path), readImage: (path) => ports.readImage(path), stored: ports.stored, source: () => ports.worldMap(), read: () => this.update(), drawLights: ports.drawLights, ...fogPicture });
     this.mapForms = new WorldMapForms(this.maps, new WorldMapSigns(() => ports.randomId()));
     this.owed = new OwedBooks(ports, (player) => this.sendBook(player));
     this.writes = new PlayerWrites({ send: (body, to) => ports.send(body, to), take: (player) => this.rate.take(player, ports.now()), write: (...write) => this.write(...write), owe: (player) => this.owed.owe(player) });
@@ -199,7 +199,7 @@ export class BookShare {
   private pass(scope: PassScope): void {
     const players = this.ports.players();
     const online = new Set(players.filter((player) => player.online).map((player) => player.id));
-    const built = this.mapForms.read(online, this.ports.foundPins?.() ?? new Map());
+    const built = this.mapForms.read(online, this.ports.foundPins?.() ?? new Map(), this.ports.pinTicks?.());
     const quests = this.questList.get();
     // Being looked up or read: the books go out once both are known, with them.
     if (!built || quests === undefined) return;
@@ -391,11 +391,11 @@ export class BookShare {
     // Recovery buttons replaced refills; a page of an older Atlas may still ask for one.
     if (message.t === 'book-refill') return false;
     if (message.t === 'book-field' || message.t === 'book-ability' || message.t === 'book-list') return this.statblocks.write(from, character, message, done);
-    const written = applyBookMessage(this.shelf.of(character.key), message, this.ports.clock(), quests);
+    const before = this.shelf.of(character.key);
+    const written = applyBookMessage(before, message, this.ports.clock(), quests);
     if (written === null) return false;
     this.shelf.keep(character.key, written);
-    // Coins came or went while the player wrote: their page shows what they wrote, not what it came to.
-    if (message.t === 'book-purse' && !samePurse(written.purse, message.purse)) this.party.sendBag(from, character.key);
+    if (message.t === 'book-purse') this.party.purseWritten(from, character.key, before.purse, message);
     done(true);
     return true;
   }

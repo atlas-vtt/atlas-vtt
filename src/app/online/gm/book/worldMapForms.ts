@@ -52,11 +52,11 @@ export class WorldMapForms {
 
   /**
    * Builds the world map in the form each page of the players `online` draws, and once every one is
-   * built hands each player theirs with its signs (found as `found` says): true then, false while a
+   * built hands each player theirs with its signs (found as `found` says, ticked then where `ticks`): true then, false while a
    * form is still being read, so a page gets what changed with its maps in one go. While no page
    * draws images, what was made only for such pages is let go of, and what no page holds any more.
    */
-  read(online: ReadonlySet<string>, found: ReadonlyMap<string, string>): boolean {
+  read(online: ReadonlySet<string>, found: ReadonlyMap<string, string>, ticks = true): boolean {
     const built = new Map<string, WorldMapFile | null | undefined>();
     // The tile form is built for no page too: the GM is told at once when the world map's image cannot be sent.
     let ready = this.maps.get('tiles') !== undefined;
@@ -69,7 +69,7 @@ export class WorldMapForms {
     if ([...online].every((player) => this.said.get(player)?.tiles === true)) this.maps.releaseWhole();
     this.maps.settle();
     if (!ready) return false;
-    this.handed = new Map([...built].map(([player, file]) => [player, this.signs.of(file ?? null, found)]));
+    this.handed = new Map([...built].map(([player, file]) => [player, this.signs.of(file ?? null, found, ticks)]));
     return true;
   }
 

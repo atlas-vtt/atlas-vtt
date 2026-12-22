@@ -4,6 +4,7 @@ import type { Campaign, StoredCampaign } from './campaignTypes';
 import { readUsage } from './campaignUsage';
 import { readPlayerFolders } from './playerFolders';
 import { isAssetId, isTime } from './campaignValues';
+import { readWorldMaps } from './worldMaps';
 
 /** The longest name and description a campaign takes, in characters. */
 export const MAX_CAMPAIGN_NAME = 120;
@@ -36,7 +37,7 @@ export function parseCampaign(stored: StoredCampaign): Campaign | null {
     ...(description !== undefined && description !== '' && { description }),
     ...(isTime(stored.lastPlayed) && { lastPlayed: stored.lastPlayed }),
     ...(isTime(stored.playtime) && { playtime: stored.playtime }),
-    ...(isAssetId(stored.worldMap) && { worldMap: stored.worldMap }),
+    ...readWorldMaps(stored),
     ...(isAssetId(stored.lastScene) && { lastScene: stored.lastScene }),
     ...(used !== undefined && { used }),
     ...(system !== undefined && { system }),
