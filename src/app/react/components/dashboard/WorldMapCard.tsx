@@ -3,13 +3,15 @@ import type { App } from 'obsidian';
 import { X } from 'lucide-react';
 import type { Campaign } from '../../../campaigns/campaignTypes';
 import type { CampaignService } from '../../../campaigns/CampaignService';
+import { worldMapsOf } from '../../../campaigns/worldMaps';
 import { Button } from '../../../packages/components/primitives/button';
 import { Skeleton, SkeletonGroup } from '../../../packages/components/primitives/Skeleton';
 import { LabelTooltip } from '../../../packages/components/primitives/tooltip';
 import { showNotice } from '../../../ui/notice';
 import { describeError } from '../../../utils/errors';
 import { t } from '../../../i18n';
-import type { WorldMapChoices } from './libraryPictures';
+import type { WorldMapChoice, WorldMapChoices } from './libraryPictures';
+import { MoreWorldMaps } from './MoreWorldMaps';
 import { MapArt } from './MapArt';
 import type { WorldMapArtwork } from './useWorldMapArtwork';
 import { editWorldMap } from './worldMapScene';
@@ -30,7 +32,7 @@ interface WorldMapCardProps {
 /**
  * The campaign's world map as a large picture. A press opens it in Atlas to place pins (a plain map
  * is made a scene first, since only a scene holds pins); it can be changed or removed below the
- * picture. Without one, the card offers to choose one.
+ * picture, and further world maps stand under it (`MoreWorldMaps`). Without one, the card offers to choose one.
  */
 export function WorldMapCard({ app, campaign, service, worldMaps, artwork, disabled }: WorldMapCardProps): React.JSX.Element {
   const headingId = useId();
@@ -40,12 +42,14 @@ export function WorldMapCard({ app, campaign, service, worldMaps, artwork, disab
   const chooseId = useId();
   const [busy, setBusy] = useState(false);
   const choice = worldMaps.choices.find((candidate) => candidate.id === campaign.worldMap);
-  const pick = (id: string): void => service.update(campaign.id, { worldMap: id });
+  const order = worldMapsOf(campaign);
+  const setOrder = (next: readonly string[]): void => service.update(campaign.id, { worldMaps: next });
+  // Chosen in the first one's place; a map that was further down moves up there.
+  const pick = (id: string): void => setOrder([id, ...order.slice(1)]);
 
-  const open = (): void => {
-    if (!choice) return;
+  const open = (map: WorldMapChoice): void => {
     setBusy(true);
-    editWorldMap(app, campaign, service, choice)
+    editWorldMap(app, campaign, service, map)
       .catch((error: unknown) => showNotice(t('campaign.openWorldMapFailed', { error: describeError(error) })))
       .finally(() => setBusy(false));
   };
@@ -89,7 +93,7 @@ export function WorldMapCard({ app, campaign, service, worldMaps, artwork, disab
           className="world-map-card__open"
           aria-labelledby={`${actionId} ${nameId}`}
           disabled={busy || (makesScene && disabled)}
-          onClick={open}
+          onClick={() => open(choice)}
         >
           <span className="world-map-card__art">
             <MapArt
@@ -126,7 +130,7 @@ export function WorldMapCard({ app, campaign, service, worldMaps, artwork, disab
               variant="ghost"
               className="world-map-card__remove"
               disabled={disabled}
-              onClick={() => service.update(campaign.id, { worldMap: '' })}
+              onClick={() => setOrder(order.slice(1))}
             >
               <X aria-hidden="true" />
             </Button>
@@ -140,6 +144,7 @@ export function WorldMapCard({ app, campaign, service, worldMaps, artwork, disab
     <section className="world-map-card" aria-labelledby={headingId}>
       <h2 id={headingId} className="panel-heading">{t('campaign.worldMap')}</h2>
       {card}
+      {choice && !worldMaps.isLoading && <MoreWorldMaps order={order} choices={worldMaps.choices} disabled={disabled || busy} onOrder={setOrder} onOpen={open} />}
     </section>
   );
 }
