@@ -31,7 +31,8 @@ export function bindScene(scene: PlayerMoveScene, rules: () => MoveRules, allowe
   const unfollow = store.subscribe(() => {
     const state = store.getState();
     drags.storeChanged(state);
-    if (state.objects.tokens === tokens) return;
+    // A drag changes places alone, with every frame: what else it met is read once it has ended
+    if (state.objects.tokens === tokens || state.isDragging || drags.tokenIds().length > 0) return;
     tokens = state.objects.tokens;
     prepare();
   });

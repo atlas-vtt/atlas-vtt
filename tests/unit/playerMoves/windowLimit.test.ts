@@ -84,6 +84,19 @@ describe('the limit on movement on the player window', () => {
     expect(r.place('bear')).toEqual([175, 105]);
   });
 
+  it('asks for no statblock with the frames of a drag, and for one linked meanwhile once it has ended', () => {
+    const prepare = vi.fn();
+    const r = rig(true, { rules: () => ({ steps: [], countPerTurn: false }), speedOf: () => 60, prepare });
+    r.settings.set('localPlayerView', LIMITED);
+    carry(r, [105, 105], [245, 105]);
+    prepare.mockClear();
+    r.point('pointermove', 315, 175);
+    linked(r, 'bear');
+    expect(prepare).not.toHaveBeenCalled();
+    r.point('pointerup', 315, 175);
+    expect(prepare).toHaveBeenCalled();
+  });
+
   it('counts for a token that follows only the way its own finger took it, when all fingers let go at once', () => {
     const r = fight();
     r.edit((draft) => {

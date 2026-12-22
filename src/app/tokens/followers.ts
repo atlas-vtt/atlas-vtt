@@ -28,7 +28,14 @@ export function followersOf(tokens: Tokens, leaderId: string, stays: (token: Tok
 
 /** The tokens `ids`, and all that come along when one of them moves. */
 export function withFollowers(tokens: Tokens, ids: Iterable<string>): TokenEntity[] {
-  return [...new Set([...ids].flatMap((id) => (tokens[id] === undefined ? [] : [tokens[id], ...followersOf(tokens, id)])))];
+  const behind = new Map<string, TokenEntity[]>();
+  for (const token of Object.values(tokens)) {
+    if (token.follows !== undefined) behind.set(token.follows, [...(behind.get(token.follows) ?? []), token]);
+  }
+  // Grows while it is walked: a set takes each token once, a ring of a damaged file too
+  const found = new Set([...ids].flatMap((id) => tokens[id] ?? []));
+  for (const token of found) for (const follower of behind.get(token.id) ?? []) found.add(follower);
+  return [...found];
 }
 
 /** Whether `id` may follow `leaderId`: another token of the map that does not itself follow `id`, on whatever way round. */

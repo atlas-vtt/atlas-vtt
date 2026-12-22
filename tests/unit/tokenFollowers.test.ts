@@ -4,7 +4,7 @@ import type { ContextMenuEntry } from '../../src/app/react/components/context-me
 import { tokenFollowSubmenu } from '../../src/app/react/components/context-menu/tokenFollowMenu';
 import { createViewAtlasStore, type ViewAtlasStore } from '../../src/app/storeFactory';
 import { getHistoryStore } from '../../src/app/stores/history';
-import { followersOf, mayFollow, placesInQueue } from '../../src/app/tokens/followers';
+import { followersOf, mayFollow, placesInQueue, withFollowers } from '../../src/app/tokens/followers';
 import type { TokenEntity } from '../../src/app/types';
 import type { WallSegment } from '../../src/app/types/wallTypes';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
@@ -33,6 +33,16 @@ describe('who comes along', () => {
     expect(queue.map(({ id }) => id)).toEqual(['cat', 'mule', 'flea']);
     expect(placesInQueue(tokens.mage!, queue)).toEqual([1, 2.25, 3.5]);
     expect(followersOf(tokens, 'mage', ({ id }) => id === 'cat').map(({ id }) => id)).toEqual(['mule']);
+  });
+
+  it('are found for all of a map\'s tokens at once, each token looked at once and not once for each other', () => {
+    expect(withFollowers(tokens, ['ogre', 'mage', 'cat', 'gone']).map(({ id }) => id).sort()).toEqual(['cat', 'flea', 'mage', 'mule', 'ogre']);
+    expect(withFollowers(record(token('a', 0, { follows: 'b' }), token('b', 1, { follows: 'a' })), ['a']).map(({ id }) => id)).toEqual(['a', 'b']);
+    let looks = 0;
+    const crowd = record(...Array.from({ length: 300 }, (_, index) => token(`t${index}`, index)));
+    for (const one of Object.values(crowd)) Object.defineProperty(one, 'follows', { get: () => { looks += 1; return undefined; } });
+    expect(withFollowers(crowd, Object.keys(crowd))).toHaveLength(300);
+    expect(looks).toBeLessThanOrEqual(600);
   });
 
   it('is never a ring', () => {

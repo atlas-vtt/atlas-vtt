@@ -163,9 +163,10 @@ export class PlayerDrags {
         return [[live, null]];
       }
       const down = putDown(context, state, token, movedOn(context, state, token, live.way, move));
-      dropped.set(move.id, { at: down?.at ?? null, ...(fallsShort(context, state, token, live.way, move) && { reason: 'limit' }) });
+      const short = fallsShort(context, state, token, live.way, move);
+      dropped.set(move.id, { at: down?.at ?? null, ...(short && { reason: 'limit' }) });
       // Kept where it was taken from: it goes back, as after a drop refused
-      const kept = down !== null && samePlace(down.at, live.start) && !samePlace(down.at, wayRules(context, state, token).snap(move));
+      const kept = down !== null && samePlace(down.at, live.start) && (short || !samePlace(down.at, wayRules(context, state, token).snap(move)));
       return [[live, kept ? null : down]];
     });
     this.end(endings, held);

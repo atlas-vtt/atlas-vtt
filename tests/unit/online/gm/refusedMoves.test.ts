@@ -74,6 +74,9 @@ describe('a refused move leaves no trace in the GM\'s undo', () => {
     t.moves.receive(ANA, move({ ogre: at(5), wolf: at(6, 3) }));
     t.moves.drag(ANA, drag({ ogre: at(5) }));
     t.moves.receive(ANA, move({ ogre: at(5) }));
+    // A way that leads back to where it began lands where it was asked to
+    t.moves.drag(ANA, drag({ ogre: at(5) }));
+    t.moves.receive(ANA, { ...move({ ogre: at(1) }), via: [[at(5).x, at(5).y]] });
     expect(t.sent.map(({ body }) => body.t === 'move-refused' && body.reason)).toEqual(['limit', 'limit', 'limit']);
     untouched(t);
   });
