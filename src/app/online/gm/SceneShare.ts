@@ -48,6 +48,8 @@ export class SceneShare {
   private readonly caughtUp = new Map<string, number>();
   /** The ids players know tokens by, the same on every floor, and what rolls and books read of the floors' lists. */
   private readonly tokens: FloorTokens;
+  /** The id players know a token by, the same on every floor. */
+  readonly playersId = (tokenId: string): string => this.tokens.alias(tokenId);
   /** The random id the floors of the scene's map share, by map path. */
   private group: { readonly map: string | null; readonly id: string } | null = null;
   private viewed: Floor | undefined = undefined;
@@ -176,11 +178,6 @@ export class SceneShare {
   /** The GM id of a token by the id players know it by in the list of `scene`, while that is a floor's last list. */
   listedToken(scene: string, alias: string): string | undefined {
     return this.tokens.shareOfScene(scene)?.listedToken(scene, alias);
-  }
-
-  /** The id players know a token by, the same on every floor. */
-  playersId(tokenId: string): string {
-    return this.tokens.alias(tokenId);
   }
 
   /** The player whose drag holds a token (by GM token id), on whichever floor, or undefined while none does. */

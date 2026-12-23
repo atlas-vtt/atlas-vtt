@@ -39,7 +39,7 @@ export interface BookCharacter {
    * page wrote on one character's sheet while the table was closed never goes to another's. It names nothing.
    */
   readonly who?: string;
-  /** The token of the shared scene the character is read from, as the player's token list names it; null while no shared scene holds one, left out by a GM that does not say. */
+  /** The token of the shared scene the character is read from, as the player's token list names it; null while the players' picture shows none, left out by a GM that does not say. */
   readonly token?: string | null;
   readonly name: string;
   /** The token's artwork, asked for by hash like the map. */

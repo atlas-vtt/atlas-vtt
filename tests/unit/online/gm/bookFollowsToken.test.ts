@@ -115,6 +115,13 @@ describe('a player\'s book follows the token they act with', () => {
     table.from(ANA, { t: 'book-token', ...second });
     await advance(2_000);
     expect(bookOf(table, ANA)?.character).toMatchObject({ name: 'Wolf', token: second.token });
+    // Hidden from the players it stays the character's, whose sheet says no more than that no token shows
+    table.tab.store.set(cave({ brannoch: { name: 'Wolf' }, mira: { name: 'Wolf', isHidden: true } }));
+    await advance(2_000);
+    expect(bookOf(table, ANA)?.character).toMatchObject({ name: 'Wolf', token: null });
+    table.tab.store.set(cave({ brannoch: { name: 'Wolf' }, mira: { name: 'Wolf' } }));
+    await advance(2_000);
+    expect(bookOf(table, ANA)?.character?.token).toBe(second.token);
     // Nobody reads the GM's own id of a token
     expect(traffic(table.pages.of(ANA).read)).not.toContain(MIRA);
     table.online.stop();

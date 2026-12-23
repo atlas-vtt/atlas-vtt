@@ -3,6 +3,7 @@ import type { ResourceDefinition } from '../../../resources/resourceTypes';
 import type { ShownRollToken } from '../../../services/playerRollSource';
 import type { TokenEntity } from '../../../types';
 import { playable, type PlayerTokenSource, type SceneState } from '../atlasView.ts';
+import type { BookCharacter } from '../../protocol/index.ts';
 import type { TokenRules } from '../tokenUI.ts';
 import { NO_COLLECTION } from './bookStore.ts';
 
@@ -20,6 +21,12 @@ export interface BookScene {
   listedToken(scene: string, alias: string): string | undefined;
   /** The id players know a token of the scene by, the same on every floor. */
   playersId?(tokenId: string): string;
+}
+
+/** What a sheet says of the token it is read from (`BookCharacter.token`): the id players know it by while their frame shows it, else none. */
+export function tokenForPlayers(scene: BookScene | null, tokenId: string): Pick<BookCharacter, 'token'> {
+  if (scene === null || scene.tokens[tokenId] === undefined || !scene.shown([tokenId]).has(tokenId)) return { token: null };
+  return scene.playersId === undefined ? {} : { token: scene.playersId(tokenId) };
 }
 
 /**

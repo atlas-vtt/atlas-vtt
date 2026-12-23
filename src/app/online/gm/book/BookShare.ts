@@ -19,7 +19,7 @@ import type { DrawnStatblock } from './statblockSheet.ts';
 import { SettledPanelWidth } from './settledPanelWidth.ts';
 import { PartyShare } from './PartyShare.ts';
 import { TableRecipients } from './TableRecipients.ts';
-import type { BookScene } from './bookScene.ts';
+import { tokenForPlayers, type BookScene } from './bookScene.ts';
 import type { BookSharePorts } from './bookSharePorts.ts';
 import { resourceMaxRoute } from './resourceMax.ts';
 import { OwedBooks } from './owedBooks.ts';
@@ -312,9 +312,7 @@ export class BookShare {
         const extra = [...trackedSheetValues(resolved, definitions, token.resources), ...placedSheetValues(resolved, definitions, token.resources)];
         const maxEditable = (definition: ResourceDefinition): boolean => resourceMaxRoute(resolved, definition, token, statblockPath) !== null;
         const sheet = sheetOf(face, token, definitions, (path) => this.art.get(path), extra, maxEditable);
-        // Its own player's token, under the id their list has for it: hidden from them it is in no list, and marks nothing
-        const inScene = scene?.tokens[token.id] === undefined ? null : scene.playersId?.(token.id);
-        return sheet && { ...sheet, who: characterSign(characterKeyOf(token)), ...(inScene !== undefined && { token: inScene }) };
+        return sheet && { ...sheet, who: characterSign(characterKeyOf(token)), ...tokenForPlayers(scene, token.id) };
       },
       libraryStatblock: (placed) => this.ports.libraryStatblock(placed),
     };
