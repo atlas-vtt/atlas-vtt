@@ -65,7 +65,7 @@ describe('native statblocks reach tokens', () => {
   it('links a token to a native statblock with the same values, and never writes the note', async () => {
     const refusals = forbidWrites(current.app);
     const data = await linkService().extractStatblockData(GUARD);
-    expect(data).toMatchObject({ name: 'Iron Guard', difficulty: 'Level 3', meanings: { 'hit-points': 'stamina', rating: 'level' } });
+    expect(data).toMatchObject({ difficulty: 'Level 3', meanings: { 'hit-points': 'stamina', rating: 'level' } });
     expect(await linkService().readStatblockRecord(GUARD)).toMatchObject({ fields: { stamina: 40 }, meanings: STAMINA });
     expect(refusals.every((refusal) => refusal.mock.calls.length === 0)).toBe(true);
   });

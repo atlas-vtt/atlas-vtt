@@ -1,0 +1,12 @@
+// The resume pill.
+@use '../kit/tokens' as *;
+@use '../kit/mixins' as *;
+
+@mixin start {
+  .asi-importer {
+    // The resume pill lives in Obsidian's status bar.
+    &.asi-pill.is-hidden {
+      display: none;
+    }
+  }
+}

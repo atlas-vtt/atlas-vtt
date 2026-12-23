@@ -44,11 +44,13 @@
 // ── Location: breadcrumb and sort ───────────────────────────────────────────
 
 // Its own row above the panes, so it stays put while they slide. The buttons'
-// inline padding lines their labels up with the content's edges.
+// inline padding lines their labels up with the content's edges, and its top
+// padding aligns its controls on the same vertical centre line as the sidebar's
+// `.atlas-tags-header` (which stands `$spacing-l` below the top controls row).
 .atlas-asset-manager-location {
   @include atlas-flex-row($gap: $spacing-s);
   flex-shrink: 0;
-  padding: $spacing-s;
+  padding: max(0px, calc(#{$spacing-l - $spacing-s} + (#{$tags-header-height} - #{$control-height}) / 2)) $spacing-s $spacing-s;
 }
 
 .atlas-asset-manager-breadcrumb {
@@ -196,6 +198,11 @@
 
 .atlas-content-sections {
   @include atlas-flex-col($gap: $spacing-l);
+
+  // No section to show (a search of the books' text whose names match nothing): no gap for it in the content either.
+  &:empty {
+    display: none;
+  }
 }
 
 .atlas-content-section {
@@ -370,6 +377,17 @@
     font-size: $font-ui-small;
     line-height: var(--line-height-normal);
   }
+}
+
+// An optional module's tab while its plugin does not serve Atlas (`ModuleOffer`): the step that brings it, and the
+// quiet Hide beside it; a narrow pane stacks them.
+.atlas-module-offer__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: $spacing-s;
+  margin-top: $spacing-xs;
+  pointer-events: auto;
 }
 
 // The starter tokens, offered where the Tokens tab is empty: the lead, the button with its

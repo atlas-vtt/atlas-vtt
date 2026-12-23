@@ -4,7 +4,6 @@ import type { App as ObsidianApp } from 'obsidian';
 import type { AnyAsset, CollectionOption, EncounterAsset, TokenAsset, Folder, Tab, InputModalState } from '../types';
 import { saveEncounter, type EncounterTokenDraft } from '../../../../encounters/encounterSaveService';
 import type { AssetService } from '../../../../services/AssetService';
-import { showAtlasToast } from '../../../../react/components/AtlasToast';
 import { ensureFolder, isPathTaken } from '../../../../plugin/vaultFolders';
 import { useCollectionTransfer, type CollectionTransferActions } from './useCollectionTransfer';
 import { t } from '../../../../i18n';
@@ -15,10 +14,11 @@ import { runInBackground } from '../../../../utils/backgroundTask';
 import { tabHasFolders } from '../utils/tabKinds';
 import type { CollectionPick } from '../utils/collectionTransferActions';
 
-/** Background and name carried over when a scene is created from a map asset. */
+/** Background, name, and tags carried over when a scene is created from a map asset. */
 export interface CreateScenePrefill {
   backgroundPath: string | null;
   defaultName: string;
+  defaultTags?: readonly string[];
 }
 
 export interface AssetCrudActions extends CollectionTransferActions {
@@ -75,7 +75,6 @@ export interface AssetCrudActions extends CollectionTransferActions {
   createFolderInVault: (folderName: string) => Promise<string | null>;
   /** Whether a new folder of this name would take the place of a file or folder already there. */
   isFolderNameTaken: (folderName: string) => boolean;
-  deleteAssetFromVault: (asset: { id: string; name: string }) => Promise<boolean>;
   moveAssetsToFolder: (assetIds: string[], targetFolderId: string | null) => Promise<void>;
   handleDrop: (targetFolderId: string | null) => void;
   handleSaveAsEncounter: (tokenAssets: AnyAsset[]) => Promise<void>;
@@ -181,18 +180,6 @@ export function useAssetCrud(
     }
   };
 
-  const deleteAssetFromVault = async (asset: { id: string; name: string }): Promise<boolean> => {
-    if (!assetService) return false;
-    try {
-      await assetService.deleteAsset(asset.id);
-      return true;
-    } catch (error) {
-      console.error('[useAssetCrud] Error deleting asset:', error);
-      showAtlasToast(t('am.deleteFailed', { name: asset.name, error: error instanceof Error ? error.message : String(error) }));
-      return false;
-    }
-  };
-
   const moveAssetsToFolder = useFolderMove({
     app, assetService, activeTab, selectedCollection, folders, setAssets, loadAssetsForActiveTab, openFolder,
   });
@@ -264,7 +251,7 @@ export function useAssetCrud(
     setTargetFolderName, setSettingsModalCollectionId, setIsCreateCollectionModalOpen, showCreatedCollection, setInputModalState,
     handleCreateFolder, handleCreateMap,
     handleCreateCollection, handleRefresh,
-    createFolderInVault, isFolderNameTaken, deleteAssetFromVault,
+    createFolderInVault, isFolderNameTaken,
     moveAssetsToFolder, handleDrop, handleSaveAsEncounter,
     ...transfer,
   };

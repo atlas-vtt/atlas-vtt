@@ -61,7 +61,7 @@ describe('linked tokens following their statblock', () => {
   it('read a value its template moved to a new key from the note\'s former key', () => {
     const generic = builtInTemplate('builtin:generic-creature')!;
     const fields = generic.template.fields.map((field) => (field.key === 'hp' ? { ...field, key: 'vigour', formerKeys: ['hp'] } : field));
-    const template: LibraryTemplate = { template: { ...generic.template, fields }, name: 'Generic', status: 'ok', builtIn: true, path: null };
+    const template: LibraryTemplate = { template: { ...generic.template, fields }, name: 'Generic', builtIn: true, path: null };
     const resolved = resolveNative(WARDEN, { kind: 'atlas', templateId: generic.id }, { name: 'Marsh Warden', hp: 22 }, { get: () => template });
 
     const changes = statblockTokenChanges({ t1: warden }, WARDEN, resolved, [{ ...HP_RESOURCE, field: 'vigour' }], 'art/new.webp');

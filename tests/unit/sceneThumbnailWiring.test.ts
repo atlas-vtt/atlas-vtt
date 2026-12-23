@@ -73,7 +73,7 @@ function setup(contextLost = false) {
   orchestrator.pictures.attach('mapImage', mapImagePicture(mapImage));
   orchestrator.pictures.attach('pins', pinsPicture({ playerLayers: () => [], pictureLayers: () => [{ layer: pins, visible: false }] }));
   orchestrator.pictures.attach('hexLinks', hiddenFromPictures(() => [hexLinks]));
-  orchestrator.pictures.attach('tokens', tokensPicture({ getPlayerViewLayers: () => [], getGmViewLayers: () => [{ layer: hiddenToken, visible: true, alpha: 0.5 }] }));
+  orchestrator.pictures.attach('tokens', tokensPicture({ getPlayerViewLayers: () => [], getGmViewLayers: () => [{ layer: hiddenToken, visible: true, alpha: 0.5 }], playerUIFor: () => () => undefined }));
   orchestrator.pictures.attach('fog', fogPicture({ getPlayerViewLayers: () => [], getGmViewLayers: () => [{ layer: fog, visible: true, alpha: 0.5 }] }));
   orchestrator.pictures.attach('lighting', lightingPicture({
     gmOverlays: () => gmOverlays,

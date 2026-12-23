@@ -1,0 +1,126 @@
+@use '../../../../../styles/tokens' as *;
+@use '../../../../../styles/mixins' as *;
+
+// ── Book cards ──────────────────────────────────────────────────────────────
+// A book's card is its cover alone (`AssetCard`, `BookCover.tsx`): no name or line under it, its name and its
+// provider's line in the card's tooltip. The cover stands in the shape of its book's format (`coverFormats.ts`; Letter
+// until its picture is read, and in the skeleton), in a column wider than other cards' (`cardMinWidth`), with the
+// control's corner; the ⋯ button stands in its bottom end (`_asset-card-actions.scss`).
+
+// A book's shape is set on its grid cell (`bookCellStyle`) as numbers the browser can move between, so a cover whose
+// shape arrives late (its provider gives it, or its picture is read) grows into it, and a book's card that takes the
+// cell of its add goes on growing where the add left off. The cell stays as tall as the cover beside its drop, so a
+// shape that moves under an unchanged shelf moves only the cover's top.
+@property --atlas-cover-share {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 1.29411765; // Letter, 11 / 8.5
+}
+
+@property --atlas-cover-drop {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+.atlas-asset-grid-cell {
+  transition:
+    --atlas-cover-share $transition-slow $transition-ease-out,
+    --atlas-cover-drop $transition-slow $transition-ease-out;
+}
+
+.atlas-asset-card[data-type='books'] {
+  // Every book cell is as tall as the collection's tallest cover, since the grid's rows have one height: a shorter
+  // cover drops to the cell's foot, so the covers of a row stand on one line. A margin's percentage counts the cell's
+  // width, of which the cover has all but the card's padding.
+  margin-top: calc(var(--atlas-cover-drop) * (100% - 2 * #{$spacing-xs}));
+  // The card's padding around a cover of $radius-m: concentric.
+  border-radius: $radius-m + $spacing-xs;
+}
+
+.atlas-asset-card[data-type='books'] .atlas-asset-card-thumb {
+  aspect-ratio: 1 / var(--atlas-cover-share);
+  border-radius: $radius-m;
+}
+
+// A reading that runs, or an add: a thin bar flush along the cover's foot, its ends clipped by the cover's corners. A
+// track of the panel's colour, since the text tint of other bars is lost on a picture. Its fill glides between the
+// shares it is given (`ProgressBar`), and jumps under reduced motion (`_reduced-motion.scss`).
+.atlas-asset-card-thumb .atlas-asset-book-progress {
+  --atlas-progress-bar-height: 3px;
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  border-radius: 0;
+  background: color-mix(in oklch, var(--background-primary) 70%, transparent);
+}
+
+// A cover not drawn yet: the book's name in its place.
+.atlas-asset-card-thumb .atlas-asset-book-placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: $spacing-m;
+  color: var(--text-muted);
+  font-size: $font-ui-small;
+  font-weight: $font-weight-semibold;
+  line-height: var(--line-height-tight);
+  text-align: center;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  user-select: none;
+}
+
+.atlas-asset-book-placeholder__name {
+  @include atlas-line-clamp(6);
+}
+
+// A book not opened since it was added: a quiet word in the cover's top end, on the panel's own surface so it reads on
+// a light cover and a dark one alike, as the map's kind does. It stands $surface-inset inside the cover's corner with
+// $control-inset-radius: concentric with it.
+.atlas-asset-card-thumb .atlas-asset-book-new {
+  position: absolute;
+  top: $surface-inset;
+  right: $surface-inset;
+  z-index: 2;
+  height: 18px;
+  padding: 0 $spacing-s;
+  display: flex;
+  align-items: center;
+  border-radius: $control-inset-radius;
+  background: var(--background-primary);
+  box-shadow: 0 0 0 $border-width-s var(--background-modifier-border);
+  color: var(--text-muted);
+  font-size: $font-ui-smaller;
+  font-weight: $font-weight-medium;
+  line-height: 1;
+  pointer-events: none;
+
+  &::before {
+    content: attr(data-label);
+  }
+}
+
+// A book being added (`AddingBookCard`): the pending look of a card whose art is being made, its name over it, and
+// nothing that answers the pointer.
+.atlas-asset-card--adding {
+  cursor: default;
+
+  @media (hover: hover) {
+    &:hover {
+      background: none;
+    }
+  }
+
+  &:active {
+    background: none;
+  }
+
+  &:active .atlas-asset-card-thumb {
+    transform: none;
+  }
+}

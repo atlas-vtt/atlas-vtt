@@ -13,8 +13,7 @@ vi.mock('../../src/app/pixi/TokenUIRenderer', async () => {
     update = vi.fn();
     setPlayersView = vi.fn();
     setPilePlace = vi.fn();
-    showsConditionCard = vi.fn(() => false);
-    showConditionCard = vi.fn();
+    setHoverState = vi.fn();
     destroy = vi.fn();
     getContainer() { return this.container; }
   } };
@@ -45,7 +44,7 @@ it('renders separate player token overlays using the player settings and restore
   manager.destroyAll();
 });
 
-it('shows players the conditions card the GM\'s hover shows on a token', () => {
+it('does not forward the GM\'s map token hover to the player token UI', () => {
   const viewport = new Container();
   const token = { id: 'hero', kind: 'character', name: 'Hero', conditions: ['prone'] };
   const store = createStore(() => ({ grid: { size: 70 }, objects: { tokens: { hero: token } } }));
@@ -53,15 +52,13 @@ it('shows players the conditions card the GM\'s hover shows on a token', () => {
   const sprite = new Container();
   manager.setTokenSpriteProvider(() => sprite);
   manager.createTokenUI('hero', sprite, token as any);
-  const gm = manager.getTokenUIs().hero as unknown as { showsConditionCard: ReturnType<typeof vi.fn> };
-  gm.showsConditionCard.mockReturnValue(true);
+  manager.setHoverState('hero', false);
   const layers = manager.getPlayerViewLayers({ showTokenNameplates: true });
   const player = (layers.find(entry => entry.visible)!.layer as Container).children[0]!;
-  const playerUI = Object.values((manager as unknown as { playerTokenUIs: Record<string, { getContainer(): Container; showConditionCard: ReturnType<typeof vi.fn> }> }).playerTokenUIs)[0]!;
+  const gm = manager.getTokenUIs().hero as unknown as { setHoverState: ReturnType<typeof vi.fn> };
+  const playerUI = Object.values((manager as unknown as { playerTokenUIs: Record<string, { getContainer(): Container; setHoverState: ReturnType<typeof vi.fn> }> }).playerTokenUIs)[0]!;
   expect(playerUI.getContainer()).toBe(player);
-  expect(playerUI.showConditionCard).toHaveBeenLastCalledWith(true);
-  gm.showsConditionCard.mockReturnValue(false);
-  manager.getPlayerViewLayers({ showTokenNameplates: true });
-  expect(playerUI.showConditionCard).toHaveBeenLastCalledWith(false);
+  expect(gm.setHoverState).toHaveBeenCalledWith(true, false);
+  expect(playerUI.setHoverState).not.toHaveBeenCalled();
   manager.destroyAll();
 });

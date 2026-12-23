@@ -1,6 +1,7 @@
 import { TFile, type App } from 'obsidian';
 import type { NotePin } from '../types';
 import { isEncounterFolderLink } from '../links/atlasLinkTargets';
+import { pinBookPage } from '../types/pinLinkTypes';
 
 /** A pin's link as written: the note's path, and the heading after `#` (null for the whole note). */
 export interface PinNoteLink {
@@ -22,8 +23,11 @@ export function noteFile(app: App, linkpath: string, mapPath: string): TFile | n
   return file instanceof TFile && file.extension === 'md' ? file : null;
 }
 
-/** Whether a pin links to a note players could read: anything but a scene or a folder of encounters. */
-export function linksReadableNote(pin: Pick<NotePin, 'notePath'>): boolean {
+/**
+ * Whether a pin links to a note players could read: anything but a scene or a folder of encounters. A pin that links a
+ * book's page is the GM's alone, whatever else it holds: players are never shown it, nor sent it online.
+ */
+export function linksReadableNote(pin: Pick<NotePin, 'notePath' | 'link'>): boolean {
   const { linkpath } = pinNoteLink(pin.notePath);
-  return linkpath !== '' && !linkpath.toLowerCase().endsWith('.atlasmap') && !isEncounterFolderLink(linkpath);
+  return pinBookPage(pin) === null && linkpath !== '' && !linkpath.toLowerCase().endsWith('.atlasmap') && !isEncounterFolderLink(linkpath);
 }

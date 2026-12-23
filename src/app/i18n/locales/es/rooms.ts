@@ -14,8 +14,6 @@ export const rooms: Translation = {
   'rooms.bucketRadius': 'Radio del cubo',
   'rooms.bucketSensitivity': 'Sensibilidad de bordes',
   'rooms.stabilize': 'Estabilización',
-  'rooms.experimental.label': 'Cubo de salas',
-  'rooms.experimental.hint': 'El Cubo del modo de salas de la herramienta de iluminación: haz clic o arrastra sobre un mapa pintado y se encuentra el suelo hasta los muros que dibuja, y se excava. Desactivado, el cubo está oculto.',
   'rooms.bucketFoundNothing': 'El cubo no encontró suelo aquí. Prueba otro punto u otra sensibilidad',
   'rooms.carveTip': 'Excava una sala en la roca. Mantén Alt para rellenar',
   'rooms.fillTip': 'Vuelve a rellenar con roca. Mantén Alt para excavar',

@@ -2,7 +2,7 @@ import type { ContextMenuEntry } from '../react/components/context-menu/AtlasCon
 import type { ViewAtlasStore } from '../storeFactory';
 import type { NotePin } from '../types';
 import { t } from '../i18n';
-import { linkName, MAX_PIN_NAME, ownPinName } from '../tools/pinNames';
+import { linkedName, MAX_PIN_NAME, ownPinName } from '../tools/pinNames';
 import { promptForText } from '../ui/textInputDialog';
 import { runInBackground } from '../utils/backgroundTask';
 
@@ -12,7 +12,7 @@ async function renamePin(store: ViewAtlasStore, pin: NotePin): Promise<void> {
     title: t('pinMenu.renameTitle'),
     confirmLabel: t('common.save'),
     initialValue: ownPinName(pin) ?? '',
-    placeholder: linkName(pin.notePath),
+    placeholder: linkedName(pin),
     allowEmpty: true,
   });
   if (typed === null) return;

@@ -1,6 +1,6 @@
 import { everyLevelObjects, levelObjects } from '../../levels/levelObjects';
 import { tokenVisionOn } from '../../lighting/sceneLightingOptions';
-import { mapTokens } from '../../tokens/offMap';
+import { mapTokens, type TokenHolder } from '../../tokens/offMap';
 import type { TokenEntity } from '../../types';
 import type { SightRules } from '../../vision/sightRules';
 import { PLAYER_SIGHT_POLICY, sceneHasVision, sightPolicyFor } from '../../vision/tokenSightPolicy';
@@ -34,8 +34,11 @@ export interface EyesInputs {
   ownerOf(tokenId: string, token: TokenEntity): string | undefined;
 }
 
+/** What sight on a scene is decided from: its lighting and its tokens, on every level. */
+export type SightScene = Pick<SceneState, 'lighting'> & { readonly objects: TokenHolder<TokenEntity> };
+
 /** Whether sight hides anything of the floor: not in an unlit scene, one without token vision or one where no token has vision at all. */
-export const sightHides = (state: SceneState): boolean => isLit(state) && tokenVisionOn(state.lighting) && sceneHasVision(mapTokens(everyLevelObjects(state)));
+export const sightHides = (state: SightScene): boolean => isLit(state) && tokenVisionOn(state.lighting) && sceneHasVision(mapTokens(everyLevelObjects(state)));
 
 /**
  * Whose sight each of `players` sees the floor through. Without Shared vision every player sees through their

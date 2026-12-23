@@ -79,6 +79,74 @@ describe('the Random tables tab', () => {
     expect(listed.checked).toBe(true);
   });
 
+  it('offers only a newly inserted top table and keeps existing tables and their settings when adding it', async () => {
+    const weather = '## Weather\n\n| d4 | Sky |\n| --- | --- |\n| 1-4 | Clear |\n\n';
+    const { app } = createInMemoryApp({ files: { 'Adventures/Brew.md': `${weather}${BREW_NOTE}` } });
+    const encounters = {
+      path: 'Adventures/Brew.md', table: '🎲 Random Tunnel Encounters', index: 0, kind: 'text', label: 'Tunnel', noRepeats: true, later: 'kept',
+    } as RandomTableSource;
+    const rumours: RandomTableSource = {
+      path: 'Adventures/Brew.md', table: '🗣️ Rumours in the Taproom', index: 1, kind: 'items', hiddenColumns: ['True?'],
+    };
+    const { draft } = renderTab(app, { randomTables: [encounters, rumours] });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add from a note' }));
+    fireEvent.click(within(document.querySelector<HTMLElement>('.atlas-linked-note-list')!).getByText('Brew'));
+    const add = await screen.findByRole('button', { name: 'Add 1 table' });
+    const boxes = screen.getAllByRole('checkbox') as HTMLInputElement[];
+    expect(boxes.map((box) => ({ checked: box.checked, disabled: box.disabled }))).toEqual([
+      { checked: true, disabled: false },
+      { checked: true, disabled: true },
+      { checked: true, disabled: true },
+    ]);
+
+    fireEvent.click(add);
+    expect(draft().randomTables).toEqual([
+      { ...encounters, index: 1 },
+      { ...rumours, index: 2 },
+      { path: 'Adventures/Brew.md', table: 'Weather', index: 0, kind: 'text' },
+    ]);
+
+    // Reopening the picker shows all three tables as already listed.
+    fireEvent.click(screen.getByRole('button', { name: 'Add from a note' }));
+    fireEvent.click(within(document.querySelector<HTMLElement>('.atlas-linked-note-list')!).getByText('Brew'));
+    const addAgain = await screen.findByRole('button', { name: 'Add 0 tables' }) as HTMLButtonElement;
+    expect(addAgain.disabled).toBe(true);
+    expect((screen.getAllByRole('checkbox') as HTMLInputElement[]).every((box) => box.checked && box.disabled)).toBe(true);
+  });
+
+  it('keeps tables listed after reordering or deleting a table in the note and lets a new one be added', async () => {
+    const note = [
+      '## 🗣️ Rumours in the Taproom\n\n| d4 | Rumour |\n| --- | --- |\n| 1-4 | Tall tale |\n',
+      '## 🎲 Random Tunnel Encounters\n\n| d4 | Encounter |\n| --- | --- |\n| 1-4 | Rats |\n',
+      '## Weather\n\n| d4 | Sky |\n| --- | --- |\n| 1-4 | Rain |\n',
+    ].join('\n');
+    const { app } = createInMemoryApp({ files: { 'Adventures/Brew.md': note } });
+    const deleted: RandomTableSource = { path: 'Adventures/Brew.md', table: 'Deleted', index: 0, kind: 'text' };
+    const encounters: RandomTableSource = { path: 'Adventures/Brew.md', table: '🎲 Random Tunnel Encounters', index: 1, kind: 'text', label: 'Tunnel' };
+    const rumours: RandomTableSource = { path: 'Adventures/Brew.md', table: '🗣️ Rumours in the Taproom', index: 2, kind: 'items' };
+    const { draft } = renderTab(app, { randomTables: [deleted, encounters, rumours] });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add from a note' }));
+    fireEvent.click(within(document.querySelector<HTMLElement>('.atlas-linked-note-list')!).getByText('Brew'));
+    const add = await screen.findByRole('button', { name: 'Add 1 table' });
+    const boxes = screen.getAllByRole('checkbox') as HTMLInputElement[];
+    expect(boxes.map((box) => ({ checked: box.checked, disabled: box.disabled }))).toEqual([
+      { checked: true, disabled: true },
+      { checked: true, disabled: true },
+      { checked: true, disabled: false },
+    ]);
+
+    fireEvent.click(add);
+    expect(draft().randomTables.slice(1)).toEqual([
+      { ...encounters, index: 1 },
+      { ...rumours, index: 0 },
+      { path: 'Adventures/Brew.md', table: 'Weather', index: 2, kind: 'text' },
+    ]);
+    expect(draft().randomTables[0]!.table).toBe('Deleted');
+    expect(draft().randomTables[0]!.index).not.toBe(0);
+  });
+
   it('sets what a table gives, the columns only the GM sees and No repeats, keeping fields of a newer Atlas', async () => {
     const { app } = createInMemoryApp({ files: { 'Adventures/Brew.md': BREW_NOTE } });
     const stored = { path: 'Adventures/Brew.md', table: '🗣️ Rumours in the Taproom', index: 1, kind: 'text', later: 'kept' } as RandomTableSource;

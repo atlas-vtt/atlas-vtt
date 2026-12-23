@@ -1,5 +1,6 @@
 import { beforeEach, expect, it } from 'vitest';
 import { AssetService } from '../../src/app/services/AssetService';
+import type { TagGroup } from '../../src/app/services/tagGroups';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
 
 const METADATA_PATH = 'atlas-vtt/.atlas-data/assets-metadata.json';
@@ -13,7 +14,7 @@ async function emptyService(): Promise<AssetService> {
   return service;
 }
 
-const tagNames = async (service: AssetService, group: 'tokens' | 'maps'): Promise<string[]> =>
+const tagNames = async (service: AssetService, group: TagGroup): Promise<string[]> =>
   (await service.getCollectionTags('Default', group)).map((tag) => tag.name).sort();
 
 it('registers a created tag before any asset carries it', async () => {
@@ -83,8 +84,37 @@ it('moves tags saved before tag groups into the groups whose assets carry them',
 
   expect(await tagNames(service, 'tokens')).toEqual(['Goblin', 'Shared', 'Unused']);
   expect(await tagNames(service, 'maps')).toEqual(['Forest', 'Shared', 'Unused']);
+  expect(await tagNames(service, 'books')).toEqual([]);
   const saved = JSON.parse(await app.vault.adapter.read(METADATA_PATH));
   expect(Object.keys(saved.collections.Default.tags).sort()).toEqual([
     'maps:forest', 'maps:shared', 'maps:unused', 'tokens:goblin', 'tokens:shared', 'tokens:unused',
   ]);
+});
+
+it('keeps book tags apart from token tags of the same name', async () => {
+  const service = await emptyService();
+  await service.createTag('Default', 'tokens', 'Bestiary');
+  await service.createTag('Default', 'books', 'Bestiary');
+  await service.deleteTag('Default', 'tokens', 'bestiary');
+  expect(await tagNames(service, 'tokens')).toEqual([]);
+  expect(await tagNames(service, 'books')).toEqual(['Bestiary']);
+});
+
+it('loads a collection without book tags as it was, and saves its tags byte for byte as they were', async () => {
+  const COLLECTION_PATH = 'atlas-vtt/collections/Default/collection.json';
+  const tags = {
+    'tokens:goblin': { id: 'goblin', name: 'Goblin', group: 'tokens' },
+    'maps:forest': { id: 'forest', name: 'Forest', group: 'maps' },
+  };
+  const stored = JSON.stringify({ format: 1, uid: 'Default', version: 1, settings: { conditions: [] }, createdAt: 1, modifiedAt: 1, tags }, null, 2);
+  const { app } = createInMemoryApp({ files: { [COLLECTION_PATH]: stored } });
+  const service = AssetService.getInstance(app as any);
+  await service.initialize();
+  expect(await app.vault.adapter.read(COLLECTION_PATH)).toBe(stored);
+  expect(await tagNames(service, 'books')).toEqual([]);
+
+  await service.updateCollectionSettings('Default', { lootBases: ['Gold'] });
+  const saved = await app.vault.adapter.read(COLLECTION_PATH);
+  expect(saved).not.toBe(stored);
+  expect(JSON.stringify(JSON.parse(saved).tags, null, 2)).toBe(JSON.stringify(tags, null, 2));
 });

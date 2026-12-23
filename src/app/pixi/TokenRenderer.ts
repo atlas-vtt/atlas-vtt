@@ -33,6 +33,7 @@ import { computeTokenPixelSize, tokenBounds } from './token-renderer/tokenSizing
 import { TextureCache } from './token-renderer/TextureCache';
 import type { ArtHold } from './token-renderer/art/artHold';
 import { ArtUploads } from './token-renderer/artUploads';
+import { TOKEN_RESIZE_ENDED, TOKEN_TURN_ENDED, TOKENS_RESIZE_UPDATE, TOKENS_ROTATION_UPDATE } from './tokenTurnEvents';
 import { UIManager } from './token-renderer/UIManager';
 import { InteractionController } from './token-renderer/InteractionController';
 import { tokenPointer } from './token-renderer/tokenPointer';
@@ -270,6 +271,9 @@ export class TokenRenderer {
       // A token released out of the players' sight now follows it.
       this.audience.refresh();
     });
+    this.interactionController.setTokensLiftedCallback((tokenIds) => {
+      if (this.pile.lift(tokenIds)) this.restack();
+    });
     this.interactionController.setSelectionUpdateCallback(() => {
       if (typeof this.selectionOverlayUpdater === 'function') {
         this.selectionOverlayUpdater();
@@ -449,8 +453,7 @@ export class TokenRenderer {
       // Art shown without a ring is outlined as it turns
       this.selectionOverlayUpdater();
     };
-
-    window.addEventListener('atlas-tokens-rotation-update', this._handleRotationUpdate);
+    window.addEventListener(TOKENS_ROTATION_UPDATE, this._handleRotationUpdate);
     
     // Listen for rotation start/end events to manage UI visibility
     this._handleRotationEnded = ((event: Event) => {
@@ -478,8 +481,8 @@ export class TokenRenderer {
       this.handlesShown();
     });
 
-    window.addEventListener('atlas-token-rotation-ended', this._handleRotationEnded);
-    window.addEventListener('atlas-token-resize-ended', this._handleResizeEnded);
+    window.addEventListener(TOKEN_TURN_ENDED, this._handleRotationEnded);
+    window.addEventListener(TOKEN_RESIZE_ENDED, this._handleResizeEnded);
     
     // Listen for resize updates during drag
     this._handleResizeUpdate = (event): void => {
@@ -507,7 +510,7 @@ export class TokenRenderer {
       this.selectionOverlayUpdater();
     };
 
-    window.addEventListener('atlas-tokens-resize-update', this._handleResizeUpdate);
+    window.addEventListener(TOKENS_RESIZE_UPDATE, this._handleResizeUpdate);
     
     // Store cleanup function
     const originalUnsubscribe = this._unsubscribeFromViewport;
@@ -545,6 +548,7 @@ export class TokenRenderer {
   
   private restack(): void {
     for (const [id, group] of Object.entries(this.tokenSprites)) if (group) this.placeInPile(id, group);
+    if (this.tokenContainer.children.length > 0) this.tokenContainer.sortChildren();
     this.requestSort();
   }
 
@@ -910,7 +914,8 @@ export class TokenRenderer {
     }
 
     const totalChanges = changedTokenIds.size + newTokenIds.size + deletedTokenIds.size;
-    if (this.pile.update(tokensRecord)) this.restack();
+    const heldLiftChanged = this.store.getState().isPlayerView && this.pile.lift(Object.keys(this.store.getState().heldTokens));
+    if (this.pile.update(tokensRecord) || heldLiftChanged) this.restack();
 
     // Deleted tokens leave the renderer at once and play out on their own
     const leaving = this.releaseLeavingTokens(deletedTokenIds);
@@ -1037,17 +1042,12 @@ export class TokenRenderer {
           
           // Create sprite through factory
           tokenGroup = await this.spriteFactory.createTokenSprite(character, texture, heldArt);
+          // The view may have closed meanwhile (a leaf folded into the Atlas view), and its viewport with it.
+          if (this.dropStaleSprite(generation, tokenGroup)) return;
           // On the GPU before the token is added: the frame that first draws it, often a scene's reveal, uploads nothing.
           // Outside a load, tokens are added a few a frame.
           await this.artUploads.whenUploaded(texture.source, this.distanceFromView(token));
-
-          // Another map loaded meanwhile (possibly this one again, with its own load of this
-          // token), so this sprite must neither show nor touch the new load's state.
-          if (this.isStaleLoad(generation)) {
-            this.freeTokenGroup(tokenGroup);
-            this.evictUnusedArt();
-            return;
-          }
+          if (this.dropStaleSprite(generation, tokenGroup)) return;
 
           // Syncs skip tokens whose sprite is still loading, so check what happened meanwhile.
           const latest = mapTokens(levelObjects(this.store.getState()))[token.id];
@@ -1248,6 +1248,17 @@ export class TokenRenderer {
   }
 
   /**
+   * Frees a sprite whose load another map (possibly this one again, with its own load of the token) or the view's
+   * teardown overtook: it must neither show nor touch the new load's state. True when it was dropped.
+   */
+  private dropStaleSprite(generation: number, tokenGroup: TokenGroupContainer): boolean {
+    if (!this.isStaleLoad(generation)) return false;
+    this.freeTokenGroup(tokenGroup);
+    this.evictUnusedArt();
+    return true;
+  }
+
+  /**
    * Frees decoded art no token holds, keeping the art of every token on the map, on every level: a
    * floor switched back to decodes and uploads none of its art again.
    */
@@ -1309,22 +1320,22 @@ export class TokenRenderer {
     }
 
     if (this._handleRotationUpdate) {
-      window.removeEventListener('atlas-tokens-rotation-update', this._handleRotationUpdate);
+      window.removeEventListener(TOKENS_ROTATION_UPDATE, this._handleRotationUpdate);
       delete this._handleRotationUpdate;
     }
 
     if (this._handleResizeUpdate) {
-      window.removeEventListener('atlas-tokens-resize-update', this._handleResizeUpdate);
+      window.removeEventListener(TOKENS_RESIZE_UPDATE, this._handleResizeUpdate);
       delete this._handleResizeUpdate;
     }
 
     if (this._handleRotationEnded) {
-      window.removeEventListener('atlas-token-rotation-ended', this._handleRotationEnded);
+      window.removeEventListener(TOKEN_TURN_ENDED, this._handleRotationEnded);
       delete this._handleRotationEnded;
     }
 
     if (this._handleResizeEnded) {
-      window.removeEventListener('atlas-token-resize-ended', this._handleResizeEnded);
+      window.removeEventListener(TOKEN_RESIZE_ENDED, this._handleResizeEnded);
       delete this._handleResizeEnded;
     }
     
@@ -1443,6 +1454,12 @@ export class TokenRenderer {
     const turnShown = settings.showInitiative && state.initiativeTrackerOpen;
     return [...this.playerSight.frameLayers(perception), ...this.uiManager.getPlayerViewLayers(settings, isSeen), ...this.dragRuler.getPlayerViewLayers(isSeen), ...this.exit.playerViewLayers(),
       ...this.turnMarkers.playerLayers(seenByPlayers(mapTokens(levelObjects(state)), perception), turnShown), ...this.hiddenTurnLayers()];
+  }
+
+  /** Sizes the players' token UIs and the drag ruler for a frame at `zoom`, leaving the GM's own untouched once the returned function runs. */
+  public playerUIFor(zoom: number): () => void {
+    const restores = [this.uiManager.playerUIFor(zoom), this.dragRuler.standFor(zoom)];
+    return () => restores.forEach((restore) => restore());
   }
 
   /** The chevrons of a Shift-drag turn are the GM's alone: neither the players' frame nor a picture of the scene shows them. */

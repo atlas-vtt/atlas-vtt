@@ -179,10 +179,10 @@ describe('Atlas search actions', () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
-  it.each(['Grid settings', 'Token settings', 'Widget settings', 'Player view settings'])('preserves native Tab navigation inside %s', (label) => {
+  it('preserves native Tab navigation inside a settings panel', () => {
     const store = create(() => ({}));
     render(<ViewStoreProvider store={store}><CommandPalette isOpen onClose={vi.fn()} /></ViewStoreProvider>);
-    fireEvent.click(screen.getByRole('button', { name: label }));
+    fireEvent.click(screen.getByRole('button', { name: 'Grid settings' }));
 
     expect(fireEvent.keyDown(document, { key: 'Tab' })).toBe(true);
     expect(fireEvent.keyDown(document, { key: 'Tab', shiftKey: true })).toBe(true);

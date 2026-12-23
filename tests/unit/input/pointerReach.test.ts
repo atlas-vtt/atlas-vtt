@@ -5,6 +5,7 @@ import { Viewport } from 'pixi-viewport';
 import { TOUCH_SLOP_PX } from '../../../src/app/input/longPress';
 import { watchInput } from '../../../src/app/packages/components/primitives/lastInput';
 import { PinRenderer } from '../../../src/app/pixi/PinRenderer';
+import { viewAudience } from '../../helpers/viewAudience';
 import { closesDraft } from '../../../src/app/pixi/areas/areaGeometry';
 import { HANDLE_HIT_RADIUS, ringHandleAt, ringHandlePoint, type RingGeometry } from '../../../src/app/pixi/lighting/lightRingGeometry';
 import { wallEndNear } from '../../../src/app/pixi/lighting/wallEnds';
@@ -154,7 +155,7 @@ describe('a pin', () => {
     const store = createViewAtlasStore(app, `reach-${Math.random()}`);
     store.getState().setPersistenceEnabled(false);
     store.getState().setMapPath('maps/reach.atlasmap');
-    renderer = new PinRenderer(viewport, new EventEmitter(), store);
+    renderer = new PinRenderer(viewport, new EventEmitter(), store, viewAudience(store).audience);
     // A small map: its pins are dots 12 px across, far smaller than what takes a press
     renderer.setMapSize(() => ({ width: 200, height: 200 }));
     pinAt = (x, y) => store.getState().addNotePin(x, y, 'note.md');

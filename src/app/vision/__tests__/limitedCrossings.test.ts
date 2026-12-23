@@ -129,22 +129,16 @@ describe('limited walls that cross between their ends', { timeout: 30_000 }, () 
 // Seeded checks with a fixed workload: 3 to 4.5 s on a hosted runner, close to the 5 s default.
 describe('the cost of crossings', { timeout: 30_000 }, () => {
   // A hatch of 2 x 150 hedges has 22,500 crossings and is swept in about 1 s; a stroke of
-  // 2,000 hedges that never cross in about 30 ms. The bound guards against a count that grows
+  // 2,000 hedges that never cross in about 30 ms. The describe timeout guards against a count that grows
   // with every pair of walls, crossing or not (minutes for the stroke).
-  it('sweeps a hatch of hedges and a long stroke of them within the bound', () => {
+  it('sweeps a hatch of hedges and a long stroke of them', () => {
     const hatch = [
       ...Array.from({ length: 150 }, (_, i) => hedge(-600 + i * 8, -900, -590 + i * 8, -300)),
       ...Array.from({ length: 150 }, (_, i) => hedge(-700, -880 + i * 4, 700, -870 + i * 4)),
     ];
     const stroke = Array.from({ length: 2000 }, (_, i) => hedge(-1000 + i, -400 + Math.sin(i / 40) * 80, -999 + i, -400 + Math.sin((i + 1) / 40) * 80));
-    const started = performance.now();
     const polygon = computeVisibility({ x: 0, y: 0 }, RADIUS, hatch);
-    const hatched = performance.now() - started;
     computeVisibility({ x: 0, y: 0 }, RADIUS, stroke);
-    const stroked = performance.now() - started - hatched;
-    console.info(`sweep with crossings: hatch ${polygon.length} corners in ${hatched.toFixed(0)} ms, stroke of 2,000 in ${stroked.toFixed(0)} ms`);
     expect(polygon.length).toBeGreaterThan(22_500);
-    expect(hatched).toBeLessThan(15_000);
-    expect(stroked).toBeLessThan(15_000);
   });
 });

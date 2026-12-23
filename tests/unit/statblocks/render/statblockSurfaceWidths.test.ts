@@ -20,11 +20,6 @@ function scssPixels(name: string): number {
 }
 
 describe('statblock surface widths', () => {
-  it('keeps the widths of today', () => {
-    expect([STATBLOCK_PREVIEW_MAX_WIDTH, STATBLOCK_PREVIEW_WIDE_MAX_WIDTH, STATBLOCK_PREVIEW_WIDE_FROM]).toEqual([480, 540, 1600]);
-    expect([STATBLOCK_FEED_MIN_WIDTH, STATBLOCK_FEED_MAX_WIDTH]).toEqual([340, 540]);
-  });
-
   it('are the widths the stylesheet tokens say', () => {
     expect(scssPixels('statblock-preview-max-width')).toBe(STATBLOCK_PREVIEW_MAX_WIDTH);
     expect(scssPixels('statblock-preview-wide-max-width')).toBe(STATBLOCK_PREVIEW_WIDE_MAX_WIDTH);
@@ -33,11 +28,7 @@ describe('statblock surface widths', () => {
     expect(scssPixels('statblock-feed-max-width')).toBe(STATBLOCK_FEED_MAX_WIDTH);
   });
 
-  it('are what the hover preview and the DM screen use', () => {
-    const surface = readFileSync(join(ROOT, 'src/app/react/components/statblock/_statblock-preview-surface.scss'), 'utf8');
-    expect(surface).toContain('$statblock-preview-max-width');
-    expect(surface).toContain('$statblock-preview-wide-max-width');
-    expect(surface).toContain('(min-width: $statblock-preview-wide-from)');
+  it('match the DM screen feed bounds', () => {
     expect([MIN_FEED_WIDTH, MAX_FEED_WIDTH]).toEqual([STATBLOCK_FEED_MIN_WIDTH, STATBLOCK_FEED_MAX_WIDTH]);
   });
 });

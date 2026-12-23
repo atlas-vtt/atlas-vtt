@@ -5,7 +5,6 @@
  * where it has something to say.
  */
 
-import React from 'react';
 import { type App } from 'obsidian';
 import { showNotice } from '../../../ui/notice';
 import { identityOf, importFsLayout, readLayoutText, type FsLayoutImport, type LayoutIdentity } from '../../fs/fsImport';

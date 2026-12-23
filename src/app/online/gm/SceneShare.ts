@@ -153,14 +153,14 @@ export class SceneShare {
     const message = parsePlayerMessage(body);
     if (message === null) return;
     this.seat(from);
-    if (message.t === 'roll' || message.t === 'move' || message.t === 'drag') this.catchUp(from, message.scene);
+    if (message.t === 'roll' || message.t === 'move' || message.t === 'drag' || message.t === 'turn') this.catchUp(from, message.scene);
     if (message.t === 'roll') return this.dice.receive(from, message);
     this.shareOf(from)?.receive(from, message);
-    if (message.t === 'move' || message.t === 'drag') this.noteActing(from, message.scene, message.id);
+    if (message.t === 'move' || message.t === 'drag' || message.t === 'turn') this.noteActing(from, message.scene, message.id);
   }
 
   /**
-   * A player acted (a roll, a move) in a scene their floor no longer shares: their page is out of
+   * A player acted (a roll, a move, a turn) in a scene their floor no longer shares: their page is out of
    * step with the table, whatever made it so, and every act of theirs would be refused. They are sent
    * their floor's scene and lists whole, as a joiner is, at most every `CATCH_UP_MS`.
    */

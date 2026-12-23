@@ -16,7 +16,6 @@ export interface FieldPickerProps {
   accepts: readonly FieldType[] | null;
   /** Offers the collection's keys and a new field as typed. */
   allowNew: boolean;
-  disabled: boolean;
   placeholder?: string | undefined;
   onPick: (choice: FieldChoice) => void;
 }
@@ -27,7 +26,7 @@ export interface FieldPickerProps {
  * statblocks use, and New field “Speed”. Enter picks, Escape closes and puts
  * the label back.
  */
-export function FieldPicker({ labelledBy, value, accepts, allowNew, disabled, placeholder = t('templateEditor.chooseProperty'), onPick }: FieldPickerProps): React.JSX.Element {
+export function FieldPicker({ labelledBy, value, accepts, allowNew, placeholder = t('templateEditor.chooseProperty'), onPick }: FieldPickerProps): React.JSX.Element {
   const { snapshot, collectionKeys } = useTemplateEditor();
   const { template } = snapshot;
   const [query, setQuery] = useState<string | null>(null);
@@ -91,10 +90,9 @@ export function FieldPicker({ labelledBy, value, accepts, allowNew, disabled, pl
         placeholder={placeholder}
         spellCheck={false}
         autoComplete="off"
-        disabled={disabled}
         value={open ? query : shown}
         onChange={(event) => openWith(event.target.value)}
-        onClick={() => { if (!open && !disabled) openWith(''); }}
+        onClick={() => { if (!open) openWith(''); }}
         onKeyDown={onKeyDown}
       />
       <ChevronDown className="atlas-te-picker__chevron" aria-hidden="true" />

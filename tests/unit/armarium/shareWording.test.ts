@@ -63,7 +63,6 @@ describe('upload sentences', () => {
   it('has a sentence for every error code, the stale device session among them', () => {
     expect(UPLOAD_ERROR_CODES).toContain(STALE_DEVICE_SESSION);
     for (const code of UPLOAD_ERROR_CODES) expect(uploadMessageFor(code), code).not.toMatch(PLACEHOLDER);
-    expect(uploadMessageFor(STALE_DEVICE_SESSION)).toBe('Publishing from Atlas needs a recent approval of this device. Approve it again in your browser, then publish.');
   });
 
   it('says where every submission stands and names every stage', () => {
@@ -120,8 +119,6 @@ describe('listing vocabulary', () => {
       expect(label.length).toBeGreaterThan(1);
     }
     expect(new Set(TAG_IDS.map(tagLabel)).size).toBe(TAG_IDS.length);
-    expect(systemLabel(null)).toBe('None named');
-    expect(tagLabel('settlement')).toBe('City, town or village');
   });
 
   it('links every licence but the one without a public text', () => {

@@ -99,13 +99,6 @@ describe('the card\'s statblock button (D9)', () => {
     expect(openStatblockEditor).toHaveBeenCalledWith(app(), { notePath: NATIVE, collectionId: null, from: 'asset-manager' });
     expect(onClose).toHaveBeenCalled();
   });
-
-  it('opens a Fantasy Statblocks statblock\'s note as before (M6)', () => {
-    const { open } = handlers();
-    open(FANTASY);
-    expect(harness.app.workspace.openLinkText).toHaveBeenCalledWith(FANTASY, '', true);
-    expect(openStatblockEditor).not.toHaveBeenCalled();
-  });
 });
 
 describe('the link dialog\'s New statblock…', () => {

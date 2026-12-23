@@ -1,0 +1,107 @@
+import type { TokenChange, TokenLibrary } from '../../atlas/atlasLibrary';
+import type { NoteVault, UndoResult } from '../noteWriter';
+import { fileKey, type LibraryToken, type SavedRecord, type WrittenFile } from './bookDraft';
+import { fingerprintNow, type ImportJournal, type JournalFile, type RecordBefore } from './importJournal';
+
+/**
+ * Undo import: takes back what one Import made. A file it made goes to the trash, a file it wrote over
+ * or took away is put back as it was, and the tokens it made leave Atlas's library; a file changed
+ * since the Import stays as it is, and so does a token the Import only changed, which the user may
+ * have changed in Atlas since: the book keeps its tie to it and its record of what it last handed
+ * over. The book's template stays, since notes made since may name it. What the draft recorded goes
+ * back to what it recorded before the Import, but for the template, the tokens it changed, and tokens
+ * Atlas could not take out.
+ */
+
+export interface ImportUndo {
+  readonly files: readonly (JournalFile & { readonly after: string | null })[];
+  readonly made: readonly string[];
+  /** Tokens made before the Import that it changed, each with the change it handed Atlas: they stay as they are. */
+  readonly changed: ReadonlyMap<string, TokenChange>;
+  readonly removed: readonly string[];
+  readonly before: RecordBefore;
+}
+
+/** The journal of an Import that has ended, with each file as the Import left it. */
+export async function endedImport(vault: NoteVault, journal: ImportJournal): Promise<ImportUndo> {
+  const files = await Promise.all(journal.files.map(async (file) => ({ ...file, after: await fingerprintNow(vault, file) })));
+  return { files, made: [...journal.made], changed: new Map(journal.changed), removed: [...journal.removed], before: journal.before };
+}
+
+/** What Undo import will do, for the user to confirm: `tokens` leave Atlas's library, `changedTokens` stay as they are. */
+export interface UndoPreview {
+  readonly notes: number;
+  readonly pictures: number;
+  readonly restored: number;
+  readonly tokens: number;
+  readonly changedTokens: number;
+}
+
+export function undoPreview(undo: ImportUndo, saved: readonly WrittenFile[]): UndoPreview {
+  const kinds = new Map(saved.map((file) => [file.path, file.of.kind]));
+  const made = undo.files.filter((file) => file.before === null && kinds.get(file.path) !== 'template');
+  return {
+    notes: made.filter((file) => kinds.get(file.path) === 'note').length,
+    pictures: made.filter((file) => kinds.get(file.path) === 'art' || kinds.get(file.path) === 'token').length,
+    restored: undo.files.filter((file) => file.before !== null).length,
+    tokens: undo.made.length,
+    changedTokens: [...undo.changed].filter(([id, change]) => Object.keys(change).length > 0 && !undo.made.includes(id)).length,
+  };
+}
+
+async function putBack(vault: NoteVault, file: JournalFile, there: boolean): Promise<void> {
+  const { before, path } = file;
+  if (!before) await vault.trash(path);
+  else if ('text' in before) await (there ? vault.replace(path, before.text) : vault.create(path, before.text));
+  else await (there ? vault.replaceBinary(path, before.bytes) : vault.createBinary(path, before.bytes));
+}
+
+export interface UndoneImport extends UndoResult {
+  readonly tokens: number;
+  /** Tokens it changed, which stay as they are. */
+  readonly changed: number;
+  /** Files that could not be put back, which stay as the Import left them. */
+  readonly failed: readonly string[];
+  readonly record: SavedRecord;
+}
+
+/**
+ * Takes back `undo`; `now` is what the draft records now. The tokens it made leave Atlas first, in one call: where
+ * Atlas refuses, it rejects before anything was taken back, and the Import stays to be undone. A file that cannot be
+ * put back after that is told, and the rest are put back.
+ */
+export async function undoImport(vault: NoteVault, tokens: TokenLibrary | null, undo: ImportUndo, now: SavedRecord): Promise<UndoneImport> {
+  if (tokens && undo.made.length > 0) await tokens.remove(undo.made);
+  const takenOut = new Set(tokens ? undo.made : []);
+  const template = now.saved.filter((file) => file.of.kind === 'template');
+  const templatePaths = new Set(template.map((file) => file.path));
+  const removed: string[] = [];
+  const restored: string[] = [];
+  const kept: string[] = [];
+  const failed: string[] = [];
+  for (const file of [...undo.files].reverse()) {
+    if (templatePaths.has(file.path)) continue;
+    const current = await fingerprintNow(vault, file);
+    if (current !== file.after) kept.push(file.path);
+    else if (file.before !== null || current !== null) {
+      try {
+        await putBack(vault, file, current !== null);
+        (file.before === null ? removed : restored).push(file.path);
+      } catch (error: unknown) {
+        console.error('[Atlas Books] A file of the import could not be put back', error);
+        failed.push(file.path);
+      }
+    }
+  }
+  const changed = new Set([...undo.changed.keys()].filter((id) => !undo.made.includes(id)));
+  // A token drawn on the pages that the Import changed keeps the record of what it handed over; a statblock's art token
+  // goes back to its record before, as the extracting build's undo always did.
+  const asLeft = now.library.filter((token) => changed.has(token.tokenId) && token.of.kind === 'token');
+  const leftIds = new Set(asLeft.map((token) => token.tokenId));
+  const gone = new Set([...undo.removed, ...takenOut]);
+  const stillMade = now.library.filter((token) => undo.made.includes(token.tokenId) && !takenOut.has(token.tokenId));
+  const library: LibraryToken[] = [...undo.before.library.filter((token) => !gone.has(token.tokenId) && !leftIds.has(token.tokenId)), ...asLeft, ...stillMade];
+  const keys = new Set(undo.before.saved.map((file) => fileKey(file.of)));
+  const saved = [...undo.before.saved, ...template.filter((file) => !keys.has(fileKey(file.of)))];
+  return { removed, restored, kept, tokens: takenOut.size, changed: changed.size, failed, record: { saved, library } };
+}

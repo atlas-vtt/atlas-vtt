@@ -1,4 +1,4 @@
-import { TFile, App as ObsidianApp, base64ToArrayBuffer } from 'obsidian';
+import { App as ObsidianApp } from 'obsidian';
 import type { AssetService, EncounterAsset } from '../services/AssetService';
 import { generateEncounterThumbnail } from './encounterThumbnail';
 import type { EncounterFormation } from './encounterFormation';
@@ -7,22 +7,12 @@ import { runInBackground } from '../utils/backgroundTask';
 import { getLocale, t } from '../i18n';
 import { showNotice } from '../ui/notice';
 import { createDialogShell } from '../ui/dialogShell';
-import { trashVaultItem } from '../utils/trashVaultItem';
-import { ENCOUNTER_THUMBNAIL_DIR, encounterThumbnailFile } from './encounterThumbnailFile';
-import { refsRange } from './encounterQuantity';
-import { formatRange } from '../creatures/creatureValues';
+import { describeTokens } from './encounterDescription';
+import { saveThumbnailToVault, trashReplacedThumbnail } from './storedEncounterThumbnail';
 import { createAtlasButton } from '../ui/atlasButton';
 
 /** One token as it will be stored inside an encounter. */
 export type EncounterTokenDraft = EncounterAsset['tokens'][number];
-
-/** "Encounter with 4 tokens", or a span where some are rolled ("2 – 8"). */
-function describeTokens(tokens: readonly EncounterTokenDraft[]): string {
-  const range = refsRange(tokens);
-  return range.min === range.max
-    ? t('encounter.description', { count: range.max })
-    : t('encounter.descriptionRange', { count: range.max, range: formatRange(range) });
-}
 
 /**
  * Asks for the encounter's name in Atlas' own dialog, which stacks above the asset
@@ -81,23 +71,6 @@ function promptForEncounterName(app: ObsidianApp, tokens: EncounterTokenDraft[])
     inputEl.focus();
     inputEl.select();
   });
-}
-
-async function saveThumbnailToVault(app: ObsidianApp, tokens: EncounterTokenDraft[]): Promise<string> {
-  const dataUrl = await generateEncounterThumbnail(app, tokens);
-  if (!dataUrl) return '';
-
-  try {
-    const pngData = base64ToArrayBuffer(dataUrl.slice(dataUrl.indexOf(',') + 1));
-    try { await app.vault.createFolder(ENCOUNTER_THUMBNAIL_DIR); } catch { /* exists */ }
-    const path = `${ENCOUNTER_THUMBNAIL_DIR}/encounter-${Date.now()}.png`;
-    await app.vault.createBinary(path, pngData);
-    const file = app.vault.getAbstractFileByPath(path);
-    if (file instanceof TFile) return app.vault.getResourcePath(file);
-  } catch (error) {
-    console.error('[encounterSaveService] Error saving thumbnail:', error);
-  }
-  return '';
 }
 
 /** The name an encounter gets when none is typed: today's date. */
@@ -169,9 +142,7 @@ export async function updateEncounter(
       ...(thumbnailUrl ? { thumbnailUrl } : {}),
       data: { ...current.data, tokens, description: describeTokens(tokens) },
     });
-    // The new thumbnail replaces the old one, which nothing else shows.
-    const replaced = fresh ? encounterThumbnailFile(app, current.thumbnailUrl) : null;
-    if (replaced) await trashVaultItem(app, replaced);
+    if (fresh) await trashReplacedThumbnail(app, assetService, current);
     showNotice(t('encounter.saved', { name }));
     return true;
   } catch (error) {

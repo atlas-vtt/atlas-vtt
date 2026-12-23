@@ -6,6 +6,7 @@ import { useAtlasUI } from '../../root/AtlasUIContext';
 import { runInBackground } from '../../../utils/backgroundTask';
 import { t } from '../../../i18n';
 import { readDiceShelf, type DiceShelf, type ShelfChange } from './diceShelf';
+import { COLLECTION_SETTINGS_CHANGED } from '../../../services/assetEvents';
 
 export interface DiceShelfAccess {
   shelf: DiceShelf;
@@ -35,7 +36,7 @@ export function useDiceShelf(): DiceShelfAccess {
       setShelf((current) => (JSON.stringify(current) === JSON.stringify(next) ? current : next));
     };
     update();
-    const ref = app.workspace.on('atlas-vtt:collection-settings-changed', (changedId) => {
+    const ref = app.workspace.on(COLLECTION_SETTINGS_CHANGED, (changedId) => {
       if (changedId === collectionId) update();
     });
     return () => app.workspace.offref(ref);

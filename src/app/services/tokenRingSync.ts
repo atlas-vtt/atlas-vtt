@@ -14,6 +14,7 @@ import type { ViewAtlasStore } from '../storeFactory';
 import type { TokenUpdates } from '../types/viewState';
 import { AssetService, type TokenAsset } from './AssetService';
 import { isPersistedMapEnvelope } from './MapPersistence';
+import { REFRESH_ASSETS } from './assetEvents';
 
 interface StoredRing {
   imagePath?: string;
@@ -66,5 +67,5 @@ export async function setTokenRing(app: App, asset: Pick<TokenAsset, 'id' | 'ima
       console.error(`[Atlas] Could not set the token ring in ${file.path}:`, error);
     }
   }
-  app.workspace.trigger('atlas-vtt:refresh-assets');
+  app.workspace.trigger(REFRESH_ASSETS);
 }

@@ -78,4 +78,5 @@ export const settings: Translation = {
   'settings.updates.update': 'Aktualisieren',
   'settings.updates.viewChangelog': 'Änderungsprotokoll ansehen',
   'settings.updates.whatsNew': 'Was ist neu',
+  'settings.optionalTabs.heading': 'Optionale Tabs',
 };

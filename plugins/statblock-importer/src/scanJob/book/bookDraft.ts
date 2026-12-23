@@ -1,0 +1,252 @@
+import type { Rect } from '../../geometry/rect';
+import type { Doubt } from '../doubtKind';
+import type { NoteProperties } from '../noteText';
+import type { DraftPdf } from '../../book/pdfRecord';
+import type { CreateMode } from '../../extract/extractionState';
+import type { FieldRegions } from '../fieldRegions';
+import type { ReadStatblock, StatblockFields } from '../scanJobTypes';
+
+export type { DraftPdf };
+
+/**
+ * A scanned book under review: every statblock as read and as the user has it now, whether it is
+ * kept, its art (a square of a page or a picture of the vault), the squares that are plain tokens,
+ * the collection its tokens go into, and what an unfinished save already wrote and put into Atlas's
+ * library. Plain data, kept as a file while the user works, so a restart goes on where they stopped.
+ */
+
+/** A square of a page in page points. */
+export interface Crop {
+  readonly page: number;
+  readonly rect: Rect;
+}
+
+/**
+ * A statblock's art: a square of one of the book's pages, a picture already in the vault by its path,
+ * or a token of Atlas's library chosen in Atlas's token panel, which an import uses instead of making one.
+ */
+export type DraftArt =
+  | { readonly kind: 'crop'; readonly crop: Crop }
+  | { readonly kind: 'vault'; readonly path: string }
+  | LibraryArt;
+
+export interface LibraryArt {
+  readonly kind: 'library';
+  readonly tokenId: string;
+  /** The vault file Atlas keeps the token's picture in, which the note names. */
+  readonly imagePath: string;
+  /** The token linked a note when it was chosen: the import leaves that link. Else it links the token to the statblock's note. */
+  readonly linksNote: boolean;
+}
+
+export interface DraftStatblock {
+  readonly id: string;
+  readonly page: number;
+  readonly rect: Rect;
+  readonly continuation?: Rect;
+  /** Where it goes on beyond its box and frame, in reading order: a statblock taught in parts on several pages, or in more than two on one. */
+  readonly furtherParts?: readonly Crop[];
+  /** The values as the reader handed them on. */
+  readonly read: StatblockFields;
+  /** The values as the user has them now. */
+  readonly fields: StatblockFields;
+  readonly doubts: readonly Doubt[];
+  /** Where each value was read on the page; none for a statblock read before they were kept. */
+  readonly regions?: FieldRegions;
+  /** The doubts the user dismissed, finding the value right, by their stored form: they show nowhere again. None when absent. */
+  readonly accepted?: readonly string[];
+  /** Ticked: a note is written for it. */
+  readonly included: boolean;
+  readonly art: DraftArt | null;
+  /**
+   * The picture of its note was taken out in the vault, which took the art away: the library token
+   * the art made stays as Atlas has it, since maps may have placed it. Only while `art` is null.
+   */
+  readonly artRemovedInVault?: true;
+  /** The library template its note names; `null`: the book's template. */
+  readonly templateId: string | null;
+  /** The kind of statblock its book's reading took it for; none where the reading tells no kinds. */
+  readonly kind?: string;
+}
+
+export interface DraftToken {
+  readonly id: string;
+  readonly name: string;
+  readonly crop: Crop;
+}
+
+/** What a written file stands for. */
+export type FileOf =
+  /** The book's template; `for` the template a kind beside the book's was read into, of which this is a copy. */
+  | { readonly kind: 'template'; readonly for?: string }
+  | { readonly kind: 'note'; readonly id: string }
+  | { readonly kind: 'art'; readonly id: string }
+  | { readonly kind: 'token'; readonly id: string };
+
+export interface WrittenFile {
+  readonly of: FileOf;
+  readonly path: string;
+  /** A fingerprint of what was written, to tell later whether the file is still as it was. */
+  readonly written: string;
+  /** A fingerprint of what it was made from, to tell whether the draft still asks for the same; of a note, its values without its picture. */
+  readonly made: string;
+  /** The id of a template file. */
+  readonly templateId?: string;
+  /**
+   * The picture a note names, as a save last wrote or set it: a note the user changed since gets its
+   * picture set again only where the draft asks for another one. Absent in records written before.
+   */
+  readonly image?: string | null;
+  /**
+   * The properties of a note, without its picture, as a save last wrote them or found the note and
+   * the draft agreeing on them: who changed a key since is told against it. Absent in records written before.
+   */
+  readonly base?: NoteProperties;
+}
+
+/**
+ * What a library token was made from, part by part: a save sends Atlas only the parts the draft
+ * asks otherwise for. The collection is no part: a token stays in the collection it was made in.
+ */
+export interface TokenMade {
+  /** Its art (`artKey`). */
+  readonly art: string;
+  readonly name: string;
+  /** The note it is linked to. */
+  readonly statblockPath: string | null;
+  /** Ring opening geometry applied when drawing a crop (`ringKey`); absent when drawn without a ring or from non-crop art. */
+  readonly ring?: string;
+}
+
+/** A token a save put into Atlas's library: a statblock's art (`art`, by the statblock's id) or a plain token. */
+export interface LibraryToken {
+  readonly of: { readonly kind: 'art' | 'token'; readonly id: string };
+  /** Atlas's id of the token, which maps that placed it name: it stays while the token is changed. */
+  readonly tokenId: string;
+  /** The vault file Atlas keeps the token's picture in, which a statblock's note names. */
+  readonly imagePath: string;
+  readonly made: TokenMade;
+  /** A token an earlier import made that the draft had lost and took in again: Undo import leaves it in the library. */
+  readonly linked?: true;
+  /**
+   * A token the user chose from Atlas's library as the statblock's art: no save changes its picture or
+   * name or removes it, other art lets it go, and Undo import leaves it in the library.
+   */
+  readonly chosen?: true;
+  /** The importer gave it the book's tag: it gives it once, so a tag the user took off in Atlas stays off. */
+  readonly tagged?: true;
+}
+
+/**
+ * What saves have made so far: the files they wrote and the tokens they put into Atlas's library.
+ * A later save goes on from it, and Undo import takes it back.
+ */
+/** A token an Import asked Atlas to make and has not heard back of: its art or square, and what it is made from. */
+export interface PendingToken {
+  readonly of: LibraryToken['of'];
+  readonly made: TokenMade;
+}
+
+/** The tokens Imports into `collectionId` asked Atlas for unheard (`pendingTokens`); `known`: the collection's token ids before the first of them. */
+export interface PendingTokens {
+  readonly collectionId: string;
+  readonly known: readonly string[];
+  readonly tokens: readonly PendingToken[];
+}
+
+export interface SavedRecord {
+  readonly saved: readonly WrittenFile[];
+  readonly library: readonly LibraryToken[];
+}
+
+/** Which statblocks a save writes: every ticked one, only the ticked ones with art, or none (`tokens`: only the tokens drawn on the pages). */
+export type SaveScope = 'ticked' | 'art' | 'tokens';
+
+export interface BookDraft extends SavedRecord {
+  readonly version: 1;
+  readonly pdf: DraftPdf;
+  readonly templateId: string | null;
+  readonly createMode: CreateMode;
+  readonly folder: string;
+  /** The Atlas collection the tokens go into, as last chosen. */
+  readonly collectionId: string | null;
+  /** In the order of the book. */
+  readonly statblocks: readonly DraftStatblock[];
+  readonly tokens: readonly DraftToken[];
+  readonly saveScope: SaveScope;
+  /** What the last save that wrote everything was made from (`savedContent`); `null` before one. */
+  readonly savedContent: string | null;
+  /** Tokens an Import cut off may have made unheard; absent where none waits. */
+  readonly pending?: PendingTokens;
+}
+
+export interface DraftChoice {
+  readonly templateId: string | null;
+  readonly createMode: CreateMode;
+  readonly folder: string;
+}
+
+/** A new draft of what was read: every statblock ticked, no art, no tokens. */
+export function draftOf(pdf: DraftPdf, statblocks: readonly ReadStatblock[], choice: DraftChoice): BookDraft {
+  return {
+    version: 1,
+    pdf,
+    ...choice,
+    collectionId: null,
+    statblocks: statblocks.map((statblock) => ({
+      id: statblock.id,
+      page: statblock.page,
+      rect: statblock.rect,
+      ...(statblock.continuation ? { continuation: statblock.continuation } : {}),
+      ...(statblock.furtherParts ? { furtherParts: statblock.furtherParts } : {}),
+      read: statblock.fields,
+      fields: statblock.fields,
+      doubts: statblock.doubts,
+      ...(statblock.regions ? { regions: statblock.regions } : {}),
+      included: true,
+      art: null,
+      templateId: statblock.templateId ?? null,
+    })),
+    tokens: [],
+    saved: [],
+    library: [],
+    saveScope: 'ticked',
+    savedContent: null,
+  };
+}
+
+/** The draft's statblocks as the reader handed them on: what templates are fitted to. */
+export function readStatblocks(draft: BookDraft): ReadStatblock[] {
+  return draft.statblocks.map((statblock) => ({
+    id: statblock.id,
+    page: statblock.page,
+    rect: statblock.rect,
+    ...(statblock.continuation ? { continuation: statblock.continuation } : {}),
+    ...(statblock.furtherParts ? { furtherParts: statblock.furtherParts } : {}),
+    fields: statblock.read,
+    doubts: statblock.doubts,
+    ...(statblock.templateId === null ? {} : { templateId: statblock.templateId }),
+    ...(statblock.regions ? { regions: statblock.regions } : {}),
+  }));
+}
+
+/** The statblock with `art`, marked where the vault took its art away; any other art drops the mark. */
+export function withArt(statblock: DraftStatblock, art: DraftArt | null, removedInVault = false): DraftStatblock {
+  const { artRemovedInVault: _mark, ...rest } = statblock;
+  return art === null && removedInVault ? { ...rest, art, artRemovedInVault: true } : { ...rest, art };
+}
+
+/** The key a written file is found by. */
+export function fileKey(of: FileOf): string {
+  if (of.kind === 'template') return of.for === undefined ? 'template' : `template:${of.for}`;
+  return `${of.kind}:${of.id}`;
+}
+
+export function includedCount(draft: BookDraft): number {
+  return draft.statblocks.filter((statblock) => statblock.included).length;
+}
+
+/** Whether a save under `scope` writes the statblock. */
+export function inSaveScope(statblock: Pick<DraftStatblock, 'included' | 'art'>, scope: SaveScope): boolean {
+  return scope !== 'tokens' && statblock.included && (scope === 'ticked' || statblock.art !== null);
+}

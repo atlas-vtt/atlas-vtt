@@ -26,6 +26,7 @@ import { dungeonNote, roomPins } from './toNote';
 import { dungeonSceneThumbnail } from './sceneThumbnail';
 import { dungeonScene } from './toScene';
 import type { DungeonPlacement } from './toWalls';
+import { REFRESH_ASSETS } from '../../services/assetEvents';
 
 export interface DungeonSceneDeps extends MapSceneDeps {
   /** Generates and draws the dungeon: the dungeon worker. */
@@ -249,7 +250,7 @@ export async function createDungeonScene(app: App, assetService: AssetService, o
   );
   if (result.ok) {
     await giveSceneThumbnail(app, client, result.scenePath, options);
-    app.workspace.trigger('atlas-vtt:refresh-assets');
+    app.workspace.trigger(REFRESH_ASSETS);
   }
   return result;
 }

@@ -14,8 +14,6 @@ export const rooms: Translation = {
   'rooms.bucketRadius': 'Raio do balde',
   'rooms.bucketSensitivity': 'Sensibilidade das bordas',
   'rooms.stabilize': 'Estabilização',
-  'rooms.experimental.label': 'Balde de salas',
-  'rooms.experimental.hint': 'O Balde do modo de salas da ferramenta de iluminação: clique ou arraste sobre um mapa pintado e o chão é encontrado até às paredes que ele desenha, e escavado. Desligado, o balde fica oculto.',
   'rooms.bucketFoundNothing': 'O balde não encontrou chão aqui. Experimente outro ponto ou outra sensibilidade',
   'rooms.carveTip': 'Escave uma sala na rocha. Segure Alt para preencher',
   'rooms.fillTip': 'Preencha de volta com rocha. Segure Alt para escavar',

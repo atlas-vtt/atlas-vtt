@@ -9,6 +9,7 @@ const HOVER_HINT: Readonly<Record<AssetType, () => string>> = {
   encounters: () => t('am.card.hint.spawn'),
   scenes: () => t('am.card.hint.open'),
   maps: () => t('am.card.hint.openScene'),
+  books: () => t('am.card.hint.open'),
 };
 
 /** The same action told in the selection chip while one card is selected, with the key that runs it. */
@@ -17,6 +18,7 @@ const SELECTED_HINT: Readonly<Record<AssetType, () => string>> = {
   encounters: () => tPointer('am.selection.spawn'),
   scenes: () => tPointer('am.selection.openScene'),
   maps: () => tPointer('am.selection.openMapScene'),
+  books: () => tPointer('am.selection.openBook'),
 };
 
 /** What double-clicking a card of `type` does, for its hover card. */

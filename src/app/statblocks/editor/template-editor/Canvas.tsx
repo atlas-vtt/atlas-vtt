@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo } from 'react';
 import type { App } from 'obsidian';
 import { MOTION_EASE_OUT, MOTION_NORMAL_MS, prefersReducedMotion } from '../../../utils/motion';
+import { isElement } from '../../../utils/guards';
 import type { StatblockTemplate } from '../../model/templateTypes';
 import type { FieldRecord } from '../../values/fieldValues';
 import { useCanvasKeyDrag } from '../dnd/useDragSources';
@@ -31,7 +32,6 @@ export interface CanvasProps {
   record: FieldRecord;
   sourcePath?: string | undefined;
   selection: BlockSelection;
-  editable: boolean;
   label: LabelEditing | null;
   washId: string | null;
   onWashed: () => void;
@@ -69,7 +69,7 @@ export function Canvas(props: CanvasProps): React.JSX.Element {
   const isEmpty = template.layout.blocks.length === 0 && props.empty !== undefined;
   const primary = primaryOf(selection);
   // Only a block's handle drags it (§7.1); Space on a focused block picks it up for the arrow keys.
-  const drag = useCanvasKeyDrag(stageRef, props.editable);
+  const drag = useCanvasKeyDrag(stageRef);
 
   const focusTarget = (): HTMLElement | null => {
     const stage = stageRef.current;
@@ -135,7 +135,7 @@ export function Canvas(props: CanvasProps): React.JSX.Element {
     const hit = frame?.getAttribute('data-block-id');
     const id = (sheet ? tabAt(event.target as Element, sheet)?.sectionId : null) ?? (hit ? selectableFor(template, hit) : null);
     // A double click in a Table selects a word of the cell being typed.
-    if (!id || event.shiftKey || (event.target as Partial<Element>).closest?.(`[${LIVE_TABLE_ATTRIBUTE}]`)) return;
+    if (!id || event.shiftKey || (isElement(event.target) && event.target.closest(`[${LIVE_TABLE_ATTRIBUTE}]`))) return;
     event.preventDefault();
     // A Metric names each number where it is clicked; elsewhere in a Metric's box, its group.
     props.onEditLabel(id, frame && hit === id ? labelPartAt(event.target, frame) : undefined);
@@ -171,7 +171,6 @@ export function Canvas(props: CanvasProps): React.JSX.Element {
         stageRef={stageRef}
         template={template}
         selection={selection}
-        editable={props.editable}
         label={props.label}
         washId={washId}
         onWashed={props.onWashed}

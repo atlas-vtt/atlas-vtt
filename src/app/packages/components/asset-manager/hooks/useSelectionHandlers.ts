@@ -1,13 +1,14 @@
 import type * as React from 'react';
 import { useState, useEffect, useRef } from 'react';
-import type { Folder, Tab, SortOption, SortOrder, SelectionEvent } from '../types';
+import type { Folder, Tab, SortOption, SortOrder, SelectionEvent, TabSorts } from '../types';
 import { NavigationHistory } from '../NavigationHistory';
 import { applyClickSelection, resolveSelectAll } from '../utils/clickSelection';
 import { clampSpawnCount } from '../utils/spawnCount';
-import { resolveSortOption, sortOptionsFor } from '../utils/assetSort';
+import { FRESH_SORTS, resolveSortOption, sortGroupOf, sortOptionsFor } from '../utils/assetSort';
 import { isTextEntryTarget } from '../../../../keyboard/textEntry';
 import { movedFolderPathOf, type PathMove } from '../../../../services/renamedPaths';
 import { useStableCallback } from '../../../../react/hooks/useStableCallback';
+import { isAddingCardId } from '../utils/bookCards';
 
 /** IDs currently rendered, in display order, so Shift-click can span them. */
 export interface VisibleIds {
@@ -27,14 +28,19 @@ export interface SelectionState {
   /** The sort options of the active tab. */
   sortOptions: readonly SortOption[];
   sortOrder: SortOrder;
+  /** Every kept sort, the active tab's and the others', as the manager remembers them. */
+  sorts: TabSorts;
   // Setters
   setSelectedAssetIds: React.Dispatch<React.SetStateAction<string[]>>;
   setSelectedFolderIds: React.Dispatch<React.SetStateAction<string[]>>;
   setSelectedFolderId: React.Dispatch<React.SetStateAction<string | null>>;
   setSelectedTagIds: React.Dispatch<React.SetStateAction<string[]>>;
   setSpawnCounts: React.Dispatch<React.SetStateAction<Record<string, number>>>;
-  setSortBy: React.Dispatch<React.SetStateAction<SortOption>>;
-  setSortOrder: React.Dispatch<React.SetStateAction<SortOrder>>;
+  /** Sets the active tab's sort option. */
+  setSortBy: (sortBy: SortOption) => void;
+  /** Sets which way the active tab sorts. */
+  setSortOrder: (sortOrder: SortOrder) => void;
+  setSorts: React.Dispatch<React.SetStateAction<TabSorts>>;
   // Handlers
   handleAssetSelect: (assetId: string, event?: SelectionEvent, toggle?: boolean) => void;
   handleFolderSelect: (folderId: string | null) => void;
@@ -74,8 +80,7 @@ export function useSelectionHandlers(
   const [selectedFolderId, setSelectedFolderId] = useState<string | null>(null);
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
   const [spawnCounts, setSpawnCounts] = useState<Record<string, number>>({});
-  const [chosenSortBy, setSortBy] = useState<SortOption>('name');
-  const [sortOrder, setSortOrder] = useState<SortOrder>('asc');
+  const [sorts, setSorts] = useState<TabSorts>(FRESH_SORTS);
   const [navigationHistory] = useState(() => new NavigationHistory());
 
   // ── Handlers ──────────────────────────────────────────────────
@@ -84,6 +89,7 @@ export function useSelectionHandlers(
   const folderAnchor = useRef<string | null>(null);
 
   const handleAssetSelect = (assetId: string, event?: SelectionEvent, toggle = false): void => {
+    if (isAddingCardId(assetId)) return;
     const next = applyClickSelection({
       selected: selectedAssetIds,
       orderedIds: visibleIds.current.assets,
@@ -94,6 +100,7 @@ export function useSelectionHandlers(
     });
     assetAnchor.current = next.anchorId;
     setSelectedAssetIds(next.selected);
+    if (next.alone) setSelectedFolderIds([]);
     setSpawnCounts((prev) =>
       Object.fromEntries(Object.entries(prev).filter(([id]) => next.selected.includes(id)))
     );
@@ -115,6 +122,10 @@ export function useSelectionHandlers(
     });
     folderAnchor.current = next.anchorId;
     setSelectedFolderIds(next.selected);
+    if (next.alone) {
+      setSelectedAssetIds([]);
+      setSpawnCounts({});
+    }
   };
 
   const handleNavigateToFolder = (folderId: string | null): void => {
@@ -225,14 +236,18 @@ export function useSelectionHandlers(
     return () => doc.removeEventListener('keydown', handler);
   }, [isOpen, handleSelectAll]);
 
-  const sortBy = resolveSortOption(chosenSortBy, activeTab);
+  const sortGroup = sortGroupOf(activeTab);
+  const { sortOrder } = sorts[sortGroup];
+  const sortBy = resolveSortOption(sorts[sortGroup].sortBy, activeTab);
   const sortOptions = sortOptionsFor(activeTab);
+  const setSortBy = (chosen: SortOption): void => setSorts((all) => ({ ...all, [sortGroup]: { ...all[sortGroup], sortBy: chosen } }));
+  const setSortOrder = (order: SortOrder): void => setSorts((all) => ({ ...all, [sortGroup]: { ...all[sortGroup], sortOrder: order } }));
 
   return {
     selectedAssetIds, selectedFolderIds, selectedFolderId, selectedTagIds,
-    spawnCounts, navigationHistory, sortBy, sortOptions, sortOrder,
+    spawnCounts, navigationHistory, sortBy, sortOptions, sortOrder, sorts,
     setSelectedAssetIds, setSelectedFolderIds, setSelectedFolderId, setSelectedTagIds,
-    setSpawnCounts, setSortBy, setSortOrder,
+    setSpawnCounts, setSortBy, setSortOrder, setSorts,
     handleAssetSelect, handleFolderSelect, handleFolderSelection,
     handleFolderDoubleClick, handleNavigateBack, handleNavigateForward,
     handleNavigateToFolder, followFolderMoves, leaveDeletedFolder, handleTagSelect, handleClearSelection, handleSelectAll, resetForTab, handleSpawnCountChange,

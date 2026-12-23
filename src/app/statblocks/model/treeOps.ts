@@ -70,11 +70,16 @@ export function reKeyed(block: TemplateBlock, nextId: BlockIdSource): TemplateBl
   return { ...block, id, blocks: block.blocks.map((child) => reKeyed(child, nextId)) };
 }
 
-/** A copy of a block and everything inside it, with new ids from `nextId`, right after the original. */
-export function duplicateBlock(layout: TemplateLayout, id: string, nextId: BlockIdSource): TreeEdit {
+/**
+ * A copy of a block and everything inside it, with new ids from `nextId`, right after the original; `adopt` may
+ * change what the copy binds, never its ids.
+ */
+export function duplicateBlock(
+  layout: TemplateLayout, id: string, nextId: BlockIdSource, adopt: (copy: TemplateBlock) => TemplateBlock = (copy) => copy,
+): TreeEdit {
   const found = findBlock(layout.blocks, id);
   if (!found) return refuse(layout, 'block-not-found');
-  const copy = reKeyed(found.block, nextId);
+  const copy = adopt(reKeyed(found.block, nextId));
   const taken = collectBlockIds(layout.blocks);
   if (flattenReadingOrder([copy]).some((inner) => taken.has(inner.id)) || hasRepeatedIds([copy])) {
     return refuse(layout, 'duplicate-id');

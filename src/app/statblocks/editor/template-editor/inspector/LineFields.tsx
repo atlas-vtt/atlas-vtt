@@ -27,25 +27,24 @@ interface RowProps {
   labelId: string;
   index: number;
   value: FieldKey | null;
-  disabled: boolean;
   onPick: (choice: FieldChoice) => void;
   onRemove: (() => void) | null;
 }
 
-function LineFieldRow({ labelId, index, value, disabled, onPick, onRemove }: RowProps): React.JSX.Element {
+function LineFieldRow({ labelId, index, value, onPick, onRemove }: RowProps): React.JSX.Element {
   const rowLabelId = useId();
   return (
     <div className="atlas-te-setting__inline">
       <span id={rowLabelId} hidden>{t('templateEditor.valueN', { n: index + 1 })}</span>
-      <FieldPicker labelledBy={`${labelId} ${rowLabelId}`} value={value} accepts={LINE_TYPES} allowNew disabled={disabled}
+      <FieldPicker labelledBy={`${labelId} ${rowLabelId}`} value={value} accepts={LINE_TYPES} allowNew
         placeholder={value ? undefined : t('templateEditor.addAValue')} onPick={onPick} />
-      {onRemove && <ToolButton icon={X} label={t('templateEditor.remove')} isActive={false} disabled={disabled} onClick={onRemove} />}
+      {onRemove && <ToolButton icon={X} label={t('templateEditor.remove')} isActive={false} onClick={onRemove} />}
     </div>
   );
 }
 
 /** A Line's fields, in the order it writes them; each row picks one, and one more row adds another. */
-export function LineFields({ block, session, readOnly }: GroupProps & { block: LineBlock }): React.JSX.Element {
+export function LineFields({ block, session }: GroupProps & { block: LineBlock }): React.JSX.Element {
   const [adding, setAdding] = useState(false);
   const rows: Array<FieldKey | null> = [...block.fields, ...(adding || block.fields.length === 0 ? [null] : [])];
   const pickAt = (index: number) => (choice: FieldChoice): void => {
@@ -72,13 +71,12 @@ export function LineFields({ block, session, readOnly }: GroupProps & { block: L
               labelId={labelId}
               index={index}
               value={key}
-              disabled={readOnly}
               onPick={pickAt(index)}
               onRemove={key ? removeAt(index) : null}
             />
           ))}
           {!adding && block.fields.length > 0 && block.fields.length < MAX_LINE_FIELDS && (
-            <Button type="button" variant="ghost" size="sm" className="atlas-te-setting__add" disabled={readOnly} onClick={() => setAdding(true)}>
+            <Button type="button" variant="ghost" size="sm" className="atlas-te-setting__add" onClick={() => setAdding(true)}>
               <Plus aria-hidden="true" />
               {t('templateEditor.addValue')}
             </Button>

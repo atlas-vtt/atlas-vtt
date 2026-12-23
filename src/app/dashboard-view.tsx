@@ -1,7 +1,6 @@
 import { ItemView, WorkspaceLeaf } from "obsidian";
 import type AtlasVTTPlugin from '../../main';
 import { createRoot, Root } from 'react-dom/client';
-import React from 'react';
 import { AssetService } from './services/AssetService';
 import { GlobalAssetManagerService } from './services/GlobalAssetManagerService';
 import { runInBackground } from './utils/backgroundTask';

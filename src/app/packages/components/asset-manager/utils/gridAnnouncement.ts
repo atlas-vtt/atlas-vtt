@@ -16,6 +16,7 @@ const RESULTS_OF: Record<Tab, MessageKey> = {
   encounters: 'assetGrid.results.encounters',
   tokens: 'assetGrid.results.tokens',
   party: 'assetGrid.results.party',
+  books: 'assetGrid.results.books',
 };
 
 const NO_RESULTS_OF: Record<Tab, MessageKey> = {
@@ -24,6 +25,7 @@ const NO_RESULTS_OF: Record<Tab, MessageKey> = {
   encounters: 'assetGrid.noResults.encounters',
   tokens: 'assetGrid.noResults.tokens',
   party: 'assetGrid.noResults.party',
+  books: 'assetGrid.noResults.books',
 };
 
 /** "2 items selected", or nothing once the selection is empty. */

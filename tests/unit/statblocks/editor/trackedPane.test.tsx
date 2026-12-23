@@ -45,7 +45,6 @@ vi.mock('../../../../src/app/services/AssetService', async (importOriginal) => {
   };
   return { ...actual, AssetService: { getInstance: () => assets } };
 });
-vi.mock('../../../../src/app/react/hooks/useExperimentalFeature', () => ({ useExperimentalFeature: () => true }));
 vi.mock('../../../../src/app/recovery/characterRest', () => {
   const character = { id: 'mira', name: 'Mira', resources: [], conditions: [], fields: new Map(), resourceValue: () => undefined, conditionValue: () => null, fieldValue: () => undefined, lookup: () => undefined };
   const rest = { character, holds: [], resourcePlace: () => (place.kept ? { kind: 'party', campaignId: 'camp' } : null) };
@@ -65,7 +64,7 @@ afterEach(() => {
 });
 
 async function pane(template: StatblockTemplate = TEMPLATE): Promise<PaneHarness> {
-  vi.spyOn(TemplateLibrary.prototype, 'get').mockReturnValue({ template, name: 'PC', status: 'ok', builtIn: false, path: 'Templates/PC.atlastemplate' });
+  vi.spyOn(TemplateLibrary.prototype, 'get').mockReturnValue({ template, name: 'PC', builtIn: false, path: 'Templates/PC.atlastemplate' });
   const harness = await renderPane({ frontmatter: { statblock: true, 'atlas-template': template.id, name: 'Mira', armor: 4 } });
   apps.push(harness.app);
   return harness;

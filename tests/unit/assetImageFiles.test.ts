@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { TFile } from 'obsidian';
-import { assetNameFromFileName, imageExtension, storedArtExtension, writeAssetImage } from '../../src/app/services/assetImageFiles';
-import { overwriteStoredImage } from '../../src/app/packages/components/asset-manager/token-creator/storedTokenImage';
+import { TFile, type App } from 'obsidian';
+import { assetNameFromFileName, imageExtension, storedArtExtension } from '../../src/app/services/assetImageFiles';
+import { ArtBatch, overwriteStoredImage } from '../../src/app/services/storedArt';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
 
 const image = (...parts: number[][]): ArrayBuffer => new Uint8Array(parts.flat()).buffer;
@@ -9,6 +9,8 @@ const text = (value: string): number[] => [...value].map(c => c.charCodeAt(0));
 const u16le = (n: number): number[] => [n & 0xff, n >> 8];
 const u32be = (n: number): number[] => [n >>> 24, (n >> 16) & 0xff, (n >> 8) & 0xff, n & 0xff];
 const u32le = (n: number): number[] => u32be(n).reverse();
+/** Stores `bytes` as art for a new asset called `name`, and returns where. */
+const writeAssetImage = async (app: App, name: string, bytes: ArrayBuffer): Promise<string> => (await new ArtBatch<never>(app, null).write({ name, bytes })).imagePath;
 
 const png = image([0x89], text('PNG\r\n\x1a\n'), u32be(13), text('IHDR'), u32be(4000), u32be(3000));
 const jpeg = image([0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 0x0b, 0xb8, 0x0f, 0xa0, 3], new Array(12).fill(0));

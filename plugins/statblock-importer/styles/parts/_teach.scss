@@ -1,0 +1,171 @@
+// Teaching a book with text by boxing its statblocks: the parts of a statblock set in several, the
+// statblock drawn last while statblocks are drawn, the statblock asked about with its question, and
+// the bar's word on how many it found.
+@use '../kit/tokens' as *;
+@use '../kit/mixins' as *;
+
+/// The number on each part of a statblock set in several.
+$part-mark: 18px;
+
+@mixin teach {
+  .asi-importer {
+    // On the part's bottom-left corner, half outside it, clear of the tick on its top-left.
+    .asi-book-box__part,
+    .asi-teach-number {
+      position: absolute;
+      bottom: calc(#{$part-mark} / -2);
+      left: calc(#{$part-mark} / -2);
+      display: grid;
+      place-items: center;
+      box-sizing: border-box;
+      min-width: $part-mark;
+      height: $part-mark;
+      padding: 0 $spacing-xs;
+      border-radius: $radius-full;
+      background: var(--background-primary);
+      box-shadow: $shadow-sm;
+      color: var(--text-normal);
+      font-size: $font-ui-smaller;
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+      pointer-events: none;
+    }
+
+    .asi-book-box__part {
+      border: $border-width-m solid color-mix(in oklch, var(--interactive-accent) 70%, transparent);
+    }
+
+    // The statblock a part drawn next goes on: one colour for all its parts, the accent's left to the statblocks.
+    .asi-teach-part {
+      position: absolute;
+      box-sizing: border-box;
+      border: $border-width-l solid var(--color-cyan);
+      border-radius: $radius-s;
+      background: color-mix(in oklch, var(--color-cyan) 10%, transparent);
+      pointer-events: none;
+
+      .asi-teach-number {
+        border: $border-width-m solid var(--color-cyan);
+      }
+    }
+
+    // The statblock asked about: framed apart from every statblock found.
+    .asi-teach-asked {
+      position: absolute;
+      box-sizing: border-box;
+      border: $border-width-l dashed var(--color-yellow);
+      border-radius: $radius-s;
+      background: color-mix(in oklch, var(--color-yellow) 12%, transparent);
+      box-shadow: 0 0 0 3px color-mix(in oklch, var(--color-yellow) 25%, transparent);
+      pointer-events: none;
+
+      .asi-teach-number {
+        border: $border-width-m solid var(--color-yellow);
+      }
+    }
+
+    // The question, under the statblock's first part (above it where the part ends low on its page).
+    .asi-teach-card {
+      @include atlas-elevated-surface;
+      @include atlas-flex-col($spacing-s);
+      position: absolute;
+      z-index: 3;
+      box-sizing: border-box;
+      max-width: 90%;
+      padding: $spacing-s;
+      // Moved by `--asi-card-x` and `--asi-card-y` to stand whole in the spread's view (`cardInView.ts`).
+      transform: translate(var(--asi-card-x, 0px), calc(var(--asi-card-y, 0px) + #{$spacing-xs}));
+      border-radius: $surface-radius;
+      font-size: $font-ui-small;
+      white-space: nowrap;
+      pointer-events: auto;
+      cursor: default;
+
+      &[data-above] {
+        transform: translate(var(--asi-card-x, 0px), calc(var(--asi-card-y, 0px) - 100% - #{$spacing-xs}));
+      }
+    }
+
+    .asi-teach-card__question {
+      margin: 0;
+    }
+
+    // A card is at most nine tenths of its page wide: over a page shown small its answers wrap inside it.
+    .asi-teach-card__answers,
+    .asi-value-card__type {
+      @include atlas-flex-row($spacing-s);
+      flex-wrap: wrap;
+    }
+
+    // The question about a value: the field, how many statblocks of the kind the answer holds for, what was read.
+    .asi-value-card {
+      max-width: min(90%, 360px);
+      white-space: normal;
+    }
+
+    .asi-value-card__field {
+      @include atlas-flex-row($spacing-s);
+      flex-wrap: wrap;
+      margin: 0;
+      font-weight: $font-weight-semibold;
+    }
+
+    .asi-value-card__hint {
+      color: var(--text-muted);
+      font-weight: $font-weight-normal;
+    }
+
+    .asi-value-card__value {
+      display: block;
+      overflow: hidden;
+      color: var(--text-muted);
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .asi-value-card__input {
+      @include atlas-text-input;
+      // 160 points wide where the card has the room, else as wide as the card, the button wrapping under it.
+      flex: 1 1 160px;
+      min-width: 0;
+    }
+
+    // A pointing under way: the drag's box, dashed, and the text of the words it takes at its corner.
+    .asi-book-point {
+      position: absolute;
+      box-sizing: border-box;
+      border: $border-width-m dashed var(--text-muted);
+      border-radius: $radius-s;
+      pointer-events: none;
+    }
+
+    .asi-book-point__chip {
+      @include atlas-elevated-surface;
+      position: absolute;
+      top: calc(100% + #{$spacing-xs});
+      left: 0;
+      max-width: 320px;
+      overflow: hidden;
+      padding: $spacing-xs $spacing-s;
+      border-radius: $radius-s;
+      font-size: $font-ui-smaller;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .asi-book-bar__teach {
+      flex: none;
+      color: var(--text-muted);
+      font-size: $font-ui-small;
+      font-variant-numeric: tabular-nums;
+
+      &[data-busy] {
+        animation: asi-pulse 700ms ease-in-out infinite alternate;
+
+        @media (prefers-reduced-motion: reduce) {
+          animation: none;
+        }
+      }
+    }
+  }
+}

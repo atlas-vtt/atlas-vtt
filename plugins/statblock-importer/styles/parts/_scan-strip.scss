@@ -1,0 +1,199 @@
+// The strip beside a book's spread: the statblock shown, as Atlas's sheet draws it (or its values to
+// correct where Atlas draws none), or the book's tokens (`_scan-art.scss`).
+@use '../kit/tokens' as *;
+@use '../kit/mixins' as *;
+
+/// The room a scrollbar takes (`atlas-scrollbar`).
+$scrollbar: 8px;
+/// A slot of a row of scores: room for three digits and a sign.
+$score-slot: 52px;
+/// The value of a key with a value.
+$pair-value: 80px;
+
+@mixin scan-strip {
+  .asi-importer {
+    .asi-book-strip {
+      display: grid;
+      grid-template-rows: minmax(0, 1fr);
+      min-width: 0;
+      min-height: 0;
+      border-inline-start: $border-width-s solid var(--divider-color);
+      background: var(--background-primary);
+
+      // The tokens' tabs stand over their list (`_scan-art.scss`).
+      &[data-tokens] {
+        grid-template-rows: auto minmax(0, 1fr);
+      }
+    }
+
+    // The scrollbar has its room whether or not the strip scrolls, taken out of its padding.
+    .asi-book-strip__scroller {
+      @include atlas-flex-col($spacing-m);
+      box-sizing: border-box;
+      min-height: 0;
+      padding: $spacing-m;
+      padding-inline-end: $spacing-m - $scrollbar;
+      overflow-y: auto;
+      scrollbar-gutter: stable;
+      @include atlas-scrollbar;
+    }
+
+    .asi-book-strip__empty {
+      margin: 0;
+      font-size: $font-ui-small;
+    }
+
+    .asi-book-card {
+      @include atlas-inset-surface;
+      @include atlas-flex-col($spacing-m);
+      flex: none;
+      box-sizing: border-box;
+      padding: $spacing-m;
+      transition: border-color $transition-fast $transition-ease, opacity $transition-fast $transition-ease;
+
+      &:not([data-included]) {
+        opacity: 0.55;
+      }
+
+      &[data-hovered] {
+        border-color: var(--interactive-accent);
+      }
+    }
+
+    // The statblock shown is Atlas's sheet alone, unframed; an unticked one is dimmed.
+    // All right, at the head of the statblock the strip shows, stays at the strip's top while the sheet scrolls under it.
+    .asi-book-statblock__head {
+      position: sticky;
+      top: 0;
+      z-index: 6;
+      display: flex;
+      justify-content: flex-end;
+      background: var(--background-primary);
+    }
+
+    .asi-book-statblock {
+      flex: none;
+      min-width: 0;
+      transition: opacity $transition-fast $transition-ease;
+
+      &:not([data-included]) {
+        opacity: 0.55;
+      }
+    }
+
+    .asi-book-card__fields {
+      @include atlas-flex-col($spacing-s);
+    }
+
+    .asi-book-field {
+      @include atlas-flex-col($spacing-xs);
+      min-width: 0;
+    }
+
+    // As tall with the reset as without it.
+    .asi-book-field__head {
+      @include atlas-flex-row($spacing-xs);
+      min-height: $button-height-s;
+    }
+
+    .asi-book-field__label {
+      @include atlas-truncate;
+      flex: 0 1 auto;
+      min-width: 0;
+      color: var(--text-muted);
+      font-size: $font-ui-smaller;
+    }
+
+    .asi-book-field__changed {
+      flex: none;
+      margin-inline-start: auto;
+      color: var(--text-accent);
+      font-size: $font-ui-smaller;
+    }
+
+    .asi-book-field__icon.btn--icon {
+      flex: none;
+      width: $button-height-s;
+      height: $button-height-s;
+
+      svg {
+        width: $icon-xs;
+        height: $icon-xs;
+      }
+    }
+
+    .asi-book-field[data-changed] > .asi-book-input,
+    .asi-book-field[data-changed] .asi-book-input:not(:focus) {
+      border-color: color-mix(in oklch, var(--interactive-accent) 45%, var(--background-modifier-border));
+    }
+
+    textarea.asi-book-input {
+      height: auto;
+      min-height: calc(var(--input-height) * 1.5);
+      padding: $spacing-xs $spacing-s;
+      resize: vertical;
+      field-sizing: content;
+      line-height: 1.4;
+    }
+
+    .asi-book-scores {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax($score-slot, 1fr));
+      gap: $spacing-xs;
+    }
+
+    .asi-book-scores__slot {
+      @include atlas-flex-col($spacing-xs);
+      min-width: 0;
+
+      .asi-book-input {
+        text-align: center;
+        font-variant-numeric: tabular-nums;
+      }
+    }
+
+    .asi-book-scores__label {
+      @include atlas-truncate;
+      color: var(--text-faint);
+      font-size: $font-ui-smaller;
+      text-align: center;
+    }
+
+    .asi-book-entries,
+    .asi-book-pairs {
+      @include atlas-flex-col($spacing-xs);
+    }
+
+    .asi-book-entry {
+      @include atlas-flex-col($spacing-xs);
+      padding: $spacing-xs;
+      border-radius: $radius-s;
+      background: color-mix(in oklch, var(--text-normal) 4%, transparent);
+    }
+
+    .asi-book-entry__head {
+      @include atlas-flex-row($spacing-xs);
+    }
+
+    .asi-book-entry__name {
+      flex: 1 1 auto;
+      min-width: 0;
+      font-weight: $font-weight-semibold;
+    }
+
+    .asi-book-pair {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) $pair-value auto;
+      align-items: center;
+      gap: $spacing-xs;
+    }
+
+    .asi-book-pair__value {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .asi-book-field__add {
+      align-self: flex-start;
+    }
+  }
+}

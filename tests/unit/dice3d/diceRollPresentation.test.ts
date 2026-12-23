@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { diceSceneToShow } from '../../../src/app/dice3d/rollPresentation';
-import { isDiceDisplay, throwStyle } from '../../../src/app/dice3d/diceDisplay';
+import { isDiceDisplay, rollLingerMs, throwStyle } from '../../../src/app/dice3d/diceDisplay';
 import { sceneFromRolls } from '../../../src/app/dice3d/diceScene';
 import { closeAllRolls, closeRoll, dismissRoll, largeRollIndex, pushRoll, type StackedRoll } from '../../../src/app/react/components/dice3d/rollStackState';
 import { rollBreakdown, rollLabel, shownFormula } from '../../../src/app/react/components/dice3d/diceRollText';
@@ -96,9 +96,11 @@ describe('panel text', () => {
 });
 
 describe('dice display', () => {
-  it('plays fast dice at double speed with at most three wall hits', () => {
-    expect(throwStyle('fast')).toEqual({ speed: 2, maxWallHits: 3 });
-    expect(throwStyle('full')).toEqual({ speed: 1, maxWallHits: Infinity });
+  it('plays fast dice at double speed with at most three wall hits, and lets their result stand 4 s instead of 10 s', () => {
+    expect(throwStyle('fast')).toEqual({ speed: 2, maxWallHits: 3, lingerMs: 4000 });
+    expect(throwStyle('full')).toEqual({ speed: 1, maxWallHits: Infinity, lingerMs: 10000 });
+    expect(rollLingerMs('card')).toBe(10000);
+    expect(rollLingerMs('fast')).toBe(4000);
     expect(isDiceDisplay('fast')).toBe(true);
     expect(isDiceDisplay(true)).toBe(false);
   });

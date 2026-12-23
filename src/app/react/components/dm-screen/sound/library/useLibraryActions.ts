@@ -5,7 +5,7 @@ import { nativeFolderPicker } from '../../../../../services/electronRemote';
 import type { SoundKind } from '../../../../../sound/soundTypes';
 import { fileToMix, listToMix, prepareFiles, takeFromMix, type HeldInMix, type LibraryDeskDeps, type MixIntent } from '../../../../../soundDirector/libraryDesk';
 import type { SoundDirector } from '../../../../../soundDirector/SoundDirector';
-import { editFiles, recordsByFile, soundOfFile } from '../../../../../soundLibrary/libraryRecords';
+import { editFiles, recordsByFile, soundOfFile, standingRecord } from '../../../../../soundLibrary/libraryRecords';
 import { moveEntries, renameEntry, trashEntries, usesOf, type LibraryEntry } from '../../../../../soundLibrary/libraryOperations';
 import { MoodStore } from '../../../../../soundLibrary/MoodStore';
 import { runLibraryImport } from '../../../../../soundLibrary/runLibraryImport';
@@ -66,6 +66,8 @@ export interface LibraryActions {
   askLoop: (file: LibraryFile, sound: StoredSound | null) => void;
   /** Files' tags as the records stand at this moment, for a menu that stays open through its own changes. */
   tagsOf: (files: readonly LibraryFile[]) => TrackTags[];
+  /** A file's record as the records stand at this moment, for a menu that stays open through its own changes. */
+  recordOf: (file: LibraryFile) => StoredSound | null;
   onRecords: (listener: () => void) => () => void;
   tag: (files: readonly LibraryFile[], tag: string) => void;
   toggleTag: (files: readonly LibraryFile[], tag: string) => void;
@@ -184,6 +186,7 @@ export function useLibraryActions(app: App, library: SoundLibrary, director: Sou
         }), 'Setting loop points');
       },
       tagsOf: (files) => tagsOfFiles(records.all(), library, files),
+      recordOf: (file) => standingRecord(recordsByFile(records.all(), library).get(library.audioPathOf(file.kind, file.path) ?? '') ?? []),
       onRecords: (listener) => records.onChange(listener),
       tag: (files, tag) => run(addTag(records, library, files, tag), 'Tagging sounds'),
       toggleTag: (files, tag) => run(toggleTag(records, library, files, tag), 'Tagging sounds'),

@@ -3,7 +3,7 @@ import { AssetService } from '../../src/app/services/AssetService';
 import { saveTokenPreviews } from '../../src/app/packages/components/asset-manager/token-creator/saveTokenPreviews';
 import { cropReset, STORED_IMAGE_SCALE } from '../../src/app/packages/components/asset-manager/token-creator/cropMath';
 import type { EditTokenInput, TokenPreview } from '../../src/app/packages/components/asset-manager/token-creator/types';
-import { createInMemoryApp } from '../mocks/inMemoryVault';
+import { createInMemoryApp, interceptWrites } from '../mocks/inMemoryVault';
 import { tokenVideoWebm } from '../fixtures/tokenVideoFixture';
 import type { ProcessedImage } from '../../src/app/imageProcessing/imageProcessing';
 
@@ -43,10 +43,10 @@ async function setup(stored: string, showRing: boolean, thumbnailPath?: string, 
 
 const stored = 'atlas-vtt/collections/Default/tokens/Acolyte.webp';
 
-it('crops the stored image into its own file when the ring is turned on', async () => {
+it('crops the stored image into its own file as a new token when the ring is turned on', async () => {
   const { app, files, assetService, token, save } = await setup(stored, false);
-  expect(await save()).toBe(1);
-  expect(cropTokenImage).toHaveBeenCalledWith(expect.any(File), STORED_IMAGE_SCALE, { x: 0, y: 0 }, undefined);
+  expect(await save({ storedRing: false, ...cropReset({ file: null, showRing: true, storedRing: false }) })).toBe(1);
+  expect(cropTokenImage).toHaveBeenCalledWith(expect.any(File), 1, { x: 0, y: 0 }, undefined);
   expect(files.get(stored)).toBe('cropped');
   expect(app.vault.createBinary).not.toHaveBeenCalled();
   expect(await assetService.getAssetById(token.id)).toMatchObject({ imagePath: stored, showRing: true });
@@ -135,4 +135,16 @@ it('names stored art by the file a dropped video came as, where its bytes name n
   expect(await save({ file: video })).toBe(1);
   expect(await assetService.getAssetById(token.id)).toMatchObject({ imagePath: 'atlas-vtt/collections/Default/tokens/Acolyte.mp4' });
   expect(files.has(stored)).toBe(false);
+});
+
+it('keeps the new art and the previous thumbnail when the edited record cannot be saved', async () => {
+  const png = 'atlas-vtt/collections/Default/tokens/Acolyte.png';
+  const { app, files, save } = await setup(png, false, 'atlas-vtt/assets/thumbnails/Acolyte-png.webp');
+  interceptWrites(app.vault.adapter, 'write', (path) => {
+    if (path.includes('assets-metadata.json')) throw new Error('Disk full');
+  });
+  await expect(save()).rejects.toThrow('Disk full');
+  expect(files.get('atlas-vtt/collections/Default/tokens/Acolyte.webp')).toBe('cropped');
+  expect(files.has(png)).toBe(false);
+  expect(thumbnails.tryDiscard).not.toHaveBeenCalled();
 });

@@ -77,9 +77,9 @@ describe('Presses with the note pin tool', () => {
 
     const pointer = new MapPointer({ store, gmView: () => true, placing: () => false });
     stopPointer = listenToViewport(pointer, viewport, document.createElement('canvas'));
-    pins = new PinRenderer(viewport, eventBus, store);
-    pointer.attach('pins', pins.pointerLayer(() => undefined));
     const { audience } = viewAudience(store, eventBus);
+    pins = new PinRenderer(viewport, eventBus, store, audience);
+    pointer.attach('pins', pins.pointerLayer(() => undefined));
     fog = new FogOfWarRenderer(viewport, { canvas: createEl('canvas') } as unknown as Application, eventBus as never, store, () => null, audience);
     drawing = new AnnotationsRenderer({ viewport, store, grid: () => null, audience });
     tokens = new TokenRenderer(app, viewport, gridSystem, vi.fn(), store, eventBus, audience, 'pin-press-view');

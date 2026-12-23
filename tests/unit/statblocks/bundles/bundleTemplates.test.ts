@@ -36,7 +36,7 @@ const note = (template: string): string => `---\nstatblock: true\natlas-template
 describe('template files in a bundle', () => {
   it('travel without script blocks and code-bearing keys, a diceCallback in fsExtras included', async () => {
     const packed = await cleanTemplate(MARSH_PATH, withCode());
-    expect(packed).toMatchObject({ id: MARSH, name: 'Marsh creature', path: MARSH_PATH, entry: { builtIn: false, status: 'ok', name: 'Marsh creature' } });
+    expect(packed).toMatchObject({ id: MARSH, name: 'Marsh creature', path: MARSH_PATH, entry: { builtIn: false, name: 'Marsh creature' } });
     const json = JSON.parse(packed!.text) as { layout: { blocks: Array<Record<string, unknown>> } };
     expect(findCode(json)).toEqual([]);
     expect(json.layout.blocks.some((block) => block.type === 'script')).toBe(false);

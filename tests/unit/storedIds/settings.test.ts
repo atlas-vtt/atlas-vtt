@@ -13,6 +13,7 @@ import { FOLDER_GLYPHS, GM_SCREEN_DEVICES, KEY_COMMANDS } from '../../../src/app
 import { SIDE_BAR_IDS, TOOLBAR_CONTROLS } from '../../../src/app/toolbar/toolbarCatalog';
 import { PREFERENCES } from '../../../src/app/services/preferences/preferences';
 import { DEVICE_PREFERENCES } from '../../../src/app/services/deviceSettings';
+import { OPTIONAL_MODULES } from '../../../src/app/modules/optionalModules';
 import { expectStoredIds } from './storedIdList';
 
 /** The keys of Atlas' settings file a preference is stored under. */
@@ -31,6 +32,7 @@ const SETTINGS_FILE_KEYS = [
   'gmScreenKeys',
   'hiddenSoundOffers',
   'hiddenStarterOffers',
+  'hiddenTabs',
   'hotkeys',
   'initiativeBanner',
   'initiativeCompact',
@@ -66,6 +68,9 @@ const DEVICE_STORAGE_KEYS = [
   'atlas-vtt:table-tv',
   'atlas-vtt:zoom-buttons',
 ];
+
+/** The asset manager tabs of the optional modules, by which the GM hides one. */
+const OPTIONAL_MODULE_TABS = ['books'];
 
 const EXPERIMENTAL_FEATURE_IDS = [
   'onlinePlay',
@@ -216,6 +221,14 @@ describe('ids that settings store choices under: a list only grows, and no id on
       { what: 'Experimental feature ids', namedBy: "Atlas' settings (`experimental` in `data.json`)" },
       EXPERIMENTAL_FEATURES.map((feature) => feature.id),
       EXPERIMENTAL_FEATURE_IDS,
+    );
+  });
+
+  it("keeps the tab id of every optional module, by which the GM hid the module's tab", () => {
+    expectStoredIds(
+      { what: 'Optional module tab ids', namedBy: "Atlas' settings (`hiddenTabs` in `data.json`)" },
+      OPTIONAL_MODULES.map((module) => module.tab),
+      OPTIONAL_MODULE_TABS,
     );
   });
 

@@ -1,5 +1,4 @@
 import React from 'react';
-import { Lock } from 'lucide-react';
 import { Button } from '../../../../packages/components/primitives/button';
 import { LabelTooltip } from '../../../../packages/components/primitives/tooltip';
 import { ActionsMenuButton } from '../../../../packages/components/shared/ActionsMenuButton';
@@ -16,7 +15,7 @@ export interface TemplateCapsuleProps {
 
 /** Save has something to do: changes not saved yet, or a template never saved; never while one save runs. */
 export function canSave(snapshot: SessionSnapshot): boolean {
-  return !snapshot.readOnly && snapshot.dirty && snapshot.saveState !== 'saving';
+  return snapshot.dirty && snapshot.saveState !== 'saving';
 }
 
 /** Save covers the card; the note on the left is a note of its own. */
@@ -35,7 +34,6 @@ export function TemplateCapsule({ snapshot, onSave, menu }: TemplateCapsuleProps
   return (
     <div className="atlas-sb-pane-header atlas-te-capsule" role="toolbar" aria-label={t('templateEditor.template')} data-te-region="header">
       <span className="atlas-te-capsule__name">
-        {snapshot.readOnly && <Lock aria-hidden="true" className="atlas-sb-pane-template__lock" />}
         <span className="atlas-te-name">{snapshot.name}</span>
       </span>
       <span className="atlas-sb-pane-header__end atlas-te-capsule__end">

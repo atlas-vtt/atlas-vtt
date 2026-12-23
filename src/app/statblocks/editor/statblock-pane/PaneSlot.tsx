@@ -16,6 +16,7 @@ import { MarkdownValueInput } from './MarkdownValueInput';
 import { usePaneEdit, type EditTarget, type PaneEditController } from './paneEditContext';
 import { TextValueInput, type ValueInputProps } from './TextValueInput';
 import { TokenSocket } from '../token-socket/TokenSocket';
+import { useHostSlot } from '../values-sheet/useHostSlot';
 
 /** The input for one field, by its type group (§7.6). */
 function FieldInput(props: ValueInputProps): React.JSX.Element {
@@ -108,14 +109,15 @@ function valuesAreBlocks(block: TemplateBlock): boolean {
  */
 function PaneSlot({ block, values, field }: { block: TemplateBlock; values: React.ReactNode; field?: FieldKey | undefined }): React.ReactNode {
   const pane = usePaneEdit();
-  if (block.type === 'image') return <TokenSocket block={block} art={values} />;
   const all = pane.spots.byBlock.get(block.id) ?? [];
   const fields = field === undefined ? all : all.filter((each) => each.key === field);
+  const host = useHostSlot(pane, block, fields);
+  if (block.type === 'image') return <TokenSocket block={block} art={values} />;
   // A value that does not fit its type has its chip from the renderer, inside `values`.
-  const marks = fields.flatMap((field) => {
+  const marks = [...fields.flatMap((field) => {
     const conflict = pane.conflicts.get(field.key);
     return conflict ? [<ConflictChip key={field.key} field={field} conflict={conflict} />] : [];
-  });
+  }), ...host.marks];
   // A Table is typed in its own cells (`PaneTable`): it stays drawn.
   const typedHere = pane.editing?.blockId === block.id && !pane.spots.tables.has(block.id);
   const editing = typedHere && fields.some((each) => field === undefined || each.key === pane.editing?.field) ? pane.editing : null;
@@ -124,7 +126,8 @@ function PaneSlot({ block, values, field }: { block: TemplateBlock; values: Reac
     const shown = editing ? <EntriesEditor block={block} fields={fields} target={editing} values={values} /> : values;
     const words = editing ? null : derivedWords(block, pane);
     const drawn = words ? <DerivedValue words={words}>{shown}</DerivedValue> : shown;
-    return marks.length ? <>{drawn}{marks}</> : drawn;
+    const list = marks.length ? <>{drawn}{marks}</> : drawn;
+    return host.hover ? <span className="atlas-sb-field-hover" {...host.hover}>{list}</span> : list;
   }
   if (block.type === 'counters') {
     return marks.length ? <>{values}{marks}</> : values;
@@ -133,7 +136,7 @@ function PaneSlot({ block, values, field }: { block: TemplateBlock; values: Reac
   const drawn = words ? <DerivedValue words={words}>{values}</DerivedValue> : values;
   // The values stay mounted while edited, hidden under the inputs: their box is the inputs' least size (_pane-inputs.scss).
   return (
-    <span className={cn('atlas-sb-pane-slot', editing && 'atlas-sb-pane-slot--editing', valuesAreBlocks(block) && 'atlas-sb-pane-slot--blocks')}>
+    <span className={cn('atlas-sb-pane-slot', editing && 'atlas-sb-pane-slot--editing', valuesAreBlocks(block) && 'atlas-sb-pane-slot--blocks')} {...host.hover}>
       <span className="atlas-sb-pane-slot__rest" aria-hidden={editing ? true : undefined} inert={editing ? true : undefined}>
         {drawn}
         {marks}

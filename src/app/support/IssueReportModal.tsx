@@ -1,4 +1,3 @@
-import React from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Modal, Setting, type App } from 'obsidian';
 import { Select, type SelectOption } from '../packages/components/primitives/Select';

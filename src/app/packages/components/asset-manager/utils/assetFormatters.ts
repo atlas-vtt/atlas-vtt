@@ -15,6 +15,7 @@ import { isPlayerCharacter } from '../../../../characters/playerCharacters';
 import { isVideoMapPath } from '../../../../pixi/mosaicCanvas/video/videoMapFiles';
 import { takesExtension } from '../../../../utils/assetFormats';
 import { artSrc } from '../../../../services/artStills';
+import { encounterThumbnailPath } from '../../../../encounters/encounterThumbnailFile';
 
 /** The stored asset types the asset manager shows, one per tab. */
 export type TabServiceAsset = AssetOfType<'token' | 'map' | 'scene' | 'encounter'>;
@@ -49,6 +50,15 @@ const NO_PREVIEW_SOURCES: TokenPreviewSources = new Map();
 export function resourceUrl(app: ObsidianApp, path: string | undefined): string {
   const file = path ? app.vault.getAbstractFileByPath(path) : null;
   return file instanceof TFile ? artSrc(app, file) ?? '' : '';
+}
+
+/**
+ * An encounter's thumbnail from this vault's file of its name. A URL that names no file of the thumbnails
+ * folder shows no picture: an imported record may name any address, and Atlas fetches no content from the web.
+ */
+function encounterThumbnailUrl(app: ObsidianApp, url: string | undefined): string {
+  const path = encounterThumbnailPath(url);
+  return path ? resourceUrl(app, path) : '';
 }
 
 function sceneThumbnailUrl(app: ObsidianApp, mapPath: string | undefined): string {
@@ -233,7 +243,7 @@ export function formatServiceAsset(
       return {
         ...base,
         type: 'encounters',
-        thumbnailUrl: asset.thumbnailUrl ?? '',
+        thumbnailUrl: encounterThumbnailUrl(app, asset.thumbnailUrl),
         tokens,
         tokenPreviews,
         ...(description !== undefined && { description }),

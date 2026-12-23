@@ -1,0 +1,28 @@
+import type { Translation } from '../../../types';
+
+export const fix = {
+  'ask.read': 'Lu ici',
+  'ask.unread': 'Rien lu ici',
+  'ask.misfit': 'Lu tel qu\'imprimé : ne correspond à aucun champ',
+  'ask.dragHint': 'Glissez dessus, ou',
+  'ask.right': 'Correct',
+  'ask.empty': 'Vide',
+  'ask.type': 'Saisir',
+  'ask.set': 'Définir',
+  'ask.allRight': 'Tout est correct',
+  'fix.point': 'Indiquer sur la page',
+  'fix.badText': 'La page indique « {text} » ici. Saisissez la valeur :',
+  'fix.noText': 'Aucun texte à cet endroit. Saisissez-le :',
+  'fix.outside': 'C\'est en dehors de cette fiche.',
+  'fix.addPart': 'Ajouter comme partie',
+  'fix.changedMark': 'Modifié par votre correction',
+  'fix.list': 'Corrections ({count})…',
+  'fix.listTitle': 'Corrections',
+  'fix.row': '{field} · {name} · page {page}',
+  'fix.lost': 'fiche introuvable',
+  'fix.remove': 'Retirer la correction',
+  'fix.none': 'Aucune correction pour l\'instant.',
+  'book.nextToCheck': 'Suivant à vérifier',
+  'book.toCheck': '{count} à vérifier',
+  'book.allChecked': 'Tout vérifié',
+} satisfies Translation;

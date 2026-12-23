@@ -118,13 +118,11 @@ it('selects Italian before importing module-level toolbar labels and tutorial st
     const { TOOLBAR_CONTROLS } = await import('../../src/app/toolbar/toolbarCatalog');
     const { ONLINE_COMMANDS } = await import('../../src/app/online/gm/onlineCommands');
     const { LOOT_SETTINGS_STEPS } = await import('../../src/app/onboarding/lootTutorials');
-    const { EXPERIMENTAL_SWITCHES } = await import('../../src/app/experimental/experimentalFeatures');
     expect(runtime.getLocale()).toBe('it');
     expect(TOOLBAR_CONTROLS.find((control) => control.id === 'move')?.label).toBe('Sposta e seleziona');
     expect(ONLINE_COMMANDS.find((command) => command.id === 'start-online-table')?.name).toBe('Avvia tavolo online');
     expect(LOOT_SETTINGS_STEPS[0]?.title).toBe('Il bottino è nelle tue note');
     expect(LOOT_SETTINGS_STEPS[0]?.image?.alt).toBe('Una base di note di oggetti con una vista per ogni tipo di oggetto');
-    expect(EXPERIMENTAL_SWITCHES.find((feature) => feature.id === 'onlinePlay')?.label).toBe('Gioco online');
   } finally {
     runtime?.setLocale('en', TRANSLATIONS);
     vi.doUnmock('obsidian');

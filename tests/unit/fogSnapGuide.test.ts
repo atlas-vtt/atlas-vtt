@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { Container } from 'pixi.js';
 import type { Viewport } from 'pixi-viewport';
 import { expect, it, vi } from 'vitest';

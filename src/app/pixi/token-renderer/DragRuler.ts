@@ -143,6 +143,11 @@ export class DragRuler {
     return shown ? [] : this.view.layers.map(layer => ({ layer, visible: false }));
   }
 
+  /** Its ruler stands as at `zoom` until the returned function puts it back (`DragRulerView.standFor`). */
+  standFor(zoom: number): () => void {
+    return this.view.standFor(zoom);
+  }
+
   /** A held token can enter fog without ending its measured drag. */
   refreshVisibility(): void {
     const landing = this.landing;

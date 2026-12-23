@@ -1,0 +1,769 @@
+// A book's panel: its top row, and the reader: the side panel, the pages' text to select, their links, highlights,
+// search matches, the place a link names, and the popovers over a selection or highlight.
+@use '../kit/tokens' as *;
+@use 'sass:math';
+@use '../kit/mixins' as *;
+
+/// The side panel beside the spread.
+$side-width: 264px;
+/// A colour dot in a popover.
+$dot: 20px;
+/// A highlight's colour in the side panel's list.
+$swatch: 10px;
+
+/// Highlight colours as they lie on a printed page, the same in every theme: the page stays paper.
+$highlights: (
+  'yellow': #ffd54a,
+  'green': #8fe28f,
+  'blue': #84c8ff,
+  'pink': #ff9fd0,
+  'purple': #c9a6ff,
+);
+
+/// A search match on a page, the one gone to, and its ring: fixed, as the page stays paper under every theme.
+$found: #ffe08a;
+$found-current: #ffb23e;
+$found-ring: #a8480a;
+/// How long the matches stand once a result was gone to, and how long they take to fade (`useFoundMarks.ts` takes
+/// them away by the same times); they come in within the first of these.
+$found-in: 120ms;
+$found-hold: 2600ms;
+$found-fade: 900ms;
+/// The room between two rows of a side list: a third of the side panel's own padding (`$sidebar-padding`).
+$side-row-gap: $spacing-xs;
+
+@mixin reader {
+  .asi-importer {
+    .asi-find-start {
+      margin: $spacing-l;
+    }
+
+    // The system's label and help line read from the start edge, as fields do, in the centred card.
+    .asi-find-start__system {
+      width: min(100%, 320px);
+      text-align: start;
+    }
+
+    .asi-reader {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr);
+      height: 100%;
+    }
+
+    // The pages between the side panel at the left and a tool's panel at the right (`data-end`), each where it is open,
+    // by the grid's named lines, so each keeps its column whichever of the others stand.
+    .asi-reader__main {
+      position: relative;
+      display: grid;
+      grid-template-columns: [pages-start] minmax(0, 1fr) [pages-end];
+      min-height: 0;
+    }
+
+    .asi-reader[data-side] .asi-reader__main {
+      grid-template-columns: [side-start] var(--asi-side-width, #{$side-width}) [side-end pages-start] minmax(0, 1fr) [pages-end];
+    }
+
+    .asi-reader[data-end] .asi-reader__main {
+      grid-template-columns: [pages-start] minmax(0, 1fr) [pages-end end-start] $side-width [end-end];
+    }
+
+    .asi-reader[data-side][data-end] .asi-reader__main {
+      grid-template-columns: [side-start] var(--asi-side-width, #{$side-width}) [side-end pages-start] minmax(0, 1fr) [pages-end end-start] $side-width [end-end];
+    }
+
+    .asi-reader__main > .asi-reader-side {
+      grid-column: side;
+      grid-row: 1;
+    }
+
+    .asi-reader__main > .asi-reader__spread {
+      grid-column: pages;
+      grid-row: 1;
+    }
+
+    .asi-reader__main > .asi-reader-end {
+      grid-column: end;
+      grid-row: 1;
+    }
+
+    // The panel's own ground, as the asset manager's content beside its sidebar rail.
+    .asi-reader__spread {
+      position: relative;
+      min-width: 0;
+      min-height: 0;
+      background: var(--background-primary);
+    }
+
+    .asi-reader-side {
+      @include atlas-sidebar-rail;
+      @include atlas-flex-col($spacing-s);
+      --asi-side-ground: var(--background-secondary);
+      position: relative;
+      min-height: 0;
+    }
+
+    // Full-height invisible grab target straddling the sidebar's trailing edge, showing a hairline on hover, focus or drag.
+    .asi-reader-side__resize {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      inset-inline-end: -$spacing-xs;
+      z-index: 5;
+      width: $spacing-s;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      cursor: col-resize;
+      touch-action: none;
+
+      &::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 50%;
+        width: $border-width-l;
+        translate: -50% 0;
+        border-radius: $radius-full;
+        background: transparent;
+        pointer-events: none;
+        transition: background-color $transition-fast $transition-ease;
+      }
+
+      &:focus-visible {
+        outline: none;
+
+        &::after {
+          background: var(--interactive-accent);
+        }
+      }
+
+      &[data-dragging]::after {
+        background: var(--divider-color-hover, var(--interactive-accent));
+      }
+
+      @media (hover: hover) {
+        &:hover::after {
+          background: var(--divider-color-hover, var(--interactive-accent));
+        }
+      }
+    }
+
+    // The switch between the lists is a section of its own; a list's search and its rows are another.
+    .asi-reader-side__tabs {
+      margin-block-end: $sidebar-section-gap - $spacing-s;
+    }
+
+    // Each list's name takes the room it needs, with a narrow inset, so the longest keeps clear of the switch's edge.
+    .asi-reader-side__tabs .asi-segmented__option {
+      flex: 1 1 auto;
+      padding-inline: $spacing-xs;
+    }
+
+    .asi-reader-side__body {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      @include atlas-scrollbar;
+    }
+
+    .asi-reader-side__tree,
+    .asi-reader-side__list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    // Rows stand a third of the panel's side room apart, as the rows of Atlas's sidebar lists do, so the ground of
+    // one under the pointer never touches the next one's (the contents' rows are placed by `OUTLINE_ROW_GAP`).
+    .asi-reader-side__list,
+    .asi-reader-side__marks .asi-book-marks__rows {
+      display: flex;
+      flex-direction: column;
+      gap: $side-row-gap;
+    }
+
+    .asi-reader-side__tree .asi-reader-side__tree {
+      padding-inline-start: $spacing-m;
+    }
+
+    .asi-reader-side__tree--virtual {
+      position: relative;
+      width: 100%;
+    }
+
+    .asi-reader-side__tree-item {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      box-sizing: border-box;
+    }
+
+    // An outline entry is indented inside its row, so every row, and the highlight under the pointer, is as wide as
+    // the list whatever its depth. Its hovered/chosen highlight paints over the sidebar's opaque ground above the
+    // indentation guide lines so guides never bleed through the highlight pill.
+    .asi-reader-side__tree-item > .asi-reader-side__row {
+      position: relative;
+      z-index: 1;
+      padding-inline-start: calc(#{$spacing-s} + var(--asi-outline-indent, 0px));
+    }
+
+    .asi-reader-side__row {
+      @include atlas-flex-row($spacing-s);
+      box-sizing: border-box;
+      width: 100%;
+      min-height: var(--input-height);
+      height: auto;
+      padding: $spacing-xs $spacing-s;
+      border: none;
+      border-radius: $radius-m;
+      background: transparent;
+      box-shadow: none;
+      color: var(--text-normal);
+      font-size: $font-ui-small;
+      text-align: start;
+      white-space: normal;
+
+      @media (hover: hover) {
+        &:hover:not(:disabled) {
+          background: linear-gradient(var(--background-modifier-hover), var(--background-modifier-hover)), var(--asi-side-ground, var(--background-secondary));
+        }
+      }
+
+      &:focus-visible {
+        outline: none;
+        box-shadow: none;
+      }
+
+      &:disabled {
+        color: var(--text-faint);
+      }
+    }
+
+    // The entry the reader is at: the neutral ground of a chosen row over the row's whole width, under the pointer
+    // too, and its name a weight up.
+    .asi-reader-side__row[aria-current='true'] {
+      &,
+      &:hover:not(:disabled) {
+        background: linear-gradient($row-chosen, $row-chosen), var(--asi-side-ground, var(--background-secondary));
+      }
+
+      .asi-reader-side__text {
+        font-weight: $font-weight-medium;
+      }
+
+      .asi-reader-side__page {
+        color: var(--text-normal);
+      }
+    }
+
+    .asi-reader-side__text {
+      flex: 1 1 auto;
+      min-width: 0;
+      overflow: hidden;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+    }
+
+    .asi-reader-side__page {
+      flex: none;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .asi-reader-side__heading {
+      margin: $spacing-s $spacing-s $spacing-xs;
+      color: var(--text-muted);
+      font-size: $font-ui-smaller;
+    }
+
+    .asi-reader-side__swatch {
+      flex: none;
+      width: $swatch;
+      height: $swatch;
+      border-radius: $radius-full;
+      box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.48);
+    }
+
+    // A highlight's row is highlighted as a whole (the bookmarks' row), so the press inside it adds no tint of its own.
+    .asi-reader-side__highlight > .asi-reader-side__row {
+      flex: 1 1 auto;
+      width: auto;
+      min-width: 0;
+
+      &,
+      &:hover:not(:disabled) {
+        background: transparent;
+        @include atlas-row-body;
+      }
+    }
+
+    @each $name, $colour in $highlights {
+      .asi-reader-side__highlight[data-color='#{$name}'] .asi-reader-side__swatch {
+        background: $colour;
+      }
+    }
+
+    .asi-reader-side__marks {
+      display: flex;
+      flex-direction: column;
+    }
+
+    // The page's text: transparent words set over their print, to select and copy. Every inherited text metric is
+    // reset here to match the canvas measurement in `TextLayer.tsx`, and `tab-size: 1` matches canvas tab normalization.
+    .asi-reader-text {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      contain: strict;
+      container-type: size;
+      line-height: 1;
+      font-family: sans-serif;
+      font-style: normal;
+      font-weight: 400;
+      font-stretch: normal;
+      font-variant: normal;
+      font-kerning: none;
+      font-feature-settings: normal;
+      text-rendering: geometricPrecision;
+      word-spacing: 0;
+      tab-size: 1;
+    }
+
+    // `overflow: clip` keeps Blink's synthetic line-break selection rect inside each span's box so adjacent spans never double-tint.
+    .asi-reader-text__span {
+      position: absolute;
+      overflow: clip;
+      color: transparent;
+      white-space: pre;
+      transform-origin: 0 0;
+      cursor: text;
+      user-select: text;
+
+      &::selection {
+        background: color-mix(in oklch, var(--interactive-accent) 35%, transparent);
+      }
+    }
+
+    .asi-reader-text br::selection {
+      background: transparent;
+    }
+
+    // While a selection is made on the other page, this page's text takes none of it.
+    .asi-reader-page[data-locked] .asi-reader-text__span {
+      user-select: none;
+    }
+
+    // An overlay the page's size whose shapes are in page points (`MarkShapes.tsx`).
+    .asi-reader-marks {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      pointer-events: none;
+    }
+
+    // Highlights darken the paper as ink does, so they read alike on tinted paper.
+    .asi-reader-marks--highlights {
+      mix-blend-mode: multiply;
+    }
+
+    // Each highlight's colour, for a picture of the page that paints highlights itself (`paintHighlights.ts`).
+    & {
+      @each $name, $colour in $highlights {
+        --asi-highlight-#{$name}: #{$colour};
+      }
+    }
+
+    // A highlight shows it can be pressed: deeper under the pointer, deeper still pressed and while its popover is open.
+    .asi-reader-mark {
+      fill-opacity: 0.6;
+      transition: fill-opacity $transition-fast $transition-ease-out;
+
+      @media (prefers-reduced-motion: reduce) {
+        transition: none;
+      }
+
+      &[data-over] {
+        fill-opacity: 0.72;
+      }
+
+      &[data-pressed] {
+        fill-opacity: 0.85;
+      }
+
+      @each $name, $colour in $highlights {
+        &[data-color='#{$name}'] {
+          fill: $colour;
+        }
+      }
+
+      &[data-open] {
+        fill-opacity: 0.85;
+        stroke: color-mix(in oklch, var(--mono-100) 45%, transparent);
+        stroke-width: 1px;
+        vector-effect: non-scaling-stroke;
+      }
+    }
+
+    .asi-reader-page[data-over-highlight] :is(.asi-reader-text, .asi-reader-text__span) {
+      cursor: pointer;
+    }
+
+    // Every match of the search, laid on the page as a marker is: the print under it stays as dark as it is, on white
+    // paper and on tinted. After a result was gone to they come in at once, stand, and fade out by opacity alone; the
+    // time is the layer's, begun when the result was gone to (`FoundFade`). Without motion they stand until they are
+    // taken away. While the query is typed they stand, changing with each pause, so they take no time of their own.
+    .asi-reader-found-fade {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      mix-blend-mode: multiply;
+      animation: asi-reader-found ($found-hold + $found-fade) linear both;
+      will-change: opacity;
+
+      &[data-standing] {
+        animation: none;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        animation: none;
+      }
+    }
+
+    .asi-reader-found {
+      fill: $found;
+
+      // The one gone to: deeper, and ringed in a colour that stands off either paper.
+      &[data-current] {
+        fill: $found-current;
+        stroke: $found-ring;
+        stroke-width: 2px;
+        vector-effect: non-scaling-stroke;
+      }
+    }
+
+    .asi-reader-marks--flash {
+      animation: asi-reader-flash 1.6s ease-out forwards;
+
+      @media (prefers-reduced-motion: reduce) {
+        animation: none;
+      }
+    }
+
+    .asi-reader-flash {
+      fill: color-mix(in oklch, var(--interactive-accent) 30%, transparent);
+      stroke: var(--interactive-accent);
+      stroke-width: 2px;
+      vector-effect: non-scaling-stroke;
+    }
+
+    // A link of the PDF: unseen until the pointer finds it.
+    .asi-reader-link {
+      position: absolute;
+      height: auto;
+      min-height: 0;
+      padding: 0;
+      border: none;
+      border-radius: 2px;
+      background: transparent;
+      box-shadow: none;
+      cursor: pointer;
+
+      @media (hover: hover) {
+        &:hover {
+          background: color-mix(in oklch, var(--interactive-accent) 14%, transparent);
+        }
+      }
+
+      &:focus-visible {
+        outline: none;
+        box-shadow: none;
+      }
+    }
+
+    // A roll on the page, marked at rest by a faint underline in the accent, as Atlas marks the rolls in statblocks and
+    // notes (`.atlas-dice-link`): the pointer frames it and fills it lightly, a press fills it more.
+    .asi-reader-dice {
+      box-shadow: inset 0 -1px 0 color-mix(in oklch, var(--interactive-accent) 55%, transparent);
+      transition: background-color 100ms ease, box-shadow 100ms ease;
+
+      @media (hover: hover) {
+        &:hover {
+          background: color-mix(in oklch, var(--interactive-accent) 12%, transparent);
+          box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--interactive-accent) 55%, transparent);
+        }
+      }
+
+      &:active {
+        background: color-mix(in oklch, var(--interactive-accent) 26%, transparent);
+        box-shadow: inset 0 0 0 1px var(--interactive-accent);
+      }
+    }
+
+    // While dragging a text selection across the page, dice overlays let the pointer pass through to the text layer.
+    .asi-reader-page[data-selecting] .asi-reader-dice {
+      pointer-events: none;
+    }
+
+    // Inner clip and full-page coordinate surface (`ReaderPage.tsx`): uncropped pages keep overflow visible so tool
+    // grips stay intact; cropped pages clip cleanly to the outer page's rounded corners.
+    .asi-reader-page__clip,
+    .asi-reader-page__surface {
+      position: absolute;
+      inset: 0;
+    }
+
+    .asi-reader-page[data-cropped] {
+      .asi-reader-page__clip {
+        overflow: hidden;
+        border-radius: inherit;
+      }
+
+      .asi-reader-page__surface {
+        right: auto;
+        bottom: auto;
+      }
+
+      .asi-book-page__canvas {
+        border-radius: 0;
+      }
+    }
+
+    // Per-book page tones: match unloaded paper surface and adapt overlay blending on dark charcoal pages so
+    // highlights, search marks and text selection stay clearly legible.
+    .asi-reader-page[data-tone='sepia'] {
+      background: #f5ecd8;
+    }
+
+    .asi-reader-page[data-tone='dark'] {
+      background: #1d1d1d;
+
+      .asi-reader-marks--highlights {
+        mix-blend-mode: screen;
+      }
+
+      .asi-reader-mark {
+        fill-opacity: 0.34;
+
+        &[data-over] {
+          fill-opacity: 0.44;
+        }
+
+        &[data-pressed] {
+          fill-opacity: 0.52;
+        }
+
+        &[data-open] {
+          fill-opacity: 0.52;
+          stroke: color-mix(in oklch, #ffffff 55%, transparent);
+        }
+      }
+
+      .asi-reader-found-fade {
+        mix-blend-mode: screen;
+      }
+
+      .asi-reader-found {
+        fill-opacity: 0.3;
+
+        &[data-current] {
+          fill-opacity: 0.45;
+          stroke: $found-current;
+        }
+      }
+
+      .asi-reader-text__span::selection {
+        background: color-mix(in oklch, var(--interactive-accent) 45%, transparent);
+      }
+
+      @media (hover: hover) {
+        .asi-reader-link:hover {
+          background: color-mix(in oklch, var(--interactive-accent) 26%, transparent);
+        }
+
+        .asi-reader-dice:hover {
+          background: color-mix(in oklch, var(--interactive-accent) 20%, transparent);
+        }
+      }
+
+      .asi-reader-dice:active {
+        background: color-mix(in oklch, var(--interactive-accent) 34%, transparent);
+      }
+    }
+
+    // Its colours and actions in a row, a highlight's note under them.
+    // The outer wrapper stays unscaled so `useInsideView` measures exact layout dimensions on frame 0;
+    // the inner surface carries the compositor-only enter/exit motion.
+    .asi-reader-popover {
+      position: absolute;
+      z-index: 2;
+      box-sizing: border-box;
+      // Moved to stay inside the spread's view (`useInsideView`).
+      translate: var(--asi-popover-shift, 0px) var(--asi-popover-lift, 0px);
+      margin-block: $spacing-xs;
+      white-space: nowrap;
+      user-select: none;
+      cursor: default;
+
+      &[data-exiting] {
+        pointer-events: none;
+      }
+
+      &:not(:has(> .asi-reader-popover__surface)) {
+        @include atlas-elevated-surface;
+        @include atlas-flex-col($spacing-s);
+        padding: $spacing-s;
+      }
+    }
+
+    .asi-reader-popover__surface {
+      @include atlas-elevated-surface;
+      @include atlas-flex-col($spacing-s);
+      box-sizing: border-box;
+      padding: $spacing-s;
+      transform-origin: top center;
+    }
+
+    .asi-reader-popover[data-placement='above'] > .asi-reader-popover__surface {
+      transform-origin: bottom center;
+    }
+
+    .asi-reader-popover__row {
+      @include atlas-flex-row($spacing-s);
+    }
+
+    .asi-reader-popover__colors {
+      @include atlas-flex-row($spacing-s);
+    }
+
+    .asi-reader-popover__color {
+      flex: none;
+      width: $dot;
+      height: $dot;
+      min-height: 0;
+      padding: 0;
+      border: none;
+      border-radius: $radius-full;
+      box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.48);
+      cursor: pointer;
+      transition: transform $transition-press $transition-ease-out;
+
+      @media (hover: hover) {
+        &:hover {
+          transform: scale(1.1);
+        }
+      }
+
+      &:active {
+        transform: scale(0.94);
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        transition: none;
+
+        &:hover,
+        &:active {
+          transform: none;
+        }
+      }
+
+      &:focus-visible {
+        outline: none;
+        box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.48);
+      }
+
+      @each $name, $colour in $highlights {
+        &[data-color='#{$name}'] {
+          background: $colour;
+        }
+      }
+
+      // Colour swatches keep their fill on press (`ui-design.md`), defeating Atlas's `@layer atlas-press` tint too.
+      &[data-color] {
+        background-size: 0 0;
+      }
+
+      &[aria-pressed='true'],
+      &[aria-pressed='true']:focus-visible {
+        box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.48), 0 0 0 1.5px var(--background-primary), 0 0 0 3px var(--text-normal);
+      }
+    }
+
+    // The actions, icons alone, after the colours.
+    .asi-reader-popover__actions {
+      @include atlas-flex-row($spacing-xs);
+
+      .btn--icon {
+        width: var(--input-height);
+        height: var(--input-height);
+      }
+    }
+
+    .asi-reader-popover__actions svg {
+      width: $icon-s;
+      height: $icon-s;
+    }
+
+    // In a compact panel (`usePanelLayout`) the side panel lies over the spread's edge rather than beside it.
+    .asi-reader[data-compact] {
+      &[data-side] .asi-reader__main {
+        grid-template-columns: [pages-start] minmax(0, 1fr) [pages-end];
+      }
+
+      .asi-reader-side {
+        @include atlas-elevated-surface;
+        --asi-side-ground: var(--background-primary);
+        position: absolute;
+        inset: $spacing-s auto $spacing-s $spacing-s;
+        z-index: 3;
+        width: min(var(--asi-side-width, #{$side-width}), calc(100% - #{$spacing-s * 2}));
+        grid-row: 1;
+      }
+
+      .asi-reader-side__resize::after {
+        top: $radius-m;
+        bottom: $radius-m;
+      }
+
+      .asi-reader__main > .asi-reader__spread {
+        grid-column: pages;
+        grid-row: 1;
+      }
+    }
+  }
+
+  @keyframes asi-reader-found {
+    0% {
+      opacity: 0;
+    }
+
+    #{math.percentage(math.div($found-in, $found-hold + $found-fade))} {
+      opacity: 1;
+    }
+
+    #{math.percentage(math.div($found-hold, $found-hold + $found-fade))} {
+      opacity: 1;
+      animation-timing-function: $transition-ease;
+    }
+
+    100% {
+      opacity: 0;
+    }
+  }
+
+  @keyframes asi-reader-flash {
+    0%,
+    40% {
+      opacity: 1;
+    }
+
+    100% {
+      opacity: 0;
+    }
+  }
+}

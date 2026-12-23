@@ -135,6 +135,25 @@ describe.each([
     expect(Math.abs(part(area, 'thumb-x').getBoundingClientRect().right - (box.right - 12))).toBeLessThan(1);
   });
 
+  it('draws each thumb as a pill: every corner of what is drawn is half the thumb\'s width', async () => {
+    const area = mountArea(30, true);
+    await scrollTo(area, 100, 100);
+    const px = (value: string): number[] => value.split(' ').map(parseFloat);
+    for (const [name, across] of [['thumb-y', 'width'], ['thumb-x', 'height']] as const) {
+      const style = getComputedStyle(part(area, name));
+      const borders = { top: parseFloat(style.borderTopWidth), right: parseFloat(style.borderRightWidth), bottom: parseFloat(style.borderBottomWidth), left: parseFloat(style.borderLeftWidth) };
+      const drawn = across === 'width' ? parseFloat(style.width) - borders.left - borders.right : parseFloat(style.height) - borders.top - borders.bottom;
+      const corners = [
+        [style.borderTopLeftRadius, borders.left, borders.top], [style.borderTopRightRadius, borders.right, borders.top],
+        [style.borderBottomRightRadius, borders.right, borders.bottom], [style.borderBottomLeftRadius, borders.left, borders.bottom],
+      ] as const;
+      // What is drawn is the padding box, whose corner is the band's corner less the border on each side.
+      const inner = corners.map(([radius, side, end]) => { const [x = 0, y = x] = px(radius); return [x - side, y - end]; });
+      expect(drawn).toBe(5);
+      expect(inner).toEqual([[2.5, 2.5], [2.5, 2.5], [2.5, 2.5], [2.5, 2.5]]);
+    }
+  });
+
   it('fades the thumbs a second after the scroll', async () => {
     const area = mountArea();
     await scrollTo(area, 100);

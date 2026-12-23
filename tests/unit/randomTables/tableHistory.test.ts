@@ -11,6 +11,7 @@ import type { RandomTableSource } from '../../../src/app/types/randomTableTypes'
 import { isFiniteNumber, isRecord, isStringArray } from '../../../src/app/utils/guards';
 import { BREW_NOTE } from '../../fixtures/tableNotes';
 import { seededRandom } from '../library/fakeSync';
+import { oneRow, resolverOf, SPARK_TABLES } from './generatorFixtures';
 
 /** `readLootRoll` as Atlas 0.7 shipped it, which devices that have not updated still run. */
 function readLootRoll07(value: unknown): unknown {
@@ -57,6 +58,12 @@ describe('a roll on a Text table', () => {
     expect(first).toMatchObject({ source: ['Brew', '🗣️ Rumours in the Taproom'], notePath: 'Brew.md', roll: { die: 'd6' } });
     expect(first!.text).toMatch(/^"/);
     expect(first!.fields).toEqual([{ label: 'True?', value: expect.stringMatching(/[✅❌]/) as string, hidden: true }]);
+  });
+
+  it('rolls every table nested in each of several results', async () => {
+    const master = found(oneRow(['Appearance', 'Voice', 'Task'].map((part) => `[[Spark#${part}]]`).join(', ')), { path: 'Brew.md', index: 0, kind: 'text' });
+    const outcome = await rollCollectionTable(master, { count: 20, resolver: resolverOf(SPARK_TABLES), random: seededRandom(3) });
+    expect(outcome.results.map((result) => result.text)).toEqual(Array.from({ length: 20 }, () => 'Appearance one with Appearance two, Voice one with Voice two, Task one with Task two'));
   });
 
   it('survives a write and a read of the history file', async () => {

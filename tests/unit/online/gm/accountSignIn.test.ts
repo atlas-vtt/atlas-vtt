@@ -268,6 +268,9 @@ describe('the account in words', () => {
   it('names the plan and the account', () => {
     expect(planText({ plan: 'beta', maxPlayers: 12, endsAt: null })).toBe('Early access · up to 12 players');
     expect(planText({ plan: 'free', maxPlayers: 2, endsAt: null })).toBe('Free · up to 2 players');
+    expect(planText({ plan: 'legend', maxPlayers: 12, endsAt: null })).toBe('Legend · up to 12 players');
+    expect(planText({ plan: 'mythos', maxPlayers: 12, endsAt: null })).toBe('Mythos · up to 12 players');
+    expect(planText({ plan: 'founder', maxPlayers: 12, endsAt: null })).toBe('Founder · up to 12 players');
     expect(accountText(MARA)).toBe('Mara (@mara)');
     expect(accountText({ ...MARA, name: 'mara' })).toBe('@mara');
   });

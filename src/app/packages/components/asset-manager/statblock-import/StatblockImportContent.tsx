@@ -36,13 +36,14 @@ function ScanSkeleton(): React.JSX.Element {
 
 interface Props {
   app: App;
+  collection?: string;
   queuedPaths: readonly string[];
   onAdd: (images: PreviewImage[]) => void;
   onClose: () => void;
   controller: AbortController;
   onRunningChange?: (running: boolean) => void;
 }
-export function StatblockImportContent({ app, queuedPaths, onAdd, onClose, controller, onRunningChange }: Props): React.JSX.Element {
+export function StatblockImportContent({ app, collection, queuedPaths, onAdd, onClose, controller, onRunningChange }: Props): React.JSX.Element {
   const importer = useMemo(() => new StatblockTokenImportService(app), [app]);
   const [rows, setRows] = useState<StatblockImportCandidate[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -65,16 +66,16 @@ export function StatblockImportContent({ app, queuedPaths, onAdd, onClose, contr
     setLoading(true);
     setError('');
     clearScan();
-    void importer.scan(controller.signal, reportScan).then(next => {
+    void importer.scan(controller.signal, reportScan, collection).then(next => {
       if (!mounted || controller.signal.aborted) return;
       setRows(next);
       setLayout('');
-      setSelected(new Set(next.filter(row => row.status === 'ready' && !queuedRef.current.has(row.path)).map(row => row.path)));
+      setSelected(new Set(next.filter(row => row.status === 'ready' && !row.otherCollections?.length && !queuedRef.current.has(row.path)).map(row => row.path)));
     }).catch((reason: unknown) => {
       if (mounted) setError(reason instanceof Error ? reason.message : t('sbImport.scanFailed'));
     }).finally(() => { if (mounted) setLoading(false); });
     return () => { mounted = false; };
-  }, [app, importer, controller, scanVersion, clearScan, reportScan]);
+  }, [app, importer, controller, collection, scanVersion, clearScan, reportScan]);
 
   const scopedRows = rows.filter(row => !layout || (row.layoutName ?? t('sbImport.unspecified')) === layout);
   const selectedRows = scopedRows.filter(row => selected.has(row.path) && !queued.has(row.path));

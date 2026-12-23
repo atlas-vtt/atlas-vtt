@@ -41,7 +41,7 @@ function moveEntries(asset: AnyAsset, selectedAssets: AnyAsset[], deps: AssetCon
   return entries;
 }
 
-function tagsEntry(asset: AnyAsset, deps: AssetContextMenuDeps): ContextMenuEntry {
+export function tagsEntry(asset: AnyAsset, deps: AssetContextMenuDeps): ContextMenuEntry {
   return {
     type: 'item',
     label: t('am.menu.tags'),

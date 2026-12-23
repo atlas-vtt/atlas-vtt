@@ -1,0 +1,23 @@
+// The bookmark ribbon hanging from a bookmarked page's top edge (`BookmarkRibbon.tsx`): clipped at the page's top edge
+// so its drop-in and retract emerge from the paper itself, taking no pointer events so text, links and highlights under
+// it stay reachable.
+
+@mixin bookmark-ribbon {
+  .asi-importer {
+    .asi-bookmark-ribbon {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      border-radius: inherit;
+      pointer-events: none;
+    }
+
+    .asi-bookmark-ribbon__mark {
+      position: absolute;
+      top: 0;
+      display: block;
+      overflow: visible;
+      pointer-events: none;
+    }
+  }
+}

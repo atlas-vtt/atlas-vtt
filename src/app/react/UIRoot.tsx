@@ -26,6 +26,7 @@ import { MeasureToolBar } from '../packages/components/toolbar/MeasureToolBar';
 import { FogToolBar } from '../packages/components/toolbar/FogToolBar';
 import { FloorPositionBar } from './components/levels/FloorPositionBar';
 import { DMScreenFromStore } from './components/DMScreen';
+import { useViewCover } from './viewCover';
 import { DungeonGeneratorOverlay } from '../packages/components/dungeon-generator/DungeonGeneratorOverlay';
 import { InitiativeTracker } from './components/InitiativeTracker';
 import { DiceRollLog } from './components/dice-log/DiceRollLog';
@@ -88,6 +89,8 @@ export const UIRoot: React.FC<UIRootProps> = ({ app, view, pixiApp }) => {
   const setHotkeyHelpOpen = useAtlasStore(s => s.setHotkeyHelpOpen);
 
   useMapNavigationHotkeys(view, store, settings);
+  // A plugin's overlay beside the view lies under what Atlas shows over the whole view.
+  useViewCover(view?.containerEl ?? null);
 
   const switchTab = (tabId: string): void => {
     if (view) runInBackground(view.switchToTab(tabId), 'Switching scene tab');

@@ -1,13 +1,14 @@
 import { useEffect, type RefObject } from 'react';
 import { Scope, type App } from 'obsidian';
-import { tabs, type Tab } from '../types';
+import type { Tab } from '../types';
 import { useStableCallback } from '../../../../react/hooks/useStableCallback';
+import { useShownTabs } from './useBooksTab';
 
 const SEARCH_INPUT = '.atlas-asset-manager-search input';
 
 /**
- * The asset manager's Cmd/Ctrl shortcuts (Ctrl off macOS): F focuses the search, 1 to 5 switch
- * to the tabs in their order, N opens the Create menu. Obsidian binds all of them (Search current
+ * The asset manager's Cmd/Ctrl shortcuts (Ctrl off macOS): F focuses the search, 1 to 6 switch
+ * to the shown tabs in their order, N opens the Create menu. Obsidian binds all of them (Search current
  * file, Go to tab #n, New note) and handles them before any listener of ours, so they sit in a key
  * scope, which Obsidian asks first; it is pushed only while the manager is open with no dialog of
  * its own over it. Their controls show them in their tooltips (`modShortcut`).
@@ -21,6 +22,7 @@ export function useAssetManagerShortcuts(
 ): void {
   const onTab = useStableCallback(changeTab);
   const onCreate = useStableCallback(openCreateMenu);
+  const tabs = useShownTabs();
 
   useEffect(() => {
     if (!active) return undefined;
@@ -43,5 +45,5 @@ export function useAssetManagerShortcuts(
     });
     app.keymap.pushScope(scope);
     return () => app.keymap.popScope(scope);
-  }, [app, active, container, onTab, onCreate]);
+  }, [app, active, container, onTab, onCreate, tabs]);
 }

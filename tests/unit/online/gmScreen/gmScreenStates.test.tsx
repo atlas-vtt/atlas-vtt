@@ -3,6 +3,7 @@ import React from 'react';
 import { MotionGlobalConfig } from 'framer-motion';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { LINK_TAKEN_TEXT } from '../../../../src/app/online/gm/createdTable.ts';
 import { setGmScreenHost } from '../../../../src/app/online/gmScreen/gmScreenSlot.ts';
 import { GmScreenControl } from '../../../../src/app/online/gmScreen/ui/GmScreenControl';
 import { CLOSE } from '../../../../src/app/online/protocol/index.ts';
@@ -47,7 +48,7 @@ describe('Sidekick\'s panel in each of its states', () => {
     let answer = (): void => undefined;
     const rig = sessionRig(null, (code) => new Promise((resolve) => (answer = () => resolve({ room: { code, secret: 'room-secret-0123456789abcdef', maxPlayers: 4, kind: 'gm-screen' } }))));
     await hosted(rig.session);
-    render(<GmScreenControl />);
+    render(<GmScreenControl viewStore={{}} />);
     fireEvent.click(screen.getByRole('button', { name: 'Start Sidekick' }));
     expect(within(panel()).getByText(/Your phone or tablet as a second screen/)).toBeTruthy();
     fireEvent.click(within(panel()).getByRole('button', { name: 'Start Sidekick' }));
@@ -71,6 +72,32 @@ describe('Sidekick\'s panel in each of its states', () => {
     expect(within(panel()).getByRole('status').textContent).toBe('Sidekick was started in another vault or on another computer, so it stopped here.');
     expect(within(panel()).getByRole('button', { name: 'Start Sidekick' })).toBeTruthy();
     expect(within(panel()).getByRole('button', { name: /Devices/ }).textContent).toBe('Devices1');
+  });
+
+  it('refused a link another account holds, offers a new link in place of Start and starts on it', async () => {
+    const asked: string[] = [];
+    const rig = sessionRig(null, (code) => {
+      asked.push(code);
+      return Promise.resolve(asked.length === 1 ? { refused: LINK_TAKEN_TEXT } : { room: { code, secret: 'room-secret-0123456789abcdef', maxPlayers: 4, kind: 'gm-screen' } });
+    });
+    await hosted(rig.session);
+    render(<GmScreenControl viewStore={{}} />);
+    await startedFromPanel(rig, false);
+    expect(within(panel()).getByRole('status').textContent).toBe(LINK_TAKEN_TEXT);
+    expect(within(panel()).queryByRole('button', { name: 'Start Sidekick' })).toBeNull();
+    // It stands where Start stood: a second press meant for Start does nothing
+    fireEvent.click(within(panel()).getByRole('button', { name: 'New link' }));
+    expect(asked).toHaveLength(1);
+    await armed();
+    await act(async () => {
+      fireEvent.click(within(panel()).getByRole('button', { name: 'New link' }));
+      await rig.settle();
+    });
+    expect(asked).toHaveLength(2);
+    expect(asked[1]).not.toBe(asked[0]);
+    act(() => rig.socket().welcome());
+    expect(within(panel()).getByText('Scan with your phone or tablet.')).toBeTruthy();
+    expect(within(panel()).queryByText(LINK_TAKEN_TEXT)).toBeNull();
   });
 
   it('makes a new link at once while no device is allowed', async () => {

@@ -1,0 +1,96 @@
+@use '../../../styles/kit/tokens' as *;
+@use '../../../styles/kit/mixins' as *;
+
+// The Select primitive (Select.tsx): a styled replacement for the native <select>.
+.asi-importer {
+  .asi-select {
+    position: relative;
+    width: 100%;
+
+    &.asi-open { z-index: $z-popover; }
+  }
+
+  .asi-select-trigger {
+    @include atlas-select-trigger;
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    &:focus-visible {
+      border-color: var(--background-modifier-border-focus) !important;
+    }
+  }
+
+  .asi-select-value {
+    @include atlas-truncate;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .asi-select-placeholder {
+    color: var(--text-muted);
+  }
+
+  .asi-select-chevron {
+    flex-shrink: 0;
+    width: $icon-s;
+    height: $icon-s;
+    color: var(--text-muted);
+    transition: transform $transition-fast $transition-ease;
+
+    &.asi-rotated { transform: rotate(180deg); }
+  }
+
+  .asi-select-content {
+    @include atlas-select-popover;
+    @include atlas-flex-col($gap: 2px);
+    padding: $spacing-xs;
+    overflow-y: auto;
+  }
+
+  .asi-select-option {
+    @include atlas-select-option;
+  }
+
+  .asi-select-group {
+    padding: $spacing-s $spacing-s $spacing-xs;
+    font-size: $font-ui-smaller;
+    color: var(--text-muted);
+
+    &:first-child { padding-top: $spacing-xs; }
+  }
+
+  .asi-select-separator {
+    margin: $spacing-xs 0;
+    border-top: 1px solid var(--background-modifier-border);
+  }
+
+  .asi-select-option-text {
+    @include atlas-truncate;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .asi-select-check {
+    flex-shrink: 0;
+    width: $icon-xs;
+    height: $icon-xs;
+    color: var(--text-normal);
+    opacity: 0;
+    transform: scale(0.8);
+    transition: opacity $transition-fast $transition-ease, transform $transition-fast $transition-ease;
+  }
+
+  .asi-select-option.asi-selected .asi-select-check {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .asi-select-content,
+    .asi-select-chevron,
+    .asi-select-check { transition: none; }
+  }
+}

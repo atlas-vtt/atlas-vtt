@@ -5,6 +5,7 @@ import { fakeQueries } from '../../mocks/fakeLootQueries';
 import { createInMemoryApp, type InMemoryApp } from '../../mocks/inMemoryVault';
 import { TableNoteReader, type CollectionTable } from '../../../src/app/randomTables/TableNoteReader';
 import type { RandomTableSource } from '../../../src/app/types/randomTableTypes';
+import { rollCollectionTable } from '../../../src/app/randomTables/tableResults';
 import { BREW_NOTE } from '../../fixtures/tableNotes';
 
 vi.mock('../../../src/app/loot/lootQueryView', () => import('../../mocks/fakeLootQueries'));
@@ -156,6 +157,48 @@ describe('a master table over Base views and a note table', () => {
     await settled(h);
     expect(await h.reader.resolver.resolve('Weapons', 'Master.md')).toMatchObject({ kind: 'table', generator: { name: 'Arms', noteName: 'Weapons' } });
     expect(await h.reader.resolver.resolve('Coins', 'Master.md')).not.toHaveProperty('generator');
+    h.reader.stop();
+  });
+
+  it('never mistakes a shifted table for a deleted Items table that used to hold its index', async () => {
+    const note = '## Rumours\n\n| d4 | Rumour |\n| --- | --- |\n| 1-4 | Fire |\n';
+    const h = harness({ 'Brew.md': note, 'Master.md': '' });
+    h.reader.setSources([
+      { path: 'Brew.md', table: 'Removed', index: 0, kind: 'items' },
+      { path: 'Brew.md', table: 'Rumours', index: 1, kind: 'text' },
+    ]);
+    await settled(h);
+    expect(await h.reader.resolver.resolve('Brew#Rumours', 'Master.md')).not.toHaveProperty('items');
+    h.reader.stop();
+  });
+});
+
+describe('a note the collection does not list, which its tables link', () => {
+  const PEOPLE = '## People\n\n| Part | Result |\n| --- | --- |\n| Look | [[Spark#Look]] |\n| Voice | [[Spark#Voice]] |\n';
+  const spark = (tone: string): string => [
+    '## Look\n\n| d1 | Look |\n| --- | --- |\n| 1 | [[#Physique]] with [[#Dress]] garb |\n',
+    '## Physique\n\n| d1 | Physique |\n| --- | --- |\n| 1 | Robust |\n',
+    '## Dress\n\n| d1 | Dress |\n| --- | --- |\n| 1 | Gaudy |\n',
+    `## Voice\n\n| d1 | Voice |\n| --- | --- |\n| 1 | ${tone} |\n`,
+  ].join('\n');
+  const reads = (h: Harness, path: string): number =>
+    vi.mocked(h.app.vault.cachedRead).mock.calls.filter(([file]) => file.path === path).length;
+
+  it('is read once for every link of a roll, and again once it is edited', async () => {
+    const h = harness({ 'Parent.md': PEOPLE, 'Spark.md': spark('Booming') });
+    h.reader.setSources([{ path: 'Parent.md', index: 0, kind: 'generator' }]);
+    const [people] = await settled(h);
+
+    const first = await rollCollectionTable(people!, { count: 10, resolver: h.reader.resolver });
+    expect(first.results).toHaveLength(10);
+    expect(first.results.every((result) => result.fields?.map((field) => field.value).join() === 'Robust with Gaudy garb,Booming')).toBe(true);
+    expect(reads(h, 'Spark.md')).toBe(1);
+
+    h.files.set('Spark.md', spark('Whispering'));
+    h.emit('modify', new TFile('Spark.md'));
+    const again = await rollCollectionTable(people!, { count: 1, resolver: h.reader.resolver });
+    expect(again.results[0]!.fields?.[1]?.value).toBe('Whispering');
+    expect(reads(h, 'Spark.md')).toBe(2);
     h.reader.stop();
   });
 });

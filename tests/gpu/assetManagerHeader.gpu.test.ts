@@ -6,7 +6,6 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from 'obsidian';
 import { Header, type HeaderProps } from '../../src/app/packages/components/asset-manager/components/Header';
-import { NavigationHistory } from '../../src/app/packages/components/asset-manager/NavigationHistory';
 
 /** The Obsidian variables the header's sizes come from, at their default values. */
 const OBSIDIAN = `
@@ -21,7 +20,7 @@ const SLACK = 0.5;
 
 const noop = (): void => undefined;
 
-function headerProps(tokens: number): HeaderProps {
+function headerProps(more: Partial<HeaderProps> = {}): HeaderProps {
   return {
     app: new App(),
     search: '',
@@ -29,16 +28,11 @@ function headerProps(tokens: number): HeaderProps {
     query: { suggestionsFor: () => null, commit: (text) => text, chips: [], activeCount: 0, panel: null, reset: noop },
     activeTab: 'tokens',
     onTabChange: noop,
-    assetCounts: { scenes: 12, maps: 34, encounters: 5, tokens, party: 4 },
     onCreateFolder: noop,
     sidebarToggleLabel: 'Hide sidebar',
     onToggleSidebar: noop,
-    sel: {
-      navigationHistory: new NavigationHistory(),
-      handleNavigateBack: noop,
-      handleNavigateForward: noop,
-    },
     onShowArmarium: noop,
+    ...more,
   };
 }
 
@@ -60,7 +54,7 @@ function layoutProblems(header: HTMLElement): string[] {
   const bounds = header.getBoundingClientRect();
   const controls = shownControls(header).map((control) => ({ name: control.className, rect: control.getBoundingClientRect() }));
   const problems: string[] = [];
-  if (controls.length < 5) problems.push(`only ${controls.length} controls found`);
+  if (controls.length < 4) problems.push(`only ${controls.length} controls found`);
   controls.forEach((a, index) => {
     if (a.rect.left < bounds.left - SLACK || a.rect.right > bounds.right + SLACK) problems.push(`${a.name} leaves the header`);
     for (const b of controls.slice(index + 1)) {
@@ -78,9 +72,9 @@ describe('the asset manager header', () => {
   let host: HTMLElement;
   let root: Root;
 
-  const show = async (width: number, tokens = 412): Promise<HTMLElement> => {
+  const show = async (width: number, more: Partial<HeaderProps> = {}): Promise<HTMLElement> => {
     host.style.width = `${width}px`;
-    flushSync(() => root.render(React.createElement(Header, headerProps(tokens))));
+    flushSync(() => root.render(React.createElement(Header, headerProps(more))));
     // Resize observers report between layout and paint.
     await nextFrame();
     await nextFrame();
@@ -103,25 +97,36 @@ describe('the asset manager header', () => {
     style.remove();
   });
 
-  it.each([
-    ['small counts', 412],
-    ['large counts', 98765],
-  ])('keeps its controls apart and inside it at every width, with %s', async (_what, tokens) => {
+  it('keeps its controls apart and inside it at every width', async () => {
     const problems: string[] = [];
     for (let width = 1500; width >= 280; width -= 12) {
-      const header = await show(width, tokens);
+      const header = await show(width);
       problems.push(...layoutProblems(header).map((problem) => `${width}px: ${problem}`));
     }
     expect(problems).toEqual([]);
   });
 
   it('follows its content, not only its width', async () => {
-    const header = await show(860, 4);
+    const header = await show(860);
     const before = shownControls(header).length;
-    await show(860, 98765);
+    await show(860, { armarium: { onBack: noop, onReload: noop, page: 'https://example.com', onShare: noop } });
     expect(layoutProblems(header)).toEqual([]);
-    await show(860, 4);
+    await show(860);
     expect(shownControls(header)).toHaveLength(before);
+  });
+
+  it('names each tab and nothing more, and spaces the names evenly', async () => {
+    const header = await show(1400);
+    const tabs = Array.from(header.querySelectorAll<HTMLElement>('.atlas-asset-manager-tabs .atlas-tab-button:not(.atlas-tab-button--icon)'));
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['Scenes', 'Maps', 'Encounters', 'Tokens', 'Players']);
+    const names = tabs.map((tab) => tab.querySelector('.atlas-tab-label')!.getBoundingClientRect());
+    const gaps = names.slice(1).map((name, index) => name.left - names[index]!.right);
+    gaps.forEach((gap) => expect(Math.abs(gap - gaps[0]!)).toBeLessThanOrEqual(SLACK));
+  });
+
+  it('names the current tab alone once the tabs fold', async () => {
+    const header = await show(600);
+    expect(header.querySelector('.atlas-am-tab-menu-trigger')?.textContent).toBe('Tokens');
   });
 
   it('shows the tabs side by side when there is room and one row of controls when there is not', async () => {
@@ -131,6 +136,16 @@ describe('the asset manager header', () => {
     expect(narrow.querySelector('.atlas-asset-manager-tabs')?.getClientRects()).toHaveLength(0);
     const tops = new Set(shownControls(narrow).map((control) => Math.round(control.getBoundingClientRect().top + control.offsetHeight / 2)));
     expect(tops.size).toBe(1);
+  });
+
+  it('keeps the tabs side by side down to a 680px header', async () => {
+    let folded = 0;
+    for (let width = 1100; width >= 600 && folded === 0; width -= 2) {
+      const header = await show(width);
+      if (header.querySelector('.atlas-asset-manager-tabs')?.getClientRects().length === 0) folded = width;
+    }
+    expect(folded).toBeGreaterThan(0);
+    expect(folded).toBeLessThan(680);
   });
 
   it.each([1500, 1200, 1000, 900])('puts the tabs right after the navigation and the search at its end at %ipx', async (width) => {
@@ -153,7 +168,7 @@ describe('the asset manager header', () => {
     const opacity = getComputedStyle(field).opacity;
     expect(opacity).toBe(getComputedStyle(field).position === 'absolute' ? '0' : '1');
 
-    flushSync(() => root.render(React.createElement(Header, headerProps(413))));
+    flushSync(() => root.render(React.createElement(Header, headerProps({ search: 'a' }))));
     expect(getComputedStyle(field).opacity).toBe(opacity);
     expect(header.getAnimations({ subtree: true })).toHaveLength(0);
   });
@@ -163,7 +178,7 @@ describe('the asset manager header', () => {
     const trigger = header.querySelector<HTMLElement>('.atlas-am-tab-menu-trigger');
     trigger?.focus();
     expect(document.activeElement).toBe(trigger);
-    await show(590, 413);
+    await show(590, { search: 'a' });
     await nextFrame();
     expect(document.activeElement).toBe(trigger);
   });

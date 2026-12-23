@@ -42,7 +42,7 @@ export function templateOffers({ roles, templates, preferred, changedAt }: Offer
   if (preferredEntry) offers.push({ templateId: preferredEntry.template.id, label: preferredEntry.name, detail: t('statblockEditor.offer.editing') });
   for (const role of roles) offers.push({ templateId: role.templateId, roleId: role.roleId, label: role.name, detail: role.templateName });
   const taken = new Set(offers.map((offer) => offer.templateId));
-  const vault = templates.filter((entry) => !entry.builtIn && entry.status === 'ok' && !taken.has(entry.template.id))
+  const vault = templates.filter((entry) => !entry.builtIn && !taken.has(entry.template.id))
     .sort((a, b) => changedAt(b) - changedAt(a));
   for (const entry of vault) offers.push({ templateId: entry.template.id, label: entry.name, detail: t('statblockEditor.offer.yours') });
   for (const entry of templates.filter((candidate) => candidate.builtIn && !taken.has(candidate.template.id))) {

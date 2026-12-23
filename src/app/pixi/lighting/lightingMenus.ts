@@ -6,6 +6,7 @@ import { openContextMenuGlobal, type ContextMenuEntry } from '../../react/root/C
 import type { DoorPlacement } from '../vision/DoorPlacement';
 import type { WallInteraction } from '../vision/WallInteraction';
 import type { WallRenderer } from '../vision/WallRenderer';
+import { lightEdits } from './lightEdits';
 import { splitWall } from './wallEdits';
 import { removeDoor, removeJoint } from './wallJoints';
 import { t } from '../../i18n';
@@ -20,20 +21,29 @@ export interface LightingMenuContext {
   lightAt: (worldX: number, worldY: number) => string | null;
 }
 
-export function showLightMenu(context: LightingMenuContext, lightId: string, screenX: number, screenY: number): void {
-  const light = readLight(levelObjects(context.store.getState()).lights[lightId]);
-  if (!light) return;
-  const entries: ContextMenuEntry[] = [
-    { type: 'item', label: t('light.configure'), icon: 'settings', onClick: () => context.store.getState().openLightPopover(lightId) },
+/**
+ * What a light's menu offers: its popover, to turn it off or on, and to delete it. Where it is one
+ * of several selected lights, turning off and deleting reach every one of them, as in its popover.
+ */
+export function lightMenuEntries(store: ViewAtlasStore, lightId: string): ContextMenuEntry[] {
+  const light = readLight(levelObjects(store.getState()).lights[lightId]);
+  if (!light) return [];
+  const edits = lightEdits(store, lightId);
+  return [
+    { type: 'item', label: t('light.configure'), icon: 'settings', onClick: () => store.getState().openLightPopover(lightId) },
     {
       type: 'item',
       label: light.hidden ? t('light.turnOn') : t('light.turnOff'),
       icon: light.hidden ? 'lightbulb' : 'lightbulb-off',
-      onClick: () => context.store.getState().patchObject('lights', lightId, { hidden: !light.hidden }),
+      onClick: () => edits.set({ hidden: !light.hidden }),
     },
-    { type: 'item', label: t('light.delete'), icon: 'trash-2', onClick: () => context.store.getState().removeObjects([lightId]) },
+    { type: 'item', label: t('light.delete'), icon: 'trash-2', onClick: edits.remove },
   ];
-  openContextMenuGlobal(entries, { x: screenX, y: screenY });
+}
+
+export function showLightMenu(context: LightingMenuContext, lightId: string, screenX: number, screenY: number): void {
+  const entries = lightMenuEntries(context.store, lightId);
+  if (entries.length > 0) openContextMenuGlobal(entries, { x: screenX, y: screenY });
 }
 
 /** What a door offers: to open or close it, and to lock it; a locked door only to unlock it. Nothing for a wall that is no door. */

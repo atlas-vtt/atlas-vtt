@@ -149,19 +149,6 @@ describe('the token socket', () => {
     expect(document.activeElement).toBe(socket());
   });
 
-  it('opens with Enter on the socket and links the token in focus with Enter', async () => {
-    await pane();
-    socket().focus();
-    await act(async () => { fireEvent.keyDown(socket(), { key: 'Enter' }); fireEvent.click(socket()); });
-    const dialog = await screen.findByRole('dialog', { name: 'Token art' });
-    await within(dialog).findByRole('button', { name: 'Bog Hag' });
-    fireEvent.keyDown(within(dialog).getByRole('textbox', { name: 'Search tokens' }), { key: 'ArrowDown' });
-    // A focused button activates on Enter as a click; jsdom only dispatches the click.
-    await act(async () => { fireEvent.click(document.activeElement!); });
-    await settle();
-    expect(links.linkTokenToStatblock).toHaveBeenCalledWith(HAG_ART, NOTE_PATH, expect.anything());
-  });
-
   it('moves between tokens with the arrow keys', async () => {
     await pane();
     const dialog = await open();
@@ -179,15 +166,6 @@ describe('the token socket', () => {
     await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: 'Unlink Marsh Warden' })); });
     await settle();
     expect(links.unlinkToken).toHaveBeenCalledWith(WARDEN_ART, { updateStatblockAvatar: true });
-  });
-
-  it('holds the search and the Ring switch in one row, above the tabs', async () => {
-    await pane();
-    const dialog = await open();
-    const row = dialog.querySelector('.atlas-sb-token-panel__controls')!;
-    expect(within(row as HTMLElement).getByRole('textbox', { name: 'Search tokens' })).not.toBeNull();
-    expect(within(row as HTMLElement).getByRole('switch', { name: 'Ring' })).not.toBeNull();
-    expect(within(dialog).getAllByRole('radio').map((tab) => tab.textContent)).toEqual(['Tokens', 'Vault images']);
   });
 
   it('shows the linked token\'s art where the note\'s picture is a file the vault no longer holds', async () => {

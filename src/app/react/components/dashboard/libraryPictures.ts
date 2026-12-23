@@ -8,6 +8,7 @@ import { firstLevelId, resolveLevel } from '../../../levels/sceneLevels';
 import type { Asset } from '../../../services/AssetService';
 import { mapThumbnailPath } from '../../../utils/dataFileMigration';
 import { artSrc, whenArtSrc } from '../../../services/artStills';
+import { REFRESH_ASSETS, SCENE_THUMBNAIL_UPDATED } from '../../../services/assetEvents';
 
 /** A scene's thumbnail as a vault resource URL, or null when it has none yet. */
 export function sceneThumbnailUrl(app: App, mapPath: string): string | null {
@@ -70,7 +71,7 @@ export function useWorldMaps(app: App): WorldMapChoices {
         });
     };
     load();
-    const refs = [app.workspace.on('atlas-vtt:refresh-assets', load), app.workspace.on('atlas-vtt:scene-thumbnail-updated', load)];
+    const refs = [app.workspace.on(REFRESH_ASSETS, load), app.workspace.on(SCENE_THUMBNAIL_UPDATED, load)];
     return () => {
       current = false;
       for (const ref of refs) app.workspace.offref(ref);

@@ -1,0 +1,47 @@
+// The search of all books: another book's row in a book's list, and the search on its own in a window of Obsidian's.
+@use '../kit/tokens' as *;
+@use '../kit/mixins' as *;
+
+@mixin shelf-find {
+  .asi-importer {
+    .asi-book-find__hit {
+      // Another book that holds the search: its name set as a page's head is, and a result itself.
+      &[data-kind='book'] .asi-book-find__label {
+        font-weight: $font-weight-semibold;
+      }
+    }
+
+    // The search of all books on its own, in a window of Obsidian's: the field over the whole width, the books under
+    // it in the window itself, which is the one surface.
+    &.asi-shelf-modal {
+      width: min(560px, 92vw);
+      padding: $spacing-m;
+
+      .modal-close-button {
+        display: none;
+      }
+    }
+
+    .asi-shelf-find {
+      @include atlas-flex-col($spacing-s);
+      max-width: none;
+
+      .asi-book-find__field {
+        width: 100%;
+      }
+    }
+
+    .asi-shelf-find__results {
+      @include atlas-flex-col(0);
+      min-height: 0;
+
+      .asi-book-find__list {
+        max-height: min(56vh, 480px);
+      }
+
+      &:empty {
+        display: none;
+      }
+    }
+  }
+}

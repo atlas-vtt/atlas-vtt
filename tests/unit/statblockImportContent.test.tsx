@@ -66,3 +66,29 @@ it('mounts only the rows in view of a large bestiary', async () => {
   expect(mounted.length).toBeGreaterThan(0);
   expect(mounted.length).toBeLessThan(50);
 });
+it('keeps notes imported in another collection tickable with a hint naming that collection', async () => {
+  fake.scan.mockResolvedValue([
+    {
+      name: 'Goblin',
+      path: 'Bestiary/Goblin.md',
+      imagePath: 'goblin.webp',
+      status: 'ready',
+      detail: 'Already in Bestiary. You can also import it into this collection.',
+      otherCollections: ['Bestiary'],
+      layoutName: 'Basic 5e Layout',
+    },
+  ]);
+  const { app } = createInMemoryApp({ files: { 'goblin.webp': 'art' } });
+  app.vault.getResourcePath = (p: { path: string }) => p.path;
+  const onAdd = vi.fn();
+  render(<StatblockImportContent app={app} collection="Campaign" queuedPaths={[]} onAdd={onAdd} onClose={vi.fn()} controller={new AbortController()} />);
+  const checkbox = await screen.findByRole('checkbox', { name: 'Select Goblin' }) as HTMLInputElement;
+  expect(fake.scan).toHaveBeenCalledWith(expect.any(AbortSignal), expect.any(Function), 'Campaign');
+  expect(checkbox.disabled).toBe(false);
+  expect(checkbox.checked).toBe(false);
+  const status = screen.getByText('In Bestiary');
+  expect(document.getElementById(status.getAttribute('aria-describedby') ?? '')?.textContent).toContain('Bestiary');
+  fireEvent.click(checkbox);
+  fireEvent.click(screen.getByRole('button', { name: 'Add 1 to import' }));
+  await waitFor(() => expect(onAdd).toHaveBeenCalledWith([expect.objectContaining({ name: 'Goblin', statblockPath: 'Bestiary/Goblin.md' })]));
+});

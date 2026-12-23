@@ -79,4 +79,5 @@ export const settings = {
   "settings.navigation.fingersPanHint": "La penna disegna, dipinge e misura. Un dito sposta la mappa e un tocco posiziona comunque ciò che posiziona lo strumento.",
   "settings.navigation.fingersTool": "Usa lo strumento",
   "settings.navigation.fingersToolHint": "Un dito disegna, dipinge e misura, come la penna. Due dita spostano e ingrandiscono.",
+  "settings.optionalTabs.heading": "Schede facoltative",
 } satisfies Translation;

@@ -2,15 +2,12 @@ import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 
 import { Button } from '../../../../packages/components/primitives/button';
 import { serializeTemplate } from '../../../format/templateFormat';
 import { useTemplateEditor } from '../editorContext';
-import { readOnlyMessage } from '../sessionEdit';
-import { readTemplateJson, saysTheSame, type JsonReading } from './templateJson';
+import { readTemplateJson, saysTheSame } from './templateJson';
 import { t } from '../../../../i18n';
 import './json.scss';
 
 /** How long typing pauses before a valid text is taken. */
 export const APPLY_DELAY_MS = 400;
-
-const UNREAD: JsonReading = { template: null, problems: [] };
 
 /**
  * The whole template as JSON, in the note's column beside the card, for what
@@ -21,12 +18,12 @@ const UNREAD: JsonReading = { template: null, problems: [] };
  */
 export function TemplateJsonEditor({ onDone }: { onDone: () => void }): React.JSX.Element {
   const { session, snapshot } = useTemplateEditor();
-  const { template, readOnly } = snapshot;
+  const { template } = snapshot;
   const labelId = useId();
   const field = useRef<HTMLTextAreaElement>(null);
   const fileText = useMemo(() => serializeTemplate(template), [template]);
   const [text, setText] = useState(fileText);
-  const reading = useMemo(() => (readOnly ? UNREAD : readTemplateJson(text, template.id)), [readOnly, text, template.id]);
+  const reading = useMemo(() => readTemplateJson(text, template.id), [text, template.id]);
 
   useEffect(() => {
     setText((typed) => (saysTheSame(readTemplateJson(typed, template.id), fileText) ? typed : fileText));
@@ -48,21 +45,18 @@ export function TemplateJsonEditor({ onDone }: { onDone: () => void }): React.JS
   useEffect(() => take, [take]);
   useEffect(() => field.current?.focus({ preventScroll: true }), []);
 
-  const locked = readOnlyMessage(snapshot);
-  const refused = !readOnly && reading.template === null;
+  const refused = reading.template === null;
   return (
     <div className="atlas-te-json" data-te-region="json">
       <div className="atlas-te-json__head">
         <span id={labelId} className="atlas-te-json__title">{t('templateEditor.json.title')}</span>
         <Button type="button" variant="default" size="sm" onClick={onDone}>{t('templateEditor.done')}</Button>
       </div>
-      {locked && <p className="atlas-te-json__note">{locked}</p>}
       <textarea
         ref={field}
         className="atlas-te-json__text"
         aria-labelledby={labelId}
         value={text}
-        readOnly={readOnly}
         spellCheck={false}
         autoCapitalize="off"
         autoCorrect="off"

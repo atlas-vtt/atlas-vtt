@@ -6,6 +6,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { LocationBar } from '../../src/app/packages/components/asset-manager/components/LocationBar';
 import type { Folder } from '../../src/app/packages/components/asset-manager/types';
+import { NavigationHistory } from '../../src/app/packages/components/asset-manager/NavigationHistory';
 
 /** The Obsidian variables the row's sizes come from, at their default values. */
 const OBSIDIAN = `
@@ -28,13 +29,16 @@ describe('the asset manager location bar', () => {
   let host: HTMLElement;
   let root: Root;
 
-  const show = (width: number, depth: number): HTMLElement => {
+  const show = (width: number, depth: number, history = new NavigationHistory()): HTMLElement => {
     host.style.width = `${width}px`;
     flushSync(() => root.render(React.createElement(LocationBar, {
       activeTab: 'tokens',
       path: folders(depth),
       onNavigateToFolder: noop,
-      sort: { sortBy: 'name', sortOptions: ['name', 'date', 'type', 'rating'], setSortBy: noop, sortOrder: 'asc', setSortOrder: noop },
+      sel: {
+        sortBy: 'name', sortOptions: ['name', 'date', 'type', 'rating'], setSortBy: noop, sortOrder: 'asc', setSortOrder: noop,
+        navigationHistory: history, handleNavigateBack: noop, handleNavigateForward: noop,
+      },
     })));
     const bar = host.querySelector<HTMLElement>('.atlas-asset-manager-location');
     if (!bar) throw new Error('the location bar did not render');
@@ -64,6 +68,21 @@ describe('the asset manager location bar', () => {
     expect(Math.abs(sort.right - inner)).toBeLessThanOrEqual(SLACK);
     expect(breadcrumb.right).toBeLessThanOrEqual(sort.left + SLACK);
     expect(bar.getBoundingClientRect().height).toBeLessThan(60);
+    const forward = bar.querySelectorAll<HTMLElement>(':scope > button')[1]?.getBoundingClientRect();
+    expect(breadcrumb.left).toBeGreaterThanOrEqual((forward?.right ?? Infinity) - SLACK);
+  });
+
+  it('keeps the path where it stands whether Back and Forward lead anywhere', () => {
+    const left = (bar: HTMLElement): number => bar.querySelector('.atlas-asset-manager-breadcrumb')!.getBoundingClientRect().left;
+    const before = left(show(420, 4));
+    const history = new NavigationHistory();
+    history.push(null);
+    history.push('folder-0');
+    history.push('folder-1');
+    history.back();
+    const bar = show(420, 4, history);
+    expect(Array.from(bar.querySelectorAll<HTMLButtonElement>(':scope > button')).slice(0, 2).map((button) => button.disabled)).toEqual([false, false]);
+    expect(left(bar)).toBe(before);
   });
 
   it('stands the current sort label next to the order button', () => {

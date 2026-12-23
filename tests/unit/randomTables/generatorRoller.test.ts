@@ -6,7 +6,7 @@ import { rollCollectionTable } from '../../../src/app/randomTables/tableResults'
 import { TABLE_LIMITS } from '../../../src/app/randomTables/tableModel';
 import { tablesOfNote } from '../../../src/app/randomTables/noteTables';
 import { seededRandom } from '../library/fakeSync';
-import { foundGenerator, generatorNote, item, oneRow, resolverOf, WEAPON_NOTE, WEAPON_TABLES } from './generatorFixtures';
+import { foundGenerator, generatorNote, item, oneRow, resolverOf, SPARK_GENERATOR, SPARK_TABLES, WEAPON_NOTE, WEAPON_TABLES } from './generatorFixtures';
 
 const weapon = foundGenerator('Weapons', WEAPON_NOTE);
 const request = (seed = 1, notes = WEAPON_TABLES, views = {}, generators = new Set<string>()): Parameters<typeof rollGeneratorResults>[1] =>
@@ -63,12 +63,24 @@ describe('rolling a generator', () => {
     expect(new Set(outcome.results.map((result) => result.id)).size).toBe(3);
   });
 
-  it('shares one results budget among the parts of every result', async () => {
+  it('rolls every nested table of every result, however many results', async () => {
+    const people = foundGenerator('Parent Tables', SPARK_GENERATOR);
+    const outcome = await rollCollectionTable(people, { ...request(1, SPARK_TABLES), count: 3 });
+    expect(outcome.results).toHaveLength(3);
+    for (const result of outcome.results) {
+      expect(result.fields).toHaveLength(9);
+      expect(result.fields.find((field) => field.label === 'Heraldry')?.value).toBe('Heraldry one with Heraldry two');
+    }
+  });
+
+  it('stops a result that nests too many tables at the results budget, each result alike', async () => {
     const fan = foundGenerator('Fan', generatorNote('Fan', Array.from({ length: 12 }, (_, i): [string, string] => [`Part ${i}`, '[[Leaf]] [[Leaf]] [[Leaf]] [[Leaf]] [[Leaf]]'])));
     const { results } = await rollGeneratorResults(fan, request(1, { Leaf: oneRow('x') }), 2);
-    const rolled = results.flatMap((result) => result.fields).reduce((sum, field) => sum + (field.value.split('x').length - 1), 0);
-    expect(rolled).toBe(TABLE_LIMITS.results - 2);
-    expect(results.flatMap((result) => result.fields).some((field) => field.value.includes('[[Leaf]]'))).toBe(true);
+    for (const result of results) {
+      const rolled = result.fields.reduce((sum, field) => sum + (field.value.split('x').length - 1), 0);
+      expect(rolled).toBe(TABLE_LIMITS.results - 1);
+      expect(result.fields.some((field) => field.value.includes('[[Leaf]]'))).toBe(true);
+    }
   });
 
   it('draws the items of Base views its parts link, each named by its part', async () => {

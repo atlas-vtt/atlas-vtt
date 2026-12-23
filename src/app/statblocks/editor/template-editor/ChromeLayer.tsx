@@ -29,8 +29,6 @@ export interface ChromeLayerProps {
   stageRef: RefObject<HTMLElement | null>;
   template: StatblockTemplate;
   selection: BlockSelection;
-  /** Whether the template takes edits: the `+` line shows only then. */
-  editable: boolean;
   label: LabelEditing | null;
   /** The block just inserted: it washes in the accent. */
   washId: string | null;
@@ -85,9 +83,9 @@ function sameBoxes(a: ReadonlyMap<string, Box>, b: ReadonlyMap<string, Box>): bo
  * takes the pointer only on its own controls.
  */
 export function ChromeLayer(props: ChromeLayerProps): React.JSX.Element {
-  const { stageRef, template, selection, editable, label, washId, onWashed, onSelect, onInsertAt, onRemovePart } = props;
+  const { stageRef, template, selection, label, washId, onWashed, onSelect, onInsertAt, onRemovePart } = props;
   const hovered = useHoveredBlock(stageRef);
-  const gap = useStageGap(stageRef, editable && label === null);
+  const gap = useStageGap(stageRef, label === null);
   const reduced = useReducedMotion() === true;
   const [resized, setResized] = useState(0);
   const [boxes, setBoxes] = useState<ReadonlyMap<string, Box>>(new Map());
@@ -172,7 +170,7 @@ export function ChromeLayer(props: ChromeLayerProps): React.JSX.Element {
           />
         </div>
       )}
-      {stage && editable && onRemovePart && label === null && (
+      {stage && onRemovePart && label === null && (
         <PartRemoveButtons stage={stage} template={template} blockIds={withParts} revision={resized} onRemove={onRemovePart} />
       )}
       {label && stage && labelFrame && (

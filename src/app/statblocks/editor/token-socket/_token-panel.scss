@@ -68,10 +68,12 @@
     overflow-y: auto;
   }
 
-  // The search fills the row; the Ring switch stands at its end, its label beside it.
+  // The search fills the row; the Ring switch stands at its end, its label beside it. The search takes the row's
+  // height, which is the switch's also where a sheet without a note has no switch.
   .atlas-sb-token-panel__controls {
     @include atlas-flex-row($spacing-m);
     flex-shrink: 0;
+    min-height: $toggle-height-m;
 
     > .atlas-dropdown-toggle-row {
       --atlas-menu-text-inset: 0px;

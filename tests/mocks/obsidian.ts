@@ -1,8 +1,8 @@
 /** Obsidian's key scope: handlers by modifiers and key; the most recently pushed scope is asked first. */
 export class Scope {
-  keys: Array<{ modifiers: string[]; key: string; func: (event: KeyboardEvent) => unknown }> = [];
+  keys: Array<{ modifiers: string[] | null; key: string | null; func: (event: KeyboardEvent) => unknown }> = [];
   constructor(public parent?: Scope) {}
-  register(modifiers: string[], key: string, func: (event: KeyboardEvent) => unknown) {
+  register(modifiers: string[] | null, key: string | null, func: (event: KeyboardEvent) => unknown) {
     const handler = { modifiers, key, func };
     this.keys.push(handler);
     return handler;
@@ -10,7 +10,28 @@ export class Scope {
   unregister(handler: unknown): void {
     this.keys = this.keys.filter((candidate) => candidate !== handler);
   }
+  /**
+   * As Obsidian's keymap asks a scope: the first matching handler that returns a value, or that names
+   * a key or modifiers, ends the search (`false` then prevents the key's default); else the parent is asked.
+   * `vkey` stands for Obsidian's key of the physical key (`KeyD` → `D`), whatever the layout types.
+   */
+  handleKey(event: KeyboardEvent): unknown {
+    const info = { modifiers: keyModifiers(event), key: event.key, vkey: event.code.replace(/^(Key|Digit)/, '') };
+    for (const handler of this.keys) {
+      const modifiers = handler.modifiers && compileModifiers(handler.modifiers);
+      const keyMatches = !handler.key || handler.key === info.vkey || handler.key.toLowerCase() === info.key.toLowerCase();
+      if ((modifiers !== null && modifiers !== info.modifiers) || !keyMatches) continue;
+      const result = handler.func(event);
+      if (result !== undefined || handler.key !== null || handler.modifiers !== null) return result;
+    }
+    return this.parent?.handleKey(event);
+  }
 }
+const compileModifiers = (modifiers: string[]): string =>
+  modifiers.map((modifier) => modifier === 'Mod' ? (Platform.isMacOS ? 'Meta' : 'Ctrl') : modifier).sort().join(',');
+const keyModifiers = (event: KeyboardEvent): string => compileModifiers([
+  ...(event.ctrlKey ? ['Ctrl'] : []), ...(event.metaKey ? ['Meta'] : []), ...(event.altKey ? ['Alt'] : []), ...(event.shiftKey ? ['Shift'] : []),
+]);
 
 export class Keymap {
   /** The pane an event asks for: Ctrl (Cmd on macOS) or a middle click a tab, with Alt a split, with Alt and Shift a window. */
@@ -50,6 +71,31 @@ export class App {
 
 export class Plugin {}
 
+export class Component {
+  private cleanups: Array<() => void> = [];
+  load(): void {}
+  onload(): void {}
+  unload(): void {
+    this.cleanups.forEach((fn) => fn());
+    this.cleanups = [];
+  }
+  onunload(): void {}
+  register(cb: () => void): void {
+    this.cleanups.push(cb);
+  }
+  registerDomEvent<K extends keyof HTMLElementEventMap>(el: HTMLElement, type: K, callback: (event: HTMLElementEventMap[K]) => unknown): void {
+    el.addEventListener(type, callback);
+    this.register(() => el.removeEventListener(type, callback));
+  }
+  /** As Obsidian's: the reference's own events take it off when the component unloads. */
+  registerEvent(ref: { e?: { offref?: (ref: unknown) => void } }): void {
+    this.register(() => ref.e?.offref?.(ref));
+  }
+  addChild<T>(child: T): T {
+    return child;
+  }
+}
+
 export class WorkspaceLeaf {
   view: any;
   app: any;
@@ -59,7 +105,8 @@ export class WorkspaceLeaf {
   }
 }
 
-export class View {
+/** As Obsidian's: a view is a Component, so what it registers runs when it closes. */
+export class View extends Component {
   leaf: WorkspaceLeaf;
   app: any;
   containerEl: HTMLElement;
@@ -67,6 +114,7 @@ export class View {
   navigation = false;
 
   constructor(leaf: WorkspaceLeaf) {
+    super();
     this.leaf = leaf;
     this.app = (leaf as any)?.app ?? (leaf as any)?.view?.app ?? {};
     this.containerEl = document.createElement('div');
@@ -94,7 +142,8 @@ export class ItemView extends View {
   constructor(leaf: WorkspaceLeaf) {
     super(leaf);
     this.actionsEl = this.containerEl.createDiv({ cls: 'view-actions' });
-    this.contentEl = document.createElement('div');
+    // As Obsidian's: the view's content lies in its container, and so in the window its leaf is in.
+    this.contentEl = this.containerEl.createDiv({ cls: 'view-content' });
   }
 
   addAction(icon: string, title: string, callback: (evt: MouseEvent) => unknown): HTMLElement {
@@ -211,10 +260,33 @@ export class TFolder extends TAbstractFile {
   }
 }
 
+const noticeContainers = new WeakMap<Window, HTMLElement>();
+
+/**
+ * Obsidian's notice as its `app.js` (1.15) makes one: in the window Obsidian counts active (`activeWindow`), in that
+ * window's notice container, which the main window makes and moves into the other window's body. Without a DOM
+ * (the tests that run in Node) it has no element, as `showNotice` allows for.
+ */
 export class Notice {
-  // Keep a signature close to Obsidian's constructor.
-  constructor(_message: string | DocumentFragment, _timeout?: number) {}
-  hide(): void {}
+  declare containerEl: HTMLElement;
+  constructor(message: string | DocumentFragment, _timeout?: number) {
+    if (typeof document === 'undefined') return;
+    const win = activeWindow;
+    let container = noticeContainers.get(win);
+    // Obsidian keeps one container per window for good; a test that emptied the page starts with none.
+    if (!container?.isConnected) {
+      container = createDiv('notice-container');
+      noticeContainers.set(win, container);
+      win.document.body.appendChild(container);
+    }
+    this.containerEl = container.createDiv('notice');
+    this.containerEl.createDiv('notice-message').append(message);
+  }
+  hide(): void {
+    const container = this.containerEl?.parentElement;
+    this.containerEl?.remove();
+    if (container?.childElementCount === 0) container.remove();
+  }
 }
 
 export interface RequestUrlParam {
@@ -298,26 +370,6 @@ export function base64ToArrayBuffer(base64: string): ArrayBuffer {
   return Uint8Array.from(atob(base64), (char) => char.charCodeAt(0)).buffer;
 }
 
-export class Component {
-  private cleanups: Array<() => void> = [];
-  load(): void {}
-  onload(): void {}
-  unload(): void {
-    this.cleanups.forEach((fn) => fn());
-    this.cleanups = [];
-  }
-  onunload(): void {}
-  register(cb: () => void): void {
-    this.cleanups.push(cb);
-  }
-  registerDomEvent<K extends keyof HTMLElementEventMap>(el: HTMLElement, type: K, callback: (event: HTMLElementEventMap[K]) => unknown): void {
-    el.addEventListener(type, callback);
-    this.register(() => el.removeEventListener(type, callback));
-  }
-  addChild<T>(child: T): T {
-    return child;
-  }
-}
 
 /** Obsidian's Bases view; tests fill `data`, `config` and `allProperties` themselves. */
 export abstract class BasesView extends Component {
@@ -573,7 +625,11 @@ export class DropdownComponent extends InputBacked<HTMLSelectElement> {
 
 export class ToggleComponent extends ValueComponent<boolean> {
   private value = false;
-  constructor(public toggleEl: HTMLElement) { super(); }
+  /** A click flips the switch, as in Obsidian. */
+  constructor(public toggleEl: HTMLElement) {
+    super();
+    toggleEl.addEventListener('click', () => this.setValue(!this.value));
+  }
   setValue(value: boolean): this {
     if (this.value !== value) { this.value = value; this.changed?.(value); }
     this.toggleEl.classList.toggle('is-enabled', value);
@@ -687,9 +743,11 @@ export function prepareFuzzySearch(query: string): (text: string) => { score: nu
 export class MenuItem {
   title = '';
   icon: string | null = null;
+  checked: boolean | null = null;
   handler: ((event: MouseEvent | KeyboardEvent) => unknown) | null = null;
   setTitle(title: string): this { this.title = title; return this; }
   setIcon(icon: string | null): this { this.icon = icon; return this; }
+  setChecked(checked: boolean | null): this { this.checked = checked; return this; }
   setSection(_section: string): this { return this; }
   onClick(handler: (event: MouseEvent | KeyboardEvent) => unknown): this { this.handler = handler; return this; }
 }

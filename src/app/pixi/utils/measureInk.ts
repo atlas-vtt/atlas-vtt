@@ -1,4 +1,4 @@
-import { AlphaFilter, Container, Graphics } from 'pixi.js';
+import { AlphaFilter, Container, Graphics, GraphicsContext } from 'pixi.js';
 import type { Point } from '../../grid/hexGeometry';
 import { CANVAS_INK, INK_SHADE, type InkBand } from './canvasInk';
 import { destroyTree } from './destroyTree';
@@ -87,6 +87,12 @@ export class MeasureInk {
   private about: Point = { x: 0, y: 0 };
   /** How far it is drawn from where it lies, world pixels: it goes with a token drawn on its way. */
   private shift: Point = { x: 0, y: 0 };
+  /**
+   * Its drawing at the zoom of a picture through a camera of its own (`standFor`), one context per
+   * Graphics, kept from frame to frame: drawn again only for another zoom, or once it was begun
+   * anew (`zoom` null). Made the first time; destroyed with the measurement.
+   */
+  private stood: { zoom: number | null; readonly contexts: readonly GraphicsContext[] } | null = null;
 
   constructor(layer: MeasureInkLayer) {
     this.line.addChild(this.dark, this.accent);
@@ -104,9 +110,38 @@ export class MeasureInk {
 
   /** Clears the drawing and sizes what follows for `zoom` (screen pixels per world unit). */
   begin(zoom: number): void {
-    this.zoom = Number.isFinite(zoom) && zoom > 0 ? zoom : 1;
+    this.zoom = validZoom(zoom);
     this.place();
     this.clear();
+  }
+
+  /**
+   * Stands as `draw` inks it at `zoom`, as after a `begin` there, until the returned function puts
+   * back the drawing as it is, for a picture through a camera of its own: its strokes are screen pixels.
+   * That drawing is kept until it is begun or cleared again, so a picture taken at every frame
+   * draws nothing anew, as PIXI's Graphics guide asks: a Graphics drawn again is tessellated again
+   * and its buffers uploaded again, and a context swapped in is not.
+   */
+  standFor(zoom: number, draw: () => void): () => void {
+    const drawnZoom = this.zoom;
+    const at = validZoom(zoom);
+    if (at === drawnZoom) return (): void => undefined;
+    const parts = [this.area, this.dark, this.accent];
+    const own = parts.map((part) => part.context);
+    const stood = (this.stood ??= { zoom: null, contexts: parts.map(() => new GraphicsContext()) });
+    parts.forEach((part, index) => { part.context = stood.contexts[index]!; });
+    this.zoom = at;
+    this.place();
+    if (stood.zoom !== at) {
+      for (const part of parts) part.clear();
+      draw();
+      stood.zoom = at;
+    }
+    return () => {
+      parts.forEach((part, index) => { part.context = own[index]!; });
+      this.zoom = drawnZoom;
+      this.place();
+    };
   }
 
   /**
@@ -133,6 +168,7 @@ export class MeasureInk {
   }
 
   clear(): void {
+    if (this.stood) this.stood.zoom = null;
     this.area.clear();
     this.dark.clear();
     this.accent.clear();
@@ -174,5 +210,11 @@ export class MeasureInk {
   destroy(): void {
     destroyTree(this.area);
     destroyTree(this.line);
+    this.stood?.contexts.forEach((context) => context.destroy());
+    this.stood = null;
   }
+}
+
+function validZoom(zoom: number): number {
+  return Number.isFinite(zoom) && zoom > 0 ? zoom : 1;
 }

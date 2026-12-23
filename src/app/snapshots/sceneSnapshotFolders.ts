@@ -7,6 +7,8 @@ import { collectionSnapshotsFolder, isSnapshotJsonPath, legacySnapshotFolderFor,
 import { removeEmptyHiddenFolders } from '../utils/hiddenVaultFiles';
 import { COLLECTIONS_DIR } from '../services/assetPaths';
 import { ensureAdapterFolder, ensureFolder } from '../plugin/vaultFolders';
+import { copyId, originalOfCopy } from '../services/library/recordHolders';
+import { defaultJsonPath } from '../services/vault-sync/assetFiles';
 
 type SceneKey = Pick<SceneAsset, 'id' | 'collection'>;
 
@@ -48,19 +50,38 @@ export async function trashSceneSnapshots(app: App, scene: SceneKey): Promise<vo
 /**
  * Moves the snapshots of scenes whose collection changed outside Atlas (a map
  * dragged into another collection's folder) to their collection's folder, so
- * they stay with the scene. A scene whose folder is in place is left alone.
+ * they stay with the scene. Only once every scene has taken a folder of its own
+ * id does a scene taken in from a copied collection folder take the folder
+ * copied with it, named for the scene it was copied from: while no scene of
+ * that id is in its collection, it is the one copy of that scene there, and the
+ * file at the place its record file was copied to would become no other copy.
+ * A scene whose folder is in place is left alone.
  */
 export async function followSceneSnapshots(app: App, scenes: readonly SceneKey[]): Promise<void> {
   const collections = (app.vault.getFolderByPath(COLLECTIONS_DIR)?.children ?? []).filter((child) => child instanceof TFolder);
+  const moveTo = async (folder: TFolder, target: string): Promise<void> => {
+    await ensureFolder(app, parentFolderOf(target));
+    await app.fileManager.renameFile(folder, target);
+  };
   for (const scene of scenes) {
     const target = snapshotFolderOf(scene);
     if (app.vault.getFolderByPath(target)) continue;
     const found = collections
       .map((collection) => app.vault.getFolderByPath(sceneSnapshotFolder(collection.name, scene.id)))
       .find((folder): folder is TFolder => folder !== null);
-    if (!found) continue;
-    await ensureFolder(app, parentFolderOf(target));
-    await app.fileManager.renameFile(found, target);
+    if (found) await moveTo(found, target);
+  }
+
+  const held = new Set(scenes.map(snapshotFolderOf));
+  for (const scene of scenes) {
+    const original = originalOfCopy(scene.id);
+    if (original === scene.id || app.vault.getFolderByPath(snapshotFolderOf(scene))) continue;
+    const copied = sceneSnapshotFolder(scene.collection, original);
+    const copies = scenes.filter((other) => other.collection === scene.collection && originalOfCopy(other.id) === original);
+    const waiting = defaultJsonPath('scene', scene.collection, original);
+    if (held.has(copied) || copies.length > 1 || (app.vault.getFileByPath(waiting) && copyId(original, waiting) !== scene.id)) continue;
+    const found = app.vault.getFolderByPath(copied);
+    if (found) await moveTo(found, snapshotFolderOf(scene));
   }
 }
 

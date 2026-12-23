@@ -4,6 +4,7 @@ import { Point, Texture, type Container, type EventSystem, type FederatedPointer
 import { Viewport } from 'pixi-viewport';
 import { EventEmitter } from '../../../src/app/utils/typedEmitter';
 import { PinRenderer } from '../../../src/app/pixi/PinRenderer';
+import { viewAudience } from '../../helpers/viewAudience';
 import { NotePinTool } from '../../../src/app/tools/NotePinTool';
 import { MapService } from '../../../src/app/services/MapService';
 import type { RendererService } from '../../../src/app/services/RendererService';
@@ -80,7 +81,7 @@ describe('Placing many note pins', () => {
     service = new MapService(app, eventBus, store);
     const events = { domElement: document.createElement('canvas') } as unknown as EventSystem;
     viewport = new Viewport({ screenWidth: 1400, screenHeight: 1400, worldWidth: 1400, worldHeight: 1400, events });
-    renderer = new PinRenderer(viewport, eventBus, store);
+    renderer = new PinRenderer(viewport, eventBus, store, viewAudience(store, eventBus).audience);
     renderer.setMapSize(() => ({ width: 1400, height: 1400 }));
     tool = new NotePinTool(eventBus, app, store);
   });

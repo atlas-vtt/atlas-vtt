@@ -124,13 +124,6 @@ describe('inserting', () => {
     const outcome = insertCatalogueBlock(s, 'divider', { at: { parentId: 'row00001', index: 1 } });
     expect(findBlock(s.template.layout.blocks, outcome.inserted ?? '')).toMatchObject({ parentId: 'row00001', index: 1 });
   });
-
-  it('changes nothing in a template of a newer Atlas, and says so', () => {
-    const s = new FakeSession(sampleTemplate(), { readOnly: true, readOnlyReason: 'newer' });
-    expect(insertCatalogueBlock(s, 'stat', { after: null }).announce).toBe('Update Atlas to edit this template.');
-    expect(deleteSelection(s, ['stat-ac1']).announce).toBe('Update Atlas to edit this template.');
-    expect(s.steps).toBe(0);
-  });
 });
 
 describe('the toolbar\'s edits', () => {

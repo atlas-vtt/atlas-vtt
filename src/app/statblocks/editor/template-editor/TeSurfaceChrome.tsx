@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
+import { isElement } from '../../../utils/guards';
 import { isGridTile, kindName, selectableFor } from '../../model/templateGrid';
 import { headerPartOf, templateBlock } from '../../model/templateHeader';
 import type { TemplateBlock } from '../../model/templateTypes';
@@ -15,7 +16,7 @@ import { clipOf } from './blockClipboard';
 import { blockFrame } from './editorChrome';
 import { boundFieldOf } from './inspector/blockEdits';
 import { blockMenu } from './menus/blockMenu';
-import { emptyCardMenu, newerTemplateMenu } from './menus/otherMenus';
+import { emptyCardMenu } from './menus/otherMenus';
 import { valueKindMenu } from './menus/valueKindMenu';
 import { optionsKindOf } from './options/optionsKind';
 import { TileOptions } from './options/TileOptions';
@@ -66,9 +67,8 @@ export function TeSurfaceChrome(props: TeSurfaceChromeProps): React.JSX.Element 
   const { layer, stage, snapshot, state, target, menuOpen, onMenuOpenChange, options, onOptions, onOptionsClose } = props;
   const store = useMemo(() => hoverStoreOf(stage), [stage]);
   const stageRef = useMemo(() => ({ current: stage }), [stage]);
-  const editable = !snapshot.readOnly;
   const menu = useSurfaceMenu();
-  const drag = useBlockHandleDrag(stage, editable);
+  const drag = useBlockHandleDrag(stage);
   const latest = useRef({ snapshot, state, target, onOptions });
   latest.current = { snapshot, state, target, onOptions };
   useSurfaceHover(stageRef, store, { items: false, enabled: true, ignore: '.atlas-te-chrome' });
@@ -78,12 +78,11 @@ export function TeSurfaceChrome(props: TeSurfaceChromeProps): React.JSX.Element 
   /** The tile's menu acting on the selection that holds it, else on the tile alone, which it selects first (§4.1). */
   const menuOf = useCallback((blockId: string): SurfaceAction[] => {
     const { snapshot: now, state: editor, target: keys } = latest.current;
-    if (now.readOnlyReason === 'newer') return newerTemplateMenu();
     const selection: BlockSelection = editor.selection.includes(blockId) ? editor.selection : [blockId];
     if (selection !== editor.selection) editor.select(selection, false);
     const acting: KeyboardTarget = { ...keys, selection };
     return blockMenu({
-      template: now.template, selection, blockId, editable: !now.readOnly, canPaste: clipOf(keys.clipOwner) !== null,
+      template: now.template, selection, blockId, canPaste: clipOf(keys.clipOwner) !== null,
       run: (command) => runBlockCommand(acting, command),
       openInsert: (place) => editor.openInsert(place),
       openOptions: optionsKindOf(now.template, blockId) ? () => latest.current.onOptions() : undefined,
@@ -107,9 +106,8 @@ export function TeSurfaceChrome(props: TeSurfaceChromeProps): React.JSX.Element 
   }, [menu, store]);
 
   const emptyMenu = useCallback((): SurfaceAction[] => {
-    const { state: editor, target: keys, snapshot: now } = latest.current;
+    const { state: editor, target: keys } = latest.current;
     return emptyCardMenu({
-      editable: !now.readOnly,
       canPaste: clipOf(keys.clipOwner) !== null,
       addAtEnd: () => editor.openInsert({ after: null }),
       pasteAtEnd: () => runBlockCommand({ ...keys, selection: [] }, 'paste'),
@@ -119,8 +117,7 @@ export function TeSurfaceChrome(props: TeSurfaceChromeProps): React.JSX.Element 
   // A right-click on the card: its tile's menu (selected first), or the card's own on empty space.
   useEffect(() => {
     const onContextMenu = (event: MouseEvent): void => {
-      const node = event.target as Partial<Element> | null;
-      if (typeof node?.closest === 'function' && node.closest(NATIVE_MENU)) return;
+      if (isElement(event.target) && event.target.closest(NATIVE_MENU)) return;
       event.preventDefault();
       const found = targetAt(stage, event.target, false);
       const at = { x: event.clientX, y: event.clientY };
@@ -172,13 +169,10 @@ export function TeSurfaceChrome(props: TeSurfaceChromeProps): React.JSX.Element 
       <GutterHandle
         store={store}
         layer={layer}
-        glyphOf={(hovered) => (snapshot.readOnlyReason === 'newer' || !tileAt(hovered) ? 'lock' : 'grip')}
-        labelOf={(hovered) => {
-          if (snapshot.readOnlyReason === 'newer') return t('templateEditor.newerAtlas');
-          return tileAt(hovered) ? t('templateEditor.hint.dragOrClick') : t('templateEditor.hint.click');
-        }}
+        glyphOf={(hovered) => (tileAt(hovered) ? 'grip' : 'lock')}
+        labelOf={(hovered) => (tileAt(hovered) ? t('templateEditor.hint.dragOrClick') : t('templateEditor.hint.click'))}
         onMenu={(hovered: HoverTarget, handle) => open(menuOf(actsOn(hovered)), { from: handle }, hovered.element, focusToReturn(handle))}
-        onPress={(hovered, event) => { if (editable && tileAt(hovered)) drag(hovered.blockId, event); }}
+        onPress={(hovered, event) => { if (tileAt(hovered)) drag(hovered.blockId, event); }}
       />
       {primary && block && state.editing === null && state.naming === null && (
         <SelectionToolbar
@@ -186,7 +180,6 @@ export function TeSurfaceChrome(props: TeSurfaceChromeProps): React.JSX.Element 
           stage={stage}
           block={block}
           count={state.selection.length}
-          editable={editable}
           revision={snapshot.template}
           chipLabel={chipLabelOf(snapshot, block)}
           headerPart={part ? { hideable: part.hideable, onRename: () => runBlockCommand(target, 'edit-label') } : undefined}
@@ -194,7 +187,7 @@ export function TeSurfaceChrome(props: TeSurfaceChromeProps): React.JSX.Element 
           valueKind={single && field && kind ? {
             label: valueKindLabel(kind),
             type: field.type,
-            onOpen: (button) => open(valueKindMenu({ session: target.session, block: single, field, editable, openOptions: onOptions }),
+            onOpen: (button) => open(valueKindMenu({ session: target.session, block: single, field, openOptions: onOptions }),
               { from: button }, frameOf(single.id), frameOf(single.id)),
           } : undefined}
           onOptions={hasOptions ? () => {

@@ -25,6 +25,7 @@ import { alignedEntries } from '../../../../statblocks/editor/interaction/surfac
 import { formatHotkey } from '../../../../keyboard/mapHotkeys';
 import { t } from '../../../../i18n';
 import { diceRandom } from '../../../../services/offlineDiceInputs';
+import { bookMenuEntries } from './bookMenuEntries';
 
 export interface AssetContextMenuDeps extends DeleteAssetsDeps {
   view: AtlasView | null;
@@ -103,6 +104,7 @@ export function buildAssetContextMenuEntries(
   selectedAssets: AnyAsset[],
   deps: AssetContextMenuDeps
 ): ContextMenuEntry[] {
+  if (asset.type === 'books') return alignedEntries(bookMenuEntries(asset, selectedAssets, deps));
   return alignedEntries(grouped([
     playEntries(asset, selectedAssets, deps),
     assetEditEntries(asset, selectedAssets, deps),

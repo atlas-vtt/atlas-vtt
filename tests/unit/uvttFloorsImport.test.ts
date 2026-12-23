@@ -252,7 +252,7 @@ describe('Universal VTT floors that are refused', () => {
   it.each<[string, RegExp, 'create' | 'adapter']>([
     ['the scene file cannot be written', /\.atlasmap$/, 'create'],
     ['a map\'s record file cannot be written', /\/maps\/map-.+\.json$/, 'create'],
-    ['the asset index cannot be saved', /assets-metadata\.json$/, 'adapter'],
+    ['the asset index cannot be saved', /assets-metadata\.json(\.tmp)?$/, 'adapter'],
   ])('take back every floor\'s image and every record when %s', async (_label, failing, through) => {
     const b = await bench();
     const before = filesOf(b);

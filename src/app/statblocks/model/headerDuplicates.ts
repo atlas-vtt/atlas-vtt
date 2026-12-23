@@ -16,7 +16,7 @@ import { findCode } from './fsCodeKeys';
 import { HEADER_PARTS, displayNameKey, headerKey, hitDiceKey, setHeaderPartHidden, withHeaderFields, withHeaderSettings } from './templateHeader';
 import { fieldsShownBy, flattenReadingOrder } from './treeQueries';
 import {
-  HEADER_PART_IDS, TEMPLATE_VERSION, isContainerBlock,
+  HEADER_PART_IDS, isContainerBlock,
   type FieldKey, type HeaderPartId, type HeaderTrack, type TrackBlock, type StatblockTemplate, type TemplateBlock, type TemplateField,
 } from './templateTypes';
 
@@ -114,7 +114,6 @@ function plainlyShown(blocks: readonly TemplateBlock[]): Set<FieldKey> {
  * The same template where none repeats.
  */
 export function withoutHeaderDuplicates(template: StatblockTemplate): StatblockTemplate {
-  if (template.version > TEMPLATE_VERSION) return template;
   const all = flattenReadingOrder(template.layout.blocks);
   const gone = new Set<string>();
   const hide = new Set<HeaderPartId>();

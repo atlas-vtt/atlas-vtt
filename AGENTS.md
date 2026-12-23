@@ -59,7 +59,7 @@ Write a comment only for a constraint or a reason the code cannot say. None that
 - Rename or remove a stored id. Files in users' vaults name them. Tests hold the lists (`tests/unit/storedIds/`, and beside their subject for senses, light presets, dice sets and statblock templates); a failing one says what to do.
 - Raise `ATLAS_VERSION` (`src/app/services/MapPersistence.ts`). An older Atlas loads a map with a higher version empty and saves that over the file.
 - Add a network request. The plugin works offline, and every request it makes is disclosed in `README.md` and `PRIVACY.md`.
-- Edit a generated file: `CHANGELOG.md`, `src/app/changelog/releases.json`. `npm run changelog:generate` writes them.
+- Edit a generated file: `CHANGELOG.md`, `src/app/changelog/releases.json`, `src/app/changelog/recentReleases.json`. `npm run changelog:generate` writes them.
 - Change the version in `package.json`, `manifest.json` or `versions.json`. Releases are in `.github/development.md`.
 - Change a check, its configuration or a workflow without saying why in the pull request.
 

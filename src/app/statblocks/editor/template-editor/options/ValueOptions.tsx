@@ -26,7 +26,6 @@ const DISPLAYS = [{ value: 'plain' as const, label: '3' }, { value: 'signed' as 
 interface ValueOptionsProps {
   block: TemplateBlock;
   session: EditorSession;
-  readOnly: boolean;
 }
 
 /**
@@ -36,7 +35,7 @@ interface ValueOptionsProps {
  * whether it rolls as a bonus and whether it adds to rolls, where the label
  * stands, how words are listed.
  */
-export function ValueOptions({ block, session, readOnly }: ValueOptionsProps): React.JSX.Element {
+export function ValueOptions({ block, session }: ValueOptionsProps): React.JSX.Element {
   const { snapshot } = useTemplateEditor();
   const field = boundFieldOf(snapshot.template, block);
   const kind = valueKindOf(block, field);
@@ -49,33 +48,32 @@ export function ValueOptions({ block, session, readOnly }: ValueOptionsProps): R
         value={kind}
         options={VALUE_KINDS.map((entry) => ({ value: entry.kind, label: entry.label }))}
         onChange={(next) => session.apply((template) => withValueKind(template, block.id, next))}
-        disabled={readOnly}
       />
-      {kind === 'choice' && <ChoiceSettings field={field} session={session} readOnly={readOnly} edit={edit} />}
+      {kind === 'choice' && <ChoiceSettings field={field} session={session} edit={edit} />}
       {kind === 'number' && (
-        <TextSetting label={t('templateEditor.unit')} value={field.unit ?? ''} placeholder={t('templateEditor.unitExample')} session={session} disabled={readOnly}
+        <TextSetting label={t('templateEditor.unit')} value={field.unit ?? ''} placeholder={t('templateEditor.unitExample')} session={session}
           onText={(text) => editField(session, field.key, { unit: text.trim() ? text : undefined })} />
       )}
       {(kind === 'number' || kind === 'pairs') && (block.type === 'stat' || block.type === 'pairs') && (
-        <ChoiceSetting<Display> label={t('templateEditor.numbers')} value={block.display ?? 'plain'} options={DISPLAYS} disabled={readOnly}
+        <ChoiceSetting<Display> label={t('templateEditor.numbers')} value={block.display ?? 'plain'} options={DISPLAYS}
           onChange={(display) => editBlock(session, block.id, block.type, { display: display === 'plain' ? undefined : display })} />
       )}
       {kind === 'number' && field.type === 'number' && (
-        <ChoiceSetting<NumberLook> label={t('templateEditor.showAs')} value={numberLookOf(block) ?? 'number'} options={[...NUMBER_LOOKS]} disabled={readOnly}
+        <ChoiceSetting<NumberLook> label={t('templateEditor.showAs')} value={numberLookOf(block) ?? 'number'} options={[...NUMBER_LOOKS]}
           onChange={(look) => session.apply((template) => withNumberLook(template, block.id, look))} />
       )}
       {kind === 'number' && field.type === 'number' && !(block.type === 'track' && block.resource) && (
-        <TrackedSetting field={field} template={snapshot.template} session={session} readOnly={readOnly} track={block.type === 'track' ? block : undefined} />
+        <TrackedSetting field={field} template={snapshot.template} session={session} track={block.type === 'track' ? block : undefined} />
       )}
-      {(kind === 'number' || kind === 'pairs') && block.type !== 'track' && <RollSetting block={block} session={session} readOnly={readOnly} />}
-      {(kind === 'number' || kind === 'pairs') && block.type !== 'track' && <AddsToRollsSetting block={block} session={session} readOnly={readOnly} />}
+      {(kind === 'number' || kind === 'pairs') && block.type !== 'track' && <RollSetting block={block} session={session} />}
+      {(kind === 'number' || kind === 'pairs') && block.type !== 'track' && <AddsToRollsSetting block={block} session={session} />}
       {block.type === 'stat' && (
-        <ChoiceSetting<StatBlock['look']> label={t('templateEditor.label')} value={block.look} disabled={readOnly}
+        <ChoiceSetting<StatBlock['look']> label={t('templateEditor.label')} value={block.look}
           options={[{ value: 'run-in', label: t('templateEditor.labelBeside') }, { value: 'stacked', label: t('templateEditor.labelAbove') }]}
           onChange={(look) => editBlock(session, block.id, 'stat', { look })} />
       )}
       {block.type === 'tags' && (
-        <SelectSetting label={t('templateEditor.style')} value={block.look} disabled={readOnly} options={[...TAG_LOOK_OPTIONS]}
+        <SelectSetting label={t('templateEditor.style')} value={block.look} options={[...TAG_LOOK_OPTIONS]}
           onChange={(look) => editBlock(session, block.id, 'tags', { look })} />
       )}
     </>

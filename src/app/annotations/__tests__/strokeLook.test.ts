@@ -153,17 +153,6 @@ describe('strokeOutline', () => {
     expect(checked).toBeGreaterThan(10_000);
   });
 
-  it('costs what one drawing may cost once', () => {
-    const random = seeded(6);
-    const strokes = Array.from({ length: 100 }, () => wandering(random, 100, 14));
-    for (const stroke of strokes) strokeOutline(stroke, 6);
-    const start = performance.now();
-    let corners = 0;
-    for (const stroke of strokes) corners += strokeOutline(stroke, 6).reduce((sum, part) => sum + part.outline.length, 0);
-    console.log(`strokeOutline: ${(((performance.now() - start) / strokes.length) * 1000).toFixed(0)} µs for a stroke of 100 points that crosses itself, ${Math.round(corners / strokes.length)} corners in its outline`);
-    expect(corners).toBeGreaterThan(0);
-  });
-
   it('is a disc for a dot and nothing for a line without a width or beyond the clipping grid', () => {
     const [dot] = strokeOutline([{ x: 10, y: 10 }], 20);
     for (const corner of dot!.outline) expect(Math.abs(distance(corner, { x: 10, y: 10 }) - 10)).toBeLessThan(OUTLINE_PRECISION);

@@ -1,0 +1,74 @@
+// Surfaces and the corners of panels and what sits inset in them.
+
+@use 'tokens' as *;
+
+/// Elevated card surface — opaque background, visible stroke, drop shadow.
+/// Use for modals, popovers, hover previews, and floating panels.
+@mixin atlas-elevated-surface {
+  background: var(--background-primary);
+  border: $border-width-m solid color-mix(in oklch, var(--mono-100) $border-opacity-default, transparent);
+  border-radius: $surface-radius;
+  box-shadow: $shadow-elevated;
+}
+
+/// A sidebar rail as Atlas's asset manager draws its own (`.atlas-asset-manager-sidebar`): tinted like an Obsidian side
+/// dock and flat, its tint alone setting it apart from what lies beside it, so no line divides them; its content stands
+/// `$sidebar-padding` inside it, its sections `$sidebar-section-gap` apart.
+@mixin atlas-sidebar-rail {
+  box-sizing: border-box;
+  padding: $sidebar-padding;
+  border: 0;
+  background-color: var(--background-secondary);
+  color: var(--text-normal);
+}
+
+/// Subtle container surface — for nested sections within elevated surfaces.
+/// Use for grouped content areas, toolbars within modals, etc.
+@mixin atlas-inset-surface {
+  background: var(--background-secondary);
+  border: $border-width-s solid var(--background-modifier-border);
+  border-radius: $radius-m;
+}
+
+/// Radius of a panel that holds a close button. Also publishes the radius
+/// inside its border, which the close button's corner runs concentric with.
+/// @param {Length} $radius       - the panel's outer radius
+/// @param {Length} $border-width - the panel's border width
+@mixin atlas-panel-radius($radius, $border-width: $border-width-m) {
+  --atlas-panel-inner-radius: calc(#{$radius} - #{$border-width});
+  border-radius: $radius;
+}
+
+/// Radius of an element $inset inside the border of a panel set up with
+/// `atlas-panel-radius`: concentric with the panel's corner (outer radius =
+/// inner radius + inset). A control at $surface-inset comes out at the control
+/// radius; content deeper inside keeps it too, since the curve left there would
+/// be smaller than the element's other corners.
+/// @param {Length} $inset - distance from the panel's border to the element
+/// @param {Length} $max   - half the element's height in a capsule-shaped bar,
+///                          where the browser rounds the bar to half its height
+@function atlas-panel-inset-radius-value($inset, $max: null) {
+  $radius: calc(var(--atlas-panel-inner-radius, #{$surface-radius}) - #{$inset});
+  @if $max {
+    @return clamp(0px, #{$radius}, #{$max});
+  }
+  @return max(#{$radius-m}, #{$radius});
+}
+
+/// Rounds an element concentric with the corner of the panel it sits in (see
+/// `atlas-panel-inset-radius-value`). Pass corners to round only the ones that
+/// face the panel's corners; the others keep the element's own radius, so its
+/// edges run parallel to the panel's.
+/// @param {Length} $inset   - distance from the panel's border to the element
+/// @param {List}   $corners - top-left | top-right | bottom-left | bottom-right
+@mixin atlas-panel-inset-radius($inset, $corners...) {
+  $radius: atlas-panel-inset-radius-value($inset);
+
+  @if length($corners) == 0 {
+    border-radius: $radius;
+  } @else {
+    @each $corner in $corners {
+      border-#{$corner}-radius: $radius;
+    }
+  }
+}

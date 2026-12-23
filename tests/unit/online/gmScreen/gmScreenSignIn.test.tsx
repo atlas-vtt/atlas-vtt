@@ -21,7 +21,7 @@ const buttons = (): string[] => within(panel()).getAllByRole('button').filter((b
 async function opened(account: AccountRig): Promise<Rig> {
   const rig = sessionRig();
   setGmScreenHost({ session: rig.session, account: account.control });
-  render(<GmScreenControl />);
+  render(<GmScreenControl viewStore={{}} />);
   fireEvent.click(screen.getByRole('button', { name: 'Start Sidekick' }));
   await act(() => account.settle());
   return rig;

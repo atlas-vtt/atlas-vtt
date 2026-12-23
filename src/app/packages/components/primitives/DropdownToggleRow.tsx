@@ -1,4 +1,4 @@
-import React, { FC, useId } from "react"
+import { FC, useId } from "react"
 import { cn } from "../../../../utils/cn"
 import { ToggleSwitch } from "./Toggle"
 import { LabelTooltip } from "./tooltip"

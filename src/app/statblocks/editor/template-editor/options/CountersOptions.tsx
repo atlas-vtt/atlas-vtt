@@ -14,7 +14,6 @@ import { CounterRowSetting } from './CounterRowSetting';
 interface CountersOptionsProps {
   block: TemplateBlock;
   session: EditorSession;
-  readOnly: boolean;
 }
 
 /**
@@ -23,7 +22,7 @@ interface CountersOptionsProps {
  * come back when a recovery button restores them, added, changed, moved and
  * removed one step at a time. A statblock keeps its own rows once it holds some.
  */
-export function CountersOptions({ block, session, readOnly }: CountersOptionsProps): React.JSX.Element | null {
+export function CountersOptions({ block, session }: CountersOptionsProps): React.JSX.Element | null {
   const { snapshot } = useTemplateEditor();
   const field = boundFieldOf(snapshot.template, block);
   if (block.type !== 'counters') return null;
@@ -49,13 +48,12 @@ export function CountersOptions({ block, session, readOnly }: CountersOptionsPro
               index={index}
               count={rows.length}
               session={session}
-              disabled={readOnly}
               onEdit={(change) => edit((current) => changedCounterRow(current, index, change))}
               onMove={(to) => edit((current) => movedCounterRow(current, index, to))}
               onRemove={() => edit((current) => removedCounterRow(current, index))}
             />
           ))}
-          <AddNameInput labelledBy={labelId} placeholder={t('statblock.counterAdd')} disabled={readOnly}
+          <AddNameInput labelledBy={labelId} placeholder={t('statblock.counterAdd')}
             onAdd={(label) => edit((current) => addedCounterRow(current, label))} />
 
           <SwitchSetting

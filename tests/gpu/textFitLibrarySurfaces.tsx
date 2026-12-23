@@ -126,10 +126,8 @@ export async function openLibrary(tab: Tab, opening: LibraryOpening): Promise<El
             />
             <Header
               app={app} search="" onSearch={noop} query={search} activeTab={tab} onTabChange={noop}
-              assetCounts={{ scenes: 12, maps: 34, encounters: 5, tokens: 412, party: 4 }}
               onCreateTokens={noop} onCreateMap={noop} onGenerateDungeon={noop} onCreateEncounter={noop} onCreateCollection={noop} onCreateFolder={noop}
               sidebarToggleLabel={t('am.hideSidebar')} onToggleSidebar={noop}
-              sel={{ navigationHistory: new NavigationHistory(), handleNavigateBack: noop, handleNavigateForward: noop }}
               onShowArmarium={noop}
               armarium={opening === 'armarium' ? { onBack: noop, onReload: noop, onShare: noop, page: 'https://atlas-vtt.dev/armarium' } : undefined}
             />
@@ -138,7 +136,10 @@ export async function openLibrary(tab: Tab, opening: LibraryOpening): Promise<El
                 <ActiveFilterBar groups={chips} onReset={noop} />
                 <LocationBar
                   activeTab={tab} path={FOLDERS} onNavigateToFolder={noop}
-                  sort={{ sortBy: 'rating', sortOptions: ['name', 'date', 'type', 'rating'], setSortBy: noop, sortOrder: 'asc', setSortOrder: noop }}
+                  sel={{
+                    sortBy: 'rating', sortOptions: ['name', 'date', 'type', 'rating'], setSortBy: noop, sortOrder: 'asc', setSortOrder: noop,
+                    navigationHistory: new NavigationHistory(), handleNavigateBack: noop, handleNavigateForward: noop,
+                  }}
                 />
                 <div className="atlas-asset-manager-main">{content(tab, app)}</div>
               </div>

@@ -1,0 +1,20 @@
+import { createContext, useContext } from 'react';
+import type { ArtChoice } from '../../../api/apiTypes';
+
+/** The art a plugin's sheet shows in its Image block, and where the token panel's choice goes (`statblocks.sheet`'s `art`). */
+export interface HostArt {
+  readonly src: string | null;
+  /** The collection whose tokens the panel lists; null for Atlas's default collection. */
+  readonly collectionId: string | null;
+  /** Never throws: what the plugin throws stays out of Atlas's editing. */
+  readonly onChoose: (choice: ArtChoice) => void;
+}
+
+const HostArtContext = createContext<HostArt | null>(null);
+
+export const HostArtProvider = HostArtContext.Provider;
+
+/** The host plugin's art for the sheet being drawn; null beside a note and in the template editor. */
+export function useHostArt(): HostArt | null {
+  return useContext(HostArtContext);
+}

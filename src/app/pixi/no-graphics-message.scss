@@ -1,0 +1,23 @@
+@use '../../../styles/tokens' as *;
+@use '../../../styles/mixins' as *;
+
+.atlas-no-graphics {
+  @include atlas-flex-col($spacing-m);
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding: $spacing-xl;
+  box-sizing: border-box;
+  text-align: center;
+}
+
+.atlas-no-graphics__text {
+  max-width: 420px;
+  margin: 0;
+  color: var(--text-normal);
+}
+
+.atlas-no-graphics__link {
+  @include atlas-accent-text;
+}

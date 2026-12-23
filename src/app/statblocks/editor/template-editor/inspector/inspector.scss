@@ -15,15 +15,6 @@ $group-space: $spacing-m;
 $label-column: 80px;
 
 .atlas-vtt-plugin {
-  .atlas-te-insp__locked {
-    margin: 0;
-    padding: $group-space;
-    border-top: $border-width-s solid var(--divider-color);
-    color: var(--text-muted);
-    font-size: $font-ui-smaller;
-    text-wrap: pretty;
-  }
-
   // ── Groups ──────────────────────────────────────────────────────────────
   .atlas-te-group {
     display: grid;

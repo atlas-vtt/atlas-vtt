@@ -1,5 +1,5 @@
 import 'obsidian';
-import type { Component, EditorSuggest, EventRef, Menu, Plugin, TAbstractFile, TFile, View } from 'obsidian';
+import type { Component, EditorSuggest, EventRef, Menu, Plugin, PluginManifest, TAbstractFile, TFile, View } from 'obsidian';
 
 /**
  * Obsidian members that exist at runtime but are missing from the public
@@ -13,10 +13,13 @@ declare module 'obsidian' {
     appId: string;
     openWithDefaultApp(path: string): void;
     showInFolder(path: string): void;
-    /** Community plugin registry; read only for diagnostics in issue reports. */
+    /** Community plugin registry: diagnostics in issue reports, and the plugins of Atlas's optional modules (`modules/`). */
     plugins?: {
       plugins: Record<string, Plugin>;
       enabledPlugins: Set<string>;
+      /** The installed plugins, enabled or not, by id. */
+      manifests?: Record<string, PluginManifest>;
+      enablePluginAndSave?(id: string): Promise<boolean>;
     };
     /** Active theme name, empty for the default theme; the elements holding the theme's CSS and the enabled snippets'. */
     customCss?: {

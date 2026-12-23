@@ -18,25 +18,19 @@ if (require('fs').existsSync(path.join(root, 'eslint-suppressions.json'))) {
   process.exit(1);
 }
 const eslint = path.join(root, 'node_modules', '.bin', process.platform === 'win32' ? 'eslint.cmd' : 'eslint');
-// Type-aware linting of the whole repository in one process outgrew an 8 GB heap at 9,100 files (about 6 GB at
-// 5,500), and a hosted runner has 16 GB. Each part is its own process, one after the other, and needs under 7 GB
-// today: a file is parsed and placed in its project the same way whichever part reads it, so the parts together
-// report what one run would.
-const PARTS = [['src'], ['.', '--ignore-pattern', 'src/']];
 
-function scan(part) {
-  const result = spawnSync(eslint, ['--no-config-lookup', '--config', 'eslint.scanner.mjs', '--format', 'json', ...part], {
-    cwd: root, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, shell: process.platform === 'win32',
-    env: { ...process.env, NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} --max-old-space-size=12288`.trim() },
-  });
-  if (result.error || !result.stdout.trim().startsWith('[')) {
-    console.error(result.stderr || result.error?.message || 'ESLint produced no report');
-    process.exit(2);
-  }
-  return JSON.parse(result.stdout);
+// Mirrors Obsidian's community directory ignore list (~4,800 plugin files), so one process
+// finishes well inside 8 GB (peak live heap ~2.6 GB) without the earlier two-process split.
+const result = spawnSync(eslint, ['--no-config-lookup', '--config', 'eslint.scanner.mjs', '--format', 'json', '.'], {
+  cwd: root, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, shell: process.platform === 'win32',
+  env: { ...process.env, NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} --max-old-space-size=8192`.trim() },
+});
+if (result.error || !result.stdout.trim().startsWith('[')) {
+  console.error(result.stderr || result.error?.message || 'ESLint produced no report');
+  process.exit(2);
 }
 
-const files = PARTS.flatMap(scan);
+const files = JSON.parse(result.stdout);
 const fatal = files.flatMap(file => file.messages.filter(m => m.fatal).map(m => `${path.relative(root, file.filePath)}: ${m.message}`));
 const findings = files.reduce((sum, file) => sum + file.messages.filter(m => !m.fatal).length, 0);
 console.log(`Scanner-style lint: ${files.length} files, ${findings} finding(s), ${fatal.length} fatal`);

@@ -10,3 +10,9 @@ export function isTextEntryTarget(target: EventTarget | null): boolean {
   if (!node || typeof node.instanceOf !== 'function' || !node.instanceOf(Element)) return false;
   return node.closest(TEXT_ENTRY) !== null;
 }
+
+/** Text selected on the page, e.g. in the dice log, which the browser's own copy should handle. */
+export function hasTextSelection(event: KeyboardEvent): boolean {
+  const selection = (event.targetNode?.ownerDocument ?? activeDocument).getSelection();
+  return !!selection && !selection.isCollapsed && selection.toString().trim() !== '';
+}

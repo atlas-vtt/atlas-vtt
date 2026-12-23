@@ -82,6 +82,26 @@ export function pausedTimers(widgets: WidgetSettings['widgets'], at?: number): W
   return paused ?? widgets;
 }
 
+/**
+ * The widgets with every running timer written at the time it has left at `at`, running on: the
+ * checkpoint a running clock writes every minute, so a run read from the file later is paused there.
+ * Returns `widgets` when no timer runs.
+ */
+export function checkpointedTimers(widgets: WidgetSettings['widgets'], at: number): WidgetSettings['widgets'] {
+  let checkpointed: WidgetSettings['widgets'] | undefined;
+  // Read from files too, where an entry may be anything
+  const entries: [string, AnyWidget | null][] = Object.entries(widgets);
+  for (const [id, widget] of entries) {
+    if (widget?.type !== 'timer' || !timerRun(widget)) continue;
+    checkpointed ??= { ...widgets };
+    const state = timerAt(widget, at, true);
+    const timer = { ...widget, ...state };
+    if (!state.running) delete timer.running;
+    checkpointed[id] = timer;
+  }
+  return checkpointed ?? widgets;
+}
+
 export function resetTimer(widget: TimerWidget): TimerState {
   return { value: widget.duration };
 }

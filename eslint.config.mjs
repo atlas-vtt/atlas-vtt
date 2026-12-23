@@ -29,7 +29,7 @@ const nodeNames = builtinModules.map(name => name.replace(/^node:/, "").replace(
 const SCRIPT_FILES = ["**/*.{ts,cts,mts,tsx,js,cjs,mjs,jsx}"];
 
 export default defineConfig([
-  globalIgnores(["atlas-website/", "token-ui-examples/", "party/", "logs/", "benchmarks/", "release/", "dist/", "node_modules/", "test-vault/", "networking-test-vault/", "tests/", "scripts/", "docs/", "vite/", "**/*.test.*", "*.js", "*.cjs", "*.mjs", "*.mts", "*.config.ts"]),
+  globalIgnores(["plugins/*/dist/", "plugins/*/tests/", "atlas-website/", "token-ui-examples/", "party/", "logs/", "benchmarks/", "release/", "dist/", "node_modules/", "test-vault/", "networking-test-vault/", "tests/", "**/__tests__/**", "src/app/i18n/locales/de/", "src/app/i18n/locales/es/", "src/app/i18n/locales/fr/", "src/app/i18n/locales/it/", "src/app/i18n/locales/pt/", "src/app/i18n/locales/ru/", "src/app/i18n/locales/zh/", "scripts/", "docs/", "vite/", "**/*.test.*", "*.js", "*.cjs", "*.mjs", "*.mts", "*.config.ts"]),
   ...obsidianmd.configs.recommended,
   {
     files: SCRIPT_FILES,
@@ -62,7 +62,9 @@ export default defineConfig([
   // Atlas' own conventions, one named rule each (scripts/eslint/conventions.mjs). They are rules
   // of their own because a later block replaces the options of a rule for the files it matches:
   // as selectors of `no-restricted-syntax`, every block had to repeat the others'.
-  ...conventionConfigs(SCRIPT_FILES),
+  // A companion plugin in `plugins/` ships on its own and imports nothing of Atlas, so the
+  // conventions that send a finding to one of Atlas's helpers do not hold it.
+  ...conventionConfigs(SCRIPT_FILES).map(config => ({ ...config, ignores: [...(config.ignores ?? []), "plugins/**"] })),
   // React: the rules of hooks, and what a render or an effect may not do. Only `.tsx` and
   // `use*.ts`, where components and hooks are written: in any other module `rules-of-hooks`
   // takes a callback that happens to be named `use` for a hook.
@@ -111,6 +113,20 @@ export default defineConfig([
           { name: "react-dom", message: "The statblock core is pure: no React." },
         ],
         patterns: [{ group: ["@dnd-kit/*"], message: "Only statblocks/editor/dnd/ imports dnd-kit." }],
+      }],
+    },
+  },
+  // The statblock importer's copy of Atlas's template model
+  // (plugins/statblock-importer/src/atlasModel/README.md) is pure, as the model it was copied from.
+  {
+    files: ["plugins/statblock-importer/src/atlasModel/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": ["error", {
+        paths: [
+          { name: "obsidian", message: "The statblock model is pure: no Obsidian." },
+          { name: "react", message: "The statblock model is pure: no React." },
+          { name: "react-dom", message: "The statblock model is pure: no React." },
+        ],
       }],
     },
   },

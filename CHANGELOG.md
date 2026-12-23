@@ -2,6 +2,96 @@
 
 <!-- Generated from changelog/*.md. Run npm run changelog:generate. -->
 
+## 0.24.0 — Atlas VTT - Books
+
+2026-12-21
+
+### New
+
+- **Books in Atlas:** New **Atlas VTT - Books** companion plugin. Organise your RPG PDFs in the **Books** tab with collections, folders, tags, and cross-book text search, and read them right over the map or beside your statblocks in the **DM screen**. Hide the Books tab anytime under **Settings → Optional tabs**.
+- **Tokens, maps & handouts from books:** Extract tokens, maps, and scenes straight to your library and show page crops as handouts in the player window or at an online table.
+- **Book-page & bookmark map pins:** Link map pins to a book page or bookmark. Hold Ctrl/Cmd to preview and zoom, pin previews onto the map (persisting across restarts), stash them (M) alongside stashed books, close them (W), or jump straight into the book.
+
+### Atlas Online
+
+- **Founder Edition:** Limited lifetime Founder licences are still available (233 of 500 seats left) and include immediate access to the Atlas Online closed beta at [atlas-vtt.dev/pricing](https://atlas-vtt.dev/pricing).
+- **Token rotation for players:** Players can turn their own tokens (for vision cones) with Shift + drag, Q/E, or the turn buttons on mobile and Remote Control, with customizable keys under **More → Keys**.
+- **Sidekick rolls:** Sidekick no longer reveals roll results under the statblock before the 3D dice finish landing in Atlas.
+
+### Improved
+
+- **Asset manager layout:** Moved Back and Forward into the folder bar aligned with the sidebar's Tags header, sorted tags alphabetically, and removed tab item counts for a cleaner header.
+- **Map-to-scene tags:** Scenes created from a map now inherit the map's tags automatically.
+- **Versatile damage rolls:** Formulas like `1d8/1d10` in statblocks and notes now roll as two separate rolls.
+
+### Fixed
+
+- **Fog of war & player vision:** Hidden creatures no longer show rings above Fog of War when player vision is enabled, and holding H hides unseen pins as tokens move.
+- **Player window & TrueScale:** Closing the player window dismisses active handouts, shortcuts and dialogs stay in your main Obsidian window, and drag distances, measurements, and range rings keep their size when the GM zooms.
+- **World maps:** Fogged world maps and linked scenes now appear under their fog and lighting in the players' Map view, with updated pin names.
+- **Statblock templates:** Duplicating or pasting tiles now creates independent fields, and templates from the Armarium or other GMs no longer open as "Made with a newer Atlas".
+- **Asset manager, creators & deletion:** Hardened saving and deleting across tokens, maps, encounters, and collections (preserving shared art, keeping encounter previews in sync, preventing duplicate saves, and clearing hidden selections when filtering).
+- **Timers, sound & Sidekick:** Timers pause cleanly across scene switches and restarts, track loudness buttons step reliably while open, and Sidekick offers **New link** when a link belongs to another account.
+- And many more smaller fixes and stability improvements.
+
+## 0.23.0 — Founder Edition
+
+2026-12-10
+
+### New
+
+**Atlas Online**
+- **Founder Edition:** Now available on atlas-vtt.dev/pricing as a single one-time purchase. Get lifetime Mythos tier access, no subscription needed. Founders get into the closed beta right away and keep their access through the open beta and beyond. There are 500 available seats, and reservations are held for you for 14 days.
+- Available until 1 April, 2027
+- **Supporter Discount:** Everyone who supported Atlas on Patreon, contributed code, or playtested the closed beta gets a lifetime 10% discount on all purchases on the Atlas VTT website.
+
+  Closed beta accounts receive it automatically. Patreon supporters and code contributors can email `support@atlas-vtt.dev` with their Atlas account email and Patreon or GitHub username to claim it. Thank you for believing in Atlas and helping make it better
+- **Closed Beta**: Another 500 invite keys went out to people on the waitlist. The free, Legend and Mythos tiers of Atlas online remain in closed beta until Q1 2027
+
+**Lights**
+- Copy, cut, paste and duplicate placed lights with map clipboard shortcuts, keeping their settings, direction and shape. Contributed by CatapultTV
+- Edit multiple placed lights at once: `Shift`-click (or `Ctrl/Cmd`-click) to select several and change, turn off or delete them together in one undoable step
+
+**Pathfinder 2e statblocks**
+- Dedicated Monster Core creature and GM Core hazard templates, with Perception-based initiative for creatures
+
+**General**
+- **Atlas Online** No longer an experimental feature (still in closed beta)
+- **Rooms**: Room bucket fill is no longer an experimental feature
+
+### Improved
+
+- **Asset manager:** asset bulk deletion is more performant
+- **Tokens:** clicking/dragging a token now always brings it to the top of the token stack
+- **Widgets:** Accept relative changes such as `+3`, `-2`, or `-9/2` on counters, and `+5` or `-1:30` on stopped timers. Contributed by young-george
+- **Dice:** Roll results dismiss after 4 seconds instead of 10 with 'Fast Dice' enabled. Click any result to dismiss immediately or hover to keep it open
+- **Shortcuts:** `Ctrl/Cmd+D` duplicates selected tokens and lights now
+- **Pins:** Previewing a pin linked to a note heading shows only that section (matching Atlas Online), with a button to view the full note
+- **Sidekick:** Added an **Open Sidekick** command to Obsidian's and Atlas's command palettes for better discoverability
+- **Graphics acceleration notice:** Persistent notice with a help link now shows when graphics acceleration fails on any operating system
+
+### Fixed
+
+- **Player window:** condition tooltips no longer show unless the token is hovered over in the initiative tracker
+- **Player window:** More stable upon scene changes and level switches
+- **Statblocks:** Computed template values (like proficiency from level) work in `@` references (e.g. `@proficiency + 3`) and can be added to the next roll, including templates using `addToRolls`
+- **Notes:** fixed dice roll issues within obsidian notes
+- **Encounters:** encounter thumbnails won't stop showing anymore when moving/sharing the encounter
+- **Levels:** Fixed grid alignment being messed up in multi-level scenes
+- **Grid detection:** fixed grid detection animation sometimes bugging out
+- **Random tables:** Adding, removing or reordering tables in a note preserves imported tables' settings, and the picker offers only new tables
+- **Combat banners:** "Combat has started" and "Combat has ended" display in full again in Obsidian 1.7 and Firefox, and wrap on narrow screens
+- **Scene saves:** Selecting a token or switching tools no longer saves the scene when nothing changed
+
+### Atlas Online Fixes
+
+- Players without an assigned token now show **No token yet** beside their name in the online panel
+- Token conditions load faster
+
+Thanks to my Patreon supporters Aaron, Aaron W Scott, Aiden Hatcher, Alex M. Griciuc, Anna B. Meyer, basilisk, Bradley Bell, Carl Corneil, Chris Del Gigante, Daria Ambrose, Deus Ex Minima, Dewwww, Dirk, DM Teddy B, Dom Bosco, Erv Walter, Eskil Bolsøy, George Young, Giodude, Hannes Pingel, Ionazh, James, Joe Wehr, Josh Zindler, Joshua Herrin, Justin Wright, Kevin Hait, Krangal, LittleBlueShyGuy, lmc, Lynn Martin, Markus Baumann, Mason Parrish, Michael Breuer, MrEhm, Nick, Nug Nug's Dry and Boney Tug Tug, Pau Benazet Montobbio, purahfi, SamDark, Scaradeus, ShonkyMapCo, TH, The Bittersteel, Tim, Tim Roddick-Hull, Tobias Redlich, Venivici, Voider Elf, Xethgnur, z-lf, Zack Samuels and ΩPUS. You mean everything to me :heart:
+
+Help me develop Atlas: https://www.patreon.com/cw/atlas_vtt
+
 ## 0.22.1 — Maintenance release
 
 2026-12-03

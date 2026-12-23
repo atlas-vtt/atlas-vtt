@@ -14,6 +14,11 @@ interface RevealImageProps {
   className?: string | undefined;
   /** Shown in place of an image that could not be loaded. */
   fallback?: React.ReactNode;
+  /**
+   * Holds the image's place in the breathing tint's stead, and stays whole until the image has faded in over it, as
+   * a cover's name does on its skeleton.
+   */
+  placeholder?: React.ReactNode;
 }
 
 /**
@@ -22,18 +27,24 @@ interface RevealImageProps {
  * with the corner radius the placeholder takes over. An image this window has
  * shown before appears at once, so scrolling a list back never flickers.
  */
-export function RevealImage({ src, alt, lazy, className, fallback }: RevealImageProps): React.JSX.Element {
+export function RevealImage({ src, alt, lazy, className, fallback, placeholder }: RevealImageProps): React.JSX.Element {
   const reveal = useImageReveal(src);
   if (reveal.status === 'failed' && fallback !== undefined) return <>{fallback}</>;
+  const held = reveal.fresh && reveal.status !== 'failed';
+  const veil = { 'data-settled': reveal.status === 'shown' || undefined, 'aria-hidden': true };
 
   return (
     <>
-      {reveal.fresh && reveal.status !== 'failed' && (
+      {held && placeholder !== undefined && (
+        <span className="atlas-image-placeholder-held" {...veil}>
+          {placeholder}
+        </span>
+      )}
+      {held && placeholder === undefined && (
         <span
           className="atlas-image-placeholder"
-          data-settled={reveal.status === 'shown' || undefined}
           style={reveal.placeholderStyle}
-          aria-hidden="true"
+          {...veil}
         />
       )}
       <img

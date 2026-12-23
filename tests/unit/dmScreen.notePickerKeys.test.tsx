@@ -11,6 +11,7 @@ vi.mock('../../src/app/react/root/AtlasUIContext', async (importOriginal) => ({
 }));
 vi.mock('../../src/app/react/ViewStoreContext', () => ({
   useAtlasStore: (selector: (value: typeof state) => unknown) => selector(state),
+  useViewStoreHook: () => state,
 }));
 
 import DMScreen from '../../src/app/react/components/DMScreen';

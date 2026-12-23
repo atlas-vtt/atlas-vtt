@@ -69,7 +69,14 @@ export function noticeText(notice: SignedOutNotice): string | null {
   }
 }
 
-const PLAN_NAMES: Readonly<Record<string, string>> = { beta: t('online.plan.beta'), free: t('online.plan.free'), host: t('online.plan.host'), staff: t('online.plan.staff') };
+const PLAN_NAMES: Readonly<Record<string, string>> = {
+  beta: t('online.plan.beta'),
+  free: t('online.plan.free'),
+  legend: t('online.plan.legend'),
+  mythos: t('online.plan.mythos'),
+  founder: t('online.plan.founder'),
+  staff: t('online.plan.staff'),
+};
 
 /** The plan in words: "Early access · up to 12 players". */
 export function planText(access: HostAccess): string {

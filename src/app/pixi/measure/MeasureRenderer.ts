@@ -231,6 +231,16 @@ export class MeasureRenderer {
     return this.parts.playerViewLayers(seen);
   }
 
+  /**
+   * Every measurement and range mark stands as it would at `zoom` until the returned function puts
+   * it back: the player window shows the stage through its own camera, and its lines and labels
+   * keep their size there whatever the GM's zoom.
+   */
+  public standFor(zoom: number): () => void {
+    const restores = [this.layer.standFor(zoom), this.ranges.standFor(zoom)];
+    return () => restores.forEach((restore) => restore());
+  }
+
   /** The measurements as the GM view shows them, whatever the canvas shows: for a picture of the scene. */
   public getGmViewLayers(): LayerVisibility[] {
     return this.parts.gmViewLayers();

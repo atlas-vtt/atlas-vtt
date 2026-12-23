@@ -1,3 +1,4 @@
+import { isElement } from '../../../utils/guards';
 import { CHROME_ATTRIBUTE, OWNER_ATTRIBUTE } from '../interaction/chrome';
 
 /** Where focus may go without leaving an edit: a menu (any Atlas menu, a submenu of one) or the surface's chrome. */
@@ -10,7 +11,6 @@ const STAYS = `[role="menu"], [${OWNER_ATTRIBUTE}], [${CHROME_ATTRIBUTE}]`;
  * without `instanceof`: a node of a popout window is none of this window's classes.
  */
 export function focusStaysIn(container: Element | null, target: EventTarget | null): boolean {
-  const node = target as Partial<Element> | null;
-  if (!container || typeof node?.closest !== 'function') return false;
-  return container.contains(node as Element) || node.closest(STAYS) !== null;
+  if (!container || !isElement(target)) return false;
+  return container.contains(target) || target.closest(STAYS) !== null;
 }

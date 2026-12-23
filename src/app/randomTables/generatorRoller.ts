@@ -1,6 +1,6 @@
 /**
  * Rolling a generator: every part's cell resolved as any table cell is (dice, linked tables,
- * Base views), in row order, in one roll and so with one results budget; then the Name filled
+ * Base views), in row order, in one result and so with one results budget; then the Name filled
  * with what the parts rolled. Parts may keep what they rolled before (locked parts, or all but
  * the one rerolled). A generator with a `Type` part is also an item. Pure: the cells are
  * resolved by the function handed in, which is `resolveCell`.

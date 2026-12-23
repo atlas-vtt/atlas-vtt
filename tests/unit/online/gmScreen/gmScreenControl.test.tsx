@@ -61,7 +61,7 @@ describe('the QR code on a shared screen', () => {
 
 describe('the DM screen\'s control for the GM screen', () => {
   it('is not there while online play is off', () => {
-    render(<GmScreenControl />);
+    render(<GmScreenControl viewStore={{}} />);
     expect(screen.queryByRole('button')).toBeNull();
   });
 
@@ -163,7 +163,7 @@ describe('the DM screen\'s control for the GM screen', () => {
   it('stops from its panel, and says why a start was refused', async () => {
     const rig = sessionRig(null, () => Promise.resolve({ refused: 'Sign in to your Atlas account to start Sidekick.' }));
     await hosted(rig.session);
-    render(<GmScreenControl />);
+    render(<GmScreenControl viewStore={{}} />);
     fireEvent.click(screen.getByRole('button', { name: 'Start Sidekick' }));
     fireEvent.click(within(panel()).getByRole('button', { name: 'Start Sidekick' }));
     await act(async () => {

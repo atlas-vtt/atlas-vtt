@@ -15,6 +15,7 @@ import { HandleHitArea } from './utils/handleHitArea';
 import { levelObjects } from '../levels/levelObjects';
 import { mapTokens } from '../tokens/offMap';
 import { toolSwitch } from '../types/toolSwitches';
+import { TOKEN_RESIZE_ENDED, TOKEN_RESIZE_STARTED, TOKEN_SIZE_CHANGING, TOKEN_TURN_ENDED, TOKEN_TURN_STARTED, TOKENS_DRAG_UPDATE, TOKENS_ROTATION_UPDATE } from './tokenTurnEvents';
 
 export class TokenRotationUI {
   private viewport: Viewport;
@@ -51,17 +52,17 @@ export class TokenRotationUI {
     });
     
     // Listen for rotation events to update handle positions
-    window.addEventListener('atlas-tokens-rotation-update', this.onRotationUpdate);
-    window.addEventListener('atlas-tokens-drag-update', this.onTokenDragUpdate);
-    window.addEventListener('atlas-token-size-changing', this.onTokenSizeChanging);
+    window.addEventListener(TOKENS_ROTATION_UPDATE, this.onRotationUpdate);
+    window.addEventListener(TOKENS_DRAG_UPDATE, this.onTokenDragUpdate);
+    window.addEventListener(TOKEN_SIZE_CHANGING, this.onTokenSizeChanging);
     
     // Listen for resize events to hide/show handles
-    window.addEventListener('atlas-token-resize-started', this.onResizeStarted);
-    window.addEventListener('atlas-token-resize-ended', this.onResizeEnded);
+    window.addEventListener(TOKEN_RESIZE_STARTED, this.onResizeStarted);
+    window.addEventListener(TOKEN_RESIZE_ENDED, this.onResizeEnded);
 
     // A turn without the handle (Shift and a drag on the token) hides it
-    window.addEventListener('atlas-token-rotation-started', this.onTurnStarted);
-    window.addEventListener('atlas-token-rotation-ended', this.onTurnEnded);
+    window.addEventListener(TOKEN_TURN_STARTED, this.onTurnStarted);
+    window.addEventListener(TOKEN_TURN_ENDED, this.onTurnEnded);
   }
   
   /**
@@ -273,7 +274,7 @@ export class TokenRotationUI {
     this.rotationStartAngle = Math.atan2(worldPos.y - centerY, worldPos.x - centerX);
     
     // Hide other UI elements during rotation
-    window.dispatchEvent(new CustomEvent('atlas-token-rotation-started', {
+    window.dispatchEvent(new CustomEvent(TOKEN_TURN_STARTED, {
       detail: { tokenIds: this.rotatingTokenIds }
     }));
     
@@ -297,7 +298,7 @@ export class TokenRotationUI {
     this.hasRotated = false;
     this.onRotationEnd(e);
     // Drawn again without the turn the drag showed
-    window.dispatchEvent(new CustomEvent('atlas-tokens-rotation-update', { detail: { tokenIds } }));
+    window.dispatchEvent(new CustomEvent(TOKENS_ROTATION_UPDATE, { detail: { tokenIds } }));
   };
   
   /**
@@ -363,7 +364,7 @@ export class TokenRotationUI {
       
       // Trigger a re-render of tokens to show the rotation
       // We'll emit an event that the TokenRenderer can listen to
-      window.dispatchEvent(new CustomEvent('atlas-tokens-rotation-update', { 
+      window.dispatchEvent(new CustomEvent(TOKENS_ROTATION_UPDATE, { 
         detail: { tokenIds: updates.map(u => u.id) } 
       }));
     }
@@ -423,7 +424,7 @@ export class TokenRotationUI {
     this.updateHandlePositions();
 
     // Show other UI elements again after rotation completes
-    window.dispatchEvent(new CustomEvent('atlas-token-rotation-ended', {
+    window.dispatchEvent(new CustomEvent(TOKEN_TURN_ENDED, {
       detail: { tokenIds: rotatedTokenIds }
     }));
     
@@ -552,13 +553,13 @@ export class TokenRotationUI {
     this.hiddenDuringResize.clear();
     
     // Remove event listeners
-    window.removeEventListener('atlas-tokens-rotation-update', this.onRotationUpdate);
-    window.removeEventListener('atlas-tokens-drag-update', this.onTokenDragUpdate);
-    window.removeEventListener('atlas-token-size-changing', this.onTokenSizeChanging);
-    window.removeEventListener('atlas-token-resize-started', this.onResizeStarted);
-    window.removeEventListener('atlas-token-resize-ended', this.onResizeEnded);
-    window.removeEventListener('atlas-token-rotation-started', this.onTurnStarted);
-    window.removeEventListener('atlas-token-rotation-ended', this.onTurnEnded);
+    window.removeEventListener(TOKENS_ROTATION_UPDATE, this.onRotationUpdate);
+    window.removeEventListener(TOKENS_DRAG_UPDATE, this.onTokenDragUpdate);
+    window.removeEventListener(TOKEN_SIZE_CHANGING, this.onTokenSizeChanging);
+    window.removeEventListener(TOKEN_RESIZE_STARTED, this.onResizeStarted);
+    window.removeEventListener(TOKEN_RESIZE_ENDED, this.onResizeEnded);
+    window.removeEventListener(TOKEN_TURN_STARTED, this.onTurnStarted);
+    window.removeEventListener(TOKEN_TURN_ENDED, this.onTurnEnded);
     
     // Destroy textures
     for (const texture of this.iconTextures.values()) {

@@ -42,7 +42,7 @@ jobs:
         run: npm ci
 
       - name: Typecheck
-        run: npx tsc --noEmit
+        run: npx tsc --noEmit && npx tsc -p tsconfig.i18n.json --noEmit && npx tsc -p tsconfig.tooling.json --noEmit && npx tsc -p tsconfig.srctests.json --noEmit
 
       # The rule set Obsidian's community directory scores the plugin with.
       # Zero tolerance; accepted exceptions live in eslint.suppressions.json.
@@ -166,6 +166,15 @@ jobs:
 
       - name: Preflight (community directory review checks)
         run: npm run preflight
+
+      # The statblock importer companion (plugins/statblock-importer): its own typecheck,
+      # tests (MuPDF in Node), production build and the same directory-review checks.
+      - name: Statblock importer companion
+        run: |
+          npm run typecheck -w atlas-books
+          npx vitest run --project importer
+          npm run build:importer
+          npm run preflight:importer
 
       - name: Prepare release assets and notes
         run: npm run release:prepare

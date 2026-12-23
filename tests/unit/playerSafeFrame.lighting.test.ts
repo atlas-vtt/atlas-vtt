@@ -24,7 +24,7 @@ function harness() {
     playerOnlyLayers: () => [],
     renderer: { renderForFrame: (_frame, render) => render(), prepareBelow },
   });
-  const pictures = picturesOf({ lighting, tokens: tokensPicture({ getPlayerViewLayers, getGmViewLayers: () => [] }) }, { renderGmFrame });
+  const pictures = picturesOf({ lighting, tokens: tokensPicture({ getPlayerViewLayers, getGmViewLayers: () => [], playerUIFor: () => () => undefined }) }, { renderGmFrame });
   return { pictures, overlay, modeLayer, isSeen, getPlayerViewLayers, prepareBelow, renderGmFrame };
 }
 

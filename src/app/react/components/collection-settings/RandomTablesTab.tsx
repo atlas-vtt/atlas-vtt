@@ -9,8 +9,8 @@ import { FileText, Plus, Table } from 'lucide-react';
 import type { App } from 'obsidian';
 import { Button } from '../../../packages/components/primitives/button';
 import { editedItemRarities, parseItemRarities, systemItemRarities } from '../../../gameSystems/itemRarities';
-import { readRandomTables, withoutRandomTable, withRandomTable } from '../../../randomTables/tableSettings';
-import { tableSourceId } from '../../../randomTables/tableLookup';
+import { readRandomTables, withoutRandomTable, withRandomTable, withReindexedNoteTables } from '../../../randomTables/tableSettings';
+import type { NoteTables } from '../../../randomTables/tableModel';
 import type { RandomTableSource, RarityOption } from '../../../types/randomTableTypes';
 import type { SystemPreset } from '../../../types/systemPresetTypes';
 import { noteName, parentPath } from '../../../utils/pathUtils';
@@ -50,13 +50,13 @@ export function RandomTablesTab(props: RandomTablesTabProps): React.ReactElement
   const { tables } = useNoteTables(app, sources);
   const [adding, setAdding] = useState<Adding>(null);
   const baseFiles = useMemo(() => app.vault.getFiles().filter((file) => file.extension === 'base'), [app]);
-  const listed = useMemo(() => new Set(sources.map(tableSourceId)), [sources]);
   const notes = [...new Set(sources.map((source) => source.path))];
 
   const stored = { randomTables: [...randomTables] };
   const change = (source: RandomTableSource): void => onRandomTablesChange(withRandomTable(stored, source));
-  const addTables = (added: RandomTableSource[]): void => {
-    onRandomTablesChange(added.reduce((list, source) => withRandomTable({ randomTables: list }, source), [...randomTables]));
+  const addTables = (added: RandomTableSource[], path: string, note: NoteTables): void => {
+    const base = withReindexedNoteTables(stored, path, note) ?? [...randomTables];
+    onRandomTablesChange(added.reduce((list, source) => withRandomTable({ randomTables: list }, source), base));
     setAdding(null);
   };
   const addBase = (path: string): void => {
@@ -112,7 +112,7 @@ export function RandomTablesTab(props: RandomTablesTabProps): React.ReactElement
           </section>
         )}
 
-        {adding === 'note' && <NoteTablePicker app={app} listed={listed} onAdd={addTables} onCancel={() => setAdding(null)} />}
+        {adding === 'note' && <NoteTablePicker app={app} sources={sources} onAdd={addTables} onCancel={() => setAdding(null)} />}
         {adding === 'base' && (
           <div className="atlas-csm-loot-picker">
             <LinkedNotePicker app={app} files={baseFiles} noun="bases" icon={Table} onSelect={addBase} />

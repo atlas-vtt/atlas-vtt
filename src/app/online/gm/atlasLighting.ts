@@ -4,6 +4,7 @@ import type { MeasurementSettings } from '../../grid/measurementFormat';
 import { SettingsService } from '../../services/SettingsService';
 import { resolveLaserPointerSettings, type LaserPointerSettings } from '../../tools/laserPointerSettings';
 import type { SightRules } from '../../vision/sightRules';
+import type { PlayMode } from '../protocol/tableMode.ts';
 import type { SceneState } from './atlasView.ts';
 
 /**
@@ -45,6 +46,9 @@ export interface AtlasPlayerSettings {
   /** How the fog's edge looks (the Maps setting), for players as for the GM; unset when it cannot be read, which players see as a hard edge. */
   readonly fogEdge?: FogEdge;
 }
+
+/** Whether every player sees the party's picture and memory: the GM's Shared vision, or remote play, where everyone watches one screen. */
+export const everyoneSharesVision = (settings: AtlasPlayerSettings, playMode: PlayMode): boolean => settings.sharedVision === true || playMode === 'remote';
 
 /** Calls `listener` whenever Atlas's settings change; without its settings nothing is told. Returns what stops it. */
 export function followAtlasSettings(app: App, listener: () => void): () => void {
@@ -92,6 +96,6 @@ export function accentColour(doc: Document): string | null {
 export const LIGHTING_REFUSAL = 'Atlas Online cannot read this scene\'s lighting, so players see nothing of it.';
 
 /** Whether players see the scene lit: its dynamic lighting is on. */
-export function isLit(state: SceneState): boolean {
+export function isLit(state: Pick<SceneState, 'lighting'>): boolean {
   return state.lighting.enabled;
 }

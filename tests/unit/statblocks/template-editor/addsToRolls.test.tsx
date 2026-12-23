@@ -97,4 +97,18 @@ describe('Add to next roll in a template file', () => {
     expect(blockOf(read.template!, 'prof0001')).not.toHaveProperty('addsToRolls');
     expect(JSON.parse(serializeTemplate(read.template!)).layout.blocks[0].addsToRolls).toBe('yes');
   });
+
+  it('reads the name "addToRolls" as the same switch, and writes it back as "addsToRolls"', () => {
+    const read = parseTemplate(file({ rollable: true, addToRolls: true }));
+    expect(read.problems).toEqual([]);
+    expect(blockOf(read.template!, 'prof0001')).toMatchObject({ rollable: true, addsToRolls: true });
+    expect(blockOf(read.template!, 'prof0001')).not.toHaveProperty('addToRolls');
+    expect(JSON.parse(serializeTemplate(read.template!)).layout.blocks[0])
+      .toStrictEqual({ id: 'prof0001', type: 'stat', field: 'proficiency', look: 'run-in', rollable: true, addsToRolls: true });
+  });
+
+  it('leaves "addToRolls" as it was written where the block also names "addsToRolls"', () => {
+    const read = parseTemplate(file({ addsToRolls: true, addToRolls: false })).template!;
+    expect(blockOf(read, 'prof0001')).toMatchObject({ addsToRolls: true, addToRolls: false });
+  });
 });

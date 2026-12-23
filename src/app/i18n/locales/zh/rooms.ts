@@ -14,8 +14,6 @@ export const rooms: Translation = {
   'rooms.bucketRadius': '油漆桶半径',
   'rooms.bucketSensitivity': '边缘灵敏度',
   'rooms.stabilize': '防抖',
-  'rooms.experimental.label': '房间油漆桶',
-  'rooms.experimental.hint': '照明工具房间模式中的油漆桶：在绘制的地图上点击或拖动，即可找到直到所绘墙壁的地面并将其挖出。关闭时，油漆桶会被隐藏。',
   'rooms.bucketFoundNothing': '油漆桶在此处未找到地面。请换一个位置或调整灵敏度',
   'rooms.carveTip': '从岩石中挖出房间。按住 Alt 改为填回',
   'rooms.fillTip': '把岩石填回去。按住 Alt 改为挖掘',

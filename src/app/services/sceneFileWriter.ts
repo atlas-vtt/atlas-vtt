@@ -39,11 +39,13 @@ export class SceneFileWriter<V> {
   /**
    * @param isBoundTo Whether the store is still bound to the scene at `path`; only then may its file be created.
    * @param serialize The content of the file for a snapshot.
+   * @param onUnwritten Told when a snapshot of the scene at `path` may not have reached its file, so the next one is written whatever changed.
    */
   constructor(
     private readonly app: App,
     private readonly isBoundTo: (path: string) => boolean,
     private readonly serialize: (snapshot: V) => string = JSON.stringify,
+    private readonly onUnwritten: (path: string) => void = () => {},
   ) {}
 
   /** Schedules `snapshot` as the next content of the scene at `path`. */
@@ -79,6 +81,7 @@ export class SceneFileWriter<V> {
       for (const path of this.pendingWrites.keys()) {
         console.error(`[AtlasStorage] Saving ${path} did not finish`);
         showNotice(`Atlas VTT could not finish saving ${sceneNameOf(path)}. Its latest changes may be missing from its file.`, 0);
+        this.onUnwritten(path);
       }
       this.pendingWrites.clear();
     }
@@ -102,6 +105,11 @@ export class SceneFileWriter<V> {
   }
 
   private async write(path: string, snapshot: V, generation: number): Promise<void> {
+    if (!(await this.writeFile(path, snapshot, generation))) this.onUnwritten(path);
+  }
+
+  /** Whether the file holds the snapshot now, or is left alone on purpose. */
+  private async writeFile(path: string, snapshot: V, generation: number): Promise<boolean> {
     const isLatest = (): boolean => this.generations.get(path) === generation;
     try {
       const data = this.serialize(snapshot);
@@ -110,20 +118,27 @@ export class SceneFileWriter<V> {
       const existingFile = this.app.vault.getAbstractFileByPath(dataPath);
       if (existingFile instanceof TFile) {
         this.seenOnDisk.add(path);
-        await this.app.vault.process(existingFile, (current) => (isLatest() ? data : current));
+        let written = false;
+        await this.app.vault.process(existingFile, (current) => {
+          written = isLatest();
+          return written ? data : current;
+        });
+        return written;
       } else if (!this.seenOnDisk.has(path)) {
         await ensureFolder(this.app, dataPath.substring(0, dataPath.lastIndexOf('/')));
-        if (this.isBoundTo(path) && isLatest()) {
-          await this.app.vault.create(dataPath, data);
-          this.seenOnDisk.add(path);
-        }
+        if (!this.isBoundTo(path)) return true;
+        if (!isLatest()) return false;
+        await this.app.vault.create(dataPath, data);
+        this.seenOnDisk.add(path);
       }
       // Otherwise the map was deleted, or renamed while this save waited; the
       // store has already scheduled its state for the new path, so recreating
       // the old file would bring back a deleted scene or leave a stale copy,
       // and making its folder again would stand in the way of a folder that was only moved.
+      return true;
     } catch (error) {
       console.error(`[AtlasStorage] Error writing map file ${path}:`, error);
+      return false;
     }
   }
 

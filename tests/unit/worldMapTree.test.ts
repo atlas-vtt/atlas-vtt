@@ -1,78 +1,24 @@
+// @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { App } from 'obsidian';
 import { CampaignPlay } from '../../src/app/campaigns/campaignPlay';
 import { campaignWorldMapGate } from '../../src/app/plugin/campaignWorldMapGate';
-import { AssetService, type Asset } from '../../src/app/services/AssetService';
 import { worldMapTree } from '../../src/app/services/worldMapTree';
-import { createInMemoryApp, type InMemoryApp } from '../mocks/inMemoryVault';
+import { worldMapOf } from '../../src/app/online/gm/book/worldMapLevels';
+import { ART, editScene, path, SCENES, vault, vaultWithEvents } from '../helpers/worldMapVault';
 import { memoryCampaigns } from '../mocks/memoryCampaigns';
-
-const SCENES = 'atlas-vtt/collections/dungeon/scenes';
-const ART = 'atlas-vtt/collections/dungeon/art';
-const path = (name: string): string => `${SCENES}/${name}.atlasmap`;
-
-interface Pin {
-  readonly x: number;
-  readonly y: number;
-  readonly notePath: string;
-  readonly gmOnly?: boolean;
-  readonly sceneLevel?: string;
-  readonly icon?: string;
-  readonly label?: string;
-}
-
-const sceneFile = (background: string | null, pins: readonly Pin[] = [], grid: object | null = null): string => JSON.stringify({
-  version: 4,
-  state: { schema: 'atlas-vtt', version: 4, background, grid, objects: { tokens: {}, fog: {}, pins: Object.fromEntries(pins.map((pin, index) => [`pin-${index}`, { id: `pin-${index}`, kind: 'pin', ...pin }])) } },
-});
-
-const scene = (id: string, name: string): Asset => ({ id, type: 'scene', name, collection: 'dungeon', tags: [], data: { mapPath: path(name) } }) as unknown as Asset;
-const ASSETS = [
-  scene('world', 'World'), scene('town', 'Town'), scene('house', 'House'), scene('secret', 'Secret'), scene('bare', 'Bare'),
-  { id: 'region', type: 'map', name: 'Region', collection: 'dungeon', tags: [], mapFilePath: 'atlas-vtt/assets/region.webp' } as unknown as Asset,
-];
-
-function vault(): App {
-  return vaultWithEvents().app;
-}
-
-function vaultWithEvents(): InMemoryApp {
-  const memory = createInMemoryApp({ files: {
-    [`${ART}/world.webp`]: 'IMG', [`${ART}/town.webp`]: 'IMG', [`${ART}/house.webp`]: 'IMG', [`${ART}/secret.webp`]: 'IMG', 'atlas-vtt/assets/region.webp': 'IMG',
-    [path('World')]: sceneFile(`${ART}/world.webp`, [
-      { x: 100, y: 50, notePath: path('Town'), icon: 'castle' },
-      { x: 10, y: 10, notePath: path('Secret'), gmOnly: true },
-      { x: 20, y: 20, notePath: 'Notes/Lore.md' },
-      // A link made into another collection before such links were refused opens the scene at the same place in this one.
-      { x: 30, y: 30, notePath: 'atlas-vtt/collections/other/scenes/Town.atlasmap#Night', icon: 'number', label: '3' },
-      { x: 40, y: 40, notePath: path('Gone') },
-      { x: 50, y: 50, notePath: path('World') },
-    ], { type: 'square', size: 70, offsetX: 0, offsetY: 0, mapStretch: { x: 1.2, y: 1 } }),
-    [path('Town')]: sceneFile(`${ART}/town.webp`, [{ x: 5, y: 6, notePath: path('House') }, { x: 7, y: 8, notePath: path('World') }]),
-    [path('House')]: sceneFile(`${ART}/house.webp`, [{ x: 1, y: 2, notePath: path('Bare') }]),
-    [path('Secret')]: sceneFile(`${ART}/secret.webp`),
-    [path('Bare')]: sceneFile(null),
-  } });
-  const index: Record<string, Asset> = Object.fromEntries(ASSETS.map((asset) => [asset.id, asset]));
-  vi.spyOn(AssetService, 'getInstance').mockReturnValue({
-    getAssetById: async (id: string) => index[id] || null,
-    getAssets: async (_collection: string | undefined, type: string) => ASSETS.filter((asset) => asset.type === type),
-  } as unknown as AssetService);
-  return memory;
-}
 
 afterEach(() => { vi.restoreAllMocks(); });
 
 describe('the maps a world map leads into', () => {
   it('follow the scene links of the pins players may see, each scene once, nearest first, as far as they go', async () => {
     const read = await worldMapTree(vault(), 'world', 32);
-    expect(read?.tree.root).toBe('world');
-    expect(read?.tree.levels.map((level) => [level.key, level.title, level.image])).toEqual([
+    expect(read?.tree?.root).toBe('world');
+    expect(read?.tree?.levels.map((level) => [level.key, level.title, level.image])).toEqual([
       ['world', 'World', `${ART}/world.webp`],
       ['town', 'Town', `${ART}/town.webp`],
       ['house', 'House', `${ART}/house.webp`],
     ]);
-    const [world, town, house] = read?.tree.levels ?? [];
+    const [world, town, house] = read?.tree?.levels ?? [];
     // The GM's hidden pin, a note, a scene that is gone and the map itself lead nowhere.
     expect(world?.entrances).toEqual([{ x: 100, y: 50, to: 'town', icon: 'castle' }, { x: 30, y: 30, to: 'town', icon: 'number', label: '3' }]);
     expect(world?.stretch).toEqual({ x: 1.2, y: 1 });
@@ -95,8 +41,8 @@ describe('the maps a world map leads into', () => {
     memory.files.set(path('Town'), JSON.stringify(town));
 
     const read = await worldMapTree(memory.app, 'world', 32);
-    expect(read?.tree.levels.find((level) => level.key === 'town')?.entrances).toEqual([{ x: 7, y: 8, to: 'world', icon: 'pin' }]);
-    expect(read?.tree.levels.map((level) => level.key)).toEqual(['world', 'town']);
+    expect(read?.tree?.levels.find((level) => level.key === 'town')?.entrances).toEqual([{ x: 7, y: 8, to: 'world', icon: 'pin' }]);
+    expect(read?.tree?.levels.map((level) => level.key)).toEqual(['world', 'town']);
   });
 
   it('lead into the floor a pin opens its scene on, a map of its own whose pins lead on', async () => {
@@ -118,7 +64,7 @@ describe('the maps a world map leads into', () => {
     memory.files.set(path('Town'), JSON.stringify(town));
 
     const read = await worldMapTree(memory.app, 'world', 32);
-    const levels = read?.tree.levels ?? [];
+    const levels = read?.tree?.levels ?? [];
     expect(levels.map((level) => [level.key, level.title, level.image])).toEqual([
       ['world', 'World', `${ART}/world.webp`],
       ['town#roofs', 'Town: Roofs', 'Elsewhere/roofs.webp'],
@@ -154,9 +100,9 @@ describe('the maps a world map leads into', () => {
 
     const read = await worldMapTree(memory.app, 'world', 32);
     // The GM's own pin places nothing, a quest without an id yet and a note that is no quest neither.
-    expect(read?.tree.levels[0]?.quests).toEqual([{ x: 60, y: 70, id: crown }, { x: 80, y: 90, id: crown }]);
-    expect(read?.tree.levels[0]?.entrances).toEqual([{ x: 100, y: 50, to: 'town', icon: 'castle' }, { x: 30, y: 30, to: 'town', icon: 'number', label: '3' }]);
-    expect(read?.tree.levels[1]).not.toHaveProperty('quests');
+    expect(read?.tree?.levels[0]?.quests).toEqual([{ x: 60, y: 70, id: crown }, { x: 80, y: 90, id: crown }]);
+    expect(read?.tree?.levels[0]?.entrances).toEqual([{ x: 100, y: 50, to: 'town', icon: 'castle' }, { x: 30, y: 30, to: 'town', icon: 'number', label: '3' }]);
+    expect(read?.tree?.levels[1]).not.toHaveProperty('quests');
     expect(read?.notePaths).toEqual(['Notes/Lore.md', 'Quests/Crown.md', 'Quests/Ledger.md']);
 
     // The world map may be another once a note its pins link is written: the quest may have its id now.
@@ -194,20 +140,20 @@ describe('the maps a world map leads into', () => {
     memory.files.set(path('World'), JSON.stringify(world));
 
     const read = await worldMapTree(memory.app, 'world', 32);
-    expect(read?.tree.levels[0]?.signs).toEqual([
+    expect(read?.tree?.levels[0]?.signs).toEqual([
       { x: 20, y: 20, map: path('World'), pin: 'pin-2', link: 'Notes/Lore.md', icon: 'pin' },
       { x: 60, y: 70, map: path('World'), pin: 'pin-6', link: 'Notes/Keep.md#Cellar', icon: 'number', label: '4' },
     ]);
-    expect(read?.tree.levels[0]?.quests).toEqual([{ x: 80, y: 90, id: 'a'.repeat(24) }]);
-    expect(read?.tree.levels[1]).not.toHaveProperty('signs');
+    expect(read?.tree?.levels[0]?.quests).toEqual([{ x: 80, y: 90, id: 'a'.repeat(24) }]);
+    expect(read?.tree?.levels[1]).not.toHaveProperty('signs');
   });
 
   it('stop at the limit, and a plain map is a world map without entrances', async () => {
     const app = vault();
-    expect((await worldMapTree(app, 'world', 1))?.tree.levels.map((level) => level.key)).toEqual(['world', 'town']);
+    expect((await worldMapTree(app, 'world', 1))?.tree?.levels.map((level) => level.key)).toEqual(['world', 'town']);
     expect((await worldMapTree(app, 'region', 32))?.tree).toEqual({ root: 'region', levels: [{ key: 'region', title: 'Region', image: 'atlas-vtt/assets/region.webp', stretch: { x: 1, y: 1 }, entrances: [] }] });
-    expect(await worldMapTree(app, 'bare', 32)).toBeNull();
-    expect(await worldMapTree(app, 'gone', 32)).toBeNull();
+    expect((await worldMapTree(app, 'bare', 32)).tree).toBeNull();
+    expect((await worldMapTree(app, 'gone', 32)).tree).toBeNull();
   });
 
   it('may be others once one of their scenes is saved, and not for any other file', async () => {
@@ -227,5 +173,62 @@ describe('the maps a world map leads into', () => {
     stop();
     emit('modify', { path: path('Town') });
     expect(heard).toHaveBeenCalledTimes(2);
+  });
+});
+
+const IMAGE = { image: { hash: 'a'.repeat(64), size: 10, mime: 'image/webp', id: 'e'.repeat(64) }, width: 1000, height: 1000 };
+const fogOn = (level?: string, isErasing = false): Record<string, unknown> => ({ id: 'fog-1', kind: 'fog', type: 'rectangle', timestamp: 1, isErasing, x: 0, y: 0, width: 500, height: 500, ...(level !== undefined && { level }) });
+
+describe('the entrances players are shown on the world map', () => {
+  it('bear the name the GM gave the pin, shown on the map or not, else the name of the scene it opens', async () => {
+    const memory = vaultWithEvents();
+    editScene(memory, 'World', (scene) => { scene.state.objects.pins['pin-0']!.name = '  The Old Gate '; });
+    const tree = (await worldMapTree(memory.app, 'world', 32))!.tree;
+    const ids = new Map(tree.levels.map((level, index) => [level.key, String(index).repeat(24)]));
+    const file = worldMapOf(tree, ids, { image: () => IMAGE });
+    expect(file?.map.entrances?.map((entrance) => entrance.title)).toEqual(['The Old Gate', 'Town']);
+    expect(file?.map.maps?.map((map) => map.title)).toEqual(['Town', 'House']);
+  });
+});
+
+const TOWN_FLOORS = [
+  { id: 'street', name: 'Street', elevation: { bottom: 0, top: 10 }, background: `${ART}/town.webp` },
+  { id: 'vault', name: 'Secret Vault', elevation: { bottom: 10, top: 20 }, background: 'Elsewhere/vault.webp' },
+];
+
+describe('the floor a world map pin leads into', () => {
+  it('is the first where the pin names none, whichever floor the GM last looked at', async () => {
+    const memory = vaultWithEvents();
+    editScene(memory, 'Town', (scene) => { scene.version = 5; scene.state.viewedLevel = 'vault'; scene.state.levels = TOWN_FLOORS; });
+    let read = await worldMapTree(memory.app, 'world', 32);
+    expect(read?.tree?.levels.map((level) => [level.key, level.title])).toEqual([['world', 'World'], ['town', 'Town'], ['house', 'House']]);
+
+    // The GM looking at a fogged floor above hides nothing of the open first floor.
+    editScene(memory, 'Town', (scene) => { scene.state.objects.fog['fog-1'] = fogOn('vault'); });
+    read = await worldMapTree(memory.app, 'world', 32);
+    expect(read?.tree?.levels[0]?.entrances.map((entrance) => entrance.to)).toEqual(['town', 'town']);
+  });
+
+  it('is the world map itself for a pin back to it that names no floor, whatever floor the GM last looked at, and the floor a pin names', async () => {
+    const memory = vaultWithEvents();
+    editScene(memory, 'World', (scene) => {
+      scene.version = 5;
+      scene.state.viewedLevel = 'underdark';
+      scene.state.levels = [
+        { id: 'surface', name: 'Surface', elevation: { bottom: 0, top: 10 }, background: `${ART}/world.webp` },
+        { id: 'underdark', name: 'Underdark', elevation: { bottom: -10, top: 0 }, background: 'Elsewhere/underdark.webp' },
+      ];
+    });
+    editScene(memory, 'House', (scene) => { scene.state.objects.pins['pin-1'] = { id: 'pin-1', kind: 'pin', x: 3, y: 4, notePath: path('World'), sceneLevel: 'underdark' }; });
+    let read = await worldMapTree(memory.app, 'world', 32);
+    expect(read?.tree?.levels.find((level) => level.key === 'town')?.entrances).toContainEqual({ x: 7, y: 8, to: 'world', icon: 'pin' });
+    expect(read?.tree?.levels.find((level) => level.key === 'house')?.entrances).toContainEqual({ x: 3, y: 4, to: 'world#underdark', icon: 'pin' });
+    expect(read?.tree?.levels.map((level) => level.key)).toEqual(['world', 'town', 'house', 'world#underdark']);
+
+    // Fog on the floor below covers that floor's map alone: the world map itself stays open, and a pin back still leads to it.
+    editScene(memory, 'World', (scene) => { scene.state.objects.fog['fog-1'] = fogOn('underdark'); });
+    read = await worldMapTree(memory.app, 'world', 32);
+    expect(read?.tree?.levels.find((level) => level.key === 'town')?.entrances).toContainEqual({ x: 7, y: 8, to: 'world', icon: 'pin' });
+    expect(read?.tree?.levels.map((level) => [level.key, level.veil !== undefined])).toEqual([['world', false], ['town', false], ['house', false], ['world#underdark', true]]);
   });
 });

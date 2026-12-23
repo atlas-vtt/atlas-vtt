@@ -3,6 +3,7 @@ import { Loader2, Save } from 'lucide-react';
 import { Platform } from 'obsidian';
 import { Button } from '../../primitives/button';
 import { ProgressStatus } from '../../primitives/ProgressStatus';
+import { Skeleton } from '../../primitives/Skeleton';
 import type { ProgressCount, ProgressTask } from '../../primitives/useLingeringTask';
 import type { CreatorMode } from './types';
 import { t } from '../../../../i18n';
@@ -11,7 +12,11 @@ interface TokenCreatorFooterProps {
   mode: CreatorMode;
   isEditing: boolean;
   count: number;
+  /** How many of the previews are still to be saved is not known yet. */
+  settling: boolean;
   saveError: string;
+  /** The last save stored fewer previews than it was given. */
+  saveFailed: boolean;
   /** Conversion of the images added last, while it runs. */
   optimization: ProgressCount | null;
   /** Saving, while it runs. */
@@ -29,7 +34,7 @@ function savingLabel(mode: CreatorMode, isEditing: boolean): string {
 }
 
 /** Status, progress and actions of the token creator. */
-export function TokenCreatorFooter({ mode, isEditing, count, saveError, optimization, saving, canSubmit, discards, onCancel, onSubmit }: TokenCreatorFooterProps): React.JSX.Element {
+export function TokenCreatorFooter({ mode, isEditing, count, settling, saveError, saveFailed, optimization, saving, canSubmit, discards, onCancel, onSubmit }: TokenCreatorFooterProps): React.JSX.Element {
   const isSubmitting = saving !== null;
   const task: ProgressTask | null = saving
     ? { label: savingLabel(mode, isEditing), ...saving }
@@ -37,8 +42,8 @@ export function TokenCreatorFooter({ mode, isEditing, count, saveError, optimiza
   return (
     <footer className="atlas-token-creator__footer">
       <span className="atlas-token-creator__status">
-        <ProgressStatus task={task} failed={Boolean(saveError)}>
-          {saveError || (count === 0 ? t(`creator.${mode}.noneToCreate`) : t(`creator.${mode}.ready`, { count }))}
+        <ProgressStatus task={task} failed={saveFailed || Boolean(saveError)}>
+          {saveError || (settling ? <Skeleton shape="text" width="8em" live /> : count === 0 ? t(`creator.${mode}.noneToCreate`) : t(`creator.${mode}.ready`, { count }))}
         </ProgressStatus>
       </span>
       <div className="atlas-token-creator__actions">

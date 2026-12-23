@@ -10,6 +10,7 @@ const KIND_COUNT = {
   scenes: 'count.scenes',
   maps: 'count.maps',
   encounters: 'count.encounters',
+  books: 'count.books',
 } as const satisfies Record<AnyAsset['type'], string>;
 
 /** What a notice calls the moved assets: the one asset by name, else how many of their kind ("3 tokens"). */
@@ -45,7 +46,7 @@ export function showMovedNotice(destination: MoveDestination): AtlasToastHandle 
 }
 
 /** The notice of assets moved into the folder `folderName`, or to the tab's top level where that is null. */
-export function folderDestination(moved: readonly AnyAsset[], folderName: string | null, open: () => void): MoveDestination {
+export function folderDestination(moved: readonly Pick<AnyAsset, 'name' | 'type'>[], folderName: string | null, open: () => void): MoveDestination {
   const what = movedWhat(moved);
   return folderName === null
     ? { message: t('am.move.movedToRoot', { what }), openLabel: t('am.move.openRoot'), open }

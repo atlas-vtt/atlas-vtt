@@ -21,7 +21,6 @@ export interface CanvasDragHost {
   stage: HTMLElement;
   /** The template as the session holds it now. */
   template: () => StatblockTemplate;
-  readOnly: boolean;
   /** The target changed: draw it, say it. */
   onTarget: (target: DropTarget | null, view: DropView | null) => void;
 }
@@ -146,7 +145,6 @@ export class CanvasDrag implements KeyboardStepper {
     const point = toStage(this.host.stage, client);
     const { card } = this.scene;
     if (card && !contains(grown(card, CARD_MARGIN), point)) return null;
-    if (this.host.readOnly) return { kind: 'refused' };
     return dropTargetAt(this.scene, this.subject, point);
   }
 

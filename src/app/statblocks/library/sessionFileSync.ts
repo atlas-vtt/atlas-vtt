@@ -19,9 +19,6 @@ import type { TemplateLibrary } from './TemplateLibrary';
 import { writeTemplateText, type PendingWrite, type WriteOutcome } from './templateWriter';
 import { t } from '../../i18n';
 
-/** Only a template from a newer Atlas cannot be edited; a built-in is edited and saved as a new template. */
-export type ReadOnlyReason = 'newer';
-
 export type SaveResult = { ok: true } | { ok: false; problem: string };
 
 /** What the file side asks of the session core. */
@@ -34,8 +31,6 @@ export interface DraftHost {
   changed(): void;
 }
 
-const readOnlyOf = (entry: LibraryTemplate): ReadOnlyReason | null => (entry.status === 'newer' ? 'newer' : null);
-
 function conflictText(conflict: SessionConflict | null): string {
   return conflict === 'deleted'
     ? t('statblockEditor.fileGone')
@@ -45,7 +40,6 @@ function conflictText(conflict: SessionConflict | null): string {
 export class SessionFileSync {
   path: string | null;
   name: string;
-  readOnly: ReadOnlyReason | null;
   readonly builtIn: boolean;
   /** A template made in the editor and never saved: it has no file yet. */
   readonly unsaved: boolean;
@@ -78,7 +72,6 @@ export class SessionFileSync {
   ) {
     this.path = entry.path;
     this.name = entry.name;
-    this.readOnly = readOnlyOf(entry);
     this.builtIn = entry.builtIn;
     this.unsaved = unsaved;
     this.saved = unsaved ? null : entry.template;
@@ -91,7 +84,6 @@ export class SessionFileSync {
 
   /** Writes the draft over its file ("Update"), only while the file holds what the session last loaded or wrote. */
   async save(): Promise<SaveResult> {
-    if (this.readOnly) return { ok: false, problem: t('statblockEditor.updateToChange') };
     if (this.builtIn || this.unsaved || this.path === null) return { ok: false, problem: t('statblockEditor.saveAsNew') };
     if (this.conflict) return { ok: false, problem: conflictText(this.conflict) };
     if (this.writing) return { ok: false, problem: t('statblockEditor.beingSaved') };
@@ -142,7 +134,6 @@ export class SessionFileSync {
   protected load(text: string, entry: LibraryTemplate): void {
     this.baseText = text;
     this.saved = entry.template;
-    this.readOnly = readOnlyOf(entry);
     this.problem = null;
     this.leaveConflict();
     this.host.reset(entry.template);

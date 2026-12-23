@@ -22,15 +22,17 @@ export function previewFromFile(file: File): TokenPreview {
 }
 
 export function previewFromEdit(token: EditTokenInput): TokenPreview {
+  const showRing = token.showRing ?? true;
   return {
     id: token.id,
     tags: token.tags,
-    showRing: token.showRing ?? true,
+    showRing,
+    storedRing: showRing,
     ...(token.size !== undefined && { size: token.size }),
     file: null,
     previewUrl: token.imageUrl,
     name: token.name,
-    ...cropReset({ file: null, showRing: token.showRing ?? true }),
+    ...cropReset({ file: null, showRing, storedRing: showRing }),
     isSelected: true,
     isOptimizing: false,
   };

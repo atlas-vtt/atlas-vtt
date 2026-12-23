@@ -30,7 +30,7 @@ export function mapDiceSet(app: App, mapPath: string | null | undefined): DiceSe
 }
 
 /** The dice set of a collection (a statblock pane's); the d20 without one. */
-export function diceSetOfCollection(app: App, collectionId: string | null): DiceSet {
+export function diceSetOfCollection(app: App, collectionId: string | null | undefined): DiceSet {
   if (!collectionId) return defaultDiceSet();
   const settings = AssetService.getInstance(app).getCollectionSettings(collectionId);
   return collectionDiceSet(settings, systemPresetsOf(app), diceSetsOf(app));

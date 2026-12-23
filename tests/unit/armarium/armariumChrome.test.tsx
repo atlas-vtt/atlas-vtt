@@ -9,12 +9,6 @@ import { TooltipProvider } from '../../../src/app/packages/components/primitives
 
 afterEach(() => cleanup());
 
-const sel = {
-  navigationHistory: { canGoBack: () => false, canGoForward: () => true },
-  handleNavigateBack: vi.fn(),
-  handleNavigateForward: vi.fn(),
-} as unknown as React.ComponentProps<typeof Header>['sel'];
-
 function renderHeader(armarium?: React.ComponentProps<typeof Header>['armarium'], onShowArmarium?: () => void): void {
   render(
     <TooltipProvider>
@@ -25,11 +19,9 @@ function renderHeader(armarium?: React.ComponentProps<typeof Header>['armarium']
         query={{} as React.ComponentProps<typeof Header>['query']}
         activeTab="tokens"
         onTabChange={vi.fn()}
-        assetCounts={null}
         onCreateFolder={vi.fn()}
         sidebarToggleLabel="Hide sidebar"
         onToggleSidebar={vi.fn()}
-        sel={sel}
         armarium={armarium}
         onShowArmarium={onShowArmarium}
       />
@@ -51,7 +43,8 @@ describe('the header over the Armarium', () => {
     expect(back.disabled).toBe(false);
     fireEvent.click(back);
     expect(armarium.onBack).toHaveBeenCalledTimes(1);
-    expect((screen.getByRole('button', { name: 'Forward' }) as HTMLButtonElement).disabled).toBe(true);
+    // Forward through folders belongs to the library's location row, which the store has none of.
+    expect(screen.queryByRole('button', { name: 'Forward' })).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
     expect(armarium.onReload).toHaveBeenCalledTimes(1);

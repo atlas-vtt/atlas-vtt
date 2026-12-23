@@ -123,12 +123,4 @@ describe('a Table tile in the template editor', () => {
       expect.stringContaining('Row'), expect.stringContaining('Column'), expect.stringContaining('Sort by column (A to Z)'),
     ]));
   });
-
-  it('draws its table as the card does in a template that takes no edits', () => {
-    const session = new FakeSession(withTable(), { readOnly: true, readOnlyReason: 'newer' });
-    const frame = setup(session);
-    fireEvent.click(cellAt(frame, 0, 0));
-    expect(frame.querySelector('textarea')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Add row below' })).toBeNull();
-  });
 });

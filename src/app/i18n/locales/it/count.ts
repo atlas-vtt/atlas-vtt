@@ -5,6 +5,7 @@ export const count = {
     "one": "{count} risorsa",
     "other": "{count} risorse"
   },
+  "count.books": { one: "{count} libro", other: "{count} libri" },
   "count.files": {
     "one": "{count} file",
     "other": "{count} file"
