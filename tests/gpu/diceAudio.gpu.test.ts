@@ -83,11 +83,14 @@ describe('dice rendered through Web Audio', () => {
     const bass = await bandLevel(mix, 'lowpass', 140);
     const body = await bandLevel(mix, 'bandpass', 480);
     const edges = await bandLevel(mix, 'highpass', 3400);
+    expect(bass(0, 0.17)).toBeLessThan(0.13);
     expect(bass(1.25, 1.55)).toBeGreaterThan(0.01);
+    expect(bass(1.25, 1.55)).toBeLessThan(0.04);
     expect(body(1.05, 1.4)).toBeGreaterThan(0.014);
     expect(edges(1.3, 1.6)).toBeGreaterThan(2 * edges(0.35, 0.7));
     expect(edges(1.6, 1.66)).toBeGreaterThan(3 * edges(1.7, 1.85));
     expect(bass(1.8, 2)).toBeGreaterThan(0.01);
+    expect(bass(1.8, 2)).toBeLessThan(0.065);
     expect(peak(mix, 0)).toBeLessThan(1);
   });
 
