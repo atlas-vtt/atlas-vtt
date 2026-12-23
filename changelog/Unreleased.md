@@ -15,6 +15,7 @@
 
 - **Your book between sessions:** Open your table's link when no table runs. Your notes, pins, sheet and inventory are there, and what you write goes to your GM when the next session starts. If you both changed the same thing, both notes are kept, coins add up, and for a value on your sheet you choose.
 - **Notes to share, sort and file:** Share a note or pin with your GM or the table, drag notes into order and file them in folders. Everything you wrote so far stays yours alone. GMs find shared notes beside the character's note.
+- **The sheet over the map:** Players who open their sheet with `C` see it beside their notes or abilities where the window is wide enough, and switch between their characters with larger portraits that carry their names.
 - **Links that open:** Links on sheets, spells, items and quests open the notes they name, if the GM allows their folder on the campaign's page. Checkboxes in a text can be ticked.
 - **Hit points with a press:** − and + stand under every number you may change, and `-7` or `+7` counts from where it is. Add a number such as your proficiency to the next roll.
 - **Abilities your way:** Sort them, move them to another tab, and post one to the table log for everyone to read.
@@ -32,7 +33,7 @@
 
 ## Improved
 
-- Dice rolls now build from a low rush to a crisp snap as the last die lands. Critical successes and failures each have their own sound.
+- Hear dice knock against the sides of the tray as the spin builds. Each roll lands with a deep snap and a changing note, with a bright chime for critical successes and a low thud for critical failures.
 - **Quests:** Drag them into order and put quests inside other quests. Players see the same order.
 - **Remote:** It shows your character's hit points, its ruler turns corners, and a table that starts with phones as remotes tells you so.
 - **Pins for players:** Show a pin's name, lock a pin, and turn off the tick and the log line for opened pins.

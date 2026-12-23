@@ -9,6 +9,8 @@ let nextWall = 0;
 let nextFloor = 0;
 let lastLanding = -1;
 let landings = 0;
+const finishes = [...POOLS.plate, ...POOLS.metal];
+let lastFinish = -1;
 
 export function disposeDiceSounds(): void {
   rollEnd();
@@ -16,6 +18,7 @@ export function disposeDiceSounds(): void {
   lastWall = lastLanding = -1;
   nextWall = nextFloor = 0;
   landings = 0;
+  lastFinish = -1;
 }
 
 // A handful of dice can strike together. Keep the rim distinct from the quieter
@@ -23,15 +26,28 @@ export function disposeDiceSounds(): void {
 export function bank(intensity: number, pan = 0): void {
   const c = audio();
   if (!c || c.currentTime < nextWall) return;
-  const crowded = c.currentTime - lastWall < 0.17;
+  const crowded = c.currentTime - lastWall < 0.13;
   lastWall = c.currentTime;
-  nextWall = lastWall + (crowded ? 0.123 : 0.073) * jitter(0.7);
+  nextWall = lastWall + (crowded ? 0.078 : 0.032);
+  const strength = (0.48 + 0.52 * intensity) * (crowded ? 0.46 : 1) * jitter(0.14);
+  const position = pan * 0.72;
   voice({
-    urls: POOLS.facet,
-    rate: (1.14 - intensity * 0.24) * jitter(0.18),
-    gain: (0.024 + intensity * 0.06) * (crowded ? 0.46 : 1),
-    pan: pan * 0.56,
-    lowpass: 720 + intensity * 680,
+    urls: POOLS.wood,
+    rate: (2.6 - intensity * 0.4) * jitter(0.13),
+    gain: strength * 0.67,
+    pan: position,
+    highpass: 290,
+    lowpass: 4600,
+    decay: 0.06 + 0.029 * intensity,
+  });
+  voice({
+    urls: POOLS.plate,
+    rate: 1.68 * jitter(0.23),
+    gain: strength * 0.55,
+    pan: position,
+    highpass: 1400,
+    lowpass: 7000,
+    decay: 0.032,
   });
 }
 
@@ -64,16 +80,32 @@ export function rattle(pan = 0): void {
 }
 
 export function resultSound(crit: DiceCrit, when: number, cardVolume?: number): void {
-  voice({ urls: POOLS.seat, gain: 0.64, rate: jitter(0.064), when, cardVolume });
-  if (crit === null) return;
-  const high = crit === 'high';
-  voice({
-    urls: high ? POOLS.bloom : POOLS.hollow,
-    gain: high ? 0.075 : 0.24,
-    rate: jitter(0.034),
-    when: when + 0.018,
-    cardVolume,
-  });
+  voice({ urls: POOLS.seat, gain: 0.59, rate: jitter(0.064), when, cardVolume });
+  // Leave the snap clear before the short pitched part of the landing.
+  const at = when + 0.084;
+  if (crit === 'high') {
+    voice({ urls: POOLS.bloom, gain: 0.48, rate: 1, when: at, cardVolume });
+  } else if (crit === 'low') {
+    voice({ urls: POOLS.hollow, gain: 0.21, rate: jitter(0.08), when, cardVolume });
+    voice({
+      urls: POOLS.wood, gain: 0.82, rate: 0.78 + Math.random() * 0.16, when: at, cardVolume,
+      lowpass: 1050 * jitter(0.38), decay: 0.52 * jitter(0.4),
+    });
+  } else {
+    // Draw uniformly from the other finishes so two quick rolls always differ.
+    const count = finishes.length - (lastFinish < 0 ? 0 : 1);
+    const pick = Math.floor(Math.random() * count);
+    lastFinish = lastFinish >= 0 && pick >= lastFinish ? pick + 1 : pick;
+    voice({
+      urls: [finishes[lastFinish]!],
+      rate: 0.73 + Math.random() * 0.52,
+      gain: 0.53 * jitter(0.22),
+      lowpass: 3300 * jitter(0.6),
+      decay: 0.44 * jitter(0.42),
+      when: at,
+      cardVolume,
+    });
+  }
 }
 
 export function reveal(crit: DiceCrit): void {

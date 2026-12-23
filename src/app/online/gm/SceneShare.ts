@@ -48,6 +48,8 @@ export class SceneShare {
   private readonly caughtUp = new Map<string, number>();
   /** The ids players know tokens by, the same on every floor, and what rolls and books read of the floors' lists. */
   private readonly tokens: FloorTokens;
+  /** The id players know a token by, the same on every floor. */
+  readonly playersId = (tokenId: string): string => this.tokens.alias(tokenId);
   /** The random id the floors of the scene's map share, by map path. */
   private group: { readonly map: string | null; readonly id: string } | null = null;
   private viewed: Floor | undefined = undefined;

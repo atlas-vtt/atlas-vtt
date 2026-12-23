@@ -182,7 +182,7 @@ export function bindScene(ports: SceneBindingPorts, tab: AtlasTab, presented: Pr
     share,
     store,
     resources,
-    book: () => (shown() ? bookSceneOf(store.getState(), floorsSeen(share, gm.tokenSource()), gm.tokenRules(), gm.mapLayers()?.rules() ?? null, (scene, alias) => share.listedToken(scene, alias)) : null),
+    book: () => (shown() ? bookSceneOf(store.getState(), floorsSeen(share, gm.tokenSource()), gm.tokenRules(), gm.mapLayers()?.rules() ?? null, { listedToken: (scene, alias) => share.listedToken(scene, alias), playersId: (tokenId) => share.playersId(tokenId) }) : null),
     get showing() {
       return !store.held;
     },

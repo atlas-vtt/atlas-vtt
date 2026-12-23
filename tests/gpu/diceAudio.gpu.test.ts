@@ -8,7 +8,7 @@ import { DiceStage } from '../../src/app/react/components/dice3d/DiceStage';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { playDiceReveal } from '../../src/app/audio/diceRevealSound';
 import { audio, prime, setDiceVolume } from '../../src/app/dice3d/audio/diceSamples';
-import { bank, bounce, disposeDiceSounds, rattle, reveal, rollEnd, rollStart } from '../../src/app/dice3d/audio/diceSounds';
+import { bank, bounce, disposeDiceSounds, rattle, resultSound, reveal, rollEnd, rollStart } from '../../src/app/dice3d/audio/diceSounds';
 import { seededRandom } from '../../src/app/dice3d/atlasCell';
 import { resetAudioUnlock } from '../../src/app/sound/engine/audioUnlock';
 
@@ -123,6 +123,33 @@ describe('dice rendered through Web Audio', () => {
     expect(peak(mix, 0, 0, 0.3)).toBeGreaterThan(0.075);
     expect(peak(mix, 0, 0.37)).toBe(0);
     expect(peak(mix, 1, 0.37)).toBe(0);
+  });
+
+  it('keeps the short rim knock audible on the side the die struck', async () => {
+    const resume = OfflineAudioContext.prototype.resume.bind(context);
+    const contact = context.suspend(0.16);
+    const rendered = context.startRendering();
+    await contact;
+    bank(0.85, -1);
+    await resume();
+    const mix = await rendered;
+    const wood = await bandLevel(mix, 'highpass', 350);
+    expect(peak(mix, 0, 0.16, 0.21)).toBeGreaterThan(0.11);
+    expect(peak(mix, 0)).toBeGreaterThan(2 * peak(mix, 1));
+    expect(wood(0.16, 0.21)).toBeGreaterThan(0.01);
+    expect(peak(mix, 0, 0.28)).toBeLessThan(0.001);
+  });
+
+  it('changes the ordinary finish even if the random draw repeats', async () => {
+    vi.mocked(Math.random).mockReturnValue(0.35);
+    resultSound(null, 0.1);
+    resultSound(null, 1.6);
+    const data = (await context.startRendering()).getChannelData(0);
+    const difference = (from: number, to: number): number =>
+      data.subarray(from * RATE, to * RATE).reduce((max, value, i) =>
+        Math.max(max, Math.abs(value - data[Math.round((1.5 + from) * RATE) + i]!)), 0);
+    expect(difference(0.11, 0.17)).toBeLessThan(0.01);
+    expect(difference(0.19, 0.28)).toBeGreaterThan(0.04);
   });
 
   it('pans a bounce and keeps a whole handful striking together below clipping', async () => {

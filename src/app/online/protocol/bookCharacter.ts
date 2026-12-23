@@ -2,6 +2,7 @@ import { parseAsset, type AssetRef } from './asset.ts';
 import { bookLine, MAX_BOOK_TITLE } from './bookText.ts';
 import { isRecord } from './shape.ts';
 import { isPlainKey } from './sheetValues.ts';
+import { TOKEN_ID_PATTERN } from './tokens.ts';
 import { MAX_TOKEN_VALUE } from './tokenUI.ts';
 
 /** What a sheet holds at most: the six resources a token shows, and the numbers its statblock tracks. */
@@ -38,6 +39,8 @@ export interface BookCharacter {
    * page wrote on one character's sheet while the table was closed never goes to another's. It names nothing.
    */
   readonly who?: string;
+  /** The token of the shared scene the character is read from, as the player's token list names it; null while the players' picture shows none, left out by a GM that does not say. */
+  readonly token?: string | null;
   readonly name: string;
   /** The token's artwork, asked for by hash like the map. */
   readonly art: AssetRef | null;
@@ -105,7 +108,8 @@ export function parseBookCharacter(value: unknown): BookCharacter | null | undef
   const ringOk = value.ring === null || (typeof value.ring === 'string' && HEX_COLOUR.test(value.ring));
   if (name === null || resources === null || !ringOk || (art === null && value.art !== null)) return undefined;
   const who = typeof value.who === 'string' && WHO.test(value.who) ? { who: value.who } : {};
-  return { ...who, name, art, ring: value.ring as string | null, resources };
+  const token = value.token === null || (typeof value.token === 'string' && TOKEN_ID_PATTERN.test(value.token)) ? { token: value.token } : {};
+  return { ...who, ...token, name, art, ring: value.ring as string | null, resources };
 }
 
 /** A player's edit of a resource as the GM reads it, or null when it is malformed. */

@@ -3,6 +3,13 @@ import { resumeOnGesture } from '../../sound/engine/audioUnlock';
 import { followOutputDevice, forgetOutputFollower } from '../../sound/engine/outputDevice';
 import cast from '../../sounds/dice-sfx/cast.mp3?inline';
 import spin from '../../sounds/dice-sfx/spin.mp3?inline';
+import wood from '../../sounds/dice-sfx/wood.mp3?inline';
+import metal1 from '../../sounds/dice-sfx/metal-1.mp3?inline';
+import metal2 from '../../sounds/dice-sfx/metal-2.mp3?inline';
+import metal3 from '../../sounds/dice-sfx/metal-3.mp3?inline';
+import plate1 from '../../sounds/dice-sfx/plate-1.mp3?inline';
+import plate2 from '../../sounds/dice-sfx/plate-2.mp3?inline';
+import plate3 from '../../sounds/dice-sfx/plate-3.mp3?inline';
 import hollow from '../../sounds/dice-sfx/hollow.mp3?inline';
 import facet1 from '../../sounds/dice-sfx/facet-1.mp3?inline';
 import facet2 from '../../sounds/dice-sfx/facet-2.mp3?inline';
@@ -14,6 +21,9 @@ import glass from '../../sounds/dice-sfx/impactglass-light-002.mp3?inline';
 export const POOLS = {
   cast: [cast],
   spin: [spin],
+  wood: [wood],
+  metal: [metal1, metal2, metal3],
+  plate: [plate1, plate2, plate3],
   hollow: [hollow],
   facet: [facet1, facet2, facet3],
   seat: [seat],
