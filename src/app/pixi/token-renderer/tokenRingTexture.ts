@@ -69,7 +69,7 @@ async function loadRings(url: string, greyForColour: boolean): Promise<RingTextu
 
 /**
  * The ring in greys, to multiply a colour into: brown under blue or violet comes out near black.
- * `chosen-token-rings.scss` takes the colour out of a portrait's ring by the same blend.
+ * `token-portrait-look.scss` takes the colour out of a portrait's ring by the same blend.
  */
 function withoutColour(ring: Texture): Texture {
   const { width, height } = ring.source;
