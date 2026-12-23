@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import type { App } from 'obsidian';
+import { setIcon, type App } from 'obsidian';
 import { Search } from 'lucide-react';
 import { Button } from '../packages/components/primitives/button';
 import type { LibraryRing } from '../services/rings/RingLibrary';
@@ -151,7 +151,10 @@ export function RingPanel({ app, values, look, art, onChange, part = 'all', entr
       {part === 'all' && entries.length > 0 && (
         <div className="atlas-ring-panel__entries">
           {entries.map((entry) => (
-            <Button key={entry.id} variant="outline" size="sm" className="atlas-ring-panel__entry" onClick={() => entry.open()}>{entry.title}</Button>
+            <Button key={entry.id} variant="outline" size="sm" className="atlas-ring-panel__entry" onClick={() => entry.open()}>
+              {entry.icon && <span className="atlas-ring-panel__entry-icon" aria-hidden ref={(el) => { if (el) setIcon(el, entry.icon!); }} />}
+              {entry.title}
+            </Button>
           ))}
         </div>
       )}

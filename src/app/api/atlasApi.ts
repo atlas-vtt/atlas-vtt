@@ -12,6 +12,12 @@ import { gameSystemSummaries } from './apiGameSystems';
 import { createMap } from './apiMaps';
 import { tokenRing } from './apiTokenRing';
 import { createToken, listTokens, removeTokens, updateToken } from './apiTokens';
+import { addRing, defaultRingId, listRings, removeRing, updateRing } from './apiRings';
+import { setTokenColour, setTokenLook } from './apiPlacedLooks';
+import { createCards, readEntry, releaseTokenEditor, tokenEditorEntries } from './apiTokenEditor';
+import { measureRingPicture } from '../ringPanel/import/ringMeasurer';
+import type { Measure } from '../ringPanel/import/importRings';
+import { RingLibrary } from '../services/rings/RingLibrary';
 import type { AssetManagerShow, AssetManagerTabId, AtlasApi, BookProvider, BookSummary, CollectionSummary, DiceRollOptions, GameSystemSummary, Remove, SettingMount, TemplateSummary, TokenMenuItem, TokenOverlay } from './apiTypes';
 import { AtlasUnloaded, type Running } from './apiRunning';
 import { API_VERSION } from './apiVersion';
@@ -36,6 +42,8 @@ export interface AtlasHosts {
   readonly openAssetManager: OpenAssetManager;
   readonly openStartPage: OpenStartPage;
   readonly rollOffMap?: RollOffMap;
+  /** Finds a ring picture's opening; the worker Atlas's import uses where left out. */
+  readonly measureRing?: Measure;
 }
 
 const resolvedNull = (): Promise<null> => Promise.resolve(null);
@@ -45,6 +53,26 @@ const { freeze } = Object;
 const NO_HOSTS: AtlasHosts = { openAssetManager: () => undefined, openStartPage: resolvedNull };
 
 const unloaded = (): Promise<never> => Promise.reject(new AtlasUnloaded());
+
+/** What plugins follow through `rings.onChange`, stopped when Atlas unloads. */
+const ringWatches = new Set<Remove>();
+
+/** Calls `listener` on every change of the rings; an error it throws is reported and harms nothing else. */
+function watchRings(app: App, listener: unknown): Remove {
+  if (typeof listener !== 'function') return nothing;
+  const stopLibrary = RingLibrary.forApp(app).onChange(() => {
+    try {
+      (listener as () => void)();
+    } catch (error) {
+      console.error('[AtlasApi] A listener of rings.onChange failed:', error);
+    }
+  });
+  const stop = (): void => {
+    if (ringWatches.delete(stop)) stopLibrary();
+  };
+  ringWatches.add(stop);
+  return stop;
+}
 
 /** An overlay as another plugin hands it in, copied so it cannot change under Atlas; `null` when it is not one. */
 function readOverlay(value: unknown): TokenOverlay | null {
@@ -115,6 +143,20 @@ export function createAtlasApi(app: App, running: ApiApp, atlasVersion: string, 
       cellSize: tokenAccess.cellSize,
       onChange: tokenAccess.onChange,
       place: tokenAccess.place,
+      setColour: whileRunning(running, () => undefined, setTokenColour),
+      setLook: awaitingWhileRunning(running, resolved, setTokenLook),
+    }),
+    rings: freeze({
+      list: whileRunning(running, () => freeze([]), listRings),
+      defaultId: whileRunning(running, () => null, defaultRingId),
+      add: awaitingWhileRunning(running, unloaded, (app, isRunning, ring) => addRing(app, isRunning, hosts.measureRing ?? measureRingPicture, ring)),
+      update: awaitingWhileRunning(running, unloaded, (app, isRunning, id, change) => updateRing(app, isRunning, hosts.measureRing ?? measureRingPicture, id, change)),
+      remove: awaitingWhileRunning(running, resolved, removeRing),
+      onChange: whileRunning(running, (): Remove => nothing, watchRings),
+    }),
+    tokenEditor: freeze({
+      addEntry: whileRunning(running, (): Remove => nothing, (_app, entry) => tokenEditorEntries.add(readEntry(entry))),
+      create: awaitingWhileRunning(running, unloaded, (app, isRunning, cards, collectionId?) => createCards(app, isRunning, hosts.openAssetManager, cards, collectionId)),
     }),
     statblocks: freeze({
       templates: whileRunning(running, (): readonly TemplateSummary[] => [], templateSummaries),
@@ -182,6 +224,8 @@ export function registerAtlasApi(plugin: Plugin & { api?: AtlasApi | undefined }
     appearanceSettings.clear();
     tokenOverlays.clear();
     tokenMenuItems.clear();
+    releaseTokenEditor();
+    for (const stop of [...ringWatches]) stop();
     bookProvider.clear();
     BookStore.release(app);
     plugin.api = undefined;

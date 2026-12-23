@@ -184,7 +184,7 @@ export function useTokenPreviews(mode: CreatorMode, keepsDraft = false): TokenPr
   const addImages = useCallback((images: PreviewImage[]): void => {
     // A statblock or a vault image is added once; the same key never names both.
     const sourceOf = (image: Pick<PreviewImage, 'statblockPath' | 'vaultPath'>): string | undefined => image.statblockPath ?? image.vaultPath;
-    const paths = new Set(previewsRef.current.flatMap(p => sourceOf(p) ?? []));
+    const paths = new Set(previewsRef.current.filter(p => !images.some(image => image.id === p.id)).flatMap(p => sourceOf(p) ?? []));
     const fresh = images.filter(image => {
       const source = sourceOf(image);
       const takes = image.file.type.startsWith('image/') || takesVideo(mode, image.file.name);
@@ -193,9 +193,13 @@ export function useTokenPreviews(mode: CreatorMode, keepsDraft = false): TokenPr
       return true;
     }).map(image => ({ ...previewFromFile(image.file), ...image, tags: image.tags ?? [], showRing: image.showRing ?? defaultRing }));
     if (fresh.length === 0) return;
-    changePreviews((prev) => [...prev, ...fresh]);
+    // An image for a card that is there takes its place, where it stands.
+    const replacing = new Map(fresh.filter(p => liveIds.current.has(p.id)).map(p => [p.id, p]));
+    replacing.forEach((_, id) => cancelOptimization(id));
+    previewsRef.current.forEach(p => { if (replacing.has(p.id)) revokeIfBlob(p.previewUrl); });
+    changePreviews((prev) => [...prev.map(p => replacing.get(p.id) ?? p), ...fresh.filter(p => !replacing.has(p.id))]);
     startConversions(fresh);
-  }, [mode, defaultRing, changePreviews, startConversions]);
+  }, [mode, defaultRing, changePreviews, startConversions, cancelOptimization]);
 
   useEffect(() => () => {
     closed.current = true;

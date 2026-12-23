@@ -6,7 +6,8 @@ import { motion } from 'framer-motion';
 import { Upload } from 'lucide-react';
 import { cn } from '../../../../utils/cn';
 import { useAtlasUI } from '../../../react/root/AtlasUIContext';
-import { CreatorRingContext, type CreatorRingHost } from '../../../ringPanel/PreviewRing';
+import { CreatorRingContext } from '../../../ringPanel/PreviewRing';
+import { useCreatorPlugins } from './token-creator/useCreatorPlugins';
 import { pickFiles } from '../../../ringPanel/pickFiles';
 import { CloseButton } from '../primitives/CloseButton';
 import { dialogOverlayMotion, useDialogWindowVariants } from '../primitives/dialogMotion';
@@ -136,7 +137,8 @@ export function TokenCreator({ isOpen, onClose, mode = 'token', selectedCollecti
   }, [editToken, previews, onImportMaps, collection]);
   const drop = useFileDrop(handleFiles, !choosingImages && !save.settling);
   // An edited token without its whole picture asks for it again before its art can rise over its ring.
-  const ringHost = useMemo<CreatorRingHost>(() => (editToken ? { chooseArt: () => pickFiles(windowRef.current?.ownerDocument ?? activeDocument, { accept: 'image/*' }, handleFiles) } : {}), [editToken, handleFiles]);
+  const chooseArt = useMemo(() => (editToken ? () => pickFiles(windowRef.current?.ownerDocument ?? activeDocument, { accept: 'image/*' }, handleFiles) : undefined), [editToken, handleFiles]);
+  const ringHost = useCreatorPlugins({ app, mode, previews, editToken: editToken ?? null, createTag, takesCards: isOpen && creating && mode === 'token', onCollection: setCollection, chooseArt });
   const { isDragging } = drop;
 
   const canSubmit = previews.previews.length > 0 && !isSubmitting && !save.saveBlocked && !isCreatingTag && assetService !== null;
@@ -177,27 +179,29 @@ export function TokenCreator({ isOpen, onClose, mode = 'token', selectedCollecti
         onClick={(e) => e.stopPropagation()}
         {...drop.handlers}
       >
-        <TokenCreatorRail
-          source={source}
-          onSourceChange={next => { if (next !== 'images') setImportController(new AbortController()); setSource(next); }}
-          sourceDisabled={importRunning || isSubmitting || save.settling}
-          settling={save.settling}
-          mode={mode}
-          isEditing={Boolean(editToken)}
-          isDragging={isDragging}
-          previews={shown}
-          onFiles={handleFiles}
-          acceptsMapFiles={Boolean(onImportMaps)}
-          collection={collection}
-          collections={collections}
-          onCollectionChange={setCollection}
-          availableTags={availableTags}
-          selectedTags={selectedTags}
-          onCreateTag={createTag}
-          tagsDisabled={!assetService || isSubmitting || selectedPreviews.length === 0}
-          onToggleTag={previews.toggleTag}
-          statblocks={statblockRow}
-        />
+        <CreatorRingContext.Provider value={ringHost}>
+          <TokenCreatorRail
+            source={source}
+            onSourceChange={next => { if (next !== 'images') setImportController(new AbortController()); setSource(next); }}
+            sourceDisabled={importRunning || isSubmitting || save.settling}
+            settling={save.settling}
+            mode={mode}
+            isEditing={Boolean(editToken)}
+            isDragging={isDragging}
+            previews={shown}
+            onFiles={handleFiles}
+            acceptsMapFiles={Boolean(onImportMaps)}
+            collection={collection}
+            collections={collections}
+            onCollectionChange={setCollection}
+            availableTags={availableTags}
+            selectedTags={selectedTags}
+            onCreateTag={createTag}
+            tagsDisabled={!assetService || isSubmitting || selectedPreviews.length === 0}
+            onToggleTag={previews.toggleTag}
+            statblocks={statblockRow}
+          />
+        </CreatorRingContext.Provider>
 
         {/* Not a <header>: inside a dialog it would be a second banner beside the asset manager's. */}
         <div className="atlas-token-creator__header">

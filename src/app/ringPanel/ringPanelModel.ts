@@ -25,6 +25,8 @@ export type PanelPart = 'all' | 'rings';
 export interface RingPanelEntry {
   readonly id: string;
   readonly title: string;
+  /** An icon's id, as Obsidian's `setIcon` takes one. */
+  readonly icon?: string | undefined;
   open(): void;
 }
 

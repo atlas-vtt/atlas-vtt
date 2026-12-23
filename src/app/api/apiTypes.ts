@@ -1,8 +1,14 @@
 import type { CollectionSummary, CreatedMap, CreatedToken, GameSystemSummary, LibraryTokenSummary, NewMap, NewToken, TokenChange, TokenRing } from './apiLibraryTypes';
 import type { SheetHandle, StatblockSheetProps, TemplateSummary } from './apiSheetTypes';
 import type { BookProvider, BookSummary, BookUpsert } from './apiBookTypes';
+import type { LookInput, LookSummary } from './apiLookTypes';
+import type { RingsApi } from './apiRingTypes';
+import type { TokenEditorApi } from './apiTokenEditorTypes';
 
 export type * from './apiLibraryTypes';
+export type * from './apiLookTypes';
+export type * from './apiRingTypes';
+export type * from './apiTokenEditorTypes';
 export type * from './apiSheetTypes';
 export type * from './apiBookTypes';
 
@@ -65,6 +71,14 @@ export interface TokenHandle {
   /** World pixels, as tokens are stored. `cellSize` turns them into cells. */
   readonly x: number;
   readonly y: number;
+  /** The library token it was placed from (`libraryTokens.list`), where it was placed from one. */
+  readonly assetId?: string;
+  /** The vault path of its picture. */
+  readonly imagePath: string;
+  /** What was changed on this token itself (`tokens.setLook`); it shows its library token's look for the rest. */
+  readonly look: LookSummary;
+  /** Its live colour (Ring Color, `tokens.setColour`), `#rrggbb`; null for none. */
+  readonly ringColour: string | null;
 }
 
 /** A row a companion adds to the menu of a token on the map. */
@@ -135,7 +149,22 @@ export interface AtlasApi {
     readonly onChange: (listener: () => void) => Remove;
     /** Moves tokens together, so several that moved at once arrive at once; a token `tokens` does not list stays where it is. */
     readonly place: (moves: readonly TokenMove[], options?: PlaceOptions) => void;
+    /**
+     * Gives the tokens `ids` names (on the map `list` reads) a live colour, as the token menu's Ring Color does, or takes it
+     * away (`null`); `#rrggbb`. Players online see it at once. One undo step; ids it does not list are skipped.
+     */
+    readonly setColour: (ids: readonly string[], colour: string | null) => void;
+    /**
+     * Changes the look of one token on that map, this copy alone, laid over what was changed on it before as `LookInput`
+     * says; `null` takes every change of its own away, so it shows its library token's look again. One undo step.
+     * Resolves once it shows; rejects what is no look. A token `list` does not name, or a map closed meanwhile, is left alone.
+     */
+    readonly setLook: (id: string, look: LookInput | null) => Promise<void>;
   };
+  /** The rings a token can wear, and the vault's own rings plugins add. */
+  readonly rings: RingsApi;
+  /** Atlas's token editor: an entry in its ring panel, and cards opened in Create tokens. */
+  readonly tokenEditor: TokenEditorApi;
   readonly statblocks: {
     /** The library's templates, built-ins first, then the vault's by name; only built-ins until the library has read the vault. */
     readonly templates: () => readonly TemplateSummary[];

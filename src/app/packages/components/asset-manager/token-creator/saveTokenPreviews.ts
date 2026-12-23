@@ -20,6 +20,8 @@ import { prebuildMosaicCanvasAt } from '../../../../pixi/mosaicCanvas/prebuildMo
 import { showNotice } from '../../../../ui/notice';
 import { primaryPath } from '../../../../services/vault-sync/assetFiles';
 import { REFRESH_ASSETS } from '../../../../services/assetEvents';
+import { cardSaved } from '../../../../api/apiCardEdits';
+import { storeStaged } from '../../../../ringPanel/stagedPictures';
 
 export interface SaveTokenPreviewsOptions extends SaveImageContext {
   app: App;
@@ -119,7 +121,9 @@ async function savePreviews(options: SaveTokenPreviewsOptions): Promise<number> 
     const written = batch.pending;
     if (written.length === 0) return;
     try {
-      await batch.register((previews) => assetService.addAssets(previews.map(w => w.asset)));
+      const added = await batch.register((previews) => assetService.addAssets(previews.map(w => w.asset)));
+      // A plugin's edits of these cards learn the token each became (`TokenEdit.saved`).
+      written.forEach(({ id }, index) => { if (added[index]) cardSaved(id, added[index].id); });
     } catch (error) {
       if (error instanceof AssetRegistrationUncertainError) {
         options.onUnsettled?.(written.map(({ id, art }) => {
@@ -154,7 +158,9 @@ async function savePreviews(options: SaveTokenPreviewsOptions): Promise<number> 
       });
       const whole = await wholeArts.get(preview.id);
       const wholePath = whole && !options.signal?.aborted ? (await batch.write({ name: preview.name, bytes: whole.bytes })).imagePath : null;
-      const look = mode === 'token' ? newTokenLook(preview, whole && wholePath ? cardArt(wholePath, preview.imageScale, preview.imagePosition, whole, preview.showRing !== false) : null) : undefined;
+      const chosen = mode === 'token' ? newTokenLook(preview, whole && wholePath ? cardArt(wholePath, preview.imageScale, preview.imagePosition, whole, preview.showRing !== false) : null) : undefined;
+      // Pictures a plugin put on the card are written now, and taken back with the card's art where it is not saved.
+      const look = await storeStaged(app, chosen, preview.name, (path) => batch.hold(path));
       const metadata = { collection: destination.id, tags: preview.tags ?? tags, ...(thumbnailPath && { thumbnailPath }) };
       const asset: NewAsset = mode === 'map'
         ? { type: 'map', name: preview.name, mapFilePath: imagePath, ...metadata }

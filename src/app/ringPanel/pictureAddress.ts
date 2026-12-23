@@ -1,6 +1,7 @@
 import { dataUrlToArrayBuffer } from '../audio/dataUrl';
 import { lookSource } from '../tokenLooks/lookSource';
 import type { PictureRef } from '../tokenLooks/shownLook';
+import { isStaged, stagedUrl } from './stagedPictures';
 
 const blobs = new Map<string, string>();
 
@@ -9,6 +10,7 @@ const blobs = new Map<string, string>();
  * once, since every element that named the data URL had the browser parse it again (#137).
  */
 export function pictureAddress(picture: PictureRef | null): string | null {
+  if (picture?.kind === 'vault' && isStaged(picture.path)) return stagedUrl(picture.path);
   const url = picture ? lookSource.pictureUrl(picture) : null;
   if (!url?.startsWith('data:')) return url;
   let blob = blobs.get(url);

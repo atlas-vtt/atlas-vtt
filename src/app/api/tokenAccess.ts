@@ -6,6 +6,7 @@ import { runHistoryTransaction, runUntracked } from '../stores/history';
 import { mapTokens } from '../tokens/offMap';
 import type { TokenEntity } from '../types';
 import type { PlaceOptions, Remove, TokenHandle, TokenMove } from './apiTypes';
+import { lookSummary } from './apiLooks';
 import { tokenMenuItems } from './extensionPoints';
 
 /**
@@ -13,7 +14,7 @@ import { tokenMenuItems } from './extensionPoints';
  * one the sound remote acts on. A companion follows the GM rather than naming
  * a map, so switching tabs switches what it drives without it being told.
  */
-function storeOf(app: App): ViewAtlasStore | null {
+export function storeOf(app: App): ViewAtlasStore | null {
   return remoteMapView(app.workspace)?.getStore() ?? null;
 }
 
@@ -24,12 +25,15 @@ function nameOf(token: TokenEntity): string {
 }
 
 /** The tokens the GM sees: on the level shown, and not kept beside the map, where a position means nothing. */
-function shownTokens(store: ViewAtlasStore): Readonly<Record<string, TokenEntity>> {
+export function shownTokens(store: ViewAtlasStore): Readonly<Record<string, TokenEntity>> {
   return mapTokens(levelObjects(store.getState()));
 }
 
 function handleOf(token: TokenEntity): TokenHandle {
-  return Object.freeze({ id: token.id, name: nameOf(token), x: token.x, y: token.y });
+  return Object.freeze({
+    id: token.id, name: nameOf(token), x: token.x, y: token.y, imagePath: token.imagePath,
+    ...(token.assetId !== undefined && { assetId: token.assetId }), look: lookSummary(token.look), ringColour: token.ringColor ?? null,
+  });
 }
 
 function handlesOf(store: ViewAtlasStore | null): readonly TokenHandle[] {
