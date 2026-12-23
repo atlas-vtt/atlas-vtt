@@ -65,6 +65,11 @@ describe('dice rendered through Web Audio', () => {
   it.each([0.75, 1.65, 3.2])('swells from a soft start into the last turn of a %s second throw', async (duration) => {
     rollStart(duration);
     const mix = await context.startRendering();
+    const wheel = await bandLevel(mix, 'highpass', 720);
+    // The seeded launch should have distinct teeth over the rising swish.
+    for (const at of [0.13, 0.17, 0.21]) {
+      expect(wheel(at, at + 0.01)).toBeGreaterThan(1.6 * wheel(at - 0.02, at - 0.01));
+    }
     for (const channel of [0, 1]) {
       const data = mix.getChannelData(channel);
       const opening = rms(data, 0, 0.1);
