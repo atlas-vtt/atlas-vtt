@@ -157,6 +157,10 @@ export function ReaderPage({ page, side, width, height, scale, base, crop = NO_C
     dispatchFocus(hit ? { type: 'open', id: hit.id, page } : focus.kind === 'selecting' ? { type: 'select', selection: null } : { type: 'close' });
   }, [data, page, highlights, size, focus.kind, dispatchFocus]);
 
+  // A press begun elsewhere, such as text selected in a note, may be let go over the page and is no press on it. React
+  // hears a release before the document does, so the page still answers its own.
+  const pressedHere = useRef(false);
+
   // A selection may end anywhere in the window, so its release is heard there.
   const selecting = focus.kind === 'selecting' && focus.page === page;
   useEffect(() => {
@@ -254,6 +258,8 @@ export function ReaderPage({ page, side, width, height, scale, base, crop = NO_C
         if (event.button !== 0) return;
         const target = event.target as Element;
         if (target.closest(CONTROLS)) return;
+        pressedHere.current = true;
+        target.ownerDocument.addEventListener('pointerup', () => { pressedHere.current = false; }, { once: true });
         if (highlights.length > 0) pointing.down(event);
         if (!hoveredRef.current) {
           hoveredRef.current = true;
@@ -268,7 +274,7 @@ export function ReaderPage({ page, side, width, height, scale, base, crop = NO_C
       }}
       onPointerUp={(event) => {
         if (pointing.pressed !== null) pointing.up();
-        if (event.button !== 0 || selecting || (event.target as Element).closest(CONTROLS)) return;
+        if (event.button !== 0 || !pressedHere.current || selecting || (event.target as Element).closest(CONTROLS)) return;
         release(event.clientX, event.clientY);
       }}
       onContextMenu={menu}
