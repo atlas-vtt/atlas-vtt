@@ -109,7 +109,7 @@ export class PlayRefs {
     const ids = (keys: readonly string[]): string[] => keys.map((key) => this.ports.refs.wireKey(key));
     this.ports.playOrder({ now: ids(now), next: ids(next), later: ids(later) });
     // Only a list that plays moves on
-    if (next.length === 0 || later.length === 0 || this.reorder !== null) return;
+    if (next.length === 0 || this.reorder !== null) return;
     this.reorder = this.ports.timers.setTimer(() => {
       this.reorder = null;
       this.order();
