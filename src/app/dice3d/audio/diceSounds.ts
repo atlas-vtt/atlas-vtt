@@ -29,9 +29,9 @@ export function bank(intensity: number, pan = 0): void {
   voice({
     urls: POOLS.facet,
     rate: (1.14 - intensity * 0.24) * jitter(0.18),
-    gain: (0.076 + intensity * 0.31) * (crowded ? 0.46 : 1),
+    gain: (0.024 + intensity * 0.06) * (crowded ? 0.46 : 1),
     pan: pan * 0.56,
-    lowpass: 4600 + intensity * 5600,
+    lowpass: 720 + intensity * 680,
   });
 }
 
@@ -42,9 +42,9 @@ export function bounce(intensity: number, pan: number): void {
   voice({
     urls: POOLS.facet,
     rate: (0.96 - intensity * 0.26) * jitter(0.15),
-    gain: 0.04 + intensity * 0.2,
+    gain: 0.022 + intensity * 0.102,
     pan: pan * 0.4,
-    lowpass: 1800 + intensity * 4200,
+    lowpass: 650 + intensity * 570,
   });
 }
 
@@ -57,42 +57,27 @@ export function rattle(pan = 0): void {
     voice({
       urls: POOLS.facet,
       rate: 1.02 * jitter(0.2),
-      gain: 0.32 / Math.sqrt(1 + landings),
+      gain: 0.11 / Math.sqrt(1 + landings),
       pan: pan * 0.48,
     });
   });
 }
 
 export function resultSound(crit: DiceCrit, when: number, cardVolume?: number): void {
-  const low = crit === 'low';
+  voice({ urls: POOLS.seat, gain: 0.64, rate: jitter(0.064), when, cardVolume });
+  if (crit === null) return;
+  const high = crit === 'high';
   voice({
-    urls: POOLS.seat,
-    gain: 0.89,
-    rate: (low ? 0.66 : 1) * jitter(0.09),
-    when,
-    ...(low && { lowpass: 1700 }),
+    urls: high ? POOLS.bloom : POOLS.hollow,
+    gain: high ? 0.075 : 0.24,
+    rate: jitter(0.034),
+    when: when + 0.018,
     cardVolume,
   });
-  if (crit === 'high') {
-    // Keep the first strike clear, then let the upper partials bloom across the stereo field.
-    const chime = [[1, 0.078], [1.5, 0.154], [2, 0.218], [2.5, 0.295]] as const;
-    chime.forEach(([ratio, delay], i) => {
-      voice({
-        urls: POOLS.bell,
-        rate: 0.79 * ratio,
-        gain: 0.4 - i * 0.044,
-        when: when + delay,
-        pan: i % 2 ? 0.26 : -0.26,
-        lowpass: 2400 * ratio,
-        decay: 2.45,
-        cardVolume,
-      });
-    });
-  }
 }
 
 export function reveal(crit: DiceCrit): void {
-  whenReady((c) => resultSound(crit, c.currentTime + 0.008));
+  whenReady((c) => resultSound(crit, c.currentTime));
 }
 
 export function burst(downwards = false): void {
@@ -100,7 +85,7 @@ export function burst(downwards = false): void {
     voice({
       urls: POOLS.glass,
       rate: (downwards ? 0.62 : 1.25) * jitter(0.08),
-      gain: 0.45,
+      gain: 0.18,
       highpass: downwards ? 300 : 900,
       ...(downwards && { lowpass: 3200 }),
       decay: downwards ? 0.3 : 0.22,
@@ -114,14 +99,14 @@ export function ratchet(step = 0): void {
     voice({
       urls: POOLS.facet,
       rate: 1.54 * pitch * jitter(0.04),
-      gain: 0.3,
-      highpass: 390,
+      gain: 0.07,
+      highpass: 1200,
       decay: 0.16,
     });
     voice({
       urls: POOLS.glass,
       rate: 1.16 * pitch,
-      gain: 0.095,
+      gain: 0.013,
       decay: 0.15,
     });
   });

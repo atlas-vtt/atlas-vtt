@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useImperativeHandle, useMemo, useRef } from 'react';
 import { useReducedMotion } from 'framer-motion';
 import { dieGeometry, faceIndexForValue, lyingHeight, REST_YAW, restingQuaternion } from '../../../dice3d/dieGeometry';
-import { makeDie, restImmediately, stepDie } from '../../../dice3d/dieMotion';
+import { LANDED_AT, makeDie, restImmediately, stepDie } from '../../../dice3d/dieMotion';
 import { beginThrow, burstOf } from '../../../dice3d/throwChain';
 import type { Rng } from '../../../dice3d/dieTour';
 import { throwRandom } from '../../../dice3d/throwSeed';
@@ -10,7 +10,7 @@ import { loadDiceArtwork } from '../../../dice3d/dieArtwork';
 import { stagePixelRatio, type DiceRenderer, type StageDie } from '../../../dice3d/DiceRenderer';
 import { borrowStage, returnStage } from '../../../dice3d/stagePool';
 import { getDomHost } from '../../../host/dom';
-import { bank, bounce, burst, rattle, rollEnd, rollStart } from '../../../dice3d/audio/diceSounds';
+import { bank, bounce, burst, rattle, reveal, rollEnd, rollStart } from '../../../dice3d/audio/diceSounds';
 import type { DiceCrit } from '../../../tools/diceCrit';
 import type { ThrowStyle } from '../../../dice3d/diceDisplay';
 
@@ -82,6 +82,7 @@ export function DiceStage({ scene, crit, onSettled, muted, style, frame, seed, l
   const settledRef = useRef(false);
   // A stage may only stop its own flight. Zero belongs to no throw.
   const flightRef = useRef(0);
+  const pendingLandings = useRef(0);
   const reduced = useReducedMotion() === true;
 
   const settledCb = useRef(onSettled);
@@ -138,7 +139,7 @@ export function DiceStage({ scene, crit, onSettled, muted, style, frame, seed, l
       const wasWaiting = die.anim.delay > 0;
       stepDie(die.anim, dt * speed, stepRandoms.current[i] ?? Math.random);
       if (die.waits && wasWaiting && die.anim.delay <= 0 && !wasResting && !muted) {
-        flightRef.current = rollStart(die.anim.tour.duration / speed);
+        flightRef.current = rollStart(die.anim.tour.duration * LANDED_AT / speed);
       }
       const hit = die.anim.impact;
       if (hit && !wasResting && !muted) {
@@ -146,7 +147,13 @@ export function DiceStage({ scene, crit, onSettled, muted, style, frame, seed, l
         if (hit.kind === 'wall') bank(hit.strength, pan);
         else if (hit.kind === 'floor') bounce(hit.strength, pan);
         else if (hit.kind === 'settle') {
-          rattle(pan);
+          // Sparks happen before the pose is fully at rest. The last impact
+          // owns the result sound, even when several dice land in one frame.
+          pendingLandings.current--;
+          if (pendingLandings.current === 0) {
+            rollEnd(flightRef.current);
+            reveal(crit);
+          } else rattle(pan);
           if (die.burst) burst(die.burst === 'low');
         }
       }
@@ -155,7 +162,6 @@ export function DiceStage({ scene, crit, onSettled, muted, style, frame, seed, l
     const allResting = diceRef.current.every((die) => die.anim.phase === 'rest');
     if (allResting && !settledRef.current) {
       settledRef.current = true;
-      if (!muted) rollEnd(flightRef.current);
       settledCb.current();
     }
     if (!allResting) return true;
@@ -163,7 +169,7 @@ export function DiceStage({ scene, crit, onSettled, muted, style, frame, seed, l
     if (rested < GLEAM * speed) return true;
     if (drops && rested < (DIM_AFTER + DIM_FOR) * speed) return true;
     return rested < AFTERGLOW * speed && rendererRef.current?.isStill() !== true;
-  }, [muted, speed, drops]);
+  }, [muted, speed, drops, crit]);
 
   const start = useCallback((): void => {
     const holder = holderRef.current;
@@ -193,11 +199,7 @@ export function DiceStage({ scene, crit, onSettled, muted, style, frame, seed, l
       }
       if (flying) {
         paint();
-        // A skipped flight never reports its touchdown.
-        if (!muted) {
-          rollEnd(flightRef.current);
-          rattle();
-        }
+        if (!muted) rollEnd(flightRef.current);
       }
       return flying;
     },
@@ -263,20 +265,21 @@ export function DiceStage({ scene, crit, onSettled, muted, style, frame, seed, l
     if (reduced) anims.forEach((anim, i) => restImmediately(anim, targets[i]!));
     else beginThrow(anims, scene.plan, targets, (i) => throwRandom(seed, i), maxWallHits);
     settledRef.current = false;
+    pendingLandings.current = anims.length;
 
     if (reduced) {
       paint();
       settledRef.current = true;
-      if (!muted) rattle();
+      if (!muted) reveal(crit);
       settledCb.current();
       return;
     }
     // The spin ends with the last die of the initial throw.
     // A die thrown later for an explosion starts the flight again (`advance`).
     const together = diceRef.current.filter((die) => !die.waits);
-    if (!muted) flightRef.current = rollStart(Math.max(...together.map((die) => die.anim.delay + die.anim.tour.duration)) / speed);
+    if (!muted) flightRef.current = rollStart(Math.max(...together.map((die) => die.anim.delay + die.anim.tour.duration * LANDED_AT)) / speed);
     start();
-  }, [scene, reduced, muted, speed, maxWallHits, seed, start, paint]);
+  }, [scene, reduced, muted, speed, maxWallHits, seed, start, paint, crit]);
 
   useEffect(() => (): void => {
     const holder = holderRef.current;

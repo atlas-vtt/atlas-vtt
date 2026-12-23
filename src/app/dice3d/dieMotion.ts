@@ -86,7 +86,7 @@ const WOBBLE_DECAY = 7;
 const ROCK_FROM = 0.72;
 const ROCK_TURNS = 3;
 /** The share of the throw from which it counts as arrived, for sparks and sound. */
-const LANDED_AT = 0.95;
+export const LANDED_AT = 0.95;
 
 /**
  * **Where the table holds the die's centre at point `s` of the throw.**
