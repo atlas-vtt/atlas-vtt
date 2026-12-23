@@ -19,6 +19,7 @@ export const token = {
   'token.playerCharacterFailed': 'Could not change whether this token is a player character.',
   'token.linkFailed': 'Could not link the statblock',
   'token.ringColor': 'Ring Color',
+  'token.customColour': 'Custom…',
   'token.height': 'Height',
   'token.onTheFloor': 'On the floor',
   'token.follow': 'Follow',

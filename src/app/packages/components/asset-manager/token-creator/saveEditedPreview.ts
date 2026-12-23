@@ -6,10 +6,18 @@ import { transferAssets } from '../../../../services/assetTransfer/assetTransfer
 import type { ProcessedImage } from '../../../../imageProcessing/imageProcessing';
 import { prebuildMosaicCanvasAt } from '../../../../pixi/mosaicCanvas/prebuildMosaicCanvas';
 import { cropReset } from './cropMath';
+import { keptArtOf } from './creatorKeptArt';
 import { prepareSaveImage, type SaveImageContext } from './prepareSaveImages';
 import { storedImageFile } from './storedTokenImage';
 import type { EditTokenInput, TokenPreview } from './types';
 import { t } from '../../../../i18n';
+import { setLibraryTokenLook } from '../../../../services/tokenRingSync';
+import { ringSwitch } from '../../../../ringPanel/ringPanelModel';
+import { convertWholeArt } from '../../../../ringPanel/wholeArt';
+import { cardArt } from '../../../../ringPanel/cardArt';
+import { writeAssetFile } from '../../../../services/storedArt';
+import { storedArtExtension } from '../../../../services/assetImageFiles';
+import type { LookArt, TokenLook } from '../../../../tokenLooks/lookTypes';
 import { showNotice } from '../../../../ui/notice';
 
 export interface EditedPreviewSave extends SaveImageContext {
@@ -34,6 +42,29 @@ function cropsStoredImage(preview: TokenPreview, editToken: EditTokenInput): boo
 }
 
 /**
+ * The look an edit saves: what the panel set, with the whole art kept where the picture and its crop
+ * stayed as they were, new where a picture was chosen, and none where only the stored crop changed
+ * (the cropped picture is then what is drawn).
+ */
+async function editedLook(save: EditedPreviewSave, cropped: boolean): Promise<TokenLook | undefined> {
+  const { app, preview, editToken } = save;
+  const { art: _art, ...chosen } = preview.look ?? {};
+  let art: LookArt | undefined = cropped ? undefined : editToken.look?.art;
+  if (preview.file && !await keptArtOf('token', preview.file)) {
+    try {
+      const whole = await convertWholeArt(preview.file);
+      const path = await writeAssetFile(app, preview.name, whole.bytes, storedArtExtension(whole.bytes));
+      art = cardArt(path, preview.imageScale, preview.imagePosition, whole, preview.showRing !== false);
+    } catch (error) {
+      console.warn(`[TokenCreator] ${preview.name} is saved without its whole art`, error);
+      art = undefined;
+    }
+  }
+  const look: TokenLook = { ...chosen, ...(art && { art }) };
+  return Object.keys(look).length > 0 ? look : undefined;
+}
+
+/**
  * Updates the edited asset from its single preview, writing a new image only when one was
  * uploaded or the crop changed. Returns the number of assets saved (0 or 1).
  */
@@ -44,12 +75,16 @@ export async function saveEditedPreview(save: EditedPreviewSave): Promise<number
     const before = await assetService.getAssetById(editToken.id);
     await assetService.updateAsset(editToken.id, {
       name: preview.name, imagePath: replaced?.imagePath ?? editToken.imagePath ?? editToken.imageUrl,
-      showRing: preview.showRing !== false, size: preview.size, tags: preview.tags ?? tags,
+      size: preview.size, tags: preview.tags ?? tags,
       ...(replaced && { thumbnailPath: replaced.thumbnailPath }),
     });
+    // Through the ring sync, which keeps the switch older versions read true on the token and its copies on maps.
+    const look = mode === 'token' ? await editedLook(save, cropped) : undefined;
+    if (mode === 'token') await setLibraryTokenLook(app, { id: editToken.id, imagePath: replaced?.imagePath ?? editToken.imagePath ?? editToken.imageUrl }, look, ringSwitch(look, preview.showRing));
     return before?.type === 'token' || before?.type === 'map' ? before.thumbnailPath : undefined;
   };
-  const source = preview.file ?? (cropsStoredImage(preview, editToken) ? await storedImageFile(app, editToken) : null);
+  const cropped = cropsStoredImage(preview, editToken);
+  const source = preview.file ?? (cropped ? await storedImageFile(app, editToken) : null);
   if (source) {
     let prepared: ProcessedImage;
     try {

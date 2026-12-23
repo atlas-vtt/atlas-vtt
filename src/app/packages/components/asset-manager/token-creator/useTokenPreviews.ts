@@ -9,6 +9,8 @@ import { cropReset } from './cropMath';
 import { previewFromEdit, previewFromFile, revokeIfBlob, withQueuedPatches } from './previewItems';
 import { useBatchProgress } from './useBatchProgress';
 import type { ProgressCount } from '../../primitives/useLingeringTask';
+import { previewLookPatch } from '../../../../ringPanel/creatorLook';
+import type { PanelChange } from '../../../../ringPanel/ringPanelModel';
 import { creatorDraft, dropSavedPreviews, keepCreatorDraft, takeCreatorDraft, type KeptConversion, type PreviewConversionKind } from './creatorDraft';
 
 export type { PreviewConversionKind } from './creatorDraft';
@@ -16,7 +18,6 @@ export type { PreviewConversionKind } from './creatorDraft';
 export interface TokenPreviewsApi {
   previews: TokenPreview[];
   defaultRing: boolean;
-  setAllRings: (showRing: boolean) => void;
   selectedIds: string[];
   addFiles: (files: File[]) => void;
   addImages: (images: PreviewImage[]) => void;
@@ -31,6 +32,8 @@ export interface TokenPreviewsApi {
   toggleSelected: (id: string) => void;
   update: (id: string, patch: TokenPreviewPatch) => void;
   updateSelected: (patch: TokenPreviewPatch) => void;
+  /** Changes what the ring panel touched on the selected cards, and only that. */
+  changeSelectedLooks: (change: PanelChange) => void;
   /** The background conversion of this preview once it settles, if it produced `kind`. */
   waitForOptimized: (id: string, kind: PreviewConversionKind) => Promise<ProcessedImage | undefined>;
   /** How far the conversion of the images added last is, or null when none runs. */
@@ -276,7 +279,6 @@ export function useTokenPreviews(mode: CreatorMode, keepsDraft = false): TokenPr
   return {
     previews,
     defaultRing,
-    setAllRings: (showRing) => { setDefaultRing(showRing); changePreviews(current => current.map(p => updatedPreview(p, { showRing }))); },
     selectedIds,
     addFiles: files => addImages(files.map(file => ({ file }))),
     addImages,
@@ -293,6 +295,7 @@ export function useTokenPreviews(mode: CreatorMode, keepsDraft = false): TokenPr
     toggleSelected,
     update: patchPreview,
     updateSelected,
+    changeSelectedLooks: (change) => changePreviews((prev) => prev.map((p) => (p.isSelected ? updatedPreview(p, previewLookPatch(p, change)) : p))),
     waitForOptimized,
     optimization,
   };

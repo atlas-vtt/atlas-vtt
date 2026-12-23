@@ -8,6 +8,7 @@ import { createAtlasButton } from '../../../ui/atlasButton';
 import type { MapPick } from './mapPick';
 import type { AssetManagerShow, BookStatus } from '../../../api/apiTypes';
 import type { CoverShape } from './utils/coverFormats';
+import type { TokenLook } from '../../../tokenLooks/lookTypes';
 
 // ─── Tab / View Constants ───────────────────────────────────────────
 
@@ -74,6 +75,8 @@ export interface TokenAsset extends Asset {
   statblockPath?: string;
   /** One of the players' characters, listed on the Player characters tab (`characters/playerCharacters.ts`). */
   playerCharacter?: true;
+  /** Its ring, colour, background and whole art (`tokenLooks/`). */
+  look?: TokenLook;
 }
 
 export interface MapAsset extends Asset {

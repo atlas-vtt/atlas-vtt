@@ -1,0 +1,67 @@
+// A token's look drawn as `layOutLook` places its parts (`LookFigure.tsx`): every part is absolute in the token's
+// outer box, which the figure fills. A colour is multiplied into the ring's greys, as the canvas and the portraits do.
+.atlas-vtt-plugin .atlas-look-figure,
+.atlas-look-figure {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  pointer-events: none;
+}
+
+.atlas-look-figure__stage {
+  position: absolute;
+  inset: 0;
+}
+
+.atlas-look-figure__part,
+.atlas-look-figure__clip,
+.atlas-look-figure__background,
+.atlas-look-figure__ring {
+  position: absolute;
+}
+
+.atlas-look-figure__clip {
+  overflow: hidden;
+}
+
+.atlas-look-figure__disc {
+  border-radius: 50%;
+}
+
+.atlas-look-figure__clip,
+.atlas-look-figure__background {
+  mask-size: 100% 100%;
+  mask-repeat: no-repeat;
+}
+
+.atlas-look-figure__picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: fill;
+  user-select: none;
+}
+
+img.atlas-look-figure__part {
+  mask-size: 100% 100%;
+  mask-repeat: no-repeat;
+}
+
+.atlas-look-figure__ghost {
+  opacity: 0.36;
+}
+
+.atlas-look-figure__ring {
+  background: var(--atlas-look-ring) center / 100% 100% no-repeat;
+
+  &--tinted {
+    background-image:
+      linear-gradient(var(--atlas-look-colour), var(--atlas-look-colour)),
+      linear-gradient(#808080, #808080),
+      var(--atlas-look-ring);
+    background-size: 100% 100%;
+    background-blend-mode: multiply, saturation, normal;
+    mask: var(--atlas-look-ring) center / 100% 100% no-repeat;
+  }
+}

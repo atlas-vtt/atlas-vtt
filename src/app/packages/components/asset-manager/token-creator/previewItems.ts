@@ -27,6 +27,8 @@ export function previewFromEdit(token: EditTokenInput): TokenPreview {
     id: token.id,
     tags: token.tags,
     showRing,
+    ...(token.look !== undefined && { look: token.look }),
+    ...(token.look?.art && token.wholeArtUrl && { storedArt: { art: token.look.art, url: token.wholeArtUrl } }),
     storedRing: showRing,
     ...(token.size !== undefined && { size: token.size }),
     file: null,

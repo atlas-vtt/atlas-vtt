@@ -1,8 +1,8 @@
-import { TokenRingToggle } from './TokenRingToggle';
 import { TokenSizeSelect } from './TokenSizeSelect';
-import { builtInRingPicture, IRON_RING_ID } from '../../../../tokenLooks/builtInRings';
-import { lookSource, onDefaultRingChange } from '../../../../tokenLooks/lookSource';
-import React, { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import { CardFigure } from '../../../../ringPanel/CardFigure';
+import { PreviewRing, useOptionalApp } from '../../../../ringPanel/PreviewRing';
+import { previewLookPatch } from '../../../../ringPanel/creatorLook';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Check, Trash2, ZoomIn, ZoomOut } from 'lucide-react';
 import { cn } from '../../../../../utils/cn';
 import { Button } from '../../primitives/button';
@@ -28,17 +28,6 @@ interface TokenPreviewCardProps {
 
 const WHEEL_ZOOM_SENSITIVITY = 0.0025;
 const ENTER_STAGGER_CAP = 12;
-
-/** The ring a new token wears: the default ring, iron where the default is none. */
-const defaultRingUrl = (): string | null => {
-  const ring = lookSource.defaultRing();
-  return ring ? lookSource.pictureUrl(ring.picture) : builtInRingPicture(IRON_RING_ID);
-};
-
-function RingImage(): React.JSX.Element {
-  const url = useSyncExternalStore(onDefaultRingChange, defaultRingUrl);
-  return <img className="atlas-token-card__ring" src={url ?? undefined} alt="" />;
-}
 
 /** Natural size of the image behind a URL, for aspect-aware drag limits. */
 function useImageAspect(url: string): ImageAspect | null {
@@ -115,6 +104,7 @@ export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, 
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
+  const app = useOptionalApp();
   const isCropEditable = mode === 'token';
   const framed = isCropEditable && preview.showRing !== false;
   const aspect = useImageAspect(preview.previewUrl);
@@ -180,7 +170,9 @@ export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, 
         backgroundPosition: `calc(50% + ${preview.imagePosition.x * wellSize}px) calc(50% + ${preview.imagePosition.y * wellSize}px)`,
       }
     : { backgroundSize: 'contain', backgroundPosition: 'center' };
-  const imageStyle: React.CSSProperties = preview.previewUrl ? { backgroundImage: `url(${preview.previewUrl})`, ...placement } : {};
+  // A token's card draws its art through its look (`CardFigure`); the layer under it only takes the drag and the wheel.
+  const drawsLook = isCropEditable && app !== null;
+  const imageStyle: React.CSSProperties = preview.previewUrl && !drawsLook ? { backgroundImage: `url(${preview.previewUrl})`, ...placement } : {};
 
   const zoomPercent = Math.round(preview.imageScale * 100);
 
@@ -198,7 +190,7 @@ export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, 
       {/* The card never shows the upload itself: its place is held until the converted image is there. */}
       {preview.isOptimizing && <Skeleton className="atlas-token-card__pending" live />}
       {preview.refused !== undefined && <p className="atlas-token-card__refused" role="alert">{preview.refused}</p>}
-      {framed && <><div className="atlas-token-card__mask" /><RingImage /></>}
+      {drawsLook && !preview.isOptimizing && preview.refused === undefined && <CardFigure app={app} preview={preview} />}
 
       <LabelTooltip label={t('creator.select', { name: preview.name })}>
         <button
@@ -246,7 +238,7 @@ export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, 
 
       {preview.tags && preview.tags.length > 0 && <div className="atlas-token-card__tags">{preview.tags.join(' · ')}</div>}
       {mode === 'token' && <>
-        <TokenRingToggle label={t('creator.toggleRingFor', { name: preview.name })} value={preview.showRing !== false} onChange={showRing => onChange({ showRing })} />
+        {app && <PreviewRing app={app} previews={[preview]} label={t('ringPanel.ringOf', { name: preview.name })} onChange={(change) => onChange(previewLookPatch(previewRef.current, change))} />}
         <TokenSizeSelect className="atlas-setting-dropdown" value={preview.size} onChange={size => onChange({ size })} />
       </>}
       {isCropEditable && (

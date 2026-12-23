@@ -1,0 +1,161 @@
+import React, { useMemo, useState } from 'react';
+import type { App } from 'obsidian';
+import { Search } from 'lucide-react';
+import { Button } from '../packages/components/primitives/button';
+import type { LibraryRing } from '../services/rings/RingLibrary';
+import { RingLibrary } from '../services/rings/RingLibrary';
+import type { ShownLook } from '../tokenLooks/shownLook';
+import { t } from '../i18n';
+import { AdjustOpening } from './AdjustOpening';
+import { ArtRow, BackgroundRow, ColourRow } from './LookOptions';
+import type { FigureArt } from './LookFigure';
+import { ringMenuEntries } from './ringMenu';
+import { ringMatches, shared, shownRingId, type PanelChange, type PanelPart, type PanelValue, type RingPanelEntry } from './ringPanelModel';
+import { RingTileMenu, type OpenTileMenu } from './RingTileMenu';
+import { NO_RING_KEY, RingTiles, type TileRing } from './RingTiles';
+import { useRingImport } from './useRingImport';
+import { useRingLibrary, useDefaultRing } from './useRingLibrary';
+import { backgroundPictureEntries } from './backgroundPicture';
+import './ring-panel.scss';
+
+export interface RingPanelProps {
+  app: App;
+  /** One value per token the panel is open for; where they differ the panel says "mixed" and changes only what is touched. */
+  values: readonly PanelValue[];
+  /** The first token's look and art, which every tile shows with its own ring. */
+  look: ShownLook;
+  art: FigureArt | null;
+  onChange: (change: PanelChange) => void;
+  /** `rings` shows only search, import and the rings: the default ring of Appearance. */
+  part?: PanelPart;
+  /** What plugins add; nothing is shown while it is empty. */
+  entries?: readonly RingPanelEntry[];
+  /** The whole picture of the art is there, so it can rise over the ring. */
+  wholeArt?: boolean;
+  /** Called where "Over the top" needs the picture chosen again. */
+  onWholeArtNeeded?: (() => void) | undefined;
+}
+
+const keyOf = (id: string | null): string => id ?? NO_RING_KEY;
+
+/**
+ * The ring panel: search, Import…, "No ring" and every ring as a tile showing this token's own art
+ * wearing it, then the token's colour, background and art, then what plugins add. A click shows at
+ * once; the host applies each change to every token it is open for.
+ */
+export function RingPanel({ app, values, look, art, onChange, part = 'all', entries = [], wholeArt = true, onWholeArtNeeded }: RingPanelProps): React.JSX.Element {
+  const rings = useRingLibrary(app);
+  const defaultRing = useDefaultRing(app);
+  const [query, setQuery] = useState('');
+  const [menu, setMenu] = useState<OpenTileMenu | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [adjusting, setAdjusting] = useState<LibraryRing | null>(null);
+  const [focusRequest, setFocusRequest] = useState(0);
+  const importer = useRingImport(app);
+
+  const tiles = useMemo((): TileRing[] => {
+    const all: TileRing[] = [null, ...rings];
+    return query.trim() ? all.filter((ring) => ringMatches(query, ring ? ring.ring.name : t('ringPanel.noRing'), ring?.ring.tags)) : all;
+  }, [rings, query]);
+
+  const shownIds = values.map((value) => shownRingId(value, defaultRing.id));
+  const chosen = shownIds.length > 0 && shownIds.every((id) => id === shownIds[0]) ? keyOf(shownIds[0]!) : null;
+  const ring = shared(values, 'ring');
+  const wearsRing = chosen !== NO_RING_KEY && !(ring === null);
+
+  const openMenu = (ringOfTile: TileRing, at: { x: number; y: number }, tile: HTMLElement): void => {
+    setMenu({
+      at, tile,
+      entries: ringMenuEntries(app, ringOfTile, {
+        useForNew: (chosenRing) => defaultRing.set(chosenRing?.ring.id ?? null),
+        rename: (target) => setRenaming(target.ring.id),
+        adjustOpening: (target) => setAdjusting(target),
+      }),
+    });
+  };
+
+  const renamed = (name: string | null): void => {
+    if (name && renaming) RingLibrary.forApp(app).update(renaming, { name });
+    setRenaming(null);
+  };
+
+  if (adjusting) {
+    return (
+      <div className="atlas-ring-panel">
+        <AdjustOpening ring={adjusting} art={art} onDone={(change) => {
+          if (change) RingLibrary.forApp(app).update(adjusting.ring.id, change);
+          setAdjusting(null);
+        }} />
+      </div>
+    );
+  }
+
+  return (
+    <div className={`atlas-ring-panel${importer.dragging ? ' atlas-ring-panel--dropping' : ''}`} {...importer.dropHandlers}>
+      <div className="atlas-ring-panel__search">
+        <Search className="atlas-ring-panel__search-icon" aria-hidden />
+        <input
+          type="search"
+          value={query}
+          placeholder={t('ringPanel.search')}
+          aria-label={t('ringPanel.search')}
+          spellCheck={false}
+          onChange={(event) => setQuery(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== 'ArrowDown') return;
+            event.preventDefault();
+            setFocusRequest((request) => request + 1);
+          }}
+        />
+        <Button
+          variant="outline"
+          size="sm"
+          className="atlas-ring-panel__import"
+          disabled={importer.busy}
+          onClick={(event) => {
+            const box = event.currentTarget.getBoundingClientRect();
+            setMenu({ at: { x: box.left, y: box.bottom }, tile: event.currentTarget, entries: importer.menuEntries() });
+          }}
+        >
+          {importer.busy ? t('ringPanel.importing', { done: importer.done, total: importer.total }) : t('ringPanel.import')}
+        </Button>
+      </div>
+      <RingTiles
+        tiles={tiles}
+        chosen={chosen}
+        defaultKey={keyOf(defaultRing.id)}
+        look={look}
+        art={art}
+        onChoose={(choice) => onChange({ ring: choice?.ring.id ?? null })}
+        onMenu={openMenu}
+        renaming={renaming}
+        onRenamed={renamed}
+        focusRequest={focusRequest}
+      />
+      {tiles.length === 1 && query.trim() !== '' && <p className="atlas-ring-panel__empty">{t('ringPanel.noMatch')}</p>}
+      {part === 'all' && (
+        <div className="atlas-ring-panel__options">
+          {wearsRing && <ColourRow value={shared(values, 'colour')} onChange={onChange} />}
+          <BackgroundRow
+            value={shared(values, 'background')}
+            onChange={onChange}
+            onPicture={(anchor) => {
+              const box = anchor.getBoundingClientRect();
+              setMenu({ at: { x: box.left, y: box.bottom }, tile: anchor, entries: backgroundPictureEntries(app, (picture) => onChange({ background: { picture } })) });
+            }}
+          />
+          {wearsRing && <ArtRow value={shared(values, 'over')} onChange={onChange} wholeArt={wholeArt} onWholeArtNeeded={onWholeArtNeeded} />}
+        </div>
+      )}
+      {part === 'all' && entries.length > 0 && (
+        <div className="atlas-ring-panel__entries">
+          {entries.map((entry) => (
+            <Button key={entry.id} variant="outline" size="sm" className="atlas-ring-panel__entry" onClick={() => entry.open()}>{entry.title}</Button>
+          ))}
+        </div>
+      )}
+      <RingTileMenu menu={menu} onClose={() => setMenu(null)} />
+    </div>
+  );
+}
+

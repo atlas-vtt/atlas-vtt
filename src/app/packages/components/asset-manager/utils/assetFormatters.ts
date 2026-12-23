@@ -205,6 +205,7 @@ export function formatServiceAsset(
         imageUrl,
         imagePath: asset.imagePath,
         ...(asset.showRing !== undefined && { showRing: asset.showRing }),
+        ...(asset.look !== undefined && { look: asset.look }),
         ...(asset.size !== undefined && { size: asset.size }),
         ...(asset.statblockPath !== undefined && { statblockPath: asset.statblockPath }),
         ...(isPlayerCharacter(asset) && { playerCharacter: true as const }),
