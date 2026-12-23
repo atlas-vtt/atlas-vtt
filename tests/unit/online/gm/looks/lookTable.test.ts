@@ -85,11 +85,27 @@ describe('the looks players are sent', () => {
     expect(table.tableOf([{}, {}]).table).toEqual({});
   });
 
+  it('keeps the name of a look worn, and its entry, however many other looks were named meanwhile', () => {
+    const table = new LookTable(randomId, pictures({ [RING_PATH]: ref('a') }));
+    const worn = looked({ ring: OWN.id, over: 'top' });
+    const name = table.nameOf(worn);
+    for (let round = 0; round < 3; round++) {
+      for (let index = 0; index < 4096; index++) table.nameOf(looked({ ring: 'atlas:oak', background: { colour: `#${(round * 4096 + index).toString(16).padStart(6, '0')}` } }));
+      // Each list names the look worn as before, the whole of it there.
+      expect(table.nameOf(worn)).toBe(name);
+      const { table: sent } = table.share([{ look: table.nameOf(worn) }]);
+      expect(sent.looks?.[name ?? '']?.over).toBe('top');
+      expect(sent.rings?.[sent.looks?.[name ?? '']?.ring ?? '']?.picture).toEqual(ref('a'));
+    }
+  });
+
   it('takes the name off tokens whose looks are past the most a table holds', () => {
     const table = new LookTable(randomId, pictures({}));
-    const shifted = Array.from({ length: MAX_LOOKS + 3 }, (_, index) => ({ id: index, look: table.nameOf(looked({ ring: 'atlas:oak', over: 'top', effects: [], background: { colour: `#${index.toString(16).padStart(6, '0')}` } })) }));
+    const shifted = Array.from({ length: MAX_LOOKS + 3 }, (_, index) => ({ id: index, lookColour: '#aa0000', look: table.nameOf(looked({ ring: 'atlas:oak', over: 'top', effects: [], background: { colour: `#${index.toString(16).padStart(6, '0')}` } })) }));
     const { tokens: worn, table: sent } = table.share(shifted);
     expect(Object.keys(sent.looks ?? {})).toHaveLength(MAX_LOOKS);
+    // A token that wears none takes no colour for it either.
+    expect(worn.filter(({ look }) => look === undefined).every((token) => !('lookColour' in token))).toBe(true);
     expect(worn.filter(({ look }) => look !== undefined)).toHaveLength(MAX_LOOKS);
     expect(worn.every(({ look }) => look === undefined || Object.hasOwn(sent.looks ?? {}, look))).toBe(true);
   });

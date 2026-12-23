@@ -1,5 +1,6 @@
 import { builtInRingPicture, IRON_RING_ID, shownBuiltInRing } from './builtInRings';
 import { resolveShownLook, type LookedToken } from './resolveLook';
+import type { LookHolder } from './lookTypes';
 import type { LookChange, LookSource, PictureRef, ShownLook } from './shownLook';
 
 /** A token as drawers hand it to the look source: a placed token, or one in hand that is not placed yet. */
@@ -8,6 +9,11 @@ export interface LookSubject extends LookedToken {
   /** The library token it was placed from; without one, the library token showing its art. */
   readonly assetId?: string | undefined;
   readonly imagePath: string;
+  /**
+   * A library token's own look and switch as its holder last read the record: worn only where the source knows no
+   * library token of `assetId`, never over the one it knows, whose record may be newer.
+   */
+  readonly library?: LookHolder | undefined;
 }
 
 const looks = new WeakMap<LookSubject, ShownLook>();
@@ -20,7 +26,7 @@ const BUILT_IN_ONLY: LookSource<LookSubject> = {
   shownLook: (token) => {
     let look = looks.get(token);
     if (!look) {
-      look = resolveShownLook(token, null, IRON_RING_ID, shownBuiltInRing);
+      look = resolveShownLook(token, token.library ?? null, IRON_RING_ID, shownBuiltInRing);
       looks.set(token, look);
     }
     return look;

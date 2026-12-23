@@ -110,8 +110,8 @@ describe('formatServiceAsset thumbnails', () => {
     const formatted = formatServiceAsset(encounter, 'atlas-vtt/collections/default/encounters', app, tokenPreviewSources(tokens));
 
     expect(formatted.type === 'encounters' && formatted.tokenPreviews).toEqual([
-      // Added from the asset manager: as its library token; saved from a map: as it stood there
-      { url: 'resource://atlas-vtt/assets/goblin.png', token: { assetId: 'goblin', imagePath: 'atlas-vtt/assets/goblin.png', showRing: false } },
+      // Added from the asset manager: as its library token, its record's switch only where the library knows it not; saved from a map: as it stood there
+      { url: 'resource://atlas-vtt/assets/goblin.png', token: { assetId: 'goblin', imagePath: 'atlas-vtt/assets/goblin.png', library: { showRing: false } } },
       { url: 'resource://atlas-vtt/assets/wolf.png', token: { imagePath: 'atlas-vtt/assets/wolf.png', ringColor: '#ff0000' } },
     ]);
   });

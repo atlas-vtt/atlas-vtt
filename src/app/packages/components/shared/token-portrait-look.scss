@@ -93,6 +93,16 @@
   background: var(--atlas-look-effect-image) center / contain no-repeat;
 }
 
+// Dyed in the token's colour as the map dyes it (a tint multiplies), only where the picture is.
+.atlas-token-portrait__effect[style*='--atlas-look-effect-tint'] {
+  background:
+    linear-gradient(var(--atlas-look-effect-tint), var(--atlas-look-effect-tint)) center / contain no-repeat,
+    var(--atlas-look-effect-image) center / contain no-repeat;
+  background-blend-mode: multiply, normal;
+  -webkit-mask: var(--atlas-look-effect-image) center / contain no-repeat;
+  mask: var(--atlas-look-effect-image) center / contain no-repeat;
+}
+
 .atlas-token-portrait__effect--behind {
   z-index: -1;
 }

@@ -48,6 +48,17 @@ describe('a portrait\'s effects', () => {
     expect(drawing.classes).toContain('atlas-token-portrait--layered');
   });
 
+  it('take the token\'s colour where they are tinted, as the map dyes them, and only those', () => {
+    const tinted: LookEffect = { ...FIRE, tint: true };
+    const red = drawPortrait(look({ look: { ring: null, effects: [tinted, SPARK] }, ringColor: '#f16677' }), 'art.webp');
+    const blue = drawPortrait(look({ look: { ring: null, effects: [tinted, SPARK] }, ringColor: '#2563eb' }), 'art.webp');
+    expect(red.effects[0]!.style['--atlas-look-effect-tint']).toBe('#f16677');
+    expect(blue.effects[0]!.style['--atlas-look-effect-tint']).toBe('#2563eb');
+    expect(red.effects[1]!.style['--atlas-look-effect-tint']).toBeUndefined();
+    // Without a colour it shows as it is.
+    expect(drawPortrait(look({ look: { ring: null, effects: [tinted] } }), 'art.webp').effects[0]!.style['--atlas-look-effect-tint']).toBeUndefined();
+  });
+
   it('belong to the silhouette a portrait fits into its box', () => {
     const drawing = drawPortrait(look({ look: { effects: [FIRE] } }), 'art.webp');
     // Two tokens wide: the token takes the middle half of the box

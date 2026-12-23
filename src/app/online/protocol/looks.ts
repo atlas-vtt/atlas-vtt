@@ -102,6 +102,12 @@ const isPositive = (value: unknown): value is number => isIn(value, Number.MIN_V
 /** A look's name where a token or a table names one, or undefined for none and for anything malformed. */
 export const parseLookName = (value: unknown): string | undefined => (typeof value === 'string' && LOOK_NAME_PATTERN.test(value) ? value : undefined);
 
+/**
+ * A token's colour beside its look (`SharedToken.lookColour`), or undefined for none and for anything malformed: what
+ * a look dyes takes it where the token has no ring to carry it.
+ */
+export const parseLookColour = (value: unknown): string | undefined => (typeof value === 'string' && HEX_COLOUR.test(value) ? value : undefined);
+
 const oneFile = (ref: AssetRef | null): AssetRef | null => (ref === null || ref.tiles === true || ref.segments === true ? null : ref);
 /** A still picture, one file. */
 const parseStill = (value: unknown): AssetRef | null => oneFile(parseAsset(value));

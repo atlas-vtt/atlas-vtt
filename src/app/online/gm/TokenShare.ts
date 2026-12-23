@@ -10,6 +10,7 @@ import { sharedTokenMove, type TokenMoves } from './moveShare.ts';
 import type { SeatSource } from './seatSource.ts';
 import { SeenTokens } from './seenTokens.ts';
 import { TokenArtRefs } from './tokenArt.ts';
+import type { FileStamp } from './artRefs.ts';
 import { LookPictures } from './looks/lookPictures.ts';
 import { LookTable } from './looks/LookTable.ts';
 import { sharedTokens, snapGridOf } from './scenePicture.ts';
@@ -34,6 +35,8 @@ export interface TokenSharePorts extends FeedPorts {
   readImage(path: string): Promise<VaultImage | null>;
   /** How players are handed assets the store keeps for them; without it they are handed none. */
   stored?: AssetStoring | undefined;
+  /** What tells a vault file's bytes from those it held before: a look's picture that changed is sent again. Without it each is read once. */
+  pictureStamp?: FileStamp | undefined;
   /** Atlas as of its last change: whether players see token names (its nameplate setting for the player view), the initiative list and so the turn. */
   atlas(): Pick<AtlasInputs, 'settings'>;
   /** The map's resource and condition definitions as the GM's token renderer reads them, or null while they cannot be read: then no bar or condition is sent. */
@@ -93,7 +96,7 @@ export class TokenShare {
     this.seen = new SeenTokens(() => ports.now());
     this.places = new ListedPlaces(ports, () => this.update());
     this.art = new TokenArtRefs((path) => ports.readImage(path), () => this.update(), ports.stored);
-    this.lookPictures = new LookPictures((path) => ports.readImage(path), () => this.update(), ports.stored);
+    this.lookPictures = new LookPictures((path) => ports.readImage(path), () => this.update(), ports.stored, ports.pictureStamp);
     this.looks = new LookTable(() => ports.randomId(), this.lookPictures.of);
     // The lists go whole for a new scene, a joiner or a player who asks, else as deltas.
     this.feed = new Feed(ports, { interval: TOKEN_INTERVAL_MS, paceSends: true, sequenced: ['tokens'], build: (scene, out) => this.build(scene, out), reset: () => this.reset() });
@@ -229,6 +232,7 @@ export class TokenShare {
     if (!playable(state) || state.mapPath === null || source === null) return null;
     const gridSize = source.getGridOptions()?.size ?? state.grid?.size;
     if (gridSize === undefined || !(gridSize > 0)) return null;
+    if (this.lookPictures.stale()) this.looks.clear();
     const gmIds = new Map<string, string>();
     const { mapPath } = state;
     const seats = this.ports.seats;

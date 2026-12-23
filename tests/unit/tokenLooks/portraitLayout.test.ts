@@ -93,6 +93,15 @@ describe('a portrait of a token', () => {
     expect(drawing.classes).not.toContain('atlas-token-portrait--grey-ring');
   });
 
+  it('lays no art over the ring while its painted mask is not there, as the map draws none', () => {
+    const masked = { shown: look({ look: { ring: 'ring_sun', over: { mask: 'masks/wings.webp' } } }, { ring_sun: own() }).shown, pictureUrl: (picture: PictureRef) => (picture.kind === 'vault' && picture.path.startsWith('masks/') ? null : pictureUrl(picture)) };
+    const drawing = drawPortrait(masked, 'photo.webp');
+    expect(drawing.style['--atlas-look-over-image']).toBeUndefined();
+    expect(drawing.classes).not.toContain('atlas-token-portrait--over');
+    // Once there, it is laid over the ring.
+    expect(drawPortrait(look({ look: { ring: 'ring_sun', over: { mask: 'masks/wings.webp' } } }, { ring_sun: own() }), 'photo.webp').style['--atlas-look-over-mask']).toBe('url("app://vault/masks/wings.webp")');
+  });
+
   it('names every property it sets among those a portrait lets go of', () => {
     const drawings = [
       drawPortrait(look({ look: { ring: 'ring_sun', background: { picture: 'bg.webp' }, art: { picture: 'w.webp', scale: 2, x: 0.1, y: 0 }, over: { mask: 'm.webp' } } }, { ring_sun: own({ shape: { kind: 'vault', path: 's.webp' } }) }), 'a.webp'),

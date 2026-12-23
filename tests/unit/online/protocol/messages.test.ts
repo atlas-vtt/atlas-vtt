@@ -197,6 +197,16 @@ describe('token lists', () => {
     }
   });
 
+  it('read the colour beside a token\'s look, and leave out one that cannot be read or goes with no look, never the token', () => {
+    const glowing = { ...token, ring: null, look: 'a1b2c3d4e5f6', lookColour: '#f16677' };
+    expect(parseGmMessage({ t: 'tokens', scene: 's', tokens: [glowing], cell: 70, snap: null })).toEqual({ t: 'tokens', scene: 's', tokens: [glowing], cell: 70, snap: null });
+    const { lookColour, ...plain } = glowing;
+    for (const bad of ['red', '#F16677', '#fff', 7, null]) {
+      expect(parseGmMessage({ t: 'tokens', scene: 's', tokens: [{ ...glowing, lookColour: bad }], cell: 70, snap: null }), JSON.stringify(bad)).toEqual({ t: 'tokens', scene: 's', tokens: [plain], cell: 70, snap: null });
+    }
+    expect(parseGmMessage({ t: 'tokens', scene: 's', tokens: [{ ...token, lookColour }], cell: 70, snap: null })).toEqual({ t: 'tokens', scene: 's', tokens: [token], cell: 70, snap: null });
+  });
+
   it('refuse a token whose UI is malformed', () => {
     const bar = ui.bars[0];
     const condition = ui.conditions[0];

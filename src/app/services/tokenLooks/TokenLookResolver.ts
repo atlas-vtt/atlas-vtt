@@ -1,5 +1,6 @@
 import { builtInRingPicture, IRON_RING_ID } from '../../tokenLooks/builtInRings';
 import type { LookSubject } from '../../tokenLooks/lookSource';
+import type { LookHolder } from '../../tokenLooks/lookTypes';
 import { lookLibraryOf, resolveShownLook, wantedRing } from '../../tokenLooks/resolveLook';
 import type { LookChange, LookSource, PictureRef, ShownLook, ShownRing } from '../../tokenLooks/shownLook';
 import type { TokenAsset } from '../AssetService';
@@ -25,7 +26,7 @@ interface Resolved {
   readonly wanted: string | null;
   /** What it was resolved from, so a token that only moved keeps its look object. */
   readonly placed: LookSubject;
-  readonly library: TokenAsset | null;
+  readonly library: LookHolder | null;
 }
 
 type Change = LookChange<LookSubject>;
@@ -119,9 +120,9 @@ export class TokenLookResolver implements LookSource<LookSubject> {
     this.listeners.clear();
   }
 
-  /** The library token a placed one follows (`lookLibraryOf`). */
-  private libraryTokenOf(token: LookSubject): TokenAsset | null {
-    return lookLibraryOf(token, (id) => this.byId.get(id), (imagePath) => this.byArt.get(imagePath));
+  /** The library token a placed one follows (`lookLibraryOf`), else the record its holder handed along. */
+  private libraryTokenOf(token: LookSubject): LookHolder | null {
+    return lookLibraryOf(token, (id) => this.byId.get(id), (imagePath) => this.byArt.get(imagePath)) ?? token.library ?? null;
   }
 
   /** Reads the library tokens; says the ids whose look changed and the art they showed before and after. */
