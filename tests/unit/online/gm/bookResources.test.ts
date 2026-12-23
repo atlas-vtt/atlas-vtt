@@ -12,7 +12,8 @@ import { holdTokens } from '../../../../src/app/lighting/sightOnDrop';
 import { beginHistoryTransaction, endHistoryTransaction, runUntracked } from '../../../../src/app/stores/history';
 import type { TokenEntity } from '../../../../src/app/types';
 import { collectionOnly } from '../../../mocks/resourceFixtures';
-import { ANA, BEN, STORE_FACTORY, table as realTable, type StoreFactory } from './realStore.ts';
+import { WaitingWrites } from '../../../../src/app/online/gm/waitingWrites.ts';
+import { ANA, BEN, REAL_TIMERS, STORE_FACTORY, table as realTable, type StoreFactory } from './realStore.ts';
 import { token } from './shareHarness.ts';
 
 const { createViewAtlasStore } = (await import(/* @vite-ignore */ STORE_FACTORY)) as { createViewAtlasStore: StoreFactory };
@@ -92,11 +93,8 @@ function writes(): ReturnType<typeof realTable> & { readonly resources: Resource
   const resources = new ResourceWrites(real.store, {
     definitions: () => DEFINITIONS,
     ownerOf: (tokenId) => OWNERS[tokenId],
-    now: () => Date.now(),
-    setTimer: (run, ms) => setTimeout(run, ms) as unknown as number,
-    clearTimer: (timer) => clearTimeout(timer),
+    writes: new WaitingWrites(real.store, REAL_TIMERS).lane(),
   });
-  resources.start();
   return { ...real, resources, answers: [] };
 }
 
@@ -190,14 +188,14 @@ describe('a player\'s edit on the real Atlas store', () => {
 
   it('refuses a waiting edit whose token the GM gave away meanwhile, and every edit still waiting when it stops', async () => {
     const { store, resources, answers } = writes();
-    holdTokens(store, ['bear']);
+    beginHistoryTransaction(store);
     resources.write(edit(5), (taken) => answers.push(taken));
     runUntracked(store, () => store.setState((draft) => void delete draft.objects.tokens.ogre));
-    holdTokens(store, []);
+    endHistoryTransaction(store);
     await tick();
     expect(answers).toEqual([null]);
 
-    holdTokens(store, ['bear']);
+    beginHistoryTransaction(store);
     resources.write(edit(5, 'hp', BEN, 'bear'), (taken) => answers.push(taken));
     resources.stop();
     expect(answers).toEqual([null, null]);

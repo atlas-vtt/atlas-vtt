@@ -53,3 +53,8 @@ export function isHistoryTravelling(store: HistoryHost): boolean {
 export function isHistoryTransactionOpen(store: HistoryHost): boolean {
   return getHistoryStore(store)?.getState().isInTransaction() ?? false;
 }
+
+/** Calls `listener` whenever the store's outermost transaction has closed, with a step or without; returns what stops it. A store without a history opens none. */
+export function onHistoryTransactionClosed(store: HistoryHost, listener: () => void): () => void {
+  return getHistoryStore(store)?.getState().onTransactionClosed(listener) ?? (() => undefined);
+}

@@ -5,7 +5,8 @@ import { PlayerFollows } from '../../../../src/app/online/gm/playerFollows.ts';
 import { sceneWalls } from '../../../../src/app/online/gm/moveCheck.ts';
 import { runUntracked } from '../../../../src/app/stores/history';
 import type { WallSegment } from '../../../../src/app/types/wallTypes';
-import { ALIAS, ANA, BEN, SCENE, STORE_FACTORY, table as realTable, type StoreFactory, type Table } from './realStore.ts';
+import { WaitingWrites } from '../../../../src/app/online/gm/waitingWrites.ts';
+import { ALIAS, ANA, BEN, REAL_TIMERS, SCENE, STORE_FACTORY, table as realTable, type StoreFactory, type Table } from './realStore.ts';
 
 const { createViewAtlasStore } = (await import(/* @vite-ignore */ STORE_FACTORY)) as { createViewAtlasStore: StoreFactory };
 
@@ -96,7 +97,7 @@ describe('a token that follows another', () => {
 });
 
 describe('a player\'s word that a token follows', () => {
-  const follows = (t: Table, claimed = true, paused = false): PlayerFollows => new PlayerFollows(t.store, { context: () => ({ ...t.context(), paused: () => paused }), now: () => Date.now(), playerToken: () => claimed });
+  const follows = (t: Table, claimed = true, paused = false): PlayerFollows => new PlayerFollows(t.store, { context: () => ({ ...t.context(), paused: () => paused }), writes: new WaitingWrites(t.store, REAL_TIMERS).lane(), now: () => Date.now(), playerToken: () => claimed });
   const leaderOf = ({ store }: Table, id: string): string | undefined => store.getState().objects.tokens[id]?.follows;
   const say = (id: string, leader: string | null) => ({ t: 'follow', scene: SCENE, id, leader }) as const;
 

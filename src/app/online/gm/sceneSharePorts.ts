@@ -13,6 +13,7 @@ import type { DoorAskShown } from './doors/PlayerDoorAsks.ts';
 import type { AtlasInputs } from './sceneSignal.ts';
 import type { MemoryPorts } from './memory/memoryPorts.ts';
 import type { PageCovers } from './coveredPages.ts';
+import type { WaitingWrites } from './waitingWrites.ts';
 import type { FogPictureFile } from './fogPicture.ts';
 
 /** What the shared scene of an Atlas tab reads of the tab and the table, and how it reaches players. */
@@ -22,6 +23,8 @@ export interface SceneSharePorts extends Omit<TokenSharePorts, 'tokenSource' | '
   atlas(): AtlasInputs;
   /** The GM's shared tab: its renderer and view while it shows the presented scene, nothing (`HELD_TAB`) while the GM works on another. */
   tab(): GmTab;
+  /** Players' writes of the scene, held back while an undo step is open. */
+  readonly waits: WaitingWrites;
   /** Sends a live message (where dragged tokens are now) ahead of other frames, the latest of a key winning; without it drags reach players through the token list only. */
   sendLive?(body: GmMessage, key: string, to?: string): void;
   /** The pages live marks leave out (their book covers the map); without it, none. */

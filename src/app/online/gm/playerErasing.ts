@@ -4,8 +4,8 @@ import type { Annotation } from '../../annotations/annotationTypes';
 import { eraserRadius } from '../../annotations/drawSizes';
 import { sweepChange, type SweepChange } from '../../annotations/eraseSweep';
 import { sweepCost } from './drawCost.ts';
-import { allNearEdge, ERASE_COST_BUDGET, ERASE_PAUSE_MS, ERASE_SLOW_MS, eraseRate, pointsOf } from './drawCheck.ts';
-import type { MapSize, MoveRate } from './moveCheck.ts';
+import { allNearEdge, ERASE_COST_BUDGET, ERASE_PAUSE_MS, ERASE_SLOW_MS, pointsOf } from './drawCheck.ts';
+import type { MapSize } from './moveCheck.ts';
 
 /** What an erasing comes to: refused, or what its sweep cuts (null where it reaches nothing). */
 export type Erasing = { readonly refused: DrawRefusal } | { readonly change: SweepChange | null };
@@ -15,8 +15,8 @@ export type Erasing = { readonly refused: DrawRefusal } | { readonly change: Swe
  * sweep is tried against every stretch of every drawing it may reach, and nothing of that is
  * counted anywhere when it cuts nothing. So an erasing is held four ways before and after it:
  *
- * - a rate of its own (`ERASE_BURST`, `ERASES_PER_SECOND`), which a refused one and one that
- *   cuts nothing take from like any other;
+ * - a rate of its own (`RequestRates`), which a refused one and one that cuts nothing take from
+ *   like any other;
  * - a sweep of at most `MAX_SWEEP_POINTS` points, on the map;
  * - a cost worked out before any cutting (`sweepCost`), within `ERASE_COST_BUDGET` (refused as
  *   too much at once, like a request over its rate);
@@ -27,7 +27,6 @@ export type Erasing = { readonly refused: DrawRefusal } | { readonly change: Swe
  * reached by it.
  */
 export class PlayerErasing {
-  private readonly rate: MoveRate = eraseRate();
   /** Until when each player's erasing is paused. */
   private readonly paused = new Map<string, number>();
 
@@ -35,7 +34,6 @@ export class PlayerErasing {
 
   cut(from: string, message: PlayerDrawErase, own: readonly Annotation[], cell: number, map: MapSize | null): Erasing {
     const now = this.now();
-    if (!this.rate.take(from, now)) return { refused: 'rate' };
     if (now < (this.paused.get(from) ?? Number.NEGATIVE_INFINITY)) return { refused: 'busy' };
     const points = pointsOf(message.pts);
     if (points.length > MAX_SWEEP_POINTS) return { refused: 'shape' };

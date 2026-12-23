@@ -16,6 +16,7 @@ import type { FloorSharePorts } from './floorPorts.ts';
 import type { FloorStore } from './floorStore.ts';
 import type { SceneChange } from './sceneSignal.ts';
 import type { ListedPin } from './pins/ReadablePins.ts';
+import type { WriteLane } from './waitingWrites.ts';
 import { MarkShare } from './MarkShare.ts';
 import { PlayerMeasures } from './playerMeasures.ts';
 import type { MapSize } from './moveCheck.ts';
@@ -76,8 +77,8 @@ export class FloorShare {
   private readonly drawings: PlayerDrawings;
   /** Whose drawings the GM cleared: what such a player is drawing just then goes with them. */
   private readonly cleared = new ClearedPlayers();
-  /** Whether a player's own request is being written now: what it removes is no clearing by the GM. */
-  private dealing = false;
+  /** Where the floor's players' follows, drawings and measurements are written, or wait. */
+  private readonly writes: WriteLane;
   private readonly dragRulers: PlayerDragRulers;
   /** What follows the scene message: the pictures, the rules and the marks, in the order they take a scene and are sent again. */
   private readonly feeds: FeedGroup;
@@ -105,7 +106,9 @@ export class FloorShare {
     });
     // The players of this floor: each sees the floor their own token stands on.
     const seated = (player: string): boolean => seats?.onlinePlayers().includes(player) === true;
+    const writes = (this.writes = ports.waits.lane());
     this.drawings = new PlayerDrawings(store, {
+      writes,
       send: (body, to) => ports.send(body, to),
       now: () => ports.now(),
       allowed: playersDraw,
@@ -122,7 +125,7 @@ export class FloorShare {
     const context = moveContexts({ store, ports, tokensOf: (from) => this.pictures.of(from)?.tokens, ownerOf, map: () => this.mapSize, lit: () => this.scene?.lit === true });
     this.moves = new PlayerMoves(store, { ...ports, context, artFloors: () => this.below?.artFloors });
     this.turns = new PlayerTurns(store, { ...ports, context, gmHolds: (state) => this.moves.gmHolds(state) });
-    this.follows = new PlayerFollows(store, { context, now: () => ports.now(), playerToken: (id) => this.claimed(id) });
+    this.follows = new PlayerFollows(store, { context, writes, now: () => ports.now(), playerToken: (id) => this.claimed(id) });
     this.doors = new PlayerDoorAsks(store, {
       allowed: doorsAllowed,
       scene: () => this.tokens.listedScene,
@@ -134,7 +137,7 @@ export class FloorShare {
       ...(ports.askDoor !== undefined && { ask: (shown: DoorAskShown) => ports.askDoor?.(shown) ?? (() => undefined) }),
       bump: (tokenId, dx, dy) => ports.bumpToken?.(tokenId, dx, dy),
     });
-    this.measures = new PlayerMeasures(store, { now: () => ports.now(), seated, scene: () => this.sceneId, map: () => this.mapSize });
+    this.measures = new PlayerMeasures(store, { writes, now: () => ports.now(), seated, scene: () => this.sceneId, map: () => this.mapSize });
     // An aura names its token by the id the token list gives it
     this.marks = new MarkShare({
       ...ports, accent, cursorsShown, tokenAlias: (tokenId) => this.tokens.alias(tokenId), keptBy: (measure) => this.measures.told(measure),
@@ -173,6 +176,7 @@ export class FloorShare {
   }
 
   stop(): void {
+    this.writes.forget();
     this.below?.stop();
     void this.pictures.stop();
     this.moves.stop();
@@ -227,6 +231,7 @@ export class FloorShare {
     this.moves.playerLeft(player);
     this.doors.playerLeft(player);
     this.marks.playerLeft(player);
+    this.writes.forget(player);
     this.drawings.playerLeft(player);
     this.pictures.playerLeft(player);
   }
@@ -269,12 +274,7 @@ export class FloorShare {
     if (message.t === 'laser' || message.t === 'measure' || message.t === 'cursor' || message.t === 'stroke') return this.marks.receive(from, message);
     if (message.t === 'measure-keep' || message.t === 'measure-drop') return this.measures.receive(from, message);
     if (message.t === 'draw-points' || message.t === 'draw-add' || message.t === 'draw-text' || message.t === 'draw-stamp' || message.t === 'draw-change' || message.t === 'draw-remove' || message.t === 'draw-erase') {
-      this.dealing = true;
-      try {
-        return this.drawings.receive(from, message);
-      } finally {
-        this.dealing = false;
-      }
+      return this.drawings.receive(from, message);
     }
     if (message.t === 'resync') this.feeds.resync(from, message);
   }
@@ -312,7 +312,7 @@ export class FloorShare {
     if (!playable(state)) return this.pictures.mapLoading();
     const cleared = this.cleared.look(state);
     // Not what a player's own request removed, and not what an undo took back.
-    if (cleared.size > 0 && !this.dealing && !isHistoryTravelling(this.store)) this.marks.dropStrokes(cleared);
+    if (cleared.size > 0 && !this.drawings.dealing && !isHistoryTravelling(this.store)) this.marks.dropStrokes(cleared);
     const lit = isLit(state);
     const refusal = lit && this.ports.lightingSource() === null ? LIGHTING_REFUSAL : null;
     if (refusal !== null) {
@@ -355,6 +355,7 @@ export class FloorShare {
   }
 
   private publish(scene: SharedScene | null, size: MapSize | null): void {
+    if (scene?.id !== this.scene?.id) this.writes.forget();
     this.scene = scene;
     this.mapSize = size;
     this.moves.sceneChanged();

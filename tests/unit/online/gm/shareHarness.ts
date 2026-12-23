@@ -8,6 +8,7 @@ import type { TokenPerception } from '../../../../src/app/vision/tokenPerception
 import type { ObservedStore, SceneState } from '../../../../src/app/online/gm/atlasView.ts';
 import type { SeatSource } from '../../../../src/app/online/gm/seatSource.ts';
 import { imageMimeType, SceneShare } from '../../../../src/app/online/gm/SceneShare.ts';
+import { WaitingWrites } from '../../../../src/app/online/gm/waitingWrites.ts';
 import { SceneSignal } from '../../../../src/app/online/gm/sceneSignal.ts';
 import type { DiceSource } from '../../../../src/app/online/gm/atlasDice.ts';
 import type { AtlasPlayerSettings, LightingSource } from '../../../../src/app/online/gm/atlasLighting.ts';
@@ -183,6 +184,15 @@ export function shareHarness(initial: SceneState, images: ReadonlyMap<string, Ui
     harness.sent.push({ body, to, ...(live !== undefined && { live }) });
     pages.deliver(body, to);
   };
+  const clock = {
+    now: () => now,
+    setTimer: (run: () => void, ms: number): number => {
+      timerIds += 1;
+      timers.set(timerIds, { at: now + ms, run });
+      return timerIds;
+    },
+    clearTimer: (timer: number) => void timers.delete(timer),
+  };
   const harness: ShareHarness = {
     sent: [],
     pages,
@@ -253,13 +263,8 @@ export function shareHarness(initial: SceneState, images: ReadonlyMap<string, Ui
       hurry: () => void (harness.hurries += 1),
       notice: (text) => harness.notices.push(text),
       randomId: () => counterId((ids += 1)),
-      now: () => now,
-      setTimer: (run, ms) => {
-        timerIds += 1;
-        timers.set(timerIds, { at: now + ms, run });
-        return timerIds;
-      },
-      clearTimer: (timer) => void timers.delete(timer),
+      waits: new WaitingWrites(store, clock),
+      ...clock,
       seats,
       playerMemory: memory,
       stored: stored ?? fakeStoring(undefined, (path) => {

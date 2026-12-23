@@ -1,6 +1,6 @@
 import {
   type DrawMine, type DrawOwn, type DrawRefusal, type PlayerDrawAdd, type PlayerDrawChange, type PlayerDrawErase, type PlayerDrawMessage,
-  type PlayerDrawPoints, type PlayerDrawRemove, type PlayerDrawText, type PlayerStroke,
+  type PlayerDrawRemove, type PlayerDrawText, type PlayerStroke,
 } from '../protocol/index.ts';
 import { annotationList, annotationRoom, readDrawing } from '../../annotations/annotationList';
 import { orderOnTop } from '../../annotations/annotationStack';
@@ -12,23 +12,20 @@ import { madeText } from '../../annotations/madeText';
 import { levelObjects } from '../../levels/levelObjects';
 import { placedOnViewedLevel } from '../../levels/sceneLevels';
 import { styleWrites, type StyleWrite } from '../../packages/components/toolbar/drawStyle';
-import { isHistoryTransactionOpen } from '../../stores/history';
 import { changeDrawing, changeText, newAnnotationId, newDrawing } from '../../stores/annotationWrites';
 import { removeObjectsIn } from '../../stores/sceneObjectWrites';
 import { isStampIcon } from '../../pixi/mapIcons';
 import type { DrawingStroke, TextElement } from '../../types';
 import { playable, type SceneStore } from './atlasView.ts';
 import { seeThroughWeight } from './drawCost.ts';
-import { allNearEdge, drawingPoints, drawRate, maxWrap, nearEdge, playerDrawing, playerStamp, playerUse, pointsOf, styleChoice, textChoices, transformOf, withinUse, writeRate } from './drawCheck.ts';
+import { allNearEdge, drawingPoints, maxWrap, nearEdge, playerDrawing, playerStamp, playerUse, pointsOf, styleChoice, textChoices, transformOf, withinUse } from './drawCheck.ts';
 import { JoinedSteps } from './joinedSteps.ts';
 import { MoveRate } from './moveCheck.ts';
 import {
   applyStyle, changedAnnotations, erasedUse, isOwn, namedOwn, ownAnchors, placeAllowed, placeFieldsOf, shapesAllowed, TEXT_PLACE_FIELDS, useAfter, wordsPlace, WORDS_FIELDS,
 } from './playerDrawingRules.ts';
-import { PlayerAliases, PointsAhead, type PlayerDrawingPorts } from './playerDrawingState.ts';
+import { PlayerAliases, PointsAhead, RequestNumbers, RequestRates, type DrawRequest, type PlayerDrawingPorts } from './playerDrawingState.ts';
 import { PlayerErasing } from './playerErasing.ts';
-
-type Request = Exclude<PlayerDrawMessage, PlayerStroke | PlayerDrawPoints>;
 
 /** The scene's drawings and texts players are told, by their ids in the GM's scene, as the `annotations` message lists those above the tokens. */
 export interface ToldIds {
@@ -48,8 +45,8 @@ type Verdict = DrawRefusal | null;
  * decides and writes, each taken request as one write of the GM's store and so one undo step.
  *
  * Every request is refused unless the GM lets players draw now, its sender sits at the table and
- * names the scene of the floor they see, the map is loaded, no gesture has an undo step open
- * (`PlayerTurns`), and the sender is within the rate of its kind: drawings made, erasings, and every other write (`drawCheck.ts`).
+ * names the scene of the floor they see, the map is loaded, and the sender is within the rate of
+ * its kind: drawings made, erasings, and every other write (`drawCheck.ts`).
  * A drawing is made here from what the gesture made and the tool's own words for its look
  * (`playerDrawing`, `madeText`): its width, opacity and size are the GM's tool's, never numbers a
  * page names, and it is one that is cheap to build, draw and cut whatever the page sent. It must
@@ -61,16 +58,18 @@ type Verdict = DrawRefusal | null;
  * by, over the sender's drawings alone (`PlayerErasing`): nothing a page says can remove or
  * reshape anything else. Changes to the same drawings that follow each other closely are one
  * undo step of the GM's (`JoinedSteps`).
+ * While a gesture has an undo step open a request waits (`WaitingWrites`), and is checked again when its
+ * turn comes; until then it is not told as dealt with, so its page goes on drawing it.
  * Who sees a drawing, its layer, its lock, its group and its order are never taken from a player.
  */
 export class PlayerDrawings {
   private scene: string | null = null;
   private readonly aliases = new PlayerAliases();
-  /** The number of each player's last request that was dealt with. */
-  private readonly seen = new Map<string, number>();
+  private readonly numbers = new RequestNumbers();
+  /** Whether a player's own request is being written now: what goes then, they removed themselves. */
+  dealing = false;
   private readonly ahead = new PointsAhead();
-  private readonly rate: MoveRate = drawRate();
-  private readonly writes: MoveRate = writeRate();
+  private readonly rates = new RequestRates();
   private readonly erasing: PlayerErasing;
   private readonly steps: JoinedSteps;
   private readonly refusalRate = new MoveRate(REFUSAL_BURST, REFUSALS_PER_SECOND);
@@ -85,7 +84,7 @@ export class PlayerDrawings {
     if (scene === this.scene) return;
     this.scene = scene;
     this.aliases.clear();
-    this.seen.clear();
+    this.numbers.clear();
     this.ahead.clear();
     this.erasing.clear();
     this.steps.clear();
@@ -95,7 +94,7 @@ export class PlayerDrawings {
   playerLeft(player: string): void {
     this.ahead.playerLeft(player);
     this.erasing.playerLeft(player);
-    this.seen.delete(player);
+    this.numbers.playerLeft(player);
   }
 
   /**
@@ -107,28 +106,35 @@ export class PlayerDrawings {
     const { drawings, texts } = levelObjects(this.store.getState());
     // An id of what is on the level no more is forgotten: a player is told none for it again.
     this.aliases.keep(player, (id) => drawings[id] !== undefined || texts[id] !== undefined);
-    const own = (ids: readonly string[], records: Readonly<Record<string, DrawingStroke | TextElement>>): DrawOwn[] => {
-      const list: DrawOwn[] = [];
-      ids.forEach((id, at) => {
-        if (isOwn(records[id], player)) list.push({ at, id: this.aliases.of(player, id), ...ownAnchors(records[id]) });
-      });
-      return list;
-    };
-    return { drawings: own(told.drawings, drawings), texts: own(told.texts, texts), seen: this.seen.get(player) ?? 0 };
+    const own = (ids: readonly string[], records: Readonly<Record<string, DrawingStroke | TextElement>>): DrawOwn[] =>
+      ids.flatMap((id, at) => (isOwn(records[id], player) ? [{ at, id: this.aliases.of(player, id), ...ownAnchors(records[id]) }] : []));
+    return { drawings: own(told.drawings, drawings), texts: own(told.texts, texts), seen: this.numbers.seen(player) };
   }
 
   /** A message of a player's Draw tool, but the drawing under way, which is no request. */
   receive(from: string, message: Exclude<PlayerDrawMessage, PlayerStroke>): void {
     if (message.t === 'draw-points') {
-      if (this.refusal(from, message.scene) === null && message.n > (this.seen.get(from) ?? 0)) this.ahead.take(from, message, this.ports.now());
+      if (this.refusal(from, message.scene) === null && this.numbers.isNew(from, message.n)) this.ahead.take(from, message, this.ports.now());
       return;
     }
-    // A request dealt with before, sent again: it was answered then.
-    if (message.n <= (this.seen.get(from) ?? 0)) return;
+    // One that came before, sent again: it was answered then, or waits.
+    if (!this.numbers.came(from, message.n)) return;
+    const points = this.ahead.whole(from, message);
+    const refused = this.refusal(from, message.scene) ?? (this.rates.take(from, message, this.ports.now()) ? null : 'rate');
+    if (refused !== null) return this.answer(from, message, () => refused);
+    this.ports.writes.take({ from, write: () => this.answer(from, message, () => this.deal(from, message, points)), missed: () => this.answer(from, message, () => 'busy') });
+  }
+
+  private answer(from: string, message: DrawRequest, deal: () => Verdict): void {
     // Before the write: the store's own listeners tell players of it at once, and a page told the drawing without its answer cannot tell that it is the one it asked for.
-    this.seen.set(from, message.n);
-    const verdict = this.deal(from, message);
-    this.ahead.done(from, message.n);
+    this.numbers.dealt(from, message.n);
+    this.dealing = true;
+    let verdict: Verdict;
+    try {
+      verdict = deal();
+    } finally {
+      this.dealing = false;
+    }
     if (message.t === 'draw-add') this.ports.strokeEnded?.(from, message.n, verdict === null);
     if (verdict !== null && this.refusalRate.take(from, this.ports.now())) this.ports.send({ t: 'draw-refused', scene: message.scene, n: message.n, reason: verdict }, from);
     this.ports.changed();
@@ -142,24 +148,21 @@ export class PlayerDrawings {
     return !playable(state) ? 'busy' : null;
   }
 
-  private deal(from: string, message: Request): Verdict {
-    const refusal = this.refusal(from, message.scene) ?? (isHistoryTransactionOpen(this.store) ? 'busy' : null);
+  private deal(from: string, message: DrawRequest, points: DrawingStroke['points'] | null): Verdict {
+    const refusal = this.refusal(from, message.scene);
     if (refusal !== null) return refusal;
-    // An erasing is held to a rate of its own, which also one that is refused takes from.
-    if (message.t === 'draw-erase') return this.erase(from, message);
-    if (!(message.t === 'draw-add' || message.t === 'draw-stamp' ? this.rate : this.writes).take(from, this.ports.now())) return 'rate';
     switch (message.t) {
-      case 'draw-add': return this.add(from, message);
+      case 'draw-erase': return this.erase(from, message);
+      case 'draw-add': return this.add(from, message, points);
       case 'draw-stamp': return this.keep(from, playerStamp(message, drawCell(this.store.getState().grid)), drawCell(this.store.getState().grid));
       case 'draw-text': return this.addText(from, message);
-      case 'draw-change': return this.change(from, message);
+      case 'draw-change': return this.change(from, message, points);
       case 'draw-remove': return this.remove(from, message);
     }
   }
 
-  private add(from: string, message: PlayerDrawAdd): Verdict {
+  private add(from: string, message: PlayerDrawAdd, points: DrawingStroke['points'] | null): Verdict {
     const cell = drawCell(this.store.getState().grid);
-    const points = this.ahead.all(from, message.n, message.from, message.pts);
     if (points === null) return 'shape';
     return this.keep(from, playerDrawing(message.mode, points, message.closed === true, message.look, cell), cell);
   }
@@ -208,7 +211,7 @@ export class PlayerDrawings {
     return null;
   }
 
-  private change(from: string, message: PlayerDrawChange): Verdict {
+  private change(from: string, message: PlayerDrawChange, points: DrawingStroke['points'] | null): Verdict {
     const state = this.store.getState();
     const own = namedOwn((alias) => this.aliases.idOf(from, alias), from, message.ids, state);
     if (own === null) return 'gone';
@@ -226,7 +229,7 @@ export class PlayerDrawings {
       // A pick that styles none of them changes nothing: there is nothing to refuse.
       if (writes.length === 0) return null;
     } else if ('line' in message) {
-      const place = this.linePlace(from, message.n, own[0], message.line);
+      const place = this.linePlace(own[0], message.line, points);
       if (place === null) return 'shape';
       places = { [own[0]!.id]: place };
     } else {
@@ -255,9 +258,8 @@ export class PlayerDrawings {
   }
 
   /** A line's points set anew as a place; null for anything but a drawing with a line, or points that are none. */
-  private linePlace(from: string, n: number, annotation: Annotation | undefined, line: Extract<PlayerDrawChange, { line: unknown }>['line']): AnnotationPlace | null {
+  private linePlace(annotation: Annotation | undefined, line: Extract<PlayerDrawChange, { line: unknown }>['line'], points: DrawingStroke['points'] | null): AnnotationPlace | null {
     if (annotation?.kind !== 'drawing' || annotation.shape === 'stamp') return null;
-    const points = this.ahead.all(from, n, line.from, line.pts);
     if (points === null || points.length === 0) return null;
     // A drawing without the points it was clicked with is a line with corners; the reader drops anchors that do not lie on the line.
     return { points, anchors: line.anchors === undefined ? undefined : pointsOf(line.anchors) };
