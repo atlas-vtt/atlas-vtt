@@ -7,10 +7,10 @@
 import type { DiceCrit } from '../tools/diceCrit';
 import type { DiePlan } from './diceScene';
 import { landingFor, landingTiming, type LandingTiming } from './dieLanding';
-import { beginRoll, type DieAnim } from './dieMotion';
+import { beginRoll, startSpin, type DieAnim } from './dieMotion';
 import type { Rng } from './dieTour';
 import { separatePaths } from './throwPaths';
-import type { Quat } from './vectorMath';
+import { vDot, type Quat } from './vectorMath';
 
 /** Dice leave one after another, as from one hand, not in chorus. */
 const STAGGER = 0.075;
@@ -50,6 +50,14 @@ export function beginThrow(
   separatePaths(anims, plan);
   anims.forEach((die, i) => {
     die.landing = landingFor(die, plan[i]!.sides, speed, finishes[i]!);
+    // Only the final route tells us which way the tumble should unwind.
+    // Opposing the rolling motion would stall the die and then reverse it.
+    const { turnA, turnB, axisA, axisB, rollAxis } = die.tour;
+    if (die.landing && turnA * vDot(axisA, rollAxis) + turnB * vDot(axisB, rollAxis) < 0) {
+      die.tour.turnA = -turnA;
+      die.tour.turnB = -turnB;
+      startSpin(die);
+    }
   });
 }
 

@@ -62,7 +62,7 @@ export const LANDED_AT = 0.95;
 export function travelLeft(s: number): number {
   if (s >= LANDED_AT) return 0;
   const u = Math.max(0, (s - ROLL_START) / (LANDED_AT - ROLL_START));
-  return 1 - s - (1 - LANDED_AT) * u * u;
+  return 1 - s - (1 - LANDED_AT) * u * u * (3 - 2 * u);
 }
 
 /**

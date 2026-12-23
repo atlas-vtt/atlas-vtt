@@ -148,3 +148,25 @@ it('varies the finish within a hand and lets a soft roll stop without a recoil',
     expect(die.impact).toBeNull();
   }
 });
+
+it.each(DIE_BODIES)('d%i follows its last bank without steering sideways or rolling backwards', (sides) => {
+  for (const speed of [1, 2]) {
+    for (const seed of ['finish-0', 'finish-4', 'finish-5']) {
+      const die = launch(seed, sides, 1, speed)[0]!;
+      const rng = throwRandom(seed, 1000);
+      const { rollAxis, duration } = die.tour;
+      let previousSpeed = Infinity;
+      for (let frame = 1; frame < 95; frame++) {
+        stepDie(die, duration / 100, rng);
+        if (frame < 82) continue;
+        expect(vDot(die.p, rollAxis)).toBeCloseTo(0, 6);
+        expect(vDot(die.v, [-rollAxis[2], 0, rollAxis[0]])).toBeGreaterThan(0);
+        expect(vDot(die.w, rollAxis)).toBeGreaterThan(0);
+        if (die.landing!.finish === 'click') continue;
+        const pace = Math.hypot(die.v[0], die.v[2]);
+        expect(pace).toBeLessThan(previousSpeed);
+        previousSpeed = pace;
+      }
+    }
+  }
+});

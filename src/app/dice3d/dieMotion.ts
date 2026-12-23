@@ -136,6 +136,10 @@ export function beginRoll(die: DieAnim, target: Quat, delay: number, rng: Rng, m
   die.wobble = qIdentity();
   die.impulse = qIdentity();
   die.t = 0;
+  startSpin(die);
+}
+
+export function startSpin(die: DieAnim): void {
   die.q = poseAt(die, 0);
   // The spin of the first frame, so the motion blur does not lag a turn behind.
   const probe = 1 / 240 / die.tour.duration;
