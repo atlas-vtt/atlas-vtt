@@ -35,7 +35,6 @@ import { tableControlsStore } from '../../stores/tableControlsStore';
 import { TableModeShare } from './tableModeShare.ts';
 
 export type { OnlineTableEvents };
-import type { OffMapRolls } from './offMap/OffMapRolls.ts';
 import { tableOffMapRolls } from './offMap/tableOffMapRolls.ts';
 import { FoundShare } from './pins/FoundShare.ts';
 import { CANVAS_MEMORY_IMAGES } from './memory/canvasMemoryImages.ts';
@@ -81,7 +80,7 @@ export class OnlineTable {
   /** The readable pins players find, and the notes they found. */
   private readonly found: FoundShare;
   /** Dice while no scene is shared. */
-  private readonly offMap: OffMapRolls;
+  private readonly offMap: ReturnType<typeof tableOffMapRolls>;
   /** The pages whose book covers their map, which the table's activity leaves out. */
   private readonly covers: CoveredPages;
   /** Keeps what players are shown in the asset store, while the account can; null where it cannot. */
@@ -434,19 +433,18 @@ export class OnlineTable {
     this.mode.resend(to);
     const binding = this.bound();
     this.offMap.forget(to);
-    if (binding === null) this.connection.send({ t: 'scene', scene: null }, to);
+    if (binding === null) this.withdraw(to);
     else binding.share.resend(to);
     this.log.resend(to);
     this.image.resend(to);
     this.books.resend(to);
     this.sound?.resend(to);
     this.assets?.resend(to);
-    if (binding === null) this.offMap.tell();
   }
 
-  /** Players see no scene while the shared tab is gone, so nothing of what they saw lingers or moves. */
-  private withdraw(): void {
-    this.connection.send({ t: 'scene', scene: null });
+  /** One player or all see no scene while the shared tab is gone, so nothing of what they saw lingers or moves, and are told the dice they roll with then. */
+  private withdraw(to?: string): void {
+    this.connection.send({ t: 'scene', scene: null }, to);
     this.offMap.tell();
   }
 }
