@@ -4,7 +4,7 @@ import { BOOK_BURST, REFUSAL_BOOK_MS } from '../../../../src/app/online/gm/book/
 import { setQuestGate, type HandedQuest } from '../../../../src/app/online/gm/book/questGate.ts';
 import { BookShelf } from '../../../../src/app/online/gm/book/BookShelf.ts';
 import { EMPTY_BOOK } from '../../../../src/app/online/gm/book/bookStore.ts';
-import { ANA, ANA_OWN, BEN, BRANNOCH, keptBooks, MIRA, openTable, traffic, type KeptBooks, type OpenTable } from './bookTableHarness.ts';
+import { ANA, ANA_OWN, BEN, BRANNOCH, keptBooks, MIRA, nameWorldMap, openTable, traffic, WORLD_MAP, type KeptBooks, type OpenTable } from './bookTableHarness.ts';
 import { workspace } from './fakeTable.ts';
 import { advanceSettled as advance } from './settled.ts';
 
@@ -101,6 +101,22 @@ describe('notes and pins shared with everyone', () => {
     table.from(ANA, pin(2));
     table.from(ANA, share('pin', 2, 'all'));
     expect(shared(BEN)?.pins.map((entry) => entry.id)).toEqual([id(2)]);
+  });
+
+  it('leave out a pin on the world map itself for a reader whose book holds none, until it holds one', async () => {
+    nameWorldMap(null);
+    await advance(1_000);
+    table.from(ANA, pin(1, { title: 'SECRETPLACE' }));
+    table.from(ANA, share('pin', 1, 'all'));
+    table.from(ANA, note(2, 'Open'));
+    table.from(ANA, share('note', 2, 'all'));
+    await advance(1_000);
+    expect(shared(BEN)?.notes).toHaveLength(1);
+    expect(shared(BEN)?.pins).toEqual([]);
+    expect(traffic(table.pages.of(BEN).all())).not.toContain('SECRETPLACE');
+    nameWorldMap(WORLD_MAP);
+    await advance(1_000);
+    expect(shared(BEN)?.pins).toMatchObject([{ title: 'SECRETPLACE' }]);
   });
 
   it('are not sent to a page that does not read them', async () => {

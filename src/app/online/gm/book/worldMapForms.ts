@@ -78,9 +78,10 @@ export class WorldMapForms {
     return this.handed.get(player);
   }
 
-  /** The maps `player` is handed besides the world map itself, by the ids their book names them by. */
-  idsOf(player: string): ReadonlySet<string> {
-    return new Set(this.handed.get(player)?.map.maps?.map(({ id }) => id));
+  /** The maps `player` is handed, by what a pin says it lies on: the world map itself has no id (`undefined`), those it leads into have theirs. Empty for a player without a world map, undefined until it is built. */
+  idsOf(player: string): ReadonlySet<string | undefined> | undefined {
+    const file = this.handed.get(player);
+    return file === undefined ? undefined : new Set(file === null ? [] : [undefined, ...(file.map.maps ?? []).map(({ id }) => id)]);
   }
 
   /** The quests as `player` is sent them: each placed where a pin of the maps they are handed places it, else nowhere. */

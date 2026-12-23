@@ -11,8 +11,8 @@ export interface SharedWritingsPorts {
   booksOf(player: string): readonly string[];
   /** A quest's title as players read it, for a note on it that has no title of its own. */
   questTitle(id: string): string | undefined;
-  /** The maps of the player's book besides the world map itself, by the ids it names them by. */
-  mapsOf(player: string): ReadonlySet<string>;
+  /** The maps of the player's book by what a pin on each says it lies on, the world map itself by `undefined`; undefined while they are made. */
+  mapsOf(player: string): ReadonlySet<string | undefined> | undefined;
 }
 
 interface Shared {
@@ -26,7 +26,7 @@ const newestFirst = (a: OthersNote, b: OthersNote): number => b.at - a.at;
  * What the players share with everyone (`book-share`), as each of the others is sent it: the notes and
  * pins whose own player said so and no other, with the name of whose they are, also while that player is
  * away. What is shared with the GM alone stays in Obsidian. A pin on a map the reader's book does not
- * hold is left out, so nobody learns of a map from a pin.
+ * hold, the world map itself as any other, is left out, so nobody learns of a map from a pin.
  */
 export class SharedWritings {
   /** The players whose page reads it, with what each was last sent. */
@@ -72,8 +72,10 @@ export class SharedWritings {
     this.shared ??= this.read(players);
     for (const [player, sent] of this.readers) {
       const maps = this.ports.mapsOf(player);
+      // They are told once their maps are made.
+      if (maps === undefined) continue;
       const notes = this.shared.notes.filter((note) => note.who !== player).slice(0, MAX_SHARED_WRITINGS);
-      const pins = this.shared.pins.filter((pin) => pin.who !== player && (pin.map === undefined || maps.has(pin.map))).slice(0, MAX_SHARED_WRITINGS);
+      const pins = this.shared.pins.filter((pin) => pin.who !== player && maps.has(pin.map)).slice(0, MAX_SHARED_WRITINGS);
       const reading = JSON.stringify([notes, pins]);
       if (reading === sent) continue;
       this.readers.set(player, reading);
