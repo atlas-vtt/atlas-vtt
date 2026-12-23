@@ -183,7 +183,7 @@ export function TokenCreatorRail(props: TokenCreatorRailProps): React.JSX.Elemen
               </Button>
             </LabelTooltip>
           </div>
-          <Button variant="outline" size="sm" onClick={() => previews.previews.filter(p => p.isSelected).forEach(p => previews.update(p.id, cropReset(p)))}>
+          <Button variant="outline" size="sm" onClick={() => previews.previews.filter(p => p.isSelected).forEach(p => previews.update(p.id, cropReset(p, previews.framed(p))))}>
             <MoveHorizontal />
             <span>{t('creator.resetCrop')}</span>
           </Button>

@@ -15,13 +15,14 @@ export function previewFromFile(file: File): TokenPreview {
     file,
     previewUrl: '',
     name: baseName || t('creator.untitled'),
-    ...cropReset({ file }),
+    ...cropReset({ file }, true),
     isSelected: true,
     isOptimizing: true,
   };
 }
 
-export function previewFromEdit(token: EditTokenInput): TokenPreview {
+/** An edited token's card; `framed` tells whether `token` shows a ring (`cardFramed`). */
+export function previewFromEdit(token: EditTokenInput, framed: (card: Pick<TokenPreview, 'look' | 'showRing'>) => boolean): TokenPreview {
   const showRing = token.showRing ?? true;
   return {
     id: token.id,
@@ -34,18 +35,18 @@ export function previewFromEdit(token: EditTokenInput): TokenPreview {
     file: null,
     previewUrl: token.imageUrl,
     name: token.name,
-    ...cropReset({ file: null, showRing, storedRing: showRing }),
+    ...cropReset({ file: null, storedRing: showRing }, framed({ look: token.look, showRing })),
     isSelected: true,
     isOptimizing: false,
   };
 }
 
-/** A change of ring mode starts at that mode's default fit. */
-export function updatedPreview(preview: TokenPreview, patch: TokenPreviewPatch): TokenPreview {
+/** A card that comes to show a ring, or stops showing one (`framed`, `cardFramed`), starts at that mode's default fit. */
+export function updatedPreview(preview: TokenPreview, patch: TokenPreviewPatch, framed: (card: TokenPreview) => boolean): TokenPreview {
   const next = { ...preview, ...patch };
-  return patch.showRing !== undefined && patch.showRing !== (preview.showRing ?? true)
-    ? { ...next, ...cropReset(next), ...patch }
-    : next;
+  if (!('look' in patch) && !('showRing' in patch)) return next;
+  const nowFramed = framed(next);
+  return nowFramed !== framed(preview) ? { ...next, ...cropReset(next, nowFramed), ...patch } : next;
 }
 
 /** `previews` with the conversion results that had not reached the list yet; an image they replace is given back. */

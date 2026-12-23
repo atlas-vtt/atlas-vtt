@@ -5,16 +5,20 @@ import { RingLibrary } from '../services/rings/RingLibrary';
 import { RingButton } from '../ringPanel/RingButton';
 import { RingPanel } from '../ringPanel/RingPanel';
 import { RingPopover } from '../ringPanel/RingPopover';
-import { useDefaultRing } from '../ringPanel/useRingLibrary';
+import { useDefaultRing, useRingLibrary } from '../ringPanel/useRingLibrary';
 import { lookSource } from '../tokenLooks/lookSource';
+import { IRON_RING_ID } from '../tokenLooks/builtInRings';
 import { portraitPictureUrl } from '../tokenLooks/portraitLook';
 import { t } from '../i18n';
 
 /** The default ring, which every token without a ring of its own wears: a button that opens the ring panel's rings. */
 export function TokenRingRow({ app }: { app: App }): React.JSX.Element {
   const defaultRing = useDefaultRing(app);
+  // Followed as rings are read, renamed or deleted: the button names the ring tokens without a choice show, iron where the one set is gone.
+  useRingLibrary(app);
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-  const ring = defaultRing.id === null ? null : RingLibrary.forApp(app).get(defaultRing.id);
+  const library = RingLibrary.forApp(app);
+  const ring = defaultRing.id === null ? null : library.get(defaultRing.id) ?? library.get(IRON_RING_ID);
   const shown = lookSource.defaultRing();
   return (
     <SettingChoiceRow label={t('ringPanel.defaultRing')}>

@@ -1,5 +1,9 @@
 import type { App } from 'obsidian';
+import type { StoreApi } from 'zustand';
 import { AssetService, type TokenAsset } from '../services/AssetService';
+import type { ViewAtlasState } from '../storeFactory';
+import { levelObjects } from '../levels/levelObjects';
+import { mapTokens } from '../tokens/offMap';
 import type { LookBackground, TokenLook } from '../tokenLooks/lookTypes';
 import { lookLibraryOf } from '../tokenLooks/resolveLook';
 import type { ShownBackground, ShownLook } from '../tokenLooks/shownLook';
@@ -47,6 +51,18 @@ export function placedChange(token: PlacedLook, change: PanelChange, library?: T
   }
   const look = lookWith(token.look, change, library);
   return { look, ...('ring' in change && { showRing: ringSwitch(look, token.showRing) }) };
+}
+
+/**
+ * Changes the placed tokens `ids` as the ring panel, Ring Color in the token's menu and the selection's bar all do:
+ * each by `placedChange` over its own library token's look, in one write and so one undo step.
+ */
+export function changePlacedLooks(app: App, store: StoreApi<ViewAtlasState>, ids: readonly string[], change: PanelChange): void {
+  const tokens = mapTokens(levelObjects(store.getState()));
+  store.getState().updateTokens(ids.flatMap((id) => {
+    const token = tokens[id];
+    return token ? [{ id, changes: placedChange(token, change, placedLibraryToken(app, token)?.look) }] : [];
+  }));
 }
 
 /** `token` with `updates` laid over it, as the store will hold it. */

@@ -41,6 +41,7 @@ export const ringPanel: Translation = {
   'ringPanel.fromComputer': '从电脑…',
   'ringPanel.pickBackground': '选择背景图片',
   'ringPanel.pictureFailed': '无法将 {name} 用作背景。',
+  'ringPanel.picturesNotSaved': '无法保存指示物的图片，未保存任何内容。',
   'ringPanel.art': '图像',
   'ringPanel.artInside': '内部',
   'ringPanel.artOver': '越过环',

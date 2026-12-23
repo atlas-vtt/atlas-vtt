@@ -51,7 +51,7 @@ describe('saving ringless token artwork with the real image workers', () => {
         id: 'token', name: 'Token', file, previewUrl: '', showRing: false,
         imageScale: scale, imagePosition: { x: 0.1, y: -0.1 }, isSelected: true, isOptimizing: false,
       };
-      const saved = await prepareSaveImage(file, preview, { mode: 'token', waitForOptimized: async () => undefined });
+      const saved = await prepareSaveImage(file, preview, false, { mode: 'token', waitForOptimized: async () => undefined });
       for (const image of [saved.image, saved.thumbnail!]) {
         const bounds = await subjectBounds(image);
         expect(bounds.width).toBeCloseTo(0.25 * scale * width / Math.max(width, height), 2);
@@ -67,7 +67,7 @@ describe('saving ringless token artwork with the real image workers', () => {
       id: 'token', name: 'Token', file, previewUrl: '', showRing: false,
       imageScale: 1, imagePosition: { x: 0, y: 0 }, isSelected: true, isOptimizing: false,
     };
-    const saved = await prepareSaveImage(file, preview, { mode: 'token', waitForOptimized: async () => undefined });
+    const saved = await prepareSaveImage(file, preview, false, { mode: 'token', waitForOptimized: async () => undefined });
     const bitmap = await createImageBitmap(saved.image);
     expect([bitmap.width, bitmap.height]).toEqual([200, 400]);
     bitmap.close();

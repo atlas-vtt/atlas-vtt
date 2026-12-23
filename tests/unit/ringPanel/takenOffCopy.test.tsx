@@ -52,6 +52,8 @@ beforeEach(async () => {
 afterEach(() => {
   const cancel = screen.queryByRole('button', { name: 'Cancel' });
   if (cancel) act(() => { cancel.click(); });
+  // A map's ring panel closes on a press outside it; left open, it follows the next test's looks.
+  act(() => { fireEvent.pointerDown(document.body); });
   cleanup();
   releasePortalHosts();
   document.body.replaceChildren();

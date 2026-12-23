@@ -41,6 +41,7 @@ export const ringPanel: Translation = {
   'ringPanel.fromComputer': 'С компьютера…',
   'ringPanel.pickBackground': 'Выберите фоновое изображение',
   'ringPanel.pictureFailed': 'Не удалось сделать {name} фоном.',
+  'ringPanel.picturesNotSaved': 'Не удалось сохранить изображения токена. Ничего не сохранено.',
   'ringPanel.art': 'Изображение',
   'ringPanel.artInside': 'Внутри',
   'ringPanel.artOver': 'Поверх',

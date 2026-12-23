@@ -41,6 +41,7 @@ export const ringPanel: Translation = {
   'ringPanel.fromComputer': 'Vom Computer…',
   'ringPanel.pickBackground': 'Hintergrundbild wählen',
   'ringPanel.pictureFailed': '{name} konnte nicht als Hintergrund dienen.',
+  'ringPanel.picturesNotSaved': 'Die Bilder des Tokens konnten nicht gespeichert werden. Nichts wurde gespeichert.',
   'ringPanel.art': 'Bild',
   'ringPanel.artInside': 'Innen',
   'ringPanel.artOver': 'Über den Rand',

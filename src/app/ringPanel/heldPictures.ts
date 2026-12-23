@@ -68,17 +68,20 @@ export class HeldPictureStore {
 
 const keepers = new Set<() => Iterable<string>>();
 
-/** Keeps every held picture `named` gives while it is registered (an open creator's cards); returns what ends it. */
+/**
+ * Keeps every held picture `named` gives while it is registered: the owner of the looks that name them (an open
+ * creator's cards, a closed creator's draft, an open Edit token dialog). Returns what ends it.
+ */
 export function keepHeld(named: () => Iterable<string>): () => void {
   keepers.add(named);
   return () => { keepers.delete(named); };
 }
 
-/** Lets go of every plugin's picture that no keeper and `keep` (a closed creator's draft) names. */
-export function releaseHeld(keep: Iterable<string>): void {
-  const kept = new Set(keep);
+/** Lets go of every held picture no keeper names, whoever chose it: an owner calls it as it goes. */
+export function releaseHeld(): void {
+  const kept = new Set<string>();
   for (const named of keepers) for (const address of named()) kept.add(address);
-  dropHeld([...held].flatMap(([address, { byPlugin }]) => (byPlugin && !kept.has(address) ? [address] : [])));
+  dropHeld([...held.keys()].filter((address) => !kept.has(address)));
 }
 
 /** Lets go of the held pictures at `addresses`: those of cards no creator took. */

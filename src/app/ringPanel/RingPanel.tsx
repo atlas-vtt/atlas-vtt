@@ -76,8 +76,14 @@ export function RingPanel({ app, values, look, art, onChange, part = 'all', entr
     });
   };
 
+  /** Changes an own ring that is still there: sync, a plugin or another window may delete it while the GM names or adjusts it. */
+  const changeRing = (id: string, change: Parameters<RingLibrary['update']>[1]): void => {
+    const library = RingLibrary.forApp(app);
+    if (library.get(id)?.readOnly === false) library.update(id, change);
+  };
+
   const renamed = (name: string | null): void => {
-    if (name && renaming) RingLibrary.forApp(app).update(renaming, { name });
+    if (name && renaming) changeRing(renaming, { name });
     setRenaming(null);
   };
 
@@ -85,7 +91,7 @@ export function RingPanel({ app, values, look, art, onChange, part = 'all', entr
     return (
       <div className="atlas-ring-panel">
         <AdjustOpening ring={adjusting} art={art} onDone={(change) => {
-          if (change) RingLibrary.forApp(app).update(adjusting.ring.id, change);
+          if (change) changeRing(adjusting.ring.id, change);
           setAdjusting(null);
         }} />
       </div>

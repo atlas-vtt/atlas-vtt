@@ -45,7 +45,7 @@ const stored = 'atlas-vtt/collections/Default/tokens/Acolyte.webp';
 
 it('crops the stored image into its own file as a new token when the ring is turned on', async () => {
   const { app, files, assetService, token, save } = await setup(stored, false);
-  expect(await save({ storedRing: false, ...cropReset({ file: null, showRing: true, storedRing: false }) })).toBe(1);
+  expect(await save({ storedRing: false, ...cropReset({ file: null, storedRing: false }, true) })).toBe(1);
   expect(cropTokenImage).toHaveBeenCalledWith(expect.any(File), 1, { x: 0, y: 0 }, undefined);
   expect(files.get(stored)).toBe('cropped');
   expect(app.vault.createBinary).not.toHaveBeenCalled();
@@ -74,7 +74,7 @@ it.each([
 
 it('keeps an existing ringless image untouched at its default fit, including after reset', async () => {
   const { app, files, save } = await setup(stored, false);
-  expect(await save({ showRing: false, ...cropReset({ file: null, showRing: false }) })).toBe(1);
+  expect(await save({ showRing: false, ...cropReset({ file: null }, false) })).toBe(1);
   expect(cropTokenImage).not.toHaveBeenCalled();
   expect(app.vault.modifyBinary).not.toHaveBeenCalled();
   expect(app.vault.createBinary).not.toHaveBeenCalled();
@@ -101,7 +101,7 @@ it('renames an image of another format to .webp before writing the crop', async 
 
 it('leaves the image alone when the crop of an edited token is reset', async () => {
   const { app, files, save } = await setup(stored, true);
-  expect(await save({ imageScale: 1.4, imagePosition: { x: 0.2, y: 0 }, ...cropReset({ file: null }) })).toBe(1);
+  expect(await save({ imageScale: 1.4, imagePosition: { x: 0.2, y: 0 }, ...cropReset({ file: null }, true) })).toBe(1);
   expect(cropTokenImage).not.toHaveBeenCalled();
   expect(app.vault.modifyBinary).not.toHaveBeenCalled();
   expect(files.get(stored)).toBe('original art');

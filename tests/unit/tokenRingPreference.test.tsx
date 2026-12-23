@@ -64,7 +64,6 @@ it('saves an unframed upload without baking a circular crop and persists the cho
 it('initializes ring controls from the asset being edited', () => {
   const { result } = renderHook(() => useTokenPreviews('token'));
   act(() => result.current.reset({ id: 'existing', name: 'Goblin', imageUrl: 'goblin.webp', tags: [], showRing: false }));
-  expect(result.current.defaultRing).toBe(false);
   expect(result.current.previews[0]?.showRing).toBe(false);
   expect(result.current.previews[0]?.imageScale).toBe(1);
 });
@@ -80,9 +79,10 @@ it('starts at whole-image fit when turning the ring off and keeps later zoom edi
   expect(result.current.previews[0]?.imageScale).toBe(1.8);
   act(() => result.current.changeSelectedLooks({ ring: 'atlas:iron' }));
   expect(result.current.previews[0]).toMatchObject({ showRing: true, imageScale: 0.8, imagePosition: { x: 0, y: 0 } });
-  act(() => result.current.update('existing', { showRing: false }));
+  act(() => result.current.updateSelected({ imageScale: 1.5 }));
+  act(() => result.current.changeSelectedLooks({ ring: null }));
   expect(result.current.previews[0]).toMatchObject({ showRing: false, imageScale: 1, imagePosition: { x: 0, y: 0 } });
-  act(() => result.current.updateSelected({ showRing: true }));
+  act(() => result.current.changeSelectedLooks({ ring: 'atlas:oak' }));
   expect(result.current.previews[0]).toMatchObject({ showRing: true, imageScale: 0.8, imagePosition: { x: 0, y: 0 } });
 });
 

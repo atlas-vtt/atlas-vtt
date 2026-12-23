@@ -1,4 +1,6 @@
 import type { PreviewImage } from './types';
+import { keepHeld } from '../../../../ringPanel/heldPictures';
+import { picturesOfLooks } from '../../../../tokenLooks/lookPictures';
 
 /** Cards another plugin asked Create tokens to open with (`tokenEditor.create`), in a collection. */
 export interface CreatorRequest {
@@ -10,6 +12,8 @@ export interface CreatorRequest {
 
 let waiting: readonly CreatorRequest[] = [];
 const listeners = new Set<() => void>();
+// The pictures a plugin put on the cards it asked for are the request's until a creator takes it or it is withdrawn.
+keepHeld(() => picturesOfLooks(waiting.flatMap((request) => request.images)));
 
 function changed(next: readonly CreatorRequest[]): void {
   waiting = next;
