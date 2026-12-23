@@ -5,7 +5,7 @@ import { Container, Sprite, WebGLRenderer } from 'pixi.js';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
 import type { Plugin } from 'obsidian';
-import { TokenPortrait } from '../../src/app/packages/components/shared/TokenPortrait';
+import { TokenLookPortrait } from '../../src/app/packages/components/shared/TokenLookPortrait';
 import { SpriteFactory } from '../../src/app/pixi/token-renderer/SpriteFactory';
 import { BUILT_IN_RING_IDS, IRON_RING_ID } from '../../src/app/tokenLooks/builtInRings';
 import type { TokenGroupContainer } from '../../src/app/pixi/token-renderer/types';
@@ -79,7 +79,7 @@ function onMap(colour: string): Rgb {
 }
 
 async function inPortrait(colour: string): Promise<Rgb> {
-  act(() => root.render(h(TokenPortrait, { src: NO_ART, alt: '', ringColor: colour, style: { width: SIDE } })));
+  act(() => root.render(h(TokenLookPortrait, { src: NO_ART, alt: '', token: { imagePath: '', ringColor: colour }, style: { width: SIDE } })));
   const ring = host.querySelector<HTMLElement>('.atlas-token-ring')!;
   const image = new Image();
   image.src = /url\("([^"]+)"\)/.exec(getComputedStyle(ring).backgroundImage)![1]!;

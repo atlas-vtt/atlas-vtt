@@ -9,10 +9,13 @@ export interface PortraitLook {
 }
 
 /**
- * How a portrait frames its token: the whole silhouette inside its box, wings included, or the token's own circle
- * filling the box and cutting off what reaches past it, for faces too small to read beside their wings.
+ * How a portrait frames its token: the whole silhouette inside its box, wings included, or closer, for portraits too
+ * small to read a face beside its wings: no more than `CLOSE_SPAN` token diameters around its centre, cut round there.
  */
-export type PortraitFit = 'silhouette' | 'circle';
+export type PortraitFit = 'silhouette' | 'close';
+
+/** The most a close portrait shows: the band of a ring of up to 1.5 token diameters, its wings cut off. */
+const CLOSE_SPAN = 1.5;
 
 /**
  * What a portrait's elements carry besides those of a portrait of Atlas's iron ring (`token-portrait.scss`): classes
@@ -80,12 +83,19 @@ function shownBox(part: LaidPart): LookBox | null {
   return { x, y, width: Math.min(part.box.x + part.box.width, clip.x + clip.width) - x, height: Math.min(part.box.y + part.box.height, clip.y + clip.height) - y };
 }
 
-/** The square of the token the portrait shows: around the whole silhouette, never smaller than the token, or the token's own. */
-function windowOf(parts: readonly LaidPart[], fit: PortraitFit): LookBox {
-  if (fit === 'circle') return TOKEN;
+/**
+ * The square of the token the portrait shows, never smaller than the token: around the whole silhouette, or close, around
+ * the token's centre and no wider than `CLOSE_SPAN`; `cut` where something reaches past that.
+ */
+function windowOf(parts: readonly LaidPart[], fit: PortraitFit): { view: LookBox; cut: boolean } {
   const bounds = around([TOKEN, ...parts.flatMap((part) => shownBox(part) ?? [])]);
+  if (fit === 'close') {
+    const reach = 2 * Math.max(-bounds.x, -bounds.y, bounds.x + bounds.width, bounds.y + bounds.height);
+    const side = Math.min(reach, CLOSE_SPAN);
+    return { view: { x: -side / 2, y: -side / 2, width: side, height: side }, cut: reach > CLOSE_SPAN };
+  }
   const side = Math.max(bounds.width, bounds.height);
-  return { x: bounds.x + (bounds.width - side) / 2, y: bounds.y + (bounds.height - side) / 2, width: side, height: side };
+  return { view: { x: bounds.x + (bounds.width - side) / 2, y: bounds.y + (bounds.height - side) / 2, width: side, height: side }, cut: false };
 }
 
 function backgroundPaint(background: ShownBackground, pictureUrl: PortraitLook['pictureUrl']): string | null {
@@ -110,8 +120,8 @@ function clipStyle(clip: LookClip, prefix: string, shape: string | null, round: 
  */
 export function drawPortrait({ shown, pictureUrl }: PortraitLook, art: string, fit: PortraitFit = 'silhouette'): PortraitDrawing {
   const layout = layOutLook(shown, FOOTPRINT, SQUARE);
-  const view = windowOf(layout.parts, fit);
-  const classes: string[] = fit === 'circle' ? [`${MODIFIER}circle`] : [];
+  const { view, cut } = windowOf(layout.parts, fit);
+  const classes: string[] = cut ? [`${MODIFIER}close`] : [];
   const style: Record<string, string> = {};
   const { ring } = shown;
   const shapeUrl = ring?.shape ? pictureUrl(ring.shape) : null;

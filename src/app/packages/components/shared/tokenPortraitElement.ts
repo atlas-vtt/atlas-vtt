@@ -1,5 +1,6 @@
 import { drawPortrait, PORTRAIT_PROPERTIES, type PortraitFit, type PortraitLook } from '../../../tokenLooks/portraitLayout';
 import './token-portrait.scss';
+import './token-portrait-look.scss';
 
 interface TokenPortraitElementOptions {
   src: string;

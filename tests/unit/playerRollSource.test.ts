@@ -191,6 +191,14 @@ describe('a roll as the player window shows it', () => {
     expect(raw).toEqual(before);
   });
 
+  it('hands the portrait the token whose look it wears, where the scene names one, and nothing else of it', () => {
+    const token = { id: 'canary-token-id', imagePath: 'tokens/wolf.webp', look: { ring: 'ring_sun' }, ringColor: '#aa0000' };
+    const avatar = rollForPlayers(rawRoll(), origin, sceneShowing({ ...wolf, token }), view).sourcePresentation?.avatar;
+    expect(avatar).toEqual({ src: 'app://vault/tokens/wolf.webp', showRing: true, ringColor: '#aa0000', token });
+    // A token read without one (a device's view of the table) gives none
+    expect(rollForPlayers(rawRoll(), origin, sceneShowing(wolf), view).sourcePresentation?.avatar).not.toHaveProperty('token');
+  });
+
   it('leaves the name out while nameplates are off, keeping portrait and ability', () => {
     const prepared = rollForPlayers(rawRoll(), origin, sceneShowing(wolf), { ...view, showNames: false });
     expect(prepared.sourcePresentation).toEqual({ name: null, avatar: { src: 'app://vault/tokens/wolf.webp', showRing: true, ringColor: '#aa0000' } });

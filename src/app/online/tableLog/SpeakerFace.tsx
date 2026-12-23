@@ -17,7 +17,7 @@ export interface SpeakerFaceProps {
 /** A speaking token: its portrait with the map's ring, or, while there is none, its first letter on a disc of its ring's colour. */
 export function SpeakerFace({ name, portrait, who, ring, size }: SpeakerFaceProps): ReactElement {
   if (portrait !== null) {
-    return <LogPortrait className={`atlas-online-log__portrait atlas-online-log__portrait--${size}`} portrait={portrait} />;
+    return <LogPortrait className={`atlas-online-log__portrait atlas-online-log__portrait--${size}`} portrait={portrait} close={size !== 'roll'} />;
   }
   const tone = ring === null || ring === undefined ? undefined : ({ '--atlas-online-log-tone': ring } as CSSProperties);
   return <span className={`atlas-online-log__disc atlas-online-log__disc--${size} ${toneClass(who)}`} style={tone} aria-hidden="true">{monogram(name)}</span>;

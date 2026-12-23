@@ -121,7 +121,7 @@ export class EncounterFolderPreview implements IPreviewWindow {
     });
     const faces = row.createDiv({ cls: 'atlas-encounter-folder-preview__faces' });
     for (const preview of encounter.tokenPreviews.slice(0, ROW_PORTRAITS)) {
-      this.unfollow.push(createFollowedTokenPortrait(faces, preview.token, { src: preview.url, alt: '', cls: 'atlas-encounter-folder-preview__face' }).stop);
+      this.unfollow.push(createFollowedTokenPortrait(faces, preview.token, { src: preview.url, alt: '', fit: 'close', cls: 'atlas-encounter-folder-preview__face' }).stop);
     }
     if (encounter.tokenPreviews.length === 0) setIcon(faces, 'swords');
     row.createSpan({ cls: 'atlas-encounter-folder-preview__row-name', text: encounter.name });

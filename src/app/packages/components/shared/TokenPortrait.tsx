@@ -3,6 +3,7 @@ import { drawPortrait, type PortraitFit, type PortraitLook } from '../../../toke
 import { RevealImage } from '../primitives/RevealImage';
 import { Skeleton } from '../primitives/Skeleton';
 import './token-portrait.scss';
+import './token-portrait-look.scss';
 
 export interface TokenPortraitProps {
   /** The art; ignored while `pending`. */
@@ -10,7 +11,7 @@ export interface TokenPortraitProps {
   /** What the token wears, as the map draws it: its ring in its colour or none, background, whole art. */
   look: PortraitLook;
   alt: string;
-  /** The whole silhouette in the box (the default), or the token's circle filling it, for faces too small beside wings. */
+  /** The whole silhouette in the box (the default), or closer, its wings cut off, for faces too small beside them. */
   fit?: PortraitFit | undefined;
   className?: string | undefined;
   style?: React.CSSProperties | undefined;

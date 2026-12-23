@@ -2,10 +2,9 @@
 
 // Token portrait: circular art inset 5% under the ring image, matching the
 // canvas ring-to-token ratio (78:70).
-// A look moves its parts with the `--atlas-look-*` properties and the modifiers `drawPortrait` sets
-// (`tokenLooks/portraitLayout.ts`); without them, as on a device that is sent neither, the portrait is
-// Atlas's iron ring or none. Discs drawn by pseudo-elements are cut with `clip-path`: square corners
-// take the radius of every pseudo-element (`_square-corners.scss`), and a token stays round.
+// A look moves its parts with the `--atlas-look-*` properties `drawPortrait` sets (`tokenLooks/portraitLayout.ts`),
+// and draws the rest in `token-portrait-look.scss`. This sheet also goes to players' devices, which are sent neither:
+// there the portrait is Atlas's iron ring or none.
 .atlas-token-portrait {
   position: relative;
   aspect-ratio: 1;
@@ -13,10 +12,10 @@
 
 .atlas-token-ring {
   // Declared here, not inline: the ring is a 75 KB data URI, which every card that set it inline made
-  // the browser parse again (#137). Another ring's picture is a short address (`--atlas-look-ring-image`).
+  // the browser parse again (#137). Another ring's picture is a short address (`token-portrait-look.scss`).
   // The canvas' ring at half its size: no portrait is wider than 256 px (an asset
   // card in a one-column grid), and the 1024 px ring would be inlined here a second time.
-  --atlas-token-ring-image: var(--atlas-look-ring-image, url('../../../assets/token-ring-small.webp'));
+  --atlas-token-ring-image: url('../../../assets/token-ring-small.webp');
   position: absolute;
   inset: var(--atlas-look-ring, 0);
   // Multiplying the ring image with a colour reproduces the canvas sprite
@@ -25,22 +24,6 @@
   background-blend-mode: multiply;
   -webkit-mask: var(--atlas-token-ring-image) center / 100% 100% no-repeat;
   mask: var(--atlas-token-ring-image) center / 100% 100% no-repeat;
-}
-
-// A ring of wood or the vault's own is dyed as the canvas dyes it (`tokenRingTexture.ts`): the colour goes on a
-// grey copy, since brown under blue or violet comes out near black. The iron ring is grey already.
-.atlas-token-portrait--grey-ring .atlas-token-ring[style*='--atlas-token-ring-color'] {
-  background-image:
-    linear-gradient(var(--atlas-token-ring-color), var(--atlas-token-ring-color)),
-    linear-gradient(#808080, #808080),
-    var(--atlas-token-ring-image);
-  background-color: transparent;
-  background-blend-mode: multiply, saturation, normal;
-}
-
-// Another ring than iron without a colour: white behind its picture shows as a pale line along its dark edges.
-.atlas-token-portrait[style*='--atlas-look-ring-image'] .atlas-token-ring:not([style*='--atlas-token-ring-color']) {
-  background-color: transparent;
 }
 
 .atlas-token-image-wrapper {
@@ -74,49 +57,4 @@
 // Cut-out art has no outline of its own until it is there: its placeholder is a token's circle.
 .atlas-token-portrait--unframed .atlas-image-placeholder {
   border-radius: 50%;
-}
-
-// A look's whole picture stands in for the art the portrait was handed, which stays for a device.
-.atlas-token-portrait--whole-art .atlas-token-image-wrapper {
-  img { visibility: hidden; }
-
-  &::before {
-    content: '';
-    position: absolute;
-    top: var(--atlas-look-art-y, 0);
-    left: var(--atlas-look-art-x, 0);
-    width: var(--atlas-look-art-w, 100%);
-    height: var(--atlas-look-art-h, 100%);
-    background: var(--atlas-look-art-image) center / contain no-repeat;
-  }
-}
-
-.atlas-token-portrait--backed::before,
-.atlas-token-portrait--over::after {
-  content: '';
-  position: absolute;
-  pointer-events: none;
-}
-
-// What lies behind see-through art, where the art is cut.
-.atlas-token-portrait--backed::before {
-  inset: var(--atlas-look-back);
-  background: var(--atlas-look-back-paint);
-  clip-path: var(--atlas-look-back-clip, circle(50%));
-  -webkit-mask: var(--atlas-look-back-shape, none) center / 100% 100% no-repeat;
-  mask: var(--atlas-look-back-shape, none) center / 100% 100% no-repeat;
-}
-
-// The art again over the ring: its part above the token's centre, or what its painted mask keeps.
-.atlas-token-portrait--over::after {
-  inset: var(--atlas-look-over);
-  background: var(--atlas-look-over-image) center / var(--atlas-look-over-size, contain) no-repeat;
-  clip-path: var(--atlas-look-over-cut, none);
-  -webkit-mask: var(--atlas-look-over-mask, none) center / var(--atlas-look-over-size, contain) no-repeat;
-  mask: var(--atlas-look-over-mask, none) center / var(--atlas-look-over-size, contain) no-repeat;
-}
-
-// Too small to read a face beside its wings: the token's circle fills the portrait.
-.atlas-token-portrait--circle {
-  clip-path: circle(50%);
 }

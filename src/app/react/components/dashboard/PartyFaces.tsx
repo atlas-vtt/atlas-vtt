@@ -13,12 +13,12 @@ interface PartyFacesProps {
   size: 'row' | 'page';
 }
 
-function Face({ face, turn }: { face: PartyFace; turn?: number | undefined }): React.JSX.Element {
+function Face({ face, turn, close }: { face: PartyFace; turn?: number | undefined; close: boolean }): React.JSX.Element {
   const style = turn === undefined ? undefined : ({ '--campaign-face-turn': `${turn}deg` } as React.CSSProperties);
   return (
     <LabelTooltip label={face.name}>
       <span className="campaign-face" role="img" style={style}>
-        <TokenLookPortrait src={face.src} alt="" token={face.token} />
+        <TokenLookPortrait src={face.src} alt="" token={face.token} fit={close ? 'close' : undefined} />
       </span>
     </LabelTooltip>
   );
@@ -47,12 +47,12 @@ export function PartyFaces({ faces, size }: PartyFacesProps): React.JSX.Element 
     <span className={`campaign-party campaign-party--${size}`}>
       {ringed.length > 0 && (
         <span className="campaign-party__fan">
-          {ringed.map((face, index) => <Face key={face.id} face={face} turn={turns[index]} />)}
+          {ringed.map((face, index) => <Face key={face.id} face={face} turn={turns[index]} close={size === 'row'} />)}
         </span>
       )}
       {plain.length > 0 && (
         <span className="campaign-party__row">
-          {plain.map((face) => <Face key={face.id} face={face} />)}
+          {plain.map((face) => <Face key={face.id} face={face} close={size === 'row'} />)}
         </span>
       )}
     </span>

@@ -31,7 +31,7 @@ function PickChip({ pick, onCountChange, reveal, onRevealed }: {
   const { token, count } = pick;
   const face = (
     <>
-      <TokenLookPortrait src={token.thumbnailUrl ?? token.imageUrl} alt="" token={libraryTokenSubject(token)} className="atlas-encounter-tray__portrait" />
+      <TokenLookPortrait src={token.thumbnailUrl ?? token.imageUrl} alt="" token={libraryTokenSubject(token)} fit="close" className="atlas-encounter-tray__portrait" />
       <span className="atlas-encounter-tray__name">{token.name}</span>
     </>
   );

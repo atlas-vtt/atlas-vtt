@@ -36,6 +36,7 @@ export function NoteTokenRows({ sink, tokens, busy, run }: NoteTokenRowsProps): 
                 src={token.thumbnailUrl || token.imageUrl}
                 alt=""
                 token={libraryTokenSubject(token)}
+                fit="close"
                 pending={token.thumbnailPending}
               />
               <span className="atlas-sb-token-panel__name">{token.name}</span>
