@@ -60,7 +60,10 @@ function Swatch({ label, on, fill, none = false, disabled = null, className = ''
 }
 
 /** A swatch's fill of vellum in `vellum`'s colour. */
-const vellumFill = (vellum: Vellum): string => `center / cover no-repeat url("${vellumSwatch(vellum)}")`;
+function vellumFill(vellum: Vellum): string {
+  const swatch = vellumSwatch(vellum);
+  return swatch ? `center / cover no-repeat url("${swatch}")` : vellum === true ? '#f6efe0' : vellum;
+}
 
 function Row({ label, wide = false, children }: { label: string; wide?: boolean; children: React.ReactNode }): React.JSX.Element {
   return (

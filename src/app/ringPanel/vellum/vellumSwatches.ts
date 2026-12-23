@@ -19,7 +19,10 @@ export function vellumSwatch(vellum: Vellum, doc: Document = activeDocument): st
   const canvas = doc.createElement('canvas');
   canvas.width = SWATCH_SIDE;
   canvas.height = SWATCH_SIDE;
-  canvas.getContext('2d')?.putImageData(new ImageData(paintVellum(SWATCH_SIDE, hue, `swatch:${key}`), SWATCH_SIDE, SWATCH_SIDE), 0, 0);
+  const ctx = typeof ImageData === 'undefined' ? null : canvas.getContext('2d');
+  // Without a canvas to paint on (a test's document) the swatch shows its plain colour.
+  if (!ctx) return '';
+  ctx.putImageData(new ImageData(paintVellum(SWATCH_SIDE, hue, `swatch:${key}`), SWATCH_SIDE, SWATCH_SIDE), 0, 0);
   url = canvas.toDataURL('image/png');
   swatches.set(key, url);
   return url;

@@ -196,7 +196,7 @@ async function savePreviews(options: SaveTokenPreviewsOptions): Promise<number> 
       const chosenLook = mode === 'token' ? await held.look(newTokenLook(preview, whole && wholePath ? cardArt(wholePath, preview.imageScale, preview.imagePosition, whole, framed(preview)) : null), preview.name) : undefined;
       const look = mode === 'token' ? await withSavedVellum(app, {
         look: chosenLook, showRing: framed(preview), name: preview.name,
-        art: whole ? { still: new Blob([whole.bytes]), moving: false } : { still: thumbnail ?? image, moving: video !== null || await isAnimatedImageFile(image) },
+        art: whole ? { still: new Blob([whole.bytes]), moving: false } : { still: thumbnail ?? image, moving: video !== null || await isAnimatedImageFile(image).catch(() => false) },
       }, await vellums.get(preview.id) ?? null, async (name, bytes) => written(await batch.write({ name, bytes, forLook: true }))) : undefined;
       const metadata = { collection: destination.id, tags: preview.tags ?? tags, ...(thumbnailPath && { thumbnailPath }) };
       const asset: NewAsset = mode === 'map'

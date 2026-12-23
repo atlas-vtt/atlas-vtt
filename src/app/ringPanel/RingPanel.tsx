@@ -15,7 +15,8 @@ import { NO_RING_KEY, RingTiles, type TileRing } from './RingTiles';
 import { useRingImport } from './useRingImport';
 import { useRingLibrary, useDefaultRing } from './useRingLibrary';
 import { backgroundPictureEntries } from './backgroundPicture';
-import { useArtReadings, type ArtReading, type ArtSource } from './vellum/artReadings';
+import { useArtReadings } from './vellum/artReadings';
+import { noVellumOf, type VellumArt } from './vellum/vellumArt';
 import './ring-panel.scss';
 
 export interface RingPanelProps {
@@ -40,21 +41,6 @@ export interface RingPanelProps {
   vellumArt?: VellumArt;
 }
 
-/** The tokens' art as vellum reads it, and whether art on paper can be cut out of it here (only where the art may change). */
-export interface VellumArt {
-  readonly sources: readonly ArtSource[];
-  readonly cutsPaper: boolean;
-}
-
-/** Why none of the tokens can show vellum, once all their art is read; null while one can, or may. */
-function noVellumOf(readings: readonly (ArtReading | undefined)[], art: VellumArt | undefined): string | null {
-  if (!art || art.sources.length === 0) return t('ringPanel.noVellum.opaque');
-  if (readings.some((reading) => reading === undefined)) return null;
-  const shows = readings.some((reading) => reading?.surface === 'see-through' || (reading?.surface === 'paper' && art.cutsPaper));
-  if (shows) return null;
-  return art.cutsPaper ? t('ringPanel.noVellum.fills') : t('ringPanel.noVellum.opaque');
-}
-
 const keyOf = (id: string | null): string => id ?? NO_RING_KEY;
 
 /**
@@ -62,6 +48,8 @@ const keyOf = (id: string | null): string => id ?? NO_RING_KEY;
  * wearing it, then the token's colour, background and art, then what plugins add. A click shows at
  * once; the host applies each change to every token it is open for.
  */
+export type { VellumArt };
+
 export function RingPanel({ app, values, look, art, onChange, part = 'all', entries = [], wholeArt = true, onWholeArtNeeded, holdPictures = false, vellumArt }: RingPanelProps): React.JSX.Element {
   const rings = useRingLibrary(app);
   const defaultRing = useDefaultRing(app);
