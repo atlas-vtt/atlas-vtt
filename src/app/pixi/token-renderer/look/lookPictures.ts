@@ -1,0 +1,103 @@
+import { CanvasSource, Texture } from 'pixi.js';
+import { loadAsset, unloadAsset } from '../../utils/assetLifecycle';
+import { textureCanvas } from '../../utils/textureCanvas';
+
+/** A hold on one picture of a look: shared by every token that shows it, let go of by each. */
+export interface PictureHold {
+  /** The picture, or null while it loads and where it failed. */
+  readonly texture: Texture | null;
+  readonly failed: boolean;
+  /** Settles once the picture has loaded or failed. */
+  readonly settled: Promise<void>;
+  /** The picture in greys, for a colour to be multiplied into: a brown ring under blue comes out near black. */
+  dyed(): Texture | null;
+  release(): void;
+}
+
+interface Picture {
+  holds: number;
+  texture: Texture | null;
+  failed: boolean;
+  settled: Promise<void>;
+  grey: Texture | null;
+}
+
+const pictures = new Map<string, Picture>();
+
+function load(url: string, picture: Picture): Promise<void> {
+  return loadAsset<Texture>({ src: url, parser: 'texture', data: { autoGenerateMipmaps: true, scaleMode: 'linear' } })
+    .then((texture) => {
+      if (!(texture instanceof Texture) || texture === Texture.EMPTY) throw new Error('not a picture');
+      if (pictures.get(url) === picture) picture.texture = texture;
+      else void unloadAsset(url);
+    })
+    .catch((error: unknown) => {
+      console.warn(`[TokenLook] A picture of a token's look could not be loaded (${url.slice(0, 80)}):`, error);
+      picture.failed = true;
+    });
+}
+
+/**
+ * The picture at `url`, loaded once and shared by every token that shows it: rings, backgrounds, whole art and
+ * effects. It is unloaded once the last hold on it is let go of.
+ */
+export function holdPicture(url: string): PictureHold {
+  let picture = pictures.get(url);
+  if (!picture) {
+    const made: Picture = { holds: 0, texture: null, failed: false, settled: Promise.resolve(), grey: null };
+    made.settled = load(url, made);
+    pictures.set(url, made);
+    picture = made;
+  }
+  picture.holds++;
+  const held = picture;
+  let released = false;
+  return {
+    get texture() { return held.texture; },
+    get failed() { return held.failed; },
+    settled: held.settled,
+    dyed: () => {
+      if (!held.texture) return null;
+      held.grey ??= withoutColour(held.texture);
+      return held.grey;
+    },
+    release: () => {
+      if (released) return;
+      released = true;
+      if (--held.holds > 0 || pictures.get(url) !== held) return;
+      pictures.delete(url);
+      if (held.grey !== held.texture) held.grey?.destroy(true);
+      if (held.texture) void unloadAsset(url);
+    },
+  };
+}
+
+/** A hold on the picture at `url` where it has loaded already; null, starting no load, where it has not. */
+export function holdLoadedPicture(url: string): PictureHold | null {
+  return pictures.get(url)?.texture ? holdPicture(url) : null;
+}
+
+/** How many pictures are held now, for tests that hold the cache to letting go. */
+export function heldPictureCount(): number {
+  return pictures.size;
+}
+
+/**
+ * `picture` in greys, keeping its light and dark: a colour multiplied into it keeps its own proportions.
+ * `chosen-token-rings.scss` takes the colour out of a portrait's ring by the same blend.
+ */
+function withoutColour(picture: Texture): Texture {
+  const { width, height } = picture.source;
+  const resource = picture.source.resource as CanvasImageSource | undefined;
+  const drawn = resource && textureCanvas(width, height);
+  if (!drawn) return picture;
+  const { canvas, context } = drawn;
+  context.drawImage(resource, 0, 0, width, height);
+  context.globalCompositeOperation = 'saturation';
+  context.fillStyle = '#808080';
+  context.fillRect(0, 0, width, height);
+  // The grey also filled what the picture leaves empty.
+  context.globalCompositeOperation = 'destination-in';
+  context.drawImage(resource, 0, 0, width, height);
+  return new Texture({ source: new CanvasSource({ resource: canvas, autoGenerateMipmaps: true, scaleMode: 'linear' }) });
+}

@@ -1,4 +1,3 @@
-import { syncTokenArtwork, TOKEN_ART_DISC_LABEL } from './tokenArtwork';
 /**
  * Token Sprite Factory
  * 
@@ -6,15 +5,14 @@ import { syncTokenArtwork, TOKEN_ART_DISC_LABEL } from './tokenArtwork';
  */
 
 import { Container, Graphics, Sprite, Circle, Texture, CanvasSource } from 'pixi.js';
+import { drawTokenRing, onTokenLookRedrawn, releaseTokenLook, syncTokenArtwork, turnTokenLook } from './tokenArtwork';
 import type { TokenGroupContainer } from './types';
 import type { ArtHold } from './art/artHold';
 import type { TokenEntity } from '../../types';
 import type { GridSystem } from '../../grid/GridSystem';
 import { destroyTree } from '../utils/destroyTree';
 import { textureCanvas } from '../utils/textureCanvas';
-import { getTokenRingOuterDiameter } from './tokenRingMetrics';
 import { onDefaultRingChange } from '../../tokenLooks/lookSource';
-import { tokenRingTint } from '../../tokenLooks/ringTint';
 import { loadedTokenRingTexture, loadTokenRingTexture } from './tokenRingTexture';
 import { OVERLAYS_LABEL } from './TokenOverlays';
 import { computeTokenPixelSize, computeTokenStrokeWidth } from './tokenSizing';
@@ -28,6 +26,8 @@ export class SpriteFactory {
   private onTokenRingTextureReady: (() => void) | undefined;
   private stopFollowingDefaultRing: (() => void) | undefined;
   private ringTextureLoad: Promise<Texture | null> | null = null;
+  /** Hears a token's look drawn again by itself, once a picture of it arrived: its place in the view may have grown. */
+  onLookRedrawn: ((group: TokenGroupContainer) => void) | undefined;
 
   constructor(gridSystem: GridSystem, isPlayerView: boolean = false) {
     this.gridSystem = gridSystem;
@@ -54,7 +54,7 @@ export class SpriteFactory {
     // Children stay hit-testable so resize/rotate handles parented to the group receive pointer events
     tokenGroup.interactiveChildren = true;
 
-    // Create the token sprite
+    // Holds the art, its turn and its size on the footprint; the look draws what shows
     const sprite = new Sprite(texture);
     sprite.anchor.set(0.5);
     sprite.width = tokenSize;
@@ -86,10 +86,8 @@ export class SpriteFactory {
     // Add glass dome overlay for polished look
     this.createGlassOverlay(tokenGroup, tokenSize);
 
-    // Create token ring with default or specified color
-    const defaultRingColor = '#ffffff';
-    const ringColor = token.ringColor || defaultRingColor;
-    this.createTokenRing(tokenGroup, ringColor);
+    onTokenLookRedrawn(tokenGroup, () => this.onLookRedrawn?.(tokenGroup));
+    this.createTokenRing(tokenGroup, token.ringColor || '#ffffff');
 
     return tokenGroup;
   }
@@ -120,26 +118,20 @@ export class SpriteFactory {
       tokenBackground.hitArea = new Circle(0, 0, maskRadius);
     }
 
-    // Update glass dome overlay
-    const glassOverlay = container.getChildByLabel('glassOverlay') as Sprite;
-    if (glassOverlay) {
-      glassOverlay.width = tokenSize;
-      glassOverlay.height = tokenSize;
-    }
-
     // Store updated size metadata
     container.tokenSize = tokenSize;
     container.strokeWidth = strokeWidth;
     syncTokenArtwork(container, tokenSize);
   }
 
-  /** Turns the token's art, its ring and the overlays other plugins draw on it, never the container: its UI and glass stay upright. */
+  /** Turns the token's look and the overlays other plugins draw on it, never the container: its UI and glass stay upright. */
   updateTokenRotation(container: Container, rotation: number): void {
     const radians = (rotation * Math.PI) / 180;
-    for (const label of ['tokenSprite', TOKEN_ART_DISC_LABEL, 'tokenRing', OVERLAYS_LABEL]) {
+    for (const label of ['tokenSprite', OVERLAYS_LABEL]) {
       const part = container.getChildByLabel(label);
       if (part) part.rotation = radians;
     }
+    turnTokenLook(container, radians);
   }
 
   /** Calls `callback` once the rings' texture is there, and again whenever the default ring turned into another; undefined stops it. */
@@ -168,80 +160,15 @@ export class SpriteFactory {
     return this.ringTextureLoad;
   }
 
-  createTokenRing(container: TokenGroupContainer, ringColor: string | null, tokenSizeOverride?: number): Sprite | Graphics | null {
-    // Remove all existing ring layers before recreating.
-    // This prevents stale/doubled shadows when a ring is refreshed.
-    for (let i = container.children.length - 1; i >= 0; i--) {
-      const child = container.children[i];
-      if (child?.label === 'tokenRing' || child?.label === 'tokenRingShadow') {
-        container.removeChild(child);
-        child.destroy();
-      }
-    }
-
-    syncTokenArtwork(container, container.tokenSize ?? 70);
-    if (!ringColor || container.tokenData?.showRing === false) {
-      return null;
-    }
-
-    const tokenSize = typeof tokenSizeOverride === 'number' && Number.isFinite(tokenSizeOverride) && tokenSizeOverride > 0
-      ? tokenSizeOverride
-      : (container.tokenSize || 70);
-    const baseTokenSize = container.tokenSize || tokenSize;
-    const strokeWidth = container.strokeWidth || computeTokenStrokeWidth(this.gridSystem.getOptions().size);
-    const ringScale = baseTokenSize > 0 ? tokenSize / baseTokenSize : 1;
-    const ringSize = getTokenRingOuterDiameter(tokenSize, strokeWidth, ringScale);
-    const ringTint = tokenRingTint(ringColor);
-    const ringTexture = this.getTokenRingTexture(ringTint);
-
-    if (!ringTexture || ringTexture === Texture.EMPTY) {
-      return this.createFallbackRing(container, tokenSize, ringSize, ringTint);
-    }
-
-    const ring = new Sprite(ringTexture);
-    ring.label = 'tokenRing';
-    ring.anchor.set(0.5);
-    ring.width = ringSize;
-    ring.height = ringSize;
-    ring.zIndex = 2;
-    ring.eventMode = 'none';
-    ring.interactive = false;
-    ring.tint = ringTint;
-    // The ring turns with the art it frames
-    ring.rotation = container.getChildByLabel('tokenSprite')?.rotation ?? 0;
-
-    container.addChild(ring);
-    return ring;
-  }
-
-  private getTokenRingTexture(tint: number): Texture | null {
-    const loaded = loadedTokenRingTexture(tint);
-    if (!loaded) void this.preloadTokenRingTexture();
-    return loaded;
-  }
-
-  private createFallbackRing(container: Container, tokenSize: number, ringSize: number, ringTint: number): Graphics {
-    // Fallback keeps rings visible if the textured asset has not finished loading yet.
-    const fallbackRing = new Graphics();
-    fallbackRing.label = 'tokenRing';
-    fallbackRing.zIndex = 2;
-    fallbackRing.eventMode = 'none';
-    fallbackRing.interactive = false;
-
-    // Use a stable stroke that matches token->ring padding.
-    const strokeWidth = Math.max(2, (ringSize - tokenSize) / 2);
-    const radius = Math.max(0, ringSize / 2 - strokeWidth / 2);
-
-    fallbackRing.circle(0, 0, radius);
-    fallbackRing.stroke({
-      width: strokeWidth,
-      color: ringTint,
-      alpha: 0.95,
-      alignment: 0.5,
-    });
-
-    container.addChild(fallbackRing);
-    return fallbackRing;
+  /**
+   * Draws the token's look again, its ring `tokenSizeOverride` (the scene's ring size) across where given and in
+   * `ringColor` over the look's own colour (white: the look's); returns the ring as drawn, null where it wears none.
+   */
+  createTokenRing(container: TokenGroupContainer, ringColor: string | null, tokenSizeOverride?: number): Container | null {
+    const tokenSize = container.tokenSize || 70;
+    const scaled = typeof tokenSizeOverride === 'number' && Number.isFinite(tokenSizeOverride) && tokenSizeOverride > 0 ? tokenSizeOverride : tokenSize;
+    container.strokeWidth ||= computeTokenStrokeWidth(this.gridSystem.getOptions().size);
+    return drawTokenRing(container, tokenSize, scaled / tokenSize, ringColor);
   }
 
   /**
@@ -373,7 +300,8 @@ export class SpriteFactory {
   }
 
   destroyTokenSprite(container: Container): void {
-    // The art mask, ring and badges are all children of the group
+    // The look, its ring and badges are all children of the group
+    releaseTokenLook(container);
     destroyTree(container);
   }
 

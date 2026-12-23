@@ -5,7 +5,7 @@ import { addFilter, removeFilter } from '../utils/filterList';
 import { animateOnTicker } from '../utils/tickerMotion';
 import { EASE_OUT_CONTROL_POINTS } from '../../utils/motion';
 import { createDownedEmblemTexture, DOWNED_EMBLEM_TEXTURE_SIZE } from './downedEmblemTexture';
-import { TOKEN_ART_DISC_LABEL } from './tokenArtwork';
+import { LOOK_BEHIND_LABEL, LOOK_FRONT_LABEL } from './look/TokenLookDrawing';
 import type { TokenGroupContainer } from './types';
 
 const MARKER_LABEL = 'downedMarker';
@@ -17,8 +17,8 @@ const MARKER_ENTER_SCALE = 1.15;
 const MARKER_OPACITY = 0.72;
 const ENTER_DURATION_S = 0.5;
 const EXIT_DURATION_S = 0.35;
-/** Token parts that turn grey; the ring is rebuilt on resize, so `refresh` re-applies it. */
-const GREYED_PARTS = ['tokenSprite', TOKEN_ART_DISC_LABEL, 'tokenRing'] as const;
+/** The token's look, under its glass and over it: every part of it turns grey, whatever it is drawn anew with. */
+const GREYED_PARTS = [LOOK_BEHIND_LABEL, LOOK_FRONT_LABEL] as const;
 
 /** Luminance greyscale, dimmed and cooled slightly so the creature reads as lifeless. */
 const LIFELESS_MATRIX: ColorMatrix = [
