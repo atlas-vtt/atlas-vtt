@@ -445,6 +445,6 @@ export class OnlineTable {
   /** One player or all see no scene while the shared tab is gone, so nothing of what they saw lingers or moves, and are told the dice they roll with then. */
   private withdraw(to?: string): void {
     this.connection.send({ t: 'scene', scene: null }, to);
-    this.offMap.tell();
+    this.offMap.tell(to);
   }
 }

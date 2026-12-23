@@ -127,6 +127,18 @@ describe('a character no scene has shown', () => {
     expect(told[told.indexOf('scene') + 1]).toBe('table-dice');
   });
 
+  it('tells a page that comes back while no scene is shown its dice with the scene that is not there', async () => {
+    workspace.leaves = [];
+    workspace.presented = null;
+    await advance(5_000);
+    table.relay.outbox.leave(BEN);
+    const since = table.pages.mark();
+    table.relay.outbox.join({ id: BEN, name: 'Ben' });
+    await advance(0);
+    const told = table.pages.of(BEN).since(since).map(({ t }) => t);
+    expect(told[told.indexOf('scene') + 1]).toBe('table-dice');
+  });
+
   it('stays while the GM shows no scene, and its player rolls then', async () => {
     workspace.leaves = [];
     workspace.presented = null;

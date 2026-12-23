@@ -68,9 +68,9 @@ export class OffMapRolls {
     return true;
   }
 
-  /** Tells each player the dice they roll with now, where they were told others. */
-  tell(): void {
-    for (const player of this.ports.players()) {
+  /** Tells a player, or each at the table, the dice they roll with now, where they were told others. One who only just joined is not among those at the table yet, and is named. */
+  tell(to?: string): void {
+    for (const player of to === undefined ? this.ports.players() : [to]) {
       const dice = sharedRollDice(this.ports.setOf(this.ports.character(player)?.statblockPath ?? undefined) ?? this.ports.rules());
       const key = JSON.stringify(dice);
       if (this.told.get(player) === key) continue;
