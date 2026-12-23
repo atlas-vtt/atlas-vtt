@@ -4,11 +4,10 @@ import { Search } from 'lucide-react';
 import { Button } from '../packages/components/primitives/button';
 import type { LibraryRing } from '../services/rings/RingLibrary';
 import { RingLibrary } from '../services/rings/RingLibrary';
-import type { ShownLook } from '../tokenLooks/shownLook';
+import type { PortraitLook } from '../tokenLooks/portraitLayout';
 import { t } from '../i18n';
 import { AdjustOpening } from './AdjustOpening';
 import { ArtRow, BackgroundRow, ColourRow } from './LookOptions';
-import type { FigureArt } from './LookFigure';
 import { ringMenuEntries } from './ringMenu';
 import { ringMatches, shared, shownRingId, type PanelChange, type PanelPart, type PanelValue, type RingPanelEntry } from './ringPanelModel';
 import { RingTileMenu, type OpenTileMenu } from './RingTileMenu';
@@ -22,9 +21,9 @@ export interface RingPanelProps {
   app: App;
   /** One value per token the panel is open for; where they differ the panel says "mixed" and changes only what is touched. */
   values: readonly PanelValue[];
-  /** The first token's look and art, which every tile shows with its own ring. */
-  look: ShownLook;
-  art: FigureArt | null;
+  /** The first token's look and its art's address, which every tile shows with its own ring. */
+  look: PortraitLook;
+  art: string | null;
   onChange: (change: PanelChange) => void;
   /** `rings` shows only search, import and the rings: the default ring of Appearance. */
   part?: PanelPart;

@@ -19,11 +19,11 @@ function look(token: LookedToken, rings: Record<string, ShownRing> = {}): Portra
 
 describe('a portrait of a token', () => {
   it('without a look adds nothing to the portrait Atlas always drew: the iron ring from the stylesheet, or none', () => {
-    expect(drawPortrait(look({}), 'art.webp')).toEqual({ framed: true, classes: [], style: {}, ringColour: null });
-    expect(drawPortrait(look({ ringColor: '#aa0000' }), 'art.webp')).toEqual({ framed: true, classes: [], style: {}, ringColour: '#aa0000' });
+    expect(drawPortrait(look({}), 'art.webp')).toEqual({ framed: true, classes: [], style: {}, ringColour: null, wholeArt: false, ghost: null, effects: [] });
+    expect(drawPortrait(look({ ringColor: '#aa0000' }), 'art.webp')).toEqual({ framed: true, classes: [], style: {}, ringColour: '#aa0000', wholeArt: false, ghost: null, effects: [] });
     // White is no colour, as on the map
     expect(drawPortrait(look({ ringColor: '#ffffff' }), 'art.webp').ringColour).toBeNull();
-    expect(drawPortrait(look({ showRing: false }), 'art.webp')).toEqual({ framed: false, classes: [], style: {}, ringColour: null });
+    expect(drawPortrait(look({ showRing: false }), 'art.webp')).toEqual({ framed: false, classes: [], style: {}, ringColour: null, wholeArt: false, ghost: null, effects: [] });
   });
 
   it('wears a built-in ring other than iron by its picture, dyed on a grey copy', () => {

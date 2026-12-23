@@ -2,13 +2,13 @@ import React, { useRef, useState } from 'react';
 import { Button } from '../packages/components/primitives/button';
 import type { LibraryRing } from '../services/rings/RingLibrary';
 import type { RingOpening } from '../tokenLooks/lookTypes';
-import { pictureAddress } from './pictureAddress';
+import { portraitPictureUrl } from '../tokenLooks/portraitLook';
 import { t } from '../i18n';
-import type { FigureArt } from './LookFigure';
 
 interface AdjustOpeningProps {
   ring: LibraryRing;
-  art: FigureArt | null;
+  /** The token's art's address, shown in the opening; null for none. */
+  art: string | null;
   /** The new opening, or null where nothing is to change. */
   onDone: (change: { opening: RingOpening } | null) => void;
 }
@@ -26,7 +26,7 @@ export function AdjustOpening({ ring, art, onDone }: AdjustOpeningProps): React.
   const [opening, setOpening] = useState<RingOpening>(ring.ring.opening);
   const stage = useRef<HTMLDivElement>(null);
   const aspect = ring.ring.aspect ?? 1;
-  const picture = pictureAddress(ring.shown.picture);
+  const picture = portraitPictureUrl(ring.shown.picture);
   const cx = 50 + opening.x * 50;
   const cy = (50 + (opening.y * 50) / aspect);
   const width = opening.radius * 100;
@@ -67,7 +67,7 @@ export function AdjustOpening({ ring, art, onDone }: AdjustOpeningProps): React.
         style={{ aspectRatio: `1 / ${aspect}` }}
         onWheel={(event) => setOpening((current) => ({ ...current, radius: round(Math.max(MIN_RADIUS, current.radius * Math.exp(-event.deltaY * 0.001))) }))}
       >
-        {art && <div className="atlas-adjust-opening__art" style={circle}><img src={art.url} alt="" draggable={false} /></div>}
+        {art && <div className="atlas-adjust-opening__art" style={circle}><img src={art} alt="" draggable={false} /></div>}
         {picture && <img className="atlas-adjust-opening__ring" src={picture} alt="" draggable={false} />}
         <div className="atlas-adjust-opening__circle" style={circle} onPointerDown={(event) => drag(event, 'move')}>
           <span

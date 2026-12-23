@@ -141,8 +141,21 @@ $tile-figure: 62px;
   width: 100%;
   height: $tile-figure;
 
-  .atlas-look-figure {
+  .atlas-token-portrait {
     width: $tile-figure;
+  }
+
+  // "No ring" without art: the ring button's crossed circle, at the size of a ring in a tile.
+  .atlas-ring-button__none {
+    width: $tile-figure * 0.72;
+    height: $tile-figure * 0.72;
+    margin: 0;
+    border-width: 2px;
+
+    &::after {
+      top: calc(50% - 1px);
+      height: 2px;
+    }
   }
 }
 

@@ -13,9 +13,9 @@ afterEach(() => {
 });
 
 function open(fields: Partial<Token> = {}): { store: ViewAtlasStore; saved: () => Token } {
-  const { app } = createInMemoryApp({ files: {} });
+  const { app } = createInMemoryApp({ files: { 'tokens/t.png': 'T' } });
   const store = createViewAtlasStore(app, `edit-token-ring-${Math.random()}`);
-  const token: Token = { id: 't', kind: 'token', imagePath: 't.png', x: 0, y: 0, ...fields };
+  const token: Token = { id: 't', kind: 'token', imagePath: 'tokens/t.png', x: 0, y: 0, ...fields };
   store.setState({ persistenceEnabled: false, objects: { ...store.getState().objects, tokens: { t: token } } });
   act(() => { openEditTokenModal(token, store, app, []); });
   return { store, saved: () => store.getState().objects.tokens.t as Token };
@@ -59,5 +59,14 @@ describe('the ring row of a placed token\'s Edit token dialog', () => {
     save();
     expect(saved().look).toBe(before.look);
     expect(saved().ringColor).toBe('#086ddd');
+  });
+
+  it('shows the token\'s own art in every tile of its panel', () => {
+    open({ look: { ring: 'atlas:oak' } });
+    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Ring: Oak' })); });
+    const tiles = within(screen.getByRole('radiogroup', { name: 'Rings' })).getAllByRole('radio');
+    const arts = tiles.map((tile) => tile.querySelector('.atlas-token-image-wrapper img')?.getAttribute('src'));
+    expect(arts.length).toBeGreaterThan(1);
+    expect(new Set(arts)).toEqual(new Set([expect.stringContaining('tokens/t.png')]));
   });
 });

@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { LibraryRing } from '../services/rings/RingLibrary';
-import type { ShownLook } from '../tokenLooks/shownLook';
+import { TokenPortrait } from '../packages/components/shared/TokenPortrait';
+import type { PortraitLook } from '../tokenLooks/portraitLayout';
 import { t } from '../i18n';
-import { LookFigure, type FigureArt } from './LookFigure';
 
 /** A tile: a ring of the library, or `null` for no ring. */
 export type TileRing = LibraryRing | null;
@@ -19,9 +19,9 @@ interface RingTilesProps {
   chosen: string | null;
   /** The default ring's key (`tileKey`): its tile carries a dot. */
   defaultKey: string;
-  /** The token as the tiles show it: its look, the ring of each tile put in. */
-  look: ShownLook;
-  art: FigureArt | null;
+  /** The token as the tiles show it: its look, the ring of each tile put in, and its art's address (null: none). */
+  look: PortraitLook;
+  art: string | null;
   onChoose: (ring: TileRing) => void;
   onMenu: (ring: TileRing, at: { x: number; y: number }, tile: HTMLElement) => void;
   /** The tile whose name is being renamed in place, and what ends that. */
@@ -116,7 +116,10 @@ export function RingTiles({ tiles, chosen, defaultKey, look, art, onChoose, onMe
               }}
             >
               <span className="atlas-ring-tile__figure">
-                <LookFigure look={{ ...look, ring: ring?.shown ?? null }} art={art} fit />
+                {/* Without art, "No ring" would be empty: it shows the crossed circle of the ring button. */}
+                {ring === null && art === null
+                  ? <span className="atlas-ring-button__none" aria-hidden />
+                  : <TokenPortrait src={art} look={{ ...look, shown: { ...look.shown, ring: ring?.shown ?? null } }} alt="" />}
               </span>
               <span className="atlas-ring-tile__name" hidden={renamingThis}>{name}</span>
               {key === defaultKey && <span className="atlas-ring-tile__default" role="img" aria-label={t('ringPanel.usedForNew')} />}

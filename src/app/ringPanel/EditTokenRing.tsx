@@ -6,13 +6,12 @@ import { LabelTooltip } from '../packages/components/primitives/tooltip';
 import { RingLibrary } from '../services/rings/RingLibrary';
 import type { TokenEntity } from '../types';
 import { t } from '../i18n';
-import type { FigureArt } from './LookFigure';
+import { portraitPictureUrl } from '../tokenLooks/portraitLook';
 import { tokenArtUrl } from './MapRingPanel';
 import { placedChange, placedLibraryToken, placedPanelValue, withUpdates, type PlacedLook } from './placedLook';
 import { RingButton } from './RingButton';
 import { RingPanel } from './RingPanel';
 import { RingPopover } from './RingPopover';
-import { useImageSize } from './PreviewRing';
 import { useShownLook } from './useShownLook';
 
 interface EditTokenRingProps {
@@ -36,9 +35,8 @@ export function EditTokenRing({ app, token, value, onChange }: EditTokenRingProp
   const draft = useMemo(() => ({ ...token, ...value }), [token, value]);
   const shown = useShownLook(app, draft, library);
   const whole = shown.art.picture?.kind === 'vault' ? shown.art.picture.path : null;
-  const url = tokenArtUrl(app, token, whole);
-  const size = useImageSize(url ?? '');
-  const art: FigureArt | null = url && size ? { url, ...size } : null;
+  const art = tokenArtUrl(app, token, whole);
+  const look = useMemo(() => ({ shown, pictureUrl: portraitPictureUrl }), [shown]);
   const ring = shown.ring ? RingLibrary.forApp(app).get(shown.ring.id) : null;
   const own = value.look !== undefined;
   return (
@@ -54,7 +52,7 @@ export function EditTokenRing({ app, token, value, onChange }: EditTokenRingProp
       </div>
       {anchor && (
         <RingPopover anchor={anchor} onClose={() => setAnchor(null)} label={t('ringPanel.title')}>
-          <RingPanel app={app} values={[placedPanelValue(shown)]} look={shown} art={art} wholeArt={whole !== null} onChange={(change) => onChange(withUpdates(value, placedChange(value, change, library?.look)))} />
+          <RingPanel app={app} values={[placedPanelValue(shown)]} look={look} art={art} wholeArt={whole !== null} onChange={(change) => onChange(withUpdates(value, placedChange(value, change, library?.look)))} />
         </RingPopover>
       )}
     </div>
