@@ -83,7 +83,8 @@ export interface TokenLook {
   /** `null` shows none, also where the ring brings one. */
   background?: LookBackground | null;
   art?: LookArt;
-  over?: LookOver;
+  /** `null` keeps the art inside the ring, also where the library token's rises over it. */
+  over?: LookOver | null;
   /** At most `MAX_EFFECTS` are drawn. */
   effects?: LookEffect[];
 }

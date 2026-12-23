@@ -11,7 +11,7 @@ import { lookSource } from '../tokenLooks/lookSource';
 import type { TokenEntity } from '../types';
 import { t } from '../i18n';
 import type { FigureArt } from './LookFigure';
-import { placedChange, placedPanelValue } from './placedLook';
+import { placedChange, placedLibraryToken, placedPanelValue } from './placedLook';
 import { RingPanel } from './RingPanel';
 import { RingPopover } from './RingPopover';
 import { useImageSize } from './PreviewRing';
@@ -52,7 +52,7 @@ function MapRingPanel({ app, store, ids, at, onClose }: MapRingPanelProps): Reac
           const current = mapTokens(levelObjects(store.getState()));
           store.getState().updateTokens(ids.flatMap((id) => {
             const token = current[id];
-            return token ? [{ id, changes: placedChange(token, change) }] : [];
+            return token ? [{ id, changes: placedChange(token, change, placedLibraryToken(app, token)?.look) }] : [];
           }));
         }}
       />

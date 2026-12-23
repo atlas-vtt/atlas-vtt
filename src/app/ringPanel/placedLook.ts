@@ -1,4 +1,7 @@
+import type { App } from 'obsidian';
+import { AssetService, type TokenAsset } from '../services/AssetService';
 import type { LookBackground, TokenLook } from '../tokenLooks/lookTypes';
+import { lookLibraryOf } from '../tokenLooks/resolveLook';
 import type { ShownBackground, ShownLook } from '../tokenLooks/shownLook';
 import type { TokenUpdates } from '../types/viewState';
 import { lookWith, ringSwitch, type PanelChange, type PanelValue } from './ringPanelModel';
@@ -25,13 +28,24 @@ export function placedPanelValue(shown: ShownLook): PanelValue {
   return { ring: shown.ring?.id ?? null, colour: shown.colour, background: storedBackground(shown.background), over: shown.over !== null };
 }
 
+/** The library token whose look a placed token follows (`lookLibraryOf`), as the index holds it now. */
+export function placedLibraryToken(app: App, token: { readonly assetId?: string | undefined; readonly imagePath: string }): TokenAsset | null {
+  const library = AssetService.getInstance(app).loadedTokenAssets();
+  return lookLibraryOf(token, (id) => library.find((asset) => asset.id === id), (art) => library.find((asset) => asset.imagePath === art));
+}
+
 /**
  * A placed token changed by the panel: the colour is its live colour (Ring Color, which wins over every
- * look's), the rest goes into its own look, and the switch older versions read stays true to it.
+ * look's), the rest goes into its own look, and the switch older versions read stays true to it. What
+ * is taken off where its library token's look (`library`) sets it is stored as none, so it stays off.
  */
-export function placedChange(token: PlacedLook, change: PanelChange): TokenUpdates {
-  if ('colour' in change) return { ringColor: change.colour ?? undefined };
-  const look = lookWith(token.look, change);
+export function placedChange(token: PlacedLook, change: PanelChange, library?: TokenLook): TokenUpdates {
+  if ('colour' in change) {
+    // A colour of its own replaces a none stored before; none hides the library token's colour.
+    const look = lookWith(token.look, { colour: null }, change.colour === null ? library : undefined);
+    return { ringColor: change.colour ?? undefined, ...(look !== token.look && { look }) };
+  }
+  const look = lookWith(token.look, change, library);
   return { look, ...('ring' in change && { showRing: ringSwitch(look, token.showRing) }) };
 }
 

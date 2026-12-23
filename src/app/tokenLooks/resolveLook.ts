@@ -91,7 +91,7 @@ export function resolveShownLook(placed: LookedToken, library: LookHolder | null
     at: effect.at,
     tinted: effect.tint === true,
   }));
-  const shownOver: ShownOver | null = over === undefined ? null : over === 'top' ? { kind: 'top' } : { kind: 'mask', mask: vault(over.mask) };
+  const shownOver: ShownOver | null = over === undefined || over === null ? null : over === 'top' ? { kind: 'top' } : { kind: 'mask', mask: vault(over.mask) };
   return {
     ring,
     colour: colourOf(placed.ringColor) ?? colourOf(field(placed, library, 'colour')),
