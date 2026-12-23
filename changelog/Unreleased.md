@@ -33,7 +33,7 @@
 
 ## Improved
 
-- Dice rolls now build from a low rush to a crisp snap as the last die lands. Critical successes and failures each have their own sound.
+- Hear dice knock against the sides of the tray as the spin builds. Each roll lands with a deep snap and a changing note, with a bright chime for critical successes and a low thud for critical failures.
 - **Quests:** Drag them into order and put quests inside other quests. Players see the same order.
 - **Remote:** It shows your character's hit points, its ruler turns corners, and a table that starts with phones as remotes tells you so.
 - **Pins for players:** Show a pin's name, lock a pin, and turn off the tick and the log line for opened pins.
