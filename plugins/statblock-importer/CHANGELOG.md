@@ -3,6 +3,8 @@
 ## Unreleased
 
 - Dark pages: paper enclosed by art turns dark with the page, and art that belongs to the page's background keeps its colours instead of showing as a negative.
+- Selecting text in a highlight's note no longer closes the note when you let go outside it.
+- The text of a highlight's note no longer shakes at the bottom while you select or scroll it.
 
 ## 0.1.3
 

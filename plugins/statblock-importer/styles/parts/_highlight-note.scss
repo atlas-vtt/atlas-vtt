@@ -78,10 +78,12 @@ $note-height: 320px;
         outline: none;
       }
 
-      // The note scrolls, never the editor in it, which would keep room for a second scrollbar.
+      // The note scrolls, never the editor in it, which would keep room for a second scrollbar. What is laid over the
+      // text (a caret, a plugin's drawing) is cut at its foot: a layer rounded up to whole pixels made the note a pixel
+      // longer than its text, and shorter again once scrolled there, so the text shook at its end.
       .markdown-source-view.mod-cm6 .cm-scroller {
         padding: 0;
-        overflow: visible;
+        overflow: visible clip;
         scrollbar-gutter: auto;
       }
 
