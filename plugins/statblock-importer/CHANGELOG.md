@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.4
+
+- Dark pages: paper enclosed by art turns dark with the page, and art that belongs to the page's background keeps its colours instead of showing as a negative.
+- Selecting text in a highlight's note no longer closes the note when you let go outside it.
+- The text of a highlight's note no longer shakes at the bottom while you select or scroll it.
+
 ## 0.1.3
 
 - Choose per book how pages pair up in the two-page layout (**Page appearance** → **Two-page layout**): the first page alone, then 2–3, or 1–2, then 3–4, so maps and art printed across facing pages line up.
