@@ -18,7 +18,6 @@ import { ANA, BEN, cave, MAP, marksOf } from './hiddenLightTable.ts';
 import { advanceSettled as advance } from './settled.ts';
 import { GRID_SIZE } from './shareHarness.ts';
 
-vi.mock('obsidian', () => ({ Notice: class {}, normalizePath: (path: string) => path, requestUrl: () => Promise.resolve({ status: 201, json: null }), PluginSettingTab: class {}, Setting: class {}, Platform: { isDesktopApp: true, isMobile: false, isPhone: false } }));
 const gm = vi.hoisted(() => ({ marks: null as unknown }));
 vi.mock('../../../../src/app/online/gm/gmMarks.ts', () => ({
   GmMarks: class {
