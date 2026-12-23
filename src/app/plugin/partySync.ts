@@ -24,7 +24,7 @@ export function registerPartySync(plugin: Plugin, campaigns: CampaignFiles, camp
     characters,
     tokens: () => assets.loadedTokenAssets(),
     resourceRules: (mapPath) => resourceRules(rulesLookup(app), mapPath),
-    characterRules: (collection) => characterResourceRules(rulesLookup(app), collection),
+    characterRules: (collection) => (collection === null ? resourceRules(rulesLookup(app), null) : characterResourceRules(rulesLookup(app), collection)),
     ready: campaignsRead.then(() => characters.load()),
   });
   PartySync.register(app, sync);

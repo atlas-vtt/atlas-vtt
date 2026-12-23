@@ -35,7 +35,7 @@ function started(definition: ResourceDefinition, statblock: StatblockFields | nu
   const kept = held && startingValue(definition, held.max);
   const start = syncedResources({ ...(kept && { resources: { [key]: kept } }) }, statblock ? shownFieldsOf(statblock) : {}, [definition], statblock?.meanings, statblock?.emptyFields, (_definition, _held, fresh) => fresh)[key];
   if (!start || !held) return start;
-  return { ...(isSpent(readingParts(from), held) ? spentValue(definition, start.max) : start), ...(start === kept && held.maxByHand && { maxByHand: true as const }) };
+  return { ...(isSpent(readingParts(from) ?? definition, held) ? spentValue(definition, start.max) : start), ...(start === kept && held.maxByHand && { maxByHand: true as const }) };
 }
 
 /**
@@ -53,7 +53,7 @@ export function followedToken<T extends LinkedToken>(token: T, rules: ResourceRu
   for (const key of new Set([...applying.keys(), ...rules.collection.map((each) => each.key), ...Object.keys(token.shownReadings ?? {})])) {
     const mark = token.shownReadings?.[key];
     const definition = applying.get(key) ?? rules.collection.find((each) => each.key === key);
-    const { home, shown: to } = readingsOf(rules, key) ?? { home: mark!.home, shown: mark!.home };
+    const { home, shown: to } = readingsOf(rules, key);
     const from = mark?.shown ?? before.get(key) ?? home;
     const held = heldValue(next, key);
     if (from !== to && !mark && to === home) {

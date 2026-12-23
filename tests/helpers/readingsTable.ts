@@ -15,12 +15,14 @@ import type { TokenInput } from '../../src/app/types/viewState';
 import { dnd5eSystem } from '../mocks/playedCampaignWorld';
 import { HP, STRESS } from '../mocks/resourceFixtures';
 import { statblockFixture } from '../mocks/statblockTokenSync';
-import { CAMPAIGN, CAMPAIGN_FOLDER, campaignFile, CHARACTERS_PATH, partyDevice, settle, type PartyDevice } from './partyDevice';
+import { CAMPAIGN, CAMPAIGN_FOLDER, campaignFile, CHARACTERS_PATH, fileChanged, partyDevice, settle, type PartyDevice } from './partyDevice';
 
-/** The collection reads hit points where the campaign reads other ones, and counts stress up where the campaign counts it down. */
+const HOPE: ResourceDefinition = { ...HP, key: 'hope', name: 'Hope', field: 'hope', defeatedWhenSpent: false };
+
+/** The collection reads hit points where the campaign reads other ones, counts stress up where the campaign counts it down, and has no hope. */
 export const COLLECTION: readonly ResourceDefinition[] = [{ ...HP, field: 'hit_point' }, { ...STRESS, field: 'stress', direction: 'fills' }];
-export const SYSTEM: readonly ResourceDefinition[] = [HP, { ...STRESS, field: 'stress', direction: 'drains' }];
-export const OTHER_SYSTEM: readonly ResourceDefinition[] = [{ ...HP, field: 'alt_hp' }, { ...STRESS, field: 'stress', direction: 'drains' }];
+export const SYSTEM: readonly ResourceDefinition[] = [HP, { ...STRESS, field: 'stress', direction: 'drains' }, HOPE];
+export const OTHER_SYSTEM: readonly ResourceDefinition[] = [{ ...HP, field: 'alt_hp' }, { ...STRESS, field: 'stress', direction: 'drains' }, { ...HOPE, direction: 'fills' }];
 
 export const CAVE = 'atlas-vtt/collections/dungeon/scenes/cave.atlasmap';
 export const TOWER = 'atlas-vtt/collections/dungeon/scenes/tower.atlasmap';
@@ -37,6 +39,12 @@ export interface OpenScene {
   close(): void;
 }
 
+/** What a vault holds that outlives a session, and what another device gets of it: the campaign's files, and the note as it reads. */
+export interface Vault {
+  readonly files: Readonly<Record<string, string>>;
+  readonly sheet: Record<string, unknown>;
+}
+
 /** A game master's Atlas with a campaign whose 5e reads resources otherwise than the scenes' collection; nothing is played yet. */
 export interface ReadingsTable extends PartyDevice {
   readonly service: CampaignService;
@@ -51,6 +59,10 @@ export interface ReadingsTable extends PartyDevice {
   undo(scene: OpenScene): void;
   copy(scene: OpenScene, id: string): Promise<void>;
   paste(scene: OpenScene): Promise<string>;
+  /** The vault once everything that waits is written. */
+  vaultNow(): Promise<Vault>;
+  /** The campaign's files as another device wrote them, delivered by the vault's sync. */
+  synced(files: Vault['files']): Promise<void>;
   /** What the campaign's file keeps of Ayla. */
   kept(): Record<string, Record<string, unknown>> | undefined;
   close(): void;
@@ -62,8 +74,16 @@ export const hurt = (id: string, assetId: string): TokenInput => ({
   resources: { hp: { current: 28, max: 31 }, stress: { current: 2, max: 6 } },
 } as TokenInput);
 
-export async function readingsTable(characters?: unknown): Promise<ReadingsTable> {
-  let sheet: Record<string, unknown> = { name: 'Sheet', hp: 20, hit_point: 31, alt_hp: 50, stress: 6 };
+const newVault = (characters?: unknown): Vault => ({
+  sheet: { name: 'Sheet', hp: 20, hit_point: 31, alt_hp: 50, stress: 6, hope: 6 },
+  files: {
+    [`${CAMPAIGN_FOLDER}/campaign.json`]: campaignFile({ system: { ...dnd5eSystem(), resources: SYSTEM } }),
+    ...(characters !== undefined && { [CHARACTERS_PATH]: JSON.stringify({ format: 1, campaignId: CAMPAIGN, characters }) }),
+  },
+});
+
+export async function readingsTable(vault: Vault = newVault()): Promise<ReadingsTable> {
+  let { sheet } = vault;
   let rules: PlayedRules | null = null;
   let indexed = true;
   const syncs = new Set<StatblockTokenSync>();
@@ -73,10 +93,7 @@ export async function readingsTable(characters?: unknown): Promise<ReadingsTable
     playedSystem: () => rules?.played() ?? null,
     restingSystem: () => rules?.resting() ?? null,
   };
-  const device = partyDevice({
-    [`${CAMPAIGN_FOLDER}/campaign.json`]: campaignFile({ system: { ...dnd5eSystem(), resources: SYSTEM } }),
-    ...(characters !== undefined && { [CHARACTERS_PATH]: JSON.stringify({ format: 1, campaignId: CAMPAIGN, characters }) }),
-  }, null, (mapPath) => resourceRules(lookup, mapPath ?? CAVE));
+  const device = partyDevice({ ...vault.files }, null, (mapPath) => resourceRules(lookup, mapPath ?? CAVE));
   await device.ready;
   const { app } = device.vault;
   const noteChanged = new Set<(file: TFile) => Promise<void>>();
@@ -128,6 +145,18 @@ export async function readingsTable(characters?: unknown): Promise<ReadingsTable
     undo: ({ store }) => { getHistoryStore(store)!.getState().undo(); },
     copy: async ({ store }, id) => { await copyMapObjects(store, [id]); },
     paste: async ({ store }) => (await pasteClipboard(store, { x: 300, y: 300 }))[0]!,
+    vaultNow: async () => {
+      await Promise.all([device.sync.flush(), device.campaigns.flush()]);
+      return { files: Object.fromEntries(device.vault.files), sheet };
+    },
+    synced: async (files) => {
+      for (const [path, text] of Object.entries(files)) {
+        if (device.vault.files.get(path) === text) continue;
+        device.vault.files.set(path, text);
+        fileChanged(device, path);
+      }
+      await settle();
+    },
     kept: () => (JSON.parse(device.vault.files.get(CHARACTERS_PATH) ?? '{}') as { characters?: Record<string, Record<string, Record<string, unknown>>> }).characters?.['pc-ayla'],
     close: () => {
       for (const close of closes.splice(0)) close();
@@ -137,11 +166,15 @@ export async function readingsTable(characters?: unknown): Promise<ReadingsTable
   };
 }
 
+/** The scene's tokens as its file gives them back. */
+export const filedTokens = (scene: OpenScene): TokenInput[] =>
+  Object.keys(scene.store.getState().objects.tokens).map((id) => tokenFromFile(scene.filed(id)) as TokenInput);
+
 /** The scene opened again from what its file holds. */
 export const reopened = (table: ReadingsTable, mapPath: string, scene: OpenScene): OpenScene => {
-  const files = Object.keys(scene.store.getState().objects.tokens).map((id) => scene.filed(id));
+  const tokens = filedTokens(scene);
   scene.close();
-  return table.open(mapPath, files.map((file) => tokenFromFile(file) as TokenInput));
+  return table.open(mapPath, tokens);
 };
 
-export { settle };
+export { newVault, settle };

@@ -1,14 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { partyKey, readPartyKey, type PartyValues } from '../../src/app/campaigns/partyValues/partyKeys';
 import { followWrite, settleTokens, withPartyValues, type PartyContext } from '../../src/app/campaigns/partyValues/partyReconcile';
+import { UNTRACKED } from '../../src/app/resources/resourceTypes';
 import type { TokenEntity } from '../../src/app/types';
+import { collectionOnly } from '../mocks/resourceFixtures';
 
 const CAMPAIGN = 'campaign-1';
 const context: PartyContext = {
   campaignId: CAMPAIGN,
   characterOf: (token) => (token.assetId?.startsWith('pc-') ? token.assetId : null),
+  resourceRules: () => collectionOnly([]),
 };
-const key = (character: string, resource: string): string => partyKey(CAMPAIGN, character, resource);
+const key = (character: string, resource: string): string => partyKey({ campaignId: CAMPAIGN, characterId: character, resourceKey: resource, reading: UNTRACKED });
 
 function token(id: string, assetId: string, resources: TokenEntity['resources'], overriddenMax?: string[]): TokenEntity {
   return {
@@ -20,8 +23,10 @@ function token(id: string, assetId: string, resources: TokenEntity['resources'],
 
 describe('party keys', () => {
   it('reads back what they name, ids with any character included', () => {
-    const named = partyKey('c"1', 'pc/ä', 'resources.Momentum');
-    expect(readPartyKey(named)).toEqual({ campaignId: 'c"1', characterId: 'pc/ä', resourceKey: 'resources.Momentum' });
+    const parts = { campaignId: 'c"1', characterId: 'pc/ä', resourceKey: 'resources.Momentum', reading: 'drains:resources.momentum' } as const;
+    expect(readPartyKey(partyKey(parts))).toEqual(parts);
+    expect(readPartyKey('["c","pc","hp"]')).toBeNull();
+    expect(readPartyKey('["c","pc","hp","up:hp"]')).toBeNull();
     expect(readPartyKey('hp')).toBeNull();
     expect(readPartyKey('[1,2,3]')).toBeNull();
   });
@@ -78,7 +83,7 @@ describe('a write the GM made', () => {
   it('leaves other tokens, other campaigns and moves alone', () => {
     const monster = token('m', 'goblin', { hp: { current: 7, max: 7 } });
     const a = token('a', 'pc-1', { hp: { current: 20, max: 20 } });
-    const party: PartyValues = { [key('pc-1', 'hp')]: { current: 20, max: 20 }, [partyKey('other', 'pc-1', 'hp')]: { current: 1, max: 20 } };
+    const party: PartyValues = { [key('pc-1', 'hp')]: { current: 20, max: 20 }, [partyKey({ campaignId: 'other', characterId: 'pc-1', resourceKey: 'hp', reading: UNTRACKED })]: { current: 1, max: 20 } };
     const hurt = { ...monster, resources: { hp: { current: 2, max: 7 } } };
     const moved = { ...a, x: 140 };
     const write = followWrite({ tokens: { m: monster, a }, partyValues: party }, { tokens: { m: hurt, a: moved }, partyValues: party }, context);

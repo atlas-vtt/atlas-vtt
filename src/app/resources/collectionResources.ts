@@ -3,9 +3,8 @@ import { collectionRulesForMap, rulesForMap, type MapRules, type RulesLookup } f
 import type { CollectionSettings } from '../types/collectionSettingsTypes';
 import type { SystemPreset } from '../types/systemPresetTypes';
 import { HP_RESOURCE, withLegacyBars } from './resourceDefinitions';
-import { readingParts } from './otherReadings';
-import { isHitPointsKey, normalizedKey } from './resourceFields';
-import { MAX_RESOURCES, type Reading, type ResourceDefinition } from './resourceTypes';
+import { normalizedKey } from './resourceFields';
+import { MAX_RESOURCES, UNTRACKED, type Reading, type ResourceDefinition } from './resourceTypes';
 
 /**
  * The resources of a collection. One saved before resources existed reads as its
@@ -92,26 +91,19 @@ export function heldResources(rules: ResourceRules): readonly ResourceDefinition
   return [...played, ...rules.collection.filter(({ key }) => !played.some((each) => each.key === key))];
 }
 
-/** How a definition reads its resource. Names a statblock answers alike (`hp` and `Hit Points`, `max_stress` and `Max Stress`) are one field. */
-export function readingOf({ field, direction }: Pick<ResourceDefinition, 'field' | 'direction'>): Reading {
-  return `${direction}:${isHitPointsKey(field) ? 'hp' : normalizedKey(field)}`;
-}
+/**
+ * How a definition reads its resource. Two spellings (`max_stress` and `Max Stress`) are one field; `hp` and
+ * `health` are two, since a statblock may hold both.
+ */
+export const readingOf = ({ field, direction }: Pick<ResourceDefinition, 'field' | 'direction'>): Reading => `${direction}:${normalizedKey(field)}`;
 
-const readingIn = (definitions: readonly ResourceDefinition[] | null, key: string): Reading | undefined => {
+export const readingIn = (definitions: readonly ResourceDefinition[] | null, key: string): Reading | undefined => {
   const definition = definitions?.find((each) => each.key === key);
   return definition && readingOf(definition);
 };
 
-/** How the campaign's own system reads `key`; undefined where it has none or does not track it. */
-export const campaignReading = ({ campaign }: ResourceRules, key: string): Reading | undefined => readingIn(campaign, key);
-
-/**
- * By which reading the rules have a token hold `key`: `home` the collection's, `shown` the one that
- * applies now. A resource only the campaign tracks is at home the number a statblock may keep under
- * that name. Null where neither tracks it.
- */
-export function readingsOf(rules: ResourceRules, key: string): { home: Reading; shown: Reading } | null {
-  const campaign = campaignReading(rules, key);
-  const home = readingIn(rules.collection, key) ?? (campaign && readingOf({ ...readingParts(campaign), field: key }));
-  return home ? { home, shown: (rules.plays === 'campaign' && campaign) || home } : null;
+/** By which reading the rules have a token hold `key`: `home` the collection's, `shown` the one that applies now. */
+export function readingsOf(rules: ResourceRules, key: string): { home: Reading; shown: Reading } {
+  const home = readingIn(rules.collection, key) ?? UNTRACKED;
+  return { home, shown: (rules.plays === 'campaign' && readingIn(rules.campaign, key)) || home };
 }

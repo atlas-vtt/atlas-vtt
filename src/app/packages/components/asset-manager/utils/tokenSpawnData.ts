@@ -102,7 +102,7 @@ function withJoiningHitPoints<T extends TokenInput>(data: T, hitDice: string | u
   if (!rules.hitPointRoll || playerCharacter || hitDice === undefined || key === undefined) return data;
   const hp = rollHitDice(hitDice, rules.hitPointRoll);
   if (hp === null) return data;
-  const { home, shown } = readingsOf(rules.resources, key)!;
+  const { home, shown } = readingsOf(rules.resources, key);
   const joining = turned(data, key, home, shown, home);
   return { ...joining, ...withRolledHitPoints(joining, key, hp) };
 }

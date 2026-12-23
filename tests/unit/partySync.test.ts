@@ -2,11 +2,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { TFolder } from 'obsidian';
 import { getHistoryStore } from '../../src/app/stores/history';
-import { partyKey } from '../../src/app/campaigns/partyValues/partyKeys';
 import { CAMPAIGNS_FOLDER } from '../../src/app/campaigns/campaignPaths';
 import { tokenToFile } from '../../src/app/resources/resourceFileFormat';
 import {
-  CAMPAIGN, CAMPAIGN_FOLDER, CHARACTERS_PATH, campaignFile, fileChanged, hpKey, partyDevice, placed, settle, type PartyDevice,
+  CAMPAIGN, CAMPAIGN_FOLDER, CHARACTERS_PATH, campaignFile, fileChanged, hpKey, LIBRARY, partyDevice, placed, settle, type PartyDevice,
 } from '../helpers/partyDevice';
 
 const devices: PartyDevice[] = [];
@@ -148,7 +147,7 @@ describe('a played campaign\'s character values', () => {
     expect(party.sync.setValue(CAMPAIGN, 'pc-bram', 'hp', { current: 30, max: 30 })).toBe(true);
     await party.sync.flush();
     expect(onDisk(party)).toMatchObject({ characters: { 'pc-ayla': { resources: { hp: { current: 12 } } }, 'pc-bram': { resources: { hp: { current: 30 } } } } });
-    expect(a.getState().partyValues[partyKey(CAMPAIGN, 'pc-bram', 'hp')]).toEqual({ current: 30, max: 30, reading: 'drains:hp' });
+    expect(a.getState().partyValues[hpKey('pc-bram')]).toEqual({ current: 30, max: 30 });
   });
 
   it('write a campaign that is not played into its file alone', async () => {
@@ -161,6 +160,22 @@ describe('a played campaign\'s character values', () => {
     await party.sync.flush();
     expect(JSON.parse(party.vault.files.get(`${other}/characters.json`)!)).toMatchObject({ campaignId: 'c2', characters: { 'pc-ayla': { resources: { hp: { current: 1 } } } } });
     expect(a.getState().partyValues[hpKey('pc-ayla')]?.current).toBe(20);
+  });
+
+  it('of an older Atlas wait for the library where only a character\'s collection tells how they count', async () => {
+    let library: typeof LIBRARY = [];
+    const older = { 'pc-ayla': { resources: { hp: { current: 6, max: 20 } } } };
+    const party = device({ [`${CAMPAIGN_FOLDER}/campaign.json`]: campaignFile(), [CHARACTERS_PATH]: JSON.stringify({ format: 1, campaignId: CAMPAIGN, characters: older }) }, CAMPAIGN, undefined, () => library);
+    await party.ready;
+    const a = party.openView();
+    const [id] = a.getState().addTokens([placed('pc-ayla', 20)]);
+    expect(hpIn(a, id!)).toBe(20);
+    expect(onDisk(party)).toMatchObject({ characters: older });
+    library = LIBRARY;
+    party.sync.charactersChanged();
+    expect(hpIn(a, id!)).toBe(6);
+    await party.sync.flush();
+    expect(onDisk(party)).toMatchObject({ characters: { 'pc-ayla': { resources: { hp: { current: 6, max: 20, reading: 'drains:hp' } } } } });
   });
 
   it('follow the campaign\'s folder when it is renamed', async () => {

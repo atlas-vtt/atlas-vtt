@@ -43,7 +43,7 @@ export function statblockTokenChanges(
     const resources = syncedResources(token, statblock.fields, definitions, meanings, statblock.emptyFields);
     if (JSON.stringify(resources) !== JSON.stringify(token.resources ?? {})) changes.resources = resources;
     const otherReadings = syncedReadings(token, statblock.fields, meanings, statblock.emptyFields);
-    if (JSON.stringify(otherReadings) !== JSON.stringify(token.otherReadings ?? {})) changes.otherReadings = otherReadings;
+    if (JSON.stringify(otherReadings) !== JSON.stringify(token.otherReadings)) changes.otherReadings = otherReadings;
     if (difficulty !== undefined && difficulty !== token.difficulty) changes.difficulty = difficulty;
     if (image && token.imagePath !== image) changes.imagePath = image;
     if (Object.keys(changes).length > 0) entries.push({ id, changes });

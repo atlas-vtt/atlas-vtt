@@ -1,7 +1,6 @@
 import type { App } from 'obsidian';
 import { characterOf, libraryTokenOf, type PlacedTokenSource } from '../../characters/playerCharacters';
-import type { ResourceRules } from '../../resources/collectionResources';
-import { heldOf } from '../../resources/otherReadings';
+import { readingsOf, type ResourceRules } from '../../resources/collectionResources';
 import type { HeldValue } from '../../resources/resourceTypes';
 import type { TokenAsset } from '../../services/AssetService';
 import type { ViewAtlasStore } from '../../storeFactory';
@@ -10,9 +9,8 @@ import type { CampaignPlay } from '../campaignPlay';
 import { onPlayedCampaignChange } from '../playedCampaign';
 import type { CharacterFiles } from './CharacterFiles';
 import { changesBetween, withChanges, type PartyChangeMap } from './partyChanges';
-import type { PartyValues } from './partyKeys';
+import { partyKey, type PartyKey, type PartyValues } from './partyKeys';
 import { PartyFiles, type PartyCampaigns } from './PartyFiles';
-import { partyPlace, placedValue } from './partyPlaces';
 import type { PartyContext } from './partyReconcile';
 import { PartyReconciler } from './PartyReconciler';
 
@@ -29,7 +27,7 @@ export interface PartySyncDeps {
   /** What tokens of the map at `mapPath` hold their resources by. */
   resourceRules: (mapPath: string | null) => ResourceRules;
   /** What a character of the library's `collection` holds its resources by, whatever map it is on. */
-  characterRules: (collection: string) => ResourceRules;
+  characterRules: (collection: string | null) => ResourceRules;
   /** Settles once the campaigns and their characters files were read; nothing is kept before. */
   ready: Promise<void>;
 }
@@ -82,7 +80,7 @@ export class PartySync {
   private readonly files: PartyFiles;
 
   constructor(private readonly deps: PartySyncDeps) {
-    this.files = new PartyFiles(deps.campaigns, deps.characters);
+    this.files = new PartyFiles(deps.campaigns, deps.characters, (id, key) => (this.collectionOf(id) === null ? undefined : readingsOf(this.rulesOf(id), key).home));
     const update = (): void => this.update();
     this.stops.push(onPlayedCampaignChange(deps.app, update, () => deps.play, () => deps.campaigns), deps.characters.onChange(update));
     void deps.ready.then(() => {
@@ -115,6 +113,7 @@ export class PartySync {
   charactersChanged(): void {
     this.characterIds.clear();
     if (this.campaignId === null) return;
+    this.followFile(this.campaignId);
     for (const { reconciler } of this.views.values()) reconciler.settle();
   }
 
@@ -130,18 +129,22 @@ export class PartySync {
 
   /** The value a campaign keeps of a character's resource, by the rules its maps play by; or undefined. */
   value(campaignId: string, characterId: string, resourceKey: string): HeldValue | undefined {
-    const values = this.valuesOf(campaignId);
-    const value = values[partyPlace({ campaignId, characterId, resourceKey }, this.rulesOf(characterId), values)];
-    return value && heldOf(value);
+    const values = campaignId === this.campaignId ? this.values : this.files.values(campaignId);
+    return values[this.shownKey(campaignId, characterId, resourceKey)];
   }
 
-  private valuesOf(campaignId: string): PartyValues {
-    return campaignId === this.campaignId ? this.values : this.files.values(campaignId);
+  /** The key of the value a character shows by the rules that apply to its collection. */
+  private shownKey(campaignId: string, characterId: string, resourceKey: string): PartyKey {
+    return partyKey({ campaignId, characterId, resourceKey, reading: readingsOf(this.rulesOf(characterId), resourceKey).shown });
   }
 
-  private rulesOf(characterId: string): ResourceRules | null {
-    const record = this.deps.tokens().find((token) => token.id === characterId);
-    return record ? this.deps.characterRules(record.collection) : null;
+  /** The library collection of a character; null for one the library does not know (yet). */
+  private collectionOf(characterId: string): string | null {
+    return this.deps.tokens().find((token) => token.id === characterId)?.collection ?? null;
+  }
+
+  private rulesOf(characterId: string): ResourceRules {
+    return this.deps.characterRules(this.collectionOf(characterId));
   }
 
   /** The player character a token was placed from (`characterOf`: one of its forms names it), by its library token id, remembered until the library changes; null for a token of no player character. */
@@ -163,7 +166,7 @@ export class PartySync {
    * cannot be changed (gone, or written by a newer Atlas).
    */
   setValue(campaignId: string, characterId: string, resourceKey: string, value: HeldValue): boolean {
-    const changes: PartyChangeMap = new Map([placedValue({ campaignId, characterId, resourceKey }, value, this.rulesOf(characterId), this.valuesOf(campaignId))]);
+    const changes: PartyChangeMap = new Map([[this.shownKey(campaignId, characterId, resourceKey), value]]);
     if (campaignId === this.campaignId) {
       this.take(changes, null);
       return true;
@@ -207,6 +210,7 @@ export class PartySync {
 
   private start(campaignId: string): void {
     this.campaignId = campaignId;
+    this.files.nameReadings(campaignId);
     this.values = this.files.values(campaignId);
     for (const { store, reconciler } of this.views.values()) {
       this.mirrorInto(store, this.values);
@@ -237,6 +241,7 @@ export class PartySync {
 
   /** The file changed (here or on another device): its values reach the views, except where this device has changes waiting. */
   private followFile(campaignId: string): void {
+    this.files.nameReadings(campaignId);
     const onFile = this.files.values(campaignId);
     const changes = changesBetween(this.values, onFile, campaignId);
     for (const key of this.pending.keys()) changes.delete(key);

@@ -23,14 +23,14 @@ export const campaignFile = (extra: Record<string, unknown> = {}): string =>
 
 /** Library tokens: two player characters (Ayla with a second form) and a monster. */
 export const LIBRARY = [
-  { id: 'pc-ayla', type: 'token', name: 'Ayla', imagePath: 'tokens/ayla.png', playerCharacter: true, statblockPath: 'Party/Ayla.md', createdAt: 1 },
+  { id: 'pc-ayla', type: 'token', collection: 'dungeon', name: 'Ayla', imagePath: 'tokens/ayla.png', playerCharacter: true, statblockPath: 'Party/Ayla.md', createdAt: 1 },
   // Another form of Ayla: a player character linking her note, made later
-  { id: 'pc-ayla-bear', type: 'token', name: 'Ayla (bear)', imagePath: 'tokens/ayla-bear.png', playerCharacter: true, statblockPath: 'Party/Ayla.md', createdAt: 2 },
-  { id: 'pc-bram', type: 'token', name: 'Bram', imagePath: 'tokens/bram.png', playerCharacter: true },
-  { id: 'goblin', type: 'token', name: 'Goblin', imagePath: 'tokens/goblin.png' },
+  { id: 'pc-ayla-bear', type: 'token', collection: 'dungeon', name: 'Ayla (bear)', imagePath: 'tokens/ayla-bear.png', playerCharacter: true, statblockPath: 'Party/Ayla.md', createdAt: 2 },
+  { id: 'pc-bram', type: 'token', collection: 'dungeon', name: 'Bram', imagePath: 'tokens/bram.png', playerCharacter: true },
+  { id: 'goblin', type: 'token', collection: 'dungeon', name: 'Goblin', imagePath: 'tokens/goblin.png' },
 ] as unknown as TokenAsset[];
 
-export const hpKey = (character: string): string => partyKey(CAMPAIGN, character, 'hp');
+export const hpKey = (character: string): string => partyKey({ campaignId: CAMPAIGN, characterId: character, resourceKey: 'hp', reading: 'drains:hp' });
 
 /** A token placed from a library token with the given hit points. */
 export const placed = (assetId: string, hp: number, x = 0): TokenInput => ({
@@ -55,7 +55,7 @@ export interface PartyDevice {
 }
 
 /** A device: its vault with the campaign, the campaign played, and the sync over it. */
-export function partyDevice(files: Record<string, string> = { [`${CAMPAIGN_FOLDER}/campaign.json`]: campaignFile() }, playing: string | null = CAMPAIGN, resourceRules: (mapPath: string | null) => ResourceRules = () => collectionOnly([HP])): PartyDevice {
+export function partyDevice(files: Record<string, string> = { [`${CAMPAIGN_FOLDER}/campaign.json`]: campaignFile() }, playing: string | null = CAMPAIGN, resourceRules: (mapPath: string | null) => ResourceRules = () => collectionOnly([HP]), tokens: () => readonly TokenAsset[] = () => LIBRARY): PartyDevice {
   const vault = createInMemoryApp({ files });
   const { app } = vault;
   const campaigns = CampaignFiles.open(app);
@@ -63,7 +63,7 @@ export function partyDevice(files: Record<string, string> = { [`${CAMPAIGN_FOLDE
   const play = CampaignPlay.forApp(app);
   if (playing !== null) play.play(playing);
   const ready = campaigns.load().then(() => characters.load());
-  const sync = new PartySync({ app, campaigns, play, characters, tokens: () => LIBRARY, resourceRules, characterRules: () => resourceRules(null), ready });
+  const sync = new PartySync({ app, campaigns, play, characters, tokens, resourceRules, characterRules: () => resourceRules(null), ready });
   const stores: ViewAtlasStore[] = [];
   return {
     vault, campaigns, characters, sync, play, stores, ready,

@@ -82,13 +82,16 @@ export function syncedReadings(
   record: Readonly<Record<string, unknown>>,
   meanings: FieldMeanings = NO_MEANINGS,
   emptyFields: readonly string[] = [],
-): Record<string, ReadingValues> {
-  return Object.fromEntries(Object.entries(token.otherReadings ?? {}).map(([key, values]): [string, ReadingValues] => {
-    const synced = Object.entries(values).flatMap(([reading, held]): [string, HeldValue][] => {
-      if (held.maxByHand) return [[reading, held]];
-      const value = syncedResources({ resources: { [key]: held } }, record, [{ key, ...readingParts(reading as Reading) }], meanings, emptyFields)[key];
+): Record<string, ReadingValues> | undefined {
+  const readings = Object.entries(token.otherReadings ?? {}).flatMap(([key, values]): [string, ReadingValues][] => {
+    const synced = Object.entries<HeldValue | undefined>(values).flatMap(([reading, held]): [string, HeldValue][] => {
+      if (!held) return [];
+      const parts = readingParts(reading as Reading);
+      if (held.maxByHand || !parts) return [[reading, held]];
+      const value = syncedResources({ resources: { [key]: held } }, record, [{ key, ...parts }], meanings, emptyFields)[key];
       return value ? [[reading, value]] : [];
     });
-    return [key, Object.fromEntries(synced)];
-  }));
+    return synced.length > 0 ? [[key, Object.fromEntries(synced)]] : [];
+  });
+  return readings.length > 0 ? Object.fromEntries(readings) : undefined;
 }

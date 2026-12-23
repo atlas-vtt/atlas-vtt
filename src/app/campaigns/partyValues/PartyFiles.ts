@@ -1,8 +1,10 @@
+import { collectionResources, readingIn } from '../../resources/collectionResources';
 import { campaignFolderOf } from '../campaignPaths';
 import type { CampaignStorage } from '../CampaignFiles';
+import type { Campaign } from '../campaignTypes';
 import { parseCampaign } from '../campaignValidation';
 import type { CharacterFiles } from './CharacterFiles';
-import { charactersPathIn, emptyCharacters, isWritable, partyValuesOf, withPartyChanges, type StoredCharacters } from './charactersFile';
+import { charactersPathIn, emptyCharacters, isWritable, partyValuesOf, withPartyChanges, withReadingsNamed, type OlderReading, type StoredCharacters } from './charactersFile';
 import type { PartyChangeMap } from './partyChanges';
 import type { PartyValues } from './partyKeys';
 
@@ -11,19 +13,39 @@ export type PartyCampaigns = CampaignStorage & { pathOf(id: string): string | nu
 
 /** The campaigns' characters files as `PartySync` reads and writes them: a campaign's values, and whether they can be changed. */
 export class PartyFiles {
-  constructor(private readonly campaigns: PartyCampaigns, private readonly characters: CharacterFiles) {}
+  /** `collectionReading` is how a character's own collection reads a resource; undefined while the library does not know the character. */
+  constructor(private readonly campaigns: PartyCampaigns, private readonly characters: CharacterFiles, private readonly collectionReading: OlderReading) {}
 
   isWritable(campaignId: string): boolean {
-    const entry = this.campaigns.entries().find((stored) => stored.id === campaignId);
-    const campaign = entry ? parseCampaign(entry) : null;
+    const campaign = this.campaign(campaignId);
     if (!campaign || campaign.readOnly === true) return false;
     const stored = this.stored(campaignId);
     return !stored || isWritable(stored);
   }
 
+  private campaign(campaignId: string): Campaign | null {
+    const entry = this.campaigns.entries().find((stored) => stored.id === campaignId);
+    return entry ? parseCampaign(entry) : null;
+  }
+
+  /** How an older Atlas reads the values of the campaign, also while its system rests, of which it does not know. */
+  private olderReading(campaignId: string): OlderReading {
+    const campaign = this.campaign(campaignId);
+    const system = campaign?.system ?? campaign?.restingSystem;
+    const tracked = system ? collectionResources(system) : null;
+    return (characterId, resourceKey) => readingIn(tracked, resourceKey) ?? this.collectionReading(characterId, resourceKey);
+  }
+
+  /** Names the readings an older Atlas left out, by the campaign's system as it is now. */
+  nameReadings(campaignId: string): void {
+    const stored = this.stored(campaignId);
+    const named = (each: StoredCharacters): StoredCharacters => withReadingsNamed(each, this.olderReading(campaignId));
+    if (stored && named(stored) !== stored) this.characters.update(campaignId, named);
+  }
+
   /** Writes changes into the campaign's characters file, creating it in the campaign's folder. */
   write(campaignId: string, changes: PartyChangeMap): void {
-    const change = (stored: StoredCharacters): StoredCharacters => withPartyChanges(stored, changes);
+    const change = (stored: StoredCharacters): StoredCharacters => withPartyChanges(stored, changes, this.olderReading(campaignId));
     if (this.characters.pathOf(campaignId) !== null) {
       this.characters.update(campaignId, change);
       return;

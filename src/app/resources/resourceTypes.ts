@@ -63,8 +63,11 @@ export interface VisibleResource {
   slot: number;
 }
 
+/** The reading of a number no rules track: one a statblock keeps, whose way of counting nobody has said. */
+export const UNTRACKED = 'untracked';
+
 /** How rules read a resource: which way it counts and the statblock field that gives its maximum, as `drains:hp` (`readingOf`). */
-export type Reading = `${ResourceDirection}:${string}`;
+export type Reading = `${ResourceDirection}:${string}` | typeof UNTRACKED;
 
 /** A value with whether its maximum was set by hand. */
 export interface HeldValue extends ResourceValue {
@@ -72,7 +75,7 @@ export interface HeldValue extends ResourceValue {
 }
 
 /** A resource's values, one for each reading (`otherReadings.ts`). */
-export type ReadingValues = Record<Reading, HeldValue>;
+export type ReadingValues = { [reading in Reading]?: HeldValue };
 
 /** The part of a token that holds resources. */
 export interface ResourceHolder {

@@ -3,20 +3,23 @@
  * that gives its maximum and the way it counts, which a played campaign's system may choose
  * otherwise than the map's collection. `resources` holds the one that applies, `otherReadings` the
  * rest, and nothing is ever worked out from one reading for another. A file always holds the
- * collection's in `resources` (`atHome`), where every Atlas looks for it.
+ * collection's in `resources` (`atHome`), where every Atlas looks for it; a resource the collection
+ * does not track has none there but what lay there before (`UNTRACKED`).
  */
 import { isFiniteNumber, isRecord } from '../utils/guards';
-import type { HeldValue, Reading, ReadingValues, ResourceDefinition, ResourceDirection, ResourceHolder } from './resourceTypes';
+import { UNTRACKED, type HeldValue, type Reading, type ReadingValues, type ResourceDefinition, type ResourceDirection, type ResourceHolder } from './resourceTypes';
 
 const DIRECTIONS: readonly ResourceDirection[] = ['drains', 'fills', 'static'];
 
-/** The way a reading counts and its statblock field, as a statblock is asked for it. */
-export function readingParts(reading: Reading): Pick<ResourceDefinition, 'field' | 'direction'> {
+/** The way a reading counts and its statblock field, as a statblock is asked for it; null for a number no rules track. */
+export function readingParts(reading: Reading): Pick<ResourceDefinition, 'field' | 'direction'> | null {
+  if (reading === UNTRACKED) return null;
   const end = reading.indexOf(':');
   return { direction: reading.slice(0, end) as ResourceDirection, field: reading.slice(end + 1) };
 }
 
-export const isReading = (raw: unknown): raw is Reading => typeof raw === 'string' && DIRECTIONS.some((direction) => raw.startsWith(`${direction}:`));
+export const isReading = (raw: unknown): raw is Reading =>
+  raw === UNTRACKED || (typeof raw === 'string' && DIRECTIONS.some((direction) => raw.startsWith(`${direction}:`)));
 
 /** A value alone, without what else its record holds. */
 export const heldOf = ({ current, max, maxByHand }: HeldValue): HeldValue => ({ current, max, ...(maxByHand && { maxByHand }) });
