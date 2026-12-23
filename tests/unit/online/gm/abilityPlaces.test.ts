@@ -265,4 +265,15 @@ Body.
     expect(notes.text(PATH)).toBe(written(CLEAVE.replace('twice.', 'thrice.') + STRIKES, SURGE.replace('desc:', 'text:')));
     stop();
   });
+
+  it('writes no use and no move into a list that holds a comment of the GM\'s, and shows its player none of it', async () => {
+    const note = written(CLEAVE + SURGE.replace('One more action.', 'One more action. %% cursed %%'), '');
+    notes.put(PATH, TEMPLATE, note);
+    const { send, list, key, stop } = await table();
+    expect(JSON.stringify(list('actions'))).not.toContain('cursed');
+    await send({ op: 'use', list: 'actions', key: key('Action Surge'), used: 1 });
+    await send({ op: 'move', list: 'actions', key: key('Action Surge'), to: 'spells', after: null });
+    expect(notes.text(PATH)).toBe(note);
+    stop();
+  });
 });
