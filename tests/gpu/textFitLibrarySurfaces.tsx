@@ -190,6 +190,15 @@ export async function openCreator(mode: 'token' | 'map'): Promise<Element> {
   return query('.atlas-token-creator__window');
 }
 
+/** The token creator's ring panel, open beside its first card. */
+export async function openCreatorRingPanel(): Promise<Element> {
+  await openCreator('token');
+  fireEvent.click(query('.atlas-token-card .atlas-ring-button'));
+  await expect.poll(() => document.querySelector('.atlas-ring-popover')).not.toBeNull();
+  await settle(300);
+  return query('.atlas-ring-popover');
+}
+
 const presetApps: App[] = [];
 
 /** Lets go of the preset files the collection dialogs opened. */

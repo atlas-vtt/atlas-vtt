@@ -392,17 +392,21 @@ $tile-figure: 62px;
 .atlas-edit-token__ring {
   display: flex;
   align-items: center;
-  gap: $spacing-s;
+  gap: $spacing-xs;
+  min-width: 0;
 }
 
+// As tall as the field beside it (speed).
 .atlas-vtt-plugin .atlas-edit-token__ring .atlas-ring-button {
   flex: 1 1 auto;
+  min-width: 0;
+  height: var(--input-height);
 }
 
 .atlas-vtt-plugin .atlas-edit-token__ring-reset {
   @include atlas-icon-button;
-  width: $button-height-m;
-  height: $button-height-m;
+  width: var(--input-height);
+  height: var(--input-height);
 }
 
 .atlas-default-ring {

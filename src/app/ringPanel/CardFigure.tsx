@@ -9,8 +9,8 @@ import { useCardFigure } from './PreviewRing';
  * where the opening cuts it off, the ring, the background and the art over the ring. Lane 3's
  * `TokenPortrait` may take its place; it needs the look and the art only.
  */
-export function CardFigure({ app, preview }: { app: App; preview: TokenPreview }): React.JSX.Element | null {
-  const { look, art } = useCardFigure(app, preview);
+export function CardFigure({ app, preview, size }: { app: App; preview: TokenPreview; size: { width: number; height: number } }): React.JSX.Element | null {
+  const { look, art } = useCardFigure(app, preview, size);
   if (!art) return null;
   return (
     <div className="atlas-token-card__look">

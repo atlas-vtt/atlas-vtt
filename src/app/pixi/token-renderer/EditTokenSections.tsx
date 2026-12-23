@@ -63,7 +63,7 @@ interface TokenIdentitySectionProps {
   speedContext: TokenSpeedContext;
   /** The speed the linked statblock states, if any. */
   statblockSpeed: number | undefined;
-  /** The token's ring row, last among its own fields. */
+  /** The token's ring, beside its speed. */
   ring?: React.ReactNode;
 }
 
@@ -86,8 +86,11 @@ export function TokenIdentitySection({
         />
       </div>
       <SwitchRow label={t('editToken.showNameplate')} value={showNameplate} onChange={onShowNameplateChange} />
-      <TokenSpeedField value={speed} onChange={onSpeedChange} context={speedContext} statblockSpeed={statblockSpeed} />
-      {ring}
+      {/* Speed and ring share a row: the dialog fits an ordinary window with both columns full. */}
+      <div className="atlas-edit-token__fields">
+        <TokenSpeedField value={speed} onChange={onSpeedChange} context={speedContext} statblockSpeed={statblockSpeed} />
+        {ring}
+      </div>
     </EditTokenSection>
   );
 }

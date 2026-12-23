@@ -2,7 +2,7 @@ import { TokenSizeSelect } from './TokenSizeSelect';
 import { CardFigure } from '../../../../ringPanel/CardFigure';
 import { PreviewRing, useOptionalApp } from '../../../../ringPanel/PreviewRing';
 import { previewLookPatch } from '../../../../ringPanel/creatorLook';
-import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Check, Trash2, ZoomIn, ZoomOut } from 'lucide-react';
 import { cn } from '../../../../../utils/cn';
 import { Button } from '../../primitives/button';
@@ -175,6 +175,12 @@ export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, 
   const imageStyle: React.CSSProperties = preview.previewUrl && !drawsLook ? { backgroundImage: `url(${preview.previewUrl})`, ...placement } : {};
 
   const zoomPercent = Math.round(preview.imageScale * 100);
+  // The ring button is made again only where what it shows changed, not at every step of a zoom or drag.
+  const { look, showRing, name, file, storedArt, previewUrl } = preview;
+  const ringButton = useMemo(
+    () => app && <PreviewRing app={app} previews={[previewRef.current]} label={t('ringPanel.ringOf', { name })} onChange={(change) => onChangeRef.current(previewLookPatch(previewRef.current, change))} />,
+    [app, look, showRing, name, file, storedArt, previewUrl],
+  );
 
   const art = (
     <div
@@ -190,7 +196,7 @@ export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, 
       {/* The card never shows the upload itself: its place is held until the converted image is there. */}
       {preview.isOptimizing && <Skeleton className="atlas-token-card__pending" live />}
       {preview.refused !== undefined && <p className="atlas-token-card__refused" role="alert">{preview.refused}</p>}
-      {drawsLook && !preview.isOptimizing && preview.refused === undefined && <CardFigure app={app} preview={preview} />}
+      {drawsLook && aspect && !preview.isOptimizing && preview.refused === undefined && <CardFigure app={app} preview={preview} size={aspect} />}
 
       <LabelTooltip label={t('creator.select', { name: preview.name })}>
         <button
@@ -238,7 +244,7 @@ export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, 
 
       {preview.tags && preview.tags.length > 0 && <div className="atlas-token-card__tags">{preview.tags.join(' · ')}</div>}
       {mode === 'token' && <>
-        {app && <PreviewRing app={app} previews={[preview]} label={t('ringPanel.ringOf', { name: preview.name })} onChange={(change) => onChange(previewLookPatch(previewRef.current, change))} />}
+        {ringButton}
         <TokenSizeSelect className="atlas-setting-dropdown" value={preview.size} onChange={size => onChange({ size })} />
       </>}
       {isCropEditable && (

@@ -45,11 +45,15 @@ export function keepsStoredArt(preview: TokenPreview): boolean {
   return preview.imageScale === imageScale && preview.imagePosition.x === imagePosition.x && preview.imagePosition.y === imagePosition.y;
 }
 
-/** A card's art as the figures draw it: its picture, and the look with the art the card's zoom and drag make (or the stored whole art). */
-export function useCardFigure(app: App, preview: TokenPreview): { look: ShownLook; art: FigureArt | null } {
+/**
+ * A card's art as the figures draw it: its picture, and the look with the art the card's zoom and drag make (or the
+ * stored whole art). `known` is the picture's size where the card has it already, so it is not loaded twice.
+ */
+export function useCardFigure(app: App, preview: TokenPreview, known?: { width: number; height: number }): { look: ShownLook; art: FigureArt | null } {
   const shown = useShownLook(app, preview);
   const stored = keepsStoredArt(preview) ? preview.storedArt! : null;
-  const size = useImageSize(stored?.url ?? preview.previewUrl);
+  const loaded = useImageSize(stored || !known ? stored?.url ?? preview.previewUrl : '');
+  const size = stored || !known ? loaded : known;
   if (stored) return size ? { look: { ...shown, art: { ...shown.art, picture: { kind: 'vault', path: stored.art.picture }, scale: stored.art.scale, x: stored.art.x, y: stored.art.y } }, art: { url: stored.url, ...size } } : { look: shown, art: null };
   if (!size || !preview.previewUrl) return { look: shown, art: null };
   const art = cardArt(preview.previewUrl, preview.imageScale, preview.imagePosition, size, preview.showRing !== false);
