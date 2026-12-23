@@ -2,6 +2,8 @@ import { normalizePath, TFile, type App } from 'obsidian';
 import { isAnimatedImage } from '../imageProcessing/animatedImages';
 import { writeLookPicture } from '../services/storedArt';
 import { trashVaultItems } from '../utils/trashVaultItem';
+import { storedArtExtension } from '../services/assetImageFiles';
+import type { VellumKeeper } from '../ringPanel/vellum/vellumJob';
 import { safeRelative } from '../soundLibrary/soundPaths';
 import { isArrayBuffer, isRecord } from '../utils/guards';
 import { apiError } from './apiError';
@@ -99,8 +101,26 @@ export class WrittenPictures {
     return path;
   }
 
+  /** Keeps a vellum the call makes as one of its pictures, so a call that fails after it takes it back too. */
+  readonly vellums: VellumKeeper = {
+    keep: async (name, picture) => {
+      const bytes = await picture.arrayBuffer();
+      const path = await writeLookPicture(this.app, name, bytes, storedArtExtension(bytes));
+      this.written.push(path);
+      return path;
+    },
+    letGo: async (path) => {
+      const index = this.written.indexOf(path);
+      if (index >= 0) await this.takeBack(this.written.splice(index, 1));
+    },
+  };
+
   async discard(): Promise<void> {
-    const files = this.written.splice(0).flatMap((path) => this.app.vault.getFileByPath(path) ?? []);
+    await this.takeBack(this.written.splice(0));
+  }
+
+  private async takeBack(paths: readonly string[]): Promise<void> {
+    const files = paths.flatMap((path) => this.app.vault.getFileByPath(path) ?? []);
     await trashVaultItems(this.app, files, (file, error) => {
       if (error) console.error('[AtlasApi] Could not take back a picture of a failed call:', file.path, error);
     });

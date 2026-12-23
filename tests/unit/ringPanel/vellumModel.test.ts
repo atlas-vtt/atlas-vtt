@@ -4,7 +4,7 @@ import { belongingsOf, trashedOnDelete } from '../../../src/app/services/assetBe
 import { madeForLook } from '../../../src/app/services/assetImageFiles';
 import { lookWith } from '../../../src/app/ringPanel/ringPanelModel';
 import { cardVellumChoice } from '../../../src/app/ringPanel/vellum/cardVellum';
-import { vellumAsked } from '../../../src/app/ringPanel/vellum/liveVellum';
+import { vellumAsked, type LiveVellumToken } from '../../../src/app/ringPanel/vellum/liveVellum';
 import { vellumFrame } from '../../../src/app/ringPanel/vellum/vellumFrame';
 import { noVellumOf } from '../../../src/app/ringPanel/vellum/vellumArt';
 import { IRON_RING_ID, shownBuiltInRing } from '../../../src/app/tokenLooks/builtInRings';
@@ -105,27 +105,30 @@ const ownRing = (opening: ShownRing['opening'], span = 1.4): ShownRing => ({
   ...shownBuiltInRing(IRON_RING_ID)!, id: 'own', builtIn: false, opening, span,
 });
 
+/** A token of the vault's art as a host's change makes it. */
+const live = (token: Pick<LiveVellumToken, 'before' | 'after' | 'background'>): LiveVellumToken => ({ name: 'Orc', artPath: 'orc.png', ...token });
+
 describe('a change where the art cannot change (map, statblock)', () => {
   const iron = shown({ ring: IRON_RING_ID });
   const none = shown({ ring: null });
   it('brings vellum by itself with a ring put on a token that had none and chose no background', () => {
-    expect(vellumAsked({ before: none, after: iron, background: undefined }, { ring: IRON_RING_ID })).toEqual({ vellum: true, auto: true });
+    expect(vellumAsked(live({ before: none, after: iron, background: undefined }))).toEqual({ vellum: true, auto: true });
   });
 
   it('never where None was chosen, nor to a token only given another built-in ring', () => {
-    expect(vellumAsked({ before: none, after: iron, background: null }, { ring: IRON_RING_ID })).toBeNull();
-    expect(vellumAsked({ before: iron, after: shown({ ring: 'atlas:oak' }), background: VELLUM }, { ring: 'atlas:oak' })).toBeNull();
-    expect(vellumAsked({ before: iron, after: none, background: VELLUM }, { ring: null })).toBeNull();
+    expect(vellumAsked(live({ before: none, after: iron, background: null }))).toBeNull();
+    expect(vellumAsked(live({ before: iron, after: shown({ ring: 'atlas:oak' }), background: VELLUM }))).toBeNull();
+    expect(vellumAsked(live({ before: iron, after: none, background: VELLUM }))).toBeNull();
   });
 
   it('makes a vellum anew for an opening of another size, as it was: chosen or come by itself', () => {
     const own = { ...iron, ring: ownRing({ x: 0, y: -0.1, radius: 0.6 }) };
-    expect(vellumAsked({ before: iron, after: own, background: { ...VELLUM, auto: true } }, { ring: 'own' })).toEqual({ vellum: true, auto: true });
-    expect(vellumAsked({ before: iron, after: own, background: { picture: 'x', vellum: '#9a7896' } }, { ring: 'own' })).toEqual({ vellum: '#9a7896', auto: false });
+    expect(vellumAsked(live({ before: iron, after: own, background: { ...VELLUM, auto: true } }))).toEqual({ vellum: true, auto: true });
+    expect(vellumAsked(live({ before: iron, after: own, background: { picture: 'x', vellum: '#9a7896' } }))).toEqual({ vellum: '#9a7896', auto: false });
   });
 
   it('makes the vellum chosen, in its colour', () => {
-    expect(vellumAsked({ before: iron, after: iron, background: undefined }, { vellum: '#7f93a3' })).toEqual({ vellum: '#7f93a3', auto: false });
+    expect(vellumAsked(live({ before: iron, after: iron, background: vellumToMake('#7f93a3') }))).toEqual({ vellum: '#7f93a3', auto: false });
   });
 });
 

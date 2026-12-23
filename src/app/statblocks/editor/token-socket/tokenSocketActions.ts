@@ -12,8 +12,8 @@ import { AssetService, type TokenAsset } from '../../../services/AssetService';
 import { TokenStatblockLinkService } from '../../../services/TokenStatblockLinkService';
 import { setLibraryTokenLook } from '../../../services/tokenRingSync';
 import { trashReplacedLookPictures } from '../../../services/tokenLooks/replacedLookPictures';
+import { changeLibraryLook } from '../../../ringPanel/vellum/libraryVellum';
 import type { PanelChange } from '../../../ringPanel/ringPanelModel';
-import { libraryLookChange } from '../../../ringPanel/vellum/libraryVellum';
 import { linkedTokenArt, statblockImageFile, statblockImageSrc, statblockImageToken } from '../../render/shared/statblockImage';
 import type { TemplateField } from '../../model/templateTypes';
 import { valueText } from '../../values/valueText';
@@ -66,25 +66,21 @@ export function shownArt(pane: PaneEditController, field: TemplateField): ShownA
 }
 
 /**
- * Changes the token's look as the ring panel asks, which every copy on a map that follows it shows; a ring put on or
- * taken off is said. A picture Atlas wrote for the look that it lets go goes to the trash where nothing shows it.
+ * Changes the token's look as the ring panel asks (`changeLibraryLook`, with the vellum it brings), which every copy on a
+ * map that follows it shows; a ring put on or taken off is said. A picture Atlas wrote for the look that it lets go goes
+ * to the trash where nothing shows it.
  */
 export async function setLook(pane: PaneEditController, token: TokenAsset, change: PanelChange): Promise<void> {
-  const { now, later } = libraryLookChange(pane.app, token, change);
   const assets = AssetService.getInstance(pane.app);
-  if (!('vellum' in change)) {
-    await setLibraryTokenLook(pane.app, token, now.look, now.showRing);
-    await trashReplacedLookPictures(pane.app, assets, token, now.look);
-    if ('ring' in change) pane.announce(change.ring !== null ? t('statblockEditor.token.hasRing', { name: token.name }) : t('statblockEditor.token.noRing', { name: token.name }));
-  }
-  const made = await later;
-  if (!made) return;
-  // Only over the look it was made for: a choice made meanwhile is newer.
-  const current = assets.loadedTokenAssets().find(({ id }) => id === token.id);
-  const base = 'vellum' in change ? token.look : now.look;
-  if (!current || JSON.stringify(current.look ?? null) !== JSON.stringify(base ?? null)) return;
-  await setLibraryTokenLook(pane.app, current, made.look, made.showRing);
-  await trashReplacedLookPictures(pane.app, assets, current, made.look);
+  let unsaid = 'ring' in change ? change.ring : undefined;
+  await changeLibraryLook(pane.app, token, change, async ({ look, showRing }) => {
+    const before = assets.loadedTokenAssets().find(({ id }) => id === token.id);
+    if (!before) return;
+    await setLibraryTokenLook(pane.app, before, look, showRing);
+    await trashReplacedLookPictures(pane.app, assets, before, look);
+    if (unsaid !== undefined) pane.announce(unsaid !== null ? t('statblockEditor.token.hasRing', { name: token.name }) : t('statblockEditor.token.noRing', { name: token.name }));
+    unsaid = undefined;
+  });
 }
 
 /** Writes `path` as the note's art: one step of the note's history, as any value the pane edits. */
