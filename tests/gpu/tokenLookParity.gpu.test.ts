@@ -105,8 +105,8 @@ async function pixelsOfPng(base64: string): Promise<Uint8ClampedArray> {
   return context.getImageData(0, 0, SIDE, SIDE).data;
 }
 
-/** Writes the picture in write mode, else the number of bytes in which it differs from the one written. */
-async function against(name: string, pixels: Uint8Array | Uint8ClampedArray): Promise<number> {
+/** Writes the picture in write mode, else the number of bytes in which it differs from the one written by more than `tolerance`. */
+async function against(name: string, pixels: Uint8Array | Uint8ClampedArray, tolerance = 0): Promise<number> {
   const path = `${REFERENCE}/${name}.png`;
   if (write) {
     await commands.writeFile(path, await pngOf(pixels), 'base64');
@@ -115,7 +115,7 @@ async function against(name: string, pixels: Uint8Array | Uint8ClampedArray): Pr
   await commands.writeFile(`out/token-look-now/${name}.png`, await pngOf(pixels), 'base64');
   const reference = await pixelsOfPng(await commands.readFile(path, 'base64'));
   let differ = 0;
-  for (let i = 0; i < reference.length; i++) if (reference[i] !== pixels[i]) differ++;
+  for (let i = 0; i < reference.length; i++) if (Math.abs(reference[i]! - pixels[i]!) > tolerance) differ++;
   return differ;
 }
 
@@ -155,6 +155,8 @@ describe('tokens without a look of their own', () => {
     expect(changed).toEqual([]);
   });
 
+  // Their art was cut by a stencil mask there, and is a mesh of the same circle now, as on the map: the art is sampled
+  // across the mesh's triangles, which moves a few pixels inside it by up to eight steps where the art has a sharp edge.
   it('are drawn on the levels below as before', async () => {
     await new SpriteFactory(grid).preloadTokenRingTexture();
     let arrived = 0;
@@ -164,7 +166,7 @@ describe('tokens without a look of their own', () => {
       const before = arrived;
       below.sync({ [name]: entity(name, token) }, CELL, 1);
       await expect.poll(() => arrived).toBeGreaterThan(before);
-      const differ = await against(`below-${name}`, pixelsOf(below.view));
+      const differ = await against(`below-${name}`, pixelsOf(below.view), 8);
       if (differ > 0) changed.push(`${name}: ${differ}`);
     }
     below.destroy();
@@ -197,7 +199,7 @@ describe('tokens without a look of their own', () => {
     }
     const path = `${REFERENCE}/draws.txt`;
     if (write) await commands.writeFile(path, `${draws}\n`);
-    else expect(draws).toBeLessThanOrEqual(Number.parseInt(await commands.readFile(path), 10));
+    else expect(draws, `${draws} draw calls`).toBeLessThanOrEqual(Number.parseInt(await commands.readFile(path), 10));
     expect(draws).toBeGreaterThan(0);
   });
 });

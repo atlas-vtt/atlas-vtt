@@ -6,10 +6,9 @@ import { tokenRingTint, UNTINTED_RING } from '../../../tokenLooks/ringTint';
 import type { PictureRef, ShownLook, ShownRing } from '../../../tokenLooks/shownLook';
 import { destroyTree } from '../../utils/destroyTree';
 import { getTokenRingOuterDiameter } from '../tokenRingMetrics';
-import { ringTexture } from '../tokenRingTexture';
 import { boxGeometry, discGeometry } from './clipGeometry';
 import { holdComposed, type ComposedHold, type Composition, type Placed } from './composedPictures';
-import { holdLoadedPicture, holdPicture, type PictureHold } from './lookPictures';
+import { holdLoadedPicture, holdPicture, ringTexture, type PictureHold } from './lookPictures';
 import { ART_PART_LABEL, gradientPainter, meshPart, scaledBox, spritePart, standInRing, turnPart, type DrawnPart, RING_PART_LABEL } from './lookParts';
 
 /** What a token's look is drawn from. */

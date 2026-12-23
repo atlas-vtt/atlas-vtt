@@ -1,6 +1,9 @@
 import { CanvasSource, Texture } from 'pixi.js';
 import { loadAsset, unloadAsset } from '../../utils/assetLifecycle';
 import { textureCanvas } from '../../utils/textureCanvas';
+import { IRON_RING_ID } from '../../../tokenLooks/builtInRings';
+import { UNTINTED_RING } from '../../../tokenLooks/ringTint';
+import type { ShownRing } from '../../../tokenLooks/shownLook';
 
 /** A hold on one picture of a look: shared by every token that shows it, let go of by each. */
 export interface PictureHold {
@@ -75,6 +78,11 @@ export function holdPicture(url: string): PictureHold {
 /** A hold on the picture at `url` where it has loaded already; null, starting no load, where it has not. */
 export function holdLoadedPicture(url: string): PictureHold | null {
   return pictures.get(url)?.texture ? holdPicture(url) : null;
+}
+
+/** A ring's picture in `tint`: the iron ring is grey already, any other is dyed from its grey copy. */
+export function ringTexture(ring: ShownRing, hold: PictureHold, tint: number): Texture | null {
+  return tint === UNTINTED_RING || ring.id === IRON_RING_ID ? hold.texture : hold.dyed();
 }
 
 /** How many pictures are held now, for tests that hold the cache to letting go. */

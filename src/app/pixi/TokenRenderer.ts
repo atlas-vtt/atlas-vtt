@@ -16,7 +16,7 @@ import type { CanvasAudience } from './audience/CanvasAudience';
 import { TurnFlashes } from './token-renderer/turnMarker/TurnFlashes';
 import { ShownBadgeNumbers, type PlayerBadgeNumbers } from './token-renderer/PlayerBadgeNumbers';
 import type { TokenSeen } from '../vision/measureOrigin';
-import { Sprite, Container, Graphics, Application, Ticker } from "pixi.js";
+import { Sprite, Container, Application, Ticker } from "pixi.js";
 import { Viewport } from "pixi-viewport";
 import { App as ObsidianApp } from 'obsidian';
 import type { TokenEntity } from "../types";

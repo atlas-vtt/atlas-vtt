@@ -3,7 +3,7 @@ import { IRON_RING_ID, shownBuiltInRing } from '../../tokenLooks/builtInRings';
 import { lookSource } from '../../tokenLooks/lookSource';
 import { UNTINTED_RING } from '../../tokenLooks/ringTint';
 import type { ShownRing } from '../../tokenLooks/shownLook';
-import { holdPicture, type PictureHold } from './look/lookPictures';
+import { holdPicture, ringTexture, type PictureHold } from './look/lookPictures';
 
 /** The default ring's picture, held for the session as it changes: previews and the players' page draw it at once. */
 let held: { url: string; hold: PictureHold } | null = null;
@@ -11,11 +11,6 @@ let held: { url: string; hold: PictureHold } | null = null;
 /** The ring a token without any choice wears: the default ring, iron where the default is none. */
 function drawnRing(): ShownRing {
   return lookSource.defaultRing() ?? shownBuiltInRing(IRON_RING_ID)!;
-}
-
-/** The ring's picture in `tint`: the iron ring is grey already, any other is dyed from a grey copy. */
-export function ringTexture(ring: ShownRing, hold: PictureHold, tint: number): Texture | null {
-  return tint === UNTINTED_RING || ring.id === IRON_RING_ID ? hold.texture : hold.dyed();
 }
 
 function holdDefault(): { ring: ShownRing; hold: PictureHold } | null {

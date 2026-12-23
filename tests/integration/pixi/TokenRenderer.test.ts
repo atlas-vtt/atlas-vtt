@@ -236,7 +236,7 @@ describe('TokenRenderer Integration Tests', () => {
     onTestFinished(() => { for (const restore of wearing.reverse()) restore(); });
     store.getState().addTokens([token({ id: 'ringed' })]);
     await vi.waitFor(() => expect(tokenRenderer.getTokenSprites().ringed).toBeInstanceOf(Container));
-    const ring = (): Container | null | undefined => tokenRenderer.getTokenSprites().ringed?.getChildByLabel('tokenRing');
+    const ring = (): Container | null | undefined => tokenRenderer.getTokenSprites().ringed?.getChildByLabel('tokenRing', true);
     const iron = ring();
     expect(iron).toBeTruthy();
 
@@ -497,13 +497,13 @@ describe('TokenRenderer Integration Tests', () => {
     it('should update ring color when token ringColor changes', async () => {
       store.getState().addTokens([token({ id: 'token-1', ringColor: '#ff0000' })]);
       await waitForTokens('token-1');
-      const ringBefore = tokenGroup('token-1').getChildByLabel('tokenRing');
+      const ringBefore = tokenGroup('token-1').getChildByLabel('tokenRing', true);
       expect(ringBefore).not.toBeNull();
 
       store.getState().updateToken('token-1', { ringColor: '#00ff00' });
 
       await vi.waitFor(() => {
-        const ringAfter = tokenGroup('token-1').getChildByLabel('tokenRing');
+        const ringAfter = tokenGroup('token-1').getChildByLabel('tokenRing', true);
         expect(ringAfter).not.toBeNull();
         expect(ringAfter).not.toBe(ringBefore);
       });

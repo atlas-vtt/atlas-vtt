@@ -2,6 +2,7 @@ import type { Container } from 'pixi.js';
 import { annotationBounds, stampBox, textBox, type TextMeasure, type TurnedBox } from '../../annotations/annotationBounds';
 import type { Annotation } from '../../annotations/annotationTypes';
 import { getTokenRingOuterDiameter } from '../token-renderer/tokenRingMetrics';
+import { footprintRingOf } from '../token-renderer/tokenArtwork';
 import { TOKEN_HANDLE_LABEL } from '../token-renderer/tokenSizing';
 import type { BarsSpan, TokenGroupContainer } from '../token-renderer/types';
 import { boxOutline, tokenOutline, type Box } from './selectionGeometry';
@@ -41,12 +42,11 @@ function tokenTarget(id: string, group: Partial<TokenGroupContainer> & Container
   const art = group.getChildByLabel('tokenSprite') ?? group.children[0];
   const tokenSize = typeof group.tokenSize === 'number' && group.tokenSize > 0 ? group.tokenSize : art?.width ?? 0;
   if (!art || !(tokenSize > 0)) return null;
-  const framed = group.tokenData?.showRing !== false;
-  // The ring as drawn, which the scene's ring size may have scaled
-  const ring = group.getChildByLabel('tokenRing');
+  // The ring on the footprint, which the scene's ring size may have scaled, whatever the ring's own span
+  const drawn = footprintRingOf(group);
   const outline = tokenOutline({
     tokenSize,
-    ringDiameter: framed ? (ring?.width || getTokenRingOuterDiameter(tokenSize, group.strokeWidth)) : null,
+    ringDiameter: drawn !== undefined ? drawn : group.tokenData?.showRing !== false ? getTokenRingOuterDiameter(tokenSize, group.strokeWidth) : null,
     art: { width: art.width, height: art.height, rotation: art.rotation },
   });
   const { x, y } = group.position;

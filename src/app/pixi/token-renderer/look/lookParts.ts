@@ -45,7 +45,8 @@ export function standInRing(art: number, ring: LookBox, tint: number): DrawnPart
   const graphics = new Graphics({ label: RING_PART_LABEL, eventMode: 'none' });
   const strokeWidth = Math.max(2, (ring.width - art) / 2);
   graphics.circle(0, 0, Math.max(0, ring.width / 2 - strokeWidth / 2));
-  graphics.stroke({ width: strokeWidth, color: tint, alpha: 0.95, alignment: 0.5 });
+  graphics.stroke({ width: strokeWidth, color: 0xffffff, alpha: 0.95, alignment: 0.5 });
+  graphics.tint = tint;
   return { view: graphics, ...centreOf(ring) };
 }
 
