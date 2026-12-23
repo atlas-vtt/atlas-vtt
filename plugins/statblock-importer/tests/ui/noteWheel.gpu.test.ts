@@ -113,11 +113,12 @@ describe('the wheel and a highlight\'s note', () => {
 });
 
 describe('the size of a highlight\'s note', () => {
-  it('has room for a long line and many of them where the view does', async () => {
+  it('has room for a long line and many of them where the view does, and shows no scrollbar but Atlas\'s', async () => {
     const one = await opened(LONG);
-    const [left, top, right, bottom] = box(part(one, '.asi-reader-note'));
+    const note = part(one, '.asi-reader-note');
+    const [left, top, right, bottom] = box(part(one, '.asi-reader-note__field'));
     await page.screenshot({ path: '__screenshots__/note-size.png' });
-    expect([Math.round(right - left), Math.round(bottom - top)]).toEqual([420, 400]);
+    expect([Math.round(right - left), note.clientHeight, bottom - top > note.clientHeight, note.offsetWidth - note.clientWidth]).toEqual([360, 320, true, 0]);
   });
 
   it('shrinks to stay whole inside a small view, still scrolling', async () => {

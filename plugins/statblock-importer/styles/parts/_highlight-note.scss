@@ -5,8 +5,8 @@
 
 /// The note's width and most height where the view has room for them; in a smaller one its popover holds it to the view
 /// (`useInsideView`). Past its height the note scrolls under Atlas's scrollbar.
-$note-width: 420px;
-$note-height: 400px;
+$note-width: 360px;
+$note-height: 320px;
 
 @mixin highlight-note {
   .asi-importer {
@@ -16,11 +16,15 @@ $note-height: 400px;
     .asi-reader-note {
       --file-margins: 0px;
       box-sizing: border-box;
-      width: $note-width;
-      max-width: 100%;
+      // Out to the popover's edge, so the scrollbar stands in its padding, clear of the text.
+      width: $note-width + $spacing-s;
+      max-width: calc(100% + #{$spacing-s});
+      margin-inline-end: -$spacing-s;
+      padding-inline-end: $spacing-s;
       min-height: 0;
       max-height: $note-height;
       overflow-y: auto;
+      @include atlas-scrollbar;
       // At its end the note keeps the wheel: neither the zoomed pages nor the map behind scroll on.
       overscroll-behavior: contain;
       color: var(--text-normal);
@@ -56,8 +60,11 @@ $note-height: 400px;
         outline: none;
       }
 
+      // The note scrolls, never the editor in it, which would keep room for a second scrollbar.
       .markdown-source-view.mod-cm6 .cm-scroller {
         padding: 0;
+        overflow: visible;
+        scrollbar-gutter: auto;
       }
 
       .cm-content {

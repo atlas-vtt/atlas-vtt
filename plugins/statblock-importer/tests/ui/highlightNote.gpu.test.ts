@@ -230,7 +230,7 @@ describe('a highlight\'s note in the live editor', () => {
   it('adopts Obsidian Live Preview editor font size, font family, and theme colors with zero jump on focus/blur', async () => {
     const obsidianCss = document.createElement('style');
     obsidianCss.textContent = `
-      .markdown-source-view.mod-cm6 .cm-scroller { font-family: Georgia, serif; font-size: var(--font-text-size); line-height: var(--line-height-normal); padding: 16px; color: rgb(210, 180, 140); }
+      .markdown-source-view.mod-cm6 .cm-scroller { font-family: Georgia, serif; font-size: var(--font-text-size); line-height: var(--line-height-normal); padding: 16px; color: rgb(210, 180, 140); overflow: auto; scrollbar-gutter: stable; }
       .markdown-source-view.mod-cm6 .cm-editor { font-size: var(--font-text-size); }
       .markdown-source-view.mod-cm6 .cm-content { padding: 4px 0 40px; }
       .markdown-source-view.mod-cm6 .cm-line { padding: 0 2px 0 6px; }
@@ -254,7 +254,8 @@ describe('a highlight\'s note in the live editor', () => {
           children: React.createElement(HighlightPopover, { highlight, data: { lines: [], links: [], toPage: null }, page: PAGE }),
         }),
       })));
-      await settle(100);
+      // Past the popover's entrance, which scales what is measured.
+      await settle();
       const card = wrap.querySelector<HTMLElement>('.asi-reader-note');
       const scroller = wrap.querySelector<HTMLElement>('.cm-scroller');
       const content = wrap.querySelector<HTMLElement>('.cm-content');
@@ -278,8 +279,9 @@ describe('a highlight\'s note in the live editor', () => {
         hasFocusClass,
         focused,
         after,
+        scroller.offsetWidth - scroller.clientWidth,
       ]).toEqual([
-        '22px', '22px', 'rgb(210, 180, 140)', true, true, true, before, before,
+        '22px', '22px', 'rgb(210, 180, 140)', true, true, true, before, before, 0,
       ]);
     } finally {
       act(() => root.unmount());
@@ -309,7 +311,7 @@ describe('a highlight\'s note in the live editor', () => {
       const note = one.host.querySelector<HTMLElement>('.asi-reader-note');
       const view = one.host.querySelector('.asi-book-spread');
       if (!popover || !note || !view) throw new Error('no note');
-      expect([inside(popover, view), note.scrollHeight > note.clientHeight + 20, note.getBoundingClientRect().height <= 402, where() === before]).toEqual([true, true, true, true]);
+      expect([inside(popover, view), note.scrollHeight > note.clientHeight + 20, note.getBoundingClientRect().height <= 322, where() === before]).toEqual([true, true, true, true]);
     });
   }
 
