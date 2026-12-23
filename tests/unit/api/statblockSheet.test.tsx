@@ -134,9 +134,9 @@ describe('statblocks.sheet', () => {
     expect(socket(host)?.getAttribute('aria-expanded')).toBe('true');
     expect(await within(dialog).findByRole('button', { name: 'Bog Hag' })).not.toBeNull();
     expect(within(dialog).queryByRole('button', { name: 'Lich' })).toBeNull();
-    // Nothing of a note: no linked tokens, no Ring switch.
+    // Nothing of a note: no linked tokens, no ring button.
     expect(within(dialog).queryByRole('list')).toBeNull();
-    expect(within(dialog).queryByRole('switch', { name: 'Ring' })).toBeNull();
+    expect(within(dialog).queryByRole('button', { name: /^Ring:/ })).toBeNull();
     expect(within(dialog).getAllByRole('radio').map((tab) => tab.textContent)).toEqual(['Tokens', 'Vault images']);
   });
 

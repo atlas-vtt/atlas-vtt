@@ -337,6 +337,8 @@ export const statblockEditor = {
   'statblockEditor.token.noRing': '{name} has no ring.',
   'statblockEditor.token.none': 'No tokens in this collection yet.',
   'statblockEditor.token.ring': 'Ring',
+  'statblockEditor.token.ringNoToken': 'This art belongs to no token',
+  'statblockEditor.token.ringNoArt': 'Add token art first',
   'statblockEditor.token.search': 'Search tokens',
   'statblockEditor.token.statblockImage': 'Statblock image',
   'statblockEditor.token.tokens': 'Tokens',
