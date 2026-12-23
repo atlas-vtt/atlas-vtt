@@ -31,6 +31,12 @@ export function loadedTokenRingTexture(tint: number = UNTINTED_RING): Texture | 
   return ring && ringTexture(ring.ring, ring.hold, tint);
 }
 
+/** A hold of its own on the default ring's picture as it is now, for whatever draws it; null where it has none. */
+export function holdDefaultRingPicture(): PictureHold | null {
+  const url = lookSource.pictureUrl(drawnRing().picture);
+  return url === null ? null : holdPicture(url);
+}
+
 /** Loads the default ring once; resolves to null when it cannot be loaded. */
 export async function loadTokenRingTexture(tint: number = UNTINTED_RING): Promise<Texture | null> {
   const ring = holdDefault();

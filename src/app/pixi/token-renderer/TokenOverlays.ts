@@ -1,8 +1,8 @@
-import { Container, Sprite, Texture } from 'pixi.js';
+import { Container, Sprite } from 'pixi.js';
 import type { TokenOverlay } from '../../api/apiTypes';
 import { tokenOverlays } from '../../api/extensionPoints';
-import { loadAsset } from '../utils/assetLifecycle';
 import { destroyTree } from '../utils/destroyTree';
+import { holdPicture, type PictureHold } from './look/lookPictures';
 import { footprintRingOf } from './tokenArtwork';
 import { getTokenRingOuterDiameter } from './tokenRingMetrics';
 import type { TokenGroupContainer } from './types';
@@ -11,34 +11,17 @@ export const OVERLAYS_LABEL = 'tokenOverlays';
 /** Above the art, ring and glass, below the downed skull and the hidden-token marker. */
 const OVERLAYS_Z_INDEX = 4;
 
-// Loaded once per picture and shared by every token, like the ring's texture. A picture that failed stays out.
-const textures = new Map<string, Texture | 'failed'>();
-const loading = new Map<string, Promise<void>>();
-
-function loadTexture(image: string): Promise<void> {
-  let load = loading.get(image);
-  if (load) return load;
-  load = loadAsset<Texture>({ src: image, parser: 'texture', data: { autoGenerateMipmaps: true, scaleMode: 'linear' } })
-    .then((texture) => { textures.set(image, texture instanceof Texture && texture !== Texture.EMPTY ? texture : 'failed'); })
-    .catch((error: unknown) => {
-      console.error('[TokenOverlays] Failed to load an overlay picture:', error);
-      textures.set(image, 'failed');
-    })
-    .finally(() => loading.delete(image));
-  loading.set(image, load);
-  return load;
-}
-
 /**
  * The pictures other plugins draw over every token (`AtlasApi.tokens.addOverlay`). One layer per token over its ring,
  * scaled by the ring and turned with the art as the ring is (`SpriteFactory.updateTokenRotation`); a child of the
- * token's group, so it moves, hides and goes with its token, in the player window too.
+ * token's group, so it moves, hides and goes with its token, in the player window too. Each layer holds the pictures
+ * it shows (`holdPicture`), loaded once and shared with every token and ring that shows them, until it is destroyed.
  */
 export class TokenOverlays {
   /** The overlays each layer was built from, once every picture of them had loaded. */
   private readonly built = new WeakMap<Container, readonly TokenOverlay[]>();
-  /** Pictures this renderer waits for, so it redraws once per picture, not once per token. */
-  private readonly awaiting = new Set<string>();
+  /** The loads this renderer waits for, so it redraws once per picture, not once per token. */
+  private readonly awaiting = new WeakSet<Promise<void>>();
 
   /** `redrawAll` must update every token and draw a frame: a picture arriving after its tokens is invisible to the render scheduler. */
   constructor(private readonly redrawAll: () => void) {}
@@ -48,34 +31,40 @@ export class TokenOverlays {
     const overlays = tokenOverlays.list();
     const existing = tokenGroup.getChildByLabel(OVERLAYS_LABEL);
     if (existing && this.built.get(existing) === overlays) return;
+    // Built before the old layer goes, so a picture both show stays loaded.
+    const layer = overlays.length > 0 ? this.layerOf(overlays) : null;
     if (existing) destroyTree(existing);
-    if (overlays.length === 0) return;
-    const layer = new Container({ label: OVERLAYS_LABEL, zIndex: OVERLAYS_Z_INDEX, eventMode: 'none' });
-    let complete = true;
-    for (const overlay of overlays) {
-      const texture = textures.get(overlay.image);
-      if (texture === 'failed') continue;
-      if (!texture) {
-        complete = false;
-        this.await(overlay.image);
-        continue;
-      }
-      // Sized for a ring one unit across; the layer scales it to the ring.
-      layer.addChild(new Sprite({ texture, anchor: 0.5, scale: overlay.span / texture.width }));
-    }
-    if (complete) this.built.set(layer, overlays);
+    if (!layer) return;
     tokenGroup.addChild(layer);
     tokenGroup.sortChildren();
     this.refresh(tokenGroup);
   }
 
-  private await(image: string): void {
-    if (this.awaiting.has(image)) return;
-    this.awaiting.add(image);
-    void loadTexture(image).then(() => {
-      this.awaiting.delete(image);
-      this.redrawAll();
+  private layerOf(overlays: readonly TokenOverlay[]): Container {
+    const layer = new Container({ label: OVERLAYS_LABEL, zIndex: OVERLAYS_Z_INDEX, eventMode: 'none' });
+    const holds = overlays.map((overlay) => holdPicture(overlay.image));
+    layer.once('destroyed', () => { for (const hold of holds) hold.release(); });
+    let complete = true;
+    overlays.forEach((overlay, index) => {
+      const hold = holds[index]!;
+      // A picture that failed stays out.
+      if (hold.failed) return;
+      if (!hold.texture) {
+        complete = false;
+        this.await(hold);
+        return;
+      }
+      // Sized for a ring one unit across; the layer scales it to the ring.
+      layer.addChild(new Sprite({ texture: hold.texture, anchor: 0.5, scale: overlay.span / hold.texture.width }));
     });
+    if (complete) this.built.set(layer, overlays);
+    return layer;
+  }
+
+  private await(hold: PictureHold): void {
+    if (this.awaiting.has(hold.settled)) return;
+    this.awaiting.add(hold.settled);
+    void hold.settled.then(() => this.redrawAll());
   }
 
   /** Sizes and turns the layer again with the ring, after the ring was rebuilt. */

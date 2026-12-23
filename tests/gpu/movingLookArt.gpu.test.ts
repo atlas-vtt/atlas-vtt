@@ -131,6 +131,31 @@ describe('art that moves', () => {
     expect(shows(at(group)(0, -20), RED)).toBe(true);
   });
 
+  it('lets go of what each cut was drawn with as it is drawn anew, and of all of it with its token', async () => {
+    install({ a: SHIELDED() });
+    const art = movingArt(RED);
+    const listening = (): number => art.texture.source.listenerCount('change');
+    const before = listening();
+    const group = await token('a', art.texture);
+    await wait(() => expect(composedPictureCount()).toBe(1));
+    art.show(BLUE);
+    const cut = (): Mesh => group.getChildByLabel('tokenArt', true) as Mesh;
+    await wait(() => expect(cut().shader).toBeTruthy());
+    const warnings = vi.spyOn(console, 'warn');
+    const drawnWith = [];
+    for (let size = 0; size < 100; size++) {
+      drawnWith.push({ geometry: cut().geometry, shader: cut().shader! });
+      factory.updateTokenSize('a', group, 1 + (size % 2));
+      at(group);
+    }
+    groups.splice(groups.indexOf(group), 1);
+    factory.destroyTokenSprite(group);
+    expect(listening()).toBe(before);
+    expect(drawnWith.every(({ geometry, shader }) => geometry.attributes === null && shader.glProgram === null)).toBe(true);
+    expect(warnings.mock.calls.flat().join(' ')).not.toContain('destroyed while still bound');
+    warnings.mockRestore();
+  });
+
   it('keeps moving under a painted mask and in its disc', async () => {
     install({ m: MASKED() });
     const art = movingArt(RED);

@@ -32,7 +32,19 @@ export interface ComposedHold {
 
 const composed = new Map<string, { holds: number; texture: Texture }>();
 
-const imageOf = (texture: Texture): CanvasImageSource | null => (texture.source.resource as CanvasImageSource | undefined) ?? null;
+/**
+ * What of `texture` a canvas can draw: its resource, or a canvas of its pixels where it holds them in memory (PIXI's
+ * `Texture.WHITE`, which a background of one colour is drawn with), since `drawImage` takes no array.
+ */
+function imageOf(texture: Texture): CanvasImageSource | null {
+  const { pixelWidth, pixelHeight } = texture.source;
+  const resource: unknown = texture.source.resource;
+  if (!ArrayBuffer.isView(resource)) return (resource as CanvasImageSource | undefined) ?? null;
+  const bytes = Uint8ClampedArray.from(new Uint8Array(resource.buffer, resource.byteOffset, resource.byteLength));
+  const drawn = bytes.length === pixelWidth * pixelHeight * 4 ? textureCanvas(pixelWidth, pixelHeight) : null;
+  drawn?.context.putImageData(new ImageData(bytes, pixelWidth, pixelHeight), 0, 0);
+  return drawn?.canvas ?? null;
+}
 
 function draw(context: CanvasRenderingContext2D, { texture, box }: Placed, frame: LookBox, scale: number): void {
   const image = imageOf(texture);

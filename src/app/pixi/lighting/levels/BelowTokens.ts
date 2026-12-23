@@ -16,6 +16,7 @@ export interface TokenArt {
 interface BelowArtHold {
   readonly texture: Promise<Texture>;
   setSeen(seen: boolean): void;
+  onReplaced(listener: ((texture: Texture) => void) | null): void;
   release(): void;
 }
 
@@ -23,12 +24,12 @@ interface Shown {
   token: TokenEntity;
   group: Container;
   drawing: TokenLookDrawing;
-  /** The token's own art, once it has loaded. */
+  /** The token's own art as drawn, and the hold that keeps it from being destroyed while it is. */
   art: Texture;
-  /** The art this token holds, and the load that brings it. */
-  path: string;
   hold: BelowArtHold | null;
-  load: number;
+  /** The art asked for last, and its hold until that art is drawn. */
+  path: string;
+  next: BelowArtHold | null;
 }
 
 /** How a token below shows in the picture being drawn: not at all, or at an opacity. */
@@ -53,7 +54,6 @@ export class BelowTokens {
   private tokens: Record<string, TokenEntity> | null = null;
   private cellSize = 0;
   private ringScale = 1;
-  private loads = 0;
   private readonly stopFollowingLooks = lookSource.onChange((change) => {
     let redrawn = false;
     for (const shown of this.shown.values()) {
@@ -115,7 +115,7 @@ export class BelowTokens {
     const drawing = new TokenLookDrawing(() => this.onArt());
     group.addChild(drawing.behind, drawing.front);
     this.view.addChild(group);
-    const shown: Shown = { token, group, drawing, art: Texture.EMPTY, path: '', hold: null, load: 0 };
+    const shown: Shown = { token, group, drawing, art: Texture.EMPTY, hold: null, path: '', next: null };
     this.shown.set(token.id, shown);
     return shown;
   }
@@ -126,7 +126,7 @@ export class BelowTokens {
     shown.group.zIndex = token.layer ?? 0;
     this.draw(shown);
     const path = token.imagePath ?? '';
-    if (path !== shown.path || shown.load === 0) this.load(shown, path);
+    if (path !== shown.path || (!shown.hold && !shown.next)) this.load(shown, path);
   }
 
   /** The look as the map draws it (`syncTokenArtwork`), without the glass. */
@@ -144,31 +144,43 @@ export class BelowTokens {
     });
   }
 
-  /** Takes the art of `path` for the token, letting go of what it held; a later load wins over an earlier one still on its way. */
+  /** Asks for the art of `path`, keeping the art drawn until it is there; a later load wins over an earlier one still on its way. */
   private load(shown: Shown, path: string): void {
-    shown.hold?.release();
+    shown.next?.release();
     shown.path = path;
     // A picture drawn now and then: it shows the frame a video is at and asks for none.
-    shown.hold = this.art.hold(path);
-    shown.hold.setSeen(false);
-    const load = ++this.loads;
-    shown.load = load;
-    void shown.hold.texture.then((texture) => {
-      if (shown.load !== load || shown.group.destroyed) return;
-      shown.art = texture;
-      this.draw(shown);
-      this.onArt();
+    const next = this.art.hold(path);
+    next.setSeen(false);
+    shown.next = next;
+    void next.texture.then((texture) => {
+      if (shown.next !== next) return;
+      shown.next = null;
+      this.showArt(shown, next, texture);
     }).catch((error: unknown) => {
       console.warn('[BelowTokens] A token\'s art could not be loaded:', error);
     });
   }
 
+  /** Draws `texture`, which `hold` keeps, and only then lets go of the art drawn before. */
+  private showArt(shown: Shown, hold: BelowArtHold, texture: Texture): void {
+    const previous = shown.hold;
+    shown.hold = hold;
+    shown.art = texture;
+    hold.onReplaced((replaced) => {
+      shown.art = replaced;
+      this.draw(shown);
+      this.onArt();
+    });
+    this.draw(shown);
+    this.onArt();
+    previous?.release();
+  }
+
   private remove(id: string, shown: Shown): void {
     this.shown.delete(id);
-    shown.hold?.release();
-    shown.hold = null;
-    shown.load = -1;
     shown.drawing.destroy();
     destroyTree(shown.group);
+    for (const hold of [shown.hold, shown.next]) hold?.release();
+    shown.hold = shown.next = null;
   }
 }

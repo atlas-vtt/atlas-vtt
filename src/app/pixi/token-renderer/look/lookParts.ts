@@ -1,5 +1,6 @@
-import { Graphics, Mesh, Sprite, type Container, type MeshGeometry, type Texture } from 'pixi.js';
+import { Graphics, Mesh, Sprite, type Container, type MeshGeometry, type Shader, type Texture } from 'pixi.js';
 import type { LookBox } from '../../../tokenLooks/lookLayout';
+import { destroyTree } from '../../utils/destroyTree';
 
 /** One display object of a token's look and where its centre lies on the unturned token, so a turn carries it round. */
 export interface DrawnPart {
@@ -17,6 +18,18 @@ export function turnPart(part: DrawnPart, rotation: number): void {
   const [cos, sin] = [Math.cos(rotation), Math.sin(rotation)];
   part.view.rotation = rotation;
   if (part.x !== 0 || part.y !== 0) part.view.position.set(part.x * cos - part.y * sin, part.x * sin + part.y * cos);
+}
+
+/**
+ * Destroys `part` with the geometry and shader it was made with, which no other part shares: a mesh keeps neither alive,
+ * and a shader left over keeps listening to the pictures it was bound to. The shader's program stays for the next.
+ */
+export function destroyPart(part: DrawnPart): void {
+  const mesh: Mesh<MeshGeometry, Shader> | null = part.view instanceof Mesh ? part.view : null;
+  const own = mesh && { geometry: mesh.geometry, shader: mesh.shader };
+  destroyTree(part.view);
+  own?.shader?.destroy();
+  own?.geometry.destroy(true);
 }
 
 const centreOf = (box: LookBox): { x: number; y: number } => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 });

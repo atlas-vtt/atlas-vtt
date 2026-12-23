@@ -36,7 +36,7 @@ function load(url: string, picture: Picture): Promise<void> {
       picture.texture = texture;
     })
     .catch((error: unknown) => {
-      console.warn(`[TokenLook] A picture of a token's look could not be loaded (${url.slice(0, 80)}):`, error);
+      console.warn(`[Pictures] A picture could not be loaded (${url.slice(0, 80)}):`, error);
       picture.failed = true;
     })
     .finally(() => {
@@ -54,8 +54,10 @@ function forget(url: string, picture: Picture): void {
 }
 
 /**
- * The picture at `url`, loaded once and shared by every token that shows it: rings, backgrounds, whole art and
- * effects. It is unloaded once the last hold on it is let go of.
+ * The picture at `url`, loaded once and shared by everything that shows it: rings, backgrounds, whole art and effects,
+ * plugins' overlays, previews, token art by address. It is unloaded once the last hold on it is let go of. PIXI's
+ * `Assets` hands every load of an address the same texture, so an unload by one user would destroy what all the others
+ * draw: whatever draws a picture of an address holds it here for as long as it draws it.
  */
 export function holdPicture(url: string): PictureHold {
   let picture = pictures.get(url);

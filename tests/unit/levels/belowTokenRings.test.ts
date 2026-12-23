@@ -5,7 +5,7 @@ import { computeTokenPixelSize, computeTokenStrokeWidth } from '../../../src/app
 import { getTokenRingOuterDiameter } from '../../../src/app/pixi/token-renderer/tokenRingMetrics';
 import type { TokenEntity } from '../../../src/app/types';
 
-const art = { hold: () => ({ texture: Promise.resolve(Texture.WHITE), seen: true, setSeen: (): void => {}, release: (): void => {} }) };
+const art = { hold: () => ({ texture: Promise.resolve(Texture.WHITE), seen: true, setSeen: (): void => {}, onReplaced: (): void => {}, release: (): void => {} }) };
 
 function token(changes: Partial<TokenEntity>): TokenEntity {
   return { id: 't', x: 100, y: 100, size: 1, imagePath: 'goblin.png', ...changes } as TokenEntity;

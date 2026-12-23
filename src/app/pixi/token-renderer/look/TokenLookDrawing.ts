@@ -10,7 +10,7 @@ import { boxGeometry, discGeometry } from './clipGeometry';
 import { holdComposed, type ComposedHold, type Composition, type Placed } from './composedPictures';
 import { cutPart, cutsLive } from './cutMesh';
 import { holdLoadedPicture, holdPicture, ringTexture, type PictureHold } from './lookPictures';
-import { ART_PART_LABEL, gradientPainter, meshPart, scaledBox, spritePart, standInRing, turnPart, type DrawnPart, RING_PART_LABEL } from './lookParts';
+import { ART_PART_LABEL, destroyPart, gradientPainter, meshPart, scaledBox, spritePart, standInRing, turnPart, type DrawnPart, RING_PART_LABEL } from './lookParts';
 
 /** What a token's look is drawn from. */
 export interface LookDraw {
@@ -49,7 +49,8 @@ export class TokenLookDrawing {
   readonly front = new Container({ label: LOOK_FRONT_LABEL, zIndex: 2, eventMode: 'none', interactiveChildren: false });
   private pictures = new Map<string, PictureHold>();
   private composed = new Map<string, ComposedHold>();
-  private readonly awaited = new Set<string>();
+  /** The holds this drawing waits on, each once: a hold taken again on a picture still loading is a wait of its own. */
+  private readonly awaited = new Set<PictureHold>();
   private parts: DrawnPart[] = [];
   private last: LookDraw | null = null;
   private shownRing: ShownRing | null = null;
@@ -61,7 +62,10 @@ export class TokenLookDrawing {
   private composedArt: Texture | null = null;
 
   /** `onRedrawn` hears when a picture arrived and the look was drawn again by itself. */
-  constructor(private readonly onRedrawn: () => void) {}
+  constructor(private readonly onRedrawn: () => void) {
+    // Destroyed with its token's group, it lets go of its pictures, whoever destroyed the group.
+    this.behind.once('destroyed', () => this.destroy());
+  }
 
   /** The ring's outer diameter on the footprint, which selection, marks and overlays go by; null where it wears none. */
   get footprintRing(): number | null {
@@ -115,6 +119,7 @@ export class TokenLookDrawing {
   }
 
   destroy(): void {
+    if (this.destroyed) return;
     this.destroyed = true;
     this.watch(null);
     this.clear();
@@ -148,10 +153,10 @@ export class TokenLookDrawing {
   }
 
   private await(url: string, held: PictureHold): void {
-    if (this.awaited.has(url)) return;
-    this.awaited.add(url);
+    if (this.awaited.has(held)) return;
+    this.awaited.add(held);
     void held.settled.then(() => {
-      this.awaited.delete(url);
+      this.awaited.delete(held);
       if (this.destroyed || this.pictures.get(url) !== held || !this.last) return;
       this.draw(this.last);
       this.onRedrawn();
@@ -271,7 +276,7 @@ export class TokenLookDrawing {
   }
 
   private clear(): void {
-    for (const part of this.parts) destroyTree(part.view);
+    for (const part of this.parts) destroyPart(part);
     this.parts = [];
   }
 }

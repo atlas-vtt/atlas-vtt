@@ -50,7 +50,7 @@ function art(width: number, height: number, colour: string): Texture {
 const SQUARE = art(128, 128, '#3a7bd5');
 const TALL = art(96, 160, '#2fbf71');
 
-const hold = (texture: Texture): ArtHold => ({ texture: Promise.resolve(texture), seen: true, setSeen: () => undefined, release: () => undefined } as unknown as ArtHold);
+const hold = (texture: Texture): ArtHold => ({ texture: Promise.resolve(texture), seen: true, setSeen: () => undefined, onReplaced: () => undefined, release: () => undefined });
 
 interface Case {
   name: string;
